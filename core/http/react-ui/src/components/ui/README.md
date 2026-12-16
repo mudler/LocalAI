@@ -119,7 +119,7 @@ with no edit. Move to `<Button>` when you edit the file.
 ## Page and PageHeader
 
 ```jsx
-<Page>                       {/* width="content" (1120 px) or "full" */}
+<Page>                       {/* width: default (no prop), narrow, medium or wide */}
   <PageHeader
     title="Agents"
     supporting="Saved agents: instructions, a model, and what a chat with them may use."
@@ -129,15 +129,47 @@ with no edit. Move to `<Button>` when you edit the file.
 </Page>
 ```
 
-- One title style: 28/34 semibold (24/30 on a phone). One left edge: the
-  `.page` gutter (32 px, 16 px on a phone). Two widths: `content`
-  (`--page-max-content`) and `full`.
+- One title style: 28/34 semibold (24/30 on a phone). One left edge and one
+  padding: the `.page` gutter (32 px, 16 px on a phone). Four widths: see
+  "Page widths" below.
 - The supporting line is one sentence, up to 64 characters a line.
 - The actions sit at the bottom right. On an empty page the empty state carries
   the primary action, so the header leaves it out.
 - No eyebrow or breadcrumb above the title.
-- `Page` renders `.page page--content` (or `page--full`). A page that already
-  has `.page` can add `page--content` instead.
+- `Page` renders `.page` with at most one width modifier. A page that already
+  has `.page` can add `page--narrow`, `page--medium` or `page--wide` instead.
+
+### Page widths
+
+Every page is `.page` plus at most one modifier. The widths are tokens in
+`src/theme.css` (`--page-max-*`) and are set in one place,
+`packages/ui-kit/css/kit.css`. A page root never sets its own width or
+padding. `npm run lint:page-widths` fails on a routed page with no frame, on a
+width the table does not list and on a style sheet that sets `--page-max`.
+
+| Archetype | Width | Use it for | Examples |
+|---|---|---|---|
+| `narrow` | 760 px | One record, a short form, a notice | Quantize, Add machine, Not found |
+| `medium` | 1080 px | Settings, editors, wizards, reading, Home | Settings, Import, Model editor, Account, Sharing |
+| default (no modifier) | 1600 px | Lists, overviews, dashboards, tables, and the detail of one record | Agents, Skills, Nodes, Usage, Collections, an automation |
+| `wide` | 2000 px | Workbenches that read better wide: logs, traces, the model and backend catalogues | Backend logs, Traces, Models, Backends |
+
+Rules:
+
+- Pick by the job of the page, not by how much room its content takes. Start
+  from the default; go narrower for a form, wider only for a workbench.
+- The pages of one tab set share one width, so the title does not jump when a
+  person changes tab (Sharing, Federation and Sharing settings are all medium).
+- A page that shows one record (an automation, a node, a collection, a trace,
+  a task) is a detail page and uses the default width.
+- `Page` and `AdminPage` take `width="narrow" | "medium" | "default" | "wide"`.
+  The Administration frame (breadcrumb and header) takes the width of the page
+  below it, so they share one left edge.
+- Shells that are not a frame (Chat, the Files explorer, Login) are named in
+  `SHELLS` in `scripts/page-width-gate.mjs`, each with a reason. Add to the list
+  only for a screen that must fill the content column.
+- Home keeps a 820 px column. It is a `page--medium` inside a full-width anchor
+  that holds the background art.
 
 Legacy: `.page-title` and `.page-header*` already have the new style. A bespoke
 `h1` class (`tf-title`, `sw-title`, `ag-title` and others) moves to `PageHeader`
@@ -537,6 +569,9 @@ look of every menu of a chip.
 
 The ref has `open()`, `close()` and `focus()`.
 
+Inside a panel that scrolls (a side sheet's body), a menu that opens past the
+end of the panel is scrolled into view; the trigger stays on screen.
+
 A row: `{ id, label, key, mono, secondary, description, icon, dot, tags,
 group, keywords, disabled, title, selected, closes, rich }`.
 
@@ -561,6 +596,31 @@ The CSS is `picker.css` in this folder, loaded by `main.jsx` before
 `App.css`. The class names (`.home-chip`, `.home-menu*`, `.home-pick*`,
 `.home-dot`) keep the prefix of the page they started on, and pickers that do
 not use the component yet draw the same classes.
+
+## PickedChips
+
+```jsx
+import PickedChips from '../components/ui/PickedChips'
+
+<PickedChips
+  label="Selected add-ons"
+  items={[{ id: 'notes', label: 'Notes', icon: 'N' }, { id: 'old', label: 'old', missing: true }]}
+  onRemove={(id) => remove(id)}
+/>
+```
+
+The picks of a multiple choice, as chips with a remove button, drawn above
+their picker. `ModelPicker multiple` draws them itself; with `ListPicker`,
+draw them yourself (before the picker, or in its `before` prop).
+
+| Prop | Notes |
+|---|---|
+| `items` | `{ id, label, icon, mono, missing }`. `icon` is a short mark before the label (a letter), `mono` draws an id, `missing` adds the "Not installed" tag. |
+| `onRemove(id)` | Called by a chip's remove button. Focus moves to the next chip, or to the picker beside the list after the last one. |
+| `label` | The accessible name of the list. |
+| `disabled` | Disables the remove buttons. |
+
+With no items it draws nothing.
 
 ## SideSheet
 

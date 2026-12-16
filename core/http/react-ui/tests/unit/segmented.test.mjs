@@ -23,6 +23,12 @@ test('segmented: filter mode keeps the pressed-button markup', () => {
   assert.equal(out, '<div class="ui-seg" role="group" aria-label="Show"><button type="button" class="ui-seg__item" aria-pressed="true" data-filter="a">A</button><button type="button" class="ui-seg__item" aria-pressed="false" disabled="" data-filter="b">B</button><button type="button" class="ui-seg__item" aria-pressed="false" data-filter="c">C</button><button type="button" class="ui-seg__item" aria-pressed="false" data-filter="d">D</button></div>')
 })
 
+test('segmented: fit adds the one-row class, and only then', () => {
+  assert.match(html({ mode: 'radio', fit: true, options: opts, value: 'a', label: 'Pick' }), /^<div class="ui-seg ui-seg--fit" role="radiogroup"/)
+  assert.match(html({ mode: 'radio', fit: true, className: 'x', options: opts, value: 'a', label: 'Pick' }), /^<div class="ui-seg ui-seg--fit x"/)
+  assert.match(html({ mode: 'radio', options: opts, value: 'a', label: 'Pick' }), /^<div class="ui-seg" role="radiogroup"/)
+})
+
 test('segmented: radio mode draws a radiogroup with one tab stop', () => {
   const out = html({ mode: 'radio', options: opts, value: 'c', label: 'Pick' })
   assert.match(out, /role="radiogroup" aria-label="Pick"/)

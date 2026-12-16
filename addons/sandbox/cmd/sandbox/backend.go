@@ -21,9 +21,11 @@ import (
 	"github.com/mudler/LocalAI/addons/sandbox/internal/sandbox/chv"
 	"github.com/mudler/LocalAI/addons/sandbox/internal/sandbox/gvisor"
 	"github.com/mudler/LocalAI/addons/sandbox/internal/sandbox/vz"
+	"github.com/mudler/LocalAI/addons/sandbox/internal/tools"
 	"github.com/mudler/LocalAI/core/services/studio/sandbox/host"
 	"github.com/mudler/LocalAI/core/services/studio/sandbox/runner"
 
+	"github.com/mudler/LocalAI/pkg/addons/contract"
 	"github.com/mudler/LocalAI/pkg/addons/sdk/atomicfile"
 	"github.com/mudler/LocalAI/pkg/addons/sdk/protocol"
 )
@@ -58,6 +60,23 @@ func unsupported(format string, a ...any) error {
 	return fmt.Errorf("%w: %s", sandbox.ErrUnsupported, fmt.Sprintf(format, a...))
 }
 
+// Folders of the data directory. imagesDir holds the guest images and is part
+// of a backup, so that a restore brings back an image that is known to work.
+// The others hold only what the add-on makes again by itself: unpackedDir the
+// trees that gVisor unpacks from its saved images (a backup keeps no symbolic
+// links or file modes, so a copy of a tree would not boot), and runscDir and
+// kvmBinDir the programs it copies from its package. The manifest declares
+// these three in data.cache; a test keeps the two lists equal.
+const (
+	imagesDir   = "images"
+	unpackedDir = "unpacked"
+	kvmBinDir   = "kvm-bin"
+	runscDir    = "runsc"
+)
+
+// cacheDirs are the folders the manifest must declare in data.cache.
+var cacheDirs = []string{kvmBinDir, runscDir, unpackedDir}
+
 // runscPath finds runsc and returns the path to use. A runsc that ships with
 // the add-on is checked against the checksum pinned for its architecture and
 // copied, with its helpers, into the data directory as executable files: the
@@ -66,12 +85,12 @@ func unsupported(format string, a ...any) error {
 // administrator's own and is used as it is.
 func runscPath(dataDir string) (string, error) {
 	if exe, err := os.Executable(); err == nil {
-		p, err := installRunsc(filepath.Dir(exe), filepath.Join(dataDir, "runsc"), runtime.GOARCH, runscPins)
+		p, err := installRunsc(filepath.Dir(exe), filepath.Join(dataDir, runscDir), runtime.GOARCH, runscPins)
 		if err == nil || !errors.Is(err, errNoPackagedRunsc) {
 			return p, err
 		}
 	}
-	p, err := sandbox.LookPath("runsc", filepath.Join(dataDir, "runsc"))
+	p, err := sandbox.LookPath("runsc", filepath.Join(dataDir, runscDir))
 	if err != nil {
 		return "", unsupported("runsc was not found next to the add-on or in a system folder")
 	}
@@ -86,7 +105,7 @@ func packagedKVMTools(dataDir string) (chv.Bins, error) {
 	if err != nil {
 		return chv.Bins{}, nil
 	}
-	return installKVMTools(filepath.Dir(exe), filepath.Join(dataDir, "kvm-bin"), runtime.GOARCH, kvmPins)
+	return installKVMTools(filepath.Dir(exe), filepath.Join(dataDir, kvmBinDir), runtime.GOARCH, kvmPins)
 }
 
 // errNoPackagedRunsc says the add-on's package carries no runsc.
@@ -208,7 +227,11 @@ func newSelector(dataDir string) (*backends.Selector, error) {
 		}
 		return nil
 	}
-	return backends.Open(backends.Options{
+	var sel *backends.Selector
+	// bases is where a backend keeps the trees its sandboxes share. It is in
+	// the data directory, since the host writes them.
+	bases := func(kind backends.Setting) string { return filepath.Join(dataDir, "run", "base", string(kind)) }
+	sel, err := backends.Open(backends.Options{
 		DataDir: dataDir,
 		KVM: func() (sandbox.Backend, error) {
 			if runtime.GOOS != "linux" {
@@ -222,8 +245,10 @@ func newSelector(dataDir string) (*backends.Selector, error) {
 				return nil, err
 			}
 			return chv.New(chv.Options{
+				BaseDir:      bases(backends.KVM),
+				Sharing:      sel.Sharing(backends.KVM),
 				StateDir:     filepath.Join(dataDir, "run", "kvm"),
-				CacheDir:     filepath.Join(dataDir, "images", "kvm"),
+				CacheDir:     filepath.Join(dataDir, imagesDir, "kvm"),
 				DefaultImage: guestImage,
 				Bin:          bins,
 				NoBwrap:      noBwrap(os.LookupEnv, inContainer(containerMarkers...)), //nolint:forbidigo // add-on entry point, a separate process: SANDBOX_NO_BWRAP is a setting of the host it runs on
@@ -240,7 +265,10 @@ func newSelector(dataDir string) (*backends.Selector, error) {
 			if err != nil {
 				return nil, err
 			}
-			return gvisor.New(gvisor.Options{StateDir: filepath.Join(dataDir, "run", "gvisor"), CacheDir: filepath.Join(dataDir, "images", "gvisor"), Runsc: runsc, DefaultImage: guestImage})
+			return gvisor.New(gvisor.Options{
+				BaseDir:  bases(backends.GVisor),
+				Sharing:  sel.Sharing(backends.GVisor),
+				StateDir: filepath.Join(dataDir, "run", "gvisor"), CacheDir: filepath.Join(dataDir, imagesDir, "gvisor"), UnpackDir: filepath.Join(dataDir, unpackedDir, "gvisor"), Runsc: runsc, DefaultImage: guestImage})
 		},
 		VZ: func() (sandbox.Backend, error) {
 			if runtime.GOOS != "darwin" || runtime.GOARCH != "arm64" {
@@ -249,7 +277,9 @@ func newSelector(dataDir string) (*backends.Selector, error) {
 			if err := noImage(); err != nil {
 				return nil, err
 			}
-			return vz.New(vz.Options{StateDir: filepath.Join(dataDir, "run", "vz"), CacheDir: filepath.Join(dataDir, "images", "vz"), DefaultImage: guestImage})
+			return vz.New(vz.Options{
+				BaseDir: bases(backends.VZ), Sharing: sel.Sharing(backends.VZ),
+				StateDir: filepath.Join(dataDir, "run", "vz"), CacheDir: filepath.Join(dataDir, imagesDir, "vz"), DefaultImage: guestImage})
 		},
 		Host: func() (sandbox.Backend, error) {
 			if ownerInWSL() {
@@ -261,6 +291,7 @@ func newSelector(dataDir string) (*backends.Selector, error) {
 			}})
 		},
 	})
+	return sel, err
 }
 
 // settingsAdapter is what the settings tools act on: the choice, and the
@@ -288,6 +319,23 @@ func (s settingsAdapter) PrepareProfile(ctx context.Context, profile string) {
 	}
 }
 
+// SyncCustom takes in the custom profiles. Old images are deleted later: a
+// large one takes long.
+func (s settingsAdapter) SyncCustom(ctx context.Context, set contract.CustomProfiles) {
+	if s.d != nil {
+		s.d.SyncLater(ctx, &set)
+	}
+}
+
+// PrepareCustom warms a custom profile. A person who selects a profile again
+// should not wait for the pull backoff.
+func (s settingsAdapter) PrepareCustom(ctx context.Context, profile string) {
+	if s.d != nil {
+		s.d.Retry(profile)
+		s.d.Prepare(ctx, profile)
+	}
+}
+
 func (s settingsAdapter) CurrentImage(profile string) string {
 	if s.d == nil {
 		return ""
@@ -296,6 +344,20 @@ func (s settingsAdapter) CurrentImage(profile string) string {
 }
 
 func (s settingsAdapter) Reset() { s.m.Reset(context.Background()) }
+
+// Close ends the image pulls, preparations and sweeps at shutdown, so that
+// none of them writes to the data directory after the add-on has closed.
+func (s settingsAdapter) Close(ctx context.Context) error {
+	if s.d == nil {
+		return nil
+	}
+	return s.d.Close(ctx)
+}
+
+var (
+	_ tools.ProfilePreparer = settingsAdapter{}
+	_ tools.CustomPreparer  = settingsAdapter{}
+)
 
 // unavailable is the runner of an add-on whose manager did not start.
 type unavailable struct{}

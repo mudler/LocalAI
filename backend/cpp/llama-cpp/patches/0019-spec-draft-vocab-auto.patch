@@ -1,0 +1,287 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+LocalAI draft vocabulary trim on top of 0018: a shortlist taken from the
+vocabulary, and a guard that picks the faster head.
+
+0018 takes the list of token ids from a file. This patch adds two ways that
+need no file. common_params_speculative_draft::vocab_trim (a size) builds the
+shortlist when the draft context is created: the control, user-defined and
+end-of-generation tokens, then the lowest ids up to the size (the ids of a
+byte-level BPE vocabulary are numbered by merge order, so the low ids are the
+common pieces). common_params_speculative_draft::vocab_auto picks the size from
+the vocabulary (draft_vocab_policy::auto_size) and lets the server choose, at
+run time, between the shortlist and the full head: llama_set_draft_vocab()
+switches the draft context, and the server measures the tokens per second of
+each head in alternating windows of steps and keeps the faster one
+(draft_vocab_policy::controller), so a text the shortlist does not cover falls
+back to the full vocabulary. --spec-draft-vocab also takes "auto" and a number.
+Exact: the target verifies every drafted token over the full vocabulary. Off by
+default (common_params). prepare.sh copies draft_vocab_policy.h into common/.
+Drop when upstream gets an equivalent (ggml-org/llama.cpp#31031 part 2, the
+context-aware rows, and #29143).
+See backend/cpp/llama-cpp/PATCHES.md in LocalAI.
+
+diff --git a/common/arg.cpp b/common/arg.cpp
+index a1ee65184..fff7f2932 100644
+--- a/common/arg.cpp
++++ b/common/arg.cpp
+@@ -4316,9 +4316,16 @@ common_params_context common_params_parser_init(common_params & params, llama_ex
+     add_opt(common_arg(
+         {"--spec-draft-vocab"}, "FNAME",
+         "draft LM head computes only the token ids in FNAME (JSON array or one id per line) and the end-of-generation ids, "
+-        "build the list with scripts/build-draft-vocab.py (default: full LM head)",
++        "build the list with scripts/build-draft-vocab.py; LocalAI: also auto, or a number of ids taken from the vocabulary (default: full LM head)",
+         [](common_params & params, const std::string & value) {
+-            params.speculative.draft.vocab_file = value;
++            // LocalAI: "auto" lets the server choose the size and the head, a number is the size of a shortlist taken from the vocabulary
++            if (value == "auto") {
++                params.speculative.draft.vocab_auto = true;
++            } else if (!value.empty() && value.find_first_not_of("0123456789") == std::string::npos) {
++                params.speculative.draft.vocab_trim = std::stoi(value);
++            } else {
++                params.speculative.draft.vocab_file = value;
++            }
+         }
+     ).set_spec().set_examples({LLAMA_EXAMPLE_SPECULATIVE, LLAMA_EXAMPLE_SERVER, LLAMA_EXAMPLE_CLI}).set_env("LLAMA_ARG_SPEC_DRAFT_VOCAB"));
+     add_opt(common_arg(
+diff --git a/common/common.h b/common/common.h
+index 5efa6cca2..79e360875 100644
+--- a/common/common.h
++++ b/common/common.h
+@@ -351,6 +351,8 @@ struct common_params_speculative_draft {
+     float p_min   = 0.0f; // minimum speculative decoding probability (greedy)
+ 
+     std::string vocab_file; // token ids the draft LM head computes, see --spec-draft-vocab (empty = full LM head)
++    int32_t vocab_trim = 0;     // LocalAI: no vocab_file: a shortlist of this many ids from the vocabulary (0 = full LM head)
++    bool    vocab_auto = false; // LocalAI: the server chooses between the shortlist and the full head from the measured speed
+ 
+     bool backend_sampling = true; // offload draft sampling to the backend (default: on)
+ 
+diff --git a/common/localai-draft-vocab.h b/common/localai-draft-vocab.h
+new file mode 100644
+index 000000000..63dd650f9
+--- /dev/null
++++ b/common/localai-draft-vocab.h
+@@ -0,0 +1,22 @@
++// SPDX-License-Identifier: MIT
++// LocalAI: the shortlist of a draft vocabulary trim (patches/0019). The decision
++// logic is draft_vocab_policy.h, copied next to this file by prepare.sh.
++
++#pragma once
++
++#include "draft_vocab_policy.h"
++#include "llama.h"
++
++#include <vector>
++
++// The ids of the shortlist of `size` ids: control and user-defined tokens, then the lowest ids.
++static inline std::vector<llama_token> localai_draft_vocab_ids(const llama_vocab * vocab, int32_t size) {
++    const int32_t n = llama_vocab_n_tokens(vocab);
++    std::vector<bool> keep(n, false);
++    for (llama_token i = 0; i < n; ++i) {
++        const auto a = llama_vocab_get_attr(vocab, i);
++        keep[i] = (a & (LLAMA_TOKEN_ATTR_CONTROL | LLAMA_TOKEN_ATTR_USER_DEFINED)) != 0 || llama_vocab_is_eog(vocab, i);
++    }
++    const auto ids = draft_vocab_policy::shortlist(n, size, keep);
++    return std::vector<llama_token>(ids.begin(), ids.end());
++}
+diff --git a/common/speculative.cpp b/common/speculative.cpp
+index 941024d0f..12d5746f0 100644
+--- a/common/speculative.cpp
++++ b/common/speculative.cpp
+@@ -1,6 +1,7 @@
+ #include "speculative.h"
+ 
+ #include "common.h"
++#include "localai-draft-vocab.h" // LocalAI: draft vocabulary trim
+ #include "ggml.h"
+ #include "ggml-cpp.h"
+ #include "llama.h"
+@@ -3320,6 +3321,23 @@ common_speculative_init_result::common_speculative_init_result(
+         cparams.n_vocab_subset = vocab_ids.size();
+     }
+ 
++    // LocalAI: no list given: a shortlist from the token attributes of the vocabulary
++    auto vocab_derive = [&](const llama_model * m) {
++        auto & d = params.speculative.draft;
++        if (vocab_ids.empty() && (d.vocab_trim > 0 || d.vocab_auto)) {
++            const llama_vocab * vocab = llama_model_get_vocab(m);
++            const int32_t size = d.vocab_trim > 0 ? d.vocab_trim : draft_vocab_policy::auto_size(llama_vocab_n_tokens(vocab));
++            if (size > 0) {
++                vocab_ids = localai_draft_vocab_ids(vocab, size);
++                cparams.vocab_subset   = vocab_ids.data();
++                cparams.n_vocab_subset = vocab_ids.size();
++            }
++        }
++        if (vocab_ids.empty()) {
++            d.vocab_auto = false; // nothing to choose between
++        }
++    };
++
+     std::string model_path;
+     if (has_draft) {
+         model_path = params.speculative.draft.mparams.path;
+@@ -3333,6 +3351,7 @@ common_speculative_init_result::common_speculative_init_result(
+ 
+         pimpl->model.reset(model_dft);
+ 
++        vocab_derive(model_dft); // LocalAI
+         llama_context * ctx_dft = llama_init_from_model(model_dft, cparams);
+         if (ctx_dft == nullptr) {
+             LOG_ERR("%s: failed to create MTP context\n", __func__);
+@@ -3345,6 +3364,8 @@ common_speculative_init_result::common_speculative_init_result(
+ 
+         LOG_INF("%s: creating MTP draft context against the target model '%s'\n", __func__, model_path.c_str());
+ 
++        vocab_derive(model_tgt); // LocalAI
++
+         llama_context * ctx_dft = llama_init_from_model(model_tgt, cparams);
+         if (ctx_dft == nullptr) {
+             LOG_ERR("%s: failed to create MTP context\n", __func__);
+diff --git a/include/llama.h b/include/llama.h
+index e6436f98b..c64d38fbe 100644
+--- a/include/llama.h
++++ b/include/llama.h
+@@ -1131,6 +1131,9 @@ extern "C" {
+     // TODO: rename to avoid confusion with llama_get_embeddings()
+     LLAMA_API void llama_set_embeddings(struct llama_context * ctx, bool embeddings);
+ 
++    // LocalAI: use the reduced LM head of a draft context (llama_context_params::vocab_subset) or the full one; no effect without a reduced head
++    LLAMA_API void llama_set_draft_vocab(struct llama_context * ctx, bool reduced);
++
+     // Set whether to use causal attention or not
+     // If set to true, the model will only attend to the past tokens
+     LLAMA_API void llama_set_causal_attn(struct llama_context * ctx, bool causal_attn);
+diff --git a/src/llama-context.cpp b/src/llama-context.cpp
+index cca10c48e..bcddb5961 100644
+--- a/src/llama-context.cpp
++++ b/src/llama-context.cpp
+@@ -3146,7 +3146,7 @@ llm_graph_params llama_context::graph_params(
+         /*.n_outputs   =*/ n_outputs,
+         /*.cb          =*/ graph_get_cb(),
+         /*.res         =*/ res,
+-        /*.vocab_subset =*/ vocab_subset.get(),
++        /*.vocab_subset =*/ vocab_subset_active ? vocab_subset.get() : nullptr, // LocalAI: llama_set_draft_vocab
+     };
+ }
+ 
+@@ -3169,6 +3169,14 @@ void llama_context::sched_graph_realloc(ggml_backend_sched_t sched, ggml_cgraph
+             lctx->n_reallocs_same, lctx->n_reallocs_diff);
+ }
+ 
++// LocalAI: the graph shape changes with the head, so the next decode reserves again
++void llama_context::set_vocab_subset_active(bool value) {
++    if (vocab_subset && vocab_subset_active != value) {
++        sched_need_reserve = true;
++    }
++    vocab_subset_active = value;
++}
++
+ // reduced draft LM head: the listed ids get exact logits from a copy of their rows of the head, every other id gets -inf
+ void llama_context::vocab_subset_init(const llama_token * list, size_t n_list) {
+     // the list holds target ids, which need not match the head rows of a draft that maps its own vocabulary with d2t
+@@ -5038,6 +5046,10 @@ struct ggml_cgraph * llama_graph_reserve(
+ 
+ // llama adapter API
+ 
++void llama_set_draft_vocab(llama_context * ctx, bool reduced) { // LocalAI
++    ctx->set_vocab_subset_active(reduced);
++}
++
+ int32_t llama_set_adapters_lora(
+             llama_context * ctx,
+             llama_adapter_lora ** adapters,
+diff --git a/src/llama-context.h b/src/llama-context.h
+index 5f0c00692..b77da4f2f 100644
+--- a/src/llama-context.h
++++ b/src/llama-context.h
+@@ -122,6 +122,7 @@ struct llama_context {
+     void set_abort_callback(bool (*abort_callback)(void * data), void * abort_callback_data);
+ 
+     void set_embeddings (bool value);
++    void set_vocab_subset_active(bool value); // LocalAI: switch between the reduced and the full LM head
+     void set_embeddings_nextn(bool value, bool masked);
+     void set_embeddings_layer_inp(uint32_t lid, bool enable);
+     void set_embeddings_layer_inp_dev(bool value);
+@@ -497,6 +498,7 @@ private:
+ 
+     // reduced draft LM head, nullptr = full LM head
+     std::unique_ptr<llama_vocab_subset>  vocab_subset;
++    bool                                 vocab_subset_active = true; // LocalAI: llama_set_draft_vocab
+     std::vector<ggml_context_ptr>        vocab_subset_ctxs;
+     std::vector<ggml_backend_buffer_ptr> vocab_subset_bufs;
+ 
+diff --git a/src/llama-graph.h b/src/llama-graph.h
+index f5f9b4894..853f6cfd4 100644
+--- a/src/llama-graph.h
++++ b/src/llama-graph.h
+@@ -1004,6 +1004,7 @@ struct llm_graph_params {
+             h_nextn_dev   == other.h_nextn_dev   &&
+             h_nextn_src   == other.h_nextn_src   &&
+             model == other.model &&
++            vocab_subset == other.vocab_subset && // LocalAI: llama_set_draft_vocab
+             gtype == other.gtype &&
+             cvec  == other.cvec  &&
+             loras == other.loras &&
+diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
+index 7ce4e86a5..986b1eb3a 100644
+--- a/tools/server/server-context.cpp
++++ b/tools/server/server-context.cpp
+@@ -1,6 +1,7 @@
+ #include "server-context.h"
+ #include "serving_policy.h" // LocalAI paged serving, see backend/cpp/llama-cpp/PATCHES.md in LocalAI
+ #include "draft_policy.h" // LocalAI: adaptive draft length (spec_adaptive)
++#include "draft_vocab_policy.h" // LocalAI: draft vocabulary trim guard (spec_vocab_trim auto)
+ #include <atomic>
+ #include <thread>
+ #include "base64.hpp"
+@@ -1504,6 +1505,7 @@ private:
+                     return false;
+                 }
+ 
++                params_base.speculative.draft.vocab_auto = params_dft.speculative.draft.vocab_auto; // LocalAI: spec_vocab_trim auto (cleared when there is no shortlist)
+                 params_base.speculative.draft.ctx_tgt = ctx_tgt;
+                 params_base.speculative.draft.ctx_dft = ctx_dft;
+             }
+@@ -2189,6 +2191,9 @@ private:
+     bool    spec_paused_now = false; // LocalAI: drafting paused by spec_max_streams
+     draft_policy::policy spec_policy;  // LocalAI: spec_adaptive draft lengths
+     int32_t spec_n_decode = 0;         // LocalAI: decode tokens of this step's batch (spec_adaptive)
++    draft_vocab_policy::controller spec_vocab; // LocalAI: shortlist or full draft head (spec_vocab_trim auto)
++    int32_t spec_vocab_tokens = 0;     // LocalAI: tokens the verifies of this step produced
++    int64_t spec_vocab_us     = 0;     // LocalAI: drafter time of this step
+ 
+     // start a prompt from the cells of another slot that holds a longer prefix of it, busy or idle:
+     // seq_cp shares the cells, nothing is copied or computed again. Returns the new n_past.
+@@ -4627,6 +4632,15 @@ private:
+             }
+         }
+         spec_policy.observe_step(ggml_time_us() - t_step, batch.size(), batch.size() == spec_n_decode); // LocalAI: spec_adaptive
++        if (params_base.speculative.draft.vocab_auto && ctx_dft && spec_vocab_tokens > 0 && batch.size() == spec_n_decode) { // LocalAI: spec_vocab_trim auto
++            if (spec_vocab.observe(spec_vocab_tokens, (double) (ggml_time_us() - t_step + spec_vocab_us))) {
++                llama_set_draft_vocab(ctx_dft, spec_vocab.head());
++                SRV_INF("spec_vocab_trim: %s head (tokens/s: shortlist %.1f, full %.1f)\n", spec_vocab.head() ? "shortlist" : "full",
++                        spec_vocab.rate_of(true), spec_vocab.rate_of(false));
++            }
++        }
++        spec_vocab_tokens = 0;
++        spec_vocab_us     = 0;
+ 
+         try {
+             update_score_suffixes();
+@@ -4928,6 +4942,7 @@ private:
+                 const int64_t t_draft = ggml_time_us(); // LocalAI: spec_adaptive
+                 common_speculative_draft(spec.get());
+                 spec_policy.observe_draft(ggml_time_us() - t_draft); // LocalAI: spec_adaptive
++                spec_vocab_us += ggml_time_us() - t_draft; // LocalAI: spec_vocab_trim auto
+             });
+         }
+ 
+@@ -6150,6 +6165,7 @@ private:
+ 
+                 GGML_ASSERT(accepted.size() >= 1);
+ 
++                spec_vocab_tokens += (int32_t) accepted.size(); // LocalAI: spec_vocab_trim auto
+                 if (params_base.spec_adaptive && !slot.spec_is_replay && synth_probs.empty()) { // LocalAI: spec_adaptive
+                     spec_policy.observe_accept(slot.id, (int32_t) n_draft, (int32_t) accepted.size() - 1, slot.spec_draft_p.size() >= n_draft ? slot.spec_draft_p.data() : nullptr);
+                 }

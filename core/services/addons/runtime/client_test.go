@@ -151,9 +151,24 @@ var _ = Describe("Invalid-request refusals of the add-on", func() {
 		var r *Refusal
 		Expect(errors.As(e, &r)).To(BeTrue())
 		Expect(r.Status).To(Equal(http.StatusBadRequest))
-		Expect(len(r.Reason)).To(BeNumerically("<=", 64))
+		Expect(len(r.Reason)).To(BeNumerically("<=", 200))
 		Expect(r.Reason).NotTo(ContainSubstring("\x00"))
 	})
+	DescribeTable("keeps the printable ASCII of the first line, so the model can correct its call",
+		func(body, want string) {
+			c := refusing(http.StatusBadRequest, body)
+			_, e := c.Read(context.Background(), envelope("read"))
+			var r *Refusal
+			Expect(errors.As(e, &r)).To(BeTrue())
+			Expect(r.Reason).To(Equal(want))
+		},
+		Entry("punctuation", "pattern needs one {0000} number and one {yyyy} or {yy}", "pattern needs one {0000} number and one {yyyy} or {yy}"),
+		Entry("every printable mark", `a!"#$%&'()*+,-./:;<=>?@[\]^_`+"`{|}~z", `a!"#$%&'()*+,-./:;<=>?@[\]^_`+"`{|}~z"),
+		Entry("a second line", "first line.\nsecond line", "first line."),
+		Entry("control and non-ASCII bytes", "a\x00b\x1b[31mc\r\td\x7f\u00e9\u2028e", "ab[31mcde"),
+		Entry("spaces around the line", "  padded  \nrest", "padded"),
+		Entry("a long sentence", strings.Repeat("x", 4096), strings.Repeat("x", 200)),
+	)
 	It("leaves 503, 500 and 404 as outages", func() {
 		for _, status := range []int{http.StatusServiceUnavailable, http.StatusInternalServerError, http.StatusNotFound} {
 			c := refusing(status, "no")

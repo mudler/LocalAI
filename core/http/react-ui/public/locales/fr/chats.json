@@ -199,6 +199,8 @@
       "basics": "Connexion",
       "name": "Nom",
       "nameHelp": "Affiché dans le menu Outils d'un chat.",
+      "agentsOnly": "Réservé aux agents",
+      "agentsOnlyHelp": "Non proposé dans les chats sans agent. Un agent enregistré qui le nomme l'utilise toujours.",
       "url": "Adresse",
       "urlHelp": "Les serveurs d'un réseau privé sont refusés, sauf si un administrateur les autorise.",
       "command": "Commande",
@@ -432,7 +434,7 @@
     },
     "consent": {
       "title": "Exécuter cette commande sur cette machine ?",
-      "body": "Les commandes s'exécutent sur cette machine sans isolation. Elles peuvent lire les fichiers que LocalAI peut lire et joindre Internet et votre réseau.",
+      "body": "Les commandes s'exécutent sur cette machine sans isolation. Elles peuvent lire les fichiers que {{appName}} peut lire et joindre Internet et votre réseau.",
       "once": "Exécuter une fois",
       "always": "Toujours sur cette instance",
       "deny": "Ne pas exécuter",
@@ -462,8 +464,8 @@
       "changes": "Modifications suggérées",
       "memory": "Mémoire",
       "history": "Anciens chats",
-      "localai_client": "Client LocalAI",
-      "localai_admin": "Administration LocalAI"
+      "localai_client": "Client {{appName}}",
+      "localai_admin": "Administration {{appName}}"
     },
     "builtinBy": "{{tools}} · intégrés",
     "onDemand": "Chargé à la demande",
@@ -645,6 +647,8 @@
     "rules": "Règles de ce chat",
     "cards": "Demandes de ce chat",
     "ruleAllow": "Autorisé pour ce chat",
+    "removeSandboxLabel": "Lever le blocage de {{host}} pour les commandes isolées",
+    "ruleSandboxDeny": "Bloqué pour les commandes isolées dans ce chat",
     "ruleDeny": "Refusé pour ce chat",
     "aboveLimit": "au-dessus de la limite, ne s’applique pas",
     "remove": "Retirer",
@@ -681,9 +685,10 @@
       "rowOff": "Désactivé : l’administrateur n’a pas autorisé l’accès au réseau.",
       "runner": "l’extension qui exécute les commandes"
     },
-    "allowedHostsOff": "Ils s’appliquent quand le réseau est activé.",
+    "allowedHostsOff": "Ils sont autorisés sans demander, sauf si vous désactivez le réseau pour ce chat.",
     "allowedHostsNote": "Domaines ajoutés par votre administrateur : {{count}}.",
     "customDomains": "Personnalisé atteint les registres de paquets et ces domaines, définis par votre administrateur :",
+    "denyDestination": "Bloquer {{host}} dans ce chat",
     "customEmpty": "Personnalisé atteint seulement les registres de paquets. Votre administrateur n’a pas ajouté d’autres domaines.",
     "customLabel": "Domaines personnalisés",
     "customEdit": "Modifier les domaines",
@@ -740,7 +745,8 @@
     "source": {
       "trigger": "Déclencheur",
       "connector": "Connecteur",
-      "system": "LocalAI"
+      "system": "LocalAI",
+      "addon": "Extension : {{name}}"
     },
     "itemUnread": "{{title}}, non lue",
     "arrived": "Nouvelle notification : {{title}}",
@@ -828,6 +834,9 @@
           "title": "Modèle {{name}} : ancienne version supprimée",
           "body_one": "{{count}} ancien fichier supprimé.",
           "body_other": "{{count}} anciens fichiers supprimés."
+        },
+        "evicted": {
+          "title": "{{names}} déchargé sur {{node}} pour charger {{model}}"
         }
       },
       "run": {
@@ -881,6 +890,12 @@
         "dropped": "Le rappel de « {{title}} » a été supprimé avec sa veille.",
         "lastKnown": "Rappel du prochain « {{title}} » mis : {{when}}. C'est la dernière date connue ; une modification de l'élément met les suivantes.",
         "seriesEnded": "Aucune date suivante de « {{title}} » n'est connue, il n'a donc pas de rappel. Une modification de l'élément met le prochain."
+      },
+      "approval": {
+        "title": "{{workflow}} vous attend",
+        "step": "{{step}} : approuvez-la ou refusez-la avant qu’elle s’exécute.",
+        "agentCall": "{{step}} : l’agent veut faire un appel qui envoie ou supprime.",
+        "message": "{{step}} : {{message}}"
       }
     },
     "tabs": {
@@ -925,7 +940,27 @@
     "openUpdates": "Ouvrir Mises à jour",
     "updatesPending_one": "{{count}} mise à jour disponible",
     "updatesPending_other": "{{count}} mises à jour disponibles",
-    "updatesNone": "Tout est à jour"
+    "updatesNone": "Tout est à jour",
+    "approvals": {
+      "title": "En attente de votre réponse",
+      "stepTitle": "{{workflow}} : {{step}}",
+      "callTitle": "{{workflow}} veut utiliser {{tool}}",
+      "ofOwner": "Partagé par {{name}}",
+      "until": "Se ferme {{when}}",
+      "readOnly": "Vous voyez cette demande, mais seules les personnes qui peuvent modifier le projet peuvent y répondre.",
+      "approve": "Approuver",
+      "approveEdited": "Approuver avec les modifications",
+      "reject": "Refuser",
+      "edit": "Modifier d'abord",
+      "badJson": "{{field}} n'est pas écrit correctement. Vérifiez les crochets et les guillemets.",
+      "offTitle": "Les approbations sont désactivées sur ce serveur.",
+      "offBody": "Un administrateur les a désactivées : les automatisations envoient et suppriment sans demander à personne.",
+      "receipt": {
+        "approved": "Approuvé. L'automatisation continue.",
+        "rejected": "Refusé. L'étape ne s'exécute pas.",
+        "closed": "Quelqu'un a déjà répondu, ou la demande est fermée."
+      }
+    }
   },
   "change": {
     "loading": "Lecture de la modification du déclencheur...",
@@ -1595,7 +1630,21 @@
   },
   "subAgents": {
     "waiting": "En attente de : {{what}}",
-    "looping": "En boucle"
+    "looping": "En boucle",
+    "waitingForYou": "En attente de vous",
+    "question": "Question #{{code}}",
+    "change": "Modification à approuver #{{code}}",
+    "answerLabel": "Votre réponse",
+    "send": "Répondre",
+    "approve": "Approuver",
+    "deny": "Refuser",
+    "summaryOnly": "Ceci est un résumé. Consultez la page des modules pour voir la modification complète.",
+    "connection": "Connexion : {{name}}",
+    "ended": {
+      "stopped": "Arrêté",
+      "failed": "Échec",
+      "expired": "Expiré"
+    }
   },
   "connectionsTabs": {
     "label": "Sections des connexions",
@@ -1614,6 +1663,7 @@
     "tools": "Programmes : {{tools}}",
     "notAllowed": "Votre administrateur ne vous a pas donné ce profil",
     "absent": "Cette version n'a pas d'image pour ce profil",
+    "customAbsent": "Cet hôte ne peut pas exécuter d'images personnalisées",
     "unavailable": "{{title}} n'est pas disponible : {{reason}}.",
     "draft": "La nouvelle conversation démarre dans {{title}}. Choisissez un profil ici, ou changez-le plus tard dans la conversation.",
     "source": {
@@ -1624,7 +1674,7 @@
     "switchWarning": "Le changement redémarre la sandbox. Vos fichiers restent. Les processus en cours et les paquets installés sont perdus.",
     "switchTo": "Passer à {{title}}",
     "cancel": "Annuler",
-    "preparing": "Préparation de l'image {{title}}, {{percent}} %",
+    "preparing": "Préparation de l'image {{title}}",
     "failed": "L'image {{title}} n'a pas pu être préparée : {{error}}",
     "fallback": "{{title}} n'a pas pu être utilisé, les commandes s'exécutent donc dans {{base}}.",
     "newerImage": "Une image plus récente est disponible. Elle s'applique au redémarrage de la sandbox.",
@@ -1658,7 +1708,50 @@
       "reload": "Recharger",
       "ownerError": "Les paramètres du propriétaire sont indisponibles ou ont changé : {{message}}",
       "save": "Enregistrer",
-      "loadError": "Les profils de sandbox n'ont pas pu être lus."
+      "loadError": "Les profils de sandbox n'ont pas pu être lus.",
+      "custom": {
+        "title": "Profils personnalisés",
+        "intro": "Des profils avec vos propres images. Seuls les administrateurs peuvent les ajouter. Chaque image doit être désignée par son digest et se trouver dans un registre qui autorise le téléchargement anonyme.",
+        "new": "Nouveau profil",
+        "providerDefault": "Valeur du fournisseur",
+        "toolsPlaceholder": "go, make",
+        "field": {
+          "id": "ID",
+          "title": "Nom",
+          "description": "Description",
+          "image": "Image (nom@sha256:…)",
+          "cpus": "CPU",
+          "memory_mib": "Mémoire, en Mio",
+          "disk_mib": "Disque, en Mio",
+          "tools": "Programmes ajoutés par l'image, séparés par des virgules"
+        },
+        "error": {
+          "id": "ID : minuscules, chiffres et -, commençant par une lettre, 32 caractères au plus. Il ne peut pas être répété ni valoir base, media ou office.",
+          "title": "Nom : de 1 à 40 caractères de texte brut.",
+          "description": "Description : de 1 à 200 caractères de texte brut.",
+          "image": "Image : utilisez nom@sha256:<digest>, 512 caractères au plus. Un tag n'est pas accepté.",
+          "cpus": "CPU : de 0 à 64.",
+          "memory_mib": "Mémoire : 0, ou de 256 à 262144 Mio.",
+          "disk_mib": "Disque : 0, ou de 64 à 1048576 Mio.",
+          "tools": "Programmes : 24 au plus, 40 caractères au plus chacun, sans répétition.",
+          "count": "Il y a trop de profils personnalisés."
+        },
+        "phase": {
+          "idle": "Pas encore préparée",
+          "ready": "Prête",
+          "pulling": "Préparation, {{percent}} %",
+          "failed": "Échec",
+          "absent": "Aucune image"
+        },
+        "notOffered": "Non proposé par le backend actuel",
+        "prepare": "Préparer maintenant",
+        "cannotPrepare": "Le backend actuel ne peut pas préparer cette image.",
+        "prepareError": "L'image n'a pas pu être préparée : {{message}}",
+        "remove": "Supprimer le profil",
+        "add": "Ajouter un profil",
+        "limit": "Vous pouvez ajouter {{max}} profils au plus.",
+        "unsupported": "Mettez à jour ce module pour ajouter des profils avec vos propres images."
+      }
     }
   },
   "harness": {
@@ -1734,6 +1827,8 @@
     "sourcePick": "Choisir un module",
     "types": "Changements à suivre",
     "typesHelp": "Ne cochez rien pour suivre chaque changement.",
+    "typeOneHelp": "Choisissez un changement. Une automatisation en prend un seul.",
+    "typeAny": "Tous les changements",
     "offset": "Me rappeler",
     "none": "Pas de rappel par défaut",
     "atTime": "À l'heure",
@@ -1848,5 +1943,51 @@
     "discardTitle": "Terminer le chat privé ?",
     "discardMessage": "Le chat est supprimé et ne peut plus être rouvert.",
     "discardConfirm": "Terminer le chat"
+  },
+  "tool": {
+    "card": {
+      "ran_one": "1 commande exécutée",
+      "ran_other": "{{count}} commandes exécutées",
+      "ranOn_one": "1 commande exécutée sur {{name}}",
+      "ranOn_other": "{{count}} commandes exécutées sur {{name}}",
+      "changed_one": "1 modification faite",
+      "changed_other": "{{count}} modifications faites",
+      "changedOn_one": "1 modification faite dans {{name}}",
+      "changedOn_other": "{{count}} modifications faites dans {{name}}",
+      "files_one": "1 fichier de sortie",
+      "files_other": "{{count}} fichiers de sortie",
+      "failed_one": "1 en échec",
+      "failed_other": "{{count}} en échec",
+      "waiting_one": "1 non appliquée",
+      "waiting_other": "{{count}} non appliquées",
+      "canUndo_one": "1 peut être annulée",
+      "canUndo_other": "{{count}} peuvent être annulées",
+      "applied_one": "{{count}} appliquée",
+      "applied_other": "{{count}} appliquées",
+      "noUndoRun_one": "La commande a été exécutée, elle ne peut donc pas être annulée.",
+      "noUndoRun_other": "Les commandes ont été exécutées, elles ne peuvent donc pas être annulées.",
+      "noUndo_one": "Cette modification ne peut pas être annulée.",
+      "noUndo_other": "Ces modifications ne peuvent pas être annulées.",
+      "noUndoWhy_one": "Cette modification ne peut pas être annulée : {{reason}}.",
+      "noUndoWhy_other": "Ces modifications ne peuvent pas être annulées : {{reason}}.",
+      "someNoUndo_one": "1 de ces modifications ne peut pas être annulée.",
+      "someNoUndo_other": "{{count}} de ces modifications ne peuvent pas être annulées.",
+      "noUndoTag": "Pas d’annulation",
+      "download": "Ici, un fichier ne montre que son début. Téléchargez-le pour tout lire.",
+      "exit": "Code de sortie {{code}}",
+      "notApplied": "Non appliquée",
+      "previewStart": "Le début du fichier.",
+      "pageNoDownload": "Une page web n’est pas proposée au téléchargement.",
+"pageSealed": "Ce fichier ne peut être ni téléchargé ni prévisualisé.",
+      "downloadButton": "Télécharger",
+      "downloadFile": "Télécharger {{name}}",
+      "review": "Vérifier et confirmer",
+      "reviewUnavailable": "Le module est désactivé ou ne peut pas afficher son approbation ici : cette modification ne peut donc pas être ouverte depuis la discussion.",
+      "held_one": "1 modification attend votre confirmation",
+      "held_other": "{{count}} modifications attendent votre confirmation"
+    }
+  },
+  "confirmDelete": {
+    "workflow": "Le workflow, ses exécutions et son départ sont supprimés."
   }
 }

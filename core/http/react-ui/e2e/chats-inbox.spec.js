@@ -59,7 +59,7 @@ test.describe('Inbox panel', () => {
     await expect(page.getByTestId('inbox-item').first()).toContainText('Inbox summary failed')
     await expect(page.getByTestId('inbox-item').nth(1)).toContainText('Team chat was switched off')
     // Failed looks through everything kept, not one page.
-    expect(inbox.lists.at(-1)).toContain('limit=500')
+    expect(inbox.lists.at(-1)).toContain('limit=1500')
 
     // Read everything: the unread view says so.
     await page.getByTestId('inbox-mark-all').click()

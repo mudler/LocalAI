@@ -10,7 +10,7 @@ import (
 )
 
 // index serves one library that lists the given add-on ids.
-func index(t *testing.T, ids ...string) string {
+func index(t testing.TB, ids ...string) string {
 	t.Helper()
 	var rs []Release
 	for _, id := range ids {
@@ -24,12 +24,12 @@ func index(t *testing.T, ids ...string) string {
 }
 
 type fixture struct {
-	t *testing.T
+	t testing.TB
 	s *Sources
 	c Catalog
 }
 
-func newFixture(t *testing.T) *fixture {
+func newFixture(t testing.TB) *fixture {
 	t.Helper()
 	s, err := OpenStore(filepath.Join(t.TempDir(), "addons", "sources.json"))
 	if err != nil {

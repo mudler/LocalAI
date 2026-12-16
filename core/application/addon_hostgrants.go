@@ -13,6 +13,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/http/auth"
 	"github.com/mudler/LocalAI/core/services/addons"
 	"github.com/mudler/LocalAI/core/services/addons/gateway"
@@ -21,6 +22,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/addons/hostsettings"
 	"github.com/mudler/LocalAI/core/services/addons/packages"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
+	"github.com/mudler/LocalAI/pkg/oci/cosignverify"
 	"github.com/mudler/xlog"
 )
 
@@ -33,6 +35,9 @@ const (
 // errHostGrantsLocked is what a write answers when the deployment keeps the
 // policy file and flags the only source of grants.
 var errHostGrantsLocked = errors.New("host grants are locked by the deployment")
+
+// errPrivilegedNeedsApproval refuses a privileged grant that no person made.
+var errPrivilegedNeedsApproval = errors.New("a privileged host operation needs an explicit approval")
 
 // addonHostGrants is the owner's side of the UI host grants: the document, its
 // audit file, the deployment floor and the glue to the add-on manager. Only
@@ -89,7 +94,24 @@ func (a *Application) hostGrantsFloorFromConfig() hostgrants.Floor {
 	if a.applicationConfig == nil {
 		return hostgrants.Floor{}
 	}
-	return hostGrantsFloor(a.applicationConfig.AddonHostOps, a.applicationConfig.AddonHostDeny)
+	floor := hostGrantsFloor(a.applicationConfig.AddonHostOps, a.applicationConfig.AddonHostDeny)
+	floor.Bound = preinstallBinding(a.applicationConfig.AddonPreinstall)
+	floor.CredentialHosts = map[string][]string{}
+	for _, e := range a.applicationConfig.AddonPreinstall.Addons {
+		floor.CredentialHosts[e.ID] = slices.Clone(e.CredentialHosts)
+	}
+	return floor
+}
+
+// preinstallBinding maps each preinstall entry to the library identity that
+// its privileged deployment grants are bound to.
+func preinstallBinding(p config.AddonPreinstall) map[string]string {
+	out := map[string]string{}
+	for _, e := range p.Addons {
+		l := e.Library
+		out[e.ID] = packages.PolicyLibraryIdentity(l.ID, l.URL, l.Channel, l.SignerPolicy())
+	}
+	return out
 }
 
 // openAddonHostGrants opens the document and the audit file under the owner's
@@ -115,6 +137,7 @@ func (a *Application) openAddonHostGrants(root string) {
 		// administrator, so a UI write proves nothing about who made it.
 		g.locked, g.lockedReason = true, gateway.LockedNoAuth
 	}
+	g.floor.UILocked = g.locked
 	g.store, g.storeErr = hostgrants.Open(filepath.Join(root, addonHostGrantsFile))
 	if g.storeErr == nil {
 		var err error
@@ -220,7 +243,8 @@ func (g *addonHostGrants) mgr() *addons.Manager {
 func (g *addonHostGrants) context(id string) hostgrants.Context {
 	c := hostgrants.Context{Registered: func(op string) bool { return supportedOps[op] }}
 	if m := g.mgr(); m != nil {
-		c.Identity, c.Completed = m.TrustedIdentity(id), m.OperationCompleted
+		p := m.TrustedPackage(id)
+		c.Identity, c.Package, c.Key, c.Completed = m.TrustedIdentity(id), p.Library, p.Key, m.OperationCompleted
 	} else {
 		c.Completed = func(string) bool { return false }
 	}
@@ -243,6 +267,26 @@ func (f failClosed) broken() bool {
 		return true
 	}
 	return false
+}
+
+// ForPackage implements hostops.PackageScoped.
+func (f failClosed) ForPackage(p hostops.Package) hostops.Authority {
+	f.inner = hostops.ForPackage(f.inner, p)
+	return f
+}
+
+// ForPending implements hostops.PendingScoped.
+func (f failClosed) ForPending(operationID, identity string) hostops.Authority {
+	f.inner = hostops.ForPending(f.inner, operationID, identity)
+	return f
+}
+
+// CredentialScope implements hostops.CredentialScoper.
+func (f failClosed) CredentialScope(id string) hostops.CredentialScope {
+	if id == "" || f.broken() {
+		return hostops.CredentialScope{}
+	}
+	return hostops.CredentialScopeOf(f.inner, id)
 }
 
 func (f failClosed) Allows(id, op string) (bool, hostops.Reason) {
@@ -286,6 +330,20 @@ func (a *Application) AddonHostGrantsStore() *hostgrants.Store {
 // manager to look again at what each add-on holds, in the background, and never
 // blocks. The Authority needs no call: it reads the store on every operation.
 func (a *Application) AddonHostGrantsAfterChange(addonIDs []string) {
+	// Asked here and not only through the manager, whose look at the add-ons
+	// can fail: a revoke or a deny takes a credential out of use either way.
+	if a.addonCredentials != nil {
+		a.addonCredentials.Refresh()
+	}
+	if a.addonBranding != nil {
+		a.addonBranding.Prune()
+	}
+	if a.addonSetup != nil {
+		a.addonSetup.Prune()
+	}
+	if a.addonUserLimit != nil {
+		a.addonUserLimit.Prune()
+	}
 	if g := a.addonGrants; g != nil {
 		g.refreshSoon(a.applicationConfig.Context, addonIDs)
 	}
@@ -393,6 +451,12 @@ func (g *addonHostGrants) stage(ctx context.Context, s addons.GrantStage, defaul
 			source = hostgrants.SourceBlanket
 		}
 	}
+	// The blanket switch and the first-install defaults are no approval of a
+	// person, whatever the caller planned.
+	if (defaults || s.Blanket != "") && slices.ContainsFunc(s.Ops, hostgrants.Privileged) {
+		g.auditAppend(hostgrants.AuditEntry{Event: hostgrants.AuditRefused, AddonID: s.AddonID, OperationID: s.OperationID, Reason: "privileged_needs_approval", By: s.Actor.UserID})
+		return errPrivilegedNeedsApproval
+	}
 	for range 3 {
 		snap, err := g.store.Snapshot(ctx)
 		if err != nil {
@@ -406,10 +470,10 @@ func (g *addonHostGrants) stage(ctx context.Context, s addons.GrantStage, defaul
 			}
 		}
 		prev := snap.Grants[s.AddonID]
-		if prev.Identity == s.Identity && stagedBy(prev, s.OperationID) {
+		if prev.Identity == s.Identity && (stagedBy(prev, s.OperationID) || prev.CredentialOperationID == s.OperationID) {
 			return nil
 		}
-		if s.ExpectedRevision != 0 && s.ExpectedRevision != snap.Revision {
+		if (s.RequireRevision || s.ExpectedRevision != 0) && s.ExpectedRevision != snap.Revision {
 			g.auditAppend(hostgrants.AuditEntry{Event: hostgrants.AuditRefused, AddonID: s.AddonID, OperationID: s.OperationID, Reason: "revision_conflict", By: s.Actor.UserID})
 			return addons.ErrGrantsConflict
 		}
@@ -422,29 +486,65 @@ func (g *addonHostGrants) stage(ctx context.Context, s addons.GrantStage, defaul
 			}
 		}
 		entry := hostgrants.AddonGrants{Identity: s.Identity, Generation: s.Generation, OperationID: s.OperationID}
-		have := map[string]bool{}
+		have := map[string]int{}
 		fresh := true
 		if len(prev.Ops) > 0 && prev.Identity == s.Identity {
 			entry.Ops, entry.Generation, entry.OperationID = slices.Clone(prev.Ops), s.Generation, prev.OperationID
-			for _, op := range prev.Ops {
-				have[op.Name] = true
+			// The hosts keep the key they were approved for, so another
+			// package does not get them.
+			entry.CredentialHosts, entry.CredentialKey = slices.Clone(prev.CredentialHosts), prev.CredentialKey
+			entry.CredentialOperationID, entry.CredentialPrevious = prev.CredentialOperationID, prev.CredentialPrevious
+			for i, op := range prev.Ops {
+				have[op.Name] = i
 			}
 			fresh = false
 		}
 		var added []string
 		for _, name := range s.Ops {
-			if have[name] {
+			i, held := have[name]
+			// A privileged grant of another package is approved again.
+			if held && (!hostgrants.Privileged(name) || entry.Ops[i].Key == s.Key) {
 				continue
 			}
 			op := hostgrants.OpGrant{Name: name, Source: source, At: g.now(), By: s.Actor.UserID, Version: s.Version, BlanketRevision: blanketRev}
 			if !fresh {
 				op.OperationID = s.OperationID
 			}
-			entry.Ops = append(entry.Ops, op)
+			if hostgrants.Privileged(name) {
+				op.Key = s.Key
+			}
+			if held {
+				old := entry.Ops[i]
+				old.OperationID, old.Replaced = hostgrants.EffectiveOperationID(prev, old), nil
+				op.Replaced = &old
+				entry.Ops[i] = op
+			} else {
+				entry.Ops = append(entry.Ops, op)
+			}
 			added = append(added, name)
 		}
-		if len(added) == 0 {
+		// The hosts of an approval and the key of its package are set
+		// together, and take effect with the operation.
+		hostsChanged := false
+		if len(s.CredentialHosts) > 0 && s.Key != "" &&
+			slices.ContainsFunc(entry.Ops, func(o hostgrants.OpGrant) bool { return contract.IsCredentialSetOp(o.Name) }) {
+			hosts := slices.Clone(s.CredentialHosts)
+			slices.Sort(hosts)
+			if entry.CredentialKey != s.Key || !slices.Equal(entry.CredentialHosts, hosts) {
+				var before *hostgrants.CredentialApproval
+				if old := prev.CredentialHostsFor(prev.CredentialKey, g.completed); !fresh && len(old) > 0 {
+					before = &hostgrants.CredentialApproval{Hosts: old, Key: prev.CredentialKey}
+				}
+				entry.CredentialHosts, entry.CredentialKey = hosts, s.Key
+				entry.CredentialOperationID, entry.CredentialPrevious = s.OperationID, before
+				hostsChanged = true
+			}
+		}
+		if len(added) == 0 && !hostsChanged {
 			return nil
+		}
+		if len(added) == 0 {
+			added = []string{credentialOpOf(entry.Ops)}
 		}
 		patch.Addons = map[string]*hostgrants.AddonGrants{s.AddonID: &entry}
 		ev := hostgrants.AuditGrant
@@ -468,6 +568,11 @@ func (g *addonHostGrants) stage(ctx context.Context, s addons.GrantStage, defaul
 		return nil
 	}
 	return addons.ErrGrantsConflict
+}
+
+func (g *addonHostGrants) completed(operationID string) bool {
+	m := g.mgr()
+	return m != nil && m.OperationCompleted(operationID)
 }
 
 // stagedBy reports whether the entry already holds the operations of the
@@ -497,12 +602,26 @@ func (g *addonHostGrants) Abort(ctx context.Context, operationID string) error {
 			for _, op := range e.Ops {
 				if hostgrants.EffectiveOperationID(e, op) == operationID {
 					dropped = append(dropped, op.Name)
+					if op.Replaced != nil {
+						kept = append(kept, *op.Replaced)
+					}
 				} else {
 					kept = append(kept, op)
 				}
 			}
-			if len(dropped) == 0 {
+			restore := e.CredentialOperationID == operationID
+			if len(dropped) == 0 && !restore {
 				continue
+			}
+			if restore {
+				e.CredentialHosts, e.CredentialKey = nil, ""
+				if p := e.CredentialPrevious; p != nil {
+					e.CredentialHosts, e.CredentialKey = slices.Clone(p.Hosts), p.Key
+				}
+				e.CredentialOperationID, e.CredentialPrevious = "", nil
+			}
+			if len(dropped) == 0 {
+				dropped = []string{credentialOpOf(e.Ops)}
 			}
 			if len(kept) == 0 {
 				patch.Addons[id] = nil
@@ -622,7 +741,7 @@ func (h hostAccessManager) HostAccess(ctx context.Context) ([]gateway.InstalledA
 	}
 	out := make([]gateway.InstalledAccess, 0, len(list))
 	for _, in := range list {
-		a := gateway.InstalledAccess{AddonID: in.AddonID, Title: in.Title, Version: in.Version, State: in.State, Identity: in.Identity,
+		a := gateway.InstalledAccess{AddonID: in.AddonID, Title: in.Title, Version: in.Version, State: in.State, Identity: in.Identity, Package: in.Package, Key: in.Key,
 			Generation: in.Generation, OperationID: in.OperationID, Official: in.Official, Required: in.Required, Optional: in.Optional,
 			SourceID: in.SourceID, NewOptional: in.NewOptional}
 		if in.HeldVersion != "" {
@@ -638,19 +757,45 @@ func (h hostAccessManager) PreviewHostAccess(ctx context.Context, sourceID, addo
 	if err != nil {
 		return gateway.ReleaseAccess{}, err
 	}
-	return gateway.ReleaseAccess{SourceFingerprint: r.SourceFingerprint, AddonID: r.AddonID, Title: r.Title, Version: r.Version, Digest: r.Digest, Official: r.Official, Signer: r.Signer,
-		InstallDefaults: r.InstallDefaults, Required: r.Required, Optional: r.Optional, Installed: r.Installed, FromIndex: r.FromIndex, Unpinned: r.Unpinned}, nil
+	return releaseAccess(r), nil
+}
+
+func (h hostAccessManager) PreviewMove(ctx context.Context, sourceID, addonID, version string) (gateway.ReleaseAccess, error) {
+	r, move, err := h.m.PreviewMove(ctx, sourceID, addonID, version)
+	if err != nil {
+		return gateway.ReleaseAccess{}, typeMoveError(err)
+	}
+	out := releaseAccess(r)
+	out.Move = &move
+	return out, nil
+}
+
+func releaseAccess(r addons.HostAccessRelease) gateway.ReleaseAccess {
+	return gateway.ReleaseAccess{PublisherDecision: r.PublisherDecision, LibrarySources: r.LibrarySources, SignedSourceID: r.SignedSourceID, SourceFingerprint: r.SourceFingerprint, AddonID: r.AddonID, Title: r.Title, Version: r.Version, Digest: r.Digest, Official: r.Official, Signer: r.Signer, Package: r.Package, Key: r.Key, CredentialHosts: r.CredentialHosts, AcknowledgeUnsignedRequired: r.AcknowledgeUnsignedRequired,
+		InstallDefaults: r.InstallDefaults, Required: r.Required, Optional: r.Optional, Installed: r.Installed, FromIndex: r.FromIndex, Unpinned: r.Unpinned}
+}
+
+// typeMoveError names the refusal of a move for the routes.
+func typeMoveError(err error) error {
+	var cause *addons.FailureCause
+	if errors.As(err, &cause) && addons.MoveRefusalMessage(cause.Code) != "" {
+		return &gateway.HostGrantsError{Type: cause.Code, Status: 409, Message: addons.MoveRefusalMessage(cause.Code)}
+	}
+	return typeApprovalError(err)
 }
 
 func managerApproval(ap gateway.HostApproval) *addons.HostApproval {
-	return &addons.HostApproval{Digest: ap.Digest, Ops: ap.Ops, Revision: ap.Revision, Nonce: ap.Nonce,
+	return &addons.HostApproval{PublisherDecision: ap.PublisherDecision, ApproveLibrarySources: ap.ApproveLibrarySources, Digest: ap.Digest, Ops: ap.Ops, Revision: ap.Revision, Nonce: ap.Nonce,
 		ReviewedSourceFingerprint: ap.ReviewedSourceFingerprint, ReviewedSourceID: ap.ReviewedSourceID, ReviewedSigner: ap.ReviewedSigner, ReviewedOfficial: ap.ReviewedOfficial,
-		SandboxDefaults: ap.SandboxDefaults, FromIndex: ap.FromIndex, Reviewed: ap.Reviewed, Unpinned: ap.Unpinned}
+		SandboxDefaults: ap.SandboxDefaults, FromIndex: ap.FromIndex, Reviewed: ap.Reviewed, Unpinned: ap.Unpinned, AcknowledgeUnsigned: ap.AcknowledgeUnsigned}
 }
 
 func (h hostAccessManager) SubmitWithApproval(ctx context.Context, actor contract.Actor, cmd addons.LifecycleCommand, ap gateway.HostApproval) (addons.OperationStatus, error) {
 	cmd.Approval = managerApproval(ap)
 	st, err := h.m.Submit(ctx, actor, cmd)
+	if cmd.MoveFrom != "" {
+		return st, typeMoveError(err)
+	}
 	return st, typeApprovalError(err)
 }
 
@@ -672,8 +817,16 @@ func (h hostAccessManager) DropAccepted(ctx context.Context, actor contract.Acto
 // errors the owner service types for the routes.
 func typeApprovalError(err error) error {
 	var stale *addons.ApprovalStaleError
+	var unavailable *addons.OperationUnavailableError
 	var refusal *addons.HostRequirementsRefusal
+	var cause *addons.FailureCause
 	switch {
+	case errors.As(err, &cause) && cosignverify.PublisherRefusalMessage(cause.Code) != "":
+		return &gateway.HostGrantsError{Type: cause.Code, Status: 403, Message: cosignverify.PublisherRefusalMessage(cause.Code)}
+	case errors.As(err, &cause) && cause.Code == addons.CauseUnsignedNotAcknowledged:
+		return &gateway.HostGrantsError{Type: gateway.HostGrantsUnsigned, Status: 403, Message: "Nothing signs this file. Confirm that you trust it to give it control of this instance"}
+	case errors.As(err, &unavailable):
+		return &gateway.HostGrantsError{Type: gateway.HostGrantsUnavailable, Status: 409, Message: unavailable.Error(), Operation: unavailable.Op}
 	case errors.As(err, &stale):
 		return gateway.ErrApprovalStale
 	case errors.As(err, &refusal) && refusal.Blocked():
@@ -682,6 +835,15 @@ func typeApprovalError(err error) error {
 		return gateway.ErrApprovalRequired
 	}
 	return err
+}
+
+// addonOperationRefusal is why the host cannot run an operation on this
+// deployment, or "" when it can or when there is no broker.
+func (a *Application) addonOperationRefusal(op string) string {
+	if a.addonHostOps == nil || a.addonHostOps.Broker == nil {
+		return ""
+	}
+	return a.addonHostOps.Broker.OperationRefusal(op)
 }
 
 // wireHostGrantsOwner gives the gateway of the owner the host access routes.
@@ -698,6 +860,7 @@ func (a *Application) wireHostGrantsOwner(g *gateway.Gateway) error {
 			title, text, risk, ok := hostops.DescribeOperation(op)
 			return gateway.HostOpDescription{Title: title, Text: text, Risk: risk}, ok
 		},
+		Refusal:         a.addonOperationRefusal,
 		BlanketOverride: hg.override, Locked: hg.locked, LockedReason: hg.lockedReason,
 		Completed:   a.addonManager.OperationCompleted,
 		Admin:       g.HostSettingsAdmin,
@@ -709,4 +872,16 @@ func (a *Application) wireHostGrantsOwner(g *gateway.Gateway) error {
 	// The same service takes the zip files of an install from a file.
 	g.HostGrantsOwner = owner.WithFiles(a.addonManager)
 	return nil
+}
+
+// credentialOpOf names the credential operation among ops, for the audit
+// label of a change of approved hosts. An add-on that holds only the relay
+// credential operation must not be recorded under credentials.set.
+func credentialOpOf(ops []hostgrants.OpGrant) string {
+	for _, o := range ops {
+		if contract.IsCredentialSetOp(o.Name) {
+			return o.Name
+		}
+	}
+	return contract.CredentialSetOp
 }

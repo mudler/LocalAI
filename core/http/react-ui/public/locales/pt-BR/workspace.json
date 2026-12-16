@@ -45,7 +45,8 @@
     },
     "ui": {
       "title": "Aparência",
-      "lede": "Como o LocalAI aparece para você. As mudanças aparecem na hora; Salvar as mantém."
+      "lede": "Como o LocalAI aparece para você. As mudanças aparecem na hora; Salvar as mantém.",
+      "browserLede": "A aparência do LocalAI neste navegador. A mudança vale na hora e fica guardada aqui."
     },
     "shortcuts": {
       "title": "Atalhos",
@@ -75,7 +76,8 @@
         "list": "Lista",
         "metric": "Métrica",
         "chats": "Últimos chats",
-        "page": "Página"
+        "page": "Página",
+        "addon": "Complemento"
       },
       "left": "{{count}} restantes",
       "fromChats": "dos chats",
@@ -197,6 +199,20 @@
         "nothingToRevert": "Não há uma versão anterior para voltar.",
         "revertFailed": "A reversão não funcionou.",
         "removeFailed": "Não foi possível remover a página do Início."
+      },
+      "addon": {
+        "from": "Dos complementos",
+        "add": "Adicionar",
+        "addNamed": "Adicionar {{name}}",
+        "loading": "Carregando o widget",
+        "failed": "Este widget não carregou",
+        "retry": "Tentar novamente",
+        "off": "{{name}} está desativado.",
+        "stopped": "{{name}} não está em execução.",
+        "removed": "{{name}} não está instalado ou você não pode usá-lo.",
+        "denied": "Você não pode usar complementos.",
+        "gone": "{{name}} não oferece mais este widget.",
+        "remove": "Remover widget"
       }
     },
     "fields": {
@@ -241,8 +257,25 @@
         }
       },
       "ui": {
-        "theme": {
+        "palette": {
           "label": "Tema",
+          "help": "As cores da interface. Cada tema tem um modo escuro e um claro.",
+          "options": {
+            "localai": "LocalAI",
+            "graphite": "Grafite",
+            "paper": "Papel",
+            "black": "Preto",
+            "high-contrast": "Alto contraste",
+            "terminal": "Terminal",
+            "dusk": "Crepúsculo",
+            "neon": "Neon",
+            "nord": "Nord",
+            "dracula": "Dracula",
+            "solarized": "Solarized"
+          }
+        },
+        "theme": {
+          "label": "Modo",
           "help": "Sistema segue a configuração do seu dispositivo.",
           "options": {
             "dark": "Escuro",
@@ -562,7 +595,7 @@
   },
   "discovery": {
     "ex": {
-      "title": "Faça o LocalAI do seu jeito",
+      "title": "Faça o {{appName}} do seu jeito",
       "lede": "Diga em um chat. O assistente salva, e você pode alterar ou desfazer.",
       "hide": "Ocultar",
       "hiddenToast": "Exemplos ocultos.",
@@ -664,8 +697,8 @@
       "new": "Avisos sobre novidades",
       "newHint": "Uma etiqueta curta «Novo» na barra lateral na primeira vez que algo aparece.",
       "examples": "Exemplos em Home",
-      "examplesShown": "Os cartões «Faça o LocalAI do seu jeito» aparecem em Home enquanto você ainda tem algo para testar.",
-      "examplesHidden": "Você ocultou os cartões «Faça o LocalAI do seu jeito».",
+      "examplesShown": "Os cartões «Faça o {{appName}} do seu jeito» aparecem em Home enquanto você ainda tem algo para testar.",
+      "examplesHidden": "Você ocultou os cartões «Faça o {{appName}} do seu jeito».",
       "showExamples": "Mostrar os exemplos de novo",
       "examplesBack": "Os exemplos voltaram para Home.",
       "dismissed": "O que o assistente aprendeu",
@@ -683,7 +716,10 @@
     "trashCount_other": "{{count}} itens na Lixeira"
   },
   "trash": {
-    "empty": "A lixeira está vazia.",
+    "loadMore": "Carregar mais",
+    "previewFailed": "Não foi possível carregar a prévia da exclusão.",
+    "empty": "Não há itens para restaurar.",
+    "nothingToPurge": "Não há nada para excluir permanentemente.",
     "restore": "Restaurar",
     "emptyAll": "Esvaziar a lixeira",
     "purge": "Excluir permanentemente",
@@ -702,7 +738,8 @@
     "confirmOne": {
       "title": "Excluir permanentemente?",
       "message": "{{path}}: isto exclui permanentemente {{what}}, com as versões anteriores. Não é possível desfazer."
-    }
+    },
+    "restoring": "Restaurando…"
   },
   "shared": {
     "adminTitle": "Pastas compartilhadas",
@@ -1280,5 +1317,6 @@
   },
   "projectMark": {
     "open": "Abrir o projeto {{name}}"
-  }
+  },
+  "extracting": "Extraindo…"
 }

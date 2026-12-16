@@ -38,7 +38,8 @@ var _ = Describe("GET /api/models/recommended", func() {
 		"qwen3.8-27b-q4": 194 * gb / 10, "gemma-4-e2b-it-qat-q4_0": 33 * gb / 10,
 		"gemma-4-e4b-it-qat-q4_0": 52 * gb / 10, "gemma-4-12b-it-qat-q4_0": 70 * gb / 10,
 		"gemma-4-26b-a4b-it-qat-q4_0": 144 * gb / 10, "gemma-4-31b-it-qat-q4_0": 177 * gb / 10,
-		"lfm2.5-24b-a2b-ud-q4": 150 * gb / 10,
+		"lfm2.5-24b-a2b-ud-q4":              150 * gb / 10,
+		"qwen4-35b-a3b-apex-i-balanced-mtp": 380 * gb / 10, "qwen4-35b-a3b-apex-i-mini-mtp": 260 * gb / 10,
 	}
 
 	var (
@@ -123,7 +124,7 @@ var _ = Describe("GET /api/models/recommended", func() {
 		Entry("a laptop with no GPU", uint64(0), 32*gib, "cpu", "gemma-4-e2b-it-qat-q4_0"),
 		Entry("a small card", 6*gib, 16*gib, "gpu-small", "qwen3.8-4b-q4"),
 		Entry("a mid-range card", 16*gib, 32*gib, "gpu-mid", "qwen3.8-9b-q4"),
-		Entry("a large card", 80*gib, 128*gib, "gpu-large", "gemma-4-26b-a4b-it-qat-q4_0"),
+		Entry("a large card", 80*gib, 128*gib, "gpu-large", "qwen4-35b-a3b-apex-i-balanced-mtp"),
 	)
 
 	It("puts a model that fits before one that only fits tightly, and drops one that does not fit", func() {

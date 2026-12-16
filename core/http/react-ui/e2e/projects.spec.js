@@ -273,13 +273,13 @@ test.describe('Projects', () => {
     await expect(page.getByTestId('project-missing')).toContainText('This project does not exist.')
   })
 
-  test('the sidebar lists Projects after Files', async ({ page }) => {
+  test('the sidebar lists Projects before Files', async ({ page }) => {
     await mockProjects(page)
     await page.goto('/app/projects')
     await expect(page.locator('.sidebar-nav').first().getByRole('link', { name: 'Projects' })).toBeVisible()
     const labels = await page.locator('.sidebar-nav').first().getByRole('link').allInnerTexts()
     const trimmed = labels.map(l => l.trim())
-    expect(trimmed.indexOf('Projects')).toBe(trimmed.indexOf('Files') + 1)
+    expect(trimmed.indexOf('Files')).toBe(trimmed.indexOf('Projects') + 1)
   })
 
   test('Start chat uses the last chat model, and waits while the models load', async ({ page }) => {

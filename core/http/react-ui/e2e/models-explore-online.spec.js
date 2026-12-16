@@ -1,5 +1,5 @@
 import { test, expect } from './coverage-fixtures.js'
-import { mockLedger, GB } from './ledger-fixtures.js'
+import { mockLedger, GB, openFilters, closeFilters } from './ledger-fixtures.js'
 
 // The online sources of the Explore tab: Hugging Face and Pirate Face next to
 // the library chips. The server is mocked: the specs pin what the page asks
@@ -118,7 +118,23 @@ async function mockOnline(page, options = {}) {
 const rows = (page) => page.locator('[data-testid="discover-rail-item"]')
 const row = (page, key) => page.locator(`[data-entity="${key}"]`)
 const pane = (page) => page.getByTestId('discover-pane')
+// The online sources are items of the library menu, after the libraries. On a
+// phone the menu sits in the Filters sheet, so open the sheet first there.
 const chip = (page, id) => page.getByTestId(`source-chip-${id}`)
+const libraryMenu = (page) => page.getByTestId('models-library-menu')
+async function openLibraryMenu(page) {
+  if (!(await libraryMenu(page).isVisible().catch(() => false))) await openFilters(page)
+  await libraryMenu(page).click()
+  await expect(page.getByRole('menu', { name: 'Libraries' })).toBeVisible()
+}
+async function pickFromLibraryMenu(page, item) {
+  await openLibraryMenu(page)
+  await item.click()
+  // On a phone the sheet stays open under the menu: close it.
+  await closeFilters(page)
+}
+const pickSource = (page, id) => pickFromLibraryMenu(page, chip(page, id))
+const pickLibrary = (page, name) => pickFromLibraryMenu(page, page.getByRole('menuitemradio', { name, exact: true }))
 
 async function openSource(page, source, term, options) {
   await mockLedger(page, options?.ledger)
@@ -129,7 +145,7 @@ async function openSource(page, source, term, options) {
   // specs below count the requests the chip makes.
   await expect.poll(() => seen.search.length).toBeGreaterThan(0)
   seen.search.length = 0
-  await chip(page, source).click()
+  await pickSource(page, source)
   if (term) {
     await page.getByTestId('models-search').fill(term)
     if (options?.waitRows !== false) {
@@ -145,15 +161,17 @@ async function openSource(page, source, term, options) {
 }
 
 test.describe('Explore: online sources', () => {
-  test('the two source chips sit with the library chips and Pirate Face carries a p2p tag', async ({ page }) => {
+  test('the two sources sit with the libraries in the library menu and Pirate Face says it is peer-to-peer', async ({ page }) => {
     await mockLedger(page)
     await mockOnline(page)
     await page.goto('/app/models')
+    await expect(libraryMenu(page)).toHaveText('All libraries')
+    await openLibraryMenu(page)
     await expect(chip(page, 'huggingface')).toHaveText('Hugging Face')
     await expect(chip(page, 'pirateface')).toContainText('Pirate Face')
-    await expect(chip(page, 'pirateface')).toContainText('p2p')
-    await expect(chip(page, 'huggingface')).toHaveAttribute('aria-pressed', 'false')
-    await expect(page.getByRole('button', { name: 'All libraries' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(chip(page, 'pirateface')).toContainText('Peer-to-peer source')
+    await expect(chip(page, 'huggingface')).toHaveAttribute('aria-checked', 'false')
+    await expect(page.getByTestId('library-all')).toHaveAttribute('aria-checked', 'true')
   })
 
   test('selecting a source shows its newest models, then a term searches that one provider after the debounce', async ({ page }) => {
@@ -190,8 +208,10 @@ test.describe('Explore: online sources', () => {
     await expect(page.getByTestId('remote-count')).toContainText('3 results')
     // the gallery columns and no gallery-only controls
     await expect(page.getByRole('columnheader', { name: /Model Name/ })).toBeVisible()
-    await expect(page.getByTestId('models-collapse-variants')).toHaveCount(0)
-    await expect(page.getByTestId('remote-gguf-only')).toBeVisible()
+    const filters = await openFilters(page)
+    await expect(filters.getByTestId('models-collapse-variants')).toHaveCount(0)
+    await expect(filters.getByTestId('remote-gguf-only')).toBeVisible()
+    await closeFilters(page)
     await expect(page.locator('.pagination')).toHaveCount(0)
     // a gated repository says so in the row
     await expect(row(page, 'huggingface:acme/Locked-GGUF').getByTestId('row-gated')).toBeVisible()
@@ -227,7 +247,8 @@ test.describe('Explore: online sources', () => {
     await openSource(page, 'huggingface', 'tiny', { estimate })
     await expect(row(page, 'huggingface:acme/Big-GGUF').locator('.ledger-fit[data-fit]')).toBeVisible({ timeout: 10_000 })
     await expect(row(page, 'huggingface:acme/Locked-GGUF').locator('.ledger-fit')).toContainText(/sizing/i)
-    await page.getByText('Fits in GPU').click()
+    await (await openFilters(page)).getByText('Fits in GPU').click()
+    await closeFilters(page)
     await expect(row(page, 'huggingface:acme/Tiny-GGUF')).toBeVisible()
     await expect(row(page, 'huggingface:acme/Locked-GGUF')).toBeVisible()
     await expect(row(page, 'huggingface:acme/Big-GGUF')).toHaveCount(0)
@@ -292,7 +313,7 @@ test.describe('Explore: online sources', () => {
       return route.fulfill({ json: { ...FILES('acme/Big-GGUF'), uri } })
     })
     await page.goto('/app/models')
-    await chip(page, 'huggingface').click()
+    await pickSource(page, 'huggingface')
     await page.getByTestId('models-search').fill('big')
     await expect(rows(page).first()).toBeVisible({ timeout: 10_000 })
     await row(page, 'huggingface:acme/Big-GGUF').click()
@@ -371,7 +392,7 @@ test.describe('Explore: online sources', () => {
     const seen = await openSource(page, 'huggingface', 'zzz', { waitRows: false, results: [] })
     await expect(page.getByTestId('remote-empty')).toContainText('Nothing found on Hugging Face')
     await expect(page.getByTestId('remote-empty')).toContainText('GGUF')
-    await page.getByTestId('remote-gguf-only').click()
+    await (await openFilters(page)).getByTestId('remote-gguf-only').click()
     await expect.poll(() => seen.search.at(-1).get('format')).toBe('any')
   })
 
@@ -414,10 +435,10 @@ test.describe('Explore: online sources', () => {
 
   test('picking a library chip leaves the online source and its rows', async ({ page }) => {
     await openSource(page, 'huggingface', 'tiny')
-    await page.getByRole('button', { name: 'All libraries' }).click()
+    await pickLibrary(page, 'All libraries')
     await expect(page).not.toHaveURL(/source=/)
     await expect(page.getByTestId('discover-rail-heading')).toHaveCount(0)
-    await expect(page.getByTestId('models-collapse-variants')).toBeVisible()
+    await expect((await openFilters(page)).getByTestId('models-collapse-variants')).toBeVisible()
   })
 
   test('the address holds the source, the term and the row, so a reload comes back to it', async ({ page }) => {
@@ -425,7 +446,10 @@ test.describe('Explore: online sources', () => {
     const seen = await mockOnline(page)
     await page.goto('/app/models?source=huggingface&q=tiny&model=huggingface%3Aacme%2FTiny-GGUF')
     await expect(rows(page)).toHaveCount(3, { timeout: 15_000 })
-    await expect(chip(page, 'huggingface')).toHaveAttribute('aria-pressed', 'true')
+    await expect(libraryMenu(page)).toHaveText('Hugging Face')
+    await openLibraryMenu(page)
+    await expect(chip(page, 'huggingface')).toHaveAttribute('aria-checked', 'true')
+    await page.keyboard.press('Escape')
     await expect(pane(page).getByTestId('remote-variant')).toHaveCount(3)
     expect(seen.search[0].get('q')).toBe('tiny')
   })
@@ -466,7 +490,7 @@ test.describe('Explore: All covers the online sources', () => {
     await expect(row(page, 'pirateface:acme/Peer')).toBeVisible()
     await expect(row(page, 'qwen3-8b-instruct')).toBeVisible()
 
-    await expect(page.getByRole('button', { name: 'All libraries' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(libraryMenu(page)).toHaveText('All libraries')
     await expect(page).not.toHaveURL(/source=/)
     // One list, in this order: library rows, then Hugging Face, then Pirate Face,
     // with no heading rows; each row names its origin.
@@ -568,14 +592,14 @@ test.describe('Explore: All covers the online sources', () => {
   test('a source chip narrows to that source, and All brings the sections back', async ({ page }) => {
     const seen = await searchAll(page, 'qwen')
     await expect(row(page, 'huggingface:acme/Tiny-GGUF')).toBeVisible({ timeout: 10_000 })
-    await chip(page, 'huggingface').click()
+    await pickSource(page, 'huggingface')
     await expect(page).toHaveURL(/source=huggingface/)
     await expect(row(page, 'qwen3-8b-instruct')).toHaveCount(0)
     await expect(row(page, 'pirateface:acme/Peer')).toHaveCount(0)
     await expect(page.getByTestId('discover-rail-heading')).toContainText('From Hugging Face')
     expect(seen.search.at(-1).get('limit')).toBe('20')
 
-    await page.getByRole('button', { name: 'All libraries' }).click()
+    await pickLibrary(page, 'All libraries')
     await expect(page).not.toHaveURL(/source=/)
     await expect(row(page, 'qwen3-8b-instruct')).toBeVisible()
     await expect(row(page, 'pirateface:acme/Peer')).toBeVisible()
@@ -590,10 +614,10 @@ test.describe('Explore: All covers the online sources', () => {
       : route.fallback()))
     await page.goto('/app/models?q=qwen')
     await expect(row(page, 'huggingface:acme/Tiny-GGUF')).toBeVisible({ timeout: 15_000 })
-    await page.getByRole('button', { name: 'Official model library' }).click()
+    await pickLibrary(page, 'Official model library')
     await expect(row(page, 'huggingface:acme/Tiny-GGUF')).toHaveCount(0)
     await expect(row(page, 'pirateface:acme/Peer')).toHaveCount(0)
-    await page.getByRole('button', { name: 'All libraries' }).click()
+    await pickLibrary(page, 'All libraries')
     await expect(row(page, 'huggingface:acme/Tiny-GGUF')).toBeVisible()
   })
 })
@@ -616,7 +640,7 @@ test.describe('Explore: the latest models with no search', () => {
     expect(q.get('format')).toBe('gguf')
 
     // GGUF only off widens the list, still newest first.
-    await page.getByTestId('remote-gguf-only').click()
+    await (await openFilters(page)).getByTestId('remote-gguf-only').click()
     await expect.poll(() => seen.search.at(-1).get('format')).toBe('any')
     expect(seen.search.at(-1).get('sort')).toBe('latest')
 
@@ -703,27 +727,28 @@ const LIBRARY_SOURCES = [
   { kind: 'backend', id: 'localai-backends', name: 'Official backends', url: 'https://example.org/backends.yaml', enabled: true, default: true, removed: false, suspended: false },
 ]
 
-test.describe('Explore: library chips', () => {
-  test('one chip per library that is on, then the two online sources', async ({ page }) => {
+test.describe('Explore: the library menu', () => {
+  test('one item per library that is on, then the two online sources', async ({ page }) => {
     await mockLedger(page)
     await mockOnline(page)
     await page.route('**/api/library/sources', route => (route.request().method() === 'GET'
       ? route.fulfill({ json: { officialLibraries: true, sources: LIBRARY_SOURCES } })
       : route.fallback()))
     await page.goto('/app/models')
-    const group = page.getByRole('group', { name: 'Libraries' })
-    await expect(group.getByRole('button')).toHaveText(['All libraries', 'Official model library', 'Team models', 'Hugging Face', /^Pirate Face/])
-    await expect(page.getByRole('button', { name: 'Official models', exact: true })).toHaveCount(0)
+    await openLibraryMenu(page)
+    const menu = page.getByRole('menu', { name: 'Libraries' })
+    await expect(menu.getByRole('menuitemradio')).toHaveText(['All libraries', 'Official model library', 'Team models', 'Hugging Face', /^Pirate Face/])
+    await expect(menu.getByRole('menuitemradio', { name: 'Official models', exact: true })).toHaveCount(0)
 
     // Manage libraries keeps every record, the switched-off one included.
-    await page.locator('[data-action="manage-libraries"]').click()
+    await page.getByTestId('manage-libraries').click()
     const panel = page.getByTestId('kind-libraries-panel')
     await expect(panel.getByRole('heading', { name: /^Official models localai/ })).toBeVisible()
     await expect(panel.getByRole('heading', { name: /^Official model library official-models/ })).toBeVisible()
     await expect(panel.getByRole('heading', { name: /^Switched off old/ })).toBeVisible()
   })
 
-  test('a library chip filters the table to that library, and All brings everything back', async ({ page }) => {
+  test('a library item filters the table to that library, and All brings everything back', async ({ page }) => {
     await mockLedger(page)
     await mockOnline(page)
     await page.route('**/api/library/sources', route => (route.request().method() === 'GET'
@@ -732,9 +757,12 @@ test.describe('Explore: library chips', () => {
     await page.goto('/app/models')
     await expect(rows(page).first()).toBeVisible({ timeout: 15_000 })
     const all = await rows(page).count()
-    await page.getByRole('button', { name: 'Team models' }).click()
-    await expect(page.getByRole('button', { name: 'Team models' })).toHaveAttribute('aria-pressed', 'true')
-    await page.getByRole('button', { name: 'All libraries' }).click()
+    await pickLibrary(page, 'Team models')
+    await expect(libraryMenu(page)).toHaveText('Team models')
+    await openLibraryMenu(page)
+    await expect(page.getByRole('menuitemradio', { name: 'Team models' })).toHaveAttribute('aria-checked', 'true')
+    await page.keyboard.press('Escape')
+    await pickLibrary(page, 'All libraries')
     await expect(rows(page)).toHaveCount(all)
   })
 })

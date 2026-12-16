@@ -100,6 +100,21 @@ const ListPicker = forwardRef(function ListPicker(
     }
   }, [open, query, rows.length])
 
+  // A menu that opens past the end of a scrolling panel (a side sheet's body)
+  // is scrolled into view, never so far that its trigger leaves the top.
+  useLayoutEffect(() => {
+    const menu = menuRef.current
+    const root = rootRef.current
+    if (!open || !menu || !root || typeof window === 'undefined') return
+    let panel = root.parentElement
+    while (panel && panel !== document.body && !/auto|scroll/.test(getComputedStyle(panel).overflowY)) panel = panel.parentElement
+    if (!panel || panel === document.body) return
+    const bounds = panel.getBoundingClientRect()
+    const below = menu.getBoundingClientRect().bottom + 8 - bounds.bottom
+    const above = triggerRef.current.getBoundingClientRect().top - 8 - bounds.top
+    if (below > 0 && above > 0) panel.scrollTop += Math.min(below, above)
+  }, [open])
+
   // Focus moves into the menu so the arrow keys work, and back to the trigger
   // when it closes by keyboard or by a pick.
   useEffect(() => {

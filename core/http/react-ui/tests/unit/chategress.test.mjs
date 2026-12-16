@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { aboveCeiling, askedAboveLimit, ceilingKind, cardAnswers, cardStateKey, cardsByTool, customDomains, declaredPresetTitle, draftEgressView, draftPresetToSave, networkMode, presetChoices, presetLabel, sortedCards } from '../../src/utils/chatEgress.js'
+import { aboveCeiling, askedAboveLimit, ceilingKind, canBlockDestination, cardAnswers, cardStateKey, cardsByTool, customDomains, ruleKey, declaredPresetTitle, draftEgressView, draftPresetToSave, networkMode, presetChoices, presetLabel, sortedCards } from '../../src/utils/chatEgress.js'
 import { readFileSync } from 'node:fs'
 import { addonSettingsAddress, NETWORK_SECTION } from '../../src/utils/addonSettings.js'
 import { payloadFor, runChecks, EGRESS_CONFIRM_KEY, EGRESS_PRIVATE_PHRASE } from '../../src/utils/settingsPending.js'
@@ -143,8 +143,8 @@ test('chat egress: the Custom list is the extra registries then the always-allow
 })
 
 test('chat egress: the settings address of an add-on can name the network section', () => {
-  assert.equal(addonSettingsAddress('sandbox'), '/app/addons?detail=sandbox&view=settings')
-  assert.equal(addonSettingsAddress('sandbox', NETWORK_SECTION), '/app/addons?detail=sandbox&view=settings&section=network')
+  assert.equal(addonSettingsAddress('sandbox'), '/app/addons/sandbox?tab=settings')
+  assert.equal(addonSettingsAddress('sandbox', NETWORK_SECTION), '/app/addons/sandbox?tab=settings&section=network')
 })
 
 test('chat egress: the middle preset is called Custom in every locale, and the id stays registries', () => {
@@ -159,4 +159,49 @@ test('chat egress: the middle preset is called Custom in every locale, and the i
   }
   assert.equal(names.en, 'Custom')
   assert.deepEqual(presetChoices({ preset: 'off', ceiling: 'all' }).map(c => c.id), ['off', 'registries', 'all'])
+})
+
+test('Custom includes exact endpoints even without additional registry or HTTPS hosts', () => {
+  assert.deepEqual(customDomains({ allowed_destinations: ['git.example:22'] }), ['git.example:22'])
+})
+
+test('rules for one endpoint keep separate Sandbox and ordinary identities in either order', () => {
+  const ordinary = { host: 'same.example', port: 443, allow: false }
+  const sandbox = { ...ordinary, destination_deny: true }
+  for (const [first, second] of [[ordinary, sandbox], [sandbox, ordinary]]) {
+    assert.deepEqual([first, second].filter(r => ruleKey(r) !== ruleKey(first)), [second])
+  }
+  assert.equal(ruleKey(ordinary), ruleKey({ ...ordinary, allow: true }))
+})
+
+
+test('destination blocks apply only to the granting provider and never replace ordinary rules', () => {
+  const host = 'git.example:22'
+  const ordinary = { host: 'git.example', port: 22 }
+  const block = provider => ({ ...ordinary, provider, destination_deny: true })
+  const view = { addon: 'runner', allowed_destinations: [host], rules: [ordinary, block('other')] }
+  assert.equal(canBlockDestination(view, host), true)
+  for (const change of [{ rules: [block('runner')] }, { addon: '' }, { draft: true }, { allowed_destinations: [] }]) {
+    assert.equal(canBlockDestination({ ...view, ...change }, host), false)
+  }
+  assert.equal(new Set([ordinary, block('runner'), block('other')].map(ruleKey)).size, 3)
+})
+
+test('destination denial requests carry the provider; deleting an ordinary rule does not', async () => {
+  const { createServer } = await import('vite')
+  const server = await createServer({ configFile: false, server: { middlewareMode: true } })
+  const original = globalThis.fetch
+  try {
+    const { chatEgressApi } = await server.ssrLoadModule('/src/utils/api.js')
+    const calls = []
+    globalThis.fetch = async (url, opts) => { calls.push([opts.method, url]); return new Response(null, { status: 204 }) }
+    await chatEgressApi.denyDestination('chat', 'git.example', 22, 'runner')
+    await chatEgressApi.removeDestinationDenial('chat', 'git.example', 22, 'other')
+    await chatEgressApi.deleteRule('chat', 'git.example', 22)
+    assert.deepEqual(calls, [
+      ['PUT', '/api/chats/chat/egress/destination-denials/git.example/22?provider=runner'],
+      ['DELETE', '/api/chats/chat/egress/destination-denials/git.example/22?provider=other'],
+      ['DELETE', '/api/chats/chat/egress/rules/git.example/22'],
+    ])
+  } finally { globalThis.fetch = original; await server.close() }
 })

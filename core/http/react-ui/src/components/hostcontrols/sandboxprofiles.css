@@ -11,3 +11,7 @@
 .sbp__field { display: flex; flex-direction: column; gap: var(--sp-1); }
 .sbp__pin { display: flex; align-items: center; gap: var(--sp-2); }
 .sbp__quota { display: flex; flex-wrap: wrap; gap: var(--sp-4); }
+.sbp__custom { display: flex; flex-direction: column; gap: var(--sp-3); }
+.sbp__edit { margin: 0; min-inline-size: 0; gap: var(--sp-2); }
+.sbp__state { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.sbp__failure { overflow-wrap: anywhere; }

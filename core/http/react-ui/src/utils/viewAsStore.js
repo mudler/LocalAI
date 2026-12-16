@@ -131,11 +131,11 @@ export function installViewAsFetch(store, { win = window, base = '', message = (
     }
     const response = await real(sent, init)
     if (decision.follow && !response.ok && (response.status === 403 || response.status === 404)) {
-      let text = ''
+      let type = ''
       if (response.status === 404) {
-        try { text = (await response.clone().json())?.error?.message || '' } catch { /* not JSON */ }
+        try { type = (await response.clone().json())?.error?.type || '' } catch { /* not JSON */ }
       }
-      if (endsTheMode(response.status, text)) store.gone()
+      if (endsTheMode(response.status, type)) store.gone()
     }
     return response
   }

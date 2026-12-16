@@ -223,9 +223,7 @@ var _ = Describe("VibeVoiceCppImporter", func() {
 		})
 	})
 
-	// Make sure we don't regress the existing Python-backend importer for
-	// repos that don't carry the C++ port's signal (e.g. microsoft/VibeVoice-1.5B).
-	Context("non-cpp vibevoice repos still route to the Python importer", func() {
+	Context("non-GGUF VibeVoice repositories", func() {
 		It("does not claim microsoft/VibeVoice-1.5B (no GGUF / no .cpp suffix)", func() {
 			imp := &importers.VibeVoiceCppImporter{}
 			details := importers.Details{

@@ -45,6 +45,12 @@ Reads and writes both run immediately, as the signed-in user, with no confirmati
 
 In a messaging chat, the owner and the senders paired with the bot can read and change the calendar. Every other sender the bot lets in can read it but not change it (the `tools.write` rule, see [Add-ons that keep the owner's own data]({{% relref "/addons/contract-reference/owner-forwarding#add-ons-that-keep-the-owners-own-data" %}})).
 
+## Events for automations and watches
+
+The calendar reports each change: `calendar.event.created` (an event is added), `calendar.event.updated` (changed, or a day of a repeating event skipped) and `calendar.event.deleted`. An automation can start from them, and a watch can remind you of an event. Each one carries these fields, under `event`: the ID, the title, the next start (a time; absent when no occurrence is left), the start and end in the zone of the event, whether it lasts all day, the zone, the place, the attendees and the notes. A removal carries only the ID and the title.
+
+When a watch handles an added or changed event, the calendar asks the model to consider a prep task with a lead time for a call or meeting with other people.
+
 ## Limits
 
 An event title has at most 200 characters, notes 4000, a place 200 and attendees 500. One user keeps at most 5000 events. A listing covers at most 400 days and returns at most 500 occurrences; the page says when a list was cut.

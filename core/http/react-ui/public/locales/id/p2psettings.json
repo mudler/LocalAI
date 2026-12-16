@@ -1,4 +1,16 @@
 {
+  "lan": {
+    "found": "Instans {{appName}} {{name}} ditemukan. Pasangkan?",
+    "local": "Nama instans ini {{name}}",
+    "prompts": "Tampilkan permintaan pemasangan di peramban ini",
+    "compare": "Bandingkan keempat kata di kedua layar. Setujui di keduanya hanya jika semua kata dan urutannya sama.",
+    "reject": "Tolak",
+    "approve": "Kata cocok, pasangkan",
+    "wait": "Menunggu instans lain",
+    "review": "Tinjau",
+    "ended": "Sesi berakhir. Lihat instans yang dipasangkan di Perangkat.",
+    "failed": "Gagal memperbarui pemasangan LAN. Coba lagi."
+  },
   "title": "Pengaturan P2P",
   "lede": {
     "off": "P2P mati. Pilih mode untuk memakai instans lain atau membagikan instans ini.",

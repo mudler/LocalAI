@@ -76,14 +76,14 @@ var _ = Describe("AvailableBackendsForCapabilities", func() {
 	})
 
 	It("hides a GPU-only meta when no node capabilities are supplied", func() {
-		backends, err := AvailableBackendsForCapabilities(galleries, controller, nil)
+		backends, _, err := AvailableBackendsForCapabilities(galleries, controller, nil)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(names(backends)).To(ContainElement("whisper"))
 		Expect(names(backends)).NotTo(ContainElement("longcat-video"))
 	})
 
 	It("lists a GPU-only meta runnable on a registered worker node", func() {
-		backends, err := AvailableBackendsForCapabilities(galleries, controller, []string{"nvidia-l4t-cuda-13"})
+		backends, _, err := AvailableBackendsForCapabilities(galleries, controller, []string{"nvidia-l4t-cuda-13"})
 		Expect(err).NotTo(HaveOccurred())
 		Expect(names(backends)).To(ContainElement("longcat-video"))
 		Expect(names(backends)).To(ContainElement("whisper"))
@@ -98,13 +98,13 @@ var _ = Describe("AvailableBackendsForCapabilities", func() {
 			},
 		})
 
-		backends, err := AvailableBackendsForCapabilities(galleries, controller, []string{"nvidia", "amd"})
+		backends, _, err := AvailableBackendsForCapabilities(galleries, controller, []string{"nvidia", "amd"})
 		Expect(err).NotTo(HaveOccurred())
 		Expect(names(backends)).To(ContainElements("longcat-video", "amd-only"))
 	})
 
 	It("still excludes a meta no node can satisfy", func() {
-		backends, err := AvailableBackendsForCapabilities(galleries, controller, []string{"amd"})
+		backends, _, err := AvailableBackendsForCapabilities(galleries, controller, []string{"amd"})
 		Expect(err).NotTo(HaveOccurred())
 		Expect(names(backends)).NotTo(ContainElement("longcat-video"))
 	})
@@ -115,16 +115,16 @@ var _ = Describe("AvailableBackendsForCapabilities", func() {
 			{Metadata: Metadata{Name: "some-backend-rocm"}, URI: "quay.io/test/rocm"},
 		})
 
-		backends, err := AvailableBackendsForCapabilities(galleries, controller, []string{"nvidia"})
+		backends, _, err := AvailableBackendsForCapabilities(galleries, controller, []string{"nvidia"})
 		Expect(err).NotTo(HaveOccurred())
 		Expect(names(backends)).To(ContainElement("some-backend-cuda"))
 		Expect(names(backends)).NotTo(ContainElement("some-backend-rocm"))
 	})
 
 	It("returns exactly the single-node listing when the node list is empty", func() {
-		withNodes, err := AvailableBackendsForCapabilities(galleries, controller, []string{})
+		withNodes, _, err := AvailableBackendsForCapabilities(galleries, controller, []string{})
 		Expect(err).NotTo(HaveOccurred())
-		baseline, err := AvailableBackends(galleries, controller)
+		baseline, _, err := AvailableBackends(galleries, controller)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(names(withNodes)).To(Equal(names(baseline)))
 	})

@@ -43,6 +43,7 @@ type IMAP struct {
 	users   map[string]*imapmemserver.User
 	log     bytes.Buffer
 	hang    bool
+	noNext  bool
 	held    []net.Conn
 	appends []Append
 	boxes   map[string][]box
@@ -157,6 +158,18 @@ type literal struct {
 
 func (l *literal) Size() int64 { return l.n }
 
+// Renumber removes a mailbox and makes it again, so that it gets a new
+// UIDVALIDITY, as a server does after a rebuild.
+func (s *IMAP) Renumber(user, mailbox string) {
+	u := s.user(user)
+	if err := u.Delete(mailbox); err != nil {
+		panic(err)
+	}
+	if err := u.Create(mailbox, nil); err != nil {
+		panic(err)
+	}
+}
+
 // UnseenCount is how many messages of a mailbox do not carry \Seen.
 func (s *IMAP) UnseenCount(user, mailbox string) int {
 	d, err := s.user(user).Status(mailbox, &imap.StatusOptions{NumUnseen: true})
@@ -201,6 +214,13 @@ func (s *IMAP) Hang(on bool) {
 	s.mu.Unlock()
 }
 
+// OmitUIDNext makes SELECT answer without UIDNEXT, which IMAP4rev1 allows.
+func (s *IMAP) OmitUIDNext() {
+	s.mu.Lock()
+	s.noNext = true
+	s.mu.Unlock()
+}
+
 // session wraps the in-memory session. It sets \Seen on a fetch of a body
 // without PEEK and keeps what is appended.
 type session struct {
@@ -215,6 +235,16 @@ func (x *session) Login(user, pass string) error {
 	}
 	x.user = user
 	return nil
+}
+
+func (x *session) Select(name string, o *imap.SelectOptions) (*imap.SelectData, error) {
+	data, err := x.Session.Select(name, o)
+	x.s.mu.Lock()
+	defer x.s.mu.Unlock()
+	if err == nil && x.s.noNext {
+		data.UIDNext = 0
+	}
+	return data, err
 }
 
 // List answers from the fake's own record, because the in-memory server keeps

@@ -55,7 +55,7 @@ The below instruction describes a task. Write a response that appropriately comp
 ### Response:
 ```
 
-See the [prompt-templates](https://github.com/go-skynet/LocalAI/tree/master/prompt-templates) directory in this repository for templates for some of the most popular models.
+See the [prompt-templates](https://github.com/mudler/LocalAI/tree/master/prompt-templates) directory in this repository for templates for some of the most popular models.
 
 
 For the edit endpoint, an example template for alpaca-based models can be:
@@ -236,6 +236,8 @@ You can use 'Extra-Usage' request header key presence ('Extra-Usage: true') to r
     "prompt_tokens": ...,
     "completion_tokens": ...,
     "total_tokens": ...,
+    // Present when the backend reports a prompt-cache hit (e.g. llama.cpp):
+    "prompt_tokens_details": { "cached_tokens": ... },
     // Extra-Usage header key will include these two float fields:
     "timing_prompt_processing: ...,
     "timing_token_generation": ...,

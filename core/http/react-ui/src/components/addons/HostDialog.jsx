@@ -17,8 +17,8 @@ export default function HostDialog({ title, children, actions, onClose, busy = f
     <Dialog
       title={title}
       labelId={titleId}
-      className="ad-dialog"
-      bodyClass="ad-confirm"
+      className="ao-dialog"
+      bodyClass="ao-confirm"
       testId={testId}
       pending={locked}
       closable={Boolean(closeLabel)}

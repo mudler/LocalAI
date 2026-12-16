@@ -4,6 +4,8 @@
 // shape it takes, and anything else is refused with IpcInputError before the
 // handler does any work. No handler takes a file path from the renderer: the
 // data folders come from the main-process folder picker only.
+import { MAX_SETTING_VALUE, isEditable, serverSetting } from '../core/serverSettings'
+import type { ServerSettingsChanges } from '../shared/types'
 import type {
   CopyKeyFormat,
   InstallOptions,
@@ -182,6 +184,21 @@ export function envValue(v: unknown): string {
   return s
 }
 
+// ---- server settings -----------------------------------------------------------
+
+/** Changes by flag. Only editable settings; a value is never echoed in an error. */
+export function serverSettingsChanges(v: unknown): ServerSettingsChanges {
+  if (!isPlainObject(v)) fail('changes must be an object')
+  const out: ServerSettingsChanges = {}
+  for (const [flag, value] of Object.entries(v as Record<string, unknown>)) {
+    const s = serverSetting(flag)
+    if (!s || !isEditable(s)) fail('not a server setting')
+    if (value !== null && (typeof value !== 'string' || value.length > MAX_SETTING_VALUE || value.includes('\u0000'))) fail('a value must be a short string or null')
+    out[flag] = value as string | null
+  }
+  return out
+}
+
 // ---- registry credentials -----------------------------------------------------
 
 const RULE_ID = /^[0-9a-f]{16}$/
@@ -332,7 +349,7 @@ export function updateChannel(v: unknown): UpdateChannelName {
   return oneOf(v, ['stable', 'rc', 'dev'] as const, 'channel')
 }
 
-const SHELL_SCREENS: readonly ShellScreen[] = ['logs', 'settings', 'connect']
+const SHELL_SCREENS: readonly ShellScreen[] = ['logs', 'settings', 'connect', 'install']
 
 /** A shell screen name, or null for "none". */
 export function shellScreen(v: unknown): ShellScreen | null {

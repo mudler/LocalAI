@@ -20,10 +20,12 @@ import (
 	"github.com/mudler/LocalAI/core/services/addons/packages"
 )
 
-// AddonsCMD works with add-on zip files, the ones `make addons-zip` writes.
+// AddonsCMD works with add-on files: the zips `make addons-zip` writes, and
+// signed bundles exported from a library.
 type AddonsCMD struct {
 	Inspect AddonsInspectCMD `cmd:"" help:"Check an add-on zip file and show what it holds, without installing it"`
 	Install AddonsInstallCMD `cmd:"" help:"Upload an add-on zip file to a running server. You finish the install in the browser"`
+	Export  AddonsExportCMD  `cmd:"" help:"Write one signed release of an add-on library to a bundle file"`
 }
 
 // AddonsInspectCMD verifies a zip on this machine.

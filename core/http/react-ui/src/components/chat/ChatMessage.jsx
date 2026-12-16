@@ -1,4 +1,4 @@
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 // eslint-disable-next-line no-unused-vars
 import { Link } from 'react-router-dom'
@@ -6,11 +6,10 @@ import { failureView } from '../../utils/chatFailure'
 import { renderMarkdown } from '../../utils/markdown'
 import { escapeHtml } from './chatText'
 import { messageParts } from '../../utils/chatAttachments'
-import { chatFileTarget, spaceSafeLinks } from '../../utils/chatMedia'
-import { backendsApi, filesApi } from '../../utils/api'
+import { spaceSafeLinks } from '../../utils/chatMedia'
+import { backendsApi } from '../../utils/api'
 import { useUpdates } from '../../contexts/UpdatesContext'
 import { updateForBackend } from '../../utils/updates'
-import { iconHtml } from '../../utils/iconHtml'
 // eslint-disable-next-line no-unused-vars
 import { InvokedChip } from './CommandCards'
 // eslint-disable-next-line no-unused-vars
@@ -27,89 +26,10 @@ import AddonSlot from '../../addons/AddonSlot'
 import { AssistantAvatar } from '../wellknown/Identity'
 // eslint-disable-next-line no-unused-vars
 import ReadAloudButton from './ReadAloudButton'
-
-// The files of the chat that an answer's images and links name, made ready for
-// the page: a path of the model's sandbox or of the person's files becomes the
-// address that serves the file, and a link to a file opens it in the pane.
-// Anything else stays as written. Without a DOM the HTML is
-// returned as it is.
-function withChatFiles(html, files) {
-  if (!html || typeof DOMParser === 'undefined' || !/<(img|a)\s/i.test(html)) return html
-  const doc = new DOMParser().parseFromString(html, 'text/html')
-  for (const img of doc.querySelectorAll('img')) {
-    img.setAttribute('loading', 'lazy')
-    const target = chatFileTarget(img.getAttribute('src'), files)
-    if (!target) continue
-    img.setAttribute('src', filesApi.contentUrl(target.path, true))
-    img.setAttribute('data-chat-path', target.path)
-    if (!img.getAttribute('alt')) img.setAttribute('alt', target.name)
-  }
-  for (const a of doc.querySelectorAll('a[href]')) {
-    const target = chatFileTarget(a.getAttribute('href'), files)
-    if (!target || !target.known) continue
-    a.setAttribute('href', filesApi.contentUrl(target.path))
-    a.setAttribute('target', '_blank')
-    a.setAttribute('rel', 'noopener noreferrer')
-    a.setAttribute('data-chat-path', target.path)
-  }
-  return doc.body.innerHTML
-}
-
-// An image of an answer that does not load (the file is gone, not written yet,
-// or the model named a path that is not one) becomes a chip with its name, never
-// a broken-image icon. With the file known the chip opens the pane on it.
-function imageFallback(img, label) {
-  const path = img.getAttribute('data-chat-path')
-  const name = img.getAttribute('alt') || (path || img.getAttribute('src') || '').split('/').pop() || ''
-  const chip = document.createElement(path ? 'button' : 'span')
-  chip.className = 'cx-fchip cx-fchip--missing'
-  chip.setAttribute('data-testid', 'chat-image-fallback')
-  if (path) {
-    chip.setAttribute('type', 'button')
-    chip.setAttribute('data-chat-path', path)
-    chip.setAttribute('data-open-file', '1')
-  }
-  chip.innerHTML = iconHtml('image')
-  const nameEl = document.createElement('span')
-  nameEl.className = 'cx-fchip__name'
-  nameEl.textContent = name
-  chip.appendChild(nameEl)
-  if (path) {
-    const open = document.createElement('span')
-    open.className = 'cx-fchip__open'
-    open.textContent = label
-    chip.appendChild(open)
-  }
-  img.replaceWith(chip)
-}
-
-// Assistant prose. The HTML string is memoised, so React leaves the node alone
-// while the page re-renders for other reasons (polling, streaming elsewhere):
-// a text selection inside an answer survives. files and onOpenFile tie its
-// images and links to the chat's files.
 // eslint-disable-next-line no-unused-vars
-function Prose({ html, className = '', files, onOpenFile }) {
-  const { t } = useTranslation('chat')
-  const ref = useRef(null)
-  const shown = useMemo(() => withChatFiles(html, files || []), [html, files])
-  // An error does not bubble: the capture phase sees the images of the HTML.
-  useEffect(() => {
-    const el = ref.current
-    if (!el) return undefined
-    const onError = (e) => { if (e.target instanceof HTMLImageElement) imageFallback(e.target, t('preview.open')) }
-    el.addEventListener('error', onError, true)
-    // An image that failed before this listener was there.
-    el.querySelectorAll('img').forEach((img) => { if (img.complete && img.naturalWidth === 0 && img.getAttribute('src')) imageFallback(img, t('preview.open')) })
-    return () => el.removeEventListener('error', onError, true)
-  }, [shown, t])
-  const onClick = (e) => {
-    const hit = onOpenFile && e.target.closest?.('[data-chat-path]:not(img)')
-    if (!hit) return
-    e.preventDefault()
-    onOpenFile(hit.getAttribute('data-chat-path'))
-  }
-  return <div ref={ref} className={`cx-prose ${className}`} onClick={onClick} dangerouslySetInnerHTML={{ __html: shown }} />
-}
+import Prose from './Prose'
+// eslint-disable-next-line no-unused-vars
+import StreamingMarkdown from './StreamingMarkdown'
 
 // A turn that failed: the reason in plain words, what to do about it, a Retry
 // that goes on from where the turn stopped (the lines before it stay) and,
@@ -198,10 +118,23 @@ export function ErrorCard({ failure, isAdmin, kept, onRetry, canRetry, auto, onS
   )
 }
 
+// The time a message was written, from the transcript line's At. A line without
+// a usable time (a message still being sent, or the Go zero time) shows nothing.
+function MessageTime({ at, className }) {
+  const { i18n } = useTranslation('chat')
+  const when = at ? new Date(at) : null
+  if (!when || Number.isNaN(when.getTime()) || when.getTime() < Date.UTC(2000, 0, 1)) return null
+  return (
+    <time className={className} dateTime={when.toISOString()} title={when.toLocaleString(i18n.language)} data-testid="message-time">
+      {when.toLocaleTimeString(i18n.language, { hour: '2-digit', minute: '2-digit' })}
+    </time>
+  )
+}
+
 // Who is the line above a reply: whether the model is loaded and its name.
 // With an identity (the name or the picture of persona.json) it shows the
-// assistant first and the model after it, smaller.
-function Who({ model, warm, identity }) {
+// assistant first and the model after it, smaller. The time of the reply ends it.
+function Who({ model, warm, identity, at }) {
   const named = identity && (identity.name || identity.avatar)
   return (
     <div className="cx-who">
@@ -209,6 +142,7 @@ function Who({ model, warm, identity }) {
       {named && <AssistantAvatar avatar={identity.avatar} name={identity.name} size="xs" testId="chat-assistant-avatar" />}
       {named && identity.name && <b className="cx-who__name" data-testid="chat-assistant-name">{identity.name}</b>}
       {model && (named ? <span className="cx-who__model">{model}</span> : <b>{model}</b>)}
+      <MessageTime at={at} className="cx-who__time" />
     </div>
   )
 }
@@ -246,10 +180,14 @@ function ChatMessage({
   }, [msg.failed])
   // The draft of an edit of your message, or null.
   const [draft, setDraft] = useState(null)
+  // Always post when there is text: both Send edit and Resend re-run from
+  // here (see actions.editHelp). Skipping an unchanged draft made the button
+  // look dead, especially on a last user message that never got a reply.
+  const draftTrimmed = draft === null ? '' : draft.trim()
+  const editUnchanged = draft !== null && draftTrimmed === text.trim()
   const saveEdit = () => {
-    const next = (draft || '').trim()
     setDraft(null)
-    if (next && next !== text.trim()) actions.edit(index, next)
+    if (draftTrimmed) actions.edit(index, draftTrimmed)
   }
 
   const html = useMemo(() => {
@@ -293,7 +231,7 @@ function ChatMessage({
       onKeyDown={onKeyDown}
       aria-label={isUser ? t('message.you') : (identity?.name || model || t('message.assistant'))}
     >
-      {isAssistant && <Who model={model} warm={warm} identity={identity} />}
+      {isAssistant && <Who model={model} warm={warm} identity={identity} at={msg.at} />}
       {activityItems && <ActivityGroup items={activityItems} id={`cx-act-${index}`} withProposals={false} failedHint={msg.failedCalls} />}
 
       {isUser && draft !== null ? (
@@ -312,7 +250,9 @@ function ChatMessage({
           />
           <p className="cx-help">{t('actions.editHelp')}</p>
           <span className="cx-pending__acts">
-            <button type="button" className="cx-btn cx-btn--primary" onClick={saveEdit} disabled={!draft.trim()}>{t('actions.editSend')}</button>
+            <button type="button" className="cx-btn cx-btn--primary" onClick={saveEdit} disabled={!draftTrimmed}>
+              {t(editUnchanged ? 'actions.editResend' : 'actions.editSend')}
+            </button>
             <button type="button" className="cx-btn" onClick={() => setDraft(null)}>{t('actions.editCancel')}</button>
           </span>
         </div>
@@ -331,6 +271,7 @@ function ChatMessage({
               {text && <div className="cx-text" dangerouslySetInnerHTML={{ __html: escapeHtml(text) }} />}
             </div>
           )}
+          <MessageTime at={msg.at} className="cx-msg__time" />
         </>
       ) : (
         text && <Prose html={html} files={files} onOpenFile={onOpenFile} />
@@ -389,10 +330,9 @@ export function ProposalsRow({ items, proposalTick }) {
 // answer; once one does, it is a note, and the same element changes its style.
 // eslint-disable-next-line no-unused-vars
 function LiveText({ text, note, files, onOpenFile }) {
-  const html = useMemo(() => renderMarkdown(spaceSafeLinks(text)), [text])
   return (
     <li className={`cx-note${note ? '' : ' cx-note--answer'}`} data-testid={note ? 'chat-note' : 'chat-answer'}>
-      <Prose html={html} className={note ? '' : 'cx-prose--live'} files={files} onOpenFile={onOpenFile} />
+      <StreamingMarkdown text={text} className={note ? '' : 'cx-prose--live'} files={files} onOpenFile={onOpenFile} />
     </li>
   )
 }

@@ -440,6 +440,17 @@ var _ = Describe("ModelConfigLoader failover validation", func() {
 		Expect(loader.ValidateFailoverTargets(chain("a", "other-chain"))).To(MatchError(ContainSubstring("chains do not nest")))
 		Expect(loader.ValidateFailoverTargets(chain("a", "alias-chain"))).To(MatchError(ContainSubstring("chains do not nest")))
 	})
+	It("rejects a router that routes to a chain", func() {
+		loader.configs["by-candidate"] = ModelConfig{Name: "by-candidate", Router: RouterConfig{
+			Candidates: []RouterCandidate{{Model: "a"}, {Model: "alias-chain"}},
+		}}
+		loader.configs["by-fallback"] = ModelConfig{Name: "by-fallback", Router: RouterConfig{
+			Candidates: []RouterCandidate{{Model: "a"}}, Fallback: "other-chain",
+		}}
+		for _, name := range []string{"by-candidate", "by-fallback"} {
+			Expect(loader.ValidateFailoverTargets(chain("a", name))).To(MatchError(ContainSubstring("chains do not nest")))
+		}
+	})
 	It("reports whether targets share a usecase", func() {
 		Expect(loader.FailoverTargetsShareUsecase(chain("a", "b"))).To(BeTrue())
 		Expect(loader.FailoverTargetsShareUsecase(chain("a", "tts"))).To(BeFalse())

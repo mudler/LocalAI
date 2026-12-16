@@ -10,6 +10,7 @@ import (
 
 	"github.com/mudler/LocalAI/core/services/addons"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
+	"github.com/mudler/LocalAI/pkg/oci/cosignverify"
 )
 
 // Actions of the update management. The owner decides each of them: a caller
@@ -78,6 +79,11 @@ var updateFailures = []struct {
 }
 
 func updateOutcome(e error) (*UpdateFailure, bool) {
+	if code := operationCause(e); code != "" {
+		if message := cosignverify.PublisherRefusalMessage(code); message != "" {
+			return &UpdateFailure{Type: code, Message: message, Status: http.StatusForbidden}, true
+		}
+	}
 	for _, f := range updateFailures {
 		if errors.Is(e, f.err) {
 			return &UpdateFailure{Type: f.kind, Message: f.message, Status: f.status}, true

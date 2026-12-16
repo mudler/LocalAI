@@ -28,6 +28,9 @@ func (g *Gateway) Act(ctx context.Context, actor contract.Actor, request contrac
 	if g.Forward != nil {
 		return g.Forward.Act(ctx, actor, request)
 	}
+	if e := g.allowAddon(ctx, actor, request.AddonID); e != nil {
+		return contract.Result{}, e
+	}
 	result, err := g.actLocal(ctx, actor, request)
 	return result, mutationOutcome(request, Refused(err))
 }

@@ -7,7 +7,6 @@ import { AppIcon } from '../addons/AddonBits'
 import { Button, Callout, EmptyState, LoadError, PaneLayout, SkeletonRows, StatusChip, Switch, Tag } from '../ui'
 import { Sha } from './PluginBits'
 import PluginDetails from './PluginDetails'
-import PluginSettings from './PluginSettings'
 import { errorKey, groupInstalls, installChip, installRights } from './pluginState'
 
 // The installs the person can see, in two groups: for everyone and only for
@@ -21,9 +20,9 @@ import { errorKey, groupInstalls, installChip, installRights } from './pluginSta
 //   list        { status, data, error, retry } of the installs
 //   ops         plugin operations by plugin ID
 //   onChanged() the list is read again
-//   onUpdate(install), onBrowse()
+//   onUpdate(install), onSettings(install), onBrowse()
 //   openId      an install whose details open first (a link from a connector)
-export default function InstalledView({ list, api, isAdmin, userId, ops, onChanged, onUpdate, onBrowse, addToast, openId = '' }) {
+export default function InstalledView({ list, api, isAdmin, userId, ops, onChanged, onUpdate, onSettings, onBrowse, addToast, openId = '' }) {
   const { t } = useTranslation('addons')
   const [busy, setBusy] = useState({})
   const [optimistic, setOptimistic] = useState({})
@@ -33,7 +32,6 @@ export default function InstalledView({ list, api, isAdmin, userId, ops, onChang
   const [toRollback, setToRollback] = useState(null)
   const [pending, setPending] = useState(false)
   const [detail, setDetail] = useState(null)
-  const [settings, setSettings] = useState(null)
 
   const opened = useRef('')
   useEffect(() => {
@@ -50,8 +48,10 @@ export default function InstalledView({ list, api, isAdmin, userId, ops, onChang
     setBusy((b) => ({ ...b, [inst.id]: true }))
     setOptimistic((o) => ({ ...o, [inst.id]: on }))
     try {
-      await api.setMe(inst.id, { enabled: on, ...(again ? { reenable: true } : {}) })
+      const mine = await api.setMe(inst.id, { enabled: on, ...(again ? { reenable: true } : {}) })
       onChanged()
+      // Turned on and it waits for values: ask for them now.
+      if (on && mine?.needsSetup) onSettings(inst)
     } catch (e) {
       if (e?.type === 'needs_reenable' && on && !again) setReenable(inst)
       else setError(say(e))
@@ -94,33 +94,33 @@ export default function InstalledView({ list, api, isAdmin, userId, ops, onChang
     const op = ops.get(inst.plugin)
     const items = [
       { key: 'details', icon: 'info', label: t('plugins.installed.details'), onClick: () => setDetail(inst) },
-      { key: 'settings', icon: 'sliders', label: t('plugins.installed.settings'), onClick: () => setSettings(inst) },
+      { key: 'settings', icon: 'sliders', label: t('plugins.installed.settings'), onClick: () => onSettings(inst) },
       { key: 'rollback', icon: 'undo', label: t('plugins.installed.rollback'), hidden: !rights.rollback, onClick: () => setToRollback(inst) },
       { divider: true, key: 'divider', hidden: !rights.remove },
       { key: 'remove', icon: 'trash', label: t('plugins.installed.remove'), danger: true, hidden: !rights.remove, onClick: () => setToRemove(inst) },
     ]
     return (
-      <li key={inst.id} className="ad-tile pl-tile" data-testid="plugin-row" data-id={inst.id} data-plugin={inst.plugin} data-on={enabled ? 'true' : 'false'} data-selected={detail?.id === inst.id ? 'true' : undefined}>
-        <button type="button" className="ad-tile__open" aria-pressed={detail?.id === inst.id} aria-label={t('plugins.installed.open', { name: inst.name || inst.plugin })} onClick={() => setDetail(inst)}>
+      <li key={inst.id} className="ao-tile pl-tile" data-testid="plugin-row" data-id={inst.id} data-plugin={inst.plugin} data-on={enabled ? 'true' : 'false'} data-selected={detail?.id === inst.id ? 'true' : undefined}>
+        <button type="button" className="ao-tile__open" aria-pressed={detail?.id === inst.id} aria-label={t('plugins.installed.open', { name: inst.name || inst.plugin })} onClick={() => setDetail(inst)}>
           <AppIcon id={inst.plugin} name={inst.name} size={36} />
-          <span className="ad-tile__text">
-            <span className="ad-tile__head">
-              <span className="ad-tile__title">{inst.name || inst.plugin}</span>
+          <span className="ao-tile__text">
+            <span className="ao-tile__head">
+              <span className="ao-tile__title">{inst.name || inst.plugin}</span>
               {chip && <StatusChip status={chip.status} tone={chip.tone} label={t(`plugins.installed.state.${chip.key}`)} testId="plugin-row-state" />}
               {op && <StatusChip status="installing" label={t('plugins.installed.working')} />}
             </span>
-            {inst.description && <span className="ad-tile__desc">{inst.description}</span>}
-            <span className="ad-meta">
-              {inst.version && <span className="ad-meta__item ad-version">{inst.version}</span>}
-              <span className="ad-meta__item"><Sha sha={inst.sha} /></span>
-              <span className="ad-meta__item pl-mono">{inst.plugin}</span>
-              {inst.runsCode && <span className="ad-meta__item"><Tag tone="warn" icon="code">{t('plugins.adds.runsCode')}</Tag></span>}
+            {inst.description && <span className="ao-tile__desc">{inst.description}</span>}
+            <span className="ao-meta">
+              {inst.version && <span className="ao-meta__item ao-version">{inst.version}</span>}
+              <span className="ao-meta__item"><Sha sha={inst.sha} /></span>
+              <span className="ao-meta__item pl-mono">{inst.plugin}</span>
+              {inst.runsCode && <span className="ao-meta__item"><Tag tone="warn" icon="code">{t('plugins.adds.runsCode')}</Tag></span>}
             </span>
           </span>
         </button>
-        <div className="ad-tile__side">
+        <div className="ao-tile__side">
           {rights.update && (
-            <span className="ad-tile__act">
+            <span className="ao-tile__act">
               <Button size="sm" icon="arrow-up" onClick={() => onUpdate(inst)} disabled={Boolean(op)} data-testid="plugin-row-update">{t('plugins.installed.update')}</Button>
             </span>
           )}
@@ -128,8 +128,16 @@ export default function InstalledView({ list, api, isAdmin, userId, ops, onChang
             onChange={(on) => setEnabled(inst, on)} label={t('plugins.installed.toggle', { name: inst.name || inst.plugin })} testId="plugin-row-switch" />
           <ActionMenu items={items} ariaLabel={t('plugins.installed.menu', { name: inst.name || inst.plugin })} compact />
         </div>
+        {inst.needsSetup && enabled && !inst.needsReenable && (
+          <div className="ao-tile__upgrade">
+            <Callout tone="warn" icon="sliders" title={t('plugins.installed.setupTitle')} testId="plugin-row-setup"
+              actions={<Button size="sm" onClick={() => onSettings(inst)} data-testid="plugin-row-setup-button">{t('plugins.installed.setup')}</Button>}>
+              {t('plugins.installed.setupBody')}
+            </Callout>
+          </div>
+        )}
         {inst.needsReenable && (
-          <div className="ad-tile__upgrade">
+          <div className="ao-tile__upgrade">
             <Callout tone="warn" icon="code" title={t('plugins.installed.reenableTitle')} testId="plugin-row-reenable"
               actions={<Button size="sm" onClick={() => setReenable(inst)} data-testid="plugin-row-reenable-button">{t('plugins.installed.reenable')}</Button>}>
               {t('plugins.installed.reenableBody')}
@@ -142,21 +150,20 @@ export default function InstalledView({ list, api, isAdmin, userId, ops, onChang
 
   return (
     <PaneLayout className="pl-layout">
-      <div className="ad-groups pl-installed" data-testid="plugins-installed">
+      <div className="ao-groups pl-installed" data-testid="plugins-installed">
         {error && (
           <Callout tone="error" role="alert" testId="plugins-installed-action-error"
             actions={<Button variant="ghost" size="sm" onClick={() => setError('')}>{t('plugins.dismiss')}</Button>}>{error}</Callout>
         )}
         {[['instance', groups.instance], ['user', groups.user]].filter(([, g]) => g.length > 0).map(([key, g]) => (
-          <section key={key} className="ad-group" aria-labelledby={`pl-group-${key}`} data-testid={`plugins-group-${key}`}>
-            <h3 className="ad-group__title" id={`pl-group-${key}`}>{t(`plugins.installed.group.${key}`)}</h3>
+          <section key={key} className="ao-group" aria-labelledby={`pl-group-${key}`} data-testid={`plugins-group-${key}`}>
+            <h3 className="ao-group__title" id={`pl-group-${key}`}>{t(`plugins.installed.group.${key}`)}</h3>
             {key === 'instance' && <p className="pl-quiet">{t('plugins.installed.instanceNote')}</p>}
-            <ul className="ad-tiles">{g.map(row)}</ul>
+            <ul className="ao-tiles">{g.map(row)}</ul>
           </section>
         ))}
       </div>
-      {detail && <PluginDetails key={detail.id} install={detail} api={api} onClose={() => setDetail(null)} onSettings={setSettings} />}
-      {settings && <PluginSettings install={settings} api={api} onClose={() => setSettings(null)} />}
+      {detail && <PluginDetails key={detail.id} install={detail} api={api} onClose={() => setDetail(null)} onSettings={onSettings} />}
       <ConfirmDialog
         open={Boolean(reenable)}
         title={reenable ? t('plugins.installed.reenableConfirmTitle', { name: reenable.name || reenable.plugin }) : ''}

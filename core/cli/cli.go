@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"github.com/mudler/LocalAI/core/cli/authcmd"
 	"github.com/mudler/LocalAI/core/cli/benchmark"
 	"github.com/mudler/LocalAI/core/cli/cluster"
 	cliContext "github.com/mudler/LocalAI/core/cli/context"
@@ -9,13 +10,14 @@ import (
 var CLI struct {
 	cliContext.Context `embed:""`
 	Benchmark          benchmark.Command `cmd:"" help:"Benchmark configured text models against a running LocalAI server"`
+	Auth               authcmd.Command   `cmd:"" help:"Recover local accounts through direct database access"`
 
 	Cluster         cluster.Command    `cmd:"" help:"Read or store the settings of a distributed cluster through a running frontend"`
 	Run             RunCMD             `cmd:"" help:"Run LocalAI, this the default command if no other command is specified. Run 'local-ai run --help' for more information" default:"withargs"`
 	Chat            ChatCMD            `cmd:"" help:"Run the built-in terminal agent against a LocalAI server"`
 	Models          ModelsCMD          `cmd:"" help:"Manage LocalAI models and definitions"`
 	Backends        BackendsCMD        `cmd:"" help:"Manage LocalAI backends and definitions"`
-	Addons          AddonsCMD          `cmd:"" help:"Check an add-on zip file and upload it to a running server to install it"`
+	Addons          AddonsCMD          `cmd:"" help:"Check an add-on zip file, upload it to a running server, or export a signed bundle"`
 	Library         LibraryCMD         `cmd:"" help:"Manage the library sources LocalAI reads add-ons, backends and models from"`
 	Plugins         PluginsCMD         `cmd:"" help:"Manage the plugins (Claude Code plugin format) of a running server. For the terminal agent's own plugins, see 'local-ai chat plugin'"`
 	TTS             TTSCMD             `cmd:"" help:"Convert text to speech"`

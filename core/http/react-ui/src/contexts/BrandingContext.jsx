@@ -1,6 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { brandingApi } from '../utils/api'
-import i18n, { SUPPORTED_LANGUAGES } from '../i18n'
+import i18n, { SUPPORTED_LANGUAGES, setAppName } from '../i18n'
+import { THEMES } from '../theme/palettes'
+import { DEFAULT_PALETTE } from '../utils/palette'
+import { brandAccentCss } from '../utils/brandAccent'
 
 // Bundled defaults — used when the backend hasn't applied an override (or
 // when /api/branding is briefly unreachable on first load).
@@ -11,6 +14,8 @@ export const DEFAULT_BRANDING = {
   logoHorizontalUrl: '/static/logo_horizontal.png',
   faviconUrl: '/favicon.svg',
   defaultLanguage: '',
+  accentLight: '',
+  accentDark: '',
 }
 
 // The name is the bundled one: only then is it safe to draw the brand colour
@@ -40,6 +45,8 @@ export function BrandingProvider({ children }) {
         logoHorizontalUrl: data?.logo_horizontal_url || DEFAULT_BRANDING.logoHorizontalUrl,
         faviconUrl: data?.favicon_url || DEFAULT_BRANDING.faviconUrl,
         defaultLanguage: serverDefaultLang,
+        accentLight: data?.accent_light || '',
+        accentDark: data?.accent_dark || '',
       })
 
       const hasExplicitChoice =
@@ -69,12 +76,27 @@ export function BrandingProvider({ children }) {
   useEffect(() => {
     if (!loaded) return
     document.title = branding.instanceName
+    setAppName(branding.instanceName)
     const link = document.querySelector("link[rel='icon']") || document.querySelector("link[rel='shortcut icon']")
     if (link) {
       const href = branding.faviconUrl
       link.href = href.includes('?') ? href : `${href}?v=${Date.now()}`
     }
   }, [branding, loaded])
+
+  // The accents go over the theme in one style element of their own, which
+  // follows the light and dark switch through data-theme and the palette
+  // through data-palette.
+  useEffect(() => {
+    const { [DEFAULT_PALETTE]: theme, ...others } = THEMES
+    const css = brandAccentCss(branding.accentLight, branding.accentDark, theme, others)
+    if (!css) return undefined
+    const style = document.createElement('style')
+    style.dataset.brandAccent = ''
+    style.textContent = css
+    document.head.appendChild(style)
+    return () => style.remove()
+  }, [branding.accentLight, branding.accentDark])
 
   const value = useMemo(() => ({ ...branding, loaded, refresh }), [branding, loaded, refresh])
   return (

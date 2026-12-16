@@ -36,6 +36,10 @@ const (
 	// SendTriggerRun is a message that a run of a trigger wrote with
 	// send_message, under act.send, in an approved channel of the owner.
 	SendTriggerRun = "trigger_run"
+	// SendWorkflowRun is a message that a workflow run wrote, with a Send
+	// message step or from an agent step, in an approved channel of the
+	// owner.
+	SendWorkflowRun = "workflow_run"
 )
 
 // ErrMessageEmpty and ErrMessageTooLong are the refusals of the text rules.

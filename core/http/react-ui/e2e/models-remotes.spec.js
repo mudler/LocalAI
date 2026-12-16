@@ -1,5 +1,5 @@
 import { test, expect } from './coverage-fixtures.js'
-import { mockLedger, installedSeed } from './ledger-fixtures.js'
+import { mockLedger, installedSeed, openFilters } from './ledger-fixtures.js'
 import {
   mockRemotes, remote, CONNECTED, REJECTED, UNREACHABLE, NEVER, TEST_OK, CLOUD_MODELS, CLOUD_BARE, LOCALAI_MODELS,
 } from './remotes-fixtures.js'
@@ -18,6 +18,16 @@ const rows = (page) => page.locator('[data-testid="installed-models-rail-item"]'
 const row = (page, name) => page.locator(`[data-entity="${name}"]`)
 const cards = (page) => page.getByTestId('remote-card')
 const card = (page, name) => cards(page).filter({ hasText: name })
+// "Connect a remote" is an item of the Add model menu in the page header.
+const addMenu = (page) => page.getByTestId('models-add-menu')
+async function openAddMenu(page) {
+  await addMenu(page).click()
+  await expect(page.getByRole('menu', { name: 'Ways to add a model' })).toBeVisible()
+}
+async function connectRemote(page) {
+  await openAddMenu(page)
+  await page.getByTestId('models-connect-remote').click()
+}
 
 async function open(page, { remotes = [CONNECTED], url = '/app/models?view=installed', installed = seed(), ...rest } = {}) {
   await mockLedger(page, { installed })
@@ -27,18 +37,17 @@ async function open(page, { remotes = [CONNECTED], url = '/app/models?view=insta
 }
 
 test.describe('Models page: connect a remote', () => {
-  test('the header has the button next to Add model and Import model', async ({ page }) => {
+  test('the Add model menu has Connect a remote after writing and importing a model', async ({ page }) => {
     await open(page)
-    const actions = page.locator('.models-bar__actions')
-    await expect(actions.getByRole('button', { name: 'Add model' })).toBeVisible()
-    await expect(actions.getByRole('button', { name: 'Import model' })).toBeVisible()
-    await expect(actions.getByRole('button', { name: 'Connect a remote' })).toBeVisible()
+    await openAddMenu(page)
+    const menu = page.getByRole('menu', { name: 'Ways to add a model' })
+    await expect(menu.getByRole('menuitem')).toHaveText([/^Write a configuration/, /^Import a model/, /^Connect a remote/])
   })
 
-  test('the button opens a sheet and Escape returns focus to it', async ({ page }) => {
+  test('the menu item opens a sheet and Escape returns focus to the menu button', async ({ page }) => {
     await open(page)
-    const button = page.getByTestId('models-connect-remote')
-    await button.click()
+    const button = addMenu(page)
+    await connectRemote(page)
     const sheet = page.getByRole('dialog', { name: 'Connect a remote' })
     await expect(sheet).toBeVisible()
     await expect(sheet.getByTestId('remote-connect-step')).toBeVisible()
@@ -50,7 +59,7 @@ test.describe('Models page: connect a remote', () => {
 
   test('connecting from the sheet toasts, refreshes and opens the Remotes tab', async ({ page }) => {
     const state = await open(page, { remotes: [], url: '/app/models', test: TEST_OK(CLOUD_MODELS) })
-    await page.getByTestId('models-connect-remote').click()
+    await connectRemote(page)
     const sheet = page.getByRole('dialog', { name: 'Connect a remote' })
     await sheet.getByTestId('remote-kind-anthropic').click()
     await sheet.getByTestId('remote-key').fill('key-abc')
@@ -70,7 +79,7 @@ test.describe('Models page: connect a remote', () => {
 test.describe('Models page: the sheet shows what a connect left out', () => {
   const connect = async (page, options) => {
     const state = await open(page, { remotes: [], url: '/app/models', test: TEST_OK(LOCALAI_MODELS), ...options })
-    await page.getByTestId('models-connect-remote').click()
+    await connectRemote(page)
     const sheet = page.getByRole('dialog', { name: 'Connect a remote' })
     await sheet.getByTestId('remote-url').fill('https://office.example.com')
     await sheet.getByTestId('remote-test').click()
@@ -126,6 +135,7 @@ test.describe('Installed: remote models', () => {
   test('the Remote filter counts the remote rows and filters to them', async ({ page }) => {
     await open(page)
     await expect(rows(page).first()).toBeVisible({ timeout: 15_000 })
+    await openFilters(page)
     const tab = (name) => page.getByTestId('ledger-states').getByRole('button', { name: new RegExp(`^${name}`) })
     await expect(tab('Remote')).toContainText('3')
     // After Distributed.
@@ -164,6 +174,7 @@ test.describe('Installed: remote models', () => {
     await expect(r.locator('.ledger-state')).toHaveAttribute('data-state', 'unavailable')
     await expect(r.locator('.ledger-state')).toContainText('Unavailable upstream')
     await expect(r.locator('.dk-dot--warn')).toHaveCount(1)
+    await openFilters(page)
     await expect(page.getByTestId('ledger-states').getByRole('button', { name: /^All/ })).toContainText('16')
   })
 
@@ -283,6 +294,8 @@ test.describe('Remotes tab', () => {
     await page.getByTestId('remote-view').click()
     await expect(page).toHaveURL(/view=installed/)
     await expect(page).toHaveURL(/state=remote/)
+    await expect(page.getByTestId('active-filter-state-remote')).toHaveText('Remote')
+    await openFilters(page)
     await expect(page.getByTestId('ledger-states').getByRole('button', { name: /^Remote/ })).toHaveAttribute('aria-pressed', 'true')
   })
 
@@ -383,7 +396,8 @@ test.describe('A server without the remote routes', () => {
 
   test('the tab and the button are not offered', async ({ page }) => {
     await open(page, { remotes: [], url: '/app/models', status: missing })
-    await expect(page.locator('.models-bar__actions').getByRole('button', { name: 'Import model' })).toBeVisible()
+    await openAddMenu(page)
+    await expect(page.getByTestId('models-add-import')).toBeVisible()
     await expect(page.getByTestId('models-connect-remote')).toHaveCount(0)
     await expect(page.getByTestId('models-tab-remotes')).toHaveCount(0)
   })
@@ -490,7 +504,7 @@ test.describe('Remotes on a phone', () => {
     await expect(cards(page)).toHaveCount(3, { timeout: 15_000 })
     const over = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
     expect(await over()).toBeLessThanOrEqual(0)
-    await page.getByTestId('models-connect-remote').click()
+    await connectRemote(page)
     const sheet = page.getByRole('dialog', { name: 'Connect a remote' })
     await expect(sheet).toBeVisible()
     await sheet.getByTestId('remote-url').fill('https://office.example.com')
@@ -521,8 +535,10 @@ test.describe('A server with the gallery endpoints off', () => {
     await galleryOff(page)
     await open(page, { url: '/app/models?view=remotes' })
     await expect(page.getByTestId('models-tab-remotes')).toBeVisible()
-    await expect(page.getByTestId('models-connect-remote')).toBeVisible()
     await expect(cards(page)).toHaveCount(1, { timeout: 15_000 })
+    await openAddMenu(page)
+    await expect(page.getByTestId('models-connect-remote')).toBeVisible()
+    await page.keyboard.press('Escape')
     await expect(page.getByTestId('models-tab-remotes')).toHaveAttribute('aria-current', 'page')
   })
 
@@ -531,6 +547,7 @@ test.describe('A server with the gallery endpoints off', () => {
     await open(page)
     await expect(rows(page).first()).toBeVisible({ timeout: 15_000 })
     await expect(page.getByTestId('models-tab-remotes')).toBeVisible()
+    await openAddMenu(page)
     await expect(page.getByTestId('models-connect-remote')).toBeVisible()
   })
 })

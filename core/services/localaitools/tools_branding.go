@@ -9,7 +9,7 @@ import (
 func registerBrandingTools(s *mcp.Server, client LocalAIClient, opts Options) {
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        ToolGetBranding,
-		Description: "Read the configured instance branding (name, tagline, logo URLs, favicon URL).",
+		Description: "Read the configured instance branding (name, tagline, logo URLs, favicon URL, accent colours).",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, any, error) {
 		b, err := client.GetBranding(ctx)
 		if err != nil {

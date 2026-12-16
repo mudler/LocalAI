@@ -118,9 +118,11 @@ func guessGGUFFromFile(cfg *ModelConfig, f ggufHeader, defaultCtx int) {
 		}
 		trainedMax := f.TrainedContext
 		if trainedMax > 0 {
-			cSize := autoContextSize(f.footprintAt, f.ramFootprintAt, trainedMax, cfg.AutoContextTarget(f.Architecture))
+			target := cfg.AutoContextTarget(f.Architecture)
+			cSize := autoContextSize(f.footprintAt, f.ramFootprintAt, trainedMax, target)
 			cfg.ContextSize = &cSize
 			cfg.ContextAutoSized = true
+			cfg.autoContextTarget = target
 			if cfg.ServesChat(f.Architecture) && cSize < harnessctx.MinContext {
 				xlog.Warn("[gguf] auto context is below what the chat agent needs; set context_size or use a smaller model",
 					"model", f.Name, "context", cSize, "minimum", harnessctx.MinContext)
@@ -138,13 +140,10 @@ func guessGGUFFromFile(cfg *ModelConfig, f ggufHeader, defaultCtx int) {
 		}
 	}
 
-	if cfg.NGPULayers == nil {
-		// we assume we want to offload all layers
-		defaultHigh := DefaultNGPULayers
-		cfg.NGPULayers = &defaultHigh
-	}
-
-	xlog.Debug("[gguf] guessDefaultsFromFile: NGPULayers set", "NGPULayers", cfg.NGPULayers, "modelName", f.Name)
+	// gpu_layers stays unset when the user did not set it: the backend options
+	// send the "unset" marker (DefaultNGPULayers), and the llama.cpp backend
+	// lets llama.cpp's memory fit place the layers. Writing the marker into the
+	// config would make it look like a value the user chose.
 
 	// identify from well known templates first, otherwise use the raw jinja template
 	if f.HasChatTemplate {

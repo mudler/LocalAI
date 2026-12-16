@@ -37,6 +37,28 @@ export default function ProposalCard({ tool, arguments: args, effects }) {
   const asText = names === null || names.length === 0
     ? t('approval.asUnknown')
     : names.length === 1 ? t('approval.asOne', { name: names[0] }) : t('approval.asFirst')
+  if (v.isFile) {
+    const up = v.tool === 'upload'
+    return (
+      <div className="ssh-prop" data-testid="ssh-proposal">
+        <h3 className="ssh-prop__title">{t(up ? 'approval.titleUpload' : 'approval.titleDownload', { host: v.host.split('#')[0] })}</h3>
+        <Notice tone="warn" role="note" testId="ssh-proposal-physical">{t('approval.physical')}</Notice>
+        <dl className="ssh-prop__facts">
+          <Row label={t('approval.host')} testId="ssh-proposal-host"><code>{v.host.split('#')[0]}</code></Row>
+          <Row label={t('approval.user')} testId="ssh-proposal-user">{v.user || '?'}</Row>
+          {up && <Row label={t('approval.source')} testId="ssh-proposal-source"><code className="ssh-prop__code">{v.source}</code></Row>}
+          <Row label={t('approval.remotePath')} testId="ssh-proposal-path"><code className="ssh-prop__code">{v.path}</code></Row>
+          {v.size !== null && <Row label={t('approval.size')} testId="ssh-proposal-size">{t('approval.bytes', { count: v.size })}</Row>}
+          {up && v.sha256 && <Row label={t('approval.sha256')} testId="ssh-proposal-sha"><code>{v.sha256}</code></Row>}
+          {up && v.fileMode && <Row label={t('approval.fileMode')} testId="ssh-proposal-mode"><code>{v.fileMode}</code></Row>}
+          {up && <Row label={t('approval.overwrite')} testId="ssh-proposal-overwrite">{t(v.overwrite ? 'approval.yes' : 'approval.no')}</Row>}
+          {v.hostKey && <Row label={t('approval.hostKey')} testId="ssh-proposal-key"><code>{v.hostKey}</code></Row>}
+          <Row label={t('approval.as')} testId="ssh-proposal-as">{asText}</Row>
+          <Row label={t('approval.what')} testId="ssh-proposal-effect">{t(up ? 'approval.effectUpload' : 'approval.effectDownload')}</Row>
+        </dl>
+      </div>
+    )
+  }
   return (
     <div className="ssh-prop" data-testid="ssh-proposal">
       <h3 className="ssh-prop__title">{t('approval.title', { host: v.host.split('#')[0] })}</h3>

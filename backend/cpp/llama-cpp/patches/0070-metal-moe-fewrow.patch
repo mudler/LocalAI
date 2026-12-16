@@ -1,0 +1,418 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+LocalAI: Metal MUL_MAT_ID for few tokens with Q8_0 experts.
+
+With 8 to 31 tokens (speculative verify windows, a few parallel slots), the
+tokens routed to the same expert share one read of its Q8_0 weights instead
+of one read per token. Other expert types, fewer than 8 tokens and 32 or
+more keep the upstream kernels. Switch: LLAMA_LOCALAI_METAL_MOE_FEWROW=0
+runs the upstream path unchanged. New code: ggml-metal-localai-moe.cpp and
+kernels/localai_moe_fewrow.metal; hooks in CMakeLists.txt,
+ggml-metal-device.m and ggml-metal-ops.cpp carry "LocalAI:" comments.
+Test cases: patches/tests/0070-metal-moe-fewrow-tests.diff (not applied).
+Drop when the pin has an equivalent (watch ggml-org/llama.cpp#30047).
+See backend/cpp/llama-cpp/PATCHES.md.
+
+diff --git a/ggml/src/ggml-metal/CMakeLists.txt b/ggml/src/ggml-metal/CMakeLists.txt
+index 587ff569c..f898674db 100644
+--- a/ggml/src/ggml-metal/CMakeLists.txt
++++ b/ggml/src/ggml-metal/CMakeLists.txt
+@@ -13,6 +13,7 @@ ggml_add_backend_library(ggml-metal
+                          ggml-metal-fusion.cpp
+                          ggml-metal-ops.cpp
+                          ggml-metal-tuning.cpp
++                         ggml-metal-localai-moe.cpp # LocalAI: patches/0070
+                         )
+ 
+ target_link_libraries(ggml-metal PRIVATE
+@@ -76,6 +77,7 @@ set(METALLIB_KERNEL_SOURCES
+     kernels/argsort.metal
+     kernels/pool.metal
+     kernels/misc.metal
++    kernels/localai_moe_fewrow.metal # LocalAI: patches/0070
+ )
+ 
+ if (GGML_METAL_EMBED_LIBRARY)
+diff --git a/ggml/src/ggml-metal/ggml-metal-device.m b/ggml/src/ggml-metal/ggml-metal-device.m
+index fcec73f83..8bdb59ffd 100644
+--- a/ggml/src/ggml-metal/ggml-metal-device.m
++++ b/ggml/src/ggml-metal/ggml-metal-device.m
+@@ -151,6 +151,7 @@ int ggml_metal_pipeline_max_theads_per_threadgroup(struct ggml_metal_pipeline_wi
+     X(UPSCALE,         upscale)        \
+     X(ARGSORT,         argsort)        \
+     X(POOL,            pool)           \
++    X(LOCALAI_MOE_FEWROW, localai_moe_fewrow) /* LocalAI: patches/0070 */ \
+     X(MISC,            misc)
+ 
+ enum ggml_metal_lib_kind {
+diff --git a/ggml/src/ggml-metal/ggml-metal-localai-moe.cpp b/ggml/src/ggml-metal/ggml-metal-localai-moe.cpp
+new file mode 100644
+index 000000000..ac6d81a28
+--- /dev/null
++++ b/ggml/src/ggml-metal/ggml-metal-localai-moe.cpp
+@@ -0,0 +1,138 @@
++// LocalAI: few-row MUL_MAT_ID dispatch, added by LocalAI's backend/cpp/llama-cpp/patches/0070-metal-moe-fewrow.patch
++// The kernel is kernel_localai_mul_mv_id_fewrow in kernels/localai_moe_fewrow.metal.
++// LLAMA_LOCALAI_METAL_MOE_FEWROW=0 turns it off: MUL_MAT_ID then runs the upstream kernels only.
++
++#include "ggml-metal-device.h"
++#include "ggml-metal-impl.h"
++
++#include "ggml.h"
++#include "ggml-impl.h"
++
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++
++// the token range that uses the kernel: from 8 tokens (the kernel measured slower below, on an M4) up to the upstream matrix-matrix path (32)
++static constexpr int64_t LOCALAI_MOE_FEWROW_MIN_TOKENS = 8;
++static constexpr int64_t LOCALAI_MOE_FEWROW_MAX_TOKENS = 31;
++
++// the most (token, slot) pairs, LOCALAI_MOE_NPAIR in the kernel
++static constexpr int64_t LOCALAI_MOE_FEWROW_NPAIR = 256;
++
++// simdgroups per threadgroup (4 src0 rows each) and row blocks per threadgroup
++static constexpr int localai_moe_nsg = 4;
++static constexpr int localai_moe_nrl = 2;
++
++static bool localai_moe_fewrow_enabled() {
++    static const bool enabled = [] {
++        const char * env = getenv("LLAMA_LOCALAI_METAL_MOE_FEWROW");
++        return env == nullptr || strcmp(env, "0") != 0;
++    }();
++    return enabled;
++}
++
++// on an M4 the kernel measured faster than kernel_mul_mv_id only for Q8_0 experts: for the other
++// types the dequantization in the kernel costs more than the weight reads it saves
++static bool localai_moe_fewrow_type_ok(ggml_type type) {
++    return type == GGML_TYPE_Q8_0;
++}
++
++bool ggml_metal_localai_moe_fewrow_encode(
++        ggml_metal_library_t lib,
++        ggml_metal_encoder_t enc,
++        const ggml_tensor * op,
++        ggml_metal_buffer_id bid_src0,
++        ggml_metal_buffer_id bid_src1,
++        ggml_metal_buffer_id bid_src2,
++        ggml_metal_buffer_id bid_dst) {
++    if (!localai_moe_fewrow_enabled()) {
++        return false;
++    }
++
++    const ggml_tensor * src0 = op->src[0];
++    const ggml_tensor * src1 = op->src[1];
++    const ggml_tensor * src2 = op->src[2];
++
++    const int64_t n_tokens = src2->ne[1];
++
++    if (n_tokens < LOCALAI_MOE_FEWROW_MIN_TOKENS || n_tokens > LOCALAI_MOE_FEWROW_MAX_TOKENS || src2->ne[0]*n_tokens > LOCALAI_MOE_FEWROW_NPAIR) {
++        return false;
++    }
++
++    // the kernel reads src0 rows in chunks of 16 weights and src1 rows as float4
++    if (!localai_moe_fewrow_type_ok(src0->type) || src0->ne[0] % 16 != 0 || src0->nb[0] != ggml_type_size(src0->type)) {
++        return false;
++    }
++
++    if (src1->type != GGML_TYPE_F32 || src1->nb[0] != sizeof(float) || src1->nb[1] % 16 != 0 || src1->nb[2] % 16 != 0) {
++        return false;
++    }
++
++    if (op->type != GGML_TYPE_F32 || !ggml_is_contiguous(op)) {
++        return false;
++    }
++
++    char base[256];
++    char name[256];
++
++    snprintf(base, sizeof(base), "kernel_localai_mul_mv_id_fewrow_%s", ggml_type_name(src0->type));
++    snprintf(name, sizeof(name), "%s_nsg=%d_nrl=%d", base, localai_moe_nsg, localai_moe_nrl);
++
++    ggml_metal_pipeline_with_params pipeline = ggml_metal_library_get_pipeline(lib, name);
++    if (!pipeline.pipeline) {
++        ggml_metal_cv_t cv = ggml_metal_cv_init();
++
++        // FC_LOCALAI_MOE_FEWROW in localai_moe_fewrow.metal
++        ggml_metal_cv_set_int16(cv, localai_moe_nsg, 9000 + 0);
++        ggml_metal_cv_set_int16(cv, localai_moe_nrl, 9000 + 1);
++
++        pipeline = ggml_metal_library_compile_pipeline(lib, base, name, cv);
++
++        ggml_metal_cv_free(cv);
++    }
++
++    if (!pipeline.pipeline) {
++        return false;
++    }
++
++    ggml_metal_kargs_mul_mv_id args = {
++        /*.nei0 =*/ (int32_t) src2->ne[0],
++        /*.nei1 =*/ (int32_t) src2->ne[1],
++        /*.nbi1 =*/ src2->nb[1],
++        /*.ne00 =*/ (int32_t) src0->ne[0],
++        /*.ne01 =*/ (int32_t) src0->ne[1],
++        /*.ne02 =*/ (int32_t) src0->ne[2],
++        /*.nb00 =*/ src0->nb[0],
++        /*.nb01 =*/ src0->nb[1],
++        /*.nb02 =*/ src0->nb[2],
++        /*.ne10 =*/ (int32_t) src1->ne[0],
++        /*.ne11 =*/ (int32_t) src1->ne[1],
++        /*.ne12 =*/ (int32_t) src1->ne[2],
++        /*.ne13 =*/ (int32_t) src1->ne[3],
++        /*.nb10 =*/ src1->nb[0],
++        /*.nb11 =*/ src1->nb[1],
++        /*.nb12 =*/ src1->nb[2],
++        /*.ne0  =*/ (int32_t) op->ne[0],
++        /*.ne1  =*/ (int32_t) op->ne[1],
++        /*.nb1  =*/ op->nb[1],
++        /*.nr0  =*/ 0,
++    };
++
++    const int rows_per_tg = 4*localai_moe_nsg*localai_moe_nrl;
++
++    // the ids of all pairs (int16), then per simdgroup the src1 and dst offsets of up to all pairs
++    const size_t smem = 2*LOCALAI_MOE_FEWROW_NPAIR + localai_moe_nsg*2*LOCALAI_MOE_FEWROW_NPAIR*sizeof(uint32_t);
++
++    ggml_metal_encoder_set_pipeline(enc, pipeline);
++    ggml_metal_encoder_set_bytes   (enc, &args, sizeof(args), 0);
++    ggml_metal_encoder_set_buffer  (enc, bid_src0, 1);
++    ggml_metal_encoder_set_buffer  (enc, bid_src1, 2);
++    ggml_metal_encoder_set_buffer  (enc, bid_dst,  3);
++    ggml_metal_encoder_set_buffer  (enc, bid_src2, 4);
++
++    ggml_metal_encoder_set_threadgroup_memory_size(enc, smem, 0);
++
++    ggml_metal_encoder_dispatch_threadgroups(enc, (src0->ne[1] + rows_per_tg - 1)/rows_per_tg, 1, src2->ne[0]*src2->ne[1], 32, localai_moe_nsg, 1);
++
++    return true;
++}
+diff --git a/ggml/src/ggml-metal/ggml-metal-ops.cpp b/ggml/src/ggml-metal/ggml-metal-ops.cpp
+index 1cac80f15..97c541627 100644
+--- a/ggml/src/ggml-metal/ggml-metal-ops.cpp
++++ b/ggml/src/ggml-metal/ggml-metal-ops.cpp
+@@ -3056,6 +3056,9 @@ size_t ggml_metal_op_mul_mat_id_extra_ids(const ggml_tensor * op) {
+     return ggml_type_size(GGML_TYPE_I32)*(ne20*ne21 + ne02);
+ }
+ 
++// LocalAI: patches/0070, in ggml-metal-localai-moe.cpp
++bool ggml_metal_localai_moe_fewrow_encode(ggml_metal_library_t lib, ggml_metal_encoder_t enc, const ggml_tensor * op, ggml_metal_buffer_id bid_src0, ggml_metal_buffer_id bid_src1, ggml_metal_buffer_id bid_src2, ggml_metal_buffer_id bid_dst);
++
+ static int ggml_metal_op_mul_mat_id_impl(ggml_metal_op_t ctx, int idx) {
+     ggml_tensor * op = ctx->node(idx);
+ 
+@@ -3198,6 +3201,8 @@ static int ggml_metal_op_mul_mat_id_impl(ggml_metal_op_t ctx, int idx) {
+ 
+             ggml_metal_encoder_dispatch_threadgroups(enc, max_tiles, (ne01 + 63)/64, 1, 128, 1, 1);
+         }
++    } else if (ggml_metal_localai_moe_fewrow_encode(lib, enc, op, bid_src0, bid_src1, bid_src2, bid_dst)) { // LocalAI: patches/0070
++        // LocalAI: few tokens, the tokens routed to one expert share its weight reads
+     } else {
+         auto pipeline = ggml_metal_library_get_pipeline_mul_mv_id(lib, op);
+ 
+diff --git a/ggml/src/ggml-metal/kernels/localai_moe_fewrow.metal b/ggml/src/ggml-metal/kernels/localai_moe_fewrow.metal
+new file mode 100644
+index 000000000..c7c17eeeb
+--- /dev/null
++++ b/ggml/src/ggml-metal/kernels/localai_moe_fewrow.metal
+@@ -0,0 +1,198 @@
++// LocalAI: few-row MUL_MAT_ID kernel, added by LocalAI's backend/cpp/llama-cpp/patches/0070-metal-moe-fewrow.patch
++//
++// Below 32 tokens, upstream runs kernel_mul_mv_id: one mat-vec per (token, slot) pair, so the
++// pairs routed to the same expert each read and dequantize the rows of that expert. A
++// speculative verify window or a few decoding sequences routes several of its tokens to the
++// same experts, and pays for those reads again per token.
++//
++// This kernel keeps the grid of kernel_mul_mv_id (row blocks x pairs). The threadgroup of the
++// first pair of an expert (the leader) computes the rows of every pair routed to that expert: the
++// 32 threads of a simdgroup split K, load the src1 chunk of up to 4 pairs once and use it for 4
++// src0 rows. The threadgroups of the other pairs of that expert exit at once. Every output row is
++// written by exactly one threadgroup.
++
++#include "common.h"
++#include "dequantize.h"
++
++#define FC_LOCALAI_MOE_FEWROW 9000
++
++constant short FC_localai_moe_fewrow_nsg [[function_constant(FC_LOCALAI_MOE_FEWROW + 0)]]; // simdgroups per threadgroup
++constant short FC_localai_moe_fewrow_nrl [[function_constant(FC_LOCALAI_MOE_FEWROW + 1)]]; // row blocks per threadgroup
++
++// src0 rows per simdgroup: the 32 threads of a simdgroup split K and share each src1 chunk over these rows
++constant constexpr short LOCALAI_MOE_NR0 = 4;
++
++// the most (token, slot) pairs of the op (the host checks it), and the most pairs per pass over the weights
++constant constexpr short LOCALAI_MOE_NPAIR = 256;
++constant constexpr short LOCALAI_MOE_RMAX  = 4;
++
++// one pass over the K dimension of the LOCALAI_MOE_NR0 src0 rows from i01 for the R pairs at yoff/doff (n valid)
++template<short R, typename block_q, short nl, void (*deq)(device const block_q *, short, thread float4x4 &)>
++static inline void localai_moe_rows(
++        constant ggml_metal_kargs_mul_mv_id & args,
++        device const char * x0,
++        device const char * src1,
++        device       char * dst,
++        threadgroup const uint32_t * yoff,
++        threadgroup const uint32_t * doff,
++        short n,
++        int   i01,
++        ushort tiisg) {
++    device const float4x4 * y[R];
++
++    FOR_UNROLL (short r = 0; r < R; ++r) {
++        // the padding pairs repeat the last valid pair, their sums are not stored
++        y[r] = (device const float4x4 *) (src1 + yoff[r < n ? r : n - 1]);
++    }
++
++    device const block_q * x[LOCALAI_MOE_NR0];
++
++    FOR_UNROLL (short j = 0; j < LOCALAI_MOE_NR0; ++j) {
++        // rows past the end read the last row and are not stored
++        x[j] = (device const block_q *) (x0 + min(i01 + j, args.ne01 - 1)*args.nb01);
++    }
++
++    float sumf[LOCALAI_MOE_NR0][R];
++
++    FOR_UNROLL (short j = 0; j < LOCALAI_MOE_NR0; ++j) {
++        FOR_UNROLL (short r = 0; r < R; ++r) {
++            sumf[j][r] = 0.0f;
++        }
++    }
++
++    // chunks of 16 weights, one per thread and step
++    const int nch = args.ne00/16;
++
++    for (int ich = tiisg; ich < nch; ich += N_SIMDWIDTH) {
++        float4x4 yc[R];
++
++        FOR_UNROLL (short r = 0; r < R; ++r) {
++            yc[r] = y[r][ich];
++        }
++
++        FOR_UNROLL (short j = 0; j < LOCALAI_MOE_NR0; ++j) {
++            float4x4 w;
++            deq(x[j] + ich/nl, ich%nl, w);
++
++            FOR_UNROLL (short r = 0; r < R; ++r) {
++                sumf[j][r] += dot(w[0], yc[r][0]) + dot(w[1], yc[r][1]) + dot(w[2], yc[r][2]) + dot(w[3], yc[r][3]);
++            }
++        }
++    }
++
++    FOR_UNROLL (short j = 0; j < LOCALAI_MOE_NR0; ++j) {
++        FOR_UNROLL (short r = 0; r < R; ++r) {
++            const float sum = simd_sum(sumf[j][r]);
++
++            if (tiisg == 0 && r < n && i01 + j < args.ne01) {
++                ((device float *) dst + doff[r])[i01 + j] = sum;
++            }
++        }
++    }
++}
++
++template<typename block_q, short nl, void (*deq)(device const block_q *, short, thread float4x4 &)>
++kernel void kernel_localai_mul_mv_id_fewrow(
++        constant ggml_metal_kargs_mul_mv_id & args,
++        device const char * src0s,
++        device const char * src1,
++        device       char * dst,
++        device const char * ids,
++        threadgroup  char * shmem [[threadgroup(0)]],
++        uint3  tgpig[[threadgroup_position_in_grid]],
++        ushort tiitg[[thread_index_in_threadgroup]],
++        ushort tiisg[[thread_index_in_simdgroup]],
++        ushort sgitg[[simdgroup_index_in_threadgroup]]) {
++    const short NSG = FC_localai_moe_fewrow_nsg;
++    const short NRL = FC_localai_moe_fewrow_nrl;
++
++    const int z     = tgpig.z;
++    const int npair = args.nei0*args.nei1;
++
++    // the expert ids of all pairs, then per simdgroup the src1 and dst offsets of the pairs of this expert
++    threadgroup int16_t  * sids = (threadgroup int16_t  *) shmem;
++    threadgroup uint32_t * yoff = (threadgroup uint32_t *) (shmem + 2*LOCALAI_MOE_NPAIR) + sgitg*2*LOCALAI_MOE_NPAIR;
++    threadgroup uint32_t * doff = yoff + LOCALAI_MOE_NPAIR;
++
++    for (int k = tiitg; k < npair; k += NSG*N_SIMDWIDTH) {
++        const int it = k/args.nei0;
++        const int is = k - it*args.nei0;
++
++        sids[k] = (int16_t) ((device const int32_t *) (ids + it*args.nbi1))[is];
++    }
++
++    threadgroup_barrier(mem_flags::mem_threadgroup);
++
++    const int16_t e = sids[z];
++
++    if (e < 0) {
++        // a skipped slot: zero its output row, as kernel_mul_mv_id does
++        device float * dst_row = (device float *) dst + (int64_t) (z%args.nei0)*args.ne0 + (int64_t) (z/args.nei0)*args.ne1*args.ne0;
++
++        for (short rl = 0; rl < NRL; ++rl) {
++            const int i01 = ((tgpig.x*NRL + rl)*NSG + sgitg)*LOCALAI_MOE_NR0;
++            for (short j = tiisg; j < LOCALAI_MOE_NR0; j += N_SIMDWIDTH) {
++                if (i01 + j < args.ne01) {
++                    dst_row[i01 + j] = 0.0f;
++                }
++            }
++        }
++        return;
++    }
++
++    // only the first pair of an expert does the work
++    {
++        bool dup = false;
++        for (int k = tiisg; k < z; k += N_SIMDWIDTH) {
++            dup = dup || sids[k] == e;
++        }
++        if (simd_any(dup)) {
++            return;
++        }
++    }
++
++    // the pairs of this expert, in order
++    short n = 0;
++
++    for (int base = z; base < npair; base += N_SIMDWIDTH) {
++        const int  k   = base + tiisg;
++        const bool hit = k < npair && sids[k] == e;
++
++        const short pos = simd_prefix_exclusive_sum((short) hit);
++
++        if (hit) {
++            const short j  = n + pos;
++            const int   it = k/args.nei0;
++            const int   is = k - it*args.nei0;
++
++            yoff[j] = (is%args.ne11)*args.nb11 + it*args.nb12;
++            doff[j] = is*args.ne0 + it*args.ne1*args.ne0;
++        }
++
++        n += simd_sum((short) hit);
++    }
++
++    simdgroup_barrier(mem_flags::mem_threadgroup);
++
++    device const char * x0 = src0s + e*args.nb02;
++
++    for (short rl = 0; rl < NRL; ++rl) {
++        const int i01 = ((tgpig.x*NRL + rl)*NSG + sgitg)*LOCALAI_MOE_NR0;
++
++        for (short p = 0; p < n; p += LOCALAI_MOE_RMAX) {
++            const short c = n - p < LOCALAI_MOE_RMAX ? n - p : LOCALAI_MOE_RMAX;
++
++            if (c == 1) {
++                localai_moe_rows<1, block_q, nl, deq>(args, x0, src1, dst, yoff + p, doff + p, c, i01, tiisg);
++            } else if (c == 2) {
++                localai_moe_rows<2, block_q, nl, deq>(args, x0, src1, dst, yoff + p, doff + p, c, i01, tiisg);
++            } else {
++                localai_moe_rows<4, block_q, nl, deq>(args, x0, src1, dst, yoff + p, doff + p, c, i01, tiisg);
++            }
++        }
++    }
++}
++
++typedef decltype(kernel_localai_mul_mv_id_fewrow<block_q8_0, 2, dequantize_q8_0>) kernel_localai_mul_mv_id_fewrow_t;
++
++template [[host_name("kernel_localai_mul_mv_id_fewrow_q8_0")]] kernel kernel_localai_mul_mv_id_fewrow_t kernel_localai_mul_mv_id_fewrow<block_q8_0, 2, dequantize_q8_0>;

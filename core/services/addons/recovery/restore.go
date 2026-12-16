@@ -12,6 +12,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/mudler/LocalAI/core/services/addons/packages"
 )
 
 // RestoreReceipt is what a restore reports. The warnings are meant to be
@@ -141,7 +143,10 @@ func (r *Recovery) RestoreOp(ctx context.Context, actor Actor, opID, addonID, ba
 	if err != nil {
 		return RestoreReceipt{}, err
 	}
-	if info.Running {
+	// A required add-on cannot be stopped by a person, so the restore stops it
+	// itself. Otherwise a broken one could never be restored.
+	required := info.Required && info.Enabled
+	if info.Running && !required {
 		return RestoreReceipt{}, ErrAddonRunning
 	}
 	if _, busy := r.loadJournal(addonID); busy {
@@ -157,13 +162,8 @@ func (r *Recovery) RestoreOp(ctx context.Context, actor Actor, opID, addonID, ba
 		}
 		return RestoreReceipt{}, err
 	}
-	if info.Installed {
-		if m.Package.SourceID != info.Receipt.SourceID || m.Package.Channel != info.Receipt.Channel || m.Package.Verification != info.Receipt.Verification {
-			return RestoreReceipt{}, ErrIdentityChanged
-		}
-		if info.Receipt.Manifest.DataFormat.Max < m.Package.DataFormat {
-			return RestoreReceipt{}, ErrIncompatibleFormat
-		}
+	if err = checkRestoreCompatibility(m.Package, info); err != nil {
+		return RestoreReceipt{}, err
 	}
 	if err = r.checkMapping(ctx, m, mapping); err != nil {
 		return RestoreReceipt{}, err
@@ -183,7 +183,9 @@ func (r *Recovery) RestoreOp(ctx context.Context, actor Actor, opID, addonID, ba
 	defer func() {
 		dctx, stop := r.detached(ctx)
 		defer stop()
-		if finished {
+		// Resume starts nothing while the recovery state blocks the data, so a
+		// required add-on is down after a failure only when its data is unsafe.
+		if finished || required {
 			_ = q.Resume(dctx)
 			return
 		}
@@ -294,6 +296,12 @@ func (r *Recovery) stageBackup(ctx context.Context, addonID, backupDir string, m
 		}
 	}()
 	if err := copyTree(ctx, filepath.Join(backupDir, "data"), partial); err != nil {
+		return err
+	}
+	// The backup left the cache folders out. They come back empty, never
+	// with what the current data holds: a failed candidate may have left a
+	// half-written file there. The add-on fills them again.
+	if err := makeCacheDirs(partial, m.Cache); err != nil {
 		return err
 	}
 	for _, e := range m.Files {
@@ -411,6 +419,15 @@ func (r *Recovery) abortRestore(addonID string, j journalRecord, cause error) er
 		if _, err := os.Lstat(j.Staged); err != nil {
 			return fmt.Errorf("restore stopped after the swap: %w", cause)
 		}
+		// The swap renames the data away before it renames the staged copy
+		// in. If it stopped between the two, the data is in the recovery
+		// copy: put it back before anything is marked ready, or the add-on
+		// would start on an empty folder.
+		if err := r.putBack(addonID, j.Prev); err != nil {
+			// The journal stays and the add-on stays blocked; Reconcile
+			// completes the swap from the staged copy.
+			return errors.Join(cause, fmt.Errorf("the data could not be put back: %w", err))
+		}
 	}
 	_ = removeAll(j.Staged)
 	_ = removeAll(j.Staged + ".partial")
@@ -421,6 +438,23 @@ func (r *Recovery) abortRestore(addonID string, j journalRecord, cause error) er
 	_ = r.saveState(addonID, prior)
 	_ = r.clearJournal(addonID)
 	return cause
+}
+
+// putBack renames the recovery copy prev back to the data directory when the
+// data directory is missing. It is a no-op when the data is in place, and an
+// error when neither exists.
+func (r *Recovery) putBack(addonID, prev string) error {
+	data := r.dataDir(addonID)
+	if _, err := os.Lstat(data); err == nil {
+		return nil
+	}
+	if _, err := os.Lstat(prev); err != nil {
+		return fmt.Errorf("%w: no data and no recovery copy", ErrBackupCorrupt)
+	}
+	if err := os.Rename(prev, data); err != nil {
+		return err
+	}
+	return syncPath(filepath.Dir(data))
 }
 
 // finishRestore applies the policy part of a restore and records the end.
@@ -504,3 +538,24 @@ func restoreWarnings(rc RestoreReceipt) []string {
 // errCrash is returned by a test seam to stop an operation without running
 // its clean-up, as a process that dies would. It is never produced otherwise.
 var errCrash = errors.New("simulated crash")
+
+// checkRestoreCompatibility checks the recipient before restore writes or stops anything.
+func checkRestoreCompatibility(b PackageFacts, info Info) error {
+	// A restore can supply retained data to a later reinstall even when the
+	// add-on is uninstalled. Require its last receipt in that case too.
+	scoped := b.Verification == packages.PublisherVerification || b.PublisherPrincipal != "" || info.Receipt.ScopedPublisher()
+	if scoped {
+		if b.Verification != packages.PublisherVerification || b.PublisherPrincipal == "" || b.PublisherPrincipal != info.Receipt.PublisherPrincipal() {
+			return ErrIdentityChanged
+		}
+	}
+	if info.Installed || scoped {
+		if b.SourceID != info.Receipt.SourceID || b.Channel != info.Receipt.Channel || b.Verification != info.Receipt.Verification {
+			return ErrIdentityChanged
+		}
+		if info.Receipt.Manifest.DataFormat.Max < b.DataFormat {
+			return ErrIncompatibleFormat
+		}
+	}
+	return nil
+}

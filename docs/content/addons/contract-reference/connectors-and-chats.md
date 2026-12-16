@@ -146,6 +146,15 @@ The host uses them today for reminders (snooze, later, skip, got it) and answers
 tap with no model turn. A tap on a button the host does not know gets a short
 answer and goes no further.
 
+An add-on can send a message with actions too, through
+[`connector.notify`]({{% relref "/addons/contract-reference/host-operations#delegated-operations" %}}).
+Its buttons carry IDs of the host, not of the add-on. The host takes a tap on
+one of them, or on a platform without buttons a reply of the label and the
+code of the message, answers the sender with no model turn, and keeps the
+answer for the add-on that sent the message, which reads it with
+`connector.actions`. A connector add-on needs nothing new for this: it shows and
+reports the buttons as for the host's own.
+
 ### File abilities and limits
 
 The bytes of a file never travel inside the connector envelope: they move by a
@@ -219,6 +228,9 @@ may run up to 15 minutes, and ends with it: a file that is not finished is dropp
 its partial bytes. It also ends after two minutes with no call. Where the add-on runs
 (the owner), the bytes go to the blob store of the workspace and are read from it, so
 in a cluster the frontend and the add-on node share objects and need no shared disk.
+The `send_file` of a [file of an add-on message]({{% relref "/addons/contract-reference/host-operations#send-files-with-a-message-feature-level-29" %}})
+reads a copy that the host made for that one send, in the same storage. The
+connector add-on sees no difference.
 Outbound, the frontend checks the access of the chat to the file before it makes the
 handle and gives the owner the hash and size of that content only. Do not use a
 `connector.file.*` call outside a connector call. An add-on that declares no `files`
@@ -230,7 +242,7 @@ calls. The limits come from the platforms' own documents: see the table in
 [File limits]({{% relref "/features/chat-apps/answers#file-limits" %}}).
 
 **Inbound.** A pull add-on answers `poll` with normalized messages (`cursor`, `chat`,
-`thread`, `direct`, `mention`, `messageId`, `replyTo`, `senderId`, `senderName`,
+`thread`, `direct`, `group`, `mention`, `messageId`, `replyTo`, `senderId`, `senderName`,
 `senderUsername`, `chatName`, `link`, `text`, `unsupported`, `media`, `mediaKinds`, `skip`) and
 the next offset. `chatName` (the channel or group name) and `link` (an https address of the message or
 its thread) are optional and are only shown to the owner in the header of the chat.
@@ -245,6 +257,17 @@ where the old one stopped. A push add-on calls the host operation `connector.inb
 with `{"bindingId", ...message}`; it is an [inbound operation]({{% relref "/addons/contract-reference/host-operations#inbound-operations" %}}).
 Both paths end in one function of the host, so the allowlist, the sender log and the
 rate limit are the same.
+
+**Group replies (feature level 37).** Set `group: true` only when the platform
+identifies the destination as a group. Include it on messages and action
+callbacks, with the same `chat`, `thread` and stable `senderId`. Leave `group` out
+for channels and unknown destinations. The host rejects a message that sets
+both `direct` and `group`. Set `featureLevel` to at least 37 in your manifest
+before sending `group`.
+
+A mention alone allows the bot to answer a message. It does not authorize
+a later add-on post. For group follow-ups, the host also checks the
+[account and original conversation]({{% relref "/addons/contract-reference/host-operations#post-into-a-conversation-feature-level-25" %}}).
 
 A message is answered when it is `direct` (a private chat) or a `mention` (it
 addresses the bot in a group, such as a Slack mention or a reply in a thread the bot

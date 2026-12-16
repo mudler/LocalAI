@@ -2,8 +2,8 @@ import { test, expect } from "./coverage-fixtures.js";
 import { mockLedger, stubRecommendations } from "./ledger-fixtures.js";
 import { mockRecommended, recommendedAnswer } from "./recommended-fixtures.js";
 
-// The "Best for this machine" shelf sits in the empty inspector of Models
-// Explore. The server picks the models, the window each one installs with and
+// The "Best for this machine" shelf sits in Your host, the popover the host
+// chip in the Models Explore header opens. The server picks the models, the window each one installs with and
 // whether it fits (GET /api/models/recommended); the shelf only draws that. With
 // nothing installed it lists every model the server returned; once something is
 // installed it narrows to the best fit and offers the rest behind a toggle.
@@ -16,7 +16,13 @@ async function open(page, options = {}) {
   await mockLedger(page, options);
   await stubRecommendations(page);
   await page.goto("/app/models");
+  await openHost(page);
   await expect(panel(page)).toBeVisible({ timeout: 20_000 });
+}
+
+async function openHost(page) {
+  await page.getByTestId("disk-strip").click({ timeout: 20_000 });
+  await expect(page.getByTestId("host-popover")).toBeVisible();
 }
 
 test.describe("Models gallery - recommended panel", () => {
@@ -55,7 +61,7 @@ test.describe("Models gallery - recommended panel", () => {
     const name = await row.locator(".lane__name").boundingBox();
     const button = await row.getByRole("button", { name: "Install" }).boundingBox();
     expect(name.x + name.width).toBeLessThanOrEqual(button.x);
-    const pane = await page.getByTestId("discover-pane").boundingBox();
+    const pane = await page.getByTestId("host-popover").boundingBox();
     expect(button.x + button.width).toBeLessThanOrEqual(pane.x + pane.width);
   });
 
@@ -78,7 +84,8 @@ test.describe("Models gallery - recommended panel", () => {
     await mockLedger(page, { installed: [], loaded: [] });
     await mockRecommended(page, recommendedAnswer({ models: [] }));
     await page.goto("/app/models");
-    await expect(page.getByTestId("discover-pane")).toContainText("Your host", { ignoreCase: true, timeout: 20_000 });
+    await openHost(page);
+    await expect(page.getByTestId("host-popover")).toContainText("Your host", { ignoreCase: true });
     await expect(panel(page)).toHaveCount(0);
   });
 
@@ -86,7 +93,8 @@ test.describe("Models gallery - recommended panel", () => {
     await mockLedger(page, { installed: [], loaded: [] });
     await page.route("**/api/models/recommended", (route) => route.fulfill({ status: 500, json: { error: "boom" } }));
     await page.goto("/app/models");
-    await expect(page.getByTestId("discover-pane")).toContainText("Your host", { ignoreCase: true, timeout: 20_000 });
+    await openHost(page);
+    await expect(page.getByTestId("host-popover")).toContainText("Your host", { ignoreCase: true });
     await expect(panel(page)).toHaveCount(0);
   });
 
@@ -100,6 +108,7 @@ test.describe("Models gallery - recommended panel", () => {
       return route.fulfill({ json: { jobID: "job-1" } });
     });
     await page.goto("/app/models");
+    await openHost(page);
     await expect(panel(page)).toBeVisible({ timeout: 20_000 });
     const first = grid(page).locator(".lane").first();
     const id = (await first.locator(".lane__name").getAttribute("title")).trim();

@@ -25,6 +25,25 @@ type authority struct {
 	floor Floor
 	store *Store
 	ctx   func(string) Context
+	// pkg, when set, replaces the package identity of the context.
+	pkg *hostops.Package
+	// pending, when set, counts as a completed operation of an add-on with
+	// this identity.
+	pending, identity string
+}
+
+// ForPending implements hostops.PendingScoped.
+func (a *authority) ForPending(operationID, identity string) hostops.Authority {
+	out := *a
+	out.pending, out.identity = operationID, identity
+	return &out
+}
+
+// ForPackage implements hostops.PackageScoped.
+func (a *authority) ForPackage(p hostops.Package) hostops.Authority {
+	out := *a
+	out.pkg = &p
+	return &out
 }
 
 // NewAuthority returns an Authority that reads the store on every call, so a
@@ -42,6 +61,15 @@ func (a *authority) view(addonID string) (Snapshot, Context) {
 	if a.ctx != nil {
 		c = a.ctx(addonID)
 	}
+	if a.pkg != nil {
+		c.Package, c.Key, c.CredentialHosts = a.pkg.Library, a.pkg.Key, a.pkg.CredentialHosts
+	}
+	if a.pending != "" {
+		c.Identity = a.identity
+		if completed := c.Completed; completed != nil {
+			c.Completed = func(id string) bool { return id == a.pending || completed(id) }
+		}
+	}
 	return doc, c
 }
 
@@ -51,6 +79,13 @@ func (a *authority) Allows(addonID, op string) (bool, hostops.Reason) {
 	return d.Allowed, hostops.Reason(d.Reason)
 }
 
+// CredentialScope implements hostops.CredentialScoper. Only the authority of
+// one package (ForPackage) knows what its manifest asks for.
+func (a *authority) CredentialScope(addonID string) hostops.CredentialScope {
+	doc, c := a.view(addonID)
+	return a.floor.CredentialScope(doc, c, addonID)
+}
+
 func (a *authority) Entitled(addonID string) bool {
 	doc, c := a.view(addonID)
 	return a.floor.Entitled(doc, c, addonID)
@@ -58,9 +93,10 @@ func (a *authority) Entitled(addonID string) bool {
 
 func (a *authority) Snapshot(addonID string) hostops.EffectiveSet {
 	doc, c := a.view(addonID)
-	set := hostops.EffectiveSet{Revision: doc.Revision, Prefixes: slices.Clone(a.floor.Grants[addonID])}
+	set := hostops.EffectiveSet{Revision: doc.Revision}
+	set.Prefixes, set.Operations = hostops.VisiblePrefixes(a.floor.Grants[addonID], a.floor.bound(c, addonID))
 	for _, g := range doc.Grants[addonID].Ops {
-		if d := a.floor.Decide(doc, c, addonID, g.Name); d.Allowed && d.Source != SourceDeployment {
+		if d := a.floor.Decide(doc, c, addonID, g.Name); d.Allowed && d.Source != SourceDeployment && !slices.Contains(set.Operations, g.Name) {
 			set.Operations = append(set.Operations, g.Name)
 		}
 	}

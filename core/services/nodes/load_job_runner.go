@@ -731,6 +731,9 @@ func (r *SmartRouter) renewLoadOperation(ctx context.Context, ref LoadJobRef, ph
 			}
 		default:
 			unknown.Store(0)
+			if p, ok := reply.Progress[ref.Generation]; ok {
+				phase.workerProgress(p)
+			}
 		}
 	}()
 }

@@ -59,7 +59,7 @@ export default function ConnectorRow({ c, state, check, selected, testing, busy,
 
   return (
     <li
-      className="ad-tile mcp-row"
+      className="ao-tile mcp-row"
       data-testid="mcp-row"
       data-id={c.id}
       data-on={c.enabled ? 'true' : 'false'}
@@ -68,34 +68,34 @@ export default function ConnectorRow({ c, state, check, selected, testing, busy,
       data-selected={selected ? 'true' : undefined}
       data-plugin={owned ? 'true' : undefined}
     >
-      <button type="button" className="ad-tile__open" aria-pressed={selected} aria-label={t('mcpPage.row.open', { name: c.name, state: stateText })} onClick={() => onOpen(c.id)}>
+      <button type="button" className="ao-tile__open" aria-pressed={selected} aria-label={t('mcpPage.row.open', { name: c.name, state: stateText })} onClick={() => onOpen(c.id)}>
         <ConnectorIcon c={c} />
-        <span className="ad-tile__text">
-          <span className="ad-tile__head">
-            <span className="ad-tile__title">{c.name}</span>
+        <span className="ao-tile__text">
+          <span className="ao-tile__head">
+            <span className="ao-tile__title">{c.name}</span>
             <StateChip state={state} />
             {owned && <Tag icon="puzzle" testId="mcp-row-plugin">{t('mcpPage.plugin.tag', { name: pluginName || c.plugin_server || '' })}</Tag>}
           </span>
-          <span className={`ad-tile__desc mcp-row__line mcp-row__line--${state}`} data-testid="mcp-row-line" title={line}>{line}</span>
-          <span className="ad-meta">
-            <span className="ad-meta__item mcp-row__host" title={target}>
+          <span className={`ao-tile__desc mcp-row__line mcp-row__line--${state}`} data-testid="mcp-row-line" title={line}>{line}</span>
+          <span className="ao-meta">
+            <span className="ao-meta__item mcp-row__host" title={target}>
               <Icon name={stdio ? 'terminal' : 'globe'} aria-hidden="true" />
               <span className="mcp-row__hosttext">{target}</span>
             </span>
             {check?.ok && (
-              <span className="ad-meta__item"><Icon name="wrench" aria-hidden="true" /> {t('mcpPage.row.tools', { count: check.tools.length })}</span>
+              <span className="ao-meta__item"><Icon name="wrench" aria-hidden="true" /> {t('mcpPage.row.tools', { count: check.tools.length })}</span>
             )}
             {saved.length > 0 && (
-              <span className="ad-meta__item"><Icon name="lock" aria-hidden="true" /> {saved.join(', ')}</span>
+              <span className="ao-meta__item"><Icon name="lock" aria-hidden="true" /> {saved.join(', ')}</span>
             )}
             {tested.label && (
-              <span className="ad-meta__item" title={tested.exact}><Icon name="clock" aria-hidden="true" /> {t('mcpPage.row.checked', { when: tested.label })}</span>
+              <span className="ao-meta__item" title={tested.exact}><Icon name="clock" aria-hidden="true" /> {t('mcpPage.row.checked', { when: tested.label })}</span>
             )}
           </span>
         </span>
       </button>
-      <div className="ad-tile__side mcp-row__side">
-        {act && <span className="ad-tile__act mcp-row__act">{act}</span>}
+      <div className="ao-tile__side mcp-row__side">
+        {act && <span className="ao-tile__act mcp-row__act">{act}</span>}
         <span className="mcp-row__switch">
           <Switch checked={c.enabled} disabled={busy || owned} onChange={(on) => onToggle(c, on)} label={owned ? t('mcpPage.plugin.switch', { name: c.name, plugin: pluginName || c.plugin_server || '' }) : t('mcpPage.row.toggle', { name: c.name })} testId="mcp-switch" />
         </span>

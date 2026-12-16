@@ -11,6 +11,7 @@ on:
   pull_request:
     paths:
       - 'addons/**'
+      - '!addons/sandbox/images/guest/python-requirements.txt'
       - '.github/workflows/tests-ui-e2e.yml'
       - 'core/**'
       - 'pkg/**'
@@ -32,6 +33,7 @@ on:
     branches: [master]
     paths:
       - 'addons/**'
+      - '!addons/sandbox/images/guest/python-requirements.txt'
       - '.github/workflows/tests-ui-e2e.yml'
       - 'core/**'
       - 'pkg/**'

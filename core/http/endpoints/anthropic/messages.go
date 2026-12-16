@@ -192,12 +192,42 @@ func handleAnthropicNonStream(c echo.Context, id string, input *schema.Anthropic
 
 		// Try pre-parsed tool calls from C++ autoparser first, fall back to text parsing
 		var toolCalls []functions.FuncCallResults
+		fromDeltas := false
 		if deltaToolCalls := functions.ToolCallsFromChatDeltas(chatDeltas); len(deltaToolCalls) > 0 {
 			xlog.Debug("[ChatDeltas] Anthropic: using pre-parsed tool calls", "count", len(deltaToolCalls))
 			toolCalls = deltaToolCalls
+			fromDeltas = true
 		} else {
 			xlog.Debug("[ChatDeltas] Anthropic: no pre-parsed tool calls, falling back to Go-side text parsing")
 			toolCalls = functions.ParseFunctionCall(result, cfg.FunctionsConfig)
+		}
+
+		// Unless LocalAI sent its own grammar, drop the calls that do not fit
+		// the request's tools, from either source (see
+		// functions.ValidatesToolCalls). A call to a declared tool is kept
+		// even when its arguments do not fit, so the client can refuse it; a
+		// call to an undeclared tool is dropped. With none left, the response
+		// is a text block: the model's text, or a sentence saying the tool is
+		// not available when there is none.
+		answerText := result
+		if len(toolCalls) > 0 && functions.ValidatesToolCalls(cfg.Grammar, cfg.FunctionsConfig, funcs) {
+			source := functions.DropSourceText
+			if fromDeltas {
+				source = functions.DropSourceAutoparser
+			}
+			dc := functions.DropContext{Model: cfg.Name, Source: source, Ended: functions.DropEnded(tokenUsage.Completion, &input.MaxTokens)}
+			valid, dropped := functions.SplitFuncCallsFor(dc, toolCalls, funcs, "", serverSideTool(mcpExecutor))
+			toolCalls = valid
+			if len(dropped) > 0 && len(valid) == 0 {
+				content := result
+				if strings.TrimSpace(content) == "" {
+					content = functions.ContentFromChatDeltas(chatDeltas)
+				}
+				if strings.TrimSpace(content) == "" {
+					content = functions.UnavailableToolText(dropped)
+				}
+				answerText = content
+			}
 		}
 
 		// MCP server-side tool execution: if any tool calls are MCP tools, execute and loop
@@ -303,7 +333,7 @@ func handleAnthropicNonStream(c echo.Context, id string, input *schema.Anthropic
 			contentBlocks = buildAnthropicContentBlocks(buildParams{
 				reasoning:       reasoning,
 				thinkingEnabled: thinkingEnabled,
-				text:            result,
+				text:            answerText,
 				id:              id,
 			})
 		}
@@ -311,7 +341,7 @@ func handleAnthropicNonStream(c echo.Context, id string, input *schema.Anthropic
 		// Anthropic responses must carry at least one content block; keep the
 		// empty-text fallback the pre-refactor assembly guaranteed.
 		if len(contentBlocks) == 0 {
-			contentBlocks = []schema.AnthropicContentBlock{{Type: "text", Text: result}}
+			contentBlocks = []schema.AnthropicContentBlock{{Type: "text", Text: answerText}}
 		}
 		stopReason = budgetStopReason(stopReason, tokenUsage.Completion, input.MaxTokens)
 
@@ -401,6 +431,20 @@ func handleAnthropicStream(c echo.Context, id string, input *schema.AnthropicReq
 		// Collect tool calls for MCP execution
 		var collectedToolCalls []functions.FuncCallResults
 
+		// Unless LocalAI sent its own grammar, tool calls are checked against
+		// the request's tools, from either source (see
+		// functions.ValidatesToolCalls). Calls parsed from the text as it
+		// streams are checked when they first appear: textCallsChecked counts
+		// the parsed calls checked so far and validTextCalls keeps the ones
+		// to return (calls to declared tools, whatever their arguments).
+		// tool_use blocks are emitted from validTextCalls only, so a call to
+		// an undeclared tool never opens a block and its text streams as text
+		// like any other. The autoparser's calls are checked after inference,
+		// before their blocks are emitted.
+		validateCalls := functions.ValidatesToolCalls(cfg.Grammar, cfg.FunctionsConfig, funcs)
+		textCallsChecked := 0
+		var validTextCalls []functions.FuncCallResults
+
 		// SSE keepalive: send comment pings every 3s until the first token arrives.
 		// This prevents clients (e.g. Claude Code) from timing out while the model loads or processes the prompt.
 		firstTokenReceived := make(chan struct{})
@@ -434,6 +478,14 @@ func handleAnthropicStream(c echo.Context, id string, input *schema.AnthropicReq
 			if shouldUseFn && accumulatedContent.Len() != parsedLen && accumulatedContent.MayHoldFunctionCall(cfg.FunctionsConfig) {
 				parsedLen = accumulatedContent.Len()
 				toolCalls := fnParser.Parse()
+				if validateCalls {
+					for ; textCallsChecked < len(toolCalls); textCallsChecked++ {
+						tc := toolCalls[textCallsChecked]
+						forward, _ := functions.SplitFuncCallsFor(functions.DropContext{Model: cfg.Name, Source: functions.DropSourceText}, []functions.FuncCallResults{tc}, funcs, "", serverSideTool(mcpExecutor))
+						validTextCalls = append(validTextCalls, forward...)
+					}
+					toolCalls = validTextCalls
+				}
 
 				if len(toolCalls) > toolCallsEmitted {
 					if !inToolCall && currentBlockIndex == 0 {
@@ -461,7 +513,7 @@ func handleAnthropicStream(c echo.Context, id string, input *schema.AnthropicReq
 							Index: intPtr(currentBlockIndex),
 							Delta: &schema.AnthropicStreamDelta{
 								Type:        "input_json_delta",
-								PartialJSON: tc.Arguments,
+								PartialJSON: anthropicInputJSON(tc.Arguments),
 							},
 						})
 						sendAnthropicSSE(c, schema.AnthropicStreamEvent{
@@ -530,6 +582,26 @@ func handleAnthropicStream(c echo.Context, id string, input *schema.AnthropicReq
 						Text: deltaContent,
 					},
 				})
+			}
+
+			if len(deltaToolCalls) > 0 && len(collectedToolCalls) == 0 && validateCalls {
+				dc := functions.DropContext{Model: cfg.Name, Source: functions.DropSourceAutoparser, Ended: functions.DropEnded(tokenUsage.Completion, &input.MaxTokens)}
+				valid, dropped := functions.SplitFuncCallsFor(dc, deltaToolCalls, funcs, "", serverSideTool(mcpExecutor))
+				deltaToolCalls = valid
+				if len(dropped) > 0 && len(valid) == 0 && !inToolCall {
+					// Every call was dropped (no declared tool): with no text
+					// in the block, say the tool is not available.
+					if strings.TrimSpace(deltaContent) == "" && strings.TrimSpace(accumulatedContent.String()) == "" {
+						sendAnthropicSSE(c, schema.AnthropicStreamEvent{
+							Type:  "content_block_delta",
+							Index: intPtr(0),
+							Delta: &schema.AnthropicStreamDelta{
+								Type: "text_delta",
+								Text: functions.UnavailableToolText(dropped),
+							},
+						})
+					}
+				}
 			}
 
 			// Emit tool_use blocks from ChatDeltas, preceded by a fully-closed
@@ -657,7 +729,7 @@ func handleAnthropicStream(c echo.Context, id string, input *schema.AnthropicReq
 						Index: intPtr(currentBlockIndex),
 						Delta: &schema.AnthropicStreamDelta{
 							Type:        "input_json_delta",
-							PartialJSON: fc.Arguments,
+							PartialJSON: anthropicInputJSON(fc.Arguments),
 						},
 					})
 					sendAnthropicSSE(c, schema.AnthropicStreamEvent{
@@ -743,7 +815,7 @@ func buildAnthropicContentBlocks(p buildParams) []schema.AnthropicContentBlock {
 	}
 	for i, tc := range p.toolCalls {
 		var inputArgs map[string]any
-		if err := json.Unmarshal([]byte(tc.FunctionCall.Arguments), &inputArgs); err != nil {
+		if err := json.Unmarshal([]byte(tc.FunctionCall.Arguments), &inputArgs); err != nil || inputArgs == nil {
 			inputArgs = map[string]any{"raw": tc.FunctionCall.Arguments}
 		}
 		id := tc.ID
@@ -755,6 +827,26 @@ func buildAnthropicContentBlocks(p buildParams) []schema.AnthropicContentBlock {
 		})
 	}
 	return blocks
+}
+
+// anthropicInputJSON returns arguments as the JSON object a tool_use input
+// must be. Arguments that are not a JSON object (a call returned to the
+// client although they did not fit its schema) are wrapped as {"raw": ...},
+// as the non-streaming response does; an object, or an empty string, is
+// returned unchanged.
+func anthropicInputJSON(arguments string) string {
+	if strings.TrimSpace(arguments) == "" {
+		return arguments
+	}
+	var obj map[string]any
+	if err := json.Unmarshal([]byte(arguments), &obj); err == nil && obj != nil {
+		return arguments
+	}
+	b, err := json.Marshal(map[string]any{"raw": arguments})
+	if err != nil {
+		return "{}"
+	}
+	return string(b)
 }
 
 // funcResultsToToolCalls adapts the parser's FuncCallResults into schema
@@ -831,7 +923,7 @@ func anthropicStreamSequence(in streamInput) []schema.AnthropicStreamEvent {
 		events = append(events, schema.AnthropicStreamEvent{
 			Type:  "content_block_delta",
 			Index: intPtr(idx),
-			Delta: &schema.AnthropicStreamDelta{Type: "input_json_delta", PartialJSON: tc.FunctionCall.Arguments},
+			Delta: &schema.AnthropicStreamDelta{Type: "input_json_delta", PartialJSON: anthropicInputJSON(tc.FunctionCall.Arguments)},
 		})
 		events = append(events, schema.AnthropicStreamEvent{
 			Type:  "content_block_stop",
@@ -1036,9 +1128,10 @@ func convertAnthropicTools(input *schema.AnthropicRequest, cfg *config.ModelConf
 	var funcs functions.Functions
 	for _, tool := range input.Tools {
 		f := functions.Function{
-			Name:        tool.Name,
-			Description: tool.Description,
-			Parameters:  tool.InputSchema,
+			Name:           tool.Name,
+			Description:    tool.Description,
+			Parameters:     tool.InputSchema,
+			ParameterOrder: tool.ParameterOrder,
 		}
 		funcs = append(funcs, f)
 	}
@@ -1118,4 +1211,13 @@ func anthropicContentBlocks(content any) any {
 		result = append(result, m)
 	}
 	return result
+}
+
+// serverSideTool reports the tools LocalAI runs itself through exec, whose
+// calls tool-call validation leaves to the executor.
+func serverSideTool(exec mcpTools.ToolExecutor) func(string) bool {
+	if exec == nil {
+		return nil
+	}
+	return exec.IsTool
 }

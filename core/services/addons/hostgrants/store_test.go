@@ -25,7 +25,7 @@ func grant(opID string, ops ...string) *AddonGrants {
 	return g
 }
 
-func openStore(t *testing.T) (*Store, string) {
+func openStore(t testing.TB) (*Store, string) {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "policy", "host-grants.json")
 	s, err := Open(path)
@@ -36,7 +36,7 @@ func openStore(t *testing.T) (*Store, string) {
 	return s, path
 }
 
-func mustUpdate(t *testing.T, s *Store, p Patch, rev uint64, id string) Snapshot {
+func mustUpdate(t testing.TB, s *Store, p Patch, rev uint64, id string) Snapshot {
 	t.Helper()
 	r, err := s.Update(bg, p, rev, id)
 	if err != nil {

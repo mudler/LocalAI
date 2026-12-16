@@ -44,7 +44,7 @@ func (r *recordConns) DropPluginConnectors(_ context.Context, principal, install
 	return nil
 }
 
-func (r *recordConns) ResyncPluginConnectors(_ context.Context, installID, plugin, digest string, _ []plugins.RemoteServer) error {
+func (r *recordConns) ResyncPluginConnectors(_ context.Context, installID, plugin, digest string, _ func(context.Context, string) ([]plugins.RemoteServer, error)) error {
 	r.add("resync " + installID)
 	return nil
 }
@@ -67,15 +67,15 @@ var _ = Describe("the MCP servers of a plugin", func() {
 			{Name: "socket", Type: "ws", URL: "wss://mcp.example/"},
 			{Name: "local", Type: "stdio", Command: "node"},
 		}}
-		servers, skipped := plugins.RemoteServers(m, digest)
+		servers, skipped := plugins.RemoteServers(m, digest, plugins.Settings{})
 		Expect(servers).To(HaveLen(2))
 		Expect(servers[0].Name).To(Equal("docs"))
 		Expect(servers[0].URL).To(Equal("https://mcp.example//workspace/shared-plugins/" + strings.Repeat("ab", 32) + "/x"))
 		Expect(servers[0].Headers).To(Equal(map[string]string{"X-Mode": "fast"}))
 		Expect(servers[1].Name).To(Equal("events"))
 		Expect(skipped).To(ConsistOf(
-			plugins.SkippedServer{Name: "leak", Reason: plugins.ServerNeedsSettings},
-			plugins.SkippedServer{Name: "keyed", Reason: plugins.ServerNeedsSettings},
+			plugins.SkippedServer{Name: "leak", Reason: plugins.ServerNeedsEnv},
+			plugins.SkippedServer{Name: "keyed", Reason: plugins.ServerUnknownSetting},
 			plugins.SkippedServer{Name: "socket", Reason: plugins.ServerNotSupported},
 			plugins.SkippedServer{Name: "local", Reason: plugins.ServerLocal},
 		))
@@ -91,7 +91,7 @@ var _ = Describe("the MCP servers of a plugin", func() {
 		for i := 0; i < plugins.MaxPluginConnectors+2; i++ {
 			m.MCPServers = append(m.MCPServers, plugins.MCPRef{Name: fmt.Sprintf("s%d", i), Type: "http", URL: "https://mcp.example/"})
 		}
-		servers, skipped := plugins.RemoteServers(m, digest)
+		servers, skipped := plugins.RemoteServers(m, digest, plugins.Settings{})
 		Expect(servers).To(HaveLen(plugins.MaxPluginConnectors))
 		Expect(skipped).To(HaveLen(2))
 		Expect(skipped[0].Reason).To(Equal(plugins.ServerOverLimit))

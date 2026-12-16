@@ -123,7 +123,8 @@
       "refused": "Röle: reddedildi",
       "pending": "Röle: bekliyor",
       "notNeeded": "Röle: gerekmiyor"
-    }
+    },
+    "dismiss": "Kapat"
   },
   "state": {
     "healthy": "Sağlıklı",
@@ -171,7 +172,9 @@
     "downFilter": "Yanıt vermiyor",
     "lowVramFilter": "Düşük GPU belleği",
     "lowRamFilter": "Düşük sistem belleği",
-    "lowDiskFilter": "Düşük model diski"
+    "lowDiskFilter": "Düşük model diski",
+    "connection": "Bağlantı sorunu",
+    "connectionFilter": "Bağlantı sorunu"
   },
   "nodes": {
     "title": "Worker'lar",
@@ -203,15 +206,14 @@
     "models": "Modeller",
     "lastSeen": "Son görülme",
     "version": "Sürüm",
-    "open": "Düğümü aç",
     "selectPage": "Sayfayı seç",
     "selectPageTitle": "Bu sayfadaki düğümleri seç",
     "select": "{{name}} seç",
     "selectGroup": "{{name}} grubunu seç",
     "noMatch": "Geçerli görünümle eşleşen düğüm yok.",
     "approve": "{{name}} onayla",
-    "noReading": "Veri yok",
-    "memoryAria": "{{total}} içinden {{used}} kullanımda, yüzde {{percent}}"
+    "memoryAria": "{{total}} içinden {{used}} kullanımda, yüzde {{percent}}",
+    "memoryShort": "Bellek"
   },
   "bulk": {
     "label": "Seçili düğümler",
@@ -341,7 +343,7 @@
     "blockedDrain": "boşaltma süresi dolana kadar burada hizmet verir, sonra durur: kuralı yalnızca {{selector}} için izin verir ve bu etiketlere sahip başka sağlıklı düğüm yok."
   },
   "detail": {
-    "back": "Tüm düğümler",
+    "back": "Tüm worker'lar",
     "notFound": "Düğüm bulunamadı",
     "notFoundSub": "Kümeden kaldırılmış olabilir.",
     "loadFailed": "Bu düğüm yüklenemedi",
@@ -365,10 +367,11 @@
     "inFlight": "İşlemde",
     "tabs": "Düğüm bölümleri",
     "tab": {
-      "models": "Modeller",
       "backends": "Backend'ler",
       "logs": "Günlükler",
-      "config": "Kapasite ve etiketler"
+      "settings": "Ayarlar",
+      "history": "Geçmiş",
+      "storage": "Depolama"
     },
     "runningModels": "Çalışan modeller",
     "noModels": "Henüz yüklü model yok. Replikalar bu düğüme zamanlandığında burada görünür.",
@@ -627,39 +630,17 @@
     "noHeartbeat": "Sinyal yok",
     "idle": "Yüklü model yok",
     "agent": "Ajan worker'ı",
-    "cpuNode": "CPU · {{ram}} RAM",
-    "vram": "VRAM %{{percent}}",
-    "ram": "RAM %{{percent}}",
     "selectAll": "Bu sayfadakilerin hepsini seç",
     "groupNodes_one": "{{count}} düğüm",
     "groupNodes_other": "{{count}} düğüm",
     "groupAttention_one": "{{count}} tanesi dikkat gerektiriyor",
     "groupAttention_other": "{{count}} tanesi dikkat gerektiriyor",
-    "groupSelected": "{{count}} seçili"
+    "groupSelected": "{{count}} seçili",
+    "modelCount_one": "{{count}} model",
+    "modelCount_other": "{{count}} model"
   },
   "inspector": {
-    "label": "Seçili düğüm",
-    "empty": "Ayrıntılarını görmek için bir düğüm seç.",
-    "vram": "VRAM",
-    "ram": "RAM",
-    "cpu": "CPU",
-    "cores_one": "{{count}} çekirdek meşgul",
-    "cores_other": "{{count}} çekirdek meşgul",
-    "models": "Çalışan modeller",
-    "noModels": "Yüklü model yok.",
-    "inFlight_one": "{{count}} istek",
-    "inFlight_other": "{{count}} istek",
-    "details": "Ayrıntılar",
-    "gpu": "GPU",
-    "version": "Sürüm",
-    "heartbeat": "Son sinyal",
-    "labels": "Etiketler",
-    "logs": "Günlükler",
-    "open": "Tam sayfayı aç",
-    "close": "Ayrıntıları kapat",
-    "peer": "Eş kimliği",
-    "leaving": "Hâlâ burada olan modeller",
-    "drainDeadline": "Boşaltma süresi"
+    "peer": "Eş kimliği"
   },
   "splitServer": {
     "label": "Bölme sunucusu",
@@ -712,6 +693,7 @@
     "threshold": "Bellek eşiği",
     "thresholdOff": "Kapalı (açıkken %{{pct}})",
     "swap": "Bellek dolunca modelleri değiştir",
+    "memoryEviction": "Yeni modeller için boştaki modelleri kaldır",
     "noLimit": "Sınır yok",
     "none": "Yok",
     "on": "Açık",
@@ -729,6 +711,69 @@
       "worker": "Worker ortamı",
       "cluster": "Küme",
       "default": "Varsayılan"
+    }
+  },
+  "eviction": {
+    "column": "Yer aç",
+    "title": "Yer açmak için boştaki modelleri kaldır",
+    "intro": "Yeni bir model yer istediğinde bu düğümün ne yapacağını seçin. Seçtiğiniz anda kaydedilir.",
+    "readOnly": "Bunu yalnızca bir yönetici değiştirebilir. Geçerli değer aşağıda gösterilir.",
+    "inEffect": "Geçerli",
+    "inherit": "Devral",
+    "allow": "İzin ver",
+    "never": "Asla",
+    "chosen": "(seçili)",
+    "saved": "{{node}} için kaydedildi: {{value}}.",
+    "failed": "{{node}} için kaydedilemedi: {{error}}",
+    "value": {
+      "allowedCluster": "İzinli · küme",
+      "allowedNode": "İzinli · bu worker",
+      "neverNode": "Asla · bu worker",
+      "neverCluster": "Asla · küme"
+    },
+    "why": {
+      "inheritOn": "Bu düğüm, açık olan küme ayarını izler.",
+      "inheritOff": "Bu düğüm, kapalı olan küme ayarını izler.",
+      "inheritUnknown": "Bu düğüm küme ayarını izler.",
+      "allowOn": "Bu düğüm yer açmak için boştaki modelleri kaldırır.",
+      "allowOff": "Küme ayarı kapalı olsa da bu düğüm yer açmak için boştaki modelleri kaldırır.",
+      "allowUnknown": "Bu düğüm yer açmak için boştaki modelleri kaldırır.",
+      "neverOn": "Küme ayarı açık olsa da bu düğüm yer açmak için hiçbir modeli kaldırmaz.",
+      "neverOff": "Bu düğüm yer açmak için hiçbir modeli kaldırmaz.",
+      "neverUnknown": "Bu düğüm yer açmak için hiçbir modeli kaldırmaz.",
+      "workerAllow": "Düğümün kendisi, yer açmak için boştaki modelleri kaldıracak şekilde ayarlı.",
+      "workerNever": "Düğümün kendisi, yer açmak için hiçbir modeli kaldırmayacak şekilde ayarlı."
+    },
+    "what": {
+      "allowed": "Dolduğunda, yenisine yer açmak için boştaki bir modeli kaldırır.",
+      "never": "Dolduğunda, sığmayan bir model yüklenemez."
+    },
+    "note": "Kullanımdaki bir model asla kaldırılmaz. Kaldırılan model bir sonraki istekte yeniden yüklenir.",
+    "clusterSetting": "Küme ayarı:",
+    "on": "Açık",
+    "off": "Kapalı",
+    "change": "Ayarlar'da değiştir",
+    "help": {
+      "summary": "Devral, İzin ver ve Asla ne demek?",
+      "inherit": "Küme ayarını izler. Varsayılandır ve küme ayarı değişince değişir.",
+      "allow": "Küme ayarı kapalı olsa bile yer gerektiğinde burada boştaki modelleri kaldırır.",
+      "never": "Küme ayarı açık olsa bile yeni bir modele yer açmak için burada hiçbir modeli kaldırmaz. Yüklü tutulan modeller ayarları bu düğümde yine geçerlidir. Modellerini yüklü tutması gereken düğümler için kullanın."
+    },
+    "lineLead": "Yer açmak için boştaki modelleri kaldırma:",
+    "clusterOn": "Küme için açık.",
+    "clusterOff": "Küme için kapalı.",
+    "overrides_one": "{{count}} düğüm bunu geçersiz kılıyor.",
+    "overrides_other": "{{count}} düğüm bunu geçersiz kılıyor.",
+    "overridesNone": "Hiçbir düğüm bunu geçersiz kılmıyor.",
+    "settings": {
+      "default": "Varsayılan: kapalı",
+      "follow_one": "{{count}} düğüm bunu izliyor",
+      "follow_other": "{{count}} düğüm bunu izliyor",
+      "allow_one": "{{count}} düğüm her zaman izin veriyor",
+      "allow_other": "{{count}} düğüm her zaman izin veriyor",
+      "never_one": "{{count}} düğüm hiç yapmıyor",
+      "never_other": "{{count}} düğüm hiç yapmıyor",
+      "review": "Düğüm başına gözden geçir"
     }
   }
 }

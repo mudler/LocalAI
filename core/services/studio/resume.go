@@ -23,7 +23,9 @@ import (
 // resumeEligible says whether the server may resume the interrupted turn of
 // this chat by itself.
 func (s *Service) resumeEligible(rec session.ChatRecord) bool {
-	return s.d.AutoResume && rec.Kind != session.KindSubAgent && rec.Origin != session.OriginConnector
+	// An add-on's agent run is not resumed: nothing would bound the resumed
+	// turn by the run limit, and its add-on reads the end of the run.
+	return s.d.AutoResume && rec.Kind != session.KindSubAgent && rec.Origin != session.OriginConnector && rec.Origin != session.OriginAddon
 }
 
 // keepResume is called when a turn has just been interrupted. It reports

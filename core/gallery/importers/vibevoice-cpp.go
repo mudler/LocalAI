@@ -26,10 +26,6 @@ var _ Importer = &VibeVoiceCppImporter{}
 // Role pick: defaults to TTS (the realtime model is small and the common
 // case). preferences.usecase="asr" routes to the ASR/diarization model. If a
 // repo only ships one of the two roles, that role wins automatically.
-//
-// MUST be registered ahead of VibeVoiceImporter — the older Python-backed
-// importer matches any repo with "vibevoice" in the name, which would
-// otherwise swallow the C++ bundle.
 type VibeVoiceCppImporter struct{}
 
 func (i *VibeVoiceCppImporter) Name() string      { return "vibevoice-cpp" }

@@ -92,8 +92,16 @@ export function draftPresetToSave(res, choice) {
 export function customDomains(egress) {
   const extra = (egress?.registries || []).filter(r => r?.id === 'extra').flatMap(r => r.hosts || [])
   const seen = new Set()
-  return [...extra, ...(egress?.allowed_hosts || [])].filter(h => h && !seen.has(h) && seen.add(h))
+  return [...extra, ...(egress?.allowed_hosts || []), ...(egress?.allowed_destinations || [])].filter(h => h && !seen.has(h) && seen.add(h))
 }
+
+export function canBlockDestination(egress, host) {
+  return !egress.draft && !!egress.addon && !!egress.allowed_destinations?.includes(host) &&
+    !egress.rules.some(r => r.destination_deny && r.provider === egress.addon && hostPort(r) === host)
+}
+
+// A consent rule and a destination block can share a host and port.
+export const ruleKey = r => `${hostPort(r)}:${r.destination_deny ? `destination:${r.provider || ''}` : 'ordinary'}`
 
 export const hostPort = (c) => `${c.host}:${c.port}`
 

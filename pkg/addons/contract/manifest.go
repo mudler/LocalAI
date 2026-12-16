@@ -147,7 +147,82 @@ func (r VersionRange) isHostAPI() bool {
 // Level 13: optional resource preparation actions and per-invocation progress readers.
 // Level 14: capabilities.ui.glyph (a one-colour mark the host draws in the
 // text colour, beside the tile icon).
-const HostFeatureLevel uint64 = 14
+// Level 15: request.privacy (the incognito level of a call). It is not a
+// manifest field: an add-on declares the level to receive it, see
+// PrivacyFeatureLevel.
+// Level 16: capabilities.toolDefinitions[].chatFiles (a write tool saves files
+// into the folder of the chat that called it, with workspace.import).
+// Level 17: capabilities.credentialHosts (the registry hosts that
+// credentials.set may write).
+// Level 18: capabilities.ui.setup (the page an administrator is sent to until
+// the add-on says its setup is done).
+// Level 19: typed events (see EventFeatureLevel): the lifecycle "occurred" and
+// the icon, hint, fieldsVersion, fields, dynamicFields, setup, detect and
+// minIntervalSeconds of capabilities.events[].
+// Level 20: data (data.cache: folders of the data directory that a backup
+// leaves out, see DataFeatureLevel).
+// Level 21: what a tool does (toolDefinitions[].effects, output and
+// idempotent), capabilities.subscribes with the events.deliver op, the
+// idempotency key of a call (see ActionsFeatureLevel), and the setup items of
+// an event of type resource or with a path.
+// Level 22: capabilities.toolDefinitions[].execution.customProfiles (the
+// provider runs profiles an administrator added).
+// Level 23: librarySources.
+// Level 24: several delegated agents (DelegationView.Agents and
+// AgentRunRequest.AgentID) and the tools of each (DelegationAgentRef.Tools).
+// Not a manifest field: an add-on declares the level to be given several
+// agents, see DelegatedAgentsFeatureLevel.
+// Level 25: tool.call, conversation.get and conversation.post. Not a manifest
+// field, see ConversationToolsFeatureLevel.
+// Level 26: inbox.post. Not a manifest field, see InboxFeatureLevel.
+// Level 27: capabilities.delegation (agentSetup, agentRoles, notifyPurposes),
+// with the purpose of connector.notify and the role of agent.run, see
+// AgentSetupFeatureLevel.
+// Level 28: agent runs that wait for a free place of their agent (agent.run
+// and agent.result answer "waiting", with a place in line), and
+// DelegationAgentRef.RunsAtOnce. Not a manifest field, see
+// AgentRunWaitFeatureLevel.
+// Level 29: workspace.export.chat and DelegationView.ChatExport, and the files
+// of connector.notify and conversation.post with DelegationView.MessageFiles.
+// Not a manifest field, see FileHandoffFeatureLevel.
+// Level 30: capabilities.events[].recipients, detail and overdue (reminder
+// sources) and the {dot.path} placeholders of a link, see
+// RemindersFeatureLevel.
+// Level 31: capabilities.ui.widgets (components a person may add to Home), see
+// WidgetsFeatureLevel.
+// Level 32: users.limit.set, users.limit.clear and users.limit.status. Not a
+// manifest field, see UserLimitFeatureLevel.
+// Level 33: capabilities.resources.agentDefault (an agent with no list may use
+// every resource), and, not manifest fields, Request.AgentLimit,
+// DelegationAgentRef.Limit, resources.register and resources.release, and
+// NotifyRequest.ResourceID, see AgentScopeFeatureLevel.
+// Level 34: p2p.relays.set, p2p.relays.credential.set,
+// p2p.relays.credential.delete and p2p.status. Not a manifest field, see
+// P2PRelaysFeatureLevel.
+// Level 35: the key argument of workspace.materialize, which answers with the
+// key of the content of the view. Not a manifest field, see
+// ViewKeyFeatureLevel.
+// Level 36: connectionId on delegation.get connections and connector.notify.
+// Level 37: explicit group destinations on connector messages and actions.
+// Level 38: opt-in notification defaults and scoped destinations.
+// Level 39: portable data dependencies and reference selectors.
+const HostFeatureLevel uint64 = 39
+
+// NotificationDestinationsFeatureLevel lets an add-on target an approved
+// destination within one delegated connection.
+const NotificationDestinationsFeatureLevel uint64 = 38
+
+// ConnectorGroupFeatureLevel lets connectors identify group conversations.
+const ConnectorGroupFeatureLevel uint64 = 37
+
+// NotifyConnectionFeatureLevel lets an add-on address one delegated connection.
+const NotifyConnectionFeatureLevel uint64 = 36
+
+// CustomProfilesFeatureLevel is the feature level of execution.customProfiles.
+const CustomProfilesFeatureLevel uint64 = 22
+
+// SetupPageFeatureLevel is the feature level of capabilities.ui.setup.
+const SetupPageFeatureLevel uint64 = 18
 
 // BaseFeatureLevel is the level of a manifest that sets no featureLevel.
 const BaseFeatureLevel uint64 = 1
@@ -186,6 +261,47 @@ func (m Manifest) RequiredFeatureLevel() uint64 {
 // usedFeatureLevel is the lowest level that holds every optional field the
 // manifest uses.
 func (m Manifest) usedFeatureLevel() uint64 {
+	if m.Data != nil && m.Data.Portable != nil {
+		return PortableFeatureLevel
+	}
+	if r := m.Capabilities.Resources; r != nil && r.AgentDefault != "" {
+		return AgentScopeFeatureLevel
+	}
+	if u := m.Capabilities.UI; u != nil && u.Widgets != nil {
+		return WidgetsFeatureLevel
+	}
+	if slices.ContainsFunc(m.Capabilities.Events, func(d EventDeclaration) bool { return d.usesReminders() || d.usesLinkPaths() }) {
+		return RemindersFeatureLevel
+	}
+	if m.Capabilities.Delegation != nil {
+		return AgentSetupFeatureLevel
+	}
+	if m.LibrarySources != nil {
+		return 23
+	}
+	for _, d := range m.Capabilities.ToolDefinitions {
+		if d.Execution != nil && d.Execution.CustomProfiles {
+			return CustomProfilesFeatureLevel
+		}
+	}
+	if len(m.Capabilities.Subscribes) > 0 || slices.ContainsFunc(m.Capabilities.ToolDefinitions, ToolDefinition.usesActionDeclarations) || m.usesSetupActions() {
+		return ActionsFeatureLevel
+	}
+	if m.Data != nil {
+		return DataFeatureLevel
+	}
+	if m.usesTypedEvents() {
+		return EventFeatureLevel
+	}
+	if u := m.Capabilities.UI; u != nil && u.Setup != "" {
+		return SetupPageFeatureLevel
+	}
+	if len(m.Capabilities.CredentialHosts) > 0 {
+		return CredentialHostsFeatureLevel
+	}
+	if slices.ContainsFunc(m.Capabilities.ToolDefinitions, func(d ToolDefinition) bool { return d.ChatFiles }) {
+		return 16
+	}
 	if u := m.Capabilities.UI; u != nil && u.Glyph != "" {
 		return 14
 	}
@@ -273,12 +389,14 @@ type HostCompatibility struct {
 	Arch         string `json:"arch"`
 }
 type Manifest struct {
-	SchemaVersion int    `json:"schemaVersion"`
-	ID            string `json:"id"`
-	Version       string `json:"version"`
-	Executable    string `json:"executable"`
-	OS            string `json:"os"`
-	Arch          string `json:"arch"`
+	// LibrarySources requests fixed libraries at signed-file installation only.
+	LibrarySources json.RawMessage `json:"librarySources,omitempty"`
+	SchemaVersion  int             `json:"schemaVersion"`
+	ID             string          `json:"id"`
+	Version        string          `json:"version"`
+	Executable     string          `json:"executable"`
+	OS             string          `json:"os"`
+	Arch           string          `json:"arch"`
 	// OSSettings is absent for an executable that runs natively on OS and Arch
 	// with no OS-specific setting (feature level 10). With
 	// osSettings.windows.execution "wsl2", OS and Arch are those of the Windows
@@ -312,6 +430,9 @@ type Manifest struct {
 	// and description of the add-on are translated by the language maps of
 	// ui.title and ui.description.
 	I18n map[string]Translation `json:"i18n,omitempty"`
+	// Data describes the data directory: the cache folders a backup leaves
+	// out (see datapaths.go). Feature level 13.
+	Data *DataSettings `json:"data,omitempty"`
 }
 type Capabilities struct {
 	Service bool     `json:"service,omitempty"`
@@ -380,6 +501,22 @@ type Capabilities struct {
 	// Events declare the event types the add-on reports with the
 	// events.emit host operation (see events.go). Feature level 12.
 	Events []EventDeclaration `json:"events,omitempty"`
+
+	// CredentialHosts are the registry hosts for which the add-on asks to set
+	// a username and password with credentials.set, as host or host:port
+	// names. An administrator's approval of the operation covers these hosts
+	// only. Feature level 17.
+	CredentialHosts []string `json:"credentialHosts,omitempty"`
+
+	// Subscribes lists the event types of other add-ons that this add-on
+	// reacts to (see eventsubscribe.go). The host delivers them with the op
+	// events.deliver of the /events route. Feature level 21.
+	Subscribes []EventSubscription `json:"subscribes,omitempty"`
+
+	// Delegation declares what the add-on suggests for the agent that works
+	// for it, the roles of its delegated agents and the purposes of its
+	// messages (see agentsetup.go). Feature level 27.
+	Delegation *DelegationCapability `json:"delegation,omitempty"`
 }
 
 // ResourceTools maps the host's UI-only resource management operations to
@@ -398,6 +535,11 @@ type ResourceTools struct {
 	// needs feature level 2 and a List mapping, because the host builds the
 	// choices from the list tool.
 	AgentScoped bool `json:"agentScoped,omitempty"`
+	// AgentDefault says what an agent with no list of this add-on gets. The
+	// only value is "all": the agent may then use every resource. Empty keeps
+	// the rule that no list means no resource. A list always limits. It needs
+	// AgentScoped and feature level 33.
+	AgentDefault string `json:"agentDefault,omitempty"`
 	// Create is a tool of Tools whose definition has the kind create.
 	Create string `json:"create,omitempty"`
 	// Rename is a tool of Tools whose definition has the kind schema and takes
@@ -460,6 +602,9 @@ func validateResourceTools(c Capabilities) error {
 	if r.AgentScoped && r.List == nil {
 		return fmt.Errorf("agentScoped resources need a list mapping")
 	}
+	if r.AgentDefault != "" && (r.AgentDefault != AgentDefaultAll || !r.AgentScoped) {
+		return fmt.Errorf("agentDefault must be %q and needs agentScoped", AgentDefaultAll)
+	}
 	for _, want := range []struct{ name, kind, label string }{
 		{r.Create, ToolKindCreate, "create"}, {r.Rename, ToolKindSchema, "rename"}, {r.Inspect, ToolKindRead, "inspect"},
 	} {
@@ -503,6 +648,9 @@ type UI struct {
 	// the approval card or the result of one of the addon's own tools.
 	Slots     []SlotContribution `json:"slots,omitempty"`
 	Renderers []Renderer         `json:"renderers,omitempty"`
+	// Widgets are components a person may add to Home (see widgets.go).
+	// Feature level 31.
+	Widgets []Widget `json:"widgets,omitempty"`
 	// Controls are host controls the add-on asks the host to draw for it, by
 	// ID from HostControls (see hostcontrols.go). The host draws them with its
 	// own components and settings, and only those EntitledControls admits.
@@ -510,6 +658,11 @@ type UI struct {
 	// MainPage is the route the Apps surface opens. It must be one of Pages;
 	// without it the addon has no Open action.
 	MainPage string `json:"mainPage,omitempty"`
+	// Setup is the page an administrator is sent to from the home page until
+	// the add-on calls setup.complete. It must be one of Pages, so it can only
+	// name a page of this add-on, and works only with a setup. grant. Feature
+	// level 18.
+	Setup string `json:"setup,omitempty"`
 	// Icon is a packaged immutable image, never a URL.
 	Icon string `json:"icon,omitempty"`
 	// Glyph is an optional packaged image of the icon's mark alone: one
@@ -565,7 +718,7 @@ var assetPath = regexp.MustCompile(`^[a-zA-Z0-9_./-]+$`)
 // so an add-on with one of these IDs would have its asset URLs captured by the
 // host route of the same name. A test derives the registered segments from the
 // real routes and requires each to be listed here.
-var reservedAddonIDs = []string{"apps", "proposals", "artifacts", "resources", "conversations", "dispatch", "relay", "catalog", "icon", "assets", "installed", "sources", "builtin", "pins", "host-grants", "files"}
+var reservedAddonIDs = []string{"apps", "proposals", "artifacts", "resources", "conversations", "dispatch", "relay", "catalog", "icon", "assets", "installed", "sources", "builtin", "pins", "host-grants", "files", "trusted-publishers", "recovery"}
 
 // ReservedAddonIDs returns a copy of the reserved add-on IDs.
 func ReservedAddonIDs() []string { return append([]string(nil), reservedAddonIDs...) }
@@ -614,6 +767,12 @@ func ParseManifest(data []byte) (Manifest, error) {
 		}
 		m.Capabilities.ToolDefinitions[i].InputSchema = c
 	}
+	// The examples of event fields are raw JSON too, echoed the same way.
+	for i := range m.Capabilities.Events {
+		if err := compactEventExamples(m.Capabilities.Events[i].Fields); err != nil {
+			return m, err
+		}
+	}
 	// Parsing validates intrinsic constraints without imposing this machine's platform.
 	h := HostCompatibility{Host: m.Host.Min, API: m.API.Min, Protocol: m.Protocol.Min, DataFormat: m.DataFormat.Min, FeatureLevel: m.RequiredFeatureLevel(), OS: m.OS, Arch: m.Arch}
 	if m.Capabilities.UI != nil {
@@ -648,11 +807,17 @@ func ValidateManifest(m Manifest, h HostCompatibility) error {
 	if m.FeatureLevel > MaxFeatureLevel {
 		return fmt.Errorf("invalid featureLevel")
 	}
+	if e := m.validateCredentialHosts(); e != nil {
+		return e
+	}
 	if used := m.usedFeatureLevel(); m.RequiredFeatureLevel() < used {
 		return fmt.Errorf("the manifest uses a field of feature level %d and must declare featureLevel %d", used, used)
 	}
 	if need := m.RequiredFeatureLevel(); need > h.EffectiveFeatureLevel() {
 		return &FeatureLevelRefusal{Need: need, Host: h.EffectiveFeatureLevel()}
+	}
+	if e := m.Data.validate(); e != nil {
+		return e
 	}
 	c := m.Capabilities
 	if (!c.Service && len(c.Tools) == 0 && c.UI == nil && c.Connector == nil) || !uniqueIDs(c.Tools) {
@@ -685,7 +850,13 @@ func ValidateManifest(m Manifest, h HostCompatibility) error {
 	if e := validateEvents(m.ID, c); e != nil {
 		return e
 	}
+	if e := validateSubscriptions(m.ID, c, m); e != nil {
+		return e
+	}
 	if e := validateUserSettings(c.UserSettings); e != nil {
+		return e
+	}
+	if e := validateDelegation(c); e != nil {
 		return e
 	}
 	if e := validateApprovalSettings(c.ToolDefinitions, c.UserSettings, len(c.Credentials) > 0); e != nil {
@@ -728,6 +899,9 @@ func ValidateManifest(m Manifest, h HostCompatibility) error {
 		if !relativePath(u.Entry) || !u.SDK.accepts(h.SDK) || !uniqueIDs(u.Pages) || !uniqueIDs(u.Navigation) {
 			return fmt.Errorf("invalid or incompatible UI")
 		}
+		if u.Setup != "" && !slices.Contains(u.Pages, u.Setup) {
+			return fmt.Errorf("ui.setup must be one of ui.pages")
+		}
 		seen := map[string]bool{u.Entry: true}
 		for _, css := range u.CSS {
 			if !relativePath(css) || seen[css] {
@@ -762,6 +936,9 @@ func ValidateManifest(m Manifest, h HostCompatibility) error {
 			}
 		}
 		if e := validateContributions(u, c.Tools); e != nil {
+			return e
+		}
+		if e := validateWidgets(u.Widgets); e != nil {
 			return e
 		}
 		if e := validateControls(u.Controls); e != nil {
@@ -901,4 +1078,15 @@ func walkJSON(d *json.Decoder, depth int) error {
 	}
 	_, err = d.Token()
 	return err
+}
+
+// usesSetupActions reports whether a setup item of an event uses a field of
+// ActionsFeatureLevel.
+func (m Manifest) usesSetupActions() bool {
+	for _, d := range m.Capabilities.Events {
+		if slices.ContainsFunc(d.Setup, EventSetup.usesActions) {
+			return true
+		}
+	}
+	return false
 }

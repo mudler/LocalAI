@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -206,5 +207,16 @@ var _ = Describe("web push", func() {
 			p.SendAsync(notify.Notification{Principal: "u1", Title: "T"})
 		}
 		Consistently(func() int { return len(st.started) }, 100*time.Millisecond).Should(BeNumerically("<=", 32), "pushes ran at once")
+	})
+})
+
+var _ = Describe("the title of a push", func() {
+	It("names the add-on that wrote the row, as the host knows it", func() {
+		n := notify.Notification{Source: notify.SourceAddon, Origin: "notes", Title: "LocalAI needs your password",
+			Params: map[string]any{"name": "Order notes"}}
+		Expect(notify.PushTitle(n)).To(Equal("Order notes (add-on): LocalAI needs your password"))
+		n.Title = strings.Repeat("x", notify.MaxTitleRunes)
+		Expect([]rune(notify.PushTitle(n))).To(HaveLen(notify.MaxTitleRunes))
+		Expect(notify.PushTitle(notify.Notification{Source: notify.SourceTrigger, Title: "Run"})).To(Equal("Run"))
 	})
 })

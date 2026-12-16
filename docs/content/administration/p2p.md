@@ -79,6 +79,40 @@ is also removed. Federation returns as [federation groups]({{% relref "/administ
 of remotes over P2P. See [Moving from the old P2P network]({{% relref "/administration/p2p-migration" %}}).
 {{% /callout %}}
 
+## Pair two LocalAI instances on the same LAN
+
+LAN pairing is off by default. Start both servers with `--p2p-lan-pairing`
+(`LOCALAI_P2P_LAN_PAIRING=true`), turn on authentication and choose **Connect
+and share** on both machines. Leave `p2p_mdns` enabled. Each machine advertises its peer ID, addresses,
+instance name and version on the local network. Choose a public label with
+`--p2p-name` if several machines have the default name.
+
+Sign in as an administrator on each instance. When the prompt appears,
+compare all four words on both screens in order. **Approve on both screens
+only if the words match** and you meant to pair these machines. Reject
+unexpected requests. A name alone cannot identify a machine. Each comparison
+lasts up to two minutes and uses fresh random values exchanged over an
+authenticated P2P stream. Repeated unsuccessful comparisons are rate limited.
+
+Under **P2P settings → Network**, you can review pending comparisons and
+turn off **Show pairing prompts in this browser** for your account. Other
+administrators can still see prompts. To stop new LAN pairing for everyone
+while keeping mDNS for paired peers, start the server without
+`--p2p-lan-pairing`. Turning off `p2p_mdns` stops both.
+
+After both approvals, check **Devices** on each machine. Each saves the
+other as a device with P2P access. You still need to sign in to use the API.
+Pairing does not grant model access, issue a key or opt into open relays.
+To unpair, revoke the device on both machines. If a connection or storage
+failure leaves an entry on only one machine, revoke that entry, fix the
+failure and compare the new words when discovery runs again.
+
+For a shared identity, the frontend running the P2P host owns the live
+comparisons. Other frontends forward reviews and decisions to it. A restart
+or ownership change ends pending comparisons. Completed pairs remain in
+the shared device store. Set the same startup options on every frontend
+that can run the identity.
+
 ## Pair a device or a remote
 
 Sharing needs mode `share` (**Connect and share**). In another mode the
@@ -342,6 +376,8 @@ Command-line flags, read at start:
 | `--p2p-mode` | `LOCALAI_P2P_MODE` | The mode at start. The setting `p2p_mode` wins when the flag keeps its default. |
 | `--p2p-listen` | `LOCALAI_P2P_LISTEN_MADDRS` | Addresses to listen on in mode `share`. The default is TCP and QUIC on every interface, on random ports. Mode `connect`, `local-ai p2p pair` and the Android app always use the default. |
 | `--p2p-bootstrap` | `LOCALAI_P2P_BOOTSTRAP_PEERS_MADDRS` | Bootstrap peers at start (setting `p2p_bootstrap_peers`). |
+| `--p2p-name` | `LOCALAI_P2P_NAME` | Public LAN pairing name, up to 64 bytes. Defaults to `LocalAI`. |
+| `--p2p-lan-pairing` | `LOCALAI_P2P_LAN_PAIRING` | Discover and pair new instances on the LAN in mode `share`. Needs mDNS. Defaults to false. |
 | `--p2p-identity` | `LOCALAI_P2P_IDENTITY` | The identity key file. The default is `p2p/identity.key` under the data path. |
 
 ## HTTP API
@@ -354,11 +390,13 @@ names the mode.
 
 | Route | What it does |
 |---|---|
+| `GET /api/p2p/lan` | Returns `enabled`, the local `name` and pending `peers` with `peer_id`, `name`, `version`, `session_id`, four `words` and the local `approved` state. |
+| `POST /api/p2p/lan/decision` | Takes `{peer_id, session_id, approve}` after a person compares both screens. Returns 204 for a recorded decision, 400 for missing fields and 409 for a stale or already decided session. |
 | `GET /api/p2p/status` | Mode, peer ID, addresses, reachability, relay reservations (`reservations`; `hint_relays` lists the ones on public relays, which invites name for hole punching), whether the server relays for its devices, and the number of pending invites and devices. Works in every mode. |
 | `POST /api/p2p/invites` | Creates an invite: `{kind, label, ttl_seconds, models, all_models, relays, allow_open_relay, omit_lan_addrs, omit_relay_hints}`. `kind` is `device`, `remote`, `worker` or `split`. `models` limits the key of a remote. `all_models: true` grants every model a client key may use, explicitly; it is refused (`400`) together with a non-empty `models`. With neither, the key may use every model a client key may use. A model that does not exist or has tools attached gets `400`. A remote invite made without a user account (the API key of `LOCALAI_API_KEY`) gets `409` with error type `needs_account`. `relays` is `"auto"`, `"none"` or a list of relay IDs. `omit_lan_addrs: true` keeps the private addresses of this server out of the link (see above). `omit_relay_hints: true` keeps the public relays for hole punching out of the link (see above). The answer has the link (shown once), whether a relay pass was registered, `hints` (how many public relays the link names), and the warnings: `no_relay`, `punch_only`, `relay_unreachable`, `open_relay` and `no_public_addr`. |
 | `GET /api/p2p/invites` | The invites and their state: `pending`, `used`, `expired` or `canceled`, and `relay_pass`, the relay that holds the pass. A used invite also has `device_peer_id` and `phrase`, the confirmation phrase the device was shown. A remote invite has `all_models` or `models`, what it grants. |
 | `DELETE /api/p2p/invites/{id}` | Cancels a pending invite and its relay pass. |
-| `GET /api/p2p/devices` | The devices, with the path of each one: `direct`, `hole_punched` or `relayed`, and the relay limits. A remote has `all_models` or `models`, what its key may use. Each device has `owner_id`, `owner_name` and `sign_in`. `?owner=<user ID>` lists the devices of one user. |
+| `GET /api/p2p/devices` | The devices, with the path of each one: `direct`, `hole_punched` or `relayed`, and the relay limits. A remote has `all_models` or `models`, what its key may use. A LAN pair has `lan_paired: true`. Each device has `owner_id`, `owner_name` and `sign_in`. `?owner=<user ID>` lists the devices of one user. |
 | `PATCH /api/p2p/devices/{id}` | Renames a device: `{label}`. |
 | `DELETE /api/p2p/devices/{id}` | Revokes a device. |
 | `GET`, `POST /api/p2p/relays` | Lists the relays, or adds one: `{addr, label, claim_code}`. |
@@ -466,21 +504,77 @@ The LocalAI Assistant has the tools `get_p2p_status`, `list_p2p_devices`,
 
 ## Several frontends
 
-In [distributed mode]({{% relref "/administration/distributed-mode" %}}) each frontend
-has its own identity and its own P2P host. An invite names the frontend that
-created it, so the device pairs with that frontend. Devices and invites are in the
-shared database, so every frontend lists them. When a frontend pairs or revokes a
-device, it tells the others over the message bus, and they reload their
-allowlists at once. Every frontend also reloads its allowlist every 30 seconds,
-so a revoke reaches every frontend within 30 seconds even if a message is lost.
+In [distributed mode]({{% relref "/administration/distributed-mode" %}}) one frontend
+runs P2P for each identity key. You can use the P2P pages and API through any
+frontend, also behind a load balancer.
 
-The relay pass of an invite is kept in the memory of the frontend that made the
-invite, until the invite ends. Only that frontend can cancel the pass: when
-another frontend cancels the invite, or after a restart, the pass is not
-cancelled and ends with its time limit. The same holds for the count of wrong
-invite codes and of wrong device credentials, which each frontend keeps for
-itself (per-instance state), so an attacker gets the limit once for each
-frontend.
+The mode (`p2p_mode`), `p2p_public_dht` and `p2p_bootstrap_peers` are cluster
+settings: a change through any frontend starts, stops or restarts P2P on every
+frontend. A frontend whose environment sets a stricter mode (for example `off`)
+keeps that mode: it neither runs P2P nor forwards to a frontend that does. The
+relays (`p2p_relays`, `p2p_relay_paired`), the relay service (`p2p_relay_mode`,
+`p2p_relay_rate_limit`) and `p2p_mdns` stay settings of each frontend.
+
+### Frontends that share an identity
+
+The key is in `<data path>/p2p/identity.key` unless `--p2p-identity` names another
+file. Frontends that share a data path (one volume mounted by several replicas,
+which Files needs when there is no S3 storage) share that key and so one peer ID.
+Nothing needs to be configured for this:
+
+- One frontend holds a lock on the peer ID in the database and runs P2P. Paired
+  devices, workers and remotes connect to it.
+- The others send every P2P request (status, invites, devices, relays, split
+  workers, the identity and the pairing of signed-in users) to it over the
+  [peer link]({{% relref "/administration/distributed-mode" %}}#peer-link), and
+  answer what it answers. The frontend that receives a request authenticates and
+  authorizes it; no cookie, key or header is forwarded. Only the frontends and
+  chat workers of the cluster can open the peer link.
+- A request that was sent and got no answer returns `503` and is not sent again:
+  check the result before you repeat it.
+- When the frontend that runs P2P stops, another one takes over with the same
+  peer ID, so devices stay paired. After a clean stop this takes a few seconds.
+  After a crash the database first has to drop its session (at once when the
+  process dies, about 30 seconds when its machine does), then another frontend
+  retries within 10 seconds.
+- While no frontend that runs P2P can be reached, the status of P2P says so and
+  the other P2P requests return `503`. Disabling or deleting a user still revokes
+  the sign-in devices of that user.
+- The frontend that runs P2P keeps the identity when its host restarts after a
+  change of settings.
+- The relays go with the identity. The frontend that runs P2P records its
+  `p2p_relays` list (addresses and labels, no secret) in the database, and a
+  frontend that takes the identity over uses that list and saves it as its own,
+  an empty list included once relays were removed. A change of `p2p_relays` on a
+  frontend that does not run P2P is replaced at the next takeover: change relays
+  on the **Relays** page, which any frontend forwards. A frontend started with a
+  relay override from its flags or environment uses the override and records
+  nothing.
+- The relay pass of an invite and the counts of wrong invite codes and device
+  credentials are kept in the memory of the frontend that runs P2P, so the limits
+  apply to the whole cluster. They are lost when another frontend takes over: it
+  cannot cancel a pass made before, which ends with the time limit of the invite,
+  and the counts start again.
+
+While a host runs, its frontend checks the lock every 15 seconds; when the lock
+is lost (for example after the database session ends), the host stops at once and
+starts again once the lock can be taken. When the database cannot be reached, the
+retries grow less frequent, up to every 5 minutes.
+
+During a rolling upgrade, a frontend of the new release that finds the identity
+run by an older release does not run P2P and cannot forward to it. Its status
+says that another frontend runs the identity, until the old one is replaced.
+
+### Frontends with separate identities
+
+To run a P2P host on every frontend, give each one its own `--p2p-identity`, on a
+disk of its own or at a path that differs per replica, and keep that file across
+restarts. Nothing is forwarded between them. An invite names the frontend that
+created it, so the device pairs with that frontend, and each frontend keeps its
+own relay passes and attempt counts. Devices and invites are in the shared
+database, so every frontend lists them. When a frontend pairs or revokes a
+device, it tells the others over the message bus; every frontend also reloads its
+allowlist every 30 seconds.
 
 ## Command line
 

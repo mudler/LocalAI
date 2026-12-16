@@ -1,0 +1,27 @@
+{
+  "note": "Dracula and its light variant Alucard (https://draculatheme.com), MIT, Copyright (c) 2023 Dracula Theme. Some roles are adjusted for contrast.",
+  "id": "dracula",
+  "brandAi": { "light": "#a3144d", "dark": "#ff79c6" },
+  "light": {
+    "canvas": "#fffbeb", "inset": "#f2eedc", "card": "#ffffff", "hover": "#eae6d2",
+    "text": "#1f1f1f", "muted": "#5a5540", "edge": "#dedac4", "control-edge": "#857f60",
+    "accent": "#644ac9", "on-accent": "#ffffff", "accent-text": "#573fb5", "accent-wash": "#e9e4f6",
+    "ok": "#14710a", "on-ok": "#ffffff", "ok-text": "#115f08", "ok-wash": "#def0d4",
+    "warn": "#766308", "on-warn": "#ffffff", "warn-text": "#655406", "warn-wash": "#f3edc2",
+    "error": "#b52c22", "on-error": "#ffffff", "error-text": "#a2261d", "error-wash": "#f9ddd5",
+    "inverse": "#1f1f1f", "on-inverse": "#fffbeb", "scrim": "rgb(31 31 31 / .34)", "shadow-tint": "60 52 20",
+    "shadow-k": "1", "series-1": "#14710a", "series-2": "#644ac9", "series-3": "#a34d14",
+    "series-4": "#036a96", "series-5": "#846e15", "series-6": "#a3144d", "grid": "#ebe7d2"
+  },
+  "dark": {
+    "canvas": "#282a36", "inset": "#21222c", "card": "#343746", "hover": "#424559",
+    "text": "#f8f8f2", "muted": "#c0c4da", "edge": "#44475a", "control-edge": "#a4aad0",
+    "accent": "#bd93f9", "on-accent": "#282a36", "accent-text": "#d4bbfb", "accent-wash": "#3d3556",
+    "ok": "#50fa7b", "on-ok": "#282a36", "ok-text": "#6efb92", "ok-wash": "#263f38",
+    "warn": "#f1fa8c", "on-warn": "#282a36", "warn-text": "#f4fba5", "warn-wash": "#3f4138",
+    "error": "#ff7070", "on-error": "#282a36", "error-text": "#ffb4b4", "error-wash": "#48303b",
+    "inverse": "#f8f8f2", "on-inverse": "#282a36", "scrim": "rgb(12 13 20 / .66)", "shadow-tint": "10 10 20",
+    "shadow-k": "2", "series-1": "#50fa7b", "series-2": "#bd93f9", "series-3": "#ffb86c",
+    "series-4": "#8be9fd", "series-5": "#f1fa8c", "series-6": "#ff79c6", "grid": "#3a3d4c"
+  }
+}

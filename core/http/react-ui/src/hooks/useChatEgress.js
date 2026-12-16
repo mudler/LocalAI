@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { chatEgressApi } from '../utils/api'
-import { draftEgressView, draftPresetToSave } from '../utils/chatEgress'
+import { draftEgressView, draftPresetToSave, ruleKey } from '../utils/chatEgress'
 
 const empty = { preset: 'off', ceiling: 'off', effective: 'off', applies: false, applies_reason: '', registries: [], allowed_hosts: [], rules: [], cards: [] }
 
@@ -45,11 +45,23 @@ export function useChatEgress(chatId, tick, draft = null) {
     }
   }, [chatId])
 
-  const removeRule = useCallback(async (host, port) => {
+  const denyDestination = useCallback(async (provider, host, port) => {
+    if (!chatId || !provider) return
     setError('')
     try {
-      await chatEgressApi.deleteRule(chatId, host, port)
-      setState(s => ({ ...s, rules: s.rules.filter(r => !(r.host === host && r.port === port)) }))
+      await chatEgressApi.denyDestination(chatId, host, port, provider)
+      setOwn(n => n + 1)
+    } catch (e) { setError(e.message || 'error') }
+  }, [chatId])
+
+  const removeRule = useCallback(async rule => {
+    setError('')
+    try {
+      if (rule.destination_deny) {
+        if (!rule.provider) return
+        await chatEgressApi.removeDestinationDenial(chatId, rule.host, rule.port, rule.provider)
+      } else await chatEgressApi.deleteRule(chatId, rule.host, rule.port)
+      setState(s => ({ ...s, rules: s.rules.filter(r => ruleKey(r) !== ruleKey(rule)) }))
     } catch (e) {
       setError(e.message || 'error')
     }
@@ -88,5 +100,5 @@ export function useChatEgress(chatId, tick, draft = null) {
   }, [])
 
   const view = draftOn ? draftEgressView({ ...state }, Boolean(draft?.profilesApply), choice) : state
-  return { ...view, loaded, error, setPreset, removeRule, refresh, answer, saveDraft }
+  return { ...view, loaded, error, setPreset, denyDestination, removeRule, refresh, answer, saveDraft }
 }

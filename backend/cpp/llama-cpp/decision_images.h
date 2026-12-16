@@ -11,7 +11,14 @@
 #include <cstdio>
 #include <jpeglib.h>
 #include <zlib.h>
+// llama.cpp replaced vendor/stb/stb_image.h with vendor/wuffs/wuffs-image.h
+// (ggml-org/llama.cpp, after 2fff9e6). Forks and older pins still ship stb.
+#if __has_include("wuffs/wuffs-image.h")
+#define LOCALAI_IMAGE_WUFFS 1
+#include "wuffs/wuffs-image.h"
+#else
 #include "stb/stb_image.h"
+#endif
 
 // Decision-only limits, mirrored from core/systemone/images.go. The verification
 // script checks parity; these must not change ordinary chat or fork backends.
@@ -82,6 +89,28 @@ inline int digit(unsigned char c) {
     if (c >= '0' && c <= '9') return c-'0'+52;
     return c=='+' ? 62 : c=='/' ? 63 : -1;
 }
+// Header probe and full RGB decode over whichever decoder the tree vendors.
+inline bool image_info(const std::vector<unsigned char> & raw, int & w, int & h) {
+#ifdef LOCALAI_IMAGE_WUFFS
+    return wuffs_image_info_from_memory(raw.data(), raw.size(), &w, &h) != 0;
+#else
+    int c = 0;
+    return stbi_info_from_memory(raw.data(), raw.size(), &w, &h, &c) != 0;
+#endif
+}
+inline bool image_decodes(const std::vector<unsigned char> & raw, int w, int h) {
+#ifdef LOCALAI_IMAGE_WUFFS
+    auto * image = wuffs_image_load_rgb_from_memory(raw.data(), raw.size(), &w, &h);
+    if (image == nullptr) return false;
+    wuffs_image_free(image);
+#else
+    int c = 0;
+    auto * image = stbi_load_from_memory(raw.data(), raw.size(), &w, &h, &c, 3);
+    if (image == nullptr) return false;
+    stbi_image_free(image);
+#endif
+    return true;
+}
 inline uint32_t be32(const unsigned char * p) {
     return uint32_t(p[0])<<24 | uint32_t(p[1])<<16 | uint32_t(p[2])<<8 | p[3];
 }
@@ -121,8 +150,8 @@ inline void validate_url(const std::string & url, size_t & decoded, size_t & pix
     decoded += raw.size();
     require(png ? raw.size()>=24 && std::memcmp(raw.data(),"\x89PNG\r\n\x1a\n",8)==0
                 : raw.size()>=3 && raw[0]==255 && raw[1]==216 && raw[2]==255, "image MIME mismatch");
-    int w=0,h=0,c=0;
-    require(stbi_info_from_memory(raw.data(),raw.size(),&w,&h,&c)!=0 && w>0 && h>0, "invalid image header");
+    int w=0,h=0;
+    require(image_info(raw,w,h) && w>0 && h>0, "invalid image header");
     require(size_t(w)<=max_dimension && size_t(h)<=max_dimension, "image dimensions exceed limit", true);
     size_t count=size_t(w)*size_t(h);
     require(count<=max_pixels-pixels, "image pixel aggregate exceeds limit", true);
@@ -158,9 +187,7 @@ inline void validate_url(const std::string & url, size_t & decoded, size_t & pix
     } else {
         validate_jpeg(raw, w, h);
     }
-    auto * image=stbi_load_from_memory(raw.data(),raw.size(),&w,&h,&c,3);
-    require(image!=nullptr, "invalid image pixels");
-    stbi_image_free(image);
+    require(image_decodes(raw,w,h), "invalid image pixels");
 }
 // Normalize only actual chat content parts, as in the canonical Go collector.
 // Upstream parse_state understands image_url but not Anthropic source objects.

@@ -1,0 +1,56 @@
+/* The palette picker of the Appearance tab. The frame of a tile follows the
+   theme of the page; what is inside .wk-pal__view follows the swatch of the
+   tile (--tp-*, packages/ui-kit/themes/palettes.css). */
+.wk-pal { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: var(--sp-3); min-width: 0; }
+
+.wk-pal__tile {
+  display: grid; gap: var(--sp-2); min-width: 0; padding: var(--sp-1) var(--sp-1) var(--sp-2);
+  border: 0; border-radius: var(--r-lg); background: transparent; color: var(--dk-text);
+  box-shadow: inset 0 0 0 1px var(--color-border-card);
+  font: var(--font-weight-medium) var(--fs-small) / var(--lh-small) var(--font-sans);
+  text-align: start; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--dur-instant) ease, box-shadow var(--dur-instant) ease, transform var(--dur-instant) var(--ease-out);
+}
+.wk-pal__tile:hover:not(:disabled) { background: var(--dk-hover); box-shadow: inset 0 0 0 1px var(--color-border-emphasis); }
+.wk-pal__tile:active:not(:disabled) { transform: scale(var(--dk-press-scale)); }
+.wk-pal__tile[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--dk-accent); }
+.wk-pal__tile:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 2px; }
+.wk-pal__tile:disabled { opacity: .5; cursor: default; }
+
+.wk-pal__name { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-1); min-width: 0; padding-inline: var(--sp-1); }
+.wk-pal__name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wk-pal__check { flex: none; width: 14px; height: 14px; color: var(--dk-accent-text); }
+
+.wk-pal__view {
+  display: grid; grid-template-columns: 28% minmax(0, 1fr); height: 68px; overflow: hidden;
+  border-radius: var(--r-md); background: var(--tp-canvas); box-shadow: inset 0 0 0 1px var(--tp-edge);
+}
+.wk-pal__side { display: grid; align-content: start; gap: 5px; padding: 9px 5px; background: var(--tp-inset); border-inline-end: 1px solid var(--tp-edge); }
+.wk-pal__navrow { height: 5px; border-radius: var(--r-xs); background: color-mix(in srgb, var(--tp-muted) 55%, transparent); }
+.wk-pal__navrow--on { background: var(--tp-accent); }
+.wk-pal__main { display: grid; grid-template-rows: auto auto minmax(0, 1fr); gap: 5px; min-width: 0; padding: 6px 7px 7px; }
+.wk-pal__title { color: var(--tp-text); font: var(--font-weight-semibold) 15px / 18px var(--font-sans); }
+.wk-pal__view[data-swatch="terminal"] .wk-pal__title { font-family: var(--font-mono); }
+.wk-pal__line { width: 80%; height: 5px; border-radius: var(--r-xs); background: var(--tp-muted); }
+.wk-pal__card {
+  display: flex; align-items: center; gap: 3px; min-width: 0; padding: 0 6px;
+  border-radius: var(--r-xs); background: var(--tp-card); box-shadow: inset 0 0 0 1px var(--tp-edge);
+}
+.wk-pal__dot { width: 6px; height: 6px; border-radius: 50%; }
+.wk-pal__dot--ok { background: var(--tp-ok); }
+.wk-pal__dot--warn { background: var(--tp-warn); }
+.wk-pal__dot--error { background: var(--tp-error); }
+.wk-pal__button { width: 26px; height: 10px; margin-inline-start: auto; border-radius: var(--r-xs); background: var(--tp-accent); }
+
+.wk-palette-mode { justify-self: start; }
+
+@media (max-width: 480px) {
+  .wk-pal { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); }
+}
+
+/* Forced colours drop the swatches and the shadows: keep the choice visible. */
+@media (forced-colors: active) {
+  .wk-pal__tile { border: 1px solid ButtonBorder; }
+  .wk-pal__tile[aria-checked="true"] { border: 3px solid Highlight; }
+  .wk-pal__view { forced-color-adjust: none; }
+}

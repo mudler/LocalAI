@@ -28,6 +28,9 @@ const SRC_DIR = path.resolve(process.cwd(), 'src') + path.sep
 // Only our own bundle chunks under /assets/*.js carry app source maps.
 const APP_CHUNK = /\/assets\/([^/?]+\.js)(\?|$)/
 
+// Compact native ranges before hundreds of test results pile up in one worker.
+const MERGE_BATCH = 16
+
 export async function startV8(page) {
   // resetOnNavigation:false so hard navigations (goto) within a test accumulate.
   await page.coverage.startJSCoverage({ resetOnNavigation: false })
@@ -35,7 +38,7 @@ export async function startV8(page) {
 
 // One accumulator per worker (created by the worker-scoped fixture).
 export function createAccumulator() {
-  const processCovs = []
+  let processCovs = []
 
   return {
     // Called on each test teardown with that test's V8 coverage entries.
@@ -45,7 +48,11 @@ export function createAccumulator() {
         // Keep only structural fields (drop the ~1MB `source` per entry — it's
         // re-read from disk at convert time — to bound per-worker memory).
         .map((e) => ({ scriptId: e.scriptId || e.url, url: e.url, functions: e.functions }))
-      if (result.length) processCovs.push({ result })
+      if (!result.length) return
+      processCovs.push({ result })
+      if (processCovs.length >= MERGE_BATCH) {
+        processCovs = [mergeProcessCovs(processCovs)]
+      }
     },
 
     // Called once at worker teardown: merge all tests' coverage, convert, write.

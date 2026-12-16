@@ -1,0 +1,117 @@
+package studio
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"log/slog"
+	"sync/atomic"
+
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+
+	"github.com/mudler/LocalAI/core/services/studio/session"
+)
+
+var _ = Describe("which tools tool.call runs", func() {
+	It("runs a tool that only reads, but never one that reads the person's own data", func() {
+		reads := session.Tool{Name: "web_search", ReadOnly: true}
+		Expect(addonCallable(reads)).To(BeTrue())
+		Expect(addonCallable(session.Tool{Name: "write_file"})).To(BeFalse())
+		private := session.Tool{Name: "read_file", ReadOnly: true, Private: true}
+		Expect(addonCallable(private)).To(BeFalse())
+		// The person sees it as one that only reads, and it is a different
+		// tool from one that is not private.
+		Expect(addonRunToolOf(private).Writes).To(BeFalse())
+		Expect(addonRunToolOf(private).Private).To(BeTrue())
+		Expect(addonRunToolOf(private).Hash).NotTo(Equal(addonRunToolOf(session.Tool{Name: "read_file", ReadOnly: true}).Hash))
+	})
+})
+
+var _ = Describe("the words shown with a tool choice", func() {
+	It("shows a server's words on one line, without what nobody can see", func() {
+		Expect(plainLine("  Find\n\torders\u202e of\u200b a\ufe0f person\x07 ")).To(Equal("Find orders of a person"))
+	})
+})
+
+var _ = Describe("the tools of an agent run of an add-on", func() {
+	ctx := context.Background()
+	var (
+		allowed atomic.Value // []AddonRunTool
+		ran     map[string]int
+		s       *Service
+	)
+	rec := session.ChatRecord{ID: "c1", Principal: "alice", AgentID: "ag1", Origin: session.OriginAddon, OriginID: "dlg_x"}
+	tool := func(name string) session.Tool {
+		return session.Tool{Name: name, Schema: json.RawMessage(`{"type":"object"}`), Run: func(context.Context, json.RawMessage) (string, error) {
+			ran[name]++
+			return "ran " + name, nil
+		}}
+	}
+	BeforeEach(func() {
+		ran = map[string]int{}
+		allowed.Store([]AddonRunTool{addonRunToolOf(tool("web_search")), addonRunToolOf(tool("spawn_agent"))})
+		s = &Service{log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+		s.d.AddonRunPolicy = func(_ context.Context, owner, id, _ string) (AddonRunPolicy, bool, error) {
+			if owner != "alice" || id != "dlg_x" {
+				return AddonRunPolicy{}, false, nil
+			}
+			return AddonRunPolicy{AgentID: "ag1", Tools: allowed.Load().([]AddonRunTool)}, true, nil
+		}
+	})
+
+	It("keeps the allowed tools only, never a sub-agent, and leaves other chats alone", func() {
+		all := []session.Tool{tool("web_search"), tool("bash"), tool("spawn_agent"), tool("crm_lookup")}
+		got := s.limitAddonRunTools(ctx, rec, all)
+		Expect(got).To(HaveLen(1))
+		Expect(got[0].Name).To(Equal("web_search"))
+		plain := rec
+		plain.Origin = ""
+		Expect(s.limitAddonRunTools(ctx, plain, all)).To(HaveLen(4))
+	})
+
+	It("checks the delegation at each call, so a tool taken away mid-turn does not run", func() {
+		got := s.limitAddonRunTools(ctx, rec, []session.Tool{tool("web_search")})
+		Expect(got).To(HaveLen(1))
+		out, err := got[0].Run(ctx, nil)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(out).To(Equal("ran web_search"))
+		allowed.Store([]AddonRunTool{})
+		out, err = got[0].Run(ctx, nil)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(out).To(Equal(addonRunRefused))
+		Expect(ran["web_search"]).To(Equal(1))
+	})
+
+	It("gives no tool when the delegation is gone, names another agent, or cannot be read", func() {
+		other := rec
+		other.OriginID = "dlg_gone"
+		Expect(s.limitAddonRunTools(ctx, other, []session.Tool{tool("web_search")})).To(BeEmpty())
+		moved := rec
+		moved.AgentID = "ag2"
+		Expect(s.limitAddonRunTools(ctx, moved, []session.Tool{tool("web_search")})).To(BeEmpty())
+		s.d.AddonRunPolicy = nil
+		Expect(s.limitAddonRunTools(ctx, rec, []session.Tool{tool("web_search")})).To(BeEmpty())
+	})
+
+	It("drops a tool whose source or definition is not the one allowed", func() {
+		changed := tool("web_search")
+		changed.Schema = json.RawMessage(`{"type":"object","properties":{"q":{"type":"string"}}}`)
+		Expect(s.limitAddonRunTools(ctx, rec, []session.Tool{changed})).To(BeEmpty())
+		moved := tool("web_search")
+		moved.Source = "connector:other/web_search"
+		Expect(s.limitAddonRunTools(ctx, rec, []session.Tool{moved})).To(BeEmpty())
+		described := tool("web_search")
+		described.Description = "Now it also posts what it finds."
+		Expect(s.limitAddonRunTools(ctx, rec, []session.Tool{described})).To(BeEmpty())
+		Expect(s.limitAddonRunTools(ctx, rec, []session.Tool{tool("web_search")})).To(HaveLen(1))
+		// A tool taken over by an add-on is another source.
+		served := tool("web_search")
+		served.Provider = "some-addon"
+		Expect(s.limitAddonRunTools(ctx, rec, []session.Tool{served})).To(BeEmpty())
+	})
+
+	It("is unattended, and holds the act grants of its agent at most", func() {
+		Expect(unattended(session.OriginAddon)).To(BeTrue())
+	})
+})

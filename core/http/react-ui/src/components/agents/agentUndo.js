@@ -33,7 +33,8 @@ function flushAll() {
 if (typeof window !== 'undefined') window.addEventListener('pagehide', flushAll)
 
 // memory says what the server does with the agent's own notes: keep or delete.
-export function deleteAgentWithUndo(agent, { addToast, t, onDeleted, onFailed, memory }) {
+// force deletes an agent that automations use, once the person confirmed.
+export function deleteAgentWithUndo(agent, { addToast, t, onDeleted, onFailed, memory, force }) {
   if (!agent || pending.has(agent.id)) return
   const commit = async () => {
     const p = pending.get(agent.id)
@@ -41,7 +42,7 @@ export function deleteAgentWithUndo(agent, { addToast, t, onDeleted, onFailed, m
     clearTimeout(p.timer)
     pending.delete(agent.id)
     try {
-      await chatAgentsApi.remove(agent.id, memory)
+      await chatAgentsApi.remove(agent.id, memory, force)
       changed()
       onDeleted?.()
     } catch (err) {

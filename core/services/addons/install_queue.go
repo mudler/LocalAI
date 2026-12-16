@@ -53,6 +53,9 @@ const (
 
 type installProgressKey struct{}
 
+// An update queued with digest pins alone cannot reuse a private publisher decision.
+type queuedDigestOnlyKey struct{}
+
 // WithInstallProgress returns a context whose install reports its progress to
 // report. It reaches the manager in the same process only; a call forwarded
 // to another owner reports nothing.
@@ -101,7 +104,9 @@ func (m *Manager) AcceptInstall(ctx context.Context, actor contract.Actor, cmd L
 	// file belongs to the browser session that uploaded it.
 	upgrading := cmd.Action == "upgrade"
 	pinned := cmd.ExpectedDigest != "" && cmd.CandidateDigest != ""
-	if (cmd.Action != "install" && !upgrading) || cmd.Approval == nil || cmd.SourceID == zipformat.SourceID ||
+	// A move runs at once under the confirmation of the person; it never waits
+	// in a queue.
+	if (cmd.Action != "install" && !upgrading) || cmd.Approval == nil || cmd.SourceID == zipformat.SourceID || cmd.MoveFrom != "" ||
 		(cmd.ExpectedDigest == "") != (cmd.CandidateDigest == "") || (!upgrading && pinned) ||
 		!addonID.MatchString(cmd.AddonID) || cmd.OperationID == "" || len(cmd.OperationID) > 256 {
 		return OperationStatus{}, ErrConflict
@@ -161,7 +166,7 @@ func (m *Manager) AcceptUpgrade(ctx context.Context, actor contract.Actor, cmd L
 	if m.admin == nil || m.admin(ctx, actor) != nil {
 		return OperationStatus{}, ErrForbidden
 	}
-	if cmd.Action != "upgrade" || cmd.ExpectedDigest == "" || cmd.CandidateDigest == "" || cmd.Approval != nil ||
+	if cmd.Action != "upgrade" || cmd.ExpectedDigest == "" || cmd.CandidateDigest == "" || cmd.Approval != nil || cmd.MoveFrom != "" ||
 		!addonID.MatchString(cmd.AddonID) || cmd.OperationID == "" || len(cmd.OperationID) > 256 {
 		return OperationStatus{}, ErrConflict
 	}
@@ -232,9 +237,12 @@ func (m *Manager) RunAccepted(ctx context.Context, actor contract.Actor, operati
 	}
 	if op.Status.Phase != string(lifecycleAccepted) {
 		if op.Status.Phase == string(lifecycleFailed) {
-			return op.Status, ErrOperationFailed
+			return op.Status, recordedFailure(op.Status)
 		}
 		return op.Status, nil
+	}
+	if op.Command.Approval == nil {
+		ctx = context.WithValue(ctx, queuedDigestOnlyKey{}, true)
 	}
 	st, err := m.submit(context.WithValue(ctx, upgradeExecutionKey{}, m), op.Actor, op.Command, false)
 	m.mu.Lock()

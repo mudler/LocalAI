@@ -173,6 +173,9 @@ func (c *Connectors) StartLogin(ctx context.Context, user, bindingID string, opt
 	if err != nil {
 		return LoginStart{}, err
 	}
+	if err := c.addonAllowed(ctx, b.Owner, b.AddonID); err != nil {
+		return LoginStart{}, err
+	}
 	if !c.allowLoginStart(b.Owner) {
 		return LoginStart{}, ErrTooManyLogins
 	}
@@ -269,6 +272,14 @@ func (c *Connectors) CompleteLogin(ctx context.Context, user, nonce, state, code
 	b, err := c.o.Store.GetBinding(ctx, st.Binding)
 	if err != nil || b.Owner != st.Owner || b.AddonID != st.AddonID || !b.UsesOAuth() {
 		return fail(LoginInvalidState)
+	}
+	// Access may have been taken away since the login began.
+	switch err := c.addonAllowed(ctx, b.Owner, b.AddonID); {
+	case errors.Is(err, connectors.ErrForbidden):
+		return fail(LoginInvalidState)
+	case err != nil:
+		res.Outcome = LoginUnavailable
+		return res, err
 	}
 	if providerError != "" {
 		if providerError == "access_denied" {
@@ -456,6 +467,9 @@ func cleanAccountLabel(s string) string {
 // a revocation endpoint and its approval holds, the host revokes the refresh
 // token (or the access token when there is none) first. The grant is deleted
 // in any case. told reports whether the service confirmed the revocation.
+//
+// It asks no add-on access: it only takes a credential away, and the delete of
+// a connection, which stays open to a refused owner, revokes through it.
 func (c *Connectors) Disconnect(ctx context.Context, user, bindingID string) (told bool, err error) {
 	b, err := c.oauthBinding(ctx, user, bindingID)
 	if err != nil {

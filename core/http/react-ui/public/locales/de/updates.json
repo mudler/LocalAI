@@ -300,7 +300,10 @@
       "releaseNamed": "{{name}} nicht mehr halten",
       "more": "Weitere Aktionen für {{name}}",
       "adopt": "Übernehmen",
-      "adoptNamed": "{{name}} übernehmen"
+      "adoptNamed": "{{name}} übernehmen",
+      "retryAdopt": "Erneut übernehmen",
+      "retryAdoptNamed": "{{name}} erneut übernehmen",
+      "choose": "Galerie und Eintrag wählen"
     },
     "dialog": {
       "title": "{{name}} upgraden?",
@@ -376,7 +379,41 @@
       "legend": "Galerie-Einträge",
       "gallery": "Galerie {{gallery}}",
       "after": "LocalAI speichert den Eintrag und prüft ihn auf Updates. Ihre Konfiguration bleibt unverändert.",
-      "failed": "Übernahme nicht möglich: {{message}}"
+      "failed": "Übernahme nicht möglich: {{message}}",
+      "introNone": "Nenne die Galerie und den Eintrag, aus denen dieses Modell stammt.",
+      "galleryLabel": "Galerie",
+      "galleryAny": "Beliebige Galerie",
+      "search": "Einträge suchen",
+      "match": "passt zu diesem Modell",
+      "loading": "Einträge werden geladen ...",
+      "none": "In dieser Galerie wurde kein Eintrag gefunden. Suche anders oder gib unten galerie@eintrag ein.",
+      "pickGallery": "Wähle eine Galerie, um ihre Einträge zu listen, oder gib unten galerie@eintrag ein.",
+      "freeLabel": "Oder galerie@eintrag eingeben",
+      "freePlaceholder": "galerie@eintrag",
+      "needsInput": "Braucht Ihre Wahl: {{message}}",
+      "rowFailed": "Übernehmen nicht möglich: {{message}}"
+    },
+    "bulk": {
+      "title": "Modelle ohne erfasste Galerie",
+      "count": "{{count}} Modelle haben keine erfasste Galerie-Herkunft.",
+      "adoptAll": "Alle übernehmen ({{count}})",
+      "dismissAll": "Alle ausblenden",
+      "summary": "{{adopted}} übernommen, {{input}} brauchen Ihre Wahl, {{failed}} fehlgeschlagen.",
+      "leftInput": "{{name}} braucht eine Galerie und einen Eintrag: {{message}}",
+      "leftFailed": "{{name}} fehlgeschlagen: {{message}}",
+      "retry": "Die übrigen {{count}} erneut versuchen",
+      "done": "Alle übernehmen: {{adopted}} übernommen, {{input}} brauchen Ihre Wahl, {{failed}} fehlgeschlagen."
+    },
+    "dismiss": {
+      "action": "Ausblenden (nicht verfolgen)",
+      "done": "{{count}} Modelle werden nicht mehr verfolgt.",
+      "restored": "{{count}} Modelle werden wieder verfolgt.",
+      "failed": "Die Verfolgung ließ sich nicht ändern: {{message}}",
+      "restore": "Wiederherstellen",
+      "restoreNamed": "{{name}} wiederherstellen",
+      "restoreAll": "Alle wiederherstellen",
+      "group": "Nicht verfolgt: {{count}}",
+      "chip": "Nicht verfolgt"
     }
   },
   "review": {

@@ -286,7 +286,7 @@ func (s *Service) armedGrant(ctx context.Context, rec session.ChatRecord) []stri
 // sender.
 func modelLoopOrigin(origin string) bool {
 	switch origin {
-	case "", session.OriginTrigger, session.OriginJob, session.OriginPage:
+	case "", session.OriginTrigger, session.OriginJob, session.OriginPage, session.OriginWorkflow:
 		return true
 	}
 	return false
@@ -440,7 +440,10 @@ func (h *Loops) startLoop(ctx context.Context, a workspace.Actor, raw json.RawMe
 	if err != nil {
 		return "", err
 	}
-	report, err := h.checkReport(ctx, a.Principal, rec.AgentID, args.Report)
+	report, err := h.checkReport(ctx, a.Principal, listAgent(rec), args.Report)
+	if err == nil && report != nil && h.svc.reportBlocked(ctx, rec) {
+		err = fmt.Errorf("report: %w; leave report out", errReportBlocked)
+	}
 	if err != nil {
 		return "", fmt.Errorf("no loop was started: %w", err)
 	}

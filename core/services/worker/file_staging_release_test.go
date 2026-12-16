@@ -432,3 +432,45 @@ var _ = Describe("Worker exact-key staging release", func() {
 		Expect(reply["error"]).NotTo(BeEmpty())
 	})
 })
+
+var _ = Describe("Output files of finished requests", func() {
+	It("releases an output file allocated by files.temp through the release verb", func() {
+		cacheDir := canonicalWorkerTempDir()
+		output := filepath.Join(outputTempDir(cacheDir), "localai-staging-7.tmp")
+		Expect(os.MkdirAll(filepath.Dir(output), 0750)).To(Succeed())
+		Expect(os.WriteFile(output, []byte("wav"), 0640)).To(Succeed())
+		fm, err := storage.NewFileManager(nil, cacheDir)
+		Expect(err).NotTo(HaveOccurred())
+		client := &releaseMessagingClient{}
+		Expect(registerFileReleaseVerb(newNATSControlServer(client, "node.one"), fm, cacheDir, nil)).To(Succeed())
+
+		request, err := json.Marshal(map[string]string{"key": "localai-staging-7.tmp"})
+		Expect(err).NotTo(HaveOccurred())
+		var response []byte
+		client.handler(request, func(data []byte) { response = append([]byte(nil), data...) })
+
+		var reply map[string]string
+		Expect(json.Unmarshal(response, &reply)).To(Succeed())
+		Expect(reply["error"]).To(BeEmpty())
+		Expect(output).NotTo(BeAnExistingFile())
+	})
+
+	It("sweeps only output files older than the TTL", func() {
+		dir := GinkgoT().TempDir()
+		old := filepath.Join(dir, "localai-output-1.tmp")
+		fresh := filepath.Join(dir, "localai-output-2.tmp")
+		oldModel := filepath.Join(dir, "model.gguf")
+		for _, p := range []string{old, fresh, oldModel} {
+			Expect(os.WriteFile(p, []byte("x"), 0640)).To(Succeed())
+		}
+		past := time.Now().Add(-2 * time.Hour)
+		Expect(os.Chtimes(old, past, past)).To(Succeed())
+		Expect(os.Chtimes(oldModel, past, past)).To(Succeed())
+
+		CleanOutputTemps([]string{dir, filepath.Join(dir, "missing")}, time.Hour)
+
+		Expect(old).NotTo(BeAnExistingFile())
+		Expect(fresh).To(BeAnExistingFile())
+		Expect(oldModel).To(BeAnExistingFile())
+	})
+})

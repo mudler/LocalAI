@@ -157,6 +157,28 @@ type ToolDefinition struct {
 	// there; a key that is not listed is never shown in a chat. At most
 	// MaxSummaryFields keys.
 	SummaryFields []string `json:"summaryFields,omitempty"`
+	// Effects say what a call does (feature level 21, see tooleffects.go):
+	// for a tool that acts, any of EffectSends, EffectDeletes and
+	// EffectChanges, plus EffectReadsOutside; for a read tool,
+	// EffectReadsOutside or EffectReadsOwn. A tool that acts and declares no
+	// effects counts as one that may send or delete, so an unattended run
+	// asks a person before each call.
+	Effects []string `json:"effects,omitempty"`
+	// Output declares the fields of the JSON object a call returns, in the
+	// format of the fields of an event, so that an automation step can offer
+	// them to the next steps. Feature level 21.
+	Output []EventField `json:"output,omitempty"`
+	// Idempotent says that a call made twice with the same idempotency key
+	// (Request.IdempotencyKey) acts once, so the host may retry a call whose
+	// outcome it does not know. Feature level 21.
+	Idempotent bool `json:"idempotent,omitempty"`
+	// ChatFiles lets a write tool save files into the folder of the chat that
+	// called it (feature level 16). Its apply, and no other request, may call
+	// the host operation workspace.import, and only into that chat's folder,
+	// never over a file that is there. The tool keeps its kind, its role
+	// check and its approval; the add-on still needs the grant of
+	// workspace.import. A call that no chat made cannot save a file.
+	ChatFiles bool `json:"chatFiles,omitempty"`
 }
 
 // ReplaceableTool says what a tool that shadows a built-in chat tool must look
@@ -317,10 +339,16 @@ func validateToolDefinitionsFor(defs []ToolDefinition, tools []string, credentia
 		if d.ChatOutputs && d.Kind != ToolKindWrite {
 			return fmt.Errorf("chatOutputs requires a write tool")
 		}
+		if d.ChatFiles && (d.Kind != ToolKindWrite || d.UIOnly) {
+			return fmt.Errorf("tool %s: chatFiles requires a write tool that a chat can call", d.Name)
+		}
 		if d.Approval != "" && (d.Approval != ApprovalAlways || d.Kind != ToolKindWrite) {
 			return fmt.Errorf("tool %s: approval is %q for a write tool only", d.Name, ApprovalAlways)
 		}
 		if err := d.validateDisplay(); err != nil {
+			return err
+		}
+		if err := d.validateEffects(); err != nil {
 			return err
 		}
 		if d.ApprovalOverridable && d.Approval != ApprovalAlways {

@@ -1,6 +1,8 @@
-import { useState, useEffect, useRef, Suspense } from 'react'
+import { useState, useEffect, useRef, useContext, Suspense } from 'react'
+import { RegistryContext } from './addons/registryContext'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { LanPairingProvider } from './components/p2p/LanPairing'
 import Sidebar from './components/Sidebar'
 import { ToastContainer, useToast } from './components/Toast'
 import { systemApi } from './utils/api'
@@ -14,6 +16,8 @@ import Icon from './components/Icon'
 // eslint-disable-next-line no-unused-vars
 import AppearanceSync from './components/wellknown/AppearanceSync'
 import SoundSync from './components/wellknown/SoundSync'
+// eslint-disable-next-line no-unused-vars
+import SetupAfterApproval from './components/addons/SetupAfterApproval'
 import { displayVersion } from './utils/version'
 import { apiUrl } from './utils/basePath'
 import { InboxProvider } from './contexts/InboxContext'
@@ -46,6 +50,18 @@ function pageTransitionKey(pathname) {
   }
   if (/^\/app\/models(\/|$)/.test(pathname)) return '/app/models'
   return pathname
+}
+
+// Add-on code runs on more than its own page (slots, Home widgets), so the
+// shell gives its notifications to the toasts once, for every page. It is a
+// component of its own because the registry changes on every add-on list read,
+// which must not render the whole shell again.
+function AddonNotifier({ addToast }) {
+  const setNotifier = useContext(RegistryContext)?.setNotifier
+  useEffect(() => {
+    setNotifier?.((kind, message) => addToast(message, kind))
+  }, [setNotifier, addToast])
+  return null
 }
 
 export default function App() {
@@ -127,6 +143,7 @@ export default function App() {
   // updates and the way to the Updates page.
   return (
     <ViewAsProvider>
+    <LanPairingProvider key={user?.id} adminId={authEnabled && isAdmin && user?.id}>
     <UpdatesProvider features={features}>
     <InboxProvider features={features}>
     {/* The Administration sidebar draws its counts from the summary, so the
@@ -137,6 +154,7 @@ export default function App() {
       <div className={layoutClasses}>
         <AppearanceSync />
         <SoundSync />
+        <SetupAfterApproval enabled={isAdmin && Boolean(features) && features.addons !== false} />
         <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} features={features} />
         <main className="main-content" {...(sidebarOpen ? { 'aria-hidden': 'true', inert: '' } : {})}>
           {/* Mobile header — primary actions reachable without opening the
@@ -223,12 +241,14 @@ export default function App() {
             </footer>
           )}
         </main>
+        <AddonNotifier addToast={addToast} />
         {/* On a chat page the stack rises above the composer. */}
         <ToastContainer toasts={toasts} removeToast={removeToast} dropToast={dropToast} lift={isChatRoute} />
       </div>
     </OperateSummaryProvider>
     </InboxProvider>
     </UpdatesProvider>
+    </LanPairingProvider>
     </ViewAsProvider>
   )
 }

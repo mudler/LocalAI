@@ -322,6 +322,14 @@ func (s *gormStore) Redeem(ctx context.Context, p RedeemParams) (Invite, Device,
 
 func ptr[T any](v T) *T { return &v }
 
+func (s *gormStore) AddLANDevice(ctx context.Context, d Device) error {
+	err := s.db.WithContext(ctx).Create(ptr(deviceToRow(d))).Error
+	if err != nil && isUniqueViolation(err) {
+		return ErrPeerPaired
+	}
+	return err
+}
+
 func (s *gormStore) GetDevice(ctx context.Context, id string) (Device, error) {
 	var row deviceRow
 	if err := s.db.WithContext(ctx).First(&row, "id = ?", id).Error; err != nil {

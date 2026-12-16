@@ -3,6 +3,7 @@ package p2prelay_test
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -13,8 +14,22 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
+	"github.com/libp2p/go-libp2p/core/crypto"
+	"github.com/libp2p/go-libp2p/core/peer"
+
 	"github.com/mudler/LocalAI/core/services/p2prelay"
+	"github.com/mudler/LocalAI/core/services/p2prelay/relaytoken"
 )
+
+// fixtureOperator returns a fresh peer ID to name as the operator.
+func fixtureOperator() peer.ID {
+	GinkgoHelper()
+	priv, _, err := crypto.GenerateEd25519Key(rand.Reader)
+	Expect(err).ToNot(HaveOccurred())
+	id, err := peer.IDFromPrivateKey(priv)
+	Expect(err).ToNot(HaveOccurred())
+	return id
+}
 
 // syncBuffer lets the test read the banner while Run still holds the writer.
 type syncBuffer struct {
@@ -131,6 +146,40 @@ var _ = Describe("Run", func() {
 		Expect(json.Unmarshal([]byte(lines[0]), &got)).To(Succeed())
 		Expect(got.PeerID).To(Equal(b.PeerID))
 		Expect(got.ClaimCode).To(Equal(b.ClaimCode))
+	})
+
+	Context("in token mode", func() {
+		tokenConfig := func() p2prelay.RunConfig {
+			cfg := runConfig(false)
+			cfg.IssuerKeys = relaytoken.KeySet{"k1": make([]byte, 32)}
+			cfg.Admins = []peer.ID{fixtureOperator()}
+			return cfg
+		}
+
+		It("prints the text banner with no claim code and no relays add hint", func() {
+			b, out, stop := startRun(tokenConfig())
+			defer func() { Expect(stop()).To(Succeed()) }()
+			Expect(b.Tokens).To(BeTrue())
+			Expect(b.AdminCommand).To(BeEmpty())
+			text := out.String()
+			Expect(text).To(ContainSubstring("token mode"))
+			Expect(text).To(ContainSubstring("RELAY_ADDR"))
+			Expect(text).To(ContainSubstring("signed token"))
+			Expect(text).ToNot(ContainSubstring("relays add"))
+			Expect(text).ToNot(ContainSubstring("CLAIM_CODE"))
+		})
+
+		It("prints the JSON banner with tokens and no admin command or claim code", func() {
+			cfg := tokenConfig()
+			cfg.JSON = true
+			_, out, stop := startRun(cfg)
+			defer func() { Expect(stop()).To(Succeed()) }()
+			var raw map[string]any
+			Expect(json.Unmarshal([]byte(strings.TrimSpace(out.String())), &raw)).To(Succeed())
+			Expect(raw).To(HaveKeyWithValue("tokens", true))
+			Expect(raw["admin_command"]).To(BeElementOf("", nil))
+			Expect(raw).ToNot(HaveKey("claim_code"))
+		})
 	})
 
 	It("starts unclaimed again after ResetAdmins", func() {

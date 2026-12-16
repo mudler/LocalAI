@@ -34,7 +34,7 @@ ARG VIRTIOFSD_URL=https://gitlab.com/-/project/21523468/uploads/f505704014ae7a81
 ARG VIRTIOFSD_SHA256=2e4fe9571f492b00baa34bc4e708e950039c5da05b830b31a8d179cb6ac8978e
 RUN set -eux; \
     apt-get update; \
-    apt-get install -y --no-install-recommends bubblewrap ca-certificates curl e2fsprogs unzip; \
+    apt-get install -y --no-install-recommends bubblewrap ca-certificates curl e2fsprogs git openssh-client unzip; \
     case "${TARGETARCH}" in \
       amd64) ch=cloud-hypervisor-static; sum="${CH_SHA256_AMD64}" ;; \
       arm64) ch=cloud-hypervisor-static-aarch64; sum="${CH_SHA256_ARM64}" ;; \

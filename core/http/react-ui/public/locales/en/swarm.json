@@ -123,7 +123,8 @@
       "refused": "Relay: refused",
       "pending": "Relay: pending",
       "notNeeded": "Relay: not needed"
-    }
+    },
+    "dismiss": "Dismiss"
   },
   "state": {
     "healthy": "Healthy",
@@ -171,7 +172,9 @@
     "downFilter": "Not answering",
     "lowVramFilter": "Low GPU memory",
     "lowRamFilter": "Low system memory",
-    "lowDiskFilter": "Low models disk"
+    "lowDiskFilter": "Low models disk",
+    "connection": "Connection problem",
+    "connectionFilter": "Connection problem"
   },
   "nodes": {
     "title": "Workers",
@@ -203,15 +206,14 @@
     "models": "Models",
     "lastSeen": "Last seen",
     "version": "Version",
-    "open": "Open node",
     "selectPage": "Select page",
     "selectPageTitle": "Select nodes on this page",
     "select": "Select {{name}}",
     "selectGroup": "Select {{name}} group",
     "noMatch": "No nodes match the current view.",
     "approve": "Approve {{name}}",
-    "noReading": "No reading",
-    "memoryAria": "{{used}} of {{total}} used, {{percent}} percent"
+    "memoryAria": "{{used}} of {{total}} used, {{percent}} percent",
+    "memoryShort": "Memory"
   },
   "bulk": {
     "label": "Selected nodes",
@@ -341,7 +343,7 @@
     "blockedDrain": "keeps serving here until the drain deadline, then stops: its rule only allows {{selector}} and no other healthy node has those labels."
   },
   "detail": {
-    "back": "All nodes",
+    "back": "All workers",
     "notFound": "Node not found",
     "notFoundSub": "It may have been removed from the cluster.",
     "loadFailed": "Could not load this node",
@@ -365,10 +367,11 @@
     "inFlight": "In flight",
     "tabs": "Node sections",
     "tab": {
-      "models": "Models",
       "backends": "Backends",
       "logs": "Logs",
-      "config": "Capacity and labels"
+      "settings": "Settings",
+      "history": "History",
+      "storage": "Storage"
     },
     "runningModels": "Running models",
     "noModels": "No models loaded yet. Replicas appear here when they are scheduled to this node.",
@@ -627,39 +630,17 @@
     "noHeartbeat": "No heartbeat",
     "idle": "No models loaded",
     "agent": "Agent worker",
-    "cpuNode": "CPU · {{ram}} RAM",
-    "vram": "VRAM {{percent}}%",
-    "ram": "RAM {{percent}}%",
     "selectAll": "Select all on this page",
     "groupNodes_one": "{{count}} node",
     "groupNodes_other": "{{count}} nodes",
     "groupAttention_one": "{{count}} needs attention",
     "groupAttention_other": "{{count}} need attention",
-    "groupSelected": "{{count}} selected"
+    "groupSelected": "{{count}} selected",
+    "modelCount_one": "{{count}} model",
+    "modelCount_other": "{{count}} models"
   },
   "inspector": {
-    "label": "Selected node",
-    "empty": "Choose a node to see its details.",
-    "vram": "VRAM",
-    "ram": "RAM",
-    "cpu": "CPU",
-    "cores_one": "{{count}} core busy",
-    "cores_other": "{{count}} cores busy",
-    "models": "Running models",
-    "noModels": "No models loaded.",
-    "inFlight_one": "{{count}} request",
-    "inFlight_other": "{{count}} requests",
-    "details": "Details",
-    "gpu": "GPU",
-    "version": "Version",
-    "heartbeat": "Last heartbeat",
-    "labels": "Labels",
-    "logs": "Logs",
-    "open": "Open full page",
-    "close": "Close details",
-    "peer": "Peer ID",
-    "leaving": "Models still here",
-    "drainDeadline": "Drain deadline"
+    "peer": "Peer ID"
   },
   "splitServer": {
     "label": "Split server",
@@ -712,6 +693,7 @@
     "threshold": "Memory threshold",
     "thresholdOff": "Off ({{pct}}% when on)",
     "swap": "Swap models when memory is full",
+    "memoryEviction": "Unload idle models for new ones",
     "noLimit": "No limit",
     "none": "None",
     "on": "On",
@@ -729,6 +711,69 @@
       "worker": "Worker environment",
       "cluster": "Cluster",
       "default": "Default"
+    }
+  },
+  "eviction": {
+    "column": "Make room",
+    "title": "Unload idle models to make room",
+    "intro": "Choose what this node does when a new model needs space. Saved as soon as you choose.",
+    "readOnly": "Only an administrator can change this. The value in effect is shown below.",
+    "inEffect": "In effect",
+    "inherit": "Inherit",
+    "allow": "Allow",
+    "never": "Never",
+    "chosen": "(chosen)",
+    "saved": "Saved for {{node}}: {{value}}.",
+    "failed": "Could not save for {{node}}: {{error}}",
+    "value": {
+      "allowedCluster": "Allowed · cluster",
+      "allowedNode": "Allowed · this worker",
+      "neverNode": "Never · this worker",
+      "neverCluster": "Never · cluster"
+    },
+    "why": {
+      "inheritOn": "This node follows the cluster setting, which is on.",
+      "inheritOff": "This node follows the cluster setting, which is off.",
+      "inheritUnknown": "This node follows the cluster setting.",
+      "allowOn": "This node unloads idle models to make room.",
+      "allowOff": "This node unloads idle models to make room, although the cluster setting is off.",
+      "allowUnknown": "This node unloads idle models to make room.",
+      "neverOn": "This node never unloads a model to make room, although the cluster setting is on.",
+      "neverOff": "This node never unloads a model to make room.",
+      "neverUnknown": "This node never unloads a model to make room.",
+      "workerAllow": "The node itself is set to unload idle models to make room.",
+      "workerNever": "The node itself is set never to unload a model to make room."
+    },
+    "what": {
+      "allowed": "When it is full, it unloads a model that is idle to make room for the new one.",
+      "never": "When it is full, a model that does not fit fails to load."
+    },
+    "note": "A model that is in use is never unloaded. An unloaded model loads again on its next request.",
+    "clusterSetting": "Cluster setting:",
+    "on": "On",
+    "off": "Off",
+    "change": "Change in Settings",
+    "help": {
+      "summary": "What do Inherit, Allow and Never mean?",
+      "inherit": "Follow the cluster setting. This is the default, and it changes when the cluster setting changes.",
+      "allow": "Unload idle models here when space is needed, even if the cluster setting is off.",
+      "never": "Never unload a model here to make room for a new one, even if the cluster setting is on. The Models kept loaded settings still apply on this node. Use it for a node that must keep its models loaded."
+    },
+    "lineLead": "Unloading idle models to make room:",
+    "clusterOn": "On for the cluster.",
+    "clusterOff": "Off for the cluster.",
+    "overrides_one": "{{count}} node overrides it.",
+    "overrides_other": "{{count}} nodes override it.",
+    "overridesNone": "No node overrides it.",
+    "settings": {
+      "default": "Default: off",
+      "follow_one": "{{count}} node follows this",
+      "follow_other": "{{count}} nodes follow this",
+      "allow_one": "{{count}} always allows it",
+      "allow_other": "{{count}} always allow it",
+      "never_one": "{{count}} never does",
+      "never_other": "{{count}} never do",
+      "review": "Review per node"
     }
   }
 }

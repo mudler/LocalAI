@@ -637,7 +637,13 @@ func (uc *UpgradeChecker) runCheck(ctx context.Context, autoUpgrade bool) *upgra
 				}, nil)
 			} else {
 				err = gallery.UpgradeBackend(ctx, uc.systemState, uc.modelLoader,
-					uc.galleries, name, nil, uc.appConfig.RequireBackendIntegrity)
+					uc.galleries, name, nil, uc.appConfig.RequireBackendIntegrity,
+					gallery.WithSkipIfBackendBusy())
+			}
+			if errors.Is(err, gallery.ErrBackendOperationInProgress) {
+				xlog.Debug("Skipping auto-upgrade because backend is already being upgraded",
+					"backend", name)
+				continue
 			}
 			o := updatenotify.Outcome{ID: backendupdates.KindGallery + ":" + name + "@" + cmp.Or(info.AvailableVersion, info.AvailableDigest),
 				Name: name, From: info.InstalledVersion, To: info.AvailableVersion}

@@ -26,6 +26,53 @@ type Model struct {
 	// metadataProbed records that this running instance answered the model
 	// metadata probe; it answers the same way for the rest of its life.
 	metadataProbed atomic.Bool
+
+	// memoryFit is the "memory_fit" object the backend returned from
+	// LoadModel (llama.cpp: what its memory fit decided). It belongs to this
+	// running instance and is replaced on the next load.
+	memoryFit atomic.Pointer[[]byte]
+
+	// engineDefaults is the "engine_defaults" object of the same load
+	// (llama.cpp: the devices and what each patch switch does on them).
+	engineDefaults atomic.Pointer[[]byte]
+}
+
+// SetEngineDefaults records the engine defaults report of this instance's
+// load. Nil or empty clears it.
+func (m *Model) SetEngineDefaults(report []byte) {
+	if len(report) == 0 {
+		m.engineDefaults.Store(nil)
+		return
+	}
+	m.engineDefaults.Store(&report)
+}
+
+// EngineDefaults returns the engine defaults report of this instance's load
+// as JSON, or nil when the backend sent none.
+func (m *Model) EngineDefaults() []byte {
+	if p := m.engineDefaults.Load(); p != nil {
+		return *p
+	}
+	return nil
+}
+
+// SetMemoryFit records the memory fit report of this instance's load. Nil or
+// empty clears it.
+func (m *Model) SetMemoryFit(report []byte) {
+	if len(report) == 0 {
+		m.memoryFit.Store(nil)
+		return
+	}
+	m.memoryFit.Store(&report)
+}
+
+// MemoryFit returns the memory fit report of this instance's load as JSON, or
+// nil when the backend sent none.
+func (m *Model) MemoryFit() []byte {
+	if p := m.memoryFit.Load(); p != nil {
+		return *p
+	}
+	return nil
 }
 
 // MarkMetadataProbed records that this instance answered the model metadata

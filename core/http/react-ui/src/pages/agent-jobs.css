@@ -308,3 +308,12 @@ div.aj-group > .aj-group__title { margin-bottom: 0; }
 .aj-reminders { display: flex; flex-direction: column; gap: var(--sp-3); }
 .aj-row { display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: center; }
 .aj-check { display: flex; align-items: center; gap: var(--sp-2); }
+
+/* The templates of the empty list of automations. */
+.aj-templates { display: grid; gap: var(--sp-2); margin-top: var(--sp-4); text-align: left; width: 100%; }
+.aj-templates__title { margin: 0; font-size: var(--fs-body); font-weight: 600; }
+.aj-templates__list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.aj-template { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--dk-edge); border-radius: var(--r-lg); background: var(--dk-card); }
+.aj-template .ag-tile { flex: none; }
+.aj-template__main { display: flex; flex-direction: column; gap: var(--sp-1); flex: 1 1 auto; min-width: 0; }
+.aj-template__name { font-weight: 600; }

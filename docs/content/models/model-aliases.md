@@ -36,6 +36,13 @@ optional [profile](#profile-aliases) block.
   response `model` field, not the target name.
 - Usage accounting records both sides: requested `gpt-4`, served `my-llama-3`.
 - Aliases work for every modality (chat, embeddings, audio, images, and so on).
+- The target and all of its aliases share one backend process, and the backend
+  is always loaded under the target's model. When the target has no
+  `parameters.model` (common for `cloud-proxy` models), that is the target's
+  `name`, whichever name the first request used. The target and its aliases
+  can therefore be called in any order, and a `cloud-proxy` target in
+  `translate` mode without `proxy.upstream_model` always sends the target's
+  name upstream.
 
 To serve a name from several models with automatic fallback, use a [failover
 chain]({{%relref "/models/model-failover" %}}).
@@ -48,7 +55,7 @@ top of the target's config for requests to the alias:
 
 | Field | Effect |
 |-------|--------|
-| `profile.system_prompt` | Replaces the target's system prompt. A system message sent by the client still takes precedence, as for any model. |
+| `profile.system_prompt` | Replaces the target's system prompt. A system message sent by the client still takes precedence, as for any model. Date placeholders such as `{{CURRENT_DATE}}` are expanded per request (see [model configuration](/advanced/model-configuration/#system-prompt)). |
 | `profile.mcp` (`remote`, `stdio`) | Replaces the target's MCP servers. |
 | `profile.mcp.auto` | Enables the MCP servers on `/v1/chat/completions` without `metadata.mcp_servers`, when MCP is enabled and the caller has the `mcp` permission. See [MCP]({{%relref "/features/chats-and-agents/mcp" %}}). |
 | `profile.client_tools: drop` | Discards tools and `tool_choice` sent by the client. |
@@ -218,6 +225,8 @@ marks a suspect answer and cannot tell whether it is right: a link that was retr
 claim the page does not make.
 
 ### Requiring a tool call
+
+`require_tool` and the profile's server-side tools apply to API requests. The built-in chats send their own tools, see [Tools in a chat]({{%relref "/features/chats-and-agents/chats-tools" %}}#mcp-tools).
 
 A system prompt that says "always search first" does not stop a model from
 answering a question from its own knowledge, for example when the question comes

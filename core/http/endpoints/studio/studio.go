@@ -16,6 +16,7 @@ import (
 	"github.com/mudler/LocalAI/core/http/auth"
 	"github.com/mudler/LocalAI/core/http/sse"
 	"github.com/mudler/LocalAI/core/schema"
+	"github.com/mudler/LocalAI/core/services/addons/gateway"
 	studiosvc "github.com/mudler/LocalAI/core/services/studio"
 	"github.com/mudler/LocalAI/core/services/studio/agents"
 	"github.com/mudler/LocalAI/core/services/studio/files"
@@ -141,15 +142,22 @@ func fail(c echo.Context, status int, typ, msg string) error {
 // chatRules maps the errors of the chat service. Another user's conversation
 // is the same answer as a missing one.
 var chatRules = []errRule{
+	verbatim(http.StatusConflict, typeConflict, "studio: ", studiosvc.ErrRequestClosed),
+	verbatim(http.StatusBadGateway, typeServerError, "studio: ", studiosvc.ErrApprovalFailed),
+	verbatim(http.StatusServiceUnavailable, typeServerError, "studio: ", studiosvc.ErrApprovalRetry),
+	verbatim(http.StatusForbidden, typeAuthz, "studio: ", studiosvc.ErrNotAtPage),
+	fixed(http.StatusConflict, "action_gone", "This action is no longer available", studiosvc.ErrAddonActionGone),
 	fixed(http.StatusNotFound, typeNotFound, "conversation not found", session.ErrNotFound),
 	fixed(http.StatusConflict, typeConflict, "the message was already delivered to the model", store.ErrDelivered),
 	fixed(http.StatusNotFound, typeNotFound, "agent template not found", studiosvc.ErrNoTemplate),
 	fixed(http.StatusConflict, typeConflict, "a turn is running; stop it first", studiosvc.ErrChatBusy),
 	fixed(http.StatusTooManyRequests, "rate_limit_error", "too many open event streams on this chat; close one first", studiosvc.ErrTooManyStreams),
+	sentinelText(http.StatusTooManyRequests, "agent_queue_full", studiosvc.ErrAgentQueueFull),
 	fixed(http.StatusConflict, "agent_folder_limit", "This agent cannot start because its file access exceeds the folder limit. Ask an administrator to reduce the shared folders available to you, then try again.", studiosvc.ErrAgentFolderLimit),
 	fixed(http.StatusConflict, "agent_folder_missing", "The folder of this agent is missing. Choose a folder in the agent's settings.", studiosvc.ErrAgentFolderMissing),
 	fixed(http.StatusConflict, "project_folders_changed", studiosvc.ProjectFoldersChangedText, studiosvc.ErrProjectFoldersChanged),
 	fixed(http.StatusConflict, "agent_moved", studiosvc.AgentMovedText, studiosvc.ErrAgentMoved),
+	fixed(http.StatusConflict, "agent_in_use", "Automations use this agent. Remove it from them first, or confirm the delete.", studiosvc.ErrAgentInUse),
 	verbatim(http.StatusConflict, "agent_move_blocked", "studio: ", studiosvc.ErrMoveBlocked),
 	fixed(http.StatusConflict, "project_unavailable", studiosvc.ProjectUnavailableText, studiosvc.ErrProjectUnavailable),
 	verbatim(http.StatusBadRequest, typeInvalid, "studio: ", studiosvc.ErrNothingToRegenerate, studiosvc.ErrNotUserMessage,
@@ -182,6 +190,8 @@ var chatRules = []errRule{
 	fixed(http.StatusConflict, "already_answered", "the card was answered already with the other answer", studiosvc.ErrHostExecAnswered),
 	fixed(http.StatusBadRequest, "egress_above_ceiling", "the preset is above the limit an administrator set", studiosvc.ErrEgressAboveCeiling),
 	fixed(http.StatusBadRequest, typeInvalid, "the preset must be off, registries or all", studiosvc.ErrEgressPreset),
+	fixed(http.StatusBadRequest, typeInvalid, "not a granted destination", studiosvc.ErrDestinationNotGranted),
+	fixed(http.StatusConflict, typeInvalid, "remove a chat network rule before adding another", studiosvc.ErrEgressRulesFull),
 	fixed(http.StatusNotFound, typeNotFound, "no such network rule", studiosvc.ErrEgressNoRule),
 	fixed(http.StatusNotFound, typeNotFound, "no such network card", studiosvc.ErrEgressNoCard),
 	fixed(http.StatusBadRequest, typeInvalid, "the answer must be once, chat or deny", studiosvc.ErrEgressBadDecision),
@@ -194,6 +204,9 @@ var chatRules = []errRule{
 	verbatim(http.StatusBadRequest, typeInvalid, "studio: ", session.ErrInvalidDock),
 	verbatim(http.StatusConflict, typeConflict, "", studiosvc.ErrDockNotAllowed),
 	fixed(http.StatusNotFound, typeNotFound, "project not found", projects.ErrNotFound),
+	// A check that cannot answer now, such as the add-on access of the owner
+	// of a chosen connection: the choice is not bad, it is not readable.
+	fixed(http.StatusServiceUnavailable, typeServerError, "this cannot be checked now; try again later", gateway.ErrUnavailable),
 }
 
 // failFor maps a service error to a response.
@@ -256,6 +269,7 @@ func (h *Handlers) describe(c echo.Context, user string, rec session.ChatRecord)
 	conv := conversation(rec, info)
 	conv.Goal = h.goalJSON(rec.Goal)
 	conv.Incognito = h.incognitoOf(rec.ID)
+	conv.OriginAddon = h.svc.AddonOf(c.Request().Context(), user, rec)
 	if rec.Origin == session.OriginConnector {
 		if conns := h.svc.Connectors(); conns != nil {
 			if p, ok := conns.InfoOf(c.Request().Context(), rec.OriginID, rec.ID); ok {
@@ -338,7 +352,7 @@ func (h *Handlers) Create(c echo.Context) error {
 // @Tags chats
 // @Param limit query int false "most conversations to return (default 50, at most 200)"
 // @Param kind query string false "with chat, sub-agent runs are left out and the limit counts chats"
-// @Param origin query string false "only chats of one origin, with sub-agent runs left out and the limit counting the chats kept: person (a person started it), automated (anything else) or one origin kind (trigger, connector, job, page). Without it, all chats"
+// @Param origin query string false "only chats of one origin, with sub-agent runs left out and the limit counting the chats kept: person (a person started it), automated (anything else) or one origin kind (trigger, connector, job, page, addon). Without it, all chats"
 // @Success 200 {object} schema.ChatsConversationList "Conversations, including sub-agent runs unless kind=chat"
 // @Router /api/chats [get]
 func (h *Handlers) List(c echo.Context) error {
@@ -393,6 +407,7 @@ func (h *Handlers) Get(c echo.Context) error {
 	conv := conversation(rec, info)
 	conv.Goal = h.goalJSON(rec.Goal)
 	conv.Incognito = h.incognitoOf(rec.ID)
+	conv.OriginAddon = h.svc.AddonOf(c.Request().Context(), user, rec)
 	conv.Harness = harnessJSON(h.svc.Harness(c.Request().Context(), user, rec))
 	pend, err := h.svc.Pending(c.Request().Context(), user, id)
 	if err != nil {
@@ -401,6 +416,9 @@ func (h *Handlers) Get(c echo.Context) error {
 	// Opening a chat is how a run's notifications are read.
 	h.svc.MarkChatNotificationsRead(c.Request().Context(), user, id)
 	out := schema.ChatsConversationDetail{ChatsConversation: conv, Pending: make([]schema.ChatsPending, 0, len(pend))}
+	if w, werr := h.svc.AgentWait(c.Request().Context(), user, id); werr == nil {
+		out.Waiting = waitOut(w)
+	}
 	for _, p := range pend {
 		out.Pending = append(out.Pending, pendingOf(p))
 	}
@@ -451,7 +469,9 @@ func (h *Handlers) Messages(c echo.Context) error {
 		return failFor(c, err)
 	}
 	entries = h.svc.ResolveAttachments(c.Request().Context(), userID(c), c.Param("id"), entries)
-	return c.JSON(http.StatusOK, messageList(h.svc.Principal(userID(c)), entries))
+	out := messageList(h.svc.Principal(userID(c)), entries)
+	h.addonActionStates(c.Request().Context(), entries, out)
+	return c.JSON(http.StatusOK, out)
 }
 
 // attachmentsOf maps the files of a message to the API's shape.
@@ -524,6 +544,12 @@ func messageList(principal string, entries []session.Entry) schema.ChatsMessageL
 		}
 		if e.Role == session.RoleHostNote {
 			m.HostNote = &schema.ChatsHostNote{Code: e.Note}
+		}
+		if e.Role == session.RoleAddon && e.Addon != nil {
+			m.Addon = &schema.ChatsAddonMessage{ID: e.Addon.ID}
+			for _, a := range e.Addon.Actions {
+				m.Addon.Actions = append(m.Addon.Actions, schema.ChatsAddonButton{Token: a.Token, Label: a.Label})
+			}
 		}
 		if e.Role == session.RoleFailure {
 			f := session.ParseFailure(e)
@@ -614,7 +640,7 @@ func (h *Handlers) Send(c echo.Context) error {
 	if err != nil {
 		return failFor(c, err)
 	}
-	return c.JSON(http.StatusOK, schema.ChatsSendResponse{Started: res.Started, PendingID: res.PendingID})
+	return c.JSON(http.StatusOK, schema.ChatsSendResponse{Started: res.Started, PendingID: res.PendingID, Waiting: res.Waiting})
 }
 
 // EditPending changes a waiting message.
@@ -651,6 +677,30 @@ func (h *Handlers) CancelPending(c echo.Context) error {
 		return failFor(c, err)
 	}
 	return c.JSON(http.StatusOK, map[string]bool{"cancelled": true})
+}
+
+// waitOut writes the place of a chat in the line of its agent for the API.
+func waitOut(w *studiosvc.WaitView) *schema.ChatsAgentWait {
+	if w == nil {
+		return nil
+	}
+	return &schema.ChatsAgentWait{AgentID: w.Agent, AgentName: w.AgentName, Place: w.Place, Since: w.Since.UTC(), Going: w.Going, Limit: w.Limit,
+		Scope: w.Scope, TimedOut: w.TimedOut, TimeoutSeconds: int(w.Timeout / time.Second)}
+}
+
+// StopWaiting takes a chat out of the line of its agent.
+// @Summary Stop waiting for a free run of the agent.
+// @Description When the chat's agent runs as many runs at once as it may, a message waits in line (waiting in GET /api/chats/{id}). This takes the chat out of the line. Its messages stay as waiting messages, as after a stop; POST /api/chats/{id}/send-now puts them in line again. Nothing happens for a chat that is not in line.
+// @Tags chats
+// @Param id path string true "conversation id"
+// @Success 200 {object} map[string]bool "stopped"
+// @Failure 404 {object} schema.ErrorResponse "No such conversation, or it is another user's"
+// @Router /api/chats/{id}/stop-waiting [post]
+func (h *Handlers) StopWaiting(c echo.Context) error {
+	if err := h.svc.StopWaiting(c.Request().Context(), userID(c), c.Param("id")); err != nil {
+		return failFor(c, err)
+	}
+	return c.JSON(http.StatusOK, map[string]bool{"stopped": true})
 }
 
 // SendNow starts a turn from the waiting messages.
@@ -713,13 +763,13 @@ func (h *Handlers) Events(c echo.Context) error {
 }
 
 func eventJSON(ev session.Event) schema.ChatsEvent {
-	out := schema.ChatsEvent{RunID: ev.RunID, CallID: ev.CallID, Node: ev.Node, Success: ev.Success,
+	out := schema.ChatsEvent{RunID: ev.RunID, CallID: ev.CallID, Node: ev.Node, NodeName: ev.NodeName, Success: ev.Success,
 		Kind: string(ev.Kind), Turn: ev.Turn, Text: ev.Text, IDs: ev.IDs, Before: ev.Before, After: ev.After, Steps: ev.Steps,
 		Code: ev.Code, Model: ev.Model, Retry: ev.Retry, Detail: ev.Detail, Backend: ev.Backend}
 	if u := ev.Usage; u != nil {
 		out.Usage = &schema.ChatsUsage{
 			Used: u.Used, Limit: u.Limit, Completion: u.Completion, TokensPerSecond: u.TokensPerSecond,
-			Model: u.Model, Node: u.Node, PromptMs: u.PromptMillis,
+			Model: u.Model, Node: u.Node, NodeName: u.NodeName, PromptMs: u.PromptMillis,
 		}
 	}
 	if ev.Tool != nil {

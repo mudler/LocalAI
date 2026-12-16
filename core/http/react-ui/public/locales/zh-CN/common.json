@@ -1,8 +1,8 @@
 {
   "unsaved": {
-    "title": "Discard unsaved changes?",
-    "message": "You have unsaved changes that will be lost if you leave this page.",
-    "leave": "Leave"
+    "title": "放弃未保存的更改？",
+    "message": "你有未保存的更改，离开此页面将丢失这些更改。",
+    "leave": "离开"
   },
   "actions": {
     "save": "保存",
@@ -91,7 +91,8 @@
     "type": "类型",
     "value": "值",
     "search": "搜索...",
-    "selectPlaceholder": "选择一个选项..."
+    "selectPlaceholder": "选择一个选项...",
+    "noMatch": "无匹配项"
   },
   "time": {
     "now": "刚才",
@@ -139,7 +140,7 @@
     "intro": "你添加的人会在自己的列表中看到它。",
     "disabled": {
       "title": "无法共享",
-      "text": "此 LocalAI 只供一位本地所有者使用，因此没有其他账户可以共享。"
+      "text": "此 {{appName}} 只供一位本地所有者使用，因此没有其他账户可以共享。"
     },
     "add": "添加人员",
     "search": "按名称查找人员",
@@ -153,7 +154,7 @@
     "granted": "{{name}} 现在可以访问。",
     "changed": "{{name}} 现在是 {{role}}。",
     "everyone": "所有人",
-    "everyoneHelp": "此 LocalAI 上的每个账户，包括新账户。",
+    "everyoneHelp": "此 {{appName}} 上的每个账户，包括新账户。",
     "everyoneAdd": "与所有人共享",
     "people": "有访问权限的人员",
     "loading": "正在加载访问权限",
@@ -212,6 +213,11 @@
     "loading": "正在加载",
     "empty": "暂无可选项",
     "noMatch": "没有匹配项",
-    "clear": "清除"
+    "clear": "清除",
+    "removeNamed": "移除 {{name}}",
+    "notInstalled": "未安装"
+  },
+  "galleryWarnings": {
+    "unreadable": "无法读取：{{source}}"
   }
 }

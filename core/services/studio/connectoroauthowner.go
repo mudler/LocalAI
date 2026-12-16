@@ -146,6 +146,10 @@ func invalidReason(err error) string {
 // oauthFailure is oauthRefusal as an error: gateway.ErrUnavailable for an
 // outage, whose cause is never returned.
 func oauthFailure(err error) error {
+	// An add-on the person may not use answers as an unknown one.
+	if errors.Is(err, connectors.ErrForbidden) {
+		return gateway.ErrForbidden
+	}
 	if oe, ok := oauthRefusal(err); ok {
 		return oe
 	}

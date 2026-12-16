@@ -48,6 +48,7 @@ var clientCoveredFeatures = []string{
 // backlog: a tool is wanted but does not exist. Any other reason is a
 // decision. A route listed here must not be wrapped by a tool too.
 var clientToolExemptions = map[string]string{
+	"POST /api/chats/:id/addon-actions":   "a person's answer to an add-on's question; the route takes only their own browser session, so no model can answer for them",
 	"POST /api/chats/files/extract":       "a person's action on the Files page for large archives; the model unpacks small ones in its sandbox, and a tool would cost tokens on every turn",
 	"POST /chat/completions":              "chat is the chat itself: the agent already runs on it, a tool would only recurse",
 	"POST /v1/completions":                "chat is the chat itself: the agent already runs on it, a tool would only recurse",
@@ -66,6 +67,8 @@ var clientToolExemptions = map[string]string{
 	"POST /images/generations":            "no-prefix alias of the covered route POST /v1/images/generations: same handler",
 	"POST /images/inpainting":             "no-prefix alias of the covered route POST /v1/images/inpainting: same handler",
 	"POST /images/upscale":                "no-prefix alias of the covered route POST /v1/images/upscale: same handler",
+	"POST /v1/images/edits":               "not built yet: the generate_image client tool has no image-edit action",
+	"POST /images/edits":                  "no-prefix alias of POST /v1/images/edits: same handler",
 	"POST /audio/transcriptions":          "no-prefix alias of the covered route POST /v1/audio/transcriptions: same handler",
 	"POST /v1/audio/diarization":          "not built yet: speaker diarization has no tool",
 	"POST /audio/diarization":             "not built yet: speaker diarization has no tool",

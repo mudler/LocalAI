@@ -120,7 +120,11 @@ func (b *Broker) reconcileFor(ctx context.Context, actor contract.Actor, id stri
 	if err = p.current(ctx, actor); err != nil {
 		return Proposal{}, err
 	}
-	if _, err = b.own(actor, id); err != nil {
+	own, err := b.own(actor, id)
+	if err != nil {
+		return Proposal{}, err
+	}
+	if err = p.allowed(ctx, actor, own.AddonID); err != nil {
 		return Proposal{}, err
 	}
 	if _, err = b.Reconcile(ctx, id); err != nil {
@@ -375,6 +379,11 @@ func (b *Broker) Unresolved(ctx context.Context, actor contract.Actor, resourceI
 	if !ok || resourceID == "" {
 		return nil, ErrForbidden
 	}
+	if rec.AddonID != "" {
+		if err = p.allowed(ctx, actor, rec.AddonID); err != nil {
+			return nil, err
+		}
+	}
 	if err = p.check(actor, ResourceKey{AddonID: rec.AddonID, ResourceID: resourceID}, ActionResolve); err != nil {
 		return nil, err
 	}
@@ -411,6 +420,10 @@ func (b *Broker) Unresolved(ctx context.Context, actor contract.Actor, resourceI
 func (b *Broker) resolveCreate(ctx context.Context, p *Policy, actor contract.Actor, r proposalRecord, digest, reason string) (Proposal, error) {
 	if r.Actor.UserID != actor.UserID || r.Actor.Mode != actor.Mode {
 		return Proposal{}, ErrForbidden
+	}
+	// No admission follows, and the lookups below reach the add-on.
+	if err := p.allowed(ctx, actor, r.AddonID); err != nil {
+		return Proposal{}, err
 	}
 	key := ResourceKey{AddonID: r.AddonID, ResourceID: r.ResourceID}
 	var out Proposal

@@ -30,21 +30,28 @@ const (
 	ToolPreviewEngineCommand      = "preview_engine_command"
 	ToolGetBranding               = "get_branding"
 	ToolGetUsageStats             = "get_usage_stats"
+	ToolGetWorkerHistory          = "get_worker_history"
 	ToolGetPIIEvents              = "get_pii_events"
 	ToolGetMiddlewareStatus       = "get_middleware_status"
 	ToolGetRouterDecisions        = "get_router_decisions"
 	ToolGetRouterCorpusStats      = "get_router_corpus_stats"
 	ToolListSharedFolders         = "list_shared_folders"
 	ToolListSharedFolderEvents    = "list_shared_folder_events"
+	ToolListUserAddons            = "list_user_addons"
 	ToolListChatTools             = "list_chat_tools"
 	ToolListHostExecEvents        = "list_host_exec_events"
 	ToolGetChatEgress             = "get_chat_egress"
 	ToolListEgressEvents          = "list_egress_events"
 	ToolGetPromptCache            = "get_prompt_cache"
+	ToolStorageStatus             = "storage_status"
 
 	// Mutating tools — guarded by Options.DisableMutating and the
 	// LLM-side safety prompt (see prompts/10_safety.md).
 	ToolInstallModel             = "install_model"
+	ToolReclaimStorage           = "reclaim_storage"
+	ToolNodeStorageStatus        = "node_storage_status"
+	ToolSetNodeStorageLimits     = "set_node_storage_limits"
+	ToolReclaimNodeStorage       = "reclaim_node_storage"
 	ToolImportModelURI           = "import_model_uri"
 	ToolDeleteModel              = "delete_model"
 	ToolEditModelConfig          = "edit_model_config"
@@ -69,6 +76,7 @@ const (
 	ToolRestoreSharedFolder      = "restore_shared_folder"
 	ToolSetSharedFolderMember    = "set_shared_folder_member"
 	ToolRemoveSharedFolderMember = "remove_shared_folder_member"
+	ToolSetUserAddons            = "set_user_addons"
 	ToolSetNodeVRAMBudget        = "set_node_vram_budget"
 	ToolClearPromptCache         = "clear_prompt_cache"
 	// ToolSetNodeLimits sets or clears the per-node overrides of the memory
@@ -168,12 +176,16 @@ var mutatingToolNames = []string{
 	ToolSeedRouterCorpus,
 	ToolClearRouterCorpus,
 	ToolClearPromptCache,
+	ToolReclaimStorage,
+	ToolSetNodeStorageLimits,
+	ToolReclaimNodeStorage,
 	ToolCreateSharedFolder,
 	ToolRenameSharedFolder,
 	ToolDeleteSharedFolder,
 	ToolRestoreSharedFolder,
 	ToolSetSharedFolderMember,
 	ToolRemoveSharedFolderMember,
+	ToolSetUserAddons,
 	ToolSetNodeVRAMBudget,
 	ToolSetNodeLimits,
 	ToolSetModelMemoryPolicy,

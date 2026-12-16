@@ -17,6 +17,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/messaging"
 	"github.com/mudler/LocalAI/pkg/model"
 	"github.com/mudler/LocalAI/pkg/modelartifacts"
+	"github.com/mudler/LocalAI/pkg/modelscan"
 	"github.com/mudler/LocalAI/pkg/safefile"
 	"github.com/mudler/LocalAI/pkg/system"
 	"github.com/mudler/LocalAI/pkg/utils"
@@ -110,9 +111,18 @@ func (g *GalleryService) modelHandlerLocked(op *ManagementOp[gallery.GalleryMode
 		operationCtx = context.Background()
 	}
 	operationCtx = modelartifacts.WithProgressSink(operationCtx, coalescer.Sink)
+	// A GGUF scan finding is warn-only for the install; it also lands on the
+	// operation so the web UI shows it next to the outcome.
+	operationCtx = modelscan.WithWarningSink(operationCtx, func(line string) { g.AddWarning(op.ID, line) })
+	var knownFiles []gallery.File
+	if op.GalleryElement != nil {
+		knownFiles = op.GalleryElement.Files
+	}
+	positions := newFilePositions(knownFiles)
 	legacyCoalescer := newLegacyProgressCoalescer(250*time.Millisecond, func(update legacyProgressUpdate) {
 		percentage := bridge.ClampLegacy(update.percentage)
 		status := &OpStatus{Message: fmt.Sprintf(processingMessage, update.fileName, update.total, update.current), FileName: update.fileName, Progress: percentage, TotalFileSize: update.total, DownloadedFileSize: update.current, Cancellable: true}
+		status.FileIndex, status.FileCount = positions.of(update.fileName)
 		if currentBytes, ok := parseDisplayedBytes(update.current); ok {
 			if totalBytes, totalOK := parseDisplayedBytes(update.total); totalOK {
 				status.CurrentBytes = currentBytes
@@ -160,6 +170,10 @@ func (g *GalleryService) modelHandlerLocked(op *ManagementOp[gallery.GalleryMode
 		if op.ModelLock == nil {
 			op.ModelLock = g.getModelLock()
 		}
+		if op.SpaceReserver == nil {
+			op.SpaceReserver = g.getSpaceReserver()
+			op.SpaceReserverGate = g.getSpaceReserverGate()
+		}
 		err = g.modelManager.InstallModel(operationCtx, op, progressCallback)
 	}
 	if err != nil {
@@ -201,7 +215,11 @@ func (g *GalleryService) modelHandlerLocked(op *ManagementOp[gallery.GalleryMode
 	if err != nil {
 		return err
 	}
-	cl.ReplaceModelConfigs(config.MergeDirectorySnapshot(cl.GetAllModelsConfigs(), authoritative.GetAllModelsConfigs(), systemState.Model.ModelsPath))
+	merged := config.MergeDirectorySnapshot(cl.GetAllModelsConfigs(), authoritative.GetAllModelsConfigs(), systemState.Model.ModelsPath)
+	if op.Delete {
+		merged = preserveUnchangedConfigs(priorConfigs, merged)
+	}
+	cl.ReplaceModelConfigs(merged)
 
 	// Lifecycle publication is the irreversible boundary. File mutation,
 	// authoritative parsing and loader replacement have all completed, so no
@@ -240,11 +258,16 @@ func (g *GalleryService) modelHandlerLocked(op *ManagementOp[gallery.GalleryMode
 		ConfigRevision: configRevision,
 	})
 
-	// The configuration change is committed and announced, so a preload
-	// failure no longer rolls it back: it is reported on the operation as an
-	// error, and the model stays listed on every replica, as it does on this one.
-	if err := cl.PreloadWithContext(operationCtx, systemState.Model.ModelsPath); err != nil {
-		return fmt.Errorf("model configuration applied, but preloading model files failed: %w", err)
+	// Deleting a model introduces no new files or configs to acquire, so skip
+	// preloading unrelated remaining models (which would otherwise re-verify
+	// SHA-256 checksums and remote artifacts across the entire models directory).
+	if !op.Delete {
+		// The configuration change is committed and announced, so a preload
+		// failure no longer rolls it back: it is reported on the operation as an
+		// error, and the model stays listed on every replica, as it does on this one.
+		if err := cl.PreloadWithContext(operationCtx, systemState.Model.ModelsPath); err != nil {
+			return fmt.Errorf("model configuration applied, but preloading model files failed: %w", err)
+		}
 	}
 
 	legacyCoalescer.Close()
@@ -258,6 +281,34 @@ func (g *GalleryService) modelHandlerLocked(op *ManagementOp[gallery.GalleryMode
 			Cancellable:        false})
 
 	return incompleteDelete
+}
+
+// preserveUnchangedConfigs keeps the in-memory ModelConfig for any model whose
+// persisted revision matches the disk snapshot, so skipping PreloadWithContext
+// on delete does not discard resolved fields (such as preloaded URL filenames)
+// on unrelated, unchanged models.
+func preserveUnchangedConfigs(prior, snapshot []config.ModelConfig) []config.ModelConfig {
+	if len(prior) == 0 {
+		return snapshot
+	}
+	byName := make(map[string]config.ModelConfig, len(prior))
+	for _, cfg := range prior {
+		if cfg.PersistedConfigRevision() != "" {
+			byName[cfg.Name] = cfg
+		}
+	}
+	if len(byName) == 0 {
+		return snapshot
+	}
+	out := make([]config.ModelConfig, len(snapshot))
+	for i, cfg := range snapshot {
+		if prev, ok := byName[cfg.Name]; ok && prev.PersistedConfigRevision() == cfg.PersistedConfigRevision() {
+			out[i] = prev
+		} else {
+			out[i] = cfg
+		}
+	}
+	return out
 }
 
 // modelUpgradeHandler runs a model upgrade operation through the

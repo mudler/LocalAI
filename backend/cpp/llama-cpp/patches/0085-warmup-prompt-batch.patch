@@ -1,0 +1,43 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+LocalAI: warm up with a batch of prompt size too.
+
+The warmup of common_init_from_params decodes two tokens (BOS and EOS). The
+first prompt of a prompt's size still paid a one-time cost: on a DGX Spark
+(GB10) with a 35B MoE model, the first 128-token prompt took 528 ms and the
+same prompt again 163 ms. A warmup batch of 3 or 16 tokens did not change
+that, 33 tokens or more did. After the two tokens, decode one batch of up to
+128 tokens and clear the memory as before.
+
+The existing warmup switch (--no-warmup, model option warmup:false) turns it
+off with the rest of the warmup. It is skipped for encoder-decoder models, on
+CPU only, and with a MoE cache or streamed weights.
+
+diff --git a/common/common.cpp b/common/common.cpp
+index 40469397e..2f17bc48d 100644
+--- a/common/common.cpp
++++ b/common/common.cpp
+@@ -1556,6 +1556,23 @@ common_init_result_ptr common_init_from_params(common_params & params, bool mode
+             common_batch_set_zero_state(batch, model, zeros);
+             llama_process(lctx, LLAMA_PROCESS_TYPE_DECODE, batch.get());
+         }
++        // LocalAI: the run above is too small to reach what a prompt batch uses,
++        // so the first prompt would pay for its one-time setup (patches/0085).
++        // Not with an encoder, a MoE cache or streamed weights (it would read and
++        // upload experts), nor on the CPU alone, where the batch itself is slow.
++        if (llama_model_has_decoder(model) && !llama_model_has_encoder(model) &&
++                llama_supports_gpu_offload() && params.n_gpu_layers != 0 &&
++                params.moe_cache_size == 0 && params.moe_cache_host_size == 0 &&
++                params.localai_fit.moe_cache_mib == 0 && !params.localai_fit.streaming) {
++            const uint32_t n = std::min({ 128u, llama_n_batch(lctx), llama_n_ubatch(lctx), llama_n_ctx_seq(lctx) });
++            // the memory still holds the tokens of the run above
++            llama_memory_clear(llama_get_memory(lctx), false);
++            const std::vector<llama_token> prompt(n, tmp[0]);
++            common_batch batch = common_batch_get_one(lctx, prompt);
++            std::vector<float> zeros;
++            common_batch_set_zero_state(batch, model, zeros);
++            llama_process(lctx, LLAMA_PROCESS_TYPE_DECODE, batch.get());
++        }
+         llama_memory_clear(llama_get_memory(lctx), true);
+         llama_synchronize(lctx);
+         llama_perf_context_reset(lctx);

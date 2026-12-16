@@ -202,11 +202,7 @@ func newStudioServerWith(f *files.Service, mod func(*studio.Deps)) *studioServer
 		}
 		return nil
 	})
-	ropts := []studioendpoint.HandlerOption{studioendpoint.WithUserLookup(func(_ context.Context, id string) (bool, error) {
-		var n int64
-		err := db.Model(&auth.User{}).Where("id = ?", id).Count(&n).Error
-		return n > 0, err
-	})}
+	ropts := []studioendpoint.HandlerOption{studioendpoint.WithUserLookup(routes.StudioUserLookup(db))}
 	if studioRouteOptions != nil {
 		ropts = append(ropts, studioRouteOptions(s)...)
 	}
@@ -280,6 +276,7 @@ var _ = Describe("Chats endpoints", func() {
 		Entry("edit pending", http.MethodPatch, "/api/chats/c1/pending/p1"),
 		Entry("cancel pending", http.MethodDelete, "/api/chats/c1/pending/p1"),
 		Entry("send now", http.MethodPost, "/api/chats/c1/send-now"),
+		Entry("stop waiting", http.MethodPost, "/api/chats/c1/stop-waiting"),
 		Entry("stop", http.MethodPost, "/api/chats/c1/stop"),
 		Entry("events", http.MethodGet, "/api/chats/c1/events"),
 		Entry("get goal", http.MethodGet, "/api/chats/c1/goal"),
@@ -346,6 +343,7 @@ var _ = Describe("Chats endpoints", func() {
 			{http.MethodPatch, "/api/chats/" + id + "/pending/p1"},
 			{http.MethodDelete, "/api/chats/" + id + "/pending/p1"},
 			{http.MethodPost, "/api/chats/" + id + "/send-now"},
+			{http.MethodPost, "/api/chats/" + id + "/stop-waiting"},
 			{http.MethodPost, "/api/chats/" + id + "/stop"},
 			{http.MethodGet, "/api/chats/" + id + "/events"},
 		} {

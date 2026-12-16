@@ -1,4 +1,16 @@
 {
+  "lan": {
+    "found": "Se encontró la instancia {{name}} de {{appName}}. ¿Vincularla?",
+    "local": "Esta instancia se llama {{name}}",
+    "prompts": "Mostrar solicitudes de vinculación en este navegador",
+    "compare": "Compara las cuatro palabras en ambas pantallas. Acepta en ambas solo si coinciden en el mismo orden.",
+    "reject": "Rechazar",
+    "approve": "Coinciden, vincular",
+    "wait": "Esperando a la otra instancia",
+    "review": "Revisar",
+    "ended": "La sesión terminó. Consulta las instancias vinculadas en Dispositivos.",
+    "failed": "No se pudo actualizar la vinculación LAN. Vuelve a intentarlo."
+  },
   "title": "Ajustes de P2P",
   "lede": {
     "off": "P2P está desactivado. Elige un modo para usar otras instancias o para compartir esta.",

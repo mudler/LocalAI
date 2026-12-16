@@ -85,6 +85,8 @@ func bodyLimitSkipper(cfg *config.ApplicationConfig) func(echo.Context) bool {
 		switch {
 		case r.Method == http.MethodPut && c.Path() == "/api/chats/files/content":
 			return true
+		case r.Method == http.MethodPost && (c.Path() == "/api/addons/recovery/portable/restore" || c.Path() == "/api/addons/recovery/portable/preview"):
+			return true
 		case r.Method == http.MethodPost && c.Path() == "/api/addons/files":
 			// An add-on zip streams to the owner in chunks, which enforces
 			// the add-on size limit while it receives.
@@ -269,6 +271,8 @@ func setModelLoadingRetryAfter(loadErr *nodes.ModelLoadingError, c echo.Context)
 // @tag.description Peer-to-peer networking nodes and tokens
 // @tag.name rerank
 // @tag.description Document reranking
+// @tag.name storage
+// @tag.description Storage reclaim: disk use per category and the plan or run that deletes the least recently used items
 // @tag.name instructions
 // @tag.description API instruction discovery — browse instruction areas and get endpoint guides
 
@@ -283,6 +287,7 @@ func API(application *application.Application) (*echo.Echo, error) {
 		return nil, fmt.Errorf("invalid --trusted-proxies: %w", err)
 	}
 	e.IPExtractor = clientAddrs.Extractor()
+	e.SchemeExtractor = clientAddrs.SchemeExtractor()
 
 	// Set body limit
 	e.Use(middleware.BodyLimitWithConfig(middleware.BodyLimitConfig{
@@ -402,6 +407,13 @@ func API(application *application.Application) (*echo.Echo, error) {
 
 	// Custom logger middleware using xlog
 	e.Use(accessLog(application.ApplicationConfig().LogClient, clientAddrs))
+
+	// Trace export. Registered before Recover so a panicking handler unwinds
+	// through this middleware and still ends its span with an error status;
+	// registered after the access logger so the span covers the whole request
+	// including auth and routing. No-op unless OTEL_TRACES_EXPORTER asks for
+	// OTLP.
+	e.Use(httpMiddleware.OTelTracing())
 
 	// Recover middleware
 	if !application.ApplicationConfig().Debug {
@@ -584,6 +596,9 @@ func API(application *application.Application) (*echo.Echo, error) {
 		if err := routes.RegisterAddonUserSettingsRoutesFor(e, application, gate); err != nil {
 			return nil, fmt.Errorf("register the add-on user settings routes: %w", err)
 		}
+		if err := routes.RegisterAddonDelegationRoutesFor(e, application, gate); err != nil {
+			return nil, fmt.Errorf("register the add-on delegation routes: %w", err)
+		}
 	} else {
 		routes.RegisterAddonsUnavailable(e, "/api/addons")
 		// Sharing lives in the add-on owner's policy store, so it is off too.
@@ -669,6 +684,7 @@ func API(application *application.Application) (*echo.Echo, error) {
 		if err := application.RegisterAddonWorkspace(application.StudioFiles()); err != nil {
 			return nil, err
 		}
+		application.SetAddonRecommendations(localai.AddonRecommendations(localai.NewRecommendedModelsService(application.ApplicationConfig(), nil)))
 		if err := application.RegisterAddonEgress(); err != nil {
 			return nil, err
 		}
@@ -687,6 +703,11 @@ func API(application *application.Application) (*echo.Echo, error) {
 		if err := application.RegisterAddonConnector(); err != nil {
 			return nil, err
 		}
+		if err := application.RegisterAddonDelegated(); err != nil {
+			return nil, err
+		}
+		// The notification center and the connectors exist by now.
+		application.StartAddonReminders()
 	} else {
 		routes.RegisterAddonsUnavailable(e, "/api/fine-tuning")
 		routes.RegisterAddonsUnavailable(e, "/api/quantization")
@@ -714,6 +735,9 @@ func API(application *application.Application) (*echo.Echo, error) {
 		registerOpts = append(registerOpts, localai.WithWorkerPeers(application))
 		// Backend nodes learn the model-split workers attached to them.
 		registerOpts = append(registerOpts, localai.WithSplitNodes(application))
+		// The storage reclaim of a worker asks about its staged models.
+		registerOpts = append(registerOpts, localai.WithStagedModels(application))
+		registerOpts = append(registerOpts, localai.WithNodeStorage(application.NodeStorage()))
 		// The node list shows the route state the health monitor judges by.
 		if d.Health != nil {
 			registerOpts = append(registerOpts, localai.WithRouteStates(d.Health.RouteJudge()))

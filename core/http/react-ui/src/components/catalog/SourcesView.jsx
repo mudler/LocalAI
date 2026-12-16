@@ -163,22 +163,22 @@ export default function SourcesView({ adapter, describeError, onChanged, kind: f
                 <div className="cat-source__body">
                   <h3 className="cat-source__title">{source.name} <span className="dk-mono cat-source__id">{source.id}</span></h3>
                   <p className="cat-source__url dk-mono">{source.url}</p>
-                  <div className="ad-facts">
-                    <span className="ad-fact" data-testid="source-kind" data-kind={sk}>{t(`libraries.kind.${sk}`)}</span>
-                    {source.default && <span className="ad-fact" data-testid="source-default">{t('libraries.default')}</span>}
-                    <span className="ad-fact" data-testid="source-state" data-tone={st === 'enabled' ? 'ok' : undefined}>{t(`libraries.state.${st}`)}</span>
-                    {source.format === 'gallery' && <span className="ad-fact">{t('libraries.gallery')}</span>}
-                    {source.policy?.requireSignature && <span className="ad-fact" data-tone="ok"><Icon name="shield" aria-hidden="true" />{t('trust.signatureRequired')}</span>}
-                    {source.authReference && <span className="ad-fact"><Icon name="key" aria-hidden="true" />{t('libraries.reference', { name: source.authReference })}</span>}
-                    {source.refresh?.failed && <span className="ad-fact" data-tone="error">{t('libraries.refreshFailed')}</span>}
-                    {!source.refresh && canRefresh(source) && <span className="ad-fact">{t('libraries.notRefreshed')}</span>}
+                  <div className="ao-facts">
+                    <span className="ao-fact" data-testid="source-kind" data-kind={sk}>{t(`libraries.kind.${sk}`)}</span>
+                    {source.default && <span className="ao-fact" data-testid="source-default">{t('libraries.default')}</span>}
+                    <span className="ao-fact" data-testid="source-state" data-tone={st === 'enabled' ? 'ok' : undefined}>{t(`libraries.state.${st}`)}</span>
+                    {source.format === 'gallery' && <span className="ao-fact">{t('libraries.gallery')}</span>}
+                    {source.policy?.requireSignature && <span className="ao-fact" data-tone="ok"><Icon name="shield" aria-hidden="true" />{t('trust.signatureRequired')}</span>}
+                    {source.authReference && <span className="ao-fact"><Icon name="key" aria-hidden="true" />{t('libraries.reference', { name: source.authReference })}</span>}
+                    {source.refresh?.failed && <span className="ao-fact" data-tone="error">{t('libraries.refreshFailed')}</span>}
+                    {!source.refresh && canRefresh(source) && <span className="ao-fact">{t('libraries.notRefreshed')}</span>}
                     {source.refresh?.skipped > 0 && !source.refresh.failed && (
-                      <span className="ad-fact" data-tone="warn" data-testid="skipped-kinds">{t('libraries.skipped', { count: source.refresh.skipped, kinds: (source.refresh.skippedKinds || []).join(', ') })}</span>
+                      <span className="ao-fact" data-tone="warn" data-testid="skipped-kinds">{t('libraries.skipped', { count: source.refresh.skipped, kinds: (source.refresh.skippedKinds || []).join(', ') })}</span>
                     )}
-                    {last && !source.refresh.failed && <span className="ad-fact">{t('libraries.lastRefresh', { when: last.toLocaleString(i18n.language), count: source.refresh.count })}</span>}
+                    {last && !source.refresh.failed && <span className="ao-fact">{t('libraries.lastRefresh', { when: last.toLocaleString(i18n.language), count: source.refresh.count })}</span>}
                     {source.refresh?.failed && (last
-                      ? <span className="ad-fact" data-testid="source-last-good">{t('libraries.lastGood', { when: last.toLocaleString(i18n.language) })}</span>
-                      : <span className="ad-fact" data-testid="source-last-good">{t('libraries.neverLoaded')}</span>)}
+                      ? <span className="ao-fact" data-testid="source-last-good">{t('libraries.lastGood', { when: last.toLocaleString(i18n.language) })}</span>
+                      : <span className="ao-fact" data-testid="source-last-good">{t('libraries.neverLoaded')}</span>)}
                   </div>
                   {source.refresh?.failed && source.refresh.error && (
                     <p className="cat-source__conflict cat-source__conflict--error" role="note" data-testid="source-error"><Icon name="alert-circle" aria-hidden="true" /> {source.refresh.error}</p>

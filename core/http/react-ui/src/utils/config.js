@@ -6,6 +6,7 @@ export const API_CONFIG = {
     cancelOperation: (jobID) => `/api/operations/${jobID}/cancel`,
     pauseOperation: (jobID) => `/api/operations/${jobID}/pause`,
     dismissOperation: (jobID) => `/api/operations/${jobID}/dismiss`,
+    retryOperation: (jobID) => `/api/operations/${jobID}/retry`,
 
     // Models gallery
     models: '/api/models',
@@ -21,6 +22,7 @@ export const API_CONFIG = {
     // Model updates: the read model, a check, the upgrade and its actions.
     modelUpdates: '/api/models/updates',
     modelUpdatesCheck: '/api/models/updates/check',
+    modelUpdatesDismiss: '/api/models/updates/dismiss',
     modelUpgrade: (name) => `/api/models/upgrade/${encodeURIComponent(name)}`,
     modelUpgradeRetry: (name) => `/api/models/${encodeURIComponent(name)}/upgrade/retry`,
     modelRemoveOld: (name) => `/api/models/${encodeURIComponent(name)}/remove-old`,
@@ -57,6 +59,8 @@ export const API_CONFIG = {
 
     // Settings
     settings: '/api/settings',
+    storage: '/api/storage',
+    storageReclaim: '/api/storage/reclaim',
 
     // Disk prompt cache
     promptCache: '/api/prompt-cache',
@@ -78,6 +82,8 @@ export const API_CONFIG = {
     clearBackendLogs: (modelId) => `/api/backend-logs/${encodeURIComponent(modelId)}/clear`,
 
     // P2P layer (p2pnet): status, invites, devices, relays, identity
+    p2pLan: '/api/p2p/lan',
+    p2pLanDecision: '/api/p2p/lan/decision',
     p2pStatus: '/api/p2p/status',
     p2pInvites: '/api/p2p/invites',
     p2pInvite: (id) => `/api/p2p/invites/${encodeURIComponent(id)}`,
@@ -112,6 +118,7 @@ export const API_CONFIG = {
     chatMessages: (id) => `/api/chats/${encodeURIComponent(id)}/messages`,
     chatPending: (id, pid) => `/api/chats/${encodeURIComponent(id)}/pending/${encodeURIComponent(pid)}`,
     chatSendNow: (id) => `/api/chats/${encodeURIComponent(id)}/send-now`,
+    chatStopWaiting: (id) => `/api/chats/${encodeURIComponent(id)}/stop-waiting`,
     chatStop: (id) => `/api/chats/${encodeURIComponent(id)}/stop`,
     chatGoal: (id) => `/api/chats/${encodeURIComponent(id)}/goal`,
     chatGoalResume: (id) => `/api/chats/${encodeURIComponent(id)}/goal/resume`,
@@ -232,7 +239,11 @@ export const API_CONFIG = {
     nodeLabelKey: (id, key) => `/api/nodes/${id}/labels/${key}`,
     nodeMaxReplicasPerModel: (id) => `/api/nodes/${id}/max-replicas-per-model`,
     nodeVramBudget: (id) => `/api/nodes/${id}/vram-budget`,
+    nodeWeight: (id) => `/api/nodes/${id}/weight`,
     nodeLimits: (id) => `/api/nodes/${id}/limits`,
+    nodeReclaim: (id) => `/api/nodes/${id}/reclaim`,
+    nodeReclaimSettings: (id) => `/api/nodes/${id}/reclaim/settings`,
+    nodeReclaimRun: (id) => `/api/nodes/${id}/reclaim/run`,
     nodeSplitServer: (id) => `/api/nodes/${id}/split-server`,
     clusterSettings: '/api/cluster/settings',
     clusterJoinTokens: '/api/cluster/join-tokens',

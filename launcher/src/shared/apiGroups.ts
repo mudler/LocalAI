@@ -30,7 +30,7 @@ export const LOCAL_REQUIRED_METHODS = [
 export const LOCAL_OPTIONAL_METHODS = [
   'backToLocal', 'backToStable', 'setKeepLocalRunning', 'getInstallDetails', 'relaunch', 'findFreePort',
   'showPortProcess', 'pickFolder', 'getHardwareSummary', 'getNetwork', 'getNetworkPlan', 'setNetworkExposed',
-  'regenerateApiKey', 'dismissKeyNotice', 'revealApiKey', 'copyApiKey', 'getEnvVars', 'setEnvVar',
+  'getServerSettings', 'saveServerSettings', 'previewServerCommand', 'regenerateApiKey', 'dismissKeyNotice', 'revealApiKey', 'copyApiKey', 'getEnvVars', 'setEnvVar',
   'deleteEnvVar', 'getSecretStorageState', 'getRegistryCredentials', 'saveRegistryCredential',
   'removeRegistryCredential', 'testRegistryCredential',
 ] as const satisfies readonly (keyof LauncherApi)[]

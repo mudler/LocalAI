@@ -192,6 +192,8 @@
     "progressLabel": "Progress for {{name}}",
     "toNode": "to {{node}}",
     "timeLeft": "{{value}} left",
+    "fileOf": "File {{index}} of {{count}}: {{name}}",
+    "file": "File: {{name}}",
     "cancel": "Cancel",
     "cancelLabel": "Cancel {{name}}",
     "cancelling": "Cancelling unless you undo",

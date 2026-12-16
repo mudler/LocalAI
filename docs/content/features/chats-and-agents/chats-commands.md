@@ -215,9 +215,9 @@ administrator's extra registries (`chats_egress_extra_registries`) and
 always-allowed hosts (`chats_egress_allowed_hosts`), as written. A leading
 `*.` matches every descendant of a domain, and a bare `*` means every public
 destination on the allowed ports; both stay inside the limit and never reach
-private or metadata addresses. They are reachable whenever the network of the
-chat is on (Custom or All public sites), without a card; with the network off
-they wait until you turn it on. An administrator sees an **Edit domains** link
+private or metadata addresses. They are reachable without a card in every
+chat, also when the chat has no choice of its own (a new chat, an agent run); they stop only when you switch
+the network of the chat to Off or the limit is off. An administrator sees an **Edit domains** link
 that opens the network section of the Sandbox settings; anyone else is told
 that an administrator manages the list.
 
@@ -287,6 +287,10 @@ cannot be picked.
 The model has one tool for this in the **Run commands** group, `sandbox_profile`:
 the action `list` gives the profiles, their programs and whether you may use
 each one, and the action `use` switches. It follows the rules of the row.
+Profiles that an administrator added with their own images are listed after the
+shipped ones and follow the same rules (see [Custom profiles]({{% relref
+"/addons/catalogue/work/sandbox-settings#custom-profiles" %}})).
+
 A saved agent has a `sandbox_profile` field, for its unattended runs and as the
 starting profile of its chats.
 

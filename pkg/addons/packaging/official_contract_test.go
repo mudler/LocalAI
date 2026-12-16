@@ -27,6 +27,9 @@ var officialRequests = map[string]contract.HostOperations{
 	"office":       {Required: strings.Fields("workspace.export workspace.import")},
 	"sandbox":      {Required: strings.Fields("workspace.changes workspace.commit workspace.materialize"), Optional: strings.Fields("egress.audit egress.check workspace.admin")},
 	"web":          {Optional: []string{"workspace.admin"}},
+	// upload reads a file of the person; without the grant it refuses with a
+	// clear message and every other tool works as before.
+	"ssh": {Optional: []string{"workspace.export"}},
 	// The policy of the add-on can be changed by an administrator only; the host answers who is one.
 	"home-assistant": {Optional: []string{"workspace.admin"}},
 	// The per-device switches of the add-on can be changed by an administrator only.
@@ -42,6 +45,12 @@ var officialRequests = map[string]contract.HostOperations{
 	// The calendar reports its changes to the owner's watches; without the
 	// grant it works as before and reports nothing.
 	"calendar": {Optional: []string{"events.emit"}},
+	"contacts": {Optional: []string{"events.emit"}},
+	"tables":   {Optional: []string{"events.emit"}},
+	// The host polls their watched events under the same grant, so they ask
+	// for it although they call nothing.
+	"mail":  {Optional: []string{"events.emit"}},
+	"gmail": {Optional: []string{"events.emit"}},
 }
 
 // connectorRoot holds the file transfer code that the connector add-ons share. It
@@ -88,6 +97,10 @@ var _ = Describe("official typed package contracts", func() {
 					}
 					ast.Inspect(f, func(n ast.Node) bool {
 						if sel, ok := n.(*ast.SelectorExpr); ok {
+							// The emitter of the SDK calls events.emit.
+							if pkg, ok := sel.X.(*ast.Ident); ok && pkg.Name == "events" && sel.Sel.Name == "NewEmitter" {
+								used = append(used, contract.EventsEmitOp)
+							}
 							if pkg, ok := sel.X.(*ast.Ident); ok && pkg.Name == "contract" {
 								if value, ok := connectorConstants[sel.Sel.Name]; ok {
 									used = append(used, value)
@@ -107,6 +120,9 @@ var _ = Describe("official typed package contracts", func() {
 					})
 					return nil
 				})).To(Succeed())
+			}
+			if slices.ContainsFunc(m.Capabilities.Events, func(e contract.EventDeclaration) bool { return e.Detect == contract.DetectWatch }) {
+				used = append(used, contract.EventsEmitOp)
 			}
 			declared := append(slices.Clone(want.Required), want.Optional...)
 			slices.Sort(used)

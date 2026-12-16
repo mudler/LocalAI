@@ -199,6 +199,8 @@
       "basics": "Koneksi",
       "name": "Nama",
       "nameHelp": "Muncul di menu Alat pada chat.",
+      "agentsOnly": "Hanya untuk agen",
+      "agentsOnlyHelp": "Tidak ditawarkan di chat tanpa agen. Agen tersimpan yang menyebutnya tetap menggunakannya.",
       "url": "Alamat",
       "urlHelp": "Server di jaringan privat ditolak kecuali administrator mengizinkannya.",
       "command": "Perintah",
@@ -432,7 +434,7 @@
     },
     "consent": {
       "title": "Jalankan perintah ini di mesin ini?",
-      "body": "Perintah berjalan di mesin ini tanpa isolasi. Perintah dapat membaca berkas yang bisa dibaca LocalAI dan menjangkau internet serta jaringan Anda.",
+      "body": "Perintah berjalan di mesin ini tanpa isolasi. Perintah dapat membaca berkas yang bisa dibaca {{appName}} dan menjangkau internet serta jaringan Anda.",
       "once": "Jalankan sekali",
       "always": "Selalu di instans ini",
       "deny": "Jangan jalankan",
@@ -462,8 +464,8 @@
       "changes": "Perubahan yang disarankan",
       "memory": "Memori",
       "history": "Chat sebelumnya",
-      "localai_client": "Klien LocalAI",
-      "localai_admin": "Admin LocalAI"
+      "localai_client": "Klien {{appName}}",
+      "localai_admin": "Admin {{appName}}"
     },
     "builtinBy": "{{tools}} · bawaan",
     "onDemand": "Dimuat sesuai kebutuhan",
@@ -645,6 +647,8 @@
     "rules": "Aturan chat ini",
     "cards": "Permintaan chat ini",
     "ruleAllow": "Diizinkan untuk chat ini",
+    "removeSandboxLabel": "Hapus pemblokiran {{host}} untuk perintah yang dijalankan secara terisolasi",
+    "ruleSandboxDeny": "Diblokir untuk perintah yang dijalankan secara terisolasi dalam chat ini",
     "ruleDeny": "Ditolak untuk chat ini",
     "aboveLimit": "di atas batas, tidak berlaku",
     "remove": "Hapus",
@@ -681,9 +685,10 @@
       "rowOff": "Mati: administrator belum mengizinkan akses jaringan.",
       "runner": "add-on yang menjalankan perintah"
     },
-    "allowedHostsOff": "Berlaku saat jaringan aktif.",
+    "allowedHostsOff": "Host tersebut diizinkan tanpa bertanya, kecuali Anda mengatur jaringan ke Nonaktif untuk chat ini.",
     "allowedHostsNote": "Domain yang ditambahkan administrator Anda: {{count}}.",
     "customDomains": "Kustom menjangkau registri paket dan domain berikut, yang ditentukan administrator Anda:",
+    "denyDestination": "Blokir {{host}} dalam chat ini",
     "customEmpty": "Kustom hanya menjangkau registri paket. Administrator Anda belum menambahkan domain lain.",
     "customLabel": "Domain kustom",
     "customEdit": "Edit domain",
@@ -740,7 +745,8 @@
     "source": {
       "trigger": "Pemicu",
       "connector": "Konektor",
-      "system": "LocalAI"
+      "system": "LocalAI",
+      "addon": "Add-on: {{name}}"
     },
     "itemUnread": "{{title}}, belum dibaca",
     "arrived": "Notifikasi baru: {{title}}",
@@ -828,6 +834,9 @@
           "title": "Model {{name}}: versi lama dihapus",
           "body_one": "{{count}} berkas lama dihapus.",
           "body_other": "{{count}} berkas lama dihapus."
+        },
+        "evicted": {
+          "title": "{{names}} dilepas di {{node}} untuk memuat {{model}}"
         }
       },
       "run": {
@@ -881,6 +890,12 @@
         "dropped": "Pengingat untuk \"{{title}}\" dihapus bersama pantauannya.",
         "lastKnown": "Pengingat untuk \"{{title}}\" berikutnya dipasang: {{when}}. Ini waktu terakhir yang diketahui; perubahan item memasang yang berikutnya.",
         "seriesEnded": "Tidak ada waktu berikutnya untuk \"{{title}}\" yang diketahui, jadi sekarang tidak ada pengingat. Perubahan item memasang yang berikutnya."
+      },
+      "approval": {
+        "title": "{{workflow}} menunggu Anda",
+        "step": "{{step}}: setujui atau tolak sebelum berjalan.",
+        "agentCall": "{{step}}: agen ingin melakukan panggilan yang mengirim atau menghapus.",
+        "message": "{{step}}: {{message}}"
       }
     },
     "tabs": {
@@ -925,7 +940,27 @@
     "openUpdates": "Buka Pembaruan",
     "updatesPending_one": "{{count}} pembaruan tersedia",
     "updatesPending_other": "{{count}} pembaruan tersedia",
-    "updatesNone": "Semuanya sudah terbaru"
+    "updatesNone": "Semuanya sudah terbaru",
+    "approvals": {
+      "title": "Menunggu Anda",
+      "stepTitle": "{{workflow}}: {{step}}",
+      "callTitle": "{{workflow}} ingin memakai {{tool}}",
+      "ofOwner": "Dibagikan oleh {{name}}",
+      "until": "Ditutup {{when}}",
+      "readOnly": "Anda bisa melihat permintaan ini, tetapi hanya orang yang bisa mengedit proyek yang dapat menjawabnya.",
+      "approve": "Setujui",
+      "approveEdited": "Setujui dengan perubahan",
+      "reject": "Tolak",
+      "edit": "Ubah dulu",
+      "badJson": "{{field}} tidak ditulis dengan benar. Periksa tanda kurung dan tanda kutipnya.",
+      "offTitle": "Persetujuan dimatikan di server ini.",
+      "offBody": "Administrator mematikannya: otomasi mengirim dan menghapus tanpa bertanya kepada siapa pun.",
+      "receipt": {
+        "approved": "Disetujui. Otomasi berlanjut.",
+        "rejected": "Ditolak. Langkah tidak dijalankan.",
+        "closed": "Seseorang sudah menjawab, atau permintaan sudah ditutup."
+      }
+    }
   },
   "change": {
     "loading": "Membaca perubahan pemicu...",
@@ -1595,7 +1630,21 @@
   },
   "subAgents": {
     "waiting": "Menunggu: {{what}}",
-    "looping": "Berulang"
+    "looping": "Berulang",
+    "waitingForYou": "Menunggu Anda",
+    "question": "Pertanyaan #{{code}}",
+    "change": "Perubahan untuk disetujui #{{code}}",
+    "answerLabel": "Jawaban Anda",
+    "send": "Jawab",
+    "approve": "Setujui",
+    "deny": "Tolak",
+    "summaryOnly": "Ini adalah ringkasan. Lihat halaman Add-on untuk perubahan lengkapnya.",
+    "connection": "Koneksi: {{name}}",
+    "ended": {
+      "stopped": "Dihentikan",
+      "failed": "Gagal",
+      "expired": "Kedaluwarsa"
+    }
   },
   "connectionsTabs": {
     "label": "Bagian koneksi",
@@ -1614,6 +1663,7 @@
     "tools": "Program: {{tools}}",
     "notAllowed": "Administrator belum memberi Anda profil ini",
     "absent": "Rilis ini tidak punya image untuk profil ini",
+    "customAbsent": "Host ini tidak dapat menjalankan image kustom",
     "unavailable": "{{title}} tidak tersedia: {{reason}}.",
     "draft": "Obrolan baru dimulai di {{title}}. Pilih profil di sini, atau ubah nanti di dalam obrolan.",
     "source": {
@@ -1624,7 +1674,7 @@
     "switchWarning": "Berpindah akan memulai ulang sandbox. File Anda tetap ada. Proses yang berjalan dan paket yang terpasang hilang.",
     "switchTo": "Pindah ke {{title}}",
     "cancel": "Batal",
-    "preparing": "Menyiapkan image {{title}}, {{percent}}%",
+    "preparing": "Menyiapkan image {{title}}",
     "failed": "Image {{title}} tidak dapat disiapkan: {{error}}",
     "fallback": "{{title}} tidak dapat digunakan, jadi perintah berjalan di {{base}}.",
     "newerImage": "Tersedia image yang lebih baru. Berlaku saat sandbox dimulai ulang.",
@@ -1658,7 +1708,50 @@
       "reload": "Muat ulang",
       "ownerError": "Pengaturan pemilik tidak tersedia atau berubah: {{message}}",
       "save": "Simpan",
-      "loadError": "Profil sandbox tidak dapat dibaca."
+      "loadError": "Profil sandbox tidak dapat dibaca.",
+      "custom": {
+        "title": "Profil kustom",
+        "intro": "Profil dengan image Anda sendiri. Hanya administrator yang dapat menambahkannya. Setiap image harus disebut dengan digest dan berada di registry yang mengizinkan pengunduhan anonim.",
+        "new": "Profil baru",
+        "providerDefault": "Bawaan penyedia",
+        "toolsPlaceholder": "go, make",
+        "field": {
+          "id": "ID",
+          "title": "Nama",
+          "description": "Deskripsi",
+          "image": "Image (nama@sha256:…)",
+          "cpus": "CPU",
+          "memory_mib": "Memori, dalam MiB",
+          "disk_mib": "Disk, dalam MiB",
+          "tools": "Program yang ditambahkan image, dipisahkan koma"
+        },
+        "error": {
+          "id": "ID: huruf kecil, angka dan -, diawali huruf, paling banyak 32 karakter. Tidak boleh berulang atau bernama base, media, atau office.",
+          "title": "Nama: 1 sampai 40 karakter teks biasa.",
+          "description": "Deskripsi: 1 sampai 200 karakter teks biasa.",
+          "image": "Image: gunakan nama@sha256:<digest>, paling banyak 512 karakter. Tag tidak diterima.",
+          "cpus": "CPU: 0 sampai 64.",
+          "memory_mib": "Memori: 0, atau 256 sampai 262144 MiB.",
+          "disk_mib": "Disk: 0, atau 64 sampai 1048576 MiB.",
+          "tools": "Program: paling banyak 24, masing-masing paling banyak 40 karakter, tanpa pengulangan.",
+          "count": "Terlalu banyak profil kustom."
+        },
+        "phase": {
+          "idle": "Belum disiapkan",
+          "ready": "Siap",
+          "pulling": "Menyiapkan, {{percent}}%",
+          "failed": "Gagal",
+          "absent": "Tidak ada image"
+        },
+        "notOffered": "Tidak ditawarkan oleh backend saat ini",
+        "prepare": "Siapkan sekarang",
+        "cannotPrepare": "Backend saat ini tidak dapat menyiapkan image ini.",
+        "prepareError": "Image tidak dapat disiapkan: {{message}}",
+        "remove": "Hapus profil",
+        "add": "Tambah profil",
+        "limit": "Anda dapat menambahkan paling banyak {{max}} profil.",
+        "unsupported": "Perbarui add-on ini untuk menambahkan profil dengan image Anda sendiri."
+      }
     }
   },
   "harness": {
@@ -1734,6 +1827,8 @@
     "sourcePick": "Pilih add-on",
     "types": "Perubahan yang diikuti",
     "typesHelp": "Biarkan semua kosong untuk mengikuti setiap perubahan.",
+    "typeOneHelp": "Pilih satu perubahan. Satu otomatisasi hanya menerima satu.",
+    "typeAny": "Setiap perubahan",
     "offset": "Ingatkan saya",
     "none": "Tanpa pengingat bawaan",
     "atTime": "Tepat waktu",
@@ -1848,5 +1943,51 @@
     "discardTitle": "Akhiri chat penyamaran?",
     "discardMessage": "Chat dihapus dan tidak dapat dibuka lagi.",
     "discardConfirm": "Akhiri chat"
+  },
+  "tool": {
+    "card": {
+      "ran_one": "Menjalankan 1 perintah",
+      "ran_other": "Menjalankan {{count}} perintah",
+      "ranOn_one": "Menjalankan 1 perintah di {{name}}",
+      "ranOn_other": "Menjalankan {{count}} perintah di {{name}}",
+      "changed_one": "Membuat 1 perubahan",
+      "changed_other": "Membuat {{count}} perubahan",
+      "changedOn_one": "Membuat 1 perubahan di {{name}}",
+      "changedOn_other": "Membuat {{count}} perubahan di {{name}}",
+      "files_one": "1 berkas keluaran",
+      "files_other": "{{count}} berkas keluaran",
+      "failed_one": "1 gagal",
+      "failed_other": "{{count}} gagal",
+      "waiting_one": "1 tidak diterapkan",
+      "waiting_other": "{{count}} tidak diterapkan",
+      "canUndo_one": "1 bisa dibatalkan",
+      "canUndo_other": "{{count}} bisa dibatalkan",
+      "applied_one": "{{count}} diterapkan",
+      "applied_other": "{{count}} diterapkan",
+      "noUndoRun_one": "Perintah sudah berjalan, jadi tidak bisa dibatalkan.",
+      "noUndoRun_other": "Perintah-perintah sudah berjalan, jadi tidak bisa dibatalkan.",
+      "noUndo_one": "Perubahan ini tidak bisa dibatalkan.",
+      "noUndo_other": "Perubahan ini tidak bisa dibatalkan.",
+      "noUndoWhy_one": "Perubahan ini tidak bisa dibatalkan: {{reason}}.",
+      "noUndoWhy_other": "Perubahan ini tidak bisa dibatalkan: {{reason}}.",
+      "someNoUndo_one": "1 dari perubahan ini tidak bisa dibatalkan.",
+      "someNoUndo_other": "{{count}} dari perubahan ini tidak bisa dibatalkan.",
+      "noUndoTag": "Tanpa batal",
+      "download": "Di sini berkas hanya menampilkan bagian awalnya. Unduh untuk membaca semuanya.",
+      "exit": "Kode keluar {{code}}",
+      "notApplied": "Tidak diterapkan",
+      "previewStart": "Bagian awal berkas.",
+      "pageNoDownload": "Halaman web tidak disediakan untuk diunduh.",
+"pageSealed": "File ini tidak dapat diunduh atau dipratinjau.",
+      "downloadButton": "Unduh",
+      "downloadFile": "Unduh {{name}}",
+      "review": "Tinjau dan konfirmasi",
+      "reviewUnavailable": "Add-on ini nonaktif atau tidak dapat menampilkan persetujuannya di sini, jadi perubahan ini tidak dapat dibuka dari obrolan.",
+      "held_one": "1 perubahan menunggu konfirmasi Anda",
+      "held_other": "{{count}} perubahan menunggu konfirmasi Anda"
+    }
+  },
+  "confirmDelete": {
+    "workflow": "Alur kerja, riwayat jalannya, dan pemicunya dihapus."
   }
 }

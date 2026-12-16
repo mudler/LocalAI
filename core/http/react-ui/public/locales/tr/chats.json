@@ -55,10 +55,6 @@
   "tool": {
     "running": "Çalışıyor",
     "failed": "Başarısız",
-    "applied": "{{addon}} değiştirildi: {{count}} uygulandı.",
-    "appliedNone": "{{addon}} değiştirildi.",
-    "notUndoable": "Bu işlem geri alınamaz.",
-    "notUndoableWhy": "Bu işlem geri alınamaz: {{reason}}.",
     "undo": "Geri al",
     "undoing": "Geri alınıyor.",
     "undoDone": "Geri alındı.",
@@ -70,7 +66,6 @@
     "undoDenied": "Geri alınmadı. Bu veri üzerindeki rolün buna izin vermiyor.",
     "undoUnknown": "Geri almanın tamamlanıp tamamlanmadığından emin değilim. Kontrol etmek için Geri al'a bas; iki kez çalışmaz.",
     "undoUnavailable": "Geri alınmadı. Eklentiye ulaşılamadı.",
-    "waiting": "{{addon}} bu değişikliği beklemede bıraktı; uygulanmadı.",
     "refused": {
       "anAddon": "eklenti",
       "not_permitted": "{{addon}} için gereken izne sahip değilsin. Hiçbir şey değişmedi. Bir yönetici bu izni verebilir.",
@@ -78,6 +73,47 @@
       "not_running": "{{addon}} başlıyor ya da durmuş durumda, bu yüzden hiçbir şey gönderilmedi. Biraz sonra tekrar dene.",
       "invalid_request": "{{addon}} isteği reddetti:",
       "said": "Şunu söyledi: {{message}}"
+    },
+    "card": {
+      "ran_one": "1 komut çalıştırıldı",
+      "ran_other": "{{count}} komut çalıştırıldı",
+      "ranOn_one": "{{name}} üzerinde 1 komut çalıştırıldı",
+      "ranOn_other": "{{name}} üzerinde {{count}} komut çalıştırıldı",
+      "changed_one": "1 değişiklik yapıldı",
+      "changed_other": "{{count}} değişiklik yapıldı",
+      "changedOn_one": "{{name}} içinde 1 değişiklik yapıldı",
+      "changedOn_other": "{{name}} içinde {{count}} değişiklik yapıldı",
+      "files_one": "1 çıktı dosyası",
+      "files_other": "{{count}} çıktı dosyası",
+      "failed_one": "1 başarısız",
+      "failed_other": "{{count}} başarısız",
+      "waiting_one": "1 uygulanmadı",
+      "waiting_other": "{{count}} uygulanmadı",
+      "canUndo_one": "1 geri alınabilir",
+      "canUndo_other": "{{count}} geri alınabilir",
+      "applied_one": "{{count}} uygulandı",
+      "applied_other": "{{count}} uygulandı",
+      "noUndoRun_one": "Komut çalıştı, bu yüzden geri alınamaz.",
+      "noUndoRun_other": "Komutlar çalıştı, bu yüzden geri alınamaz.",
+      "noUndo_one": "Bu değişiklik geri alınamaz.",
+      "noUndo_other": "Bu değişiklikler geri alınamaz.",
+      "noUndoWhy_one": "Bu değişiklik geri alınamaz: {{reason}}.",
+      "noUndoWhy_other": "Bu değişiklikler geri alınamaz: {{reason}}.",
+      "someNoUndo_one": "Bu değişikliklerden 1 tanesi geri alınamaz.",
+      "someNoUndo_other": "Bu değişikliklerden {{count}} tanesi geri alınamaz.",
+      "noUndoTag": "Geri alınamaz",
+      "download": "Burada bir dosyanın yalnızca ilk kısmı görünür. Tamamını okumak için indirin.",
+      "exit": "Çıkış kodu {{code}}",
+      "notApplied": "Uygulanmadı",
+      "previewStart": "Dosyanın ilk kısmı.",
+      "pageNoDownload": "İnternet sayfaları indirmeye sunulmaz.",
+"pageSealed": "Bu dosya indirilemez ve önizlenemez.",
+      "downloadButton": "İndir",
+      "downloadFile": "{{name}} dosyasını indir",
+      "review": "İncele ve onayla",
+      "reviewUnavailable": "Eklenti kapalı ya da onayını burada gösteremiyor, bu yüzden bu değişiklik sohbetten açılamıyor.",
+      "held_one": "1 değişiklik onayını bekliyor",
+      "held_other": "{{count}} değişiklik onayını bekliyor"
     }
   },
   "app": {
@@ -111,7 +147,8 @@
     "pending": "Siliniyor",
     "mcp": "Bağlayıcı, kaydedilmiş token'ı, üstbilgileri ve ortamıyla birlikte silinir. Onu adıyla kullanan kayıtlı bir ajan artık onu kullanamaz.",
     "task": "Görev silinir. İşleri, saklama süresi dolana kadar kalır.",
-    "connector": "Bağlayıcı durur ve ayarları silinir."
+    "connector": "Bağlayıcı durur ve ayarları silinir.",
+    "workflow": "İş akışı, çalışmaları ve başlangıcı silinir."
   },
   "memoryNotice": "Sohbetler yalnızca bellekte tutulur. Sunucu yeniden başladığında kaybolur.",
   "attach": {
@@ -302,7 +339,8 @@
     "source": {
       "trigger": "Tetikleyici",
       "connector": "Bağlayıcı",
-      "system": "LocalAI"
+      "system": "LocalAI",
+      "addon": "Eklenti: {{name}}"
     },
     "itemUnread": "{{title}}, okunmamış",
     "arrived": "Yeni bildirim: {{title}}",
@@ -390,6 +428,9 @@
           "title": "{{name}} modeli: eski sürüm kaldırıldı",
           "body_one": "{{count}} eski dosya silindi.",
           "body_other": "{{count}} eski dosya silindi."
+        },
+        "evicted": {
+          "title": "{{model}} yüklemek için {{node}} üzerinde {{names}} kaldırıldı"
         }
       },
       "run": {
@@ -443,6 +484,12 @@
         "dropped": "\"{{title}}\" hatırlatıcısı izlemesiyle birlikte kaldırıldı.",
         "lastKnown": "Sonraki \"{{title}}\" için hatırlatıcı ayarlandı: {{when}}. Bilinen son zaman bu; öğede bir değişiklik olursa sonrakiler ayarlanır.",
         "seriesEnded": "\"{{title}}\" için sonraki bir zaman bilinmiyor, bu yüzden şu an hatırlatıcı yok. Öğede bir değişiklik olursa sonraki ayarlanır."
+      },
+      "approval": {
+        "title": "{{workflow}} sizi bekliyor",
+        "step": "{{step}}: çalışmadan önce onaylayın ya da reddedin.",
+        "agentCall": "{{step}}: ajan gönderen ya da silen bir çağrı yapmak istiyor.",
+        "message": "{{step}}: {{message}}"
       }
     },
     "tabs": {
@@ -487,7 +534,27 @@
     "openUpdates": "Güncellemeleri aç",
     "updatesPending_one": "{{count}} güncelleme var",
     "updatesPending_other": "{{count}} güncelleme var",
-    "updatesNone": "Her şey güncel"
+    "updatesNone": "Her şey güncel",
+    "approvals": {
+      "title": "Sizi bekliyor",
+      "stepTitle": "{{workflow}}: {{step}}",
+      "callTitle": "{{workflow}}, {{tool}} aracını kullanmak istiyor",
+      "ofOwner": "{{name}} paylaştı",
+      "until": "{{when}} kapanır",
+      "readOnly": "Bu isteği görebilirsiniz, ancak yalnızca projeyi düzenleyebilen kişiler yanıtlayabilir.",
+      "approve": "Onayla",
+      "approveEdited": "Değişikliklerle onayla",
+      "reject": "Reddet",
+      "edit": "Önce değiştir",
+      "badJson": "{{field}} doğru yazılmamış. Parantezleri ve tırnakları kontrol edin.",
+      "offTitle": "Bu sunucuda onaylar kapalı.",
+      "offBody": "Bir yönetici onayları kapattı: otomasyonlar kimseye sormadan gönderir ve siler.",
+      "receipt": {
+        "approved": "Onaylandı. Otomasyon devam ediyor.",
+        "rejected": "Reddedildi. Adım çalışmaz.",
+        "closed": "Biri zaten yanıtladı veya istek kapandı."
+      }
+    }
   },
   "connectorsPage": {
     "title": "Bağlantılar",
@@ -659,8 +726,8 @@
       "changes": "Önerilen değişiklikler",
       "memory": "Hafıza",
       "history": "Geçmiş sohbetler",
-      "localai_client": "LocalAI istemcisi",
-      "localai_admin": "LocalAI yönetimi"
+      "localai_client": "{{appName}} istemcisi",
+      "localai_admin": "{{appName}} yönetimi"
     },
     "builtinBy": "{{tools}} · yerleşik",
     "onDemand": "İstek üzerine yüklenir",
@@ -717,7 +784,7 @@
     },
     "consent": {
       "title": "Bu komut bu makinede çalıştırılsın mı?",
-      "body": "Komutlar bu makinede izolasyon olmadan çalışır. LocalAI'nin okuyabildiği dosyaları okuyabilir, internete ve ağına erişebilir.",
+      "body": "Komutlar bu makinede izolasyon olmadan çalışır. {{appName}}'nin okuyabildiği dosyaları okuyabilir, internete ve ağına erişebilir.",
       "once": "Bir kez çalıştır",
       "always": "Bu örnekte her zaman",
       "deny": "Çalıştırma",
@@ -993,6 +1060,8 @@
       "basics": "Bağlantı",
       "name": "Ad",
       "nameHelp": "Bir sohbetin Araçlar menüsünde gösterilir.",
+      "agentsOnly": "Yalnızca ajanlar için",
+      "agentsOnlyHelp": "Ajan olmayan sohbetlerde sunulmaz. Adını belirten kayıtlı bir ajan onu yine kullanır.",
       "url": "Adres",
       "urlHelp": "Özel ağdaki sunucular, bir yönetici izin vermedikçe reddedilir.",
       "command": "Komut",
@@ -1177,7 +1246,21 @@
     "task": "Görev",
     "answer": "Yanıt",
     "waiting": "Bekleniyor: {{what}}",
-    "looping": "Döngüde"
+    "looping": "Döngüde",
+    "waitingForYou": "Sizi bekliyor",
+    "question": "Soru #{{code}}",
+    "change": "Onaylanacak değişiklik #{{code}}",
+    "answerLabel": "Yanıtınız",
+    "send": "Yanıtla",
+    "approve": "Onayla",
+    "deny": "Reddet",
+    "summaryOnly": "Bu bir özettir. Değişikliğin tamamı için Eklentiler sayfasına bakın.",
+    "connection": "Bağlantı: {{name}}",
+    "ended": {
+      "stopped": "Durduruldu",
+      "failed": "Başarısız",
+      "expired": "Süresi doldu"
+    }
   },
   "vision": {
     "describedBy": "Bu model görsellere bakamaz. Başka bir model seç, yoksa görseli {{model}} betimler.",
@@ -1203,6 +1286,8 @@
     "rules": "Bu sohbetin kuralları",
     "cards": "Bu sohbetin istekleri",
     "ruleAllow": "Bu sohbet için izin verildi",
+    "removeSandboxLabel": "Yalıtılmış komutlar için {{host}} adresindeki engeli kaldır",
+    "ruleSandboxDeny": "Bu sohbette yalıtılmış komutlar için engellendi",
     "ruleDeny": "Bu sohbet için reddedildi",
     "aboveLimit": "sınırın üstünde, geçerli değil",
     "remove": "Kaldır",
@@ -1239,9 +1324,10 @@
       "rowOff": "Kapalı: yönetici ağ erişimine izin vermedi.",
       "runner": "komutları çalıştıran eklenti"
     },
-    "allowedHostsOff": "Ağ açıkken geçerlidir.",
+    "allowedHostsOff": "Bu sohbet için ağı Kapalı yapmadığın sürece sormadan izin verilirler.",
     "allowedHostsNote": "Yöneticinin eklediği özel alan adları: {{count}}.",
     "customDomains": "Özel seçeneği, paket kayıt sistemlerine ve yöneticinin belirlediği şu alan adlarına erişir:",
+    "denyDestination": "Bu sohbette {{host}} adresini engelle",
     "customEmpty": "Özel seçeneği yalnızca paket kayıt sistemlerine erişir. Yöneticin başka alan adı eklemedi.",
     "customLabel": "Özel alan adları",
     "customEdit": "Alan adlarını düzenle",
@@ -1929,6 +2015,7 @@
     "tools": "Programlar: {{tools}}",
     "notAllowed": "Yöneticin sana bu profili vermedi",
     "absent": "Bu sürümde bunun için bir imaj yok",
+    "customAbsent": "Bu sunucu özel imajları çalıştıramıyor",
     "unavailable": "{{title}} kullanılamıyor: {{reason}}.",
     "draft": "Yeni sohbet {{title}} ile başlar. Profili burada seç ya da sohbette sonradan değiştir.",
     "source": {
@@ -1939,7 +2026,7 @@
     "switchWarning": "Geçiş yapmak sandbox'ı yeniden başlatır. Dosyaların kalır. Çalışan işlemler ve kurulu paketler kaybolur.",
     "switchTo": "{{title}} profiline geç",
     "cancel": "İptal",
-    "preparing": "{{title}} imajı hazırlanıyor, %{{percent}}",
+    "preparing": "{{title}} imajı hazırlanıyor",
     "failed": "{{title}} imajı hazırlanamadı: {{error}}",
     "fallback": "{{title}} kullanılamadı, bu yüzden komutlar {{base}} içinde çalışıyor.",
     "newerImage": "Daha yeni bir imaj var. Sandbox yeniden başladığında uygulanır.",
@@ -1973,7 +2060,50 @@
       "reload": "Yeniden yükle",
       "ownerError": "Sahip ayarları kullanılamıyor veya değişti: {{message}}",
       "save": "Kaydet",
-      "loadError": "Sandbox profilleri okunamadı."
+      "loadError": "Sandbox profilleri okunamadı.",
+      "custom": {
+        "title": "Özel profiller",
+        "intro": "Kendi imajlarınızı kullanan profiller. Yalnızca yöneticiler ekleyebilir. Her imaj digest ile belirtilmeli ve anonim indirmeye izin veren bir kayıt deposunda bulunmalıdır.",
+        "new": "Yeni profil",
+        "providerDefault": "Sağlayıcı varsayılanı",
+        "toolsPlaceholder": "go, make",
+        "field": {
+          "id": "Kimlik",
+          "title": "Ad",
+          "description": "Açıklama",
+          "image": "İmaj (ad@sha256:…)",
+          "cpus": "CPU",
+          "memory_mib": "Bellek (MiB)",
+          "disk_mib": "Disk (MiB)",
+          "tools": "İmajın eklediği programlar, virgülle ayrılmış"
+        },
+        "error": {
+          "id": "Kimlik: küçük harf, rakam ve -, bir harfle başlar, en fazla 32 karakter. Yinelenemez; base, media veya office olamaz.",
+          "title": "Ad: 1 ile 40 karakter arası düz metin.",
+          "description": "Açıklama: 1 ile 200 karakter arası düz metin.",
+          "image": "İmaj: ad@sha256:<digest> kullanın, en fazla 512 karakter. Etiket kabul edilmez.",
+          "cpus": "CPU: 0 ile 64 arası.",
+          "memory_mib": "Bellek: 0 veya 256 ile 262144 MiB arası.",
+          "disk_mib": "Disk: 0 veya 64 ile 1048576 MiB arası.",
+          "tools": "Programlar: en fazla 24, her biri en fazla 40 karakter, yinelenmeden.",
+          "count": "Çok fazla özel profil var."
+        },
+        "phase": {
+          "idle": "Henüz hazırlanmadı",
+          "ready": "Hazır",
+          "pulling": "Hazırlanıyor, %{{percent}}",
+          "failed": "Başarısız",
+          "absent": "İmaj yok"
+        },
+        "notOffered": "Geçerli arka uç sunmuyor",
+        "prepare": "Şimdi hazırla",
+        "cannotPrepare": "Geçerli arka uç bu imajı hazırlayamıyor.",
+        "prepareError": "İmaj hazırlanamadı: {{message}}",
+        "remove": "Profili kaldır",
+        "add": "Profil ekle",
+        "limit": "En fazla {{max}} profil ekleyebilirsiniz.",
+        "unsupported": "Kendi imajlarınızla profil eklemek için bu eklentiyi güncelleyin."
+      }
     }
   },
   "harness": {
@@ -2049,6 +2179,8 @@
     "sourcePick": "Bir eklenti seç",
     "types": "Alınacak değişiklikler",
     "typesHelp": "Her değişikliği almak için hepsinin işaretini kaldır.",
+    "typeOneHelp": "Bir değişiklik seçin. Bir otomasyon aynı anda yalnızca birini alır.",
+    "typeAny": "Her değişiklik",
     "offset": "Bana hatırlat",
     "none": "Varsayılan hatırlatıcı yok",
     "atTime": "Tam zamanında",

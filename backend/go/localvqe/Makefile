@@ -4,7 +4,7 @@ NATIVE?=false
 
 GOCMD?=go
 GO_TAGS?=
-JOBS?=$(shell nproc --ignore=1)
+JOBS?=$(shell nproc --ignore=1 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)
 
 # LocalVQE upstream version pin. Bump to a specific commit when picking up
 # a new release; `main` works for development but is not reproducible.

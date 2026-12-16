@@ -41,7 +41,7 @@ var _ = Describe("Admin feature defaults routes", Label("auth"), func() {
 		e = echo.New()
 		e.Use(auth.Middleware(db, appConfig))
 		adminMw := auth.RequireAdmin()
-		e.GET("/api/auth/admin/features", routes.AdminFeaturesHandler(db, func() []string { return []string{"m1"} }), adminMw)
+		e.GET("/api/auth/admin/features", routes.AdminFeaturesHandler(db, func() []string { return []string{"m1"} }, nil), adminMw)
 		e.PUT("/api/auth/admin/features/:feature/default", routes.AdminSetFeatureDefaultHandler(db), adminMw)
 	})
 

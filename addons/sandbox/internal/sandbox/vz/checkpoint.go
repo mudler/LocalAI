@@ -237,8 +237,15 @@ func (s *sbx) Refresh(ctx context.Context) error {
 	s.shutdown(s.vm)
 	s.vm = nil
 	discard()
+	// A clone of a shared base is the sandbox's own: bring it up to date in
+	// place when the changes can be listed.
+	if s.st.Cloned {
+		if done, err := s.refreshInPlace(ctx, lower, upper, upperNew, upperOld); done {
+			return err
+		}
+	}
 	// Build the new lower and upper beside the live ones.
-	base, err := s.env.Store.Materialize(ctx, s.st.View, fresh)
+	base, cloned, err := s.fillLower(ctx, s.st.View, fresh, s.st.Cloned)
 	if err == nil {
 		err = mkUpper(upperNew, s.st.Disk)
 	}
@@ -262,7 +269,7 @@ func (s *sbx) Refresh(ctx context.Context) error {
 		return errors.Join(fmt.Errorf("vz: refresh: %w", renameErr), s.revive(ctx))
 	}
 	oldSt := s.st
-	s.st.Base, s.st.Own, s.st.Index = base, nil, sandbox.UpperIndex{}
+	s.st.Base, s.st.Own, s.st.Index, s.st.Cloned = base, nil, sandbox.UpperIndex{}, cloned
 	if err := s.st.save(s.dir); err != nil {
 		return s.abandon(moves, oldSt, fmt.Errorf("vz: refresh: saving the state: %w", err))
 	}

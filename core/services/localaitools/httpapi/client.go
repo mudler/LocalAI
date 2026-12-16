@@ -22,7 +22,8 @@ import (
 	"github.com/mudler/LocalAI/core/gallery"
 	"github.com/mudler/LocalAI/core/schema"
 	"github.com/mudler/LocalAI/core/services/backendupdates"
-	localaitools "github.com/mudler/LocalAI/core/services/localaitools"
+	"github.com/mudler/LocalAI/core/services/hosthistory"
+	"github.com/mudler/LocalAI/core/services/localaitools"
 	"github.com/mudler/LocalAI/core/services/modeladmin"
 	"github.com/mudler/LocalAI/core/services/modelupdates"
 	"github.com/mudler/LocalAI/core/services/upgraderun"
@@ -764,6 +765,31 @@ func capabilityLabels(flags []string) []string {
 	return out
 }
 
+func (c *Client) GetWorkerHistory(ctx context.Context, q localaitools.WorkerHistoryQuery) (*localaitools.WorkerHistory, error) {
+	query := "?days=" + strconv.Itoa(q.Days)
+	if q.NodeID != "" {
+		var daily hosthistory.Daily
+		if err := c.do(ctx, http.MethodGet, routeNodes+"/"+url.PathEscape(q.NodeID)+"/history/daily"+query, nil, &daily); err != nil {
+			return nil, err
+		}
+		return localaitools.NewWorkerHistory(daily, nil), nil
+	}
+	var cluster hosthistory.Cluster
+	err := c.do(ctx, http.MethodGet, routeNodesDailyHistory+query, nil, &cluster)
+	if err == nil {
+		return localaitools.NewWorkerHistory(cluster.Daily, cluster.Workers), nil
+	}
+	// A single machine has no node routes.
+	if !errors.Is(err, ErrHTTPNotFound) {
+		return nil, err
+	}
+	var daily hosthistory.Daily
+	if err := c.do(ctx, http.MethodGet, routeResourcesDailyHistory+query, nil, &daily); err != nil {
+		return nil, err
+	}
+	return localaitools.NewWorkerHistory(daily, nil), nil
+}
+
 func (c *Client) ListNodes(ctx context.Context) ([]localaitools.Node, error) {
 	var raw []struct {
 		ID          string                        `json:"id"`
@@ -925,6 +951,9 @@ func (c *Client) SetNodeLimits(ctx context.Context, req localaitools.SetNodeLimi
 		if req.ModelSwap != nil {
 			body["model_swap"] = *req.ModelSwap
 		}
+		if req.DistributedMemoryEviction != nil {
+			body["distributed_memory_eviction"] = *req.DistributedMemoryEviction
+		}
 		err = c.do(ctx, http.MethodPut, routeNodeLimits(req.NodeID), body, &out)
 	}
 	if err != nil {
@@ -1014,6 +1043,8 @@ type brandingResponse struct {
 	LogoURL           string `json:"logo_url"`
 	LogoHorizontalURL string `json:"logo_horizontal_url"`
 	FaviconURL        string `json:"favicon_url"`
+	AccentLight       string `json:"accent_light"`
+	AccentDark        string `json:"accent_dark"`
 }
 
 func (c *Client) GetBranding(ctx context.Context) (*localaitools.Branding, error) {
@@ -1687,6 +1718,67 @@ func (c *Client) ClearPromptCache(ctx context.Context, model string) (*localaito
 	var out localaitools.PromptCacheClearResult
 	body := localaitools.PromptCacheClearRequest{Model: model}
 	if err := c.do(ctx, http.MethodPost, routePromptCacheClear, body, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// ---- Storage reclaim ----
+
+func (c *Client) StorageStatus(ctx context.Context) (*localaitools.StorageStatus, error) {
+	var out localaitools.StorageStatus
+	if err := c.do(ctx, http.MethodGet, routeStorage, nil, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *Client) StorageReclaim(ctx context.Context, category string, dryRun bool, incoming int64) (*localaitools.StoragePlan, error) {
+	var out localaitools.StoragePlan
+	body := map[string]any{"category": category, "dry_run": dryRun}
+	if incoming != 0 {
+		body["incoming_bytes"] = incoming
+	}
+	if err := c.do(ctx, http.MethodPost, routeStorageReclaim, body, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// NodeStorageStatus sends GET /api/nodes/:id/reclaim.
+func (c *Client) NodeStorageStatus(ctx context.Context, nodeID string) (*localaitools.NodeStorage, error) {
+	var out localaitools.NodeStorage
+	if err := c.do(ctx, http.MethodGet, routeNodeReclaim(nodeID), nil, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// SetNodeStorageLimits sends PUT /api/nodes/:id/reclaim/settings, or DELETE
+// with Reset.
+func (c *Client) SetNodeStorageLimits(ctx context.Context, req localaitools.SetNodeStorageLimitsRequest) (*localaitools.NodeStorage, error) {
+	var out localaitools.NodeStorage
+	path := routeNodeReclaim(req.NodeID) + "/settings"
+	var err error
+	if req.Reset {
+		if req.Category != "" {
+			path += "?category=" + url.QueryEscape(req.Category)
+		}
+		err = c.do(ctx, http.MethodDelete, path, nil, &out)
+	} else {
+		err = c.do(ctx, http.MethodPut, path, map[string]any{"models": req.Models, "staging": req.Staging}, &out)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// ReclaimNodeStorage sends POST /api/nodes/:id/reclaim/run.
+func (c *Client) ReclaimNodeStorage(ctx context.Context, nodeID, category string, dryRun bool) (*localaitools.NodeStoragePlan, error) {
+	var out localaitools.NodeStoragePlan
+	body := map[string]any{"category": category, "dry_run": dryRun}
+	if err := c.do(ctx, http.MethodPost, routeNodeReclaim(nodeID)+"/run", body, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil

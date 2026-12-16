@@ -107,6 +107,8 @@ export function modelRow(it, operations = []) {
     reason: UNKNOWN_REASONS.includes(it.reason) ? it.reason : (it.reason ? 'unreadable' : ''),
     error: it.error || '',
     held: Boolean(it.held) || it.state === 'held',
+    // A person chose not to track this model: the server keeps the list.
+    dismissed: Boolean(it.dismissed),
     edited: it.state === 'edited' || conflicts.length > 0,
     conflicts: conflicts.length,
     editedKeys: Array.isArray(it.editedKeys) ? it.editedKeys.length : 0,
@@ -193,6 +195,8 @@ export function modelIndicator(row) {
     case 'updating': return { key: 'updating', icon: 'spinner' }
     case 'failed': return { key: 'failed', icon: 'alert-circle' }
     case 'on-hold': return { key: 'held', icon: 'lock' }
+    // A dismissed model is quiet: no mark, only its inspector says so.
+    case 'unknown': return canAdopt(row) && !row.dismissed ? { key: 'adopt', icon: 'link' } : null
     default: return null
   }
 }
@@ -235,4 +239,69 @@ export function adoptBody(pick) {
   if (pick.gallery) body.gallery = pick.gallery
   if (pick.entry) body.entry = pick.entry
   return body
+}
+
+// The server's code for an adoption that naming the gallery and the entry can
+// settle (more than one gallery matches, or none does).
+export const ADOPT_NEEDS_INPUT = 'adopt_needs_input'
+
+// What a refused adoption asks of the person: 'input' when the gallery and
+// the entry must be named (the candidates, if any, pre-fill the picker),
+// 'failed' for anything else.
+export function adoptOutcome(err) {
+  const body = err && err.body
+  const candidates = adoptCandidates(body)
+  const needsInput = Boolean(body && body.code === ADOPT_NEEDS_INPUT) || (Boolean(err) && err.status === 409 && candidates.length > 0)
+  return { kind: needsInput ? 'input' : 'failed', candidates, message: (err && err.message) || '' }
+}
+
+// "gallery@entry" typed by hand, as { gallery, entry }. A text with no "@" is
+// an entry name with no gallery; blank text is null.
+export function parseGalleryEntry(text) {
+  const raw = String(text || '').trim()
+  if (!raw) return null
+  const at = raw.indexOf('@')
+  if (at < 0) return { gallery: '', entry: raw }
+  return { gallery: raw.slice(0, at).trim(), entry: raw.slice(at + 1).trim() }
+}
+
+// The entries of one gallery from a page of GET /api/models, by name. The
+// listing has no gallery filter, so the page is searched for the term (or the
+// gallery name) and cut to the gallery here.
+export function entriesOfGallery(listing, gallery) {
+  const models = listing && Array.isArray(listing.models) ? listing.models : []
+  const seen = new Set()
+  const out = []
+  for (const m of models) {
+    if (!m || !m.name || (gallery && m.gallery !== gallery)) continue
+    const key = `${m.gallery || ''}@${m.name}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push({ gallery: m.gallery || '', entry: m.name, description: m.description || '' })
+  }
+  return out
+}
+
+// What the row of an "adopt all" run did, counted: adopted, needs input
+// (the person names the entry) and failed.
+export function adoptSummary(results) {
+  const out = { adopted: [], input: [], failed: [] }
+  for (const r of results || []) out[r.kind === 'adopted' ? 'adopted' : r.kind === 'input' ? 'input' : 'failed'].push(r)
+  return out
+}
+
+// Runs fn over items with at most `limit` calls at once, in order of start.
+// It never rejects: fn must handle its own errors.
+export async function mapLimit(items, limit, fn) {
+  const results = new Array(items.length)
+  let next = 0
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next
+      next += 1
+      results[i] = await fn(items[i], i)
+    }
+  }
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(limit, items.length)) }, worker))
+  return results
 }

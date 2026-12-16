@@ -3,11 +3,14 @@ package addons
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	goruntime "runtime"
+	"strings"
 
 	"github.com/mudler/LocalAI/core/services/addons/packages"
+	addonruntime "github.com/mudler/LocalAI/core/services/addons/runtime"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -63,6 +66,83 @@ var _ = Describe("Startup sweep of unreferenced packages", func() {
 		for _, g := range s.Generations {
 			Expect(filepath.Join(g.Receipt.Directory, "receipt.json")).To(BeAnExistingFile())
 		}
+	})
+
+	It("removes the package two generations back after an upgrade and keeps its receipt in the journal", func() {
+		cfg, m, before := installed()
+		first := before.Generations[0].Receipt.Directory
+		Expect(filepath.Join(first, "receipt.json")).To(BeAnExistingFile())
+		_, e := m.Submit(ctx, actor, command("three", "upgrade"))
+		Expect(e).NotTo(HaveOccurred())
+		s, e := m.Status(ctx, "sample")
+		Expect(e).NotTo(HaveOccurred())
+		Expect(s.Generations).To(HaveLen(3), "the journal keeps the history")
+		Expect(first).NotTo(BeAnExistingFile(), "the package two generations back is not needed for a rollback")
+		for _, g := range s.Generations[1:] {
+			Expect(filepath.Join(g.Receipt.Directory, "receipt.json")).To(BeAnExistingFile())
+		}
+		entries, e := os.ReadDir(filepath.Join(cfg.Root, "packages"))
+		Expect(e).NotTo(HaveOccurred())
+		var published int
+		for _, entry := range entries {
+			if strings.HasPrefix(entry.Name(), "package-") {
+				published++
+			}
+		}
+		Expect(published).To(Equal(2))
+	})
+
+	It("removes at startup the packages of old generations a host carried in", func() {
+		cfg, c, i := fixture()
+		m := open(cfg, c, i)
+		for n, action := range []string{"install", "upgrade", "upgrade"} {
+			_, e := m.Submit(ctx, actor, command(fmt.Sprint("old-", n), action))
+			Expect(e).NotTo(HaveOccurred())
+		}
+		s, e := m.Status(ctx, "sample")
+		Expect(e).NotTo(HaveOccurred())
+		Expect(s.Generations).To(HaveLen(3))
+		Expect(m.Close()).To(Succeed())
+		// An earlier release kept every generation: make sure the oldest
+		// is on disk, as it was before this host was upgraded.
+		first := s.Generations[0].Receipt
+		if _, e := os.Stat(first.Directory); os.IsNotExist(e) {
+			leftover(filepath.Dir(first.Directory), filepath.Base(first.Directory), first.Digest)
+		}
+		m = open(cfg, c, i)
+		Expect(m.Reconcile(ctx)).To(Succeed())
+		Expect(first.Directory).NotTo(BeAnExistingFile())
+		for _, g := range s.Generations[1:] {
+			Expect(filepath.Join(g.Receipt.Directory, "receipt.json")).To(BeAnExistingFile())
+		}
+	})
+
+	It("keeps the package of a running instance whatever its generation", func() {
+		cfg, c, i := fixture()
+		m := open(cfg, c, i)
+		for n, action := range []string{"install", "upgrade", "upgrade"} {
+			_, e := m.Submit(ctx, actor, command(fmt.Sprint("run-", n), action))
+			Expect(e).NotTo(HaveOccurred())
+		}
+		s, e := m.Status(ctx, "sample")
+		Expect(e).NotTo(HaveOccurred())
+		Expect(m.Close()).To(Succeed())
+		first := s.Generations[0].Receipt
+		if _, e := os.Stat(first.Directory); os.IsNotExist(e) {
+			leftover(filepath.Dir(first.Directory), filepath.Base(first.Directory), first.Digest)
+		}
+		m = open(cfg, c, i)
+		// A failed upgrade restarted generation 1, which still runs.
+		m.opMu.Lock()
+		m.mu.Lock()
+		if m.instances == nil {
+			m.instances = map[string]addonruntime.Instance{}
+		}
+		m.instances["sample"] = addonruntime.Instance{Generation: s.Generations[0].Number}
+		m.sweepPackages()
+		m.mu.Unlock()
+		m.opMu.Unlock()
+		Expect(filepath.Join(first.Directory, "receipt.json")).To(BeAnExistingFile())
 	})
 
 	It("keeps a package that a data recovery journal names", func() {

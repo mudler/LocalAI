@@ -7,6 +7,9 @@ import {
   classifyRecovery, bannerKind, phaseProgress, verificationOf, recoveryErrorKey, restoreBlocked,
   restoreBody, needsMapping, purgeBody, purgeBlocked, confirmMatches, RECOVERY_TYPES,
 } from '../../src/components/addons/recoveryState.js'
+import {
+  archiveScope, restoreReady, passphraseLevel, selectableIds, chunk, maxAddons,
+} from '../../src/components/addons/portableState.js'
 import { createAddonsApi, AddonsError } from '../../src/utils/addonsApi.js'
 
 const json = (status, body) => ({ ok: status >= 200 && status < 300, status, json: async () => body })
@@ -111,4 +114,62 @@ test('recovery: the client sends the operation as the confirmation header and ty
   await api.recovery.status('tables')
   assert.equal(calls[2].init.method, 'GET')
   assert.equal(calls[2].init.headers['X-LocalAI-Confirm'], undefined)
+})
+
+test('a required add-on that is on can be restored while it runs', () => {
+  assert.equal(restoreBlocked({ state: 'running', enabled: true, required: true }, {}), '')
+  assert.equal(restoreBlocked({ state: 'failed', enabled: true, required: true }, {}), '')
+})
+
+test('a required add-on is purged of its data only, and only while that data needs recovery', () => {
+  const addon = { enabled: true, state: 'stopped', required: true }
+  const data = { data: true, backups: false, recoveryCopies: false }
+  assert.equal(purgeBlocked(addon, data, { state: 'ready' }), 'required')
+  assert.equal(purgeBlocked(addon, data, { state: 'needs-recovery' }), '')
+  assert.equal(purgeBlocked(addon, { ...data, backups: true }, { state: 'needs-recovery' }), 'required')
+})
+
+test('portable: the page of one add-on accepts an archive of that add-on and no other', () => {
+  const preview = (...ids) => ({ restore_id: 'r1', addons: ids.map(id => ({ id })) })
+  assert.equal(archiveScope(preview('slack'), 'slack').kind, '')
+  assert.deepEqual(archiveScope(preview('slack', 'mail'), 'slack'), { kind: 'other', others: ['mail'] })
+  assert.deepEqual(archiveScope(preview('mail'), 'slack'), { kind: 'absent', others: ['mail'] })
+  // The page of many add-ons restores whatever the archive holds.
+  assert.equal(archiveScope(preview('slack', 'mail'), '').kind, '')
+  assert.equal(restoreReady(preview('slack', 'mail'), { addonId: 'slack', replace: true }), false)
+  assert.equal(restoreReady(preview('slack'), { addonId: 'slack' }), true)
+  assert.equal(restoreReady(preview('slack', 'mail'), {}), true)
+})
+
+test('portable: a restore waits for the owner\'s decision, the conflicts consent and a supported archive', () => {
+  const ok = { restore_id: 'r1', addons: [{ id: 'a' }] }
+  assert.equal(restoreReady(ok), true)
+  assert.equal(restoreReady({ ...ok, restore_id: '' }), false)
+  assert.equal(restoreReady({ ...ok, blockers: ['x'] }), false)
+  assert.equal(restoreReady({ ...ok, addons: [{ id: 'a', unsupported: 'no' }] }), false)
+  assert.equal(restoreReady({ ...ok, conflicts: ['a'] }), false)
+  assert.equal(restoreReady({ ...ok, conflicts: ['a'] }, { replace: true }), true)
+  assert.equal(restoreReady(null), false)
+})
+
+test('portable: the passphrase hint reads the length and the list stops at the limit', () => {
+  assert.equal(passphraseLevel('short').key, 'short')
+  assert.equal(passphraseLevel('a'.repeat(12)).key, 'ok')
+  assert.equal(passphraseLevel('a'.repeat(16)).key, 'good')
+  assert.equal(passphraseLevel('a'.repeat(24)).key, 'strong')
+  // Characters count, not UTF-16 units.
+  assert.equal(passphraseLevel('\u{1F511}'.repeat(12)).key, 'ok')
+  const rows = Array.from({ length: 70 }, (_, i) => ({ id: `a${i}`, unsupported: i === 0 ? 'no' : '' }))
+  const ids = selectableIds(rows)
+  assert.equal(ids.length, maxAddons)
+  assert.equal(ids.includes('a0'), false)
+  assert.deepEqual(chunk([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]])
+})
+
+test('portable: every locale carries the same portable keys as English', () => {
+  const walk = (o, p = '') => Object.entries(o).flatMap(([k, v]) => (v && typeof v === 'object' ? walk(v, `${p}${k}.`) : [`${p}${k}`]))
+  const read = (lang) => JSON.parse(readFileSync(join(here, '../../public/locales', lang, 'addons.json'), 'utf8')).portable
+  const en = walk(read('en')).sort()
+  assert.ok(en.length > 60)
+  for (const lang of readdirSync(join(here, '../../public/locales'))) assert.deepEqual(walk(read(lang)).sort(), en, lang)
 })

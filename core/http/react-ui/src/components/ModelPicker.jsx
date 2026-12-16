@@ -7,6 +7,8 @@ import Icon from './Icon'
 // eslint-disable-next-line no-unused-vars
 import ListPicker from './ui/ListPicker'
 import Tag from './ui/Tag'
+// eslint-disable-next-line no-unused-vars
+import PickedChips from './ui/PickedChips'
 import { FILTER_FROM } from './ui/listPickerModel'
 
 // The one model picker: ListPicker with model rows. A model is "warm" when the
@@ -28,6 +30,11 @@ import { FILTER_FROM } from './ui/listPickerModel'
 //                     it chooses nothing and a note says why
 //   models, loading   the list is already held by the caller, so no second fetch
 //   grouped, loadedIds, showWarm, describe, onOpen, footer, labels
+//   icon             the icon of the trigger
+//   showCount        with `multiple`, the number of picks on the trigger
+//   markMissing      with `multiple`, a pick that is not in the list says
+//                    "Not installed"
+//   labels           { label, title, heading, none, chips, search, noMatch }
 //   defaultChoice, defaultSelected, onChooseDefault   a first row for "use the default"
 //   describe(name, warm) -> { size, vision, caps: [label], fit }   a richer row; caps are small tags
 const ModelPicker = forwardRef(function ModelPicker(
@@ -37,7 +44,7 @@ const ModelPicker = forwardRef(function ModelPicker(
     showWarm = true, labels, autoSelect = true, rememberSelection = true, startsChat = false,
     defaultChoice, defaultSelected = false, onChooseDefault, id, describedBy,
     multiple = false, allowCustom = false, clearable = false, searchable,
-    variant = 'chip', className = '',
+    variant = 'chip', className = '', icon = 'cube', showCount = false, markMissing = false,
   },
   ref,
 ) {
@@ -196,8 +203,8 @@ const ModelPicker = forwardRef(function ModelPicker(
       disabled={disabled}
       openable={names.length > 0 || !!defaultChoice || allowCustom}
       filter={showFilter}
-      filterLabel={t('picker.filter')}
-      filterPlaceholder={t('picker.filter')}
+      filterLabel={labels?.search || t('picker.filter')}
+      filterPlaceholder={labels?.search || t('picker.filter')}
       label={labels?.label || t('picker.label')}
       heading={!grouped && (labels?.heading || capability === 'FLAG_CHAT') ? (labels?.heading || t('picker.heading')) : null}
       groups={{ loaded: t('picker.loadedNow'), installed: t('picker.installed') }}
@@ -205,25 +212,19 @@ const ModelPicker = forwardRef(function ModelPicker(
       loadingText={t('picker.loading')}
       empty={names.length === 0}
       emptyText={t('picker.empty')}
-      noMatchText={t('picker.noMatch')}
+      noMatchText={labels?.noMatch || t('picker.noMatch')}
       clearable={clearable}
       clearLabel={t('picker.clear')}
       showCount={false}
       renderRow={renderRow}
       footer={footer}
-      before={multiple && picked.length > 0 && (
-        <ul className="home-pick__chips" aria-label={labels?.label || t('picker.label')}>
-          {picked.map(name => (
-            <li key={name} className="home-pick__tag">
-              <code>{name}</code>
-              <button type="button" className="home-pick__remove" disabled={disabled}
-                aria-label={t('picker.remove', { name })}
-                onClick={() => onChange(picked.filter(n => n !== name))}>
-                <Icon name="close" />
-              </button>
-            </li>
-          ))}
-        </ul>
+      before={multiple && (
+        <PickedChips
+          label={labels?.chips || labels?.label || t('picker.label')}
+          disabled={disabled}
+          items={picked.map(name => ({ id: name, label: name, mono: true, missing: markMissing && !byId.has(name) }))}
+          onRemove={removed => onChange(picked.filter(n => n !== removed))}
+        />
       )}
       triggerProps={{
         'aria-label': labels?.label,
@@ -234,11 +235,12 @@ const ModelPicker = forwardRef(function ModelPicker(
       }}
       triggerContent={(
         <>
-          <Icon name="cube" />
+          <Icon name={icon} />
           {showWarm && !multiple && !defaultSelected && <span className={`home-dot${value && isWarm(value) ? '' : ' home-dot--cold'}`} aria-hidden="true" />}
           {startNote
             ? <span id={selectionId} className="home-chip__text home-chip__note" data-testid="model-picker-note">{startNote}</span>
             : <span id={selectionId} className="home-chip__text">{label}</span>}
+          {showCount && picked.length > 0 && <span className="home-chip__count">{picked.length}</span>}
           {!multiple && current && byId.get(current)?.alias_of && !byId.get(current)?.alias_error && (
             <small className="home-chip__alias">{t('picker.aliasOf', { target: byId.get(current).alias_of })}</small>
           )}

@@ -6,10 +6,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"time"
 
@@ -133,22 +133,9 @@ func ImageEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, appConfi
 			config.Backend = model.StableDiffusionGGMLBackend
 		}
 
-		if !strings.Contains(input.Size, "x") {
-			input.Size = "512x512"
-			xlog.Warn("Invalid size, using default 512x512")
-		}
-
-		sizeParts := strings.Split(input.Size, "x")
-		if len(sizeParts) != 2 {
-			return fmt.Errorf("invalid value for 'size'")
-		}
-		width, err := strconv.Atoi(sizeParts[0])
-		if err != nil {
-			return fmt.Errorf("invalid value for 'size'")
-		}
-		height, err := strconv.Atoi(sizeParts[1])
-		if err != nil {
-			return fmt.Errorf("invalid value for 'size'")
+		width, height, ok := parseImageSize(input.Size)
+		if !ok {
+			return echo.NewHTTPError(http.StatusBadRequest, "invalid value for 'size'")
 		}
 
 		// A URL answer keeps the image in the generated-content directory; an

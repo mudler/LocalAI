@@ -40,7 +40,7 @@ Content-Type: multipart/form-data
 | `clustering_threshold` | float | cosine distance threshold used when `num_speakers` is unknown |
 | `min_duration_on` | float | discard segments shorter than this many seconds |
 | `min_duration_off` | float | merge gaps shorter than this many seconds |
-| `language` | string | only meaningful for backends that bundle ASR (e.g. vibevoice) |
+| `language` | string | only meaningful for backends that bundle ASR (e.g. `vibevoice-cpp`) |
 | `include_text` | bool | when the backend can emit per-segment transcript for free, populate it |
 | `include_sounds` | bool | add the closed sound events of the clip as `sounds`. Needs a model with a sound companion; see [Sound events](#sound-events). Default `false` |
 | `response_format` | string | `json` (default), `verbose_json`, or `rttm` |

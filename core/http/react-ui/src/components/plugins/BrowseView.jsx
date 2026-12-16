@@ -73,7 +73,7 @@ export default function BrowseView({ api, isAdmin, ops, previews, models, onMode
 
   return (
     <div className="pl-browse" data-testid="plugins-browse">
-      <div className="ad-toolbar pl-toolbar">
+      <div className="ao-toolbar pl-toolbar">
         <SearchField value={typed} onChange={setTyped} label={t('plugins.browse.search')} testId="plugins-search" />
         {mkts.length > 1 && (
           <span className="dk-select-wrap pl-select">
@@ -144,12 +144,12 @@ function PluginCard({ item, marketplace, isAdmin, op, preview, model, onInstall,
   const update = (item.installs || []).find((i) => i.state === 'update_available')
   const id = `pl-card-${item.plugin.replace(/[^a-zA-Z0-9_-]/g, '-')}`
   return (
-    <li className="ad-card pl-card" aria-labelledby={id} data-testid="plugin-card" data-plugin={item.plugin} data-action={action}>
-      <div className="ad-card__head">
+    <li className="ao-card pl-card" aria-labelledby={id} data-testid="plugin-card" data-plugin={item.plugin} data-action={action}>
+      <div className="ao-card__head">
         <AppIcon id={item.plugin} name={item.name} size={36} />
-        <div className="ad-card__id">
-          <h3 className="ad-entry__title" id={id}>{item.name}</h3>
-          <p className="ad-card__by">
+        <div className="ao-card__id">
+          <h3 className="ao-entry__title" id={id}>{item.name}</h3>
+          <p className="ao-card__by">
             <Icon name="store" aria-hidden="true" />
             {marketplace?.default ? t('plugins.browse.curated') : (marketplace?.name || item.marketplace)}
             {item.author && <> · {t('plugins.browse.by', { author: item.author })}</>}
@@ -157,7 +157,7 @@ function PluginCard({ item, marketplace, isAdmin, op, preview, model, onInstall,
           </p>
         </div>
       </div>
-      {item.description && <p className="ad-entry__text">{item.description}</p>}
+      {item.description && <p className="ao-entry__text">{item.description}</p>}
       {item.category && <span className="ui-tags pl-tags"><Tag icon="tag">{item.category}</Tag></span>}
       {known && <ContributionTags model={known.model} hosts={known.hosts} runsCode={runsCode} />}
       {!known && runsCode === true && <span className="ui-tags pl-tags"><CodeMarks /></span>}
@@ -176,11 +176,11 @@ function PluginCard({ item, marketplace, isAdmin, op, preview, model, onInstall,
           <Tag icon="info" title={t('plugins.adds.curatedHintTitle')} testId="plugin-curated-hint">{t('plugins.adds.curatedHint')}</Tag>
         </span>
       )}
-      <div className="ad-card__foot">
-        {action === 'unsupported' && <p className="ad-card__note" data-testid="plugin-unsupported">{item.reason || t('plugins.browse.unsupported')}</p>}
-        {action === 'admin-only' && <p className="ad-card__note" data-testid="plugin-admin-only">{t('plugins.browse.adminOnly')}</p>}
-        {action === 'off' && <p className="ad-card__note">{t('plugins.browse.userInstallsOff')}</p>}
-        <div className="ad-entry__acts">
+      <div className="ao-card__foot">
+        {action === 'unsupported' && <p className="ao-card__note" data-testid="plugin-unsupported">{item.reason || t('plugins.browse.unsupported')}</p>}
+        {action === 'admin-only' && <p className="ao-card__note" data-testid="plugin-admin-only">{t('plugins.browse.adminOnly')}</p>}
+        {action === 'off' && <p className="ao-card__note">{t('plugins.browse.userInstallsOff')}</p>}
+        <div className="ao-entry__acts">
           {action === 'install' && (
             <Button size="sm" icon="download" onClick={() => onInstall(item)} aria-label={t('plugins.browse.installNamed', { name: item.name })} data-testid="plugin-install">
               {t('plugins.browse.install')}

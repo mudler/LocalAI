@@ -40,6 +40,9 @@ func (e *ModelLoadingError) Error() string {
 	if e.Status.Node != "" {
 		msg += " on node " + e.Status.Node
 	}
+	if e.Status.State == LoadJobStateLoading && e.Status.LoadProgress != nil {
+		return msg + fmt.Sprintf(" (%.0f%%)", *e.Status.LoadProgress)
+	}
 	if e.Status.Progress > 0 {
 		msg += fmt.Sprintf(" (%.0f%%", e.Status.Progress)
 		if e.Status.ETASeconds > 0 {
@@ -66,6 +69,10 @@ func LoadingStatus(job *ModelLoadJob) schema.ModelLoadingStatus {
 		status.ETASeconds = int(eta.Seconds())
 	}
 	now := time.Now()
+	status.PhaseStartedAt = job.PhaseStartedAt
+	status.PhaseBudgetSeconds = job.PhaseBudgetSeconds
+	status.WeightsRead = job.WeightsRead
+	status.LoadProgress = job.LoadProgress
 	status.JobID = job.Generation
 	status.CancelRequested = job.CancelRequested
 	status.LastError = job.LastError

@@ -7,6 +7,8 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
+	"github.com/mudler/LocalAI/core/privacy"
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 	"github.com/mudler/LocalAI/pkg/httpclient"
@@ -47,6 +49,9 @@ type Client struct {
 	// inflight, when set, records the envelope of each call while it runs, so
 	// a host operation of this add-on can find the request it belongs to.
 	inflight *hostops.InFlight
+	// featureLevel is the level the manifest of the running package declares.
+	// It decides whether a request carries the privacy level of the call.
+	featureLevel uint64
 }
 
 var _ contract.Runtime = (*Client)(nil)
@@ -149,6 +154,58 @@ func (c *Client) admitIn(p pool) (func(), error) {
 	var once sync.Once
 	return func() { once.Do(func() { c.mu.Lock(); c.active--; c.mu.Unlock() }) }, nil
 }
+
+// withHostFields sets the privacy level of the call that ctx carries in the
+// request, replacing any value a caller put there. An add-on that declares a
+// feature level below contract.PrivacyFeatureLevel gets no field: its SDK
+// refuses a request with a field it does not know.
+//
+// It also sets the idempotency key that ctx carries, under the same rule for
+// contract.ActionsFeatureLevel. Whatever limit a caller put in the request is
+// dropped here; withAgentLimit is the only way one gets in.
+func (c *Client) withHostFields(ctx context.Context, e *contract.Envelope) {
+	e.Request.Privacy = ""
+	e.Request.AgentLimit = nil
+	e.Request.IdempotencyKey = ""
+	if k := contract.IdempotencyKeyFrom(ctx); k != "" && c.featureLevel >= contract.ActionsFeatureLevel && contract.ValidIdempotencyKey(k) {
+		e.Request.IdempotencyKey = k
+	}
+	if c.featureLevel < contract.PrivacyFeatureLevel {
+		return
+	}
+	switch privacy.FromContext(ctx) {
+	case privacy.MemoryOff:
+		e.Request.Privacy = contract.PrivacyMemoryOff
+	case privacy.ZeroRetention:
+		e.Request.Privacy = contract.PrivacyZeroRetention
+	}
+}
+
+// withAgentLimit puts the resource limit of the agent of the call, which ctx
+// carries, in the request. It is for the calls that run a tool on behalf of a
+// chat (read, act and preview). The apply that follows a confirmation, the
+// output stream and the progress read carry none: the list of the agent may
+// have changed since, and the add-on must not depend on it there. An add-on
+// that declares a level below contract.AgentScopeFeatureLevel gets no field,
+// because its SDK refuses a request with a field it does not know.
+//
+// A limit that is not valid (see contract.ValidAgentLimit) is never dropped:
+// a request with no limit means "no limit", so the call is refused with
+// ErrAgentLimitInvalid and nothing is sent.
+func (c *Client) withAgentLimit(ctx context.Context, e *contract.Envelope) error {
+	if c.featureLevel < contract.AgentScopeFeatureLevel {
+		return nil
+	}
+	l, ok := contract.AgentLimitFrom(ctx)
+	if !ok || l == nil {
+		return nil
+	}
+	if !contract.ValidAgentLimit(l) {
+		return ErrAgentLimitInvalid
+	}
+	e.Request.AgentLimit = l.Clone()
+	return nil
+}
 func (c *Client) valid(e contract.Envelope, scope string) error {
 	if e.Validate(time.Now(), c.limits) != nil || e.Authority.Scope != scope || e.Request.AddonID != c.registration.AddonID || e.Request.Generation != c.registration.Generation {
 		return ErrNotSent
@@ -218,24 +275,24 @@ func (c *Client) send(ctx context.Context, path string, in any) (*http.Response,
 	return resp, nil
 }
 
-// maxReason bounds the reason a refusal carries.
-const maxReason = 64
+// MaxRefusalReason bounds the reason a refusal carries, in bytes. A host that
+// takes a reason from another host applies the same bound.
+const MaxRefusalReason = 200
 
-// refusalReason reads a short printable class from an error answer. Only
-// ASCII letters, digits, space and a few marks survive, so the reason never
-// carries control bytes or a long echo of the request.
+// refusalReason reads the first line of an error answer. The model reads it to
+// correct its call, so all printable ASCII survives: an add-on names the
+// pattern or the field it expects. Control bytes and non-ASCII are dropped and
+// the length is bounded, so the reason cannot forge a log line or echo a whole
+// request.
 func refusalReason(body io.Reader) string {
-	b, _ := io.ReadAll(io.LimitReader(body, maxReason*4))
-	out := make([]byte, 0, maxReason)
+	b, _ := io.ReadAll(io.LimitReader(body, MaxRefusalReason*4))
+	out := make([]byte, 0, MaxRefusalReason)
 	for _, c := range b {
-		if len(out) == maxReason {
+		if c == '\n' || len(out) == MaxRefusalReason {
 			break
 		}
-		switch {
-		case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c >= '0' && c <= '9', c == ' ', c == '_', c == '-', c == '.':
+		if c >= ' ' && c <= '~' {
 			out = append(out, c)
-		case c == '\n':
-			return string(out)
 		}
 	}
 	return strings.TrimSpace(string(out))
@@ -274,17 +331,17 @@ func (c *Client) health(ctx context.Context, r Registration) error {
 }
 
 // begin records the envelope of a call for the host operation channel, with
-// the chat the call was made for when ctx carries one (hostops.WithBinding).
-// The binding stays in the host's record: the envelope sent to the add-on is
+// the chat the call was made for when ctx carries one (hostops.WithBinding)
+// whether an add-on page made it (hostops.WithPageCall), whether it is
+// the apply of a chat's write tool (hostops.WithChatFiles), the chain of
+// reactions it stands at and its privacy level. The record stays
+// in the host's record: the envelope sent to the add-on is
 // the same with or without it. The returned function ends the record.
 func (c *Client) begin(ctx context.Context, env *contract.Envelope) func() {
 	if c.inflight == nil || env == nil {
 		return func() {}
 	}
-	if b, ok := hostops.BindingOf(ctx); ok {
-		return c.inflight.BeginRuntime(*env, b, true, c.registration.Incarnation)
-	}
-	return c.inflight.BeginRuntime(*env, hostops.Binding{}, false, c.registration.Incarnation)
+	return c.inflight.BeginCall(ctx, *env, c.registration.Incarnation)
 }
 func (c *Client) call(ctx context.Context, path string, env *contract.Envelope, in, out any, timeout time.Duration) error {
 	return c.callIn(poolCall, ctx, path, env, in, out, timeout)
@@ -320,6 +377,10 @@ func (c *Client) Read(ctx context.Context, v contract.Envelope) (contract.Result
 	if e := c.valid(v, "read"); e != nil {
 		return r, e
 	}
+	c.withHostFields(ctx, &v)
+	if e := c.withAgentLimit(ctx, &v); e != nil {
+		return r, e
+	}
 	e := c.call(ctx, "/read", &v, v, &r, c.limits.ReadTimeout)
 	if e == nil {
 		e = r.Validate(c.limits)
@@ -339,6 +400,10 @@ func (c *Client) Act(ctx context.Context, v contract.Envelope) (contract.Result,
 		return r, ErrNotSent
 	}
 	if e := c.valid(v, "act"); e != nil {
+		return r, e
+	}
+	c.withHostFields(ctx, &v)
+	if e := c.withAgentLimit(ctx, &v); e != nil {
 		return r, e
 	}
 	slot, refusal := c.reserveJobLease(v)
@@ -374,6 +439,92 @@ func (c *Client) Connector(ctx context.Context, v contract.ConnectorRequest) (co
 	}
 	e := c.callIn(p, ctx, "/connector", nil, v, &r, v.CallTimeout())
 	return r, e
+}
+
+var _ contract.EventsRuntime = (*Client)(nil)
+
+// Events calls the /events route of an add-on that declares an event to
+// describe or to watch. Like Connector, the call is the host's own and
+// carries no envelope. The answer is checked against the declaration.
+func (c *Client) Events(ctx context.Context, v contract.EventsRequest) (contract.EventsResponse, error) {
+	var r contract.EventsResponse
+	if v.Op == contract.EventsDeliverOp {
+		return c.deliver(ctx, v)
+	}
+	d, ok := c.registration.Capabilities.FindEvent(v.Type)
+	if !ok {
+		return r, ErrNotSent
+	}
+	if err := v.Validate(d); err != nil {
+		return r, ErrNotSent
+	}
+	if e := c.callIn(poolCall, ctx, "/events", nil, v, &r, contract.EventsTimeout); e != nil {
+		return r, e
+	}
+	if err := r.Validate(v, d); err != nil {
+		return contract.EventsResponse{}, fmt.Errorf("%w: the answer to %s: %v", ErrRuntime, v.Op, err)
+	}
+	return r, nil
+}
+
+// deliver hands an event of another add-on to this one, which subscribes to
+// its type. Only an add-on of contract.ActionsFeatureLevel or higher gets it:
+// an older SDK does not know the op.
+func (c *Client) deliver(ctx context.Context, v contract.EventsRequest) (contract.EventsResponse, error) {
+	var r contract.EventsResponse
+	self := contract.Manifest{ID: c.registration.AddonID, Capabilities: c.registration.Capabilities}
+	if c.featureLevel < contract.ActionsFeatureLevel || v.Event == nil {
+		return r, ErrUndeliverable
+	}
+	// Each attempt gets an operation of its own, made here: the add-on may
+	// report what it did under it (hostops.DeliveryOps), and what it reports
+	// is one hop further in the chain of the delivered event. A caller's
+	// value is never kept.
+	ev := *v.Event
+	ev.OperationID = ""
+	v.Event = &ev
+	if v.ValidateDelivery(self) != nil {
+		return r, ErrUndeliverable
+	}
+	end, e := c.beginDelivery(ctx, &ev)
+	if e != nil {
+		return r, e
+	}
+	defer end()
+	if e := c.callIn(poolCall, ctx, "/events", nil, v, &r, contract.DeliverTimeout); e != nil {
+		return r, e
+	}
+	if err := r.Validate(v, contract.EventDeclaration{}); err != nil {
+		return contract.EventsResponse{}, fmt.Errorf("%w: the answer to %s: %v", ErrRuntime, v.Op, err)
+	}
+	return r, nil
+}
+
+// beginDelivery records the hand-over of ev for the host operation channel
+// and sets ev.OperationID. Without the actor of the emit (hostops.
+// WithDeliveryActor) the delivery has no operation: the add-on can report
+// nothing while it handles it.
+func (c *Client) beginDelivery(ctx context.Context, ev *contract.DeliveredEvent) (func(), error) {
+	actor, ok := hostops.DeliveryActorOf(ctx)
+	if c.inflight == nil || !ok || actor.UserID != ev.Owner {
+		return func() {}, nil
+	}
+	var nonce [12]byte
+	if _, e := rand.Read(nonce[:]); e != nil {
+		return nil, fmt.Errorf("%w: %v", ErrRuntime, e)
+	}
+	op := "deliver-" + hex.EncodeToString(nonce[:])
+	env := contract.Envelope{
+		Request:   contract.Request{AddonID: c.registration.AddonID, Generation: c.registration.Generation, OperationID: op, Action: "read"},
+		Authority: contract.Authority{Actor: actor, Scope: "read", ExpiresAt: time.Now().Add(contract.DeliverTimeout + 5*time.Second)},
+	}
+	chain := contract.EventChain{Trace: ev.Trace, Hops: ev.Hops}.Next()
+	end, e := c.inflight.BeginDelivery(env, c.registration.Incarnation, chain, privacy.FromContext(ctx))
+	if e != nil {
+		return nil, fmt.Errorf("%w: %v", ErrRuntime, e)
+	}
+	ev.OperationID = op
+	return end, nil
 }
 
 var (
@@ -504,6 +655,10 @@ func (c *Client) Preview(ctx context.Context, v contract.Envelope) (contract.Pre
 	if e := c.valid(v, "preview"); e != nil {
 		return r, e
 	}
+	c.withHostFields(ctx, &v)
+	if e := c.withAgentLimit(ctx, &v); e != nil {
+		return r, e
+	}
 	e := c.call(ctx, "/preview", &v, v, &r, c.limits.PreviewTimeout)
 	if e == nil {
 		e = r.Validate(time.Now(), c.limits)
@@ -534,6 +689,7 @@ func (c *Client) Apply(ctx context.Context, v contract.Envelope, revision contra
 	if revision.Schema == 0 {
 		return r, ErrNotSent
 	}
+	c.withHostFields(ctx, &v)
 	if c.chatOutputTool(v.Request.Arguments) {
 		var wire chatApplyReceipt
 		if err := c.call(ctx, "/apply", &v, ApplyRequest{v, revision}, &wire, c.limits.ApplyTimeout); err != nil {
@@ -571,6 +727,7 @@ func (c *Client) OpenOutput(ctx context.Context, v contract.Envelope, handle str
 	if e := c.valid(v, "output"); e != nil {
 		return nil, e
 	}
+	c.withHostFields(ctx, &v)
 	if (contract.Receipt{OperationID: handle, State: contract.ReceiptUnknown}).Validate(c.limits) != nil {
 		return nil, ErrRuntime
 	}

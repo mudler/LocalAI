@@ -145,7 +145,7 @@ export default function UpdateReview({ install, api, onQueued, onClose }) {
               <h3 className="pl-section__title" id="pl-upd-items">{t('plugins.update.codeItems')}</h3>
               <p className="pl-quiet">{t('plugins.update.codeItemsBody')}</p>
               <ul className="pl-rows">
-                {p.codeItems.map((it) => <li key={it} className="pl-row"><span className="pl-row__name pl-mono ad-wrap">{it}</span></li>)}
+                {p.codeItems.map((it) => <li key={it} className="pl-row"><span className="pl-row__name pl-mono ao-wrap">{it}</span></li>)}
               </ul>
             </section>
           )}

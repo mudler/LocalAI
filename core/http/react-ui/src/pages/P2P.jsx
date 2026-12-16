@@ -34,7 +34,7 @@ export default function P2P() {
 
   return (
     <AdminPage
-      width="full"
+      width="medium"
       className="p2p-page"
       data-testid="p2p-page"
       title={t('title')}
@@ -289,6 +289,7 @@ function DevicesSection({ devices, onRevoke }) {
                     <td>
                       <span className="p2p-label-line">
                         <span className="p2p-cell-title">{d.label || shortPeer(d.peer_id)}</span>
+                        {d.lan_paired && <Tag tone="accent">{t('lanInstance')}</Tag>}
                         {d.sign_in && <Tag tone="accent" icon="user" title={t('devices.signsInHint')} testId={`p2p-device-signin-${d.id}`}>{t('devices.signsIn')}</Tag>}
                       </span>
                       <span className="p2p-cell-sub">{t(`kinds.${d.kind}.title`, d.kind)}</span>

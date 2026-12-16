@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/google/go-containerregistry/pkg/name"
+	v1 "github.com/google/go-containerregistry/pkg/v1"
 	"github.com/google/go-containerregistry/pkg/v1/remote"
 	"github.com/mudler/LocalAI/core/services/addons/catalog"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
@@ -70,9 +71,13 @@ type Installer struct {
 	// SignatureTrust is optional host-provisioned trust, never catalog/artifact input.
 	// Nil preserves public Sigstore TUF trust and all signature requirements.
 	SignatureTrust root.TrustedMaterial
-	Root           string
-	Catalog        catalog.Catalog
-	Host           contract.HostCompatibility
+	// Publishers supplies current scoped alternatives to public trust. A lookup alone permits staging, not publication.
+	Publishers cosignverify.PublisherLookup
+	// AcquirePublisher obtains an owner read lease on the exact current match, serialized against removal. Release must remain valid until called.
+	AcquirePublisher func(context.Context, cosignverify.PublisherMatch) (release func(), err error)
+	Root             string
+	Catalog          catalog.Catalog
+	Host             contract.HostCompatibility
 	// Lookup resolves the tag of a mutable entry to a digest. Nil asks the
 	// registry; tests replace it.
 	Lookup    catalog.DigestLookup
@@ -132,23 +137,7 @@ func (i *Installer) Stage(ctx context.Context, r catalog.Release, progress func(
 		}
 		r.Digest = pin.Digest
 	}
-	root, e := filepath.Abs(i.Root)
-	if e != nil || i.Root == "" {
-		return out, refused("the package folder path", e)
-	}
-	if e = os.MkdirAll(root, 0700); e != nil {
-		return out, e
-	}
-	info, e := os.Lstat(root)
-	if e != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
-		return out, refused("the package folder is not a plain folder", e)
-	}
-	// On Windows, which has no mode bits, the folder is made private to the
-	// current user (a new folder has the access control list of its parent).
-	if _, e = fsperm.RequirePrivate(root, info); e != nil {
-		return out, refused("the package folder must be private to the LocalAI user", e)
-	}
-	dir, e := os.MkdirTemp(root, "stage-")
+	root, dir, e := i.newStageDir()
 	if e != nil {
 		return out, e
 	}
@@ -162,6 +151,7 @@ func (i *Installer) Stage(ctx context.Context, r catalog.Release, progress func(
 		report = progress
 	}
 	x := &extraction{seen: map[string]bool{}}
+	var publisher *cosignverify.PublisherMatch
 	verification := "sha256"
 	if strings.HasPrefix(r.Artifact, "oci://") {
 		ref, e := name.ParseReference(strings.TrimPrefix(r.Artifact, "oci://"))
@@ -169,7 +159,7 @@ func (i *Installer) Stage(ctx context.Context, r catalog.Release, progress func(
 			return out, refused("parsing the artifact reference", e)
 		}
 		pinned := ref.Context().Digest(r.Digest).Name()
-		transport := boundTransport{ctx: ctx, base: httpclient.New().Transport, allowLoopbackHTTP: r.AllowLoopbackHTTP}
+		transport := boundTransport{ctx: ctx, base: credentials.Guard(httpclient.New().Transport), allowLoopbackHTTP: r.AllowLoopbackHTTP}
 		if r.Policy.RequireSignature {
 			report(Progress{Phase: "verifying"})
 			verifier, e := cosignverify.NewVerifier(r.Policy.CosignPolicy(), nil, transport)
@@ -180,7 +170,15 @@ func (i *Installer) Stage(ctx context.Context, r catalog.Release, progress func(
 				return out, refused("setting up the signature check", e)
 			}
 			if e = verifier.VerifyImage(ctx, pinned); e != nil {
-				return out, refused("signature check", e)
+				if i.Publishers == nil {
+					return out, refused("signature check", e)
+				}
+				publisher, e = i.checkPublisher(ctx, r.SourceID, r.Digest, func(lookup cosignverify.PublisherLookup) (*cosignverify.PublisherMatch, error) {
+					return verifier.VerifyPublisherImage(ctx, lookup, pinned)
+				})
+				if e != nil {
+					return out, e
+				}
 			}
 			verification = "sha256+sigstore"
 		}
@@ -200,53 +198,8 @@ func (i *Installer) Stage(ctx context.Context, r catalog.Release, progress func(
 		if e != nil || cfg.OS != r.OS || cfg.Architecture != r.Arch {
 			return out, refused("the image platform does not match the library entry", e)
 		}
-		layers, e := img.Layers()
-		if e != nil || len(layers) > i.fileLimit() {
-			return out, refused("reading the image layers", e)
-		}
-		// The sizes are read first so every report carries the total.
-		var total int64
-		sizes := make([]int64, len(layers))
-		for n, layer := range layers {
-			size, e := layer.Size()
-			if e != nil || size < 0 || size > i.byteLimit()-total {
-				return out, refused("a layer size is unreadable or over the size limit", e)
-			}
-			sizes[n] = size
-			total += size
-		}
-		report(Progress{Phase: "download", Total: total})
-		var downloaded int64
-		for n, layer := range layers {
-			size := sizes[n]
-			h, e := layer.Digest()
-			if e != nil || h.Algorithm != "sha256" {
-				return out, refused("a layer digest is not sha256", e)
-			}
-			rc, e := layer.Compressed()
-			if e != nil {
-				return out, refused("downloading a layer", e)
-			}
-			f, e := i.download(ctx, &progressReader{r: rc, done: downloaded, total: total, report: report}, h.String(), root)
-			_ = rc.Close()
-			downloaded += size
-			report(Progress{Phase: "download", Bytes: downloaded, Total: total})
-			if e != nil {
-				return out, e
-			}
-			e = func() error {
-				defer func() { _ = os.Remove(f.Name()) }()
-				defer func() { _ = f.Close() }()
-				gz, e := gzip.NewReader(f)
-				if e != nil {
-					return e
-				}
-				defer func() { _ = gz.Close() }()
-				return i.extract(ctx, gz, dir, x)
-			}()
-			if e != nil {
-				return out, e
-			}
+		if x.bytes, e = i.extractImage(ctx, img, dir, report); e != nil {
+			return out, e
 		}
 	} else {
 		// HTTP archives have a catalog-pinned SHA256. Sigstore image signatures are
@@ -288,7 +241,7 @@ func (i *Installer) Stage(ctx context.Context, r catalog.Release, progress func(
 			return out, e
 		}
 	}
-	m, images, skillFiles, e := i.inspectStage(dir)
+	m, images, skillFiles, e := i.inspectStage(dir, false)
 	if e != nil {
 		return out, e
 	}
@@ -305,10 +258,103 @@ func (i *Installer) Stage(ctx context.Context, r catalog.Release, progress func(
 	}
 	report(Progress{Phase: "verified", Bytes: x.bytes})
 	signer := ""
-	if verification == "sha256+sigstore" && !catalog.IsOfficialSource(r.SourceID, r.SourceURL) {
-		signer = r.Policy.SignerLabel()
+	var policy *catalog.VerificationPolicy
+	if verification == "sha256+sigstore" {
+		verified := r.Policy
+		policy = &verified
+		if publisher != nil {
+			verification = PublisherVerification
+			signer = r.Policy.SignerLabel()
+		} else if !catalog.IsOfficialSource(r.SourceID, r.SourceURL) {
+			signer = r.Policy.SignerLabel()
+		}
 	}
-	return StagedPackage{&stagedState{owner: i, dir: dir, receipt: PackageReceipt{Digest: r.Digest, SourceID: r.SourceID, SourceURL: r.SourceURL, Channel: r.Channel, Selection: selection, Reference: r.Artifact, Verification: verification, Signer: signer, Manifest: m, Icon: images.icon, Glyph: images.glyph, Skills: skillFiles}}}, nil
+	var indexPublisher *cosignverify.PublisherMatch
+	if match := trusted.IndexPublisher(); match.Revision != 0 {
+		indexPublisher = &match
+	}
+	return StagedPackage{&stagedState{owner: i, dir: dir, receipt: PackageReceipt{IndexPublisher: indexPublisher, Publisher: publisher, Digest: r.Digest, SourceID: r.SourceID, SourceURL: r.SourceURL, Channel: r.Channel, Selection: selection, Reference: r.Artifact, Verification: verification, Signer: signer, Policy: policy, Manifest: m, Icon: images.icon, Glyph: images.glyph, Skills: skillFiles}}}, nil
+}
+
+// newStageDir makes the private package folder when it is missing and a new
+// stage folder in it.
+func (i *Installer) newStageDir() (root, dir string, err error) {
+	root, e := filepath.Abs(i.Root)
+	if e != nil || i.Root == "" {
+		return "", "", refused("the package folder path", e)
+	}
+	if e = os.MkdirAll(root, 0700); e != nil {
+		return "", "", e
+	}
+	info, e := os.Lstat(root)
+	if e != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+		return "", "", refused("the package folder is not a plain folder", e)
+	}
+	// On Windows, which has no mode bits, the folder is made private to the
+	// current user (a new folder has the access control list of its parent).
+	if _, e = fsperm.RequirePrivate(root, info); e != nil {
+		return "", "", refused("the package folder must be private to the LocalAI user", e)
+	}
+	dir, e = os.MkdirTemp(root, "stage-")
+	return root, dir, e
+}
+
+// extractImage downloads the layers of img, checks each against its digest and
+// unpacks them into dir, within the file and byte limits. It returns the size
+// of the expanded layers. The download files go next to dir. A registry image
+// and the image of a signed bundle both come through here.
+func (i *Installer) extractImage(ctx context.Context, img v1.Image, dir string, report func(Progress)) (int64, error) {
+	root := filepath.Dir(dir)
+	x := &extraction{seen: map[string]bool{}}
+	layers, e := img.Layers()
+	if e != nil || len(layers) > i.fileLimit() {
+		return 0, refused("reading the image layers", e)
+	}
+	// The sizes are read first so every report carries the total.
+	var total int64
+	sizes := make([]int64, len(layers))
+	for n, layer := range layers {
+		size, e := layer.Size()
+		if e != nil || size < 0 || size > i.byteLimit()-total {
+			return 0, refused("a layer size is unreadable or over the size limit", e)
+		}
+		sizes[n] = size
+		total += size
+	}
+	report(Progress{Phase: "download", Total: total})
+	var downloaded int64
+	for n, layer := range layers {
+		size := sizes[n]
+		h, e := layer.Digest()
+		if e != nil || h.Algorithm != "sha256" {
+			return 0, refused("a layer digest is not sha256", e)
+		}
+		rc, e := layer.Compressed()
+		if e != nil {
+			return 0, refused("downloading a layer", e)
+		}
+		f, e := i.download(ctx, &progressReader{r: rc, done: downloaded, total: total, report: report}, h.String(), root)
+		_ = rc.Close()
+		downloaded += size
+		report(Progress{Phase: "download", Bytes: downloaded, Total: total})
+		if e != nil {
+			return 0, e
+		}
+		e = func() error {
+			defer func() { _ = os.Remove(f.Name()) }()
+			defer func() { _ = f.Close() }()
+			gz, e := gzip.NewReader(f)
+			if e != nil {
+				return e
+			}
+			defer func() { _ = gz.Close() }()
+			return i.extract(ctx, gz, dir, x)
+		}()
+		if e != nil {
+			return 0, e
+		}
+	}
+	return x.bytes, nil
 }
 
 // inspectStage reads and checks the staged tree: the manifest against the
@@ -317,7 +363,7 @@ func (i *Installer) Stage(ctx context.Context, r catalog.Release, progress func(
 // stagedImages are the verified images of a staged package.
 type stagedImages struct{ icon, glyph *PackageIcon }
 
-func (i *Installer) inspectStage(dir string) (contract.Manifest, stagedImages, []PackageSkill, error) {
+func (i *Installer) inspectStage(dir string, signedBundle bool) (contract.Manifest, stagedImages, []PackageSkill, error) {
 	manifestPath := filepath.Join(dir, "manifest.json")
 	manifestInfo, e := os.Lstat(manifestPath)
 	if e != nil || !manifestInfo.Mode().IsRegular() || manifestInfo.Size() > contract.DefaultLimits().ManifestBytes {
@@ -330,6 +376,9 @@ func (i *Installer) inspectStage(dir string) (contract.Manifest, stagedImages, [
 	m, e := contract.ParseManifest(b)
 	if e != nil {
 		return contract.Manifest{}, stagedImages{}, nil, e
+	}
+	if m.LibrarySources != nil && !signedBundle {
+		return contract.Manifest{}, stagedImages{}, nil, fmt.Errorf("librarySources requires a verified signed bundle")
 	}
 	if e = contract.ValidateManifest(m, i.Host); e != nil {
 		return contract.Manifest{}, stagedImages{}, nil, e

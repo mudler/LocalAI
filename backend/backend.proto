@@ -43,6 +43,12 @@ service Backend {
   rpc TokenizeString(PredictOptions) returns (TokenizationResponse) {}
   rpc Detokenize(DetokenizeRequest) returns (DetokenizeResponse) {}
   rpc Status(HealthMessage) returns (StatusResponse) {}
+  // LoadProgress reports how far a LoadModel that is running has got. The
+  // worker polls it while the load runs, and progress that advances extends
+  // the deadline of the load. It must answer while LoadModel is still running,
+  // from another thread. A backend that does not support it returns gRPC
+  // UNIMPLEMENTED, and the load then has its plain budget.
+  rpc LoadProgress(HealthMessage) returns (LoadProgressResponse) {}
   rpc Detect(DetectOptions) returns (DetectResponse) {}
   // SoundDetection runs an audio-tagging / sound-event-classification model
   // (e.g. CED over the AudioSet ontology) on a clip and returns scored labels.
@@ -422,6 +428,10 @@ message PredictOptions {
   // (see core/promptcache), never from request Metadata.
   string PromptCacheSalt = 57;
 
+  // Opt in to PredictStream progress. Older clients must never receive
+  // extra replies for tokens buffered by the chat parser.
+  bool ReportTokenProgress = 58;
+
   // 24 was never assigned; reserve it so it is not silently reused.
   reserved 24;
 }
@@ -452,6 +462,13 @@ message Reply {
   bytes audio = 6;
   bytes logprobs = 7;  // JSON-encoded logprobs data matching OpenAI format
   repeated ChatDelta chat_deltas = 8;       // Parsed chat deltas from C++ autoparser (streaming + non-streaming)
+  int32 cached_tokens = 9;                  // Prompt tokens served from the backend KV/prompt cache
+
+  // Cumulative accepted completion tokens on a partial reply, or zero
+  // when unavailable. Final usage remains in tokens.
+  int32 progress_tokens = 10;
+  // A metadata-only reply must never reach output or usage callbacks.
+  bool progress_only = 11;
 }
 
 message GrammarTrigger {
@@ -581,6 +598,20 @@ message ModelOptions {
   // support, such as integrated GPUs where mmap loads can hang
   // (ggml-org/llama.cpp#19482). An explicit `mmap:` keeps this false.
   bool MMapManaged = 79;
+
+  // AutoContextTarget is set when ContextSize was chosen by LocalAI from the
+  // model file and the memory of the host that read the config, because the
+  // config sets no context_size. It is the window that choice aimed at. In
+  // distributed mode that host is the frontend, so the router chooses the
+  // window again for the memory of the node that runs the model. 0 means the
+  // context size was set by the user and must reach the backend unchanged.
+  int32 AutoContextTarget = 80;
+
+  // ThreadsManaged is true when Threads is LocalAI's default for the host
+  // that read the config: neither the model config nor the operator set it.
+  // In distributed mode the router replaces it with the default of the node
+  // that runs the model. An explicit `threads:` or --threads is kept.
+  bool ThreadsManaged = 81;
 }
 
 // ProxyOptions configures the cloud-proxy backend. UpstreamURL and
@@ -1000,6 +1031,19 @@ message SlotCacheRequest {
   // backend issued for this model. The client never chooses a file name or a
   // path; the backend must refuse any ID it did not issue for this model.
   string id = 4;
+}
+
+// LoadProgressResponse is the progress of the model load in this process.
+message LoadProgressResponse {
+  // reported is false while the backend has no progress to report: no load
+  // started yet, or the backend cannot measure this load.
+  bool reported = 1;
+  // progress is the fraction of the load done, from 0.0 to 1.0. It only grows
+  // during one load.
+  float progress = 2;
+  // stage names what the backend is loading (for example "text_model" or
+  // "mmproj_model"), for display only.
+  string stage = 3;
 }
 
 message SlotCacheResponse {

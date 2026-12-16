@@ -36,6 +36,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
 	addonruntime "github.com/mudler/LocalAI/core/services/addons/runtime"
 	"github.com/mudler/LocalAI/core/services/addons/toolargs"
+	"github.com/mudler/LocalAI/core/services/buildtrace"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 	"github.com/mudler/xlog"
 )
@@ -113,6 +114,9 @@ type ToolDefinition struct {
 	Kind        string         `json:"kind"`
 	Description string         `json:"description"`
 	Parameters  map[string]any `json:"parameters"`
+	// ParameterOrder is the schema of the manifest, for its key order (see
+	// jsonorder).
+	ParameterOrder json.RawMessage `json:"-"`
 	// Shadows is the built-in chat tool this tool replaces in a chat (see
 	// contract.ToolDefinition.Shadows), or empty. Only the chat consumer acts
 	// on it; every other consumer keeps the namespaced Name.
@@ -154,11 +158,23 @@ type ToolDefinition struct {
 	// (capabilities.resources.agentScoped). A chat of a saved agent then
 	// reaches only the resources on the list of the agent.
 	ResourceScoped bool `json:"-"`
+	// ResourceDefaultAll is true when the manifest says that an agent with no
+	// list may use every resource (capabilities.resources.agentDefault).
+	ResourceDefaultAll bool `json:"-"`
 	// Title and SummaryFields come from the tool definition of the add-on
 	// (see contract.ToolDefinition). They shape what a chat repeats of a
 	// call that waits for a confirmation; the model never sees them.
 	Title         string   `json:"-"`
 	SummaryFields []string `json:"-"`
+	// Effects are what the tool declares it does (see
+	// contract.ToolDefinition.Effects). The chat consumer reads them to
+	// decide whether a call of an unattended run waits for a person.
+	Effects []string `json:"-"`
+	// ChatFiles is true for a write tool that saves files into the folder of
+	// the chat that called it (see contract.ToolDefinition.ChatFiles). The
+	// chat consumer lists those files on the call's card. It is not part of
+	// the wire form.
+	ChatFiles bool `json:"-"`
 }
 
 // ResultKind says what a ToolResult carries.
@@ -406,6 +422,9 @@ type ToolResult struct {
 	// Upstream is the status that the service behind the add-on answered, for
 	// the code upstream_refused. Message says in a sentence what to change.
 	Upstream int `json:"upstream,omitempty"`
+	// Payload is the whole payload of the receipt of a ResultApplied, for a
+	// host caller that reads the result itself. A model never gets it.
+	Payload json.RawMessage `json:"-"`
 }
 
 // ProposalNote is what the model is told after a proposal.
@@ -430,8 +449,8 @@ const noUndoReason = "the add-on keeps no change set for it"
 type Applier interface {
 	// ConfirmProposal applies the stored proposal once.
 	ConfirmProposal(ctx context.Context, actor contract.Actor, id, digest string) (gateway.Proposal, error)
-	// CancelProposal withdraws a pending proposal.
-	CancelProposal(ctx context.Context, actor contract.Actor, id string) (gateway.Proposal, error)
+	// WithdrawProposal takes back the proposal the adapter has just stored.
+	WithdrawProposal(ctx context.Context, actor contract.Actor, id string) error
 }
 
 var _ Applier = (*gateway.Gateway)(nil)
@@ -561,7 +580,7 @@ func (t *ToolAdapter) visible(ctx context.Context, actor contract.Actor) ([]apps
 	if err := checkActor(actor); err != nil {
 		return nil, err
 	}
-	list, err := t.backend.Apps(ctx, actor)
+	list, err := t.apps(ctx, actor)
 	if err != nil {
 		return nil, gateway.ClassifyCheck(err)
 	}
@@ -584,7 +603,7 @@ func (t *ToolAdapter) Controls(ctx context.Context, actor contract.Actor, addonI
 	if err := checkActor(actor); err != nil {
 		return nil, err
 	}
-	list, err := t.backend.Apps(ctx, actor)
+	list, err := t.apps(ctx, actor)
 	if err != nil {
 		return nil, gateway.ClassifyCheck(err)
 	}
@@ -602,7 +621,7 @@ func (t *ToolAdapter) Network(ctx context.Context, actor contract.Actor, addonID
 	if err := checkActor(actor); err != nil {
 		return apps.NetworkView{}, false, err
 	}
-	list, err := t.backend.Apps(ctx, actor)
+	list, err := t.apps(ctx, actor)
 	if err != nil {
 		return apps.NetworkView{}, false, gateway.ClassifyCheck(err)
 	}
@@ -638,7 +657,7 @@ func (t *ToolAdapter) Skills(ctx context.Context, actor contract.Actor) ([]Addon
 	if err := checkActor(actor); err != nil {
 		return nil, err
 	}
-	list, err := t.backend.Apps(ctx, actor)
+	list, err := t.apps(ctx, actor)
 	if err != nil {
 		return nil, gateway.ClassifyCheck(err)
 	}
@@ -671,7 +690,7 @@ func (t *ToolAdapter) ContextFiles(ctx context.Context, actor contract.Actor) ([
 	if err := checkActor(actor); err != nil {
 		return nil, err
 	}
-	list, err := t.backend.Apps(ctx, actor)
+	list, err := t.apps(ctx, actor)
 	if err != nil {
 		return nil, gateway.ClassifyCheck(err)
 	}
@@ -705,7 +724,7 @@ func (t *ToolAdapter) Providers(ctx context.Context, actor contract.Actor) ([]Ad
 	if err := checkActor(actor); err != nil {
 		return nil, err
 	}
-	list, err := t.backend.Apps(ctx, actor)
+	list, err := t.apps(ctx, actor)
 	if err != nil {
 		return nil, gateway.ClassifyCheck(err)
 	}
@@ -736,7 +755,7 @@ func (t *ToolAdapter) UserSettings(ctx context.Context, actor contract.Actor) ([
 	if err := checkActor(actor); err != nil {
 		return nil, err
 	}
-	list, err := t.backend.Apps(ctx, actor)
+	list, err := t.apps(ctx, actor)
 	if err != nil {
 		return nil, gateway.ClassifyCheck(err)
 	}
@@ -763,6 +782,9 @@ type AddonListing struct {
 // manifest declares it.
 type ResourceLabel struct {
 	Noun, NounPlural string
+	// DefaultAll is true when an agent with no list may use every resource
+	// (capabilities.resources.agentDefault).
+	DefaultAll bool
 	// Translations are the translated nouns by language tag.
 	Translations map[string]contract.ResourceText
 }
@@ -773,7 +795,7 @@ func (t *ToolAdapter) Listings(ctx context.Context, actor contract.Actor) ([]Add
 	if err := checkActor(actor); err != nil {
 		return nil, err
 	}
-	list, err := t.backend.Apps(ctx, actor)
+	list, err := t.apps(ctx, actor)
 	if err != nil {
 		return nil, gateway.ClassifyCheck(err)
 	}
@@ -781,7 +803,7 @@ func (t *ToolAdapter) Listings(ctx context.Context, actor contract.Actor) ([]Add
 	for _, a := range list.Apps {
 		l := AddonListing{AddonID: a.ID, Title: a.Title, Description: a.Description}
 		if r := a.Resources; r != nil && r.AgentScoped {
-			l.Resources = &ResourceLabel{Noun: r.Noun, NounPlural: r.NounPlural, Translations: maps.Clone(a.ResourceTexts)}
+			l.Resources = &ResourceLabel{Noun: r.Noun, NounPlural: r.NounPlural, DefaultAll: r.AgentDefault == contract.AgentDefaultAll, Translations: maps.Clone(a.ResourceTexts)}
 		}
 		out = append(out, l)
 	}
@@ -810,7 +832,7 @@ func (t *ToolAdapter) Shadowers(ctx context.Context, actor contract.Actor) ([]Ad
 	if err := checkActor(actor); err != nil {
 		return nil, err
 	}
-	list, err := t.backend.Apps(ctx, actor)
+	list, err := t.apps(ctx, actor)
 	if err != nil {
 		return nil, gateway.ClassifyCheck(err)
 	}
@@ -849,9 +871,9 @@ func definition(a apps.App, d contract.ToolDefinition) (ToolDefinition, bool) {
 	if json.Unmarshal(d.InputSchema, &params) != nil {
 		return ToolDefinition{}, false
 	}
-	def := ToolDefinition{Name: name, AddonID: a.ID, Tool: d.Name, Kind: d.Kind, Description: d.Description, Parameters: params, InstalledAt: a.InstalledAt, OwnerData: a.OwnerData, Permission: contract.ToolPermission(a.Credentialed || a.OwnerData || (a.Resources != nil && a.Resources.AgentScoped), d), Credentialed: a.Credentialed, ApprovalOverridable: d.ApprovalOverridable && d.Approval == contract.ApprovalAlways,
-		ResourceArgument: a.ResourceArgument, ResourceLabel: a.ResourceLabel, ResourceScoped: a.Resources != nil && a.Resources.AgentScoped,
-		Title: d.Title, SummaryFields: slices.Clone(d.SummaryFields), Deferred: d.Deferred}
+	def := ToolDefinition{Name: name, AddonID: a.ID, Tool: d.Name, Kind: d.Kind, Description: d.Description, Parameters: params, ParameterOrder: slices.Clone(d.InputSchema), InstalledAt: a.InstalledAt, OwnerData: a.OwnerData, Permission: contract.ToolPermission(a.Credentialed || a.OwnerData || (a.Resources != nil && a.Resources.AgentScoped), d), Credentialed: a.Credentialed, ApprovalOverridable: d.ApprovalOverridable && d.Approval == contract.ApprovalAlways,
+		ResourceArgument: a.ResourceArgument, ResourceLabel: a.ResourceLabel, ResourceScoped: a.Resources != nil && a.Resources.AgentScoped, ResourceDefaultAll: a.Resources != nil && a.Resources.AgentScoped && a.Resources.AgentDefault == contract.AgentDefaultAll,
+		Title: d.Title, SummaryFields: slices.Clone(d.SummaryFields), Deferred: d.Deferred, Effects: slices.Clone(d.Effects), ChatFiles: d.ChatFiles && d.Kind == contract.ToolKindWrite}
 	// Checked again for the same reason as the schema: a manifest that names a
 	// tool outside the list, or a shadow of the wrong kind or schema, never
 	// shadows it.
@@ -1049,6 +1071,31 @@ func (t *ToolAdapter) ExecuteChat(ctx context.Context, actor contract.Actor, cal
 	return t.execute(hostops.WithBinding(ctx, b), actor, call.conversation, name, arguments)
 }
 
+// IsAction says whether name is an action tool of an add-on the actor can
+// see. An action works for one conversation, so a caller that is no chat has
+// to name one with ExecuteChat.
+func (t *ToolAdapter) IsAction(ctx context.Context, actor contract.Actor, name string) (bool, error) {
+	addonID, tool, ok := ParseToolName(name)
+	if !ok {
+		return false, ErrUnknownTool
+	}
+	list, err := t.visible(liveListing(ctx), actor)
+	if err != nil {
+		return false, err
+	}
+	for _, a := range list {
+		if a.ID != addonID {
+			continue
+		}
+		for _, d := range a.ToolDefinitions {
+			if d.Name == tool {
+				return d.Kind == contract.ToolKindAction, nil
+			}
+		}
+	}
+	return false, ErrUnknownTool
+}
+
 // ExecuteIn runs one tool call of a conversation. The conversation ID comes
 // from the consumer's authenticated request, never from the arguments: it is
 // used only when the call names no resource, to resolve the conversation's
@@ -1063,6 +1110,12 @@ func (t *ToolAdapter) ExecuteIn(ctx context.Context, actor contract.Actor, conve
 }
 
 func (t *ToolAdapter) execute(ctx context.Context, actor contract.Actor, conversationID, name string, arguments json.RawMessage) (ToolResult, error) {
+	// A call is checked against the list as it is now, never against the one
+	// a build of tools shares.
+	ctx = liveListing(ctx)
+	if id, _, ok := ParseToolName(name); ok {
+		defer buildtrace.Start(ctx, "addon:"+id+":call")()
+	}
 	var acted connectionUse
 	res, err := t.executeTool(ctx, actor, conversationID, name, arguments, &acted)
 	if o := OutcomeFrom(ctx); o != nil {
@@ -1177,6 +1230,22 @@ func (t *ToolAdapter) executeTool(ctx context.Context, actor contract.Actor, con
 	if res, refused := limitedResult(ctx, def, name, resource); refused {
 		return res, nil
 	}
+	// The same list, as the add-on sees it: for every tool of an add-on that
+	// opted in, also an action tool, whose resource is the chat and so cannot
+	// carry the limit. The runtime client writes it in the request, for an
+	// add-on that declares the level. Nil means no limit.
+	if scopedBy(def) {
+		var lim *contract.AgentLimit
+		if l, ok := resourceLimitsOf(ctx); ok {
+			lim = l.Effective(def.AddonID)
+		}
+		// A limit the add-on could not be sent is refused here, so the call
+		// does not go out without one.
+		if !contract.ValidAgentLimit(lim) {
+			return ToolResult{Kind: ResultError, Tool: name, Code: CodeAgentLimitInvalid, Note: AgentLimitInvalidNote}, nil
+		}
+		ctx = contract.WithAgentLimit(ctx, lim)
+	}
 	op, err := t.newID()
 	if err != nil {
 		return ToolResult{}, gateway.ErrUnavailable
@@ -1250,7 +1319,7 @@ func (t *ToolAdapter) applyNow(ctx context.Context, actor contract.Actor, name s
 		var unavailable *gateway.ProposalUnavailable
 		if !errors.As(err, &unknown) && !errors.As(err, &unavailable) {
 			// The caller's context may be over; the withdrawal must still run.
-			_, _ = t.apply.CancelProposal(context.WithoutCancel(ctx), actor, p.ID)
+			_ = t.apply.WithdrawProposal(context.WithoutCancel(ctx), actor, p.ID)
 		}
 		return refusedResult(name, err)
 	}
@@ -1267,7 +1336,7 @@ func (t *ToolAdapter) applyNow(ctx context.Context, actor contract.Actor, name s
 		ref.Result = done.Receipt.Result.Payload
 	}
 	note := applyUndoNote(&ref, receiptPayload(done))
-	result := ToolResult{Kind: ResultApplied, Tool: name, Applied: &ref, Note: note}
+	result := ToolResult{Kind: ResultApplied, Tool: name, Applied: &ref, Note: note, Payload: receiptPayload(done)}
 	if done.ChatOutputs {
 		result.Applied.ChatOutputs = true
 		result.Applied.Result = receiptPayload(done)

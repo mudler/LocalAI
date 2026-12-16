@@ -1,0 +1,737 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+LocalAI fit_stream: the host-memory part of the memory fit (--fit).
+
+Upstream's fit checks only the free memory of the GPUs. After it ran,
+common/localai-fit-auto.cpp measures the model again with the fitted
+parameters and (1) when expert weights stay in host memory and no MoE cache is
+set, reserves a MoE expert cache (moe_cache_size, a quarter of the host
+weights, at most 4 GiB) and fits again, so that the fit places the layers
+around it; (2) when the weights, context and compute buffers in host memory do
+not fit in the available RAM (MemAvailable, capped by the cgroup limit, less
+2 GiB), switches the load to mmap with no repack and no pinned host buffer, so
+the host weights stay in the mapping and the kernel reads them on demand
+instead of the load running out of memory; this also covers CPU-only loads,
+where the fit gives up; (3) records what it did in common_params::localai_fit.
+While streaming, the loader maps the expert tensors with random access advice
+and without MAP_POPULATE (src/localai-stream.h), and the CPU MUL_MAT_ID asks
+the kernel to read the experts it selected, in 128 KiB steps
+(ggml/src/ggml-cpu/localai-expert-readahead.h; LLAMA_LOCALAI_EXPERT_READAHEAD,
+set by fit_stream when it streams). Switch:
+common_params::localai_fit_stream (0 off, 1 auto, 2 on; unset takes
+LLAMA_LOCALAI_FIT_STREAM=off|auto|on, then auto). Off neither streams nor lets
+the kernel page the model in from disk: a load whose host weights do not fit in
+the available RAM is refused with a message; a model that fits loads as in
+upstream. Nothing is written to disk.
+Watch ggml-org/llama.cpp#33248 (disk-backed host MoE cache) and #32515 (Linux
+read-ahead); drop when upstream's fit accounts for host memory.
+See backend/cpp/llama-cpp/PATCHES.md in LocalAI.
+
+diff --git a/common/CMakeLists.txt b/common/CMakeLists.txt
+index 3d57014fb..51474c01e 100644
+--- a/common/CMakeLists.txt
++++ b/common/CMakeLists.txt
+@@ -71,6 +71,7 @@ add_library(${TARGET}
+     chat.cpp
+     chat.h
+     common.cpp
++    localai-fit-auto.cpp # LocalAI: fit_stream (patches/0061)
+     common.h
+     console.cpp
+     console.h
+diff --git a/common/common.cpp b/common/common.cpp
+index b8f06c9fe..f4acc4b2b 100644
+--- a/common/common.cpp
++++ b/common/common.cpp
+@@ -4,6 +4,7 @@
+ 
+ #include "build-info.h"
+ #include "common.h"
++#include "localai-fit-auto.h" // LocalAI: fit_stream (patches/0061)
+ 
+ #include "../src/llama-ext.h"
+ 
+@@ -1275,6 +1276,7 @@ void common_fit_apply(common_params & params, llama_model_params & mparams, llam
+         has_draft || spec_mtp ? &extra : nullptr,
+         params.verbosity >= LOG_LEVEL_DEBUG ? GGML_LOG_LEVEL_DEBUG : GGML_LOG_LEVEL_ERROR);
+     localai_fit_report_end(params.localai_fit, localai_fit_status, mparams, cparams, params.tensor_split, params.tensor_buft_overrides.data()); // LocalAI: record the fit
++    localai_fit_auto_apply(params, mparams, cparams); // LocalAI: fit_stream (patches/0061)
+ }
+ 
+ common_init_result::common_init_result(common_params & params, bool model_only) :
+@@ -1283,6 +1285,10 @@ common_init_result::common_init_result(common_params & params, bool model_only)
+     auto cparams = common_context_params_to_llama(params);
+ 
+     common_fit_apply(params, mparams, cparams);
++    if (!params.localai_fit.refusal.empty()) { // LocalAI: fit_stream off refuses a load that would read the disk (patches/0061)
++        COM_ERR("%s\n", params.localai_fit.refusal.c_str());
++        return;
++    }
+ 
+     llama_model * model = common_model_load(params.model.get_paths(), mparams);
+     if (model == NULL) {
+diff --git a/common/common.h b/common/common.h
+index c84698267..06f8505fe 100644
+--- a/common/common.h
++++ b/common/common.h
+@@ -518,6 +518,7 @@ struct common_params {
+     // margin per device in bytes for fitting parameters to free memory:
+     std::vector<size_t> fit_params_target = std::vector<size_t>(llama_max_devices(), 1024 * 1024*1024);
+     localai_fit_report localai_fit; // LocalAI: what the fit decided, filled by common_fit_apply
++    int32_t localai_fit_stream = -1; // LocalAI: fit_stream 0 off, 1 auto, 2 on, -1 unset (patches/0061, localai-fit-auto.h)
+ 
+     enum llama_split_mode split_mode = LLAMA_SPLIT_MODE_LAYER; // how to split the model across GPUs
+     enum llama_load_mode  load_mode  = LLAMA_LOAD_MODE_AUTO; // how to load the model
+diff --git a/common/localai-fit-auto.cpp b/common/localai-fit-auto.cpp
+new file mode 100644
+index 000000000..4ed7429cc
+--- /dev/null
++++ b/common/localai-fit-auto.cpp
+@@ -0,0 +1,393 @@
++// LocalAI: fit_stream, the part of the memory fit that looks at host memory
++// (patches/0061). See localai-fit-auto.h.
++#include "localai-fit-auto.h"
++
++#include "common.h"
++#include "fit.h"
++#include "log.h"
++#include "gguf.h"
++
++#include "../src/localai-stream.h"
++
++#include <algorithm>
++#include <cinttypes>
++#include <cstdlib>
++#include <cstring>
++#include <fstream>
++#include <sstream>
++#include <string>
++#include <vector>
++
++static constexpr int64_t LOCALAI_MIB = 1024 * 1024;
++
++// RAM kept free for the rest of the system when deciding to stream.
++static constexpr int64_t LOCALAI_FIT_RAM_MARGIN = 2048 * LOCALAI_MIB;
++
++// The MoE cache is sized in steps of this size.
++static constexpr int64_t LOCALAI_FIT_MOE_CACHE_STEP = 256 * LOCALAI_MIB;
++
++int localai_fit_stream_from_str(const std::string & value) {
++    if (value == "off" || value == "0" || value == "false") {
++        return LOCALAI_FIT_STREAM_OFF;
++    }
++    if (value == "auto") {
++        return LOCALAI_FIT_STREAM_AUTO;
++    }
++    if (value == "on" || value == "1" || value == "true") {
++        return LOCALAI_FIT_STREAM_ON;
++    }
++    return -1;
++}
++
++static const char * localai_fit_stream_name(int mode) {
++    switch (mode) {
++        case LOCALAI_FIT_STREAM_OFF: return "off";
++        case LOCALAI_FIT_STREAM_ON:  return "on";
++        default:                     return "auto";
++    }
++}
++
++// The single condition for the no-repack and no-host step. Both put the host
++// weights in plain memory that the mapping cannot back. A disk-backed host MoE
++// cache (upstream #33248) keeps the experts out of the host buffers and uploads
++// faster from pinned memory: when it is on, return false here.
++static bool localai_fit_stream_plain_mmap_path(const common_params & /*params*/) {
++    return true;
++}
++
++// Size the MoE cache from the GPU memory the fit left free. Turned off if it
++// does not make decoding faster with the experts in host memory.
++static constexpr bool LOCALAI_FIT_MOE_CACHE_AUTO = true;
++
++static int64_t localai_read_meminfo_available() {
++    std::ifstream in("/proc/meminfo");
++    std::string key;
++    int64_t value = 0;
++    std::string unit;
++    while (in >> key >> value) {
++        std::getline(in, unit);
++        if (key == "MemAvailable:") {
++            return value * 1024;
++        }
++    }
++    return -1;
++}
++
++static int64_t localai_read_int(const std::string & path, bool * is_max = nullptr) {
++    std::ifstream in(path);
++    std::string s;
++    if (!(in >> s)) {
++        return -1;
++    }
++    if (s == "max") {
++        if (is_max) {
++            *is_max = true;
++        }
++        return -1;
++    }
++    return std::strtoll(s.c_str(), nullptr, 10);
++}
++
++static int64_t localai_read_stat(const std::string & path, const char * key) {
++    std::ifstream in(path);
++    std::string k;
++    int64_t v = 0;
++    while (in >> k >> v) {
++        if (k == key) {
++            return v;
++        }
++    }
++    return 0;
++}
++
++// RAM this process can still use: MemAvailable, capped by the headroom of its
++// cgroup (v2) and of each parent cgroup that has a memory limit. The file
++// cache of a cgroup counts as free, as it does in MemAvailable.
++static int64_t localai_ram_available() {
++    int64_t avail = localai_read_meminfo_available();
++
++    // LLAMA_LOCALAI_RAM_MIB caps the RAM that fit_stream counts on, in MiB (a RAM budget for the
++    // model, and a way to test the modes on a host with plenty of RAM)
++    if (const char * cap = std::getenv("LLAMA_LOCALAI_RAM_MIB"); cap != nullptr && *cap != '\0') {
++        const int64_t mib = std::strtoll(cap, nullptr, 10);
++        if (mib > 0) {
++            avail = avail < 0 ? mib * LOCALAI_MIB : std::min(avail, mib * LOCALAI_MIB);
++        }
++    }
++
++    std::ifstream cg("/proc/self/cgroup");
++    std::string line;
++    std::string path;
++    while (std::getline(cg, line)) {
++        if (line.rfind("0::", 0) == 0) {
++            path = line.substr(3);
++            break;
++        }
++    }
++    while (!path.empty()) {
++        const std::string dir = "/sys/fs/cgroup" + (path == "/" ? std::string() : path);
++        bool unlimited = false;
++        const int64_t max = localai_read_int(dir + "/memory.max", &unlimited);
++        if (max > 0) {
++            const int64_t current = localai_read_int(dir + "/memory.current");
++            const int64_t file    = localai_read_stat(dir + "/memory.stat", "file");
++            if (current >= 0) {
++                const int64_t headroom = std::max<int64_t>(0, max - std::max<int64_t>(0, current - file));
++                avail = avail < 0 ? headroom : std::min(avail, headroom);
++            }
++        }
++        if (path == "/") {
++            break;
++        }
++        const size_t slash = path.rfind('/');
++        path = slash == 0 ? "/" : path.substr(0, slash);
++    }
++    return avail;
++}
++
++// number of layers of the model as n_gpu_layers counts them (block_count + 1), 0 if unknown
++static uint32_t localai_gguf_layers(const std::string & path) {
++    gguf_init_params ip = { /*.no_alloc =*/ true, /*.ctx =*/ nullptr };
++    gguf_context * ctx = gguf_init_from_file(path.c_str(), ip);
++    if (ctx == nullptr) {
++        return 0;
++    }
++    uint32_t n = 0;
++    const int64_t arch_id = gguf_find_key(ctx, "general.architecture");
++    if (arch_id >= 0 && gguf_get_kv_type(ctx, arch_id) == GGUF_TYPE_STRING) {
++        const std::string key = std::string(gguf_get_val_str(ctx, arch_id)) + ".block_count";
++        const int64_t id = gguf_find_key(ctx, key.c_str());
++        if (id >= 0 && gguf_get_kv_type(ctx, id) == GGUF_TYPE_UINT32) {
++            n = gguf_get_val_u32(ctx, id) + 1;
++        }
++    }
++    gguf_free(ctx);
++    return n;
++}
++
++static bool localai_has_gpu(const llama_model_params & mparams) {
++    if (mparams.devices != nullptr) {
++        for (ggml_backend_dev_t * d = mparams.devices; *d != nullptr; d++) {
++            const auto type = ggml_backend_dev_type(*d);
++            if (type == GGML_BACKEND_DEVICE_TYPE_GPU || type == GGML_BACKEND_DEVICE_TYPE_IGPU) {
++                return true;
++            }
++        }
++        return false;
++    }
++    for (size_t i = 0; i < ggml_backend_dev_count(); i++) {
++        const auto type = ggml_backend_dev_type(ggml_backend_dev_get(i));
++        if (type == GGML_BACKEND_DEVICE_TYPE_GPU || type == GGML_BACKEND_DEVICE_TYPE_IGPU) {
++            return true;
++        }
++    }
++    return false;
++}
++
++void localai_fit_auto_apply(common_params & params, llama_model_params & mparams, llama_context_params & cparams) {
++    auto & r = params.localai_fit;
++    localai_stream_set_active(false);
++
++    // the field wins; unset (-1), the environment variable gives the default, then auto
++    int mode = params.localai_fit_stream;
++    if (mode < 0) {
++        mode = LOCALAI_FIT_STREAM_AUTO;
++        if (const char * env = std::getenv("LLAMA_LOCALAI_FIT_STREAM"); env != nullptr && *env != '\0') {
++            const int m = localai_fit_stream_from_str(env);
++            if (m >= 0) {
++                mode = m;
++            } else {
++                LOG_WRN("%s: ignoring LLAMA_LOCALAI_FIT_STREAM='%s' (expected off, auto or on)\n", __func__, env);
++            }
++        }
++    }
++
++    auto record = [&]() {
++        r.fit_stream    = localai_fit_stream_name(mode);
++        r.moe_cache_mib = int64_t(cparams.moe_cache_size) / LOCALAI_MIB;
++        r.load_mode     = llama_load_mode_name(mparams.load_mode);
++        r.repack        = mparams.use_extra_bufts;
++        r.no_host       = mparams.no_host;
++    };
++    record();
++    if (r.status == COMMON_PARAMS_FIT_STATUS_ERROR) {
++        return;
++    }
++
++    bool host_override  = false;
++    bool experts_host   = false;
++    for (const llama_model_tensor_buft_override * o = mparams.tensor_buft_overrides; o != nullptr && o->pattern != nullptr; o++) {
++        if (o->buft != nullptr && ggml_backend_buft_is_host(o->buft)) {
++            host_override = true;
++            experts_host  = experts_host || std::strstr(o->pattern, "exps") != nullptr;
++        }
++    }
++
++    const auto paths = params.model.get_paths();
++    if (paths.empty()) {
++        return;
++    }
++    const uint32_t n_layers = localai_gguf_layers(paths[0]);
++    const bool all_on_gpu = localai_has_gpu(mparams) && !host_override &&
++        (mparams.n_gpu_layers < 0 || (n_layers > 0 && uint32_t(mparams.n_gpu_layers) >= n_layers));
++    if (all_on_gpu && mode != LOCALAI_FIT_STREAM_ON) {
++        return; // nothing of note in host memory: upstream's fit is enough
++    }
++
++    const ggml_log_level log_level = params.verbosity >= LOG_LEVEL_DEBUG ? GGML_LOG_LEVEL_DEBUG : GGML_LOG_LEVEL_ERROR;
++    // rows: one per device of the model, then the host, then any other buffer type; the
++    // other buffer types are the CPU's extra ones (repack), which live in host memory
++    std::vector<common_memory_breakdown_row> rows;
++    std::vector<size_t> dev_rows;
++    int64_t host_need = 0;
++    auto measure = [&]() -> bool {
++        try {
++            rows = common_fit_measure(paths, &mparams, &cparams, nullptr, nullptr, log_level);
++        } catch (const std::exception & e) {
++            r.reasons.push_back(std::string("could not measure the memory use: ") + e.what());
++            return false;
++        }
++        dev_rows.clear();
++        host_need = 0;
++        for (size_t i = 0; i < rows.size(); i++) {
++            const auto & row = rows[i];
++            const int64_t used = int64_t(row.model + row.context + row.compute);
++            if (row.kind == common_memory_breakdown_row::DEVICE) {
++                dev_rows.push_back(i);
++                // an integrated GPU allocates from the same RAM
++                ggml_backend_dev_t dev = ggml_backend_dev_by_name(row.name.c_str());
++                if (dev != nullptr && ggml_backend_dev_type(dev) == GGML_BACKEND_DEVICE_TYPE_IGPU) {
++                    host_need += used;
++                }
++            } else {
++                host_need += used;
++            }
++        }
++        return true;
++    };
++    if (!measure()) {
++        return;
++    }
++    const size_t nd = dev_rows.size();
++
++    // 1. MoE cache. The fit fills each GPU up to its margin, so nothing is left over for a
++    //    cache: fit again with the cache reserved, so that the fit gives it the memory
++    //    (the cache is counted in the memory of the context). A quarter of the weights in host
++    //    memory, at most 4 GiB, in steps of 256 MiB; half of that when it does not fit.
++    const bool has_spec = params.speculative.has_dft() || std::find(params.speculative.types.begin(),
++        params.speculative.types.end(), COMMON_SPECULATIVE_TYPE_DRAFT_MTP) != params.speculative.types.end();
++    if (mode != LOCALAI_FIT_STREAM_OFF && LOCALAI_FIT_MOE_CACHE_AUTO && experts_host && cparams.moe_cache_size == 0 && nd > 0 && !has_spec &&
++            r.ran && r.status == COMMON_PARAMS_FIT_STATUS_SUCCESS && r.n_gpu_layers_in < 0) {
++        int64_t host_model = 0;
++        for (const auto & row : rows) {
++            if (row.kind != common_memory_breakdown_row::DEVICE) {
++                host_model += int64_t(row.model);
++            }
++        }
++        int64_t want = std::min<int64_t>(host_model / 4, 4096 * LOCALAI_MIB) / LOCALAI_FIT_MOE_CACHE_STEP * LOCALAI_FIT_MOE_CACHE_STEP;
++
++        // the result of the first fit, to go back to
++        const llama_model_params   saved_m   = mparams;
++        const llama_context_params saved_c   = cparams;
++        const auto                 saved_tbo = params.tensor_buft_overrides;
++        float saved_split[sizeof(params.tensor_split) / sizeof(float)];
++        std::memcpy(saved_split, params.tensor_split, sizeof(saved_split));
++        auto restore = [&]() {
++            mparams = saved_m;
++            cparams = saved_c;
++            params.tensor_buft_overrides = saved_tbo;
++            std::memcpy(params.tensor_split, saved_split, sizeof(saved_split));
++            mparams.tensor_buft_overrides = params.tensor_buft_overrides.data();
++            mparams.tensor_split          = params.tensor_split;
++        };
++
++        bool fitted = false;
++        for (int attempt = 0; attempt < 3 && want >= LOCALAI_FIT_MOE_CACHE_STEP && !fitted; attempt++) {
++            for (auto & o : params.tensor_buft_overrides) {
++                o = { nullptr, nullptr };
++            }
++            std::memset(params.tensor_split, 0, sizeof(saved_split));
++            mparams.n_gpu_layers          = r.n_gpu_layers_in;
++            mparams.tensor_buft_overrides = params.tensor_buft_overrides.data();
++            mparams.tensor_split          = params.tensor_split;
++            cparams.n_ctx                 = r.n_ctx_in;
++            cparams.moe_cache_size        = size_t(want);
++            std::vector<size_t> margins(params.fit_params_target);
++            localai_fit_last_message().clear();
++            const auto st = common_fit_params(paths, &mparams, &cparams, params.tensor_split,
++                params.tensor_buft_overrides.data(), margins.data(), params.fit_params_min_ctx, nullptr, log_level);
++            bool host_experts = false;
++            for (const llama_model_tensor_buft_override * o = mparams.tensor_buft_overrides; o != nullptr && o->pattern != nullptr; o++) {
++                host_experts = host_experts || (o->buft != nullptr && ggml_backend_buft_is_host(o->buft) && std::strstr(o->pattern, "exps") != nullptr);
++            }
++            fitted = st == COMMON_PARAMS_FIT_STATUS_SUCCESS && host_experts;
++            if (!fitted) {
++                restore();
++                want = want / 2 / LOCALAI_FIT_MOE_CACHE_STEP * LOCALAI_FIT_MOE_CACHE_STEP;
++            }
++        }
++        if (fitted) {
++            r.moe_cache_auto = true;
++            r.overrides.clear();
++            localai_fit_report_end(r, COMMON_PARAMS_FIT_STATUS_SUCCESS, mparams, cparams, params.tensor_split, params.tensor_buft_overrides.data());
++            r.reasons.push_back("experts in host memory: reserved " + std::to_string(cparams.moe_cache_size / LOCALAI_MIB) +
++                " MiB of GPU memory for a MoE cache and fitted again");
++        } else {
++            cparams.moe_cache_size = 0;
++        }
++        if (!measure()) {
++            return;
++        }
++    }
++
++    // 2. host memory: stream the host weights from the mapped file when they do not fit
++    const int64_t avail     = localai_ram_available();
++    r.host_weights_mib = host_need / LOCALAI_MIB; // with the memory of integrated GPUs
++    r.ram_avail_mib    = avail >= 0 ? avail / LOCALAI_MIB : -1;
++
++    const bool over = avail >= 0 && host_need > avail - LOCALAI_FIT_RAM_MARGIN;
++    if (mode == LOCALAI_FIT_STREAM_OFF) {
++        // off is no streaming and no silent paging from disk either: a load that would map a file
++        // larger than the RAM is refused, so that it does not read the disk under the user's feet
++        if (over) {
++            r.refusal = "model does not fit in memory and disk streaming is disabled (fit_stream: off): it needs " +
++                std::to_string(host_need / LOCALAI_MIB) + " MiB of host memory and " + std::to_string(avail / LOCALAI_MIB) +
++                " MiB are available (2048 MiB are kept free)";
++            LOG_ERR("%s: %s\n", __func__, r.refusal.c_str());
++        }
++        record();
++        return;
++    }
++    if (mode == LOCALAI_FIT_STREAM_ON || over) {
++        const std::string why = mode == LOCALAI_FIT_STREAM_ON && !over ? "fit_stream on" :
++            "host memory needs " + std::to_string(host_need / LOCALAI_MIB) + " MiB, " +
++            std::to_string(avail / LOCALAI_MIB) + " MiB available less 2048 MiB";
++        switch (mparams.load_mode) {
++            case LLAMA_LOAD_MODE_AUTO:
++            case LLAMA_LOAD_MODE_NONE:
++                mparams.load_mode = LLAMA_LOAD_MODE_MMAP;
++                break;
++            case LLAMA_LOAD_MODE_MMAP:
++                break;
++            default:
++                LOG_WRN("%s: %s, but load mode %s is set: not streaming\n", __func__, why.c_str(), llama_load_mode_name(mparams.load_mode));
++                r.reasons.push_back(why + ": load mode " + llama_load_mode_name(mparams.load_mode) + " set by the user, kept, not streaming");
++                record();
++                return;
++        }
++        if (localai_fit_stream_plain_mmap_path(params)) {
++            mparams.use_extra_bufts = false;
++            mparams.no_host         = true;
++        }
++        // map the experts for random access; LLAMA_LOCALAI_STREAM_MADV=0 keeps upstream's advice
++        const char * madv = std::getenv("LLAMA_LOCALAI_STREAM_MADV");
++        localai_stream_set_active(madv == nullptr || std::strcmp(madv, "0") != 0);
++#ifndef _WIN32
++        setenv("LLAMA_LOCALAI_EXPERT_READAHEAD", "1", 0); // ggml-cpu reads the selected experts ahead; an explicit 0 wins
++#endif
++        r.streaming = true;
++        r.reasons.push_back(why + ": streaming the host weights from the mapped file (mmap, no repack, no host buffer)");
++        LOG_WRN("%s: %s: streaming the host weights from the mapped file\n", __func__, why.c_str());
++    }
++    record();
++}
+diff --git a/common/localai-fit-auto.h b/common/localai-fit-auto.h
+new file mode 100644
+index 000000000..675f381b6
+--- /dev/null
++++ b/common/localai-fit-auto.h
+@@ -0,0 +1,43 @@
++// LocalAI: fit_stream, the part of the memory fit that looks at host memory
++// (patches/0061).
++//
++// Upstream's fit (common/fit.cpp) checks only the free memory of the GPUs and
++// assumes that host memory is unlimited. After it ran, fit_stream:
++//   1. reserves a MoE expert cache (moe_cache_size) and fits again, when expert
++//      weights stay in host memory and no cache is set;
++//   2. when the weights, context and compute buffers in host memory do not fit
++//      in the available RAM (MemAvailable and the cgroup limit, less 2 GiB),
++//      maps the model file and keeps the host weights in the mapping (no
++//      repack, no pinned host buffer), so the kernel reads them on demand
++//      instead of the load running out of memory; the loader then maps the
++//      expert tensors with random access advice (src/localai-stream.h);
++//   3. records what it did in common_params::localai_fit.
++// Switch: common_params::localai_fit_stream (0 off, 1 auto, 2 on; -1 is unset: the
++// environment variable LLAMA_LOCALAI_FIT_STREAM gives the default, then auto). The
++// field wins over the environment.
++//   auto  streams only when the host weights do not fit in the available RAM
++//   on    always streams the host weights
++//   off   neither streams nor lets the kernel page the model in from disk: a load whose
++//         host weights do not fit in the available RAM is refused with a message
++//         (localai_fit.refusal). A model that fits is loaded as upstream does.
++// Nothing here writes to disk: the model file is only read.
++#pragma once
++
++#include "llama.h"
++
++#include <cstdint>
++#include <string>
++
++struct common_params;
++
++enum localai_fit_stream_mode {
++    LOCALAI_FIT_STREAM_OFF  = 0,
++    LOCALAI_FIT_STREAM_AUTO = 1, // stream only when the host weights do not fit in RAM
++    LOCALAI_FIT_STREAM_ON   = 2, // always stream the host weights
++};
++
++// parses off|auto|on (also 0|false as off, 1|true as on); -1 for anything else
++int localai_fit_stream_from_str(const std::string & value);
++
++// runs after common_fit_params() in common_fit_apply()
++void localai_fit_auto_apply(common_params & params, llama_model_params & mparams, llama_context_params & cparams);
+diff --git a/common/localai-fit-report.h b/common/localai-fit-report.h
+index 038f2b3e2..90d868a2c 100644
+--- a/common/localai-fit-report.h
++++ b/common/localai-fit-report.h
+@@ -9,6 +9,7 @@
+ 
+ #include <cstdint>
+ #include <string>
++#include <vector>
+ 
+ struct localai_fit_report {
+     bool        ran             = false; // fit_params was on and the fit ran
+@@ -21,6 +22,19 @@ struct localai_fit_report {
+     uint32_t    n_ctx_loaded    = 0;     // context size of the context that was created
+     std::vector<float> tensor_split;     // tensor_split after the fit (layer counts when the fit placed layers)
+     std::vector<std::pair<std::string, bool>> overrides; // tensor buffer type overrides after the fit: pattern, to host memory
++
++    // fit_stream (patches/0061, common/localai-fit-auto.cpp)
++    std::string fit_stream;               // off, auto or on; empty without 0061
++    int64_t     moe_cache_mib    = 0;     // MoE cache size in use
++    bool        moe_cache_auto   = false; // the MoE cache size was chosen by fit_stream
++    std::string load_mode;                // load mode after fit_stream
++    bool        repack           = true;  // weight repacking (extra buffer types)
++    bool        no_host          = false; // host weights bypass the pinned host buffer
++    int64_t     host_weights_mib = -1;    // weights + context + compute in host memory, -1 = not measured
++    int64_t     ram_avail_mib    = -1;    // RAM available to this process, -1 = unknown
++    bool        streaming        = false; // the host weights are read from the mapped file on demand
++    std::vector<std::string> reasons;     // why fit_stream changed what it changed
++    std::string refusal;                  // fit_stream off: why the load was refused (host weights do not fit in RAM)
+ };
+ 
+ // The reason of the last fit that gave up on this thread. fit.cpp sets it where
+diff --git a/ggml/src/ggml-cpu/ggml-cpu.c b/ggml/src/ggml-cpu/ggml-cpu.c
+index 56943f0cd..1cf89e1a0 100644
+--- a/ggml/src/ggml-cpu/ggml-cpu.c
++++ b/ggml/src/ggml-cpu/ggml-cpu.c
+@@ -50,6 +50,7 @@
+ #ifdef GGML_USE_LLAMAFILE
+ #include "llamafile/sgemm.h"
+ #endif
++#include "localai-expert-readahead.h" // LocalAI: streamed experts (patches/0061)
+ 
+ #ifdef GGML_USE_CPU_RISCV64_SPACEMIT
+ #    include "spacemit/ime.h"
+@@ -1809,6 +1810,7 @@ static void ggml_compute_forward_mul_mat_id(
+                 matrix_row_counts[i02] += 1;
+             }
+         }
++        localai_expert_readahead(src0->data, src0->nb[2], matrix_row_counts, n_as); // LocalAI: streamed experts (patches/0061)
+     }
+ 
+     // reset current_chunk
+diff --git a/ggml/src/ggml-cpu/localai-expert-readahead.h b/ggml/src/ggml-cpu/localai-expert-readahead.h
+new file mode 100644
+index 000000000..fe4526868
+--- /dev/null
++++ b/ggml/src/ggml-cpu/localai-expert-readahead.h
+@@ -0,0 +1,54 @@
++// LocalAI: expert-keyed read-ahead for MoE weights streamed from a mapped
++// file (patches/0061).
++//
++// When the host weights do not fit in RAM, LocalAI's fit_stream maps the model
++// and the loader marks the expert tensors MADV_RANDOM, so a page fault reads
++// one page. Before a CPU MUL_MAT_ID, this asks the kernel to read the selected
++// experts of the op, all at once, in 128 KiB steps (one large WILLNEED range
++// is cut to the read-ahead window, see ggml-org/llama.cpp#32515). Only hints:
++// the result is the same. Switch: LLAMA_LOCALAI_EXPERT_READAHEAD=1, which
++// fit_stream sets when it streams; unset or 0 is the upstream path.
++#pragma once
++
++#include <stdint.h>
++
++#if defined(__linux__)
++#include <stdatomic.h>
++#include <stdlib.h>
++#include <sys/mman.h>
++#include <unistd.h>
++
++static int localai_expert_readahead_on(void) {
++    static atomic_int state = -1;
++    int s = atomic_load(&state);
++    if (s < 0) {
++        const char * e = getenv("LLAMA_LOCALAI_EXPERT_READAHEAD");
++        s = e != NULL && atoi(e) > 0;
++        atomic_store(&state, s);
++    }
++    return s;
++}
++
++// counts[e] > 0 for the experts the op uses; expert e is bytes [e*nb2, (e+1)*nb2) of data
++static void localai_expert_readahead(const void * data, size_t nb2, const int64_t * counts, int n_as) {
++    if (data == NULL || !localai_expert_readahead_on()) {
++        return;
++    }
++    const uintptr_t page = (uintptr_t) sysconf(_SC_PAGESIZE);
++    const uintptr_t step = 128 * 1024;
++    for (int e = 0; e < n_as; e++) {
++        if (counts[e] == 0) {
++            continue;
++        }
++        const uintptr_t end = (uintptr_t) data + (uintptr_t) e * nb2 + nb2;
++        for (uintptr_t p = ((uintptr_t) data + (uintptr_t) e * nb2) & ~(page - 1); p < end; p += step) {
++            const uintptr_t len = end - p < step ? end - p : step;
++            madvise((void *) p, len, MADV_WILLNEED);
++        }
++    }
++}
++#else
++static void localai_expert_readahead(const void * data, size_t nb2, const int64_t * counts, int n_as) {
++    (void) data; (void) nb2; (void) counts; (void) n_as;
++}
++#endif
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index 426c48741..7fb81bc9c 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -34,6 +34,7 @@ set(LLAMA_CORE_SOURCES
+     llama-memory-hybrid-idx.cpp
+     llama-memory-recurrent.cpp
+     llama-mmap.cpp
++    localai-stream.cpp # LocalAI: streaming hints (patches/0061)
+     llama-model-loader.cpp
+     llama-model-saver.cpp
+     llama-model.cpp
+diff --git a/src/llama-model-loader.cpp b/src/llama-model-loader.cpp
+index 603e68d5f..7e86e96f4 100644
+--- a/src/llama-model-loader.cpp
++++ b/src/llama-model-loader.cpp
+@@ -1,4 +1,5 @@
+ #include "llama-model-loader.h"
++#include "localai-stream.h" // LocalAI: streaming hints (patches/0061)
+ 
+ #include "ggml-alloc.h"
+ #include "ggml.h"
+@@ -1610,8 +1611,12 @@ void llama_model_loader::init_mappings(bool prefetch, llama_mlocks * mlock_mmaps
+ 
+             const size_t prefetch_size = prefetch && use_mmap ? -1 : 0;
+ 
++            llama_mmap::ranges map_ranges = lazy.for_file(idx); // LocalAI: plus the expert ranges when streaming (patches/0061)
++            if (localai_stream_active()) {
++                localai_stream_add_expert_ranges(weights_map, idx, map_ranges);
++            }
+             std::unique_ptr<llama_mmap> mapping = std::make_unique<llama_mmap>(file.get(), prefetch_size, is_numa,
+-                    lazy.for_file(idx));
++                    map_ranges);
+             mmaps_used.emplace_back(mapping->size(), 0);
+             if (mlock_mmaps) {
+                 std::unique_ptr<llama_mlock> mlock_mmap(new llama_mlock());
+diff --git a/src/localai-stream.cpp b/src/localai-stream.cpp
+new file mode 100644
+index 000000000..ce8f8649c
+--- /dev/null
++++ b/src/localai-stream.cpp
+@@ -0,0 +1,14 @@
++// LocalAI: weight streaming hints for the model loader (patches/0061).
++#include "localai-stream.h"
++
++#include <atomic>
++
++static std::atomic<bool> g_localai_stream_active{false};
++
++void localai_stream_set_active(bool active) {
++    g_localai_stream_active.store(active);
++}
++
++bool localai_stream_active(void) {
++    return g_localai_stream_active.load();
++}
+diff --git a/src/localai-stream.h b/src/localai-stream.h
+new file mode 100644
+index 000000000..5fe3b37d2
+--- /dev/null
++++ b/src/localai-stream.h
+@@ -0,0 +1,31 @@
++// LocalAI: weight streaming hints for the model loader (patches/0061).
++//
++// When the memory fit decides that the host weights do not fit in the
++// available RAM (common/localai-fit-auto.cpp), it maps the model and marks
++// the process as streaming. The loader then maps the MoE expert tensors with
++// random access advice and without MAP_POPULATE, so that the kernel reads
++// only the experts in use instead of faulting the whole file in.
++#pragma once
++
++#include "llama.h"
++
++#include <cstddef>
++#include <string>
++#include <utility>
++#include <vector>
++
++LLAMA_API void localai_stream_set_active(bool active);
++LLAMA_API bool localai_stream_active(void);
++
++// Adds the file ranges of the expert tensors of file idx to ranges (the
++// ranges llama_mmap maps with random access advice and without populate).
++// Map is the loader's map of tensor name to llama_tensor_weight.
++template <typename Map>
++void localai_stream_add_expert_ranges(const Map & weights, size_t idx, std::vector<std::pair<size_t, size_t>> & ranges) {
++    for (const auto & it : weights) {
++        const auto & w = it.second;
++        if (w.idx == idx && it.first.find("_exps") != std::string::npos) {
++            ranges.emplace_back(w.offs, w.offs + ggml_nbytes(w.tensor));
++        }
++    }
++}

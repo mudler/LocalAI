@@ -12,6 +12,7 @@ import (
 	p2papi "github.com/mudler/LocalAI/core/http/endpoints/p2p"
 	"github.com/mudler/LocalAI/pkg/enginesettings"
 	"github.com/mudler/LocalAI/pkg/enginesettings/builtin"
+	"gorm.io/gorm"
 	"os"
 	"path/filepath"
 	"slices"
@@ -31,6 +32,8 @@ import (
 	"github.com/mudler/LocalAI/core/services/cluster"
 	"github.com/mudler/LocalAI/core/services/failover"
 	"github.com/mudler/LocalAI/core/services/galleryop"
+	"github.com/mudler/LocalAI/core/services/hosthistory"
+	"github.com/mudler/LocalAI/core/services/hosttelemetry"
 	localaitools "github.com/mudler/LocalAI/core/services/localaitools"
 	"github.com/mudler/LocalAI/core/services/modeladmin"
 	"github.com/mudler/LocalAI/core/services/modelupdates"
@@ -38,6 +41,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/nodes/prefixcache"
 	"github.com/mudler/LocalAI/core/services/plugins"
 	"github.com/mudler/LocalAI/core/services/promptcachesvc"
+	"github.com/mudler/LocalAI/core/services/reclaim"
 	"github.com/mudler/LocalAI/core/services/remotes"
 	"github.com/mudler/LocalAI/core/services/routing/billing"
 	"github.com/mudler/LocalAI/core/services/routing/corpus"
@@ -68,8 +72,12 @@ type Client struct {
 	SystemState  *system.SystemState
 	ConfigLoader *config.ModelConfigLoader
 	ModelLoader  *model.ModelLoader
+	// Chains resolves a failover chain named to LoadModel; nil without failover.
+	Chains       *failover.Manager
 	Gallery      *galleryop.GalleryService
 	NodeRegistry *nodes.NodeRegistry
+	// WorkerHistory reads the history of this machine in single mode.
+	WorkerHistory func() *hosthistory.Service
 	// LoadStopper stops the remote work of a cancelled load. It is the same
 	// stopper the HTTP endpoint uses, so both paths stop work the same way.
 	LoadStopper nodes.LoadAttemptStopper
@@ -97,6 +105,11 @@ type Client struct {
 	// runtime_settings.json otherwise. nil makes set_model_memory_policy
 	// report it unavailable.
 	MemorySettings func(ctx context.Context, patch config.RuntimeSettings, by string) error
+	// RuntimeSettings stores and applies other runtime settings the same
+	// way: the cluster-wide ones to the cluster store in distributed mode,
+	// the rest to runtime_settings.json. nil: the tools write the file and
+	// the config of this process themselves.
+	RuntimeSettings func(ctx context.Context, patch config.RuntimeSettings, by string) error
 
 	// FallbackUser is the identity of a call whose context carries no user
 	// (see localaitools.WithUser), and only when SingleUser is set. With
@@ -129,6 +142,14 @@ type Client struct {
 	// PromptCache backs get_prompt_cache and clear_prompt_cache. nil makes
 	// them report a cache that is off.
 	PromptCache PromptCacheSource
+
+	// Reclaim backs storage_status and reclaim_storage. nil makes them fail
+	// with a clear error.
+	Reclaim reclaim.Reclaimer
+
+	// NodeStorage backs the storage tools of worker nodes; nil outside
+	// distributed mode.
+	NodeStorage *nodes.WorkerStorage
 
 	// RouterCorpus + the two factories back the corpus tools
 	// (seed_router_corpus / get_router_corpus_stats /
@@ -172,6 +193,14 @@ type Client struct {
 	// because the chats start after the assistant; nil or a nil service makes
 	// the tools report that the chats are off.
 	SharedFolders func() *sharedfolders.Service
+	// AuthDB returns the account database, or nil when authentication is off.
+	// It backs the user add-on access tools. AddonMetas names the installed
+	// add-ons for them, read as the acting administrator.
+	AuthDB     func() *gorm.DB
+	AddonMetas auth.ListAddonMetas
+	// SaveUserAddons saves a user's add-ons and takes the removed ones away,
+	// as the REST route does. Nil only saves.
+	SaveUserAddons auth.SaveAddonAccess
 	// Chats backs the built-in chat tools (list_chat_tools,
 	// list_host_exec_events). It is read at each call, like SharedFolders.
 	Chats func() *studio.Service
@@ -309,7 +338,7 @@ func (c *Client) GallerySearch(_ context.Context, q localaitools.GallerySearchQu
 	if q.Gallery != "" {
 		galleries = filterGalleries(galleries, q.Gallery)
 	}
-	models, err := gallery.AvailableGalleryModels(galleries, c.SystemState)
+	models, _, err := gallery.AvailableGalleryModels(galleries, c.SystemState)
 	if err != nil {
 		return nil, fmt.Errorf("list gallery models: %w", err)
 	}
@@ -535,7 +564,7 @@ func (c *Client) LoadModel(ctx context.Context, model string) ([]string, error) 
 	// Reuse the same preload path the REST /backend/load endpoint uses, so a
 	// pipeline model loads all its sub-models and the behaviour stays identical
 	// across the in-process and HTTP clients.
-	return backend.PreloadModelByName(ctx, c.ConfigLoader, c.ModelLoader, c.AppConfig, model)
+	return backend.PreloadModelByName(ctx, c.ConfigLoader, c.ModelLoader, c.AppConfig, c.Chains, model)
 }
 
 // ---- Model aliases ----
@@ -627,7 +656,7 @@ func (c *Client) ListBackends(_ context.Context) ([]localaitools.Backend, error)
 }
 
 func (c *Client) ListKnownBackends(_ context.Context) ([]schema.KnownBackend, error) {
-	available, err := gallery.AvailableBackends(c.AppConfig.BackendGalleries, c.SystemState)
+	available, _, err := gallery.AvailableBackends(c.AppConfig.BackendGalleries, c.SystemState)
 	if err != nil {
 		return nil, fmt.Errorf("list known backends: %w", err)
 	}
@@ -927,6 +956,42 @@ func (c *Client) SystemInfo(_ context.Context) (*localaitools.SystemInfo, error)
 // status and drain (deadline, leaving replicas) in both modes. The live
 // state of each route is filled by the HTTP endpoint only. Without a
 // registry (single-process mode) the list is empty.
+func (c *Client) GetWorkerHistory(ctx context.Context, q localaitools.WorkerHistoryQuery) (*localaitools.WorkerHistory, error) {
+	if c.NodeRegistry == nil {
+		if q.NodeID != "" {
+			return nil, errors.New("node_id applies to distributed mode only; leave it empty for this machine")
+		}
+		if c.WorkerHistory == nil {
+			return localaitools.NewWorkerHistory(hosthistory.Daily{}, nil), nil
+		}
+		daily, err := c.WorkerHistory().Daily(ctx, hosttelemetry.LocalID, q.Days)
+		if err != nil {
+			return nil, err
+		}
+		return localaitools.NewWorkerHistory(daily, nil), nil
+	}
+	history := c.NodeRegistry.History()
+	if q.NodeID != "" {
+		if _, err := c.NodeRegistry.Get(ctx, q.NodeID); err != nil {
+			return nil, fmt.Errorf("node %q: %w", q.NodeID, err)
+		}
+		daily, err := history.Daily(ctx, q.NodeID, q.Days)
+		if err != nil {
+			return nil, err
+		}
+		return localaitools.NewWorkerHistory(daily, nil), nil
+	}
+	workers, err := c.NodeRegistry.HistoryWorkers(ctx)
+	if err != nil {
+		return nil, err
+	}
+	cluster, err := history.Cluster(ctx, workers, q.Days)
+	if err != nil {
+		return nil, err
+	}
+	return localaitools.NewWorkerHistory(cluster.Daily, cluster.Workers), nil
+}
+
 func (c *Client) ListNodes(ctx context.Context) ([]localaitools.Node, error) {
 	if c.NodeRegistry == nil {
 		return []localaitools.Node{}, nil
@@ -1184,6 +1249,8 @@ func (c *Client) SetNodeLimits(ctx context.Context, req localaitools.SetNodeLimi
 			VRAMBudget:               req.VRAMBudget,
 			MemoryReclaimerThreshold: req.MemoryReclaimerThreshold,
 			ModelSwap:                req.ModelSwap,
+
+			DistributedMemoryEviction: req.DistributedMemoryEviction,
 		})
 	}
 	if err != nil {
@@ -1197,7 +1264,7 @@ func (c *Client) SetNodeLimits(ctx context.Context, req localaitools.SetNodeLimi
 	return &localaitools.NodeLimits{
 		NodeID: req.NodeID, MaxActiveBackends: l.MaxActiveBackends, VRAMBudget: l.VRAMBudget,
 		MemoryReclaimerEnabled: l.MemoryReclaimerEnabled, MemoryReclaimerThreshold: l.MemoryReclaimerThreshold,
-		ModelSwap: l.ModelSwap, Sources: l.Sources,
+		ModelSwap: l.ModelSwap, DistributedMemoryEviction: l.DistributedMemoryEviction, Sources: l.Sources,
 	}, nil
 }
 
@@ -1282,21 +1349,16 @@ func (c *Client) ToggleModelPinned(ctx context.Context, name string, action mode
 
 // ---- Branding ----
 
-// brandingAssetURL returns the same URL the public REST endpoint would
-// emit (including the cache-busting version) so MCP and HTTP clients see
-// identical wire output.
-func brandingAssetURL(cfg *config.ApplicationConfig, kind, file, defaultURL string) string {
-	return cfg.BrandingAssetURL(kind, file, defaultURL)
-}
-
 func (c *Client) currentBranding() *localaitools.Branding {
-	b := c.AppConfig.Branding
+	b := c.AppConfig.EffectiveBranding()
 	return &localaitools.Branding{
 		InstanceName:      b.InstanceName,
 		InstanceTagline:   b.InstanceTagline,
-		LogoURL:           brandingAssetURL(c.AppConfig, "logo", b.LogoFile, "/static/logo.png"),
-		LogoHorizontalURL: brandingAssetURL(c.AppConfig, "logo_horizontal", b.LogoHorizontalFile, "/static/logo_horizontal.png"),
-		FaviconURL:        brandingAssetURL(c.AppConfig, "favicon", b.FaviconFile, "/favicon.svg"),
+		LogoURL:           b.LogoURL,
+		LogoHorizontalURL: b.LogoHorizontalURL,
+		FaviconURL:        b.FaviconURL,
+		AccentLight:       b.AccentLight,
+		AccentDark:        b.AccentDark,
 	}
 }
 
@@ -1304,7 +1366,13 @@ func (c *Client) GetBranding(_ context.Context) (*localaitools.Branding, error) 
 	return c.currentBranding(), nil
 }
 
-func (c *Client) SetBranding(_ context.Context, req localaitools.SetBrandingRequest) (*localaitools.Branding, error) {
+func (c *Client) SetBranding(ctx context.Context, req localaitools.SetBrandingRequest) (*localaitools.Branding, error) {
+	if c.RuntimeSettings != nil {
+		if err := c.RuntimeSettings(ctx, config.RuntimeSettings{InstanceName: req.InstanceName, InstanceTagline: req.InstanceTagline}, "assistant"); err != nil {
+			return nil, err
+		}
+		return c.currentBranding(), nil
+	}
 	settings, err := c.AppConfig.ReadPersistedSettings()
 	if err != nil {
 		return nil, err
@@ -1937,7 +2005,9 @@ func (c *Client) CancelModelLoad(ctx context.Context, model, jobID string) (loca
 		return result, errors.New("load cancellation is only available in distributed mode")
 	}
 	svc := &nodes.LoadCancelService{Registry: c.NodeRegistry, Stopper: c.LoadStopper}
-	out, err := svc.Cancel(ctx, nodes.LoadJobRef{TrackingKey: model, Generation: jobID})
+	// Jobs are listed under the model that serves the request, as for the
+	// endpoint.
+	out, err := svc.CancelListed(ctx, append(c.ConfigLoader.ServingModelNames(model), model), jobID)
 	if errors.Is(err, nodes.ErrLoadCancelConflict) {
 		return result, fmt.Errorf("a different load attempt is current (job_id %s); read load-status again", out.CurrentJobID)
 	}
@@ -2162,6 +2232,12 @@ func (c *Client) SetChatEgressCeiling(ctx context.Context, ceiling string) (*loc
 	if c.AppConfig == nil {
 		return nil, errors.New("settings are unavailable")
 	}
+	if c.RuntimeSettings != nil {
+		if err := c.RuntimeSettings(ctx, config.RuntimeSettings{ChatsEgressCeiling: &ceiling}, "assistant"); err != nil {
+			return nil, err
+		}
+		return c.GetChatEgress(ctx)
+	}
 	settings, err := c.AppConfig.ReadPersistedSettings()
 	if err != nil {
 		return nil, err
@@ -2346,6 +2422,18 @@ func (c *Client) ClearPromptCache(ctx context.Context, model string) (*localaito
 			return nil, fmt.Errorf("model %q not found", model)
 		}
 		cfg, ok := c.ConfigLoader.GetModelConfig(model)
+		if ok && cfg.IsFailover() {
+			// A chain's prompts are cached under its targets' weights.
+			total := &localaitools.PromptCacheClearResult{}
+			for _, m := range c.ConfigLoader.ChainCacheModels(&cfg) {
+				res, err := c.PromptCache.PromptCacheNodes().Purge(ctx, promptcachesvc.ModelScope(m))
+				if err != nil {
+					return nil, err
+				}
+				total.Files, total.Bytes = total.Files+res.Files, total.Bytes+res.Bytes
+			}
+			return total, nil
+		}
 		if !ok || cfg.Model == "" {
 			return nil, fmt.Errorf("model %q not found", model)
 		}
@@ -2356,4 +2444,74 @@ func (c *Client) ClearPromptCache(ctx context.Context, model string) (*localaito
 		return nil, err
 	}
 	return &localaitools.PromptCacheClearResult{Files: res.Files, Bytes: res.Bytes}, nil
+}
+
+// ---- Storage reclaim ----
+
+func (c *Client) StorageStatus(ctx context.Context) (*localaitools.StorageStatus, error) {
+	if c.Reclaim == nil {
+		return nil, fmt.Errorf("storage reclaim is not available")
+	}
+	st := reclaim.BuildStatus(ctx, c.Reclaim)
+	return &st, nil
+}
+
+func (c *Client) StorageReclaim(ctx context.Context, category string, dryRun bool, incoming int64) (*localaitools.StoragePlan, error) {
+	if c.Reclaim == nil {
+		return nil, fmt.Errorf("storage reclaim is not available")
+	}
+	cat, err := reclaim.ParseCategory(category)
+	if err != nil {
+		return nil, err
+	}
+	var view reclaim.PlanView
+	if dryRun {
+		if incoming < 0 || incoming > reclaim.MaxIncoming {
+			return nil, fmt.Errorf("incoming_bytes is out of range")
+		}
+		view, err = reclaim.Preview(ctx, c.Reclaim, cat, reclaim.PreviewOptions{Incoming: incoming})
+	} else {
+		view, err = reclaim.Run(ctx, c.Reclaim, cat, false)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &view, nil
+}
+
+func (c *Client) nodeStorage() (*nodes.WorkerStorage, error) {
+	if c.NodeStorage == nil {
+		return nil, fmt.Errorf("worker storage needs distributed mode")
+	}
+	return c.NodeStorage, nil
+}
+
+// NodeStorageStatus reports the storage reclaim of one worker node.
+func (c *Client) NodeStorageStatus(ctx context.Context, nodeID string) (*localaitools.NodeStorage, error) {
+	s, err := c.nodeStorage()
+	if err != nil {
+		return nil, err
+	}
+	return s.Status(ctx, nodeID)
+}
+
+// SetNodeStorageLimits sets or clears the override of a worker node.
+func (c *Client) SetNodeStorageLimits(ctx context.Context, req localaitools.SetNodeStorageLimitsRequest) (*localaitools.NodeStorage, error) {
+	s, err := c.nodeStorage()
+	if err != nil {
+		return nil, err
+	}
+	if req.Reset {
+		return s.ClearSettings(ctx, req.NodeID, req.Category)
+	}
+	return s.SetSettings(ctx, req.NodeID, req.Models, req.Staging)
+}
+
+// ReclaimNodeStorage plans or runs a reclaim on a worker node.
+func (c *Client) ReclaimNodeStorage(ctx context.Context, nodeID, category string, dryRun bool) (*localaitools.NodeStoragePlan, error) {
+	s, err := c.nodeStorage()
+	if err != nil {
+		return nil, err
+	}
+	return s.Run(ctx, nodeID, category, dryRun)
 }

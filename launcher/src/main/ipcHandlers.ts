@@ -73,6 +73,9 @@ export type CoreApi = Pick<
   | 'dismissKeyNotice'
   | 'revealApiKey'
   | 'apiKeyCopyText'
+  | 'serverSettingsView'
+  | 'saveServerSettings'
+  | 'serverCommandPreview'
   | 'envVarsView'
   | 'setEnvVar'
   | 'deleteEnvVar'
@@ -207,6 +210,9 @@ export function createIpcHandlers(d: HandlerDeps): { invoke: InvokeHandlers; sen
       d.writeSecretClipboard(text)
       return { ok: true as const }
     },
+    'launcher:server-settings:get': (...a) => (v.noArgs(a), c.serverSettingsView()),
+    'launcher:server-settings:save': (...a) => c.saveServerSettings(v.serverSettingsChanges(v.one(a))),
+    'launcher:server-settings:preview': (...a) => c.serverCommandPreview(v.serverSettingsChanges(v.one(a))),
     'launcher:env:get': (...a) => (v.noArgs(a), c.envVarsView()),
     'launcher:env:set': (...a) => {
       const [name, value] = v.two(a)

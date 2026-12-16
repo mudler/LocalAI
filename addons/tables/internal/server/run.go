@@ -5,8 +5,11 @@ import (
 	"context"
 	"path/filepath"
 
+	"github.com/mudler/LocalAI/addons/tables"
 	"github.com/mudler/LocalAI/addons/tables/internal/store"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
+	"github.com/mudler/LocalAI/pkg/addons/sdk/events"
+	"github.com/mudler/LocalAI/pkg/addons/sdk/hostclient"
 	"github.com/mudler/LocalAI/pkg/addons/sdk/protocol"
 )
 
@@ -65,7 +68,13 @@ func Run(args []string, hooks Hooks) int {
 	if hooks.Store != nil {
 		hooks.Store(st, startup.DataDir)
 	}
-	var rt contract.Runtime = &Tables{Store: st, ExportDir: exports}
+	m, err := contract.ParseManifest(tables.Manifest)
+	if err != nil {
+		return 7
+	}
+	// The changes of rows are reported with events.emit, under the live call
+	// that made them.
+	var rt contract.Runtime = &Tables{Store: st, ExportDir: exports, Emitter: events.NewEmitter(m.Capabilities.Events, hostclient.New(startup))}
 	if hooks.Runtime != nil {
 		rt = hooks.Runtime(rt, startup.DataDir)
 	}

@@ -1,0 +1,209 @@
+{
+  "title": "Konuşan Yüz",
+  "subtitle": "sırayla",
+  "stage": "Yüz ve denetimler",
+  "chips": {
+    "noAvatar": "Avatar modeli yok",
+    "noChat": "Sohbet modeli yok",
+    "defaultVoice": "varsayılan ses"
+  },
+  "empty": {
+    "title": "Eksik modelleri kurun",
+    "avatar": "Bir avatar modeli: avatarforcing-cpp arka ucunu kullanan bir video modeli, örneğin galeriden avatarforcing.",
+    "tts": "Yanıta ses vermek için bir metinden konuşmaya modeli.",
+    "licence": "avatarforcing ağırlıkları CC BY-NC 4.0 ile lisanslanmıştır: yalnızca ticari olmayan amaçlarla kullanın.",
+    "gallery": "Galeride bulun",
+    "errorTitle": "Modeller listelenemedi",
+    "errorBody": "Sunucunun yanıtı: {{message}}"
+  },
+  "notices": {
+    "notAvatar": "{{model}} bir konuşan yüz modeli değil. Ayarlardan bir avatar modeli seçin.",
+    "notStored": "Bu tarayıcı portreyi saklamadı. Sayfayı kapatana kadar kalır.",
+    "copied": "Döküm kopyalandı",
+    "copyFailed": "Panoya kopyalanamadı"
+  },
+  "settings": {
+    "title": "Ayarlar",
+    "desc": "Bu tarayıcıda saklanır. Sonraki tur için geçerli olur.",
+    "close": "Kapat",
+    "models": "Modeller",
+    "pipeline": "Boru hattı",
+    "pipelineNone": "Yok: her modeli seçin",
+    "pipelineHelp": "Bir boru hattı modeli sohbet, yazıya dökme ve konuşma modellerini tek seferde ayarlar.",
+    "role": {
+      "chat": "Sohbet modeli",
+      "stt": "Yazıya dökme modeli",
+      "tts": "Konuşma modeli",
+      "avatar": "Avatar modeli"
+    },
+    "noneInstalled": "Hiçbiri kurulu değil",
+    "voice": "Ses",
+    "voicePlaceholder": "Ses adı (modelin varsayılanı için boş bırakın)",
+    "instructions": "Yönergeler",
+    "instructionsHelp": "Konuşmadan önce sohbet modeline gönderilir. Kısa yanıtlar isteyin: konuşmanın her saniyesi, üretilecek bir saniyelik videodur.",
+    "video": "Video",
+    "nfe": "Kalite (nfe)",
+    "nfeHelp": "Avatar modelinin örnekleyici adımları, 3 ile 12 arası. Varsayılan 6'dır. Düşük değer daha hızlı ve daha az ayrıntılıdır.",
+    "seed": "Tohum",
+    "seedPlaceholder": "Modelin varsayılanı için boş bırakın",
+    "cpuNote": "Video CPU'da yavaştır: konuşmanın her saniyesi için yaklaşık 15 saniyelik iş. GPU çok daha hızlıdır.",
+    "licence": "avatarforcing ağırlıkları CC BY-NC 4.0 ile lisanslanmıştır: yalnızca ticari olmayan amaçlarla kullanın."
+  },
+  "portrait": {
+    "library": "Bu tarayıcıda saklanan portreler",
+    "use": "{{name}} kullan",
+    "remove": "{{name}} kaldır",
+    "add": "Ekle",
+    "upload": "Portre yükle",
+    "untitled": "Portre"
+  },
+  "crop": {
+    "title": "Portreyi kırp",
+    "desc": "Tek bir yüzü karenin ortasına yerleştirin.",
+    "cancel": "İptal",
+    "unreadable": "Bu dosya tarayıcının okuyabildiği bir görsel değil. PNG veya JPEG deneyin.",
+    "preview": "Kırpma önizlemesi. Resmi taşımak için ok tuşlarını kullanın.",
+    "zoom": "Yakınlaştır",
+    "help": "Resmi sürükleyin veya ok tuşlarını kullanın. Yüz karenin yaklaşık yarısını doldurmalı. Portre bu tarayıcıda kalır.",
+    "save": "Bu portreyi kullan"
+  },
+  "status": {
+    "ready": "Hazır",
+    "readyBody": "Düğmeye basılı tutup konuşun veya bir mesaj yazın.",
+    "recording": "Kaydediliyor",
+    "recordingBody": "Söylediklerinizi göndermek için düğmeyi bırakın.",
+    "noPortrait": "Portre ekleyin",
+    "noPortraitBody": "Tek bir yüzün fotoğrafını yükleyin. Burada kareye kırparsınız.",
+    "failed": "Tur başarısız oldu",
+    "videoSlow": "Klip hazırlanıyor. CPU'da konuşmanın her saniyesi için yaklaşık 15 saniye sürer."
+  },
+  "stages": {
+    "title": "Bu turun aşamaları",
+    "transcribe": {
+      "label": "Yazıya dök",
+      "busy": "Kayıt dinleniyor"
+    },
+    "chat": {
+      "label": "Yanıt",
+      "busy": "Yanıt yazılıyor"
+    },
+    "speech": {
+      "label": "Konuşma",
+      "busy": "Yanıt seslendiriliyor"
+    },
+    "video": {
+      "label": "Video",
+      "busy": "Klip hazırlanıyor"
+    }
+  },
+  "mic": {
+    "blocked": {
+      "title": "Mikrofon engellendi",
+      "body": "Adres çubuğundaki kilit simgesine tıklayın, Mikrofon'u İzin ver olarak ayarlayın, ardından tekrar deneyin. Hiçbir şey kaydedilmedi."
+    },
+    "missing": {
+      "title": "Mikrofon yok",
+      "body": "Bu tarayıcıda kullanabileceği bir mikrofon yok. Bunun yerine mesajınızı yazın."
+    },
+    "error": {
+      "title": "Mikrofon başlamadı",
+      "body": "Tekrar deneyin veya bunun yerine mesajınızı yazın."
+    }
+  },
+  "composer": {
+    "label": "Mesaj",
+    "placeholder": "Yüzün yanıtlayacağı bir mesaj yazın",
+    "placeholderSay": "Yüzün ne söylemesi gerektiğini yazın",
+    "hold": "Konuşmak için basılı tutun",
+    "holdHelp": "Konuşurken düğmeyi basılı tutun, sonra bırakın.",
+    "noStt": "Sesle konuşmak için bir yazıya dökme modeli kurun.",
+    "recording": "Kaydediliyor {{time}}",
+    "send": "Yanıtla",
+    "say": "Bunu söyle",
+    "cancel": "İptal",
+    "note": "Yanıtla, sohbet modeline sorar ve yüz cevabını konuşur. Bunu söyle, yüzün metninizi olduğu gibi konuşmasını sağlar."
+  },
+  "transcript": {
+    "title": "Konuşma",
+    "copy": "Kopyala",
+    "empty": "Mesajlarınız ve yanıtlar, her biri klibiyle burada görünür. Bu sekmede kalır ve kaydedilmez.",
+    "user": "Siz",
+    "assistant": "Yüz",
+    "said": "Söylenen",
+    "note": "Not",
+    "cancelled": "Tur iptal edildi",
+    "replay": "Tekrar oynat",
+    "download": "İndir"
+  },
+  "errors": {
+    "tooShort": "Kayıt çok kısaydı. Konuşurken düğmeyi basılı tutun.",
+    "emptyTranscript": "Kayıtta hiçbir söz duyulmadı. Mikrofona daha yakın olarak tekrar deneyin.",
+    "emptyText": "Önce bir mesaj yazın.",
+    "emptyReply": "Sohbet modeli boş bir yanıt verdi. Tekrar deneyin veya başka bir model deneyin.",
+    "noVideo": "Sunucu video döndürmedi.",
+    "stage": "{{stage}} başarısız oldu: {{message}}"
+  },
+  "face": {
+    "portraitAlt": "Yanıtları konuşan portre",
+    "empty": "Yüzü burada görmek için bir portre yükleyin.",
+    "play": "Oynat",
+    "unplayable": "Bu tarayıcı klibi oynatamıyor: H.264 video çözücüsü yok. İzlemek için klibi indirin.",
+    "download": "Klibi indir"
+  },
+  "setup": {
+    "button": "Konuşan yüzü kur",
+    "title": "Konuşan yüzü kur",
+    "desc": "Konuşan bir yüzün ihtiyaç duyduğu modelleri kurar ve bunları bir boru hattı modelinde birleştirir.",
+    "models": "Modeller",
+    "part": {
+      "avatar": "Avatar",
+      "chat": "Sohbet",
+      "stt": "Yazıya dökme",
+      "tts": "Konuşma",
+      "vad": "Ses algılama",
+      "pipeline": "Boru hattı"
+    },
+    "none": "Yok",
+    "installedOption": "{{name}} (kurulu)",
+    "pipelineNote": "{{name}} boru hattı modeli yazıya dökme, sohbet ve konuşma modellerini birleştirir. Talk da bunu kullanabilir.",
+    "plan": "Neler olacak",
+    "checking": "Galeri denetleniyor.",
+    "sizeUnknown": "boyut bilinmiyor",
+    "total": "İndirilecek modeller: {{count}}. Boyut: {{size}}.",
+    "totalPartial": "İndirilecek modeller: {{count}}. Boyut: en az {{size}}; bazı modellerin boyutu bilinmiyor.",
+    "nothing": "Her şey kurulu. Kurulum yalnızca modelleri seçer.",
+    "variant": "Derleme",
+    "state": {
+      "waiting": "Kurulacak",
+      "installing": "Kuruluyor",
+      "done": "Kuruldu",
+      "skipped": "Zaten kurulu",
+      "failed": "Başarısız",
+      "error": "Kullanılamıyor",
+      "cancelled": "İptal edildi"
+    },
+    "progress": "{{name}} kurulum ilerlemesi",
+    "licenceTitle": "Avatar modelinin lisansı",
+    "licenceBody": "avatarforcing ağırlıkları CC BY-NC 4.0 ile lisanslanmıştır. Bunları yalnızca ticari olmayan amaçlarla kullanabilirsiniz.",
+    "licenceAgree": "Avatar modelini yalnızca ticari olmayan amaçlarla kullanacağım.",
+    "install": "Kur ve ayarla",
+    "use": "Bu modelleri kullan",
+    "retry": "Yeniden dene",
+    "cancel": "İptal",
+    "close": "Bitti",
+    "doneBody": "Modeller kuruldu ve seçildi. Boru hattı modeli {{name}}.",
+    "failedBody": "Kurulum durdu. Nedeni giderin, sonra Yeniden dene'yi seçin: kurulu parçalar atlanır.",
+    "cancelledBody": "Kurulum iptal edildi. Yeniden dene, kurulu olmayan parçalarla devam eder.",
+    "adminTitle": "Yalnızca bir yönetici model kurabilir",
+    "adminBody": "Bir yöneticiden bu sayfayı açıp Konuşan yüzü kur'u seçmesini veya şu modelleri kurmasını isteyin:",
+    "forbidden": "Sunucu isteği reddetti: yalnızca bir yönetici model kurabilir.",
+    "lookupFailed": "Galeri okunamadı: {{message}}",
+    "errors": {
+      "none": "Bu parça için bir model seçin.",
+      "notInGallery": "{{name}} bu sunucunun galerisinde yok. Başka bir model seçin.",
+      "lookup": "{{name}} denetlenemedi: {{message}}"
+    },
+    "noPipeline": "Henüz boru hattı modeli yok. Kurulum eksik modelleri kurar ve bir tane yazar.",
+    "settingsHelp": "Eksik modelleri galeriden kurar ve bir boru hattı modeli yazar. Kurulu parçalar atlanır."
+  }
+}

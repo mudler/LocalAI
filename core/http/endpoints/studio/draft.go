@@ -123,7 +123,7 @@ func draftSwitches(c echo.Context) studiosvc.Switches {
 		}
 		return out
 	}
-	sw := studiosvc.Switches{AddonsOff: list("addons_off"), BuiltinsOff: list("builtins_off"), BuiltinsOn: list("builtins_on")}
+	sw := studiosvc.Switches{AddonsOff: list("addons_off"), McpOff: list("mcp_off"), BuiltinsOff: list("builtins_off"), BuiltinsOn: list("builtins_on")}
 	// connections=<addon>:<binding>, comma-separated; an add-on appears once
 	// per binding it may use. The service checks them.
 	for _, pair := range list("connections") {

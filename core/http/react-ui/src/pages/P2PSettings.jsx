@@ -99,17 +99,17 @@ export default function P2PSettings() {
 
   if (error) {
     return (
-      <div className="page page--wide st-page" data-testid="p2p-settings-page">
+      <div className="page page--medium st-page" data-testid="p2p-settings-page">
         <h1 className="dk-sr-only">{t('title')}</h1>
         <P2PTabs />
         <LoadError title={t('loadError')} error={error} onRetry={load} />
       </div>
     )
   }
-  if (!settings) return <div className="page page--wide st-page"><SkeletonRows /></div>
+  if (!settings) return <div className="page page--medium st-page"><SkeletonRows /></div>
 
   return (
-    <div className="page page--wide st-page" data-testid="p2p-settings-page" data-mode={mode}>
+    <div className="page page--medium st-page" data-testid="p2p-settings-page" data-mode={mode}>
       <h1 className="dk-sr-only">{t('title')}</h1>
       <HubHeader supporting={<p className="st-lede">{t(`lede.${mode}`)}</p>} />
       <P2PTabs />

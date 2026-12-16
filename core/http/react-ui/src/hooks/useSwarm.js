@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { nodesApi } from '../utils/api'
+import { readNodeList, readSummary } from '../utils/nodeTelemetry'
 import { usePolling } from './usePolling'
 
 // The cluster roster, read the way the Nodes page always read it.
@@ -13,22 +14,42 @@ import { usePolling } from './usePolling'
 // the page.
 export function useNodeList({ interval = 5000, enabled = true } = {}) {
   const [nodes, setNodes] = useState([])
+  const [aggregates, setAggregates] = useState(null)
   const [status, setStatus] = useState('loading')
+  const summaryAsked = useRef('')
+  const wasCluster = useRef(false)
 
   const read = useCallback(async () => {
     try {
       const data = await nodesApi.list()
-      setNodes(Array.isArray(data) ? data : [])
+      setNodes(readNodeList(data))
+      wasCluster.current = true
       setStatus('ready')
+      // The fleet totals come from the summary (admin only). A server without
+      // it, or a person without the right, is asked once and the page sums the
+      // workers itself.
+      if (summaryAsked.current !== 'no') {
+        try {
+          setAggregates(readSummary(await nodesApi.summary()))
+          summaryAsked.current = 'yes'
+        } catch {
+          // One that answered before failed for a moment: its totals stay.
+          if (summaryAsked.current !== 'yes') {
+            summaryAsked.current = 'no'
+            setAggregates(null)
+          }
+        }
+      }
     } catch (error) {
       const single = error.status === 404 || error.status === 503
         || error.message?.includes('503') || error.message?.includes('Service Unavailable')
-      setStatus(single ? 'single' : 'error')
+      // A cluster does not turn into a single machine under an open page.
+      setStatus(single && !wasCluster.current ? 'single' : 'error')
     }
   }, [])
 
   const { refetch } = usePolling(read, interval, { enabled })
-  return { nodes, status, refetch }
+  return { nodes, aggregates, status, refetch }
 }
 
 // Every loaded replica in the cluster (GET /api/nodes/models). It is one
@@ -41,6 +62,7 @@ export function useReplicas() {
   const [state, setState] = useState('idle')
   const [error, setError] = useState('')
   const started = useRef(false)
+  const loaded = useRef(false)
 
   const load = useCallback(async (force = false) => {
     if (started.current && !force) return
@@ -50,8 +72,11 @@ export function useReplicas() {
       const data = await nodesApi.allModels()
       setRows(Array.isArray(data) ? data : [])
       setError('')
+      loaded.current = true
       setState('loaded')
     } catch (err) {
+      // A failed refresh keeps the rows that were read before.
+      if (loaded.current) return
       setError(err.message || '')
       setState('error')
     }

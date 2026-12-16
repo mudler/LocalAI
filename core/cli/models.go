@@ -42,7 +42,7 @@ type ModelsInstall struct {
 	DisablePredownloadScan   bool     `env:"LOCALAI_DISABLE_PREDOWNLOAD_SCAN" help:"If true, disables the best-effort security scanner before downloading any files." group:"hardening" default:"false"`
 	RequireBackendIntegrity  bool     `env:"LOCALAI_REQUIRE_BACKEND_INTEGRITY,REQUIRE_BACKEND_INTEGRITY" help:"If true, reject backend installs without a configured signature verification policy (OCI URIs) or SHA256 (tarball/HTTP URIs)." group:"hardening" default:"false"`
 	AutoloadBackendGalleries bool     `env:"LOCALAI_AUTOLOAD_BACKEND_GALLERIES" help:"If true, automatically loads backend galleries" group:"backends" default:"true"`
-	ModelArgs                []string `arg:"" optional:"" name:"models" help:"Model configuration URLs to load"`
+	ModelArgs                []string `arg:"" optional:"" name:"models" help:"Gallery model names or OCI references (oci://, ollama://, ocifile://, or a quay.io, ghcr.io or docker.io image) to install"`
 	Variant                  string   `name:"variant" help:"Install a specific variant of a gallery entry that declares them, by the variant's model name. Leave unset to let LocalAI auto-select: builds this hardware cannot run or cannot fit are dropped, the engine this hardware prefers wins, and size decides among equals." group:"models"`
 
 	ModelsCMDFlags `embed:""`
@@ -51,6 +51,7 @@ type ModelsInstall struct {
 type ModelsCMD struct {
 	List    ModelsList    `cmd:"" help:"List the models available in your galleries" default:"withargs"`
 	Install ModelsInstall `cmd:"" help:"Install a model from the gallery"`
+	Scan    ModelsScan    `cmd:"" help:"Statically scan GGUF model files for appended payloads, malware signatures and poisoned chat templates"`
 }
 
 func (ml *ModelsList) Run(ctx *cliContext.Context) error {
@@ -66,7 +67,7 @@ func (ml *ModelsList) Run(ctx *cliContext.Context) error {
 	if err != nil {
 		return err
 	}
-	models, err := gallery.AvailableGalleryModels(galleries, systemState)
+	models, _, err := gallery.AvailableGalleryModels(galleries, systemState)
 	if err != nil {
 		return err
 	}
@@ -136,21 +137,17 @@ func (mi *ModelsInstall) Run(ctx *cliContext.Context) error {
 			}
 		}
 		//startup.InstallModels()
-		models, err := gallery.AvailableGalleryModels(galleries, systemState)
+		models, _, err := gallery.AvailableGalleryModels(galleries, systemState)
 		if err != nil {
 			return err
 		}
 
-		modelURI := downloader.URI(modelName)
-
-		if !modelURI.LooksLikeOCI() {
-			model := gallery.FindGalleryElement(models, modelName)
-			if model == nil {
-				xlog.Error("model not found", "model", modelName)
-				return err
-			}
-
-			err = gallery.SafetyScanGalleryModel(model)
+		galleryModel, err := resolveInstallTarget(models, modelName)
+		if err != nil {
+			return err
+		}
+		if galleryModel != nil {
+			err = gallery.SafetyScanGalleryModel(galleryModel)
 			if err != nil && !errors.Is(err, downloader.ErrNonHuggingFaceFile) {
 				return err
 			}
@@ -167,4 +164,22 @@ func (mi *ModelsInstall) Run(ctx *cliContext.Context) error {
 		}
 	}
 	return nil
+}
+
+// resolveInstallTarget checks one argument of "models install" before anything
+// is downloaded. An OCI reference is installed as is, so it returns no gallery
+// entry. Any other argument must name a gallery entry. A URL is not one: the
+// install would find nothing and exit successfully, so it is refused with the
+// forms the command accepts and where URLs are imported instead.
+func resolveInstallTarget(models []*gallery.GalleryModel, name string) (*gallery.GalleryModel, error) {
+	if downloader.URI(name).LooksLikeOCI() {
+		return nil, nil
+	}
+	if m := gallery.FindGalleryElement(models, name); m != nil {
+		return m, nil
+	}
+	return nil, fmt.Errorf("model %q is not in the configured galleries and is not an OCI reference: "+
+		"\"models install\" accepts a gallery model name (see \"local-ai models list\") or an OCI reference "+
+		"(oci://, ollama://, ocifile://, or a quay.io, ghcr.io or docker.io image); "+
+		"to import a model from a URL, use \"local-ai run <url>\" or the Models page of the web UI", name)
 }

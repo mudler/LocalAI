@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/mudler/LocalAI/pkg/vram"
 	"github.com/mudler/xlog"
@@ -55,8 +56,25 @@ func freeVRAM(n *BackendNode) uint64 {
 // planned here (see memoryUnknownNodes).
 //
 // The plan prefers the node that needs the fewest evictions, then the one with
-// the most free memory already.
-func (r *SmartRouter) planMemoryFit(ctx context.Context, need uint64, candidateNodeIDs []string) (*memoryFitPlan, error) {
+// the most free memory already. evictFirst, when set, is a replica already
+// planned for eviction (a concurrency-group conflict): on its node it is
+// counted first, so the plan does not pick another replica in its place.
+func (r *SmartRouter) planMemoryFit(ctx context.Context, need uint64, candidateNodeIDs []string, evictFirst *NodeModel) (*memoryFitPlan, error) {
+	return r.planMemoryFitOf(ctx, need, candidateNodeIDs, evictFirst, false)
+}
+
+// planAdvisoryMemoryFit is planMemoryFit for an advisory size estimate, one
+// read from a local weight file. It plans only on nodes whose policy allows
+// distributed_memory_eviction (the node's own value, else the cluster
+// setting), and only with replicas that serve no request, even with
+// force_eviction_when_busy: the estimate can be too high, and a guess must
+// not interrupt a request. The order and the protections are those of every
+// other eviction (evictionOrder, evictableReplicas, model_swap).
+func (r *SmartRouter) planAdvisoryMemoryFit(ctx context.Context, need uint64, candidateNodeIDs []string, evictFirst *NodeModel) (*memoryFitPlan, error) {
+	return r.planMemoryFitOf(ctx, need, candidateNodeIDs, evictFirst, true)
+}
+
+func (r *SmartRouter) planMemoryFitOf(ctx context.Context, need uint64, candidateNodeIDs []string, evictFirst *NodeModel, advisory bool) (*memoryFitPlan, error) {
 	if r.db == nil {
 		return nil, nil // no row locks, so no safe eviction
 	}
@@ -76,6 +94,9 @@ func (r *SmartRouter) planMemoryFit(ctx context.Context, need uint64, candidateN
 	var best *memoryFitPlan
 	for i := range nodes {
 		n := &nodes[i]
+		if advisory && !r.nodePolicy(n).DistributedMemoryEviction {
+			continue
+		}
 		ceiling := nodeMemoryCeiling(n)
 		if ceiling < need {
 			continue // even empty, this node cannot hold the model
@@ -109,10 +130,18 @@ func (r *SmartRouter) planMemoryFit(ctx context.Context, need uint64, candidateN
 		if !r.nodePolicy(n).ModelSwap {
 			continue // nothing may be unloaded on this node for a load
 		}
-		if err := r.evictableReplicas(db.Model(&NodeModel{}), []string{n.ID}).
+		force := r.forceEviction() && !advisory
+		if err := r.evictableReplicasOf(db.Model(&NodeModel{}), []string{n.ID}, force).
 			Order(r.evictionOrder()).
 			Find(&evictable).Error; err != nil {
 			return nil, fmt.Errorf("listing evictable replicas on node %s: %w", n.Name, err)
+		}
+		if evictFirst != nil && evictFirst.NodeID == n.ID {
+			if i := slices.IndexFunc(evictable, func(nm NodeModel) bool { return nm.ID == evictFirst.ID }); i > 0 {
+				first := evictable[i]
+				copy(evictable[1:i+1], evictable[:i])
+				evictable[0] = first
+			}
 		}
 		freed := free
 		var evict []NodeModel
@@ -155,23 +184,55 @@ func (r *SmartRouter) makeRoom(ctx context.Context, modelID string, p *replicaPl
 	return r.makeRoomForLimit(ctx, modelID, p)
 }
 
-// runRoomPlan runs the memory and LRU evictions of room on the node of p.
+// runRoomPlan runs the group, memory and LRU evictions of room on the node of p.
 func (r *SmartRouter) runRoomPlan(ctx context.Context, modelID string, p *replicaPlacement, room roomPlan) error {
+	groupEvicted := ""
+	if room.group != nil {
+		if r.evictReplica(ctx, *room.group) {
+			groupEvicted = room.group.ID
+			xlog.Info("Evicted a model that shares a concurrency group with the one being loaded",
+				"model", modelID, "node", p.node.Name, "evicted", room.group.ModelName)
+			// The memory plan counts the same replica; it is gone now.
+			room.memory = slices.DeleteFunc(room.memory, func(nm NodeModel) bool { return nm.ID == groupEvicted })
+		} else {
+			// It took a request or is gone. Without a memory plan the load
+			// goes ahead beside it, as before.
+			xlog.Info("A conflicting replica chosen for eviction is no longer idle",
+				"model", modelID, "node", p.node.Name, "replica_of", room.group.ModelName)
+		}
+	}
 	if len(room.memory) > 0 && r.stillShortOfMemory(ctx, p) {
+		evicted := make([]NodeModel, 0, len(room.memory))
 		for _, nm := range room.memory {
+			if room.advisory {
+				// The estimate is advisory: a replica that took a request
+				// stays, and the load goes ahead with the room there is.
+				if r.evictReplicaOf(ctx, nm, false) {
+					evicted = append(evicted, nm)
+				} else {
+					xlog.Info("A replica chosen for eviction is no longer idle; keeping it and loading the model anyway, as its size estimate is advisory",
+						"model", modelID, "node", p.node.Name, "replica_of", nm.ModelName)
+				}
+				continue
+			}
 			if !r.evictReplica(ctx, nm) {
 				xlog.Info("A replica chosen for eviction is no longer idle; not placing the model on a node without room",
 					"model", modelID, "node", p.node.Name, "replica_of", nm.ModelName)
 				return insufficientMemoryError(modelID, p.estimatedVRAM)
 			}
+			evicted = append(evicted, nm)
 		}
-		evicted := make([]string, 0, len(room.memory))
-		for _, nm := range room.memory {
-			evicted = append(evicted, nm.ModelName)
+		if len(evicted) > 0 {
+			reason := "size estimate"
+			if room.advisory {
+				reason = "size estimate from the weight file (distributed_memory_eviction)"
+			}
+			xlog.Info("Evicted idle models to make room for a model", "model", modelID, "node", p.node.Name,
+				"required_vram", vram.FormatBytes(p.estimatedVRAM), "free_vram", vram.FormatBytes(freeVRAM(p.node)),
+				"evicted", replicaModelNames(evicted), "reason", reason)
+			r.announceMemoryEviction(MemoryEvictionEvent{Node: p.node.Name, NodeID: p.node.ID, Model: modelID,
+				Evicted: replicaModelNames(evicted), Advisory: room.advisory})
 		}
-		xlog.Info("Evicted idle models to make room for a model", "model", modelID, "node", p.node.Name,
-			"required_vram", vram.FormatBytes(p.estimatedVRAM), "free_vram", vram.FormatBytes(freeVRAM(p.node)),
-			"evicted", slices.Compact(slices.Sorted(slices.Values(evicted))))
 	}
 	if room.lru == nil {
 		return nil
@@ -188,13 +249,16 @@ func (r *SmartRouter) runRoomPlan(ctx context.Context, modelID string, p *replic
 			return fmt.Errorf("determining free replica slot on %s: %w", p.node.Name, err)
 		}
 	}
-	if !r.evictReplica(ctx, *room.lru) {
+	switch {
+	case room.lru.ID == groupEvicted:
+		// Evicted above as the group conflict.
+	case !r.evictReplica(ctx, *room.lru):
 		// The planned replica took a request or is gone. Another idle one on
 		// the same node will do; the load is claimed for this node.
 		if _, err := r.evictLRUAndFreeNodeFrom(ctx, []string{p.node.ID}); err != nil {
 			return fmt.Errorf("no room on %s for %s and eviction failed: %w", p.node.Name, modelID, errors.Join(err, ErrNoAvailableNodes))
 		}
-	} else {
+	default:
 		xlog.Info("Evicted LRU model to free capacity",
 			"node", room.lru.NodeID, "model", room.lru.ModelName, "lastUsed", room.lru.LastUsed, "for", modelID)
 	}
@@ -223,9 +287,15 @@ func (r *SmartRouter) stillShortOfMemory(ctx context.Context, p *replicaPlacemen
 // the LRU eviction, so a replica that took a request since the plan was made
 // stays.
 func (r *SmartRouter) evictReplica(ctx context.Context, nm NodeModel) bool {
+	return r.evictReplicaOf(ctx, nm, r.forceEviction())
+}
+
+// evictReplicaOf is evictReplica with the force_eviction_when_busy choice
+// given (see evictableReplicasOf).
+func (r *SmartRouter) evictReplicaOf(ctx context.Context, nm NodeModel, force bool) bool {
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var row NodeModel
-		if err := r.evictableReplicas(tx.Clauses(clause.Locking{Strength: "UPDATE"}), []string{nm.NodeID}).
+		if err := r.evictableReplicasOf(tx.Clauses(clause.Locking{Strength: "UPDATE"}), []string{nm.NodeID}, force).
 			Where("node_models.id = ?", nm.ID).
 			First(&row).Error; err != nil {
 			return err
@@ -266,6 +336,77 @@ func (r *SmartRouter) memoryUnknownNodes(ctx context.Context, candidateNodeIDs [
 		out = append(out, n.ID)
 	}
 	return out, nil
+}
+
+// MemoryEvictionEvent is one eviction for GPU memory: the models unloaded on
+// a node to load another.
+type MemoryEvictionEvent struct {
+	Node     string
+	NodeID   string
+	Model    string
+	Evicted  []string
+	Advisory bool
+}
+
+// SetMemoryEvictionHook sets a function that hears each eviction for GPU
+// memory, after it ran. It is called on its own goroutine, so it may write to
+// a store; the load does not wait for it. nil removes it.
+func (r *SmartRouter) SetMemoryEvictionHook(f func(MemoryEvictionEvent)) {
+	if f == nil {
+		r.onMemoryEviction.Store(nil)
+		return
+	}
+	r.onMemoryEviction.Store(&f)
+}
+
+func (r *SmartRouter) announceMemoryEviction(ev MemoryEvictionEvent) {
+	if f := r.onMemoryEviction.Load(); f != nil {
+		go (*f)(ev)
+	}
+}
+
+// outOfMemoryMarkers are the words a backend uses when a load runs out of
+// memory: llama.cpp, ggml (CUDA, HIP, Vulkan, Metal), PyTorch and the CUDA
+// driver.
+var outOfMemoryMarkers = []string{
+	"out of memory", "out_of_memory", "outofmemory",
+	"cudamalloc failed", "hipmalloc failed", "failed to allocate",
+	"insufficient memory", "not enough memory",
+}
+
+// looksOutOfMemory reports whether a load error reads as running out of memory.
+func looksOutOfMemory(msg string) bool {
+	msg = strings.ToLower(msg)
+	for _, m := range outOfMemoryMarkers {
+		if strings.Contains(msg, m) {
+			return true
+		}
+	}
+	return false
+}
+
+// outOfMemoryHint is the text added to a load error that reads as out of
+// memory on a node where eviction for memory is off: the cause and the two
+// ways to turn it on. It is empty for any other error, and when eviction is
+// on (the hint would then point at a setting that is already set).
+func (r *SmartRouter) outOfMemoryHint(node *BackendNode, msg string) string {
+	if node == nil || !looksOutOfMemory(msg) || r.nodePolicy(node).DistributedMemoryEviction {
+		return ""
+	}
+	return fmt.Sprintf(" (node %s ran out of memory, and unloading idle models to make room is off for it: "+
+		"turn on distributed_memory_eviction in Settings, Models in memory, or allow it for this node with "+
+		"PUT /api/nodes/%s/limits {\"distributed_memory_eviction\":\"allow\"} or LOCALAI_DISTRIBUTED_MEMORY_EVICTION=allow on the worker)",
+		node.Name, node.ID)
+}
+
+// replicaModelNames lists the model names of replicas, sorted and without
+// repeats, for a log line.
+func replicaModelNames(nms []NodeModel) []string {
+	names := make([]string, 0, len(nms))
+	for _, nm := range nms {
+		names = append(names, nm.ModelName)
+	}
+	return slices.Compact(slices.Sorted(slices.Values(names)))
 }
 
 // insufficientMemoryError is the retryable answer when no node can hold a model.

@@ -54,6 +54,25 @@ func storeContract(newStore func() p2ppair.Store) {
 	ctx := context.Background()
 	BeforeEach(func() { s = newStore() })
 
+	It("persists only device admission for a mutual LAN pair, with normal revocation", func() {
+		local, remote := newPeer(), newPeer()
+		svc, err := p2ppair.NewService(s, p2ppair.Config{ServerPeer: local})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(svc.PairLAN(ctx, local, "self")).To(MatchError(p2ppair.ErrMalformed))
+		Expect(svc.PairLAN(ctx, remote, "other")).To(Succeed())
+		Expect(svc.PairLAN(ctx, remote, "duplicate")).To(MatchError(p2ppair.ErrPeerPaired))
+		d, err := s.GetActiveDeviceByPeer(ctx, remote)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(d.Label).To(Equal("other"))
+		Expect(d.OmitOpenRelays).To(BeTrue())
+		Expect(d.Kind).To(Equal(p2ppair.KindDevice))
+		Expect(d.SignIn).To(BeFalse())
+		Expect(d.ClientKeyID).To(BeEmpty())
+		Expect(s.ListInvites(ctx)).To(BeEmpty())
+		Expect(svc.Revoke(ctx, d.ID, "admin")).To(Succeed())
+		Expect(svc.PairLAN(ctx, remote, "again")).To(Succeed())
+	})
+
 	It("creates, gets and lists invites newest first", func() {
 		Expect(s.CreateInvite(ctx, invite("a", time.Hour), "AAAAAAAAA2")).To(Succeed())
 		later := invite("b", time.Hour)

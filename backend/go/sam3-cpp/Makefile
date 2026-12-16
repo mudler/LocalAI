@@ -4,11 +4,11 @@ NATIVE?=false
 
 GOCMD?=go
 GO_TAGS?=
-JOBS?=$(shell nproc --ignore=1)
+JOBS?=$(shell nproc --ignore=1 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)
 
 # sam3.cpp
 SAM3_REPO?=https://github.com/PABannier/sam3.cpp
-SAM3_VERSION?=416186c501d060df7ca02989d49b38080f5f81f3
+SAM3_VERSION?=f7ff7d03b912ecbaec51c3c109372e2968044ae7
 
 ifeq ($(NATIVE),false)
 	CMAKE_ARGS+=-DGGML_NATIVE=OFF
@@ -17,6 +17,12 @@ endif
 # If build type is cublas, then we set -DGGML_CUDA=ON to CMAKE_ARGS automatically
 ifeq ($(BUILD_TYPE),cublas)
 	CMAKE_ARGS+=-DGGML_CUDA=ON
+  # CUDA_DOCKER_ARCH comes from the image build (cuda-docker-arch in the backend
+  # matrix). Empty keeps ggml's default list. The semicolons are escaped for
+  # the shell that runs cmake.
+  ifneq ($(CUDA_DOCKER_ARCH),)
+	CMAKE_ARGS+=-DCMAKE_CUDA_ARCHITECTURES=$(subst ;,\;,$(CUDA_DOCKER_ARCH))
+  endif
 else ifeq ($(BUILD_TYPE),openblas)
 	CMAKE_ARGS+=-DGGML_BLAS=ON -DGGML_BLAS_VENDOR=OpenBLAS
 else ifeq ($(BUILD_TYPE),clblas)

@@ -75,7 +75,12 @@ var _ = Describe("SystemPrompt assembler", func() {
 // the full text of a recipe belongs in its skill, which the model loads only
 // when a task needs it. The value is the measured size (4,266 bytes, about
 // 1,070 tokens) plus about 10%. Raise it only with a reason in the commit.
-const compactBudgetBytes = 4700
+// 4,800 to 4,820: reclaim_storage joined safety rule 1, which must name every
+// mutating tool; the measured size went from 4,784 to 4,803 bytes.
+// set_node_storage_limits and reclaim_node_storage then joined the same rule;
+// a sentence that states no rule left the safety prompt to make room. The
+// studio package has a copy of this value; keep the two in step.
+const compactBudgetBytes = 4820
 
 var _ = Describe("admin recipes", func() {
 	skillName := regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)

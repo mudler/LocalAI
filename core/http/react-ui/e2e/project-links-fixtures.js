@@ -50,6 +50,11 @@ const TRIGGERS = {
   ],
 }
 
+// The automations with steps of a project, in the answer of its triggers route.
+const WORKFLOWS = {
+  p1: [{ id: 'w7', name: 'Launch checklist', trigger_id: 't6', enabled: true }, { id: 'w8', name: 'Copy audit', enabled: false }],
+}
+
 const LOOPS = {
   p1: [
     { id: 'l1', chat_id: 'c1', chat_title: 'Homepage hero rewrite', prompt: 'Review the hero copy again after each edit.', state: 'active' },
@@ -69,7 +74,9 @@ export async function installProjectLinks(page, { kinds = KINDS } = {}) {
       const hold = s.links.delay[name]?.[id]
       if (hold) await new Promise((resolve) => setTimeout(resolve, hold))
       if (s.links.fail.has(name)) return route.fulfill({ status: 500, json: { error: { message: 'database is locked' } } })
-      return route.fulfill({ json: { [name]: structuredClone(data[name][id] || []) } })
+      const json = { [name]: structuredClone(data[name][id] || []) }
+      if (name === 'triggers') json.workflows = structuredClone(WORKFLOWS[id] || [])
+      return route.fulfill({ json })
     })
   }
   await page.route(/\/api\/chats\/connectors\/kinds(\?.*)?$/, (route) => {

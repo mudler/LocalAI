@@ -24,7 +24,7 @@ export function StateChip({ state, title }) {
   const c = CHIP[state] || CHIP.unchecked
   const text = t(`mcpPage.state.${state}`)
   return (
-    <span className="ad-state mcp-state" data-state={state} role="img" aria-label={t('mcpPage.state.label', { state: text })} title={title} data-testid="mcp-state">
+    <span className="ao-state mcp-state" data-state={state} role="img" aria-label={t('mcpPage.state.label', { state: text })} title={title} data-testid="mcp-state">
       <StatusChip status={c.status} tone={c.tone} label={text} dot />
     </span>
   )

@@ -623,6 +623,12 @@ func (c *Connectors) RenewCredential(ctx context.Context, user, addonID, binding
 	if err != nil || b.AddonID != addonID || !b.UsesOAuth() {
 		return CredentialGrant{}, connectors.ErrNoCredential
 	}
+	if err := c.addonAllowed(ctx, user, addonID); err != nil {
+		return CredentialGrant{}, err
+	}
+	if err := c.ownerAllowed(ctx, user, b); err != nil {
+		return CredentialGrant{}, err
+	}
 	entry, err := connectors.EntryUsable(b, true, key, c.wildcardsOf(ctx, b))
 	if err != nil {
 		return CredentialGrant{}, err

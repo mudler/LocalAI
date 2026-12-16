@@ -130,7 +130,7 @@ func historyStores() map[string]func() store.Store {
 			Expect(err).NotTo(HaveOccurred())
 			sqlDB, _ := db.DB()
 			DeferCleanup(func() { _ = sqlDB.Close() })
-			for _, tbl := range []string{"studio_pending", "studio_entry_texts", "studio_entry_text_state", "studio_entries", "studio_chats"} {
+			for _, tbl := range []string{"studio_chat_outputs", "studio_pending", "studio_entry_texts", "studio_entry_text_state", "studio_entries", "studio_chats"} {
 				_ = db.Exec("DELETE FROM " + tbl).Error
 			}
 			st, err := store.NewGORM(db)

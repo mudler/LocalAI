@@ -12,10 +12,9 @@ import (
 // readView is an immutable copy of what the reads of the owner need: the
 // installed add-ons, the operations and the flags that refuse a read.
 //
-// A lifecycle operation holds mu for most of its run (the backup, the commit,
-// the start of the candidate, the restart). A read that waited for mu would
-// wait for the whole upgrade, and so would every frontend that forwards a list
-// to the owner. The journal replaces its values and never changes them in
+// A lifecycle operation holds mu while it publishes a journal transition.
+// A frontend that forwards a list need not wait for that write to disk.
+// The journal replaces its values and never changes them in
 // place, so a shallow copy of the two maps is a consistent snapshot. persist
 // publishes a new one at every journal write, and a read that finds mu free
 // refreshes it first, so an idle owner always answers from current state.

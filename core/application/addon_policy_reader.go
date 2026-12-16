@@ -40,7 +40,11 @@ func (a *Application) studioEgressSettings(ctx context.Context) (egress.Settings
 	if err != nil {
 		return egress.Settings{}, fmt.Errorf("owner egress hosts: %w", err)
 	}
-	out := egress.Settings{Ceiling: egress.Preset(p.Ceiling), Default: egress.Preset(p.Default), AllowPrivate: p.AllowPrivate, Ports: ports, ExtraRegistries: extra}
+	destinations, err := p.DestinationGrants()
+	if err != nil {
+		return egress.Settings{}, fmt.Errorf("owner allowed destinations: %w", err)
+	}
+	out := egress.Settings{AllowedDestinations: destinations, Ceiling: egress.Preset(p.Ceiling), Default: egress.Preset(p.Default), AllowPrivate: p.AllowPrivate, Ports: ports, ExtraRegistries: extra}
 	if p.Ceiling != "" && !out.Ceiling.Valid() || p.Default != "" && !out.Default.Valid() {
 		return egress.Settings{}, gateway.ErrUnavailable
 	}
@@ -66,6 +70,24 @@ func (a *Application) studioSandboxPolicy(ctx context.Context) (sandboxpolicy.Po
 		return sandboxpolicy.Policy{}, err
 	}
 	return snapshot.Policy.SandboxPolicy(), nil
+}
+
+// studioSandboxCustomProfiles are the sandbox profiles the administrator
+// added, read from the owner at each use. Without add-ons there are none. When
+// the owner cannot be read the error goes up: no list must not read as an empty
+// one, which would delete the images of the add-on.
+func (a *Application) studioSandboxCustomProfiles(ctx context.Context) ([]sandboxpolicy.CustomProfile, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if !a.applicationConfig.Addons.Enabled {
+		return nil, nil
+	}
+	snapshot, err := a.readAddonHostPolicy(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return snapshot.Policy.SandboxCustomProfiles, nil
 }
 
 // studioToolPins never substitutes frontend pins when the owner is unavailable.

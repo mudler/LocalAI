@@ -39,7 +39,7 @@ test('Tables opens its database picker with one click on its branded composer bu
   const tables = page.getByRole('button', { name: selectDatabase, exact: true })
   await expect(tables).toHaveAttribute('title', selectDatabase)
   // The button draws the glyph in the button colour, never the tiled icon.
-  const glyph = tables.locator('.ad-glyph')
+  const glyph = tables.locator('.ao-glyph')
   await expect(glyph).toHaveAttribute('data-glyph', '/api/addons/apps/tables/glyph')
   await expect(tables.locator('img')).toHaveCount(0)
   const drawn = await glyph.evaluate(el => {
@@ -61,7 +61,7 @@ test('contributors keep their own initials and keyboard menus contain only their
   await expect(tables).toHaveText('T') // the glyph failed to load: the letter, not the tile
   await expect(tables.locator('img')).toHaveCount(0)
   await expect(notes).toHaveText('N') // no glyph declared
-  await expect(notes.locator('.ad-icon--mark')).toHaveCount(1)
+  await expect(notes.locator('.ao-icon--mark')).toHaveCount(1)
   await notes.focus()
   await page.keyboard.press('Enter')
   const menu = page.getByRole('menu')

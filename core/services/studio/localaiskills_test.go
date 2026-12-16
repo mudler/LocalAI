@@ -186,7 +186,12 @@ func recipeNames() []string {
 // rule 1 names more tools (set_p2p_user_pairing and drain_node among them)
 // and the measured size went to 10,503 bytes; the plugins part is
 // unchanged.
-const adminTurnPromptBudget = 10600
+// 10,600 to 10,700: 7a77eb5fbf added set_user_addons to safety rule 1 and the
+// manage-addon-access skill to the indexes; the measured size went from 10,510
+// to 10,685 bytes.
+// 10,700 to 10,720: reclaim_storage joined safety rule 1, which must name
+// every mutating tool; the measured size went from 10,685 to 10,704 bytes.
+const adminTurnPromptBudget = 10720
 
 var _ = Describe("the admin recipes as skills", func() {
 	ctx := context.Background()

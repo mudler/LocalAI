@@ -6,14 +6,7 @@ import { cssVars } from '../utils/modelLedger'
 import Icon from './Icon'
 import { Button } from './ui'
 import { isAddonInstallOp, needsApproval } from '../utils/addonQueue'
-
-const phaseKeys = {
-  resolving: 'activity.phase.resolving',
-  downloading: 'activity.phase.downloading',
-  verifying: 'activity.phase.verifying',
-  committing: 'activity.phase.committing',
-  persisting: 'activity.phase.persisting',
-}
+import { fileOf, phaseOf } from '../utils/opsActivity'
 
 const nodeStatusKeys = {
   success: 'activity.node.done',
@@ -53,6 +46,9 @@ export default function OperationCard({ operation, onCancel, onPause, onDismiss,
   const listId = useId()
 
   const failed = Boolean(operation.error)
+  // What the server noted without failing the job, such as a GGUF scan finding:
+  // shown whatever the state, so a flagged file is not missed while it installs.
+  const warnings = Array.isArray(operation.warnings) ? operation.warnings : []
   const review = failed && isAddonInstallOp(operation) && needsApproval(operation)
   const name = operation.name || operation.id
   const kind = operation.isAddon ? t('activity.kind.addon') : operation.isBackend ? t('activity.kind.backend') : t('activity.kind.model')
@@ -94,8 +90,11 @@ export default function OperationCard({ operation, onCancel, onPause, onDismiss,
   const byteLabel = Number.isFinite(operation.currentBytes) && Number.isFinite(operation.totalBytes) && operation.totalBytes > 0
     ? `${formatBytes(operation.currentBytes)} / ${formatBytes(operation.totalBytes)}`
     : ''
-  // A queued operation has not started: the verb says all there is.
-  const phaseKey = operation.isQueued ? '' : operation.isAddon ? `activity.addonStage.${operation.stage || operation.phase}` : phaseKeys[operation.phase]
+  const phaseLabel = failed ? '' : phaseOf(operation, t)
+  // For a model with several files, the file it is on ("File 2 of 3: x.gguf").
+  // It replaces the raw server message, which names the same file by its path
+  // on the server.
+  const fileLabel = fileOf(operation, t)
   const etaLabel = formatEta(operation.etaSeconds)
   const rateLabel = Number.isFinite(operation.bytesPerSecond) && operation.bytesPerSecond > 0
     ? `${formatBytes(operation.bytesPerSecond)}/s`
@@ -150,14 +149,18 @@ export default function OperationCard({ operation, onCancel, onPause, onDismiss,
             {cancelling && <span>{t('activity.cancelling')}</span>}
             {review && <span className="operation-card__review" data-testid="operation-review-note">{t('activity.addonNeedsReview')}</span>}
             {failed && !review && <span className="operation-card__error" title={operation.error}>{operation.isAddon && operation.failureCode ? t(`activity.addonFailure.${operation.failureCode}`, { defaultValue: operation.error }) : operation.error}</span>}
-            {!failed && phaseKey && <span>{t(phaseKey)}</span>}
+            {warnings.map((line) => (
+              <span key={line} className="operation-card__review" data-testid="operation-warning" role="status" title={line}>{line}</span>
+            ))}
+            {phaseLabel && <span>{phaseLabel}</span>}
             {/* Phases and byte counters exist only on the managed-artifact
                 path, so a legacy files: gallery model and every backend
                 install would otherwise say nothing beyond the verb. The
                 server's own message is the only detail those jobs have. It is
                 skipped while queued because there it is just "queued", which
                 the line below already says in the user's language. */}
-            {!failed && !phaseKey && !operation.isQueued && operation.message && (
+            {!failed && fileLabel && <span className="operation-card__message" data-testid="operation-file">{fileLabel}</span>}
+            {!failed && !operation.isAddon && !phaseLabel && !fileLabel && !operation.isQueued && operation.message && (
               <span className="operation-card__message" title={operation.message}>{operation.message}</span>
             )}
             {!failed && byteLabel && (

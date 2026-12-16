@@ -671,6 +671,23 @@ describe('unreachable default', () => {
     expect(screen.getByRole('menu', { name: 'Servers' })).toBeTruthy()
   })
 
+  // The server answers its checks, but the page itself did not load in the
+  // view: the shell hides the view, so it must say so and offer a reload.
+  it.each([
+    ['load-failed', { kind: 'load-failed', code: -6, description: 'net::ERR_EMPTY_RESPONSE' }, 'net::ERR_EMPTY_RESPONSE'],
+    ['crashed', { kind: 'crashed', reason: 'killed', count: 1 }, 'killed'],
+  ] as const)('shows a page that %s with its reason and reloads it', async (_name, problem, reason) => {
+    const b = await renderClient((s) => {
+      s.servers = serversView({ rows: [GPU], defaultId: GPU.id })
+      s.webui = { ...remoteWebui, layout: 'shell-only', home: 'shell-only', loaded: false, problem }
+    })
+    expect(document.querySelector('[data-screen="page-failed"]')).toBeTruthy()
+    expect(screen.getByRole('alert').textContent).toContain(reason)
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await settle()
+    expect(called(b, 'reloadWebui')).toHaveLength(1)
+  })
+
   const STUDIO = remoteRow('srv_00000003', 'Studio', 'http://127.0.0.2:41001', {
     isDefault: true,
     isCurrent: true,

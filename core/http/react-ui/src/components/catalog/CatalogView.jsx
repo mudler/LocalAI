@@ -7,7 +7,7 @@ import { Callout } from '../ui'
 import CatalogSearchBox from './CatalogSearchBox'
 import CatalogPager from './CatalogPager'
 import CatalogEmpty from './CatalogEmpty'
-import { PAGE_SIZE, normalizeQuery, queryKey, searchableSources, totalPages } from './catalogState'
+import { PAGE_SIZE, liveSourceId, normalizeQuery, queryKey, searchableSources, totalPages } from './catalogState'
 import './catalog.css'
 
 // A searchable, paged listing over a resource adapter. It knows nothing about
@@ -22,6 +22,7 @@ import './catalog.css'
 //   orderEntries      optional (entries) => entries, the order of one page as drawn
 //   filterEntries     optional (entries) => entries, narrows one page before it is drawn
 //   toolbar           optional node drawn beside the search field (a category filter)
+//   countExtra        optional node drawn on the line of the result count (a quiet note)
 //   listClassName     optional class of the list, for a grid of cards
 //   describeError     (error) => string for a failed search
 //
@@ -29,7 +30,7 @@ import './catalog.css'
 // entries of the others are listed and a notice names each failed one.
 //
 // Every search is cancelled when the query changes or the view unmounts.
-export default function CatalogView({ adapter, query, onQueryChange, renderEntry, reloadToken = 0, orderEntries, filterEntries, toolbar, listClassName = '', describeError, emptyTitle, emptyText, searchLabel, pageSize = adapter.pageSize || PAGE_SIZE }) {
+export default function CatalogView({ adapter, query, onQueryChange, renderEntry, reloadToken = 0, orderEntries, filterEntries, toolbar, countExtra, listClassName = '', describeError, emptyTitle, emptyText, searchLabel, pageSize = adapter.pageSize || PAGE_SIZE }) {
   const { t } = useTranslation('addons')
   const normalized = useMemo(() => normalizeQuery(query), [query])
   const key = queryKey(normalized)
@@ -39,6 +40,10 @@ export default function CatalogView({ adapter, query, onQueryChange, renderEntry
   const [attempt, setAttempt] = useState(0)
   const queryRef = useRef(normalized)
   queryRef.current = normalized
+  // Read through a ref so a new callback identity (react-router changes
+  // setSearchParams on every URL change) does not refetch the sources.
+  const onQueryChangeRef = useRef(onQueryChange)
+  onQueryChangeRef.current = onQueryChange
 
   // The field follows the URL (back, forward, a clear) and is debounced the
   // other way, so typing does not search on every key.
@@ -53,7 +58,14 @@ export default function CatalogView({ adapter, query, onQueryChange, renderEntry
     if (!adapter.listSources) return undefined
     const ctl = new AbortController()
     adapter.listSources(ctl.signal)
-      .then(list => setSources(searchableSources(list)))
+      .then(list => {
+        const next = searchableSources(list)
+        setSources(next)
+        // A stale source filter in the URL must not strand the page on an
+        // empty result nobody can clear when the library chips are hidden.
+        const wanted = liveSourceId(queryRef.current.sourceId, next)
+        if (wanted !== queryRef.current.sourceId) onQueryChangeRef.current({ ...queryRef.current, sourceId: wanted, page: 1 })
+      })
       .catch(() => { if (!ctl.signal.aborted) setSources([]) })
     return () => ctl.abort()
   }, [adapter, reloadToken])
@@ -94,9 +106,12 @@ export default function CatalogView({ adapter, query, onQueryChange, renderEntry
         )}
       </div>
 
-      <p className="cat-count" role="status" aria-live="polite">
-        {state.status === 'ready' ? t('catalog.count', { count: state.total }) : ''}
-      </p>
+      <div className="cat-countbar">
+        <p className="cat-count" role="status" aria-live="polite">
+          {state.status === 'ready' ? t('catalog.count', { count: state.total }) : ''}
+        </p>
+        {countExtra}
+      </div>
 
       {state.status === 'ready' && state.failed.length > 0 && (
         <Callout tone="warn" title={t('catalog.failedTitle', { count: state.failed.length })} testId="failed-libraries">

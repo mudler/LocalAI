@@ -2,10 +2,16 @@ package nibharness
 
 import (
 	"context"
+	"encoding/json"
 	"regexp"
+	"slices"
 
 	"github.com/mudler/cogito"
+	"github.com/mudler/xlog"
 	"github.com/sashabaranov/go-openai"
+
+	"github.com/mudler/LocalAI/core/services/studio/session"
+	"github.com/mudler/LocalAI/pkg/jsonorder"
 )
 
 // nib appends text about itself to every system prompt, whatever the prompt
@@ -26,28 +32,53 @@ func withoutNibText(s string) string {
 	return s
 }
 
-// hostPromptLLM cuts nib's own text from the system messages of each request.
+// hostPromptLLM prepares each request for the host: it cuts nib's own text from
+// the system messages and gives the host tools their property order back.
 // Once guard has stopped the tool loop of the turn, it also takes the tools out
 // of the request, so the model answers in text and the loop ends the way it
 // ends at its step limit.
 type hostPromptLLM struct {
 	cogito.LLM
-	guard *repeatGuard
+	schemas map[string]json.RawMessage // of the host tools, by name
+	guard   *repeatGuard
 }
 
 // finalAnswer is the message the tool loop adds when it reaches its step
 // limit; the guard asks for the final answer with the same words.
 const finalAnswer = "Provide a final response to the user based on the results above. Do not call any tools or output any tool call syntax."
 
-// prepare cleans req and, when the guard has stopped the loop, makes it a
-// request for the final answer.
+// prepare cleans req, gives its tool schemas their order back and, when the
+// guard has stopped the loop, makes it a request for the final answer.
 func (l hostPromptLLM) prepare(req openai.ChatCompletionRequest) openai.ChatCompletionRequest {
 	req.Messages = clean(req.Messages)
 	if len(req.Tools) > 0 && l.guard != nil && l.guard.stopped() {
 		req.Tools, req.ToolChoice, req.ParallelToolCalls = nil, nil, nil
 		req.Messages = append(req.Messages, openai.ChatCompletionMessage{Role: openai.ChatMessageRoleUser, Content: finalAnswer})
 	}
+	req.Tools = l.inOrder(req.Tools)
 	return req
+}
+
+// inOrder returns tools with the keys of each host tool's schema in the order
+// the host wrote them. The in-memory MCP client between the host and the tool
+// loop decodes every schema into a map, which loses the order, and the model
+// server lets the model write optional properties only in the order it gets.
+func (l hostPromptLLM) inOrder(tools []openai.Tool) []openai.Tool {
+	out := slices.Clone(tools)
+	for i, t := range out {
+		if t.Function == nil || l.schemas[t.Function.Name] == nil {
+			continue
+		}
+		parameters, err := jsonorder.Marshal(t.Function.Parameters, l.schemas[t.Function.Name])
+		if err != nil {
+			xlog.Warn("nib: tool schema left in sorted order", "tool", t.Function.Name, "error", err)
+			continue
+		}
+		fn := *t.Function
+		fn.Parameters = parameters
+		out[i].Function = &fn
+	}
+	return out
 }
 
 func clean(msgs []openai.ChatCompletionMessage) []openai.ChatCompletionMessage {
@@ -80,11 +111,16 @@ func (l hostPromptStreamingLLM) CreateChatCompletionStream(ctx context.Context, 
 	return l.stream.CreateChatCompletionStream(ctx, l.prepare(req))
 }
 
-// forHost wraps llm so that its requests carry the host's prompt only, and
-// offer no tools once guard has stopped the tool loop.
-func forHost(llm cogito.LLM, guard *repeatGuard) cogito.LLM {
-	if s, ok := llm.(cogito.StreamingLLM); ok {
-		return hostPromptStreamingLLM{hostPromptLLM: hostPromptLLM{LLM: llm, guard: guard}, stream: s}
+// forHost wraps llm so that its requests carry the host's prompt only, and the
+// host tools' schemas in the order they were written, and offer no tools once
+// guard has stopped the tool loop.
+func forHost(llm cogito.LLM, tools []session.Tool, guard *repeatGuard) cogito.LLM {
+	host := hostPromptLLM{LLM: llm, schemas: make(map[string]json.RawMessage, len(tools)), guard: guard}
+	for _, t := range tools {
+		host.schemas[t.Name] = t.Schema
 	}
-	return hostPromptLLM{LLM: llm, guard: guard}
+	if s, ok := llm.(cogito.StreamingLLM); ok {
+		return hostPromptStreamingLLM{hostPromptLLM: host, stream: s}
+	}
+	return host
 }

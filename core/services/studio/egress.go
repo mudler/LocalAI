@@ -74,10 +74,13 @@ func (s *Service) now() time.Time {
 // network of its commands is: the preset that applies (the chat's, its
 // parent's for a sub-agent, its agent's for an unattended run) under the
 // ceiling. name is the network of the add-on that runs the commands.
-func (s *Service) egressLine(ctx context.Context, rec session.ChatRecord, web bool, name string) (string, error) {
+func (s *Service) egressLine(ctx context.Context, rec session.ChatRecord, web bool, name, provider string) (string, error) {
 	set, err := s.egressSettings(ctx)
 	if err != nil {
 		return "", err
+	}
+	if !s.supportsDestinations(ctx, rec.Principal, provider, set) {
+		provider = ""
 	}
 	pol, err := s.egressPolicyOf(ctx, rec, "")
 	preset := egress.PresetOff
@@ -89,15 +92,18 @@ func (s *Service) egressLine(ctx context.Context, rec session.ChatRecord, web bo
 	}
 	if ceiling == egress.PresetOff {
 		// Hint would tell the model to ask the user to turn the network on.
-		return egress.DescribeLimitFor(set, preset, ceiling, egress.BuiltinRegistries(), false, name), nil
+		return egress.DescribeLimitFor(set, preset, ceiling, egress.BuiltinRegistries(), false, name, provider), nil
 	}
 	// A card appears only in a chat a person watches (not an unattended run
 	// or a sub-agent), and only for a host the ceiling admits beyond the
 	// preset: a wider ceiling, or a private host with the private switch on.
 	attended := rec.Origin == "" && rec.Kind != session.KindSubAgent
 	asks := attended && !pol.chat.ExplicitOff && (ceiling.Rank() > preset.Rank() || set.AllowPrivate)
-	if capped {
-		return egress.DescribeLimitFor(set, preset, ceiling, egress.BuiltinRegistries(), asks, name) + " " + egress.Hint(preset, web, name), nil
+	if listed := set.Listed(provider); preset == egress.PresetOff && !pol.chat.ExplicitOff && len(listed) > 0 {
+		return egress.DescribeListedOnly(listed, asks, name) + " curl, pip and git work in " + name + " only for those hosts.", nil
 	}
-	return egress.DescribeFor(set, preset, egress.BuiltinRegistries(), asks, name) + " " + egress.Hint(preset, web, name), nil
+	if capped {
+		return egress.DescribeLimitFor(set, preset, ceiling, egress.BuiltinRegistries(), asks, name, provider) + " " + egress.Hint(preset, web, name), nil
+	}
+	return egress.DescribeFor(set, preset, egress.BuiltinRegistries(), asks, name, provider) + " " + egress.Hint(preset, web, name), nil
 }

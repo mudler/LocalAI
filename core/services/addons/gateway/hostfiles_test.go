@@ -136,6 +136,22 @@ var _ = Describe("add-on zip files reach the owner", func() {
 				Expect(ents).To(BeEmpty(), "a refused file is not kept")
 			})
 
+			It("types a file for an older host or another SDK range like the install refusal", func() {
+				r := build(64 << 20)
+				r.sim.reject = &contract.FeatureLevelRefusal{Need: 39, Host: 38}
+				_, err := gw(r).UploadFile(context.Background(), alice, "x.zip", strings.NewReader("zip bytes"))
+				var cause *addons.FailureCause
+				Expect(errors.As(err, &cause)).To(BeTrue(), "%v", err)
+				Expect(cause.Code).To(Equal(addons.CauseNeedsNewerHost))
+				Expect(StatusFor(err)).To(Equal(http.StatusForbidden))
+				r.sim.reject = &contract.SDKRefusal{Min: 2, Max: 2, Host: 1}
+				_, err = gw(r).UploadFile(context.Background(), alice, "y.zip", strings.NewReader("zip bytes"))
+				var sdk *contract.SDKRefusal
+				Expect(errors.As(err, &sdk)).To(BeTrue(), "%v", err)
+				Expect(*sdk).To(Equal(contract.SDKRefusal{Min: 2, Max: 2, Host: 1}))
+				Expect(StatusFor(err)).To(Equal(http.StatusForbidden))
+			})
+
 			It("aborts when the client's stream breaks, and rejects an empty file", func() {
 				r := build(64 << 20)
 				broken := iotest.ErrReader(errors.New("connection reset"))

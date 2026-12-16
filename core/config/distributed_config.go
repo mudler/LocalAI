@@ -89,6 +89,11 @@ type DistributedConfig struct {
 	StorageRegion    string // --storage-region / LOCALAI_STORAGE_REGION
 	StorageAccessKey string // --storage-access-key / LOCALAI_STORAGE_ACCESS_KEY
 	StorageSecretKey string // --storage-secret-key / LOCALAI_STORAGE_SECRET_KEY
+	// StorageAcceptBlobBackend accepts a planned switch of the Files blob
+	// backend ("filesystem" or "objectstore"): the database records it in
+	// place of the old one. --storage-accept-blob-backend /
+	// LOCALAI_STORAGE_ACCEPT_BLOB_BACKEND
+	StorageAcceptBlobBackend string
 
 	// Timeout configuration (all have sensible defaults — zero means use default)
 	MCPToolTimeout          time.Duration // MCP tool execution timeout (default 360s)
@@ -355,6 +360,14 @@ func WithNatsTLSKey(path string) AppOption {
 func WithStorageURL(url string) AppOption {
 	return func(o *ApplicationConfig) {
 		o.Distributed.StorageURL = url
+	}
+}
+
+// WithStorageAcceptBlobBackend accepts a planned switch of the Files blob
+// backend to backend ("filesystem" or "objectstore").
+func WithStorageAcceptBlobBackend(backend string) AppOption {
+	return func(o *ApplicationConfig) {
+		o.Distributed.StorageAcceptBlobBackend = backend
 	}
 }
 

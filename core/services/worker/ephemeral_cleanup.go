@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/mudler/LocalAI/core/services/nodes"
 	"github.com/mudler/xlog"
 )
 
@@ -161,4 +162,85 @@ func newestEphemeralModTime(root string) (time.Time, error) {
 		return nil
 	})
 	return newest, err
+}
+
+// defaultOutputTempTTL is how long an output file allocated for one inference
+// (nodes.AllocRemoteTemp) may stay on the worker. The frontend releases the
+// file as soon as it fetched it, so the sweep only catches what a frontend
+// could not release: a frontend that stopped mid-request, a release that
+// failed, or a frontend that predates the release. The window is far longer
+// than any generation, because the backend writes the file only at the end:
+// removing the file of a generation that is still running would lose its
+// output.
+const defaultOutputTempTTL = 6 * time.Hour
+
+// StartOutputTempCleanup removes, from each directory in dirs, the output
+// files older than ttl. It looks only at files directly in each directory
+// whose name nodes.IsOutputTempName accepts, so staged model files and other
+// content in the same directory are never touched.
+func StartOutputTempCleanup(ctx context.Context, dirs []string, ttl, interval time.Duration) {
+	startOutputTempCleanup(ctx, dirs, func() time.Duration { return ttl }, interval)
+}
+
+// startOutputTempCleanup is StartOutputTempCleanup with a time to live that
+// may change while it runs. A value of 0 or less is the default.
+func startOutputTempCleanup(ctx context.Context, dirs []string, ttlNow func() time.Duration, interval time.Duration) {
+	if len(dirs) == 0 {
+		return
+	}
+	ttl := func() time.Duration {
+		if t := ttlNow(); t > 0 {
+			return t
+		}
+		return defaultOutputTempTTL
+	}
+	if interval <= 0 {
+		interval = defaultEphemeralStagingSweep
+	}
+	CleanOutputTemps(dirs, ttl())
+	go func() {
+		ticker := time.NewTicker(interval)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				CleanOutputTemps(dirs, ttl())
+			}
+		}
+	}()
+	xlog.Info("Output file cleanup started", "dirs", dirs, "ttl", ttl(), "interval", interval)
+}
+
+// CleanOutputTemps removes the output files older than ttl from dirs.
+func CleanOutputTemps(dirs []string, ttl time.Duration) {
+	cutoff := time.Now().Add(-ttl)
+	for _, dir := range dirs {
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			if !os.IsNotExist(err) {
+				xlog.Warn("Output file cleanup: cannot read directory", "dir", dir, "error", err)
+			}
+			continue
+		}
+		removed := 0
+		for _, entry := range entries {
+			if !entry.Type().IsRegular() || !nodes.IsOutputTempName(entry.Name()) {
+				continue
+			}
+			info, err := entry.Info()
+			if err != nil || !info.ModTime().Before(cutoff) {
+				continue
+			}
+			if err := nodes.RemoveOutputTemp(dir, entry.Name()); err != nil {
+				xlog.Warn("Output file cleanup: cannot remove", "dir", dir, "file", entry.Name(), "error", err)
+				continue
+			}
+			removed++
+		}
+		if removed > 0 {
+			xlog.Info("Output file cleanup removed stale output files", "count", removed, "dir", dir)
+		}
+	}
 }

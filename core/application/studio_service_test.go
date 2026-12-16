@@ -175,7 +175,11 @@ var _ = Describe("studio service at startup", func() {
 			Expect(worker.StudioService()).NotTo(BeNil(), "a chat worker runs turns")
 			Expect(worker.StudioTriggers()).To(BeNil())
 			Expect(worker.StudioJobs()).To(BeNil())
-			Expect(worker.StudioConnectors()).To(BeNil())
+			Expect(worker.StudioConnectors()).NotTo(BeNil(), "the turns of a chat worker send messages")
+			Expect(worker.studioConnectorsStop).To(BeNil())
+			Expect(front.studioHandoversStop).NotTo(BeNil())
+			Expect(worker.studioHandovers).NotTo(BeNil(), "the turns of a chat worker write handover jobs")
+			Expect(worker.studioHandoversStop).To(BeNil())
 		})
 
 		It("serves no starts on a frontend", func() {

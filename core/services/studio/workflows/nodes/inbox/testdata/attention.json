@@ -1,0 +1,5 @@
+{
+  "name": "posts a fixed note that waits for the owner",
+  "config": {"title": "A build failed", "attention": true},
+  "out": {}
+}

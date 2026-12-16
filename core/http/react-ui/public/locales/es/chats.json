@@ -199,6 +199,8 @@
       "basics": "Conexión",
       "name": "Nombre",
       "nameHelp": "Aparece en el menú Herramientas de un chat.",
+      "agentsOnly": "Solo para agentes",
+      "agentsOnlyHelp": "No se ofrece en los chats sin agente. Un agente guardado que lo nombra lo sigue usando.",
       "url": "Dirección",
       "urlHelp": "Los servidores de una red privada se rechazan salvo que un administrador los permita.",
       "command": "Comando",
@@ -432,7 +434,7 @@
     },
     "consent": {
       "title": "¿Ejecutar este comando en esta máquina?",
-      "body": "Los comandos se ejecutan en esta máquina sin aislamiento. Pueden leer los archivos que LocalAI puede leer y llegar a internet y a tu red.",
+      "body": "Los comandos se ejecutan en esta máquina sin aislamiento. Pueden leer los archivos que {{appName}} puede leer y llegar a internet y a tu red.",
       "once": "Ejecutar una vez",
       "always": "Siempre en esta instancia",
       "deny": "No ejecutar",
@@ -462,8 +464,8 @@
       "changes": "Cambios sugeridos",
       "memory": "Memoria",
       "history": "Chats anteriores",
-      "localai_client": "Cliente de LocalAI",
-      "localai_admin": "Administración de LocalAI"
+      "localai_client": "Cliente de {{appName}}",
+      "localai_admin": "Administración de {{appName}}"
     },
     "builtinBy": "{{tools}} · integradas",
     "onDemand": "Se carga bajo demanda",
@@ -645,6 +647,8 @@
     "rules": "Reglas de este chat",
     "cards": "Solicitudes de este chat",
     "ruleAllow": "Permitido en este chat",
+    "removeSandboxLabel": "Quitar el bloqueo de {{host}} para los comandos aislados",
+    "ruleSandboxDeny": "Bloqueado para los comandos aislados en este chat",
     "ruleDeny": "Denegado en este chat",
     "aboveLimit": "por encima del límite, no se aplica",
     "remove": "Quitar",
@@ -681,9 +685,10 @@
       "rowOff": "Desactivada: el administrador no ha permitido el acceso a la red.",
       "runner": "el complemento que ejecuta los comandos"
     },
-    "allowedHostsOff": "Se aplican cuando la red está activada.",
+    "allowedHostsOff": "Se permiten sin preguntar, a menos que pongas la red en Desactivada para este chat.",
     "allowedHostsNote": "Dominios añadidos por tu administrador: {{count}}.",
     "customDomains": "Personalizado llega a los registros de paquetes y a estos dominios, definidos por tu administrador:",
+    "denyDestination": "Bloquear {{host}} en este chat",
     "customEmpty": "Personalizado llega solo a los registros de paquetes. Tu administrador no ha añadido otros dominios.",
     "customLabel": "Dominios personalizados",
     "customEdit": "Editar dominios",
@@ -740,7 +745,8 @@
     "source": {
       "trigger": "Disparador",
       "connector": "Conector",
-      "system": "LocalAI"
+      "system": "LocalAI",
+      "addon": "Complemento: {{name}}"
     },
     "itemUnread": "{{title}}, sin leer",
     "arrived": "Nueva notificación: {{title}}",
@@ -828,6 +834,9 @@
           "title": "Modelo {{name}}: versión anterior quitada",
           "body_one": "Se borró {{count}} archivo anterior.",
           "body_other": "Se borraron {{count}} archivos anteriores."
+        },
+        "evicted": {
+          "title": "Se descargó {{names}} en {{node}} para cargar {{model}}"
         }
       },
       "run": {
@@ -881,6 +890,12 @@
         "dropped": "El recordatorio de \"{{title}}\" se eliminó con su vigilancia.",
         "lastKnown": "Recordatorio del próximo \"{{title}}\" puesto: {{when}}. Es la última fecha conocida; un cambio del elemento pone las siguientes.",
         "seriesEnded": "No se conoce una fecha posterior de \"{{title}}\", así que ahora no tiene recordatorio. Un cambio del elemento pone el siguiente."
+      },
+      "approval": {
+        "title": "{{workflow}} te espera",
+        "step": "{{step}}: apruébalo o recházalo antes de que se ejecute.",
+        "agentCall": "{{step}}: el agente quiere hacer una llamada que envía o elimina.",
+        "message": "{{step}}: {{message}}"
       }
     },
     "tabs": {
@@ -925,7 +940,27 @@
     "openUpdates": "Abrir Actualizaciones",
     "updatesPending_one": "{{count}} actualización disponible",
     "updatesPending_other": "{{count}} actualizaciones disponibles",
-    "updatesNone": "Todo está al día"
+    "updatesNone": "Todo está al día",
+    "approvals": {
+      "title": "Esperando tu respuesta",
+      "stepTitle": "{{workflow}}: {{step}}",
+      "callTitle": "{{workflow}} quiere usar {{tool}}",
+      "ofOwner": "Compartido por {{name}}",
+      "until": "Se cierra {{when}}",
+      "readOnly": "Puedes ver esta solicitud, pero solo quien puede editar el proyecto puede responderla.",
+      "approve": "Aprobar",
+      "approveEdited": "Aprobar con cambios",
+      "reject": "Rechazar",
+      "edit": "Cambiar antes",
+      "badJson": "{{field}} no está bien escrito. Revisa los corchetes y las comillas.",
+      "offTitle": "Las aprobaciones están desactivadas en este servidor.",
+      "offBody": "Un administrador las desactivó: las automatizaciones envían y borran sin preguntar a nadie.",
+      "receipt": {
+        "approved": "Aprobado. La automatización continúa.",
+        "rejected": "Rechazado. El paso no se ejecuta.",
+        "closed": "Alguien ya respondió, o la solicitud se cerró."
+      }
+    }
   },
   "change": {
     "loading": "Leyendo el cambio del disparador...",
@@ -1595,7 +1630,21 @@
   },
   "subAgents": {
     "waiting": "Esperando: {{what}}",
-    "looping": "En bucle"
+    "looping": "En bucle",
+    "waitingForYou": "Esperando tu respuesta",
+    "question": "Pregunta #{{code}}",
+    "change": "Cambio por aprobar #{{code}}",
+    "answerLabel": "Tu respuesta",
+    "send": "Responder",
+    "approve": "Aprobar",
+    "deny": "Denegar",
+    "summaryOnly": "Esto es un resumen. Consulta el cambio completo en la página de complementos.",
+    "connection": "Conexión: {{name}}",
+    "ended": {
+      "stopped": "Detenido",
+      "failed": "Fallido",
+      "expired": "Caducado"
+    }
   },
   "connectionsTabs": {
     "label": "Secciones de conexiones",
@@ -1614,6 +1663,7 @@
     "tools": "Programas: {{tools}}",
     "notAllowed": "Tu administrador no te ha dado este perfil",
     "absent": "Esta versión no tiene imagen para este perfil",
+    "customAbsent": "En este host no se pueden ejecutar imágenes personalizadas",
     "unavailable": "{{title}} no está disponible: {{reason}}.",
     "draft": "El chat nuevo empieza en {{title}}. Elige un perfil aquí o cámbialo más tarde en el chat.",
     "source": {
@@ -1624,7 +1674,7 @@
     "switchWarning": "Al cambiar se reinicia la sandbox. Tus archivos se conservan. Los procesos en ejecución y los paquetes instalados se pierden.",
     "switchTo": "Cambiar a {{title}}",
     "cancel": "Cancelar",
-    "preparing": "Preparando la imagen {{title}}, {{percent}} %",
+    "preparing": "Preparando la imagen {{title}}",
     "failed": "No se pudo preparar la imagen {{title}}: {{error}}",
     "fallback": "No se pudo usar {{title}}, así que los comandos se ejecutan en {{base}}.",
     "newerImage": "Hay una imagen más reciente. Se aplica cuando se reinicie la sandbox.",
@@ -1658,7 +1708,50 @@
       "reload": "Recargar",
       "ownerError": "Los ajustes del propietario no están disponibles o han cambiado: {{message}}",
       "save": "Guardar",
-      "loadError": "No se pudieron leer los perfiles de sandbox."
+      "loadError": "No se pudieron leer los perfiles de sandbox.",
+      "custom": {
+        "title": "Perfiles personalizados",
+        "intro": "Perfiles con sus propias imágenes. Solo los administradores pueden añadirlos. Cada imagen debe indicarse por digest y estar en un registro que permita la descarga anónima.",
+        "new": "Perfil nuevo",
+        "providerDefault": "Valor del proveedor",
+        "toolsPlaceholder": "go, make",
+        "field": {
+          "id": "ID",
+          "title": "Nombre",
+          "description": "Descripción",
+          "image": "Imagen (nombre@sha256:…)",
+          "cpus": "CPU",
+          "memory_mib": "Memoria, en MiB",
+          "disk_mib": "Disco, en MiB",
+          "tools": "Programas que añade la imagen, separados por comas"
+        },
+        "error": {
+          "id": "ID: minúsculas, cifras y -, empezando por una letra, 32 caracteres como máximo. No puede repetirse ni ser base, media u office.",
+          "title": "Nombre: de 1 a 40 caracteres de texto sin formato.",
+          "description": "Descripción: de 1 a 200 caracteres de texto sin formato.",
+          "image": "Imagen: use nombre@sha256:<digest>, 512 caracteres como máximo. No se admite una etiqueta.",
+          "cpus": "CPU: de 0 a 64.",
+          "memory_mib": "Memoria: 0, o de 256 a 262144 MiB.",
+          "disk_mib": "Disco: 0, o de 64 a 1048576 MiB.",
+          "tools": "Programas: 24 como máximo, cada uno de 40 caracteres como máximo y sin repetir.",
+          "count": "Hay demasiados perfiles personalizados."
+        },
+        "phase": {
+          "idle": "Aún sin preparar",
+          "ready": "Lista",
+          "pulling": "Preparando, {{percent}}%",
+          "failed": "Error",
+          "absent": "Sin imagen"
+        },
+        "notOffered": "El backend actual no lo ofrece",
+        "prepare": "Preparar ahora",
+        "cannotPrepare": "El backend actual no puede preparar esta imagen.",
+        "prepareError": "No se pudo preparar la imagen: {{message}}",
+        "remove": "Quitar perfil",
+        "add": "Añadir perfil",
+        "limit": "Puede añadir {{max}} perfiles como máximo.",
+        "unsupported": "Actualice este complemento para añadir perfiles con sus propias imágenes."
+      }
     }
   },
   "harness": {
@@ -1734,6 +1827,8 @@
     "sourcePick": "Elige un complemento",
     "types": "Cambios a seguir",
     "typesHelp": "Deja todo sin marcar para seguir cada cambio.",
+    "typeOneHelp": "Elige un cambio. Una automatización admite uno cada vez.",
+    "typeAny": "Todos los cambios",
     "offset": "Avísame",
     "none": "Sin recordatorio predeterminado",
     "atTime": "A la hora",
@@ -1848,5 +1943,51 @@
     "discardTitle": "¿Terminar el chat de incógnito?",
     "discardMessage": "El chat se elimina y no se puede volver a abrir.",
     "discardConfirm": "Terminar chat"
+  },
+  "tool": {
+    "card": {
+      "ran_one": "Se ejecutó 1 comando",
+      "ran_other": "Se ejecutaron {{count}} comandos",
+      "ranOn_one": "Se ejecutó 1 comando en {{name}}",
+      "ranOn_other": "Se ejecutaron {{count}} comandos en {{name}}",
+      "changed_one": "Se hizo 1 cambio",
+      "changed_other": "Se hicieron {{count}} cambios",
+      "changedOn_one": "Se hizo 1 cambio en {{name}}",
+      "changedOn_other": "Se hicieron {{count}} cambios en {{name}}",
+      "files_one": "1 archivo de salida",
+      "files_other": "{{count}} archivos de salida",
+      "failed_one": "1 falló",
+      "failed_other": "{{count}} fallaron",
+      "waiting_one": "1 sin aplicar",
+      "waiting_other": "{{count}} sin aplicar",
+      "canUndo_one": "1 se puede deshacer",
+      "canUndo_other": "{{count}} se pueden deshacer",
+      "applied_one": "{{count}} aplicado",
+      "applied_other": "{{count}} aplicados",
+      "noUndoRun_one": "El comando se ejecutó, así que no se puede deshacer.",
+      "noUndoRun_other": "Los comandos se ejecutaron, así que no se pueden deshacer.",
+      "noUndo_one": "Este cambio no se puede deshacer.",
+      "noUndo_other": "Estos cambios no se pueden deshacer.",
+      "noUndoWhy_one": "Este cambio no se puede deshacer: {{reason}}.",
+      "noUndoWhy_other": "Estos cambios no se pueden deshacer: {{reason}}.",
+      "someNoUndo_one": "1 de estos cambios no se puede deshacer.",
+      "someNoUndo_other": "{{count}} de estos cambios no se pueden deshacer.",
+      "noUndoTag": "Sin deshacer",
+      "download": "Aquí un archivo muestra solo su primera parte. Descárgalo para leerlo completo.",
+      "exit": "Código de salida {{code}}",
+      "notApplied": "Sin aplicar",
+      "previewStart": "La primera parte del archivo.",
+      "pageNoDownload": "Una página web no se ofrece para descargar.",
+"pageSealed": "Este archivo no se puede descargar ni previsualizar.",
+      "downloadButton": "Descargar",
+      "downloadFile": "Descargar {{name}}",
+      "review": "Revisar y confirmar",
+      "reviewUnavailable": "El complemento está desactivado o no puede mostrar su aprobación aquí, así que este cambio no se puede abrir desde el chat.",
+      "held_one": "1 cambio espera tu confirmación",
+      "held_other": "{{count}} cambios esperan tu confirmación"
+    }
+  },
+  "confirmDelete": {
+    "workflow": "Se eliminan el flujo, sus ejecuciones y su inicio."
   }
 }

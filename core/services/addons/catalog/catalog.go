@@ -152,7 +152,11 @@ type Requirements struct {
 	FeatureLevel uint64 `json:"featureLevel,omitempty"`
 }
 
+// IndexPublisher returns the owner-verified index dependency, never an index-supplied claim.
+func (r Release) IndexPublisher() cosignverify.PublisherMatch { return r.indexPublisher }
+
 type Release struct {
+	indexPublisher cosignverify.PublisherMatch
 	// Kind says what the entry installs: addon (the default when absent),
 	// backend or model. See ReadIndex for how a reader treats a kind it does
 	// not know.
@@ -347,7 +351,7 @@ func (c Catalog) Search(ctx context.Context, q Query) (Page, error) {
 		if !src.readByCatalog() || (q.SourceID != "" && q.SourceID != id) {
 			continue
 		}
-		cache, ok := s.cache[id]
+		cache, ok := s.currentCache(id)
 		if !ok {
 			// Its first refresh has not finished. A request that names this
 			// library has nothing to show; any other listing goes on without it.
@@ -371,7 +375,7 @@ func (c Catalog) Search(ctx context.Context, q Query) (Page, error) {
 			}
 			// A user source wins over a shipped default; a tie between two
 			// user sources is refused, never resolved silently.
-			if err := own[entryKey{r.EntryKind(), r.ID}].check(entryKey{r.EntryKind(), r.ID}, src.Default); err != nil {
+			if err := own[entryKey{r.EntryKind(), r.ID}].check(entryKey{r.EntryKind(), r.ID}, src); err != nil {
 				if errors.Is(err, ErrConflict) {
 					return Page{}, err
 				}
@@ -440,14 +444,14 @@ func (c Catalog) ResolveKind(ctx context.Context, kind Kind, sourceID, addonID, 
 	if !ok || !src.readByCatalog() {
 		return Release{}, ErrUnavailable
 	}
-	cache, ok := s.cache[sourceID]
+	cache, ok := s.currentCache(sourceID)
 	if !ok {
 		return Release{}, ErrUnavailable
 	}
 	if cache.failed {
 		return Release{}, ErrRefresh
 	}
-	if err := s.entryOwners()[entryKey{kind, addonID}].check(entryKey{kind, addonID}, src.Default); err != nil {
+	if err := s.entryOwners()[entryKey{kind, addonID}].check(entryKey{kind, addonID}, src); err != nil {
 		return Release{}, err
 	}
 	targetOS, targetArch := c.target()
@@ -492,12 +496,16 @@ func (c Catalog) KindReleases(ctx context.Context, kind Kind, sourceID, addonID 
 	if !ok || !src.readByCatalog() {
 		return nil, ErrUnavailable
 	}
-	cache, ok := s.cache[sourceID]
+	cache, ok := s.currentCache(sourceID)
 	if !ok {
 		return nil, ErrUnavailable
 	}
 	if cache.failed {
 		return nil, ErrRefresh
+	}
+	// The update check reads this list, so it holds nothing Resolve refuses.
+	if !src.serves(kind, addonID) {
+		return nil, ErrNotFound
 	}
 	out := []Release{}
 	for _, r := range cache.releases {

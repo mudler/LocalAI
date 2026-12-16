@@ -1,5 +1,5 @@
 import { test, expect } from './coverage-fixtures.js'
-import { mockHome, setTheme } from './home-fixtures.js'
+import { mockHome, noWellKnown, setTheme } from './home-fixtures.js'
 import { mockRecommended, recommendedAnswer } from './recommended-fixtures.js'
 
 // The product name is drawn with a coloured "AI" and the first-run guide shows
@@ -27,12 +27,12 @@ const mascot = page => page.getByTestId('home-first-run').locator('img[data-pose
 
 test.describe('Branding: the bundled brand', () => {
   for (const theme of ['light', 'dark']) {
-    test(`the sidebar name has a coloured AI in ${theme}`, async ({ page }) => {
+    test(`the Home name has a coloured AI in ${theme}`, async ({ page }) => {
       await setTheme(page, theme)
       await brand(page, {})
       await mockHome(page)
       await page.goto('/app')
-      const wordmark = page.locator('.sidebar-wordmark')
+      const wordmark = page.locator('.home-brand__name')
       await expect(wordmark).toHaveText('LocalAI')
       const ai = wordmark.getByTestId('brand-ai')
       await expect(ai).toHaveText('AI')
@@ -80,13 +80,14 @@ test.describe('Branding: the bundled brand', () => {
 })
 
 test.describe('Branding: an operator-set name and logo', () => {
-  test('the sidebar shows the plain custom name and the custom logo', async ({ page }) => {
+  test('Home shows the custom logo and the sidebar has none', async ({ page }) => {
     await brand(page, CUSTOM)
     await mockHome(page)
     await page.goto('/app')
-    await expect(page.locator('.sidebar-logo-img').first()).toHaveAttribute('src', /branding\/asset\/logo_horizontal$/)
-    await expect(page.locator('.sidebar-logo-icon-img')).toHaveAttribute('src', /branding\/asset\/logo$/)
-    await expect(page.locator('.sidebar-logo-icon')).toHaveAttribute('title', 'Acme Brain')
+    const logo = page.locator('.home-brand__wide')
+    await expect(logo).toHaveAttribute('src', /branding\/asset\/logo_horizontal$/)
+    await expect(logo).toHaveAttribute('alt', 'Acme Brain')
+    await expect(page.locator('.sidebar img')).toHaveCount(0)
     await expect(page.getByTestId('brand-ai')).toHaveCount(0)
     await expect(page.locator('.sidebar')).not.toContainText('LocalAI')
   })
@@ -95,7 +96,7 @@ test.describe('Branding: an operator-set name and logo', () => {
     await brand(page, { instance_name: 'Acme Brain' })
     await mockHome(page)
     await page.goto('/app')
-    await expect(page.locator('.sidebar-wordmark')).toHaveText('Acme Brain')
+    await expect(page.locator('.home-brand__name')).toHaveText('Acme Brain')
     await expect(page.getByTestId('brand-ai')).toHaveCount(0)
   })
 
@@ -127,5 +128,76 @@ test.describe('Branding: an operator-set name and logo', () => {
     await expect(page.locator('.lg-brand__name')).toHaveText('Acme Brain')
     await expect(page.getByTestId('brand-ai')).toHaveCount(0)
     await expect(page.locator('.lg-brand__logo')).toHaveAttribute('src', /branding\/asset\/logo$/)
+  })
+})
+
+// The look an add-on sets reaches the browser as the same fields, plus two
+// accent colours, which go over the theme of each mode.
+const LAYER = { instance_name: 'Example Box', instance_tagline: 'Answers that stay at home', logo_url: '/branding/asset/logo?v=addon-1', favicon_url: '/branding/asset/favicon?v=addon-1', accent_light: '#106b5c', accent_dark: '#4fd1b8' }
+const AUTH = { authEnabled: true, staticApiKeyRequired: false, user: null, hasUsers: true, providers: ['local'], registrationMode: 'open', permissions: {} }
+const rootAccent = page => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--dk-accent').trim())
+
+test.describe('Branding: an add-on layer', () => {
+  for (const [theme, accent, rgb] of [['light', '#106b5c', 'rgb(16, 107, 92)'], ['dark', '#4fd1b8', 'rgb(79, 209, 184)']]) {
+    test(`the login page has the name, logo and accent in ${theme}`, async ({ page }) => {
+      await setTheme(page, theme)
+      await brand(page, LAYER)
+      await page.route('**/api/auth/status', route => route.fulfill({ json: AUTH }))
+      await page.goto('/login')
+      await expect(page.locator('.lg-brand__name')).toHaveText('Example Box')
+      await expect(page.locator('.lg-brand__tagline')).toHaveText('Answers that stay at home')
+      await expect(page.locator('.lg-brand__logo')).toHaveAttribute('src', /branding\/asset\/logo\?v=addon-1$/)
+      await expect(page.getByTestId('brand-ai')).toHaveCount(0)
+      await expect.poll(() => rootAccent(page)).toBe(accent)
+      await expect(page.locator('.dk-btn--primary').first()).toHaveCSS('background-color', rgb)
+    })
+
+    test(`Home has the name, logo and accent in ${theme}`, async ({ page }) => {
+      await setTheme(page, theme)
+      // A theme in ui.json wins over the browser copy, and other specs write
+      // that file for the user all workers share.
+      await noWellKnown(page, 'ui')
+      await brand(page, LAYER)
+      await mockHome(page)
+      await page.goto('/app')
+      await expect(page.locator('.home-brand__name')).toHaveText('Example Box')
+      await expect(page.locator('.home-brand__mark')).toHaveAttribute('src', /branding\/asset\/logo\?v=addon-1$/)
+      await expect(page.getByTestId('brand-ai')).toHaveCount(0)
+      await expect.poll(() => rootAccent(page)).toBe(accent)
+    })
+  }
+
+  test('a value that is not a colour changes no style', async ({ page }) => {
+    await setTheme(page, 'light')
+    await brand(page, { ...LAYER, accent_light: '#000000;} body { display: none }', accent_dark: 'red' })
+    await mockHome(page)
+    await page.goto('/app')
+    await expect(page.locator('.home-brand__name')).toHaveText('Example Box')
+    await expect(page.locator('style[data-brand-accent]')).toHaveCount(0)
+  })
+})
+
+test.describe('Branding: the product name in sentences', () => {
+  test('Home says the custom name', async ({ page }) => {
+    await brand(page, LAYER)
+    await mockHome(page)
+    await page.goto('/app')
+    await expect(page.getByText('Make Example Box yours')).toBeVisible()
+    await expect(page.locator('main')).not.toContainText('LocalAI')
+  })
+
+  test('and does so in another language', async ({ page }) => {
+    await brand(page, LAYER)
+    await mockHome(page)
+    await page.goto('/app?lng=it')
+    await expect(page.locator('#wk-ex-title')).toContainText('Example Box')
+    await expect(page.locator('#wk-ex-title')).not.toContainText('LocalAI')
+  })
+
+  test('the bundled brand still says LocalAI', async ({ page }) => {
+    await brand(page, {})
+    await mockHome(page)
+    await page.goto('/app')
+    await expect(page.getByText('Make LocalAI yours')).toBeVisible()
   })
 })

@@ -12,6 +12,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/mudler/LocalAI/core/config"
+	"github.com/mudler/LocalAI/core/services/buildtrace"
 	"github.com/mudler/LocalAI/pkg/httpclient"
 	"github.com/mudler/LocalAI/pkg/mcptransport"
 	"github.com/mudler/LocalAI/pkg/stderrtail"
@@ -252,7 +253,8 @@ func connectNamedSession(ctx context.Context, serverName, kind string,
 }
 
 // connect connects e again and counts the failures for its backoff.
-func (m *modelSessions) connect(e *serverEntry, remote config.MCPGenericConfig[config.MCPRemoteServers], stdio config.MCPGenericConfig[config.MCPSTDIOServers]) {
+func (m *modelSessions) connect(trace context.Context, e *serverEntry, remote config.MCPGenericConfig[config.MCPRemoteServers], stdio config.MCPGenericConfig[config.MCPSTDIOServers]) {
+	defer buildtrace.Start(trace, "mcp:"+e.ns.Name)()
 	e.tried = time.Now()
 	e.ns = connectNamedSession(m.ctx, e.ns.Name, e.ns.Type, remote, stdio)
 	if e.ns.Session == nil {
@@ -267,13 +269,13 @@ func (m *modelSessions) connect(e *serverEntry, remote config.MCPGenericConfig[c
 // connected again if the ping fails or its connection has ended. A server
 // that failed to connect is tried again once its backoff has passed. The
 // other servers keep their sessions and their tool lists.
-func (m *modelSessions) refresh(remote config.MCPGenericConfig[config.MCPRemoteServers], stdio config.MCPGenericConfig[config.MCPSTDIOServers]) {
+func (m *modelSessions) refresh(trace context.Context, remote config.MCPGenericConfig[config.MCPRemoteServers], stdio config.MCPGenericConfig[config.MCPSTDIOServers]) {
 	parallel(len(m.servers), func(i int) {
 		e := m.servers[i]
 		if e.ns.Session == nil {
 			wait := retryBackoff[min(max(e.failures-1, 0), len(retryBackoff)-1)]
 			if time.Since(e.tried) >= wait {
-				m.connect(e, remote, stdio)
+				m.connect(trace, e, remote, stdio)
 			}
 			return
 		}
@@ -283,7 +285,9 @@ func (m *modelSessions) refresh(remote config.MCPGenericConfig[config.MCPRemoteS
 		}
 		if !st.closed.Load() {
 			ctx, cancel := context.WithTimeout(context.Background(), pingTimeout)
+			done := buildtrace.Start(trace, "mcp:"+e.ns.Name)
 			err := e.ns.Session.Ping(ctx, nil)
+			done()
 			cancel()
 			if err == nil {
 				st.answered()
@@ -294,7 +298,7 @@ func (m *modelSessions) refresh(remote config.MCPGenericConfig[config.MCPRemoteS
 		if err := e.ns.Session.Close(); err != nil {
 			xlog.Debug("Failed to close MCP session", "server", e.ns.Name, "error", err)
 		}
-		m.connect(e, remote, stdio)
+		m.connect(trace, e, remote, stdio)
 	})
 }
 
@@ -302,6 +306,19 @@ func (m *modelSessions) refresh(remote config.MCPGenericConfig[config.MCPRemoteS
 // If enabledServers is non-empty, only servers with matching names are returned.
 // The remote servers come first, then the stdio servers, each in name order.
 func NamedSessionsFromMCPConfig(
+	name string,
+	remote config.MCPGenericConfig[config.MCPRemoteServers],
+	stdio config.MCPGenericConfig[config.MCPSTDIOServers],
+	enabledServers []string,
+) ([]NamedSession, error) {
+	return namedSessions(context.Background(), name, remote, stdio, enabledServers)
+}
+
+// namedSessions is NamedSessionsFromMCPConfig that records on ctx how long
+// each server took. ctx carries the trace only: a session outlives the request
+// that opened it, so its end does not stop a connection.
+func namedSessions(
+	trace context.Context,
 	name string,
 	remote config.MCPGenericConfig[config.MCPRemoteServers],
 	stdio config.MCPGenericConfig[config.MCPSTDIOServers],
@@ -345,9 +362,9 @@ func NamedSessionsFromMCPConfig(
 			for _, n := range sortedKeys(stdio.Servers) {
 				m.servers = append(m.servers, &serverEntry{ns: NamedSession{Name: n, Type: "stdio"}})
 			}
-			parallel(len(m.servers), func(i int) { m.connect(m.servers[i], remote, stdio) })
+			parallel(len(m.servers), func(i int) { m.connect(trace, m.servers[i], remote, stdio) })
 		} else {
-			m.refresh(remote, stdio)
+			m.refresh(trace, remote, stdio)
 		}
 		all = make([]NamedSession, len(m.servers))
 		for i, e := range m.servers {
@@ -409,7 +426,9 @@ func listTools(ctx context.Context, sessions []NamedSession) [][]*mcp.Tool {
 		ns := sessions[i]
 		lctx, cancel := context.WithTimeout(ctx, config.DefaultMCPDiscoveryTimeout)
 		defer cancel()
-		res, err := ns.Session.ListTools(lctx, nil)
+		done := buildtrace.Start(ctx, "mcp:"+ns.Name)
+		tools, err := sessionTools(lctx, ns.Session)
+		done()
 		if err != nil {
 			xlog.Error("Failed to list tools from MCP server", "error", err, "server", ns.Name)
 			if ns.state != nil {
@@ -417,9 +436,9 @@ func listTools(ctx context.Context, sessions []NamedSession) [][]*mcp.Tool {
 			}
 			return
 		}
-		lists[i] = res.Tools
+		lists[i] = tools
 		if ns.state != nil {
-			ns.state.store(gens[i], res.Tools)
+			ns.state.store(gens[i], tools)
 		}
 	})
 	return lists

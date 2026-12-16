@@ -257,4 +257,43 @@ var _ = Describe("the add-on skill layer", func() {
 		_, _, err = f.ReadAddonSkill(ctx, "alice", "notes", "../x")
 		Expect(err).To(MatchError(files.ErrBadSkill))
 	})
+
+	It("reads the skill of an add-on only when the user may use the add-on now", func() {
+		ctx := context.Background()
+		var allowed map[string]bool
+		var checkErr error
+		calls := 0
+		f := newFiles(files.WithAddonAccess(func(_ context.Context, principal, addonID string) (bool, error) {
+			calls++
+			Expect(principal).To(Equal("alice"))
+			return allowed[addonID], checkErr
+		}))
+		Expect(f.EnsureHome(ctx, "alice")).To(Succeed())
+		for _, id := range []string{"a", "b"} {
+			Expect(f.SyncAddonSkills(ctx, id, fstest.MapFS{"s/SKILL.md": {Data: []byte(skillMD("s", "of "+id))}})).To(Succeed())
+		}
+		allowed = map[string]bool{"a": true}
+		desc, _, err := f.ReadAddonSkill(ctx, "alice", "a", "s")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(desc).To(Equal("of a"))
+		_, _, refused := f.ReadAddonSkill(ctx, "alice", "b", "s")
+		_, _, unknown := f.ReadAddonSkill(ctx, "alice", "zzz", "s")
+		Expect(unknown).To(MatchError(workspace.ErrNotFound))
+		Expect(refused).To(MatchError(workspace.ErrNotFound))
+		Expect(refused.Error()).To(Equal(unknown.Error()), "a refused add-on reads as one that is not installed")
+
+		By("reading the list at every call")
+		allowed = map[string]bool{"b": true}
+		_, _, err = f.ReadAddonSkill(ctx, "alice", "b", "s")
+		Expect(err).NotTo(HaveOccurred())
+		_, _, err = f.ReadAddonSkill(ctx, "alice", "a", "s")
+		Expect(err).To(MatchError(workspace.ErrNotFound))
+
+		By("never reading when the check cannot tell")
+		allowed, checkErr = map[string]bool{"a": true, "b": true}, errors.New("store down")
+		_, _, err = f.ReadAddonSkill(ctx, "alice", "a", "s")
+		Expect(err).To(MatchError(files.ErrAddonAccessUnavailable))
+		Expect(err).NotTo(MatchError(workspace.ErrNotFound))
+		Expect(calls).To(Equal(6))
+	})
 })

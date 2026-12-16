@@ -222,6 +222,14 @@ the model, draining a node - still applies to pinned models. Note that if
 every idle model on the cluster is pinned, a new model's load waits for
 capacity instead of evicting one.
 
+In distributed mode the scheduler sizes a model before it places it. A size
+read from the model's own weight file is only a guide, so with no node that
+has the room the model loads beside the others by default. Turn on
+[eviction for memory]({{%relref "/administration/distributed-mode#eviction-for-memory" %}})
+(`--distributed-memory-eviction`, or `LOCALAI_DISTRIBUTED_MEMORY_EVICTION` per
+worker) to unload idle models there first: a model of the same group first,
+then the least recently used, as single-node mode does.
+
 `concurrency_groups` composes with `NodeSelector` (which decides *which
 nodes* a model is eligible for) - the two filters apply in sequence. Use
 `NodeSelector` to target hardware classes; use `concurrency_groups` to keep
@@ -385,9 +393,25 @@ This configuration:
 - Waits 2 seconds between retry attempts
 - Ensures busy models have time to complete their requests before eviction
 
+## Choosing GPUs on hybrid hosts
+
+On a machine with both discrete GPUs and integrated GPUs that share system RAM, LocalAI normally uses the discrete cards. It chooses the integrated GPUs when the best integrated GPU has at least twice as much usable free memory as the best discrete GPU. For example, 16 GiB free on an integrated GPU qualifies against 8 GiB free on a discrete card. LocalAI compares individual GPUs after accounting for the VRAM budget and caches the choice so loading a model does not switch the next load to another GPU class.
+
+Set `LOCALAI_GPU_PREFERENCE` on the machine running the model to override automatic selection.
+
+| Value | GPUs counted for placement |
+| --- | --- |
+| `discrete` | Only cards with dedicated VRAM |
+| `integrated` | Only GPUs that share system RAM |
+| `all` | Both classes together |
+
+Leave the variable unset for automatic selection. Hosts with only one GPU class keep using that class. LocalAI applies the budget once to the selected total. If you set `LOCALAI_VRAM_TOTAL`, it replaces that total before the budget applies.
+
+When a LocalAI-managed llama.cpp backend sees both classes, LocalAI passes the selected devices to it if its default would differ. A model's explicit `device` or `devices` option takes precedence. A backend build that sees only one class keeps its own default. The preference cannot make a device available to a build that lacks support for it.
+
 ## VRAM Budget (Allocation Ceiling)
 
-By default LocalAI treats **all** detected GPU memory as available for model allocation. On a shared machine (a desktop you also game on, a box that runs other GPU workloads, or a multi-tenant server) you often want to reserve some headroom and let LocalAI use only part of the card. The **VRAM budget** sets a hard ceiling on how much VRAM LocalAI will consider allocatable.
+By default LocalAI treats all memory on the selected GPUs as available for model allocation. On a shared machine (a desktop you also game on, a box that runs other GPU workloads, or a multi-tenant server) you often want to reserve some headroom and let LocalAI use only part of the card. The **VRAM budget** sets a hard ceiling on how much VRAM LocalAI will consider allocatable.
 
 ### Configuration
 
@@ -429,13 +453,32 @@ The budget is a share of the VRAM LocalAI detects. When detection itself is wron
 LOCALAI_VRAM_TOTAL=40GB ./local-ai
 ```
 
-It takes an absolute amount only (`40GB`, `48GiB`, `40000MB`, or raw bytes), replaces the detected total everywhere LocalAI reads VRAM, and works the same for `local-ai run` and `local-ai worker`. A budget then applies to this total. Per-GPU decisions (batch size, parallel slots) split the total evenly over the GPUs LocalAI finds. A value that does not parse is logged and ignored.
+It takes an absolute amount only (`40GB`, `48GiB`, `40000MB`, or raw bytes), replaces the detected total everywhere LocalAI reads VRAM, and works the same for `local-ai run` and `local-ai worker`. A budget then applies to this total. Per-GPU decisions (batch size, parallel slots) split the total evenly over the selected GPUs. A value that does not parse is logged and ignored.
 
 ### Editing from the UI
 
 The budget is exposed in the **Settings** page under the **Performance** section as **VRAM Budget**, so you can change it without editing flags or restarting from scratch. It is live-editable and persists to the runtime settings.
 
 ### Distributed mode
+
+The settings on this page apply to each worker node in distributed mode (see
+[Memory settings in distributed mode]({{%relref "/administration/runtime-settings#memory-settings-in-distributed-mode" %}})).
+One thing differs: when the size of a model comes from its weight file and no
+node has that much free memory, the scheduler does not unload models to make
+room unless you allow it. Three layers decide:
+
+1. the cluster switch `distributed_memory_eviction` (`--distributed-memory-eviction`, default off);
+2. the node's own value, `allow`, `never` or `inherit`, from the worker's
+   `LOCALAI_DISTRIBUTED_MEMORY_EVICTION` or an admin override, which wins over
+   the cluster switch in both directions;
+3. the eviction settings above (group peers first, then least recently used,
+   `size_aware_eviction`, pinned models, the memory threshold), which decide
+   what goes.
+
+A model that serves a request is never unloaded for this, and the load is
+never refused. For example, with the switch on and two idle 20 GB models on a
+48 GB node, a 25 GB model pinned to that node unloads the older one and loads
+there. See [Eviction for memory]({{%relref "/administration/distributed-mode#eviction-for-memory" %}}).
 
 The same `LOCALAI_VRAM_BUDGET` / `--vram-budget` applies to distributed worker nodes (`local-ai worker ...`), where it caps the VRAM the scheduler will use for per-node placement. Admins can also set a per-node budget live from the node UI (or the admin API); see [Distributed Mode]({{%relref "/administration/distributed-mode#per-node-vram-budget" %}}).
 

@@ -2,6 +2,7 @@ package openai
 
 import (
 	"encoding/json"
+	"strings"
 
 	"github.com/mudler/LocalAI/core/backend"
 	"github.com/mudler/LocalAI/core/config"
@@ -249,6 +250,7 @@ func processStream(
 // include_usage trailer reported zeros whenever `tools` was in play.
 func processStreamWithTools(
 	noAction string,
+	strictMode bool,
 	prompt string,
 	req *schema.OpenAIRequest,
 	cfg *config.ModelConfig,
@@ -259,6 +261,7 @@ func processStreamWithTools(
 	id string,
 	created int,
 	textContentToReturn *string,
+	serverSide func(string) bool,
 ) (backend.TokenUsage, error) {
 	// Detect if thinking token is already in prompt or template
 	var template string
@@ -274,6 +277,20 @@ func processStreamWithTools(
 	// starting over on every token when nothing can have changed.
 	toolParser := functions.NewStreamToolCallParser(cfg.FunctionsConfig)
 	lastEmittedCount := 0
+	// Unless LocalAI sent its own grammar, tool calls are checked against the
+	// request's tools, whether they come from the C++ autoparser or from
+	// Go-side parsing (see functions.ValidatesToolCalls). Both kinds are
+	// emitted at the end of the stream, once they can be checked: the
+	// autoparser's already are, and Go-side calls found while streaming are
+	// held back. detectedCalls counts the Go-side calls seen so far, so
+	// content still stops streaming as soon as one appears; streamedContent
+	// is the content already sent, so the reply that replaces a dropped call
+	// can follow it. A call to a declared tool is emitted even when its
+	// arguments do not fit; only a call to an undeclared tool is dropped.
+	declared := functions.DeclaredFunctions(req.Functions, req.Tools)
+	validateCalls := functions.ValidatesToolCalls(cfg.Grammar, cfg.FunctionsConfig, declared)
+	detectedCalls := 0
+	var streamedContent strings.Builder
 	sentInitialRole := false
 	sentReasoning := false
 	hasChatDeltaToolCalls := false
@@ -341,10 +358,16 @@ func processStreamWithTools(
 			sentReasoning = true
 		}
 
+		// Strict grammar output may put arguments before the function name.
+		// Classify the complete response before publishing content or partial calls.
+		if strictMode {
+			return true
+		}
+
 		// Stream content deltas (cleaned of reasoning tags) while no tool calls
 		// have been detected. Once the incremental parser finds tool calls,
 		// content stops: per OpenAI spec, content and tool_calls don't mix.
-		if lastEmittedCount == 0 && contentDelta != "" {
+		if lastEmittedCount == 0 && detectedCalls == 0 && contentDelta != "" {
 			if !sentInitialRole {
 				responses <- schema.OpenAIResponse{
 					ID: id, Created: created, Model: req.Model,
@@ -361,6 +384,7 @@ func processStreamWithTools(
 				}},
 				Object: "chat.completion.chunk",
 			}
+			streamedContent.WriteString(contentDelta)
 		}
 
 		// Issue #9722: when the C++ autoparser is already producing tool
@@ -379,7 +403,9 @@ func processStreamWithTools(
 		// Parse partial tool calls so they are emitted while they are generated:
 		// XML first, JSON when the XML parse finds none.
 		calls := toolParser.Parse()
-		if partialResults := calls.XML; len(partialResults) > 0 {
+		if partialResults := calls.XML; len(partialResults) > 0 && validateCalls {
+			detectedCalls = max(detectedCalls, len(partialResults))
+		} else if len(partialResults) > 0 {
 			// Emit new XML tool calls that weren't emitted before
 			if len(partialResults) > lastEmittedCount {
 				for i := lastEmittedCount; i < len(partialResults); i++ {
@@ -417,7 +443,14 @@ func processStreamWithTools(
 		} else {
 			// JSON tool calls. Only emit NEW tool calls (same guard as the XML
 			// branch above).
-			if calls.JSONErr == nil {
+			if calls.JSONErr == nil && validateCalls {
+				for i, obj := range calls.JSON {
+					if name, _ := obj["name"].(string); name == "" {
+						break
+					}
+					detectedCalls = max(detectedCalls, i+1)
+				}
+			} else if calls.JSONErr == nil {
 				lastEmittedCount = emitJSONToolCallDeltas(
 					calls.JSON, lastEmittedCount, id, req.Model, created, responses,
 				)
@@ -434,7 +467,7 @@ func processStreamWithTools(
 			// tool calls and content are delivered via ChatDeltas while the
 			// raw message is cleared. Without this check, we'd retry
 			// unnecessarily, losing valid results and concatenating output.
-			hasToolCalls := lastEmittedCount > 0 || hasChatDeltaToolCalls
+			hasToolCalls := lastEmittedCount > 0 || detectedCalls > 0 || hasChatDeltaToolCalls
 			hasContent := cleaned != "" || hasChatDeltaContent
 			if !hasContent && !hasToolCalls {
 				xlog.Warn("Streaming: backend produced only reasoning, retrying",
@@ -442,6 +475,8 @@ func processStreamWithTools(
 				extractor.ResetAndSuppressReasoning()
 				toolParser.Reset()
 				lastEmittedCount = 0
+				detectedCalls = 0
+				streamedContent.Reset()
 				sentInitialRole = false
 				hasChatDeltaToolCalls = false
 				hasChatDeltaContent = false
@@ -456,10 +491,18 @@ func processStreamWithTools(
 	// Try using pre-parsed tool calls from C++ autoparser (chat deltas)
 	var functionResults []functions.FuncCallResults
 	var reasoning string
+	finalContent := extractor.CleanedContent()
+	if strictMode {
+		if content := functions.ContentFromChatDeltas(chatDeltas); content != "" {
+			finalContent = content
+		}
+	}
+	fromDeltas := false
 
 	if deltaToolCalls := functions.ToolCallsFromChatDeltas(chatDeltas); len(deltaToolCalls) > 0 {
 		xlog.Debug("[ChatDeltas] Using pre-parsed tool calls from C++ autoparser", "count", len(deltaToolCalls))
 		functionResults = deltaToolCalls
+		fromDeltas = true
 		// Use content/reasoning from deltas too
 		*textContentToReturn = functions.ContentFromChatDeltas(chatDeltas)
 		reasoning = functions.ReasoningFromChatDeltas(chatDeltas)
@@ -474,10 +517,57 @@ func processStreamWithTools(
 		// #9985 enabled use_tokenizer_template: a streaming tool-call JSON
 		// would leak as a trailing reasoning chunk via the deferred flush.
 		reasoning = chooseDeferredReasoning(preferAutoparser, chatDeltas, extractor)
-		cleanedResult := extractor.CleanedContent()
+		cleanedResult := finalContent
 		*textContentToReturn = functions.ParseTextContent(cleanedResult, cfg.FunctionsConfig)
 		cleanedResult = functions.CleanupLLMResult(cleanedResult, cfg.FunctionsConfig)
 		functionResults = functions.ParseFunctionCall(cleanedResult, cfg.FunctionsConfig)
+		if strictMode && hasRealCall(functionResults, noAction) {
+			// Content-only autoparser fallback can still carry the raw tool JSON.
+			*textContentToReturn = ""
+		}
+	}
+
+	// answer is the text to reply with when every call was dropped (the tool
+	// is not declared) and no content has been streamed yet.
+	answer := ""
+	if validateCalls && len(functionResults) > 0 {
+		source := functions.DropSourceText
+		if fromDeltas {
+			source = functions.DropSourceAutoparser
+		}
+		dc := functions.DropContext{Model: cfg.Name, Source: source, Ended: functions.DropEnded(finalUsage.Completion, cfg.Maxtokens)}
+		valid, dropped := functions.SplitFuncCallsFor(dc, functionResults, declared, noAction, serverSide)
+		functionResults = valid
+		if len(dropped) > 0 && !hasRealCall(valid, noAction) {
+			*textContentToReturn = ""
+			// Calls parsed from text are in the extractor's content. The
+			// autoparser's calls are not rendered as text: the reply is its
+			// content, or a sentence saying the tool is not available when
+			// there is none and nothing was streamed.
+			text := extractor.CleanedContent()
+			if fromDeltas {
+				text = functions.ContentFromChatDeltas(chatDeltas)
+			}
+			if strings.TrimSpace(text) == "" && strings.TrimSpace(streamedContent.String()) == "" {
+				text = functions.UnavailableToolText(dropped)
+			}
+			if sentInitialRole {
+				// Part of the text already went out as content; send the rest.
+				rest := text
+				if sent := streamedContent.String(); strings.HasPrefix(rest, sent) {
+					rest = rest[len(sent):]
+				}
+				if rest != "" {
+					responses <- schema.OpenAIResponse{
+						ID: id, Created: created, Model: req.Model,
+						Choices: []schema.Choice{{Delta: &schema.Message{Content: &rest}, Index: 0}},
+						Object:  "chat.completion.chunk",
+					}
+				}
+			} else {
+				answer = text
+			}
+		}
 	}
 	xlog.Debug("[ChatDeltas] final tool call decision", "tool_calls", len(functionResults), "text_content", *textContentToReturn)
 	// noAction is a sentinel "just answer" pseudo-function: not a real
@@ -493,10 +583,10 @@ func processStreamWithTools(
 		// stream_options.include_usage) is built by the outer streaming
 		// loop from the TokenUsage this function returns, not from any
 		// chunk on the responses channel.
-		var result string
-		if !sentInitialRole {
+		result := answer
+		if !sentInitialRole && answer == "" {
 			var hqErr error
-			result, hqErr = handleQuestion(cfg, functionResults, extractor.CleanedContent(), prompt)
+			result, hqErr = handleQuestion(cfg, functionResults, finalContent, prompt)
 			if hqErr != nil {
 				xlog.Error("error handling question", "error", hqErr)
 				return finalUsage, hqErr

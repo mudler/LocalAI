@@ -388,7 +388,7 @@ func (h *Triggers) retire(ctx context.Context, t triggers.Trigger) {
 	if !t.Route.FromConnector() || !t.OneOff() {
 		return
 	}
-	if err := h.DeleteTrigger(ctx, t.Owner, t.ID); err != nil && !errors.Is(err, triggers.ErrNotFound) {
+	if err := h.deleteTrigger(ctx, t.Owner, t.ID); err != nil && !errors.Is(err, triggers.ErrNotFound) {
 		h.log.Warn("studio: could not remove a spent one-off trigger", "trigger", t.ID, "error", err)
 		return
 	}

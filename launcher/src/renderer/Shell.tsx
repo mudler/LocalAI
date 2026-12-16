@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ShellInsets, ShellScreen } from '../shared/types'
 import { Button, Callout, Icon } from '@localai/ui-kit'
-import { FirstChooseScreen, FirstConnectScreen, RemoteUnreachableScreen, SwitchFailedCard, SwitchingCard } from './screens/ServerScreens'
+import { FirstChooseScreen, FirstConnectScreen, PageFailedScreen, RemoteUnreachableScreen, SwitchFailedCard, SwitchingCard } from './screens/ServerScreens'
 import { InviteForm } from './InviteForm'
 import { cleanInviteText, inviteScanner, isInviteText, scanErrorMessage } from './invitePreview'
 import { ServerForm } from './ServerForm'
@@ -136,10 +136,14 @@ export function Shell({ now }: { now?: number }) {
   }, [base])
 
   // The main process hides the WebUI view (alive, not reloaded) while a bar screen covers it.
+  // The install and update screen (also a failed install or check) is a base
+  // screen, and it covers the view the same way. The main process forgets the
+  // screen when the server is switched, so it is sent again when it differs.
+  const sentScreen = data?.webui?.screen
   useEffect(() => {
-    const covering: ShellScreen | null = screen === 'worker-settings' ? 'settings' : screen
+    const covering: ShellScreen | null = screen === 'worker-settings' ? 'settings' : screen ?? (base === 'installing' ? 'install' : null)
     void b.setShellScreen?.(covering)
-  }, [b, screen])
+  }, [b, screen, base, sentScreen])
 
   // A popover of the bar opens upward over the WebUI: the main process raises the shell meanwhile.
   useEffect(() => {
@@ -341,7 +345,7 @@ export function Shell({ now }: { now?: number }) {
           />
         )
       case 'start-failed':
-        return data.server ? <StartFailedScreen input={{ ...data, server: data.server }} failedAt={data.failedAt} version={version} onLogs={() => open('logs')} onSettings={() => open('settings', 'network')} /> : null
+        return data.server ? <StartFailedScreen input={{ ...data, server: data.server }} failedAt={data.failedAt} version={version} onLogs={() => open('logs')} onSettings={() => open('settings', 'access')} /> : null
       case 'first-run':
         return <FirstRunScreen input={data} hardware={data.hardware} />
       case 'starting':
@@ -418,6 +422,12 @@ export function Shell({ now }: { now?: number }) {
               if (cur) setServersOpen({ kind: 'edit', id: cur.id })
             }}
           />
+        ) : null
+      }
+      case 'page-failed': {
+        const problem = data.webui?.problem
+        return problem?.kind === 'load-failed' || problem?.kind === 'crashed' ? (
+          <PageFailedScreen server={currentRow(data)} problem={problem} />
         ) : null
       }
       case 'worker':

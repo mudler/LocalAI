@@ -153,7 +153,9 @@
 
 /* The caret at the end of a reply that is still arriving. */
 .cx-prose--live > p:last-child::after,
-.cx-prose--live > :is(ul, ol):last-child > li:last-child::after {
+.cx-prose--live > :is(ul, ol):last-child > li:last-child::after,
+.cx-prose--live > .cx-seg:last-child > p:last-child::after,
+.cx-prose--live > .cx-seg:last-child > :is(ul, ol):last-child > li:last-child::after {
   content: "";
   display: inline-block;
   width: 2px;
@@ -166,7 +168,9 @@
    caret stands still. */
 @media (prefers-reduced-motion: no-preference) {
   .cx-prose--live > p:last-child::after,
-  .cx-prose--live > :is(ul, ol):last-child > li:last-child::after { animation: cxCaret 500ms var(--ease-in-out) infinite alternate; }
+  .cx-prose--live > :is(ul, ol):last-child > li:last-child::after,
+  .cx-prose--live > .cx-seg:last-child > p:last-child::after,
+  .cx-prose--live > .cx-seg:last-child > :is(ul, ol):last-child > li:last-child::after { animation: cxCaret 500ms var(--ease-in-out) infinite alternate; }
 }
 @keyframes cxCaret { to { opacity: .2; } }
 
@@ -378,8 +382,6 @@ button.cx-step__head:hover,
   .cx-step[data-state="done"] .cx-step__icon,
   .cx-step[data-state="failed"] .cx-step__icon { opacity: 0; transform: scale(.8); }
 }
-.cx-step__progress { display: flex; align-items: center; gap: var(--sp-2); color: var(--color-text-secondary); overflow-wrap: anywhere; }
-.cx-step__progress progress { flex: 0 0 8rem; }
 .cx-step__line { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; white-space: nowrap; }
 .cx-step__verb { flex: none; color: var(--dk-text); font-weight: 500; }
 .cx-step__arg, .cx-step__tool, .cx-step__gist { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -607,6 +609,20 @@ button.cx-step__head:hover,
   font-size: var(--fs-meta);
   font-weight: 500;
 }
+/* Reasoning streams through the segmented renderer, whose blocks carry
+   .cx-prose. The fold owns the type scale, the muted colour and the tighter
+   rhythm, so the prose wrapper must not impose its own. */
+.cx-think .cx-prose {
+  max-width: none;
+  font-size: inherit;
+  line-height: inherit;
+  color: inherit;
+}
+.cx-think .cx-prose > * + * { margin-top: var(--sp-2); }
+/* The fold already shows a running step; a second caret at the end of the
+   reasoning text would read as two different things still arriving. */
+.cx-think .cx-prose--live > .cx-seg:last-child > p:last-child::after,
+.cx-think .cx-prose--live > .cx-seg:last-child > :is(ul, ol):last-child > li:last-child::after { content: none; }
 .cx-out {
   margin: 0;
   max-height: 240px;
@@ -814,6 +830,9 @@ button.cx-step__head:hover,
 .cx-foot__live { display: flex; align-items: baseline; gap: 6px; min-width: 0; overflow: hidden; }
 .cx-foot__word { flex: none; font-weight: 500; animation: dk-veil-in var(--dur-fast) var(--ease-out); }
 .cx-foot__node { flex: 0 1 auto; max-width: 44cqi; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* A node in a sentence: the line's own type. An admin gets it as a link. */
+a.cx-node { color: var(--dk-accent-text); text-decoration: none; }
+a.cx-node:hover, a.cx-node:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
 .cx-foot__detail { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .cx-foot__detail::before { content: "·"; margin-right: 6px; }
 /* A new chat: the state is said by the empty state; the hint can stay. */
@@ -931,28 +950,52 @@ button.cx-step__head:hover,
 /* The keyboard hint lives in the status line here, not in the bar. */
 .cx-dock .home-input-hint { visibility: hidden; }
 
-/* The details of the meter: a popover over the composer, a sheet on a phone. */
-.cx-meter-pop { width: 300px; max-width: 100%; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--sp-4); font-size: var(--fs-small); line-height: var(--lh-small); white-space: normal; }
-.cx-meter-pop:focus { outline: none; }
-.cx-meter-pop[data-sheet] { width: auto; padding: 0; }
-.cx-meter-pop__title { margin: 0 0 var(--sp-3); font-size: var(--fs-body); line-height: var(--lh-body); font-weight: 600; color: var(--dk-text); }
-.cx-meter-pop__ctx { display: grid; gap: var(--sp-1); padding-bottom: var(--sp-3); border-bottom: 1px solid var(--dk-edge); color: var(--dk-text); }
-.cx-meter-pop__ctx .cx-meter__bar--wide { width: 100%; height: 8px; margin: var(--sp-1) 0; }
-.cx-meter-pop__left { margin: 0; color: var(--dk-muted); font-variant-numeric: tabular-nums; }
+/* The context box. */
+.cx-meter-pop__ctx { display: grid; gap: var(--sp-2); color: var(--dk-text); }
+.cx-meter-pop__headline { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--sp-2); margin: 0; }
+.cx-meter-pop__pct { font-size: var(--fs-title); line-height: 1.1; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.cx-meter-pop__of { color: var(--dk-muted); }
+.cx-meter-pop__ctx .cx-meter__bar--wide { width: 100%; height: 8px; }
+.cx-meter-pop__figures { display: flex; justify-content: space-between; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); margin: 0; color: var(--dk-muted); font-variant-numeric: tabular-nums; }
 .cx-meter-pop__help { display: flex; gap: 6px; margin: 0; color: var(--dk-muted); font-size: var(--fs-meta); line-height: var(--lh-meta); }
 .cx-meter-pop__help .lai-icon { flex: none; width: 14px; height: 14px; margin-top: 1px; }
 .cx-meter-pop__help--warn { color: var(--dk-warn-text); }
-.cx-meter-pop__head { margin: var(--sp-3) 0 var(--sp-1); color: var(--dk-muted); font-size: var(--fs-meta); line-height: var(--lh-meta); font-weight: 600; }
-.cx-meter-pop__head--first { margin-top: 0; }
-.cx-meter-pop__figure { margin: 0; color: inherit; font-weight: 500; font-variant-numeric: tabular-nums; }
-.cx-meter-pop__list { display: grid; gap: var(--sp-1); margin: 0; }
-.cx-meter-pop__row { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-3); }
-.cx-meter-pop__label { margin: 0; color: var(--dk-muted); }
+.cx-meter-pop__last { padding-top: var(--sp-3); border-top: 1px solid var(--dk-edge); }
+/* Two columns: the label at its own width, the value in the rest, right
+   aligned and cut with an ellipsis. minmax(0, 1fr) lets the value column
+   shrink below its text, so a long model name never widens the box. */
+.cx-meter-pop__list { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px var(--sp-4); margin: 0; }
+.cx-meter-pop__row { display: contents; }
+.cx-meter-pop__label { margin: 0; color: var(--dk-muted); white-space: nowrap; }
 .cx-meter-pop__value { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--dk-text); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 .cx-meter-pop__value--mono { font-family: var(--font-mono); font-size: var(--fs-meta); }
-.cx-meter-pop__note { margin: var(--sp-3) 0 0; color: var(--dk-muted); font-size: var(--fs-meta); line-height: var(--lh-meta); }
-.cx-meter-sheet.ui-pane { height: auto; max-height: 90dvh; }
-
+.cx-meter-pop__value .cx-node { display: inline; }
+.cx-meter-pop { width: 380px; }
+.cx-meter-pop .cx-pop__foot { flex-wrap: nowrap; }
+.cx-meter-pop__note { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+.cx-meter-pop__privacy {
+  display: inline-flex;
+  flex: none;
+  white-space: nowrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  margin: 0 0 0 -6px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--dk-text);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.cx-meter-pop__privacy:hover { background: var(--dk-hover); }
+.cx-meter-pop__privacy:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 1px; }
+.cx-meter-pop__privacy .cx-pshield { width: 16px; height: 16px; }
+.cx-meter-pop__privacy[data-tone="ok"] .cx-pshield { color: var(--dk-ok-text); }
+.cx-meter-pop__privacy[data-tone="warn"] .cx-pshield { color: var(--dk-warn-text); }
+.cx-meter-pop__privacy[data-tone="error"] .cx-pshield { color: var(--dk-error-text); }
 /* A narrow line: the percentage takes the place of used / limit, and the bar
    gets shorter. Narrower still, the speed goes to the details. */
 @container cx-foot (max-width: 559px) {
@@ -977,6 +1020,7 @@ button.cx-step__head:hover,
   .cx-foot__hint { display: none; }
   .cx-meter { position: relative; }
   .cx-meter::after { content: ""; position: absolute; inset: -10px -4px; }
+  .cx-meter-pop__privacy { min-height: 44px; }
 }
 
 /* ---- Header ----------------------------------------------------------------- */
@@ -2233,6 +2277,14 @@ html[data-handoff='fade']::view-transition-new(root) {
 .cx-hostnote__text, .cx-hostnote__more { min-width: 0; overflow-wrap: anywhere; }
 .cx-hostnote__count { font-variant-numeric: tabular-nums; }
 
+/* A message that an add-on posted: set apart from the answers. */
+.cx-addon-msg { display: grid; gap: var(--sp-2); max-width: 720px; min-width: 0; padding: var(--sp-3) var(--sp-4); border: 1px dashed var(--color-border-default); border-radius: var(--r-xl); }
+.cx-addon-msg p { margin: 0; }
+.cx-addon-msg__from, .cx-addon-msg__note { color: var(--dk-muted); font-size: var(--fs-meta); }
+.cx-addon-msg__from { display: flex; align-items: center; gap: var(--sp-2); font-weight: 600; }
+.cx-addon-msg__text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.cx-addon-msg__actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+
 /* A background of ui.json (chatBackground) sits under the whole chat view. The
    thread, which is long text, also gets a panel in the page colour, so the
    messages, code blocks and tool cards read the same over a busy picture as on
@@ -2260,6 +2312,9 @@ html[data-handoff='fade']::view-transition-new(root) {
    its picture, headline and greeting in an empty chat. */
 .cx-who b.cx-who__name { font-family: var(--font-sans); }
 .cx-who__model { font-family: var(--font-mono); font-size: var(--fs-meta); color: var(--dk-muted); }
+.cx-who__time { margin-left: auto; font-size: var(--fs-meta); color: var(--dk-muted); font-variant-numeric: tabular-nums; }
+/* The time under a message of the person, on the same side as its bubble. */
+.cx-msg__time { align-self: flex-end; margin: var(--sp-1) 0 0; font-size: var(--fs-meta); color: var(--dk-muted); font-variant-numeric: tabular-nums; }
 .cx-empty--identity { align-items: center; }
 .cx-empty__sub { flex-basis: 100%; margin: 0; color: var(--color-text-secondary); font-size: var(--fs-body); line-height: var(--lh-body); }
 .cx-greeting { flex-basis: 100%; display: flex; align-items: flex-start; gap: var(--sp-3); margin-top: var(--sp-2); }
@@ -2308,3 +2363,7 @@ html[data-handoff='fade']::view-transition-new(root) {
 }
 .cx-incognito-note .lai-icon { flex: none; width: 14px; height: 14px; margin-top: 1px; color: var(--dk-accent-text); }
 .cx-incognito-note__title { font-weight: 600; color: var(--dk-accent-text); }
+
+/* The chat waits in the line of its agent. */
+.cx-wait { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.cx-wait__place { color: var(--dk-muted); }

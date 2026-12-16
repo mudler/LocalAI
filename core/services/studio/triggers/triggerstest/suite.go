@@ -308,7 +308,7 @@ func RunStoreSuite(newStore NewStore, opts ...Option) {
 		_, err := s.Claim(ctx, r)
 		Expect(err).NotTo(HaveOccurred())
 		for i := 1; i <= 10; i++ {
-			Expect(s.AppendRunPayload(ctx, "ap1", fmt.Sprintf(`{"n":%d}`, i), 8)).To(Succeed())
+			Expect(s.AppendRunPayload(ctx, "ap1", fmt.Sprintf(`{"n":%d}`, i), 8, "", 0)).To(Succeed())
 		}
 		got, err := s.GetRun(ctx, "ap1")
 		Expect(err).NotTo(HaveOccurred())
@@ -323,8 +323,48 @@ func RunStoreSuite(newStore NewStore, opts ...Option) {
 
 		r.Status = triggers.StatusRunning
 		Expect(s.SetRunStatus(ctx, r)).To(Succeed())
-		Expect(s.AppendRunPayload(ctx, "ap1", `{"n":11}`, 8)).To(MatchError(triggers.ErrNotFound), "a running run")
-		Expect(s.AppendRunPayload(ctx, "nope", `{}`, 8)).To(MatchError(triggers.ErrNotFound), "an unknown run")
+		Expect(s.AppendRunPayload(ctx, "ap1", `{"n":11}`, 8, "", 0)).To(MatchError(triggers.ErrNotFound), "a running run")
+		Expect(s.AppendRunPayload(ctx, "nope", `{}`, 8, "", 0)).To(MatchError(triggers.ErrNotFound), "an unknown run")
+	})
+	It("clears the payload of a run, and keeps the rest of it", func() {
+		s := newStore()
+		Expect(s.PutTrigger(ctx, eventTrigger("cp", "1"))).To(Succeed())
+		r := run("cp1", "cp", "event@cp1", triggers.StatusRunning)
+		r.Payload, r.ChatID = `{"secret":"body"}`, "wfr_1"
+		_, err := s.Claim(ctx, r)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(s.ClearRunPayload(ctx, "cp1")).To(Succeed())
+		got, err := s.GetRun(ctx, "cp1")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got.Payload).To(BeEmpty())
+		Expect(got.DueKey).To(Equal("event@cp1"))
+		Expect(s.ClearRunPayload(ctx, "nope")).To(MatchError(triggers.ErrNotFound))
+	})
+	It("keeps the chain of reactions of a run, and raises it to the longest of its merged events", func() {
+		s := newStore()
+		Expect(s.PutTrigger(ctx, eventTrigger("e1", "1"))).To(Succeed())
+		r := run("ch1", "e1", "event@c1", triggers.StatusQueued)
+		r.Payload, r.Trace, r.Hops = `{"n":0}`, "ev-a", 2
+		_, err := s.Claim(ctx, r)
+		Expect(err).NotTo(HaveOccurred())
+		got, err := s.GetRun(ctx, "ch1")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got.Trace).To(Equal("ev-a"))
+		Expect(got.Hops).To(Equal(2))
+		Expect(s.AppendRunPayload(ctx, "ch1", `{"n":1}`, 8, "", 0)).To(Succeed())
+		Expect(s.AppendRunPayload(ctx, "ch1", `{"n":2}`, 8, "ev-b", 1)).To(Succeed())
+		got, _ = s.GetRun(ctx, "ch1")
+		Expect(got.Trace).To(Equal("ev-a"), "a shorter chain does not lower the run's")
+		Expect(got.Hops).To(Equal(2))
+		Expect(s.AppendRunPayload(ctx, "ch1", `{"n":3}`, 8, "ev-c", 5)).To(Succeed())
+		got, _ = s.GetRun(ctx, "ch1")
+		Expect(got.Trace).To(Equal("ev-c"))
+		Expect(got.Hops).To(Equal(5))
+		r.Status = triggers.StatusRunning
+		r.Trace, r.Hops = "", 0
+		Expect(s.SetRunStatus(ctx, r)).To(Succeed())
+		got, _ = s.GetRun(ctx, "ch1")
+		Expect(got.Hops).To(Equal(5), "a status change keeps the chain")
 	})
 	It("reports the newest start of a trigger", func() {
 		s := newStore()
@@ -630,6 +670,34 @@ func RunStoreSuite(newStore NewStore, opts ...Option) {
 		rev, ok, _ = s.Cursor(ctx)
 		Expect(ok).To(BeTrue())
 		Expect(rev).To(BeEquivalentTo(42))
+	})
+	It("keeps, replaces and removes the cursors of polled events", func() {
+		s := newStore()
+		Expect(s.EventCursors(ctx)).To(BeEmpty())
+		at := time.Date(2026, 10, 22, 6, 0, 0, 0, time.UTC)
+		a := triggers.EventCursor{Key: "b", Owner: "u1", Addon: "demo", Type: "demo.x", Cursor: "c1", Polled: at, Next: at.Add(time.Minute)}
+		Expect(s.PutEventCursor(ctx, a)).To(Succeed())
+		Expect(s.PutEventCursor(ctx, triggers.EventCursor{Key: "a", Failures: 2, FailingSince: at})).To(Succeed())
+		a.Cursor = "c2"
+		Expect(s.PutEventCursor(ctx, a)).To(Succeed())
+		got, err := s.EventCursors(ctx)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got).To(HaveLen(2))
+		Expect(got[0].Key).To(Equal("a"))
+		Expect(got[0].Failures).To(Equal(2))
+		Expect(got[0].Polled.IsZero()).To(BeTrue())
+		Expect(got[1].Cursor).To(Equal("c2"))
+		Expect(got[1].Next.Equal(a.Next)).To(BeTrue())
+		Expect(s.DeleteEventCursor(ctx, "a")).To(Succeed())
+		Expect(s.DeleteEventCursor(ctx, "a")).To(Succeed())
+		Expect(s.EventCursors(ctx)).To(HaveLen(1))
+	})
+	It("keeps the setup of an event trigger", func() {
+		s := newStore()
+		Expect(s.PutTrigger(ctx, triggers.Trigger{ID: "s1", Owner: "u1", Kind: triggers.KindEvent, Setup: map[string]string{"folder": "INBOX"}})).To(Succeed())
+		got, err := s.GetTrigger(ctx, "s1")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got.Setup).To(Equal(map[string]string{"folder": "INBOX"}))
 	})
 	It("keeps the last due time per trigger", func() {
 		s := newStore()

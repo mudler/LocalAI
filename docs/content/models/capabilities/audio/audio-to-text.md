@@ -47,6 +47,23 @@ body contains metadata marked `multipart upload omitted`; API traces do not
 store the uploaded audio. Response capture follows the configured trace size
 limit. Backend traces have their own payload capture behavior.
 
+### faster-whisper request options
+
+With a faster-whisper model, the transcription endpoint accepts these form fields:
+
+- `language`: the source language code, such as `it`. An empty value or `auto` enables language detection.
+- `translate`: set to `true` to translate speech into English.
+- `prompt`: text passed as the initial prompt, such as names or domain vocabulary.
+- `temperature`: a positive value selects the sampling temperature. Zero keeps faster-whisper's default fallback schedule.
+
+For example:
+
+```bash
+curl http://localhost:8080/v1/audio/transcriptions \
+  -F file="@speech.wav" -F model="<FASTER_WHISPER_MODEL>" \
+  -F language="it" -F translate="true" -F prompt="LocalAI"
+```
+
 ## Example
 
 Download one of the models from [here](https://huggingface.co/ggerganov/whisper.cpp/tree/main) in the `models` folder,
@@ -131,6 +148,8 @@ If speaker diarization fails after transcription succeeded, the WhisperX backend
 
 The response body for `verbose_json` includes `text`, `language`, `duration`, and `segments[]` (with `speaker` populated when diarization is enabled).
 
+The `language` field holds the requested language. With the `whisper` backend, when the request has no `language` (or has `auto`), it holds the language that whisper detected, for example `it`. The `json` response and the final `transcript.text.done` stream event carry the same value. Backends that do not report a language leave the field out.
+
 ## Streaming transcriptions
 
 Set `-F stream=true` to receive token-by-token SSE events as the backend produces them. The event shape matches the OpenAI streaming transcription format:
@@ -187,7 +206,7 @@ The gallery entries `lfm3-audio-2b` and `lfm3-audio-2b-q8` also transcribe throu
 [parakeet.cpp](https://github.com/mudler/parakeet.cpp) is a C++/ggml port of NVIDIA NeMo Parakeet that matches the upstream PyTorch models on CPU. GGUF weights for every model and quant are published in a single repo, [`mudler/parakeet-cpp-gguf`](https://huggingface.co/mudler/parakeet-cpp-gguf). F16 is the recommended default, and Q4_K stays near-lossless on the small models. The easiest path is to import directly (the GGUFs auto-detect to this backend):
 
 ```bash
-local-ai models import https://huggingface.co/mudler/parakeet-cpp-gguf/resolve/main/tdt_ctc-110m-f16.gguf
+local-ai run https://huggingface.co/mudler/parakeet-cpp-gguf/resolve/main/tdt_ctc-110m-f16.gguf
 ```
 
 Or write a model YAML:
@@ -229,7 +248,7 @@ The same backend also serves the `/v1/audio/diarization` and `/v1/audio/classifi
 | `speaker_margin:<float>` | a model with `speaker_model` | how much the best match must beat the runner-up, in [0, 1); default `0.05` |
 | `speaker_strict:<bool>` | a model with `speaker_model` | do not use registered voices that have no encoder fingerprint (see [Voice Recognition]({{% relref "/models/capabilities/audio/voice-recognition" %}}#encoder-fingerprint)); default `false` |
 
-With a `diarization_model` companion, `/v1/audio/transcriptions` labels each segment with its `speaker` (`"0"`, `"1"`, ... in order of first appearance) and splits segments where the speaker changes; with `timestamp_granularities[]=word` each word carries its speaker too. With `stream=true` the closing `transcript.text.done` event lists the segments with their speakers. Pass `-F diarize=false` to skip diarization for one request. The diarization GGUF can also be imported directly: `local-ai models import https://huggingface.co/mudler/parakeet-cpp-gguf/resolve/main/nemotron-3-diarization-f16.gguf`.
+With a `diarization_model` companion, `/v1/audio/transcriptions` labels each segment with its `speaker` (`"0"`, `"1"`, ... in order of first appearance) and splits segments where the speaker changes; with `timestamp_granularities[]=word` each word carries its speaker too. With `stream=true` the closing `transcript.text.done` event lists the segments with their speakers. Pass `-F diarize=false` to skip diarization for one request. The diarization GGUF can also be imported directly: `local-ai run https://huggingface.co/mudler/parakeet-cpp-gguf/resolve/main/nemotron-3-diarization-f16.gguf`.
 
 `speaker_model:` needs libparakeet with C-API v10. A wrong setup fails at load time with one of these errors: `parakeet-cpp: speaker_model needs libparakeet.so ABI 10 (parakeet_capi_speaker_registry_add_embedding); the loaded library is older`, `parakeet-cpp: speaker_model needs a diarization model (the primary or diarization_model:)`, `parakeet-cpp: a speaker model cannot be the primary model; use it as speaker_model: next to a diarization model`, `parakeet-cpp: speaker_model "<path>" is a <kind> model, expected a speaker model` (the file is not a speaker encoder GGUF), or `parakeet-cpp: speaker_threshold "<value>" must be a distance in (0, 2) (1 minus cosine similarity)` / `parakeet-cpp: speaker_margin "<value>" must be a number in [0, 1)` for a bad number.
 
@@ -329,6 +348,9 @@ The segmenter options below apply to both `vad:true` and `vad_model`. Each is op
 | `vad_min_speech` | seconds | Shorter speech runs are dropped |
 | `vad_max_segment` | seconds | Cap on the length of a piece (default 30) |
 | `vad_trim` | seconds | Each piece shrinks to its first and last speech frame plus this much. Default `0.3`; `0` keeps the whole cuts, as before this option existed |
+| `vad_run_gate` | 0 to below 1 | For the Moondream Ultra and Redux heads: a speech run is kept only if the median of its frame probabilities is at least this. Default off (`0`). Try `0.92` to `0.96` on Redux. Music still triggers the head, and Silero does not need it |
+
+`vad_run_gate` is described, with its measured effect and an example for the Redux VAD-only entry, in the [VAD endpoint page]({{%relref "/models/capabilities/audio/voice-activity-detection" %}}#run-gate-for-the-ultra-and-redux-heads). It is offline only and is not sent to plain transcription or to streaming. With `vad:true` it needs a `libparakeet.so` that exports `parakeet_capi_transcribe_path_json_vad_with`, and a set option on an older library fails the load.
 
 `vad_speech_pad` (seconds) pads each region and only affects the [VAD endpoint]({{%relref "/models/capabilities/audio/voice-activity-detection" %}}). `vad_model` needs a `libparakeet.so` that exports `parakeet_capi_transcribe_path_json_vad_with`; an older library fails the load with a message that names it.
 

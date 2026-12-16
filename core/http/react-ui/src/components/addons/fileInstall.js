@@ -33,6 +33,14 @@ export function normalizeFile(raw) {
     installed: v.installed === true,
     installedVersion: text(v.installedVersion, 64),
     relation: RELATIONS.has(v.relation) ? v.relation : 'new',
+    // The owner sets these only after the signature passed.
+    signed: v.signed === true,
+    signer: text(v.signer),
+    issuer: text(v.issuer),
+    official: v.official === true,
+    libraryId: text(v.libraryId, 64),
+    libraryUrl: text(v.libraryUrl, 2048),
+    newLibrary: v.newLibrary === true,
   }
 }
 
@@ -47,7 +55,7 @@ export function fileEntry(file) {
     sourceId: LOCAL_FILE,
     version: file.fileId,
     digest: `sha256:${file.sha256}`,
-    policy: { requireSignature: false },
+    policy: { requireSignature: file.signed === true },
     shadows: [],
     local: file,
   }

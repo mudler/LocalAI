@@ -19,6 +19,7 @@ import { ModelFailoverStatus } from '../components/FailoverChainStatus'
 import PlacementSection from '../components/models/placement/PlacementSection'
 // eslint-disable-next-line no-unused-vars
 import EngineRuntimeSection from '../components/models/engine/EngineRuntimeSection'
+import { watchLoadedModel } from '../hooks/useLoadedModel'
 import { useEngineForBackend } from '../hooks/useEngineSettings'
 import { useAuth } from '../context/AuthContext'
 import MODEL_TEMPLATES from '../utils/modelTemplates'
@@ -364,6 +365,7 @@ export default function ModelEditor() {
         navigate(`/app/model-editor/${encodeURIComponent(modelName.trim())}`, { replace: true, state: backState })
       } else {
         await modelsApi.patchConfig(name, config)
+        watchLoadedModel(name)
         setInitialValues(structuredClone(values))
         setClearedPaths(new Set())
         try {
@@ -418,6 +420,7 @@ export default function ModelEditor() {
           setInitialValues(structuredClone(flat))
           setActiveFieldPaths(new Set(Object.keys(flat)))
         } catch { /* ignore parse failure */ }
+        watchLoadedModel(parsedName || name)
         setTabSwitchWarning(false)
         addToast('Config saved', 'success')
         // When the model was renamed via the YAML `name:` field, the current

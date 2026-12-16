@@ -73,6 +73,81 @@ var _ = Describe("The chat binding of a forwarded request", func() {
 		Expect(ok).To(BeFalse())
 	})
 
+	It("carries the chosen connection signed, only with a chat", func() {
+		v, priv := verifier()
+		chat := &hostops.Binding{Principal: "user", ChatID: "c1"}
+		m := message("n1", chat)
+		m.Connection = "conn-b"
+		m.Sign(priv)
+		_, e := v.Verify(context.Background(), peer, m)
+		Expect(e).NotTo(HaveOccurred())
+
+		changed := message("n2", chat)
+		changed.Connection = "conn-b"
+		changed.Sign(priv)
+		changed.Connection = "conn-a"
+		_, e = v.Verify(context.Background(), peer, changed)
+		Expect(e).To(MatchError(ErrForbidden), "another connection than the signed one")
+
+		dropped := message("n3", chat)
+		dropped.Connection = "conn-b"
+		dropped.Sign(priv)
+		dropped.Connection = ""
+		_, e = v.Verify(context.Background(), peer, dropped)
+		Expect(e).To(MatchError(ErrForbidden), "a signed connection cannot be removed")
+
+		added := message("n4", chat)
+		added.Sign(priv)
+		added.Connection = "conn-a"
+		_, e = v.Verify(context.Background(), peer, added)
+		Expect(e).To(MatchError(ErrForbidden), "a connection cannot be added to a signed request")
+
+		chatless := message("n5", nil)
+		chatless.Connection = "conn-a"
+		chatless.Sign(priv)
+		_, e = v.Verify(context.Background(), peer, chatless)
+		Expect(e).To(MatchError(ErrForbidden), "a connection without a chat")
+
+		plain := message("n6", chat)
+		plain.Sign(priv)
+		Expect(string(plain.signingBytes())).NotTo(ContainSubstring(`"connection"`))
+		_, e = v.Verify(context.Background(), peer, plain)
+		Expect(e).NotTo(HaveOccurred())
+	})
+
+	It("gives the owner the connection the frontend chose for the chat", func() {
+		var mu sync.Mutex
+		var seen []string
+		_, cs := carrierFixture(func(c *Carrier) http.Handler {
+			h, e := c.OwnerHandler(&Gateway{Revalidate: func(ctx context.Context, _ contract.Actor) error {
+				mu.Lock()
+				seen = append(seen, ConnectionOverride(ctx))
+				mu.Unlock()
+				return nil
+			}})
+			Expect(e).NotTo(HaveOccurred())
+			return h
+		})
+		a := contract.Actor{UserID: "u", CredentialID: "key:k", Mode: "named-user"}
+		chat := hostops.WithBinding(context.Background(), hostops.Binding{Principal: "u", ChatID: "c1"})
+		_, _ = cs["front-a"].Dispatch(WithConnection(chat, "conn-b"), a, contract.Request{OperationID: "op1", Action: "operation-status"})
+		mu.Lock()
+		Expect(seen).To(ContainElement("conn-b"), "the owner uses the connection the frontend chose")
+		seen = nil
+		mu.Unlock()
+		_, _ = cs["front-a"].Dispatch(chat, a, contract.Request{OperationID: "op2", Action: "operation-status"})
+		mu.Lock()
+		Expect(seen).NotTo(BeEmpty())
+		Expect(seen).To(HaveEach(""), "a chat call that chose none names none")
+		seen = nil
+		mu.Unlock()
+		_, _ = cs["front-a"].Dispatch(WithConnection(context.Background(), "conn-b"), a, contract.Request{OperationID: "op3", Action: "operation-status"})
+		mu.Lock()
+		defer mu.Unlock()
+		Expect(seen).NotTo(BeEmpty())
+		Expect(seen).To(HaveEach(""), "a connection goes to the owner only with a chat")
+	})
+
 	It("gives the owner the chat the frontend bound the call to", func() {
 		var mu sync.Mutex
 		var seen []hostops.Binding

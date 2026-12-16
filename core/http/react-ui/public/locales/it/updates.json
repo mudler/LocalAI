@@ -300,7 +300,10 @@
       "releaseNamed": "Sblocca {{name}}",
       "more": "Altre azioni per {{name}}",
       "adopt": "Adotta",
-      "adoptNamed": "Adotta {{name}}"
+      "adoptNamed": "Adotta {{name}}",
+      "retryAdopt": "Riprova l'adozione",
+      "retryAdoptNamed": "Riprova l'adozione di {{name}}",
+      "choose": "Scegli galleria e voce"
     },
     "dialog": {
       "title": "Aggiornare {{name}}?",
@@ -376,7 +379,41 @@
       "legend": "Voci della galleria",
       "gallery": "Galleria {{gallery}}",
       "after": "LocalAI registra la voce e ne controlla gli aggiornamenti. La tua configurazione non cambia.",
-      "failed": "Impossibile adottare: {{message}}"
+      "failed": "Impossibile adottare: {{message}}",
+      "introNone": "Indica la galleria e la voce da cui proviene questo modello.",
+      "galleryLabel": "Galleria",
+      "galleryAny": "Qualsiasi galleria",
+      "search": "Cerca voci",
+      "match": "corrisponde a questo modello",
+      "loading": "Caricamento delle voci...",
+      "none": "Nessuna voce trovata in questa galleria. Prova un'altra ricerca o scrivi galleria@voce qui sotto.",
+      "pickGallery": "Scegli una galleria per elencarne le voci, o scrivi galleria@voce qui sotto.",
+      "freeLabel": "Oppure scrivi galleria@voce",
+      "freePlaceholder": "galleria@voce",
+      "needsInput": "Serve la tua scelta: {{message}}",
+      "rowFailed": "Impossibile adottare: {{message}}"
+    },
+    "bulk": {
+      "title": "Modelli senza galleria registrata",
+      "count": "{{count}} modelli non hanno un'origine di galleria registrata.",
+      "adoptAll": "Adotta tutti ({{count}})",
+      "dismissAll": "Ignora tutti",
+      "summary": "{{adopted}} adottati, {{input}} richiedono la tua scelta, {{failed}} falliti.",
+      "leftInput": "{{name}} richiede una galleria e una voce: {{message}}",
+      "leftFailed": "{{name}} non riuscito: {{message}}",
+      "retry": "Riprova i {{count}} rimasti",
+      "done": "Adotta tutti: {{adopted}} adottati, {{input}} richiedono la tua scelta, {{failed}} falliti."
+    },
+    "dismiss": {
+      "action": "Ignora (non seguire)",
+      "done": "{{count}} modelli non sono più seguiti.",
+      "restored": "{{count}} modelli sono di nuovo seguiti.",
+      "failed": "Impossibile cambiare cosa viene seguito: {{message}}",
+      "restore": "Ripristina",
+      "restoreNamed": "Ripristina {{name}}",
+      "restoreAll": "Ripristina tutti",
+      "group": "Non seguiti: {{count}}",
+      "chip": "Non seguito"
     }
   },
   "review": {

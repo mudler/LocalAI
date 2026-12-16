@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/mudler/LocalAI/addons/sandbox/internal/sandbox"
+	"github.com/mudler/LocalAI/addons/sandbox/internal/sharedbase"
 )
 
 // geteuid is os.Geteuid. It is a variable so that a test can check the
@@ -63,14 +64,24 @@ func New(o Options) (*Backend, error) {
 	if o.StageLimit < 0 {
 		return nil, errors.New("gvisor: StageLimit is negative")
 	}
+	if o.UnpackDir == "" {
+		o.UnpackDir = o.CacheDir + "-unpacked"
+	}
 	// Every check that can return ErrUnsupported runs before New creates a
 	// folder, so a refused host is left untouched.
-	for _, d := range []*string{&o.StateDir, &o.CacheDir} {
+	for _, d := range []*string{&o.StateDir, &o.CacheDir, &o.UnpackDir} {
 		abs, err := filepath.Abs(*d)
 		if err != nil {
 			return nil, err
 		}
 		*d = abs
+	}
+	if o.BaseDir != "" {
+		abs, err := filepath.Abs(o.BaseDir)
+		if err != nil {
+			return nil, err
+		}
+		o.BaseDir = abs
 	}
 	b := &Backend{opts: o, memEvery: time.Second, diskEvery: 10 * time.Second, aliveEvery: 500 * time.Millisecond}
 	name := o.Runsc
@@ -121,7 +132,7 @@ func New(o Options) (*Backend, error) {
 	if err := b.checkUserNamespace(ctx); err != nil {
 		return nil, err
 	}
-	for _, d := range []string{o.StateDir, o.CacheDir} {
+	for _, d := range []string{o.StateDir, o.CacheDir, o.UnpackDir} {
 		if err := os.MkdirAll(d, 0o700); err != nil {
 			return nil, err
 		}
@@ -132,6 +143,14 @@ func New(o Options) (*Backend, error) {
 	if err := b.sweep(); err != nil {
 		_ = b.Close()
 		return nil, err
+	}
+	// After the sweep: a base that only a stopped sandbox used goes.
+	if o.BaseDir != "" {
+		cache, err := sharedbase.Open(o.BaseDir, o.BaseLimits)
+		if err != nil { // sandboxes still work, each with its own copy
+			log.Printf("gvisor: no shared trees: %v", err)
+		}
+		b.bases = cache
 	}
 	return b, nil
 }

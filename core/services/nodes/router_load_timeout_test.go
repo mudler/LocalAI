@@ -23,9 +23,12 @@ import (
 type deadlineBackend struct {
 	grpc.Backend // embedded: unused methods panic if called
 
-	mu       sync.Mutex
-	deadline time.Time
-	hadOne   bool
+	mu sync.Mutex
+	// remaining is the time left until the deadline when LoadModel was
+	// called. It is measured in the call: what Route does after LoadModel
+	// returns must not count against it.
+	remaining time.Duration
+	hadOne    bool
 }
 
 func (b *deadlineBackend) HealthCheck(_ context.Context) (bool, error) { return true, nil }
@@ -35,8 +38,23 @@ func (b *deadlineBackend) IsBusy() bool { return false }
 func (b *deadlineBackend) LoadModel(ctx context.Context, _ *pb.ModelOptions, _ ...ggrpc.CallOption) (*pb.Result, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	b.deadline, b.hadOne = ctx.Deadline()
+	var deadline time.Time
+	deadline, b.hadOne = loadModelDeadline(ctx)
+	b.remaining = time.Until(deadline)
 	return &pb.Result{Success: true}, nil
+}
+
+// loadModelDeadline is when the LoadModel handed ctx will be cancelled for
+// lack of progress. Under a cold-load hold that is the hold's rolling expiry,
+// which the load phase set to its budget; the gRPC deadline of ctx is only the
+// absolute cap. Without a hold it is the plain gRPC deadline.
+func loadModelDeadline(ctx context.Context) (time.Time, bool) {
+	if d := loadDeadlineFrom(ctx); d != nil {
+		d.mu.Lock()
+		defer d.mu.Unlock()
+		return d.expiry, true
+	}
+	return ctx.Deadline()
 }
 
 // budget returns how much time LoadModel was given, rounded to the nearest
@@ -46,7 +64,7 @@ func (b *deadlineBackend) budget() time.Duration {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	Expect(b.hadOne).To(BeTrue(), "LoadModel must be called with a deadline")
-	return time.Until(b.deadline).Round(time.Second)
+	return b.remaining.Round(time.Second)
 }
 
 type deadlineClientFactory struct{ client *deadlineBackend }
@@ -85,6 +103,35 @@ var _ = Describe("remote LoadModel deadline", func() {
 			ModelLoadTimeout: 45 * time.Minute,
 			// Ceiling must not be the thing that clips the deadline here.
 			ModelLoadCeiling: 2 * time.Hour,
+		})
+		route(router)
+		Expect(backend.budget()).To(Equal(45 * time.Minute))
+	})
+
+	It("lets the model's own load_timeout win over the operator default", func() {
+		router := NewSmartRouter(reg, SmartRouterOptions{
+			Unloader:         unloader,
+			ClientFactory:    factory,
+			ModelLoadTimeout: 45 * time.Minute,
+			ModelLoadCeiling: 2 * time.Hour,
+			ModelLoadTimeoutFor: func(model string) time.Duration {
+				if model == "big-model" {
+					return 70 * time.Minute
+				}
+				return 0
+			},
+		})
+		route(router)
+		Expect(backend.budget()).To(Equal(70 * time.Minute))
+	})
+
+	It("keeps the operator default for a model without load_timeout", func() {
+		router := NewSmartRouter(reg, SmartRouterOptions{
+			Unloader:            unloader,
+			ClientFactory:       factory,
+			ModelLoadTimeout:    45 * time.Minute,
+			ModelLoadCeiling:    2 * time.Hour,
+			ModelLoadTimeoutFor: func(string) time.Duration { return 0 },
 		})
 		route(router)
 		Expect(backend.budget()).To(Equal(45 * time.Minute))

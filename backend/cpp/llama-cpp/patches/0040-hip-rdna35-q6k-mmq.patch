@@ -1,0 +1,57 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+LocalAI: HIP on RDNA3.5, Q6_K matrix multiplications with 257 to 512 columns on MMQ.
+
+Upstream sends Q6_K weights with more than 256 columns to dequantize + hipBLAS
+on RDNA3.5 (gfx115x). Up to 512 columns, MMQ is faster there: the Q6_K tensors
+of a Q4_K_M model (ffn_down, attn_v) and every tensor of a Q6_K model at the
+default micro-batch of 512. Above 512, hipBLAS stays faster and is kept.
+Switch: LLAMA_LOCALAI_RDNA35_Q6K_MMQ=0 restores the upstream choice. New code:
+ggml/src/ggml-cuda/localai-rdna35-q6k.cuh; one include and one branch in
+mmq.cu carry "LocalAI:" comments. Drop when the pin tunes the RDNA3.5 Q6_K
+threshold in ggml_cuda_should_use_mmq (watch ggml-org/llama.cpp#28613 and
+later RDNA3.5 tuning PRs). See backend/cpp/llama-cpp/PATCHES.md.
+
+diff --git a/ggml/src/ggml-cuda/localai-rdna35-q6k.cuh b/ggml/src/ggml-cuda/localai-rdna35-q6k.cuh
+new file mode 100644
+index 000000000..9f879d30b
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-rdna35-q6k.cuh
+@@ -0,0 +1,16 @@
++#pragma once
++
++// LocalAI (patch 0040): on RDNA3.5 (gfx115x), Q6_K matrix multiplications with 257 to 512 columns run on MMQ
++// instead of dequantizing to F16 and calling hipBLAS (upstream uses hipBLAS above 256 columns).
++// LLAMA_LOCALAI_RDNA35_Q6K_MMQ=0 restores the upstream choice. Read once.
++
++#include <cstdlib>
++#include <cstring>
++
++static inline bool localai_rdna35_q6k_mmq() {
++    static const bool on = [] {
++        const char * v = getenv("LLAMA_LOCALAI_RDNA35_Q6K_MMQ");
++        return v == nullptr || strcmp(v, "0") != 0;
++    }();
++    return on;
++}
+diff --git a/ggml/src/ggml-cuda/mmq.cu b/ggml/src/ggml-cuda/mmq.cu
+index e7ba22970..02b16f430 100644
+--- a/ggml/src/ggml-cuda/mmq.cu
++++ b/ggml/src/ggml-cuda/mmq.cu
+@@ -1,5 +1,6 @@
+ #include "common.cuh"
+ #include "mmq.cuh"
++#include "localai-rdna35-q6k.cuh" // LocalAI: patch 0040
+ #include "quantize.cuh"
+ #include "mmid.cuh"
+ 
+@@ -502,6 +503,9 @@ bool ggml_cuda_should_use_mmq(enum ggml_type type, int cc, int64_t ne11, int64_t
+                 case GGML_TYPE_Q2_K:
+                     return ne11 <= 128;
+                 case GGML_TYPE_Q6_K:
++                    if (GGML_CUDA_CC_IS_RDNA3_5(cc) && localai_rdna35_q6k_mmq()) { // LocalAI: patch 0040
++                        return ne11 <= 512;
++                    }
+                     return ne11 <= (GGML_CUDA_CC_IS_RDNA3_0(cc) ? 128 : 256);
+                 case GGML_TYPE_IQ2_XS:
+                 case GGML_TYPE_IQ2_S:

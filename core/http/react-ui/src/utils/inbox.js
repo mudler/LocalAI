@@ -10,10 +10,13 @@ export function badgeText(unread) {
   return unread > 99 ? '99+' : String(unread)
 }
 
-// What sent a notification: trigger, connector or system. Items stored before
-// the server said so have no source; a run can only come from a trigger.
+const SOURCES = ['trigger', 'connector', 'system', 'addon']
+
+// What sent a notification: trigger, connector, system or an add-on. Items
+// stored before the server said so have no source; a run can only come from a
+// trigger.
 export function sourceOf(n) {
-  if (n?.source === 'trigger' || n?.source === 'connector' || n?.source === 'system') return n.source
+  if (SOURCES.includes(n?.source)) return n.source
   if (n?.kind === 'run_ended' || n?.kind === 'run_failed') return 'trigger'
   return 'system'
 }
@@ -60,7 +63,27 @@ export function toneOf(n) {
   return 'accent'
 }
 
-const SOURCE_ICON = { trigger: 'bolt', connector: 'plug', system: 'info' }
+// The add-on that sent a notification, as the server named it: { id, name },
+// or null for any other item. The words of the add-on are never read for this.
+const ADDON_ID = /^[a-z][a-z0-9-]{0,63}$/
+export function addonOf(n) {
+  if (n?.source !== 'addon') return null
+  const id = typeof n.params?.addon === 'string' && ADDON_ID.test(n.params.addon) ? n.params.addon : ''
+  const name = typeof n.params?.name === 'string' && n.params.name ? n.params.name : id
+  return { id, name }
+}
+
+// An add-on item opens only a page of that add-on.
+function addonTarget(n) {
+  const { id } = addonOf(n)
+  const link = n.link || ''
+  const prefix = `/app/addons/${id}/`
+  if (!id || !link.startsWith(prefix) || link.includes('\\')) return ''
+  const path = link.slice(prefix.length).split(/[?#]/)[0]
+  return path.split('/').some(s => !s || s.startsWith('.') || s.includes('%')) ? '' : link
+}
+
+const SOURCE_ICON = { trigger: 'bolt', connector: 'plug', system: 'info', addon: 'puzzle' }
 
 export function iconOf(n) {
   if (n?.code === RUN_LIVE) return 'refresh'
@@ -68,6 +91,7 @@ export function iconOf(n) {
   if (n?.code === 'models.upgradeDone') return 'check-circle'
   if (n?.code === 'models.upgradeFailed') return 'alert-circle'
   if (n?.code === 'models.removedOld') return 'trash'
+  if (n?.code === 'models.evicted') return 'info'
   if (n?.code === 'models.updateAvailable') return 'arrow-up'
   if (n?.code === 'updates.opDone' || n?.code === 'updates.opFailed') return failed(n) ? 'alert-circle' : n.params?.outcome === 'cancelled' ? 'info' : 'check-circle'
   if (typeof n?.code === 'string' && n.code.startsWith('updates.')) return 'arrow-up'
@@ -85,6 +109,7 @@ const CHATS_PATH = /^\/app\/chats(?:[/?#]|$)/
 // inside the app are followed. With the chats off a link into the chats goes
 // nowhere (chatsOn false): the row stays in the list, read-only.
 export function targetOf(n, chatsOn = true) {
+  if (sourceOf(n) === 'addon') return addonTarget(n)
   const link = n?.link || ''
   let target = link.startsWith('/app/') ? link : sourceOf(n) === 'connector' ? '/app/chats/connectors' : ''
   // An update run always leads to its page, also when the server stored no link.
@@ -200,6 +225,15 @@ function modelText(t, n, p) {
       const files = Number.isInteger(p.files) && p.files >= 0 ? p.files : -1
       return { title: t('inbox.codes.models.removed.title', { name }), body: files >= 0 ? t('inbox.codes.models.removed.body', { count: files }) : n.body }
     }
+    case 'models.evicted': {
+      // Idle models unloaded on a worker node to make room for another one.
+      const node = typeof p.node === 'string' ? p.node : ''
+      const model = typeof p.model === 'string' ? p.model : ''
+      const names = strings(p.names)
+      if (!node || !model || !names.length || !count(p.count)) return null
+      const items = listWithMore(t, 'inbox.codes.digest', names, p.count)
+      return { title: t('inbox.codes.models.evicted.title', { names: items, node, model }), body: n.body }
+    }
     default:
       return null
   }
@@ -281,6 +315,8 @@ export function textOf(n, t, locale) {
     }
   } else if (typeof n.code === 'string' && n.code.startsWith('watch.')) {
     out = watchText(t, n, p, locale)
+  } else if (typeof n.code === 'string' && n.code.startsWith('approval.')) {
+    out = approvalText(t, n, p)
   }
   return out || stored
 }
@@ -305,6 +341,21 @@ function watchText(t, n, p, locale) {
     if (!when) return null
   }
   return { title: n.title || '', body: t(`inbox.codes.watch.${code}`, { title, when }) }
+}
+
+// The codes of the request of an automation, after "approval.".
+const APPROVAL_CODES = ['step', 'agentCall', 'message']
+
+// The Inbox row of a step that waits for a person, from the names the owner
+// gave (the automation, the step and its message). A row without them keeps
+// the stored English line.
+function approvalText(t, n, p) {
+  const code = n.code.slice('approval.'.length)
+  const workflow = typeof p.workflow === 'string' ? p.workflow : ''
+  const step = typeof p.step === 'string' ? p.step : ''
+  if (!APPROVAL_CODES.includes(code) || !workflow || !step) return null
+  if (code === 'message' && typeof p.message !== 'string') return null
+  return { title: t('inbox.codes.approval.title', { workflow }), body: t(`inbox.codes.approval.${code}`, { step, message: p.message }) }
 }
 
 // The body of a failure is the reason as the server wrote it ("took longer

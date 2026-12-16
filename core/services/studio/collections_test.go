@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"slices"
 	"strings"
+	"sync"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -18,6 +19,7 @@ import (
 type fakeCollections struct {
 	mine    map[string]map[string][]studio.CollectionHit
 	blocked map[string]bool
+	mu      sync.Mutex
 	asked   []string
 }
 
@@ -33,7 +35,9 @@ func (f *fakeCollections) List(_ context.Context, user string) ([]string, error)
 }
 
 func (f *fakeCollections) Search(_ context.Context, user, collection, query string, limit int) ([]studio.CollectionHit, error) {
+	f.mu.Lock()
 	f.asked = append(f.asked, user+"|"+collection+"|"+query)
+	f.mu.Unlock()
 	hits, ok := f.mine[user][collection]
 	if !ok {
 		return nil, studio.ErrNoCollection
@@ -79,6 +83,100 @@ var _ = Describe("collections", func() {
 		for _, a := range fc.asked {
 			Expect(a).To(HavePrefix(alice+"|"), "the backend was asked as %q", a)
 		}
+	})
+
+	It("a search without a collection searches every collection and merges the hits, best first", func() {
+		fc := &fakeCollections{mine: map[string]map[string][]studio.CollectionHit{
+			alice: {
+				"contracts": {{Content: "household insurance terms", Similarity: 0.4, Metadata: map[string]string{"source": "terms.pdf"}}},
+				"receipts":  {{Content: "household insurance premium 175.48 EUR", Similarity: 0.8}},
+			},
+			"bob": {"secrets": {{Content: "bob's premium", Similarity: 0.99}}},
+		}}
+		svc, h := collectionChat(fc, func(workspace.Actor, string) []studiotest.ToolStep {
+			return []studiotest.ToolStep{
+				{Tool: "search_collection", Args: `{"query":"premium"}`},
+				{Tool: "search_collection", Args: `{"collection":"contracts","query":"premium"}`},
+				{Say: "done"},
+			}
+		})
+		id := create(svc, alice)
+		sent(svc, alice, id, "go")
+		idle(svc, alice, id)
+		found := h.ResultsFor("search_collection")
+		Expect(found).To(HaveLen(2), "search results = %+v", found)
+		Expect(found[0].Err).To(BeNil(), "search over all collections: %+v", found[0])
+		var all struct {
+			Results []struct {
+				Content  string            `json:"content"`
+				Metadata map[string]string `json:"metadata"`
+			} `json:"results"`
+		}
+		Expect(json.Unmarshal([]byte(found[0].Out), &all)).To(Succeed(), "answer %q", found[0].Out)
+		Expect(all.Results).To(HaveLen(2), "answer %q, want both of alice's collections", found[0].Out)
+		Expect(all.Results[0].Content).To(ContainSubstring("175.48"), "the better hit comes first: %q", found[0].Out)
+		Expect(all.Results[0].Metadata).To(HaveKeyWithValue("collection", "receipts"), "each hit names its collection: %q", found[0].Out)
+		Expect(all.Results[1].Metadata).To(HaveKeyWithValue("collection", "contracts"), "each hit names its collection: %q", found[0].Out)
+		Expect(all.Results[1].Metadata).To(HaveKeyWithValue("source", "terms.pdf"), "the hit keeps its own metadata: %q", found[0].Out)
+		Expect(found[0].Out).NotTo(ContainSubstring("bob"), "another user's collection was searched: %q", found[0].Out)
+		Expect(fc.mine[alice]["contracts"][0].Metadata).NotTo(HaveKey("collection"), "the backend's hit was changed in place")
+		// Naming a collection still searches that one only.
+		Expect(found[1].Out).To(ContainSubstring("terms"), "named search = %q", found[1].Out)
+		Expect(found[1].Out).NotTo(ContainSubstring("175.48"), "named search = %q, want contracts only", found[1].Out)
+		for _, a := range fc.asked {
+			Expect(a).To(HavePrefix(alice+"|"), "the backend was asked as %q", a)
+		}
+	})
+
+	It("a search without a collection ranks inside each collection, not by raw score across them", func() {
+		// Two collections may use different embedding models, so 0.9 in one is not
+		// better than 0.3 in the other. Every collection's best hit comes before
+		// any collection's second hit.
+		fc := &fakeCollections{mine: map[string]map[string][]studio.CollectionHit{
+			alice: {
+				"a": {{Content: "a1", Similarity: 0.95}, {Content: "a2", Similarity: 0.90}},
+				"b": {{Content: "b1", Similarity: 0.30}, {Content: "b2", Similarity: 0.20}},
+			},
+		}}
+		svc, h := collectionChat(fc, func(workspace.Actor, string) []studiotest.ToolStep {
+			return []studiotest.ToolStep{
+				{Tool: "search_collection", Args: `{"query":"q"}`},
+				{Say: "done"},
+			}
+		})
+		id := create(svc, alice)
+		sent(svc, alice, id, "go")
+		idle(svc, alice, id)
+		found := h.ResultsFor("search_collection")
+		Expect(found).To(HaveLen(1))
+		var all struct {
+			Results []struct {
+				Content string `json:"content"`
+			} `json:"results"`
+		}
+		Expect(json.Unmarshal([]byte(found[0].Out), &all)).To(Succeed(), "answer %q", found[0].Out)
+		var order []string
+		for _, r := range all.Results {
+			order = append(order, r.Content)
+		}
+		Expect(order).To(Equal([]string{"a1", "b1", "a2", "b2"}))
+	})
+
+	It("a search without a collection still needs a query, and fails only when every collection fails", func() {
+		fc := &fakeCollections{mine: map[string]map[string][]studio.CollectionHit{alice: {"notes": {{Content: "kept", Similarity: 0.5}}}}}
+		svc, h := collectionChat(fc, func(workspace.Actor, string) []studiotest.ToolStep {
+			return []studiotest.ToolStep{
+				{Tool: "search_collection", Args: `{"query":"  "}`},
+				{Say: "done"},
+			}
+		})
+		id := create(svc, alice)
+		sent(svc, alice, id, "go")
+		idle(svc, alice, id)
+		found := h.ResultsFor("search_collection")
+		Expect(found).To(HaveLen(1))
+		Expect(found[0].Err).NotTo(BeNil(), "an empty query answered %q", found[0].Out)
+		Expect(found[0].Err.Error()).To(ContainSubstring("query is required"))
 	})
 
 	It("a collection answer is bounded", func() {

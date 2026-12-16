@@ -27,6 +27,10 @@ type ControlMsg struct {
 	// process on folderAccessKey, and each stops its turns that still hold a
 	// folder they lost.
 	FolderAccess string `json:"folder_access,omitempty"`
+	// WorkflowRun names a workflow run that changed. It goes to every process
+	// on the workflows key: the leader advances the run, followers read its
+	// new events.
+	WorkflowRun string `json:"workflow_run,omitempty"`
 }
 
 // Bus carries a chat's live events, and control messages to the frontend that

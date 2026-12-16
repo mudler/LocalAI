@@ -16,11 +16,13 @@ For reminders that follow the things of an add-on, such as calendar events, see 
 There are two ways.
 
 - **Ask in a Studio chat.** Say what should start the run, for example "When someone opens a pull request on my repository, read it and tell me if it changes the docs." The model proposes an event trigger. It shows a card with the sender, the event type, the matches, and what the run may do. Nothing exists until you confirm. When you confirm, the card shows the hook URL, the secret and a `curl` example once.
-- **Use the form.** On the Triggers page, create a trigger and choose **When an event arrives**. Fill in **Sender** (the `source`), **Event type**, **Only when (one field=value per line)**, the prompt and the model. After you create it, the page shows the secret once.
+- **Use the wizard.** Open **Agents**, then **Automations**, then **New automation**, and choose **A call arrives**. See [Automations]({{% relref "/features/chats-and-agents/chats-automations" %}}).
+
+Open the automation to change it. The **Start** step of the editor shows the hook URL and **Rotate secret**, the fields of the call and **Only when…**. Exact matches of an older trigger (`field=value`) show as **is** conditions and are saved as conditions.
 
 A chat in a messaging app cannot propose an event trigger. Create it in Studio.
 
-Copy the secret into the sender at once. The server does not show it again. If you lose it, rotate it with **Rotate secret** on the trigger (or `POST /api/chats/triggers/{id}/secret`). The old secret stops working at the same moment.
+If the sender gives you a secret, you can paste it when you create the trigger (`secret`, 16 to 255 printable characters) or when you rotate it. Copy the secret into the sender at once. The server does not show it again. If you lose it, rotate it with **Rotate secret** on the trigger (or `POST /api/chats/triggers/{id}/secret`). The old secret stops working at the same moment.
 
 The URL of the hook is the address of your server and the path `/api/chats/triggers/{id}/hook`.
 
@@ -61,7 +63,7 @@ GitHub signs the body with the secret and sends `X-Hub-Signature-256`. The serve
 5. Under **Which events would you like to trigger this webhook?**, choose the events you need, for example **Pull requests**. Do not choose **Send me everything**: every event that the trigger does not match is a call for nothing.
 6. Click **Add webhook**. GitHub sends a `ping`. If the trigger has an event type such as `pull_request`, it answers `202` and starts no run. A trigger with an empty event type takes the ping as an event.
 
-Create the trigger with the source `github`. The server reads the event type from the `X-GitHub-Event` header (`pull_request`, `push`, `issues`) and uses `X-GitHub-Delivery` as the key that removes repeats.
+A trigger with the source `webhook` takes GitHub calls too. Use the source `github` to take only GitHub calls. The server reads the event type from the `X-GitHub-Event` header (`pull_request`, `push`, `issues`) and uses `X-GitHub-Delivery` as the key that removes repeats.
 
 ### Bearer secret
 
@@ -91,11 +93,32 @@ Send it only over HTTPS. Never put the secret in the URL (a query string ends up
 
 A trigger has a source, an event type and up to 8 matches.
 
-- **Source** is the name of the sender, for example `github` or `webhook`. It is required. The server sets it to `github` when the call has an `X-GitHub-Event` header, to the `source` query parameter when there is one, and to `webhook` in all other cases. Letters are not case sensitive.
+- **Source** is the name of the sender, for example `github` or `webhook`. It is required. A trigger with the source `webhook` takes every authenticated call to its hook, whatever sender the call names. The server sets it to `github` when the call has an `X-GitHub-Event` header, to the `source` query parameter when there is one, and to `webhook` in all other cases. Letters are not case sensitive.
 - **Event type** is checked in the same way. An empty type takes any type. The server reads the type from `X-GitHub-Event`, then from `X-Webhook-Event`, then from a text field `type` in the JSON body, and uses `event` when it finds none.
 - **Matches** are `field=value` checks on the JSON body. `field` is a dot path, such as `action` or `pull_request.base.ref`. A number in a path is an index in an array. Each check compares text: the value of the field must be equal to `value`. A body that is not JSON matches only a trigger with no matches.
 
 A match is a fixed check, and it is cheap. For a rule that needs judgment, write the condition in the prompt, for example "Act only if the pull request changes a file under `docs/`." A model that proposes the trigger can add one line like this as `Act only if: ...`. Every run is told that when the condition of the prompt does not hold for the event, it must say so in one line and stop. Such a run uses a few tokens and the model is allowed to end it at once.
+
+## Only when
+
+Conditions are typed tests on the data of the call. They are checked on the full body, before any cut. A JSON object is used as it is. An array or a single value becomes `{"body": value}`. A form body becomes text fields, and a repeated key becomes a list. Any other body becomes `{"body": "text"}`. A call that fails a condition answers `202` with an empty run id.
+
+| Type | Operators (`op`) |
+|---|---|
+| `text` | `is`, `is_not`, `contains`, `starts_with`, `matches` (an RE2 pattern of at most 512 bytes), with `ignore_case` |
+| `number` | `eq`, `ne`, `gt`, `ge`, `lt`, `le` |
+| `yesno` | `is_yes`, `is_no` |
+| `time` | `before`, `after`, `within_last`, `within_next` |
+| `list` | the operators of the items (any item, or `every`), `empty`, `count` |
+| any | `exists`, `not_exists` |
+
+A missing path or a null value makes every test false, except `not_exists`. A trigger has at most 16 conditions, and every one must hold. For a watch, the conditions decide only about an item that has no reminder yet. Later changes and removals still keep its reminders in step.
+
+`fields` names the data a sender posts (`path`, `type`, `required`). A call with a required field missing starts nothing.
+
+### Test request
+
+`POST /api/chats/triggers/{id}/sample` makes the next authenticated call, within 10 minutes, a test request: LocalAI keeps it and starts no run. Read it with `GET` and forget it with `DELETE`. The trigger must be on.
 
 ## What a run may do
 
@@ -140,3 +163,9 @@ A repeat of an event with the same key answers `202` and makes no new run. This 
 - A GitHub call and a bearer call can be replayed by anyone who captured one: the first has no timestamp, and the second is the secret itself. The repeat key stops a replay of the same delivery while the run that it made is kept in the list, but it is no protection against a sender that was never yours. A signed call cannot be replayed inside the 5 minute window, because its signature is the key, and it is refused after the window. Use a signed call when you control the sender.
 - Do not put the secret in a URL. Use the headers.
 - The hook checks the secret before it counts the call or reveals anything, and uses a constant-time check. An attacker who guesses ids learns nothing: every refusal is the same `404`.
+
+## Export, clusters and limits
+
+An event trigger can be [exported and imported]({{% relref "/features/chats-and-agents/chats-automations" %}}#import-and-export). The file holds no secret and no address, so an imported webhook gets new ones.
+
+With several frontends, any of them takes a call, and the limit of 60 calls a minute is counted by each frontend on its own. The frontend that leads the triggers starts the run. A watched event of an add-on is checked by that leader only, which must run the add-ons itself. See [Several frontends]({{% relref "/features/chats-and-agents/chats-automations" %}}#several-frontends).

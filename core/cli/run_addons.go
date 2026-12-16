@@ -101,7 +101,10 @@ func addonConfigFor(enabled bool, mode, dataPath string, authEnabled bool, roleF
 	default:
 		return config.AddonConfig{}, fmt.Errorf("--addons-role: %q is not valid; use %q, %q or %q", role, addonRoleCombined, addonRoleOwner, addonRoleFrontend)
 	}
-	root, err := filepath.Abs(filepath.Join(dataPath, "addons"))
+	// The owner refuses a link anywhere in its root, so the root is the path
+	// with its links resolved: /home is a link on Fedora Atomic desktops, and
+	// a home folder must not keep the owner from starting.
+	root, err := system.ResolveLinks(filepath.Join(dataPath, "addons"))
 	if err != nil {
 		return config.AddonConfig{}, err
 	}
@@ -113,7 +116,7 @@ func addonConfigFor(enabled bool, mode, dataPath string, authEnabled bool, roleF
 	if bad := system.CheckWritable([]system.Folder{{Name: "addons", Path: root}}); len(bad) > 0 {
 		xlog.Error("Add-ons are off: LocalAI cannot write the add-on folder. Give the data folder to the user LocalAI runs as, or run it as its owner, and restart. See "+containerPermissionsDocs,
 			"folder", system.FormatUnwritable(bad), "uid", os.Getuid(), "gid", os.Getgid())
-		return config.AddonConfig{}, nil
+		return config.AddonConfig{Unwritable: true}, nil
 	}
 	transport, address, err := gateway.NewLoopbackCarrierConfig(localAddonOwnerID, root)
 	if err != nil {
@@ -156,7 +159,7 @@ func splitAddonConfig(role, mode, dataPath string, f addonRoleFlags) (config.Add
 		return c, nil
 	}
 	c.DedicatedOwner = true
-	c.Root, err = filepath.Abs(filepath.Join(dataPath, "addons"))
+	c.Root, err = system.ResolveLinks(filepath.Join(dataPath, "addons"))
 	if err != nil {
 		return config.AddonConfig{}, err
 	}

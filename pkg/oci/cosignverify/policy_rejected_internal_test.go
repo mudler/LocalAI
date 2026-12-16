@@ -14,6 +14,7 @@ import (
 	"github.com/google/go-containerregistry/pkg/v1/remote"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"github.com/sigstore/sigstore-go/pkg/bundle"
 	"github.com/sigstore/sigstore-go/pkg/verify"
 )
 
@@ -74,6 +75,16 @@ var _ = Describe("ErrPolicyRejected", func() {
 		Expect(errors.Is(err, ErrPolicyRejected)).To(BeFalse(), "an outage was reported as a refusal: %v", err)
 	})
 })
+
+// bundleFromOCISignature runs the referrer walk and accepts the first bundle,
+// so a spec can look at discovery without a signature.
+func bundleFromOCISignature(ref name.Reference, digest v1.Hash, opts []remote.Option) (found *bundle.Bundle, err error) {
+	err = verifyReferrers(ref, digest, opts, func(b *bundle.Bundle) error {
+		found = b
+		return nil
+	})
+	return found, err
+}
 
 // referrer is one entry of a test referrers index.
 type referrer struct {

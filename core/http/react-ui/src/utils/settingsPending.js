@@ -10,6 +10,7 @@
 import {
   FIELDS, FIELD_BY_KEY, getValue, valuesEqual, parseGoDuration, vramBudgetError, compactDuration,
 } from './settingsSchema.js'
+import { storageFieldError } from './storageReclaim.js'
 import { checkHost, hostEntries, MAX_ALLOWED_HOSTS } from './egressHosts.js'
 
 // Fields in the order of the page that differ from `initial`. A field the
@@ -91,6 +92,8 @@ export function runChecks(changes, initial, draft) {
   const checks = []
   const changed = key => changes.find(c => c.field.key === key)
   for (const { field, to } of visibleChanges(changes)) {
+    // The storage settings have their own, translated, checks (storageChecks).
+    if (field.i18n) continue
     if (field.kind === 'duration') {
       const zero = field.allowZero && (String(to).trim() === '' || String(to).trim() === '0')
       if (zero || parseGoDuration(to) !== null) {
@@ -110,7 +113,7 @@ export function runChecks(changes, initial, draft) {
       const entries = hostEntries(to)
       const allowPrivate = !!draft?.chats_egress_allow_private
       const bad = entries.find(e => { const r = checkHost(e, { allowPrivate }); return r.error && r.error !== 'duplicate' && r.error !== 'full' })
-      if (bad) checks.push({ level: 'error', text: `${field.label}: "${bad}" is not a valid host or whole-label pattern. Write host, *.domain or *, optionally with :port; no scheme or path.` })
+      if (bad) checks.push({ level: 'error', text: `${field.label}: "${bad}" is not a valid host, IP address, address range or whole-label pattern. Write host, 203.0.113.7, 203.0.113.0/24, *.domain or *, optionally with :port; no scheme or path.` })
       else if (entries.length > MAX_ALLOWED_HOSTS) checks.push({ level: 'error', text: `${field.label}: at most ${MAX_ALLOWED_HOSTS} hosts.` })
       else checks.push({ level: 'ok', text: `${field.label}: ${entries.length} ${entries.length === 1 ? 'host' : 'hosts'}.` })
     }
@@ -165,6 +168,18 @@ export function runChecks(changes, initial, draft) {
   return checks
 }
 
+// The checks of the storage settings. `localize` gives the field in the
+// person's language and `t` is the admin namespace.
+export function storageChecks(changes, localize, t) {
+  return visibleChanges(changes).filter(c => c.field.check).map(({ field, to }) => {
+    const label = localize(field).label
+    const problem = storageFieldError(field, to)
+    return problem
+      ? { level: 'error', text: `${label}: ${t(`storage.errors.${problem}`)}` }
+      : { level: 'ok', text: t('storage.checkOk', { label, value: displayValue(field, to) }) }
+  })
+}
+
 export function hasBlockingCheck(checks) {
   return checks.some(c => c.level === 'error')
 }
@@ -182,7 +197,7 @@ export const MEMORY_SETTING_KEYS = new Set([
   'memory_reclaimer_enabled', 'memory_reclaimer_threshold',
   'force_eviction_when_busy', 'size_aware_eviction',
   'lru_eviction_max_retries', 'lru_eviction_retry_interval',
-  'model_swap', 'vram_budget',
+  'model_swap', 'vram_budget', 'distributed_memory_eviction',
   // The disk prompt cache: cluster settings too (config.PromptCacheSettingKeys).
   'prompt_cache_disk', 'prompt_cache_disk_max_size_mib', 'prompt_cache_disk_ttl',
   'prompt_cache_disk_user_quota_mib', 'prompt_cache_disk_min_tokens', 'prompt_cache_disk_shared',

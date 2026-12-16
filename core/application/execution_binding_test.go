@@ -16,6 +16,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/mudler/LocalAI/core/config"
@@ -224,6 +225,78 @@ var _ = Describe("execution binding owner resolver", func() {
 		Expect(err).To(HaveOccurred(), "an owner that is down does not read as the default")
 	})
 
+	It("reads the custom sandbox profiles from the owner policy at each call", func() {
+		got, err := a.studioSandboxCustomProfiles(ctx)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got).To(BeEmpty())
+		snap, err := a.addonHostSettings.Snapshot(ctx)
+		Expect(err).NotTo(HaveOccurred())
+		image := "registry.example/go@sha256:" + strings.Repeat("a", 64)
+		_, err = a.addonHostSettings.Update(ctx, hostsettings.Patch{SandboxCustomProfiles: []byte(`[{"id":"golang","title":"Go","description":"Go.","image":"` + image + `","cpus":0,"memory_mib":0,"disk_mib":0,"tools":["go"]}]`)}, snap.Revision, "custom-profiles")
+		Expect(err).NotTo(HaveOccurred())
+		got, err = a.studioSandboxCustomProfiles(ctx)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got).To(HaveLen(1))
+		Expect(got[0].Image).To(Equal(image))
+		a.applicationConfig.Addons.Enabled = false
+		got, err = a.studioSandboxCustomProfiles(ctx)
+		a.applicationConfig.Addons.Enabled = true
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got).To(BeEmpty())
+		Expect(a.addonHostSettings.Close()).To(Succeed())
+		_, err = a.studioSandboxCustomProfiles(ctx)
+		Expect(err).To(HaveOccurred(), "an owner that is down does not read as no profiles")
+	})
+
+	It("binds only the execution providers of add-ons the user may use", func() {
+		db, err := auth.InitDB(filepath.Join(realTempDir(), "access.db"))
+		Expect(err).NotTo(HaveOccurred())
+		sqlDB, err := db.DB()
+		Expect(err).NotTo(HaveOccurred())
+		DeferCleanup(sqlDB.Close)
+		originalChats, originalAgents := a.studioStore, a.studioAgents
+		DeferCleanup(func() { a.studioStore, a.studioAgents = originalChats, originalAgents })
+		a.authDB = db
+		a.applicationConfig.Addons.OwnershipMode = auth.AddonModeNamedUser
+		originalGateway := a.addonGateway
+		DeferCleanup(func() { a.addonGateway = originalGateway })
+		a.addonGateway = &gateway.Gateway{Manager: a.addonManager, Runtime: originalGateway.Runtime, Tools: originalGateway.Tools, HostSettings: originalGateway.HostSettings, AllowAppTools: addonToolPolicy(a.addonAuthority(), auth.AccountRevalidate(db, auth.AddonModeNamedUser)), Revalidate: auth.AddonRevalidate(db, auth.AddonModeNamedUser)}
+		Expect(a.wireExecutionBinding(a.addonGateway)).To(Succeed())
+		// The per-user check the manager gets at a named-user start.
+		a.addonManager.SetAccess(auth.NewManagerAddonAccess(db, auth.AddonModeNamedUser))
+		a.studioStore, err = store.NewGORM(db)
+		Expect(err).NotTo(HaveOccurred())
+		a.studioAgents, err = agents.NewGORM(db)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(db.Create(&auth.User{ID: "bob", Role: auth.RoleUser, Status: auth.StatusActive}).Error).To(Succeed())
+		Expect(db.Create(&auth.UserPermission{ID: "bob", UserID: "bob", Permissions: auth.PermissionMap{auth.FeatureAddons: true}}).Error).To(Succeed())
+		actor = contract.Actor{UserID: "bob", CredentialID: auth.AddonChatsCredential, Mode: auth.AddonModeNamedUser}
+		Expect(a.studioStore.CreateChat(ctx, session.ChatRecord{ID: claim.ConversationID, Principal: "bob", Created: time.Now(), Updated: time.Now()})).To(Succeed())
+		allow := func(ids ...string) {
+			_, _, err := auth.UpdateAddonAllowlist(db, "bob", auth.AddonAllowlist{Enabled: true, Addons: ids})
+			Expect(err).NotTo(HaveOccurred())
+		}
+		before, err := a.addonGateway.BindingForActor(ctx, actor, claim)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(before.AddonID).To(Equal("renamed-runner"))
+
+		// A refused provider is as good as not installed.
+		allow("alternate-worker")
+		now, err := a.resolveExecutionBinding(ctx, actor, claim)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(now.AddonID).To(Equal("alternate-worker"))
+		Expect(a.addonGateway.AuthorizeExecutionStatus(ctx, actor, before)).To(MatchError(gateway.ErrForbidden))
+		allow()
+		_, err = a.resolveExecutionBinding(ctx, actor, claim)
+		Expect(err).To(MatchError(gateway.ErrForbidden))
+		_, err = a.addonGateway.BindingForActor(ctx, actor, claim)
+		Expect(err).To(MatchError(gateway.ErrForbidden))
+
+		Expect(db.Migrator().DropTable(&auth.UserPermission{})).To(Succeed())
+		_, err = a.addonGateway.BindingForActor(ctx, actor, claim)
+		Expect(err).To(MatchError(gateway.ErrUnavailable))
+	})
+
 	It("resolves local-owner SQLite using current chat and agent reads", func() {
 		db, err := auth.InitDB(filepath.Join(realTempDir(), "identity.db"))
 		Expect(err).NotTo(HaveOccurred())
@@ -257,7 +330,7 @@ var _ = Describe("execution binding owner resolver", func() {
 		// Install current named-account validation without restarting the runtime.
 		originalGateway := a.addonGateway
 		DeferCleanup(func() { a.addonGateway = originalGateway })
-		a.addonGateway = &gateway.Gateway{Manager: a.addonManager, Runtime: originalGateway.Runtime, Tools: originalGateway.Tools, HostSettings: originalGateway.HostSettings, Revalidate: auth.AddonRevalidate(db, auth.AddonModeNamedUser)}
+		a.addonGateway = &gateway.Gateway{Manager: a.addonManager, Runtime: originalGateway.Runtime, Tools: originalGateway.Tools, HostSettings: originalGateway.HostSettings, AllowAppTools: addonToolPolicy(a.addonAuthority(), auth.AccountRevalidate(db, auth.AddonModeNamedUser)), Revalidate: auth.AddonRevalidate(db, auth.AddonModeNamedUser)}
 		Expect(a.wireExecutionBinding(a.addonGateway)).To(Succeed())
 		a.studioStore, err = store.NewGORM(db)
 		Expect(err).NotTo(HaveOccurred())

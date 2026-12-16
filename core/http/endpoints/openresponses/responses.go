@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -20,6 +21,7 @@ import (
 	"github.com/mudler/LocalAI/core/schema"
 	"github.com/mudler/LocalAI/core/templates"
 	"github.com/mudler/LocalAI/pkg/functions"
+	"github.com/mudler/LocalAI/pkg/grpc/proto"
 	"github.com/mudler/LocalAI/pkg/model"
 	reason "github.com/mudler/LocalAI/pkg/reasoning"
 	"github.com/mudler/LocalAI/pkg/utils"
@@ -87,8 +89,9 @@ func ResponsesEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, eval
 		if err != nil {
 			return sendOpenResponsesError(c, 400, "invalid_request", fmt.Sprintf("failed to parse input: %v", err), "")
 		}
-		// Append new input messages
-		messages = append(messages, newMessages...)
+		// Append new input messages. A tool result in the new input can
+		// answer a call of the previous response.
+		messages = nameToolResults(append(messages, newMessages...))
 
 		// Add instructions as system message if provided
 		if input.Instructions != "" {
@@ -146,10 +149,11 @@ func ResponsesEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, eval
 						for _, fn := range mcpFuncs {
 							funcs = append(funcs, fn)
 							input.Tools = append(input.Tools, schema.ORFunctionTool{
-								Type:        "function",
-								Name:        fn.Name,
-								Description: fn.Description,
-								Parameters:  fn.Parameters,
+								Type:           "function",
+								Name:           fn.Name,
+								Description:    fn.Description,
+								Parameters:     fn.Parameters,
+								ParameterOrder: fn.ParameterOrder,
 							})
 						}
 						shouldUseFn = len(funcs) > 0 && cfg.ShouldUseFunctions()
@@ -245,9 +249,18 @@ func ResponsesEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, eval
 
 			// Create initial response with "queued" status
 			queuedResponse := buildORResponse(responseID, createdAt, nil, schema.ORStatusQueued, input, []schema.ORItemField{}, nil, true)
+			// The goroutine below updates the stored response in place, so the
+			// reply is encoded before it starts.
+			reply, err := json.Marshal(queuedResponse)
+			if err != nil {
+				return err
+			}
 
-			// Create cancellable context for background execution
-			bgCtx, bgCancel := context.WithCancel(context.Background())
+			// The request's context ends with the queued reply below, and the
+			// inference runs on openAIReq's: detach it, keeping its values.
+			bgCtx, bgCancel := context.WithCancel(context.WithoutCancel(input.Context))
+			openAIReq.Context = bgCtx
+			openAIReq.Cancel = bgCancel
 
 			// Store the background response and stamp its owner before the ID
 			// is returned to the client, so later GET/cancel/resume can verify
@@ -257,6 +270,10 @@ func ResponsesEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, eval
 			// Start background processing goroutine
 			go func() {
 				defer bgCancel()
+				// Detached from the request, but not from the server: shutdown
+				// still has to stop the inference.
+				stop := context.AfterFunc(appConfig.Context, bgCancel)
+				defer stop()
 
 				// Update status to in_progress
 				_ = store.UpdateStatus(responseID, schema.ORStatusInProgress, nil)
@@ -286,7 +303,7 @@ func ResponsesEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, eval
 			}()
 
 			// Return immediately with queued response
-			return c.JSON(200, queuedResponse)
+			return c.JSONBlob(200, reply)
 		}
 
 		if input.Stream {
@@ -356,10 +373,11 @@ func convertORInputToMessages(input any, cfg *config.ModelConfig, callerID strin
 					outputBytes, _ := json.Marshal(output)
 					outputStr = string(outputBytes)
 				}
-				// For tool messages, we use the Name field to store the call ID
+				// The call id links the result to its call. nameToolResults
+				// fills in the function name from the matching call.
 				messages = append(messages, schema.Message{
 					Role:          "tool",
-					Name:          callID,
+					ToolCallID:    callID,
 					Content:       outputStr,
 					StringContent: outputStr,
 				})
@@ -388,7 +406,7 @@ func convertORInputToMessages(input any, cfg *config.ModelConfig, callerID strin
 				messages = append(messages, msg)
 			}
 		}
-		return mergeContiguousAssistantMessages(messages), nil
+		return mergeContiguousAssistantMessages(nameToolResults(messages)), nil
 	default:
 		return nil, fmt.Errorf("unsupported input type: %T", input)
 	}
@@ -476,7 +494,7 @@ func convertORItemToMessage(item *schema.ORItemField, responseID string) (schema
 		}
 		return schema.Message{
 			Role:          "tool",
-			Name:          item.CallID,
+			ToolCallID:    item.CallID,
 			Content:       outputStr,
 			StringContent: outputStr,
 		}, nil
@@ -667,7 +685,6 @@ func convertOROutputItemsToMessages(outputItems []schema.ORItemField) ([]schema.
 			}
 			messages = append(messages, schema.Message{
 				Role:          "tool",
-				Name:          item.CallID,
 				ToolCallID:    item.CallID,
 				Content:       outputStr,
 				StringContent: outputStr,
@@ -675,7 +692,26 @@ func convertOROutputItemsToMessages(outputItems []schema.ORItemField) ([]schema.
 		}
 	}
 
-	return mergeContiguousAssistantMessages(messages), nil
+	return mergeContiguousAssistantMessages(nameToolResults(messages)), nil
+}
+
+// nameToolResults gives each tool result the name of the function it answers,
+// found by its call id among the tool calls that come before it, as
+// /v1/chat/completions has it: tool_call_id is the call id and name the
+// function. A result whose call is not in messages keeps the name it has.
+func nameToolResults(messages []schema.Message) []schema.Message {
+	names := map[string]string{}
+	for i := range messages {
+		for _, tc := range messages[i].ToolCalls {
+			if tc.ID != "" && tc.FunctionCall.Name != "" {
+				names[tc.ID] = tc.FunctionCall.Name
+			}
+		}
+		if messages[i].Role == "tool" && messages[i].Name == "" && messages[i].ToolCallID != "" {
+			messages[i].Name = names[messages[i].ToolCallID]
+		}
+	}
+	return messages
 }
 
 // mergeContiguousAssistantMessages merges contiguous assistant messages into one.
@@ -868,9 +904,10 @@ func convertORToolsToFunctions(input *schema.OpenResponsesRequest, cfg *config.M
 				continue
 			}
 			f := functions.Function{
-				Name:        tool.Name,
-				Description: tool.Description,
-				Parameters:  tool.Parameters,
+				Name:           tool.Name,
+				Description:    tool.Description,
+				Parameters:     tool.Parameters,
+				ParameterOrder: tool.ParameterOrder,
 			}
 			funcs = append(funcs, f)
 		}
@@ -971,9 +1008,11 @@ func handleBackgroundNonStream(ctx context.Context, store *ResponseStore, respon
 		var textContent string
 
 		if shouldUseFn {
+			fromDeltas := false
 			if deltaToolCalls := functions.ToolCallsFromChatDeltas(chatDeltas); len(deltaToolCalls) > 0 {
 				funcCallResults = deltaToolCalls
 				textContent = functions.ContentFromChatDeltas(chatDeltas)
+				fromDeltas = true
 			} else {
 				cleanedResult := functions.CleanupLLMResult(result, cfg.FunctionsConfig)
 				funcCallResults = functions.ParseFunctionCall(cleanedResult, cfg.FunctionsConfig)
@@ -984,6 +1023,10 @@ func handleBackgroundNonStream(ctx context.Context, store *ResponseStore, respon
 			if cfg.FunctionsConfig.NoActionFunctionName != "" {
 				noActionName = cfg.FunctionsConfig.NoActionFunctionName
 			}
+
+			// Drop the calls that do not fit the request's tools; with none
+			// left, textContent becomes the model's text.
+			funcCallResults, textContent, _ = checkToolCalls(funcCallResults, fromDeltas, textContent, result, cfg, funcs, noActionName, mcpExecutor)
 
 			var toolCalls []schema.ToolCall
 			for i, fc := range funcCallResults {
@@ -1108,9 +1151,10 @@ func handleBackgroundNonStream(ctx context.Context, store *ResponseStore, respon
 
 		now := time.Now().Unix()
 		return buildORResponse(responseID, createdAt, &now, schema.ORStatusCompleted, input, allOutputItems, &schema.ORUsage{
-			InputTokens:  tokenUsage.Prompt,
-			OutputTokens: tokenUsage.Completion,
-			TotalTokens:  tokenUsage.Prompt + tokenUsage.Completion,
+			InputTokens:        tokenUsage.Prompt,
+			OutputTokens:       tokenUsage.Completion,
+			TotalTokens:        tokenUsage.Prompt + tokenUsage.Completion,
+			InputTokensDetails: &schema.ORInputTokensDetails{CachedTokens: tokenUsage.CachedTokens},
 		}, true), nil
 	} // end MCP iteration loop
 
@@ -1118,7 +1162,12 @@ func handleBackgroundNonStream(ctx context.Context, store *ResponseStore, respon
 }
 
 // handleBackgroundStream handles background streaming responses with event buffering
-func handleBackgroundStream(ctx context.Context, store *ResponseStore, responseID string, createdAt int64, input *schema.OpenResponsesRequest, cfg *config.ModelConfig, ml *model.ModelLoader, cl *config.ModelConfigLoader, appConfig *config.ApplicationConfig, predInput string, openAIReq *schema.OpenAIRequest, funcs functions.Functions, shouldUseFn bool, shouldStore bool, mcpExecutor mcpTools.ToolExecutor, evaluator *templates.Evaluator) (*schema.ORResponseResource, error) {
+// routedInference runs one model call of a response through a failover chain:
+// it calls run with the config, request and prompt of the target to try, and
+// calls it again for the next target while no token has been sent.
+type routedInference func(ctx context.Context, tokens func(string, backend.TokenUsage) bool, run func(cfg *config.ModelConfig, req *schema.OpenAIRequest, prompt string, tokens func(string, backend.TokenUsage) bool) error) error
+
+func handleBackgroundStream(ctx context.Context, store *ResponseStore, responseID string, createdAt int64, input *schema.OpenResponsesRequest, cfg *config.ModelConfig, ml *model.ModelLoader, cl *config.ModelConfigLoader, appConfig *config.ApplicationConfig, predInput string, openAIReq *schema.OpenAIRequest, funcs functions.Functions, shouldUseFn bool, shouldStore bool, mcpExecutor mcpTools.ToolExecutor, evaluator *templates.Evaluator, routed ...routedInference) (*schema.ORResponseResource, error) {
 	// Calls to namespace members leave with their namespace and name restored.
 	toolNames := namespacedToolNames(input.Tools)
 	// Populate openAIReq fields for ComputeChoices
@@ -1228,7 +1277,21 @@ func handleBackgroundStream(ctx context.Context, store *ResponseStore, responseI
 		cb := func(s string, c *[]schema.Choice) {
 			result = s
 		}
-		choices, tokenUsage, chatDeltas, err := openaiEndpoint.ComputeChoices(openAIReq, predInput, cfg, cl, appConfig, ml, cb, tokenCallback)
+		var choices []schema.Choice
+		var tokenUsage backend.TokenUsage
+		var chatDeltas []*proto.ChatDelta
+		var err error
+		if len(routed) > 0 {
+			// The target that answers can differ from the one planned;
+			// its config reads the answer.
+			err = routed[0](ctx, tokenCallback, func(served *config.ModelConfig, req *schema.OpenAIRequest, prompt string, cbToken func(string, backend.TokenUsage) bool) (err error) {
+				cfg = served
+				choices, tokenUsage, chatDeltas, err = openaiEndpoint.ComputeChoices(req, prompt, served, cl, appConfig, ml, cb, cbToken)
+				return err
+			})
+		} else {
+			choices, tokenUsage, chatDeltas, err = openaiEndpoint.ComputeChoices(openAIReq, predInput, cfg, cl, appConfig, ml, cb, tokenCallback)
+		}
 		if err != nil {
 			return nil, fmt.Errorf("model inference failed: %w", err)
 		}
@@ -1402,9 +1465,10 @@ func handleBackgroundStream(ctx context.Context, store *ResponseStore, responseI
 	// Build final response
 	now := time.Now().Unix()
 	response := buildORResponse(responseID, createdAt, &now, schema.ORStatusCompleted, input, collectedOutputItems, &schema.ORUsage{
-		InputTokens:  lastTokenUsage.Prompt,
-		OutputTokens: lastTokenUsage.Completion,
-		TotalTokens:  lastTokenUsage.Prompt + lastTokenUsage.Completion,
+		InputTokens:        lastTokenUsage.Prompt,
+		OutputTokens:       lastTokenUsage.Completion,
+		TotalTokens:        lastTokenUsage.Prompt + lastTokenUsage.Completion,
+		InputTokensDetails: &schema.ORInputTokensDetails{CachedTokens: lastTokenUsage.CachedTokens},
 	}, shouldStore)
 
 	// Emit response.completed
@@ -1498,11 +1562,14 @@ func handleOpenResponsesNonStream(c echo.Context, responseID string, createdAt i
 		var funcCallResults []functions.FuncCallResults
 		var textContent string
 
+		fromDeltas := false
+
 		// Try pre-parsed tool calls from C++ autoparser first
 		if deltaToolCalls := functions.ToolCallsFromChatDeltas(chatDeltas); len(deltaToolCalls) > 0 {
 			xlog.Debug("[ChatDeltas] OpenResponses: using pre-parsed tool calls", "count", len(deltaToolCalls))
 			funcCallResults = deltaToolCalls
 			textContent = functions.ContentFromChatDeltas(chatDeltas)
+			fromDeltas = true
 		} else {
 			xlog.Debug("[ChatDeltas] OpenResponses: no pre-parsed tool calls, falling back to Go-side text parsing")
 			// Clean up the result (already extracted reasoning above)
@@ -1517,6 +1584,10 @@ func handleOpenResponsesNonStream(c echo.Context, responseID string, createdAt i
 		if cfg.FunctionsConfig.NoActionFunctionName != "" {
 			noActionName = cfg.FunctionsConfig.NoActionFunctionName
 		}
+
+		// Drop the calls that do not fit the request's tools; with none left,
+		// textContent becomes the model's text and goes out as a message.
+		funcCallResults, textContent, _ = checkToolCalls(funcCallResults, fromDeltas, textContent, cleanedResult, cfg, funcs, noActionName, mcpExecutor)
 
 		// Filter out noAction calls and extract the message
 		for i, fc := range funcCallResults {
@@ -1695,9 +1766,10 @@ func handleOpenResponsesNonStream(c echo.Context, responseID string, createdAt i
 	// Build response with all required fields
 	now := time.Now().Unix()
 	response := buildORResponse(responseID, createdAt, &now, "completed", input, outputItems, &schema.ORUsage{
-		InputTokens:  tokenUsage.Prompt,
-		OutputTokens: tokenUsage.Completion,
-		TotalTokens:  tokenUsage.Prompt + tokenUsage.Completion,
+		InputTokens:        tokenUsage.Prompt,
+		OutputTokens:       tokenUsage.Completion,
+		TotalTokens:        tokenUsage.Prompt + tokenUsage.Completion,
+		InputTokensDetails: &schema.ORInputTokensDetails{CachedTokens: tokenUsage.CachedTokens},
 		OutputTokensDetails: &schema.OROutputTokensDetails{
 			ReasoningTokens: reasoningTokens,
 		},
@@ -1797,6 +1869,13 @@ func handleOpenResponsesStream(c echo.Context, responseID string, createdAt int6
 		var lastStreamTokenUsage backend.TokenUsage
 		var lastStreamLogprobs *schema.Logprobs
 
+		// Unless LocalAI sent its own grammar, tool calls are checked against
+		// the request's tools, from either source (see
+		// functions.ValidatesToolCalls). Calls the Go-side parsers find while
+		// streaming are then held back rather than emitted, since a partial
+		// call cannot be checked, and are emitted or dropped at the end.
+		validateCalls := functions.ValidatesToolCalls(cfg.Grammar, cfg.FunctionsConfig, funcs)
+
 		for mcpStreamIter := 0; mcpStreamIter <= mcpStreamMaxIterations; mcpStreamIter++ {
 			if mcpStreamIter > 0 {
 				// Reset reasoning and tool-call state for re-inference so reasoning
@@ -1809,6 +1888,46 @@ func handleOpenResponsesStream(c echo.Context, responseID string, createdAt int6
 
 				predInput = evaluator.TemplateMessages(*openAIReq, openAIReq.Messages, cfg, funcs, shouldUseFn)
 				xlog.Debug("Open Responses stream MCP re-templating", "iteration", mcpStreamIter)
+			}
+
+			// holdingCalls: a Go-side parser found a call while validateCalls
+			// held it back; text stops streaming from then on, as it does when
+			// a call is emitted. streamedText is the message text sent so far.
+			holdingCalls := false
+			var streamedText strings.Builder
+
+			// openMessage emits output_item.added and content_part.added for a
+			// new message item, which the text deltas then fill.
+			openMessage := func() {
+				outputIndex++
+				currentMessageID = fmt.Sprintf("msg_%s", uuid.New().String())
+				messageItem := &schema.ORItemField{
+					Type:    "message",
+					ID:      currentMessageID,
+					Status:  "in_progress",
+					Role:    "assistant",
+					Content: []schema.ORContentPart{},
+				}
+				sendSSEEvent(c, toolNames, &schema.ORStreamEvent{
+					Type:           "response.output_item.added",
+					SequenceNumber: sequenceNumber,
+					OutputIndex:    &outputIndex,
+					Item:           messageItem,
+				})
+				sequenceNumber++
+
+				// Emit content_part.added
+				currentContentIndex = 0
+				emptyPart := makeOutputTextPart("")
+				sendSSEEvent(c, toolNames, &schema.ORStreamEvent{
+					Type:           "response.content_part.added",
+					SequenceNumber: sequenceNumber,
+					ItemID:         currentMessageID,
+					OutputIndex:    &outputIndex,
+					ContentIndex:   &currentContentIndex,
+					Part:           &emptyPart,
+				})
+				sequenceNumber++
 			}
 
 			// For tool calls, we need to track accumulated result and parse incrementally
@@ -1831,6 +1950,16 @@ func handleOpenResponsesStream(c echo.Context, responseID string, createdAt int6
 					cleanedResult = toolParser.Cleaned()
 					// Try XML parsing first
 					partialResults, parseErr = toolParser.ParseXML()
+				}
+				if validateCalls && mayHoldToolCall {
+					if parseErr == nil && len(partialResults) > 0 {
+						holdingCalls = true
+						return true
+					}
+					if objects, _ := toolParser.ParseJSON(false); len(streamingJSONToolCalls(objects)) > 0 {
+						holdingCalls = true
+						return true
+					}
 				}
 				if parseErr == nil && len(partialResults) > lastEmittedToolCallCount {
 					// New tool calls detected
@@ -2020,36 +2149,7 @@ func handleOpenResponsesStream(c echo.Context, responseID string, createdAt int6
 					// Only emit message content if there's actual content (not just reasoning)
 					if contentDelta != "" {
 						if currentMessageID == "" {
-							// Emit output_item.added for message
-							outputIndex++
-							currentMessageID = fmt.Sprintf("msg_%s", uuid.New().String())
-							messageItem := &schema.ORItemField{
-								Type:    "message",
-								ID:      currentMessageID,
-								Status:  "in_progress",
-								Role:    "assistant",
-								Content: []schema.ORContentPart{},
-							}
-							sendSSEEvent(c, toolNames, &schema.ORStreamEvent{
-								Type:           "response.output_item.added",
-								SequenceNumber: sequenceNumber,
-								OutputIndex:    &outputIndex,
-								Item:           messageItem,
-							})
-							sequenceNumber++
-
-							// Emit content_part.added
-							currentContentIndex = 0
-							emptyPart := makeOutputTextPart("")
-							sendSSEEvent(c, toolNames, &schema.ORStreamEvent{
-								Type:           "response.content_part.added",
-								SequenceNumber: sequenceNumber,
-								ItemID:         currentMessageID,
-								OutputIndex:    &outputIndex,
-								ContentIndex:   &currentContentIndex,
-								Part:           &emptyPart,
-							})
-							sequenceNumber++
+							openMessage()
 						}
 
 						// Emit text delta
@@ -2063,6 +2163,7 @@ func handleOpenResponsesStream(c echo.Context, responseID string, createdAt int6
 							Logprobs:       emptyLogprobs(),
 						})
 						sequenceNumber++
+						streamedText.WriteString(contentDelta)
 						c.Response().Flush()
 					}
 				}
@@ -2176,12 +2277,14 @@ func handleOpenResponsesStream(c echo.Context, responseID string, createdAt int6
 
 			parsedToolCalls = nil
 			textContent = ""
+			fromDeltas := false
 
 			// Try pre-parsed tool calls from C++ autoparser first
 			if deltaToolCalls := functions.ToolCallsFromChatDeltas(chatDeltas); len(deltaToolCalls) > 0 {
 				xlog.Debug("[ChatDeltas] OpenResponses Stream: using pre-parsed tool calls", "count", len(deltaToolCalls))
 				parsedToolCalls = deltaToolCalls
 				textContent = functions.ContentFromChatDeltas(chatDeltas)
+				fromDeltas = true
 			} else {
 				xlog.Debug("[ChatDeltas] OpenResponses Stream: no pre-parsed tool calls, falling back to Go-side text parsing")
 				cleanedResult := functions.CleanupLLMResult(finalCleanedResult, cfg.FunctionsConfig)
@@ -2193,6 +2296,47 @@ func handleOpenResponsesStream(c echo.Context, responseID string, createdAt int6
 			noActionName := "answer"
 			if cfg.FunctionsConfig.NoActionFunctionName != "" {
 				noActionName = cfg.FunctionsConfig.NoActionFunctionName
+			}
+
+			// Drop the calls that do not fit the request's tools. With none
+			// left, textContent becomes the model's text: open the message
+			// if no text was streamed yet, and stream what was not.
+			var droppedAll bool
+			parsedToolCalls, textContent, droppedAll = checkToolCalls(parsedToolCalls, fromDeltas, textContent, finalCleanedResult, cfg, funcs, noActionName, mcpExecutor)
+			if droppedAll && textContent != "" && !inToolCallMode {
+				if currentMessageID == "" {
+					openMessage()
+				}
+				rest := textContent
+				if sent := streamedText.String(); strings.HasPrefix(rest, sent) {
+					rest = rest[len(sent):]
+				}
+				if rest != "" {
+					sendSSEEvent(c, toolNames, &schema.ORStreamEvent{
+						Type:           "response.output_text.delta",
+						SequenceNumber: sequenceNumber,
+						ItemID:         currentMessageID,
+						OutputIndex:    &outputIndex,
+						ContentIndex:   &currentContentIndex,
+						Delta:          strPtr(rest),
+						Logprobs:       emptyLogprobs(),
+					})
+					sequenceNumber++
+				}
+			} else if holdingCalls && !inToolCallMode && currentMessageID != "" {
+				// The calls fit: close the text part, as detecting a call
+				// while streaming does, before they are emitted below.
+				textPart := makeOutputTextPart(textContent)
+				sendSSEEvent(c, toolNames, &schema.ORStreamEvent{
+					Type:           "response.content_part.done",
+					SequenceNumber: sequenceNumber,
+					ItemID:         currentMessageID,
+					OutputIndex:    &outputIndex,
+					ContentIndex:   &currentContentIndex,
+					Part:           &textPart,
+				})
+				sequenceNumber++
+				inToolCallMode = true
 			}
 
 			// Filter out noAction calls and extract the message
@@ -2445,9 +2589,10 @@ func handleOpenResponsesStream(c echo.Context, responseID string, createdAt int6
 		// Emit response.completed
 		now := time.Now().Unix()
 		responseCompleted := buildORResponse(responseID, createdAt, &now, "completed", input, allOutputItems, &schema.ORUsage{
-			InputTokens:  lastStreamTokenUsage.Prompt,
-			OutputTokens: lastStreamTokenUsage.Completion,
-			TotalTokens:  lastStreamTokenUsage.Prompt + lastStreamTokenUsage.Completion,
+			InputTokens:        lastStreamTokenUsage.Prompt,
+			OutputTokens:       lastStreamTokenUsage.Completion,
+			TotalTokens:        lastStreamTokenUsage.Prompt + lastStreamTokenUsage.Completion,
+			InputTokensDetails: &schema.ORInputTokensDetails{CachedTokens: lastStreamTokenUsage.CachedTokens},
 			OutputTokensDetails: &schema.OROutputTokensDetails{
 				ReasoningTokens: reasoningTokens,
 			},
@@ -2777,9 +2922,10 @@ func handleOpenResponsesStream(c echo.Context, responseID string, createdAt int6
 	// The message is opened first, followed by reasoning and fallback calls.
 	finalOutputItems := append([]schema.ORItemField{*messageItem}, collectedOutputItems...)
 	responseCompleted := buildORResponse(responseID, createdAt, &now, "completed", input, finalOutputItems, &schema.ORUsage{
-		InputTokens:  noToolTokenUsage.Prompt,
-		OutputTokens: noToolTokenUsage.Completion,
-		TotalTokens:  noToolTokenUsage.Prompt + noToolTokenUsage.Completion,
+		InputTokens:        noToolTokenUsage.Prompt,
+		OutputTokens:       noToolTokenUsage.Completion,
+		TotalTokens:        noToolTokenUsage.Prompt + noToolTokenUsage.Completion,
+		InputTokensDetails: &schema.ORInputTokensDetails{CachedTokens: noToolTokenUsage.CachedTokens},
 		OutputTokensDetails: &schema.OROutputTokensDetails{
 			ReasoningTokens: reasoningTokens,
 		},
@@ -3190,9 +3336,10 @@ func convertORToolsToOpenAIFormat(orTools []schema.ORFunctionTool) []functions.T
 		result = append(result, functions.Tool{
 			Type: "function",
 			Function: functions.Function{
-				Name:        t.Name,
-				Description: t.Description,
-				Parameters:  t.Parameters,
+				Name:           t.Name,
+				Description:    t.Description,
+				Parameters:     t.Parameters,
+				ParameterOrder: t.ParameterOrder,
 			},
 		})
 	}

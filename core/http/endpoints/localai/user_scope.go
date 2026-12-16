@@ -8,13 +8,10 @@ import (
 )
 
 // getUserID extracts the scoped user ID from the request context.
-// Returns empty string when auth is not active (backward compat).
+// Returns empty string when auth is not active (backward compat) and for the
+// legacy owner (LOCALAI_AUTH_LEGACY_OWNER), who keeps the root storage area.
 func getUserID(c echo.Context) string {
-	user := auth.GetUser(c)
-	if user == nil {
-		return ""
-	}
-	return user.ID
+	return auth.GetStorageUserID(c)
 }
 
 // decodedParam returns the named path parameter, URL-decoding it.
@@ -49,6 +46,21 @@ func wantsAllUsers(c echo.Context) bool {
 // resources. Regular callers always get their own ID regardless of query params.
 // The rule lives in the auth package so the project routes share it.
 func effectiveUserID(c echo.Context) string { return auth.EffectiveUserID(c) }
+
+// collectionsOwner returns the user whose collection list the list and create
+// routes use, and whether that is another user than the caller. It is the
+// caller's storage scope (getUserID), unless an administrator names another
+// user with ?user_id= ("View as"), as the per-collection routes already allow.
+func collectionsOwner(c echo.Context) (string, bool) {
+	if c.QueryParam(auth.UserIDQueryParam) == "" || !canImpersonateUser(c) {
+		return getUserID(c), false
+	}
+	target := effectiveUserID(c)
+	if user := auth.GetUser(c); user != nil && user.ID == target {
+		return getUserID(c), false
+	}
+	return target, true
+}
 
 // canImpersonateUser returns true if the caller is allowed to use ?user_id= to
 // scope operations to another user. Admins only.

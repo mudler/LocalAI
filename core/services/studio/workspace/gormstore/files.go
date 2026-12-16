@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"slices"
 	"strings"
 	"time"
 
@@ -187,6 +188,13 @@ func (s *Workspace) List(ctx context.Context, a Actor, p string) ([]Node, error)
 	kids, err := children(ctx, s.db, n.id)
 	if err != nil {
 		return nil, err
+	}
+	if !s.gated(a) || !s.mayBeGateFolder(n.name) {
+		// Not the gated folder: no query.
+	} else if gid, err := s.gateID(ctx, s.db); err != nil {
+		return nil, err
+	} else if gid == n.id {
+		kids = slices.DeleteFunc(kids, func(k nodeRow) bool { return !s.allowed(ctx, a, k.name) })
 	}
 	out := make([]Node, 0, len(kids))
 	for _, k := range kids {

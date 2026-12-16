@@ -3,6 +3,7 @@ package studio_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"time"
 
@@ -209,6 +210,18 @@ var _ = Describe("a held write of an add-on in a messaging chat", func() {
 		Expect(sh.addons.cancelled).To(Equal([]string{"op1"}))
 		Expect(sayIn(paired, "yes", 1)[0]).To(HavePrefix("Done:"))
 		Expect(sh.addons.confirmed).To(Equal([]string{"op2"}))
+	})
+
+	It("does not say cancelled when the stored write could not be withdrawn, and keeps waiting", func() {
+		setup()
+		sayIn(asker, "open", 2)
+		sh.addons.cancelErr = errors.New("refused")
+		out := sayIn(paired, "no", 1)[0]
+		Expect(out).To(HavePrefix("I could not do that"))
+		Expect(out).NotTo(ContainSubstring("Cancelled"))
+		sh.addons.cancelErr = nil
+		Expect(sayIn(paired, "no", 1)[0]).To(HavePrefix("Cancelled."))
+		Expect(sh.addons.cancelled).To(Equal([]string{"op1"}))
 	})
 
 	It("says the plain reason when the service refuses", func() {

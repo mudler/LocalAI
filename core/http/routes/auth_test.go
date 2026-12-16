@@ -92,7 +92,7 @@ func newTestAuthApp(db *gorm.DB, appConfig *config.ApplicationConfig) *echo.Echo
 		if err != nil {
 			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to hash password"})
 		}
-		role := auth.AssignRole(db, body.Email, appConfig.Auth.AdminEmail)
+		role := auth.AssignRole(db, body.Email, "")
 		status := auth.StatusActive
 		if appConfig.Auth.RegistrationMode == "approval" && role != auth.RoleAdmin {
 			status = auth.StatusPending
@@ -145,7 +145,6 @@ func newTestAuthApp(db *gorm.DB, appConfig *config.ApplicationConfig) *echo.Echo
 		if user.Status == auth.StatusPending {
 			return c.JSON(http.StatusForbidden, map[string]string{"error": "account pending admin approval"})
 		}
-		auth.MaybePromote(db, &user, appConfig.Auth.AdminEmail)
 		sessionID, err := auth.CreateSession(db, user.ID, "")
 		if err != nil {
 			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to create session"})
@@ -895,7 +894,7 @@ var _ = Describe("Auth Routes", Label("auth"), func() {
 			target := createRouteTestUser(db, "deletes-author@test.com", auth.RoleAdmin)
 			Expect(db.Create(&auth.InviteCode{
 				ID: uuid.New().String(), Code: "code-authored", CodePrefix: "code-aut",
-				CreatedBy: target.ID, ExpiresAt: time.Now().Add(time.Hour),
+				CreatedBy: &target.ID, ExpiresAt: time.Now().Add(time.Hour),
 			}).Error).ToNot(HaveOccurred())
 			sessionID, _ := auth.CreateSession(db, admin.ID, "")
 			app := newTestAuthApp(db, appConfig)
@@ -915,7 +914,7 @@ var _ = Describe("Auth Routes", Label("auth"), func() {
 			now := time.Now()
 			Expect(db.Create(&auth.InviteCode{
 				ID: uuid.New().String(), Code: "code-used", CodePrefix: "code-use",
-				CreatedBy: admin.ID, UsedBy: &usedBy, UsedAt: &now,
+				CreatedBy: &admin.ID, UsedBy: &usedBy, UsedAt: &now,
 				ExpiresAt: now.Add(time.Hour),
 			}).Error).ToNot(HaveOccurred())
 			sessionID, _ := auth.CreateSession(db, admin.ID, "")
@@ -972,7 +971,7 @@ var _ = Describe("Auth Routes", Label("auth"), func() {
 			target := createRouteTestUser(db, "deletes-fk@test.com", auth.RoleAdmin)
 			Expect(db.Create(&auth.InviteCode{
 				ID: uuid.New().String(), Code: "code-fk", CodePrefix: "code-fk1",
-				CreatedBy: target.ID, ExpiresAt: time.Now().Add(time.Hour),
+				CreatedBy: &target.ID, ExpiresAt: time.Now().Add(time.Hour),
 			}).Error).ToNot(HaveOccurred())
 
 			sessionID, _ := auth.CreateSession(db, admin.ID, "")

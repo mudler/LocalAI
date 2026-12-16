@@ -1,24 +1,32 @@
 package plugins
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
+	"slices"
 
 	"github.com/mudler/LocalAI/core/services/plugins/store"
 )
 
 // MyState is the caller's own state of one install (spec 12).
 type MyState struct {
-	InstallID     string          `json:"install"`
-	Enabled       bool            `json:"enabled"`
-	NeedsReenable bool            `json:"needsReenable"`
-	Config        json.RawMessage `json:"config,omitempty" swaggertype:"object"`
-	// SecretsSet names the sensitive options that have a value. Empty until
-	// sealed secrets exist (spec 12.4).
+	InstallID     string `json:"install"`
+	Enabled       bool   `json:"enabled"`
+	NeedsReenable bool   `json:"needsReenable"`
+	// Config holds the plain settings. It never holds a secret.
+	Config json.RawMessage `json:"config,omitempty" swaggertype:"object"`
+	// SecretsSet names the sensitive options that have a value. The values
+	// are never returned.
 	SecretsSet []string `json:"secretsSet"`
+	// NeedsSetup is set while a required setting has no value, or a server
+	// waits for a value or for the confirmation of its address.
+	NeedsSetup bool `json:"needsSetup"`
+	// Missing names the required settings without a value.
+	Missing []string `json:"missing,omitempty"`
+	// Servers are the MCP servers that use settings, with the address each
+	// one connects to.
+	Servers []ServerSetup `json:"servers,omitempty"`
 }
 
 // SetMyStateRequest changes the caller's state of an install. Nil fields
@@ -29,30 +37,94 @@ type SetMyStateRequest struct {
 	Reenable bool
 	// Config replaces the non-sensitive userConfig values.
 	Config json.RawMessage
-	// Secrets are sensitive userConfig values. Not supported yet.
+	// Secrets sets sensitive userConfig values; "" clears one, and a key
+	// left out keeps its value.
 	Secrets map[string]string
+	// Addresses repeats, by server name, the address the caller was shown. It
+	// is required for a server whose scheme or host is new.
+	Addresses map[string]string
+	// DryRun stores nothing and returns the state the values would give.
+	DryRun bool
 }
 
 // MyState returns the caller's state of an install. An install the caller
 // never chose anything for is off.
 func (s *Service) MyState(ctx context.Context, a Actor, id string) (MyState, error) {
-	if _, err := s.visibleInstall(ctx, a, id); err != nil {
+	in, err := s.visibleInstall(ctx, a, id)
+	if err != nil {
 		return MyState{}, err
 	}
-	us, err := s.st.UserState(ctx, a.ID, id)
-	if err != nil && !errors.Is(err, store.ErrNotFound) {
+	us, err := s.userState(ctx, a.ID, id)
+	if err != nil {
 		return MyState{}, err
 	}
-	return myState(id, us), nil
+	m, err := s.modelFor(ctx, in.Digest)
+	if err != nil {
+		return MyState{}, err
+	}
+	set, err := s.settings(ctx, m, us)
+	if err != nil {
+		return MyState{}, err
+	}
+	return s.myState(in, m, us, set), nil
 }
 
-func myState(id string, us store.UserState) MyState {
-	return MyState{InstallID: id, Enabled: us.Enabled, NeedsReenable: us.NeedsReenable, Config: us.Config, SecretsSet: []string{}}
+// userState reads the record of a person, or an empty one.
+func (s *Service) userState(ctx context.Context, principal, id string) (store.UserState, error) {
+	us, err := s.st.UserState(ctx, principal, id)
+	if errors.Is(err, store.ErrNotFound) {
+		return store.UserState{Principal: principal, InstallID: id}, nil
+	}
+	return us, err
+}
+
+// modelFor returns the model of a package, or an empty one for a package that
+// is gone.
+func (s *Service) modelFor(ctx context.Context, digest string) (Model, error) {
+	pkg, err := s.st.Package(ctx, digest)
+	if errors.Is(err, store.ErrNotFound) {
+		return Model{}, nil
+	}
+	if err != nil {
+		return Model{}, err
+	}
+	return modelOf(pkg)
+}
+
+func (s *Service) myState(in store.Install, m Model, us store.UserState, set Settings) MyState {
+	out := MyState{InstallID: in.ID, Enabled: us.Enabled, NeedsReenable: us.NeedsReenable,
+		Config: shownConfig(m, us.Config), SecretsSet: []string{}}
+	for k := range set.secrets {
+		out.SecretsSet = append(out.SecretsSet, k)
+	}
+	slices.Sort(out.SecretsSet)
+	out.Servers, out.Missing, out.NeedsSetup = s.setupOf(m, in.Digest, set)
+	return out
+}
+
+// shownConfig keeps the values of the options that are plain now: a value
+// stored before an update made its option sensitive is not returned.
+func shownConfig(m Model, raw json.RawMessage) json.RawMessage {
+	var values map[string]any
+	if len(raw) == 0 || json.Unmarshal(raw, &values) != nil {
+		return nil
+	}
+	opts := options(m)
+	for k := range values {
+		if o, ok := opts[k]; !ok || o.Sensitive {
+			delete(values, k)
+		}
+	}
+	out, err := json.Marshal(values)
+	if err != nil {
+		return nil
+	}
+	return out
 }
 
 // SetMyState changes the caller's state of an install (spec 12.1): the
-// switch through SetEnabled or, with Reenable, through Reenable, and the
-// settings. Turning off keeps the settings. An administrator keeps state
+// settings, and the switch through SetEnabled or, with Reenable, through
+// Reenable. Turning off keeps the settings. An administrator keeps state
 // only for the installs visible to them as a user: the instance installs
 // and their own.
 func (s *Service) SetMyState(ctx context.Context, a Actor, id string, req SetMyStateRequest) (MyState, error) {
@@ -60,72 +132,47 @@ func (s *Service) SetMyState(ctx context.Context, a Actor, id string, req SetMyS
 	if err != nil {
 		return MyState{}, err
 	}
-	if len(req.Secrets) > 0 {
-		return MyState{}, fmt.Errorf("%w: secret settings need a later version of LocalAI", ErrUnsupported)
-	}
-	var cfg json.RawMessage
-	if req.Config != nil {
-		if cfg, err = s.checkConfig(ctx, in, req.Config); err != nil {
-			return MyState{}, err
-		}
-	}
-	if req.Enabled != nil {
-		switch {
-		case *req.Enabled && req.Reenable:
-			err = s.Reenable(ctx, a, id)
-		default:
-			err = s.SetEnabled(ctx, a, id, *req.Enabled)
-		}
+	values := req.Config != nil || len(req.Secrets) > 0 || len(req.Addresses) > 0
+	if values || req.DryRun {
+		m, err := s.modelFor(ctx, in.Digest)
 		if err != nil {
 			return MyState{}, err
 		}
-	}
-	if req.Config != nil {
-		us, err := s.st.UserState(ctx, a.ID, id)
-		if errors.Is(err, store.ErrNotFound) {
-			us, err = store.UserState{Principal: a.ID, InstallID: id}, nil
-		}
+		us, err := s.userState(ctx, a.ID, id)
 		if err != nil {
 			return MyState{}, err
 		}
-		us.Config, us.UpdatedAt = cfg, s.now()
+		c, err := s.planSettings(ctx, m, in.Digest, us, req)
+		if err != nil {
+			return MyState{}, err
+		}
+		us.Config = c.config
+		if req.DryRun {
+			return s.myState(in, m, us, c.preview), nil
+		}
+		// The values are stored before the switch, so that turning on makes
+		// the connectors with them.
+		us.Secrets, us.UpdatedAt = c.sealed, s.now()
 		if err := s.st.SaveUserState(ctx, us); err != nil {
 			return MyState{}, err
 		}
 	}
-	return s.MyState(ctx, a, id)
-}
-
-// checkConfig accepts a JSON object whose keys are non-sensitive userConfig
-// options of the install's plugin. null clears the values.
-func (s *Service) checkConfig(ctx context.Context, in store.Install, raw json.RawMessage) (json.RawMessage, error) {
-	if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
-		return nil, nil
-	}
-	var values map[string]any
-	if err := json.Unmarshal(raw, &values); err != nil || values == nil {
-		return nil, fmt.Errorf("%w: config must be a JSON object", ErrInvalid)
-	}
-	pkg, err := s.st.Package(ctx, in.Digest)
-	if err != nil {
-		return nil, err
-	}
-	var m Model
-	if err := json.Unmarshal(pkg.Model, &m); err != nil {
-		return nil, err
-	}
-	opts := make(map[string]OptionRef, len(m.UserConfig))
-	for _, o := range m.UserConfig {
-		opts[o.Key] = o
-	}
-	for k := range values {
-		o, ok := opts[k]
-		switch {
-		case !ok:
-			return nil, fmt.Errorf("%w: the plugin has no setting %q", ErrInvalid, k)
-		case o.Sensitive:
-			return nil, fmt.Errorf("%w: %q is a secret setting; secret settings need a later version of LocalAI", ErrUnsupported, k)
+	switch {
+	case req.Enabled != nil && *req.Enabled && req.Reenable:
+		err = s.Reenable(ctx, a, id)
+	case req.Enabled != nil:
+		err = s.SetEnabled(ctx, a, id, *req.Enabled)
+	case values:
+		us, uerr := s.userState(ctx, a.ID, id)
+		if uerr != nil {
+			return MyState{}, uerr
+		}
+		if us.Enabled && !us.NeedsReenable {
+			s.syncConnectors(ctx, a.ID, id, true)
 		}
 	}
-	return json.Marshal(values)
+	if err != nil {
+		return MyState{}, err
+	}
+	return s.MyState(ctx, a, id)
 }

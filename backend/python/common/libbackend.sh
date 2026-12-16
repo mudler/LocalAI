@@ -333,6 +333,44 @@ _activateVenv() {
     unset PYTHONHOME
 }
 
+# _ensureUv makes sure that `uv` is on PATH when the uv installer is in use.
+#
+# Backend images are built with uv installed, but the LocalAI runtime images do
+# not ship it, so running install.sh inside a container (for example to rebuild
+# the environment of a backend after an image upgrade) stopped at
+# "uv: command not found" (mudler/LocalAI#9162, #10720). When uv is missing,
+# install it from PyPI with the pip of the backend's Python into the backend
+# directory, and put it on PATH for the rest of the install.
+#
+# Called only on the paths that run uv. Starting a backend never needs it, so
+# run.sh does not bootstrap anything.
+function _ensureUv() {
+    if [ "x${USE_PIP}" == "xtrue" ] || command -v uv >/dev/null 2>&1; then
+        return 0
+    fi
+
+    local uv_dir="${EDIR}/.uv-bootstrap"
+    if [ ! -x "${uv_dir}/bin/uv" ]; then
+        local py=""
+        if [ "x${PORTABLE_PYTHON}" == "xtrue" ] || [ -e "$(_portable_python)" ]; then
+            ensurePortablePython
+            py="$(_portable_python)"
+        elif command -v "python${PYTHON_VERSION}" >/dev/null 2>&1; then
+            py="python${PYTHON_VERSION}"
+        elif command -v python3 >/dev/null 2>&1; then
+            py="python3"
+        fi
+
+        echo "uv not found on PATH, installing it into ${uv_dir}" >&2
+        if [ -z "${py}" ] || ! "${py}" -m pip install --disable-pip-version-check --target "${uv_dir}" uv; then
+            echo "Could not install uv: install uv (https://docs.astral.sh/uv/) or pip and run this script again." >&2
+            echo "Prebuilt backends already contain their environment: to replace one, reinstall the backend (local-ai backends install <name>)." >&2
+            return 1
+        fi
+    fi
+    export PATH="${uv_dir}/bin:${PATH}"
+}
+
 # ensureVenv makes sure that the venv for the backend both exists, and is activated.
 #
 # This function is idempotent, so you can call it as many times as you want and it will
@@ -372,6 +410,7 @@ function ensureVenv() {
             _activateVenv
             "${interpreter}" -m pip install --upgrade pip
         else
+            _ensureUv
             if [ "x${PORTABLE_PYTHON}" == "xtrue" ]; then
                 uv venv --python "${interpreter}" "${EDIR}/venv"
             else
@@ -440,6 +479,7 @@ function runProtogen() {
         python -m venv "${protogen_env}"
         "${protogen_env}/bin/pip" install "${protogen_spec[@]}"
     else
+        _ensureUv
         uv venv "${protogen_env}"
         VIRTUAL_ENV="${protogen_env}" uv pip install "${protogen_spec[@]}"
     fi
@@ -498,6 +538,7 @@ function runProtogen() {
 # installRequirements
 function installRequirements() {
     ensureVenv
+    _ensureUv
     declare -a requirementFiles=(
         "${EDIR}/requirements-install.txt"
         "${EDIR}/requirements.txt"

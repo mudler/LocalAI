@@ -21,8 +21,8 @@ var _ = Describe("the MTP mode of the model editor", func() {
 				continue
 			}
 			got = append(got, "spec_type:"+m.Types[0])
-			for _, k := range []string{"spec_n_max", "spec_p_min"} {
-				got = append(got, fmt.Sprintf("%s:%v", k, m.Set[k]))
+			for k, v := range m.Set {
+				got = append(got, fmt.Sprintf("%s:%v", k, v))
 			}
 		}
 		Expect(got).To(Equal(MTPSpecOptions()))

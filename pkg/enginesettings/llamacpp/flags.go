@@ -10,6 +10,8 @@ const (
 	GroupPlacement es.Group = "placement"
 	GroupSampling  es.Group = "sampling"
 	GroupTemplate  es.Group = "template"
+	// GroupPatches (patches.go) holds the runtime switches of LocalAI's
+	// llama.cpp patches.
 	// The rarely used and risky settings, drawn collapsed.
 	GroupSpeculative es.Group = "speculative"
 	GroupAdvanced    es.Group = "engine_advanced"
@@ -129,9 +131,12 @@ var flags = []es.Flag{
 	},
 	{
 		Key: "prefill_budget", Target: es.TargetOption, Path: "options", Option: "prefill_budget",
-		Type: es.TypeString, Default: "auto with paged serving, 0 without", Group: GroupServing, LocalAIOnly: true,
-		Doc: "Prompt tokens read per step while other requests generate, so a long prompt does not stall them. " +
-			"A number, 0 to turn it off, or auto to follow the load: the whole batch while at most one stream decodes, less as more streams decode. A number also caps a long prompt that runs alone.",
+		Type: es.TypeString, Min: es.F64(0), Default: "auto", Group: GroupServing, LocalAIOnly: true,
+		Named: []es.Named{{Value: "auto", Word: "auto", Aliases: []string{"adaptive"}}, {Value: "0", Word: "off"}},
+		Doc: "Prompt tokens read per step while other chats generate: smaller steps keep those chats smooth but make long prompts slower. " +
+			"Auto (the default with paged serving) follows the load: the whole batch while at most one stream decodes, less as more streams decode, " +
+			"counting only the streams that were decoding when the oldest waiting long prompt arrived. " +
+			"Off reads prompts in whole batches, and is the default without paged serving. A number sets a fixed step, which also caps a long prompt that runs alone.",
 		OptionAliases: []string{"max_prefill_tokens"},
 	},
 	{
@@ -186,6 +191,19 @@ var flags = []es.Flag{
 		Doc:           "Let llama.cpp lower the context size and the offload so the model fits in device memory.",
 		OptionAliases: []string{"fit_params"},
 		OptionalValue: true, BareValue: "on",
+	},
+	// Disk streaming is a patch of LocalAI's llama.cpp backend (fit_stream),
+	// not a llama-server flag. The instance-wide default is the environment
+	// variable LOCALAI_FIT_STREAM; the option of a model wins over it.
+	{
+		Key: "fit_stream", Target: es.TargetOption, Path: "options", Option: "fit_stream",
+		Type: es.TypeEnum, Enum: []string{"auto", "on", "off"}, Default: "auto", Group: GroupMemory, LocalAIOnly: true,
+		Doc: "What to do when the model does not fit in system memory. " +
+			"Auto reads the experts from the SSD only when the model does not fit in memory. " +
+			"On always reads them from the SSD. " +
+			"Off refuses to load such a model, with a clear error, instead of reading from the SSD. " +
+			"The default of the whole instance is the environment variable LOCALAI_FIT_STREAM, and this setting wins over it. " +
+			"Streaming only reads from the SSD and never writes to it.",
 	},
 	{
 		Key: "no_op_offload", Target: es.TargetOption, Path: "options", Option: "no_op_offload",
@@ -333,7 +351,24 @@ var flags = []es.Flag{
 	{
 		Key: "moe_cache_cpu_share", Target: es.TargetOption, Path: "options", Option: "moe_cache_cpu_share",
 		CLI: []string{"--moe-cache-cpu-share"}, Type: es.TypeFloat, Min: es.F64(0), Max: es.F64(1), Default: "0", Group: GroupAdvanced,
-		Doc: "With the MoE expert cache: share of cache misses the CPU computes instead of copying the experts to the GPU.",
+		Doc: "With the MoE expert cache: once the cache is full, the share of cache misses the CPU computes instead of copying the experts to the GPU. " +
+			"It can help when the CPU reads the experts in system memory faster than the GPU gets them, for example with fast RAM, PCIe 4, or experts that are not pinned. " +
+			"Not verified together with the host tier (moe_cache_host_mib).",
+	},
+	{
+		Key: "moe_cache_host_mib", Target: es.TargetOption, Path: "options", Option: "moe_cache_host_mib",
+		CLI: []string{"--moe-cache-host-mib"}, Type: es.TypeString, Min: es.F64(0), Default: "auto", Group: GroupAdvanced,
+		Named: []es.Named{{Value: "0", Word: "off"}},
+		Doc: "With the MoE expert cache: MiB of pinned RAM the experts are read into from the model file, which then is not loaded. " +
+			"Left unset, disk streaming sizes it by itself. " +
+			"The backend ignores a number here when there is no GPU expert cache and the memory fit is off.",
+	},
+	{
+		Key: "no_host", Target: es.TargetOption, Path: "options", Option: "no_host",
+		CLI: []string{"--no-host"}, Type: es.TypeBool, Default: "off", Group: GroupAdvanced,
+		BareOption: true,
+		Doc: "Keep the weights in pageable memory instead of the pinned host buffer of the GPU. " +
+			"Disk streaming sets it by itself when it reads the experts from the SSD, whatever is set here.",
 	},
 	{
 		Key: "lazy_mode", Target: es.TargetOption, Path: "options", Option: "lazy_mode",
@@ -355,9 +390,9 @@ var flags = []es.Flag{
 	},
 	{
 		Key: "rpc_servers", Target: es.TargetOption, Path: "options", Option: "grpc_servers",
-		CLI: []string{"--rpc"}, Type: es.TypeString, Default: "none", Group: GroupAdvanced,
+		CLI: []string{"--rpc"}, Type: es.TypeString, Default: "the workers in LLAMACPP_GRPC_SERVERS, if set", Group: GroupAdvanced,
 		OptionAliases: []string{"rpc_servers"},
-		Doc:           "Comma-separated llama.cpp RPC workers to spread the model over.",
+		Doc:           "Comma-separated llama.cpp RPC workers (host:port) to spread the model over, or none for no worker at all. Unset, the model uses the workers in LLAMACPP_GRPC_SERVERS, which a split server sets.",
 	},
 	{
 		Key: "check_tensors", Target: es.TargetOption, Path: "options", Option: "check_tensors",
@@ -455,14 +490,35 @@ var flags = []es.Flag{
 	},
 	{
 		Key: "spec_type", Target: es.TargetOption, Path: "options", Option: "spec_type",
-		CLI: []string{"--spec-type"}, Type: es.TypeString, Default: "none, or draft-simple with a draft model", Group: GroupSpeculative,
+		CLI: []string{"--spec-type"}, Type: es.TypeString, Default: "unset: draft-simple with a draft model, else text drafting; none turns drafting off", Group: GroupSpeculative,
 		OptionAliases: []string{"speculative_type"},
 		Doc:           "Kind of speculative decoding, or several comma-separated: draft-simple, draft-mtp, draft-eagle3, ngram-simple, ngram-mod and others.",
 	},
 	{
 		Key: "spec_max_streams", Target: es.TargetOption, Path: "options", Option: "spec_max_streams",
-		Type: es.TypeInt, Min: es.F64(0), Default: "4", Group: GroupSpeculative, LocalAIOnly: true,
-		Doc: "Drafting pauses while more than this many requests generate, and resumes when the count drops by a quarter. 0 never pauses.",
+		Type: es.TypeInt, Min: es.F64(0), Default: "on Automatic 0, else 4", Group: GroupSpeculative, LocalAIOnly: true,
+		Doc: "Drafting pauses while more than this many requests generate, and resumes when the count drops by a quarter. 0 never pauses. " +
+			"With spec_mode auto (the default) LocalAI pauses no drafter (MTP and the DFlash family draft a short fixed length while it pays; MTP keeps one request when the model sets spec_p_min above 0), except the text drafter it adds on its own to a mixture-of-experts model, which drafts for one request at a time; set a number to pause drafting above it, or spec_mode off to stop drafting.",
+	},
+	{
+		Key: "spec_mode", Target: es.TargetOption, Path: "options", Option: "spec_mode",
+		Type: es.TypeEnum, Enum: []string{"auto", "adaptive", "fixed", "off"}, Default: "auto", Group: GroupSpeculative, LocalAIOnly: true,
+		Doc: "How LocalAI uses the drafter. Auto (the default) is measured while serving: it keeps drafting or plain decoding, whichever is faster for the current load, and picks each draft length up to a limit. " +
+			"Adaptive always drafts and picks each draft length up to the most draft tokens. Fixed always drafts the most draft tokens, as llama.cpp does. Off does not draft, even with a drafter set.",
+	},
+	{
+		Key: "spec_adaptive", Target: es.TargetOption, Path: "options", Option: "spec_adaptive",
+		Type: es.TypeBool, Default: "unset", Group: GroupSpeculative, LocalAIOnly: true,
+		Doc: "Older form of spec_mode: true is adaptive and false is fixed. spec_mode wins when both are set.",
+	},
+	{
+		Key: "spec_vocab_trim", Target: es.TargetOption, Path: "options", Option: "spec_vocab_trim",
+		Type: es.TypeEnum, Enum: []string{"auto", "off", "16384", "32768", "49152", "65536"}, Default: "auto", Group: GroupSpeculative, LocalAIOnly: true,
+		Doc: "How many token ids the MTP head scores for each drafted token. Without a shortlist the head scores the whole vocabulary, which on a model with a vocabulary of about 250,000 tokens is the largest weight a drafting step reads. " +
+			"A shortlist of the most common ids makes the step cheaper. The model still checks every drafted token over the whole vocabulary, so the output does not change: only how many drafts are accepted can change. " +
+			"Auto (the default) picks the size from the vocabulary and keeps whichever of the shortlist and the full head is faster on the running server. " +
+			"Off scores the whole vocabulary. A number is the size of the shortlist. " +
+			"Also takes a number not in this list, or the path of a file of token ids (a JSON array, or one id per line), in the model options.",
 	},
 	{
 		Key: "spec_n_max", Target: es.TargetOption, Path: "options", Option: "spec_n_max",

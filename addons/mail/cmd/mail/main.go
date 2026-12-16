@@ -15,12 +15,15 @@ import (
 	"github.com/mudler/LocalAI/addons/mail/internal/dial"
 	"github.com/mudler/LocalAI/addons/mail/internal/platform"
 	"github.com/mudler/LocalAI/addons/mail/internal/tools"
+	"github.com/mudler/LocalAI/addons/mail/internal/watch"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
+	"github.com/mudler/LocalAI/pkg/addons/sdk/events"
 	"github.com/mudler/LocalAI/pkg/addons/sdk/protocol"
 )
 
 type runtime struct {
 	*tools.Runtime
+	*events.Watcher
 	platform platform.Platform
 }
 
@@ -31,6 +34,10 @@ func (r runtime) Connector(ctx context.Context, req contract.ConnectorRequest) (
 func main() {
 	os.Exit(protocol.Run(os.Args, func(st protocol.Startup) contract.Runtime {
 		d := dial.New(dialOptions())
-		return runtime{Runtime: tools.New(d).WithDataDir(st.DataDir), platform: platform.Platform{Dialer: d}}
+		w, err := watch.New(d)
+		if err != nil {
+			panic(err) // the manifest is built in: a test reads it
+		}
+		return runtime{Runtime: tools.New(d).WithDataDir(st.DataDir), Watcher: w, platform: platform.Platform{Dialer: d}}
 	}))
 }

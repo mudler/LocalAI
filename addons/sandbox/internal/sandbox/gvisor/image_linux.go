@@ -4,6 +4,7 @@ package gvisor
 
 import (
 	"archive/tar"
+	"compress/gzip"
 	"context"
 	"errors"
 	"fmt"
@@ -32,8 +33,17 @@ var maxUnpackBytes int64 = 16 << 30
 // of millions of empty files, links or folders cannot use up the inodes.
 var maxUnpackEntries = 5_000_000
 
-// image returns the unpacked image for ref, unpacking it when the cache does
-// not have it (ociimage.PrepareTar).
+// archiveName is the saved image in a cache folder: the flattened layer tar.
+// It is one regular file, so a backup and a restore keep it exactly, which
+// they would not do for the unpacked tree with its links and modes.
+const archiveName = "rootfs.tar.gz"
+
+// treeMarker marks an unpacked tree as complete.
+const treeMarker = "complete"
+
+// image returns the unpacked image for ref. It pulls the image into CacheDir
+// when it is not there (ociimage.PrepareTar), and unpacks it into UnpackDir
+// when the tree is not there, which needs no network.
 func (b *Backend) image(ctx context.Context, ref string) (guestImage, error) {
 	if ref == "" {
 		ref = b.opts.DefaultImage
@@ -41,11 +51,100 @@ func (b *Backend) image(ctx context.Context, ref string) (guestImage, error) {
 	if ref == "" {
 		return guestImage{}, errors.New("gvisor: no image: set Spec.Image or Options.DefaultImage")
 	}
-	dir, env, err := ociimage.PrepareTar(ctx, b.opts.CacheDir, ref, unpack)
+	// A folder with no archive was written before images were saved this way.
+	// Its tree may have lost its links in a restore, so it is pulled again.
+	if !b.ImageCached(ctx, ref) {
+		if err := ociimage.Forget(ctx, b.opts.CacheDir, ref); err != nil {
+			return guestImage{}, fmt.Errorf("gvisor: %w", err)
+		}
+	}
+	dir, env, err := ociimage.PrepareTar(ctx, b.opts.CacheDir, ref, saveArchive)
 	if err != nil {
 		return guestImage{}, fmt.Errorf("gvisor: %w", err)
 	}
-	return guestImage{Ref: ref, Root: filepath.Join(dir, "rootfs"), Env: env}, nil
+	tree, err := b.tree(ctx, dir)
+	if err != nil {
+		// An image that cannot be unpacked must not count as cached.
+		if ctx.Err() == nil {
+			_ = ociimage.Forget(ctx, b.opts.CacheDir, ref)
+		}
+		return guestImage{}, fmt.Errorf("gvisor: unpack %s: %w", ref, err)
+	}
+	return guestImage{Ref: ref, Root: filepath.Join(tree, "rootfs"), Env: env}, nil
+}
+
+// saveArchive writes the flattened layer tar r to dir. The size bound only
+// stops a runaway stream; unpack applies the exact limits.
+func saveArchive(r io.Reader, dir string) (err error) {
+	f, err := os.OpenFile(filepath.Join(dir, archiveName), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600) // #nosec G304 -- a path the add-on builds under its own data folder
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, f.Close()) }()
+	z, err := gzip.NewWriterLevel(f, gzip.BestSpeed)
+	if err != nil {
+		return err
+	}
+	limit := 2 * maxUnpackBytes
+	n, err := io.Copy(z, io.LimitReader(r, limit+1))
+	if err != nil {
+		return err
+	}
+	if n > limit {
+		return fmt.Errorf("the image is larger than %d bytes", maxUnpackBytes)
+	}
+	if err := z.Close(); err != nil {
+		return err
+	}
+	return f.Sync()
+}
+
+// tree returns the folder under UnpackDir that holds the unpacked image of
+// the cache folder dir, and fills it when it is not complete.
+func (b *Backend) tree(ctx context.Context, dir string) (string, error) {
+	key := filepath.Base(dir)
+	tree := filepath.Join(b.unpackDir(), key)
+	marker := filepath.Join(tree, treeMarker)
+	if _, err := os.Stat(marker); err == nil {
+		return tree, nil
+	}
+	if err := os.MkdirAll(b.unpackDir(), 0o700); err != nil {
+		return "", err
+	}
+	unlock, err := lockFile(ctx, filepath.Join(b.unpackDir(), key+".lock"))
+	if err != nil {
+		return "", err
+	}
+	defer unlock()
+	if _, err := os.Stat(marker); err == nil { // unpacked while we waited
+		return tree, nil
+	}
+	if err := ociimage.RemoveTree(tree); err != nil {
+		return "", err
+	}
+	if err := os.Mkdir(tree, 0o700); err != nil {
+		return "", err
+	}
+	f, err := os.Open(filepath.Join(dir, archiveName)) // #nosec G304 -- a path the add-on builds under its own data folder
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = f.Close() }()
+	z, err := gzip.NewReader(f)
+	if err != nil {
+		return "", err
+	}
+	if err := unpack(z, tree); err != nil {
+		return "", err
+	}
+	return tree, ociimage.WriteSync(marker, nil)
+}
+
+func (b *Backend) unpackDir() string {
+	if b.opts.UnpackDir != "" {
+		return b.opts.UnpackDir
+	}
+	return b.opts.CacheDir + "-unpacked"
 }
 
 // unpack writes the flattened layer tar r into dir/rootfs as the calling
@@ -195,9 +294,15 @@ func entryMode(h *tar.Header) fs.FileMode {
 	return m
 }
 
-// ImageCached says whether ref is unpacked in the cache.
+// ImageCached says whether ref is saved in the cache. The tree may still have
+// to be unpacked from it, which happens when a sandbox is made.
 func (b *Backend) ImageCached(ctx context.Context, ref string) bool {
-	return ociimage.Cached(ctx, b.opts.CacheDir, ref)
+	digest, _, err := ociimage.Resolve(ctx, ref)
+	if err != nil || !ociimage.Cached(ctx, b.opts.CacheDir, ref) {
+		return false
+	}
+	_, err = os.Stat(filepath.Join(b.opts.CacheDir, ociimage.Key(digest), archiveName))
+	return err == nil
 }
 
 // PrepareImage pulls and unpacks ref, so that a sandbox made later starts
@@ -207,7 +312,7 @@ func (b *Backend) PrepareImage(ctx context.Context, ref string) error {
 	return err
 }
 
-// ForgetImage deletes the unpacked image of ref.
+// ForgetImage deletes the saved and the unpacked image of ref.
 func (b *Backend) ForgetImage(ctx context.Context, ref string) error {
-	return ociimage.Forget(ctx, b.opts.CacheDir, ref)
+	return errors.Join(ociimage.Forget(ctx, b.unpackDir(), ref), ociimage.Forget(ctx, b.opts.CacheDir, ref))
 }

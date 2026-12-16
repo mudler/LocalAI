@@ -1,4 +1,5 @@
 import { readStored, writeStored } from './storage.js'
+import { DEFAULT_PALETTE, isPalette, normalizePalette } from './palette.js'
 
 // The theme is kept in three places, each with one job:
 //   ui.json `theme`            the choice itself, when the person may use that file
@@ -33,6 +34,33 @@ export function writeTheme(account, theme, storage) {
 }
 
 export const themeStorageNames = (account) => ['theme', ...(account ? [accountName(account)] : [])]
+
+// The palette is kept like the theme: in ui.json `palette`, in a browser copy
+// per account, and in `localai.palette` for the first paint. A person without
+// the chats feature has no ui.json, so the browser copy is their choice.
+const paletteName = (account) => (account ? `palette:${account}` : 'palette')
+
+export function readPalette(account, storage) {
+  const own = account ? readStored(paletteName(account), [], storage) : null
+  return normalizePalette(own ?? readStored('palette', [], storage) ?? DEFAULT_PALETTE)
+}
+
+export function writePalette(account, palette, storage) {
+  if (!isPalette(palette)) return
+  if (account) writeStored(paletteName(account), palette, storage)
+  writeStored('palette', palette, storage)
+}
+
+export const paletteStorageNames = (account) => ['palette', ...(account ? [paletteName(account)] : [])]
+
+// The palette to apply from ui.json, or null when nothing is to be applied,
+// by the same rule as the theme. A name this build does not know means
+// LocalAI.
+export function uiPaletteToApply(applied, uiPalette) {
+  if (typeof uiPalette !== 'string' || uiPalette === '') return null
+  const palette = normalizePalette(uiPalette)
+  return palette === applied ? null : palette
+}
 
 // The theme to apply from ui.json, or null when nothing is to be applied:
 // only a theme that differs from the one applied last counts, so a pin, a

@@ -21,6 +21,8 @@ import (
 // (mode 0600): a key file that others can read is refused. One process owns the
 // directory; a cluster uses the GORM store.
 type jsonStore struct {
+	bindingFence
+
 	mu      sync.Mutex
 	path    string
 	keyPath string
@@ -29,11 +31,12 @@ type jsonStore struct {
 }
 
 type jsonData struct {
-	Bindings map[string]Binding  `json:"bindings"`
-	Offsets  map[string]int64    `json:"offsets"`
-	Senders  map[string][]Sender `json:"senders"`
-	Chats    map[string]string   `json:"chats"` // binding + "\x00" + sender
-	Pairings map[string]Pairing  `json:"pairings,omitempty"`
+	Restores map[string]json.RawMessage `json:"restores,omitempty"`
+	Bindings map[string]Binding         `json:"bindings"`
+	Offsets  map[string]int64           `json:"offsets"`
+	Senders  map[string][]Sender        `json:"senders"`
+	Chats    map[string]string          `json:"chats"` // binding + "\x00" + sender
+	Pairings map[string]Pairing         `json:"pairings,omitempty"`
 	// Migrations are the one-time migrations that ran or are running.
 	Migrations map[string]migrationRecord `json:"migrations,omitempty"`
 	// Grants, OAuthClients and LoginStates are the OAuth records (by binding,
@@ -103,6 +106,10 @@ func (s *jsonStore) save() error {
 }
 
 func (s *jsonStore) PutBinding(_ context.Context, b Binding) error {
+	if !s.beginWrite(b.ID, b.AddonID) {
+		return ErrRecoveryHeld
+	}
+	defer s.endWrite()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	old, had := s.d.Bindings[b.ID]
@@ -159,6 +166,10 @@ func (s *jsonStore) EnabledBindings(context.Context) ([]Binding, error) {
 }
 
 func (s *jsonStore) DeleteBinding(_ context.Context, id string) error {
+	if !s.beginWrite(id, "") {
+		return ErrRecoveryHeld
+	}
+	defer s.endWrite()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.d.Bindings, id)
@@ -187,6 +198,10 @@ func (s *jsonStore) Offset(_ context.Context, id string) (int64, bool, error) {
 }
 
 func (s *jsonStore) SetOffset(_ context.Context, id string, offset int64) error {
+	if !s.beginWrite(id, "") {
+		return ErrRecoveryHeld
+	}
+	defer s.endWrite()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.d.Offsets[id] = offset
@@ -225,6 +240,9 @@ func (s *jsonStore) NoteSender(_ context.Context, binding, senderID string, n Se
 	for i := range list {
 		if list[i].ID == senderID {
 			list[i].Chat, list[i].ChatName, list[i].Reason = n.Chat, n.ChatName, n.Reason
+			if n.Direct && n.Chat != "" {
+				list[i].DirectChat = n.Chat
+			}
 			return s.save()
 		}
 	}
@@ -334,6 +352,10 @@ func (s *jsonStore) ConsumePairing(_ context.Context, binding, hash string, now 
 }
 
 func (s *jsonStore) SetCapsIfEmpty(_ context.Context, id string, caps []string) (bool, error) {
+	if !s.beginWrite(id, "") {
+		return false, ErrRecoveryHeld
+	}
+	defer s.endWrite()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	b, ok := s.d.Bindings[id]
@@ -351,6 +373,10 @@ func (s *jsonStore) SetCapsIfEmpty(_ context.Context, id string, caps []string) 
 }
 
 func (s *jsonStore) AddCapIfAbsent(_ context.Context, id, capability string) (bool, error) {
+	if !s.beginWrite(id, "") {
+		return false, ErrRecoveryHeld
+	}
+	defer s.endWrite()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	b, ok := s.d.Bindings[id]
@@ -368,6 +394,10 @@ func (s *jsonStore) AddCapIfAbsent(_ context.Context, id, capability string) (bo
 }
 
 func (s *jsonStore) SetAccountID(_ context.Context, id, accountID string) error {
+	if !s.beginWrite(id, "") {
+		return ErrRecoveryHeld
+	}
+	defer s.endWrite()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	b, ok := s.d.Bindings[id]

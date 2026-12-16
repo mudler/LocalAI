@@ -36,6 +36,7 @@ func newToolServer(tools []session.Tool, withProgress func(context.Context, func
 		if err := json.Unmarshal(tl.Schema, &schema); err != nil {
 			return nil, nil, fmt.Errorf("nib: tool %q: bad schema: %w", tl.Name, err)
 		}
+		schema = normalizeObjectSchemas(schema)
 		run, name := tl.Run, tl.Name
 		srv.AddTool(&mcp.Tool{Name: tl.Name, Description: tl.Description, InputSchema: schema},
 			func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
@@ -65,6 +66,73 @@ func newToolServer(tools []session.Tool, withProgress func(context.Context, func
 	}
 	srvT, cliT := mcp.NewInMemoryTransports()
 	return &toolServer{srv: srv, t: srvT}, chat.HostTransport(cliT), nil
+}
+
+// normalizeObjectSchemas makes a tool schema acceptable to upstream model
+// providers whose validator requires every object schema to carry a
+// "required" array (an empty one is valid JSON Schema). Providers that
+// validate against a metaschema treat a missing "required" key as null and
+// reject the whole tool list, so fill it in recursively.
+//
+// The walk follows only the keywords that hold subschemas. A generic walk
+// over every map would treat the "properties" map (property name to schema)
+// as a schema, so a property named "properties" or "required" would get a
+// bogus "required" key or lose its own schema. Values under "enum", "const",
+// "default" and "examples" are data and stay as they are.
+func normalizeObjectSchemas(node any) map[string]any {
+	m, ok := node.(map[string]any)
+	if !ok {
+		return nil
+	}
+	for _, kw := range schemaMapKeywords {
+		if named, ok := m[kw].(map[string]any); ok {
+			for _, sub := range named {
+				normalizeSubschema(sub)
+			}
+		}
+	}
+	for _, kw := range schemaKeywords {
+		if sub, ok := m[kw]; ok {
+			normalizeSubschema(sub)
+		}
+	}
+	_, hasProperties := m["properties"]
+	required, ok := m["required"]
+	if !ok {
+		if hasProperties || m["type"] == "object" {
+			m["required"] = []any{}
+		}
+		return m
+	}
+	if _, isList := required.([]any); !isList {
+		m["required"] = []any{}
+	}
+	return m
+}
+
+// schemaMapKeywords hold a map from a name to a subschema.
+var schemaMapKeywords = []string{"properties", "patternProperties", "$defs", "definitions", "dependentSchemas"}
+
+// schemaKeywords hold one subschema or a list of subschemas.
+var schemaKeywords = []string{
+	"items", "prefixItems", "additionalItems", "additionalProperties",
+	"unevaluatedItems", "unevaluatedProperties", "contains", "propertyNames",
+	"not", "if", "then", "else", "allOf", "anyOf", "oneOf",
+}
+
+// normalizeSubschema normalizes a subschema in place. A boolean schema or
+// any other non-object value is left alone.
+func normalizeSubschema(v any) {
+	switch vv := v.(type) {
+	case map[string]any:
+		normalizeObjectSchemas(vv)
+	case []any:
+		for _, item := range vv {
+			if child, ok := item.(map[string]any); ok {
+				normalizeObjectSchemas(child)
+			}
+		}
+	}
 }
 
 func (s *toolServer) start(ctx context.Context) {

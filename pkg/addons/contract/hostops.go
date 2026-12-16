@@ -45,6 +45,9 @@ const (
 	HostNotFound        = "not_found"
 	HostConflict        = "conflict"
 	HostUnavailable     = "unavailable"
+	// HostNotCommitted answers a change of a registry credential from an
+	// upgrade that has not committed yet. Retry until it succeeds.
+	HostNotCommitted = "not_committed"
 )
 
 // HostCredentialHeader carries the host credential of the incarnation.
@@ -52,8 +55,9 @@ const (
 const HostCredentialHeader = "X-Addon-Host-Credential"
 
 // hostOpName is the brief's shape ^[a-z]+\.[a-z.]+$ without an empty word:
-// no trailing dot and no double dot.
-var hostOpName = regexp.MustCompile(`^[a-z]+(\.[a-z]+)+$`)
+// no trailing dot and no double dot. A word may hold digits after its first
+// letter, as in p2p.status.
+var hostOpName = regexp.MustCompile(`^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)+$`)
 
 // ValidHostOp reports whether op has the shape of a host operation name:
 // lower-case words joined by dots, such as finetune.get.

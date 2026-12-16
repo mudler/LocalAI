@@ -324,7 +324,9 @@
     - "ui-contact-update"
     - "ui-contact-delete"
     - "contacts-export"
-  hostOperations: {}
+  hostOperations:
+    optional:
+      - "events.emit"
 - id: "contacts"
   name: Contacts
   description: "Your agents look up and keep your address book: Marco's number, Anna's email, a birthday. It lives inside LocalAI, with no account to connect."
@@ -374,7 +376,9 @@
     - "ui-contact-update"
     - "ui-contact-delete"
     - "contacts-export"
-  hostOperations: {}
+  hostOperations:
+    optional:
+      - "events.emit"
 - id: "contacts"
   name: Contacts
   description: "Your agents look up and keep your address book: Marco's number, Anna's email, a birthday. It lives inside LocalAI, with no account to connect."
@@ -424,7 +428,9 @@
     - "ui-contact-update"
     - "ui-contact-delete"
     - "contacts-export"
-  hostOperations: {}
+  hostOperations:
+    optional:
+      - "events.emit"
 - id: "contacts"
   name: Contacts
   description: "Your agents look up and keep your address book: Marco's number, Anna's email, a birthday. It lives inside LocalAI, with no account to connect."
@@ -474,7 +480,9 @@
     - "ui-contact-update"
     - "ui-contact-delete"
     - "contacts-export"
-  hostOperations: {}
+  hostOperations:
+    optional:
+      - "events.emit"
 - id: "contacts"
   name: Contacts
   description: "Your agents look up and keep your address book: Marco's number, Anna's email, a birthday. It lives inside LocalAI, with no account to connect."
@@ -524,7 +532,9 @@
     - "ui-contact-update"
     - "ui-contact-delete"
     - "contacts-export"
-  hostOperations: {}
+  hostOperations:
+    optional:
+      - "events.emit"
 - id: "discord"
   name: Discord
   description: "Bind a Discord bot to one of your saved agents, so people can talk to it from Discord."
@@ -1726,16 +1736,30 @@
       "ko": "에이전트가 내 메일을 읽고, 허용하면 임시 보관 메일을 저장하고 내 승인으로 보낼 수 있게 합니다. 접근할 수 있는 라벨은 직접 고릅니다."
       "pt-BR": "Deixe seus agentes lerem seus e-mails e, se você permitir, salvarem rascunhos e enviá-los com a sua aprovação. Você escolhe os marcadores que eles podem alcançar."
       "zh-CN": "让你的智能体读取你的邮件，并在你允许时保存草稿、经你批准后发送。你来选择它们可以访问的标签。"
-  toolCount: 7
+  toolCount: 19
   tools:
     - "search-messages"
     - "get-message"
     - "get-thread"
     - "list-labels"
     - "read-attachment"
+    - "list-calendar-events"
+    - "list-tasks"
+    - "list-task-lists"
+    - "create-task-list"
     - "create-draft"
     - "send-draft"
-  hostOperations: {}
+    - "create-calendar-event"
+    - "update-calendar-event"
+    - "delete-calendar-event"
+    - "create-task"
+    - "complete-task"
+    - "update-task"
+    - "delete-task"
+    - "reopen-task"
+  hostOperations:
+    optional:
+      - "events.emit"
 - id: "gmail"
   name: Gmail
   description: "Let your agents read your mail, and save drafts and send them with your approval if you allow it. Choose the labels they may reach."
@@ -1772,16 +1796,30 @@
       "ko": "에이전트가 내 메일을 읽고, 허용하면 임시 보관 메일을 저장하고 내 승인으로 보낼 수 있게 합니다. 접근할 수 있는 라벨은 직접 고릅니다."
       "pt-BR": "Deixe seus agentes lerem seus e-mails e, se você permitir, salvarem rascunhos e enviá-los com a sua aprovação. Você escolhe os marcadores que eles podem alcançar."
       "zh-CN": "让你的智能体读取你的邮件，并在你允许时保存草稿、经你批准后发送。你来选择它们可以访问的标签。"
-  toolCount: 7
+  toolCount: 19
   tools:
     - "search-messages"
     - "get-message"
     - "get-thread"
     - "list-labels"
     - "read-attachment"
+    - "list-calendar-events"
+    - "list-tasks"
+    - "list-task-lists"
+    - "create-task-list"
     - "create-draft"
     - "send-draft"
-  hostOperations: {}
+    - "create-calendar-event"
+    - "update-calendar-event"
+    - "delete-calendar-event"
+    - "create-task"
+    - "complete-task"
+    - "update-task"
+    - "delete-task"
+    - "reopen-task"
+  hostOperations:
+    optional:
+      - "events.emit"
 - id: "gmail"
   name: Gmail
   description: "Let your agents read your mail, and save drafts and send them with your approval if you allow it. Choose the labels they may reach."
@@ -1818,16 +1856,30 @@
       "ko": "에이전트가 내 메일을 읽고, 허용하면 임시 보관 메일을 저장하고 내 승인으로 보낼 수 있게 합니다. 접근할 수 있는 라벨은 직접 고릅니다."
       "pt-BR": "Deixe seus agentes lerem seus e-mails e, se você permitir, salvarem rascunhos e enviá-los com a sua aprovação. Você escolhe os marcadores que eles podem alcançar."
       "zh-CN": "让你的智能体读取你的邮件，并在你允许时保存草稿、经你批准后发送。你来选择它们可以访问的标签。"
-  toolCount: 7
+  toolCount: 19
   tools:
     - "search-messages"
     - "get-message"
     - "get-thread"
     - "list-labels"
     - "read-attachment"
+    - "list-calendar-events"
+    - "list-tasks"
+    - "list-task-lists"
+    - "create-task-list"
     - "create-draft"
     - "send-draft"
-  hostOperations: {}
+    - "create-calendar-event"
+    - "update-calendar-event"
+    - "delete-calendar-event"
+    - "create-task"
+    - "complete-task"
+    - "update-task"
+    - "delete-task"
+    - "reopen-task"
+  hostOperations:
+    optional:
+      - "events.emit"
 - id: "gmail"
   name: Gmail
   description: "Let your agents read your mail, and save drafts and send them with your approval if you allow it. Choose the labels they may reach."
@@ -1864,16 +1916,30 @@
       "ko": "에이전트가 내 메일을 읽고, 허용하면 임시 보관 메일을 저장하고 내 승인으로 보낼 수 있게 합니다. 접근할 수 있는 라벨은 직접 고릅니다."
       "pt-BR": "Deixe seus agentes lerem seus e-mails e, se você permitir, salvarem rascunhos e enviá-los com a sua aprovação. Você escolhe os marcadores que eles podem alcançar."
       "zh-CN": "让你的智能体读取你的邮件，并在你允许时保存草稿、经你批准后发送。你来选择它们可以访问的标签。"
-  toolCount: 7
+  toolCount: 19
   tools:
     - "search-messages"
     - "get-message"
     - "get-thread"
     - "list-labels"
     - "read-attachment"
+    - "list-calendar-events"
+    - "list-tasks"
+    - "list-task-lists"
+    - "create-task-list"
     - "create-draft"
     - "send-draft"
-  hostOperations: {}
+    - "create-calendar-event"
+    - "update-calendar-event"
+    - "delete-calendar-event"
+    - "create-task"
+    - "complete-task"
+    - "update-task"
+    - "delete-task"
+    - "reopen-task"
+  hostOperations:
+    optional:
+      - "events.emit"
 - id: "gmail"
   name: Gmail
   description: "Let your agents read your mail, and save drafts and send them with your approval if you allow it. Choose the labels they may reach."
@@ -1910,16 +1976,30 @@
       "ko": "에이전트가 내 메일을 읽고, 허용하면 임시 보관 메일을 저장하고 내 승인으로 보낼 수 있게 합니다. 접근할 수 있는 라벨은 직접 고릅니다."
       "pt-BR": "Deixe seus agentes lerem seus e-mails e, se você permitir, salvarem rascunhos e enviá-los com a sua aprovação. Você escolhe os marcadores que eles podem alcançar."
       "zh-CN": "让你的智能体读取你的邮件，并在你允许时保存草稿、经你批准后发送。你来选择它们可以访问的标签。"
-  toolCount: 7
+  toolCount: 19
   tools:
     - "search-messages"
     - "get-message"
     - "get-thread"
     - "list-labels"
     - "read-attachment"
+    - "list-calendar-events"
+    - "list-tasks"
+    - "list-task-lists"
+    - "create-task-list"
     - "create-draft"
     - "send-draft"
-  hostOperations: {}
+    - "create-calendar-event"
+    - "update-calendar-event"
+    - "delete-calendar-event"
+    - "create-task"
+    - "complete-task"
+    - "update-task"
+    - "delete-task"
+    - "reopen-task"
+  hostOperations:
+    optional:
+      - "events.emit"
 - id: "home-assistant"
   name: Home Assistant
   description: "Let your chats and agents read your smart home and, if you allow it, switch lights and other things, with limits you set."
@@ -2806,7 +2886,9 @@
     - "check"
     - "send-message"
     - "save-draft"
-  hostOperations: {}
+  hostOperations:
+    optional:
+      - "events.emit"
 - id: "mail"
   name: Mail
   description: "Let your agents read your mailbox over IMAP, and write mail over SMTP if you allow it. Works with any provider."
@@ -2853,7 +2935,9 @@
     - "check"
     - "send-message"
     - "save-draft"
-  hostOperations: {}
+  hostOperations:
+    optional:
+      - "events.emit"
 - id: "mail"
   name: Mail
   description: "Let your agents read your mailbox over IMAP, and write mail over SMTP if you allow it. Works with any provider."
@@ -2900,7 +2984,9 @@
     - "check"
     - "send-message"
     - "save-draft"
-  hostOperations: {}
+  hostOperations:
+    optional:
+      - "events.emit"
 - id: "mail"
   name: Mail
   description: "Let your agents read your mailbox over IMAP, and write mail over SMTP if you allow it. Works with any provider."
@@ -2947,7 +3033,9 @@
     - "check"
     - "send-message"
     - "save-draft"
-  hostOperations: {}
+  hostOperations:
+    optional:
+      - "events.emit"
 - id: "mail"
   name: Mail
   description: "Let your agents read your mailbox over IMAP, and write mail over SMTP if you allow it. Works with any provider."
@@ -2994,6 +3082,118 @@
     - "check"
     - "send-message"
     - "save-draft"
+  hostOperations:
+    optional:
+      - "events.emit"
+- id: "nostrface-search"
+  name: NostrFace search
+  description: "Search the NostrFace archive index for models and datasets shared over BitTorrent. Filter by format and number of seeders."
+  version: "0.0.0-development"
+  channel: "development"
+  artifact: "oci://quay.io/go-skynet/local-ai-addons:nostrface-search-development"
+  mutable: true
+  os: "darwin"
+  arch: "amd64"
+  policy:
+    requireSignature: true
+    issuer: "https://token.actions.githubusercontent.com"
+    identity: "https://github.com/mudler/LocalAI/.github/workflows/addons-package.yml@refs/heads/master"
+  ui:
+    title: "NostrFace search"
+    description: "Search the NostrFace archive index for models and datasets shared over BitTorrent. Filter by format and number of seeders."
+    mainPage: ""
+    icon: ""
+  toolCount: 1
+  tools:
+    - "search"
+  hostOperations: {}
+- id: "nostrface-search"
+  name: NostrFace search
+  description: "Search the NostrFace archive index for models and datasets shared over BitTorrent. Filter by format and number of seeders."
+  version: "0.0.0-development"
+  channel: "development"
+  artifact: "oci://quay.io/go-skynet/local-ai-addons:nostrface-search-development"
+  mutable: true
+  os: "darwin"
+  arch: "arm64"
+  policy:
+    requireSignature: true
+    issuer: "https://token.actions.githubusercontent.com"
+    identity: "https://github.com/mudler/LocalAI/.github/workflows/addons-package.yml@refs/heads/master"
+  ui:
+    title: "NostrFace search"
+    description: "Search the NostrFace archive index for models and datasets shared over BitTorrent. Filter by format and number of seeders."
+    mainPage: ""
+    icon: ""
+  toolCount: 1
+  tools:
+    - "search"
+  hostOperations: {}
+- id: "nostrface-search"
+  name: NostrFace search
+  description: "Search the NostrFace archive index for models and datasets shared over BitTorrent. Filter by format and number of seeders."
+  version: "0.0.0-development"
+  channel: "development"
+  artifact: "oci://quay.io/go-skynet/local-ai-addons:nostrface-search-development"
+  mutable: true
+  os: "linux"
+  arch: "amd64"
+  policy:
+    requireSignature: true
+    issuer: "https://token.actions.githubusercontent.com"
+    identity: "https://github.com/mudler/LocalAI/.github/workflows/addons-package.yml@refs/heads/master"
+  ui:
+    title: "NostrFace search"
+    description: "Search the NostrFace archive index for models and datasets shared over BitTorrent. Filter by format and number of seeders."
+    mainPage: ""
+    icon: ""
+  toolCount: 1
+  tools:
+    - "search"
+  hostOperations: {}
+- id: "nostrface-search"
+  name: NostrFace search
+  description: "Search the NostrFace archive index for models and datasets shared over BitTorrent. Filter by format and number of seeders."
+  version: "0.0.0-development"
+  channel: "development"
+  artifact: "oci://quay.io/go-skynet/local-ai-addons:nostrface-search-development"
+  mutable: true
+  os: "linux"
+  arch: "arm64"
+  policy:
+    requireSignature: true
+    issuer: "https://token.actions.githubusercontent.com"
+    identity: "https://github.com/mudler/LocalAI/.github/workflows/addons-package.yml@refs/heads/master"
+  ui:
+    title: "NostrFace search"
+    description: "Search the NostrFace archive index for models and datasets shared over BitTorrent. Filter by format and number of seeders."
+    mainPage: ""
+    icon: ""
+  toolCount: 1
+  tools:
+    - "search"
+  hostOperations: {}
+- id: "nostrface-search"
+  name: NostrFace search
+  description: "Search the NostrFace archive index for models and datasets shared over BitTorrent. Filter by format and number of seeders."
+  version: "0.0.0-development"
+  channel: "development"
+  artifact: "oci://quay.io/go-skynet/local-ai-addons:nostrface-search-development"
+  mutable: true
+  os: "windows"
+  arch: "amd64"
+  policy:
+    requireSignature: true
+    issuer: "https://token.actions.githubusercontent.com"
+    identity: "https://github.com/mudler/LocalAI/.github/workflows/addons-package.yml@refs/heads/master"
+  ui:
+    title: "NostrFace search"
+    description: "Search the NostrFace archive index for models and datasets shared over BitTorrent. Filter by format and number of seeders."
+    mainPage: ""
+    icon: ""
+  toolCount: 1
+  tools:
+    - "search"
   hostOperations: {}
 - id: "office"
   name: Simple Office
@@ -4041,13 +4241,15 @@
       "ko": "채팅이 격리된 샌드박스에서 명령과 코드를 실행할 수 있게 하며, 내 파일이 마운트됩니다."
       "pt-BR": "Deixe seus chats executarem comandos e código em um sandbox isolado, com seus arquivos montados."
       "zh-CN": "让你的聊天在隔离的沙箱中运行命令和代码，并挂载你的文件。"
-  toolCount: 8
+  toolCount: 10
   tools:
     - "bash"
     - "execution-status"
     - "status"
     - "set-backend"
     - "confirm-host"
+    - "set-start-limit"
+    - "set-shared-base"
     - "job"
     - "prepare-profile"
     - "tool-progress"
@@ -4103,13 +4305,15 @@
       "ko": "채팅이 격리된 샌드박스에서 명령과 코드를 실행할 수 있게 하며, 내 파일이 마운트됩니다."
       "pt-BR": "Deixe seus chats executarem comandos e código em um sandbox isolado, com seus arquivos montados."
       "zh-CN": "让你的聊天在隔离的沙箱中运行命令和代码，并挂载你的文件。"
-  toolCount: 8
+  toolCount: 10
   tools:
     - "bash"
     - "execution-status"
     - "status"
     - "set-backend"
     - "confirm-host"
+    - "set-start-limit"
+    - "set-shared-base"
     - "job"
     - "prepare-profile"
     - "tool-progress"
@@ -4165,13 +4369,15 @@
       "ko": "채팅이 격리된 샌드박스에서 명령과 코드를 실행할 수 있게 하며, 내 파일이 마운트됩니다."
       "pt-BR": "Deixe seus chats executarem comandos e código em um sandbox isolado, com seus arquivos montados."
       "zh-CN": "让你的聊天在隔离的沙箱中运行命令和代码，并挂载你的文件。"
-  toolCount: 8
+  toolCount: 10
   tools:
     - "bash"
     - "execution-status"
     - "status"
     - "set-backend"
     - "confirm-host"
+    - "set-start-limit"
+    - "set-shared-base"
     - "job"
     - "prepare-profile"
     - "tool-progress"
@@ -4427,12 +4633,16 @@
       "ko": "채팅과 에이전트가 SSH로 원격 컴퓨터에서 명령을 실행하게 합니다. 별도로 설정하지 않으면 매번 확인을 거칩니다."
       "pt-BR": "Deixe seus chats e agentes executarem comandos em uma máquina remota por SSH, pedindo confirmação para cada um, a menos que você decida o contrário."
       "zh-CN": "让你的聊天和智能体通过 SSH 在远程机器上运行命令，每条都需要你确认，除非你另行设置。"
-  toolCount: 3
+  toolCount: 5
   tools:
+    - "download"
     - "get-info"
     - "run"
     - "scan-host-key"
-  hostOperations: {}
+    - "upload"
+  hostOperations:
+    optional:
+      - "workspace.export"
 - id: "ssh"
   name: SSH
   description: "Let your chats and agents run commands on a remote machine over SSH, asking you to confirm each one unless you say otherwise."
@@ -4469,12 +4679,16 @@
       "ko": "채팅과 에이전트가 SSH로 원격 컴퓨터에서 명령을 실행하게 합니다. 별도로 설정하지 않으면 매번 확인을 거칩니다."
       "pt-BR": "Deixe seus chats e agentes executarem comandos em uma máquina remota por SSH, pedindo confirmação para cada um, a menos que você decida o contrário."
       "zh-CN": "让你的聊天和智能体通过 SSH 在远程机器上运行命令，每条都需要你确认，除非你另行设置。"
-  toolCount: 3
+  toolCount: 5
   tools:
+    - "download"
     - "get-info"
     - "run"
     - "scan-host-key"
-  hostOperations: {}
+    - "upload"
+  hostOperations:
+    optional:
+      - "workspace.export"
 - id: "ssh"
   name: SSH
   description: "Let your chats and agents run commands on a remote machine over SSH, asking you to confirm each one unless you say otherwise."
@@ -4511,12 +4725,16 @@
       "ko": "채팅과 에이전트가 SSH로 원격 컴퓨터에서 명령을 실행하게 합니다. 별도로 설정하지 않으면 매번 확인을 거칩니다."
       "pt-BR": "Deixe seus chats e agentes executarem comandos em uma máquina remota por SSH, pedindo confirmação para cada um, a menos que você decida o contrário."
       "zh-CN": "让你的聊天和智能体通过 SSH 在远程机器上运行命令，每条都需要你确认，除非你另行设置。"
-  toolCount: 3
+  toolCount: 5
   tools:
+    - "download"
     - "get-info"
     - "run"
     - "scan-host-key"
-  hostOperations: {}
+    - "upload"
+  hostOperations:
+    optional:
+      - "workspace.export"
 - id: "ssh"
   name: SSH
   description: "Let your chats and agents run commands on a remote machine over SSH, asking you to confirm each one unless you say otherwise."
@@ -4553,12 +4771,16 @@
       "ko": "채팅과 에이전트가 SSH로 원격 컴퓨터에서 명령을 실행하게 합니다. 별도로 설정하지 않으면 매번 확인을 거칩니다."
       "pt-BR": "Deixe seus chats e agentes executarem comandos em uma máquina remota por SSH, pedindo confirmação para cada um, a menos que você decida o contrário."
       "zh-CN": "让你的聊天和智能体通过 SSH 在远程机器上运行命令，每条都需要你确认，除非你另行设置。"
-  toolCount: 3
+  toolCount: 5
   tools:
+    - "download"
     - "get-info"
     - "run"
     - "scan-host-key"
-  hostOperations: {}
+    - "upload"
+  hostOperations:
+    optional:
+      - "workspace.export"
 - id: "ssh"
   name: SSH
   description: "Let your chats and agents run commands on a remote machine over SSH, asking you to confirm each one unless you say otherwise."
@@ -4595,12 +4817,16 @@
       "ko": "채팅과 에이전트가 SSH로 원격 컴퓨터에서 명령을 실행하게 합니다. 별도로 설정하지 않으면 매번 확인을 거칩니다."
       "pt-BR": "Deixe seus chats e agentes executarem comandos em uma máquina remota por SSH, pedindo confirmação para cada um, a menos que você decida o contrário."
       "zh-CN": "让你的聊天和智能体通过 SSH 在远程机器上运行命令，每条都需要你确认，除非你另行设置。"
-  toolCount: 3
+  toolCount: 5
   tools:
+    - "download"
     - "get-info"
     - "run"
     - "scan-host-key"
-  hostOperations: {}
+    - "upload"
+  hostOperations:
+    optional:
+      - "workspace.export"
 - id: "studio"
   name: Studio
   description: "Make images, video, 3D models, speech, sound and transformed audio with the models you have installed, and keep what you make."
@@ -4637,6 +4863,12 @@
       "ko": "설치한 모델로 이미지, 비디오, 3D 모델, 음성, 소리, 변환된 오디오를 만들고 결과물을 보관합니다."
       "pt-BR": "Crie imagens, vídeo, modelos 3D, fala, som e áudio transformado com os modelos que você instalou, e guarde o que criar."
       "zh-CN": "用你已安装的模型生成图像、视频、3D 模型、语音、声音和转换后的音频，并保存你的作品。"
+  toolCount: 4
+  tools:
+    - "ui-history-list"
+    - "ui-history-put"
+    - "ui-history-delete"
+    - "ui-history-clear"
   hostOperations: {}
 - id: "studio"
   name: Studio
@@ -4674,6 +4906,12 @@
       "ko": "설치한 모델로 이미지, 비디오, 3D 모델, 음성, 소리, 변환된 오디오를 만들고 결과물을 보관합니다."
       "pt-BR": "Crie imagens, vídeo, modelos 3D, fala, som e áudio transformado com os modelos que você instalou, e guarde o que criar."
       "zh-CN": "用你已安装的模型生成图像、视频、3D 模型、语音、声音和转换后的音频，并保存你的作品。"
+  toolCount: 4
+  tools:
+    - "ui-history-list"
+    - "ui-history-put"
+    - "ui-history-delete"
+    - "ui-history-clear"
   hostOperations: {}
 - id: "studio"
   name: Studio
@@ -4711,6 +4949,12 @@
       "ko": "설치한 모델로 이미지, 비디오, 3D 모델, 음성, 소리, 변환된 오디오를 만들고 결과물을 보관합니다."
       "pt-BR": "Crie imagens, vídeo, modelos 3D, fala, som e áudio transformado com os modelos que você instalou, e guarde o que criar."
       "zh-CN": "用你已安装的模型生成图像、视频、3D 模型、语音、声音和转换后的音频，并保存你的作品。"
+  toolCount: 4
+  tools:
+    - "ui-history-list"
+    - "ui-history-put"
+    - "ui-history-delete"
+    - "ui-history-clear"
   hostOperations: {}
 - id: "studio"
   name: Studio
@@ -4748,6 +4992,12 @@
       "ko": "설치한 모델로 이미지, 비디오, 3D 모델, 음성, 소리, 변환된 오디오를 만들고 결과물을 보관합니다."
       "pt-BR": "Crie imagens, vídeo, modelos 3D, fala, som e áudio transformado com os modelos que você instalou, e guarde o que criar."
       "zh-CN": "用你已安装的模型生成图像、视频、3D 模型、语音、声音和转换后的音频，并保存你的作品。"
+  toolCount: 4
+  tools:
+    - "ui-history-list"
+    - "ui-history-put"
+    - "ui-history-delete"
+    - "ui-history-clear"
   hostOperations: {}
 - id: "studio"
   name: Studio
@@ -4785,6 +5035,12 @@
       "ko": "설치한 모델로 이미지, 비디오, 3D 모델, 음성, 소리, 변환된 오디오를 만들고 결과물을 보관합니다."
       "pt-BR": "Crie imagens, vídeo, modelos 3D, fala, som e áudio transformado com os modelos que você instalou, e guarde o que criar."
       "zh-CN": "用你已安装的模型生成图像、视频、3D 模型、语音、声音和转换后的音频，并保存你的作品。"
+  toolCount: 4
+  tools:
+    - "ui-history-list"
+    - "ui-history-put"
+    - "ui-history-delete"
+    - "ui-history-clear"
   hostOperations: {}
 - id: "tables"
   name: Tables
@@ -4840,7 +5096,9 @@
     - "rows-insert"
     - "rows-update"
     - "rows-delete"
-  hostOperations: {}
+  hostOperations:
+    optional:
+      - "events.emit"
 - id: "tables"
   name: Tables
   description: "Databases of tables you own or share: typed rows, filters, schema and sharing."
@@ -4895,7 +5153,9 @@
     - "rows-insert"
     - "rows-update"
     - "rows-delete"
-  hostOperations: {}
+  hostOperations:
+    optional:
+      - "events.emit"
 - id: "tables"
   name: Tables
   description: "Databases of tables you own or share: typed rows, filters, schema and sharing."
@@ -4950,7 +5210,9 @@
     - "rows-insert"
     - "rows-update"
     - "rows-delete"
-  hostOperations: {}
+  hostOperations:
+    optional:
+      - "events.emit"
 - id: "tables"
   name: Tables
   description: "Databases of tables you own or share: typed rows, filters, schema and sharing."
@@ -5005,7 +5267,9 @@
     - "rows-insert"
     - "rows-update"
     - "rows-delete"
-  hostOperations: {}
+  hostOperations:
+    optional:
+      - "events.emit"
 - id: "tables"
   name: Tables
   description: "Databases of tables you own or share: typed rows, filters, schema and sharing."
@@ -5060,7 +5324,9 @@
     - "rows-insert"
     - "rows-update"
     - "rows-delete"
-  hostOperations: {}
+  hostOperations:
+    optional:
+      - "events.emit"
 - id: "talk"
   name: Talk
   description: "Have a spoken conversation with a model: your voice goes in, the answer is spoken back."
@@ -5245,6 +5511,191 @@
       "ko": "모델과 음성으로 대화합니다. 내 목소리가 입력되고 답변은 음성으로 들려줍니다."
       "pt-BR": "Tenha uma conversa falada com um modelo: sua voz entra e a resposta é falada de volta."
       "zh-CN": "与模型进行语音对话：你说话输入，回答以语音读出。"
+  hostOperations: {}
+- id: "talking-head"
+  name: Talking Head
+  description: "Talk to a face: type or speak, and a portrait answers in a lip-synced video clip."
+  version: "0.0.0-development"
+  channel: "development"
+  artifact: "oci://quay.io/go-skynet/local-ai-addons:talking-head-development"
+  mutable: true
+  os: "darwin"
+  arch: "amd64"
+  policy:
+    requireSignature: true
+    issuer: "https://token.actions.githubusercontent.com"
+    identity: "https://github.com/mudler/LocalAI/.github/workflows/addons-package.yml@refs/heads/master"
+  ui:
+    title: "Talking Head"
+    description: "Talk to a face: type or speak, and a portrait answers in a lip-synced video clip."
+    mainPage: "talking-head"
+    icon: "ui/icon.png"
+    titles:
+      "de": "Sprechendes Gesicht"
+      "es": "Rostro parlante"
+      "fr": "Visage parlant"
+      "id": "Wajah bicara"
+      "it": "Volto parlante"
+      "ko": "말하는 얼굴"
+      "pt-BR": "Rosto falante"
+      "zh-CN": "会说话的头像"
+    descriptions:
+      "de": "Sprechen Sie mit einem Gesicht: Tippen oder sprechen Sie, und ein Porträt antwortet in einem lippensynchronen Videoclip."
+      "es": "Habla con un rostro: escribe o habla, y un retrato responde en un vídeo con los labios sincronizados."
+      "fr": "Parlez à un visage : écrivez ou parlez, et un portrait répond dans une vidéo synchronisée sur les lèvres."
+      "id": "Bicara dengan sebuah wajah: ketik atau ucapkan, dan potret menjawab dalam klip video dengan gerak bibir yang selaras."
+      "it": "Parla con un volto: scrivi o parla, e un ritratto risponde con un video in cui le labbra seguono la voce."
+      "ko": "얼굴과 대화하세요. 입력하거나 말하면 초상화가 입 모양이 맞는 영상으로 답합니다."
+      "pt-BR": "Converse com um rosto: digite ou fale, e um retrato responde em um vídeo com os lábios sincronizados."
+      "zh-CN": "与一张面孔对话：输入文字或说话，肖像会用口型同步的视频回答。"
+  hostOperations: {}
+- id: "talking-head"
+  name: Talking Head
+  description: "Talk to a face: type or speak, and a portrait answers in a lip-synced video clip."
+  version: "0.0.0-development"
+  channel: "development"
+  artifact: "oci://quay.io/go-skynet/local-ai-addons:talking-head-development"
+  mutable: true
+  os: "darwin"
+  arch: "arm64"
+  policy:
+    requireSignature: true
+    issuer: "https://token.actions.githubusercontent.com"
+    identity: "https://github.com/mudler/LocalAI/.github/workflows/addons-package.yml@refs/heads/master"
+  ui:
+    title: "Talking Head"
+    description: "Talk to a face: type or speak, and a portrait answers in a lip-synced video clip."
+    mainPage: "talking-head"
+    icon: "ui/icon.png"
+    titles:
+      "de": "Sprechendes Gesicht"
+      "es": "Rostro parlante"
+      "fr": "Visage parlant"
+      "id": "Wajah bicara"
+      "it": "Volto parlante"
+      "ko": "말하는 얼굴"
+      "pt-BR": "Rosto falante"
+      "zh-CN": "会说话的头像"
+    descriptions:
+      "de": "Sprechen Sie mit einem Gesicht: Tippen oder sprechen Sie, und ein Porträt antwortet in einem lippensynchronen Videoclip."
+      "es": "Habla con un rostro: escribe o habla, y un retrato responde en un vídeo con los labios sincronizados."
+      "fr": "Parlez à un visage : écrivez ou parlez, et un portrait répond dans une vidéo synchronisée sur les lèvres."
+      "id": "Bicara dengan sebuah wajah: ketik atau ucapkan, dan potret menjawab dalam klip video dengan gerak bibir yang selaras."
+      "it": "Parla con un volto: scrivi o parla, e un ritratto risponde con un video in cui le labbra seguono la voce."
+      "ko": "얼굴과 대화하세요. 입력하거나 말하면 초상화가 입 모양이 맞는 영상으로 답합니다."
+      "pt-BR": "Converse com um rosto: digite ou fale, e um retrato responde em um vídeo com os lábios sincronizados."
+      "zh-CN": "与一张面孔对话：输入文字或说话，肖像会用口型同步的视频回答。"
+  hostOperations: {}
+- id: "talking-head"
+  name: Talking Head
+  description: "Talk to a face: type or speak, and a portrait answers in a lip-synced video clip."
+  version: "0.0.0-development"
+  channel: "development"
+  artifact: "oci://quay.io/go-skynet/local-ai-addons:talking-head-development"
+  mutable: true
+  os: "linux"
+  arch: "amd64"
+  policy:
+    requireSignature: true
+    issuer: "https://token.actions.githubusercontent.com"
+    identity: "https://github.com/mudler/LocalAI/.github/workflows/addons-package.yml@refs/heads/master"
+  ui:
+    title: "Talking Head"
+    description: "Talk to a face: type or speak, and a portrait answers in a lip-synced video clip."
+    mainPage: "talking-head"
+    icon: "ui/icon.png"
+    titles:
+      "de": "Sprechendes Gesicht"
+      "es": "Rostro parlante"
+      "fr": "Visage parlant"
+      "id": "Wajah bicara"
+      "it": "Volto parlante"
+      "ko": "말하는 얼굴"
+      "pt-BR": "Rosto falante"
+      "zh-CN": "会说话的头像"
+    descriptions:
+      "de": "Sprechen Sie mit einem Gesicht: Tippen oder sprechen Sie, und ein Porträt antwortet in einem lippensynchronen Videoclip."
+      "es": "Habla con un rostro: escribe o habla, y un retrato responde en un vídeo con los labios sincronizados."
+      "fr": "Parlez à un visage : écrivez ou parlez, et un portrait répond dans une vidéo synchronisée sur les lèvres."
+      "id": "Bicara dengan sebuah wajah: ketik atau ucapkan, dan potret menjawab dalam klip video dengan gerak bibir yang selaras."
+      "it": "Parla con un volto: scrivi o parla, e un ritratto risponde con un video in cui le labbra seguono la voce."
+      "ko": "얼굴과 대화하세요. 입력하거나 말하면 초상화가 입 모양이 맞는 영상으로 답합니다."
+      "pt-BR": "Converse com um rosto: digite ou fale, e um retrato responde em um vídeo com os lábios sincronizados."
+      "zh-CN": "与一张面孔对话：输入文字或说话，肖像会用口型同步的视频回答。"
+  hostOperations: {}
+- id: "talking-head"
+  name: Talking Head
+  description: "Talk to a face: type or speak, and a portrait answers in a lip-synced video clip."
+  version: "0.0.0-development"
+  channel: "development"
+  artifact: "oci://quay.io/go-skynet/local-ai-addons:talking-head-development"
+  mutable: true
+  os: "linux"
+  arch: "arm64"
+  policy:
+    requireSignature: true
+    issuer: "https://token.actions.githubusercontent.com"
+    identity: "https://github.com/mudler/LocalAI/.github/workflows/addons-package.yml@refs/heads/master"
+  ui:
+    title: "Talking Head"
+    description: "Talk to a face: type or speak, and a portrait answers in a lip-synced video clip."
+    mainPage: "talking-head"
+    icon: "ui/icon.png"
+    titles:
+      "de": "Sprechendes Gesicht"
+      "es": "Rostro parlante"
+      "fr": "Visage parlant"
+      "id": "Wajah bicara"
+      "it": "Volto parlante"
+      "ko": "말하는 얼굴"
+      "pt-BR": "Rosto falante"
+      "zh-CN": "会说话的头像"
+    descriptions:
+      "de": "Sprechen Sie mit einem Gesicht: Tippen oder sprechen Sie, und ein Porträt antwortet in einem lippensynchronen Videoclip."
+      "es": "Habla con un rostro: escribe o habla, y un retrato responde en un vídeo con los labios sincronizados."
+      "fr": "Parlez à un visage : écrivez ou parlez, et un portrait répond dans une vidéo synchronisée sur les lèvres."
+      "id": "Bicara dengan sebuah wajah: ketik atau ucapkan, dan potret menjawab dalam klip video dengan gerak bibir yang selaras."
+      "it": "Parla con un volto: scrivi o parla, e un ritratto risponde con un video in cui le labbra seguono la voce."
+      "ko": "얼굴과 대화하세요. 입력하거나 말하면 초상화가 입 모양이 맞는 영상으로 답합니다."
+      "pt-BR": "Converse com um rosto: digite ou fale, e um retrato responde em um vídeo com os lábios sincronizados."
+      "zh-CN": "与一张面孔对话：输入文字或说话，肖像会用口型同步的视频回答。"
+  hostOperations: {}
+- id: "talking-head"
+  name: Talking Head
+  description: "Talk to a face: type or speak, and a portrait answers in a lip-synced video clip."
+  version: "0.0.0-development"
+  channel: "development"
+  artifact: "oci://quay.io/go-skynet/local-ai-addons:talking-head-development"
+  mutable: true
+  os: "windows"
+  arch: "amd64"
+  policy:
+    requireSignature: true
+    issuer: "https://token.actions.githubusercontent.com"
+    identity: "https://github.com/mudler/LocalAI/.github/workflows/addons-package.yml@refs/heads/master"
+  ui:
+    title: "Talking Head"
+    description: "Talk to a face: type or speak, and a portrait answers in a lip-synced video clip."
+    mainPage: "talking-head"
+    icon: "ui/icon.png"
+    titles:
+      "de": "Sprechendes Gesicht"
+      "es": "Rostro parlante"
+      "fr": "Visage parlant"
+      "id": "Wajah bicara"
+      "it": "Volto parlante"
+      "ko": "말하는 얼굴"
+      "pt-BR": "Rosto falante"
+      "zh-CN": "会说话的头像"
+    descriptions:
+      "de": "Sprechen Sie mit einem Gesicht: Tippen oder sprechen Sie, und ein Porträt antwortet in einem lippensynchronen Videoclip."
+      "es": "Habla con un rostro: escribe o habla, y un retrato responde en un vídeo con los labios sincronizados."
+      "fr": "Parlez à un visage : écrivez ou parlez, et un portrait répond dans une vidéo synchronisée sur les lèvres."
+      "id": "Bicara dengan sebuah wajah: ketik atau ucapkan, dan potret menjawab dalam klip video dengan gerak bibir yang selaras."
+      "it": "Parla con un volto: scrivi o parla, e un ritratto risponde con un video in cui le labbra seguono la voce."
+      "ko": "얼굴과 대화하세요. 입력하거나 말하면 초상화가 입 모양이 맞는 영상으로 답합니다."
+      "pt-BR": "Converse com um rosto: digite ou fale, e um retrato responde em um vídeo com os lábios sincronizados."
+      "zh-CN": "与一张面孔对话：输入文字或说话，肖像会用口型同步的视频回答。"
   hostOperations: {}
 - id: "telegram"
   name: Telegram

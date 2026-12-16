@@ -21,8 +21,8 @@ export default function AddonOpStatus({ op, note = null, name, version = '', onC
   if (!op && !note) return null
   if (!op) {
     return (
-      <div className="ad-op" data-testid="addon-op-note" data-state="cancelled">
-        <p className="ad-entry__note" role="status">{t('updates.cancelledNote', { name, version })}</p>
+      <div className="ao-op" data-testid="addon-op-note" data-state="cancelled">
+        <p className="ao-entry__note" role="status">{t('updates.cancelledNote', { name, version })}</p>
         {onDismissNote && <Button size="sm" variant="ghost" onClick={() => onDismissNote(note)} data-testid="addon-op-note-dismiss">{t('catalog.close')}</Button>}
       </div>
     )
@@ -46,11 +46,11 @@ export default function AddonOpStatus({ op, note = null, name, version = '', onC
   }
   const canCancel = !failed && !cancelling && op.cancellable && Boolean(onCancel)
   return (
-    <div className="ad-op" data-testid="addon-op" data-state={state} data-job={op.jobID}>
-      <p className="ad-entry__note" data-tone={failed ? 'error' : undefined} role={failed ? 'alert' : 'status'} data-testid="addon-op-text">{text}</p>
+    <div className="ao-op" data-testid="addon-op" data-state={state} data-job={op.jobID}>
+      <p className="ao-entry__note" data-tone={failed ? 'error' : undefined} role={failed ? 'alert' : 'status'} data-testid="addon-op-text">{text}</p>
       {!failed && (
         <span
-          className="dk-progress ad-op__bar"
+          className="dk-progress ao-op__bar"
           role="progressbar"
           aria-label={t('updates:row.progress', { name })}
           aria-valuemin={0}

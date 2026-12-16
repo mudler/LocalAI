@@ -369,7 +369,9 @@
     "triggersDenied": "Trigger sind für dein Konto nicht verfügbar",
     "triggersDeniedBody": "Ein Administrator kann sie für dich aktivieren.",
     "triggersNoneNoAgents": "Ein Trigger führt einen Projekt-Agenten aus, und dieses Projekt hat noch keinen.",
-    "goAgents": "Zu Agenten"
+    "goAgents": "Zu Agenten",
+    "workflowsTitle": "Automatisierungen mit Schritten",
+    "workflowsLead": "Die Automatisierungen dieses Projekts. Seine Mitglieder dürfen ihre Freigaben beantworten."
   },
   "share": {
     "dialogIntro": "Alle, für die Sie das Projekt freigeben, sehen das gesamte Projekt: Dateien, Gedächtnis und Einstellungen. Wer Bearbeitungsrechte hat, kann die Dateien, das Gedächtnis und die Einstellungen ändern.",

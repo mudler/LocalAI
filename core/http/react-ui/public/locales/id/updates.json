@@ -300,7 +300,10 @@
       "releaseNamed": "Lepas penahanan {{name}}",
       "more": "Tindakan lain untuk {{name}}",
       "adopt": "Adopsi",
-      "adoptNamed": "Adopsi {{name}}"
+      "adoptNamed": "Adopsi {{name}}",
+      "retryAdopt": "Coba adopsi lagi",
+      "retryAdoptNamed": "Coba adopsi {{name}} lagi",
+      "choose": "Pilih galeri dan entri"
     },
     "dialog": {
       "title": "Perbarui {{name}}?",
@@ -376,7 +379,41 @@
       "legend": "Entri galeri",
       "gallery": "Galeri {{gallery}}",
       "after": "LocalAI mencatat entri itu dan memeriksa pembaruannya. Konfigurasi Anda tidak berubah.",
-      "failed": "Tidak dapat mengadopsi: {{message}}"
+      "failed": "Tidak dapat mengadopsi: {{message}}",
+      "introNone": "Sebutkan galeri dan entri asal model ini.",
+      "galleryLabel": "Galeri",
+      "galleryAny": "Galeri mana pun",
+      "search": "Cari entri",
+      "match": "cocok dengan model ini",
+      "loading": "Memuat entri...",
+      "none": "Tidak ada entri di galeri ini. Coba pencarian lain atau ketik galeri@entri di bawah.",
+      "pickGallery": "Pilih galeri untuk melihat entrinya, atau ketik galeri@entri di bawah.",
+      "freeLabel": "Atau ketik galeri@entri",
+      "freePlaceholder": "galeri@entri",
+      "needsInput": "Perlu pilihan Anda: {{message}}",
+      "rowFailed": "Tidak dapat diadopsi: {{message}}"
+    },
+    "bulk": {
+      "title": "Model tanpa galeri tercatat",
+      "count": "{{count}} model tidak punya asal galeri yang tercatat.",
+      "adoptAll": "Adopsi semua ({{count}})",
+      "dismissAll": "Abaikan semua",
+      "summary": "{{adopted}} diadopsi, {{input}} perlu pilihan Anda, {{failed}} gagal.",
+      "leftInput": "{{name}} perlu galeri dan entri: {{message}}",
+      "leftFailed": "{{name}} gagal: {{message}}",
+      "retry": "Coba lagi {{count}} yang tersisa",
+      "done": "Adopsi semua: {{adopted}} diadopsi, {{input}} perlu pilihan Anda, {{failed}} gagal."
+    },
+    "dismiss": {
+      "action": "Abaikan (jangan lacak)",
+      "done": "{{count}} model tidak dilacak lagi.",
+      "restored": "{{count}} model dilacak kembali.",
+      "failed": "Tidak dapat mengubah yang dilacak: {{message}}",
+      "restore": "Pulihkan",
+      "restoreNamed": "Pulihkan {{name}}",
+      "restoreAll": "Pulihkan semua",
+      "group": "Tidak dilacak: {{count}}",
+      "chip": "Tidak dilacak"
     }
   },
   "review": {

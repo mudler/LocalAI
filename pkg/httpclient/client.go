@@ -127,6 +127,7 @@ type options struct {
 	transport             http.RoundTripper
 	followRedirects       bool
 	externalOnly          bool
+	environmentProxy      bool
 	redirectHosts         map[string]bool
 }
 
@@ -258,7 +259,15 @@ func New(opts ...Option) *http.Client {
 		fn(&o)
 	}
 
+	var proxy func(*url.URL) (*url.URL, error)
+	if o.externalOnly && o.environmentProxy {
+		proxy = environmentProxyFunc()
+	}
+
 	rt := o.transport
+	if rt == nil && proxy != nil {
+		rt = newProxySplitTransport(proxy)
+	}
 	if rt == nil {
 		t := HardenedTransport()
 		if o.externalOnly {
@@ -279,8 +288,11 @@ func New(opts ...Option) *http.Client {
 	// (bearer-token RoundTripper, IP-pinned dialer) is left untouched rather
 	// than silently ignored-with-a-lie, so it must set the field itself.
 	if o.responseHeaderTimeout > 0 {
-		if t, ok := rt.(*http.Transport); ok {
+		switch t := rt.(type) {
+		case *http.Transport:
 			t.ResponseHeaderTimeout = o.responseHeaderTimeout
+		case *proxySplitTransport:
+			t.setResponseHeaderTimeout(o.responseHeaderTimeout)
 		}
 	}
 
@@ -288,8 +300,12 @@ func New(opts ...Option) *http.Client {
 	if o.followRedirects {
 		check = stripAuthOnRedirect
 		if o.externalOnly {
+			validate := validateRedirectTarget
+			if proxy != nil {
+				validate = proxyAwareRedirectCheck(proxy)
+			}
 			check = func(req *http.Request, via []*http.Request) error {
-				if err := validateRedirectTarget(req); err != nil {
+				if err := validate(req); err != nil {
 					return err
 				}
 				return stripAuthOnRedirect(req, via)

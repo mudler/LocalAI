@@ -8,6 +8,7 @@ import (
 
 	"github.com/mudler/xlog"
 
+	"github.com/mudler/LocalAI/core/services/addons/delegations"
 	"github.com/mudler/LocalAI/core/services/addons/gateway"
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
 	"github.com/mudler/LocalAI/core/services/advisorylock"
@@ -60,7 +61,7 @@ func UseConnectorOptionsForTests(f func(*studio.ConnectorOptions)) (restore func
 type connectorTransport struct{ a *Application }
 
 func (t connectorTransport) Kinds(ctx context.Context) ([]studio.ConnectorKind, error) {
-	g := t.a.addonGateway
+	g := t.a.addonDiscovery()
 	if g == nil {
 		if cfg := t.a.ApplicationConfig(); cfg != nil && !cfg.Addons.Enabled {
 			return []studio.ConnectorKind{}, nil
@@ -97,7 +98,8 @@ func (a *Application) RegisterAddonConnector() error {
 	if err := hostops.RegisterConnectorTransfer(a.addonHostOps.Broker, a.transfers()); err != nil {
 		return err
 	}
-	if a.studioConnectors == nil {
+	// A chat worker takes no messages: the frontends answer them.
+	if a.studioConnectors == nil || a.applicationConfig.Distributed.ChatWorker {
 		return nil
 	}
 	if a.ownsAddonsOnly() {
@@ -145,7 +147,9 @@ func (a *Application) StudioConnectors() *studio.Connectors { return a.studioCon
 
 // startStudioConnectors builds the connector manager and starts its loop. In a
 // cluster the polling runs on the one frontend that holds the advisory lock. A
-// dedicated add-on owner builds the manager but never starts the loop.
+// dedicated add-on owner builds the manager but never starts the loop. A chat
+// worker builds it for the turns it runs (their permissions, send_message and
+// the choice of a connection) and starts no background work.
 func (a *Application) startStudioConnectors(svc *studio.Service) {
 	if a.studioConnStore == nil {
 		return
@@ -173,8 +177,24 @@ func (a *Application) startStudioConnectors(svc *studio.Service) {
 	// A token is checked with the platform when it is saved, so a typo is
 	// refused at once instead of switching the binding off later.
 	opts := studio.ConnectorOptions{Store: a.studioConnStore, Transport: tr, Poll: contract.MaxPollSeconds, VerifyToken: studio.VerifyTokenWithMe(tr), FileCeiling: a.studioConnectorFilesCeiling,
-		OAuthDescriptor: a.addonOAuthDescriptor, Shares: connectionShares{a}}
-	if a.Distributed() != nil && a.authDB != nil {
+		OAuthDescriptor: a.addonOAuthDescriptor, Shares: connectionShares{a}, Access: a.studioAddonAccess()}
+	if store, err := a.AddonDelegationsStore(); err == nil {
+		opts.AddonActions = store
+		opts.NotificationAllowed = func(ctx context.Context, action delegations.Action) bool {
+			h := a.addonNotifications.Load()
+			return h != nil && h.NotificationAllowed(ctx, action)
+		}
+	} else {
+		xlog.Warn("Connectors: the actions of add-on messages are unavailable", "error", err)
+	}
+	if store, err := a.AddonReminderStore(); err == nil {
+		opts.Reminders = store
+	} else {
+		xlog.Warn("Connectors: the buttons of add-on reminders are unavailable", "error", err)
+	}
+	chatWorker := a.applicationConfig.Distributed.ChatWorker
+	opts.TurnsOnly = chatWorker
+	if a.Distributed() != nil && a.authDB != nil && !chatWorker {
 		opts.Lead = a.studioLeader(advisorylock.KeyChatsConnectors, "Connectors")
 	}
 	if connectorOptionsForTests != nil {
@@ -196,6 +216,15 @@ func (a *Application) startStudioConnectors(svc *studio.Service) {
 		c.AddCapabilitySwitch(studio.TriggersSwitch("triggers are turned off on this server (LOCALAI_DISABLE_TRIGGERS)"))
 	}
 	a.studioConnectorsHook.Store(c)
+	if chatWorker {
+		// A message that this process queues for the rate limit is sent by
+		// this process. The frontends poll and migrate.
+		a.studioConnectors = c
+		return
+	}
+	// Turns that a start found lost, also the ones the JSON store ended when
+	// it loaded.
+	c.RecoverWaiting(a.backgroundContext())
 	if a.applicationConfig.SkipBindingCapsMigration {
 		xlog.Info("Connectors: the grant of the usual permissions to old bindings is skipped (LOCALAI_SKIP_BINDING_CAPS_MIGRATION)")
 	} else {

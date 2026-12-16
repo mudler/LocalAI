@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/mudler/LocalAI/pkg/credentials"
 	"oras.land/oras-go/v2/registry/remote/retry"
 )
 
@@ -26,7 +27,7 @@ const maxRedirects = 10
 // the chain leaves the scheme, host and port of the first request.
 func registryHTTPClient() *http.Client {
 	return &http.Client{
-		Transport:     retry.DefaultClient.Transport,
+		Transport:     credentials.Guard(retry.DefaultClient.Transport),
 		CheckRedirect: dropAuthorizationOnCrossOriginRedirect,
 	}
 }

@@ -47,6 +47,15 @@ func DefaultRegistry() map[string]FieldMetaOverride {
 			Component:   "textarea",
 			Order:       2,
 		},
+		"load_timeout": {
+			Section:     "general",
+			Label:       "Load Timeout",
+			Description: "Distributed mode: how long the backend may load the model without progress, as a duration such as 40m. Empty derives it from the model size",
+			Component:   "input",
+			Placeholder: "40m",
+			Advanced:    true,
+			Order:       4,
+		},
 		"usage": {
 			Section:     "general",
 			Label:       "Usage",
@@ -179,7 +188,7 @@ func DefaultRegistry() map[string]FieldMetaOverride {
 		"reasoning_effort": {
 			Section:     "llm",
 			Label:       "Reasoning Effort",
-			Description: "Default reasoning effort, forwarded to the backend as the reasoning_effort chat_template_kwarg (jinja models like gpt-oss / LFM2.5 honor it). A per-request reasoning_effort overrides it. 'none' also turns thinking off.",
+			Description: "Default reasoning effort, forwarded to the backend as the reasoning_effort chat_template_kwarg (jinja models like gpt-oss / LFM2.5 honor it). A per-request reasoning_effort overrides it. 'none' (or 'off') also turns thinking off.",
 			Component:   "select",
 			Options: []FieldOption{
 				{Value: "", Label: "Unset (model default)"},
@@ -191,6 +200,14 @@ func DefaultRegistry() map[string]FieldMetaOverride {
 			},
 			Advanced: true,
 			Order:    22,
+		},
+		"reasoning_effort_map": {
+			Section:     "llm",
+			Label:       "Reasoning Effort Map",
+			Description: "Translates the effective reasoning effort into the levels the model's chat template accepts before it reaches the backend, e.g. none: off, minimal: low, medium: high. Keys match case-insensitively, unmapped levels pass through. Thinking on/off still follows the requested level.",
+			Component:   "map-editor",
+			Advanced:    true,
+			Order:       23,
 		},
 		"compression.enabled": {
 			Section:     "llm",
@@ -1001,6 +1018,13 @@ func DefaultRegistry() map[string]FieldMetaOverride {
 			Description: "Disable grammar-constrained generation for function calls",
 			Advanced:    true,
 			Order:       72,
+		},
+		"function.disable_tool_call_validation": {
+			Section:     "functions",
+			Label:       "Disable Tool Call Validation",
+			Description: "Do not check tool calls against the tools declared in the request",
+			Advanced:    true,
+			Order:       73,
 		},
 
 		// --- MCP ---

@@ -4,6 +4,8 @@
   "admin:usage.sources.ribbonAria": "Web UI: the browser interface as a source of API traffic",
   "admin:usage.sources.webUI": "Web UI: the browser interface as a source of API traffic",
   "auth:login.signInWithGitHub": "GitHub as the OAuth identity service a person signs in with; the service, not the GitHub add-on",
+  "auth:login.errors.githubOrgRequired": "GitHub as the OAuth identity service whose organization membership gates sign-in; the service, not the GitHub add-on",
+  "auth:login.errors.githubOrgCheckFailed": "GitHub as the OAuth identity service that could not confirm an organization membership at sign-in; the service, not the GitHub add-on",
   "chat:steps.verb.websearch": "the web (the internet) as a noun: the verb of a search step",
   "chats:connectorsPage.noAddonHint": "Telegram is named as an example of a platform a connector carries; content, not a provider",
   "chats:egress.presetHint.registries": "GitHub releases as a package source the registries preset allows; the service host, not the GitHub add-on",
@@ -32,5 +34,10 @@
   "addons:plugins.installed.reenableTitle": "the Sandbox add-on is where plugin code runs, and only there (plugins spec, section 13): the person must know which add-on runs it",
   "addons:plugins.installed.reenableConfirm": "the Sandbox add-on is where plugin code runs, and only there (plugins spec, section 13): the person must know which add-on runs it",
   "addons:plugins.marketplaces.sourceHelp": "GitHub as the git host that the owner/repo form of a marketplace source points at; the service, not the GitHub add-on",
-  "addons:plugins.update.codeItemsBody": "the Sandbox add-on is where plugin code runs, and only there (plugins spec, section 13): the person must know which add-on runs it"
+  "addons:plugins.update.codeItemsBody": "the Sandbox add-on is where plugin code runs, and only there (plugins spec, section 13): the person must know which add-on runs it",
+  "chat:privacy.reason.web": "the web (the internet) as a noun: the row of the built-in web search tools in the privacy panel",
+  "chat:privacy.reason.noToolsDetail": "the web (the internet) as a noun: web search is the built-in tool group, whoever serves it",
+  "agents:automations.caller.repohook.text": "GitHub as the service that calls a webhook and the signature scheme the server checks for it; the service, not the GitHub add-on",
+  "agents:automations.caller.repohook.title": "GitHub as the service that calls a webhook and the signature scheme the server checks for it; the service, not the GitHub add-on",
+  "agents:automations.setup.repoNote": "GitHub as the service that calls a webhook and the signature scheme the server checks for it; the service, not the GitHub add-on"
 }

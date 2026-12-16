@@ -5,8 +5,10 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"hash/fnv"
+	"net/http"
 	"strconv"
 	"strings"
 	"time"
@@ -218,7 +220,12 @@ func RouteModel(loader *config.ModelConfigLoader, appConfig *config.ApplicationC
 		registry = router.NewRegistry()
 	}
 	candidateLoader := func(name string) (*config.ModelConfig, error) {
-		return loader.LoadModelConfigFileByNameDefaultOptions(name, appConfig)
+		cfg, err := loader.LoadModelConfigFileByNameDefaultOptions(name, appConfig)
+		if err != nil {
+			return nil, err
+		}
+		resolved, _, err := loader.ResolveAlias(cfg)
+		return resolved, err
 	}
 	return func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c echo.Context) error {
@@ -256,6 +263,19 @@ func RouteModel(loader *config.ModelConfigLoader, appConfig *config.ApplicationC
 				return echo.NewHTTPError(500, err.Error())
 			}
 
+			// The router's choice is recorded before a chain resolves to
+			// one of its targets.
+			servedCfg, err := resolveCandidateChain(c, result)
+			if err != nil {
+				status := http.StatusServiceUnavailable
+				if errors.Is(err, errNestedChain) {
+					// Not the router's fault: a status that is not retried
+					// keeps it healthy.
+					status = http.StatusBadRequest
+				}
+				return echo.NewHTTPError(status, err.Error())
+			}
+
 			if req, ok := parsed.(schema.LocalAIRequest); ok {
 				chosen := result.ChosenModel
 				req.ModelName(&chosen)
@@ -263,18 +283,22 @@ func RouteModel(loader *config.ModelConfigLoader, appConfig *config.ApplicationC
 
 			// Materialize the original payload only after choosing the served model.
 			if req, ok := parsed.(*schema.OpenAIRequest); ok {
-				if err := mergeOpenAIRequestAndModelConfig(result.ChosenConfig, req); err != nil {
+				if err := mergeOpenAIRequestAndModelConfig(servedCfg, req); err != nil {
 					return err
 				}
 			}
-			c.Set(CONTEXT_LOCALS_KEY_MODEL_CONFIG, result.ChosenConfig)
+			c.Set(CONTEXT_LOCALS_KEY_MODEL_CONFIG, servedCfg)
 			// Preserve an upstream requested model (e.g. an alias that points
 			// at this router model) so accounting keeps the name the client
 			// actually sent. Served always reflects the final candidate.
 			if c.Get(ContextKeyRequestedModel) == nil {
 				c.Set(ContextKeyRequestedModel, result.RouterModel)
 			}
-			c.Set(ContextKeyServedModel, result.ChosenModel)
+			served := result.ChosenModel
+			if result.ChosenConfig.IsFailover() {
+				served = servedCfg.Name
+			}
+			c.Set(ContextKeyServedModel, served)
 
 			if store != nil {
 				recordHTTPDecision(c, store, result, fallbackUser, source)
@@ -282,6 +306,44 @@ func RouteModel(loader *config.ModelConfigLoader, appConfig *config.ApplicationC
 			return next(c)
 		}
 	}
+}
+
+// errNestedChain is a router that picks a chain while it is itself a target of
+// a chain. One request cannot carry the retries of both.
+var errNestedChain = errors.New("nested failover chain")
+
+// resolveCandidateChain returns the config that serves the router's choice:
+// the choice itself, or for a failover chain the target of this attempt.
+func resolveCandidateChain(c echo.Context, result *router.ResolveResult) (*config.ModelConfig, error) {
+	chain := result.ChosenConfig
+	if !chain.IsFailover() {
+		// The resolver is set only when the requested model is the router.
+		// The attempt and the recorded body are then from a chain candidate
+		// that was picked before. Without it they belong to a chain that
+		// routed here, and it needs them to try its next target.
+		if _, ok := c.Get(contextKeyFailoverResolver).(failoverResolver); ok {
+			c.Set(ContextKeyFailoverAttempt, nil)
+			stopFailoverRecording(c)
+		}
+		return chain, nil
+	}
+	resolve, ok := c.Get(contextKeyFailoverResolver).(failoverResolver)
+	if !ok {
+		return nil, fmt.Errorf("%w: router candidate %q is a failover chain and the router is a target of a chain (chains do not nest)", errNestedChain, chain.Name)
+	}
+	requested := c.Get(ContextKeyRequestedModel)
+	cfg, err := resolve(c, result.RouterModel, chain)
+	if err != nil {
+		return nil, err
+	}
+	c.Set(ContextKeyRequestedModel, requested)
+	if cfg.HasRouter() {
+		return nil, fmt.Errorf("router candidate %q: target %q is itself a router (depth-1 invariant)", chain.Name, cfg.Name)
+	}
+	if cfg.Model == "" {
+		cfg.Model = cfg.Name
+	}
+	return cfg, nil
 }
 
 // recordHTTPDecision writes the resolved decision to the store with

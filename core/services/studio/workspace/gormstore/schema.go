@@ -3,6 +3,8 @@ package gormstore
 import (
 	"context"
 	"fmt"
+
+	"github.com/google/uuid"
 )
 
 const schemaVersion = 1
@@ -62,6 +64,20 @@ func ddl(d dialect) []string {
 		`CREATE INDEX IF NOT EXISTS studio_ws_journal_old_path ON studio_ws_journal (old_path)`,
 		`CREATE INDEX IF NOT EXISTS studio_ws_journal_new_path ON studio_ws_journal (new_path)`,
 		`CREATE INDEX IF NOT EXISTS studio_ws_journal_new_parent ON studio_ws_journal (new_parent, new_name)`,
+		// One row per root and enclosing scope common to both its current
+		// and deletion-time locations. Journal removal by *any* purger
+		// removes membership in the same transaction.
+		`CREATE TABLE IF NOT EXISTS studio_ws_trash (
+          scope_id BIGINT NOT NULL, rev BIGINT NOT NULL, node_id BIGINT NOT NULL,
+          journal_id BIGINT NOT NULL REFERENCES studio_ws_journal(id) ON DELETE CASCADE,
+          path TEXT NOT NULL, unmoved INTEGER NOT NULL,
+          PRIMARY KEY(scope_id,rev,node_id))`,
+		`CREATE INDEX IF NOT EXISTS studio_ws_trash_node ON studio_ws_trash(node_id)`,
+		`CREATE INDEX IF NOT EXISTS studio_ws_trash_journal ON studio_ws_trash(journal_id)`,
+		`INSERT INTO studio_ws_meta(key,value) VALUES ('trash_rev','0') ON CONFLICT(key) DO NOTHING`,
+		// For every node that a purged one was ever under, and for the purged
+		// ones, the revision of the last such purge. See Workspace.PurgedRev.
+		`CREATE TABLE IF NOT EXISTS studio_ws_purged (node_id BIGINT PRIMARY KEY, rev BIGINT NOT NULL)`,
 		`CREATE TABLE IF NOT EXISTS studio_ws_grants (
 			principal TEXT NOT NULL,
 			node_id   BIGINT NOT NULL REFERENCES studio_ws_nodes(id),
@@ -92,14 +108,42 @@ func migrate(ctx context.Context, c *conn) error {
 			return fmt.Errorf("workspace: create tables: %w", err)
 		}
 	}
+	// Even an older SQLite frontend may purge with foreign_keys off. Attach
+	// cleanup to the authoritative deletion, not a particular version of Purge.
+	if c.d.name == "sqlite" {
+		if _, err := t.ExecContext(ctx, `CREATE TRIGGER IF NOT EXISTS studio_ws_trash_forget AFTER DELETE ON studio_ws_journal WHEN OLD.op='delete' BEGIN DELETE FROM studio_ws_trash WHERE journal_id=OLD.id; END`); err != nil {
+			return err
+		}
+	}
 	// The root has the fixed id 1, so it is inserted with that id.
 	if _, err := t.ExecContext(ctx, `INSERT INTO studio_ws_nodes (id, parent_id, name, name_fold, kind, version, rev)
 		VALUES (1, NULL, '', '', 'dir', 1, 0) ON CONFLICT (id) DO NOTHING`); err != nil {
 		return err
 	}
-	if _, err := t.ExecContext(ctx, `INSERT INTO studio_ws_meta (key, value) VALUES ('rev', '0') ON CONFLICT (key) DO NOTHING`); err != nil {
+	res, err := t.ExecContext(ctx, `INSERT INTO studio_ws_meta (key, value) VALUES ('rev', '0') ON CONFLICT (key) DO NOTHING`)
+	if err != nil {
 		return err
 	}
+	// A process creating the revision row is creating a new workspace. Even
+	// a legacy workspace at revision zero needs operator confirmation; catching
+	// up is not proof that all old writers have been drained.
+	created, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	// The identity of this workspace: revisions and node ids of one made again
+	// in the same place start over. Views carry it.
+	if _, err = t.ExecContext(ctx, `INSERT INTO studio_ws_meta(key,value) VALUES ('store_id',?) ON CONFLICT(key) DO NOTHING`, uuid.NewString()); err != nil {
+		return err
+	}
+	enabled := "0"
+	if created == 1 {
+		enabled = "1"
+	}
+	if _, err = t.ExecContext(ctx, `INSERT INTO studio_ws_meta(key,value) VALUES ('trash_enabled',?) ON CONFLICT(key) DO NOTHING`, enabled); err != nil {
+		return err
+	}
+
 	if _, err := t.ExecContext(ctx, `INSERT INTO studio_ws_meta (key, value) VALUES ('schema', ?) ON CONFLICT (key) DO NOTHING`, fmt.Sprint(schemaVersion)); err != nil {
 		return err
 	}

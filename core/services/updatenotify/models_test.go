@@ -34,6 +34,25 @@ var _ = Describe("the model notifications", func() {
 		Expect(list(f, "admin")).To(BeEmpty())
 	})
 
+	It("tells each eviction for memory to every administrator", func() {
+		f := newFrontend(memStore(), nil, "admin", "other-admin")
+		Expect(f.em.ModelsEvicted(ctx, "gpu-a", "big", []string{"old", "older"})).To(Succeed())
+		Expect(f.em.ModelsEvicted(ctx, "gpu-a", "big", []string{"recent"})).To(Succeed())
+		for _, admin := range []string{"admin", "other-admin"} {
+			got := list(f, admin)
+			Expect(got).To(HaveLen(2), "an eviction is an event: each one is its own item")
+			titles := []string{got[0].Title, got[1].Title}
+			Expect(titles).To(ContainElement("Unloaded old, older on gpu-a to load big"))
+			Expect(got[0].Code).To(Equal(CodeModelsEvicted))
+			Expect(got[0].Link).To(Equal(LinkNodes))
+			Expect(got[0].Params).To(HaveKeyWithValue("node", "gpu-a"))
+			Expect(got[0].Params).To(HaveKeyWithValue("model", "big"))
+		}
+
+		Expect(f.em.ModelsEvicted(ctx, "gpu-a", "big", nil)).To(Succeed())
+		Expect(list(f, "admin")).To(HaveLen(2), "nothing evicted, nothing told")
+	})
+
 	It("tells an upgrade result once per operation", func() {
 		f := newFrontend(memStore(), nil, "admin")
 		done := ModelUpgrade{OpID: "op-1", Name: "tiny", From: "sha256:a", To: "sha256:b"}

@@ -225,7 +225,7 @@ func TestMigrateBindingCapsLogsWithoutSecrets(t *testing.T) {
 	var buf lockedBuffer
 	log := newTextLogger(&buf)
 	st, _ := connectors.NewJSON("")
-	putBinding(t, st, connectors.Binding{ID: "b1", Kind: "chat", AddonID: "a-chat", Token: []byte("sealed-secret-token"), Allow: []string{"123"}})
+	putBinding(t, st, connectors.Binding{ID: "b1", Kind: "chat", AddonID: "a-chat", Token: []byte("sealed-secret-token"), Allow: []string{"sealed-allow-entry"}})
 	if _, err := studio.MigrateBindingCaps(context.Background(), st, migrationKinds(), time.Now(), log); err != nil {
 		t.Fatal(err)
 	}
@@ -235,7 +235,7 @@ func TestMigrateBindingCapsLogsWithoutSecrets(t *testing.T) {
 			t.Fatalf("log lacks %q:\n%s", want, out)
 		}
 	}
-	for _, bad := range []string{"sealed-secret-token", "123", "profile.write"} {
+	for _, bad := range []string{"sealed-secret-token", "sealed-allow-entry", "profile.write"} {
 		if hasText(out, bad) {
 			t.Fatalf("log has %q:\n%s", bad, out)
 		}

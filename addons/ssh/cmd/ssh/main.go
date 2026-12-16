@@ -15,6 +15,7 @@ import (
 	"github.com/mudler/LocalAI/addons/ssh/internal/platform"
 	"github.com/mudler/LocalAI/addons/ssh/internal/tools"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
+	"github.com/mudler/LocalAI/pkg/addons/sdk/hostclient"
 	"github.com/mudler/LocalAI/pkg/addons/sdk/protocol"
 )
 
@@ -29,6 +30,6 @@ func (r runtime) Connector(ctx context.Context, req contract.ConnectorRequest) (
 
 func main() {
 	os.Exit(protocol.Run(os.Args, func(st protocol.Startup) contract.Runtime {
-		return runtime{Runtime: tools.New().WithDataDir(st.DataDir).WithOutputLimits(min(16<<20, st.Limits.ArtifactBytes), min(64<<20, st.Limits.ArtifactQuotaBytes))}
+		return runtime{Runtime: tools.New().WithHostOps(hostclient.New(st)).WithDataDir(st.DataDir).WithOutputLimits(min(16<<20, st.Limits.ArtifactBytes), min(64<<20, st.Limits.ArtifactQuotaBytes))}
 	}))
 }

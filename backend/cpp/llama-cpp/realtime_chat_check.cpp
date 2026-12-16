@@ -145,7 +145,12 @@ int main(int argc, char ** argv) {
             common_params_sampling sampling;
             session.apply_sampling(sampling);
             check(!sampling.grammar.grammar.empty(), "the template gives a grammar for the tools");
-            check(!sampling.preserved_tokens.empty() || !sampling.grammar_triggers.empty(), "the template names the tokens of a call");
+            // The Qwen3-Coder tool handler of llama.cpp, which LFM3 uses, sets grammar_lazy to false and builds a
+            // grammar that scans for the call itself (common/parsers/qwen3-coder.cpp): plain text and text followed
+            // by a call stay valid, so there are no sampler triggers. Other handlers give a lazy grammar with
+            // triggers. Both name the call block, and a lazy grammar needs a trigger.
+            check(sampling.grammar.grammar.find("<tool_call>") != std::string::npos, "the grammar names the tokens of a call");
+            check(!sampling.grammar_lazy || !sampling.grammar_triggers.empty(), "a lazy grammar has a trigger");
         }
 
         const std::string call = "<tool_call>\n<function=get_time>\n<parameter=tz>\nUTC\n</parameter>\n</function>\n</tool_call>";

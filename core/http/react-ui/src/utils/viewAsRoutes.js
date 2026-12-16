@@ -19,15 +19,21 @@ export const USER_ID_PARAM = 'user_id'
 //   nav    ids of primaryDestinations that get the marker
 //
 // Projects: every /api/chats/projects route except the shared ones
-// (/api/chats/projects/shared...), which belong to the caller. Collections
-// are not here: their list and create routes read the caller only, so the
-// Knowledge page cannot follow, whatever its per-collection routes do.
+// (/api/chats/projects/shared...), which belong to the caller.
+// Collections: every /api/collections route (and the old /api/agents/collections
+// path) except /:name/share, which reads the caller only.
 export const FOLLOWING = Object.freeze([
   Object.freeze({
     id: 'projects',
     api: Object.freeze([/^\/api\/chats\/projects(?:\/(?!shared(?:\/|$))[^/]+(?:\/.*)?)?\/?$/]),
     pages: Object.freeze([/^\/app\/projects(?:\/(?!shared(?:\/|$))[^/]+)?\/?$/]),
     nav: Object.freeze(['projects']),
+  }),
+  Object.freeze({
+    id: 'collections',
+    api: Object.freeze([/^\/api(?:\/agents)?\/collections(?:\/[^/]+(?:\/(?!share\/?$).*)?)?\/?$/]),
+    pages: Object.freeze([/^\/app\/collections(?:\/[^/]+)?\/?$/]),
+    nav: Object.freeze(['memory']),
   }),
 ])
 

@@ -14,6 +14,8 @@
 //            out_of_range (e.g. bare SHA digest "5907e98526..." or "1e400")
 //            must not throw and must stay plain text.
 //   multimodal - last user message text + media -> typed-part array, media kept.
+//   reasoning_effort - merged as the top-level OpenAI field, not a template kwarg,
+//            so upstream maps none/off to thinking off and checks other levels.
 
 #include <cassert>
 #include <iostream>
@@ -26,6 +28,7 @@ using llama_grpc::normalize_message_content;
 using llama_grpc::normalize_template_message;
 using llama_grpc::build_reconstructed_message;
 using llama_grpc::ReconstructedMessageInput;
+using llama_grpc::merge_chat_template_kwargs;
 
 static int failures = 0;
 
@@ -259,10 +262,57 @@ static void test_reconstruction() {
     }
 }
 
+// ---- merge_chat_template_kwargs -----------------------------------------
+
+static void test_chat_template_kwargs() {
+    using json = ordered_json;
+    {
+        json body = json::object();
+        merge_chat_template_kwargs(body, json{{"enable_thinking", false}, {"reasoning_effort", "none"}});
+        check(body["reasoning_effort"] == "none", "effort_top_level");
+        check(!body["chat_template_kwargs"].contains("reasoning_effort"), "effort_not_a_kwarg");
+        check(body["chat_template_kwargs"]["enable_thinking"] == false, "other_keys_stay_kwargs");
+    }
+    {
+        // any level is passed through unchanged: the template's own vocabulary is upstream's to check
+        for (const char* level : {"off", "low", "medium", "xhigh", "max", "no_think"}) {
+            json body = json::object();
+            merge_chat_template_kwargs(body, json{{"reasoning_effort", level}});
+            check(body["reasoning_effort"] == level, std::string("level_passthrough_") + level);
+            check(!body.contains("chat_template_kwargs"), std::string("no_empty_kwargs_") + level);
+        }
+    }
+    {
+        json body = {{"reasoning_effort", "high"}};
+        merge_chat_template_kwargs(body, json{{"reasoning_effort", "none"}});
+        check(body["reasoning_effort"] == "high", "body_effort_kept");
+    }
+    {
+        json body = {{"chat_template_kwargs", {{"preserve_thinking", true}}}};
+        merge_chat_template_kwargs(body, json{{"enable_thinking", true}});
+        check(body["chat_template_kwargs"]["preserve_thinking"] == true &&
+              body["chat_template_kwargs"]["enable_thinking"] == true, "merges_into_existing_kwargs");
+    }
+    {
+        // a non-string reasoning_effort is not an OpenAI level: left to the template as before
+        json body = json::object();
+        merge_chat_template_kwargs(body, json{{"reasoning_effort", 2}});
+        check(!body.contains("reasoning_effort") && body["chat_template_kwargs"]["reasoning_effort"] == 2,
+              "non_string_effort_stays_kwarg");
+    }
+    {
+        json body = json::object();
+        merge_chat_template_kwargs(body, json::array());
+        merge_chat_template_kwargs(body, json());
+        check(body.empty(), "non_object_ignored");
+    }
+}
+
 int main() {
     test_normalize();
     test_template_sanitizer();
     test_reconstruction();
+    test_chat_template_kwargs();
 
     if (failures == 0) {
         std::cout << "OK: all message_content tests passed\n";

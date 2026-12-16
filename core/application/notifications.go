@@ -7,6 +7,7 @@ import (
 	"github.com/mudler/xlog"
 
 	"github.com/mudler/LocalAI/core/services/galleryop"
+	"github.com/mudler/LocalAI/core/services/nodes"
 	"github.com/mudler/LocalAI/core/services/notify"
 )
 
@@ -98,6 +99,22 @@ func (a *Application) announceOperations() {
 	a.galleryService.SetOnOpFinished(func(r galleryop.OpResult) {
 		if err := em.Operation(context.Background(), r); err != nil {
 			xlog.Warn("Could not write the notification of an operation", "operation", r.ID, "error", err)
+		}
+	})
+}
+
+// announceMemoryEvictions tells the administrators when the scheduler unloads
+// idle models on a worker node to make room for another model. The router
+// calls the hook on the frontend that ran the eviction, so each one is
+// written once.
+func (a *Application) announceMemoryEvictions() {
+	if a.distributed == nil || a.distributed.Router == nil {
+		return
+	}
+	em := a.updateEmitter()
+	a.distributed.Router.SetMemoryEvictionHook(func(ev nodes.MemoryEvictionEvent) {
+		if err := em.ModelsEvicted(context.Background(), ev.Node, ev.Model, ev.Evicted); err != nil {
+			xlog.Warn("Could not write the notification of an eviction", "node", ev.Node, "model", ev.Model, "error", err)
 		}
 	})
 }

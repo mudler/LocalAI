@@ -55,6 +55,9 @@ func addonOut(c echo.Context, a studiosvc.AddonInfo) schema.ChatsAddon {
 	if a.Resources != nil {
 		noun, plural, lang := resourceNouns(c, *a.Resources)
 		row.Resources = &schema.ChatsAddonResources{Noun: noun, NounPlural: plural, Language: lang}
+		if a.Resources.DefaultAll {
+			row.Resources.AgentDefault = contract.AgentDefaultAll
+		}
 	}
 	row.ConnectionState = enabledConnectionState(a)
 	return row

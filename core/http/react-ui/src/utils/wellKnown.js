@@ -331,24 +331,38 @@ export function move(list, from, to) {
   return next
 }
 
-export const WIDGET_TYPES = ['list', 'metric', 'chats', 'page']
+export const WIDGET_TYPES = ['list', 'metric', 'chats', 'page', 'addon']
+
+// Which entries of home.json Home lists. A page or add-on widget may leave its
+// title out: the tile shows the one of the page or of the add-on's widget.
+const listed = (w) => w && WIDGET_TYPES.includes(w.type) && (typeof w.title === 'string' || w.type === 'page' || w.type === 'addon')
+
+// listedIds gives each listed entry a usable id, unique in the list.
+function listedIds(list) {
+  const seen = new Set()
+  return list.filter(listed).map((w, i) => {
+    let id = typeof w.id === 'string' && w.id ? w.id : `w${i}`
+    while (seen.has(id)) id += '-x'
+    seen.add(id)
+    return [id, w]
+  })
+}
+
+// withoutWidget is the widgets of home.json without the one Home lists as
+// `id`. Every other entry stays exactly as it was in the file.
+export function withoutWidget(doc, id) {
+  const list = Array.isArray(doc?.data?.widgets) ? doc.data.widgets : []
+  const gone = listedIds(list).find(([listedId]) => listedId === id)?.[1]
+  return list.filter(w => w !== gone)
+}
 
 // widgetList reads home.json: the widgets in order, each with a usable id.
 export function widgetList(doc) {
   const list = doc?.data?.widgets
   if (!Array.isArray(list)) return []
-  const seen = new Set()
-  return list
-    // A page widget may leave its title out: the tile shows the page's.
-    .filter(w => w && WIDGET_TYPES.includes(w.type) && (typeof w.title === 'string' || w.type === 'page'))
-    .map((w, i) => {
-      let id = typeof w.id === 'string' && w.id ? w.id : `w${i}`
-      while (seen.has(id)) id += '-x'
-      seen.add(id)
-      // The other keys stay (for example trigger, or a key the assistant
-      // added), so a save from the layout editor does not drop them.
-      return { ...w, id, type: w.type, title: typeof w.title === 'string' ? w.title : '', source: typeof w.source === 'string' ? w.source : '' }
-    })
+  // The other keys stay (for example trigger, or a key the assistant added),
+  // so a save from the layout editor does not drop them.
+  return listedIds(list).map(([id, w]) => ({ ...w, id, type: w.type, title: typeof w.title === 'string' ? w.title : '', source: typeof w.source === 'string' ? w.source : '' }))
 }
 
 // widgetId makes an id for a new widget from its title, unique in the list.
@@ -377,6 +391,20 @@ export function cleanWidgets(rows) {
       if (title) w.title = title
       else delete w.title
       if (!(Number.isInteger(r.folder) && r.folder > 0)) delete w.folder
+      if (!isSize(w.size)) delete w.size
+      out.push(w)
+      continue
+    }
+    if (r.type === 'addon') {
+      // An add-on widget names its add-on and widget; its title is optional.
+      if (!/^[a-z][a-z0-9-]{0,63}$/.test(r.addon || '') || !/^[a-z0-9][a-z0-9-]{0,39}$/.test(r.widget || '')) continue
+      const id = /^[a-z0-9][a-z0-9-]{0,39}$/.test(r.id || '') && !ids.includes(r.id) ? r.id : widgetId(title || r.widget, ids)
+      ids.push(id)
+      const w = { ...r, id }
+      delete w.source
+      delete w.trigger
+      if (title) w.title = title
+      else delete w.title
       if (!isSize(w.size)) delete w.size
       out.push(w)
       continue

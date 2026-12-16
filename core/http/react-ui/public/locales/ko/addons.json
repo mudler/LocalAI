@@ -1,4 +1,38 @@
 {
+  "publisher": {
+    "refusals": {
+      "publisher_unavailable": "게시자를 검증할 수 없습니다.",
+      "publisher_repository_scope": "이 게시자의 목록에 없는 저장소입니다.",
+      "publisher_source_pin": "서명이 출처의 서명자 정책과 일치하지 않습니다.",
+      "publisher_missing_transparency": "투명성 증거가 없습니다.",
+      "publisher_repository_binding": "서명으로 이 파일의 OCI 저장소를 확인할 수 없습니다.",
+      "publisher_unrecognized": "인식할 수 없는 게시자입니다.",
+      "publisher_signer_mismatch": "서명이 게시자의 발급자 또는 신원과 일치하지 않습니다.",
+      "publisher_digest_mismatch": "서명된 대상이 이 파일의 저장소 및 다이제스트와 일치하지 않습니다.",
+      "publisher_invalid_evidence": "서명 또는 검증 증거가 유효하지 않습니다."
+    },
+    "title": "신뢰할 수 있는 게시자",
+    "open": "신뢰할 수 있는 게시자 추가",
+    "label": "표시 이름",
+    "root": "Sigstore 공개 신뢰 루트 파일",
+    "fingerprint": "SHA-256 지문",
+    "issuer": "정확한 OIDC 발급자",
+    "identity": "인증서 서명자의 정확한 신원",
+    "repositories": "정확한 OCI 저장소(줄마다 하나씩)",
+    "independent": "파일과 함께 제공된 지문 대신 별도로 인증된 채널을 통해 게시자에게 지문을 받으세요.",
+    "expected": "예상 지문",
+    "mismatch": "지문이 일치하지 않습니다. 게시자에게 확인하세요.",
+    "review": "게시자 검토",
+    "add": "게시자 추가",
+    "success": "이 저장소에 대한 게시자를 추가했습니다.",
+    "remove": "게시자 제거",
+    "withdraw": "이 저장소에서는 앞으로 이 게시자를 신뢰하지 않습니다. 설치된 애드온은 그대로 유지됩니다.",
+    "previewFailed": "게시자를 검토할 수 없습니다. 루트 파일과 저장소를 확인하세요.",
+    "saveFailed": "게시자를 저장할 수 없습니다.",
+    "listFailed": "신뢰할 수 있는 게시자를 불러올 수 없습니다.",
+    "removeFailed": "게시자를 제거할 수 없습니다.",
+    "stale": "게시자 정책이 변경되었습니다. 다시 검토하세요."
+  },
   "actions": {
     "blocked": "이 애드온에 대한 이전 작업이 아직 확인되지 않았습니다. 먼저 상태를 확인하거나 무시하세요.",
     "checkStatus": "상태 확인",
@@ -107,7 +141,8 @@
       "chat": "채팅 앱",
       "tools": "도구",
       "models": "모델"
-    }
+    },
+    "adds": "추가하는 것"
   },
   "catalog": {
     "allLibraries": "모든 라이브러리",
@@ -158,7 +193,10 @@
     "unavailable": "지금은 애드온을 사용할 수 없습니다. 잠시 후 다시 시도하세요.",
     "unknownOutcome": "결과를 확인할 수 없습니다. 다시 시도하기 전에 상태를 확인하세요.",
     "busy": "애드온 서버가 바빠서 제때 응답하지 못했습니다. 잠시 후 다시 시도하세요.",
-    "needsNewerHost": "이 애드온에는 더 새로운 LocalAI가 필요합니다. LocalAI를 업데이트한 뒤 다시 시도하세요. 아무것도 설치되지 않았습니다."
+    "needsNewerHost": "이 애드온에는 더 새로운 LocalAI가 필요합니다. LocalAI를 업데이트한 뒤 다시 시도하세요. 아무것도 설치되지 않았습니다.",
+    "requiredByDeployment": "이 서버에는 이 애드온이 필수입니다. 변경된 내용은 없습니다.",
+    "identityChanged": "이 파일은 이 서버에 설치되었거나 데이터가 있는 애드온과 다른 라이브러리, 채널 또는 서명자의 것입니다. 먼저 애드온을 제거하고 데이터를 삭제하세요.",
+    "incompatibleData": "이 버전은 이 서버에 있는 애드온 데이터를 읽을 수 없습니다."
   },
   "installed": {
     "disabled": "꺼짐",
@@ -179,7 +217,7 @@
       "name": "256자 이하의 이름을 입력하세요.",
       "reference": "참조 이름처럼 보이지 않습니다. 비밀 값이 아니라 구성된 자격 증명의 이름을 사용하세요.",
       "required": "서명을 요구할 때는 필수입니다.",
-      "url": "http 또는 https 주소를 입력하세요.",
+      "url": "http, https 또는 oci:// 주소를 입력하세요.",
       "urlCredentials": "주소에 사용자 이름이나 비밀번호를 넣을 수 없습니다.",
       "urlQuery": "주소에 쿼리 문자열이나 프래그먼트를 넣을 수 없습니다.",
       "either": "Use the exact identity or the pattern, not both.",
@@ -205,7 +243,7 @@
     "hints": {
       "id": "소문자, 숫자, 하이픈. 나중에 변경할 수 없습니다.",
       "reference": "관리자가 이 서버에 구성한 자격 증명의 이름입니다. 여기에 토큰이나 비밀번호를 붙여 넣지 마세요.",
-      "url": "자격 증명과 쿼리 문자열이 없는 https 주소.",
+      "url": "자격 증명과 쿼리 문자열이 없는 https 또는 oci:// 주소.",
       "identityRegex": "An anchored pattern, from ^ to $, used instead of the exact identity. Backend libraries use it so builds from master and from tags both verify.",
       "sourceRepository": "The https address of the repository the signature must be made for, such as https://github.com/owner/repo. LocalAI compares it exactly with the signing certificate.",
       "format": "A library index uses the shared library entry shape. A gallery index is a model or backend gallery, as the gallery flags name it.",
@@ -299,7 +337,18 @@
   "page": {
     "back": "애드온으로 돌아가기",
     "body": "이 빌드는 아직 애드온 페이지를 열 수 없습니다. 애드온은 계속 실행됩니다.",
-    "title": "이 페이지는 아직 사용할 수 없습니다"
+    "title": "이 페이지는 아직 사용할 수 없습니다",
+    "about": "정보",
+    "adminOnly": "관리자만 이 탭을 볼 수 있습니다.",
+    "crumbs": "탐색 경로",
+    "removed": "애드온이 제거되었습니다.",
+    "tab": {
+      "overview": "개요",
+      "setup": "내 설정",
+      "permissions": "허용된 작업",
+      "settings": "설정",
+      "updates": "업데이트 및 데이터"
+    }
   },
   "shell": {
     "loading": "{{title}} 불러오는 중",
@@ -379,7 +428,7 @@
     "updateTo": "업데이트 {{version}}",
     "needsSetup": "설정 필요"
   },
-  "supporting": "LocalAI에 새 페이지와 채팅 도구를 더하려고 설치하는 소프트웨어입니다. 각각 따로 실행되며 명시한 것만 요청합니다.",
+  "supporting": "LocalAI에 새 페이지와 채팅 도구를 더하는 소프트웨어입니다.",
   "tabs": {
     "apps": "설치됨",
     "browse": "애드온 찾기",
@@ -397,6 +446,7 @@
     "issuer": "서명 발급자",
     "library": "라이브러리",
     "mode": {
+      "publisher": "이 저장소의 게시자 정책으로 서명 및 다이제스트 확인됨",
       "digest": "다이제스트 확인됨",
       "signed": "서명됨, 다이제스트 확인됨"
     },
@@ -423,6 +473,16 @@
     "unknown": "결과를 아직 알 수 없습니다. 적용되었을 수 있습니다. 다시 요청하기 전에 상태를 확인하세요.",
     "refresh": "상태 확인"
   },
+  "artifactViewer": {
+    "private": "나만 볼 수 있음",
+    "play": "재생",
+    "progress": "불러오는 중, {{percent}}%",
+    "truncated": "처음 1 MiB만 표시됩니다.",
+    "broken": "이 파일은 여기에서 표시할 수 없습니다.",
+    "left": "이 페이지가 다른 페이지를 열려고 해서 닫았습니다.",
+    "frameTitle": "{{name}} 미리보기",
+    "retry": "다시 시도"
+  },
   "artifact": {
     "title": "파일 준비됨",
     "loading": "파일을 불러오는 중",
@@ -436,6 +496,8 @@
     "failed": "파일을 완성하지 못했습니다. 내려받을 수 없습니다. 다시 내보내세요.",
     "expired": "이 파일은 만료되어 삭제되었습니다. 원본 데이터는 변경되지 않았습니다. 다시 내보내세요.",
     "download": "다운로드",
+    "sealed": "이 파일은 다운로드하거나 미리 볼 수 없습니다.",
+    "openPreview": "미리보기 열기",
     "states": {
       "loading": "불러오는 중",
       "withdrawn": "사용 불가",
@@ -449,6 +511,83 @@
     },
     "downloadDenied": "이 파일은 더 이상 다운로드할 수 없습니다. 원본에 대한 접근 권한이 바뀌었거나 파일이 만료되었습니다.",
     "downloadFailed": "다운로드가 완료되지 않았습니다. 다시 시도하세요."
+  },
+  "portable": {
+    "title": "이동식 백업",
+    "entry": "모든 애드온 백업 / 복원",
+    "manyTitle": "모든 애드온 백업 또는 복원",
+    "manyDesc": "애드온과 데이터를 암호화된 파일 하나로 다른 인스턴스에 옮깁니다. 포함할 애드온을 고르세요.",
+    "oneDesc": "{{name}}의 데이터를 암호화된 파일 하나로 다른 인스턴스에 옮깁니다. 여기서는 이 애드온만 내보내거나 복원합니다.",
+    "export": "아카이브 내보내기",
+    "import": "아카이브 가져오기",
+    "scope": "영구 파일, 설정, 관련 레코드를 내보냅니다. 파일을 만드는 동안 선택한 애드온이 잠시 멈춥니다.",
+    "stepAddon": "애드온",
+    "stepAddons": "애드온 선택",
+    "stepPassphrase": "암호문으로 보호",
+    "stepUnlock": "암호문으로 잠금 해제",
+    "stepFile": "아카이브 파일",
+    "stepReview": "복원 전에 검토",
+    "loading": "설치된 애드온을 읽는 중...",
+    "loadFailed": "애드온을 읽을 수 없습니다.",
+    "retry": "다시 시도",
+    "none": "설치된 애드온이 없습니다.",
+    "selectAll": "모두 선택",
+    "selected": "{{total}}개 중 {{count}}개 선택됨",
+    "maxAddons": "파일 하나에는 애드온 {{max}}개까지 담깁니다. 더 적게 선택하고 나머지는 다시 내보내세요.",
+    "requires": "필요",
+    "omitted": "제외됨",
+    "depsMissing": "선택되지 않은 {{ids}}이(가) 필요합니다. 대상에 설치하거나 함께 선택하세요.",
+    "depsHintOne": "의존성은 이 파일에 없습니다. 대상에 있는지 확인하세요.",
+    "password": "암호문",
+    "passwordHint": "12자 이상을 사용하세요. 파일과 따로 보관하세요. 복구할 수 없습니다.",
+    "passwordOpenHint": "아카이브를 내보낼 때 쓴 암호문입니다.",
+    "show": "표시",
+    "hide": "숨기기",
+    "strength": {
+      "short": "12자 중 {{count}}자",
+      "ok": "충분한 길이",
+      "good": "좋음",
+      "strong": "강함"
+    },
+    "download": "아카이브 다운로드",
+    "exporting": "아카이브를 만드는 중입니다. 선택한 애드온이 잠시 멈춥니다.",
+    "exported": "아카이브를 다운로드했습니다.",
+    "keepApart": "암호문은 파일과 따로 보관하세요. 둘을 모두 가진 사람은 안의 자격 증명을 읽을 수 있습니다.",
+    "file": "아카이브 파일",
+    "limit": "최대 크기는 64 MiB입니다.",
+    "dropTitle": "아카이브를 여기에 놓거나 파일을 선택하세요",
+    "dropChange": "다른 파일 선택",
+    "preview": "복원 미리보기",
+    "previewing": "아카이브를 읽는 중...",
+    "contents": "이 아카이브의 애드온",
+    "scopeTitle": "이 아카이브는 여기서 복원할 수 없습니다",
+    "scopeOther": "{{others}}도 들어 있습니다. 소유자는 아카이브의 모든 애드온을 복원하므로 이 페이지에서는 그것들도 교체됩니다. 애드온 페이지의 모든 애드온 백업 / 복원을 사용하세요.",
+    "scopeAbsent": "이 애드온이 들어 있지 않습니다. {{others}}이(가) 들어 있습니다.",
+    "mapTitle": "계정과 에이전트 매핑",
+    "mapHint": "ID가 같더라도 모든 원본 ID에 대상을 지정하세요. 계정이 없는 설치에서는 local-owner를 사용하세요.",
+    "userKind": "계정",
+    "agentKind": "에이전트",
+    "destination": "대상 ID",
+    "users": "대상 사용자 ID, 원본:",
+    "agents": "대상 에이전트 ID, 원본:",
+    "agentImport": "에이전트 가져오기",
+    "agentImportHint": "없는 에이전트를 먼저 가져온 뒤 다시 미리보기하세요.",
+    "pausedAfter": "이 커넥터는 인계할 때까지 복원 후에도 일시 중지 상태로 남습니다:",
+    "conflictTitle": "기존 데이터가 교체됩니다",
+    "conflictBody": "이 애드온은 이 인스턴스에 이미 데이터가 있습니다. 이전 데이터는 각 복구 폴더에 보관됩니다.",
+    "replace": "기존 데이터 교체",
+    "restore": "아카이브 복원",
+    "restoring": "복원 중입니다. 이 페이지를 닫지 마세요.",
+    "restored": "복원이 끝났습니다.",
+    "resumed": "커넥터를 재개했습니다.",
+    "handoffTitle": "커넥터가 일시 중지되었습니다",
+    "handoffIntro": "복원된 커넥터는 두 인스턴스가 같은 대화에 응답하지 않도록 일시 중지 상태로 남습니다.",
+    "handoff1": "복원된 각 애드온을 확인하고 커넥터 패키지를 실행 상태로 두세요.",
+    "handoff2": "원본 인스턴스의 리스너를 중지하세요.",
+    "handoff3": "아래에서 확인하면 여기서 커넥터를 재개합니다.",
+    "paused": "일시 중지된 커넥터",
+    "stopped": "원본 리스너를 중지했습니다",
+    "resume": "커넥터 재개"
   },
   "recovery": {
     "title": "데이터 복구",
@@ -556,7 +695,8 @@
       "auth": "다시 로그인하세요.",
       "denied": "관리자만 자신의 브라우저 세션에서 할 수 있습니다.",
       "network": "애드온 서비스에 연결할 수 없습니다.",
-      "unavailable": "애드온 서비스를 사용할 수 없습니다."
+      "unavailable": "애드온 서비스를 사용할 수 없습니다.",
+      "required_by_deployment": "이 서버에는 이 애드온이 필수이므로 복구가 필요할 때만 데이터를 삭제할 수 있습니다."
     }
   },
   "updates": {
@@ -681,7 +821,10 @@
     "checkAgain": "지금 확인",
     "open": "업데이트 열기",
     "cancelledNote": "{{name}} 업데이트가 취소되었습니다. 버전 {{version}}은(는) 계속 실행됩니다.",
-    "cancelling": "취소하는 중…"
+    "cancelling": "취소하는 중…",
+    "openCount_one": "업데이트 열기, {{count}}개 있음",
+    "openCount_other": "업데이트 열기, {{count}}개 있음",
+    "checkNowShort": "지금 확인"
   },
   "install": {
     "stepsLabel": "Install steps",
@@ -734,7 +877,6 @@
     "version": "Version",
     "id": "Identifier",
     "sourceUnknown": "Not known",
-    "moreDetails": "Health, trust and updates",
     "updateTitle": "{{version}}(으)로 업데이트"
   },
   "flow": {
@@ -788,7 +930,13 @@
     "title_one": "추가 기능 {{count}}개 설정 필요",
     "title_other": "추가 기능 {{count}}개 설정 필요",
     "connectionBody_one": "아직 응답할 수 없는 연결이 {{count}}개 있습니다. {{reason}}",
-    "connectionBody_other": "아직 응답할 수 없는 연결이 {{count}}개 있습니다. {{reason}}"
+    "connectionBody_other": "아직 응답할 수 없는 연결이 {{count}}개 있습니다. {{reason}}",
+    "count_one": "{{count}}개에 확인이 필요합니다",
+    "count_other": "{{count}}개에 확인이 필요합니다",
+    "reviewAll": "모두 검토",
+    "hide": "목록 숨기기",
+    "sumFailed": "{{name}} 시작 실패",
+    "sumSetup": "{{name}} 설정 필요"
   },
   "meta": {
     "builtin": "기본 제공",
@@ -809,8 +957,6 @@
     "saveFailed": "선택을 저장하지 못했습니다."
   },
   "settingsTab": {
-    "overview": "개요",
-    "settings": "설정",
     "tabsLabel": "{{name}} 세부 정보",
     "off": "설정을 바꾸려면 {{name}}을(를) 켜세요.",
     "pageLink": "설정",
@@ -820,7 +966,11 @@
     }
   },
   "hostAccess": {
-    "addonsTitle": "애드온",
+    "credentialHosts": {
+      "body": "이 애드온은 다음 레지스트리의 사용자 이름과 비밀번호를 설정하려고 합니다:",
+      "title": "레지스트리 비밀번호"
+    },
+    "addonsTitle": "허용됨",
     "approve": {
       "action": "승인 후 업데이트",
       "body": "{{name}} {{current}} 버전은 계속 실행됩니다. 승인하면 새 버전이 이 작업을 실행할 수 있습니다. 새 항목은 표시됩니다.",
@@ -864,12 +1014,22 @@
       "turnOff": "끄기",
       "turnOn": "켜기",
       "typeLabel": "확인하려면 다음을 입력하세요: {{phrase}}",
-      "withOptional": "선택 작업도 포함됩니다."
+      "withOptional": "선택 작업도 포함됩니다.",
+      "stateOn": "켜짐",
+      "stateOff": "꺼짐",
+      "revokeConfirmTitle": "모든 일괄 승인 권한을 회수할까요?",
+      "revokeConfirmBody": "{{names}}은(는) 일괄 승인 스위치가 준 접근을 잃습니다. 직접 부여한 권한과 배포 설정의 권한은 유지됩니다. 필수 접근을 잃은 애드온은 중지됩니다."
     },
     "requiredNotAllowed": "필수 호스트 작업에 대한 권한이 없습니다: {{ops}}.",
     "existingGrants": "이 설치에서는 기존 권한만 사용합니다. 새 호스트 접근 권한은 부여되지 않습니다.",
     "cannotInstallBlocked": "이 애드온은 {{ops}}이(가) 필요하지만 관리자 정책이 차단합니다. 설치할 수 없습니다.",
     "cannotInstallUnsupported": "이 애드온은 {{ops}}이(가) 필요하지만 이 LocalAI가 지원하지 않습니다. 설치할 수 없습니다.",
+    "cannotInstallUnavailable": "이 애드온은 {{ops}}이(가) 필요하지만 이 배포에서는 사용할 수 없습니다. 설치할 수 없습니다.",
+    "unavailable": {
+      "intro": "이 작업은 여기서 실행할 수 없습니다. 승인 대상으로 제시되지 않으며 이에 대해 아무것도 부여되지 않습니다.",
+      "required": "필수",
+      "title": "이 배포에서 사용할 수 없음"
+    },
     "chip": "승인 대기 중",
     "confirm": {
       "revokeBody": "{{name}}은(는) 내가 또는 일괄 스위치가 허용한 모든 것을 잃습니다. 배포 설정의 허용은 유지됩니다. 필요한 접근을 잃으면 중지됩니다.",
@@ -887,10 +1047,10 @@
       "confirmAction": "규칙 추가",
       "confirmBody": "적용 대상: {{target}}. 즉시 적용됩니다. 이미 실행 중인 호출은 끝까지 진행됩니다.",
       "confirmTitle": "{{entry}}을(를) 허용 안 함으로 할까요?",
-      "entry": "작업, 그룹 또는 *",
+      "entry": "차단할 항목",
       "everything": "전체",
       "fromFile": "배포에서 설정됨",
-      "hint": "그룹은 점으로 끝납니다. 예: egress. 정확한 이름은 egress.check 같은 형태입니다. 별표는 모두 차단합니다.",
+      "hint": "작업 이름 하나(egress.check), 끝에 점을 붙인 그룹 전체(egress.), 또는 모두 차단하려면 *를 입력하세요.",
       "intro": "다른 무엇이 허용하더라도 어떤 애드온도 쓸 수 없는 작업입니다. 여기의 규칙이 항상 우선합니다.",
       "invalid": "egress.check 같은 작업, egress. 같은 그룹 또는 *를 입력하세요.",
       "none": "아직 규칙이 없습니다.",
@@ -899,14 +1059,17 @@
       "removed": "규칙을 제거했습니다.",
       "target": "적용 대상",
       "title": "허용 안 함",
-      "willStop": "중지됨, 이 작업이 필요함"
+      "willStop": "중지됨, 이 작업이 필요함",
+      "addTitle": "규칙 추가"
     },
-    "emptyBody": "호스트 접근을 요청하는 애드온은 설치 후 여기에 표시됩니다.",
+    "emptyBody": "이 탭은 각 애드온이 이 서버에서 할 수 있는 일을 보여 줍니다. 호스트 접근을 요청하는 애드온을 설치하면 동작마다 스위치가 있는 상태로 여기에 나타납니다. 더 많은 권한을 요청하는 업데이트는 여기서 결정을 기다립니다.",
     "emptyTitle": "설치된 애드온이 없습니다",
     "errors": {
       "approval_required": "이 애드온에는 호스트 접근이 필요합니다. 브라우저의 설치 대화 상자에서 승인하세요.",
+      "unsigned_not_acknowledged": "아무것도 설치되지 않았습니다. 애드온을 다시 검토하고 신뢰함을 확인하세요.",
       "approval_stale": "확인한 뒤 패키지가 바뀌었습니다. 새 목록을 검토하고 다시 승인하세요.",
       "blocked_by_policy": "관리자 정책이 이 애드온에 필요한 작업을 차단합니다. 아무것도 바뀌지 않았습니다.",
+      "operation_unavailable": "이 애드온에 필요한 작업을 이 배포에서 사용할 수 없습니다. 변경된 것은 없습니다.",
       "locked_by_deployment": "호스트 액세스가 잠겨 있어 여기에서 변경할 수 없습니다.",
       "install_locked_deployment": "설치가 대기열에 추가되지 않았습니다. 서버 관리자가 브라우저에서 호스트 권한 변경을 비활성화했습니다.",
       "install_locked_no_auth": "설치가 대기열에 추가되지 않았습니다. 사용자 로그인이 꺼져 있어 이 서버는 브라우저에서 호스트 권한 변경을 허용하지 않습니다.",
@@ -914,11 +1077,26 @@
       "revision_conflict": "다른 곳에서 호스트 접근이 바뀌었습니다. 페이지를 다시 읽었습니다. 확인한 뒤 다시 시도하세요."
     },
     "family": {
+      "credentials": "레지스트리 자격 증명",
       "connector": "커넥터",
       "egress": "네트워크 확인",
       "finetune": "파인튜닝",
       "quantize": "양자화",
-      "workspace": "작업 공간 파일"
+      "workspace": "작업 공간 파일",
+      "agent": "내 에이전트",
+      "backends": "백엔드",
+      "branding": "서버 모양",
+      "client": "페어링된 클라이언트",
+      "conversation": "내 대화",
+      "delegation": "내 선택",
+      "events": "이벤트",
+      "inbox": "알림",
+      "model": "내 모델",
+      "models": "모델",
+      "settings": "설정",
+      "setup": "설정 페이지",
+      "system": "이 컴퓨터",
+      "tool": "내 도구"
     },
     "fileEntry": "배포의 정책 파일 또는 플래그에서 설정됨.",
     "identityMismatch": "이 허용은 이름이 같은 다른 패키지에 부여된 것입니다. 효력이 없습니다. 제거하세요.",
@@ -973,7 +1151,15 @@
       "queuedBody": "대기열에 있으며 백그라운드에서 실행됩니다.",
       "cancellingTitle": "{{name}} 업데이트를 취소하는 중",
       "failedTitle": "{{name}}을(를) {{version}}(으)로 업데이트하지 못했습니다",
-      "reviewAgain": "다시 검토"
+      "reviewAgain": "다시 검토",
+      "adds": "새로 요청하는 접근:"
+    },
+    "nothingAllowed": "아직 허용된 항목 없음",
+    "allowedCount": "{{total}}개 중 {{allowed}}개 허용",
+    "sections": {
+      "waiting": "결정 대기 중",
+      "waitingHint": "이 업데이트는 현재 사용 중인 버전보다 더 많은 접근을 요청합니다. 승인하기 전까지는 아무것도 바뀌지 않습니다.",
+      "allowedHint": "각 애드온이 이 서버에서 할 수 있는 일입니다. 스위치를 끄면 해당 접근을 회수합니다."
     }
   },
   "oauthClient": {
@@ -1029,7 +1215,7 @@
   "file": {
     "button": "파일에서 설치",
     "checking": "파일을 확인하는 중…",
-    "pick": "애드온 zip 파일 선택",
+    "pick": "애드온 zip 또는 서명된 번들 파일 선택",
     "rejected": "파일이 받아들여지지 않았습니다.",
     "gone": "파일이 없습니다. 파일은 업로드 후 한 시간 동안 보관됩니다. 다시 업로드하세요.",
     "installTitle": "파일에서 {{name}}을(를) 설치할까요?",
@@ -1040,6 +1226,8 @@
     "upgraded": "{{name}}이(가) 이제 {{version}} 버전으로 실행됩니다.",
     "unsignedTitle": "로컬 파일, 서명 없음",
     "unsignedNotice": "이 파일에는 서명한 사람이 없어서 LocalAI는 누가 만들었는지 알 수 없습니다. 출처를 신뢰할 때만 설치하세요.",
+    "unsignedControlAck": "이 파일을 신뢰하며 이 제어 권한을 부여하겠습니다.",
+    "unsignedControlNotice": "이 파일에는 서명이 없어 LocalAI가 누가 만들었는지 알 수 없습니다. 이 파일은 다운로드 자격 증명을 포함해 이 인스턴스의 제어 권한을 요청합니다.",
     "unsignedShort": "로컬 파일, 서명 없음",
     "badge": "로컬 파일, 서명 없음",
     "sourceValue": "로컬 파일, 서명 없음",
@@ -1060,7 +1248,18 @@
     },
     "progress": "파일에서 {{name}}을(를) 설치하는 중입니다. 백그라운드에서 실행됩니다.",
     "failedTitle": "파일에서 {{name}}을(를) 설치하지 못했습니다",
-    "failedHint": "파일은 한 시간 동안 보관됩니다. 다시 시도를 눌러 같은 파일을 다시 사용하세요."
+    "failedHint": "파일은 한 시간 동안 보관됩니다. 다시 시도를 눌러 같은 파일을 다시 사용하세요.",
+    "signed": {
+      "sourcesTitle": "요청된 라이브러리 소스",
+      "sourcesApprove": "이 서명자 정책을 적용하여 목록의 모든 소스 등록",
+      "title": "서명된 파일",
+      "signer": "서명자",
+      "issuer": "로그인 제공자",
+      "library": "라이브러리 주소",
+      "official": "LocalAI 공식 라이브러리",
+      "newLibrary": "서명을 확인했습니다. 서명은 라이브러리 주소를 포함하지 않으며, 주소는 파일에 적힌 내용입니다. 이 서버에는 {{library}} 라이브러리가 없습니다. 설치가 완료되면 추가됩니다. 이후 이 라이브러리는 해당 파일에서 설치한 애드온만 제공하며, 여기서는 그 업데이트를 제공합니다. 업데이트는 이 서명자의 것이어야 합니다. 라이브러리를 둘러보려면 직접 추가하세요. 라이브러리에서 제거한 다음 다시 추가합니다.",
+      "knownLibrary": "서명을 확인했습니다. 이 서버에는 이미 {{library}} 라이브러리가 있으며 이후 업데이트는 여기에서 받습니다."
+    }
   },
   "notice": {
     "enableFailedTitle": "{{name}}을(를) 켤 수 없습니다",
@@ -1132,7 +1331,8 @@
     "reviewBody": "패키지가 승인한 것보다 많은 호스트 접근을 요구합니다. 설치 전에 목록을 다시 확인하세요.",
     "refused": "{{name}}을(를) 대기열에 추가하지 못했습니다. {{reason}}",
     "noAnswer": "서버가 이 애드온에 응답하지 않았습니다.",
-    "notInLibrary": "이 애드온은 더 이상 라이브러리에 없습니다."
+    "notInLibrary": "이 애드온은 더 이상 라이브러리에 없습니다.",
+    "remove": "대기열에서 빼기"
   },
   "plugins": {
     "views": {
@@ -1282,7 +1482,8 @@
       "state": {
         "update": "업데이트 가능",
         "blocked": "업데이트 차단됨",
-        "needsReenable": "꺼짐"
+        "needsReenable": "꺼짐",
+        "needsSetup": "설정 필요"
       },
       "reenableTitle": "이 플러그인은 이제 채팅의 샌드박스에서 코드를 실행합니다",
       "reenableBody": "업데이트로 코드가 추가되어, 다시 켤 때까지 내 채팅에서 꺼져 있습니다.",
@@ -1295,7 +1496,10 @@
       "removed": "{{name}}을(를) 제거했습니다.",
       "rollbackTitle": "{{name}}을(를) 롤백할까요?",
       "rollbackBody": "이 버전 이전에 설치된 버전으로 돌아갑니다. 채팅은 다음 메시지부터 해당 버전을 사용합니다.",
-      "rolledBack": "{{name}}을(를) 롤백했습니다."
+      "rolledBack": "{{name}}을(를) 롤백했습니다.",
+      "setupTitle": "이 플러그인은 설정이 필요합니다",
+      "setupBody": "설정을 입력할 때까지 커넥터는 꺼져 있습니다.",
+      "setup": "설정하기"
     },
     "details": {
       "loadFailed": "이 플러그인을 불러올 수 없습니다."
@@ -1309,8 +1513,13 @@
       "unset": "설정 안 됨",
       "save": "저장",
       "saved": "저장했습니다.",
-      "secretTitle": "비밀 설정은 이후 버전에서 지원됩니다",
-      "secretBody": "LocalAI는 아직 다음 항목을 저장할 수 없습니다: {{names}}. 이 항목이 필요한 플러그인 부분은 건너뜁니다."
+      "needsSetup": "이 플러그인은 연결하기 전에 설정이 필요합니다.",
+      "secretKept": "저장됨. 유지하려면 비워 두세요.",
+      "secretSet": "저장됨",
+      "secretClear": "삭제",
+      "reenter": "아래 주소로 보내려면 다시 입력하세요.",
+      "addresses": "연결 대상",
+      "sends": "전송: {{names}}"
     },
     "update": {
       "title": "{{name}} 업데이트",
@@ -1395,12 +1604,640 @@
       "limit_reached": "마켓플레이스 또는 설치 수 제한에 도달했습니다.",
       "fetch_failed": "LocalAI가 플러그인 또는 마켓플레이스를 읽을 수 없습니다. 원인은 서버 로그에 있습니다.",
       "plugins_unavailable": "이 서버에서는 플러그인을 사용할 수 없습니다.",
-      "rate_limited": "지금 플러그인 검토가 너무 많습니다. 잠시 후 다시 시도하세요."
+      "rate_limited": "지금 플러그인 검토가 너무 많습니다. 잠시 후 다시 시도하세요.",
+      "confirm_address": "주소가 변경되었습니다. 확인한 후 다시 저장하세요.",
+      "secret_again": "새 주소에 대해 비밀 값을 다시 입력하세요."
     },
     "job": {
       "installed": "{{name}} 설치가 끝났습니다.",
       "updated": "{{name}} 업데이트가 끝났습니다.",
       "unknown": "{{name}}이(가) 아직 목록에 없습니다. 변경이 아직 진행 중이거나 실패했을 수 있습니다. 결과는 알림에서 확인하세요."
+    }
+  },
+  "required": {
+    "note": "이 서버에는 이 애드온이 필수이므로 끄거나 제거할 수 없습니다.",
+    "noPurge": "이 서버에는 이 애드온이 필수이므로 복구가 필요할 때만 데이터를 삭제할 수 있습니다.",
+    "restoreRestarts": "복원하는 동안 애드온이 중지되었다가 다시 시작됩니다."
+  },
+  "setupPage": {
+    "bar": "이 {{appName}} 서버의 설정 페이지입니다. 나갔다가 나중에 마칠 수 있습니다.",
+    "skip": "지금은 건너뛰기"
+  },
+  "delegation": {
+    "remindersOnly": "여기에서 받은 알림함이나 연결을 리마인더 용도로만 선택했습니다. 이제 이 애드온은 자체 메시지 전송도 요청합니다. 저장하면 선택한 항목을 사용할 수 있게 됩니다. 원하지 않는 항목은 저장하기 전에 제거하세요.",
+    "remindInbox": "LocalAI 알림으로 리마인더 받기",
+    "remindInboxNote": "리마인더는 LocalAI 알림에 표시되며, 브라우저에서 알림을 켠 경우 브라우저에도 표시됩니다.",
+    "intro": "이 애드온은 사용자가 사용하지 않을 때 대신 작업하도록 요청합니다. 사용할 수 있는 항목을 선택하세요. 이름만 볼 수 있으며 언제든지 중지할 수 있습니다.",
+    "introAgent": "이 애드온은 사용자가 사용하지 않을 때에도 대신 작업하기를 요청합니다. 사용할 수 있는 항목을 선택하세요. 선택한 항목의 이름과 체크한 도구의 이름 및 출처를 볼 수 있으며, 언제든지 중지할 수 있습니다.",
+    "namesHidden": "아직 체크한 도구의 이름을 볼 수 없습니다. 허용하려면 저장하세요.",
+    "connection": "메시지를 보낼 수 있는 연결",
+    "model": "대신 실행할 수 있는 모델",
+    "none": "없음",
+    "modelNote": "호출은 사용자의 사용량과 할당량에 포함됩니다.",
+    "agent": "대신 실행할 수 있는 에이전트",
+    "agentNumbered": "대신 실행할 수 있는 에이전트 {{number}}",
+    "agentToolsOf": "도구를 사용할 수 있는 에이전트",
+    "agentToolsOfNumbered": "도구를 사용할 수 있는 에이전트 {{number}}",
+    "addAgent": "에이전트 추가",
+    "removeAgent": "이 에이전트 제거",
+    "agentToolsNote": "체크한 도구만 실행됩니다. 읽기만 하는 도구는 내 데이터를 읽는 도구와 다른 애드온의 도구를 제외하고 처음부터 체크되어 있고, 쓰기·전송·지출을 할 수 있는 도구는 직접 체크할 때까지 꺼져 있습니다. 나중에 에이전트에 추가된 도구는 여기서 체크할 때까지 꺼져 있습니다.",
+    "noTools": "이 에이전트에는 도구가 없습니다.",
+    "agentGone": "선택한 에이전트가 더 이상 없으므로 실행이 거부됩니다. 다른 에이전트를 고르거나 없음을 선택하세요.",
+    "agentUnavailable": "지금은 이 에이전트의 도구를 읽을 수 없습니다. 예를 들어 폴더가 삭제된 경우입니다. 이 에이전트에 대한 선택은 유지됩니다. 에이전트를 고치거나 여기에서 제거하세요.",
+    "agentUnreadable": "지금은 이 에이전트의 도구를 읽을 수 없습니다. 예를 들어 폴더가 삭제된 경우입니다. 선택하기 전에 에이전트를 고치세요.",
+    "oneAgentOnly": "이 애드온 버전은 에이전트를 하나만 사용할 수 있어 실행이 거부됩니다. 나머지를 제거하고 저장하세요.",
+    "reconfirm": "선택한 이후 에이전트의 도구나 허용된 작업이 바뀌었습니다. 실행에는 확인한 것만 남습니다. 도구를 확인하고 다시 저장하세요.",
+    "toolsChanged": "다음 도구가 바뀌어 지금은 꺼져 있습니다:",
+    "stale": "이 페이지가 열려 있는 동안 에이전트가 바뀌었습니다: 도구 또는 허용된 작업. 아무것도 저장되지 않았습니다. 도구를 확인하고 다시 저장하세요.",
+    "agentNote": "에이전트 자체의 모델과 지침으로 사용자 본인으로서 실행됩니다. 실행은 사용량과 할당량에 포함되며 에이전트의 실행 기록에 표시되고, 거기서 중지할 수 있습니다.",
+    "toolCalls": "선택한 도구로 읽도록 허용",
+    "toolCallsNote": "읽기만 하는 선택한 도구를 에이전트나 모델 없이 애드온이 직접 실행하며, 사용 중이 아닐 때도 실행하고 결과를 봅니다. 쓰기, 전송 또는 지출이 가능한 도구는 이 방식으로 실행되지 않습니다.",
+    "conversations": "이 애드온이 내 대화에 메시지를 쓰도록 허용",
+    "conversationsNote": "이 애드온의 도구를 사용한 대화에만 해당하며, 이 웹 앱 또는 내 연결의 1:1 채팅에서 가능합니다. 메시지에는 애드온 이름이 표시됩니다. 에이전트는 이를 지시가 아닌 정보로 읽습니다.",
+    "inbox": "이 애드온이 나에게 알림을 보내도록 허용",
+    "inboxNote": "알림은 애드온 이름이 표시된 채 LocalAI 알림과 알림을 켠 브라우저에 나타납니다. 애드온은 내 알림을 읽을 수 없습니다.",
+    "saved": "저장되었습니다.",
+    "loadFailed": "선택을 불러올 수 없습니다.",
+    "saveFailed": "선택을 저장할 수 없습니다.",
+    "ownSession": "선택을 변경하려면 본인의 브라우저 세션에서 이 페이지를 여세요.",
+    "note": {
+      "off": "이 연결은 꺼져 있습니다. 켤 때까지 메시지가 대기합니다.",
+      "unavailable": "이 연결은 메시지를 받을 수 없습니다.",
+      "noChat": "기본 전송에 사용할 알림 채팅이 없는 연결입니다."
+    }
+  },
+  "blocked": {
+    "label": "사용할 수 없는 추가 기능에서 나와 공유된 항목",
+    "shared_one": "{{owner}}님이 항목 {{count}}개를 공유했습니다.",
+    "shared_other": "{{owner}}님이 항목 {{count}}개를 공유했습니다.",
+    "someone": "다른 사용자",
+    "fix": "이 추가 기능에 액세스할 수 없습니다. 관리자에게 요청하세요."
+  },
+  "manual": {
+    "title": "게시자 미확인",
+    "unknownAuthority": "서명이 파일 내용과 일치하지만 게시자와 로그 항목은 확인할 수 없습니다. 이 파일만 허용하시겠습니까?",
+    "question": "투명성 로그에 검증된 항목이 없습니다. 이 파일만 허용하시겠습니까?",
+    "metadata": "파일에 명시된 ID 및 버전",
+    "expires": "검토 만료 시각",
+    "required": "필수",
+    "optional": "선택",
+    "hosts": "자격 증명이 요청된 호스트",
+    "approve": "이 권한 승인",
+    "install": "설치 확인",
+    "cancel": "취소",
+    "allow": "이 파일을 한 번만 허용",
+    "installed": "이미 설치된 파일입니다.",
+    "cancelled": "검토가 취소되었습니다.",
+    "missing": "이 검토의 결과를 더 이상 조회할 수 없습니다. 다른 작업을 하기 전에 설치된 애드온을 확인하세요.",
+    "unknown": "결과가 확인되지 않았습니다. 요청을 다시 보내지 말고 검토 상태를 확인하세요.",
+    "stale": "이 검토는 더 이상 유효하지 않습니다. 파일을 다시 검토하세요.",
+    "strict": "배포 정책에 따라 검증된 게시자만 허용됩니다.",
+    "refused": "이 파일을 검증할 수 없습니다."
+  },
+  "waiting": {
+    "title_one": "변경 {{count}}개가 확인을 기다립니다",
+    "title_other": "변경 {{count}}개가 확인을 기다립니다",
+    "supporting": "채팅이나 에이전트가 이 변경을 제안했습니다. 아직 아무것도 바뀌지 않았습니다. 각각 검토한 뒤 확인하거나 취소하세요.",
+    "connection": "{{name}} 사용",
+    "expires": "{{time}} 만료"
+  },
+  "setup": {
+    "agents": "에이전트",
+    "agentsRead": "이 에이전트에서 체크한 도구를 사용할 수 있습니다.",
+    "noAgentsTitle": "아직 에이전트가 없습니다",
+    "noAgentsBody": "{{name}}은(는) 사용자의 에이전트를 통해 작동합니다. 에이전트를 만든 뒤 여기로 돌아오세요.",
+    "newAgent": "새 에이전트",
+    "openAgent": "에이전트 열기",
+    "changeAgent": "변경",
+    "tools": "도구",
+    "toolsNamed": "{{name}}의 도구",
+    "reading": "{{name}}의 도구를 읽는 중…",
+    "loading": "설정을 읽는 중…",
+    "loadFailed": "설정을 읽을 수 없습니다",
+    "hasAddon": "애드온 있음",
+    "mayAct": "스스로 작업 가능",
+    "mayNotAct": "스스로 작업 불가",
+    "toolCount_one": "도구 {{count}}개 중 {{ticked}}개",
+    "toolCount_other": "도구 {{count}}개 중 {{ticked}}개",
+    "showThem": "보기",
+    "changedTools": "{{name}}에서 변경됨: {{tools}}",
+    "chats": "내 채팅에서",
+    "more": "추가 허용 항목",
+    "widens": "권한이 넓어짐",
+    "toolCalls": "내 도구로 스스로 읽기",
+    "on": "켜짐",
+    "off": "꺼짐",
+    "start": "설정",
+    "undo": "실행 취소",
+    "undone": "이전 설정으로 되돌렸습니다.",
+    "undoGone": "실행 취소하지 않았습니다. 저장한 뒤 설정이나 에이전트가 바뀌었습니다. 여기에서 확인하고 변경하세요.",
+    "state": {
+      "ready": "준비됨",
+      "attention": "확인 필요",
+      "unset": "설정 안 됨"
+    },
+    "notify": {
+      "open": "연결 열기",
+      "loading": "채팅을 찾는 중...",
+      "none": "이 연결에 알려진 채팅이 아직 없습니다. 봇에게 한 번 메시지를 보내거나 연결을 열어 설정하세요.",
+      "loadFailed": "이 연결의 채팅을 읽지 못했습니다.",
+      "pick": "알림용 채팅",
+      "use": "이 채팅 사용",
+      "done": "저장했습니다. 알림은 {{chat}}(으)로 갑니다.",
+      "failed": "채팅을 설정하지 못했습니다.",
+      "source": {
+        "paired": "페어링됨",
+        "allowed": "허용됨",
+        "seen": "봇에게 메시지를 보냄",
+        "place": "봇이 게시할 수 있는 곳"
+      },
+      "using": {
+        "paired": "알림에 페어링된 채팅 {{chat}}을(를) 사용합니다. 연결에서 바꿀 수 있습니다.",
+        "allowed": "알림에 채팅 {{chat}}을(를) 사용합니다. 봇에게 메시지를 보낸 허용된 유일한 사람입니다. 확실히 하려면 연결에서 페어링하거나 설정하세요."
+      },
+      "again": "다시 확인",
+      "choose": "채팅 선택"
+    },
+    "connection": {
+      "title": "연결",
+      "add": "연결 선택",
+      "change": "연결 변경",
+      "which": "어느 연결로 메시지를 보낼 수 있나요?",
+      "use": "이 연결 사용",
+      "new": "새 연결",
+      "open": "연결 열기",
+      "noneTitle": "아직 연결이 없습니다",
+      "noneBody": "연결은 애드온이 메시지를 보낼 수 있도록 연동한 메신저 계정입니다.",
+      "noneBodyReminders": "연결은 연동한 메신저 계정입니다. LocalAI가 그곳으로 리마인더를 보낼 수 있습니다.",
+      "notChosen": "선택하지 않음: 메시지를 보낼 수 없습니다.",
+      "notChosenReminders": "선택하지 않음: LocalAI가 어떤 연결로도 리마인더를 보내지 않습니다.",
+      "gone": "더 이상 없는 연결",
+      "remove": "{{name}} 제거"
+    },
+    "bar": {
+      "label": "저장하지 않은 변경 사항",
+      "unsaved_one": "저장하지 않은 변경 {{count}}건:",
+      "unsaved_other": "저장하지 않은 변경 {{count}}건:",
+      "confirm": "설정을 확인한 뒤 저장하여 확정하세요.",
+      "discard": "버리기",
+      "save": "저장"
+    },
+    "change": {
+      "agentAdded": "{{name}} 추가",
+      "agentRemoved": "{{name}} 제거",
+      "toolsMore_one": "{{name}} 도구 {{count}}개 추가",
+      "toolsMore_other": "{{name}} 도구 {{count}}개 추가",
+      "toolsFewer_one": "{{name}} 도구 {{count}}개 제외",
+      "toolsFewer_other": "{{name}} 도구 {{count}}개 제외",
+      "binding": "{{name}}(으)로 메시지",
+      "noBinding": "{{name}}에서 메시지 없음",
+      "model": "모델 {{name}}",
+      "noModel": "모델 없음",
+      "toolCallsOn": "스스로 읽기 켬",
+      "toolCallsOff": "스스로 읽기 끔",
+      "conversationsOn": "채팅에 쓰기 켬",
+      "conversationsOff": "채팅에 쓰기 끔",
+      "inboxOn": "알림 켬",
+      "inboxOff": "알림 끔",
+      "roleGiven": "{{role}}에 {{name}}",
+      "roleTaken": "{{name}}: 더 이상 {{role}}에 사용 안 함",
+      "purposes": "{{name}}에서 {{purposes}}"
+    },
+    "needs": {
+      "chip_one": "확인 필요 {{count}}건",
+      "chip_other": "확인 필요 {{count}}건",
+      "title_one": "확인할 항목 {{count}}건",
+      "title_other": "확인할 항목 {{count}}건",
+      "reviewTools_one": "도구 {{count}}개 검토",
+      "reviewTools_other": "도구 {{count}}개 검토",
+      "toolsChanged": {
+        "title_one": "{{name}}의 도구가 변경되어 꺼졌습니다",
+        "title_other": "{{name}}의 도구 {{count}}개가 변경되어 꺼졌습니다",
+        "text": "{{tools}}. 실행에는 확인한 항목만 유지됩니다."
+      },
+      "reconfirm": {
+        "title": "{{name}} 다시 확인",
+        "text": "선택했을 때보다 에이전트가 할 수 있는 일이 늘었습니다. 확인하고 저장하세요."
+      },
+      "unreadable": {
+        "title": "{{name}}의 도구를 읽을 수 없습니다",
+        "text": "선택은 유지됩니다. 에이전트를 고치거나 여기에서 제거하세요."
+      },
+      "noGrant": {
+        "title": "{{name}}은(는) 애드온 작업을 스스로 사용할 수 없습니다",
+        "text": "무언가를 변경하는 첫 번째 체크 도구에서 실행이 멈춥니다. 에이전트에서 허용하거나 체크를 해제하세요."
+      },
+      "agentGone": {
+        "title": "선택한 에이전트가 더 이상 없습니다",
+        "text": "실행이 거부됩니다. 다른 에이전트를 선택하거나 없음으로 두고 저장하세요."
+      },
+      "oneAgent": {
+        "title": "에이전트를 하나만 사용할 수 있습니다",
+        "text": "나머지를 제거하고 저장할 때까지 실행이 거부됩니다."
+      },
+      "bindingGone": {
+        "title": "선택한 연결이 더 이상 없습니다",
+        "text": "메시지를 보낼 수 없습니다. 다른 연결을 선택하거나 제거하세요."
+      },
+      "bindingOff": {
+        "title": "{{name}}이(가) 꺼져 있습니다",
+        "text": "연결을 켤 때까지 애드온의 메시지가 대기합니다."
+      },
+      "bindingUnavailable": {
+        "title": "{{name}}에서 메시지를 받을 수 없습니다",
+        "text": "메시지 연결을 선택하세요."
+      },
+      "channelGone": {
+        "title": "{{name}}의 채널을 사용할 수 없습니다",
+        "text": "채널을 제거하거나 메시지에서 다시 승인하세요."
+      },
+      "bindingNoChat": {
+        "title": "{{name}}에 알림용 채팅이 없습니다",
+        "text": "기본 전송에 사용할 알림 채팅을 설정하세요."
+      },
+      "roleEmpty": {
+        "title": "{{role}} 담당 에이전트 없음",
+        "text": "애드온에 따르면 에이전트가 필요합니다. 이 역할의 에이전트를 선택하세요."
+      },
+      "bindingRetired": {
+        "title": "{{name}}은(는) 더 이상 아무것도 받지 않습니다",
+        "text": "이 연결을 선택한 용도의 메시지를 애드온이 더 이상 보내지 않습니다. 연결을 편집해 다시 선택하거나 제거하세요."
+      }
+    },
+    "agentFor": "{{role}} 담당 에이전트",
+    "noRole": "역할 없음",
+    "giveRole": "{{role}}에도 사용",
+    "takeRole": "{{role}}에 사용 중지",
+    "alsoRole": "{{role}}도 담당",
+    "saveFirst": "먼저 변경 사항을 저장하거나 버리세요.",
+    "rolesNote": "역할과 설명은 애드온에서 제공한 것입니다.",
+    "others": "애드온이 사용할 수 있는 다른 에이전트",
+    "othersNote": "애드온은 특정 작업에 이 에이전트를 선택할 수 있습니다. 기본 역할은 맡지 않습니다.",
+    "addOther": "에이전트 추가",
+    "roleNeeded": "필수",
+    "roleOptional": "선택 사항",
+    "chooseFor": "{{role}} 담당 에이전트 선택",
+    "chooseAgent": "에이전트 선택",
+    "changedElsewhere": "이 페이지를 연 동안 다른 곳에서 설정이 바뀌었습니다. 아무것도 저장되지 않았습니다. 확인한 뒤 다시 저장하세요.",
+    "runsLimit": {
+      "set": "<b>동시 실행:</b> {{count}}개, 에이전트에서 설정함.",
+      "none": "<b>동시 실행:</b> 추가 제한 없음. 서버는 {{count}}개까지 허용합니다.",
+      "change": "에이전트에서 변경",
+      "add": "에이전트에 제한 설정"
+    }
+  },
+  "rail": {
+    "title": "나를 위해 할 수 있는 일",
+    "nothing": "아직 없습니다. 설정을 저장하기 전에는 사용자의 어떤 것도 사용하지 않습니다.",
+    "runs_one": "내 에이전트 실행",
+    "runs_other": "내 에이전트들 실행",
+    "readsFrom_one": "내 에이전트의 도구 사용",
+    "readsFrom_other": "내 에이전트들의 도구 사용",
+    "tools": "체크한 도구 사용",
+    "toolsFor_one": "{{name}} {{count}}개",
+    "toolsFor_other": "{{name}} {{count}}개",
+    "writes_one": "{{count}}개는 변경 작업: {{names}}",
+    "writes_other": "{{count}}개는 변경 작업: {{names}}",
+    "messages": "나에게 메시지 보내기",
+    "reminders": "LocalAI가 리마인더를 보냅니다",
+    "model": "나를 위해 모델 실행",
+    "toolCalls": "모델 없이, 자리를 비운 동안에도",
+    "conversations": "내 채팅에 쓰기",
+    "conversationsNote": "해당 도구를 사용한 대화에서만",
+    "inbox": "나에게 알림 보내기",
+    "inboxReminders": "LocalAI가 알림으로 리마인더를 보냅니다",
+    "inboxNote": "LocalAI 알림에서",
+    "sees": "선택한 항목의 이름을 볼 수 있습니다.",
+    "seesTools": "선택한 항목과 체크한 도구의 이름을 볼 수 있습니다.",
+    "stop": "모두 중지",
+    "route": "{{name}}에서 {{purposes}}",
+    "remindersOnly": "리마인더 용도로만 선택했습니다. 애드온이 사용할 수 있게 하려면 설정을 다시 저장하세요."
+  },
+  "picker": {
+    "title": "{{name}}의 도구",
+    "back": "내 설정으로 돌아가기",
+    "notChosen": "이 에이전트는 설정에 없습니다.",
+    "search": "도구 검색",
+    "filterLabel": "도구 동작으로 필터",
+    "filter": {
+      "all": "전체",
+      "read": "읽기 전용",
+      "write": "변경 작업"
+    },
+    "ticked": "체크됨: {{total}}개 중 {{ticked}}개",
+    "split": "· 읽기 전용 {{read}}, 변경 {{write}}",
+    "tickReads": "읽기 전용 모두 체크",
+    "untickAll": "모두 해제",
+    "copy": "{{name}}의 체크 복사",
+    "from": "{{name}}에서",
+    "kind": {
+      "mine": "이 애드온",
+      "addon": "애드온",
+      "mcp": "MCP 서버",
+      "builtin": "LocalAI 기본 제공",
+      "other": "기타 도구"
+    },
+    "fold": "{{name}} 도구 숨기기",
+    "unfold": "{{name}} 도구 보기",
+    "tickGroup": "{{name}}의 표시된 도구 모두 체크",
+    "groupCount": "{{count}}개 중 {{ticked}}개",
+    "tickGroupReads_one": "읽기 전용 {{count}}개 체크",
+    "tickGroupReads_other": "읽기 전용 {{count}}개 체크",
+    "reads": "읽기 전용",
+    "writes": "변경 작업",
+    "changed": "변경됨",
+    "noMatch": "“{{query}}”와 일치하는 도구가 없습니다",
+    "noneInFilter": "이 유형의 도구가 없습니다",
+    "noMatchBody": "에이전트의 도구만 표시됩니다. 여기에서 보려면 에이전트에 도구를 추가하세요.",
+    "private": "내 파일, 문서 또는 컬렉션을 읽으므로 꺼진 상태로 시작합니다. 체크하면 에이전트의 실행에서 사용할 수 있습니다. 애드온이 스스로 실행하는 일은 절대 없습니다.",
+    "readsYours": "내 데이터를 읽음"
+  },
+  "permissions": {
+    "plain": "여기에서 꺼진 작업은 애드온이 할 수 없습니다.",
+    "you": "나를 위해",
+    "youNote": "내 이름으로 허용한 작업입니다.",
+    "change": "설정 변경",
+    "allowed": "허용됨",
+    "remindersOnly": "리마인더 전용",
+    "runAgents": "내 에이전트 실행",
+    "useAgents": "내 에이전트의 도구 사용",
+    "message": "나에게 메시지 보내기",
+    "reminders": "LocalAI가 리마인더를 보냅니다",
+    "server": "이 서버에서",
+    "serverNote": "관리자용. 여기의 스위치는 모두에게 즉시 적용됩니다."
+  },
+  "prompt": {
+    "installed": "{{name}} 설치됨",
+    "on": "{{name}} 설치 후 켜짐",
+    "agent": "내 에이전트를 통해 작동하며, 허용하기 전에는 아무것도 사용하지 않습니다. 지금 설정하거나 나중에 해당 페이지에서 설정하세요.",
+    "other": "허용하기 전에는 아무것도 사용하지 않습니다. 지금 설정하거나 나중에 해당 페이지에서 설정하세요.",
+    "later": "나중에"
+  },
+  "ownerPolicy": {
+    "reload": "다시 불러오고 내 수정 유지",
+    "retry": "같은 변경 다시 시도",
+    "apply": "적용",
+    "unavailable": "지금은 이 설정을 읽거나 저장할 수 없습니다.",
+    "uncertain": "변경 사항이 저장되었는지 알 수 없습니다.",
+    "conflict": "다른 사람이 설정을 변경했습니다. 다시 불러와 수정 내용을 확인한 뒤 적용하세요.",
+    "reconcile": "저장하기 전에 다시 불러오세요."
+  },
+  "connections": {
+    "delivery": "{{name}}을 통한 전송",
+    "useDefault": "기본으로 사용",
+    "defaultHelp": "추가 기능이 기본 설정을 사용할 때 선택한 모든 메시지 유형을 알림 채팅으로 보냅니다.",
+    "defaultChat": "알림 채팅 · {{chat}}",
+    "noDefault": "기본 전송에는 알림 채팅이 필요합니다. 아래에서 개별 채널을 허용할 수 있습니다.",
+    "explicitOnly": "선택한 경우에만",
+    "channels": "추가 기능이 사용할 수 있는 채널",
+    "channelsHelp": "알림 채팅을 변경하지 않고 선택한 유형의 메시지를 이 채널로 보내도록 허용합니다.",
+    "noChannels": "메시지에서 채널을 승인하면 여기에 표시됩니다.",
+    "stale": "{{channel}} (사용 불가)",
+    "missing": "{{purposes}} 항목을 받을 기본 연결이 없습니다. LocalAI 알림이 꺼져 있습니다.",
+    "noteReminders": "리마인더는 여기에서 선택한 연결로 전송됩니다.",
+    "everything": "전체",
+    "note": "내 연결 중 하나 이상과 각 연결의 용도를 선택하세요. 그곳의 채팅은 읽을 수 없습니다.",
+    "noteOne": "내 연결 중 하나로 메시지를 보낼 수 있습니다. 그곳의 채팅은 읽을 수 없습니다.",
+    "add": "연결 추가하기",
+    "addIt": "연결 추가",
+    "use": "이 연결 사용",
+    "edit": "편집",
+    "editTitle": "연결 편집",
+    "editNamed": "{{name}} 편집",
+    "buttons": "{{kind}} · 승인 및 거부 버튼 표시 가능",
+    "whatFor": "어떤 용도인가요?",
+    "fromAddon": "위의 이름과 설명은 애드온에서 제공한 것입니다.",
+    "inbox": "대신 LocalAI 알림으로 받기",
+    "inboxNote": "어떤 연결도 받을 수 없는 메시지는 LocalAI 알림으로 갑니다.",
+    "nothing": "없음: 다시 선택하세요"
+  },
+  "panel": {
+    "open": "에이전트로 설정",
+    "title": "에이전트로 {{name}} 설정",
+    "titlePlain": "{{name}} 설정",
+    "partialTitle": "설정이 완료되지 않음",
+    "undoneTitle": "실행 취소",
+    "allSet": "모두 완료",
+    "drawnBy": "LocalAI가 표시하는 화면입니다. 마지막 단계의 버튼을 누르기 전에는 아무것도 바뀌지 않습니다.",
+    "stepsLabel": "단계",
+    "stepOf": "{{count}}단계 중 {{number}}단계: {{name}}",
+    "step": {
+      "agent": "에이전트",
+      "changes": "변경 사항",
+      "tools": "도구",
+      "reach": "연락 방법",
+      "review": "검토"
+    },
+    "next": {
+      "changes": "다음: 변경 사항",
+      "tools": "다음: 도구",
+      "reach": "다음: 연락 방법",
+      "review": "다음: 검토"
+    },
+    "back": "뒤로",
+    "apply_one": "변경 {{count}}건 적용",
+    "apply_other": "변경 {{count}}건 적용",
+    "confirm": "이 설정 확인",
+    "nothing": "변경할 항목 없음",
+    "close": "{{name}}(으)로 돌아가기",
+    "reviewAgain": "다시 검토",
+    "undoAgent": "에이전트 변경 실행 취소",
+    "undoAll_one": "변경 {{count}}건 실행 취소",
+    "undoAll_other": "변경 {{count}}건 모두 실행 취소",
+    "changesTicked_one": "변경 {{count}}건 체크됨",
+    "changesTicked_other": "변경 {{count}}건 체크됨",
+    "role": "역할",
+    "roleNeeded": "{{role}} (필수)",
+    "roleOptional": "{{role}} (선택 사항)",
+    "which": "어떤 에이전트와 함께 작동해야 하나요?",
+    "noAgents": "아직 에이전트가 없습니다.",
+    "sharedBy": "{{owner}}님이 공유했습니다. 변경할 수 없으므로 애드온을 위해 작동할 수 없습니다.",
+    "shared": "공유받은 에이전트입니다. 변경할 수 없으므로 애드온을 위해 작동할 수 없습니다.",
+    "lacksAddon": "애드온이 없음",
+    "hasSkill": "애드온의 스킬 보유",
+    "lacksSkill": "애드온의 스킬 없음",
+    "usedChats_one": "채팅 {{count}}개에서 사용됨",
+    "usedChats_other": "채팅 {{count}}개에서 사용됨",
+    "usedChatsMore_one": "{{count}}개가 넘는 채팅에서 사용됨",
+    "usedChatsMore_other": "{{count}}개가 넘는 채팅에서 사용됨",
+    "usedAutomations_one": "자동화 {{count}}개",
+    "usedAutomations_other": "자동화 {{count}}개",
+    "unused": "아직 사용 안 함",
+    "newName": "{{name}} 도우미",
+    "newAgent": "이 용도로 새 에이전트 만들기",
+    "newAgentNote": "다른 에이전트는 그대로 유지됩니다.",
+    "agentName": "이름",
+    "agentModel": "모델",
+    "createNote": "이 이름과 모델로 에이전트를 지금 만듭니다. 애드온에 필요한 것은 다음 단계에서 체크한 대로 추가됩니다.",
+    "create": "에이전트 만들기",
+    "alreadyHas": "이미 있음",
+    "chooseFirst": "먼저 에이전트를 선택하세요.",
+    "changesIntro": "다음 변경은 {{name}} 자체를 바꾸며, 사용하는 모든 곳에 적용됩니다. {{uses}}.",
+    "projectAgent": "프로젝트에 속해 있습니다.",
+    "addAddon": "{{name}} 애드온 추가",
+    "needed": "필수",
+    "addAddonNote": "에이전트에 애드온의 도구를 제공합니다.",
+    "addSkill": "{{skill}} 스킬 추가",
+    "addSkillNote": "에이전트가 이 작업을 위해 불러올 수 있는 지침입니다.",
+    "addInstructions": "지침에 추가",
+    "suggested": "애드온이 제안한 텍스트입니다. 읽어 보세요. 에이전트가 이를 따릅니다.",
+    "suggestedEdited": "애드온이 제안하고 내가 편집했습니다.",
+    "editText": "텍스트 편집",
+    "doneEditing": "편집 완료",
+    "addedAtEnd": "표시된 그대로 끝에 추가됩니다. 기존 지침은 바뀌지 않습니다.",
+    "addonSays": "애드온의 설명: {{reason}}",
+    "act": {
+      "files": {
+        "title": "스스로 파일 쓰기",
+        "text": "아무도 지켜보지 않는 실행이 에이전트의 폴더에 파일을 쓸 수 있습니다."
+      },
+      "addons": {
+        "title": "스스로 애드온 작업 사용",
+        "text": "아무도 지켜보지 않는 실행이 에이전트에 있는 애드온의 작업을 호출할 수 있습니다."
+      },
+      "send": {
+        "title": "스스로 메시지 보내기",
+        "text": "아무도 지켜보지 않는 실행이 결과를 전달하는 곳 외에도 메시지를 보낼 수 있습니다."
+      },
+      "spend": {
+        "title": "스스로 유료 또는 외부 도구 사용",
+        "text": "아무도 지켜보지 않는 실행이 유료 또는 외부 도구와 네트워크를 사용할 수 있습니다."
+      }
+    },
+    "widensNote_one": "변경 {{count}}건이 {{name}}이(가) 사용자 없이 할 수 있는 일을 넓힙니다. 꺼진 상태로 시작하며, 원할 때만 체크하세요.",
+    "widensNote_other": "변경 {{count}}건이 {{name}}이(가) 사용자 없이 할 수 있는 일을 넓힙니다. 꺼진 상태로 시작하며, 원할 때만 체크하세요.",
+    "suggestionNote": "애드온이 이 변경을 제안합니다. 어떤 것을 적용할지는 직접 선택합니다.",
+    "retry": "다시 시도",
+    "reachTitle": "어떻게 연락할 수 있게 할까요?",
+    "choosePurpose": "이 연결의 용도를 선택하세요.",
+    "checkAgain": "다시 확인",
+    "addText_one": "지침에 {{count}}자 추가",
+    "addText_other": "지침에 {{count}}자 추가",
+    "changeNamed": "변경: {{name}}",
+    "willUseFor": "{{name}}은(는) {{role}}에 내 에이전트 {{agent}}을(를) 사용합니다.",
+    "willUse": "{{name}}은(는) 내 에이전트 {{agent}}을(를) 사용합니다.",
+    "dropped": "{{agent}}은(는) 더 이상 {{name}}을(를) 위해 작동하지 않습니다.",
+    "reviewChanges": "{{name}} 변경 사항",
+    "noAgentChanges": "에이전트는 변경되지 않습니다.",
+    "notAllowed": "허용 안 됨: {{grants}}",
+    "onItsOwn": "{{name}}이(가) 스스로 할 수 있는 일: {{grants}}.",
+    "stopsTitle": "무언가를 변경하는 첫 번째 도구에서 실행이 멈춥니다",
+    "allow": "허용",
+    "stopsText": "애드온의 도구 중 무언가를 변경하는 도구를 체크했는데, 에이전트는 다음을 할 수 없습니다: {{grant}}.",
+    "reviewTools": "애드온이 사용할 수 있는 도구",
+    "toolsRead_one": "읽기만 하는 도구 {{count}}개",
+    "toolsRead_other": "읽기만 하는 도구 {{count}}개",
+    "toolsWrite_one": "도구 {{count}}개가 무언가를 변경합니다: {{names}}",
+    "toolsWrite_other": "도구 {{count}}개가 무언가를 변경합니다: {{names}}",
+    "toolsPrivate": "내 데이터를 읽음: {{names}}",
+    "reviewReach": "연락 방법",
+    "turnOnInbox": "알림 켜기",
+    "uncovered": "{{purposes}}을(를) 받는 연결이 없고 LocalAI 알림이 꺼져 있어, 이를 받지 못합니다.",
+    "delta": "사용자를 대신해 할 수 있는 일이 바뀝니다: {{changes}}.",
+    "confirmsOther": "저장하면 {{agent}}도 현재 상태로 확인됩니다. 스스로 할 수 있는 일: {{grants}}.",
+    "confirmOthers": "예, 이 에이전트들도 확인합니다",
+    "difference": {
+      "gone": "에이전트가 더 이상 없음",
+      "addonAdded": "이제 애드온이 있음",
+      "addonRemoved": "더 이상 애드온이 없음",
+      "skillAdded": "{{value}} 스킬이 추가됨",
+      "skillRemoved": "{{value}} 스킬이 제거됨",
+      "actAdded": "이제 할 수 있음: {{value}}",
+      "actRemoved": "더 이상 할 수 없음: {{value}}",
+      "textAdded": "지침에 이제 제안된 텍스트가 있음",
+      "textRemoved": "제안된 텍스트가 지침에서 제거됨",
+      "other": "정의가 편집됨"
+    },
+    "agentChanged": "이 패널이 열려 있는 동안 에이전트가 바뀌었습니다. 아무것도 적용되지 않았고 선택은 유지됩니다. 확인한 뒤 다시 적용하세요.",
+    "setupChanged": "이 패널이 열려 있는 동안 다른 곳에서 설정이 바뀌었습니다. 아무것도 적용되지 않았습니다. 단계를 확인한 뒤 다시 적용하세요.",
+    "partial": "{{agent}}은(는) 변경되었지만, {{name}}이(가) 사용자를 대신해 할 수 있는 일은 저장되지 않았습니다.",
+    "appliedToAgent": "{{agent}}에 적용됨",
+    "agentUndone": "{{agent}}의 변경 사항을 실행 취소했습니다.",
+    "stopped": "{{name}}은(는) 이제 사용자의 어떤 것도 사용하지 않습니다.",
+    "left": {
+      "agent": "{{agent}}의 변경 사항을 실행 취소할 수 없습니다. 에이전트를 열어 확인하세요.",
+      "agentChanged": "그 이후 {{agent}}이(가) 바뀌어 변경 사항을 그대로 두었습니다. 에이전트를 열어 확인하세요.",
+      "setup": "이전 설정을 정확히 되돌릴 수 없어 새 설정이 유지됩니다. 대신 모두 중지할 수 있습니다.",
+      "setupChanged": "그 이후 설정이 바뀌어 그대로 두었습니다. 대신 모두 중지할 수 있습니다."
+    },
+    "doneWith": "{{name}}이(가) 이제 {{agent}}과(와) 함께 작동합니다",
+    "donePlain": "{{name}} 설정이 완료되었습니다",
+    "doneNote_one": "변경 {{count}}건을 적용했습니다. 애드온 페이지에서 언제든지 바꿀 수 있습니다.",
+    "doneNote_other": "변경 {{count}}건을 적용했습니다. 애드온 페이지에서 언제든지 바꿀 수 있습니다.",
+    "addonTold": "애드온에 설정이 바뀌었다고 알립니다. 애드온은 허용한 것만 읽습니다.",
+    "drawnByDone": "LocalAI가 표시하는 화면입니다.",
+    "addAddonWidens": "{{name}}은(는) 이미 애드온 작업을 스스로 사용할 수 있습니다. 애드온을 추가하면 아무도 지켜보지 않을 때에도 이 애드온의 작업을 사용할 수 있으므로, 처음에는 선택되어 있지 않습니다."
+  },
+  "view": {
+    "label": "보기",
+    "list": "목록",
+    "table": "표"
+  },
+  "table": {
+    "label": "설치된 추가 기능 표",
+    "selectAll": "추가 기능 모두 선택",
+    "selectNamed": "{{name}} 선택",
+    "openNamed": "{{name}} 상세 열기",
+    "name": "이름",
+    "state": "상태",
+    "adds": "추가하는 것",
+    "version": "버전",
+    "source": "출처",
+    "actions": "작업",
+    "page": "페이지"
+  },
+  "bulk": {
+    "label": "선택한 추가 기능에 대한 작업",
+    "selected_one": "{{count}}개 선택됨",
+    "selected_other": "{{count}}개 선택됨",
+    "update": "업데이트 ({{count}})",
+    "turnOn": "켜기 ({{count}})",
+    "turnOff": "끄기 ({{count}})",
+    "remove": "제거 ({{count}})",
+    "clear": "선택 해제",
+    "progress": "진행 중: {{total}}개 중 {{done}}개 완료",
+    "ended_one": "추가 기능 {{count}}개 완료",
+    "ended_other": "추가 기능 {{count}}개 완료",
+    "endedFailed": "{{done}}개 완료, {{failed}}개 실패. 실패한 항목은 선택된 채로 남고 이유는 해당 행에 표시됩니다.",
+    "close": "닫기",
+    "failedRow": "실패",
+    "row": {
+      "queued": "대기 중",
+      "working": "진행 중",
+      "done": "완료"
+    },
+    "removeTitle_one": "추가 기능 {{count}}개를 제거할까요?",
+    "removeTitle_other": "추가 기능 {{count}}개를 제거할까요?",
+    "removeBody_one": "끄고 이 서버에서 제거합니다. 데이터는 보존되므로 다시 설치하면 이어서 쓸 수 있습니다. 삭제되는 것은 없습니다.",
+    "removeBody_other": "끄고 이 서버에서 제거합니다. 데이터는 보존되므로 다시 설치하면 이어서 쓸 수 있습니다. 삭제되는 것은 없습니다.",
+    "removeConfirm": "{{count}}개 제거"
+  },
+  "move": {
+    "noticeTitle": "{{library}}에서도 이 애드온을 제공합니다",
+    "noticeBody": "이 사본은 업로드한 파일에서 설치되었습니다. 데이터와 함께 {{library}}(으)로 옮기면 이후 버전을 그곳에서 받을 수 있습니다.",
+    "action": "이 라이브러리로 옮기기",
+    "actionNamed": "{{name}}을(를) {{library}}(으)로 옮기기",
+    "title": "{{name}}을(를) 이 라이브러리로 옮기기",
+    "from": "현재 출처",
+    "to": "옮길 곳",
+    "fromValue": "{{origin}}, 버전 {{version}}",
+    "toValue": "{{library}}, 버전 {{version}}",
+    "signer": "서명자",
+    "warning": "{{library}}의 게시자가 {{name}}에 있는 모든 데이터를 받습니다. 이 게시자를 신뢰할 때만 옮기세요.",
+    "keeps": "먼저 백업을 만듭니다. 선택, 연결, 권한, 알림은 유지됩니다. 새 패키지가 시작되지 않으면 현재 버전이 다시 실행됩니다.",
+    "oneWay": "데이터는 업로드한 파일로 되돌릴 수 없습니다.",
+    "confirm": "{{name}}의 모든 데이터를 {{library}} 게시자에게 제공",
+    "confirmAction": "옮기기",
+    "running": "옮기는 중입니다. 백업을 만든 다음 새 패키지를 시작합니다.",
+    "failed": "옮기기를 마치지 못했습니다. 기존 버전과 데이터는 그대로 설치되어 있습니다.",
+    "reviewAgain": "다시 검토",
+    "done": "{{name}}은(는) 이제 {{library}}에서 제공됩니다.",
+    "errors": {
+      "source": "서명되지 않은 파일로 설치한 애드온의 데이터만 라이브러리로 옮길 수 있습니다. 변경된 것은 없습니다.",
+      "target": "데이터는 이 서버에 있는 라이브러리의 서명된 패키지로만 옮길 수 있습니다. 변경된 것은 없습니다.",
+      "addon": "라이브러리 패키지는 다른 애드온입니다. 변경된 것은 없습니다.",
+      "older": "라이브러리가 데이터를 기록한 버전보다 오래된 버전을 제공합니다. 변경된 것은 없습니다.",
+      "publisher": "다른 게시자가 이 애드온의 이전 버전에 서명했으므로 데이터를 옮길 수 없습니다. 변경된 것은 없습니다."
     }
   }
 }

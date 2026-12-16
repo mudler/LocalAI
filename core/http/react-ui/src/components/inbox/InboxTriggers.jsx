@@ -9,8 +9,9 @@ import OpsRing from './OpsRing'
 // ring. The words come from nav, which is always loaded.
 function useEntryName() {
   const { t } = useTranslation('nav')
-  const { unread, ops, opsOnly } = useInboxEntry()
+  const { unread, waiting, ops, opsOnly } = useInboxEntry()
   const parts = [opsOnly ? t('activityEntry') : unread > 0 ? t('inboxUnread', { count: unread }) : t('items.inbox')]
+  if (waiting > 0) parts.push(t('inboxWaiting', { count: waiting }))
   if (ops.count > 0) parts.push(t('inboxOps', { count: ops.count }))
   if (ops.failed) parts.push(t('inboxOpsFailed', { count: ops.failedCount }))
   return parts.join(', ')

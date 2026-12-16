@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import i18next from 'i18next'
 import {
   badgeText, sourceOf, toneOf, iconOf, targetOf, reasonText, bodyOf, dayOf, groupByDay, filterItems,
-  hasUnreadFailure, entryVisible, inboxOff, streamWanted, textOf, WATCH_CODES, linkDisabled, runProgressOf, runItemKind,
+  hasUnreadFailure, entryVisible, addonOf, inboxOff, streamWanted, textOf, WATCH_CODES, linkDisabled, runProgressOf, runItemKind,
 } from '../../src/utils/inbox.js'
 
 const note = (extra = {}) => ({ id: 1, kind: 'run_ended', status: 'ok', title: 'T', body: '', link: '', read: false, created: '', ...extra })
@@ -243,6 +243,9 @@ test('inbox: the model codes are worded from their params', async () => {
   )
   assert.equal(textOf(modelNote('models.upgradeFailed', { name: 'q', rolledBack: false }, { body: '' }), t).body, 'The old version keeps serving.')
   assert.deepEqual(textOf(modelNote('models.removedOld', { name: 'q', files: 3 }), t), { title: 'Model q: old version removed', body: '3 old files deleted.' })
+  assert.deepEqual(textOf(modelNote('models.evicted', { node: 'gpu-a', model: 'big', count: 2, names: ['old', 'older'] }), t), { title: 'Unloaded old, older on gpu-a to load big', body: 'stored body' })
+  assert.equal(textOf(modelNote('models.evicted', { node: 'gpu-a', model: 'big', count: 5, names: ['a', 'b', 'c'] }), t).title, 'Unloaded a, b, c and 2 more on gpu-a to load big')
+  assert.deepEqual(textOf(modelNote('models.evicted', { node: 'gpu-a' }), t), { title: 'stored', body: 'stored body' })
   // Params that do not fit show the stored text.
   assert.deepEqual(textOf(modelNote('models.updateAvailable', { family: 'backends', count: 2 }), t), { title: 'stored', body: 'stored body' })
   assert.deepEqual(textOf(modelNote('models.upgradeDone', {}), t), { title: 'stored', body: 'stored body' })
@@ -262,6 +265,7 @@ test('inbox: the model codes are worded in every language', async () => {
       textOf(modelNote('models.upgradeFailed', { name: 'NAME', rolledBack: true, error: 'ERR' }), t),
       textOf(modelNote('models.upgradeFailed', { name: 'NAME', rolledBack: false }, { body: '' }), t),
       textOf(modelNote('models.removedOld', { name: 'NAME', files: 2 }), t),
+      textOf(modelNote('models.evicted', { node: 'NODE', model: 'NAME', count: 1, names: ['OLD'] }), t),
     ]
     for (const o of out) {
       assert.ok(o.title !== 'stored' && !o.title.includes('{{') && !o.body.includes('{{'), `${l}: ${JSON.stringify(o)}`)
@@ -388,4 +392,42 @@ test('inbox: the lines of a watch are worded from their code, in the language of
       assert.ok(out.body && !out.body.includes('inbox.codes'), `${lng} ${code}: ${out.body}`)
     }
   }
+})
+
+test('inbox: the request of an automation is worded from its code, in the language of the person', async () => {
+  const row = (code, params) => note({ code: `approval.${code}`, title: 'stored title', body: 'stored English line', params })
+  const en = await translator('en')
+  const p = { workflow: 'Weekly note', step: 'Post the note' }
+  assert.deepEqual(textOf(row('step', p), en), { title: 'Weekly note waits for you', body: 'Post the note: approve or reject it before it runs.' })
+  assert.equal(textOf(row('agentCall', p), en).body, 'Post the note: the agent wants to make a call that sends or deletes.')
+  assert.equal(textOf(row('message', { ...p, message: 'Check the text' }), en).body, 'Post the note: Check the text')
+  assert.equal(textOf(row('step', { step: 'x' }), en).body, 'stored English line', 'a row without its names keeps the stored line')
+  const it = await translator('it')
+  assert.equal(textOf(row('step', p), it).title, 'Weekly note ti aspetta')
+  for (const lng of LOCALES) {
+    const t = await translator(lng)
+    for (const code of ['step', 'agentCall', 'message']) {
+      const out = textOf(row(code, { ...p, message: 'm' }), t)
+      for (const text of [out.title, out.body]) assert.ok(text && !/\{\{|inbox\.codes/.test(text), `${lng} ${code}: ${text}`)
+    }
+  }
+})
+
+test('inbox: an add-on item is from the add-on the server named', () => {
+  const n = note({ source: 'addon', title: 'LocalAI', params: { addon: 'notes', name: 'Order notes' } })
+  assert.equal(sourceOf(n), 'addon')
+  assert.equal(iconOf(n), 'puzzle')
+  assert.deepEqual(addonOf(n), { id: 'notes', name: 'Order notes' })
+  assert.deepEqual(addonOf(note({ source: 'addon', params: { addon: '../x' } })), { id: '', name: '' })
+  assert.equal(addonOf(note({ source: 'system', params: { addon: 'notes' } })), null)
+})
+
+test('inbox: an add-on item opens only a page of that add-on', () => {
+  const n = (link) => note({ source: 'addon', kind: 'needs_attention', link, params: { addon: 'notes', name: 'N' } })
+  assert.equal(targetOf(n('/app/addons/notes/orders/A-1?tab=2')), '/app/addons/notes/orders/A-1?tab=2')
+  for (const link of [
+    '', '/app/addons/notes', '/app/addons/notes/', '/app/addons/other/orders', '/app/chats/c1', '/app/settings',
+    'https://example.com/x', '//example.com', 'javascript:alert(1)', '/app/addons/notes/../other/x',
+    '/app/addons/notes/%2e%2e/x', '/app/addons/notes/a\\..\\x', '/app/addons/notes/a//b',
+  ]) assert.equal(targetOf(n(link)), '', link)
 })

@@ -66,7 +66,7 @@ func (p *Policy) Create(ctx context.Context, actor contract.Actor, addonID strin
 // IDs the owner passes, so the owner answers "which databases may this caller
 // see" from its own records.
 func (p *Policy) Accessible(ctx context.Context, actor contract.Actor, addonID string) ([]ResourceKey, error) {
-	if err := p.current(ctx, actor); err != nil {
+	if err := p.currentAddon(ctx, actor, addonID); err != nil {
 		return nil, err
 	}
 	p.store.mu.Lock()
@@ -327,7 +327,7 @@ func (p *Policy) admitCreate(ctx context.Context, actor contract.Actor, key Reso
 	case <-ctx.Done():
 		return ctx.Err()
 	}
-	if err := p.current(ctx, actor); err != nil {
+	if err := p.currentAddon(ctx, actor, key.AddonID); err != nil {
 		return err
 	}
 	if p.isHeld(key.AddonID) {

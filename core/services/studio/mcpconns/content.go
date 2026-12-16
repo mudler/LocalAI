@@ -11,6 +11,30 @@ import (
 // maxContentBytes caps the text of a prompt or resource read from a connector.
 const maxContentBytes = 256 << 10
 
+// maxListPages bounds how many pages one list call follows, so a server that
+// keeps returning a cursor cannot hold a request until its timeout.
+const maxListPages = 100
+
+// collectPages follows nextCursor until the server stops returning one. A
+// failed page, or a server still offering pages after maxListPages, fails the
+// whole list.
+func collectPages[T any](page func(cursor string) (items []T, next string, err error)) ([]T, error) {
+	var items []T
+	cursor := ""
+	for range maxListPages {
+		got, next, err := page(cursor)
+		if err != nil {
+			return nil, err
+		}
+		items = append(items, got...)
+		if next == "" {
+			return items, nil
+		}
+		cursor = next
+	}
+	return nil, fmt.Errorf("the server still returned a cursor after %d pages", maxListPages)
+}
+
 // Prompt is a prompt that a connector's server offers.
 type Prompt struct {
 	Name, Title, Description string
@@ -69,15 +93,21 @@ func (s *Service) Prompts(ctx context.Context, user, id string) ([]Prompt, error
 	}
 	cctx, cancel := context.WithTimeout(ctx, s.o.CallTimeout)
 	defer cancel()
-	res, err := se.conn.cs.ListPrompts(cctx, nil)
+	prompts, err := collectPages(func(cursor string) ([]*mcp.Prompt, string, error) {
+		res, err := se.conn.cs.ListPrompts(cctx, &mcp.ListPromptsParams{Cursor: cursor})
+		if err != nil {
+			return nil, "", err
+		}
+		return res.Prompts, res.NextCursor, nil
+	})
 	if err != nil {
 		return nil, s.fail(ctx, c, "list its prompts", err)
 	}
-	out := make([]Prompt, 0, len(res.Prompts))
-	for _, p := range res.Prompts {
-		pr := Prompt{Name: p.Name, Title: p.Title, Description: p.Description}
+	out := make([]Prompt, 0, len(prompts))
+	for _, p := range prompts {
+		pr := Prompt{Name: p.Name, Title: scrub(p.Title, se.hidden), Description: scrub(p.Description, se.hidden)}
 		for _, a := range p.Arguments {
-			pr.Arguments = append(pr.Arguments, PromptArg{Name: a.Name, Description: a.Description, Required: a.Required})
+			pr.Arguments = append(pr.Arguments, PromptArg{Name: a.Name, Description: scrub(a.Description, se.hidden), Required: a.Required})
 		}
 		out = append(out, pr)
 	}
@@ -106,7 +136,8 @@ func (s *Service) GetPrompt(ctx context.Context, user, id, name string, args map
 			b.WriteString(tc.Text)
 		}
 	}
-	return capText(b.String()), nil
+	// Scrubbed before the cut, which could leave the start of a value.
+	return capText(scrub(b.String(), se.hidden)), nil
 }
 
 // Resources lists the resources of the user's connector.
@@ -117,13 +148,19 @@ func (s *Service) Resources(ctx context.Context, user, id string) ([]Resource, e
 	}
 	cctx, cancel := context.WithTimeout(ctx, s.o.CallTimeout)
 	defer cancel()
-	res, err := se.conn.cs.ListResources(cctx, nil)
+	resources, err := collectPages(func(cursor string) ([]*mcp.Resource, string, error) {
+		res, err := se.conn.cs.ListResources(cctx, &mcp.ListResourcesParams{Cursor: cursor})
+		if err != nil {
+			return nil, "", err
+		}
+		return res.Resources, res.NextCursor, nil
+	})
 	if err != nil {
 		return nil, s.fail(ctx, c, "list its resources", err)
 	}
-	out := make([]Resource, 0, len(res.Resources))
-	for _, r := range res.Resources {
-		out = append(out, Resource{URI: r.URI, Name: r.Name, Description: r.Description, MIMEType: r.MIMEType})
+	out := make([]Resource, 0, len(resources))
+	for _, r := range resources {
+		out = append(out, Resource{URI: r.URI, Name: scrub(r.Name, se.hidden), Description: scrub(r.Description, se.hidden), MIMEType: r.MIMEType})
 	}
 	return out, nil
 }
@@ -147,7 +184,7 @@ func (s *Service) ReadText(ctx context.Context, user, id, uri string) (string, e
 			parts = append(parts, ct.Text)
 		}
 	}
-	return capText(strings.Join(parts, "\n")), nil
+	return capText(scrub(strings.Join(parts, "\n"), se.hidden)), nil
 }
 
 func capText(s string) string {

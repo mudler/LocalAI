@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"path"
+	"slices"
 	"strings"
 )
 
@@ -159,9 +160,21 @@ type Preset struct {
 	// only when it came from a profile. A profile has no placement.
 	Profile bool `json:"profile,omitempty"`
 	// Set groups the profiles into independent choices. Empty is the default
-	// set; ProfileSetConcurrency is the slot count. A switch within a set
-	// only unsets the keys of that set's profiles. Profiles only.
+	// set; ProfileSetConcurrency is the slot count, ProfileSetDrafting the
+	// drafting mode, ProfileSetPlacement where the model is placed and
+	// ProfileSetPatches the LocalAI speed patches. A switch within a set only unsets the keys of that set's
+	// profiles. Profiles only.
 	Set string `json:"set,omitempty"`
+	// Clears lists options entries, by name, that a profile removes and that
+	// must be absent for it to be current: entries another part of LocalAI
+	// writes (ReservedOptions), which are not in the flag table. Profiles only.
+	Clears []string `json:"clears,omitempty"`
+	// DraftMode is the drafting mode (a Drafting.Modes id) a profile of the
+	// ProfileSetDrafting set picks. A client writes the mode through the
+	// drafting capability, then the settings. The profile is current when the
+	// config reads back as that mode and every setting holds. A mode that
+	// needs a draft model file leaves the file to the person. Optional.
+	DraftMode string `json:"draft_mode,omitempty"`
 	// Streams is the number of requests a concurrency profile serves at
 	// once. Profiles only.
 	Streams int `json:"streams,omitempty"`
@@ -313,12 +326,18 @@ func (e *Engine) Validate() error {
 		if f.Type == TypeEnum && len(f.Enum) == 0 {
 			bad("engine %s: enum flag %s lists no value", e.ID, f.Key)
 		}
+		if len(f.Named) > 0 && f.Type != TypeString {
+			bad("engine %s: flag %s has named values, so it must be a string", e.ID, f.Key)
+		}
 		if f.LocalAIOnly {
 			if f.Target != TargetOption || len(f.CLI) > 0 || len(f.CLINegated) > 0 || f.Raw {
 				bad("engine %s: flag %s is LocalAI only, so it must be a plain option with no command-line spelling", e.ID, f.Key)
 			}
 		} else if e.Command != nil && len(f.CLI) == 0 {
 			bad("engine %s: flag %s has no command-line spelling", e.ID, f.Key)
+		}
+		if f.Env != "" && !f.LocalAIOnly {
+			bad("engine %s: flag %s sets the variable %s, so it must be LocalAI only", e.ID, f.Key, f.Env)
 		}
 		addCLI(f.Key, append(append([]string{}, f.CLI...), f.CLINegated...))
 	}
@@ -387,6 +406,14 @@ func (e *Engine) Validate() error {
 		}
 		if p.Placement != nil && e.Placement == nil {
 			bad("engine %s: preset %s has a placement but the engine has no placement capability", e.ID, p.ID)
+		}
+		if len(p.Clears) > 0 && !p.Profile {
+			bad("engine %s: preset %s clears options but is not a profile", e.ID, p.ID)
+		}
+		for _, name := range p.Clears {
+			if !slices.Contains(e.ReservedOptions, name) {
+				bad("engine %s: profile %s clears %q, which is not a reserved option", e.ID, p.ID, name)
+			}
 		}
 		if p.Profile && p.Placement != nil {
 			bad("engine %s: profile %s has a placement", e.ID, p.ID)

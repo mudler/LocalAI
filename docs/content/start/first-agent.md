@@ -32,7 +32,7 @@ On the Agents page, choose **Chat** on the agent's row and write a message. The 
 
 ## Let it work by itself
 
-Open **Triggers** and make a schedule, for example `weekdays 09:00`, with the agent and a prompt. Each run is a normal chat in your history. The result shows up in **Notifications**. Like saved agents, triggers need their feature switched on on a server with accounts.
+Open **Automations** and make a schedule, for example `weekdays 09:00`, with the agent and a prompt. Each run is a normal chat in your history. The result shows up in **Notifications**. Like saved agents, triggers need their feature switched on on a server with accounts.
 
 To talk to the agent from your phone, add a Telegram connection. The Telegram add-on must be installed first. See [Chat apps and connections]({{% relref "/features/chat-apps" %}}).
 
@@ -42,7 +42,7 @@ To talk to the agent from your phone, add a Telegram connection. The Telegram ad
 - **A tool is missing.** The chat lists what was unavailable at the start of the turn. Check that the MCP server is configured on the model, the add-on is enabled, and the collection or skill still exists.
 - **An MCP server does not answer.** An MCP server that does not answer makes its tools time out. Open the model's `mcp:` configuration and test the server.
 - **Folder missing.** The agent's folder was deleted, or it was imported without a folder that exists here. The agent does not start until you restore the folder from the Trash or choose another one in **Files**.
-- **A trigger did not start.** Open it on the **Triggers** page: it shows why a run was skipped or failed.
+- **A trigger did not start.** Open it on the **Automations** page: it shows why a run was skipped or failed.
 
 ## Next steps
 

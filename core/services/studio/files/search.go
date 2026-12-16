@@ -247,11 +247,62 @@ func (s *Service) searchIndex(ctx context.Context, a workspace.Actor, root strin
 		// rather than a cap.
 		if len(pending) == pendingCheck {
 			if total, err := st.CountPending(ctx, root); err == nil && total > len(pending) {
-				indexing += total - len(pending)
+				indexing += s.uncheckedPending(ctx, st, a, root, pending, total)
 			}
 		}
 	}
 	return hits, indexing, limited
+}
+
+// uncheckedPending is how many of the total pending documents below root,
+// past the checked ones, a may read. Below a folder that a reads they all
+// are, except the documents of the add-on skill layer that the per-user
+// add-on check refuses (the store hides those): they are counted per add-on
+// and left out, for a root that holds the layer and for one inside it. A
+// check that cannot answer leaves out the whole layer.
+func (s *Service) uncheckedPending(ctx context.Context, st textindex.Store, a workspace.Actor, root string, checked []textindex.Entry, total int) int {
+	rest := total - len(checked)
+	if s.addonAccess == nil || a.Principal == AdminPrincipal ||
+		!(workspace.Within(AddonSkillsPath, root) || workspace.Within(root, AddonSkillsPath)) {
+		return rest
+	}
+	// hide leaves out the pending documents that were not checked and are
+	// below both dir and root.
+	hide := func(dir string) {
+		scope := dir
+		switch {
+		case workspace.Within(dir, root):
+		case workspace.Within(root, dir):
+			scope = root
+		default:
+			return
+		}
+		n, err := st.CountPending(ctx, scope)
+		if err != nil {
+			return
+		}
+		for _, e := range checked {
+			if textindex.Under(e.Path, scope) {
+				n--
+			}
+		}
+		rest -= n
+	}
+	ids, err := s.AddonSkillIDs(ctx)
+	if err != nil {
+		hide(AddonSkillsPath)
+		return max(rest, 0)
+	}
+	for _, id := range ids {
+		if ok, err := s.addonAccess(ctx, a.Principal, id); err != nil {
+			rest = total - len(checked)
+			hide(AddonSkillsPath)
+			break
+		} else if !ok {
+			hide(AddonSkillsPath + "/" + id)
+		}
+	}
+	return max(rest, 0)
 }
 
 // mayReadEntry reports whether a may read the file of an index entry: the

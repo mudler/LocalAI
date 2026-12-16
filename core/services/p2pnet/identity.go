@@ -90,8 +90,40 @@ func writeNewIdentity(path string) (crypto.PrivKey, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, fmt.Errorf("p2pnet: create identity directory: %w", err)
 	}
-	if err := atomicfile.Write(path, b, identityMode); err != nil {
+	// Install the key only if no other process did first: processes that
+	// share the folder may create it at the same moment, and a rename would
+	// leave one of them running a key that is no longer on the disk. A hard
+	// link of a complete temporary file creates the name or fails, so the
+	// file is never seen half written.
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".identity-*")
+	if err != nil {
 		return nil, fmt.Errorf("p2pnet: install identity: %w", err)
+	}
+	defer func() { _ = os.Remove(tmp.Name()) }()
+	if _, err := tmp.Write(b); err != nil {
+		_ = tmp.Close()
+		return nil, fmt.Errorf("p2pnet: install identity: %w", err)
+	}
+	if err := tmp.Sync(); err != nil {
+		_ = tmp.Close()
+		return nil, fmt.Errorf("p2pnet: install identity: %w", err)
+	}
+	if err := tmp.Close(); err != nil {
+		return nil, fmt.Errorf("p2pnet: install identity: %w", err)
+	}
+	if err := os.Chmod(tmp.Name(), identityMode); err != nil {
+		return nil, fmt.Errorf("p2pnet: install identity: %w", err)
+	}
+	if err := os.Link(tmp.Name(), path); err != nil {
+		if errors.Is(err, fs.ErrExist) {
+			// Another process created it: run that key.
+			return LoadOrCreateIdentity(path)
+		}
+		// A file system without hard links: install it as before.
+		xlog.Debug("p2pnet: no hard link for the identity, renaming it into place", "error", err)
+		if err := atomicfile.Write(path, b, identityMode); err != nil {
+			return nil, fmt.Errorf("p2pnet: install identity: %w", err)
+		}
 	}
 	return k, nil
 }

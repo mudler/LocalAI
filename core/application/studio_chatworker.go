@@ -16,6 +16,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/messaging"
 	"github.com/mudler/LocalAI/core/services/nodes"
 	"github.com/mudler/LocalAI/core/services/studio/session"
+	"github.com/mudler/LocalAI/core/services/studio/workflows/nodes/agent"
 	"github.com/mudler/LocalAI/internal"
 )
 
@@ -207,8 +208,13 @@ func (a *Application) studioWorkerRunLimit(origin string) time.Duration {
 			limit = config.DefaultMCPCIJobTimeout
 		}
 		return limit + chatWorkerGrace
-	case session.OriginTrigger:
+	case session.OriginTrigger, session.OriginAddon:
+		// An agent run of an add-on has the limit of a trigger run.
 		return a.applicationConfig.EffectiveChatsTriggerRunLimit() + chatWorkerGrace
+	case session.OriginWorkflow:
+		// An agent step runs on the frontend of the workflows host, never on
+		// a worker; the bound is the longest limit of a step.
+		return agent.MaxLimit + chatWorkerGrace
 	}
 	return 0
 }

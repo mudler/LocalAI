@@ -12,28 +12,36 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/json"
 	"encoding/pem"
 	"errors"
 	"fmt"
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/http/auth"
 	"github.com/mudler/LocalAI/core/services/addons"
+	"github.com/mudler/LocalAI/core/services/addons/artifacts"
 	"github.com/mudler/LocalAI/core/services/addons/gateway"
 	"github.com/mudler/LocalAI/core/services/addons/policy"
+	addonruntime "github.com/mudler/LocalAI/core/services/addons/runtime"
+	"github.com/mudler/LocalAI/core/services/studio"
+	"github.com/mudler/LocalAI/core/services/studio/files"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 	"github.com/mudler/LocalAI/pkg/system"
 	"github.com/mudler/xlog"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"gorm.io/gorm"
+	"io"
 	"log/slog"
 	"math/big"
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/fstest"
 	"time"
 )
 
@@ -161,7 +169,7 @@ var _ = Describe("addon policy bootstrap", func() {
 		Expect(errors.Is(e, gateway.ErrForbidden)).To(BeTrue())
 		// The decision follows the manager's installed and enabled state.
 		status := &statusFixture{}
-		authority := addonCreateAuthority(status, func(context.Context, contract.Actor) error { return nil })
+		authority := addonCreateAuthority(status, func(context.Context, contract.Actor) error { return nil }, nil)
 		for _, row := range []struct {
 			name   string
 			status addons.Status
@@ -183,7 +191,7 @@ var _ = Describe("addon policy bootstrap", func() {
 			Expect(err).To(HaveOccurred(), row.name)
 			Expect(gateway.StatusFor(err)).To(Equal(row.want), row.name)
 		}
-		Expect(addonCreateAuthority(nil, func(context.Context, contract.Actor) error { return nil })(context.Background(), actor, "sample")).NotTo(Succeed())
+		Expect(addonCreateAuthority(nil, func(context.Context, contract.Actor) error { return nil }, nil)(context.Background(), actor, "sample")).NotTo(Succeed())
 	})
 
 	It("reconciles registrations left pending before the owner starts serving", func() {
@@ -294,6 +302,10 @@ var _ = Describe("addon owner in a full application start", func() {
 			})
 		})
 		owner := config.AddonConfig{Enabled: true, InstanceID: "owner", OwnerID: "owner", OwnerAddress: "https://owner.example", StorageID: "local", Root: root, ListenAddress: "127.0.0.1:0", Transport: ownerTransport()}
+		// A file result that carol got before the start, while she still had
+		// the add-on.
+		carol := contract.Actor{UserID: "carol", CredentialID: "c", Mode: auth.AddonModeNamedUser}
+		result := seedAddonArtifact(ctx, root, carol, "sample")
 		a, e := New(
 			config.WithContext(ctx), config.WithSystemState(state), config.WithDataPath(dir),
 			config.WithAuthEnabled(true), config.WithAuthDatabaseURL(filepath.Join(dir, "auth.db")), config.WithAuthAPIKeyHMACSecret("secret"),
@@ -304,8 +316,86 @@ var _ = Describe("addon owner in a full application start", func() {
 		Expect(a.AuthDB()).NotTo(BeNil())
 		Expect(a.AddonGateway()).NotTo(BeNil())
 		Expect(a.AddonManager()).NotTo(BeNil())
+		// The workspace hides the skills of an add-on that a user may not use.
+		Expect(a.AuthDB().Create(&auth.User{ID: "carol", Name: "carol", Role: auth.RoleUser, Status: auth.StatusActive}).Error).To(Succeed())
+		// The add-ons feature is the first gate of the skill layer too.
+		Expect(auth.UpdateUserPermissions(a.AuthDB(), "carol", auth.PermissionMap{auth.FeatureAddons: true})).To(Succeed())
+		// The artifact store got the per-user check too.
+		_, e = a.AddonGateway().Artifacts.Status(ctx, carol, result)
+		Expect(e).NotTo(HaveOccurred())
+		_, _, e = auth.UpdateAddonAllowlist(a.AuthDB(), "carol", auth.AddonAllowlist{Enabled: true, Addons: []string{"a"}})
+		Expect(e).NotTo(HaveOccurred())
+		_, e = a.AddonGateway().Artifacts.Status(ctx, carol, result)
+		Expect(e).To(MatchError(artifacts.ErrNotFound))
+		f := a.StudioFiles()
+		Expect(f.Available()).To(BeTrue())
+		for _, id := range []string{"a", "b"} {
+			Expect(f.SyncAddonSkills(ctx, id, fstest.MapFS{"s/SKILL.md": {Data: []byte("---\nname: s\ndescription: S.\n---\nbody\n")}})).To(Succeed())
+		}
+		Expect(f.EnsureHome(ctx, "carol")).To(Succeed())
+		kids, e := f.Store().List(ctx, files.UserActor("carol"), files.AddonSkillsPath)
+		Expect(e).NotTo(HaveOccurred())
+		Expect(kids).To(HaveLen(1))
+		Expect(kids[0].Name).To(Equal("a"))
+		// The manager got its per-user check at start, so the database was
+		// already there: a closed store now makes a read unavailable.
+		sqlDB, e := a.AuthDB().DB()
+		Expect(e).NotTo(HaveOccurred())
+		Expect(sqlDB.Close()).To(Succeed())
+		_, _, e = a.AddonManager().AppAsset(ctx, contract.Actor{UserID: "carol", Mode: auth.AddonModeNamedUser}, "sample", "")
+		Expect(e).To(MatchError(auth.ErrAddonUnavailable))
+		// So did the connector manager: without the check this call would be
+		// a refusal, and without the store it must be an outage.
+		Expect(a.StudioConnectors()).NotTo(BeNil())
+		_, e = a.StudioConnectors().AuthorizeConnector(ctx, studio.ConnectorCallScope{Purpose: studio.ConnectorPurposeVerifyToken, Principal: "carol", AddonID: "sample", Kind: "chat"},
+			contract.ConnectorRequest{Op: contract.ConnectorOpMe, Kind: "chat", Token: "t"})
+		Expect(e).To(MatchError(gateway.ErrUnavailable))
+		// And the trigger host: an event is taken by no watch it cannot check.
+		Expect(a.StudioTriggers()).NotTo(BeNil())
+		e = a.StudioTriggers().Emit(ctx, studio.EmitInput{Owner: "carol", Addon: "sample"})
+		Expect(e).To(MatchError(gateway.ErrUnavailable))
+		// And the files: the skill of an add-on is not read unchecked.
+		_, _, e = f.ReadAddonSkill(ctx, "carol", "sample", "s")
+		Expect(e).To(MatchError(files.ErrAddonAccessUnavailable))
 	})
 })
+
+// openArtifacts allows everything and answers every output with the same
+// bytes, so a spec can put a complete artifact into a store.
+type openArtifacts struct{ artifacts.Authority }
+
+func (openArtifacts) Authorize(context.Context, contract.Actor, policy.ResourceKey, policy.Action) error {
+	return nil
+}
+func (openArtifacts) Admit(ctx context.Context, _ contract.Actor, _ policy.ResourceKey, _ policy.Action, run func(context.Context) error) error {
+	return run(ctx)
+}
+func (openArtifacts) Runtime(context.Context, string) (addonruntime.Instance, error) {
+	return addonruntime.Instance{Generation: 1, Client: outputOnly{}}, nil
+}
+
+type outputOnly struct{ contract.Runtime }
+
+func (outputOnly) OpenOutput(context.Context, contract.Envelope, string) (io.ReadCloser, error) {
+	return io.NopCloser(strings.NewReader("data")), nil
+}
+
+// seedAddonArtifact stores a complete artifact of the actor where an owner
+// with this add-on root keeps its artifacts, and returns its identifier.
+func seedAddonArtifact(ctx context.Context, root string, actor contract.Actor, addonID string) string {
+	GinkgoHelper()
+	Expect(os.MkdirAll(root, 0o700)).To(Succeed())
+	store, err := artifacts.Open(artifacts.Options{Dir: filepath.Join(root, "artifacts"), Policy: openArtifacts{}, Runtime: openArtifacts{},
+		Addon: func(context.Context, string) (artifacts.AddonState, error) {
+			return artifacts.AddonState{Installed: true, Enabled: true, Generation: 1}, nil
+		}})
+	Expect(err).NotTo(HaveOccurred())
+	art, err := store.IngestSources(ctx, actor, contract.Request{AddonID: addonID, ResourceID: "r", OperationID: "op", Generation: 1, Action: "read", Arguments: json.RawMessage(`{}`)},
+		[]policy.ResourceKey{{AddonID: addonID, ResourceID: "r"}}, contract.OutputDescription{Handle: "h", Name: "r.csv", MediaType: "text/csv", Size: 4})
+	Expect(err).NotTo(HaveOccurred())
+	Expect(store.Close()).To(Succeed())
+	return art.ID
+}
 
 // TestAddonOwnershipWarningProcess deliberately does not run the Ginkgo suite.
 // The logger is installed before producers start and is never restored.

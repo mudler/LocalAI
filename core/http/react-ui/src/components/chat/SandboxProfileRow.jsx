@@ -3,6 +3,7 @@ import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button, Callout } from '../ui'
 import { activeProfile, disabledReason, fellBack, percentOf, phaseOf, profileById, profileMode, profilesOf, pulling, sourceOf } from '../../utils/chatSandboxProfile'
+import PrepProgress from './PrepProgress'
 import './sandboxprofile.css'
 
 // The Sandbox profile row of the chat's Tools menu, next to the Network row:
@@ -77,10 +78,11 @@ export default function SandboxProfileRow({ view }) {
         </div>
       )}
       {busy.map(p => (
-        <div key={p.id} className="chat-sandbox-profile__progress" data-testid={`chat-sandbox-profile-pulling-${p.id}`}>
-          <progress value={percentOf(p)} max="100" aria-label={t('sandboxProfile.preparing', { title: p.title, percent: percentOf(p) })} />
-          <span>{t('sandboxProfile.preparing', { title: p.title, percent: percentOf(p) })}</span>
-        </div>
+        <PrepProgress
+          key={p.id} testId={`chat-sandbox-profile-pulling-${p.id}`}
+          label={t('sandboxProfile.preparing', { title: p.title })}
+          percent={percentOf(p) || undefined}
+        />
       ))}
       {profilesOf(view).filter(p => phaseOf(p) === 'failed').map(p => (
         <p key={p.id} className="chat-sandbox-profile__error" role="alert" data-testid={`chat-sandbox-profile-failed-${p.id}`}>

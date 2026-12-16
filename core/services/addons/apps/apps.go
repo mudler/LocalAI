@@ -41,6 +41,8 @@ type Snapshot struct {
 	HostOps        []string
 	HostOperations *hostops.RequestSummary
 	Unavailable    bool
+	// Required is true when the running deployment requires this package.
+	Required bool
 	// Operation is the lifecycle operation that runs on the add-on now, or nil.
 	Operation *Operation
 }
@@ -62,7 +64,53 @@ type Operation struct {
 
 // List is the response of the apps list.
 type List struct {
-	Apps []App `json:"apps"`
+	// ToolAccess is the owner's positive list for the current actor. It travels
+	// only on the private carrier. Absence (including an older owner) grants nothing.
+	ToolAccess map[string]bool `json:"-"`
+	Apps       []App           `json:"apps"`
+	// Setup is the first-run setup page that an add-on holds. It is present
+	// only for administrators, and only where an add-on holds one.
+	Setup *Setup `json:"setup,omitempty"`
+	// BlockedShares says which add-ons the caller may not use although
+	// someone shared a resource of them with the caller.
+	BlockedShares []BlockedShare `json:"blockedShares,omitempty"`
+}
+
+// BlockedShare is what was shared with the caller in one add-on the caller may
+// not use. It counts the resources and names their owners, never a resource.
+type BlockedShare struct {
+	AddonID string `json:"addonId" example:"my-addon"`
+	Title   string `json:"title" example:"My add-on"`
+	// Titles carries every language when the manifest translates the title.
+	Titles map[string]string `json:"titles,omitempty"`
+	Count  int               `json:"count" example:"2"`
+	// Owners are display names. An owner without one, or whose name cannot be
+	// read, is left out.
+	Owners []string `json:"owners,omitempty"`
+}
+
+// Setup is the setup page of the add-on that holds it.
+type Setup struct {
+	AddonID string `json:"addonId" example:"fixture-distro"`
+	// Path is the page of that add-on in the UI, from its verified manifest.
+	Path string `json:"path" example:"/app/addons/fixture-distro/welcome"`
+	// Pending is true until the add-on says that the setup is done.
+	Pending bool `json:"pending"`
+	// Available is true when the page can be opened now: the add-on is on, its
+	// process runs and its UI holds the page.
+	Available bool `json:"available"`
+}
+
+// BuildSetup describes the setup page of the holder from the apps of an
+// administrator's list. page is a page identifier of the manifest.
+func BuildSetup(list []App, addonID, page string, pending bool) *Setup {
+	s := &Setup{AddonID: addonID, Path: "/app/addons/" + url.PathEscape(addonID) + "/" + url.PathEscape(page), Pending: pending}
+	i := slices.IndexFunc(list, func(a App) bool { return a.ID == addonID })
+	if i >= 0 {
+		a := list[i]
+		s.Available = a.Enabled && a.State == "running" && a.UI != nil && slices.Contains(a.UI.Pages, page)
+	}
+	return s
 }
 
 // StartRequest is the body of the start and stop routes. The generation is
@@ -256,10 +304,32 @@ type App struct {
 	// UserSettings are the per-person choices the add-on declares, from the
 	// verified manifest. The host keeps the answers; the add-on is not called.
 	UserSettings []contract.UserSetting `json:"userSettings,omitempty"`
+	// Delegable lists the delegated host operations that the verified
+	// manifest asks for (contract.DelegatedOps). Each person chooses what to
+	// delegate to the add-on; the list says that it asks, never that it holds
+	// a grant.
+	Delegable []string `json:"delegable,omitempty" example:"connector.notify,model.chat"`
+	// FeatureLevel is the feature level the verified manifest declares (1 when
+	// it sets none). The host reads it to decide what it may tell the add-on,
+	// for example an agent run that waits; it is not part of the apps API.
+	FeatureLevel uint64 `json:"-"`
+	// SeveralAgents says that the add-on asks for agent.run or tool.call and
+	// declares contract.DelegatedAgentsFeatureLevel, so a person may delegate
+	// more than one agent to it.
+	SeveralAgents bool `json:"severalAgents,omitempty"`
+	// Delegation is capabilities.delegation of the verified manifest: what the
+	// add-on suggests for the agent that works for it, the roles of its
+	// delegated agents and the purposes of its messages. It is the add-on's
+	// own text, shown to the person; it grants nothing.
+	Delegation *contract.DelegationCapability `json:"delegationSetup,omitempty"`
 	// JobsTool is the tool that runs the background jobs of the add-on's
 	// commands (capabilities.executionProvider.jobs), or empty: the add-on
 	// cannot run them. Not part of the apps API.
 	JobsTool string `json:"-"`
+	// Reminders is true when an event of the verified manifest names the
+	// people to remind: each of them may then choose, with no delegated host
+	// operation, whether and where the host reminds them.
+	Reminders bool `json:"reminders,omitempty"`
 	// UI describes what the shell loads for this app. It is present only for
 	// an enabled addon with a UI whose installed package has a sha256 digest.
 	UI *UIView `json:"ui,omitempty"`
@@ -285,7 +355,8 @@ type NetworkView struct {
 	// Title names the network in text: the declared title, else the add-on's.
 	Title string `json:"title" example:"Example provider"`
 	// Presets are the titles the add-on gives the host's network presets.
-	Presets []contract.NetworkPreset `json:"presets,omitempty"`
+	Presets           []contract.NetworkPreset `json:"presets,omitempty"`
+	ExactDestinations bool                     `json:"exactDestinations,omitempty"`
 }
 
 // UIView is the registry entry of an addon UI: the same-origin URLs of its
@@ -315,6 +386,9 @@ type UIView struct {
 	Actions   []ChatActionView    `json:"actions,omitempty"`
 	Slots     []SlotView          `json:"slots,omitempty"`
 	Renderers []contract.Renderer `json:"renderers,omitempty"`
+	// Widgets are the components a person may add to Home. The list declares
+	// them only; Home draws one when the person's own layout names it.
+	Widgets []WidgetView `json:"widgets,omitempty"`
 	// HomeCommands contains only resolved navigation metadata for this app.
 	HomeCommands []HomeCommandView `json:"homeCommands,omitempty"`
 	// ModelActions contains only declared destinations for this installed UI.
@@ -325,6 +399,23 @@ type UIView struct {
 	// its manifest declares that its grants and tools entitle it to now. The
 	// host draws them with its own components; the addon supplies nothing.
 	Controls []string `json:"controls,omitempty" enums:"network-policy,tool-providers,sandbox-profiles" example:"network-policy"`
+}
+
+// WidgetView is a declared Home widget as the host draws it.
+type WidgetView struct {
+	// ID is the manifest identifier, which home.json names.
+	ID string `json:"id" example:"overview"`
+	// Component is the export of the add-on module that draws the content.
+	Component string `json:"component" example:"OverviewWidget"`
+	// Title and Description are the default-language text; Titles and
+	// Descriptions carry every language when the manifest localizes it.
+	Title        string            `json:"title" example:"Overview"`
+	Titles       map[string]string `json:"titles,omitempty"`
+	Description  string            `json:"description" example:"What is new."`
+	Descriptions map[string]string `json:"descriptions,omitempty"`
+	// Sizes are the offered sizes of the Home grid; DefaultSize is one of them.
+	Sizes       []string `json:"sizes" enums:"s,m,l" example:"m,l"`
+	DefaultSize string   `json:"defaultSize" enums:"s,m,l" example:"l"`
 }
 
 // HomeCommandView is a navigation declaration resolved against this installed
@@ -375,6 +466,9 @@ type AdminView struct {
 	CanStart       bool                    `json:"canStart"`
 	HostOperations *hostops.RequestSummary `json:"hostOperations,omitempty"`
 	CanStop        bool                    `json:"canStop"`
+	// Required is true when the deployment requires the add-on: it cannot be
+	// turned off, removed or purged.
+	Required bool `json:"required,omitempty"`
 	// ManagementURL opens the management view of the addon.
 	ManagementURL string `json:"managementUrl" example:"/app/addons?manage=notes"`
 	// SourceID is the library the package came from, and Official is true
@@ -444,6 +538,20 @@ func build(s Snapshot, admin bool) App {
 		us.Values = slices.Clone(us.Values)
 		a.UserSettings = append(a.UserSettings, us)
 	}
+	if h := m.Capabilities.HostOperations; h != nil {
+		for _, op := range contract.DelegatedOps {
+			if slices.Contains(h.Required, op) || slices.Contains(h.Optional, op) {
+				a.Delegable = append(a.Delegable, op)
+			}
+		}
+	}
+	usesAgents := slices.Contains(a.Delegable, contract.AgentRunOp) || slices.Contains(a.Delegable, contract.ToolCallOp)
+	a.FeatureLevel = m.RequiredFeatureLevel()
+	a.SeveralAgents = usesAgents && m.RequiredFeatureLevel() >= contract.DelegatedAgentsFeatureLevel
+	a.Reminders = m.Capabilities.HasReminderSources()
+	if d := m.Capabilities.Delegation; d != nil {
+		a.Delegation = d.Clone()
+	}
 	if m.Setup != nil {
 		a.Setup, a.Setups = m.Setup.Default(), m.Setup.ByLanguage
 	}
@@ -484,9 +592,10 @@ func build(s Snapshot, admin bool) App {
 		a.Operation = &op
 	}
 	if admin {
-		a.Admin = &AdminView{CanStart: !s.Enabled && !s.Unavailable, HostOperations: s.HostOperations, CanStop: s.Enabled, ManagementURL: "/app/addons?manage=" + url.QueryEscape(id),
+		a.Admin = &AdminView{CanStart: !s.Enabled && !s.Unavailable, HostOperations: s.HostOperations, CanStop: s.Enabled && !s.Required, Required: s.Required, ManagementURL: "/app/addons?manage=" + url.QueryEscape(id),
 			SourceID: s.Receipt.SourceID, Official: catalog.IsOfficialPackage(s.Receipt.SourceID, s.Receipt.SourceURL, s.Receipt.Verification)}
-		if s.Receipt.Verification == "sha256+sigstore" && !a.Admin.Official {
+		if !a.Admin.Official && (s.Receipt.Verification == "sha256+sigstore" ||
+			s.Receipt.Verification == packages.PublisherVerification && s.Receipt.Publisher != nil) {
 			a.Admin.Signer = s.Receipt.Signer
 		}
 	}
@@ -502,7 +611,7 @@ func networkView(title string, n *contract.NetworkCapability, controls []string)
 	if n.Title != "" {
 		title = n.Title
 	}
-	return &NetworkView{Kind: n.Kind, Title: title, Presets: slices.Clone(n.Presets)}
+	return &NetworkView{ExactDestinations: n.ExactDestinations, Kind: n.Kind, Title: title, Presets: slices.Clone(n.Presets)}
 }
 
 // state never claims more than was observed: a disabled addon is stopped, and
@@ -537,6 +646,7 @@ func uiView(id, digest string, u *contract.UI) *UIView {
 	}
 	v := &UIView{Entry: asset(u.Entry), SDK: u.SDK, Pages: slices.Clone(u.Pages), Navigation: slices.Clone(u.Navigation), ChatActions: u.ChatActionIDs()}
 	v.Actions, v.Slots, v.Renderers = contributions(u)
+	v.Widgets = widgets(u)
 	if contract.ValidateModelActions(u) == nil {
 		v.ModelActions = slices.Clone(u.ModelActions)
 	}
@@ -600,6 +710,21 @@ func contributions(u *contract.UI) ([]ChatActionView, []SlotView, []contract.Ren
 		slots = append(slots, SlotView{ID: s.ID, Slot: s.Slot, Component: s.Component, Extensions: slices.Clone(s.Extensions)})
 	}
 	return actions, slots, slices.Clone(u.Renderers)
+}
+
+// widgets turns the declared Home widgets into the view the host draws.
+func widgets(u *contract.UI) []WidgetView {
+	var out []WidgetView
+	for _, w := range u.Widgets {
+		if w.Title == nil || w.Description == nil {
+			continue
+		}
+		out = append(out, WidgetView{ID: w.ID, Component: w.Component,
+			Title: w.Title.Default(), Titles: maps.Clone(w.Title.ByLanguage),
+			Description: w.Description.Default(), Descriptions: maps.Clone(w.Description.ByLanguage),
+			Sizes: slices.Clone(w.Sizes), DefaultSize: w.DefaultSize})
+	}
+	return out
 }
 
 // resourceTexts copies the translated resource nouns of the manifest.

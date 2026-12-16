@@ -364,17 +364,47 @@ test.describe('Operations in the inbox: who sees it', () => {
 })
 
 test.describe('Operations in the inbox: Retry, Dismiss and Cancel', () => {
-  test('Retry on a failed model install dismisses the job, then installs it again', async ({ page }) => {
+  const failedInstall = () => makeOps({ operations: [op('qwen3-14b', { fullName: 'localai@qwen3-14b', error: 'checksum mismatch', cancellable: false })] })
+  const recordInstalls = (page, ops) => page.route('**/api/models/install/**', (route) => {
+    ops.calls.push(`${route.request().method()} ${new URL(route.request().url()).pathname}`)
+    return route.fulfill({ json: {} })
+  })
+
+  // The server replays the request it stored with the operation and retires the
+  // failed entry itself, so the page must not dismiss it or install by name: a
+  // URL import has no gallery name, and a pinned variant would be lost.
+  test('Retry on a failed model install has the server replay it', async ({ page }) => {
     await stubInbox(page, unreadInbox())
-    const ops = makeOps({ operations: [op('qwen3-14b', { fullName: 'localai@qwen3-14b', error: 'checksum mismatch', cancellable: false })] })
+    const ops = failedInstall()
     await stubOps(page, ops)
-    await page.route('**/api/models/install/**', (route) => {
+    await recordInstalls(page, ops)
+    await openPanel(page)
+    const replayed = page.waitForResponse('**/api/operations/job-qwen3-14b/retry')
+    await panelOf(page).getByRole('button', { name: 'Retry qwen3-14b' }).click()
+    await replayed
+    // A fallback would follow the answer at once; give it the time to.
+    await page.waitForTimeout(500)
+    expect(ops.calls).toEqual(['POST /api/operations/job-qwen3-14b/retry'])
+  })
+
+  // With no stored request the page installs by name, and dismisses first so
+  // that the failure reaches the record before the new job takes its place.
+  test('Retry on a failed model install with no stored request dismisses the job, then installs it again', async ({ page }) => {
+    await stubInbox(page, unreadInbox())
+    const ops = failedInstall()
+    await stubOps(page, ops)
+    await page.route('**/api/operations/*/retry', (route) => {
       ops.calls.push(`${route.request().method()} ${new URL(route.request().url()).pathname}`)
-      return route.fulfill({ json: {} })
+      return route.fulfill({ status: 404, json: { error: 'no stored install request for this operation' } })
     })
+    await recordInstalls(page, ops)
     await openPanel(page)
     await panelOf(page).getByRole('button', { name: 'Retry qwen3-14b' }).click()
-    await expect.poll(() => ops.calls).toEqual(['POST /api/operations/job-qwen3-14b/dismiss', 'POST /api/models/install/localai@qwen3-14b'])
+    await expect.poll(() => ops.calls).toEqual([
+      'POST /api/operations/job-qwen3-14b/retry',
+      'POST /api/operations/job-qwen3-14b/dismiss',
+      'POST /api/models/install/localai@qwen3-14b',
+    ])
   })
 
   test('Retry on a failed backend upgrade calls the upgrade, not the install', async ({ page }) => {

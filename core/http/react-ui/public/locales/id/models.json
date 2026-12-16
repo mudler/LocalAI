@@ -1,6 +1,6 @@
 {
   "lifecycle": {
-    "update": {"update": "Pembaruan tersedia", "edited": "Pembaruan tersedia, perlu pilihan Anda", "updating": "Sedang diperbarui", "failed": "Pembaruan gagal", "held": "Ditahan di versi ini"},
+    "update": {"update": "Pembaruan tersedia", "edited": "Pembaruan tersedia, perlu pilihan Anda", "updating": "Sedang diperbarui", "failed": "Pembaruan gagal", "held": "Ditahan di versi ini", "adopt": "Galeri tidak tercatat, adopsi"},
     "supporting": "Temukan model yang muat di mesin ini, pasang, dan kelola model yang sudah ada.",
     "title": "Models",
     "navLabel": "Model lifecycle",
@@ -26,7 +26,8 @@
     "toasts": {
       "loaded": "Loaded {{model}}", "stopped": "Stopped {{model}}", "enabled": "Enabled {{model}}",
       "disabled": "Disabled {{model}}", "pinned": "Pinned {{model}}", "unpinned": "Unpinned {{model}}",
-      "deleted": "Deleted {{model}}", "reloaded": "Konfigurasi model dimuat ulang"
+      "deleted": "Deleted {{model}}", "reloaded": "Konfigurasi model dimuat ulang",
+      "deleteQueued": "Penghapusan {{model}} sedang dalam antrean. Penghapusan dimulai saat operasi model yang sedang berjalan selesai, dan berkas tetap ada di disk sampai saat itu. Aktivitas menampilkan progresnya."
     },
     "confirm": {
       "stopTitle": "Stop Model", "stopMessage": "Stop model {{model}}?",
@@ -310,6 +311,26 @@
     }
   },
   "placement": {
+    "autofitUnloaded": "Muat model untuk melihat di mana llama.cpp menempatkannya.",
+    "autofit": {
+      "some": "Penempatan dipilih llama.cpp: {{gpu}} dari {{total}} layer di GPU.",
+      "all": "Penempatan dipilih llama.cpp: semua {{total}} layer di GPU.",
+      "someMoe": "Penempatan dipilih llama.cpp: {{gpu}} dari {{total}} layer di GPU, expert dari {{moe}} layer di memori sistem.",
+      "allMoe": "Penempatan dipilih llama.cpp: semua {{total}} layer di GPU, expert dari {{moe}} layer di memori sistem.",
+      "cpu": "Penempatan dipilih llama.cpp: semua {{total}} layer di CPU.",
+      "failed": "Otomatis tidak dapat menempatkan model, jadi pemuatan memakai nilai dari file model: {{reason}}",
+      "failedNoReason": "Otomatis tidak dapat menempatkan model, jadi pemuatan memakai nilai dari file model.",
+      "error": "Otomatis tidak dapat mengukur model: {{reason}}",
+      "errorNoReason": "Otomatis tidak dapat mengukur model."
+    },
+    "streaming": {
+      "title": "Streaming disk aktif.",
+      "noFit": "Model membutuhkan {{need}} memori sistem dan yang tersedia {{avail}}, jadi expert dibaca dari SSD.",
+      "on": "Streaming diatur ke Aktif, jadi expert dibaca dari SSD meskipun model muat di memori.",
+      "plain": "Expert dibaca dari SSD.",
+      "cache": "Cache expert di GPU berukuran {{size}}.",
+      "slow": "Balasan akan lebih lambat."
+    },
     "moe": {
       "title": "Experts (MoE)",
       "keepOn": "Keep experts on",
@@ -324,10 +345,13 @@
       "sliderShort": "{{count}} of {{total}}",
       "noSlider": "The layer count of this model is not reported, so there is no slider. Enter a number of layers.",
       "cache": "Expert cache",
+      "cacheDefault": "Default (Auto)",
+      "cacheDefaultSize": "Default ({{size}})",
       "cacheOff": "Off",
       "cacheMib": "Expert cache in MiB",
       "cachePlaceholder": "MiB",
-      "cacheHint": "A cache on the GPU for experts held in system memory. It takes GPU memory. A cache that is too small thrashes. Experimental.",
+      "cacheHint": "Experts that stay in system memory are cached on the GPU. Default sizes the cache for you when the model loads. A fixed size takes GPU memory, and a cache that is too small slows replies.",
+      "cacheOffNote": "With Auto placement, llama.cpp can still reserve a cache when it reads experts from the SSD. Set Disk streaming to Off to prevent that.",
       "elsewhere": "Expert placement is set by other entries in the options list ({{entries}}). Change them in the full editor. This section leaves them as they are.",
       "estimateNote": "The estimate does not include expert placement."
     }
@@ -424,5 +448,116 @@
     "toastDone_other": "{{name}} terhubung. {{count}} model ditambahkan.",
     "toastSkipped": "{{count}} model tidak ditambahkan.",
     "toastSkipped_other": "{{count}} model tidak ditambahkan."
+  },
+  "host": {
+    "chipAria": "Host Anda: {{summary}}. Tampilkan memori, GPU, dan disk.",
+    "gpu": "GPU",
+    "memory": "Memori",
+    "disk": "Disk",
+    "noGpu": "Tidak ditemukan",
+    "ramValue": "{{free}} kosong dari {{total}}",
+    "diskValue": "{{free}} kosong dari {{total}}",
+    "memoryShort": "Memori {{memory}}",
+    "cluster": "{{memory}} di {{node}}, yang terbesar dari {{nodes}} node",
+    "node": "{{memory}} di {{node}}",
+    "diskText": "{{free}} kosong dari {{total}} di disk model. {{low}}"
+  },
+  "add": {
+    "menuLabel": "Cara menambahkan model",
+    "writeLabel": "Tulis konfigurasi",
+    "writeDescription": "Atur backend, file, dan opsi secara manual.",
+    "importLabel": "Impor model",
+    "importDescription": "Dari referensi Hugging Face, URL, atau path di host ini.",
+    "remoteDescription": "Gunakan model yang berjalan di server atau layanan lain."
+  },
+  "toolbar": {
+    "contextButton": "Konteks {{size}}",
+    "contextTitle": "Panjang konteks",
+    "contextHelp": "Ukuran dan kecocokan di halaman ini diperkirakan pada panjang konteks ini.",
+    "filtersAria": "Filter, {{count}} aktif",
+    "clearAll": "Hapus semua",
+    "done": "Selesai",
+    "useCases": "Kasus penggunaan",
+    "backend": "Backend",
+    "activeLabel": "Filter aktif",
+    "remove": "Hapus filter: {{name}}",
+    "clear": "Hapus",
+    "backendChip": "Backend: {{name}}",
+    "everyBuild": "Semua build",
+    "p2pSource": "Sumber peer-to-peer",
+    "basisGpu": "Kecocokan untuk memori GPU {{memory}}",
+    "basisRam": "Kecocokan untuk memori {{memory}}",
+    "basisCluster": "Kecocokan untuk {{memory}} di {{node}}",
+    "keysTitle": "Pintasan keyboard",
+    "keysButtonTitle": "Pintasan keyboard (?)",
+    "keysOpen": "buka halaman model",
+    "keysHelp": "tampilkan daftar ini",
+    "densityTitle": "Baris ringkas (D)",
+    "reloadTitle": "Baca ulang konfigurasi model dari disk"
+  },
+  "cleanup": {
+    "toasts": {
+      "queued_one": "Penghapusan {{models}} sedang dalam antrean. Penghapusan dimulai saat operasi model yang sedang berjalan selesai, dan berkas tetap ada di disk sampai saat itu. Aktivitas menampilkan progresnya.",
+      "queued_other": "Penghapusan {{count}} model sedang dalam antrean: {{models}}. Penghapusan dimulai saat operasi model yang sedang berjalan selesai, dan berkas tetap ada di disk sampai saat itu. Aktivitas menampilkan progresnya."
+    }
+  },
+  "reclaim": {
+    "filter": "Berisiko",
+    "lastUsed": "Terakhir dipakai",
+    "lastUsedHint": "Model yang belum pernah melayani permintaan dihitung sejak waktu pemasangan.",
+    "usedAgo": "Dipakai {{when}}",
+    "status": "Pembersihan ruang",
+    "openSettings": "Buka pengaturan penyimpanan",
+    "short": "Model melampaui batas penyimpanan yang tidak bisa dipenuhi karena sisanya terlindung. Hanya model yang terlalu lama tidak dipakai yang dihapus.",
+    "noneDue": "Tidak ada model yang akan dihapus. Urutan penghapusan di daftar lengkap menunjukkan mana yang pergi lebih dulu saat ruang dibutuhkan.",
+    "mark": {
+      "due": "Akan dihapus · #{{position}}",
+      "order": "Urutan hapus #{{position}}",
+      "protected": "Terlindung"
+    },
+    "detail": {
+      "due": "Dihapus pada pemeriksaan berikutnya, nomor {{position}} dalam urutan ({{reason}}). Sematkan model untuk mempertahankannya.",
+      "order": "Nomor {{position}} dalam urutan penghapusan saat ruang dibutuhkan. Sematkan model untuk mempertahankannya.",
+      "pinned": "Terlindung: disematkan.",
+      "loaded": "Terlindung: sedang dimuat.",
+      "busy": "Terlindung: sedang dipakai.",
+      "noLimit": "Tidak dihapus: tidak ada batas.",
+      "noSpace": "Tidak dihapus: menghapusnya tidak membebaskan ruang."
+    },
+    "reason": {
+      "ttl": "terlalu lama tidak dipakai",
+      "size_cap": "melebihi batas ukuran",
+      "free_space": "ruang disk menipis"
+    },
+    "category": {
+      "models": "model",
+      "outputs": "berkas hasil",
+      "staging": "berkas transit"
+    },
+    "headsUp": {
+      "title_one": "Memasang ini menghapus {{count}} model",
+      "title_other": "Memasang ini menghapus {{count}} model",
+      "body": "Agar tetap dalam batas penyimpanan, LocalAI lebih dulu menghapus model yang paling lama tidak dipakai. Ini membebaskan {{size}}.",
+      "more_one": "{{count}} lainnya",
+      "more_other": "{{count}} lainnya",
+      "confirm": "Pasang dan hapus"
+    },
+    "limit": {
+      "failed": "Pemasangan berhenti di batas penyimpanan",
+      "cannot": "Pemasangan ini tidak bisa berhasil",
+      "category": "Kategori: {{category}}.",
+      "needed": "Ruang yang dibutuhkan: {{needed}}.",
+      "hint": "LocalAI tidak menghapus apa pun untuk ini. Ubah batasnya, atau lepas sematan atau hapus model.",
+      "tryAnyway": "Tetap coba",
+      "hintTooLarge": "LocalAI tidak menghapus apa pun untuk ini. Naikkan batas atau pilih model yang lebih kecil."
+    },
+    "why": {
+      "tooLarge": "Unduhan ini saja sudah lebih besar dari batas ukuran {{limit}}.",
+      "diskTotal": "Unduhan lebih besar dari seluruh disk ({{limit}}).",
+      "kept": "Yang tidak bisa dihapus (model yang disematkan, dimuat, atau sibuk, dan berkas yang tetap ada) sudah memakai {{kept}} dari batas ukuran {{limit}}.",
+      "over": "Bahkan setelah menghapus semua yang boleh dihapus, batas ukuran {{limit}} akan terlampaui sebesar {{shortfall}}.",
+      "minFree": "{{limit}} pada disk harus tetap kosong. Bahkan setelah menghapus semua model yang boleh dihapus, masih kurang {{shortfall}}.",
+      "noSpace": "Ruang kosong disk tidak cukup, bahkan setelah pembersihan."
+    }
   }
 }

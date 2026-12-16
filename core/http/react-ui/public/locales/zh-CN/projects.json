@@ -369,7 +369,9 @@
     "triggersDenied": "你的账户无法使用触发器",
     "triggersDeniedBody": "管理员可以为你启用。",
     "triggersNoneNoAgents": "触发器运行项目的智能体，而此项目还没有智能体。",
-    "goAgents": "前往智能体"
+    "goAgents": "前往智能体",
+    "workflowsTitle": "带步骤的自动化",
+    "workflowsLead": "属于此项目的自动化。项目成员可以回复它们的审批。"
   },
   "share": {
     "dialogIntro": "你共享给的人可以看到整个项目：文件、记忆和设置。有编辑权限的人可以修改其中的文件、记忆和设置。",

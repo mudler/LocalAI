@@ -6,34 +6,38 @@
 //
 // What the backend does with the three keys, as of this writing:
 //  - gpu_layers unset: core/backend/options.go substitutes
-//    config.DefaultNGPULayers, which is "offload every layer". The llama.cpp
-//    backend then clamps that to what fits (its fit_params option is on unless
-//    the model turns it off). So "Auto" means "all layers, trimmed to fit".
+//    config.DefaultNGPULayers (99999999), which the llama.cpp backend reads as
+//    "Auto": llama.cpp's memory fit (its fit_params option is on unless the
+//    model turns it off) places the layers on the GPU and keeps the MoE
+//    experts it must in system memory. Other backends read it as "offload
+//    every layer".
 //  - gpu_layers 0: nothing is offloaded.
-//  - gpu_layers N: N layers are requested.
+//  - gpu_layers N: N layers are requested, and the fit places nothing.
+//  - gpu_layers 999 (ALL_LAYERS): every layer, and the fit places nothing. The
+//    editor writes this for "All layers", never 99999999, which means Auto.
 //  - a negative value is read by llama.cpp as "all".
 // The estimate endpoint takes a gpu_layers value too, but a zero (or absent)
 // value means "all layers" there, so a CPU-only reading is never asked for.
 
 import { FIT_LIMIT } from './modelLedger.js'
 
-// The value LocalAI itself writes for "all layers" (config.DefaultNGPULayers).
-export const ALL_LAYERS = 99999999
-
-// A short value that also means every layer: llama.cpp clamps -ngl to the
-// model's layer count, and no shipped model has 999 layers. Presets store this
-// one so the field reads as a plain number.
-export const ALL_LAYERS_SHORT = 999
+// The value the editor writes for "all layers" (a preset stores it too, so the
+// field reads as a plain number). llama.cpp clamps -ngl to the model's layer
+// count, and no shipped model has 999 layers. It must not be 99999999: the
+// llama.cpp backend reads that as Auto (config.DefaultNGPULayers, what an unset
+// gpu_layers sends), so the fit would place the layers.
+export const ALL_LAYERS = 999
 
 // How many layers to search through when the model's own layer count is not
 // known. Past the real count the estimate stops changing, so a bound above any
 // shipped model costs only a few more requests in the search.
 export const LAYER_SEARCH_MAX = 256
 
-export const CONTEXT_PRESETS = [2048, 4096, 8192, 16384, 32768, 65536, 131072]
+export const CONTEXT_PRESETS = [2048, 4096, 8192, 16384, 32768, 65536, 131072, 262144, 524288, 1048576]
 
 export function contextLabel(value) {
   if (!Number.isFinite(value) || value <= 0) return ''
+  if (value >= 1048576 && value % 1048576 === 0) return `${value / 1048576}M`
   if (value >= 1024 && value % 1024 === 0) return `${value / 1024}K`
   return String(value)
 }
@@ -47,10 +51,11 @@ export function placementMode(value) {
   return 'custom'
 }
 
-// A value that means every layer, however it was written.
+// A value that means every layer, however it was written: a file from before
+// the editor wrote 999 holds 99999999, which still reads as all layers here.
 export function isAllLayers(value) {
   const n = Number(value)
-  return Number.isFinite(n) && (n < 0 || n >= ALL_LAYERS_SHORT)
+  return Number.isFinite(n) && (n < 0 || n >= ALL_LAYERS)
 }
 
 // The layer count to send to the estimate: null asks for all layers.

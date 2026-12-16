@@ -10,6 +10,8 @@ import (
 	"github.com/libp2p/go-libp2p/core/peer"
 	relayv2 "github.com/libp2p/go-libp2p/p2p/protocol/circuitv2/relay"
 	ma "github.com/multiformats/go-multiaddr"
+
+	"github.com/mudler/LocalAI/core/services/p2prelay/relaytoken"
 )
 
 // Default limits. A gated relay has no bandwidth limit by default; an open
@@ -31,6 +33,11 @@ const (
 	DefaultMaxPassesPerAdmin          = 64
 	DefaultPendingTTL                 = 10 * time.Minute
 	DefaultStrangerTimeout            = 10 * time.Second
+	// DefaultSkew is the clock difference tolerated when a token is checked.
+	DefaultSkew = 2 * time.Minute
+	// DefaultMaxTokenLife is the longest time from now to the expiry of a
+	// token that the relay accepts.
+	DefaultMaxTokenLife = 7 * 24 * time.Hour
 
 	// DefaultCeilingCircuitMaxBytes and DefaultCeilingCircuitMaxDuration are
 	// the most data and time per circuit that an admin may set at runtime:
@@ -195,9 +202,29 @@ type Config struct {
 	// PendingTTL is how long a peer admitted by a relay pass stays a member
 	// unless its admin confirms it with add or replace.
 	PendingTTL time.Duration
+	// IssuerKeys turns on token mode: peers become admins by presenting an
+	// enrolment token signed by one of these keys, for a limited time. Token
+	// mode excludes Open and needs a named admin (an operator), because an
+	// enrolled admin never changes the limits of the relay.
+	IssuerKeys relaytoken.KeySet
+	// DenyTenants returns the tenants whose tokens are refused and whose
+	// admins are dropped at the next sweep. Nil means none. It is called
+	// often, so it should be cheap.
+	DenyTenants func() map[string]bool
+	// Skew is the clock difference tolerated when a token is checked.
+	Skew time.Duration
+	// MaxTokenLife caps the time from now to the expiry of a token. It
+	// bounds what a leaked signing key can do: once the key is removed, no
+	// enrolment made with it outlives this time, whatever expiry the token
+	// claims. Enrolments beyond it are also dropped when the relay starts.
+	MaxTokenLife time.Duration
 	// StrangerTimeout closes the connection of a peer that is not a member
 	// (it may only present a pass or claim the relay) after this time.
 	StrangerTimeout time.Duration
+	// Now is the clock of the membership decisions: token checks, expiry,
+	// pending members, passes and the try limits. Nil means time.Now. Stream
+	// deadlines always use the wall clock. Tests set it to move time.
+	Now func() time.Time
 }
 
 // DefaultConfig returns the defaults for a gated relay (open false) or an
@@ -217,6 +244,8 @@ func DefaultConfig(open bool) Config {
 		MaxPassesPerAdmin: DefaultMaxPassesPerAdmin,
 		PendingTTL:        DefaultPendingTTL,
 		StrangerTimeout:   DefaultStrangerTimeout,
+		Skew:              DefaultSkew,
+		MaxTokenLife:      DefaultMaxTokenLife,
 	}
 	if open {
 		c.RateLimit = DefaultOpenRateLimit
@@ -251,6 +280,12 @@ func (c *Config) validate() error {
 	}
 	if c.PendingTTL <= 0 || c.StrangerTimeout <= 0 {
 		return errors.New("p2prelay: PendingTTL and StrangerTimeout must be positive")
+	}
+	if c.Skew < 0 {
+		return errors.New("p2prelay: Skew must not be negative")
+	}
+	if len(c.IssuerKeys) > 0 && c.MaxTokenLife <= 0 {
+		return errors.New("p2prelay: MaxTokenLife must be positive in token mode")
 	}
 	if c.PublicIP != nil && c.PublicIP.To4() == nil {
 		return fmt.Errorf("p2prelay: PublicIP %s is not an IPv4 address", c.PublicIP)

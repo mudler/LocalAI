@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/mudler/LocalAI/core/config"
+	"github.com/mudler/LocalAI/internal"
 	"github.com/mudler/LocalAI/pkg/downloader"
 	"github.com/mudler/LocalAI/pkg/model"
 	"github.com/mudler/LocalAI/pkg/oci"
@@ -242,7 +243,7 @@ func InstallBackendFromGallery(ctx context.Context, galleries []config.Gallery, 
 
 	xlog.Debug("Installing backend from gallery", "galleries", galleries, "name", name)
 
-	backends, err := AvailableBackends(galleries, systemState)
+	backends, _, err := AvailableBackends(galleries, systemState)
 	if err != nil {
 		return err
 	}
@@ -304,13 +305,13 @@ func InstallBackendFromGallery(ctx context.Context, galleries []config.Gallery, 
 // means the local backend directory. An entry that names no backend reports
 // "" and true: nothing to check.
 func RequiredBackendInstalled(ctx context.Context, galleries []config.Gallery, systemState *system.SystemState, name, pin string, available BackendAvailability) (string, bool, error) {
-	models, err := AvailableGalleryModels(galleries, systemState)
+	models, _, err := AvailableGalleryModels(galleries, systemState)
 	if err != nil {
 		return "", false, err
 	}
 	entry := FindGalleryElement(models, name)
 	if entry == nil {
-		return "", false, fmt.Errorf("no model found with name %q", name)
+		return "", false, fmt.Errorf("%w with name %q", ErrModelNotFound, name)
 	}
 	if entry.HasVariants() {
 		resolved, _, err := ResolveVariant(models, entry, HostResolveEnv(ctx, systemState), pin)
@@ -520,6 +521,8 @@ func InstallBackend(ctx context.Context, systemState *system.SystemState, modelL
 		Version:     config.Version,
 		URI:         string(uri),
 		Library:     config.Library,
+		// Read back by the model loader under model.BackendMetadataLocalAIVersionKey.
+		LocalAIVersion: internal.Version,
 	}
 
 	// Record the OCI digest for upgrade detection (non-fatal on failure)

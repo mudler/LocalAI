@@ -6,8 +6,9 @@
 // credential is sent, so a machine that presents another key never sees the
 // password.
 //
-// A session has no terminal, no standard input and no environment variables.
-// There is no shell, file transfer, port forwarding, agent forwarding or jump
+// A session has no terminal and no environment variables. Standard input is
+// used only by the file upload, which sends the bytes of one file.
+// There is no interactive shell, port forwarding, agent forwarding or jump
 // host. The credential never appears in an error built here.
 package sshclient
 
@@ -189,12 +190,19 @@ func (c *Conn) Run(ctx context.Context, command string, timeout time.Duration, o
 // RunCaptured also drains each raw stream to its streaming scrubber. Writers
 // must accept all bytes even if their retained-output quota is exhausted.
 func (c *Conn) RunCaptured(ctx context.Context, command string, timeout time.Duration, onStart func() error, scrub func(string) string, stdout, stderr io.Writer) (Result, error) {
+	return c.RunWithInput(ctx, command, nil, timeout, onStart, scrub, stdout, stderr)
+}
+
+// RunWithInput is RunCaptured with standard input: stdin is sent to the
+// command and then closed. A nil stdin sends nothing, as for Run.
+func (c *Conn) RunWithInput(ctx context.Context, command string, stdin io.Reader, timeout time.Duration, onStart func() error, scrub func(string) string, stdout, stderr io.Writer) (Result, error) {
 	sess, err := c.client.NewSession()
 	if err != nil {
 		return Result{}, ErrNoSession
 	}
 	defer func() { _ = sess.Close() }()
 	out, errw := &capture{}, &capture{}
+	sess.Stdin = stdin
 	sess.Stdout, sess.Stderr = out, errw
 	if stdout != nil {
 		sess.Stdout = io.MultiWriter(out, stdout)

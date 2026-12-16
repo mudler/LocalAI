@@ -94,7 +94,7 @@ func CheckUpgradesAgainst(ctx context.Context, galleries []config.Gallery, syste
 	// reported an upgrade. Every name we look up here is already installed
 	// somewhere in the cluster, so hardware compatibility has been decided at
 	// install time and re-deciding it against the controller is wrong.
-	galleryBackends, err := AvailableBackendsUnfiltered(galleries, systemState)
+	galleryBackends, err := AvailableBackendsUnfilteredComplete(galleries, systemState)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list available backends: %w", err)
 	}
@@ -283,7 +283,7 @@ func summarizeNodeDrift(nodes []NodeBackendRef) (majority struct{ version, diges
 
 // UpgradeBackend upgrades a single backend to the latest gallery version using
 // an atomic swap with backup-based rollback on failure.
-func UpgradeBackend(ctx context.Context, systemState *system.SystemState, modelLoader *model.ModelLoader, galleries []config.Gallery, backendName string, downloadStatus func(string, string, string, float64), requireIntegrity bool) error {
+func UpgradeBackend(ctx context.Context, systemState *system.SystemState, modelLoader *model.ModelLoader, galleries []config.Gallery, backendName string, downloadStatus func(string, string, string, float64), requireIntegrity bool, opts ...UpgradeOption) error {
 	if systemState.DisableBackendInstall {
 		return fmt.Errorf("%w: %s", ErrBackendInstallDisabled, backendName)
 	}
@@ -308,7 +308,7 @@ func UpgradeBackend(ctx context.Context, systemState *system.SystemState, modelL
 	// If this is a meta backend, recursively upgrade the concrete backend it points to
 	if installed.Metadata != nil && installed.Metadata.MetaBackendFor != "" {
 		xlog.Info("Meta backend detected, upgrading concrete backend", "meta", backendName, "concrete", installed.Metadata.MetaBackendFor)
-		return UpgradeBackend(ctx, systemState, modelLoader, galleries, installed.Metadata.MetaBackendFor, downloadStatus, requireIntegrity)
+		return UpgradeBackend(ctx, systemState, modelLoader, galleries, installed.Metadata.MetaBackendFor, downloadStatus, requireIntegrity, opts...)
 	}
 
 	// The requested name can be an alias, which may also be the name of
@@ -320,13 +320,42 @@ func UpgradeBackend(ctx context.Context, systemState *system.SystemState, modelL
 	}
 	if dirName != backendName {
 		xlog.Info("Backend name resolves to another directory, upgrading that one", "name", backendName, "directory", dirName)
-		return UpgradeBackend(ctx, systemState, modelLoader, galleries, dirName, downloadStatus, requireIntegrity)
+		return UpgradeBackend(ctx, systemState, modelLoader, galleries, dirName, downloadStatus, requireIntegrity, opts...)
+	}
+
+	options := upgradeOptions{}
+	for _, opt := range opts {
+		if opt != nil {
+			opt(&options)
+		}
+	}
+
+	// Upgrades of one backend directory run one at a time: they share its
+	// .upgrade-tmp and .backup paths, so a second one would delete the first
+	// one's staged build or its rollback copy. The lock is taken on the
+	// directory the name resolved to, after the meta and alias hops.
+	backendPath := filepath.Join(systemState.Backend.BackendsPath, backendName)
+	release, err := backendOperations.acquire(ctx, backendPath, options.skipIfBusy)
+	if err != nil {
+		return fmt.Errorf("backend %q: %w", backendName, err)
+	}
+	defer release()
+
+	// Refresh installed state after waiting. Another upgrade may have replaced
+	// metadata while this call was blocked on the same backend path.
+	installedBackends, err = ListSystemBackends(systemState)
+	if err != nil {
+		return fmt.Errorf("failed to refresh installed backends: %w", err)
+	}
+	installed, ok = installedBackends.Get(backendName)
+	if !ok {
+		return WithUpgradeCode(UpgradeFailureNotInstalled, fmt.Errorf("backend %q: %w", backendName, ErrBackendNotFound))
 	}
 
 	// Find the gallery entry. Unfiltered for the same reason as the check
 	// above: backendName is already installed here, so the capability filter
 	// can only reject an entry we must be able to resolve.
-	galleryBackends, err := AvailableBackendsUnfiltered(galleries, systemState)
+	galleryBackends, err := AvailableBackendsUnfilteredComplete(galleries, systemState)
 	if err != nil {
 		return fmt.Errorf("failed to list available backends: %w", err)
 	}
@@ -347,7 +376,6 @@ func UpgradeBackend(ctx context.Context, systemState *system.SystemState, modelL
 	}
 	downloadOpts = append(downloadOpts, downloader.WithStagingDir(systemState.StagingPath))
 
-	backendPath := filepath.Join(systemState.Backend.BackendsPath, backendName)
 	tmpPath := backendPath + ".upgrade-tmp"
 	backupPath := backendPath + ".backup"
 

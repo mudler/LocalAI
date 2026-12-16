@@ -88,9 +88,9 @@ export default function OAuthClientSettings({ app, api = chatOAuthClientsApi }) 
   const approvedWhen = formatWhen(client.approved_at, i18n.language)
 
   return (
-    <section className="ad-host-control ad-oauth" data-testid="oauth-client-settings" aria-labelledby={`${ids}-title`}>
-      <div className="ad-oauth__head">
-        <h3 id={`${ids}-title`} className="ad-oauth__title">{t('oauthClient.title')}</h3>
+    <section className="ao-host-control ao-oauth" data-testid="oauth-client-settings" aria-labelledby={`${ids}-title`}>
+      <div className="ao-oauth__head">
+        <h3 id={`${ids}-title`} className="ao-oauth__title">{t('oauthClient.title')}</h3>
         <p className="dk-hint">{t('oauthClient.intro')}</p>
       </div>
 
@@ -107,7 +107,7 @@ export default function OAuthClientSettings({ app, api = chatOAuthClientsApi }) 
         </Callout>
       )}
 
-      <dl className="dk-kv ad-oauth__facts" data-testid="oauth-client-descriptor">
+      <dl className="dk-kv ao-oauth__facts" data-testid="oauth-client-descriptor">
         <dt>{t('oauthClient.sentTo')}</dt>
         <dd data-testid="oauth-client-authorize">{d.authorize_url}</dd>
         <dt>{t('oauthClient.hosts')}</dt>
@@ -121,7 +121,7 @@ export default function OAuthClientSettings({ app, api = chatOAuthClientsApi }) 
         <dt>{t('oauthClient.revoke')}</dt>
         <dd>{d.revoke_url || t('oauthClient.noRevoke')}</dd>
         <dt>{t('oauthClient.clientAuth')}</dt>
-        <dd className="ad-oauth__plain">{t(`oauthClient.auth.${['basic', 'post', 'none'].includes(d.client_auth) ? d.client_auth : 'other'}`)}</dd>
+        <dd className="ao-oauth__plain">{t(`oauthClient.auth.${['basic', 'post', 'none'].includes(d.client_auth) ? d.client_auth : 'other'}`)}</dd>
         {(d.authorize_params || []).length > 0 && <>
           <dt>{t('oauthClient.params')}</dt>
           <dd>{d.authorize_params.map((p) => `${p.name}=${p.value}`).join(', ')}</dd>
@@ -132,8 +132,8 @@ export default function OAuthClientSettings({ app, api = chatOAuthClientsApi }) 
         ? (
           <div className="dk-field">
             <label className="dk-label" htmlFor={`${ids}-callback`}>{t('oauthClient.callback')}</label>
-            <div className="ad-oauth__copy">
-              <input id={`${ids}-callback`} className="dk-input ad-oauth__mono" type="text" readOnly value={client.callback_url} data-testid="oauth-client-callback"
+            <div className="ao-oauth__copy">
+              <input id={`${ids}-callback`} className="dk-input ao-oauth__mono" type="text" readOnly value={client.callback_url} data-testid="oauth-client-callback"
                 onFocus={(e) => e.target.select()} />
               <Button size="sm" icon={copied ? 'check' : 'copy'} onClick={copy} data-testid="oauth-client-copy">{copied ? t('oauthClient.copied') : t('oauthClient.copy')}</Button>
             </div>
@@ -142,7 +142,7 @@ export default function OAuthClientSettings({ app, api = chatOAuthClientsApi }) 
         )
         : <Callout tone="warn" testId="oauth-client-base-url">{t('oauthClient.baseUrlRequired')}</Callout>}
 
-      <form className="ad-oauth__form" onSubmit={save} data-testid="oauth-client-form">
+      <form className="ao-oauth__form" onSubmit={save} data-testid="oauth-client-form">
         <div className="dk-field">
           <label className="dk-label" htmlFor={`${ids}-id`}>{t('oauthClient.clientId')}</label>
           <input id={`${ids}-id`} className="dk-input" type="text" autoComplete="off" spellCheck={false} value={clientId} disabled={saving}
@@ -171,7 +171,7 @@ export default function OAuthClientSettings({ app, api = chatOAuthClientsApi }) 
         {error && <Callout tone="error" role="alert" testId="oauth-client-error">{error}</Callout>}
         {saved && <Callout tone="ok" testId="oauth-client-saved">{t('oauthClient.saved')}</Callout>}
 
-        <div className="ad-oauth__actions">
+        <div className="ao-oauth__actions">
           <Button type="submit" variant="primary" icon="check" busy={saving} disabled={!ready || stale} data-testid="oauth-client-approve">{t('oauthClient.approve')}</Button>
         </div>
       </form>

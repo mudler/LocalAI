@@ -27,10 +27,10 @@ type Compactor interface {
 }
 
 // ModelRole reports the roles of the transcript the model saw: the person's
-// messages, the answers and the tool calls. Checkpoints, reasoning and the
+// messages, the answers, the tool calls and the messages of add-ons. Checkpoints, reasoning and the
 // markers of the context commands are for display only.
 func ModelRole(role string) bool {
-	return role == RoleUser || role == RoleAssistant || role == RoleTool
+	return role == RoleUser || role == RoleAssistant || role == RoleTool || role == RoleAddon
 }
 
 // DisplayOnly says that a transcript line of this role is not a message: a

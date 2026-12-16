@@ -10,6 +10,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
 	"github.com/mudler/LocalAI/core/services/addons/toolargs"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
+	"github.com/mudler/LocalAI/pkg/sandboxpolicy"
 )
 
 // PrepareResource uses the owner action channel, not a possibly cached status
@@ -32,7 +33,11 @@ func (t *ToolAdapter) PrepareResource(ctx context.Context, actor contract.Actor,
 		if !ok || !slices.Contains(app.Tools, def.Name) || app.JobsTool == def.Name {
 			return ErrUnknownTool
 		}
-		if !slices.Contains(def.Preparation.Keys, key) {
+		// A custom profile is not a key the manifest can list. The host that
+		// authorized the choice vouches for it with its definition.
+		c, _ := contract.ExecutionCallFrom(ctx)
+		custom := kind == sandboxpolicy.ImageResources && c.Custom != nil && c.Custom.Selected != nil && c.Custom.Selected.ID == key
+		if !custom && !slices.Contains(def.Preparation.Keys, key) {
 			return ErrInvalidArguments
 		}
 		raw, _ := json.Marshal(map[string]string{"key": key})
@@ -40,6 +45,8 @@ func (t *ToolAdapter) PrepareResource(ctx context.Context, actor contract.Actor,
 		if err != nil {
 			return err
 		}
+		// After the check of the arguments, as for a commands call.
+		body = withExecutionCall(ctx, body)
 		ab, ok := t.backend.(ActBackend)
 		if !ok {
 			return gateway.ErrUnavailable

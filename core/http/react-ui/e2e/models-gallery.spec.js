@@ -1,4 +1,5 @@
 import { test, expect } from "./coverage-fixtures.js";
+import { openFilters, closeFilters, openContext } from "./ledger-fixtures.js";
 
 const MOCK_MODELS_RESPONSE = {
   models: [
@@ -113,6 +114,10 @@ const searchBox = (page) => page.getByTestId("models-search");
 // Rendered means the table has rows.
 const railReady = (page) =>
   expect(railItems(page).first()).toBeVisible({ timeout: 10_000 });
+// The backend select, the use cases and the switches are in the Filters
+// popover. This opens it and returns the backend select's trigger.
+const backendSelect = async (page) =>
+  (await openFilters(page)).locator("button", { hasText: "All Backends" });
 
 test.describe("Models Gallery - Backend Features", () => {
   test.beforeEach(async ({ page }) => {
@@ -140,20 +145,18 @@ test.describe("Models Gallery - Backend Features", () => {
   });
 
   test("backend dropdown is visible", async ({ page }) => {
-    await expect(
-      page.locator("button", { hasText: "All Backends" }),
-    ).toBeVisible();
+    await expect(await backendSelect(page)).toBeVisible();
   });
 
   test("clicking backend dropdown opens searchable panel", async ({ page }) => {
-    await page.locator("button", { hasText: "All Backends" }).click();
+    await (await backendSelect(page)).click();
     await expect(
       page.locator('input[placeholder="Search backends..."]'),
     ).toBeVisible();
   });
 
   test("typing in search filters dropdown options", async ({ page }) => {
-    await page.locator("button", { hasText: "All Backends" }).click();
+    await (await backendSelect(page)).click();
     const searchInput = page.locator('input[placeholder="Search backends..."]');
     await searchInput.fill("llama");
 
@@ -167,7 +170,7 @@ test.describe("Models Gallery - Backend Features", () => {
   });
 
   test("selecting a backend updates the dropdown label", async ({ page }) => {
-    await page.locator("button", { hasText: "All Backends" }).click();
+    await (await backendSelect(page)).click();
     // Click the llama-cpp option within the dropdown (not the table badge)
     const dropdown = page
       .locator('input[placeholder="Search backends..."]')
@@ -226,6 +229,7 @@ test.describe("Models Gallery - Multi-select Filters", () => {
     });
     await page.goto("/app/models");
     await railReady(page);
+    await openFilters(page);
   });
 
   test("multi-select toggle: click Chat, TTS, then Chat again", async ({
@@ -285,7 +289,7 @@ test.describe("Models Gallery - Multi-select Filters", () => {
 
   test("backend greys out unavailable filters", async ({ page }) => {
     // Select llama-cpp backend via dropdown
-    await page.locator("button", { hasText: "All Backends" }).click();
+    await (await backendSelect(page)).click();
     const dropdown = page
       .locator('input[placeholder="Search backends..."]')
       .locator("..")
@@ -320,7 +324,7 @@ test.describe("Models Gallery - Multi-select Filters", () => {
     await pressed(ttsBtn);
 
     // Now select llama-cpp backend (which doesn't support TTS)
-    await page.locator("button", { hasText: "All Backends" }).click();
+    await (await backendSelect(page)).click();
     const dropdown = page
       .locator('input[placeholder="Search backends..."]')
       .locator("..")
@@ -364,6 +368,7 @@ test.describe("Models Gallery - Fits In GPU Filter", () => {
   test("fits toggle is visible when GPU resources are available", async ({
     page,
   }) => {
+    await openFilters(page);
     await expect(page.getByText("Fits in GPU")).toBeVisible();
   });
 
@@ -374,7 +379,9 @@ test.describe("Models Gallery - Fits In GPU Filter", () => {
       railItem(page, "stablediffusion-model"),
     ).toBeVisible();
 
+    await openFilters(page);
     await page.getByRole("switch", { name: "Fits in GPU" }).click();
+    await closeFilters(page);
 
     await expect(
       railItem(page, "stablediffusion-model"),
@@ -387,9 +394,12 @@ test.describe("Models Gallery - Fits In GPU Filter", () => {
   });
 
   test("fits filter state persists after reload", async ({ page }) => {
+    await openFilters(page);
     await page.getByRole("switch", { name: "Fits in GPU" }).click();
     await page.reload();
-    await expect(page.getByLabel("Fits in GPU")).toBeChecked();
+    await railReady(page);
+    await openFilters(page);
+    await expect(page.getByRole("switch", { name: "Fits in GPU" })).toBeChecked();
   });
 });
 
@@ -421,7 +431,9 @@ test.describe("Models Gallery - Empty State", () => {
     const chatBtn = facet(page, "chat");
     const allBtn = facet(page, "all");
 
+    await openFilters(page);
     await chatBtn.click();
+    await closeFilters(page);
 
     await expect(page.locator(".ui-empty__title")).toHaveText(
       "No models found",
@@ -436,6 +448,7 @@ test.describe("Models Gallery - Empty State", () => {
 
     await clearBtn.click();
 
+    await openFilters(page);
     await pressed(allBtn);
     await notPressed(chatBtn);
     await expect(page.getByTestId("gallery-empty")).toHaveCount(0);
@@ -1069,14 +1082,20 @@ test.describe("Models Gallery - Collapsed Listing", () => {
   // opacity-0 input, so state is read through the wrapping label and changed
   // by clicking the visible track.
   const collapseToggle = (page) => page.getByLabel("One row per model");
-  const flipCollapse = (page) =>
-    page.getByTestId("models-collapse-variants").getByRole("switch").click();
+  // Both live in the Filters popover. A flip closes it again, so the table
+  // under it can be read and clicked.
+  const flipCollapse = async (page) => {
+    await openFilters(page);
+    await page.getByTestId("models-collapse-variants").getByRole("switch").click();
+    await closeFilters(page);
+  };
 
   test("the collapse toggle sits in the refinements band, on by default", async ({
     page,
   }) => {
     // It belongs with the other narrowing controls rather than among the
     // taxonomy chips: it refines a listing the user is already reading.
+    await openFilters(page);
     await expect(
       page
         .getByTestId("models-filters-refine")
@@ -1125,6 +1144,7 @@ test.describe("Models Gallery - Collapsed Listing", () => {
     await page.reload();
     await railReady(page);
 
+    await openFilters(page);
     await expect(collapseToggle(page)).not.toBeChecked();
     await expect(railItem(page, "whisper-model")).toBeVisible();
   });
@@ -1238,7 +1258,9 @@ test.describe("Models Gallery - Collapsed Listing", () => {
     // the control must still get an answer for a build the gallery holds; that
     // the answer is the entry offering it is the collapse doing its job, not
     // the dead end coming back.
+    await openFilters(page);
     await expect(collapseToggle(page)).toBeChecked();
+    await closeFilters(page);
 
     await searchBox(page).fill("whisper-model");
 
@@ -1257,7 +1279,9 @@ test.describe("Models Gallery - Collapsed Listing", () => {
   test("the empty state does not blame the collapse for a chip", async ({
     page,
   }) => {
+    await openFilters(page);
     await facet(page, "chat").click();
+    await closeFilters(page);
 
     await expect(page.locator(".ui-empty__title")).toHaveText(
       "No models found",
@@ -1287,7 +1311,9 @@ test.describe("Models Gallery - Collapsed Listing", () => {
   test("clear filters returns to the collapsed browsing view", async ({
     page,
   }) => {
+    await openFilters(page);
     await facet(page, "chat").click();
+    await closeFilters(page);
     await expect(page.getByTestId("gallery-empty")).toBeVisible();
 
     await page.getByRole("button", { name: "Clear filters" }).click();
@@ -1305,11 +1331,14 @@ test.describe("Models Gallery - Collapsed Listing", () => {
     // filters" a half-truth.
     await flipCollapse(page);
     await expect(railItem(page, "whisper-model")).toBeVisible();
+    await openFilters(page);
     await facet(page, "chat").click();
+    await closeFilters(page);
     await expect(page.getByTestId("gallery-empty")).toBeVisible();
 
     await page.getByRole("button", { name: "Clear filters" }).click();
 
+    await openFilters(page);
     await expect(collapseToggle(page)).toBeChecked();
     await expect(railItem(page, "whisper-model")).toHaveCount(
       0,
@@ -1320,7 +1349,9 @@ test.describe("Models Gallery - Collapsed Listing", () => {
     // Turning the collapse off is a filter change with nothing else set, so
     // the empty state must still offer a way back.
     await flipCollapse(page);
+    await openFilters(page);
     await facet(page, "chat").click();
+    await closeFilters(page);
 
     await expect(
       page.getByRole("button", { name: "Clear filters" }),
@@ -1499,8 +1530,9 @@ test.describe("Models Gallery - Markdown descriptions", () => {
   });
 });
 
-// The filter block is three deliberate bands: query scope (search + backend
-// select), the use-case chip row, and the refinements (fits-in-GPU + context).
+// The Filters popover is three deliberate bands: the backend select, the
+// use-case chip row, and the refinements (the switches). The context length
+// has its own button and popover beside Filters.
 // These assert the separation holds, because the regression they guard against
 // is the refinements being swept back into the chip row's wrap, where their
 // position depends on how many chips happen to wrap at the current width.
@@ -1531,6 +1563,7 @@ test.describe("Models Gallery - Filter layout structure", () => {
   test("the facet row contains only facet chips", async ({ page }) => {
     // A chip row carries chips and nothing else: no slider, no toggle, no
     // select. Each chip is a filter, so each says whether it is pressed.
+    await openFilters(page);
     const row = page.locator(".ledger-facets");
     await expect(row).toBeVisible();
     // The chips for the other facets arrive with the server's counts.
@@ -1560,6 +1593,7 @@ test.describe("Models Gallery - Filter layout structure", () => {
   test("refinements live in their own band, outside the facet row", async ({
     page,
   }) => {
+    await openFilters(page);
     const refine = page.getByTestId("models-filters-refine");
     await expect(refine).toBeVisible();
     await expect(refine.locator(".dk-chip")).toHaveCount(0);
@@ -1571,15 +1605,16 @@ test.describe("Models Gallery - Filter layout structure", () => {
       .locator('[data-testid="models-filters-refine"]')
       .count();
     expect(nested).toBe(0);
-    // The context length is the length the fit column is computed at, so it
-    // sits with the table it changes.
-    await expect(page.locator(".ledger-bar #models-context-size")).toBeVisible();
+    // The context length is not a filter: it has its own button in the
+    // toolbar, and its slider lives in that button's popover.
+    await expect(page.getByTestId("models-filters-panel").locator("#models-context-size")).toHaveCount(0);
+    await expect(await openContext(page)).toBeVisible();
   });
 
   test("the backend select sits above the facet row it gates", async ({
     page,
   }) => {
-    const selectBtn = page.locator("button", { hasText: "All Backends" });
+    const selectBtn = await backendSelect(page);
     await expect(selectBtn).toBeVisible();
     const row = page.locator(".ledger-facets");
     await expect(row).toBeVisible();
@@ -1593,11 +1628,12 @@ test.describe("Models Gallery - Filter layout structure", () => {
     page,
   }) => {
     await page.setViewportSize({ width: 900, height: 900 });
+    await openFilters(page);
     const refine = page.getByTestId("models-filters-refine");
     await expect(refine).toBeVisible();
     await expect(refine.getByText("Fits in GPU")).toBeVisible();
-    await expect(page.locator("#models-context-size")).toBeVisible();
-    // Nothing pushes the page sideways: the facet row scrolls inside itself.
+    await expect(await openContext(page)).toBeVisible();
+    // Nothing pushes the page sideways: the toolbar keeps to one row.
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - window.innerWidth,
     );
@@ -1607,12 +1643,13 @@ test.describe("Models Gallery - Filter layout structure", () => {
   test("chips expose pressed state and the context slider is labelled", async ({
     page,
   }) => {
+    await openFilters(page);
     const chatBtn = facet(page, "chat");
     await expect(chatBtn).toHaveAttribute("aria-pressed", "false");
     await chatBtn.click();
     await expect(chatBtn).toHaveAttribute("aria-pressed", "true");
 
-    const slider = page.locator("#models-context-size");
+    const slider = await openContext(page);
     // The slider steps over an index, so the announced value must be the size.
     await expect(slider).toHaveAttribute("aria-valuetext", /^\d+K$/);
     await expect(page.locator("label[for='models-context-size']")).toBeVisible();
@@ -1621,8 +1658,10 @@ test.describe("Models Gallery - Filter layout structure", () => {
   test("a keyboard-focused chip shows a focus ring", async ({ page }) => {
     // The shared focus language: a 2px solid outline with a 2px offset. A chip
     // is reached by Tab from the search field, so the ring must show for
-    // keyboard focus and must not depend on a hover or a click.
-    await searchBox(page).click();
+    // keyboard focus and must not depend on a hover or a click. The chips are
+    // in the Filters popover, so Tab starts from the first switch there.
+    const panel = await openFilters(page);
+    await panel.getByRole("switch").first().focus();
     let focused = page.locator(".ledger-facet:focus-visible");
     for (let i = 0; i < 12 && (await focused.count()) === 0; i++) {
       await page.keyboard.press("Tab");
@@ -1644,7 +1683,7 @@ test.describe("Models Gallery - Filter layout structure", () => {
   test("the context control is keyboard reachable and drives the value", async ({
     page,
   }) => {
-    const slider = page.locator("#models-context-size");
+    const slider = await openContext(page);
     const before = await slider.inputValue();
     await slider.focus();
     await expect(slider).toBeFocused();
@@ -1707,11 +1746,15 @@ test.describe("Models Gallery - Explore ledger", () => {
     await expect(page.locator("tr.dk-table-detail")).toHaveCount(0);
   });
 
-  test("with nothing selected the pane is the discovery page", async ({
+  test("with nothing selected there is no pane, and Your host is behind the host chip", async ({
     page,
   }) => {
-    await expect(page.locator(PANE)).toContainText("Your host");
+    // The table takes the full width; what the empty pane used to say about
+    // the machine is in the popover of the host chip in the header.
+    await expect(page.locator(PANE)).toHaveCount(0);
     await expect(page.locator('[data-testid="discover-back"]')).toHaveCount(0);
+    await page.getByTestId("disk-strip").click();
+    await expect(page.getByTestId("host-popover")).toContainText("Your host");
   });
 
   test("choosing a model turns the pane into its detail, and back returns", async ({
@@ -1723,7 +1766,7 @@ test.describe("Models Gallery - Explore ledger", () => {
     await expect(page.locator(PANE)).not.toContainText("Your host");
 
     await page.locator('[data-testid="discover-back"]').click();
-    await expect(page.locator(PANE)).toContainText("Your host");
+    await expect(page.locator(PANE)).toHaveCount(0);
   });
 
   test("the selection lives in the URL and survives a reload", async ({

@@ -25,10 +25,13 @@ type User struct {
 	Provider     string `gorm:"size:50"`  // ProviderLocal, ProviderGitHub, ProviderOIDC
 	Subject      string `gorm:"size:255"` // provider-specific user ID
 	PasswordHash string `json:"-"`        // bcrypt hash, empty for OAuth-only users
-	Role         string `gorm:"size:20;default:user"`
-	Status       string `gorm:"size:20;default:active"` // "active", "pending"
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
+	// CredentialVersion orders password changes against session creation. A
+	// session is valid only while it carries the user's current version.
+	CredentialVersion uint64 `gorm:"not null;default:0" json:"-"`
+	Role              string `gorm:"size:20;default:user"`
+	Status            string `gorm:"size:20;default:active"` // "active", "pending"
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
 	// LastActiveAt is when the person last made an authenticated request, to
 	// the minute-scale of LastActiveThrottle. Only admins can read it. Nil
 	// means no activity was recorded yet.
@@ -37,11 +40,12 @@ type User struct {
 
 // Session represents a user login session.
 type Session struct {
-	ID        string `gorm:"primaryKey;size:64"` // HMAC-SHA256 hash of session token
-	UserID    string `gorm:"size:36;index"`
-	ExpiresAt time.Time
-	RotatedAt time.Time
-	CreatedAt time.Time
+	ID                string `gorm:"primaryKey;size:64"` // HMAC-SHA256 hash of session token
+	UserID            string `gorm:"size:36;index"`
+	CredentialVersion uint64 `gorm:"not null;default:0"`
+	ExpiresAt         time.Time
+	RotatedAt         time.Time
+	CreatedAt         time.Time
 	// DeviceID is the P2P device whose credential made the session; nil for
 	// a session made by a sign-in. Revoking the device ends its sessions.
 	DeviceID *string `gorm:"size:64;index"`
@@ -165,16 +169,19 @@ func (p *PermissionMap) Scan(value any) error {
 
 // InviteCode represents an admin-generated invitation for user registration.
 type InviteCode struct {
-	ID         string  `gorm:"primaryKey;size:36"`
-	Code       string  `gorm:"uniqueIndex;not null;size:64"` // HMAC-SHA256 hash of invite code
-	CodePrefix string  `gorm:"size:12"`                      // first 8 chars for admin display
-	CreatedBy  string  `gorm:"size:36;not null"`
-	UsedBy     *string `gorm:"size:36"`
-	UsedAt     *time.Time
-	ExpiresAt  time.Time `gorm:"not null;index"`
-	CreatedAt  time.Time
-	Creator    User  `gorm:"foreignKey:CreatedBy"`
-	Consumer   *User `gorm:"foreignKey:UsedBy"`
+	ID         string `gorm:"primaryKey;size:36"`
+	Code       string `gorm:"uniqueIndex;not null;size:64"` // HMAC-SHA256 hash of invite code
+	CodePrefix string `gorm:"size:12"`                      // first 8 chars for admin display
+	// CreatedBy is nil when a static API key (LOCALAI_API_KEY) created the
+	// invite: that key authenticates as a synthetic admin without a users row,
+	// so the foreign key cannot name it.
+	CreatedBy *string `gorm:"size:36"`
+	UsedBy    *string `gorm:"size:36"`
+	UsedAt    *time.Time
+	ExpiresAt time.Time `gorm:"not null;index"`
+	CreatedAt time.Time
+	Creator   *User `gorm:"foreignKey:CreatedBy"`
+	Consumer  *User `gorm:"foreignKey:UsedBy"`
 }
 
 // ModelAllowlist controls which models a user can access.
@@ -217,7 +224,19 @@ type UserPermission struct {
 	UserID        string         `gorm:"size:36;uniqueIndex"`
 	Permissions   PermissionMap  `gorm:"type:text"`
 	AllowedModels ModelAllowlist `gorm:"type:text"`
+	AllowedAddons AddonAllowlist `gorm:"type:text"`
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
 	User          User `gorm:"foreignKey:UserID;constraint:OnDelete:CASCADE"`
+}
+
+// PasswordResetToken stores a single-use, time-limited password reset token hash.
+type PasswordResetToken struct {
+	ID        string `gorm:"primaryKey;size:36"`
+	UserID    string `gorm:"size:36;index"`
+	TokenHash string `gorm:"size:64;uniqueIndex"`
+	ExpiresAt time.Time
+	UsedAt    *time.Time
+	CreatedAt time.Time
+	User      User `gorm:"foreignKey:UserID;constraint:OnDelete:CASCADE"`
 }

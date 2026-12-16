@@ -35,7 +35,7 @@ test.describe('Home console', () => {
     }
   })
 
-  test('on a phone the memory strip keeps its sentence whole and wraps the figures below it', async ({ page }) => {
+  test('on a phone the machine widget keeps its sentence whole and wraps the figures below it', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await mockHome(page)
     await page.goto('/app')
@@ -55,24 +55,19 @@ test.describe('Home console', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   })
 
-  test('loaded models sit behind the memory strip, labelled Active models', async ({ page }) => {
+  test('the machine widget lists the loaded models, labelled Active models', async ({ page }) => {
     await mockHome(page)
     await page.goto('/app')
-    const strip = page.locator('.home-strip')
-    await expect(strip).toBeVisible({ timeout: 15_000 })
-    // Collapsed by default: the list is one click away.
-    await expect(page.getByRole('list', { name: /active models/i })).toHaveCount(0)
-    await strip.locator('.home-strip__head').click()
-    await expect(page.getByRole('list', { name: /active models/i })).toBeVisible()
+    await expect(page.getByRole('list', { name: /active models/i })).toBeVisible({ timeout: 15_000 })
   })
 
-  test('the API section is collapsed until asked for', async ({ page }) => {
+  test('the API section opens from the line at the bottom', async ({ page }) => {
     await page.goto('/app')
-    const head = page.locator('.home-connect__head')
-    await expect(head).toBeVisible({ timeout: 15_000 })
-    await expect(head).toHaveAttribute('aria-expanded', 'false')
+    const toggle = page.getByTestId('home-connect-toggle')
+    await expect(toggle).toBeVisible({ timeout: 15_000 })
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
     await expect(page.locator('.home-connect-apis')).toHaveCount(0)
-    await head.click()
+    await toggle.click()
     await expect(page.locator('.home-connect-apis').first()).toBeVisible()
   })
 })

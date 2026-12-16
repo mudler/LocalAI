@@ -124,7 +124,10 @@ export function createAddonsApi({ fetch: fetchImpl, base = p => p } = {}) {
       // last list keeps it in its own memory.
       async read(signal) {
         const out = await call('/api/addons/apps', { signal })
-        return { apps: Array.isArray(out?.apps) ? out.apps : [] }
+        // `setup` is the setup page, which only administrators are told of.
+        // `blockedShares` is what was shared with this person in add-ons they
+        // may not use.
+        return { apps: Array.isArray(out?.apps) ? out.apps : [], ...(out?.setup ? { setup: out.setup } : {}), ...(Array.isArray(out?.blockedShares) && out.blockedShares.length > 0 ? { blockedShares: out.blockedShares } : {}) }
       },
       async start(id, { operationId, generation }, signal) {
         const out = await call(`/api/addons/apps/${encodeURIComponent(id)}/start`, { method: 'POST', body: { operationId, generation }, signal })
@@ -150,6 +153,12 @@ export function createAddonsApi({ fetch: fetchImpl, base = p => p } = {}) {
     // action: the operation ID is also the confirmation header, which only a
     // same-origin fetch of the host's own page can set.
     recovery: {
+      portable(action, body, signal) {
+        return call(`/api/addons/recovery/portable/${action}`, {
+          method: 'POST', body, signal, classify: classifyRecovery,
+          headers: { 'X-LocalAI-Confirm': body.operationId },
+        })
+      },
       status(id, signal) {
         return call(`/api/addons/${encodeURIComponent(id)}/recovery`, { signal, classify: classifyRecovery })
       },

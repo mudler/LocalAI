@@ -12,6 +12,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/mudler/LocalAI/core/services/studio/workflows/fields"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
 
@@ -184,6 +185,16 @@ type Trigger struct {
 	EventType string
 	Matches   []string
 	Secret    string
+	// Conditions are the typed "Only when…" tests of an event trigger, and
+	// Fields the data the owner says a webhook call sends. Capture is a test
+	// request that is waited for or was received.
+	Conditions []fields.Condition
+	Fields     []DataField
+	Capture    *Capture
+	// Setup holds the choices that a start of an add-on event needs (a
+	// connection, a folder), by the setup name of the declaration. A watched
+	// event is polled with them.
+	Setup map[string]string
 	// Watch is the reminder rule of an event trigger that is a watch; nil on
 	// every other trigger.
 	Watch *WatchRule
@@ -575,6 +586,9 @@ func (t Trigger) Validate() error {
 			return errors.New("an act is a short name such as act.files")
 		}
 	}
+	if t.Kind != KindEvent && (len(t.Conditions) > 0 || len(t.Fields) > 0 || len(t.Setup) > 0) {
+		return errors.New("conditions and fields are for a trigger that takes events")
+	}
 	switch t.Kind {
 	case KindSchedule:
 		if _, err := ParseSchedule(t.Schedule); err != nil {
@@ -601,6 +615,9 @@ func (t Trigger) Validate() error {
 			if err := t.Watch.Validate(); err != nil {
 				return err
 			}
+		}
+		if err := t.validateStart(); err != nil {
+			return err
 		}
 		return t.validateEvent()
 	case KindReminder:
@@ -707,8 +724,14 @@ type Run struct {
 	// when the host counted it; 0 is unknown.
 	Tokens int
 	// Payload is the text of the event that started an event run, cut to
-	// MaxPayloadBytes. It is data from outside; empty on other runs.
+	// MaxPayloadBytes, or the start object of a workflow (Event.Input). It
+	// is data from outside; empty on other runs.
 	Payload string
+	// Trace and Hops place an event run in a chain of reactions: the trace
+	// of the first event and the hops of the event that started the run
+	// (see Event). Empty and 0 when no reaction caused the event.
+	Trace string `json:",omitempty"`
+	Hops  int    `json:",omitempty"`
 }
 
 // Reasons that the Runner writes, and one that a host writes.

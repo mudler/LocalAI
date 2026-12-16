@@ -10,6 +10,8 @@ name: 'lint'
 on:
   pull_request:
     paths-ignore:
+      - 'core/http/react-ui/e2e/*.spec.js'
+      - 'addons/sandbox/images/guest/python-requirements.txt'
       - 'docs/**'
       - 'examples/**'
       - 'README.md'
@@ -18,6 +20,9 @@ on:
       # lines can only ever be a no-op. See .agents/ci-caching.md.
       - 'gallery/**'
   push:
+    paths-ignore:
+      - 'core/http/react-ui/e2e/*.spec.js'
+      - 'addons/sandbox/images/guest/python-requirements.txt'
     branches:
       - master
 
@@ -137,6 +142,11 @@ jobs:
         run: make test-ci-scripts
 
       # Exercise the actual publication gate without building any images.
+      - name: test component path routing
+        run: |
+          python3 -m venv "$RUNNER_TEMP/routing-env"
+          "$RUNNER_TEMP/routing-env/bin/pip" install PyYAML==6.0.3
+          "$RUNNER_TEMP/routing-env/bin/python" scripts/ci/test-component-routing.py
       - name: test image publication gate
         run: python3 .github/ci/test-image-publication-gate.py
 

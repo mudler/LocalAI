@@ -414,16 +414,29 @@ describe('the update channel', () => {
     expect((await r.core.updateInfo()).channel).toBe('stable')
   })
 
-  it('on Development the server starts with the development backend setting, and on Stable it does not', async () => {
+  it('on Development the server starts with the development backend setting in its runtime settings file, and on Stable it does not', async () => {
     const r = await rig({ update_channel: 'dev', auto_start_server: true })
+    const file = path.join(r.home, '.localai', 'configuration', 'runtime_settings.json')
+    const saved = () => JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, unknown>
     await r.core.init()
     await r.core.startServer()
     await until(() => r.core.snapshot().state === 'ready')
-    await until(() => r.core.queryLogs({ source: 'server' }).some((l) => l.text.includes('LOCALAI_PREFER_DEV_BACKENDS=true')))
+    await until(() => r.core.queryLogs({ source: 'server' }).some((l) => l.text.includes('LOCALAI_PREFER_DEV_BACKENDS=undefined')))
+    expect(saved().prefer_development_backends).toBe(true)
     await r.core.stopServer()
     await r.core.setUpdateChannel('stable')
+    expect(saved().prefer_development_backends).toBe(false)
+  })
+
+  it('keeps a development preference that the web app turned off', async () => {
+    const r = await rig({ update_channel: 'dev' })
+    const file = path.join(r.home, '.localai', 'configuration', 'runtime_settings.json')
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    fs.writeFileSync(file, JSON.stringify({ prefer_development_backends: false, threads: 4 }))
+    await r.core.init()
     await r.core.startServer()
-    await until(() => r.core.queryLogs({ source: 'server' }).some((l) => l.text.includes('LOCALAI_PREFER_DEV_BACKENDS=undefined')))
+    await until(() => r.core.snapshot().state === 'ready')
+    expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toEqual({ prefer_development_backends: false, threads: 4 })
   })
 
   it('installs from the rolling build on Development, and Back to Stable installs the release and keeps the build as the rollback copy', async () => {

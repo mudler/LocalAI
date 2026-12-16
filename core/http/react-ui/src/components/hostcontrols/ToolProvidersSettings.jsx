@@ -5,7 +5,7 @@ import BuiltinToolsSection from '../settings/BuiltinToolsSection'
 // rows of the built-in tools the add-on replaces, as the apps list names them.
 export default function ToolProvidersSettings({ app, settings, onChange }) {
   return (
-    <div className="ad-host-control" data-testid="host-control-tool-providers">
+    <div className="ao-host-control" data-testid="host-control-tool-providers">
       <BuiltinToolsSection settings={settings} onChange={onChange} only={app.shadows || []} providersOnly />
     </div>
   )

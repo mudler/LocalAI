@@ -6,10 +6,14 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
+	"log"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/mudler/LocalAI/addons/sandbox/internal/sandbox"
+	"github.com/mudler/LocalAI/addons/sandbox/internal/sharedbase"
 )
 
 var _ sandbox.Backend = (*Backend)(nil)
@@ -41,25 +45,42 @@ func (b *Backend) Create(ctx context.Context, spec sandbox.Spec) (sandbox.Sandbo
 		_ = removeAll(dir)
 		return nil, err
 	}
-	for _, d := range []string{"upper", "ctl", "runsc"} {
+	for _, d := range []string{"upper", "lower", "ctl", "runsc"} {
 		if err := os.Mkdir(filepath.Join(dir, d), 0o700); err != nil {
 			return fail(err)
 		}
 	}
-	base, err := spec.Store.Materialize(ctx, spec.View, filepath.Join(dir, "lower"))
+	s.st = state{View: spec.View, Actor: spec.Actor, Index: sandbox.UpperIndex{}, Image: img.Ref,
+		CPUs: spec.CPUs, Memory: spec.Memory, Disk: spec.Disk, Ports: portList(spec.Ports)}
+	if s.ports, err = servePorts(dir, spec.Ports); err != nil {
+		return fail(err)
+	}
+	// Whether the sandbox shares its lower tree is decided here, once.
+	var why error // why it does not, although it should
+	if b.opts.Sharing.On() {
+		if why = s.startShared(ctx); why == nil {
+			b.opts.Sharing.Made(sharedbase.ModeShared, nil)
+			return s, nil
+		}
+		if err := ctx.Err(); err != nil {
+			return fail(err)
+		}
+		if err := s.dropShared(); err != nil {
+			return fail(errors.Join(why, err))
+		}
+	}
+	started := time.Now()
+	s.st.Base, err = spec.Store.Materialize(ctx, spec.View, filepath.Join(dir, "lower"))
 	if err != nil {
 		return fail(err)
 	}
-	s.st = state{View: spec.View, Actor: spec.Actor, Base: base, Index: sandbox.UpperIndex{}, Image: img.Ref,
-		CPUs: spec.CPUs, Memory: spec.Memory, Disk: spec.Disk, Ports: portList(spec.Ports)}
+	log.Printf("gvisor: sandbox %s read the view: %d files in %s", id, countFiles(filepath.Join(dir, "lower")), time.Since(started).Round(time.Millisecond))
 	if err := s.st.save(dir); err != nil {
-		return fail(err)
-	}
-	if s.ports, err = servePorts(dir, spec.Ports); err != nil {
 		return fail(err)
 	}
 	if err := s.boot(ctx); err != nil {
 		return fail(err)
 	}
+	b.opts.Sharing.Made(sharedbase.ModeCopy, why)
 	return s, nil
 }

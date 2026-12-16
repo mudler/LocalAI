@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/mudler/LocalAI/addons/sandbox/internal/sandbox"
+	"github.com/mudler/LocalAI/addons/sandbox/internal/sharedbase"
 )
 
 var _ sandbox.Backend = (*Backend)(nil)
@@ -39,6 +40,13 @@ func newBackend(o Options, mk machineFactory) (*Backend, error) {
 	if o.DefaultImage == "" {
 		o.DefaultImage = DefaultImage
 	}
+	if o.BaseDir != "" {
+		abs, err := filepath.Abs(o.BaseDir)
+		if err != nil {
+			return nil, err
+		}
+		o.BaseDir = abs
+	}
 	for _, d := range []*string{&o.StateDir, &o.CacheDir} {
 		abs, err := filepath.Abs(*d)
 		if err != nil {
@@ -57,6 +65,14 @@ func newBackend(o Options, mk machineFactory) (*Backend, error) {
 	if err := b.sweep(); err != nil {
 		_ = b.Close()
 		return nil, err
+	}
+	// After the sweep: a base that only a removed sandbox used goes.
+	if o.BaseDir != "" {
+		cache, err := sharedbase.Open(o.BaseDir, o.BaseLimits)
+		if err != nil { // sandboxes still work, each with its own copy
+			log.Printf("vz: no shared trees: %v", err)
+		}
+		b.bases = cache
 	}
 	return b, nil
 }
@@ -208,14 +224,16 @@ func (b *Backend) Create(ctx context.Context, spec sandbox.Spec) (sandbox.Sandbo
 		_ = os.RemoveAll(dir)
 		return nil, err
 	}
-	base, err := spec.Store.Materialize(ctx, spec.View, filepath.Join(dir, "lower"))
+	// Whether the sandbox starts from a shared base is decided here.
+	share := b.opts.Sharing.On()
+	base, cloned, err := s.fillLower(ctx, spec.View, filepath.Join(dir, "lower"), share)
 	if err != nil {
 		return fail(err)
 	}
 	if err := mkUpper(filepath.Join(dir, "upper.ext4"), spec.Disk); err != nil {
 		return fail(err)
 	}
-	s.st = state{View: spec.View, Actor: spec.Actor, Base: base, Index: sandbox.UpperIndex{}, Image: img.Ref,
+	s.st = state{View: spec.View, Actor: spec.Actor, Base: base, Cloned: cloned, Index: sandbox.UpperIndex{}, Image: img.Ref,
 		CPUs: spec.CPUs, Memory: spec.Memory, Disk: spec.Disk, Ports: portList(spec.Ports)}
 	if err := s.st.save(dir); err != nil {
 		return fail(err)
@@ -223,6 +241,12 @@ func (b *Backend) Create(ctx context.Context, spec sandbox.Spec) (sandbox.Sandbo
 	if err := s.boot(ctx); err != nil {
 		return fail(err)
 	}
+	mode := sharedbase.ModeCopy
+	if cloned {
+		mode = sharedbase.ModeShared
+	}
+	// The reason of a copy was recorded when the clone failed.
+	b.opts.Sharing.Made(mode, s.cloneErr)
 	return s, nil
 }
 

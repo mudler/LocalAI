@@ -14,10 +14,13 @@ import (
 	"github.com/mudler/LocalAI/core/services/galleryop"
 	"github.com/mudler/LocalAI/core/services/upgraderun"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
+	"github.com/mudler/LocalAI/pkg/oci/cosignverify"
+	"github.com/mudler/LocalAI/pkg/sandboxpolicy"
 	"github.com/mudler/xlog"
 	"gorm.io/gorm"
 	"io"
 	"net/http"
+	"strings"
 )
 
 // AddonError is the error object of every failure response of the addon endpoints.
@@ -159,12 +162,18 @@ func noteRequest(c echo.Context, r contract.Request) {
 }
 
 // logDenial writes one Warn line for a request refused with the generic
-// message, so an operator can tell which check fired. The client response
-// is not affected. It logs the action and add-on ID of a parsed request (or
-// the route pattern when the request has none), the fixed rule that refused
-// it or the innermost message of err, and the error kind. It never logs the
-// request body, arguments, headers, cookies or credential references.
+// message, so an operator can tell which check fired.
 func logDenial(c echo.Context, rule string, err error) {
+	logAnswer(c, "Addon request denied", http.StatusForbidden, rule, err)
+}
+
+// logAnswer writes one Warn line for an answer whose message hides its cause.
+// The client response is not affected. It logs the action and add-on ID of a
+// parsed request (or the route pattern when the request has none), the
+// status, the fixed rule that refused it or the innermost message of err, and
+// the error kind. It never logs the request body, arguments, headers, cookies
+// or credential references.
+func logAnswer(c echo.Context, msg string, status int, rule string, err error) {
 	action, _ := c.Get(ctxAction).(string)
 	id, _ := c.Get(ctxAddonID).(string)
 	if action == "" {
@@ -173,7 +182,7 @@ func logDenial(c echo.Context, rule string, err error) {
 	if id == "" {
 		id = c.Param("id")
 	}
-	args := []any{"action", action, "addonId", id, "status", http.StatusForbidden}
+	args := []any{"action", action, "addonId", id, "status", status}
 	if rule != "" {
 		args = append(args, "rule", rule)
 	}
@@ -191,11 +200,14 @@ func logDenial(c echo.Context, rule string, err error) {
 		}
 		args = append(args, "kind", kind, "reason", inner.Error())
 	}
-	xlog.Warn("Addon request denied", args...)
+	xlog.Warn(msg, args...)
 }
 
 func decode(c echo.Context, v any) error {
-	c.Request().Body = http.MaxBytesReader(c.Response(), c.Request().Body, 2<<20)
+	return decodeWithLimit(c, v, 2<<20)
+}
+func decodeWithLimit(c echo.Context, v any, limit int64) error {
+	c.Request().Body = http.MaxBytesReader(c.Response(), c.Request().Body, limit)
 	d := json.NewDecoder(c.Request().Body)
 	d.DisallowUnknownFields()
 	if e := d.Decode(v); e != nil {
@@ -228,6 +240,9 @@ func undoStatus(code string) (int, string) {
 // operationCauseMessage is the text for the cause of a failed install or
 // upgrade. The type tells the causes apart; the server log has the detail.
 func operationCauseMessage(code string) string {
+	if msg := cosignverify.PublisherRefusalMessage(code); msg != "" {
+		return msg
+	}
 	switch code {
 	case managerpkg.CauseLibraryUnavailable:
 		return "The library could not be read. Check that it is reachable and refresh it, then try again with a new operation ID. Nothing was installed"
@@ -245,8 +260,14 @@ func operationCauseMessage(code string) string {
 		return "This version of the add-on is installed already. Nothing was installed"
 	case managerpkg.CauseInstalledIncompatible:
 		return "This version of the add-on is not compatible with this server, so it cannot be turned on. Upgrade it to a newer version, then turn it on. Nothing was changed"
+	case managerpkg.CauseIdentityChanged:
+		return "This file comes from another library, channel or signer than the add-on that is installed or has data on this server. Uninstall it and delete its data first. Nothing was installed"
+	case managerpkg.CauseDataFormat:
+		return "This version cannot read the data that the add-on has on this server. Nothing was installed"
 	case managerpkg.CauseNeedsNewerHost:
 		return "This add-on needs a newer LocalAI. Update LocalAI, then try again. Nothing was installed"
+	case managerpkg.CauseRequiredByDeployment:
+		return "This deployment requires the add-on, so it cannot be turned off, removed or replaced by another publisher's package. Nothing was changed"
 	case managerpkg.CauseDowngradeRefused:
 		return "The file holds an older version than the installed one. Confirm the downgrade to install it. Nothing was installed"
 	}
@@ -285,6 +306,11 @@ func resultError(c echo.Context, e error) error {
 		var timeout *gateway.OwnerTimeout
 		if errors.As(e, &timeout) {
 			return ownerNotAnswering(c, e)
+		}
+		if gateway.Unclassified(e) {
+			// No list knows this cause, such as an I/O or archive error of a
+			// staged package, and the answer names none.
+			logAnswer(c, "Addon request failed", http.StatusServiceUnavailable, "", e)
 		}
 		return failure(c, 503, "Addon owner unavailable")
 	}
@@ -332,6 +358,22 @@ func resultError(c echo.Context, e error) error {
 	return failure(c, 403, "Addon request denied")
 }
 
+// hostOnly reports a request that carries an argument only the host may send.
+// These routes pass a caller's arguments to a read as they are, so they must
+// refuse it. The case is folded, as a lenient decoder of an add-on would.
+func hostOnly(r contract.Request) bool {
+	var in map[string]json.RawMessage
+	if json.Unmarshal(r.Arguments, &in) != nil {
+		return false
+	}
+	for k := range in {
+		if strings.EqualFold(k, sandboxpolicy.ImageErrorsArg) {
+			return true
+		}
+	}
+	return false
+}
+
 // Dispatch forwards typed operations to the explicitly configured owner.
 // @Summary Submit a typed addon lifecycle operation or read an addon resource
 // @Description Authenticates the named caller, checks the addons feature, requires administration for every action except read, and forwards the typed request to the designated addon owner. A mutation is never retried: after an outcome_unknown response keep the operationId and poll operation-status instead of submitting a new mutation. Lifecycle actions are install, upgrade, enable, disable and uninstall (arguments sourceId and version; enable and disable take the generation that was listed). The management reads, all administrator-only and never mutations, are catalog-search (arguments text, kind, sourceId, offset, limit up to 100; kind is addon by default, or backend, or all), catalog-details (addonId plus arguments sourceId and version), catalog-sources and addons-installed. The library changes are catalog-source-save (arguments are one source: id, name, url, enabled, policy, authReference; removed true deletes it and never touches installed addons) and catalog-source-refresh (argument sourceId). A library names a credential only by a reference the owner configured, never a secret. Unknown argument fields are denied. The update actions are update-status and update-check (no arguments; the check fetches the library again and applies nothing) and update-upgrade (arguments expectedDigest and candidateDigest, the pinned upgrade); each answers with a payload {error: {type, message, status}} or {data}, the same from every frontend. The browser pages use the dedicated routes under /api/addons/{id}/update and /api/addons/{id}/upgrade, which accept only an administrator's own browser session.
@@ -357,6 +399,9 @@ func Dispatch(g *gateway.Gateway, db *gorm.DB, opts ...Option) echo.HandlerFunc 
 			return failure(c, 400, "Invalid addon request")
 		}
 		noteRequest(c, r)
+		if hostOnly(r) {
+			return failure(c, 400, "Invalid addon request")
+		}
 		// Recovery and update mutations have their own routes, which accept
 		// only the administrator's own browser session. The generic dispatch
 		// also takes API keys, so it must not carry them.
@@ -376,7 +421,7 @@ func Dispatch(g *gateway.Gateway, db *gorm.DB, opts ...Option) echo.HandlerFunc 
 		if g == nil {
 			return failure(c, 503, "Addons unavailable")
 		}
-		out, e := g.Dispatch(c.Request().Context(), a, r)
+		out, e := g.Dispatch(pageContext(c, s, a), a, r)
 		if e != nil {
 			return resultError(c, e)
 		}
@@ -415,7 +460,10 @@ func Relay(g *gateway.Gateway, db *gorm.DB, opts ...Option) echo.HandlerFunc {
 		if g == nil {
 			return failure(c, 503, "Addons unavailable")
 		}
-		e = g.Relay(c.Request().Context(), a, r, c.Response())
+		if hostOnly(r.Request) {
+			return failure(c, 400, "Invalid addon relay")
+		}
+		e = g.Relay(pageContext(c, s, a), a, r, c.Response())
 		if e != nil {
 			if c.Response().Committed {
 				panic(http.ErrAbortHandler)

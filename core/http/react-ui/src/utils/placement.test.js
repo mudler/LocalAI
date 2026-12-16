@@ -22,10 +22,14 @@ test('the mode comes from gpu_layers: unset is auto, zero is CPU only, anything 
   assert.equal(placementMode(-1), 'custom')
 })
 
-test('all layers is the value LocalAI uses by default, and a negative count', () => {
-  assert.equal(ALL_LAYERS, 99999999)
+test('all layers is 999, never the 99999999 that means Auto, and still reads a count of 999 or more and a negative one', () => {
+  assert.equal(ALL_LAYERS, 999)
+  assert.equal(isAllLayers(999), true)
+  // A file written before the editor used 999 holds 99999999 and reads as all layers.
   assert.equal(isAllLayers(99999999), true)
+  assert.equal(isAllLayers('999'), true)
   assert.equal(isAllLayers(-1), true)
+  assert.equal(isAllLayers(998), false)
   assert.equal(isAllLayers(40), false)
   assert.equal(isAllLayers(undefined), false)
 })

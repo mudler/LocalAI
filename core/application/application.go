@@ -4,11 +4,6 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"github.com/mudler/LocalAI/core/services/collections"
-	"github.com/mudler/LocalAI/core/services/messaging"
-	"github.com/mudler/LocalAI/core/services/promptcachesvc"
-	"github.com/mudler/LocalAI/core/services/remotes"
-	"github.com/mudler/LocalAI/pkg/modelsearch"
 	"io"
 	"math/rand/v2"
 	"net/http"
@@ -29,33 +24,47 @@ import (
 	"github.com/mudler/LocalAI/core/library"
 	"github.com/mudler/LocalAI/core/services/addons"
 	"github.com/mudler/LocalAI/core/services/addons/backendlib"
+	"github.com/mudler/LocalAI/core/services/addons/brandlayer"
 	"github.com/mudler/LocalAI/core/services/addons/catalog"
+	"github.com/mudler/LocalAI/core/services/addons/delegations"
 	"github.com/mudler/LocalAI/core/services/addons/gateway"
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
 	"github.com/mudler/LocalAI/core/services/addons/hostsettings"
+	"github.com/mudler/LocalAI/core/services/addons/managedcreds"
 	"github.com/mudler/LocalAI/core/services/addons/packages"
 	"github.com/mudler/LocalAI/core/services/addons/pins"
 	"github.com/mudler/LocalAI/core/services/addons/policy"
+	"github.com/mudler/LocalAI/core/services/addons/preinstall"
 	"github.com/mudler/LocalAI/core/services/addons/recovery"
+	"github.com/mudler/LocalAI/core/services/addons/reminders"
 	addonruntime "github.com/mudler/LocalAI/core/services/addons/runtime"
+	"github.com/mudler/LocalAI/core/services/addons/setupstate"
 	"github.com/mudler/LocalAI/core/services/addons/updates"
 	"github.com/mudler/LocalAI/core/services/addons/uploads"
+	"github.com/mudler/LocalAI/core/services/addons/userlimit"
 	"github.com/mudler/LocalAI/core/services/addons/usersettings"
 	"github.com/mudler/LocalAI/core/services/advisorylock"
 	"github.com/mudler/LocalAI/core/services/backendupdates"
 	"github.com/mudler/LocalAI/core/services/cloudproxy/mitm"
 	"github.com/mudler/LocalAI/core/services/clustersettings"
+	"github.com/mudler/LocalAI/core/services/collections"
 	"github.com/mudler/LocalAI/core/services/facerecognition"
 	"github.com/mudler/LocalAI/core/services/failover"
 	"github.com/mudler/LocalAI/core/services/failover/distsync"
 	"github.com/mudler/LocalAI/core/services/galleryop"
+	"github.com/mudler/LocalAI/core/services/hosthistory"
 	localaitools "github.com/mudler/LocalAI/core/services/localaitools"
 	localaiInproc "github.com/mudler/LocalAI/core/services/localaitools/inproc"
+	"github.com/mudler/LocalAI/core/services/messaging"
 	"github.com/mudler/LocalAI/core/services/modelupdates"
+	"github.com/mudler/LocalAI/core/services/modelusage"
 	"github.com/mudler/LocalAI/core/services/monitoring"
 	"github.com/mudler/LocalAI/core/services/nodes"
 	"github.com/mudler/LocalAI/core/services/notify"
 	"github.com/mudler/LocalAI/core/services/plugins"
+	"github.com/mudler/LocalAI/core/services/promptcachesvc"
+	"github.com/mudler/LocalAI/core/services/reclaim"
+	"github.com/mudler/LocalAI/core/services/remotes"
 	"github.com/mudler/LocalAI/core/services/routing/admission"
 	"github.com/mudler/LocalAI/core/services/routing/billing"
 	"github.com/mudler/LocalAI/core/services/routing/corpus"
@@ -68,6 +77,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/studio/convert"
 	"github.com/mudler/LocalAI/core/services/studio/egress"
 	"github.com/mudler/LocalAI/core/services/studio/files"
+	"github.com/mudler/LocalAI/core/services/studio/handover"
 	"github.com/mudler/LocalAI/core/services/studio/hostexec"
 	"github.com/mudler/LocalAI/core/services/studio/jobs"
 	"github.com/mudler/LocalAI/core/services/studio/loops"
@@ -78,15 +88,18 @@ import (
 	"github.com/mudler/LocalAI/core/services/studio/store"
 	"github.com/mudler/LocalAI/core/services/studio/textindex"
 	"github.com/mudler/LocalAI/core/services/studio/triggers"
+	wfstore "github.com/mudler/LocalAI/core/services/studio/workflows/store"
 	"github.com/mudler/LocalAI/core/services/upgraderun"
 	"github.com/mudler/LocalAI/core/services/voiceprofile"
 	"github.com/mudler/LocalAI/core/services/voicerecognition"
+	"github.com/mudler/LocalAI/core/telemetry"
 	"github.com/mudler/LocalAI/core/templates"
 	"github.com/mudler/LocalAI/core/trace"
 	"github.com/mudler/LocalAI/core/trace/tracepersist"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 	pkggrpc "github.com/mudler/LocalAI/pkg/grpc"
 	"github.com/mudler/LocalAI/pkg/model"
+	"github.com/mudler/LocalAI/pkg/modelsearch"
 	"github.com/mudler/LocalAI/pkg/signals"
 	"github.com/mudler/xlog"
 	"gorm.io/gorm"
@@ -107,6 +120,15 @@ const faceEmbeddingDim = 0
 const voiceEmbeddingDim = 0
 
 type Application struct {
+	// studioMCPDiscovery reuses, for a short time, what agent workers said
+	// about the MCP servers of a model (see studioMCP). Per instance.
+	studioMCPDiscovery mcpTools.DiscoveryCache
+	// modelUsage records when each model was last used (core/services/modelusage).
+	modelUsage *modelusage.FileTracker
+	// reclaimer deletes the least recently used items of a storage category
+	// when it passes a limit (core/services/reclaim). Collectors register
+	// with it at startup; it stays idle for a category that is not enabled.
+	reclaimer *reclaim.Enforcer
 	// promptCache is the disk tier of the prompt cache of this node and
 	// promptCacheNodes the seam purges and usage go through (see
 	// prompt_cache.go). Guarded by promptCacheMu.
@@ -149,8 +171,27 @@ type Application struct {
 	libraryJobsMu  sync.Mutex
 	libraryJobs    *backendlib.JobRunner
 	libraryJobsFor *backendlib.Installer
-	addonManager   *addons.Manager
-	addonHostOps   *addonruntime.HostOps
+	// addonCredentials is nil in a process that keeps no managed credentials.
+	addonCredentials *managedcreds.Manager
+	// addonBranding is nil where add-ons cannot brand.
+	addonBranding *brandlayer.Manager
+	// addonSetup is nil where no add-on can hold the setup page.
+	addonSetup *setupstate.Manager
+	// addonUserLimit is nil where no add-on can limit the accounts.
+	addonUserLimit     *userlimit.Manager
+	addonManager       *addons.Manager
+	addonHostOps       *addonruntime.HostOps
+	addonNotifications atomic.Pointer[hostops.DelegatedHost]
+	// installedAddons lists the installed add-ons for the revocation of a
+	// user's access; nil reads the manager (see listInstalledAddons).
+	installedAddons func(context.Context) ([]string, error)
+	// bindingsOff switches off a user's connector bindings of an add-on;
+	// nil uses the connector service (see switchOffBindings).
+	bindingsOff func(ctx context.Context, userID, addonID string) error
+	// addonDeliveries bounds the deliveries of events to each subscriber.
+	addonDeliveries deliveryLimiter
+	// addonDeliveryRuns are the deliveries that run.
+	addonDeliveryRuns deliveryRuns
 	// hostAuthority answers what each add-on may call; see addonAuthority.
 	hostAuthority      hostops.Authority
 	addonAuthorityOnce sync.Once
@@ -180,6 +221,23 @@ type Application struct {
 	addonUserSettings     usersettings.Store
 	addonUserSettingsErr  error
 
+	// The delegations of add-ons are built once: the routes, the host
+	// operations and the connector manager share the store.
+	addonDelegationsOnce sync.Once
+	addonDelegations     delegations.Store
+	addonDelegationsErr  error
+	// The add-on reminders: the records, shared like the delegations, and
+	// the runner of the add-on owner. addonResources reads resource names;
+	// addonReminderAddons replaces the add-on manager in tests.
+	addonReminderOnce   sync.Once
+	addonReminders      reminders.Store
+	addonReminderErr    error
+	addonReminderMu     sync.Mutex
+	addonReminderRunner *reminders.Runner
+	addonReminderStop   func()
+	addonReminderAddons reminderAddons
+	addonResources      reminderNames
+
 	// The pin store is built once so the routes and the retention sweep share it.
 	addonPinStoreOnce    sync.Once
 	addonPinStore        pins.Store
@@ -192,13 +250,16 @@ type Application struct {
 	startupConfig        *config.ApplicationConfig // Stores original config from env vars (before file loading)
 	templatesEvaluator   *templates.Evaluator
 	galleryService       *galleryop.GalleryService
-	collectionsService   atomic.Pointer[collections.Service]
-	faceRegistry         facerecognition.Registry
-	voiceRegistry        voicerecognition.Registry
-	voiceProfileStore    *voiceprofile.Store
-	studioStore          store.Store  // the studio loop's chats; see initStudioStore
-	studioStoreKind      string       // "gorm", "json" or "memory"
-	studioAgents         agents.Store // saved agents; same kind as the chats store
+	// addonRecommend is the source of models.recommend, set by the HTTP setup.
+	addonRecommend atomic.Pointer[func(context.Context) (hostops.ModelRecommendations, error)]
+
+	collectionsService atomic.Pointer[collections.Service]
+	faceRegistry       facerecognition.Registry
+	voiceRegistry      voicerecognition.Registry
+	voiceProfileStore  *voiceprofile.Store
+	studioStore        store.Store  // the studio loop's chats; see initStudioStore
+	studioStoreKind    string       // "gorm", "json" or "memory"
+	studioAgents       agents.Store // saved agents; same kind as the chats store
 	// notifier is the notification center. It starts with the application
 	// and does not depend on the chats; see initNotifications.
 	notifier *notify.Service
@@ -225,9 +286,15 @@ type Application struct {
 	studioJobs            *studio.Jobs
 	studioJobsStop        context.CancelFunc
 	studioTriggersStop    context.CancelFunc
+	studioWorkflowStore   wfstore.Store
+	studioWorkflows       *studio.Workflows
+	studioWorkflowsStop   context.CancelFunc
 	studioLoopStore       loops.Store
 	studioLoops           *studio.Loops
 	studioLoopsStop       context.CancelFunc
+	studioHandoverStore   handover.Store
+	studioHandovers       *studio.Handovers
+	studioHandoversStop   context.CancelFunc // nil on a process that does not drive the jobs
 	studioConnStore       connectors.Store
 	studioMCPStore        mcpconns.Store
 	studioProjectStore    projects.Store
@@ -244,6 +311,9 @@ type Application struct {
 	studioProvider        *provider.Provider
 	studioService         *studio.Service
 	studioWorkerSub       messaging.Subscription // the chat start subscription of a chat worker; nil otherwise
+	addonHostOpSub        messaging.Subscription // takes the host operations that the add-on owner forwards; nil otherwise
+	addonStarts           startMemo              // the agent runs that forwarded starts made, by request
+	addonStartLocks       sync.Map               // delegation ID -> *sync.Mutex, for the count of runs at once
 	studioWorkerNode      *chatWorkerNode        // the chat worker's row in the node list; nil otherwise
 	studioTempDir         string                 // removed at shutdown; set only in memory-only mode
 	studioHostExec        *hostexec.Runner       // the chats' built-in bash on this machine
@@ -256,6 +326,7 @@ type Application struct {
 	studioTextIndexStop   func()             // stops the indexer's loop and waits for it; nil when it does not run
 	authDB                *gorm.DB
 	metricsService        *monitoring.LocalAIMetricsService
+	telemetryService      *telemetry.Service
 	statsRecorder         *billing.Recorder
 	fallbackUser          *auth.User
 	piiRedactor           *pii.Redactor
@@ -295,9 +366,34 @@ type Application struct {
 	// for; nil when failoverSync is nil.
 	failoverLock *advisorylock.HeldLock
 
-	// clusterSettings holds the memory settings every frontend shares in
-	// distributed mode; nil in standalone mode.
-	clusterSettings *clustersettings.Service
+	// clusterSettings holds the memory and runtime settings every frontend
+	// shares in distributed mode; nil in standalone mode.
+	clusterSettings atomic.Pointer[clustersettings.Service]
+	// clusterRuntimeApplied is the cluster runtime document this frontend
+	// last put into effect, so a new revision applies only what changed.
+	// Guarded by the service's apply serialisation.
+	clusterRuntimeApplied config.RuntimeSettings
+	// startupClusterEnv are the cluster-wide settings that env or flags set
+	// on this frontend, and startupClusterValues the values of all of them
+	// before runtime_settings.json: a key the cluster document does not
+	// hold takes that value, not the file's.
+	// clusterRuntimeReady is set once this frontend has seeded the cluster
+	// runtime document; until then a document is not applied or cached, so
+	// a failed seed leaves the frontend on its own settings and the next
+	// attempt offers them again. clusterRuntimeMu orders the applies.
+	clusterRuntimeReady atomic.Bool
+	clusterRuntimeMu    sync.Mutex
+	// clusterStartHook runs in tests at a stage of StartClusterSettings
+	// ("memory", "runtime"), just before the stored document is applied, to
+	// deliver a newer document at that moment.
+	clusterStartHook func(stage string)
+	// seedRuntime replaces the seed of the cluster runtime document in
+	// tests; nil seeds the store.
+	seedRuntime          func(ctx context.Context, svc *clustersettings.Service, env, file config.RuntimeSettings) (bool, error)
+	startupClusterEnv    config.RuntimeSettings
+	startupClusterValues config.RuntimeSettings
+	// settingsHooks run with every settings change put into effect here.
+	settingsHooks settingsHooks
 	// watchdogReady is set once the boot watchdog exists, so a cluster
 	// settings change before it only updates the config.
 	watchdogReady atomic.Bool
@@ -313,12 +409,23 @@ type Application struct {
 	// upgradeRuns owns the server-owned upgrade runs; nil when they could not
 	// start. upgradeRunsStop stops its sweep and runners and closes a
 	// database opened for it. See upgrade_runs.go.
-	upgradeRuns      atomic.Pointer[upgraderun.Service]
-	upgradeRunsStop  func()
-	addonRunUpgrader *addonendpoints.QueuedUpgrader
+	upgradeRuns     atomic.Pointer[upgraderun.Service]
+	upgradeRunsStop func()
+	// localHistory is the stored history of this machine in single mode, and
+	// workerHistoryStop writes what is left and closes the recorder. Both are
+	// set once at start (worker_history.go).
+	localHistory      *hosthistory.Service
+	workerHistoryStop func()
+	addonRunUpgrader  *addonendpoints.QueuedUpgrader
 	// upgradeRunTweak changes the options of the service before it starts;
 	// tests set it to hand in fake checks and job paths.
 	upgradeRunTweak func(*upgraderun.Options)
+	// addonRunService replaces the upgrade runs of the add-on operations in
+	// specs, which cannot open the run store.
+	addonRunService addonRuns
+	// addonInstallMu makes the check and the enqueue of an add-on model
+	// install one step.
+	addonInstallMu sync.Mutex
 
 	// autoRuns starts the upgrade runs of the automatic update passes; made
 	// on first use (autoRunner).
@@ -429,7 +536,18 @@ func newApplication(appConfig *config.ApplicationConfig) *Application {
 	// the load took. Load failures are traced by the modality wrappers.
 	ml.SetLoadLifecycleObserver(corebackend.ModelLoadTraceObserver(appConfig))
 
+	// Remember when each model was last used, for the disk reclaim feature.
+	// Per instance: it lives in the models directory of this process.
+	var usage *modelusage.FileTracker
+	if modelsPath := appConfig.SystemState.Model.ModelsPath; modelsPath != "" {
+		usage = modelusage.NewFileTracker(modelsPath)
+		usage.Start(context.Background())
+		ml.SetUsageRecorder(usage)
+	}
+
 	app := &Application{
+		modelUsage: usage,
+		reclaimer:  reclaim.NewEnforcer(appConfig.ReclaimSettingsSource()),
 		backendLoader: config.NewModelConfigLoader(
 			appConfig.SystemState.Model.ModelsPath,
 			config.WithArtifactMaterializer(appConfig.ModelArtifactMaterializer),
@@ -482,6 +600,20 @@ func newApplication(appConfig *config.ApplicationConfig) *Application {
 
 func (a *Application) ModelConfigLoader() *config.ModelConfigLoader {
 	return a.backendLoader
+}
+
+// ModelUsage returns the tracker of last use times, or nil when the models
+// directory is not set.
+func (a *Application) ModelUsage() modelusage.Tracker {
+	if a.modelUsage == nil {
+		return nil
+	}
+	return a.modelUsage
+}
+
+// Reclaimer returns the storage reclaim enforcer. It is never nil.
+func (a *Application) Reclaimer() *reclaim.Enforcer {
+	return a.reclaimer
 }
 
 func (a *Application) ModelLoader() *model.ModelLoader {
@@ -621,39 +753,86 @@ func (a *Application) PIINERResolver() pii.NERDetectorResolver {
 		if !ok {
 			return pii.NERConfig{}, false
 		}
-
-		// Pattern detectors match secrets with the restricted-regex tier
-		// in-process (no backend load). Build a pattern matcher instead of the
-		// gRPC token-classifier; on a compile error fail closed with an error
-		// detector so the request is blocked, not silently unscanned.
-		if cfg.IsPatternDetector() {
-			det, err := piidetector.NewPattern(cfg, a.ApplicationConfig())
-			if err != nil {
-				det = pii.NewErrNERDetector(err.Error())
-			}
-			return pii.NERConfigFromRaw(
-				det,
-				0, // patterns are deterministic — no confidence floor
-				cfg.PIIDetectionDefaultAction(),
-				patternEntityActions(cfg),
-				pii.SourcePattern,
-			), true
+		if resolved, _, err := a.ModelConfigLoader().ResolveAlias(&cfg); err == nil && resolved.IsFailover() {
+			return a.chainNERConfig(resolved)
 		}
-
-		det := piidetector.New(a.ModelLoader(), cfg, a.ApplicationConfig())
-		nc := pii.NERConfigFromRaw(
-			det,
-			cfg.PIIDetectionMinScore(),
-			cfg.PIIDetectionDefaultAction(),
-			cfg.PIIDetectionEntityActions(),
-			pii.SourceNER,
-		)
-		nc.ExtendToNextWord = cfg.PIIDetectionExtendToNextWord()
-		nc.ExtendToPreviousWord = cfg.PIIDetectionExtendToPreviousWord()
-		terms, files := cfg.PIIDetectionProtectedTerms()
-		nc.ProtectedTerms = pii.LoadProtectedTerms(terms, files, a.ApplicationConfig().SystemState.Model.ModelsPath)
-		return nc, true
+		return a.nerConfig(cfg, a.nerDetector(cfg)), true
 	}
+}
+
+// chainNERConfig is the detector of a failover chain: every scan goes through
+// the failover plan. Any target can answer a scan, so the policy is the
+// strictest of all targets, and the chain's own pii_detection block can only
+// tighten it.
+func (a *Application) chainNERConfig(chain *config.ModelConfig) (pii.NERConfig, bool) {
+	targets := chain.ChainTargets()
+	if len(targets) == 0 {
+		xlog.Warn("PII detector chain has no target", "chain", chain.Name)
+		return pii.NERConfig{}, false
+	}
+	detector := &chainDetector{app: a, chain: *chain}
+	policies := make([]pii.NERConfig, 0, len(targets))
+	for _, t := range targets {
+		policies = append(policies, a.nerConfig(t, detector))
+	}
+	own := pii.RestrictionFromRaw(chain.PIIDetectionMinScore(), chain.PIIDetectionDefaultAction(), patternEntityActions(*chain))
+	own.ExtendToNextWord = chain.PIIDetectionExtendToNextWord()
+	own.ExtendToPreviousWord = chain.PIIDetectionExtendToPreviousWord()
+	return pii.Strictest(own, policies...), true
+}
+
+type chainDetector struct {
+	app   *Application
+	chain config.ModelConfig
+}
+
+func (d *chainDetector) Detect(ctx context.Context, text string) ([]pii.NEREntity, error) {
+	var out []pii.NEREntity
+	err := failover.Run(ctx, d.app.failoverManager, d.app.ModelConfigLoader(), d.app.ApplicationConfig(), &d.chain,
+		func(ctx context.Context, cfg *config.ModelConfig, _ func()) (err error) {
+			out, err = d.app.nerDetector(*cfg).Detect(ctx, text)
+			return err
+		})
+	return out, err
+}
+
+// nerDetector binds the detector of one model: the in-process pattern matcher,
+// or the token classifier of its backend. A pattern detector that does not
+// compile fails closed, so the request is blocked and not silently unscanned.
+func (a *Application) nerDetector(cfg config.ModelConfig) pii.NERDetector {
+	if cfg.IsPatternDetector() {
+		det, err := piidetector.NewPattern(cfg, a.ApplicationConfig())
+		if err != nil {
+			return pii.NewErrNERDetector(err.Error())
+		}
+		return det
+	}
+	return piidetector.New(a.ModelLoader(), cfg, a.ApplicationConfig())
+}
+
+// nerConfig pairs a detector with the detection policy of cfg.
+func (a *Application) nerConfig(cfg config.ModelConfig, det pii.NERDetector) pii.NERConfig {
+	if cfg.IsPatternDetector() {
+		return pii.NERConfigFromRaw(
+			det,
+			0, // patterns are deterministic — no confidence floor
+			cfg.PIIDetectionDefaultAction(),
+			patternEntityActions(cfg),
+			pii.SourcePattern,
+		)
+	}
+	nc := pii.NERConfigFromRaw(
+		det,
+		cfg.PIIDetectionMinScore(),
+		cfg.PIIDetectionDefaultAction(),
+		cfg.PIIDetectionEntityActions(),
+		pii.SourceNER,
+	)
+	nc.ExtendToNextWord = cfg.PIIDetectionExtendToNextWord()
+	nc.ExtendToPreviousWord = cfg.PIIDetectionExtendToPreviousWord()
+	terms, files := cfg.PIIDetectionProtectedTerms()
+	nc.ProtectedTerms = pii.LoadProtectedTerms(terms, files, a.ApplicationConfig().SystemState.Model.ModelsPath)
+	return nc
 }
 
 // patternEntityActions merges a pattern detector's per-pattern Action overrides
@@ -806,6 +985,14 @@ func (a *Application) IsDistributed() bool {
 func (a *Application) Shutdown() error {
 	var err error
 	a.shutdownOnce.Do(func() {
+		if a.reclaimer != nil {
+			a.reclaimer.Stop()
+		}
+		if a.modelUsage != nil {
+			if cerr := a.modelUsage.Close(); cerr != nil {
+				xlog.Warn("Cannot write the model usage file on shutdown", "error", cerr)
+			}
+		}
 		if a.remotesStop != nil {
 			a.remotesStop()
 		}
@@ -813,6 +1000,11 @@ func (a *Application) Shutdown() error {
 		// A chat worker stops taking starts first: a start that arrived now
 		// would meet a closing service. Its running turns end as interrupted.
 		a.stopChatWorker()
+		a.stopAddonHostOps()
+		// No event is delivered to an add-on from here on.
+		a.addonDeliveryRuns.stop()
+		// No reminder is sent from here on.
+		a.stopAddonReminders()
 		if a.studioMCPConns != nil {
 			a.studioMCPConns.Close()
 		}
@@ -848,11 +1040,23 @@ func (a *Application) Shutdown() error {
 		if a.studioTriggers != nil {
 			a.studioTriggers.Close()
 		}
+		if a.studioWorkflowsStop != nil {
+			a.studioWorkflowsStop()
+		}
+		if a.studioWorkflows != nil {
+			a.studioWorkflows.Close()
+		}
 		if a.studioLoopsStop != nil {
 			a.studioLoopsStop()
 		}
 		if a.studioLoops != nil {
 			a.studioLoops.Close()
+		}
+		if a.studioHandoversStop != nil {
+			a.studioHandoversStop()
+		}
+		if a.studioHandovers != nil {
+			a.studioHandovers.Close()
 		}
 		if a.notifyPusher != nil {
 			a.notifyPusher.Close()
@@ -901,6 +1105,8 @@ func (a *Application) Shutdown() error {
 		a.stopFailoverDistributed()
 		a.stopClusterSettings()
 		a.stopUpgradeRuns()
+		// Before the database of a cluster closes: it writes what is left.
+		a.stopWorkerHistory()
 		a.distributed.Shutdown()
 		if a.modelLoader != nil {
 			err = errors.Join(err, a.modelLoader.StopAllGRPC())
@@ -918,6 +1124,13 @@ func (a *Application) Shutdown() error {
 		if a.applicationConfig != nil && a.applicationConfig.DataPath != "" {
 			trace.ReleaseBackendTracePersistence(a.applicationConfig.DataPath)
 			tracepersist.CloseUnder(a.applicationConfig.DataPath)
+		}
+		// Last: give the trace exporter a bounded window to flush the spans
+		// buffered during this shutdown, without holding the process open.
+		if a.telemetryService != nil {
+			flushCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			err = errors.Join(err, a.telemetryService.Shutdown(flushCtx))
+			cancel()
 		}
 	})
 	return err
@@ -992,6 +1205,8 @@ func (a *Application) start() (startErr error) {
 		a.galleryService,
 		nodeRegistry,
 	)
+	// Read at each call: the history starts after the assistant is built.
+	assistantClient.WorkerHistory = a.WorkerHistory
 	// Wire usage tracking so the assistant's get_usage_stats tool
 	// returns real data; nil values keep the tool returning a clear
 	// "unavailable" error if startup ran with --disable-stats.
@@ -1010,6 +1225,9 @@ func (a *Application) start() (startErr error) {
 		return nil
 	}
 	assistantClient.Chats = a.StudioService
+	assistantClient.AuthDB = a.AuthDB
+	assistantClient.AddonMetas = a.InstalledAddonMeta
+	assistantClient.SaveUserAddons = a.SaveUserAddons
 	// The Plugins service starts after the assistant; the tool reads it at
 	// each call. An install it queues shows in /api/operations like one
 	// from the REST API.
@@ -1072,6 +1290,8 @@ func (a *Application) start() (startErr error) {
 	assistantClient.RouterDecisions = a.routerDecisions
 	// The prompt cache goes through the same seam as the REST routes.
 	assistantClient.PromptCache = a
+	assistantClient.Reclaim = a.reclaimer
+	assistantClient.NodeStorage = a.NodeStorage()
 	// Router corpus tools — same factories the RouteModel middleware
 	// uses, so the assistant and the request path agree on store
 	// namespaces and model resolution.
@@ -1081,6 +1301,7 @@ func (a *Application) start() (startErr error) {
 	assistantClient.RouterVectorStore = a.VectorStore
 	// The memory settings go where POST /api/settings sends them.
 	assistantClient.MemorySettings = a.UpdateMemorySettings
+	assistantClient.RuntimeSettings = a.UpdateRuntimeSettings
 	// Failover chains: failoverManager does not exist yet at this point
 	// in startup (New() in startup.go builds it after start() returns),
 	// so it can't be wired here like the fields above. New() sets
@@ -1131,6 +1352,7 @@ func (a *Application) StartCollections() {
 		return
 	}
 	a.collectionsService.Store(svc)
+	a.warnUnownedCollections()
 }
 
 // collectionsOptions makes the collections reach the embeddings route inside the
@@ -1175,6 +1397,25 @@ func (a *Application) AddonSources() *catalog.Sources { return a.addonSources }
 
 func (a *Application) startAddons() error {
 	c := a.applicationConfig.Addons
+	seeds := a.applicationConfig.AddonPreinstall
+	if len(seeds.Addons) > 0 {
+		// Refused rather than skipped: a deployment that asked for add-ons
+		// must not come up without them and without a word.
+		if a.applicationConfig.Distributed.Enabled || c.IsFrontend() || c.DedicatedOwner {
+			return errors.New("the add-on preinstall file works on a single node only: remove it in distributed mode and with the owner and frontend add-on roles")
+		}
+		if !c.Enabled && c.Unwritable {
+			// A failed preinstall never stops the start. There is no add-on
+			// owner to list it, so the log is the report.
+			for _, e := range seeds.Addons {
+				xlog.Error("Could not preinstall an add-on: LocalAI cannot write the add-on folder", "addon", e.ID)
+			}
+			return nil
+		}
+		if !c.Enabled {
+			return errors.New("the add-on preinstall file is set while add-ons are turned off")
+		}
+	}
 	if !c.Enabled {
 		return nil
 	}
@@ -1240,6 +1481,9 @@ func (a *Application) startAddons() error {
 	if err != nil {
 		return err
 	}
+	if c.RequireVerifiedManualFiles {
+		m.RequireVerifiedFiles()
+	}
 	started := false
 	defer func() {
 		if !started {
@@ -1261,9 +1505,22 @@ func (a *Application) startAddons() error {
 		a.openAddonHostGrants(c.Root)
 		a.addonGrants.bind(m)
 	}
+	// Without an account database there are no users to restrict.
+	if a.authDB != nil {
+		m.SetAccessOf(auth.NewManagerAddonAccessOf(a.authDB, mode))
+	}
 	m.SetHostOps(a.applicationConfig.AddonHostOps)
 	m.SetAuthority(a.addonAuthority())
 	m.SetGrantStore(a.addonGrantStore)
+	// What people delegated to an add-on goes with its grants at uninstall.
+	if c.InstanceID == c.OwnerID {
+		if store, derr := a.AddonDelegationsStore(); derr == nil {
+			m.SetAddonRecords(addonRecords{Store: store, a: a})
+		} else {
+			xlog.Warn("Add-on delegations are not removed at uninstall: the store cannot be opened", "error", derr)
+		}
+	}
+	a.openAddonCredentials(m, cat.Sources)
 	if c.InstanceID == c.OwnerID {
 		// Data recovery sits beside the manager: an upgrade of an add-on that
 		// has data goes through it, and its journals are settled before any
@@ -1275,6 +1532,25 @@ func (a *Application) startAddons() error {
 		}
 		rec, rerr := recovery.New(recovery.Config{
 			Root: c.Root, Host: m.RecoveryHost(), Admin: c.AdminCheck, Account: account,
+			Bindings:        a.PortableBindings,
+			SplitConnectors: a.applicationConfig.Distributed.Enabled || c.DedicatedOwner,
+			Access: func(ctx context.Context, user, id string) error {
+				allow, e := auth.AddonFeatureAccessOf(ctx, a.authDB, user)
+				if e != nil {
+					return e
+				}
+				return allow(id)
+			},
+			Agent: func(ctx context.Context, user, id string) error {
+				if a.studioAgents == nil {
+					return recovery.ErrUnavailable
+				}
+				if user == auth.AddonLocalOwnerID {
+					user = "anonymous"
+				}
+				_, err := a.studioAgents.Get(ctx, user, id)
+				return err
+			},
 			SelectionsDir: filepath.Join(c.Root, "selections"),
 			Retention:     recovery.Retention{Keep: c.BackupKeep, MaxAge: c.BackupMaxAge},
 		})
@@ -1291,9 +1567,22 @@ func (a *Application) startAddons() error {
 		files := &uploads.Store{Root: filepath.Join(c.Root, "uploads")}
 		files.Purge()
 		m.SetUploads(files)
+		a.addonSources = cat.Sources
+		m.SetApplyLibraries(func() error { return a.ApplyLibraries() })
 		if err = m.Reconcile(a.applicationConfig.Context); err != nil {
 			return err
 		}
+	}
+	if c.InstanceID == c.OwnerID {
+		// Before any command can run: what the file requires is refused from
+		// the first one.
+		m.SetRequired(preinstall.Required(seeds))
+	}
+	// Missing preinstalled add-ons are installed before any add-on process
+	// starts, and before the refresh so it reads their libraries too.
+	var seeding *preinstall.Run
+	if c.InstanceID == c.OwnerID && len(seeds.Addons) > 0 {
+		seeding = preinstall.Start(a.applicationConfig.Context, m, seeds)
 	}
 	if cat.Sources != nil {
 		startLibraryRefresh(a.applicationConfig.Context, cat.Sources.RefreshEnabled)
@@ -1302,6 +1591,15 @@ func (a *Application) startAddons() error {
 		limits := contract.DefaultLimits()
 		a.writeModelsProbe()
 		a.addonHostOps = a.newAddonHostOps(m, limits)
+		if err := a.registerAddonCredentialOps(a.addonHostOps.Broker); err != nil {
+			return err
+		}
+		if err := a.registerAddonInstanceOps(a.addonHostOps.Broker); err != nil {
+			return err
+		}
+		if err := a.registerAddonP2POps(a.addonHostOps.Broker); err != nil {
+			return err
+		}
 		a.addonDataRoot = filepath.Join(c.Root, "data")
 		supervisor, err := addonruntime.NewSupervisor(addonruntime.Config{StateRoot: filepath.Join(c.Root, "runtime"), DataRoot: filepath.Join(c.Root, "data"), Limits: limits, ReadyTimeout: limits.ReadTimeout, StableHealth: limits.BackoffMax, HostOps: a.addonHostOps, Preparation: a.addonHostSettings.PreparationHint, WSL: addonWSL(c.WSLDistro)})
 		if err != nil {
@@ -1329,6 +1627,11 @@ func (a *Application) startAddons() error {
 	}
 	if err := a.startAddonGateway(); err != nil {
 		return err
+	}
+	// Upgrades wait for the gateway: it gives data recovery the owner's access
+	// policy, and a new version must start before it replaces the old one.
+	if seeding != nil {
+		m.SetPreinstallFailures(seeding.Finish(a.applicationConfig.Context))
 	}
 	started = true
 	if closeSettings := a.addonHostSettingsClose; closeSettings != nil {

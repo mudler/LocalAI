@@ -162,7 +162,7 @@ export default function WellKnownCard({ name, title, lede, prefill, options, onS
   const blocked = useMemo(() => fields.some(f => {
     if (!(f.key in pending)) return false
     if (checkField(f, values[f.key])) return true
-    if (f.contrast) return accentContrast(values[f.key], values.theme)?.ok === false
+    if (f.contrast) return accentContrast(values[f.key], values.theme, values.palette)?.ok === false
     return false
   }), [fields, pending, values])
   const canSave = mode === 'source' ? dirty : Object.keys(pending).length > 0 && !blocked

@@ -300,7 +300,10 @@
       "releaseNamed": "Débloquer {{name}}",
       "more": "Plus d'actions pour {{name}}",
       "adopt": "Adopter",
-      "adoptNamed": "Adopter {{name}}"
+      "adoptNamed": "Adopter {{name}}",
+      "retryAdopt": "Réessayer l'adoption",
+      "retryAdoptNamed": "Réessayer l'adoption de {{name}}",
+      "choose": "Choisir la galerie et l'entrée"
     },
     "dialog": {
       "title": "Mettre à niveau {{name}} ?",
@@ -376,7 +379,41 @@
       "legend": "Entrées de la galerie",
       "gallery": "Galerie {{gallery}}",
       "after": "LocalAI enregistre l'entrée et vérifie ses mises à jour. Votre configuration ne change pas.",
-      "failed": "Adoption impossible : {{message}}"
+      "failed": "Adoption impossible : {{message}}",
+      "introNone": "Indiquez la galerie et l'entrée dont ce modèle provient.",
+      "galleryLabel": "Galerie",
+      "galleryAny": "N'importe quelle galerie",
+      "search": "Rechercher des entrées",
+      "match": "correspond à ce modèle",
+      "loading": "Chargement des entrées...",
+      "none": "Aucune entrée trouvée dans cette galerie. Essayez une autre recherche ou saisissez galerie@entrée ci-dessous.",
+      "pickGallery": "Choisissez une galerie pour lister ses entrées, ou saisissez galerie@entrée ci-dessous.",
+      "freeLabel": "Ou saisissez galerie@entrée",
+      "freePlaceholder": "galerie@entrée",
+      "needsInput": "Votre choix est nécessaire : {{message}}",
+      "rowFailed": "Adoption impossible : {{message}}"
+    },
+    "bulk": {
+      "title": "Modèles sans galerie enregistrée",
+      "count": "{{count}} modèles n'ont pas d'origine de galerie enregistrée.",
+      "adoptAll": "Tout adopter ({{count}})",
+      "dismissAll": "Tout ignorer",
+      "summary": "{{adopted}} adoptés, {{input}} demandent votre choix, {{failed}} en échec.",
+      "leftInput": "{{name}} demande une galerie et une entrée : {{message}}",
+      "leftFailed": "{{name}} a échoué : {{message}}",
+      "retry": "Réessayer les {{count}} restants",
+      "done": "Tout adopter : {{adopted}} adoptés, {{input}} demandent votre choix, {{failed}} en échec."
+    },
+    "dismiss": {
+      "action": "Ignorer (ne pas suivre)",
+      "done": "{{count}} modèles ne sont plus suivis.",
+      "restored": "{{count}} modèles sont de nouveau suivis.",
+      "failed": "Impossible de modifier le suivi : {{message}}",
+      "restore": "Restaurer",
+      "restoreNamed": "Restaurer {{name}}",
+      "restoreAll": "Tout restaurer",
+      "group": "Non suivis : {{count}}",
+      "chip": "Non suivi"
     }
   },
   "review": {

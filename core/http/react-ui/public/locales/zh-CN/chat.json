@@ -4,15 +4,21 @@
     "tool": "工具",
     "result": "结果",
     "toolResult": "{{name}} 的结果",
-    "thinking": "思考中..."
+    "thinking": "思考中...",
+    "toolCall": "工具调用",
+    "toolCalls_one": "{{count}} 次工具调用",
+    "toolCalls_other": "{{count}} 次工具调用"
   },
   "header": {
-    "manageModeTooltip": "此聊天可以通过与 LocalAI 对话来安装模型、编辑配置和管理后端。",
+    "manageModeTooltip": "此聊天可以通过与 {{appName}} 对话来安装模型、编辑配置和管理后端。",
     "modelInfo": "模型信息",
     "chatSettings": "聊天设置",
     "modelInfoTitle": "模型信息：{{model}}",
     "editConfig": "编辑配置",
-    "close": "关闭"
+    "close": "关闭",
+    "chatName": "聊天名称",
+    "find": "在聊天中查找",
+    "more": "更多"
   },
   "modelInfo": {
     "backend": "后端",
@@ -28,14 +34,47 @@
   "settings": {
     "title": "聊天设置",
     "manageMode": "管理模式",
+    "focusMode": "专注模式",
+    "focusModeDesc": "对话进行时收起侧边栏并精简顶部栏。按 Esc 临时恢复；关闭此选项可保留完整布局。",
+    "behaviour": "行为",
+    "conversation": "当前对话",
     "serverKept": "服务器保存此对话。模型和智能体在开始时确定。",
-    "manageModeOn": "此对话拥有 LocalAI 管理工具。使用 /assistant 开始新的对话。",
+    "manageModeOn": "此对话拥有 {{appName}} 管理工具。使用 /assistant 开始新的对话。",
     "agent": "智能体",
     "agentHelp": "此对话使用智能体 {{name}}：它的指令以及它授予的工具。",
     "editAgent": "编辑智能体",
     "deleteHelp": "永久删除此对话及其消息。",
     "collections": "集合",
     "collectionsHelp": "此聊天只能使用这些集合。",
+    "answers": "回答",
+    "answersHelp": "这些设置从下一轮生效。字段留空时使用模型自身的值。",
+    "systemPrompt": "系统提示词",
+    "systemPromptPlaceholder": "添加到此聊天的指令中",
+    "temperature": "温度",
+    "topP": "Top P",
+    "topK": "Top K",
+    "contextSize": "上下文大小（词元数）",
+    "reasoningEffort": "推理强度",
+    "modelDefault": "模型默认值",
+    "effort": {
+      "default": "默认",
+      "none": "无",
+      "minimal": "最低",
+      "low": "低",
+      "medium": "中",
+      "high": "高"
+    },
+    "invalid": {
+      "temperature": "请输入 0 到 2 之间的数值。",
+      "topP": "请输入大于 0 且不超过 1 的数值。",
+      "topK": "请输入大于或等于 0 的整数。",
+      "contextSize": "请输入 512 到 4194304 之间的整数。",
+      "effort": "请选择列出的值之一。"
+    },
+    "save": "保存设置",
+    "saving": "保存中...",
+    "saved": "已保存。下一轮将使用这些设置。",
+    "saveFailed": "无法保存设置。",
     "sliderOf": "{{name}}滑块",
     "reset": "使用模型的默认{{name}}",
     "hint": {
@@ -47,11 +86,8 @@
     }
   },
   "empty": {
-    "manageTitle": "通过聊天管理 LocalAI",
+    "manageTitle": "通过聊天管理 {{appName}}",
     "manageText": "可以请求安装模型、切换后端、编辑配置或检查状态。助手会总结操作并在更改任何内容前等待您确认。",
-    "startTitle": "开始对话",
-    "readyText": "准备与 {{model}} 聊天",
-    "selectModelText": "在上方选择一个模型以开始",
     "suggestionsManage": [
       "已经安装了什么？",
       "安装一个聊天模型",
@@ -64,10 +100,11 @@
       "总结一份文档",
       "头脑风暴"
     ],
-    "recent": "最近",
-    "hintEnter": "回车发送",
-    "hintShiftEnter": "Shift+回车换行",
-    "hintAttach": "附加文件"
+    "title": "我们来做些什么？",
+    "try": "试试",
+    "warmReady": "{{model}}已加载并就绪。",
+    "coldReady": "{{model}}尚未加载。首次回复时将加载模型。",
+    "hintKeys": "Enter 发送，Shift+Enter 换行。按 Ctrl K 查看所有聊天。"
   },
   "errors": {
     "viewTraces": "查看追踪以了解详情"
@@ -75,15 +112,27 @@
   "actions": {
     "copy": "复制",
     "regenerate": "重新生成",
-    "jumpToLatest": "Jump to latest",
-    "reuse": "编辑后重新发送"
+    "jumpToLatest": "跳至最新消息",
+    "reuse": "编辑后重新发送",
+    "editMessage": "编辑消息",
+    "editHelp": "发送编辑后的内容会移除此消息之后的所有内容，并重新执行聊天。",
+    "editSend": "发送编辑内容",
+    "editResend": "重新发送",
+    "editCancel": "取消",
+    "branch": "从这里分支"
   },
   "streaming": {
     "transferring": "正在传输模型...",
-    "transferringTo": "正在传输模型到 {{node}}..."
+    "transferringTo": "正在传输模型到 {{node}}...",
+    "waiting": "正在等待回复"
   },
   "input": {
+    "send": "发送消息",
     "stopGenerating": "停止生成",
+    "placeholderModel": "向 {{model}} 发送消息…",
+    "placeholderNoModel": "安装模型以开始聊天",
+    "selectModelFirst": "请先选择模型",
+    "placeholderPick": "选择模型以开始",
     "placeholderQueue": "模型正在工作。现在发送的消息会等待它的下一步。"
   },
   "deleteAllDialog": {
@@ -95,7 +144,13 @@
     "selectModel": "请选择一个模型",
     "copied": "已复制到剪贴板",
     "copyFailed": "无法复制到剪贴板",
+    "chatCopied": "聊天已复制到剪贴板",
     "newChatForModel": "对话会保留其模型。已使用 {{model}} 开始新对话。",
+    "branched": "已分支为新聊天。",
+    "notAChat": "此文件不是聊天导出文件。",
+    "imported": "已导入「{{title}}」。",
+    "importFailed": "无法导入聊天：{{message}}",
+    "modelChanged": "下一轮将使用 {{model}}。",
     "windowSet": "{{model}} 的上下文窗口现在是 {{window}} 个 token。"
   },
   "menu": {
@@ -106,28 +161,48 @@
     "noMatch": "没有对话匹配您的搜索",
     "noConversations": "暂无对话",
     "rename": "重命名",
+    "copyChat": "复制聊天",
     "exportMarkdown": "导出为 Markdown",
     "deleteChat": "删除聊天",
     "newChat": "新对话",
     "clearAll": "清除全部",
     "deleteAllTitle": "删除所有对话",
+    "title": "对话",
+    "noModel": "无模型",
+    "group": {
+      "today": "今天",
+      "yesterday": "昨天",
+      "week": "本周早些时候",
+      "older": "更早"
+    },
+    "keys": {
+      "move": "移动",
+      "open": "打开",
+      "rename": "重命名",
+      "delete": "删除",
+      "clear": "清除"
+    },
+    "deleted": "已删除「{{title}}」",
+    "undo": "撤销",
+    "dismiss": "关闭",
     "untitled": "新对话",
     "origin": {
       "trigger": "由触发器启动",
       "connector": "来自连接器",
       "job": "由作业发起",
       "page": "由页面发起",
+      "addon": "由附加组件启动",
       "other": "由其他来源发起"
     },
+    "exportJson": "导出为 JSON",
+    "importChat": "导入聊天",
     "originBadge": {
       "trigger": "触发器",
       "connector": "连接器",
       "job": "作业",
       "page": "页面",
+      "addon": "附加组件",
       "other": "自动"
-    },
-    "keys": {
-      "clear": "清除"
     },
     "find": {
       "searching": "正在搜索…",
@@ -155,7 +230,8 @@
         "trigger": "触发器",
         "connector": "消息应用",
         "job": "作业",
-        "page": "页面"
+        "page": "页面",
+        "addon": "附加组件"
       },
       "when": "时间",
       "anyTime": "不限时间",
@@ -173,92 +249,109 @@
     "clearShown": "清除显示的"
   },
   "message": {
-    "you": "You",
+    "you": "你",
+    "assistant": "助手",
     "loopRun": "循环第 {{run}} 次"
   },
-  "tools": {
-    "label": "工具",
-    "title": "此对话可以使用的工具",
-    "heading": "此对话的工具",
-    "draftNote": "新聊天将按这些开关开始。关闭的工具不会提供给模型。",
-    "note": "在此关闭的工具不会在此对话中提供给模型。",
-    "count": "已开启 {{on}}/{{total}}",
-    "selectAll": "全部开启",
-    "disableAll": "全部关闭",
-    "groupOn": "全开",
-    "groupOff": "全关",
-    "groupOnLabel": "开启{{group}}中的全部",
-    "groupOffLabel": "关闭{{group}}中的全部",
-    "groupCount": "{{on}}/{{total}}",
-    "optIn": "需手动开启。“全部开启”不会开启它。",
-    "empty": "此对话中没有可切换的项。",
-    "failed": "无法保存。开关已恢复原状。",
-    "unavailable": "此对话中不可用",
-    "toolCount_one": "{{count}} 个工具",
-    "toolCount_other": "{{count}} 个工具",
-    "optionsOf": "{{name}}的选项",
-    "projectCollections": "来自项目的集合：{{names}}。"
-  },
-  "skills": {
-    "label": "技能",
-    "manage": "管理技能",
-    "title": "此对话可以使用的技能",
-    "heading": "此对话的技能",
-    "count": "已开启 {{on}} / {{total}}",
-    "selectAll": "全选",
-    "disableAll": "全部关闭",
-    "selectShown": "选择当前显示的",
-    "disableShown": "关闭当前显示的",
-    "search": "搜索技能",
-    "noMatch": "没有与“{{query}}”匹配的技能。",
-    "later": "之后添加的技能默认开启。",
-    "failed": "保存失败。未作任何更改。",
-    "source": {
-      "builtin": "内置",
-      "personal": "个人",
-      "shared": "共享",
-      "folder": "工作区",
-      "addon": "{{name}}",
-      "addonFrom": "来自 {{name}}",
-      "plugin": "插件"
+  "error": {
+    "title": "回复失败",
+    "kept": "到目前为止写下的内容保留在上方。",
+    "retry": "重试",
+    "detail": "技术详情",
+    "reason": {
+      "unknown": "智能体因错误而停止。请重试以再次运行该轮。",
+      "model_backend_missing": "无法启动模型“{{model}}”:其后端未安装。",
+      "model_backend_missing_anon": "无法启动模型:其后端未安装。",
+      "model_cooldown": "模型“{{model}}”刚才启动失败,正在冷却。",
+      "model_cooldown_anon": "模型刚才启动失败,正在冷却。",
+      "model_load_failed": "无法启动模型“{{model}}”。",
+      "model_load_failed_anon": "无法启动模型。",
+      "model_loading": "模型“{{model}}”仍在加载。",
+      "model_loading_anon": "模型仍在加载。",
+      "model_not_found": "找不到模型“{{model}}”。",
+      "model_not_found_anon": "找不到该模型。",
+      "upstream_key": "上游拒绝了该密钥。",
+      "upstream_path": "上游在该地址不接受此请求。",
+      "upstream_unreachable": "无法连接到上游地址。",
+      "upstream": "模型背后的提供方返回了错误。",
+      "timeout": "模型响应时间过长。",
+      "cancelled": "在模型回答之前,该轮已被取消。",
+      "interrupted": "服务器在回复时重新启动了。",
+      "model_backend_outdated": "无法启动模型“{{model}}”:后端可能太旧,不支持该模型。",
+      "model_backend_outdated_anon": "无法启动模型:后端可能太旧,不支持该模型。"
     },
-    "replacedBy": "已被 {{name}} 替换",
-    "fallback_one": "正在使用内置 {{skills}}：{{name}} 插件自己的技能在此处已关闭或未运行。",
-    "fallback_other": "正在使用内置 {{skills}}：{{name}} 插件自己的技能在此处已关闭或未运行。",
-    "fromProject": "来自项目",
-    "pluginGroup": "插件：{{name}}",
-    "pluginSwitch": "在此聊天中使用 {{name}}",
-    "pluginOff": "在此聊天中已关闭。它的技能、命令和连接器在这里不起作用。",
-    "pluginNoSkills": "此插件添加命令或连接器，不添加技能。"
-  },
-  "agent": {
-    "label": "智能体",
-    "title": "此对话的已保存智能体",
-    "heading": "使用智能体开始",
-    "note": "智能体为对话提供其指令以及它授予的工具。",
-    "none": "不使用智能体",
-    "fixed": "此对话的智能体"
-  },
-  "assistant": {
-    "chatTitle": "LocalAI 助手"
+    "hint": {
+      "model_backend_missing": "请选择其他模型,或请管理员安装该后端。",
+      "model_backend_missing_admin": "请选择其他模型,或在“后端”页面安装该后端。",
+      "model_cooldown": "请在 {{seconds}} 秒后重试。",
+      "model_load_failed": "请检查模型的配置及其后端,然后重试。",
+      "model_loading": "大型模型可能需要好几分钟才能加载完成。请过几分钟再试。",
+      "model_not_found": "请选择其他模型,或在“模型”页面安装此模型。",
+      "upstream_key": "请检查模型设置中的 API 密钥。",
+      "upstream_path": "上游地址必须是完整的端点,例如 .../v1/chat/completions。",
+      "upstream_unreachable": "请检查模型设置中的地址。",
+      "upstream": "请稍后重试。如果持续失败,请检查提供方的地址和密钥。",
+      "timeout": "请重试,或使用更小或更快的模型。",
+      "cancelled": "准备好后请重试。",
+      "model_backend_outdated": "请管理员更新后端,然后重试。",
+      "model_backend_outdated_admin": "请在“更新”页面更新后端,然后重试。"
+    },
+    "openBackends": "打开后端",
+    "titleInterrupted": "回复被中断",
+    "resume": {
+      "waiting": "{{seconds}} 秒后继续（第 {{attempt}} 次，共 {{max}} 次）。",
+      "resuming": "正在从中断处继续。",
+      "server": "服务器正在从中断处继续。",
+      "exhausted": "尝试 {{max}} 次后仍无法继续。请重试。",
+      "stop": "停止重试"
+    },
+    "updateBackend": "更新 {{backend}}",
+    "updateBackendBusy": "正在更新...",
+    "updateBackendStarted": "{{backend}} 的更新已开始。完成后请重试。",
+    "updateBackendFailed": "无法开始更新。",
+    "openUpdates": "打开更新页面"
   },
   "slash": {
-    "delete": {
-      "label": "删除对话",
-      "desc": "删除此对话"
-    },
-    "assistant": {
-      "desc": "开始一个可以管理 LocalAI 的对话"
-    },
-    "settings": {
-      "desc": "专注模式、智能体和模型信息"
-    },
     "group": {
+      "chat": "聊天",
+      "view": "视图",
       "context": "上下文",
       "skills": "技能和智能体",
       "help": "帮助",
       "yours": "你的",
       "plugins": "插件"
+    },
+    "model": {
+      "label": "切换模型",
+      "desc": "选择其他聊天模型"
+    },
+    "new": {
+      "label": "新建聊天",
+      "desc": "开始新对话"
+    },
+    "chats": {
+      "label": "对话",
+      "desc": "打开聊天列表"
+    },
+    "assistant": {
+      "label": "管理模式",
+      "desc": "开始一个可以管理 {{appName}} 的对话"
+    },
+    "find": {
+      "label": "在聊天中查找",
+      "desc": "搜索此对话"
+    },
+    "settings": {
+      "label": "聊天设置",
+      "desc": "专注模式、智能体和模型信息"
+    },
+    "export": {
+      "label": "导出为 Markdown",
+      "desc": "下载此对话"
+    },
+    "delete": {
+      "label": "删除对话",
+      "desc": "删除此对话"
     },
     "models": {
       "label": "模型",
@@ -346,8 +439,142 @@
     "unavailable": "工具不可用"
   },
   "shortcuts": {
+    "title": "键盘快捷键",
+    "conversations": "打开对话列表",
+    "find": "搜索此聊天",
+    "actions": "操作",
+    "send": "发送",
+    "newline": "换行",
+    "editLast": "编辑你的最后一条消息",
+    "inEmptyBox": "在空输入框中",
+    "stop": "停止回复",
+    "moveMessages": "在消息之间移动",
     "onMessage": "在消息上：复制、编辑、重新生成",
-    "editLast": "编辑你的最后一条消息"
+    "close": "关闭"
+  },
+  "picker": {
+    "readyNow": "已就绪",
+    "fits": "{{amount}} GB 可用",
+    "spill": "{{amount}} GB 在 CPU 上运行",
+    "over": "超出本机内存 {{amount}} GB",
+    "memory": "内存",
+    "gpuMemory": "GPU 显存",
+    "memoryUsed": "已用 {{used}} / {{total}} {{unit}}"
+  },
+  "find": {
+    "placeholder": "搜索此聊天",
+    "count": "{{current}} / {{total}}",
+    "none": "无匹配项",
+    "previous": "上一处匹配",
+    "next": "下一处匹配",
+    "close": "关闭搜索"
+  },
+  "load": {
+    "title": "正在加载",
+    "bytes": "{{sent}} / {{total}}",
+    "queued": "你的消息已排队，模型就绪后会发送。点击停止可取消。",
+    "cold": "此模型尚未加载，因此首次回复需要更长时间。模型就绪后会立即发送你的消息。",
+    "phase": {
+      "pending": "正在选择节点",
+      "pendingOn": "正在 {{node}} 上准备",
+      "installing": "正在启动后端",
+      "installingOn": "正在 {{node}} 上启动后端",
+      "staging": "正在复制模型文件",
+      "stagingOn": "正在将模型文件复制到 {{node}}",
+      "loading": "正在加载模型",
+      "loadingOn": "正在 {{node}} 上加载模型",
+      "weightsRead": "权重已读取，后端仍在启动。",
+      "budget": "如果此步骤在 {{time}} 内没有进展，将会停止。"
+    }
+  },
+  "noModel": {
+    "title": "聊天需要语言模型",
+    "body": "安装模型以开始聊天。安装期间会保留你的输入。",
+    "bodyMember": "此服务器尚未安装聊天模型。请联系管理员安装。",
+    "gallery": "浏览模型库",
+    "import": "导入模型"
+  },
+  "tools": {
+    "label": "工具",
+    "title": "此对话可以使用的工具",
+    "heading": "此对话的工具",
+    "draftNote": "新聊天将按这些开关开始。关闭的工具不会提供给模型。",
+    "note": "在此关闭的工具不会在此对话中提供给模型。",
+    "count": "已开启 {{on}}/{{total}}",
+    "selectAll": "全部开启",
+    "disableAll": "全部关闭",
+    "groupOn": "全开",
+    "groupOff": "全关",
+    "groupOnLabel": "开启{{group}}中的全部",
+    "groupOffLabel": "关闭{{group}}中的全部",
+    "groupCount": "{{on}}/{{total}}",
+    "optIn": "需手动开启。“全部开启”不会开启它。",
+    "empty": "此对话中没有可切换的项。",
+    "failed": "无法保存。开关已恢复原状。",
+    "unavailable": "此对话中不可用",
+    "toolCount_one": "{{count}} 个工具",
+    "toolCount_other": "{{count}} 个工具",
+    "optionsOf": "{{name}}的选项",
+    "projectCollections": "来自项目的集合：{{names}}。"
+  },
+  "skills": {
+    "label": "技能",
+    "manage": "管理技能",
+    "title": "此对话可以使用的技能",
+    "heading": "此对话的技能",
+    "count": "已开启 {{on}} / {{total}}",
+    "selectAll": "全选",
+    "disableAll": "全部关闭",
+    "selectShown": "选择当前显示的",
+    "disableShown": "关闭当前显示的",
+    "search": "搜索技能",
+    "noMatch": "没有与“{{query}}”匹配的技能。",
+    "later": "之后添加的技能默认开启。",
+    "failed": "保存失败。未作任何更改。",
+    "source": {
+      "builtin": "内置",
+      "personal": "个人",
+      "shared": "共享",
+      "folder": "工作区",
+      "addon": "{{name}}",
+      "addonFrom": "来自 {{name}}",
+      "plugin": "插件"
+    },
+    "replacedBy": "已被 {{name}} 替换",
+    "fallback_one": "正在使用内置 {{skills}}：{{name}} 插件自己的技能在此处已关闭或未运行。",
+    "fallback_other": "正在使用内置 {{skills}}：{{name}} 插件自己的技能在此处已关闭或未运行。",
+    "fromProject": "来自项目",
+    "pluginGroup": "插件：{{name}}",
+    "pluginSwitch": "在此聊天中使用 {{name}}",
+    "pluginOff": "在此聊天中已关闭。它的技能、命令和连接器在这里不起作用。",
+    "pluginNoSkills": "此插件添加命令或连接器，不添加技能。"
+  },
+  "agent": {
+    "label": "智能体",
+    "title": "此对话的已保存智能体",
+    "heading": "使用智能体开始",
+    "note": "智能体为对话提供其指令以及它授予的工具。",
+    "none": "不使用智能体",
+    "fixed": "此对话的智能体"
+  },
+  "assistant": {
+    "chatTitle": "{{appName}} 助手"
+  },
+  "browserImport": {
+    "found_one": "此浏览器仍保留着旧聊天页面中的 {{count}} 个聊天。",
+    "found_other": "此浏览器仍保留着旧聊天页面中的 {{count}} 个聊天。",
+    "import": "导入这些聊天",
+    "dismiss": "暂不导入",
+    "done": "已导入 {{imported}} 个，跳过 {{skipped}} 个，失败 {{failed}} 个。",
+    "failed": "无法导入旧聊天：{{message}}"
+  },
+  "meter": {
+    "usedOf": "{{used}} / {{limit}} 个 token（{{pct}}%）",
+    "used": "{{used}} 个 token",
+    "speed": "{{speed}} token/秒",
+    "title": "上一次模型请求使用的上下文",
+    "ofLimit": "{{used}} / {{limit}} 个 token",
+    "left": "剩余 {{left}}"
   },
   "files": {
     "title": "此对话中的文件",
@@ -381,6 +608,7 @@
       "write": "已保存",
       "create": "已创建",
       "change": "已修改",
+      "proposed": "已提议",
       "move": "已移动",
       "delete": "已删除",
       "search": "已搜索",
@@ -442,64 +670,6 @@
       "failed_other": "{{count}} 个失败"
     }
   },
-  "error": {
-    "title": "回复失败",
-    "kept": "到目前为止写下的内容保留在上方。",
-    "retry": "重试",
-    "detail": "技术详情",
-    "reason": {
-      "unknown": "智能体因错误而停止。请重试以再次运行该轮。",
-      "model_backend_missing": "无法启动模型“{{model}}”:其后端未安装。",
-      "model_backend_missing_anon": "无法启动模型:其后端未安装。",
-      "model_cooldown": "模型“{{model}}”刚才启动失败,正在冷却。",
-      "model_cooldown_anon": "模型刚才启动失败,正在冷却。",
-      "model_load_failed": "无法启动模型“{{model}}”。",
-      "model_load_failed_anon": "无法启动模型。",
-      "model_loading": "模型“{{model}}”仍在加载。",
-      "model_loading_anon": "模型仍在加载。",
-      "model_not_found": "找不到模型“{{model}}”。",
-      "model_not_found_anon": "找不到该模型。",
-      "upstream_key": "上游拒绝了该密钥。",
-      "upstream_path": "上游在该地址不接受此请求。",
-      "upstream_unreachable": "无法连接到上游地址。",
-      "upstream": "模型背后的提供方返回了错误。",
-      "timeout": "模型响应时间过长。",
-      "cancelled": "在模型回答之前,该轮已被取消。",
-      "interrupted": "服务器在回复时重新启动了。",
-      "model_backend_outdated": "无法启动模型“{{model}}”:后端可能太旧,不支持该模型。",
-      "model_backend_outdated_anon": "无法启动模型:后端可能太旧,不支持该模型。"
-    },
-    "hint": {
-      "model_backend_missing": "请选择其他模型,或请管理员安装该后端。",
-      "model_backend_missing_admin": "请选择其他模型,或在“后端”页面安装该后端。",
-      "model_cooldown": "请在 {{seconds}} 秒后重试。",
-      "model_load_failed": "请检查模型的配置及其后端,然后重试。",
-      "model_loading": "大型模型可能需要好几分钟才能加载完成。请过几分钟再试。",
-      "model_not_found": "请选择其他模型,或在“模型”页面安装此模型。",
-      "upstream_key": "请检查模型设置中的 API 密钥。",
-      "upstream_path": "上游地址必须是完整的端点,例如 .../v1/chat/completions。",
-      "upstream_unreachable": "请检查模型设置中的地址。",
-      "upstream": "请稍后重试。如果持续失败,请检查提供方的地址和密钥。",
-      "timeout": "请重试,或使用更小或更快的模型。",
-      "cancelled": "准备好后请重试。",
-      "model_backend_outdated": "请管理员更新后端,然后重试。",
-      "model_backend_outdated_admin": "请在“更新”页面更新后端,然后重试。"
-    },
-    "openBackends": "打开后端",
-    "titleInterrupted": "回复被中断",
-    "resume": {
-      "waiting": "{{seconds}} 秒后继续（第 {{attempt}} 次，共 {{max}} 次）。",
-      "resuming": "正在从中断处继续。",
-      "server": "服务器正在从中断处继续。",
-      "exhausted": "尝试 {{max}} 次后仍无法继续。请重试。",
-      "stop": "停止重试"
-    },
-    "updateBackend": "更新 {{backend}}",
-    "updateBackendBusy": "正在更新...",
-    "updateBackendStarted": "{{backend}} 的更新已开始。完成后请重试。",
-    "updateBackendFailed": "无法开始更新。",
-    "openUpdates": "打开更新页面"
-  },
   "allChats": {
     "search": "搜索所有聊天",
     "results": "所有聊天的搜索结果",
@@ -523,6 +693,7 @@
         "connector": "连接器",
         "job": "作业",
         "page": "页面",
+        "addon": "附加组件",
         "other": "其他"
       },
       "badge": {
@@ -530,6 +701,7 @@
         "connector": "连接器",
         "job": "作业",
         "page": "页面",
+        "addon": "附加组件",
         "other": "自动"
       },
       "chats": "聊天：{{count}}",
@@ -543,8 +715,8 @@
     }
   },
   "foot": {
-    "servingNode": "节点： {{node}}",
-    "lastServed": "上次提供服务的节点： {{node}}",
+    "servingNode": "节点： <node>{{node}}</node>",
+    "lastServed": "上次提供服务的节点： <node>{{node}}</node>",
     "state": {
       "generating": "正在生成",
       "ready": "就绪",
@@ -583,10 +755,7 @@
     "details": {
       "title": "上下文和速度",
       "context": "上下文",
-      "contextOf": "{{used}} / {{limit}} 个 token（{{pct}}%）",
       "contextUsed": "{{used}} 个 token",
-      "contextLeft": "剩余 {{left}} 个 token",
-      "contextHelp": "上下文是模型每次请求时读取的内容：指令、目前为止的对话以及工具结果。",
       "nearFull": "此对话接近上限。服务器会压缩较早的部分，让模型可以继续。对话记录会保留每条消息。",
       "limitUnknown": "服务器没有说明上下文窗口有多大。",
       "lastRequest": "上一次请求",
@@ -600,7 +769,15 @@
       "speed": "速度",
       "speedLive": "速度（流式输出时估算）",
       "average": "最近 {{count}} 次请求的平均值",
-      "note": "这些数字来自本页面看到的请求。服务器不保存它们，刷新页面后会清空。"
+      "note": "这些数字来自本页面看到的请求。服务器不保存它们，刷新页面后会清空。",
+      "pct": "{{pct}}%",
+      "pctOf": "的上下文已使用",
+      "usedNoLimit": "个令牌在上下文中",
+      "contextOfTokens": "{{used}} / {{limit}} 个令牌",
+      "leftShort": "剩余 {{left}}",
+      "contextWhat": "模型每次请求都会读取的内容：指令、本次聊天和工具结果。",
+      "privacy": "隐私：{{label}}",
+      "resets": "刷新后速度会重置"
     },
     "paused": {
       "after": "已执行 {{count}} 步",
@@ -633,16 +810,13 @@
       "created": "已创建",
       "changed": "已修改",
       "label": "{{verb}} {{name}}，打开预览",
-      "row": "本回答的文件"
+      "row": "本回答的文件",
+      "more": "还有 {{count}} 个",
+      "fewer": "收起",
+      "filter": "筛选文件",
+      "none": "没有匹配的文件。",
+      "showMore": "显示更多文件"
     }
-  },
-  "meter": {
-    "usedOf": "{{used}} / {{limit}} 个 token（{{pct}}%）",
-    "used": "{{used}} 个 token",
-    "speed": "{{speed}} token/秒",
-    "title": "上一次模型请求使用的上下文",
-    "ofLimit": "{{used}} / {{limit}} 个 token",
-    "left": "剩余 {{left}}"
   },
   "goal": {
     "label": "目标",
@@ -770,6 +944,7 @@
       "connector": "连接器",
       "job": "作业",
       "page": "页面",
+      "addon": "一个附加组件",
       "other": "其他来源"
     }
   },
@@ -814,6 +989,7 @@
       "hold_cancelled": "已在聊天中取消",
       "hold_expired": "未及时确认",
       "hold_failed": "无法执行",
+      "handover": "移交的工作已结束",
       "other": "备注",
       "why": "原因"
     }
@@ -836,16 +1012,10 @@
     "noneOff": "默认工具",
     "toolsOff_one": "{{count}} 个已关闭",
     "toolsOff_other": "{{count}} 个已关闭",
-    "effort": "强度 {{level}}",
     "saveAs": "将当前预设另存为…",
     "manage": "管理预设",
     "agentReason": "已保存的智能体决定此聊天的模型和工具。",
     "modelMissing": "此预设的模型“{{model}}”未安装。保持使用当前模型。",
-    "line": {
-      "noTools": "无工具",
-      "toolCount_one": "{{count}} 个工具",
-      "toolCount_other": "{{count}} 个工具"
-    },
     "update": "更新“{{name}}”",
     "saveNew": "另存为新预设…",
     "reset": "重置",
@@ -869,7 +1039,9 @@
     "remove": "删除",
     "removeConfirm": "删除“{{name}}”？",
     "removeYes": "删除",
-    "noModel": "无模型"
+    "noModel": "无模型",
+    "more": "更多配置",
+    "modelMissingShort": "模型未安装"
   },
   "live": {
     "button": "Live",
@@ -918,7 +1090,7 @@
     },
     "setup": {
       "title": "设置 Live",
-      "description": "Live 需要一个把语音转成文字的模型和一个朗读的模型，两者都在此 LocalAI 实例上运行。",
+      "description": "Live 需要一个把语音转成文字的模型和一个朗读的模型，两者都在此 {{appName}} 实例上运行。",
       "part": {
         "stt": "语音转文字",
         "tts": "语音"
@@ -966,5 +1138,113 @@
     "toolsGroup": "插件",
     "toolsDescribe": "它在此聊天中的连接器：{{names}}。",
     "connectorFrom": "来自插件 {{name}}。"
+  },
+  "privacy": {
+    "name": "隐私：{{label}}",
+    "updated": "模型或工具变化时更新。",
+    "howItWorks": "工作原理",
+    "via": "{{model}}（{{via}}）",
+    "viaKind": {
+      "alias": "别名目标",
+      "vision_alias": "图像模型",
+      "failover": "故障转移目标",
+      "router": "路由选择",
+      "router_fallback": "路由后备",
+      "router_classifier": "路由分类器",
+      "pipeline": "流水线阶段"
+    },
+    "level": {
+      "local": {
+        "label": "仅限本地",
+        "summary": "本次聊天的所有内容都留在这台 {{appName}} 服务器上。"
+      },
+      "tools": {
+        "label": "工具会连接外部",
+        "summary": "模型在这里运行，但部分工具会把数据发送到其他服务。"
+      },
+      "remote": {
+        "label": "会离开本服务器",
+        "summary": "消息会发送到本服务器之外的服务。请视为已共享。"
+      },
+      "unknown": {
+        "label": "未知",
+        "summary": "服务器没有说明本次聊天的数据去向。请将消息视为已共享。"
+      }
+    },
+    "action": {
+      "changeModel": "更换模型",
+      "turnOff": "关闭",
+      "manage": "管理",
+      "settings": "设置"
+    },
+    "reason": {
+      "noModel": "未选择模型",
+      "autoBackend": "加载时选择后端",
+      "modelLocal": "模型在本服务器上运行",
+      "chainLocal": "其链中有 {{count}} 个模型，均在本服务器上",
+      "modelProxy": "模型经过代理",
+      "modelProxyVia": "它可能转交请求的某个模型经过代理",
+      "proxyTo": "{{model}} · {{backend}} 到 {{host}}",
+      "modelExternal": "模型在外部后端上运行",
+      "externalDetail": "{{model}} · 位于网络地址的 {{backend}}",
+      "modelUnknown": "不知道模型在哪里运行",
+      "unknownDetail": "{{model}} 在本服务器上没有配置",
+      "modelTooDeep": "模型链太长，无法检查",
+      "tooDeepDetail": "检查止于 {{model}}",
+      "modelTools": "模型自带工具",
+      "modelToolsDetail": "{{model}} 的配置中有可连接其他服务的工具",
+      "web": "网页搜索",
+      "webDetail": "查询会发送给搜索服务商，网页从各自站点获取。",
+      "webAddon": "由 {{addon}} 插件提供",
+      "shellHost": "命令在这台机器上运行",
+      "shellHostDetail": "它们使用本服务器的网络。",
+      "shellNetwork": "命令可以访问网络",
+      "shellNetworkRegistries": "仅限软件包仓库",
+      "shellNetworkAll": "任意公共主机",
+      "shellRules": "命令可以访问允许的主机",
+      "shellRulesDetail_one": "本次聊天允许 {{count}} 个主机",
+      "shellRulesDetail_other": "本次聊天允许 {{count}} 个主机",
+      "shellUnenforced": "命令可能访问网络",
+      "shellUnenforcedDetail": "运行命令的插件未确认会阻止网络。",
+      "shellOffline": "命令没有网络",
+      "shellOfflineDetail": "运行命令的插件会阻止网络。",
+      "addon": "{{addon}} 插件",
+      "addonConnections_one": "使用 {{count}} 个连接",
+      "addonConnections_other": "使用 {{count}} 个连接",
+      "addonDetail": "它的工具可以连接其他服务。",
+      "mcpServer": "MCP 服务器 {{name}}",
+      "mcpConnector": "连接器 {{name}}",
+      "mcpDetail": "它的工具可以把数据发送到其他服务。",
+      "helperMedia": "图像和音频工具使用非本地模型",
+      "helperCollections": "集合搜索使用非本地模型",
+      "clientTools": "{{appName}} 客户端工具",
+      "clientToolsDetail_one": "它们可以调用 {{count}} 个经过代理的模型",
+      "clientToolsDetail_other": "它们可以调用 {{count}} 个经过代理的模型",
+      "savedAgents": "已保存的代理",
+      "savedAgentsDetail": "它们使用自己的模型和工具。",
+      "adminTools": "{{appName}} 管理工具",
+      "adminToolsDetail": "它们可以下载模型和后端。",
+      "unknownGroup": "工具：{{group}}",
+      "unknownGroupDetail": "不知道这些工具连接到哪里。",
+      "noTools": "没有工具向外发送数据",
+      "noToolsDetail": "网页搜索、插件和 MCP 服务器均已关闭。",
+      "other": "其他原因"
+    }
+  },
+  "addonMessage": {
+    "from": "来自插件 {{name}}",
+    "answered": "你的选择：{{label}}",
+    "closed": "这些操作已结束。",
+    "gone": "此操作已不可用。",
+    "failed": "无法保存你的选择。"
+  },
+  "wait": {
+    "agent": "<b>等待中：</b>此智能体有 {{going}}/{{limit}} 个运行在进行。有运行结束时开始您的运行。",
+    "server": "<b>等待中：</b>此服务器有 {{going}}/{{limit}} 个智能体运行在进行。有运行结束时开始您的运行。",
+    "next": "排在下一个。已等待自 {{since}}。",
+    "place": "排队第 {{place}} 位。已等待自 {{since}}。",
+    "stop": "停止等待",
+    "placeholder": "您的消息正在排队。您仍可继续输入；它会在这条之后发送。",
+    "lapsed": "未开始：它等待此智能体的空闲运行 {{minutes}} 分钟后放弃。您的消息已保留。"
   }
 }

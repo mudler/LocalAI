@@ -48,12 +48,15 @@ var toolToHTTPRoute = map[string]string{
 	ToolPreviewEngineCommand:      "POST /api/engines/:engine/command-preview",
 	ToolGetBranding:               "GET /api/branding",
 	ToolGetUsageStats:             "GET /api/usage (or /api/usage/all when all=true)",
+	ToolGetWorkerHistory:          "GET /api/nodes/history/daily, /api/nodes/:id/history/daily or /api/resources/history/daily",
 	ToolGetPIIEvents:              "GET /api/pii/events",
 	ToolGetMiddlewareStatus:       "GET /api/middleware/status",
 	ToolGetRouterDecisions:        "GET /api/router/decisions",
 	ToolGetRouterCorpusStats:      "GET /api/router/:name/corpus/stats",
 	ToolGetPromptCache:            "GET /api/prompt-cache",
+	ToolStorageStatus:             "GET /api/storage (action status), POST /api/storage/reclaim with dry_run true (action plan)",
 	ToolListAliases:               "GET /api/aliases",
+	ToolListUserAddons:            "GET /api/auth/admin/users + GET /api/auth/admin/features",
 	ToolListSharedFolders:         "GET /api/chats/admin/shared-folders",
 	ToolListSharedFolderEvents:    "GET /api/chats/admin/shared-folders/events",
 	ToolListChatTools:             "GET /api/chats/admin/tools",
@@ -77,6 +80,7 @@ var toolToHTTPRoute = map[string]string{
 
 	// Mutating tools.
 	ToolInstallModel:             "POST /models/apply",
+	ToolSetUserAddons:            "PUT /api/auth/admin/users/:id/addons",
 	ToolImportModelURI:           "POST /models/import-uri",
 	ToolDeleteModel:              "POST /models/delete/:name",
 	ToolEditModelConfig:          "PATCH /api/models/config-json/:name",
@@ -96,6 +100,10 @@ var toolToHTTPRoute = map[string]string{
 	ToolSeedRouterCorpus:         "POST /api/router/:name/corpus",
 	ToolClearRouterCorpus:        "DELETE /api/router/:name/corpus",
 	ToolClearPromptCache:         "POST /api/prompt-cache/clear",
+	ToolReclaimStorage:           "POST /api/storage/reclaim (dry_run false)",
+	ToolNodeStorageStatus:        "GET /api/nodes/:id/reclaim (action status), POST /api/nodes/:id/reclaim/run with dry_run true (action plan)",
+	ToolSetNodeStorageLimits:     "PUT /api/nodes/:id/reclaim/settings (values), DELETE /api/nodes/:id/reclaim/settings (reset)",
+	ToolReclaimNodeStorage:       "POST /api/nodes/:id/reclaim/run (dry_run false)",
 	ToolCreateSharedFolder:       "POST /api/chats/admin/shared-folders",
 	ToolRenameSharedFolder:       "PATCH /api/chats/admin/shared-folders/:id",
 	ToolDeleteSharedFolder:       "DELETE /api/chats/admin/shared-folders/:id",
@@ -177,6 +185,8 @@ var adminRoutesWithoutTool = map[string]string{
 	// P2P: an invite link and a relay claim code are credentials that must
 	// not pass through a chat; a new identity unpairs every device; the
 	// relay admin and the mode are set on the Swarm, P2P page.
+	"GET /api/p2p/lan":                   "live confirmation words for the people comparing two screens",
+	"POST /api/p2p/lan/decision":         "only a person who compared both screens can authorize the pair",
 	"POST /api/p2p/invites":              "the link is a credential shown once: a person mints it and passes it on",
 	"PATCH /api/p2p/devices/:id":         "a label edited in the device list",
 	"POST /api/p2p/relays":               "adding a relay may carry its claim code, a credential",
@@ -199,6 +209,10 @@ var adminRoutesWithoutTool = map[string]string{
 	"GET /api/chats/admin/triggers/:id/runs":       "the runs of another user's trigger: read on the admin page only",
 	"POST /api/chats/admin/triggers/:id/disable":   "stops another user's trigger: a person's act on the admin page",
 	"DELETE /api/chats/admin/triggers/:id":         "deletes another user's trigger: a person's act on the admin page",
+	"GET /api/chats/admin/workflows":               "oversight of other users' workflows: a person's act on the admin page",
+	"GET /api/chats/admin/workflows/:id/runs":      "the runs of another user's workflow: read on the admin page only",
+	"POST /api/chats/admin/workflows/:id/disable":  "stops another user's workflow: a person's act on the admin page",
+	"DELETE /api/chats/admin/workflows/:id":        "deletes another user's workflow: a person's act on the admin page",
 	"GET /api/chats/admin/connectors":              "oversight of other users' connectors: a person's act on the admin page",
 	"POST /api/chats/admin/connectors/:id/disable": "stops another user's connector: a person's act on the admin page",
 	"DELETE /api/chats/admin/connectors/:id":       "deletes another user's connector: a person's act on the admin page",
@@ -259,11 +273,16 @@ var adminRoutesWithoutTool = map[string]string{
 	"POST /api/settings (chats_extract_max_bytes)":    "a limit of the Files page Extract action that protects the server: a model must not raise it; set in Settings > Tools",
 	"POST /api/settings (chats_extract_max_entries)":  "a limit of the Files page Extract action that protects the server: a model must not raise it; set in Settings > Tools",
 	"POST /api/settings (chats_extract_7z_rar)":       "turns on parsers of untrusted 7z and RAR files inside the server: a person's choice in Settings > Tools",
+	"POST /api/settings (automations_skip_approvals)": "turns off the approvals that guard what automations send and delete: a model must not turn off its own check; set in Settings > Tools",
 	"POST /api/settings (chats_saved_agents)":         "lets every chat start the user's saved agents: set in Settings > Tools",
 	"POST /api/settings (chats_suggestions)":          "the default of each user's own choice of assistant offers: set in Settings > Agents",
 	"POST /api/settings (chats_vision_model)":         "the helper model of describe_image: set in Settings > Agents, with the model picker",
 	"POST /api/settings (chats_transcription_model)":  "the helper model of transcribe_audio: set in Settings > Agents, with the model picker",
 	"GET /api/nodes/:id/limits":                       "the effective limits of a node: set_node_limits returns them after a change; read on the Nodes page",
+	"GET /api/nodes/:id/history":                      "a chart series of one node (up to 7 days of points): read on the Nodes page; the daily figures are the get_worker_history tool",
+	"GET /api/nodes/summary":                          "cluster totals of the live telemetry: read on the Nodes page",
+	"POST /api/settings (worker_history_*)":           "how long the worker history is kept: a shorter value deletes data at the next cleanup; set in Settings > Debugging and traces",
+	"GET /api/resources/history":                      "a chart series of this machine: read on the Operate page; the daily figures are the get_worker_history tool",
 }
 
 // allKnownTools is the union of expectedFullCatalog (defined in

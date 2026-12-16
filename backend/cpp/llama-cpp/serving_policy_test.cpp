@@ -61,6 +61,87 @@ static void test_adaptive_budget() {
     EXPECT(step_prefill_budget(prefill_budget_adaptive, 8, 2048) == 256, "adaptive follows the decoders");
 }
 
+static void test_protected_streams() {
+    // No held-back prompt: every decoding stream counts, as before.
+    EXPECT(protected_streams({ 10, 20, 30 }, -1) == 3, "no held-back prompt: all streams count");
+    EXPECT(protected_streams({}, 100) == 0, "no stream decodes");
+
+    // Only the streams that decoded before the oldest held-back prompt arrived.
+    EXPECT(protected_streams({ 10, 20, 30 }, 25) == 2, "two streams decoded before the prompt arrived");
+    EXPECT(protected_streams({ 10, 20, 30 }, 20) == 1, "a stream that starts in the same microsecond is not older");
+    EXPECT(protected_streams({ 0, 50 }, 25) == 1, "an unknown start (0) counts as protected");
+
+    // A burst of 32 equal long prompts that all arrived at t=100: the streams of
+    // the burst that finished their prompts first are not protected, so the
+    // rest of the burst is read in whole batches.
+    std::vector<int64_t> burst;
+    for (int i = 0; i < 31; i++) {
+        burst.push_back(1000 + i);
+    }
+    const int32_t n_burst = protected_streams(burst, 100);
+    EXPECT(n_burst == 0, "burst: early finishers are not protected");
+    EXPECT(step_prefill_budget(prefill_budget_adaptive, n_burst, 2048) == 2048, "burst: whole batch");
+
+    // mixed: 8 chats decoding since before a long prompt arrived keep their budget.
+    const int32_t n_mixed = protected_streams({ 1, 2, 3, 4, 5, 6, 7, 8 }, 100);
+    EXPECT(n_mixed == 8, "chats decoding before the long prompt are protected");
+    EXPECT(step_prefill_budget(prefill_budget_adaptive, n_mixed, 2048) == 256, "mixed: the budget of 8 streams");
+
+    // A burst of long prompts while old chats decode: the old chats still count,
+    // the burst's own streams do not.
+    std::vector<int64_t> both = { 1, 2, 3, 4 };
+    for (int i = 0; i < 12; i++) {
+        both.push_back(500 + i);
+    }
+    EXPECT(protected_streams(both, 100) == 4, "a burst over old chats protects the old chats only");
+
+    // Starvation: a long prompt next to 32 old streams still advances (floor 128).
+    std::vector<int64_t> many(32, 1);
+    const int32_t n_many = protected_streams(many, 100);
+    EXPECT(n_many == 32, "32 old streams");
+    EXPECT(prefill_tokens_this_step(step_prefill_budget(prefill_budget_adaptive, n_many, 2048), 32, 2048) == 96,
+           "32 old streams: the long prompt still gets 96 tokens");
+
+    // A fixed budget ignores the count.
+    EXPECT(step_prefill_budget(256, protected_streams(burst, 100), 2048) == 256, "a fixed budget stays fixed");
+}
+
+static void test_near_end_checkpoint() {
+    const int32_t ub = 2048, nb = 2048;
+    // Whole-batch steps of a 4096-token prompt split at min(n_batch, 4 + n_ubatch)
+    // and 4 tokens before the end: 0..2048, 2048..4092, 4092..4096. Upstream
+    // makes a checkpoint at 2048 and at 4092: both are kept.
+    EXPECT(near_end_checkpoint(4096, 2048, -1, ub, nb), "first step in the window");
+    EXPECT(near_end_checkpoint(4096, 4092, 2048, ub, nb), "the step 4 tokens before the end");
+
+    // Small steps through the window: only the first one and the last one.
+    int n_ckpt = -1, n_made = 0;
+    for (int64_t start = 2048; start < 4092; start += 175) {
+        if (near_end_checkpoint(4096, start, n_ckpt, ub, nb)) {
+            n_ckpt = (int) start;
+            n_made++;
+        }
+    }
+    EXPECT(n_made == 1, "small steps: one checkpoint inside the window");
+    EXPECT(near_end_checkpoint(4096, 4092, n_ckpt, ub, nb), "small steps: the end checkpoint stays");
+
+    // A checkpoint of this request before the window does not count.
+    EXPECT(near_end_checkpoint(8192, 6144, 1000, ub, nb), "an earlier checkpoint is outside the window");
+    EXPECT(!near_end_checkpoint(8192, 6400, 6144, ub, nb), "a checkpoint at the window start counts");
+    // n_ubatch below n_batch: the window starts 4 + n_ubatch tokens before the end.
+    EXPECT(near_end_checkpoint(4096, 3580, -1, 512, 2048), "ubatch 512: window start");
+    EXPECT(!near_end_checkpoint(4096, 3800, 3580, 512, 2048), "ubatch 512: no second one in the window");
+
+    // A cached prefix that starts inside the window (the next turn of a chat):
+    // no checkpoint of this request yet, so the step makes one, as upstream.
+    EXPECT(near_end_checkpoint(4096, 3500, -1, ub, nb), "a prefix hit inside the window");
+    EXPECT(near_end_checkpoint(4096, 4094, 3500, ub, nb), "within the last 4 tokens: always");
+
+    // A small n_batch shrinks both offsets, as upstream's min(n_batch, offset).
+    EXPECT(near_end_checkpoint(1000, 990, -1, 512, 2), "n_batch 2: the end offset is 2");
+    EXPECT(!near_end_checkpoint(1000, 994, 992, 512, 8), "n_batch 8: window of 8, one checkpoint in it already");
+}
+
 static void test_effective_reserve() {
     EXPECT(effective_reserve(256, -1) == 256, "unlimited output keeps the reserve");
     EXPECT(effective_reserve(256, 200) == 200, "reserve is capped at n_predict");
@@ -313,6 +394,7 @@ static void test_spec_pause() {
     EXPECT(!spec_paused(true, 3, 4), "resumes one below the limit");
     EXPECT(spec_paused(true, 13, 16) && spec_paused(true, 13, 16), "16: stays paused down to 13");
     EXPECT(!spec_paused(true, 12, 16), "16: resumes at 12");
+    EXPECT(spec_paused(true, 2, 1) && !spec_paused(true, 1, 1), "1: resumes at one stream, not only when idle");
     // no flapping: a count that moves by one around the limit does not flip it
     bool p = false;
     int flips = 0;
@@ -322,6 +404,65 @@ static void test_spec_pause() {
         p = q;
     }
     EXPECT(flips == 1, "one flip for a count hovering at the limit");
+}
+
+static void test_spec_adaptive_default() {
+    using k = drafter_kind;
+    EXPECT(resolve_spec_adaptive(std::nullopt, std::nullopt, {k::draft_model}), "draft model: on");
+    EXPECT(!resolve_spec_adaptive(std::nullopt, std::nullopt, {k::ngram}), "n-gram: off");
+    EXPECT(!resolve_spec_adaptive(std::nullopt, std::nullopt, {k::other}), "MTP, DFlash, DSpark: off");
+    EXPECT(!resolve_spec_adaptive(std::nullopt, std::nullopt, {}), "no drafter: off");
+    EXPECT(resolve_spec_adaptive(std::nullopt, std::nullopt, {k::draft_model, k::ngram}), "draft model and n-gram: on");
+    EXPECT(!resolve_spec_adaptive(std::nullopt, std::nullopt, {k::draft_model, k::other}), "draft model and unmeasured: off");
+    EXPECT(!resolve_spec_adaptive(false, std::nullopt, {k::draft_model}), "explicit false wins over a draft model");
+    EXPECT(resolve_spec_adaptive(true, std::nullopt, {k::ngram}), "explicit true wins over n-gram");
+    EXPECT(resolve_spec_adaptive(true, false, {}), "the option wins over the flag");
+    EXPECT(!resolve_spec_adaptive(std::nullopt, false, {k::draft_model}), "the flag wins over the default");
+    EXPECT(resolve_spec_adaptive(std::nullopt, true, {k::other}), "the flag turns it on for any drafter");
+}
+
+static void test_spec_mode() {
+    using k = drafter_kind;
+    using m = spec_mode;
+    const std::nullopt_t no = std::nullopt;
+    EXPECT(resolve_spec_mode(no, no, no, true, {k::other}) == m::automatic, "default: automatic for MTP");
+    EXPECT(resolve_spec_mode(no, no, no, true, {k::ngram}) == m::automatic, "default: automatic for n-gram");
+    EXPECT(resolve_spec_mode(no, no, no, true, {k::draft_model}) == m::automatic, "default: automatic for a draft model");
+    EXPECT(resolve_spec_mode(no, no, no, false, {k::draft_model}) == m::adaptive, "no auto in the build: old default");
+    EXPECT(resolve_spec_mode(no, no, no, false, {k::other}) == m::fixed, "no auto in the build: MTP fixed");
+    EXPECT(resolve_spec_mode(m::fixed, true, m::automatic, true, {}) == m::fixed, "spec_mode wins");
+    EXPECT(resolve_spec_mode(m::off, no, no, true, {k::other}) == m::off, "off is kept");
+    EXPECT(resolve_spec_mode(no, true, m::fixed, true, {}) == m::adaptive, "spec_adaptive:true wins over a flag");
+    EXPECT(resolve_spec_mode(no, false, no, true, {}) == m::fixed, "spec_adaptive:false is fixed");
+    EXPECT(resolve_spec_mode(no, no, m::fixed, true, {}) == m::fixed, "a flag wins over the default");
+    EXPECT(resolve_spec_mode(m::automatic, no, no, false, {}) == m::adaptive, "auto without the build falls back");
+    EXPECT(resolve_spec_mode(no, no, no, true, {k::draft_model}, true) == m::fixed, "device default: fixed");
+    EXPECT(resolve_spec_mode(m::automatic, no, no, true, {k::draft_model}, true) == m::automatic, "spec_mode wins over the device");
+    EXPECT(resolve_spec_mode(no, no, m::automatic, true, {k::draft_model}, true) == m::automatic, "a flag wins over the device");
+    EXPECT(resolve_spec_mode(no, true, no, true, {k::draft_model}, true) == m::adaptive, "spec_adaptive wins over the device");
+    EXPECT(device_fixed_draft(true, true, {k::draft_model}), "Thor, a draft model: fixed");
+    EXPECT(!device_fixed_draft(false, true, {k::draft_model}), "not Thor: automatic");
+    EXPECT(!device_fixed_draft(true, false, {k::draft_model}), "Thor, EAGLE3: automatic");
+    EXPECT(!device_fixed_draft(true, true, {k::mtp}), "Thor, MTP: automatic");
+    EXPECT(!device_fixed_draft(true, true, {k::draft_model, k::ngram}), "Thor, a draft model and n-gram: automatic");
+    EXPECT(!device_fixed_draft(true, true, {}), "Thor, no drafter: automatic");
+    EXPECT(parse_spec_mode("auto") == m::automatic && parse_spec_mode("automatic") == m::automatic, "parse auto");
+    EXPECT(parse_spec_mode("off") == m::off && parse_spec_mode("none") == m::off, "parse off");
+    EXPECT(parse_spec_mode("fixed") == m::fixed && parse_spec_mode("adaptive") == m::adaptive, "parse fixed, adaptive");
+    EXPECT(!parse_spec_mode("fast"), "parse rejects unknown values");
+    EXPECT(std::string(spec_mode_name(m::automatic)) == "auto", "name");
+    EXPECT(!resolve_spec_adaptive(no, no, {k::mtp}) && !resolve_spec_adaptive(no, no, {k::draft_model, k::block}),
+           "MTP and block drafters count as not measured for spec_adaptive");
+    EXPECT(auto_draft_ceiling({k::mtp}).n_max == 6 && auto_draft_ceiling({k::mtp}).p_min == 0.75f, "MTP ceiling");
+    EXPECT(auto_draft_ceiling({k::mtp}).max_streams == 0, "MTP is not paused: the policy guards many streams itself");
+    EXPECT(auto_draft_ceiling({k::draft_model}).max_streams == 0, "a draft model is never paused by default");
+    EXPECT(auto_keeps_mtp_pause({k::mtp}, true, 0.75f), "a model p_min above 0 keeps MTP at one stream");
+    EXPECT(!auto_keeps_mtp_pause({k::mtp}, false, 0.75f), "Automatic's own p_min does not");
+    EXPECT(!auto_keeps_mtp_pause({k::mtp}, true, 0.0f), "p_min 0 does not");
+    EXPECT(!auto_keeps_mtp_pause({k::block}, true, 0.75f), "only MTP");
+    EXPECT(auto_draft_ceiling({k::block}).n_max == 16 && auto_draft_ceiling({k::block}).p_min < 0, "block ceiling");
+    EXPECT(auto_draft_ceiling({k::ngram}).n_max == 0, "n-gram keeps its own limits");
+    EXPECT(auto_draft_ceiling({k::draft_model, k::ngram}).n_max == 16, "chained: the draft model sets it");
 }
 
 static void test_order() {
@@ -372,6 +513,8 @@ static void test_idle_trim() {
 int main() {
     test_prefill_budget();
     test_adaptive_budget();
+    test_protected_streams();
+    test_near_end_checkpoint();
     test_effective_reserve();
     test_admit();
     test_claim();
@@ -388,6 +531,8 @@ int main() {
     test_resume_need();
     test_attach();
     test_spec_pause();
+    test_spec_adaptive_default();
+    test_spec_mode();
     test_order();
     test_prefill_cap();
     test_idle_trim();

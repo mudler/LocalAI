@@ -219,17 +219,59 @@ func LoadOptionGalleryFiles(galleries ...Gallery) ConfigLoaderOption {
 		}
 		for _, configured := range galleries {
 			for _, raw := range append([]string{configured.URL}, configured.Mirrors...) {
-				parsed, err := url.Parse(raw)
-				if err != nil || parsed.Scheme != "file" || parsed.Path == "" {
+				path, ok := fileURLPath(raw)
+				if !ok {
 					continue
 				}
-				absolute, err := filepath.Abs(filepath.FromSlash(parsed.Path))
+				absolute, err := filepath.Abs(filepath.FromSlash(path))
 				if err == nil {
 					o.galleryFiles[absolute] = struct{}{}
 				}
 			}
 		}
 	}
+}
+
+// fileURLPath converts a file:// URL into the local slash path it designates
+// and reports whether raw is a file URL naming a local path. On Windows the
+// drive letter can sit in the authority ("file://C:/models/m.yaml", and
+// "file://C:\models\m.yaml" once separators are normalized) or right after the
+// root slash ("file:///C:/models/m.yaml"); both are folded back into the path
+// so the result matches what filepath.Abs reports for the same file on
+// Windows. A "localhost" authority is dropped, and any other authority is
+// preserved as a UNC prefix "//host".
+func fileURLPath(raw string) (string, bool) {
+	parsed, err := url.Parse(strings.ReplaceAll(raw, "\\", "/"))
+	if err != nil || parsed.Scheme != "file" || parsed.Opaque != "" {
+		return "", false
+	}
+	host := parsed.Host
+	if strings.EqualFold(host, "localhost") {
+		// RFC 8089: "file://localhost/x" names the same file as "file:///x".
+		host = ""
+	}
+	path := parsed.Path
+	switch {
+	case isDriveVolume(host):
+		path = host + path
+	case len(path) > 2 && path[0] == '/' && path[2] == ':':
+		path = path[1:]
+	case host != "":
+		path = "//" + host + path
+	}
+	if path == "" {
+		return "", false
+	}
+	return path, true
+}
+
+// isDriveVolume reports whether s looks like a Windows drive prefix such as "c:".
+func isDriveVolume(s string) bool {
+	return len(s) == 2 && s[1] == ':' && isDriveLetter(s[0])
+}
+
+func isDriveLetter(c byte) bool {
+	return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
 }
 
 type ConfigLoaderOption func(*LoadOptions)
@@ -418,7 +460,7 @@ func (bcl *ModelConfigLoader) GetModelConfig(m string) (ModelConfig, bool) {
 	bcl.Lock()
 	defer bcl.Unlock()
 	v, exists := bcl.configs[m]
-	return v, exists
+	return bcl.withChainTargetsLocked(v), exists
 }
 
 // HasModelConfig reports whether the loader holds a config named name, as
@@ -435,7 +477,7 @@ func (bcl *ModelConfigLoader) GetAllModelsConfigs() []ModelConfig {
 	defer bcl.Unlock()
 	var res []ModelConfig
 	for _, v := range bcl.configs {
-		res = append(res, v)
+		res = append(res, bcl.withChainTargetsLocked(v))
 	}
 
 	slices.SortStableFunc(res, func(a, b ModelConfig) int {
@@ -486,6 +528,7 @@ func (bcl *ModelConfigLoader) GetModelConfigsByFilterContext(ctx context.Context
 
 	for n, v := range bcl.configs {
 		count++
+		v = bcl.withChainTargetsLocked(v)
 		if filter(n, &v) {
 			res = append(res, v)
 		}
@@ -621,6 +664,45 @@ func (bcl *ModelConfigLoader) ResolveAliasForRequest(cfg *ModelConfig, hasImages
 	return &target, true, nil
 }
 
+// TrimLatestTag removes a ":latest" suffix. Ollama-compatible listings add it
+// to untagged names, and the request path looks the model up without it.
+func TrimLatestTag(name string) string {
+	return strings.TrimSuffix(name, ":latest")
+}
+
+// ServedModelName is the name of the model that serves a request for name:
+// TrimLatestTag, then ResolveAliasName. A nil loader only trims the tag.
+func (bcl *ModelConfigLoader) ServedModelName(name string) string {
+	name = TrimLatestTag(name)
+	if bcl == nil {
+		return name
+	}
+	served, _ := bcl.ResolveAliasName(name)
+	return served
+}
+
+// ServingModelNames returns every model that can serve a request for name:
+// ServedModelName or, when that is a failover chain, the chain's targets in
+// chain order with aliases resolved. Which target a request gets is decided
+// at run time, so per-model state of a chain request can be under any of them.
+// The result is never empty.
+func (bcl *ModelConfigLoader) ServingModelNames(name string) []string {
+	served := bcl.ServedModelName(name)
+	if bcl == nil {
+		return []string{served}
+	}
+	cfg, exists := bcl.GetModelConfig(served)
+	if !exists || !cfg.IsFailover() || len(cfg.Failover.Targets) == 0 {
+		return []string{served}
+	}
+	names := make([]string, 0, len(cfg.Failover.Targets))
+	for _, t := range cfg.Failover.Targets {
+		target, _ := bcl.ResolveAliasName(t.Model)
+		names = append(names, target)
+	}
+	return names
+}
+
 // ResolveAliasName maps a model name to the name of the model that actually
 // serves it: an alias resolves to its target, anything else resolves to
 // itself. The second return reports whether name was an alias.
@@ -682,8 +764,31 @@ var failoverUsecases = []ModelConfigUsecase{
 	FLAG_SOUND_CLASSIFICATION,
 }
 
+// RouterChainCandidate returns the first candidate or fallback of a router
+// that is a failover chain. Such a router cannot be a chain target.
+func RouterChainCandidate(cfg *ModelConfig, lookup func(string) (ModelConfig, bool)) (string, bool) {
+	if !cfg.HasRouter() {
+		return "", false
+	}
+	names := []string{cfg.Router.Fallback}
+	for _, c := range cfg.Router.Candidates {
+		names = append(names, c.Model)
+	}
+	for _, name := range names {
+		m, ok := lookup(name)
+		if ok && m.IsAlias() {
+			m, ok = lookup(m.Alias)
+		}
+		if ok && m.IsFailover() {
+			return name, true
+		}
+	}
+	return "", false
+}
+
 // ValidateFailoverTargets checks that every target of a chain exists and is
-// not itself a chain. Alias targets are allowed and resolve one hop.
+// not a chain, or a router that routes to one. Alias targets are allowed and
+// resolve one hop.
 func (bcl *ModelConfigLoader) ValidateFailoverTargets(cfg *ModelConfig) error {
 	return validateFailoverTargets(cfg, bcl.GetModelConfig)
 }
@@ -711,6 +816,9 @@ func validateFailoverTargets(cfg *ModelConfig, lookup func(string) (ModelConfig,
 		}
 		if target.IsFailover() {
 			return fmt.Errorf("failover chain %q: target %q is a chain (chains do not nest)", cfg.Name, t.Model)
+		}
+		if chain, ok := RouterChainCandidate(&target, lookup); ok {
+			return fmt.Errorf("failover chain %q: target %q is a router that routes to the chain %q (chains do not nest)", cfg.Name, t.Model, chain)
 		}
 	}
 	return nil

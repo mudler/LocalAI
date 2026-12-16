@@ -79,6 +79,9 @@ func (s *Service) listSandboxProfiles(ctx context.Context, user, chat string) (s
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "This chat runs the %s profile.\n", v.Profile)
+	if v.FallbackReason == customUnreadable {
+		b.WriteString("Commands run in it because " + customUnreadable + ".\n")
+	}
 	for _, p := range v.Profiles {
 		line := fmt.Sprintf("- %s: %s Programs: %s.", p.ID, p.Description, strings.Join(p.Tools, ", "))
 		switch {
@@ -114,8 +117,14 @@ func (s *Service) useSandboxProfile(ctx context.Context, user, chat, profile str
 		return "", err
 	}
 	out := fmt.Sprintf("The sandbox profile is %s now. The sandbox restarts at your next command: the user's files stay, running processes and installed packages are lost.", v.Profile)
+	// The view of an administrator keeps the real error of a custom image, which
+	// can name a registry. The model reads a fixed text, whoever owns the chat.
+	reason := v.FallbackReason
 	for _, p := range v.Profiles {
 		if p.ID == v.Profile {
+			if p.Custom {
+				reason = customImageFailed
+			}
 			out += " It has: " + strings.Join(p.Tools, ", ") + "."
 			switch p.State.Phase {
 			case "idle":
@@ -125,8 +134,11 @@ func (s *Service) useSandboxProfile(ctx context.Context, user, chat, profile str
 			}
 		}
 	}
-	if v.Fallback {
-		out += " Its image is not available (" + v.FallbackReason + "), so commands run in base. Tell the user."
+	switch {
+	case v.FallbackReason == customUnreadable:
+		out += " Commands run in it because " + customUnreadable + ". Tell the user."
+	case v.Fallback:
+		out += " Its image is not available (" + reason + "), so commands run in base. Tell the user."
 	}
 	return out, nil
 }

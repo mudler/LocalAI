@@ -1,6 +1,7 @@
 package config
 
 import (
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -12,9 +13,9 @@ import (
 
 var _ = Describe("gpuProbeCache", func() {
 	It("probes once per TTL", func() {
-		calls := 0
+		var calls atomic.Int32
 		c := &gpuProbeCache{ttl: time.Hour, probe: func() (string, uint64) {
-			calls++
+			calls.Add(1)
 			return "nvidia", 16 << 30
 		}}
 		for range 100 {
@@ -22,11 +23,45 @@ var _ = Describe("gpuProbeCache", func() {
 			Expect(vendor).To(Equal("nvidia"))
 			Expect(vram).To(Equal(uint64(16 << 30)))
 		}
-		Expect(calls).To(Equal(1))
+		Expect(calls.Load()).To(Equal(int32(1)))
 
+		c.mu.Lock()
 		c.at = time.Now().Add(-2 * time.Hour)
+		c.mu.Unlock()
 		c.get()
-		Expect(calls).To(Equal(2))
+		Eventually(calls.Load).Should(Equal(int32(2)))
+	})
+
+	It("refreshes an expired result without blocking callers", func() {
+		release := make(chan struct{})
+		var calls atomic.Int32
+		c := &gpuProbeCache{ttl: time.Hour, probe: func() (string, uint64) {
+			if calls.Add(1) > 1 {
+				<-release
+				return "amd", 8 << 30
+			}
+			return "nvidia", 16 << 30
+		}}
+		c.get()
+
+		c.mu.Lock()
+		c.at = time.Now().Add(-2 * time.Hour)
+		c.mu.Unlock()
+
+		// The refresh is blocked on release: every call returns the old
+		// result at once, and only one refresh starts.
+		for range 10 {
+			vendor, vram := c.get()
+			Expect(vendor).To(Equal("nvidia"))
+			Expect(vram).To(Equal(uint64(16 << 30)))
+		}
+		Eventually(calls.Load).Should(Equal(int32(2)))
+		c.get()
+		Consistently(calls.Load, 50*time.Millisecond).Should(Equal(int32(2)))
+
+		close(release)
+		Eventually(func() string { v, _ := c.get(); return v }).Should(Equal("amd"))
+		Expect(calls.Load()).To(Equal(int32(2)))
 	})
 
 	It("applies the current VRAM budget to the cached figure", func() {

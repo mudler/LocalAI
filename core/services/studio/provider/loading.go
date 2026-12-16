@@ -235,3 +235,8 @@ func humanWait(d time.Duration) string {
 	}
 	return d.String()
 }
+
+// IsLoading says whether resp asks the client to come back later, as the
+// clients of this package treat it: a model that is still loading, or a
+// short wait. A spent quota and a failed load are refusals.
+func IsLoading(resp *http.Response) bool { return isLoading(resp) }

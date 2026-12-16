@@ -6,6 +6,7 @@
     "lib": ["ES2022", "DOM"],
     "types": [],
     "strict": true,
+    "resolveJsonModule": true,
     "noEmit": true
   },
   "include": ["src/core/**/*.ts", "src/shared/**/*.ts"]

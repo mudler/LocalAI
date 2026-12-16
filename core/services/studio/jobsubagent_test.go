@@ -334,7 +334,8 @@ var _ = Describe("background jobs of sub-agents", func() {
 			child := g.spawn("hold")
 			until("the job", func() bool { return len(g.infos()) == 1 })
 			id := g.infos()[0].ID
-			Expect(g.infos()[0].State).To(Equal(bgjob.StateRunning))
+			// The job shows in the registry as starting, then runs.
+			until("the job runs", func() bool { return g.infos()[0].State == bgjob.StateRunning })
 			Expect(g.r.svc.StopSubAgent(ctx, alice, g.parent, child)).To(Succeed())
 			finished(g, id, bgjob.EndAgentEnded)
 		})

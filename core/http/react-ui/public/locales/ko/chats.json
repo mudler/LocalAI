@@ -199,6 +199,8 @@
       "basics": "연결",
       "name": "이름",
       "nameHelp": "채팅의 도구 메뉴에 표시됩니다.",
+      "agentsOnly": "에이전트 전용",
+      "agentsOnlyHelp": "에이전트가 없는 채팅에는 제공되지 않습니다. 이 커넥터를 지정한 저장된 에이전트는 계속 사용합니다.",
       "url": "주소",
       "urlHelp": "사설 네트워크의 서버는 관리자가 허용하지 않으면 거부됩니다.",
       "command": "명령",
@@ -432,7 +434,7 @@
     },
     "consent": {
       "title": "이 명령을 이 컴퓨터에서 실행할까요?",
-      "body": "명령은 격리 없이 이 컴퓨터에서 실행됩니다. LocalAI가 읽을 수 있는 파일을 읽고 인터넷과 사용자 네트워크에 접속할 수 있습니다.",
+      "body": "명령은 격리 없이 이 컴퓨터에서 실행됩니다. {{appName}}가 읽을 수 있는 파일을 읽고 인터넷과 사용자 네트워크에 접속할 수 있습니다.",
       "once": "한 번 실행",
       "always": "이 인스턴스에서 항상",
       "deny": "실행 안 함",
@@ -462,8 +464,8 @@
       "changes": "제안된 변경",
       "memory": "메모리",
       "history": "이전 대화",
-      "localai_client": "LocalAI 클라이언트",
-      "localai_admin": "LocalAI 관리"
+      "localai_client": "{{appName}} 클라이언트",
+      "localai_admin": "{{appName}} 관리"
     },
     "builtinBy": "{{tools}} · 기본 제공",
     "onDemand": "필요할 때 불러옴",
@@ -645,6 +647,8 @@
     "rules": "이 채팅의 규칙",
     "cards": "이 채팅의 요청",
     "ruleAllow": "이 채팅에서 허용됨",
+    "removeSandboxLabel": "격리된 환경에서 실행되는 명령에 대한 {{host}} 차단 해제",
+    "ruleSandboxDeny": "이 채팅의 격리된 명령에서 접근 차단됨",
     "ruleDeny": "이 채팅에서 거부됨",
     "aboveLimit": "제한을 넘어 적용되지 않음",
     "remove": "삭제",
@@ -681,9 +685,10 @@
       "rowOff": "꺼짐: 관리자가 네트워크 접근을 허용하지 않았습니다.",
       "runner": "명령을 실행하는 애드온"
     },
-    "allowedHostsOff": "네트워크가 켜져 있을 때 적용됩니다.",
+    "allowedHostsOff": "이 채팅에서 네트워크를 끄지 않는 한 묻지 않고 허용됩니다.",
     "allowedHostsNote": "관리자가 추가한 도메인: {{count}}개.",
     "customDomains": "사용자 지정은 패키지 레지스트리와 관리자가 정한 다음 도메인에 연결됩니다:",
+    "denyDestination": "이 채팅에서 {{host}} 차단",
     "customEmpty": "사용자 지정은 패키지 레지스트리에만 연결됩니다. 관리자가 다른 도메인을 추가하지 않았습니다.",
     "customLabel": "사용자 지정 도메인",
     "customEdit": "도메인 편집",
@@ -740,7 +745,8 @@
     "source": {
       "trigger": "트리거",
       "connector": "커넥터",
-      "system": "LocalAI"
+      "system": "LocalAI",
+      "addon": "애드온: {{name}}"
     },
     "itemUnread": "{{title}}, 읽지 않음",
     "arrived": "새 알림: {{title}}",
@@ -828,6 +834,9 @@
           "title": "모델 {{name}}: 이전 버전 제거됨",
           "body_one": "이전 파일 {{count}}개를 삭제했습니다.",
           "body_other": "이전 파일 {{count}}개를 삭제했습니다."
+        },
+        "evicted": {
+          "title": "{{model}}을(를) 로드하려고 {{node}}에서 {{names}} 언로드함"
         }
       },
       "run": {
@@ -881,6 +890,12 @@
         "dropped": "\"{{title}}\" 알림이 감시와 함께 삭제되었습니다.",
         "lastKnown": "다음 \"{{title}}\" 알림을 설정했습니다: {{when}}. 알려진 마지막 시간입니다. 항목을 바꾸면 그 뒤의 알림이 설정됩니다.",
         "seriesEnded": "\"{{title}}\"의 이후 시간을 알 수 없어 지금은 알림이 없습니다. 항목을 바꾸면 다음 알림이 설정됩니다."
+      },
+      "approval": {
+        "title": "{{workflow}}이(가) 기다리고 있습니다",
+        "step": "{{step}}: 실행 전에 승인하거나 거부하세요.",
+        "agentCall": "{{step}}: 에이전트가 보내거나 삭제하는 호출을 하려고 합니다.",
+        "message": "{{step}}: {{message}}"
       }
     },
     "tabs": {
@@ -925,7 +940,27 @@
     "openUpdates": "업데이트 열기",
     "updatesPending_one": "업데이트 {{count}}개 있음",
     "updatesPending_other": "업데이트 {{count}}개 있음",
-    "updatesNone": "모두 최신입니다"
+    "updatesNone": "모두 최신입니다",
+    "approvals": {
+      "title": "답변을 기다리는 요청",
+      "stepTitle": "{{workflow}}: {{step}}",
+      "callTitle": "{{workflow}}이(가) {{tool}}을(를) 사용하려고 합니다",
+      "ofOwner": "{{name}} 님이 공유함",
+      "until": "{{when}} 닫힘",
+      "readOnly": "이 요청을 볼 수 있지만, 프로젝트를 편집할 수 있는 사람만 답변할 수 있습니다.",
+      "approve": "승인",
+      "approveEdited": "변경 후 승인",
+      "reject": "거부",
+      "edit": "먼저 변경",
+      "badJson": "{{field}}의 형식이 올바르지 않습니다. 괄호와 따옴표를 확인하세요.",
+      "offTitle": "이 서버에서는 승인이 꺼져 있습니다.",
+      "offBody": "관리자가 승인을 껐습니다. 자동화가 누구에게도 묻지 않고 보내고 삭제합니다.",
+      "receipt": {
+        "approved": "승인했습니다. 자동화가 계속됩니다.",
+        "rejected": "거부했습니다. 단계가 실행되지 않습니다.",
+        "closed": "다른 사람이 이미 답변했거나 요청이 닫혔습니다."
+      }
+    }
   },
   "change": {
     "loading": "트리거 변경 사항을 읽는 중...",
@@ -1595,7 +1630,21 @@
   },
   "subAgents": {
     "waiting": "기다리는 중: {{what}}",
-    "looping": "반복 중"
+    "looping": "반복 중",
+    "waitingForYou": "응답을 기다리는 중",
+    "question": "질문 #{{code}}",
+    "change": "승인할 변경 #{{code}}",
+    "answerLabel": "답변",
+    "send": "답변하기",
+    "approve": "승인",
+    "deny": "거부",
+    "summaryOnly": "요약된 내용입니다. 전체 변경 사항은 애드온 페이지에서 확인하세요.",
+    "connection": "연결: {{name}}",
+    "ended": {
+      "stopped": "중지됨",
+      "failed": "실패",
+      "expired": "만료됨"
+    }
   },
   "connectionsTabs": {
     "label": "연결 섹션",
@@ -1614,6 +1663,7 @@
     "tools": "프로그램: {{tools}}",
     "notAllowed": "관리자가 이 프로필을 허용하지 않았습니다",
     "absent": "이 릴리스에는 이 프로필의 이미지가 없습니다",
+    "customAbsent": "이 호스트에서는 사용자 지정 이미지를 실행할 수 없습니다",
     "unavailable": "{{title}}을(를) 사용할 수 없습니다: {{reason}}.",
     "draft": "새 채팅은 {{title}}에서 시작합니다. 여기서 프로필을 고르거나 나중에 채팅에서 바꿀 수 있습니다.",
     "source": {
@@ -1624,7 +1674,7 @@
     "switchWarning": "바꾸면 샌드박스가 다시 시작됩니다. 파일은 그대로 남습니다. 실행 중인 프로세스와 설치한 패키지는 사라집니다.",
     "switchTo": "{{title}}(으)로 전환",
     "cancel": "취소",
-    "preparing": "{{title}} 이미지를 준비하는 중, {{percent}}%",
+    "preparing": "{{title}} 이미지를 준비하는 중",
     "failed": "{{title}} 이미지를 준비하지 못했습니다: {{error}}",
     "fallback": "{{title}}을(를) 사용할 수 없어 명령이 {{base}}에서 실행됩니다.",
     "newerImage": "더 새로운 이미지가 있습니다. 샌드박스를 다시 시작하면 적용됩니다.",
@@ -1658,7 +1708,50 @@
       "reload": "다시 불러오기",
       "ownerError": "소유자 설정을 사용할 수 없거나 바뀌었습니다: {{message}}",
       "save": "저장",
-      "loadError": "샌드박스 프로필을 읽지 못했습니다."
+      "loadError": "샌드박스 프로필을 읽지 못했습니다.",
+      "custom": {
+        "title": "사용자 지정 프로필",
+        "intro": "직접 만든 이미지를 사용하는 프로필입니다. 관리자만 추가할 수 있습니다. 각 이미지는 다이제스트로 지정해야 하며 익명 다운로드를 허용하는 레지스트리에 있어야 합니다.",
+        "new": "새 프로필",
+        "providerDefault": "제공자 기본값",
+        "toolsPlaceholder": "go, make",
+        "field": {
+          "id": "ID",
+          "title": "이름",
+          "description": "설명",
+          "image": "이미지 (이름@sha256:…)",
+          "cpus": "CPU",
+          "memory_mib": "메모리 (MiB)",
+          "disk_mib": "디스크 (MiB)",
+          "tools": "이미지가 추가하는 프로그램(쉼표로 구분)"
+        },
+        "error": {
+          "id": "ID: 소문자, 숫자, -를 사용하며 문자로 시작하고 최대 32자입니다. 중복되거나 base, media, office일 수 없습니다.",
+          "title": "이름: 1~40자의 일반 텍스트.",
+          "description": "설명: 1~200자의 일반 텍스트.",
+          "image": "이미지: 이름@sha256:<digest> 형식으로 최대 512자입니다. 태그는 사용할 수 없습니다.",
+          "cpus": "CPU: 0~64.",
+          "memory_mib": "메모리: 0 또는 256~262144 MiB.",
+          "disk_mib": "디스크: 0 또는 64~1048576 MiB.",
+          "tools": "프로그램: 최대 24개, 각각 최대 40자, 중복 불가.",
+          "count": "사용자 지정 프로필이 너무 많습니다."
+        },
+        "phase": {
+          "idle": "아직 준비되지 않음",
+          "ready": "준비됨",
+          "pulling": "준비 중, {{percent}}%",
+          "failed": "실패",
+          "absent": "이미지 없음"
+        },
+        "notOffered": "현재 백엔드에서 제공하지 않음",
+        "prepare": "지금 준비",
+        "cannotPrepare": "현재 백엔드에서는 이 이미지를 준비할 수 없습니다.",
+        "prepareError": "이미지를 준비할 수 없습니다: {{message}}",
+        "remove": "프로필 삭제",
+        "add": "프로필 추가",
+        "limit": "프로필은 최대 {{max}}개까지 추가할 수 있습니다.",
+        "unsupported": "직접 만든 이미지로 프로필을 추가하려면 이 애드온을 업데이트하세요."
+      }
     }
   },
   "harness": {
@@ -1734,6 +1827,8 @@
     "sourcePick": "애드온 선택",
     "types": "따를 변경",
     "typesHelp": "모두 비워 두면 모든 변경을 따릅니다.",
+    "typeOneHelp": "변경 하나를 선택하세요. 자동화는 한 번에 하나만 받습니다.",
+    "typeAny": "모든 변경",
     "offset": "알림 시간",
     "none": "기본 알림 없음",
     "atTime": "정시에",
@@ -1848,5 +1943,51 @@
     "discardTitle": "시크릿 채팅을 끝낼까요?",
     "discardMessage": "채팅이 삭제되며 다시 열 수 없습니다.",
     "discardConfirm": "채팅 끝내기"
+  },
+  "tool": {
+    "card": {
+      "ran_one": "명령 1개 실행",
+      "ran_other": "명령 {{count}}개 실행",
+      "ranOn_one": "{{name}}에서 명령 1개 실행",
+      "ranOn_other": "{{name}}에서 명령 {{count}}개 실행",
+      "changed_one": "변경 1건",
+      "changed_other": "변경 {{count}}건",
+      "changedOn_one": "{{name}}에서 변경 1건",
+      "changedOn_other": "{{name}}에서 변경 {{count}}건",
+      "files_one": "출력 파일 1개",
+      "files_other": "출력 파일 {{count}}개",
+      "failed_one": "1개 실패",
+      "failed_other": "{{count}}개 실패",
+      "waiting_one": "1건 적용 안 됨",
+      "waiting_other": "{{count}}건 적용 안 됨",
+      "canUndo_one": "1건 실행 취소 가능",
+      "canUndo_other": "{{count}}건 실행 취소 가능",
+      "applied_one": "{{count}}건 적용",
+      "applied_other": "{{count}}건 적용",
+      "noUndoRun_one": "명령이 이미 실행되어 실행 취소할 수 없습니다.",
+      "noUndoRun_other": "명령이 이미 실행되어 실행 취소할 수 없습니다.",
+      "noUndo_one": "이 변경은 실행 취소할 수 없습니다.",
+      "noUndo_other": "이 변경들은 실행 취소할 수 없습니다.",
+      "noUndoWhy_one": "이 변경은 실행 취소할 수 없습니다: {{reason}}.",
+      "noUndoWhy_other": "이 변경들은 실행 취소할 수 없습니다: {{reason}}.",
+      "someNoUndo_one": "이 변경 중 1건은 실행 취소할 수 없습니다.",
+      "someNoUndo_other": "이 변경 중 {{count}}건은 실행 취소할 수 없습니다.",
+      "noUndoTag": "실행 취소 불가",
+      "download": "여기에는 파일의 앞부분만 표시됩니다. 전체를 보려면 다운로드하세요.",
+      "exit": "종료 코드 {{code}}",
+      "notApplied": "적용 안 됨",
+      "previewStart": "파일의 앞부분입니다.",
+      "pageNoDownload": "웹 페이지는 다운로드할 수 없습니다.",
+"pageSealed": "이 파일은 다운로드하거나 미리 볼 수 없습니다.",
+      "downloadButton": "다운로드",
+      "downloadFile": "{{name}} 다운로드",
+      "review": "검토하고 확인",
+      "reviewUnavailable": "애드온이 꺼져 있거나 여기에서 승인을 보여줄 수 없어 이 변경 내용을 채팅에서 열 수 없습니다.",
+      "held_one": "변경 1건이 확인을 기다립니다",
+      "held_other": "변경 {{count}}건이 확인을 기다립니다"
+    }
+  },
+  "confirmDelete": {
+    "workflow": "워크플로와 실행 기록, 시작 조건이 삭제됩니다."
   }
 }

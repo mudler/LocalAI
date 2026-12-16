@@ -68,19 +68,29 @@ var allowed = []entry{
 	// name the Mail add-on.
 	{"core/services/studio/triggertools.go", "Mail from the last 24 hours", "an example of what a scheduled run reads"},
 
+	// A held write of a handover job that only the web UI can decide.
+	{"core/services/studio/handoverapproval.go", "web", "the kind of a request and of its notice that wait for the web UI, not the add-on"},
+
 	// Third-party services: the login, the release source, the token issuer.
 	{"core/cli/run.go", "GitHub OAuth App", "help of the GitHub OAuth login: GitHub the service, not the add-on"},
 	{"core/http/endpoints/studio/triggerhook.go", `github`, "the source of an event that carries the GitHub delivery header: the sender, not the add-on"},
-	{ui + "pages/AgentTaskDetails.jsx", `placeholder="github"`, "an example source of an event trigger: the sender, not the add-on"},
+	{"core/cli/run.go", "github-allowed-orgs", "organization membership policy for OAuth login"},
+	{"core/http/auth/oauth.go", "GitHub sign-in refused:", "OAuth login refusal logs"},
+	{"core/http/auth/oauth_github_orgs.go", "GitHub refused the org membership check", "OAuth organization lookup error"},
+	{locales, "login.errors.githubOrgRequired =", "OAuth sign-in requires organization membership"},
+	{locales, "login.errors.githubOrgCheckFailed =", "OAuth organization lookup failed"},
 	{"core/http/auth/models.go", `github`, "the id of the GitHub OAuth login provider"},
 	{"core/services/plugins/store/types.go", `github`, "the kind of a plugin marketplace hosted on GitHub: the service, not the add-on"},
 	{"core/services/plugins/fetch/fetch.go", `github`, "the kind of a plugin marketplace hosted on GitHub: the service, not the add-on"},
+	{"core/services/addons/hostops/instance.go", `github`, "the github: URI scheme of the model installers, refused in a gallery name: the service, not the add-on"},
 	{ui + "pages/Login.jsx", "github", "the GitHub OAuth login button: the service, not the add-on"},
 	{ui + "pages/Login.jsx", "'GitHub'", "the GitHub OAuth login button: the service, not the add-on"},
 	{ui + "App.jsx", `name="github"`, "the GitHub glyph of the footer link to the project"},
 	{ui + "utils/faIcon.js", "github:", "maps the glyph name of the GitHub brand icon"},
 	{locales, "login.signInWithGitHub", "the GitHub OAuth login button"},
 	{locales, "footer.github", "the link to the project on GitHub"},
+	{locales, "automations.caller.repohook", "a repository webhook as the caller of an automation: GitHub the sender, not the add-on"},
+	{locales, "automations.setup.repoNote", "the X-Hub-Signature-256 convention of the webhook sender, not the add-on"},
 	{locales, "egress.presetHint.registries", "GitHub releases are a package source that commands reach"},
 	{"core/services/routing/piipattern/builtins.go", "GitHub access token", "secret pattern: GitHub issues the token"},
 	{"core/services/routing/piipattern/builtins.go", "GitHub fine-grained personal access token", "secret pattern: GitHub issues the token"},
@@ -120,6 +130,7 @@ var allowed = []entry{
 	// The profiles of the environment that runs commands. Any add-on that
 	// runs commands can declare them; "sandbox" here is the kind of
 	// environment, not the add-on.
+	{"pkg/sandboxpolicy/custom.go", `office`, "the reserved id of a shipped sandbox profile, which a custom profile may not take: the profile, not the add-on"},
 	{"core/services/studio/skills/parse.go", `sandbox`, "the frontmatter key a skill uses to name the profile of the environment that runs its commands"},
 	{locales, "sandboxProfile.", "the name of the profile feature of the environment that runs commands"},
 	{locales, "create.sandboxProfile", "the name of the profile feature of the environment that runs commands"},
@@ -134,6 +145,11 @@ var allowed = []entry{
 	{"core/services/studio/webtools.go", "Web:", "the built-in Web tool group, the web as a noun"},
 	{"pkg/web/search/brave.go", `web`, "the kind of search of the Brave API"},
 	{locales, "tools.builtin.web", "the label of the built-in Web tool group"},
+	{"core/schema/chats.go", `example:"SSH"`, "a sample value in the API documentation"},
+	{"core/services/studio/datareach/datareach.go", `web`, "the id of the built-in Web tool group of chats"},
+	{ui + "utils/chatReach.js", `'web'`, "the id of the built-in Web tool group of chats"},
+	{locales, "privacy.reason.web =", "the label of the built-in web search tool"},
+	{locales, "privacy.reason.noToolsDetail =", "the built-in web search as a noun in a list of tools"},
 	{locales, "settingsTools.labels.web_search", "the label of the built-in web search tool"},
 	{locales, "usage.sources.", "the usage source of a request from the web UI"},
 	{locales, "sources.title = Web sources", "the web as a kind of source of a collection"},

@@ -31,7 +31,7 @@ var _ = Describe("Chats Sandbox network routes", func() {
 			d.AddonTools = networkPolicyAddons{}
 			d.EgressAudit = lines
 			d.EgressSettings = func(context.Context) (egress.Settings, error) {
-				return egress.Settings{Ceiling: egress.PresetRegistries, ExtraRegistries: []string{"mirror.example.org"}}, nil
+				return egress.Settings{Ceiling: egress.PresetRegistries, ExtraRegistries: []string{"mirror.example.org"}, AllowedDestinations: map[string][]egress.AllowedHost{"sandbox": {{Host: "git.example", Port: 22}, {Host: "git.example", Port: 8443}}}}, nil
 			}
 		})
 	})
@@ -43,6 +43,8 @@ var _ = Describe("Chats Sandbox network routes", func() {
 		Entry("view", http.MethodGet, "/api/chats/c1/egress"),
 		Entry("draft view", http.MethodGet, "/api/chats/draft/egress"),
 		Entry("preset", http.MethodPut, "/api/chats/c1/egress"),
+		Entry("remove destination denial", http.MethodDelete, "/api/chats/c1/egress/destination-denials/git.example/22"),
+		Entry("destination denial", http.MethodPut, "/api/chats/c1/egress/destination-denials/git.example/22"),
 		Entry("rule", http.MethodDelete, "/api/chats/c1/egress/rules/example.com/443"),
 		Entry("consent", http.MethodPost, "/api/chats/c1/egress/consent"),
 		Entry("admin view", http.MethodGet, "/api/chats/admin/egress"),
@@ -90,6 +92,27 @@ var _ = Describe("Chats Sandbox network routes", func() {
 		Expect(s.do("bob", http.MethodPut, "/api/chats/"+id+"/egress", map[string]any{"preset": "off"}).Code).To(Equal(http.StatusNotFound))
 	})
 
+	It("lets the chat owner block and unblock a configured destination but not grant one", func() {
+		id := s.create("alice")
+		base := "/api/chats/" + id + "/egress"
+		path := base + "/destination-denials/"
+		view := func() map[string]any { return decodeJSON(s.do("alice", http.MethodGet, base, nil)) }
+		Expect(view()["allowed_destinations"]).To(ConsistOf("git.example:22", "git.example:8443"))
+		Expect(s.do("alice", http.MethodPut, path+"git.example/22", nil).Code).To(Equal(http.StatusBadRequest))
+		Expect(s.do("alice", http.MethodPut, path+"git.example/22?provider=other", nil).Code).To(Equal(http.StatusBadRequest))
+		Expect(s.do("bob", http.MethodPut, path+"git.example/22?provider=sandbox", nil).Code).To(Equal(http.StatusNotFound))
+		Expect(s.do("alice", http.MethodPut, path+"other.example/22?provider=sandbox", nil).Code).To(Equal(http.StatusBadRequest))
+		Expect(s.do("alice", http.MethodPut, path+"git.example/8443?provider=sandbox", map[string]any{"allow": true}).Code).To(Equal(http.StatusNoContent))
+		ordinary := egress.Rule{Host: "git.example", Port: 8443, Card: "ordinary"}
+		Expect(chats.UpdateEgress(context.Background(), "alice", id, func(st *egress.ChatState) error { return st.PutRule(ordinary) })).To(Succeed())
+		Expect(view()["rules"]).To(ConsistOf(SatisfyAll(HaveKeyWithValue("provider", "sandbox"), HaveKeyWithValue("destination_deny", true)), Not(HaveKey("destination_deny"))))
+		Expect(s.do("bob", http.MethodDelete, path+"git.example/8443?provider=sandbox", nil).Code).To(Equal(http.StatusNotFound))
+		Expect(s.do("alice", http.MethodDelete, path+"git.example/8443?provider=sandbox", nil).Code).To(Equal(http.StatusNoContent))
+		Expect(view()["rules"]).To(ConsistOf(Not(HaveKey("destination_deny"))))
+		Expect(s.do("alice", http.MethodPut, path+"git.example/8443?provider=sandbox", nil).Code).To(Equal(http.StatusNoContent))
+		Expect(s.do("alice", http.MethodDelete, base+"/rules/git.example/8443", nil).Code).To(Equal(http.StatusNoContent))
+		Expect(view()["rules"]).To(ConsistOf(HaveKeyWithValue("destination_deny", true)))
+	})
 	It("removes a rule, and says when there is none", func() {
 		id := s.create("alice")
 		Expect(chats.UpdateEgress(context.Background(), "alice", id, func(st *egress.ChatState) error {
@@ -163,6 +186,10 @@ var _ = Describe("Chats Sandbox network routes", func() {
 
 // Only this fixture declares enforcement of the host network policy.
 type networkPolicyAddons struct{ routeAddons }
+
+func (networkPolicyAddons) Network(_ context.Context, _, id string) (studio.AddonNetwork, bool) {
+	return studio.AddonNetwork{ExactDestinations: true}, id == "sandbox"
+}
 
 func (networkPolicyAddons) Controls(_ context.Context, _, addon string) []string {
 	if addon == "sandbox" {

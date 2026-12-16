@@ -24,10 +24,16 @@ function seed() {
 // stubFs answers the files API from an array that the moves, deletes, renames
 // and uploads change, and records every call.
 async function stubFs(page, { entries = seed(), maxFileSize = 0 } = {}) {
-  const fs = { entries, calls: [], trash: [], rev: 100 }
+  const fs = { entries, calls: [], trash: [], history: [], rev: 100 }
   const parent = (p) => p.slice(0, p.lastIndexOf('/')) || '/'
   const name = (p) => p.slice(p.lastIndexOf('/') + 1)
   await page.route(/\/api\/chats\/files\/trash(\?.*)?$/, route => route.fulfill({ json: { entries: fs.trash } }))
+  await page.route(/\/api\/chats\/files\/history(\?.*)?$/, route => {
+    const params = new URL(route.request().url()).searchParams
+    const path = params.get('path') || '/'
+    const entries = fs.history.filter(h => h.ops.some(op => op.path === path || op.path.startsWith(path === '/' ? '/' : `${path}/`)))
+    return route.fulfill({ json: { entries: entries.slice(0, Number(params.get('limit') || 50)) } })
+  })
   await page.route(/\/api\/chats\/files\/undo(\?.*)?$/, route => {
     const { rev } = route.request().postDataJSON()
     fs.calls.push(['undo', rev])
@@ -77,7 +83,10 @@ async function stubFs(page, { entries = seed(), maxFileSize = 0 } = {}) {
       fs.calls.push(['delete', path])
       const e = fs.entries.find(x => x.path === path)
       fs.entries = fs.entries.filter(x => x !== e)
-      fs.trash.unshift({ rev: ++fs.rev, title: `Delete ${path}`, at: new Date().toISOString(), paths: [path], entry: e })
+      // DELETE only acknowledges success. Undo gets this same revision from folder history.
+      const change = { rev: ++fs.rev, title: `Delete ${path}`, at: new Date().toISOString() }
+      fs.trash.unshift({ ...change, paths: [path], entry: e })
+      fs.history.unshift({ ...change, kind: 'user', ops: [{ kind: 'delete', path }] })
       return route.fulfill({ json: { deleted: true } })
     }
     const list = path === '/' ? fs.entries.filter(e => parent(e.path) === '/') : []
@@ -190,7 +199,8 @@ test.describe('Files: browsing, selection and actions', () => {
 
     await bar.getByRole('button', { name: 'Move to Trash' }).click()
     await expect(page.getByTestId('ws-row')).toHaveCount(3)
-    expect(fs.calls.filter(c => c[0] === 'delete').map(c => c[1])).toEqual(['/a-notes.md', '/b-report.pdf', '/c-budget.xlsx', '/Note 10.txt'])
+    // The rows leave at once; the deletes reach the server one after the other.
+    await expect.poll(() => fs.calls.filter(c => c[0] === 'delete').map(c => c[1])).toEqual(['/a-notes.md', '/b-report.pdf', '/c-budget.xlsx', '/Note 10.txt'])
     await page.getByTestId('ws-toast').filter({ hasText: '4 items moved to the Trash.' }).getByRole('button', { name: 'Undo' }).click()
     await expect(page.getByTestId('ws-row')).toHaveCount(7)
     expect(fs.calls.filter(c => c[0] === 'undo')).toHaveLength(4)

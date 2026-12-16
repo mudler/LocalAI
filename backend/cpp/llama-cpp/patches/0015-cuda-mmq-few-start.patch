@@ -1,0 +1,100 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+LocalAI: CUDA few-row MMQ start per GPU (Thor earlier, GB10 later).
+
+For 2 to 8 src1 columns a quantized matmul runs MMVQ or, from a per-type
+number of columns up, few-row MMQ. Upstream tuned that start on an RTX 5090
+(most NVIDIA GPUs) and on GB10. Measured end to end with LocalAI's patches:
+on NVIDIA Thor (sm_110), MMVQ with 2 and 3 columns is up to twice as slow
+as few-row MMQ for Q4_K, so MUL_MAT starts few-row MMQ at 2 columns for Q4_K
+and at 4 for Q8_0, and MUL_MAT_ID at 6 tokens for Q8_0. On GB10 (sm_121),
+where 0014 makes MMVQ faster, MUL_MAT starts it at 3 columns instead of 2.
+Other GPUs and types keep the upstream start. Switch:
+LLAMA_LOCALAI_MMQ_FEW_START=0 runs the upstream start. New code:
+ggml/src/ggml-cuda/localai-mmq-few-start.cuh; the hook in mmq-few.cu
+carries "LocalAI:" comments. Drop or retune when the pin changes
+ggml_cuda_mmq_few_min_ncols for these GPUs. See
+backend/cpp/llama-cpp/PATCHES.md.
+
+diff --git a/ggml/src/ggml-cuda/localai-mmq-few-start.cuh b/ggml/src/ggml-cuda/localai-mmq-few-start.cuh
+new file mode 100644
+index 000000000..bf8b1c121
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-mmq-few-start.cuh
+@@ -0,0 +1,54 @@
++#pragma once
++
++// LocalAI: the src1 column count where few-row MMQ starts, per GPU (0015).
++//
++// For 2 to 8 src1 columns (MUL_MAT_ID: tokens) a matmul runs either the quantized mat-vec kernel (MMVQ) or, from a
++// per-type number of columns up, the few-row MMQ kernel (mmq-few.cu). Upstream tuned that start on an RTX 5090 for
++// most NVIDIA GPUs and on DGX Spark (GB10) for GB10. With LocalAI's patches, measured end to end:
++//   - NVIDIA Thor (sm_110): MMVQ with 2 and 3 columns is up to twice as slow as few-row MMQ for Q4_K, so 2 and 3
++//     decoding sequences or a 2 to 3 token verify window were slower per token than 4.
++//     MUL_MAT Q4_K from 2 columns (upstream 4), MUL_MAT Q8_0 from 4 (upstream 5), MUL_MAT_ID Q8_0 from 6 tokens
++//     (upstream 9, after the MMVQ limit).
++//   - GB10 (sm_121): with 0014 (MMVQ weight staging), MMVQ is faster than few-row MMQ at 2 columns.
++//     MUL_MAT of every type from 3 columns (upstream 2); MUL_MAT_ID unchanged.
++// Other types, other GPUs and HIP keep the upstream start.
++//
++// Switch: LLAMA_LOCALAI_MMQ_FEW_START, read once. 0 = the upstream start, unset or 1 = the table above.
++
++#include "common.cuh"
++
++#include <algorithm>
++#include <cstdlib>
++
++#define LOCALAI_MMQ_FEW_START_CC_THOR 1100
++#define LOCALAI_MMQ_FEW_START_CC_GB10 1210
++
++static bool localai_mmq_few_start_enabled() {
++    static const bool on = [] {
++        const char * env = getenv("LLAMA_LOCALAI_MMQ_FEW_START");
++        return env == nullptr || atoi(env) != 0;
++    }();
++    return on;
++}
++
++// Host: the min. number of src1 columns (MUL_MAT_ID: tokens) for few-row MMQ, from the upstream value min_ncols
++// (0 = few-row MMQ is not used for this type, GPU and row length; that stays).
++static int localai_mmq_few_start_min_ncols(const ggml_type type, const bool has_ids, const int cc, const int min_ncols) {
++    if (min_ncols == 0 || !localai_mmq_few_start_enabled()) {
++        return min_ncols;
++    }
++    if (cc == LOCALAI_MMQ_FEW_START_CC_THOR) {
++        switch (type) {
++            case GGML_TYPE_Q4_K:
++                return has_ids ? min_ncols : 2;
++            case GGML_TYPE_Q8_0:
++                return std::min(min_ncols, has_ids ? 6 : 4);
++            default:
++                return min_ncols;
++        }
++    }
++    if (cc == LOCALAI_MMQ_FEW_START_CC_GB10) {
++        return has_ids ? min_ncols : std::max(min_ncols, 3);
++    }
++    return min_ncols;
++}
+diff --git a/ggml/src/ggml-cuda/mmq-few.cu b/ggml/src/ggml-cuda/mmq-few.cu
+index 3d9408300..272f9a4b5 100644
+--- a/ggml/src/ggml-cuda/mmq-few.cu
++++ b/ggml/src/ggml-cuda/mmq-few.cu
+@@ -4,6 +4,7 @@
+ #include "mmvq.cuh"
+ #include "quantize.cuh"
+ #include "vecdotq.cuh"
++#include "localai-mmq-few-start.cuh" // LocalAI: few-row MMQ start per GPU (0015)
+ 
+ #include <type_traits>
+ 
+@@ -1666,7 +1667,8 @@ bool ggml_cuda_should_use_mmq_few(const ggml_tensor * src0, const ggml_tensor *
+         return false;
+     }
+     const bool fp4       = !ids && mmq_few_use_fp4(src0->type, prec_requested, cc);
+-    const int  min_ncols = ggml_cuda_mmq_few_min_ncols(src0->type, cc, src0->ne[0], ids != nullptr, fp4);
++    const int  min_ncols = localai_mmq_few_start_min_ncols(src0->type, ids != nullptr, cc, // LocalAI: per-GPU start (0015)
++        ggml_cuda_mmq_few_min_ncols(src0->type, cc, src0->ne[0], ids != nullptr, fp4)); // LocalAI
+     if (min_ncols == 0 || ncols < min_ncols || ncols > MMQ_FEW_MAX_NCG*MMQ_FEW_NCOLS) {
+         return false;
+     }

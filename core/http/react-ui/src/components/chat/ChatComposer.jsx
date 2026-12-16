@@ -68,8 +68,8 @@ import '../../pages/chat.css'
 //   pickerDisabled, pickerPlaceholder   Home without a model installed
 //   egress         the chat's network (useChatEgress), for the Tools menu
 //   sandboxProfile the chat's sandbox profile (useChatSandboxProfile), for the Tools menu
-//   toolsExtra     more chips after Skills (the sub-agents of a chat)
-//   chips          more chips after the agent (the Files chip)
+//   toolsExtra     more chips at the end of the toolbar (the sub-agents of a chat)
+//   chips          chips after Skills in the toolbar (the reasoning effort)
 //   imageModel     the model that describes images to a model that cannot see
 //   slashSurface   'chat' or 'home': which commands of the registry
 //                  (utils/slashCommands.js) the slash menu offers
@@ -78,8 +78,8 @@ import '../../pages/chat.css'
 //                  and the staged files
 //   onRunAction    (id, item) for the commands the page runs; the composer
 //                  runs /model with a name, /models, and "turn on saved agents"
-//   toolbarSlot    the composerToolbar slot of ui.json, drawn before the
-//                  add-on slot
+//   toolbarSlot    the composerToolbar slot of ui.json, drawn after the
+//                  add-on buttons
 // The other props go to HomeComposer as they are.
 export default function ChatComposer({
   composer, chatId = null, activeChat = null, filesOn = true, loadedIds, imageModel = '',
@@ -196,6 +196,7 @@ export default function ChatComposer({
       <CommandsChip notice={commands} />
       <MemoryChip memory={switches.memory} builtins={switches.builtins} />
       <SkillsMenu skills={switches.skills} replaced={switches.replacedSkills} onSet={switches.setSkillsOn} error={switches.skillsError} plugins={plugins} />
+      {chips}
       {toolsExtra}
     </>
   )
@@ -281,10 +282,14 @@ export default function ChatComposer({
         onMessage={setText}
         picker={picker}
         mcp={tools}
-        chips={(
+        lead={(
           <>
             <AgentPicker agents={agents} value={activeChat ? activeChat.agent_id : agentId} onChange={setAgentId} readOnly={!!chatId} />
             <AgentFolderChip agent={pickedAgent} />
+          </>
+        )}
+        chips={(
+          <>
             {!chatId && setProjectId && !fencedAgent && !incognito && <ProjectPicker list={projectList} value={projectId || ''} onChange={setProjectId} pulled={pulledDraft} onPulled={setPulledDraft} />}
             {!chatId && setProjectId && fencedAgent && !incognito && projectList.status === 'ready' && (
               <span className="home-chip" aria-disabled="true" title={tp('composer.fencedHint')} data-testid="project-picker-fenced">
@@ -297,10 +302,9 @@ export default function ChatComposer({
                 <span className="sr-only">{tc('incognito.noProject')}</span>
               </span>
             )}
-            {chips}
           </>
         )}
-        extras={<>{toolbarSlot}<AddonSlot slot="chat.composer.actions" context={slotContext} /></>}
+        extras={<><AddonSlot slot="chat.composer.actions" context={slotContext} />{toolbarSlot}</>}
         files={files}
         onRemoveFile={(f) => setFiles(prev => prev.filter(x => x !== f))}
         onAttach={filesOn ? attach : undefined}

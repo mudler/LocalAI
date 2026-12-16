@@ -65,7 +65,10 @@ func (s *Service) ChatPrivacy(chatID string) privacy.Level { return s.incognito.
 
 // chatTools gives the tools of a turn, limited by the chat's privacy level.
 func (s *Service) chatTools(ctx context.Context, x session.Access) (session.TurnTools, error) {
-	tt, err := s.chatToolsAll(ctx, x)
+	// The add-on owner is asked once for this build, not by each part of it.
+	listCtx, listed := withListMemo(ctx)
+	tt, err := s.chatToolsAll(listCtx, x)
+	listed()
 	if err != nil {
 		return tt, err
 	}

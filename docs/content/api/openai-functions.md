@@ -108,6 +108,8 @@ The gallery importer will still append `tool_parser:` and `reasoning_parser:` en
 Supported parser families: `hermes`/`json_tools`, `mistral`, `gemma4`, `glm47`, `kimi_k2`, `longcat`, `minimax_m2`, `pythonic`, `qwen3_coder`, `function_gemma`.
 
 
+When streaming with `strict: true` and LocalAI builds the tool grammar (no `no_grammar`), LocalAI buffers candidate content until tool-call parsing completes. Recognized tool calls are returned in `delta.tool_calls`, with no raw tool JSON in `delta.content`. Reasoning is delivered separately; genuine non-tool text is returned as content after classification.
+
 ## Usage example
 
 You can configure a model manually with a YAML config file in the models directory, for example:
@@ -259,6 +261,8 @@ function:
   - "(?P<function>\w+)\s*\((?P<arguments>.*)\)"
 ```
 
+`no_grammar` also applies to tools that set `"strict": true`. LocalAI does not build its own tool grammar for them. On llama.cpp with `use_tokenizer_template`, the tools go to the chat template, and the backend uses the grammar that the template generates.
+
 The response regex have to be a regex with named parameters to allow to scan the function name and the arguments. For instance, consider:
 
 ```
@@ -269,6 +273,50 @@ will catch
 
 ```
 function_name({ "foo": "bar"})
+```
+
+### Tool call validation
+
+A tool's schema does not always constrain the arguments the model writes:
+
+- llama.cpp's autoparser checks the tool name against the request's tools,
+  but it parses the arguments as any JSON. Only a grammar built from the
+  schema constrains them, and with `tool_choice: auto` llama.cpp builds that
+  grammar only when the template's tool format has a trigger marker.
+- When the backend's parser returns no tool call, LocalAI parses the model's
+  text for tool calls, with no grammar at all.
+
+So unless LocalAI sends its own grammar, it checks every tool call against
+the request's tools, in the chat completions, Anthropic messages and Responses
+endpoints, streaming and non-streaming.
+
+A call to a tool that is in the request is always returned to the client, even
+when its arguments do not fit the schema (a required argument is missing, an
+argument is not in the tool's schema unless the schema sets
+`additionalProperties` to `true` or to a schema, or the arguments are not a JSON
+object). The arguments are not changed. The client runs the tool, refuses the
+call and hands its error back to the model, which can try again. Arguments that
+are not valid JSON go out as the raw text in the `arguments` string. The
+Anthropic endpoint needs an object, so it puts such arguments under a `raw` key
+of the tool input. The server log carries a warning with the reason and the
+unknown or missing argument names.
+
+A call to a tool that is not in the request cannot be run by any client. It is
+dropped and logged. When nothing else is left to answer with (no other call and
+no text), the response is one sentence saying that the model tried to use a
+tool that is not available, with the tool's name. The model's text is kept when
+there is some.
+
+Calls to tools that LocalAI runs itself (MCP servers and add-on tools) are not
+checked. LocalAI runs them, and when the arguments are wrong the tool's error
+goes back to the model, which can call the tool again.
+
+To turn the check off, so that every call is returned as it is, even one to a
+tool that is not in the request, as older versions did:
+
+```yaml
+function:
+  disable_tool_call_validation: true
 ```
 
 ### Parallel tools calls
@@ -336,6 +384,8 @@ curl http://localhost:8080/v1/chat/completions -H "Content-Type: application/jso
 ```
 
 On the llama.cpp backend, a grammar that LocalAI builds from a JSON schema (tool calls, `response_format` and `grammar_json_functions`) uses llguidance when the backend build has it. With `grammar_engine:llguidance`, the tool-call grammars that llama.cpp builds from the chat template use llguidance too. Set `grammar_engine:gbnf` in the `options` of the model to keep the GBNF engine for every grammar. See [Grammar engine]({{% relref "/models/capabilities/text/text-generation" %}}#grammar-engine).
+
+On the llama.cpp backend with `use_jinja:true`, a request that sets `response_format` (`json_object` or `json_schema`) and sends no tools hands `response_format` to llama.cpp instead of the grammar that LocalAI builds. llama.cpp then applies the JSON constraint after the thinking block, so a thinking model returns the JSON in `content`. A request that also sends tools keeps the grammar that LocalAI builds.
 
 Grammars and function tools can be used as well in conjunction with vision APIs:
 

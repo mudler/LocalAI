@@ -101,8 +101,12 @@ func ApplyInferenceDefaults(cfg *ModelConfig, modelIDs ...string) {
 		}
 	}
 
+	// A family "top_k: -1" means "no top-k". llama.cpp then sorts the whole
+	// vocabulary on the CPU for every token, which costs about 20% of the decode
+	// speed of a small fast model. Leave TopK unset for llama.cpp so that its own
+	// default (40, set by ApplyGenericDefaults) applies.
 	if cfg.TopK == nil {
-		if v, ok := family["top_k"]; ok {
+		if v, ok := family["top_k"]; ok && (v > 0 || !UsesLlamaCppServingOptions(cfg.Backend)) {
 			intV := int(v)
 			cfg.TopK = &intV
 		}

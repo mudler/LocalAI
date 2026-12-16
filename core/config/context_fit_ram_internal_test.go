@@ -121,6 +121,23 @@ var _ = Describe("Auto context on a host with no VRAM ceiling", func() {
 			Expect(cfg.ContextAutoSized).To(BeTrue())
 		})
 
+		It("records the target of an automatic size so another host can size it again", func() {
+			host(8)
+			cfg := &ModelConfig{}
+			guessGGUFFromFile(cfg, build("llama", 131072, model70B), 0)
+			Expect(cfg.AutoContextTargetUsed()).To(Equal(harnessctx.RecommendedContext))
+
+			embedding := true
+			cfg = &ModelConfig{Embeddings: &embedding}
+			guessGGUFFromFile(cfg, build("llama", 131072, model70B), 0)
+			Expect(cfg.AutoContextTargetUsed()).To(Equal(DefaultAutoContextSize))
+
+			explicit := 32768
+			cfg = &ModelConfig{LLMConfig: LLMConfig{ContextSize: &explicit}}
+			guessGGUFFromFile(cfg, build("llama", 131072, model70B), 0)
+			Expect(cfg.AutoContextTargetUsed()).To(BeZero())
+		})
+
 		It("never overrides a value somebody set", func() {
 			host(8)
 			explicit := 32768

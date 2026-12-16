@@ -124,7 +124,7 @@ pipeline:
 - **streaming.tts**: emit a `response.output_audio.delta` per audio chunk the TTS backend produces (requires a backend that supports streaming synthesis), instead of one delta for the whole utterance. Falls back to a single unary delta otherwise.
 - **streaming.transcription**: stream `conversation.item.input_audio_transcription.delta` events as the transcript is produced (requires a transcription backend that supports streaming).
 - **streaming.llm**: stream the LLM reply token-by-token as `response.output_audio_transcript.delta` events. When TTS streaming is disabled, the full reply is synthesized once it is complete unless explicit clause chunking is enabled. Native incremental input or explicitly enabled clause buffering can produce audio before the reply finishes, as described below. Reasoning/thinking is always stripped from the spoken transcript. Tool calls are supported while streaming when the LLM uses its tokenizer template (`use_tokenizer_template: true`): the backend's autoparser then delivers content and tool calls separately, so the spoken transcript never leaks tool-call tokens. Grammar-based function calling keeps the buffered path.
-- **Incremental Qwen3-TTS input**: with a `qwen3-tts-cpp` TTS model, enabling both `streaming.llm` and `streaming.tts` forwards cleaned LLM text fragments into one persistent synthesis session. Audio can arrive before the LLM finishes. WebSocket and WebRTC use this path. It takes precedence over `clause_chunking`; other backends can opt into clause buffering as described below. Pending text is bounded and slow audio playback applies backpressure. Cancellation stops the session. A failed live utterance is not replayed through a fallback model. The initial native implementation supports a single batch slot and reference audio without `ref_text`; transcript-based ICL cloning is unavailable for live input. Incomplete words are buffered until a stable boundary; CJK, Kana and Hangul characters can commit without whitespace.
+- **Incremental Qwen3-TTS input**: with a `qwen3-tts-cpp` TTS model, enabling both `streaming.llm` and `streaming.tts` forwards cleaned LLM text fragments into one persistent synthesis session. Audio can arrive before the LLM finishes. WebSocket and WebRTC use this path. It takes precedence over `clause_chunking`; other backends can opt into clause buffering as described below. Pending text is bounded and slow audio playback applies backpressure. Cancellation stops the session. A failed live utterance is not replayed through a fallback model. The initial native implementation supports a single batch slot and reference audio without `ref_text`; transcript-based ICL cloning is unavailable for live input. Saved voice profiles always include a transcript, so they fail on this path unless the TTS model sets the option `live_reference_mode:speaker_embedding`. With this option, live input ignores the transcript and clones from the speaker embedding of the reference audio, with lower cloning fidelity (see [Qwen3-TTS C++ voice profiles in live sessions]({{%relref "/models/capabilities/audio/text-to-audio#voice-profiles-in-live-realtime-sessions" %}})). Incomplete words are buffered until a stable boundary; CJK, Kana and Hangul characters can commit without whitespace.
 - **streaming.clause_chunking**: instead of buffering the whole reply before TTS, split it into speakable clauses and synthesize each as soon as it completes, lowering the time-to-first-audio. The splitter is script-aware: it uses Unicode sentence segmentation (so it handles CJK `。！？` with no whitespace), CJK clause punctuation (`，、；：`), and Thai/Lao spaces - it does **not** rely on whitespace sentence boundaries, so it works for languages such as Chinese, Japanese and Thai where the old per-sentence approach degraded to whole-message buffering. Requires `streaming.llm`; scripts that genuinely need a dictionary (e.g. Khmer, Burmese) simply stay buffered until a space or end-of-message. Set `clause_chunking: true` to enable a bounded clause queue. Unset and false retain whole-reply synthesis for backends without native incremental text input. With `streaming.tts` enabled, Sherpa/VITS can stream audio within each clause; unary engines such as Piper produce one audio result per clause. With `streaming.tts` disabled, each clause uses unary synthesis. These engines start a separate synthesis for each clause, so they may pause at clause boundaries. Cancellation stops queued work; a streaming failure after audio has been emitted never replays that clause through unary synthesis.
 
 All streaming flags are off by default. Pipelines with streaming disabled remain unaffected.
@@ -480,7 +480,7 @@ The concrete scoring model must declare `score` in `known_usecases`. A single ll
 A speech-to-speech (S2S) model takes audio in and answers with audio, text or both, in one model. Instead of chaining VAD, transcription, an LLM and TTS, the session sends audio to the model and gets the reply back from it. The llama-cpp backend serves these models.
 
 {{% callout style="warning" %}}
-Speech-to-speech over the Realtime API is experimental. It needs a llama.cpp build with LFM3-Audio and realtime support, which the LocalAI llama.cpp pin must include. Its behaviour may change.
+Speech-to-speech over the Realtime API is experimental. Use a LocalAI llama.cpp build that supports the model you select. Its behaviour may change.
 {{% /callout %}}
 
 ### Configuration
@@ -516,6 +516,66 @@ template:
 
 - **`pipeline.any_to_any: true`** runs the model as one speech-to-speech model. Without it, a `realtime_audio` model keeps the chained path (VAD, transcription, LLM, TTS).
 - **`parallel:2`** gives the model two slots. One is held by the session. The other serves transcription, TTS or chat calls at the same time.
+
+### Sophon Realtime v2
+
+Install **sophon** from the model gallery or run `local-ai models install sophon`.
+In the Talk add-on, select `sophon` and use **Done speaking** to end each turn.
+API clients can connect to `/v1/realtime?model=sophon`.
+
+For automatic turn detection, install the voice activity detector and **sophon-vad** together.
+
+```bash
+local-ai models install silero-vad-ggml sophon-vad
+```
+
+Select `sophon-vad` in Talk or connect to `/v1/realtime?model=sophon-vad`.
+If you use the gallery UI, install `silero-vad-ggml` separately before starting a session.
+
+Both entries use the same four GGUF files (21.8 GB total) from the
+[Sophon release](https://huggingface.co/adventists-ai/Sophon-Realtime-v2-29B-GGUF/tree/1e638bc95868c1a267dda6e6da1fc9edfb650420).
+Use a LocalAI llama.cpp backend with Sophon support. It loads both models in one process.
+You do not need Python or separate HTTP servers.
+
+For a manual installation, put the four files in your models directory alongside `sophon-vad.yaml`.
+
+```yaml
+name: sophon-vad
+backend: llama-cpp
+context_size: 32768
+mmproj: mmproj-DuplexJev-27B-audio-F16.gguf
+parameters:
+  model: DuplexJev-27B-Q4_K_M.gguf
+options:
+  - parallel:2
+  - n_ctx_checkpoints:64
+  - sophon_talker:Sophon-TTS-Flash-BF16.gguf
+  - sophon_talker_mmproj:mmproj-Sophon-TTS-Flash-F16.gguf
+known_usecases: [realtime_audio]
+pipeline:
+  any_to_any: true
+  vad: silero-vad-ggml
+```
+
+The two brain slots serve one conversation
+at a time. Choose `chelsie` (default) or `brand` for English, or
+`chelsie_zh` or `brand_zh` for Chinese. This configuration uses built-in
+voices only. A pending turn can contain up to 128 KiB of text and 120 seconds
+of audio. Each recording rounds up to the next 160 ms. If audio is malformed
+or too long, the backend rejects the turn. Submit a new input before you
+request another response.
+
+The `sophon` gallery entry omits `pipeline.vad` for manual turns.
+An API client sends `input_audio_buffer.commit` and then `response.create`.
+Both modes use LocalAI's turn boundaries and skip Sophon's separate turn judge. Use `response.cancel` to
+interrupt speech. The backend continues to receive audio while replying.
+The model can prepare the next clause while the current clause plays.
+The transcript includes each clause after the talker finishes it.
+
+For client tools, send the function definitions in `session.update`.
+Use `tool_choice: auto` to let the model choose a function or `none` to disable calls.
+Sophon requests one function at a time. Return a `function_call_output`
+item with the matching call ID and send `response.create` to resume.
 
 ### Chained pipeline on LFM3
 

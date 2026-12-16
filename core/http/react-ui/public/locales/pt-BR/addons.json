@@ -1,4 +1,38 @@
 {
+  "publisher": {
+    "refusals": {
+      "publisher_unavailable": "A verificação do publicador está indisponível.",
+      "publisher_repository_scope": "O repositório não está na lista deste publicador.",
+      "publisher_source_pin": "A assinatura não atende à política de signatários da origem.",
+      "publisher_missing_transparency": "Faltam provas de transparência.",
+      "publisher_repository_binding": "A assinatura não comprova um repositório OCI para este arquivo.",
+      "publisher_unrecognized": "Publicador não reconhecido.",
+      "publisher_signer_mismatch": "A assinatura não corresponde ao emissor ou à identidade do publicador.",
+      "publisher_digest_mismatch": "O objeto assinado não corresponde ao repositório e ao resumo do arquivo.",
+      "publisher_invalid_evidence": "Assinatura ou prova de verificação inválida."
+    },
+    "title": "Publicadores confiáveis",
+    "open": "Adicionar publicador confiável",
+    "label": "Nome de exibição",
+    "root": "Arquivo público de raiz de confiança do Sigstore",
+    "fingerprint": "Impressão digital SHA-256",
+    "issuer": "Emissor OIDC exato",
+    "identity": "Identidade exata do signatário do certificado",
+    "repositories": "Repositórios OCI exatos (um por linha)",
+    "independent": "Obtenha a impressão digital do publicador por um canal autenticado independente, não junto ao arquivo.",
+    "expected": "Impressão digital esperada",
+    "mismatch": "A impressão digital não corresponde. Verifique com o publicador.",
+    "review": "Revisar publicador",
+    "add": "Adicionar publicador",
+    "success": "Publicador adicionado para estes repositórios.",
+    "remove": "Remover publicador",
+    "withdraw": "A confiança futura nesses repositórios será retirada. Os complementos instalados serão mantidos.",
+    "previewFailed": "Não foi possível revisar o publicador. Confira o arquivo raiz e os repositórios.",
+    "saveFailed": "Não foi possível salvar o publicador.",
+    "listFailed": "Não foi possível carregar os publicadores confiáveis.",
+    "removeFailed": "Não foi possível remover o publicador.",
+    "stale": "A política de publicadores mudou. Revise novamente."
+  },
   "actions": {
     "blocked": "Uma ação anterior neste complemento ainda não foi confirmada. Verifique o estado dela ou descarte-a primeiro.",
     "checkStatus": "Verificar estado",
@@ -107,7 +141,8 @@
       "chat": "Apps de chat",
       "tools": "Ferramentas",
       "models": "Modelos"
-    }
+    },
+    "adds": "O que ele adiciona"
   },
   "catalog": {
     "allLibraries": "Todas as bibliotecas",
@@ -158,7 +193,10 @@
     "unavailable": "Os complementos não estão disponíveis agora. Tente de novo em instantes.",
     "unknownOutcome": "Não foi possível confirmar o resultado. Verifique o estado antes de tentar de novo.",
     "busy": "O servidor de complementos está ocupado e não respondeu a tempo. Tente de novo em instantes.",
-    "needsNewerHost": "Este add-on precisa de um LocalAI mais novo. Atualize o LocalAI e tente de novo. Nada foi instalado."
+    "needsNewerHost": "Este add-on precisa de um LocalAI mais novo. Atualize o LocalAI e tente de novo. Nada foi instalado.",
+    "requiredByDeployment": "Este servidor exige este complemento. Nada foi alterado.",
+    "identityChanged": "Este arquivo vem de outra biblioteca, canal ou signatário que o complemento instalado ou com dados neste servidor. Desinstale-o e apague os dados dele primeiro.",
+    "incompatibleData": "Esta versão não consegue ler os dados que o complemento tem neste servidor."
   },
   "installed": {
     "disabled": "Desativado",
@@ -179,7 +217,7 @@
       "name": "Informe um nome de até 256 caracteres.",
       "reference": "Isto não parece um nome de referência. Use o nome de uma credencial configurada, não o segredo.",
       "required": "Obrigatório quando uma assinatura é exigida.",
-      "url": "Informe um endereço http ou https.",
+      "url": "Informe um endereço http, https ou oci://.",
       "urlCredentials": "O endereço não deve conter nome de usuário nem senha.",
       "urlQuery": "O endereço não deve conter string de consulta nem fragmento.",
       "either": "Use the exact identity or the pattern, not both.",
@@ -205,7 +243,7 @@
     "hints": {
       "id": "Letras minúsculas, dígitos e hifens. Não pode mudar depois.",
       "reference": "O nome de uma credencial que um administrador configurou neste servidor. Nunca cole um token ou senha aqui.",
-      "url": "Um endereço https sem credenciais nem string de consulta.",
+      "url": "Um endereço https ou oci:// sem credenciais nem string de consulta.",
       "identityRegex": "An anchored pattern, from ^ to $, used instead of the exact identity. Backend libraries use it so builds from master and from tags both verify.",
       "sourceRepository": "The https address of the repository the signature must be made for, such as https://github.com/owner/repo. LocalAI compares it exactly with the signing certificate.",
       "format": "A library index uses the shared library entry shape. A gallery index is a model or backend gallery, as the gallery flags name it.",
@@ -299,7 +337,18 @@
   "page": {
     "back": "Voltar aos complementos",
     "body": "Esta versão ainda não consegue abrir páginas de complementos. O complemento continua em execução.",
-    "title": "Esta página ainda não está disponível"
+    "title": "Esta página ainda não está disponível",
+    "about": "Sobre",
+    "adminOnly": "Somente administradores veem esta aba.",
+    "crumbs": "Trilha de navegação",
+    "removed": "O complemento foi removido.",
+    "tab": {
+      "overview": "Visão geral",
+      "setup": "Sua configuração",
+      "permissions": "O que ele pode fazer",
+      "settings": "Configurações",
+      "updates": "Atualizações e dados"
+    }
   },
   "shell": {
     "loading": "Carregando {{title}}",
@@ -379,7 +428,7 @@
     "updateTo": "Atualização {{version}}",
     "needsSetup": "Precisa de configuração"
   },
-  "supporting": "Software que você instala para dar ao LocalAI novas páginas e ferramentas de chat. Cada um roda separado e só pede o que declara.",
+  "supporting": "Software que dá ao LocalAI novas páginas e ferramentas de chat.",
   "tabs": {
     "apps": "Instalados",
     "browse": "Encontrar complementos",
@@ -397,6 +446,7 @@
     "issuer": "Emissor da assinatura",
     "library": "Biblioteca",
     "mode": {
+      "publisher": "Assinatura e resumo verificados com o publicador confiável deste repositório",
       "digest": "Digest verificado",
       "signed": "Assinado e digest verificado"
     },
@@ -423,6 +473,16 @@
     "unknown": "O resultado ainda não é conhecido. Pode ter sido aplicado. Verifique o estado antes de pedir de novo.",
     "refresh": "Verificar estado"
   },
+  "artifactViewer": {
+    "private": "Privado para você",
+    "play": "Reproduzir",
+    "progress": "Carregando, {{percent}}%",
+    "truncated": "Apenas o primeiro MiB é mostrado.",
+    "broken": "Este arquivo não pode ser mostrado aqui.",
+    "left": "Esta página tentou abrir outra página, por isso foi fechada.",
+    "frameTitle": "Prévia de {{name}}",
+    "retry": "Tentar novamente"
+  },
   "artifact": {
     "title": "Arquivo pronto",
     "loading": "Carregando o arquivo",
@@ -436,6 +496,8 @@
     "failed": "Não foi possível concluir o arquivo. Nada pode ser baixado. Exporte novamente.",
     "expired": "Este arquivo expirou e foi removido. Os dados de origem não mudaram. Exporte novamente.",
     "download": "Baixar",
+    "sealed": "Este arquivo não pode ser baixado nem pré-visualizado.",
+    "openPreview": "Abrir prévia",
     "states": {
       "loading": "Carregando",
       "withdrawn": "Indisponível",
@@ -449,6 +511,83 @@
     },
     "downloadDenied": "Este arquivo não pode mais ser baixado. Seu acesso à origem mudou ou o arquivo expirou.",
     "downloadFailed": "O download não foi concluído. Tente novamente."
+  },
+  "portable": {
+    "title": "Backups portáteis",
+    "entry": "Fazer backup / restaurar todos os complementos",
+    "manyTitle": "Fazer backup ou restaurar todos os complementos",
+    "manyDesc": "Mova complementos e seus dados para outra instância em um único arquivo criptografado. Escolha quais complementos incluir.",
+    "oneDesc": "Mova os dados de {{name}} para outra instância em um único arquivo criptografado. Aqui só este complemento é exportado ou restaurado.",
+    "export": "Exportar arquivo",
+    "import": "Importar arquivo",
+    "scope": "Exporta arquivos persistentes, configurações e registros relacionados. Os complementos escolhidos pausam por pouco tempo enquanto o arquivo é criado.",
+    "stepAddon": "Complemento",
+    "stepAddons": "Escolher complementos",
+    "stepPassphrase": "Proteja com uma frase secreta",
+    "stepUnlock": "Desbloqueie com a frase secreta",
+    "stepFile": "Arquivo",
+    "stepReview": "Revisar antes de restaurar",
+    "loading": "Lendo os complementos instalados...",
+    "loadFailed": "Não foi possível ler os complementos.",
+    "retry": "Tentar de novo",
+    "none": "Nenhum complemento instalado.",
+    "selectAll": "Selecionar tudo",
+    "selected": "{{count}} de {{total}} selecionados",
+    "maxAddons": "Um arquivo guarda no máximo {{max}} complementos. Selecione menos e exporte o resto de novo.",
+    "requires": "Requer",
+    "omitted": "Excluído",
+    "depsMissing": "Requer {{ids}}, que não está selecionado. Instale no destino ou selecione também.",
+    "depsHintOne": "As dependências não estão neste arquivo. Confirme que o destino as tem.",
+    "password": "Frase secreta",
+    "passwordHint": "Use 12 caracteres ou mais. Guarde separada do arquivo: não dá para recuperá-la.",
+    "passwordOpenHint": "A frase com que o arquivo foi exportado.",
+    "show": "Mostrar",
+    "hide": "Ocultar",
+    "strength": {
+      "short": "{{count}} de 12 caracteres",
+      "ok": "Longa o bastante",
+      "good": "Boa",
+      "strong": "Forte"
+    },
+    "download": "Baixar arquivo",
+    "exporting": "Criando o arquivo. Os complementos escolhidos pausam por pouco tempo.",
+    "exported": "Arquivo baixado.",
+    "keepApart": "Guarde a frase separada do arquivo. Quem tiver os dois pode ler as credenciais dentro dele.",
+    "file": "Arquivo",
+    "limit": "O tamanho máximo é 64 MiB.",
+    "dropTitle": "Solte o arquivo aqui ou escolha um",
+    "dropChange": "escolher outro arquivo",
+    "preview": "Pré-visualizar restauração",
+    "previewing": "Lendo o arquivo...",
+    "contents": "Complementos neste arquivo",
+    "scopeTitle": "Este arquivo não pode ser restaurado aqui",
+    "scopeOther": "Ele também guarda {{others}}. O proprietário restaura todos os complementos de um arquivo, então esta página os substituiria também. Use Fazer backup / restaurar todos os complementos na página de complementos.",
+    "scopeAbsent": "Ele não guarda este complemento. Guarda {{others}}.",
+    "mapTitle": "Mapear contas e agentes",
+    "mapHint": "Indique um destino para cada ID de origem, mesmo que os IDs coincidam. Em uma instalação sem contas, use local-owner.",
+    "userKind": "Conta",
+    "agentKind": "Agente",
+    "destination": "ID de destino",
+    "users": "ID de usuário de destino para",
+    "agents": "ID de agente de destino para",
+    "agentImport": "Importar agente",
+    "agentImportHint": "Importe primeiro um agente que falte e depois pré-visualize de novo.",
+    "pausedAfter": "Estes conectores continuam pausados após a restauração até você fazer a transferência:",
+    "conflictTitle": "Os dados existentes serão substituídos",
+    "conflictBody": "Estes complementos já têm dados nesta instância. Os dados anteriores ficam nas pastas de recuperação deles.",
+    "replace": "Substituir dados existentes",
+    "restore": "Restaurar arquivo",
+    "restoring": "Restaurando. Não feche esta página.",
+    "restored": "Restauração concluída.",
+    "resumed": "Conectores retomados.",
+    "handoffTitle": "Os conectores estão pausados",
+    "handoffIntro": "Um conector restaurado continua pausado para que duas instâncias nunca respondam ao mesmo chat.",
+    "handoff1": "Revise cada complemento restaurado e mantenha o pacote do conector em execução.",
+    "handoff2": "Pare os listeners na instância de origem.",
+    "handoff3": "Confirme abaixo para retomar os conectores aqui.",
+    "paused": "Conectores pausados",
+    "stopped": "Parei os listeners de origem",
+    "resume": "Retomar conectores"
   },
   "recovery": {
     "title": "Recuperação de dados",
@@ -556,7 +695,8 @@
       "auth": "Entre novamente.",
       "denied": "Somente administradores podem fazer isto, na própria sessão do navegador.",
       "network": "Não foi possível alcançar o serviço de complementos.",
-      "unavailable": "O serviço de complementos não está disponível."
+      "unavailable": "O serviço de complementos não está disponível.",
+      "required_by_deployment": "Este servidor exige este complemento, por isso os dados dele só podem ser apagados quando precisam de recuperação."
     }
   },
   "updates": {
@@ -681,7 +821,10 @@
     "checkAgain": "Verificar agora",
     "open": "Abrir Atualizações",
     "cancelledNote": "A atualização de {{name}} foi cancelada. A versão {{version}} continua em execução.",
-    "cancelling": "Cancelando…"
+    "cancelling": "Cancelando…",
+    "openCount_one": "Abrir Atualizações, {{count}} disponível",
+    "openCount_other": "Abrir Atualizações, {{count}} disponíveis",
+    "checkNowShort": "Verificar agora"
   },
   "install": {
     "stepsLabel": "Install steps",
@@ -734,7 +877,6 @@
     "version": "Version",
     "id": "Identifier",
     "sourceUnknown": "Not known",
-    "moreDetails": "Health, trust and updates",
     "updateTitle": "Atualizar para {{version}}"
   },
   "flow": {
@@ -788,7 +930,13 @@
     "title_one": "{{count}} complemento precisa de configuração",
     "title_other": "{{count}} complementos precisam de configuração",
     "connectionBody_one": "tem {{count}} conexão que ainda não consegue responder. {{reason}}",
-    "connectionBody_other": "tem {{count}} conexões que ainda não conseguem responder. {{reason}}"
+    "connectionBody_other": "tem {{count}} conexões que ainda não conseguem responder. {{reason}}",
+    "count_one": "{{count}} precisa da sua atenção",
+    "count_other": "{{count}} precisam da sua atenção",
+    "reviewAll": "Revisar tudo",
+    "hide": "Ocultar lista",
+    "sumFailed": "{{name}} não iniciou",
+    "sumSetup": "{{name}} precisa de configuração"
   },
   "meta": {
     "builtin": "Integrado",
@@ -809,8 +957,6 @@
     "saveFailed": "Não foi possível salvar a escolha."
   },
   "settingsTab": {
-    "overview": "Visão geral",
-    "settings": "Configurações",
     "tabsLabel": "Detalhes de {{name}}",
     "off": "Ative {{name}} para mudar as configurações dele.",
     "pageLink": "Configurações",
@@ -820,7 +966,11 @@
     }
   },
   "hostAccess": {
-    "addonsTitle": "Add-ons",
+    "credentialHosts": {
+      "body": "Este complemento pede para definir o usuário e a senha destes registros:",
+      "title": "Senhas de registros"
+    },
+    "addonsTitle": "Permitido",
     "approve": {
       "action": "Aprovar e atualizar",
       "body": "A versão {{current}} de {{name}} continua rodando. Se você aprovar, a nova versão pode executar estas ações. As novas estão marcadas.",
@@ -864,12 +1014,22 @@
       "turnOff": "Desligar",
       "turnOn": "Ligar",
       "typeLabel": "Para confirmar, digite: {{phrase}}",
-      "withOptional": "As operações opcionais estão incluídas."
+      "withOptional": "As operações opcionais estão incluídas.",
+      "stateOn": "Ligado",
+      "stateOff": "Desligado",
+      "revokeConfirmTitle": "Revogar todas as concessões gerais?",
+      "revokeConfirmBody": "{{names}} perdem o acesso dado pelo interruptor geral. As concessões que você fez e as do deployment permanecem. Um add-on que perde um acesso de que precisa é parado."
     },
     "requiredNotAllowed": "Falta a permissão necessária para estas operações: {{ops}}.",
     "existingGrants": "Esta instalação usa apenas as permissões existentes. Nenhum novo acesso ao host será concedido.",
     "cannotInstallBlocked": "Este add-on precisa de {{ops}}, que a política do administrador bloqueia. Ele não pode ser instalado.",
     "cannotInstallUnsupported": "Este add-on precisa de {{ops}}, que este LocalAI não suporta. Ele não pode ser instalado.",
+    "cannotInstallUnavailable": "Este complemento precisa de {{ops}}, que não está disponível nesta implantação. Ele não pode ser instalado.",
+    "unavailable": {
+      "intro": "Estas operações não podem ser executadas aqui. Elas não são oferecidas para aprovação e nada é concedido para elas.",
+      "required": "Obrigatória",
+      "title": "Não disponível nesta implantação"
+    },
     "chip": "Aguardando aprovação",
     "confirm": {
       "revokeBody": "{{name}} perde tudo o que você ou a chave geral permitiu. As permissões da implantação ficam. Se perder um acesso de que precisa, ele para.",
@@ -887,26 +1047,29 @@
       "confirmAction": "Adicionar regra",
       "confirmBody": "Vale para: {{target}}. Tem efeito na hora. As chamadas em andamento terminam.",
       "confirmTitle": "Nunca permitir {{entry}}?",
-      "entry": "Operação, família ou *",
+      "entry": "O que bloquear",
       "everything": "Tudo",
       "fromFile": "Definida na implantação",
-      "hint": "Uma família termina com ponto, por exemplo egress. Um nome exato é como egress.check. Um asterisco bloqueia tudo.",
+      "hint": "Escreva o nome de uma operação (egress.check), um grupo inteiro com ponto no final (egress.) ou * para bloquear tudo.",
       "intro": "Operações que nenhum add-on pode usar, não importa o que mais as permita. Uma regra aqui sempre vence.",
-      "invalid": "Escreva uma operação como egress.check, uma família como egress. ou *.",
+      "invalid": "Escreva uma operação como egress.check, um grupo como egress. ou *.",
       "none": "Ainda sem regras.",
       "remove": "Remover",
       "removeNamed": "Remover a regra {{entry}} para {{target}}",
       "removed": "Regra removida.",
       "target": "Vale para",
       "title": "Nunca permitir",
-      "willStop": "vai parar, precisa disto"
+      "willStop": "vai parar, precisa disto",
+      "addTitle": "Adicionar uma regra"
     },
-    "emptyBody": "Os add-ons que pedem acesso ao host aparecem aqui depois de instalados.",
+    "emptyBody": "Esta aba mostra o que cada add-on pode fazer neste servidor. Quando você instala um add-on que pede acesso ao host, ele aparece aqui com um interruptor para cada ação. Atualizações que pedem mais esperam aqui a sua decisão.",
     "emptyTitle": "Nenhum add-on instalado",
     "errors": {
       "approval_required": "Este add-on precisa de acesso ao host. Aprove na janela de instalação do navegador.",
+      "unsigned_not_acknowledged": "Nada foi instalado. Revise o complemento novamente e confirme que confia nele.",
       "approval_stale": "O pacote mudou desde que você o viu. Revise a nova lista e aprove de novo.",
       "blocked_by_policy": "A política do administrador bloqueia uma operação de que este add-on precisa. Nada foi alterado.",
+      "operation_unavailable": "Uma operação de que este complemento precisa não está disponível nesta implantação. Nada foi alterado.",
       "locked_by_deployment": "O acesso ao host está bloqueado. Você não pode alterá-lo aqui.",
       "install_locked_deployment": "Instalação não enfileirada. O administrador do servidor desativou as alterações de permissões do host no navegador.",
       "install_locked_no_auth": "Instalação não enfileirada. O login de usuários está desativado, então este servidor não permite alterar permissões do host no navegador.",
@@ -914,11 +1077,26 @@
       "revision_conflict": "O acesso ao host mudou em outro lugar. A página foi lida de novo. Confira e tente de novo."
     },
     "family": {
+      "credentials": "Credenciais de registros",
       "connector": "Conectores",
       "egress": "Verificações de rede",
       "finetune": "Ajuste fino",
       "quantize": "Quantização",
-      "workspace": "Arquivos do espaço de trabalho"
+      "workspace": "Arquivos do espaço de trabalho",
+      "agent": "Seus agentes",
+      "backends": "Backends",
+      "branding": "Aparência do servidor",
+      "client": "Clientes pareados",
+      "conversation": "Suas conversas",
+      "delegation": "Suas escolhas",
+      "events": "Eventos",
+      "inbox": "Notificações",
+      "model": "Seu modelo",
+      "models": "Modelos",
+      "settings": "Configurações",
+      "setup": "Página de configuração",
+      "system": "Esta máquina",
+      "tool": "Suas ferramentas"
     },
     "fileEntry": "Definido no arquivo de política ou nas opções da implantação.",
     "identityMismatch": "Estas permissões foram dadas a outro pacote com o mesmo nome. Não têm efeito. Remova-as.",
@@ -973,7 +1151,15 @@
       "queuedBody": "Ela está na fila e roda em segundo plano.",
       "cancellingTitle": "Cancelando a atualização de {{name}}",
       "failedTitle": "A atualização de {{name}} para {{version}} falhou",
-      "reviewAgain": "Revisar de novo"
+      "reviewAgain": "Revisar de novo",
+      "adds": "Novo acesso que ele pede:"
+    },
+    "nothingAllowed": "Nada permitido ainda",
+    "allowedCount": "{{allowed}} de {{total}} permitidos",
+    "sections": {
+      "waiting": "Aguardando você",
+      "waitingHint": "Estas atualizações pedem mais acesso do que a versão que você usa. Nada muda até você aprovar.",
+      "allowedHint": "O que cada add-on pode fazer neste servidor. Desligue um interruptor para retirar esse acesso."
     }
   },
   "oauthClient": {
@@ -1029,7 +1215,7 @@
   "file": {
     "button": "Instalar de um arquivo",
     "checking": "Verificando o arquivo…",
-    "pick": "Escolher um arquivo zip de complemento",
+    "pick": "Escolha um zip de complemento ou um pacote assinado",
     "rejected": "O arquivo não foi aceito.",
     "gone": "O arquivo não está mais lá. Um arquivo fica por uma hora depois do envio. Envie de novo.",
     "installTitle": "Instalar {{name}} de um arquivo?",
@@ -1040,6 +1226,8 @@
     "upgraded": "{{name}} agora roda na versão {{version}}.",
     "unsignedTitle": "Arquivo local, sem assinatura",
     "unsignedNotice": "Ninguém assina este arquivo, então o LocalAI não sabe quem o criou. Instale só se confiar na origem.",
+    "unsignedControlAck": "Confio neste arquivo e quero dar a ele esse controle.",
+    "unsignedControlNotice": "Nada assina este arquivo, então o LocalAI não tem como saber quem o criou. Ele pede o controle desta instância, incluindo suas credenciais de download.",
     "unsignedShort": "Arquivo local, sem assinatura",
     "badge": "Arquivo local, sem assinatura",
     "sourceValue": "Arquivo local, sem assinatura",
@@ -1060,7 +1248,18 @@
     },
     "progress": "Instalando {{name}} a partir de um arquivo. Ele roda em segundo plano.",
     "failedTitle": "Falha ao instalar {{name}} a partir de um arquivo",
-    "failedHint": "O arquivo fica guardado por uma hora. Escolha Tentar de novo para usá-lo outra vez."
+    "failedHint": "O arquivo fica guardado por uma hora. Escolha Tentar de novo para usá-lo outra vez.",
+    "signed": {
+      "sourcesTitle": "Fontes de biblioteca solicitadas",
+      "sourcesApprove": "Registrar todas as fontes listadas com estas políticas de signatários",
+      "title": "Arquivo assinado",
+      "signer": "Signatário",
+      "issuer": "Identificado por",
+      "library": "Endereço da biblioteca",
+      "official": "A biblioteca oficial do LocalAI",
+      "newLibrary": "A assinatura foi verificada. Ela não cobre o endereço da biblioteca, que é o que o arquivo declara. Este servidor não tem a biblioteca {{library}}: uma instalação concluída a adiciona. A biblioteca então atende apenas os complementos que você instalar a partir dos arquivos dela, aqui as atualizações deles, que devem vir deste signatário. Para navegar nela, adicione-a você mesmo: remova-a das bibliotecas e adicione-a de novo.",
+      "knownLibrary": "A assinatura foi verificada. Este servidor já tem a biblioteca {{library}}, de onde vêm as próximas atualizações."
+    }
   },
   "notice": {
     "enableFailedTitle": "Não foi possível ativar {{name}}",
@@ -1132,7 +1331,8 @@
     "reviewBody": "O pacote pede mais acesso ao host do que você aprovou. Confira a lista de novo antes da instalação.",
     "refused": "{{name}} não entrou na fila. {{reason}}",
     "noAnswer": "O servidor não respondeu sobre este complemento.",
-    "notInLibrary": "Este complemento não está mais nas suas bibliotecas."
+    "notInLibrary": "Este complemento não está mais nas suas bibliotecas.",
+    "remove": "Tirar da fila"
   },
   "plugins": {
     "views": {
@@ -1282,7 +1482,8 @@
       "state": {
         "update": "Atualização disponível",
         "blocked": "Atualização bloqueada",
-        "needsReenable": "Desativado"
+        "needsReenable": "Desativado",
+        "needsSetup": "Precisa de configuração"
       },
       "reenableTitle": "Este plugin agora roda código no sandbox dos seus chats",
       "reenableBody": "Uma atualização adicionou código a ele, então ele fica desativado nos seus chats até você ativá-lo novamente.",
@@ -1295,7 +1496,10 @@
       "removed": "{{name}} removido.",
       "rollbackTitle": "Reverter {{name}}?",
       "rollbackBody": "A versão instalada antes desta volta. Os chats a usam a partir da próxima mensagem.",
-      "rolledBack": "{{name}} revertido."
+      "rolledBack": "{{name}} revertido.",
+      "setupTitle": "Este plugin precisa das suas configurações",
+      "setupBody": "Os conectores dele ficam desligados até você preenchê-las.",
+      "setup": "Configurar"
     },
     "details": {
       "loadFailed": "Não foi possível carregar este plugin."
@@ -1309,8 +1513,13 @@
       "unset": "Não definido",
       "save": "Salvar",
       "saved": "Salvo.",
-      "secretTitle": "Configurações secretas chegam em uma versão futura",
-      "secretBody": "O LocalAI ainda não consegue armazenar estas: {{names}}. As partes do plugin que precisam delas são ignoradas."
+      "needsSetup": "Este plugin precisa das suas configurações antes de se conectar.",
+      "secretKept": "Salvo. Deixe vazio para manter.",
+      "secretSet": "Salvo",
+      "secretClear": "Remover",
+      "reenter": "Digite novamente para enviá-lo aos endereços abaixo.",
+      "addresses": "Conecta-se a",
+      "sends": "Envia: {{names}}"
     },
     "update": {
       "title": "Atualizar {{name}}",
@@ -1395,12 +1604,640 @@
       "limit_reached": "O limite de marketplaces ou instalações foi atingido.",
       "fetch_failed": "O LocalAI não conseguiu ler o plugin ou o marketplace. O log do servidor mostra a causa.",
       "plugins_unavailable": "Plugins não estão disponíveis neste servidor.",
-      "rate_limited": "Muitas revisões de plugins agora. Aguarde um momento e tente de novo."
+      "rate_limited": "Muitas revisões de plugins agora. Aguarde um momento e tente de novo.",
+      "confirm_address": "O endereço mudou. Confira e salve novamente.",
+      "secret_again": "Digite o segredo novamente para o novo endereço."
     },
     "job": {
       "installed": "{{name}} está instalado.",
       "updated": "{{name}} está atualizado.",
       "unknown": "{{name}} ainda não está na lista. A mudança pode ainda estar em andamento ou ter falhado: suas notificações dizem como terminou."
+    }
+  },
+  "required": {
+    "note": "Este servidor exige este complemento, por isso ele não pode ser desativado nem removido.",
+    "noPurge": "Este servidor exige este complemento, por isso os dados dele só podem ser apagados quando precisam de recuperação.",
+    "restoreRestarts": "O complemento para durante a restauração e inicia novamente."
+  },
+  "setupPage": {
+    "bar": "Esta é a página de configuração deste servidor {{appName}}. Você pode sair e terminar depois.",
+    "skip": "Pular por enquanto"
+  },
+  "delegation": {
+    "remindersOnly": "Você escolheu aqui a caixa de entrada ou conexões apenas para lembretes. Agora este complemento também pede para enviar mensagens próprias: se você salvar, ele poderá usar o que você escolheu. Antes de salvar, remova o que não quiser.",
+    "remindInbox": "Lembrar você nas notificações do LocalAI",
+    "remindInboxNote": "Os lembretes aparecem nas suas notificações do LocalAI e no navegador, se você ativou as notificações nele.",
+    "intro": "Este complemento pede para agir por você quando você não o está usando. Escolha o que ele pode usar. Ele vê apenas os nomes, e você pode pará-lo a qualquer momento.",
+    "introAgent": "Este complemento pede para agir por você quando você não está usando. Escolha o que ele pode usar. Ele vê os nomes do que você escolhe e os nomes das ferramentas que você marca, com a origem de cada uma, e você pode pará-lo a qualquer momento.",
+    "namesHidden": "Ele ainda não vê os nomes das ferramentas marcadas. Salve para permitir.",
+    "connection": "Conexão pela qual ele pode lhe escrever",
+    "model": "Modelo que ele pode usar por você",
+    "none": "Nenhum",
+    "modelNote": "As chamadas dele contam no seu uso e na sua cota.",
+    "agent": "Agente que ele pode executar por você",
+    "agentNumbered": "Agente {{number}} que ele pode executar por você",
+    "agentToolsOf": "Agente cujas ferramentas ele pode usar",
+    "agentToolsOfNumbered": "Agente {{number}} cujas ferramentas ele pode usar",
+    "addAgent": "Adicionar outro agente",
+    "removeAgent": "Remover este agente",
+    "agentToolsNote": "Só as ferramentas que você marcar são executadas. As que apenas leem começam marcadas, exceto as que leem seus próprios dados e as de outros complementos; uma ferramenta que pode escrever, enviar ou gastar fica desligada até você marcá-la. Uma ferramenta que você adicionar ao agente depois fica desligada até você marcá-la aqui.",
+    "noTools": "Este agente não tem ferramentas.",
+    "agentGone": "O agente escolhido não existe mais, então as execuções são recusadas. Escolha outro ou nenhum.",
+    "agentUnavailable": "As ferramentas deste agente não podem ser lidas agora, por exemplo porque a pasta dele foi excluída. Sua escolha para ele é mantida. Corrija o agente ou remova-o aqui.",
+    "agentUnreadable": "As ferramentas deste agente não podem ser lidas agora, por exemplo porque a pasta dele foi excluída. Corrija o agente antes de escolhê-lo.",
+    "oneAgentOnly": "Esta versão do complemento pode usar apenas um agente, por isso as execuções dele são recusadas. Remova os outros e salve.",
+    "reconfirm": "Algo mudou desde a sua escolha: as ferramentas do agente ou o que ele pode fazer. As execuções mantêm só o que você confirmou. Revise as ferramentas e salve de novo.",
+    "toolsChanged": "Estas ferramentas mudaram e agora estão desligadas:",
+    "stale": "O agente mudou enquanto esta página estava aberta: as ferramentas dele ou o que ele pode fazer. Nada foi salvo. Revise as ferramentas e salve de novo.",
+    "agentNote": "Ele roda como você, com o modelo e as instruções do agente. As execuções contam no seu uso e na sua cota e aparecem no histórico do agente, onde você pode pará-las.",
+    "toolCalls": "Permitir que leia com as ferramentas marcadas",
+    "toolCallsNote": "Ele executa por conta própria as ferramentas marcadas que apenas leem, sem o agente nem um modelo, mesmo quando você não o está usando, e vê o que elas retornam. Uma ferramenta que pode escrever, enviar ou gastar nunca é executada assim.",
+    "conversations": "Permitir que este add-on escreva nas suas conversas",
+    "conversationsNote": "Somente em conversas em que você usou uma das ferramentas dele, neste app web ou em um chat direto da sua conexão. As mensagens levam o nome dele. Seu agente as lê como informação, não como instruções suas.",
+    "inbox": "Permitir que este add-on envie notificações para você",
+    "inboxNote": "Elas aparecem nas suas notificações do LocalAI, marcadas com o nome dele, e nos navegadores em que você ativou as notificações. Ele não pode ler suas notificações.",
+    "saved": "Salvo.",
+    "loadFailed": "Não foi possível carregar suas escolhas.",
+    "saveFailed": "Não foi possível salvar suas escolhas.",
+    "ownSession": "Abra esta página na sua própria sessão do navegador para mudar suas escolhas.",
+    "note": {
+      "off": "Esta conexão está desligada: as mensagens esperam até você ligá-la.",
+      "unavailable": "Esta conexão não pode receber mensagens.",
+      "noChat": "Esta conexão não tem um chat de notificações para o envio padrão."
+    }
+  },
+  "blocked": {
+    "label": "Compartilhado com você em complementos que você não pode usar",
+    "shared_one": "{{count}} item compartilhado com você por {{owner}}.",
+    "shared_other": "{{count}} itens compartilhados com você por {{owner}}.",
+    "someone": "outra pessoa",
+    "fix": "Você não tem acesso a este complemento; peça a um administrador."
+  },
+  "manual": {
+    "title": "Publicador não verificado",
+    "unknownAuthority": "A assinatura corresponde ao conteúdo do arquivo, mas não foi possível verificar o publicador nem a entrada do registro. Permitir apenas este arquivo?",
+    "question": "Não há nenhuma entrada verificada no registro de transparência. Permitir apenas este arquivo?",
+    "metadata": "ID e versão informados no arquivo",
+    "expires": "A revisão expira em",
+    "required": "obrigatório",
+    "optional": "opcional",
+    "hosts": "Hosts para os quais são solicitadas credenciais",
+    "approve": "Aprovar estas permissões",
+    "install": "Confirmar instalação",
+    "cancel": "Cancelar",
+    "allow": "Permitir este arquivo uma única vez",
+    "installed": "O arquivo já está instalado.",
+    "cancelled": "Revisão cancelada.",
+    "missing": "O resultado desta revisão não está mais disponível. Confira os complementos instalados antes de tomar qualquer medida.",
+    "unknown": "O resultado não foi confirmado. Consulte o estado da revisão; não reenvie a solicitação.",
+    "stale": "Esta revisão não é mais válida. Revise o arquivo novamente.",
+    "strict": "A política de implantação exige um publicador verificado.",
+    "refused": "Não foi possível verificar este arquivo."
+  },
+  "waiting": {
+    "title_one": "{{count}} alteração aguarda sua confirmação",
+    "title_other": "{{count}} alterações aguardam sua confirmação",
+    "supporting": "Um chat ou um agente propôs estas alterações. Nada foi alterado ainda: revise cada uma e confirme ou cancele.",
+    "connection": "com {{name}}",
+    "expires": "expira {{time}}"
+  },
+  "setup": {
+    "agents": "Agentes",
+    "agentsRead": "Ele pode usar as ferramentas que você marcar nesses agentes.",
+    "noAgentsTitle": "Você ainda não tem agentes",
+    "noAgentsBody": "{{name}} funciona por meio de um agente seu. Crie um e volte aqui.",
+    "newAgent": "Novo agente",
+    "openAgent": "Abrir o agente",
+    "changeAgent": "Trocar",
+    "tools": "Ferramentas",
+    "toolsNamed": "Ferramentas de {{name}}",
+    "reading": "Lendo as ferramentas de {{name}}…",
+    "loading": "Lendo sua configuração…",
+    "loadFailed": "Não foi possível ler sua configuração",
+    "hasAddon": "Tem o complemento",
+    "mayAct": "Pode agir sozinho",
+    "mayNotAct": "Não pode agir sozinho",
+    "toolCount_one": "{{ticked}} de {{count}} ferramenta",
+    "toolCount_other": "{{ticked}} de {{count}} ferramentas",
+    "showThem": "Mostrar",
+    "changedTools": "Alteradas em {{name}}: {{tools}}",
+    "chats": "Nas suas conversas",
+    "more": "Ele também pode",
+    "widens": "Amplia o que ele pode fazer",
+    "toolCalls": "Lê sozinho com suas ferramentas",
+    "on": "Ativada",
+    "off": "Desativado",
+    "start": "Configurar",
+    "undo": "Desfazer",
+    "undone": "Sua configuração anterior voltou.",
+    "undoGone": "Nada foi desfeito: sua configuração ou um agente mudou desde que você salvou. Verifique e altere aqui.",
+    "state": {
+      "ready": "Pronto",
+      "attention": "Precisa de você",
+      "unset": "Não configurado"
+    },
+    "notify": {
+      "open": "Abrir a conexão",
+      "loading": "Procurando seus chats...",
+      "none": "Nenhum chat é conhecido para esta conexão. Escreva uma vez para o bot ou abra a conexão para definir um.",
+      "loadFailed": "Não foi possível ler os chats desta conexão.",
+      "pick": "Chat para notificações",
+      "use": "Usar este chat",
+      "done": "Salvo. Os avisos vão para {{chat}}.",
+      "failed": "Não foi possível definir o chat.",
+      "source": {
+        "paired": "pareado",
+        "allowed": "permitido",
+        "seen": "escreveu ao bot",
+        "place": "um lugar onde ele pode postar"
+      },
+      "using": {
+        "paired": "Usando seu chat pareado {{chat}} para os avisos. Mude na conexão.",
+        "allowed": "Usando o chat {{chat}}, a única pessoa permitida que escreveu ao bot. Pareie ou defina na conexão para ter certeza."
+      },
+      "again": "Verificar de novo",
+      "choose": "Escolha um chat"
+    },
+    "connection": {
+      "title": "Conexões",
+      "add": "Escolher uma conexão",
+      "change": "Trocar conexão",
+      "which": "Por qual das suas conexões ele pode lhe escrever?",
+      "use": "Usar esta conexão",
+      "new": "Nova conexão",
+      "open": "Abrir conexões",
+      "noneTitle": "Você ainda não tem conexões",
+      "noneBody": "Uma conexão é uma conta de mensagens vinculada, para o complemento escrever para você por lá.",
+      "noneBodyReminders": "Uma conexão é uma conta de mensagens vinculada. O LocalAI pode enviar seus lembretes por lá.",
+      "notChosen": "Nenhuma escolhida: ele não pode lhe escrever.",
+      "notChosenReminders": "Nenhuma escolhida: o LocalAI não envia lembretes a nenhuma conexão.",
+      "gone": "Uma conexão que não existe mais",
+      "remove": "Remover {{name}}"
+    },
+    "bar": {
+      "label": "Alterações não salvas",
+      "unsaved_one": "{{count}} alteração não salva:",
+      "unsaved_other": "{{count}} alterações não salvas:",
+      "confirm": "Verifique a configuração e salve para confirmá-la.",
+      "discard": "Descartar",
+      "save": "Salvar"
+    },
+    "change": {
+      "agentAdded": "adicionar {{name}}",
+      "agentRemoved": "remover {{name}}",
+      "toolsMore_one": "mais {{count}} ferramenta para {{name}}",
+      "toolsMore_other": "mais {{count}} ferramentas para {{name}}",
+      "toolsFewer_one": "{{count}} ferramenta a menos para {{name}}",
+      "toolsFewer_other": "{{count}} ferramentas a menos para {{name}}",
+      "binding": "mensagens em {{name}}",
+      "noBinding": "nenhuma mensagem em {{name}}",
+      "model": "modelo {{name}}",
+      "noModel": "sem modelo",
+      "toolCallsOn": "leitura autônoma ativada",
+      "toolCallsOff": "leitura autônoma desativada",
+      "conversationsOn": "escrita nas conversas ativada",
+      "conversationsOff": "escrita nas conversas desativada",
+      "inboxOn": "notificações ativadas",
+      "inboxOff": "notificações desativadas",
+      "roleGiven": "{{name}} para {{role}}",
+      "roleTaken": "{{name}} não mais para {{role}}",
+      "purposes": "{{purposes}} em {{name}}"
+    },
+    "needs": {
+      "chip_one": "{{count}} precisa de você",
+      "chip_other": "{{count}} precisam de você",
+      "title_one": "{{count}} item precisa de você",
+      "title_other": "{{count}} itens precisam de você",
+      "reviewTools_one": "Revisar {{count}} ferramenta",
+      "reviewTools_other": "Revisar {{count}} ferramentas",
+      "toolsChanged": {
+        "title_one": "Uma ferramenta de {{name}} mudou e está desativada",
+        "title_other": "{{count}} ferramentas de {{name}} mudaram e estão desativadas",
+        "text": "{{tools}}. As execuções mantêm só o que você confirmou."
+      },
+      "reconfirm": {
+        "title": "Confirme {{name}} novamente",
+        "text": "O agente agora pode fazer mais do que quando você o escolheu. Verifique e salve."
+      },
+      "unreadable": {
+        "title": "Não é possível ler as ferramentas de {{name}}",
+        "text": "Sua escolha é mantida. Corrija o agente ou remova-o aqui."
+      },
+      "noGrant": {
+        "title": "{{name}} não pode usar ações de complementos sozinho",
+        "text": "A execução para na primeira ferramenta marcada que altera algo. Permita no agente ou desmarque essas ferramentas."
+      },
+      "agentGone": {
+        "title": "Um agente escolhido não existe mais",
+        "text": "As execuções são recusadas. Escolha outro ou nenhum e salve."
+      },
+      "oneAgent": {
+        "title": "Ele só pode usar um agente",
+        "text": "As execuções são recusadas até você remover os outros e salvar."
+      },
+      "bindingGone": {
+        "title": "A conexão escolhida não existe mais",
+        "text": "Ele não pode lhe escrever. Escolha outra conexão ou remova-a."
+      },
+      "bindingOff": {
+        "title": "{{name}} está desativada",
+        "text": "As mensagens do complemento esperam até você ativar a conexão."
+      },
+      "bindingUnavailable": {
+        "title": "{{name}} não pode receber mensagens",
+        "text": "Escolha uma conexão de mensagens."
+      },
+      "channelGone": {
+        "title": "Um canal de {{name}} está indisponível",
+        "text": "Remova o canal ou aprove-o novamente em Mensagens."
+      },
+      "bindingNoChat": {
+        "title": "{{name}} não tem um chat para notificações",
+        "text": "Defina um chat de notificações para o envio padrão."
+      },
+      "roleEmpty": {
+        "title": "Nenhum agente para {{role}}",
+        "text": "O complemento diz que precisa de um. Escolha um agente para esta função."
+      },
+      "bindingRetired": {
+        "title": "{{name}} não recebe mais nada",
+        "text": "O complemento não envia mais aquilo para o qual você a escolheu. Edite a conexão e escolha de novo, ou remova-a."
+      }
+    },
+    "agentFor": "Agente para {{role}}",
+    "noRole": "Sem função",
+    "giveRole": "Usar também para {{role}}",
+    "takeRole": "Parar de usar para {{role}}",
+    "alsoRole": "Também {{role}}",
+    "saveFirst": "Primeiro salve ou descarte suas alterações.",
+    "rolesNote": "As funções e suas descrições vêm do complemento.",
+    "others": "Outros agentes que o complemento pode usar",
+    "othersNote": "O complemento pode escolhê-los para coisas específicas. Eles não assumem nenhuma função padrão.",
+    "addOther": "Adicionar um agente",
+    "roleNeeded": "Necessário",
+    "roleOptional": "Opcional",
+    "chooseFor": "Escolha um agente para {{role}}",
+    "chooseAgent": "Escolher um agente",
+    "changedElsewhere": "Sua configuração mudou em outro lugar enquanto esta página estava aberta. Nada foi salvo. Confira e salve de novo.",
+    "runsLimit": {
+      "set": "<b>Execuções ao mesmo tempo:</b> {{count}}, definido no agente.",
+      "none": "<b>Execuções ao mesmo tempo:</b> sem limite extra. O servidor permite {{count}}.",
+      "change": "Alterar no agente",
+      "add": "Definir um limite no agente"
+    }
+  },
+  "rail": {
+    "title": "O que ele pode fazer por você",
+    "nothing": "Nada ainda. Ele não usa nada seu até você salvar uma configuração.",
+    "runs_one": "Executa seu agente",
+    "runs_other": "Executa seus agentes",
+    "readsFrom_one": "Usa as ferramentas do seu agente",
+    "readsFrom_other": "Usa as ferramentas dos seus agentes",
+    "tools": "Usa as ferramentas que você marcou",
+    "toolsFor_one": "{{count}} em {{name}}",
+    "toolsFor_other": "{{count}} em {{name}}",
+    "writes_one": "{{count}} altera coisas: {{names}}",
+    "writes_other": "{{count}} alteram coisas: {{names}}",
+    "messages": "Escreve para você",
+    "reminders": "O LocalAI envia lembretes para você",
+    "model": "Executa um modelo para você",
+    "toolCalls": "Sem modelo, mesmo quando você está ausente",
+    "conversations": "Escreve nas suas conversas",
+    "conversationsNote": "Só onde você usou uma ferramenta dele",
+    "inbox": "Envia notificações para você",
+    "inboxReminders": "O LocalAI envia lembretes às suas notificações",
+    "inboxNote": "Nas suas notificações do LocalAI",
+    "sees": "Ele vê os nomes do que você escolhe.",
+    "seesTools": "Ele vê os nomes do que você escolhe e das ferramentas que marca.",
+    "stop": "Parar tudo",
+    "route": "{{purposes}} em {{name}}",
+    "remindersOnly": "Escolhido apenas para lembretes. Salve sua configuração novamente para que o complemento possa usar."
+  },
+  "picker": {
+    "title": "Ferramentas de {{name}}",
+    "back": "Voltar à sua configuração",
+    "notChosen": "Este agente não está na sua configuração.",
+    "search": "Buscar ferramentas",
+    "filterLabel": "Filtrar pelo que a ferramenta faz",
+    "filter": {
+      "all": "Todas",
+      "read": "Só leem",
+      "write": "Alteram"
+    },
+    "ticked": "Marcadas: {{ticked}} de {{total}}",
+    "split": "· {{read}} só leem, {{write}} alteram",
+    "tickReads": "Marcar tudo que só lê",
+    "untickAll": "Desmarcar tudo",
+    "copy": "Copiar marcações de {{name}}",
+    "from": "De {{name}}",
+    "kind": {
+      "mine": "este complemento",
+      "addon": "complemento",
+      "mcp": "servidor MCP",
+      "builtin": "Integradas ao LocalAI",
+      "other": "Outras ferramentas"
+    },
+    "fold": "Ocultar as ferramentas de {{name}}",
+    "unfold": "Mostrar as ferramentas de {{name}}",
+    "tickGroup": "Marcar todas as ferramentas exibidas de {{name}}",
+    "groupCount": "{{ticked}} de {{count}}",
+    "tickGroupReads_one": "Marcar a {{count}} que só lê",
+    "tickGroupReads_other": "Marcar as {{count}} que só leem",
+    "reads": "Só lê",
+    "writes": "Altera",
+    "changed": "Alterada",
+    "noMatch": "Nenhuma ferramenta corresponde a “{{query}}”",
+    "noneInFilter": "Nenhuma ferramenta desse tipo",
+    "noMatchBody": "Só as ferramentas do agente são listadas. Adicione uma ao agente para vê-la aqui.",
+    "private": "Ela lê seus próprios arquivos, documentos ou coleções, por isso começa desligada. Se você marcá-la, uma execução do agente pode usá-la. Um complemento nunca a executa por conta própria.",
+    "readsYours": "Lê seus próprios dados"
+  },
+  "permissions": {
+    "plain": "O que está desativado aqui, o complemento não pode fazer.",
+    "you": "Para você",
+    "youNote": "O que você permite que ele faça em seu nome.",
+    "change": "Alterar sua configuração",
+    "allowed": "Permitido",
+    "remindersOnly": "Apenas lembretes",
+    "runAgents": "Executar seus agentes",
+    "useAgents": "Usar as ferramentas dos seus agentes",
+    "message": "Escrever para você",
+    "reminders": "O LocalAI envia lembretes para você",
+    "server": "Neste servidor",
+    "serverNote": "Para administradores. Um interruptor aqui vale na hora, para todos."
+  },
+  "prompt": {
+    "installed": "{{name}} está instalado",
+    "on": "{{name}} está instalado e ativado",
+    "agent": "Ele funciona por meio de um agente seu e não usa nada seu até você permitir. Configure agora ou depois, na página dele.",
+    "other": "Ele não usa nada seu até você permitir. Configure agora ou depois, na página dele.",
+    "later": "Depois"
+  },
+  "ownerPolicy": {
+    "reload": "Recarregar e manter minhas edições",
+    "retry": "Tentar a mesma alteração de novo",
+    "apply": "Aplicar",
+    "unavailable": "Essas configurações não podem ser lidas nem salvas agora.",
+    "uncertain": "Não se sabe se a alteração foi salva.",
+    "conflict": "Alguém alterou essas configurações. Recarregue, confira suas edições e aplique.",
+    "reconcile": "Recarregue antes de salvar."
+  },
+  "connections": {
+    "delivery": "Envio por {{name}}",
+    "useDefault": "Usar por padrão",
+    "defaultHelp": "Quando o complemento usar suas configurações padrão, todos os tipos de mensagem selecionados irão para o chat de notificações.",
+    "defaultChat": "Chat de notificações · {{chat}}",
+    "noDefault": "O envio padrão requer um chat de notificações. Você ainda pode autorizar canais individuais.",
+    "explicitOnly": "Somente quando selecionada",
+    "channels": "Canais que o complemento pode usar",
+    "channelsHelp": "Permita que o complemento envie os tipos de mensagem selecionados a estes canais sem alterar o chat de notificações.",
+    "noChannels": "Aprove canais em Mensagens para que apareçam aqui.",
+    "stale": "{{channel}} (indisponível)",
+    "missing": "Nenhuma conexão padrão pode receber {{purposes}}. As notificações do LocalAI estão desativadas.",
+    "noteReminders": "Os lembretes vão para as conexões que você escolher aqui.",
+    "everything": "Tudo",
+    "note": "Escolha uma ou mais das suas conexões e para que serve cada uma. Ele não pode ler seus chats lá.",
+    "noteOne": "Ele pode lhe escrever por uma das suas conexões. Ele não pode ler seus chats lá.",
+    "add": "Adicionar uma conexão",
+    "addIt": "Adicionar conexão",
+    "use": "Usar esta conexão",
+    "edit": "Editar",
+    "editTitle": "Editar conexão",
+    "editNamed": "Editar {{name}}",
+    "buttons": "{{kind}} · pode mostrar botões Aprovar e Negar",
+    "whatFor": "Para que ela serve?",
+    "fromAddon": "Os nomes e descrições acima vêm do complemento.",
+    "inbox": "Recorrer às notificações do LocalAI",
+    "inboxNote": "Uma mensagem que nenhuma conexão possa receber vai para suas notificações do LocalAI.",
+    "nothing": "Nada: escolha de novo"
+  },
+  "panel": {
+    "open": "Configurar com um agente",
+    "title": "Configurar {{name}} com um agente",
+    "titlePlain": "Configurar {{name}}",
+    "partialTitle": "Configuração não concluída",
+    "undoneTitle": "Desfazer",
+    "allSet": "Tudo pronto",
+    "drawnBy": "Desenhado pelo LocalAI. Nada muda até você pressionar o botão na última etapa.",
+    "stepsLabel": "Etapas",
+    "stepOf": "Etapa {{number}} de {{count}}: {{name}}",
+    "step": {
+      "agent": "Agente",
+      "changes": "Alterações",
+      "tools": "Ferramentas",
+      "reach": "Como falar com você",
+      "review": "Revisão"
+    },
+    "next": {
+      "changes": "Próximo: alterações",
+      "tools": "Próximo: ferramentas",
+      "reach": "Próximo: como falar com você",
+      "review": "Próximo: revisão"
+    },
+    "back": "Voltar",
+    "apply_one": "Aplicar {{count}} alteração",
+    "apply_other": "Aplicar {{count}} alterações",
+    "confirm": "Confirmar esta configuração",
+    "nothing": "Nada para alterar",
+    "close": "Voltar para {{name}}",
+    "reviewAgain": "Revisar de novo",
+    "undoAgent": "Desfazer as alterações do agente",
+    "undoAll_one": "Desfazer {{count}} alteração",
+    "undoAll_other": "Desfazer todas as {{count}} alterações",
+    "changesTicked_one": "{{count}} alteração marcada",
+    "changesTicked_other": "{{count}} alterações marcadas",
+    "role": "Função",
+    "roleNeeded": "{{role}} (necessária)",
+    "roleOptional": "{{role}} (opcional)",
+    "which": "Com qual agente ele deve trabalhar?",
+    "noAgents": "Você ainda não tem agentes.",
+    "sharedBy": "Compartilhado com você por {{owner}}. Você não pode alterá-lo, por isso ele não pode trabalhar para um complemento.",
+    "shared": "Compartilhado com você. Você não pode alterá-lo, por isso ele não pode trabalhar para um complemento.",
+    "lacksAddon": "Não tem o complemento",
+    "hasSkill": "Tem as habilidades dele",
+    "lacksSkill": "Não tem as habilidades dele",
+    "usedChats_one": "Usado em {{count}} chat",
+    "usedChats_other": "Usado em {{count}} chats",
+    "usedChatsMore_one": "Usado em mais de {{count}} chat",
+    "usedChatsMore_other": "Usado em mais de {{count}} chats",
+    "usedAutomations_one": "{{count}} automação",
+    "usedAutomations_other": "{{count}} automações",
+    "unused": "Ainda não usado",
+    "newName": "Assistente de {{name}}",
+    "newAgent": "Criar um agente novo para isso",
+    "newAgentNote": "Seus outros agentes ficam como estão.",
+    "agentName": "Nome",
+    "agentModel": "Modelo",
+    "createNote": "O agente é criado agora, com este nome e modelo. O que o complemento precisa é adicionado nas próximas etapas, conforme o que você marcar.",
+    "create": "Criar o agente",
+    "alreadyHas": "Já tem",
+    "chooseFirst": "Primeiro escolha um agente.",
+    "changesIntro": "Estas alteram o próprio {{name}}, em todos os lugares onde você o usa. {{uses}}.",
+    "projectAgent": "Ele pertence a um projeto.",
+    "addAddon": "Adicionar o complemento {{name}}",
+    "needed": "Necessário",
+    "addAddonNote": "Dá ao agente as ferramentas do complemento.",
+    "addSkill": "Adicionar a habilidade {{skill}}",
+    "addSkillNote": "Instruções que o agente pode carregar para este trabalho.",
+    "addInstructions": "Adicionar às instruções dele",
+    "suggested": "Texto sugerido pelo complemento. Leia: seu agente vai segui-lo.",
+    "suggestedEdited": "Sugerido pelo complemento e editado por você.",
+    "editText": "Editar o texto",
+    "doneEditing": "Concluir edição",
+    "addedAtEnd": "Adicionado no final, exatamente como mostrado. Suas instruções não são alteradas.",
+    "addonSays": "O complemento diz: {{reason}}",
+    "act": {
+      "files": {
+        "title": "Gravar arquivos sozinho",
+        "text": "Uma execução que ninguém acompanha pode gravar arquivos nas pastas do agente."
+      },
+      "addons": {
+        "title": "Usar ações de complementos sozinho",
+        "text": "Uma execução que ninguém acompanha pode chamar as ações dos complementos que o agente tem."
+      },
+      "send": {
+        "title": "Enviar mensagens sozinho",
+        "text": "Uma execução que ninguém acompanha pode enviar mensagens além de onde faz a entrega."
+      },
+      "spend": {
+        "title": "Usar ferramentas pagas ou externas sozinho",
+        "text": "Uma execução que ninguém acompanha pode usar ferramentas pagas ou externas e a rede."
+      }
+    },
+    "widensNote_one": "{{count}} alteração amplia o que {{name}} pode fazer sem você. Ela começa desligada: marque apenas se quiser isso.",
+    "widensNote_other": "{{count}} alterações ampliam o que {{name}} pode fazer sem você. Elas começam desligadas: marque apenas se quiser isso.",
+    "suggestionNote": "O complemento sugere estas alterações. Você escolhe quais são feitas.",
+    "retry": "Tentar novamente",
+    "reachTitle": "Como ele pode falar com você?",
+    "choosePurpose": "Escolha para que serve esta conexão.",
+    "checkAgain": "Verificar de novo",
+    "addText_one": "Adicionar {{count}} caractere às instruções dele",
+    "addText_other": "Adicionar {{count}} caracteres às instruções dele",
+    "changeNamed": "Alterar: {{name}}",
+    "willUseFor": "{{name}} usará seu agente {{agent}} para {{role}}.",
+    "willUse": "{{name}} usará seu agente {{agent}}.",
+    "dropped": "{{agent}} deixa de trabalhar para {{name}}.",
+    "reviewChanges": "Alterações em {{name}}",
+    "noAgentChanges": "O agente não é alterado.",
+    "notAllowed": "Não permitido: {{grants}}",
+    "onItsOwn": "Sozinho, {{name}} pode: {{grants}}.",
+    "stopsTitle": "Uma execução vai parar na primeira ferramenta que altera algo",
+    "allow": "Permitir",
+    "stopsText": "Você marcou uma ferramenta de um complemento que altera coisas, e o agente não pode fazer isto: {{grant}}.",
+    "reviewTools": "Ferramentas que o complemento pode usar",
+    "toolsRead_one": "{{count}} ferramenta que apenas lê",
+    "toolsRead_other": "{{count}} ferramentas que apenas leem",
+    "toolsWrite_one": "{{count}} ferramenta altera coisas: {{names}}",
+    "toolsWrite_other": "{{count}} ferramentas alteram coisas: {{names}}",
+    "toolsPrivate": "Lê seus próprios dados: {{names}}",
+    "reviewReach": "Como falar com você",
+    "turnOnInbox": "Ativar notificações",
+    "uncovered": "Nenhuma conexão recebe {{purposes}}, e as notificações do LocalAI estão desativadas: você não vai receber isso.",
+    "delta": "O que ele pode fazer por você muda: {{changes}}.",
+    "confirmsOther": "Salvar também confirma {{agent}} como ele está agora. Sozinho ele pode: {{grants}}.",
+    "confirmOthers": "Sim, confirmar estes agentes também",
+    "difference": {
+      "gone": "o agente não existe mais",
+      "addonAdded": "agora ele tem o complemento",
+      "addonRemoved": "ele não tem mais o complemento",
+      "skillAdded": "a habilidade {{value}} foi adicionada",
+      "skillRemoved": "a habilidade {{value}} foi removida",
+      "actAdded": "agora ele pode: {{value}}",
+      "actRemoved": "ele não pode mais: {{value}}",
+      "textAdded": "as instruções dele agora contêm o texto sugerido",
+      "textRemoved": "o texto sugerido foi removido das instruções dele",
+      "other": "a definição dele foi editada"
+    },
+    "agentChanged": "O agente mudou enquanto este painel estava aberto. Nada foi aplicado, e suas escolhas foram mantidas. Confira e aplique de novo.",
+    "setupChanged": "Sua configuração mudou em outro lugar enquanto este painel estava aberto. Nada foi aplicado. Confira as etapas e aplique de novo.",
+    "partial": "{{agent}} foi alterado, mas o que {{name}} pode fazer por você não foi salvo.",
+    "appliedToAgent": "Aplicado a {{agent}}",
+    "agentUndone": "As alterações em {{agent}} foram desfeitas.",
+    "stopped": "{{name}} agora não usa nada seu.",
+    "left": {
+      "agent": "Não foi possível desfazer as alterações em {{agent}}. Abra o agente para conferir.",
+      "agentChanged": "{{agent}} mudou desde então, por isso as alterações dele foram deixadas como estão. Abra o agente para conferir.",
+      "setup": "Não foi possível restaurar exatamente sua configuração anterior, por isso a nova permanece. Em vez disso, você pode parar tudo.",
+      "setupChanged": "Sua configuração mudou desde então, por isso foi deixada como está. Em vez disso, você pode parar tudo."
+    },
+    "doneWith": "{{name}} agora trabalha com {{agent}}",
+    "donePlain": "{{name}} está configurado",
+    "doneNote_one": "{{count}} alteração aplicada. Você pode mudar isso a qualquer momento na página do complemento.",
+    "doneNote_other": "{{count}} alterações aplicadas. Você pode mudar isso a qualquer momento na página do complemento.",
+    "addonTold": "O complemento é avisado de que sua configuração mudou. Ele lê apenas o que você concedeu.",
+    "drawnByDone": "Desenhado pelo LocalAI.",
+    "addAddonWidens": "{{name}} já pode usar ações de complementos por conta própria. Com o complemento, poderá usar as ações dele sem ninguém olhando, por isso começa desmarcado."
+  },
+  "view": {
+    "label": "Visualização",
+    "list": "Lista",
+    "table": "Tabela"
+  },
+  "table": {
+    "label": "Complementos instalados em tabela",
+    "selectAll": "Selecionar todos os complementos",
+    "selectNamed": "Selecionar {{name}}",
+    "openNamed": "Abrir os detalhes de {{name}}",
+    "name": "Nome",
+    "state": "Estado",
+    "adds": "Adiciona",
+    "version": "Versão",
+    "source": "Origem",
+    "actions": "Ações",
+    "page": "Página"
+  },
+  "bulk": {
+    "label": "Ações para os complementos selecionados",
+    "selected_one": "{{count}} selecionado",
+    "selected_other": "{{count}} selecionados",
+    "update": "Atualizar ({{count}})",
+    "turnOn": "Ativar ({{count}})",
+    "turnOff": "Desativar ({{count}})",
+    "remove": "Remover ({{count}})",
+    "clear": "Limpar seleção",
+    "progress": "Em andamento: {{done}} de {{total}} concluídos",
+    "ended_one": "{{count}} complemento concluído",
+    "ended_other": "{{count}} complementos concluídos",
+    "endedFailed": "{{done}} concluídos, {{failed}} com falha. Os que falharam continuam selecionados, com o motivo na linha.",
+    "close": "Fechar",
+    "failedRow": "Falhou",
+    "row": {
+      "queued": "Aguardando",
+      "working": "Em andamento",
+      "done": "Concluído"
+    },
+    "removeTitle_one": "Remover {{count}} complemento?",
+    "removeTitle_other": "Remover {{count}} complementos?",
+    "removeBody_one": "Ele é desativado e removido deste servidor. Os dados dele são mantidos, então instalá-lo de novo os recupera. Nada é apagado.",
+    "removeBody_other": "Eles são desativados e removidos deste servidor. Os dados deles são mantidos, então instalar um de novo os recupera. Nada é apagado.",
+    "removeConfirm": "Remover {{count}}"
+  },
+  "move": {
+    "noticeTitle": "{{library}} também oferece este complemento",
+    "noticeBody": "Esta cópia veio de um arquivo enviado. Você pode movê-la, com os dados, para {{library}} e receber de lá as próximas versões.",
+    "action": "Mover para esta biblioteca",
+    "actionNamed": "Mover {{name}} para {{library}}",
+    "title": "Mover {{name}} para esta biblioteca",
+    "from": "Agora vem de",
+    "to": "Vai para",
+    "fromValue": "{{origin}}, versão {{version}}",
+    "toValue": "{{library}}, versão {{version}}",
+    "signer": "Assinado por",
+    "warning": "O publicador de {{library}} recebe todos os dados que {{name}} guarda. Mova somente se você confia nesse publicador.",
+    "keeps": "Primeiro é feito um backup. Escolhas, conexões, permissões e avisos permanecem. Se o novo pacote não iniciar, a versão atual volta a rodar.",
+    "oneWay": "Os dados não podem voltar para um arquivo enviado.",
+    "confirm": "Dar ao publicador de {{library}} todos os dados de {{name}}",
+    "confirmAction": "Mover",
+    "running": "Movendo. É feito um backup e depois o novo pacote inicia.",
+    "failed": "A mudança não terminou. A versão que você tinha continua instalada, com os dados.",
+    "reviewAgain": "Revisar novamente",
+    "done": "{{name}} agora vem de {{library}}.",
+    "errors": {
+      "source": "Somente os dados de um complemento instalado de um arquivo sem assinatura podem ir para uma biblioteca. Nada foi alterado.",
+      "target": "Os dados só podem ir para um pacote assinado de uma biblioteca deste servidor. Nada foi alterado.",
+      "addon": "O pacote da biblioteca é outro complemento. Nada foi alterado.",
+      "older": "A biblioteca oferece uma versão mais antiga que a que gravou os dados. Nada foi alterado.",
+      "publisher": "Outro publicador assinou uma versão anterior deste complemento, então os dados não podem ser movidos. Nada foi alterado."
     }
   }
 }

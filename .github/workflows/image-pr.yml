@@ -17,6 +17,8 @@
       # not live under any of these prefixes, so it still triggers a full run.
       # See .agents/ci-caching.md.
       paths-ignore:
+        - 'core/http/react-ui/e2e/*.spec.js'
+        - 'addons/sandbox/images/guest/python-requirements.txt'
         - 'gallery/**'
         - 'docs/**'
         - 'examples/**'
@@ -81,11 +83,12 @@
               base-image: "ubuntu:24.04"
               makeflags: "--jobs=3 --output-sync=target"
               ubuntu-version: '2404'
-            - build-type: 'sycl'
+            # Match the published Intel build arguments and registry cache in image.yml.
+            - build-type: 'intel'
               platforms: 'linux/amd64'
               tag-latest: 'false'
               base-image: "intel/oneapi-basekit:2025.3.2-0-devel-ubuntu24.04"
-              tag-suffix: 'sycl'
+              tag-suffix: '-gpu-intel'
               runs-on: 'ubuntu-latest'
               makeflags: "--jobs=3 --output-sync=target"
               ubuntu-version: '2404'

@@ -11,12 +11,18 @@ import (
 	"time"
 
 	"github.com/mudler/LocalAI/core/http/auth"
+	"github.com/mudler/LocalAI/core/privacy"
 	"github.com/mudler/LocalAI/core/services/notify"
 	"github.com/mudler/LocalAI/core/services/studio/agents"
 	"github.com/mudler/LocalAI/core/services/studio/session"
 	"github.com/mudler/LocalAI/core/services/studio/store"
 	"github.com/mudler/LocalAI/core/services/studio/triggers"
+	"github.com/mudler/LocalAI/core/services/studio/workflows"
+	"github.com/mudler/LocalAI/core/services/studio/workflows/engine"
+	"github.com/mudler/LocalAI/core/services/studio/workflows/fields"
+	wfstore "github.com/mudler/LocalAI/core/services/studio/workflows/store"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
+	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
 
 // Errors a UserLookup returns for a user the trigger host must tell apart.
@@ -78,6 +84,28 @@ type TriggerOptions struct {
 	// Sources lists the add-ons whose events a watch can take. Nil: no
 	// add-ons, so no watch can be made.
 	Sources func(ctx context.Context) ([]WatchSource, error)
+	// Access says whether a user may use an add-on now, as
+	// ConnectorOptions.Access does. A watch passes neither the add-on policy
+	// nor the gateway, so its sources, its events and its runs ask here.
+	Access func(ctx context.Context, principal, addonID string) error
+	// Catalog lists the add-ons whose events can start an automation and
+	// whose tools a step may call. Nil: no add-ons.
+	Catalog func(ctx context.Context) ([]CatalogSource, error)
+	// Describe asks an add-on for the dynamic fields and setup choices of
+	// one of its events. Nil: no add-ons.
+	Describe func(ctx context.Context, addonID string, req contract.EventsRequest) (contract.EventsResponse, error)
+	// AddonAccess returns the owner-approved IDs for a principal. An empty map
+	// grants nothing. Without a policy callback all declarations are visible.
+	AddonAccess func(ctx context.Context, user string) (map[string]bool, error)
+	// Poll asks an add-on for the new events of a watched type. Nil: nothing
+	// is polled.
+	Poll func(ctx context.Context, addonID string, req contract.EventsRequest) (contract.EventsResponse, error)
+	// MayReport says whether an add-on holds the grant to report changes
+	// (events.emit), which covers watched events too. Nil: it does.
+	MayReport func(addonID string) bool
+	// PollInterval is the operator's shortest time between two polls of one
+	// source; zero or under MinPollInterval means MinPollInterval.
+	PollInterval func() time.Duration
 }
 
 // Triggers runs the triggers of the chats. A run is a chat of the trigger's
@@ -108,6 +136,10 @@ type Triggers struct {
 	timersSwept time.Time
 	paused      map[string]bool
 	alerted     map[string]time.Time
+
+	// events is the state of the polls of watched events (see eventwatch.go).
+	events    eventWatch
+	described describeCache
 
 	wake chan struct{}
 	done chan struct{}
@@ -202,6 +234,7 @@ func (h *Triggers) Run(ctx context.Context) {
 	tick := time.NewTicker(h.o.Tick)
 	defer tick.Stop()
 	defer h.dropRunner()
+	h.startEventWatch(ctx)
 	for {
 		if ctx.Err() != nil {
 			return
@@ -310,6 +343,9 @@ func (h *Triggers) Pass(ctx context.Context) error {
 // anywhere in the cluster.
 func (h *Triggers) live(chatID string) bool {
 	ctx := context.Background()
+	if IsWorkflowRun(chatID) {
+		return h.svc.workflows != nil && h.svc.workflows.running(ctx, chatID)
+	}
 	run, err := h.o.Store.RunByChat(ctx, chatID)
 	if err != nil {
 		return false
@@ -328,6 +364,14 @@ func (h *Triggers) live(chatID string) bool {
 func (h *Triggers) stopRun(chatID string) {
 	ctx, cancel := context.WithTimeout(context.Background(), stopWait)
 	defer cancel()
+	if IsWorkflowRun(chatID) {
+		if w := h.svc.workflows; w != nil {
+			if err := w.eng.Stop(ctx, chatID); err != nil {
+				h.log.Warn("studio: could not stop a workflow run", "run", chatID, "error", err)
+			}
+		}
+		return
+	}
 	run, err := h.o.Store.RunByChat(ctx, chatID)
 	if err != nil {
 		return
@@ -349,9 +393,9 @@ func (h *Triggers) start(ctx context.Context, t triggers.Trigger, run triggers.R
 	if err != nil && ctx.Err() != nil && !errors.As(err, &skip) {
 		return "", ctx.Err() // the host stops: the Runner puts the run back
 	}
-	// A run skipped for a capability that is off or a project that is not
-	// available is not told: it is an ordinary pause, not a failure.
-	if err != nil && !(errors.As(err, &skip) && (skip.Reason == reasonCapOff || skip.Reason == reasonProjectUnavailable)) {
+	// A run skipped for a capability that is off, a project that is not
+	// available or an add-on the owner may not use is not told: it is an ordinary pause, not a failure.
+	if err != nil && !(errors.As(err, &skip) && (skip.Reason == reasonCapOff || skip.Reason == reasonProjectUnavailable || refusedSource(skip.Reason))) {
 		h.tell(context.WithoutCancel(ctx), t, "", notify.KindRunFailed, notify.StatusFailed, t.Name+" did not run", err.Error())
 	}
 	return id, err
@@ -362,11 +406,31 @@ func (h *Triggers) startRun(ctx context.Context, t triggers.Trigger, run trigger
 	if err := h.checkOwner(ctx, t); err != nil {
 		return "", err
 	}
+	if err := h.checkRunSource(ctx, t); err != nil {
+		return "", err
+	}
 	// A trigger that a connector chat proposed runs only while its capability
 	// is on. The record stays and so does Enabled; a run that falls due while
 	// the capability is off is skipped and is not made up for later.
 	if h.capOff(ctx, t) {
 		return "", &triggers.SkipError{Reason: reasonCapOff}
+	}
+	// A trigger that starts a workflow hands its event to the engine: the
+	// guards of the trigger (owner, limits, dedup) have run, the steps of
+	// the workflow do the rest.
+	if w := h.svc.workflows; w != nil {
+		wf, ok, err := w.workflowOf(ctx, t)
+		if err != nil {
+			return "", err
+		}
+		if ok {
+			return w.startFromTrigger(ctx, wf, t, run)
+		}
+	}
+	// The engine holds a workflow to the longest chain; a chat run is held
+	// to the same one, so that triggers that start one another end.
+	if run.Hops > engine.MaxHops {
+		return "", &triggers.SkipError{Reason: reasonTooManyHops}
 	}
 	// The folder of a scoped agent is checked before anything is read for
 	// the run: a run never falls back to the whole home.
@@ -468,7 +532,8 @@ func (h *Triggers) startRun(ctx context.Context, t triggers.Trigger, run trigger
 	h.sup[rec.ID] = struct{}{}
 	h.wg.Add(1) // the supervisor, which calls Done when it ends
 	h.mu.Unlock()
-	if _, err := h.svc.SendBackground(ctx, owner, rec.ID, text, nil); err != nil {
+	res, err := h.svc.SendBackground(ctx, owner, rec.ID, text, nil)
+	if err != nil {
 		cancel()
 		h.mu.Lock()
 		delete(h.sup, rec.ID)
@@ -477,7 +542,7 @@ func (h *Triggers) startRun(ctx context.Context, t triggers.Trigger, run trigger
 		return "", err
 	}
 	started = true
-	go h.supervise(run, t, rec.ID, events, cancel)
+	go h.supervise(run, t, rec.ID, events, cancel, res.Waiting)
 	return rec.ID, nil
 }
 
@@ -661,7 +726,7 @@ func (h *Triggers) runMessage(ctx context.Context, t triggers.Trigger, run trigg
 		parts = append(parts, h.reminderBrief(ctx, t, run))
 		return strings.Join(parts, "\n\n"), nil
 	case t.IsWatch() && len(factsOf(run.Payload)) > 0:
-		parts = append(parts, watchBrief(t, run))
+		parts = append(parts, watchBrief(t, run, h.eventHints(ctx, t)))
 		return strings.Join(parts, "\n\n"), nil
 	}
 	if run.Payload != "" {
@@ -739,6 +804,32 @@ func (h *Triggers) PublishRun(ctx context.Context, triggerID string, ev triggers
 	return h.publish(ctx, triggerID, ev, false)
 }
 
+// workflowInput is the start object of the workflow that a trigger starts,
+// read from the whole body by its content type, as the conditions read it. It
+// is empty for a trigger that starts no workflow, for a call that may keep no
+// content, and for an object over what a run takes.
+func (h *Triggers) workflowInput(ctx context.Context, triggerID string, ev triggers.Event) (string, error) {
+	w := h.svc.workflows
+	if w == nil || len(ev.Payload) == 0 || !privacy.Allows(ctx, privacy.StoreContent) {
+		return "", nil
+	}
+	t, err := h.o.Store.GetTrigger(ctx, triggerID)
+	if errors.Is(err, triggers.ErrNotFound) {
+		return "", nil // the Runner says so
+	}
+	if err != nil {
+		return "", err
+	}
+	if _, ok, err := w.workflowOf(ctx, t); err != nil || !ok {
+		return "", err
+	}
+	raw, err := json.Marshal(fields.Object(ev.ContentType, ev.Payload))
+	if err != nil || len(raw) > engine.ValueBudget {
+		return "", err
+	}
+	return string(raw), nil
+}
+
 // publish is PublishRun, or with wake the early run of a reminder
 // (Runner.Wake), on the leader or queued for it.
 func (h *Triggers) publish(ctx context.Context, triggerID string, ev triggers.Event, wake bool) (triggers.Run, error) {
@@ -752,6 +843,11 @@ func (h *Triggers) publish(ctx context.Context, triggerID string, ev triggers.Ev
 		return triggers.Run{}, err
 	}
 	ctx = context.WithoutCancel(ctx)
+	if !wake {
+		if ev.Input, err = h.workflowInput(ctx, triggerID, ev); err != nil {
+			return triggers.Run{}, err
+		}
+	}
 	if h.o.Lead != nil && !h.o.Lead(ctx) {
 		// Not the leader: claim the run queued, and the leader starts it. A
 		// Runner made here is not kept: a kept one would make RunTrigger start
@@ -848,7 +944,7 @@ func (h *Triggers) pauseOnFailures(ctx context.Context, t triggers.Trigger) {
 // supervise waits for the end of the run's turn and reports it. It also
 // enforces the time limit. It leaves a run alone when the host closes: the next
 // leader finishes it.
-func (h *Triggers) supervise(run triggers.Run, t triggers.Trigger, chatID string, events <-chan session.Event, cancel func()) {
+func (h *Triggers) supervise(run triggers.Run, t triggers.Trigger, chatID string, events <-chan session.Event, cancel func(), waiting bool) {
 	defer h.wg.Done()
 	defer cancel()
 	defer func() {
@@ -856,6 +952,23 @@ func (h *Triggers) supervise(run triggers.Run, t triggers.Trigger, chatID string
 		delete(h.sup, chatID)
 		h.mu.Unlock()
 	}()
+	// A run that ended another way leaves no count of its tool calls behind.
+	defer h.svc.toolTally.Delete(chatID)
+	if waiting {
+		// The agent has no free place: the run waits in line. The wait does not
+		// count against the run limit, which starts when the turn does.
+		switch h.svc.awaitLine(t.Owner, chatID, h.done) {
+		case lineAbandoned:
+			return
+		case lineLapsed:
+			h.svc.dropWaiting(t.Owner, chatID)
+			h.finishRun(run, t, chatID, triggers.StatusFailed, waitedOutText(), 0, false)
+			return
+		case lineStopped:
+			h.finishRun(run, t, chatID, triggers.StatusDone, reasonUserStop, 0, false)
+			return
+		}
+	}
 	runLimit := h.RunLimitOf(t) // read as the run starts: a change applies to the next run
 	end := h.svc.awaitTurn(t.Owner, chatID, events, runLimit, h.done)
 	switch end.How {
@@ -863,7 +976,7 @@ func (h *Triggers) supervise(run triggers.Run, t triggers.Trigger, chatID string
 		return
 	case TurnTimedOut:
 		h.stopRun(chatID)
-		h.finishRun(run, t, chatID, triggers.StatusFailed, "took longer than "+limitText(runLimit), end.Tokens)
+		h.finishRun(run, t, chatID, triggers.StatusFailed, "took longer than "+limitText(runLimit), end.Tokens, false)
 	default:
 		status, reason := outcome(end.Info.Last, end.ErrText)
 		if missing, ok := h.svc.refusedActs.LoadAndDelete(chatID); ok && status == triggers.StatusDone && reason == "" {
@@ -871,7 +984,12 @@ func (h *Triggers) supervise(run triggers.Run, t triggers.Trigger, chatID string
 			// to grant it before the run can do its job.
 			status, reason = triggers.StatusBlocked, "needs "+missing.(string)+", which this trigger does not have"
 		}
-		h.finishRun(run, t, chatID, status, reason, end.Tokens)
+		recordOnly := false
+		if status == triggers.StatusDone && reason == "" {
+			reason = h.svc.failedCalls(chatID)
+			recordOnly = reason != ""
+		}
+		h.finishRun(run, t, chatID, status, reason, end.Tokens, recordOnly)
 	}
 }
 
@@ -898,11 +1016,13 @@ const finishTimeout = 30 * time.Second
 // does it when it exists; otherwise the store is written directly, which is what
 // Runner.Finish does.
 func (h *Triggers) finish(run triggers.Run, t triggers.Trigger, chatID string, status triggers.Status, reason string) {
-	h.finishRun(run, t, chatID, status, reason, 0)
+	h.finishRun(run, t, chatID, status, reason, 0, false)
 }
 
-// finishRun is finish that also records the tokens the run used.
-func (h *Triggers) finishRun(run triggers.Run, t triggers.Trigger, chatID string, status triggers.Status, reason string, tokens int) {
+// finishRun is finish that also records the tokens the run used. A recordOnly
+// reason is a remark on a done run: it is stored with the run, and the owner is
+// told the answer as if there were none, so a silent answer stays silent.
+func (h *Triggers) finishRun(run triggers.Run, t triggers.Trigger, chatID string, status triggers.Status, reason string, tokens int, recordOnly bool) {
 	// The store may hang; do not hold the runner for good.
 	ctx, cancel := context.WithTimeout(context.Background(), finishTimeout)
 	defer cancel()
@@ -938,17 +1058,19 @@ func (h *Triggers) finishRun(run triggers.Run, t triggers.Trigger, chatID string
 		return
 	}
 	if status == triggers.StatusFailed {
-		h.tell(ctx, t, chatID, notify.KindRunFailed, notify.StatusFailed, t.Name+" failed", reason)
-		h.reportFailure(ctx, t, reason)
-		h.pauseOnFailures(ctx, t)
+		h.failed(ctx, t, chatID, reason)
 		h.retire(ctx, t)
 		return
 	}
-	body := reason
+	told := reason
+	if recordOnly {
+		told = ""
+	}
+	body := told
 	if body == "" || status == triggers.StatusBlocked {
 		// A blocked run's reason is for the record; the answer is what the run said.
 		if body = h.svc.finalText(ctx, chatID); body == "" {
-			body = reason
+			body = told
 		}
 	}
 	if !h.report(ctx, t, cur, body) {
@@ -985,6 +1107,10 @@ func (h *Triggers) reconcile(ctx context.Context) {
 		if run.ChatID == "" || ctx.Err() != nil {
 			continue
 		}
+		if IsWorkflowRun(run.ChatID) {
+			h.reconcileWorkflow(ctx, run)
+			continue
+		}
 		h.mu.Lock()
 		_, mine := h.sup[run.ChatID]
 		h.mu.Unlock()
@@ -1012,6 +1138,77 @@ func (h *Triggers) reconcile(ctx context.Context) {
 			h.finish(run, t, run.ChatID, triggers.StatusFailed, "took longer than "+limitText(limit))
 		}
 	}
+}
+
+// reconcileWorkflow finishes the run of a trigger whose workflow run ended
+// while no process told it (the Ended hook of the engine ran on a frontend
+// that stopped). The workflow keeps its own limits: the run limit of the
+// trigger does not apply.
+func (h *Triggers) reconcileWorkflow(ctx context.Context, run triggers.Run) {
+	w := h.svc.workflows
+	if w == nil {
+		return
+	}
+	r, err := w.o.Store.GetRun(ctx, run.ChatID)
+	switch {
+	case err != nil && errors.Is(err, wfstore.ErrNotFound):
+		if t, terr := h.o.Store.GetTrigger(ctx, run.TriggerID); terr == nil {
+			h.finish(run, t, "", triggers.StatusFailed, "the workflow run was deleted")
+		}
+	case err == nil && r.Status.Finished():
+		h.finishWorkflowRun(ctx, r)
+	}
+}
+
+// finishWorkflowRun ends the run of a trigger that started a workflow run
+// when the workflow run ends. The steps of the workflow tell the owner what
+// they want told, so only a failure adds a row to the Inbox here.
+func (h *Triggers) finishWorkflowRun(ctx context.Context, r workflows.Run) {
+	run, err := h.o.Store.GetRun(ctx, r.TriggerRunID)
+	if err != nil || run.Status.Final() {
+		return
+	}
+	t, err := h.o.Store.GetTrigger(ctx, run.TriggerID)
+	if err != nil {
+		return
+	}
+	status, reason := triggers.StatusDone, ""
+	switch r.Status {
+	case workflows.StatusFailed:
+		status, reason = triggers.StatusFailed, "the workflow failed: "+r.Error
+	case workflows.StatusStopped:
+		status, reason = triggers.StatusFailed, "the workflow was stopped"
+	case workflows.StatusSkipped:
+		status, reason = triggers.StatusSkipped, "the workflow skipped the run"
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), finishTimeout)
+	defer cancel()
+	if rn := h.currentRunner(); rn != nil {
+		err = rn.FinishRun(ctx, run.ID, status, reason, 0)
+	} else {
+		run.Status, run.Ended = status, h.o.Clock().UTC()
+		if reason != "" {
+			run.Reason = triggers.CutReason(reason)
+		}
+		err = h.o.Store.SetRunStatus(ctx, run)
+	}
+	if err != nil {
+		h.log.Warn("studio: could not record the end of a run", "run", run.ID, "error", err)
+		return
+	}
+	if status == triggers.StatusFailed {
+		h.failed(ctx, t, "", reason)
+	}
+	h.retire(ctx, t)
+}
+
+// failed is what follows a failed run, of a chat or of a workflow: the owner
+// is told, in the Inbox and where the trigger reports, and a trigger that
+// keeps failing is paused.
+func (h *Triggers) failed(ctx context.Context, t triggers.Trigger, chatID, reason string) {
+	h.tell(ctx, t, chatID, notify.KindRunFailed, notify.StatusFailed, t.Name+" failed", reason)
+	h.reportFailure(ctx, t, reason)
+	h.pauseOnFailures(ctx, t)
 }
 
 // tell adds a notification for the owner of a trigger. A failure is logged.

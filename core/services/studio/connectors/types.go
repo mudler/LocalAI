@@ -144,6 +144,10 @@ var (
 	// ErrForbidden means the caller has no right to the binding: an add-on
 	// named a binding of another add-on, or one that is switched off.
 	ErrForbidden = errors.New("connectors: forbidden")
+	// ErrNoAddonsFeature is the ErrForbidden of an account that may use no
+	// add-on at all, for the reason a binding shows its owner. It names no
+	// add-on, so it tells nothing about one.
+	ErrNoAddonsFeature = fmt.Errorf("connectors: the account may not use add-ons: %w", ErrForbidden)
 )
 
 // Binding connects one bot to one saved agent of its owner.
@@ -301,6 +305,15 @@ type RoleGrant struct {
 type PairedSender struct {
 	SenderID string    `json:"sender_id"`
 	At       time.Time `json:"at"`
+	// Chat is the one-to-one chat where the code was sent (a code sent in a
+	// group is refused, so it is always a private chat). Empty in a pairing
+	// stored before the host kept it.
+	Chat string `json:"chat,omitempty"`
+	// Me marks the account as the owner's own: it may act for the owner from
+	// the chat, which a pairing alone does not allow. Only the owner of the
+	// binding sets it (Connectors.SetPairedMe); nothing a sender, a model or
+	// an add-on says can.
+	Me bool `json:"me,omitempty"`
 }
 
 // Pairing is a pending pairing code of a binding. The store keeps the hash,
@@ -320,6 +333,10 @@ type Sender struct {
 	// that message was ignored (a Reason* code). They are optional: a sender
 	// logged before they existed, or by a store that does not keep them, has none.
 	Chat, ChatName, Reason string
+	// DirectChat is the chat of the last one-to-one message of the sender: the
+	// private chat of that person with the bot. It stays when a later message
+	// comes from a group. Empty until the sender writes directly.
+	DirectChat string
 }
 
 // The codes of the reason a message is ignored.
@@ -331,7 +348,12 @@ const (
 )
 
 // SenderNote is what a message adds to the log entry of its sender.
-type SenderNote struct{ Chat, ChatName, Reason string }
+type SenderNote struct {
+	Chat, ChatName, Reason string
+	// Direct says the message was one-to-one, so Chat is a private chat of the
+	// sender. It sets Sender.DirectChat; a message that is not direct leaves it.
+	Direct bool
+}
 
 // SenderNoter is implemented by the stores that keep where a sender wrote and
 // why a message was ignored. The manager calls it after RecordSender, and a
@@ -342,6 +364,7 @@ type SenderNoter interface {
 
 // Store keeps bindings and the state of their loops.
 type Store interface {
+	RestoreStore
 	PutBinding(ctx context.Context, b Binding) error
 	GetBinding(ctx context.Context, id string) (Binding, error)
 	ListBindings(ctx context.Context, owner string) ([]Binding, error)
@@ -603,6 +626,14 @@ func validateCaps(b Binding) error {
 func (b Binding) IsPaired(senderID string, now time.Time) bool {
 	return slices.ContainsFunc(b.Paired, func(p PairedSender) bool {
 		return p.SenderID == senderID && now.Sub(p.At) < PairedTTL
+	})
+}
+
+// IsMe tells whether the sender is paired at now and the owner marked the
+// account as their own.
+func (b Binding) IsMe(senderID string, now time.Time) bool {
+	return slices.ContainsFunc(b.Paired, func(p PairedSender) bool {
+		return p.SenderID == senderID && p.Me && now.Sub(p.At) < PairedTTL
 	})
 }
 

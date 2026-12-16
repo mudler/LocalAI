@@ -106,6 +106,11 @@ func (r *Runtime) Act(ctx context.Context, env contract.Envelope) (contract.Resu
 const maxExport = 900 << 10
 
 func (r *Runtime) run(ctx context.Context, env contract.Envelope, tool string) (contract.Result, error) {
+	// A zero-retention call keeps nothing: the event is not saved, and the
+	// answer says so instead of claiming it was.
+	if keepsContent(tool) && !env.Request.KeepsContent() {
+		return contract.Result{Payload: protocol.Payload(map[string]any{"ok": false, "error": notKept})}, nil
+	}
 	owner := env.Authority.Actor.UserID
 	op := env.Request.OperationID
 	raw := env.Request.Arguments
@@ -144,6 +149,20 @@ func (r *Runtime) run(ctx context.Context, env contract.Envelope, tool string) (
 }
 
 var errArgs = errors.New("the arguments do not match the tool")
+
+// notKept is the answer to a tool that would save content in a call of which
+// nothing may be kept.
+const notKept = "not saved: the request is incognito with zero retention, so nothing of it is kept"
+
+// keepsContent reports whether the tool writes the content of the call.
+// Deleting keeps nothing and stays allowed.
+func keepsContent(tool string) bool {
+	switch tool {
+	case ToolEventCreate, ToolUIEventCreate, ToolEventUpdate, ToolUIEventUpdate:
+		return true
+	}
+	return false
+}
 
 func args(raw []byte, v any) error {
 	// The host adds the tool name to the arguments; the structs name it.

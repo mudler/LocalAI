@@ -4,8 +4,8 @@ package addons
 import (
 	"context"
 	"errors"
-	"sort"
 	"github.com/mudler/LocalAI/pkg/addons/zipformat"
+	"sort"
 	"time"
 
 	"github.com/mudler/LocalAI/core/services/addons/apps"
@@ -138,11 +138,15 @@ func (m *Manager) RefreshUpdates(ctx context.Context) int {
 }
 
 // visibleTo reports whether the actor may read update status of an add-on: an
-// administrator for any installed add-on, anyone else only for an enabled one.
-// Hiding is the same denial for an add-on that does not exist.
+// administrator for any installed add-on, anyone else only for an enabled one
+// that the check of SetAccess allows. Hiding is the same denial for an add-on
+// that does not exist.
 func (m *Manager) visibleTo(ctx context.Context, actor contract.Actor, id string) (admin bool, e error) {
 	v, e := m.readStateLive(ctx)
 	if e != nil {
+		return false, e
+	}
+	if e = m.allowed(ctx, actor, id); e != nil {
 		return false, e
 	}
 	admin = m.admin != nil && m.admin(ctx, actor) == nil

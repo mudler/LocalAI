@@ -166,6 +166,24 @@ var _ = Describe("resume of an interrupted turn by the server", func() {
 		Expect(started).To(BeZero())
 	})
 
+	It("does not resume an agent run of an add-on, and counts it as ended", func() {
+		r := newResumeRig(true)
+		const dlg = "dlg_aaaaaaaaaaaaaaaaaaaa"
+		Expect(r.st.CreateChat(ctx, session.ChatRecord{ID: "a1", Principal: alice, Title: "Run", Model: "m", Origin: session.OriginAddon, OriginID: dlg,
+			Created: time.Now(), Updated: time.Now()})).To(Succeed())
+		r.died(alice, "a1")
+		Expect(r.svc.AddonRunsGoing(ctx, alice, dlg)).To(Equal(1), "its turn holds the claim")
+		n, _ := r.svc.ReapStale(ctx, -time.Hour)
+		Expect(n).To(Equal(1))
+		Expect(turn(r.svc, alice, "a1").WillResume).To(BeFalse())
+		info, _ := r.st.Turn(ctx, alice, "a1")
+		Expect(info.WillResume).To(BeFalse(), "the schedule is dropped, not only hidden")
+		started, _ := r.svc.SweepResumes(ctx)
+		Expect(started).To(BeZero())
+		Expect(r.svc.AddonRunsGoing(ctx, alice, dlg)).To(Equal(0), "the interrupted run has ended")
+		Expect(*r.calls).To(BeEmpty(), "no turn ran")
+	})
+
 	It("two frontends that sweep at the same time start one turn", func() {
 		st, err := store.NewJSON("")
 		Expect(err).NotTo(HaveOccurred())

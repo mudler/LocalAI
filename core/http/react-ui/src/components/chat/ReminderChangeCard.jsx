@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { editorPath } from '../../utils/automationGraph'
 import { reminderOffsetWords, whenText } from '../../utils/watch'
 import Icon from '../Icon'
 import { Button } from '../ui'
@@ -21,7 +22,7 @@ export default function ReminderChangeCard({ view, busy, apply, dismiss, undo, a
   const { t, i18n } = useTranslation('chats')
   const { op, reminder } = view
   const title = reminder.title || ''
-  const watchLink = `/app/triggers/${encodeURIComponent(reminder.watch_id || '')}`
+  const watchLink = editorPath(reminder.watch_id || '')
   const testid = 'reminder-change'
 
   if (view.kind === 'applied' || view.kind === 'dismissed' || view.kind === 'undone') {

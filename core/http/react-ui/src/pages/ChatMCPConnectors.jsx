@@ -219,7 +219,7 @@ export default function ChatMCPConnectors() {
   function closeDetail() {
     const id = detailId
     setParams(prev => { const out = new URLSearchParams(prev); out.delete('detail'); return out }, { replace: true })
-    requestAnimationFrame(() => document.querySelector(`[data-testid="mcp-row"][data-id="${CSS.escape(id)}"] .ad-tile__open`)?.focus())
+    requestAnimationFrame(() => document.querySelector(`[data-testid="mcp-row"][data-id="${CSS.escape(id)}"] .ao-tile__open`)?.focus())
   }
 
   const importAll = async () => {
@@ -312,7 +312,7 @@ export default function ChatMCPConnectors() {
         <PaneLayout className="mcp-layout">
           <div className="mcp-list-col">
             {items.length >= TOOLBAR_FROM && (
-              <div className="ad-toolbar mcp-toolbar" data-testid="mcp-toolbar">
+              <div className="ao-toolbar mcp-toolbar" data-testid="mcp-toolbar">
                 <SearchField
                   value={query} onChange={setQuery} label={t('mcpPage.toolbar.search')} testId="mcp-search"
                   onKeyDown={(e) => { if (e.key === 'Escape' && query) { e.preventDefault(); setQuery('') } }}
@@ -338,7 +338,7 @@ export default function ChatMCPConnectors() {
                   actions={<Button size="sm" variant="ghost" onClick={() => setFilter('all')}>{t('mcpPage.filter.showAll')}</Button>} />
               )
             ) : (
-              <ul className="ad-tiles mcp-list" aria-label={t('mcpPage.title')}>
+              <ul className="ao-tiles mcp-list" aria-label={t('mcpPage.title')}>
                 {view.rows.map(c => (
                   <ConnectorRow
                     key={c.id}

@@ -45,9 +45,11 @@ const (
 )
 
 // WriteTools lists the write tools.
-func WriteTools() []string { return []string{ToolCreateDraft, ToolSendDraft} }
+func WriteTools() []string {
+	return []string{ToolCreateDraft, ToolSendDraft, ToolCreateEvent, ToolUpdateEvent, ToolDeleteEvent, ToolCreateTaskList, ToolCreateTask, ToolCompleteTask, ToolUpdateTask, ToolDeleteTask, ToolReopenTask}
+}
 
-func isWrite(tool string) bool { return slices.Contains(WriteTools(), tool) }
+func isMailWrite(tool string) bool { return tool == ToolCreateDraft || tool == ToolSendDraft }
 
 type writeArgs struct {
 	Label            string   `json:"label"`
@@ -284,7 +286,7 @@ func replySubject(orig string) string {
 // prepare reads the call of a write envelope.
 func (r *Runtime) prepare(ctx context.Context, env contract.Envelope) (write, *call, error) {
 	tool, raw, err := argutil.SplitArgs(env.Request.Arguments)
-	if err != nil || !isWrite(tool) {
+	if err != nil || !isMailWrite(tool) {
 		return write{}, nil, bad("unknown tool")
 	}
 	c := r.newCall(ctx, env)
@@ -302,6 +304,10 @@ func (r *Runtime) prepare(ctx context.Context, env contract.Envelope) (write, *c
 
 // Preview checks a write and describes it. It changes nothing.
 func (r *Runtime) Preview(ctx context.Context, env contract.Envelope) (contract.Preview, error) {
+	tool, _, _ := argutil.SplitArgs(env.Request.Arguments)
+	if isAgendaWrite(tool) {
+		return r.previewAgenda(ctx, env)
+	}
 	w, c, err := r.prepare(ctx, env)
 	if err != nil {
 		return contract.Preview{}, err
@@ -338,6 +344,10 @@ var errMaybeSent = errors.New("an earlier attempt may have gone through. Check D
 // gone after an unknown attempt: sending a draft removes it, so the draft is
 // the evidence that the attempt went through.
 func (r *Runtime) Apply(ctx context.Context, env contract.Envelope, rev contract.Revision) (contract.Receipt, error) {
+	tool, _, _ := argutil.SplitArgs(env.Request.Arguments)
+	if isAgendaWrite(tool) {
+		return r.applyAgenda(ctx, env, rev)
+	}
 	return r.Runtime.Apply(env.Request.OperationID, rev, func() (writeflow.Session, error) {
 		w, c, err := r.prepare(ctx, env)
 		if err != nil {
@@ -384,16 +394,16 @@ func (r *Runtime) translateWrite(err error, sent bool) error {
 	var limited *contract.ErrRateLimited
 	var server *gmailapi.ServerError
 	if errors.As(err, &limited) {
-		return bad("Gmail is limiting calls. Nothing sent. Retry in %d s", limited.Seconds())
+		return bad("Google limit. Nothing changed. Retry in %d s", limited.Seconds())
 	}
 	if !sent && errors.As(err, &server) {
-		return bad("Gmail failed to answer. Nothing sent. Retry in %d s", server.RetryAfter)
+		return bad("Google did not answer. Retry in %d s", server.RetryAfter)
 	}
 	if errors.Is(err, gmailapi.ErrNotFound) {
-		return bad("the draft or the message no longer exists")
+		return bad("the requested item no longer exists")
 	}
 	if sent && (errors.Is(err, gmailapi.ErrForbidden) || errors.Is(err, gmailapi.ErrScope)) {
-		return bad("Gmail refused it. Reconnect and allow %s", ScopeWriteName)
+		return bad("Google refused it. Check the connection permissions")
 	}
 	return r.Translate(err)
 }

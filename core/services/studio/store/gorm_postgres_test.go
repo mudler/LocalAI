@@ -32,7 +32,7 @@ var _ = Describe("the GORM store on PostgreSQL", func() {
 		DeferCleanup(func() { _ = sqlDB.Close() })
 		s, err := store.NewGORM(db)
 		Expect(err).NotTo(HaveOccurred())
-		for _, tbl := range []string{"studio_pending", "studio_entry_texts", "studio_entry_text_state", "studio_entries", "studio_chats"} {
+		for _, tbl := range []string{"studio_chat_outputs", "studio_pending", "studio_entry_texts", "studio_entry_text_state", "studio_entries", "studio_chats"} {
 			Expect(db.Exec("DELETE FROM " + tbl).Error).NotTo(HaveOccurred())
 		}
 		return s
@@ -50,7 +50,7 @@ var _ = Describe("the text index of the GORM store on PostgreSQL", func() {
 		Expect(err).NotTo(HaveOccurred())
 		sqlDB, _ := db.DB()
 		DeferCleanup(func() { _ = sqlDB.Close() })
-		for _, tbl := range []string{"studio_pending", "studio_entry_texts", "studio_entry_text_state", "studio_entries", "studio_chats"} {
+		for _, tbl := range []string{"studio_chat_outputs", "studio_pending", "studio_entry_texts", "studio_entry_text_state", "studio_entries", "studio_chats"} {
 			_ = db.Exec("DELETE FROM " + tbl).Error
 		}
 		return db

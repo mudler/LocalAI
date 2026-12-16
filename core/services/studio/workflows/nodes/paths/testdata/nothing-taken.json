@@ -1,0 +1,9 @@
+{
+  "name": "without anything else, a run where no path holds takes none",
+  "config": {
+    "paths": [{"id": "yes", "when": [{"path": "flag", "type": "yesno", "op": "is_yes"}]}]
+  },
+  "in": {"flag": false},
+  "out": {},
+  "skip": ["yes"]
+}

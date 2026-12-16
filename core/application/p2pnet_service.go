@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/mudler/xlog"
-
 	"github.com/mudler/LocalAI/core/config"
 	p2papi "github.com/mudler/LocalAI/core/http/endpoints/p2p"
 	"github.com/mudler/LocalAI/core/services/p2pnet"
@@ -261,7 +259,8 @@ func (rt *p2pRuntime) deviceViews(ctx context.Context, devs []p2ppair.Device) []
 	out := make([]p2papi.DeviceView, 0, len(devs))
 	for _, d := range devs {
 		v := p2papi.DeviceView{
-			ID: d.ID, Kind: string(d.Kind), Label: d.Label, PeerID: d.PeerID, CreatedAt: d.CreatedAt,
+			LANPaired: d.InviteID == "" && d.Scope.Labels["lan_pair"] == "1",
+			ID:        d.ID, Kind: string(d.Kind), Label: d.Label, PeerID: d.PeerID, CreatedAt: d.CreatedAt,
 			LastSeenAt: d.LastSeenAt, Status: string(d.Status()), Path: p2papi.PathView{Kind: string(p2pnet.PathNone)},
 			OwnerID: d.OwnerID, OwnerName: names[d.OwnerID], SignIn: d.SignIn,
 		}
@@ -361,7 +360,9 @@ func (s p2pService) AddRelay(ctx context.Context, addr, label, claimCode string)
 		return p2papi.Relay{}, err
 	}
 	r, err := rm.Add(ctx, addr, label, claimCode)
-	if err == nil {
+	// The manager saves the list before it probes the relay, so a failed probe
+	// can follow a changed list: the host restarts for it all the same.
+	if err == nil || s.n.relaysPending() {
 		s.restartForRelays()
 	}
 	return r, err
@@ -372,23 +373,17 @@ func (s p2pService) RemoveRelay(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	if err := rm.Remove(ctx, id); err != nil {
-		return err
+	err = rm.Remove(ctx, id)
+	if err == nil || s.n.relaysPending() {
+		s.restartForRelays()
 	}
-	s.restartForRelays()
-	return nil
+	return err
 }
 
 // restartForRelays restarts the host after the relay set changed: its static
 // relays are fixed when it starts. It runs after the answer is sent, so the
 // request is not cut by its own restart.
-func (s p2pService) restartForRelays() {
-	go func() {
-		if err := s.n.restart(); err != nil {
-			xlog.Error("P2P: could not restart the host after the relays changed", "error", err)
-		}
-	}()
-}
+func (s p2pService) restartForRelays() { s.n.restartForRelays() }
 
 func (s p2pService) CheckRelay(ctx context.Context, id string) (p2papi.RelayCheck, error) {
 	rm, err := s.relayManager()

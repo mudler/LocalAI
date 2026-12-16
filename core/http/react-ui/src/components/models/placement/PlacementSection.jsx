@@ -10,7 +10,11 @@ import {
 import {
   MOE_CACHE_PRESETS, cacheLabel, isLlamaCppBackend, parseMoeOptions, setMoeOptions,
 } from '../../../utils/moePlacement'
+import { autofitWords, streamingWords } from '../../../utils/autofit'
+import { useLoadedModel } from '../../../hooks/useLoadedModel'
 import Icon from '../../Icon'
+// eslint-disable-next-line no-unused-vars
+import { Callout } from '../../ui'
 import './placement.css'
 // eslint-disable-next-line no-unused-vars
 import MemoryBar from '../MemoryBar'
@@ -41,6 +45,11 @@ export default function PlacementSection({ model, values, onChange, headerAction
   const devices = useMemo(() => devicesFrom(resources), [resources])
 
   const mode = placementMode(values.gpu_layers)
+  // What llama.cpp's memory fit decided for the loaded model. The line about
+  // the layers is Auto's; the one about the SSD is true of any placement.
+  const { status: loadStatus, fit: memoryFit } = useLoadedModel(model)
+  const autofit = mode === 'auto' ? autofitWords(memoryFit) : null
+  const streaming = streamingWords(memoryFit)
   const layers = estimateLayers(mode, values.gpu_layers)
   const contextValue = Number(values.context_size) > 0 ? Number(values.context_size) : 0
   const estimate = usePlacementEstimate({
@@ -108,8 +117,7 @@ export default function PlacementSection({ model, values, onChange, headerAction
   // A model whose file already sets expert options keeps the block even when the
   // estimate cannot be read, so the setting can be seen and undone.
   const showMoe = hasGpu && mode !== 'cpu' && isLlamaCppBackend(values.backend)
-    && (expertCount > 0 || moe.experts !== 'gpu' || moe.cacheMib > 0)
-  const expertsOnCpu = moe.experts === 'some' || moe.experts === 'all'
+    && (expertCount > 0 || moe.experts !== 'gpu' || moe.cacheMib !== null)
   const writeMoe = (change) => {
     const next = { experts: moe.experts, layers: moe.layers ?? 1, cacheMib: moe.cacheMib, ...change }
     edit('options', setMoeOptions(values.options, next))
@@ -126,6 +134,11 @@ export default function PlacementSection({ model, values, onChange, headerAction
   }, [someLayers])
   const cachePreset = MOE_CACHE_PRESETS.includes(moe.cacheMib)
   const cacheShown = moe.cacheMib > 0 && !cachePreset ? String(moe.cacheMib) : ''
+  // What Default means for the cache: the size the backend chose when it loaded
+  // the model, if it reported one; else just Auto.
+  const cacheDefault = memoryFit?.cacheAuto && memoryFit.cacheMiB > 0
+    ? t('placement.moe.cacheDefaultSize', { size: cacheLabel(memoryFit.cacheMiB) })
+    : t('placement.moe.cacheDefault')
   const [cacheText, setCacheText] = useState(cacheShown)
   const typingCache = useRef(false)
   useEffect(() => {
@@ -281,6 +294,21 @@ export default function PlacementSection({ model, values, onChange, headerAction
         {noGpuReason && <p className="dk-hint placement__hint" data-testid="placement-nogpu">{noGpuReason}</p>}
         {mode === 'auto' && !noGpuReason && (
           <p className="dk-hint placement__hint" data-testid="placement-auto-hint">{t('placement.autoHint')}</p>
+        )}
+        {autofit && (
+          <p className="placement__hint placement__autofit" role="status" data-testid="placement-autofit">
+            <Icon name="cpu" className="placement__autofit-icon" />
+            <span>{t(autofit.key, autofit.values)}</span>
+          </p>
+        )}
+        {mode === 'auto' && loadStatus === 'unloaded' && devices.kind === 'gpu' && isLlamaCppBackend(values.backend) && (
+          <p className="dk-hint placement__hint" data-testid="placement-autofit-unloaded">{t('placement.autofitUnloaded')}</p>
+        )}
+        {streaming && (
+          <Callout tone="warn" icon="hard-drive" title={t('placement.streaming.title')} role="status" testId="placement-streaming">
+            {[t(streaming.lead.key, streaming.lead.values), streaming.cache && t(streaming.cache.key, streaming.cache.values), t(streaming.slow)]
+              .filter(Boolean).join(' ')}
+          </Callout>
         )}
         {resourcesError && !resources && (
           <p className="dk-hint placement__hint" role="status">{t('placement.noMachine')}</p>
@@ -455,54 +483,64 @@ export default function PlacementSection({ model, values, onChange, headerAction
                   )}
                 </div>
               )}
-              {expertsOnCpu && (
-                <div className="placement__block" data-testid="placement-moe-cache">
-                  <div className="placement__row placement__row--wrap">
-                    <span className="dk-label" id={`${testId}-moe-cache`}>{t('placement.moe.cache')}</span>
-                    <div className="dk-segmented" role="group" aria-labelledby={`${testId}-moe-cache`}>
+              <div className="placement__block" data-testid="placement-moe-cache">
+                <div className="placement__row placement__row--wrap">
+                  <span className="dk-label" id={`${testId}-moe-cache`}>{t('placement.moe.cache')}</span>
+                  <div className="dk-segmented" role="group" aria-labelledby={`${testId}-moe-cache`}>
+                    <button
+                      type="button"
+                      className="dk-seg"
+                      aria-pressed={moe.cacheMib === null}
+                      data-testid="placement-moe-cache-auto"
+                      onClick={() => writeMoe({ cacheMib: null })}
+                    >
+                      {cacheDefault}
+                    </button>
+                    <button
+                      type="button"
+                      className="dk-seg"
+                      aria-pressed={moe.cacheMib === 0}
+                      data-testid="placement-moe-cache-0"
+                      onClick={() => writeMoe({ cacheMib: 0 })}
+                    >
+                      {t('placement.moe.cacheOff')}
+                    </button>
+                    {MOE_CACHE_PRESETS.map(mib => (
                       <button
+                        key={mib}
                         type="button"
                         className="dk-seg"
-                        aria-pressed={moe.cacheMib === 0}
-                        data-testid="placement-moe-cache-0"
-                        onClick={() => writeMoe({ cacheMib: 0 })}
+                        aria-pressed={moe.cacheMib === mib}
+                        data-testid={`placement-moe-cache-${mib}`}
+                        onClick={() => writeMoe({ cacheMib: mib })}
                       >
-                        {t('placement.moe.cacheOff')}
+                        {cacheLabel(mib)}
                       </button>
-                      {MOE_CACHE_PRESETS.map(mib => (
-                        <button
-                          key={mib}
-                          type="button"
-                          className="dk-seg"
-                          aria-pressed={moe.cacheMib === mib}
-                          data-testid={`placement-moe-cache-${mib}`}
-                          onClick={() => writeMoe({ cacheMib: mib })}
-                        >
-                          {cacheLabel(mib)}
-                        </button>
-                      ))}
-                    </div>
-                    <input
-                      className="dk-input dk-input--mono placement__number"
-                      type="text"
-                      inputMode="numeric"
-                      autoComplete="off"
-                      aria-label={t('placement.moe.cacheMib')}
-                      data-testid="placement-moe-cache-input"
-                      placeholder={t('placement.moe.cachePlaceholder')}
-                      value={cacheText}
-                      onFocus={() => { typingCache.current = true }}
-                      onChange={e => {
-                        const text = e.target.value
-                        setCacheText(text)
-                        if (/^\d+$/.test(text.trim())) writeMoe({ cacheMib: Number(text) })
-                      }}
-                      onBlur={() => { typingCache.current = false; setCacheText(cacheShown) }}
-                    />
+                    ))}
                   </div>
-                  <p className="dk-hint placement__hint" data-testid="placement-moe-cache-hint">{t('placement.moe.cacheHint')}</p>
+                  <input
+                    className="dk-input dk-input--mono placement__number"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    aria-label={t('placement.moe.cacheMib')}
+                    data-testid="placement-moe-cache-input"
+                    placeholder={t('placement.moe.cachePlaceholder')}
+                    value={cacheText}
+                    onFocus={() => { typingCache.current = true }}
+                    onChange={e => {
+                      const text = e.target.value
+                      setCacheText(text)
+                      if (/^\d+$/.test(text.trim())) writeMoe({ cacheMib: Number(text) })
+                    }}
+                    onBlur={() => { typingCache.current = false; setCacheText(cacheShown) }}
+                  />
                 </div>
-              )}
+                <p className="dk-hint placement__hint" data-testid="placement-moe-cache-hint">{t('placement.moe.cacheHint')}</p>
+                {moe.cacheMib === 0 && mode === 'auto' && (
+                  <p className="dk-hint placement__hint" data-testid="placement-moe-cache-off-note">{t('placement.moe.cacheOffNote')}</p>
+                )}
+              </div>
             </>
           )}
           <p className="dk-hint placement__hint" data-testid="placement-moe-note">{t('placement.moe.estimateNote')}</p>

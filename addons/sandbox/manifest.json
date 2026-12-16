@@ -1,4 +1,14 @@
 {
+  "data": {
+    "cache": [
+      "kvm-bin",
+      "runsc",
+      "unpacked"
+    ],
+    "portable": {
+      "unsupported": "Live guests, external images and host mounts require a separate migration."
+    }
+  },
   "api": {
     "max": 2,
     "min": 2
@@ -28,6 +38,7 @@
       ]
     },
     "network": {
+      "exactDestinations": true,
       "kind": "egress-check",
       "title": "Sandbox"
     },
@@ -398,7 +409,8 @@
                 }
               ]
             }
-          ]
+          ],
+          "customProfiles": true
         }
       },
       {
@@ -466,6 +478,44 @@
           },
           "required": [
             "phrase"
+          ],
+          "additionalProperties": false
+        },
+        "uiOnly": true
+      },
+      {
+        "name": "set-start-limit",
+        "description": "Set how long a command may wait for its sandbox, in minutes. Administrators only. The Settings page calls it; no model does.",
+        "kind": "read",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "minutes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 25
+            }
+          },
+          "required": [
+            "minutes"
+          ],
+          "additionalProperties": false
+        },
+        "uiOnly": true
+      },
+      {
+        "name": "set-shared-base",
+        "description": "Set whether new sandboxes of a user share one copy of the files. Administrators only. The Settings page calls it; no model does.",
+        "kind": "read",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "enabled"
           ],
           "additionalProperties": false
         },
@@ -599,6 +649,8 @@
       "status",
       "set-backend",
       "confirm-host",
+      "set-start-limit",
+      "set-shared-base",
       "job",
       "prepare-profile",
       "tool-progress"
@@ -659,7 +711,7 @@
     "min": 1
   },
   "executable": "sandbox",
-  "featureLevel": 14,
+  "featureLevel": 39,
   "host": {
     "max": 1,
     "min": 1

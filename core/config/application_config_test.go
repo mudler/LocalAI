@@ -188,6 +188,19 @@ var _ = Describe("ApplicationConfig RuntimeSettings Conversion", func() {
 			Expect(appConfig.ContextSize).To(Equal(2048))
 		})
 
+		It("keeps detected threads automatic until a saved setting changes them", func() {
+			appConfig := &ApplicationConfig{Threads: 8, ThreadsAutoDetected: true}
+
+			same := 8
+			appConfig.ApplyRuntimeSettings(&RuntimeSettings{Threads: &same})
+			Expect(appConfig.ThreadsAutoDetected).To(BeTrue())
+
+			other := 4
+			appConfig.ApplyRuntimeSettings(&RuntimeSettings{Threads: &other})
+			Expect(appConfig.Threads).To(Equal(4))
+			Expect(appConfig.ThreadsAutoDetected).To(BeFalse())
+		})
+
 		It("should apply watchdog settings and return changed=true", func() {
 			appConfig := &ApplicationConfig{}
 

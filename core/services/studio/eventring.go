@@ -33,6 +33,8 @@ type ringEntry struct {
 // by count and by bytes, oldest out. dropped is the number of the newest event
 // that was evicted: a client that has seen less than that cannot be served.
 type eventRing struct {
+	// to is where the run answers, set before the run emits.
+	to       *session.Destination
 	mu       sync.Mutex
 	run      string
 	last     int
@@ -71,7 +73,7 @@ func mergeable(prev, ev session.Event) bool {
 }
 
 func eventSize(ev session.Event) int {
-	n := 64 + len(ev.Text) + len(ev.Detail) + len(ev.RunID) + len(ev.CallID) + len(ev.Node)
+	n := 64 + len(ev.Text) + len(ev.Detail) + len(ev.RunID) + len(ev.CallID) + len(ev.Node) + len(ev.NodeName)
 	if ev.Tool != nil {
 		n += len(ev.Tool.Name) + len(ev.Tool.Summary) + len(ev.Tool.Output)
 	}

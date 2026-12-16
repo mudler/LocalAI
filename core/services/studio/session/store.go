@@ -243,6 +243,15 @@ const (
 	// tool that acts at once and cannot create triggers: its first message was
 	// written by a page, not typed by the person.
 	OriginPage = "page"
+	// OriginWorkflow marks the chat of an agent step of a workflow run;
+	// OriginID is "<run>/<step>/<item>". Like a trigger run it is unattended:
+	// it acts only within the grants of the workflow and of the agent.
+	OriginWorkflow = "workflow"
+	// OriginAddon marks the chat of a run of a saved agent that an add-on
+	// started for the person who delegated the agent to it (agent.run);
+	// OriginID is the delegation. Its first message is data from the
+	// add-on, and it gets only the tools the person allowed for such runs.
+	OriginAddon = "addon"
 )
 
 // Chat kinds.
@@ -294,7 +303,9 @@ type Entry struct {
 	// delivered. It is nil for every other line and for lines stored before
 	// it existed. It is for display: the model never reads it.
 	Sender *Sender `json:",omitempty"`
-	At     time.Time
+	// Addon is set on a RoleAddon entry.
+	Addon *AddonMessage `json:",omitempty"`
+	At    time.Time
 }
 
 // Sender is the person behind a user message that came from a messaging
@@ -308,6 +319,32 @@ type Sender struct {
 	Username string `json:"username,omitempty"`
 	// Standing is one of the Standing* constants.
 	Standing string `json:"standing,omitempty"`
+	// To is where the answer to the message goes. It stays with a message that
+	// waits, so that no turn carries messages of two destinations. It is not
+	// part of the transcript (see Shown).
+	To *Destination `json:"to,omitempty"`
+}
+
+// Destination is the place in a messaging app where a turn's answer goes.
+type Destination struct {
+	Chat   string `json:"chat"`
+	Thread string `json:"thread,omitempty"`
+	Direct bool   `json:"direct,omitempty"`
+	// Sender is who asked, for the language of the host's sentences.
+	Sender string `json:"sender,omitempty"`
+}
+
+// SamePlace reports whether a and b are the same chat and thread.
+func (d Destination) SamePlace(o Destination) bool { return d.Chat == o.Chat && d.Thread == o.Thread }
+
+// Shown is the sender as a transcript keeps it.
+func (s *Sender) Shown() *Sender {
+	if s == nil || s.To == nil {
+		return s
+	}
+	out := *s
+	out.To = nil
+	return &out
 }
 
 // How the host saw the sender of a connector message. The values are stable:
@@ -423,6 +460,9 @@ const (
 	HostNoteHoldCancelled = "hold_cancelled"
 	HostNoteHoldExpired   = "hold_expired"
 	HostNoteHoldFailed    = "hold_failed"
+	// HostNoteHandover is the end of a handover job, written in the chat that
+	// started it.
+	HostNoteHandover = "handover"
 )
 
 // MaxReasoningBytes is the size limit of a stored reasoning entry, including

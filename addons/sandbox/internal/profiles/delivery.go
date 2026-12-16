@@ -47,6 +47,9 @@ type Choice struct {
 	Pinned   bool  // the image is the previous one, by the administrator's pin
 	Fallback bool
 	Notice   string
+	// Release, when set, ends the caller's claim on Image. Until then no sweep
+	// deletes it. Call it once the sandbox that runs it is counted by InUse.
+	Release func()
 }
 
 // Caps are limits the host sets for every sandbox, in MiB. Zero is no cap.
@@ -59,6 +62,7 @@ type State struct {
 	Percent     int     `json:"percent,omitempty"`
 	Error       string  `json:"error,omitempty"`
 	HasPrevious bool    `json:"hasPrevious,omitempty"`
+	Rev         string  `json:"rev,omitempty"` // contract.ImageRev of the image; custom only
 	Image       string  `json:"-"`
 	Fraction    float64 `json:"-"`
 }
@@ -75,8 +79,9 @@ type Options struct {
 	// the backend has none (it then runs no profiles).
 	Cache func() (sandbox.ImageCache, error)
 	// ForgetOld is called for each old image the cache must drop, so it can
-	// clear every backend's cache folder. Nil: the active cache only.
-	ForgetOld func(ctx context.Context, ref string)
+	// clear every backend's cache folder. Nil: the active cache only. After an
+	// error the image stays pending and a later sweep calls it again.
+	ForgetOld func(ctx context.Context, ref string) error
 	// InUse returns the image references that running sandboxes use. They
 	// are not deleted while they run.
 	InUse                   func() map[string]bool
@@ -84,11 +89,14 @@ type Options struct {
 	Now                     func() time.Time
 }
 
-// record is what the add-on remembers of the digests of one profile.
+// record is what the add-on remembers of one profile: its digests, and the
+// definition of a custom one.
 type record struct {
 	Current  string   `json:"current,omitempty"`
 	Previous string   `json:"previous,omitempty"`
 	Pending  []string `json:"pending,omitempty"` // old images still in use, to delete later
+	// Custom is the definition of a custom profile, nil for a declared one.
+	Custom *contract.ImageProfile `json:"custom,omitempty"`
 }
 
 type pull struct {
@@ -109,7 +117,21 @@ type Delivery struct {
 	mu    sync.Mutex
 	rec   map[string]record
 	pulls map[string]*pull // by image reference
+	// By cache key: claims counts the calls that may still boot an image, and
+	// forgetting holds the deletions that run now, closed when they end.
+	claims     map[string]int
+	forgetting map[string]chan struct{}
+
+	// The work in the background: pulls, sweeps and preparations. Close ends
+	// ctx and waits for bg. closed is guarded by mu; bg grows only under it.
+	ctx    context.Context
+	cancel context.CancelFunc
+	bg     sync.WaitGroup
+	closed bool
 }
+
+// errClosed says the add-on is stopping.
+var errClosed = errors.New("the add-on is stopping")
 
 // New reads the record in DataDir.
 func New(o Options) (*Delivery, error) {
@@ -125,7 +147,9 @@ func New(o Options) (*Delivery, error) {
 	if o.Cache == nil {
 		return nil, errors.New("profiles: a cache is required")
 	}
-	d := &Delivery{o: o, path: filepath.Join(o.DataDir, "profiles-cache.json"), rec: map[string]record{}, pulls: map[string]*pull{}}
+	d := &Delivery{o: o, path: filepath.Join(o.DataDir, "profiles-cache.json"), rec: map[string]record{}, pulls: map[string]*pull{},
+		claims: map[string]int{}, forgetting: map[string]chan struct{}{}}
+	d.ctx, d.cancel = context.WithCancel(context.Background())
 	raw, err := os.ReadFile(d.path)
 	switch {
 	case errors.Is(err, os.ErrNotExist):
@@ -140,6 +164,37 @@ func New(o Options) (*Delivery, error) {
 	return d, nil
 }
 
+// Close stops the pulls and preparations and waits for them and for the sweeps
+// in the background, so that nothing writes to the data directory after it
+// returns. A deletion that runs is not cancelled. It returns the error of ctx
+// when that ends first; the work goes on then. No new work starts after Close.
+func (d *Delivery) Close(ctx context.Context) error {
+	d.mu.Lock()
+	d.closed = true
+	d.mu.Unlock()
+	d.cancel()
+	done := make(chan struct{})
+	go func() { d.bg.Wait(); close(done) }()
+	select {
+	case <-done:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// begin counts one piece of work that Close waits for. It is false after
+// Close. The caller calls d.bg.Done when it is true.
+func (d *Delivery) begin() bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.closed {
+		return false
+	}
+	d.bg.Add(1)
+	return true
+}
+
 func (d *Delivery) saveLocked() {
 	raw, _ := json.Marshal(d.rec)
 	if err := os.MkdirAll(d.o.DataDir, 0o700); err == nil {
@@ -149,7 +204,7 @@ func (d *Delivery) saveLocked() {
 	}
 }
 
-func (d *Delivery) profile(id string) (contract.ExecutionProfile, bool) {
+func (d *Delivery) declared(id string) (contract.ExecutionProfile, bool) {
 	for _, p := range d.o.Declared {
 		if p.ID == id {
 			return p, true
@@ -157,13 +212,6 @@ func (d *Delivery) profile(id string) (contract.ExecutionProfile, bool) {
 	}
 	return contract.ExecutionProfile{}, false
 }
-
-// Known returns the profiles of this release.
-func (d *Delivery) Known() []contract.ExecutionProfile { return d.o.Declared }
-
-// Current is the image reference of this release for a profile, "" when the
-// release has none.
-func (d *Delivery) Current(id string) string { return d.o.Images[id] }
 
 // limits turns a profile and the host caps into the numbers of a Choice.
 func limits(p contract.ExecutionProfile, caps Caps) (cpus int, mem, disk int64) {
@@ -192,6 +240,17 @@ func (d *Delivery) Resolve(ctx context.Context, id string, pin bool, caps Caps) 
 	}
 	reason := err.Error()
 	xlog.Warn("sandbox: profile not usable, running base", "profile", id, "reason", reason)
+	if _, ok := d.declared(id); !ok && !errors.Is(err, errNoProfile) {
+		// The log above has the real error, which may name the image.
+		switch {
+		case errors.Is(err, errNoCache):
+			reason = errNoCache.Error()
+		case errors.Is(err, errStillPreparing), errors.Is(err, ctx.Err()):
+			reason = errStillPreparing.Error() // the pull goes on without this call
+		default:
+			reason = customReason
+		}
+	}
 	b, berr := d.resolve(ctx, Base, false, caps)
 	if berr != nil {
 		return Choice{}, fmt.Errorf("the %s profile could not be prepared (%s) and neither could base: %w", id, reason, berr)
@@ -201,43 +260,100 @@ func (d *Delivery) Resolve(ctx context.Context, id string, pin bool, caps Caps) 
 	return b, nil
 }
 
-// errNoCache says the active backend keeps no images.
-var errNoCache = errors.New("this backend runs no profiles")
+var (
+	// errNoCache says the active backend keeps no images.
+	errNoCache        = errors.New("this backend runs no custom profiles")
+	errStillPreparing = errors.New("it is still being prepared")
+)
 
 func (d *Delivery) resolve(ctx context.Context, id string, pin bool, caps Caps) (Choice, error) {
-	p, ok := d.profile(id)
-	if !ok {
-		return Choice{}, errors.New("no such profile")
-	}
-	cpus, mem, disk := limits(p, caps)
-	cache, err := d.o.Cache()
-	if err != nil || cache == nil {
-		// The host backend has no images: the call runs on the host as it
-		// always did, and the profile only names the limits it would have.
-		return Choice{ID: id, CPUs: cpus, Memory: mem, Disk: disk}, nil
-	}
-	image := d.o.Images[id]
-	if image == "" {
-		return Choice{}, errors.New("this release has no image for it")
-	}
-	ref, pinned := image, false
+	cache, cerr := d.o.Cache()
+	hasCache := cerr == nil && cache != nil
+	var (
+		p                contract.ExecutionProfile
+		declared, pinned bool
+		ref, key         string
+	)
+	// One critical section reads the definition and claims its image, so that
+	// no sweep comes between. It starts over after waiting for a deletion.
 	d.mu.Lock()
-	if prev := d.rec[id].Previous; pin && prev != "" {
-		ref, pinned = prev, true
+	for {
+		p, declared = d.declared(id)
+		r := d.rec[id]
+		if !declared {
+			if r.Custom == nil {
+				d.mu.Unlock()
+				return Choice{}, errNoProfile
+			}
+			p = customProfile(*r.Custom)
+		}
+		if !hasCache {
+			d.mu.Unlock()
+			if !declared {
+				return Choice{}, errNoCache
+			}
+			// The host backend has no images: the call runs on the host as it
+			// always did, and the profile only names the limits it would have.
+			cpus, mem, disk := limits(p, caps)
+			return Choice{ID: id, CPUs: cpus, Memory: mem, Disk: disk}, nil
+		}
+		ref, pinned = d.currentLocked(id, r), false
+		if ref == "" {
+			d.mu.Unlock()
+			if !declared {
+				return Choice{}, errNoBaseImage
+			}
+			return Choice{}, errors.New("this release has no image for it")
+		}
+		if declared && pin && r.Previous != "" {
+			ref, pinned = r.Previous, true
+		}
+		key = cacheKey(ref)
+		// A pull starts only under a claim, so waiting here also keeps pulls
+		// away from an entry that is being deleted.
+		if deleted := d.forgetting[key]; deleted != nil {
+			d.mu.Unlock()
+			select {
+			case <-deleted:
+			case <-ctx.Done():
+				return Choice{}, ctx.Err()
+			}
+			d.mu.Lock()
+			continue
+		}
+		d.claims[key]++
+		// A custom profile can be removed or changed while its image is pulled,
+		// and the caller may stop waiting. The reference is marked now, so that
+		// a sweep finds it then; while the definition wants it, it is kept.
+		if !declared && r.Current != ref {
+			r.pend(ref)
+			d.rec[id] = r
+			d.saveLocked()
+		}
+		d.mu.Unlock()
+		break
 	}
-	d.mu.Unlock()
-	if err := d.ensure(ctx, cache, id, ref); err != nil {
+	release := sync.OnceFunc(func() {
+		d.mu.Lock()
+		defer d.mu.Unlock()
+		if d.claims[key]--; d.claims[key] == 0 {
+			delete(d.claims, key)
+		}
+	})
+	if err := d.ensure(ctx, cache, p.Title, ref); err != nil {
+		release()
 		return Choice{}, err
 	}
 	if !pinned {
 		d.noteCurrent(ctx, cache, id, ref)
 	}
-	return Choice{ID: id, Image: ref, CPUs: cpus, Memory: mem, Disk: disk, Pinned: pinned}, nil
+	cpus, mem, disk := limits(p, caps)
+	return Choice{ID: id, Image: ref, CPUs: cpus, Memory: mem, Disk: disk, Pinned: pinned, Release: release}, nil
 }
 
 // ensure makes ref ready in the cache, pulling it when needed. Callers of the
 // same reference share one pull, which keeps going when a caller stops waiting.
-func (d *Delivery) ensure(ctx context.Context, cache sandbox.ImageCache, id, ref string) error {
+func (d *Delivery) ensure(ctx context.Context, cache sandbox.ImageCache, title, ref string) error {
 	if cache.ImageCached(ctx, ref) {
 		return nil
 	}
@@ -262,8 +378,7 @@ func (d *Delivery) ensure(ctx context.Context, cache sandbox.ImageCache, id, ref
 			return
 		}
 		last = percent
-		profile, _ := d.profile(id)
-		w := &contract.ToolProgress{Message: "Preparing the " + profile.Title + " image"}
+		w := &contract.ToolProgress{Message: "Preparing the " + title + " image"}
 		if percent >= 0 {
 			w.Percent = &percent
 		}
@@ -283,7 +398,7 @@ func (d *Delivery) ensure(ctx context.Context, cache sandbox.ImageCache, id, ref
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-budget.C:
-			return fmt.Errorf("it is still being prepared after %d minutes", int(d.o.WaitBudget.Minutes()))
+			return fmt.Errorf("%w after %d minutes", errStillPreparing, int(d.o.WaitBudget.Minutes()))
 		case <-tick:
 			report()
 		}
@@ -309,11 +424,16 @@ func (d *Delivery) startPull(cache sandbox.ImageCache, ref string) (*pull, error
 			return pl, nil
 		}
 	}
+	if d.closed {
+		return nil, errClosed
+	}
 	pl := &pull{progress: &ociimage.Progress{}, done: make(chan struct{})}
 	d.pulls[ref] = pl
+	d.bg.Add(1)
 	go func() {
+		defer d.bg.Done()
 		defer close(pl.done)
-		ctx, cancel := context.WithTimeout(ociimage.WithProgress(context.Background(), pl.progress), pullTimeout)
+		ctx, cancel := context.WithTimeout(ociimage.WithProgress(d.ctx, pl.progress), pullTimeout)
 		defer cancel()
 		if err := cache.PrepareImage(ctx, ref); err != nil {
 			xlog.Warn("sandbox: image pull failed", "image", ref, "error", err)
@@ -325,55 +445,51 @@ func (d *Delivery) startPull(cache sandbox.ImageCache, ref string) (*pull, error
 }
 
 // noteCurrent records that ref is the current image of a profile. When the
-// current digest changed, the old current becomes the previous one, and the
-// image that was previous before is deleted unless a sandbox still runs it.
+// current digest of a declared profile changed, the old current becomes the
+// previous one, and the image that was previous before is deleted unless a
+// sandbox still runs it. A custom profile keeps no previous image.
 func (d *Delivery) noteCurrent(ctx context.Context, cache sandbox.ImageCache, id, ref string) {
 	d.mu.Lock()
 	r := d.rec[id]
-	if r.Current != ref {
-		if r.Previous != "" && r.Previous != r.Current {
-			r.Pending = append(r.Pending, r.Previous)
+	_, declared := d.declared(id)
+	switch {
+	case !declared && d.currentLocked(id, r) != ref:
+		r.pend(ref) // removed or changed while it was pulled
+	case r.Current == ref:
+	case !declared:
+		r.pend(r.Current)
+		r.Current = ref
+	default:
+		if r.Previous != r.Current {
+			r.pend(r.Previous)
 		}
 		if r.Current != "" {
 			r.Previous = r.Current
 		}
 		r.Current = ref
 	}
-	var keep []string
-	pending := r.Pending
-	r.Pending = nil
-	inUse := map[string]bool{}
-	if d.o.InUse != nil {
-		inUse = d.o.InUse()
-	}
-	var drop []string
-	for _, old := range pending {
-		switch {
-		case old == r.Current || old == r.Previous:
-		case inUse[old]:
-			keep = append(keep, old)
-		default:
-			drop = append(drop, old)
-		}
-	}
-	r.Pending = keep
 	d.rec[id] = r
-	d.saveLocked()
 	d.mu.Unlock()
-	for _, old := range drop {
-		if d.o.ForgetOld != nil {
-			d.o.ForgetOld(ctx, old)
-		} else if err := cache.ForgetImage(ctx, old); err != nil {
-			xlog.Warn("sandbox: cannot delete an old image", "image", old, "error", err)
-		}
-	}
+	d.sweep(ctx, cache)
 }
 
 // Prepare warms one profile without creating a sandbox or falling back to base.
 // Call from a background worker; a command arriving meanwhile joins the pull.
 func (d *Delivery) Prepare(ctx context.Context, id string) {
-	if _, err := d.resolve(ctx, id, false, Caps{}); err != nil {
+	if !d.begin() {
+		return
+	}
+	defer d.bg.Done()
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	defer context.AfterFunc(d.ctx, cancel)()
+	c, err := d.resolve(ctx, id, false, Caps{})
+	if err != nil {
 		xlog.Warn("sandbox: could not prepare the image ahead of use", "profile", id, "error", err)
+		return
+	}
+	if c.Release != nil {
+		c.Release() // no sandbox follows
 	}
 }
 
@@ -388,7 +504,7 @@ func (d *Delivery) Prepull(ctx context.Context, hint *contract.PreparationHint) 
 		return
 	}
 	def := hint.Default
-	if def != "" && d.Current(def) == "" {
+	if def != "" && d.o.Images[def] == "" {
 		def = Base
 	} // release has no image for its default
 	if slices.Contains(hint.Eligible, def) {
@@ -397,7 +513,8 @@ func (d *Delivery) Prepull(ctx context.Context, hint *contract.PreparationHint) 
 	d.mu.Lock()
 	var ids []string
 	for id, r := range d.rec {
-		if id != def && slices.Contains(hint.Eligible, id) && r.Current != "" && d.Current(id) != "" && r.Current != d.Current(id) {
+		// Only images of the release: a custom one waits for its first use.
+		if image := d.o.Images[id]; id != def && slices.Contains(hint.Eligible, id) && r.Current != "" && image != "" && r.Current != image {
 			ids = append(ids, id)
 		}
 	}
@@ -407,16 +524,26 @@ func (d *Delivery) Prepull(ctx context.Context, hint *contract.PreparationHint) 
 	}
 }
 
-// Status returns the state of the image of each profile of this release.
+// Status returns the state of the image of each profile Known returns.
 func (d *Delivery) Status(ctx context.Context) []State {
 	cache, cerr := d.o.Cache()
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	out := make([]State, 0, len(d.o.Declared))
-	for _, p := range d.o.Declared {
-		ref := d.o.Images[p.ID]
-		st := State{ID: p.ID, Phase: PhaseIdle, Image: ref, HasPrevious: d.rec[p.ID].Previous != ""}
+	known := d.knownLocked()
+	out := make([]State, 0, len(known))
+	for _, p := range known {
+		r := d.rec[p.ID]
+		ref := d.currentLocked(p.ID, r)
+		st := State{ID: p.ID, Phase: PhaseIdle, Image: ref, HasPrevious: r.Previous != ""}
+		_, declared := d.declared(p.ID)
+		if !declared {
+			st.Rev, st.HasPrevious = contract.ImageRev(r.Custom.Image), false
+		}
 		switch pl, pulling := d.pulls[ref]; {
+		case !declared && (cerr != nil || cache == nil):
+			st.Phase = PhaseAbsent // this backend runs no custom profiles
+		case !declared && ref == "":
+			st.Phase, st.Error = PhaseFailed, errNoBaseImage.Error()
 		case ref == "":
 			st.Phase = PhaseAbsent
 		case cerr != nil || cache == nil:

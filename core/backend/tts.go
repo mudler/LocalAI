@@ -147,11 +147,16 @@ func ModelTTS(
 	}
 
 	if err != nil {
+		// No caller gets the path of a failed synthesis, so nothing else
+		// would ever remove what the backend or the distributed fetch left
+		// there, often an empty file.
+		removeFailedOutput(filePath)
 		return "", nil, err
 	}
 
 	// return RPC error if any
 	if !res.Success {
+		removeFailedOutput(filePath)
 		return "", nil, fmt.Errorf("error during TTS: %s", res.Message)
 	}
 
@@ -327,4 +332,10 @@ func ModelTTSStream(
 		return callbackErr
 	}
 	return err
+}
+
+// removeFailedOutput removes the output file of a failed generation. Most of
+// the time the backend never wrote it, so a failure to remove it is ignored.
+func removeFailedOutput(path string) {
+	_ = os.Remove(path)
 }

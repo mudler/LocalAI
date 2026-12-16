@@ -1,4 +1,5 @@
 {
+  "lanInstance": "Instans LAN",
   "title": "Berbagi",
   "supporting": "Perangkat dan remote yang terhubung ke server ini lewat P2P, serta undangan yang mengizinkan mereka masuk.",
   "loadStatusFailed": "Tidak dapat membaca status P2P.",

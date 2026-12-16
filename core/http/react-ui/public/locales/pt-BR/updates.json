@@ -300,7 +300,10 @@
       "releaseNamed": "Liberar a retenção de {{name}}",
       "more": "Mais ações para {{name}}",
       "adopt": "Adotar",
-      "adoptNamed": "Adotar {{name}}"
+      "adoptNamed": "Adotar {{name}}",
+      "retryAdopt": "Tentar adotar de novo",
+      "retryAdoptNamed": "Tentar adotar {{name}} de novo",
+      "choose": "Escolher galeria e entrada"
     },
     "dialog": {
       "title": "Atualizar {{name}}?",
@@ -376,7 +379,41 @@
       "legend": "Entradas da galeria",
       "gallery": "Galeria {{gallery}}",
       "after": "O LocalAI registra a entrada e verifica suas atualizações. Sua configuração não muda.",
-      "failed": "Não foi possível adotar: {{message}}"
+      "failed": "Não foi possível adotar: {{message}}",
+      "introNone": "Informe a galeria e a entrada de onde este modelo veio.",
+      "galleryLabel": "Galeria",
+      "galleryAny": "Qualquer galeria",
+      "search": "Buscar entradas",
+      "match": "corresponde a este modelo",
+      "loading": "Carregando entradas...",
+      "none": "Nenhuma entrada encontrada nesta galeria. Tente outra busca ou digite galeria@entrada abaixo.",
+      "pickGallery": "Escolha uma galeria para listar suas entradas, ou digite galeria@entrada abaixo.",
+      "freeLabel": "Ou digite galeria@entrada",
+      "freePlaceholder": "galeria@entrada",
+      "needsInput": "Precisa da sua escolha: {{message}}",
+      "rowFailed": "Não foi possível adotar: {{message}}"
+    },
+    "bulk": {
+      "title": "Modelos sem galeria registrada",
+      "count": "{{count}} modelos não têm origem de galeria registrada.",
+      "adoptAll": "Adotar todos ({{count}})",
+      "dismissAll": "Dispensar todos",
+      "summary": "{{adopted}} adotados, {{input}} precisam da sua escolha, {{failed}} falharam.",
+      "leftInput": "{{name}} precisa de uma galeria e de uma entrada: {{message}}",
+      "leftFailed": "{{name}} falhou: {{message}}",
+      "retry": "Tentar de novo os {{count}} restantes",
+      "done": "Adotar todos: {{adopted}} adotados, {{input}} precisam da sua escolha, {{failed}} falharam."
+    },
+    "dismiss": {
+      "action": "Dispensar (não acompanhar)",
+      "done": "{{count}} modelos deixaram de ser acompanhados.",
+      "restored": "{{count}} modelos voltaram a ser acompanhados.",
+      "failed": "Não foi possível mudar o que é acompanhado: {{message}}",
+      "restore": "Restaurar",
+      "restoreNamed": "Restaurar {{name}}",
+      "restoreAll": "Restaurar todos",
+      "group": "Não acompanhados: {{count}}",
+      "chip": "Não acompanhado"
     }
   },
   "review": {

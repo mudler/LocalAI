@@ -55,10 +55,6 @@
   "tool": {
     "running": "Running",
     "failed": "Failed",
-    "applied": "Changed {{addon}}: {{count}} applied.",
-    "appliedNone": "Changed {{addon}}.",
-    "notUndoable": "This cannot be undone.",
-    "notUndoableWhy": "This cannot be undone: {{reason}}.",
     "undo": "Undo",
     "undoing": "Undoing.",
     "undoDone": "Undone.",
@@ -70,7 +66,6 @@
     "undoDenied": "Not undone. Your role on this data does not allow it.",
     "undoUnknown": "Not sure the undo went through. Press Undo to check; it will not run twice.",
     "undoUnavailable": "Not undone. The add-on could not be reached.",
-    "waiting": "{{addon}} left this change waiting; it was not applied.",
     "refused": {
       "anAddon": "the add-on",
       "not_permitted": "You do not have the permission {{addon}} needs for this. Nothing was changed. An administrator can grant it.",
@@ -78,6 +73,47 @@
       "not_running": "{{addon}} is starting or stopped, so nothing was sent. Try again in a moment.",
       "invalid_request": "{{addon}} refused the request:",
       "said": "It said: {{message}}"
+    },
+    "card": {
+      "ran_one": "Ran 1 command",
+      "ran_other": "Ran {{count}} commands",
+      "ranOn_one": "Ran 1 command on {{name}}",
+      "ranOn_other": "Ran {{count}} commands on {{name}}",
+      "changed_one": "Made 1 change",
+      "changed_other": "Made {{count}} changes",
+      "changedOn_one": "Made 1 change in {{name}}",
+      "changedOn_other": "Made {{count}} changes in {{name}}",
+      "files_one": "1 output file",
+      "files_other": "{{count}} output files",
+      "failed_one": "1 failed",
+      "failed_other": "{{count}} failed",
+      "waiting_one": "1 not applied",
+      "waiting_other": "{{count}} not applied",
+      "canUndo_one": "1 can be undone",
+      "canUndo_other": "{{count}} can be undone",
+      "applied_one": "{{count}} applied",
+      "applied_other": "{{count}} applied",
+      "noUndoRun_one": "The command ran, so it cannot be undone.",
+      "noUndoRun_other": "The commands ran, so they cannot be undone.",
+      "noUndo_one": "This change cannot be undone.",
+      "noUndo_other": "These changes cannot be undone.",
+      "noUndoWhy_one": "This change cannot be undone: {{reason}}.",
+      "noUndoWhy_other": "These changes cannot be undone: {{reason}}.",
+      "someNoUndo_one": "1 of these changes cannot be undone.",
+      "someNoUndo_other": "{{count}} of these changes cannot be undone.",
+      "noUndoTag": "No undo",
+      "download": "A file shows only its first part here. Download it to read all of it.",
+      "exit": "Exit code {{code}}",
+      "notApplied": "Not applied",
+      "previewStart": "The first part of the file.",
+      "pageNoDownload": "A web page is not offered for download.",
+"pageSealed": "This file cannot be downloaded or previewed.",
+      "downloadButton": "Download",
+      "downloadFile": "Download {{name}}",
+      "review": "Review and confirm",
+      "reviewUnavailable": "The add-on is off or cannot show its approval here, so this change cannot be opened from the chat.",
+      "held_one": "1 change waits for your confirmation",
+      "held_other": "{{count}} changes wait for your confirmation"
     }
   },
   "app": {
@@ -111,7 +147,8 @@
     "pending": "Deleting",
     "mcp": "The connector is deleted with its saved token, headers and environment. A saved agent that names it can no longer use it.",
     "task": "The task is deleted. Its jobs stay until their retention passes.",
-    "connector": "The connector stops and its settings are deleted."
+    "connector": "The connector stops and its settings are deleted.",
+    "workflow": "The workflow, its runs and its start are deleted."
   },
   "memoryNotice": "Chats are kept in memory only. They are lost when the server restarts.",
   "attach": {
@@ -302,7 +339,8 @@
     "source": {
       "trigger": "Trigger",
       "connector": "Connector",
-      "system": "LocalAI"
+      "system": "LocalAI",
+      "addon": "Add-on: {{name}}"
     },
     "itemUnread": "{{title}}, unread",
     "arrived": "New notification: {{title}}",
@@ -390,6 +428,9 @@
           "title": "Model {{name}}: old version removed",
           "body_one": "{{count}} old file deleted.",
           "body_other": "{{count}} old files deleted."
+        },
+        "evicted": {
+          "title": "Unloaded {{names}} on {{node}} to load {{model}}"
         }
       },
       "run": {
@@ -443,6 +484,12 @@
         "dropped": "The reminder for \"{{title}}\" was removed with its watch.",
         "lastKnown": "Set the reminder for the next \"{{title}}\": {{when}}. It is the last time known; a change of the item sets the ones after it.",
         "seriesEnded": "No later time of \"{{title}}\" is known, so it has no reminder now. A change of the item sets the next one."
+      },
+      "approval": {
+        "title": "{{workflow}} waits for you",
+        "step": "{{step}}: approve or reject it before it runs.",
+        "agentCall": "{{step}}: the agent wants to make a call that sends or deletes.",
+        "message": "{{step}}: {{message}}"
       }
     },
     "tabs": {
@@ -487,7 +534,27 @@
     "openUpdates": "Open Updates",
     "updatesPending_one": "{{count}} update available",
     "updatesPending_other": "{{count}} updates available",
-    "updatesNone": "Everything is up to date"
+    "updatesNone": "Everything is up to date",
+    "approvals": {
+      "title": "Waiting for you",
+      "stepTitle": "{{workflow}}: {{step}}",
+      "callTitle": "{{workflow}} wants to use {{tool}}",
+      "ofOwner": "Shared by {{name}}",
+      "until": "Closes {{when}}",
+      "readOnly": "You can see this request, but only people who can edit the project can answer it.",
+      "approve": "Approve",
+      "approveEdited": "Approve with changes",
+      "reject": "Reject",
+      "edit": "Change first",
+      "badJson": "{{field}} is not written correctly. Check its brackets and quotes.",
+      "offTitle": "Approvals are off on this server.",
+      "offBody": "An administrator turned them off: automations send and delete without asking anyone.",
+      "receipt": {
+        "approved": "Approved. The automation goes on.",
+        "rejected": "Rejected. The step does not run.",
+        "closed": "Someone already answered, or the request closed."
+      }
+    }
   },
   "connectorsPage": {
     "title": "Connections",
@@ -659,8 +726,8 @@
       "changes": "Suggested changes",
       "memory": "Memory",
       "history": "Past chats",
-      "localai_client": "LocalAI client",
-      "localai_admin": "LocalAI admin"
+      "localai_client": "{{appName}} client",
+      "localai_admin": "{{appName}} admin"
     },
     "builtinBy": "{{tools}} · built-in",
     "onDemand": "Loaded on demand",
@@ -717,7 +784,7 @@
     },
     "consent": {
       "title": "Run this command on this machine?",
-      "body": "Commands run on this machine with no isolation. They can read files that LocalAI can read and reach the internet and your network.",
+      "body": "Commands run on this machine with no isolation. They can read files that {{appName}} can read and reach the internet and your network.",
       "once": "Run once",
       "always": "Always on this instance",
       "deny": "Don't run",
@@ -993,6 +1060,8 @@
       "basics": "Connection",
       "name": "Name",
       "nameHelp": "Shown in the Tools menu of a chat.",
+      "agentsOnly": "Only for agents",
+      "agentsOnlyHelp": "Not offered in chats without an agent. A saved agent that names it still uses it.",
       "url": "Address",
       "urlHelp": "Servers on a private network are refused unless an administrator allows them.",
       "command": "Command",
@@ -1177,7 +1246,21 @@
     "task": "Task",
     "answer": "Answer",
     "waiting": "Waiting for: {{what}}",
-    "looping": "Looping"
+    "looping": "Looping",
+    "waitingForYou": "Waiting for you",
+    "question": "Question #{{code}}",
+    "change": "Change to approve #{{code}}",
+    "answerLabel": "Your answer",
+    "send": "Answer",
+    "approve": "Approve",
+    "deny": "Deny",
+    "summaryOnly": "This is a summary. See the Add-ons page for the whole change.",
+    "connection": "Connection: {{name}}",
+    "ended": {
+      "stopped": "Stopped",
+      "failed": "Failed",
+      "expired": "Expired"
+    }
   },
   "vision": {
     "describedBy": "This model can't look at images. Pick another model, or the image will be described by {{model}}.",
@@ -1203,6 +1286,8 @@
     "rules": "Rules of this chat",
     "cards": "Requests of this chat",
     "ruleAllow": "Allowed for this chat",
+    "removeSandboxLabel": "Remove the block on {{host}} for isolated commands",
+    "ruleSandboxDeny": "Blocked for isolated commands in this chat",
     "ruleDeny": "Denied for this chat",
     "aboveLimit": "above the limit, does not apply",
     "remove": "Remove",
@@ -1239,9 +1324,10 @@
       "rowOff": "Off: the administrator has not allowed network access.",
       "runner": "the add-on that runs commands"
     },
-    "allowedHostsOff": "They apply when the network is on.",
+    "allowedHostsOff": "They are allowed without asking, unless you switch the network to Off for this chat.",
     "allowedHostsNote": "Custom domains added by your administrator: {{count}}.",
     "customDomains": "Custom reaches the package registries and these domains, set by your administrator:",
+    "denyDestination": "Block {{host}} in this chat",
     "customEmpty": "Custom reaches the package registries only. Your administrator has not added other domains.",
     "customLabel": "Custom domains",
     "customEdit": "Edit domains",
@@ -1929,6 +2015,7 @@
     "tools": "Programs: {{tools}}",
     "notAllowed": "Your administrator has not given you this profile",
     "absent": "This release has no image for it",
+    "customAbsent": "Custom images cannot run on this host",
     "unavailable": "{{title}} is not available: {{reason}}.",
     "draft": "The new chat starts in {{title}}. Pick a profile here, or change it later in the chat.",
     "source": {
@@ -1939,7 +2026,7 @@
     "switchWarning": "Switching restarts the sandbox. Your files stay. Running processes and installed packages are lost.",
     "switchTo": "Switch to {{title}}",
     "cancel": "Cancel",
-    "preparing": "Preparing the {{title}} image, {{percent}}%",
+    "preparing": "Preparing the {{title}} image",
     "failed": "The {{title}} image could not be prepared: {{error}}",
     "fallback": "{{title}} could not be used, so commands run in {{base}}.",
     "newerImage": "A newer image is available. It applies when the sandbox restarts.",
@@ -1973,7 +2060,50 @@
       "reload": "Reload",
       "ownerError": "Owner settings are unavailable or changed: {{message}}",
       "save": "Save",
-      "loadError": "The sandbox profiles could not be read."
+      "loadError": "The sandbox profiles could not be read.",
+      "custom": {
+        "title": "Custom profiles",
+        "intro": "Profiles with your own images. Only administrators can add them. Each image must be named by digest and be in a registry that allows an anonymous pull.",
+        "new": "New profile",
+        "providerDefault": "Provider default",
+        "toolsPlaceholder": "go, make",
+        "field": {
+          "id": "ID",
+          "title": "Name",
+          "description": "Description",
+          "image": "Image (name@sha256:…)",
+          "cpus": "CPUs",
+          "memory_mib": "Memory, in MiB",
+          "disk_mib": "Disk, in MiB",
+          "tools": "Programs the image adds, separated by commas"
+        },
+        "error": {
+          "id": "ID: lower case letters, digits and -, starting with a letter, at most 32 characters. It must not repeat or be base, media or office.",
+          "title": "Name: 1 to 40 characters of plain text.",
+          "description": "Description: 1 to 200 characters of plain text.",
+          "image": "Image: use name@sha256:<digest>, at most 512 characters. A tag is not accepted.",
+          "cpus": "CPUs: 0 to 64.",
+          "memory_mib": "Memory: 0, or 256 to 262144 MiB.",
+          "disk_mib": "Disk: 0, or 64 to 1048576 MiB.",
+          "tools": "Programs: at most 24, each at most 40 characters, none repeated.",
+          "count": "There are too many custom profiles."
+        },
+        "phase": {
+          "idle": "Not prepared yet",
+          "ready": "Ready",
+          "pulling": "Preparing, {{percent}}%",
+          "failed": "Failed",
+          "absent": "No image"
+        },
+        "notOffered": "Not offered by the current backend",
+        "prepare": "Prepare now",
+        "cannotPrepare": "The current backend cannot prepare this image.",
+        "prepareError": "The image could not be prepared: {{message}}",
+        "remove": "Remove profile",
+        "add": "Add profile",
+        "limit": "You can add at most {{max}} profiles.",
+        "unsupported": "Update this add-on to add profiles with your own images."
+      }
     }
   },
   "harness": {
@@ -2049,6 +2179,8 @@
     "sourcePick": "Choose an add-on",
     "types": "Changes to take",
     "typesHelp": "Leave all unticked to take every change.",
+    "typeOneHelp": "Choose one change. An automation takes one at a time.",
+    "typeAny": "Every change",
     "offset": "Remind me",
     "none": "No default reminder",
     "atTime": "At the time",

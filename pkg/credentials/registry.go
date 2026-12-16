@@ -35,6 +35,12 @@ func (storeKeychain) Resolve(target authn.Resource) (authn.Authenticator, error)
 	if !ok {
 		return authn.Anonymous, nil
 	}
+	// What an add-on set yields to the login the operator made.
+	if c.managed {
+		if login, ok := dockerLogin(target); ok {
+			return login, nil
+		}
+	}
 	secret, err := c.resolve()
 	if err != nil {
 		return nil, err
@@ -49,8 +55,22 @@ func (storeKeychain) Resolve(target authn.Resource) (authn.Authenticator, error)
 	return authn.Anonymous, nil
 }
 
+// dockerLogin is the docker config entry for target, if it holds one.
+func dockerLogin(target authn.Resource) (authn.Authenticator, bool) {
+	a, err := authn.DefaultKeychain.Resolve(target)
+	if err != nil || a == authn.Anonymous {
+		return nil, false
+	}
+	cfg, err := a.Authorization()
+	if err != nil || cfg == nil || *cfg == (authn.AuthConfig{}) {
+		return nil, false
+	}
+	return a, true
+}
+
 // Keychain consults the credentials store first and docker config second, so
-// hosts that already rely on `docker login` keep working unchanged.
+// hosts that already rely on `docker login` keep working unchanged. A managed
+// rule comes after docker config.
 func Keychain() authn.Keychain {
 	return authn.NewMultiKeychain(storeKeychain{}, authn.DefaultKeychain)
 }
@@ -77,31 +97,51 @@ func orasMatchURL(repository, hostport string) string {
 // let repository-scoped rules match.
 func OrasCredential(repository string) auth.CredentialFunc {
 	return func(ctx context.Context, hostport string) (auth.Credential, error) {
-		if c, ok := Default().Match(orasMatchURL(repository, hostport)); ok {
-			secret, err := c.resolve()
-			if err != nil {
-				return auth.EmptyCredential, err
-			}
-			switch c.Kind {
-			case KindBasic:
-				return auth.Credential{Username: secret.username, Password: secret.password}, nil
-			case KindBearer:
-				return auth.Credential{AccessToken: secret.bearer}, nil
+		c, ok := Default().Match(orasMatchURL(repository, hostport))
+		if ok && !c.managed {
+			if cred, done, err := orasFromRule(c); done {
+				return cred, err
 			}
 		}
-		docker, err := orascreds.NewStoreFromDocker(orascreds.StoreOptions{})
-		if err != nil {
-			// A missing or unreadable docker config means anonymous, the
-			// same outcome as before this adapter existed.
-			return auth.EmptyCredential, nil
-		}
-		cred, err := orascreds.Credential(docker)(ctx, hostport)
-		if err != nil {
-			// A broken credsStore helper would otherwise fail every pull, even
-			// of public artifacts that never needed docker config.
-			xlog.Debug("Ignoring docker config credentials that cannot be read", "registry", hostport, "error", err)
-			return auth.EmptyCredential, nil
+		cred := dockerCredential(ctx, hostport)
+		if ok && c.managed && cred == auth.EmptyCredential {
+			if own, done, err := orasFromRule(c); done {
+				return own, err
+			}
 		}
 		return cred, nil
 	}
+}
+
+// orasFromRule turns a rule into an oras credential. done is false for a kind
+// a registry does not accept.
+func orasFromRule(c Credential) (cred auth.Credential, done bool, err error) {
+	secret, err := c.resolve()
+	if err != nil {
+		return auth.EmptyCredential, true, err
+	}
+	switch c.Kind {
+	case KindBasic:
+		return auth.Credential{Username: secret.username, Password: secret.password}, true, nil
+	case KindBearer:
+		return auth.Credential{AccessToken: secret.bearer}, true, nil
+	}
+	return auth.EmptyCredential, false, nil
+}
+
+func dockerCredential(ctx context.Context, hostport string) auth.Credential {
+	docker, err := orascreds.NewStoreFromDocker(orascreds.StoreOptions{})
+	if err != nil {
+		// A missing or unreadable docker config means anonymous, the
+		// same outcome as before this adapter existed.
+		return auth.EmptyCredential
+	}
+	cred, err := orascreds.Credential(docker)(ctx, hostport)
+	if err != nil {
+		// A broken credsStore helper would otherwise fail every pull, even
+		// of public artifacts that never needed docker config.
+		xlog.Debug("Ignoring docker config credentials that cannot be read", "registry", hostport, "error", err)
+		return auth.EmptyCredential
+	}
+	return cred
 }

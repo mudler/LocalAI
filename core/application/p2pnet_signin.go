@@ -24,7 +24,7 @@ var _ p2papi.UserService = p2pService{}
 
 // P2PUsers returns the P2P layer as the handlers of signed-in users and of
 // device sign-in see it.
-func (a *Application) P2PUsers() p2papi.UserService { return p2pService{n: a.p2p()} }
+func (a *Application) P2PUsers() p2papi.UserService { return a.routedP2P() }
 
 // DeviceSession checks, in this order, that the peer is an active sign-in
 // device, that the credential is its own, that the owner is active and that
@@ -148,10 +148,29 @@ func (a *Application) deleteDeviceSessions(deviceID string) error {
 // rows are revoked and the sessions ended; the gate of every frontend follows
 // at its next reload, which also leaves out the sign-in devices of an owner
 // who is not active.
+//
+// On a frontend that shares its identity the owner revokes. A revoke never
+// depends on it: when the call fails for any reason, the store path runs here,
+// which skips what is already revoked.
 func (a *Application) RevokeUserDevices(ctx context.Context, userID, by string) error {
 	if userID == "" || a.AuthDB() == nil {
 		return nil
 	}
+	n := a.p2p()
+	_, err := opRevokeUserDevices.call(ctx, n, p2pIDArgs{User: userID, By: by})
+	if err == nil {
+		return nil
+	}
+	if instance, _, rerr := n.route(ctx); rerr == nil && instance == "" {
+		return err
+	}
+	xlog.Warn("P2P: the frontend that runs P2P did not revoke the devices of a user; revoking them in the store", "user", userID, "error", err)
+	// The caller may have given up on the request already.
+	return p2pService{n: n}.revokeUserDevices(context.WithoutCancel(ctx), userID, by)
+}
+
+func (s p2pService) revokeUserDevices(ctx context.Context, userID, by string) error {
+	a := s.n.app
 	if rt, mode := a.p2p().runtime(); rt != nil && mode == config.P2PModeShare {
 		devs, err := rt.pair.ListDevicesByOwner(ctx, userID)
 		if err != nil {

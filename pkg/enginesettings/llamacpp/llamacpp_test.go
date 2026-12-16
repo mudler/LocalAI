@@ -481,7 +481,7 @@ var _ = Describe("the llama.cpp engine", func() {
 		Expect(s.Placement.Group).To(Equal(lc.GroupPlacement))
 		Expect(s.Combined).To(HaveLen(2))
 		Expect(s.Combined[0].Keys).To(Equal([]string{"mmap", "mmlock", "direct_io"}))
-		Expect(s.Presets).To(HaveLen(9))
+		Expect(s.Presets).To(HaveLen(17))
 		byID := map[string]es.Preset{}
 		for _, p := range s.Presets {
 			byID[p.ID] = p
@@ -492,6 +492,47 @@ var _ = Describe("the llama.cpp engine", func() {
 		Expect(s.ReservedOptions).To(ContainElement("n_cpu_moe"))
 		Expect(s.Estimate).To(HaveKeyWithValue("ubatch", "ubatch"))
 		Expect(s.Estimate).To(HaveKeyWithValue("cache_type_v", "cache_type_v"))
+	})
+
+	Describe("the placement setup", func() {
+		It("has one profile, Auto, that leaves placement to llama.cpp's fitting", func() {
+			var auto []es.Preset
+			for _, p := range engine.Schema().Presets {
+				if p.Set == es.ProfileSetPlacement {
+					auto = append(auto, p)
+				}
+			}
+			Expect(auto).To(HaveLen(1))
+			p := auto[0]
+			Expect(p.ID).To(Equal("placementAuto"))
+			Expect(p.Name).To(ContainSubstring("recommended"))
+			Expect(p.Profile).To(BeTrue())
+			// It writes nothing: every placement setting is unset.
+			Expect(p.Settings).To(HaveLen(6))
+			for _, k := range []string{"gpu_layers", "override_tensor", "n_cpu_ffn", "moe_cache_cpu_share", "moe_cache_host_mib", "fit"} {
+				Expect(p.Settings).To(HaveKeyWithValue(k, BeNil()), k)
+			}
+			Expect(p.Clears).To(ConsistOf("cpu_moe", "n_cpu_moe", "moe_cache_mib"))
+		})
+
+		It("keeps the manual presets", func() {
+			ids := map[string]bool{}
+			for _, p := range engine.Schema().Presets {
+				ids[p.ID] = true
+			}
+			for _, id := range []string{"bigMoe", "maxContext", "lowVram"} {
+				Expect(ids).To(HaveKey(id))
+			}
+		})
+
+		It("refuses a profile that clears an option no other part writes", func() {
+			e := lc.Engine()
+			e.Presets = append(e.Presets, es.Preset{ID: "x", Name: "x", Profile: true, Set: es.ProfileSetPlacement, Clears: []string{"ubatch"}})
+			Expect(e.Validate()).To(MatchError(ContainSubstring("not a reserved option")))
+			e = lc.Engine()
+			e.Presets = append(e.Presets, es.Preset{ID: "y", Name: "y", Clears: []string{"cpu_moe"}})
+			Expect(e.Validate()).To(MatchError(ContainSubstring("not a profile")))
+		})
 	})
 
 	Describe("the memory decision table", func() {
@@ -661,6 +702,32 @@ var _ = Describe("the llama.cpp engine", func() {
 		Expect(res.Warnings).To(ConsistOf(ContainSubstring("read by LocalAI")))
 	})
 
+	It("has a disk streaming setting of Auto, On and Off in the Memory group, LocalAI only", func() {
+		var f es.Flag
+		for _, x := range engine.Schema().Flags {
+			if x.Key == "fit_stream" {
+				f = x
+			}
+		}
+		Expect(f.Option).To(Equal("fit_stream"))
+		Expect(f.Target).To(Equal(es.TargetOption))
+		Expect(f.Path).To(Equal("options"))
+		Expect(f.Type).To(Equal(es.TypeEnum))
+		Expect(f.Enum).To(Equal([]string{"auto", "on", "off"}))
+		Expect(f.Default).To(Equal("auto"))
+		Expect(f.Group).To(Equal(lc.GroupMemory))
+		Expect(f.LocalAIOnly).To(BeTrue())
+		Expect(f.CLI).To(BeEmpty())
+		Expect(f.Doc).To(ContainSubstring("LOCALAI_FIT_STREAM"))
+		Expect(f.Doc).To(ContainSubstring("never writes"))
+
+		// The option goes in the file as written and stays out of the command.
+		res, err := engine.BuildCommand(es.Config{"options": []any{"fit_stream:off"}})
+		Expect(err).ToNot(HaveOccurred())
+		Expect(res.Command).To(Equal("llama-server"))
+		Expect(res.Warnings).To(ConsistOf(ContainSubstring("read by LocalAI")))
+	})
+
 	It("keeps the paged serving options in the file and out of the command", func() {
 		res, err := engine.BuildCommand(es.Config{"options": []any{"paged_serving:true", "paged_preempt:false", "max_prefill_tokens:512", "parallel:8"}})
 		Expect(err).ToNot(HaveOccurred())
@@ -731,12 +798,14 @@ var _ = Describe("the llama.cpp engine", func() {
 			for _, m := range d.Modes {
 				ids = append(ids, m.ID)
 			}
-			Expect(ids).To(Equal([]string{"off", "ngram", "model", "mtp"}))
-			Expect(d.Modes[1].Types[0]).To(Equal("ngram-mod"))
-			Expect(d.Modes[2].Model).To(BeTrue())
-			Expect(d.Modes[3].Types).To(Equal([]string{"draft-mtp"}))
-			Expect(d.Modes[3].Needs).To(Equal(es.NeedsMTPHead))
-			Expect(d.Modes[3].Auto).To(BeTrue())
+			Expect(ids).To(Equal([]string{"off", "auto", "ngram", "model", "mtp"}))
+			Expect(d.Modes[1].Unset).To(BeTrue())
+			Expect(d.Modes[1].Types).To(BeEmpty())
+			Expect(d.Modes[2].Types[0]).To(Equal("ngram-mod"))
+			Expect(d.Modes[3].Model).To(BeTrue())
+			Expect(d.Modes[4].Types).To(Equal([]string{"draft-mtp"}))
+			Expect(d.Modes[4].Needs).To(Equal(es.NeedsMTPHead))
+			Expect(d.Modes[4].Auto).To(BeTrue())
 		})
 
 		It("writes spec_max_streams as a plain option that builds without paged serving ignore", func() {
@@ -746,6 +815,96 @@ var _ = Describe("the llama.cpp engine", func() {
 			Expect(err).ToNot(HaveOccurred())
 			Expect(res.Command).To(Equal("llama-server --spec-type ngram-mod"))
 			Expect(res.Warnings).To(ConsistOf(ContainSubstring(`"spec_max_streams" is read by LocalAI`)))
+		})
+
+		It("draws the draft length as a choice of the section, over spec_mode and the older spec_adaptive", func() {
+			l := engine.Schema().Drafting.Length
+			Expect(l.Key).To(Equal("spec_mode"))
+			Expect(l.Auto).To(Equal("auto"))
+			Expect(l.Off).To(Equal("off"))
+			Expect(l.MaxKey).To(Equal("spec_n_max"))
+			Expect([]string{l.LegacyKey, l.LegacyTrue, l.LegacyFalse}).To(Equal([]string{"spec_adaptive", "adaptive", "fixed"}))
+			flags := map[string]es.Flag{}
+			for _, x := range engine.Schema().Flags {
+				flags[x.Key] = x
+			}
+			mode := flags["spec_mode"]
+			Expect(mode.Type).To(Equal(es.TypeEnum))
+			Expect(mode.Enum).To(Equal([]string{"auto", "adaptive", "fixed", "off"}))
+			Expect(mode.Default).To(Equal("auto"))
+			Expect(mode.LocalAIOnly).To(BeTrue())
+			Expect(mode.Doc).To(ContainSubstring("measured while serving"))
+			Expect(flags["spec_adaptive"].Type).To(Equal(es.TypeBool))
+			Expect(flags["spec_adaptive"].Doc).To(ContainSubstring("spec_mode wins"))
+		})
+
+		It("refuses a draft length over the wrong flags or values", func() {
+			for want, change := range map[string]func(*es.DraftLength){
+				"enum flag":     func(l *es.DraftLength) { l.Key = "spec_n_max" },
+				"not a value":   func(l *es.DraftLength) { l.LegacyTrue = "always" },
+				"legacy key":    func(l *es.DraftLength) { l.LegacyKey = "spec_n_max" },
+				"max key":       func(l *es.DraftLength) { l.MaxKey = "nope" },
+				"\"sometimes\"": func(l *es.DraftLength) { l.Aliases = map[string]string{"x": "sometimes"} },
+			} {
+				e := lc.Engine()
+				d := *e.Drafting
+				l := *d.Length
+				change(&l)
+				d.Length = &l
+				e.Drafting = &d
+				Expect(e.Validate()).To(MatchError(ContainSubstring(want)))
+			}
+		})
+
+		Describe("the drafting profiles", func() {
+			byID := func() map[string]es.Preset {
+				out := map[string]es.Preset{}
+				for _, p := range engine.Schema().Presets {
+					if p.Set == es.ProfileSetDrafting {
+						out[p.ID] = p
+					}
+				}
+				return out
+			}
+
+			It("are Off, Chat, Code editing and MTP, each picking a drafting mode", func() {
+				var ids, modes []string
+				for _, p := range engine.Schema().Presets {
+					if p.Set == es.ProfileSetDrafting {
+						Expect(p.Profile).To(BeTrue())
+						Expect(p.BestFor).ToNot(BeEmpty())
+						ids = append(ids, p.ID)
+						modes = append(modes, p.DraftMode)
+					}
+				}
+				Expect(ids).To(Equal([]string{"draftOff", "draftAuto", "draftChat", "draftCode", "draftMtp"}))
+				Expect(modes).To(Equal([]string{"off", "auto", "model", "ngram", "mtp"}))
+			})
+
+			It("leave the draft length automatic for chat and fix it for code edits", func() {
+				p := byID()
+				Expect(p["draftChat"].Settings).To(Equal(map[string]any{"spec_mode": nil, "spec_adaptive": nil}))
+				Expect(p["draftChat"].Settings).ToNot(HaveKey("draft_model"))
+				Expect(p["draftCode"].Settings).To(Equal(map[string]any{"spec_type": "ngram-mod", "spec_mode": "fixed", "spec_adaptive": nil}))
+				// MTP takes the values of its mode, Off clears what the modes write.
+				Expect(p["draftMtp"].Settings).To(BeEmpty())
+				Expect(p["draftOff"].Settings).To(BeEmpty())
+			})
+
+			It("refuses a drafting mode outside the drafting set or one the engine lacks", func() {
+				for _, bad := range []es.Preset{
+					{ID: "x", Name: "x", Profile: true, Set: es.ProfileSetDrafting, DraftMode: "eagle"},
+					{ID: "x", Name: "x", Profile: true, DraftMode: "ngram"},
+					{ID: "x", Name: "x", Set: es.ProfileSetDrafting, DraftMode: "ngram"},
+				} {
+					e := lc.Engine()
+					e.Presets = append(e.Presets, bad)
+					Expect(e.Validate()).To(MatchError(ContainSubstring("drafting mode")), bad.DraftMode)
+				}
+				e := lc.Engine()
+				e.Drafting = nil
+				Expect(e.Validate()).To(MatchError(ContainSubstring("no drafting capability")))
+			})
 		})
 
 		It("maps a draft model file to -md and back", func() {
@@ -768,5 +927,36 @@ var _ = Describe("the llama.cpp engine", func() {
 			Expect(defaults["spec_n_min"]).To(Equal("0"))
 			Expect(defaults["spec_p_min"]).To(Equal("0"))
 		})
+	})
+})
+
+var _ = Describe("prefill budget values", func() {
+	var budget es.Flag
+	BeforeEach(func() {
+		for _, f := range lc.Engine().Schema().Flags {
+			if f.Key == "prefill_budget" {
+				budget = f
+			}
+		}
+	})
+
+	It("takes auto, off as 0, or a whole number", func() {
+		for in, want := range map[string]string{"auto": "auto", "Adaptive": "auto", "0": "0", "512": "512", " 256 ": "256"} {
+			got, err := es.NormalizeValue(&budget, in)
+			Expect(err).NotTo(HaveOccurred(), in)
+			Expect(got).To(Equal(want), in)
+		}
+	})
+
+	It("defaults to auto, a named value the editor can show", func() {
+		Expect(budget.Default).To(Equal("auto"))
+		Expect(budget.Named).To(ContainElement(es.Named{Value: "auto", Word: "auto", Aliases: []string{"adaptive"}}))
+	})
+
+	It("refuses other words and negative numbers", func() {
+		for _, in := range []string{"off", "fast", "-1", "1.5", ""} {
+			_, err := es.NormalizeValue(&budget, in)
+			Expect(err).To(HaveOccurred(), in)
+		}
 	})
 })

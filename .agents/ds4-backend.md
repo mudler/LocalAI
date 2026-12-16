@@ -8,7 +8,7 @@ LocalAI wraps the engine's C API (`ds4/ds4.h`) with a fresh C++ gRPC server at
 
 `backend/cpp/ds4/Makefile` pins `DS4_VERSION?=<sha>` at the top. The `ds4`
 target in the Makefile clones `antirez/ds4` at that commit (mirroring the
-llama-cpp / ik-llama-cpp / turboquant pattern). The bump-deps bot
+llama-cpp / ik-llama-cpp pattern). The bump-deps bot
 (`.github/workflows/bump_deps.yaml`) finds this pin via grep and opens a
 daily PR to update it. To bump manually: edit the `DS4_VERSION?=` line,
 then `make purge && make` (or rely on CI's clean build).

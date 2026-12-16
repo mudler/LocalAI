@@ -1,4 +1,5 @@
 import { test, expect } from './coverage-fixtures.js'
+import { noWellKnown } from './home-fixtures.js'
 import { adminItem } from './admin-nav.js'
 import { stubAddonRoutes } from './addons-fixtures.js'
 
@@ -23,6 +24,8 @@ test.describe('Navigation', () => {
   })
 
   test('the sidebar has Files, Agents, Connections, Knowledge, Skills, Models and Add-ons, then the recent chats; no Chats entry, no Settings and no Create tier', async ({ page }) => {
+    // Other specs write the shared user's nav.json, which reorders the sidebar.
+    await noWellKnown(page, 'nav')
     await stubAddonRoutes(page)
     await page.goto('/app')
     await expect(page.locator('.sidebar-section-title', { hasText: 'Create' })).toHaveCount(0)
@@ -33,11 +36,11 @@ test.describe('Navigation', () => {
     for (const href of ['/app/files', '/app/agents', '/app/chats/connectors', '/app/collections', '/app/skills', '/app/models', '/app/addons']) {
       await expect(page.locator(`.sidebar-nav a.nav-item[href="${href}"]`).first()).toBeVisible()
     }
-    // One item for accounts, messaging and MCP servers, right after Agents.
+    // One item for accounts, messaging and MCP servers, in Build after Skills.
     await expect(page.locator('.sidebar-nav a.nav-item[href="/app/mcp-connectors"]')).toHaveCount(0)
     await expect(page.locator('.sidebar-nav a.nav-item[href="/app/chats/connectors"] .nav-label')).toHaveText('Connections')
     const hrefs = await page.locator('.sidebar-nav a.nav-item').evaluateAll(els => els.map(e => e.getAttribute('href')))
-    expect(hrefs.indexOf('/app/chats/connectors')).toBe(hrefs.indexOf('/app/agents') + 1)
+    expect(hrefs.indexOf('/app/chats/connectors')).toBe(hrefs.indexOf('/app/skills') + 1)
     // Settings lives under the Operate hub, not in the sidebar.
     await expect(page.locator('.sidebar-nav a.nav-item[href="/app/settings"]')).toHaveCount(0)
     await page.locator('.sidebar-nav a.nav-item', { hasText: 'Administration' }).click()
@@ -55,8 +58,7 @@ test.describe('Navigation', () => {
 
   test('Administration is pinned at the bottom, outside any section, and there is no Build entry', async ({ page }) => {
     await page.goto('/app')
-    // It is no longer an item of the Workspace section.
-    await expect(page.locator('.sidebar-section-title', { hasText: 'Workspace' })).toHaveCount(0)
+    // It is not an item of any group.
     const admin = page.locator('.sidebar-nav--pinned a.nav-item', { hasText: 'Administration' })
     await expect(admin).toBeVisible()
     await expect(page.locator('.sidebar-section a.nav-item', { hasText: 'Administration' })).toHaveCount(0)
@@ -79,29 +81,36 @@ test.describe('Navigation', () => {
     await expect(page).toHaveURL(/\/app\/import-model$/)
   })
 
-  test('Agents, Connections and Knowledge are sidebar items, and their pages light them up', async ({ page }) => {
+  const item = (page, href) => page.locator(`.sidebar-nav a.nav-item[href="${href}"]`)
+
+  test('Agents is active on its page and on Triggers', async ({ page }) => {
     await page.goto('/app')
-    const item = (href) => page.locator(`.sidebar-nav a.nav-item[href="${href}"]`)
-    await item('/app/agents').click()
+    await item(page, '/app/agents').click()
     await expect(page).toHaveURL(/\/app\/agents$/)
-    await expect(item('/app/agents')).toHaveClass(/active/)
+    await expect(item(page, '/app/agents')).toHaveClass(/active/)
     // Triggers belong to the agents.
     await page.goto('/app/triggers')
-    await expect(item('/app/agents')).toHaveClass(/active/)
-    await expect(item('/app/chats/all')).not.toHaveClass(/active/)
-    // Connections are lit on both of their routes, and Agents are not.
-    for (const path of ['/app/chats/connectors', '/app/chats/connectors?tab=messaging', '/app/mcp-connectors']) {
+    await expect(item(page, '/app/agents')).toHaveClass(/active/)
+    await expect(item(page, '/app/chats/all')).not.toHaveClass(/active/)
+  })
+
+  for (const path of ['/app/chats/connectors', '/app/chats/connectors?tab=messaging', '/app/mcp-connectors']) {
+    test(`Connections is active, not Agents or Chats, on ${path}`, async ({ page }) => {
       await page.goto(path)
-      await expect(item('/app/chats/connectors')).toHaveClass(/active/)
-      await expect(item('/app/agents')).not.toHaveClass(/active/)
-      await expect(item('/app/chats/all')).not.toHaveClass(/active/)
-    }
-    await item('/app/agents').click()
-    await item('/app/chats/connectors').click()
+      await expect(item(page, '/app/chats/connectors')).toHaveClass(/active/)
+      await expect(item(page, '/app/agents')).not.toHaveClass(/active/)
+      await expect(item(page, '/app/chats/all')).not.toHaveClass(/active/)
+    })
+  }
+
+  test('the sidebar opens Connections from Agents, then Knowledge', async ({ page }) => {
+    await page.goto('/app/mcp-connectors')
+    await item(page, '/app/agents').click()
+    await item(page, '/app/chats/connectors').click()
     await expect(page.getByTestId('chat-connectors-page')).toBeVisible()
-    await item('/app/collections').click()
+    await item(page, '/app/collections').click()
     await expect(page).toHaveURL(/\/app\/collections$/)
-    await expect(item('/app/collections')).toHaveClass(/active/)
+    await expect(item(page, '/app/collections')).toHaveClass(/active/)
     // Knowledge is a page of its own now, not a tab of a hub.
     await expect(page.locator('.dk-hubtabs')).toHaveCount(0)
   })

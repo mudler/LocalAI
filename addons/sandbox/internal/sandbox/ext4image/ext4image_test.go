@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -79,6 +80,30 @@ func layoutRef(img v1.Image) string {
 	d, err := img.Digest()
 	Expect(err).To(Succeed())
 	return ociimage.LayoutPrefix + dir + "@" + d.String()
+}
+
+// overlayInput is the reference of a linux image for this processor, made of
+// header and body pairs.
+func overlayInput(entries ...any) string {
+	GinkgoHelper()
+	var buf bytes.Buffer
+	tw := tar.NewWriter(&buf)
+	for i := 0; i < len(entries); i += 2 {
+		h, body := entries[i].(*tar.Header), entries[i+1].(string)
+		h.Mode, h.Size = 0o755, int64(len(body))
+		Expect(tw.WriteHeader(h)).To(Succeed())
+		_, err := io.WriteString(tw, body)
+		Expect(err).To(Succeed())
+	}
+	Expect(tw.Close()).To(Succeed())
+	b := buf.Bytes()
+	l, err := tarball.LayerFromOpener(func() (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(b)), nil })
+	Expect(err).To(Succeed())
+	img, err := mutate.ConfigFile(empty.Image, &v1.ConfigFile{OS: "linux", Architecture: runtime.GOARCH, RootFS: v1.RootFS{Type: "layers"}})
+	Expect(err).To(Succeed())
+	img, err = mutate.AppendLayers(img, l)
+	Expect(err).To(Succeed())
+	return layoutRef(img)
 }
 
 var _ = Describe("guest image conversion", func() {
@@ -166,6 +191,67 @@ var _ = Describe("guest image conversion", func() {
 		after, _ := os.Stat(again.Root)
 		Expect(after.ModTime().Equal(before.ModTime())).To(BeTrue(), "the image was converted again")
 		Expect(ociimage.Cached(context.Background(), cache, ref)).To(BeTrue())
+	})
+
+	It("converts an overlay with the base's kernel and agent over the custom image", func() {
+		base := overlayInput(
+			&tar.Header{Name: "usr/sbin/sandbox-agent", Typeflag: tar.TypeReg}, "new-agent",
+			&tar.Header{Name: "boot/vmlinux", Typeflag: tar.TypeReg}, "new-kernel",
+			&tar.Header{Name: "usr/local/lib/localai/manifest.json", Typeflag: tar.TypeReg}, "{}")
+		custom := overlayInput(
+			&tar.Header{Name: "sbin", Typeflag: tar.TypeSymlink, Linkname: "usr/sbin"}, "",
+			&tar.Header{Name: "usr/", Typeflag: tar.TypeDir}, "",
+			&tar.Header{Name: "usr/sbin/", Typeflag: tar.TypeDir}, "",
+			&tar.Header{Name: "usr/sbin/sandbox-agent", Typeflag: tar.TypeReg}, "old-agent",
+			&tar.Header{Name: "boot/vmlinux", Typeflag: tar.TypeReg}, "old-kernel",
+			&tar.Header{Name: "usr/bin/bash", Typeflag: tar.TypeReg}, "bash",
+			&tar.Header{Name: "etc/passwd", Typeflag: tar.TypeReg}, "agent:x:1000:1000::/home/agent:/bin/bash\n",
+			&tar.Header{Name: "home/agent/", Typeflag: tar.TypeDir}, "")
+		img, err := Load(context.Background(), GinkgoT().TempDir(), ociimage.OverlayRef(base, custom), 0)
+		Expect(err).To(Succeed())
+		k, err := os.ReadFile(img.Kernel)
+		Expect(err).To(Succeed())
+		Expect(string(k)).To(Equal("new-kernel"))
+
+		f, err := os.Open(img.Root)
+		Expect(err).To(Succeed())
+		DeferCleanup(func() { _ = f.Close() })
+		st, err := f.Stat()
+		Expect(err).To(Succeed())
+		fsys, err := ext4ro.Open(f, st.Size())
+		Expect(err).To(Succeed())
+		lookup := func(ino uint64, name string) uint64 {
+			ents, err := fsys.ReadDir(ino, 1000)
+			Expect(err).To(Succeed())
+			for _, e := range ents {
+				if e.Name == name {
+					return e.Ino
+				}
+			}
+			Fail("no " + name)
+			return 0
+		}
+		target, err := fsys.Readlink(lookup(2, "sbin"))
+		Expect(err).To(Succeed())
+		Expect(target).To(Equal("usr/sbin"))
+		agent := lookup(lookup(lookup(2, "usr"), "sbin"), "sandbox-agent")
+		in, err := fsys.Stat(agent)
+		Expect(err).To(Succeed())
+		body, err := fsys.Open(agent)
+		Expect(err).To(Succeed())
+		got, err := io.ReadAll(io.NewSectionReader(body, 0, in.Size))
+		Expect(err).To(Succeed())
+		Expect(string(got)).To(Equal("new-agent"))
+	})
+
+	It("makes no cache entry for an overlay that misses a requirement", func() {
+		base := overlayInput(&tar.Header{Name: "boot/vmlinux", Typeflag: tar.TypeReg}, "new-kernel")
+		custom := overlayInput(&tar.Header{Name: "opt/tool", Typeflag: tar.TypeReg}, "x")
+		cache := GinkgoT().TempDir()
+		ref := ociimage.OverlayRef(base, custom)
+		_, err := Load(context.Background(), cache, ref, 0)
+		Expect(err).To(MatchError(ContainSubstring("the image has no user")))
+		Expect(ociimage.Cached(context.Background(), cache, ref)).To(BeFalse())
 	})
 
 	It("refuses a reference without a digest", func() {

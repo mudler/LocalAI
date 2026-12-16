@@ -106,7 +106,7 @@ func grantsOut(in []connectors.RoleGrant) []schema.ChatsConnectorRoleGrant {
 func pairedOut(in []connectors.PairedSender) []schema.ChatsConnectorPaired {
 	out := make([]schema.ChatsConnectorPaired, 0, len(in))
 	for _, p := range in {
-		out = append(out, schema.ChatsConnectorPaired{SenderID: p.SenderID, PairedAt: p.At, ExpiresAt: p.At.Add(connectors.PairedTTL)})
+		out = append(out, schema.ChatsConnectorPaired{SenderID: p.SenderID, PairedAt: p.At, ExpiresAt: p.At.Add(connectors.PairedTTL), Me: p.Me})
 	}
 	return out
 }
@@ -201,6 +201,7 @@ var connectorRules = []errRule{
 	// check (the add-on, the agent, the token), so it tells a caller nothing to probe.
 	fixed(http.StatusForbidden, typeAuthz, "you are not allowed to do this with this connector", connectors.ErrForbidden),
 	fixed(http.StatusConflict, typeSharingDisabled, "sharing is not available on this server", studiosvc.ErrSharingOff),
+	fixed(http.StatusServiceUnavailable, typeServerError, "the connector add-ons cannot be reached now; try again later", gateway.ErrUnavailable),
 }
 
 // typeSharingDisabled is the error type of /api/shares for the same answer.
@@ -302,7 +303,7 @@ func (h *Handlers) ConnectorKinds(c echo.Context) error {
 	if !ok {
 		return nil
 	}
-	kinds, err := host.ConnectorKinds(c.Request().Context())
+	kinds, err := host.ConnectorKinds(c.Request().Context(), userID(c))
 	if err != nil {
 		return failConnector(c, err)
 	}
@@ -515,6 +516,57 @@ func (h *Handlers) AllowConnectorSender(c echo.Context) error {
 	return c.JSON(http.StatusOK, connectorOut(i, connectorLang(c)))
 }
 
+func notifyOut(v studiosvc.NotifyView) schema.ChatsConnectorNotify {
+	out := schema.ChatsConnectorNotify{NotifyChat: v.Set, UsingChat: v.Using.Chat, UsingSource: v.Using.Source, Choices: make([]schema.ChatsConnectorNotifyChoice, 0, len(v.Choices))}
+	for _, x := range v.Choices {
+		out.Choices = append(out.Choices, schema.ChatsConnectorNotifyChoice{Chat: x.Chat, Name: x.Name, Source: x.Source, Direct: x.Direct})
+	}
+	return out
+}
+
+// GetConnectorNotify says where messages for the owner of a binding go.
+// @Summary Read where a connector binding sends your notifications.
+// @Description notify_chat is the chat you chose for reminders and run results. Without one, using_chat is the one chat the host takes without a doubt: the only paired private chat, or, when no sender is paired, the person of an allowlist with exactly one entry who wrote to the bot directly. It is never a group, a channel or an @username, and it is not stored. choices lists the chats the host knows for this binding (paired, allowed, places); a person who only wrote to the bot is not listed.
+// @Tags chats
+// @Param id path string true "the binding's id"
+// @Success 200 {object} schema.ChatsConnectorNotify "The notification chat and the choices"
+// @Router /api/chats/connectors/{id}/notify [get]
+func (h *Handlers) GetConnectorNotify(c echo.Context) error {
+	host, ok := h.connectorHost(c)
+	if !ok {
+		return nil
+	}
+	v, err := host.ConnectorNotify(c.Request().Context(), userID(c), c.Param("id"))
+	if err != nil {
+		return failConnector(c, err)
+	}
+	return c.JSON(http.StatusOK, notifyOut(v))
+}
+
+// SetConnectorNotify chooses the notification chat of a binding.
+// @Summary Choose the chat where a connector binding sends your notifications.
+// @Description Sets notify_chat to one of the chats that the read of this route lists (choices); any other ID is a 400, and is set by updating the binding. Only you can do this, with your own session: an add-on cannot.
+// @Tags chats
+// @Param id path string true "the binding's id"
+// @Param body body schema.ChatsConnectorNotifySet true "the chat to use"
+// @Success 200 {object} schema.ChatsConnectorNotify "The notification chat and the choices"
+// @Router /api/chats/connectors/{id}/notify [put]
+func (h *Handlers) SetConnectorNotify(c echo.Context) error {
+	host, ok := h.connectorHost(c)
+	if !ok {
+		return nil
+	}
+	var req schema.ChatsConnectorNotifySet
+	if err := c.Bind(&req); err != nil {
+		return fail(c, http.StatusBadRequest, "invalid_request_error", "invalid request body")
+	}
+	v, err := host.SetConnectorNotify(c.Request().Context(), userID(c), c.Param("id"), req.Chat)
+	if err != nil {
+		return failConnector(c, err)
+	}
+	return c.JSON(http.StatusOK, notifyOut(v))
+}
+
 // StartConnectorPairing makes a pairing code for a binding.
 // @Summary Make a pairing code for a connector binding.
 // @Description Pairing proves that you control a platform account. Send the code, as a direct message to the bot, from an account on the allowlist, within ten minutes. The code works once, and a new code replaces the old one. A paired sender may use the sensitive capabilities you enabled; a pairing ends after 90 days. At most three senders are paired.
@@ -628,6 +680,33 @@ func (h *Handlers) ConnectorAccessPreview(c echo.Context) error {
 		return failConnector(c, err)
 	}
 	return c.JSON(http.StatusOK, accessOut(v, connectortext.Negotiate(c.QueryParam("lang"), c.Request().Header.Get("Accept-Language"))))
+}
+
+// SetConnectorPaired marks a paired sender as the owner's own account.
+// @Summary Mark a paired sender of a connector binding as your own account.
+// @Description Only the owner of the binding can set it. It is off by default, ends with the pairing, and stays when the same sender pairs again. A body without me switches it off. 404 for a sender that is not paired.
+// @Tags chats
+// @Param id path string true "the binding's id"
+// @Param sender path string true "the sender's id"
+// @Param request body schema.ChatsConnectorPairedRequest true "the mark"
+// @Success 200 {object} schema.ChatsConnector "The binding"
+// @Failure 400 {object} schema.ErrorResponse "The request is not valid"
+// @Failure 404 {object} schema.ErrorResponse "No such binding or paired sender"
+// @Router /api/chats/connectors/{id}/paired/{sender} [put]
+func (h *Handlers) SetConnectorPaired(c echo.Context) error {
+	host, ok := h.connectorHost(c)
+	if !ok {
+		return nil
+	}
+	req, ok := bind[schema.ChatsConnectorPairedRequest](c, msgNotJSON)
+	if !ok {
+		return nil
+	}
+	i, err := host.SetPairedMe(c.Request().Context(), userID(c), c.Param("id"), c.Param("sender"), req.Me)
+	if err != nil {
+		return failConnector(c, err)
+	}
+	return c.JSON(http.StatusOK, connectorOut(i, connectorLang(c)))
 }
 
 // RemoveConnectorPaired ends the pairing of a sender.

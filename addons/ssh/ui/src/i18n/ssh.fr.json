@@ -126,6 +126,19 @@
     "asFirst": "La première connexion qui liste cet hôte",
     "asUnknown": "Une connexion SSH pour cet hôte",
     "what": "Ce qui se passe",
-    "effect": "La commande exacte ci-dessus s'exécute une fois, sans terminal et sans entrée. Sa sortie revient dans la conversation."
+    "effect": "La commande exacte ci-dessus s'exécute une fois, sans terminal et sans entrée. Sa sortie revient dans la conversation.",
+    "titleUpload": "Envoyer un fichier à {{host}}",
+    "titleDownload": "Lire un fichier de {{host}}",
+    "source": "Fichier source",
+    "remotePath": "Chemin distant",
+    "size": "Taille",
+    "bytes": "{{count}} octets",
+    "sha256": "SHA-256",
+    "fileMode": "Mode",
+    "overwrite": "Remplacer un fichier existant",
+    "yes": "Oui",
+    "no": "Non",
+    "effectUpload": "Le fichier ci-dessus est écrit une fois au chemin distant en tant que cet utilisateur, sous un nom temporaire puis déplacé à sa place. Un transfert échoué ne laisse aucun fichier partiel.",
+    "effectDownload": "Le fichier au chemin distant est lu une fois en tant que cet utilisateur et publié comme fichier de la conversation. Il peut contenir des secrets."
   }
 }

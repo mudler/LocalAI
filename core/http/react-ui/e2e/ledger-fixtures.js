@@ -49,7 +49,7 @@ const ROWS = [
   ['parakeet-tdt-0.6b', 'parakeet', 'cc-by-4.0', ['transcript'], 0.6, 'F16', { kv: false }],
   ['kokoro-82m', 'kokoro', 'apache-2.0', ['tts'], 0.082, 'F16', { kv: false }],
   ['piper-en-us-lessac', 'piper', 'mit', ['tts'], 0.06, 'F16', { kv: false }],
-  ['vibevoice-1.5b', 'vibevoice', 'mit', ['tts'], 1.5, 'F16', { kv: false }],
+  ['vibevoice-cpp', 'vibevoice-cpp', 'mit', ['tts'], 0.5, 'Q8_0', { kv: false }],
   ['silero-vad', 'silero', 'mit', ['vad'], 0.002, 'F16', { kv: false }],
   ['pyannote-diarization-3.1', 'pyannote', 'mit', ['diarization'], 0.03, 'F16', { kv: false }],
   ['flux.1-schnell', 'stablediffusion-ggml', 'apache-2.0', ['image'], 12, 'Q8_0', { kv: false }],
@@ -474,7 +474,7 @@ export const EDITOR_METADATA = {
 
 export const CONFIGS = {
   'qwen3-14b-instruct': 'name: qwen3-14b-instruct\nbackend: llama-cpp\nparameters:\n  model: qwen3-14b-instruct.gguf\ncontext_size: 8192\n',
-  'qwen3-8b-instruct': 'name: qwen3-8b-instruct\nbackend: llama-cpp\nparameters:\n  model: qwen3-8b-instruct.gguf\ncontext_size: 8192\ngpu_layers: 99999999\n',
+  'qwen3-8b-instruct': 'name: qwen3-8b-instruct\nbackend: llama-cpp\nparameters:\n  model: qwen3-8b-instruct.gguf\ncontext_size: 8192\ngpu_layers: 999\n',
   'llama-3.3-70b-instruct-iq2': 'name: llama-3.3-70b-instruct-iq2\nbackend: llama-cpp\nparameters:\n  model: llama-3.3-70b.gguf\ncontext_size: 8192\ngpu_layers: 20\n',
   'gemma-3-12b-it': 'name: gemma-3-12b-it\nbackend: llama-cpp\nparameters:\n  model: gemma-3-12b-it.gguf\ncontext_size: 16384\ngpu_layers: 0\n',
 }
@@ -545,4 +545,41 @@ export async function mockPlacement(page, options = {}) {
   })
   await page.route('**/api/models/config-metadata/autocomplete/*', route => route.fulfill({ json: { values: [] } }))
   return state
+}
+
+// ---- the toolbar of the Models page ----
+//
+// The switches, the use cases and the backend live in the Filters popover (a
+// bottom sheet on a phone), and the context slider in the Context popover.
+// These open them when they are closed, so a spec can call them before any
+// click on a control inside.
+
+export async function openFilters(page) {
+  const panel = page.getByTestId('models-filters-panel')
+  if (await panel.isVisible().catch(() => false)) return panel
+  await page.getByTestId('models-filters-button').click()
+  await panel.waitFor()
+  return panel
+}
+
+export async function closeFilters(page) {
+  const panel = page.getByTestId('models-filters-panel')
+  if (!(await panel.isVisible().catch(() => false))) return
+  await page.getByTestId('models-filters-done').click()
+  await panel.waitFor({ state: 'hidden' })
+}
+
+export async function openContext(page) {
+  const slider = page.locator('#models-context-size')
+  if (await slider.isVisible().catch(() => false)) return slider
+  await page.getByTestId('models-context-button').click()
+  await slider.waitFor()
+  return slider
+}
+
+// The library menu: All, the libraries, the online sources, Manage libraries
+// and Sources. pickLibraryItem opens it and presses the item with that test id.
+export async function pickLibraryItem(page, testId) {
+  await page.getByTestId('models-library-menu').click()
+  await page.getByTestId(testId).click()
 }

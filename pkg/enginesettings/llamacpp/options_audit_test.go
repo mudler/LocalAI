@@ -18,7 +18,8 @@ const grpcServer = "../../../backend/cpp/llama-cpp/grpc-server.cpp"
 // notFields are option names the backend reads that the editor does not
 // draw as a field, with the reason.
 var notFields = map[string]string{
-	"draft_ctx_size": "ignored by the backend: the draft uses the context size of the model",
+	"localai_auto_mtp": "runtime-only origin of the embedded MTP default",
+	"draft_ctx_size":   "ignored by the backend: the draft uses the context size of the model",
 }
 
 var _ = Describe("the options the llama.cpp backend reads", func() {

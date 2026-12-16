@@ -113,6 +113,14 @@ export default function NodeLimitsPane({ node, addToast }) {
           onChange={(v) => setDraft({ ...draft, model_swap: v })} testId="limits-swap-switch" />
       ),
     },
+    {
+      // Shown, not edited here: set it with PUT /api/nodes/:id/limits or the
+      // worker's LOCALAI_DISTRIBUTED_MEMORY_EVICTION.
+      key: 'distributed_memory_eviction',
+      label: t('limits.memoryEviction'),
+      value: limits.distributed_memory_eviction ? t('limits.on') : t('limits.off'),
+      readOnly: true,
+    },
   ]
 
   return (
@@ -121,9 +129,9 @@ export default function NodeLimitsPane({ node, addToast }) {
         <div className="cap-row" key={row.key}>
           <div className="cap-row__body">
             <div className="cap-row__line">
-              <label htmlFor={id(row.key)} className="cap-row__label">{row.label}</label>
-              {editing ? row.input : <span className="cell-mono text-sub" data-testid={`limits-value-${row.key}`}>{row.value}</span>}
-              {!editing && source(row.key)}
+              <label htmlFor={row.readOnly ? undefined : id(row.key)} className="cap-row__label">{row.label}</label>
+              {editing && !row.readOnly ? row.input : <span className="cell-mono text-sub" data-testid={`limits-value-${row.key}`}>{row.value}</span>}
+              {(!editing || row.readOnly) && source(row.key)}
             </div>
           </div>
         </div>

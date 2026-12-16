@@ -165,7 +165,7 @@ export async function installAgents(page, {
   await page.route('**/api/notifications/push/**', route => err(route, 409, 'push off'))
 
   // Agents.
-  await page.route(/\/api\/chats\/agents\/[^/?]+$/, route => {
+  await page.route(/\/api\/chats\/agents\/[^/?]+(\?.*)?$/, route => {
     const req = route.request()
     rec(req)
     const id = new URL(req.url()).pathname.split('/').pop()

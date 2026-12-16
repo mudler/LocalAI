@@ -12,6 +12,15 @@ import (
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
 
+// PortableWireLimit includes base64 and the request envelope.
+const PortableWireLimit = 96 << 20
+const ActionPortable = "recovery-portable"
+
+type PortableCall struct {
+	Action  string                   `json:"action"`
+	Request recovery.PortableRequest `json:"request"`
+}
+
 // Actions of the data recovery management. They are administrator-only on the
 // owner, whatever a frontend checked, and none of them is a tool.
 const (
@@ -27,7 +36,7 @@ const (
 // RecoveryAction reports whether an action belongs to the recovery management.
 func RecoveryAction(a string) bool {
 	switch a {
-	case ActionRecoveryStatus, ActionRecoveryBackup, ActionRecoveryVerify, ActionRecoveryRestore, ActionRecoveryDeleteBackup, ActionRecoveryPrune, ActionRecoveryPurge:
+	case ActionPortable, ActionRecoveryStatus, ActionRecoveryBackup, ActionRecoveryVerify, ActionRecoveryRestore, ActionRecoveryDeleteBackup, ActionRecoveryPrune, ActionRecoveryPurge:
 		return true
 	}
 	return false
@@ -57,6 +66,7 @@ var recoveryFailures = []struct {
 	message string
 }{
 	{recovery.ErrNeedsRecovery, "needs_recovery", http.StatusConflict, "The data needs recovery: restore a verified backup or purge it first"},
+	{recovery.ErrRequired, "required_by_deployment", http.StatusConflict, "This deployment requires the add-on, so only its data can be purged, and only while it needs recovery. Nothing was removed"},
 	{recovery.ErrAddonRunning, "addon_running", http.StatusConflict, "Stop the add-on first"},
 	{recovery.ErrBusy, "busy", http.StatusConflict, "Another recovery operation is running for this add-on"},
 	{recovery.ErrOperationConflict, "operation_conflict", http.StatusConflict, "The operation ID was used for another request; nothing was done"},
@@ -97,6 +107,12 @@ func (g *Gateway) recoveryAction(ctx context.Context, actor contract.Actor, requ
 	id := request.AddonID
 	var data any
 	switch request.Action {
+	case ActionPortable:
+		var args PortableCall
+		if !HumanSurfaceOf(ctx) || request.AddonID != "" || decode(bytes.NewReader(request.Arguments), &args) != nil || args.Request.OperationID != request.OperationID {
+			return contract.Result{}, ErrForbidden
+		}
+		data, err = rec.Portable(ctx, actor, args.Action, args.Request)
 	case ActionRecoveryStatus:
 		var args struct{}
 		if decode(bytes.NewReader(request.Arguments), &args) != nil {

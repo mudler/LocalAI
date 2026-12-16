@@ -54,6 +54,30 @@ async function open(page, { name = MODEL, configs = CONFIGS, estimate = 'ok', me
 }
 
 test.describe('Runtime tuning: quick setup', () => {
+  test('placement is Auto (recommended) by default, and Auto removes a placement set by hand', async ({ page }) => {
+    const configs = {
+      ...CONFIGS,
+      'placed-lab': 'name: placed-lab\nbackend: llama-cpp\nparameters:\n  model: placed.gguf\ngpu_layers: 30\noptions:\n  - keep_me:true\n  - n_cpu_moe:8\n  - fit:off\n',
+    }
+    await open(page)
+    const place = (id) => page.getByTestId(`rt-place-${id}`)
+    await expect(place('placementAuto')).toHaveAttribute('aria-checked', 'true')
+    await expect(place('placementAuto')).toHaveText('Auto (recommended)')
+    await expect(page.getByTestId('rt-place-line')).toContainText('fit the free memory')
+    // A layer count set by hand is Custom.
+    await field(page, 'gpu_layers').fill('12')
+    await expect(place('custom')).toHaveAttribute('aria-checked', 'true')
+
+    const state = await open(page, { name: 'placed-lab', configs })
+    await expect(place('custom')).toHaveAttribute('aria-checked', 'true')
+    await place('placementAuto').click()
+    await expect(place('placementAuto')).toHaveAttribute('aria-checked', 'true')
+    await save(page).click()
+    await expect.poll(() => state.patches.length).toBe(1)
+    expect(lastPatch(state).gpu_layers).toBeNull()
+    expect(lastPatch(state).options).toEqual(['keep_me:true'])
+  })
+
   test('a model with no profile setting is on Balanced, and each profile shows its memory change', async ({ page }) => {
     const state = await open(page)
     await expect(choice(page, 'balanced')).toHaveAttribute('aria-checked', 'true')
@@ -174,8 +198,8 @@ test.describe('Runtime tuning: quick setup', () => {
     const advanced = page.getByTestId('rt-group-engine_advanced')
     await expect(advanced).not.toHaveAttribute('open', '')
     // Speculative decoding is the Drafting section: a draft window with no
-    // kind and no draft model drafts nothing, so it reads as Off.
-    await expect(page.getByTestId('rt-draft-mode-off')).toHaveAttribute('aria-checked', 'true')
+    // kind and no draft model leaves the drafting to the backend.
+    await expect(page.getByTestId('rt-draft-mode-auto')).toHaveAttribute('aria-checked', 'true')
     await expect(field(page, 'options-kv_unified-field')).toBeHidden()
     await expect(page.getByTestId('rt-group-engine_advanced-toggle')).toContainText('Advanced llama.cpp options')
     await page.getByTestId('rt-group-engine_advanced-toggle').click()
@@ -185,7 +209,10 @@ test.describe('Runtime tuning: quick setup', () => {
     await expect(field(page, 'options-backend_sampling_min_slots')).toHaveAttribute('placeholder', 'Default (16)')
     // Paged serving and its new fields.
     await expect(field(page, 'options-paged_kv-true')).toHaveAttribute('aria-checked', 'true')
-    await expect(field(page, 'options-prefill_budget')).toHaveValue('auto')
+    // The alias value adaptive and the alias name both read as Auto.
+    await expect(field(page, 'options-prefill_budget-auto')).toHaveAttribute('aria-checked', 'true')
+    // On with the adaptive budget: the box for experts holds no number.
+    await expect(field(page, 'options-prefill_budget')).toHaveValue('')
     await expect(field(page, 'options-kv_output_reserve')).toHaveAttribute('placeholder', 'Default (256)')
     await field(page, 'options-kv_pool_tokens').fill('65536')
     await field(page, 'options-kv_unified-true').click()
@@ -193,6 +220,22 @@ test.describe('Runtime tuning: quick setup', () => {
     await expect.poll(() => state.patches.length).toBe(1)
     // An edited alias is written with its canonical name in place; the others stay as written.
     expect(lastPatch(state).options).toEqual(['kv_unified:true', 'paged_serving:true', 'max_prefill_tokens:auto', 'draft_max:8', 'kv_pool_tokens:65536'])
+  })
+
+  test('the expert cache RAM tier and no_host say what Default means, and Off writes 0', async ({ page }) => {
+    const state = await open(page)
+    await page.getByTestId('rt-group-engine_advanced-toggle').click()
+    // Default is automatic: the experts of a streamed model are sized by the backend.
+    await expect(field(page, 'options-moe_cache_host_mib-')).toHaveText('Default (Auto)')
+    await expect(field(page, 'options-moe_cache_host_mib-0')).toHaveText('Off')
+    await expect(field(page, 'options-moe_cache_host_mib-fixed')).toBeVisible()
+    await expect(field(page, 'options-moe_cache_host_mib-field')).toContainText('ignores a number here')
+    await expect(field(page, 'options-no_host-')).toHaveText('Default (on while streaming from the SSD)')
+    await field(page, 'options-moe_cache_host_mib-0').click()
+    await field(page, 'options-no_host-true').click()
+    await save(page).click()
+    await expect.poll(() => state.patches.length).toBe(1)
+    expect(lastPatch(state).options).toEqual(expect.arrayContaining(['moe_cache_host_mib:0', 'no_host:true']))
   })
 
   test('Custom keeps the values as they are', async ({ page }) => {

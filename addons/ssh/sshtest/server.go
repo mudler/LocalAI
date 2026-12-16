@@ -22,6 +22,9 @@ import (
 // Streams are the ends of one command.
 type Streams struct {
 	Stdout, Stderr io.Writer
+	// Stdin is what the client sends to the command. It ends when the client
+	// closes its input.
+	Stdin io.Reader
 	// Done is closed when the client goes away.
 	Done <-chan struct{}
 }
@@ -247,7 +250,7 @@ func (s *Server) session(conn *ssh.ServerConn, ch ssh.Channel, reqs <-chan *ssh.
 		s.commands = append(s.commands, p.Command)
 		s.mu.Unlock()
 		_ = r.Reply(true, nil)
-		code := s.opts.Handler(p.Command, Streams{Stdout: ch, Stderr: ch.Stderr(), Done: gone})
+		code := s.opts.Handler(p.Command, Streams{Stdout: ch, Stderr: ch.Stderr(), Stdin: ch, Done: gone})
 		var status [4]byte
 		binary.BigEndian.PutUint32(status[:], uint32(code))
 		_, _ = ch.SendRequest("exit-status", false, status[:])

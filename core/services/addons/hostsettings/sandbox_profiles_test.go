@@ -4,8 +4,10 @@ package hostsettings
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 
@@ -156,5 +158,104 @@ var _ = Describe("The sandbox profile policy", func() {
 		snap, err := s.Snapshot(ctx)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(snap.Policy.SandboxPolicy().Allows("media", "alice", "user")).To(BeTrue())
+	})
+})
+
+var _ = Describe("The custom sandbox profiles", func() {
+	var path string
+	var s *Store
+	ctx := context.Background()
+	BeforeEach(func() {
+		var err error
+		path = filepath.Join(GinkgoT().TempDir(), "policy.json")
+		s, err = Open(path, legacy())
+		Expect(err).NotTo(HaveOccurred())
+	})
+	AfterEach(func() {
+		Expect(s.Close()).To(Succeed())
+	})
+	patch := func(body string) Patch {
+		var p Patch
+		ExpectWithOffset(1, json.Unmarshal([]byte(body), &p)).To(Succeed(), body)
+		return p
+	}
+	entry := func(id, tools string) string {
+		return `{"id":"` + id + `","title":"Data","description":"Data work.","image":"registry.example/tools@sha256:` +
+			strings.Repeat("a", 64) + `","cpus":0,"memory_mib":0,"disk_mib":0,"tools":` + tools + `}`
+	}
+	set := func(entries ...string) Patch {
+		return patch(`{"sandbox_custom_profiles":[` + strings.Join(entries, ",") + `]}`)
+	}
+	policyJSON := func() string {
+		snap, err := s.Snapshot(ctx)
+		ExpectWithOffset(1, err).NotTo(HaveOccurred())
+		raw, err := json.Marshal(snap)
+		ExpectWithOffset(1, err).NotTo(HaveOccurred())
+		return string(raw)
+	}
+
+	It("sets the list, keeps it over a reopen and drops the key when cleared", func() {
+		Expect(policyJSON()).NotTo(ContainSubstring("sandbox_custom_profiles"))
+		_, err := s.Update(ctx, set(entry("data", `["duckdb"]`), entry("plain", `[]`)), 1, "set")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(s.Close()).To(Succeed())
+		s, err = Open(path, nil)
+		Expect(err).NotTo(HaveOccurred())
+		snap, err := s.Snapshot(ctx)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(snap.Policy.SandboxCustomProfiles).To(HaveLen(2))
+		Expect(snap.Policy.SandboxCustomProfiles[0].Tools).To(Equal([]string{"duckdb"}))
+		Expect(policyJSON()).To(ContainSubstring(`"tools":[]`))
+
+		// A reader cannot change the stored list.
+		snap.Policy.SandboxCustomProfiles[0].ID = "changed"
+		snap.Policy.SandboxCustomProfiles[0].Tools[0] = "changed"
+		Expect(policyJSON()).NotTo(ContainSubstring("changed"))
+
+		_, err = s.Update(ctx, patch(`{"auto_upgrade_addons":true}`), 2, "other")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(policyJSON()).To(ContainSubstring("sandbox_custom_profiles"))
+		_, err = s.Update(ctx, set(), 3, "clear")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(policyJSON()).NotTo(ContainSubstring("sandbox_custom_profiles"))
+	})
+
+	It("refuses an invalid list and leaves both sandbox settings alone", func() {
+		for i, list := range []string{
+			`[` + strings.Replace(entry("data", `[]`), `"cpus"`, `"extra":1,"cpus"`, 1) + `]`,
+			`[` + strings.Replace(entry("data", `[]`), `"cpus":0,`, ``, 1) + `]`,
+			`[` + strings.Replace(entry("data", `[]`), `"cpus":0`, `"cpus":0,"cpus":1`, 1) + `]`,
+			`[` + entry("data", `null`) + `]`,
+			`[` + entry("base", `[]`) + `]`,
+			`{}`,
+		} {
+			var p Patch
+			err := json.Unmarshal([]byte(`{"sandbox_profiles":{"default":"data"},"sandbox_custom_profiles":`+list+`}`), &p)
+			if err == nil {
+				_, err = s.Update(ctx, p, 1, fmt.Sprintf("bad-%d", i))
+			}
+			Expect(err).To(MatchError(ErrInvalid), list)
+		}
+		snap, err := s.Snapshot(ctx)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(snap.Revision).To(Equal(uint64(1)))
+		Expect(snap.Policy.SandboxPolicy().Default).To(BeEmpty())
+		Expect(snap.Policy.SandboxCustomProfiles).To(BeEmpty())
+	})
+
+	It("saves the definition and its access as one revision, with CAS and replay", func() {
+		body := patch(`{"sandbox_custom_profiles":[` + entry("data", `[]`) + `],"sandbox_profiles":{"access":{"data":{"roles":["admin"]}}}}`)
+		snap, err := s.Update(ctx, body, 1, "both")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(snap.Revision).To(Equal(uint64(2)))
+		Expect(snap.Policy.SandboxCustomProfiles).To(HaveLen(1))
+		Expect(snap.Policy.SandboxPolicy().Allows("data", "alice", "user")).To(BeFalse())
+		_, err = s.Update(ctx, set(), 1, "stale")
+		Expect(err).To(MatchError(ErrConflict))
+		replay, err := s.Update(ctx, body, 1, "both")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(replay).To(Equal(snap))
+		_, err = s.Update(ctx, set(), 1, "both")
+		Expect(err).To(MatchError(ErrOperationMismatch))
 	})
 })

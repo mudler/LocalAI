@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -27,6 +28,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/addons/packages"
 	addonruntime "github.com/mudler/LocalAI/core/services/addons/runtime"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
+	"github.com/mudler/xlog"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
@@ -206,12 +208,28 @@ var _ = Describe("dispatch failure responses on the registered route", func() {
 			Expect(forbidden).To(ContainSubstring(cause))
 		}
 	})
-	It("reports an unavailable read as plain unavailability", func() {
+	It("returns a bounded publisher refusal without the underlying verifier text", func() {
+		w := httptest.NewRecorder()
+		c := echo.New().NewContext(httptest.NewRequest(http.MethodPost, "/api/addons/dispatch", nil), w)
+		err := fmt.Errorf("sensitive verifier detail: %w: %w", managerpkg.ErrOperationFailed, &managerpkg.FailureCause{Code: "publisher_invalid_evidence"})
+		Expect(resultError(c, err)).To(Succeed())
+		Expect(w.Code).To(Equal(http.StatusForbidden))
+		var out AddonErrorResponse
+		Expect(json.Unmarshal(w.Body.Bytes(), &out)).To(Succeed())
+		Expect(out.Error.Type).To(Equal("publisher_invalid_evidence"))
+		Expect(out.Error.Message).To(Equal("Invalid signature or verification evidence."))
+		Expect(w.Body.String()).NotTo(ContainSubstring("sensitive verifier detail"))
+	})
+	It("reports an unavailable read as plain unavailability, without a log line", func() {
 		call := serve(&gateway.Gateway{Revalidate: allow, Admission: openAdmission{}, Resolver: boundResolver{}, Runtime: deadRuntime{}})
+		logs := &strings.Builder{}
+		xlog.SetLogger(xlog.NewLoggerWithHandler(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelWarn}), xlog.LogLevelWarn))
+		DeferCleanup(func() { xlog.SetLogger(xlog.NewLogger(xlog.LogLevel("info"), "text")) })
 		code, body := call("read-op", "read")
 		Expect(code).To(Equal(http.StatusServiceUnavailable))
 		Expect(body.Error["type"]).To(Equal("addon_error"))
 		Expect(body.Error).NotTo(HaveKey("operationId"))
+		Expect(logs.String()).To(BeEmpty(), "a known outage is not an unknown cause")
 	})
 	It("answers an add-on's invalid-request refusal as a typed 400 from the owner and from a forwarding frontend", func() {
 		allowAll := func(context.Context, contract.Actor) error { return nil }

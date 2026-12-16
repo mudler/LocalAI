@@ -66,7 +66,7 @@ test.describe('Plugins in a chat', () => {
     await expect(owned.getByTestId('mcp-row-plugin')).toHaveText('Plugin: review')
     await expect(owned.getByTestId('mcp-switch')).toBeDisabled()
     await expect(page.getByTestId('mcp-row').filter({ hasText: 'mine' }).getByTestId('mcp-switch')).toBeEnabled()
-    await owned.locator('.ad-tile__open').click()
+    await owned.locator('.ao-tile__open').click()
     const pane = page.getByTestId('mcp-details')
     await expect(pane.getByTestId('mcp-details-plugin')).toContainText('Managed by the plugin review')
     await expect(pane.getByTestId('mcp-details-remove')).toHaveCount(0)

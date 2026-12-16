@@ -190,3 +190,31 @@ var _ = Describe("utils/path tests", func() {
 		})
 	})
 })
+
+var _ = Describe("RemoveIntermediateFiles", func() {
+	It("keeps only the file that was sent", func() {
+		dir := GinkgoT().TempDir()
+		original := filepath.Join(dir, "tts.wav")
+		resampled := filepath.Join(dir, "tts_16000hz.wav")
+		converted := filepath.Join(dir, "tts_16000hz.mp3")
+		for _, p := range []string{original, resampled, converted} {
+			Expect(os.WriteFile(p, []byte("x"), 0o600)).To(Succeed())
+		}
+
+		RemoveIntermediateFiles(converted, original, resampled, converted, filepath.Join(dir, "missing.wav"), "")
+
+		Expect(original).NotTo(BeAnExistingFile())
+		Expect(resampled).NotTo(BeAnExistingFile())
+		Expect(converted).To(BeAnExistingFile())
+	})
+
+	It("removes every file of a failed answer", func() {
+		dir := GinkgoT().TempDir()
+		original := filepath.Join(dir, "tts.wav")
+		Expect(os.WriteFile(original, []byte("x"), 0o600)).To(Succeed())
+
+		RemoveIntermediateFiles("", original)
+
+		Expect(original).NotTo(BeAnExistingFile())
+	})
+})

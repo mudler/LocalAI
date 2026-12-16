@@ -124,7 +124,7 @@ function AppRow({ item, checked, onChange, icon }) {
   )
 }
 
-export function WhereStep({ groups, icons, ready, wanted, onToggle }) {
+export function WhereStep({ groups, icons, ready, isOn, onToggle }) {
   const { t } = useTranslation('agents')
   const none = ready && groups.chat.length + groups.tools.length === 0
   const section = (id, items) => items.length > 0 && (
@@ -132,7 +132,7 @@ export function WhereStep({ groups, icons, ready, wanted, onToggle }) {
       <h3 className="ag-h3" id={`aw-where-${id}`}>{t(`wizard.where.${id}`)}</h3>
       <p className="ag-note">{t(`wizard.where.${id}Lead`)}</p>
       <ul className="aw-apps">
-        {items.map((it) => <AppRow key={it.key} item={it} icon={icons[it.addon]} checked={wanted.includes(it.key)} onChange={(on) => onToggle(it, on)} />)}
+        {items.map((it) => <AppRow key={it.key} item={it} icon={icons[it.addon]} checked={isOn(it)} onChange={(on) => onToggle(it, on)} />)}
       </ul>
     </section>
   )

@@ -322,6 +322,15 @@ type LoadJobUpdate struct {
 	StartedAt time.Time
 	// LegacyWorker records that the worker cannot name operations.
 	LegacyWorker bool
+	// PhaseStartedAt and PhaseBudget describe the running phase. Zero leaves
+	// the stored values alone.
+	PhaseStartedAt time.Time
+	PhaseBudget    time.Duration
+	// WeightsRead is the worker's hint that the backend read its weights.
+	WeightsRead bool
+	// LoadProgress is the backend's load progress in percent, or nil when it
+	// reports none.
+	LoadProgress *float64
 }
 
 // claimRow is a job row together with the database's verdict on its deadlines.
@@ -591,6 +600,11 @@ func (r *NodeRegistry) UpdateLoadJob(ctx context.Context, ref LoadJobRef, u Load
 	// write, so the comparison sees the old values.
 	moved := "bytes_sent <> ? OR file_index <> ?"
 	args := []any{u.BytesSent, u.FileIndex}
+	if u.LoadProgress != nil {
+		// The backend's load progress moves the load too.
+		moved += " OR COALESCE(load_progress, -1) <> ?"
+		args = append(args, *u.LoadProgress)
+	}
 	if u.State != "" {
 		moved += " OR state <> ?"
 		args = append(args, u.State)
@@ -623,6 +637,18 @@ func (r *NodeRegistry) UpdateLoadJob(ctx context.Context, ref LoadJobRef, u Load
 	}
 	if u.LegacyWorker {
 		fields["legacy_worker"] = true
+	}
+	if !u.PhaseStartedAt.IsZero() {
+		fields["phase_started_at"] = u.PhaseStartedAt
+	}
+	if u.PhaseBudget > 0 {
+		fields["phase_budget_seconds"] = int64(u.PhaseBudget.Seconds())
+	}
+	if u.State != "" {
+		// The hints belong to the loading phase and are rewritten with every
+		// heartbeat, so a new phase clears them.
+		fields["weights_read"] = u.WeightsRead
+		fields["load_progress"] = u.LoadProgress
 	}
 	return loadJobResult(activeLoadJob(r.ownedLoadJob(ctx, ref)).Updates(fields))
 }

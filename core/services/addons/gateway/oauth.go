@@ -206,6 +206,12 @@ func (g *Gateway) oauthLocal(ctx context.Context, a contract.Actor, call OAuthCa
 	if g.OAuthOwner == nil {
 		return OAuthReply{}, ErrUnavailable
 	}
+	// Here, on the owner, for the calls that name their add-on. The calls that
+	// name a binding or a login are checked by the service, which knows the
+	// add-on of each.
+	if e := g.allowAddon(ctx, a, call.AddonID); e != nil {
+		return OAuthReply{}, e
+	}
 	return g.OAuthOwner.ServeOAuth(ctx, a, call)
 }
 

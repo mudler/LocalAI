@@ -1,0 +1,5 @@
+{
+  "name": "a report to a channel",
+  "config": {"connection": "b1", "channel": "C1", "text": "New mail from {sender}"},
+  "in": {"sender": "Sam"}
+}

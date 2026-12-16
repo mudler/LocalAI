@@ -1,0 +1,6 @@
+{
+  "name": "an agent with declared inputs and outputs, that may send",
+  "config": {"agent": "sorter", "send": true},
+  "in": {"mail": {"subject": "Hello"}},
+  "waits": true
+}

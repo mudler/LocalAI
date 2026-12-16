@@ -1,6 +1,6 @@
 /* ==========================================================================
    MCP connectors. The frame, the toolbar and the rows are the Add-ons ones
-   (addons.css: ad-toolbar, ad-search, ad-seg, ad-tiles, ad-tile, ad-meta),
+   (addons.css: ao-toolbar, ao-search, ao-seg, ao-tiles, ao-tile, ao-meta),
    the details are the shared SidePane and add/edit is the shared SideSheet.
    This file holds only what a connector has and an add-on does not: the
    switch on the row, the tools, the secret fields and the test step. Tokens

@@ -74,7 +74,7 @@ var _ = Describe("the proxy while a background job runs", func() {
 		defer end()
 		resp := get(f, "public.test", "")
 		Expect(resp.StatusCode).To(Equal(http.StatusForbidden))
-		Expect(body(resp)).To(SatisfyAll(ContainSubstring("Blocked by LocalAI"), ContainSubstring("needs the user's approval"), ContainSubstring("background job")))
+		Expect(body(resp)).To(SatisfyAll(ContainSubstring("Blocked by LocalAI"), ContainSubstring("is not on the allowed list"), ContainSubstring("background job")))
 		// The host made the verdict under the job's operation, which is where
 		// it audits it.
 		Expect(f.host.ops).To(ConsistOf("jobop"))

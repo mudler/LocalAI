@@ -58,6 +58,10 @@ func (n *natsControlServer) subject(v controlVerb) (string, error) {
 		return messaging.SubjectNodePromptCacheSync(n.nodeID), nil
 	case verbPromptCacheUsage:
 		return messaging.SubjectNodePromptCacheUsage(n.nodeID), nil
+	case verbReclaimStatus:
+		return messaging.SubjectNodeReclaimStatus(n.nodeID), nil
+	case verbReclaimRun:
+		return messaging.SubjectNodeReclaimRun(n.nodeID), nil
 	}
 	return "", fmt.Errorf("no NATS subject for control verb %q", v)
 }

@@ -177,8 +177,9 @@ func (h *Triggers) DeliveryOf(ctx context.Context, t triggers.Trigger) DeliveryV
 		return d
 	}
 	d.ConnectionName, d.ConnectionKind, d.ConnectionAddon = b.Name, b.Kind, b.AddonID
+	// The kind of an add-on the owner may not use is not named.
 	k := c.kindOf(ctx, b)
-	if k != nil {
+	if k != nil && c.addonAllowed(ctx, b.Owner, b.AddonID) == nil {
 		d.ConnectionKindTitle = k.Title
 	}
 	switch {

@@ -102,6 +102,28 @@ test.describe('Chats page with a stubbed API', () => {
     expect(api.state.calls.find(c => c.method === 'PATCH')).toMatchObject({ body: { text: 'add delivery time in days' } })
   })
 
+  // Unchanged text shows Resend and still re-runs from that line: skipping the
+  // post made the button look dead on an unanswered last message.
+  test('Resend posts when the message text is unchanged', async ({ page }) => {
+    const api = newChatsApi(page, { pending: [], running: false })
+    await api.install()
+    await page.route('**/api/chats/c1/messages/*/edit', async route => {
+      api.state.calls.push({ method: 'POST', url: new URL(route.request().url()).pathname, body: route.request().postDataJSON() })
+      return route.fulfill({ json: { started: true } })
+    })
+    await page.goto('/app/chats/c1')
+
+    const mine = page.locator('[data-testid="chat-message"][data-role="user"]').first()
+    await mine.hover()
+    await mine.getByRole('button', { name: 'Edit message' }).click()
+    await expect(page.getByRole('button', { name: 'Resend' })).toBeVisible()
+    await page.getByRole('button', { name: 'Resend' }).click()
+
+    await expect.poll(() => api.state.calls.find(c => c.url.endsWith('/messages/1/edit'))).toMatchObject({
+      body: { text: 'compare the quotes' },
+    })
+  })
+
   test('cancels a waiting message', async ({ page }) => {
     const api = newChatsApi(page)
     await api.install()
@@ -485,8 +507,12 @@ test.describe('Chat add-on changes', () => {
     ] } }))
     await page.goto('/app/chats/c1')
 
-    await expect(page.getByText('Changed tables: 2 applied.')).toBeVisible()
-    await expect(page.getByText('This cannot be undone.')).toBeVisible()
+    const card = page.getByTestId('addon-change-card')
+    await expect(card.getByText('Made 1 change')).toBeVisible()
+    await expect(card.getByTestId('addon-change-noundo')).toHaveText('No undo')
+    await card.getByTestId('addon-change-toggle').click()
+    await expect(card.getByText('2 applied')).toBeVisible()
+    await expect(card.getByTestId('addon-change-note')).toHaveText('This change cannot be undone.')
     await expect(page.getByRole('button', { name: 'Confirm' })).toHaveCount(0)
   })
 
@@ -499,7 +525,8 @@ test.describe('Chat add-on changes', () => {
       { seq: 2, turn: 1, role: 'tool', text: `addon__tables__rows-delete: {"table":"t"}\n${applied}`, at: '2026-10-25T10:00:01Z' },
     ] } }))
     await page.goto('/app/chats/c1')
-    await expect(page.getByText('This cannot be undone: the data it changed is too large to keep.')).toBeVisible()
+    await page.getByTestId('addon-change-toggle').click()
+    await expect(page.getByTestId('addon-change-note')).toHaveText('This change cannot be undone: the data it changed is too large to keep.')
     await expect(page.getByTestId('undo-change')).toHaveCount(0)
   })
 
@@ -528,8 +555,8 @@ test.describe('Chat add-on changes', () => {
 
   test('offers Undo for a change that has a change set, and says Undone after it', async ({ page }) => {
     const calls = await withUndoableChange(page, route => route.fulfill({ json: { resourceId: RES, changeId: 't0123abc', operationId: 'x', revision: { schema: 2, data: 3 } } }))
-    await expect(page.getByText('Changed tables: 2 applied.')).toBeVisible()
-    await expect(page.getByText('This cannot be undone.')).toHaveCount(0)
+    await expect(page.getByTestId('addon-change-card').getByText('Made 1 change')).toBeVisible()
+    await expect(page.getByTestId('addon-change-noundo')).toHaveCount(0)
     const button = page.getByTestId('undo-change')
     await expect(button).toHaveText('Undo')
     await expect(button).toHaveAttribute('title', 'Delete the 2 rows added to People')

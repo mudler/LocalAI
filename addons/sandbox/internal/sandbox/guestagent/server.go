@@ -42,6 +42,9 @@ type Server struct {
 	// state of the sandbox. A backend that cannot save open listeners uses
 	// it to close them. A nil function answers ok.
 	Checkpoint func() error
+	// Delta says that Boot stacked a delta layer above the lower tree. A
+	// health answer then carries CapDelta.
+	Delta bool
 	// Linger is how long the server waits for the output of a process after
 	// it exited. A background child that keeps the output open does not hold
 	// the exit frame longer. Zero means 200 ms.
@@ -99,6 +102,16 @@ func (s *Server) ServeConn(c net.Conn) {
 		fn = s.Thaw
 	case TypeHealth:
 		fn = s.Health
+		if s.Delta {
+			if fn != nil {
+				if err := fn(); err != nil {
+					_ = WriteFrame(c, Frame{Type: TypeError, Message: err.Error()})
+					return
+				}
+			}
+			_ = WriteFrame(c, Frame{Type: TypeOK, Message: CapDelta})
+			return
+		}
 	case TypeShutdown:
 		fn = s.Shutdown
 	case TypeDetach:

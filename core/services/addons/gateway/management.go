@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 
+	"github.com/mudler/LocalAI/core/services/addons/apps"
 	"github.com/mudler/LocalAI/core/services/addons/catalog"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
@@ -73,9 +74,15 @@ func (g *Gateway) management(ctx context.Context, actor contract.Actor, request 
 		}
 		var list any
 		list, err = g.Manager.Installed(ctx, actor)
+		var failures []apps.PreinstallFailure
+		if err == nil {
+			failures, err = g.Manager.PreinstallFailures(ctx, actor)
+		}
 		out = struct {
 			Addons any `json:"addons"`
-		}{list}
+			// Entries of the deployment's preinstall file that failed.
+			PreinstallFailures []apps.PreinstallFailure `json:"preinstallFailures,omitempty"`
+		}{list, failures}
 	default:
 		return contract.Result{}, ErrForbidden
 	}

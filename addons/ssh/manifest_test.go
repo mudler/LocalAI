@@ -44,6 +44,29 @@ var _ = Describe("the manifest", func() {
 		Expect(m.Capabilities.UserSettings).To(BeEmpty(), "the mode is the host's write mode, not a setting the model could reach")
 	})
 
+	It("leaves the confirmation of upload and download to the write mode too, and publishes only download", func() {
+		for _, name := range []string{tools.ToolUpload, tools.ToolDownload} {
+			var d *contract.ToolDefinition
+			for i := range m.Capabilities.ToolDefinitions {
+				if m.Capabilities.ToolDefinitions[i].Name == name {
+					d = &m.Capabilities.ToolDefinitions[i]
+				}
+			}
+			Expect(d).NotTo(BeNil(), name)
+			Expect(d.Kind).To(Equal(contract.ToolKindWrite), name)
+			Expect(d.Approval).To(BeEmpty(), name)
+			Expect(d.ChatOutputs).To(Equal(name == tools.ToolDownload), name)
+			var s struct {
+				Properties map[string]json.RawMessage `json:"properties"`
+			}
+			Expect(json.Unmarshal(d.InputSchema, &s)).To(Succeed())
+			Expect(s.Properties).NotTo(HaveKey("content"), "the bytes of a file never travel in an argument")
+		}
+		Expect(m.Capabilities.HostOperations).NotTo(BeNil())
+		Expect(m.Capabilities.HostOperations.Optional).To(ConsistOf("workspace.export"))
+		Expect(m.Capabilities.HostOperations.Required).To(BeEmpty())
+	})
+
 	It("names the host argument on every tool that uses the credential, and bounds run", func() {
 		for _, d := range m.Capabilities.ToolDefinitions {
 			var s struct {

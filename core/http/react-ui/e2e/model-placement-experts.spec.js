@@ -43,7 +43,9 @@ test.describe('Placement - experts: visibility', () => {
     await expect(moe(page, 'gpu')).toContainText('writes nothing')
     await expect(moe(page, 'some')).toContainText('n_cpu_moe: N')
     await expect(moe(page, 'all')).toContainText('cpu_moe: true')
-    await expect(page.getByTestId('placement-moe-cache')).toHaveCount(0)
+    // The cache applies whenever experts stay in system memory, so it is there in Auto too: Default.
+    await expect(page.getByTestId('placement-moe-cache-auto')).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByTestId('placement-moe-cache-auto')).toHaveText('Default (Auto)')
     await expect(page.getByTestId('placement-moe-note')).toContainText('The estimate does not include expert placement.')
     await expect(page.getByTestId('placement-moe-auto-hint')).toContainText('Auto-fit may move experts')
     await expect(save(page)).toBeDisabled()
@@ -99,7 +101,7 @@ test.describe('Placement - experts: choices', () => {
     await expect(moe(page, 'all')).toHaveAttribute('aria-checked', 'true')
     await expect(file(page).locator('[data-written="true"]', { hasText: 'cpu_moe:true' })).toBeVisible()
     await expect(page.getByTestId('placement-moe-cache')).toBeVisible()
-    await expect(page.getByTestId('placement-moe-cache-hint')).toContainText('Experimental')
+    await expect(page.getByTestId('placement-moe-cache-hint')).toContainText('Default sizes the cache for you')
     await save(page).click()
     await expect.poll(() => patches).toEqual([{ name: NAME, patch: { options: ['cpu_moe:true'] } }])
   })
@@ -144,9 +146,11 @@ test.describe('Placement - experts: choices', () => {
     await expect(page.getByTestId('placement-moe-no-slider')).toHaveCount(0)
   })
 
-  test('the cache is shown for experts on the CPU, written in MiB, and removed with Off or with the experts', async ({ page }) => {
+  test('the cache is Default (no entry), Off (0) or a size in MiB', async ({ page }) => {
     const { patches } = await setup(page)
     await moe(page, 'all').click()
+    await expect(page.getByTestId('placement-moe-cache-auto')).toHaveAttribute('aria-pressed', 'true')
+    await expect(file(page)).not.toContainText('moe_cache_mib')
     await page.getByTestId('placement-moe-cache-4096').click()
     await expect(page.getByTestId('placement-moe-cache-4096')).toHaveAttribute('aria-pressed', 'true')
     await expect(file(page)).toContainText('moe_cache_mib:4096')
@@ -154,13 +158,36 @@ test.describe('Placement - experts: choices', () => {
     await expect(file(page)).toContainText('moe_cache_mib:1500')
     await expect(page.getByTestId('placement-moe-cache-4096')).toHaveAttribute('aria-pressed', 'false')
     await page.getByTestId('placement-moe-cache-0').click()
+    await expect(page.getByTestId('placement-moe-cache-0')).toHaveAttribute('aria-pressed', 'true')
+    await expect(file(page)).toContainText('moe_cache_mib:0')
+    await page.getByTestId('placement-moe-cache-auto').click()
     await expect(file(page)).not.toContainText('moe_cache_mib')
-    await page.getByTestId('placement-moe-cache-8192').click()
     await moe(page, 'gpu').click()
-    await expect(page.getByTestId('placement-moe-cache')).toHaveCount(0)
     await expect(file(page)).not.toContainText('moe')
     await expect(save(page)).toBeDisabled()
     expect(patches).toEqual([])
+  })
+
+  test('Off saves moe_cache_mib:0, not an absent entry', async ({ page }) => {
+    const { patches } = await setup(page)
+    await page.getByTestId('placement-moe-cache-0').click()
+    // With Auto placement the backend can still reserve a cache while it streams: the note says so.
+    await expect(page.getByTestId('placement-moe-cache-off-note')).toContainText('Set Disk streaming to Off')
+    await save(page).click()
+    await expect.poll(() => patches).toEqual([{ name: NAME, patch: { options: ['moe_cache_mib:0'] } }])
+  })
+
+  test('Default shows the size the backend chose when the model loaded', async ({ page }) => {
+    await mockLedger(page)
+    await mockPlacement(page, { configs: CONFIGS, expertCount: 128, layerCount: 0 })
+    await page.route('**/system', route => route.fulfill({
+      json: { loaded_models: [{ id: NAME, backend: 'llama-cpp', memory_fit: {
+        status: 'adjusted', auto_layers: true, gpu_layers: 30, total_layers: 40, expert_host_layers: 10, moe_cache_mib: 4096, moe_cache_auto: true,
+      } }] },
+    }))
+    await page.goto(`/app/models/${NAME}?tab=config`)
+    await expect(page.getByTestId('placement-moe-cache-auto')).toHaveText('Default (4 GB)', { timeout: 15_000 })
+    await expect(page.getByTestId('placement-moe-cache-auto')).toHaveAttribute('aria-pressed', 'true')
   })
 })
 
@@ -175,12 +202,12 @@ test.describe('Placement - experts: the options list', () => {
     await expect.poll(() => patches).toEqual([{ name: NAME, patch: { options: ['context_shift:true', 'cpu_moe:1', 'parallel:2', 'moe_cache_mib:2048'] } }])
   })
 
-  test('going back to the GPU leaves only the other entries', async ({ page }) => {
+  test('going back to the GPU removes the expert entries and keeps the cache size and the other entries', async ({ page }) => {
     const { patches } = await setup(page, { configs: withOptions('cpu_moe:true', 'moe_cache_mib:4096', ...others) })
     await expect(page.getByTestId('placement-moe-cache-4096')).toHaveAttribute('aria-pressed', 'true')
     await moe(page, 'gpu').click()
     await save(page).click()
-    await expect.poll(() => patches).toEqual([{ name: NAME, patch: { options: others } }])
+    await expect.poll(() => patches).toEqual([{ name: NAME, patch: { options: ['moe_cache_mib:4096', ...others] } }])
   })
 
   test('the last expert entry going away unsets the list', async ({ page }) => {

@@ -107,7 +107,9 @@
     "retryFailed": "Nuovo tentativo non riuscito: {{message}}",
     "addonNeedsReview": "Il pacchetto chiede più accesso all'host di quello che hai approvato.",
     "review": "Controlla",
-    "reviewLabel": "Controlla {{name}}"
+    "reviewLabel": "Controlla {{name}}",
+    "fileOf": "File {{index}} di {{count}}: {{name}}",
+    "file": "File: {{name}}"
   },
   "overview": {
     "title": "Panoramica",

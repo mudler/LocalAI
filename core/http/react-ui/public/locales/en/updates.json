@@ -300,7 +300,10 @@
       "releaseNamed": "Release the hold on {{name}}",
       "more": "More actions for {{name}}",
       "adopt": "Adopt",
-      "adoptNamed": "Adopt {{name}}"
+      "adoptNamed": "Adopt {{name}}",
+      "retryAdopt": "Retry adopt",
+      "retryAdoptNamed": "Retry adopting {{name}}",
+      "choose": "Choose gallery and entry"
     },
     "dialog": {
       "title": "Upgrade {{name}}?",
@@ -376,7 +379,41 @@
       "legend": "Gallery entries",
       "gallery": "Gallery {{gallery}}",
       "after": "LocalAI records the entry and checks it for updates. Your config is not changed.",
-      "failed": "Could not adopt: {{message}}"
+      "failed": "Could not adopt: {{message}}",
+      "introNone": "Name the gallery and the entry this model came from.",
+      "galleryLabel": "Gallery",
+      "galleryAny": "Any gallery",
+      "search": "Search entries",
+      "match": "matches this model",
+      "loading": "Loading entries...",
+      "none": "No entry found in this gallery. Try another search or type gallery@entry below.",
+      "pickGallery": "Choose a gallery to list its entries, or type gallery@entry below.",
+      "freeLabel": "Or type gallery@entry",
+      "freePlaceholder": "gallery@entry",
+      "needsInput": "Needs your choice: {{message}}",
+      "rowFailed": "Could not adopt: {{message}}"
+    },
+    "bulk": {
+      "title": "Models with no recorded gallery",
+      "count": "{{count}} models have no recorded gallery origin.",
+      "adoptAll": "Adopt all ({{count}})",
+      "dismissAll": "Dismiss all",
+      "summary": "Adopted {{adopted}}, need your choice {{input}}, failed {{failed}}.",
+      "leftInput": "{{name}} needs a gallery and an entry: {{message}}",
+      "leftFailed": "{{name}} failed: {{message}}",
+      "retry": "Retry the {{count}} left",
+      "done": "Adopt all: {{adopted}} adopted, {{input}} need your choice, {{failed}} failed."
+    },
+    "dismiss": {
+      "action": "Dismiss (do not track)",
+      "done": "{{count}} models left untracked.",
+      "restored": "{{count}} models tracked again.",
+      "failed": "Could not change what is tracked: {{message}}",
+      "restore": "Restore",
+      "restoreNamed": "Restore {{name}}",
+      "restoreAll": "Restore all",
+      "group": "Not tracked: {{count}}",
+      "chip": "Not tracked"
     }
   },
   "review": {

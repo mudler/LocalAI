@@ -1,0 +1,27 @@
+{
+  "note": "Solarized (https://ethanschoonover.com/solarized), MIT, Copyright (c) 2011 Ethan Schoonover. Some roles are adjusted for contrast.",
+  "id": "solarized",
+  "brandAi": { "light": "#175c8c", "dark": "#3fbfb5" },
+  "light": {
+    "canvas": "#fdf6e3", "inset": "#eee8d5", "card": "#fffbef", "hover": "#e6dfc8",
+    "text": "#073642", "muted": "#4a5f67", "edge": "#ded6bd", "control-edge": "#728484",
+    "accent": "#1d6fa8", "on-accent": "#ffffff", "accent-text": "#175c8c", "accent-wash": "#dcebf2",
+    "ok": "#5f6e00", "on-ok": "#ffffff", "ok-text": "#4f5c00", "ok-wash": "#eaedc4",
+    "warn": "#8a6800", "on-warn": "#ffffff", "warn-text": "#6f5300", "warn-wash": "#f6eac0",
+    "error": "#c0302d", "on-error": "#ffffff", "error-text": "#a52624", "error-wash": "#f8ded5",
+    "inverse": "#073642", "on-inverse": "#fdf6e3", "scrim": "rgb(7 54 66 / .34)", "shadow-tint": "88 70 20",
+    "shadow-k": "1", "series-1": "#546300", "series-2": "#5558a8", "series-3": "#a83c10",
+    "series-4": "#13706a", "series-5": "#8d6900", "series-6": "#a92a6a", "grid": "#eae3ce"
+  },
+  "dark": {
+    "canvas": "#002b36", "inset": "#00212b", "card": "#073642", "hover": "#0d404d",
+    "text": "#eee8d5", "muted": "#b0bdbd", "edge": "#1c4a56", "control-edge": "#85a8b0",
+    "accent": "#3a9be0", "on-accent": "#002b36", "accent-text": "#7cc2f2", "accent-wash": "#0a3f5c",
+    "ok": "#859900", "on-ok": "#002b36", "ok-text": "#a9bd2c", "ok-wash": "#12392a",
+    "warn": "#b58900", "on-warn": "#002b36", "warn-text": "#d4a929", "warn-wash": "#213a2b",
+    "error": "#f0625f", "on-error": "#002b36", "error-text": "#ff9a95", "error-wash": "#2c303b",
+    "inverse": "#eee8d5", "on-inverse": "#002b36", "scrim": "rgb(0 12 16 / .66)", "shadow-tint": "0 10 14",
+    "shadow-k": "2", "series-1": "#9db000", "series-2": "#a4a8ea", "series-3": "#ee8a5c",
+    "series-4": "#3fbfb5", "series-5": "#cfa01f", "series-6": "#e87fb0", "grid": "#0a3a46"
+  }
+}

@@ -85,11 +85,15 @@ var _ = Describe("media tool arguments match the API", func() {
 			Expect(srv.body("/v1/images/generations")).To(HaveKey("file"))
 			Expect(srv.seen).ToNot(HaveKey("/v1/images/inpainting"))
 
-			Expect(call(localaitools.GenerateImageToolInput{Prompt: "p", Image: "/files/a.png", Mask: "/files/b.png"})).To(Succeed())
+			Expect(call(localaitools.GenerateImageToolInput{Prompt: "p", Image: "/files/a.png", Mask: "/files/b.png", Size: "768x512"})).To(Succeed())
 			Expect(srv.seen).To(HaveKey("/v1/images/inpainting"))
+			inpaint := string(srv.seen["/v1/images/inpainting"])
+			Expect(inpaint).To(ContainSubstring(`name="size"`))
+			Expect(inpaint).To(ContainSubstring("768x512"))
 
 			seed := 1
 			Expect(call(localaitools.GenerateImageToolInput{Prompt: "p", Image: "/files/a.png", Mask: "/files/b.png", Seed: &seed})).To(MatchError(ContainSubstring("do not work with mask")))
+			Expect(call(localaitools.GenerateImageToolInput{Prompt: "p", Image: "/files/a.png", Mask: "/files/b.png", RefImages: []string{"/files/a.png"}})).To(MatchError(ContainSubstring("do not work with mask")))
 			Expect(call(localaitools.GenerateImageToolInput{Prompt: "p", Mask: "/files/b.png"})).To(MatchError(ContainSubstring("mask needs image")))
 		})
 	})

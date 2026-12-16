@@ -11,6 +11,9 @@ import (
 // ThreeDOperations is shared by discovery and request validation so the form
 // cannot advertise inputs or parameters that its selected backend rejects.
 func (c *ModelConfig) ThreeDOperations() []schema.ThreeDOperation {
+	if c.isResolvedChain() {
+		return c.chainThreeDOperations()
+	}
 	switch c.Backend {
 	case "kimodocpp":
 		if !c.HasUsecases(FLAG_3D_ANIMATION) {

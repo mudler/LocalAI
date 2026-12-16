@@ -3,15 +3,21 @@ import { useLocation, useNavigate, useOutletContext, useSearchParams } from 'rea
 import { useTranslation } from 'react-i18next'
 import { apiUrl } from '../utils/basePath'
 import { useAuth } from '../context/AuthContext'
-import { useBranding } from '../contexts/BrandingContext'
+import { useBranding, DEFAULT_BRANDING } from '../contexts/BrandingContext'
 // eslint-disable-next-line no-unused-vars
 import ConfirmDialog from '../components/ConfirmDialog'
 // eslint-disable-next-line no-unused-vars
-import HomeConnect from '../components/HomeConnect'
+import HomeConnect, { connectBaseUrl, isConnectDismissed } from '../components/HomeConnect'
+// eslint-disable-next-line no-unused-vars
+import BrandName from '../components/BrandName'
 // eslint-disable-next-line no-unused-vars
 import ChatComposer from '../components/chat/ChatComposer'
 import { useChatEgress } from '../hooks/useChatEgress'
 import { useChatSandboxProfile } from '../hooks/useChatSandboxProfile'
+import { useDraftReach } from '../hooks/useChatReach'
+import { levelOf } from '../utils/chatReach'
+// eslint-disable-next-line no-unused-vars -- used as JSX
+import PrivacyControl from '../components/chat/PrivacyControl'
 // eslint-disable-next-line no-unused-vars
 import { SlashHelpCard } from '../components/chat/CommandCards'
 import { parseInvocation } from '../utils/slashCommands'
@@ -25,9 +31,8 @@ import ReasoningChips from '../components/chat/ReasoningChips'
 import { settingsWithEffort } from '../utils/chatSettings'
 import { useSetups } from '../hooks/useSetups'
 import { captureSetup, cleanName, isEdited } from '../utils/setups'
-import { toolsOnLabels } from '../utils/setupSummary'
 // eslint-disable-next-line no-unused-vars
-import SetupChip from '../components/chat/SetupChip'
+import SetupTabs from '../components/chat/SetupTabs'
 // eslint-disable-next-line no-unused-vars
 import SetupStatusLine, { SetupReason } from '../components/chat/SetupStatusLine'
 // eslint-disable-next-line no-unused-vars
@@ -39,7 +44,7 @@ import { liveBlockedReason } from '../hooks/useLive'
 import LiveButton from '../components/chat/LiveButton'
 import { useComposerDeparture } from '../hooks/useComposerTransition'
 // eslint-disable-next-line no-unused-vars
-import HomeMemoryStrip from '../components/home/HomeMemoryStrip'
+import HomeMachine from '../components/home/HomeMachine'
 // eslint-disable-next-line no-unused-vars
 import HomeResume from '../components/home/HomeResume'
 // eslint-disable-next-line no-unused-vars
@@ -73,6 +78,9 @@ import { resumeItems } from '../utils/homeConversations'
 import Skeleton from '../components/Skeleton'
 // eslint-disable-next-line no-unused-vars
 import { Button, Callout, LoadError } from '../components/ui'
+import { useSetupPage } from '../hooks/useSetupPage'
+import { useHubAuth } from '../components/hub/useHubAuth'
+import { homeSetupAction, isSetupSkipped, rememberRedirect, skipSetup, wasRedirected } from '../utils/setupPage'
 import './home.css'
 import Icon from '../components/Icon'
 import { idsText, resultParts } from '../utils/remotes'
@@ -123,6 +131,8 @@ export default function Home() {
   // is for administrators, and nobody else may read it.
   const [loadedModels, setLoadedModels] = useState(null)
   const loadedList = useMemo(() => loadedModels || [], [loadedModels])
+  // The panel of the privacy shield under the composer.
+  const [privacyOpen, setPrivacyOpen] = useState(false)
   // An old chat address names a model (/app/chats?model=…, /app/chat/<model>)
   // and lands here: the picker starts on it.
   const [searchParams] = useSearchParams()
@@ -250,10 +260,7 @@ export default function Home() {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- only a pick or a drop of the agent runs it
   }, [agentPicked])
 
-  const captureNow = (name) => captureSetup({ name, model: setupModel, tools: switches.draftSwitches(), effort: draftEffort })
-  // What the Tools badge counts: built-ins, add-ons, servers and connectors
-  // that are on and usable, named as the Tools menu names them.
-  const toolLabels = toolsOnLabels(switches, (b) => tc(`tools.builtin.${b.group}`, { defaultValue: b.title || b.group }))
+  const captureNow = (name, model = setupModel) => captureSetup({ name, model, tools: switches.draftSwitches(), effort: draftEffort })
 
   useEffect(() => {
     if (!setups.error) return
@@ -265,8 +272,11 @@ export default function Home() {
     const tools = switches.draftSwitches()
     if (await setups.update(activeSetup.id, captureNow(activeSetup.name))) setBaseTools({ tools })
   }
+  // A new setup takes the model in use. Update keeps a setup's own model while
+  // it is missing, but a new setup has no model of its own to keep: taking the
+  // missing one would give it a model that is not installed from the start.
   const saveSetupAs = async (name) => {
-    const saved = await setups.add(captureNow(name))
+    const saved = await setups.add(captureNow(name, selectedModel))
     if (!saved) return false
     setNaming(false)
     setMissingModel(null)
@@ -300,7 +310,11 @@ export default function Home() {
   const [assistantOn, setAssistantOn] = useState(false)
   const [collectionsOn, setCollectionsOn] = useState(false)
   const [clusterData, setClusterData] = useState(null)
-  const [stripOpen, setStripOpen] = useState(false)
+  const [loadedOn, setLoadedOn] = useState(null)
+  // The element above the grid that takes the layout bar of the widgets.
+  const [barSlot, setBarSlot] = useState(null)
+  const [connectOpen, setConnectOpen] = useState(false)
+  const [connectGone, setConnectGone] = useState(isConnectDismissed)
   const [conversations, setConversations] = useState([])
   const textareaRef = useRef(null)
   const composeRef = useRef(null)
@@ -339,6 +353,26 @@ export default function Home() {
   }, [stateAddon, clearAddonState])
   useEffect(() => { checkAddons() }, [checkAddons])
   const dismissAddonNotice = () => { setAddonNotice(''); clearAddonState() }
+
+  // The setup page of an add-on (utils/setupPage.js). Only administrators are
+  // told of one, and only the home page sends them there.
+  const { features, featuresLoaded } = useHubAuth()
+  const setupPage = useSetupPage(!isAdmin ? false : !featuresLoaded ? null : features.addons !== false, i18n.language)
+  // Read once: Home clears its navigation state after it used it.
+  const [homeIntent] = useState(() => Boolean(location.search || location.state))
+  const [, setSetupSkips] = useState(0)
+  const setupAddon = setupPage.setup?.addonId || ''
+  const setupAction = homeSetupAction({
+    setup: setupPage.setup, intent: homeIntent,
+    redirected: wasRedirected(user?.id, setupAddon), skipped: isSetupSkipped(setupAddon),
+  })
+  useEffect(() => {
+    if (setupAction !== 'redirect') return
+    rememberRedirect(user?.id, setupAddon)
+    // Replaced, so Back does not land here and leave again.
+    navigate(setupPage.setup.path, { replace: true })
+  }, [setupAction, setupAddon, setupPage.setup, user?.id, navigate])
+  const skipSetupPage = () => { skipSetup(setupAddon); setSetupSkips(n => n + 1) }
 
   // Detect distributed mode.
   useEffect(() => {
@@ -395,6 +429,20 @@ export default function Home() {
     } catch { /* one failed poll keeps the last good value on screen */ }
   }, [])
   usePolling(fetchCluster, 5000, { enabled: distributedMode })
+
+  // Which nodes hold each loaded model: loaded_on of the installed models.
+  const fetchLoadedOn = useCallback(async () => {
+    try {
+      const data = await modelsApi.listCapabilities()
+      const next = {}
+      for (const m of data?.data || []) {
+        const names = [...new Set((m.loaded_on || []).map(n => n.node_name).filter(Boolean))]
+        if (names.length) next[m.id] = names
+      }
+      setLoadedOn(prev => keepIfSame(prev, next))
+    } catch { /* the rows show no node */ }
+  }, [])
+  usePolling(fetchLoadedOn, 5000, { enabled: distributedMode && isAdmin })
 
   // Fetch configured models (to know if any exist) and loaded models (currently running)
   const fetchSystemInfo = useCallback(async () => {
@@ -572,6 +620,20 @@ export default function Home() {
     }
   }, [selectedModel, addToast, navigate, t])
 
+  // Where the data of the chat about to be created can go, as the footer of
+  // the chat page says it for a new chat.
+  const reach = useDraftReach({
+    enabled: hasFeature('chats'), model: draftModel, agentId,
+    projectId: incognito ? '' : (composer.pickedAgent?.project_id || projectId),
+    switches, egress,
+  })
+  const shield = reach.loaded ? levelOf(reach.failed ? null : reach.reach) : null
+  const onReachAction = (action) => {
+    if (action.kind === 'model') pickerRef.current?.open()
+    else if (action.kind === 'builtin' && action.group) switches.toggleBuiltin(action.group, false)
+    else if (action.kind === 'mcp' && action.mcpKey) switches.toggleMCP(action.mcpKey, false)
+  }
+
   const handleStopModel = async (modelName) => {
     setConfirmDialog({
       title: t('stopDialog.title'),
@@ -612,11 +674,12 @@ export default function Home() {
 
   // ----- Conversations -----------------------------------------------------
 
-  // The newest chat the server keeps. The list is best effort: a server without
-  // chats leaves the strip empty.
+  // The newest chats the server keeps. The widget shows five and the resume
+  // list shows eight before "Show more", so ask for enough to fill them; the
+  // list is best effort, a server without chats leaves the strip empty.
   useEffect(() => {
     let live = true
-    chatsApi.list(1, 'chat', 'person').then(r => {
+    chatsApi.list(20, 'chat', 'person').then(r => {
       if (!live) return
       setConversations(resumeItems(r.conversations))
       setChatServer({ files: r.files !== false, filesReason: r.files_reason || '', persistent: r.persistent !== false, imageModel: r.image_model || '', incognito: r.incognito || null })
@@ -676,8 +739,6 @@ export default function Home() {
   // operations list reports it. An OOM on a single host surfaces in the chat.
   const stagingOp = operations.find(op => op.taskType === 'staging' && !op.error && !op.isQueued && !op.isDeletion)
   const failedOp = operations.find(op => op.taskType === 'staging' && op.error)
-  const stripBusy = !!stagingOp || !!failedOp
-  useEffect(() => { if (stripBusy) setStripOpen(true) }, [stripBusy])
 
   const addonRegistry = useAddonHomeCommands()
   const addonOptions = { nativeNames: reservedNames(), skillNames: usableSkills(switches.skills).map(s => s.name), language: addonRegistry.language }
@@ -713,8 +774,8 @@ export default function Home() {
       case 'installed': navigate('/app/models?view=installed'); break
       case 'import': navigate('/app/import-model'); break
       case 'stop':
-        setStripOpen(true)
         stripRef.current?.scrollIntoView?.({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' })
+        stripRef.current?.querySelector('[data-stop]')?.focus({ preventScroll: true })
         break
       case 'agents': navigate('/app/agents'); break
       case 'mcp': navigate('/app/mcp-connectors'); break
@@ -767,59 +828,88 @@ export default function Home() {
   if (firstRun && !isAdmin) {
     return (
       <div className="home-page">
-        <div className="home-wizard">
-          <div className="home-wizard-hero">
-            <img src={apiUrl(branding.logoUrl)} alt={branding.instanceName} className="home-logo" />
-            <h1>{t('wizard.noModelsTitle')}</h1>
-            <p>{t('wizard.noModelsBody')}</p>
+        <div className="page page--medium">
+          <div className="home-wizard">
+            <div className="home-wizard-hero">
+              <img src={apiUrl(branding.logoUrl)} alt={branding.instanceName} className="home-logo" />
+              <h1>{t('wizard.noModelsTitle')}</h1>
+              <p>{t('wizard.noModelsBody')}</p>
+            </div>
+            <StarterModels />
+            <div className="home-wizard-actions">
+              <a className="home-secondary" href={DOCS_URL} target="_blank" rel="noopener noreferrer">
+                <Icon name="book" /> {t('quickLinks.documentation')}
+              </a>
+            </div>
           </div>
-          <StarterModels />
-          <div className="home-wizard-actions">
-            <a className="home-secondary" href={DOCS_URL} target="_blank" rel="noopener noreferrer">
-              <Icon name="book" /> {t('quickLinks.documentation')}
-            </a>
-          </div>
+          <HomeConnect />
         </div>
-        <HomeConnect />
       </div>
     )
   }
 
+  // A persona (avatar, name or headline) takes the place of the product mark;
+  // the operator's own branding is drawn instead of LocalAI's.
+  const ownAvatar = !agentPicked && (identity.avatar || identity.name)
+  const persona = ownAvatar || identity.headline
+  const horizontal = branding.logoHorizontalUrl !== DEFAULT_BRANDING.logoHorizontalUrl
+  const machineShown = !firstRun && !!loadedModels && (!modelsFailed || configuredModels !== null)
+  const machineSkeleton = modelsLoading && isAdmin
+  const resumeShown = !chatsWidget && (!firstRun || conversations.length > 0)
+  const resumeList = resumeShown && (
+    <HomeResume
+      items={conversations}
+      onResume={resumeConversation}
+      onAll={() => navigate('/app/chats/all')}
+      emptyHint={(
+        <div className="home-examples" aria-label={t('jump.examples')}>
+          {(isAdmin ? ['/gallery', '/import'] : []).concat(addonExamples).map(c => (
+            <code key={c}>{c}</code>
+          ))}
+        </div>
+      )}
+    />
+  )
+
   return (
     <div className="home-page" data-depart={depart || undefined}>
       {chatsOn && <BackgroundLayer bgKey="homeBackground" testId="home-bg" />}
-      <div className="home-col">
-        <header className="home-header">
-          {!agentPicked && (identity.avatar || identity.name) && (
-            <AssistantAvatar avatar={identity.avatar} name={identity.name} size="md" testId="home-assistant-avatar" />
-          )}
-          <h1 className="home-greeting" data-testid="home-headline">{identity.headline || t(`greeting.${greetingKey()}`)}</h1>
-          <span className="home-date">{dateLabel}</span>
-        </header>
+      <div className="page page--medium">
+        <div className="home-col">
+          <header className="home-header">
+            {persona ? (ownAvatar && (
+              <div className="home-brand home-brand--persona">
+                <AssistantAvatar avatar={identity.avatar} name={identity.name} size="md" testId="home-assistant-avatar" />
+                {identity.name && <span className="home-brand__name">{identity.name}</span>}
+              </div>
+            )) : (
+              <div className="home-brand" data-testid="home-brand">
+                {horizontal ? (
+                  <img className="home-brand__wide" src={apiUrl(branding.logoHorizontalUrl)} alt={branding.instanceName} />
+                ) : (
+                  <>
+                    <img className="home-brand__mark" src={apiUrl(branding.logoUrl)} alt="" data-brand-default={branding.logoUrl === DEFAULT_BRANDING.logoUrl ? '' : undefined} />
+                    <span className="home-brand__name"><BrandName /></span>
+                  </>
+                )}
+              </div>
+            )}
+            <div className="home-header__line" data-persona={persona ? 'true' : undefined}>
+              <h1 className="home-greeting" data-testid="home-headline">{identity.headline || t(`greeting.${greetingKey()}`)}</h1>
+              <span className="home-date">{dateLabel}</span>
+            </div>
+          </header>
 
-        <div className="home-compose" ref={composeRef}>
-          {chatsOn && !firstRun && (
-            <ShortcutsRow
-              filesOn={chatServer.files}
-              onPick={pickShortcut}
-              onEditWithAssistant={() => { setMessage(tw('wellKnown.shortcuts.assistantPrompt')); textareaRef.current?.focus() }}
-            />
-          )}
-          {!chatServer.persistent && <p className="cx-notice" role="note">{tc('memoryNotice')}</p>}
-          {!chatServer.files && <p className="cx-notice" role="note">{chatServer.filesReason || tc('attach.off')}</p>}
-          <ChatComposer
-            composer={composer}
-            sandboxProfile={sandboxProfile}
-            egress={egress}
-            filesOn={chatServer.files && incognito !== ZERO_RETENTION}
-            loadedIds={loadedIds}
-            imageModel={chatServer.imageModel}
-            pickerRef={pickerRef}
-            lead={setupsShown && (
-              <SetupChip
+          <div className="home-compose" ref={composeRef}>
+            {/* The notices stay above the tabs, which sit on the card. */}
+            {!chatServer.persistent && <p className="cx-notice" role="note">{tc('memoryNotice')}</p>}
+            {!chatServer.files && <p className="cx-notice" role="note">{chatServer.filesReason || tc('attach.off')}</p>}
+            {setupsShown && (
+              <SetupTabs
                 list={setups.list}
                 activeId={activeSetup?.id || ''}
                 edited={setupEdited}
+                missing={keptMissing}
                 inactiveReason={agentPicked ? tch('setup.agentReason') : ''}
                 reasonId="setup-chip-reason"
                 onPick={(s) => { setNaming(false); applySetup(s) }}
@@ -827,259 +917,300 @@ export default function Home() {
                 onManage={() => setManageOpen(true)}
               />
             )}
-            chips={<ReasoningChips effort={draftEffort} onEffort={setDraftEffort} />}
-            incognito={incognito}
-            pickerDisabled={firstRun}
-            pickerPlaceholder={firstRun ? t('picker.noneSelected') : undefined}
-            onDictateError={(m) => addToast(m, 'error')}
-            live={<LiveButton live={liveHome} />}
-            mode={(
-              <IncognitoButton
-                levels={incognitoLevels(chatServer.incognito)}
-                level={incognito}
-                onChange={(l) => setIncognito(l ? offeredLevel(chatServer.incognito, l) : '')}
-              />
-            )}
-            onSubmit={doSubmit}
-            canSend={canSend}
-            sending={sending}
-            sendTitle={sendTitle}
-            textareaRef={textareaRef}
-            placeholder={homePlaceholder}
-            slashSurface="home"
-            slashContext={slashContext}
-            onRunAction={runAction}
-            strictEnter
-            textareaTestId="home-input"
-            sendTestId="home-send"
-          />
-          <IncognitoNote level={incognito} />
-          {isAdmin && addonProjection.diagnostics.length > 0 && (
-            <details data-testid="addon-command-diagnostics">
-              <summary>{t('slash.commandDiagnostics')}</summary>
-              <pre>{JSON.stringify(addonProjection.diagnostics, null, 2)}</pre>
-            </details>
-          )}
-          {addonUnavailable && <Callout tone="info" role="status">{t('notice.appUnavailable')}</Callout>}
-          {help && <SlashHelpCard entries={help.entries} skills={help.skills} onClose={() => setHelp(null)} />}
-          {setupsShown && !agentPicked && (activeSetup || naming) ? (
-            <SetupStatusLine
-              active={activeSetup || null}
-              edited={setupEdited}
-              model={selectedModel}
-              toolLabels={toolLabels}
-              effort={draftEffort}
-              warm={loadedIds.has(selectedModel)}
-              warning={keptMissing ? tch('setup.modelMissing', { model: missingModel.model }) : ''}
-              naming={naming}
-              onUpdate={updateSetup}
-              onStartNaming={() => setNaming(true)}
-              onCancelNaming={() => setNaming(false)}
-              onSaveAs={(name) => saveSetupAs(cleanName(name))}
-              onReset={() => activeSetup && applySetup(activeSetup)}
-            />
-          ) : (!firstRun && <ReadyLine model={selectedModel} warm={loadedIds.has(selectedModel)} />)}
-          {setupsShown && agentPicked && (
-            <SetupReason
-              id="setup-chip-reason"
-              text={tch('setup.agentReason')}
-              onManage={setups.list.length > 0 ? () => setManageOpen(true) : undefined}
-            />
-          )}
-          {manageOpen && setupsShown && (
-            <ManageSetups
-              list={setups.list}
-              defaultId={setups.defaultId}
-              onClose={() => setManageOpen(false)}
-              onRename={setups.rename}
-              onRemove={async (id) => {
-                const res = await setups.remove(id)
-                if (res && id === activeSetupId) setActiveSetupId('')
-                return res
-              }}
-              onMove={setups.move}
-              onSetDefault={setups.setDefault}
-            />
-          )}
-          {examplePicked && (
-            <p className="wk-ex__hint" data-testid="home-example-hint">
-              <Icon name="info" /> {tw('discovery.ex.inComposer')}
-            </p>
-          )}
-          <span className="sr-only" aria-live="polite">{liveNote}</span>
-        </div>
-
-        {/* The page area of home.json: a page below the composer, under a strip
-            the shell draws. A failure of the page replaces only this area. */}
-        {chatsOn && !firstRun && (
-          <Suspense fallback={null}>
-            <PageAreaHost wk={homeFile} />
-          </Suspense>
-        )}
-
-        {/* The examples and the widgets read the pages strings, which load
-            when they first show. Their own boundary keeps that wait to them:
-            without it the route's boundary hides all of Home, and the
-            composer loses the focus and what was typed meanwhile. */}
-        {examplesOn && (
-          <Suspense fallback={null}>
-            <HomeExamples
-              enabled={examplesOn}
-              name={userFile.doc?.data?.name || user?.name || ''}
-              onPick={pickExample}
-              addToast={addToast}
-            />
-          </Suspense>
-        )}
-
-        <div className="home-below">
-          {addonNotice && (
-            <Callout
-              tone="info" icon="puzzle" role="note" testId="home-addons-off"
-              title={t(addonNoticeKind === 'unreachable' ? 'notice.addonsDownTitle' : 'notice.addonsOffTitle')}
-              actions={(
-                <>
-                  {addonNoticeKind === 'unreachable'
-                    ? <Button size="sm" onClick={checkAddons}>{t('notice.addonsRetry')}</Button>
-                    : <Button size="sm" href={ADDONS_DOCS_URL} target="_blank" rel="noopener noreferrer">{t('notice.addonsDocs')}</Button>}
-                  <Button size="sm" variant="ghost" onClick={dismissAddonNotice}>{t('notice.dismiss')}</Button>
-                </>
+            <ChatComposer
+              composer={composer}
+              sandboxProfile={sandboxProfile}
+              egress={egress}
+              filesOn={chatServer.files && incognito !== ZERO_RETENTION}
+              loadedIds={loadedIds}
+              imageModel={chatServer.imageModel}
+              pickerRef={pickerRef}
+              chips={<ReasoningChips effort={draftEffort} onEffort={setDraftEffort} />}
+              incognito={incognito}
+              pickerDisabled={firstRun}
+              pickerPlaceholder={firstRun ? t('picker.noneSelected') : undefined}
+              onDictateError={(m) => addToast(m, 'error')}
+              live={<LiveButton live={liveHome} />}
+              mode={(
+                <IncognitoButton
+                  levels={incognitoLevels(chatServer.incognito)}
+                  level={incognito}
+                  onChange={(l) => setIncognito(l ? offeredLevel(chatServer.incognito, l) : '')}
+                />
               )}
-            >
-              {addonNoticeKind === 'unreachable'
-                ? t('notice.addonsDownBody', { name: t('notice.thisPage') })
-                : t(isAdmin ? 'notice.addonsOffAdmin' : 'notice.addonsOffReader', { name: t('notice.thisPage') })}
-            </Callout>
-          )}
-
-          {modelsFailed && configuredModels === null && (
-            <LoadError title={`${t('notice.loadFailedTitle')}.`} nothingChanged={false} onRetry={fetchSystemInfo} testId="home-load-error">
-              {t('notice.loadFailedBody')}
-            </LoadError>
-          )}
-
-          {failedOp && (
-            <Callout
-              tone="error" role="alert" testId="home-staging-error" className="home-staging"
-              title={t('notice.stagingFailedTitle', { name: failedOp.name || failedOp.id })}
-              actions={<Button size="sm" onClick={() => navigate('/app/activity')}>{t('notice.openActivity')}</Button>}
-            >
-              {failedOp.nodeName ? t('notice.stagingFailedBodyNode', { node: failedOp.nodeName }) : t('notice.stagingFailedBody')}
-              <details className="home-staging__details">
-                <summary>{t('notice.details')}</summary>
-                <pre>{failedOp.error}</pre>
+              onSubmit={doSubmit}
+              canSend={canSend}
+              sending={sending}
+              sendTitle={sendTitle}
+              textareaRef={textareaRef}
+              placeholder={homePlaceholder}
+              slashSurface="home"
+              slashContext={slashContext}
+              onRunAction={runAction}
+              strictEnter
+              textareaTestId="home-input"
+              sendTestId="home-send"
+            />
+            <IncognitoNote level={incognito} />
+            {isAdmin && addonProjection.diagnostics.length > 0 && (
+              <details data-testid="addon-command-diagnostics">
+                <summary>{t('slash.commandDiagnostics')}</summary>
+                <pre>{JSON.stringify(addonProjection.diagnostics, null, 2)}</pre>
               </details>
-            </Callout>
-          )}
-
-          <div ref={stripRef}>
-            {modelsLoading ? (
-              <div className="home-strip home-strip--skeleton" aria-hidden="true" data-testid="home-strip-skeleton">
-                <Skeleton variant="line" width="60%" />
-              </div>
-            ) : firstRun ? (
-              <div className="home-strip home-strip--idle" data-testid="home-strip-idle">
-                <div className="home-strip__head home-strip__head--static">
-                  <span className="home-dot home-dot--cold" aria-hidden="true" />
-                  <span>{t('strip.firstRun')}</span>
-                </div>
-              </div>
-            ) : !modelsFailed || configuredModels !== null ? (
-              <HomeMemoryStrip
-                open={stripOpen}
-                onOpenChange={setStripOpen}
-                models={loadedModels}
-                resources={resources}
-                cluster={cluster}
-                stagingOp={stagingOp}
-                failedOp={failedOp}
-                onStop={handleStopModel}
-                onStopAll={handleStopAll}
-              />
-            ) : null}
-          </div>
-
-        </div>
-
-        {chatsOn && !firstRun && (
-          <div>
-            <Suspense fallback={null}>
-              <HomeWidgets wk={homeFile} conversations={conversations} onResume={resumeConversation} onAsk={askLayout} editRequest={editLayout} />
-            </Suspense>
-          </div>
-        )}
-
-        {firstRun && (
-          <div className="home-first">
-            <HomeFirstRun
-              addToast={addToast}
-              onInstallStarted={fetchSystemInfo}
-              onGallery={() => navigate('/app/models')}
-              onImport={() => navigate('/app/import-model')}
-              onRemoteDone={(result) => {
-                // The models exist now, so reading them again ends first run:
-                // the guide gives way to the page with its model picker.
-                const { created, skipped } = resultParts(result)
-                addToast?.(t('remoteSetup.done', { name: result?.remote?.name || '', count: created.length }), 'success')
-                if (skipped.length > 0) addToast?.(`${t('remoteSetup.skipped', { count: skipped.length })} ${idsText(skipped)}`, 'warning')
-                fetchSystemInfo()
-              }}
-            />
-          </div>
-        )}
-
-        {!chatsWidget && <div>
-          <HomeResume
-            items={conversations}
-            onResume={resumeConversation}
-            onAll={() => navigate('/app/chats/all')}
-            emptyHint={(
-              <div className="home-examples" aria-label={t('jump.examples')}>
-                {(isAdmin ? ['/gallery', '/import'] : []).concat(addonExamples).map(c => (
-                  <code key={c}>{c}</code>
-                ))}
-              </div>
             )}
-          />
-        </div>}
-
-        <div className="home-libline" data-testid="home-library">
-          <span>{t('library.label')}</span>
-          {chatsOn && chatsWidget && (
-            <button type="button" className="home-ghost" onClick={() => navigate('/app/chats/all')} data-testid="home-all-chats">
-              {t('jump.allChats')}
-            </button>
-          )}
-          {examplesOn && examplesGone && (
-            <button type="button" className="home-ghost" onClick={() => setEditLayout(n => n + 1)} data-testid="home-customise">
-              {tw('discovery.home.customise')}
-            </button>
-          )}
-          {isAdmin && (
-            <>
-              {assistantOn && !firstRun && (
-                <button type="button" className="home-ghost" data-testid="home-assistant" title={t('assistant.description')} onClick={openAssistantChat}>
-                  {t('assistant.title')} <code>/assistant</code>
-                </button>
+            {addonUnavailable && <Callout tone="info" role="status">{t('notice.appUnavailable')}</Callout>}
+            {help && <SlashHelpCard entries={help.entries} skills={help.skills} onClose={() => setHelp(null)} />}
+            {/* The shield keeps its place while a new answer is on the way. */}
+            <div className="home-status">
+              {draftModel && hasFeature('chats') && (
+                <span className="home-status__shield">
+                  <PrivacyControl level={shield} reasons={reach.failed ? [] : reach.reach?.reasons || []} open={privacyOpen} setOpen={setPrivacyOpen} onAction={onReachAction} />
+                </span>
               )}
-              <button type="button" className="home-ghost" onClick={() => navigate('/app/models')}>
-                {t('quickLinks.browseGallery')} <code>/gallery</code>
-              </button>
-              <button type="button" className="home-ghost" onClick={() => navigate('/app/models?view=installed')}>
-                {t('quickLinks.installedModels')}
-                {configuredModels && <code>{configuredModels.length}</code>}
-              </button>
-              <button type="button" className="home-ghost" onClick={() => navigate('/app/import-model')}>
-                {t('quickLinks.importModel')} <code>/import</code>
-              </button>
-            </>
-          )}
-          <a className="home-ghost" href={DOCS_URL} target="_blank" rel="noopener noreferrer">
-            {t('quickLinks.documentation')} <code>/docs</code>
-          </a>
-        </div>
+              <div className="home-status__line">
+                {setupsShown && !agentPicked && (naming || (activeSetup && setupEdited) || keptMissing) ? (
+                  <SetupStatusLine
+                    active={activeSetup || null}
+                    edited={setupEdited}
+                    warning={keptMissing ? tch('setup.modelMissing', { model: missingModel.model }) : ''}
+                    naming={naming}
+                    onUpdate={updateSetup}
+                    onStartNaming={() => setNaming(true)}
+                    onCancelNaming={() => setNaming(false)}
+                    onSaveAs={(name) => saveSetupAs(cleanName(name))}
+                    onReset={() => activeSetup && applySetup(activeSetup)}
+                  />
+                ) : (!firstRun && <ReadyLine model={selectedModel} warm={loadedIds.has(selectedModel)} />)}
+              </div>
+            </div>
+            {setupsShown && agentPicked && (
+              <SetupReason
+                id="setup-chip-reason"
+                text={tch('setup.agentReason')}
+                onManage={setups.list.length > 0 ? () => setManageOpen(true) : undefined}
+              />
+            )}
+            {manageOpen && setupsShown && (
+              <ManageSetups
+                list={setups.list}
+                defaultId={setups.defaultId}
+                onClose={() => setManageOpen(false)}
+                onRename={setups.rename}
+                onRemove={async (id) => {
+                  const res = await setups.remove(id)
+                  if (res && id === activeSetupId) setActiveSetupId('')
+                  return res
+                }}
+                onMove={setups.move}
+                onSetDefault={setups.setDefault}
+              />
+            )}
+            {examplePicked && (
+              <p className="wk-ex__hint" data-testid="home-example-hint">
+                <Icon name="info" /> {tw('discovery.ex.inComposer')}
+              </p>
+            )}
+            <span className="sr-only" aria-live="polite">{liveNote}</span>
+          </div>
 
-        <HomeConnect />
+          {chatsOn && !firstRun && (
+            <ShortcutsRow
+              quiet
+              filesOn={chatServer.files}
+              onPick={pickShortcut}
+              onEditWithAssistant={() => { setMessage(tw('wellKnown.shortcuts.assistantPrompt')); textareaRef.current?.focus() }}
+            />
+          )}
+
+          <div className="home-below">
+            {(setupAction === 'unavailable' || setupAction === 'unfinished') && (
+              <Callout
+                tone={setupAction === 'unavailable' ? 'warn' : 'info'} role="note" testId="home-setup-notice"
+                title={t(setupAction === 'unavailable' ? 'notice.setupDownTitle' : 'notice.setupOpenTitle')}
+                actions={(
+                  <>
+                    {setupAction === 'unavailable'
+                      ? <Button size="sm" onClick={setupPage.refresh}>{t('notice.setupRetry')}</Button>
+                      : <Button size="sm" onClick={() => navigate(setupPage.setup.path)}>{t('notice.setupContinue')}</Button>}
+                    {setupAction === 'unavailable' && <Button size="sm" onClick={() => navigate('/app/addons')}>{t('notice.setupAddons')}</Button>}
+                    <Button size="sm" variant="ghost" onClick={skipSetupPage}>{t('notice.setupSkip')}</Button>
+                  </>
+                )}
+              >
+                {t(setupAction === 'unavailable' ? 'notice.setupDownBody' : 'notice.setupOpenBody', { name: setupPage.name })}
+              </Callout>
+            )}
+
+            {addonNotice && (
+              <Callout
+                tone="info" icon="puzzle" role="note" testId="home-addons-off"
+                title={t(addonNoticeKind === 'unreachable' ? 'notice.addonsDownTitle' : 'notice.addonsOffTitle')}
+                actions={(
+                  <>
+                    {addonNoticeKind === 'unreachable'
+                      ? <Button size="sm" onClick={checkAddons}>{t('notice.addonsRetry')}</Button>
+                      : <Button size="sm" href={ADDONS_DOCS_URL} target="_blank" rel="noopener noreferrer">{t('notice.addonsDocs')}</Button>}
+                    <Button size="sm" variant="ghost" onClick={dismissAddonNotice}>{t('notice.dismiss')}</Button>
+                  </>
+                )}
+              >
+                {addonNoticeKind === 'unreachable'
+                  ? t('notice.addonsDownBody', { name: t('notice.thisPage') })
+                  : t(isAdmin ? 'notice.addonsOffAdmin' : 'notice.addonsOffReader', { name: t('notice.thisPage') })}
+              </Callout>
+            )}
+
+            {modelsFailed && configuredModels === null && (
+              <LoadError title={`${t('notice.loadFailedTitle')}.`} nothingChanged={false} onRetry={fetchSystemInfo} testId="home-load-error">
+                {t('notice.loadFailedBody')}
+              </LoadError>
+            )}
+
+            {failedOp && (
+              <Callout
+                tone="error" role="alert" testId="home-staging-error" className="home-staging"
+                title={t('notice.stagingFailedTitle', { name: failedOp.name || failedOp.id })}
+                actions={<Button size="sm" onClick={() => navigate('/app/activity')}>{t('notice.openActivity')}</Button>}
+              >
+                {failedOp.nodeName ? t('notice.stagingFailedBodyNode', { node: failedOp.nodeName }) : t('notice.stagingFailedBody')}
+                <details className="home-staging__details">
+                  <summary>{t('notice.details')}</summary>
+                  <pre>{failedOp.error}</pre>
+                </details>
+              </Callout>
+            )}
+
+          </div>
+
+          {/* The page area of home.json: a page below the composer, under a strip
+              the shell draws. A failure of the page replaces only this area. */}
+          {chatsOn && !firstRun && (
+            <Suspense fallback={null}>
+              <PageAreaHost wk={homeFile} />
+            </Suspense>
+          )}
+
+          {/* The grid: jump back in, the machine, the user's widgets, then the
+              examples. The first-run guide takes its place. */}
+          <div className="home-gridarea">
+            <div ref={setBarSlot} className="home-gridarea__bar" />
+            <div className="home-bento">
+              {!firstRun && resumeList}
+              {(machineShown || machineSkeleton || firstRun) && (
+                <div ref={stripRef} className="home-bento__machine">
+                  {machineSkeleton ? (
+                    <div className="home-strip home-strip--skeleton" aria-hidden="true" data-testid="home-strip-skeleton">
+                      <Skeleton variant="line" width="60%" />
+                    </div>
+                  ) : firstRun ? (
+                    <p className="home-strip--idle" data-testid="home-strip-idle">
+                      <span className="home-dot home-dot--cold" aria-hidden="true" />
+                      <span>{t('strip.firstRun')}</span>
+                    </p>
+                  ) : (
+                    <HomeMachine
+                      models={loadedModels}
+                      loadedOn={loadedOn}
+                      resources={resources}
+                      cluster={cluster}
+                      stagingOp={stagingOp}
+                      failedOp={failedOp}
+                      onStop={handleStopModel}
+                      onStopAll={handleStopAll}
+                    />
+                  )}
+                </div>
+              )}
+            </div>
+            {chatsOn && !firstRun && (
+              <Suspense fallback={null}>
+                <HomeWidgets wk={homeFile} conversations={conversations} onResume={resumeConversation} onAsk={askLayout} editRequest={editLayout} barSlot={barSlot} />
+              </Suspense>
+            )}
+            {/* The examples read the pages strings, which load when they first
+                show. Their own boundary keeps that wait to them: without it the
+                route's boundary hides all of Home, and the composer loses the
+                focus and what was typed meanwhile. */}
+            {examplesOn && (
+              <Suspense fallback={null}>
+                <HomeExamples
+                  enabled={examplesOn}
+                  name={userFile.doc?.data?.name || user?.name || ''}
+                  onPick={pickExample}
+                  addToast={addToast}
+                />
+              </Suspense>
+            )}
+          </div>
+
+          {/* The first-run guide waits to learn of a setup page, which takes its place. */}
+          {firstRun && !setupPage.checking && setupAction !== 'redirect' && (
+            <div className="home-first">
+              <HomeFirstRun
+                addToast={addToast}
+                onInstallStarted={fetchSystemInfo}
+                onGallery={() => navigate('/app/models')}
+                onImport={() => navigate('/app/import-model')}
+                onRemoteDone={(result) => {
+                  // The models exist now, so reading them again ends first run:
+                  // the guide gives way to the page with its model picker.
+                  const { created, skipped } = resultParts(result)
+                  addToast?.(t('remoteSetup.done', { name: result?.remote?.name || '', count: created.length }), 'success')
+                  if (skipped.length > 0) addToast?.(`${t('remoteSetup.skipped', { count: skipped.length })} ${idsText(skipped)}`, 'warning')
+                  fetchSystemInfo()
+                }}
+              />
+            </div>
+          )}
+
+          {firstRun && resumeList}
+
+          <div className="home-libline" data-testid="home-library">
+            <span>{t('library.label')}</span>
+            {chatsOn && chatsWidget && (
+              <button type="button" className="home-ghost" onClick={() => navigate('/app/chats/all')} data-testid="home-all-chats">
+                {t('jump.allChats')}
+              </button>
+            )}
+            {examplesOn && examplesGone && (
+              <button type="button" className="home-ghost" onClick={() => setEditLayout(n => n + 1)} data-testid="home-customise">
+                {tw('discovery.home.customise')}
+              </button>
+            )}
+            {isAdmin && (
+              <>
+                {assistantOn && !firstRun && (
+                  <button type="button" className="home-ghost" data-testid="home-assistant" title={t('assistant.description')} onClick={openAssistantChat}>
+                    {t('assistant.title')} <code>/assistant</code>
+                  </button>
+                )}
+                <button type="button" className="home-ghost" onClick={() => navigate('/app/models')}>
+                  {t('quickLinks.browseGallery')} <code>/gallery</code>
+                </button>
+                <button type="button" className="home-ghost" onClick={() => navigate('/app/models?view=installed')}>
+                  {t('quickLinks.installedModels')}
+                  {configuredModels && <code>{configuredModels.length}</code>}
+                </button>
+                <button type="button" className="home-ghost" onClick={() => navigate('/app/import-model')}>
+                  {t('quickLinks.importModel')} <code>/import</code>
+                </button>
+              </>
+            )}
+            {!connectGone && (
+              <button
+                type="button" className="home-ghost" data-testid="home-connect-toggle" aria-expanded={connectOpen} aria-controls="home-connect"
+                title={connectBaseUrl()} onClick={() => setConnectOpen(v => !v)}
+              >
+                {t('library.connect')}
+              </button>
+            )}
+            <a className="home-ghost" href={DOCS_URL} target="_blank" rel="noopener noreferrer">
+              {t('quickLinks.documentation')} <code>/docs</code>
+            </a>
+          </div>
+
+          {connectOpen && !connectGone && <HomeConnect embedded onDismiss={() => setConnectGone(true)} />}
+        </div>
       </div>
 
       <ConfirmDialog

@@ -25,7 +25,7 @@ const (
 )
 
 const setReminderDescription = "Create or replace the reminder of this watch for one item of its source. " +
-	"key is the item's key as the event gave it, such as calendar:42; only items of this watch's source. " +
+	"key is the item's key as the event gave it, such as tasks:42 (the add-on ID, a colon and the id); only items of this watch's source. " +
 	"Time it with offset (relative to the item's time, such as -15m for 15 minutes before), at (a time, 2026-11-26 14:45 in the watch's zone, or RFC 3339), or in (a delay from now, such as 20m or 3d for an item with no time). " +
 	"Leave all three out for the watch's default. task is what the reminder run does, in plain words, such as \"remind me\" or \"prepare a short brief from my mail and notes\". " +
 	"lead is how long before the reminder time the run starts, so a brief arrives on time (such as 30m); leave it out for a plain reminder. " +
@@ -33,7 +33,7 @@ const setReminderDescription = "Create or replace the reminder of this watch for
 	"The result says the time the owner will hear from you; repeat it in your message once."
 
 const setReminderSchema = `{"type":"object","properties":{` +
-	`"key":{"type":"string","maxLength":255,"description":"The item's key, such as calendar:42."},` +
+	`"key":{"type":"string","maxLength":255,"description":"The item's key, such as tasks:42."},` +
 	`"offset":{"type":"string","description":"Relative to the item's time: -15m, -1h, -1d."},` +
 	`"at":{"type":"string","description":"A time: 2026-11-26 14:45 in the watch's zone, or RFC 3339."},` +
 	`"in":{"type":"string","description":"A delay from now: 20m, 2h, 3d."},` +
@@ -481,7 +481,7 @@ func (h *Triggers) planReminder(ctx context.Context, w triggers.Trigger, in Remi
 		}
 	}
 	if in.Title != "" {
-		rem.Title = thingLine(in.Title, triggers.MaxThingTitle)
+		rem.Title = triggers.OneLine(in.Title, triggers.MaxThingTitle)
 	}
 	if in.Anchor != "" {
 		if rem.Anchor, err = parseWhen(in.Anchor, loc); err != nil {
@@ -550,7 +550,7 @@ func (h *Triggers) planReminder(ctx context.Context, w triggers.Trigger, in Remi
 func reminderTrigger(cur, w triggers.Trigger, rem triggers.Reminder) triggers.Trigger {
 	next := cur
 	next.Owner, next.Kind, next.Enabled = w.Owner, triggers.KindReminder, true
-	next.Name = thingLine(firstNonEmpty(rem.Title, "Reminder"), triggers.MaxNameLen)
+	next.Name = triggers.OneLine(firstNonEmpty(rem.Title, "Reminder"), triggers.MaxNameLen)
 	next.Prompt = rem.Task
 	next.TZ, next.AgentID, next.Model, next.Acts, next.Route = w.TZ, w.AgentID, w.Model, w.Acts, w.Route
 	next.Route.Code, next.Route.Expires, next.Route.ProposedAt = "", time.Time{}, time.Time{}

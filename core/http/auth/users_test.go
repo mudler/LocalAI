@@ -3,10 +3,12 @@
 package auth_test
 
 import (
+	"context"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/mudler/LocalAI/core/http/auth"
+	"github.com/mudler/LocalAI/core/services/addons/delegations"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"gorm.io/gorm"
@@ -27,11 +29,53 @@ var _ = Describe("DeleteUserCascade", Label("auth"), func() {
 		Expect(err).To(Equal(gorm.ErrRecordNotFound))
 	})
 
+	It("removes what the user delegated to add-ons and the actions sent to them", func() {
+		target := createTestUser(db, "delegator@test.com", auth.RoleUser, auth.ProviderLocal)
+		other := createTestUser(db, "other-delegator@test.com", auth.RoleUser, auth.ProviderLocal)
+		store, err := delegations.NewGormStore(db)
+		Expect(err).ToNot(HaveOccurred())
+		ctx := context.Background()
+		now := time.Now()
+		mine, err := store.Put(ctx, target.ID, "notes", "b1", "", now)
+		Expect(err).ToNot(HaveOccurred())
+		theirs, err := store.Put(ctx, other.ID, "notes", "b2", "", now)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(store.AddActions(ctx, []delegations.Action{
+			{Token: "t-mine", Notification: "n1", AddonID: "notes", Delegation: mine.ID, UserID: target.ID, Binding: "b1", Chat: "c", Action: "a", Label: "A", CreatedAt: now, ExpiresAt: now.Add(time.Hour)},
+			{Token: "t-theirs", Notification: "n2", AddonID: "notes", Delegation: theirs.ID, UserID: other.ID, Binding: "b2", Chat: "c", Action: "a", Label: "A", CreatedAt: now, ExpiresAt: now.Add(time.Hour)},
+		})).To(Succeed())
+		myChat, err := store.Conversation(ctx, mine, "chat-1", now)
+		Expect(err).ToNot(HaveOccurred())
+		theirChat, err := store.Conversation(ctx, theirs, "chat-2", now)
+		Expect(err).ToNot(HaveOccurred())
+
+		Expect(auth.DeleteUserCascade(db, target.ID)).ToNot(HaveOccurred())
+
+		_, still, _ := store.ConversationByHandle(ctx, myChat.Handle)
+		Expect(still).To(BeFalse())
+		_, still, _ = store.ConversationByHandle(ctx, theirChat.Handle)
+		Expect(still).To(BeTrue())
+		_, ok, _ := store.ByID(ctx, mine.ID)
+		Expect(ok).To(BeFalse())
+		_, ok, _ = store.ActionByToken(ctx, "t-mine")
+		Expect(ok).To(BeFalse())
+		_, ok, _ = store.ByID(ctx, theirs.ID)
+		Expect(ok).To(BeTrue())
+		_, ok, _ = store.ActionByToken(ctx, "t-theirs")
+		Expect(ok).To(BeTrue())
+	})
+
+	It("deletes a user on a database where add-ons never stored a delegation", func() {
+		target := createTestUser(db, "plain@test.com", auth.RoleUser, auth.ProviderLocal)
+		Expect(db.Migrator().HasTable(&delegations.Delegation{})).To(BeFalse())
+		Expect(auth.DeleteUserCascade(db, target.ID)).ToNot(HaveOccurred())
+	})
+
 	It("removes invite codes the user authored", func() {
 		target := createTestUser(db, "author@test.com", auth.RoleAdmin, auth.ProviderLocal)
 		Expect(db.Create(&auth.InviteCode{
 			ID: uuid.New().String(), Code: "code-author-1", CodePrefix: "code-aut",
-			CreatedBy: target.ID, ExpiresAt: time.Now().Add(time.Hour),
+			CreatedBy: &target.ID, ExpiresAt: time.Now().Add(time.Hour),
 		}).Error).ToNot(HaveOccurred())
 
 		Expect(auth.DeleteUserCascade(db, target.ID)).ToNot(HaveOccurred())
@@ -49,7 +93,7 @@ var _ = Describe("DeleteUserCascade", Label("auth"), func() {
 		now := time.Now()
 		invite := &auth.InviteCode{
 			ID: uuid.New().String(), Code: "code-used-1", CodePrefix: "code-use",
-			CreatedBy: admin.ID, UsedBy: &usedBy, UsedAt: &now,
+			CreatedBy: &admin.ID, UsedBy: &usedBy, UsedAt: &now,
 			ExpiresAt: now.Add(time.Hour),
 		}
 		Expect(db.Create(invite).Error).ToNot(HaveOccurred())
@@ -102,7 +146,7 @@ var _ = Describe("DeleteUserCascade", Label("auth"), func() {
 		target := createTestUser(db, "fk-author@test.com", auth.RoleAdmin, auth.ProviderLocal)
 		Expect(db.Create(&auth.InviteCode{
 			ID: uuid.New().String(), Code: "code-fk-1", CodePrefix: "code-fk1",
-			CreatedBy: target.ID, ExpiresAt: time.Now().Add(time.Hour),
+			CreatedBy: &target.ID, ExpiresAt: time.Now().Add(time.Hour),
 		}).Error).ToNot(HaveOccurred())
 
 		Expect(auth.DeleteUserCascade(db, target.ID)).ToNot(HaveOccurred())

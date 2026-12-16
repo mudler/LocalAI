@@ -3,6 +3,7 @@ package hostops
 
 import (
 	"context"
+	"github.com/mudler/LocalAI/core/services/addons/delegations"
 	"slices"
 	"strings"
 
@@ -47,6 +48,23 @@ func registeredBuiltinOperations() []string {
 	Expect(RegisterClientList(b, admissionClientLister{})).To(Succeed())
 	Expect(RegisterClientFolders(b, &ClientFolderHost{Files: files.New(&admissionWorkspaceStore{}), Grants: admissionGrants{}})).To(Succeed())
 	Expect(RegisterEvents(b, &fakeEvents{})).To(Succeed())
+	Expect(RegisterCredentials(b, nil, nil)).To(Succeed())
+	Expect(RegisterSystemInfo(b, nil)).To(Succeed())
+	Expect(RegisterModels(b, nil, nil, NewInstanceJobs())).To(Succeed())
+	Expect(RegisterBackends(b, nil, nil, NewInstanceJobs())).To(Succeed())
+	Expect(RegisterUpdateSettings(b, nil, nil)).To(Succeed())
+	Expect(RegisterBranding(b, nil, nil)).To(Succeed())
+	Expect(RegisterSetup(b, nil, nil)).To(Succeed())
+	Expect(RegisterUserLimit(b, nil, nil)).To(Succeed())
+	Expect(RegisterP2P(b, nil, nil, nil)).To(Succeed())
+	store, err := delegations.NewFileStore("")
+	Expect(err).NotTo(HaveOccurred())
+	Expect(RegisterDelegated(b, &DelegatedHost{Store: store,
+		Binding: func(context.Context, string) (NotifyBinding, error) { panic("registration only") },
+		Post: func(context.Context, NotifyPost) (bool, []contract.MessageFileResult, error) {
+			panic("registration only")
+		}})).To(Succeed())
+	Expect(RegisterResources(b, &ResourceHost{Registry: nil})).To(Succeed())
 	// Each registration error is checked above, so a duplicate cannot be hidden
 	// by the broker's map. Ops includes dynamic progress/stop and inbound specs.
 	return b.Ops()
@@ -65,7 +83,7 @@ var _ = Describe("Host operation request admission", func() {
 				seen[name] = true
 			}
 		}
-		Expect(supported).To(ConsistOf(registered), "startup admission must match the case-sensitive runtime registry")
+		Expect(supported).To(ConsistOf(append(registered, GrantOnlyOperations()...)), "startup admission must match the case-sensitive runtime registry")
 	})
 	It("lists the client job operations as supported, so a manifest that requests them is admitted", func() {
 		ops := []string{"client.jobs.start", "client.jobs.get", "client.jobs.cancel"}

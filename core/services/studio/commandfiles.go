@@ -159,3 +159,23 @@ func (s *Service) withCommandFiles(a workspace.Actor, run func(context.Context, 
 		return out, nil
 	}
 }
+
+// withSavedFiles wraps the run of an add-on write tool that saves files into
+// the chat's folder (AddonTool.ChatFiles). After a successful call it puts the
+// files the call saved on its card, read back from the shared store as for a
+// command, so the interface shows them under the step. The add-on host already
+// told the chat's clients that its files changed. A call that waits for a
+// person saved nothing yet, so its card lists no file.
+func (s *Service) withSavedFiles(a workspace.Actor, run func(context.Context, json.RawMessage) (string, error)) func(context.Context, json.RawMessage) (string, error) {
+	return func(ctx context.Context, args json.RawMessage) (string, error) {
+		mark := s.commandMark(ctx, a)
+		out, err := run(ctx, args)
+		if err != nil {
+			return out, err
+		}
+		if saved := s.commandFiles(ctx, a, mark); len(saved) > 0 {
+			session.SetToolFiles(ctx, saved)
+		}
+		return out, nil
+	}
+}

@@ -2,7 +2,9 @@ package studio_test
 
 import (
 	"context"
+	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/mudler/LocalAI/core/services/studio"
@@ -20,9 +22,27 @@ import (
 
 // mcpAsk records what the service asked of the MCP hook.
 type mcpAsk struct {
+	mu      sync.Mutex
+	last    mcpAskSnapshot
+	missing []string // configured before the turn starts
+}
+
+type mcpAskSnapshot struct {
+	calls   int
 	only    []string
 	limited bool
-	missing []string
+}
+
+func (a *mcpAsk) record(only []string, limited bool) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.last = mcpAskSnapshot{calls: a.last.calls + 1, only: slices.Clone(only), limited: limited}
+}
+
+func (a *mcpAsk) snapshot() mcpAskSnapshot {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.last
 }
 
 type agentRig struct {
@@ -30,6 +50,7 @@ type agentRig struct {
 	h      *studiotest.ToolHarness
 	agents agents.Store
 	ask    *mcpAsk
+	colls  *fakeCollections
 }
 
 func newAgentRig(script func(workspace.Actor, string) []studiotest.ToolStep) *agentRig {
@@ -45,11 +66,11 @@ func newAgentRig(script func(workspace.Actor, string) []studiotest.ToolStep) *ag
 	svc, h := newToolService(script, func(d *studio.Deps) {
 		d.Files, d.AddonTools, d.Collections, d.Agents = f, fa, fc, as
 		d.MCP = func(_ context.Context, user, model string, only []string, limited bool) (mcpendpoint.ToolExecutor, []string) {
-			ask.only, ask.limited = only, limited
+			ask.record(only, limited)
 			return fm, ask.missing
 		}
 	})
-	return &agentRig{svc: svc, h: h, agents: as, ask: ask}
+	return &agentRig{svc: svc, h: h, agents: as, ask: ask, colls: fc}
 }
 
 func (r *agentRig) save(a agents.Agent) {
@@ -85,9 +106,10 @@ var _ = Describe("agentscope", func() {
 		names := r.h.ToolNames(id)
 		Expect(names).To(ContainElement("addon__office__read-doc"), "add-on tools = %v, want office only", names)
 		Expect(names).NotTo(ContainElement("addon__sandbox__bash"), "add-on tools = %v, want office only", names)
-		Expect(names).To(ContainElement("crm_lookup"), "MCP: tools %v, asked %+v, want the crm server only", names, r.ask)
-		Expect(r.ask.limited).To(BeTrue(), "MCP: tools %v, asked %+v, want the crm server only", names, r.ask)
-		Expect(r.ask.only).To(Equal([]string{"crm"}), "MCP: tools %v, asked %+v, want the crm server only", names, r.ask)
+		ask := r.ask.snapshot()
+		Expect(names).To(ContainElement("crm_lookup"), "MCP: tools %v, asked %+v, want the crm server only", names, ask)
+		Expect(ask.limited).To(BeTrue(), "MCP: tools %v, asked %+v, want the crm server only", names, ask)
+		Expect(ask.only).To(Equal([]string{"crm"}), "MCP: tools %v, asked %+v, want the crm server only", names, ask)
 		prompt := r.h.TurnPrompt(id)
 		Expect(prompt).To(ContainSubstring("Always answer in French."), "prompt = %q, want the instructions and the review skill only", prompt)
 		Expect(prompt).To(ContainSubstring("review"), "prompt = %q, want the instructions and the review skill only", prompt)
@@ -98,6 +120,22 @@ var _ = Describe("agentscope", func() {
 		Expect(res[0].Err.Error()).To(ContainSubstring("collection not found"), "a collection the agent was not given: %+v, want not found", res)
 		rec, _ := r.svc.Get(context.Background(), alice, id)
 		Expect(rec.AgentID).To(Equal("ag1"), "AgentID = %q", rec.AgentID)
+	})
+
+	It("a search without a collection covers only the agent's collections", func() {
+		r := newAgentRig(func(workspace.Actor, string) []studiotest.ToolStep {
+			return []studiotest.ToolStep{{Tool: "search_collection", Args: `{"query":"x"}`}, {Say: "ok"}}
+		})
+		r.save(agents.Agent{ID: "ag1", Name: "Docs only", Collections: []string{"docs"}})
+		id := r.chatWith("ag1")
+		sent(r.svc, alice, id, "find")
+		idle(r.svc, alice, id)
+		res := r.h.ResultsFor("search_collection")
+		Expect(res).To(HaveLen(1), "results %+v", res)
+		Expect(res[0].Err).To(BeNil(), "results %+v", res)
+		asked := strings.Join(r.colls.asked, ",")
+		Expect(asked).To(ContainSubstring(alice+"|docs|x"), "the agent's collection was not searched: %s", asked)
+		Expect(asked).NotTo(ContainSubstring("|secret|"), "a collection the agent was not given was searched: %s", asked)
 	})
 
 	It("an agent granting nothing gives no optional tools", func() {

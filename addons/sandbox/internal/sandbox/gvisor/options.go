@@ -13,6 +13,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/mudler/LocalAI/addons/sandbox/internal/sharedbase"
 )
 
 // MinRelease is the oldest runsc release this backend supports.
@@ -20,8 +22,11 @@ const MinRelease = "20261012.0"
 
 // Options configures a Backend.
 type Options struct {
-	StateDir     string        // one folder per sandbox
-	CacheDir     string        // unpacked images, by digest
+	StateDir string // one folder per sandbox
+	CacheDir string // saved images, by digest: what a backup keeps
+	// UnpackDir holds the trees unpacked from CacheDir. It can be deleted at
+	// any time while no sandbox runs. Empty means CacheDir + "-unpacked".
+	UnpackDir    string
 	Runsc        string        // path to runsc; its gvisor-bin/ folder is next to it
 	DefaultImage string        // OCI reference with digest
 	ReadyTimeout time.Duration // default 10 s
@@ -35,6 +40,14 @@ type Options struct {
 	// references across restarts: otherwise nobody can resume them and their
 	// checkpoints fill the disk.
 	KeepSuspended bool
+	// BaseDir holds the trees that sandboxes share, on the file system of the
+	// data that Materialize may write to. Empty means no sandbox ever shares.
+	BaseDir string
+	// Sharing says whether a new sandbox shares its lower tree, and records
+	// what it did. nil is off.
+	Sharing *sharedbase.Sharing
+	// BaseLimits bounds what BaseDir keeps.
+	BaseLimits sharedbase.Options
 }
 
 // Backend creates gVisor sandboxes.
@@ -45,7 +58,9 @@ type Backend struct {
 	cpus    []int  // the CPUs this process may use
 	next    atomic.Uint32
 	lockMu  sync.Mutex
-	lock    *os.File // the exclusive lock on StateDir, held until Close
+	lock    *os.File          // the exclusive lock on StateDir, held until Close
+	bases   *sharedbase.Cache // nil without Options.BaseDir
+	noDelta sync.Map          // image references whose agent cannot stack a delta
 
 	// Intervals of the limit watchers. New sets them; tests shorten them.
 	memEvery, diskEvery, aliveEvery time.Duration
@@ -60,6 +75,7 @@ func (b *Backend) Close() error {
 	if b == nil {
 		return nil
 	}
+	b.bases.Close()
 	b.lockMu.Lock()
 	defer b.lockMu.Unlock()
 	if b.lock == nil {

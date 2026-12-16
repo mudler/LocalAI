@@ -133,7 +133,7 @@ var _ = Describe("Add-ons that run in WSL 2 (through a wsl.exe stand-in)", func(
 		root := filepath.Join(realTempDir(), "data")
 		l := contract.DefaultLimits()
 		l.ReadTimeout = 300 * time.Millisecond
-		l.ShutdownTimeout = 100 * time.Millisecond
+		l.ShutdownTimeout = shutdownBudget
 		s, e := NewSupervisor(Config{StateRoot: realTempDir(), DataRoot: root, Limits: l, ReadyTimeout: startBudget, StableHealth: time.Second})
 		Expect(e).NotTo(HaveOccurred())
 		DeferCleanup(func() { Expect(s.Close(context.Background())).To(Succeed()) })

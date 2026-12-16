@@ -54,6 +54,24 @@ type ModelAdoptResponse struct {
 	FilesMatch bool `json:"filesMatch"`
 }
 
+// ModelDismissRequest is the body of POST /api/models/updates/dismiss.
+type ModelDismissRequest struct {
+	// Names are the installed models to leave untracked, or to track again.
+	Names []string `json:"names"`
+	// Dismissed is true to leave them untracked and false to restore them.
+	Dismissed bool `json:"dismissed"`
+}
+
+// ModelDismissResponse is the answer of POST /api/models/updates/dismiss.
+type ModelDismissResponse struct {
+	Dismissed bool `json:"dismissed"`
+	// Changed are the models whose flag is now as asked.
+	Changed []string `json:"changed"`
+	// Skipped are the models that cannot be dismissed (they record a gallery
+	// origin, or are not installed) or that were not dismissed to restore.
+	Skipped []string `json:"skipped"`
+}
+
 // ModelHoldRequest is the body of PUT /api/models/{name}/hold.
 type ModelHoldRequest struct {
 	Hold bool `json:"hold"`

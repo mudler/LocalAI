@@ -2,6 +2,7 @@ package ociimage
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,7 +17,6 @@ import (
 	"github.com/google/go-containerregistry/pkg/authn"
 	"github.com/google/go-containerregistry/pkg/name"
 	v1 "github.com/google/go-containerregistry/pkg/v1"
-	"github.com/google/go-containerregistry/pkg/v1/mutate"
 	"github.com/google/go-containerregistry/pkg/v1/remote"
 )
 
@@ -37,6 +37,15 @@ func Resolve(ctx context.Context, ref string) (string, func() (v1.Image, error),
 func Platform(arch string) v1.Platform { return v1.Platform{OS: "linux", Architecture: arch} }
 
 func resolve(ctx context.Context, ref, arch string) (string, func() (v1.Image, error), error) {
+	if rest, ok := strings.CutPrefix(ref, OverlayPrefix); ok {
+		return resolveOverlay(ctx, rest, arch)
+	}
+	return resolveImage(ctx, ref, arch, remote.WithAuthFromKeychain(authn.DefaultKeychain))
+}
+
+// resolveImage is resolve for one image; auth is how a registry reference is
+// pulled.
+func resolveImage(ctx context.Context, ref, arch string, auth remote.Option) (string, func() (v1.Image, error), error) {
 	if rest, ok := strings.CutPrefix(ref, LayoutPrefix); ok {
 		at := strings.LastIndex(rest, "@")
 		if at < 0 {
@@ -60,7 +69,7 @@ func resolve(ctx context.Context, ref, arch string) (string, func() (v1.Image, e
 		return "", nil, fmt.Errorf("ociimage: image %q has no digest; use name@sha256:...", ref)
 	}
 	return d.DigestStr(), func() (v1.Image, error) {
-		opts := []remote.Option{remote.WithContext(ctx), remote.WithAuthFromKeychain(authn.DefaultKeychain),
+		opts := []remote.Option{remote.WithContext(ctx), auth,
 			remote.WithPlatform(Platform(arch))}
 		if p := progressFrom(ctx); p != nil {
 			opts = append(opts, remote.WithTransport(countingTransport{base: remote.DefaultTransport, p: p}))
@@ -181,8 +190,18 @@ func PrepareTar(ctx context.Context, cacheDir, ref string, build func(tar io.Rea
 	return Prepare(ctx, cacheDir, ref, func(img v1.Image, dir string) error {
 		rc := Extract(img)
 		defer func() { _ = rc.Close() }()
-		return build(rc, dir)
+		if err := build(rc, dir); err != nil {
+			return err
+		}
+		return drain(rc)
 	})
+}
+
+// drain reads the rest of a stream from Extract, so that a build that stopped
+// before the end of the stream does not hide a failure of it.
+func drain(r io.Reader) error {
+	_, err := io.Copy(io.Discard, r)
+	return err
 }
 
 // ReadEnv reads the environment that Prepare stored in dir. An error means
@@ -195,10 +214,6 @@ func ReadEnv(dir string) ([]string, error) {
 	var env []string
 	return env, json.Unmarshal(b, &env)
 }
-
-// Extract returns the flattened layers of img as one tar stream. The caller
-// closes it.
-func Extract(img v1.Image) io.ReadCloser { return mutate.Extract(img) }
 
 // WriteSync writes b to p and flushes it to disk before it returns.
 func WriteSync(p string, b []byte) error {
@@ -269,16 +284,45 @@ func Cached(ctx context.Context, cacheDir, ref string) bool {
 	return err == nil
 }
 
+// removeTree is RemoveTree; a spec replaces it to stop a deletion half way.
+var removeTree = RemoveTree
+
+// asideMark is between the key and the random end of the name of a cache folder
+// that is being deleted. No reader looks for such a name.
+const asideMark = ".deleting-"
+
 // Forget removes the cache folder of ref under cacheDir, and its lock file. A
 // folder that is not there is not an error.
+//
+// A deletion is not atomic and may take the files in any order, so Forget first
+// renames the folder aside. A deletion that fails or is interrupted then leaves
+// no entry that looks complete. The next Forget of ref removes what is left.
 func Forget(ctx context.Context, cacheDir, ref string) error {
 	digest, _, err := Resolve(ctx, ref)
 	if err != nil {
 		return err
 	}
 	key := Key(digest)
-	if err := RemoveTree(filepath.Join(cacheDir, key)); err != nil {
+	dir := filepath.Join(cacheDir, key)
+	switch err := os.Rename(dir, dir+asideMark+rand.Text()); {
+	case err == nil:
+		// The rename must be on disk before a file below it goes.
+		if err := SyncDir(cacheDir); err != nil {
+			return err
+		}
+	case !errors.Is(err, fs.ErrNotExist):
 		return err
+	}
+	entries, err := os.ReadDir(cacheDir)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	for _, e := range entries {
+		if strings.HasPrefix(e.Name(), key+asideMark) {
+			if err := removeTree(filepath.Join(cacheDir, e.Name())); err != nil {
+				return err
+			}
+		}
 	}
 	if err := os.Remove(filepath.Join(cacheDir, key+".lock")); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err

@@ -518,6 +518,8 @@ var _ = Describe("OAuth routes of the connections", func() {
 			resolver, err := clientip.New([]string{"192.0.2.0/24"})
 			Expect(err).NotTo(HaveOccurred())
 			s.e.Pre(middleware.TrustedProxies(resolver))
+			// As in the server: the scheme follows the same trusted proxies.
+			s.e.SchemeExtractor = resolver.SchemeExtractor()
 			Expect(redirect("10.0.0.5:8080", func(r *http.Request) {
 				r.Header.Set("X-Forwarded-Host", "chat.example.test")
 				r.Header.Set("X-Forwarded-Proto", "https")

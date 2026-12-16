@@ -37,6 +37,10 @@ const (
 	// prompt cache (see promptcache.go).
 	VerbPromptCacheSync  = "promptcache.sync"
 	VerbPromptCacheUsage = "promptcache.usage"
+	// VerbReclaimStatus and VerbReclaimRun show and run the storage reclaim
+	// of a worker (see reclaim.go).
+	VerbReclaimStatus = "reclaim.status"
+	VerbReclaimRun    = "reclaim.run"
 )
 
 // AllVerbs returns every control verb once. A spec that asserts a property of
@@ -49,6 +53,7 @@ func AllVerbs() []string {
 		VerbModelDelete, VerbModelPrefetch, VerbModelOp, VerbNodeStop,
 		VerbFilesEnsure, VerbFilesStage, VerbFilesTemp, VerbFilesListDir, VerbFilesRelease,
 		VerbPromptCacheSync, VerbPromptCacheUsage,
+		VerbReclaimStatus, VerbReclaimRun,
 	}
 }
 

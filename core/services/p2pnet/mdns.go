@@ -165,6 +165,9 @@ func (r *mdnsRunner) close() error {
 // network, so a host that cannot start it still works.
 func (n *Host) startMDNS(w *addrWatcher) {
 	r := newMDNSRunner(n.h, mdnsNotifee{n: n})
+	if n.lan != nil {
+		r.service = func() mdns.Service { return &lanMDNS{n: n} }
+	}
 	r.refresh(true)
 	n.disco = r
 	w.subscribe(func() { r.refresh(false) })

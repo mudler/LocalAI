@@ -69,5 +69,25 @@ int main() {
     check(llama_grpc::parse_switch("0") == false, "switch 0", "0");
     check(!llama_grpc::parse_switch("maybe"), "unknown switch", "maybe");
 
+    // A host:port list keeps every ':' after the option name.
+    check(llama_grpc::option_full_value("grpc_servers:10.0.0.1:50052,10.0.0.2:50052") == std::string("10.0.0.1:50052,10.0.0.2:50052"),
+          "option_full_value host:port list", "grpc_servers:10.0.0.1:50052,10.0.0.2:50052");
+    check(llama_grpc::option_full_value("rpc_servers:none") == std::string("none"), "option_full_value word", "rpc_servers:none");
+    check(!llama_grpc::option_full_value("grpc_servers:"), "option_full_value empty", "grpc_servers:");
+    check(!llama_grpc::option_full_value("grpc_servers"), "option_full_value bare", "grpc_servers");
+
+    const char * env = "127.0.0.1:41001,127.0.0.1:41002";
+    // Without the option, the environment (a split server's workers) applies.
+    check(llama_grpc::rpc_servers_for_model(std::nullopt, env) == env, "rpc servers from env", "(no option)");
+    check(llama_grpc::rpc_servers_for_model(std::nullopt, nullptr).empty(), "no rpc servers", "(no option, no env)");
+    // The option wins over the environment.
+    check(llama_grpc::rpc_servers_for_model(std::string("10.0.0.1:50052"), env) == "10.0.0.1:50052", "rpc servers from option", "10.0.0.1:50052");
+    // "none" keeps the model off every RPC server, the environment's included.
+    check(llama_grpc::rpc_servers_for_model(std::string("none"), env).empty(), "rpc servers none", "none");
+    check(llama_grpc::rpc_servers_for_model(std::string("None"), env).empty(), "rpc servers None", "None");
+    check(llama_grpc::rpc_servers_for_model(std::string(" none"), env).empty(), "rpc servers none after a space", " none");
+    // An empty variable means no server, as an unset one does.
+    check(llama_grpc::rpc_servers_for_model(std::nullopt, "").empty(), "rpc servers empty env", "(no option, empty env)");
+
     return failures == 0 ? 0 : 1;
 }

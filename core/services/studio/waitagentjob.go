@@ -9,6 +9,7 @@ import (
 
 	"github.com/mudler/nib/watch"
 
+	"github.com/mudler/LocalAI/core/services/studio/handover"
 	"github.com/mudler/LocalAI/core/services/studio/loops"
 	"github.com/mudler/LocalAI/core/services/studio/session"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
@@ -42,6 +43,9 @@ type agentObs struct {
 	Answer string
 	// Title is the sub-agent's title.
 	Title string
+	// NoResult is true for a job that ended without a result: no message told
+	// the chat.
+	NoResult bool
 }
 
 // agentOf returns the sub-agent of this chat that w.Job names, or false.
@@ -78,6 +82,11 @@ func (h *Loops) armAgent(ctx context.Context, a workspace.Actor, w *loops.Watch,
 	if !ok {
 		return false, nil
 	}
+	if h.svc.handedOver(ctx, rec) && !h.svc.webWorker(ctx, rec) {
+		// A job with no turn would read as finished, and its wake-up would not
+		// reach the conversation.
+		return true, fmt.Errorf("sub-agent %s is handed-over work: the server runs it and writes the result in this conversation. Do not wait for it", w.Job)
+	}
 	switch w.Mode {
 	case "":
 		w.Mode = loops.UntilExit
@@ -99,6 +108,9 @@ func (h *Loops) armAgent(ctx context.Context, a workspace.Actor, w *loops.Watch,
 	obs, err := h.observeAgent(ctx, a.Principal, a.ChatID, rec, 0, false)
 	if err != nil {
 		return true, fmt.Errorf("could not read sub-agent %s; try again", w.Job)
+	}
+	if obs.NoResult {
+		return true, fmt.Errorf("sub-agent %s has already ended (%s). It has no result and no message about it came; tell the person that", w.Job, obs.State)
 	}
 	if obs.Finished {
 		return true, fmt.Errorf("sub-agent %s has already finished (%s). Its result arrived as a message.", w.Job, obs.State)
@@ -133,6 +145,20 @@ func (h *Loops) observeAgent(ctx context.Context, user, parent string, rec sessi
 	}
 	r := SubAgent{Chat: rec, Turn: info, Loop: holder}
 	o := agentObs{Seq: seq, Last: last, Title: rec.Title, State: agentState(r)}
+	// The worker of a web job is finished when its job is: between two turns it
+	// may wait for a person, and a job can end before its first turn.
+	j, job, err := s.jobOfWorker(ctx, rec)
+	if err != nil {
+		return agentObs{}, err
+	}
+	switch {
+	case job && webJob(j) && !j.State.Final():
+		return o, nil
+	case job && webJob(j) && (j.State != handover.StateDone || info.Last == "" && !info.Running):
+		// What a job that failed or was stopped wrote last is not its result.
+		o.Finished, o.State, o.NoResult = true, string(j.State), j.State != handover.StateDone
+		return o, nil
+	}
 	if !info.Running && info.Last != "" {
 		o.Finished = true
 		o.Answer = watch.Cap(s.finalText(ctx, rec.ID), jobTailBytes)

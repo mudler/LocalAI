@@ -19,7 +19,10 @@ import (
 
 // appsCall marks a frontend's request for the apps list. Like an artifact
 // lookup it is a read, never a typed dispatch.
-type appsCall struct{}
+type appsCall struct {
+	// Shares asks for the blocked shares too.
+	Shares bool `json:"shares,omitempty"`
+}
 
 const appsListAction = "apps-list"
 
@@ -27,6 +30,17 @@ const appsListAction = "apps-list"
 // the actor's visibility and administrator view from its own state; the
 // frontend only carries the authenticated identity.
 func (g *Gateway) Apps(ctx context.Context, a contract.Actor) (apps.List, error) {
+	return g.appList(ctx, a, false)
+}
+
+// AppsWithShares is Apps with BlockedShares filled in, for the apps page. The
+// other callers of the list (tool discovery, pins, settings) use Apps, so they
+// neither pay for the shares nor fail with them.
+func (g *Gateway) AppsWithShares(ctx context.Context, a contract.Actor) (apps.List, error) {
+	return g.appList(ctx, a, true)
+}
+
+func (g *Gateway) appList(ctx context.Context, a contract.Actor, shares bool) (apps.List, error) {
 	if e := g.revalidate(ctx, a); e != nil {
 		return apps.List{}, e
 	}
@@ -37,12 +51,12 @@ func (g *Gateway) Apps(ctx context.Context, a contract.Actor) (apps.List, error)
 		// of its own: a per-frontend copy would make two frontends disagree
 		// about whether the owner answered. A page keeps the last list in the
 		// browser.
-		return g.Forward.apps(ctx, a)
+		return g.Forward.apps(ctx, a, shares)
 	}
-	return g.appsLocal(ctx, a)
+	return g.appsLocal(ctx, a, shares)
 }
 
-func (g *Gateway) appsLocal(ctx context.Context, a contract.Actor) (apps.List, error) {
+func (g *Gateway) appsLocal(ctx context.Context, a contract.Actor, shares bool) (apps.List, error) {
 	if g.Manager == nil {
 		return apps.List{}, ErrUnavailable
 	}
@@ -50,17 +64,35 @@ func (g *Gateway) appsLocal(ctx context.Context, a contract.Actor) (apps.List, e
 	if e != nil {
 		return apps.List{}, e
 	}
-	return apps.List{Apps: list}, nil
+	result := apps.List{Apps: list, Setup: g.Manager.AppSetup(ctx, a, list)}
+	if g.AllowAppTools != nil {
+		result.ToolAccess = make(map[string]bool, len(list))
+		for _, app := range list {
+			allowed, err := g.AllowAppTools(ctx, a, app.ID)
+			if err != nil {
+				return apps.List{}, ErrUnavailable
+			}
+			if allowed {
+				result.ToolAccess[app.ID] = true
+			}
+		}
+	}
+	if shares && g.BlockedShares != nil {
+		if result.BlockedShares, e = g.BlockedShares(ctx, a); e != nil {
+			return apps.List{}, ClassifyCheck(e)
+		}
+	}
+	return result, nil
 }
 
 // apps forwards the list request to the owner.
-func (c *Carrier) apps(ctx context.Context, a contract.Actor) (apps.List, error) {
+func (c *Carrier) apps(ctx context.Context, a contract.Actor, shares bool) (apps.List, error) {
 	var raw [16]byte
 	if _, e := rand.Read(raw[:]); e != nil {
 		return apps.List{}, ErrUnavailable
 	}
 	request := contract.Request{OperationID: "l" + hex.EncodeToString(raw[:]), Action: appsListAction}
-	resp, e := c.send(ctx, a, wireRequest{Request: request, Apps: &appsCall{}})
+	resp, e := c.send(ctx, a, wireRequest{Request: request, Apps: &appsCall{Shares: shares}})
 	if e != nil {
 		return apps.List{}, e
 	}
@@ -77,6 +109,7 @@ func (c *Carrier) apps(ctx context.Context, a contract.Actor) (apps.List, error)
 // slots and the model-search source) travel beside the list. A field missing
 // here is lost on a frontend, which then acts as if the add-on did not declare it.
 type appsWire struct {
+	ToolAccess map[string]bool `json:"toolAccess,omitempty"`
 	apps.List
 	Resources map[string]*contract.ResourceTools `json:"resources,omitempty"`
 	// Jobs is the jobs tool of each app that declares one (apps.App.JobsTool).
@@ -98,7 +131,7 @@ type resourceSlot struct {
 }
 
 func newAppsWire(list apps.List) appsWire {
-	w := appsWire{List: list}
+	w := appsWire{List: list, ToolAccess: list.ToolAccess}
 	for _, a := range list.Apps {
 		if a.Resources != nil {
 			if w.Resources == nil {
@@ -150,6 +183,7 @@ func (w appsWire) list() apps.List {
 		w.Apps[i].ResourceLabel = w.ResourceSlots[w.Apps[i].ID].Label
 		w.Apps[i].ResourceTexts = w.ResourceTexts[w.Apps[i].ID]
 	}
+	w.List.ToolAccess = w.ToolAccess
 	return w.List
 }
 

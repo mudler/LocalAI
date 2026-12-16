@@ -2,6 +2,7 @@ package studio_test
 
 import (
 	"context"
+	"fmt"
 	"sync"
 	"time"
 
@@ -82,6 +83,14 @@ func (e *egressSettings) setCeiling(p egress.Preset) {
 	e.s.Ceiling = p
 }
 
+func (e *egressSettings) allowHosts(hosts ...string) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	for _, h := range hosts {
+		e.s.AllowedHosts = append(e.s.AllowedHosts, egress.AllowedHost{Host: h})
+	}
+}
+
 func (e *egressSettings) allowPrivate() {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -98,6 +107,7 @@ var _ = Describe("the network cards of a chat", func() {
 	)
 	newSvc := func(bus studio.Bus) *studio.Service {
 		return newServiceOn(st, studiotest.NewGateHarness(), func(d *studio.Deps) {
+			d.AddonTools = exactNetworkFixture()
 			d.EgressSettings = settings.get
 			d.IsAdmin = func(_ context.Context, user string) bool { return user == alice }
 			d.EgressCardWait = 3 * time.Second
@@ -113,6 +123,75 @@ var _ = Describe("the network cards of a chat", func() {
 		id = create(svc, alice)
 		rid = toolargs.ActionResourceID(id)
 	})
+
+	DescribeTable("a stale card cannot replace an explicit destination denial", func(decision string) {
+		const host = "overlap.example"
+		const port = 443
+		card := egress.Card{ID: "old", Host: host, Port: port, Kind: egress.KindConnect, State: egress.CardExpired}
+		Expect(st.UpdateEgress(ctx, alice, id, func(state *egress.ChatState) error { state.PutCard(card); return nil })).To(Succeed())
+		settings.mu.Lock()
+		settings.s.AllowedDestinations = map[string][]egress.AllowedHost{"sandbox": {{Host: host, Port: port}}}
+		settings.s.AllowedHosts = []egress.AllowedHost{{Host: host}}
+		settings.mu.Unlock()
+		Expect(svc.SetEgressPreset(ctx, alice, id, egress.PresetAll)).To(Succeed())
+		Expect(svc.DenyDestination(ctx, alice, id, host, port, "sandbox")).To(Succeed())
+		settings.mu.Lock()
+		settings.s.AllowedDestinations = nil
+		settings.mu.Unlock()
+		Expect(svc.EgressDecide(ctx, alice, id, card.ID, decision)).To(Succeed())
+		rec, err := st.GetChat(ctx, alice, id)
+		Expect(err).NotTo(HaveOccurred())
+		saved, ok := rec.Egress.Card(card.ID)
+		Expect(ok).To(BeTrue())
+		Expect(saved.State).NotTo(Equal(egress.CardExpired))
+		ordinary, ok := rec.Egress.Rule(host, port)
+		Expect(ok).To(BeTrue())
+		Expect(ordinary.Allow).To(Equal(decision == studio.EgressChat))
+		Expect(rec.Egress.Rules).To(HaveLen(2))
+		r := tlsTo(host)
+		r.AddonID = "sandbox"
+		v, err := svc.EgressCheck(ctx, alice, rid, "op", r)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(v).To(Equal(egress.Verdict{Action: egress.Block, Reason: egress.ReasonDenied}))
+		Expect(svc.DeleteEgressRule(ctx, alice, id, host, port, "sandbox")).To(Succeed())
+		Expect(svc.EgressDecide(ctx, alice, id, card.ID, decision)).To(Succeed())
+	}, Entry("ordinary deny", studio.EgressDeny), Entry("ordinary allow", studio.EgressChat))
+
+	DescribeTable("keeps explicit destination denials when a card needs a new rule in a full chat", func(decision string) {
+		settings.mu.Lock()
+		settings.s.AllowedDestinations = map[string][]egress.AllowedHost{"sandbox": {{Host: "git.example", Port: 22}}}
+		settings.mu.Unlock()
+		Expect(svc.SetEgressPreset(ctx, alice, id, egress.PresetRegistries)).To(Succeed())
+		Expect(svc.DenyDestination(ctx, alice, id, "git.example", 22, "sandbox")).To(Succeed())
+		card := egress.Card{ID: "card", Host: "new.example", Port: 443, Kind: egress.KindConnect, State: egress.CardPending}
+		Expect(st.UpdateEgress(ctx, alice, id, func(s *egress.ChatState) error {
+			for i := 1; i < egress.MaxRules; i++ {
+				Expect(s.PutRule(egress.Rule{Host: fmt.Sprintf("host%d.example", i), Port: 443, Allow: true})).To(Succeed())
+			}
+			s.PutCard(card)
+			return nil
+		})).To(Succeed())
+		before, err := st.GetChat(ctx, alice, id)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(svc.EgressDecide(ctx, alice, id, card.ID, decision)).To(MatchError(studio.ErrEgressRulesFull))
+		after, err := st.GetChat(ctx, alice, id)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(after.Egress).To(Equal(before.Egress))
+		checkSSH := func() {
+			v, err := svc.EgressCheck(ctx, alice, rid, "op1", egress.Request{ExactDestinations: true, AddonID: "sandbox", Host: "git.example", Port: 22, Kind: egress.KindConnect})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(v).To(Equal(egress.Verdict{Action: egress.Block, Reason: egress.ReasonDenied}))
+		}
+		checkSSH()
+		Expect(svc.DeleteEgressRule(ctx, alice, id, "host1.example", 443, "")).To(Succeed())
+		Expect(svc.EgressDecide(ctx, alice, id, card.ID, decision)).To(Succeed())
+		after, err = st.GetChat(ctx, alice, id)
+		Expect(err).NotTo(HaveOccurred())
+		r, ok := after.Egress.Rule(card.Host, card.Port)
+		Expect(ok).To(BeTrue())
+		Expect(r.Allow).To(Equal(decision == studio.EgressChat))
+		checkSSH()
+	}, Entry("allow for chat", studio.EgressChat), Entry("deny for chat", studio.EgressDeny))
 
 	It("blocks the next connection without a card only in the chat explicitly set to Off", func() {
 		other := create(svc, alice)
@@ -226,6 +305,28 @@ var _ = Describe("the network cards of a chat", func() {
 		Expect(v.Reason).To(Equal(egress.ReasonUnattended), "and gets no card")
 	})
 
+	It("lets a trigger run use the allowed hosts and tells it plainly about the rest, with no card and no wait", func() {
+		settings.allowHosts("api.example.com", "93.184.216.34")
+		now := time.Now().UTC()
+		Expect(st.CreateChat(ctx, session.ChatRecord{ID: "run2", Principal: alice, Title: "Run", Created: now, Updated: now, Origin: session.OriginTrigger, AgentID: "ag"})).To(Succeed())
+		run := toolargs.ActionResourceID("run2")
+		for _, host := range []string{"api.example.com", "93.184.216.34"} {
+			v, err := svc.EgressCheck(ctx, alice, run, "op1", tlsTo(host))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(v).To(Equal(egress.Verdict{Action: egress.Allow, Reason: egress.ReasonAllowedHost}), host)
+		}
+		v, err := svc.EgressCheck(ctx, alice, run, "op1", tlsTo("other.example.com"))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(v).To(Equal(egress.Verdict{Action: egress.Block, Reason: egress.ReasonUnattended}))
+		rec, _ := st.GetChat(ctx, alice, "run2")
+		Expect(rec.Egress.Cards).To(BeEmpty())
+
+		// The person at the chat chose Off: that wins over the list.
+		Expect(svc.SetEgressPreset(ctx, alice, id, egress.PresetOff)).To(Succeed())
+		v, _ = svc.EgressCheck(ctx, alice, rid, "op1", tlsTo("api.example.com"))
+		Expect(v.Reason).To(Equal(egress.ReasonOff))
+	})
+
 	It("lets only an administrator allow a private target; anyone may deny it", func() {
 		settings.allowPrivate()
 		bobChat := create(svc, bob)
@@ -244,6 +345,7 @@ var _ = Describe("the network cards of a chat", func() {
 
 	It("blocks with no answer after the wait, takes a late 'once' for the next call, and expires cards at the end of the turn", func() {
 		svc = newServiceOn(st, studiotest.NewGateHarness(), func(d *studio.Deps) {
+			d.AddonTools = exactNetworkFixture()
 			d.EgressSettings = settings.get
 			d.EgressCardWait = 200 * time.Millisecond
 		})
@@ -406,6 +508,7 @@ var _ = Describe("the network cards of a chat", func() {
 		It("a trigger run follows its agent's network field, capped by the ceiling, and never asks; a run without an agent is off", func() {
 			ags, _ := agents.NewJSON("")
 			svc = newServiceOn(st, studiotest.NewGateHarness(), func(d *studio.Deps) {
+				d.AddonTools = exactNetworkFixture()
 				d.EgressSettings = settings.get
 				d.Agents = ags
 			})
@@ -435,6 +538,7 @@ var _ = Describe("the network cards of a chat", func() {
 			ags, _ := agents.NewJSON("")
 			settings.setCeiling(egress.PresetRegistries)
 			svc = newServiceOn(st, studiotest.NewGateHarness(), func(d *studio.Deps) {
+				d.AddonTools = exactNetworkFixture()
 				d.EgressSettings = settings.get
 				d.Agents = ags
 			})

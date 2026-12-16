@@ -16,7 +16,11 @@ import { useViewAs } from '../contexts/ViewAsContext'
 //   actions     the page's primary <Button> (and at most two others)
 //   titleId     an id for the h1, to label a region with it
 //   crumbs      a breadcrumb trail above the title (Administration pages)
-export default function PageHeader({ title, supporting, actions, className = '', titleId, crumbs }) {
+//   titleAside  a node on the title's line, after it (the view switcher of
+//               the Models page)
+//   description what the page is for, for a screen reader only, when the
+//               page does not show a supporting line
+export default function PageHeader({ title, supporting, actions, className = '', titleId, crumbs, titleAside, description }) {
   // While "View as" is on, a page that follows it draws a chip beside its title.
   const { active } = useViewAs()
   const heading = title && <h1 className="page-title" id={titleId}>{title}</h1>
@@ -24,8 +28,11 @@ export default function PageHeader({ title, supporting, actions, className = '',
     <header className={`page-header page-header--editorial ${className}`.trim()}>
       <div className="page-header__lead">
         {crumbs}
-        {active && title ? <div className="page-title-row">{heading}<ViewAsChip /></div> : heading}
+        {(active && title) || titleAside
+          ? <div className="page-title-row">{heading}{active && title && <ViewAsChip />}{titleAside}</div>
+          : heading}
         {supporting && <p className="page-header__supporting">{supporting}</p>}
+        {description && <p className="dk-sr-only">{description}</p>}
       </div>
       {actions && <div className="page-header__meta">{actions}</div>}
     </header>

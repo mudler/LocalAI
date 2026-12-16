@@ -4,6 +4,7 @@
 // addons/internal/host-compat answer those through the SDK. The page code is
 // loaded after the SDK is set, because a stand-in reads the SDK when it starts.
 import { requireHost, setSdk } from '../../../internal/host-compat/src/runtime.js'
+import { setStudioHistoryTransport } from './utils/studioHistorySync.js'
 
 // What the pages need from the host beyond SDK 2's first set.
 const NEEDS = [
@@ -15,6 +16,8 @@ const NEEDS = [
 export async function createAddon(sdk) {
   requireHost(sdk, NEEDS)
   setSdk(sdk)
+  // The history sync calls the add-on's own page tools, as the signed-in person.
+  setStudioHistoryTransport((tool, args) => sdk.api.read({ arguments: { tool, ...args } }))
   const { createStudio } = await import('./addon.jsx')
   return createStudio(sdk)
 }

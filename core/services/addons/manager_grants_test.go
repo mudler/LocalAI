@@ -37,6 +37,7 @@ type grantSim struct {
 	locked       bool
 	blanketCalls int
 	blanket      []string
+	blanketQuery BlanketQuery
 	stageErr     error
 	onStage      func()
 	reconcil     int
@@ -98,6 +99,7 @@ func (g *grantSim) Blanket(_ context.Context, q BlanketQuery) ([]string, string)
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.blanketCalls++
+	g.blanketQuery = q
 	if len(g.blanket) == 0 {
 		return nil, ""
 	}
@@ -162,6 +164,86 @@ var _ = Describe("install-time host operation grants in the manager", func() {
 		return r.m.journal.Operations[id].Status.FailureCode
 	}
 
+	Describe("operations this deployment cannot run", func() {
+		const why = "this operation works on a single node only"
+		var m *Manager
+		var g *grantSim
+		var cmd LifecycleCommand
+		var rc packages.PackageReceipt
+		var refused map[string]string
+		BeforeEach(func() {
+			m = newUpdateRig(false).m
+			g = newGrantSim(m)
+			refused = map[string]string{}
+			m.SetOperationRefusal(func(op string) string { return refused[op] })
+			cmd = LifecycleCommand{Action: "install", OperationID: "i1", AddonID: "third", SourceID: "test"}
+			rc = packages.PackageReceipt{SourceID: "test", SourceURL: "https://example.invalid/index.yaml", Verification: "sha256", Digest: "sha256:abc"}
+			rc.Manifest.ID = "third"
+			rc.Manifest.Capabilities.HostOperations = &contract.HostOperations{Required: []string{"workspace.materialize"}, Optional: []string{"egress.audit", "egress.check"}}
+		})
+		fromIndex := func(reviewed []string, ops ...string) *HostApproval {
+			return &HostApproval{Digest: rc.Digest, FromIndex: true, Reviewed: reviewed, Ops: ops, PublisherDecision: publisherDecision(rc)}
+		}
+
+		It("passes the approval of an index review that lists every declared operation, one of them unavailable", func() {
+			refused["egress.check"] = why
+			all := []string{"workspace.materialize", "egress.audit", "egress.check"}
+			Expect(approvalMatches(*fromIndex(all), rc)).To(BeTrue())
+			// What a filtered Reviewed would do: every install of the package is stale.
+			Expect(approvalMatches(*fromIndex([]string{"workspace.materialize", "egress.audit"}), rc)).To(BeFalse())
+			cmd.Approval = fromIndex(all, "workspace.materialize", "egress.audit", "egress.check")
+			ops, _, err := m.approvedGrant(ctx, cmd, rc)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(ops).To(Equal([]string{"egress.audit", "workspace.materialize"}), "the unavailable optional operation is not granted")
+		})
+		It("blocks an unavailable required operation with a typed error before any blanket or grant", func() {
+			refused["workspace.materialize"] = why
+			g.blanket = []string{"workspace.materialize"}
+			_, _, err := m.approvedGrant(ctx, cmd, rc)
+			var un *OperationUnavailableError
+			Expect(errors.As(err, &un)).To(BeTrue(), "%v", err)
+			Expect(un.Op).To(Equal("workspace.materialize"))
+			Expect(un.Reason).To(Equal(why))
+			Expect(g.blanketCalls).To(BeZero())
+			cmd.Approval = fromIndex([]string{"workspace.materialize", "egress.audit", "egress.check"}, "workspace.materialize")
+			_, _, err = m.approvedGrant(ctx, cmd, rc)
+			Expect(errors.As(err, &un)).To(BeTrue())
+			Expect(g.staged).To(BeEmpty())
+		})
+		It("takes the unavailable operations from the verified manifest, which may declare more than the index listed", func() {
+			refused["workspace.materialize"] = why
+			// The index listed nothing: the manifest still decides.
+			cmd.Approval = fromIndex([]string{})
+			_, _, err := m.approvedGrant(ctx, cmd, rc)
+			var un *OperationUnavailableError
+			Expect(errors.As(err, &un)).To(BeTrue(), "%v", err)
+			refused = map[string]string{"egress.check": why}
+			_, _, err = m.approvedGrant(ctx, cmd, rc)
+			var stale *ApprovalStaleError
+			Expect(errors.As(err, &stale)).To(BeTrue(), "an operation the index did not list is still a stale review")
+		})
+		It("leaves an unavailable optional operation out of the blanket query", func() {
+			refused["egress.check"] = why
+			g.blanket = []string{"workspace.materialize"}
+			_, blanket, err := m.approvedGrant(ctx, cmd, rc)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(blanket).NotTo(BeEmpty())
+			Expect(g.blanketQuery.Optional).To(Equal([]string{"egress.audit"}))
+			Expect(g.blanketQuery.Required).To(Equal([]string{"workspace.materialize"}))
+		})
+		It("changes nothing when the deployment refuses nothing", func() {
+			g.blanket = []string{"workspace.materialize"}
+			_, _, err := m.approvedGrant(ctx, cmd, rc)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(g.blanketQuery.Optional).To(Equal([]string{"egress.audit", "egress.check"}))
+			m.SetOperationRefusal(nil)
+			g.blanketCalls = 0
+			_, _, err = m.approvedGrant(ctx, cmd, rc)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(g.blanketQuery.Optional).To(Equal([]string{"egress.audit", "egress.check"}))
+		})
+	})
+
 	Describe("official Sandbox first-install defaults", func() {
 		var m *Manager
 		var g *grantSim
@@ -185,7 +267,7 @@ var _ = Describe("install-time host operation grants in the manager", func() {
 		It("stages exactly the proxy check and audit until the install completes", func() {
 			ops := planned()
 			Expect(ops).To(Equal([]string{"egress.audit", "egress.check"}))
-			Expect(m.stageGrants(ctx, cmd, actor, rc, Status{Identity: "disk-one:sandbox"}, ops, "")).To(Succeed())
+			Expect(m.stageGrants(ctx, cmd, actor, rc, Status{Identity: "disk-one:sandbox"}, ops, nil, "")).To(Succeed())
 			Expect(g.staged["i1"].Generation).To(Equal(uint64(1)))
 			allowed, _ := g.Allows("sandbox", "egress.check")
 			Expect(allowed).To(BeFalse())
@@ -251,7 +333,7 @@ var _ = Describe("install-time host operation grants in the manager", func() {
 		It("refuses to stage anything but the verified defaults when locked", func() {
 			m.LockHostGrants()
 			_ = planned()
-			err := m.stageGrants(ctx, cmd, actor, rc, Status{Identity: "disk-one:sandbox"}, []string{"workspace.admin"}, "")
+			err := m.stageGrants(ctx, cmd, actor, rc, Status{Identity: "disk-one:sandbox"}, []string{"workspace.admin"}, nil, "")
 			var refusal *HostRequirementsRefusal
 			Expect(errors.As(err, &refusal)).To(BeTrue())
 			Expect(g.staged).To(BeEmpty())
@@ -438,6 +520,32 @@ var _ = Describe("install-time host operation grants in the manager", func() {
 		Expect(r.m.requests(st.Generations[0].Receipt).DeniedOptional).To(Equal([]string{"egress.check"}))
 	})
 
+	// The candidate calls the host while the manager still holds its lock.
+	It("knows the generation of an upgrade as not committed until it is", func() {
+		r := newUpdateRig(true)
+		newGrantSim(r.m)
+		v1 := publish(r, []string{"workspace.materialize"}, nil, "a")
+		_, e := install(r, "i1", &HostApproval{Digest: v1.Digest, Ops: []string{"workspace.materialize"}})
+		Expect(e).NotTo(HaveOccurred())
+		v2 := publish(r, []string{"workspace.materialize"}, nil, "b")
+		var during []bool
+		var operation string
+		watched := WithInstallProgress(ctx, func(p InstallProgress) {
+			if p.Phase != InstallPhaseStarting {
+				return
+			}
+			op, _, next := r.m.CandidateGeneration("sample", 2)
+			_, _, current := r.m.CandidateGeneration("sample", 1)
+			operation, during = op, []bool{next, current}
+		})
+		_, e = r.m.Submit(watched, actor, LifecycleCommand{OperationID: "u1", AddonID: "sample", Action: "upgrade", ExpectedDigest: v1.Digest, CandidateDigest: v2.Digest})
+		Expect(e).NotTo(HaveOccurred())
+		Expect(during).To(Equal([]bool{true, false}))
+		Expect(operation).To(Equal("u1"))
+		_, _, left := r.m.CandidateGeneration("sample", 2)
+		Expect(left).To(BeFalse())
+	})
+
 	It("holds an upgrade that needs more required operations while the old version stays", func() {
 		r := newUpdateRig(true)
 		g := newGrantSim(r.m)
@@ -560,6 +668,66 @@ var _ = Describe("install-time host operation grants in the manager", func() {
 		st, _ = r.m.Status(ctx, "sample")
 		Expect(st.Installed).To(BeFalse())
 		Expect(g.removed).To(Equal([]string{"sample"}))
+	})
+
+	It("deletes the records of an add-on with its grants, and fails the uninstall closed when it cannot", func() {
+		r := newUpdateRig(false)
+		newGrantSim(r.m)
+		rec := &recordSim{ids: map[string]bool{"sample": true}}
+		r.m.SetAddonRecords(rec)
+		rel := publish(r, []string{"workspace.materialize"}, nil, "a")
+		_, e := install(r, "i1", &HostApproval{Digest: rel.Digest, Ops: []string{"workspace.materialize"}})
+		Expect(e).NotTo(HaveOccurred())
+
+		rec.err = errors.New("store is down")
+		_, e = r.m.Submit(ctx, actor, LifecycleCommand{OperationID: "x1", AddonID: "sample", Action: "uninstall"})
+		Expect(e).To(HaveOccurred())
+		st, _ := r.m.Status(ctx, "sample")
+		Expect(st.Installed).To(BeTrue(), "the uninstall failed closed")
+
+		rec.err = nil
+		_, e = r.m.Submit(ctx, actor, LifecycleCommand{OperationID: "x2", AddonID: "sample", Action: "uninstall"})
+		Expect(e).NotTo(HaveOccurred())
+		Expect(rec.deleted).To(Equal([]string{"sample"}))
+		Expect(rec.ids).To(BeEmpty())
+	})
+
+	It("deletes at reconcile the records of add-ons that are not installed", func() {
+		r := newUpdateRig(false)
+		newGrantSim(r.m)
+		rel := publish(r, []string{"workspace.materialize"}, nil, "a")
+		_, e := install(r, "i1", &HostApproval{Digest: rel.Digest, Ops: []string{"workspace.materialize"}})
+		Expect(e).NotTo(HaveOccurred())
+		rec := &recordSim{ids: map[string]bool{"sample": true, "gone": true}}
+		r.m.SetAddonRecords(rec)
+		Expect(r.m.ReconcileGrants(ctx)).To(Succeed())
+		Expect(rec.deleted).To(Equal([]string{"gone"}))
+		Expect(rec.ids).To(HaveKey("sample"))
+	})
+
+	It("tells the reminder sources of an installed add-on, enabled or not", func() {
+		r := newUpdateRig(false)
+		newGrantSim(r.m)
+		rel := publish(r, []string{"workspace.materialize"}, nil, "a")
+		_, e := install(r, "i1", &HostApproval{Digest: rel.Digest, Ops: []string{"workspace.materialize"}})
+		Expect(e).NotTo(HaveOccurred())
+		sources := func(id string) []bool {
+			installed, declares, e := r.m.ReminderSources(ctx, id)
+			Expect(e).NotTo(HaveOccurred())
+			return []bool{installed, declares}
+		}
+		Expect(sources("gone")).To(Equal([]bool{false, false}))
+		Expect(sources("sample")).To(Equal([]bool{true, false}))
+		r.m.mu.Lock()
+		st := r.m.journal.Addons["sample"]
+		st.DesiredEnabled = false
+		for i := range st.Generations {
+			st.Generations[i].Receipt.Manifest.Capabilities.Events = []contract.EventDeclaration{{Type: "sample.note.updated", Recipients: "people"}}
+		}
+		r.m.journal.Addons["sample"] = st
+		r.m.refreshReadView()
+		r.m.mu.Unlock()
+		Expect(sources("sample")).To(Equal([]bool{true, true}))
 	})
 
 	It("holds an upgrade that comes from another library or signer until it is approved", func() {
@@ -764,3 +932,27 @@ var _ = Describe("install-time host operation grants in the manager", func() {
 		Expect(e).NotTo(HaveOccurred(), "the add-on starts again once the operation is allowed")
 	})
 })
+
+// recordSim stands in for the host's records of add-ons.
+type recordSim struct {
+	ids     map[string]bool
+	deleted []string
+	err     error
+}
+
+func (r *recordSim) Addons(context.Context) ([]string, error) {
+	var out []string
+	for id := range r.ids {
+		out = append(out, id)
+	}
+	return out, nil
+}
+
+func (r *recordSim) DeleteAddon(_ context.Context, id string) error {
+	if r.err != nil {
+		return r.err
+	}
+	delete(r.ids, id)
+	r.deleted = append(r.deleted, id)
+	return nil
+}

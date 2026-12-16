@@ -10,7 +10,7 @@ Let's say the user wants to build a particular backend for a given platform. For
 - At a minimum we need to set the BUILD_TYPE, BASE_IMAGE build-args
   - Use `.github/backend-matrix.yml` as a reference — it's the data-only YAML that lists every backend variant's `build-type`, `base-image`, `platforms`, etc. (`backend.yml` and `backend_pr.yml` consume it via `scripts/changed-backends.js`).
   - l4t and cublas also require the CUDA major and minor version.
-  - For llama-cpp / ik-llama-cpp / turboquant the matrix also sets `builder-base-image` pointing at a prebuilt `quay.io/go-skynet/ci-cache:base-grpc-*` tag. Local `make backends/<name>` defaults to `BUILDER_TARGET=builder-fromsource` and doesn't need it — the Dockerfile's from-source stage installs everything itself.
+  - For llama-cpp / ik-llama-cpp / bonsai the matrix also sets `builder-base-image` pointing at a prebuilt `quay.io/go-skynet/ci-cache:base-grpc-*` tag. Local `make backends/<name>` defaults to `BUILDER_TARGET=builder-fromsource` and doesn't need it — the Dockerfile's from-source stage installs everything itself.
 - You can pretty print a command like `DOCKER_MAKEFLAGS=-j$(nproc --ignore=1) BUILD_TYPE=hipblas BASE_IMAGE=rocm/dev-ubuntu-24.04:7.2.1 ROCM_PACKAGES="hipblas-dev hipblaslt-dev rocblas-dev" make docker-build-coqui` (coqui is a Python backend, which stays on ROCm 7.2.1; for Go/C++ backends use `BASE_IMAGE=rocm/dev-ubuntu-24.04:10.1.0-full` and the default `ROCM_PACKAGES`)
 - Unless the user specifies that they want you to run the command, then just print it because not all agent frontends handle long running jobs well and the output may overflow your context
 - The user may say they want to build AMD or ROCM instead of hipblas, or Intel instead of SYCL or NVIDIA insted of l4t or cublas. Ask for confirmation if there is ambiguity.
@@ -61,9 +61,10 @@ Rules (both gates):
 ### Office PDF regression tests
 
 The Office text-input tests inspect actual PDF glyphs with Poppler’s
-`pdftotext`. Install `poppler-utils` on Ubuntu/Debian or `poppler` with
-Homebrew before running `go test ./addons/office/...` or the main Go suites.
-Missing PDF inspection tools are test failures, not skipped checks.
+`pdftotext`. Install `poppler-utils` on Ubuntu/Debian, `poppler-tools` on
+openSUSE, or `poppler` with Homebrew before running
+`go test ./addons/office/...` or the main Go suites. Missing PDF inspection
+tools are test failures, not skipped checks.
 
 ### Lightweight CI workflow checks
 

@@ -1,0 +1,199 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+Pause automatically detected MTP for eight short greedy requests.
+When the drafter is idle, retain the next-token hidden states and
+use the CUDA greedy path without copying all logits.
+
+diff --git a/common/common.h b/common/common.h
+index 760d773a5..88618832b 100644
+--- a/common/common.h
++++ b/common/common.h
+@@ -693,6 +693,7 @@ struct common_params {
+     bool    paged_attach        = false; // LocalAI: start a prompt from another slot's prefix cells (paged serving)
+     int32_t spec_max_streams    = 0;     // LocalAI: pause speculative drafting above this many decoding streams, 0 = never
+     bool    spec_adaptive       = false; // LocalAI: pick each slot's draft length from measured cost and acceptance
++    bool    short_mtp           = false; // LocalAI: automatic embedded head only
+     bool    spec_auto           = false; // LocalAI: also choose between drafting and plain decoding with the drafter idle (implies spec_adaptive)
+     bool    spec_auto_p_min     = false; // LocalAI: Automatic chose draft.p_min, so many-stream drafting may set it to 0
+     int32_t spec_auto_len       = 0;     // LocalAI: draft.n_max set by the user: the many-stream draft length, 0 = the default
+diff --git a/ggml/src/ggml-cuda/ggml-cuda.cu b/ggml/src/ggml-cuda/ggml-cuda.cu
+index 81d856856..66a484816 100644
+--- a/ggml/src/ggml-cuda/ggml-cuda.cu
++++ b/ggml/src/ggml-cuda/ggml-cuda.cu
+@@ -4898,6 +4898,13 @@ static ggml_backend_feature * ggml_backend_cuda_get_features(ggml_backend_reg_t
+
+ #if !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA)
+ namespace localai_greedy {
++static bool supports_short_mtp() {
++    const auto & info = ggml_cuda_info();
++    return info.device_count == 1 && info.physical_device_count == 1 &&
++           info.devices[0].cc == 1200 && info.devices[0].nsm == 170 &&
++           info.devices[0].type == GGML_BACKEND_DEVICE_TYPE_GPU && !ggml_cuda_unified_memory_enabled();
++}
++
+ struct maximum {
+     unsigned key;
+     int index; // -1 for no unique maximum, -2 if any logit is NaN
+@@ -4985,6 +4992,9 @@ static bool pick(ggml_backend_t backend, const ggml_tensor * t, void * host, int
+
+ static void * ggml_backend_cuda_reg_get_proc_address(ggml_backend_reg_t reg, const char * name) {
+ #if !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA)
++    if (strcmp(name, "ggml_backend_localai_short_mtp") == 0) {
++        return (void *) localai_greedy::supports_short_mtp;
++    }
+     if (strcmp(name, "ggml_backend_localai_greedy_rows") == 0) {
+         return (void *) localai_greedy::pick;
+     }
+diff --git a/src/llama-context.cpp b/src/llama-context.cpp
+index 2494e5e92..7fd3508d3 100644
+--- a/src/llama-context.cpp
++++ b/src/llama-context.cpp
+@@ -2275,8 +2275,35 @@ static bool needs_raw_logits(const llama_ubatch & ubatch, const std::map<llama_s
+     return false; // all sequences use backend sampling
+ }
+
++bool llama_supports_short_mtp(const llama_model * model) {
++    // Limit this choice to the measured single-GPU Qwen4 expert layout.
++    if (!model || model->arch != LLM_ARCH_QWEN4EXP || model->devices.size() != 1 ||
++            model->hparams.n_layer_all != 41 || model->layers.size() < 41 ||
++            model->n_gpu_layers() <= model->hparams.n_layer_all || model->hparams.n_expert != 256 ||
++            model->hparams.n_expert_used() != 8 || llama_model_n_layer_nextn(model) != 1 ||
++            model->vocab.n_tokens() != 248320 || llama_model_n_embd_out(model) != 8192) {
++        return false;
++    }
++    const auto dev = model->devices[0].dev;
++    const auto reg = ggml_backend_dev_backend_reg(dev);
++    using supported_fn = bool (*)();
++    const auto supported = reg ? (supported_fn) ggml_backend_reg_get_proc_address(
++            reg, "ggml_backend_localai_short_mtp") : nullptr;
++    if (!supported || !supported()) {
++        return false;
++    }
++    for (size_t i = 0; i < 40; ++i) {
++        const auto * down = model->layers[i].ffn_down_exps;
++        if (!down || !down->buffer || down->type != (i < 5 || i >= 36 ? GGML_TYPE_Q6_K : GGML_TYPE_Q5_K) ||
++                ggml_backend_buft_get_device(ggml_backend_buffer_get_type(down->buffer)) != dev) {
++            return false;
++        }
++    }
++    return true;
++}
++
+ int llama_decode_greedy_rows(llama_context * ctx, const llama_batch_ext & batch, llama_greedy_rows & rows) {
+-    rows = {};
++    rows.ready = false;
+     return ctx->decode(batch, &rows);
+ }
+
+@@ -2592,7 +2619,7 @@ int llama_context::decode(const llama_batch_ext & batch_inp, llama_greedy_rows *
+                 if (greedy && !has_samplers && n_outputs >= 4 && n_outputs <= 8 && n_vocab == 248320 &&
+                         n_outputs_prev == 0 && n_outputs == n_outputs_all && n_outputs == n_tokens_all &&
+                         ubatch.n_seqs_unq == n_tokens_all && !ubatch.embd && !ubatch.embd_state &&
+-                        !embd_all && !cparams.embeddings_nextn && !cparams.cb_eval && !cparams.ctx_other &&
++                        !embd_all && (!cparams.embeddings_nextn || greedy->idle_mtp) && !cparams.cb_eval && !cparams.ctx_other &&
+                         cparams.ctx_type == LLAMA_CONTEXT_TYPE_DEFAULT && !cparams.pipeline_parallel &&
+                         model.devices.size() == 1 && model.devices[0].dev == ggml_backend_get_device(backend_res) &&
+                         std::none_of(cparams.embeddings_layer_inp.begin(), cparams.embeddings_layer_inp.end(),
+diff --git a/src/llama-ext.h b/src/llama-ext.h
+index f2e8c627c..6a1967fed 100644
+--- a/src/llama-ext.h
++++ b/src/llama-ext.h
+@@ -16,10 +16,13 @@
+ // llama architecture queries
+ //
+
++LLAMA_API bool llama_supports_short_mtp(const llama_model * model);
++
+ // LocalAI: server-only decode for callers that need only the greedy IDs.
+ // If ready, this call yields IDs instead of logits. Otherwise use ordinary sampling.
+ // The result is owned by the caller and applies only to this batch.
+ struct llama_greedy_rows {
++    bool idle_mtp = false;
+     bool ready = false;
+     llama_token ids[8] = {};
+ };
+diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
+index e1021871f..802e281fa 100644
+--- a/tools/server/server-context.cpp
++++ b/tools/server/server-context.cpp
+@@ -1707,6 +1707,13 @@ private:
+                 // LocalAI: keep explicit draft lengths, thresholds and other
+                 // proposal types untouched. Avoid full checkpoint replays.
+                 const auto & sp = params_base.speculative;
++                params_base.short_mtp = params_base.short_mtp && spec && ctx_dft && params_base.spec_auto &&
++                    params_base.n_parallel == 8 && !params_base.paged_serving && !mctx &&
++                    params_base.spec_auto_len == 0 && params_base.spec_auto_p_min && params_base.spec_max_streams == 0 &&
++                    sp.types.size() == 1 && sp.types.front() == COMMON_SPECULATIVE_TYPE_DRAFT_MTP &&
++                    !sp.has_synth() && !sp.draft.probabilistic && sp.draft.n_min == 0 &&
++                    llama_get_model(ctx_dft) == llama_get_model(ctx_tgt) && llama_get_ctx_other(ctx_dft) != ctx_tgt &&
++                    llama_supports_short_mtp(llama_get_model(ctx_tgt));
+                 spec_lookup_enabled = mtp_lookup::enabled(std::getenv("LLAMA_LOCALAI_MTP_LOOKUP")) &&
+                     spec && ctx_dft && params_base.spec_auto && sp.draft.n_max > 0 &&
+                     params_base.n_parallel == 1 && params_base.spec_auto_len == 0 && params_base.spec_auto_p_min &&
+@@ -2203,6 +2210,8 @@ private:
+     }
+
+     int64_t n_paged_attach = 0, n_paged_attach_tokens = 0;
++    draft_policy::short_mtp_group short_group;
++    bool short_pause = false;
+     bool    spec_idle_step = false;    // LocalAI: spec_auto chose plain decoding, the drafter skips this step
+     bool    spec_catch_up  = false;    // LocalAI: spec_auto with drafters that read tokens only (draft model, n-gram): they catch up after idle steps
+
+@@ -4963,6 +4972,8 @@ private:
+         }
+
+         // LocalAI: spec_adaptive picks each slot's draft length, spec_max_streams still caps first
++        const bool was_paused = short_pause;
++        short_pause = false;
+         std::vector<int32_t> spec_k(slots.size(), -1);
+         if (spec && params_base.spec_adaptive) {
+             std::vector<draft_policy::slot_in> in;
+@@ -4972,6 +4983,25 @@ private:
+                     in.push_back({ slot.id, slot.task->id, std::max(cap, 0), slot.prompt.n_tokens() });
+                 }
+             }
++            if (params_base.short_mtp) {
++                short_pause = short_group.pause(in, [&](int id) {
++                    const auto & s = slots[id];
++                    const bool eligible = !s.spec_is_replay && s.spec_draft.empty() && s.spec_i_batch.empty() &&
++                        s.spec_draft_q.empty() && s.task->type == SERVER_TASK_TYPE_COMPLETION &&
++                        s.task->n_tokens() <= 1024 && !s.task->is_child() && !s.task->is_parent() &&
++                        s.task->params.n_cmpl == 1 && !s.need_embd() && !s.task->params.sampling.n_probs &&
++                        !s.task->params.sampling.backend_sampling && common_sampler_can_take_id(s.smpl.get());
++                    return draft_policy::short_mtp_group::request{s.n_predict_max, s.n_remaining(), eligible};
++                });
++                if (short_pause) {
++                    if (!was_paused) {
++                        SRV_INF("%s", "spec_mode: pausing automatic MTP for eight short requests\n");
++                    }
++                    for (auto & a : in) {
++                        a.cap = 0; // keep the normal idle and wake transitions
++                    }
++                }
++            }
+             const auto k = spec_policy.plan(in);
+             if (const auto line = spec_policy.report(); !line.empty()) {
+                 SRV_INF("%s", line.c_str()); // LocalAI: spec_adaptive
+@@ -6046,14 +6076,19 @@ private:
+         const int rows = batch.view.size();
+         // An auto-injected, paused n-gram drafter keeps no context. In direct mode
+         // the decode step below skips common_speculative_process entirely.
+-        const bool paused = spec && ngram_auto_injected && spec_paused_now && spec_ngram_only &&
+-                            ngram_gate::current_mode().direct && !ctx_dft;
++        const bool idle_mtp = short_pause && spec_idle_step && spec && ctx_dft &&
++                              batch.size() == spec_n_decode && batch.view.size() == batch.size();
++        const bool paused = idle_mtp || (spec && ngram_auto_injected && spec_paused_now && spec_ngram_only &&
++                            ngram_gate::current_mode().direct && !ctx_dft);
++        greedy.idle_mtp = idle_mtp;
+         bool ids_only = (!spec || paused) && rows >= 4 && rows <= 8 && !batch.has_embd();
+         if (ids_only) {
+             unsigned mask = 0;
+             for (const auto & slot : slots) {
+                 if (!slot.spec_draft.empty() || !slot.spec_i_batch.empty() ||
+-                        !slot.spec_draft_q.empty() || !slot.spec_draft_p.empty()) {
++                        !slot.spec_draft_q.empty() ||
++                        // Probabilities survive acceptance until the next draft. No idle step reads them.
++                        (idle_mtp ? slot.spec_is_replay : !slot.spec_draft_p.empty())) {
+                     ids_only = false;
+                     break;
+                 }

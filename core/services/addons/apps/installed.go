@@ -12,6 +12,17 @@ import (
 // administrators from the verified receipt, the lifecycle record and the
 // process observation. It never carries a package location, a source address,
 // a data path or a credential.
+// MoveTarget is a signed library entry of an add-on that was installed from an
+// unsigned upload.
+type MoveTarget struct {
+	SourceID   string `json:"sourceId" example:"team"`
+	SourceName string `json:"sourceName" example:"Team library"`
+	// Version is the label of the entry; Selection is what a preview and an
+	// install name (the version, or the channel of a development entry).
+	Version   string `json:"version" example:"1.3.0"`
+	Selection string `json:"selection" example:"1.3.0"`
+}
+
 type Installed struct {
 	HostOperations *hostops.RequestSummary `json:"hostOperations,omitempty"`
 	ID             string                  `json:"id" example:"notes"`
@@ -30,12 +41,13 @@ type Installed struct {
 	Enabled bool   `json:"enabled"`
 	State   string `json:"state" enums:"running,starting,failed,stopped"`
 	// SourceID, Channel, Selection, Verification and Digest say where the
-	// package came from and how it was verified. Verification is sha256 or
-	// sha256+sigstore.
+	// package came from and how it was verified. Signer is only populated
+	// from a signature-verified receipt.
 	SourceID      string        `json:"sourceId,omitempty"`
 	Channel       string        `json:"channel,omitempty"`
 	Selection     string        `json:"selection,omitempty"`
 	Verification  string        `json:"verification"`
+	Signer        string        `json:"signer,omitempty"`
 	Digest        string        `json:"digest"`
 	Platform      Platform      `json:"platform"`
 	Compatibility Compatibility `json:"compatibility"`
@@ -60,11 +72,26 @@ type Installed struct {
 	Update *Update `json:"update,omitempty"`
 	// Operation is the lifecycle operation that runs on the add-on now.
 	Operation *Operation `json:"operation,omitempty"`
+	// MoveTargets lists the libraries an add-on from an unsigned upload can
+	// move to. It is empty for every other add-on.
+	MoveTargets []MoveTarget `json:"moveTargets,omitempty"`
 	// Recovery is the recovery state of the add-on's data when it is not
 	// ready: upgrading, restoring, needs-recovery or purging. An add-on in
 	// needs-recovery is not started until an administrator restores a backup
 	// or purges its data. It is absent when the data is ready.
 	Recovery string `json:"recovery,omitempty" example:"needs-recovery"`
+	// Required is true when the running deployment requires the add-on: it
+	// cannot be turned off, removed or purged.
+	Required bool `json:"required,omitempty"`
+}
+
+// PreinstallFailure is why an add-on of the deployment's preinstall file was
+// not installed or upgraded at this start. Reason is fixed text that names no
+// file, address or credential; the owner log has the detail.
+type PreinstallFailure struct {
+	AddonID string `json:"addonId" example:"notes"`
+	Code    string `json:"code" example:"bundle_refused"`
+	Reason  string `json:"reason"`
 }
 
 // Platform is the operating system and architecture the package was built for.
@@ -122,10 +149,11 @@ func BuildInstalled(snaps []Snapshot) []Installed {
 		m, r := s.Receipt.Manifest, s.Receipt
 		out = append(out, Installed{
 			ID: s.AddonID, HostOperations: s.HostOperations, Title: a.Title, Description: a.Description, Icon: a.Icon, Version: m.Version, InstalledAt: s.InstalledAt, Generation: s.Generation,
-			Enabled: s.Enabled, State: a.State, SourceID: r.SourceID, Channel: r.Channel, Selection: r.Selection, Verification: r.Verification, Digest: r.Digest,
+			Enabled: s.Enabled, State: a.State, SourceID: r.SourceID, Channel: r.Channel, Selection: r.Selection, Verification: r.Verification, Signer: a.Admin.Signer, Digest: r.Digest,
 			Platform:      Platform{OS: m.OS, Arch: m.Arch},
 			Compatibility: Compatibility{Host: m.Host, API: m.API, Protocol: m.Protocol, DataFormat: m.DataFormat},
 			Tools:         a.Tools, ToolCount: a.ToolCount, Shadows: a.Shadows, SkillShadows: a.SkillShadows, HasUI: a.HasUI, MainPage: a.MainPage, LaunchMode: a.LaunchMode, Operation: a.Operation,
+			Required: s.Required,
 		})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })

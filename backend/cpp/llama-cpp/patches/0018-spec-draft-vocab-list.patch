@@ -1,0 +1,560 @@
+Upstream-Author: Pranesh Gonegandla (@praneshgo)
+Upstream-PR: https://github.com/ggml-org/llama.cpp/pull/31031
+Adapted-by: Ettore Di Giacinto <mudler@localai.io> (regenerated against the pin; the test, the documentation page and the README lines of the pull request are left out)
+
+Backport of ggml-org/llama.cpp#31031 at 6095c3bd3e0585019f712afd28d3ae805e0f15ab
+("Trimmed draft vocab support (1/2) - reduced draft LM head from a token id
+list"): with --spec-draft-vocab FNAME (a JSON array of token ids, or one id per
+line) the draft context scores only the listed ids and the end-of-generation
+ids. At load a copy of those rows of the LM head (the draft's own head, its MTP
+head, or the target's head) is made in the same type and buffer type; the
+draft multiplies by that copy and scatters the result into a full-vocabulary
+logits tensor whose other entries are -inf. The target keeps its full head and
+verifies every drafted token, so the output does not change, only the
+acceptance. Off by default. scripts/build-draft-vocab.py builds the list from a
+corpus. Drop this patch when the pin contains #31031.
+
+diff --git a/common/arg.cpp b/common/arg.cpp
+index 86dadc39c..a1ee65184 100644
+--- a/common/arg.cpp
++++ b/common/arg.cpp
+@@ -4313,6 +4313,14 @@ common_params_context common_params_parser_init(common_params & params, llama_ex
+             params.speculative.draft.p_min = std::stof(value);
+         }
+     ).set_spec().set_examples({LLAMA_EXAMPLE_SPECULATIVE, LLAMA_EXAMPLE_SERVER, LLAMA_EXAMPLE_CLI}).set_env("LLAMA_ARG_SPEC_DRAFT_P_MIN"));
++    add_opt(common_arg(
++        {"--spec-draft-vocab"}, "FNAME",
++        "draft LM head computes only the token ids in FNAME (JSON array or one id per line) and the end-of-generation ids, "
++        "build the list with scripts/build-draft-vocab.py (default: full LM head)",
++        [](common_params & params, const std::string & value) {
++            params.speculative.draft.vocab_file = value;
++        }
++    ).set_spec().set_examples({LLAMA_EXAMPLE_SPECULATIVE, LLAMA_EXAMPLE_SERVER, LLAMA_EXAMPLE_CLI}).set_env("LLAMA_ARG_SPEC_DRAFT_VOCAB"));
+     add_opt(common_arg(
+         {"--spec-draft-backend-sampling"},
+         {"--no-spec-draft-backend-sampling"},
+diff --git a/common/common.h b/common/common.h
+index 84548bce1..5efa6cca2 100644
+--- a/common/common.h
++++ b/common/common.h
+@@ -350,6 +350,8 @@ struct common_params_speculative_draft {
+     float p_split = 0.1f; // speculative decoding split probability
+     float p_min   = 0.0f; // minimum speculative decoding probability (greedy)
+ 
++    std::string vocab_file; // token ids the draft LM head computes, see --spec-draft-vocab (empty = full LM head)
++
+     bool backend_sampling = true; // offload draft sampling to the backend (default: on)
+ 
+     bool probabilistic = false; // sample the draft and verify by rejection, instead of argmax and match
+diff --git a/common/speculative.cpp b/common/speculative.cpp
+index f4460ec43..941024d0f 100644
+--- a/common/speculative.cpp
++++ b/common/speculative.cpp
+@@ -18,6 +18,7 @@
+ #include <iomanip>
+ #include <map>
+ #include <random>
++#include <sstream>
+ #include <cinttypes>
+ 
+ #define SPC_DBG(fmt, ...) LOG_DBG("spec %12.*s: " fmt, 12, __func__, __VA_ARGS__)
+@@ -3250,6 +3251,38 @@ struct common_speculative_init_result::impl {
+     llama_context_ptr context;
+ };
+ 
++// token ids of --spec-draft-vocab: a JSON array of integers or one id per line, range checks are done by the context
++static bool common_speculative_load_vocab(const std::string & path, std::vector<llama_token> & ids, std::string & err) {
++    std::ifstream f(path);
++    if (!f) {
++        err = "cannot open the file";
++        return false;
++    }
++    std::string text((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
++    for (char & c : text) {
++        if (c == '[' || c == ']' || c == ',') {
++            c = ' ';
++        }
++    }
++
++    std::istringstream ss(text);
++    std::string tok;
++    while (ss >> tok) {
++        char * end = nullptr;
++        const long v = std::strtol(tok.c_str(), &end, 10);
++        if (end == tok.c_str() || *end != '\0' || v < 0 || v > INT32_MAX) {
++            err = "'" + tok + "' is not a token id";
++            return false;
++        }
++        ids.push_back((llama_token) v);
++    }
++    if (ids.empty()) {
++        err = "the list is empty";
++        return false;
++    }
++    return true;
++}
++
+ common_speculative_init_result::common_speculative_init_result(
+     common_params & params,
+       llama_model * model_tgt,
+@@ -3275,6 +3308,18 @@ common_speculative_init_result::common_speculative_init_result(
+     cparams.n_rs_seq  = 0;
+     cparams.ctx_other = ctx_tgt;
+ 
++    // ids for --spec-draft-vocab, only read while the draft context is created
++    std::vector<llama_token> vocab_ids;
++    if (!params.speculative.draft.vocab_file.empty()) {
++        std::string err;
++        if (!common_speculative_load_vocab(params.speculative.draft.vocab_file, vocab_ids, err)) {
++            LOG_ERR("%s: --spec-draft-vocab '%s': %s\n", __func__, params.speculative.draft.vocab_file.c_str(), err.c_str());
++            return;
++        }
++        cparams.vocab_subset   = vocab_ids.data();
++        cparams.n_vocab_subset = vocab_ids.size();
++    }
++
+     std::string model_path;
+     if (has_draft) {
+         model_path = params.speculative.draft.mparams.path;
+diff --git a/include/llama.h b/include/llama.h
+index 893602b1f..e6436f98b 100644
+--- a/include/llama.h
++++ b/include/llama.h
+@@ -436,6 +436,10 @@ extern "C" {
+         // a source/target/parent context
+         // can be utilized in various ways, for example by sharing results or llama_memory between 2 contexts
+         struct llama_context * ctx_other;
++
++        // [EXPERIMENTAL] draft contexts: LM head computes only these ids and the end-of-generation ids, others get -inf before any final logit softcap (read at creation only)
++        const llama_token * vocab_subset;
++        size_t              n_vocab_subset;
+     };
+ 
+     struct llama_model_tensor_override {
+diff --git a/scripts/build-draft-vocab.py b/scripts/build-draft-vocab.py
+new file mode 100755
+index 000000000..bf4695b53
+--- /dev/null
++++ b/scripts/build-draft-vocab.py
+@@ -0,0 +1,130 @@
++#!/usr/bin/env python3
++from __future__ import annotations
++
++import argparse
++import json
++import os
++import re
++import subprocess
++import sys
++import tempfile
++from collections import Counter
++from pathlib import Path
++
++if 'NO_LOCAL_GGUF' not in os.environ:
++    sys.path.insert(1, str(Path(__file__).parent.parent / 'gguf-py'))
++import gguf  # noqa: E402
++
++DESCRIPTION = """
++Build the token id list for --spec-draft-vocab: the control and user-defined ids, the ids below --id-floor, then the
++most frequent ids of the corpus (ideally text the target model generated), then the lowest unused ids.
++An evenly spread --holdout of each file is left out of the counts to report the coverage of unseen text.
++
++Example:
++    python scripts/build-draft-vocab.py -m model.gguf --tokenize build/bin/llama-tokenize \\
++        --text-file outputs.jsonl --num-tokens 32768 -o draft-vocab.json
++
++    llama-server -m model.gguf --spec-type draft-mtp --spec-draft-vocab draft-vocab.json
++"""
++
++KEEP_TYPES = {gguf.TokenType.CONTROL, gguf.TokenType.USER_DEFINED}
++
++
++def read_docs(path: str) -> list[str]:
++    # .jsonl: one document per line, a string or an object ("text", chat "messages"/"conversations", else its strings)
++    if not path.endswith(".jsonl"):
++        return [Path(path).read_text(encoding="utf-8")]
++    docs = []
++    with open(path, encoding="utf-8") as f:
++        for line in f:
++            if not line.strip():
++                continue
++            row = json.loads(line)
++            if isinstance(row, dict):
++                turns = row.get("messages") or row.get("conversations")
++                if isinstance(row.get("text"), str):
++                    row = row["text"]
++                elif isinstance(turns, list):
++                    row = "\n".join(str(m.get("content") or m.get("value") or "") for m in turns)
++                else:
++                    row = "\n".join(v for v in row.values() if isinstance(v, str))
++            docs.append(row)
++    return docs
++
++
++def tokenize(exe: str, model: str, docs: list[str]) -> list[int]:
++    if not docs:
++        return []
++    with tempfile.NamedTemporaryFile("w", encoding="utf-8", newline="\n", suffix=".txt", delete=False) as f:
++        f.write("\n".join(docs))
++    try:
++        res = subprocess.run([exe, "-m", model, "-f", f.name, "--ids", "--no-bos", "--no-escape", "--log-disable"],
++                             capture_output=True, text=True, check=True)
++    finally:
++        os.unlink(f.name)
++    m = re.search(r"\[([0-9,\s]*)\]", res.stdout)
++    if m is None:
++        raise RuntimeError(f"no token ids in the output of {exe}")
++    return [int(x) for x in m.group(1).split(",") if x.strip()]
++
++
++def main() -> None:
++    parser = argparse.ArgumentParser(description=DESCRIPTION, formatter_class=argparse.RawDescriptionHelpFormatter)
++    parser.add_argument("-m", "--model", required=True, help="a GGUF of the target model (only the vocabulary is read)")
++    parser.add_argument("--tokenize", required=True, help="path to llama-tokenize")
++    parser.add_argument("--text-file", action="append", required=True,
++                        help="plain text (one document) or .jsonl (one document per line), may be repeated")
++    parser.add_argument("--num-tokens", type=int, default=32768, help="number of ids in the list (default: 32768)")
++    parser.add_argument("--id-floor", type=int, default=0, help="always keep the ids below this value (default: 0)")
++    parser.add_argument("--holdout", type=float, default=0.05, help="fraction of each file left out of the counts, every 1/holdout-th document (default: 0.05)")
++    parser.add_argument("-o", "--output", required=True, help="output JSON file, ids sorted")
++    args = parser.parse_args()
++
++    reader = gguf.GGUFReader(args.model, "r")
++    types = [int(t) for t in reader.fields["tokenizer.ggml.token_type"].contents()]
++    n_vocab = len(types)
++    if not 0 < args.num_tokens < n_vocab:
++        parser.error(f"--num-tokens must be in 1..{n_vocab - 1}")
++
++    counts: Counter[int] = Counter()
++    held: dict[str, list[int]] = {}
++    n_docs = 0
++    # every k-th document is held out, so a file sorted by language or source is sampled evenly
++    k = round(1 / args.holdout) if args.holdout > 0 else 0
++    for path in args.text_file:
++        docs = read_docs(path)
++        is_held = [k > 0 and i % k == k - 1 for i in range(len(docs))]
++        train = tokenize(args.tokenize, args.model, [d for d, h in zip(docs, is_held) if not h])
++        held[path] = tokenize(args.tokenize, args.model, [d for d, h in zip(docs, is_held) if h])
++        counts.update(train)
++        n_docs += len(docs) - sum(is_held)
++        print(f"{path}: {len(docs) - sum(is_held)} documents, {len(train)} tokens, {sum(is_held)} documents held out")
++
++    keep = set(range(min(args.id_floor, n_vocab)))
++    keep.update(i for i, t in enumerate(types) if t in KEEP_TYPES)
++    n_fixed = len(keep)
++    if n_fixed > args.num_tokens:
++        parser.error(f"{n_fixed} ids are always kept, more than --num-tokens {args.num_tokens}")
++    for i in sorted(counts, key=lambda i: (-counts[i], i)):
++        if len(keep) >= args.num_tokens:
++            break
++        keep.add(i)
++    n_counted = len(keep) - n_fixed
++    for i in range(n_vocab):
++        if len(keep) >= args.num_tokens:
++            break
++        keep.add(i)
++    ids = sorted(keep)
++
++    with open(args.output, "w") as f:
++        json.dump(ids, f)
++
++    print(f"wrote {len(ids)} of {n_vocab} ids to {args.output}: {n_fixed} control/user-defined/floor, {n_counted} by frequency "
++          f"({len(counts)} distinct ids in {sum(counts.values())} tokens of {n_docs} documents), {len(ids) - n_fixed - n_counted} lowest unused")
++    for path, toks in held.items():
++        if toks:
++            print(f"held-out coverage of {path}: {100 * sum(t in keep for t in toks) / len(toks):.2f}% of {len(toks)} tokens")
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/src/llama-context.cpp b/src/llama-context.cpp
+index 4485e4436..cca10c48e 100644
+--- a/src/llama-context.cpp
++++ b/src/llama-context.cpp
+@@ -529,6 +529,19 @@ llama_context::llama_context(
+         memory.reset(model.create_memory(params_mem, cparams));
+     }
+ 
++    // reduced LM head, must exist before the graph is reserved
++    if (!hparams.vocab_only && params.vocab_subset != nullptr && params.n_vocab_subset > 0) {
++        try {
++            vocab_subset_init(params.vocab_subset, params.n_vocab_subset);
++        } catch (const std::exception & e) {
++            // e.g. out of memory or an id outside the vocabulary, the draft still works with the full head
++            LLAMA_LOG_WARN("%s: vocab_subset: %s, using the full LM head\n", __func__, e.what());
++            vocab_subset.reset();
++            vocab_subset_bufs.clear();
++            vocab_subset_ctxs.clear();
++        }
++    }
++
+     // init backends
+     if (!hparams.vocab_only) {
+         LLAMA_LOG_DEBUG("%s: enumerating backends\n", __func__);
+@@ -2958,6 +2971,11 @@ uint32_t llama_context::graph_max_nodes() const {
+         res += llama_sampler_backend_n_nodes(sampler) * cparams.n_outputs_max_per_seq;
+     }
+ 
++    // build_lora_mm() adds up to 8 entries per reduced head to the scheduler's hash set (sized by max_nodes, holds nodes and leafs): 5 nodes (ggml_fill, ggml_set_rows, three reshapes) and up to 3 leafs (ggml_fill's shape tensor, the ids, and the row copy when the head is also the token embedding)
++    if (vocab_subset) {
++        res += 8*(uint32_t) vocab_subset->heads.size();
++    }
++
+     if (cparams.training) {
+         res *= 4;
+     }
+@@ -3128,6 +3146,7 @@ llm_graph_params llama_context::graph_params(
+         /*.n_outputs   =*/ n_outputs,
+         /*.cb          =*/ graph_get_cb(),
+         /*.res         =*/ res,
++        /*.vocab_subset =*/ vocab_subset.get(),
+     };
+ }
+ 
+@@ -3150,6 +3169,129 @@ void llama_context::sched_graph_realloc(ggml_backend_sched_t sched, ggml_cgraph
+             lctx->n_reallocs_same, lctx->n_reallocs_diff);
+ }
+ 
++// reduced draft LM head: the listed ids get exact logits from a copy of their rows of the head, every other id gets -inf
++void llama_context::vocab_subset_init(const llama_token * list, size_t n_list) {
++    // the list holds target ids, which need not match the head rows of a draft that maps its own vocabulary with d2t
++    if (model.d2t != nullptr) {
++        LLAMA_LOG_WARN("%s: the draft maps its own vocabulary with d2t, the list is ignored\n", __func__);
++        return;
++    }
++
++    const int64_t t_start_us = ggml_time_us();
++
++    const int64_t n_vocab = model.vocab.n_tokens();
++
++    // the listed ids and every end-of-generation id, sorted and unique
++    std::vector<int32_t> ids;
++    ids.reserve(n_list);
++    for (size_t i = 0; i < n_list; ++i) {
++        if (list[i] < 0 || list[i] >= n_vocab) {
++            throw std::runtime_error(format("token id %d is outside the vocabulary of %" PRId64 " tokens", list[i], n_vocab));
++        }
++        ids.push_back(list[i]);
++    }
++    for (llama_token id = 0; id < (llama_token) n_vocab; ++id) {
++        if (model.vocab.is_eog(id)) {
++            ids.push_back(id);
++        }
++    }
++    std::sort(ids.begin(), ids.end());
++    ids.erase(std::unique(ids.begin(), ids.end()), ids.end());
++
++    if ((int64_t) ids.size() >= n_vocab) {
++        LLAMA_LOG_WARN("%s: the list covers all %" PRId64 " ids, using the full LM head\n", __func__, n_vocab);
++        return;
++    }
++
++    // the model's head, the MTP heads, and the target's head for drafters without one
++    std::vector<ggml_tensor *> cands = { model.output };
++    for (const auto & layer : model.layers) {
++        cands.push_back(layer.nextn.shared_head_head);
++    }
++    if (model.output == nullptr && cparams.ctx_other != nullptr) {
++        cands.push_back(llama_get_model(cparams.ctx_other)->output);
++    }
++
++    vocab_subset = std::make_unique<llama_vocab_subset>();
++
++    for (ggml_tensor * w : cands) {
++        if (w == nullptr || vocab_subset->heads.count(w) || ggml_n_dims(w) != 2 || w->ne[1] != n_vocab || !ggml_is_contiguous(w) || w->buffer == nullptr) {
++            continue;
++        }
++
++        // the rows are read by byte offset, so skip repacked, row-split and tensor-parallel (meta device) weights
++        ggml_backend_buffer_type_t buft = ggml_backend_buffer_get_type(w->buffer);
++        ggml_backend_dev_t         dev  = ggml_backend_buft_get_device(buft);
++        if ((!ggml_backend_buft_is_host(buft) && (dev == nullptr || ggml_backend_dev_buffer_type(dev) != buft)) ||
++                (dev != nullptr && ggml_backend_dev_type(dev) == GGML_BACKEND_DEVICE_TYPE_META)) {
++            LLAMA_LOG_WARN("%s: %s is in buffer type %s, not supported\n", __func__, w->name, ggml_backend_buft_name(buft));
++            continue;
++        }
++
++        // the rows are copied without their per-row weight scale, so such heads keep the full head (same lookup as get_weight_scale)
++        const ggml_tensor * w_s = model.w_scales.get(w);
++        if (w_s == nullptr && cparams.ctx_other != nullptr) {
++            w_s = llama_get_model(cparams.ctx_other)->w_scales.get(w);
++        }
++        if (w_s != nullptr && !ggml_is_scalar(w_s)) {
++            LLAMA_LOG_WARN("%s: %s has a per-row weight scale, not supported\n", __func__, w->name);
++            continue;
++        }
++
++        ggml_init_params ip = {
++            /*.mem_size   =*/ 2*ggml_tensor_overhead(),
++            /*.mem_buffer =*/ nullptr,
++            /*.no_alloc   =*/ true,
++        };
++        ggml_context * ctx = ggml_init(ip);
++        vocab_subset_ctxs.emplace_back(ctx);
++
++        // the listed rows, in the type of the head
++        ggml_tensor * rows = ggml_new_tensor_2d(ctx, w->type, w->ne[0], ids.size());
++
++        // the ids are stored next to the first head
++        const bool with_ids = vocab_subset->ids == nullptr;
++        if (with_ids) {
++            vocab_subset->ids = ggml_new_tensor_1d(ctx, GGML_TYPE_I32, ids.size());
++        }
++
++        ggml_backend_buffer_t buf = ggml_backend_alloc_ctx_tensors_from_buft(ctx, buft);
++        if (buf == nullptr) {
++            throw std::runtime_error("failed to allocate the reduced LM head");
++        }
++        ggml_backend_buffer_set_usage(buf, GGML_BACKEND_BUFFER_USAGE_WEIGHTS);
++        vocab_subset_bufs.emplace_back(buf);
++
++        if (with_ids) {
++            ggml_backend_tensor_set(vocab_subset->ids, ids.data(), 0, ids.size()*sizeof(int32_t));
++        }
++
++        // one read per run of consecutive ids
++        const size_t row_size = w->nb[1];
++        std::vector<uint8_t> data(ids.size()*row_size);
++        for (size_t i = 0; i < ids.size(); ) {
++            size_t j = i + 1;
++            while (j < ids.size() && ids[j] == ids[j - 1] + 1) {
++                ++j;
++            }
++            ggml_backend_tensor_get(w, data.data() + i*row_size, (size_t) ids[i]*row_size, (j - i)*row_size);
++            i = j;
++        }
++        ggml_backend_tensor_set(rows, data.data(), 0, data.size());
++
++        vocab_subset->heads[w] = rows;
++    }
++
++    if (vocab_subset->heads.empty()) {
++        LLAMA_LOG_WARN("%s: no supported LM head with a row for every token id, the list is ignored\n", __func__);
++        vocab_subset.reset();
++        return;
++    }
++
++    LLAMA_LOG_INFO("%s: %zu of %" PRId64 " ids (the list plus the end-of-generation ids), %zu LM head(s), %.2f s\n",
++            __func__, ids.size(), n_vocab, vocab_subset->heads.size(), (ggml_time_us() - t_start_us)/1e6);
++}
++
+ ggml_status llama_context::graph_compute(
+             ggml_cgraph * gf,
+                    bool   batched) {
+@@ -4497,6 +4639,8 @@ llama_context_params llama_context_default_params() {
+         /*.sampler                     =*/ nullptr,
+         /*.n_sampler                   =*/ 0,
+         /*.ctx_other                   =*/ nullptr,
++        /*.vocab_subset                =*/ nullptr,
++        /*.n_vocab_subset              =*/ 0,
+     };
+ 
+     return result;
+diff --git a/src/llama-context.h b/src/llama-context.h
+index e7ababe51..5f0c00692 100644
+--- a/src/llama-context.h
++++ b/src/llama-context.h
+@@ -323,6 +323,8 @@ private:
+     // ggml_backend_sched realloc callback, counts and traces the graph reallocations of this context
+     static void sched_graph_realloc(ggml_backend_sched_t sched, ggml_cgraph * gf, bool backend_ids_changed, bool graph_size_changed, void * user_data);
+ 
++    void vocab_subset_init(const llama_token * list, size_t n_list);
++
+     // disable auto fused ops (Flash Attention, Gated Delta Net) whose op lands on a device
+     // that differs from the layer it belongs to (usually due to missing backend support)
+     void resolve_fused_ops(const llama_memory_context_i * mctx, uint32_t n_seqs);
+@@ -493,6 +495,11 @@ private:
+     bool ev_h_nextn_written_recorded = false;
+     bool ev_h_nextn_read_recorded    = false;
+ 
++    // reduced draft LM head, nullptr = full LM head
++    std::unique_ptr<llama_vocab_subset>  vocab_subset;
++    std::vector<ggml_context_ptr>        vocab_subset_ctxs;
++    std::vector<ggml_backend_buffer_ptr> vocab_subset_bufs;
++
+     // keep copies of the per-sequence memory on the device
+     std::map<llama_seq_id, llama_memory_buffers> mem_storage;
+ 
+diff --git a/src/llama-graph.cpp b/src/llama-graph.cpp
+index a18beb3cc..76d6a2217 100644
+--- a/src/llama-graph.cpp
++++ b/src/llama-graph.cpp
+@@ -1806,6 +1806,7 @@ llm_graph_context::llm_graph_context(const llm_graph_params & params) :
+     samplers         (params.samplers),
+     cb_func          (params.cb),
+     res              (params.res),
++    vocab_subset     (params.vocab_subset),
+     ctx0             (res->get_ctx()),
+     gf               (res->get_gf()) {
+         res->set_params(params);
+@@ -1910,7 +1911,16 @@ ggml_tensor * llm_graph_context::build_lora_mm(
+           ggml_tensor * cur) const {
+     // a Hadamard-folded weight reads the transformed input; a LoRA delta lives in the primal basis and reads `cur`
+     ggml_tensor * cur_mm = build_hadamard_input(w, cur);
+-    ggml_tensor * res = ggml_mul_mat_ext(ctx0, w, cur_mm, get_weight_scale(w), get_input_scale(w));
++
++    // reduced draft LM head, not with a LoRA on the head: multiply by the copy of the listed rows, then scatter into -inf logits
++    ggml_tensor * rows = nullptr;
++    if (vocab_subset != nullptr && ggml_n_dims(cur_mm) <= 2 && cur_mm->ne[1] > 0 &&
++            std::none_of(loras->begin(), loras->end(), [w](const auto & lora) { return lora.first->get_weight(w) != nullptr; })) {
++        const auto it = vocab_subset->heads.find(w);
++        rows = it != vocab_subset->heads.end() ? it->second : nullptr;
++    }
++
++    ggml_tensor * res = ggml_mul_mat_ext(ctx0, rows ? rows : w, cur_mm, get_weight_scale(w), get_input_scale(w));
+ 
+     if (w->type == GGML_TYPE_NVFP4) {
+         ggml_prec_set_acc(res, GGML_PREC_BF16);
+@@ -1918,6 +1928,16 @@ ggml_tensor * llm_graph_context::build_lora_mm(
+ 
+     prec_policy.apply(res, w);
+ 
++    if (rows != nullptr) {
++        const int64_t n_vocab   = w->ne[1];
++        const int64_t n_ids     = rows->ne[1];
++        const int64_t n_outputs = res->ne[1];
++
++        ggml_tensor * logits = ggml_fill(ctx0, ggml_new_tensor_3d(ctx0, GGML_TYPE_F32, 1, n_vocab, n_outputs), -INFINITY);
++        logits = ggml_set_rows(ctx0, logits, ggml_reshape_3d(ctx0, res, 1, n_ids, n_outputs), ggml_reshape_3d(ctx0, vocab_subset->ids, n_ids, 1, 1));
++        return ggml_reshape_2d(ctx0, logits, n_vocab, n_outputs);
++    }
++
+     for (const auto & lora : *loras) {
+         llama_adapter_lora_weight * lw = lora.first->get_weight(w);
+         if (lw == nullptr) {
+diff --git a/src/llama-graph.h b/src/llama-graph.h
+index 4406399cc..f5f9b4894 100644
+--- a/src/llama-graph.h
++++ b/src/llama-graph.h
+@@ -874,6 +874,13 @@ using llm_graph_cb = std::function<void(const llama_ubatch & ubatch, ggml_tensor
+ 
+ class llm_graph_result;
+ 
++// reduced draft LM head, see llama_context_params::vocab_subset (tensors owned by llama_context)
++struct llama_vocab_subset {
++    std::map<const ggml_tensor *, ggml_tensor *> heads; // head -> copy of its listed rows, in the type of the head
++
++    ggml_tensor * ids = nullptr; // I32 listed and end-of-generation ids, sorted
++};
++
+ struct llm_graph_params {
+     const llama_model * model = nullptr;
+ 
+@@ -921,6 +928,8 @@ struct llm_graph_params {
+ 
+     llm_graph_result * res;
+ 
++    const llama_vocab_subset * vocab_subset = nullptr;
++
+     // return true if the "other" params would result in a graph with the same topology as with the current params
+     //   having the same topology allows us to reuse the graph in some cases
+     bool allow_reuse(const llm_graph_params & other) const {
+@@ -1183,6 +1192,8 @@ struct llm_graph_context {
+ 
+     llm_graph_result * res;
+ 
++    const llama_vocab_subset * vocab_subset;
++
+     ggml_context * ctx0 = nullptr;
+     ggml_cgraph  * gf   = nullptr;
+ 

@@ -162,6 +162,26 @@ parameters:
 			Expect(resp.Details.Format).To(Equal("gguf"))
 			Expect(resp.Capabilities).To(ContainElement("completion"))
 		})
+
+		It("prefers exact configured names with tags", func() {
+			writeConfig("chat", "name: chat\nparameters:\n  model: base.gguf\n")
+			writeConfig("tagged", "name: chat:q8\nparameters:\n  model: tagged.gguf\n")
+			writeConfig("latest", "name: chat:latest\nparameters:\n  model: latest.gguf\n")
+
+			Expect(callShow("chat:q8").Modelfile).To(Equal("FROM tagged.gguf"))
+			Expect(callShow("chat:latest").Modelfile).To(Equal("FROM latest.gguf"))
+		})
+
+		It("does not fall back to the untagged model for an unknown tag", func() {
+			writeConfig("chat", "name: chat\nparameters:\n  model: base.gguf\n")
+
+			req := httptest.NewRequest(http.MethodPost, "/api/show",
+				strings.NewReader(`{"model":"chat:missing"}`))
+			req.Header.Set("Content-Type", "application/json")
+			rec := httptest.NewRecorder()
+			Expect(ollama.ShowModelEndpoint(bcl)(e.NewContext(req, rec))).To(Succeed())
+			Expect(rec.Code).To(Equal(http.StatusNotFound))
+		})
 	})
 
 	Describe("ListModelsEndpoint", func() {
@@ -221,6 +241,17 @@ parameters:
 			}
 			Expect(tagged).ToNot(BeNil())
 			Expect(*tagged).To(Equal(int64(len("tagged-weights"))))
+		})
+
+		It("reports capabilities for the tagged configuration, not the untagged one", func() {
+			writeConfig("chat", "name: chat\nparameters:\n  model: base.gguf\n")
+			writeConfig("tagged", "name: chat:embed\nembeddings: true\nparameters:\n  model: tagged.gguf\n")
+
+			resp, _ := callTags()
+			Expect(resp.Models).To(ContainElement(And(
+				HaveField("Name", "chat:embed"),
+				HaveField("Capabilities", []string{"embedding"}),
+			)))
 		})
 
 		It("reports on-disk size from ModelFileName+ModelPath and omits size when unknown", func() {
@@ -324,6 +355,26 @@ parameters:
 			Expect(*resp.Models[0].Size).To(Equal(int64(len(weight))))
 			Expect(resp.Models[0].SizeVRAM).To(BeNil())
 			Expect(resp.Models[0].Details.QuantizationLevel).To(Equal("Q4_K_M"))
+		})
+
+		It("reports metadata for the exact loaded model name", func() {
+			cfgPath := filepath.Join(tmpDir, "chat.yaml")
+			Expect(os.WriteFile(cfgPath, []byte("name: chat:q8\nparameters:\n  model: chat-Q8_0.gguf\n"), 0o644)).To(Succeed())
+			Expect(bcl.ReadModelConfig(cfgPath)).To(Succeed())
+
+			store := model.NewInMemoryModelStore()
+			store.Set("chat:q8", model.NewModel("chat:q8", "addr", nil))
+			ml.SetModelStore(store)
+
+			req := httptest.NewRequest(http.MethodGet, "/api/ps", nil)
+			rec := httptest.NewRecorder()
+			Expect(ollama.ListRunningEndpoint(bcl, ml)(e.NewContext(req, rec))).To(Succeed())
+			Expect(rec.Code).To(Equal(http.StatusOK))
+
+			var resp schema.OllamaPsResponse
+			Expect(json.Unmarshal(rec.Body.Bytes(), &resp)).To(Succeed())
+			Expect(resp.Models).To(HaveLen(1))
+			Expect(resp.Models[0].Details.QuantizationLevel).To(Equal("Q8_0"))
 		})
 	})
 })

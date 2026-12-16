@@ -218,7 +218,7 @@
 
 /* Sidebar */
 .sidebar {
-  position: fixed;
+  position: fixed; /* also the anchor of the absolutely-positioned header */
   top: 0;
   left: 0;
   width: var(--sidebar-width);
@@ -243,9 +243,31 @@
 .sidebar-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: var(--spacing-sm) var(--spacing-md);
-  min-height: 72px;
+  justify-content: flex-end;
+  /* The collapse button ends where the rows end. */
+  padding: var(--sp-2) var(--spacing-sm) var(--sp-1);
+}
+
+/* The default sidebar's header holds only the collapse and close buttons.
+   It floats over the first nav row instead of taking a row of its own, so
+   no space above the nav is unused. The admin sidebar has a real header
+   row and keeps the layout above. */
+.sidebar-header:not(.admin-header):not(.mobile-header-slot) {
+  position: absolute;
+  top: var(--sp-1);
+  right: var(--spacing-sm);
+  z-index: 2;
+  padding: 0;
+}
+/* Collapsed: the rail (64px) is barely wider than the button (36px), so
+   right-anchoring puts the button beside the first icon. Centre it in the
+   rail, above the first icon, which the nav starts below (see
+   .sidebar.collapsed .sidebar-nav). */
+.sidebar.collapsed .sidebar-header:not(.admin-header) {
+  top: var(--sp-3);
+  right: 0;
+  left: 0;
+  justify-content: center;
 }
 
 
@@ -269,8 +291,18 @@
 
 .sidebar-nav {
   flex: 1;
-  padding: var(--spacing-xs) 0;
+  /* A small top inset: the first row is not flush with the top edge. The
+     floating buttons sit at the top inset (see .sidebar-header above) and
+     end where the first row ends. */
+  padding: var(--sp-2) 0 var(--spacing-xs);
   overflow-y: auto;
+}
+/* Collapsed: the rail centres the floating collapse button at the top (see
+   .sidebar-header above), so the first icon starts below it. The pinned
+   lists at the bottom are not at the top: they keep the plain inset. The
+   Administration sidebar has a real header row above its list. */
+.sidebar.collapsed .sidebar-nav:not(.sidebar-nav--pinned):not(.admin-nav) {
+  padding-top: calc(var(--control-h) + var(--sp-3));
 }
 
 /* A short nav pinned under the scrolling one (Administration). It keeps the
@@ -278,18 +310,14 @@
 .sidebar-nav--pinned {
   flex: none;
   overflow: visible;
+  padding: 0;
 }
-
-.sidebar-section {
-  padding: var(--spacing-xs) 0;
-}
+.sidebar-nav--bottom { padding-top: var(--sp-2); border-top: 1px solid var(--color-border-divider); }
 
 .sidebar-section-title {
-  padding: var(--spacing-md) var(--spacing-sm) var(--spacing-xs);
-  font-size: var(--text-xs);
-  font-weight: var(--font-weight-bold);
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
+  padding: var(--sp-3) var(--spacing-sm) var(--sp-1);
+  font-size: var(--fs-meta);
+  font-weight: var(--font-weight-semibold);
   color: var(--color-text-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -387,39 +415,32 @@
   transition: opacity 150ms ease;
 }
 
-/* Sidebar nav polish: inset, rounded "pill" items give the nav a lighter,
-   more intentional rhythm than full-bleed bars. Scoped to .sidebar-nav so the
-   shared .nav-item class keeps its own treatment. */
+/* Sidebar rows: 32px, 2px apart, inset from the edges. The gap is the margin
+   under each row, so it is the same whatever wraps the row. Scoped to
+   .sidebar-nav so the shared .nav-item class keeps its own treatment. */
 .sidebar-nav .nav-item {
-  margin: 2px var(--spacing-sm);
+  margin: 0 var(--spacing-sm) 2px;
+  line-height: 20px;
+  min-height: 32px;
   gap: var(--spacing-sm);
   /* 8px margin + 8px padding + half the 20px icon puts the icon centre 26px
      in. The footer controls use the same figure (see .sidebar-footer). */
-  padding-left: var(--spacing-sm);
-  padding-right: var(--spacing-sm);
+  padding: var(--sp-1) var(--spacing-sm);
   border-radius: var(--radius-md);
+  font-size: var(--fs-body);
 }
-/* The current row lifts onto a card with the rest shadow. That lift is the
-   whole indicator; the icon keeps the accent. */
+/* Without headings the rail still shows where a group ends. */
+.sidebar.collapsed .sidebar-section + .sidebar-section { margin-top: var(--sp-2); }
+@media (max-width: 1023px) {
+  .sidebar-nav .nav-item { min-height: 44px; }
+}
+/* The current row is marked by its fill alone. The link already carries
+   aria-current. */
 .sidebar-nav .nav-item.active {
-  background: var(--color-bg-secondary);
+  background: var(--dk-hover);
   color: var(--color-text-primary);
   font-weight: var(--font-weight-semibold);
-  box-shadow: var(--shadow-sm);
 }
-.sidebar-nav .nav-item.active .nav-icon { color: var(--dk-accent-text); }
-/* A dot on the current row, as the kit shows it. It is decoration: the row
-   already carries aria-current from the router link. */
-.sidebar-nav .nav-item.active::after {
-  content: '';
-  flex: none;
-  width: 6px;
-  height: 6px;
-  margin-left: var(--spacing-xs);
-  border-radius: var(--radius-full);
-  background: var(--dk-accent);
-}
-.sidebar.collapsed .sidebar-nav .nav-item.active::after { display: none; }
 /* Align tier labels with the inset item text (item margin + icon padding). */
 .sidebar-nav .sidebar-section-title {
   padding-left: calc(var(--spacing-sm) + var(--spacing-sm));
@@ -433,55 +454,59 @@
 }
 
 .sidebar-footer {
-  /* 6px inline padding plus the 40px control boxes puts each icon centre at
-     26px, on the nav icon column. */
-  padding: var(--spacing-sm) 6px;
+  /* One row: account and settings, language, theme. 8px here and 8px in the
+     account link put its icon on the nav icon column. */
+  padding: var(--spacing-sm);
   border-top: 1px solid var(--color-border-divider);
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--spacing-xs);
-  flex-wrap: wrap;
+  gap: 2px;
 }
 
 .sidebar-user {
   display: flex;
   align-items: center;
-  gap: var(--spacing-xs);
-  width: 100%;
-  padding: var(--spacing-xs) 0;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
   font-size: var(--text-sm);
   color: var(--color-text-secondary);
-  overflow: hidden;
 }
 
-.sidebar-user-avatar {
-  width: 28px;
-  height: 28px;
-  border-radius: var(--radius-full);
+.sidebar-footer > .language-switcher:first-child { margin-right: auto; }
+.sidebar-footer .language-switcher-trigger { min-height: 32px; padding: 0 var(--sp-2); gap: var(--sp-1); }
+.sidebar-footer .theme-toggle { min-width: 32px; min-height: 32px; padding: 0; }
+@media (max-width: 1023px) {
+  .sidebar-footer .sidebar-user-link,
+  .sidebar-footer .language-switcher-trigger,
+  .sidebar-footer .theme-toggle { min-height: 44px; }
+}
+
+.sidebar-user-avatar,
+.sidebar-user-avatar-icon {
+  /* The box and the glyph size of a nav icon. */
+  width: 20px;
+  height: 20px;
   flex-shrink: 0;
 }
+
+.sidebar-user-avatar { border-radius: var(--radius-full); }
 
 .sidebar-user-avatar-icon {
-  /* Exactly the 28px box the old glyph filled, so the avatar centre stays on
-     the nav icon column. */
-  width: 28px;
-  height: 28px;
-  font-size: 1.75rem;
+  font-size: 1rem;
   color: var(--color-text-muted);
-  flex-shrink: 0;
 }
 
 .sidebar-user-link {
   display: flex;
   align-items: center;
-  gap: var(--spacing-xs);
+  gap: var(--spacing-sm);
   flex: 1;
   min-width: 0;
-  min-height: var(--control-h);
+  min-height: 32px;
   background: none;
   border: none;
-  padding: 0 6px;
+  padding: 0 var(--spacing-sm);
   margin: 0;
   border-radius: var(--radius-md);
   color: inherit;
@@ -569,17 +594,6 @@
   width: var(--sidebar-width-collapsed);
 }
 
-.sidebar.collapsed .sidebar-logo-link {
-  display: none;
-}
-
-.sidebar.collapsed .sidebar-logo-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-}
-
 .sidebar.collapsed .sidebar-header {
   justify-content: center;
 }
@@ -596,7 +610,7 @@
 
 .sidebar.collapsed .nav-item {
   justify-content: center;
-  padding: 8px 0;
+  padding: var(--sp-1) 0;
   border-left-width: 2px;
   /* A 40px square tile centred in the rail. */
   margin-inline: calc((var(--sidebar-width-collapsed) - var(--control-h)) / 2);
@@ -615,7 +629,7 @@
 .sidebar.collapsed .sidebar-footer {
   justify-content: center;
   flex-direction: column;
-  gap: var(--spacing-xs);
+  gap: 2px;
   /* The controls stack, but the row's inline padding still left them wider
      than the collapsed rail, so their edges were clipped. */
   padding-inline: 2px;
@@ -688,14 +702,11 @@
   display: none;
 }
 .language-switcher-menu {
-  position: absolute;
-  bottom: calc(100% + 8px);
-  left: 0;
-  min-width: 220px;
-  /* The menu opens upwards from the sidebar footer, inside a scrollable
-     sidebar. Cap its height to the viewport so it stays within the sidebar
-     box instead of being clipped at the top on short windows. */
-  max-height: calc(100dvh - 64px);
+  /* Drawn on the page (a portal), above the sidebar and its drawer, and
+     placed by the switcher from the button (LanguageSwitcher.jsx). */
+  position: fixed;
+  /* Cap the height to the viewport so a short window scrolls the list. */
+  max-height: calc(100dvh - 16px);
   overflow-y: auto;
   overscroll-behavior: contain;
   background: var(--color-surface-float);
@@ -708,11 +719,6 @@
   z-index: 1000;
   transform-origin: bottom left;
   animation: dk-pop-in var(--dk-dur-2) var(--dk-ease-spring) both;
-}
-.sidebar.collapsed .language-switcher-menu {
-  left: calc(100% + 8px);
-  bottom: 0;
-  transform-origin: bottom left;
 }
 .language-switcher-menu li {
   margin: 0;
@@ -850,13 +856,9 @@
   outline-offset: 2px;
 }
 
-/* The .page frame is in the UI kit (packages/ui-kit/css/kit.css). The width
-   archetypes below are the app's own: add .page--narrow for forms /
-   single-record edit views, .page--wide for full-bleed (chat shells, log
-   streams). */
-.page--narrow { --page-max: var(--page-max-narrow); }
-.page--medium { --page-max: var(--page-max-medium); }
-.page--wide   { --page-max: var(--page-max-wide); }
+/* The .page frame and its four width archetypes (narrow, medium, default,
+   wide) are in the UI kit (packages/ui-kit/css/kit.css); the tokens are in
+   theme.css. A page root never sets its own width or padding. */
 
 /* .page-header and .page-title: moved to packages/ui-kit/css/kit.css. */
 
@@ -3095,7 +3097,6 @@ button.collapsible-header:focus-visible {
 
   /* Layouts that need to collapse to single-column on any narrow viewport */
   .chat-sidebar { display: none; }
-  .page { padding: var(--spacing-md); }
 
   /* The desktop collapse chevron is desktop-only — tablets auto-rail,
      mobile uses the hamburger. */
@@ -3123,14 +3124,8 @@ button.collapsible-header:focus-visible {
   .sidebar:not(.open) .nav-external,
   .sidebar:not(.open) .sidebar-section-title,
   .sidebar:not(.open) .sidebar-section-chevron { display: none; }
-  .sidebar:not(.open) .sidebar-logo-link { display: none; }
-  .sidebar:not(.open) .sidebar-logo-icon {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 100%;
-  }
-  .sidebar:not(.open) .sidebar-header { justify-content: center; }
+  /* The rail has no collapse button, so its header holds nothing. */
+  .sidebar:not(.open) .sidebar-header { padding-block: var(--sp-1); }
   .sidebar:not(.open) .nav-item {
     justify-content: center;
     padding: 8px 0;
@@ -3140,11 +3135,11 @@ button.collapsible-header:focus-visible {
   .sidebar:not(.open) .nav-icon { width: auto; font-size: 1rem; }
   /* The pinned apps under Apps have no room in the rail. */
   .sidebar:not(.open) .nav-item--sub { display: none; }
-  .sidebar:not(.open) .sidebar-nav .nav-item.active::after { display: none; }
+  .sidebar:not(.open) .sidebar-section + .sidebar-section { margin-top: var(--sp-2); }
   .sidebar:not(.open) .sidebar-footer {
     justify-content: center;
     flex-direction: column;
-    gap: var(--spacing-xs);
+    gap: 2px;
     padding-inline: 2px;
   }
   .sidebar:not(.open) .theme-toggle { padding: 0; }
@@ -3213,9 +3208,6 @@ button.collapsible-header:focus-visible {
   .sidebar.collapsed .nav-label,
   .sidebar.collapsed .nav-external,
   .sidebar.collapsed .sidebar-section-title { display: unset; }
-  .sidebar.collapsed .sidebar-logo-link { display: block; }
-  .sidebar.collapsed .sidebar-logo-icon { display: none; }
-  .sidebar.collapsed .sidebar-nav .nav-item.active::after { display: block; }
   .sidebar.collapsed .nav-item {
     justify-content: flex-start;
     padding: 10px var(--spacing-md);
@@ -3226,7 +3218,7 @@ button.collapsible-header:focus-visible {
     width: 18px;
     font-size: 0.85rem;
   }
-  .sidebar.collapsed .sidebar-header { justify-content: space-between; }
+  .sidebar.collapsed .sidebar-header { justify-content: flex-end; }
 
   .sidebar-overlay {
     display: block;
@@ -3433,7 +3425,7 @@ button.collapsible-header:focus-visible {
   background: var(--dk-card);
   color: var(--dk-text);
   font-weight: 550;
-  box-shadow: inset 0 0 0 1px var(--dk-control-edge);
+  box-shadow: inset 0 0 0 1px var(--dk-edge);
 }
 .home-secondary:hover:not(:disabled) { background: var(--dk-hover); }
 .home-primary:active:not(:disabled),
@@ -3456,7 +3448,7 @@ button.collapsible-header:focus-visible {
 .home-link:hover { color: var(--dk-text); }
 
 
-/* Under the command bar: notices, the memory strip, the assistant line */
+/* Under the command bar: notices, the machine widget, the assistant line */
 /* Memory strip */
 .home-strip {
   position: relative;
@@ -3467,29 +3459,19 @@ button.collapsible-header:focus-visible {
 .home-strip__head {
   display: flex;
   align-items: center;
-  gap: 14px;
+  flex-wrap: wrap;
+  gap: var(--sp-2) 14px;
   width: 100%;
   min-height: 46px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: var(--dk-radius-2);
-  background: none;
+  padding: 10px 14px;
   color: var(--color-text-secondary);
-  font: inherit;
   font-size: 14px;
-  text-align: left;
-  cursor: pointer;
-  transition: background var(--dk-dur-1) var(--dk-ease-out);
 }
-button.home-strip__head:hover:not(:disabled) { background: var(--dk-hover); }
-.home-strip__head--static { padding-top: 12px; padding-bottom: 12px; cursor: default; color: var(--dk-muted); }
-.home-strip__head.home-strip__head--static > span:not([class]) { white-space: normal; }
-.home-strip__head:disabled { cursor: default; }
+.home-strip__head > .home-fig { margin-left: auto; }
+
 .home-strip__head b { color: var(--dk-text); font-weight: 650; }
-.home-strip__head > span:not([class]) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.home-strip__head > .home-bar { flex: 1; min-width: 70px; max-width: 340px; }
-.home-strip__caret { margin-left: auto; flex: none; color: var(--dk-muted); transition: transform var(--dk-dur-2) var(--dk-ease-out); }
-.home-strip[data-open] .home-strip__caret { transform: rotate(180deg); }
+.home-strip__head > span:not([class]) { min-width: 0; }
+.home-strip__head > .home-bar { order: 2; flex: 1 1 100%; }
 .home-strip[data-mode="error"] .home-strip__head > .lai-icon:first-child { color: var(--dk-error-text); }
 .home-strip--skeleton { padding: 16px 14px; }
 .home-strip--skeleton .skeleton { height: 12px; margin: 0; background: var(--dk-hover); animation: pulse 1.4s ease-in-out infinite; }
@@ -3500,7 +3482,7 @@ button.home-strip__head:hover:not(:disabled) { background: var(--dk-hover); }
   padding: 1.5px;
   border-radius: 5px;
   background: var(--dk-inset);
-  box-shadow: inset 0 0 0 1px var(--dk-control-edge);
+  box-shadow: inset 0 0 0 1px var(--dk-edge);
   overflow: hidden;
 }
 .home-bar--thin { height: 8px; padding: 1px; border-radius: var(--r-xs); }
@@ -3528,61 +3510,94 @@ button.home-strip__head:hover:not(:disabled) { background: var(--dk-hover); }
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.home-mini { display: flex; align-items: center; gap: 14px; margin-left: auto; margin-right: 10px; }
-.home-mini > span { display: flex; align-items: center; gap: 6px; color: var(--dk-muted); font-family: var(--font-mono); font-size: 11px; font-weight: 500; }
-.home-mini .home-bar { width: 76px; flex: none; }
-.home-mini__name { max-width: 80px; overflow: hidden; text-overflow: ellipsis; }
 .home-strip__body {
-  padding: 10px 14px 14px;
+  /* 6px here plus 8px in each row puts the dots under the dot of the head and
+     the row ends under its caret. */
+  --home-end: 32px;
+  --home-row: 44px;
+  padding: 6px 6px 10px;
   border-top: 1px solid var(--dk-edge);
-  animation: homeRise var(--dk-dur-2) var(--dk-ease-out) both;
 }
+.home-section { margin-bottom: 6px; border-bottom: 1px solid var(--dk-edge); }
+.home-section__title { margin: 0; padding: 6px 8px 4px; color: var(--dk-muted); font-size: var(--fs-meta); font-weight: 600; }
+
 .home-loaded { list-style: none; margin: 0; padding: 0; }
-.home-loaded__row {
+.home-loaded__row,
+.home-nodes__row { border-radius: var(--dk-radius-1); transition: background var(--dk-dur-1) var(--dk-ease-out); }
+.home-loaded__row { display: grid; grid-template-columns: minmax(0, 1fr) var(--home-end); align-items: center; }
+.home-loaded__row:has(.home-loaded__link:hover),
+.home-loaded__row:has(.action-menu__trigger.is-open),
+.home-nodes__row:hover { background: var(--dk-hover); }
+.home-loaded__row:has(.home-loaded__link:active),
+.home-nodes__row:active { background: var(--dk-inset); }
+.home-loaded__link,
+.home-nodes__row { color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+.home-loaded__link {
   display: grid;
-  grid-template-columns: 12px minmax(0, 1fr) 28px;
+  grid-template-columns: 20px minmax(0, 1fr);
   align-items: center;
-  gap: 10px;
-  min-height: 40px;
-  margin: 0 -8px;
-  padding: 0 4px 0 8px;
+  column-gap: 10px;
+  align-self: stretch;
+  min-height: var(--home-row);
+  padding-block: 4px;
   border-radius: var(--dk-radius-1);
-  transition: background var(--dk-dur-1) var(--dk-ease-out);
 }
-.home-loaded__row:hover,
-.home-loaded__row:focus-within { background: var(--dk-hover); }
+.home-loaded__link > .home-dot,
+.home-nodes__row > .home-dot { margin-left: 8px; }
+.home-loaded__link:focus-visible,
+.home-nodes__row:focus-visible,
+.home-strip__more:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: -2px; }
 .home-loaded__name { min-width: 0; }
 .home-loaded__name code { display: block; padding: 0; background: none; font-family: var(--font-mono); font-size: var(--fs-small); font-weight: 600; color: var(--dk-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .home-loaded__name small { display: block; font-family: var(--font-mono); font-size: 11px; line-height: 1.3; color: var(--dk-muted); }
-.home-loaded__stop {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border: 0;
+.home-loaded__menu { display: grid; place-items: center; }
+/* The only way to a model's actions, so it does not wait for a hover. */
+.home-loaded__menu .action-menu__trigger { width: var(--home-end); height: var(--home-end); opacity: 1; }
+.home-loaded__empty { margin: 0; padding: 8px 8px 4px; color: var(--dk-muted); font-size: 14px; }
+
+/* One grid for the whole list, so bars and figures line up across nodes. */
+.home-nodes { display: grid; grid-template-columns: 20px fit-content(40%) minmax(48px, 1fr) auto var(--home-end); column-gap: 10px; list-style: none; margin: 0; padding: 0; }
+.home-nodes li,
+.home-nodes__row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
+.home-nodes__row { align-items: center; min-height: var(--home-row); }
+.home-nodes__row > .home-dot { grid-column: 1; grid-row: 1; }
+.home-nodes__name { grid-column: 2; grid-row: 1; min-width: 0; font-family: var(--font-mono); font-size: var(--fs-small); font-weight: 600; color: var(--dk-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-nodes__row[data-down] .home-nodes__name { color: var(--dk-muted); }
+.home-nodes__row > .home-bar,
+.home-nodes__state { grid-column: 3; grid-row: 1; }
+.home-nodes__state { color: var(--dk-muted); font-size: var(--fs-meta); line-height: 1; }
+.home-nodes__fig { grid-column: 4; grid-row: 1; justify-self: end; }
+.home-nodes__go { grid-column: 5; grid-row: 1; justify-self: center; color: var(--dk-muted); transition: transform var(--dk-dur-1) var(--dk-ease-out), color var(--dk-dur-1) var(--dk-ease-out); }
+.home-nodes__row:hover .home-nodes__go,
+.home-nodes__row:focus-visible .home-nodes__go { color: var(--dk-text); transform: translateX(2px); }
+.home-strip__more {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  margin: 2px 0 6px 22px;
+  padding: 0 8px;
   border-radius: var(--dk-radius-1);
-  background: none;
-  color: var(--dk-muted);
-  opacity: 0;
-  cursor: pointer;
-  transition: opacity var(--dk-dur-1) var(--dk-ease-out), background var(--dk-dur-1) var(--dk-ease-out), color var(--dk-dur-1) var(--dk-ease-out);
+  color: var(--color-text-secondary);
+  font-size: var(--fs-small);
+  font-weight: 550;
+  text-decoration: none;
+  transition: background var(--dk-dur-1) var(--dk-ease-out);
 }
-.home-loaded__row:hover .home-loaded__stop,
-.home-loaded__row:focus-within .home-loaded__stop,
-.home-loaded__stop:focus-visible { opacity: 1; }
-.home-loaded__stop:hover { background: var(--dk-error-wash); color: var(--dk-error-text); }
-@media (hover: none) { .home-loaded__stop { opacity: 1; } }
-.home-loaded__empty { margin: 0; padding: 4px 0; color: var(--dk-muted); font-size: 14px; }
-.home-nodes { list-style: none; margin: 0 0 10px; padding: 0 0 10px; border-bottom: 1px solid var(--dk-edge); }
-.home-nodes li { display: grid; grid-template-columns: 12px minmax(0, 8rem) minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 36px; }
-.home-nodes__name { font-family: var(--font-mono); font-size: var(--fs-small); font-weight: 600; color: var(--dk-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-strip__more:hover { background: var(--dk-hover); }
+.home-strip__more:active { background: var(--dk-inset); }
+@media (pointer: coarse) {
+  .home-strip__body { --home-end: 44px; --home-row: 48px; }
+  .home-strip__more { min-height: 44px; }
+}
 .home-ram {
   display: grid;
   grid-template-columns: auto 1fr auto;
   align-items: center;
   gap: 12px;
-  margin-top: 10px;
-  padding-top: 12px;
+  margin-top: 6px;
+  /* The figure ends where the figures of the rows end. */
+  padding: 12px calc(var(--home-end) + 10px) 0 8px;
   border-top: 1px solid var(--dk-edge);
   color: var(--color-text-secondary);
   font-family: var(--font-mono);
@@ -3592,7 +3607,7 @@ button.home-strip__head:hover:not(:disabled) { background: var(--dk-hover); }
 .home-strip__foot { display: flex; justify-content: flex-end; margin-top: 8px; }
 
 /* Jump back in */
-.home-resume { margin-top: 36px; }
+.home-resume { margin-top: var(--sp-8); }
 .home-resume__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-bottom: 4px; }
 .home-resume__head h2 { margin: 0; font-size: var(--fs-body); font-weight: 650; letter-spacing: 0; }
 .home-resume__keys { display: inline-flex; align-items: center; gap: 4px; color: var(--dk-muted); font-size: var(--fs-meta); }
@@ -3750,8 +3765,11 @@ button.home-strip__head:hover:not(:disabled) { background: var(--dk-hover); }
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  margin-top: 32px;
+  justify-content: center;
+  gap: var(--sp-1);
+  margin-top: var(--sp-8);
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--dk-edge);
   color: var(--dk-muted);
   font-size: var(--fs-small);
 }
@@ -3857,6 +3875,8 @@ button.home-strip__head:hover:not(:disabled) { background: var(--dk-hover); }
 
 /* One endpoint, every API: a collapsed row */
 .home-connect { margin-top: 32px; border-top: 1px solid var(--dk-edge); }
+.home-connect--embedded { margin-top: var(--sp-3); }
+.home-connect__title { margin: 0; padding-top: var(--sp-4); font-size: var(--fs-body); font-weight: 650; }
 .home-connect__head {
   display: flex;
   align-items: center;
@@ -3906,18 +3926,10 @@ button.home-strip__head:hover:not(:disabled) { background: var(--dk-hover); }
   .home-resume__keys,
   .home-connect__compat,
   .home-connect__base { display: none; }
-  .home-strip__head > .home-bar,
-  .home-mini { display: none; }
-  /* The sentence ("2 models loaded") is the point of the strip, so it gets the
-     first line to itself and may wrap; the memory figure and device wrap onto
-     a second line instead of squeezing it into an ellipsis. */
-  .home-strip__head { gap: 4px 10px; flex-wrap: wrap; padding-block: 10px; }
-  .home-strip__head > span:not([class]) { flex: 1 1 calc(100% - 56px); overflow: visible; white-space: normal; text-overflow: clip; }
-  .home-strip__head > .home-strip__caret { order: 1; margin-left: 0; }
-  .home-strip__head > .home-fig,
-  .home-strip__head > .home-device { order: 2; }
-  .home-strip__head > .home-fig { margin-left: 18px; }
-  .home-strip__head > .home-device { max-width: 100%; flex: 0 1 auto; min-width: 0; }
+  /* The sentence ("2 models loaded") gets the first line to itself; the
+     memory figure and the device follow under it. */
+  .home-strip__head > span:not([class]) { flex: 1 1 calc(100% - 32px); }
+  .home-strip__head > .home-fig { margin-left: 22px; }
   .home-row__open { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 10px 12px; }
   .home-row__time { display: none; }
   .home-row__model { grid-column: 1; grid-row: 2; justify-self: start; margin-top: 4px; max-width: 100%; }
@@ -3926,11 +3938,20 @@ button.home-strip__head:hover:not(:disabled) { background: var(--dk-hover); }
   .home-row:hover .home-row__count,
   .home-row:focus-within .home-row__count { display: inline; }
   .home-row__delete { opacity: 1; pointer-events: auto; top: 22px; margin-top: -16px; right: 6px; }
-  .home-nodes li { grid-template-columns: 12px minmax(0, 1fr) auto; }
-  .home-nodes .home-bar { display: none; }
+  /* The bar takes a line of its own under the name and the figure. */
+  .home-nodes { grid-template-columns: 20px minmax(0, 1fr) auto var(--home-end); }
+  .home-nodes__row { padding-block: 6px; row-gap: 4px; }
+  .home-nodes__row > .home-bar,
+  .home-nodes__state { grid-column: 2 / 4; grid-row: 2; }
+  .home-nodes__fig { grid-column: 3; }
+  .home-nodes__go { grid-column: 4; grid-row: 1 / -1; }
+  .home-strip__body .home-ram { padding-right: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .dk-cmdlist.home-slash, .home-strip__body, .home-connect__body { animation: none; }
+  .dk-cmdlist.home-slash, .home-connect__body { animation: none; }
+  .home-nodes__go { transition: none; }
+  .home-nodes__row:hover .home-nodes__go,
+  .home-nodes__row:focus-visible .home-nodes__go { transform: none; }
   .home-row__open, .home-row--leaving .home-row__open { transition: background var(--dk-dur-1) var(--dk-ease-out); }
   .home-row--leaving .home-row__open { transform: none; }
   .home-send-btn:active:not(:disabled),
@@ -3975,34 +3996,6 @@ button.home-strip__head:hover:not(:disabled) { background: var(--dk-hover); }
 
 /* ──────────────────── Biometrics (face + voice recognition) ──────────────────── */
 
-.biometrics-page {
-  padding: var(--spacing-xl);
-  max-width: var(--page-max-wide);
-  margin: 0 auto;
-  width: 100%;
-  animation: dk-veil-in var(--duration-normal) var(--ease-default);
-}
-
-.biometrics-page__header {
-  display: grid;
-  grid-template-columns: 1fr minmax(240px, 320px);
-  gap: var(--spacing-lg);
-  align-items: end;
-  margin-bottom: var(--spacing-lg);
-  padding-bottom: var(--spacing-md);
-  border-bottom: 1px solid var(--color-border-divider);
-}
-
-.biometrics-page__header .page-title .lai-icon {
-  color: var(--color-accent);
-}
-
-.biometrics-page__model {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-xs);
-}
-
 .biometrics-page__body {
   display: flex;
   flex-direction: column;
@@ -4010,12 +4003,6 @@ button.home-strip__head:hover:not(:disabled) { background: var(--dk-hover); }
   min-width: 0;
 }
 
-@media (max-width: 720px) {
-  .biometrics-page__header {
-    grid-template-columns: 1fr;
-    align-items: stretch;
-  }
-}
 
 /* Two-column workflow layout */
 .biometrics-twocol {
@@ -7556,15 +7543,6 @@ button.lane:hover {
   font-family: var(--font-mono);
   font-size: var(--fs-meta);
   font-variant-numeric: tabular-nums;
-}
-
-/* Standard padding for pages that are not inside a hub layout, which
-   supplies its own. Without this a top-level page sits flush against the
-   sidebar and its first character is clipped. */
-.page-pad {
-  padding: var(--spacing-xl);
-  max-width: var(--page-max-medium);
-  width: 100%;
 }
 
 .lanes--usecase .lane { grid-template-columns: minmax(0, 10rem) minmax(0, 1fr) auto; }

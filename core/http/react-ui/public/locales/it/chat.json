@@ -7,7 +7,7 @@
     "thinking": "Sto pensando..."
   },
   "header": {
-    "manageModeTooltip": "Questa chat può installare modelli, modificare configurazioni e gestire i backend parlando con LocalAI.",
+    "manageModeTooltip": "Questa chat può installare modelli, modificare configurazioni e gestire i backend parlando con {{appName}}.",
     "modelInfo": "Info modello",
     "chatSettings": "Impostazioni chat",
     "modelInfoTitle": "Info modello: {{model}}",
@@ -29,7 +29,7 @@
     "title": "Impostazioni chat",
     "manageMode": "Modalità gestione",
     "serverKept": "Il server conserva questa chat. Modello e agente si scelgono all'inizio.",
-    "manageModeOn": "Questa chat ha gli strumenti di gestione di LocalAI. Usa /assistant per avviarne un'altra.",
+    "manageModeOn": "Questa chat ha gli strumenti di gestione di {{appName}}. Usa /assistant per avviarne un'altra.",
     "agent": "Agente",
     "agentHelp": "Questa chat usa l'agente {{name}}: le sue istruzioni e solo gli strumenti che concede.",
     "editAgent": "Modifica agente",
@@ -47,7 +47,7 @@
     }
   },
   "empty": {
-    "manageTitle": "Gestisci LocalAI chattando",
+    "manageTitle": "Gestisci {{appName}} chattando",
     "manageText": "Chiedi di installare modelli, cambiare backend, modificare configurazioni o controllare lo stato. L'assistente riassumerà le azioni e attenderà la tua conferma prima di apportare qualsiasi modifica.",
     "startTitle": "Inizia una conversazione",
     "readyText": "Pronto a chattare con {{model}}",
@@ -76,7 +76,8 @@
     "copy": "Copia",
     "regenerate": "Rigenera",
     "jumpToLatest": "Torna in fondo",
-    "reuse": "Modifica e invia di nuovo"
+    "reuse": "Modifica e invia di nuovo",
+    "editResend": "Invia di nuovo"
   },
   "streaming": {
     "transferring": "Trasferimento del modello...",
@@ -117,6 +118,7 @@
       "connector": "Da un connettore",
       "job": "Avviato da un job",
       "page": "Avviato da una pagina",
+      "addon": "Avviata da un componente aggiuntivo",
       "other": "Avviato da qualcos’altro"
     },
     "originBadge": {
@@ -124,6 +126,7 @@
       "connector": "Connettore",
       "job": "Job",
       "page": "Pagina",
+      "addon": "Componente aggiuntivo",
       "other": "Automatico"
     },
     "keys": {
@@ -155,7 +158,8 @@
         "trigger": "Trigger",
         "connector": "App di messaggistica",
         "job": "Job",
-        "page": "Pagine"
+        "page": "Pagine",
+        "addon": "Componenti aggiuntivi"
       },
       "when": "Quando",
       "anyTime": "In qualsiasi momento",
@@ -240,7 +244,7 @@
     "fixed": "L'agente di questa chat"
   },
   "assistant": {
-    "chatTitle": "Assistente LocalAI"
+    "chatTitle": "Assistente {{appName}}"
   },
   "slash": {
     "delete": {
@@ -248,7 +252,7 @@
       "desc": "Elimina questa conversazione"
     },
     "assistant": {
-      "desc": "Avvia una chat che può gestire LocalAI"
+      "desc": "Avvia una chat che può gestire {{appName}}"
     },
     "settings": {
       "desc": "Modalità focus, agente e info sul modello"
@@ -381,6 +385,7 @@
       "write": "Salvato",
       "create": "Creato",
       "change": "Modificato",
+      "proposed": "Proposto",
       "move": "Spostato",
       "delete": "Eliminato",
       "search": "Cercato",
@@ -523,6 +528,7 @@
         "connector": "Connettori",
         "job": "Job",
         "page": "Pagine",
+        "addon": "Componenti aggiuntivi",
         "other": "Altro"
       },
       "badge": {
@@ -530,6 +536,7 @@
         "connector": "Connettore",
         "job": "Job",
         "page": "Pagina",
+        "addon": "Componente aggiuntivo",
         "other": "Automatico"
       },
       "chats": "Chat: {{count}}",
@@ -543,8 +550,8 @@
     }
   },
   "foot": {
-    "servingNode": "Nodo: {{node}}",
-    "lastServed": "Ultima risposta da: {{node}}",
+    "servingNode": "Nodo: <node>{{node}}</node>",
+    "lastServed": "Ultima risposta da: <node>{{node}}</node>",
     "state": {
       "generating": "Generazione in corso",
       "ready": "Pronto",
@@ -583,10 +590,7 @@
     "details": {
       "title": "Contesto e velocità",
       "context": "Contesto",
-      "contextOf": "{{used}} di {{limit}} token ({{pct}}%)",
       "contextUsed": "{{used}} token",
-      "contextLeft": "{{left}} token liberi",
-      "contextHelp": "Il contesto è ciò che il modello legge a ogni richiesta: le istruzioni, questa chat finora e i risultati degli strumenti.",
       "nearFull": "Questa chat è vicina al limite. Il server compatta la parte più vecchia perché il modello possa continuare. La trascrizione conserva ogni messaggio.",
       "limitUnknown": "Il server non ha indicato quanto è grande la finestra di contesto.",
       "lastRequest": "Ultima richiesta",
@@ -600,7 +604,15 @@
       "speed": "Velocità",
       "speedLive": "Velocità stimata durante lo streaming",
       "average": "Media delle ultime {{count}} richieste",
-      "note": "Questi valori vengono dalle richieste viste da questa pagina. Il server non li conserva, quindi un ricaricamento li cancella."
+      "note": "Questi valori vengono dalle richieste viste da questa pagina. Il server non li conserva, quindi un ricaricamento li cancella.",
+      "pct": "{{pct}}%",
+      "pctOf": "del contesto in uso",
+      "usedNoLimit": "token nel contesto",
+      "contextOfTokens": "{{used}} di {{limit}} token",
+      "leftShort": "{{left}} liberi",
+      "contextWhat": "Ciò che il modello legge a ogni richiesta: istruzioni, questa chat e risultati degli strumenti.",
+      "privacy": "Privacy: {{label}}",
+      "resets": "La velocità si azzera al ricaricamento"
     },
     "paused": {
       "after": "dopo {{count}} passaggi",
@@ -633,7 +645,12 @@
       "created": "Creato",
       "changed": "Modificato",
       "label": "{{verb}} {{name}}, apri anteprima",
-      "row": "File di questa risposta"
+      "row": "File di questa risposta",
+      "more": "+{{count}} altri",
+      "fewer": "Mostra meno",
+      "filter": "Filtra i file",
+      "none": "Nessun file corrisponde.",
+      "showMore": "Mostra altri file"
     }
   },
   "meter": {
@@ -770,6 +787,7 @@
       "connector": "un connettore",
       "job": "un job",
       "page": "una pagina",
+      "addon": "un componente aggiuntivo",
       "other": "qualcos’altro"
     }
   },
@@ -814,6 +832,7 @@
       "hold_cancelled": "Annullata nella chat",
       "hold_expired": "Non confermata in tempo",
       "hold_failed": "Non è stato possibile eseguirla",
+      "handover": "Lavoro affidato terminato",
       "other": "Nota",
       "why": "Perché"
     }
@@ -837,17 +856,10 @@
     "toolsOff_one": "{{count}} spento",
     "toolsOff_many": "{{count}} spenti",
     "toolsOff_other": "{{count}} spenti",
-    "effort": "Impegno {{level}}",
     "saveAs": "Salva il profilo attuale come…",
     "manage": "Gestisci i profili",
     "agentReason": "Un agente salvato decide il modello e gli strumenti di questa chat.",
     "modelMissing": "Il modello “{{model}}” di questo profilo non è installato. Resta il modello attuale.",
-    "line": {
-      "noTools": "Nessuno strumento",
-      "toolCount_one": "{{count}} strumento",
-      "toolCount_many": "{{count}} di strumenti",
-      "toolCount_other": "{{count}} strumenti"
-    },
     "update": "Aggiorna “{{name}}”",
     "saveNew": "Salva come nuovo…",
     "reset": "Reimposta",
@@ -871,7 +883,9 @@
     "remove": "Elimina",
     "removeConfirm": "Eliminare “{{name}}”?",
     "removeYes": "Elimina",
-    "noModel": "Nessun modello"
+    "noModel": "Nessun modello",
+    "more": "Altre configurazioni",
+    "modelMissingShort": "Modello non installato"
   },
   "live": {
     "button": "Live",
@@ -920,7 +934,7 @@
     },
     "setup": {
       "title": "Configura Live",
-      "description": "Live ha bisogno di un modello che trasformi la tua voce in testo e di uno che parli. Entrambi girano su questa istanza di LocalAI.",
+      "description": "Live ha bisogno di un modello che trasformi la tua voce in testo e di uno che parli. Entrambi girano su questa istanza di {{appName}}.",
       "part": {
         "stt": "Voce in testo",
         "tts": "Voce"
@@ -964,9 +978,125 @@
     "message_other": "Eliminare le {{count}} chat mostrate in {{project}}? Non si può annullare.",
     "confirm": "Elimina le mostrate"
   },
+  "load": {
+    "phase": {
+      "pending": "Scelta del nodo",
+      "pendingOn": "Preparazione su {{node}}",
+      "installing": "Avvio del backend",
+      "installingOn": "Avvio del backend su {{node}}",
+      "staging": "Copia dei file del modello",
+      "stagingOn": "Copia dei file del modello su {{node}}",
+      "loading": "Caricamento del modello",
+      "loadingOn": "Caricamento del modello su {{node}}",
+      "weightsRead": "I pesi sono stati letti. Il backend si sta ancora avviando.",
+      "budget": "Questo passaggio si ferma se non avanza per {{time}}."
+    }
+  },
   "plugins": {
     "toolsGroup": "Plugin",
     "toolsDescribe": "I suoi connettori in questa chat: {{names}}.",
     "connectorFrom": "Dal plugin {{name}}."
+  },
+  "privacy": {
+    "name": "Privacy: {{label}}",
+    "updated": "Si aggiorna quando cambiano il modello o gli strumenti.",
+    "howItWorks": "Come funziona",
+    "via": "{{model}} ({{via}})",
+    "viaKind": {
+      "alias": "destinazione dell'alias",
+      "vision_alias": "modello per le immagini",
+      "failover": "destinazione di failover",
+      "router": "scelta del router",
+      "router_fallback": "riserva del router",
+      "router_classifier": "classificatore del router",
+      "pipeline": "fase della pipeline"
+    },
+    "level": {
+      "local": {
+        "label": "Solo locale",
+        "summary": "Tutto ciò che è in questa chat resta su questo server {{appName}}."
+      },
+      "tools": {
+        "label": "Strumenti verso l'esterno",
+        "summary": "Il modello gira qui, ma alcuni strumenti inviano dati ad altri servizi."
+      },
+      "remote": {
+        "label": "Esce da questo server",
+        "summary": "I messaggi vanno a un servizio fuori da questo server. Considerali condivisi."
+      },
+      "unknown": {
+        "label": "Non noto",
+        "summary": "Il server non ha detto dove vanno i dati di questa chat. Considera i messaggi condivisi."
+      }
+    },
+    "action": {
+      "changeModel": "Cambia modello",
+      "turnOff": "Disattiva",
+      "manage": "Gestisci",
+      "settings": "Impostazioni"
+    },
+    "reason": {
+      "noModel": "Nessun modello scelto",
+      "autoBackend": "backend scelto al caricamento",
+      "modelLocal": "Il modello gira su questo server",
+      "chainLocal": "{{count}} modelli nella sua catena, tutti su questo server",
+      "modelProxy": "Il modello passa da un proxy",
+      "modelProxyVia": "Un modello a cui può passare la richiesta usa un proxy",
+      "proxyTo": "{{model}} · {{backend}} verso {{host}}",
+      "modelExternal": "Il modello gira su un backend esterno",
+      "externalDetail": "{{model}} · {{backend}} a un indirizzo di rete",
+      "modelUnknown": "Non si sa dove gira il modello",
+      "unknownDetail": "{{model}} non ha una configurazione su questo server",
+      "modelTooDeep": "La catena di modelli è troppo lunga da controllare",
+      "tooDeepDetail": "Il controllo si ferma a {{model}}",
+      "modelTools": "Il modello ha strumenti propri",
+      "modelToolsDetail": "{{model}} ha nella configurazione strumenti che possono raggiungere altri servizi",
+      "web": "Ricerca web",
+      "webDetail": "Le ricerche vanno al fornitore di ricerca e le pagine vengono lette dai loro siti.",
+      "webAddon": "Fornita dall'add-on {{addon}}",
+      "shellHost": "I comandi girano su questa macchina",
+      "shellHostDetail": "Hanno la rete di questo server.",
+      "shellNetwork": "I comandi possono usare la rete",
+      "shellNetworkRegistries": "Solo i registri dei pacchetti",
+      "shellNetworkAll": "Qualsiasi host pubblico",
+      "shellRules": "I comandi possono raggiungere gli host consentiti",
+      "shellRulesDetail_one": "{{count}} host consentito per questa chat",
+      "shellRulesDetail_many": "{{count}} host consentiti per questa chat",
+      "shellRulesDetail_other": "{{count}} host consentiti per questa chat",
+      "shellUnenforced": "I comandi potrebbero usare la rete",
+      "shellUnenforcedDetail": "L'add-on che li esegue non conferma di bloccare la rete.",
+      "shellOffline": "I comandi non hanno rete",
+      "shellOfflineDetail": "L'add-on che li esegue blocca la rete.",
+      "addon": "Add-on {{addon}}",
+      "addonConnections_one": "Usa {{count}} connessione",
+      "addonConnections_many": "Usa {{count}} connessioni",
+      "addonConnections_other": "Usa {{count}} connessioni",
+      "addonDetail": "I suoi strumenti possono collegarsi ad altri servizi.",
+      "mcpServer": "Server MCP {{name}}",
+      "mcpConnector": "Connettore {{name}}",
+      "mcpDetail": "I suoi strumenti possono inviare dati ad altri servizi.",
+      "helperMedia": "Gli strumenti per immagini e audio usano un modello non locale",
+      "helperCollections": "La ricerca nelle raccolte usa un modello non locale",
+      "clientTools": "Strumenti client di {{appName}}",
+      "clientToolsDetail_one": "Possono chiamare {{count}} modello che passa da un proxy",
+      "clientToolsDetail_many": "Possono chiamare {{count}} modelli che passano da un proxy",
+      "clientToolsDetail_other": "Possono chiamare {{count}} modelli che passano da un proxy",
+      "savedAgents": "Agenti salvati",
+      "savedAgentsDetail": "Lavorano con il proprio modello e i propri strumenti.",
+      "adminTools": "Strumenti di amministrazione di {{appName}}",
+      "adminToolsDetail": "Possono scaricare modelli e backend.",
+      "unknownGroup": "Strumenti: {{group}}",
+      "unknownGroupDetail": "Non si sa dove si collegano questi strumenti.",
+      "noTools": "Nessuno strumento invia dati all'esterno",
+      "noToolsDetail": "Ricerca web, add-on e server MCP sono disattivati.",
+      "other": "Un altro motivo"
+    }
+  },
+  "addonMessage": {
+    "from": "Dall'add-on {{name}}",
+    "answered": "Hai scelto: {{label}}",
+    "closed": "Queste azioni sono terminate.",
+    "gone": "Questa azione non è più disponibile.",
+    "failed": "Impossibile salvare la scelta."
   }
 }

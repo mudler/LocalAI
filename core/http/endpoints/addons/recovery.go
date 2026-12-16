@@ -224,7 +224,7 @@ func VerifyBackup(g *gateway.Gateway, db *gorm.DB, opts ...Option) echo.HandlerF
 
 // RestoreBackup restores a backup.
 // @Summary Restore a backup of an add-on (administrators, browser session)
-// @Description Administrators only, from their own browser session, with the add-on ID typed as confirm. The add-on must not be running. The backup is verified before anything changes, its files are staged and swapped in atomically, and the data they replace stays as a recovery copy until it is purged. Access is not restored as it was: every grant is checked again against the current accounts and the lowerings of access recorded since the backup, so nobody gets back access that was taken away; pending proposals are cancelled and operations with an unknown outcome are looked up by receipt and never applied again. The answer carries warnings: the time the data goes back to, the number of changes made after it that are lost, and the shares that were not restored. A backup made in local-owner mode needs mapping {"local-owner": "<account id>"}; a backup of named-user data is refused in local-owner mode. Repeating the operationId returns the same receipt and does not restore again. No MCP tool maps to this route. The backup must belong to the add-on in the path; a backup of another add-on is refused with type invalid_request and nothing is touched.
+// @Description Administrators only, from their own browser session, with the add-on ID typed as confirm. The add-on must not be running, except an add-on the deployment requires that is on: it is stopped for the restore and started again. The backup is verified before anything changes, its files are staged and swapped in atomically, and the data they replace stays as a recovery copy until it is purged. Access is not restored as it was: every grant is checked again against the current accounts and the lowerings of access recorded since the backup, so nobody gets back access that was taken away; pending proposals are cancelled and operations with an unknown outcome are looked up by receipt and never applied again. The answer carries warnings: the time the data goes back to, the number of changes made after it that are lost, and the shares that were not restored. A backup made in local-owner mode needs mapping {"local-owner": "<account id>"}; a backup of named-user data is refused in local-owner mode. Repeating the operationId returns the same receipt and does not restore again. No MCP tool maps to this route. The backup must belong to the add-on in the path; a backup of another add-on is refused with type invalid_request and nothing is touched.
 // @Tags Addons
 // @Accept json
 // @Produce json
@@ -299,7 +299,7 @@ func PruneBackups(g *gateway.Gateway, db *gorm.DB, opts ...Option) echo.HandlerF
 
 // PurgeAddon removes retained data.
 // @Summary Purge the retained data of an add-on (administrators, browser session)
-// @Description Administrators only, from their own browser session, with the add-on ID typed as confirm. Removes retained data the scope names: the add-on's data and the owner's records of its resources and shares (data), its backups (backups) and the data copies that restores and failed upgrades set aside (recoveryCopies). The add-on must be uninstalled or disabled. It is not the deletion of a database and not an uninstall; those never remove retained data. The purge is journaled and finished after a crash, and it touches no other add-on. No MCP tool maps to this route.
+// @Description Administrators only, from their own browser session, with the add-on ID typed as confirm. Removes retained data the scope names: the add-on's data and the owner's records of its resources and shares (data), its backups (backups) and the data copies that restores and failed upgrades set aside (recoveryCopies). The add-on must be uninstalled or disabled. An add-on the deployment requires is refused with 409 required_by_deployment, except a purge of its data only while it needs recovery, after which it stays installed and is started again. It is not the deletion of a database and not an uninstall; those never remove retained data. The purge is journaled and finished after a crash, and it touches no other add-on. No MCP tool maps to this route.
 // @Tags Addons
 // @Accept json
 // @Produce json
@@ -322,4 +322,48 @@ func PurgeAddon(g *gateway.Gateway, db *gorm.DB, opts ...Option) echo.HandlerFun
 				Confirm string              `json:"confirm"`
 			}{r.Scope, r.Confirm}
 		})
+}
+
+// PortableRecovery handles encrypted archives on the administrator's own tab.
+// @Summary Move add-on data between instances
+// @Description Browser session only. Send X-LocalAI-Confirm equal to operationId. Recheck mappings with preview before restore. Only confirm handoff after stopping source listeners.
+// @Tags Addons
+// @Accept json
+// @Produce json
+// @Param request body recovery.PortableRequest true "Portable backup request"
+// @Success 200 {object} recovery.PortableResult
+// @Failure 400,403,409,503 {object} AddonErrorResponse
+// @Router /api/addons/recovery/portable/inventory [post]
+// @Router /api/addons/recovery/portable/export [post]
+// @Router /api/addons/recovery/portable/preview [post]
+// @Router /api/addons/recovery/portable/restore [post]
+// @Router /api/addons/recovery/portable/handoff [post]
+func PortableRecovery(g *gateway.Gateway, db *gorm.DB, action string, opts ...Option) echo.HandlerFunc {
+	s := resolve(opts)
+	return func(c echo.Context) error {
+		privateHeaders(c)
+		a, e := actor(c, db, s)
+		if e != nil {
+			return denied(c, e)
+		}
+		if e = administrator(c, db, a, s); e != nil {
+			return failure(c, 403, "Addon administration required")
+		}
+		var q recovery.PortableRequest
+		limit := int64(2 << 20)
+		if action == "restore" || action == "preview" {
+			limit = gateway.PortableWireLimit
+		}
+		if decodeWithLimit(c, &q, limit) != nil || q.OperationID == "" || len(q.OperationID) > 256 {
+			return failure(c, 400, "Invalid portable recovery request")
+		}
+		if !humanSurface(c, s, a, q.OperationID) {
+			return failure(c, 403, "This action requires your own browser session")
+		}
+		if g == nil {
+			return failure(c, 503, "Addons unavailable")
+		}
+		c.SetRequest(c.Request().WithContext(gateway.WithHumanSurface(c.Request().Context())))
+		return recoveryCall(c, g, a, "", q.OperationID, gateway.ActionPortable, gateway.PortableCall{Action: action, Request: q})
+	}
 }

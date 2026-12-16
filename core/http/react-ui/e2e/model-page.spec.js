@@ -1,5 +1,5 @@
 import { test, expect } from './coverage-fixtures.js'
-import { mockLedger, mockPlacement, GALLERY, GB } from './ledger-fixtures.js'
+import { mockLedger, mockPlacement, GALLERY, GB, openFilters } from './ledger-fixtures.js'
 
 // A model at its own address: /app/models/<id>. Opened from Explore and from
 // Installed, with tabs, a walker over the list it came from, Back that finds
@@ -159,9 +159,15 @@ test.describe('Model page - walking and going back', () => {
     await expect(rows(page).first()).toBeVisible({ timeout: 15_000 })
     await page.getByTestId('models-search').fill('qwen3')
     await expect(rows(page).first()).toBeVisible()
+    // The use cases are in the Filters popover; the chip under the toolbar
+    // shows the one that is on.
+    await openFilters(page)
     const facet = page.locator('.ledger-facets').getByRole('button', { name: /^Chat/ })
     await facet.click()
     await expect(facet).toHaveAttribute('aria-pressed', 'true')
+    await page.keyboard.press('Escape')
+    const chip = page.getByTestId('active-filter-facet-chat')
+    await expect(chip).toBeVisible()
     // qwen3 as chat: the 4B, 8B, 14B (its Q4 build is folded into it), 30B, the
     // coder and the 32B.
     await expect(rows(page)).toHaveCount(6)
@@ -172,7 +178,7 @@ test.describe('Model page - walking and going back', () => {
     await expect(name(page)).toHaveText(target)
     await page.keyboard.press('Escape')
     await expect(page.getByTestId('models-search')).toHaveValue('qwen3')
-    await expect(facet).toHaveAttribute('aria-pressed', 'true')
+    await expect(chip).toBeVisible()
     await expect(rows(page)).toHaveCount(before)
     await expect(page.locator(`[data-entity="${target}"]`)).toHaveAttribute('data-selected', 'true')
     await page.locator(`[data-entity="${target}"] [data-row-open]`).click()
@@ -192,6 +198,8 @@ test.describe('Model page - walking and going back', () => {
     await page.keyboard.press('Escape')
     await expect(page).toHaveURL(/view=installed&state=running/)
     await expect(installedRows(page)).toHaveCount(2)
+    await expect(page.getByTestId('active-filter-state-running')).toBeVisible()
+    await openFilters(page)
     await expect(page.getByTestId('ledger-states').getByRole('button', { name: /^Running/ })).toHaveAttribute('aria-pressed', 'true')
   })
 

@@ -52,11 +52,14 @@ const withCoverage = base.extend({
       const { startV8 } = await import('./v8-coverage.js')
       await startV8(page)
       await use(page)
+      let entries
       try {
-        _v8acc.add(await page.coverage.stopJSCoverage())
+        entries = await page.coverage.stopJSCoverage()
       } catch {
         // page already closed — nothing to collect
+        return
       }
+      _v8acc.add(entries)
       return
     }
 

@@ -32,11 +32,9 @@ func ggufWithArch(arch string, nextn uint32) *gguf.GGUFFile {
 
 var _ = Describe("MTP auto-defaults", func() {
 	Context("MTPSpecOptions", func() {
-		It("returns the upstream-recommended speculative tuple", func() {
+		It("sets only the drafter, the backend picks the draft limit", func() {
 			Expect(MTPSpecOptions()).To(Equal([]string{
 				"spec_type:draft-mtp",
-				"spec_n_max:6",
-				"spec_p_min:0.75",
 			}))
 		})
 
@@ -53,8 +51,6 @@ var _ = Describe("MTP auto-defaults", func() {
 			ApplyMTPDefaults(cfg, 1)
 			Expect(cfg.Options).To(Equal([]string{
 				"spec_type:draft-mtp",
-				"spec_n_max:6",
-				"spec_p_min:0.75",
 			}))
 		})
 
@@ -68,8 +64,6 @@ var _ = Describe("MTP auto-defaults", func() {
 				"use_jinja:true",
 				"cache_reuse:256",
 				"spec_type:draft-mtp",
-				"spec_n_max:6",
-				"spec_p_min:0.75",
 			}))
 		})
 

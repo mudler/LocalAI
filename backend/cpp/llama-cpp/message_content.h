@@ -194,4 +194,42 @@ inline nlohmann::ordered_json build_reconstructed_message(const ReconstructedMes
     return msg_json;
 }
 
+// Merges the chat_template_kwargs the Go layer resolved (model config
+// chat_template_kwargs + per-request metadata: enable_thinking, reasoning_effort,
+// preserve_thinking, ...) into the OpenAI body handed to
+// oaicompat_chat_params_parse. One generic merge: new template levers need no
+// C++ change.
+//
+// reasoning_effort is the one key that is not a plain template variable: it goes
+// to the body's top-level "reasoning_effort", the OpenAI field that
+// oaicompat_chat_params_parse reads. There upstream turns thinking off for
+// "none" and "off" and checks every other level against the levels it probed
+// from the chat template at load (an unsupported one is answered with an error
+// naming the supported levels), so no level name is known here. Merged into the
+// template kwargs instead, the raw value reached the template unchecked, and a
+// template with its own vocabulary raised on it (Qwen4-35B-A3B accepts only
+// xhigh, high, low and off, so every request with "none" failed).
+//
+// A reasoning_effort the request body already carries is kept. Shared by the
+// streaming (PredictStream) and non-streaming (Predict) paths so the two cannot
+// drift.
+template <typename Json>
+inline void merge_chat_template_kwargs(Json& body, const Json& ctk) {
+    if (!ctk.is_object()) {
+        return;
+    }
+    for (const auto& el : ctk.items()) {
+        if (el.key() == "reasoning_effort" && el.value().is_string()) {
+            if (!body.contains("reasoning_effort")) {
+                body["reasoning_effort"] = el.value();
+            }
+            continue;
+        }
+        if (!body.contains("chat_template_kwargs")) {
+            body["chat_template_kwargs"] = Json::object();
+        }
+        body["chat_template_kwargs"][el.key()] = el.value();
+    }
+}
+
 }  // namespace llama_grpc

@@ -89,6 +89,27 @@ var _ = Describe("apps and stale lifecycle generations", func() {
 		Expect(got).To(Equal([]string{"off", "on"}))
 	})
 
+	It("summarises the installed addons for administration, disabled ones included", func() {
+		cfg, c, i := fixture()
+		m := open(cfg, c, i)
+		_, e := m.Submit(ctx, actor, command("install", "install"))
+		Expect(e).NotTo(HaveOccurred())
+		st := m.journal.Addons["sample"]
+		Expect(st.DesiredEnabled).To(BeFalse(), "the installed add-on is disabled")
+		// Each of these fails exactly one of the two conditions.
+		removed := st
+		removed.AddonID, removed.Installed = "removed", false
+		m.journal.Addons["removed"] = removed
+		lost := st
+		lost.AddonID, lost.Generation = "no-receipt", st.Generation+1
+		m.journal.Addons["no-receipt"] = lost
+		got, e := m.InstalledSummaries(ctx)
+		Expect(e).NotTo(HaveOccurred())
+		Expect(got).To(HaveLen(1))
+		Expect(got[0].ID).To(Equal("sample"))
+		Expect(got[0].Title).NotTo(BeEmpty())
+	})
+
 	It("refuses to list installed identifiers while recovery is required", func() {
 		cfg, c, i := fixture()
 		m := open(cfg, c, i)

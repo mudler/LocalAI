@@ -8,10 +8,12 @@ import (
 	"sync"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/gallery"
 	"github.com/mudler/LocalAI/core/services/distributed"
 	"github.com/mudler/LocalAI/core/services/messaging"
+	"github.com/mudler/LocalAI/core/services/reclaim"
 	"github.com/mudler/LocalAI/pkg/downloader"
 	"github.com/mudler/LocalAI/pkg/model"
 	"github.com/mudler/LocalAI/pkg/system"
@@ -28,17 +30,33 @@ type GalleryService struct {
 	modelManager   ModelManager
 	backendManager BackendManager
 	statuses       map[string]*OpStatus
-	cancellations  map[string]cancellationActions
+	// requested is the install name a model operation asks for, by ID, when
+	// it is not the element: HasUnfinished reads it.
+	requested map[string]string
+	// installRequests is the model install request of each operation, by ID,
+	// kept so a failed install can be replayed as it was asked: a URL or URI
+	// import has no gallery entry to look up again. DeleteUUID forgets it.
+	installRequests map[string]ManagementOp[gallery.GalleryModel, gallery.ModelConfig]
+	cancellations   map[string]cancellationActions
 	// modelUpgrader runs model upgrade operations; nil until wired.
 	modelUpgrader ModelUpgrader
 	// modelLock is the cluster-wide lock of one model, taken around the
 	// commit of an install; nil (standalone) takes none.
 	modelLock gallery.ModelLock
+	// spaceReserver makes room before an install downloads; nil makes none.
+	spaceReserver gallery.SpaceReserver
+	// spaceReserverGate tells whether spaceReserver is on. Nil means always.
+	spaceReserverGate gallery.SpaceReserverGate
 
 	// backendScheduler runs backend operations; set by Start.
 	backendScheduler *opScheduler
 	// modelScheduler runs model operations; set by Start.
 	modelScheduler *opScheduler
+
+	// configLoader and systemState are what Start was given. DeleteModelNow
+	// needs them to run a delete outside the queue.
+	configLoader *config.ModelConfigLoader
+	systemState  *system.SystemState
 
 	// Distributed mode (nil when not in distributed mode).
 	// natsClient is a messaging.Broadcaster (Publisher + Subscribe)
@@ -97,6 +115,8 @@ func NewGalleryService(appConfig *config.ApplicationConfig, ml *model.ModelLoade
 		modelManager:          NewLocalModelManager(appConfig, ml),
 		backendManager:        NewLocalBackendManager(appConfig, ml),
 		statuses:              make(map[string]*OpStatus),
+		requested:             make(map[string]string),
+		installRequests:       make(map[string]ManagementOp[gallery.GalleryModel, gallery.ModelConfig]),
 		cancellations:         make(map[string]cancellationActions),
 	}
 }
@@ -184,6 +204,21 @@ func opWriteRejected(prev, next *OpStatus) bool {
 	return !(prev.Cancelled && next.Cancelled && next.Processed)
 }
 
+// AddWarning attaches a warning to a running operation without touching the
+// rest of its status. Later status updates keep it. A finished or unknown
+// operation is left alone.
+func (g *GalleryService) AddWarning(id, warning string) {
+	g.Lock()
+	defer g.Unlock()
+	prev := g.statuses[id]
+	if prev == nil || prev.Processed || warning == "" {
+		return
+	}
+	next := *prev
+	next.Warnings = append(append([]string(nil), prev.Warnings...), warning)
+	g.statuses[id] = &next
+}
+
 func (g *GalleryService) UpdateStatus(s string, op *OpStatus) {
 	g.Lock()
 	if opWriteRejected(g.statuses[s], op) {
@@ -214,9 +249,23 @@ func (g *GalleryService) UpdateStatus(s string, op *OpStatus) {
 			if !op.Upgrade {
 				op.Upgrade = prev.Upgrade
 			}
+			// Warnings are only ever added, never reset by a progress tick.
+			if len(op.Warnings) == 0 {
+				op.Warnings = prev.Warnings
+			}
+			// Running reports can omit the name. HasUnfinished needs it for
+			// the whole life of the operation.
+			if op.GalleryElementName == "" {
+				op.GalleryElementName = prev.GalleryElementName
+			}
 		}
 	}
 	g.statuses[s] = op
+	// Only a failure can be retried; an op that ended any other way needs its
+	// request no longer.
+	if op != nil && op.Processed && op.Error == nil {
+		delete(g.installRequests, s)
+	}
 	store := g.galleryStore
 	nc := g.natsClient
 	g.Unlock()
@@ -382,6 +431,23 @@ func (g *GalleryService) GetAllStatus() map[string]*OpStatus {
 	defer g.Unlock()
 
 	return g.statuses
+}
+
+// HasUnfinished reports whether an operation that is queued or running names,
+// as its element or its requested install name, one that match accepts. A name
+// that only the fetched config of an install by URL holds is not known here.
+func (g *GalleryService) HasUnfinished(match func(element string) bool) bool {
+	g.Lock()
+	defer g.Unlock()
+	for id, s := range g.statuses {
+		if s == nil || s.Processed {
+			continue
+		}
+		if name := g.requested[id]; match(s.GalleryElementName) || name != "" && match(name) {
+			return true
+		}
+	}
+	return false
 }
 
 // ReapStaleOperations marks abandoned in-progress operations (pending/
@@ -661,12 +727,15 @@ func runOpHandler(fn func() error) (err error) {
 }
 
 func (g *GalleryService) Start(c context.Context, cl *config.ModelConfigLoader, systemState *system.SystemState) error {
+	g.Lock()
+	g.configLoader, g.systemState = cl, systemState
+	g.Unlock()
 	// updates the status with an error
 	var updateError func(id string, e error)
 	if !g.appConfig.OpaqueErrors {
 		updateError = func(id string, e error) {
 			xlog.Error("Gallery operation failed", "op_id", id, "error", e)
-			g.UpdateStatus(id, &OpStatus{Error: e, ErrorKey: string(gallery.UpgradeCodeOf(e)), RolledBack: gallery.UpgradeRolledBack(e), Processed: true, Message: "error: " + e.Error()})
+			g.UpdateStatus(id, &OpStatus{Error: e, StorageLimit: reclaim.LimitFailureOf(e), ErrorKey: string(gallery.UpgradeCodeOf(e)), RolledBack: gallery.UpgradeRolledBack(e), Processed: true, Message: "error: " + e.Error()})
 		}
 	} else {
 		updateError = func(id string, e error) {
@@ -1023,6 +1092,34 @@ func (g *GalleryService) SetModelLock(lock gallery.ModelLock) {
 	g.modelLock = lock
 }
 
+// SetSpaceReserver sets what makes room on the disk before a model install
+// downloads its files. The storage reclaim is wired here.
+func (g *GalleryService) SetSpaceReserver(r gallery.SpaceReserver) {
+	g.Lock()
+	defer g.Unlock()
+	g.spaceReserver = r
+}
+
+// SetSpaceReserverGate sets the check that tells whether the space reserver
+// is on. While it returns false, an install does not size its files.
+func (g *GalleryService) SetSpaceReserverGate(on gallery.SpaceReserverGate) {
+	g.Lock()
+	defer g.Unlock()
+	g.spaceReserverGate = on
+}
+
+func (g *GalleryService) getSpaceReserverGate() gallery.SpaceReserverGate {
+	g.Lock()
+	defer g.Unlock()
+	return g.spaceReserverGate
+}
+
+func (g *GalleryService) getSpaceReserver() gallery.SpaceReserver {
+	g.Lock()
+	defer g.Unlock()
+	return g.spaceReserver
+}
+
 func (g *GalleryService) getModelLock() gallery.ModelLock {
 	g.Lock()
 	defer g.Unlock()
@@ -1128,4 +1225,37 @@ func stopWord(pause bool) string {
 		return "paused"
 	}
 	return "cancelled"
+}
+
+// DeleteModelNow deletes an installed model in the calling goroutine and
+// returns when it is gone, with the same steps as a queued delete: unload,
+// remove the files, refresh the configuration loader, tell the other
+// frontends and forget the usage record. The operation is recorded, so it
+// shows in the list of operations and in the notifications.
+//
+// It does not go through the queue because a caller that runs inside an
+// operation, such as the storage reclaim before an install, would otherwise
+// wait for a queue slot that its own operation holds.
+//
+// A *gallery.IncompleteDeleteError means the model is gone but some files
+// could not be removed.
+func (g *GalleryService) DeleteModelNow(name string) error {
+	g.Lock()
+	cl, systemState := g.configLoader, g.systemState
+	g.Unlock()
+	if cl == nil || systemState == nil {
+		return fmt.Errorf("the gallery service is not started, cannot delete model %q", name)
+	}
+	op := &ManagementOp[gallery.GalleryModel, gallery.ModelConfig]{
+		ID:                 uuid.NewString(),
+		GalleryElementName: name,
+		Delete:             true,
+	}
+	g.markQueued(op.ID, name, true, false)
+	err := runOpHandler(func() error { return g.modelHandler(op, cl, systemState) })
+	if err != nil {
+		g.UpdateStatus(op.ID, &OpStatus{Error: err, Processed: true, Message: "error: " + err.Error(), GalleryElementName: name})
+	}
+	g.announceOp(op.ID, name, false, true, false, false, err)
+	return err
 }

@@ -369,7 +369,9 @@
     "triggersDenied": "Os gatilhos não estão disponíveis para sua conta",
     "triggersDeniedBody": "Um administrador pode ativá-los para você.",
     "triggersNoneNoAgents": "Um gatilho executa um agente do projeto, e este projeto ainda não tem nenhum.",
-    "goAgents": "Ir para Agentes"
+    "goAgents": "Ir para Agentes",
+    "workflowsTitle": "Automações com etapas",
+    "workflowsLead": "As automações deste projeto. Os membros podem responder às aprovações delas."
   },
   "share": {
     "dialogIntro": "Quem receber o acesso vê o projeto inteiro: arquivos, memória e configurações. Quem pode editar pode alterar os arquivos, a memória e as configurações.",

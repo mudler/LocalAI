@@ -94,6 +94,12 @@ func RegisterLocalAIRoutes(router *echo.Echo,
 	registerRemoteRoutes(router, app.Remotes, adminMiddleware)
 	registerFederationRoutes(router, app.Federation, adminMiddleware)
 
+	// Storage reclaim: what is on disk per category, and a plan or a run of the
+	// reclaim. Administrators only. The enforcer exists whatever the gallery
+	// setting is, so the routes stay outside the gallery block.
+	router.GET("/api/storage", localai.StorageStatusEndpoint(app.Reclaimer()), adminMiddleware)
+	router.POST("/api/storage/reclaim", localai.StorageReclaimEndpoint(app.Reclaimer()), adminMiddleware)
+
 	// LocalAI API endpoints
 	if !appConfig.DisableGalleryEndpoint {
 		// The old server-rendered import and edit pages are gone. Both URLs
@@ -176,6 +182,7 @@ func RegisterLocalAIRoutes(router *echo.Echo,
 		router.POST("/api/updates/runs/:id/items/:key/cancel", localai.CancelUpgradeRunItemEndpoint(runDeps), adminMiddleware)
 		router.POST("/api/updates/runs/:id/retry", localai.RetryUpgradeRunEndpoint(runDeps), adminMiddleware)
 		router.DELETE("/api/updates/runs/:id", localai.DismissUpgradeRunEndpoint(runDeps), adminMiddleware)
+		router.POST("/api/models/updates/dismiss", localai.DismissModelsEndpoint(upgradeDeps), adminMiddleware)
 		router.POST("/api/models/:name/adopt", localai.AdoptModelEndpoint(upgradeDeps), adminMiddleware)
 		// Custom model import endpoint
 		router.POST("/models/import", localai.ImportModelEndpoint(cl, galleryService, appConfig, opcache), adminMiddleware)
@@ -276,22 +283,23 @@ func RegisterLocalAIRoutes(router *echo.Echo,
 	// Forget does not load a voice model — it only needs the registry.
 	router.POST("/v1/voice/forget", localai.VoiceForgetEndpoint(app.VoiceRegistry()))
 
-	// Progress of an in-flight cold load. Standard auth only: it explains a 503
-	// the caller just received, so gating it behind admin (or a per-modality
-	// feature) would hide the explanation from exactly the client that needs it.
+	// Progress of an in-flight cold load. Standard auth plus the user's model
+	// allowlist: it explains a 503 the caller just received, so gating it
+	// behind admin (or a per-modality feature) would hide the explanation from
+	// exactly the client that needs it.
 	// Resolved per request, not at registration: distributed services are wired
 	// during startup and a snapshot taken here could be nil forever.
-	router.GET("/api/models/:id/load-status", localai.ModelLoadStatusEndpoint(func() nodes.LoadJobStore {
+	router.GET("/api/models/:id/load-status", localai.ModelLoadStatusEndpoint(cl, app.FailoverManager(), func() nodes.LoadJobStore {
 		if d := app.Distributed(); d != nil && d.Registry != nil {
 			return d.Registry
 		}
 		return nil
-	}))
+	}, app.AuthDB))
 
 	// Cancel one load attempt. Admin only. It is deliberately not in the auth
 	// RouteFeatureRegistry: that registry meters modality use, and a cancel is
 	// management, not inference.
-	router.POST("/api/models/:id/load-cancel", localai.ModelLoadCancelEndpoint(func() *nodes.LoadCancelService {
+	router.POST("/api/models/:id/load-cancel", localai.ModelLoadCancelEndpoint(cl, func() *nodes.LoadCancelService {
 		if d := app.Distributed(); d != nil && d.Registry != nil {
 			return &nodes.LoadCancelService{Registry: d.Registry, Stopper: d.Unloader}
 		}
@@ -397,11 +405,11 @@ func RegisterLocalAIRoutes(router *echo.Echo,
 	// /backend/load is the inverse of /backend/shutdown: pre-load a model (or all
 	// of a realtime pipeline's sub-models) into memory so clients can drive
 	// warm-up explicitly instead of paying the cold-start cost on first use.
-	router.POST("/backend/load", localai.LoadModelEndpoint(cl, ml, appConfig), adminMiddleware)
+	router.POST("/backend/load", localai.LoadModelEndpoint(cl, ml, appConfig, app.FailoverManager()), adminMiddleware)
 	// The v1/* urls are exactly the same as above - makes local e2e testing easier if they are registered.
 	router.GET("/v1/backend/monitor", localai.BackendMonitorEndpoint(backendMonitorService), adminMiddleware)
 	router.POST("/v1/backend/shutdown", localai.BackendShutdownEndpoint(backendMonitorService), adminMiddleware)
-	router.POST("/v1/backend/load", localai.LoadModelEndpoint(cl, ml, appConfig), adminMiddleware)
+	router.POST("/v1/backend/load", localai.LoadModelEndpoint(cl, ml, appConfig, app.FailoverManager()), adminMiddleware)
 
 	// Traces and backend logs (monitoring)
 	router.GET("/api/traces", localai.GetAPITracesEndpoint(), adminMiddleware)
@@ -423,7 +431,7 @@ func RegisterLocalAIRoutes(router *echo.Echo,
 	// Score (logprob over candidate continuations) — admin-only smoke-test
 	// surface for the gRPC Score primitive. Production consumers should
 	// use application.ScorerFactory() directly rather than HTTP.
-	router.POST("/api/score", localai.ScoreEndpoint(cl, ml, appConfig), adminMiddleware)
+	router.POST("/api/score", localai.ScoreEndpoint(cl, ml, appConfig, app.FailoverManager()), adminMiddleware)
 
 	router.GET("/version", func(c echo.Context) error {
 		return c.JSON(200, struct {
@@ -636,7 +644,7 @@ func RegisterLocalAIRoutes(router *echo.Echo,
 	if evaluator != nil && !appConfig.DisableMCP {
 		chatCompressor := compressionservice.New(
 			compressionservice.CounterFunc(tokens.CountMessages),
-			compressionservice.NewInferenceSummarizer(cl, ml, appConfig),
+			compressionservice.NewInferenceSummarizer(cl, ml, appConfig, app.FailoverManager()),
 		)
 		var agentControl mcpTools.AgentControl
 		if d := app.Distributed(); d != nil {

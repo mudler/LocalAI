@@ -22,7 +22,7 @@ export const INSTALLED = {
   video: ['wan2.1-t2v-1.3b'],
   threed: ['trellis-image-to-3d'],
   tts: ['kokoro-82m'],
-  sound: ['ace-step'],
+  sound: ['acestep-cpp-turbo'],
   transform: ['localvqe'],
   diarization: ['sortformer-4spk'],
 }
@@ -42,7 +42,7 @@ export const GALLERY = {
   ],
   'image-to-3d': [{ name: 'trellis-image-to-3d', description: 'Turns one picture into a 3D object', size: 6.8, vram: 9 }],
   tts: [{ name: 'kokoro-82m', description: 'Reads text aloud', size: 1.1, vram: 1.5 }],
-  music: [{ name: 'ace-step', description: 'Makes music and ambient sound', size: 3.5, vram: 5 }],
+  music: [{ name: 'acestep-cpp-turbo', description: 'Makes music and ambient sound', size: 3.5, vram: 5 }],
   'audio-transform': [{ name: 'localvqe', description: 'Cleans up a recording', size: 0.1, vram: 0.3 }],
   diarization: [{ name: 'sortformer-4spk', description: 'Finds who spoke', size: 0.5, vram: 1 }],
 }
@@ -184,7 +184,7 @@ export function sampleHistory(now = Date.now()) {
       { id: 'tts-welcome', createdAt: ago(40), prompt: 'Welcome to the harbour tour. The first boats leave at six, and the bakery opens at five.', model: 'kokoro-82m', params: {}, results: [{ url: '/generated-audio/welcome.wav' }] },
     ],
     sound: [
-      { id: 'snd-rain', createdAt: ago(300), prompt: 'Lo-fi piano with rain on glass', model: 'ace-step', params: { mode: 'simple' }, results: [{ url: '/generated-audio/rain.wav' }] },
+      { id: 'snd-rain', createdAt: ago(300), prompt: 'Lo-fi piano with rain on glass', model: 'acestep-cpp-turbo', params: { mode: 'simple' }, results: [{ url: '/generated-audio/rain.wav' }] },
     ],
     'audio-transform': [
       { id: 'trf-clean', createdAt: ago(900), prompt: 'audio: standup.wav', model: 'localvqe', params: {}, results: [{ kind: 'output', url: '/generated-audio/standup-clean.wav' }, { kind: 'input', url: '/generated-audio/standup.wav' }] },

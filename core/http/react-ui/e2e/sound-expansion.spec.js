@@ -96,7 +96,7 @@ test('Advanced preserves all fields and never sends the remembered expansion mod
   await page.locator('#sound-key').fill('C minor')
   await page.locator('#sound-language').fill('en')
   await page.locator('#sound-timesig').fill('4/4')
-  await page.locator('.ws-check input').check()
+  await page.locator('.studio-ws-check input').check()
   await submit(page).click()
   await expect.poll(() => requests.length).toBe(1)
   expect(requests[0]).toEqual({ model_id: 'music', caption: 'Warm acoustic folk', lyrics: 'Hello morning', think: true, bpm: 72, duration_seconds: 42.5, keyscale: 'C minor', language: 'en', timesignature: '4/4' })
@@ -105,7 +105,8 @@ test('Advanced preserves all fields and never sends the remembered expansion mod
 // All published schema surfaces must describe the opt-in field consistently.
 test('published Sound schemas expose expansion_model as an optional string', () => {
   const read = name => readFileSync(new URL(`../../../../swagger/${name}`, import.meta.url), 'utf8')
-  const generated = read('docs.go').split('"schema.ElevenLabsSoundGenerationRequest":')[1].split('"schema.ErrorResponse":')[0].trim().replace(/,$/, '')
+  // Cut at the next definition by indentation: its name changes as types are added.
+  const generated = read('docs.go').split('"schema.ElevenLabsSoundGenerationRequest":')[1].split(/,\n {8}"/)[0]
   const schemas = [
     JSON.parse(read('swagger.json')),
     parseYaml(read('swagger.yaml')),
@@ -129,7 +130,7 @@ test('Re-run with edits restores the original expansion choice and tracks edits'
   const tile = page.getByTestId('media-history-item').first()
   await expect(tile).toBeVisible()
   await choose(page, 'poet')
-  await tile.locator('.ws-tile__open').click()
+  await tile.locator('.studio-ws-tile__open').click()
   await page.getByTestId('ws-rerun').click()
   await expect(picker(page)).toContainText(choiceLabel('writer'))
   await choose(page, 'poet')
@@ -144,7 +145,7 @@ for (const historical of [undefined, 'removed']) {
       params: { mode: 'simple', expansionModel }, results: [{ url: '/generated-audio/old.wav' }],
     }])), historical)
     await page.reload()
-    await page.getByTestId('media-history-item').first().locator('.ws-tile__open').click()
+    await page.getByTestId('media-history-item').first().locator('.studio-ws-tile__open').click()
     await page.getByTestId('ws-rerun').click()
     await expect(picker(page)).toContainText(choiceLabel(historical ? '' : '__backend_default__'))
     if (historical) await expect(submit(page)).toBeDisabled()

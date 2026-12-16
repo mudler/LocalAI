@@ -212,3 +212,36 @@ export const KEY_EXPIRIES = [
   { value: '90d', label: '90 days' },
   { value: '1y', label: '1 year' },
 ]
+
+// settledQuotas are the limits rows after a save that stopped part way: what
+// the server holds (fresh), less the rules still waiting to be deleted
+// (pending), with the rows of quotas that were changed and not written. The
+// server keeps one rule per model, so a change takes the place and the id of
+// the rule of its model; when two unsaved rows name one model, only the first
+// takes it, so no two rows share an id (and a React key).
+export function settledQuotas(quotas, written, fresh, pending) {
+  const kept = fresh.filter(f => !pending.includes(f.id))
+  const taken = new Set()
+  const unsaved = quotas.filter(q => (q._dirty || q._new) && !written.includes(q)).map((q) => {
+    const match = kept.find(f => f.model === q.model)
+    if (match && !taken.has(match.id)) {
+      taken.add(match.id)
+      return { ...match, ...q, id: match.id, _new: false }
+    }
+    return { ...q, id: null, _new: true }
+  })
+  return [
+    ...kept.filter(f => !unsaved.some(q => q.model === f.model)).map(f => ({ ...f, _dirty: false })),
+    ...unsaved,
+  ]
+}
+
+// What the Users header shows about the account limit: nothing without a
+// limit, otherwise the places used of the places allowed. `full` is true when
+// no place is free.
+export function userLimitView(limit) {
+  const max = Number(limit?.max)
+  if (!Number.isFinite(max) || max <= 0) return null
+  const used = Math.max(0, Number(limit?.used) || 0)
+  return { used, max, full: used >= max }
+}

@@ -1,6 +1,7 @@
 package application
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -8,15 +9,18 @@ import (
 	"net"
 	"net/http"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/mudler/xlog"
+	"gorm.io/gorm"
 
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/http/auth"
 	p2papi "github.com/mudler/LocalAI/core/http/endpoints/p2p"
+	"github.com/mudler/LocalAI/core/services/advisorylock"
 	"github.com/mudler/LocalAI/core/services/messaging"
 	"github.com/mudler/LocalAI/core/services/p2pnet"
 	"github.com/mudler/LocalAI/core/services/p2ppair"
@@ -50,8 +54,9 @@ const p2pReloadInterval = 30 * time.Second
 //     in-process relay for paired devices while the host is publicly
 //     reachable.
 //
-// Distributed mode: every frontend has its own identity and host (state per
-// instance); devices and invites live in the shared store, and every frontend
+// Distributed mode: one frontend runs the host of an identity (frontends with
+// separate identities each run their own), and the ones that share it forward
+// to it. Devices and invites live in the shared store, and a running host
 // reloads its allowlist from it on a broadcast and every 30 seconds.
 type p2pNet struct {
 	app *Application
@@ -74,6 +79,21 @@ type p2pNet struct {
 	// (relay operations then answer 503).
 	relayFactory func(relayManagerConfig) (relayManager, error)
 	newHost      func(context.Context, p2pnet.Config) (*p2pnet.Host, error)
+	// restartHook replaces restart for a change of the relays, in tests.
+	restartHook func() error
+	// relayMu guards appliedRelays, appliedBy and appliedDirty.
+	relayMu sync.Mutex
+	// appliedRelays is the relay list, as relayDials, that the relay manager
+	// of the runtime appliedBy was built on: the addresses it dials. A token
+	// is served only while the list of the setting is still that list (see
+	// relaysApplied). appliedBy is nil while no runtime manages relays.
+	appliedRelays []relayDial
+	appliedBy     *p2pRuntime
+	// appliedDirty is set when the manager of appliedBy saved a list of its
+	// own (the relay API): it may then dial addresses that no start read.
+	appliedDirty bool
+	// relaySetMu serialises the replacement of the relay list by add-ons.
+	relaySetMu sync.Mutex
 	// reloadInterval overrides p2pReloadInterval in tests.
 	reloadInterval time.Duration
 	// isLANAddr overrides p2pnet.IsLANAddr in tests, which have no private
@@ -81,7 +101,41 @@ type p2pNet struct {
 	isLANAddr func(p2pnet.Multiaddr) bool
 	// nodeRegistry overrides the node registry of distributed mode in tests.
 	nodeRegistry splitNodeRegistry
+	// identityLockDB is the database on which a host holds the lock of its
+	// peer identity; nil uses the database of distributed mode, and no
+	// database (standalone) takes no lock.
+	identityLockDB func() *gorm.DB
+	// verifyIdentityLock, identityCheckInterval and identityRetryBase
+	// override the check of the identity lock and its timing in tests.
+	verifyIdentityLock func(*advisorylock.HeldLock, context.Context) bool
+	// tryIdentityLock takes the lock in tests; onIdentityLockLost hears of a
+	// host stopped for a lost lock, with the error it shows.
+	tryIdentityLock       func(context.Context, *advisorylock.HeldLock) (bool, error)
+	onIdentityLockLost    func(lastErr string)
+	identityCheckInterval time.Duration
+	identityRetryBase     time.Duration
+	// identityRetry starts P2P again while another frontend holds the
+	// identity; identityRetryDelay is its current delay.
+	identityRetry      *time.Timer
+	identityRetryDelay time.Duration
+
+	// cluster is set on a distributed frontend; clusterSubs are its
+	// subscriptions.
+	cluster     atomic.Pointer[p2pCluster]
+	clusterSubs []messaging.Subscription
+	// owner caches which frontend runs the identity of this one.
+	owner p2pOwnerCache
+	// owned is the identity this frontend is recorded to run.
+	owned atomic.Pointer[p2pnet.ID]
+	// waitingForIdentity is set while another frontend holds the identity.
+	waitingForIdentity bool
 }
+
+const (
+	p2pIdentityCheckInterval = 15 * time.Second
+	p2pIdentityRetryBase     = 10 * time.Second
+	p2pIdentityRetryMax      = 5 * time.Minute
+)
 
 // p2pHandlers are the HTTP handlers served over P2P.
 type p2pHandlers struct {
@@ -107,6 +161,7 @@ type p2pRuntime struct {
 	srv          *http.Server
 	sub          messaging.Subscription
 	limit        *globalLimiter
+	lan          *lanSessions
 	// signInLimit counts wrong device credentials per peer only. A paired
 	// peer's identity is proven by the connection, so a source bucket
 	// (shared by every peer behind one relay or NAT) would only let one
@@ -116,6 +171,11 @@ type p2pRuntime struct {
 	ctx    context.Context
 	cancel context.CancelFunc
 	wg     sync.WaitGroup
+
+	// idLock is held while the host runs, in distributed mode, so that two
+	// frontends never run one peer identity (see lockIdentity).
+	idLock *advisorylock.HeldLock
+	p2pOwnerFields
 
 	// peers is the paired set as last loaded into the gate.
 	peersMu sync.Mutex
@@ -148,13 +208,19 @@ func (a *Application) p2p() *p2pNet {
 }
 
 // P2P returns the P2P layer as the HTTP handlers see it.
-func (a *Application) P2P() p2papi.Service { return p2pService{n: a.p2p()} }
+func (a *Application) P2P() p2papi.Service { return a.routedP2P() }
 
-// P2PEnabled reports whether the P2P layer runs in mode connect or share. A
-// mode that failed to start reads as off.
+// P2PEnabled reports whether the P2P layer runs in mode connect or share,
+// here or on the frontend that runs the shared identity. A mode that failed to
+// start reads as off.
 func (a *Application) P2PEnabled() bool {
-	_, mode := a.p2p().runtime()
-	return mode != config.P2PModeOff && mode != ""
+	n := a.p2p()
+	if _, mode := n.runtime(); mode != config.P2PModeOff && mode != "" {
+		return true
+	}
+	// The cached owner record only: no request to the owner.
+	instance, _, err := n.route(context.Background())
+	return err == nil && instance != ""
 }
 
 // StartP2PNet starts the P2P layer in the mode of the settings. Mode off
@@ -216,26 +282,143 @@ func (a *Application) CheckP2PMode(requested string) error {
 	return err
 }
 
+// relayDial is what a relay manager dials for one relay of the list. The
+// label is left out: it changes nothing that is sent.
+type relayDial struct{ id, addr string }
+
+// relayDials is the list as a relay manager dials it, in a stable order.
+func relayDials(relays []config.P2PRelay) []relayDial {
+	out := make([]relayDial, 0, len(relays))
+	for _, r := range relays {
+		out = append(out, relayDial{id: r.ID, addr: r.Addr})
+	}
+	slices.SortFunc(out, func(a, b relayDial) int {
+		return cmp.Or(strings.Compare(a.id, b.id), strings.Compare(a.addr, b.addr))
+	})
+	return out
+}
+
+// setAppliedRelays records that the relay manager of rt is built on relays.
+// The caller passes the very list the manager loads, so the record cannot
+// differ from what it dials, whatever changed the setting meanwhile.
+func (n *p2pNet) setAppliedRelays(rt *p2pRuntime, relays []config.P2PRelay) {
+	n.relayMu.Lock()
+	defer n.relayMu.Unlock()
+	n.appliedRelays, n.appliedBy, n.appliedDirty = relayDials(relays), rt, false
+}
+
+// clearAppliedRelays records that no relay manager runs. Nothing asks for a
+// token then, and only a later start that builds a relay manager records a
+// list again. Every stop and every start calls it, under n.mu.
+func (n *p2pNet) clearAppliedRelays() {
+	n.relayMu.Lock()
+	defer n.relayMu.Unlock()
+	n.appliedRelays, n.appliedBy, n.appliedDirty = nil, nil, false
+}
+
+// relaysSavedBy records that the relay manager of rt saves relays. When that
+// is not the list it was built on, it now holds addresses no start read.
+func (n *p2pNet) relaysSavedBy(rt *p2pRuntime, relays []config.P2PRelay) {
+	n.relayMu.Lock()
+	defer n.relayMu.Unlock()
+	if rt == n.appliedBy && !slices.Equal(n.appliedRelays, relayDials(relays)) {
+		n.appliedDirty = true
+	}
+}
+
+// relaysApplied reports that the relay manager of rt dials what current, a
+// list read once by the caller, says: rt runs, its manager saved no list of
+// its own, and current is the list it was built on. A nil rt stands for the
+// runtime that runs, whichever it is.
+func (n *p2pNet) relaysApplied(rt *p2pRuntime, current []config.P2PRelay) bool {
+	want := relayDials(current)
+	n.relayMu.Lock()
+	defer n.relayMu.Unlock()
+	return n.appliedBy != nil && (rt == nil || rt == n.appliedBy) && !n.appliedDirty && slices.Equal(n.appliedRelays, want)
+}
+
+// relaysPending reports that the relay manager that runs does not dial the
+// relay list as it is now (or that none runs): no token may be given until a
+// start adopted the list.
+func (n *p2pNet) relaysPending() bool {
+	return !n.relaysApplied(nil, n.app.p2pRelays())
+}
+
+// restartForRelays restarts the host after the relay set changed: its static
+// relays are fixed when it starts. It runs apart from the caller, so a request
+// is not cut by its own restart.
+func (n *p2pNet) restartForRelays() {
+	restart := n.restart
+	if n.restartHook != nil {
+		restart = n.restartHook
+	}
+	go func() {
+		if err := restart(); err != nil {
+			xlog.Error("P2P: could not restart the host after the relays changed", "error", err)
+			// No manager was built on the new list: relaysPending stays
+			// true until a later start adopts it.
+			return
+		}
+		// A token set while the host restarted was not seen by the new relay
+		// manager, which read none when it started: enrol again now.
+		if rt, _ := n.runtime(); rt != nil && rt.relays != nil {
+			rt.relays.Resync()
+		}
+	}()
+}
+
 func (n *p2pNet) restart() error {
 	n.mu.Lock()
 	defer n.mu.Unlock()
-	n.stopLocked()
+	held := n.stopLocked(!n.closed)
 	if n.closed {
 		return nil
 	}
-	rt, mode, err := n.startRuntime()
+	return n.startLocked(false, held)
+}
+
+// startLocked starts the host of the configured mode; n.mu must be held and
+// no host run. retry is set when it is a retry of an identity in use; held is
+// the identity that the previous host ran, which this call uses or releases.
+func (n *p2pNet) startLocked(retry bool, held *heldIdentity) error {
+	if n.identityRetry != nil {
+		n.identityRetry.Stop()
+		n.identityRetry = nil
+	}
+	if !retry {
+		n.identityRetryDelay = 0
+	}
+	rt, mode, err := n.startRuntime(held)
 	n.mode = mode
 	n.lastErr = ""
+	n.waitingForIdentity = errors.Is(err, errIdentityInUse)
 	if err != nil {
 		n.lastErr = err.Error()
 		n.mode = config.P2PModeOff
-		xlog.Error("P2P did not start", "error", err)
+		// The identity is in use, or the database that holds its lock
+		// cannot be reached (a restart): either can change, so try again.
+		var lockErr *identityLockError
+		if errors.As(err, &lockErr) {
+			n.scheduleIdentityRetryLocked(errors.Is(err, errIdentityInUse))
+		}
+		switch {
+		case retry:
+		case n.waitingForIdentity:
+			xlog.Info("P2P runs on another frontend", "reason", err)
+		default:
+			xlog.Error("P2P did not start", "error", err)
+		}
 		return err
 	}
+	n.identityRetryDelay = 0
 	n.rt = rt
 	if rt != nil {
 		xlog.Info("P2P started", "mode", string(mode), "peer", rt.host.ID().String())
 		n.tunnels.start(rt)
+		if rt.idLock != nil {
+			n.claimOwner(rt)
+			go rt.watchIdentityLock()
+		}
 	}
 	return nil
 }
@@ -243,18 +426,38 @@ func (n *p2pNet) restart() error {
 func (n *p2pNet) stop() {
 	n.mu.Lock()
 	defer n.mu.Unlock()
-	n.stopLocked()
+	if n.identityRetry != nil {
+		n.identityRetry.Stop()
+		n.identityRetry = nil
+	}
+	n.stopLocked(false)
 	n.mode = config.P2PModeOff
 	n.closed = true
+	for _, s := range n.clusterSubs {
+		_ = s.Unsubscribe()
+	}
+	n.clusterSubs = nil
 }
 
-func (n *p2pNet) stopLocked() {
+// stopLocked stops the host. With keep, the lock of its identity, if it still
+// holds, is returned instead of released.
+func (n *p2pNet) stopLocked(keep bool) *heldIdentity {
 	if n.rt == nil {
-		return
+		return nil
 	}
+	keep = keep && n.rt.idLock != nil && n.verifyLock(context.Background(), n.rt.idLock)
 	n.tunnels.stop()
-	n.rt.close()
+	n.clearAppliedRelays()
+	held := n.rt.close(keep)
 	n.rt = nil
+	return held
+}
+
+func (n *p2pNet) verifyLock(ctx context.Context, l *advisorylock.HeldLock) bool {
+	if n.verifyIdentityLock != nil {
+		return n.verifyIdentityLock(l, ctx)
+	}
+	return l.Verify(ctx)
 }
 
 // runtime returns the running host, or nil.
@@ -307,7 +510,11 @@ func p2pHostConfig(mode config.P2PMode, s config.P2PSettings, idPath string, ove
 }
 
 // startRuntime starts a host for the configured mode. It returns nil for off.
-func (n *p2pNet) startRuntime() (*p2pRuntime, config.P2PMode, error) {
+// held is the identity of the previous host: it is kept when the identity is
+// still the same, and released on every other path.
+func (n *p2pNet) startRuntime(held *heldIdentity) (*p2pRuntime, config.P2PMode, error) {
+	defer func() { n.releaseIdentity(held) }()
+	n.clearAppliedRelays()
 	appCfg := n.app.ApplicationConfig()
 	s := appCfg.P2P
 	mode, _, err := config.ResolveP2PMode(s.Mode, n.app.AuthDB() != nil)
@@ -321,15 +528,56 @@ func (n *p2pNet) startRuntime() (*p2pRuntime, config.P2PMode, error) {
 	if err != nil {
 		return nil, mode, err
 	}
+	ctx, cancel := context.WithCancel(context.WithoutCancel(appContext(appCfg)))
+	// Take the lock of the identity before the host starts: a host that
+	// starts announces itself on the DHT and the relays at once, and two
+	// hosts of one identity answer for each other.
+	var id heldIdentity
+	kept := false
+	if held != nil {
+		if p, perr := p2pnet.IdentityPeerID(idPath); perr == nil && p == held.peer {
+			id, held, kept = *held, nil, true
+		} else {
+			// Another key: release before the lock of the new one is taken.
+			n.releaseIdentity(held)
+			held = nil
+		}
+	}
+	if id.lock == nil {
+		if id.lock, id.peer, err = n.lockIdentity(ctx, idPath); err != nil {
+			cancel()
+			return nil, mode, &identityLockError{err}
+		}
+		// Before the host configuration, which reads the relays.
+		if id.lock != nil {
+			n.adoptRelays(id.peer)
+			s.Relays = slices.Clone(appCfg.P2P.Relays)
+		}
+	}
+	idLock, peerID := id.lock, id.peer
 	pc, gate, err := p2pHostConfig(mode, s, idPath, appCfg.P2PRelayOverrides)
 	if err != nil {
-		return nil, mode, err
-	}
-	ctx, cancel := context.WithCancel(context.WithoutCancel(appContext(appCfg)))
-	host, err := n.newHost(ctx, pc)
-	if err != nil {
+		n.releaseIdentity(&id)
 		cancel()
 		return nil, mode, err
+	}
+	var lan *lanSessions
+	if mode == config.P2PModeShare && pc.MDNS && s.LANPairing {
+		lan = newLANSessions(cmp.Or(strings.TrimSpace(s.LANName), "LocalAI"))
+		pc.LANPair = &p2pnet.LANPairing{Name: lan.name, Version: internal.Version, Begin: lan.begin}
+	}
+	host, err := n.newHost(ctx, pc)
+	if err != nil {
+		n.releaseIdentity(&id)
+		cancel()
+		return nil, mode, err
+	}
+	if idLock != nil && host.ID() != peerID {
+		// The key file changed between the lock and the start.
+		_ = host.Close()
+		n.releaseIdentity(&id)
+		cancel()
+		return nil, mode, fmt.Errorf("p2p: the identity in %s changed while P2P started", idPath)
 	}
 	// Startup overrides shadow the managed setting without rewriting it.
 	// Never let the manager probe or sync relays from a shadowed source.
@@ -341,18 +589,31 @@ func (n *p2pNet) startRuntime() (*p2pRuntime, config.P2PMode, error) {
 		s.NoRelayPaired = true
 	}
 	rt := &p2pRuntime{
+		lan:          lan,
 		manageRelays: managed,
-		net:          n, mode: mode, cfg: s, host: host, gate: gate, ctx: ctx, cancel: cancel,
+		net:          n, mode: mode, cfg: s, host: host, gate: gate, ctx: ctx, cancel: cancel, idLock: idLock,
 		peers: map[p2pnet.ID]struct{}{}, touched: map[p2pnet.ID]time.Time{},
 	}
+	rt.peer, rt.kept = peerID, kept
 	if appCfg.P2PRelayOverrides != nil || len(s.Relays) == 0 {
 		rt.openCarriers = pc.StaticRelays
 	}
+	// The relay manager loads rt.cfg.Relays, which nothing changes after
+	// this: record that list, not the setting, which may have moved since it
+	// was copied above. Recorded before the manager exists, so its first
+	// enrolment already passes the check.
+	if managed {
+		n.setAppliedRelays(rt, rt.cfg.Relays)
+	}
 	if mode == config.P2PModeShare {
 		if err := rt.startShare(); err != nil {
-			rt.close()
+			n.clearAppliedRelays()
+			rt.close(false)
 			return nil, mode, err
 		}
+	}
+	if lan != nil {
+		lan.runtime.Store(rt)
 	}
 	return rt, mode, nil
 }
@@ -393,7 +654,8 @@ func (rt *p2pRuntime) startShare() error {
 		rm, err := rt.net.relayFactory(relayManagerConfig{
 			Host:        rt.host,
 			LoadRelays:  func() []config.P2PRelay { return slices.Clone(rt.cfg.Relays) },
-			SaveRelays:  app.saveP2PRelays,
+			SaveRelays:  rt.saveManagedRelays,
+			Credentials: p2pCredentialSource{a: app, rt: rt},
 			PairedPeers: rt.pairedPeerStrings,
 			NodePeers:   rt.splitNodePeers,
 		})
@@ -457,7 +719,9 @@ func (rt *p2pRuntime) startShare() error {
 	return nil
 }
 
-func (rt *p2pRuntime) close() {
+// close stops everything. With keep, the lock of the identity stays taken and
+// is returned; otherwise it is released.
+func (rt *p2pRuntime) close(keep bool) *heldIdentity {
 	rt.cancel()
 	if rt.sub != nil {
 		_ = rt.sub.Unsubscribe()
@@ -480,6 +744,158 @@ func (rt *p2pRuntime) close() {
 		xlog.Debug("P2P host close", "error", err)
 	}
 	rt.wg.Wait()
+	if rt.idLock == nil {
+		return nil
+	}
+	held := &heldIdentity{lock: rt.idLock, peer: rt.peer}
+	if keep {
+		return held
+	}
+	rt.net.releaseIdentity(held)
+	return nil
+}
+
+// identityLockError is a failure to take the lock of the peer identity:
+// another frontend holds it, or the database cannot be reached. P2P tries
+// again later (see scheduleIdentityRetryLocked).
+type identityLockError struct{ err error }
+
+func (e *identityLockError) Error() string { return e.err.Error() }
+func (e *identityLockError) Unwrap() error { return e.err }
+
+// errIdentityInUse says that another frontend runs the peer identity.
+var errIdentityInUse = errors.New("p2p: another frontend runs this peer identity")
+
+// lockIdentity takes, in distributed mode, a cluster-wide lock on the peer
+// ID of the identity at idPath, before a host starts with it. Two hosts with
+// one peer ID (frontends that share a data path, so one identity.key) answer
+// for each other on the DHT and the relays, and a paired device reaches either
+// one at random. So only one frontend runs it: the others send their P2P
+// operations to that one (see route) and try the lock again later (see
+// scheduleIdentityRetryLocked). In standalone mode there is no lock.
+func (n *p2pNet) lockIdentity(ctx context.Context, idPath string) (*advisorylock.HeldLock, p2pnet.ID, error) {
+	var db *gorm.DB
+	if n.identityLockDB != nil {
+		db = n.identityLockDB()
+	} else {
+		db = n.app.distributedDB()
+	}
+	if db == nil {
+		return nil, "", nil
+	}
+	if _, err := p2pnet.LoadOrCreateIdentity(idPath); err != nil {
+		return nil, "", err
+	}
+	peerID, err := p2pnet.IdentityPeerID(idPath)
+	if err != nil {
+		return nil, "", err
+	}
+	lock := advisorylock.NewHeldLock(db, advisorylock.KeyFromString("p2p-identity:"+peerID.String()))
+	try := n.tryIdentityLock
+	if try == nil {
+		try = func(ctx context.Context, l *advisorylock.HeldLock) (bool, error) { return l.TryAcquire(ctx) }
+	}
+	ok, err := try(ctx, lock)
+	if err != nil {
+		lock.Close()
+		return nil, "", fmt.Errorf("p2p: checking that no other frontend runs peer %s: %w", peerID, err)
+	}
+	if !ok {
+		lock.Close()
+		// The status of a frontend that forwards is the one of the owner;
+		// this text shows when the owner records nothing (an older release).
+		return nil, "", fmt.Errorf("%w: peer %s of %s; this frontend forwards P2P requests to it once it has recorded itself, and takes over when it stops", errIdentityInUse, peerID, idPath)
+	}
+	return lock, peerID, nil
+}
+
+// watchIdentityLock checks, while rt runs, that its frontend still holds
+// the lock of its identity. The lock lives on a database session; when the
+// session is lost (a database restart, a network cut), another frontend can
+// take the lock and start the same identity. The host stops then, and P2P
+// starts again once the lock can be taken.
+func (rt *p2pRuntime) watchIdentityLock() {
+	n := rt.net
+	interval := n.identityCheckInterval
+	if interval <= 0 {
+		interval = p2pIdentityCheckInterval
+	}
+	t := time.NewTicker(interval)
+	defer t.Stop()
+	for {
+		select {
+		case <-rt.ctx.Done():
+			return
+		case <-t.C:
+		}
+		// Not rt.ctx: a restart cancels it while it keeps the lock, and a
+		// check cut short drops the session that holds it.
+		if n.verifyLock(context.WithoutCancel(rt.ctx), rt.idLock) {
+			if !rt.claimed.Load() {
+				n.mu.Lock()
+				if n.rt == rt {
+					n.claimOwner(rt)
+				}
+				n.mu.Unlock()
+			}
+			continue
+		}
+		if rt.ctx.Err() != nil {
+			return
+		}
+		xlog.Error("P2P stopped: this frontend lost the lock of its peer identity; it starts again once it can take the lock", "peer", rt.host.ID().String())
+		n.mu.Lock()
+		stopped := n.rt == rt
+		if stopped {
+			n.stopLocked(false)
+			n.mode = config.P2PModeOff
+			n.lastErr = "p2p: this frontend lost the lock of its peer identity; retrying"
+			n.scheduleIdentityRetryLocked(false)
+		}
+		lastErr, hook := n.lastErr, n.onIdentityLockLost
+		n.mu.Unlock()
+		if stopped && hook != nil {
+			hook(lastErr)
+		}
+		return
+	}
+}
+
+// scheduleIdentityRetryLocked starts P2P again later, after it could not start
+// or stopped for the lock of its identity. While another frontend holds it
+// (inUse) the delay is fixed, so that a takeover is quick; for a database that
+// cannot be reached it grows. n.mu must be held. A restart from elsewhere
+// cancels it.
+func (n *p2pNet) scheduleIdentityRetryLocked(inUse bool) {
+	if n.closed {
+		return
+	}
+	base := n.identityRetryBase
+	if base <= 0 {
+		base = p2pIdentityRetryBase
+	}
+	switch {
+	case inUse || n.identityRetryDelay < base:
+		n.identityRetryDelay = base
+	case n.identityRetryDelay < p2pIdentityRetryMax:
+		n.identityRetryDelay = min(2*n.identityRetryDelay, p2pIdentityRetryMax)
+	}
+	if n.identityRetry != nil {
+		n.identityRetry.Stop()
+	}
+	var t *time.Timer
+	t = time.AfterFunc(n.identityRetryDelay, func() {
+		n.mu.Lock()
+		defer n.mu.Unlock()
+		if n.identityRetry != t || n.closed || n.rt != nil {
+			return
+		}
+		n.identityRetry = nil
+		if err := n.startLocked(true, nil); err != nil {
+			xlog.Debug("P2P still cannot take its peer identity", "error", err)
+		}
+	})
+	n.identityRetry = t
 }
 
 // linkAddrs are the direct addresses an invite carries: the public ones.
@@ -939,10 +1355,20 @@ func (rt *p2pRuntime) relayServiceInfo() p2papi.RelayServiceInfo {
 // p2pBroadcaster is the fan-out between the frontends (NATS or PostgreSQL), or
 // nil on a single server.
 func (a *Application) p2pBroadcaster() messaging.Broadcaster {
+	if c := a.p2p().cluster.Load(); c != nil && c.bus != nil {
+		return c.bus
+	}
 	if a.distributed == nil || a.distributed.Broadcaster == nil {
 		return nil
 	}
 	return a.distributed.Broadcaster
+}
+
+// saveManagedRelays is the save of the relay manager of rt (the relay API):
+// the manager now dials its own list, so it is recorded first.
+func (rt *p2pRuntime) saveManagedRelays(relays []config.P2PRelay) error {
+	rt.net.relaysSavedBy(rt, relays)
+	return rt.net.app.saveP2PRelays(relays)
 }
 
 // p2pRelays reads the p2p_relays setting.
@@ -958,14 +1384,26 @@ func (a *Application) saveP2PRelays(relays []config.P2PRelay) error {
 		return err
 	}
 	cfg := a.ApplicationConfig()
-	cfg.P2P.Relays = slices.Clone(relays)
-	if cfg.DynamicConfigsDir == "" {
-		return nil
+	next := slices.Clone(relays)
+	changed := !config.P2PRelaysEqual(cfg.P2P.Relays, next)
+	// No gate to raise here: the relay tokens follow the list itself, compared
+	// with the one the running relay manager was built on (relaysApplied).
+	// The file first: when it cannot be written, the list in memory stays the
+	// one the next start will read.
+	if cfg.DynamicConfigsDir != "" {
+		persisted, err := cfg.ReadPersistedSettings()
+		if err == nil {
+			persisted.P2PRelays = &next
+			err = cfg.WritePersistedSettings(persisted)
+		}
+		if err != nil {
+			return err
+		}
 	}
-	persisted, err := cfg.ReadPersistedSettings()
-	if err != nil {
-		return err
+	cfg.P2P.Relays = slices.Clone(next)
+	// Only a change: an empty list that was always empty records nothing.
+	if changed {
+		a.recordRelays(next)
 	}
-	persisted.P2PRelays = &cfg.P2P.Relays
-	return cfg.WritePersistedSettings(persisted)
+	return nil
 }

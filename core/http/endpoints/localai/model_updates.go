@@ -283,17 +283,23 @@ func SetModelHoldEndpoint(d ModelUpgradeDeps) echo.HandlerFunc {
 	}
 }
 
+// AdoptNeedsInputCode is the code of an adoption refusal that a person can
+// settle by naming the gallery and the entry (more than one gallery matches,
+// or none does). A client that adopts many models at once sorts these from the
+// refusals that name no way forward.
+const AdoptNeedsInputCode = "adopt_needs_input"
+
 // AdoptModelEndpoint records the gallery origin of a model installed by an
 // earlier release.
 // @Summary Track the updates of a model installed by an earlier release
-// @Description A model installed before LocalAI recorded the origin of gallery installs shows as unknown in GET /api/models/updates. Adopt records the gallery entry it came from, the files it has and what the gallery would write as its config, so the next check compares it like any other model. The model config on disk is not changed: a key changed by hand reads as an edit. Without a body the entry is found by the model's names, and only when exactly one gallery lists it; otherwise the answer lists the candidates (gallery@entry) and the request must name the gallery (and the entry). Refused with 409 when the model already records its origin, an upgrade runs, or more than one gallery matches; with 422 when the model has no record of a gallery install or no gallery entry matches.
+// @Description A model installed before LocalAI recorded the origin of gallery installs shows as unknown in GET /api/models/updates. Adopt records the gallery entry it came from, the files it has and what the gallery would write as its config, so the next check compares it like any other model. The model config on disk is not changed: a key changed by hand reads as an edit. Without a body the entry is found by the model's names, and only when exactly one gallery lists it; otherwise the answer lists the candidates (gallery@entry) and the request must name the gallery (and the entry). Refused with 409 when the model already records its origin, an upgrade runs, or more than one gallery matches; with 422 when the model has no record of a gallery install or no gallery entry matches. A refusal that a person can settle by naming the gallery and entry (more than one gallery matches, or none does) has code adopt_needs_input. The body takes gallery and entry: entry is the name of the entry in that gallery, and the pair is checked against the galleries configured now.
 // @Tags models
 // @Param name path string true "Installed model name"
 // @Param request body schema.ModelAdoptRequest false "Gallery and entry"
 // @Success 200 {object} schema.ModelAdoptResponse "Adopted"
 // @Failure 404 {object} schema.ModelUpgradeError "Not installed"
-// @Failure 409 {object} schema.ModelUpgradeError "Already adopted, busy, or more than one candidate"
-// @Failure 422 {object} schema.ModelUpgradeError "No record of a gallery install, or no candidate"
+// @Failure 409 {object} schema.ModelUpgradeError "Already adopted, busy, or more than one candidate (code adopt_needs_input, with candidates)"
+// @Failure 422 {object} schema.ModelUpgradeError "No record of a gallery install, or no candidate (code adopt_needs_input, with the entries that match the model's name, if any)"
 // @Router /api/models/{name}/adopt [post]
 func AdoptModelEndpoint(d ModelUpgradeDeps) echo.HandlerFunc {
 	return func(c echo.Context) error {
@@ -314,9 +320,9 @@ func AdoptModelEndpoint(d ModelUpgradeDeps) echo.HandlerFunc {
 			var none *modelupdates.ErrNoCandidate
 			switch {
 			case errors.As(err, &ambiguous):
-				return c.JSON(http.StatusConflict, schema.ModelUpgradeError{Error: err.Error(), Candidates: candidateStrings(ambiguous.Candidates)})
+				return c.JSON(http.StatusConflict, schema.ModelUpgradeError{Error: err.Error(), Code: AdoptNeedsInputCode, Candidates: candidateStrings(ambiguous.Candidates)})
 			case errors.As(err, &none):
-				return c.JSON(http.StatusUnprocessableEntity, schema.ModelUpgradeError{Error: err.Error(), Candidates: candidateStrings(none.Candidates)})
+				return c.JSON(http.StatusUnprocessableEntity, schema.ModelUpgradeError{Error: err.Error(), Code: AdoptNeedsInputCode, Candidates: candidateStrings(none.Candidates)})
 			case errors.Is(err, modelupdates.ErrNoInstallRecord):
 				return c.JSON(http.StatusUnprocessableEntity, schema.ModelUpgradeError{Error: err.Error()})
 			case errors.Is(err, modelupdates.ErrAlreadyAdopted):
@@ -325,6 +331,38 @@ func AdoptModelEndpoint(d ModelUpgradeDeps) echo.HandlerFunc {
 			return modelUpgradeError(c, err)
 		}
 		return c.JSON(http.StatusOK, schema.ModelAdoptResponse{Name: res.Name, Gallery: res.Gallery, Entry: res.Entry, FilesMatch: res.FilesMatch})
+	}
+}
+
+// DismissModelsEndpoint leaves models untracked, or tracks them again.
+// @Summary Leave models untracked, or track them again
+// @Description A model installed before LocalAI recorded the origin of gallery installs shows as unknown in GET /api/models/updates. When it cannot be adopted, or is not wanted, dismiss it: the answer of GET /api/models/updates then marks it dismissed and it never needs a person, so no page counts it. With dismissed false the listed models are tracked again (shown as unknown, ready to adopt). The list is kept on the server, in the models directory, so it survives a reload and applies to every browser and frontend. Only a model with no recorded origin can be dismissed; the others, and unknown names, are returned in skipped and the rest is still applied. Nothing is deleted and no model file changes.
+// @Tags models
+// @Param request body schema.ModelDismissRequest true "Names, and dismissed true or false"
+// @Success 200 {object} schema.ModelDismissResponse "The models that changed and the ones skipped"
+// @Failure 400 {object} schema.ModelUpgradeError "No names"
+// @Router /api/models/updates/dismiss [post]
+func DismissModelsEndpoint(d ModelUpgradeDeps) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		var svc *modelupdates.Service
+		if d.Updates != nil {
+			svc = d.Updates()
+		}
+		if svc == nil {
+			return c.JSON(http.StatusServiceUnavailable, schema.ModelUpgradeError{Error: "model updates are not available: no model gallery is configured"})
+		}
+		var req schema.ModelDismissRequest
+		if err := c.Bind(&req); err != nil {
+			return c.JSON(http.StatusBadRequest, schema.ModelUpgradeError{Error: "invalid body: " + err.Error()})
+		}
+		if len(req.Names) == 0 {
+			return c.JSON(http.StatusBadRequest, schema.ModelUpgradeError{Error: "names must list at least one model"})
+		}
+		res, err := svc.SetDismissed(req.Names, req.Dismissed)
+		if err != nil {
+			return modelUpgradeError(c, err)
+		}
+		return c.JSON(http.StatusOK, schema.ModelDismissResponse{Dismissed: req.Dismissed, Changed: res.Changed, Skipped: res.Skipped})
 	}
 }
 

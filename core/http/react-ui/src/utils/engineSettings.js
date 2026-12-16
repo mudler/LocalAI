@@ -111,7 +111,7 @@ export function itemId(item) {
  * estimate request to setting ids.
  *
  * Each item is { id, name, key, option, names, type, enum, default, min, max,
- * doc, group, flag, composite }: `name` is the flag key of the server's table,
+ * doc, group, flag, env, hardware, composite }: `name` is the flag key of the server's table,
  * `key` the YAML path (or `option` and its spellings `names` for an options
  * entry), `flag` the first command-line spelling. A plain list of flags is read
  * too. Unknown types become strings, and a setting with neither a key nor an
@@ -138,6 +138,10 @@ export function normalizeSchema(raw) {
       option: option ? String(option) : undefined,
       names,
       enum: Array.isArray(f.enum) && f.enum.length ? f.enum.map(String) : undefined,
+      // Named values of a setting that otherwise takes a whole number (auto, off as 0).
+      named: Array.isArray(f.named) && f.named.length
+        ? f.named.map(n => ({ value: String(n.value), word: String(n.word || n.value), aliases: Array.isArray(n.aliases) ? n.aliases.map(String) : [] }))
+        : undefined,
       default: f.default,
       min: typeof f.min === 'number' ? f.min : undefined,
       max: typeof f.max === 'number' ? f.max : undefined,
@@ -147,6 +151,10 @@ export function normalizeSchema(raw) {
       cli: Array.isArray(f.cli) ? f.cli.map(String) : [],
       // An option LocalAI's backend reads that the engine's command line lacks.
       localAIOnly: Boolean(f.localai_only),
+      // The environment variable the backend sets from the option, and the
+      // hardware the setting changes (it does nothing elsewhere).
+      env: f.env ? String(f.env) : undefined,
+      hardware: f.hardware ? String(f.hardware) : undefined,
     }
     item.type = item.enum ? 'enum' : (TYPE_ALIASES[String(f.type || '').toLowerCase()] || 'string')
     item.id = itemId(item)
@@ -208,6 +216,10 @@ export function normalizeSchema(raw) {
     set: p.profile && p.set ? String(p.set) : '',
     streams: Number(p.streams) > 0 ? Number(p.streams) : 0,
     bestFor: p.best_for ? String(p.best_for) : '',
+    draftMode: p.profile && p.draft_mode ? String(p.draft_mode) : '',
+    // Options entries (by name) another section writes, which the profile
+    // removes and which must be absent for it to be current.
+    clears: p.profile && Array.isArray(p.clears) ? p.clears.map(String) : [],
     memory: Object.fromEntries(Object.entries(p.profile && p.memory ? p.memory : {}).map(([kind, m]) => [kind, {
       settings: mapKeys(m?.settings),
       tight: mapKeys(m?.tight),
@@ -236,6 +248,14 @@ export function normalizeSchema(raw) {
     // slot count), two independent choices.
     profiles: presets.filter(p => p.profile && p.set === ''),
     concurrency: presets.filter(p => p.profile && p.set === CONCURRENCY_SET),
+    // The drafting setups: each picks a drafting mode (draftMode) and the
+    // settings that suit one use. Only with the drafting capability.
+    draftProfiles: drafting ? presets.filter(p => p.profile && p.set === DRAFTING_SET) : [],
+    // Who places the model: llama.cpp's fitting (Auto) or the fields.
+    placementProfiles: presets.filter(p => p.profile && p.set === PLACEMENT_SET),
+    // The LocalAI speed patches: Recommended (every switch unset) or Upstream
+    // (every switch off). Any other values of the switches read as Custom.
+    patchProfiles: presets.filter(p => p.profile && p.set === PATCHES_SET),
     memory: normalizeMemory(raw?.memory),
     // The groups drawn closed: rarely used or risky settings.
     collapsed: new Set(Array.isArray(raw?.collapsed_groups) ? raw.collapsed_groups.map(groupId) : []),
@@ -250,6 +270,15 @@ export function normalizeSchema(raw) {
 
 // The set of the concurrency profiles.
 export const CONCURRENCY_SET = 'concurrency'
+// The set of the drafting profiles.
+export const DRAFTING_SET = 'drafting'
+// The set of the placement profiles.
+export const PLACEMENT_SET = 'placement'
+// The set of the patch profiles: the LocalAI speed patches as they decide
+// (every switch unset) or all of them off.
+export const PATCHES_SET = 'patches'
+// The group of the patch switches, which draws the patch profiles on top.
+export const PATCHES_GROUP = 'localai_patches'
 
 // The memory kinds, in the order the editor offers them.
 export const MEMORY_KINDS = ['unified', 'discrete', 'system']
@@ -273,12 +302,14 @@ function normalizeMemory(raw) {
 }
 
 // The drafting capability as the Drafting section reads it:
-//   { group, typeItem, modelItem, offType, streams, modes }
+//   { group, typeItem, modelItem, offType, streams, length, modes }
 // streams is { option, names, default, doc, item } where item is the setting
 // of the table when the engine lists one (the backend reads the option either
 // way). Each mode is { id, label, doc, note, types, model, needs, auto, set,
-// fields }, with set and fields as setting ids. The kind, the model and the
-// streams settings are marked `drafting`, so no other part draws them. Null
+// fields }, with set and fields as setting ids. length is the draft length
+// choice drawn under every mode but Off, or null (see normalizeLength). The
+// kind, the model, the streams and the length settings are marked `drafting`,
+// so no other part draws them. Null
 // when the description names a setting the table lacks.
 function normalizeDrafting(raw, byName, aliases, items) {
   const typeItem = byName.get(raw?.type_key)
@@ -302,10 +333,11 @@ function normalizeDrafting(raw, byName, aliases, items) {
     }
     for (const n of item.names) aliases.set(n, item.names)
     item.drafting = true
-    streams = { option, names: item.names, default: String(raw.streams.default ?? ''), doc: String(raw.streams.doc ?? ''), item }
+    streams = { option, names: item.names, default: String(raw.streams.default ?? ''), fixedDefault: String(raw.streams.fixed_default ?? ''), doc: String(raw.streams.doc ?? ''), item }
   }
   typeItem.drafting = true
   modelItem.drafting = true
+  const length = normalizeLength(raw.length, byName)
   const modes = raw.modes.filter(m => m?.id).map(m => ({
     id: String(m.id),
     label: m.label ? String(m.label) : String(m.id),
@@ -315,6 +347,7 @@ function normalizeDrafting(raw, byName, aliases, items) {
     model: Boolean(m.model),
     needs: m.needs ? String(m.needs) : '',
     auto: Boolean(m.auto),
+    unset: Boolean(m.unset),
     set: Object.fromEntries(Object.entries(m.set || {}).filter(([k]) => idOf(k)).map(([k, v]) => [idOf(k), v])),
     fields: (Array.isArray(m.fields) ? m.fields : []).map(idOf).filter(Boolean),
   }))
@@ -324,7 +357,33 @@ function normalizeDrafting(raw, byName, aliases, items) {
     modelItem,
     offType: raw.off_type ? String(raw.off_type) : '',
     streams,
+    length,
     modes,
+  }
+}
+
+// The draft length choice: { item, legacy, max, choices, auto, off, aliases,
+// legacyTrue, legacyFalse }. item is the enum setting the choice writes,
+// choices its values without off. legacy is an older bool setting item
+// replaces, or null. Null without the enum setting.
+function normalizeLength(raw, byName) {
+  const item = byName.get(String(raw?.key ?? ''))
+  if (!item?.enum) return null
+  const legacy = byName.get(String(raw.legacy_key ?? '')) || null
+  item.drafting = true
+  if (legacy) legacy.drafting = true
+  const off = String(raw.off ?? '')
+  return {
+    item,
+    legacy,
+    // The setting of the longest draft, which Automatic picks when unset.
+    max: byName.get(String(raw.max_key ?? '')) || null,
+    choices: item.enum.filter(v => v !== off),
+    auto: String(raw.auto ?? ''),
+    off,
+    aliases: { ...(raw.aliases || {}) },
+    legacyTrue: String(raw.legacy_true ?? ''),
+    legacyFalse: String(raw.legacy_false ?? ''),
   }
 }
 
@@ -420,6 +479,16 @@ export function writeItem(draft, item, value) {
 }
 
 /**
+ * The named value of a setting with named values that a value holds, matched
+ * by value or alias without regard to case, or undefined (unset, or a number).
+ */
+export function namedChoice(item, value) {
+  if (!item.named || value === undefined || value === null) return undefined
+  const v = String(value).trim().toLowerCase()
+  return item.named.find(n => n.value === v || n.aliases.includes(v))?.value
+}
+
+/**
  * Checks the text typed for a setting. Returns { ok, value } or
  * { ok: false, error, params }; error is a key under engineSettings.errors.
  * Empty text is valid and means "not set".
@@ -427,6 +496,12 @@ export function writeItem(draft, item, value) {
 export function validate(item, text) {
   const s = String(text ?? '').trim()
   if (s === '') return { ok: true, value: undefined }
+  if (item.named) {
+    const named = namedChoice(item, s)
+    if (named !== undefined) return { ok: true, value: named }
+    const got = validate({ ...item, named: undefined, type: 'int' }, s)
+    return got.ok ? { ok: true, value: String(got.value) } : got
+  }
   if (item.type === 'int' || item.type === 'float') {
     const n = Number(s)
     if (!Number.isFinite(n) || (item.type === 'int' && !/^-?\d+$/.test(s))) {
@@ -634,6 +709,11 @@ export function applyPreset(schema, draft, preset, placementEntry) {
     const item = itemById(schema, id)
     if (item) writeItem(draft, item, value)
   }
+  if (preset.clears?.length) {
+    const rest = listOf(draft.options).filter(e => !preset.clears.includes(splitEntry(e).name))
+    if (rest.length) draft.options = rest
+    else delete draft.options
+  }
   if (preset.placement && placementEntry && schema.placement) {
     const next = writeEntry(draft.options, schema.placement.names, placementEntry)
     if (next) draft.options = next
@@ -659,6 +739,9 @@ export function resolveProfile(profile, kind, tight = false) {
 
 // The profiles of a set.
 function profilesIn(schema, set = '') {
+  if (set === DRAFTING_SET) return schema?.draftProfiles || []
+  if (set === PLACEMENT_SET) return schema?.placementProfiles || []
+  if (set === PATCHES_SET) return schema?.patchProfiles || []
   return set ? schema?.concurrency || [] : schema?.profiles || []
 }
 
@@ -676,10 +759,14 @@ function holds(schema, values, settings) {
  * The profile a value map holds, resolved for the memory kind: the first one
  * of the set whose every setting has its value (unset for null), with or
  * without its tight settings; else null. Numbers and booleans are compared
- * as written, so "2048" in a file matches 2048.
+ * as written, so "2048" in a file matches 2048. A profile that picks a
+ * drafting mode also needs `mode`, the drafting mode the values show
+ * (utils/drafting.js).
  */
-export function heldProfile(schema, values, { set = '', kind } = {}) {
+export function heldProfile(schema, values, { set = '', kind, mode } = {}) {
   for (const p of profilesIn(schema, set)) {
+    if (p.draftMode && p.draftMode !== mode) continue
+    if (p.clears?.length && listOf(values.options).some(e => p.clears.includes(splitEntry(e).name))) continue
     const plain = resolveProfile(p, kind, false)
     if (holds(schema, values, plain.settings)) return plain
     const tight = resolveProfile(p, kind, true)
@@ -699,10 +786,11 @@ export function readProfile(schema, values, opts = {}) {
  * are unset first: a value is removed only when it came from a profile. So
  * Default after 32+ streams removes the 8-bit KV cache that 32+ wrote, and
  * keeps one the person set. A profile from resolveProfile is matched on its
- * own memory kind.
+ * own memory kind. `mode` is the drafting mode the draft shows, for the
+ * drafting profiles (utils/drafting.js applyDraftProfile writes their mode).
  */
-export function applyProfile(schema, draft, profile) {
-  const from = heldProfile(schema, draft, { set: profile.set || '', kind: profile.kind })
+export function applyProfile(schema, draft, profile, { mode } = {}) {
+  const from = heldProfile(schema, draft, { set: profile.set || '', kind: profile.kind, mode })
   if (from && from.id !== profile.id) {
     for (const [id, v] of Object.entries(from.settings)) {
       if (v === null || v === undefined || id in profile.settings) continue

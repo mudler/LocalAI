@@ -18,7 +18,9 @@ import './wellKnown.css'
 //   starters                the default prompts (the former starters)
 //   filesOn                 files work on this server; without them only the
 //                           defaults show and nothing can be edited
-export default function ShortcutsRow({ onPick, onEditWithAssistant, starters, filesOn = true }) {
+//   quiet                   Home's form: a broken file is marked on Edit
+//                           instead of in a line of its own
+export default function ShortcutsRow({ onPick, onEditWithAssistant, starters, filesOn = true, quiet = false }) {
   const { t } = useTranslation('workspace')
   const { t: tc } = useTranslation('chat')
   const wk = useWellKnown('shortcuts', { enabled: filesOn })
@@ -36,8 +38,10 @@ export default function ShortcutsRow({ onPick, onEditWithAssistant, starters, fi
     return () => { window.removeEventListener(SHORTCUT_ADDED_EVENT, on); clearTimeout(timer) }
   }, [])
 
+  const invalid = !!wk.doc && !wk.doc.valid
+
   return (
-    <div className={`wk-shortcuts${flash ? ' wk-shortcuts--flash' : ''}`} data-testid="chat-shortcuts">
+    <div className={`wk-shortcuts${quiet ? ' wk-shortcuts--quiet' : ''}${flash ? ' wk-shortcuts--flash' : ''}`} data-testid="chat-shortcuts">
       {items.length > 0 && (
         <div className="wk-shortcuts__chips" role="list" aria-label={t('wellKnown.shortcuts.title')}>
           {items.map((s, i) => (
@@ -54,9 +58,13 @@ export default function ShortcutsRow({ onPick, onEditWithAssistant, starters, fi
       {filesOn && (
         <div className="wk-shortcuts__note">
           {!fromFile && <span className="wk-src">{t('wellKnown.shortcuts.defaults')}</span>}
-          {wk.doc && !wk.doc.valid && <span className="wk-src" role="status"><Icon name="warning" /> {t('wellKnown.shortcuts.invalid')}</span>}
-          <button ref={anchor} type="button" className="wk-linkbtn" aria-expanded={open} onClick={() => setOpen(o => !o)} data-testid="chat-shortcuts-edit">
-            <Icon name="sliders" /> {t('wellKnown.shortcuts.edit')}
+          {!quiet && invalid && <span className="wk-src" role="status"><Icon name="warning" /> {t('wellKnown.shortcuts.invalid')}</span>}
+          <button
+            ref={anchor} type="button" className="wk-linkbtn" aria-expanded={open} onClick={() => setOpen(o => !o)} data-testid="chat-shortcuts-edit"
+            data-invalid={quiet && invalid ? 'true' : undefined} title={quiet && invalid ? t('wellKnown.shortcuts.invalid') : undefined}
+          >
+            <Icon name={quiet && invalid ? 'warning' : 'sliders'} /> {t('wellKnown.shortcuts.edit')}
+            {quiet && invalid && <span className="sr-only" role="status">{t('wellKnown.shortcuts.invalid')}</span>}
           </button>
           {onEditWithAssistant && (
             <button type="button" className="wk-linkbtn" onClick={onEditWithAssistant} data-testid="chat-shortcuts-assistant">

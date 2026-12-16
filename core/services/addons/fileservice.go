@@ -4,6 +4,7 @@ package addons
 import (
 	"context"
 	"errors"
+	"os"
 
 	"github.com/mudler/LocalAI/core/services/addons/packages"
 	"github.com/mudler/LocalAI/core/services/addons/uploads"
@@ -11,15 +12,20 @@ import (
 	"github.com/mudler/LocalAI/pkg/addons/zipformat"
 )
 
+// SignedOrigin is the Origin of a signed file in FileView.
+const SignedOrigin = "signed file"
+
 // FileView is what the administrator sees of a staged zip before the install
 // dialog: what it is, how it relates to the installed add-on, and the digest
 // the approval binds to. It carries no path and no credential.
 type FileView struct {
-	FileID string `json:"fileId"`
-	Name   string `json:"name"`
-	Size   int64  `json:"size"`
-	// SHA256 is the digest of the whole file, in hex. The install approval
-	// binds to "sha256:" plus this value.
+	ManualReview *ManualFileReview `json:"manualReview,omitempty"`
+	FileID       string            `json:"fileId"`
+	Name         string            `json:"name"`
+	Size         int64             `json:"size"`
+	// SHA256 is the digest of the whole file, in hex. For an unsigned zip the
+	// install approval binds to "sha256:" plus this value; for a signed file it
+	// binds to the signed digest that the preview answers.
 	SHA256   string `json:"sha256"`
 	AddonID  string `json:"addonId"`
 	Title    string `json:"title"`
@@ -34,9 +40,24 @@ type FileView struct {
 	InstalledVersion string   `json:"installedVersion,omitempty"`
 	// Relation is new, upgrade, same or downgrade.
 	Relation string `json:"relation"`
-	// Source and Origin say that nothing signs the file.
+	// Source is what the preview and install send as sourceId. Origin says
+	// whether anything signs the file.
 	Source string `json:"source"`
 	Origin string `json:"origin"`
+	// Signed is set when the signature of a signed bundle passed. The fields
+	// below are set only then, from the verified stage.
+	Signed bool `json:"signed"`
+	// Signer and Issuer are the identity the signature was checked against.
+	// Signer is empty for the official library.
+	Signer   string `json:"signer,omitempty"`
+	Issuer   string `json:"issuer,omitempty"`
+	Official bool   `json:"official,omitempty"`
+	// LibraryID and LibraryURL name the library of later releases. The
+	// signature does not cover them. NewLibrary says that this server does not
+	// have the library: a completed install adds it.
+	LibraryID  string `json:"libraryId,omitempty"`
+	LibraryURL string `json:"libraryUrl,omitempty"`
+	NewLibrary bool   `json:"newLibrary,omitempty"`
 }
 
 // FileBegin opens an upload. It returns the ID of the upload and the byte limit.
@@ -49,7 +70,7 @@ func (m *Manager) FileBegin(ctx context.Context, actor contract.Actor, name stri
 		return "", 0, ErrNoFileInstall
 	}
 	max, _ := m.installer.Limits()
-	id, e := store.Begin(actor.UserID, packages.SafeFileName(name), max)
+	id, e := store.BeginBound(manualOwner(actor), actor.UserID, packages.SafeFileName(name), max)
 	return id, max, e
 }
 
@@ -62,19 +83,29 @@ func (m *Manager) FileChunk(ctx context.Context, actor contract.Actor, id string
 	if store == nil {
 		return ErrNoFileInstall
 	}
-	return store.Append(id, actor.UserID, offset, data)
+	return store.Append(id, manualOwner(actor), offset, data)
 }
 
 // FileAbort drops an upload that did not finish.
 func (m *Manager) FileAbort(ctx context.Context, actor contract.Actor, id string) {
 	if store := m.uploadStore(); store != nil && m.authorize(ctx, actor) == nil {
-		store.Abort(id, actor.UserID)
+		store.Abort(id, manualOwner(actor))
 	}
 }
 
 // FileFinish closes the upload and verifies the file as the install will: the
 // staged package is built and thrown away. A file that fails is removed.
 func (m *Manager) FileFinish(ctx context.Context, actor contract.Actor, id string) (FileView, error) {
+	return m.finishFile(ctx, actor, id, false)
+}
+
+// FileFinishInteractive is called only for a newly uploaded file on the
+// authenticated human surface. A describe or CLI link cannot create a review.
+func (m *Manager) FileFinishInteractive(ctx context.Context, actor contract.Actor, id string) (FileView, error) {
+	return m.finishFile(ctx, actor, id, true)
+}
+
+func (m *Manager) finishFile(ctx context.Context, actor contract.Actor, id string, interactive bool) (FileView, error) {
 	if e := m.authorize(ctx, actor); e != nil {
 		return FileView{}, e
 	}
@@ -82,13 +113,32 @@ func (m *Manager) FileFinish(ctx context.Context, actor contract.Actor, id strin
 	if store == nil {
 		return FileView{}, ErrNoFileInstall
 	}
-	entry, e := store.Finish(id, actor.UserID)
+	entry, e := store.Finish(id, manualOwner(actor))
 	if e != nil {
 		return FileView{}, e
 	}
 	v, e := m.describeStaged(ctx, actor, entry)
 	if e != nil {
-		_ = store.Remove(entry.ID, actor.UserID)
+		defer store.ReleaseEventually(entry.ID, actor.UserID)
+		var fe *packages.FileError
+		if interactive && errors.As(e, &fe) && mayInspectManualFile(fe.Code) && m.manualAdmin(ctx, actor) == nil {
+			p, _, err := store.Open(entry.ID, actor.UserID)
+			if err != nil {
+				return FileView{}, err
+			}
+			f, err := os.Open(p)
+			if err != nil {
+				return FileView{}, err
+			}
+			defer f.Close()
+			review, err := m.ReviewManualFile(ctx, actor, entry.Name, f)
+			if errors.Is(err, errVerifiedPublisherRequired) {
+				return FileView{}, &packages.FileError{Code: "verified_publisher_required", Msg: "Deployment policy requires a verified publisher."}
+			}
+			if err == nil {
+				return FileView{ManualReview: &review}, nil
+			}
+		}
 		return FileView{}, e
 	}
 	return v, nil
@@ -137,6 +187,11 @@ func (m *Manager) describeStaged(ctx context.Context, actor contract.Actor, entr
 	v := FileView{FileID: entry.ID, Name: entry.Name, Size: entry.Size, SHA256: entry.SHA256, AddonID: rc.Manifest.ID, Title: rc.Manifest.ID,
 		Version: rc.Manifest.Version, Platform: rc.Manifest.OS + "/" + rc.Manifest.Arch, API: rc.Manifest.API,
 		Source: zipformat.SourceID, Origin: zipformat.OriginLabel, Relation: FileNew}
+	if signedStage(rc) {
+		v.Origin, v.Signed, v.Signer, v.Official = SignedOrigin, true, rc.Signer, OfficialReceipt(rc)
+		v.Issuer, v.LibraryID, v.LibraryURL = staged.Library().Policy.Issuer, rc.SourceID, rc.SourceURL
+		v.NewLibrary = staged.UnknownSource()
+	}
 	if u := rc.Manifest.Capabilities.UI; u != nil && u.Title != nil && u.Title.Default() != "" {
 		v.Title = u.Title.Default()
 	}

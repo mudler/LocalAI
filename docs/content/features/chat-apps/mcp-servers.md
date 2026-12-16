@@ -140,13 +140,29 @@ with `***` first. The API returns it as `output` in the answer of
 ### How chats use them
 
 - **A chat with no agent** gets the tools of all your enabled connectors, next to
-  the MCP servers its model has.
+  the MCP servers its model has, except the connectors marked **Only for agents**.
+- **Only for agents** (`agents_only` in the API, off by default) keeps a connector
+  out of every chat without an agent: its tools are not sent to the model and the
+  tools panel of such a chat does not list it, nor does it serve its MCP Apps
+  there. A saved agent that names it uses it as before, and the connector stays
+  enabled. Use it for a connector you made for one agent, so its tool schemas do
+  not take room in the context of every plain chat. Like `enabled`, the field is
+  part of every `PUT`: a body without it sets it to `false`.
 - **A saved agent** names a connector as `connector:<id>` in its `mcp_servers` list;
   a name without the prefix is a server of the model. The agent form lists both.
   The agent holds the ID, so renaming a connector does not break it.
 - **A connector that cannot be used** (switched off, deleted, not yours, the
   address refused or the server down) gives the model a note, "unavailable this
   turn: MCP connector Docs (cannot be reached)", and never fails the turn.
+  A server that stays down is tried less and less often, at most once a minute;
+  saving the connector tries it again at once.
+- **A slow server** does not hold the turn: the servers of the model and the
+  connectors are asked side by side, and one that has not listed its tools
+  after 15 seconds is left out, with a note that it did not answer in time.
+  In distributed mode a frontend reuses the tool list of a model's servers for
+  up to 30 seconds. Each frontend keeps its own list and its own count of
+  failures, so for that long two frontends can offer different versions of a
+  tool; every call still goes to the server.
 - **Triggers and sub-agents** follow the rules of agents: a trigger with an agent
   gets what the agent names; a sub-agent gets the tools its parent names.
 - **Tool names.** A tool cannot take the name of a built-in tool or the add-on
@@ -154,6 +170,38 @@ with `***` first. The API returns it as `output` in the answer of
   offer a tool with the same name, each gets the connector's name in front:
   `docs__search`, `mail__search` (the connector's name in lower case, two underscores, the tool). The names do not change while the connectors stay as they are.
 - **Limits.** A call has the time limit of the model's MCP tools (360 seconds), so a research or document tool that takes minutes finishes, and its output is cut at 64 KiB like the output of the chat's own tools.
+- **Files.** A tool can return files as embedded resources in its result. They are
+  part of the chat's own files: they are saved in the chat's work folder, under
+  `tool-files/<8 hex characters>/` (one folder for each call), and the result
+  that the model reads ends with `Files saved:` and one path on each line. They
+  are saved whenever file storage and the chat work folder (the setting
+  `chats_work_folder`) are on and the request is not zero-retention, whichever
+  tools the chat has and without a write grant. A chat that has no folder yet
+  gets one, on its first turn as later. An agent's read-only folder is never
+  written. A run that may not call the tool writes nothing. A sub-agent saves in
+  its parent's chat folder.
+  The chat counts them as made by a tool, as a file that `write_file` makes: they
+  are listed under the call, the Files pane does not show them as your uploads,
+  and they are part of the chat's changes (the parent's, for a sub-agent). Each
+  file is one change, so you can undo it alone in the history of **Files**. When
+  you answer a message again or edit it, the files stay.
+  A chat on a messaging app does not send them with its answer, unless the agent
+  attaches one (see [Files the agent makes]({{% relref "/features/chat-apps/answers#files-the-agent-makes-send_files" %}})).
+- **Limits of files.** One result keeps at most 10 files and 64 MiB in all. An
+  administrator sets both in **Settings > Tools**
+  (`chats_mcp_result_max_files` and `chats_mcp_result_max_mb`, see
+  [Runtime settings]({{% relref "/administration/runtime-settings" %}})). One
+  chat also holds at most 1024 MiB of such files under `work/tool-files/`, its
+  sub-agents' included (`chats_mcp_result_total_mb`). Past it, a file is not
+  saved and the result says so. Files you delete no longer count. The
+  result names a file that is not kept or cannot be saved. A file that holds a
+  secret of the connector is not kept. A tool with an MCP App page does not save
+  files, and its result says so. A check of a wait (`wait_for`) saves no files:
+  a change of a file still counts as a change, and the model calls the tool to
+  get the files.
+  When a result has no text of its own, the model also reads the text of the text
+  files in it, cut like other tool output, so a document is not lost when no file
+  is saved. It never reads the bytes of a binary file.
 - **Per chat switches.** The tools panel of a chat lists the connectors and the
   model's MCP servers with a switch each. See [Chats]({{% relref "/features/chats-and-agents/chats-tools#mcp-tools" %}}).
 
@@ -161,10 +209,10 @@ with `***` first. The API returns it as `output` in the answer of
 
 A [plugin]({{% relref "/features/plugins" %}}) can declare remote MCP servers. When you turn the plugin on, each `http` or `sse` server of it becomes one of your connectors, named `<plugin>:<server>`, and turning the plugin off removes them. The connector belongs to the plugin: the list shows `plugin_install` and `plugin_server`, and a change, a switch or a delete answers `403`; turn the plugin off instead. The Connectors page shows such a connector with **Plugin: `<name>`**, without Edit and Remove, and its details link to the plugin on the Plugins tab. Plugin connectors do not count against your 20 connectors; one plugin makes at most 5, and its further servers get none.
 
-- The address and the headers come from the plugin. `${CLAUDE_PLUGIN_ROOT}` expands, `${VAR:-default}` takes its default, and `${VAR}` never reads the server's environment: a server that needs a value nothing gives, or a `userConfig` value, gets no connector ("needs settings", in a later version). Headers are sealed like the headers you type.
+- The address and the headers come from the plugin. `${CLAUDE_PLUGIN_ROOT}` expands, `${VAR:-default}` takes its default, and `${VAR}` never reads the server's environment: a server that needs a value nothing gives gets no connector. `${user_config.KEY}` takes your [settings of the plugin]({{% relref "/features/plugins#plugin-settings-userconfig" %}}); the server gets its connector when you have saved them. Headers are sealed like the headers you type.
 - A `ws` server gets no connector, and a `stdio` server runs in the Sandbox in a later version.
 - A chat gets the tools while the plugin is on for it: not switched off in the chat, and, for a chat with an agent, granted in the agent's `plugins` list. The connector needs no entry in `mcp_servers`. Unattended runs need `act.spend` for them, as for the other connectors.
-- After an update of the plugin, the connector follows the new package at the next turn of a chat; an address that changed moves with it. The same address rules apply: a plugin cannot reach a private address unless an administrator allows it.
+- After an update of the plugin, the connector follows the new package at the next turn of a chat; an address that changed moves with it, except for a server that uses your settings, which waits for you to confirm a new host. The same address rules apply: a plugin cannot reach a private address unless an administrator allows it.
 
 ### MCP Apps
 

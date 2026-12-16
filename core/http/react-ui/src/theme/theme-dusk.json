@@ -1,0 +1,27 @@
+{
+  "note": "The Dusk palette: the colour roles of the UI kit, light and dark. Edit, then run scripts/gen-theme.mjs.",
+  "id": "dusk",
+  "brandAi": { "light": "#913c17", "dark": "#f5ad86" },
+  "light": {
+    "canvas": "#fbf1ee", "inset": "#f4e3e0", "card": "#fffaf8", "hover": "#eed9d6",
+    "text": "#33233a", "muted": "#66516b", "edge": "#e6d2d2", "control-edge": "#967a90",
+    "accent": "#a6461c", "on-accent": "#ffffff", "accent-text": "#913c17", "accent-wash": "#f8ddd0",
+    "ok": "#2c7048", "on-ok": "#ffffff", "ok-text": "#255e3d", "ok-wash": "#dcecdf",
+    "warn": "#855400", "on-warn": "#ffffff", "warn-text": "#704700", "warn-wash": "#f8e7c6",
+    "error": "#ae2840", "on-error": "#ffffff", "error-text": "#9b2137", "error-wash": "#f9dade",
+    "inverse": "#33233a", "on-inverse": "#fbf1ee", "scrim": "rgb(51 35 58 / .36)", "shadow-tint": "80 30 60",
+    "shadow-k": "1", "series-1": "#3f6b2e", "series-2": "#68489a", "series-3": "#99431f",
+    "series-4": "#1c6089", "series-5": "#a56210", "series-6": "#93336b", "grid": "#eddedc"
+  },
+  "dark": {
+    "canvas": "#1a1420", "inset": "#130f18", "card": "#241c2c", "hover": "#30263a",
+    "text": "#f6ecf4", "muted": "#bfadc4", "edge": "#3a2e45", "control-edge": "#927ca3",
+    "accent": "#f09a6c", "on-accent": "#22100a", "accent-text": "#f5ad86", "accent-wash": "#40251f",
+    "ok": "#8fd6a4", "on-ok": "#22100a", "ok-text": "#a0deb2", "ok-wash": "#1c2e27",
+    "warn": "#f2c15c", "on-warn": "#22100a", "warn-text": "#f7ce7a", "warn-wash": "#362a17",
+    "error": "#ff949c", "on-error": "#22100a", "error-text": "#ffa9b0", "error-wash": "#3d1c28",
+    "inverse": "#f6ecf4", "on-inverse": "#1a1420", "scrim": "rgb(8 4 12 / .66)", "shadow-tint": "8 2 14",
+    "shadow-k": "2.5", "series-1": "#85bd78", "series-2": "#b79be8", "series-3": "#e59170",
+    "series-4": "#66b5e0", "series-5": "#d9a14a", "series-6": "#e07fb0", "grid": "#2c2335"
+  }
+}

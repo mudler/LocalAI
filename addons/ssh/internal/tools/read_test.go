@@ -76,7 +76,7 @@ var _ = Describe("get-info", func() {
 		Expect(f.srv.Refused()).To(Equal(0))
 		Expect(f.srv.Logins()).To(Equal(0))
 		// Declared tools hold nothing that could accept a key on the model's behalf.
-		Expect(tools.Declared()).To(ConsistOf("get-info", "run", "scan-host-key"))
+		Expect(tools.Declared()).To(ConsistOf("get-info", "run", "upload", "download", "scan-host-key"))
 		Expect(tools.ReadTools()).NotTo(ContainElement("scan-host-key"))
 	})
 

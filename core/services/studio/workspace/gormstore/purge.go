@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/mudler/LocalAI/core/services/studio/workspace/blob"
@@ -39,7 +40,10 @@ func idArgs[T any](ids []T) []any {
 
 // Purge erases the nodes that the change sets revs deleted. See Purger.
 func (s *Workspace) Purge(ctx context.Context, a Actor, p string, revs []int64, dryRun bool) (PurgeResult, error) {
-	return s.purge(ctx, a, dryRun, func(q querier) ([]int64, error) {
+	if dryRun {
+		return s.preview(ctx, a, p, revs, false)
+	}
+	return s.purge(ctx, a, func(q querier) ([]int64, error) {
 		scope, err := lookupPath(ctx, q, p)
 		if errors.Is(err, ErrNotFound) {
 			return nil, nil
@@ -86,7 +90,10 @@ func (s *Workspace) Purge(ctx context.Context, a Actor, p string, revs []int64, 
 
 // PurgeAll erases every deleted node at or under p. See Purger.
 func (s *Workspace) PurgeAll(ctx context.Context, a Actor, p string, dryRun bool) (PurgeResult, error) {
-	return s.purge(ctx, a, dryRun, func(q querier) ([]int64, error) {
+	if dryRun {
+		return s.preview(ctx, a, p, nil, true)
+	}
+	return s.purge(ctx, a, func(q querier) ([]int64, error) {
 		n, err := lookupPath(ctx, q, p)
 		if err != nil {
 			if errors.Is(err, ErrNotFound) {
@@ -115,7 +122,7 @@ func (s *Workspace) PurgeAll(ctx context.Context, a Actor, p string, dryRun bool
 	})
 }
 
-func (s *Workspace) purge(ctx context.Context, a Actor, dryRun bool, pick func(q querier) ([]int64, error)) (PurgeResult, error) {
+func (s *Workspace) purge(ctx context.Context, a Actor, pick func(q querier) ([]int64, error)) (PurgeResult, error) {
 	res := PurgeResult{ByRev: map[int64]PurgeCount{}}
 	t, err := s.db.BeginTx(ctx)
 	if err != nil {
@@ -175,7 +182,7 @@ func (s *Workspace) purge(ctx context.Context, a Actor, dryRun bool, pick func(q
 	for _, n := range order {
 		res.Add(n.rev, n.kind == KindDir, n.size)
 	}
-	if dryRun || len(order) == 0 {
+	if len(order) == 0 {
 		return res, nil
 	}
 
@@ -207,6 +214,12 @@ func (s *Workspace) purge(ctx context.Context, a Actor, dryRun bool, pick func(q
 		return res, err
 	}
 	delete(freed, "")
+
+	// Asked before the rows go: they say where the purged nodes have been.
+	scopes, placed, err := purgeScopes(ctx, t, ids)
+	if err != nil {
+		return res, err
+	}
 
 	for _, table := range []string{"studio_ws_page_grants", "studio_ws_grants", "studio_ws_journal"} {
 		err := chunks(ids, func(part []int64) error {
@@ -241,6 +254,23 @@ func (s *Workspace) purge(ctx context.Context, a Actor, dryRun bool, pick func(q
 	if err != nil {
 		return res, err
 	}
+	// The purge takes a revision of its own, with no change set, and records
+	// it: a tree built before cannot be brought up to date from the journal.
+	cur, err := s.currentRev(ctx, t)
+	if err != nil {
+		return res, err
+	}
+	next := strconv.FormatInt(cur+1, 10)
+	if _, err := t.ExecContext(ctx, `UPDATE studio_ws_meta SET value = ? WHERE key = 'rev'`, next); err != nil {
+		return res, err
+	}
+	if err := recordPurge(ctx, t, cur+1, scopes, placed); err != nil {
+		return res, err
+	}
+	// The revision has nothing for the Trash index, which must not fall behind.
+	if err := maintainTrash(ctx, t, cur+1); err != nil {
+		return res, err
+	}
 	if err := t.Commit(); err != nil {
 		return res, err
 	}
@@ -251,6 +281,109 @@ func (s *Workspace) purge(ctx context.Context, a Actor, dryRun bool, pick func(q
 	}
 	s.removeBlobs(ctx, shas)
 	return res, nil
+}
+
+// purgeScopes returns the purged nodes and every node that one of them has
+// been under: its folders now and before each move, and theirs, and so on. A
+// view holds something of a purged node only when one of these is a mount of
+// it, or a mount was replaced since, which the journal that stays tells.
+// placed is false when the journal does not say where some node has been, so
+// that the purge counts for every view.
+func purgeScopes(ctx context.Context, q querier, purged []int64) (scopes []int64, placed bool, err error) {
+	const root = 1
+	seen := map[int64]bool{}
+	next := purged
+	placed = true
+	for len(next) > 0 {
+		var level []int64
+		for _, id := range next {
+			if !seen[id] {
+				seen[id] = true
+				level = append(level, id)
+			}
+		}
+		next = nil
+		scopes = append(scopes, level...)
+		err := chunks(level, func(part []int64) error {
+			found, moved := map[int64]bool{}, map[int64]bool{}
+			scan := func(query string, each func(a, b, c int64)) error {
+				rows, err := q.QueryContext(ctx, query+inList(len(part))+`)`, idArgs(part)...)
+				if err != nil {
+					return err
+				}
+				defer func() { _ = rows.Close() }()
+				for rows.Next() {
+					var a, b, c int64
+					if err := rows.Scan(&a, &b, &c); err != nil {
+						return err
+					}
+					each(a, b, c)
+				}
+				return rows.Err()
+			}
+			if err := scan(`SELECT id, COALESCE(parent_id, 0), 0 FROM studio_ws_nodes WHERE id IN (`, func(id, parent, _ int64) {
+				found[id] = true
+				if parent != 0 {
+					next = append(next, parent)
+				} else if id != root {
+					placed = false
+				}
+			}); err != nil {
+				return err
+			}
+			if err := scan(`SELECT node_id, COALESCE(old_parent, 0), COALESCE(new_parent, 0) FROM studio_ws_journal WHERE node_id IN (`, func(id, old, new int64) {
+				moved[id] = true
+				if old == 0 && new == 0 && id != root {
+					placed = false
+				}
+				for _, p := range []int64{old, new} {
+					if p != 0 {
+						next = append(next, p)
+					}
+				}
+			}); err != nil {
+				return err
+			}
+			for _, id := range part {
+				if found[id] {
+					placed = placed && (moved[id] || id == root)
+					continue
+				}
+				// Gone already: the purge that removed it counted the views
+				// it was in, and nothing was in it since.
+				var n int
+				if err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM studio_ws_purged WHERE node_id = ?`, id).Scan(&n); err != nil {
+					return err
+				}
+				placed = placed && n > 0
+			}
+			return nil
+		})
+		if err != nil {
+			return nil, false, err
+		}
+	}
+	return scopes, placed, nil
+}
+
+// recordPurge keeps which views the purge at rev touched.
+func recordPurge(ctx context.Context, t *tx, rev int64, scopes []int64, placed bool) error {
+	const meta = `INSERT INTO studio_ws_meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`
+	value := strconv.FormatInt(rev, 10)
+	if _, err := t.ExecContext(ctx, meta, "purged_rev", value); err != nil {
+		return err
+	}
+	if !placed {
+		if _, err := t.ExecContext(ctx, meta, "purged_all_rev", value); err != nil {
+			return err
+		}
+	}
+	for _, id := range scopes {
+		if _, err := t.ExecContext(ctx, `INSERT INTO studio_ws_purged (node_id, rev) VALUES (?, ?) ON CONFLICT (node_id) DO UPDATE SET rev = excluded.rev`, id, rev); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // removeBlobs removes the blobs that nothing refers to any more. On a shared

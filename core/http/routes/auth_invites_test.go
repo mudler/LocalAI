@@ -23,7 +23,7 @@ import (
 )
 
 // An invite records the account that created it. The static API key is an
-// admin with no account row, so it is refused with a clear answer instead of
+// admin with no account row, so its invites have no creator (NULL) instead of
 // failing the creator foreign key with a bare 500.
 var _ = Describe("POST /api/auth/admin/invites", func() {
 	const (
@@ -73,14 +73,14 @@ var _ = Describe("POST /api/auth/admin/invites", func() {
 		return rec.Code, out
 	}
 
-	It("refuses the static API key, which has no account to record as creator", func() {
+	It("creates the invite for the static API key with no creator", func() {
 		code, out := create(staticKey)
-		Expect(code).To(Equal(http.StatusForbidden), "%v", out)
-		Expect(out["error"]).To(ContainSubstring("named account"))
+		Expect(code).To(Equal(http.StatusCreated), "%v", out)
+		Expect(out["code"]).ToNot(BeEmpty())
 
-		var n int64
-		Expect(appAt.AuthDB().Model(&authpkg.InviteCode{}).Count(&n).Error).To(Succeed())
-		Expect(n).To(BeZero())
+		var invite authpkg.InviteCode
+		Expect(appAt.AuthDB().First(&invite, "id = ?", out["id"]).Error).To(Succeed())
+		Expect(invite.CreatedBy).To(BeNil())
 	})
 
 	It("creates the invite for an admin account", func() {
@@ -96,6 +96,6 @@ var _ = Describe("POST /api/auth/admin/invites", func() {
 
 		var invite authpkg.InviteCode
 		Expect(appAt.AuthDB().First(&invite, "id = ?", out["id"]).Error).To(Succeed())
-		Expect(invite.CreatedBy).To(Equal(admin.ID))
+		Expect(invite.CreatedBy).To(HaveValue(Equal(admin.ID)))
 	})
 })

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/mudler/LocalAI/core/services/hosttelemetry"
 	gopsutil "github.com/shirou/gopsutil/v3/process"
 )
 
@@ -202,6 +203,172 @@ type SysInfoModel struct {
 	// SizeVRAM is DRM-accounted resident device memory in bytes. Nil means
 	// the backend process tree has no complete supported reading.
 	SizeVRAM *uint64 `json:"size_vram,omitempty"`
+	// MemoryFit is what the backend's memory fit decided when it loaded the
+	// model (llama.cpp only). Absent when the backend sent none.
+	MemoryFit *MemoryFit `json:"memory_fit,omitempty"`
+	// EngineDefaults says which devices the backend loaded the model on and
+	// what each switch of LocalAI's llama.cpp patches does there (llama.cpp
+	// only). Absent when the backend sent none.
+	EngineDefaults *EngineDefaults          `json:"engine_defaults,omitempty"`
+	Live           *hosttelemetry.LivePoint `json:"live,omitempty"`
+	// TokensPerSecond is the generation rate of the model on this machine
+	// over the last 10 s. Absent when the model did not generate.
+	TokensPerSecond *float64 `json:"tokens_per_second,omitempty"`
+	// TTFTP50Ms is the median time to first token of the model on this
+	// machine over the last 5 min. Absent when no request gave one.
+	TTFTP50Ms *float64 `json:"ttft_p50_ms,omitempty"`
+}
+
+// EngineDefaults is what the llama.cpp backend detected for a load and what
+// each runtime switch of LocalAI's llama.cpp patches resolved to on that
+// hardware. The patches answer for themselves (the CUDA and HIP ones through
+// patches/0090); LocalAI keeps no hardware table and passes it through. Built
+// by backend/cpp/llama-cpp/patch_report.h.
+type EngineDefaults struct {
+	// Devices are the GPUs the model is on, in order. Empty on CPU only.
+	Devices []EngineDevice `json:"devices"`
+	// Switches lists the patch switches the backend could answer for. A
+	// switch that is missing is unknown (an older backend, or a llama.cpp
+	// tree without the patch report).
+	Switches []EngineSwitch `json:"switches"`
+	// Drafting is the speculative decoding decision of this load. Absent
+	// when the model has no drafter, or the backend does not report it.
+	Drafting *EngineDrafting `json:"drafting,omitempty"`
+}
+
+// EngineDrafting is the draft mode a load resolved to (model option
+// spec_mode). It is the decision at load time: in automatic mode the choice
+// between drafting and plain decoding follows the load, and only the backend
+// log shows it.
+type EngineDrafting struct {
+	// Mode is "auto" (the backend measures drafting against plain decoding
+	// while it serves and keeps the faster), "adaptive" (always draft, with
+	// an adaptive length), "fixed" (always draft NMax tokens) or "off".
+	Mode string `json:"mode"`
+	// SetBy is "default" (nothing set), "model" (spec_mode or the older
+	// spec_adaptive option) or "flag" (a flag passed through to llama.cpp).
+	SetBy string `json:"set_by"`
+	// Types are the drafting kinds of the load, for example "draft-mtp".
+	Types []string `json:"types"`
+	// NMax is the longest draft, in tokens.
+	NMax int `json:"n_max"`
+	// NMaxSetBy is "auto" (automatic mode chose NMax), "model" (spec_n_max)
+	// or "default" (llama.cpp's value).
+	NMaxSetBy string `json:"n_max_set_by"`
+	// PMin is the acceptance threshold: the drafter stops a draft when it is
+	// less sure than this. Absent from older backends.
+	PMin *float64 `json:"p_min,omitempty"`
+	// PMinSetBy is "auto" (automatic mode chose PMin for the drafter),
+	// "model" (spec_p_min) or "default" (llama.cpp's value).
+	PMinSetBy string `json:"p_min_set_by,omitempty"`
+	// MaxStreams is the number of generating requests above which drafting
+	// pauses; 0 never pauses. Absent in builds without paged serving.
+	MaxStreams *int `json:"max_streams,omitempty"`
+	// MaxStreamsSetBy is "model" (spec_max_streams), "auto" (automatic mode
+	// chose it for the drafter: 0 for every drafter) or "default".
+	MaxStreamsSetBy string `json:"max_streams_set_by,omitempty"`
+}
+
+// EngineDevice is one device of an EngineDefaults report.
+type EngineDevice struct {
+	// Name is the device's own name, for example "NVIDIA GB10".
+	Name string `json:"name"`
+	// Backend is ggml's backend of the device: CUDA, ROCm, Metal, Vulkan...
+	Backend string `json:"backend"`
+	// Memory is "shared" (the GPU uses the system memory: GB10, Thor, Apple,
+	// integrated GPUs) or "separate" (its own memory).
+	Memory string `json:"memory"`
+	// Generation is the GPU architecture when the backend knows it, for
+	// example "sm_121" (NVIDIA) or "gfx1151" (AMD).
+	Generation string `json:"generation,omitempty"`
+}
+
+// EngineSwitch is what one patch switch does on the devices of a load.
+type EngineSwitch struct {
+	// Option is the model option of the switch, for example
+	// "localai_pdl_stage".
+	Option string `json:"option"`
+	// State is "on" (the patch runs on this hardware), "off" (it runs the
+	// upstream code: switched off, or its automatic choice is off for this
+	// GPU) or "not_used" (the hardware has nothing the patch changes).
+	State string `json:"state"`
+	// SetBy is "default" (nothing set), "model" (the model option) or
+	// "environment" (the variable was set when the backend started).
+	SetBy string `json:"set_by"`
+	// Detail lists the weight types the patch is limited to on this GPU,
+	// comma separated, when it is (localai_moe_group_small on Automatic).
+	Detail string `json:"detail,omitempty"`
+}
+
+// MemoryFit is what llama.cpp's memory fit (--fit) decided for a load: how
+// many layers went to the GPUs, how many of those keep their MoE expert
+// weights in host memory, and the context. The backend builds it
+// (backend/cpp/llama-cpp/fit_report.h); LocalAI passes it through.
+type MemoryFit struct {
+	// Status is "off" (the fit is disabled), "unchanged" (everything fits
+	// as requested), "adjusted" (the fit moved layers or experts to host
+	// memory, or reduced the context), "failed" (the fit gave up and the
+	// load used the given values; Reason says why) or "error".
+	Status string `json:"status"`
+	// Reason is llama.cpp's message when the fit gave up, for example
+	// "n_gpu_layers already set by user to 999, abort".
+	Reason string `json:"reason,omitempty"`
+	// AutoLayers is true when gpu_layers was left unset, so the fit chose
+	// the layer placement.
+	AutoLayers bool `json:"auto_layers"`
+	// GPULayers of TotalLayers layers are on the GPUs. As in llama.cpp's
+	// log, the output layer counts as one layer.
+	GPULayers   int `json:"gpu_layers"`
+	TotalLayers int `json:"total_layers"`
+	// ExpertHostLayers is the number of GPU layers whose FFN or MoE expert
+	// weights stay in host memory.
+	ExpertHostLayers int `json:"expert_host_layers"`
+	// ContextSize is the context of the loaded model, ContextRequested the
+	// one LocalAI asked for (0: the model's own).
+	ContextSize      int `json:"context_size"`
+	ContextRequested int `json:"context_requested"`
+	// Devices lists the GPUs in order.
+	Devices []MemoryFitDevice `json:"devices,omitempty"`
+
+	// The fields below come from fit_stream, the host-memory part of the
+	// fit (llama.cpp option fit_stream). They are absent when the backend
+	// has no fit_stream.
+
+	// FitStream is "off", "auto" or "on".
+	FitStream string `json:"fit_stream,omitempty"`
+	// MoECacheMiB is the GPU cache for MoE experts in host memory, in MiB;
+	// MoECacheAuto is true when fit_stream sized it.
+	MoECacheMiB  int64 `json:"moe_cache_mib,omitempty"`
+	MoECacheAuto bool  `json:"moe_cache_auto,omitempty"`
+	// LoadMode, Repack and NoHost say how the weights were loaded.
+	LoadMode string `json:"load_mode,omitempty"`
+	Repack   *bool  `json:"repack,omitempty"`
+	NoHost   *bool  `json:"no_host,omitempty"`
+	// HostWeightsMiB is what the load needs in host memory (weights,
+	// context and compute buffers); RAMAvailMiB is the RAM available to the
+	// backend (the smaller of MemAvailable and its cgroup's headroom). -1 or
+	// absent: not measured or unknown.
+	HostWeightsMiB *int64 `json:"host_weights_mib,omitempty"`
+	RAMAvailMiB    *int64 `json:"ram_avail_mib,omitempty"`
+	// Streaming is true when the host weights do not fit in RAM and are
+	// read on demand from the mapped model file.
+	Streaming bool `json:"streaming,omitempty"`
+	// StreamReasons says why fit_stream changed what it changed.
+	StreamReasons []string `json:"stream_reasons,omitempty"`
+	// MoECacheHostMiB is the host tier of the MoE cache, in MiB: the routed
+	// experts stay in the model file and are read into this much pinned RAM
+	// as needed. Absent when off. NUbatch is the prompt ubatch fit_stream set
+	// for it; absent when unchanged.
+	MoECacheHostMiB int64 `json:"moe_cache_host_mib,omitempty"`
+	NUbatch         int   `json:"n_ubatch,omitempty"`
+}
+
+// MemoryFitDevice is one GPU of a memory fit report. Layers and
+// ExpertHostLayers are absent when the split across GPUs is not known.
+type MemoryFitDevice struct {
+	Name             string `json:"name"`
+	Layers           *int   `json:"layers,omitempty"`
+	ExpertHostLayers *int   `json:"expert_host_layers,omitempty"`
 }
 
 // SysInfoProcess is a point-in-time reading of one backend process.
@@ -616,6 +783,9 @@ type SettingsResponse struct {
 	// MemoryRevision is the revision of the cluster memory settings after a
 	// save (distributed mode), or the current one on a 409.
 	MemoryRevision int64 `json:"memory_revision,omitempty"`
+	// SettingsRevision is the revision of the cluster-wide runtime settings
+	// after a save (distributed mode), or the current one on a 409.
+	SettingsRevision int64 `json:"settings_revision,omitempty"`
 }
 
 // RouterDecideRequest is the input for POST /api/router/decide — the

@@ -14,6 +14,7 @@ import (
 	"errors"
 	"io"
 	"regexp"
+	"slices"
 	"sync"
 	"time"
 
@@ -61,11 +62,13 @@ const (
 	ToolStatus          = "status"
 	ToolSetBackend      = "set-backend"
 	ToolConfirmHost     = "confirm-host"
+	ToolSetStartLimit   = "set-start-limit"
+	ToolSetSharedBase   = "set-shared-base"
 )
 
 // Declared is everything the manifest lists under capabilities.tools.
 func Declared() []string {
-	return append(append([]string{}, Tools...), ToolExecutionStatus, ToolStatus, ToolSetBackend, ToolConfirmHost, ToolJob, ToolPrepareProfile, contract.ToolProgressTool)
+	return append(append([]string{}, Tools...), ToolExecutionStatus, ToolStatus, ToolSetBackend, ToolConfirmHost, ToolSetStartLimit, ToolSetSharedBase, ToolJob, ToolPrepareProfile, contract.ToolProgressTool)
 }
 
 // JobSchema is the arguments schema of the job tool: contract.JobArgs. The
@@ -91,6 +94,8 @@ type Settings interface {
 	Status() backends.Status
 	Set(backends.Setting) error
 	ConfirmHost(phrase string) error
+	SetStartLimit(time.Duration) error
+	SetSharedBase(bool) error
 	Reset()
 }
 
@@ -131,7 +136,7 @@ type runtime struct {
 	admin     Admin
 	jobs      *jobTable
 	progress  progress.Store
-	preparing sync.Map // profile ID -> active background preparation
+	preparing sync.Map // preparation -> active background preparation
 }
 
 // New returns the runtime of the executable. settings and admin may be nil:
@@ -148,12 +153,20 @@ func New(r Runner, s Settings, a Admin, opts ...Option) contract.Runtime {
 // Close stops every sandbox the runner holds. The add-on process calls it
 // before it exits: a gVisor sandbox is detached from the process that started
 // it and would otherwise stay on the host. (A VM of the vz backend stops with
-// the process either way.)
+// the process either way.) Settings that own work in the background, such as
+// image pulls, end it too. Both close at once: a call that the runner waits
+// for may itself be waiting for an image.
 func (r *runtime) Close(ctx context.Context) error {
-	if c, ok := r.run.(interface{ Close(context.Context) error }); ok {
-		return c.Close(ctx)
+	type closer = interface{ Close(context.Context) error }
+	var wg sync.WaitGroup
+	var errs [2]error
+	for i, v := range []any{r.run, r.settings} {
+		if c, ok := v.(closer); ok {
+			wg.Go(func() { errs[i] = c.Close(ctx) })
+		}
 	}
-	return nil
+	wg.Wait()
+	return errors.Join(errs[:]...)
 }
 
 var errNoTool = errors.New("this tool is not served by the sandbox add-on")
@@ -167,7 +180,8 @@ func Execution() *contract.ExecutionDescriptor {
 		Title:  "Sandbox",
 		Skills: &contract.ExecutionSkills{ProvidesRuntimeFor: []string{contract.SkillKindDocuments}},
 		// The note of the programs is built from the profile of the chat.
-		Profiles: profiles.Declared(),
+		Profiles:       profiles.Declared(),
+		CustomProfiles: true,
 	}
 }
 
@@ -218,6 +232,14 @@ func Definitions() []contract.ToolDefinition {
 		Description: "Confirm that commands may run on this host without isolation, by typing the phrase. Administrators only. The Settings page calls it; no model does.",
 		InputSchema: json.RawMessage(`{"type":"object","properties":{"phrase":{"type":"string"}},"required":["phrase"],"additionalProperties":false}`),
 	}, contract.ToolDefinition{
+		Name: ToolSetStartLimit, Kind: contract.ToolKindRead, UIOnly: true,
+		Description: "Set how long a command may wait for its sandbox, in minutes. Administrators only. The Settings page calls it; no model does.",
+		InputSchema: json.RawMessage(`{"type":"object","properties":{"minutes":{"type":"integer","minimum":1,"maximum":25}},"required":["minutes"],"additionalProperties":false}`),
+	}, contract.ToolDefinition{
+		Name: ToolSetSharedBase, Kind: contract.ToolKindRead, UIOnly: true,
+		Description: "Set whether new sandboxes of a user share one copy of the files. Administrators only. The Settings page calls it; no model does.",
+		InputSchema: json.RawMessage(`{"type":"object","properties":{"enabled":{"type":"boolean"}},"required":["enabled"],"additionalProperties":false}`),
+	}, contract.ToolDefinition{
 		// The background jobs of the host's job tool (ExecutionProvider.Jobs).
 		// An action tool, because a job runs code as the user; page-only, so
 		// no model is offered it.
@@ -246,6 +268,8 @@ func (r *runtime) Read(ctx context.Context, env contract.Envelope) (contract.Res
 		Backend      string `json:"backend"`
 		Phrase       string `json:"phrase"`
 		Conversation string `json:"conversation"`
+		Minutes      int    `json:"minutes"`
+		Enabled      *bool  `json:"enabled"`
 	}
 	if json.Unmarshal(env.Request.Arguments, &a) != nil {
 		return contract.Result{}, protocol.ErrBadRequest
@@ -300,9 +324,17 @@ func (r *runtime) Read(ctx context.Context, env contract.Envelope) (contract.Res
 		out := map[string]any{"ok": true, "canRun": st.Active != "", "setting": st.Setting, "active": st.Active, "hostNotice": st.HostNotice, "admin": admin}
 		if admin {
 			out["backends"], out["hostConfirmed"], out["note"] = st.Backends, st.HostConfirmed, st.Note
+			out["startLimit"] = st.StartLimit
+			out["sharedBase"] = st.SharedBase
 		}
 		if pi, ok := r.settings.(ProfileInfo); ok {
-			out["profiles"] = r.profileStates(ctx, pi)
+			states := r.profileStates(ctx, pi)
+			// A model can call status, in an administrator's chat too, so
+			// being an administrator is not enough: the host must ask.
+			if !admin || !asksImageErrors(env.Request.Arguments) {
+				states = hideImageErrors(states)
+			}
+			out["profiles"] = states
 			// The sandbox of the caller's own chat: the user is the actor of
 			// the request, so a chat of somebody else is not found.
 			if a.Conversation != "" {
@@ -312,6 +344,27 @@ func (r *runtime) Read(ctx context.Context, env contract.Envelope) (contract.Res
 			}
 		}
 		return contract.Result{Payload: protocol.Payload(out)}, nil
+	case ToolSetStartLimit:
+		if r.settings == nil || !admin {
+			return refuse("only an administrator can change this setting")
+		}
+		// No Reset: the sandboxes stay, and the next call reads the limit.
+		if err := r.settings.SetStartLimit(time.Duration(a.Minutes) * time.Minute); err != nil {
+			return refuse(err.Error())
+		}
+		return contract.Result{Payload: protocol.Payload(map[string]any{"ok": true})}, nil
+	case ToolSetSharedBase:
+		if r.settings == nil || !admin {
+			return refuse("only an administrator can change this setting")
+		}
+		if a.Enabled == nil {
+			return refuse("say whether to share")
+		}
+		// No Reset: a sandbox keeps the mode it was made with.
+		if err := r.settings.SetSharedBase(*a.Enabled); err != nil {
+			return refuse(err.Error())
+		}
+		return contract.Result{Payload: protocol.Payload(map[string]any{"ok": true})}, nil
 	case ToolSetBackend, ToolConfirmHost:
 		if r.settings == nil || !admin {
 			return refuse("only an administrator can change this setting")
@@ -332,6 +385,24 @@ func (r *runtime) Read(ctx context.Context, env contract.Envelope) (contract.Res
 		return contract.Result{Payload: protocol.Payload(map[string]any{"ok": true})}, nil
 	}
 	return contract.Result{}, protocol.ErrBadRequest
+}
+
+// asksImageErrors reports the host's flag, by its exact key and value.
+func asksImageErrors(arguments json.RawMessage) bool {
+	var in map[string]json.RawMessage
+	return json.Unmarshal(arguments, &in) == nil && string(in[sandboxpolicy.ImageErrorsArg]) == "true"
+}
+
+// hideImageErrors replaces the errors of custom profiles: a pull error holds
+// the image reference, which only the settings of an administrator may show.
+func hideImageErrors(states []profiles.State) []profiles.State {
+	out := slices.Clone(states)
+	for i, s := range out {
+		if s.Rev != "" && s.Error != "" {
+			out[i].Error = "its image could not be prepared"
+		}
+	}
+	return out
 }
 
 func (*runtime) Preview(context.Context, contract.Envelope) (contract.Preview, error) {
@@ -394,6 +465,9 @@ func (r *runtime) Act(ctx context.Context, env contract.Envelope) (contract.Resu
 	report, finish := r.progress.Begin(env)
 	defer finish()
 	ctx = profiles.WithImageWait(ctx, report)
+	// What the call does before its command starts (waiting for the sandbox,
+	// syncing files, starting it) shows on the step of the call.
+	ctx = runner.WithProgress(ctx, func(msg string) { report(&contract.ToolProgress{Message: msg}) })
 	out, err := r.run.Run(ctx, runner.Request{User: user, Conversation: conv, Operation: op, Tool: tool, Args: bytes.TrimSpace(args), Call: call})
 	switch {
 	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):

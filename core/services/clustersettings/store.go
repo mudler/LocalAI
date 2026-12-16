@@ -1,9 +1,12 @@
 // Package clustersettings keeps the settings that every frontend of a
-// distributed cluster must share: today the memory settings (model limit,
-// eviction, model swap, watchdog, memory reclaimer and VRAM budget).
+// distributed cluster must share, in two documents: the memory settings
+// (model limit, eviction, model swap, watchdog, memory reclaimer and VRAM
+// budget) under MemoryKey, and the other cluster-wide runtime settings
+// (config.ClusterSettingKeys: API keys, chat policy, galleries, branding
+// text...) under RuntimeKey. Each has its own revision.
 //
 // Distributed-state mode: shared. A syncstate.SyncedMap named
-// "settings.memory" replicates changes over the bus, and a DB-backed Store is
+// "settings.memory" (the name predates the second document) replicates changes over the bus, and a DB-backed Store is
 // the source of truth that survives a restart of the whole cluster. A write
 // is a compare-and-swap on a revision, so two frontends never lose each
 // other's partial update, and a client that read an old revision gets

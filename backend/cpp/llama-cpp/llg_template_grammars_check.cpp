@@ -279,6 +279,11 @@ int main(int argc, char ** argv) {
     int n_pass = 0, n_fail = 0, n_skip = 0, n_on_gbnf = 0;
     std::vector<llama_token_data> cand;
 
+    // Every model stays loaded until the end. The llguidance tokenizer cache of llama.cpp and the
+    // special-token cache of patches/0008 are keyed by the address of the vocab, so a model loaded
+    // where a freed one was would get the tables of the freed vocab.
+    std::vector<llama_model *> models;
+
     for (int v = 2; v < argc; v++) {
         auto mparams       = llama_model_default_params();
         mparams.vocab_only = true;
@@ -287,6 +292,7 @@ int main(int argc, char ** argv) {
             fprintf(stderr, "cannot load vocab %s\n", argv[v]);
             return 1;
         }
+        models.push_back(model);
         const llama_vocab * vocab      = llama_model_get_vocab(model);
         const std::string   vocab_name = fs::path(argv[v]).stem().string();
 
@@ -525,6 +531,8 @@ int main(int argc, char ** argv) {
             }
             fflush(stdout);
         }
+    }
+    for (auto * model : models) {
         llama_model_free(model);
     }
     printf("templates: %d pass, %d fail, %d skip; %d replays moved to GBNF\n", n_pass, n_fail, n_skip, n_on_gbnf);

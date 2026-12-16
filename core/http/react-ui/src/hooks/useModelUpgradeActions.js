@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { modelsApi } from '../utils/api'
-import { adoptBody, adoptCandidates } from '../utils/modelUpdates'
+import { adoptBody, adoptOutcome, adoptSummary, canAdopt, mapLimit } from '../utils/modelUpdates'
 import { useOperations } from './useOperations'
 
 // What the Updates page and the Models page do to a model row: open the
@@ -14,7 +14,12 @@ import { useOperations } from './useOperations'
 // Adopt records where a model installed by an earlier release came from. It
 // runs no check, so the hook runs one after it. With one gallery that lists the
 // entry it just works; with several the server answers 409 with the
-// candidates and the hook opens a dialog to pick one.
+// candidates and the hook opens the inline picker (ModelAdoptPicker) with them
+// filled in. A failed adoption stays in `failures` until it succeeds, so the
+// row keeps a "Retry adopt" and the picker. "Adopt all" runs every adoptable
+// model with a few calls at once and says how many were adopted, need a
+// choice or failed, without stopping at the first failure. "Dismiss" leaves a
+// model untracked on the server; "Restore" tracks it again.
 //
 // `readModels` is the UpdatesContext reader. `addToast` (optional) shows the
 // outcome of an adoption. `onStarted` (optional) is called after an upgrade
@@ -27,8 +32,13 @@ export function useModelUpgradeActions({ readModels, addToast, onStarted }) {
   const { cancelOperation, refetch: refetchOperations } = useOperations()
   const [confirming, setConfirming] = useState(null)
   const [removing, setRemoving] = useState(null)
-  // The adoption that needs a choice: { row, candidates }.
-  const [adopting, setAdopting] = useState(null)
+  // The model whose inline picker is open, and why adopting it failed, by name:
+  // { kind: 'input' | 'failed', message, candidates }.
+  const [pickerName, setPickerName] = useState('')
+  const [failures, setFailures] = useState({})
+  // The last "Adopt all": { adopted, input, failed } lists of { name, message }.
+  const [summary, setSummary] = useState(null)
+  const [bulkBusy, setBulkBusy] = useState(false)
   const [pendingNames, setPendingNames] = useState(() => new Set())
   const [announcement, setAnnouncement] = useState('')
 
@@ -123,30 +133,118 @@ export function useModelUpgradeActions({ readModels, addToast, onStarted }) {
     }
   }, [after, mark, say, t])
 
-  // The Adopt button: the server picks the entry when exactly one gallery
-  // lists it. More than one opens the dialog; any other refusal is said.
+  const setFailure = useCallback((name, failure) => setFailures((prev) => {
+    const next = { ...prev }
+    if (failure) next[name] = failure
+    else delete next[name]
+    return next
+  }), [])
+
+  // The Adopt and Retry adopt button: the server picks the entry when exactly
+  // one gallery lists it. A refusal that a choice settles opens the picker
+  // with the candidates; any other refusal is said and kept on the row.
   const adopt = useCallback(async (row) => {
     try {
       await adoptNow(row, null)
+      setFailure(row.name, null)
     } catch (e) {
-      const candidates = e && e.status === 409 ? adoptCandidates(e.body) : []
-      if (candidates.length > 0) setAdopting({ row, candidates })
-      else say(t('model.live.adoptFailed', { name: row.name, message: (e && e.message) || t('row.noReason') }), 'error')
+      const out = adoptOutcome(e)
+      setFailure(row.name, out)
+      if (out.kind === 'input') setPickerName(row.name)
+      else say(t('model.live.adoptFailed', { name: row.name, message: out.message || t('row.noReason') }), 'error')
     }
-  }, [adoptNow, say, t])
+  }, [adoptNow, say, setFailure, t])
 
-  // The dialog's confirm. It throws so the dialog can show the refusal.
-  const confirmAdopt = useCallback(async (pick) => {
-    const row = adopting && adopting.row
-    if (!row) return
-    await adoptNow(row, pick)
-    setAdopting(null)
-  }, [adopting, adoptNow])
+  // The picker's confirm. It throws so the picker can show the refusal.
+  const confirmAdopt = useCallback(async (row, pick) => {
+    try {
+      await adoptNow(row, pick)
+    } catch (e) {
+      setFailure(row.name, adoptOutcome(e))
+      throw e
+    }
+    setFailure(row.name, null)
+    setPickerName('')
+  }, [adoptNow, setFailure])
+
+  // Adopts every model of rows that can be, three at a time. One that fails
+  // does not stop the others. One check after the last adoption, not one per
+  // model.
+  const adoptAll = useCallback(async (rows) => {
+    const todo = (rows || []).filter(canAdopt)
+    if (todo.length === 0 || bulkBusy) return null
+    setBulkBusy(true)
+    setSummary(null)
+    try {
+      const results = await mapLimit(todo, 3, async (row) => {
+        mark(row.name, true)
+        try {
+          await modelsApi.adopt(row.name, {})
+          return { kind: 'adopted', name: row.name }
+        } catch (e) {
+          const out = adoptOutcome(e)
+          return { ...out, name: row.name }
+        } finally {
+          mark(row.name, false)
+        }
+      })
+      const sum = adoptSummary(results)
+      setFailures((prev) => {
+        const next = { ...prev }
+        for (const r of sum.adopted) delete next[r.name]
+        for (const r of [...sum.input, ...sum.failed]) next[r.name] = { kind: r.kind, message: r.message, candidates: r.candidates }
+        return next
+      })
+      if (sum.adopted.length > 0) {
+        try { await modelsApi.checkUpdatesNow() } catch { /* the next poll reads the state */ }
+      }
+      setSummary(sum)
+      say(t('model.bulk.done', { adopted: sum.adopted.length, input: sum.input.length, failed: sum.failed.length }), sum.failed.length > 0 ? 'warning' : 'success')
+      return sum
+    } finally {
+      setBulkBusy(false)
+      await after()
+    }
+  }, [after, bulkBusy, mark, say, t])
+
+  // Runs "Adopt all" again on what failed or needed input last time.
+  const retryLeftovers = useCallback((rows) => adoptAll((rows || []).filter(r => failures[r.name])), [adoptAll, failures])
+
+  // Leaves the models untracked (dismissed true) or tracks them again. The
+  // server keeps the list, so every browser sees the same one.
+  const setDismissed = useCallback(async (rows, dismissed) => {
+    const names = (rows || []).map(r => r.name)
+    if (names.length === 0) return null
+    names.forEach(n => mark(n, true))
+    try {
+      const out = await modelsApi.dismiss(names, dismissed)
+      const count = out && Array.isArray(out.changed) ? out.changed.length : 0
+      if (dismissed) names.forEach(n => setFailure(n, null))
+      say(t(dismissed ? 'model.dismiss.done' : 'model.dismiss.restored', { count, name: names[0] }), 'success')
+      setSummary(null)
+      return out
+    } catch (e) {
+      say(t('model.dismiss.failed', { message: (e && e.message) || t('row.noReason') }), 'error')
+      return null
+    } finally {
+      names.forEach(n => mark(n, false))
+      await after()
+    }
+  }, [after, mark, say, setFailure, t])
+  const dismiss = useCallback((rows) => setDismissed(Array.isArray(rows) ? rows : [rows], true), [setDismissed])
+  const restore = useCallback((rows) => setDismissed(Array.isArray(rows) ? rows : [rows], false), [setDismissed])
 
   const pending = useCallback((row) => pendingNames.has(row.name), [pendingNames])
 
   return {
-    actions: { upgrade, retry, cancel, removeOld, setHold, adopt, pending },
+    actions: {
+      upgrade, retry, cancel, removeOld, setHold, adopt, pending, dismiss, restore,
+      choose: (row) => setPickerName(row.name),
+      pickerOpen: (row) => pickerName === row.name,
+      closePicker: () => setPickerName(''),
+      confirmAdopt,
+      failure: (row) => failures[row.name] || null,
+    },
     confirming,
     closeConfirm: () => setConfirming(null),
     start,
@@ -154,9 +252,17 @@ export function useModelUpgradeActions({ readModels, addToast, onStarted }) {
     removingPending: removing ? pendingNames.has(removing.name) : false,
     closeRemove: () => setRemoving(null),
     confirmRemoveOld,
-    adopting,
-    closeAdopt: () => setAdopting(null),
+    picker: pickerName,
+    closePicker: () => setPickerName(''),
     confirmAdopt,
+    adoptAll,
+    retryLeftovers,
+    dismissAll: dismiss,
+    restoreAll: restore,
+    summary,
+    clearSummary: () => setSummary(null),
+    bulkBusy,
+    failures,
     announcement,
   }
 }

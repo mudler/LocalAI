@@ -81,7 +81,14 @@ type Store interface {
 	// AppendRunPayload merges payload into the Payload of the run with the ID,
 	// as MergePayload does with keep. It does so only while the run is queued
 	// and returns ErrNotFound for an unknown run or one that is not queued.
-	AppendRunPayload(ctx context.Context, runID, payload string, keep int) error
+	// When hops is above the run's Hops, the run takes hops and trace: a run
+	// counts the longest chain of reactions among its events, so a loop of
+	// automations cannot go on through a run that counts fewer.
+	AppendRunPayload(ctx context.Context, runID, payload string, keep int, trace string, hops int) error
+	// ClearRunPayload empties the Payload of the run with the ID, whatever
+	// its status: a run that handed its data to a workflow keeps none. It
+	// returns ErrNotFound for an unknown ID.
+	ClearRunPayload(ctx context.Context, runID string) error
 	// GetRun returns ErrNotFound for an unknown ID.
 	GetRun(ctx context.Context, id string) (Run, error)
 	// SetRunStatus replaces Status, Reason, ChatID, Started and Ended of the
@@ -122,4 +129,12 @@ type Store interface {
 	// or the zero time.
 	LastDue(ctx context.Context, triggerID string) (time.Time, error)
 	SetLastDue(ctx context.Context, triggerID string, t time.Time) error
+
+	// EventCursors returns the state of every polled source of watched
+	// events, sorted by Key.
+	EventCursors(ctx context.Context) ([]EventCursor, error)
+	// PutEventCursor creates or replaces the state with the same Key.
+	PutEventCursor(ctx context.Context, c EventCursor) error
+	// DeleteEventCursor removes a state; a missing one is not an error.
+	DeleteEventCursor(ctx context.Context, key string) error
 }

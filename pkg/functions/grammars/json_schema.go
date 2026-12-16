@@ -6,6 +6,7 @@ import (
 	"cmp"
 	"encoding/json"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 )
@@ -16,7 +17,107 @@ import (
 // until the goroutine stack is exhausted and crash the whole process. Rejecting
 // the request once this depth is exceeded turns that potential crash into an
 // ordinary per-request error. The limit is far above any realistic schema.
-const maxSchemaDepth = 256
+const (
+	maxSchemaDepth       = 256
+	maxGrammarRepetition = 2000
+)
+
+// schemaBound reads an integer bound such as minLength or maxItems. A value
+// that is not a non-negative integer is an error. A value above the
+// repetition cap is returned as is; schemaBounds drops it.
+func schemaBound(schema map[string]any, key string) (int64, bool, error) {
+	raw, ok := schema[key]
+	if !ok {
+		return 0, false, nil
+	}
+
+	invalid := fmt.Errorf("%s must be a non-negative integer", key)
+	var value int64
+	switch n := raw.(type) {
+	case int:
+		value = int64(n)
+	case int32:
+		value = int64(n)
+	case int64:
+		value = n
+	case float64:
+		if math.IsNaN(n) || math.IsInf(n, 0) || math.Trunc(n) != n || n < 0 {
+			return 0, false, invalid
+		}
+		if n > math.MaxInt32 {
+			n = math.MaxInt32
+		}
+		value = int64(n)
+	default:
+		return 0, false, invalid
+	}
+
+	if value < 0 {
+		return 0, false, invalid
+	}
+	return value, true, nil
+}
+
+// schemaBounds returns the lower and upper bound of a repetition (-1: no
+// upper bound) and whether any bound applies. A bound above
+// maxGrammarRepetition cannot be expressed in a grammar the backend accepts,
+// so it is dropped: the repetition is unbounded on that side, as it was
+// before bounds were honored, instead of failing the whole grammar.
+func schemaBounds(schema map[string]any, minKey, maxKey string) (int, int, bool, error) {
+	minValue, hasMin, err := schemaBound(schema, minKey)
+	if err != nil {
+		return 0, 0, false, err
+	}
+	maxValue, hasMax, err := schemaBound(schema, maxKey)
+	if err != nil {
+		return 0, 0, false, err
+	}
+	if hasMin && hasMax && minValue > maxValue {
+		return 0, 0, false, fmt.Errorf("%s cannot exceed %s", minKey, maxKey)
+	}
+	if minValue > maxGrammarRepetition {
+		minValue, hasMin = 0, false
+	}
+	if maxValue > maxGrammarRepetition {
+		maxValue, hasMax = 0, false
+	}
+	if !hasMax {
+		maxValue = -1
+	}
+	return int(minValue), int(maxValue), hasMin || hasMax, nil
+}
+
+func buildRepetition(item string, minItems, maxItems int, separator string) string {
+	if maxItems == 0 {
+		return ""
+	}
+	if minItems == 0 && maxItems == 1 {
+		return item + "?"
+	}
+	if separator == "" {
+		switch {
+		case minItems == 0 && maxItems < 0:
+			return item + "*"
+		case minItems == 1 && maxItems < 0:
+			return item + "+"
+		case maxItems < 0:
+			return fmt.Sprintf("%s{%d,}", item, minItems)
+		default:
+			return fmt.Sprintf("%s{%d,%d}", item, minItems, maxItems)
+		}
+	}
+
+	maxTail := maxItems
+	if maxTail > 0 {
+		maxTail--
+	}
+	minTail := max(0, minItems-1)
+	result := item + " " + buildRepetition("("+separator+" "+item+")", minTail, maxTail, "")
+	if minItems == 0 {
+		return "(" + result + ")?"
+	}
+	return result
+}
 
 type JSONSchemaConverter struct {
 	propOrder map[string]int
@@ -29,6 +130,21 @@ type JSONSchemaConverter struct {
 	// depth is the current recursion depth of visit, bounded by maxSchemaDepth
 	// to guard against stack exhaustion on deeply nested acyclic schemas.
 	depth int
+}
+
+// subschema returns the schema object at a oneOf/anyOf alternative or a
+// property. JSON Schema also allows boolean schemas (true / false), and a
+// client can send any JSON value there; the converters only understand schema
+// objects, so anything else is reported as an error for this request instead of
+// panicking on the type assertion.
+func subschema(v any, where string) (map[string]any, error) {
+	if m, ok := v.(map[string]any); ok {
+		return m, nil
+	}
+	if _, ok := v.(bool); ok {
+		return nil, fmt.Errorf("unsupported boolean schema at %s: use a schema object", where)
+	}
+	return nil, fmt.Errorf("invalid schema at %s: expected an object, got %T", where, v)
 }
 
 func NewJSONSchemaConverter(propOrder string) *JSONSchemaConverter {
@@ -105,6 +221,16 @@ func (sc *JSONSchemaConverter) visit(schema map[string]any, name string, rootSch
 			}
 		}
 	}
+	// A type list whose schema also has properties, items or a length bound
+	// is a union: the branches below would build a rule for the first type
+	// only, so ["object", "null"] with properties could never be null.
+	if len(schemaTypes) > 1 && hasTypedKeyword(schema) && !hasCombinator(schema) {
+		unionName := name
+		if unionName == "" {
+			unionName = "root"
+		}
+		return sc.visitTypeUnion(schema, schemaTypes, unionName, rootSchema)
+	}
 	ruleName := name
 	if name == "" {
 		ruleName = "root"
@@ -118,7 +244,11 @@ func (sc *JSONSchemaConverter) visit(schema map[string]any, name string, rootSch
 
 		if oneOfExists {
 			for i, altSchema := range oneOfSchemas {
-				alternative, err := sc.visit(altSchema.(map[string]any), fmt.Sprintf("%s-%d", ruleName, i), rootSchema)
+				alt, err := subschema(altSchema, fmt.Sprintf("oneOf[%d]", i))
+				if err != nil {
+					return "", err
+				}
+				alternative, err := sc.visit(alt, fmt.Sprintf("%s-%d", ruleName, i), rootSchema)
 				if err != nil {
 					return "", err
 				}
@@ -126,7 +256,11 @@ func (sc *JSONSchemaConverter) visit(schema map[string]any, name string, rootSch
 			}
 		} else if anyOfExists {
 			for i, altSchema := range anyOfSchemas {
-				alternative, err := sc.visit(altSchema.(map[string]any), fmt.Sprintf("%s-%d", ruleName, i), rootSchema)
+				alt, err := subschema(altSchema, fmt.Sprintf("anyOf[%d]", i))
+				if err != nil {
+					return "", err
+				}
+				alternative, err := sc.visit(alt, fmt.Sprintf("%s-%d", ruleName, i), rootSchema)
 				if err != nil {
 					return "", err
 				}
@@ -176,11 +310,15 @@ func (sc *JSONSchemaConverter) visit(schema map[string]any, name string, rootSch
 			propSchema map[string]any
 		}
 
-		for propName, propSchema := range properties {
+		for propName, rawPropSchema := range properties {
+			propSchema, err := subschema(rawPropSchema, fmt.Sprintf("properties.%s", propName))
+			if err != nil {
+				return "", err
+			}
 			propPairs = append(propPairs, struct {
 				propName   string
 				propSchema map[string]any
-			}{propName: propName, propSchema: propSchema.(map[string]any)})
+			}{propName: propName, propSchema: propSchema})
 		}
 
 		slices.SortFunc(propPairs, func(a, b struct {
@@ -233,13 +371,33 @@ func (sc *JSONSchemaConverter) visit(schema map[string]any, name string, rootSch
 		if err != nil {
 			return "", err
 		}
-		rule := fmt.Sprintf(`"[" space (%s ("," space %s)*)? "]" space`, itemRuleName, itemRuleName)
+		minItems, maxItems, _, err := schemaBounds(schema, "minItems", "maxItems")
+		if err != nil {
+			return "", err
+		}
+		itemsRule := buildRepetition(itemRuleName, minItems, maxItems, `"," space`)
+		rule := `"[" space`
+		if itemsRule != "" {
+			rule += " " + itemsRule
+		}
+		rule += ` "]" space`
 		return sc.addRule(ruleName, rule), nil
 	} else if properties, _ := schema["properties"].(map[string]any); (schemaType == "object" || schemaType == "") && len(properties) == 0 {
 		// Handle empty object schema (no properties)
 		rule := `"{" space "}" space`
 		return sc.addRule(ruleName, rule), nil
 	} else {
+		if schemaType == "string" {
+			minLength, maxLength, bounded, err := schemaBounds(schema, "minLength", "maxLength")
+			if err != nil {
+				return "", err
+			}
+			if bounded {
+				charRule := sc.addRule("char", PRIMITIVE_RULES["char"])
+				rule := `"\"" ` + buildRepetition(charRule, minLength, maxLength, "") + ` "\"" space`
+				return sc.addRule(ruleName, rule), nil
+			}
+		}
 		// Handle primitive types, including multi-type arrays like ["string", "null"]
 		if len(schemaTypes) > 1 {
 			// Generate a union of multiple primitive types
@@ -266,22 +424,77 @@ func (sc *JSONSchemaConverter) visit(schema map[string]any, name string, rootSch
 		}
 	}
 }
+
+// hasTypedKeyword reports whether schema has a keyword that applies to one
+// type only and that visit reads for that type.
+func hasTypedKeyword(schema map[string]any) bool {
+	for _, k := range []string{"properties", "items", "minLength", "maxLength"} {
+		if _, ok := schema[k]; ok {
+			return true
+		}
+	}
+	return false
+}
+
+// hasCombinator reports whether schema is handled by a branch of visit that
+// does not look at its type.
+func hasCombinator(schema map[string]any) bool {
+	for _, k := range []string{"oneOf", "anyOf", "$ref", "const", "enum"} {
+		if _, ok := schema[k]; ok {
+			return true
+		}
+	}
+	return false
+}
+
+// visitTypeUnion builds one rule per listed type from the same schema and
+// joins them: each type keeps the keywords that apply to it.
+func (sc *JSONSchemaConverter) visitTypeUnion(schema map[string]any, types []string, ruleName string, rootSchema map[string]any) (string, error) {
+	alternatives := make([]string, 0, len(types))
+	for _, t := range types {
+		single := make(map[string]any, len(schema))
+		for k, v := range schema {
+			single[k] = v
+		}
+		single["type"] = t
+		alt, err := sc.visit(single, fmt.Sprintf("%s-%s", ruleName, t), rootSchema)
+		if err != nil {
+			return "", err
+		}
+		alternatives = append(alternatives, alt)
+	}
+	return sc.addRule(ruleName, "("+strings.Join(alternatives, " | ")+")"), nil
+}
+
 func (sc *JSONSchemaConverter) resolveReference(ref string, rootSchema map[string]any) (map[string]any, error) {
-	if !strings.HasPrefix(ref, "#/$defs/") {
+	return resolveLocalReference(ref, rootSchema)
+}
+
+// resolveLocalReference resolves a "$ref" that points into the same document,
+// such as "#/$defs/Item" or "#/definitions/Item". "definitions" is what draft-07
+// and older generators emit (Pydantic v1, many OpenAPI-derived tool schemas),
+// and the llguidance backend already accepts it, so the GBNF converters follow
+// the reference as a JSON Pointer (RFC 6901) instead of only accepting $defs.
+func resolveLocalReference(ref string, rootSchema map[string]any) (map[string]any, error) {
+	if !strings.HasPrefix(ref, "#/") {
 		return nil, fmt.Errorf("invalid reference format: %s", ref)
 	}
-
-	defKey := strings.TrimPrefix(ref, "#/$defs/")
-	definitions, exists := rootSchema["$defs"].(map[string]any)
-	if !exists {
-		return nil, fmt.Errorf("no definitions found in the schema: %s", rootSchema)
+	var node any = rootSchema
+	for _, token := range strings.Split(strings.TrimPrefix(ref, "#/"), "/") {
+		// RFC 6901: "~1" is "/" and "~0" is "~", decoded in that order.
+		token = strings.ReplaceAll(strings.ReplaceAll(token, "~1", "/"), "~0", "~")
+		parent, ok := node.(map[string]any)
+		if !ok {
+			return nil, fmt.Errorf("definition not found: %s", ref)
+		}
+		if node, ok = parent[token]; !ok {
+			return nil, fmt.Errorf("definition not found: %s", ref)
+		}
 	}
-
-	def, exists := definitions[defKey].(map[string]any)
-	if !exists {
-		return nil, fmt.Errorf("definition not found: %s %+v", defKey, definitions)
+	def, ok := node.(map[string]any)
+	if !ok {
+		return nil, fmt.Errorf("reference %s does not point to a schema object", ref)
 	}
-
 	return def, nil
 }
 

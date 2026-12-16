@@ -72,6 +72,15 @@ func (s *Service) Export(ctx context.Context, user, conv string) (ChatExport, er
 			continue
 		}
 		d := session.DisplayEntry(e)
+		if e.Role == session.RoleAddon {
+			// Written as a tool line, which every server can import, and
+			// which says who wrote it.
+			name := ""
+			if e.Addon != nil {
+				name = e.Addon.ID
+			}
+			d.Role, d.Text = session.RoleTool, "Message from the add-on "+name+": "+e.Text
+		}
 		out.Messages = append(out.Messages, ChatExportMessage{Role: d.Role, Text: d.Text, Attachments: d.Attachments, Note: d.Note, Invoked: d.Invoked, At: d.At})
 	}
 	return out, nil

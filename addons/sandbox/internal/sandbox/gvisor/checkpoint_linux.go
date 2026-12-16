@@ -6,12 +6,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
+	"log"
 	"os"
 	"path/filepath"
 	"slices"
 	"time"
 
 	"github.com/mudler/LocalAI/addons/sandbox/internal/sandbox"
+	"github.com/mudler/LocalAI/addons/sandbox/internal/sharedbase"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
 )
 
@@ -53,16 +56,19 @@ func (s *sbx) Checkpoint(ctx context.Context, title string) (workspace.ChangeSet
 		return workspace.ChangeSet{}, nil, err
 	}
 	defer unlock()
-	return s.checkpoint(ctx, title, false)
+	return s.checkpoint(ctx, title, false, false)
 }
 
 // checkpoint pauses the sandbox, reads the upper layer, resumes it and
 // commits. With keepPaused it leaves the sandbox paused when the commit and
-// the state save worked; the caller then stops it. The sandbox runs again on
+// the state save worked; the caller then stops it. With background the
+// checkpoint is of a task that no request started (the suspend of an idle
+// sandbox): a store that has no user to act for then leaves the layer where it
+// is, the commit is left to the next call, and the checkpoint succeeds. The sandbox runs again on
 // every other path, with a context of its own, so a cancelled ctx cannot
 // leave it paused. A resume error is joined into the returned error, never
 // dropped. The caller holds op, mu and the folder lock (lockOwned).
-func (s *sbx) checkpoint(ctx context.Context, title string, keepPaused bool) (cs workspace.ChangeSet, conflicts []workspace.Conflict, err error) {
+func (s *sbx) checkpoint(ctx context.Context, title string, keepPaused, background bool) (cs workspace.ChangeSet, conflicts []workspace.Conflict, err error) {
 	in := s.in
 	paused := false
 	resume := func() error {
@@ -138,6 +144,12 @@ func (s *sbx) checkpoint(ctx context.Context, title string, keepPaused bool) (cs
 	}
 	cs, conflicts, err = s.env.Store.CommitUpper(ctx, s.st.View, s.env.Actor, s.st.Base, src,
 		workspace.UpperOptions{Title: title, Own: s.st.Own})
+	if err != nil && background && errors.Is(err, sandbox.ErrNoActor) {
+		// Nothing was committed and the index is not moved, so the next call
+		// sends what is in the layer. A suspend keeps the layer.
+		log.Printf("gvisor: sandbox %s is idle and has changes that only a request can commit; keeping them for the next call", s.id)
+		return workspace.ChangeSet{}, nil, resumeErr
+	}
 	if err != nil && !errors.Is(err, workspace.ErrCommitted) {
 		return workspace.ChangeSet{}, nil, errors.Join(err, resumeErr)
 	}
@@ -186,13 +198,14 @@ func (s *sbx) Refresh(ctx context.Context) error {
 	discard := func() {
 		_ = removeAll(fresh)
 		_ = removeAll(upperNew)
+		_ = removeAll(filepath.Join(s.dir, deltaDir+".new"))
 	}
 	// Leftovers of an earlier refresh, whose removal failed, would block the
 	// renames below.
 	if err := errors.Join(removeAll(lowerOld), removeAll(upperOld)); err != nil {
 		return fmt.Errorf("gvisor: refresh: removing the folders of an earlier refresh: %w", err)
 	}
-	if _, _, err := s.checkpoint(ctx, "Checkpoint before refresh", true); err != nil {
+	if _, _, err := s.checkpoint(ctx, "Checkpoint before refresh", true, false); err != nil {
 		return err
 	}
 	old := s.in
@@ -200,7 +213,21 @@ func (s *sbx) Refresh(ctx context.Context) error {
 	s.in = nil
 	s.conns.closeAll()
 	discard()
+	// When the store can say what changed, only those paths of the lower are
+	// replaced, which costs what changed and not what the home holds.
+	var shared *sharedbase.Base
+	if s.st.Shared != nil {
+		// A shared base is never written: the delta above it is made again.
+		b := *s.st.Shared
+		shared = &b
+		if done, err := s.refreshShared(ctx, upper, upperNew, upperOld); done {
+			return err
+		}
+	} else if done, err := s.refreshByPaths(ctx, lower, upper, upperNew, upperOld); done {
+		return err
+	}
 	// Build the new lower and upper beside the live ones.
+	started := time.Now()
 	base, err := s.env.Store.Materialize(ctx, s.st.View, fresh)
 	if err == nil {
 		err = os.Mkdir(upperNew, 0o700)
@@ -209,6 +236,8 @@ func (s *sbx) Refresh(ctx context.Context) error {
 		discard()
 		return errors.Join(fmt.Errorf("gvisor: refresh: %w", err), s.revive(ctx))
 	}
+
+	log.Printf("gvisor: sandbox %s refreshed by reading the whole view: %d files in %s", s.id, countFiles(fresh), time.Since(started).Round(time.Millisecond))
 
 	// The point of no return: the old folders are renamed, not removed, until
 	// the new sandbox is ready.
@@ -225,7 +254,7 @@ func (s *sbx) Refresh(ctx context.Context) error {
 		return errors.Join(fmt.Errorf("gvisor: refresh: %w", renameErr), s.revive(ctx))
 	}
 	oldSt := s.st
-	s.st.Base, s.st.Own, s.st.Index = base, nil, sandbox.UpperIndex{}
+	s.st.Base, s.st.Own, s.st.Index, s.st.Shared = base, nil, sandbox.UpperIndex{}, nil
 	if err := s.st.save(s.dir); err != nil {
 		return s.abandon(moves, oldSt, fmt.Errorf("gvisor: refresh: saving the state: %w", err))
 	}
@@ -235,10 +264,90 @@ func (s *sbx) Refresh(ctx context.Context) error {
 		return s.abandon(moves, oldSt, fmt.Errorf("gvisor: refresh: the new sandbox did not start: %w", err))
 	}
 	s.diskFull.Store(false)
+	if shared != nil {
+		// The sandbox has its own copy now.
+		_ = removeAll(filepath.Join(s.dir, deltaDir))
+		s.b.bases.Release(shared.Dir, s.dir)
+	}
 	if err := errors.Join(removeAll(lowerOld), removeAll(upperOld)); err != nil {
 		return fmt.Errorf("gvisor: refresh: the new sandbox runs, but the old folders stay: %w", err)
 	}
 	return nil
+}
+
+// refreshByPaths is the refresh when the store can list what changed: it
+// replaces the changed paths of the lower in place, then swaps in a new, empty
+// upper layer (what the layer held was committed before). done says the
+// refresh is over, with err; a done of false means the caller reads the whole
+// view. The caller holds op, mu and the folder lock, and the instance is
+// stopped.
+//
+// The lower is changed in place, so a failure part way leaves it partly
+// updated. That is safe to start again: the base revision is not moved, so the
+// next refresh applies the same paths again, and the upper layer still shadows
+// any path whose content is older.
+func (s *sbx) refreshByPaths(ctx context.Context, lower, upper, upperNew, upperOld string) (done bool, err error) {
+	started := time.Now()
+	res, serr := sandbox.SyncLowerBudget(ctx, s.env.Store, s.st.View, s.st.Base, lower, filepath.Join(s.dir, "scratch"))
+	switch {
+	case serr == nil:
+	case ctx.Err() != nil || errors.Is(serr, sandbox.ErrSyncBudget):
+		return true, errors.Join(fmt.Errorf("gvisor: refresh: %w", serr), s.revive(ctx))
+	default:
+		if !errors.Is(serr, sandbox.ErrFullSync) {
+			log.Printf("gvisor: sandbox %s: reading the changed paths failed, reading the whole view: %v", s.id, serr)
+		}
+		return false, nil
+	}
+	if err := os.Mkdir(upperNew, 0o700); err != nil {
+		return true, errors.Join(fmt.Errorf("gvisor: refresh: %w", err), s.revive(ctx))
+	}
+	moves := [][2]string{{upper, upperOld}, {upperNew, upper}}
+	if renameErr, undoErr := s.renameAll(moves); renameErr != nil {
+		if undoErr != nil {
+			s.gone = true
+			return true, errors.Join(sandbox.ErrGone, fmt.Errorf("gvisor: refresh: %w", renameErr), undoErr)
+		}
+		_ = removeAll(upperNew)
+		return true, errors.Join(fmt.Errorf("gvisor: refresh: %w", renameErr), s.revive(ctx))
+	}
+	oldSt := s.st
+	s.st.Base, s.st.Own, s.st.Index = res.Rev, nil, sandbox.UpperIndex{}
+	fail := func(cause error) (bool, error) {
+		s.st = oldSt
+		saveErr := s.st.save(s.dir)
+		restoreErr := s.undoMoves(moves)
+		_ = removeAll(upperNew)
+		s.gone = true
+		return true, errors.Join(sandbox.ErrGone, cause, saveErr, restoreErr)
+	}
+	if err := s.st.save(s.dir); err != nil {
+		return fail(fmt.Errorf("gvisor: refresh: saving the state: %w", err))
+	}
+	bootCtx, cancelBoot := context.WithTimeout(context.WithoutCancel(ctx), bootBudget)
+	defer cancelBoot()
+	if err := s.boot(bootCtx); err != nil {
+		return fail(fmt.Errorf("gvisor: refresh: the new sandbox did not start: %w", err))
+	}
+	s.diskFull.Store(false)
+	log.Printf("gvisor: sandbox %s refreshed %d changed paths (%d files) in %s", s.id, res.Paths, res.Files, time.Since(started).Round(time.Millisecond))
+	if err := removeAll(upperOld); err != nil {
+		return true, fmt.Errorf("gvisor: refresh: the new sandbox runs, but the old folders stay: %w", err)
+	}
+	return true, nil
+}
+
+// countFiles counts the entries below dir that are not folders. It reads
+// folder entries only, so it is cheap next to the copy it follows.
+func countFiles(dir string) int {
+	n := 0
+	_ = filepath.WalkDir(dir, func(_ string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			n++
+		}
+		return nil
+	})
+	return n
 }
 
 // revive starts the sandbox again from the folders on disk. A start that

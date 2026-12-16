@@ -275,10 +275,74 @@ run_installer_case() {
 
 run_installer_case cuda12-pip true cublas cublas12 12 "vllm==0.14.0 --torch-backend=auto"
 run_installer_case cuda12-uv false cublas cublas12 12 "vllm==0.14.0 --torch-backend=auto"
-run_installer_case cuda13-pip true cublas cublas13 13 "vllm --torch-backend=auto"
-run_installer_case cuda13-uv false cublas cublas13 13 "vllm --torch-backend=auto"
+cu130_indexes="--extra-index-url https://wheels.vllm.ai/0.14.0/cu130 --extra-index-url https://download.pytorch.org/whl/cu130"
+run_installer_case cuda13-pip true cublas cublas13 13 "vllm==0.14.0 ${cu130_indexes}"
+run_installer_case cuda13-uv false cublas cublas13 13 "vllm==0.14.0 ${cu130_indexes} --index-strategy unsafe-best-match"
+run_installer_case l4t13-uv false l4t l4t13 13 "vllm==0.14.0 ${cu130_indexes} --index-strategy unsafe-best-match"
 
 echo "PASS: vllm-omni installer uses a regular local package install (pip/uv, CUDA 12/13)"
+
+# Issue #11972: backend.py targets the vllm-omni v0.14.0rc1 API, so the source
+# must be cloned at that tag, never at main. On aarch64 the fa3-fwd dependency
+# (no aarch64 wheels) must be dropped from the pinned pyproject.toml.
+test_pinned_clone() {
+    local arch=$1
+    local case_dir="$WORK/cases/clone-$arch"
+    local backend="$case_dir/backend"
+    local cbin="$case_dir/bin"
+
+    mkdir -p "$case_dir" "$cbin"
+    mkdir -p "$backend/common"
+    cp "$installer" "$backend/install.sh"
+    write_libbackend_fixture "$backend/common/libbackend.sh"
+    : > "$case_dir/events.log"
+    : > "$case_dir/commands.log"
+
+    cat > "$cbin/git" <<'GIT'
+#!/bin/bash
+echo "git $*" >> "${CLONE_LOG}"
+[ "$1" = clone ] || exit 99
+mkdir -p vllm-omni/requirements
+cat > vllm-omni/pyproject.toml <<'TOML'
+dependencies = [
+    "accelerate==1.12.0",
+    "fa3-fwd", # flash attention 3
+    "soundfile>=0.13.1",
+]
+TOML
+GIT
+    printf '#!/bin/bash\necho %s\n' "$arch" > "$cbin/uname"
+    chmod +x "$cbin/git" "$cbin/uname"
+
+    if ! (
+        cd "$backend"
+        PATH="$cbin:$PATH" CLONE_LOG="$case_dir/clone.log" \
+        BUILD_TYPE=cublas BUILD_PROFILE=cublas13 CUDA_MAJOR_VERSION=13 USE_PIP=false \
+        EXTRA_PIP_INSTALL_FLAGS="" EVENT_LOG="$case_dir/events.log" CMD_LOG="$case_dir/commands.log" \
+        PIP_NO_INDEX=1 UV_OFFLINE=1 \
+        bash ./install.sh
+    ) >"$case_dir/install.out" 2>&1; then
+        cat "$case_dir/install.out" >&2
+        fail "install.sh failed for the pinned clone case ($arch)"
+    fi
+
+    assert_file_equals "git clone --depth 1 --branch v0.14.0rc1 https://github.com/vllm-project/vllm-omni.git" \
+        "$case_dir/clone.log" "vllm-omni clone is not pinned ($arch)"
+
+    if [ "$arch" = aarch64 ]; then
+        grep -q fa3-fwd "$backend/vllm-omni/pyproject.toml" &&
+            fail "fa3-fwd was not dropped from pyproject.toml on aarch64"
+    else
+        grep -q fa3-fwd "$backend/vllm-omni/pyproject.toml" ||
+            fail "fa3-fwd was dropped from pyproject.toml on $arch"
+    fi
+    grep -q '"soundfile>=0.13.1",' "$backend/vllm-omni/pyproject.toml" ||
+        fail "other pyproject.toml dependencies were changed ($arch)"
+}
+
+test_pinned_clone x86_64
+test_pinned_clone aarch64
+echo "PASS: vllm-omni is cloned at the pinned release; aarch64 drops fa3-fwd"
 
 # A failed final package install must not regenerate protobuf stubs.
 fail_dir="$WORK/cases/local-fail"

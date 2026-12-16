@@ -1,3 +1,5 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
 Make the limit of the GBNF repetition check configurable. The check
 multiplies the size of a repeated group by its repetition count and fails
 above 2000, which the grammar of a large tool set exceeds: one group with
@@ -8,6 +10,7 @@ raise or configure the limit: ggml-org/llama.cpp#20867 and the PRs linked
 there. Drop this patch when the pin has an equivalent.
 
 diff --git a/src/llama-grammar.cpp b/src/llama-grammar.cpp
+index db00050ca..c20e77c71 100644
 --- a/src/llama-grammar.cpp
 +++ b/src/llama-grammar.cpp
 @@ -11,8 +11,22 @@
@@ -33,7 +36,7 @@ diff --git a/src/llama-grammar.cpp b/src/llama-grammar.cpp
  #define GRAMMAR_RECURSIVE_LIMIT 256
  //
  // helpers
-@@ -560,7 +574,7 @@ const char * llama_grammar_parser::parse_sequence(
+@@ -563,7 +577,7 @@ const char * llama_grammar_parser::parse_sequence(
              total_rules = min_times;
          }
  

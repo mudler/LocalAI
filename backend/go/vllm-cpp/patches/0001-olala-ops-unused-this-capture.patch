@@ -1,0 +1,32 @@
+Retired by: the first vllm.cpp pin that drops the unused this capture in
+src/vllm/model_executor/models/olala_ops.cpp (still present on vllm.cpp main
+at 64e9a39ecb). Delete this patch when the pin bump fails to apply it.
+
+From 8afcffffff6f06f7013c785614615326b677c9bd Mon Sep 17 00:00:00 2001
+From: Ettore Di Giacinto <mudler@localai.io>
+Date: Tue, 1 Dec 2026 19:07:03 +0000
+Subject: [PATCH] olala_ops: drop the unused this capture
+
+Ack is a static member, so the worker lambda never uses this. Apple
+clang reports -Wunused-lambda-capture, and the target-wide -Werror
+turns it into an error on the macOS build.
+---
+ src/vllm/model_executor/models/olala_ops.cpp | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/vllm/model_executor/models/olala_ops.cpp b/src/vllm/model_executor/models/olala_ops.cpp
+index acaa1a6..2a9ae04 100644
+--- a/src/vllm/model_executor/models/olala_ops.cpp
++++ b/src/vllm/model_executor/models/olala_ops.cpp
+@@ -78,7 +78,7 @@ class HostRowPool {
+       const int64_t begin = w * chunk;
+       const int64_t end = std::min(begin + chunk, rows);
+       std::lock_guard<std::mutex> lk(queue_mu_);
+-      queue_.push([this, body, state, begin, end] {
++      queue_.push([body, state, begin, end] {
+         if (begin < end) body(begin, end);
+         Ack(state);
+       });
+-- 
+2.43.0
+

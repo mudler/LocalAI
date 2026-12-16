@@ -17,6 +17,13 @@ if [[ -n "${CUDA_DOCKER_ARCH:-}" ]]; then
   rm -rf /LocalAI/backend/cpp/bonsai-*-build
 fi
 
+# The shared grpc-server CMakeLists (backend/cpp/llama-cpp) needs the JPEG and zlib dev
+# packages (find_package(JPEG/ZLIB REQUIRED)) once the fork carries server-decision.cpp.
+# Install them here, not only in the base builder: existing prebuilt bases do not have
+# them. Same step as llama-cpp-compile.sh.
+sh /LocalAI/.docker/apt-mirror.sh || true
+sh /LocalAI/.docker/apt-mirror.sh apt-get update -qq && sh /LocalAI/.docker/apt-mirror.sh apt-get install -y --no-install-recommends libjpeg-dev zlib1g-dev
+
 cd /LocalAI/backend/cpp/bonsai
 
 # The CPU variants come from the cpu-variants stage of the Dockerfile (the fork's own pin,

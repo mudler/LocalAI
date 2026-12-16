@@ -435,6 +435,8 @@ curl http://localhost:8080/v1/images/generations \
     }'
 ```
 
+The `size` is `WIDTHxHEIGHT`; empty or `auto` means 512x512, and a malformed or non-positive size is rejected with HTTP 400. The same rules apply to the edits and inpainting routes.
+
 #### Image to Image
 
 https://huggingface.co/docs/diffusers/using-diffusers/img2img
@@ -478,6 +480,41 @@ curl http://localhost:8080/v1/images/generations -H "Content-Type: application/j
   	"https://raw.githubusercontent.com/leejet/stable-diffusion.cpp/master/assets/flux/flux1-dev-q8_0.png"
   ]
 }'
+```
+
+##### OpenAI-compatible image edits
+
+`POST /v1/images/edits` accepts the OpenAI multipart shape, so clients such as Open WebUI can edit images without a translation layer. One or more input images are sent as `image` (or repeated `image[]`), together with `prompt` and optional `mask`, `size` (empty or `auto` means 512x512), `n` (clamped to 1 for now), `steps` (a LocalAI extension; the default is the `step` of the model configuration, or 25) and `response_format` (`url` or `b64_json`).
+
+Uploaded images are passed to the backend as reference images, so the model must support reference-conditioned editing (Flux Kontext, Qwen-Image-Edit, Qwen-Image 2.1) — the same models documented above with `ref_images`. Text-to-image checkpoints ignore the reference images and simply generate a new picture.
+
+The mask convention differs from OpenAI. LocalAI repaints the **white** areas of the mask and keeps the black areas; transparency is not read as the edit area, so convert an OpenAI-style transparent mask to a black and white image first. With a mask, the first image is also the one that is repainted. The `stablediffusion-ggml` backend applies the mask.
+
+```bash
+curl http://localhost:8080/v1/images/edits \
+  -F model=flux.1-kontext-dev \
+  -F prompt="change 'flux.cpp' to 'LocalAI'" \
+  -F image=@/path/to/your/image.png \
+  -F size=1024x1024 \
+  -F response_format=b64_json
+```
+
+#### Inpainting
+
+`POST /v1/images/inpainting` repaints the masked area of an image. It takes a
+multipart form with `model`, `prompt`, `image` and `mask` (white is repainted,
+black is kept), plus optional `steps` and an optional `size` as `WIDTHxHEIGHT`.
+When `size` is omitted or `auto` the output is 512x512; a malformed or non-positive
+size, or one above 2147483647 on a side, is rejected with HTTP 400.
+
+```bash
+curl http://localhost:8080/v1/images/inpainting \
+  -F model=stablediffusion \
+  -F prompt="a sky background" \
+  -F image=@/path/to/your/image.png \
+  -F mask=@/path/to/your/mask.png \
+  -F steps=25 \
+  -F size=768x512
 ```
 
 #### Depth to Image

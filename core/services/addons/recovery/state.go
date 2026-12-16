@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 )
 
@@ -141,6 +142,9 @@ func (r *Recovery) saveState(addonID string, s State) error {
 // Blocked reports whether the add-on must not be started because its data is
 // being changed or cannot be trusted.
 func (r *Recovery) Blocked(addonID string) bool {
+	if r.portablePending(addonID) {
+		return true
+	}
 	if validID(addonID) != nil {
 		return false
 	}
@@ -238,6 +242,9 @@ type journalRecord struct {
 	Prior *State `json:"prior,omitempty"`
 	// Op is the operation ID of the administrator's request.
 	Op string `json:"op,omitempty"`
+	// Rollback puts the backup back after a failed or interrupted candidate
+	// even when the data format changes.
+	Rollback bool `json:"rollback,omitempty"`
 }
 
 func (r *Recovery) journalPath(addonID string) string {
@@ -341,4 +348,9 @@ func PendingUpgrades(root string) (map[string][]string, error) {
 		out[e.Name()] = append(out[e.Name()], j.Digest)
 	}
 	return out, nil
+}
+
+func (r *Recovery) portablePending(id string) bool {
+	j, e := readPortableJournal(r.pendingFile())
+	return (e != nil && !errors.Is(e, fs.ErrNotExist)) || slices.Contains(j.IDs, id)
 }

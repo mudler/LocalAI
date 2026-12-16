@@ -140,7 +140,7 @@ describe('install: the checksum is required', () => {
 describe('install: download failures leave the old binary alone', () => {
   const rel = () => publish(feed, 'v3.1.0', bin('3.1.0'))
 
-  it('maps an interrupted download to network and cleans the partial file', async () => {
+  it('maps an interrupted download to network and keeps the partial file for later', async () => {
     const r = rel()
     const rig = makeRig(r)
     const old = installOld(rig, '3.0.0')
@@ -153,7 +153,7 @@ describe('install: download failures leave the old binary alone', () => {
     expect(end).toMatchObject({ kind: 'failed', reason: 'network' })
     expect(fs.readFileSync(rig.target).equals(old)).toBe(true)
     expect(ls(rig.binDir)).toEqual(['local-ai'])
-    noLeftovers(rig)
+    expect(ls(rig.downloadDir).filter((f) => f.endsWith('.part'))).toHaveLength(1)
   })
 
   it('treats a download cut short of its content length as a network failure', async () => {
@@ -167,7 +167,7 @@ describe('install: download failures leave the old binary alone', () => {
     }) as typeof fetch
     const end = await new ServerInstaller(rig.deps).install({ allowPrerelease: false })
     expect(end).toMatchObject({ kind: 'failed', reason: 'network' })
-    noLeftovers(rig)
+    expect(ls(rig.binDir)).toEqual(['local-ai'])
   })
 
   it('maps disk full while downloading to disk-full', async () => {
@@ -417,7 +417,8 @@ describe('install: the supervisor', () => {
     const end = await new ServerInstaller(rig.deps).install({ allowPrerelease: false })
     expect(end).toMatchObject({ kind: 'failed', reason: 'supervisor-busy' })
     expect(fs.readFileSync(rig.target).equals(old)).toBe(true)
-    noLeftovers(rig)
+    // The verified download stays, so the next attempt does not fetch it again.
+    expect(ls(rig.downloadDir).filter((f) => f.endsWith('.part'))).toHaveLength(1)
   })
 
   it('stops the server first only when asked, and starts it again on the new binary', async () => {

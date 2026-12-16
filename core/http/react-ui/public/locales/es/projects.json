@@ -369,7 +369,9 @@
     "triggersDenied": "Los disparadores no están disponibles para tu cuenta",
     "triggersDeniedBody": "Un administrador puede activarlos para ti.",
     "triggersNoneNoAgents": "Un disparador ejecuta un agente del proyecto y este proyecto aún no tiene ninguno.",
-    "goAgents": "Ir a Agentes"
+    "goAgents": "Ir a Agentes",
+    "workflowsTitle": "Automatizaciones con pasos",
+    "workflowsLead": "Las automatizaciones de este proyecto. Sus miembros pueden responder a sus aprobaciones."
   },
   "share": {
     "dialogIntro": "Quien reciba el acceso ve todo el proyecto: archivos, memoria y ajustes. Quien pueda editar puede cambiar sus archivos, su memoria y sus ajustes.",

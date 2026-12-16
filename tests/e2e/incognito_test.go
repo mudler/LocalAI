@@ -2,6 +2,7 @@ package e2e_test
 
 import (
 	"bytes"
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -22,6 +23,8 @@ import (
 	. "github.com/onsi/gomega"
 
 	"github.com/mudler/LocalAI/core/privacy"
+	"github.com/mudler/LocalAI/core/services/addons/reminders"
+	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
 
 // The proof of incognito mode. A chat (and a chat with a saved agent) sends a
@@ -123,6 +126,142 @@ var _ = Describe("Incognito chats keep nothing", Label("Chats", "Incognito"), fu
 		Expect(tracesContain(note)).To(BeTrue(), "the later chat reads memory")
 		Expect(tracesContain(secret)).To(BeFalse(), "the later chat cannot recall the memory-off sentinel")
 	})
+
+	// A workflow run keeps its received data, the inputs and outputs of its
+	// steps and its Inbox rows in the store beside the triggers. At zero
+	// retention it keeps none of them: the run's metadata only.
+	DescribeTable("a workflow run",
+		func(level string, kept bool) {
+			if code, body := chatsDo(http.MethodGet, chatsBase()+"/workflows", nil); code != http.StatusOK {
+				Skip("workflows are off on this server: " + string(body))
+			}
+			sentinel := newSentinel("FLOW")
+			code, out := chatsDo(http.MethodPost, chatsBase()+"/workflows", map[string]any{
+				"name": "incognito-" + strings.ToLower(sentinel[len(sentinel)-8:]),
+				"steps": []map[string]any{{"id": "n", "kind": "inbox", "config_version": 1,
+					"config": map[string]any{"title": "Flow {who}", "message": "{who}"}}},
+				"links": []any{},
+			})
+			Expect(code).To(Equal(http.StatusCreated), string(out))
+			var saved struct {
+				Workflow struct {
+					ID string `json:"id"`
+				} `json:"workflow"`
+			}
+			Expect(json.Unmarshal(out, &saved)).To(Succeed())
+			id := saved.Workflow.ID
+			DeferCleanup(func() { chatsDo(http.MethodDelete, chatsBase()+"/workflows/"+id, nil) })
+
+			run := map[string]any{"input": map[string]any{"who": sentinel}}
+			if level == "" {
+				code, out = chatsDo(http.MethodPost, chatsBase()+"/workflows/"+id+"/run", run)
+			} else {
+				code, out = incognitoDo(http.MethodPost, chatsBase()+"/workflows/"+id+"/run", run, level)
+			}
+			Expect(code).To(Equal(http.StatusAccepted), string(out))
+			var r struct {
+				ID string `json:"id"`
+			}
+			Expect(json.Unmarshal(out, &r)).To(Succeed())
+			Eventually(func() string {
+				_, body := chatsDo(http.MethodGet, chatsBase()+"/workflows/runs/"+r.ID, nil)
+				var d struct {
+					Run struct {
+						Status string `json:"status"`
+					} `json:"run"`
+				}
+				_ = json.Unmarshal(body, &d)
+				return d.Run.Status
+			}, 60*time.Second, 200*time.Millisecond).Should(BeElementOf("done", "failed", "stopped"))
+			if kept {
+				Expect(sentinelPlaces(sentinel, logs)).NotTo(BeEmpty(), "a normal run keeps its received data")
+			} else {
+				Expect(sentinelPlaces(sentinel, logs)).To(BeEmpty())
+			}
+		},
+		Entry("keeps its data at the normal level, so the scan looks in the right places", "", true),
+		Entry("keeps nothing at zero retention", privacy.NameZeroRetention, false),
+	)
+
+	// A step that waits for a person stores a request to approve and an Inbox
+	// row. At zero retention neither holds the data of the run.
+	DescribeTable("a workflow run that waits for approval",
+		func(level string, kept bool) {
+			if code, body := chatsDo(http.MethodGet, chatsBase()+"/approvals", nil); code != http.StatusOK {
+				Skip("workflows are off on this server: " + string(body))
+			}
+			sentinel := newSentinel("ASK")
+			code, out := chatsDo(http.MethodPost, chatsBase()+"/workflows", map[string]any{
+				"name": "incognito-" + strings.ToLower(sentinel[len(sentinel)-8:]),
+				"steps": []map[string]any{{"id": "n", "kind": "inbox", "config_version": 1,
+					"config": map[string]any{"title": "Flow {who}", "message": "{who}"}, "ask": map[string]any{}}},
+				"links": []any{},
+			})
+			Expect(code).To(Equal(http.StatusCreated), string(out))
+			var saved struct {
+				Workflow struct {
+					ID string `json:"id"`
+				} `json:"workflow"`
+			}
+			Expect(json.Unmarshal(out, &saved)).To(Succeed())
+			id := saved.Workflow.ID
+			DeferCleanup(func() { chatsDo(http.MethodDelete, chatsBase()+"/workflows/"+id, nil) })
+
+			run := map[string]any{"input": map[string]any{"who": sentinel}}
+			if level == "" {
+				code, out = chatsDo(http.MethodPost, chatsBase()+"/workflows/"+id+"/run", run)
+			} else {
+				code, out = incognitoDo(http.MethodPost, chatsBase()+"/workflows/"+id+"/run", run, level)
+			}
+			Expect(code).To(Equal(http.StatusAccepted), string(out))
+			var r struct {
+				ID string `json:"id"`
+			}
+			Expect(json.Unmarshal(out, &r)).To(Succeed())
+			Eventually(func() string {
+				_, body := chatsDo(http.MethodGet, chatsBase()+"/approvals", nil)
+				return string(body)
+			}, 60*time.Second, 200*time.Millisecond).Should(ContainSubstring(r.ID))
+			if kept {
+				Expect(sentinelPlaces(sentinel, logs)).NotTo(BeEmpty(), "a normal request to approve keeps its inputs")
+			} else {
+				Expect(sentinelPlaces(sentinel, logs)).To(BeEmpty())
+			}
+		},
+		Entry("keeps the inputs at the normal level", "", true),
+		Entry("keeps none of them at zero retention", privacy.NameZeroRetention, false),
+	)
+})
+
+// The records of add-on reminders hold the title and the detail of a thing,
+// so a report of a zero-retention call writes none. The store sits under the
+// data path, where the scan looks.
+var _ = Describe("Add-on reminder records and incognito", Label("Incognito"), func() {
+	DescribeTable("a report",
+		func(level privacy.Level, kept bool) {
+			dir := filepath.Join(localAIApp.ApplicationConfig().DataPath, "incognito-reminders")
+			DeferCleanup(os.RemoveAll, dir)
+			store, err := reminders.NewFileStore(filepath.Join(dir, "records.json"))
+			Expect(err).ToNot(HaveOccurred())
+			logs := captureLogs()
+			DeferCleanup(logs.stop)
+			sentinel := newSentinel("REMIND")
+			_, err = (&reminders.Ingest{Store: store}).Apply(privacy.WithLevel(context.Background(), level), reminders.Report{
+				Addon: "notes", Resource: "r1",
+				Decl: contract.EventDeclaration{Type: "notes.note.created", Lifecycle: contract.EventCreated, Key: "id", Title: "title",
+					Detail: "detail", Recipients: "people", Anchor: &contract.EventAnchor{Time: "due"}},
+				Payload: fmt.Appendf(nil, `{"id":"1","title":%q,"detail":%q,"due":"2030-01-02T10:00:00Z"}`, sentinel, sentinel),
+			})
+			Expect(err).ToNot(HaveOccurred())
+			if kept {
+				Expect(sentinelPlaces(sentinel, logs)).ToNot(BeEmpty(), "a normal report is kept, so the scan looks in the right places")
+			} else {
+				Expect(sentinelPlaces(sentinel, logs)).To(BeEmpty())
+			}
+		},
+		Entry("is kept at the normal level", privacy.Normal, true),
+		Entry("leaves nothing at zero retention", privacy.ZeroRetention, false),
+	)
 })
 
 func newSentinel(kind string) string {

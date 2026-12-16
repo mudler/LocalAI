@@ -2,6 +2,7 @@ package studio
 
 import (
 	"context"
+	"errors"
 
 	"github.com/mudler/LocalAI/core/services/studio/connsets"
 	"github.com/mudler/LocalAI/core/services/studio/session"
@@ -52,7 +53,9 @@ func (s *Service) DraftAddons(ctx context.Context, user, model, agentID string, 
 	rec.AddonsOff = orNil(clean.AddonsOff)
 	rec.BuiltinsOff = orNil(clean.BuiltinsOff)
 	rec.BuiltinsOn = mergeGroups(rec.BuiltinsOn, clean.BuiltinsOn)
-	rec.Connections = s.knownConnections(ctx, user, sw.Connections)
+	if rec.Connections, err = s.knownConnections(ctx, user, sw.Connections); err != nil {
+		return nil, Commands{}, err
+	}
 	ctx, closeScope := s.executionScope(ctx, principal(user), rec.ID)
 	defer closeScope()
 	list, _, err := s.addonsFor(ctx, user, rec, s.scopeOf(ctx, rec))
@@ -88,24 +91,39 @@ func (s *Service) draftRecord(ctx context.Context, user, model, agentID string) 
 	return rec, nil
 }
 
-// knownConnections keeps the entries of a draft's connection sets that name
-// connections the user has now. A draft that outlived a deleted connection
-// then shows none selected instead of failing.
-func (s *Service) knownConnections(ctx context.Context, user string, m connsets.Sets) connsets.Sets {
+// knownConnections is the connection sets of a draft as resolution reads
+// them. A choice stays even when it names a connection the person cannot use
+// now: resolution then gives what is left of the set or nothing, never the
+// person's own account in its place, and a draft that outlived a deleted
+// connection shows none selected instead of failing. A check that could not
+// answer is the error, so a choice is never lost to a passing outage. An
+// add-on ID of the wrong shape is dropped, and the sets are bounded like a
+// saved choice.
+func (s *Service) knownConnections(ctx context.Context, user string, m connsets.Sets) (connsets.Sets, error) {
 	var out connsets.Sets
 	for addon, ids := range m {
-		var known []string
-		for _, id := range connsets.Dedup(ids) {
-			if s.checkConnections(ctx, user, connsets.Sets{addon: {id}}) == nil {
-				known = append(known, id)
-			}
+		if len(out) >= maxConnectionSwitches {
+			break
 		}
-		if len(known) > 0 {
-			if out == nil {
-				out = connsets.Sets{}
-			}
-			out[addon] = known
+		if !addonIDShape.MatchString(addon) {
+			continue
 		}
+		ids = connsets.Dedup(ids)
+		if len(ids) > maxConnectionsPerAddon {
+			ids = ids[:maxConnectionsPerAddon]
+		}
+		if len(ids) == 0 {
+			continue
+		}
+		switch err := s.checkConnections(ctx, user, connsets.Sets{addon: ids}); {
+		case err == nil, errors.Is(err, ErrBadConnection):
+		default:
+			return nil, err
+		}
+		if out == nil {
+			out = connsets.Sets{}
+		}
+		out[addon] = ids
 	}
-	return out
+	return out, nil
 }

@@ -73,7 +73,8 @@ const AgentPage = page(null, () => import('./pages/AgentPage'))
 const Skills = page('skills', () => import('./pages/Skills'))
 const SkillEdit = page(null, () => import('./pages/SkillEdit'))
 const AgentJobs = page('triggers', () => import('./pages/AgentJobs'))
-const AgentTaskDetails = page(null, () => import('./pages/AgentTaskDetails'))
+const AutomationNew = page('automation-new', () => import('./pages/AutomationNew'))
+const AutomationEditor = page('automation-editor', () => import('./pages/AutomationEditor'))
 const AgentTasks = page('agent-tasks', () => import('./pages/AgentTasks'))
 const ChatsAdmin = page('chats-admin', () => import('./pages/ChatsAdmin'))
 const ChatConnectors = page('chats', () => import('./pages/ChatConnectors'))
@@ -114,6 +115,7 @@ const Placement = page('scheduling', () => import('./pages/Placement'))
 const FailoverEntry = page('failover', () => import('./pages/Placement').then(m => ({ default: m.FailoverEntry })))
 const NodeBackendLogs = page(null, () => import('./pages/NodeBackendLogs'))
 const NodeDetail = page(null, () => import('./pages/NodeDetail'))
+const SplitWorkerDetail = page(null, () => import('./pages/SplitWorkerDetail'))
 // eslint-disable-next-line no-unused-vars
 const AddNode = page(null, () => import('./pages/AddNode'))
 const NotFound = page(null, () => import('./pages/NotFound'))
@@ -142,11 +144,17 @@ const Account = page('account', () => import('./pages/Account'))
 const Addons = page('addons', () => import('./pages/Addons'))
 // Only referenced from JSX below, which eslint cannot see.
 // eslint-disable-next-line no-unused-vars
+const AddonPage = page('addons', () => import('./pages/AddonPage'))
+// Only referenced from JSX below, which eslint cannot see.
+// eslint-disable-next-line no-unused-vars
 const AddonRoute = page(null, () => import('./addons/AddonRoute'))
 // Only referenced from JSX below, which eslint cannot see.
 // eslint-disable-next-line no-unused-vars
 const MCPConnectors = page('mcp-connectors', () => import('./pages/MCPConnectors'))
 
+// Only referenced from JSX below, which eslint cannot see.
+// eslint-disable-next-line no-unused-vars
+import SetupBar from './components/addons/SetupBar'
 import HubLayout from './components/hub/HubLayout'
 // Only referenced from JSX below, which eslint cannot see.
 // eslint-disable-next-line no-unused-vars
@@ -184,6 +192,17 @@ function ChatsRoute() {
 function AgentRedirect() {
   const { id } = useParams()
   return <Navigate to={`/app/agents/${encodeURIComponent(id)}`} replace />
+}
+
+// The old trigger pages open the editor of the automation.
+function NewTriggerRedirect() {
+  const { search } = useLocation()
+  return <Navigate to={`/app/automations/new${search}`} replace />
+}
+
+function TriggerRedirect() {
+  const { id } = useParams()
+  return <Navigate to={`/app/automations/${encodeURIComponent(id)}`} replace />
 }
 
 function BrowseRedirect() {
@@ -278,10 +297,14 @@ const appChildren = [
   { path: 'skills', element: <Feature feature="chats"><Skills /></Feature> },
   { path: 'skills/new', element: <Feature feature="chats"><SkillEdit /></Feature> },
   { path: 'skills/edit/:layer/:name', element: <Feature feature="chats"><SkillEdit /></Feature> },
-  { path: 'triggers', element: <Feature feature="triggers"><AgentJobs /></Feature> },
-  { path: 'triggers/new', element: <Feature feature="triggers"><AgentTaskDetails /></Feature> },
-  { path: 'triggers/:id/edit', element: <Feature feature="triggers"><AgentTaskDetails /></Feature> },
-  { path: 'triggers/:id', element: <Feature feature="triggers"><AgentTaskDetails /></Feature> },
+  { path: 'automations', element: <Feature feature="triggers"><AgentJobs /></Feature> },
+  { path: 'automations/new', element: <Feature feature="triggers"><AutomationNew /></Feature> },
+  { path: 'triggers', element: <Navigate to="/app/automations" replace /> },
+  { path: 'automations/workflows/:wid', element: <Feature feature="triggers"><AutomationEditor /></Feature> },
+  { path: 'automations/:id', element: <Feature feature="triggers"><AutomationEditor /></Feature> },
+  { path: 'triggers/new', element: <NewTriggerRedirect /> },
+  { path: 'triggers/:id/edit', element: <TriggerRedirect /> },
+  { path: 'triggers/:id', element: <TriggerRedirect /> },
   { path: 'agent-tasks', element: <Feature feature="mcp_jobs"><ServerSwitch name="agent_jobs" to="/app/agents"><AgentTasks /></ServerSwitch></Feature> },
   { path: 'account', element: <Account /> },
   // The Add-ons drawer. A viewer without the addons feature still reaches it
@@ -292,7 +315,8 @@ const appChildren = [
     element: <AddonsShell />,
     children: [
       { path: 'addons', element: <DrawerGate><Addons /></DrawerGate> },
-      { path: 'addons/:addonId/*', element: <Feature feature="addons"><AddonRoute /></Feature> },
+      { path: 'addons/:addonId', element: <Feature feature="addons"><AddonPage /></Feature> },
+      { path: 'addons/:addonId/*', element: <Feature feature="addons"><SetupBar /><AddonRoute /></Feature> },
     ],
   },
 
@@ -335,6 +359,7 @@ const appChildren = [
       { path: 'p2p/federation', element: <Admin><Federation /></Admin> },
       { path: 'nodes', element: <Admin><Nodes /></Admin> },
       { path: 'nodes/add', element: <Admin><AddNode /></Admin> },
+      { path: 'nodes/split/:id', element: <Admin><SplitWorkerDetail /></Admin> },
       { path: 'nodes/:id', element: <Admin><NodeDetail /></Admin> },
       { path: 'scheduling', element: <Admin><Placement view="rules" /></Admin> },
       { path: 'scheduling/failover', element: <Admin><Placement view="failover" /></Admin> },
@@ -372,6 +397,11 @@ export const router = createBrowserRouter([
   },
   {
     path: '/invite/:code',
+    element: <Login />,
+    errorElement: <RouteError />,
+  },
+  {
+    path: '/reset-password',
     element: <Login />,
     errorElement: <RouteError />,
   },

@@ -46,7 +46,9 @@ func (a *Application) startModelUpdates() {
 			gallery.ForgetGalleryIndexes()
 		}
 		// Read at each call: the galleries can change at runtime.
-		models, err := gallery.AvailableGalleryModels(a.ApplicationConfig().Galleries, options.SystemState)
+		// Complete: a listing that lost a source must fail the check, or the
+		// models of that source would be recorded as no longer listed.
+		models, err := gallery.AvailableGalleryModelsComplete(a.ApplicationConfig().Galleries, options.SystemState)
 		if err == nil {
 			err = ctx.Err()
 		}
@@ -220,7 +222,7 @@ func (r *modelRuntime) Reload(ctx context.Context, name string) error {
 func (r *modelRuntime) Load(ctx context.Context, name string) error {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 	defer cancel()
-	_, err := backend.PreloadModelByName(ctx, r.app.ModelConfigLoader(), r.app.ModelLoader(), r.app.ApplicationConfig(), name)
+	_, err := backend.PreloadModelByName(ctx, r.app.ModelConfigLoader(), r.app.ModelLoader(), r.app.ApplicationConfig(), r.app.FailoverManager(), name)
 	return err
 }
 

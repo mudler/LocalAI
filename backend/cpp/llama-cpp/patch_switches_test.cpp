@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: MIT
+
+#include "patch_switches.h"
+
+#include <cstdio>
+#include <cstring>
+#include <iterator>
+#include <set>
+#include <string>
+
+static int failures = 0;
+
+static void check(bool ok, const char * what) {
+    if (!ok) {
+        std::fprintf(stderr, "FAIL: %s\n", what);
+        failures++;
+    }
+}
+
+int main() {
+    using llama_grpc::find_patch_switch;
+    using llama_grpc::patch_switch_value;
+
+    // Every switch has an option and a variable of the LocalAI patches, and
+    // no option or variable is listed twice.
+    std::set<std::string> options, envs;
+    for (const auto & s : llama_grpc::patch_switches) {
+        check(std::strncmp(s.option, "localai_", 8) == 0, "option starts with localai_");
+        check(std::strncmp(s.env, "LLAMA_LOCALAI_", 14) == 0, "variable starts with LLAMA_LOCALAI_");
+        check(options.insert(s.option).second, "option listed once");
+        check(envs.insert(s.env).second, "variable listed once");
+        check(find_patch_switch(s.option) == &s, "find returns the entry");
+    }
+
+    // One switch per patch that has a variable.
+    const struct { const char * option; const char * env; const char * patch; } expected[] = {
+        { "localai_mmq_stream_k_order",   "LLAMA_LOCALAI_MMQ_STREAM_K_ORDER",   "0010" },
+        { "localai_fa_ncols2",            "LLAMA_LOCALAI_FA_NCOLS2",            "0012" },
+        { "localai_pdl_stage",            "LLAMA_LOCALAI_PDL_STAGE",            "0014" },
+        { "localai_mmq_few_start",        "LLAMA_LOCALAI_MMQ_FEW_START",        "0015" },
+        { "localai_moe_group_small",      "LLAMA_LOCALAI_MOE_GROUP_SMALL",      "0016" },
+        { "localai_drop_page_cache",      "LLAMA_LOCALAI_DROP_PAGE_CACHE",      "0020" },
+        { "localai_fast_sample",          "LLAMA_LOCALAI_FAST_SAMPLE",          "0021" },
+        { "localai_graph_arenas",         "LLAMA_LOCALAI_GRAPH_ARENAS",         "0022" },
+        { "localai_split_gate",           "LLAMA_LOCALAI_SPLIT_GATE",           "0024" },
+        { "localai_small_k_inclusive",    "LLAMA_LOCALAI_SMALL_K_INCLUSIVE",    "0025" },
+        { "localai_mmvq_geom",            "LLAMA_LOCALAI_MMVQ_GEOM",            "0026" },
+        { "localai_li_small_tile",        "LLAMA_LOCALAI_LI_SMALL_TILE",        "0096" },
+        { "localai_hc_norm",              "LLAMA_LOCALAI_HC_NORM",              "0097" },
+        { "localai_rdna35_q6k_mmq",       "LLAMA_LOCALAI_RDNA35_Q6K_MMQ",       "0040" },
+        { "localai_rdna35_fa_wmma_nogqa", "LLAMA_LOCALAI_RDNA35_FA_WMMA_NOGQA", "0041" },
+        { "localai_metal_moe_fewrow",     "LLAMA_LOCALAI_METAL_MOE_FEWROW",     "0070" },
+        { "localai_metal_fa_gqa",         "LLAMA_LOCALAI_METAL_FA_GQA",         "0071" },
+        { "localai_moe_stream",           "LLAMA_LOCALAI_MOE_STREAM",           "0082" },
+        { "localai_moe_prefetch",         "LLAMA_LOCALAI_MOE_PREFETCH",         "0084" },
+        { "localai_moe_cache_preload",    "LLAMA_LOCALAI_MOE_CACHE_PRELOAD",    "0091" },
+        { "localai_mmq_fused_iq",         "LLAMA_LOCALAI_MMQ_FUSED_IQ",         "0092" },
+        { "localai_fa_q4_0_rows",        "LLAMA_LOCALAI_FA_Q4_0_ROWS",        "0094" },
+        { "localai_ngram_auto",           "LLAMA_LOCALAI_NGRAM_AUTO",           "0093" },
+        { "localai_mtp_lookup",           "LLAMA_LOCALAI_MTP_LOOKUP",           "0102" },
+        { "localai_mmq_group",            "LLAMA_LOCALAI_MMQ_GROUP",            "0106" },
+        { "localai_gdn_mma",            "LLAMA_LOCALAI_GDN_MMA",            "0107" },
+        { "localai_ssm_conv_prefill",    "LLAMA_LOCALAI_SSM_CONV_PREFILL",    "0109" },
+        { "localai_direct_pack",         "LLAMA_LOCALAI_DIRECT_PACK",         "0114" },
+        { "localai_expert_pf",            "LLAMA_LOCALAI_EXPERT_PF",            "0120" },
+        { "localai_moe_groups",           "LLAMA_LOCALAI_MOE_GROUPS",           "0121" },
+    };
+    for (const auto & e : expected) {
+        const auto * sw = find_patch_switch(e.option);
+        const std::string what = std::string("switch of patch ") + e.patch;
+        check(sw != nullptr && std::strcmp(sw->env, e.env) == 0, what.c_str());
+    }
+    check(std::size(expected) == std::size(llama_grpc::patch_switches), "the table lists no other switch");
+    check(find_patch_switch("spec_adaptive") == nullptr, "other options are not switches");
+    check(find_patch_switch("localai_metal") == nullptr, "no prefix match");
+    check(find_patch_switch("") == nullptr, "empty name");
+    check(find_patch_switch(nullptr) == nullptr, "null name");
+
+    // The option writes 1 or 0; unset leaves the patch default.
+    check(patch_switch_value(true, nullptr) == std::optional<std::string>("1"), "on writes 1");
+    check(patch_switch_value(false, nullptr) == std::optional<std::string>("0"), "off writes 0");
+    check(!patch_switch_value(std::nullopt, nullptr).has_value(), "unset writes nothing");
+    // A variable already in the environment wins, even an empty one.
+    check(!patch_switch_value(false, "1").has_value(), "environment kept over off");
+    check(!patch_switch_value(true, "0").has_value(), "environment kept over on");
+    check(!patch_switch_value(true, "").has_value(), "empty environment value kept");
+
+    if (failures) {
+        std::fprintf(stderr, "%d failure(s)\n", failures);
+        return 1;
+    }
+    std::printf("patch_switches_test: ok\n");
+    return 0;
+}

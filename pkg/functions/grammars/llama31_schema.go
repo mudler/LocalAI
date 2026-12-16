@@ -106,7 +106,11 @@ func (sc *LLama31SchemaConverter) visit(schema map[string]any, name string, root
 
 		if oneOfExists {
 			for i, altSchema := range oneOfSchemas {
-				alternative, err := sc.visit(altSchema.(map[string]any), fmt.Sprintf("%s-%d", ruleName, i), rootSchema)
+				alt, err := subschema(altSchema, fmt.Sprintf("oneOf[%d]", i))
+				if err != nil {
+					return "", err
+				}
+				alternative, err := sc.visit(alt, fmt.Sprintf("%s-%d", ruleName, i), rootSchema)
 				if err != nil {
 					return "", err
 				}
@@ -114,7 +118,11 @@ func (sc *LLama31SchemaConverter) visit(schema map[string]any, name string, root
 			}
 		} else if anyOfExists {
 			for i, altSchema := range anyOfSchemas {
-				alternative, err := sc.visit(altSchema.(map[string]any), fmt.Sprintf("%s-%d", ruleName, i), rootSchema)
+				alt, err := subschema(altSchema, fmt.Sprintf("anyOf[%d]", i))
+				if err != nil {
+					return "", err
+				}
+				alternative, err := sc.visit(alt, fmt.Sprintf("%s-%d", ruleName, i), rootSchema)
 				if err != nil {
 					return "", err
 				}
@@ -169,11 +177,15 @@ func (sc *LLama31SchemaConverter) visit(schema map[string]any, name string, root
 		}
 		var propPairs propData
 
-		for propName, propSchema := range properties {
+		for propName, rawPropSchema := range properties {
+			propSchema, err := subschema(rawPropSchema, fmt.Sprintf("properties.%s", propName))
+			if err != nil {
+				return "", err
+			}
 			propPairs = append(propPairs, struct {
 				propName   string
 				propSchema map[string]any
-			}{propName: propName, propSchema: propSchema.(map[string]any)})
+			}{propName: propName, propSchema: propSchema})
 		}
 
 		slices.SortFunc(propPairs, func(a, b struct {
@@ -271,22 +283,7 @@ func (sc *LLama31SchemaConverter) visit(schema map[string]any, name string, root
 	}
 }
 func (sc *LLama31SchemaConverter) resolveReference(ref string, rootSchema map[string]any) (map[string]any, error) {
-	if !strings.HasPrefix(ref, "#/$defs/") {
-		return nil, fmt.Errorf("invalid reference format: %s", ref)
-	}
-
-	defKey := strings.TrimPrefix(ref, "#/$defs/")
-	definitions, exists := rootSchema["$defs"].(map[string]any)
-	if !exists {
-		return nil, fmt.Errorf("no definitions found in the schema: %s", rootSchema)
-	}
-
-	def, exists := definitions[defKey].(map[string]any)
-	if !exists {
-		return nil, fmt.Errorf("definition not found: %s %+v", defKey, definitions)
-	}
-
-	return def, nil
+	return resolveLocalReference(ref, rootSchema)
 }
 
 func (sc *LLama31SchemaConverter) Grammar(schema map[string]any, options ...func(*GrammarOption)) (string, error) {

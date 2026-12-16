@@ -1,0 +1,42 @@
+#!/usr/bin/python3 -I
+# SPDX-License-Identifier: MIT
+"""Open a CONNECT tunnel and hand its socket to OpenSSH (ProxyUseFdpass)."""
+
+import re
+import socket
+import sys
+
+
+def connect(proxy_port, host, port):
+    if not re.fullmatch(r"[A-Za-z0-9._-]+", host) or not 1 <= int(port) <= 65535:
+        sys.exit("Invalid SSH destination")
+    target = f"{host}:{int(port)}"
+    with socket.create_connection(("127.0.0.1", int(proxy_port)), timeout=90) as sock:
+        sock.sendall(f"CONNECT {target} HTTP/1.1\r\nHost: {target}\r\n\r\n".encode("ascii"))
+        # Never read past the headers: SSH, unlike TLS, can speak first. Any
+        # banner bytes we buffer here would be missing from the passed socket.
+        with sock.makefile("rb", buffering=0) as response:
+            status = response.readline(256).split()
+            if status[1:2] != [b"200"]:
+                code = status[1] if len(status) > 1 and status[1].isdigit() else b"unknown"
+                sys.exit("Sandbox proxy rejected SSH CONNECT (HTTP " + code.decode() + ")")
+            remaining = 8192
+            while remaining > 0:
+                line = response.readline(remaining)
+                if line == b"\r\n":
+                    break
+                if not line:
+                    sys.exit("Incomplete sandbox proxy response")
+                remaining -= len(line)
+            else:
+                sys.exit("Oversized sandbox proxy response")
+        sock.settimeout(None)
+        with socket.socket(fileno=1) as ssh:
+            socket.send_fds(ssh, [b"\0"], [sock.fileno()])
+
+
+if __name__ == "__main__":
+    try:
+        connect(*sys.argv[1:])
+    except (OSError, ValueError) as err:
+        sys.exit(f"Sandbox SSH proxy: {err}")

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/mudler/LocalAI/addons/sandbox/internal/sandbox/vz/vmm"
+	"github.com/mudler/LocalAI/addons/sandbox/internal/sharedbase"
 )
 
 // Options configures a Backend.
@@ -25,6 +26,15 @@ type Options struct {
 	// references across restarts: otherwise nobody can resume them and their
 	// files fill the disk.
 	KeepSuspended bool
+	// BaseDir holds the trees that sandboxes share, on the volume of the data
+	// that Materialize may write to and of StateDir, so that clones work.
+	// Empty means no sandbox ever shares.
+	BaseDir string
+	// Sharing says whether a new sandbox starts from a shared base, and
+	// records what it did. nil is off.
+	Sharing *sharedbase.Sharing
+	// BaseLimits bounds what BaseDir keeps.
+	BaseLimits sharedbase.Options
 }
 
 // DefaultImage is the guest image of this SDK release, by digest. The release
@@ -40,6 +50,8 @@ type Backend struct {
 
 	// host holds the limits of this Mac. Zero values mean no limit (tests).
 	host vmm.HostLimits
+
+	bases *sharedbase.Cache // nil without Options.BaseDir
 
 	lockMu sync.Mutex
 	lock   *os.File // the exclusive lock on StateDir, held until Close
@@ -63,6 +75,7 @@ func (b *Backend) Close() error {
 	b.closed = true
 	b.liveMu.Unlock()
 	b.stopAll()
+	b.bases.Close()
 	b.lockMu.Lock()
 	defer b.lockMu.Unlock()
 	if b.lock == nil {

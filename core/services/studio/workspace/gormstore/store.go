@@ -21,8 +21,10 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"sync/atomic"
 	"time"
 
+	"github.com/mudler/xlog"
 	"gorm.io/gorm"
 
 	. "github.com/mudler/LocalAI/core/services/studio/workspace"
@@ -45,6 +47,15 @@ type Options struct {
 	MaxFileSize int64
 	// Now returns the time recorded in change sets. Nil means time.Now.
 	Now func() time.Time
+	// AcceptBlobBackend lets VerifyBlobVolume record a new blob backend after
+	// a planned move of the blobs: when it names the backend of this node
+	// (BlobBackendFilesystem or BlobBackendObjectStore) and the database
+	// records the other one, the database is changed to this backend instead
+	// of refusing the node. Empty means no switch is accepted.
+	AcceptBlobBackend string
+	// Gate hides children of one folder per principal (see ChildGate). Nil
+	// hides nothing.
+	Gate *ChildGate
 }
 
 // Workspace is a workspace.Store.
@@ -56,8 +67,12 @@ type Workspace struct {
 	now              func() time.Time
 	grace            time.Duration
 	sharedFilesystem bool
+	acceptBackend    string
 	life             context.Context // ends the removals that wait for their grace
 	endLife          context.CancelFunc
+	trashRepair      atomic.Bool
+	gate             *ChildGate
+	gateSegs         []string // the path segments of gate.Folder
 }
 
 var (
@@ -89,13 +104,30 @@ func New(db *gorm.DB, blobs blob.Store, o Options) (*Workspace, error) {
 	if err := migrate(context.Background(), c); err != nil {
 		return nil, err
 	}
+	var gateSegs []string
+	if o.Gate != nil {
+		segs, err := splitPath(o.Gate.Folder)
+		if err != nil || len(segs) == 0 || o.Gate.Allow == nil {
+			return nil, fmt.Errorf("%w: the gate needs a folder below the root and an Allow function", ErrInvalid)
+		}
+		gateSegs = segs
+	}
 	now := o.Now
 	if now == nil {
 		now = time.Now
 	}
 	fs, direct := blobs.(blob.Filesystem)
 	life, endLife := context.WithCancel(context.Background())
-	return &Workspace{db: c, blobs: blobs, admin: o.Admin, maxSize: o.MaxFileSize, now: now, grace: o.BlobGrace, sharedFilesystem: direct && fs.IsFilesystem() && d.name == "postgres", life: life, endLife: endLife}, nil
+	s := &Workspace{db: c, blobs: blobs, admin: o.Admin, maxSize: o.MaxFileSize, now: now, grace: o.BlobGrace, sharedFilesystem: direct && fs.IsFilesystem() && d.name == "postgres", acceptBackend: o.AcceptBlobBackend, life: life, endLife: endLife, gate: o.Gate, gateSegs: gateSegs}
+	_, caughtUp, err := trashState(life, c)
+	if err != nil {
+		endLife()
+		return nil, err
+	}
+	if !caughtUp {
+		s.scheduleTrashRepair()
+	}
+	return s, nil
 }
 
 // Close ends the blob removals that still wait for their grace. It does not
@@ -194,7 +226,20 @@ type tx struct {
 }
 
 func (c *conn) BeginTx(ctx context.Context) (*tx, error) {
-	t, err := c.DB.BeginTx(ctx, nil)
+	return c.begin(ctx, nil)
+}
+
+// beginRead pins path resolution, permission checks, and totals to one snapshot.
+func (c *conn) beginRead(ctx context.Context) (*tx, error) {
+	opts := &sql.TxOptions{ReadOnly: true}
+	if c.d.name == "postgres" {
+		opts.Isolation = sql.LevelRepeatableRead
+	}
+	return c.begin(ctx, opts)
+}
+
+func (c *conn) begin(ctx context.Context, opts *sql.TxOptions) (*tx, error) {
+	t, err := c.DB.BeginTx(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -229,15 +274,39 @@ func mapUnique(err error) error {
 // database was set up with.
 var ErrVolumeMismatch = errors.New("workspace: the blob folder is not the one the database expects")
 
-const volumeKey = "blob_volume"
+// ErrBackendMismatch means this node's blob backend (filesystem or object
+// store) does not match the backend recorded in the database.
+var ErrBackendMismatch = errors.New("workspace: the blob backend does not match the database")
 
-// VerifyBlobVolume checks, on a shared filesystem, that this node sees the
-// same blob folder as the other nodes of the database. The first node to start
-// gives the folder a random identity and records it in the database; every
-// node compares the two. A volume that is not shared would make a file written
-// through one frontend look missing on another. It does nothing for other
-// setups.
+const (
+	volumeKey  = "blob_volume"
+	backendKey = "blob_backend"
+)
+
+// The blob backends that the database records.
+const (
+	BlobBackendFilesystem  = "filesystem"
+	BlobBackendObjectStore = "objectstore"
+)
+
+func (s *Workspace) blobBackend() string {
+	if fs, ok := s.blobs.(blob.Filesystem); ok && fs.IsFilesystem() {
+		return BlobBackendFilesystem
+	}
+	return BlobBackendObjectStore
+}
+
+// VerifyBlobVolume checks that this node uses the same blob backend (filesystem
+// or object store) as the database and, on a shared filesystem, that it sees
+// the same blob folder as the other nodes of the database. The first node to
+// start records the backend (and, for a shared filesystem, gives the folder a
+// random identity and records it in the database); every node compares against
+// what is stored. A mismatched backend or unshared volume would make files
+// written through one frontend look missing on another.
 func (s *Workspace) VerifyBlobVolume(ctx context.Context) error {
+	if err := s.verifyBlobBackend(ctx); err != nil {
+		return err
+	}
 	vol, ok := s.blobs.(blob.Volume)
 	if !s.sharedFilesystem || !ok {
 		return nil
@@ -281,11 +350,75 @@ func (s *Workspace) VerifyBlobVolume(ctx context.Context) error {
 	return nil
 }
 
+// verifyBlobBackend compares the blob backend of this node with the one the
+// database records. It writes to the database only when there is no record
+// yet, or when AcceptBlobBackend accepts a switch, so a normal start only
+// reads.
+func (s *Workspace) verifyBlobBackend(ctx context.Context) error {
+	want := s.blobBackend()
+	got, err := s.metaValue(ctx, backendKey)
+	if err != nil {
+		return err
+	}
+	if got == "" {
+		// A database set up before the backend was recorded may already
+		// carry the identity of a shared blob folder. That means filesystem,
+		// so an object-store node cannot attach to it silently.
+		volID, err := s.metaValue(ctx, volumeKey)
+		if err != nil {
+			return err
+		}
+		if volID != "" {
+			got = BlobBackendFilesystem
+		}
+	}
+	if got == "" {
+		// Several nodes may race here; the first insert wins and the others
+		// read it back.
+		if _, err := s.db.ExecContext(ctx, `INSERT INTO studio_ws_meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO NOTHING`, backendKey, want); err != nil {
+			return err
+		}
+		if got, err = s.metaValue(ctx, backendKey); err != nil {
+			return err
+		}
+	}
+	if got == want {
+		if s.acceptBackend != "" {
+			xlog.Warn("The database already uses this blob backend; remove the setting that accepts a backend switch", "backend", want)
+		}
+		return nil
+	}
+	if s.acceptBackend == want {
+		return s.switchBlobBackend(ctx, got, want)
+	}
+	return fmt.Errorf("%w: the database uses %q and this node uses %q; every node must use the same blob backend. After you move the blobs to %q on purpose, start one node once with LOCALAI_STORAGE_ACCEPT_BLOB_BACKEND=%s", ErrBackendMismatch, got, want, want, want)
+}
+
+// switchBlobBackend records a new blob backend after a planned move. The
+// identity of the old blob folder is removed first: it belongs to the old
+// backend, and a filesystem backend names its new folder on this start. If
+// the second statement fails, the next start with the same setting does it
+// again.
+func (s *Workspace) switchBlobBackend(ctx context.Context, from, to string) error {
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM studio_ws_meta WHERE key = ?`, volumeKey); err != nil {
+		return err
+	}
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO studio_ws_meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`, backendKey, to); err != nil {
+		return err
+	}
+	xlog.Warn("Accepted a blob backend switch: the database now uses the backend of this node. Files that were not moved to it are missing", "from", from, "to", to)
+	return nil
+}
+
 func (s *Workspace) volumeID(ctx context.Context) (string, error) {
-	var id string
-	err := s.db.QueryRowContext(ctx, `SELECT value FROM studio_ws_meta WHERE key = ?`, volumeKey).Scan(&id)
+	return s.metaValue(ctx, volumeKey)
+}
+
+func (s *Workspace) metaValue(ctx context.Context, key string) (string, error) {
+	var val string
+	err := s.db.QueryRowContext(ctx, `SELECT value FROM studio_ws_meta WHERE key = ?`, key).Scan(&val)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", nil
 	}
-	return id, err
+	return val, err
 }

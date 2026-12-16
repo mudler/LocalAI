@@ -322,6 +322,25 @@ func (s *jsonStore) Redeem(ctx context.Context, p RedeemParams) (Invite, Device,
 	return found.Invite, dev, nil
 }
 
+func (s *jsonStore) AddLANDevice(ctx context.Context, d Device) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	f, err := s.load()
+	if err != nil {
+		return err
+	}
+	for _, existing := range f.Devices {
+		if existing.PeerID == d.PeerID && existing.RevokedAt == nil {
+			return ErrPeerPaired
+		}
+	}
+	f.Devices[d.ID] = d
+	return s.save(f)
+}
+
 func (s *jsonStore) GetDevice(_ context.Context, id string) (Device, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

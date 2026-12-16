@@ -1,0 +1,64 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+LocalAI: HIP on RDNA3.5, prompt flash attention without GQA on the WMMA kernel.
+
+Upstream runs flash attention on the RDNA WMMA kernel only when the GQA
+optimization applies (two or more query heads per K/V head); models with one
+query head per K/V head (OLMoE and other MHA models) fall back to the generic
+tile kernel for prompts. Upstream
+(ggml-org/llama.cpp#32930) covers unmasked attention only. On RDNA3.5
+(gfx115x) this patch selects the WMMA kernel for masked
+prompts (more than 8 tokens) with F16 K/V, a mask and no ALiBi. Decode and
+GQA models keep the upstream kernels. Switch:
+LLAMA_LOCALAI_RDNA35_FA_WMMA_NOGQA=0 restores the upstream choice. New code: ggml/src/ggml-cuda/localai-rdna35-fa.cuh;
+the hook in fattn.cu carries "LocalAI:" comments. Drop when
+the pin uses the WMMA kernel for MHA prompts on RDNA3.5. See
+backend/cpp/llama-cpp/PATCHES.md.
+
+diff --git a/ggml/src/ggml-cuda/fattn.cu b/ggml/src/ggml-cuda/fattn.cu
+index dd8163e5b..b2641b727 100644
+--- a/ggml/src/ggml-cuda/fattn.cu
++++ b/ggml/src/ggml-cuda/fattn.cu
+@@ -4,6 +4,7 @@
+ #include "fattn-tile.cuh"
+ #include "fattn-vec.cuh"
+ #include "fattn.cuh"
++#include "localai-rdna35-fa.cuh" // LocalAI: patch 0041
+ 
+ #if !defined(GGML_USE_MUSA)
+ 
+@@ -872,6 +873,12 @@ static best_fattn_kernel ggml_cuda_get_best_fattn_kernel(const int device, const
+         }
+     }
+ 
++    if (GGML_CUDA_CC_IS_RDNA3_5(cc) && localai_rdna35_fa_wmma_nogqa() && gqa_ratio == 1 && mask && max_bias == 0.0f && // LocalAI: patch 0041
++            (Q->ne[0] == 64 || Q->ne[0] == 128) && Q->ne[0] == V->ne[0] && Q->ne[1] > 8 && n_kv % FATTN_KQ_STRIDE == 0 &&
++            K->type == GGML_TYPE_F16 && V->type == GGML_TYPE_F16) {
++        return BEST_FATTN_KERNEL_MMA_F16; // LocalAI: patch 0041
++    }
++
+     // AMD WMMA is faster than the tile kernel if the wide tiles with high arithmetic intensity can be utilized.
+     if ((amd_wmma_available(cc) && gqa_opt_applies && Q->ne[0] <= 256) && Q->ne[0] != 40 && Q->ne[0] != 72 &&
+             Q->ne[1] * ncols2 > (Q->ne[0] <= 128 ? 8 : 16)) {
+diff --git a/ggml/src/ggml-cuda/localai-rdna35-fa.cuh b/ggml/src/ggml-cuda/localai-rdna35-fa.cuh
+new file mode 100644
+index 000000000..bdea374eb
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-rdna35-fa.cuh
+@@ -0,0 +1,16 @@
++#pragma once
++
++// LocalAI (patch 0041): on RDNA3.5 (gfx115x), prompt flash attention without GQA (one query head per K/V head,
++// head size 64 or 128, F16 K/V) runs on the WMMA kernel instead of the generic tile kernel.
++// LLAMA_LOCALAI_RDNA35_FA_WMMA_NOGQA=0 restores the upstream choice. Read once.
++
++#include <cstdlib>
++#include <cstring>
++
++static inline bool localai_rdna35_fa_wmma_nogqa() {
++    static const bool on = [] {
++        const char * v = getenv("LLAMA_LOCALAI_RDNA35_FA_WMMA_NOGQA");
++        return v == nullptr || strcmp(v, "0") != 0;
++    }();
++    return on;
++}

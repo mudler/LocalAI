@@ -20,7 +20,7 @@ The sidebar has the items **Chat**, **Models** and **Add-ons**. **Add-ons** open
 `/app/addons`. The add-ons a user shows in the sidebar are listed under it, in order, as indented links with the add-on icon and title; nothing is listed when none is
 shown, and the list is hidden when the sidebar is collapsed. The user adds an add-on to the sidebar with **Show in sidebar** in the menu of its card, and
 changes the order with **Move earlier** and **Move later** in the same menu. Pins belong to the user, follow the user across browsers, and are
-capped at eight. A pin whose add-on is stopped opens the detail view; a pin whose add-on
+capped at eight. A pin whose add-on is stopped opens the [page of the add-on](#the-page-of-an-add-on); a pin whose add-on
 was removed or is hidden is not drawn. Operators who
 need the previous sidebar can set `LOCALAI_LEGACY_NAVIGATION=true` (flag
 `--legacy-navigation`); it also brings back the Add-ons hub, a one-tab bar over `/app/addons` that the legacy sidebar lists. The switch is a rollback aid and is removed one release after the
@@ -39,9 +39,9 @@ The tab has three views, addressed as `/app/addons?tab=plugins&view=browse|insta
 `&plugin=<name@marketplace>` opens the review of that plugin, the link that `local-ai plugins install` and the LocalAI Assistant give for a plugin that runs code. An administrator installs a plugin that runs code, for everyone, from the browser only; a user installs a plugin that runs no code for themselves while `plugins_user_installs` is on. See [Plugins]({{% relref "/features/plugins" %}}) for the rules, the API and the settings.
 
 A tab is addressed as `/app/addons?tab=browse|libraries|plugins`; My add-ons has no `tab`. What the
-former Installed tab showed is the **More details** section of an add-on in My add-ons, so
+former Installed tab showed is on the [page of each add-on](#the-page-of-an-add-on), so
 `?tab=installed` opens My add-ons. The management link of an app
-(`/app/addons?manage=ID`) opens My add-ons with the details of that add-on open.
+(`/app/addons?manage=ID`) opens the **Updates and data** tab of that add-on.
 
 ### Add-on page addresses and model actions
 
@@ -108,6 +108,20 @@ through `/v1/realtime/calls` and reads the pipeline list from `/api/pipeline-mod
 the signed-in user's own session; the core keeps both routes. The page uses the MCP servers
 that the person added in the browser, the same list as Chat. The words are the `talk` locale
 files of the add-on, in every language of the web UI.
+
+### The Talking Head add-on
+
+The Talking Head add-on (`talking-head`) is a packaged add-on. Install it from **Find
+add-ons** with **Install**. It adds the page `/app/addons/talking-head/talking-head` (main
+page) for users with the `addons` feature. The page calls `/v1/audio/transcriptions`,
+`/v1/chat/completions`, `/tts` and `/video` with the signed-in user's own session, and reads
+the models from `/api/models/capabilities` and `/api/pipeline-models`. Its **Set up talking head** sheet
+installs the models from the gallery (`/api/models/install/:id`, progress from
+`/models/jobs/:uuid`) and writes a pipeline model (`/models/import`); these routes are for
+administrators only. It declares a model
+action for video models (`FLAG_VIDEO`), so **Open** on a video model offers it next to
+Studio. The portraits and the settings stay in the browser. The words are the `head` locale
+files of the add-on, in every language of the web UI. See [Talking Head]({{% relref "/addons/catalogue/models-and-media/talking-head" %}}).
 
 ### The Voice add-on
 
@@ -193,13 +207,9 @@ it has tools. A running add-on with a page also has an **Open** link. Each card 
 overflow menu with **Show in sidebar** (or **Remove from sidebar**), **Details**, and, for an
 administrator, **Remove**. A pinned add-on also has **Move earlier** and **Move later** in the
 menu. Showing a ninth add-on in the sidebar opens a dialog that asks the user to remove one
-first. Selecting a card, or **Details**, opens the preview pane beside the list
-(`/app/addons?detail=ID`) and never the main page, because the main page needs a live
-process. The pane shows the name and state, the description, screenshots only when the host
-lists images for the add-on (it lists none today, so no slot is drawn), what the add-on adds
-(its page and its chat tools), **Turn on** or **Turn off**, **Remove** and the version and
-source. For an administrator it also has **More details**: health (with the install time), trust, compatibility,
-storage, data recovery and updates. Administrators also see **Find add-ons**.
+first. Selecting a card, or **Details**, opens the [page of the add-on](#the-page-of-an-add-on)
+and never its main page, because the main page needs a live process. Administrators also
+see **Find add-ons**.
 A caller without the `addons` feature sees only the built-in cards (none today), and the page does not
 call `GET /api/addons/apps` for that caller.
 
@@ -207,8 +217,7 @@ With nothing installed, an administrator sees three add-ons from the sources, ea
 **Install**, and a link to **Find add-ons**. A search that matches nothing says
 that no add-on matches it.
 
-The pane also lists the pages the add-on names in
-`ui.navigation`. The page draws `GET /api/addons/apps`: the icon from the host's icon route, the
+The page draws `GET /api/addons/apps`: the icon from the host's icon route, the
 title in the interface language (falling back to the default text and then to the
 identifier), the description, a state chip (`running`, `starting`, `failed`, `stopped`),
 an **update pending** chip when the owner's cached check reports one, an **Open** link only when the entry
@@ -235,6 +244,75 @@ page, and the list is read again.
 The Open link points at `/app/addons/{id}/{page}`, the page of the add-on described in
 [Add-on pages]({{% relref "/addons/contract-reference/apps-and-pages#add-on-pages" %}}) below.
 
+### The Installed list: attention, views and bulk actions
+
+The Installed tab draws its rows on the page itself, with a hairline between them. The state
+of a row is a dot and a word. Only a state that needs a person is coloured: amber for **Needs
+setup** and **Waiting for approval**, red for **Failed**, and the accent colour for an update.
+
+When something needs a person, one strip above the list names it: a failed add-on, a
+connection that needs setup, or a new version that waits for approval. One item shows its
+sentence and its action. Several items show a count, one sentence, and **Review all**, which
+opens a list with one line and one action per item. Each row keeps its own action, and the
+decision (**Set up**, **Review and approve**) is the filled button.
+
+The toolbar has the search box, the **All**, **Running** and **Off** filter and an **Updates**
+button with the number of add-ons that have an update. The **List** and **Table** switch
+chooses the view. The choice is kept in the browser. On a narrow screen only the list is
+shown.
+
+The table has the columns Name, State, What it adds, Version and Source. Name, State and
+Version sort: a click sorts ascending, a second click descending and a third click returns to
+the order of the list. The sorted column has `aria-sort`. Each row has a checkbox, and the
+header checkbox selects every row that is shown. A selection shows a bar with the actions
+that fit it, with the number of add-ons each applies to:
+
+- **Update** applies to the add-ons that have an update the page can start.
+- **Turn on** and **Turn off** apply to the add-ons in the matching state.
+- **Remove** asks first, names the number of add-ons and lists them.
+
+An action runs as a sequence, one add-on at a time, and each row shows its progress. If one
+add-on fails, the others still run. The failed row stays selected and keeps its reason until
+the summary is closed. These actions are for administrators.
+
+On **Find add-ons**, a card is outlined and takes a fill when the pointer or the keyboard
+focus is on it. The **Add to queue** checkbox shows at the corner of the card then, and it is
+always shown on a touch screen. **Details** opens a side sheet with what the add-on adds and
+its facts. When no update check has run, a quiet line next to the result count says so, with
+**Check now**.
+
+### The page of an add-on
+
+Each installed add-on has a page at `/app/addons/<id>`. Its header has the name, the state,
+the description, the version, **Open** (when the add-on has a main page), **Turn on** or
+**Turn off** for an administrator, and a menu with the sidebar actions and **Remove**. The
+tabs are in `?tab=`:
+
+| Tab | Address | Who | What it holds |
+|---|---|---|---|
+| **Overview** | no `tab` | everyone | where your setup stands, the description, screenshots when the host lists images, what the add-on adds (its pages from `ui.navigation` and its chat tools), its skills and connections, and the version, source, ID and data size |
+| **Your setup** | `tab=setup` | everyone, when the add-on asks to act for you | the agents, the connection, the model and the other choices of [your setup]({{% relref "/addons/user-guide#set-up-an-add-on-that-acts-for-you" %}}) |
+| **What it may do** | `tab=permissions` | when the add-on asks to act for you, and administrators | what you allow it, read only, and for administrators the [host access]({{% relref "/addons/contract-reference/host-operations" %}}) of this add-on, whose switches apply at once |
+| **Settings** | `tab=settings` | administrators, when the add-on has settings | the add-on's settings section and its host controls |
+| **Updates and data** | `tab=updates` | administrators | health (with the install time), trust, compatibility, storage, data recovery, updates and **Remove** |
+
+A link to a tab that the caller does not have opens the nearest one: a settings link opens
+**Your setup**, or **Overview**. The addresses of earlier versions still work:
+`/app/addons?detail=<id>` opens the page, `&view=settings` its **Settings** tab, and
+`/app/addons?manage=<id>` its **Updates and data** tab. `setup=1`, with an optional
+`role=`, opens the [setup panel]({{% relref "/addons/user-guide#set-it-up-with-an-agent" %}})
+over **Your setup**: both `/app/addons/<id>?tab=setup&setup=1` and
+`/app/addons?detail=<id>&setup=1` do. A hidden tab is a convenience only:
+the server checks the caller again on every call.
+
+`/app/addons/<id>` is the page in **Add-ons**, not the add-on's own main page, which is
+`/app/addons/<id>/<page>`. One exception keeps older links working: when an add-on opens the
+bare address of an add-on with `sdk.navigation.openApp`, with no `tab` or `setup`, the host
+goes to that add-on's main page.
+
+After an add-on that acts for you is installed, **My add-ons** shows a **Set up** prompt that
+opens **Your setup**. **Later** hides it. Nothing is chosen for you.
+
 ### Management actions
 
 All of these go through `POST /api/addons/dispatch`, are administrator-only on the owner,
@@ -246,7 +324,7 @@ writes keep the operation identity and outcome-unknown rule of the lifecycle act
 | `catalog-search` | read | `text`, `kind` (`addon` by default, `backend` or `all`), `sourceId`, `offset`, `limit` (at most 100) | `{releases, total, failed}`; only releases for the owner's configured target platform are listed, and `total` counts that set. `failed` is present when a library could not be read (see below) |
 | `catalog-details` | read | request `addonId`; `sourceId`, `version` | `{release, installed}`; `installed` is `null` or `{version, generation, enabled}` |
 | `catalog-sources` | read | none | `{sources}`; each source has `refresh` once the owner fetched it |
-| `addons-installed` | read | none | `{addons}`, the installed view below |
+| `addons-installed` | read | none | `{addons}`, the installed view below; `preinstallFailures` when entries of a [preinstall file]({{% relref "/addons/install-and-update#preinstall-add-ons" %}}) failed |
 | `catalog-source-save` | write | one source: `id`, `name`, `url`, `enabled`, `policy`, `authReference`; `removed: true` deletes it | the stored source |
 | `catalog-source-refresh` | write | `sourceId` | `{sourceId, count, checkedAt, lastSuccess}` |
 | `upgrade` | write | `sourceId`, `version` | the operation status |
@@ -297,6 +375,9 @@ never reads a failed check as current. See
 collected in this release, so the page has no log view; the `state` and `restarts` fields
 are the health evidence it shows.
 
+An add-on that the [preinstall file]({{% relref "/addons/install-and-update#required-add-ons" %}}) requires
+cannot be turned off, removed or purged.
+
 Uninstalling stops the addon and removes its package from use. Its data, identity and
 grants are kept, so a later install of the same addon picks them up. The page says so
 before it submits the uninstall.
@@ -309,6 +390,80 @@ that recoverable. It is administrator-only, it is never a tool, and the owner de
 every step. Replacing a package alone never restores data: the previous package is
 kept, but it does not make the data it could not read readable again.
 
+### Portable backups
+
+Portable backups move add-ons and their data to another instance in one encrypted file.
+There are two entry points. Both use the same panel and the same safety checks.
+
+- **One add-on.** Open **Add-ons → Details → Data recovery → Portable backups**. The panel exports and
+  restores that add-on only. It shows the add-on, its dependencies and its exclusions, and no list of other add-ons.
+  It restores only an archive that holds exactly that add-on. If the archive also holds other add-ons, the panel
+  refuses the restore and names them. The owner restores every add-on in an archive and cannot pick one, so
+  restoring such a file here would replace the others without you choosing them. If the archive does not hold the
+  add-on at all, the panel refuses it too. To restore an archive of many add-ons, use the entry point below.
+- **All add-ons.** On the **Add-ons** page, choose **Back up / restore all add-ons**. The sheet lists the installed
+  add-ons with their state, version, dependencies and exclusions. Use **Select all** or pick add-ons one by one.
+  Add-ons that cannot move in a file, such as Sandbox, are listed and stay disabled. One file holds up to 64 add-ons.
+  Select fewer and export again for the rest. If you select an add-on without one it requires, the list warns you.
+
+Use a trusted browser and an administrator session on each instance. Keep the passphrase separate from the download.
+LocalAI cannot recover a lost passphrase. Anyone with both the file and passphrase can read the credentials inside.
+The passphrase field hides the text by default and has a **Show** button. A length bar helps you choose a longer
+passphrase. The only rule the owner enforces is 12 characters.
+
+1. Install compatible packages on the destination. Match the source, channel, publisher and data format.
+   Packages without a verified publisher identity must match the package digest.
+2. On the source, choose the add-ons (or open the one add-on). Review dependencies and exclusions. Enter a passphrase of at least 12 characters.
+   Export briefly stops the selected add-ons, snapshots SQLite databases and regular files, and resumes the add-ons.
+   Pending proposals and instance keys stay on the source.
+3. On the destination, choose the file (drop it on the target or pick it), enter its passphrase and preview the restore.
+   Map every required account and agent to a distinct destination ID, even when the IDs match.
+   For an installation without accounts, use `local-owner`. Import missing agents first, then preview again.
+   The owner checks account access and grant revocations. Missing required references block the restore.
+4. Review the conflicts. The panel lists them in a warning. Confirm replacement only if you want to replace the listed data and resource access rules.
+   The owner stages and verifies the files before it swaps directories. It retains the previous directories under
+   `recovery/<id>/previous-<operation>` and records the restore under `portable`. Retrying the same encrypted file
+   returns the recorded result. To migrate later edits, export a new file.
+5. Check each restored add-on. Keep the connector packages running for validation. The panel then lists the paused
+   connectors and the steps to finish. Stop listeners on the source, then confirm handoff on the destination. A disabled bot stays disabled. Send a test message and check for one reply.
+   If the connector rejects a token, the entire batch stays paused. Renew the credentials on the source
+   and export a new file. Renew OAuth authorizations and re-enter registry or relay credentials when prompted.
+
+The encrypted archive can contain up to 64 MiB, including metadata and base64 encoding of files.
+The request can use up to 96 MiB. Check the proxy body limit and any explicit `--upload-limit`.
+LocalAI processes one archive at a time in memory. The file uses Argon2id and AES-256-GCM.
+Only restore files from a trusted source. The passphrase authenticates the file contents, and anyone
+who knows it can create another archive.
+
+#### What moves
+
+All supported packages include their regular data files and active resource records. Backups exclude
+`tmp`, `exports`, declared caches, pending proposals, chat history and conversation selections.
+Symbolic links and special files outside the excluded directories block export.
+Remote service data, host workspaces, model files and deployment settings stay where they are.
+
+| Add-on | Local data and external requirements |
+| --- | --- |
+| Tables | Databases, schemas, retained undo history, operation ledger and mapped resource grants |
+| Calendar, Contacts, Studio | SQLite calendars, address books and generation history. Install packages with owner reference declarations. |
+| Slack, Discord, Telegram | Bot bindings, credentials and offsets. Slack and Discord also keep followed threads. Chat history, connector shares, sender logs and pending pairing codes stay behind. |
+| Google Drive, Gmail, GitHub, Mail, Jellyfin, SSH | Local journals and supported bindings. Reconnect external services and renew OAuth credentials. |
+| Home Assistant, Kubernetes, PiKVM | Local journals and policies or settings. Check the remote endpoints before use. |
+| Fine-tuning, Quantization | Job journals. Stop jobs before export. Models, training inputs and compute resources require separate provisioning. |
+| Web | Search settings and provider keys. Check provider access. |
+| Office | Generated documents in host workspaces require a separate transfer. |
+| Sandbox | Unsupported. Guests, mounts and images need a separate migration. Choose the backend and approve host execution on the destination. |
+| Face, Talk, Voice, NostrFace Search, Ollama Search, PirateFace Search | No independent persistent store in these packages. They use host services or remote providers. |
+
+Connector export, restore and handoff require one LocalAI process. Distributed and dedicated owners cannot drain every listener.
+Connector owners need access to chats, connectors, the selected add-on and their own destination agent and model.
+Resolve duplicate bots and connection limits before handoff. Bindings with broad access may require manual setup.
+Add-on host grants and agent delegations require destination approval.
+
+The UI uses `POST /api/addons/recovery/portable/` with the suffixes `inventory`, `export`, `preview`, `restore` and `handoff`.
+Each request requires the administrator's own browser session and `X-LocalAI-Confirm` equal to `operationId`.
+These routes have no MCP tools.
+
 ### Backups
 
 `POST /api/addons/{id}/recovery/backup` makes one backup. The owner blocks new admission
@@ -316,8 +471,23 @@ for the add-on's resources, makes its pending proposals invalid, drains the work
 admitted (bounded), stops the add-on and copies its data: every SQLite file is written
 with `VACUUM INTO`, so the write-ahead log is part of the copy and the copy holds no log
 of its own. Scratch directories named `exports` and `tmp` are not copied, and symbolic
-links are never followed. The owner's access state (resources and shares), the proposals
+links are never followed. The cache folders that the installed package declares in
+`data.cache` (see [Cache folders]({{% relref "/addons/contract-reference/manifest#cache-folders" %}}))
+are not copied, hashed or counted either: they hold files the add-on makes again, such as
+unpacked trees or copies of its programs, so a backup and the time the add-on is stopped for
+it do not grow with them. The backup `manifest.json` lists them under `cache`. The owner's access state (resources and shares), the proposals
 of the add-on and the conversation selections are copied beside it.
+
+A server binary built without cgo, as the released binaries are, reads databases with SQLite
+3.41. It cannot back up a database whose schema needs a later release, for example
+`concat()`, `octet_length()` or JSONB, so an upgrade of that add-on is refused. The
+container images are built with cgo and do not have this limit.
+
+Ordinary files are copied sparsely so holes in files such as Sandbox VM disks do not
+become allocated zero-filled regions in the backup. Their logical size and digest stay
+the same. The free-space check counts the space each file has allocated, not its
+logical size, so a large sparse disk with little data does not block a backup. On
+Windows the copy does not keep holes, and the check uses logical sizes.
 
 A backup is a directory `<root>/backups/<id>/<backupId>` of mode `0700` with files of mode
 `0600`. Its `manifest.json` records the creation time, the reason (`manual`, `upgrade` or
@@ -328,8 +498,8 @@ digest is read again and every SQLite file passes `PRAGMA integrity_check`. Only
 it renamed into place and flushed. A backup that fails, is cancelled or does not fit
 leaves nothing behind, and the add-on is started again if it was meant to run.
 
-The free space is checked before anything is copied: it must be at least the size of
-the data plus a margin of 16 MiB or a tenth of the data. A backup that does not fit
+The free space is checked before anything is copied: it must be at least the allocated
+size of the data (without the cache folders) plus a margin of 16 MiB or a tenth of the data. A backup that does not fit
 answers `503` with the type `insufficient_storage` and changes nothing.
 
 Retention is explicit: the owner keeps `BackupKeep` backups per add-on (default three)
@@ -348,6 +518,9 @@ recorded before it runs:
    same add-on from the same source and channel with the same verification level. A
    different one is refused before anything stops. The same rule holds for a reinstall of
    retained data. A package that declares an older data format than the data is refused.
+   The one exception is an administrator's [move of an uploaded add-on to a
+   library]({{% relref "/addons/install-and-update" %}}#move-an-uploaded-add-on-to-a-library),
+   which also puts the backup back after a candidate that fails with a new data format.
 2. Admission is blocked, proposals are invalidated, admitted work drains and the add-on
    stops.
 3. A verified backup is made.
@@ -366,7 +539,10 @@ recorded before it runs:
 A failure at any step before the publication is undone. When the data was not touched,
 the old generation runs again. When the candidate began to migrate and the format is the
 same, the verified backup is put back before the old generation starts, and what the
-candidate left is kept as a recovery copy. When the migration changes the data format and
+candidate left is kept as a recovery copy. The cache folders of the backup come back
+empty, never with what the candidate left in them, and the old generation fills them
+again. The cache that was there before the upgrade stays in the recovery copy until it is
+purged. When the migration changes the data format and
 fails, the add-on stays unavailable in the state `needs-recovery`: the previous package
 is retained and so is the verified backup, but the previous package cannot read data the
 new one began to change, so nothing starts it. The administrator restores the backup or
@@ -380,7 +556,8 @@ Add-ons without data keep the plain upgrade and start the candidate as before.
 ### Restore
 
 `POST /api/addons/{id}/recovery/restore` restores one backup. The add-on must not be
-running, and the request carries the add-on ID typed as `confirm`. The backup must
+running, except a [required add-on]({{% relref "install-and-update#required-add-ons" %}}) that is
+on, which LocalAI stops for the restore and starts again. The request carries the add-on ID typed as `confirm`. The backup must
 belong to the add-on named in the route: a backup of another add-on is refused with
 `invalid_request` before anything is touched. The backup is verified before anything changes. Its files are staged beside the data and swapped in
 atomically; the data they replace stays as a recovery copy, named `previous-<id>`, until
@@ -427,7 +604,10 @@ recorded before it starts and finished by the owner after a crash. It touches no
 add-on and removes the owner's records of the add-on's resources only when `data` is in
 the scope. Purging the data also removes the OAuth client an administrator approved for
 the add-on. An uninstall keeps that client, so a reinstall needs no new approval.
-Purging the data clears `needs-recovery`.
+Purging the data clears `needs-recovery`. A purge of a
+[required add-on]({{% relref "install-and-update#required-add-ons" %}}) is refused with
+`required_by_deployment`, except a purge of its data only while it needs recovery. The
+add-on does not have to be off for that purge.
 
 ### Routes and rules
 
@@ -676,3 +856,32 @@ operation and the server answers 503. The page then waits longer before each new
 with the time of the next check; **Check now** in the details reads it at once. The Tools
 menu of a chat does the same for the state of the Sandbox: it says that the Sandbox is
 starting and reads its state again by itself, with the same back-off.
+
+### Trusted publishers
+
+Signed-in administrators can open **Add-ons → Host access → Trusted publishers**.
+Import the publisher’s public Sigstore trusted-root file, enter the exact OIDC
+issuer and certificate signer identity, and list one fully qualified OCI
+repository per line. A repository does not include siblings or descendants.
+Review the owner’s SHA-256 fingerprint against one obtained independently
+through an authenticated channel to the publisher. A checksum distributed with
+the file is not independent. Editing the entry requires another review.
+
+Publisher trust applies only to add-ons. If a library index is verified using
+an enrolled publisher, only its add-on entries are available. Backend entries
+in that index cannot be listed or installed through the library. This does not
+disable separately configured backend galleries or change which entries are
+available from an independently public-verified library index.
+
+Adding a publisher does not install an add-on or grant permissions. Removing
+one withdraws that trust for future verification without uninstalling add-ons.
+
+Publisher management needs a named administrator’s browser session; an API key
+is not a substitute. In the installed add-on’s Trust section, a signature
+checked with a repository-scoped publisher is identified separately from a
+digest-only check. Its signer is shown without marking the package official.
+
+A successful preview does not guarantee installation. If publisher verification
+fails when the operation runs, its failed status records the specific refusal
+(for example, an unrecognized publisher or a repository outside the approved
+scope). Reopening the operation does not re-run the install.

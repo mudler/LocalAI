@@ -1,10 +1,10 @@
 # ds4 backend Makefile.
 #
-# Upstream pin lives below as DS4_VERSION?=b3f50180ec2c7324892be1f50bc83555ccb8d5e7
+# Upstream pin lives below as DS4_VERSION?=e8f808e6b85d137d55b285f9905134b4a1891080
 # (.github/bump_deps.sh) can find and update it - matches the
-# llama-cpp / ik-llama-cpp / turboquant convention.
+# llama-cpp / ik-llama-cpp convention.
 
-DS4_VERSION?=b3f50180ec2c7324892be1f50bc83555ccb8d5e7
+DS4_VERSION?=e8f808e6b85d137d55b285f9905134b4a1891080
 DS4_REPO?=https://github.com/antirez/ds4
 
 CURRENT_MAKEFILE_DIR := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))

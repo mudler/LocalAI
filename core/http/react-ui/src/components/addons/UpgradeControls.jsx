@@ -12,7 +12,7 @@ export function UpgradeSummary({ addon, t }) {
   const view = updateView(addon.update)
   return (
     <div data-testid="upgrade-confirm">
-      <dl className="dk-kv ad-kv">
+      <dl className="dk-kv ao-kv">
         <dt>{t('updates.confirm.library')}</dt><dd>{addon.sourceId || '—'}</dd>
         <dt>{t('updates.confirm.channel')}</dt><dd>{addon.channel || addon.selection || '—'}</dd>
         <dt>{t('updates.confirm.from')}</dt><dd>{addon.version} <span className="dk-mono">{shortDigest(addon.digest)}</span></dd>
@@ -58,7 +58,7 @@ export function AddonUpgradeAction({ addon, pending, isAdmin, upgrade, working, 
   const availability = upgradeAvailability(addon, { isAdmin, pending, checked: entry?.phase === 'done' })
   if (availability.startable) {
     return (
-      <Button variant={variant} size="sm" icon="arrow-up" busy={working} disabled={working} onClick={() => upgrade.ask(addon)} data-testid="update-upgrade-card" aria-label={t('updates.upgradeNamed', { name: addon.title })}>
+      <Button variant={variant} size="sm" icon="arrow-up" className="ao-clip" busy={working} disabled={working} onClick={() => upgrade.ask(addon)} data-testid="update-upgrade-card" aria-label={t('updates.upgradeNamed', { name: addon.title })}>
         {t('updates.upgrade')}
       </Button>
     )

@@ -28,6 +28,9 @@ on:
     # GitHub documents that path filters are not evaluated for tag pushes. The
     # nightly schedule and manual dispatch always run in full.
     paths-ignore:
+      - 'core/http/react-ui/e2e/*.spec.js'
+      - 'backend/python/*/requirements*.txt'
+      - 'addons/sandbox/images/guest/python-requirements.txt'
       - 'docs/**'
       - 'website/**'
       - 'examples/**'

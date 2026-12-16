@@ -5,10 +5,16 @@
   "description": "How LocalAI looks for this user.",
   "type": "object",
   "properties": {
+    "palette": {
+      "enum": ["localai", "graphite", "paper", "black", "high-contrast", "terminal", "dusk", "neon", "nord", "dracula", "solarized"],
+      "title": "Theme",
+      "description": "The colours of the interface. Each theme has a dark and a light mode. localai is the default.",
+      "x-ui": { "widget": "palette" }
+    },
     "theme": {
       "enum": ["dark", "light", "system"],
-      "title": "Theme",
-      "description": "system follows the setting of your device."
+      "title": "Mode",
+      "description": "Dark or light, in the theme you picked. system follows the setting of your device."
     },
     "accent": {
       "type": "string",

@@ -69,7 +69,7 @@ test.describe('The connections of an add-on in the Tools menu', () => {
     await expect(item).toHaveAttribute('data-on', 'true')
     await expect(item).not.toContainText('Choose at least one connection')
     await expect(page.getByTestId('chat-tools-pick-hint')).toContainText('Choose the connections this chat may use')
-    await page.getByLabel('Work').check()
+    await page.getByLabel('Work', { exact: true }).check()
     await expect.poll(() => state.picked.at(-1)).toEqual({ addon: 'tracker', connections: ['b1', 'b2'] })
     await expect(page.getByTestId('chat-tools-pick-hint')).toContainText('names the connection in each action')
     await shot(page, 'chosen')
@@ -117,7 +117,7 @@ test.describe('The connections of an add-on in the Tools menu', () => {
     await expect(page.getByTestId('chat-tools-pick')).toHaveCount(2)
     await expect(page.getByTestId('chat-tools-pick-check')).toHaveCount(3)
     await expect(page.getByLabel('Books')).toBeDisabled()
-    await expect(page.getByLabel('Work')).toBeEnabled()
+    await expect(page.getByLabel('Work', { exact: true })).toBeEnabled()
   })
 
   test('an add-on with no credential has no connection control', async ({ page }) => {

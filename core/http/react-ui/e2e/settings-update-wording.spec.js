@@ -12,6 +12,9 @@ test.describe('Settings: the two automatic update switches', () => {
     await page.getByRole('button', { name: /^Backends and galleries/ }).click()
     await expect(page.locator('[data-field="auto_upgrade_backends"]')).toContainText('Update backends automatically')
     await expect(page.locator('[data-field="auto_upgrade_backends"]')).not.toContainText('Upgrade')
+    // The add-on switch is in the Add-ons group, not in the galleries group.
+    await expect(page.locator('[data-field="auto_upgrade_addons"]')).toHaveCount(0)
+    await page.locator('.st-group[data-group="addons"]').click()
     await expect(page.locator('[data-field="auto_upgrade_addons"]')).toContainText('Update add-ons automatically')
   })
 
@@ -20,7 +23,7 @@ test.describe('Settings: the two automatic update switches', () => {
     await mockSettings(page, { addon_host_settings_authority: 'owner_required' })
     await mockAddons(page)
     await page.goto('/app/settings')
-    await page.getByRole('button', { name: /^Backends und Galerien|^Backends/ }).first().click()
+    await page.locator('.st-group[data-group="addons"]').click()
     const box = page.getByTestId('owner-upgrade-settings')
     await expect(box).toContainText('Add-ons automatisch aktualisieren')
     await expect(box).toContainText('Eigentümer-Richtlinie')
@@ -32,7 +35,7 @@ test.describe('Settings: the two automatic update switches', () => {
     await mockSettings(page, { addon_host_settings_authority: 'owner_required' })
     await mockAddons(page)
     await page.goto('/app/settings')
-    await page.getByRole('button', { name: /^Backends and galleries/ }).click()
+    await page.locator('.st-group[data-group="addons"]').click()
     const box = page.getByTestId('owner-upgrade-settings')
     await expect(box).toContainText('Update add-ons automatically')
     await expect(box.getByRole('button', { name: 'Apply update setting' })).toBeDisabled()

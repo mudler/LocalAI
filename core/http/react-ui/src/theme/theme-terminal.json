@@ -1,0 +1,27 @@
+{
+  "note": "The Terminal palette: the colour roles of the UI kit, light and dark. Edit, then run scripts/gen-theme.mjs.",
+  "id": "terminal",
+  "brandAi": { "light": "#0d5a29", "dark": "#e5d05a" },
+  "light": {
+    "canvas": "#eef6ec", "inset": "#e0eddd", "card": "#fbfefa", "hover": "#d3e6cf",
+    "text": "#0f2a17", "muted": "#3f5c47", "edge": "#c8dcc5", "control-edge": "#5e8a68",
+    "accent": "#116b32", "on-accent": "#ffffff", "accent-text": "#0d5a29", "accent-wash": "#d2ecd6",
+    "ok": "#116b32", "on-ok": "#ffffff", "ok-text": "#0d5a29", "ok-wash": "#d2ecd6",
+    "warn": "#735800", "on-warn": "#ffffff", "warn-text": "#604900", "warn-wash": "#f2ebbf",
+    "error": "#a62b1e", "on-error": "#ffffff", "error-text": "#922318", "error-wash": "#f7dcd6",
+    "inverse": "#0f2a17", "on-inverse": "#eef6ec", "scrim": "rgb(15 42 23 / .36)", "shadow-tint": "15 60 30",
+    "shadow-k": "1", "series-1": "#2f6a12", "series-2": "#5f4793", "series-3": "#8a431c",
+    "series-4": "#0a6070", "series-5": "#8a6a00", "series-6": "#8c356a", "grid": "#d6e7d3"
+  },
+  "dark": {
+    "canvas": "#07100a", "inset": "#040a06", "card": "#0d1a11", "hover": "#15281b",
+    "text": "#c8f7d0", "muted": "#82b890", "edge": "#1f3a28", "control-edge": "#4a8a5c",
+    "accent": "#4ee27a", "on-accent": "#04120a", "accent-text": "#6ceb92", "accent-wash": "#10301c",
+    "ok": "#4ee27a", "on-ok": "#04120a", "ok-text": "#6ceb92", "ok-wash": "#10301c",
+    "warn": "#e5d05a", "on-warn": "#04120a", "warn-text": "#eedc78", "warn-wash": "#2a2a0e",
+    "error": "#ff8f80", "on-error": "#04120a", "error-text": "#ffa498", "error-wash": "#321712",
+    "inverse": "#c8f7d0", "on-inverse": "#07100a", "scrim": "rgb(0 6 2 / .72)", "shadow-tint": "0 0 0",
+    "shadow-k": "2.5", "series-1": "#7fce5f", "series-2": "#b79ce8", "series-3": "#e0996a",
+    "series-4": "#5cc4d6", "series-5": "#cfb23a", "series-6": "#d982b0", "grid": "#15291c"
+  }
+}

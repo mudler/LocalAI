@@ -171,3 +171,21 @@ test('files choice: No files on a saved agent sends the switch and clears the fo
   // an untouched agent sends no folders
   assert.equal(agentPayload({ ...emptyAgent(), name: 'a', folders: saved }, { initialFolders: saved }).folders, undefined)
 })
+
+test('chat agents: what the agent takes and gives as a step is sent once the form has it, and cleaned', async () => {
+  const { agentPayload, emptyAgent } = await import('../../src/utils/chatAgents.js')
+  assert.equal('takes' in agentPayload({ ...emptyAgent(), name: 'A' }), false, 'a form that never had them keeps the stored ones')
+  const body = agentPayload({ ...emptyAgent(), name: 'A',
+    takes: [{ path: ' topic ', type: 'text', label: 'Topic' }, { path: '', type: 'text' }, { path: 'urls', type: 'list', items: 'text' }],
+    gives: [{ path: 'summary', type: 'text', label: '' }] })
+  assert.deepEqual(body.takes, [{ path: 'topic', type: 'text', label: 'Topic' }, { path: 'urls', type: 'list', items: 'text' }])
+  assert.deepEqual(body.gives, [{ path: 'summary', type: 'text' }])
+  assert.deepEqual(agentPayload({ ...emptyAgent(), name: 'A', gives: [] }).gives, [], 'an empty list clears them')
+})
+
+test('chat agents: an automation that uses an agent opens in its editor', async () => {
+  const { automationHref } = await import('../../src/components/agents/agentAutomations.js')
+  assert.equal(automationHref({ kind: 'trigger', id: 't1', trigger_id: 't1' }), '/app/automations/t1')
+  assert.equal(automationHref({ kind: 'workflow', id: 'w1', trigger_id: 't2' }), '/app/automations/t2')
+  assert.equal(automationHref({ kind: 'workflow', id: 'w 1' }), '/app/automations/workflows/w%201')
+})

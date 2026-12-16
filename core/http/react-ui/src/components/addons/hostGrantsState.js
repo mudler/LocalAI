@@ -73,6 +73,11 @@ export function normalizePreview(payload) {
   const requested = normalizeRequested(p.requested)
   const ops = (Array.isArray(p.ops) ? p.ops : []).map(o => normalizeOp(o, requested))
   const blockedRequired = list(p.blockedRequired)
+  // Declared operations this deployment cannot run. They are not in ops: they
+  // are shown apart and never offered for approval.
+  const unavailable = (Array.isArray(p.unavailable) ? p.unavailable : [])
+    .filter(u => u && typeof u.op === 'string' && u.op)
+    .map(u => ({ op: u.op, reason: typeof u.reason === 'string' ? u.reason : '', required: requested.required.includes(u.op) }))
   return {
     // "unpinned" is the digest of a mutable development entry. It is sent back
     // as it is; the dialog says the package is not pinned.
@@ -92,6 +97,14 @@ export function normalizePreview(payload) {
     added: list(p.added),
     requested,
     ops,
+    unavailable,
+    // The registry hosts the add-on asks to set credentials for.
+    credentialHosts: list(p.credentialHosts),
+    // An unsigned package that asks for control: its approval needs a tick of its own.
+    librarySources: Array.isArray(p.librarySources) ? p.librarySources : [],
+    acknowledgeUnsignedRequired: p.acknowledgeUnsignedRequired === true,
+    // The preview of a move of uploaded data to a library, only.
+    ...(p.move && typeof p.move.previousReceipt === 'string' ? { move: p.move, installed: p.installed === true } : {}),
     blockedRequired,
     canInstall: p.canInstall !== false && blockedRequired.length === 0,
   }
@@ -99,7 +112,7 @@ export function normalizePreview(payload) {
 
 // The operations the dialog has nothing to ask about: the add-on declares none.
 export function needsStep(preview) {
-  return Boolean(preview) && preview.ops.length > 0
+  return Boolean(preview) && (preview.ops.length > 0 || preview.unavailable.length > 0)
 }
 
 // An operation the administrator can tick: not held, not blocked, supported.
@@ -131,9 +144,11 @@ export function approvedOps(preview, ticked) {
 }
 
 // The body of the install or upgrade that carries the approval.
-export function approvalBody(preview, ticked, { operationId, action = 'install', sourceId, addonId, version, blanketAck, downgrade } = {}) {
+export function approvalBody(preview, ticked, { operationId, action = 'install', sourceId, addonId, version, blanketAck, downgrade, acknowledgeUnsigned, approveLibrarySources } = {}) {
   const approve = { digest: preview.digest, ops: approvedOps(preview, ticked), revision: preview.revision, nonce: preview.nonce }
+  if (!preview.locked && approveLibrarySources && preview.librarySources?.length) approve.approveLibrarySources = true
   if (!preview.locked && blanketAck) approve.blanketAck = true
+  if (!preview.locked && acknowledgeUnsigned) approve.acknowledgeUnsigned = true
   // Only an install from a file can be a downgrade, and only after a tick.
   return { operationId, action, sourceId, addonId, version, ...(downgrade ? { downgrade: true } : {}), approve }
 }
@@ -157,17 +172,21 @@ export function installBlock(preview) {
   if (!preview) return null
   const blocked = preview.ops.filter(o => o.required && o.status === 'blocked').map(o => o.name)
   const unsupported = preview.ops.filter(o => o.required && o.status === 'unsupported').map(o => o.name)
+  // A required operation this deployment cannot run is final: no approval helps.
+  const unavailable = preview.unavailable.filter(u => u.required).map(u => u.op)
+  if (unavailable.length > 0) return { kind: 'unavailable', ops: unavailable }
   for (const n of preview.blockedRequired) if (!blocked.includes(n)) blocked.push(n)
   if (blocked.length > 0) return { kind: 'blocked', ops: blocked }
   if (unsupported.length > 0) return { kind: 'unsupported', ops: unsupported }
   const missing = preview.ops.filter(o => preview.locked && o.required && o.status === 'not_allowed').map(o => o.name)
   if (missing.length) return { kind: 'missing', ops: missing }
-  if (preview.canInstall === false) return { kind: 'refused', ops: [] }
+  // A locked unsigned package that asks for control says so by itself.
+  if (preview.canInstall === false && !(preview.locked && preview.acknowledgeUnsignedRequired)) return { kind: 'refused', ops: [] }
   return null
 }
 
 export function installBlockWords(block, t) {
-  const key = { blocked: 'cannotInstallBlocked', unsupported: 'cannotInstallUnsupported', missing: 'requiredNotAllowed', refused: 'errors.blocked_by_policy' }[block.kind]
+  const key = { blocked: 'cannotInstallBlocked', unsupported: 'cannotInstallUnsupported', unavailable: 'cannotInstallUnavailable', missing: 'requiredNotAllowed', refused: 'errors.blocked_by_policy' }[block.kind]
   return t(`hostAccess.${key}`, { ops: block.ops.join(', ') })
 }
 
@@ -175,7 +194,7 @@ export function installBlockWords(block, t) {
 export function hostErrorKey(error) {
   if (!error) return 'unavailable'
   const type = error.type || ''
-  if (['not_human_surface', 'locked_by_deployment', 'blocked_by_policy', 'revision_conflict', 'approval_stale', 'approval_required'].includes(type)) return type
+  if (['not_human_surface', 'locked_by_deployment', 'blocked_by_policy', 'revision_conflict', 'approval_stale', 'approval_required', 'unsigned_not_acknowledged', 'operation_unavailable'].includes(type)) return type
   if (error.kind === 'unknown_outcome') return 'unknownOutcome'
   if (error.kind === 'denied') return 'denied'
   if (error.kind === 'auth') return 'auth'
@@ -345,7 +364,7 @@ export function withDenyRule(ui, { target, entry }, add) {
   return next
 }
 
-const ENTRY = /^[a-z]+(\.[a-z]+)*\.?$/
+const ENTRY = /^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)*\.?$/
 
 // What the form can know before it asks the owner. The owner decides.
 export function validateDenyDraft({ target, entry }) {
@@ -357,4 +376,11 @@ export function validateDenyDraft({ target, entry }) {
 export function opTitle(ops, name) {
   const op = ops.find(o => o.name === name)
   return op && op.title ? op.title : name
+}
+
+// A readable name for a group no translation names: separators become
+// spaces and the first letter is a capital ("fine_tuning" -> "Fine tuning").
+export function familyName(key) {
+  const words = String(key || '').replace(/[_\-.\s]+/g, ' ').trim()
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : ''
 }

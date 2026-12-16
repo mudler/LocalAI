@@ -1,4 +1,5 @@
 import { test, expect } from './coverage-fixtures.js'
+import { openFilters } from './ledger-fixtures.js'
 
 const installedModels = [
   {
@@ -146,7 +147,10 @@ test.describe('Models lifecycle', () => {
 
     const search = page.getByRole('textbox', { name: 'Search installed models' })
     await search.fill('beta')
+    // The state filter is in the Filters popover.
+    await openFilters(page)
     await page.getByTestId('ledger-states').getByRole('button', { name: /^Idle/ }).click()
+    await page.keyboard.press('Escape')
     await page.locator('[data-entity="beta"]').click()
 
     await expect(page).toHaveURL(/[?&]q=beta/)
@@ -157,7 +161,10 @@ test.describe('Models lifecycle', () => {
     await page.goBack()
     await expect(page).not.toHaveURL(/[?&]model=beta/)
     await expect(search).toHaveValue('beta')
+    await expect(page.getByTestId('active-filter-state-idle')).toBeVisible()
+    await openFilters(page)
     await expect(page.getByTestId('ledger-states').getByRole('button', { name: /^Idle/ })).toHaveAttribute('aria-pressed', 'true')
+    await page.keyboard.press('Escape')
 
     await page.goForward()
     await expect(page).toHaveURL(/[?&]model=beta/)
@@ -168,7 +175,10 @@ test.describe('Models lifecycle', () => {
     await page.goto('/app/models?view=installed&q=remote&state=distributed&model=remote-model')
 
     await expect(page.getByRole('textbox', { name: 'Search installed models' })).toHaveValue('remote')
+    await expect(page.getByTestId('active-filter-state-distributed')).toBeVisible()
+    await openFilters(page)
     await expect(page.getByTestId('ledger-states').getByRole('button', { name: /^Distributed/ })).toHaveAttribute('aria-pressed', 'true')
+    await page.keyboard.press('Escape')
     await expect(installedPane(page)).toContainText('remote-model')
     await expect(installedPane(page)).toContainText('Worker one')
   })
@@ -245,6 +255,43 @@ test.describe('Models lifecycle', () => {
 
     await expect(page).not.toHaveURL(/[?&]model=beta(?:&|$)/)
     await expect(installedPane(page).getByRole('heading', { name: 'beta', exact: true })).toHaveCount(0)
+  })
+
+  test('says a delete is queued, not done, while other model operations run', async ({ page }) => {
+    await page.route('**/models/delete/beta', route => route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({ uuid: 'del-1', status: '/models/jobs/del-1' }),
+    }))
+    await page.route('**/models/jobs/del-1', route => route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({ phase: 'queued', message: 'queued', processed: false, deletion: true, gallery_element_name: 'beta' }),
+    }))
+    await page.goto('/app/models?view=installed&model=beta')
+
+    await installedPane(page).getByRole('button', { name: 'Actions for beta' }).click()
+    await page.getByRole('menuitem', { name: 'Delete model' }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Delete model' }).click()
+
+    await expect(page.getByText('The delete of beta is queued.')).toBeVisible()
+    await expect(page.getByText('Deleted beta', { exact: true })).toHaveCount(0)
+  })
+
+  test('shows the error of a delete job that failed', async ({ page }) => {
+    await page.route('**/models/delete/beta', route => route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({ uuid: 'del-2', status: '/models/jobs/del-2' }),
+    }))
+    await page.route('**/models/jobs/del-2', route => route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({ processed: true, deletion: true, error: 'permission denied' }),
+    }))
+    await page.goto('/app/models?view=installed&model=beta')
+
+    await installedPane(page).getByRole('button', { name: 'Actions for beta' }).click()
+    await page.getByRole('menuitem', { name: 'Delete model' }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Delete model' }).click()
+
+    await expect(installedPane(page).getByRole('alert')).toContainText('Could not delete beta: permission denied')
   })
 
   test('refreshes distributed runtime state every ten seconds', async ({ page }) => {

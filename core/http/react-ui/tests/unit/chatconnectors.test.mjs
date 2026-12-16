@@ -26,7 +26,7 @@ test('chat connectors: another add-on does not take the bindings of a kind', () 
 
 test('chat connectors: a kind without a page links to the add-on in the gallery', () => {
   const { groups } = groupConnectors([{ addon: 'slack', kind: 'slack', title: 'Slack' }], [])
-  assert.equal(groups[0].href, '/app/addons?detail=slack')
+  assert.equal(groups[0].href, '/app/addons/slack')
 })
 
 test('chat connectors: who a binding accepts', () => {
@@ -55,7 +55,7 @@ test('chat connectors: a link to a binding opens the page of its add-on on that 
   const c = { kind: 'telegram', addon: 'telegram' }
   assert.equal(bindingAddress(groups, c, 'b 2'), '/app/addons/telegram/bot?binding=b%202')
   const noPage = groupConnectors([{ addon: 'slack', kind: 'slack', title: 'Slack' }], []).groups
-  assert.equal(bindingAddress(noPage, { kind: 'slack', addon: 'slack' }, 'b2'), '/app/addons?detail=slack&binding=b2')
+  assert.equal(bindingAddress(noPage, { kind: 'slack', addon: 'slack' }, 'b2'), '/app/addons/slack?binding=b2')
   assert.equal(bindingAddress(groups, { kind: 'telegram', addon: 'other' }, 'b2'), '', 'no running add-on, no link')
 })
 
@@ -91,7 +91,7 @@ test('agent bindings: not running or answering twice needs attention, switched o
 test('agent bindings: a kind no add-on serves links to the add-on in the gallery', () => {
   const rows = bindingsOfAgent('a1', [], [{ id: 'b1', name: 'A', kind: 'room', addon: 'chat-b', agent_id: 'a1', enabled: true }])
   assert.equal(rows[0].kindTitle, 'room')
-  assert.equal(rows[0].href, '/app/addons?detail=chat-b')
+  assert.equal(rows[0].href, '/app/addons/chat-b')
 })
 
 test('agent bindings: an agent with none, or no agent ID, gets an empty list', () => {

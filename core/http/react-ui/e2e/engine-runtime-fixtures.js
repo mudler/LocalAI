@@ -61,6 +61,64 @@ export const METADATA = {
   ],
 }
 
+// The engine_defaults object of a loaded model (loaded_models in GET /system):
+// what llama.cpp detected and what each LocalAI speed patch does for the load.
+export const sw = (option, state, set_by = 'default', detail) => ({ option: `localai_${option}`, state, set_by, ...(detail ? { detail } : {}) })
+// These reports assume a Linux build with PDL and a model loaded without mmap.
+const switches = (state, ...options) => options.map(option => sw(option, state))
+const common = [
+  ...switches('on', 'fast_sample', 'graph_arenas', 'moe_stream', 'moe_prefetch', 'moe_cache_preload', 'ngram_auto', 'mtp_lookup'),
+  ...switches('not_used', 'rdna35_q6k_mmq', 'rdna35_fa_wmma_nogqa', 'metal_moe_fewrow', 'metal_fa_gqa'),
+]
+const nvidia = [
+  ...common,
+  ...switches('on', 'mmq_fused_iq', 'fa_q4_0_rows', 'split_gate', 'gdn_mma'),
+]
+const integrated = [
+  ...nvidia,
+  ...switches('on', 'pdl_stage', 'mmq_few_start', 'drop_page_cache', 'li_small_tile', 'hc_norm', 'mmq_group', 'ssm_conv_prefill'),
+]
+export const GB10_DEFAULTS = {
+  devices: [{ name: 'NVIDIA GB10', backend: 'CUDA', memory: 'shared', generation: 'sm_121' }],
+  switches: [
+    ...integrated,
+    ...switches('on', 'mmq_stream_k_order', 'fa_ncols2', 'direct_pack', 'expert_pf'),
+    sw('moe_group_small', 'on', 'default', 'q5_0,mxfp4'),
+    ...switches('off', 'small_k_inclusive', 'mmvq_geom', 'moe_groups'),
+  ],
+}
+export const DISCRETE_DEFAULTS = {
+  devices: [{ name: 'AMD Radeon RX 7900 XTX', backend: 'ROCm', memory: 'separate', generation: 'gfx1100' }],
+  switches: [
+    ...common,
+    ...switches('off', 'moe_group_small', 'mmvq_geom', 'li_small_tile'),
+    ...switches('not_used', 'mmq_stream_k_order', 'fa_ncols2', 'pdl_stage', 'mmq_few_start', 'drop_page_cache',
+      'split_gate', 'small_k_inclusive', 'hc_norm', 'mmq_fused_iq', 'fa_q4_0_rows', 'mmq_group', 'gdn_mma', 'ssm_conv_prefill', 'direct_pack', 'expert_pf', 'moe_groups'),
+  ],
+}
+export const NVIDIA_DEFAULTS = {
+  devices: [{ name: 'NVIDIA RTX 4090', backend: 'CUDA', memory: 'separate', generation: 'sm_89' }],
+  switches: [
+    ...nvidia,
+    ...switches('off', 'mmq_stream_k_order', 'fa_ncols2', 'moe_group_small', 'small_k_inclusive',
+      'mmvq_geom', 'li_small_tile', 'hc_norm', 'mmq_group', 'expert_pf', 'moe_groups'),
+    ...switches('not_used', 'pdl_stage', 'mmq_few_start', 'drop_page_cache', 'ssm_conv_prefill', 'direct_pack'),
+  ],
+}
+export const THOR_DEFAULTS = {
+  devices: [{ name: 'NVIDIA Thor', backend: 'CUDA', memory: 'shared', generation: 'sm_110' }],
+  switches: [
+    ...integrated,
+    ...switches('off', 'mmq_stream_k_order', 'fa_ncols2', 'moe_group_small', 'expert_pf'),
+    ...switches('on', 'small_k_inclusive', 'mmvq_geom', 'moe_groups'),
+    sw('direct_pack', 'not_used'),
+  ],
+}
+
+// The drafting member the report has only for a model with a drafter.
+export const MTP_DRAFTING = { mode: 'auto', set_by: 'default', types: ['draft-mtp'], n_max: 6, n_max_set_by: 'auto', p_min: 0.75, p_min_set_by: 'auto', max_streams: 0, max_streams_set_by: 'auto' }
+export const loadedModel = (defaults, extra = {}) => [{ id: MODEL, backend: 'llama-cpp', ...(defaults ? { engine_defaults: defaults } : {}), ...extra }]
+
 // A stand-in for the preview handler: the flags of the keys it gets, so a
 // spec can see the line follow the form. The real line comes from the server.
 export function previewOf(config) {
@@ -93,10 +151,15 @@ function engineFor(backend) {
 //   schema    'ok', 'error' (500) or 'slow' (answers after slowMs)
 //   preview   'ok' or 'error'
 //   engines   false leaves the /api/engines routes to the real server
+//   loaded    the loaded_models of GET /system (default: nothing is loaded)
 export async function mockRuntime(page, options = {}) {
-  const { configs = CONFIGS, schema = 'ok', preview = 'ok', engines = true, slowMs = 1500 } = options
+  const { configs = CONFIGS, schema = 'ok', preview = 'ok', engines = true, slowMs = 1500, loaded = [] } = options
   const state = { patches: [], edits: [], previews: [], parses: [], placements: [], toyCalls: [], configs: { ...configs }, schema }
 
+  // `state.loaded` may be changed by a spec; `state.reads` counts the reads.
+  state.loaded = loaded
+  state.reads = 0
+  await page.route('**/system', route => { state.reads++; return route.fulfill({ json: { loaded_models: state.loaded } }) })
   await page.route('**/api/models/config-metadata*', route => route.fulfill({ json: METADATA }))
   await page.route('**/api/models/config-metadata/autocomplete/*', route => route.fulfill({ json: { values: [] } }))
   await page.route('**/api/models/vram-estimate', route => route.fulfill({ json: { message: 'no weight files found for estimation' } }))

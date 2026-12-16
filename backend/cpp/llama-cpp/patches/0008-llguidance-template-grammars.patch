@@ -1,3 +1,5 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
 Run the grammars that llama.cpp generates (chat-template tool calls, a
 response format next to tools) on llguidance when
 common_params_sampling::grammar_llguidance is set. The GBNF is translated to
@@ -26,7 +28,7 @@ index c454f6bb3..3d57014fb 100644
      log.cpp
      log.h
 diff --git a/common/common.h b/common/common.h
-index 45fee2ae2..63be4be69 100644
+index 0daa4cd8d..ba3c2bcf6 100644
 --- a/common/common.h
 +++ b/common/common.h
 @@ -229,6 +229,7 @@ inline bool common_grammar_needs_prefill(const common_grammar & g) {

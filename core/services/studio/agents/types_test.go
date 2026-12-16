@@ -9,6 +9,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/studio/agents"
 	"github.com/mudler/LocalAI/core/services/studio/connsets"
 	"github.com/mudler/LocalAI/core/services/studio/resourcesets"
+	"github.com/mudler/LocalAI/core/services/studio/workflows/fields"
 )
 
 var _ = Describe("agent validation", func() {
@@ -53,6 +54,9 @@ var _ = Describe("agent validation", func() {
 			"folder, no mode":    {Name: "a", FolderID: 7},
 			"bad folder mode":    {Name: "a", FolderID: 7, FolderMode: "admin"},
 			"long project id":    {Name: "a", ProjectID: strings.Repeat("p", agents.MaxProjectIDRunes+1)},
+			"bad output type":    {Name: "a", Outputs: []fields.Field{{Path: "x", Type: "blob"}}},
+			"dotted input":       {Name: "a", Inputs: []fields.Field{{Path: "a.b", Type: fields.Text}}},
+			"output twice":       {Name: "a", Outputs: []fields.Field{{Path: "x", Type: fields.Text}, {Path: "x", Type: fields.Text}}},
 		} {
 			Expect(agents.Validate(a)).To(MatchError(agents.ErrInvalid), name)
 		}
@@ -119,6 +123,19 @@ var _ = Describe("the resources of an agent", func() {
 		Entry("an ID that is not a resource ID", resourcesets.Sets{"tables": {{ID: "../x", Mode: "read"}}}),
 		Entry("the same resource twice", resourcesets.Sets{"tables": {{ID: "db-a", Mode: "read"}, {ID: "db-a", Mode: "write"}}}),
 	)
+})
+
+var _ = Describe("the runs at once of an agent", func() {
+	It("is empty or from 1 up", func() {
+		a := agents.Agent{Name: "A", Model: "m"}
+		Expect(agents.Validate(a)).To(Succeed(), "no limit of its own")
+		a.RunsAtOnce = 2
+		Expect(agents.Validate(a)).To(Succeed())
+		a.RunsAtOnce = -1
+		Expect(agents.Validate(a)).To(MatchError(agents.ErrInvalid))
+		a.RunsAtOnce = agents.MaxRunsAtOnce + 1
+		Expect(agents.Validate(a)).To(MatchError(agents.ErrInvalid))
+	})
 })
 
 var _ = Describe("the sandbox profile of an agent", func() {

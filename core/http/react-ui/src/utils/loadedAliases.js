@@ -18,3 +18,10 @@ export function withLoadedAliases(loadedIds, models) {
   }
   return widened || ids
 }
+
+// The name the server lists a model's state under: the target of an alias that
+// resolves, else the id itself.
+export function servedModelId(id, models) {
+  const m = Array.isArray(models) ? models.find(x => x?.id === id) : null
+  return m?.alias_of && !m.alias_error ? m.alias_of : id
+}

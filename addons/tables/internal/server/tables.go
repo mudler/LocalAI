@@ -6,10 +6,12 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"sync"
 	"time"
 
 	"github.com/mudler/LocalAI/addons/tables/internal/store"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
+	"github.com/mudler/LocalAI/pkg/addons/sdk/events"
 	"github.com/mudler/LocalAI/pkg/addons/sdk/protocol"
 )
 
@@ -88,6 +90,12 @@ type Tables struct {
 	// owner streams them. Empty turns exports off.
 	ExportDir string
 	exp       exports
+	// Emitter reports the changes of rows to the host; nil reports nothing.
+	Emitter Emitter
+
+	watchOnce sync.Once
+	watcher   *events.Watcher
+	watchErr  error
 }
 
 var _ contract.Runtime = (*Tables)(nil)
@@ -332,10 +340,18 @@ func (t *Tables) Apply(ctx context.Context, env contract.Envelope, rev contract.
 		return t.applyDelete(ctx, env, rev)
 	}
 	if a.Tool == contract.ToolChangesUndo {
-		return t.applyUndo(ctx, env, a, rev)
+		r, err := t.applyUndo(ctx, env, a, rev)
+		if err == nil {
+			t.emitRows(ctx, env, r)
+		}
+		return r, err
 	}
 	if _, ok := rowKinds[a.Tool]; ok {
-		return t.applyRows(ctx, env, rev)
+		r, err := t.applyRows(ctx, env, rev)
+		if err == nil {
+			t.emitRows(ctx, env, r)
+		}
+		return r, err
 	}
 	switch a.Tool {
 	case ToolDatabaseCreate:

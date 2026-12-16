@@ -40,6 +40,10 @@ type Source struct {
 	Enabled           bool               `json:"enabled"`
 	AuthReference     string             `json:"authReference,omitempty"`
 	Policy            VerificationPolicy `json:"policy"`
+	// Fixed marks a source explicitly approved with a signed package. Its policy
+	// must be propagated to the gallery reader, not just stored here.
+	Fixed       bool                `json:"fixed,omitempty"`
+	ImagePolicy *VerificationPolicy `json:"imagePolicy,omitempty"`
 	// Kind says what the source provides: addon, backend or model. An empty
 	// kind is an add-on source, and the store writes it out.
 	Kind Kind `json:"kind,omitempty"`
@@ -59,6 +63,11 @@ type Source struct {
 	// as a tombstone, so the default is not added again at the next start; a
 	// tombstone is never enabled and never listed by the management view.
 	Removed bool `json:"removed,omitempty"`
+	// FromFile marks a library that a signed file added. It serves only
+	// FileAddons: nobody chose it, so nothing else it lists is offered.
+	FromFile bool `json:"fromFile,omitempty"`
+	// FileAddons are the add-ons installed from a file of this library.
+	FileAddons []string `json:"fileAddons,omitempty"`
 	// Suspended is runtime state, never stored: the host-wide "official
 	// libraries" switch is off and this is a shipped default. The record keeps
 	// its own Enabled value, so turning the switch back on restores it.
@@ -83,7 +92,7 @@ type RefreshResult struct {
 	SourceID string `json:"sourceId"`
 	Count    int    `json:"count"`
 	// Skipped counts the entries left out because their kind is not one this
-	// host reads, and SkippedKinds names those kinds. A library that serves a
+	// host reads under the index verification policy, and SkippedKinds names those kinds. A library that serves a
 	// newer kind still refreshes; this is how the owner learns of the gap.
 	Skipped      int       `json:"skipped,omitempty"`
 	SkippedKinds []string  `json:"skippedKinds,omitempty"`
@@ -118,9 +127,10 @@ type SourceView struct {
 }
 
 type cached struct {
-	releases []Release
-	result   RefreshResult
-	failed   bool
+	indexRevision uint64
+	releases      []Release
+	result        RefreshResult
+	failed        bool
 	// err is the text of the failed fetch, kept for the status of the source.
 	err string
 }
@@ -137,6 +147,8 @@ func (c cached) state() RefreshState {
 // Sources is designated-owner state, not a replica-local fallback. Configuration
 // must live in a protected owner directory; caches are deliberately not durable.
 type Sources struct {
+	// revision covers both configuration and resolver rows, including failed refreshes.
+	revision    uint64
 	mu          sync.Mutex
 	path        string
 	admin       AdminCheck
@@ -153,7 +165,8 @@ type Sources struct {
 	// signatureTrust replaces the public Sigstore trust root for the
 	// signature check of an oci:// library, as Installer.SignatureTrust does
 	// for packages. Nil, the only value outside tests, keeps the public root.
-	signatureTrust root.TrustedMaterial
+	signatureTrust  root.TrustedMaterial
+	indexPublishers IndexPublisherStore
 }
 
 var idPattern = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)
@@ -335,7 +348,7 @@ func (s *Sources) Views(ctx context.Context, actor contract.Actor) ([]SourceView
 	out := make([]SourceView, 0, len(list))
 	for _, src := range list {
 		v := SourceView{Source: src}
-		if c, ok := s.cache[src.ID]; ok {
+		if c, ok := s.currentCache(src.ID); ok {
 			st := c.state()
 			v.Refresh = &st
 		}
@@ -358,11 +371,27 @@ func (s *Sources) HasReference(reference string) bool {
 func (s *Sources) State(sourceID string) (RefreshState, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	c, ok := s.cache[sourceID]
+	c, ok := s.currentCache(sourceID)
 	if !ok {
 		return RefreshState{}, false
 	}
 	return c.state(), true
+}
+
+// ValidSourceID reports whether id can name a library.
+func ValidSourceID(id string) bool { return idPattern.MatchString(id) }
+
+// Configured returns the library the host has under this ID, disabled and
+// suspended ones included; a removed one is not there. It has no administrator
+// check: it is for the owner to compare a claim with, never to answer a request.
+func (s *Sources) Configured(sourceID string) (Source, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	src, ok := s.sources[sourceID]
+	if !ok || src.Removed {
+		return Source{}, false
+	}
+	return src, true
 }
 
 // Get returns a value copy only after authoritative administrator validation.
@@ -429,6 +458,9 @@ func (s *Sources) apply(src Source) (map[string]Source, error) {
 		return next, nil
 	}
 	src.Default, src.Format = false, ""
+	// A save keeps a library from a file limited; removing it and adding it
+	// again makes it the administrator's own.
+	src.FromFile, src.FileAddons = old.FromFile, old.FileAddons
 	if had {
 		src.Suspended = old.Suspended
 		src.Default, src.Format = old.Default, old.Format
@@ -470,6 +502,7 @@ func (s *Sources) persist(next map[string]Source) error {
 	if e = os.Rename(f.Name(), s.path); e != nil {
 		return ErrUnavailable
 	}
+	s.revision++
 	return nil
 }
 
@@ -556,31 +589,48 @@ func (s *Sources) Refresh(ctx context.Context, sourceID string) (RefreshResult, 
 	if !ok || !src.readByCatalog() {
 		return RefreshResult{}, ErrUnavailable
 	}
-	old := s.cache[sourceID]
+	old, _ := s.currentCache(sourceID)
 	result := RefreshResult{SourceID: sourceID, CheckedAt: time.Now().UTC(), LastSuccess: old.result.LastSuccess}
-	releases, skipped, e := s.fetch(ctx, src)
+	releases, skipped, match, e := s.fetch(ctx, src)
+	if e == nil && match != nil && !s.currentIndexRevision(match.Revision) {
+		e = fmt.Errorf("%w: publisher policy changed", ErrRefresh)
+	}
 	if e != nil {
 		xlog.Warn("library refresh failed", "source", sourceID, "error", e)
 		text := e.Error()
 		if r := []rune(text); len(r) > maxRefreshErrorChars {
 			text = string(r[:maxRefreshErrorChars]) + "..."
 		}
+		s.revision++
 		s.cache[sourceID] = cached{result: result, failed: true, err: text}
-		if errors.Is(e, ErrCredential) {
-			return result, e
-		}
-		return result, ErrRefresh
+		// e carries the cause and still matches ErrRefresh (errors.Is), so the
+		// caller and the log say what failed, not only that a refresh failed.
+		return result, e
 	}
+	return s.publishReleases(result, releases, skipped, match), nil
+}
+
+// publishReleases replaces both the last refresh outcome and the installable
+// rows. The caller holds mu and has validated the index for this source.
+func (s *Sources) publishReleases(result RefreshResult, releases []Release, skipped IndexResult, match *cosignverify.PublisherMatch) RefreshResult {
 	result.Count = len(releases)
 	result.Skipped = len(skipped.Skipped)
 	if result.Skipped > 0 {
 		result.SkippedKinds = skipped.SkippedKinds()
-		xlog.Warn("library index has entries of a kind this host does not read; they were skipped",
-			"source", sourceID, "skipped", result.Skipped, "kinds", result.SkippedKinds)
+		xlog.Warn("library index has entries outside its supported kinds; they were skipped",
+			"source", result.SourceID, "skipped", result.Skipped, "kinds", result.SkippedKinds)
 	}
 	result.LastSuccess = result.CheckedAt
-	s.cache[sourceID] = cached{releases: releases, result: result}
-	return result, nil
+	s.revision++
+	var revision uint64
+	if match != nil {
+		revision = match.Revision
+		for i := range releases {
+			releases[i].indexPublisher = *match
+		}
+	}
+	s.cache[result.SourceID] = cached{releases: releases, result: result, indexRevision: revision}
+	return result
 }
 
 // indexTransport replaces the transport of the index fetch in tests, so a
@@ -629,29 +679,40 @@ func (s *Sources) fetchHTTP(ctx context.Context, src Source) ([]byte, error) {
 	return data, nil
 }
 
-func (s *Sources) fetch(ctx context.Context, src Source) ([]Release, IndexResult, error) {
+func (s *Sources) fetch(ctx context.Context, src Source) ([]Release, IndexResult, *cosignverify.PublisherMatch, error) {
 	// Only the way the bytes arrive differs by transport. Parsing, validation
 	// and stamping below are shared, so every source is held to the same rules.
 	var data []byte
+	var match *cosignverify.PublisherMatch
 	var e error
 	if isOCISource(src) {
-		data, e = s.fetchOCI(ctx, src)
+		data, match, e = s.fetchOCI(ctx, src)
 	} else {
 		data, e = s.fetchHTTP(ctx, src)
 	}
 	if e != nil {
-		return nil, IndexResult{}, e
+		return nil, IndexResult{}, nil, e
 	}
-	indexed, e := ReadIndex(data, ReadableKinds...)
+	rows, idx, err := parseFetchedIndex(src, data, match)
+	return rows, idx, match, err
+}
+
+func parseFetchedIndex(src Source, data []byte, match *cosignverify.PublisherMatch) ([]Release, IndexResult, error) {
+	indexed, e := readVerifiedIndex(data, match)
 	releases := indexed.Releases
-	if e != nil || releases == nil {
+	if e != nil {
+		// The decoder says which field or value it refused; keep that text so
+		// the cause reaches the log and the Sources page, not only a generic line.
+		return nil, IndexResult{}, fmt.Errorf("%w: the answer is not a valid library index: %w", ErrRefresh, e)
+	}
+	if releases == nil {
 		return nil, IndexResult{}, fmt.Errorf("%w: the answer is not a valid library index", ErrRefresh)
 	}
 	seen := map[string]bool{}
 	for i := range releases {
 		r := &releases[i]
 		if !validFetchedRelease(*r, src.AllowLoopbackHTTP) || !validKindFields(*r) || !validEntryUI(r.UI) || !validRequirements(r.Requires) || !validEntryTools(*r) {
-			return nil, IndexResult{}, fmt.Errorf("%w: the index has an entry that is not valid", ErrRefresh)
+			return nil, IndexResult{}, fmt.Errorf("%w: the index has an entry that is not valid: %q", ErrRefresh, r.ID)
 		}
 		r.Selection = ""
 		r.SourceID = src.ID
@@ -663,7 +724,7 @@ func (s *Sources) fetch(ctx context.Context, src Source) ([]Release, IndexResult
 		r.Policy = src.Policy
 		key := releaseKey(*r)
 		if seen[key] {
-			return nil, IndexResult{}, fmt.Errorf("%w: the index lists an entry twice", ErrRefresh)
+			return nil, IndexResult{}, fmt.Errorf("%w: the index lists the entry %q twice", ErrRefresh, r.ID)
 		}
 		seen[key] = true
 	}

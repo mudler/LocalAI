@@ -279,3 +279,115 @@ var _ = Describe("the stamp of a calendar-shaped item", func() {
 		Expect(b.Anchor).To(Equal(time.Date(2026, 11, 26, 10, 30, 0, 0, time.UTC)))
 	})
 })
+
+// receivedDecl is a typed event that only occurs: a message arrives. It has
+// no key and no time, so it can start a trigger but feeds no watch.
+func receivedDecl() contract.EventDeclaration {
+	return contract.EventDeclaration{Type: "notes.message.received", Lifecycle: contract.EventOccurred, FieldsVersion: 1,
+		Label: contract.Localized{Text: "A message arrives"}, Detect: contract.DetectWatch,
+		Fields: []contract.EventField{{Path: "subject", Type: contract.FieldText, Label: contract.Localized{Text: "Subject"}},
+			{Path: "size", Type: contract.FieldNumber, Label: contract.Localized{Text: "Size"}}}}
+}
+
+var _ = Describe("typed events of an add-on", func() {
+	ctx := context.Background()
+
+	It("refuses a payload whose declared field has another type, and runs nothing", func() {
+		r := newTrigRig(saySummary)
+		t := r.schedule(studio.TriggerInput{})
+		t.Kind, t.Schedule, t.TZ, t.Source = triggers.KindEvent, "", "", "notes"
+		Expect(r.sh.trg.PutTrigger(ctx, t)).To(Succeed())
+		err := r.host.Emit(ctx, studio.EmitInput{Owner: alice, Addon: "notes", Decl: receivedDecl(), Payload: []byte(`{"subject":"Hi","size":"big"}`)})
+		Expect(err).To(MatchError(studio.ErrEventNotDeclared))
+		Expect(err.Error()).To(ContainSubstring("field size: want number"))
+		Expect(err.Error()).NotTo(ContainSubstring("big"), "the refusal never repeats the value")
+		runs, err := r.sh.trg.ListRuns(ctx, t.ID, 10)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(runs).To(BeEmpty())
+	})
+
+	It("starts a plain trigger with an event that only occurs, and never feeds a watch with it", func() {
+		r := newWatchRig(nil)
+		t := r.schedule(studio.TriggerInput{})
+		t.Kind, t.Schedule, t.TZ, t.Source = triggers.KindEvent, "", "", "notes"
+		Expect(r.sh.trg.PutTrigger(ctx, t)).To(Succeed())
+		Expect(r.host.Emit(ctx, studio.EmitInput{Owner: alice, Addon: "notes", Decl: receivedDecl(), Payload: []byte(`{"subject":"Hi","size":12}`)})).To(Succeed())
+		run := r.waitEnded(t.ID)
+		Expect(run.Payload).To(ContainSubstring(`"subject":"Hi"`))
+		Expect(r.runsOf(r.watch.ID)).To(BeEmpty(), "a watch keeps reminders for things; a message is none")
+	})
+})
+
+var _ = Describe("the setup of a start that names a path", func() {
+	ctx := context.Background()
+
+	It("takes only the events whose payload has the chosen value there", func() {
+		r := newTrigRig(saySummary)
+		decl := receivedDecl()
+		decl.Detect = contract.DetectEmit
+		decl.Fields = append(decl.Fields, contract.EventField{Path: "box.id", Type: contract.FieldText, Label: contract.Localized{Text: "Box"}})
+		decl.Setup = []contract.EventSetup{{Name: "box", Type: contract.SetupText, Label: contract.Localized{Text: "Box"}, Path: "box.id"}}
+		start := func(box string) triggers.Trigger {
+			t := r.schedule(studio.TriggerInput{})
+			t.Kind, t.Schedule, t.TZ, t.Source, t.EventType = triggers.KindEvent, "", "", "notes", decl.Type
+			t.Setup = map[string]string{"box": box}
+			Expect(r.sh.trg.PutTrigger(ctx, t)).To(Succeed())
+			return t
+		}
+		a, b, any := start("a"), start("b"), start("")
+		Expect(r.host.Emit(ctx, studio.EmitInput{Owner: alice, Addon: "notes", Decl: decl, Payload: []byte(`{"subject":"Hi","size":1,"box":{"id":"a"}}`)})).To(Succeed())
+		Expect(r.waitEnded(a.ID).Payload).To(ContainSubstring(`"subject":"Hi"`))
+		Expect(r.waitEnded(any.ID).Payload).To(ContainSubstring(`"subject":"Hi"`), "an empty choice takes every event")
+		runs, err := r.sh.trg.ListRuns(ctx, b.ID, 10)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(runs).To(BeEmpty())
+	})
+})
+
+var _ = Describe("ThingOf link", func() {
+	link := func(payload string) string {
+		d := notesDecl("updated")
+		d.Link = "list/{item.folder}?item={key}"
+		th, err := studio.ThingOf("notes", d, []byte(payload))
+		Expect(err).NotTo(HaveOccurred())
+		return th.Link
+	}
+	note := func(folder string) string {
+		return `{"item":{"id":"4 2","name":"X"` + folder + `}}`
+	}
+
+	It("fills the paths of the payload into the link", func() {
+		Expect(link(note(`,"folder":"in box"`))).To(Equal("/app/addons/notes/list/in%20box?item=4+2"))
+		Expect(link(note(`,"folder":7`))).To(Equal("/app/addons/notes/list/7?item=4+2"))
+	})
+
+	It("gives no link when a path is missing, not a scalar or a step out", func() {
+		for _, folder := range []string{"", `,"folder":{"a":1}`, `,"folder":[1]`, `,"folder":null`, `,"folder":".."`} {
+			Expect(link(note(folder))).To(BeEmpty(), folder)
+		}
+	})
+})
+
+var _ = Describe("a watch with a type filter and a thing that is removed", func() {
+	It("drops its reminder on any deleted event of the thing, and starts no run", func() {
+		ctx := context.Background()
+		rule := triggers.WatchRule{Offset: -15 * time.Minute, Types: []string{"notes.item.created"}}
+		r := newFlowRig(&flowScript{}, rule)
+		r.emit("created", "1", time.Now().Add(48*time.Hour), "", "")
+		r.modelRun()
+		_, err := r.reminder("1")
+		Expect(err).NotTo(HaveOccurred())
+		before, err := r.sh.trg.ListRuns(ctx, r.watch.ID, 50)
+		Expect(err).NotTo(HaveOccurred())
+
+		r.emit("deleted", "1", time.Time{}, "", "")
+		_, err = r.reminder("1")
+		Expect(err).To(MatchError(triggers.ErrNotFound))
+		// A removal of a thing it holds nothing for is nothing to it.
+		r.emit("deleted", "2", time.Time{}, "", "")
+		after, err := r.sh.trg.ListRuns(ctx, r.watch.ID, 50)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(after).To(HaveLen(len(before)+1), "one row of history, for the removal")
+		Expect(after).To(ContainElement(HaveField("Status", triggers.StatusHandled)))
+	})
+})

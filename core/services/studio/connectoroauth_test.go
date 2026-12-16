@@ -88,6 +88,8 @@ type oauthRig struct {
 
 	dmu  sync.Mutex
 	desc contract.OAuthDescriptor
+	// access, when set, is the per-user add-on check of the instances.
+	access func(context.Context, string, string) error
 }
 
 func newOAuthRig(st connectors.Store) *oauthRig {
@@ -113,6 +115,12 @@ func (r *oauthRig) instance(name string) *studio.Connectors {
 func (r *oauthRig) instanceOn(name string, st connectors.Store) *studio.Connectors {
 	c, err := studio.NewConnectors(r.svc, studio.ConnectorOptions{
 		Store: st, Transport: r.tr, Clock: r.sh.clock.Now, InstanceID: name, TokenClient: r.srv.Client(),
+		Access: func(ctx context.Context, user, addonID string) error {
+			if r.access == nil {
+				return nil
+			}
+			return r.access(ctx, user, addonID)
+		},
 		OAuthDescriptor: func(context.Context, string) (contract.OAuthDescriptor, error) {
 			r.dmu.Lock()
 			defer r.dmu.Unlock()

@@ -4,7 +4,7 @@ NATIVE?=false
 
 GOCMD?=go
 GO_TAGS?=
-JOBS?=$(shell nproc --ignore=1)
+JOBS?=$(shell nproc --ignore=1 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)
 
 # depth-anything.cpp. Pin to a specific commit for a stable build; a squash
 # merge upstream can orphan a branch, so the native version is pinned by SHA.
@@ -26,6 +26,12 @@ endif
 # overridden); the remaining ggml switches pass straight through.
 ifeq ($(BUILD_TYPE),cublas)
 	CMAKE_ARGS+=-DGGML_CUDA=ON -DDA_GGML_CUDA=ON
+  # CUDA_DOCKER_ARCH comes from the image build (cuda-docker-arch in the backend
+  # matrix). Empty keeps ggml's default list. The semicolons are escaped for
+  # the shell that runs cmake.
+  ifneq ($(CUDA_DOCKER_ARCH),)
+	CMAKE_ARGS+=-DCMAKE_CUDA_ARCHITECTURES=$(subst ;,\;,$(CUDA_DOCKER_ARCH))
+  endif
 else ifeq ($(BUILD_TYPE),openblas)
 	CMAKE_ARGS+=-DGGML_BLAS=ON -DGGML_BLAS_VENDOR=OpenBLAS
 else ifeq ($(BUILD_TYPE),clblas)

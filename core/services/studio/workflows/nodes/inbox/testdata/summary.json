@@ -1,0 +1,6 @@
+{
+  "name": "posts a summary with the sender",
+  "config": {"title": "Mail from {sender}", "message": "{summary}"},
+  "in": {"sender": "sam@example.com", "summary": "Invoice 42 is due on Friday."},
+  "out": {}
+}

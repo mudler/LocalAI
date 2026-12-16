@@ -6,8 +6,9 @@ import Icon from '../../Icon'
 import { useEngineSchema } from '../../../hooks/useEngineSettings'
 import { engineSettingsApi } from '../../../utils/api'
 import { useStoredChoice } from '../../../hooks/useStoredChoice'
+import { applyDraftProfile } from '../../../utils/drafting'
 import {
-  CAPABILITY_COMMAND_LINE, MODEL_FILE_KEY, applyParsed, applyPreset, applyProfile, describeChanges, diffPaths,
+  CAPABILITY_COMMAND_LINE, MODEL_FILE_KEY, PATCHES_GROUP, applyParsed, applyPreset, applyProfile, describeChanges, diffPaths,
   groupItems, hasCapability, ownedOptionNames, rawOptionFor, readCombined, splitEntry, undoChanges,
   unflatten, writeCombined, writeEntry, writeItem,
 } from '../../../utils/engineSettings'
@@ -25,7 +26,12 @@ import { CommandPreview, PasteCommand } from './CommandTools'
 // eslint-disable-next-line no-unused-vars
 import QuickSetup from './QuickSetup'
 // eslint-disable-next-line no-unused-vars
+import PatchSwitches from './PatchSwitches'
+// eslint-disable-next-line no-unused-vars
 import DraftingSection from './DraftingSection'
+// eslint-disable-next-line no-unused-vars
+import PrefillBudgetField from './PrefillBudgetField'
+import { PREFILL_BUDGET_ID } from '../../../utils/prefillBudget'
 import './engine-settings.css'
 
 // The command-line flags under each field are for people who know the
@@ -85,6 +91,9 @@ export default function EngineRuntimeSection({ engine, model, values, onChange, 
 
   // The last preset or pasted command, so its changes can be listed and undone.
   const [applied, setApplied] = useState(null)
+  // A drafting mode picked (in the Drafting section or by a drafting profile)
+  // that waits for its draft model file before the file can hold it.
+  const [draftPending, setDraftPending] = useState(null)
 
   // Fields holding text that does not validate. The editor keeps Save off
   // while any does, so a half-typed value is never mistaken for a saved one.
@@ -126,7 +135,14 @@ export default function EngineRuntimeSection({ engine, model, values, onChange, 
         setPresetBusy(null)
       }
     }
-    const { draft } = commit(d => (preset.profile ? applyProfile(schema, d, preset) : applyPreset(schema, d, preset, entry)))
+    const { draft } = commit(d => {
+      if (preset.draftMode) {
+        setDraftPending(applyDraftProfile(schema, d, preset, { facts: preset.facts, pending: draftPending }))
+        return
+      }
+      if (preset.profile) applyProfile(schema, d, preset)
+      else applyPreset(schema, d, preset, entry)
+    })
     const changes = describeChanges(schema, values, draft)
     const ns = preset.profile ? 'profiles' : 'presets'
     setApplied({ kind: 'preset', name: t(`engineSettings.${ns}.${preset.id}.name`, { defaultValue: preset.name }), changes })
@@ -206,12 +222,15 @@ export default function EngineRuntimeSection({ engine, model, values, onChange, 
 
   const commandLine = hasCapability(schema, CAPABILITY_COMMAND_LINE)
   const groupTitle = (id) => t(`engineSettings.groups.${id}`, { defaultValue: humanize(id) })
+  // A line under the title, for the groups that need one.
+  const groupLead = (id) => t(`engineSettings.groupLeads.${id}`, { defaultValue: '' })
 
   // The fields and combined controls of one group.
   const groupGrid = (g) => (
     <div className="rt-group__grid">
-      {g.items.map(item => (
-        <EngineField key={item.id} item={item} values={values} onWrite={write} onValidity={onFieldValidity} readOnly={readOnly} />
+      {g.items.map(item => (item.id === PREFILL_BUDGET_ID
+        ? <PrefillBudgetField key={item.id} item={item} schema={schema} model={model} values={values} onWrite={write} onValidity={onFieldValidity} readOnly={readOnly} />
+        : <EngineField key={item.id} item={item} values={values} onWrite={write} onValidity={onFieldValidity} readOnly={readOnly} />
       ))}
       {g.combined.map(c => {
         const id = testIdOf(c.id)
@@ -260,7 +279,7 @@ export default function EngineRuntimeSection({ engine, model, values, onChange, 
       )}
 
       {schema.profiles.length > 0 && (
-        <QuickSetup schema={schema} model={model} values={values} onPick={runPreset} readOnly={readOnly} />
+        <QuickSetup schema={schema} model={model} values={values} onPick={runPreset} readOnly={readOnly} draftPending={draftPending} />
       )}
 
       {!readOnly && schema.presets.length > 0 && (
@@ -321,6 +340,8 @@ export default function EngineRuntimeSection({ engine, model, values, onChange, 
                 model={model}
                 values={values}
                 more={g.items}
+                pending={draftPending}
+                onPending={setDraftPending}
                 commit={commit}
                 onWrite={write}
                 onValidity={onFieldValidity}
@@ -348,7 +369,22 @@ export default function EngineRuntimeSection({ engine, model, values, onChange, 
               : (
                 <fieldset className="rt-group" key={g.id} data-testid={`rt-group-${g.id}`}>
                   <legend className="rt-group__title">{groupTitle(g.id)}</legend>
-                  {groupGrid(g)}
+                  {groupLead(g.id) && <p className="dk-hint rt-group__lead">{groupLead(g.id)}</p>}
+                  {g.id === PATCHES_GROUP
+                    ? (
+                      <PatchSwitches
+                        t={t}
+                        schema={schema}
+                        items={g.items}
+                        model={model}
+                        values={values}
+                        onPick={runPreset}
+                        onWrite={write}
+                        onValidity={onFieldValidity}
+                        readOnly={readOnly}
+                      />
+                    )
+                    : groupGrid(g)}
                 </fieldset>
               )))}
 

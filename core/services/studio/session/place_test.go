@@ -50,6 +50,26 @@ func insideOneMount(abs string) bool {
 }
 
 var _ = Describe("Place", func() {
+	It("drops one pair of quotes around the whole path", func() {
+		p := unscopedPlace()
+		want, err := p.Resolve("/workspace/home/pages/a.txt")
+		Expect(err).NotTo(HaveOccurred())
+		for _, s := range []string{`"/workspace/home/pages/a.txt"`, `'/workspace/home/pages/a.txt'`, "`pages/a.txt`", ` "pages/a.txt" `} {
+			t, err := p.Resolve(s)
+			Expect(err).NotTo(HaveOccurred(), s)
+			Expect(t.Abs).To(Equal(want.Abs), s)
+		}
+	})
+
+	It("keeps a quote that does not wrap the whole path", func() {
+		p := unscopedPlace()
+		for _, s := range []string{`"pages/a.txt`, `pages/"a".txt`, `"a'`} {
+			t, err := p.Resolve(s)
+			Expect(err).NotTo(HaveOccurred(), s)
+			Expect(t.Abs).To(ContainSubstring(`"`), s)
+		}
+	})
+
 	It("maps every home spelling to the primary mount", func() {
 		p := scopedPlace()
 		for _, s := range []string{"/a.txt", "a.txt", "home/a.txt", "/workspace/home/a.txt", "workspace/home/a.txt", " /a.txt "} {

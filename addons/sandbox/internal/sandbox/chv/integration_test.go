@@ -3,18 +3,23 @@
 package chv
 
 import (
+	"archive/tar"
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
 	"time"
 
+	v1 "github.com/google/go-containerregistry/pkg/v1"
 	"github.com/google/go-containerregistry/pkg/v1/mutate"
+	"github.com/google/go-containerregistry/pkg/v1/tarball"
 	"github.com/mudler/LocalAI/addons/sandbox/internal/sandbox"
 	"github.com/mudler/LocalAI/addons/sandbox/internal/sandbox/guestagent"
+	"github.com/mudler/LocalAI/addons/sandbox/internal/sandbox/ociimage"
 	"github.com/mudler/LocalAI/core/services/studio/sandbox/sbtest"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
 	. "github.com/onsi/ginkgo/v2"
@@ -110,6 +115,15 @@ stat -c '%n %t:%T %F' null
 python3 -c "import os; print(os.getxattr('xattr', 'user.demo').decode())"`)
 		want := "suid 4755 0:0 regular file\nfifo 600 1000:1000 fifo\nsuid\nhard-link\nnull 1:3 character special file\nhello\n"
 		Expect(got).To(Equal(want), "guest sees")
+	})
+
+	// The overlay puts the release's agent and kernel over a custom image, so
+	// this boots the injected agent.
+	It("boots a custom image under the release's agent and kernel", func() {
+		b := testBackend()
+		sb, _ := fixture(b, ociimage.OverlayRef(b.opts.DefaultImage, customImage(b.opts.DefaultImage)))
+		Expect(sh(sb, "cat /opt/custom-marker")).To(Equal("custom\n"))
+		Expect(sh(sb, "readlink /sbin")).To(Equal("usr/sbin\n"), "the merged-/usr link of the image")
 	})
 
 	It("lets two sandboxes share one image", func() {
@@ -423,6 +437,33 @@ python3 -c "import os; print(os.getxattr('xattr', 'user.demo').decode())"`)
 		sh(sb, "echo more >> proj/late.txt") // a write hangs if the guest is still frozen
 	})
 })
+
+// customImage is the guest image plus one layer with a marker file, as an
+// administrator's image built FROM it, in a new OCI layout.
+func customImage(base string) string {
+	GinkgoHelper()
+	_, load, err := resolve(context.Background(), base)
+	Expect(err).To(Succeed())
+	img, err := load()
+	Expect(err).To(Succeed())
+	img, err = mutate.AppendLayers(img, tarImageLayer("opt/custom-marker", "custom\n"))
+	Expect(err).To(Succeed())
+	return writeLayout(img)
+}
+
+// tarImageLayer is a layer with one regular file.
+func tarImageLayer(name, body string) v1.Layer {
+	GinkgoHelper()
+	var buf bytes.Buffer
+	tw := tar.NewWriter(&buf)
+	Expect(tw.WriteHeader(&tar.Header{Name: name, Typeflag: tar.TypeReg, Mode: 0o644, Size: int64(len(body))})).To(Succeed())
+	_, err := io.WriteString(tw, body)
+	Expect(err).To(Succeed())
+	Expect(tw.Close()).To(Succeed())
+	l, err := tarball.LayerFromOpener(func() (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(buf.Bytes())), nil })
+	Expect(err).To(Succeed())
+	return l
+}
 
 // failingMaterialize is a store whose Materialize fails.
 type failingMaterialize struct{ workspace.Store }

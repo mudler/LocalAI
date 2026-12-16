@@ -35,7 +35,7 @@ func (a *Application) applyFailoverWarmTargets(warm []string) {
 	}
 	go func() {
 		for _, name := range warm {
-			if _, err := preloadModelByName(a.ApplicationConfig().Context, a.ModelConfigLoader(), a.ModelLoader(), a.ApplicationConfig(), name); err != nil {
+			if _, err := preloadModelByName(a.ApplicationConfig().Context, a.ModelConfigLoader(), a.ModelLoader(), a.ApplicationConfig(), a.FailoverManager(), name); err != nil {
 				xlog.Warn("failover: could not preload warm target", "model", name, "error", err)
 			}
 		}

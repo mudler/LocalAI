@@ -71,6 +71,10 @@ type sbx struct {
 	epoch int64 // the ownership epoch of this handle (state.Epoch)
 	gone  bool
 
+	// cloneErr is why the last lower tree was copied although it should have
+	// been a clone.
+	cloneErr error
+
 	// frozenAt is when the last freeze of this sandbox was requested.
 	frozenAt time.Time
 	// released is set when Suspend handed the folder over. Another handle

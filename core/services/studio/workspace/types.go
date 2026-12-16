@@ -350,6 +350,25 @@ type Mount struct {
 	NodeID int64
 	Role   string // the role the caller asked for, or ""
 	Label  string // the label the caller asked for, or ""
+	// Shown names the children of a gated folder (ChildGate) in the mount that
+	// the actor saw when the view was made, sorted and joined with "/". It
+	// grants nothing: it changes when the gate's answer changes, so a holder
+	// of the view, such as a sandbox, knows to read the files again.
+	Shown string
+}
+
+// ChildGate hides children of one folder from the actors it refuses. A store
+// asks Allow with the actor's principal and the stored name of the child for
+// every read of the child or of anything below it, and for the lists, views
+// and materialized trees that would show it; it never remembers an answer.
+// A refused child, and every child while Allow fails, is the same as a child
+// that does not exist. The store's administrator is never asked. The gate
+// only hides: it never gives more than the grants and the fence allow.
+type ChildGate struct {
+	// Folder is the workspace path of the folder whose children are gated.
+	Folder string
+	// Allow says whether principal may see the child named child.
+	Allow func(ctx context.Context, principal, child string) (bool, error)
 }
 
 // View is the set of folders that one session sees.
@@ -363,6 +382,10 @@ type View struct {
 	// Notes are plain sentences for the prompt: what the product left out of
 	// this view for this turn. They grant nothing.
 	Notes []string
+	// History names the history that the revisions of the view count in: the
+	// identity of the store and the last purge that may have touched the view. It is opaque, and the store
+	// that made the view fills it in. See ViewKey.
+	History string
 }
 
 // HistoryQuery selects change sets for History.
@@ -609,4 +632,12 @@ type Purger interface {
 	// keep must be at least 1. The actor needs write access to the file. A path
 	// that is missing or is a folder is a no-op.
 	PruneVersions(ctx context.Context, a Actor, p string, keep int) (int, error)
+}
+
+// TrashReader reads outstanding deletion revisions under home. Entries contain
+// only remaining visible delete paths. before is exclusive, or zero for newest.
+// A store rebuilding its index returns ErrTrashIndexNotReady, not a zero count.
+type TrashReader interface {
+	TrashCount(ctx context.Context, a Actor, home string) (int64, error)
+	TrashEntries(ctx context.Context, a Actor, home string, before int64, limit int) ([]ChangeSet, error)
 }

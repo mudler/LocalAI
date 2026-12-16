@@ -115,7 +115,7 @@ var _ = Describe("The network capability", func() {
 		}
 		It("declares its network and keeps the control it asked for", func() {
 			m := load()
-			Expect(m.Capabilities.Network).To(Equal(&NetworkCapability{Kind: NetworkKindEgressCheck, Title: "Sandbox"}))
+			Expect(m.Capabilities.Network).To(Equal(&NetworkCapability{Kind: NetworkKindEgressCheck, Title: "Sandbox", ExactDestinations: true}))
 			Expect(EntitledControls(m, []string{"egress."})).To(ContainElement(ControlNetworkPolicy))
 		})
 		It("loses the control when it declares no network", func() {

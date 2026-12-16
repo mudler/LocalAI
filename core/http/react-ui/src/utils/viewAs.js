@@ -98,15 +98,15 @@ export function decideRequest(state, method, path, search = '') {
   return { follow: !own, blocked }
 }
 
-// The server's answer when ?user_id= names nobody (projectOwner in
-// core/http/endpoints/studio/projects.go). A 404 on a following route is also
-// the answer for a project that does not exist, so a 404 ends the mode only
-// when it says this.
-export const USER_NOT_FOUND = 'user not found'
+// The error type of the server's answer when ?user_id= names nobody
+// (projectOwner in core/http/endpoints/studio/projects.go). A 404 on a
+// following route is also the answer for a project that does not exist, which
+// has another type, so a 404 ends the mode only when it has this one.
+export const USER_NOT_FOUND = 'user_not_found'
 
 // Whether an answer to a following route ends the mode: the viewed user can no
 // longer be acted for. 403 is the answer for a caller who is no longer an
-// administrator; 404 with the text above is the answer for a deleted user.
-export function endsTheMode(status, message = '') {
-  return status === 403 || (status === 404 && message === USER_NOT_FOUND)
+// administrator; 404 with the type above is the answer for a deleted user.
+export function endsTheMode(status, type = '') {
+  return status === 403 || (status === 404 && type === USER_NOT_FOUND)
 }

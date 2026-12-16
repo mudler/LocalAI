@@ -18,11 +18,16 @@ const deps = {
   'react-i18next': { useTranslation: ns => ({ t: i18n.getFixedT('en', ns), i18n }) },
   '../../utils/chatLive': live, '../../utils/toolLabels': labels, '../Icon': { default: () => null },
 }
-const compiled = ts.transpileModule(read('../../src/components/chat/ActivityFold.jsx'), {
-  compilerOptions: { jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS }, fileName: 'ActivityFold.jsx',
-}).outputText
-const exports = {}
-new Function('require', 'exports', compiled)(name => deps[name] || {}, exports)
+function load(path, extra = {}) {
+  const compiled = ts.transpileModule(read(path), {
+    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS }, fileName: path.split('/').pop(),
+  }).outputText
+  const exports = {}
+  new Function('require', 'exports', compiled)(name => extra[name] || deps[name] || {}, exports)
+  return exports
+}
+const PrepProgress = load('../../src/components/chat/PrepProgress.jsx', { '../../utils/modelLedger': { cssVars: vars => vars } })
+const exports = load('../../src/components/chat/ActivityFold.jsx', { './PrepProgress': PrepProgress })
 const render = state => renderToStaticMarkup(React.createElement(exports.StreamingFlow, { live: state }))
 
 test('a grouped search invocation shows progress only inside its row, then resumes normal execution', () => {
@@ -32,13 +37,14 @@ test('a grouped search invocation shows progress only inside its row, then resum
   update({ message: 'Indexing documents', percent: 40 })
   const rows = render(state).split('data-testid="chat-step"').slice(1)
   assert.equal(rows.length, 3)
-  assert.doesNotMatch(rows[0] + rows[2], /<progress/)
-  assert.match(rows[1], /<progress[^>]*value="40"[^>]*aria-label="Indexing documents, 40%"/)
+  assert.doesNotMatch(rows[0] + rows[2], /role="progressbar"/)
+  assert.match(rows[1], /role="progressbar" aria-label="Indexing documents"[^>]*aria-valuenow="40"/)
   update({ message: 'Indexing documents' })
-  assert.match(render(state), /<progress max="100" aria-label="Indexing documents"/)
+  assert.match(render(state), /aria-label="Indexing documents"[^>]*data-indeterminate=""/)
+  assert.doesNotMatch(render(state), /aria-valuenow/)
   update(null)
-  assert.doesNotMatch(render(state), /<progress/)
+  assert.doesNotMatch(render(state), /role="progressbar"/)
   state = live.toolEnd(state, { name: 'search', call_id: 'two', ok: false })
   update({ message: 'Indexing documents', percent: 99 })
-  assert.doesNotMatch(render(state), /<progress/)
+  assert.doesNotMatch(render(state), /role="progressbar"/)
 })

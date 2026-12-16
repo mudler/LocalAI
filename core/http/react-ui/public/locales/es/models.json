@@ -1,6 +1,6 @@
 {
   "lifecycle": {
-    "update": {"update": "Actualización disponible", "edited": "Actualización disponible, necesita tus elecciones", "updating": "Actualizando", "failed": "La actualización falló", "held": "Retenido en esta versión"},
+    "update": {"update": "Actualización disponible", "edited": "Actualización disponible, necesita tus elecciones", "updating": "Actualizando", "failed": "La actualización falló", "held": "Retenido en esta versión", "adopt": "Sin galería registrada, adóptalo"},
     "supporting": "Encuentra un modelo que quepa en esta máquina, instálalo y cuida los que ya tienes.",
     "title": "Models",
     "navLabel": "Model lifecycle",
@@ -26,7 +26,8 @@
     "toasts": {
       "loaded": "Loaded {{model}}", "stopped": "Stopped {{model}}", "enabled": "Enabled {{model}}",
       "disabled": "Disabled {{model}}", "pinned": "Pinned {{model}}", "unpinned": "Unpinned {{model}}",
-      "deleted": "Deleted {{model}}", "reloaded": "Configuraciones de modelos recargadas"
+      "deleted": "Deleted {{model}}", "reloaded": "Configuraciones de modelos recargadas",
+      "deleteQueued": "La eliminación de {{model}} está en cola. Empieza cuando terminen las operaciones de modelos en curso y, hasta entonces, los archivos siguen en el disco. Actividad muestra su progreso."
     },
     "confirm": {
       "stopTitle": "Stop Model", "stopMessage": "Stop model {{model}}?",
@@ -297,6 +298,26 @@
     }
   },
   "placement": {
+    "autofitUnloaded": "Cargue el modelo para ver dónde lo ubica llama.cpp.",
+    "autofit": {
+      "some": "Ubicación elegida por llama.cpp: {{gpu}} de {{total}} capas en la GPU.",
+      "all": "Ubicación elegida por llama.cpp: las {{total}} capas en la GPU.",
+      "someMoe": "Ubicación elegida por llama.cpp: {{gpu}} de {{total}} capas en la GPU, expertos de {{moe}} capas en la memoria del sistema.",
+      "allMoe": "Ubicación elegida por llama.cpp: las {{total}} capas en la GPU, expertos de {{moe}} capas en la memoria del sistema.",
+      "cpu": "Ubicación elegida por llama.cpp: las {{total}} capas en la CPU.",
+      "failed": "Auto no pudo ubicar el modelo, así que la carga usó los valores del archivo del modelo: {{reason}}",
+      "failedNoReason": "Auto no pudo ubicar el modelo, así que la carga usó los valores del archivo del modelo.",
+      "error": "Auto no pudo medir el modelo: {{reason}}",
+      "errorNoReason": "Auto no pudo medir el modelo."
+    },
+    "streaming": {
+      "title": "El streaming desde disco está activado.",
+      "noFit": "El modelo necesita {{need}} de memoria del sistema y hay {{avail}} disponibles, así que los expertos se leen del SSD.",
+      "on": "El streaming está en Activado, así que los expertos se leen del SSD aunque el modelo quepa en la memoria.",
+      "plain": "Los expertos se leen del SSD.",
+      "cache": "La caché de expertos en la GPU es de {{size}}.",
+      "slow": "Espera respuestas más lentas."
+    },
     "moe": {
       "title": "Experts (MoE)",
       "keepOn": "Keep experts on",
@@ -311,10 +332,13 @@
       "sliderShort": "{{count}} of {{total}}",
       "noSlider": "The layer count of this model is not reported, so there is no slider. Enter a number of layers.",
       "cache": "Expert cache",
+      "cacheDefault": "Default (Auto)",
+      "cacheDefaultSize": "Default ({{size}})",
       "cacheOff": "Off",
       "cacheMib": "Expert cache in MiB",
       "cachePlaceholder": "MiB",
-      "cacheHint": "A cache on the GPU for experts held in system memory. It takes GPU memory. A cache that is too small thrashes. Experimental.",
+      "cacheHint": "Experts that stay in system memory are cached on the GPU. Default sizes the cache for you when the model loads. A fixed size takes GPU memory, and a cache that is too small slows replies.",
+      "cacheOffNote": "With Auto placement, llama.cpp can still reserve a cache when it reads experts from the SSD. Set Disk streaming to Off to prevent that.",
       "elsewhere": "Expert placement is set by other entries in the options list ({{entries}}). Change them in the full editor. This section leaves them as they are.",
       "estimateNote": "The estimate does not include expert placement."
     }
@@ -411,5 +435,116 @@
     "toastDone_other": "{{name}} conectado. Se añadieron {{count}} modelos.",
     "toastSkipped": "{{count}} modelo no se añadió.",
     "toastSkipped_other": "{{count}} modelos no se añadieron."
+  },
+  "host": {
+    "chipAria": "Tu equipo: {{summary}}. Mostrar memoria, GPU y disco.",
+    "gpu": "GPU",
+    "memory": "Memoria",
+    "disk": "Disco",
+    "noGpu": "No se encontró ninguna",
+    "ramValue": "{{free}} libres de {{total}}",
+    "diskValue": "{{free}} libres de {{total}}",
+    "memoryShort": "{{memory}} de memoria",
+    "cluster": "{{memory}} en {{node}}, el mayor de {{nodes}} nodos",
+    "node": "{{memory}} en {{node}}",
+    "diskText": "{{free}} libres de {{total}} en el disco de modelos. {{low}}"
+  },
+  "add": {
+    "menuLabel": "Formas de añadir un modelo",
+    "writeLabel": "Escribir una configuración",
+    "writeDescription": "Define a mano el backend, los archivos y las opciones.",
+    "importLabel": "Importar un modelo",
+    "importDescription": "Desde una referencia de Hugging Face, una URL o una ruta en este equipo.",
+    "remoteDescription": "Usa modelos que se ejecutan en otro servidor o servicio."
+  },
+  "toolbar": {
+    "contextButton": "Contexto {{size}}",
+    "contextTitle": "Longitud de contexto",
+    "contextHelp": "Los tamaños y el ajuste de esta página se estiman con esta longitud de contexto.",
+    "filtersAria": "Filtros, {{count}} activos",
+    "clearAll": "Quitar todos",
+    "done": "Listo",
+    "useCases": "Casos de uso",
+    "backend": "Backend",
+    "activeLabel": "Filtros activos",
+    "remove": "Quitar filtro: {{name}}",
+    "clear": "Quitar",
+    "backendChip": "Backend: {{name}}",
+    "everyBuild": "Todas las compilaciones",
+    "p2pSource": "Fuente entre pares",
+    "basisGpu": "Ajuste para {{memory}} de memoria GPU",
+    "basisRam": "Ajuste para {{memory}} de memoria",
+    "basisCluster": "Ajuste para {{memory}} en {{node}}",
+    "keysTitle": "Atajos de teclado",
+    "keysButtonTitle": "Atajos de teclado (?)",
+    "keysOpen": "abrir la página del modelo",
+    "keysHelp": "mostrar esta lista",
+    "densityTitle": "Filas compactas (D)",
+    "reloadTitle": "Volver a leer las configuraciones de modelos del disco"
+  },
+  "cleanup": {
+    "toasts": {
+      "queued_one": "La eliminación de {{models}} está en cola. Empieza cuando terminen las operaciones de modelos en curso y, hasta entonces, los archivos siguen en el disco. Actividad muestra su progreso.",
+      "queued_other": "La eliminación de {{count}} modelos está en cola: {{models}}. Empieza cuando terminen las operaciones de modelos en curso y, hasta entonces, los archivos siguen en el disco. Actividad muestra su progreso."
+    }
+  },
+  "reclaim": {
+    "filter": "En riesgo",
+    "lastUsed": "Último uso",
+    "lastUsedHint": "Un modelo que nunca ha atendido una solicitud cuenta desde su instalación.",
+    "usedAgo": "Usado {{when}}",
+    "status": "Recuperación de espacio",
+    "openSettings": "Abrir ajustes de almacenamiento",
+    "short": "Los modelos superan un límite de almacenamiento que no se puede cumplir, porque el resto está protegido. Solo se eliminan los modelos sin usar durante demasiado tiempo.",
+    "noneDue": "Ningún modelo está pendiente de eliminación. El orden de eliminación de la lista completa indica cuál sale primero cuando haga falta espacio.",
+    "mark": {
+      "due": "Pendiente · n.º {{position}}",
+      "order": "Eliminación n.º {{position}}",
+      "protected": "Protegido"
+    },
+    "detail": {
+      "due": "Se elimina en la próxima comprobación, número {{position}} del orden ({{reason}}). Fija el modelo para conservarlo.",
+      "order": "Número {{position}} en el orden de eliminación cuando haga falta espacio. Fija el modelo para conservarlo.",
+      "pinned": "Protegido: fijado.",
+      "loaded": "Protegido: cargado.",
+      "busy": "Protegido: en uso.",
+      "noLimit": "No se elimina: no hay ningún límite.",
+      "noSpace": "No se elimina: borrarlo no libera espacio."
+    },
+    "reason": {
+      "ttl": "sin usar demasiado tiempo",
+      "size_cap": "por encima del límite de tamaño",
+      "free_space": "queda poco espacio en disco"
+    },
+    "category": {
+      "models": "modelos",
+      "outputs": "archivos generados",
+      "staging": "archivos en tránsito"
+    },
+    "headsUp": {
+      "title_one": "Al instalarlo se elimina {{count}} modelo",
+      "title_other": "Al instalarlo se eliminan {{count}} modelos",
+      "body": "Para respetar el límite de almacenamiento, LocalAI elimina primero los modelos usados hace más tiempo. Se liberan {{size}}.",
+      "more_one": "{{count}} más",
+      "more_other": "{{count}} más",
+      "confirm": "Instalar y eliminar"
+    },
+    "limit": {
+      "failed": "La instalación se detuvo por un límite de almacenamiento",
+      "cannot": "Esta instalación no puede completarse",
+      "category": "Categoría: {{category}}.",
+      "needed": "Espacio necesario: {{needed}}.",
+      "hint": "LocalAI no borra nada en este caso. Cambia los límites, o desfija o elimina modelos.",
+      "tryAnyway": "Intentar de todos modos",
+      "hintTooLarge": "LocalAI no borra nada en este caso. Sube el límite o elige un modelo más pequeño."
+    },
+    "why": {
+      "tooLarge": "La descarga por sí sola supera el límite de tamaño de {{limit}}.",
+      "diskTotal": "La descarga es más grande que todo el disco ({{limit}}).",
+      "kept": "Lo que no se puede eliminar (modelos fijados, cargados u ocupados, y archivos que permanecen en el disco) ya ocupa {{kept}} del límite de {{limit}}.",
+      "over": "Incluso eliminando todo lo posible, el límite de tamaño de {{limit}} se superaría en {{shortfall}}.",
+      "minFree": "Deben quedar libres {{limit}} en el disco. Incluso eliminando todos los modelos que se pueden eliminar, seguirían faltando {{shortfall}}.",
+      "noSpace": "El disco no tiene suficiente espacio libre, ni siquiera tras recuperar espacio."
+    }
   }
 }

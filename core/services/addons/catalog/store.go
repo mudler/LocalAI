@@ -3,6 +3,8 @@ package catalog
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -43,6 +45,10 @@ func OpenStore(path string) (*Sources, error) {
 func (s *Sources) Entries() []Source {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.entriesLocked()
+}
+
+func (s *Sources) entriesLocked() []Source {
 	out := make([]Source, 0, len(s.sources))
 	for _, v := range s.sources {
 		if v.Kind == "" {
@@ -59,11 +65,38 @@ func (s *Sources) Entries() []Source {
 	return out
 }
 
+// PolicyStamp covers the source records and the operator's official switch.
+func (s *Sources) PolicyStamp() [32]byte {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.policyStampLocked()
+}
+func (s *Sources) policyStampLocked() [32]byte {
+	raw, _ := json.Marshal(s.entriesLocked())
+	if s.officialOff {
+		raw = append(raw, 1)
+	}
+	return sha256.Sum256(raw)
+}
+
+// HoldPolicy compares while taking the source writer lock. Release it once the
+// installation has a durable prepared record (or has failed before then).
+// Do not call back into Sources while holding the lock.
+func (s *Sources) HoldPolicy(want [32]byte) (release func(), ok bool) {
+	s.mu.Lock()
+	if s.policyStampLocked() != want {
+		s.mu.Unlock()
+		return nil, false
+	}
+	return s.mu.Unlock, true
+}
+
 // AddUser adds a source the user owns. The id must be free, tombstones
 // included: a removed default is brought back with Enable, not by adding it
 // again.
 func (s *Sources) AddUser(src Source) error {
 	src.Default, src.Removed = false, false
+	src.FromFile, src.FileAddons = false, nil
 	if src.Kind == "" {
 		src.Kind = KindAddon
 	}
@@ -171,6 +204,9 @@ func (s *Sources) SetEnabled(id string, enabled bool) error {
 func (s *Sources) SetOfficial(on bool) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.officialOff != !on {
+		s.revision++
+	}
 	s.officialOff = !on
 	changed := false
 	next := make(map[string]Source, len(s.sources))
@@ -232,4 +268,36 @@ func (s *Sources) Conflicts() map[string]string {
 		}
 	}
 	return out
+}
+
+// PublicationRevision is an in-process read token, not a durable authorization.
+func (s *Sources) PublicationRevision() uint64 { s.mu.Lock(); defer s.mu.Unlock(); return s.revision }
+
+// HoldPublication fences source edits and resolver refreshes once the caller
+// has checked their contents. Never call back into Sources while held.
+func (s *Sources) HoldPublication(revision uint64) (func(), bool) {
+	s.mu.Lock()
+	if revision != s.revision {
+		s.mu.Unlock()
+		return nil, false
+	}
+	return s.mu.Unlock, true
+}
+
+// PreparePublication checks the revision and caller before applying any fixed
+// declarations. authorize runs under the store lock and must not re-enter it.
+// On success the caller keeps the lock through its durable journal write.
+func (s *Sources) PreparePublication(revision uint64, raw json.RawMessage, authorize func() error) (release func(), current bool, err error) {
+	release, current = s.HoldPublication(revision)
+	if !current {
+		return nil, false, nil
+	}
+	if err = authorize(); err == nil && raw != nil {
+		err = s.fixedSourcesLocked(raw, true)
+	}
+	if err != nil {
+		release()
+		return nil, true, err
+	}
+	return release, true, nil
 }

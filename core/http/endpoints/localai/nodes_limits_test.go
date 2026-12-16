@@ -79,6 +79,26 @@ var _ = Describe("Node limits HTTP handlers", func() {
 		Expect(out["model_swap"]).To(BeTrue())
 	})
 
+	It("sets eviction for memory as allow, never or inherit", func(ctx SpecContext) {
+		id := seed(ctx)
+
+		rec, out := call(SetNodeLimitsEndpoint(registry), http.MethodPut, id, `{"distributed_memory_eviction": "allow"}`)
+		Expect(rec.Code).To(Equal(http.StatusOK), rec.Body.String())
+		Expect(out["distributed_memory_eviction"]).To(BeTrue())
+		Expect(out["sources"]).To(HaveKeyWithValue("distributed_memory_eviction", "override"))
+
+		_, out = call(SetNodeLimitsEndpoint(registry), http.MethodPut, id, `{"distributed_memory_eviction": "never"}`)
+		Expect(out["distributed_memory_eviction"]).To(BeFalse())
+		Expect(out["sources"]).To(HaveKeyWithValue("distributed_memory_eviction", "override"))
+
+		_, out = call(SetNodeLimitsEndpoint(registry), http.MethodPut, id, `{"distributed_memory_eviction": "inherit"}`)
+		Expect(out["distributed_memory_eviction"]).To(BeFalse())
+		Expect(out["sources"]).To(HaveKeyWithValue("distributed_memory_eviction", "cluster"))
+
+		rec, _ = call(SetNodeLimitsEndpoint(registry), http.MethodPut, id, `{"distributed_memory_eviction": "sometimes"}`)
+		Expect(rec.Code).To(Equal(http.StatusBadRequest))
+	})
+
 	It("refuses a bad value and an unknown node", func(ctx SpecContext) {
 		id := seed(ctx)
 

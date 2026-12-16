@@ -312,6 +312,7 @@ func (h *Loops) begin(ctx context.Context, user, conv string, in LoopInput, by *
 	case by != nil:
 		l.Report = by.report
 		l.Grant = h.svc.armedGrant(ctx, rec)
+		l.To = h.svc.turnTo(p, conv)
 		l.State, l.Next, l.Scheduled, l.Wait = loops.StateActive, now.Add(by.wait), true, loops.Cut(by.reason)
 		if by.watch != nil {
 			l.Interval, l.Next, l.Watch = by.wait, now, by.watch
@@ -345,7 +346,7 @@ func loopSkill(prompt string) (name, words string, ok bool) {
 // with the skill's text for the model and the skill named in the transcript.
 // Any other slash command is refused.
 func (h *Loops) message(ctx context.Context, rec session.ChatRecord, l loops.Loop) (session.Message, error) {
-	msg := session.Message{Text: l.Prompt}
+	msg := session.Message{Text: l.Prompt, To: l.To}
 	if l.ID != "" {
 		msg.Loop = &session.LoopMark{ID: l.ID, Run: l.Runs, SelfPaced: l.SelfPaced()}
 	}

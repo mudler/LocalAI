@@ -192,11 +192,26 @@ npm run lint:colours:report   # counts per file
 npm run lint:colours:write    # refresh colour-baseline.txt after you fixed some
 ```
 
+The app has several palettes (`src/theme/theme-*.json`), so a rule must read
+well in all of them: never assume the colours of LocalAI, and do not pick a
+colour by `data-theme` alone. `tests/unit/palettes.test.mjs` checks the
+contrast of every palette.
+
 Use `var(--dk-accent)` and the other roles, or `color-mix(in srgb, var(--dk-text) 20%, transparent)`
 for a tint. The palette files, the vendored kit and the third-party vendor
 colours in `src/utils/format.js` are exempt. The gates scan `packages/ui-kit` as well
 as `src`. Do not add a line to
 `colour-baseline.txt` to make a check pass.
 
-Before you finish UI work, run `npm run lint:ui-kit` and attach screenshots at
+A third gate keeps page widths in one system. A page is `.page` (the kit's
+`Page` or `AdminPage`) with at most one of four widths: narrow, medium, the
+default or wide. Read "Page widths" in `src/components/ui/README.md` to pick
+one, and never set a page width or padding in a page style sheet:
+
+```sh
+cd core/http/react-ui
+npm run lint:page-widths      # fails on a routed page with no frame, a bad width or an own --page-max
+```
+
+Before you finish UI work, run `npm run lint:ui-kit` and `npm run lint:page-widths` and attach screenshots at
 1280 px and 390 px wide, in light and dark.

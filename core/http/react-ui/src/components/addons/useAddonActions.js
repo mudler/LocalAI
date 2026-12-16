@@ -73,8 +73,9 @@ export function useAddonActions(api, { onSettled, adapter } = {}) {
   }, [setUnknown])
 
   // Turns a lifecycle outcome into the final result and updates the book.
-  const conclude = useCallback(async (addonId, key, operationId, outcome, verify, signal) => {
+  const conclude = useCallback(async (addonId, key, operationId, out, verify, signal) => {
     if (!current()) return null
+    const { outcome, error } = out
     let verified
     if (outcome === 'completed' && verify) {
       try { verified = Boolean(await verify(signal)) } catch (e) {
@@ -91,7 +92,7 @@ export function useAddonActions(api, { onSettled, adapter } = {}) {
       book.current.resolve(addonId, key)
       setUnknownFor(addonId, null)
     }
-    return { outcome: final, operationId }
+    return { outcome: final, operationId, error }
   }, [setUnknownFor, current])
 
   const run = useCallback(async (key, { addonId, submit, verify }) => {
@@ -110,7 +111,7 @@ export function useAddonActions(api, { onSettled, adapter } = {}) {
     try {
       const out = await runLifecycle(guardedApi, { operationId, addonId, signal, submit: () => submit(operationId, signal) })
       if (!current()) return null
-      result = await conclude(addonId, key, operationId, out.outcome, verify, signal)
+      result = await conclude(addonId, key, operationId, out, verify, signal)
     } catch (e) {
       if (!current() || (e && e.name === 'AbortError')) return null
       const kind = e && e.kind ? e.kind : 'unavailable'
@@ -138,7 +139,7 @@ export function useAddonActions(api, { onSettled, adapter } = {}) {
     try {
       const out = await settleOperation(guardedApi, { operationId, addonId, signal, waits: [] })
       if (!current()) return null
-      result = await conclude(addonId, key, operationId, out.outcome, held.meta && held.meta.verify, signal)
+      result = await conclude(addonId, key, operationId, out, held.meta && held.meta.verify, signal)
     } catch (e) {
       if (!current() || (e && e.name === 'AbortError')) return null
       // A lost read leaves the outcome as unknown.

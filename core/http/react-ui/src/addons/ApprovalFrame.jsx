@@ -5,6 +5,7 @@ import { addonsApi } from '../utils/addonsClient'
 import { RegistryContext } from './registryContext'
 import { localizedText } from '../components/addons/addonState'
 import { approvalState, cancelCall, confirmCall, rendererProps } from './approval'
+import { announceProposalSettled } from '../utils/proposalSettled'
 import { rendererFor, resultText } from './slots'
 import SlotBoundary from './SlotBoundary'
 
@@ -51,7 +52,10 @@ export default function ApprovalFrame({ addonId, proposalId, onClose }) {
     setBusy(true)
     try {
       const next = await addonsApi.call(call.path, { method: call.method, headers: call.headers, body: call.body })
-      if (next && next.id === proposalId) setProposal(next)
+      if (next && next.id === proposalId) {
+        setProposal(next)
+        announceProposalSettled(next)
+      }
       setPhase('ready')
     } catch {
       setPhase('rejected')
@@ -68,34 +72,34 @@ export default function ApprovalFrame({ addonId, proposalId, onClose }) {
     ? state.state : 'unknown'
 
   return (
-    <div className="ad-approval" data-testid="approval-frame" data-state={state.state || phase}>
-      <p className="ad-approval__from">{t('approval.from', { addon: title })}</p>
+    <div className="ao-approval" data-testid="approval-frame" data-state={state.state || phase}>
+      <p className="ao-approval__from">{t('approval.from', { addon: title })}</p>
       {proposal && proposal.connectionName && (
         // Which connection the change will be made with, taken from the stored
         // proposal and shown before the person confirms.
-        <p className="ad-approval__connection" data-testid="approval-connection">{t('approval.connection', { name: proposal.connectionName })}</p>
+        <p className="ao-approval__connection" data-testid="approval-connection">{t('approval.connection', { name: proposal.connectionName })}</p>
       )}
       {phase === 'loading' && <p role="status">{t('approval.loading')}</p>}
       {phase === 'failed' && <p role="alert">{t('approval.failed')}</p>}
       {phase === 'rejected' && <p role="alert">{t('approval.rejected')}</p>}
       {proposal && (
         <>
-          <dl className="ad-approval__facts">
+          <dl className="ao-approval__facts">
             <div><dt>{t('approval.changes')}</dt><dd data-testid="approval-count">{state.count}</dd></div>
             {state.expiresAt && <div><dt>{t('approval.expires')}</dt><dd>{new Date(state.expiresAt).toLocaleTimeString(i18n.language)}</dd></div>}
             <div><dt>{t('approval.state')}</dt><dd data-testid="approval-state">{t(`approval.states.${stateKey}`)}</dd></div>
           </dl>
-          <div className="ad-approval__body" data-addon={addonId} data-testid="approval-body">
+          <div className="ao-approval__body" data-addon={addonId} data-testid="approval-body">
             {Card ? (
               <SlotBoundary label={t('slots.unavailable')}>
                 <Card {...rendererProps(proposal)} />
               </SlotBoundary>
             ) : (
-              <pre className="ad-result" data-testid="approval-generic">{resultText(proposal.effects && proposal.effects.sample)}</pre>
+              <pre className="ao-result" data-testid="approval-generic">{resultText(proposal.effects && proposal.effects.sample)}</pre>
             )}
           </div>
           {state.expired && state.state === 'pending' && <p role="status">{t('approval.expired')}</p>}
-          <div className="ad-approval__foot">
+          <div className="ao-approval__foot">
             <button type="button" className="dk-btn dk-btn--secondary" disabled={busy || !state.canDecide} data-testid="approval-cancel"
               onClick={() => send(cancelCall(proposal))}>{t('approval.cancel')}</button>
             <button type="button" className="dk-btn dk-btn--primary" disabled={busy || !state.canDecide} data-testid="approval-confirm"
@@ -104,7 +108,7 @@ export default function ApprovalFrame({ addonId, proposalId, onClose }) {
         </>
       )}
       {onClose && !proposal && (
-        <div className="ad-approval__foot">
+        <div className="ao-approval__foot">
           <button type="button" className="dk-btn dk-btn--secondary" onClick={onClose}>{t('approval.close')}</button>
         </div>
       )}

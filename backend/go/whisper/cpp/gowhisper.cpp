@@ -207,3 +207,14 @@ int32_t get_token_id(int i, int j) {
 bool get_segment_speaker_turn_next(int i) {
   return whisper_full_get_segment_speaker_turn_next(ctx, i);
 }
+
+// Language of the last whisper_full() run. When no language was requested
+// this is the one whisper.cpp auto-detected. Returns "" when no id is known.
+const char *get_detected_language() {
+  int id = whisper_full_lang_id(ctx);
+  if (id < 0) {
+    return "";
+  }
+  const char *lang = whisper_lang_str(id);
+  return lang != nullptr ? lang : "";
+}

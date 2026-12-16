@@ -298,7 +298,11 @@ func undeclaredNote(node string) string {
 // split server to no node, with a note, and tells the other frontends. It
 // returns how many it detached.
 func (a *Application) DetachSplitWorkers(ctx context.Context, nodeID string) (int, error) {
-	rt, mode := a.p2p().runtime()
+	return opDetachSplitWorkers.call(ctx, a.p2p(), p2pIDArgs{Node: nodeID})
+}
+
+func (s p2pService) detachSplitWorkers(ctx context.Context, nodeID string) (int, error) {
+	rt, mode := s.n.runtime()
 	if rt == nil || mode != config.P2PModeShare {
 		// No pairing store in use: nothing is attached.
 		return 0, nil

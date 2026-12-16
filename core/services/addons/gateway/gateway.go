@@ -11,7 +11,9 @@ import (
 	"sync"
 
 	"github.com/mudler/LocalAI/core/services/addons"
+	"github.com/mudler/LocalAI/core/services/addons/apps"
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
+	"github.com/mudler/LocalAI/core/services/addons/publishers"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
 
@@ -26,6 +28,12 @@ var ErrNotSent = fmt.Errorf("the add-on is not running now and nothing was sent:
 // Gateway deliberately admits lifecycle commands only until resource admission
 // and proposal confirmation are installed. Installation admin is not data access.
 type Gateway struct {
+	PublisherStore *publishers.Store
+	PublisherAdmin func(context.Context, contract.Actor) error
+	// AllowAppTools evaluates the current actor against the owner's host grants.
+	// It narrows the tool surface without changing the app management catalog.
+	// A denial is false, nil; an unreadable policy must not look like a denial.
+	AllowAppTools func(context.Context, contract.Actor, string) (bool, error)
 	// Transfers holds the handles of connector file transfers on the process
 	// that runs the add-ons. Without it a call that carries a handle is
 	// unavailable.
@@ -84,6 +92,9 @@ type Gateway struct {
 	// clients of add-ons. Only the owner holds it, since only the owner reads
 	// the descriptors; a frontend leaves it nil and forwards.
 	OAuthOwner OAuthService
+	// Branding is the layer manager of the owner. It serves the resolved
+	// branding to pinned frontends. Frontends leave it nil.
+	Branding BrandingSource
 	// ModelsProbe returns the probe the owner wrote into its models path, or
 	// false when it has none. Frontends leave it nil.
 	ModelsProbe func() (modelsprobe.Probe, bool)
@@ -100,6 +111,26 @@ type Gateway struct {
 	// the add-ons feature. The owner's policy then checks the feature the
 	// kind names. Without it the sharing calls are denied.
 	RevalidateAccount func(context.Context, contract.Actor) error
+	// Access is the host's per-user add-on check: may this actor use this
+	// add-on now. Only the owner holds it and asks it, on every call that
+	// names an add-on, before anything of the add-on is looked up; a frontend
+	// forwards and leaves the decision to the owner. A refusal is the answer
+	// of an unknown add-on. Without it every add-on passes, and Revalidate
+	// stays the only gate.
+	Access func(ctx context.Context, actor contract.Actor, addonID string) error
+	// BlockedShares says what was shared with the actor in add-ons the actor
+	// may not use, for the apps list. Only the owner holds it.
+	BlockedShares func(ctx context.Context, actor contract.Actor) ([]apps.BlockedShare, error)
+	// AccessRevoker stops the work of a user who lost add-ons (see
+	// AccessRemoved). Only the owner holds it; a frontend forwards.
+	AccessRevoker AccessRevoker
+	// ReminderTester sends the test reminder of a person (see TestReminder).
+	// Only the owner holds it; a frontend forwards.
+	ReminderTester ReminderTester
+	// ReminderPerson checks a named account for a test reminder only. A host
+	// with accounts and one local owner sets it; elsewhere it is nil and the
+	// test is checked like any other call.
+	ReminderPerson func(context.Context, contract.Actor) error
 }
 
 // ClassifyCheck maps an error from a host-supplied account or authority check
@@ -127,6 +158,17 @@ func (g *Gateway) revalidate(ctx context.Context, a contract.Actor) error {
 		return ErrForbidden
 	}
 	return ClassifyCheck(g.Revalidate(ctx, a))
+}
+
+// allowAddon runs the per-user add-on check of Access for a call that names
+// addonID. A call that names no add-on has nothing to check. See
+// ClassifyCheck for the answers: a store that cannot answer is unavailable,
+// never a refusal and never a pass.
+func (g *Gateway) allowAddon(ctx context.Context, a contract.Actor, addonID string) error {
+	if addonID == "" || g.Access == nil {
+		return nil
+	}
+	return ClassifyCheck(g.Access(ctx, a, addonID))
 }
 
 // revalidateAccount runs the host's account check of a sharing call.
@@ -159,6 +201,11 @@ func (g *Gateway) Dispatch(ctx context.Context, actor contract.Actor, request co
 	if g.Forward != nil {
 		return g.Forward.Dispatch(ctx, actor, request)
 	}
+	// Before dispatchLocal, so a check that cannot answer is unavailable and
+	// never an unknown outcome: nothing was sent.
+	if e := g.allowAddon(ctx, actor, request.AddonID); e != nil {
+		return contract.Result{}, e
+	}
 	result, err := g.dispatchLocal(ctx, actor, request)
 	return result, mutationOutcome(request, Refused(err))
 }
@@ -176,7 +223,7 @@ func (g *Gateway) dispatchLocal(ctx context.Context, actor contract.Actor, reque
 		return g.management(ctx, actor, request)
 	case ActionUpdateStatus, ActionUpdateCheck, ActionUpdateUpgrade, ActionUpdateQueue, ActionUpdateRunQueued, ActionUpdateDropQueued:
 		return g.updateAction(ctx, actor, request)
-	case ActionRecoveryStatus, ActionRecoveryBackup, ActionRecoveryVerify, ActionRecoveryRestore, ActionRecoveryDeleteBackup, ActionRecoveryPrune, ActionRecoveryPurge:
+	case ActionPortable, ActionRecoveryStatus, ActionRecoveryBackup, ActionRecoveryVerify, ActionRecoveryRestore, ActionRecoveryDeleteBackup, ActionRecoveryPrune, ActionRecoveryPurge:
 		return g.recoveryAction(ctx, actor, request)
 	case "install", "upgrade", "enable", "disable", "uninstall":
 		var args struct {

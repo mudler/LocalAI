@@ -873,7 +873,7 @@ func runRealtimeSession(application *application.Application, t Transport, model
 		defer stop()
 	}
 	cl := application.ModelConfigLoader()
-	cfg, err := cl.LoadModelConfigFileByNameDefaultOptions(model, application.ApplicationConfig())
+	cfg, err := loadSessionConfig(cl, application.ApplicationConfig(), application.FailoverManager(), model)
 	if err != nil {
 		xlog.Error("failed to load model config", "error", err)
 		sendError(t, "model_load_error", "Failed to load model config", "", "")
@@ -924,9 +924,10 @@ func runRealtimeSession(application *application.Application, t Transport, model
 			fnCopy := fn
 			assistantTools = append(assistantTools, types.ToolUnion{
 				Function: &types.ToolFunction{
-					Name:        fnCopy.Name,
-					Description: fnCopy.Description,
-					Parameters:  fnCopy.Parameters,
+					Name:           fnCopy.Name,
+					Description:    fnCopy.Description,
+					Parameters:     fnCopy.Parameters,
+					ParameterOrder: fnCopy.ParameterOrder,
 				},
 			})
 		}
@@ -1084,6 +1085,7 @@ func runRealtimeSession(application *application.Application, t Transport, model
 			application.ModelLoader(),
 			application.ApplicationConfig(),
 			application.VoiceRegistry(),
+			stagesOf(m),
 		)
 		if gerr != nil {
 			xlog.Error("failed to initialize voice recognition gate", "error", gerr)
@@ -1112,9 +1114,15 @@ func runRealtimeSession(application *application.Application, t Transport, model
 		// summary_model stays lazy — it only runs off the response path.)
 		var gateErr error
 		if session.voiceGate != nil {
-			_, gateErr = backend.PreloadStages(context.Background(), application.ModelLoader(), application.ApplicationConfig(), []backend.PreloadStage{
+			stages := []backend.PreloadStage{
 				{Role: config.PipelineStageVoiceRecognition, Cfg: session.voiceGate.recCfg},
-			})
+			}
+			// A chain warms through its failover plan.
+			if sr := stagesOf(m); sr != nil {
+				gateErr = sr.warmStages(context.Background(), application.ModelLoader(), application.ApplicationConfig(), stages)
+			} else {
+				_, gateErr = backend.PreloadStages(context.Background(), application.ModelLoader(), application.ApplicationConfig(), stages)
+			}
 		}
 		if err := errors.Join(<-warmErr, gateErr); err != nil {
 			xlog.Error("realtime warmup failed", "model", model, "error", err)
@@ -1136,7 +1144,7 @@ func runRealtimeSession(application *application.Application, t Transport, model
 		summaryModelName := session.SummaryModel
 		sid := sessionID
 		session.summarizerFactory = func() (Model, error) {
-			summaryCfg, lerr := application.ModelConfigLoader().LoadModelConfigFileByNameDefaultOptions(summaryModelName, application.ApplicationConfig())
+			summaryCfg, lerr := loadSessionConfig(application.ModelConfigLoader(), application.ApplicationConfig(), application.FailoverManager(), summaryModelName)
 			if lerr != nil {
 				return nil, fmt.Errorf("load summary model config %q: %w", summaryModelName, lerr)
 			}
@@ -1603,7 +1611,7 @@ func updateTransSession(session *Session, update *types.SessionUnion, cl *config
 	session.TranscriptionOnly = true
 
 	if trUpd != nil && trUpd.Model != "" && trUpd.Model != trCur.Model {
-		cfg, err := cl.LoadModelConfigFileByNameDefaultOptions(trUpd.Model, appConfig)
+		cfg, err := loadSessionConfig(cl, appConfig, fm, trUpd.Model)
 		if err != nil {
 			return err
 		}
@@ -1676,7 +1684,11 @@ func updateSession(session *Session, update *types.SessionUnion, cl *config.Mode
 	candidateTranscription := session.InputAudioTranscription
 
 	if rt.Model != "" && session.s2s == nil {
-		cfg, err := cl.LoadModelConfigFileByNameDefaultOptions(rt.Model, appConfig)
+		var fm *failover.Manager
+		if routing != nil {
+			fm = routing.Failover
+		}
+		cfg, err := loadSessionConfig(cl, appConfig, fm, rt.Model)
 		if err != nil {
 			return err
 		}
@@ -3105,6 +3117,9 @@ func triggerResponseAtTurn(ctx context.Context, session *Session, conv *Conversa
 	conv.Lock.Lock()
 	conversationHistory = withMemory(conversationHistory, conv.Memory)
 	items := trimRealtimeItems(conv.Items, session.MaxHistoryItems)
+	// The function of each call, by call_id: a tool result carries only the
+	// call_id, and the templates name the result after the function.
+	callNames := map[string]string{}
 	for _, item := range items {
 		if item.User != nil {
 			msg := schema.Message{
@@ -3177,6 +3192,7 @@ func triggerResponseAtTurn(ctx context.Context, session *Session, conv *Conversa
 				})
 			}
 		} else if item.FunctionCall != nil {
+			callNames[item.FunctionCall.CallID] = item.FunctionCall.Name
 			conversationHistory = append(conversationHistory, schema.Message{
 				Role: string(types.MessageRoleAssistant),
 				ToolCalls: []schema.ToolCall{
@@ -3193,7 +3209,8 @@ func triggerResponseAtTurn(ctx context.Context, session *Session, conv *Conversa
 		} else if item.FunctionCallOutput != nil {
 			conversationHistory = append(conversationHistory, schema.Message{
 				Role:          "tool",
-				Name:          item.FunctionCallOutput.CallID,
+				Name:          callNames[item.FunctionCallOutput.CallID],
+				ToolCallID:    item.FunctionCallOutput.CallID,
 				Content:       item.FunctionCallOutput.Output,
 				StringContent: item.FunctionCallOutput.Output,
 			})
@@ -3600,6 +3617,10 @@ func emitToolCallItems(ctx context.Context, session *Session, conv *Conversation
 	for i, tc := range toolCalls {
 		toolCallID := generateItemID()
 		callID := "call_" + generateUniqueID() // OpenAI uses call_xyz
+		serverSide := session.AssistantExecutor != nil && session.AssistantExecutor.IsTool(tc.Name)
+		if session.s2s != nil && tc.ID != "" && !serverSide {
+			session.s2s.rememberCallID(callID, tc.ID, nil)
+		}
 
 		// Create FunctionCall Item
 		fcItem := types.MessageItemUnion{
@@ -3628,7 +3649,6 @@ func emitToolCallItems(ctx context.Context, session *Session, conv *Conversation
 			Item:            fcItem,
 		})
 
-		serverSide := session.AssistantExecutor != nil && session.AssistantExecutor.IsTool(tc.Name)
 		if serverSide {
 			output, execErr := session.AssistantExecutor.ExecuteTool(ctx, tc.Name, tc.Arguments)
 			if execErr != nil {
@@ -3642,6 +3662,9 @@ func emitToolCallItems(ctx context.Context, session *Session, conv *Conversation
 					Output: output,
 					Status: types.ItemStatusCompleted,
 				},
+			}
+			if session.s2s != nil && tc.ID != "" {
+				session.s2s.rememberCallID(callID, tc.ID, foItem.FunctionCallOutput)
 			}
 			conv.Lock.Lock()
 			conv.Items = append(conv.Items, &foItem)

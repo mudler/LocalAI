@@ -24,16 +24,16 @@ export default function AddonQueue({ queue }) {
   const rows = queueRows(operations)
   if (rows.length === 0 && queue.notes.length === 0) return null
   return (
-    <section className="ad-queue" aria-labelledby="ad-queue-title" data-testid="addon-queue">
-      <h2 className="ad-queue__title" id="ad-queue-title">
-        {t('queue.title')} <span className="ad-queue__count">{rows.length}</span>
+    <section className="ao-queue" aria-labelledby="ao-queue-title" data-testid="addon-queue">
+      <h2 className="ao-queue__title" id="ao-queue-title">
+        {t('queue.title')} <span className="ao-queue__count">{rows.length}</span>
       </h2>
       {queue.notes.map(n => (
         <Callout
           key={n.id}
           tone="error"
           role="alert"
-          className="ad-queue__note"
+          className="ao-queue__note"
           testId="queue-refused"
           data-addon={n.addonId}
           actions={<Button size="sm" variant="ghost" onClick={() => queue.dismissNote(n.id)}>{t('catalog.close')}</Button>}

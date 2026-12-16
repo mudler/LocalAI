@@ -125,11 +125,12 @@ func (s *Sources) libraryCacheDir(src Source) string {
 	return filepath.Join(filepath.Dir(s.path), "cache", "library", libraryCacheName(src.URL, src.Policy))
 }
 
-// usableLibraryIndex reports whether the bytes are an index with at least one
-// release, which is what a refresh needs before it may replace a good copy.
-func usableLibraryIndex(b []byte) bool {
-	indexed, err := ReadIndex(b, ReadableKinds...)
-	return err == nil && len(indexed.Releases) > 0
+// usableLibraryIndex checks the document before it replaces a last good copy.
+func usableLibraryIndex(b []byte, match *cosignverify.PublisherMatch) bool {
+	indexed, err := readVerifiedIndex(b, match)
+	// A private index may consist entirely of out-of-scope rows. Publish
+	// the empty listing rather than keeping a previous mixed catalog.
+	return err == nil && (len(indexed.Releases) > 0 || (match != nil && len(indexed.Skipped) > 0))
 }
 
 // fetchOCI returns the index bytes of an oci:// library.
@@ -138,7 +139,8 @@ func usableLibraryIndex(b []byte) bool {
 // backend galleries, so credentials, signature verification and caching are
 // the same code. This keeps what is specific to a library: the policy, and
 // the choice between refusing and serving the last verified copy.
-func (s *Sources) fetchOCI(ctx context.Context, src Source) ([]byte, error) {
+func (s *Sources) fetchOCI(ctx context.Context, src Source) ([]byte, *cosignverify.PublisherMatch, error) {
+	var match *cosignverify.PublisherMatch
 	cacheDir := s.libraryCacheDir(src)
 	opts := ociindex.Options{
 		ArtifactType: LibraryArtifactType,
@@ -147,12 +149,14 @@ func (s *Sources) fetchOCI(ctx context.Context, src Source) ([]byte, error) {
 		CacheTTL:     libraryCacheTTL,
 		MaxLayers:    maxLibraryArtifactLayers,
 		MaxBytes:     maxLibraryArtifactBytes,
-		Usable:       usableLibraryIndex,
+		Usable:       func(b []byte) bool { return usableLibraryIndex(b, match) },
 	}
 	if src.Policy.RequireSignature {
-		policy, trust := src.Policy, s.signatureTrust
+		opts.Keep = func() bool { return match == nil }
 		opts.Verify = func(ctx context.Context, digestRef string) error {
-			return verifyLibraryArtifact(ctx, policy, digestRef, trust)
+			var err error
+			match, err = s.verifyIndex(ctx, src, digestRef)
+			return err
 		}
 	} else {
 		xlog.Warn("fetching an OCI library without signature verification", "source", src.ID)
@@ -160,45 +164,53 @@ func (s *Sources) fetchOCI(ctx context.Context, src Source) ([]byte, error) {
 
 	body, err := ociindex.Fetch(ctx, ociReference(src.URL), opts)
 	if err == nil {
-		return body, nil
+		return body, match, nil
 	}
 
-	var verr *ociindex.VerifyError
-	if errors.As(err, &verr) && errors.Is(verr.Err, cosignverify.ErrPolicyRejected) {
-		// A decision about the artifact, not an outage: an older copy must
-		// not turn a refusal into a silent downgrade.
-		return nil, fmt.Errorf("%w: the library was refused by its signature policy", ErrRefresh)
+	if ctx.Err() != nil {
+		return nil, nil, ctx.Err()
 	}
-	var authErr *credentials.AuthError
-	if errors.As(err, &authErr) {
-		// The detail says whether a rule matched and was refused or no rule
-		// matched. It holds no secret, but the caller only gets
-		// ErrCredential, so the admin finds the detail in the log.
-		xlog.Warn("the registry answered an OCI library read with an authentication error", "source", src.ID, "error", authErr.Error())
-		return nil, fmt.Errorf("%w: %w", ErrRefresh, ErrCredential)
+	if indexAuthFailure(err) {
+		var authErr *credentials.AuthError
+		if errors.As(err, &authErr) {
+			xlog.Warn("the registry answered an OCI library read with an authentication error", "source", src.ID, "error", authErr.Error())
+		}
+		return nil, nil, fmt.Errorf("%w: %w", ErrRefresh, ErrCredential)
+	}
+	var verr *ociindex.VerifyError
+	var privateErr *IndexPublisherError
+	if errors.As(err, &privateErr) {
+		if !privateErr.allowPublicCache {
+			return nil, nil, fmt.Errorf("%w: %w", ErrRefresh, privateErr)
+		}
+	} else if errors.As(err, &verr) && errors.Is(verr.Err, cosignverify.ErrPolicyRejected) {
+		return nil, nil, fmt.Errorf("%w: the library was refused by its signature policy", ErrRefresh)
 	}
 
 	// An outage, or a pull that did not yield a usable index (an empty or
 	// unparseable one included). Fetch never replaces a good copy with a
 	// failed pull, and the copy sits under a name keyed by this policy, so
 	// serving it keeps the listing the host already trusted.
-	if ctx.Err() == nil {
+	if ctx.Err() == nil && match == nil {
 		if stale, ok := readStaleLibrary(cacheDir); ok {
 			xlog.Warn("library could not be refreshed; serving the last good copy", "source", src.ID, "error", err)
-			return stale, nil
+			return stale, nil, nil
 		}
 	}
-	if verr != nil {
-		return nil, fmt.Errorf("%w: the signature of the library could not be checked", ErrRefresh)
+	if privateErr != nil {
+		return nil, nil, fmt.Errorf("%w: %w", ErrRefresh, privateErr)
 	}
-	return nil, fmt.Errorf("%w: the library artifact could not be read", ErrRefresh)
+	if verr != nil {
+		return nil, nil, fmt.Errorf("%w: the signature of the library could not be checked", ErrRefresh)
+	}
+	return nil, nil, fmt.Errorf("%w: the library artifact could not be read", ErrRefresh)
 }
 
 // readStaleLibrary reads the cached index whatever its age.
 func readStaleLibrary(cacheDir string) ([]byte, bool) {
 	// #nosec G304 -- cacheDir is built from a digest and the file name is a constant.
 	body, err := os.ReadFile(filepath.Join(cacheDir, libraryIndexFile))
-	if err != nil || !usableLibraryIndex(body) {
+	if err != nil || !usableLibraryIndex(body, nil) {
 		return nil, false
 	}
 	return body, true

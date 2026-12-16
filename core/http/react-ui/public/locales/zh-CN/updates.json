@@ -300,7 +300,10 @@
       "releaseNamed": "解除 {{name}} 的锁定",
       "more": "{{name}} 的更多操作",
       "adopt": "采用",
-      "adoptNamed": "采用 {{name}}"
+      "adoptNamed": "采用 {{name}}",
+      "retryAdopt": "重试采用",
+      "retryAdoptNamed": "重试采用 {{name}}",
+      "choose": "选择图库和条目"
     },
     "dialog": {
       "title": "升级 {{name}}？",
@@ -376,7 +379,41 @@
       "legend": "图库条目",
       "gallery": "图库 {{gallery}}",
       "after": "LocalAI 会记录该条目并检查其更新。你的配置不会改变。",
-      "failed": "无法采用：{{message}}"
+      "failed": "无法采用：{{message}}",
+      "introNone": "请指明此模型来自哪个图库和条目。",
+      "galleryLabel": "图库",
+      "galleryAny": "任意图库",
+      "search": "搜索条目",
+      "match": "与此模型匹配",
+      "loading": "正在加载条目...",
+      "none": "此图库中没有找到条目。换个搜索词，或在下方输入 图库@条目。",
+      "pickGallery": "选择一个图库以列出其条目，或在下方输入 图库@条目。",
+      "freeLabel": "或输入 图库@条目",
+      "freePlaceholder": "图库@条目",
+      "needsInput": "需要你的选择：{{message}}",
+      "rowFailed": "无法采用：{{message}}"
+    },
+    "bulk": {
+      "title": "未记录图库的模型",
+      "count": "{{count}} 个模型没有记录的图库来源。",
+      "adoptAll": "全部采用（{{count}}）",
+      "dismissAll": "全部忽略",
+      "summary": "已采用 {{adopted}} 个，{{input}} 个需要你的选择，{{failed}} 个失败。",
+      "leftInput": "{{name}} 需要图库和条目：{{message}}",
+      "leftFailed": "{{name}} 失败：{{message}}",
+      "retry": "重试剩下的 {{count}} 个",
+      "done": "全部采用：已采用 {{adopted}} 个，{{input}} 个需要你的选择，{{failed}} 个失败。"
+    },
+    "dismiss": {
+      "action": "忽略（不再跟踪）",
+      "done": "已停止跟踪 {{count}} 个模型。",
+      "restored": "已重新跟踪 {{count}} 个模型。",
+      "failed": "无法更改跟踪设置：{{message}}",
+      "restore": "恢复",
+      "restoreNamed": "恢复 {{name}}",
+      "restoreAll": "全部恢复",
+      "group": "未跟踪：{{count}}",
+      "chip": "未跟踪"
     }
   },
   "review": {

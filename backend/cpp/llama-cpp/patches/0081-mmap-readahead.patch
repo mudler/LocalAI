@@ -1,0 +1,56 @@
+Upstream-Author: Aman Gupta (@am17an)
+Upstream-PR: https://github.com/ggml-org/llama.cpp/pull/32515
+Adapted-by: Ettore Di Giacinto <mudler@localai.io> (carried as the pull request has it)
+
+Backport of ggml-org/llama.cpp#32515 at 540ab0953dd5b0b949102b9fe097392bc623acda
+("llama : read ahead offloaded tensors when the mapping is not populated"),
+the unmodified pull request diff. On Linux, llama_prefetch issues
+MADV_WILLNEED in 128 KiB steps (one readahead window per call), and the
+loader prefetches each tensor it copies out of a lazily populated mapping
+(mmap with lazy tensors). No switch: it changes only when pages are read,
+not what is loaded. Drop this patch when the pin contains #32515.
+
+diff --git a/src/llama-mmap.cpp b/src/llama-mmap.cpp
+index 298295689..c0598617d 100644
+--- a/src/llama-mmap.cpp
++++ b/src/llama-mmap.cpp
+@@ -1255,10 +1255,18 @@ void llama_prefetch(llama_memory_ranges mr) {
+     }
+ #else
+     for (const auto & range : mr) {
+-        // TODO: in a follow-up, use posix_madvise(.., POSIX_MADV_WILLNEED) to match the rest of this file
+-        if (madvise(const_cast<void *>(range.addr), range.size, MADV_WILLNEED) != 0) {
+-            LLAMA_LOG_WARN("llama_prefetch: madvise(MADV_WILLNEED) failed: %s\n", strerror(errno));
+-            return;
++#if defined(__linux__)
++        // Linux reads at most one readahead window (read_ahead_kb, 128 KiB by default) per call
++        const size_t step = 128 * 1024;
++#else
++        const size_t step = range.size;
++#endif
++        for (size_t offs = 0; offs < range.size; offs += step) {
++            // TODO: in a follow-up, use posix_madvise(.., POSIX_MADV_WILLNEED) to match the rest of this file
++            if (madvise(const_cast<char *>((const char *) range.addr) + offs, std::min(step, range.size - offs), MADV_WILLNEED) != 0) {
++                LLAMA_LOG_WARN("llama_prefetch: madvise(MADV_WILLNEED) failed: %s\n", strerror(errno));
++                return;
++            }
+         }
+     }
+ #endif
+diff --git a/src/llama-model-loader.cpp b/src/llama-model-loader.cpp
+index a8ddb07dd..837c73ea6 100644
+--- a/src/llama-model-loader.cpp
++++ b/src/llama-model-loader.cpp
+@@ -1923,6 +1923,12 @@ bool llama_model_loader::load_all_data(
+                 mmap_used.first  = std::min(mmap_used.first,  weight->offs);
+                 mmap_used.second = std::max(mmap_used.second, weight->offs + n_size);
+             } else {
++#if defined(__linux__)
++                // with lazy tensors the mapping is not populated up front, see llama_mmap
++                if (use_mmap && lazy.any()) {
++                    llama_prefetch({{ data, n_size }});
++                }
++#endif
+                 ggml_backend_tensor_set(cur, data, 0, n_size);
+             }
+         } else {

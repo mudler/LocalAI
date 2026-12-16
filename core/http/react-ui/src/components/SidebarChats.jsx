@@ -13,17 +13,17 @@ import { useUiString } from './wellknown/Identity'
 // How many chats the sidebar lists. All chats has the rest.
 export const RECENT_CHATS = 8
 
-// The chats part of the sidebar, under the primary items: "Recent chats" with
-// a New chat button (it opens Home, where a chat starts), the newest chats,
-// and All chats. Chats is not a destination of its own: Home starts a chat,
-// a row opens its transcript, All chats keeps the history.
+// The chats part of the sidebar, under the primary items: "Recent", the newest
+// chats, and All chats. Chats is not a destination of its own: Home starts a
+// chat, and the plus at the right of the heading does the same (New chat); a
+// row opens its transcript, All chats keeps the history.
 //
 // In the collapsed rail the titles do not fit, so only the All chats icon
 // stays (sidebar.css); the phone drawer shows the whole list.
-export default function SidebarChats({ onClose, collapsed }) {
+export default function SidebarChats({ onClose, collapsed, newChatLabel }) {
   const { t } = useTranslation(['nav', 'projects'])
-  const navigate = useNavigate()
   const { pathname } = useLocation()
+  const navigate = useNavigate()
   const chats = useRecentChats(true, RECENT_CHATS, pathname)
   const { projects } = useProjectList(chats.some(c => c.projectId))
   const groups = groupRecentChats(chats, projects)
@@ -34,7 +34,6 @@ export default function SidebarChats({ onClose, collapsed }) {
   // The user's own text for these entries (ui.json strings).
   const uiString = useUiString()
   const allLabel = uiString('nav.allChats', t(allChatsDestination.labelKey))
-  const newChat = uiString('nav.newChat', t('newChat'))
   const badge = waiting > 0
     ? t('automatedWaiting', { count: waiting })
     : running > 0 ? t('automatedRunning', { count: running }) : ''
@@ -43,14 +42,12 @@ export default function SidebarChats({ onClose, collapsed }) {
   return (
     <div className="sidebar-section sidebar-chats" role="group" aria-labelledby="sidebar-chats-title" data-testid="sidebar-chats">
       <div className="sidebar-chats__head">
-        <span id="sidebar-chats-title" className="sidebar-section-title">{uiString('nav.recentChats', t('recentChats'))}</span>
+        <span id="sidebar-chats-title" className="sidebar-section-title">{uiString('nav.recentChats', t('groups.recent'))}</span>
         <button
-          type="button"
-          className="sidebar-chats__new"
+          type="button" className="sidebar-chats__new" data-testid="sidebar-new-chat"
+          title={collapsed ? newChatLabel : undefined}
+          aria-label={newChatLabel}
           onClick={() => { navigate('/app'); onClose?.() }}
-          aria-label={newChat}
-          title={newChat}
-          data-testid="sidebar-new-chat"
         >
           <Icon name="plus" aria-hidden="true" />
         </button>

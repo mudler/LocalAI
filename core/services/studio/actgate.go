@@ -4,9 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	addontools "github.com/mudler/LocalAI/core/services/addons/tools"
 	"slices"
 	"strings"
+	"sync/atomic"
 
 	"github.com/mudler/LocalAI/core/services/localaitools"
 	"github.com/mudler/LocalAI/core/services/studio/builtins"
@@ -14,6 +16,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/studio/jobs"
 	"github.com/mudler/LocalAI/core/services/studio/session"
 	"github.com/mudler/LocalAI/core/services/studio/triggers"
+	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
 
 // The action policy of an unattended run (a trigger or an agent job). The
@@ -28,7 +31,7 @@ import (
 // unattended says whether a chat started by itself: no person watches it and
 // nobody can approve a step.
 func unattended(origin string) bool {
-	return origin == session.OriginTrigger || origin == session.OriginJob
+	return origin == session.OriginTrigger || origin == session.OriginJob || origin == session.OriginWorkflow || origin == session.OriginAddon
 }
 
 // actPolicy gives the rights of an unattended run, or false for a chat that a
@@ -49,6 +52,11 @@ func (s *Service) actPolicy(ctx context.Context, rec session.ChatRecord) (builti
 	}
 	ceiling := actNames(s.chatGrants(ctx, rec))
 	switch rec.Origin {
+	case session.OriginAddon:
+		// An add-on run holds the act grants of its agent, as a job does,
+		// but none the agent did not hold when the person chose. The tools
+		// the person allowed cut the run further (limitAddonRunTools).
+		return builtins.ActPolicy{Held: s.addonRunActs(ctx, rec, ceiling)}, true
 	case session.OriginJob:
 		if isClient, ok := s.clientJob(ctx, rec); ok {
 			// A job that an add-on started for a paired client is read only
@@ -62,6 +70,8 @@ func (s *Service) actPolicy(ctx context.Context, rec session.ChatRecord) (builti
 			}
 		}
 		return builtins.ActPolicy{Held: ceiling}, true
+	case session.OriginWorkflow:
+		return s.workflowPolicy(ctx, rec, ceiling), true
 	}
 	if s.triggers == nil {
 		return builtins.ActPolicy{ReadOnly: true}, true
@@ -159,10 +169,33 @@ func withinCeiling(name string, ceiling []string) bool {
 
 // gateAct wraps a tool with the policy. The policy is checked at each call, so
 // a prompt cannot change the answer.
+//
+// In the chat of an agent step whose approval the owner turned on, a call of
+// a tool that does not only read also waits for a person's approval first
+// (holdCall): an MCP tool, a tool that
+// spends, a file write, a command. Their writes are not declared, so they
+// count as calls that may send or delete. gateActNoHold is for the few tools
+// whose effects the host knows and that need no approval.
 func (s *Service) gateAct(rec session.ChatRecord, pol builtins.ActPolicy, t session.Tool, req builtins.ActTool) session.Tool {
+	t = s.gateActNoHold(rec, pol, t, req)
+	if heldInWorkflow(rec, req) {
+		t = s.holdCall(rec, pol, req, t)
+	}
+	return t
+}
+
+// heldInWorkflow says whether a call of req in the chat rec waits for a
+// person: in the chat of an agent step, every call that does not only read.
+func heldInWorkflow(rec session.ChatRecord, req builtins.ActTool) bool {
+	return rec.Origin == session.OriginWorkflow && !req.Read
+}
+
+// gateActNoHold is gateAct without the approval of an agent step's call.
+func (s *Service) gateActNoHold(rec session.ChatRecord, pol builtins.ActPolicy, t session.Tool, req builtins.ActTool) session.Tool {
 	if req.Name == "" {
 		req.Name = t.Name
 	}
+	t.ActRefused = t.ActRefused || !pol.Decide(req).Allowed
 	run := t.Run
 	t.Run = func(ctx context.Context, args json.RawMessage) (string, error) {
 		v := pol.Decide(req)
@@ -185,9 +218,17 @@ func (s *Service) gateAct(rec session.ChatRecord, pol builtins.ActPolicy, t sess
 // gateAddonAct applies the policy to the tool of an add-on. The kind that the
 // add-on declared decides read or action, and a permission means the tool
 // acts outside LocalAI with a credential.
+//
+// In the chat of an agent step, a call of a tool that acts also waits for a
+// person's approval first (holdCall), as an add-on step does, unless the
+// tool declares effects that neither send nor delete.
 func (s *Service) gateAddonAct(rec session.ChatRecord, pol builtins.ActPolicy, t session.Tool, d AddonTool) session.Tool {
-	return s.gateAct(rec, pol, t, builtins.ActTool{Name: t.Name, Read: !d.Action, Class: builtins.ClassAddons,
-		AddonID: d.AddonID, External: d.Permission != ""})
+	req := builtins.ActTool{Name: t.Name, Read: !d.Action, Class: builtins.ClassAddons,
+		AddonID: d.AddonID, External: d.Permission != ""}
+	if d.Action && !contract.EffectsSendOrDelete(contract.ToolKindAction, d.Effects) {
+		return s.gateActNoHold(rec, pol, t, req)
+	}
+	return s.gateAct(rec, pol, t, req)
 }
 
 // gateExternalAct applies the policy to tools that come from outside, such as
@@ -235,6 +276,11 @@ func (s *Service) gateBuiltinActs(ctx context.Context, rec session.ChatRecord, t
 	if !ok {
 		return tools
 	}
+	return s.gateBuiltinActsWith(rec, pol, tools)
+}
+
+// gateBuiltinActsWith is gateBuiltinActs with the policy of the run.
+func (s *Service) gateBuiltinActsWith(rec session.ChatRecord, pol builtins.ActPolicy, tools []session.Tool) []session.Tool {
 	out := make([]session.Tool, len(tools))
 	bashBy := providerOf(tools, commandTool)
 	for i, t := range tools {
@@ -249,16 +295,76 @@ func (s *Service) gateBuiltinActs(ctx context.Context, rec session.ChatRecord, t
 			out[i] = s.gateAct(rec, pol, t, builtins.ActTool{Name: t.Name, Class: builtins.ClassSpend})
 		case t.Name == SendMessageName && t.Provider == BuiltinProvider:
 			// Offered to a run only when it may send; checked again at each
-			// call, as a binding's approval can change during the run.
-			out[i] = s.gateAct(rec, pol, t, builtins.ActTool{Name: t.Name, Class: builtins.ClassSend})
+			// call, as a binding's approval can change during the run. In
+			// the chat of an agent step it writes only to the channels the
+			// owner approved (workflowSendTool), which needs no approval of
+			// its own.
+			out[i] = s.gateActNoHold(rec, pol, t, builtins.ActTool{Name: t.Name, Class: builtins.ClassSend})
 		case fileWriteTools[t.Name]:
 			out[i] = s.gateAct(rec, pol, t, builtins.ActTool{Name: t.Name, Class: builtins.ClassFiles})
 		case t.Name == commandTool && t.Provider == BuiltinProvider:
 			// Commands on this machine reach the files and the network.
 			out[i] = s.gateAct(rec, pol, t, builtins.ActTool{Name: t.Name, Class: builtins.ClassFiles, External: true})
 		}
+		// tool_call only passes a call on: the deferred tool it runs is
+		// counted itself (see tallyTools).
+		if rec.Origin == session.OriginTrigger && t.Name != toolCallName {
+			out[i] = s.tallyTool(rec.ID, out[i])
+		}
 	}
 	return out
+}
+
+// runTally is what toolTally holds for one run.
+type runTally struct{ calls, failed atomic.Int64 }
+
+// tallyTools counts the calls of tools that reach the chat without
+// gateBuiltinActs: the connector and add-on tools behind the tool search.
+func (s *Service) tallyTools(rec session.ChatRecord, tools []session.Tool) []session.Tool {
+	if rec.Origin != session.OriginTrigger {
+		return tools
+	}
+	out := make([]session.Tool, len(tools))
+	for i, tool := range tools {
+		out[i] = s.tallyTool(rec.ID, tool)
+	}
+	return out
+}
+
+// tallyTool counts the calls of tool in the run of the chat and those that
+// failed. A tool that fails gives the model an error it may work around, so
+// the run still ends as done; the count lets the run say how many calls
+// failed, where the owner sees it.
+func (s *Service) tallyTool(chatID string, tool session.Tool) session.Tool {
+	run := tool.Run
+	if run == nil {
+		return tool
+	}
+	tool.Run = func(ctx context.Context, args json.RawMessage) (string, error) {
+		out, err := run(ctx, args)
+		v, _ := s.toolTally.LoadOrStore(chatID, &runTally{})
+		c := v.(*runTally)
+		c.calls.Add(1)
+		if err != nil {
+			c.failed.Add(1)
+		}
+		return out, err
+	}
+	return tool
+}
+
+// failedCalls gives the reason of a done run whose tool calls failed, and
+// forgets the count of the chat. It is "" when none failed.
+func (s *Service) failedCalls(chatID string) string {
+	v, ok := s.toolTally.LoadAndDelete(chatID)
+	if !ok {
+		return ""
+	}
+	c := v.(*runTally)
+	if f := c.failed.Load(); f > 0 {
+		return fmt.Sprintf("%d of %d tool calls failed", f, c.calls.Load())
+	}
+	return ""
 }
 
 // jobActTool is what starting a job or writing to one asks of the policy: what
@@ -278,6 +384,8 @@ func jobActTool(bashBy string) builtins.ActTool {
 // act.files and act.spend, in an add-on that add-on's act grant); list, read
 // and kill act on nothing new.
 func (s *Service) gateJobTool(rec session.ChatRecord, pol builtins.ActPolicy, t session.Tool, req builtins.ActTool) session.Tool {
+	// In the chat of an agent step a job waits for a person first, as a call
+	// of bash does (gateAct).
 	gated := s.gateAct(rec, pol, t, req).Run
 	run := t.Run
 	t.Run = func(ctx context.Context, args json.RawMessage) (string, error) {

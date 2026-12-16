@@ -1,25 +1,27 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 // eslint-disable-next-line no-unused-vars
-import { Button, Callout, Segmented } from '../../ui'
+import { Button, Callout } from '../../ui'
 import {
-  CONCURRENCY_SET, CUSTOM_PROFILE, MEMORY_KINDS, readCombined, readProfile, resolveProfile, withProfile,
+  CONCURRENCY_SET, DRAFTING_SET, MEMORY_KINDS, PLACEMENT_SET, readCombined, resolveProfile, withProfile,
 } from '../../../utils/engineSettings'
-import {
-  estimateBody, memoryChange, memoryKind, memoryNow, profileFit, tokensPerStream,
-} from '../../../utils/runtimeMemory'
+import { modeOffered, modelFacts, shownDraftMode } from '../../../utils/drafting'
+import { estimateBody, memoryKind, memoryNow, tokensPerStream } from '../../../utils/runtimeMemory'
 import { formatBytes } from '../../../utils/format'
 import Icon from '../../Icon'
 import { useRuntimeEstimates } from '../../../hooks/useRuntimeEstimates'
 import { useHostMemory } from '../../../hooks/useHostMemory'
 import { useStoredChoice } from '../../../hooks/useStoredChoice'
+// eslint-disable-next-line no-unused-vars
+import ProfileChoice from './ProfileChoice'
+import { NOW, useProfileSet } from './useProfileSet'
 
-const NOW = '__now'
 const KIND_KEY = 'localai.runtime.memoryKind'
 
-// Quick setup: the exclusive profiles of the engine as two choices, the batch
-// (Balanced, Long prompts) and the concurrency (Default, 8, 16, 32+ streams),
-// plus Custom for the fields below. Each choice shows the profile the values
+// Quick setup: the exclusive profiles of the engine as up to four choices,
+// the placement (Auto, the recommended default, or Custom), the batch
+// (Balanced, Long prompts), the concurrency (Default, 8, 16, 32+ streams) and
+// the drafting (Off, Automatic, Chat, Code, MTP), plus Custom for the fields below. Each choice shows the profile the values
 // hold, so a file saved with one opens on it. Each profile shows how much more
 // or less memory it needs than the current values, from the VRAM estimate of
 // the server; nothing is applied until the person picks one.
@@ -33,7 +35,8 @@ const KIND_KEY = 'localai.runtime.memoryKind'
 //   values     the editor's flat values
 //   onPick     (preset) => void; applies a profile or an advice like a preset
 //   readOnly   draw the choices without any way to change them
-export default function QuickSetup({ schema, model, values, onPick, readOnly = false }) {
+//   draftPending  the drafting mode picked and waiting for its draft model file
+export default function QuickSetup({ schema, model, values, onPick, readOnly = false, draftPending = null }) {
   const { t } = useTranslation('modelEditor')
   const host = useHostMemory()
   const [override, setOverride] = useStoredChoice(KIND_KEY, '', ['', ...MEMORY_KINDS])
@@ -64,10 +67,31 @@ export default function QuickSetup({ schema, model, values, onPick, readOnly = f
     return choice ? { advice: a, combined: c, choice } : null
   }).filter(Boolean)
 
+  // Auto writes nothing, so it changes no memory figure the editor can know:
+  // llama.cpp decides at load time.
+  const placement = useProfileSet({
+    t, set: PLACEMENT_SET, schema, values, kind, profiles: schema.placementProfiles || [], estimates, hasEstimate,
+    customInChoice: true, onPick, readOnly, noMemory: true,
+  })
   const batch = useProfileSet({ t, set: '', schema, values, kind, profiles: schema.profiles, estimates, hasEstimate, customInChoice: true, onPick, readOnly })
   const conc = useProfileSet({
     t, set: CONCURRENCY_SET, schema, values, kind, profiles: schema.concurrency, estimates, hasEstimate,
     memory, fraction, onPick, readOnly,
+  })
+  // The model's own estimate says whether it has an MTP head.
+  const facts = modelFacts(now)
+  const draftMode = shownDraftMode(schema, values, facts, draftPending)
+  // As in the Drafting section, a profile whose mode the model cannot run
+  // (MTP without an MTP head) is offered only when the file already uses it.
+  const draftOffered = (schema.draftProfiles || []).filter(p => {
+    const m = schema.drafting?.modes.find(x => x.id === p.draftMode)
+    return p.draftMode === draftMode || (Boolean(m) && modeOffered(schema, m, facts))
+  })
+  const drafting = useProfileSet({
+    t, set: DRAFTING_SET, schema, values, kind, profiles: draftOffered, estimates, hasEstimate,
+    onPick: (p) => onPick({ ...p, facts }), readOnly, noMemory: true, mode: draftMode,
+    // "Pick the draft model" only while the mode waits for its file.
+    showNote: (p) => draftPending === p.draftMode,
   })
   const context = now?.runtime?.context_length
   const kindInfo = schema.memory?.kinds.find(x => x.kind === kind)
@@ -82,9 +106,15 @@ export default function QuickSetup({ schema, model, values, onPick, readOnly = f
         )}
       </div>
 
+      {schema.placementProfiles?.length > 0 && (
+        <ProfileChoice t={t} testId="rt-place" title={t('engineSettings.quick.placement')} state={placement} />
+      )}
       <ProfileChoice t={t} testId="rt-quick" title={t('engineSettings.quick.batch')} state={batch} />
       {schema.concurrency.length > 0 && (
         <ProfileChoice t={t} testId="rt-conc" title={t('engineSettings.quick.concurrency')} state={conc} />
+      )}
+      {schema.draftProfiles?.length > 0 && (
+        <ProfileChoice t={t} testId="rt-drafting" title={t('engineSettings.quick.drafting')} state={drafting} />
       )}
 
       {hasEstimate && nowWords && (
@@ -127,12 +157,18 @@ export default function QuickSetup({ schema, model, values, onPick, readOnly = f
               {t(`engineSettings.memory.kinds.${kind}.doc`, { defaultValue: kindInfo.doc || '' })}
             </p>
           )}
+          {schema.placementProfiles?.length > 0 && (
+            <ProfileTable t={t} testId="rt-place" title={t('engineSettings.quick.placement')} state={placement} />
+          )}
           <ProfileTable t={t} testId="rt-quick" title={t('engineSettings.quick.batch')} state={batch} />
           {schema.concurrency.length > 0 && (
             <>
               <ProfileTable t={t} testId="rt-conc" title={t('engineSettings.quick.concurrency')} state={conc} context={context} />
               <p className="text-meta rt-quick__kind-doc" data-testid="rt-conc-shared">{t('engineSettings.quick.shared')}</p>
             </>
+          )}
+          {schema.draftProfiles?.length > 0 && (
+            <ProfileTable t={t} testId="rt-drafting" title={t('engineSettings.quick.drafting')} state={drafting} />
           )}
         </div>
       </details>
@@ -174,120 +210,6 @@ function MemoryLine({ t, schema, host, kind, source, override, onOverride }) {
           {schema.memory.kinds.map(k => <option key={k.kind} value={k.kind}>{kindLabel(k.kind)}</option>)}
         </select>
       </span>
-    </div>
-  )
-}
-
-// The state of one exclusive choice over a set of profiles: the rows, the
-// one that is current, whether each fits, its memory change and the pick.
-function useProfileSet({
-  t, set, schema, values, kind, profiles, onPick, readOnly, estimates, hasEstimate,
-  customInChoice = false, memory = 0, fraction = 1,
-}) {
-  const [customPicked, setCustomPicked] = useState(false)
-  const held = readProfile(schema, values, { set, kind })
-  const current = customPicked ? CUSTOM_PROFILE : held
-  // An edit or an undo that lands on a profile shows that profile again.
-  useEffect(() => { setCustomPicked(false) }, [held])
-  const pre = set ? 'c' : 'b'
-  const now = estimates.answers[NOW]
-
-  const fits = {}
-  for (const p of profiles) {
-    fits[p.id] = set
-      ? profileFit(p, kind, memory, fraction, { plain: estimates.answers[`c:${p.id}`], tight: estimates.answers[`t:${p.id}`], now })
-      : { state: 'ok', tight: false }
-  }
-
-  const name = (p) => t(`engineSettings.profiles.${p.id}.name`, { defaultValue: p.name })
-  // The choice uses short labels (8, 16, 32+) so four fit a phone.
-  const short = (p) => t(`engineSettings.profiles.${p.id}.short`, { defaultValue: name(p) })
-  const text = (p) => t(`engineSettings.profiles.${p.id}.text`, { defaultValue: p.description })
-  const line = (p) => t(`engineSettings.profiles.${p.id}.line`, { defaultValue: text(p) })
-  const rows = profiles.map(p => ({ id: p.id, name: name(p), short: short(p), text: text(p), line: line(p), profile: p }))
-  if (customInChoice || current === CUSTOM_PROFILE) {
-    const custom = t('engineSettings.quick.custom')
-    const customText = t('engineSettings.quick.customText')
-    rows.push({ id: CUSTOM_PROFILE, name: custom, short: custom, text: customText, line: customText })
-  }
-
-  const pick = (id) => {
-    if (readOnly) return
-    if (id === CUSTOM_PROFILE) { setCustomPicked(true); return }
-    setCustomPicked(false)
-    const p = profiles.find(x => x.id === id)
-    if (!p || id === held || fits[id].state !== 'ok') return
-    onPick(resolveProfile(p, kind, fits[id].tight))
-  }
-
-  // What a profile costs beside the current values: a signed size, or a
-  // reason it cannot be picked. Nothing for the current profile, for a
-  // change too small to matter, or while there is no estimate.
-  const memoryOf = (row) => {
-    if (row.id === CUSTOM_PROFILE) return null
-    const fit = fits[row.id]
-    if (fit.state === 'unsupported') return { kind: 'off', words: t('engineSettings.quick.unsupported') }
-    if (fit.state === 'small') return { kind: 'off', words: t('engineSettings.quick.needs', { size: formatBytes(fit.need) }) }
-    if (fit.state === 'nofit') return { kind: 'off', words: t('engineSettings.quick.noFit', { size: formatBytes(fit.need), limit: formatBytes(fit.limit) }) }
-    // While a new estimate loads, the last answers stay, so the figures do not blink.
-    if (!hasEstimate || row.id === held || estimates.status === 'error') return null
-    const change = memoryChange(now, estimates.answers[`${fit.tight ? 't' : pre}:${row.id}`])
-    if (!change || change.kind === 'same') return null
-    return {
-      kind: change.kind,
-      words: t(`engineSettings.quick.${change.kind}Short`, { size: change.text }),
-      full: t(`engineSettings.quick.${change.kind}`, { size: change.text }),
-    }
-  }
-
-  return { rows, current, fits, pick, memoryOf, readOnly, customInChoice, kind }
-}
-
-// One choice of the quick setup: a label, the segmented choice with the
-// memory change of each option, and one line about the option chosen.
-// eslint-disable-next-line no-unused-vars
-function ProfileChoice({ t, testId, title, state }) {
-  const { rows, current, fits, pick, memoryOf, readOnly, customInChoice } = state
-  const labelId = `${testId}-label`
-  const choice = rows.filter(r => r.id !== CUSTOM_PROFILE || customInChoice)
-  const memories = Object.fromEntries(rows.map(r => [r.id, memoryOf(r)]))
-  const chosen = rows.find(r => r.id === current)
-  const off = rows.filter(r => memories[r.id]?.kind === 'off')
-  const note = current !== CUSTOM_PROFILE ? t(`engineSettings.profiles.${current}.note`, { defaultValue: '' }) : ''
-
-  return (
-    <div className="rt-quick__set" data-testid={`${testId}-set`}>
-      <span className="rt-quick__title" id={labelId}>{title}</span>
-      <div className="rt-quick__control">
-        <Segmented
-          mode="radio"
-          labelledBy={labelId}
-          value={current}
-          options={choice.map(r => {
-            const mem = memories[r.id]
-            const delta = mem && mem.kind !== 'off'
-              ? (
-                <span className={`rt-quick__delta rt-quick__delta--${mem.kind}`} title={mem.full} data-testid={`${testId}-mem-${r.id}`}>
-                  <span aria-hidden="true">{mem.words}</span>
-                  <span className="dk-sr-only">{mem.full}</span>
-                </span>
-              )
-              : undefined
-            return { id: r.id, label: r.short, count: delta, disabled: readOnly || (r.profile && fits[r.id].state !== 'ok') }
-          })}
-          onChange={pick}
-          itemTestId={`${testId}-`}
-          testId={`${testId}-choice`}
-        />
-        {chosen && <p className="rt-quick__line" data-testid={`${testId}-line`}>{chosen.line}</p>}
-        {off.map(r => (
-          <p className="text-meta rt-quick__off" key={r.id}>
-            <span className="rt-quick__off-name">{r.name}</span>
-            <span data-testid={`${testId}-mem-${r.id}`}>{memories[r.id].words}</span>
-          </p>
-        ))}
-        {note && <Callout tone="info" testId={`${testId}-note`}>{note}</Callout>}
-      </div>
     </div>
   )
 }

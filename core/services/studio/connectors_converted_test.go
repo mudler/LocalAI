@@ -22,7 +22,7 @@ var _ = Describe("a binding made by the conversion of an old agent", func() {
 		bot := newScriptedBot()
 		r := newConnRigWith(newShared(), st, studiobot.NewTransport(studiobot.Telegram(&transport.API{BaseURL: bot.srv.URL, Client: bot.srv.Client()})), connSay("never"), nil)
 		r.bot, r.untrusted = bot, true
-		kinds, err := r.conns.ConnectorKinds(ctx)
+		kinds, err := r.conns.ConnectorKinds(ctx, alice)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(kinds).To(ContainElement(HaveField("ID", "telegram")))
 

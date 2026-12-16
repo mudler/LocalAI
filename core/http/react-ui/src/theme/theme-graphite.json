@@ -1,0 +1,27 @@
+{
+  "note": "The Graphite palette: the colour roles of the UI kit, light and dark. Edit, then run scripts/gen-theme.mjs.",
+  "id": "graphite",
+  "brandAi": { "light": "#1a52ab", "dark": "#93b9f6" },
+  "light": {
+    "canvas": "#f6f7f8", "inset": "#eceef1", "card": "#ffffff", "hover": "#e2e5ea",
+    "text": "#1b1f24", "muted": "#50575f", "edge": "#dde1e6", "control-edge": "#7b8592",
+    "accent": "#1f5fc4", "on-accent": "#ffffff", "accent-text": "#1a52ab", "accent-wash": "#dfe9fb",
+    "ok": "#1c7746", "on-ok": "#ffffff", "ok-text": "#176339", "ok-wash": "#ddf0e4",
+    "warn": "#855300", "on-warn": "#ffffff", "warn-text": "#714600", "warn-wash": "#f8ebcf",
+    "error": "#b42a22", "on-error": "#ffffff", "error-text": "#a1231c", "error-wash": "#fbe0de",
+    "inverse": "#1b1f24", "on-inverse": "#f6f7f8", "scrim": "rgb(27 31 36 / .36)", "shadow-tint": "27 31 36",
+    "shadow-k": "1", "series-1": "#35702a", "series-2": "#6a4c9a", "series-3": "#93452a",
+    "series-4": "#00688e", "series-5": "#b0640f", "series-6": "#92336a", "grid": "#e6e9ed"
+  },
+  "dark": {
+    "canvas": "#161719", "inset": "#101113", "card": "#1f2124", "hover": "#2a2d31",
+    "text": "#eceef0", "muted": "#a6abb3", "edge": "#32353a", "control-edge": "#828a96",
+    "accent": "#7aa7f0", "on-accent": "#0d1117", "accent-text": "#93b9f6", "accent-wash": "#1d2a44",
+    "ok": "#74cf95", "on-ok": "#0d1117", "ok-text": "#86daa4", "ok-wash": "#17291f",
+    "warn": "#e8b85a", "on-warn": "#0d1117", "warn-text": "#f0c775", "warn-wash": "#2e2615",
+    "error": "#f2918c", "on-error": "#0d1117", "error-text": "#f8a6a2", "error-wash": "#331c1d",
+    "inverse": "#eceef0", "on-inverse": "#161719", "scrim": "rgb(0 0 0 / .64)", "shadow-tint": "0 0 0",
+    "shadow-k": "2.5", "series-1": "#74b266", "series-2": "#ab91d9", "series-3": "#d98565",
+    "series-4": "#46a9d4", "series-5": "#cf8a3a", "series-6": "#bb6290", "grid": "#26292d"
+  }
+}

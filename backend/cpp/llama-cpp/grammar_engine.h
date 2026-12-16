@@ -23,6 +23,16 @@ enum class grammar_engine {
 // grammar from a JSON schema, so a grammar the user wrote stays GBNF.
 constexpr const char * llguidance_grammar_metadata_key = "llguidance_grammar";
 
+// The metadata key carrying serialized OpenAI response_format when Go compiled
+// a JSON grammar from ResponseFormatMap. Under Jinja templates, llama.cpp
+// handles response_format directly so reasoning blocks can close before schema
+// constraints engage.
+constexpr const char * response_format_metadata_key = "response_format";
+
+inline bool use_template_response_format(bool use_jinja, const std::string & response_format_meta) {
+    return use_jinja && !response_format_meta.empty();
+}
+
 // parse_grammar_engine reads auto, gbnf and llguidance (llg is an alias).
 // An unknown value returns nullopt.
 inline std::optional<grammar_engine> parse_grammar_engine(std::string value) {

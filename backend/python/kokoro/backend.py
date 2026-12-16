@@ -64,9 +64,19 @@ class BackendServicer(backend_pb2_grpc.BackendServicer):
         try:
             # Get voice from request, default to 'af_heart' if not specified
             voice = request.voice if request.voice else 'af_heart'
-            
+
+            # OpenAI-compat speed is validated by core and forwarded via params["speed"];
+            # KPipeline accepts speed natively (see kokoro/pipeline.py __call__).
+            speed = 1.0
+            raw_speed = request.params.get("speed")
+            if raw_speed:
+                try:
+                    speed = min(4.0, max(0.25, float(raw_speed)))
+                except (TypeError, ValueError):
+                    print(f"Kokoro: ignoring unparseable speed {raw_speed!r}", file=sys.stderr)
+
             # Generate audio using Kokoro pipeline
-            generator = self.pipeline(request.text, voice=voice)
+            generator = self.pipeline(request.text, voice=voice, speed=speed)
             
             speechs = []
             # Get all the audio segment
@@ -75,7 +85,9 @@ class BackendServicer(backend_pb2_grpc.BackendServicer):
                 print(f"Generated audio segment {i}: gs={gs}, ps={ps}", file=sys.stderr)
             # Merges the audio segments and writes them to the destination
             speech = torch.cat(speechs, dim=0)
-            sf.write(request.dst, speech, 24000)
+            # Distributed workers hand us a staging file with no extension, so the
+            # format has to be explicit: soundfile cannot infer it from the path.
+            sf.write(request.dst, speech, 24000, format="WAV")
 
         except Exception as err:
             return backend_pb2.Result(success=False, message=f"Unexpected {err=}, {type(err)=}")

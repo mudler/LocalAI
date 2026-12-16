@@ -44,6 +44,7 @@ type jsonRow struct {
 	Key       string         `json:"key,omitempty"`
 	Ids       []string       `json:"ids,omitempty"`
 	Hidden    bool           `json:"hidden,omitempty"`
+	Origin    string         `json:"origin,omitempty"`
 }
 
 // NewJSON returns a Store. With an empty dir it keeps everything in memory.
@@ -91,19 +92,27 @@ func (s *jsonStore) change(f func(*jsonFile)) error {
 
 func (r jsonRow) sticky() bool { return r.Key != "" && len(r.Ids) > 0 }
 
-// trim keeps the newest MaxPerUser rows of the principal that are not past
-// MaxAge counted back from at. Set rows stay. Rows are in id order.
-func (f *jsonFile) trim(principal string, at time.Time) {
+// trim keeps, of the principal's rows that are not past MaxAge counted back
+// from at, the newest of the budget of origin: MaxPerUser of the host's own
+// rows, MaxPerOrigin of the rows of an add-on. Set rows stay. Rows are in id
+// order.
+func (f *jsonFile) trim(principal, origin string, at time.Time) {
 	cutoff := at.Add(-MaxAge)
+	most := MaxPerUser
+	if origin != "" {
+		most = MaxPerOrigin
+	}
 	kept := 0
 	keep := make([]bool, len(f.Rows))
 	for i := len(f.Rows) - 1; i >= 0; i-- {
 		r := f.Rows[i]
-		if r.Principal != principal || r.sticky() {
+		switch {
+		case r.Principal != principal || r.sticky():
 			keep[i] = true
-			continue
-		}
-		if kept < MaxPerUser && !r.Created.Before(cutoff) {
+		case r.Created.Before(cutoff):
+		case r.Origin != origin:
+			keep[i] = true
+		case kept < most:
 			keep[i] = true
 			kept++
 		}
@@ -120,7 +129,7 @@ func (f *jsonFile) trim(principal string, at time.Time) {
 func newJSONRow(id int64, n Notification) jsonRow {
 	return jsonRow{ID: id, Principal: n.Principal, Kind: n.Kind, Status: n.Status, Source: n.Source,
 		Title: n.Title, Body: n.Body, Link: n.Link, Created: n.Created, Code: n.Code, Params: n.Params,
-		Key: n.Key, Ids: slices.Clone(n.Ids)}
+		Key: n.Key, Ids: slices.Clone(n.Ids), Origin: n.Origin}
 }
 
 func (s *jsonStore) Add(_ context.Context, n Notification) (int64, error) {
@@ -132,7 +141,7 @@ func (s *jsonStore) Add(_ context.Context, n Notification) (int64, error) {
 		f.Next++
 		id = f.Next
 		f.Rows = append(f.Rows, newJSONRow(id, n))
-		f.trim(n.Principal, n.Created)
+		f.trim(n.Principal, n.Origin, n.Created)
 	})
 	return id, err
 }
@@ -166,7 +175,7 @@ func (s *jsonStore) Upsert(_ context.Context, n Notification, mode UpsertMode) (
 		case ResultUpdated:
 			r := &f.Rows[at]
 			r.Kind, r.Status, r.Source, r.Title, r.Body, r.Link = n.Kind, n.Status, n.Source, n.Title, n.Body, n.Link
-			r.Code, r.Params, r.Ids = n.Code, n.Params, slices.Clone(n.Ids)
+			r.Code, r.Params, r.Ids, r.Origin = n.Code, n.Params, slices.Clone(n.Ids), n.Origin
 			out = toNotification(*r)
 		default:
 			// A revived item is a new row, so it sorts first and clients that
@@ -177,7 +186,7 @@ func (s *jsonStore) Upsert(_ context.Context, n Notification, mode UpsertMode) (
 			f.Next++
 			f.Rows = append(f.Rows, newJSONRow(f.Next, n))
 			out = toNotification(f.Rows[len(f.Rows)-1])
-			f.trim(n.Principal, n.Created)
+			f.trim(n.Principal, n.Origin, n.Created)
 		}
 	})
 	if err != nil {
@@ -189,7 +198,7 @@ func (s *jsonStore) Upsert(_ context.Context, n Notification, mode UpsertMode) (
 func toNotification(r jsonRow) Notification {
 	return Notification{ID: r.ID, Principal: r.Principal, Kind: r.Kind, Status: r.Status, Source: r.Source, Title: r.Title,
 		Body: r.Body, Link: r.Link, Read: r.Read, Created: r.Created, Code: r.Code, Params: r.Params, Key: r.Key,
-		Ids: slices.Clone(r.Ids), Hidden: r.Hidden}
+		Ids: slices.Clone(r.Ids), Hidden: r.Hidden, Origin: r.Origin}
 }
 
 func (s *jsonStore) List(_ context.Context, principal string, unreadOnly bool, limit int) ([]Notification, error) {
@@ -280,4 +289,27 @@ func (s *jsonStore) Delete(_ context.Context, principal string, ids []int64) err
 
 func (s *jsonStore) DeleteAll(_ context.Context, principal string, readOnly bool) (int, error) {
 	return s.remove(principal, func(r jsonRow) bool { return !readOnly || r.Read })
+}
+
+func (s *jsonStore) Origins(context.Context) ([]string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []string
+	for _, r := range s.st.Rows {
+		if r.Origin != "" && !slices.Contains(out, r.Origin) {
+			out = append(out, r.Origin)
+		}
+	}
+	return out, nil
+}
+
+func (s *jsonStore) DeleteOrigin(_ context.Context, origin string) error {
+	if origin == "" {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.change(func(f *jsonFile) {
+		f.Rows = slices.DeleteFunc(f.Rows, func(r jsonRow) bool { return r.Origin == origin })
+	})
 }

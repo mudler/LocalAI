@@ -1,0 +1,12 @@
+{
+  "name": "no path holds, so anything else is taken",
+  "config": {
+    "paths": [
+      {"id": "urgent", "when": [{"path": "labels", "type": "list", "items": "text", "op": "is", "value": "urgent"}]}
+    ],
+    "else": true
+  },
+  "in": {"labels": ["inbox", "billing"]},
+  "out": {"else": {"labels": ["inbox", "billing"]}},
+  "skip": ["urgent"]
+}

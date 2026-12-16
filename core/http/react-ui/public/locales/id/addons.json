@@ -1,4 +1,38 @@
 {
+  "publisher": {
+    "refusals": {
+      "publisher_unavailable": "Verifikasi penerbit tidak tersedia.",
+      "publisher_repository_scope": "Repositori tidak ada dalam daftar penerbit ini.",
+      "publisher_source_pin": "Tanda tangan tidak memenuhi kebijakan penanda tangan sumber.",
+      "publisher_missing_transparency": "Bukti transparansi tidak tersedia.",
+      "publisher_repository_binding": "Tanda tangan tidak membuktikan repositori OCI untuk berkas ini.",
+      "publisher_unrecognized": "Penerbit tidak dikenal.",
+      "publisher_signer_mismatch": "Tanda tangan tidak sesuai dengan penerbit OIDC atau identitas penerbit.",
+      "publisher_digest_mismatch": "Subjek yang ditandatangani tidak cocok dengan repositori dan digest berkas.",
+      "publisher_invalid_evidence": "Tanda tangan atau bukti verifikasi tidak valid."
+    },
+    "title": "Penerbit tepercaya",
+    "open": "Tambahkan penerbit tepercaya",
+    "label": "Nama tampilan",
+    "root": "Berkas akar kepercayaan publik Sigstore",
+    "fingerprint": "Sidik jari SHA-256",
+    "issuer": "Penerbit OIDC persis",
+    "identity": "Identitas persis penanda tangan sertifikat",
+    "repositories": "Repositori OCI persis (satu per baris)",
+    "independent": "Dapatkan sidik jari dari penerbit melalui saluran independen yang terautentikasi, bukan bersama berkas.",
+    "expected": "Sidik jari yang diharapkan",
+    "mismatch": "Sidik jari tidak cocok. Konfirmasikan dengan penerbit.",
+    "review": "Tinjau penerbit",
+    "add": "Tambahkan penerbit",
+    "success": "Penerbit ditambahkan untuk repositori ini.",
+    "remove": "Hapus penerbit",
+    "withdraw": "Penerbit ini tidak lagi dipercaya untuk repositori ini. Pengaya yang sudah terpasang tidak dihapus.",
+    "previewFailed": "Tidak dapat meninjau penerbit. Periksa berkas akar dan repositori.",
+    "saveFailed": "Tidak dapat menyimpan penerbit.",
+    "listFailed": "Tidak dapat memuat penerbit tepercaya.",
+    "removeFailed": "Tidak dapat menghapus penerbit.",
+    "stale": "Kebijakan penerbit berubah. Tinjau kembali."
+  },
   "actions": {
     "blocked": "Aksi sebelumnya pada add-on ini belum dikonfirmasi. Periksa statusnya atau abaikan terlebih dahulu.",
     "checkStatus": "Periksa status",
@@ -107,7 +141,8 @@
       "chat": "Aplikasi obrolan",
       "tools": "Alat",
       "models": "Model"
-    }
+    },
+    "adds": "Yang ditambahkannya"
   },
   "catalog": {
     "allLibraries": "Semua pustaka",
@@ -158,7 +193,10 @@
     "unavailable": "Add-on tidak tersedia saat ini. Coba lagi sebentar lagi.",
     "unknownOutcome": "Hasil tidak dapat dikonfirmasi. Periksa statusnya sebelum mencoba lagi.",
     "busy": "Server add-on sedang sibuk dan tidak menjawab tepat waktu. Coba lagi sebentar lagi.",
-    "needsNewerHost": "Add-on ini membutuhkan LocalAI yang lebih baru. Perbarui LocalAI, lalu coba lagi. Tidak ada yang terpasang."
+    "needsNewerHost": "Add-on ini membutuhkan LocalAI yang lebih baru. Perbarui LocalAI, lalu coba lagi. Tidak ada yang terpasang.",
+    "requiredByDeployment": "Server ini mewajibkan add-on ini. Tidak ada yang diubah.",
+    "identityChanged": "Berkas ini berasal dari pustaka, kanal, atau penanda tangan lain daripada add-on yang terpasang atau memiliki data di server ini. Copot dan hapus datanya terlebih dahulu.",
+    "incompatibleData": "Versi ini tidak dapat membaca data yang dimiliki add-on di server ini."
   },
   "installed": {
     "disabled": "Nonaktif",
@@ -179,7 +217,7 @@
       "name": "Masukkan nama hingga 256 karakter.",
       "reference": "Ini tidak terlihat seperti nama referensi. Gunakan nama kredensial yang dikonfigurasi, bukan rahasianya.",
       "required": "Wajib diisi bila tanda tangan diwajibkan.",
-      "url": "Masukkan alamat http atau https.",
+      "url": "Masukkan alamat http, https, atau oci://.",
       "urlCredentials": "Alamat tidak boleh berisi nama pengguna atau kata sandi.",
       "urlQuery": "Alamat tidak boleh berisi query string atau fragmen.",
       "either": "Use the exact identity or the pattern, not both.",
@@ -205,7 +243,7 @@
     "hints": {
       "id": "Huruf kecil, angka, dan tanda hubung. Tidak dapat diubah nanti.",
       "reference": "Nama kredensial yang dikonfigurasi administrator di server ini. Jangan pernah menempelkan token atau kata sandi di sini.",
-      "url": "Alamat https tanpa kredensial dan tanpa query string.",
+      "url": "Alamat https atau oci:// tanpa kredensial dan tanpa query string.",
       "identityRegex": "An anchored pattern, from ^ to $, used instead of the exact identity. Backend libraries use it so builds from master and from tags both verify.",
       "sourceRepository": "The https address of the repository the signature must be made for, such as https://github.com/owner/repo. LocalAI compares it exactly with the signing certificate.",
       "format": "A library index uses the shared library entry shape. A gallery index is a model or backend gallery, as the gallery flags name it.",
@@ -299,7 +337,18 @@
   "page": {
     "back": "Kembali ke add-on",
     "body": "Rilis ini belum dapat membuka halaman add-on. Add-on tetap berjalan.",
-    "title": "Halaman ini belum tersedia"
+    "title": "Halaman ini belum tersedia",
+    "about": "Tentang",
+    "adminOnly": "Hanya administrator yang melihat tab ini.",
+    "crumbs": "Jejak navigasi",
+    "removed": "Add-on telah dihapus.",
+    "tab": {
+      "overview": "Ringkasan",
+      "setup": "Penyiapan Anda",
+      "permissions": "Apa yang boleh dilakukan",
+      "settings": "Pengaturan",
+      "updates": "Pembaruan dan data"
+    }
   },
   "shell": {
     "loading": "Memuat {{title}}",
@@ -379,7 +428,7 @@
     "updateTo": "Pembaruan {{version}}",
     "needsSetup": "Perlu disiapkan"
   },
-  "supporting": "Perangkat lunak yang Anda pasang untuk memberi LocalAI halaman dan alat chat baru. Masing-masing berjalan sendiri dan hanya meminta yang dicantumkannya.",
+  "supporting": "Perangkat lunak yang memberi LocalAI halaman dan alat chat baru.",
   "tabs": {
     "apps": "Terpasang",
     "browse": "Cari add-on",
@@ -397,6 +446,7 @@
     "issuer": "Penerbit tanda tangan",
     "library": "Pustaka",
     "mode": {
+      "publisher": "Tanda tangan dan digest diperiksa dengan penerbit tepercaya untuk repositori ini",
       "digest": "Digest diperiksa",
       "signed": "Bertanda tangan dan digest diperiksa"
     },
@@ -423,6 +473,16 @@
     "unknown": "Hasilnya belum diketahui. Mungkin sudah diterapkan. Periksa statusnya sebelum meminta lagi.",
     "refresh": "Periksa status"
   },
+  "artifactViewer": {
+    "private": "Hanya untuk Anda",
+    "play": "Putar",
+    "progress": "Memuat, {{percent}}%",
+    "truncated": "Hanya 1 MiB pertama yang ditampilkan.",
+    "broken": "Berkas ini tidak dapat ditampilkan di sini.",
+    "left": "Halaman ini mencoba membuka halaman lain, jadi ditutup.",
+    "frameTitle": "Pratinjau {{name}}",
+    "retry": "Coba lagi"
+  },
   "artifact": {
     "title": "File siap",
     "loading": "Memuat file",
@@ -436,6 +496,8 @@
     "failed": "File tidak dapat diselesaikan. Tidak ada yang dapat diunduh. Ekspor lagi.",
     "expired": "File ini telah kedaluwarsa dan dihapus. Data sumbernya tidak berubah. Ekspor lagi.",
     "download": "Unduh",
+    "sealed": "File ini tidak dapat diunduh atau dipratinjau.",
+    "openPreview": "Buka pratinjau",
     "states": {
       "loading": "Memuat",
       "withdrawn": "Tidak tersedia",
@@ -449,6 +511,83 @@
     },
     "downloadDenied": "File ini tidak dapat diunduh lagi. Akses Anda ke sumbernya berubah atau file telah kedaluwarsa.",
     "downloadFailed": "Pengunduhan tidak selesai. Coba lagi."
+  },
+  "portable": {
+    "title": "Cadangan portabel",
+    "entry": "Cadangkan / pulihkan semua add-on",
+    "manyTitle": "Cadangkan atau pulihkan semua add-on",
+    "manyDesc": "Pindahkan add-on dan datanya ke instans lain dalam satu berkas terenkripsi. Pilih add-on yang disertakan.",
+    "oneDesc": "Pindahkan data {{name}} ke instans lain dalam satu berkas terenkripsi. Di sini hanya add-on ini yang diekspor atau dipulihkan.",
+    "export": "Ekspor arsip",
+    "import": "Impor arsip",
+    "scope": "Mengekspor berkas persisten, pengaturan, dan rekaman terkait. Add-on terpilih dijeda sebentar saat berkas dibuat.",
+    "stepAddon": "Add-on",
+    "stepAddons": "Pilih add-on",
+    "stepPassphrase": "Lindungi dengan frasa sandi",
+    "stepUnlock": "Buka dengan frasa sandi",
+    "stepFile": "Berkas arsip",
+    "stepReview": "Tinjau sebelum memulihkan",
+    "loading": "Membaca add-on terpasang...",
+    "loadFailed": "Add-on tidak dapat dibaca.",
+    "retry": "Coba lagi",
+    "none": "Tidak ada add-on terpasang.",
+    "selectAll": "Pilih semua",
+    "selected": "{{count}} dari {{total}} dipilih",
+    "maxAddons": "Satu berkas memuat paling banyak {{max}} add-on. Pilih lebih sedikit dan ekspor sisanya lagi.",
+    "requires": "Membutuhkan",
+    "omitted": "Dikecualikan",
+    "depsMissing": "Membutuhkan {{ids}}, yang tidak dipilih. Pasang di tujuan atau pilih juga.",
+    "depsHintOne": "Dependensi tidak ada di berkas ini. Pastikan tujuan memilikinya.",
+    "password": "Frasa sandi",
+    "passwordHint": "Gunakan 12 karakter atau lebih. Simpan terpisah dari berkas: tidak dapat dipulihkan.",
+    "passwordOpenHint": "Frasa sandi yang dipakai saat arsip diekspor.",
+    "show": "Tampilkan",
+    "hide": "Sembunyikan",
+    "strength": {
+      "short": "{{count}} dari 12 karakter",
+      "ok": "Cukup panjang",
+      "good": "Baik",
+      "strong": "Kuat"
+    },
+    "download": "Unduh arsip",
+    "exporting": "Membuat arsip. Add-on terpilih dijeda sebentar.",
+    "exported": "Arsip diunduh.",
+    "keepApart": "Simpan frasa sandi terpisah dari berkas. Siapa pun yang memiliki keduanya dapat membaca kredensial di dalamnya.",
+    "file": "Berkas arsip",
+    "limit": "Ukuran maksimum 64 MiB.",
+    "dropTitle": "Letakkan arsip di sini atau pilih berkas",
+    "dropChange": "pilih berkas lain",
+    "preview": "Pratinjau pemulihan",
+    "previewing": "Membaca arsip...",
+    "contents": "Add-on dalam arsip ini",
+    "scopeTitle": "Arsip ini tidak dapat dipulihkan di sini",
+    "scopeOther": "Arsip ini juga memuat {{others}}. Pemilik memulihkan setiap add-on dalam arsip, jadi halaman ini juga akan menggantinya. Gunakan Cadangkan / pulihkan semua add-on di halaman Add-on.",
+    "scopeAbsent": "Arsip ini tidak memuat add-on ini. Isinya {{others}}.",
+    "mapTitle": "Petakan akun dan agen",
+    "mapHint": "Sebutkan tujuan untuk setiap ID sumber, meskipun ID-nya sama. Untuk instalasi tanpa akun, gunakan local-owner.",
+    "userKind": "Akun",
+    "agentKind": "Agen",
+    "destination": "ID tujuan",
+    "users": "ID pengguna tujuan untuk",
+    "agents": "ID agen tujuan untuk",
+    "agentImport": "Impor agen",
+    "agentImportHint": "Impor agen yang hilang lebih dulu, lalu pratinjau lagi.",
+    "pausedAfter": "Konektor ini tetap dijeda setelah pemulihan sampai Anda menyerahkannya:",
+    "conflictTitle": "Data yang ada akan diganti",
+    "conflictBody": "Add-on ini sudah memiliki data di instans ini. Data sebelumnya disimpan di folder pemulihan masing-masing.",
+    "replace": "Ganti data yang ada",
+    "restore": "Pulihkan arsip",
+    "restoring": "Memulihkan. Jangan tutup halaman ini.",
+    "restored": "Pemulihan selesai.",
+    "resumed": "Konektor dilanjutkan.",
+    "handoffTitle": "Konektor dijeda",
+    "handoffIntro": "Konektor yang dipulihkan tetap dijeda agar dua instans tidak pernah menjawab obrolan yang sama.",
+    "handoff1": "Periksa setiap add-on yang dipulihkan dan biarkan paket konektornya berjalan.",
+    "handoff2": "Hentikan listener di instans sumber.",
+    "handoff3": "Konfirmasi di bawah untuk melanjutkan konektor di sini.",
+    "paused": "Konektor dijeda",
+    "stopped": "Saya sudah menghentikan listener sumber",
+    "resume": "Lanjutkan konektor"
   },
   "recovery": {
     "title": "Pemulihan data",
@@ -556,7 +695,8 @@
       "auth": "Masuk lagi.",
       "denied": "Hanya administrator yang bisa melakukannya, dari sesi peramban mereka sendiri.",
       "network": "Layanan add-on tidak dapat dijangkau.",
-      "unavailable": "Layanan add-on tidak tersedia."
+      "unavailable": "Layanan add-on tidak tersedia.",
+      "required_by_deployment": "Server ini mewajibkan add-on ini, jadi datanya hanya dapat dibersihkan saat perlu dipulihkan."
     }
   },
   "updates": {
@@ -681,7 +821,10 @@
     "checkAgain": "Periksa sekarang",
     "open": "Buka Pembaruan",
     "cancelledNote": "Pembaruan {{name}} dibatalkan. Versi {{version}} tetap berjalan.",
-    "cancelling": "Membatalkan…"
+    "cancelling": "Membatalkan…",
+    "openCount_one": "Buka Pembaruan, {{count}} tersedia",
+    "openCount_other": "Buka Pembaruan, {{count}} tersedia",
+    "checkNowShort": "Periksa sekarang"
   },
   "install": {
     "stepsLabel": "Install steps",
@@ -734,7 +877,6 @@
     "version": "Version",
     "id": "Identifier",
     "sourceUnknown": "Not known",
-    "moreDetails": "Health, trust and updates",
     "updateTitle": "Perbarui ke {{version}}"
   },
   "flow": {
@@ -788,7 +930,13 @@
     "title_one": "{{count}} add-on perlu disiapkan",
     "title_other": "{{count}} add-on perlu disiapkan",
     "connectionBody_one": "memiliki {{count}} koneksi yang belum bisa menjawab. {{reason}}",
-    "connectionBody_other": "memiliki {{count}} koneksi yang belum bisa menjawab. {{reason}}"
+    "connectionBody_other": "memiliki {{count}} koneksi yang belum bisa menjawab. {{reason}}",
+    "count_one": "{{count}} perlu perhatian Anda",
+    "count_other": "{{count}} perlu perhatian Anda",
+    "reviewAll": "Tinjau semua",
+    "hide": "Sembunyikan daftar",
+    "sumFailed": "{{name}} gagal dimulai",
+    "sumSetup": "{{name}} perlu disiapkan"
   },
   "meta": {
     "builtin": "Bawaan",
@@ -809,8 +957,6 @@
     "saveFailed": "Pilihan tidak dapat disimpan."
   },
   "settingsTab": {
-    "overview": "Ringkasan",
-    "settings": "Pengaturan",
     "tabsLabel": "Detail {{name}}",
     "off": "Aktifkan {{name}} untuk mengubah pengaturannya.",
     "pageLink": "Pengaturan",
@@ -820,7 +966,11 @@
     }
   },
   "hostAccess": {
-    "addonsTitle": "Add-on",
+    "credentialHosts": {
+      "body": "Add-on ini meminta untuk mengatur nama pengguna dan kata sandi untuk registry berikut:",
+      "title": "Kata sandi registry"
+    },
+    "addonsTitle": "Diizinkan",
     "approve": {
       "action": "Setujui dan perbarui",
       "body": "Versi {{current}} dari {{name}} tetap berjalan. Jika Anda setuju, versi baru dapat menjalankan aksi ini. Yang baru ditandai.",
@@ -864,12 +1014,22 @@
       "turnOff": "Matikan",
       "turnOn": "Nyalakan",
       "typeLabel": "Untuk mengonfirmasi, ketik: {{phrase}}",
-      "withOptional": "Operasi opsional disertakan."
+      "withOptional": "Operasi opsional disertakan.",
+      "stateOn": "Aktif",
+      "stateOff": "Mati",
+      "revokeConfirmTitle": "Cabut semua izin menyeluruh?",
+      "revokeConfirmBody": "{{names}} kehilangan akses yang diberikan sakelar menyeluruh. Izin yang Anda berikan sendiri dan izin dari deployment tetap ada. Add-on yang kehilangan akses yang diwajibkannya akan berhenti."
     },
     "requiredNotAllowed": "Izin yang diperlukan belum diberikan untuk operasi berikut: {{ops}}.",
     "existingGrants": "Instalasi ini hanya menggunakan izin yang sudah ada. Tidak ada akses host baru yang diberikan.",
     "cannotInstallBlocked": "Add-on ini butuh {{ops}}, yang diblokir oleh kebijakan administrator. Add-on tidak dapat dipasang.",
     "cannotInstallUnsupported": "Add-on ini butuh {{ops}}, yang tidak didukung LocalAI ini. Add-on tidak dapat dipasang.",
+    "cannotInstallUnavailable": "Add-on ini membutuhkan {{ops}}, yang tidak tersedia di deployment ini. Add-on tidak dapat diinstal.",
+    "unavailable": {
+      "intro": "Operasi ini tidak dapat berjalan di sini. Operasi ini tidak ditawarkan untuk persetujuan dan tidak ada yang diberikan untuknya.",
+      "required": "Wajib",
+      "title": "Tidak tersedia di deployment ini"
+    },
     "chip": "Menunggu persetujuan",
     "confirm": {
       "revokeBody": "{{name}} kehilangan semua yang Anda atau sakelar umum izinkan. Izin dari deployment tetap. Jika kehilangan akses yang dibutuhkan, add-on berhenti.",
@@ -887,26 +1047,29 @@
       "confirmAction": "Tambah aturan",
       "confirmBody": "Berlaku untuk: {{target}}. Langsung berlaku. Panggilan yang sedang berjalan diselesaikan.",
       "confirmTitle": "Jangan pernah izinkan {{entry}}?",
-      "entry": "Operasi, keluarga, atau *",
+      "entry": "Yang diblokir",
       "everything": "Semuanya",
       "fromFile": "Ditetapkan di deployment",
-      "hint": "Keluarga diakhiri titik, misalnya egress. Nama persis seperti egress.check. Tanda bintang memblokir semuanya.",
+      "hint": "Tulis nama satu operasi (egress.check), satu grup utuh dengan titik di akhir (egress.), atau * untuk memblokir semuanya.",
       "intro": "Operasi yang tidak boleh dipakai add-on mana pun, apa pun yang mengizinkannya. Aturan di sini selalu menang.",
-      "invalid": "Tulis operasi seperti egress.check, keluarga seperti egress., atau *.",
+      "invalid": "Tulis operasi seperti egress.check, grup seperti egress., atau *.",
       "none": "Belum ada aturan.",
       "remove": "Hapus",
       "removeNamed": "Hapus aturan {{entry}} untuk {{target}}",
       "removed": "Aturan dihapus.",
       "target": "Berlaku untuk",
       "title": "Jangan pernah izinkan",
-      "willStop": "akan berhenti, membutuhkannya"
+      "willStop": "akan berhenti, membutuhkannya",
+      "addTitle": "Tambah aturan"
     },
-    "emptyBody": "Add-on yang meminta akses host muncul di sini setelah dipasang.",
+    "emptyBody": "Tab ini menampilkan apa yang boleh dilakukan setiap add-on di server ini. Saat Anda memasang add-on yang meminta akses host, add-on itu muncul di sini dengan satu sakelar untuk tiap tindakan. Pembaruan yang meminta lebih banyak menunggu keputusan Anda di sini.",
     "emptyTitle": "Belum ada add-on terpasang",
     "errors": {
       "approval_required": "Add-on ini butuh akses host. Setujui di dialog instalasi di browser.",
+      "unsigned_not_acknowledged": "Tidak ada yang dipasang. Tinjau add-on lagi dan konfirmasikan bahwa Anda memercayainya.",
       "approval_stale": "Paket berubah sejak Anda melihatnya. Tinjau daftar baru dan setujui lagi.",
       "blocked_by_policy": "Kebijakan administrator memblokir operasi yang dibutuhkan add-on ini. Tidak ada yang diubah.",
+      "operation_unavailable": "Operasi yang dibutuhkan add-on ini tidak tersedia di deployment ini. Tidak ada yang diubah.",
       "locked_by_deployment": "Akses host dikunci. Anda tidak dapat mengubahnya di sini.",
       "install_locked_deployment": "Instalasi tidak masuk antrean. Administrator server menonaktifkan perubahan izin host dari browser.",
       "install_locked_no_auth": "Instalasi tidak masuk antrean. Masuk pengguna nonaktif, jadi server ini tidak mengizinkan perubahan izin host dari browser.",
@@ -914,11 +1077,26 @@
       "revision_conflict": "Akses host berubah di tempat lain. Halaman dibaca ulang. Periksa lalu coba lagi."
     },
     "family": {
+      "credentials": "Kredensial registry",
       "connector": "Konektor",
       "egress": "Pemeriksaan jaringan",
       "finetune": "Fine-tuning",
       "quantize": "Kuantisasi",
-      "workspace": "Berkas ruang kerja"
+      "workspace": "Berkas ruang kerja",
+      "agent": "Agen Anda",
+      "backends": "Backend",
+      "branding": "Tampilan server",
+      "client": "Klien tertaut",
+      "conversation": "Percakapan Anda",
+      "delegation": "Pilihan Anda",
+      "events": "Peristiwa",
+      "inbox": "Notifikasi",
+      "model": "Model Anda",
+      "models": "Model",
+      "settings": "Pengaturan",
+      "setup": "Halaman penyiapan",
+      "system": "Mesin ini",
+      "tool": "Alat Anda"
     },
     "fileEntry": "Ditetapkan di berkas kebijakan atau flag deployment.",
     "identityMismatch": "Izin ini diberikan untuk paket lain dengan nama yang sama. Izin tidak berlaku. Hapus.",
@@ -973,7 +1151,15 @@
       "queuedBody": "Pembaruan ada dalam antrean dan berjalan di latar belakang.",
       "cancellingTitle": "Membatalkan pembaruan {{name}}",
       "failedTitle": "Pembaruan {{name}} ke {{version}} gagal",
-      "reviewAgain": "Tinjau lagi"
+      "reviewAgain": "Tinjau lagi",
+      "adds": "Akses baru yang diminta:"
+    },
+    "nothingAllowed": "Belum ada yang diizinkan",
+    "allowedCount": "{{allowed}} dari {{total}} diizinkan",
+    "sections": {
+      "waiting": "Menunggu keputusan Anda",
+      "waitingHint": "Pembaruan ini meminta akses lebih banyak daripada versi yang Anda jalankan. Tidak ada yang berubah sampai Anda menyetujui.",
+      "allowedHint": "Apa yang boleh dilakukan setiap add-on di server ini. Matikan sakelar untuk mencabut akses itu."
     }
   },
   "oauthClient": {
@@ -1029,7 +1215,7 @@
   "file": {
     "button": "Pasang dari berkas",
     "checking": "Memeriksa berkas…",
-    "pick": "Pilih berkas zip add-on",
+    "pick": "Pilih zip add-on atau bundle bertanda tangan",
     "rejected": "Berkas tidak diterima.",
     "gone": "Berkas sudah tidak ada. Berkas disimpan satu jam setelah diunggah. Unggah lagi.",
     "installTitle": "Pasang {{name}} dari berkas?",
@@ -1040,6 +1226,8 @@
     "upgraded": "{{name}} sekarang berjalan di versi {{version}}.",
     "unsignedTitle": "Berkas lokal, tanpa tanda tangan",
     "unsignedNotice": "Tidak ada yang menandatangani berkas ini, jadi LocalAI tidak bisa tahu siapa yang membuatnya. Pasang hanya jika Anda memercayai asalnya.",
+    "unsignedControlAck": "Saya memercayai berkas ini dan ingin memberinya kendali tersebut.",
+    "unsignedControlNotice": "Tidak ada tanda tangan pada berkas ini, sehingga LocalAI tidak dapat mengetahui pembuatnya. Berkas ini meminta kendali atas instance ini, termasuk kredensial unduhannya.",
     "unsignedShort": "Berkas lokal, tanpa tanda tangan",
     "badge": "Berkas lokal, tanpa tanda tangan",
     "sourceValue": "Berkas lokal, tanpa tanda tangan",
@@ -1060,7 +1248,18 @@
     },
     "progress": "Memasang {{name}} dari berkas. Proses berjalan di latar belakang.",
     "failedTitle": "Pemasangan {{name}} dari berkas gagal",
-    "failedHint": "Berkas disimpan satu jam. Pilih Coba lagi untuk memakainya sekali lagi."
+    "failedHint": "Berkas disimpan satu jam. Pilih Coba lagi untuk memakainya sekali lagi.",
+    "signed": {
+      "sourcesTitle": "Sumber pustaka yang diminta",
+      "sourcesApprove": "Daftarkan semua sumber yang tercantum dengan kebijakan penanda tangan ini",
+      "title": "Berkas bertanda tangan",
+      "signer": "Penanda tangan",
+      "issuer": "Masuk melalui",
+      "library": "Alamat pustaka",
+      "official": "Pustaka resmi LocalAI",
+      "newLibrary": "Tanda tangan sudah diperiksa. Tanda tangan tidak mencakup alamat pustaka, yang merupakan pernyataan berkas. Server ini tidak memiliki pustaka {{library}}: pemasangan yang selesai akan menambahkannya. Pustaka itu lalu hanya melayani add-on yang Anda pasang dari berkasnya, di sini pembaruannya, yang harus berasal dari penanda tangan ini. Untuk menjelajahinya, tambahkan sendiri: hapus dari daftar pustaka lalu tambahkan lagi.",
+      "knownLibrary": "Tanda tangan sudah diperiksa. Server ini sudah memiliki pustaka {{library}}, sumber pembaruan berikutnya."
+    }
   },
   "notice": {
     "enableFailedTitle": "{{name}} tidak dapat diaktifkan",
@@ -1132,7 +1331,8 @@
     "reviewBody": "Paket meminta akses host lebih banyak daripada yang Anda setujui. Periksa daftarnya lagi sebelum dipasang.",
     "refused": "{{name}} tidak diantrekan. {{reason}}",
     "noAnswer": "Server tidak memberi jawaban untuk add-on ini.",
-    "notInLibrary": "Add-on ini tidak ada lagi di pustaka Anda."
+    "notInLibrary": "Add-on ini tidak ada lagi di pustaka Anda.",
+    "remove": "Keluarkan dari antrean"
   },
   "plugins": {
     "views": {
@@ -1282,7 +1482,8 @@
       "state": {
         "update": "Pembaruan tersedia",
         "blocked": "Pembaruan diblokir",
-        "needsReenable": "Nonaktif"
+        "needsReenable": "Nonaktif",
+        "needsSetup": "Perlu disiapkan"
       },
       "reenableTitle": "Plugin ini sekarang menjalankan kode di sandbox chat Anda",
       "reenableBody": "Sebuah pembaruan menambahkan kode ke plugin ini, jadi plugin ini nonaktif di chat Anda sampai Anda mengaktifkannya lagi.",
@@ -1295,7 +1496,10 @@
       "removed": "{{name}} dihapus.",
       "rollbackTitle": "Kembalikan {{name}}?",
       "rollbackBody": "Versi yang terpasang sebelum versi ini kembali. Chat menggunakannya mulai pesan berikutnya.",
-      "rolledBack": "{{name}} dikembalikan."
+      "rolledBack": "{{name}} dikembalikan.",
+      "setupTitle": "Plugin ini memerlukan pengaturan Anda",
+      "setupBody": "Konektornya tetap mati sampai Anda mengisinya.",
+      "setup": "Siapkan"
     },
     "details": {
       "loadFailed": "Tidak dapat memuat plugin ini."
@@ -1309,8 +1513,13 @@
       "unset": "Belum diatur",
       "save": "Simpan",
       "saved": "Tersimpan.",
-      "secretTitle": "Pengaturan rahasia hadir di versi mendatang",
-      "secretBody": "LocalAI belum dapat menyimpan ini: {{names}}. Bagian plugin yang memerlukannya dilewati."
+      "needsSetup": "Plugin ini memerlukan pengaturan Anda sebelum dapat terhubung.",
+      "secretKept": "Tersimpan. Biarkan kosong untuk mempertahankannya.",
+      "secretSet": "Tersimpan",
+      "secretClear": "Hapus",
+      "reenter": "Ketik lagi untuk mengirimkannya ke alamat di bawah.",
+      "addresses": "Terhubung ke",
+      "sends": "Mengirim: {{names}}"
     },
     "update": {
       "title": "Perbarui {{name}}",
@@ -1395,12 +1604,640 @@
       "limit_reached": "Batas marketplace atau pemasangan telah tercapai.",
       "fetch_failed": "LocalAI tidak dapat membaca plugin atau marketplace. Log server berisi penyebabnya.",
       "plugins_unavailable": "Plugin tidak tersedia di server ini.",
-      "rate_limited": "Terlalu banyak peninjauan plugin saat ini. Tunggu sebentar lalu coba lagi."
+      "rate_limited": "Terlalu banyak peninjauan plugin saat ini. Tunggu sebentar lalu coba lagi.",
+      "confirm_address": "Alamat berubah. Periksa lalu simpan lagi.",
+      "secret_again": "Ketik lagi rahasianya untuk alamat yang baru."
     },
     "job": {
       "installed": "{{name}} sudah terpasang.",
       "updated": "{{name}} sudah diperbarui.",
       "unknown": "{{name}} belum ada di daftar. Perubahan mungkin masih berjalan, atau gagal: notifikasimu memberi tahu hasilnya."
+    }
+  },
+  "required": {
+    "note": "Server ini mewajibkan add-on ini, jadi tidak dapat dimatikan atau dihapus.",
+    "noPurge": "Server ini mewajibkan add-on ini, jadi datanya hanya dapat dibersihkan saat perlu dipulihkan.",
+    "restoreRestarts": "Add-on berhenti selama pemulihan lalu berjalan kembali."
+  },
+  "setupPage": {
+    "bar": "Ini adalah halaman penyiapan server {{appName}} ini. Anda dapat keluar dan menyelesaikannya nanti.",
+    "skip": "Lewati dulu"
+  },
+  "delegation": {
+    "remindersOnly": "Di sini Anda memilih kotak masuk atau koneksi hanya untuk pengingat. Kini add-on ini juga meminta mengirim pesannya sendiri: jika Anda menyimpan, ia boleh memakai pilihan Anda. Sebelum menyimpan, hapus yang tidak Anda inginkan.",
+    "remindInbox": "Ingatkan Anda di notifikasi LocalAI",
+    "remindInboxNote": "Pengingat muncul di notifikasi LocalAI Anda, dan di browser jika Anda mengaktifkan notifikasi di sana.",
+    "intro": "Add-on ini meminta untuk bertindak atas nama Anda saat Anda tidak menggunakannya. Pilih apa yang boleh digunakannya. Ia hanya melihat nama, dan Anda dapat menghentikannya kapan saja.",
+    "introAgent": "Pengaya ini meminta untuk bertindak atas nama Anda saat Anda tidak menggunakannya. Pilih apa yang boleh digunakannya. Pengaya ini melihat nama pilihan Anda dan nama alat yang Anda centang beserta asalnya, dan Anda dapat menghentikannya kapan saja.",
+    "namesHidden": "Pengaya ini belum melihat nama alat yang Anda centang. Simpan untuk mengizinkannya.",
+    "connection": "Koneksi tempat ia boleh mengirimi Anda pesan",
+    "model": "Model yang boleh dijalankannya untuk Anda",
+    "none": "Tidak ada",
+    "modelNote": "Panggilannya dihitung dalam penggunaan dan kuota Anda.",
+    "agent": "Agen yang boleh dijalankan untuk Anda",
+    "agentNumbered": "Agen {{number}} yang boleh dijalankan untuk Anda",
+    "agentToolsOf": "Agen yang alatnya boleh digunakan",
+    "agentToolsOfNumbered": "Agen {{number}} yang alatnya boleh digunakan",
+    "addAgent": "Tambahkan agen lain",
+    "removeAgent": "Hapus agen ini",
+    "agentToolsNote": "Hanya alat yang Anda centang yang berjalan. Alat yang hanya membaca sudah tercentang, kecuali yang membaca data Anda sendiri dan yang milik add-on lain; alat yang dapat menulis, mengirim, atau membelanjakan tetap mati sampai Anda mencentangnya. Alat yang ditambahkan ke agen nanti tetap mati sampai Anda mencentangnya di sini.",
+    "noTools": "Agen ini tidak punya alat.",
+    "agentGone": "Agen yang Anda pilih sudah tidak ada, jadi prosesnya ditolak. Pilih agen lain atau tidak ada.",
+    "agentUnavailable": "Alat agen ini tidak dapat dibaca saat ini, misalnya karena foldernya dihapus. Pilihan Anda untuknya tetap disimpan. Perbaiki agen, atau hapus di sini.",
+    "agentUnreadable": "Alat agen ini tidak dapat dibaca saat ini, misalnya karena foldernya dihapus. Perbaiki agen sebelum memilihnya.",
+    "oneAgentOnly": "Versi add-on ini hanya dapat memakai satu agen, sehingga jalannya ditolak. Hapus yang lain lalu simpan.",
+    "reconfirm": "Ada yang berubah sejak Anda memilih: alat agen atau apa yang boleh dilakukannya. Prosesnya hanya memakai yang sudah Anda konfirmasi. Periksa alatnya dan simpan lagi.",
+    "toolsChanged": "Alat-alat ini berubah dan sekarang mati:",
+    "stale": "Agen berubah saat halaman ini terbuka: alatnya atau apa yang boleh dilakukannya. Tidak ada yang disimpan. Periksa alatnya dan simpan lagi.",
+    "agentNote": "Agen berjalan sebagai Anda, dengan model dan instruksi agen itu sendiri. Prosesnya dihitung dalam penggunaan dan kuota Anda dan tampil di riwayat agen, tempat Anda bisa menghentikannya.",
+    "toolCalls": "Izinkan membaca dengan alat yang dicentang",
+    "toolCallsNote": "Add-on menjalankan sendiri alat dicentang yang hanya membaca, tanpa agen atau model, juga saat Anda tidak menggunakannya, dan melihat hasilnya. Alat yang dapat menulis, mengirim, atau membelanjakan tidak pernah dijalankan dengan cara ini.",
+    "conversations": "Izinkan add-on ini menulis di percakapan Anda",
+    "conversationsNote": "Hanya di percakapan tempat Anda memakai salah satu alatnya, di aplikasi web ini atau di chat langsung pada koneksi Anda. Pesannya ditandai dengan namanya. Agen Anda membacanya sebagai informasi, bukan instruksi Anda.",
+    "inbox": "Izinkan add-on ini mengirimi Anda notifikasi",
+    "inboxNote": "Notifikasi muncul di notifikasi LocalAI Anda, ditandai dengan namanya, dan di peramban tempat Anda mengaktifkan notifikasi. Add-on ini tidak dapat membaca notifikasi Anda.",
+    "saved": "Tersimpan.",
+    "loadFailed": "Tidak dapat memuat pilihan Anda.",
+    "saveFailed": "Tidak dapat menyimpan pilihan Anda.",
+    "ownSession": "Buka halaman ini di sesi browser Anda sendiri untuk mengubah pilihan.",
+    "note": {
+      "off": "Koneksi ini mati: pesan menunggu sampai Anda menyalakannya.",
+      "unavailable": "Koneksi ini tidak dapat menerima pesan.",
+      "noChat": "Koneksi ini tidak memiliki obrolan notifikasi untuk pengiriman default."
+    }
+  },
+  "blocked": {
+    "label": "Dibagikan kepada Anda di add-on yang tidak dapat Anda gunakan",
+    "shared_one": "{{owner}} membagikan {{count}} item kepada Anda.",
+    "shared_other": "{{owner}} membagikan {{count}} item kepada Anda.",
+    "someone": "Seseorang",
+    "fix": "Anda tidak memiliki akses ke add-on ini; mintalah kepada administrator."
+  },
+  "manual": {
+    "title": "Penerbit belum terverifikasi",
+    "unknownAuthority": "Tanda tangan cocok dengan isi berkas, tetapi penerbit dan entri log tidak dapat diverifikasi. Izinkan hanya berkas ini?",
+    "question": "Tidak ada entri terverifikasi dalam log transparansi. Izinkan hanya berkas ini?",
+    "metadata": "ID dan versi yang tercantum dalam berkas",
+    "expires": "Tinjauan kedaluwarsa pada",
+    "required": "wajib",
+    "optional": "opsional",
+    "hosts": "Host yang dimintakan akses kredensial",
+    "approve": "Setujui izin ini",
+    "install": "Konfirmasi pemasangan",
+    "cancel": "Batal",
+    "allow": "Izinkan berkas ini sekali saja",
+    "installed": "Berkas sudah terpasang.",
+    "cancelled": "Tinjauan dibatalkan.",
+    "missing": "Hasil tinjauan ini tidak lagi tersedia. Periksa add-on yang terpasang sebelum mengambil tindakan apa pun.",
+    "unknown": "Hasilnya belum dikonfirmasi. Periksa status tinjauan; jangan kirim ulang permintaan.",
+    "stale": "Tinjauan ini tidak lagi berlaku. Tinjau kembali berkas tersebut.",
+    "strict": "Kebijakan penerapan mengharuskan penerbit terverifikasi.",
+    "refused": "Berkas ini tidak dapat diverifikasi."
+  },
+  "waiting": {
+    "title_one": "{{count}} perubahan menunggu konfirmasi Anda",
+    "title_other": "{{count}} perubahan menunggu konfirmasi Anda",
+    "supporting": "Sebuah chat atau agen mengusulkan perubahan ini. Belum ada yang diubah: tinjau masing-masing lalu konfirmasi atau batalkan.",
+    "connection": "dengan {{name}}",
+    "expires": "berakhir {{time}}"
+  },
+  "setup": {
+    "agents": "Agen",
+    "agentsRead": "Ia boleh memakai alat yang Anda centang pada agen ini.",
+    "noAgentsTitle": "Anda belum punya agen",
+    "noAgentsBody": "{{name}} bekerja lewat agen Anda. Buat satu, lalu kembali ke sini.",
+    "newAgent": "Agen baru",
+    "openAgent": "Buka agen",
+    "changeAgent": "Ganti",
+    "tools": "Alat",
+    "toolsNamed": "Alat untuk {{name}}",
+    "reading": "Membaca alat {{name}}…",
+    "loading": "Membaca penyiapan Anda…",
+    "loadFailed": "Penyiapan Anda tidak dapat dibaca",
+    "hasAddon": "Memiliki add-on",
+    "mayAct": "Boleh bertindak sendiri",
+    "mayNotAct": "Tidak boleh bertindak sendiri",
+    "toolCount_one": "{{ticked}} dari {{count}} alat",
+    "toolCount_other": "{{ticked}} dari {{count}} alat",
+    "showThem": "Tampilkan",
+    "changedTools": "Berubah pada {{name}}: {{tools}}",
+    "chats": "Di obrolan Anda",
+    "more": "Ia juga boleh",
+    "widens": "Memperluas yang boleh dilakukan",
+    "toolCalls": "Membaca sendiri dengan alat Anda",
+    "on": "Aktif",
+    "off": "Nonaktif",
+    "start": "Siapkan",
+    "undo": "Urungkan",
+    "undone": "Penyiapan sebelumnya dipulihkan.",
+    "undoGone": "Tidak ada yang diurungkan: penyiapan Anda atau sebuah agen berubah sejak disimpan. Periksa dan ubah di sini.",
+    "state": {
+      "ready": "Siap",
+      "attention": "Perlu tindakan Anda",
+      "unset": "Belum disiapkan"
+    },
+    "notify": {
+      "open": "Buka koneksi",
+      "loading": "Mencari obrolan Anda...",
+      "none": "Belum ada obrolan yang dikenal untuk koneksi ini. Kirim pesan sekali ke bot, atau buka koneksi untuk mengaturnya.",
+      "loadFailed": "Tidak dapat membaca obrolan koneksi ini.",
+      "pick": "Obrolan untuk notifikasi",
+      "use": "Gunakan obrolan ini",
+      "done": "Tersimpan. Pemberitahuan dikirim ke {{chat}}.",
+      "failed": "Tidak dapat mengatur obrolan.",
+      "source": {
+        "paired": "dipasangkan",
+        "allowed": "diizinkan",
+        "seen": "pernah menulis ke bot",
+        "place": "tempat bot boleh mengirim"
+      },
+      "using": {
+        "paired": "Memakai obrolan Anda yang dipasangkan {{chat}} untuk pemberitahuan. Ubah di koneksi.",
+        "allowed": "Memakai obrolan {{chat}}, satu-satunya orang yang diizinkan dan pernah menulis ke bot. Pasangkan atau atur di koneksi agar yakin."
+      },
+      "again": "Periksa lagi",
+      "choose": "Pilih obrolan"
+    },
+    "connection": {
+      "title": "Koneksi",
+      "add": "Pilih koneksi",
+      "change": "Ganti koneksi",
+      "which": "Lewat koneksi mana ia boleh mengirimi Anda pesan?",
+      "use": "Pakai koneksi ini",
+      "new": "Koneksi baru",
+      "open": "Buka koneksi",
+      "noneTitle": "Anda belum punya koneksi",
+      "noneBody": "Koneksi adalah akun pesan yang Anda tautkan agar add-on bisa menulis kepada Anda di sana.",
+      "noneBodyReminders": "Koneksi adalah akun pesan yang Anda tautkan. LocalAI bisa mengirim pengingat Anda ke sana.",
+      "notChosen": "Belum dipilih: ia tidak bisa mengirimi Anda pesan.",
+      "notChosenReminders": "Belum dipilih: LocalAI tidak mengirim pengingat ke koneksi mana pun.",
+      "gone": "Koneksi yang sudah tidak ada",
+      "remove": "Hapus {{name}}"
+    },
+    "bar": {
+      "label": "Perubahan belum disimpan",
+      "unsaved_one": "{{count}} perubahan belum disimpan:",
+      "unsaved_other": "{{count}} perubahan belum disimpan:",
+      "confirm": "Periksa penyiapan, lalu simpan untuk mengonfirmasi.",
+      "discard": "Buang",
+      "save": "Simpan"
+    },
+    "change": {
+      "agentAdded": "tambah {{name}}",
+      "agentRemoved": "hapus {{name}}",
+      "toolsMore_one": "{{count}} alat lagi untuk {{name}}",
+      "toolsMore_other": "{{count}} alat lagi untuk {{name}}",
+      "toolsFewer_one": "{{count}} alat berkurang untuk {{name}}",
+      "toolsFewer_other": "{{count}} alat berkurang untuk {{name}}",
+      "binding": "pesan di {{name}}",
+      "noBinding": "tidak ada pesan di {{name}}",
+      "model": "model {{name}}",
+      "noModel": "tanpa model",
+      "toolCallsOn": "membaca sendiri diaktifkan",
+      "toolCallsOff": "membaca sendiri dinonaktifkan",
+      "conversationsOn": "menulis di obrolan diaktifkan",
+      "conversationsOff": "menulis di obrolan dinonaktifkan",
+      "inboxOn": "notifikasi diaktifkan",
+      "inboxOff": "notifikasi dinonaktifkan",
+      "roleGiven": "{{name}} untuk {{role}}",
+      "roleTaken": "{{name}} tidak lagi untuk {{role}}",
+      "purposes": "{{purposes}} di {{name}}"
+    },
+    "needs": {
+      "chip_one": "{{count}} perlu tindakan Anda",
+      "chip_other": "{{count}} perlu tindakan Anda",
+      "title_one": "{{count}} hal perlu tindakan Anda",
+      "title_other": "{{count}} hal perlu tindakan Anda",
+      "reviewTools_one": "Tinjau {{count}} alat",
+      "reviewTools_other": "Tinjau {{count}} alat",
+      "toolsChanged": {
+        "title_one": "Sebuah alat {{name}} berubah dan dinonaktifkan",
+        "title_other": "{{count}} alat {{name}} berubah dan dinonaktifkan",
+        "text": "{{tools}}. Prosesnya hanya mempertahankan yang Anda konfirmasi."
+      },
+      "reconfirm": {
+        "title": "Konfirmasi ulang {{name}}",
+        "text": "Agen kini boleh melakukan lebih banyak daripada saat Anda memilihnya. Periksa dan simpan."
+      },
+      "unreadable": {
+        "title": "Alat {{name}} tidak dapat dibaca",
+        "text": "Pilihan Anda dipertahankan. Perbaiki agen, atau hapus di sini."
+      },
+      "noGrant": {
+        "title": "{{name}} tidak boleh menjalankan aksi add-on sendiri",
+        "text": "Proses berhenti pada alat tercentang pertama yang mengubah sesuatu. Izinkan pada agen, atau hapus centangnya."
+      },
+      "agentGone": {
+        "title": "Agen yang Anda pilih sudah tidak ada",
+        "text": "Prosesnya ditolak. Pilih yang lain atau tidak sama sekali, lalu simpan."
+      },
+      "oneAgent": {
+        "title": "Hanya bisa memakai satu agen",
+        "text": "Prosesnya ditolak sampai Anda menghapus yang lain dan menyimpan."
+      },
+      "bindingGone": {
+        "title": "Koneksi yang Anda pilih sudah tidak ada",
+        "text": "Ia tidak bisa mengirimi Anda pesan. Pilih koneksi lain atau hapus."
+      },
+      "bindingOff": {
+        "title": "{{name}} nonaktif",
+        "text": "Pesan dari add-on menunggu sampai Anda mengaktifkan koneksi."
+      },
+      "bindingUnavailable": {
+        "title": "{{name}} tidak dapat menerima pesan",
+        "text": "Pilih koneksi pesan."
+      },
+      "channelGone": {
+        "title": "Salah satu saluran di {{name}} tidak tersedia",
+        "text": "Hapus saluran atau setujui lagi di Pesan."
+      },
+      "bindingNoChat": {
+        "title": "{{name}} tidak punya obrolan untuk notifikasi",
+        "text": "Atur obrolan notifikasi untuk pengiriman default."
+      },
+      "roleEmpty": {
+        "title": "Belum ada agen untuk {{role}}",
+        "text": "Add-on menyatakan memerlukannya. Pilih agen untuk peran ini."
+      },
+      "bindingRetired": {
+        "title": "{{name}} tidak lagi menerima apa pun",
+        "text": "Add-on tidak lagi mengirim hal yang Anda pilih untuknya. Ubah koneksi dan pilih lagi, atau hapus."
+      }
+    },
+    "agentFor": "Agen untuk {{role}}",
+    "noRole": "Tanpa peran",
+    "giveRole": "Gunakan juga untuk {{role}}",
+    "takeRole": "Berhenti menggunakannya untuk {{role}}",
+    "alsoRole": "Juga {{role}}",
+    "saveFirst": "Simpan atau buang perubahan Anda terlebih dahulu.",
+    "rolesNote": "Peran dan deskripsinya berasal dari add-on.",
+    "others": "Agen lain yang dapat dipakai add-on",
+    "othersNote": "Add-on dapat memilih agen ini untuk hal tertentu. Agen ini tidak mengambil peran bawaan.",
+    "addOther": "Tambahkan agen",
+    "roleNeeded": "Diperlukan",
+    "roleOptional": "Opsional",
+    "chooseFor": "Pilih agen untuk {{role}}",
+    "chooseAgent": "Pilih agen",
+    "changedElsewhere": "Penyiapan Anda berubah di tempat lain saat halaman ini terbuka. Tidak ada yang disimpan. Periksa lalu simpan lagi.",
+    "runsLimit": {
+      "set": "<b>Eksekusi bersamaan:</b> {{count}}, diatur pada agen.",
+      "none": "<b>Eksekusi bersamaan:</b> tanpa batas tambahan. Server mengizinkan {{count}}.",
+      "change": "Ubah pada agen",
+      "add": "Atur batas pada agen"
+    }
+  },
+  "rail": {
+    "title": "Yang boleh dilakukan untuk Anda",
+    "nothing": "Belum ada. Ia tidak memakai apa pun milik Anda sampai Anda menyimpan penyiapan.",
+    "runs_one": "Menjalankan agen Anda",
+    "runs_other": "Menjalankan agen-agen Anda",
+    "readsFrom_one": "Memakai alat agen Anda",
+    "readsFrom_other": "Memakai alat agen-agen Anda",
+    "tools": "Memakai alat yang Anda centang",
+    "toolsFor_one": "{{count}} untuk {{name}}",
+    "toolsFor_other": "{{count}} untuk {{name}}",
+    "writes_one": "{{count}} mengubah sesuatu: {{names}}",
+    "writes_other": "{{count}} mengubah sesuatu: {{names}}",
+    "messages": "Mengirimi Anda pesan",
+    "reminders": "LocalAI mengirimi Anda pengingat",
+    "model": "Menjalankan model untuk Anda",
+    "toolCalls": "Tanpa model, juga saat Anda tidak ada",
+    "conversations": "Menulis di obrolan Anda",
+    "conversationsNote": "Hanya di tempat Anda memakai alatnya",
+    "inbox": "Mengirimi Anda notifikasi",
+    "inboxReminders": "LocalAI mengirim pengingat ke notifikasi Anda",
+    "inboxNote": "Di notifikasi LocalAI Anda",
+    "sees": "Ia melihat nama pilihan Anda.",
+    "seesTools": "Ia melihat nama pilihan Anda dan alat yang Anda centang.",
+    "stop": "Hentikan semua",
+    "route": "{{purposes}} di {{name}}",
+    "remindersOnly": "Dipilih hanya untuk pengingat. Simpan lagi penyiapan Anda agar add-on boleh memakainya."
+  },
+  "picker": {
+    "title": "Alat untuk {{name}}",
+    "back": "Kembali ke penyiapan",
+    "notChosen": "Agen ini tidak ada dalam penyiapan Anda.",
+    "search": "Cari alat",
+    "filterLabel": "Saring menurut fungsi alat",
+    "filter": {
+      "all": "Semua",
+      "read": "Hanya membaca",
+      "write": "Mengubah"
+    },
+    "ticked": "Dicentang: {{ticked}} dari {{total}}",
+    "split": "· {{read}} hanya membaca, {{write}} mengubah",
+    "tickReads": "Centang semua yang hanya membaca",
+    "untickAll": "Hapus semua centang",
+    "copy": "Salin centang dari {{name}}",
+    "from": "Dari {{name}}",
+    "kind": {
+      "mine": "add-on ini",
+      "addon": "add-on",
+      "mcp": "server MCP",
+      "builtin": "Bawaan LocalAI",
+      "other": "Alat lain"
+    },
+    "fold": "Sembunyikan alat {{name}}",
+    "unfold": "Tampilkan alat {{name}}",
+    "tickGroup": "Centang semua alat yang ditampilkan dari {{name}}",
+    "groupCount": "{{ticked}} dari {{count}}",
+    "tickGroupReads_one": "Centang {{count}} yang hanya membaca",
+    "tickGroupReads_other": "Centang {{count}} yang hanya membaca",
+    "reads": "Hanya membaca",
+    "writes": "Mengubah",
+    "changed": "Berubah",
+    "noMatch": "Tidak ada alat yang cocok dengan “{{query}}”",
+    "noneInFilter": "Tidak ada alat jenis ini",
+    "noMatchBody": "Hanya alat milik agen yang ditampilkan. Tambahkan alat ke agen agar muncul di sini.",
+    "private": "Alat ini membaca file, dokumen, atau koleksi milik Anda sendiri, jadi awalnya mati. Jika Anda mencentangnya, proses agen boleh memakainya. Add-on tidak pernah menjalankannya sendiri.",
+    "readsYours": "Membaca data Anda sendiri"
+  },
+  "permissions": {
+    "plain": "Yang nonaktif di sini tidak bisa dilakukan add-on.",
+    "you": "Untuk Anda",
+    "youNote": "Yang Anda izinkan atas nama Anda.",
+    "change": "Ubah penyiapan",
+    "allowed": "Diizinkan",
+    "remindersOnly": "Hanya pengingat",
+    "runAgents": "Menjalankan agen Anda",
+    "useAgents": "Memakai alat agen Anda",
+    "message": "Mengirimi Anda pesan",
+    "reminders": "LocalAI mengirimi Anda pengingat",
+    "server": "Di server ini",
+    "serverNote": "Untuk administrator. Sakelar di sini langsung berlaku untuk semua."
+  },
+  "prompt": {
+    "installed": "{{name}} terpasang",
+    "on": "{{name}} terpasang dan aktif",
+    "agent": "Ia bekerja lewat salah satu agen Anda dan tidak memakai apa pun milik Anda sampai Anda izinkan. Siapkan sekarang, atau nanti dari halamannya.",
+    "other": "Ia tidak memakai apa pun milik Anda sampai Anda izinkan. Siapkan sekarang, atau nanti dari halamannya.",
+    "later": "Nanti"
+  },
+  "ownerPolicy": {
+    "reload": "Muat ulang dan pertahankan editan saya",
+    "retry": "Coba lagi perubahan yang sama",
+    "apply": "Terapkan",
+    "unavailable": "Pengaturan ini sedang tidak bisa dibaca atau disimpan.",
+    "uncertain": "Tidak diketahui apakah perubahan tersimpan.",
+    "conflict": "Seseorang mengubah pengaturan ini. Muat ulang, periksa editan Anda, lalu terapkan.",
+    "reconcile": "Muat ulang sebelum menyimpan."
+  },
+  "connections": {
+    "delivery": "Pengiriman melalui {{name}}",
+    "useDefault": "Gunakan sebagai default",
+    "defaultHelp": "Saat add-on memakai pengaturan default, semua jenis pesan yang dipilih akan dikirim ke obrolan notifikasi.",
+    "defaultChat": "Obrolan notifikasi · {{chat}}",
+    "noDefault": "Pengiriman default memerlukan obrolan notifikasi. Anda tetap bisa mengizinkan masing-masing saluran.",
+    "explicitOnly": "Hanya jika dipilih",
+    "channels": "Saluran yang dapat digunakan add-on",
+    "channelsHelp": "Izinkan add-on mengirim jenis pesan yang dipilih ke saluran ini tanpa mengubah obrolan notifikasi.",
+    "noChannels": "Setujui saluran di Pesan agar muncul di sini.",
+    "stale": "{{channel}} (tidak tersedia)",
+    "missing": "Tidak ada koneksi default yang dapat menerima {{purposes}}. Notifikasi LocalAI nonaktif.",
+    "noteReminders": "Pengingat dikirim ke koneksi yang Anda pilih di sini.",
+    "everything": "Semua",
+    "note": "Pilih satu atau beberapa koneksi Anda, dan untuk apa masing-masing. Ia tidak dapat membaca chat Anda di sana.",
+    "noteOne": "Ia boleh mengirimi Anda pesan lewat salah satu koneksi Anda. Ia tidak dapat membaca chat Anda di sana.",
+    "add": "Tambahkan koneksi",
+    "addIt": "Tambah koneksi",
+    "use": "Gunakan koneksi ini",
+    "edit": "Edit",
+    "editTitle": "Edit koneksi",
+    "editNamed": "Edit {{name}}",
+    "buttons": "{{kind}} · dapat menampilkan tombol Setujui dan Tolak",
+    "whatFor": "Untuk apa koneksi ini?",
+    "fromAddon": "Nama dan deskripsi di atas berasal dari add-on.",
+    "inbox": "Alihkan ke notifikasi LocalAI",
+    "inboxNote": "Pesan yang tidak dapat diterima koneksi mana pun masuk ke notifikasi LocalAI Anda.",
+    "nothing": "Tidak ada: pilih lagi"
+  },
+  "panel": {
+    "open": "Siapkan dengan agen",
+    "title": "Siapkan {{name}} dengan agen",
+    "titlePlain": "Siapkan {{name}}",
+    "partialTitle": "Penyiapan belum selesai",
+    "undoneTitle": "Urungkan",
+    "allSet": "Semua siap",
+    "drawnBy": "Ditampilkan oleh LocalAI. Tidak ada yang berubah sampai Anda menekan tombol di langkah terakhir.",
+    "stepsLabel": "Langkah",
+    "stepOf": "Langkah {{number}} dari {{count}}: {{name}}",
+    "step": {
+      "agent": "Agen",
+      "changes": "Perubahan",
+      "tools": "Alat",
+      "reach": "Menghubungi Anda",
+      "review": "Tinjauan"
+    },
+    "next": {
+      "changes": "Berikutnya: perubahan",
+      "tools": "Berikutnya: alat",
+      "reach": "Berikutnya: menghubungi Anda",
+      "review": "Berikutnya: tinjauan"
+    },
+    "back": "Kembali",
+    "apply_one": "Terapkan {{count}} perubahan",
+    "apply_other": "Terapkan {{count}} perubahan",
+    "confirm": "Konfirmasi penyiapan ini",
+    "nothing": "Tidak ada yang perlu diubah",
+    "close": "Kembali ke {{name}}",
+    "reviewAgain": "Tinjau lagi",
+    "undoAgent": "Urungkan perubahan agen",
+    "undoAll_one": "Urungkan {{count}} perubahan",
+    "undoAll_other": "Urungkan semua {{count}} perubahan",
+    "changesTicked_one": "{{count}} perubahan dicentang",
+    "changesTicked_other": "{{count}} perubahan dicentang",
+    "role": "Peran",
+    "roleNeeded": "{{role}} (diperlukan)",
+    "roleOptional": "{{role}} (opsional)",
+    "which": "Agen mana yang harus dipakainya?",
+    "noAgents": "Anda belum punya agen.",
+    "sharedBy": "Dibagikan kepada Anda oleh {{owner}}. Anda tidak dapat mengubahnya, jadi agen ini tidak dapat bekerja untuk add-on.",
+    "shared": "Dibagikan kepada Anda. Anda tidak dapat mengubahnya, jadi agen ini tidak dapat bekerja untuk add-on.",
+    "lacksAddon": "Tidak punya add-on ini",
+    "hasSkill": "Punya skill-nya",
+    "lacksSkill": "Belum punya skill-nya",
+    "usedChats_one": "Dipakai di {{count}} chat",
+    "usedChats_other": "Dipakai di {{count}} chat",
+    "usedChatsMore_one": "Dipakai di lebih dari {{count}} chat",
+    "usedChatsMore_other": "Dipakai di lebih dari {{count}} chat",
+    "usedAutomations_one": "{{count}} otomatisasi",
+    "usedAutomations_other": "{{count}} otomatisasi",
+    "unused": "Belum dipakai",
+    "newName": "Pembantu {{name}}",
+    "newAgent": "Buat agen baru untuk ini",
+    "newAgentNote": "Agen Anda yang lain tetap seperti semula.",
+    "agentName": "Nama",
+    "agentModel": "Model",
+    "createNote": "Agen dibuat sekarang, dengan nama dan model ini. Yang diperlukan add-on ditambahkan pada langkah berikutnya, sesuai centang Anda.",
+    "create": "Buat agen",
+    "alreadyHas": "Sudah punya",
+    "chooseFirst": "Pilih agen terlebih dahulu.",
+    "changesIntro": "Ini mengubah {{name}} itu sendiri, di setiap tempat Anda memakainya. {{uses}}.",
+    "projectAgent": "Agen ini milik sebuah proyek.",
+    "addAddon": "Tambahkan add-on {{name}}",
+    "needed": "Diperlukan",
+    "addAddonNote": "Memberi agen alat-alat dari add-on.",
+    "addSkill": "Tambahkan skill {{skill}}",
+    "addSkillNote": "Instruksi yang dapat dimuat agen untuk pekerjaan ini.",
+    "addInstructions": "Tambahkan ke instruksinya",
+    "suggested": "Teks yang disarankan add-on. Bacalah: agen Anda akan mengikutinya.",
+    "suggestedEdited": "Disarankan add-on dan diedit oleh Anda.",
+    "editText": "Edit teks",
+    "doneEditing": "Selesai mengedit",
+    "addedAtEnd": "Ditambahkan di akhir, persis seperti yang ditampilkan. Instruksi Anda tidak diubah.",
+    "addonSays": "Add-on menyatakan: {{reason}}",
+    "act": {
+      "files": {
+        "title": "Menulis file sendiri",
+        "text": "Proses yang tidak diawasi siapa pun boleh menulis file di folder agen."
+      },
+      "addons": {
+        "title": "Menjalankan aksi add-on sendiri",
+        "text": "Proses yang tidak diawasi siapa pun boleh memanggil aksi dari add-on yang dimiliki agen."
+      },
+      "send": {
+        "title": "Mengirim pesan sendiri",
+        "text": "Proses yang tidak diawasi siapa pun boleh mengirim pesan di luar tempat ia mengantarkan hasil."
+      },
+      "spend": {
+        "title": "Memakai alat berbayar atau eksternal sendiri",
+        "text": "Proses yang tidak diawasi siapa pun boleh memakai alat berbayar atau eksternal dan jaringan."
+      }
+    },
+    "widensNote_one": "{{count}} perubahan memperluas yang boleh dilakukan {{name}} tanpa Anda. Awalnya mati: centang hanya jika Anda menginginkannya.",
+    "widensNote_other": "{{count}} perubahan memperluas yang boleh dilakukan {{name}} tanpa Anda. Awalnya mati: centang hanya jika Anda menginginkannya.",
+    "suggestionNote": "Add-on menyarankan perubahan ini. Anda memilih mana yang dilakukan.",
+    "retry": "Coba lagi",
+    "reachTitle": "Bagaimana ia boleh menghubungi Anda?",
+    "choosePurpose": "Pilih untuk apa koneksi ini.",
+    "checkAgain": "Periksa lagi",
+    "addText_one": "Tambahkan {{count}} karakter ke instruksinya",
+    "addText_other": "Tambahkan {{count}} karakter ke instruksinya",
+    "changeNamed": "Ubah: {{name}}",
+    "willUseFor": "{{name}} akan memakai agen Anda {{agent}} untuk {{role}}.",
+    "willUse": "{{name}} akan memakai agen Anda {{agent}}.",
+    "dropped": "{{agent}} berhenti bekerja untuk {{name}}.",
+    "reviewChanges": "Perubahan pada {{name}}",
+    "noAgentChanges": "Agen tidak diubah.",
+    "notAllowed": "Tidak diizinkan: {{grants}}",
+    "onItsOwn": "Dengan sendirinya, {{name}} boleh: {{grants}}.",
+    "stopsTitle": "Proses akan berhenti pada alat pertama yang mengubah sesuatu",
+    "allow": "Izinkan",
+    "stopsText": "Anda mencentang alat add-on yang mengubah sesuatu, dan agen tidak boleh melakukan ini: {{grant}}.",
+    "reviewTools": "Alat yang boleh dipakai add-on",
+    "toolsRead_one": "{{count}} alat yang hanya membaca",
+    "toolsRead_other": "{{count}} alat yang hanya membaca",
+    "toolsWrite_one": "{{count}} alat mengubah sesuatu: {{names}}",
+    "toolsWrite_other": "{{count}} alat mengubah sesuatu: {{names}}",
+    "toolsPrivate": "Membaca data Anda sendiri: {{names}}",
+    "reviewReach": "Menghubungi Anda",
+    "turnOnInbox": "Aktifkan notifikasi",
+    "uncovered": "Tidak ada koneksi yang menerima {{purposes}}, dan notifikasi LocalAI mati: Anda tidak akan menerimanya.",
+    "delta": "Yang boleh dilakukannya untuk Anda berubah: {{changes}}.",
+    "confirmsOther": "Menyimpan juga mengonfirmasi {{agent}} seperti keadaannya sekarang. Dengan sendirinya ia boleh: {{grants}}.",
+    "confirmOthers": "Ya, konfirmasi agen-agen ini juga",
+    "difference": {
+      "gone": "agen sudah tidak ada",
+      "addonAdded": "sekarang punya add-on ini",
+      "addonRemoved": "tidak lagi punya add-on ini",
+      "skillAdded": "skill {{value}} ditambahkan",
+      "skillRemoved": "skill {{value}} dihapus",
+      "actAdded": "sekarang boleh: {{value}}",
+      "actRemoved": "tidak lagi boleh: {{value}}",
+      "textAdded": "instruksinya sekarang memuat teks yang disarankan",
+      "textRemoved": "teks yang disarankan dihapus dari instruksinya",
+      "other": "definisinya diedit"
+    },
+    "agentChanged": "Agen berubah saat panel ini terbuka. Tidak ada yang diterapkan, dan pilihan Anda tetap disimpan. Periksa lalu terapkan lagi.",
+    "setupChanged": "Penyiapan Anda berubah di tempat lain saat panel ini terbuka. Tidak ada yang diterapkan. Periksa langkah-langkahnya lalu terapkan lagi.",
+    "partial": "{{agent}} sudah diubah, tetapi yang boleh dilakukan {{name}} untuk Anda tidak disimpan.",
+    "appliedToAgent": "Diterapkan ke {{agent}}",
+    "agentUndone": "Perubahan pada {{agent}} telah diurungkan.",
+    "stopped": "{{name}} sekarang tidak memakai apa pun milik Anda.",
+    "left": {
+      "agent": "Perubahan pada {{agent}} tidak dapat diurungkan. Buka agen untuk memeriksanya.",
+      "agentChanged": "{{agent}} sudah berubah sejak itu, jadi perubahannya dibiarkan apa adanya. Buka agen untuk memeriksanya.",
+      "setup": "Penyiapan Anda sebelumnya tidak dapat dikembalikan persis, jadi yang baru tetap berlaku. Anda bisa menghentikan semuanya.",
+      "setupChanged": "Penyiapan Anda sudah berubah sejak itu, jadi dibiarkan apa adanya. Anda bisa menghentikan semuanya."
+    },
+    "doneWith": "{{name}} sekarang bekerja dengan {{agent}}",
+    "donePlain": "{{name}} sudah disiapkan",
+    "doneNote_one": "{{count}} perubahan diterapkan. Anda dapat mengubahnya kapan saja di halaman add-on.",
+    "doneNote_other": "{{count}} perubahan diterapkan. Anda dapat mengubahnya kapan saja di halaman add-on.",
+    "addonTold": "Add-on diberi tahu bahwa penyiapan Anda berubah. Ia hanya membaca apa yang Anda berikan izinnya.",
+    "drawnByDone": "Digambar oleh LocalAI.",
+    "addAddonWidens": "{{name}} sudah boleh memakai aksi add-on sendiri. Dengan add-on ini, agen dapat memakai aksinya saat tidak ada yang mengawasi, jadi awalnya tidak dicentang."
+  },
+  "view": {
+    "label": "Tampilan",
+    "list": "Daftar",
+    "table": "Tabel"
+  },
+  "table": {
+    "label": "Add-on terpasang dalam tabel",
+    "selectAll": "Pilih semua add-on",
+    "selectNamed": "Pilih {{name}}",
+    "openNamed": "Buka detail {{name}}",
+    "name": "Nama",
+    "state": "Status",
+    "adds": "Menambahkan",
+    "version": "Versi",
+    "source": "Sumber",
+    "actions": "Tindakan",
+    "page": "Halaman"
+  },
+  "bulk": {
+    "label": "Tindakan untuk add-on yang dipilih",
+    "selected_one": "{{count}} dipilih",
+    "selected_other": "{{count}} dipilih",
+    "update": "Perbarui ({{count}})",
+    "turnOn": "Aktifkan ({{count}})",
+    "turnOff": "Nonaktifkan ({{count}})",
+    "remove": "Hapus ({{count}})",
+    "clear": "Hapus pilihan",
+    "progress": "Berjalan: {{done}} dari {{total}} selesai",
+    "ended_one": "{{count}} add-on selesai",
+    "ended_other": "{{count}} add-on selesai",
+    "endedFailed": "{{done}} selesai, {{failed}} gagal. Yang gagal tetap terpilih, dengan alasannya di barisnya.",
+    "close": "Tutup",
+    "failedRow": "Gagal",
+    "row": {
+      "queued": "Menunggu",
+      "working": "Berjalan",
+      "done": "Selesai"
+    },
+    "removeTitle_one": "Hapus {{count}} add-on?",
+    "removeTitle_other": "Hapus {{count}} add-on?",
+    "removeBody_one": "Add-on dinonaktifkan dan dihapus dari server ini. Datanya tetap disimpan, jadi memasangnya lagi akan memakainya kembali. Tidak ada yang dihapus.",
+    "removeBody_other": "Add-on dinonaktifkan dan dihapus dari server ini. Datanya tetap disimpan, jadi memasangnya lagi akan memakainya kembali. Tidak ada yang dihapus.",
+    "removeConfirm": "Hapus {{count}}"
+  },
+  "move": {
+    "noticeTitle": "{{library}} juga menawarkan add-on ini",
+    "noticeBody": "Salinan ini berasal dari berkas yang diunggah. Anda dapat memindahkannya beserta datanya ke {{library}} dan mendapatkan versi berikutnya dari sana.",
+    "action": "Pindahkan ke pustaka ini",
+    "actionNamed": "Pindahkan {{name}} ke {{library}}",
+    "title": "Pindahkan {{name}} ke pustaka ini",
+    "from": "Sekarang dari",
+    "to": "Dipindahkan ke",
+    "fromValue": "{{origin}}, versi {{version}}",
+    "toValue": "{{library}}, versi {{version}}",
+    "signer": "Ditandatangani oleh",
+    "warning": "Penerbit {{library}} mendapatkan semua data yang disimpan {{name}}. Pindahkan hanya jika Anda memercayai penerbit itu.",
+    "keeps": "Cadangan dibuat lebih dulu. Pilihan, koneksi, izin, dan pemberitahuan tetap ada. Jika paket baru tidak dapat dimulai, versi saat ini berjalan lagi.",
+    "oneWay": "Data tidak dapat dipindahkan kembali ke berkas yang diunggah.",
+    "confirm": "Berikan semua data {{name}} kepada penerbit {{library}}",
+    "confirmAction": "Pindahkan",
+    "running": "Sedang memindahkan. Cadangan dibuat, lalu paket baru dimulai.",
+    "failed": "Pemindahan tidak selesai. Versi yang Anda miliki tetap terpasang beserta datanya.",
+    "reviewAgain": "Tinjau lagi",
+    "done": "{{name}} sekarang berasal dari {{library}}.",
+    "errors": {
+      "source": "Hanya data add-on yang dipasang dari berkas tanpa tanda tangan yang dapat dipindahkan ke pustaka. Tidak ada yang diubah.",
+      "target": "Data hanya dapat dipindahkan ke paket bertanda tangan dari pustaka di server ini. Tidak ada yang diubah.",
+      "addon": "Paket pustaka adalah add-on lain. Tidak ada yang diubah.",
+      "older": "Pustaka menawarkan versi yang lebih lama daripada versi yang menulis data. Tidak ada yang diubah.",
+      "publisher": "Penerbit lain menandatangani versi sebelumnya dari add-on ini, sehingga datanya tidak dapat dipindahkan. Tidak ada yang diubah."
     }
   }
 }

@@ -83,6 +83,9 @@ type EstimateResult struct {
 	Runtime *RuntimeBreakdown `json:"runtime,omitempty"`
 }
 
+// SizeFromFiles marks a size read from the files themselves.
+const SizeFromFiles = "files"
+
 // MultiContextEstimate holds VRAM estimates for one or more context sizes,
 // computed from a single metadata fetch.
 type MultiContextEstimate struct {
@@ -99,6 +102,10 @@ type MultiContextEstimate struct {
 	// Meta is the GGUF header the estimate read, nil when none. Callers use
 	// it for EstimateRuntime without reading the file again.
 	Meta *GGUFMeta `json:"-"`
+	// SizeSource is SizeFromFiles when SizeBytes is the sum of the sizes of
+	// the files to download. It is empty when the size is a figure the gallery
+	// declares or a guess from a repository listing.
+	SizeSource string `json:"sizeSource,omitempty"`
 }
 
 // VRAMForContext is a convenience method that returns the VRAMBytes for a

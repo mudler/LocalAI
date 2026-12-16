@@ -1,0 +1,87 @@
+// SPDX-License-Identifier: MIT
+
+#pragma once
+
+#include <cstring>
+#include <optional>
+#include <string>
+
+// Runtime switches of LocalAI's llama.cpp patches. A patch reads its
+// environment variable once per process, the first time its code runs, so
+// grpc-server.cpp sets the variable from the model option before it loads
+// the model (each model runs in its own backend process).
+//
+// Adding a switch: one entry here, one in PatchSwitches
+// (pkg/enginesettings/llamacpp/patches.go), whose test checks that both
+// tables agree, the option and the variable in the row of the patch in
+// PATCHES.md, and one row in docs/content/models/engine-settings.md.
+//
+// The option is a bool and writes "1" or "0", so a patch variable that takes
+// more values (0014 also has "2", for test-backend-ops) keeps them for the
+// environment only.
+
+namespace llama_grpc {
+
+struct patch_switch {
+    const char * option;
+    const char * env;
+};
+
+inline constexpr patch_switch patch_switches[] = {
+    { "localai_mmq_stream_k_order",   "LLAMA_LOCALAI_MMQ_STREAM_K_ORDER"   }, // patches/0010
+    { "localai_fa_ncols2",            "LLAMA_LOCALAI_FA_NCOLS2"            }, // patches/0012
+    { "localai_pdl_stage",            "LLAMA_LOCALAI_PDL_STAGE"            }, // patches/0014
+    { "localai_mmq_few_start",        "LLAMA_LOCALAI_MMQ_FEW_START"        }, // patches/0015
+    { "localai_moe_group_small",      "LLAMA_LOCALAI_MOE_GROUP_SMALL"      }, // patches/0016
+    { "localai_drop_page_cache",      "LLAMA_LOCALAI_DROP_PAGE_CACHE"      }, // patches/0020
+    { "localai_fast_sample",          "LLAMA_LOCALAI_FAST_SAMPLE"          }, // patches/0021
+    { "localai_graph_arenas",         "LLAMA_LOCALAI_GRAPH_ARENAS"         }, // patches/0022
+    { "localai_split_gate",           "LLAMA_LOCALAI_SPLIT_GATE"           }, // patches/0024
+    { "localai_small_k_inclusive",    "LLAMA_LOCALAI_SMALL_K_INCLUSIVE"    }, // patches/0025
+    { "localai_mmvq_geom",            "LLAMA_LOCALAI_MMVQ_GEOM"            }, // patches/0026
+    { "localai_li_small_tile",        "LLAMA_LOCALAI_LI_SMALL_TILE"        }, // patches/0096
+    { "localai_hc_norm",              "LLAMA_LOCALAI_HC_NORM"              }, // patches/0097
+    { "localai_rdna35_q6k_mmq",       "LLAMA_LOCALAI_RDNA35_Q6K_MMQ"       }, // patches/0040
+    { "localai_rdna35_fa_wmma_nogqa", "LLAMA_LOCALAI_RDNA35_FA_WMMA_NOGQA" }, // patches/0041
+    { "localai_metal_moe_fewrow",     "LLAMA_LOCALAI_METAL_MOE_FEWROW"     }, // patches/0070
+    { "localai_metal_fa_gqa",         "LLAMA_LOCALAI_METAL_FA_GQA"         }, // patches/0071
+    { "localai_moe_stream",           "LLAMA_LOCALAI_MOE_STREAM"           }, // patches/0082 and 0083
+    { "localai_moe_prefetch",         "LLAMA_LOCALAI_MOE_PREFETCH"         }, // patches/0084
+    { "localai_moe_cache_preload",    "LLAMA_LOCALAI_MOE_CACHE_PRELOAD"    }, // patches/0091
+    { "localai_mmq_fused_iq",         "LLAMA_LOCALAI_MMQ_FUSED_IQ"         }, // patches/0092
+    { "localai_fa_q4_0_rows",        "LLAMA_LOCALAI_FA_Q4_0_ROWS"        }, // patches/0094
+    { "localai_ngram_auto",           "LLAMA_LOCALAI_NGRAM_AUTO"           }, // patches/0093
+    { "localai_mtp_lookup",           "LLAMA_LOCALAI_MTP_LOOKUP"           }, // patches/0102
+    { "localai_mmq_group",            "LLAMA_LOCALAI_MMQ_GROUP"            }, // patches/0106
+    { "localai_gdn_mma",            "LLAMA_LOCALAI_GDN_MMA"            }, // patches/0107
+    { "localai_ssm_conv_prefill",    "LLAMA_LOCALAI_SSM_CONV_PREFILL"    }, // patches/0109, 0113
+    { "localai_direct_pack",          "LLAMA_LOCALAI_DIRECT_PACK"          }, // patches/0114
+    { "localai_expert_pf",            "LLAMA_LOCALAI_EXPERT_PF"            }, // patches/0120
+    { "localai_moe_groups",           "LLAMA_LOCALAI_MOE_GROUPS"           }, // patches/0121
+};
+
+// find_patch_switch returns the switch of a model option name, or nullptr.
+inline const patch_switch * find_patch_switch(const char * option) {
+    if (option == nullptr) {
+        return nullptr;
+    }
+    for (const auto & s : patch_switches) {
+        if (std::strcmp(s.option, option) == 0) {
+            return &s;
+        }
+    }
+    return nullptr;
+}
+
+// patch_switch_value returns what to write to a switch's variable: "1" or
+// "0" for an option that is set, and nothing when the option is unset (the
+// patch default applies) or when the variable is already set in the
+// environment (the person who started the process wins).
+inline std::optional<std::string> patch_switch_value(std::optional<bool> option, const char * env) {
+    if (!option.has_value() || env != nullptr) {
+        return std::nullopt;
+    }
+    return std::string(*option ? "1" : "0");
+}
+
+} // namespace llama_grpc

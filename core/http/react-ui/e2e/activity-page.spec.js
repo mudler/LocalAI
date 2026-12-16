@@ -158,6 +158,20 @@ test('a cancelled install can be started again from the record', async ({ page }
   await expect.poll(() => calls).toEqual(['/api/models/install/whisper-large-v3'])
 })
 
+test('shows a GGUF scan warning on a running install and in the record', async ({ page }) => {
+  const line = 'GGUF scan: m.gguf is SUSPICIOUS (overlay_unexplained: trailing data). The file was kept.'
+  await stub(page, {
+    operations: [{ ...download('gemma-3-27b-it'), warnings: [line] }],
+    history: [{
+      id: 'gemma-3-27b-it', name: 'gemma-3-27b-it', jobID: 'job-g', isBackend: false, taskType: 'installation',
+      outcome: 'completed', warnings: [line], startedAt: '2026-07-28T13:40:00Z', finishedAt: '2026-07-28T13:41:00Z',
+    }],
+  })
+  await page.goto('/app/activity')
+  await expect(page.getByTestId('operation-warning')).toContainText('SUSPICIOUS')
+  await expect(page.getByTestId('activity-row-warning')).toContainText('The file was kept')
+})
+
 test('the empty state names the next step', async ({ page }) => {
   await stub(page)
   await page.goto('/app/activity')
@@ -580,4 +594,29 @@ test('shows the empty state when nothing has run', async ({ page }) => {
 
   await expect(page.locator('.page-title')).toBeVisible()
   await expect(page.locator('.ui-empty')).toBeVisible()
+})
+
+test('says which file of a model with several files is downloading, without the server path', async ({ page }) => {
+  await stub(page, {
+    operations: [{
+      id: 'my-import',
+      name: 'my-import',
+      jobID: 'job-import',
+      progress: 40,
+      taskType: 'installation',
+      isBackend: false,
+      isQueued: false,
+      isDeletion: false,
+      cancellable: true,
+      message: 'processing file: /models/my-import/b.gguf.partial. Total: 1.0 GiB. Current: 10 MiB',
+      fileName: 'b.gguf',
+      fileIndex: 2,
+      fileCount: 3,
+    }],
+  })
+  await page.goto('/app/activity')
+
+  const card = page.locator('.operation-card').filter({ hasText: 'my-import' })
+  await expect(card.getByTestId('operation-file')).toHaveText('File 2 of 3: b.gguf')
+  await expect(card).not.toContainText('/models/')
 })

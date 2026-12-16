@@ -40,14 +40,23 @@
         "hint": "Aktifkan jika model upstream menerima gambar. LocalAI tidak dapat memeriksanya. Gambar terlampir lalu dikirim ke model bersama pesan."
     },
     "engineSettings": {
+        "prefill": {
+            "tokens": "Token per langkah (untuk ahli)",
+            "tokensAuto": "Menyesuaikan beban",
+            "tradeoff": "Aktif: obrolan lain lebih jarang macet saat prompt panjang dibaca. Prompt panjang mulai menjawab lebih lambat, dan kecepatan total turun saat banyak prompt panjang datang bersamaan."
+        },
         "title": "Penyetelan runtime",
         "leadNoCommand": "Cara {{engine}} memuat dan menjalankan model ini. Kolom kosong memakai nilai bawaan.",
         "loading": "Memuat pengaturan {{engine}}",
         "default": "Bawaan",
         "defaultIs": "Bawaan ({{value}})",
+        "defaultTexts": {
+          "options_no_host": "on while streaming from the SSD"
+        },
         "on": "Aktif",
         "off": "Nonaktif",
         "auto": "Otomatis",
+        "fixed": "Tetap",
         "reset": "Atur ulang {{name}}",
         "groups": {
             "memory": "Memori",
@@ -56,7 +65,8 @@
             "speed": "Kecepatan",
             "serving": "Layanan serentak",
             "speculative": "Decoding spekulatif",
-            "engine_advanced": "Opsi lanjutan llama.cpp"
+            "engine_advanced": "Opsi lanjutan llama.cpp",
+            "localai_patches": "Patch kecepatan LocalAI"
         },
         "fields": {
             "context_size": "Ukuran konteks",
@@ -69,6 +79,7 @@
             "threads": "Thread",
             "options_threads_batch": "Thread batch",
             "options_fit": "Sesuaikan dengan memori bebas",
+            "options_fit_stream": "Streaming dari disk",
             "options_no_op_offload": "Tanpa offload operasi",
             "parameters_temperature": "Temperatur",
             "parameters_top_p": "Top-p",
@@ -79,7 +90,7 @@
             "options_ubatch": "Ukuran micro-batch",
             "options_paged_kv": "Layanan berhalaman",
             "options_paged_preempt": "Jeda saat cache penuh",
-            "options_prefill_budget": "Anggaran prefill",
+            "options_prefill_budget": "Jaga obrolan lain tetap responsif saat prompt panjang dibaca",
             "backend_sampling": "Sampling di GPU",
             "options_kv_pool_tokens": "Token pool KV",
             "options_kv_output_reserve": "Cadangan output",
@@ -107,6 +118,8 @@
             "options_fit_params_min_ctx": "Konteks minimum penyesuaian",
             "options_n_cpu_ffn": "Lapisan FFN padat di CPU",
             "options_moe_cache_cpu_share": "Bagian CPU cache MoE",
+            "options_moe_cache_host_mib": "Tingkat host cache MoE (MiB)",
+            "options_no_host": "Pageable host memory",
             "options_lazy_mode": "Pemuatan malas",
             "options_split_mode": "Pembagian multi-GPU",
             "options_device": "Perangkat",
@@ -131,6 +144,7 @@
             "options_spec_n_max": "Token draf maksimum",
             "options_spec_n_min": "Token draf minimum",
             "options_spec_p_min": "Probabilitas draf minimum",
+            "options_spec_vocab_trim": "Kosakata draf",
             "options_spec_p_split": "Probabilitas percabangan",
             "options_draft_gpu_layers": "Lapisan draf di GPU",
             "options_draft_threads": "Thread draf",
@@ -158,7 +172,39 @@
             "options_spec_lookup_cache_static": "File cache n-gram statis",
             "options_spec_lookup_cache_dynamic": "File cache n-gram dinamis",
             "draft_model": "Berkas model draf",
-            "options_spec_max_streams": "Jeda draf di atas N aliran"
+            "options_spec_max_streams": "Jeda draf di atas N aliran",
+            "options_localai_mmq_stream_k_order": "Membaca prompt panjang lebih cepat",
+            "options_localai_fa_ncols2": "Prompt lebih cepat untuk model tertentu",
+            "options_localai_pdl_stage": "Jawaban lebih cepat di GPU NVIDIA baru",
+            "options_localai_mmq_few_start": "Jawaban lebih cepat saat ada beberapa permintaan",
+            "options_localai_moe_group_small": "Model mixture-of-experts lebih cepat saat sibuk",
+            "options_localai_drop_page_cache": "Bebaskan salinan ekstra model di memori",
+            "options_localai_fast_sample": "Memilih setiap kata berikutnya lebih cepat",
+            "options_localai_graph_arenas": "Lebih sedikit persiapan di antara kata",
+            "options_localai_split_gate": "Baca bobot gerbang secara terpisah untuk baris pendek",
+            "options_localai_small_k_inclusive": "Balasan lebih banyak model kecil lebih cepat di Jetson Thor",
+            "options_localai_mmvq_geom": "Dekode model mixture-of-experts lebih cepat di Jetson Thor",
+            "options_localai_li_small_tile": "Decoding beberapa permintaan lebih cepat di DGX Spark dan Jetson Thor",
+            "options_localai_hc_norm": "Pembacaan prompt Qwen4 lebih cepat di DGX Spark dan Jetson Thor",
+            "options_localai_rdna35_q6k_mmq": "Prompt lebih cepat untuk model Q6_K di AMD",
+            "options_localai_rdna35_fa_wmma_nogqa": "Prompt lebih cepat untuk lebih banyak model di AMD",
+            "options_localai_metal_moe_fewrow": "Model mixture-of-experts lebih cepat di Apple",
+            "options_localai_metal_fa_gqa": "Jawaban lebih cepat dalam obrolan panjang di Apple",
+            "options_localai_moe_stream": "Prompt cepat untuk model yang tak muat di memori",
+            "options_localai_moe_prefetch": "Baca lebih awal ahli berikutnya untuk model yang tak muat di memori",
+            "options_localai_moe_cache_preload": "Isi cache MoE saat model dimuat",
+            "options_localai_mmq_fused_iq": "Prompt lebih cepat untuk lebih banyak model mixture-of-experts di NVIDIA",
+            "options_localai_fa_q4_0_rows": "Dekode konteks panjang lebih cepat dengan cache q4_0 di NVIDIA",
+            "options_localai_mtp_lookup": "Gunakan kembali teks berulang dengan MTP",
+            "options_localai_mmq_group": "Blok lebih kecil untuk pakar",
+            "options_localai_gdn_mma": "Inti Tensor untuk GDN",
+            "options_localai_ssm_conv_prefill": "Hitung konvolusi SSM dalam satu langkah",
+            "options_localai_direct_pack": "Kemas aktivasi pakar langsung",
+            "options_localai_expert_pf": "Decoding model mixture-of-experts lebih cepat di DGX Spark",
+            "options_localai_moe_groups": "Decoding model mixture-of-experts dengan banyak aliran lebih cepat di Jetson Thor",
+            "options_localai_ngram_auto": "Usulkan dari teks saat tidak ada model draf",
+            "options_spec_adaptive": "Panjang adaptif (opsi lama)",
+            "options_spec_mode": "Panjang draf"
         },
         "choices": {
             "load_mode": {
@@ -323,7 +369,9 @@
             "estimateShort": "Perkiraan",
             "approximateShort": "Perkiraan kasar",
             "moreShort": "+{{size}}",
-            "lessShort": "−{{size}}"
+            "lessShort": "−{{size}}",
+            "drafting": "Draf",
+            "placement": "Penempatan"
         },
         "profiles": {
             "balanced": {
@@ -372,6 +420,63 @@
                 },
                 "short": "32+",
                 "line": "Untuk pekerjaan batch dan banyak pengguna. Token per detik total paling tinggi."
+            },
+            "draftOff": {
+                "name": "Mati",
+                "short": "Mati",
+                "text": "Tanpa draf sama sekali: tanpa model draf, tanpa MTP, dan tanpa usulan dari teks. Menulis spec_type: none.",
+                "bestFor": "Banyak permintaan paralel, dan perbandingan kecepatan.",
+                "line": "Tanpa draf sama sekali."
+            },
+            "draftAuto": {
+                "name": "Otomatis",
+                "short": "Otomatis",
+                "text": "Tidak ada yang disetel. LocalAI dapat mengusulkan dari teks permintaan dan jawaban, dan berhenti bila itu tidak menguntungkan.",
+                "bestFor": "Obrolan biasa.",
+                "line": "Tidak disetel: LocalAI yang menentukan."
+            },
+            "draftChat": {
+                "name": "Obrolan: model draf",
+                "short": "Chat",
+                "text": "Model draf kecil mengusulkan token. Panjang draf otomatis: diukur saat melayani.",
+                "bestFor": "Obrolan dan prosa.",
+                "line": "Model draf dengan panjang otomatis, untuk obrolan dan prosa.",
+                "note": "Pilih model draf di bagian Draf di bawah."
+            },
+            "draftCode": {
+                "name": "Menyunting kode: n-gram",
+                "short": "Kode",
+                "text": "Draf n-gram mengusulkan teks yang sudah ada di konteks. Tanpa model tambahan. Panjang draf tetap.",
+                "bestFor": "Suntingan kode dan keluaran lain yang mengulang masukannya.",
+                "line": "Draf n-gram dengan panjang tetap, untuk penyuntingan kode."
+            },
+            "draftMtp": {
+                "name": "MTP",
+                "short": "MTP",
+                "text": "Head prediksi multi-token milik model membuat draf, dengan nilai yang dipakai LocalAI untuk MTP. Hanya untuk model dengan head MTP.",
+                "bestFor": "Model dengan head MTP: tanpa model kedua yang perlu dimuat.",
+                "line": "Head MTP milik model sendiri membuat draf."
+            },
+            "placementAuto": {
+                "name": "Otomatis (disarankan)",
+                "short": "Otomatis (disarankan)",
+                "text": "llama.cpp menyesuaikan model dengan memori bebas saat memuat: berapa layer ke GPU, dan expert MoE mana yang tetap di memori sistem.",
+                "bestFor": "Sebagian besar model. Ubah hanya untuk menempatkan model secara manual.",
+                "line": "llama.cpp menempatkan model sesuai memori bebas saat memuat."
+            },
+            "patchesRecommended": {
+                "name": "Disarankan (bawaan)",
+                "short": "Disarankan (bawaan)",
+                "text": "Setiap patch kecepatan LocalAI melakukan apa yang dikatakan nilai bawaannya sendiri: berjalan di perangkat keras tempat ia terukur lebih cepat, dan tidak di tempat lain.",
+                "bestFor": "Sebagian besar model.",
+                "line": "Setiap patch memutuskan sendiri. Tidak ada saklar yang diatur di berkas model."
+            },
+            "patchesUpstream": {
+                "name": "llama.cpp asli",
+                "short": "llama.cpp asli",
+                "text": "Semua patch kecepatan LocalAI dimatikan, untuk membandingkan atau men-debug terhadap llama.cpp asli.",
+                "bestFor": "Perbandingan kecepatan dan laporan bug.",
+                "line": "Semua patch dimatikan. Model memakai kode asli."
             }
         },
         "choiceHints": {
@@ -398,7 +503,11 @@
             "modes": {
                 "off": {
                     "label": "Mati",
-                    "doc": "Tanpa draf. Setiap token hanya berasal dari model."
+                    "doc": "Tanpa draf sama sekali: tanpa model draf, tanpa MTP, dan tanpa usulan dari teks. Menulis spec_type: none."
+                },
+                "auto": {
+                    "label": "Otomatis",
+                    "doc": "Tidak ada yang disetel. LocalAI dapat mengusulkan dari teks permintaan dan jawaban, dan berhenti bila itu tidak menguntungkan."
                 },
                 "ngram": {
                     "label": "N-gram",
@@ -452,12 +561,18 @@
                     "options_spec_p_min": {
                         "label": "Ambang penerimaan",
                         "hint": "Kepala menghentikan draf jika keyakinannya lebih rendah dari nilai ini, dari 0 sampai 1."
+                    },
+                    "options_spec_vocab_trim": {
+                        "label": "Kosakata draf",
+                        "hint": "Berapa banyak ID token yang dinilai kepala MTP untuk setiap token yang diusulkan. Auto memilih daftar pendek ID yang umum dan memakai yang lebih cepat antara daftar pendek dan kosakata penuh. Off menilai semua ID. Model tetap memeriksa setiap token yang diusulkan pada kosakata penuh, jadi keluarannya tidak berubah."
                     }
                 }
             },
             "streams": {
                 "label": "Jeda draf di atas N aliran",
-                "hint": "Drafting berhenti sementara selama lebih banyak permintaan dari nilai ini berjalan bersamaan, dan lanjut saat beban turun. 0 tidak pernah berhenti."
+                "hint": "Drafting berhenti sementara selama lebih banyak permintaan dari nilai ini berjalan bersamaan, dan lanjut saat beban turun. 0 tidak pernah berhenti.",
+                "autoDefault": "0",
+                "autoHint": "Pada Otomatis, tidak ada drafter yang berhenti: Otomatis hanya mempertahankan draf yang lebih cepat. Untuk menghentikan draf di atas sejumlah permintaan, isi angkanya di sini (0 tidak pernah berhenti), atau pilih Mati untuk menghentikan draf. Model yang mengatur spec_p_min di atas 0 tetap memakai MTP untuk satu permintaan."
             },
             "picker": {
                 "label": "Model draf",
@@ -491,6 +606,30 @@
                 "split": "({{weights}} bobot dan {{kv}} cache KV pada {{context}} token).",
                 "none": "Tidak ada perkiraan untuk model ini.",
                 "unmatched": "Tidak ada perkiraan: perkirakan sekitar ukuran berkas ditambah cache KV sebesar konteks model."
+            },
+            "length": {
+                "label": "Panjang draf",
+                "choices": {
+                    "auto": "Otomatis",
+                    "adaptive": "Adaptif",
+                    "fixed": "Tetap"
+                },
+                "docs": {
+                    "auto": "Diukur saat melayani: membuat draf bila itu lebih cepat untuk beban saat ini, dan memilih panjang tiap draf.",
+                    "adaptive": "Selalu membuat draf, dan memilih panjang tiap draf hingga jumlah token draf maksimum.",
+                    "fixed": "Selalu membuat draf sebanyak token maksimum, seperti llama.cpp."
+                },
+                "auto": {
+                    "upTo": "Otomatis: hingga {{count}} token",
+                    "drafts": "Otomatis: {{engine}} membuat draf hingga {{count}} token bila itu lebih cepat untuk beban saat ini, dan bila tidak mendekode tanpa drafter.",
+                    "draftsNoCount": "Otomatis: {{engine}} membuat draf bila itu lebih cepat untuk beban saat ini, dan bila tidak mendekode tanpa drafter.",
+                    "adaptive": "Otomatis: panjang adaptif",
+                    "fixed": "Otomatis: panjang tetap",
+                    "off": "Otomatis: tanpa draf",
+                    "flag": "Sebuah flag yang diteruskan ke mesin menentukan ini."
+                },
+                "override": "Diatur ke {{mode}} untuk model ini.",
+                "notLoaded": "Muat model untuk melihat apa yang dilakukan Otomatis."
             }
         },
         "memory": {
@@ -523,6 +662,111 @@
         "flags": {
             "show": "Tampilkan flag {{engine}}"
         },
-        "more": "Selengkapnya"
+        "more": "Selengkapnya",
+        "groupLeads": {
+            "localai_patches": "Percepatan tambahan dari LocalAI untuk llama.cpp. Pada Otomatis, masing-masing dipakai hanya jika membantu. Matikan salah satunya hanya untuk membandingkan kecepatan atau mencari masalah. Pilih llama.cpp upstream untuk mematikan semuanya dan membandingkan. Perubahan berlaku saat model dimuat berikutnya."
+        },
+        "fieldDetails": {
+            "options_localai_mmq_stream_k_order": "Pemrosesan prompt: saat matmul terkuantisasi memiliki lebih banyak tile daripada blok GPU, tile kolom ditelusuri di loop terluar, sehingga blok yang membaca baris bobot yang sama berbagi baris itu di L2. Backport dari pull request llama.cpp yang masih terbuka. Otomatis hanya menjalankannya di GB10, tempat pemrosesan prompt 2% hingga 13% lebih cepat pada micro-batch 256 dan 512. Aktif menjalankannya di setiap GPU NVIDIA, padahal pengukuran yang dipublikasikan pada kartu diskret menunjukkan penurunan. Nonaktif menjalankan kode upstream. Hasil kedua urutan sedikit berbeda.",
+            "options_localai_fa_ncols2": "Pemrosesan prompt mulai 32 token untuk model yang grup head-nya butuh banyak padding (misalnya 5 atau 6 head query per head KV): flash attention memilih lebar tile dengan padding paling sedikit. Backport dari pull request llama.cpp yang masih terbuka. Otomatis hanya menjalankannya di GB10, tempat pemrosesan prompt Qwen3-14B 11% hingga 13% lebih cepat. Aktif menjalankannya di setiap GPU NVIDIA, padahal penulisnya melaporkan beberapa ukuran batch dan mask hanya sekitar setengah kecepatan pada kartu diskret. Nonaktif menjalankan kode upstream.",
+            "options_localai_pdl_stage": "Kernel mat-vec terkuantisasi memuat bobotnya lebih dulu ke L2 sebelum menunggu kernel sebelumnya. Dekode 3 sampai 14% lebih cepat di GB10 dan sekitar 6% di Thor, dengan hasil identik.",
+            "options_localai_mmq_few_start": "Dengan 2 sampai 8 token per langkah (sekuens yang sedang didekode atau jendela verifikasi), matmul terkuantisasi berpindah dari kernel mat-vec ke kernel MMQ sedikit baris pada jumlah kolom yang terukur paling cepat di setiap GPU. GB10: Qwen3-8B dan Llama-3.1-8B Q4_K_M mendekode 4% lebih cepat dengan 2 stream. Thor: 12% lebih cepat dengan 2 stream dan 28% dengan 3.",
+            "options_localai_moe_group_small": "Model MoE dengan 2 sampai 8 token per langkah: setiap expert dibaca sekali untuk semua token yang diarahkan ke sana. Otomatis hanya menjalankannya untuk expert MXFP4/Q5_0 di GB10, tempat gpt-oss-20b mendekode 6,5 sampai 12,3% lebih cepat dengan 4 sampai 8 stream. Aktif menjalankannya untuk setiap tipe yang didukung di setiap GPU, yang lebih lambat di Thor. Nonaktif menjalankan kode asli.",
+            "options_localai_drop_page_cache": "Pada GPU yang berbagi memori dengan CPU, model yang dibaca dari berkasnya meninggalkan salinan kedua bobot di cache halaman. Opsi ini membuang salinan itu saat model dimuat, sehingga bobot hanya memakai memori satu kali dan model atau konteks yang lebih besar muat. Kecepatan tidak berubah. Memuat model yang sama lagi membaca berkas dari disk.",
+            "options_localai_fast_sample": "Sampling mengambil logit terbesar langsung dari baris output alih-alih membangun dan mengurutkan daftar kandidat atas seluruh kosakata. Token yang diambil tetap sama. Dekode 2,7% hingga 3,8% lebih cepat di GB10 dengan Qwen3-8B pada 1 dan 8 aliran; di Thor perbedaannya masih dalam derau.",
+            "options_localai_graph_arenas": "Langkah dekode dan verifikasi spekulatif menyimpan graf setiap bentuk batch alih-alih membangunnya ulang setiap kali jumlah aliran atau token draf berubah. Backport dari pull request llama.cpp yang masih terbuka. Dengan model draf, dekode 5% hingga 8% lebih cepat di GB10 dengan Qwen3-8B; dekode biasa dan MTP sama atau lebih cepat.",
+            "options_localai_split_gate": "Kernel matriks-vektor membaca bobot gerbang dalam perulangan terpisah untuk baris pendek. Mode otomatis mengaktifkannya pada Jetson Thor dan untuk baris padat Q4_K dengan 1536 nilai atau Q3_K atau IQ4_XS dengan 2048 nilai pada NVIDIA Ampere atau yang lebih baru.",
+            "options_localai_small_k_inclusive": "Dekode model yang barisnya tepat pada batas baris pendek (misalnya 2048 nilai untuk Q4_K): model ini juga memakai kernel matriks-vektor baris pendek. Dari revisi awal pull request llama.cpp yang masih terbuka, dengan hasil identik. Otomatis hanya menjalankannya di Jetson Thor, tempat Qwen2.5-3B Q4_K_M mendekode 18% lebih cepat dan OLMoE 7%, atau 22% dan 18% bersama loop bobot gate. Aktif menjalankannya di setiap GPU yang punya kernel ini: di GB10 lebih lambat 1% hingga 3%. Nonaktif menjalankan kode asli.",
+            "options_localai_mmvq_geom": "Geometri peluncuran kernel matriks-vektor untuk matmul satu token saat mendekode model mixture-of-experts dengan bobot Q5_K, Q6_K, dan Q8_0: satu blok berisi 1 atau 2 warp untuk 4 baris, bukan 4 warp untuk satu baris, untuk satu token dari matmul pakar dan untuk 1 sampai 3 kolom matmul lainnya. Otomatis hanya menjalankannya di Jetson Thor, tempat dekode model 35B-A3B dengan 3B parameter aktif 5% sampai 8% lebih cepat, jendela 2 atau 3 token 7% sampai 9% lebih cepat di llama-bench, dan dekode dengan MTP hingga 1% lebih cepat. Belum diukur di GB10. Aktif menjalankannya di setiap GPU NVIDIA. Mati (0) memakai geometri asli. Jumlah satu baris ditambahkan dengan urutan lain, jadi dekode biasa bisa berbeda dari hasil asli pada bit terakhir; keluaran dengan MTP identik.",
+            "options_localai_li_small_tile": "Decoding beberapa sekuens dan verifikasi spekulatif model dengan pengindeks pemilihan blok 4 head (Qwen4): untuk 2 sampai 7 token pengindeks membaca key sekali untuk beberapa token, bukan sekali per token. Dari pull request llama.cpp yang masih terbuka. Otomatis hanya menjalankannya di DGX Spark (GB10) dan Jetson Thor. Di Thor, model 35B-A3B dengan 3B parameter aktif yang men-decode 4 atau 6 sekuens 3% sampai 5% lebih cepat pada konteks 32K dan 11% lebih cepat dengan 4 sekuens pada 100K; satu stream dengan MTP naik hingga 2%. Di GB10, 6 sekuens 5% lebih cepat pada 32K dan 34% pada 100K, serta 4 sekuens 18% pada 100K. Aktif menjalankannya di semua GPU. Nonaktif menjalankan kode upstream. Pemrosesan prompt tidak berubah.",
+            "options_localai_hc_norm": "Pembacaan prompt model dengan aliran residual hyper-connection (Qwen4): normalisasi di depan setiap campuran tidak menulis aliran ternormalisasinya. Matmul mengkuantisasi masukannya langsung dari aliran mentah dan campuran menghitung normalisasi lagi, sehingga setiap campuran memindahkan lebih sedikit memori. Keluarannya identik bit demi bit dengan simpul upstream. Otomatis hanya menjalankannya di DGX Spark (GB10) dan Jetson Thor. Dengan model 35B-A3B, GB10 membaca prompt 4K, 16K, dan 100K token 4% hingga 5% lebih cepat dan Thor prompt 4K dan 16K token sekitar 2% lebih cepat. Aktif menjalankannya di setiap GPU NVIDIA. Nonaktif menjalankan kode upstream. Decode dan prompt di bawah 32 token tidak berubah.",
+            "options_localai_rdna35_q6k_mmq": "Bobot Q6_K dengan 257 sampai 512 token prompt memakai kernel matmul terkuantisasi, bukan dekuantisasi lalu matmul hipBLAS. Pemrosesan prompt 8,7 sampai 10,1% lebih cepat untuk model Q6_K 8B di Strix Halo.",
+            "options_localai_rdna35_fa_wmma_nogqa": "Model tanpa grouped-query attention, seperti OLMoE, menjalankan attention prompt di kernel flash attention WMMA. Pemrosesan prompt 2 sampai 6% lebih cepat untuk OLMoE di Strix Halo.",
+            "options_localai_metal_moe_fewrow": "Model MoE dengan expert Q8_0: 8 sampai 31 token yang diarahkan ke expert yang sama berbagi satu kali baca bobotnya. OLMoE mendekode 1,5 sampai 1,7x lebih cepat pada 8 sampai 16 sekuens.",
+            "options_localai_metal_fa_gqa": "Attention dekode membaca setiap elemen K/V sekali untuk semua head query dalam satu grup GQA, mulai dari KV 4096 token. Hingga 1,10x lebih cepat pada konteks 32K.",
+            "options_localai_moe_stream": "Jika model MoE tidak muat di memori, para ahlinya tetap di file model dan cache MoE menyimpan yang sedang dipakai. Prompt membaca setiap ahli sekali per 4096 token dengan beberapa thread, bukan satu page fault demi satu. Di GB10 prompt berjalan 1,6x hingga 1,7x lebih cepat daripada ahli di CPU dari pemetaan dan 2,5x hingga 5x lebih cepat daripada saat mati, dengan output yang sama dan setengah puncak RAM. Mati membaca seluruh pemetaan seperti sebelumnya.",
+            "options_localai_moe_prefetch": "Saat satu lapisan model MoE yang sebagian berjalan dari disk membaca prompt, para ahli lapisan berikutnya yang paling sering dipakai dibaca dari disk, sebanyak yang bisa dibaca disk dalam waktu itu, ke 384 MiB memori host yang diambil dari tingkat perangkat cache MoE. Di GB10, Jetson Thor, dan Apple M4 16 GB, prompt yang dibaca dari disk 1,09x sampai 1,20x lebih cepat, dan 0,99x sampai 1,06x saat model ada di page cache, dengan keluaran yang sama dan generasi dalam 2%. Off membaca setiap ahli saat lapisan membutuhkannya.",
+            "options_localai_moe_cache_preload": "Saat model memakai cache MoE, ketika dimuat, satu batch seukuran prompt menghitung ahli yang dipakai tiap lapisan dan menyalin yang paling sering dipakai ke cache di perangkat, sehingga prompt pertama tidak membacanya dari file model. Di GB10, dengan model MoE 47 GB yang di-streaming dengan anggaran 31 GiB, prompt pendek pertama dijawab dalam 0,72 dtk, bukan 2,15 dtk, dan prompt 6K token pertama dalam 6,6 dtk, bukan 7,8 dtk, dengan waktu muat 3 dtk lebih lama dan keluaran yang sama. Prompt berikutnya dan generasi tidak berubah. Mati membiarkan cache kosong saat dimuat.",
+            "options_localai_mmq_fused_iq": "Pemrosesan prompt model mixture-of-experts dengan pakar IQ2_XXS, IQ2_XS, IQ2_S, IQ3_XXS, atau IQ3_S: matmul gate dan up serta GLU satu lapisan berjalan sebagai satu kernel, yang di llama.cpp upstream hanya dilakukan untuk Q4_K, Q5_K, Q6_K, Q8_0, IQ4_XS, dan NVFP4. Aktivasi dikuantisasi dan pakar diurutkan sekali, bukan dua kali, dan kernel GLU tidak diperlukan lagi. Di GB10, Qwen3.8 Flash-Next IQ3_XXS membaca prompt 3,9K dan 5,8K token 2,5% sampai 2,8% lebih cepat pada ubatch 2048 dan 4,0% sampai 4,8% lebih cepat pada 4096; decode dan prompt model yang di-stream dari disk tidak berubah. Setiap nilai dijumlahkan dalam satu blok, seperti pada kernel gabungan upstream, sehingga digit terakhir dapat berbeda dari jalur tanpa penggabungan (selisihnya sebesar mengubah ubatch). Mati menjalankan jalur upstream.",
+            "options_localai_fa_q4_0_rows": "Dekode model yang hanya membaca sebagian sel dari konteks panjang (lapisan atensi jarang Qwen4) dengan cache K/V q4_0: hanya sel yang dibutuhkan dikonversi ke f16 dan kernel MMA jarang dijalankan, sedangkan kernel padat membaca setiap sel. Backport dari pull request llama.cpp yang masih terbuka. Di GB10, Qwen3.8 Flash-Next IQ3_XXS mendekode 10% lebih cepat pada konteks 32K dan 21% lebih cepat pada 64K; konteks pendek tidak berubah. Ini kernel yang berbeda dari kernel padat, sehingga jawaban greedy yang panjang bisa menyimpang setelah beberapa puluh kata. Nonaktif menjalankan jalur upstream.",
+            "options_localai_mtp_lookup": "Dengan satu slot dan MTP otomatis, model memeriksa lanjutan yang disalin. Model kembali ke MTP jika tidak menghemat waktu.",
+            "options_localai_mmq_group": "Otomatis memilih bentuk yang sesuai pada SM80 atau GPU NVIDIA terintegrasi dengan kemampuan komputasi 11.0 atau lebih baru. Aktif juga mencoba bentuk dan GPU NVIDIA lain yang kompatibel.",
+            "options_localai_gdn_mma": "Mode otomatis juga mencakup SM80, Jetson AGX Orin dan Thor. Jika dimatikan, kernel ini tidak digunakan pada semua GPU NVIDIA.",
+            "options_localai_ssm_conv_prefill": "Baca masukan dan status konvolusi sekaligus untuk model ruang keadaan yang kompatibel. Berlaku untuk batch berisi 512 hingga 2.048 token per urutan pada SM80, SM120, SM121, dan SM110 terintegrasi. AMD gfx1151 memerlukan 128 hingga 2.048 token per urutan. Nonaktif mempertahankan implementasi asli.",
+            "options_localai_direct_pack": "Kemas keluaran SwiGLU langsung ke Q8_1 untuk proyeksi turun Q5_K. Hanya satu GB10 atau GPU diskret SM120 dengan 170 atau 188 SM seperti RTX 5090 atau RTX PRO 6000 Blackwell Server Edition yang boleh terlihat. Pada SM120, jangan tetapkan GGML_CUDA_ENABLE_UNIFIED_MEMORY. Memerlukan proyeksi gerbang dan naik NVFP4 asli, 8 dari 256 pakar, serta 2044 atau 2048 token per batch mikro. Jika nonaktif, pengemasan dilakukan secara terpisah.",
+            "options_localai_expert_pf": "Decoding model mixture-of-experts: begitu satu blok kernel matriks-vektor mengetahui ahlinya, blok itu meminta semua baris bobot ahli tersebut ke cache L2 sebelum membacanya, sehingga perulangan tidak menunggu di setiap langkah. Hasilnya identik bit demi bit. Auto hanya menjalankannya di DGX Spark (GB10): model 35B-A3B dengan 3B parameter aktif men-decode satu aliran 2,3% lebih cepat, sedangkan empat dan delapan aliran tidak berubah; di Jetson Thor 0,8% sampai 2,5% lebih lambat. On menjalankannya di semua GPU NVIDIA. Off menjalankan kode asli.",
+            "options_localai_moe_groups": "Model mixture-of-experts dengan 25 sampai 128 token dalam satu batch (banyak aliran yang men-decode atau membuat draf sekaligus, putaran verifikasi model draf, potongan prompt pendek): perkalian matriks terkuantisasi untuk sedikit baris menerima hingga 64 token, bukan 24, dan yang penuh memakai ubin 16 kolom, bukan 8. Ini mengubah keluaran numerik sedikit, pada bit terakhir, untuk batch 25 sampai 64 token. Mode otomatis hanya menjalankannya di Jetson Thor, tempat decoding dan pembuatan draf dengan 8 dan 16 aliran 2% sampai 22% lebih cepat, sedangkan prompt dan decoding satu aliran tidak berubah; di DGX Spark (GB10) hasilnya masih dalam derau. Aktif menjalankannya di setiap GPU NVIDIA. Nonaktif memakai pilihan llama.cpp dan mempertahankan keluaran lama.",
+            "options_localai_ngram_auto": "Tanpa model draf dan tanpa MTP, server mengusulkan token dari teks itu sendiri: ia menyalin apa yang mengikuti kemunculan terakhir kata-kata saat ini, dan model memeriksa setiap token usulan, jadi hasilnya sama. Server mengukur biaya pengusulan dan menghentikannya di tempat yang tidak menguntungkan, sehingga model yang sebagian berjalan dari disk tidak rugi. Di GB10 dengan Qwen3-8B pada 1 aliran, jawaban yang mengulang masukannya (suntingan kode, kutipan) berjalan 2,7 hingga 5,4 kali lebih cepat; teks lain berada dalam 1% dari kecepatan tanpa fitur ini. Model dengan spec_type: none tidak pernah mendapat pengusulan ini, juga saat sakelar ini menyala. Mati mempertahankan perilaku llama.cpp: tanpa model draf tidak ada pengusulan."
+        },
+        "fieldHints": {
+            "options_localai_mmq_stream_k_order": "Model mulai menjawab prompt panjang sedikit lebih awal; Otomatis hanya memakainya di NVIDIA GB10 (DGX Spark). Matikan jika hasil harus persis sama seperti tanpanya, karena bisa sedikit berbeda.",
+            "options_localai_fa_ncols2": "Beberapa model, seperti Qwen3-14B, membaca prompt lebih cepat; Otomatis hanya memakainya di NVIDIA GB10 (DGX Spark). Matikan jika prompt menjadi lambat, yang bisa terjadi di kartu NVIDIA lain.",
+            "options_localai_pdl_stage": "Jawaban ditulis lebih cepat, dengan hasil yang identik.",
+            "options_localai_mmq_few_start": "Jawaban lebih cepat saat beberapa permintaan berjalan bersamaan di NVIDIA GB10 atau Thor.",
+            "options_localai_moe_group_small": "Model mixture-of-experts seperti gpt-oss menjawab lebih cepat saat beberapa permintaan berjalan bersamaan. Biarkan Otomatis: hanya dipakai di tempat yang terukur lebih cepat, dan Aktif bisa lebih lambat di tempat lain.",
+            "options_localai_drop_page_cache": "Jika prosesor dan GPU berbagi memori, model atau konteks yang lebih besar bisa muat. Matikan jika Anda sering memuat ulang model yang sama dan ingin lebih cepat siap.",
+            "options_localai_fast_sample": "Jawaban ditulis sedikit lebih cepat, dengan kata yang sama.",
+            "options_localai_graph_arenas": "Jawaban datang sedikit lebih cepat, terutama dengan model draf.",
+            "options_localai_split_gate": "Mode otomatis mengaktifkannya pada Jetson Thor dan untuk baris padat Q4_K dengan 1536 nilai atau Q3_K atau IQ4_XS dengan 2048 nilai pada NVIDIA Ampere atau yang lebih baru.",
+            "options_localai_small_k_inclusive": "Beberapa model kecil, seperti Qwen2.5-3B, menulis balasan jelas lebih cepat di NVIDIA Jetson Thor, dengan hasil identik. Otomatis hanya memakainya di sana.",
+            "options_localai_mmvq_geom": "Model mixture-of-experts dengan bobot Q5_K, Q6_K, dan Q8_0 mendekode beberapa persen lebih cepat di NVIDIA Jetson Thor. Otomatis hanya memakainya di sana. Dekode biasa bisa berbeda pada bit terakhir hasil; 0 mematikannya.",
+            "options_localai_li_small_tile": "Model Qwen4 menulis jawaban sedikit lebih cepat di DGX Spark dan NVIDIA Jetson Thor saat beberapa permintaan berjalan bersamaan, terutama pada obrolan panjang. Otomatis hanya memakainya di sana.",
+            "options_localai_hc_norm": "Model Qwen4 membaca prompt panjang sedikit lebih cepat di DGX Spark dan NVIDIA Jetson Thor, dengan keluaran yang sama. Otomatis hanya memakainya di sana.",
+            "options_localai_rdna35_q6k_mmq": "Prompt dibaca lebih cepat dengan berkas Q6_K di grafis AMD RDNA3.5, seperti Strix Halo.",
+            "options_localai_rdna35_fa_wmma_nogqa": "Beberapa model, seperti OLMoE, membaca prompt sedikit lebih cepat di grafis AMD RDNA3.5.",
+            "options_localai_metal_moe_fewrow": "Model mixture-of-experts berformat Q8_0 menjawab banyak permintaan lebih cepat di GPU Apple.",
+            "options_localai_metal_fa_gqa": "Di GPU Apple, jawaban lebih cepat saat obrolan atau dokumen sudah panjang.",
+            "options_localai_moe_stream": "Model mixture-of-experts yang sebagian berjalan dari disk membaca prompt lebih cepat dan memakai lebih sedikit memori.",
+            "options_localai_moe_prefetch": "Model mixture-of-experts yang sebagian berjalan dari disk membaca prompt lebih cepat, dengan memori yang sama.",
+            "options_localai_moe_cache_preload": "Prompt pertama model mixture-of-experts dengan cache MoE dibaca lebih cepat, dengan waktu muat beberapa detik lebih lama.",
+            "options_localai_mmq_fused_iq": "Model mixture-of-experts berformat IQ2 dan IQ3 membaca prompt beberapa persen lebih cepat di grafis NVIDIA. Pada pilihan yang sangat tipis, kata yang dipilih bisa berbeda, seperti pada setiap perubahan ukuran batch.",
+            "options_localai_fa_q4_0_rows": "Dengan cache K/V q4_0, konteks panjang didekode 10% sampai 20% lebih cepat di kartu NVIDIA. Pada kasus yang sangat tipis, kata yang dipilih bisa berbeda.",
+            "options_localai_mtp_lookup": "Dapat mempercepat penyalinan teks panjang.",
+            "options_localai_mmq_group": "Dapat mempercepat pemrosesan masukan.",
+            "options_localai_gdn_mma": "Teks dapat berubah bahkan dengan dekode greedy.",
+            "options_localai_ssm_conv_prefill": "Dapat mempercepat pemrosesan masukan pada model yang kompatibel.",
+            "options_localai_direct_pack": "Melewati tahap pengemasan terpisah untuk perintah yang sesuai.",
+            "options_localai_expert_pf": "Model mixture-of-experts di-decode sedikit lebih cepat di DGX Spark dengan hasil yang sama. Mode otomatis hanya memakainya di sana.",
+            "options_localai_moe_groups": "Model mixture-of-experts men-decode dan membuat draf lebih cepat dengan banyak aliran di Jetson Thor. Keluaran berubah sedikit, pada bit terakhir. Mode otomatis hanya memakainya di sana.",
+            "options_localai_ngram_auto": "Jawaban yang mengulang teks dari prompt, seperti suntingan kode dan kutipan, datang lebih cepat; jawaban lain tidak melambat.",
+            "options_fit_stream": "Apa yang dilakukan saat model tidak muat di memori sistem. Otomatis membaca expert dari SSD hanya saat model tidak muat di memori. Aktif selalu membacanya dari SSD. Nonaktif menolak memuat model seperti itu, dengan galat yang jelas, alih-alih membaca dari SSD. Nilai bawaan seluruh instans adalah variabel lingkungan LOCALAI_FIT_STREAM, dan pengaturan ini lebih diutamakan. Streaming hanya membaca dari SSD dan tidak pernah menulis."
+        },
+        "hardware": "Hanya mengubah {{hardware}}. Di tempat lain pengaturan ini tidak berpengaruh.",
+        "patches": {
+            "environment": {
+                "off": "Dikunci Nonaktif oleh environment server ({{env}}). Pengaturan model tidak berpengaruh.",
+                "on": "Dikunci Aktif oleh environment server ({{env}}). Pengaturan model tidak berpengaruh."
+            },
+            "backToAutomatic": "Kembali ke Otomatis",
+            "override": {
+                "off": "Disetel Nonaktif untuk model ini.",
+                "on": "Disetel Aktif untuk model ini."
+            },
+            "auto": {
+              "plain": "Otomatis",
+              "unused": "Otomatis: tidak dipakai di sini",
+              "unusedMmap": "Otomatis: tidak dipakai dengan mmap",
+              "onTypes": "Otomatis: aktif untuk {{types}}",
+              "offHardware": "Otomatis: nonaktif untuk perangkat keras ini",
+              "onHardware": "Otomatis: aktif untuk perangkat keras ini",
+              "offGpu": "Otomatis: nonaktif untuk GPU ini",
+              "onGpu": "Otomatis: aktif untuk GPU ini"
+            },
+            "unused": "Tidak dipakai di perangkat keras ini ({{count}})",
+            "all": "Semua sakelar ({{count}})",
+            "forHardware": "Sakelar untuk perangkat keras ini ({{count}})",
+            "forGpu": "Sakelar untuk GPU ini ({{count}})",
+            "setHere": "Diatur di model ini: {{count}}.",
+            "counts": "Model termuat: {{on}} aktif, {{off}} nonaktif, {{unused}} tidak dipakai.",
+            "notLoaded": "Muat model untuk melihat apa yang berlaku bagi GPU ini.",
+            "memory": {
+                "separate": "{{name}}, memori GPU terpisah",
+                "shared": "{{name}}, memori bersama"
+            },
+            "detected": "Terdeteksi: {{devices}}",
+            "unusedHere": "Tidak dipakai di sini ({{count}})",
+            "mmapNote": "Tidak dipakai karena berkas model dipetakan ke memori (mmap). Memori hanya dibebaskan jika model dibaca ke memori.",
+            "title": "Profil"
+        }
     }
 }

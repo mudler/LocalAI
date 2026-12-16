@@ -1,4 +1,5 @@
 {
+  "lanInstance": "Instância da LAN",
   "title": "Compartilhamento",
   "supporting": "Dispositivos e acessos remotos que chegam a este servidor por P2P, e os convites que permitem a entrada deles.",
   "loadStatusFailed": "Não foi possível ler o estado do P2P.",

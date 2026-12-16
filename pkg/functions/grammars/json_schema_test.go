@@ -607,6 +607,143 @@ var _ = Describe("JSON schema property ordering (issue #10052)", func() {
 	})
 })
 
+var _ = Describe("JSON schema collection and string bounds", func() {
+	It("enforces bounded strings and enum arrays", func() {
+		schema := `{
+			"type": "object",
+			"properties": {
+				"arrival_cues": {
+					"type": "array",
+					"minItems": 1,
+					"maxItems": 4,
+					"items": {"type": "string", "enum": ["animal", "carried_items"]}
+				},
+				"spoken_line": {"type": "string", "minLength": 2, "maxLength": 120}
+			}
+		}`
+
+		grammar, err := NewJSONSchemaConverter("").GrammarFromBytes([]byte(schema))
+		Expect(err).ToNot(HaveOccurred())
+		Expect(grammar).To(ContainSubstring(`root-arrival-cues ::= "[" space root-arrival-cues-item ("," space root-arrival-cues-item){0,3} "]" space`))
+		Expect(grammar).To(ContainSubstring(`root-spoken-line ::= "\"" char{2,120} "\"" space`))
+	})
+
+	It("supports empty bounded arrays", func() {
+		schema := `{"type":"array","maxItems":0,"items":{"type":"string"}}`
+		grammar, err := NewJSONSchemaConverter("").GrammarFromBytes([]byte(schema))
+		Expect(err).ToNot(HaveOccurred())
+		Expect(grammar).To(ContainSubstring(`root ::= "[" space "]" space`))
+	})
+
+	It("retains unbounded array behavior when no bounds are supplied", func() {
+		schema := `{"type":"array","items":{"type":"string"}}`
+		grammar, err := NewJSONSchemaConverter("").GrammarFromBytes([]byte(schema))
+		Expect(err).ToNot(HaveOccurred())
+		Expect(grammar).To(ContainSubstring(`root ::= "[" space (string ("," space string)*)? "]" space`))
+	})
+
+	It("drops a bound above the repetition cap instead of failing the grammar", func() {
+		grammar, err := NewJSONSchemaConverter("").GrammarFromBytes([]byte(`{"type":"string","maxLength":5000}`))
+		Expect(err).ToNot(HaveOccurred())
+		Expect(grammar).ToNot(ContainSubstring("char{"))
+		Expect(grammar).To(ContainSubstring(`)* "\"" space`))
+
+		grammar, err = NewJSONSchemaConverter("").GrammarFromBytes([]byte(`{"type":"array","minItems":2,"maxItems":1e9,"items":{"type":"string"}}`))
+		Expect(err).ToNot(HaveOccurred())
+		Expect(grammar).To(ContainSubstring(`root ::= "[" space string ("," space string)+ "]" space`))
+
+		grammar, err = NewJSONSchemaConverter("").GrammarFromBytes([]byte(`{"type":"string","minLength":3000,"maxLength":4000}`))
+		Expect(err).ToNot(HaveOccurred())
+		Expect(grammar).ToNot(ContainSubstring("char{"))
+	})
+
+	DescribeTable("rejects invalid schema bounds",
+		func(schema, message string) {
+			_, err := NewJSONSchemaConverter("").GrammarFromBytes([]byte(schema))
+			Expect(err).To(MatchError(ContainSubstring(message)))
+		},
+		Entry("negative", `{"type":"array","minItems":-1,"items":{"type":"string"}}`, "minItems must be a non-negative integer"),
+		Entry("fractional", `{"type":"string","maxLength":1.5}`, "maxLength must be a non-negative integer"),
+		Entry("inverted", `{"type":"array","minItems":5,"maxItems":4,"items":{"type":"string"}}`, "minItems cannot exceed maxItems"),
+	)
+})
+
+var _ = Describe("JSON schema $ref resolution", func() {
+	It("resolves draft-07 #/definitions references", func() {
+		const withDefinitions = `{
+			"definitions": {"Point": {"type": "object", "properties": {"x": {"type": "integer"}, "y": {"type": "integer"}}}},
+			"type": "object",
+			"properties": {"from": {"$ref": "#/definitions/Point"}, "to": {"$ref": "#/definitions/Point"}}
+		}`
+		const withDefs = `{
+			"$defs": {"Point": {"type": "object", "properties": {"x": {"type": "integer"}, "y": {"type": "integer"}}}},
+			"type": "object",
+			"properties": {"from": {"$ref": "#/$defs/Point"}, "to": {"$ref": "#/$defs/Point"}}
+		}`
+		got, err := NewJSONSchemaConverter("").GrammarFromBytes([]byte(withDefinitions))
+		Expect(err).ToNot(HaveOccurred())
+		want, err := NewJSONSchemaConverter("").GrammarFromBytes([]byte(withDefs))
+		Expect(err).ToNot(HaveOccurred())
+		// Rule order in the output can differ between runs; compare the rules.
+		Expect(strings.Split(got, "\n")).To(ConsistOf(strings.Split(want, "\n")))
+	})
+
+	It("decodes JSON Pointer escapes in the reference", func() {
+		const schema = `{
+			"$defs": {"a/b": {"type": "integer"}, "c~d": {"type": "boolean"}},
+			"type": "object",
+			"properties": {"n": {"$ref": "#/$defs/a~1b"}, "f": {"$ref": "#/$defs/c~0d"}}
+		}`
+		grammar, err := NewJSONSchemaConverter("").GrammarFromBytes([]byte(schema))
+		Expect(err).ToNot(HaveOccurred())
+		Expect(grammar).To(ContainSubstring(`"\"n\"" space ":" space integer`))
+		Expect(grammar).To(ContainSubstring(`"\"f\"" space ":" space boolean`))
+	})
+
+	It("reports a missing definition and a non-local reference", func() {
+		_, err := NewJSONSchemaConverter("").GrammarFromBytes([]byte(`{"definitions": {}, "$ref": "#/definitions/Missing"}`))
+		Expect(err).To(MatchError(ContainSubstring("definition not found: #/definitions/Missing")))
+		_, err = NewJSONSchemaConverter("").GrammarFromBytes([]byte(`{"$ref": "https://example.com/schema.json"}`))
+		Expect(err).To(MatchError(ContainSubstring("invalid reference format")))
+	})
+
+	It("resolves #/definitions in the llama 3.1 converter too", func() {
+		const schema = `{
+			"definitions": {"City": {"type": "string"}},
+			"oneOf": [{"type": "object", "properties": {
+				"function": {"const": "get_weather"},
+				"arguments": {"type": "object", "properties": {"city": {"$ref": "#/definitions/City"}}}
+			}}]
+		}`
+		_, err := NewLLama31SchemaConverter("function").GrammarFromBytes([]byte(schema))
+		Expect(err).ToNot(HaveOccurred())
+	})
+})
+
+var _ = Describe("JSON schema non-object subschemas", func() {
+	// Boolean schemas are valid JSON Schema, and a client can send any JSON
+	// value where a subschema belongs. The converters used to panic on the type
+	// assertion; they now return an error for the request.
+	DescribeTable("returns an error instead of panicking",
+		func(schema, message string) {
+			var err error
+			Expect(func() {
+				_, err = NewJSONSchemaConverter("").GrammarFromBytes([]byte(schema))
+			}).ToNot(Panic())
+			Expect(err).To(MatchError(ContainSubstring(message)))
+
+			Expect(func() {
+				_, err = NewLLama31SchemaConverter("function").GrammarFromBytes([]byte(schema))
+			}).ToNot(Panic())
+			Expect(err).To(MatchError(ContainSubstring(message)))
+		},
+		Entry("boolean property schema", `{"type":"object","properties":{"a":true}}`, "unsupported boolean schema at properties.a"),
+		Entry("string property schema", `{"type":"object","properties":{"a":"string"}}`, "invalid schema at properties.a: expected an object, got string"),
+		Entry("boolean anyOf alternative", `{"anyOf":[{"type":"string"},true]}`, "unsupported boolean schema at anyOf[1]"),
+		Entry("null oneOf alternative", `{"oneOf":[null]}`, "invalid schema at oneOf[0]: expected an object, got <nil>"),
+	)
+})
+
 var _ = Describe("JSON schema grammar cyclic $ref handling", func() {
 	// A client-supplied grammar_json_functions schema with a cyclic $ref used to
 	// recurse until the goroutine stack overflowed, crashing the whole process
@@ -764,5 +901,64 @@ var _ = Describe("JSON string grammar control character exclusion (issue #13414)
 		propRule := extractRule(grammar, "root-description")
 		Expect(propRule).To(ContainSubstring(`[^"\\\x7F\x00-\x1F]`))
 		Expect(propRule).ToNot(ContainSubstring(`[^"\\]`))
+	})
+})
+
+// A type list such as ["object", "null"] (how OpenAI strict mode writes an
+// optional field) must allow every listed type, also when the schema has
+// keywords for one of them: properties, items, or a length bound.
+var _ = Describe("JSON schema type lists with typed keywords", func() {
+	// ruleBody returns the right-hand side of a one-line rule.
+	ruleBody := func(grammar, ruleName string) string {
+		for _, line := range strings.Split(grammar, "\n") {
+			if body, ok := strings.CutPrefix(line, ruleName+" ::= "); ok {
+				return body
+			}
+		}
+		Fail("no rule " + ruleName + " in grammar:\n" + grammar)
+		return ""
+	}
+
+	DescribeTable("allows each listed type",
+		func(schema, rootRule string, typeRules map[string]string) {
+			grammar, err := NewJSONSchemaConverter("").GrammarFromBytes([]byte(schema))
+			Expect(err).ToNot(HaveOccurred())
+			Expect(ruleBody(grammar, "root")).To(Equal(rootRule))
+			for name, rule := range typeRules {
+				Expect(ruleBody(grammar, name)).To(Equal(rule), name)
+			}
+		},
+		Entry("a nullable object with properties",
+			`{"type": ["object", "null"], "properties": {"a": {"type": "string"}}}`,
+			`(root-object | null)`,
+			map[string]string{
+				"root-object": `"{" space "\"a\"" space ":" space string "}" space`,
+				"null":        `"null" space`,
+			}),
+		Entry("null listed first",
+			`{"type": ["null", "object"], "properties": {"a": {"type": "string"}}}`,
+			`(null | root-object)`,
+			map[string]string{"root-object": `"{" space "\"a\"" space ":" space string "}" space`}),
+		Entry("a nullable array with items",
+			`{"type": ["array", "null"], "items": {"type": "string"}}`,
+			`(root-array | null)`,
+			map[string]string{"root-array": `"[" space (string ("," space string)*)? "]" space`}),
+		Entry("a nullable string with a length bound",
+			`{"type": ["string", "null"], "maxLength": 5}`,
+			`(root-string | null)`,
+			map[string]string{"root-string": `"\"" char{0,5} "\"" space`}),
+	)
+
+	It("keeps a nullable nested object optional", func() {
+		const schema = `{
+			"type": "object",
+			"properties": {
+				"o": {"type": ["object", "null"], "properties": {"x": {"type": "integer"}}}
+			}
+		}`
+		grammar, err := NewJSONSchemaConverter("").GrammarFromBytes([]byte(schema))
+		Expect(err).ToNot(HaveOccurred())
+		Expect(ruleBody(grammar, "root-o")).To(Equal(`(root-o-object | null)`))
+		Expect(ruleBody(grammar, "root-o-object")).To(Equal(`"{" space "\"x\"" space ":" space integer "}" space`))
 	})
 })

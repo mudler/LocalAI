@@ -197,6 +197,44 @@ var _ = Describe("the per-user service", func() {
 		Expect(err).ToNot(HaveOccurred(), "upload after the reset")
 	})
 
+	It("deletes a collection with its entries and files", func() {
+		cfg := config.NewApplicationConfig()
+		cfg.DataPath = GinkgoT().TempDir()
+		cfg.Collections.VectorEngine = "chromem"
+		cfg.Collections.EmbeddingModel = "embed"
+		s, err := New(cfg, nil, WithHTTPClient(embeddingClient()))
+		Expect(err).ToNot(HaveOccurred())
+		Expect(s.CreateForUser(userA, "notes")).To(Succeed())
+		Expect(s.CreateForUser(userA, "keep")).To(Succeed())
+		key, err := s.UploadForUser(context.Background(), userA, "notes", "a.txt", strings.NewReader("hello there"))
+		Expect(err).ToNot(HaveOccurred())
+		file, err := s.EntryFilePathForUser(userA, "notes", key)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(file).To(BeAnExistingFile())
+
+		Expect(s.DeleteForUser(userA, "notes")).To(Succeed())
+		names, err := s.ListForUser(userA)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(names).To(Equal([]string{"keep"}), "collections after the delete")
+		Expect(file).ToNot(BeAnExistingFile(), "the file of the entry")
+		_, err = s.ListEntriesForUser(userA, "notes")
+		Expect(err).To(HaveOccurred(), "the deleted collection is not found")
+
+		// The name is free again, and the new collection starts empty.
+		Expect(s.CreateForUser(userA, "notes")).To(Succeed())
+		entries, err := s.ListEntriesForUser(userA, "notes")
+		Expect(err).ToNot(HaveOccurred())
+		Expect(entries).To(BeEmpty())
+	})
+
+	It("does not delete a collection of another user", func() {
+		s, _ := newService()
+		Expect(s.CreateForUser(userA, "notes")).To(Succeed())
+		Expect(s.DeleteForUser(userB, "notes")).ToNot(Succeed())
+		names, _ := s.ListForUser(userA)
+		Expect(names).To(Equal([]string{"notes"}))
+	})
+
 	It("lists an empty list, not nil", func() {
 		s, _ := newService()
 		names, err := s.ListForUser(userA)

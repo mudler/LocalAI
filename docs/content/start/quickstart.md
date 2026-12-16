@@ -69,6 +69,12 @@ Open **http://localhost:8080** in your browser.
 
 On a CPU the first reply takes longer because the model has to load.
 
+Use the globe button in the navigation to choose **简体中文** (Simplified
+Chinese). The selection is saved in this browser and also applies to the built-in
+Studio, Talk, Voice, Face, Fine-tuning and Quantization add-on pages. Model names,
+API paths and configuration keys keep their original spelling; model responses
+and messages returned by external services are not translated by this setting.
+
 ## Use the API
 
 Any OpenAI SDK or client works when you point it at `http://localhost:8080`. This request uses the model you just installed:
@@ -92,7 +98,6 @@ Name a model after `run` and LocalAI downloads it before it starts the API:
 
 ```bash
 local-ai run gemma-4-e2b-it-qat-q4_0
-local-ai run llama-3.2-1b-instruct:q4_k_m
 local-ai run huggingface://google/gemma-4-E2B-it-qat-q4_0-gguf/gemma-4-E2B_q4_0-it.gguf
 ```
 

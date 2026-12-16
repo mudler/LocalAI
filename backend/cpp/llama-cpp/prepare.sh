@@ -26,6 +26,28 @@ cp -r serving_policy.h llama.cpp/tools/server/
 ## from tools/server/server-slot-sched.cpp; grpc-server.cpp includes it for the
 ## option checks.
 cp -r prompt_cache_policy.h llama.cpp/tools/server/
+## Adaptive draft length policy (draft_policy.h). patches/0017 includes it from
+## tools/server/server-context.cpp.
+cp -r draft_policy.h llama.cpp/tools/server/
+## n-gram drafting by default and its self-off rule (ngram_gate.h). patches/0093 includes it
+## from tools/server/server-context.cpp.
+cp -r ngram_gate.h llama.cpp/tools/server/
+cp -r mtp_lookup.h llama.cpp/tools/server/
+## Draft vocabulary trim policy (draft_vocab_policy.h). patches/0019 includes it
+## from common/speculative.cpp and tools/server/server-context.cpp (the server
+## finds it through the include path of common); grpc-server.cpp parses the
+## option with it.
+cp -r draft_vocab_policy.h llama.cpp/common/
+
+## MoE streaming engine (patches/0082 and later). The read planning and the
+## fit_stream policy are header-only and unit tested here (moe_stream_io_test.cpp,
+## moe_stream_policy_test.cpp); the patches include them from src/ and common/.
+cp -r moe_stream_io.h llama.cpp/src/
+cp -r moe_stream_policy.h llama.cpp/common/
+cp -r resident_expert_fit.h llama.cpp/common/
+cp -r engram_fit.h llama.cpp/common/
+cp -r engram_metadata.h llama.cpp/common/
+cp -r engram_placement.h llama.cpp/common/
 
 ## Apple RDMA link fixup.
 
@@ -37,7 +59,7 @@ cp -r prompt_cache_policy.h llama.cpp/tools/server/
 ## INTERFACE so it travels to whoever links the static library.
 ##
 ## Guarded on the marker so a second prepare.sh over the same checkout is a no-op, and on
-## GGML_RPC_RDMA_APPLE so forks that branched before the Apple RDMA transport (turboquant,
+## GGML_RPC_RDMA_APPLE so forks that branched before the Apple RDMA transport (such as
 ## bonsai) are left alone.
 RPC_CMAKE=llama.cpp/ggml/src/ggml-rpc/CMakeLists.txt
 if [ -f "$RPC_CMAKE" ] && grep -q "GGML_RPC_RDMA_APPLE" "$RPC_CMAKE" && ! grep -q "LOCALAI_RDMA_IFACE" "$RPC_CMAKE"; then
@@ -70,6 +92,10 @@ cp -r message_content_test.cpp llama.cpp/tools/grpc-server/
 # Generic passthrough parser staging and its standalone regression test.
 cp -r passthrough_options.h llama.cpp/tools/grpc-server/
 cp -r passthrough_options_test.cpp llama.cpp/tools/grpc-server/
+# Prompt-cache hit count extraction (included by grpc-server.cpp) and its
+# standalone regression test (issue #13006).
+cp -r cached_tokens.h llama.cpp/tools/grpc-server/
+cp -r cached_tokens_test.cpp llama.cpp/tools/grpc-server/
 # TTS request validation (included by grpc-server.cpp) and its standalone
 # regression test.
 cp -r tts_request_options.h llama.cpp/tools/grpc-server/
@@ -95,11 +121,32 @@ cp -r grammar_engine.h llama.cpp/tools/grpc-server/
 cp -r grammar_engine_test.cpp llama.cpp/tools/grpc-server/
 # Check of patches/0008 against every chat template of the tree (ctest only, see CMakeLists.txt).
 cp -r llg_template_grammars_check.cpp llama.cpp/tools/grpc-server/
+# Check of patches/0011 against the Gemma 4 chat template (ctest only, see CMakeLists.txt).
+cp -r gemma4_thinking_check.cpp llama.cpp/tools/grpc-server/
 # moe_cache_mib option parsing and its standalone regression test.
 cp -r moe_cache_option.h llama.cpp/tools/grpc-server/
+# Memory fit report and the gpu_layers mapping (included by grpc-server.cpp),
+# and their standalone regression test.
+cp -r fit_report.h llama.cpp/tools/grpc-server/
+cp -r fit_report_test.cpp llama.cpp/tools/grpc-server/
+cp engram_metadata_check.cpp llama.cpp/tools/grpc-server/
+cp engram_loader_check.cpp llama.cpp/tools/grpc-server/
 # Value parsers for the reasoning, n_cpu_ffn and speculative draft options, and their test.
 cp -r option_parse.h llama.cpp/tools/grpc-server/
 cp -r option_parse_test.cpp llama.cpp/tools/grpc-server/
+# Unit tests of headers the patches carry into src/ and common/: the test
+# targets in CMakeLists.txt build them from this directory, with the header
+# next to them.
+cp -r draft_vocab_policy.h draft_vocab_policy_test.cpp llama.cpp/tools/grpc-server/
+cp -r moe_stream_io.h moe_stream_io_test.cpp llama.cpp/tools/grpc-server/
+cp -r moe_stream_policy.h moe_stream_policy_test.cpp llama.cpp/tools/grpc-server/
+# Runtime switches of the LocalAI patches (option -> environment variable) and their test.
+cp -r patch_switches.h llama.cpp/tools/grpc-server/
+cp -r patch_switches_test.cpp llama.cpp/tools/grpc-server/
+# What the hardware is and what each patch switch does on it (engine_defaults
+# of the load result) and its standalone regression test.
+cp -r patch_report.h llama.cpp/tools/grpc-server/
+cp -r patch_report_test.cpp llama.cpp/tools/grpc-server/
 cp -r moe_cache_option_test.cpp llama.cpp/tools/grpc-server/
 # Parent-death watcher (included by grpc-server.cpp) and its standalone unit
 # test (run via backend/cpp/run-unit-tests.sh; also buildable under ctest).
@@ -107,14 +154,17 @@ cp -r parent_watch.h llama.cpp/tools/grpc-server/
 cp -r parent_watch_test.cpp llama.cpp/tools/grpc-server/
 # Dead-stream tracker (included by grpc-server.cpp) and its standalone unit
 # test (run via backend/cpp/run-unit-tests.sh; also buildable under ctest).
+cp -r stream_replies.h stream_replies_test.cpp llama.cpp/tools/grpc-server/
 cp -r stream_peer.h llama.cpp/tools/grpc-server/
 cp -r stream_peer_test.cpp llama.cpp/tools/grpc-server/
 # Conversation logic of AudioToAudioStream (included by grpc-server.cpp), its
 # standalone unit test, and the check against the real LFM3 chat template
 # (ctest only, see CMakeLists.txt).
 cp -r realtime_session.h llama.cpp/tools/grpc-server/
+cp sophon_session.h sophon_runtime.h sophon_dialogue.h sophon_session_test.cpp sophon_dialogue_test.cpp llama.cpp/tools/grpc-server/
 cp -r realtime_session_test.cpp llama.cpp/tools/grpc-server/
 cp -r realtime_chat_check.cpp llama.cpp/tools/grpc-server/
+cp -r prompt_cache_disk_check.cpp llama.cpp/tools/grpc-server/
 # Slot cache save/restore helpers (included by grpc-server.cpp) and their
 # unit test (compiled only when -DLLAMA_GRPC_BUILD_TESTS=ON).
 cp -r slot_cache.h llama.cpp/tools/grpc-server/
@@ -122,13 +172,22 @@ cp -r slot_cache.h llama.cpp/tools/grpc-server/
 cp -r serving_policy_test.cpp llama.cpp/tools/grpc-server/
 # Disk prompt cache policy test (run-unit-tests.sh).
 cp -r prompt_cache_policy_test.cpp llama.cpp/tools/grpc-server/
+# Adaptive draft length policy test (run-unit-tests.sh).
+cp -r draft_policy_test.cpp llama.cpp/tools/grpc-server/
+cp -r ngram_gate.h ngram_gate_test.cpp llama.cpp/tools/grpc-server/
+cp -r mtp_lookup.h mtp_lookup_test.cpp llama.cpp/tools/grpc-server/
+cp -r draft_vocab_policy.h draft_vocab_policy_test.cpp llama.cpp/tools/grpc-server/
 cp -r slot_cache_test.cpp llama.cpp/tools/grpc-server/
+# Load progress tracker of the LoadProgress RPC (included by grpc-server.cpp)
+# and its standalone unit test.
+cp -r load_progress.h llama.cpp/tools/grpc-server/
+cp -r load_progress_test.cpp llama.cpp/tools/grpc-server/
 cp -rfv llama.cpp/vendor/nlohmann/json.hpp llama.cpp/tools/grpc-server/
 cp -rfv llama.cpp/vendor/cpp-httplib/httplib.h llama.cpp/tools/grpc-server/
 
 ## Fork-skew probe. Upstream folded common_params::use_mmap / use_mlock /
 ## use_direct_io into a single `load_mode` enum (ggml-org/llama.cpp#20834).
-## turboquant and bonsai compile this very same grpc-server.cpp against forks
+## bonsai compiles the same grpc-server.cpp against a fork
 ## that branched before that change, so the field set is decided from the
 ## checkout in front of us rather than from a per-fork build flag: the flavor
 ## targets disagree on whether they forward CMAKE_ARGS or EXTRA_CMAKE_ARGS, and
@@ -242,6 +301,19 @@ if grep -q "common_chat_session & out_session" llama.cpp/tools/server/server-com
 else
     HAS_CHAT_SESSION=0
 fi
+# Chat requests carry a media marker that is new for each request; only the
+# session knows it, so the media must be split with the session. Upstream
+# renamed process_mtmd_chat_prompt to tokenize_chat_prompt, which also takes
+# the vocab and the chat_input_special flag.
+HAS_TOKENIZE_CHAT_PROMPT=0
+if grep -q "tokenize_chat_prompt" llama.cpp/tools/server/server-common.h; then
+    HAS_TOKENIZE_CHAT_PROMPT=1
+fi
+if [ "$HAS_TOKENIZE_CHAT_PROMPT" = 1 ] || grep -q "process_mtmd_chat_prompt" llama.cpp/tools/server/server-common.h; then
+    HAS_MTMD_CHAT_PROMPT=1
+else
+    HAS_MTMD_CHAT_PROMPT=0
+fi
 # Multimodal rerank (query_files/doc_files on format_prompt_rerank,
 # ggml-org/llama.cpp#29625). Forks that branched earlier keep the old signature.
 if grep -q "query_files" llama.cpp/tools/server/server-common.h; then
@@ -319,12 +391,81 @@ if grep -q "grammar_llguidance" llama.cpp/common/common.h; then
 else
     HAS_LLG_TEMPLATE_GRAMMARS=0
 fi
+# Adaptive draft length (patches/0017 adds common_params::spec_adaptive).
+if grep -q "spec_adaptive" llama.cpp/common/common.h; then
+    HAS_SPEC_ADAPTIVE=1
+else
+    HAS_SPEC_ADAPTIVE=0
+fi
+# Automatic drafting (patches/0017 adds common_params::spec_auto).
+if grep -q "spec_auto" llama.cpp/common/common.h; then
+    HAS_SPEC_AUTO=1
+else
+    HAS_SPEC_AUTO=0
+fi
+# Draft vocabulary trim (patches/0019 adds common_params_speculative_draft::vocab_auto).
+if grep -q "vocab_auto" llama.cpp/common/common.h; then
+    HAS_SPEC_VOCAB_TRIM=1
+else
+    HAS_SPEC_VOCAB_TRIM=0
+fi
+# Record of the memory fit's decisions (patches/0060 adds
+# common_params::localai_fit). Forks that drop the patches report less.
+if grep -q "localai_fit_report localai_fit" llama.cpp/common/common.h; then
+    HAS_FIT_REPORT=1
+else
+    HAS_FIT_REPORT=0
+fi
+# Host-memory part of the memory fit (patches/0061 adds
+# common_params::localai_fit_stream).
+if grep -q "localai_fit_stream" llama.cpp/common/common.h; then
+    HAS_FIT_STREAM=1
+else
+    HAS_FIT_STREAM=0
+fi
+# MoE streaming tiers (patches/0083 adds localai_fit_report::moe_cache_host_mib).
+if grep -q "moe_cache_host_mib" llama.cpp/common/localai-fit-report.h 2>/dev/null; then
+    HAS_MOE_STREAM=1
+else
+    HAS_MOE_STREAM=0
+fi
+# Disk-backed host tier of the MoE cache (patches/0080 adds
+# common_params::moe_cache_host_size).
+if grep -q "moe_cache_host_size" llama.cpp/common/common.h; then
+    HAS_MOE_CACHE_HOST=1
+else
+    HAS_MOE_CACHE_HOST=0
+fi
+# The no_host switch of common_params (keeps weights out of the pinned host
+# buffer). Forks that branched before it lack the field.
+if grep -Eq "bool[[:space:]]+no_host[[:space:]]*(=|;)" llama.cpp/common/common.h; then
+    HAS_NO_HOST=1
+else
+    HAS_NO_HOST=0
+fi
+# Devices a loaded model uses (src/llama-ext.h: llama_model_n_devices and
+# llama_model_get_device). Forks that branched earlier report no devices.
+if grep -q "llama_model_n_devices" llama.cpp/src/llama-ext.h 2>/dev/null; then
+    HAS_MODEL_DEVICES=1
+else
+    HAS_MODEL_DEVICES=0
+fi
+HAS_SHORT_MTP=0
+if grep -q "bool    short_mtp " llama.cpp/common/common.h; then HAS_SHORT_MTP=1; fi
+HAS_MTP_FIT=0
+if grep -q "enum class localai_mtp_fit" llama.cpp/common/common.h; then HAS_MTP_FIT=1; fi
+HAS_RESIDENT_EXPERTS=0
+if grep -q "bool localai_placement_explicit" llama.cpp/common/common.h; then HAS_RESIDENT_EXPERTS=1; fi
+HAS_ENGRAM_FIT=0
+if grep -q "bool localai_lazy_explicit" llama.cpp/common/common.h; then HAS_ENGRAM_FIT=1; fi
 cat > llama.cpp/tools/grpc-server/llama_compat.h <<EOF
 // Generated by backend/cpp/llama-cpp/prepare.sh. Do not edit.
 #pragma once
 #define LOCALAI_LEGACY_LOAD_MODE ${LEGACY_LOAD_MODE}
 #define LOCALAI_HAS_LOAD_MODE_AUTO ${HAS_LOAD_MODE_AUTO}
 #define LOCALAI_HAS_CHAT_SESSION ${HAS_CHAT_SESSION}
+#define LOCALAI_HAS_MTMD_CHAT_PROMPT ${HAS_MTMD_CHAT_PROMPT}
+#define LOCALAI_HAS_TOKENIZE_CHAT_PROMPT ${HAS_TOKENIZE_CHAT_PROMPT}
 #define LOCALAI_HAS_SERVER_METRICS ${HAS_SERVER_METRICS}
 #define LOCALAI_HAS_MTMD_INIT_OPT ${HAS_MTMD_INIT_OPT}
 #define LOCALAI_HAS_N_CPU_FFN_HELPER ${HAS_N_CPU_FFN_HELPER}
@@ -336,6 +477,10 @@ cat > llama.cpp/tools/grpc-server/llama_compat.h <<EOF
 #define LOCALAI_HAS_SPEC_TYPES_FROM_GGUF ${HAS_SPEC_TYPES_FROM_GGUF}
 #define LOCALAI_HAS_MOE_CACHE ${HAS_MOE_CACHE}
 #define LOCALAI_HAS_MOE_CACHE_CPU_SHARE ${HAS_MOE_CACHE_CPU_SHARE}
+#define LOCALAI_HAS_SHORT_MTP ${HAS_SHORT_MTP}
+#define LOCALAI_HAS_MTP_FIT ${HAS_MTP_FIT}
+#define LOCALAI_HAS_RESIDENT_EXPERTS ${HAS_RESIDENT_EXPERTS}
+#define LOCALAI_HAS_ENGRAM_FIT ${HAS_ENGRAM_FIT}
 #define LOCALAI_HAS_LAZY_MODE ${HAS_LAZY_MODE}
 #define LOCALAI_HAS_RERANK_FILES ${HAS_RERANK_FILES}
 #define LOCALAI_HAS_REALTIME ${HAS_REALTIME}
@@ -352,6 +497,15 @@ cat > llama.cpp/tools/grpc-server/llama_compat.h <<EOF
 #define LOCALAI_HAS_PROMPT_CACHE_POLICY_ENV ${HAS_PROMPT_CACHE_POLICY_ENV}
 #define LOCALAI_LLAMA_PIN "${LLAMA_PIN}"
 #define LOCALAI_HAS_LLG_TEMPLATE_GRAMMARS ${HAS_LLG_TEMPLATE_GRAMMARS}
+#define LOCALAI_HAS_SPEC_ADAPTIVE ${HAS_SPEC_ADAPTIVE}
+#define LOCALAI_HAS_SPEC_AUTO ${HAS_SPEC_AUTO}
+#define LOCALAI_HAS_SPEC_VOCAB_TRIM ${HAS_SPEC_VOCAB_TRIM}
+#define LOCALAI_HAS_FIT_REPORT ${HAS_FIT_REPORT}
+#define LOCALAI_HAS_FIT_STREAM ${HAS_FIT_STREAM}
+#define LOCALAI_HAS_MOE_STREAM ${HAS_MOE_STREAM}
+#define LOCALAI_HAS_MOE_CACHE_HOST ${HAS_MOE_CACHE_HOST}
+#define LOCALAI_HAS_NO_HOST ${HAS_NO_HOST}
+#define LOCALAI_HAS_MODEL_DEVICES ${HAS_MODEL_DEVICES}
 EOF
 
 set +e

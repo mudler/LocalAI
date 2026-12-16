@@ -18,6 +18,10 @@ import type {
   RegistryCredentialTestResult,
   RegistryCredentialsView,
   EnvVarsView,
+  CommandPreview,
+  SaveServerSettingsResult,
+  ServerSettingsChanges,
+  ServerSettingsView,
   ExportLogsResult,
   FolderKind,
   FolderPickResult,
@@ -149,6 +153,9 @@ export const IPC = {
   dismissKeyNotice: 'launcher:api-key:dismiss-notice',
   revealApiKey: 'launcher:api-key:reveal',
   copyApiKey: 'launcher:api-key:copy',
+  getServerSettings: 'launcher:server-settings:get',
+  saveServerSettings: 'launcher:server-settings:save',
+  previewServerCommand: 'launcher:server-settings:preview',
   getEnvVars: 'launcher:env:get',
   setEnvVar: 'launcher:env:set',
   deleteEnvVar: 'launcher:env:delete',
@@ -231,6 +238,9 @@ export interface InvokeContract {
   'launcher:api-key:dismiss-notice': { args: []; result: NetworkView }
   'launcher:api-key:reveal': { args: []; result: RevealKeyResult }
   'launcher:api-key:copy': { args: [format?: CopyKeyFormat]; result: CopyKeyResult }
+  'launcher:server-settings:get': { args: []; result: ServerSettingsView }
+  'launcher:server-settings:save': { args: [changes: ServerSettingsChanges]; result: SaveServerSettingsResult }
+  'launcher:server-settings:preview': { args: [changes: ServerSettingsChanges]; result: CommandPreview }
   'launcher:env:get': { args: []; result: EnvVarsView }
   'launcher:env:set': { args: [name: string, value: string]; result: EnvVarResult }
   'launcher:env:delete': { args: [name: string]; result: EnvVarsView }
@@ -344,6 +354,9 @@ export const CHANNEL_KIND: { [C in Channel]: C extends InvokeChannel ? 'invoke' 
   'launcher:api-key:dismiss-notice': 'invoke',
   'launcher:api-key:reveal': 'invoke',
   'launcher:api-key:copy': 'invoke',
+  'launcher:server-settings:get': 'invoke',
+  'launcher:server-settings:save': 'invoke',
+  'launcher:server-settings:preview': 'invoke',
   'launcher:env:get': 'invoke',
   'launcher:env:set': 'invoke',
   'launcher:env:delete': 'invoke',

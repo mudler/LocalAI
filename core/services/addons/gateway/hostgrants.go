@@ -98,11 +98,13 @@ const (
 	HostGrantsBlockedByPolicy   = "blocked_by_policy"
 	HostGrantsApprovalRequired  = "approval_required"
 	HostGrantsApprovalStale     = "approval_stale"
+	HostGrantsUnavailable       = "operation_unavailable"
 	HostGrantsRevisionConflict  = "revision_conflict"
 	HostGrantsOperationConflict = "operation_conflict"
 	HostGrantsInvalidRequest    = "invalid_request"
 	HostGrantsNotFound          = "not_found"
 	HostGrantsConfirmation      = "confirmation_mismatch"
+	HostGrantsUnsigned          = addons.CauseUnsignedNotAcknowledged
 )
 
 // HostGrantsError is a refusal the owner decided. It travels in the reply
@@ -205,15 +207,18 @@ func strictBody(raw json.RawMessage, dst any) bool {
 // owner recomputes everything it names; the manager grants only
 // approved, declared by the verified manifest and registered operations.
 type HostApproval struct {
-	Digest   string
-	Ops      []string
-	Revision uint64
-	Nonce    string
+	PublisherDecision     string
+	ApproveLibrarySources bool `json:"approveLibrarySources,omitempty"`
+	Digest                string
+	Ops                   []string
+	Revision              uint64
+	Nonce                 string
 	// These fields come from the owner's record of the
 	// preview, never from the request: see addons.HostApproval.
 	ReviewedSourceID, ReviewedSourceFingerprint, ReviewedSigner string
 	ReviewedOfficial                                            bool
 	SandboxDefaults                                             bool
+	AcknowledgeUnsigned                                         bool
 	FromIndex                                                   bool
 	Reviewed                                                    []string
 	Unpinned                                                    bool
@@ -221,6 +226,8 @@ type HostApproval struct {
 
 // ReleaseAccess is what the verified, staged package of a release asks for.
 type ReleaseAccess struct {
+	PublisherDecision       string
+	LibrarySources          json.RawMessage `json:"librarySources,omitempty"`
 	SourceFingerprint       string
 	AddonID, Title, Version string
 	// Digest is the digest of the staged package.
@@ -232,6 +239,15 @@ type ReleaseAccess struct {
 	// official and pins one.
 	Signer             string
 	Required, Optional []string
+	// CredentialHosts are the registry hosts the package asks to set
+	// credentials for.
+	CredentialHosts []string
+	// AcknowledgeUnsignedRequired: see addons.HostAccessRelease.
+	AcknowledgeUnsignedRequired bool
+	// Package is the library identity of the staged package.
+	Package string `json:"-"`
+	// Key is its grant key.
+	Key string `json:"-"`
 	// Installed is true when the add-on is installed already, so the release
 	// would be an upgrade.
 	Installed       bool
@@ -239,6 +255,10 @@ type ReleaseAccess struct {
 	// FromIndex says the answer is the index hint, with no download;
 	// Unpinned says the index names no digest. See addons.HostAccessRelease.
 	FromIndex, Unpinned bool
+	// SignedSourceID is the library a signed file names, empty otherwise.
+	SignedSourceID string `json:"-"`
+	// Move is set by PreviewMove only.
+	Move *addons.MovePreview
 }
 
 // PendingUpgrade is a candidate release that waits for approval.
@@ -254,6 +274,10 @@ type InstalledAccess struct {
 	State string
 	// Identity is the trusted identity of the installed package.
 	Identity string
+	// Package is its library identity; see hostgrants.Context.Package.
+	Package string
+	// Key is its grant key; see hostgrants.Context.Key.
+	Key string
 	// Generation and OperationID name the installed generation and the
 	// lifecycle operation that completed it. A new UI entry of an add-on
 	// that has none takes them, so the entry counts at once.
@@ -298,6 +322,16 @@ type HostAccessQueue interface {
 	DropAccepted(ctx context.Context, actor contract.Actor, operationID string) (addons.OperationStatus, error)
 }
 
+// HostAccessMover is what the owner service needs from the add-on manager to
+// move the data of an uploaded add-on to a library. A manager without it
+// refuses a move as unavailable. The install itself is SubmitWithApproval with
+// cmd.MoveFrom set.
+type HostAccessMover interface {
+	// PreviewMove is PreviewHostAccess for a move: it also checks that the
+	// data may move and returns what it moves from in ReleaseAccess.Move.
+	PreviewMove(ctx context.Context, sourceID, addonID, version string) (ReleaseAccess, error)
+}
+
 // Wire shapes. Field names are the API of the routes.
 
 // HostGrantsPreviewRequest is the body of POST /api/addons/host-grants/preview.
@@ -305,14 +339,32 @@ type HostGrantsPreviewRequest struct {
 	SourceID string `json:"sourceId"`
 	AddonID  string `json:"addonId"`
 	Version  string `json:"version"`
+	// Move previews the move of the data of an add-on installed from an
+	// unsigned file upload to this library release.
+	Move bool `json:"move,omitempty"`
+}
+
+// HostGrantsMove is the confirmation of a move.
+type HostGrantsMove struct {
+	// PreviousReceipt is move.previousReceipt of the preview: it names the
+	// package the person saw as the one that wrote the data.
+	PreviousReceipt string `json:"previousReceipt"`
+	// Confirm says the person was told that the new publisher gets all the
+	// data of the add-on.
+	Confirm bool `json:"confirm"`
 }
 
 // HostGrantsApprove is what the administrator saw and approved.
 type HostGrantsApprove struct {
-	Digest   string   `json:"digest"`
-	Ops      []string `json:"ops"`
-	Revision uint64   `json:"revision"`
-	Nonce    string   `json:"nonce"`
+	ApproveLibrarySources bool     `json:"approveLibrarySources,omitempty"`
+	Digest                string   `json:"digest"`
+	Ops                   []string `json:"ops"`
+	Revision              uint64   `json:"revision"`
+	Nonce                 string   `json:"nonce"`
+	// AcknowledgeUnsigned confirms trust in an unsigned package that asks
+	// for control of the instance. Without it such a package is refused with
+	// unsigned_not_acknowledged.
+	AcknowledgeUnsigned bool `json:"acknowledgeUnsigned,omitempty"`
 }
 
 // HostGrantsInstallRequest is the body of POST /api/addons/host-grants/install.
@@ -330,6 +382,10 @@ type HostGrantsInstallRequest struct {
 	// the installed one. Only a sourceId of local-file reads it.
 	Downgrade bool              `json:"downgrade,omitempty"`
 	Approve   HostGrantsApprove `json:"approve"`
+	// Move makes this the move of the data of an unsigned file upload to the
+	// library release sourceId names. Action is upgrade for an installed
+	// add-on and install for retained data.
+	Move *HostGrantsMove `json:"move,omitempty"`
 }
 
 // HostGrantsQueueRequest is one install of the body of
@@ -491,32 +547,52 @@ type HostBlanketPreview struct {
 	Revision uint64 `json:"revision,omitempty"`
 }
 
+// HostOpUnavailable is a declared operation this deployment cannot run, with
+// the reason the host gives.
+type HostOpUnavailable struct {
+	Op     string `json:"op"`
+	Reason string `json:"reason"`
+}
+
 // HostGrantsPreviewView is the response of the preview.
 type HostGrantsPreviewView struct {
-	AddonID   string `json:"addonId"`
-	Title     string `json:"title"`
-	Digest    string `json:"digest"`
-	Version   string `json:"version"`
-	Installed bool   `json:"installed"`
-	Official  bool   `json:"official"`
-	Signer    string `json:"signer,omitempty"`
+	LibrarySources json.RawMessage `json:"librarySources,omitempty" swaggertype:"array,object"`
+	AddonID        string          `json:"addonId"`
+	Title          string          `json:"title"`
+	Digest         string          `json:"digest"`
+	Version        string          `json:"version"`
+	Installed      bool            `json:"installed"`
+	Official       bool            `json:"official"`
+	Signer         string          `json:"signer,omitempty"`
 	// Added are the operations this version asks for that the installed
 	// version did not. Empty on an install.
-	Added        []string           `json:"added"`
-	Requested    HostRequested      `json:"requested"`
-	Ops          []HostOpView       `json:"ops"`
-	CanInstall   bool               `json:"canInstall"`
-	BlockedReq   []string           `json:"blockedRequired"`
-	Revision     uint64             `json:"revision"`
-	Nonce        string             `json:"nonce"`
-	Locked       bool               `json:"locked"`
-	LockedReason string             `json:"lockedReason,omitempty"`
-	Blanket      HostBlanketPreview `json:"blanket"`
-	NonceExpiry  string             `json:"nonceExpiresAt"`
+	Added     []string      `json:"added"`
+	Requested HostRequested `json:"requested"`
+	Ops       []HostOpView  `json:"ops"`
+	// Unavailable lists the declared operations, required and optional, that
+	// this deployment cannot run. They are not in Ops and cannot be approved.
+	// An unavailable required operation makes CanInstall false.
+	Unavailable  []HostOpUnavailable `json:"unavailable"`
+	CanInstall   bool                `json:"canInstall"`
+	BlockedReq   []string            `json:"blockedRequired"`
+	Revision     uint64              `json:"revision"`
+	Nonce        string              `json:"nonce"`
+	Locked       bool                `json:"locked"`
+	LockedReason string              `json:"lockedReason,omitempty"`
+	Blanket      HostBlanketPreview  `json:"blanket"`
+	NonceExpiry  string              `json:"nonceExpiresAt"`
 	// FromIndex is true when the requested operations come from the library
 	// index, with no download. The install then holds the add-on, and asks
 	// again, when its verified manifest requests anything not listed here.
 	FromIndex bool `json:"fromIndex,omitempty"`
+	// CredentialHosts are the hosts an approval of credentials.set or
+	// p2p.relays.credential.set covers.
+	CredentialHosts []string `json:"credentialHosts,omitempty"`
+	// AcknowledgeUnsignedRequired is true when the approval of this unsigned
+	// package must carry acknowledgeUnsigned.
+	AcknowledgeUnsignedRequired bool `json:"acknowledgeUnsignedRequired,omitempty"`
+	// Move is present on the preview of a move.
+	Move *addons.MovePreview `json:"move,omitempty"`
 }
 
 // HostGrantsAddonResult is the response of an edit.

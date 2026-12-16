@@ -13,7 +13,6 @@ import { test, expect } from './coverage-fixtures.js'
 const MOCK_BACKENDS = [
   { name: 'llama-cpp', modality: 'text', auto_detect: true, installed: true },
   { name: 'ik-llama-cpp', modality: 'text', auto_detect: true, installed: true },
-  { name: 'turboquant', modality: 'text', auto_detect: true, installed: true },
   { name: 'stablediffusion-ggml', modality: 'image', auto_detect: true, installed: true },
   { name: 'transformers', modality: 'text', auto_detect: true, installed: true },
   { name: 'sentencetransformers', modality: 'embeddings', auto_detect: true, installed: true },

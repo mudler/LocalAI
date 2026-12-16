@@ -7,8 +7,8 @@ name: 'Add-on Tests'
 # each suite against its exact case inventory and fails on a skipped, flaky or
 # missing case.
 #
-# The Go tests under addons/ and the tests/addons/actione2e and
-# tests/addons/clientflow suites run in the
+# The Go tests under addons/ and the tests/addons/actione2e,
+# tests/addons/clientflow and tests/addons/delegatedflow suites run in the
 # main test workflow (make test, make test-coverage-check). The packaging suite
 # runs in addons-package.yml. The UI unit tests of every add-on run in
 # tests-ui-unit.yml.
@@ -22,10 +22,16 @@ on:
   pull_request:
     paths:
       - 'addons/**'
+      - '!addons/sandbox/images/guest/python-requirements.txt'
       - 'go.mod'
       - 'go.sum'
       - '.github/workflows/addons-tests.yml'
       - 'core/**'
+      - '!core/http/react-ui/e2e/*.spec.js'
+      # Dedicated Playwright fixtures run these outside the default UI suite.
+      - 'core/http/react-ui/e2e/addons-*.spec.js'
+      - 'core/http/react-ui/e2e/tables-*.spec.js'
+      - 'core/http/react-ui/e2e/library-sources.spec.js'
       - 'pkg/**'
       - 'cmd/**'
       - 'internal/**'
@@ -51,10 +57,16 @@ on:
     branches: [master]
     paths:
       - 'addons/**'
+      - '!addons/sandbox/images/guest/python-requirements.txt'
       - 'go.mod'
       - 'go.sum'
       - '.github/workflows/addons-tests.yml'
       - 'core/**'
+      - '!core/http/react-ui/e2e/*.spec.js'
+      # Dedicated Playwright fixtures run these outside the default UI suite.
+      - 'core/http/react-ui/e2e/addons-*.spec.js'
+      - 'core/http/react-ui/e2e/tables-*.spec.js'
+      - 'core/http/react-ui/e2e/library-sources.spec.js'
       - 'pkg/**'
       - 'cmd/**'
       - 'internal/**'
@@ -202,7 +214,7 @@ jobs:
             suites: gallery-ui esm-ui host-slots library-sources updates recovery
           # Two frontends and an owner, with real authentication.
           - group: foundation
-            suites: foundation-acceptance
+            suites: foundation-acceptance distribution-acceptance access-acceptance
           # The Tables add-on: stores, tools and administration.
           - group: tables
             suites: tables-databases tables-schema tables-rows tables-tools tables-admin
@@ -250,6 +262,15 @@ jobs:
         run: |
           python3 scripts/ci/fixtures.py unpack
           sh scripts/addons/prepare.sh --check
+      - name: Allow unprivileged user namespaces
+        # The distribution suite runs its servers in a network namespace with
+        # only a loopback interface. Ubuntu 24.04 restricts the user namespace
+        # that this needs without privileges.
+        if: contains(matrix.suites, 'distribution-acceptance')
+        run: |
+          if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
       - name: Run the suites
         env:
           SUITES: ${{ matrix.suites }}

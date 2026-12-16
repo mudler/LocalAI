@@ -47,7 +47,7 @@ const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 // Whether the answer's markdown already draws the image: ![alt](...name).
 export function embedsImage(text, name) {
-  if (!text || !name) return false
+  if (!name || !String(text || '').includes('![')) return false
   return new RegExp(`!\\[[^\\]]*\\]\\([^)]*${escapeRe(name)}`, 'i').test(String(text))
 }
 

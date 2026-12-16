@@ -336,7 +336,11 @@ func (s *Store) Match(rawURL string) (Credential, bool) {
 		if scheme == "http" && !c.allowInsecure {
 			continue
 		}
-		for _, t := range targets {
+		for n, t := range targets {
+			// A managed rule reaches the host it names and no alias of it.
+			if n > 0 && c.managed {
+				continue
+			}
 			if c.host != t.host || !pathMatches(c.path, t.path) {
 				continue
 			}

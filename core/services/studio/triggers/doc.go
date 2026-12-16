@@ -18,7 +18,8 @@
 // records the chat fails and the host restarts before the last writes of the
 // run are read.
 //
-// The package imports the standard library and workspace only. The Store
+// The package imports the standard library, workspace and workflows/fields
+// (the path walk) only. The Store
 // contract is checked by triggerstest.RunStoreSuite; the JSON and GORM stores of
 // the chats are in this package too (json.go, gorm.go). Rules reads the
 // AGENTS.md files that apply to a folder.

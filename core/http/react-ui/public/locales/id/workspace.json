@@ -45,7 +45,8 @@
     },
     "ui": {
       "title": "Tampilan",
-      "lede": "Tampilan LocalAI untuk Anda. Perubahan langsung terlihat; Simpan akan mempertahankannya."
+      "lede": "Tampilan LocalAI untuk Anda. Perubahan langsung terlihat; Simpan akan mempertahankannya.",
+      "browserLede": "Tampilan LocalAI di peramban ini. Perubahan langsung berlaku dan disimpan di sini."
     },
     "shortcuts": {
       "title": "Pintasan",
@@ -75,7 +76,8 @@
         "list": "Daftar",
         "metric": "Metrik",
         "chats": "Chat terakhir",
-        "page": "Halaman"
+        "page": "Halaman",
+        "addon": "Add-on"
       },
       "left": "{{count}} tersisa",
       "fromChats": "dari chat",
@@ -197,6 +199,20 @@
         "nothingToRevert": "Tidak ada versi sebelumnya untuk dikembalikan.",
         "revertFailed": "Pengembalian gagal.",
         "removeFailed": "Halaman tidak dapat dihapus dari Beranda."
+      },
+      "addon": {
+        "from": "Dari add-on",
+        "add": "Tambah",
+        "addNamed": "Tambah {{name}}",
+        "loading": "Memuat widget",
+        "failed": "Widget ini tidak dapat dimuat",
+        "retry": "Coba lagi",
+        "off": "{{name}} dimatikan.",
+        "stopped": "{{name}} tidak berjalan.",
+        "removed": "{{name}} tidak terpasang, atau Anda tidak dapat menggunakannya.",
+        "denied": "Anda tidak dapat menggunakan add-on.",
+        "gone": "{{name}} tidak lagi menyediakan widget ini.",
+        "remove": "Hapus widget"
       }
     },
     "fields": {
@@ -241,8 +257,25 @@
         }
       },
       "ui": {
-        "theme": {
+        "palette": {
           "label": "Tema",
+          "help": "Warna antarmuka. Setiap tema memiliki mode gelap dan terang.",
+          "options": {
+            "localai": "LocalAI",
+            "graphite": "Grafit",
+            "paper": "Kertas",
+            "black": "Hitam",
+            "high-contrast": "Kontras tinggi",
+            "terminal": "Terminal",
+            "dusk": "Senja",
+            "neon": "Neon",
+            "nord": "Nord",
+            "dracula": "Dracula",
+            "solarized": "Solarized"
+          }
+        },
+        "theme": {
+          "label": "Mode",
           "help": "Sistem mengikuti pengaturan perangkat Anda.",
           "options": {
             "dark": "Gelap",
@@ -562,7 +595,7 @@
   },
   "discovery": {
     "ex": {
-      "title": "Buat LocalAI jadi milikmu",
+      "title": "Buat {{appName}} jadi milikmu",
       "lede": "Katakan di chat. Asisten menyimpannya, dan Anda bisa mengubah atau membatalkannya.",
       "hide": "Sembunyikan",
       "hiddenToast": "Contoh disembunyikan.",
@@ -664,8 +697,8 @@
       "new": "Catatan tentang hal baru",
       "newHint": "Label “Baru” singkat di bilah sisi saat sesuatu pertama kali muncul.",
       "examples": "Contoh di Home",
-      "examplesShown": "Kartu “Buat LocalAI jadi milikmu” tampil di Home selama masih ada yang bisa dicoba.",
-      "examplesHidden": "Kamu menyembunyikan kartu “Buat LocalAI jadi milikmu”.",
+      "examplesShown": "Kartu “Buat {{appName}} jadi milikmu” tampil di Home selama masih ada yang bisa dicoba.",
+      "examplesHidden": "Kamu menyembunyikan kartu “Buat {{appName}} jadi milikmu”.",
       "showExamples": "Tampilkan contoh lagi",
       "examplesBack": "Contoh kembali di Home.",
       "dismissed": "Yang dipelajari asisten",
@@ -683,7 +716,10 @@
     "trashCount_other": "{{count}} item di Sampah"
   },
   "trash": {
-    "empty": "Tempat sampah kosong.",
+    "loadMore": "Muat lebih banyak",
+    "previewFailed": "Pratinjau penghapusan tidak dapat dimuat.",
+    "empty": "Tidak ada item untuk dipulihkan.",
+    "nothingToPurge": "Tidak ada yang perlu dihapus secara permanen.",
     "restore": "Pulihkan",
     "emptyAll": "Kosongkan tempat sampah",
     "purge": "Hapus permanen",
@@ -702,7 +738,8 @@
     "confirmOne": {
       "title": "Hapus permanen?",
       "message": "{{path}}: ini menghapus permanen {{what}} beserta versi sebelumnya. Tindakan ini tidak dapat dibatalkan."
-    }
+    },
+    "restoring": "Memulihkan…"
   },
   "shared": {
     "adminTitle": "Folder bersama",
@@ -1280,5 +1317,6 @@
   },
   "projectMark": {
     "open": "Buka proyek {{name}}"
-  }
+  },
+  "extracting": "Mengekstrak…"
 }

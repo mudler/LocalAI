@@ -39,5 +39,5 @@ export function useLocalMachine({ withResources = true, intervalMs = 5000, enabl
   const { refetch } = usePolling(fetchAll, intervalMs, { enabled })
   const rows = useMemo(() => localModelRows(system), [system])
 
-  return { rows, resources, state, error, refresh: refetch }
+  return { rows, resources, system, state, error, refresh: refetch }
 }

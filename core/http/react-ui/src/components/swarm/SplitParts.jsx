@@ -10,35 +10,41 @@ import { shortPeer } from '../../utils/p2p'
 // The pieces of the model-split workers that the Workers roster and the panel
 // of a single install share. `m` is useSplitManagement().
 
-// The one callout of the group, the most important first: two stacked warnings
+// The one notice of the group, the most important first: two stacked warnings
 // push the list off a phone screen, and the first one is the one to fix first.
+// It can be dismissed; the same notice about another worker shows again.
 export function SplitCallout({ m }) {
   const { t } = useTranslation('swarm')
-  const { callout, split, sum, idle, waiting, refused } = m
+  const { callout, sum, idle, waiting, refused } = m
+  if (!callout) return null
   const names = list => list.map(w => w.label || shortPeer(w.peer_id)).join(', ')
-  if (callout === 'noServer') {
-    return (
-      <Callout
-        tone="warn" title={t('split.noServerTitle')} testId="split-no-server-callout"
-        actions={<Button size="sm" variant="primary" onClick={m.openSetup} data-testid="split-setup-open">{t('splitServer.open')}</Button>}
-      >
-        {t('split.noServerBody')}
-      </Callout>
-    )
+  const notices = {
+    noServer: () => ({ id: 'no-server', title: t('split.noServerTitle'), body: t('split.noServerBody') }),
+    refused: () => ({
+      id: 'relay-refused',
+      title: t('split.relayRefusedTitle'),
+      body: t('split.relayRefusedBody', { names: refused.map(w => w.node_name || w.node_id).filter((v, i, a) => a.indexOf(v) === i).join(', '), reason: relayOf(refused[0]).reason }),
+    }),
+    limited: () => ({ id: 'limited', title: t('split.limitedTitle'), body: t('split.limitedBody') }),
+    cut: () => ({ id: 'cut', title: t('split.cutTitle'), body: t('split.cutBody', { names: names(sum.cut) }) }),
+    offline: () => ({ id: 'offline', title: t('split.offlineTitle'), body: t('split.offlineBody', { names: names(waiting) }) }),
+    unattached: () => ({ id: 'unattached', title: t('split.unattachedTitle'), body: t('split.unattachedBody', { names: names(idle) }) }),
+    slow: () => ({ id: 'slow', tone: 'info', title: t('split.slowTitle'), body: t('split.slowBody', { names: names(sum.slow) }) }),
   }
-  if (callout === 'refused') {
-    return (
-      <Callout tone="warn" title={t('split.relayRefusedTitle')} testId="split-relay-refused-callout">
-        {t('split.relayRefusedBody', { names: refused.map(w => w.node_name || w.node_id).filter((v, i, a) => a.indexOf(v) === i).join(', '), reason: relayOf(refused[0]).reason })}
-      </Callout>
-    )
-  }
-  if (callout === 'limited') return <Callout tone="warn" title={t('split.limitedTitle')} testId="split-limited-callout">{t('split.limitedBody')}</Callout>
-  if (callout === 'cut') return <Callout tone="warn" title={t('split.cutTitle')} testId="split-cut-callout">{t('split.cutBody', { names: names(sum.cut) })}</Callout>
-  if (callout === 'offline') return <Callout tone="warn" title={t('split.offlineTitle')} testId="split-offline-callout">{t('split.offlineBody', { names: names(waiting) })}</Callout>
-  if (callout === 'unattached') return <Callout tone="warn" title={t('split.unattachedTitle')} testId="split-unattached-callout">{t('split.unattachedBody', { names: names(idle) })}</Callout>
-  if (callout === 'slow') return <Callout title={t('split.slowTitle')} testId="split-slow-callout">{t('split.slowBody', { names: names(sum.slow) })}</Callout>
-  return null
+  const { id, tone = 'warn', title, body } = notices[callout]()
+  return (
+    <Callout
+      tone={tone} title={title} testId={`split-${id}-callout`} className="wk-notice"
+      actions={(
+        <>
+          {callout === 'noServer' && <Button size="sm" onClick={m.openSetup} data-testid="split-setup-open">{t('splitServer.open')}</Button>}
+          <Button size="sm" variant="ghost" icon="close" aria-label={t('split.dismiss')} title={t('split.dismiss')} onClick={m.dismiss} data-testid="split-notice-dismiss" />
+        </>
+      )}
+    >
+      {body}
+    </Callout>
+  )
 }
 
 // The dialogs a split worker can open: the quick setup of a split server, the

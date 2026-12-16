@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { useViewAs } from '../../contexts/ViewAsContext'
 import { adminUsersApi } from '../../utils/api'
-import { canViewAs, filterUsers, filterCounts, accessInfo, accessText, initialOf, userState, USER_FILTERS } from '../../utils/access'
+import { canViewAs, filterUsers, filterCounts, accessInfo, accessText, initialOf, userState, userLimitView, USER_FILTERS } from '../../utils/access'
 import { relativeTime } from '../../utils/p2p'
 import ActionMenu from '../ActionMenu'
 import Dialog from '../Dialog'
@@ -95,9 +95,20 @@ export default function UsersPanel({ addToast, registrationMode, initialQuery = 
   const [weakWarning, setWeakWarning] = useState('')
   const [acknowledgeWeak, setAcknowledgeWeak] = useState(false)
   const [undo, setUndo] = useState(null)
+  const [limit, setLimit] = useState(null)
+
+  // The account limit is a nicety: when it cannot be read, the header shows none.
+  const fetchLimit = useCallback(async () => {
+    try {
+      setLimit(userLimitView(await adminUsersApi.getLimit()))
+    } catch {
+      setLimit(null)
+    }
+  }, [])
 
   const fetchUsers = useCallback(async () => {
     setLoading(true)
+    fetchLimit()
     try {
       const data = await adminUsersApi.list()
       setUsers(Array.isArray(data) ? data : data.users || [])
@@ -109,7 +120,7 @@ export default function UsersPanel({ addToast, registrationMode, initialQuery = 
       setLoaded(true)
       setLoading(false)
     }
-  }, [])
+  }, [fetchLimit])
 
   const fetchFeatures = useCallback(async () => {
     try {
@@ -247,15 +258,16 @@ export default function UsersPanel({ addToast, registrationMode, initialQuery = 
 
   const menuItems = (u) => [
     { key: 'viewas', icon: 'eye', label: tv('users.action'), hidden: !canView(u), onClick: () => startViewAs(u) },
-    { key: 'access', icon: 'shield', label: t('users.menu.editAccess'), hidden: u.role === 'admin', onClick: () => setEditingUser(u) },
+    { key: 'access', icon: 'shield', label: t('users.menu.editAccess'), onClick: () => setEditingUser(u) },
     { key: 'role', icon: u.role === 'admin' ? 'arrow-down' : 'arrow-up', label: u.role === 'admin' ? t('users.menu.makeUser') : t('users.menu.makeAdmin'), onClick: () => toggleRole(u) },
     { key: 'password', icon: 'key', label: t('users.menu.resetPassword'), hidden: !!u.provider && u.provider !== 'local', onClick: () => openReset(u) },
     { divider: true },
     { key: 'delete', icon: 'trash', label: t('users.menu.delete'), danger: true, onClick: () => { setDeleting(u); setTyped('') } },
   ]
 
-  const handlePermissionSave = (userId, perms, models, quotas, explicit) => {
-    setUsers(prev => prev.map(u => u.id === userId ? { ...u, permissions: perms, explicit_permissions: explicit, allowed_models: models, quotas } : u))
+  // `saved` holds the fields of the user that one step of the access sheet wrote.
+  const handlePermissionSave = (userId, saved) => {
+    setUsers(prev => prev.map(u => u.id === userId ? { ...u, ...saved } : u))
   }
 
   const sheetActions = (u) => (
@@ -288,6 +300,14 @@ export default function UsersPanel({ addToast, registrationMode, initialQuery = 
             { key: 'active', label: t('users.summary.active'), value: activeCount, unit: t('users.summary.activeUnit') },
             { key: 'waiting', label: t('users.summary.waiting'), value: waitingCount, unit: t('users.summary.waitingUnit'), tone: waitingCount ? 'warn' : undefined },
             { key: 'admins', label: t('users.summary.admins'), value: counts.admins, unit: t('users.summary.adminsUnit', { count: users.length }) },
+            ...(limit ? [{
+              key: 'limit',
+              label: t('users.summary.limit'),
+              value: limit.used,
+              unit: t('users.summary.limitUnit', { max: limit.max }),
+              tone: limit.full ? 'warn' : undefined,
+              note: limit.full ? t('users.summary.limitReached') : undefined,
+            }] : []),
           ]}
         />
       )}
@@ -449,7 +469,7 @@ export default function UsersPanel({ addToast, registrationMode, initialQuery = 
       {editingUser && featureMeta && (
         <AccessSheet
           user={editingUser} featureMeta={featureMeta} availableModels={availableModels} addToast={addToast}
-          onClose={() => setEditingUser(null)} onSave={handlePermissionSave} actions={sheetActions(editingUser)} onFeatureDefault={setFeatureDefault}
+          onClose={() => setEditingUser(null)} onSave={handlePermissionSave} onFailed={fetchUsers} actions={sheetActions(editingUser)} onFeatureDefault={setFeatureDefault}
         />
       )}
 

@@ -2,6 +2,8 @@ package nodes
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"runtime"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -224,6 +226,39 @@ var _ = Describe("Memory fit of a cold load", func() {
 		Expect(err).NotTo(HaveOccurred())
 		// The idle-first scheduler picks the empty node, whatever its memory.
 		Expect(node.ID).To(Equal(nodeB.ID))
+	})
+
+	Context("with an estimate read from a local weight file", func() {
+		BeforeEach(func() {
+			path := filepath.Join(GinkgoT().TempDir(), "model.gguf")
+			Expect(os.WriteFile(path, []byte("weights"), 0o600)).To(Succeed())
+			blob, err := proto.Marshal(&pb.ModelOptions{ModelFile: path})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(registry.UpsertModelLoadInfo(ctx, model, "llama-cpp", blob)).To(Succeed())
+		})
+
+		It("still prefers a node where it fits now", func() {
+			setupFull()
+			roomy := register("node-c", 80*gib, 60*gib)
+
+			node, err := newRouter().ScheduleAndLoadModel(ctx, model, nil)
+
+			Expect(err).NotTo(HaveOccurred())
+			Expect(node.ID).To(Equal(roomy.ID))
+		})
+
+		It("neither refuses the load nor evicts for memory when no node fits", func() {
+			setupFull()
+
+			node, err := newRouter().ScheduleAndLoadModel(ctx, model, nil)
+
+			Expect(err).NotTo(HaveOccurred())
+			// The estimate may be too high, so the old placement applies:
+			// the idle-first scheduler picks the empty node.
+			Expect(node.ID).To(Equal(nodeB.ID))
+			Expect(unloader.unloadCalls).To(BeEmpty())
+			Expect(replicasOf("model-small-1") + replicasOf("model-small-2")).To(BeNumerically("==", 2))
+		})
 	})
 })
 

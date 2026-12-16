@@ -174,7 +174,7 @@ export default function AgentTasks() {
   })
 
   return (
-    <Page width="full" className="ag-page aj-page" data-testid="agent-tasks-page">
+    <Page className="ag-page aj-page" data-testid="agent-tasks-page">
       <PageHeader
         title={t('tasks.title')}
         supporting={t('tasks.lede')}

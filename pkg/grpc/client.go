@@ -552,6 +552,20 @@ func (c *Client) Status(ctx context.Context) (*pb.StatusResponse, error) {
 	return client.Status(ctx, &pb.HealthMessage{})
 }
 
+// LoadProgress asks the backend how far its running LoadModel has got. It is a
+// probe sent while LoadModel runs, so it neither takes the operation mutex nor
+// marks the client busy: either would make it wait behind the very load it
+// asks about. A backend without the RPC answers codes.Unimplemented.
+func (c *Client) LoadProgress(ctx context.Context) (*pb.LoadProgressResponse, error) {
+	conn, release, err := c.acquireConn()
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	client := pb.NewBackendClient(conn)
+	return client.LoadProgress(ctx, &pb.HealthMessage{})
+}
+
 func (c *Client) StoresSet(ctx context.Context, in *pb.StoresSetOptions, opts ...grpc.CallOption) (*pb.Result, error) {
 	if !c.parallel {
 		c.opMutex.Lock()

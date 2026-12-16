@@ -369,7 +369,9 @@
     "triggersDenied": "Les déclencheurs ne sont pas disponibles pour votre compte",
     "triggersDeniedBody": "Un administrateur peut les activer pour vous.",
     "triggersNoneNoAgents": "Un déclencheur lance un agent du projet, et ce projet n’en a pas encore.",
-    "goAgents": "Aller aux agents"
+    "goAgents": "Aller aux agents",
+    "workflowsTitle": "Automatisations à étapes",
+    "workflowsLead": "Les automatisations de ce projet. Ses membres peuvent répondre à leurs approbations."
   },
   "share": {
     "dialogIntro": "Les personnes avec qui vous partagez voient tout le projet : fichiers, mémoire et réglages. Celles qui peuvent modifier peuvent changer ses fichiers, sa mémoire et ses réglages.",

@@ -163,7 +163,7 @@ func (m *Manager) Installed(ctx context.Context, actor contract.Actor) ([]apps.I
 		if !ok || !st.Installed {
 			continue
 		}
-		snap := apps.Snapshot{AddonID: id, InstalledAt: st.InstalledAt, Installed: true, Enabled: st.DesiredEnabled, Generation: st.Generation, State: addonruntime.StateStopped, Receipt: receipt}
+		snap := apps.Snapshot{AddonID: id, InstalledAt: st.InstalledAt, Installed: true, Enabled: st.DesiredEnabled, Generation: st.Generation, State: addonruntime.StateStopped, Receipt: receipt, Required: m.protects(st)}
 		if st.DesiredEnabled && m.runtime != nil {
 			snap.State = m.runtime.State(id, st.Generation)
 		}
@@ -183,6 +183,9 @@ func (m *Manager) Installed(ctx context.Context, actor contract.Actor) ([]apps.I
 	list := apps.BuildInstalled(snaps)
 	for i := range list {
 		id := list[i].ID
+		if receipt, ok := currentReceipt(v.addons[id]); ok && receipt.PlainUpload() && !m.grantsLocked.Load() && m.recovery != nil {
+			list[i].MoveTargets = m.moveTargets(ctx, receipt)
+		}
 		list[i].Generations = generations[id]
 		list[i].Restarts = restarts[id]
 		list[i].Storage = m.scanner.size(ctx, dirs[id])

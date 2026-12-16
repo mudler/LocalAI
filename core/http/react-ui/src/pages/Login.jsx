@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react'
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useLocation, useMatch, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../context/AuthContext'
 import { useBranding } from '../contexts/BrandingContext'
 import { apiUrl } from '../utils/basePath'
+import { knownAuthErrorKey } from '../utils/loginerrors'
 import './login.css'
 import Icon from '../components/Icon'
 import BrandName from '../components/BrandName'
@@ -17,19 +18,26 @@ import BrandName from '../components/BrandName'
 // Steps are the page's own: signing in asks for the email, then the password,
 // and sends both in one call, as before. Registering asks for the email, then
 // the rest. The server never says whether an email exists.
+//
+// When the server can send email, the password step links to a forgot-password
+// form, and the emailed link opens /reset-password?token=... on this screen.
 export default function Login() {
   const navigate = useNavigate()
   const { t } = useTranslation('auth')
   const { code: urlInviteCode } = useParams()
   const [searchParams] = useSearchParams()
+  const location = useLocation()
+  const resetRoute = useMatch('/reset-password')
+  const resetToken = resetRoute ? (searchParams.get('token') || '') : ''
   const { authEnabled, staticApiKeyRequired, user, loading: authLoading, refresh } = useAuth()
   const branding = useBranding()
   const [providers, setProviders] = useState([])
   const [hasUsers, setHasUsers] = useState(true)
   const [registrationMode, setRegistrationMode] = useState('open')
   const [statusLoading, setStatusLoading] = useState(true)
+  const [smtpEnabled, setSmtpEnabled] = useState(false)
 
-  const [mode, setMode] = useState('login') // 'login' or 'register'
+  const [mode, setMode] = useState(resetToken ? 'reset' : 'login') // 'login', 'register', 'forgot' or 'reset'
   const [step, setStep] = useState(1)
   const [email, setEmail] = useState('')
   const [name, setName] = useState('')
@@ -38,6 +46,8 @@ export default function Login() {
   const [inviteCode, setInviteCode] = useState('')
   const [error, setError] = useState('')
   const [pending, setPending] = useState(null) // { text } once an account waits for approval
+  // A reset link was sent, or the password was reset.
+  const [notice, setNotice] = useState(location.state?.passwordReset ? t('login.resetSuccess') : '')
   const [submitting, setSubmitting] = useState(false)
   // The server's rejection of a weak password that may be overridden: the form
   // then shows an acknowledgement, and the next submit sends it.
@@ -48,6 +58,8 @@ export default function Login() {
 
   const extractError = (data, fallback) => {
     if (!data) return fallback
+    const knownKey = knownAuthErrorKey(data)
+    if (knownKey) return t(knownKey)
     if (typeof data.error === 'string') return data.error
     if (data.error && typeof data.error === 'object') return data.error.message || fallback
     if (typeof data.message === 'string') return data.message
@@ -62,9 +74,16 @@ export default function Login() {
     }
   }, [urlInviteCode])
 
-  // An OAuth redirect can come back with an error (invite_required).
+  // An OAuth redirect can come back with an error (invite_required,
+  // user_limit_reached, local_account_exists when a local account already has the email,
+  // or github_org_required / github_org_check_failed when GitHub sign-in is limited to orgs).
   useEffect(() => {
-    if (searchParams.get('error') === 'invite_required') setError(t('login.errors.inviteRequired'))
+    const code = searchParams.get('error')
+    if (code === 'invite_required') setError(t('login.errors.inviteRequired'))
+    else if (code === 'user_limit_reached') setError(t('login.errors.userLimit'))
+    else if (code === 'local_account_exists') setError(t('login.errors.localAccountExists'))
+    else if (code === 'github_org_required') setError(t('login.errors.githubOrgRequired'))
+    else if (code === 'github_org_check_failed') setError(t('login.errors.githubOrgCheckFailed'))
   }, [searchParams, t])
 
   useEffect(() => {
@@ -74,6 +93,7 @@ export default function Login() {
         setProviders(data.providers || [])
         setHasUsers(data.hasUsers !== false)
         setRegistrationMode(data.registrationMode || 'open')
+        setSmtpEnabled(data.smtpEnabled === true)
         if (!data.hasUsers) setMode('register')
         setStatusLoading(false)
       })
@@ -88,8 +108,67 @@ export default function Login() {
   }, [authLoading, authEnabled, staticApiKeyRequired, user, navigate])
 
   const goMode = (next) => {
-    setMode(next); setStep(1); setError(''); setPending(null)
+    setMode(next); setStep(1); setError(''); setPending(null); setNotice('')
     setPassword(''); setConfirmPassword('')
+    setWeakPasswordWarning(''); setAcknowledgeWeakPassword(false)
+  }
+
+  const handleForgotPassword = async (e) => {
+    e.preventDefault()
+    setError('')
+    setNotice('')
+    setSubmitting(true)
+    try {
+      const res = await fetch(apiUrl('/api/auth/forgot-password'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email }),
+      })
+      const data = await res.json()
+      if (!res.ok) setError(extractError(data, t('login.errors.networkError')))
+      else setNotice(t('login.resetLinkSent'))
+    } catch {
+      setError(t('login.errors.networkError'))
+    }
+    setSubmitting(false)
+  }
+
+  const handleResetPassword = async (e) => {
+    e.preventDefault()
+    setError('')
+    if (password !== confirmPassword) {
+      setError(t('login.errors.passwordsDoNotMatch'))
+      return
+    }
+    setSubmitting(true)
+    try {
+      const body = { token: resetToken, password }
+      if (acknowledgeWeakPassword) body.acknowledge_weak_password = true
+      const res = await fetch(apiUrl('/api/auth/reset-password'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        if (data && data.overridable) {
+          setWeakPasswordWarning(extractError(data, ''))
+        } else {
+          setError(extractError(data, t('login.errors.networkError')))
+          setWeakPasswordWarning('')
+          setAcknowledgeWeakPassword(false)
+        }
+        setSubmitting(false)
+        return
+      }
+      // Drop the token from the address bar, then sign in as usual.
+      goMode('login')
+      setNotice(t('login.resetSuccess'))
+      navigate('/login', { replace: true, state: { passwordReset: true } })
+    } catch {
+      setError(t('login.errors.networkError'))
+    }
+    setSubmitting(false)
   }
 
   const handleEmailLogin = async (e) => {
@@ -242,14 +321,21 @@ export default function Login() {
   const githubLoginUrl = inviteCode ? apiUrl(`/api/auth/github/login?invite_code=${encodeURIComponent(inviteCode)}`) : apiUrl('/api/auth/github/login')
   const oidcLoginUrl = inviteCode ? apiUrl(`/api/auth/oidc/login?invite_code=${encodeURIComponent(inviteCode)}`) : apiUrl('/api/auth/oidc/login')
 
-  const title = firstAdmin ? t('login.createAdminTitle')
+  const title = mode === 'forgot' ? t('login.forgotTitle')
+    : mode === 'reset' ? t('login.resetTitle')
+    : firstAdmin ? t('login.createAdminTitle')
     : joining ? t('login.joinTitle', { name: branding.instanceName })
     : mode === 'register' ? t('login.registerTitle') : t('login.title')
-  const lead = firstAdmin ? t('login.createAdminLead')
+  const lead = mode === 'forgot' ? t('login.forgotLead')
+    : mode === 'reset' ? t('login.resetLead')
+    : firstAdmin ? t('login.createAdminLead')
     : joining ? t('login.inviteLead')
     : mode === 'register' ? t('login.registerSubtitle') : t('login.toInstance', { name: branding.instanceName })
-  const screen = firstAdmin ? 'first-admin' : joining ? 'invite' : mode === 'register' ? 'register' : 'sign-in'
-  const stepsOn = hasLocal && !showTokenLogin
+  const screen = mode === 'forgot' ? 'forgot-password'
+    : mode === 'reset' ? 'reset-password'
+    : firstAdmin ? 'first-admin' : joining ? 'invite' : mode === 'register' ? 'register' : 'sign-in'
+  const recovering = mode === 'forgot' || mode === 'reset'
+  const stepsOn = hasLocal && !showTokenLogin && !recovering
 
   return (
     <div className="lg" data-screen={screen} data-step={hasLocal ? step : undefined}>
@@ -270,19 +356,66 @@ export default function Login() {
               <p><strong>{t('login.pendingTitle')}</strong> {pending.text || t('login.pendingText')}</p>
             </div>
           )}
+          {notice && (
+            <div className="lg-alert" role="status" data-tone="pending" data-testid="login-notice">
+              <p>{notice}</p>
+            </div>
+          )}
           {Alert}
 
-          {step === 1 && hasGitHub && (
+          {hasLocal && mode === 'forgot' && (
+            <form onSubmit={handleForgotPassword}>
+              <div className="dk-field">
+                <label className="dk-label" htmlFor="lg-email">{t('login.email')}</label>
+                <input id="lg-email" className="dk-input" type="email" value={email} required autoComplete="username" autoFocus
+                  placeholder={t('login.emailPlaceholder')} onChange={(e) => { setEmail(e.target.value); setError('') }} />
+              </div>
+              <button type="submit" className="dk-btn dk-btn--primary dk-btn--lg lg-full" disabled={submitting}>
+                {submitting ? t('login.sendingResetLink') : t('login.sendResetLink')}
+              </button>
+              <button type="button" className="dk-btn dk-btn--ghost lg-full" onClick={() => goMode('login')}>{t('login.backToSignIn')}</button>
+            </form>
+          )}
+
+          {hasLocal && mode === 'reset' && (
+            <form onSubmit={handleResetPassword}>
+              <div className="dk-field">
+                <label className="dk-label" htmlFor="lg-newpw">{t('login.newPassword')}</label>
+                <input id="lg-newpw" className="dk-input" type="password" value={password} required autoFocus autoComplete="new-password" placeholder={t('login.newPasswordPlaceholder')}
+                  onChange={(e) => { setPassword(e.target.value); setError(''); setWeakPasswordWarning(''); setAcknowledgeWeakPassword(false) }} />
+              </div>
+              <div className="dk-field">
+                <label className="dk-label" htmlFor="lg-confirm">{t('login.confirmNewPassword')}</label>
+                <input id="lg-confirm" className="dk-input" type="password" value={confirmPassword} required autoComplete="new-password" placeholder={t('login.confirmPasswordPlaceholder')}
+                  onChange={(e) => { setConfirmPassword(e.target.value); setError('') }} />
+              </div>
+              {weakPasswordWarning && (
+                <div className="lg-alert" role="alert" data-tone="warn">
+                  <p>{weakPasswordWarning}</p>
+                  <label className="dk-choice">
+                    <input type="checkbox" className="dk-check" checked={acknowledgeWeakPassword} onChange={(e) => setAcknowledgeWeakPassword(e.target.checked)} />
+                    {t('login.useAnyway')}
+                  </label>
+                </div>
+              )}
+              <button type="submit" className="dk-btn dk-btn--primary dk-btn--lg lg-full" disabled={submitting}>
+                {submitting ? t('login.resettingPassword') : t('login.resetPasswordAction')}
+              </button>
+              <button type="button" className="dk-btn dk-btn--ghost lg-full" onClick={() => { goMode('login'); navigate('/login', { replace: true }) }}>{t('login.backToSignIn')}</button>
+            </form>
+          )}
+
+          {step === 1 && !recovering && hasGitHub && (
             <a href={githubLoginUrl} className="dk-btn dk-btn--secondary dk-btn--lg lg-full">
               <Icon name="github" /> {t('login.continueWith', { provider: 'GitHub' })}
             </a>
           )}
-          {step === 1 && hasOIDC && (
+          {step === 1 && !recovering && hasOIDC && (
             <a href={oidcLoginUrl} className="dk-btn dk-btn--secondary dk-btn--lg lg-full">
               <Icon name="log-in" /> {t('login.continueWith', { provider: 'SSO' })}
             </a>
           )}
-          {step === 1 && hasOAuth && hasLocal && <div className="lg-divider" role="separator"><span>{t('login.or')}</span></div>}
+          {step === 1 && !recovering && hasOAuth && hasLocal && <div className="lg-divider" role="separator"><span>{t('login.or')}</span></div>}
 
           {hasLocal && mode === 'login' && step === 1 && (
             <form onSubmit={(e) => { e.preventDefault(); if (email.trim()) { setError(''); setStep(2) } }}>
@@ -306,6 +439,9 @@ export default function Login() {
               <button type="submit" className="dk-btn dk-btn--primary dk-btn--lg lg-full" disabled={submitting}>
                 {submitting ? t('login.signingIn') : t('login.signIn')}
               </button>
+              {smtpEnabled && (
+                <button type="button" className="lg-link" onClick={() => goMode('forgot')}>{t('login.forgotPassword')}</button>
+              )}
               <button type="button" className="dk-btn dk-btn--ghost lg-full" onClick={() => { setStep(1); setError('') }}>{t('login.back')}</button>
             </form>
           )}

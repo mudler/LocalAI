@@ -10,11 +10,13 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/mudler/LocalAI/addons/sandbox/internal/backends"
 	"github.com/mudler/LocalAI/addons/sandbox/internal/sandbox"
 	"github.com/mudler/LocalAI/core/services/studio/sandbox/runner"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
+	"github.com/mudler/LocalAI/pkg/addons/contract"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
@@ -194,6 +196,36 @@ var _ = Describe("Backend selector", func() {
 		Expect(os.WriteFile(filepath.Join(dir, "settings.json"), []byte(`{"backend":"host"}`), 0o600)).To(Succeed())
 		Expect(open(kinds{}, dir).Status().Setting).NotTo(Equal(backends.Host), "the file selected the host without a confirmation")
 		Expect(s.Set("anything")).To(MatchError(backends.ErrUnknown))
+	})
+
+	It("keeps the start limit across a restart and a change of backend", func() {
+		dir := GinkgoT().TempDir()
+		s := open(kinds{}, dir)
+		Expect(s.StartLimit()).To(Equal(10 * time.Minute))
+		Expect(s.Status().StartLimit).To(Equal(backends.StartLimitStatus{Minutes: 10, Min: 1, Max: 25, Default: 10}))
+		Expect(s.SetStartLimit(20 * time.Minute)).To(Succeed())
+		Expect(s.Set(backends.GVisor)).To(Succeed())
+		again := open(kinds{}, dir)
+		Expect(again.StartLimit()).To(Equal(20 * time.Minute))
+		Expect(again.Status().Setting).To(Equal(backends.GVisor))
+	})
+
+	It("refuses a start limit outside its range", func() {
+		s := open(kinds{}, GinkgoT().TempDir())
+		for _, d := range []time.Duration{0, -time.Minute, 30 * time.Second, 90 * time.Second, 26 * time.Minute} {
+			Expect(s.SetStartLimit(d)).To(MatchError(backends.ErrStartLimit), d.String())
+		}
+		Expect(s.SetStartLimit(backends.MinStartLimit)).To(Succeed())
+		Expect(s.SetStartLimit(backends.MaxStartLimit)).To(Succeed())
+		Expect(backends.MaxStartLimit + runner.DefaultLockBudget).To(BeNumerically("<", contract.ActTimeout))
+	})
+
+	It("uses the default for a saved start limit outside its range", func() {
+		dir := GinkgoT().TempDir()
+		Expect(os.WriteFile(filepath.Join(dir, "settings.json"), []byte(`{"backend":"gvisor","startLimitMinutes":500}`), 0o600)).To(Succeed())
+		s := open(kinds{}, dir)
+		Expect(s.StartLimit()).To(Equal(10 * time.Minute))
+		Expect(s.Status().Setting).To(Equal(backends.GVisor))
 	})
 
 	It("closes the backend that was running when it switches", func() {

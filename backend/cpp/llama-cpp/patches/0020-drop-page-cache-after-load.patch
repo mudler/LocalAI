@@ -1,0 +1,116 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+LocalAI: drop the page cache copy of the weights after a buffered load.
+
+On a GPU that shares memory with the CPU (CUDA or Vulkan integrated GPUs:
+GB10, Thor, Orin), ggml reports no mmap support, so the loader reads each
+tensor with read() into a staging buffer and copies it to the device buffer.
+The kernel keeps the bytes it read, so by the end of the load the page cache
+holds the whole file next to the device copy of the weights, in the same
+physical memory. load_all_data() now calls posix_fadvise(POSIX_FADV_DONTNEED)
+for each tensor right after it was copied, and once for the whole file after
+the last tensor (read-ahead brings back pages of tensors released before).
+Only when the load is buffered (no mmap, no direct I/O) and one of the
+buffers belongs to an integrated GPU; Linux only. The call is a hint: mapped
+or dirty pages stay, and a failure is ignored. Nothing changes in the
+compute path. Switch: LLAMA_LOCALAI_DROP_PAGE_CACHE=0 runs the upstream loader.
+New code: src/localai-page-cache.h; hooks in llama-model-loader.cpp
+carry "LocalAI:" comments. Related upstream pull request to watch:
+ggml-org/llama.cpp#32992 (open, same idea for every buffered load). Drop
+this patch when the pin contains it. See backend/cpp/llama-cpp/PATCHES.md.
+
+diff --git a/src/llama-model-loader.cpp b/src/llama-model-loader.cpp
+index ca75d5830..603e68d5f 100644
+--- a/src/llama-model-loader.cpp
++++ b/src/llama-model-loader.cpp
+@@ -5,6 +5,7 @@
+ #include "gguf.h"
+ #include "llama-hparams.h"
+ #include "llama.h"
++#include "localai-page-cache.h" // LocalAI: drop the page cache after a buffered load (patches/0020)
+ 
+ #include <algorithm>
+ #include <array>
+@@ -1861,6 +1862,8 @@ bool llama_model_loader::load_all_data(
+         });
+     }
+ 
++    const bool localai_drop_cache = !use_mmap && localai_page_cache_drop_enabled() && localai_page_cache_unified(bufs); // LocalAI: patches/0020
++
+     // staging buffer for non-host buffers without async uploads, reused because a fresh allocation per tensor page faults on every load
+     // allocated from the CPU buffer type, which uses vm_allocate on Apple platforms, so freeing it returns its pages to the OS right away
+     ggml_backend_buffer_ptr read_buf;
+@@ -2013,9 +2016,19 @@ bool llama_model_loader::load_all_data(
+             }
+         }
+ 
++        if (localai_drop_cache && !from_mapping) { // LocalAI: the tensor has its own memory now (patches/0020)
++            localai_page_cache_drop(*files.at(weight->idx), weight->offs, n_size);
++        }
++
+         size_done += n_size;
+     }
+ 
++    if (localai_drop_cache) { // LocalAI: read-ahead brought back pages of tensors released before (patches/0020)
++        for (const auto & file : files) {
++            localai_page_cache_drop(*file, 0, 0);
++        }
++    }
++
+     // free temporary resources used for async uploads
+     for (auto * event : events) {
+         ggml_backend_event_synchronize(event);
+diff --git a/src/localai-page-cache.h b/src/localai-page-cache.h
+new file mode 100644
+index 000000000..a299311f7
+--- /dev/null
++++ b/src/localai-page-cache.h
+@@ -0,0 +1,48 @@
++// LocalAI: release the page cache copy of the weights after a buffered load (patches/0020).
++#pragma once
++
++#include "llama-mmap.h"
++
++#include "ggml-backend.h"
++
++#include <cstdlib>
++#include <cstring>
++#include <vector>
++
++#ifdef __linux__
++#    include <fcntl.h>
++#endif
++
++// Switch LLAMA_LOCALAI_DROP_PAGE_CACHE, read once. 0 = off (upstream behaviour), anything else or unset = on for
++// models loaded with read() into buffers of an integrated GPU, where the page cache copy of the file and the
++// device copy of the weights are two copies in the same physical memory.
++static inline bool localai_page_cache_drop_enabled() {
++    static const bool on = [] {
++        const char * env = getenv("LLAMA_LOCALAI_DROP_PAGE_CACHE");
++        return !(env && env[0] == '0' && env[1] == '\0');
++    }();
++    return on;
++}
++
++// true when one of the buffers the weights are loaded into belongs to an integrated GPU
++static inline bool localai_page_cache_unified(const std::vector<ggml_backend_buffer_t> & bufs) {
++    for (ggml_backend_buffer_t buf : bufs) {
++        ggml_backend_dev_t dev = buf ? ggml_backend_buft_get_device(ggml_backend_buffer_get_type(buf)) : nullptr;
++        if (dev && ggml_backend_dev_type(dev) == GGML_BACKEND_DEVICE_TYPE_IGPU) {
++            return true;
++        }
++    }
++    return false;
++}
++
++// Drop the cached pages of [offset, offset + len) of a file that was read with buffered I/O. Only a hint: pages
++// that are mapped or dirty stay, and a failure is ignored.
++static inline void localai_page_cache_drop(const llama_file & file, size_t offset, size_t len) {
++#ifdef __linux__
++    if (!file.has_direct_io()) {
++        posix_fadvise(file.file_id(), (off_t) offset, (off_t) len, POSIX_FADV_DONTNEED);
++    }
++#else
++    (void) file; (void) offset; (void) len;
++#endif
++}

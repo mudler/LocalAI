@@ -17,7 +17,7 @@ import (
 	"github.com/mudler/LocalAI/pkg/sqlitedb"
 )
 
-func newFiles() *files.Service {
+func newFiles(opts ...files.Option) *files.Service {
 	dsn := "file:" + filepath.Join(GinkgoT().TempDir(), "ws.db") + "?_busy_timeout=5000&_txlock=immediate"
 	db, err := sqlitedb.Open(dsn, &gorm.Config{})
 	Expect(err).NotTo(HaveOccurred())
@@ -30,7 +30,7 @@ func newFiles() *files.Service {
 			_ = raw.Close()
 		}
 	})
-	return files.New(ws)
+	return files.New(ws, opts...)
 }
 
 var _ = Describe("the files service", func() {

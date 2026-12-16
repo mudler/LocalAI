@@ -199,6 +199,9 @@ func (s *Service) storedChatAgent(ctx context.Context, p, id string) (agents.Age
 	if s.d.Agents == nil {
 		return agents.Agent{}, agents.ErrNotFound
 	}
+	if ag, ok := previewAgent(ctx, p, id); ok {
+		return ag, nil
+	}
 	ag, err := s.d.Agents.Get(ctx, p, id)
 	if !errors.Is(err, agents.ErrNotFound) {
 		return ag, err
@@ -756,6 +759,11 @@ func (s *Service) askedAuthority(ctx context.Context, ag agents.Agent, owner boo
 			state = ReferenceAsk
 		}
 		out = append(out, AgentNeed{Kind: "tool-group", Label: g, State: state})
+	}
+	// A list of destinations names the owner's connections, which another
+	// person never gets: their chats with the agent send nothing.
+	if len(ag.SendTo) > 0 && !owner {
+		out = append(out, AgentNeed{Kind: "destinations", State: ReferenceUnavailable})
 	}
 	return out
 }

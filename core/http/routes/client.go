@@ -446,7 +446,14 @@ func registerClientRoutes(ctx context.Context, e *echo.Echo, db *gorm.DB, secret
 
 	// Client: the routes that an add-on declared for clients. One catch-all per
 	// method; only a route in the manifest of the add-on is forwarded.
-	proxy := clienthttp.NewProxy(host, func(ownerID, keyID string) bool { return auth.ClientKeyActive(db, keyID, ownerID) })
+	proxy := clienthttp.NewProxy(host, func(ownerID, keyID string) bool { return auth.ClientKeyActive(db, keyID, ownerID) },
+		func(ctx context.Context, ownerID, addonID string) error {
+			err := auth.AddonAllowedUser(ctx, db, ownerID, addonID)
+			if auth.IsAddonDenied(err) {
+				return clienthttp.ErrAddonRefused
+			}
+			return err
+		})
 	for _, method := range []string{http.MethodGet, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete} {
 		e.Add(method, clientAddonsPath, proxy.Handler())
 	}

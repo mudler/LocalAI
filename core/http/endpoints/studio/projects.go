@@ -88,7 +88,7 @@ var userIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,36}$`)
 // a user must not create them under the wrong account without noticing. The
 // 403 comes before the value is looked at, so the answer does not tell whether
 // a user exists. An administrator gets 400 for a user_id that is not a
-// well-formed user id and 404 for one that is not a known user.
+// well-formed user id and 404 for one that is not a known, active user.
 func (h *Handlers) projectOwner(c echo.Context) (string, bool) {
 	caller := userID(c)
 	target := c.QueryParam(auth.UserIDQueryParam)
@@ -114,7 +114,7 @@ func (h *Handlers) projectOwner(c echo.Context) (string, bool) {
 		}
 	}
 	if !known {
-		_ = fail(c, http.StatusNotFound, typeNotFound, "user not found")
+		_ = fail(c, http.StatusNotFound, typeUserNotFound, "user not found")
 		return "", false
 	}
 	// Same audit line as the other routes that honor ?user_id=, written once
@@ -659,8 +659,8 @@ func (h *Handlers) ListProjectConnections(c echo.Context) error {
 }
 
 // ListProjectTriggers lists the triggers of a project.
-// @Summary List the triggers of a project.
-// @Description Your triggers that run an agent of this project, as brief rows: id, name, kind, agent_id, agent_name, schedule, folder, enabled, proposed and next (the next run of an enabled schedule trigger). While the project is archived its agents do not start, so its triggers skip their runs; enabled does not change. The list works for an archived project too.
+// @Summary List the triggers and workflows of a project.
+// @Description Your triggers that run an agent of this project, as brief rows: id, name, kind, agent_id, agent_name, schedule, folder, enabled, proposed and next (the next run of an enabled schedule trigger). workflows are your automations with steps that belong to the project (project_id), as id, name, trigger_id and enabled. While the project is archived its agents do not start, so its triggers skip their runs; enabled does not change. The list works for an archived project too.
 // @Tags chats
 // @Param id path string true "the project's id"
 // @Param user_id query string false "an administrator only: act on the projects of this user id instead of your own"
@@ -685,10 +685,17 @@ func (h *Handlers) ListProjectTriggers(c echo.Context) error {
 	if err != nil {
 		return failProject(c, err)
 	}
-	out := schema.ChatsProjectTriggerList{Triggers: make([]schema.ChatsProjectTrigger, 0, len(rows))}
+	wfs, err := h.svc.ProjectWorkflows(c.Request().Context(), user, c.Param("id"))
+	if err != nil {
+		return failProject(c, err)
+	}
+	out := schema.ChatsProjectTriggerList{Triggers: make([]schema.ChatsProjectTrigger, 0, len(rows)), Workflows: make([]schema.ChatsProjectWorkflow, 0, len(wfs))}
 	for _, t := range rows {
 		out.Triggers = append(out.Triggers, schema.ChatsProjectTrigger{ID: t.ID, Name: t.Name, Kind: t.Kind, AgentID: t.AgentID, AgentName: t.AgentName,
 			Schedule: t.Schedule, Folder: t.Folder, Enabled: t.Enabled, Proposed: t.Proposed, Next: t.Next})
+	}
+	for _, w := range wfs {
+		out.Workflows = append(out.Workflows, schema.ChatsProjectWorkflow{ID: w.ID, Name: w.Name, TriggerID: w.TriggerID, Enabled: w.Enabled})
 	}
 	return c.JSON(http.StatusOK, out)
 }

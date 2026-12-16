@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mudler/LocalAI/core/services/hosttelemetry"
 	"github.com/mudler/LocalAI/pkg/grpc"
 	"github.com/mudler/LocalAI/pkg/grpc/grpcerrors"
 	pb "github.com/mudler/LocalAI/pkg/grpc/proto"
@@ -63,6 +64,10 @@ func (c *InFlightTrackingClient) Unwrap() grpc.Backend {
 	backend, _ := c.ControlBackend.(grpc.Backend)
 	return backend
 }
+
+// IsRemoteNode says that the backend of this client runs on a worker node. See
+// grpc.RemoteNodeBackend.
+func (c *InFlightTrackingClient) IsRemoteNode() bool { return true }
 
 // OnFirstComplete registers a callback that fires once after the first tracked
 // inference call completes. This is used to release the initial in-flight
@@ -125,15 +130,48 @@ func (c *InFlightTrackingClient) reconcile(err error) error {
 
 // --- Tracked inference methods ---
 
+// measure starts the measurement of one request for the telemetry of the node.
+func (c *InFlightTrackingClient) measure(streamed bool) *measure {
+	rec, ok := c.registry.(InferenceRecorder)
+	if !ok {
+		return &measure{}
+	}
+	start := time.Now()
+	var obs *hosttelemetry.Observer
+	if provider, ok := c.registry.(interface{ Telemetry() *hosttelemetry.Hub }); ok {
+		obs = provider.Telemetry().ObserveRequest(c.nodeID, c.modelName, start, streamed)
+	} else {
+		obs = hosttelemetry.NewObserver(start)
+	}
+	return &measure{rec: rec, nodeID: c.nodeID, modelName: c.modelName, obs: obs}
+}
+
 func (c *InFlightTrackingClient) Predict(ctx context.Context, in *pb.PredictOptions, opts ...ggrpc.CallOption) (*pb.Reply, error) {
 	defer c.track(ctx)()
+	m := c.measure(false)
+	defer m.abandon()
 	reply, err := c.inner.Predict(ctx, in, opts...)
+	if err == nil {
+		m.reply(reply, false)
+		m.done()
+	}
 	return reply, c.reconcile(err)
 }
 
 func (c *InFlightTrackingClient) PredictStream(ctx context.Context, in *pb.PredictOptions, f func(reply *pb.Reply), opts ...ggrpc.CallOption) error {
 	defer c.track(ctx)()
-	return c.reconcile(c.inner.PredictStream(ctx, in, f, opts...))
+	m := c.measure(true)
+	defer m.abandon()
+	err := c.inner.PredictStream(ctx, in, func(reply *pb.Reply) {
+		m.reply(reply, true)
+		if !reply.GetProgressOnly() {
+			f(reply)
+		}
+	}, opts...)
+	if err == nil {
+		m.done()
+	}
+	return c.reconcile(err)
 }
 
 func (c *InFlightTrackingClient) Embeddings(ctx context.Context, in *pb.PredictOptions, opts ...ggrpc.CallOption) (*pb.EmbeddingResult, error) {

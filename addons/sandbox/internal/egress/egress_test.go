@@ -253,6 +253,30 @@ var _ = Describe("the proxy", func() {
 		Expect(sni).To(Equal(2))
 	})
 
+	It("lets a TLS tunnel to an IP address through without a server name, since a client sends none to an address", func() {
+		port := portOf(tlsSrv.URL)
+		f := newFixture(port, allow, egress.Limits{})
+		end := f.proxy.Begin(context.Background(), "alice", "c1", "op1")
+		defer end()
+		c, br, resp := connect(f, fmt.Sprintf("127.0.0.1:%d", port))
+		Expect(resp.StatusCode).To(Equal(http.StatusOK))
+		tc := tls.Client(&bufConn{Conn: c, r: br}, &tls.Config{ServerName: "127.0.0.1", InsecureSkipVerify: true}) //nolint:gosec // a test server
+		_ = tc.SetDeadline(time.Now().Add(5 * time.Second))
+		Expect(tc.Handshake()).To(Succeed())
+		_, _ = io.WriteString(tc, "GET / HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n")
+		r, err := http.ReadResponse(bufio.NewReader(tc), nil)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(body(r)).To(Equal("secure"))
+		_ = tc.Close()
+
+		// A name in the hello is still not the address of the tunnel.
+		c2, br2, resp2 := connect(f, fmt.Sprintf("127.0.0.1:%d", port))
+		Expect(resp2.StatusCode).To(Equal(http.StatusOK))
+		tc2 := tls.Client(&bufConn{Conn: c2, r: br2}, &tls.Config{ServerName: "other.test", InsecureSkipVerify: true}) //nolint:gosec // a test server
+		_ = tc2.SetDeadline(time.Now().Add(5 * time.Second))
+		Expect(tc2.Handshake()).NotTo(Succeed())
+	})
+
 	It("checks the TLS server name on a port other than the TLS port, and lets other protocols through", func() {
 		port := portOf(tlsSrv.URL)
 		f := newFixture(0, allow, egress.Limits{}) // the TLS port stays 443
@@ -456,6 +480,36 @@ var _ = Describe("the proxy", func() {
 		_ = c.SetReadDeadline(time.Now().Add(5 * time.Second))
 		got, _ := io.ReadAll(c)
 		Expect(len(got)).To(BeNumerically("<", 4096), "the download is cut at the call's cap")
+	})
+
+	It("audits the private dial verdict when a plain HTTP request completes", func() {
+		h := &fakeHost{decide: func(a egress.CheckArgs) egress.Verdict {
+			if a.Private {
+				return egress.Verdict{Action: "allow", Reason: "rule", AllowPrivate: true}
+			}
+			return egress.Verdict{Action: "allow", Reason: "allowed_destination"}
+		}}
+		// Unlike the public-destination fixtures, leave loopback classified as
+		// private so the guard requires a second host check before dialing.
+		f := fixture{host: h, proxy: egress.New(egress.Options{
+			Host: h, Resolver: stubResolver{"private.test": {loopback}},
+			DenyAddrs: func() []netip.Prefix { return nil },
+		})}
+		end := f.proxy.Begin(context.Background(), "alice", "c1", "private-http")
+		defer end()
+		port := portOf(plainSrv.URL)
+		c := f.dial()
+		_, err := fmt.Fprintf(c, "GET http://private.test:%d/ HTTP/1.1\r\nHost: private.test:%d\r\nConnection: close\r\n\r\n", port, port)
+		Expect(err).NotTo(HaveOccurred())
+		resp := readResponse(c, bufio.NewReader(c), nil)
+		Expect(resp.StatusCode).To(Equal(http.StatusOK))
+		Expect(body(resp)).To(Equal("plain"))
+		end()
+		Expect(h.checks).To(Equal([]egress.CheckArgs{
+			{Host: "private.test", Port: port, Kind: "http"},
+			{Host: "private.test", Port: port, Kind: "http", Private: true},
+		}))
+		Expect(h.audit()).To(ConsistOf(SatisfyAll(HaveField("Verdict", "done"), HaveField("Reason", "rule"), HaveField("Addr", plainSrv.Listener.Addr().String()))))
 	})
 
 	It("asks again for a name with private answers, and dials it only with an administrator's allow", func() {

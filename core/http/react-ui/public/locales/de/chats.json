@@ -199,6 +199,8 @@
       "basics": "Verbindung",
       "name": "Name",
       "nameHelp": "Erscheint im Werkzeuge-Menü eines Chats.",
+      "agentsOnly": "Nur für Agenten",
+      "agentsOnlyHelp": "Wird in Chats ohne Agent nicht angeboten. Ein gespeicherter Agent, der ihn nennt, nutzt ihn weiterhin.",
       "url": "Adresse",
       "urlHelp": "Server in einem privaten Netz werden abgelehnt, außer ein Administrator erlaubt sie.",
       "command": "Befehl",
@@ -432,7 +434,7 @@
     },
     "consent": {
       "title": "Diesen Befehl auf diesem Rechner ausführen?",
-      "body": "Befehle laufen auf diesem Rechner ohne Isolierung. Sie können Dateien lesen, die LocalAI lesen kann, und das Internet und Ihr Netzwerk erreichen.",
+      "body": "Befehle laufen auf diesem Rechner ohne Isolierung. Sie können Dateien lesen, die {{appName}} lesen kann, und das Internet und Ihr Netzwerk erreichen.",
       "once": "Einmal ausführen",
       "always": "Immer auf dieser Instanz",
       "deny": "Nicht ausführen",
@@ -462,8 +464,8 @@
       "changes": "Vorgeschlagene Änderungen",
       "memory": "Gedächtnis",
       "history": "Frühere Chats",
-      "localai_client": "LocalAI-Client",
-      "localai_admin": "LocalAI-Admin"
+      "localai_client": "{{appName}}-Client",
+      "localai_admin": "{{appName}}-Admin"
     },
     "builtinBy": "{{tools}} · eingebaut",
     "onDemand": "Bei Bedarf geladen",
@@ -645,6 +647,8 @@
     "rules": "Regeln dieses Chats",
     "cards": "Anfragen dieses Chats",
     "ruleAllow": "Für diesen Chat erlaubt",
+    "removeSandboxLabel": "Sperre für {{host}} für isoliert ausgeführte Befehle aufheben",
+    "ruleSandboxDeny": "In diesem Chat für isoliert ausgeführte Befehle gesperrt",
     "ruleDeny": "Für diesen Chat abgelehnt",
     "aboveLimit": "über dem Limit, gilt nicht",
     "remove": "Entfernen",
@@ -681,9 +685,10 @@
       "rowOff": "Aus: Der Administrator hat keinen Netzwerkzugriff erlaubt.",
       "runner": "dem Add-on, das die Befehle ausführt"
     },
-    "allowedHostsOff": "Sie gelten, wenn das Netzwerk eingeschaltet ist.",
+    "allowedHostsOff": "Sie sind ohne Rückfrage erlaubt, es sei denn, Sie schalten das Netzwerk für diesen Chat auf Aus.",
     "allowedHostsNote": "Von Ihrem Administrator hinzugefügte Domains: {{count}}.",
     "customDomains": "Benutzerdefiniert erreicht die Paket-Registries und diese Domains, die Ihr Administrator festlegt:",
+    "denyDestination": "{{host}} in diesem Chat sperren",
     "customEmpty": "Benutzerdefiniert erreicht nur die Paket-Registries. Ihr Administrator hat keine weiteren Domains hinzugefügt.",
     "customLabel": "Eigene Domains",
     "customEdit": "Domains bearbeiten",
@@ -740,7 +745,8 @@
     "source": {
       "trigger": "Trigger",
       "connector": "Connector",
-      "system": "LocalAI"
+      "system": "LocalAI",
+      "addon": "Add-on: {{name}}"
     },
     "itemUnread": "{{title}}, ungelesen",
     "arrived": "Neue Benachrichtigung: {{title}}",
@@ -828,6 +834,9 @@
           "title": "Modell {{name}}: alte Version entfernt",
           "body_one": "{{count}} alte Datei gelöscht.",
           "body_other": "{{count}} alte Dateien gelöscht."
+        },
+        "evicted": {
+          "title": "{{names}} auf {{node}} entladen, um {{model}} zu laden"
         }
       },
       "run": {
@@ -881,6 +890,12 @@
         "dropped": "Die Erinnerung für „{{title}}\" wurde mit ihrer Beobachtung entfernt.",
         "lastKnown": "Erinnerung für das nächste „{{title}}\" gesetzt: {{when}}. Das ist der letzte bekannte Termin; eine Änderung des Eintrags setzt die folgenden.",
         "seriesEnded": "Für „{{title}}\" ist kein späterer Termin bekannt, daher gibt es jetzt keine Erinnerung. Eine Änderung des Eintrags setzt die nächste."
+      },
+      "approval": {
+        "title": "{{workflow}} wartet auf dich",
+        "step": "{{step}}: Gib den Schritt frei oder lehne ihn ab, bevor er läuft.",
+        "agentCall": "{{step}}: Der Agent will einen Aufruf machen, der sendet oder löscht.",
+        "message": "{{step}}: {{message}}"
       }
     },
     "tabs": {
@@ -925,7 +940,27 @@
     "openUpdates": "Aktualisierungen öffnen",
     "updatesPending_one": "{{count}} Aktualisierung verfügbar",
     "updatesPending_other": "{{count}} Aktualisierungen verfügbar",
-    "updatesNone": "Alles ist aktuell"
+    "updatesNone": "Alles ist aktuell",
+    "approvals": {
+      "title": "Wartet auf dich",
+      "stepTitle": "{{workflow}}: {{step}}",
+      "callTitle": "{{workflow}} möchte {{tool}} verwenden",
+      "ofOwner": "Geteilt von {{name}}",
+      "until": "Schließt {{when}}",
+      "readOnly": "Du siehst diese Anfrage, aber nur Personen, die das Projekt bearbeiten dürfen, können sie beantworten.",
+      "approve": "Genehmigen",
+      "approveEdited": "Mit Änderungen genehmigen",
+      "reject": "Ablehnen",
+      "edit": "Erst ändern",
+      "badJson": "{{field}} ist nicht richtig geschrieben. Prüfe Klammern und Anführungszeichen.",
+      "offTitle": "Genehmigungen sind auf diesem Server aus.",
+      "offBody": "Ein Administrator hat sie ausgeschaltet: Automationen senden und löschen, ohne jemanden zu fragen.",
+      "receipt": {
+        "approved": "Genehmigt. Die Automation läuft weiter.",
+        "rejected": "Abgelehnt. Der Schritt läuft nicht.",
+        "closed": "Jemand hat schon geantwortet, oder die Anfrage ist geschlossen."
+      }
+    }
   },
   "change": {
     "loading": "Die Trigger-Änderung wird gelesen...",
@@ -1595,7 +1630,21 @@
   },
   "subAgents": {
     "waiting": "Wartet auf: {{what}}",
-    "looping": "In Schleife"
+    "looping": "In Schleife",
+    "waitingForYou": "Wartet auf dich",
+    "question": "Frage #{{code}}",
+    "change": "Änderung zur Freigabe #{{code}}",
+    "answerLabel": "Deine Antwort",
+    "send": "Antworten",
+    "approve": "Freigeben",
+    "deny": "Ablehnen",
+    "summaryOnly": "Dies ist eine Zusammenfassung. Die ganze Änderung steht auf der Seite „Add-ons“.",
+    "connection": "Verbindung: {{name}}",
+    "ended": {
+      "stopped": "Gestoppt",
+      "failed": "Fehlgeschlagen",
+      "expired": "Abgelaufen"
+    }
   },
   "connectionsTabs": {
     "label": "Bereiche von Verbindungen",
@@ -1614,6 +1663,7 @@
     "tools": "Programme: {{tools}}",
     "notAllowed": "Dein Administrator hat dir dieses Profil nicht freigegeben",
     "absent": "Diese Version hat kein Image dafür",
+    "customAbsent": "Auf diesem Host können keine eigenen Images ausgeführt werden",
     "unavailable": "{{title}} ist nicht verfügbar: {{reason}}.",
     "draft": "Der neue Chat startet in {{title}}. Wähle hier ein Profil oder ändere es später im Chat.",
     "source": {
@@ -1624,7 +1674,7 @@
     "switchWarning": "Beim Wechsel startet die Sandbox neu. Deine Dateien bleiben. Laufende Prozesse und installierte Pakete gehen verloren.",
     "switchTo": "Zu {{title}} wechseln",
     "cancel": "Abbrechen",
-    "preparing": "Das Image {{title}} wird vorbereitet, {{percent}} %",
+    "preparing": "Das Image {{title}} wird vorbereitet",
     "failed": "Das Image {{title}} konnte nicht vorbereitet werden: {{error}}",
     "fallback": "{{title}} konnte nicht verwendet werden, daher laufen Befehle in {{base}}.",
     "newerImage": "Ein neueres Image ist verfügbar. Es gilt, wenn die Sandbox neu startet.",
@@ -1658,7 +1708,50 @@
       "reload": "Neu laden",
       "ownerError": "Die Einstellungen des Besitzers sind nicht verfügbar oder haben sich geändert: {{message}}",
       "save": "Speichern",
-      "loadError": "Die Sandbox-Profile konnten nicht gelesen werden."
+      "loadError": "Die Sandbox-Profile konnten nicht gelesen werden.",
+      "custom": {
+        "title": "Eigene Profile",
+        "intro": "Profile mit eigenen Images. Nur Administratoren können sie hinzufügen. Jedes Image muss per Digest angegeben sein und in einer Registry liegen, die anonymes Herunterladen erlaubt.",
+        "new": "Neues Profil",
+        "providerDefault": "Vorgabe des Anbieters",
+        "toolsPlaceholder": "go, make",
+        "field": {
+          "id": "ID",
+          "title": "Name",
+          "description": "Beschreibung",
+          "image": "Image (name@sha256:…)",
+          "cpus": "CPUs",
+          "memory_mib": "Arbeitsspeicher in MiB",
+          "disk_mib": "Speicherplatz in MiB",
+          "tools": "Programme, die das Image hinzufügt, durch Kommas getrennt"
+        },
+        "error": {
+          "id": "ID: Kleinbuchstaben, Ziffern und -, beginnend mit einem Buchstaben, höchstens 32 Zeichen. Sie darf nicht doppelt vorkommen und nicht base, media oder office sein.",
+          "title": "Name: 1 bis 40 Zeichen reiner Text.",
+          "description": "Beschreibung: 1 bis 200 Zeichen reiner Text.",
+          "image": "Image: name@sha256:<digest> verwenden, höchstens 512 Zeichen. Ein Tag wird nicht akzeptiert.",
+          "cpus": "CPUs: 0 bis 64.",
+          "memory_mib": "Arbeitsspeicher: 0 oder 256 bis 262144 MiB.",
+          "disk_mib": "Speicherplatz: 0 oder 64 bis 1048576 MiB.",
+          "tools": "Programme: höchstens 24, je höchstens 40 Zeichen, keines doppelt.",
+          "count": "Es gibt zu viele eigene Profile."
+        },
+        "phase": {
+          "idle": "Noch nicht vorbereitet",
+          "ready": "Bereit",
+          "pulling": "Wird vorbereitet, {{percent}}%",
+          "failed": "Fehlgeschlagen",
+          "absent": "Kein Image"
+        },
+        "notOffered": "Vom aktuellen Backend nicht angeboten",
+        "prepare": "Jetzt vorbereiten",
+        "cannotPrepare": "Das aktuelle Backend kann dieses Image nicht vorbereiten.",
+        "prepareError": "Das Image konnte nicht vorbereitet werden: {{message}}",
+        "remove": "Profil entfernen",
+        "add": "Profil hinzufügen",
+        "limit": "Sie können höchstens {{max}} Profile hinzufügen.",
+        "unsupported": "Aktualisieren Sie dieses Add-on, um Profile mit eigenen Images hinzuzufügen."
+      }
     }
   },
   "harness": {
@@ -1734,6 +1827,8 @@
     "sourcePick": "Add-on wählen",
     "types": "Zu beachtende Änderungen",
     "typesHelp": "Lass alles leer, um jede Änderung zu beachten.",
+    "typeOneHelp": "Wähle eine Änderung. Eine Automation nimmt immer nur eine.",
+    "typeAny": "Jede Änderung",
     "offset": "Erinnere mich",
     "none": "Keine Standarderinnerung",
     "atTime": "Zur Uhrzeit",
@@ -1848,5 +1943,51 @@
     "discardTitle": "Inkognito-Chat beenden?",
     "discardMessage": "Der Chat wird gelöscht und kann nicht wieder geöffnet werden.",
     "discardConfirm": "Chat beenden"
+  },
+  "tool": {
+    "card": {
+      "ran_one": "1 Befehl ausgeführt",
+      "ran_other": "{{count}} Befehle ausgeführt",
+      "ranOn_one": "1 Befehl auf {{name}} ausgeführt",
+      "ranOn_other": "{{count}} Befehle auf {{name}} ausgeführt",
+      "changed_one": "1 Änderung vorgenommen",
+      "changed_other": "{{count}} Änderungen vorgenommen",
+      "changedOn_one": "1 Änderung in {{name}} vorgenommen",
+      "changedOn_other": "{{count}} Änderungen in {{name}} vorgenommen",
+      "files_one": "1 Ausgabedatei",
+      "files_other": "{{count}} Ausgabedateien",
+      "failed_one": "1 fehlgeschlagen",
+      "failed_other": "{{count}} fehlgeschlagen",
+      "waiting_one": "1 nicht angewendet",
+      "waiting_other": "{{count}} nicht angewendet",
+      "canUndo_one": "1 kann rückgängig gemacht werden",
+      "canUndo_other": "{{count}} können rückgängig gemacht werden",
+      "applied_one": "{{count}} angewendet",
+      "applied_other": "{{count}} angewendet",
+      "noUndoRun_one": "Der Befehl wurde ausgeführt und kann nicht rückgängig gemacht werden.",
+      "noUndoRun_other": "Die Befehle wurden ausgeführt und können nicht rückgängig gemacht werden.",
+      "noUndo_one": "Diese Änderung kann nicht rückgängig gemacht werden.",
+      "noUndo_other": "Diese Änderungen können nicht rückgängig gemacht werden.",
+      "noUndoWhy_one": "Diese Änderung kann nicht rückgängig gemacht werden: {{reason}}.",
+      "noUndoWhy_other": "Diese Änderungen können nicht rückgängig gemacht werden: {{reason}}.",
+      "someNoUndo_one": "1 dieser Änderungen kann nicht rückgängig gemacht werden.",
+      "someNoUndo_other": "{{count}} dieser Änderungen können nicht rückgängig gemacht werden.",
+      "noUndoTag": "Kein Rückgängig",
+      "download": "Hier steht nur der Anfang einer Datei. Laden Sie sie herunter, um alles zu lesen.",
+      "exit": "Exit-Code {{code}}",
+      "notApplied": "Nicht angewendet",
+      "previewStart": "Der Anfang der Datei.",
+      "pageNoDownload": "Eine Webseite wird nicht zum Herunterladen angeboten.",
+"pageSealed": "Diese Datei kann weder heruntergeladen noch in der Vorschau angezeigt werden.",
+      "downloadButton": "Herunterladen",
+      "downloadFile": "{{name}} herunterladen",
+      "review": "Prüfen und bestätigen",
+      "reviewUnavailable": "Das Add-on ist aus oder kann seine Freigabe hier nicht zeigen, daher lässt sich diese Änderung nicht aus dem Chat öffnen.",
+      "held_one": "1 Änderung wartet auf deine Bestätigung",
+      "held_other": "{{count}} Änderungen warten auf deine Bestätigung"
+    }
+  },
+  "confirmDelete": {
+    "workflow": "Der Workflow, seine Läufe und sein Start werden gelöscht."
   }
 }

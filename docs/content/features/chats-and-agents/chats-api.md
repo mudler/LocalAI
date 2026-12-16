@@ -154,9 +154,11 @@ is `400`. The Home composer sends them each time you change a switch.
 `GET /api/chats` returns every chat unless you send `origin`. With
 `origin=person` it returns only the chats a person started, with
 `origin=automated` only the chats that something else started, and with an
-origin kind (`trigger`, `connector`, `job`, `page`) only the chats of that kind.
-Each chat carries `origin` (empty for a person) and `origin_id` (the trigger,
-binding, job or page that started it). With `origin` set, `limit` counts the
+origin kind (`trigger`, `connector`, `job`, `page`, `addon`) only the chats of
+that kind. Each chat carries `origin` (empty for a person) and `origin_id` (the
+trigger, binding, job or page that started it, or for `addon` the delegation of
+an add-on's agent run). A chat of origin `addon` also carries `origin_addon`,
+the add-on, while the delegation exists. With `origin` set, `limit` counts the
 chats kept and sub-agent runs are left out, so a burst of chats from a bot
 cannot push your own chats out of the first page.
 
@@ -193,6 +195,11 @@ itself: the messages stay, and you decide.
 curl -X POST .../api/chats/3f1c.../stop       # end the running turn
 curl -X POST .../api/chats/3f1c.../send-now   # start a turn from the waiting messages
 ```
+
+When the chat's agent already has as many runs going as it may (see
+[Runs at once]({{% relref "/features/chats-and-agents/chats-agents#runs-at-once" %}})), a send answers
+`waiting: true` and the chat waits in line. `GET /api/chats/{id}` then has a
+`waiting` object, and `POST .../stop-waiting` leaves the line.
 
 ## Talk to a chat (Live)
 
@@ -293,6 +300,33 @@ time the backend took to read the prompt; both only when the backend reports
 timings), `model` (the model of the request) and `node` (the worker that
 served it, only when the server runs with `--expose-node-header`).
 
+### Where the data of a chat goes
+
+`GET /api/chats/{id}/reach` returns the privacy level of a chat and the facts
+behind it, the ones that decide the level first. `GET /api/chats/draft/reach`
+answers for a chat that does not exist yet and takes the same query as
+`GET /api/chats/draft/addons`, plus `mcp_off`. The rules are in [Where the
+data of a chat goes]({{% relref "/features/chats-and-agents/chats#where-the-data-of-a-chat-goes" %}}).
+
+```bash
+curl -s localhost:8080/api/chats/<id>/reach
+# {"level":"tools","reasons":[
+#   {"code":"addon","level":"tools","subject":"ssh","title":"SSH","count":1,"unknown":true,"change":"addon"},
+#   {"code":"web","level":"tools","subject":"web","detail":"builtin","change":"tools"},
+#   {"code":"model_local","level":"local","subject":"qwen3-8b","detail":"llama-cpp","count":1,"change":"model"}]}
+```
+
+`level` is `local`, `tools` or `remote`. Each reason has a `code` (for example
+`model_proxy`, `web`, `addon`, `shell_network`), the `level` it gives alone,
+and, when they apply, the `subject` (a model, an add-on, a tool group), a
+`title`, a `detail` (a backend or a network preset), `via` (how a model was
+reached: `alias`, `failover`, `router`, ...), `upstream` (the host of a proxy,
+for administrators only), a `count`, `unknown` (the destination could not be
+established) and `change` (where it can be changed: `model`, `tools`,
+`network`, `addon`, `connectors`, `settings`). The request builds the chat's
+tool list, so it costs what `GET /api/chats/{id}/tools` costs: read it again
+when the chat's model or tools change, not on a timer.
+
 ## The status line
 
 The line under the composer shows what the chat is doing now, as one word:
@@ -348,6 +382,36 @@ does not keep them, so they are empty after a reload until the next request.
 On a phone the line shows the word, the bar, the percentage and the tokens
 left, and the details open in a sheet.
 
+## Answer and approve a sub-agent
+
+`GET /api/chats/{id}/agents` adds `handover` to a run that is a [job of a saved
+agent]({{% relref "/features/chats-and-agents/chats-sub-agents#background-saved-agents-of-a-web-chat" %}}):
+
+```json
+{"code": "K7QF", "state": "waiting_answer", "requests": [
+  {"code": "M4PX", "kind": "question", "text": "Only 2025?", "status": "open", "expires": "2026-12-12T10:00:00Z"}
+]}
+```
+
+`state` is `running`, `waiting_answer`, `waiting_approval`, `done`, `failed`,
+`stopped` or `expired`. `kind` is `question`, `approval` or `web` (a change that
+no messaging chat can decide). `text` comes from the agent or the add-on: show it
+as text only. A `handover` event on the chat's stream says that a job changed.
+
+```bash
+curl -X POST localhost:8080/api/chats/$ID/agents/$AGENT/answer \
+  -H 'Content-Type: application/json' -d '{"request":"M4PX","text":"Yes."}'
+```
+
+`POST .../approve` takes `{"request": "...", "approve": true}`; `false` denies.
+It is accepted only from your own browser session: a same-origin fetch with
+`X-LocalAI-Confirm` equal to the request code, and no API key or tool marker.
+
+Both calls answer 404 for a run that is not a job of your chat and 409 when the
+request is closed. `approve` also answers 409 when the change differs from the
+one that was asked, 502 when the change was not applied or its outcome is not
+known, and 503 when it could not be checked and the request is still open.
+
 ## Regenerate, edit, fork, search, export
 
 ```bash
@@ -386,7 +450,7 @@ curl -X POST .../api/chats/import -H 'Content-Type: application/json' -d "{\"cha
 - **Words and phrases.** A message matches when it holds every word of `q`, in any order, as part of a word or whole. A phrase in double quotes counts as one word: `q="port of qdrant"`. The search ignores case.
 - **Ranking.** The best match comes first: a message with the whole phrase or with whole words ranks above one with word parts, and newer messages rank above older ones. A search ranks the newest 600 matching messages.
 - **One hit for each chat.** A hit carries `chat` (with the agent and the origin), `seq` (the line of the message), `role`, `at`, a `snippet` and `highlights`: the parts of the snippet that match, as `start` and `end` offsets in UTF-16 units, so a client can mark them without parsing HTML. Add `group=message` to get every matching line.
-- **Filters.** `agent` (a saved agent), `origin` (`person`, `automated`, `trigger`, `connector`, `job` or `page`), `role` (`user` or `assistant`), `since` and `until` (a date `YYYY-MM-DD` or an RFC 3339 time; a date in `until` includes that whole day) and `limit` (default 50, at most 200).
+- **Filters.** `agent` (a saved agent), `origin` (`person`, `automated`, `trigger`, `connector`, `job`, `page` or `addon`), `role` (`user` or `assistant`), `since` and `until` (a date `YYYY-MM-DD` or an RFC 3339 time; a date in `until` includes that whole day) and `limit` (default 50, at most 200).
 - **In the web UI.** The search box of the Chats page and of the Ctrl or Cmd+K dialog uses this search. From two characters it lists the hits best first, each with the chat, who wrote the line, its date and a snippet with the matched words marked. Three filters (agent, source, date) narrow it, and **Reset filters** takes them off. Arrow keys move through the hits, Enter opens one, and Escape clears the search first and closes the dialog next. A hit opens its chat at the message: the address `/app/chats/<id>?seq=14` scrolls to line 14 and marks it for a moment. The list says when it is still searching, when nothing matches, when the search failed (with **Try again**), and when older chats are still being indexed.
 - **After an upgrade.** The server keeps a search index. When it starts with chats from before the index, it adds them in the background and logs the progress; the answer says `indexing: true` until that ends, and older chats can be missing meanwhile. The index uses SQLite FTS5 (trigram), or `pg_trgm` on PostgreSQL; without them the server scans. Deleting a chat, or regenerating or editing from a message, removes the old text from the index in the same step.
 - **Chats in files.** A server that keeps chats in files (no database) has no index. It scans the newest chats first for up to two seconds and sets `partial: true` with `searched_chats` and `total_chats` when it stopped early.

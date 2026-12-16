@@ -29,5 +29,3 @@
 }
 .chat-sandbox-profile__warn { color: var(--color-text-primary); }
 .chat-sandbox-profile__actions { display: flex; gap: var(--sp-2); }
-.chat-sandbox-profile__progress { display: flex; align-items: center; gap: var(--sp-2); color: var(--color-text-secondary); }
-.chat-sandbox-profile__progress progress { flex: 0 0 8rem; }

@@ -707,6 +707,9 @@ func featureOfChatsRoute(path string) string {
 		"/api/chats/agents":     auth.FeatureAgents,
 		"/api/chats/triggers":   auth.FeatureTriggers,
 		"/api/chats/connectors": auth.FeatureConnectors,
+		// The automations are built on the triggers, and so is their feature.
+		"/api/chats/automations": auth.FeatureTriggers,
+		"/api/chats/workflows":   auth.FeatureTriggers,
 	} {
 		if path == prefix || strings.HasPrefix(path, prefix+"/") {
 			return feature

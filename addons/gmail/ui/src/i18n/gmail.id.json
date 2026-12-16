@@ -66,7 +66,16 @@
   "approval": {
     "action": {
       "create-draft": "Simpan draf",
-      "send-draft": "Kirim email"
+      "send-draft": "Kirim email",
+      "create-calendar-event": "Buat acara kalender",
+      "create-task-list": "Buat daftar tugas",
+      "create-task": "Buat tugas",
+      "complete-task": "Selesaikan tugas",
+      "update-calendar-event": "Ubah acara",
+      "delete-calendar-event": "Hapus acara",
+      "update-task": "Ubah tugas",
+      "delete-task": "Hapus tugas",
+      "reopen-task": "Buka kembali tugas"
     },
     "to": "Kepada",
     "cc": "Cc",
@@ -78,6 +87,30 @@
     "text": "Teks ({{bytes}} byte)",
     "cut": "Teks yang ditampilkan di sini dipotong. Teks lengkap sebesar {{bytes}} byte disimpan.",
     "draftNote": "Ini menyimpan draf di Gmail Anda. Draf tidak dikirim.",
-    "sendNote": "Ini mengirim email dari Gmail Anda kepada orang-orang di atas. Email yang sudah terkirim tidak dapat ditarik kembali."
-  }
+    "sendNote": "Ini mengirim email dari Gmail Anda kepada orang-orang di atas. Email yang sudah terkirim tidak dapat ditarik kembali.",
+    "agenda": {
+      "title": "Judul",
+      "start": "Mulai",
+      "endExclusive": "Tanggal akhir (eksklusif; hari setelah hari terakhir)",
+      "end": "Selesai",
+      "due": "Tanggal jatuh tempo",
+      "taskId": "ID tugas",
+      "description": "Deskripsi",
+      "note": "Ini mengubah Google Kalender atau Tasks Anda.",
+      "newTitle": "Judul baru",
+      "currentStart": "Mulai saat ini",
+      "currentEndExclusive": "Tanggal akhir saat ini (eksklusif)",
+      "location": "Lokasi",
+      "currentLocation": "Lokasi saat ini",
+      "currentEnd": "Selesai saat ini",
+      "taskListId": "ID daftar tugas",
+      "eventId": "ID acara",
+      "currentAttendees": "Peserta saat ini",
+      "attendees": "Peserta pengganti",
+      "sendUpdates": "Notifikasi peserta Google",
+      "sendAll": "Kirim ke semua",
+      "sendNone": "Jangan kirim"
+    }
+  },
+  "agendaNote": "Kalender dan Tasks memerlukan ALL dan izin Google opsional. ALL memberi akses ke seluruh kotak masuk. Label Gmail tidak membatasi Kalender atau Tasks. Mode tulis juga berlaku untuk keduanya."
 }

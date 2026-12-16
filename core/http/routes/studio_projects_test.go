@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/mudler/LocalAI/core/http/auth"
 	"github.com/mudler/LocalAI/core/services/studio"
 	"github.com/mudler/LocalAI/core/services/studio/projects"
 	. "github.com/onsi/ginkgo/v2"
@@ -94,6 +95,30 @@ var _ = Describe("Chats projects routes", func() {
 		Expect(s.do("alice", http.MethodGet, "/api/chats/projects/"+pid, nil).Code).To(Equal(http.StatusNotFound))
 	})
 
+	It("ends the view when the named user is disabled", func() {
+		rec := s.do("root", http.MethodPost, "/api/chats/projects?user_id=alice", map[string]any{"name": "Acme"})
+		Expect(rec.Code).To(Equal(http.StatusCreated), rec.Body.String())
+		pid := decodeJSON(rec)["id"].(string)
+
+		Expect(s.db.Model(&auth.User{}).Where("id = ?", "alice").Update("status", auth.StatusDisabled).Error).To(Succeed())
+
+		// A disabled user can no longer sign in, so an administrator can no
+		// longer view or act as them: the same 404 as for an unknown user.
+		for _, req := range []struct{ method, path string }{
+			{http.MethodGet, "/api/chats/projects?user_id=alice"},
+			{http.MethodGet, "/api/chats/projects/" + pid + "?user_id=alice"},
+			{http.MethodDelete, "/api/chats/projects/" + pid + "?user_id=alice"},
+		} {
+			got := s.do("root", req.method, req.path, nil)
+			Expect(got.Code).To(Equal(http.StatusNotFound), req.method+" "+req.path+": "+got.Body.String())
+			Expect(got.Body.String()).To(ContainSubstring("user not found"))
+		}
+
+		// Enabled again, the view works as before.
+		Expect(s.db.Model(&auth.User{}).Where("id = ?", "alice").Update("status", auth.StatusActive).Error).To(Succeed())
+		Expect(s.do("root", http.MethodGet, "/api/chats/projects/"+pid+"?user_id=alice", nil).Code).To(Equal(http.StatusOK))
+	})
+
 	Context("when a user_id is named", func() {
 		var pid, chat string
 		BeforeEach(func() {
@@ -125,8 +150,12 @@ var _ = Describe("Chats projects routes", func() {
 				// Another user is refused before the user_id is looked at.
 				Expect(s.do("bob", method, target(path, "alice"), body).Code).To(Equal(http.StatusForbidden))
 				Expect(s.do("bob", method, target(path, "nobody"), body).Code).To(Equal(http.StatusForbidden))
-				// An administrator needs a well-formed id of a known user.
-				Expect(s.do("root", method, target(path, "nobody"), body).Code).To(Equal(http.StatusNotFound))
+				// An administrator needs a well-formed id of a known user. The
+				// answer has its own type, so the web UI can tell it from a
+				// missing project.
+				gone := s.do("root", method, target(path, "nobody"), body)
+				Expect(gone.Code).To(Equal(http.StatusNotFound))
+				Expect(decodeJSON(gone)).To(HaveKeyWithValue("error", HaveKeyWithValue("type", "user_not_found")))
 				for _, bad := range []string{"..%2Falice", "a%2Fb", "alice%2F..", "..", "al%20ice", strings.Repeat("a", 37)} {
 					Expect(s.do("root", method, target(path, bad), body).Code).To(Equal(http.StatusBadRequest), "user_id %q", bad)
 				}

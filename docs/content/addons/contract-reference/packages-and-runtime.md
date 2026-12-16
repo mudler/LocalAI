@@ -296,16 +296,19 @@ unfinished intent rather than repeating a download or publication. Prepared and
 applied operations finish from their recorded generation without resolving a new
 catalog release. Persistence errors block further commands until reconciliation.
 
-Uninstall clears installed and enabled intent. It retains immutable generations,
-addon identity, data paths, and grant metadata. Mutable data lives under `data/`;
+Uninstall clears installed and enabled intent. It retains the generation
+history, addon identity, data paths, and grant metadata. Mutable data lives under `data/`;
 owner metadata lives under `metadata/`; immutable packages live under `packages/`.
 Reconciliation removes abandoned `stage-*` directories. It then removes the
-published `package-*` directories that nothing references. A failed upgrade
-publishes its candidate before it starts it, so each failed attempt leaves one.
-A package is kept when the journal names it in any generation of any add-on
-(installed or not, so the previous generation stays available), in the pending
-state of an operation, or as the canceled upgrade that the same operation ID can
-continue, or when an unfinished data recovery upgrade names its digest. A
+published `package-*` directories that nothing needs. The same sweep runs after
+each completed install or upgrade. A failed upgrade publishes its candidate
+before it starts it, so each failed attempt leaves one. The journal keeps the
+receipt of every generation, but only two packages of each add-on stay on disk:
+the current generation and the one before it, which a failed upgrade starts
+again (installed or not). A package is also kept when it is one of those two
+generations in the pending state of an operation, the package of a running
+process, the canceled upgrade that the same operation ID can continue, or when
+an unfinished data recovery upgrade names its digest. A
 package published just before a crash, whose operation recovery marks failed,
 is removed. When a recovery journal or state file cannot be read, or the journal
 names a package outside `packages/`, the sweep removes nothing and logs why.

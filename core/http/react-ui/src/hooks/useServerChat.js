@@ -9,6 +9,8 @@ import { savedFailure } from '../utils/chatFailure'
 import { newOptimistic, adoptedSeq } from '../utils/optimisticSend'
 import { emitSound } from '../utils/soundBus'
 import { rememberIncognitoChat, setIncognitoMarker } from '../utils/incognito'
+import { createTokenBuffer } from '../utils/tokenBuffer'
+import { PROPOSAL_SETTLED } from '../utils/proposalSettled'
 
 // Every event kind the server sends. EventSource needs one listener per name.
 const EVENT_KINDS = [
@@ -16,7 +18,7 @@ const EVENT_KINDS = [
   'turn_end', 'error', 'pending_delivered', 'sub_agent_started', 'sub_agent_done', 'compacted',
   'usage', 'trigger_proposed', 'files', 'host_exec_consent', 'egress_consent', 'egress_card',
   'inference_started', 'inference_routed', 'inference_finished',
-  'paused', 'loops', 'cleared', 'goal', 'dock', 'resync',
+  'paused', 'loops', 'cleared', 'goal', 'dock', 'posted', 'resync', 'handover',
 ]
 
 // How long a message that was not sent takes to leave (the fade in chat.css).
@@ -145,6 +147,35 @@ export function useServerChat({ seed = null } = {}) {
   // starts again.
   const newRequest = () => { const p = paceRef.current; p.reqAt = 0; p.lastAt = 0; p.reqChunks = 0 }
 
+  // A token per setLive copies the whole answer and redraws the chat a token at
+  // a time. The buffer collects the pieces and hands them over at most once a
+  // frame, so the cost follows what the screen can paint.
+  //
+  // The instance lives in a ref, not in a memo: React may drop a memo cache and
+  // build a second buffer, losing whatever the first still held. It is created
+  // once, on the first render.
+  //
+  // The phase is the kind of the last piece pushed: a flush runs a frame later,
+  // so the handler sets it and the flush reads it.
+  const phaseRef = useRef('')
+  const bufferRef = useRef(null)
+  if (bufferRef.current === null) {
+    bufferRef.current = createTokenBuffer({
+      onFlush: (delta) => {
+        const phase = phaseRef.current
+        setLive(l => {
+          let next = l
+          if (delta.reasoning) next = reasoningDelta(next, delta.reasoning)
+          if (delta.text) next = textDelta(next, delta.text)
+          next = { ...next }
+          if (phase) next.phase = phase
+          return next
+        })
+      },
+    })
+  }
+  const buffer = bufferRef.current
+
   const refreshList = useCallback(async () => {
     try {
       // Sub-agent runs belong to their parent; the list shows chats only. The
@@ -208,6 +239,18 @@ export function useServerChat({ seed = null } = {}) {
     }
   }, [setError, track])
 
+  // A change the chat left waiting was decided in the approval frame: the
+  // server noted it in the chat, so the transcript is read again (not during a
+  // turn, whose own end reads it).
+  useEffect(() => {
+    const on = () => {
+      const id = activeRef.current
+      if (id && !runningRef.current) refreshChat(id)
+    }
+    globalThis.addEventListener?.(PROPOSAL_SETTLED, on)
+    return () => globalThis.removeEventListener?.(PROPOSAL_SETTLED, on)
+  }, [refreshChat])
+
   const refreshDetail = useCallback(async (id) => {
     try {
       const d = await chatsApi.get(id)
@@ -218,13 +261,16 @@ export function useServerChat({ seed = null } = {}) {
   }, [setError])
 
   const closeStream = useCallback(() => {
+    // Pieces still pending belong to the stream being closed: drop them, a new
+    // stream reads the transcript from its own place.
+    buffer.cancel()
     clearTimeout(reconnectRef.current)
     reconnectRef.current = null
     if (sourceRef.current) {
       sourceRef.current.close()
       sourceRef.current = null
     }
-  }, [])
+  }, [buffer])
 
   const connect = useCallback((id, resume = false) => {
     closeStream()
@@ -255,6 +301,8 @@ export function useServerChat({ seed = null } = {}) {
         // Stamped SSE ids are <run>.<sequence>.
         track('turn_start', { run_id: e.run_id || eventId?.match(/^(.+)\.\d+$/)?.[1] })
         turnFailed = false
+        // A new turn: whatever the last one still had pending is not this one's.
+        buffer.cancel()
         epochRef.current++
         if (e.turn) setStartedTurn({ chat: id, turn: e.turn })
         setError('')
@@ -265,11 +313,17 @@ export function useServerChat({ seed = null } = {}) {
         setDetail(d => (d ? { ...d, running: true } : d))
         refreshChat(id)
       },
-      text: (e) => { piece(); setLive(l => ({ ...textDelta(l, e.text || ''), phase: 'text' })) },
-      reasoning: (e) => { piece(); setLive(l => ({ ...reasoningDelta(l, e.text || ''), phase: 'reasoning' })) },
-      tool_start: (e) => { newRequest(); setLive(l => ({ ...toolStart(l, e.tool), phase: 'tool' })) },
+      // The buffer keeps one text and one reasoning, not their order. Reasoning
+      // after text closes a round (reasoningDelta), so a change of kind hands
+      // over what came before it first.
+      text: (e) => { piece(); if (phaseRef.current !== 'text') buffer.flush(); phaseRef.current = 'text'; buffer.push('text', e.text || '') },
+      reasoning: (e) => { piece(); if (phaseRef.current !== 'reasoning') buffer.flush(); phaseRef.current = 'reasoning'; buffer.push('reasoning', e.text || '') },
+      // Every handler that changes the shape of the live turn flushes first, so
+      // the words that came before it are not drawn after it.
+      tool_start: (e) => { buffer.flush(); newRequest(); setLive(l => ({ ...toolStart(l, e.tool), phase: 'tool' })) },
       tool_progress: (e) => setLive(l => toolProgress(l, e.tool)),
       tool_end: (e) => {
+        buffer.flush()
         setLive(l => ({ ...toolEnd(l, e.tool), phase: 'after-tool' }))
         // The call ended, so a card kept with the chat is answered.
         setDetail(d => (d?.host_consent ? { ...d, host_consent: undefined } : d))
@@ -298,6 +352,8 @@ export function useServerChat({ seed = null } = {}) {
         setUsage(u => (u ? { ...u, used: 0 } : u))
         refreshChat(id)
       },
+      // An add-on posted a message, or one of its actions was answered.
+      posted: () => refreshChat(id),
       paused: (e) => setPausedSteps(e.steps || 0),
       // The goal changed, here or in another tab: the chat carries it and the
       // transcript its line.
@@ -308,6 +364,8 @@ export function useServerChat({ seed = null } = {}) {
       // The loops of the chat changed (in this tab, another one, or a run).
       loops: () => refreshDetail(id),
       sub_agent_started: () => setTicks(t => ({ ...t, subAgents: t.subAgents + 1 })),
+      // A sub-agent's job asks something, or what it asked was settled.
+      handover: () => setTicks(t => ({ ...t, subAgents: t.subAgents + 1 })),
       sub_agent_done: (e) => {
         setNotes(n => [...n, { kind: 'subAgentDone', title: e.text || '' }])
         setTicks(t => ({ ...t, subAgents: t.subAgents + 1 }))
@@ -326,9 +384,10 @@ export function useServerChat({ seed = null } = {}) {
       egress_consent: () => setTicks(t => ({ ...t, egress: t.egress + 1 })),
       egress_card: () => setTicks(t => ({ ...t, egress: t.egress + 1 })),
       // A command of the built-in bash waits for a yes (chats_host_exec ask).
-      host_exec_consent: (e) => { if (e.ids?.[0]) { setLive(l => consentAsk(l, id, e.ids[0], e.text)); emitSound('approval') } },
+      host_exec_consent: (e) => { if (e.ids?.[0]) { buffer.flush(); setLive(l => consentAsk(l, id, e.ids[0], e.text)); emitSound('approval') } },
       error: (e) => {
         track('error')
+        buffer.flush()
         if (!e.text) return
         setError(e.text)
         // Only the error that ended the turn has a code.
@@ -340,6 +399,8 @@ export function useServerChat({ seed = null } = {}) {
       },
       turn_end: async (e) => {
         track('turn_end', e)
+        // The last words of the turn go on screen before the record replaces it.
+        buffer.flush()
         notifyTurnEnd()
         if (!turnFailed) emitSound('replyDone')
         turnFailed = false
@@ -354,10 +415,18 @@ export function useServerChat({ seed = null } = {}) {
         // The server publishes the end of a turn just before it records it, so
         // a read at once can still say running. Read again, a few times, until
         // the record agrees, unless a new turn started meanwhile.
-        for (let i = 0; i < SETTLE_READS; i++) {
-          const d = await refreshChat(id, epoch)
-          if (d !== 'ok' || epochRef.current !== epoch || !runningRef.current) break
-          await new Promise(r => setTimeout(r, SETTLE_MS))
+        try {
+          for (let i = 0; i < SETTLE_READS; i++) {
+            const d = await refreshChat(id, epoch)
+            if (d !== 'ok' || epochRef.current !== epoch || !runningRef.current) break
+            await new Promise(r => setTimeout(r, SETTLE_MS))
+          }
+        } finally {
+          // The record holds the turn now, and a piece that slipped in while the
+          // loop waited is in that read. Flushing it onto the cleared live turn
+          // would draw it twice. A piece of a turn that started meanwhile is
+          // not in that read: it stays.
+          if (epochRef.current === epoch) buffer.cancel()
         }
         refreshList()
       },
@@ -388,6 +457,8 @@ export function useServerChat({ seed = null } = {}) {
       track('disconnect')
       // A reconnect asks for the events after the last id (see resumeUrl) and
       // reads the transcript again; a resync event says the ask was too old.
+      // The pieces already here stay on screen until that read.
+      buffer.flush()
       source.close()
       if (sourceRef.current === source) sourceRef.current = null
       if (activeRef.current !== id) return
@@ -400,11 +471,13 @@ export function useServerChat({ seed = null } = {}) {
         connect(id, true)
       }, retryDelay(attemptRef.current++, RECONNECT_MS))
     }
-  }, [closeStream, refreshChat, refreshDetail, refreshList, setError, piece, track])
+  }, [closeStream, refreshChat, refreshDetail, refreshList, setError, piece, track, buffer])
 
   const readPace = useCallback(() => ({ ...paceRef.current }), [])
 
   const select = useCallback(async (id) => {
+    // A pending piece belongs to the chat being closed, not the one opened.
+    buffer.cancel()
     clearTimeout(lostRef.current)
     lostRef.current = null
     setReconnecting(false)
@@ -434,7 +507,7 @@ export function useServerChat({ seed = null } = {}) {
     connect(id)
     await refreshChat(id)
     setLoading(false)
-  }, [closeStream, connect, refreshChat, setError, track])
+  }, [closeStream, connect, refreshChat, setError, track, buffer])
 
   useEffect(() => {
     refreshList()
@@ -548,6 +621,17 @@ export function useServerChat({ seed = null } = {}) {
     return act(id, () => chatsApi.stop(id))
   }, [act, track])
   const sendNow = useCallback((id) => act(id, () => chatsApi.sendNow(id)), [act])
+  const stopWaiting = useCallback((id) => act(id, () => chatsApi.stopWaiting(id)), [act])
+
+  // A chat in the line of its agent starts by itself, on any server of the
+  // cluster. Read it again now and then, so the notice goes away and the turn
+  // shows when it starts.
+  const waitingId = detail?.waiting && !detail?.waiting.timed_out ? detail.id : ''
+  useEffect(() => {
+    if (!waitingId) return undefined
+    const timer = setInterval(() => refreshChat(waitingId), 3000)
+    return () => clearInterval(timer)
+  }, [waitingId, refreshChat])
 
   // The goal. setGoal answers { goal, replaced } so the page can say what a
   // new goal replaced; the others read the chat again. A failure shows like
@@ -683,6 +767,8 @@ export function useServerChat({ seed = null } = {}) {
     resumeAttempts: detail?.resume_attempts || 0,
     refreshChat,
     pending: detail?.pending || [],
+    // Where the chat stands in the line of its agent, null when it is not in line.
+    waiting: detail?.waiting || null,
     goal: detail?.goal || null,
     // The loops of the chat, oldest first (pending, active, paused or ended).
     loops: detail?.loops || [],
@@ -692,7 +778,7 @@ export function useServerChat({ seed = null } = {}) {
     // reload shows the card again. Null when none waits.
     hostConsent: detail?.host_consent ? { chatId: detail.id, id: detail.host_consent.id, command: detail.host_consent.command || '', job: !!detail.host_consent.job } : null,
     sending, showSending, dropSending,
-    select, createChat, send, editPending, cancelPending, stop, sendNow, startLoop, setLoopState, stopLoop, stopLoops, stopJob, remove, rename, update, setProject, setPulled, regenerate, resume, editMessage, refreshList, compact, clear,
+    select, createChat, send, editPending, cancelPending, stop, sendNow, stopWaiting, startLoop, setLoopState, stopLoop, stopLoops, stopJob, remove, rename, update, setProject, setPulled, regenerate, resume, editMessage, refreshList, compact, clear,
     setGoal, clearGoal, resumeGoal, pauseGoal,
     clearError: () => setError(''),
   }

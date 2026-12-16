@@ -54,7 +54,7 @@ var _ = Describe("Egress operations", func() {
 		code, out := f.call("secret", "op1", "egress.check", `{"host":"pypi.org","port":443,"kind":"connect","tls":true}`)
 		Expect(code).To(Equal(http.StatusOK), "%+v", out.Error)
 		Expect(string(out.Result)).To(MatchJSON(`{"action":"block","reason":"off"}`))
-		Expect(host.calls).To(ConsistOf(EgressCall{Actor: contract.Actor{UserID: "u1", CredentialID: "c1", Mode: "named-user"}, ResourceID: "c-abc", OperationID: "op1"}))
+		Expect(host.calls).To(ConsistOf(EgressCall{AddonID: "sandbox", Actor: contract.Actor{UserID: "u1", CredentialID: "c1", Mode: "named-user"}, ResourceID: "c-abc", OperationID: "op1"}))
 		Expect(host.checks).To(ConsistOf(EgressCheck{Host: "pypi.org", Port: 443, Kind: "connect", TLS: true}))
 	})
 
@@ -66,6 +66,7 @@ var _ = Describe("Egress operations", func() {
 			`{"host":"a.example","port":443,"kind":"connect","preset":"all"}`,
 			`{"host":"a.example","port":443,"kind":"connect","Allow":true}`,
 			`{"host":"a.example","port":443,"kind":"connect","extra":1}`,
+			`{"host":"git.example","port":22,"kind":"connect","addonID":"sandbox"}`,
 			`{"host":"","port":443,"kind":"connect"}`,
 			`{"host":"a.example","port":0,"kind":"connect"}`,
 			`{"host":"a.example","port":443,"kind":"udp"}`,

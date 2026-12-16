@@ -10,7 +10,7 @@
     "toolCalls_other": "{{count}} araç çağrısı"
   },
   "header": {
-    "manageModeTooltip": "Bu sohbet, LocalAI ile konuşarak model kurabilir, yapılandırma düzenleyebilir ve backend'leri yönetebilir.",
+    "manageModeTooltip": "Bu sohbet, {{appName}} ile konuşarak model kurabilir, yapılandırma düzenleyebilir ve backend'leri yönetebilir.",
     "modelInfo": "Model bilgisi",
     "chatSettings": "Sohbet ayarları",
     "modelInfoTitle": "Model Bilgisi: {{model}}",
@@ -39,7 +39,7 @@
     "behaviour": "Davranış",
     "conversation": "Bu konuşma",
     "serverKept": "Sunucu bu sohbeti ve ayarlarını saklar. Yeni bir model veya başlık için sohbetin boşta olması gerekir.",
-    "manageModeOn": "Bu sohbette LocalAI yönetim araçları var. Başka bir tane başlatmak için /assistant kullan.",
+    "manageModeOn": "Bu sohbette {{appName}} yönetim araçları var. Başka bir tane başlatmak için /assistant kullan.",
     "agent": "Ajan",
     "agentHelp": "Bu sohbet {{name}} ajanıyla çalışır: onun yönergeleri ve yalnızca onun verdiği araçlarla.",
     "editAgent": "Ajanı düzenle",
@@ -86,7 +86,7 @@
     }
   },
   "empty": {
-    "manageTitle": "LocalAI'yi sohbet ederek yönet",
+    "manageTitle": "{{appName}}'yi sohbet ederek yönet",
     "manageText": "Model kurmasını, backend değiştirmesini, yapılandırma düzenlemesini veya durumu kontrol etmesini iste. Asistan, bir şeyi değiştirmeden önce yapacaklarını özetler ve onayını bekler.",
     "suggestionsManage": [
       "Neler kurulu?",
@@ -117,6 +117,7 @@
     "editMessage": "Mesajı düzenle",
     "editHelp": "Düzenlemeyi göndermek, bu mesajdan sonrasını kaldırır ve sohbeti yeniden çalıştırır.",
     "editSend": "Düzenlemeyi gönder",
+    "editResend": "Yeniden gönder",
     "editCancel": "İptal",
     "branch": "Buradan dallandır"
   },
@@ -190,6 +191,7 @@
       "connector": "Bir bağlayıcıdan",
       "job": "Bir iş başlattı",
       "page": "Bir sayfa başlattı",
+      "addon": "Bir eklenti tarafından başlatıldı",
       "other": "Başka bir şey başlattı"
     },
     "exportJson": "JSON olarak dışa aktar",
@@ -199,6 +201,7 @@
       "connector": "Bağlayıcı",
       "job": "İş",
       "page": "Sayfa",
+      "addon": "Eklenti",
       "other": "Otomatik"
     },
     "find": {
@@ -227,7 +230,8 @@
         "trigger": "Tetikleyiciler",
         "connector": "Mesajlaşma uygulamaları",
         "job": "İşler",
-        "page": "Sayfalar"
+        "page": "Sayfalar",
+        "addon": "Eklentiler"
       },
       "when": "Zaman",
       "anyTime": "Her zaman",
@@ -331,7 +335,7 @@
     },
     "assistant": {
       "label": "Yönetim modu",
-      "desc": "LocalAI'yi yönetebilen bir sohbet başlat"
+      "desc": "{{appName}}'yi yönetebilen bir sohbet başlat"
     },
     "find": {
       "label": "Sohbette bul",
@@ -469,7 +473,19 @@
     "title": "Yükleniyor",
     "bytes": "{{total}} içinden {{sent}}",
     "queued": "Mesajın kuyrukta ve model hazır olunca gönderilir. Durdur bunu iptal eder.",
-    "cold": "Bu model henüz yüklü değil, bu yüzden ilk yanıt daha uzun sürer. Mesajın hazır olur olmaz gönderilir."
+    "cold": "Bu model henüz yüklü değil, bu yüzden ilk yanıt daha uzun sürer. Mesajın hazır olur olmaz gönderilir.",
+    "phase": {
+      "pending": "Bir düğüm seçiliyor",
+      "pendingOn": "{{node}} üzerinde hazırlanıyor",
+      "installing": "Arka uç başlatılıyor",
+      "installingOn": "Arka uç {{node}} üzerinde başlatılıyor",
+      "staging": "Model dosyaları kopyalanıyor",
+      "stagingOn": "Model dosyaları {{node}} düğümüne kopyalanıyor",
+      "loading": "Model yükleniyor",
+      "loadingOn": "Model {{node}} üzerinde yükleniyor",
+      "weightsRead": "Ağırlıklar okundu. Arka uç hâlâ başlıyor.",
+      "budget": "Bu adım {{time}} boyunca ilerlemezse durur."
+    }
   },
   "noModel": {
     "title": "Sohbet için bir dil modeli gerekiyor",
@@ -542,7 +558,7 @@
     "fixed": "Bu sohbetin ajanı"
   },
   "assistant": {
-    "chatTitle": "LocalAI asistanı"
+    "chatTitle": "{{appName}} asistanı"
   },
   "browserImport": {
     "found_one": "Bu tarayıcıda eski sohbet sayfasından hâlâ {{count}} sohbet var.",
@@ -592,6 +608,7 @@
       "write": "Kaydedildi",
       "create": "Oluşturuldu",
       "change": "Değiştirildi",
+      "proposed": "Önerildi",
       "move": "Taşındı",
       "delete": "Silindi",
       "search": "Arandı",
@@ -676,6 +693,7 @@
         "connector": "Bağlayıcılar",
         "job": "İşler",
         "page": "Sayfalar",
+        "addon": "Eklentiler",
         "other": "Diğer"
       },
       "badge": {
@@ -683,6 +701,7 @@
         "connector": "Bağlayıcı",
         "job": "İş",
         "page": "Sayfa",
+        "addon": "Eklenti",
         "other": "Otomatik"
       },
       "chats": "Sohbet sayısı: {{count}}",
@@ -696,8 +715,8 @@
     }
   },
   "foot": {
-    "servingNode": "Düğüm: {{node}}",
-    "lastServed": "Son yanıtı veren: {{node}}",
+    "servingNode": "Düğüm: <node>{{node}}</node>",
+    "lastServed": "Son yanıtı veren: <node>{{node}}</node>",
     "state": {
       "generating": "Üretiliyor",
       "ready": "Hazır",
@@ -736,10 +755,7 @@
     "details": {
       "title": "Bağlam ve hız",
       "context": "Bağlam",
-      "contextOf": "{{limit}} token içinden {{used}} (%{{pct}})",
       "contextUsed": "{{used}} token",
-      "contextLeft": "{{left}} token kaldı",
-      "contextHelp": "Bağlam, modelin her istekte okuduğu şeydir: yönergeler, bu sohbetin şu ana kadarki kısmı ve araç sonuçları.",
       "nearFull": "Bu sohbet sınıra yakın. Sunucu, modelin devam edebilmesi için eski kısmı sıkıştırır. Döküm her mesajı saklar.",
       "limitUnknown": "Sunucu bağlam penceresinin ne kadar büyük olduğunu bildirmedi.",
       "lastRequest": "Son istek",
@@ -753,7 +769,15 @@
       "speed": "Hız",
       "speedLive": "Hız, akış sırasında tahmini",
       "average": "Son {{count}} isteğin ortalaması",
-      "note": "Bu rakamlar bu sayfanın gördüğü isteklerden gelir. Sunucu bunları saklamaz, bu yüzden yenileme onları temizler."
+      "note": "Bu rakamlar bu sayfanın gördüğü isteklerden gelir. Sunucu bunları saklamaz, bu yüzden yenileme onları temizler.",
+      "pct": "%{{pct}}",
+      "pctOf": "bağlam kullanımda",
+      "usedNoLimit": "bağlamdaki token",
+      "contextOfTokens": "{{used}} / {{limit}} token",
+      "leftShort": "{{left}} kaldı",
+      "contextWhat": "Modelin her istekte okuduğu: talimatlar, bu sohbet ve araç sonuçları.",
+      "privacy": "Gizlilik: {{label}}",
+      "resets": "Hız yeniden yüklemede sıfırlanır"
     },
     "paused": {
       "after": "{{count}} adımdan sonra",
@@ -786,7 +810,12 @@
       "created": "Oluşturuldu",
       "changed": "Değiştirildi",
       "label": "{{verb}}: {{name}}, önizlemeyi aç",
-      "row": "Bu yanıttaki dosyalar"
+      "row": "Bu yanıttaki dosyalar",
+      "more": "+{{count}} daha",
+      "fewer": "Daha az göster",
+      "filter": "Dosyaları filtrele",
+      "none": "Eşleşen dosya yok.",
+      "showMore": "Daha fazla dosya göster"
     }
   },
   "goal": {
@@ -915,6 +944,7 @@
       "connector": "bir bağlayıcı",
       "job": "bir iş",
       "page": "bir sayfa",
+      "addon": "bir eklenti",
       "other": "başka bir şey"
     }
   },
@@ -959,6 +989,7 @@
       "hold_cancelled": "Sohbette iptal edildi",
       "hold_expired": "Zamanında onaylanmadı",
       "hold_failed": "Yapılamadı",
+      "handover": "Devredilen iş bitti",
       "other": "Not",
       "why": "Neden"
     }
@@ -981,16 +1012,10 @@
     "noneOff": "Varsayılan araçlar",
     "toolsOff_one": "{{count}} anahtar kapalı",
     "toolsOff_other": "{{count}} anahtar kapalı",
-    "effort": "Efor: {{level}}",
     "saveAs": "Geçerli ön ayarı şu adla kaydet…",
     "manage": "Ön ayarları yönet",
     "agentReason": "Kayıtlı bir ajan bu sohbetin modeline ve araçlarına karar verir.",
     "modelMissing": "Bu ön ayarın “{{model}}” modeli kurulu değil. Geçerli model kalır.",
-    "line": {
-      "noTools": "Araç yok",
-      "toolCount_one": "{{count}} araç",
-      "toolCount_other": "{{count}} araç"
-    },
     "update": "“{{name}}” ön ayarını güncelle",
     "saveNew": "Yeni olarak kaydet…",
     "reset": "Sıfırla",
@@ -1014,7 +1039,9 @@
     "remove": "Sil",
     "removeConfirm": "“{{name}}” silinsin mi?",
     "removeYes": "Sil",
-    "noModel": "Model yok"
+    "noModel": "Model yok",
+    "more": "Diğer kurulumlar",
+    "modelMissingShort": "Model yüklü değil"
   },
   "live": {
     "button": "Canlı",
@@ -1063,7 +1090,7 @@
     },
     "setup": {
       "title": "Canlı'yı kur",
-      "description": "Canlı, konuşmanı metne çevirmek için bir modele ve konuşmak için bir modele ihtiyaç duyar. İkisi de bu LocalAI örneğinde çalışır.",
+      "description": "Canlı, konuşmanı metne çevirmek için bir modele ve konuşmak için bir modele ihtiyaç duyar. İkisi de bu {{appName}} örneğinde çalışır.",
       "part": {
         "stt": "Konuşmadan metne",
         "tts": "Ses"
@@ -1111,5 +1138,104 @@
     "toolsGroup": "Plugin'ler",
     "toolsDescribe": "Bu sohbetteki bağlayıcıları: {{names}}.",
     "connectorFrom": "{{name}} eklentisinden."
+  },
+  "privacy": {
+    "name": "Gizlilik: {{label}}",
+    "updated": "Model veya araçlar değişince güncellenir.",
+    "howItWorks": "Nasıl çalışır",
+    "via": "{{model}} ({{via}})",
+    "viaKind": {
+      "alias": "takma ad hedefi",
+      "vision_alias": "görüntü modeli",
+      "failover": "yedek hedef",
+      "router": "yönlendirici seçimi",
+      "router_fallback": "yönlendirici yedeği",
+      "router_classifier": "yönlendirici sınıflandırıcısı",
+      "pipeline": "işlem hattı aşaması"
+    },
+    "level": {
+      "local": {
+        "label": "Yalnızca yerel",
+        "summary": "Bu sohbetteki her şey bu {{appName}} sunucusunda kalır."
+      },
+      "tools": {
+        "label": "Araçlar dışarı ulaşır",
+        "summary": "Model burada çalışır, ancak bazı araçlar başka hizmetlere veri gönderir."
+      },
+      "remote": {
+        "label": "Bu sunucudan çıkar",
+        "summary": "Mesajlar bu sunucunun dışındaki bir hizmete gider. Paylaşılmış sayın."
+      },
+      "unknown": {
+        "label": "Bilinmiyor",
+        "summary": "Sunucu bu sohbetin verilerinin nereye gittiğini söylemedi. Mesajları paylaşılmış sayın."
+      }
+    },
+    "action": {
+      "changeModel": "Modeli değiştir",
+      "turnOff": "Kapat",
+      "manage": "Yönet",
+      "settings": "Ayarlar"
+    },
+    "reason": {
+      "noModel": "Model seçilmedi",
+      "autoBackend": "arka uç yüklenirken seçilir",
+      "modelLocal": "Model bu sunucuda çalışır",
+      "chainLocal": "Zincirinde {{count}} model var, hepsi bu sunucuda",
+      "modelProxy": "Model bir vekil sunucudan geçer",
+      "modelProxyVia": "İsteği devredebileceği bir model vekil sunucudan geçer",
+      "proxyTo": "{{model}} · {{backend}} → {{host}}",
+      "modelExternal": "Model harici bir arka uçta çalışır",
+      "externalDetail": "{{model}} · {{backend}} bir ağ adresinde",
+      "modelUnknown": "Modelin nerede çalıştığı bilinmiyor",
+      "unknownDetail": "{{model}} için bu sunucuda yapılandırma yok",
+      "modelTooDeep": "Model zinciri denetlenemeyecek kadar uzun",
+      "tooDeepDetail": "Denetim {{model}} modelinde durur",
+      "modelTools": "Modelin kendi araçları var",
+      "modelToolsDetail": "{{model}} yapılandırmasında başka hizmetlere ulaşabilen araçlar var",
+      "web": "Web araması",
+      "webDetail": "Sorgular arama sağlayıcısına gider, sayfalar kendi sitelerinden alınır.",
+      "webAddon": "{{addon}} eklentisi sağlar",
+      "shellHost": "Komutlar bu makinede çalışır",
+      "shellHostDetail": "Bu sunucunun ağını kullanırlar.",
+      "shellNetwork": "Komutlar ağa ulaşabilir",
+      "shellNetworkRegistries": "Yalnızca paket kayıtları",
+      "shellNetworkAll": "Herhangi bir genel sunucu",
+      "shellRules": "Komutlar izin verilen sunuculara ulaşabilir",
+      "shellRulesDetail_one": "Bu sohbet için {{count}} sunucuya izin var",
+      "shellRulesDetail_other": "Bu sohbet için {{count}} sunucuya izin var",
+      "shellUnenforced": "Komutlar ağa ulaşabilir",
+      "shellUnenforcedDetail": "Onları çalıştıran eklenti ağı engellediğini doğrulamıyor.",
+      "shellOffline": "Komutların ağı yok",
+      "shellOfflineDetail": "Onları çalıştıran eklenti ağı engeller.",
+      "addon": "{{addon}} eklentisi",
+      "addonConnections_one": "{{count}} bağlantı kullanır",
+      "addonConnections_other": "{{count}} bağlantı kullanır",
+      "addonDetail": "Araçları başka hizmetlere bağlanabilir.",
+      "mcpServer": "MCP sunucusu {{name}}",
+      "mcpConnector": "Bağlayıcı {{name}}",
+      "mcpDetail": "Araçları başka hizmetlere veri gönderebilir.",
+      "helperMedia": "Görüntü ve ses araçları yerel olmayan bir model kullanır",
+      "helperCollections": "Koleksiyon araması yerel olmayan bir model kullanır",
+      "clientTools": "{{appName}} istemci araçları",
+      "clientToolsDetail_one": "Vekil sunucudan geçen {{count}} modeli çağırabilirler",
+      "clientToolsDetail_other": "Vekil sunucudan geçen {{count}} modeli çağırabilirler",
+      "savedAgents": "Kayıtlı ajanlar",
+      "savedAgentsDetail": "Kendi model ve araçlarıyla çalışırlar.",
+      "adminTools": "{{appName}} yönetim araçları",
+      "adminToolsDetail": "Model ve arka uç indirebilirler.",
+      "unknownGroup": "Araçlar: {{group}}",
+      "unknownGroupDetail": "Bu araçların nereye bağlandığı bilinmiyor.",
+      "noTools": "Hiçbir araç dışarı veri göndermiyor",
+      "noToolsDetail": "Web araması, eklentiler ve MCP sunucuları kapalı.",
+      "other": "Başka bir neden"
+    }
+  },
+  "addonMessage": {
+    "from": "{{name}} eklentisinden",
+    "answered": "Seçiminiz: {{label}}",
+    "closed": "Bu eylemler sona erdi.",
+    "gone": "Bu eylem artık kullanılamıyor.",
+    "failed": "Seçim kaydedilemedi."
   }
 }

@@ -24,14 +24,14 @@ GOCMD=go
 # Pins. COLIBRI_VERSION is the upstream release tag. Each archive has its own
 # SHA-256, from the release's SHA256SUMS.txt. Change them together.
 # ---------------------------------------------------------------------------
-COLIBRI_VERSION?=v2.2.0
-COLIBRI_SHA256_linux_x86_64?=b1e2bc8a650b2b216e17357614cfcb4355a83fb9d3077d61f8e1d63beea14d72
-COLIBRI_SHA256_linux_aarch64?=1e340e5bda50863303e7d2b3e2cd530f48926967c1bb390049c2df4dd43af602
-COLIBRI_SHA256_macos_arm64?=6fce6e344131e527f904d012e2701044345e615be5a2ca3611f6b2f905d864d9
+COLIBRI_VERSION?=v2.4.0
+COLIBRI_SHA256_linux_x86_64?=0391c357e8100bdc45c31dfa90aca9968a8012fd359171c6fd174b49ce105a76
+COLIBRI_SHA256_linux_aarch64?=42c12f1617d7b97e688c2f04a562769508c0fdaf6c65eca34103ecc6df84c3c8
+COLIBRI_SHA256_macos_arm64?=987a337afdf6de744b5d47ca641457ae0431c8347b12bd51aed3fc9a9f0369ef
 COLIBRI_REPO?=https://github.com/JustVugg/colibri
 # The commit of the COLIBRI_VERSION tag. The CUDA build compiles this source
 # and fails when the tag points elsewhere.
-COLIBRI_COMMIT?=e479104ae01bdc40ce81e675299b1d230891b321
+COLIBRI_COMMIT?=3f367b9bd0b426db1856948c0df94219e1b1a0b7
 
 # Portable CPython for `coli serve` (python-build-standalone). The gateway
 # uses the standard library only, so no packages are installed. The backend

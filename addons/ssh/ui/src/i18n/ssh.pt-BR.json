@@ -126,6 +126,19 @@
     "asFirst": "A primeira conexão que lista este host",
     "asUnknown": "Uma conexão SSH para este host",
     "what": "O que acontece",
-    "effect": "O comando exato acima roda uma vez, sem terminal e sem entrada. A saída volta para o chat."
+    "effect": "O comando exato acima roda uma vez, sem terminal e sem entrada. A saída volta para o chat.",
+    "titleUpload": "Enviar um arquivo para {{host}}",
+    "titleDownload": "Ler um arquivo de {{host}}",
+    "source": "Arquivo de origem",
+    "remotePath": "Caminho remoto",
+    "size": "Tamanho",
+    "bytes": "{{count}} bytes",
+    "sha256": "SHA-256",
+    "fileMode": "Modo",
+    "overwrite": "Substituir um arquivo existente",
+    "yes": "Sim",
+    "no": "Não",
+    "effectUpload": "O arquivo acima é gravado uma vez no caminho remoto como este usuário, com um nome temporário que depois é movido para o lugar. Uma transferência com falha não deixa arquivo parcial.",
+    "effectDownload": "O arquivo no caminho remoto é lido uma vez como este usuário e publicado como arquivo do chat. Ele pode conter segredos."
   }
 }

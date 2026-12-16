@@ -230,7 +230,7 @@ test.describe('Connections that log in with OAuth', () => {
   test('not approved: an administrator gets a link to the approval form', async ({ page }) => {
     await openConnectors(page, { items: [binding({ state: 'needs_approval', has_client: false })] })
     await expect(page.getByTestId('oauth-approval')).toContainText('Nobody can connect until you approve the login of this add-on.')
-    await expect(page.getByTestId('oauth-approval-link')).toHaveAttribute('href', '/app/addons?detail=providera&view=settings')
+    await expect(page.getByTestId('oauth-approval-link')).toHaveAttribute('href', '/app/addons/providera?tab=settings')
     await shoot(page, 'user-not-approved-admin')
   })
 

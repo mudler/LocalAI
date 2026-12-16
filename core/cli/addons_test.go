@@ -34,7 +34,7 @@ var _ = Describe("Add-on zip commands", func() {
 		var command struct {
 			Addons AddonsCMD `cmd:"" name:"addons"`
 		}
-		p, err := kong.New(&command)
+		p, err := kong.New(&command, kong.Vars{"basepath": GinkgoT().TempDir()})
 		if err != nil {
 			return nil, err
 		}

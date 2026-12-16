@@ -26,6 +26,12 @@ side (`pkg/oci/cosignverify` plus the gallery YAML).
   type. The verifier therefore falls back to asking each referrer manifest
   what it is, rather than trusting the index entry: without that, correctly
   signed images on such a registry read as unsigned.
+- **Several signatures:** An image can carry more than one bundle, for
+  example one from before the signing repository was renamed. It passes when
+  one bundle satisfies the complete policy by itself; properties of two
+  bundles are never combined. One verification reads at most 64 referrers,
+  those that say they are bundles first. A referrer that cannot be read
+  makes the result an outage and not a refusal, unless another bundle passed.
 - **Revocation:** Keyless cosign certs are ephemeral (10-minute Fulcio
   validity), so revocation is policy-side, not CA-side. The gallery's
   `verification.not_before` (RFC3339) is the kill-switch — advance it to

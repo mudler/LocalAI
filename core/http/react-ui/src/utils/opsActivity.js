@@ -101,11 +101,31 @@ export function reasonOf(op, t) {
   return op?.error || ''
 }
 
+// The server can omit the phase or report an add-on stage newer than the UI.
+export function phaseOf(op, t) {
+  if (op?.isQueued) return ''
+  if (op?.isAddon) {
+    const stage = op.stage || op.phase
+    return stage ? t(`activity.addonStage.${stage}`, { ...OP, defaultValue: '' }) : ''
+  }
+  const key = PHASE_KEYS[op?.phase]
+  return key ? t(key, OP) : ''
+}
+
 // The one line under the title:
 //   "Node 3 of 5 · Downloading · 1.2 / 1.9 GB · 48 MB/s"
 // A queued operation says it waits. The pieces a job does not report are left
 // out: a legacy install has no phase and no bytes, a single-node install no
 // node count.
+// The file a download is on, for a model with several files: "File 2 of 3:
+// name.gguf", or "File: name.gguf" when the operation does not know how many
+// files it has. Empty when the server names no file.
+export function fileOf(op, t) {
+  if (!op?.fileName || op.isQueued) return ''
+  if (op.fileIndex > 0 && op.fileCount > 1) return t('activity.fileOf', { ...OP, index: op.fileIndex, count: op.fileCount, name: op.fileName })
+  return t('activity.file', { ...OP, name: op.fileName })
+}
+
 export function detailOf(op, t) {
   if (op?.isQueued) return t('inbox.ops.waiting')
   const parts = []
@@ -119,14 +139,14 @@ export function detailOf(op, t) {
   if (op?.isAddon && op.fromVersion && op.toVersion) {
     parts.push(t('activity.upgradeVersions', { ...OP, from: op.fromVersion, to: op.toVersion }))
   }
-  const stage = op?.stage || op?.phase
-  let phaseText = ''
-  if (op?.isAddon) phaseText = stage ? t(`activity.addonStage.${stage}`, OP) : ''
-  else if (PHASE_KEYS[op?.phase]) phaseText = t(PHASE_KEYS[op.phase], OP)
+  const phaseText = phaseOf(op, t)
   // Only the managed-artifact path reports phases, so the server's own message
   // is all a legacy install has to say.
+  const file = fileOf(op, t)
   if (phaseText) parts.push(phaseText)
-  else if (op?.message && !op?.isAddon) parts.push(op.message)
+  // The file line says what the raw message says, without the server path.
+  if (file) parts.push(file)
+  else if (!phaseText && op?.message && !op?.isAddon) parts.push(op.message)
   if (Number.isFinite(op?.currentBytes) && Number.isFinite(op?.totalBytes) && op.totalBytes > 0) {
     parts.push(`${formatBytes(op.currentBytes)} / ${formatBytes(op.totalBytes)}`)
   }

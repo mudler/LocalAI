@@ -206,6 +206,9 @@ var _ = Describe("Engine.Validate", func() {
 			"special without parser": func(e *es.Engine) {
 				e.Command.Special = []es.SpecialFlag{{CLI: []string{"--x"}}}
 			},
+			"named values on an int": func(e *es.Engine) {
+				e.Flags[0].Named = []es.Named{{Value: "auto", Word: "auto"}}
+			},
 			"placement incomplete":         func(e *es.Engine) { e.Placement = &es.TensorPlacement{Option: "-x", Group: "limits"} },
 			"LocalAI only with a spelling": func(e *es.Engine) { e.Flags[2].LocalAIOnly = true },
 			"LocalAI only config key": func(e *es.Engine) {
@@ -221,6 +224,11 @@ var _ = Describe("Engine.Validate", func() {
 			"drafting bad set": func(e *es.Engine) {
 				e.Drafting = toyDrafting()
 				e.Drafting.Modes[1].Set = map[string]any{"max_model_len": "x"}
+			},
+			"drafting unset no off kind": func(e *es.Engine) {
+				e.Drafting = toyDrafting()
+				e.Drafting.OffType = ""
+				e.Drafting.Modes[1] = es.DraftMode{ID: "auto", Label: "Automatic", Doc: "d", Unset: true}
 			},
 			"drafting auto no need": func(e *es.Engine) { e.Drafting = toyDrafting(); e.Drafting.Modes[1].Auto = true },
 			"drafting duplicate id": func(e *es.Engine) { e.Drafting = toyDrafting(); e.Drafting.Modes[1].ID = "off" },

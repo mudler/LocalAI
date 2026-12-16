@@ -1,7 +1,7 @@
 
 # Pinned to the HEAD of the `prism` branch on https://github.com/PrismML-Eng/llama.cpp.
 # Auto-bumped nightly by .github/workflows/bump_deps.yaml.
-BONSAI_VERSION?=9d9efeadbdd1d77458d98717a96fbfa3a016e159
+BONSAI_VERSION?=ba8becbe83fc7026ead9775f9f9696b576f64417
 LLAMA_REPO?=https://github.com/PrismML-Eng/llama.cpp
 
 CMAKE_ARGS?=
@@ -27,7 +27,7 @@ RESET := \033[0m
 # fork.
 #
 # The Q1_0/Q2_0 additions are model *weight* types decoded inside libllama, transparent
-# to the reused gRPC server, so (unlike turboquant's KV-cache types) no grpc-server.cpp
+# to the reused gRPC server, so no grpc-server.cpp
 # allow-list patch is needed. The fork branched from upstream before a few API changes
 # the shared grpc-server.cpp depends on; those are carried as patch files under
 # backend/cpp/bonsai/patches/ and applied to the cloned fork by apply-patches.sh.

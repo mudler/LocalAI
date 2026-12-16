@@ -3,6 +3,7 @@ package studio_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"sync"
 
@@ -26,9 +27,27 @@ type profileAddons struct {
 	opts     []contract.ExecutionCall
 	status   string
 	prepared [][4]string
+	probes   int  // status reads without a chat
+	bounded  bool // the last of them had a deadline
+}
+
+// CallProvider is the call without a chat.
+func (p *profileAddons) CallProvider(ctx context.Context, _, name string, _ json.RawMessage) (string, error) {
+	if !strings.HasSuffix(name, "__status") {
+		return "", errors.New("not a status read")
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.probes++
+	_, p.bounded = ctx.Deadline()
+	return p.status, nil
 }
 
 func (p *profileAddons) Call(ctx context.Context, user, conv, name string, args json.RawMessage) (string, error) {
+	// As the real broker: a chat call names its chat.
+	if conv == "" {
+		return "", errors.New("addon tool arguments are invalid")
+	}
 	if strings.HasSuffix(name, "__status") {
 		p.mu.Lock()
 		defer p.mu.Unlock()
@@ -90,6 +109,11 @@ type profileRig struct {
 }
 
 func newProfileRig(script func(workspace.Actor, string) []studiotest.ToolStep) *profileRig {
+	return newProfileRigWith(script, nil)
+}
+
+// newProfileRigWith is newProfileRig with a last word on the dependencies.
+func newProfileRigWith(script func(workspace.Actor, string) []studiotest.ToolStep, more func(*profileRig, *studio.Deps)) *profileRig {
 	r := &profileRig{fa: newProfileAddons(alice, "bob", "root"), pol: &sandboxpolicy.Policy{}, admn: map[string]bool{"root": true}}
 	f := newFiles()
 	r.f = f
@@ -113,6 +137,9 @@ func newProfileRig(script func(workspace.Actor, string) []studiotest.ToolStep) *
 			r.mu.Lock()
 			defer r.mu.Unlock()
 			return *r.pol, nil
+		}
+		if more != nil {
+			more(r, d)
 		}
 	})
 	return r
@@ -302,7 +329,7 @@ var _ = Describe("sandbox profiles", func() {
 		Expect(addon).To(Equal("sandbox"))
 		Expect(def).To(Equal("media"))
 		Expect(list).To(HaveLen(3))
-		addon, list, err = r.svc.AdminSandboxProfiles(context.Background(), "root")
+		addon, list, _, err = r.svc.AdminSandboxProfiles(context.Background(), "root")
 		Expect(err).NotTo(HaveOccurred())
 		Expect(addon).To(Equal("sandbox"))
 		Expect(list[1].MemoryMiB).To(Equal(4096))

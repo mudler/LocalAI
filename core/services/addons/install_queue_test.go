@@ -88,6 +88,24 @@ var _ = Describe("the install queue of the add-on manager", func() {
 		Expect(out.Required).To(Equal([]string{"workspace.materialize"}))
 	})
 
+	It("does not run a queued publisher approval when the digest now stages without that publisher", func() {
+		r := newUpdateRig(false)
+		rel := publish(r, nil, nil, nil, "same bytes")
+		ap := &HostApproval{Digest: rel.Digest, PublisherDecision: "decision-at-preview"}
+		_, err := r.m.AcceptInstall(ctx, actor, queued("q1", ap))
+		Expect(err).NotTo(HaveOccurred())
+		changed := *ap
+		changed.PublisherDecision = "decision-at-replay"
+		_, err = r.m.AcceptInstall(ctx, actor, queued("q1", &changed))
+		Expect(err).To(MatchError(ErrConflict))
+		st, err := r.m.RunAccepted(ctx, actor, "q1")
+		Expect(err).To(HaveOccurred())
+		Expect(st.Phase).To(Equal("failed"))
+		Expect(st.FailureCode).To(Equal("approval_stale"))
+		installed, err := r.m.Status(ctx, "sample")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(installed.Installed).To(BeFalse())
+	})
 	It("records an approved install, runs it later through the lifecycle path and leaves the add-on off", func() {
 		r := newUpdateRig(false)
 		g := newGrantSim(r.m)

@@ -1,0 +1,36 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+Gemma 4: with thinking off, close the thought channel after a tool result.
+
+The Gemma 4 template writes an empty, closed thought channel
+(<|channel>thought\n<channel|>) when thinking is off, but only when it opens a
+new model turn. After a tool response it adds no generation prompt, so nothing
+closes the channel: the model opens it and its answer is parsed as reasoning.
+Close the channel there too, as the template does for a new turn. Thinking on
+is unchanged. LocalAI issue #13613. Drop this patch when the pin handles it.
+
+diff --git a/common/parsers/gemma4.cpp b/common/parsers/gemma4.cpp
+index ff4dfad67..bd88c39c9 100644
+--- a/common/parsers/gemma4.cpp
++++ b/common/parsers/gemma4.cpp
+@@ -297,6 +297,20 @@ common_chat_params common_chat_params_init_gemma4(const common_chat_template &
+         data.prompt.append(data.generation_prompt);
+     }
+ 
++    // LocalAI: with thinking off, the template closes an empty thought channel
++    // (<|channel>thought\n<channel|>) only when it opens a new model turn itself.
++    // After a tool response it adds no generation prompt, so nothing closes the
++    // channel and the model opens it: the answer then arrives as reasoning.
++    // Close it here as the template does.
++    if (inputs.add_generation_prompt && !inputs.enable_thinking) {
++        const std::string prompt = data.prompt.str();
++        if (string_ends_with(prompt, "<|turn>model\n") || string_ends_with(prompt, "<tool_response|>")) {
++            const std::string empty_thought = "<|channel>thought\n<channel|>";
++            data.generation_prompt += empty_thought;
++            data.prompt.append(empty_thought);
++        }
++    }
++
+     data.message_delimiters = {
+         { COMMON_CHAT_ROLE_USER,      "<|turn>user"  },
+         { COMMON_CHAT_ROLE_ASSISTANT, "<|turn>model" },

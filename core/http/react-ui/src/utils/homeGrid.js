@@ -12,7 +12,7 @@ const FROM_PAGE = { small: 's', medium: 'm', large: 'l' }
 const TO_PAGE = { s: 'small', m: 'medium', l: 'large' }
 // What a widget without a size takes. A number is one unit; a list or the
 // chats are two columns wide, so they show a few lines.
-const DEFAULT_SIZE = { metric: 's', list: 'm', chats: 'm', page: 'm' }
+const DEFAULT_SIZE = { metric: 's', list: 'm', chats: 'm', page: 'm', addon: 'm' }
 
 // The window widths, measured on the grid itself, at which it has 4 and 2
 // columns; narrower is one column.
@@ -44,14 +44,17 @@ export const CHATS_ROWS = 5
 // from what it shows, not from the DOM, so the packing is known before the
 // widget draws:
 //
-//   kind    'list', 'chats' or 'metric'
+//   kind    'list', 'chats', 'metric' or 'addon'
 //   rows    the items of a list or the chats (0 shows the line of an empty widget)
 //   spark   a metric with a sparkline
 //   footer  the widget shows its footer (a trigger, a stale or broken file)
+//   px      the height of the content of an add-on widget, which only the
+//           drawn component knows
 //
 // The grid takes the smaller of this and the units of the widget's size.
-export function contentUnits(kind, { rows = 0, spark = false, footer = false } = {}) {
+export function contentUnits(kind, { rows = 0, spark = false, footer = false, px = 0 } = {}) {
   const foot = footer ? PX.footer : 0
+  if (kind === 'addon') return unitsForPx(PX.head + px)
   if (kind === 'metric') return unitsForPx(PX.head + (spark ? PX.spark : PX.value) + foot)
   const max = kind === 'list' ? LIST_ROWS : kind === 'chats' ? CHATS_ROWS : 0
   if (!max) return 1
@@ -60,8 +63,11 @@ export function contentUnits(kind, { rows = 0, spark = false, footer = false } =
 }
 
 // widgetSize is the size of a widget: its own `size`, else (page tiles) the
-// size of the page's widget block, else the default of its type.
-export function widgetSize(w, page) {
+// size of the page's widget block, else the default of its type. An add-on
+// widget (`decl`, its declaration) takes only a size it offers, else its
+// default.
+export function widgetSize(w, page, decl) {
+  if (w?.type === 'addon' && decl) return decl.sizes.includes(w.size) ? w.size : decl.defaultSize
   if (isSize(w?.size)) return w.size
   if (w?.type === 'page') return FROM_PAGE[page?.widget?.size] || 'm'
   return DEFAULT_SIZE[w?.type] || 's'
@@ -94,11 +100,11 @@ const free = (g, r, c, w, h) => {
 
 // unitsKey names a widget of home.json for the units its content reported:
 // Home and the layout editor's preview read the same ones.
-export const unitsKey = (w) => `${w?.id || ''}|${w?.type || ''}|${w?.source || ''}`
+export const unitsKey = (w) => `${w?.id || ''}|${w?.type || ''}|${w?.type === 'addon' ? `${w.addon}:${w.widget}` : w?.source || ''}`
 
 // widgetUnits is the content height of a widget in row units: the chats from
-// the number of chats, a list or a metric from what it reported (reported, by
-// unitsKey), and undefined (the units of its size) for a page tile or a widget
+// the number of chats, a list, a metric or an add-on widget from what it
+// reported (reported, by unitsKey), and undefined (the units of its size) for a page tile or a widget
 // that has not drawn yet.
 export function widgetUnits(w, reported, chats) {
   if (w?.type === 'chats') return contentUnits('chats', { rows: chats })

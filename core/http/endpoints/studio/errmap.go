@@ -15,6 +15,7 @@ const msgNotJSON = "the body is not valid JSON"
 const (
 	typeInvalid      = "invalid_request_error"
 	typeNotFound     = "not_found"
+	typeUserNotFound = "user_not_found" // ?user_id= names nobody; the UI ends View as on it
 	typeConflict     = "conflict"
 	typeServerError  = "server_error"
 	typeUpstream     = "upstream_error"

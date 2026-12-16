@@ -1,0 +1,137 @@
+diff --git a/tests/test-backend-ops.cpp b/tests/test-backend-ops.cpp
+index 2e2e17d15..6d1df1aae 100644
+--- a/tests/test-backend-ops.cpp
++++ b/tests/test-backend-ops.cpp
+@@ -5468,6 +5468,107 @@ struct test_dsv4_hc_pre : public test_dsv4_hc {
+     }
+ };
+ 
++// LocalAI 0097: the norm of a qwen4exp hyper-connection mix, RMS_NORM -> MUL -> MUL_MAT (inject and down rows) -> SILU -> MUL_MAT -> DSV4_HC_PRE.
++// The CUDA backend skips the RMS_NORM and MUL for a batch of 32 tokens or more; the output must not change.
++struct test_hc_norm_mix : public test_case {
++    const int64_t   n_embd;
++    const int64_t   n_hc;
++    const int64_t   n_lr;
++    const int64_t   n_tokens;
++    const ggml_type type_w;
++    const bool      exact; // two copies of the mix, one with an extra reader of the norm so it cannot be fused
++
++    std::string op_desc(ggml_tensor * t) override {
++        GGML_UNUSED(t);
++        return exact ? "HC_NORM_MIX_EXACT" : "HC_NORM_MIX";
++    }
++
++    std::string vars() override {
++        return VARS_TO_STR5(type_w, n_embd, n_hc, n_lr, n_tokens);
++    }
++
++    // two quantised matmuls on the way, each quantises its F32 input: the CPU and the GPU round that input differently
++    double max_nmse_err(ggml_backend_t backend) override {
++        GGML_UNUSED(backend);
++        return 1e-3;
++    }
++
++    bool run_whole_graph() override { return true; } // the fusion only runs on a whole graph
++
++    // exact: the output holds both copies, the fused one first. The test fails when one value differs in its bits.
++    double err(const float * a, const float * b, size_t n) override {
++        if (!exact) {
++            return test_case::err(a, b, n);
++        }
++        const size_t half = n / 2;
++        size_t bad = 0;
++        for (size_t i = 0; i < half; i++) {
++            bad += memcmp(&a[i], &a[half + i], sizeof(float)) != 0 && a[i] != a[half + i];
++        }
++        return (double) bad / (double) half;
++    }
++
++    test_hc_norm_mix(int64_t n_embd = 2048, int64_t n_hc = 4, int64_t n_lr = 256, int64_t n_tokens = 64,
++            ggml_type type_w = GGML_TYPE_Q8_0, bool exact = false)
++        : n_embd(n_embd), n_hc(n_hc), n_lr(n_lr), n_tokens(n_tokens), type_w(type_w), exact(exact) {}
++
++    // one mix: returns mixed and inject; with spy the norm output has a second reader (its sum, scaled to 0)
++    void mix(ggml_context * ctx, ggml_tensor * x, ggml_tensor * w_norm, ggml_tensor * w_down_inject, ggml_tensor * w_up,
++            bool spy, ggml_tensor *& mixed, ggml_tensor *& inject) {
++        const int64_t hc_dim = n_embd * n_hc;
++
++        ggml_tensor * xn3 = ggml_mul(ctx, ggml_rms_norm(ctx, x, 1e-6f), w_norm);
++        ggml_tensor * xn  = ggml_reshape_2d(ctx, xn3, hc_dim, n_tokens);
++
++        ggml_tensor * lo_inject = ggml_mul_mat(ctx, w_down_inject, xn);
++        lo_inject = ggml_scale(ctx, lo_inject, 1.0f / (float) n_hc);
++        ggml_tensor * lo = ggml_view_2d(ctx, lo_inject, n_lr, n_tokens, lo_inject->nb[1], 0);
++        inject = ggml_view_2d(ctx, lo_inject, n_hc, n_tokens, lo_inject->nb[1], ggml_row_size(lo_inject->type, n_lr));
++
++        ggml_tensor * gate = ggml_mul_mat(ctx, w_up, ggml_silu(ctx, lo));
++
++        mixed = ggml_dsv4_hc_pre_gated(ctx,
++                ggml_reshape_3d(ctx, xn,   n_embd, n_hc, n_tokens),
++                ggml_reshape_3d(ctx, gate, n_embd, n_hc, n_tokens), 1.0f / (float) n_hc);
++
++        if (spy) {
++            ggml_tensor * zero = ggml_scale(ctx, ggml_sum(ctx, xn3), 0.0f);
++            mixed = ggml_add(ctx, mixed, zero);
++        }
++    }
++
++    ggml_tensor * build_graph(ggml_context * ctx) override {
++        const int64_t hc_dim = n_embd * n_hc;
++
++        ggml_tensor * x = ggml_new_tensor_3d(ctx, GGML_TYPE_F32, n_embd, n_hc, n_tokens);
++        ggml_set_name(x, "x");
++        ggml_tensor * w_norm = ggml_new_tensor_2d(ctx, GGML_TYPE_F32, n_embd, n_hc);
++        ggml_set_name(w_norm, "w_norm");
++        ggml_tensor * w_down_inject = ggml_new_tensor_2d(ctx, type_w, hc_dim, n_lr + n_hc);
++        ggml_set_name(w_down_inject, "w_down_inject");
++        ggml_tensor * w_up = ggml_new_tensor_2d(ctx, type_w, n_lr, hc_dim);
++        ggml_set_name(w_up, "w_up");
++
++        ggml_tensor * mixed, * inject;
++        mix(ctx, x, w_norm, w_down_inject, w_up, false, mixed, inject);
++
++        ggml_tensor * out;
++        if (!exact) {
++            out = ggml_concat(ctx, mixed, inject, 0);
++        } else {
++            ggml_tensor * mixed2, * inject2;
++            mix(ctx, x, w_norm, w_down_inject, w_up, true, mixed2, inject2);
++            auto flat = [&](ggml_tensor * t) {
++                return ggml_reshape_1d(ctx, ggml_cont(ctx, t), ggml_nelements(t));
++            };
++            out = ggml_concat(ctx, ggml_concat(ctx, flat(mixed), flat(inject), 0),
++                                   ggml_concat(ctx, flat(mixed2), flat(inject2), 0), 0);
++        }
++        ggml_set_name(out, "out");
++        return out;
++    }
++};
++
+ struct test_dsv4_hc_post : public test_dsv4_hc {
+     const int64_t n_embd;
+     const int64_t n_tokens;
+@@ -13061,6 +13162,14 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_eval() {
+         test_cases.emplace_back(new test_dsv4_hc_comb(n_tokens, 20));
+     }
+ 
++    for (int64_t n_tokens : { 31, 32, 64, 257, 512 }) {
++        test_cases.emplace_back(new test_hc_norm_mix(2048, 4, 256, n_tokens));
++    }
++    test_cases.emplace_back(new test_hc_norm_mix(2560, 4, 256, 128));
++    test_cases.emplace_back(new test_hc_norm_mix(2048, 4, 256, 128, GGML_TYPE_F16));
++    for (int n_tokens : {32, 257, 2048}) {
++        test_cases.emplace_back(new test_hc_norm_mix(2048, 4, 256, n_tokens, GGML_TYPE_Q8_0, true));
++    }
+     test_cases.emplace_back(new test_dsv4_hc_pre(1, 4, 1));
+     test_cases.emplace_back(new test_dsv4_hc_pre(31, 4, 17));
+     test_cases.emplace_back(new test_dsv4_hc_pre(128, 4, 257));
+@@ -16872,6 +16981,9 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_eval() {
+ static std::vector<std::unique_ptr<test_case>> make_test_cases_perf() {
+     std::vector<std::unique_ptr<test_case>> test_cases;
+ 
++    for (int n_tokens : {512, 2048}) {
++        test_cases.emplace_back(new test_hc_norm_mix(2048, 4, 256, n_tokens));
++    }
+     test_cases.emplace_back(new test_timestep_embedding());
+     test_cases.emplace_back(new test_timestep_embedding(GGML_TYPE_F32, {32769, 1, 1, 1}, 4096, 10000));
+     test_cases.emplace_back(new test_timestep_embedding(GGML_TYPE_F32, {65, 1, 1, 1}, 1, 10000));

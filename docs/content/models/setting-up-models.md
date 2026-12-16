@@ -20,7 +20,7 @@ This section covers everything you need to know about installing and configuring
 
 The Model Gallery is the simplest way to install models. It provides pre-configured models ready to use.
 
-GPU recommendations require a memory estimate within 95% of the detected model memory budget at a 4096-token context. If none of the sampled candidates fit, the recommendation section is hidden. You can still browse the gallery and check individual models at your intended context size. On the Models page the recommendations appear as a "Best for this machine" list in the pane beside the table while no model is selected. Once you have installed a model, the list shows only the best fit and offers the others behind "more that fit". The Home page also omits static GPU suggestions when no fitting recommendation is available.
+GPU recommendations require a memory estimate within 95% of the detected model memory budget at a 4096-token context. If none of the sampled candidates fit, the recommendation section is hidden. You can still browse the gallery and check individual models at your intended context size. On the Models page the recommendations appear as a "Best for this machine" list in **Your host**, which the host chip in the page header opens. Once you have installed a model, the list shows only the best fit and offers the others behind "more that fit". The Home page also omits static GPU suggestions when no fitting recommendation is available.
 
 ### Via WebUI
 
@@ -36,12 +36,12 @@ For more details, refer to the [Gallery Documentation]({{% relref "/models" %}})
 
 The same Models page owns the complete lifecycle. Switch to **Installed** to
 search local configurations, filter them by running, idle, disabled, pinned,
-or distributed state, and open a model's runtime controls. Load and stop are on
+or distributed state with **Filters**, and open a model's runtime controls. Load and stop are on
 each row; edit, pin, disable, backend logs, and remove are in the row menu and in
 the details of the selected model. The current view, search, filter, and
 selection are stored in the URL so links and browser history preserve your place.
-The disk strip in the page header shows the free space on the models disk and
-opens a review of what can be removed to free more (see
+The host chip in the page header shows the free space on the models disk. Its
+**Free up space** button opens a review of what can be removed to free more (see
 [Model gallery]({{% relref "/models" %}})).
 
 ### Via CLI
@@ -51,10 +51,10 @@ opens a review of what can be removed to free more (see
 local-ai models list
 
 # Install a specific model
-local-ai models install llama-3.2-1b-instruct:q4_k_m
+local-ai models install gemma-4-e2b-it-qat-q4_0
 
 # Start LocalAI with a model from the gallery
-local-ai run llama-3.2-1b-instruct:q4_k_m
+local-ai run gemma-4-e2b-it-qat-q4_0
 ```
 
 To run models available in the LocalAI gallery, you can use the model name as the URI. For example, to run LocalAI with the Gemma 4 E2B model, execute:
@@ -181,6 +181,12 @@ ready. These configurations are queued:
 has finished, so a failed download never leaves a config pointing at
 files that do not exist. A configuration that only references files
 already on disk is written immediately, as before.
+
+The import is listed in **Activity** while it runs. The files are downloaded
+one after the other, and for a configuration with several `download_files`
+entries the job says which file it is on, for example `File 2 of 3:
+model.gguf`. `GET /api/operations` gives the same as `fileName`, `fileIndex`
+and `fileCount`.
 
 A queued import runs through the same installer as a gallery
 installation, so it differs from an immediate write in two ways:
@@ -450,7 +456,7 @@ For Kubernetes deployment, see the [Kubernetes installation guide]({{% relref "/
 {{% /tab %}}
 {{% tab title="From Binary" %}}
 
-LocalAI binary releases are available on [GitHub](https://github.com/go-skynet/LocalAI/releases).
+LocalAI binary releases are available on [GitHub](https://github.com/mudler/LocalAI/releases).
 
 ```bash
 # With binary
@@ -537,6 +543,8 @@ See the [Model Configuration]({{% relref "/models/model-configuration" %}}) guid
 ### List Installed Models
 
 Ollama clients can list configured models with `GET /api/tags` and loaded models with `GET /api/ps`. Each entry includes `size` in bytes when LocalAI can resolve a non-empty primary weights file on disk. This is the size of that file, not the total size of a multi-file model or its memory use. Unknown sizes are omitted; `/api/ps` also omits `size_vram` because per-model VRAM use is not available.
+
+Model details and capabilities in these lists come from the exact configured model name, including any tag. Use the listed name with `POST /api/show` to get that model's configuration details. If no exact match exists, only the default `:latest` tag can fall back to an untagged configuration; other unknown tags return HTTP 404.
 
 ```bash
 # Via API
@@ -626,3 +634,13 @@ Check the [Compatibility Table]({{% relref "/models/compatibility-table" %}}) to
 3. **Organize models**: Keep your models directory organized
 4. **Backup configurations**: Save your YAML configurations
 5. **Monitor resources**: Watch RAM and disk usage
+
+## Scanning GGUF files for malware
+
+Downloaded GGUF files are scanned automatically with a built-in, pure-Go static scanner. The scan **only warns** (a `GGUF scan flagged...` log line, and the same finding as a warning on the install in the web UI Activity page); it never removes a file or fails an install. You can also scan files by hand:
+
+```bash
+local-ai models scan ./models/my-model.gguf [--json]
+```
+
+Exit codes: `0` clean, `2` suspicious or malicious, `1` the file could not be scanned. The scanner checks for data appended after the last tensor (executable and archive signatures, syscall stubs), non-zero alignment padding, tensors that point outside the file, known malware strings and poisoned chat templates. It never executes the file or the template. See [gguf-radar](https://github.com/Root0ne/gguf-radar) (MIT code, rules CC BY 4.0, by Root0ne), which the checks are ported from, and [LocalAI#13727](https://github.com/mudler/LocalAI/issues/13727).

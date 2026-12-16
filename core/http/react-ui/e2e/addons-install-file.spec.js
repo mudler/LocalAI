@@ -42,7 +42,7 @@ const PREVIEW = {
   ],
 }
 
-async function open(page, { file = fileView(), installed = [], apps = [], uploadStatus = 200, uploadBody, locked, hold, failFirst = '' } = {}) {
+async function open(page, { file = fileView(), installed = [], apps = [], uploadStatus = 200, uploadBody, locked, hold, failFirst = '', preview = {} } = {}) {
   await page.route('**/api/auth/status', route => route.fulfill({ json: sessionFor(ADMIN, { addons: true }) }))
   const state = await mockAddons(page, { apps, installed })
   const seen = { uploads: [], described: [], removed: [], preview: [], install: [], dispatch: state.log.dispatch }
@@ -68,7 +68,7 @@ async function open(page, { file = fileView(), installed = [], apps = [], upload
     const body = req.postData() ? JSON.parse(req.postData()) : null
     const json = (payload, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(payload) })
     if (path === '/') return json({ revision: 4, locked: false, blanket: { mode: 'off', includeOptional: false, setBy: 'ui', revision: 0 }, floor: { source: 'file', addons: [] }, deny: { file: {}, ui: {} }, addons: [] })
-    if (path === '/preview') { seen.preview.push(body); return json({ ...PREVIEW, installed: file.installed, ...(locked ? { locked: true, lockedReason: locked } : {}) }) }
+    if (path === '/preview') { seen.preview.push(body); return json({ ...PREVIEW, ...preview, installed: file.installed, ...(locked ? { locked: true, lockedReason: locked } : {}) }) }
     if (path === '/install') {
       seen.install.push({ body, confirm: req.headers()['x-localai-confirm'] })
       if (hold) await gate
@@ -341,5 +341,55 @@ test.describe('Install from a file', () => {
     await expect(page.locator('[data-source="local-file"]').first()).toContainText('Local file, unsigned')
     await page.goto('/app/addons?tab=access')
     await expect(page.getByTestId('host-local-file')).toContainText('Local file, unsigned')
+  })
+})
+
+test.describe('an unsigned file that asks for control of the instance', () => {
+  const NOTICE = 'Nothing signs this file, so LocalAI cannot tell who made it. It asks for control of this instance, including its download credentials.'
+  const CONTROL = {
+    acknowledgeUnsignedRequired: true,
+    credentialHosts: ['registry.example.com'],
+    ops: [op('credentials.set', 'Set registry credentials', 'Store a username and password for the registry hosts listed here.', 'network', { required: true })],
+    requested: { required: ['credentials.set'], optional: [] },
+  }
+  const pick = (page, name = 'fixture.zip') => page.getByTestId('install-file-input').setInputFiles({ name, mimeType: 'application/zip', buffer: Buffer.from('PK') })
+
+  test('needs a tick of its own, unchecked at the start and again after another file', async ({ page }) => {
+    const { seen } = await open(page, { preview: CONTROL })
+    await page.goto('/app/addons')
+    await pick(page)
+    const dialog = page.getByTestId('install-dialog')
+    await expect(dialog.getByTestId('install-unsigned')).toContainText(NOTICE)
+    const tick = dialog.getByRole('checkbox', { name: 'I trust this file and want to give it this control.' })
+    await expect(tick).not.toBeChecked()
+    await expect(dialog.getByTestId('install-confirm')).toBeDisabled()
+    await tick.check()
+    await expect(dialog.getByTestId('install-confirm')).toBeEnabled()
+    await shoot(page, 'install-unsigned-control')
+
+    await dialog.getByRole('button', { name: 'Cancel' }).click()
+    await pick(page)
+    await expect(tick).not.toBeChecked()
+    await expect(dialog.getByTestId('install-confirm')).toBeDisabled()
+
+    await tick.check()
+    await dialog.getByTestId('install-confirm').click()
+    await expect.poll(() => seen.install.length).toBe(1)
+    expect(seen.install[0].body.approve.acknowledgeUnsigned).toBe(true)
+    // The Add-ons page keeps saying that nothing signs the add-on.
+    await dialog.getByRole('button', { name: 'Close' }).last().click()
+    await expect(page.locator('[data-source="local-file"]')).toBeVisible()
+  })
+
+  test('asks for no tick, and sends none, for a file that wants no control', async ({ page }) => {
+    const { seen } = await open(page)
+    await page.goto('/app/addons')
+    await pick(page)
+    const dialog = page.getByTestId('install-dialog')
+    await expect(dialog.getByTestId('install-confirm')).toBeEnabled()
+    await expect(dialog.getByTestId('install-unsigned-ack')).toHaveCount(0)
+    await dialog.getByTestId('install-confirm').click()
+    await expect.poll(() => seen.install.length).toBe(1)
+    expect(seen.install[0].body.approve.acknowledgeUnsigned).toBeUndefined()
   })
 })

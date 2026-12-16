@@ -1,6 +1,6 @@
 import ModelLaunch from '../addons/ModelLaunch'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { fromState } from '../utils/editorNav'
 import ActionMenu from '../components/ActionMenu'
@@ -9,6 +9,7 @@ import NodeDistributionChip from '../components/NodeDistributionChip'
 import DetailHeader from '../components/split/DetailHeader'
 import StatGrid from '../components/split/StatGrid'
 import { rowKeyDown, useRestoreRowFocus } from '../components/models/rowKeys'
+import { ActiveFilters, DensityToggle, FiltersControl } from '../components/models/LedgerToolbar'
 import { gbLabel } from '../utils/modelLedger'
 import { diskEntry, sharedWith } from '../utils/modelStorage'
 import { formatBytes } from '../utils/format'
@@ -30,12 +31,16 @@ import {
   CAP_VAD, CAP_SCORE, CAP_DECISIONS,
 } from '../utils/capabilities'
 import Icon from '../components/Icon'
-import { Button, EmptyState, Segmented, Tag } from '../components/ui'
+import { Button, Callout, EmptyState, Segmented, Tag } from '../components/ui'
 import { remoteIndex, remoteSubline } from '../utils/remotes'
 import { useUpdates } from '../contexts/UpdatesContext'
 import { modelIndicator, modelRowsByName } from '../utils/modelUpdates'
 import { useModelUpgradeActions } from '../hooks/useModelUpgradeActions'
 import ModelUpdateCard from '../components/updates/ModelUpdateCard'
+import { useAuth } from '../context/AuthContext'
+import { useModelReclaim } from '../hooks/useModelReclaim'
+import { agoText } from '../utils/storageReclaim'
+import { lastUsedAt, reclaimStatus } from '../utils/installStorage'
 import { ModelActionDialogs } from '../components/updates/ModelUpgradeDialog'
 
 const USE_CASES = [
@@ -113,6 +118,16 @@ function RowMark({ icon, label }) {
   )
 }
 
+// Where a model stands in the server's removal order. A model that is never
+// removed for another reason than protection says nothing.
+function ReclaimMark({ item, t }) {
+  if (!item) return null
+  if (item.due_reason) return <Tag tone="warn">{t('reclaim.mark.due', { position: item.position })}</Tag>
+  if (item.protected) return <span>{t('reclaim.mark.protected')}</span>
+  if (item.position) return <span>{t('reclaim.mark.order', { position: item.position })}</span>
+  return null
+}
+
 // How many rows the loading state draws.
 const SKELETON_ROWS = 6
 
@@ -131,13 +146,14 @@ export default function InstalledModels({
   density,
   onDensity,
   searchRef,
-  onOpenCleanup,
-  disk,
   remotes,
+  phone = false,
+  shortcuts = null,
 }) {
   const navigate = useNavigate()
   const location = useLocation()
-  const { t } = useTranslation('models')
+  const { t, i18n } = useTranslation('models')
+  const { isAdmin } = useAuth()
   const { models: allModels, loading, error: loadError, refetch } = useModels()
   const { enrichModel } = useGalleryEnrichment()
   const { operations } = useOperations()
@@ -146,7 +162,10 @@ export default function InstalledModels({
   // (administrators only; null or disabled for anyone else).
   const updates = useUpdates()
   const updatesOn = Boolean(updates && updates.enabled)
-  const updateRows = updatesOn ? updates.rows : null
+  const liveRows = updatesOn ? updates.rows : null
+  const dismissedRows = updatesOn ? updates.dismissed : null
+  // A dismissed model is not in the rows, but its inspector still offers Restore and Adopt.
+  const updateRows = useMemo(() => (liveRows ? [...liveRows, ...(dismissedRows || [])] : null), [liveRows, dismissedRows])
   const updateByName = useMemo(() => modelRowsByName(updateRows), [updateRows])
   const modelUpgrade = useModelUpgradeActions({ readModels: updatesOn ? updates.readModels : null, addToast })
   const [loadedModelIds, setLoadedModelIds] = useState(() => new Set())
@@ -227,6 +246,20 @@ export default function InstalledModels({
 
   const remoteById = useMemo(() => remoteIndex(remotes), [remotes])
 
+  // The server's plan changes when a model is installed, removed, pinned,
+  // disabled or loaded.
+  const reclaimKey = [
+    refreshToken, operations.length, [...loadedModelIds].sort().join(),
+    allModels.map(m => `${m.id}:${m.pinned ? 1 : 0}${m.disabled ? 1 : 0}`).join(),
+  ].join('|')
+  const reclaim = useModelReclaim(isAdmin, reclaimKey)
+  const showUsed = reclaim.status === 'ready'
+  const reclaimOn = showUsed && reclaim.enabled
+  // A link to the At risk filter on a server that reclaims no model shows all.
+  const filter = state === 'atrisk' && reclaim.status !== 'loading' && !reclaimOn ? 'all' : state
+  const lastUsedOf = id => lastUsedAt(reclaim.byId.get(id))
+  const usedText = id => (lastUsedOf(id) ? agoText(reclaim.byId.get(id).last_used, i18n.language) : '\u2014')
+
   const matchesStateKey = (model, key) => {
     if (key === 'running') return isRunning(model)
     if (key === 'idle') return !model.disabled && !isRunning(model)
@@ -234,6 +267,7 @@ export default function InstalledModels({
     if (key === 'pinned') return !!model.pinned
     if (key === 'distributed') return Array.isArray(model.loaded_on) && model.loaded_on.length > 0
     if (key === 'remote') return !!model.remote
+    if (key === 'atrisk') return !!reclaim.byId.get(model.id)?.due_reason
     return true
   }
   const countFor = key => models.filter(model => matchesStateKey(model, key)).length
@@ -245,11 +279,12 @@ export default function InstalledModels({
     { key: 'pinned', label: t('lifecycle.filters.pinned'), icon: 'pin' },
     { key: 'distributed', label: t('lifecycle.filters.distributed'), icon: 'server' },
     { key: 'remote', label: t('remotes.filter'), icon: 'cloud' },
+    ...(reclaimOn ? [{ key: 'atrisk', label: t('reclaim.filter'), icon: 'warning' }] : []),
   ].map(f => ({ ...f, count: f.key === 'all' ? models.length : countFor(f.key) }))
 
   const normalizedQuery = query.trim().toLowerCase()
   const matching = models.filter(model => (
-    matchesStateKey(model, state) && (
+    matchesStateKey(model, filter) && (
       !normalizedQuery ||
       model.id.toLowerCase().includes(normalizedQuery) ||
       (model.backend || '').toLowerCase().includes(normalizedQuery)
@@ -289,6 +324,14 @@ export default function InstalledModels({
 
   const direction = sort.dir === 'asc' ? 1 : -1
   const visibleModels = [...matching].sort((a, b) => {
+    if (sort.key === 'used') {
+      const ua = lastUsedOf(a.id)
+      const ub = lastUsedOf(b.id)
+      if (ua == null && ub == null) return a.id.localeCompare(b.id)
+      if (ua == null) return 1
+      if (ub == null) return -1
+      return (ua - ub) * direction || a.id.localeCompare(b.id)
+    }
     if (sort.key === 'size') {
       // Unknown sizes sort last in both directions: a model with no reading is
       // not the smallest one, it is the one we know least about.
@@ -511,65 +554,72 @@ export default function InstalledModels({
           sharing={sharedWith(storage.index, selectedModel.id)}
           onSelectModel={onSelect}
           distributedMode={distributedMode}
+          lastUsed={showUsed && lastUsedOf(selectedModel.id) ? usedText(selectedModel.id) : null}
+          reclaimText={reclaimOn ? reclaimStatus(reclaim.byId.get(selectedModel.id), { pinned: selectedModel.pinned, running }, t) : ''}
           t={t}
         />
       </ModelLifecycleDetailShell>
     )
   })() : null
 
-  const firstLoad = loading && !loadedOnce.current
+  // The At risk filter has no answer before the plan does.
+  const firstLoad = (loading && !loadedOnce.current) || (filter === 'atrisk' && reclaim.status === 'loading')
   const sortAria = key => (sort.key === key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined)
 
   return (
     <>
-      <div className="ledger-controls">
-        <div className="ledger-controls__row">
-          <div className="dk-input-icon ledger-search">
-            <Icon name="search" className="dk-icon" />
-            <input
-              ref={searchRef}
-              className="dk-input"
-              data-testid="models-search"
-              placeholder={t('lifecycle.installed.searchPlaceholder')}
-              aria-label={t('lifecycle.installed.searchPlaceholder')}
-              aria-keyshortcuts="/"
-              value={query ?? ''}
-              onChange={e => onQueryChange(e.target.value)}
-              onKeyDown={e => { if (e.key === 'Escape') e.currentTarget.blur() }}
-            />
-            <kbd className="dk-kbd ledger-search__key" aria-hidden="true">/</kbd>
-          </div>
-          <div className="ledger-controls__end">
-            {disk && (
-              <Button variant="ghost" size="sm" icon="broom" onClick={onOpenCleanup} data-testid="installed-cleanup">
-                {t('disk.freeUp')}
-              </Button>
-            )}
-            <div className="dk-segmented ledger-density" role="group" aria-label={t('ledger.density.label')}>
-              <button type="button" className="dk-seg" aria-pressed={density === 'comfortable'} aria-label={t('ledger.density.comfortable')} title={t('ledger.density.comfortable')} onClick={() => onDensity('comfortable')}>
-                <Icon name="list" />
-              </button>
-              <button type="button" className="dk-seg" aria-pressed={density === 'compact'} aria-label={t('ledger.density.compact')} title={t('ledger.density.compact')} onClick={() => onDensity('compact')}>
-                <Icon name="equals" />
-              </button>
-            </div>
-            <Button variant="secondary" size="sm" onClick={handleReload} disabled={pendingActions.has('models')}>
-              <Icon name={pendingActions.has('models') ? 'spinner' : 'refresh'} spin={Boolean(pendingActions.has('models'))} />
-              {pendingActions.has('models') ? t('lifecycle.actions.reloading') : t('lifecycle.actions.reload')}
-            </Button>
-          </div>
-        </div>
-        <div className="ledger-controls__row">
-          <Segmented
-            className="ledger-states"
-            label={t('lifecycle.installed.filterLabel')}
-            value={state}
-            onChange={onStateChange}
-            testId="ledger-states"
-            options={filters.map(f => ({ id: f.key, label: f.label, count: f.count }))}
+      {/* The same toolbar row as Explore: the search, the Filters button (the
+          state of the models), the density and Reload. */}
+      <div className="ledger-controls models-toolbar" data-testid="models-toolbar">
+        <div className="dk-input-icon ledger-search">
+          <Icon name="search" className="dk-icon" />
+          <input
+            ref={searchRef}
+            className="dk-input"
+            data-testid="models-search"
+            placeholder={t('lifecycle.installed.searchPlaceholder')}
+            aria-label={t('lifecycle.installed.searchPlaceholder')}
+            aria-keyshortcuts="/"
+            value={query ?? ''}
+            onChange={e => onQueryChange(e.target.value)}
+            onKeyDown={e => { if (e.key === 'Escape') e.currentTarget.blur() }}
           />
+          <kbd className="dk-kbd ledger-search__key" aria-hidden="true">/</kbd>
         </div>
+        <FiltersControl count={filter !== 'all' ? 1 : 0} phone={phone} onClear={() => onStateChange('all')}>
+          <div className="models-filter-pop__section">
+            <h3 className="models-filter-pop__legend">{t('lifecycle.installed.filterLabel')}</h3>
+            <Segmented
+              className="ledger-states"
+              label={t('lifecycle.installed.filterLabel')}
+              value={filter}
+              onChange={onStateChange}
+              testId="ledger-states"
+              options={filters.map(f => ({ id: f.key, label: f.label, count: f.count }))}
+            />
+          </div>
+          {phone && (
+            <div className="models-filter-pop__section models-filter-pop__section--row">
+              <span className="models-filter-pop__legend">{t('ledger.density.label')}</span>
+              <DensityToggle density={density} onChange={onDensity} />
+            </div>
+          )}
+        </FiltersControl>
+        {!phone && <DensityToggle density={density} onChange={onDensity} />}
+        <Button
+          icon="refresh"
+          busy={pendingActions.has('models')}
+          onClick={handleReload}
+          disabled={pendingActions.has('models')}
+          aria-label={pendingActions.has('models') ? t('lifecycle.actions.reloading') : t('lifecycle.actions.reload')}
+          title={t('toolbar.reloadTitle')}
+          data-testid="installed-reload"
+        />
       </div>
+      <ActiveFilters
+        chips={filter !== 'all' ? [{ key: `state-${filter}`, label: filters.find(f => f.key === filter)?.label || filter, onRemove: () => onStateChange('all') }] : []}
+        onClear={onClearFilters}
+      />
 
       {loadError && (
         <div className="ledger-banner ledger-banner--error" role="alert">
@@ -585,6 +635,12 @@ export default function InstalledModels({
           <Icon name="alert-circle" />
           <span>{actionErrors.models}</span>
         </div>
+      )}
+
+      {reclaimOn && !reclaim.sufficient && (
+        <Callout tone="warn" testId="reclaim-short">
+          {t('reclaim.short')} <Link className="dk-link" to="/app/settings?group=storage">{t('reclaim.openSettings')}</Link>
+        </Callout>
       )}
 
       {!firstLoad && models.length === 0 && !loadError ? (
@@ -610,7 +666,7 @@ export default function InstalledModels({
               <EmptyState
                 variant="no-results"
                 icon="filter"
-                body={t('lifecycle.empty.noMatches')}
+                body={filter === 'atrisk' && !normalizedQuery ? t('reclaim.noneDue') : t('lifecycle.empty.noMatches')}
                 actions={<>
                   <Button variant="ghost" size="sm" onClick={onClearFilters}>
                   {t('lifecycle.empty.clear')}
@@ -631,6 +687,11 @@ export default function InstalledModels({
                       <th scope="col" className="dk-num dk-hide-phone" aria-sort={sortAria('size')}>
                         <button type="button" className="dk-table-sort" onClick={() => onSort('size')}>{t('ledger.columns.size')}<Icon name="arrow-up" /></button>
                       </th>
+                      {showUsed && (
+                        <th scope="col" className="dk-hide-phone" aria-sort={sortAria('used')} title={t('reclaim.lastUsedHint')}>
+                          <button type="button" className="dk-table-sort" onClick={() => onSort('used')}>{t('reclaim.lastUsed')}<Icon name="arrow-up" /></button>
+                        </th>
+                      )}
                       <th scope="col"><span className="dk-sr-only">{t('table.actions')}</span></th>
                     </tr>
                   </thead>
@@ -642,6 +703,7 @@ export default function InstalledModels({
                           <td><span className="dk-skeleton dk-skeleton--line ledger-skeleton__name" /><span className="dk-skeleton dk-skeleton--line ledger-skeleton__sub" /></td>
                           <td><span className="dk-skeleton dk-skeleton--line" /></td>
                           <td className="dk-hide-phone"><span className="dk-skeleton dk-skeleton--line" /></td>
+                          {showUsed && <td className="dk-hide-phone"><span className="dk-skeleton dk-skeleton--line" /></td>}
                           <td className="ledger-status"><span className="dk-skeleton dk-skeleton--line ledger-skeleton__action" /></td>
                         </tr>
                       ))}
@@ -690,6 +752,12 @@ export default function InstalledModels({
                               <span className="dk-table-sub">
                                 {actionErrors[model.id] || [model.remote ? remoteSubline(model, remoteById, t('lifecycle.detail.auto')) : (model.backend || t('lifecycle.detail.auto')), model.source === 'registry-only' ? t('lifecycle.detail.adopted') : ''].filter(Boolean).join(' · ')}
                               </span>
+                              {phone && showUsed && lastUsedOf(model.id) && (
+                                <span className="dk-table-sub ledger-used" data-testid="row-used-phone">
+                                  {t('reclaim.usedAgo', { when: usedText(model.id) })}
+                                  {reclaimOn && <span className="ledger-used__mark"><ReclaimMark item={reclaim.byId.get(model.id)} t={t} /></span>}
+                                </span>
+                              )}
                             </td>
                             <td>
                               <span className="dk-status ledger-state" data-state={st.key}>
@@ -706,6 +774,12 @@ export default function InstalledModels({
                                 t={t}
                               />}
                             </td>
+                            {showUsed && (
+                              <td className="dk-hide-phone ledger-used" data-testid="row-used">
+                                <span title={lastUsedOf(model.id) ? new Date(lastUsedOf(model.id)).toLocaleString(i18n.language) : undefined}>{usedText(model.id)}</span>
+                                {reclaimOn && <span className="dk-table-sub"><ReclaimMark item={reclaim.byId.get(model.id)} t={t} /></span>}
+                              </td>
+                            )}
                             <td className="dk-table-actions ledger-status">
                               <span className="ledger-rowactions">{rowActions(model)}</span>
                             </td>
@@ -717,6 +791,7 @@ export default function InstalledModels({
                 </table>
               </div>
             )}
+            <div className="ledger-foot ledger-foot--installed">
             {!firstLoad && models.length > 0 && (
               <p className="ledger-bar__count ledger-bar__count--foot">
                 {t('lifecycle.installed.count', { shown: visibleModels.length, total: models.length })}
@@ -730,6 +805,8 @@ export default function InstalledModels({
                 )}
               </p>
             )}
+            {shortcuts && <span className="ledger-foot__end dk-hide-phone">{shortcuts}</span>}
+            </div>
           </div>
           {selectedModel && (
             <aside className="ledger__pane" data-testid="installed-models-pane" aria-label={t('ledger.inspector')}>
@@ -779,7 +856,7 @@ function SizeCell({ size, disk, sharedWith: sharing, loading, t }) {
   return <span title={t('ledger.sizeUnknownTitle')}>&mdash;</span>
 }
 
-function InstalledModelDetail({ model, enriched, disk, sharing, onSelectModel, distributedMode, t }) {
+function InstalledModelDetail({ model, enriched, disk, sharing, onSelectModel, distributedMode, lastUsed, reclaimText, t }) {
   const description = enriched?.description
   const license = enriched?.license
   const tags = Array.isArray(enriched?.tags) ? enriched.tags : []
@@ -808,6 +885,16 @@ function InstalledModelDetail({ model, enriched, disk, sharing, onSelectModel, d
 
         <dt>{t('lifecycle.detail.backend')}</dt>
         <dd><Tag>{model.backend || t('lifecycle.detail.auto')}</Tag></dd>
+
+        {lastUsed && (<>
+          <dt>{t('reclaim.lastUsed')}</dt>
+          <dd data-testid="detail-last-used" title={t('reclaim.lastUsedHint')}>{lastUsed}</dd>
+        </>)}
+
+        {reclaimText && (<>
+          <dt>{t('reclaim.status')}</dt>
+          <dd data-testid="detail-reclaim">{reclaimText}</dd>
+        </>)}
 
         {license && (<>
           <dt>{t('lifecycle.detail.license')}</dt>

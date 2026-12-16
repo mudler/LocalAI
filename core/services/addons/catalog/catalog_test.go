@@ -556,3 +556,27 @@ var _ = Describe("catalog translations", func() {
 		}
 	})
 })
+
+func TestPublicationRevisionIncludesResolverChanges(t *testing.T) {
+	s, err := NewSources(t.TempDir()+"/sources.json", checker, CredentialResolver{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	revision := s.PublicationRevision()
+	release, ok := s.HoldPublication(revision)
+	if !ok {
+		t.Fatal("fresh read refused")
+	}
+	if s.mu.TryLock() {
+		s.mu.Unlock()
+		t.Fatal("source writer could enter during publication")
+	}
+	release()
+	s.mu.Lock()
+	s.publishReleases(RefreshResult{SourceID: "test"}, nil, IndexResult{}, nil)
+	s.mu.Unlock()
+	if release, ok := s.HoldPublication(revision); ok {
+		release()
+		t.Fatal("accepted resolver token captured before refresh")
+	}
+}

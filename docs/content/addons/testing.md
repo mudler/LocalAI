@@ -455,6 +455,85 @@ itself (registry login, keyless signing, the verification command) is covered by
 policy assertions and by review, not by a live run: running it needs the protected
 environment of the repository.
 
+## Distribution acceptance
+
+`sh scripts/addons/verify.sh distribution-acceptance` is the end-to-end check of
+an add-on that a deployment ships: the preinstall file, the host policy, the
+managed registry credential, the setup page and the install of a bundle file.
+The suite is part of the foundation gate. It builds the server and the fixture
+itself. A binary given in `LOCALAI_DISTRIBUTION_BINARY` must have the build tags
+`auth` and `localai_acceptance_trust`; the suite stops at start when it does not.
+
+What it runs, and what is real:
+
+- **The server** is the real `local-ai` binary of the tree, with accounts on, a
+  preinstall file, a host policy and its own data directory for each scenario.
+  The manager, the broker, the grants and the credential store are not replaced.
+- **The add-on** is the protocol fixture (`tests/addons/fixture/cmd`) in its
+  `distro` mode, packaged as `fixture-distro`. It sets the brand at start, reads
+  a key file when one is present, and takes the key from a read tool that its
+  setup page calls. It then calls `credentials.set`, `backends.install` and
+  `setup.complete` as background host calls.
+- **The registry** is an OCI registry on loopback that answers only with basic
+  authentication. It holds the add-on library, the release images and a backend
+  image. The server reaches it through an HTTPS proxy that the suite controls,
+  under a test host name, with a certificate of a test authority.
+- **The network** is a network namespace with only a loopback interface. The
+  test binary starts itself again in a new user and network namespace, and the
+  servers, the registry and the proxy run in it. For an offline boot the proxy
+  also refuses every host, so the machine has no route out. User namespaces
+  must be allowed without privilege: on Ubuntu 24.04 run
+  `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`, and in a
+  container use `--security-opt seccomp=unconfined`. The CI job does the first.
+- **The signatures** come from the test Sigstore authority of
+  `tests/addons/fixtures/signing`. A seed is checked against the trusted root of
+  the preinstall file, as in production. Library installs and signed uploads
+  check against public Sigstore in production; the suite builds the server with
+  the tag `localai_acceptance_trust`, which reads the test trusted root from
+  `LOCALAI_ACCEPTANCE_TRUSTED_ROOT` instead. A release build never has the tag:
+  a spec of `pkg/oci/cosignverify` fails when a build or release file names it.
+  A binary with the tag logs a warning that starts with `TEST BUILD` when it
+  replaces the trust, and the suite checks that the warning is there.
+- **The backend** is a small image with a `run.sh`. The suite checks that it is
+  installed; it never runs a model.
+- **The setup page** is driven by the request that its page sends, not by a
+  browser.
+- **The split topology** is one add-on owner (`--addons-role=owner`) and two
+  frontends (`--addons-role=frontend`), three processes of the same binary with
+  one account database and the carrier key set made by
+  `local-ai util addons-carrier-keys`. The add-on is installed through frontend
+  A. The specs check, on both frontends, the setup page for an administrator
+  and for a user, the key typed through one frontend, the branding layer and its
+  logo, a restart of the owner, frontends that start while the owner is down, a
+  node-bound operation (a conflict) and the uninstall. The binary of the suite
+  reads `LOCALAI_ACCEPTANCE_BRANDING_POLL` (a duration, here 1s) to shorten the
+  interval at which a frontend asks the owner for the layer; like the trusted
+  root it exists only with the tag `localai_acceptance_trust`.
+
+## Access acceptance
+
+`sh scripts/addons/verify.sh access-acceptance` is the end-to-end check of
+per-user add-on access. It is part of the foundation gate. It runs the cluster
+of the foundation suite (one add-on owner and two frontends, with one account
+database) with two fixture add-ons, `a` and `b`, that each declare tools, a
+skill, an event and a connector kind, and two more that serve the memory and
+model-search provider slots. It asks each surface over HTTP, on the owner and
+on a frontend, as an administrator and as people with different lists:
+
+- the apps list, the chat tool list, `/v1/chat/completions` tool discovery,
+  the provider slots, the watch sources, the connector kinds, the skills, the
+  automation catalog and the model-search sources;
+- direct requests about `b` (dispatch, icon, per-user settings, skill, event
+  describe, watch and connector create), which must give the same answer as
+  for an add-on that is not installed;
+- a chat, a saved agent, a workflow check and a saved workflow that name `b`;
+- a person with the `connectors` feature and without the `addons` feature.
+
+The watch sources, the automation catalog, the workflow check and the add-on
+skills read the add-on manager or the file storage of the owner, so on the
+frontend of this cluster the suite checks only that they show nothing that is
+refused.
+
 ## Tables acceptance
 
 `sh scripts/addons/verify.sh tables-acceptance` is the end-to-end acceptance of the
@@ -552,6 +631,19 @@ and that the database and the backups are untouched.
 ### Settings authority in both topologies
 
 For every add-on settings surface, run combined-mode and owner-with-two-frontends cases. Save through one frontend and verify the other frontend and the real consumer agree. Repeat a restrictive update, restart the owner, and interrupt owner access. Assert explicit errors rather than frontend-local settings or built-in fallback. Exercise CAS conflicts, per-key provider deletion, uncertain retries, and preservation of unrelated fields. Network policy tests must use new HTTP and CONNECT sockets after revocation; established streams may finish. Add rendered-form tests for the actual dispatch payload and disabled controls during failed reconciliation. Follow the existing distributed-state checklist before introducing a new settings path.
+
+## Reminder checks
+
+`core/services/addons/reminders` holds the records, the timing rules and the
+runner, with a controlled clock. Its PostgreSQL specs run with
+`make test-postgres`. The routes are in `core/http/endpoints/addons`, the chat
+buttons in `core/services/studio`, and the page methods in
+`core/http/react-ui/tests/unit/sdkremindersettings.test.mjs`.
+
+For a check on a running server, use two accounts: share one resource of an
+add-on that has a reminder source, save reminders as both, wait for a reminder,
+then remove the share and check that nothing more arrives and that the notices
+are gone.
 
 ## Document skill migration checks
 
@@ -670,3 +762,10 @@ travel as query values. Add-on-local navigation adapter coverage stays in place.
 The execution-status viewer defaults to `viewer.html`. Use `-o /path/to/viewer.html`
 to choose an output location explicitly; it does not read environment variables.
 `-check` alone verifies the model without writing a file.
+
+After `sh scripts/addons/prepare.sh --integration`, run
+`sh scripts/addons/publishers_ui.sh` to exercise publisher enrollment through a
+browser against a temporary owner on loopback. The test imports the fixture
+Sigstore root, compares its fingerprint, reloads the saved record and removes
+it. A separate browser authenticates with a legacy API key and checks that the
+management UI stays hidden and the HTTP routes refuse access.

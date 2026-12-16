@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { checkField } from '../../utils/wellKnown'
 import BackgroundField from './BackgroundField'
 import LookField from './LookField'
+import PaletteField from './PaletteField'
 import StringsField from './StringsField'
 import { AvatarField, EmptyChatField, TemplateField } from './IdentityFields'
 import { StatusChip } from '../ui'
@@ -23,9 +24,9 @@ function languageName(tag, locale) {
 
 // ContrastBadge says whether an accent keeps the contrast of the page in the
 // mode the theme value gives: "AA 5.5:1", or why the default shows instead.
-function ContrastBadge({ accent, theme }) {
+function ContrastBadge({ accent, theme, palette }) {
   const { t } = useTranslation('workspace')
-  const c = accentContrast(accent, theme)
+  const c = accentContrast(accent, theme, palette)
   if (!c) return null
   const mode = t(`wellKnown.contrast.mode.${c.mode}`)
   return c.ok
@@ -97,6 +98,9 @@ export default function SchemaFields({ name, fields, values, onChange, notes = {
       case 'emptyChat':
         control = <EmptyChatField id={id} name={name} value={values?.[f.key]} properties={f.properties} disabled={disabled} describedBy={describedBy} onChange={v => onChange(f.key, v)} />
         break
+      case 'palette':
+        control = <PaletteField id={id} name={name} value={values?.[f.key]} theme={values?.theme} disabled={disabled} label={label} describedBy={describedBy} onChange={v => onChange(f.key, v)} />
+        break
       case 'look':
         control = <LookField id={id} name={name} value={values?.[f.key]} disabled={disabled} describedBy={describedBy} onChange={v => onChange(f.key, v)} />
         break
@@ -111,7 +115,7 @@ export default function SchemaFields({ name, fields, values, onChange, notes = {
           <span className="wk-color">
             <input type="color" className="wk-color__swatch" aria-label={label} value={/^#[0-9a-fA-F]{6}$/.test(value) ? value : '#4a5aa0'} disabled={disabled} onChange={e => onChange(f.key, e.target.value)} />
             <input {...common} type="text" className="dk-input dk-mono" value={value} maxLength={7} placeholder="#4a5aa0" onChange={e => onChange(f.key, e.target.value)} />
-            {f.contrast && <ContrastBadge accent={value} theme={values?.theme} />}
+            {f.contrast && <ContrastBadge accent={value} theme={values?.theme} palette={values?.palette} />}
           </span>
         )
         break
@@ -123,7 +127,9 @@ export default function SchemaFields({ name, fields, values, onChange, notes = {
     const ownErrors = ['template', 'avatar', 'emptyChat', 'strings'].includes(f.widget)
     return (
       <div key={f.key} className={`dk-field wk-field${f.widget === 'checkbox' ? ' wk-field--check' : ''}`}>
-        <label className="dk-label" htmlFor={id}>{label}</label>
+        {f.widget === 'palette'
+          ? <span className="dk-label">{label}</span>
+          : <label className="dk-label" htmlFor={id}>{label}</label>}
         {control}
         <p className="dk-hint" id={`${id}-hint`}>{help}</p>
         {problem && !ownErrors && <p className="dk-field-error" id={`${id}-err`}>{t(`wellKnown.check.${problem}`, { max: f.maxLength })}</p>}

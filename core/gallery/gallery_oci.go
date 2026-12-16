@@ -13,6 +13,7 @@ import (
 	"github.com/mudler/LocalAI/pkg/oci/cosignverify"
 	"github.com/mudler/LocalAI/pkg/oci/ociindex"
 	"github.com/mudler/xlog"
+	"gopkg.in/yaml.v3"
 )
 
 const (
@@ -179,4 +180,34 @@ func galleryArtifactPolicy(g config.Gallery) *config.GalleryVerification {
 		return g.ArtifactVerification
 	}
 	return g.Verification
+}
+
+// CountSignedIndex reads a freshly verified gallery for setup readiness. A name
+// alone is not a backend or a model that the gallery could offer.
+func CountSignedIndex(kind string, body []byte) int {
+	switch kind {
+	case "backend":
+		var rows []GalleryBackend
+		if yaml.Unmarshal(body, &rows) != nil {
+			return 0
+		}
+		for _, r := range rows {
+			if r.Name == "" || (r.URI == "" && len(r.CapabilitiesMap) == 0 && r.Alias == "") {
+				return 0
+			}
+		}
+		return len(rows)
+	case "model":
+		var rows []GalleryModel
+		if yaml.Unmarshal(body, &rows) != nil {
+			return 0
+		}
+		for _, r := range rows {
+			if r.Name == "" || (r.URL == "" && len(r.ConfigFile) == 0 && !r.installsSomething(GalleryModel{}) && len(r.Variants) == 0) {
+				return 0
+			}
+		}
+		return len(rows)
+	}
+	return 0
 }

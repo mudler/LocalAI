@@ -1,0 +1,439 @@
+Upstream-Author: adventists-ai
+Upstream-Source: https://huggingface.co/adventists-ai/Sophon-Realtime-v2-29B-GGUF/raw/1e638bc95868c1a267dda6e6da1fc9edfb650420/patches/llama.cpp-sophon.patch
+Upstream-License: Apache-2.0 (see 0115-LICENSE)
+Adapted-by: LocalAI contributors (runtime only, per-request voices, model-specific checkpoints)
+
+Read the DuplexJev audio projector and retain the recurrent state at
+audio and reasoning boundaries. Select the talker's speaker embedding
+per request and decode short batches for streaming speech.
+
+diff --git a/tools/mtmd/models/qwen3a.cpp b/tools/mtmd/models/qwen3a.cpp
+--- a/tools/mtmd/models/qwen3a.cpp
++++ b/tools/mtmd/models/qwen3a.cpp
+@@ -84,12 +84,24 @@
+         nullptr);
+     cb(cur, "after_transformer", -1);
+
+-    // MLP projector
+-    cur = build_ffn(cur,
+-        model.mm_1_w, model.mm_1_b,
+-        nullptr, nullptr,
+-        model.mm_2_w, model.mm_2_b,
+-        FFN_GELU_ERF, -1);
++    if (model.mm_norm_pre_w) {
++        // DuplexJev: stack frames, then Ultravox-style projector
++        cur = build_stack(cur, hparams.proj_stack_factor, cur->ne[0]);
++        cur = ggml_rms_norm(ctx0, cur, 1e-6);
++        cur = ggml_mul(ctx0, cur, model.mm_norm_pre_w);
++        cur = build_mm(model.mm_1_w, cur);
++        cur = ggml_swiglu_swapped(ctx0, cur); // silu on the second half
++        cur = ggml_rms_norm(ctx0, cur, 1e-6);
++        cur = ggml_mul(ctx0, cur, model.mm_norm_mid_w);
++        cur = build_mm(model.mm_2_w, cur);
++    } else {
++        // MLP projector
++        cur = build_ffn(cur,
++            model.mm_1_w, model.mm_1_b,
++            nullptr, nullptr,
++            model.mm_2_w, model.mm_2_b,
++            FFN_GELU_ERF, -1);
++    }
+     cb(cur, "projected", -1);
+
+     ggml_build_forward_expand(gf, cur);
+diff --git a/tools/mtmd/models/qwen3tts-gen.cpp b/tools/mtmd/models/qwen3tts-gen.cpp
+--- a/tools/mtmd/models/qwen3tts-gen.cpp
++++ b/tools/mtmd/models/qwen3tts-gen.cpp
+@@ -819,7 +819,8 @@
+     cb(out_embd, "gen_audio_out", -1);
+
+     // ---- MTMD_SUBCTX_GEN_PROCESS_GEN_WAV: 16 RVQ codes -> raw PCM ----
+-    const int n_frames = hparams.wav_tfm_swa; // frames per batch, == the attention window
++    // frames per batch: the attention window, or the real frame count when the caller passes it as the placeholder width
++    const int n_frames = img.nx() > 1 && img.nx() <= hparams.wav_tfm_swa ? (int) img.nx() : hparams.wav_tfm_swa;
+
+     ggml_tensor * inp_codes = ggml_new_tensor_2d(ctx0, GGML_TYPE_I32, n_frames, n_codes);
+     ggml_set_name(inp_codes, "inp_codes");
+diff --git a/tools/mtmd/mtmd-helper-gen.cpp b/tools/mtmd/mtmd-helper-gen.cpp
+--- a/tools/mtmd/mtmd-helper-gen.cpp
++++ b/tools/mtmd/mtmd-helper-gen.cpp
+@@ -204,6 +204,7 @@
+         seq_id = 0;
+         pos = 0;
+         codes_buf.clear();
++        sophon_stream = false;
+         next_window_frames = window_frames;
+         gen_state.reset();
+         audio_pcm.clear();
+@@ -266,6 +267,19 @@
+             return va;
+         };
+
++        if (inp->sophon_voice && !inp->speaker_ref) {
++            const auto speaker = mtmd_sophon_speaker(inp->sophon_voice, lang, [&](const std::string & piece) {
++                return find_special_token(vocab, piece);
++            });
++            if (speaker == LLAMA_TOKEN_NULL || (size_t) (speaker + 1) * n_e > tok_embd.size()) {
++                LOG_ERR("mtmd_helper_gen_audio: unknown Sophon speaker\n");
++                return 1;
++            }
++            speaker_embd = row(speaker);
++            sophon_stream = inp->stream;
++            next_window_frames = mtmd_qwen3tts_window(sophon_stream, true, window_frames);
++        }
++
+         // upstream chat wrap, then slices: [0:3] role, [3:-5] utterance body
+         const std::string full = "<|im_start|>assistant\n" + std::string(inp->prompt, inp->prompt_len) +
+                                   "<|im_end|>\n<|im_start|>assistant\n";
+@@ -538,6 +552,7 @@
+         }
+         mtmd_gen_inp inp = mtmd_gen_inp_default(mctx);
+         inp.type       = MTMD_GEN_PROCESS_TYPE_GEN_WAV;
++        inp.sophon_window = sophon_stream;
+         inp.codes      = codes_buf.data();
+         inp.n_codes    = codes_buf.size();
+         mtmd_gen_out out{};
+@@ -547,7 +562,7 @@
+         }
+         audio_pcm.insert(audio_pcm.end(), out.audio, out.audio + out.n_samples);
+         codes_buf.clear();
+-        next_window_frames = window_frames;
++        next_window_frames = mtmd_qwen3tts_window(sophon_stream, false, window_frames);
+         return true;
+     }
+
+@@ -580,6 +595,7 @@
+     int32_t  top_k = 50;
+     float    top_p = 1.0f;
+     std::vector<int32_t> codes_buf;
++    bool sophon_stream = false;
+     size_t next_window_frames = window_frames; // the first window leaves room for the reference codes
+     std::vector<float>   audio_pcm;
+     std::vector<float> overlay;
+diff --git a/tools/mtmd/mtmd-helper-impl.h b/tools/mtmd/mtmd-helper-impl.h
+--- a/tools/mtmd/mtmd-helper-impl.h
++++ b/tools/mtmd/mtmd-helper-impl.h
+@@ -27,3 +27,18 @@
+     }
+     return true;
+ }
++
++// Sophon-TTS-Flash encodes its voices as codec rows, including a bare
++// English name for chelsie. A fully qualified name selects that exact row.
++template <typename Lookup>
++llama_token mtmd_sophon_speaker(const std::string & voice, const std::string & lang, Lookup lookup) {
++    const std::string prefix = "<|spk_" + (voice.empty() ? std::string("chelsie") : voice);
++    const auto localized = lookup(prefix + (lang == "chinese" ? "_zh|>" : "_en|>"));
++    return localized == LLAMA_TOKEN_NULL ? lookup(prefix + "|>") : localized;
++}
++
++// The decoder carries state between batches. Match the reference server
++// cadence (12.5 frames/s) while leaving reference audio on full windows.
++inline size_t mtmd_qwen3tts_window(bool sophon_stream, bool first, size_t full_window) {
++    return sophon_stream ? std::min<size_t>(first ? 8 : 10, full_window) : full_window;
++}
+diff --git a/tools/mtmd/mtmd-helper.cpp b/tools/mtmd/mtmd-helper.cpp
+--- a/tools/mtmd/mtmd-helper.cpp
++++ b/tools/mtmd/mtmd-helper.cpp
+@@ -18,6 +18,7 @@
+
+ #include <algorithm>
+ #include <cmath>
++#include <cstring>
+ #include <numeric>
+ #include <cinttypes>
+ #include <vector>
+@@ -1136,6 +1137,17 @@
+     cap.audio_gen = gen_audio_type != MTMD_GEN_AUDIO_TYPE_NONE;
+     cap.audio_gen_spk_ref = gen_audio_type == MTMD_GEN_AUDIO_TYPE_QWEN3TTS
+                          || gen_audio_type == MTMD_GEN_AUDIO_TYPE_POCKETTTS;
++    // The exported talker is named "Talker". Identify it by its codec vocabulary.
++    if (gen_audio_type == MTMD_GEN_AUDIO_TYPE_QWEN3TTS) {
++        const auto * vocab = llama_model_get_vocab(model);
++        bool chelsie = false, brand = false;
++        for (llama_token i = 0; i < llama_vocab_n_tokens(vocab); ++i) {
++            const char * piece = llama_vocab_get_text(vocab, i);
++            chelsie |= strcmp(piece, "<|spk_chelsie|>") == 0;
++            brand   |= strcmp(piece, "<|spk_brand_en|>") == 0;
++        }
++        cap.sophon_tts = chelsie && brand;
++    }
+     cap.audio_duplex = cap.audio_stream && gen_audio_type == MTMD_GEN_AUDIO_TYPE_MOSHI;
+
+     // a tts model without a chat template only outputs audio, it cannot be used for chat
+diff --git a/tools/mtmd/mtmd-helper.h b/tools/mtmd/mtmd-helper.h
+--- a/tools/mtmd/mtmd-helper.h
++++ b/tools/mtmd/mtmd-helper.h
+@@ -1,5 +1,6 @@
+ #ifndef MTMD_HELPER_H
+ #define MTMD_HELPER_H
++#define MTMD_LOCALAI_SOPHON 1
+
+ #include "ggml.h"
+ #include "llama.h"
+@@ -270,6 +271,7 @@
+     // output capabilities
+     bool text_gen; // false for an audio-only model (tts-only, no chat template)
+     bool audio_gen;
++    bool sophon_tts; // Sophon-TTS-Flash built-in voices
+     bool audio_gen_spk_ref; // accepts a speaker reference audio for voice cloning
+ };
+ typedef struct mtmd_helper_cap mtmd_helper_cap;
+@@ -317,6 +319,7 @@
+
+     mtmd_bitmap * speaker_ref; // optional, can be NULL: audio to clone, or a voice bitmap
+     const char * speaker_ref_text; // optional, can be NULL: transcript of speaker_ref, for models that use it to clone the voice (e.g. Fish S2, Qwen3-TTS)
++    const char * sophon_voice; // NULL for ordinary Qwen3-TTS, empty for the default Sophon voice
+     const char * lang; // optional, can be NULL
+
+     int32_t  top_k;
+@@ -442,6 +445,8 @@
+         mtmd_helper_gen_audio_inp data = mtmd_helper_gen_audio_inp_default();
+         std::string prompt_str;
+         std::string lang_str;
++        std::string sophon_voice;
++        bool use_sophon = false;
+         std::string speaker_ref_text_str;
+         mtmd::bitmap_ptr speaker_ref_ptr;
+
+@@ -452,6 +457,10 @@
+         inp & operator=(const inp &)      = delete;
+
+         void set_prompt     (std::string p)        { prompt_str = std::move(p); }
++        void set_sophon_voice(std::string voice) {
++            use_sophon = true;
++            sophon_voice = std::move(voice);
++        }
+         void set_lang       (std::string l)        { lang_str   = std::move(l); }
+         void set_speaker_ref(mtmd::bitmap_ptr bmp) { speaker_ref_ptr = std::move(bmp); }
+         void set_speaker_ref_text(std::string t)   { speaker_ref_text_str = std::move(t); }
+@@ -460,6 +469,7 @@
+         const mtmd_helper_gen_audio_inp * get() {
+             data.prompt      = prompt_str.c_str();
+             data.prompt_len  = prompt_str.size();
++            data.sophon_voice = use_sophon ? sophon_voice.c_str() : nullptr;
+             data.lang        = lang_str.empty() ? nullptr : lang_str.c_str();
+             data.speaker_ref = speaker_ref_ptr.get();
+             data.speaker_ref_text = speaker_ref_text_str.empty() ? nullptr : speaker_ref_text_str.c_str();
+diff --git a/tools/mtmd/mtmd-model.cpp b/tools/mtmd/mtmd-model.cpp
+--- a/tools/mtmd/mtmd-model.cpp
++++ b/tools/mtmd/mtmd-model.cpp
+@@ -2660,9 +2660,18 @@
+                     model.conv2d_3_b = get_tensor(mtmd_format(TN_CONV2D, 3, "bias"));
+                     model.conv_out_w = get_tensor(mtmd_format(TN_CONV_OUT, "weight")); // no bias
+                     model.mm_1_w = get_tensor(mtmd_format(TN_MM_AUDIO_MLP, 1, "weight"));
+-                    model.mm_1_b = get_tensor(mtmd_format(TN_MM_AUDIO_MLP, 1, "bias"));
+                     model.mm_2_w = get_tensor(mtmd_format(TN_MM_AUDIO_MLP, 2, "weight"));
+-                    model.mm_2_b = get_tensor(mtmd_format(TN_MM_AUDIO_MLP, 2, "bias"));
++                    model.mm_norm_pre_w = get_tensor(mtmd_format(TN_MM_NORM_PRE, "weight"), false);
++                    if (model.mm_norm_pre_w) {
++                        // DuplexJev uses a stacked, bias-free projector.
++                        model.mm_norm_mid_w = get_tensor(mtmd_format(TN_MM_NORM_MID, "weight"));
++                        if (model.hparams.proj_stack_factor <= 0) {
++                            throw std::runtime_error("DuplexJev requires a positive audio stack factor");
++                        }
++                    } else {
++                        model.mm_1_b = get_tensor(mtmd_format(TN_MM_AUDIO_MLP, 1, "bias"));
++                        model.mm_2_b = get_tensor(mtmd_format(TN_MM_AUDIO_MLP, 2, "bias"));
++                    }
+                 } break;
+             case PROJECTOR_TYPE_MIMO_AUDIO:
+                 {
+@@ -5093,6 +5102,9 @@
+         case PROJECTOR_TYPE_QWEN3A:
+             {
+                 n_patches = (int) mtmd_graph_qwen3a::qwen3a_tokens_for_frames(img->nx());
++                if (mm_norm_pre_w && hparams.proj_stack_factor > 1) {
++                    n_patches = (n_patches + hparams.proj_stack_factor - 1) / hparams.proj_stack_factor;
++                }
+             } break;
+         case PROJECTOR_TYPE_GLMA:
+             {
+diff --git a/tools/mtmd/mtmd-subcontext.cpp b/tools/mtmd/mtmd-subcontext.cpp
+--- a/tools/mtmd/mtmd-subcontext.cpp
++++ b/tools/mtmd/mtmd-subcontext.cpp
+@@ -2505,7 +2505,8 @@
+
+                     // frame-major input to group-major, rear-padded with code 0 up to one window
+                     const int64_t n_codes  = model.gen_code_head_w->ne[2] + 1;
+-                    const int64_t n_frames_w = hparams.wav_tfm_swa;
++                    const int64_t nx_dyn     = imgs.entries[0].nx();
++                    const int64_t n_frames_w = nx_dyn > 1 && nx_dyn <= hparams.wav_tfm_swa ? nx_dyn : hparams.wav_tfm_swa;
+                     const int64_t n_frames   = (int64_t) params->codes->size() / n_codes;
+                     GGML_ASSERT(n_frames > 0 && n_frames <= n_frames_w);
+
+@@ -3419,7 +3420,8 @@
+         if (model.proj_type != PROJECTOR_TYPE_DRAMA3_GEN && model.proj_type != PROJECTOR_TYPE_FISH_S2_GEN && model.proj_type != PROJECTOR_TYPE_YUE2_GEN &&
+                 model.proj_type != PROJECTOR_TYPE_MINIMAX_MUSIC3_GEN) {
+             const int64_t n_codes    = params->codes ? model.gen_code_head_w->ne[2] + 1 : 0;
+-            const int64_t n_frames_w = hparams.wav_tfm_swa;
++            const int64_t nx_dyn     = model.proj_type == PROJECTOR_TYPE_QWEN3TTS_GEN ? imgs.entries[0].nx() : 1;
++            const int64_t n_frames_w = nx_dyn > 1 && nx_dyn <= hparams.wav_tfm_swa ? nx_dyn : hparams.wav_tfm_swa;
+             const int64_t n_frames   = params->codes ? (int64_t) params->codes->size() / n_codes : n_frames_w;
+             if (n_frames < n_frames_w) {
+                 const size_t hop = out_audio.size() / n_frames_w;
+diff --git a/tools/mtmd/mtmd.cpp b/tools/mtmd/mtmd.cpp
+--- a/tools/mtmd/mtmd.cpp
++++ b/tools/mtmd/mtmd.cpp
+@@ -1467,8 +1467,10 @@
+                 } break;
+             case PROJECTOR_TYPE_QWEN3A:
+                 {
+-                    aud_beg = "<|audio_start|>";
+-                    aud_end = "<|audio_end|>";
++                    if (!models.a->mm_norm_pre_w) { // DuplexJev variant: plain <|audio|> placeholder, no start/end markers
++                        aud_beg = "<|audio_start|>";
++                        aud_end = "<|audio_end|>";
++                    }
+                     audio_preproc = std::make_unique<mtmd_audio_preprocessor_qwen3a>(models.a.get());
+                 } break;
+             case PROJECTOR_TYPE_VOXTRAL:
+@@ -4631,9 +4633,18 @@
+
+     // gen_wav has no hidden-state input, the batch entry is an unused placeholder
+     // TODO @ngxson : some models in the future may require hidden-state input, need to update this code later
++    // qwen3tts: its width carries the frame count, the code2wav graph is built for exactly that many frames
++    int nx_dyn = 1;
++    if (inp->sophon_window && sctx->model.proj_type == PROJECTOR_TYPE_QWEN3TTS_GEN && has_codes && state->ref.tokens.empty()) {
++        const size_t n_codes_dyn = (size_t) sctx->model.gen_code_head_w->ne[2] + 1;
++        if (in_codes.size() % n_codes_dyn || in_codes.size() / n_codes_dyn > (size_t) sctx->model.hparams.wav_tfm_swa) {
++            return 1;
++        }
++        nx_dyn = (int) (in_codes.size() / n_codes_dyn);
++    }
+     mtmd_image_f32 dummy;
+-    dummy.set_size({1, 1}, false, true);
+-    dummy.cpy_buf(std::vector<float>(1, 0.0f));
++    dummy.set_size({nx_dyn, 1}, false, true);
++    dummy.cpy_buf(std::vector<float>((size_t) nx_dyn, 0.0f));
+
+     mtmd_image_f32_batch batch;
+     batch.is_audio = true;
+@@ -4850,6 +4861,11 @@
+     return ctx->ctx_v != nullptr;
+ }
+
++bool mtmd_is_duplexjev(const mtmd_context * ctx) {
++    return ctx && ctx->ctx_a && ctx->ctx_a->model.proj_type == PROJECTOR_TYPE_QWEN3A &&
++           ctx->ctx_a->model.mm_norm_pre_w;
++}
++
+ bool mtmd_support_audio(const mtmd_context * ctx) {
+     return ctx->ctx_a != nullptr;
+ }
+diff --git a/tools/mtmd/mtmd.h b/tools/mtmd/mtmd.h
+--- a/tools/mtmd/mtmd.h
++++ b/tools/mtmd/mtmd.h
+@@ -157,6 +157,8 @@
+ // whether the current model supports vision input
+ MTMD_API bool mtmd_support_vision(const mtmd_context * ctx);
+
++MTMD_API bool mtmd_is_duplexjev(const mtmd_context * ctx);
++
+ // whether the current model supports audio input
+ MTMD_API bool mtmd_support_audio(const mtmd_context * ctx);
+
+@@ -542,6 +544,7 @@
+     size_t    n_codes;
+     const float * feats;
+     size_t        n_feats;
++    bool sophon_window; // decode a short Qwen3-TTS batch without advancing past its last frame
+     float speed; // kokoro: speaking speed, > 0 (default: 1.0)
+
+     // voxcpm2 GEN_CODE: embd is the hidden state of a backbone row and feats its input row (n_text_embd elements, null for a text row)
+diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
+--- a/tools/server/server-context.cpp
++++ b/tools/server/server-context.cpp
+@@ -5696,6 +5696,20 @@
+                         }
+                     }
+
++                    const bool sophon = do_checkpoint && slot.task->type == SERVER_TASK_TYPE_COMPLETION &&
++                                        mtmd_is_duplexjev(mctx);
++                    auto checkpoint_media = [&]() {
++                        if (!slot.prompt.checkpoints.empty() &&
++                            slot.prompt.checkpoints.back()->n_tokens == slot.prompt.n_tokens()) {
++                            return;
++                        }
++                        const auto mem = llama_get_memory(ctx_tgt);
++                        const auto lo = llama_memory_seq_pos_min(mem, slot.id);
++                        if (lo >= 0) {
++                            create_checkpoint(slot, 0, lo, llama_memory_seq_pos_max(mem, slot.id));
++                        }
++                    };
++
+                     bool has_mtmd = false;
+
+                     // check if we should process the mtmd chunk
+@@ -5708,6 +5722,10 @@
+                             break;
+                         }
+
++                        if (sophon && !has_mtmd && slot.prompt.n_tokens() > 0) {
++                            checkpoint_media();
++                        }
++
+                         // process the mtmd chunk
+                         // note: it submits its own decode, potentially be async
+                         //       so the timing is queued and flushed on the next sync
+@@ -5739,6 +5757,25 @@
+                         }
+
+                         has_mtmd = true;
++                        if (sophon) {
++                            llama_synchronize(ctx_tgt);
++                            checkpoint_media();
++                        }
++                    }
++
++                    // The thinker extends the text before the closing tag each turn.
++                    // Keep the prefix that the next request can still reuse.
++                    int32_t think_tail = -1;
++                    if (sophon) {
++                        const auto end = common_tokenize(ctx_tgt, "</think>", false, true);
++                        if (end.size() == 1) {
++                            for (int32_t i = slot.task->n_tokens() - 1; i >= (int32_t) slot.prompt.n_tokens() + 2; --i) {
++                                if (input_tokens[i] == end[0]) {
++                                    think_tail = i - 2;
++                                    break;
++                                }
++                            }
++                        }
+                     }
+
+                     const auto & spans = slot.task->params.message_spans;
+@@ -5796,6 +5833,10 @@
+                         slot.set_batch_decision(batch, slot.prompt.n_tokens());
+                         slot.prompt.tokens.push_back(cur_tok);
+
++                        if (think_tail > 0 && (int32_t) slot.prompt.n_tokens() == think_tail) {
++                            break;
++                        }
++
+                         // score tasks: break at the shared-prompt boundary so the checkpoint
+                         // below lands exactly there — the other candidates of the same
+                         // scoring call re-process only their own tokens. Also break at the
+@@ -5874,6 +5915,7 @@
+                                                                               n_ckpt, n_ubatch, n_batch);
+                     }
+
++                    const bool is_think_tail = think_tail > 0 && (int32_t) n_tokens_start == think_tail;
+                     const bool is_user_start = spans.is_user_start(n_tokens_start);
+                     const bool is_last_user_message = n_tokens_start == last_user_pos;
+
+@@ -5907,7 +5949,7 @@
+                     } else {
+                         // skip ordinary mid-prompt checkpoints, unless the batch starts a user
+                         // message, the score boundary, or we are near the end of the prompt
+-                        if (!is_user_start && !is_score_boundary && !near_prompt_end) {
++                        if (!is_user_start && !is_score_boundary && !near_prompt_end && !is_think_tail) {
+                             do_checkpoint = false;
+                         }
+                     }
+@@ -5928,5 +5970,5 @@
+                     do_checkpoint = do_checkpoint && (
+                             slot.prompt.checkpoints.empty() ||
+-                            is_last_user_message || near_prompt_end || is_score_boundary ||
++                            is_last_user_message || near_prompt_end || is_score_boundary || is_think_tail ||
+                             n_tokens_start > slot.prompt.checkpoints.back()->n_tokens + params_base.checkpoint_min_step);
+                     SLT_DBG(slot, "main/do_checkpoint = %s, pos_min = %d, pos_max = %d\n", do_checkpoint ? "yes" : "no", pos_min, pos_max);

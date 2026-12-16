@@ -53,6 +53,7 @@ var BroadcastRootSubjects = map[string]string{
 	"state":       "state.s1",
 	"finetune":    "finetune.f1.progress",
 	"chats":       "chats.events.c1",
+	"p2p":         "p2p.owner.changed",
 }
 
 // controlRootSubjects names one subject for each control root.
@@ -228,6 +229,7 @@ func RunBroadcasterConformance(newBus Factory) {
 			Entry("state", "state"),
 			Entry("finetune", "finetune"),
 			Entry("chats", "chats"),
+			Entry("p2p", "p2p"),
 		)
 
 		It("carries a message to a subscriber on the other end of the carrier", func() {

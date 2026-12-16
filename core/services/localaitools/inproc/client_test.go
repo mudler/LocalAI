@@ -19,6 +19,8 @@ import (
 	localaitools "github.com/mudler/LocalAI/core/services/localaitools"
 	"github.com/mudler/LocalAI/core/services/modelupdates"
 	"github.com/mudler/LocalAI/core/services/nodes"
+	"github.com/mudler/LocalAI/core/services/reclaim"
+	"github.com/mudler/LocalAI/core/services/testutil"
 	"github.com/mudler/LocalAI/pkg/system"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
@@ -399,5 +401,82 @@ var _ = Describe("Model updates", func() {
 			Origin: &gallery.Origin{Gallery: "g", EntryName: "held", EntryDigest: "sha256:a"}})).To(Succeed())
 		_, err = c.UpgradeModel(ctx, "held", false, nil)
 		Expect(err).To(MatchError(modelupdates.ErrHeld))
+	})
+})
+
+var _ = Describe("inproc.Client load cancel", func() {
+	It("cancels the load of the target when asked by an alias", func() {
+		ctx := context.Background()
+		registry, err := nodes.NewNodeRegistry(testutil.SetupTestDB())
+		Expect(err).ToNot(HaveOccurred())
+		dir := GinkgoT().TempDir()
+		for name, yaml := range map[string]string{
+			"big-model": "name: big-model\nbackend: llama-cpp\n",
+			"big-alias": "name: big-alias\nalias: big-model\n",
+		} {
+			Expect(os.WriteFile(filepath.Join(dir, name+".yaml"), []byte(yaml), 0o600)).To(Succeed())
+		}
+		loader := config.NewModelConfigLoader(dir)
+		Expect(loader.LoadModelConfigsFromPath(dir)).To(Succeed())
+		job, claimed, err := registry.ClaimLoadJobOn(ctx, "big-model", "", "frontend-a")
+		Expect(err).ToNot(HaveOccurred())
+		Expect(claimed).To(BeTrue())
+		c := &Client{ConfigLoader: loader, NodeRegistry: registry}
+
+		out, err := c.CancelModelLoad(ctx, "big-alias", job.Generation)
+
+		Expect(err).ToNot(HaveOccurred())
+		Expect(out.State).ToNot(Equal(string(nodes.LoadCancelGone)))
+		current, err := registry.GetLoadJob(ctx, "big-model")
+		Expect(err).ToNot(HaveOccurred())
+		Expect(current.CancelRequested).To(BeTrue())
+	})
+})
+
+type stubReclaimer struct {
+	dry []bool
+}
+
+func (*stubReclaimer) Registered() []reclaim.Category {
+	return []reclaim.Category{reclaim.CategoryModels}
+}
+func (s *stubReclaimer) Plan(_ context.Context, cat reclaim.Category, _ int64) (reclaim.Report, error) {
+	s.dry = append(s.dry, true)
+	return reclaim.Report{Category: cat, Enabled: true, Used: 10, Plan: reclaim.Plan{Sufficient: true}}, nil
+}
+
+func (s *stubReclaimer) Reclaim(_ context.Context, cat reclaim.Category, _ int64) (reclaim.Result, error) {
+	s.dry = append(s.dry, false)
+	return reclaim.Result{Report: reclaim.Report{Category: cat, Enabled: true, Plan: reclaim.Plan{Sufficient: true}}}, nil
+}
+func (*stubReclaimer) Recent() []reclaim.Event { return nil }
+
+var _ = Describe("Storage reclaim", func() {
+	It("fails clearly when no enforcer is wired", func() {
+		c := &Client{}
+		_, err := c.StorageStatus(context.Background())
+		Expect(err).To(HaveOccurred())
+		_, err = c.StorageReclaim(context.Background(), "models", true, 0)
+		Expect(err).To(HaveOccurred())
+	})
+
+	It("reads the status and plans or runs through the enforcer", func() {
+		src := &stubReclaimer{}
+		c := &Client{Reclaim: src}
+		st, err := c.StorageStatus(context.Background())
+		Expect(err).ToNot(HaveOccurred())
+		Expect(st.Categories).To(HaveLen(3))
+		Expect(st.Categories[0].UsedBytes).To(Equal(int64(10)))
+
+		plan, err := c.StorageReclaim(context.Background(), "models", true, 0)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(plan.DryRun).To(BeTrue())
+		plan, err = c.StorageReclaim(context.Background(), "models", false, 0)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(plan.DryRun).To(BeFalse())
+		Expect(src.dry).To(Equal([]bool{true, true, false}))
+
+		_, err = c.StorageReclaim(context.Background(), "cache", true, 0)
+		Expect(err).To(HaveOccurred())
 	})
 })

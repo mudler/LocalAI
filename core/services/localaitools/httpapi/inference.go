@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/http"
 	"net/url"
-	"sort"
 	"strings"
 
 	"github.com/mudler/LocalAI/core/config"
@@ -90,7 +89,8 @@ func (c *Client) doInference(req *http.Request) (*http.Response, error) {
 
 // FirstModel implements localaitools.ModelChooser with the capability list of
 // the remote server: the first model by name that is not disabled and has the
-// use case.
+// use case, preferring one the server reports as loaded. An older server sends
+// no loaded flag, and the order is then by name only.
 func (c *Client) FirstModel(ctx context.Context, use config.ModelConfigUsecase) (string, error) {
 	label := ""
 	for name, flag := range config.GetAllModelConfigUsecases() {
@@ -106,12 +106,14 @@ func (c *Client) FirstModel(ctx context.Context, use config.ModelConfigUsecase) 
 			ID           string   `json:"id"`
 			Capabilities []string `json:"capabilities"`
 			Disabled     bool     `json:"disabled"`
+			Loaded       bool     `json:"loaded"`
 		} `json:"data"`
 	}
 	if err := c.do(ctx, http.MethodGet, routeModelsCapabilities, nil, &resp); err != nil {
 		return "", err
 	}
 	var names []string
+	loaded := map[string]bool{}
 	for _, m := range resp.Data {
 		if m.Disabled {
 			continue
@@ -119,15 +121,12 @@ func (c *Client) FirstModel(ctx context.Context, use config.ModelConfigUsecase) 
 		for _, cap := range m.Capabilities {
 			if cap == label {
 				names = append(names, m.ID)
+				loaded[m.ID] = m.Loaded
 				break
 			}
 		}
 	}
-	if len(names) == 0 {
-		return "", nil
-	}
-	sort.Strings(names)
-	return names[0], nil
+	return localaitools.FirstPreferLoaded(names, loaded), nil
 }
 
 // ---- Client (inference) ----

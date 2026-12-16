@@ -107,7 +107,9 @@
     "retryFailed": "Percobaan ulang gagal: {{message}}",
     "addonNeedsReview": "Paket meminta akses host lebih banyak daripada yang Anda setujui.",
     "review": "Tinjau",
-    "reviewLabel": "Tinjau {{name}}"
+    "reviewLabel": "Tinjau {{name}}",
+    "fileOf": "Berkas {{index}} dari {{count}}: {{name}}",
+    "file": "Berkas: {{name}}"
   },
   "overview": {
     "title": "Ringkasan",

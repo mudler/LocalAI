@@ -120,12 +120,34 @@ test.describe('Home setups', () => {
     await expect(page.getByTestId('setup-manage-name-my-default')).toHaveValue('My default')
   })
 
+  test('the tabs sit on the top edge of the card, the active one joined to it', async ({ page }) => {
+    await server(page, { setups: { default: 'coding', setups: [CODING, WRITING] } })
+    await open(page)
+    const tab = page.getByTestId('setup-tab-coding')
+    await expect(tab).toHaveAttribute('aria-pressed', 'true')
+    const tabBox = await tab.boundingBox()
+    const card = page.locator('.home-compose .home-cmd')
+    const cardBox = await card.boundingBox()
+    // No gap: the tab ends on the card's first pixel row, so it covers the
+    // card's top edge, and it starts at the card's left edge.
+    expect(Math.abs(tabBox.y + tabBox.height - (cardBox.y + 1))).toBeLessThanOrEqual(0.5)
+    expect(Math.abs(tabBox.x - cardBox.x)).toBeLessThanOrEqual(1)
+    // The card has a square corner under the tabs and the same surface as the tab.
+    expect(await card.evaluate((el) => getComputedStyle(el).borderTopLeftRadius)).toBe('0px')
+    const surfaces = await Promise.all([tab, card].map((l) => l.evaluate((el) => getComputedStyle(el).backgroundColor)))
+    expect(surfaces[0]).toBe(surfaces[1])
+  })
+
   test('the default setup is applied on open', async ({ page }) => {
     await server(page, { setups: { default: 'coding', setups: [CODING, WRITING] } })
     await open(page)
     await expect(chipName(page)).toHaveText('Coding')
     await expect(page.getByTestId('home-model-chip')).toContainText('gemma-4-e4b-it-qat-q4_0')
-    await expect(line(page)).toContainText('Coding · gemma-4-e4b-it-qat-q4_0 · Your files, office · Effort High')
+    // Nothing is repeated under the composer while the setup is untouched: the
+    // setup name, model, tools and effort are on the chips, so the line falls
+    // back to the ready line.
+    await expect(line(page)).toHaveCount(0)
+    await expect(page.getByTestId('chat-ready')).toContainText('gemma-4-e4b-it-qat-q4_0')
     await expect(page.getByTestId('setup-chip-edited')).toHaveCount(0)
     await expect(await toolSwitch(page, 'Look things up online')).toBeVisible()
   })
@@ -138,7 +160,6 @@ test.describe('Home setups', () => {
     await expect(chipName(page)).toHaveText('Writing')
     await expect(page.getByTestId('home-model-chip')).toContainText('qwen3-32b-instruct')
     await expect(page.getByTestId('chat-effort-button')).toContainText('Low')
-    await expect(line(page)).toContainText('Effort Low')
     await expect(page.getByTestId('setup-chip-edited')).toHaveCount(0)
     const web = await toolSwitch(page, 'Look things up online')
     await expect(web).toHaveAttribute('aria-checked', 'true')
@@ -157,6 +178,9 @@ test.describe('Home setups', () => {
     // Reset puts the switch back.
     await page.getByTestId('setup-reset').click()
     await expect(page.getByTestId('setup-chip-edited')).toHaveCount(0)
+    // With no edit left, the line has nothing to offer and goes away.
+    await expect(page.getByTestId('setup-line')).toHaveCount(0)
+    await expect(page.getByTestId('chat-ready')).toBeVisible()
     files = await toolSwitch(page, 'Your files')
     await expect(files).toHaveAttribute('aria-checked', 'true')
     await files.click()
@@ -184,6 +208,16 @@ test.describe('Home setups', () => {
     await page.getByTestId('setup-chip-button').click()
     await expect(page.getByTestId('setup-option-quick-draft')).toBeVisible()
     await expect(page.getByTestId('setup-option-coding')).toBeVisible()
+  })
+
+  test('a tab applies its setup and says which one is in use', async ({ page }) => {
+    await server(page, { setups: { default: 'coding', setups: [CODING, WRITING] } })
+    await open(page)
+    await expect(page.getByTestId('setup-tab-coding')).toHaveAttribute('aria-pressed', 'true')
+    await page.getByTestId(`setup-tab-${WRITING.id}`).click()
+    await expect(page.getByTestId(`setup-tab-${WRITING.id}`)).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByTestId('setup-tab-coding')).toHaveAttribute('aria-pressed', 'false')
+    await expect(chipName(page)).toHaveText(WRITING.name)
   })
 
   test('the setup menu is a ListPicker: arrows and Enter apply a setup, Tab reaches its footer', async ({ page }) => {
@@ -348,7 +382,7 @@ test.describe('Home setups', () => {
     await expect(page.getByTestId('setup-chip-edited')).toHaveCount(0)
   })
 
-  test('the tools summary of the line agrees with the Tools badge', async ({ page }) => {
+  test('the Tools badge agrees with the setup switches', async ({ page }) => {
     await server(page, {
       servers: [{ name: 'crm', off: false, usable: true }],
       setups: { default: 'addon', setups: [
@@ -358,17 +392,15 @@ test.describe('Home setups', () => {
       ] },
     })
     await open(page)
-    const text = page.getByTestId('setup-line-text')
+    // The setup name and the tools are shown by the chips only: the Tools badge
+    // is the single summary of the tools.
     await expect(chipName(page)).toHaveText('Addon only')
-    await expect(text).toContainText('· office ·')
+    await expect(line(page)).toHaveCount(0)
     await expect(page.getByTestId('chat-tools-count')).toHaveText('1')
     await pick(page, 'mcp')
-    await expect(text).toContainText('· crm ·')
     await expect(page.getByTestId('chat-tools-count')).toHaveText('1')
     await pick(page, 'all')
-    await expect(text).toContainText('· 4 tools ·')
     await expect(page.getByTestId('chat-tools-count')).toHaveText('4')
-    await expect(text).not.toContainText('No tools')
   })
 
   test('a switch changed right after a setup is applied still shows edited', async ({ page }) => {
@@ -441,6 +473,23 @@ test.describe('Home setups', () => {
     await expect(page).toHaveURL(/\/app\/chats\/n1$/)
     await expect.poll(() => seen.puts.length).toBe(1)
     expect(seen.puts[0]).toEqual({ default: 'writing', setups: [CODING, WRITING] })
+  })
+
+  test('Save as new on a setup whose model is missing saves the model in use', async ({ page }) => {
+    const seen = await server(page, { setups: { default: 'ghost', setups: [{ id: 'ghost', name: 'Ghost', model: 'gone-model-7b', effort: '' }] } })
+    await open(page)
+    await expect(page.getByTestId('setup-warning')).toContainText('gone-model-7b')
+    await page.getByTestId('chat-effort-button').click()
+    await page.getByTestId('chat-effort-low').click()
+    await page.getByTestId('setup-save-new').click()
+    await page.getByTestId('setup-name-input').fill('Mine')
+    await page.getByTestId('setup-name-save').click()
+    await expect(chipName(page)).toHaveText('Mine')
+    await expect.poll(() => seen.puts.length).toBe(1)
+    expect(seen.puts[0].setups[1]).toMatchObject({ name: 'Mine', model: 'qwen3-8b-instruct', effort: 'low' })
+    // The setup it was saved from keeps its own model.
+    expect(seen.puts[0].setups[0]).toMatchObject({ id: 'ghost', model: 'gone-model-7b' })
+    await expect(page.getByTestId('setup-warning')).toHaveCount(0)
   })
 
   test('the missing-model warning goes once another model is picked', async ({ page }) => {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/subtle"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -48,7 +49,10 @@ type providerEntry struct {
 	oauth2Config oauth2.Config
 	oidcVerifier *oidc.IDTokenVerifier // nil for GitHub (API-based user info)
 	name         string
-	userInfoURL  string // only used for GitHub
+	apiURL       string // GitHub only: base URL of the REST API
+	// allowedOrgs is GitHub only: lower-case org logins. When not empty, a
+	// sign-in needs an active membership of at least one of them.
+	allowedOrgs []string
 }
 
 // oauthUserInfo is a provider-agnostic representation of an authenticated user.
@@ -67,6 +71,10 @@ type oauthUserInfo struct {
 // OAuthManager manages multiple OAuth/OIDC providers.
 type OAuthManager struct {
 	providers map[string]*providerEntry
+	// localAuth and linkVerifiedEmail decide what a first OAuth/OIDC sign-in
+	// does when a local account has the same email; see localAccountDecision.
+	localAuth         bool
+	linkVerifiedEmail bool
 }
 
 // OAuthParams groups the parameters needed to create an OAuthManager.
@@ -76,13 +84,30 @@ type OAuthParams struct {
 	OIDCIssuer         string
 	OIDCClientID       string
 	OIDCClientSecret   string
+	// LocalAuth is true when local email and password sign-in is enabled.
+	// A first OAuth/OIDC sign-in with the email of a local account is then
+	// refused, or linked to it when LinkVerifiedEmail allows.
+	LocalAuth bool
+	// LinkVerifiedEmail lets a first OAuth/OIDC sign-in whose email the
+	// provider verified sign in to the local account with that email,
+	// instead of being refused. Off by default.
+	LinkVerifiedEmail bool
+	// GitHubAllowedOrgs limits GitHub sign-in to active members of at least
+	// one of these orgs (case-insensitive). Empty means no limit. When set,
+	// the read:org scope is requested.
+	GitHubAllowedOrgs []string
 }
 
 // NewOAuthManager creates an OAuthManager from the given params.
 func NewOAuthManager(baseURL string, params OAuthParams) (*OAuthManager, error) {
-	m := &OAuthManager{providers: make(map[string]*providerEntry)}
+	m := &OAuthManager{providers: make(map[string]*providerEntry), localAuth: params.LocalAuth, linkVerifiedEmail: params.LinkVerifiedEmail}
 
 	if params.GitHubClientID != "" {
+		allowedOrgs := normalizeGitHubOrgs(params.GitHubAllowedOrgs)
+		scopes := []string{"user:email", "read:user"}
+		if len(allowedOrgs) > 0 {
+			scopes = append(scopes, githubOrgScope)
+		}
 		m.providers[ProviderGitHub] = &providerEntry{
 			name: ProviderGitHub,
 			oauth2Config: oauth2.Config{
@@ -90,9 +115,10 @@ func NewOAuthManager(baseURL string, params OAuthParams) (*OAuthManager, error) 
 				ClientSecret: params.GitHubClientSecret,
 				Endpoint:     githubOAuth.Endpoint,
 				RedirectURL:  baseURL + "/api/auth/github/callback",
-				Scopes:       []string{"user:email", "read:user"},
+				Scopes:       scopes,
 			},
-			userInfoURL: "https://api.github.com/user",
+			apiURL:      defaultGitHubAPIURL,
+			allowedOrgs: allowedOrgs,
 		}
 	}
 
@@ -222,7 +248,7 @@ func (m *OAuthManager) CallbackHandler(providerName string, db *gorm.DB, adminEm
 		if provider.oidcVerifier != nil {
 			userInfo, err = extractOIDCUserInfo(ctx, provider.oidcVerifier, token)
 		} else {
-			userInfo, err = fetchGitHubUserInfoAsOAuth(ctx, token.AccessToken)
+			userInfo, err = fetchGitHubUserInfoAsOAuth(ctx, provider.apiURL, token.AccessToken)
 		}
 		if err != nil {
 			// Surface the real cause server-side: ID-token verify failures (issuer/
@@ -231,6 +257,20 @@ func (m *OAuthManager) CallbackHandler(providerName string, db *gorm.DB, adminEm
 			// gets the generic message below; details go to logs only. See #10677.
 			xlog.Error("OAuth callback: failed to resolve user info", "provider", providerName, "error", err)
 			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to fetch user info"})
+		}
+
+		// The org limit is checked at every sign-in, before an account is
+		// created, linked or signed in to: someone who left the org cannot
+		// sign in again, and the first account (the admin) must pass too.
+		if len(provider.allowedOrgs) > 0 {
+			if err := checkGitHubOrgMembership(ctx, provider.apiURL, token.AccessToken, provider.allowedOrgs); err != nil {
+				if errors.Is(err, errGitHubNotMember) {
+					xlog.Info("GitHub sign-in refused: not an active member of an allowed org", "subject", userInfo.Subject, "detail", err)
+					return c.Redirect(http.StatusTemporaryRedirect, "/login?error="+ErrGitHubOrgRequired)
+				}
+				xlog.Error("GitHub sign-in refused: org membership check failed", "subject", userInfo.Subject, "error", err)
+				return c.Redirect(http.StatusTemporaryRedirect, "/login?error="+ErrGitHubOrgCheckFailed)
+			}
 		}
 
 		// Retrieve invite code from cookie if present
@@ -253,7 +293,24 @@ func (m *OAuthManager) CallbackHandler(providerName string, db *gorm.DB, adminEm
 		userExists := db.Where("provider = ? AND subject = ?", providerName, userInfo.Subject).First(&existingUser).Error == nil
 
 		var user *User
-		if userExists {
+		if !userExists {
+			// One email must not silently become two accounts: a first
+			// sign-in with the email of a local account signs in to it only
+			// when the operator allowed it and the provider verified the
+			// email; otherwise it is refused.
+			local, decision := localAccountDecision(db, userInfo.Email, userInfo.EmailVerified, m.localAuth, m.linkVerifiedEmail)
+			switch decision {
+			case localAccountRefuse:
+				xlog.Info("OAuth sign-in refused: a local account has this email", "provider", providerName)
+				return c.Redirect(http.StatusTemporaryRedirect, "/login?error="+ErrLocalAccountExists)
+			case localAccountLink:
+				xlog.Info("OAuth sign-in linked to the local account with the verified email", "provider", providerName, "user", local.ID)
+				user = local
+			}
+		}
+		// A linked local account (user set above) keeps its provider,
+		// password and profile as they are.
+		if user == nil && userExists {
 			// Existing user — update profile fields, no invite gating needed
 			existingUser.Name = userInfo.Name
 			existingUser.AvatarURL = userInfo.AvatarURL
@@ -262,10 +319,17 @@ func (m *OAuthManager) CallbackHandler(providerName string, db *gorm.DB, adminEm
 			}
 			db.Save(&existingUser)
 			user = &existingUser
-		} else {
+		} else if user == nil {
 			// New user — validate invite BEFORE creating, inside a transaction
 			var validInvite *InviteCode
-			txErr := db.Transaction(func(tx *gorm.DB) error {
+			txErr := WithUserSeats(db, func(tx *gorm.DB) error {
+				// Refuse a first sign-in when the user limit is reached.
+				if err := LockUserSeats(tx); err != nil {
+					return err
+				}
+				if err := CheckUserSeat(tx); err != nil {
+					return err
+				}
 				email := ""
 				if userInfo.Email != "" {
 					email = strings.ToLower(strings.TrimSpace(userInfo.Email))
@@ -319,6 +383,9 @@ func (m *OAuthManager) CallbackHandler(providerName string, db *gorm.DB, adminEm
 			})
 
 			if txErr != nil {
+				if errors.Is(txErr, ErrUserLimit) {
+					return c.Redirect(http.StatusTemporaryRedirect, "/login?error=user_limit_reached")
+				}
 				msg := txErr.Error()
 				if msg == "invite_required" {
 					return c.Redirect(http.StatusTemporaryRedirect, "/login?error=invite_required")
@@ -404,8 +471,8 @@ type githubEmail struct {
 // fetchGitHubUserInfoAsOAuth fetches GitHub user info and returns it as oauthUserInfo.
 // GitHub only surfaces verified emails (public profile email and the
 // /user/emails Verified=true filter), so a non-empty email is always verified.
-func fetchGitHubUserInfoAsOAuth(ctx context.Context, accessToken string) (*oauthUserInfo, error) {
-	info, err := fetchGitHubUserInfo(ctx, accessToken)
+func fetchGitHubUserInfoAsOAuth(ctx context.Context, apiURL, accessToken string) (*oauthUserInfo, error) {
+	info, err := fetchGitHubUserInfo(ctx, apiURL, accessToken)
 	if err != nil {
 		return nil, err
 	}
@@ -418,10 +485,10 @@ func fetchGitHubUserInfoAsOAuth(ctx context.Context, accessToken string) (*oauth
 	}, nil
 }
 
-func fetchGitHubUserInfo(ctx context.Context, accessToken string) (*githubUserInfo, error) {
+func fetchGitHubUserInfo(ctx context.Context, apiURL, accessToken string) (*githubUserInfo, error) {
 	client := httpclient.NewWithTimeout(10 * time.Second)
 
-	req, _ := http.NewRequestWithContext(ctx, "GET", "https://api.github.com/user", nil)
+	req, _ := http.NewRequestWithContext(ctx, "GET", apiURL+"/user", nil)
 	req.Header.Set("Authorization", "Bearer "+accessToken)
 	req.Header.Set("Accept", "application/json")
 
@@ -443,16 +510,16 @@ func fetchGitHubUserInfo(ctx context.Context, accessToken string) (*githubUserIn
 
 	// If no public email, fetch from /user/emails
 	if info.Email == "" {
-		info.Email, _ = fetchGitHubPrimaryEmail(ctx, accessToken)
+		info.Email, _ = fetchGitHubPrimaryEmail(ctx, apiURL, accessToken)
 	}
 
 	return &info, nil
 }
 
-func fetchGitHubPrimaryEmail(ctx context.Context, accessToken string) (string, error) {
+func fetchGitHubPrimaryEmail(ctx context.Context, apiURL, accessToken string) (string, error) {
 	client := httpclient.NewWithTimeout(10 * time.Second)
 
-	req, _ := http.NewRequestWithContext(ctx, "GET", "https://api.github.com/user/emails", nil)
+	req, _ := http.NewRequestWithContext(ctx, "GET", apiURL+"/user/emails", nil)
 	req.Header.Set("Authorization", "Bearer "+accessToken)
 	req.Header.Set("Accept", "application/json")
 

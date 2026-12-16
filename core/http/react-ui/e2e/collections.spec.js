@@ -87,4 +87,37 @@ test.describe('Collections page', () => {
     })
     expect(typeof postedBody.update_interval).toBe('number')
   })
+
+  test('deletes a collection from its pane after a confirmation', async ({ page }) => {
+    let deleted = ''
+    let names = ['docs', 'keep']
+    await page.route(/\/api\/collections(\?.*)?$/, route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ collections: names }) }))
+    await page.route('**/api/collections/docs/entries', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ entries: [] }) }))
+    await page.route('**/api/collections/docs/sources', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ sources: [] }) }))
+    await page.route(/\/api\/collections\/docs(\?.*)?$/, async route => {
+      if (route.request().method() !== 'DELETE') return route.fallback()
+      deleted = route.request().url()
+      names = ['keep']
+      await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ status: 'ok', name: 'docs' }) })
+    })
+
+    await page.goto('/app/collections/docs')
+    await page.getByTestId('collection-delete').click()
+    await expect(page.getByRole('alertdialog')).toContainText('Delete collection "docs"?')
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click()
+
+    await expect.poll(() => deleted).toMatch(/\/api\/collections\/docs$/)
+    await expect(page).toHaveURL(/\/app\/collections$/)
+    await expect(page.getByText('Collection "docs" deleted')).toBeVisible()
+  })
+
+  test('offers no delete for a collection shared with the user', async ({ page }) => {
+    await page.route(/\/api\/collections(\?.*)?$/, route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({
+      collections: [], sharing: true, shared: [{ name: 'manuals', title: 'manuals', owner: 'Alice', role: 'editor' }],
+    }) }))
+    await page.route('**/api/collections/manuals/entries', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ entries: [] }) }))
+    await page.goto('/app/collections/manuals')
+    await expect(page.getByTestId('collection-shared-by')).toBeVisible()
+    await expect(page.getByTestId('collection-delete')).toHaveCount(0)
+  })
 })

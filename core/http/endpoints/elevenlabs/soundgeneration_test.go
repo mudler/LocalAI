@@ -126,7 +126,7 @@ var _ = Describe("Sound Expansion HTTP", func() {
 		Expect(json.Unmarshal(data, &decoded)).To(Succeed())
 		c.Set(middleware.CONTEXT_LOCALS_KEY_LOCALAI_REQUEST, &decoded)
 		c.Set(middleware.CONTEXT_LOCALS_KEY_MODEL_CONFIG, &audioCfg)
-		return elevenlabs.SoundGenerationEndpoint(cl, ml, app, nil)(c)
+		return elevenlabs.SoundGenerationEndpoint(cl, ml, app, nil, nil)(c)
 	}
 	It("forwards one strict schema-backed required tool without installed grammar", func() {
 		chatCfg.Backend = "llama"

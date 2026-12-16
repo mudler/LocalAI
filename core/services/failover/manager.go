@@ -240,6 +240,10 @@ func (m *Manager) syncLocked() {
 				m.setTargetLocked(ts, StateMissing, ReasonMissing, "target is itself a failover chain")
 				continue
 			}
+			if chain, ok := config.RouterChainCandidate(&tc, m.src.GetModelConfig); ok {
+				m.setTargetLocked(ts, StateMissing, ReasonMissing, fmt.Sprintf("target is a router that routes to the failover chain %q (chains do not nest)", chain))
+				continue
+			}
 			ts.kind = KindOf(tc)
 			ts.serving = tc.Name
 			if t.Warm && ts.kind == KindLocal {

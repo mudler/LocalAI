@@ -117,6 +117,24 @@ export function withSecretsPlaintextFile(c: LauncherConfig, on: boolean): Launch
   return { ...c, extra }
 }
 
+/** The startup server settings the user changed, by flag (core/serverSettings.ts). Credentials are not here. */
+export const SERVER_SETTINGS_KEY = 'server_settings'
+
+export function serverSettingValues(c: LauncherConfig): Record<string, string> {
+  const v = c.extra[SERVER_SETTINGS_KEY]
+  const out: Record<string, string> = {}
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return out
+  for (const [k, value] of Object.entries(v)) if (typeof value === 'string') out[k] = value
+  return out
+}
+
+export function withServerSettingValues(c: LauncherConfig, values: Record<string, string>): LauncherConfig {
+  const extra = { ...c.extra }
+  if (Object.keys(values).length > 0) extra[SERVER_SETTINGS_KEY] = values
+  else delete extra[SERVER_SETTINGS_KEY]
+  return { ...c, extra }
+}
+
 /** The rules of the registry credentials. Secrets are not here: they live in the secret store as `cred:<id>`. */
 export const REGISTRY_CREDENTIALS_KEY = 'registry_credentials'
 

@@ -26,6 +26,10 @@ const (
 	KindConnector = "connector"
 )
 
+// ReasonNoOwner is the reason of an item of no user on a server with accounts
+// and no legacy owner (LOCALAI_AUTH_LEGACY_OWNER): nobody can see it.
+const ReasonNoOwner = "the item has no owner: make it again in the new pages"
+
 // Statuses of an item.
 const (
 	StatusConverted = "converted"
@@ -63,6 +67,17 @@ func (r Report) Counts() map[string]int {
 	return c
 }
 
+// Unowned returns how many items were left because they have no owner.
+func (r Report) Unowned() int {
+	n := 0
+	for _, i := range r.Items {
+		if i.User == "" && i.Reason == ReasonNoOwner {
+			n++
+		}
+	}
+	return n
+}
+
 // ForUser returns the items of one user, as a report.
 func (r Report) ForUser(user string) Report {
 	out := Report{At: r.At}
@@ -98,6 +113,10 @@ type Sources struct {
 	// AuthEnabled says whether users have accounts. Without it every old item
 	// belongs to the one anonymous user.
 	AuthEnabled bool
+	// RootOwner is the user that owns the items of no user: the legacy owner
+	// (LOCALAI_AUTH_LEGACY_OWNER), who keeps the storage created while auth was
+	// off. Empty: with accounts, such items are not converted.
+	RootOwner string
 	// Zone is the IANA name of the zone the old cron tasks ran in, the server's
 	// local zone. It is empty when that zone is UTC or cannot be named; then
 	// ZoneNote says what the report tells about it. See LocalZone.

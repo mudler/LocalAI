@@ -172,20 +172,36 @@ var drafting = &es.Drafting{
 	Group:    GroupSpeculative,
 	TypeKey:  "spec_type",
 	ModelKey: "draft_model",
-	// LocalAI turns MTP on for a model with an MTP head when the file names
-	// no kind (core/config ApplyMTPDefaults), so Off must say none.
+	// With no kind in the file LocalAI turns MTP on for a model with an MTP
+	// head (core/config ApplyMTPDefaults), and the backend drafts from the
+	// text for other models (patches/0093), so Off must say none.
 	OffType: "none",
 	// spec_max_streams is read by builds with paged serving and ignored by
 	// the others, so it is a plain option here.
 	Streams: &es.DraftStreams{
-		Option:  "spec_max_streams",
-		Default: "4 in builds with paged serving",
-		Doc:     "Pause drafting while more than this many requests generate, and resume when the load drops. 0 never pauses.",
+		Option: "spec_max_streams",
+		// Automatic (spec_mode auto, the default) picks it per drafter; the
+		// editor shows what the loaded model reported (engine_defaults).
+		Default:      "on Automatic 0, else 4",
+		FixedDefault: "4",
+		Doc:          "Pause drafting while more than this many requests generate, and resume when the load drops. 0 never pauses. Set a higher number to let more requests draft, or set spec_mode to off to stop drafting.",
+	},
+	// Drawn under every mode, not among the rarely used flags: it changes
+	// the speed of drafting more than any other flag.
+	Length: &es.DraftLength{
+		Key: "spec_mode", Auto: "auto", Off: "off",
+		Aliases:   map[string]string{"automatic": "auto", "none": "off"},
+		LegacyKey: "spec_adaptive", LegacyTrue: "adaptive", LegacyFalse: "fixed",
+		MaxKey: "spec_n_max",
 	},
 	Modes: []es.DraftMode{
 		{
 			ID: "off", Label: "Off",
-			Doc: "No drafting. Every token comes from the model alone.",
+			Doc: "No drafting at all: no draft model, no MTP and no drafting from the text. Writes spec_type: none.",
+		},
+		{
+			ID: "auto", Label: "Automatic", Unset: true,
+			Doc: "Nothing is set. LocalAI can draft from the text of the request and the answer, and stops where that does not pay.",
 		},
 		{
 			ID: "ngram", Label: "N-gram",
@@ -206,11 +222,66 @@ var drafting = &es.Drafting{
 			Doc:   "The model's own multi-token prediction head proposes the next tokens. No second model to load.",
 			Types: []string{"draft-mtp"},
 			Needs: es.NeedsMTPHead, Auto: true,
-			// The values LocalAI applies to a model with an MTP head
-			// (core/config mtpSpecOptions); a test keeps them equal.
-			Set:    map[string]any{"spec_n_max": 6, "spec_p_min": 0.75},
-			Fields: []string{"spec_n_max", "spec_p_min"},
+			// LocalAI applies only spec_type to a model with an MTP head
+			// (core/config mtpSpecOptions), so the mode writes no values
+			// and the backend's automatic mode picks the limit; a test
+			// keeps them equal.
+			Fields: []string{"spec_n_max", "spec_p_min", "spec_vocab_trim"},
 		},
+	},
+}
+
+// placementProfiles hold the one placement setup of the quick setup, Auto:
+// nothing about placement is written, so llama.cpp's fitting (-fit, on by
+// default) decides how many layers go to the GPU and which MoE experts stay in
+// system memory, from the free memory of the device when the model loads. The
+// fields, the tensor placement block, the MoE entries of the placement section
+// and the manual presets are the ways to override it; any of them reads back
+// as Custom.
+var placementProfiles = []es.Preset{
+	{
+		ID: "placementAuto", Name: "Auto (recommended)", Profile: true, Set: es.ProfileSetPlacement,
+		Description: "llama.cpp fits the model to the free memory when it loads: how many layers go to the GPU, and which MoE experts stay in system memory.",
+		BestFor:     "Most models. Override it only to place the model by hand.",
+		Settings: map[string]any{
+			"gpu_layers": nil, "override_tensor": nil, "n_cpu_ffn": nil, "moe_cache_cpu_share": nil, "moe_cache_host_mib": nil, "fit": nil,
+		},
+		Clears: []string{"cpu_moe", "n_cpu_moe", "moe_cache_mib"},
+	},
+}
+
+// draftProfiles are the drafting setups of the quick setup. Chat leaves the
+// draft mode on automatic, which measures while serving. Code editing keeps a
+// fixed length: on NVIDIA Thor the adaptive length was 12% and 8% slower than
+// a fixed one with n-gram drafting on code edits at 4 and 8 streams.
+var draftProfiles = []es.Preset{
+	{
+		ID: "draftOff", Name: "Off", Profile: true, Set: es.ProfileSetDrafting, DraftMode: "off",
+		Description: "No drafting at all: no draft model, no MTP and no drafting from the text. Writes spec_type: none.",
+		BestFor:     "Many parallel requests, and speed comparisons.",
+	},
+	{
+		ID: "draftAuto", Name: "Automatic", Profile: true, Set: es.ProfileSetDrafting, DraftMode: "auto",
+		Description: "Nothing is set. LocalAI can draft from the text of the request and the answer, and stops where that does not pay.",
+		BestFor:     "Normal chat.",
+		Settings:    map[string]any{"spec_mode": nil, "spec_adaptive": nil},
+	},
+	{
+		ID: "draftChat", Name: "Chat: draft model", Profile: true, Set: es.ProfileSetDrafting, DraftMode: "model",
+		Description: "A small draft model proposes tokens. The draft length is automatic: it is measured while serving.",
+		BestFor:     "Chat and prose.",
+		Settings:    map[string]any{"spec_mode": nil, "spec_adaptive": nil},
+	},
+	{
+		ID: "draftCode", Name: "Code editing: n-gram", Profile: true, Set: es.ProfileSetDrafting, DraftMode: "ngram",
+		Description: "N-gram drafting proposes text that is already in the context. No extra model. The draft length stays fixed.",
+		BestFor:     "Code edits and other output that repeats its input.",
+		Settings:    map[string]any{"spec_type": "ngram-mod", "spec_mode": "fixed", "spec_adaptive": nil},
+	},
+	{
+		ID: "draftMtp", Name: "MTP", Profile: true, Set: es.ProfileSetDrafting, DraftMode: "mtp",
+		Description: "The model's multi-token prediction head drafts, with the values LocalAI uses for MTP. Only for a model with an MTP head.",
+		BestFor:     "Models with an MTP head: no second model to load.",
 	},
 }
 
@@ -245,6 +316,12 @@ var presets = []es.Preset{
 	},
 }
 
+// allPresets lists the profiles, then the one-shot presets.
+func allPresets() []es.Preset {
+	out := append(append(append([]es.Preset{}, placementProfiles...), profiles...), draftProfiles...)
+	return append(append(out, patchProfiles()...), presets...)
+}
+
 // Engine returns the llama.cpp engine.
 func Engine() *es.Engine {
 	return &es.Engine{
@@ -260,14 +337,14 @@ func Engine() *es.Engine {
 			Excluded: []string{"ik-llama-cpp"},
 			Empty:    true,
 		},
-		Groups: []es.Group{GroupMemory, GroupSpeed, GroupServing, GroupPlacement, GroupSampling, GroupTemplate, GroupSpeculative, GroupAdvanced},
+		Groups: []es.Group{GroupMemory, GroupSpeed, GroupPatches, GroupServing, GroupPlacement, GroupSampling, GroupTemplate, GroupSpeculative, GroupAdvanced},
 		// Drawn closed: rarely used, and some of them turn other features off.
 		// The speculative group is the Drafting section, drawn open with its
 		// rarely used flags folded inside it.
 		Collapsed: []es.Group{GroupAdvanced},
-		Flags:     flags,
+		Flags:     append(append([]es.Flag{}, flags...), patchFlags()...),
 		Combined:  []es.Combined{loadMode, backendSampling},
-		Presets:   append(append([]es.Preset{}, profiles...), presets...),
+		Presets:   allPresets(),
 		// The MoE placement section of the editor writes these.
 		ReservedOptions: []string{"cpu_moe", "n_cpu_moe", "moe_cache_mib"},
 		Estimate: map[string]string{

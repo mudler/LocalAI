@@ -34,12 +34,16 @@ const (
 	routeModelsUpdates          = "/api/models/updates"
 	routeModelsUpdatesCheck     = "/api/models/updates/check"
 	routeNodes                  = "/api/nodes"
+	routeNodesDailyHistory      = "/api/nodes/history/daily"
+	routeResourcesDailyHistory  = "/api/resources/history/daily"
 	routeScheduling             = "/api/nodes/scheduling"
 	routeVRAMEstimate           = "/api/models/vram-estimate"
 	routeEngines                = "/api/engines"
 	routeBranding               = "/api/branding"
 	routePromptCache            = "/api/prompt-cache"
 	routePromptCacheClear       = "/api/prompt-cache/clear"
+	routeStorage                = "/api/storage"
+	routeStorageReclaim         = "/api/storage/reclaim"
 	routeSettings               = "/api/settings"
 	routeUsage                  = "/api/usage"
 	routeUsageAll               = "/api/usage/all"
@@ -65,6 +69,8 @@ const (
 	routePluginInstalls         = "/api/plugins/installs"
 	routeP2PSplitWorkers        = "/api/p2p/split-workers"
 	routeSharedFolders          = "/api/chats/admin/shared-folders"
+	routeAdminUsers             = "/api/auth/admin/users"
+	routeAdminFeatures          = "/api/auth/admin/features"
 	routeSharedFolderRestore    = "/api/chats/admin/shared-folders/restore"
 	routeSharedFolderEvents     = "/api/chats/admin/shared-folders/events"
 	routeChatTools              = "/api/chats/admin/tools"
@@ -124,6 +130,10 @@ func routeNodeSplitServer(id string) string {
 
 func routeNodeLimits(id string) string {
 	return "/api/nodes/" + url.PathEscape(id) + "/limits"
+}
+
+func routeNodeReclaim(id string) string {
+	return "/api/nodes/" + url.PathEscape(id) + "/reclaim"
 }
 
 func routeNodeVRAMBudget(id string) string {

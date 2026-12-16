@@ -47,7 +47,7 @@ func ruleText(w triggers.Trigger) string {
 	if t := strings.TrimSpace(r.Tasks); t != "" {
 		b.WriteString(" The owner's task defaults, in their words: " + t)
 	}
-	b.WriteString(" You may adjust the time for one item within these rules (a call with other people may need a brief with a lead time; " +
+	b.WriteString(" You may adjust the time for one item within these rules (an item may need a brief with a lead time; " +
 		"an item in quiet hours moves to the evening before), and you say so when you do.")
 	return b.String()
 }
@@ -122,8 +122,9 @@ func dataBlock(fs []watchFacts) string {
 }
 
 // watchBrief is the part of the first message of a watch run that the host
-// writes after the watch's prompt.
-func watchBrief(w triggers.Trigger, run triggers.Run) string {
+// writes after the watch's prompt. hints are the add-on's own advice for its
+// items (EventDeclaration.Hint): the host knows nothing of what an item is.
+func watchBrief(w triggers.Trigger, run triggers.Run, hints []string) string {
 	fs := factsOf(run.Payload)
 	var b strings.Builder
 	b.WriteString("You are a watch on " + w.Source + ". These items need a decision:\n")
@@ -131,8 +132,11 @@ func watchBrief(w triggers.Trigger, run triggers.Run) string {
 		b.WriteString(itemLine(w, f) + "\n")
 	}
 	b.WriteString(ruleText(w) + "\n")
-	fmt.Fprintf(&b, "For each item, call %s with its key (or no reminder when the rule and the task defaults say none). "+
-		"For a call or meeting with other people, consider a prep task with a lead time. Read whatever helps (mail, files, notes, memory, the source's own tools). ", SetReminderName)
+	fmt.Fprintf(&b, "For each item, call %s with its key (or no reminder when the rule and the task defaults say none). ", SetReminderName)
+	for _, hint := range hints {
+		b.WriteString(hint + " ")
+	}
+	b.WriteString("Read whatever helps (mail, files, notes, memory, the source's own tools). ")
 	if w.Route.TargetOrDefault() == triggers.TargetChannel {
 		b.WriteString("Your answer goes to a channel others may read: do not quote private mail, files or notes there. ")
 	}

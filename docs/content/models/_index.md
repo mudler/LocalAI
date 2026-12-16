@@ -7,7 +7,7 @@ description = "Browse and install models from the model gallery, with the web in
 keywords = ["models","gallery","install model"]
 +++
 
-The model gallery is a curated collection of models configurations for [LocalAI](https://github.com/go-skynet/LocalAI) that enables one-click install of models directly from the LocalAI Web interface.
+The model gallery is a curated collection of models configurations for [LocalAI](https://github.com/mudler/LocalAI) that enables one-click install of models directly from the LocalAI Web interface.
 
 To see what the models can do, such as text, speech, images and video, see [What models can do]({{% relref "/models/capabilities" %}}). For engines with their own page, see [Engines]({{% relref "/models/engines" %}}). To fine-tune or quantize a model, see [Train and quantize]({{% relref "/models/training" %}}).
 
@@ -32,14 +32,42 @@ lifecycle and has two views:
 - **Explore** browses configured galleries and installs models. It is one
   dense table: each row shows the model's size, a bar for the memory it needs at
   the chosen context length, and the headroom in words ("3.7 free", "+1.5 on
-  CPU", "0.9 over"). Capability chips show how many models each one matches.
-  Select a row to open the details beside the table: the fit on this machine,
-  VRAM by context length, variants, files, links, tags and licence. This is the
-  default view.
+  CPU", "0.9 over"). Select a row to open the details beside the table: the
+  fit on this machine, VRAM by context length, variants, files, links, tags
+  and licence. With no row selected, the table takes the full width. This is
+  the default view.
 - **Installed** lists local model configurations in the same table, with their
   running, idle, disabled, pinned, and distributed state and their size on disk.
   Load or stop a model from its row, or select it to edit its configuration,
   open a supported use case, inspect backend logs, or remove it.
+
+The page header holds the view switcher (**Explore**, **Installed** and, for an
+administrator, **Remotes**), the host chip and **Add model**. **Add model**
+opens a menu: **Write a configuration** opens the model editor, **Import a
+model** imports from a Hugging Face reference, a URL or a path on the host, and
+**Connect a remote** (administrators only) adds models that run on another
+server. The host chip shows the free space on the models disk. Select it to see
+**Your host**: the GPU, the memory and the disk, **Free up space**, and in
+Explore the models that fit this machine best.
+
+Under the header, one toolbar row holds the controls of the view:
+
+- The library menu (**All libraries**) picks one model library or one online
+  source, and opens **Manage libraries** and the search **Sources**.
+- The search box. Press `/` to go to it.
+- **Context** (Explore only) sets the context length that sizes and fit are
+  estimated at.
+- **Filters** opens the switches (**One row per model**, **GGUF only** for an
+  online source, **Fits in memory** or **Fits in GPU**), the use cases with the
+  number of models each one matches, and the backend. In Installed, it holds
+  the state filter. The button shows how many filters are on, and the line
+  under the toolbar shows one chip for each, with an **x** to remove it. On a
+  phone, **Filters** opens a sheet that also holds the library menu, the
+  context length and the row density.
+- The density button switches between comfortable and compact rows (key `d`).
+
+The keyboard button under the table, or the `?` key, lists the keyboard
+shortcuts.
 
 Both views store the view, search, filter, and selection in the URL. Installing
 from Explore does not move you away from the catalog; the entry updates in place
@@ -165,13 +193,14 @@ the previous and next model of the list, and `Esc` goes back to the list.
 
 ### Disk and cleanup
 
-When the server reports the disk that holds the models directory, a strip in the
-page header shows how much of it is free. It turns amber when less than 10
-percent, or less than 20 GB, is free. In Explore, the details of a model say how
-much disk an install leaves free. The strip is hidden when the disk cannot be
-read, and on a distributed controller, where the models live on the workers.
+When the server reports the disk that holds the models directory, the host chip
+in the page header shows how much of it is free. It turns amber when less than
+10 percent, or less than 20 GB, is free. In Explore, the details of a model say
+how much disk an install leaves free. When the disk cannot be read, and on a
+distributed controller, where the models live on the workers, the chip shows
+the memory instead and has no disk line.
 
-Select the strip to open the cleanup review. LocalAI does not record when a
+Select the chip, then **Free up space**, to open the cleanup review. LocalAI does not record when a
 model was last used or how often, so the review says so and ranks installed
 models only by what it can see:
 
@@ -200,6 +229,12 @@ confirm, the review checks again and lists what will go, why, and how much it
 frees. Removal then waits 30 seconds, during which you can undo it; the delete
 request is sent only when that time ends. If you leave the page during the wait,
 nothing is deleted.
+
+A delete is a job in the same queue as installs and upgrades. When the model
+operations that run now take every slot (a long download, for example), the
+delete waits for them, and the files stay on disk until it runs. The page then
+says that the delete is queued, not that the model was deleted, and **Activity**
+shows the queued delete until it ends. A delete that fails shows its error.
 
 ## LFM2.5-24B-A2B
 
@@ -350,11 +385,11 @@ This removal does not delete previously installed models. Remove that configurat
 
 ## Search Hugging Face and other sources
 
-Models that are not in a gallery can be found from the **Models** page or with the API. On the **Explore** tab, a chip next to the library chips searches one source with the search box. **Hugging Face** is built in. Other sources come from add-ons, and each installed source is on as soon as the add-on is installed: the [Pirate Face search]({{% relref "/addons/catalogue/models-and-media/pirateface-search" %}}) add-on adds **Pirate Face** (tagged p2p), and the [Ollama search]({{% relref "/addons/catalogue/models-and-media/ollama-search" %}}) add-on adds **Ollama**. The **Sources** button, shown when more than Hugging Face is installed, opens the panel where you turn each installed source off or on again. Every source is on until you turn it off. The choice is yours, is kept with your account and takes effect at once. The results use the same table as the gallery, under a header such as "From Hugging Face". Memory fit is measured against your machine at the chosen context, and sizes load as rows scroll into view. Open a row to see one line per quantization with its size and fit, pick one, and press **Install**. The install runs through `POST /models/import-uri` with that quantization. With nothing typed, **Hugging Face** shows its newest models under "Latest on Hugging Face" (the models API sorted by creation date, with the same GGUF filter as a search). A source that has no list of new models, such as Pirate Face, shows a note until you search it. Use **Load more** for more results (up to 50 per source). A gated Pirate Face model cannot be installed from here.
+Models that are not in a gallery can be found from the **Models** page or with the API. On the **Explore** tab, the library menu lists each source after the libraries. Pick one to search it with the search box. **Hugging Face** is built in. Other sources come from add-ons, and each installed source is on as soon as the add-on is installed: the [Pirate Face search]({{% relref "/addons/catalogue/models-and-media/pirateface-search" %}}) add-on adds **Pirate Face** (tagged p2p), and the [Ollama search]({{% relref "/addons/catalogue/models-and-media/ollama-search" %}}) add-on adds **Ollama**. The **Sources** item of the library menu, shown when more than Hugging Face is installed, opens the panel where you turn each installed source off or on again. Every source is on until you turn it off. The choice is yours, is kept with your account and takes effect at once. The results use the same table as the gallery, under a header such as "From Hugging Face". Memory fit is measured against your machine at the chosen context, and sizes load as rows scroll into view. Open a row to see one line per quantization with its size and fit, pick one, and press **Install**. The install runs through `POST /models/import-uri` with that quantization. With nothing typed, **Hugging Face** shows its newest models under "Latest on Hugging Face" (the models API sorted by creation date, with the same GGUF filter as a search). A source that has no list of new models, such as Pirate Face, shows a note until you search it. Use **Load more** for more results (up to 50 per source). A gated Pirate Face model cannot be installed from here.
 
-A source can declare filters, for example a minimum number of seeders. With a source chip picked, its filters appear next to the **GGUF only** switch, drawn by LocalAI in the same style as the other controls. With **All libraries** picked, the filters of every source that is on appear with the name of their source.
+A source can declare filters, for example a minimum number of seeders. With a source picked, its filters appear in **Filters**, next to the **GGUF only** switch, drawn by LocalAI in the same style as the other controls. With **All libraries** picked, the filters of every source that is on appear with the name of their source.
 
-With **All libraries** picked, a search term also asks every source that is on, and with no term the sections show the newest Hugging Face models (10 rows) and a note for each source that cannot list its newest models, below your library list. The table shows your libraries first, then one section for each source, such as "From Hugging Face". Each section answers on its own: a source that is slow or down shows its own error line with a retry button and does not hold back the others. A section starts with 10 rows and has its own **Load more**; pick the source chip to see a full page of one source. If a source returned rows that LocalAI refused (an address scheme it does not handle, or a field over its size limit), the count shows as "N results skipped". A library chip, a capability chip or a backend filter narrows the table to your libraries and leaves the online sections out.
+With **All libraries** picked, a search term also asks every source that is on, and with no term the sections show the newest Hugging Face models (10 rows) and a note for each source that cannot list its newest models, below your library list. The table shows your libraries first, then one section for each source, such as "From Hugging Face". Each section answers on its own: a source that is slow or down shows its own error line with a retry button and does not hold back the others. A section starts with 10 rows and has its own **Load more**; pick the source in the library menu to see a full page of one source. If a source returned rows that LocalAI refused (an address scheme it does not handle, or a field over its size limit), the count shows as "N results skipped". A library, a use case or a backend filter narrows the table to your libraries and leaves the online sections out.
 
 The search asks several sources at the same time and merges the answers. If one source is down or slow, you still get the others, and the answer says which one failed.
 
@@ -362,6 +397,7 @@ The search asks several sources at the same time and merges the answers. If one 
 |---|---|---|
 | Hugging Face | `huggingface` | Repositories from the Hugging Face model search, with downloads, likes, license and tags. The result `uri` is `huggingface://owner/repo`. Built in. |
 | Ollama | `ollama` | Models of the public Ollama library, with downloads, last update, capability and size tags. The result `uri` is `ollama://name`. To choose a size, import `ollama://name:tag` yourself; the Models page does not list the tags yet. It comes from the Ollama search add-on, which an administrator installs. It reads the HTML pages of the site, so one search gives a dozen results at most. |
+| [NostrFace search]({{% relref "/addons/catalogue/models-and-media/nostrface-search" %}}) | `nostrface` | Models and datasets from the NostrFace add-on, with formats, size, seeders and a magnet link. Use `format=any` to include non-GGUF archives. |
 | Pirate Face | `pirateface` | Open-weight models offered as torrents, with size and seeders. The result `uri` is `pirateface://owner/repo`, and the `magnet` field holds the magnet link. It comes from the Pirate Face search add-on, which an administrator installs. |
 
 ```bash
@@ -800,9 +836,37 @@ curl http://localhost:8080/models/available | jq '.[] | .name | select(contains(
 curl http://localhost:8080/models/available | jq '.[] | .urls | select(. != null) | add | select(contains("orca"))'
 ```
 
+If one of several configured galleries cannot be read, it is skipped and the
+others are still listed. The answer is still `200`. The skipped galleries are
+named in the `X-Gallery-Warnings` response header, a JSON list of `source` and
+`reason`; the web UI shows them as "Could not read: name" on the Models and
+Backends pages (`/api/models` and `/api/backends` carry the same list in a
+`warnings` field). The call fails only when every gallery failed and nothing
+was found. The same holds for `/backends/available`.
+
 ### How to install a model from the repositories
 
 Models can be installed by passing the full URL of the YAML config file, or either an identifier of the model in the gallery. The gallery is a repository of models that can be installed by passing the model name.
+
+A model config read from a plain `http://` or `https://` URL must come from a
+public address. The same rules apply when the config URL of a gallery entry is
+such a URL. They do not apply to the gallery index in `GALLERIES` or to the
+model files in `files[].uri`.
+
+- Without a proxy: LocalAI refuses a URL whose host is, or resolves to, a
+  loopback, private, link-local or cloud metadata address. It checks every
+  redirect in the same way, and it connects only to an address that it
+  checked, so a second DNS answer cannot change the target.
+- With a proxy: when `HTTP_PROXY` or `HTTPS_PROXY` applies to the URL (and
+  `NO_PROXY` does not exclude it), the read goes through the proxy. LocalAI
+  still checks the URL and every redirect before the request: it refuses a
+  literal loopback, private, link-local or metadata address, and a host name
+  that resolves on the LocalAI host to one. A name that does not resolve on the
+  LocalAI host is left to the proxy. The proxy makes the connection, so
+  LocalAI cannot check the address that the proxy connects to.
+
+The update check for installed gallery models reads the same config URLs with
+the same rules, so it also goes through the proxy when one applies.
 
 To install a model from the gallery repository, you can pass the model name in the `id` field. For instance, to install the `bert-embeddings` model, you can use the following command:
 
@@ -1294,8 +1358,9 @@ Returns a json containing the error, and if the job is being processed:
 {"error":null,"processed":true,"message":"completed"}
 ```
 
-Installations are processed one at a time. A job submitted while another install
-is still running is reported as queued until the installer picks it up:
+Model operations (installs, upgrades and deletes) run in a bounded number of
+slots. A job submitted while the slots are taken, for example a delete sent
+during a long download, is reported as queued until a slot is free:
 
 ```json
 {"error":null,"processed":false,"message":"queued","phase":"queued"}

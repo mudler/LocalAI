@@ -149,14 +149,16 @@ test('the context meter shows what the last request used', async ({ page }) => {
 })
 
 test('a file attached while a turn runs waits with its message', async ({ page }) => {
-  const id = await startChat(page, 'MOCK_LONG_STREAM MOCK_LONG_STREAM_SHORT working')
+  // Leave time for the Home hand-off, file selection and send on a busy runner.
+  const id = await startChat(page, 'MOCK_LONG_STREAM MOCK_LONG_STREAM_MEDIUM working')
   await expect.poll(async () => (await api(page.request, `/api/chats/${id}`)).running).toBe(true)
   await page.getByTestId('chat-file-input').setInputFiles({ name: 'later.txt', mimeType: 'text/plain', buffer: Buffer.from('later') })
   await composer(page).fill('with a file')
-  await page.getByRole('button', { name: /send|queue/i }).first().click()
-  await expect.poll(async () => (await api(page.request, `/api/chats/${id}`)).pending?.length || 0).toBeGreaterThan(0)
+  await page.getByTestId('chat-send').click()
+  const withFile = { text: 'with a file', attachments: [{ name: 'later.txt' }] }
+  await expect.poll(async () => (await api(page.request, `/api/chats/${id}`)).pending).toMatchObject([withFile])
   await settled(page, id)
-  await expect.poll(async () => (await api(page.request, `/api/chats/${id}/messages`)).messages.some(m => m.role === 'user' && /with a file/.test(m.text)), { timeout: 20_000 }).toBe(true)
+  await expect.poll(async () => (await api(page.request, `/api/chats/${id}/messages`)).messages.find(m => m.role === 'user' && m.text === withFile.text), { timeout: 20_000 }).toMatchObject(withFile)
 })
 
 test('a trigger the model proposes shows a card that creates it', async ({ page }) => {

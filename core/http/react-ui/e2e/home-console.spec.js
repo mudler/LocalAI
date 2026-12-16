@@ -272,8 +272,8 @@ test.describe('Home model chip', () => {
   })
 })
 
-test.describe('Home memory strip', () => {
-  test('reads memory use in one line and opens into the loaded models', async ({ page }) => {
+test.describe('Home machine widget', () => {
+  test('reads memory use in one line over the loaded models', async ({ page }) => {
     await mockHome(page)
     await ready(page)
     const head = page.locator('.home-strip__head')
@@ -281,9 +281,6 @@ test.describe('Home memory strip', () => {
     await expect(head).toContainText('models loaded')
     await expect(head).toContainText('8.8 / 24 GB')
     await expect(head).toContainText('RTX 4090')
-    await expect(head).toHaveAttribute('aria-expanded', 'false')
-    await head.click()
-    await expect(head).toHaveAttribute('aria-expanded', 'true')
     await expect(page.locator('.home-loaded__row')).toHaveCount(2)
     // System RAM is listed under the models when the memory shown is GPU.
     await expect(page.locator('.home-ram')).toContainText('18.2 / 64 GB')
@@ -308,10 +305,9 @@ test.describe('Home memory strip', () => {
       return route.fulfill({ json: { message: 'ok' } })
     })
     await ready(page)
-    await page.locator('.home-strip__head').click()
     const row = page.locator('.home-loaded__row', { hasText: 'whisper-large-v3-turbo' })
-    await row.hover()
-    await row.getByRole('button', { name: /stop/i }).click()
+    await row.getByRole('button', { name: 'Actions for whisper-large-v3-turbo' }).click()
+    await page.getByRole('menuitem', { name: 'Stop model' }).click()
     await expect(page.getByRole('alertdialog')).toContainText('whisper-large-v3-turbo')
     expect(stops).toEqual([])
     await page.getByRole('button', { name: /^Stop whisper-large-v3-turbo$/ }).click()
@@ -326,25 +322,22 @@ test.describe('Home memory strip', () => {
       return route.fulfill({ json: { message: 'ok' } })
     })
     await ready(page)
-    await page.locator('.home-strip__head').click()
     await page.getByRole('button', { name: 'Stop all', exact: true }).click()
     await page.getByRole('alertdialog').getByRole('button', { name: 'Stop all' }).click()
     await expect.poll(() => stops.sort()).toEqual(LOADED.map(m => m.id).sort())
   })
 
-  test('opens by itself while a model is being staged', async ({ page }) => {
+  test('shows a model being staged at its top', async ({ page }) => {
     await mockHome(page, { operations: [{ jobID: 'j1', name: 'qwen3-32b-instruct', taskType: 'staging', nodeName: 'gpu-b', progress: 41, isBackend: false }] })
     await ready(page)
     const head = page.locator('.home-strip__head')
     await expect(head).toContainText('Staging qwen3-32b-instruct')
     await expect(head).toContainText('41%')
-    await expect(head).toHaveAttribute('aria-expanded', 'true')
   })
 
-  test('opens by itself after a failure and says what happened in plain words', async ({ page }) => {
+  test('after a failure says what happened in plain words', async ({ page }) => {
     await mockHome(page, { operations: [{ jobID: 'j2', name: 'qwen3-32b-instruct', taskType: 'staging', nodeName: 'gpu-b', progress: 0, error: 'no node has enough free memory', isBackend: false }] })
     await ready(page)
-    await expect(page.locator('.home-strip__head')).toHaveAttribute('aria-expanded', 'true')
     const notice = page.getByTestId('home-staging-error')
     await expect(notice).toContainText('qwen3-32b-instruct could not be staged')
     await expect(notice).toContainText('gpu-b')
@@ -405,9 +398,20 @@ test.describe('Home in a cluster', () => {
     await expect(head).toContainText('3/3')
     await expect(head).toContainText('nodes')
     await expect(head).toContainText('51 / 96 GB')
-    await head.click()
     await expect(page.locator('.home-nodes li')).toHaveCount(3)
     await expect(page.locator('.home-nodes')).toContainText('27 / 48 GB')
+  })
+
+  test('a loaded model names the node that holds it, and none when the server does not say', async ({ page }) => {
+    await mockHome(page, { features: { distributed: true, localai_assistant: true }, nodes })
+    await page.route('**/api/models/capabilities', route => route.fulfill({ json: { data: [
+      { id: 'qwen3-8b-instruct', capabilities: ['FLAG_CHAT'], loaded_on: [{ node_id: 'b', node_name: 'gpu-b' }] },
+      { id: 'whisper-large-v3-turbo', capabilities: [] },
+    ] } }))
+    await ready(page)
+    const row = (id) => page.locator('.home-loaded__row', { hasText: id })
+    await expect(row('qwen3-8b-instruct').getByTestId('home-loaded-node')).toHaveText('gpu-b')
+    await expect(row('whisper-large-v3-turbo').getByTestId('home-loaded-node')).toHaveCount(0)
   })
 })
 
@@ -421,28 +425,28 @@ test.describe('Home resume list', () => {
 
   test('it shows the newest chat the server keeps and opens it', async ({ page }) => {
     let asked = ''
-    await page.route('**/api/chats?limit=1&kind=chat&origin=person', route => { asked = route.request().url(); return route.fulfill({ json: { conversations: [chat], persistent: true, files: true } }) })
+    await page.route('**/api/chats?limit=20&kind=chat&origin=person', route => { asked = route.request().url(); return route.fulfill({ json: { conversations: [chat], persistent: true, files: true } }) })
     await page.route('**/api/chats/c1', route => route.fulfill({ json: { conversation: chat } }))
     await ready(page)
     const row = page.getByTestId('home-conversation')
     await expect(row).toHaveCount(1)
     await expect(row).toContainText('Rewrite the release notes')
     await expect(row).toContainText('qwen3-8b-instruct')
-    expect(asked).toContain('limit=1')
+    expect(asked).toContain('limit=20')
     expect(asked).toContain('origin=person')
     await row.getByRole('button').first().click()
     await expect(page).toHaveURL(/\/app\/chats\/c1$/)
   })
 
   test('a row has no delete button: chats are deleted on the chats page', async ({ page }) => {
-    await page.route('**/api/chats?limit=1&kind=chat&origin=person', route => route.fulfill({ json: { conversations: [chat], persistent: true, files: true } }))
+    await page.route('**/api/chats?limit=20&kind=chat&origin=person', route => route.fulfill({ json: { conversations: [chat], persistent: true, files: true } }))
     await ready(page)
     await expect(page.getByTestId('home-conversation')).toHaveCount(1)
     await expect(page.locator('.home-row__delete')).toHaveCount(0)
   })
 
   test('with no chats it says where they will appear', async ({ page }) => {
-    await page.route('**/api/chats?limit=1&kind=chat&origin=person', route => route.fulfill({ json: { conversations: [], persistent: true, files: true } }))
+    await page.route('**/api/chats?limit=20&kind=chat&origin=person', route => route.fulfill({ json: { conversations: [], persistent: true, files: true } }))
     await ready(page)
     await expect(page.locator('.home-empty')).toContainText('Your conversations will wait here')
   })
@@ -650,7 +654,7 @@ test.describe('Home send hand-off', () => {
   })
 
   test('the old chat address opens Home and keeps the model as a hint', async ({ page }) => {
-    await page.route('**/api/chats?limit=1&kind=chat&origin=person', route => route.fulfill({ json: { conversations: [], persistent: true, files: true } }))
+    await page.route('**/api/chats?limit=20&kind=chat&origin=person', route => route.fulfill({ json: { conversations: [], persistent: true, files: true } }))
     await page.goto('/app/chat/qwen3-8b-instruct')
     await expect(page).toHaveURL(/\/app\?model=qwen3-8b-instruct$/)
     await expect(page.getByTestId('home-model-chip')).toContainText('qwen3-8b-instruct')

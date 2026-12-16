@@ -62,7 +62,7 @@ test('reminder card: a waiting change shows the watch, the time before and after
   assert.match(card.querySelector('[data-row="when"] [data-testid="change-after"]').textContent, /08:30/)
   assert.equal(card.querySelector('[data-row="task"]'), null, 'an unchanged task has no row')
   assert.deepEqual(buttons(m.el), ['proposal.approve', 'proposal.notNow'])
-  assert.equal(m.el.querySelector('a').getAttribute('href'), '/app/triggers/w1', 'Edit opens the watch')
+  assert.equal(m.el.querySelector('a').getAttribute('href'), '/app/automations/w1', 'Edit opens the watch')
   await act(async () => m.el.querySelectorAll('button')[0].click())
   await act(async () => m.el.querySelectorAll('button')[1].click())
   assert.deepEqual(calls, ['apply', 'dismiss'])

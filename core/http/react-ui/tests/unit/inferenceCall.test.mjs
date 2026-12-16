@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { inferenceCall } from '../../src/utils/inferenceCall.js'
+import { inferenceCall, nodeLabel } from '../../src/utils/inferenceCall.js'
 
 const a = { run_id: 'r1', call_id: 'a' }
 const b = { ...a, call_id: 'b' }
@@ -55,4 +55,25 @@ test('after resync a replayed end closes only its named run', () => {
   assert.equal(live.node, 'worker-B')
   assert.equal(inferenceCall(live, 'turn_end', a), live)
   assert.equal(inferenceCall(finish(live, next), 'turn_end', next).node, 'worker-B')
+})
+
+test('the node name travels with the node and is cleared with it', () => {
+  const named = inferenceCall(start(null), 'inference_routed', { ...a, node: 'id-1', node_name: ' gpu-box ' })
+  assert.equal(named.node, 'id-1')
+  assert.equal(named.nodeName, 'gpu-box')
+  const ended = inferenceCall(finish(named), 'turn_end', a)
+  assert.equal(ended.nodeName, 'gpu-box')
+  assert.equal(finish(named, a, false).nodeName, null)
+  assert.equal(inferenceCall(named, 'error').nodeName, null)
+  assert.equal(inferenceCall(named, 'disconnect').nodeName, null)
+  for (const node_name of [undefined, '', '  ', 7]) {
+    assert.equal(inferenceCall(start(null), 'inference_routed', { ...a, node: 'id-1', node_name }).nodeName, null)
+  }
+})
+
+test('a node reads as its name, or a short ID when the name is not known', () => {
+  assert.equal(nodeLabel('3f2a9c1e-0b7d-4e55-9a10-6c2d8e4f7b31', 'gpu-box'), 'gpu-box')
+  assert.equal(nodeLabel('3f2a9c1e-0b7d-4e55-9a10-6c2d8e4f7b31', null), '3f2a9c1e')
+  assert.equal(nodeLabel('worker-1'), 'worker-1')
+  assert.equal(nodeLabel(null), '')
 })

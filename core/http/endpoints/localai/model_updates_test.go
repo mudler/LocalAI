@@ -391,6 +391,7 @@ var _ = Describe("The adopt route", func() {
 		var refused schema.ModelUpgradeError
 		Expect(json.Unmarshal(w.Body.Bytes(), &refused)).To(Succeed())
 		Expect(refused.Candidates).To(ConsistOf("a@tiny", "b@tiny"))
+		Expect(refused.Code).To(Equal(AdoptNeedsInputCode))
 
 		w = do("/api/models/tiny/adopt", `{"gallery":"b"}`)
 		Expect(w.Code).To(Equal(http.StatusOK), w.Body.String())
@@ -408,6 +409,61 @@ var _ = Describe("The adopt route", func() {
 		var refused schema.ModelUpgradeError
 		Expect(json.Unmarshal(w.Body.Bytes(), &refused)).To(Succeed())
 		Expect(refused.Candidates).To(ConsistOf("a@tiny", "b@tiny"))
+		Expect(refused.Code).To(Equal(AdoptNeedsInputCode))
+		By("an explicit entry that no gallery lists")
+		w = do("/api/models/tiny/adopt", `{"gallery":"a","entry":"nothing"}`)
+		Expect(w.Code).To(Equal(http.StatusUnprocessableEntity))
 		Expect(do("/api/models/none/adopt", "").Code).To(Equal(http.StatusNotFound))
+	})
+})
+
+var _ = Describe("Leaving models untracked", func() {
+	var (
+		dir string
+		e   *echo.Echo
+	)
+	do := func(body string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, "/api/models/updates/dismiss", strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		e.ServeHTTP(w, req)
+		return w
+	}
+
+	BeforeEach(func() {
+		dir = GinkgoT().TempDir()
+		state, err := system.GetSystemState(system.WithModelPath(dir))
+		Expect(err).ToNot(HaveOccurred())
+		svc := modelupdates.New(modelupdates.Options{SystemState: state, ListGallery: func(context.Context, bool) ([]*gallery.GalleryModel, error) { return nil, nil }})
+		e = echo.New()
+		e.POST("/api/models/updates/dismiss", DismissModelsEndpoint(ModelUpgradeDeps{Updates: func() *modelupdates.Service { return svc }}))
+		e.GET("/api/models/updates", ModelUpdatesEndpoint(func() ModelUpdatesProvider { return svc }))
+		Expect(os.WriteFile(filepath.Join(dir, "tiny.yaml"), []byte("name: tiny\n"), 0600)).To(Succeed())
+		Expect(gallery.WriteSidecar(dir, "tiny", &gallery.ModelConfig{Name: "tiny"})).To(Succeed())
+	})
+
+	listed := func() modelupdates.Snapshot {
+		req := httptest.NewRequest(http.MethodGet, "/api/models/updates", nil)
+		w := httptest.NewRecorder()
+		e.ServeHTTP(w, req)
+		var snap modelupdates.Snapshot
+		Expect(json.Unmarshal(w.Body.Bytes(), &snap)).To(Succeed())
+		return snap
+	}
+
+	It("dismisses and restores, and reports the models it skipped", func() {
+		w := do(`{"names":["tiny","none"],"dismissed":true}`)
+		Expect(w.Code).To(Equal(http.StatusOK), w.Body.String())
+		var resp schema.ModelDismissResponse
+		Expect(json.Unmarshal(w.Body.Bytes(), &resp)).To(Succeed())
+		Expect(resp).To(Equal(schema.ModelDismissResponse{Dismissed: true, Changed: []string{"tiny"}, Skipped: []string{"none"}}))
+		Expect(listed().Items).To(ConsistOf(HaveField("Dismissed", true)))
+
+		Expect(do(`{"names":["tiny"],"dismissed":false}`).Code).To(Equal(http.StatusOK))
+		Expect(listed().Items).To(ConsistOf(HaveField("Dismissed", false)))
+	})
+
+	It("answers 400 without names", func() {
+		Expect(do(`{"dismissed":true}`).Code).To(Equal(http.StatusBadRequest))
 	})
 })

@@ -26,13 +26,13 @@ function launcherApiNames(): string[] {
 }
 
 describe('bridge method groups', () => {
-  it('are disjoint and have 9, 28 and 48 names, 85 in all', () => {
+  it('are disjoint and have 9, 28 and 51 names, 88 in all', () => {
     expect(CORE_METHODS).toHaveLength(9)
     expect(SERVERS_METHODS).toHaveLength(28)
-    expect(LOCAL_SERVER_METHODS).toHaveLength(48)
+    expect(LOCAL_SERVER_METHODS).toHaveLength(51)
     const all = [...CORE_METHODS, ...SERVERS_METHODS, ...LOCAL_SERVER_METHODS]
-    expect(all).toHaveLength(85)
-    expect(new Set(all).size).toBe(85)
+    expect(all).toHaveLength(88)
+    expect(new Set(all).size).toBe(88)
   })
 
   it('keep the required local methods inside the local-server group', () => {
@@ -42,7 +42,7 @@ describe('bridge method groups', () => {
 
   it('together are exactly the methods of LauncherApi', () => {
     const declared = launcherApiNames()
-    expect(declared).toHaveLength(85)
+    expect(declared).toHaveLength(88)
     expect([...CORE_METHODS, ...SERVERS_METHODS, ...LOCAL_SERVER_METHODS].sort()).toEqual([...declared].sort())
   })
 
@@ -56,10 +56,11 @@ describe('bridge method groups', () => {
       'openReleaseNotes', 'getInstallDetails', 'installLauncherUpdate', 'relaunch',
       'findFreePort', 'showPortProcess', 'pickFolder', 'getHardwareSummary',
       'getNetwork', 'getNetworkPlan', 'setNetworkExposed', 'regenerateApiKey', 'dismissKeyNotice', 'revealApiKey', 'copyApiKey',
+      'getServerSettings', 'saveServerSettings', 'previewServerCommand',
       'getEnvVars', 'setEnvVar', 'deleteEnvVar', 'getSecretStorageState',
       'getRegistryCredentials', 'saveRegistryCredential', 'removeRegistryCredential', 'testRegistryCredential',
     ]
-    expect(OPTIONAL_API).toHaveLength(52)
+    expect(OPTIONAL_API).toHaveLength(55)
     expect([...OPTIONAL_API].sort()).toEqual(before.sort())
   })
 })

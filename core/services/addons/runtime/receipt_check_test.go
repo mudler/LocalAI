@@ -54,6 +54,17 @@ var _ = Describe("The receipt check before a launch", func() {
 		Expect(receiptMatches(b, r)).To(BeTrue())
 	})
 
+	It("accepts an empty list of cache folders that receipt.json leaves out", func() {
+		r := packages.PackageReceipt{Digest: "sha256:fixture", Manifest: contract.Manifest{ID: "sample", FeatureLevel: 13, Data: &contract.DataSettings{Cache: []string{}}}}
+		b, e := json.Marshal(r)
+		Expect(e).NotTo(HaveOccurred())
+		Expect(string(b)).NotTo(ContainSubstring("cache"))
+		Expect(receiptMatches(b, r)).To(BeTrue())
+		var disk packages.PackageReceipt
+		Expect(json.Unmarshal(b, &disk)).To(Succeed())
+		Expect(receiptMatches(b, disk)).To(BeTrue())
+	})
+
 	It("refuses a receipt.json that differs from the journal receipt", func() {
 		r := packages.PackageReceipt{Digest: "sha256:fixture", SourceID: "official", Manifest: contract.Manifest{ID: "sample", Version: "1.0.0", Executable: "bin/sample", Capabilities: contract.Capabilities{Tools: []string{"run"}, ModelSearch: &contract.ModelSearch{Source: contract.ModelSearchSource{ID: "sample", Title: "Sample"}, Sorts: []string{}}}}, Directory: "/addons/package-stage-1"}
 		b, e := json.Marshal(r)

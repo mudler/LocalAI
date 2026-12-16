@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 	"text/template"
+	"time"
 
 	"github.com/mudler/LocalAI/core/schema"
 	"github.com/mudler/LocalAI/core/services/routing/piipattern"
@@ -75,6 +76,15 @@ type ModelConfig struct {
 	// batchFromHardware marks a Batch that ApplyHardwareDefaults wrote, so a
 	// later consumer can tell it from a `batch:` the user set.
 	batchFromHardware bool `yaml:"-" json:"-"`
+	// autoMTPOption is the one-based index of the option added from the GGUF
+	// header. Saved options have no runtime provenance and remain explicit.
+	autoMTPOption int `yaml:"-" json:"-"`
+	// threadsDefaulted marks Threads written by SetDefaults from the
+	// application default, not set by a `threads:` of the model.
+	threadsDefaulted bool `yaml:"-" json:"-"`
+	// autoContextTarget is the window the automatic context size aimed at
+	// when it chose ContextSize (ContextAutoSized), 0 otherwise.
+	autoContextTarget int `yaml:"-" json:"-"`
 	// recurrentState is the per-sequence recurrent state of a hybrid or
 	// recurrent model from its GGUF header (0 otherwise), which
 	// ApplyHardwareDefaults counts per slot and per context checkpoint.
@@ -114,6 +124,10 @@ type ModelConfig struct {
 	// The model must exist and must not be an alias.
 	VisionAlias string `yaml:"vision_alias,omitempty" json:"vision_alias,omitempty"`
 
+	// chainTargets holds the targets of a failover chain for the capability
+	// methods. The loader sets it on the copies it returns.
+	chainTargets []ModelConfig
+
 	// Failover makes this config a failover chain over other models. Like an
 	// alias it has no backend of its own.
 	Failover *FailoverConfig `yaml:"failover,omitempty" json:"failover,omitempty"`
@@ -138,6 +152,9 @@ type ModelConfig struct {
 	functionCallString, functionCallNameString string         `yaml:"-" json:"-"`
 	ResponseFormat                             string         `yaml:"-" json:"-"`
 	ResponseFormatMap                          map[string]any `yaml:"-" json:"-"`
+	// ResponseFormatGrammar reports whether Grammar was compiled from
+	// ResponseFormatMap rather than supplied explicitly or generated for tools.
+	ResponseFormatGrammar bool `yaml:"-" json:"-"`
 
 	// MediaMarker is the runtime-discovered multimodal marker the backend expects
 	// in the prompt (e.g. "<__media__>" or a random "<__media_<rand>__>" picked by
@@ -153,8 +170,16 @@ type ModelConfig struct {
 	// for this model. A per-request reasoning_effort overrides it. It is forwarded
 	// to the backend as the reasoning_effort chat_template_kwarg (see
 	// gRPCPredictOpts), so jinja-templated models that key on it — e.g. gpt-oss
-	// (Harmony) or LFM2.5 — honor it; "none" also toggles enable_thinking off.
+	// (Harmony) or LFM2.5 — honor it; "none" and "off" also toggle enable_thinking off.
 	ReasoningEffort string `yaml:"reasoning_effort,omitempty" json:"reasoning_effort,omitempty"`
+
+	// ReasoningEffortMap translates the effective reasoning effort into the
+	// vocabulary the model's chat template understands before it is forwarded
+	// to the backend (e.g. {none: off, minimal: low, medium: high} for a template
+	// that only accepts xhigh/high/low/off and raises on anything else). Keys
+	// match case-insensitively; unmapped values pass through unchanged. The
+	// enable_thinking decision is still taken from the requested level.
+	ReasoningEffortMap map[string]string `yaml:"reasoning_effort_map,omitempty" json:"reasoning_effort_map,omitempty"`
 
 	// ChatTemplateKwargs are arbitrary key/values forwarded to the backend's jinja
 	// chat template via chat_template_kwargs (e.g. preserve_thinking: true). The
@@ -168,6 +193,10 @@ type ModelConfig struct {
 	// reasoning_effort) and folds it, coerced, into the chat_template_kwargs blob.
 	// Never persisted to YAML.
 	RequestMetadata map[string]string `yaml:"-" json:"-"`
+
+	// requestEffort records that ReasoningEffort came with the current request
+	// and is not the model's default. ApplyReasoningEffort sets it.
+	requestEffort bool
 
 	FeatureFlag FeatureFlag `yaml:"feature_flags,omitempty" json:"feature_flags,omitempty"` // Feature Flag registry. We move fast, and features may break on a per model/backend basis. Registry for (usually temporary) flags that indicate aborting something early.
 	// LLM configs (GPT4ALL, Llama.cpp, ...)
@@ -191,6 +220,13 @@ type ModelConfig struct {
 
 	Description string `yaml:"description,omitempty" json:"description,omitempty"`
 	Usage       string `yaml:"usage,omitempty" json:"usage,omitempty"`
+
+	// LoadTimeout is how long the backend's LoadModel may run without progress
+	// (a Go duration, for example "40m"), in distributed mode. It replaces the
+	// budget derived from the checkpoint size and LOCALAI_NATS_MODEL_LOAD_TIMEOUT
+	// for this model. A backend that reports load progress extends it while
+	// the progress moves. Empty keeps the derived budget.
+	LoadTimeout string `yaml:"load_timeout,omitempty" json:"load_timeout,omitempty"`
 	Disabled    *bool  `yaml:"disabled,omitempty" json:"disabled,omitempty"`
 	Pinned      *bool  `yaml:"pinned,omitempty" json:"pinned,omitempty"`
 
@@ -239,7 +275,7 @@ type CompressionConfig struct {
 
 // @Description Admission-control limits applied per request. The
 // admission middleware enforces these before invoking the handler;
-// requests that exceed a limit get 503 with a Retry-After hint so
+// requests that exceed a limit get 429 with a Retry-After hint so
 // clients back off rather than pile on. Per-model so cloud passthroughs
 // can have a stricter ceiling than local models.
 type LimitsConfig struct {
@@ -1413,20 +1449,23 @@ type PipelineCompaction struct {
 // stores it on the config so gRPCPredictOpts forwards it to the backend as the
 // reasoning_effort chat_template_kwarg, and maps it onto the enable_thinking
 // toggle the backend also reads:
-//   - "none" always disables thinking.
+//   - "none" (and its llama.cpp spelling "off") always disables thinking.
 //   - any explicit level enables it, UNLESS the config already disabled reasoning
 //     (an operator's explicit disable wins over a request asking to think).
 //
 // An empty requestEffort keeps the config's own default. With no effort set
 // anywhere it is a no-op, leaving the model's reasoning settings untouched.
 func (c *ModelConfig) ApplyReasoningEffort(requestEffort string) {
+	if requestEffort != "" {
+		c.requestEffort = true
+	}
 	effort := requestEffort
 	if effort == "" {
 		effort = c.ReasoningEffort
 	}
 	c.ReasoningEffort = effort
 	switch strings.ToLower(effort) {
-	case "none":
+	case "none", "off":
 		disable := true
 		c.ReasoningConfig.DisableReasoning = &disable
 	case "minimal", "low", "medium", "high", "xhigh", "max":
@@ -1435,6 +1474,45 @@ func (c *ModelConfig) ApplyReasoningEffort(requestEffort string) {
 			c.ReasoningConfig.DisableReasoning = &enable
 		}
 	}
+}
+
+// MapReasoningEffort translates effort through ReasoningEffortMap so the
+// backend receives a level the model's chat template accepts. Templates that
+// raise_exception() on an unknown level would otherwise fail the whole request.
+// Unmapped (or empty) values are returned unchanged.
+func (c *ModelConfig) MapReasoningEffort(effort string) string {
+	if effort == "" || len(c.ReasoningEffortMap) == 0 {
+		return effort
+	}
+	// An exact key wins. Otherwise keys match without regard to case; when
+	// several keys differ only by case, the smallest one wins, so the result
+	// does not depend on map iteration order.
+	if v, ok := c.ReasoningEffortMap[effort]; ok {
+		return v
+	}
+	match := ""
+	found := false
+	for k := range c.ReasoningEffortMap {
+		if strings.EqualFold(k, effort) && (!found || k < match) {
+			match, found = k, true
+		}
+	}
+	if found {
+		return c.ReasoningEffortMap[match]
+	}
+	return effort
+}
+
+// DefaultEffortOverridden reports whether effort is a model default that turns
+// thinking off while the request explicitly asks to think. The backend must
+// then not receive it: llama.cpp lets reasoning_effort "none" or "off" win over
+// enable_thinking.
+func (c *ModelConfig) DefaultEffortOverridden(effort string) bool {
+	if !strings.EqualFold(effort, "none") && !strings.EqualFold(effort, "off") {
+		return false
+	}
+	_, sentInMetadata := c.RequestMetadata["reasoning_effort"]
+	return !c.requestEffort && !sentInMetadata && c.RequestMetadata["enable_thinking"] == "true"
 }
 
 // ReasoningDisabled reports whether the effective chat-template toggle asks the
@@ -1932,6 +2010,12 @@ type TemplateConfig struct {
 }
 
 func (c *ModelConfig) syncKnownUsecasesFromString() {
+	// Only what the file declares: usecases that a chain gets from its targets
+	// must not turn into declared ones.
+	targets := c.chainTargets
+	c.chainTargets = nil
+	defer func() { c.chainTargets = targets }()
+
 	c.KnownUsecases = GetUsecasesFromYAML(c.KnownUsecaseStrings)
 	// Make sure the usecases are valid, we rewrite with what we identified
 	c.KnownUsecaseStrings = []string{}
@@ -2094,6 +2178,7 @@ func (cfg *ModelConfig) SetDefaults(opts ...ConfigLoaderOption) {
 
 	if cfg.Threads == nil {
 		cfg.Threads = &threads
+		cfg.threadsDefaulted = true
 	}
 
 	if cfg.F16 == nil {
@@ -2149,7 +2234,48 @@ func (cfg *ModelConfig) SetDefaults(opts ...ConfigLoaderOption) {
 // and '_'. Validate runs for every request, so it is compiled once.
 var backendNameRe = regexp.MustCompile(`^[a-zA-Z0-9-_]+$`)
 
+// DirectModelURLDownload returns the download_files entry that stands in for
+// a direct http(s) URL in parameters.model, and true when the config needs
+// one: the backend opens one local file (LoadsLocalModelFile), the config
+// declares no artifacts, and the URL is one preload leaves alone.
+//
+// Preload downloads only references it can resolve to a file
+// (huggingface://, github://, ...). A plain URL resolves to itself and is
+// kept on purpose, because backends such as mlx or vllm fetch the URL or
+// repository themselves (#7460). For a single-file backend that URL can
+// never load: the backend gets it joined onto the models path.
+func (c *ModelConfig) DirectModelURLDownload() (File, bool) {
+	if len(c.Artifacts) > 0 || !LoadsLocalModelFile(c.Backend) {
+		return File{}, false
+	}
+	uri := downloader.URI(c.Model)
+	if !uri.LooksLikeHTTPURL() || uri.ResolveURL() != c.Model {
+		return File{}, false
+	}
+	fileName, _ := uri.FilenameFromUrl()
+	return File{Filename: fileName, URI: uri}, true
+}
+
+// directModelURLError refuses the configs DirectModelURLDownload matches and
+// tells the operator the form that works, instead of a load failure on every
+// request.
+func (c *ModelConfig) directModelURLError() error {
+	f, ok := c.DirectModelURLDownload()
+	if !ok {
+		return nil
+	}
+	return fmt.Errorf("parameters.model is a URL (%s), but backend %q loads a local file and LocalAI does not download a URL given there; "+
+		"list the URL under download_files and set the model to its file name: "+
+		"download_files: [{filename: %s, uri: %s}] and parameters: {model: %s}",
+		c.Model, c.Backend, f.Filename, c.Model, f.Filename)
+}
+
 func (c *ModelConfig) Validate() (bool, error) {
+	if c.LoadTimeout != "" {
+		if d, err := time.ParseDuration(c.LoadTimeout); err != nil || d <= 0 {
+			return false, fmt.Errorf("load_timeout: %q is not a positive duration such as \"40m\"", c.LoadTimeout)
+		}
+	}
 	for _, operation := range c.ThreeDOperations() {
 		for _, parameter := range operation.Parameters {
 			if parameter.Default != "" {
@@ -2230,6 +2356,10 @@ func (c *ModelConfig) Validate() (bool, error) {
 	}
 
 	if err := c.validateProfileFields(); err != nil {
+		return false, err
+	}
+
+	if err := c.directModelURLError(); err != nil {
 		return false, err
 	}
 
@@ -2745,6 +2875,9 @@ func GetUsecasesFromYAML(input []string) *ModelConfigUsecase {
 // list is authoritative; declare the generation usecases explicitly
 // alongside score to serve both from one config.
 func (c *ModelConfig) HasUsecases(u ModelConfigUsecase) bool {
+	if c.isResolvedChain() {
+		return c.chainHasUsecases(u)
+	}
 	if c.KnownUsecases != nil {
 		if (u & *c.KnownUsecases) == u {
 			return true
@@ -2775,7 +2908,7 @@ func (c *ModelConfig) GuessUsecases(u ModelConfigUsecase) bool {
 		"whisper", "piper", "kokoro",
 		"diffusers", "stablediffusion", "stablediffusion-ggml",
 		"rerankers", "silero-vad", "rfdetr", "insightface", "speaker-recognition",
-		"transformers-musicgen", "ace-step", "acestep-cpp", "timestral-cpp",
+		"transformers-musicgen", "acestep-cpp", "timestral-cpp",
 	}
 
 	if (u & FLAG_CHAT) == FLAG_CHAT {
@@ -2923,7 +3056,7 @@ func (c *ModelConfig) GuessUsecases(u ModelConfigUsecase) bool {
 	}
 
 	if (u & FLAG_SOUND_GENERATION) == FLAG_SOUND_GENERATION {
-		soundGenBackends := []string{"transformers-musicgen", "ace-step", "acestep-cpp", "mock-backend"}
+		soundGenBackends := []string{"transformers-musicgen", "acestep-cpp", "mock-backend"}
 		if !slices.Contains(soundGenBackends, c.Backend) {
 			return false
 		}
@@ -3004,6 +3137,22 @@ func (c *ModelConfig) warnRemovedAgentOptions() {
 		xlog.Warn("Deprecated agent options are ignored: the chats loop has no planning, plan re-evaluation, loop detection or reasoning switch",
 			"model", c.Name, "file", c.modelConfigFile, "options", strings.Join(removed, ", "))
 	}
+}
+
+// ThreadsAreDefault reports whether the thread count comes from the
+// application default rather than a `threads:` of the model.
+func (c *ModelConfig) ThreadsAreDefault() bool {
+	return c.threadsDefaulted
+}
+
+// AutoContextTargetUsed returns the window the automatic context size aimed at
+// when it chose the context size of this model, or 0 when the context size
+// was not chosen that way.
+func (c *ModelConfig) AutoContextTargetUsed() int {
+	if !c.ContextAutoSized {
+		return 0
+	}
+	return c.autoContextTarget
 }
 
 // BatchIsManaged reports whether the physical batch is a LocalAI default

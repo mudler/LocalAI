@@ -51,9 +51,9 @@ tiers:
       name: Gemma 4 E4B
       reason: Google's efficient 4B-class Gemma 4, and it reads images; it also fits a 4 GB card.
     - rank: alternative
-      id: qwen3.8-2b-q4
-      name: Qwen3.8 2B
-      reason: Leaves most of the card free for other work.
+      id: qwen4-35b-a3b-apex-i-mini-mtp
+      name: Qwen4 35B A3B (APEX I-Mini)
+      reason: A 35B mixture-of-experts model with about 3B active parameters in a 26 GB file, for hosts that can offload to system memory; it reads images.
   gpu-mid:
     - rank: default
       id: qwen3.8-9b-q4
@@ -64,11 +64,15 @@ tiers:
       name: Gemma 4 12B
       reason: A larger step up for cards with 12 GB or more, and it reads images.
     - rank: alternative
-      id: gemma-4-e4b-it-qat-q4_0
-      name: Gemma 4 E4B
-      reason: Fast and light, with room to spare on an 8 GB card.
+      id: qwen4-35b-a3b-apex-i-mini-mtp
+      name: Qwen4 35B A3B (APEX I-Mini)
+      reason: A 35B mixture-of-experts model with about 3B active parameters in a 26 GB file; it needs system memory beside the card, and it reads images.
   gpu-large:
     - rank: default
+      id: qwen4-35b-a3b-apex-i-balanced-mtp
+      name: Qwen4 35B A3B (APEX I-Balanced)
+      reason: A 35B mixture-of-experts model with about 3B active parameters, a 38 GB file for cards with 48 GB or more; it reads images and drafts with native MTP.
+    - rank: alternative
       id: gemma-4-26b-a4b-it-qat-q4_0
       name: Gemma 4 26B A4B
       reason: A mixture-of-experts model that fits a 24 GB card with a full chat window and answers fast.
@@ -76,7 +80,3 @@ tiers:
       id: qwen3.8-27b-q4
       name: Qwen3.8 27B
       reason: The strongest dense Qwen here; it needs about 32 GB for the full window.
-    - rank: alternative
-      id: gemma-4-31b-it-qat-q4_0
-      name: Gemma 4 31B
-      reason: The largest dense Gemma 4, for cards with 48 GB or more.

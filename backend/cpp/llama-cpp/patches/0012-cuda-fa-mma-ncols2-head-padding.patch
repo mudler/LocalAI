@@ -1,0 +1,77 @@
+Upstream-Author: Ilyas Mallah (@ilyas-mallah)
+Upstream-PR: https://github.com/ggml-org/llama.cpp/pull/31641
+Adapted-by: Ettore Di Giacinto <mudler@localai.io> (regenerated against the pin; the test cases of the pull request are left out; added a runtime switch and limited the default to GB10)
+
+Backport of ggml-org/llama.cpp#31641 at 1d54320b0fa87ae2351db120d460704e87dc90ec
+("CUDA: pick the FA MMA ncols2 with the least head padding for large
+batches"): from 32 tokens up, the MMA flash attention kernel picks the ncols2
+in {2, 4, 8} that pads the GQA ratio least (ratios 5 and 6 no longer fill
+only 5 or 6 of 8 head slots). The test-backend-ops cases of the pull request
+are left out.
+
+LocalAI applies the rule only on GB10 (DGX Spark) unless told otherwise; the
+author reports slower cases on a discrete card. Switch:
+LLAMA_LOCALAI_FA_NCOLS2, or the model option localai_fa_ncols2: unset = GB10
+only, 0 = the upstream ncols2 everywhere, 1 = every NVIDIA GPU. New code:
+ggml/src/ggml-cuda/localai-fa-ncols2.cuh; the hooks in fattn.cu carry
+"LocalAI:" comments. Drop this patch when the pin contains #31641. See
+backend/cpp/llama-cpp/PATCHES.md.
+
+diff --git a/ggml/src/ggml-cuda/fattn.cu b/ggml/src/ggml-cuda/fattn.cu
+index 9515082e7..dd8163e5b 100644
+--- a/ggml/src/ggml-cuda/fattn.cu
++++ b/ggml/src/ggml-cuda/fattn.cu
+@@ -263,6 +263,8 @@ static void ggml_cuda_flash_attn_ext_mma_f16_switch_ncols1(ggml_backend_cuda_con
+     ggml_cuda_flash_attn_ext_mma_f16_case<DKQ, DV, 64/ncols2, ncols2, type_K, type_V>(ctx, dst);
+ }
+ 
++#include "localai-fa-ncols2.cuh" // LocalAI: switch of the least-padding ncols2 (0012)
++
+ static int ggml_cuda_flash_attn_ext_mma_f16_get_ncols2(const int cc, const ggml_tensor * dst) {
+     const ggml_tensor * KQV     = dst;
+     const ggml_tensor * Q       = dst->src[0];
+@@ -315,6 +317,19 @@ static int ggml_cuda_flash_attn_ext_mma_f16_get_ncols2(const int cc, const ggml_
+     while (gqa_ratio > ncols2 && ncols2 < ncols2_max) {
+         ncols2 *= 2;
+     }
++
++    // For large batches use the ncols2 with the least head padding, ties go to the larger ncols2.
++    // The sparse variants only exist for ncols2 == 8.
++    if (ncols2_max == 8 && gqa_ratio > 4 && GGML_CUDA_CC_IS_NVIDIA(cc) &&
++            localai_fa_ncols2_enabled(cc) && // LocalAI: GB10 unless the switch says otherwise (0012)
++            Q->ne[1] >= 32 && ggml_get_op_params_i32(dst, 4) == 0) {
++        const auto padded = [&](const int n) { return (gqa_ratio + n - 1) / n * n; };
++        for (const int n : {4, 2}) {
++            if (padded(n) < padded(ncols2)) {
++                ncols2 = n;
++            }
++        }
++    }
+     return ncols2;
+ }
+ 
+diff --git a/ggml/src/ggml-cuda/localai-fa-ncols2.cuh b/ggml/src/ggml-cuda/localai-fa-ncols2.cuh
+new file mode 100644
+index 000000000..ae397f8de
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-fa-ncols2.cuh
+@@ -0,0 +1,19 @@
++#pragma once
++
++// LocalAI: runtime switch of the least-padding ncols2 of MMA flash attention (0012).
++//
++// Switch: LLAMA_LOCALAI_FA_NCOLS2, read once. Unset = NVIDIA GB10 only, 0 = off (the upstream code), 1 = on for every NVIDIA GPU.
++// The caller has already checked that the GPU is an NVIDIA one.
++
++#include "common.cuh"
++
++#include <cstdlib>
++
++static bool localai_fa_ncols2_enabled(const int cc) {
++    // -1 (unset) = only where it measured faster
++    static const int mode = [] {
++        const char * env = getenv("LLAMA_LOCALAI_FA_NCOLS2");
++        return env != nullptr ? atoi(env) : -1;
++    }();
++    return mode >= 0 ? mode != 0 : cc == GGML_CUDA_CC_GB10;
++}

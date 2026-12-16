@@ -42,6 +42,7 @@ type AddonControls interface {
 // AddonNetwork is the network an add-on declares for the commands it runs,
 // as the host shows it (see contract.NetworkCapability).
 type AddonNetwork struct {
+	ExactDestinations bool
 	// Title names the network in text: the declared title, else the add-on's.
 	Title string
 	// Presets are the titles the add-on gives the host's network presets.
@@ -486,6 +487,18 @@ func (s *Service) repeatedTask(ctx context.Context, a workspace.Actor, task stri
 		return false, err
 	}
 	want := normTask(task)
+	// A job of a web chat has no line in its transcript until the server
+	// starts it.
+	jobs, err := s.webJobs(ctx, a.Principal, a.ChatID)
+	if err != nil {
+		// Without the jobs nobody can tell: let the task run.
+		s.log.Warn("studio: could not read the handover jobs of a chat", "chat", a.ChatID, "error", err)
+	}
+	for _, j := range jobs {
+		if j.Input != "" && normTask(j.Task) == want {
+			return true, nil
+		}
+	}
 	var last time.Time
 	for _, k := range kids {
 		es, err := s.d.Store.Entries(ctx, k.ID, 0, 1)

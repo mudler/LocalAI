@@ -73,7 +73,7 @@ func newProjectsStandIn() *projectsStandIn {
 			_ = json.NewEncoder(w).Encode(map[string]any{"triggers": []any{
 				map[string]any{"id": "t1", "name": "Daily", "kind": "schedule", "agent_id": "a1", "agent_name": "Planner", "schedule": "daily 09:00",
 					"enabled": true, "proposed": false, "next": "2026-11-16T09:00:00Z"},
-			}})
+			}, "workflows": []any{map[string]any{"id": "w1", "name": "Digest", "trigger_id": "t1", "enabled": true}}})
 		case r.Method == http.MethodGet && r.URL.Path == "/api/chats/projects/p1/loops":
 			_ = json.NewEncoder(w).Encode(map[string]any{"loops": []any{
 				map[string]any{"id": "l1", "chat_id": "c1", "chat_title": "Chat", "prompt": "check", "state": "active"},
@@ -307,6 +307,7 @@ var _ = Describe("the projects tool over the REST client", func() {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(res.Triggers).To(HaveLen(1))
 		Expect(res.Triggers[0]).To(And(HaveField("ID", "t1"), HaveField("Schedule", "daily 09:00"), HaveField("Next", "2026-11-16T09:00:00Z")))
+		Expect(res.Workflows).To(Equal([]localaitools.ProjectWorkflowInfo{{ID: "w1", Name: "Digest", TriggerID: "t1", Enabled: true}}), "the automations with steps of the project")
 		res, err = cl.Projects(ctx, localaitools.ProjectsRequest{Action: "loops", Project: "p1"})
 		Expect(err).NotTo(HaveOccurred())
 		Expect(res.Loops).To(Equal([]localaitools.ProjectLoopInfo{{ID: "l1", ChatID: "c1", ChatTitle: "Chat", Prompt: "check", State: "active"}}))

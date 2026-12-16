@@ -32,6 +32,7 @@ var _ = Describe("changing and deleting triggers from a connector chat", func() 
 		deny22 bool // the sender 22 does not hold triggers.change
 		ref    string
 		seq    int
+		gate   *sourceGate
 	)
 	script := func(_ workspace.Actor, text string) []studiotest.ToolStep {
 		switch {
@@ -43,6 +44,8 @@ var _ = Describe("changing and deleting triggers from a connector chat", func() 
 			return []studiotest.ToolStep{{Tool: "update_trigger", Args: `{"ref":"` + ref + `","delivery":{"target":"inbox"}}`}, {Say: "asked"}}
 		case strings.Contains(text, "ACT-pause"):
 			return []studiotest.ToolStep{{Tool: "update_trigger", Args: `{"ref":"` + ref + `","enabled":false}`}, {Say: "asked"}}
+		case strings.Contains(text, "ACT-resume"):
+			return []studiotest.ToolStep{{Tool: "update_trigger", Args: `{"ref":"` + ref + `","enabled":true}`}, {Say: "asked"}}
 		case strings.Contains(text, "ACT-delete"):
 			return []studiotest.ToolStep{{Tool: "delete_trigger", Args: `{"ref":"` + ref + `"}`}, {Say: "asked"}}
 		case strings.Contains(text, "ACT-list"):
@@ -55,7 +58,9 @@ var _ = Describe("changing and deleting triggers from a connector chat", func() 
 		on = map[string]bool{studio.CapTriggersPropose: true, studio.CapTriggersChange: true, studio.CapProposalsConfirm: true}
 		deny22 = false
 		logs = &safeBuf{}
+		gate = &sourceGate{}
 		sh := newShared()
+		sh.withWatches(gate)
 		sh.deps = func(d *studio.Deps) { d.Logger = slog.New(slog.NewTextHandler(logs, nil)) }
 		tr := studiobot.NewTransport(studiobot.Addon{ID: "chat-addon", Kind: contract.ConnectorKind{ID: "chatty", Title: "Chatty", Delivery: contract.DeliveryPull}, Runtime: fake})
 		r = newConnRigOpts(sh, connStore(), tr, script, nil, func(o *studio.ConnectorOptions) {
@@ -226,6 +231,23 @@ var _ = Describe("changing and deleting triggers from a connector chat", func() 
 			Expect(answer("confirm", t)).To(ContainSubstring("Paused"))
 			cur, _ = trigger()
 			Expect(cur.Enabled).To(BeFalse())
+		})
+
+		It("does not resume a watch of an add-on refused since the question", func() {
+			setup(connectors.Approval{})
+			w, err := r.host.CreateTrigger(ctx, alice, studio.TriggerInput{AgentID: r.agent.ID, Name: "My notes", Prompt: "p",
+				Kind: triggers.KindEvent, Source: "notes", TZ: "UTC", Model: "m", Watch: &triggers.WatchRule{Offset: -15 * time.Minute}})
+			Expect(err).NotTo(HaveOccurred())
+			ref = studio.TriggerRef(w.ID)
+			turn("ACT-resume")
+			t := waiting()[0]
+			Expect(t.Change.Op).To(Equal(triggers.ChangeResume))
+			gate.set("notes", false)
+			Expect(answer("confirm", t)).NotTo(ContainSubstring("Resumed"))
+			cur, err := trigger()
+			Expect(err).NotTo(HaveOccurred())
+			Expect(cur.Enabled).To(BeFalse())
+			Expect(cur.Watch).To(Equal(w.Watch))
 		})
 
 		It("asks before a delete, and deletes on confirm", func() {

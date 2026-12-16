@@ -154,6 +154,20 @@ test.describe('Add-on install queue', () => {
     await expect(rows).toHaveCount(1)
   })
 
+  test('installs with missing or unfamiliar stages show only the install verb', async ({ page }) => {
+    await open(page, { operations: [
+      row('alpha', { phase: undefined }),
+      row('beta', { phase: 'future-stage', message: 'future-stage' }),
+      row('gamma', { stage: 'checking' }),
+    ] })
+    await page.goto('/app/addons')
+    const rows = page.getByTestId('addon-queue').getByTestId('operation-card')
+    for (const name of ['alpha', 'beta']) {
+      await expect(rows.filter({ hasText: name }).locator('.operation-card__sub')).toHaveText('Installing add-on')
+    }
+    await expect(rows.filter({ hasText: 'gamma' })).toContainText('Checking the package')
+  })
+
   test('a row that is finalizing cannot be cancelled', async ({ page }) => {
     await open(page, { operations: [row('alpha', { phase: 'committing', progress: 100, cancellable: false })] })
     await page.goto('/app/addons')
@@ -279,4 +293,24 @@ test.describe('Add-on install queue: screenshots', () => {
       await page.screenshot({ path: `${shots}/review-${theme}-phone.png` })
     })
   }
+})
+
+test.describe('An unsigned library package that asks for control', () => {
+  const NOTICE = 'Nothing signs this file, so LocalAI cannot tell who made it. It asks for control of this instance, including its download credentials.'
+  const control = previewFor('alpha', { official: false, fromIndex: false, acknowledgeUnsignedRequired: true })
+
+  test('is queued only after the tick, and the approval carries it', async ({ page }) => {
+    const { state } = await open(page, { previews: { alpha: control } })
+    await page.goto('/app/addons?tab=browse')
+    await card(page, 'Alpha').getByRole('button', { name: /^Install / }).click()
+    const dialog = page.getByTestId('install-dialog')
+    await expect(dialog.getByTestId('install-unsigned-control')).toContainText(NOTICE)
+    const tick = dialog.getByRole('checkbox', { name: 'I trust this file and want to give it this control.' })
+    await expect(tick).not.toBeChecked()
+    await expect(dialog.getByTestId('install-confirm')).toBeDisabled()
+    await tick.check()
+    await dialog.getByTestId('install-confirm').click()
+    await expect.poll(() => queued(state).length).toBe(1)
+    expect(queued(state)[0].body.items[0].approve.acknowledgeUnsigned).toBe(true)
+  })
 })

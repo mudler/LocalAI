@@ -2,7 +2,9 @@ package profiles_test
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
@@ -23,6 +25,10 @@ type fakeCache struct {
 	forgot  []string
 	failing map[string]error
 	gate    map[string]chan struct{} // a pull waits for its gate to close
+	// forgetErr fails every deletion; forgetGate holds it until closed.
+	forgetErr     error
+	forgetGate    chan struct{}
+	forgetEntered chan struct{} // gets one value when a held deletion starts
 }
 
 func newCache() *fakeCache {
@@ -42,7 +48,11 @@ func (f *fakeCache) PrepareImage(ctx context.Context, ref string) error {
 	err := f.failing[ref]
 	f.mu.Unlock()
 	if g != nil {
-		<-g
+		select {
+		case <-g:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
 	}
 	if err != nil {
 		return err
@@ -55,13 +65,26 @@ func (f *fakeCache) PrepareImage(ctx context.Context, ref string) error {
 
 func (f *fakeCache) ForgetImage(_ context.Context, ref string) error {
 	f.mu.Lock()
+	g, entered := f.forgetGate, f.forgetEntered
+	f.mu.Unlock()
+	if g != nil {
+		entered <- struct{}{}
+		<-g
+	}
+	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.forgetErr != nil {
+		return f.forgetErr
+	}
 	delete(f.cached, ref)
 	f.forgot = append(f.forgot, ref)
 	return nil
 }
 
-func ref(n string) string { return "reg.example/" + n + "@sha256:" + strings.Repeat(n[:1], 64) }
+// ref is an image of its own: the cache is keyed by digest, not by name.
+func ref(n string) string {
+	return fmt.Sprintf("reg.example/%s@sha256:%x", n, sha256.Sum256([]byte(n)))
+}
 
 func newDelivery(t *testing.T, c *fakeCache, images profiles.Images, mod func(*profiles.Options)) *profiles.Delivery {
 	t.Helper()

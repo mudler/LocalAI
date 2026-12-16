@@ -3,6 +3,8 @@
 // compares versions and never reads a failed or unknown check as current.
 import { classifyResponse } from '../catalog/catalogState.js'
 
+import { PUBLISHER_REFUSALS } from './errors.js'
+
 export const UPDATE_STATES = ['unknown', 'up-to-date', 'update-available', 'incompatible', 'check-failed', 'integrity-error']
 
 // The typed refusals of the update routes. Each one says that nothing was
@@ -14,7 +16,7 @@ export const UPDATE_TYPES = new Set([
 
 // What an approved upgrade can be refused or fail with that a plain upgrade
 // cannot: the approval no longer matches, or the host access is blocked.
-export const HOST_FAILURES = new Set(['approval_stale', 'approval_required', 'blocked_by_policy', 'revision_conflict', 'locked_by_deployment', 'not_human_surface'])
+export const HOST_FAILURES = new Set(['approval_stale', 'approval_required', 'unsigned_not_acknowledged', 'operation_unavailable', 'blocked_by_policy', 'revision_conflict', 'locked_by_deployment', 'not_human_surface'])
 
 // A typed refusal is a final answer: the operation identity is dropped and the
 // next click is a new operation. Everything else is classified as on the other
@@ -22,7 +24,7 @@ export const HOST_FAILURES = new Set(['approval_stale', 'approval_required', 'bl
 export function classifyUpdate(status, body) {
   const err = body && typeof body === 'object' ? body.error : null
   const type = err && typeof err === 'object' && typeof err.type === 'string' ? err.type : ''
-  if (UPDATE_TYPES.has(type)) {
+  if (UPDATE_TYPES.has(type) || PUBLISHER_REFUSALS.has(type)) {
     return { kind: 'invalid', type, status, message: typeof err.message === 'string' ? err.message : '' }
   }
   return classifyResponse(status, body)
@@ -102,7 +104,7 @@ export function upgradeBody(addon, operationId) {
 // The key of the words for a refusal or a failed outcome of an update action.
 export function updateErrorKey(error) {
   if (!error) return 'unavailable'
-  if (error.type && (UPDATE_TYPES.has(error.type) || HOST_FAILURES.has(error.type))) return error.type
+  if (error.type && (UPDATE_TYPES.has(error.type) || PUBLISHER_REFUSALS.has(error.type) || HOST_FAILURES.has(error.type))) return error.type
   if (error.kind === 'unknown_outcome') return 'unknownOutcome'
   if (error.kind === 'operation_not_found') return 'operationNotFound'
   if (error.kind === 'denied') return 'denied'

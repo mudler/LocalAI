@@ -18,7 +18,7 @@ export default class SlotBoundary extends Component {
 
   render() {
     if (!this.state.failed) return this.props.children
-    return <span className="ad-slot-unavailable" role="status" data-testid="addon-slot-unavailable">{this.props.label}</span>
+    return <span className="ao-slot-unavailable" role="status" data-testid="addon-slot-unavailable">{this.props.label}</span>
   }
 }
 

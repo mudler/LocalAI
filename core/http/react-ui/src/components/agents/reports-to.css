@@ -11,5 +11,5 @@
 .rt__link { font-size: var(--fs-small); }
 .rt:not(.rt--compact) { gap: var(--sp-1) var(--sp-3); }
 /* The icon of the app is a small mark beside the text, not a tile. */
-.rt .ad-icon[data-size] { width: 18px; height: 18px; font-size: var(--fs-meta); border-radius: var(--radius-sm); }
-.rt:not(.rt--compact) .ad-icon[data-size] { width: 24px; height: 24px; font-size: var(--fs-small); border-radius: var(--radius-sm); }
+.rt .ao-icon[data-size] { width: 18px; height: 18px; font-size: var(--fs-meta); border-radius: var(--radius-sm); }
+.rt:not(.rt--compact) .ao-icon[data-size] { width: 24px; height: 24px; font-size: var(--fs-small); border-radius: var(--radius-sm); }

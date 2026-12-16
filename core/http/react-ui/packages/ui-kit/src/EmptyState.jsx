@@ -13,6 +13,7 @@ import Mascot from './Mascot.jsx'
 //   actions   the primary <Button> and at most one ghost link
 //   facts     2-3 short facts: [{ text, ok }] (ok=false draws a cross)
 //   steps     numbered steps, only where order matters (Memory, Triggers)
+//   children  more content, after the body, the steps and the facts
 //   icon      a kit icon id drawn in a small tile before the title
 //   mascot    a pose name of the llama, drawn before the text (instead of the
 //             icon tile) in the main first-run states only
@@ -33,7 +34,6 @@ export default function EmptyState({
         <div className="ui-empty__text">
           {title && <Heading className="ui-empty__title">{title}</Heading>}
           {body && <p className="ui-empty__body">{body}</p>}
-          {children}
           {steps?.length > 0 && (
             <ol className="ui-empty__steps">
               {steps.map((s, i) => <li key={i}>{s}</li>)}
@@ -49,6 +49,7 @@ export default function EmptyState({
               ))}
             </ul>
           )}
+          {children}
         </div>
       </div>
       {actions && <div className="ui-empty__actions">{actions}</div>}

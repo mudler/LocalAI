@@ -90,20 +90,29 @@ func (c *Connectors) shares() ConnectionShares {
 // sharedWith returns the bindings shared with user, keyed by ID. A share whose
 // binding is gone or is user's own is left out. Any doubt is no share.
 func (c *Connectors) sharedWith(ctx context.Context, user string) map[string]SharedBinding {
-	s := c.shares()
-	if s == nil {
-		return nil
-	}
-	list, err := s.Shared(ctx, principal(user))
+	out, err := c.sharedWithErr(ctx, user)
 	if err != nil {
 		c.log.Warn("studio: the bindings shared with a person could not be read", "error", err)
 		return nil
+	}
+	return out
+}
+
+// sharedWithErr is sharedWith with the error of a store that cannot be read.
+func (c *Connectors) sharedWithErr(ctx context.Context, user string) (map[string]SharedBinding, error) {
+	s := c.shares()
+	if s == nil {
+		return nil, nil
+	}
+	list, err := s.Shared(ctx, principal(user))
+	if err != nil {
+		return nil, err
 	}
 	out := make(map[string]SharedBinding, len(list))
 	for _, x := range list {
 		out[x.BindingID] = x
 	}
-	return out
+	return out, nil
 }
 
 // sharedBinding returns the binding when it is another person's and shared
@@ -155,6 +164,14 @@ func (c *Connectors) SharedConnectors(ctx context.Context, user string) ([]Share
 	for id, share := range shared {
 		b, err := c.o.Store.GetBinding(ctx, id)
 		if err != nil || b.Owner == principal(user) {
+			continue
+		}
+		// Left out while its owner may not use the add-on, nor while that
+		// cannot be read: it reads like a binding that is not shared.
+		if err := c.ownerAllowed(ctx, user, b); err != nil {
+			if !errors.Is(err, connectors.ErrNoCredential) {
+				c.log.Warn("studio: cannot check the owner of a shared connection", "binding", b.ID, "error", err)
+			}
 			continue
 		}
 		state := c.withState(ctx, info(b))

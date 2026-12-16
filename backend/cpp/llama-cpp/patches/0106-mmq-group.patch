@@ -1,0 +1,147 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+CUDA: process short expert tails at width 24 without renumbering Stream-K tiles.
+
+diff --git a/ggml/src/ggml-cuda/localai-mmq-group-policy.cuh b/ggml/src/ggml-cuda/localai-mmq-group-policy.cuh
+new file mode 100644
+index 000000000..ddb85fb27
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-mmq-group-policy.cuh
+@@ -0,0 +1,43 @@
++#pragma once
++
++#include "common.cuh"
++#include <cstdlib>
++#include <cstring>
++
++// LocalAI: a forced trial still needs a compatible pair of tile configurations.
++static inline int localai_mmq_group_mode() {
++    static const int mode = [] {
++        const char * s = std::getenv("LLAMA_LOCALAI_MMQ_GROUP");
++        if (!s || !std::strcmp(s, "auto")) {
++            return -1;
++        }
++        return !std::strcmp(s, "1") || !std::strcmp(s, "on") || !std::strcmp(s, "force") ? 1 : 0;
++    }();
++    return mode;
++}
++
++static inline bool localai_mmq_group_enabled(int device) {
++    const auto & info = ggml_cuda_info().devices[device];
++    if (!GGML_CUDA_CC_IS_NVIDIA(info.cc) || !ampere_mma_available(info.cc)) {
++        return false;
++    }
++    const int mode = localai_mmq_group_mode();
++    if (mode >= 0) {
++        return mode == 1;
++    }
++    // SM80 and integrated Blackwell or newer. The device type retains CUDA's integrated flag.
++    return info.cc == GGML_CUDA_CC_AMPERE ||
++           (info.cc >= 1100 && info.type == GGML_BACKEND_DEVICE_TYPE_IGPU);
++}
++
++static inline bool localai_mmq_group_shape(ggml_type type, int64_t k, int64_t m, int64_t experts,
++                                          int64_t used, int64_t tokens) {
++    if (localai_mmq_group_mode() == 1) {
++        return true;
++    }
++    // The server can split off four tokens at the end of a full prompt batch.
++    const bool full = tokens == 2048 || tokens == 2044 || tokens == 1792 || tokens == 1788;
++    const bool weight = type == GGML_TYPE_IQ2_XXS || type == GGML_TYPE_IQ2_S || type == GGML_TYPE_Q3_K;
++    return full && weight && experts == 256 && used == 8 &&
++           ((k == 2048 && m == 512) || (k == 512 && m == 2048));
++}
+diff --git a/ggml/src/ggml-cuda/localai-mmq-group.cuh b/ggml/src/ggml-cuda/localai-mmq-group.cuh
+new file mode 100644
+index 000000000..7ca6896fb
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-mmq-group.cuh
+@@ -0,0 +1,40 @@
++#pragma once
++
++// Keep the tile numbers unchanged in both grids so that Stream-K partitions
++// each dot product at exactly the same K offsets. Empty tiles are skipped by MMQ.
++static __global__ void localai_mmq_partition(ggml_cuda_mm_id_tile_spec * wide,
++                                            ggml_cuda_mm_id_tile_spec * narrow, int count, int width) {
++    const int idx = blockIdx.x * blockDim.x + threadIdx.x;
++    if (idx >= count) {
++        return;
++    }
++    const auto tile = wide[idx];
++    if (tile.col_high - tile.col_low <= width) {
++        narrow[idx] = tile;
++        wide[idx].col_high = tile.col_low;
++    } else {
++        narrow[idx] = {};
++    }
++}
++
++static void localai_mmq_group_tails(ggml_backend_cuda_context & ctx, const mmq_args & args,
++                                    ggml_cuda_mm_id_tile_spec * tiles, int cc, size_t smpbo,
++                                    ggml_prec prec, cudaStream_t stream) {
++    constexpr int width = 24;
++    const auto narrow = ggml_cuda_mmq_get_config(args.type_x, width, false, cc, prec);
++    const auto wide = ggml_cuda_mmq_get_config(args.type_x, args.J_best, false, cc, prec);
++    if (narrow.type != wide.type || narrow.I != wide.I || narrow.K_vram != wide.K_vram ||
++        narrow.nthreads != wide.nthreads || narrow.occupancy != wide.occupancy ||
++        narrow.stream_k != wide.stream_k || narrow.sram_layout != wide.sram_layout ||
++        mmq_get_nbytes_shared(narrow, cc) > smpbo) {
++        return;
++    }
++    const int count = args.ntj;
++    ggml_cuda_pool_alloc<ggml_cuda_mm_id_tile_spec> tails(ctx.pool(), count);
++    localai_mmq_partition<<<(count + 255)/256, 256, 0, stream>>>(tiles, tails.get(), count, width);
++    CUDA_CHECK(cudaGetLastError());
++    mmq_args small = args;
++    small.tile_spec = tails.get();
++    small.J_best = width;
++    ggml_cuda_mul_mat_q_switch_type(ctx, small, stream, prec);
++}
+diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
+index a89712363..5769ddc1f 100644
+--- a/ggml/src/ggml-cuda/localai-patch-report.cu
++++ b/ggml/src/ggml-cuda/localai-patch-report.cu
+@@ -11,6 +11,7 @@
+ #include "localai-mmq-few-start.cuh"  // 0015
+ #include "localai-mmvq-split-gate.cuh"   // 0024
+ #include "localai-mmvq-small-k-limit.cuh" // 0025
++#include "localai-mmq-group-policy.cuh" // 0106
+ #include "localai-mmq-fused-iq.cuh"   // 0092
+ #include "localai-fa-q4-0-rows.cuh"   // 0094
+ #include "localai-rdna35-q6k.cuh"     // 0040
+@@ -104,6 +105,10 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
+                     !nv ? "not_used" : localai_fa_ncols2_enabled(cc) ? "on" : "off");
+             }
+
++            // 0106: the operator checks the routed batch and the two tile configurations.
++            localai_report_switch(out, first, "localai_mmq_group",
++                !GGML_CUDA_CC_IS_NVIDIA(cc) ? "not_used" : localai_mmq_group_enabled(id) ? "on" : "off");
++
+             // 0014: Hopper and newer, with PDL in the build and a Hopper or newer kernel compiled.
+             {
+                 bool hw = false;
+diff --git a/ggml/src/ggml-cuda/mmq.cu b/ggml/src/ggml-cuda/mmq.cu
+index e06d13b91..8ca0a6ac6 100644
+--- a/ggml/src/ggml-cuda/mmq.cu
++++ b/ggml/src/ggml-cuda/mmq.cu
+@@ -92,6 +92,10 @@ static void ggml_cuda_mul_mat_q_switch_type(ggml_backend_cuda_context & ctx, con
+     }
+ }
+
++// LocalAI: narrow expert tails (0106), after the type dispatcher.
++#include "localai-mmq-group-policy.cuh"
++#include "localai-mmq-group.cuh"
++
+ // overrides the src1 precision requested by the graph, "auto" keeps the requested one
+ static ggml_prec ggml_cuda_mmq_get_prec_env() {
+     const char * env_c = getenv("GGML_CUDA_MMQ_PREC");
+@@ -402,4 +406,9 @@ void ggml_cuda_mul_mat_q(
+         ntj, J_best, fusion_device};
+
++    // LocalAI: the narrow pass consumes short tails and marks their original tiles empty.
++    if (J_best == 64 && !fallback && !use_native_fp4 && localai_mmq_group_enabled(ctx.device) &&
++        localai_mmq_group_shape(src0->type, ne00, ne01, ne02, n_expert_used, ne12)) {
++        localai_mmq_group_tails(ctx, args, tile_spec.get(), cc, smpbo, prec_src1, stream);
++    }
+     ggml_cuda_mul_mat_q_switch_type(ctx, args, stream, prec_src1);
+ }

@@ -18,6 +18,8 @@ import (
 // without data keep the plain upgrade. It is owner-only and set once, before
 // commands are served.
 func (m *Manager) SetRecovery(r *recovery.Recovery) {
+	m.opMu.Lock()
+	defer m.opMu.Unlock()
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.recovery = r
@@ -28,19 +30,38 @@ func (m *Manager) SetRecovery(r *recovery.Recovery) {
 func (m *Manager) RecoveryHost() recovery.UpgradeHost { return &managerHost{m: m} }
 
 // managerHost adapts the manager to recovery.UpgradeHost. With locked set the
-// caller already holds the manager's lock, as a lifecycle command does.
+// caller holds both locks during reconciliation. An upgrade holds opMu
+// throughout and takes mu only for callbacks that touch manager state.
 type managerHost struct {
 	m       *Manager
 	locked  bool
 	publish func(ctx context.Context, receipt packages.PackageReceipt, number uint64) error
+	// operationID and identity are those of the upgrade, when there is one.
+	operationID, identity string
+	beforeCommit          func(packages.PackageReceipt) error
+	publisherRelease      func()
 }
 
 func (h *managerHost) lock() func() {
 	if h.locked {
 		return func() {}
 	}
-	h.m.mu.Lock()
+	h.m.lockState()
 	return h.m.mu.Unlock
+}
+
+// A standalone recovery must join the lifecycle execution gate before it
+// changes a process. Reads such as Info only need the state lock.
+func (h *managerHost) lockRuntime() func() {
+	if h.locked || h.operationID != "" {
+		return h.lock()
+	}
+	h.m.opMu.Lock()
+	h.m.lockState()
+	return func() {
+		h.m.mu.Unlock()
+		h.m.opMu.Unlock()
+	}
 }
 
 func lastReceipt(st Status) (packages.PackageReceipt, bool) {
@@ -62,8 +83,11 @@ func (h *managerHost) Info(ctx context.Context, id string) (recovery.Info, error
 	if m.uncertain || m.runtimeRecoveryRequired {
 		return recovery.Info{}, ErrRecoveryRequired
 	}
+	if !h.locked && h.operationID == "" && m.executing == id {
+		return recovery.Info{}, recovery.ErrBusy
+	}
 	st := m.journal.Addons[id]
-	info := recovery.Info{Installed: st.Installed, Enabled: st.DesiredEnabled, Generation: st.Generation}
+	info := recovery.Info{Installed: st.Installed, Enabled: st.DesiredEnabled, Generation: st.Generation, Required: m.protects(st)}
 	if r, ok := lastReceipt(st); ok {
 		info.Receipt = r
 	}
@@ -82,7 +106,7 @@ type quiesced struct {
 }
 
 func (h *managerHost) Quiesce(ctx context.Context, id string) (recovery.Quiesced, error) {
-	defer h.lock()()
+	defer h.lockRuntime()()
 	m := h.m
 	if e := m.check(ctx); e != nil {
 		return nil, e
@@ -96,22 +120,23 @@ func (h *managerHost) Quiesce(ctx context.Context, id string) (recovery.Quiesced
 	if m.quiesced[id] {
 		return nil, recovery.ErrBusy
 	}
+	m.quiesced[id] = true
 	if instance, ok := m.instances[id]; ok && m.runtime != nil {
 		// Stopping belongs to the owner, not to the request: a canceled
 		// request must not leave a half stopped process.
 		dctx, release := m.detached(ctx)
 		defer release()
-		if e := m.runtime.Stop(dctx, instance); e != nil {
+		if e := m.stopProcess(dctx, instance); e != nil {
+			delete(m.quiesced, id)
 			return nil, e
 		}
 		delete(m.instances, id)
 	}
-	m.quiesced[id] = true
-	return &quiesced{h: &managerHost{m: m, locked: h.locked}, id: id}, nil
+	return &quiesced{h: h, id: id}, nil
 }
 
 func (q *quiesced) Resume(ctx context.Context) error {
-	defer q.h.lock()()
+	defer q.h.lockRuntime()()
 	m := q.h.m
 	delete(m.quiesced, q.id)
 	if m.closed || m.uncertain || m.runtimeRecoveryRequired {
@@ -122,7 +147,7 @@ func (q *quiesced) Resume(ctx context.Context) error {
 }
 
 func (q *quiesced) Release() {
-	defer q.h.lock()()
+	defer q.h.lockRuntime()()
 	delete(q.h.m.quiesced, q.id)
 }
 
@@ -131,16 +156,28 @@ func (h *managerHost) Commit(ctx context.Context, candidate recovery.Candidate) 
 	if !ok {
 		return packages.PackageReceipt{}, ErrConflict
 	}
-	defer h.lock()()
+	defer h.lockRuntime()()
 	m := h.m
 	if e := m.admit(staged.Receipt()); e != nil {
 		return packages.PackageReceipt{}, e
 	}
-	receipt, e := m.installer.Commit(ctx, staged)
-	if e != nil {
-		return packages.PackageReceipt{}, e
+	if h.beforeCommit != nil {
+		if err := h.beforeCommit(staged.Receipt()); err != nil {
+			return packages.PackageReceipt{}, err
+		}
+	} else if staged.Receipt().RequiresPublisherLease() {
+		return packages.PackageReceipt{}, ErrForbidden
 	}
-	if e = syncPackage(receipt.Directory); e != nil {
+	installer := m.installer
+	var receipt packages.PackageReceipt
+	var e error
+	m.outsideState("commit", func() {
+		receipt, h.publisherRelease, e = installer.CommitForPublication(ctx, staged)
+		if e == nil {
+			e = syncPackage(receipt.Directory)
+		}
+	})
+	if e != nil {
 		return packages.PackageReceipt{}, e
 	}
 	if m.boundary != nil {
@@ -153,15 +190,18 @@ func (h *managerHost) Commit(ctx context.Context, candidate recovery.Candidate) 
 }
 
 func (h *managerHost) StartCandidate(ctx context.Context, id string, receipt packages.PackageReceipt, number uint64) error {
-	defer h.lock()()
+	defer h.lockRuntime()()
 	m := h.m
 	if e := m.admit(receipt); e != nil {
 		return e
 	}
+	if h.operationID != "" {
+		m.noteCandidate(id, number, h.operationID, h.identity)
+	}
 	if m.runtime == nil {
 		return nil
 	}
-	started, e := m.runtime.Start(ctx, receipt, number)
+	started, e := m.startProcess(ctx, receipt, number)
 	if e != nil {
 		return e
 	}
@@ -171,13 +211,13 @@ func (h *managerHost) StartCandidate(ctx context.Context, id string, receipt pac
 }
 
 func (h *managerHost) StopCandidate(ctx context.Context, id string) error {
-	defer h.lock()()
+	defer h.lockRuntime()()
 	m := h.m
 	instance, ok := m.instances[id]
 	if !ok || m.runtime == nil {
 		return nil
 	}
-	if e := m.runtime.Stop(ctx, instance); e != nil {
+	if e := m.stopProcess(ctx, instance); e != nil {
 		return e
 	}
 	delete(m.instances, id)
@@ -207,13 +247,27 @@ func (m *Manager) reconcileData(ctx context.Context) {
 // recovery package. The caller holds the lock. The generation is published
 // with the journal ordering of a plain upgrade, from inside the recovery
 // sequence, once the candidate has migrated the data and is healthy.
-func (m *Manager) upgradeWithRecovery(ctx context.Context, cmd LifecycleCommand, op journalOperation, next *Status, staged packages.StagedPackage, fail func(...error) (OperationStatus, error)) (OperationStatus, error) {
+func (m *Manager) upgradeWithRecovery(ctx context.Context, cmd LifecycleCommand, op journalOperation, next *Status, staged packages.StagedPackage, automatic bool, fail func(...error) (OperationStatus, error)) (OperationStatus, error) {
 	var result OperationStatus
 	var applyErr error
 	applied := false
-	host := &managerHost{m: m, locked: true}
+	host := &managerHost{m: m, operationID: cmd.OperationID, identity: next.Identity}
+	baseGeneration := next.Generation
+	host.beforeCommit = func(r packages.PackageReceipt) error { return m.checkPublisherPublication(ctx, op, r, automatic) }
+	defer func() {
+		if host.publisherRelease != nil {
+			host.publisherRelease()
+		}
+	}()
 	host.publish = func(_ context.Context, receipt packages.PackageReceipt, number uint64) error {
-		if number != next.Generation+1 {
+		defer host.lock()()
+		if err := m.checkOperation(op, baseGeneration); err != nil {
+			return err
+		}
+		if !m.quiesced[cmd.AddonID] || m.recovery.StateOf(cmd.AddonID) != recovery.StateUpgrading {
+			return ErrRecoveryRequired
+		}
+		if number != baseGeneration+1 {
 			return ErrConflict
 		}
 		next.Generation = number
@@ -232,7 +286,7 @@ func (m *Manager) upgradeWithRecovery(ctx context.Context, cmd LifecycleCommand,
 			return e
 		}
 		var e error
-		result, e = m.apply(op)
+		result, e = m.applyCurrent(ctx, op, automatic)
 		if e != nil {
 			applyErr = e
 			return e
@@ -240,9 +294,28 @@ func (m *Manager) upgradeWithRecovery(ctx context.Context, cmd LifecycleCommand,
 		applied = true
 		return nil
 	}
-	_, e := m.recovery.With(host).WithProgress(func(stage string) error { return m.upgradeStage(cmd.OperationID, stage) }).UpgradeReceipt(ctx, cmd.AddonID, staged)
+	rec := m.recovery.With(host).WithProgress(func(stage string) error {
+		defer host.lock()()
+		if err := m.checkOperation(op, baseGeneration); err != nil {
+			return err
+		}
+		return m.upgradeStage(cmd.OperationID, stage)
+	})
+	run := rec.UpgradeReceipt
+	if cmd.MoveFrom != "" {
+		run = rec.MoveReceipt
+	}
+	var e error
+	m.outsideState("recovery", func() {
+		_, e = run(ctx, cmd.AddonID, staged)
+	})
 	switch {
 	case applyErr != nil:
+		if errors.Is(applyErr, ErrOperationFailed) {
+			m.forgetCandidate(cmd.AddonID)
+			m.sweepPackages()
+			return result, e
+		}
 		if m.runtime != nil {
 			m.runtimeRecoveryRequired = true
 			_ = m.runtime.Close(context.Background())
@@ -250,7 +323,9 @@ func (m *Manager) upgradeWithRecovery(ctx context.Context, cmd LifecycleCommand,
 		return result, applyErr
 	case applied:
 		m.syncSkills(ctx, cmd.AddonID)
-		return result, m.syncFor(ctx, cmd.AddonID)
+		e = m.syncFor(ctx, cmd.AddonID)
+		m.sweepPackages()
+		return result, e
 	case e != nil:
 		return fail(e)
 	}

@@ -86,12 +86,13 @@ LocalAI changes only config files that are inside the models directory. If the f
 | `backend` | string | Backend to use (e.g. `llama-cpp`, `vllm`, `diffusers`, `whisper`) | `llama-cpp` |
 | `description` | string | Human-readable description of the model | `A conversational AI model` |
 | `usage` | string | Usage instructions or notes | `Best for general conversation` |
+| `load_timeout` | duration | Distributed mode only. How long the backend may load the model (the `LoadModel` call) without progress before the load fails and the model is released. It replaces the budget derived from the model size and `LOCALAI_NATS_MODEL_LOAD_TIMEOUT` for this model. A backend that reports load progress extends it while the progress moves. Empty derives it from the size. See [Load phases and their deadlines]({{% relref "/administration/distributed-mode#load-phases-and-their-deadlines" %}}) | `40m` |
 
 ### Model File and Downloads
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `parameters.model` | string | Path to the model file (relative to models directory) or URL |
+| `parameters.model` | string | Path to the model file (relative to models directory), or a reference LocalAI downloads (`huggingface://`, `github://`). A plain `https://` URL is kept as it is for backends that fetch it themselves; see below |
 | `download_files` | array | List of files to download. Each entry has `filename`, `uri`, and optional `sha256` |
 
 **Example:**
@@ -104,6 +105,25 @@ download_files:
     uri: https://example.com/model.gguf
     sha256: abc123...
 ```
+
+#### Direct URLs and single-file backends
+
+Backends that open one local file named by `model` cannot use a plain `http://` or `https://` URL there. These are llama.cpp and its builds and forks (`ik-llama-cpp`, `bonsai`, `ds4`), `whisper`, `stablediffusion-ggml`, and the other native backends that load a GGUF, ONNX or ggml file, such as `piper`, `silero-vad`, `parakeet-cpp` and the `*-tts-cpp` backends. LocalAI does not download such a URL, so the config is refused when it is loaded, with an error that shows the form to use:
+
+```yaml
+# Refused: backend llama-cpp loads a local file
+parameters:
+  model: https://huggingface.co/ggml-org/models/resolve/main/tinyllamas/stories260K.gguf
+
+# Works: the file is downloaded under its name, and model names it
+download_files:
+  - filename: stories260K.gguf
+    uri: https://huggingface.co/ggml-org/models/resolve/main/tinyllamas/stories260K.gguf
+parameters:
+  model: stories260K.gguf
+```
+
+A config imported with `POST /models/import` (the **Import** page) is rewritten to the second form before it is saved, and the file is downloaded as part of the import. Backends that fetch a URL or a repository themselves (`mlx`, `vllm`, `transformers`, `diffusers` and the other Python backends) keep the URL in `model` unchanged. A config with no `backend` is not checked.
 
 ## Model artifacts
 
@@ -156,7 +176,7 @@ Configurations without `artifacts` keep the existing lazy repository-ID
 behavior.
 
 The initially migrated backend families are `transformers` and its aliases,
-`diffusers`, `qwen-asr`, `fish-speech`, `nemo`, `voxcpm`, `qwen-tts`,
+`diffusers`, `qwen-asr`, `fish-speech`, `nemo`, `voxcpm`,
 `vllm`, `vllm-omni`, and `sglang`. Automatic imports add
 artifact declarations only for this set. Compatible external backends may opt
 in by declaring the artifact explicitly.
@@ -270,7 +290,7 @@ These settings apply to most LLM backends (llama.cpp, vLLM, etc.):
 | `threads` | int | `processor count` | Number of threads for parallel computation. A per-model value overrides the server-wide `--threads`/`LOCALAI_THREADS` setting |
 | `context_size` | int | automatic | Maximum context size in tokens. A value that you set is always kept, whatever its size. When it is unset (or `0`), the server-wide `--context-size` applies if one is set; otherwise, for a GGUF model that can serve chats, LocalAI aims at `32768` tokens, capped by the model's trained window and stepped down (`24576`, `16384`, then `8192`, `6144`, `4096`) to what fits the detected memory (the memory of the smallest GPU, or on a host with no GPU memory detected, system memory: the model plus its context cache may take about 60% of it, and the window stays at `16384` or more while the model fits in memory at all). Embedding, rerank and other models that cannot serve a chat use at most `8192`. Without readable GGUF metadata the window is `4096`. The chat agent needs at least `16384` tokens (`24576` for an administrator's chat): see [the context window a chat needs]({{% relref "/features/chats-and-agents/chats-long-conversations#the-context-window-a-chat-needs" %}}). Set to `-1` to auto-use the model's full trained context from GGUF metadata (raw max, no VRAM capping; a warning is logged if it may not fit detected VRAM). |
 | `f16` | bool | `false` | Use 16-bit floating point for memory and the KV cache. Does not enable the GPU. The `--f16` flag only sets this default for models that do not set `f16` |
-| `gpu_layers` | int | `99999999` | Number of layers to offload to GPU. The default requests all layers; `0` keeps model layers on CPU. See [mixed CPU/GPU inference](#mixed-cpugpu-inference). |
+| `gpu_layers` | int | unset | Number of layers to offload to GPU. `0` keeps model layers on CPU. When it is unset, `llama-cpp` lets llama.cpp's memory fit place layers and MoE experts in the free device memory ([GPU auto-fit](#gpu-auto-fit-mode)); other backends offload all layers. See [mixed CPU/GPU inference](#mixed-cpugpu-inference). |
 
 ### Memory Management
 
@@ -296,12 +316,24 @@ section for the keys above. It edits `gpu_layers`, `tensor_split`, `main_gpu`
 and `context_size` and nothing else.
 
 - **CPU only** writes `gpu_layers: 0`.
-- **Auto** leaves `gpu_layers` unset. LocalAI then asks the backend for every
-  layer (`99999999`), and the `llama-cpp` backend lowers that to what fits in the
-  free device memory unless the model turns off `fit_params` (see [GPU auto-fit settings](#gpu-auto-fit-mode)). Other backends read
-  an unset value as their own default.
-- **Custom** writes the number you enter. **All layers** writes `99999999`, the
-  value LocalAI uses when the key is unset. A slider appears when the memory
+- **Auto** leaves `gpu_layers` unset. LocalAI keeps it unset in the loaded
+  configuration too, and sends the backend its "not set" value (`99999999`). The
+  `llama-cpp` backend reads it as "not set" and lets llama.cpp's
+  memory fit choose how many layers go to the GPU and which MoE experts stay in
+  system memory, unless the model turns off `fit_params` (see [GPU auto-fit](#gpu-auto-fit-mode)).
+  Other backends offload every layer. It is the recommended choice,
+  **Auto (recommended)**. For a loaded model on Auto, a line under the choice
+  says what the fit decided, for example "Placement chosen by llama.cpp: 30 of
+  40 layers on the GPU, experts of 10 layers in system memory", when the server reports it
+  (`loaded_models[].memory_fit` in [`GET /system`]({{%relref "/reference/system-info#memory-fit" %}})).
+  When the fit gave up or could not measure the model, the line says so and
+  shows the reason llama.cpp gave. There is no line when the fit is off or the
+  model was loaded with a `gpu_layers` value. While a `llama-cpp` model on Auto
+  is not loaded, the section says to load it to see where llama.cpp places it.
+- **Custom** writes the number you enter. **All layers** writes `999`, which
+  forces every layer onto the GPU and keeps the fit from placing layers
+  (`99999999`, the value LocalAI sends when the key is unset, means Auto for
+  `llama-cpp`). A slider appears when the memory
   estimate reports the model's layer count (`block_count`); today it does not, so
   you enter a number.
 - With two or more GPUs, **Split across GPUs** writes `tensor_split` as
@@ -361,7 +393,6 @@ For a mixture-of-experts (MoE) model, you can keep expert weights in system RAM 
 
 ```yaml
 backend: llama-cpp
-gpu_layers: 99999999
 context_size: 4096
 options:
   - cpu_moe:true
@@ -381,7 +412,6 @@ To speed up decoding when experts stay in host memory, you can add a GPU cache f
 
 ```yaml
 backend: llama-cpp
-gpu_layers: 99999999
 context_size: 4096
 options:
   - cpu_moe:true
@@ -389,20 +419,20 @@ options:
 ```
 
 The value is a size in MiB.
-It is off by default (`0`).
+When it is unset, the cache is off, except when [`fit_stream`](#gpu-auto-fit-mode) is on, `gpu_layers` is on auto and experts stay in host memory.
+Then `fit_stream` reserves a cache of a quarter of the host weights, at most 4 GiB, in steps of 256 MiB.
+`0` does not stop that cache: set `fit_stream:off` for that.
 It helps only when expert weights are in host memory, that is with `cpu_moe`, `n_cpu_moe` or a spill from [GPU auto-fit](#gpu-auto-fit-mode).
 The cache uses GPU memory, so lower `gpu_layers` or the auto-fit result may change when you turn it on.
 The feature is experimental upstream.
 A cache that is too small can thrash, because every token evicts its own experts.
-A rough starting point is about 10% of the total expert size.
-LocalAI sets no value on its own.
+A rough starting point for a size of your own is about 10% of the total expert size.
 
 Once the cache is full, every miss is uploaded to the GPU by default.
 You can let the CPU compute a share of the misses from the host experts instead, with `moe_cache_cpu_share`:
 
 ```yaml
 backend: llama-cpp
-gpu_layers: 99999999
 context_size: 4096
 options:
   - cpu_moe:true
@@ -472,7 +502,7 @@ The option needs a llama.cpp build that has `--lazy-mode`.
 | `n_draft` | int32 | Maximum number of draft tokens per speculative step (default: 16) |
 | `quantization` | string | Quantization format |
 | `load_format` | string | Model load format |
-| `numa` | bool | Enable NUMA (Non-Uniform Memory Access) support. On the llama.cpp-family backends (`llama-cpp`, `ik-llama-cpp`, `turboquant`) `true` sets the `distribute` strategy, which spreads threads evenly over the NUMA nodes, as llama.cpp's `--numa` flag does. For best results drop the page cache before the first load. |
+| `numa` | bool | Enable NUMA (Non-Uniform Memory Access) support. On the llama.cpp-family backends (`llama-cpp`, `ik-llama-cpp`) `true` sets the `distribute` strategy, which spreads threads evenly over the NUMA nodes, as llama.cpp's `--numa` flag does. For best results drop the page cache before the first load. |
 | `rms_norm_eps` | float32 | RMS normalization epsilon |
 | `ngqa` | int32 | Natural question generation parameter |
 | `rope_scaling` | string | RoPE scaling configuration |
@@ -559,11 +589,15 @@ These are set via the `options:` array in the model configuration (format: `key:
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `spec_type` / `speculative_type` | string | `none` | Speculative decoding type, or comma-separated list to chain multiple (see table below) |
+| `spec_type` / `speculative_type` | string | unset | Speculative decoding type, or comma-separated list to chain multiple (see table below). Unset, a model with no draft model and no MTP drafts from the text by itself ([`localai_ngram_auto`]({{%relref "/models/engine-settings#drafting" %}})). `none` turns that off: no drafting at all. |
 | `spec_n_max` / `draft_max` | int | 3 | Maximum number of tokens to draft per step |
 | `spec_n_min` / `draft_min` | int | 0 | Minimum draft tokens required to use speculation |
 | `spec_p_min` / `draft_p_min` | float | 0 | Minimum probability threshold for greedy acceptance |
 | `spec_p_split` | float | 0.1 | Split probability for tree-based branching |
+| `spec_vocab_trim` | `auto`, `off`, number or file | `auto` | For an MTP head: how many token ids it scores for each drafted token. Without a shortlist the head scores the whole vocabulary, which is the largest weight a drafting step reads on a model with a vocabulary of about 250,000 tokens. `auto` scores a shortlist of the common ids (an eighth of the vocabulary) and keeps whichever of the shortlist and the full head is faster on the running server, so text the shortlist does not cover (another language) goes back to the full vocabulary. `off` scores every id. A number is the size of the shortlist, and a file name is a list of token ids (a JSON array, or one id per line). The model still checks every drafted token over the whole vocabulary, so the output does not change: only how many drafts are accepted can change. |
+| `spec_mode` | `auto`, `adaptive`, `fixed` or `off` | `auto` | How LocalAI uses the drafter. `auto`: it chooses among plain decoding, drafts of the limit and drafts of half the limit, whichever is fastest for the current load, from step times and acceptance measured while serving. With MTP, EAGLE3 or a DFlash drafter, a request that arrives alone starts with drafts, so it is judged on its own text. If the model does not set `spec_n_max`, the backend picks that limit (draft model 16, MTP 6 with `spec_p_min` 0.75, DFlash family 16 but at most the block size minus 1; n-gram keeps its own limits). `adaptive`: always draft, and pick each draft length up to `spec_n_max`. `fixed`: always draft `spec_n_max` tokens, as upstream llama.cpp does. `off`: do not draft, even with a drafter set. On NVIDIA Jetson Thor the default for a draft model (not EAGLE3) is `fixed`, which was faster there. |
+| `spec_max_streams` | int | see notes | Drafting pauses while more than this many requests generate, and resumes when the count drops by a quarter. `0` never pauses. With `spec_mode` `auto` (the default): `0` for every drafter, which Automatic already switches per number of requests. The one exception is the text drafter that LocalAI adds on its own to a mixture-of-experts model (no `spec_type`, no draft model, no MTP): its default is `1`. That text drafter also resumes as soon as the count is back at the limit. With `adaptive` or `fixed`: `4`. Read only by builds with paged serving. |
+| `spec_adaptive` | bool | unset | Older form of `spec_mode`: `true` is `adaptive` and `false` is `fixed`. `spec_mode` wins when both are set. |
 
 **Draft-model options** (apply when `spec_type=draft`, i.e. a `draft_model` is configured)
 
@@ -653,14 +687,14 @@ Compatibility still depends on the installed backend version and the target/draf
 
 `draft-mtp` enables [Multi-Token Prediction](https://github.com/ggml-org/llama.cpp/pull/22673) (ggml-org/llama.cpp#22673). MTP uses a small prediction head trained into the target model: the head runs alongside the main forward pass and proposes the next few tokens, which the target then verifies in a single batched step. Upstream reports ~1.85x-2.1x token throughput at ~72-82% draft acceptance on Qwen3.6 27B / 35B A3B.
 
-**Auto-detection (default).** When a GGUF declares an MTP head (the upstream `<arch>.nextn_predict_layers` metadata key, set by `convert_hf_to_gguf.py` for Qwen3.5/3.6 family models and similar), LocalAI auto-enables MTP with the following defaults:
+**Auto-detection (default).** When a GGUF declares an MTP head (the upstream `<arch>.nextn_predict_layers` metadata key, set by `convert_hf_to_gguf.py` for Qwen3.5/3.6 family models and similar), LocalAI auto-enables MTP with this option:
 
 ```yaml
 options:
   - spec_type:draft-mtp
-  - spec_n_max:6
-  - spec_p_min:0.75
 ```
+
+LocalAI sets no draft length. With `spec_mode` left at `auto`, the backend drafts up to 6 tokens with `spec_p_min` 0.75, and only when drafting is faster than plain decoding for the current load. With one request it chooses among plain decoding and two draft lengths. While two or more requests generate, MTP and the DFlash-family drafters draft 3 tokens (your `spec_n_max` when you set one), and only while the measured step time with drafts is lower than the time without them per token gained (it tests plain steps now and then and backs off when drafting loses). Set `spec_n_max` or `spec_p_min` to change these limits, `spec_max_streams` to pause drafting above a number of requests (a model that sets `spec_p_min` above 0 keeps MTP at one request unless it sets this), or `spec_mode:off` to turn drafting off.
 
 Detection runs both at **import time** (the import page (`/app/import-model`) / `POST /models/import-uri` flow range-fetches the GGUF header and writes the options into the generated YAML before you save it) and at **load time** (every llama-cpp model start re-checks the local header and appends the options if `spec_type` isn't already set). To opt out, set an explicit `spec_type:` / `speculative_type:` in your YAML - auto-detection always preserves the user value, including `spec_type:none`.
 
@@ -674,8 +708,9 @@ Detection runs both at **import time** (the import page (`/app/import-model`) / 
 | Option | Recommended | Notes |
 |--------|------------|-------|
 | `spec_type` | `draft-mtp` | Activates MTP. Can be chained with other types (see below). |
-| `spec_n_max` / `draft_max` | `2`-`6` | Number of draft tokens per step. Upstream's PR suggests 2-3 for the tightest acceptance window; LocalAI's auto-default is 6 to favour throughput on models with high acceptance. |
-| `spec_p_min` | `0.75` | Pinned because upstream marks the current default with a "change to 0.0f" TODO; locking it here keeps acceptance thresholds stable across future llama.cpp bumps. |
+| `spec_n_max` / `draft_max` | `2`-`6` | Maximum number of draft tokens per step. Upstream's PR suggests 2-3 for the tightest acceptance window. When it is not set, the automatic mode uses 6. |
+| `spec_p_min` | `0.75` | Minimum drafter probability to continue a draft. When it is not set, the automatic mode uses 0.75. |
+| `spec_max_streams` | `1` | Drafting pauses while more requests than this generate. When it is not set, the automatic mode never pauses (0). Set a number to pause drafting above it. |
 | `mmproj_use_gpu` | `true` for vision | MTP does not require disabling the projector. Keep `mmproj` configured for image input; set this option to `false` to keep the projector on CPU when VRAM is tight. Remove `mmproj` only for text-only use when vision is not needed. |
 
 **Minimal config** (override-only, since auto-detection already covers this for MTP-capable GGUFs):
@@ -747,7 +782,7 @@ Before this change both names wrote the on/off switch, so `reasoning_budget:N` w
 
 This is the load-time reasoning configuration. The orthogonal per-request `enable_thinking` chat-template kwarg toggles thinking on/off per call without restarting the model. It can be driven either by the YAML `reasoning.disable` field (model default) or per request via the OpenAI `reasoning_effort` field on `/v1/chat/completions`:
 
-- `reasoning_effort: "none"` disables thinking for that request (`enable_thinking=false`) - useful to run a single reasoning model like Qwen3 for low-latency tasks while still enabling reasoning on other requests.
+- `reasoning_effort: "none"` (or its llama.cpp spelling `"off"`) disables thinking for that request (`enable_thinking=false`) - useful to run a single reasoning model like Qwen3 for low-latency tasks while still enabling reasoning on other requests.
 - `reasoning_effort: "minimal" | "low" | "medium" | "high" | "xhigh" | "max"` enables thinking, unless the model config explicitly set `reasoning.disable: true` (an operator's explicit disable wins and is never re-enabled by a request).
 {{% /callout %}}
 
@@ -767,11 +802,24 @@ It also forwards request `metadata` to the backend, including `enable_thinking` 
 
 `reasoning_effort` is also forwarded to the backend as a `chat_template_kwarg`, so models whose **jinja chat template** keys on it - e.g. gpt-oss (Harmony) or LFM2.5 - honor the **level**, not just the on/off `enable_thinking` flag. This matters for models that ignore `enable_thinking` entirely (LFM2.5 keeps emitting `<think>` for `enable_thinking=false`, but respects `reasoning_effort`).
 
-Set a per-model default in the config so every request inherits it (a per-request `reasoning_effort` still overrides):
+The llama.cpp backend handles it as the OpenAI `reasoning_effort` field: `none` and `off` turn thinking off, and a level that the chat template does not support is rejected with an error that names the supported levels.
+
+Set a per-model default in the config so every request inherits it (a per-request `reasoning_effort` still overrides). A request that sends `enable_thinking: "true"` in `metadata` and no effort of its own also overrides a default of `none`:
 
 ```yaml
 name: my-model
 reasoning_effort: none   # none | minimal | low | medium | high | xhigh | max
+```
+
+Some chat templates accept only their own set of levels and raise an error on any other (for example a template that knows only `xhigh`, `high`, `low` and `off`, so `none`, `minimal` or `medium` fail the request). `reasoning_effort_map` translates the effective effort - from the request, from the request `metadata`, or the model default - into that vocabulary before it reaches the backend. Keys match case-insensitively and unmapped levels pass through unchanged. Thinking on/off is still decided by the requested level, so `none` mapped to `off` sends `enable_thinking=false` together with `reasoning_effort=off`:
+
+```yaml
+name: my-model
+reasoning_effort: low
+reasoning_effort_map:
+  none: off
+  minimal: low
+  medium: high
 ```
 
 For [realtime pipelines]({{%relref "/api/openai-realtime" %}}), set it on the pipeline so it applies to the pipeline's LLM without editing that model's own config:
@@ -859,7 +907,7 @@ These llama.cpp options are passed through the `options:` array.
 | `kv_unified_per_slot` | int | 0 (unset) | Context limit per parallel slot (upstream `--kv-unified-per-slot`). Without `context_size`, the shared KV cache is sized to `parallel` times this value. |
 | `paged_kv` / `paged_serving` | bool | `true` | Paged serving: admission control and preemption over the shared KV pool, see [Paged serving]({{%relref "/models/capabilities/text/text-generation#paged-serving" %}}). Sets `parallel` to 8 when it is not set. Turns itself off for `kv_unified:false`, `context_shift` or `cont_batching:false`; an explicit `paged_kv:true` with one of those fails the load. |
 | `kv_pool_tokens` | int | `context_size` | Total KV pool in tokens for paged serving. Sets the context size. |
-| `prefill_budget` / `max_prefill_tokens` | int or `auto` | `auto` with paged serving, `0` without | Prompt tokens read per step while other requests generate. `auto` adapts it to the number of decoding streams; `0` turns it off. An explicit value works without paged serving too. |
+| `prefill_budget` / `max_prefill_tokens` | int or `auto` | `auto` with paged serving, `0` without | Prompt tokens read per step while other requests generate. `auto` adapts it to the number of streams that were decoding when the oldest waiting long prompt arrived; `0` turns it off. An explicit value works without paged serving too. |
 | `prefill_long` | int | `1024` | The prefill budget applies only to prompts longer than this; `0` applies it to every prompt. No effect while the budget is off. |
 | `kv_output_reserve` | int | `256` | With paged serving: free cells a request needs beyond its prompt to start, capped at its max tokens. |
 | `paged_preempt` | bool | `true` | With paged serving: preempt and later resume a request when the pool runs out. Keep it on: with `false`, an overflow fails every in-flight stream with HTTP 500. |
@@ -937,6 +985,29 @@ Of the fields below, only `prompt_cache_all` is used by the `llama-cpp` gRPC ser
 |-------|------|-------------|
 | `system_prompt` | string | Default system prompt for the model |
 
+A system prompt is static text, so a model has no way to know the current date and answers
+from its training cutoff. LocalAI expands these placeholders on every request (chat, completion and edit endpoints), using the
+server's local time zone (set `TZ` in the container):
+
+| Placeholder | Example |
+|-------------|---------|
+| `{{CURRENT_DATE}}` | `2026-10-31` |
+| `{{CURRENT_TIME}}` | `19:05:07` |
+| `{{CURRENT_DATETIME}}` | `2026-10-31 19:05:07` |
+| `{{CURRENT_WEEKDAY}}` | `Saturday` |
+| `{{CURRENT_TIMEZONE}}` | `Europe/Berlin` |
+
+```yaml
+system_prompt: |
+  Today is {{CURRENT_WEEKDAY}}, {{CURRENT_DATE}}.
+```
+
+The names match Open WebUI's prompt variables. They are expanded in `system_prompt` and in
+`profile.system_prompt` of an alias; text without placeholders is passed through unchanged.
+
+`{{CURRENT_TIME}}` and `{{CURRENT_DATETIME}}` change the prompt on every request, so the backend
+cannot reuse its prompt cache for that prefix. Use `{{CURRENT_DATE}}` when the day is enough.
+
 ## vLLM-Specific Configuration
 
 These options apply when using the `vllm` backend:
@@ -958,7 +1029,7 @@ vLLM's default random seed behavior.
 | `disable_log_stats` | bool | Disable logging statistics |
 | `dtype` | string | Data type (e.g., `float16`, `bfloat16`) |
 | `flash_attention` | string | Flash attention configuration |
-| `cache_type_k` | string | Key cache quantization type. Maps to llama.cpp's `-ctk`. Accepted values for llama.cpp-family backends (`llama-cpp`, `ik-llama-cpp`, `turboquant`): `f16`, `f32`, `q8_0`, `q4_0`, `q4_1`, `q5_0`, `q5_1`. The `turboquant` backend additionally accepts `turbo2`, `turbo3`, `turbo4` - the fork's TurboQuant KV-cache schemes. `turbo3`/`turbo4` auto-enable flash_attention. |
+| `cache_type_k` | string | Key cache quantization type. Maps to llama.cpp's `-ctk`. Accepted values for llama.cpp-family backends (`llama-cpp`, `ik-llama-cpp`): `f16`, `f32`, `q8_0`, `q4_0`, `q4_1`, `q5_0`, `q5_1`. |
 | `cache_type_v` | string | Value cache quantization type. Maps to llama.cpp's `-ctv`. Same accepted values as `cache_type_k`. Note: any quantized V cache requires flash_attention to be enabled. |
 | `limit_mm_per_prompt` | object | Limit multimodal content per prompt: `{image: int, video: int, audio: int}` |
 
@@ -1102,6 +1173,24 @@ feature_flags:
   feature_name: true
   another_feature: false
 ```
+
+## Concurrency Limits
+
+`limits` caps how many requests one model serves at the same time:
+
+```yaml
+limits:
+  max_concurrent: 1        # 0 or unset means no limit
+  retry_after_seconds: 30  # 0 or unset means 1 second
+```
+
+When the model already serves `max_concurrent` requests, LocalAI refuses a new one with HTTP `429`, `type: "rate_limit_error"`, `code: "admission_rejected"` and a `Retry-After` header set to `retry_after_seconds`. It does not queue the request. The limit applies to every inference endpoint that names the model: chat, completions, edits, embeddings, moderations, `/v1/responses`, Anthropic messages, audio transcription, speech, diarization and classification, and image generation, inpainting and upscaling. Realtime sessions do not count against it.
+
+A request with `background: true` on `/v1/responses` holds its slot only until the response is queued, not while it runs.
+
+The count is kept per LocalAI instance. With several frontends, each one applies the limit on its own.
+
+Unlike `--max-concurrent-backend-requests`, which counts the requests of all models together, this limit is per model. For example, `max_concurrent: 1` on a whisper model refuses a second transcription while chat requests to other models continue.
 
 ## MCP Configuration
 
@@ -1469,17 +1558,82 @@ feature_flags:
 
 ### GPU Auto-Fit Mode
 
-**Note**: By default, LocalAI sets `gpu_layers` to a very large value (99999999), which effectively disables llama-cpp's auto-fit functionality. This is intentional to work with LocalAI's VRAM-based model unloading mechanism.
+The `llama-cpp` backend runs llama.cpp's memory fit (`fit_params`, on by
+default) at every load. The fit measures the model, its context and the free
+memory of each GPU, and changes only what the model config leaves open:
 
-To enable llama-cpp's auto-fit mode, set `gpu_layers: -1` in your model configuration. However, be aware of the following:
+- **`gpu_layers` unset** (the default): if the model and its context do not fit
+  in the free GPU memory less a margin (`fit_target`, 1024 MiB per GPU by
+  default), the fit keeps layers on the CPU. For a mixture-of-experts (MoE)
+  model it first keeps the dense weights of every layer on the GPU and moves
+  the expert weights of the front layers to system memory, which is much faster
+  than moving whole layers. A model that fits loads as before, with every layer
+  on the GPU.
+- **`gpu_layers` set** (any number, `999` included), `tensor_split` with two or
+  more GPUs, or a tensor override (`cpu_moe`, `n_cpu_moe`, `override_tensor`):
+  the fit does not place layers or experts. It logs why and the load uses your
+  values.
+- **`context_size`**: LocalAI usually sends one (set by you, or sized
+  automatically for the detected memory), and the fit keeps it. It places the
+  layers and experts around that context and never shrinks it. Only a context of
+  `0` would let the fit choose the context.
 
-1. **Trade-off**: Enabling auto-fit conflicts with LocalAI's built-in VRAM threshold-based unloading. Auto-fit attempts to fit all tensors into GPU memory automatically, while LocalAI's unloading mechanism removes models when VRAM usage exceeds thresholds.
+Upstream's fit looks only at GPU memory. The backend adds a step for system
+memory, `fit_stream`, with three modes:
 
-2. **Known Issues**: Setting `gpu_layers: -1` may trigger `tensor_buft_override` buffer errors in some configurations, particularly when the model exceeds available GPU memory.
+- **`auto`** (the default): when the weights, context and buffers that stay in
+  system memory do not fit in the RAM available to the backend (the smaller of
+  the system's available memory and the container's memory limit, less 2 GiB),
+  it loads those weights from the mapped model file instead of copying them
+  into memory. The model then loads and runs, reading the experts it needs from
+  disk, instead of running out of memory. This is much slower than having the
+  model in memory and reads the disk all the time, so it works best from a fast
+  local disk. It also applies to a host without a GPU. An `mmap: false` model is
+  switched to a mapped load in this case; a model with `mmlock` or direct I/O
+  keeps its load mode and does not stream. A model that fits is not changed.
+- **`on`**: always loads the weights that stay in system memory from the mapped
+  file, even when they fit.
+- **`off`**: no streaming, and no paging from disk either. A model whose
+  weights in system memory do not fit in the available RAM is not loaded: the
+  load fails with "model does not fit in memory and disk streaming is disabled".
+  Use it to keep a model from loading when it would put the SSD under load. A
+  model that fits loads as without `fit_stream`.
 
-3. **Recommendation**: 
-   - Use the default settings for most use cases (LocalAI manages VRAM automatically)
-   - Only enable `gpu_layers: -1` if you understand the implications and have tested on your specific hardware
-   - Monitor VRAM usage carefully when using auto-fit mode
+Set the mode of one model with the `fit_stream` option (`fit_stream:off`). Set
+the default of the whole instance with the environment variable
+`LOCALAI_FIT_STREAM` (`off`, `auto` or `on`) in the environment of LocalAI (or of
+the worker, in distributed mode); the option of a model wins over it. Streaming
+only reads the model file: it writes no file to disk.
 
-This is a known limitation being tracked in issue [#8562](https://github.com/mudler/LocalAI/issues/8562). A future implementation may provide a runtime toggle or custom logic to reconcile auto-fit with threshold-based unloading.
+With `auto` or `on`, when expert weights stay in system memory and
+`moe_cache_mib` is not set, the backend also reserves a
+[MoE cache](#keep-moe-experts-on-cpu) (a quarter of the expert weights in
+system memory, at most 4 GiB) and runs the fit again, which then keeps fewer
+experts on the GPU to make room for it. A model with a draft model or MTP keeps
+no automatic cache.
+
+Set `fit_params:false` in `options` to turn the fit off; the backend then
+offloads every layer when `gpu_layers` is unset. With `split_mode:tensor` the
+fit does not run (see [tensor split]({{%relref "/models/gpu-acceleration#llama-cpp-tensor-split" %}})).
+
+After a load, `GET /system` shows what the fit decided for each loaded
+model: layers on the GPU, layers whose experts stay in system memory, the
+context, and why the fit gave up if it did (see
+[memory fit]({{%relref "/reference/system-info#memory-fit" %}})). The backend
+log has the same line, `memory fit: {...}`.
+
+In the web UI, the **Disk streaming** setting in the Memory group of the model
+editor (a model of the `llama-cpp` backend) sets `fit_stream` with **Default (Auto)**
+(nothing is written), **Auto**, **On** and **Off**. When a loaded model is
+read from the SSD, the Placement section shows a note, whatever the placement
+choice is, for example "Disk streaming is on. The model needs 47.0 GiB of
+system memory and 22.1 GiB are available, so experts are read from the SSD. The
+expert cache on the GPU is 6.0 GiB. Expect slower replies." It has the
+numbers of the [memory fit report]({{%relref "/reference/system-info#memory-fit" %}})
+(`host_weights_mib`, `ram_avail_mib` and `moe_cache_mib`). With **On** and a
+model that fits, the note says the setting is On instead. With **Off** there is
+no note, because the model is not read from the SSD.
+
+LocalAI's own memory estimate (the model page, the scheduler) still assumes
+every layer on the GPU. When the fit moves experts or layers to system memory,
+the model uses less GPU memory than that estimate.

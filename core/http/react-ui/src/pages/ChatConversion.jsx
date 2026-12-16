@@ -24,12 +24,12 @@ export default function ChatConversion() {
     return () => { live = false }
   }, [t])
 
-  if (error) return <div className="cs-page"><p className="cs-error" role="alert">{error}</p></div>
-  if (report === null) return <div className="cs-page" data-testid="chat-conversion-page" />
+  if (error) return <div className="page page--medium cs-page"><p className="cs-error" role="alert">{error}</p></div>
+  if (report === null) return <div className="page page--medium cs-page" data-testid="chat-conversion-page" />
 
   const items = report.items || []
   return (
-    <div className="cs-page" data-testid="chat-conversion-page">
+    <div className="page page--medium cs-page" data-testid="chat-conversion-page">
       <header className="cs-head">
         <h1 className="cs-title">{t('conversionPage.title')}</h1>
       </header>

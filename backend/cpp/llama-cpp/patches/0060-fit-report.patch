@@ -1,0 +1,163 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+LocalAI record of the memory fit's decisions (--fit, common/fit.cpp).
+
+common_fit_apply() fills the new common_params::localai_fit with what the
+fit did: whether it ran, its status (success, failure, error), the reason
+when it gave up (the message of the exception it catches), n_gpu_layers and
+the context size before and after, the tensor split and the tensor buffer type
+overrides it wrote, and the size of the context that was created. The caller
+reads it after common_init_from_params() instead of parsing log lines; the
+server copies it back to the caller's common_params in load_model(), and
+LocalAI's grpc-server returns it with the load result. The record lives in the
+new header common/localai-fit-report.h; the upstream files get one include,
+one field, a few lines in common_fit_apply(), one line after the context is
+created, one line in load_model() and one line in each catch block of
+common_fit_params(). It changes no decision of the fit, so it has no switch.
+Drop it when upstream returns the fit's decisions to the caller.
+See backend/cpp/llama-cpp/PATCHES.md in LocalAI.
+
+diff --git a/common/common.cpp b/common/common.cpp
+index e7c27401c..b8f06c9fe 100644
+--- a/common/common.cpp
++++ b/common/common.cpp
+@@ -1237,6 +1237,7 @@ common_gguf_info common_get_gguf_info(const std::string & fname) {
+ }
+ 
+ void common_fit_apply(common_params & params, llama_model_params & mparams, llama_context_params & cparams) {
++    params.localai_fit = localai_fit_report{}; // LocalAI: no record unless the fit runs
+     if (!params.fit_params) {
+         return;
+     }
+@@ -1265,13 +1266,15 @@ void common_fit_apply(common_params & params, llama_model_params & mparams, llam
+         /*.shares_model =*/ !has_draft, // an MTP context runs on the weights of the main model
+     };
+ 
+-    common_fit_params(params.model.get_paths(), &mparams, &cparams,
++    localai_fit_report_begin(params.localai_fit, mparams, cparams); // LocalAI: record the fit
++    const int localai_fit_status = common_fit_params(params.model.get_paths(), &mparams, &cparams, // LocalAI: keep the status
+         params.tensor_split,
+         params.tensor_buft_overrides.data(),
+         params.fit_params_target.data(),
+         params.fit_params_min_ctx,
+         has_draft || spec_mtp ? &extra : nullptr,
+         params.verbosity >= LOG_LEVEL_DEBUG ? GGML_LOG_LEVEL_DEBUG : GGML_LOG_LEVEL_ERROR);
++    localai_fit_report_end(params.localai_fit, localai_fit_status, mparams, cparams, params.tensor_split, params.tensor_buft_overrides.data()); // LocalAI: record the fit
+ }
+ 
+ common_init_result::common_init_result(common_params & params, bool model_only) :
+@@ -1397,6 +1400,7 @@ common_init_result::common_init_result(common_params & params, bool model_only)
+     }
+ 
+     pimpl->context.reset(lctx);
++    params.localai_fit.n_ctx_loaded = llama_n_ctx(lctx); // LocalAI: the context that was created (patches/0060)
+ 
+     set_process_priority(params.cpuparams.priority);
+ 
+diff --git a/common/common.h b/common/common.h
+index 79e360875..c84698267 100644
+--- a/common/common.h
++++ b/common/common.h
+@@ -7,6 +7,7 @@
+ #include "ggml-opt.h"
+ #include "ggml.h"
+ #include "llama.h"
++#include "localai-fit-report.h" // LocalAI: fit decision record (patches/0060)
+ 
+ #include <array>
+ #include <list>
+@@ -516,6 +517,7 @@ struct common_params {
+ 
+     // margin per device in bytes for fitting parameters to free memory:
+     std::vector<size_t> fit_params_target = std::vector<size_t>(llama_max_devices(), 1024 * 1024*1024);
++    localai_fit_report localai_fit; // LocalAI: what the fit decided, filled by common_fit_apply
+ 
+     enum llama_split_mode split_mode = LLAMA_SPLIT_MODE_LAYER; // how to split the model across GPUs
+     enum llama_load_mode  load_mode  = LLAMA_LOAD_MODE_AUTO; // how to load the model
+diff --git a/common/fit.cpp b/common/fit.cpp
+index 7ab89cc09..230c37c8a 100644
+--- a/common/fit.cpp
++++ b/common/fit.cpp
+@@ -993,9 +993,11 @@ enum common_params_fit_status common_fit_params(
+         common_params_fit_impl(paths_model, mparams, cparams, tensor_split, tensor_buft_overrides, margins, n_ctx_min, extra, log_level);
+         LOG_TRC("%s: successfully fit params to free device memory\n", __func__);
+     } catch (const common_params_fit_exception & e) {
++        localai_fit_last_message() = e.what(); // LocalAI: reason for the fit report (patches/0060)
+         LOG_WRN("%s: failed to fit params to free device memory: %s\n", __func__, e.what());
+         status = COMMON_PARAMS_FIT_STATUS_FAILURE;
+     } catch (const std::runtime_error & e) {
++        localai_fit_last_message() = e.what(); // LocalAI: reason for the fit report (patches/0060)
+         LOG_ERR("%s: encountered an error while trying to fit params to free device memory: %s\n", __func__, e.what());
+         status = COMMON_PARAMS_FIT_STATUS_ERROR;
+     }
+diff --git a/common/localai-fit-report.h b/common/localai-fit-report.h
+new file mode 100644
+index 000000000..038f2b3e2
+--- /dev/null
++++ b/common/localai-fit-report.h
+@@ -0,0 +1,53 @@
++// LocalAI: a record of what --fit decided for a load (patches/0060).
++//
++// common_fit_apply() fills common_params::localai_fit, so the caller can read
++// the outcome after common_init_from_params() instead of parsing log lines.
++// It only records: it changes no decision of the fit.
++#pragma once
++
++#include "llama.h"
++
++#include <cstdint>
++#include <string>
++
++struct localai_fit_report {
++    bool        ran             = false; // fit_params was on and the fit ran
++    int         status          = -1;    // common_params_fit_status: 0 success, 1 failure, 2 error
++    std::string message;                 // why the fit gave up (status 1 or 2), empty on success
++    int32_t     n_gpu_layers_in = 0;     // n_gpu_layers before the fit (-1 = auto)
++    int32_t     n_gpu_layers    = 0;     // n_gpu_layers after the fit (-1 = auto: all layers)
++    uint32_t    n_ctx_in        = 0;     // context size before the fit (0 = from the model)
++    uint32_t    n_ctx           = 0;     // context size after the fit
++    uint32_t    n_ctx_loaded    = 0;     // context size of the context that was created
++    std::vector<float> tensor_split;     // tensor_split after the fit (layer counts when the fit placed layers)
++    std::vector<std::pair<std::string, bool>> overrides; // tensor buffer type overrides after the fit: pattern, to host memory
++};
++
++// The reason of the last fit that gave up on this thread. fit.cpp sets it where
++// it catches the exception that ends the fit.
++inline std::string & localai_fit_last_message() {
++    static thread_local std::string message;
++    return message;
++}
++
++inline void localai_fit_report_begin(localai_fit_report & r,
++        const llama_model_params & mparams, const llama_context_params & cparams) {
++    r = localai_fit_report{};
++    r.ran             = true;
++    r.n_gpu_layers_in = mparams.n_gpu_layers;
++    r.n_ctx_in        = cparams.n_ctx;
++    localai_fit_last_message().clear();
++}
++
++inline void localai_fit_report_end(localai_fit_report & r, int status,
++        const llama_model_params & mparams, const llama_context_params & cparams,
++        const float * tensor_split, const llama_model_tensor_buft_override * overrides) {
++    r.status       = status;
++    r.message      = localai_fit_last_message();
++    r.n_gpu_layers = mparams.n_gpu_layers;
++    r.n_ctx        = cparams.n_ctx;
++    r.tensor_split.assign(tensor_split, tensor_split + llama_max_devices());
++    for (const auto * o = overrides; o != nullptr && o->pattern != nullptr; o++) {
++        r.overrides.emplace_back(o->pattern, o->buft != nullptr && ggml_backend_buft_is_host(o->buft));
++    }
++}
+diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
+index 986b1eb3a..91ee54864 100644
+--- a/tools/server/server-context.cpp
++++ b/tools/server/server-context.cpp
+@@ -1452,6 +1452,7 @@ private:
+         }
+ 
+         llama_init = common_init_from_params(params_base);
++        params.localai_fit = params_base.localai_fit; // LocalAI: the fit record for the caller (patches/0060)
+ 
+         model_tgt = llama_init->model();
+         ctx_tgt   = llama_init->context();

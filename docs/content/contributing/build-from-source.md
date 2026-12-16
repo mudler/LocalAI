@@ -56,6 +56,21 @@ go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@1958fcbe2ca8bd93af633f1
 ```
 
 {{% /tab %}}
+{{% tab title="openSUSE" %}}
+
+```bash
+zypper install go make protobuf-devel protoc-gen-go-grpc
+```
+
+After you have golang installed and working, you can install the required binaries for compiling the golang protobuf components via the following commands
+
+```bash
+go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.34.2
+go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@1958fcbe2ca8bd93af633f11e97d44e567e945af
+
+```
+
+{{% /tab %}}
 {{% tab title="From source" %}}
 
 ```bash
@@ -69,7 +84,7 @@ make build
 To build LocalAI with `make`:
 
 ```
-git clone https://github.com/go-skynet/LocalAI
+git clone https://github.com/mudler/LocalAI
 cd LocalAI
 make build
 ```
@@ -160,7 +175,7 @@ Install `xcode` from the Apps Store (needed for metalkit)
 ```
 brew install abseil cmake go grpc protobuf wget protoc-gen-go protoc-gen-go-grpc
 
-git clone https://github.com/go-skynet/LocalAI.git
+git clone https://github.com/mudler/LocalAI.git
 
 cd LocalAI
 
@@ -218,7 +233,7 @@ Typically each backend include a Makefile which allow to package the backend.
 In the LocalAI repository, for instance you can build a backend by doing:
 
 ```
-git clone https://github.com/go-skynet/LocalAI.git
+git clone https://github.com/mudler/LocalAI.git
 
 make -C LocalAI/backend/python/vllm
 ```
@@ -230,7 +245,7 @@ Building with docker is simpler as abstracts away all the requirement, and focus
 In the LocalAI repository, you can build a backend by doing:
 
 ```
-git clone https://github.com/go-skynet/LocalAI.git
+git clone https://github.com/mudler/LocalAI.git
 
 make docker-build-<backend-name>
 ```

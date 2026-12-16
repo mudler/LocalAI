@@ -3,6 +3,10 @@ import { useTranslation } from 'react-i18next'
 import { addonsApi } from '../utils/addonsClient'
 import { apiUrl } from '../utils/basePath'
 import { AuthContext } from '../context/authState'
+// The viewer draws this card for a file it has no view for, and the card draws
+// the viewer for a file it has a view for. The two never pick each other.
+import ArtifactViewer from './ArtifactViewer'
+import Button from '../components/ui/Button'
 import { artifactDownloadPath, artifactFacts, artifactStatusPath, formatBytes, validArtifactId } from './artifactFacts'
 
 const POLL_MS = 500
@@ -10,8 +14,9 @@ const POLL_LIMIT = 240
 
 // The host's card for one private file result. It loads the record from the
 // host by identifier and draws name, size, expiry and the authenticated
-// download of the host route. It never draws a name, a link or a path the
-// add-on or the model said. The card forgets what it loaded when the person
+// download of the host route. A file that would open as a page has no download:
+// the person can open the viewer's preview of it, if there is one. It never
+// draws a name, a link or a path the add-on or the model said. The card forgets what it loaded when the person
 // signs out or the host stops answering for the file.
 export default function ArtifactCard({ artifactId }) {
   const { t, i18n } = useTranslation('addons')
@@ -25,11 +30,14 @@ export default function ArtifactCard({ artifactId }) {
   const [phase, setPhase] = useState('loading')
   const [now, setNow] = useState(() => Date.now())
   const [saving, setSaving] = useState('idle')
+  // The file whose preview the person opened. Drawing the card runs nothing.
+  const [previewed, setPreviewed] = useState('')
   const alive = useRef(true)
 
   useEffect(() => {
     alive.current = true
     setRecord(null)
+    setPreviewed('')
     if (withheld || !validArtifactId(artifactId)) { setPhase(withheld ? 'withdrawn' : 'unavailable'); return undefined }
     setPhase('loading')
     const controller = new AbortController()
@@ -96,14 +104,14 @@ export default function ArtifactCard({ artifactId }) {
   })()
 
   return (
-    <div className="ad-approval ad-pcard ad-artifact" data-testid="artifact-card" data-state={state} data-artifact={validArtifactId(artifactId) ? artifactId : ''}>
-      <p className="ad-approval__from">{t('artifact.title')}</p>
+    <div className="ao-approval ao-pcard ao-artifact" data-testid="artifact-card" data-state={state} data-artifact={validArtifactId(artifactId) ? artifactId : ''}>
+      <p className="ao-approval__from">{t('artifact.title')}</p>
       {phase === 'loading' && !record && <p role="status" data-testid="artifact-loading">{t('artifact.loading')}</p>}
       {phase === 'withdrawn' && !record && <p role="alert" data-testid="artifact-withdrawn">{t('artifact.withdrawn')}</p>}
       {phase === 'unavailable' && !record && <p role="alert" data-testid="artifact-unavailable">{t('artifact.unavailable')}</p>}
       {record && (
         <>
-          <dl className="ad-approval__facts ad-pcard__facts">
+          <dl className="ao-approval__facts ao-pcard__facts">
             <div><dt>{t('artifact.name')}</dt><dd data-testid="artifact-name">{facts.name}</dd></div>
             {facts.size !== null && <div><dt>{t('artifact.size')}</dt><dd data-testid="artifact-size">{formatBytes(facts.size)}</dd></div>}
             {facts.expiresAt && <div><dt>{t('artifact.expires')}</dt><dd data-testid="artifact-expires"><time dateTime={new Date(facts.expiresAt).toISOString()}>{new Date(facts.expiresAt).toLocaleString(i18n.language)}</time></dd></div>}
@@ -112,8 +120,12 @@ export default function ArtifactCard({ artifactId }) {
           {state === 'transferring' && <p role="status" data-testid="artifact-progress">{t('artifact.preparing')}</p>}
           {state === 'failed' && <p role="alert" data-testid="artifact-failed">{t('artifact.failed')}</p>}
           {state === 'expired' && <p role="status" data-testid="artifact-expired">{t('artifact.expired')}</p>}
+          {state === 'complete' && facts.page && facts.view.kind === 'none' && <p data-testid="artifact-sealed">{t('artifact.sealed')}</p>}
+          {state === 'complete' && facts.page && facts.view.kind !== 'none' && (previewed === facts.id
+            ? <ArtifactViewer artifactId={facts.id} />
+            : <div className="ao-approval__foot"><Button variant="primary" data-testid="artifact-preview" onClick={() => setPreviewed(facts.id)}>{t('artifact.openPreview')}</Button></div>)}
           {facts.downloadable && (
-            <div className="ad-approval__foot">
+            <div className="ao-approval__foot">
               <a className="dk-btn dk-btn--primary" data-testid="artifact-download" href={apiUrl(artifactDownloadPath(facts.id))} download={facts.name || undefined} rel="noopener"
                 aria-busy={saving === 'busy' ? 'true' : undefined} onClick={save}>
                 {t('artifact.download')}

@@ -76,7 +76,7 @@ var Consumers = []Consumer{
 	{
 		ID:          "model-mcp-sessions",
 		Surface:     "MCP sessions built from a model's MCP configuration, cached by model name and shared by every user of the model",
-		Files:       []string{"core/http/endpoints/mcp/tools.go", "core/http/endpoints/mcp/toolcache.go", "core/http/endpoints/mcp/executor.go"},
+		Files:       []string{"core/http/endpoints/mcp/tools.go", "core/http/endpoints/mcp/toolcache.go", "core/http/endpoints/mcp/executor.go", "core/http/endpoints/mcp/discoverycache.go"},
 		Decision:    Reject,
 		Reason:      "a shared session has no current-user state, so it cannot carry an actor",
 		Enforcement: "DiscoverMCPTools drops a tool in the add-on namespace; ExecuteMCPToolCall and ExecuteMCPToolCallRemote refuse it with ErrAddonToolsUnsupported",
@@ -153,6 +153,14 @@ var Consumers = []Consumer{
 		Decision:    Reject,
 		Reason:      "the route and the operation carry messages, not tool calls: no tool of the add-on is listed or run through them, and the turn a message starts gets only the tools of the saved agent of the binding, through studio-chats-addons, as the binding's owner",
 		Enforcement: "connector.inbound is authorized by the live credential of the add-on's own incarnation and by the stored binding, which must name that add-on and be on; the owner and the agent come from the binding, and an argument that names a user, an actor or an owner is refused; the route takes the bot token per call and the add-on keeps none",
+	},
+	{
+		ID:       "addon-tool-call",
+		Surface:  "the host operation tool.call: an add-on runs one reading tool of an agent the person delegated to it, with no model",
+		Files:    []string{"core/services/addons/hostops/toolcall.go"},
+		Evidence: []string{"core/services/studio/addoncall.go"},
+		Decision: Route,
+		Actor:    "the person of the stored delegation, never an argument of the add-on",
 	},
 	{
 		ID:          "studio-chats-assistant",

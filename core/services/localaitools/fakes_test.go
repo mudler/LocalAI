@@ -334,6 +334,11 @@ func (f *fakeClient) SystemInfo(_ context.Context) (*SystemInfo, error) {
 	return &SystemInfo{Version: "test"}, nil
 }
 
+func (f *fakeClient) GetWorkerHistory(_ context.Context, q WorkerHistoryQuery) (*WorkerHistory, error) {
+	f.record("GetWorkerHistory", q)
+	return &WorkerHistory{}, nil
+}
+
 func (f *fakeClient) ListNodes(_ context.Context) ([]Node, error) {
 	f.record("ListNodes", nil)
 	if f.listNodes != nil {
@@ -442,6 +447,16 @@ func (f *fakeClient) GetBranding(_ context.Context) (*Branding, error) {
 func (f *fakeClient) GetPromptCache(_ context.Context) (*PromptCacheStatus, error) {
 	f.record("GetPromptCache", nil)
 	return &PromptCacheStatus{Enabled: true}, nil
+}
+
+func (f *fakeClient) StorageStatus(_ context.Context) (*StorageStatus, error) {
+	f.record("StorageStatus", nil)
+	return &StorageStatus{}, nil
+}
+
+func (f *fakeClient) StorageReclaim(_ context.Context, category string, dryRun bool, _ int64) (*StoragePlan, error) {
+	f.record("StorageReclaim", []any{category, dryRun})
+	return &StoragePlan{Category: category, DryRun: dryRun}, nil
 }
 
 func (f *fakeClient) ClearPromptCache(_ context.Context, model string) (*PromptCacheClearResult, error) {
@@ -725,4 +740,29 @@ func (f *fakeClient) ListEgressEvents(_ context.Context, q EgressEventsQuery) ([
 func (f *fakeClient) SetChatEgressCeiling(_ context.Context, ceiling string) (*ChatEgress, error) {
 	f.record("SetChatEgressCeiling", ceiling)
 	return &ChatEgress{Ceiling: ceiling}, nil
+}
+
+func (f *fakeClient) ListUserAddons(_ context.Context) (*UserAddonAccessList, error) {
+	f.record("ListUserAddons", nil)
+	return &UserAddonAccessList{}, nil
+}
+
+func (f *fakeClient) SetUserAddons(_ context.Context, req SetUserAddonsRequest) (*SetUserAddonsResult, error) {
+	f.record("SetUserAddons", req)
+	return &SetUserAddonsResult{UserID: req.UserID}, nil
+}
+
+func (f *fakeClient) NodeStorageStatus(_ context.Context, nodeID string) (*NodeStorage, error) {
+	f.record("NodeStorageStatus", nodeID)
+	return &NodeStorage{NodeID: nodeID}, nil
+}
+
+func (f *fakeClient) SetNodeStorageLimits(_ context.Context, req SetNodeStorageLimitsRequest) (*NodeStorage, error) {
+	f.record("SetNodeStorageLimits", req)
+	return &NodeStorage{NodeID: req.NodeID}, nil
+}
+
+func (f *fakeClient) ReclaimNodeStorage(_ context.Context, nodeID, category string, dryRun bool) (*NodeStoragePlan, error) {
+	f.record("ReclaimNodeStorage", []any{nodeID, category, dryRun})
+	return &NodeStoragePlan{NodeID: nodeID}, nil
 }

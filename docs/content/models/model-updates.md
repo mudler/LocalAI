@@ -72,6 +72,24 @@ entry when its name differs from the model's. When the files of the model are
 not the files the entry lists now, the next check shows `update-available`.
 Adopt does not run a check: press **Check now** to see the new state.
 
+In the web UI, the Updates page and the Models page offer the same actions for
+a model that records no origin:
+
+- **Adopt** tries the automatic match. A refusal that you can settle keeps the
+  row open with an inline picker: choose a gallery from the configured ones,
+  search its entries, or type `gallery@entry`. The candidates the server
+  listed are filled in. Any failure stays on the row with **Retry adopt**.
+- **Adopt all** adopts every such model, three at a time, then runs one check.
+  It does not stop at a failure. The summary counts the models adopted, the ones
+  that need your choice and the ones that failed, and **Retry** runs it again on
+  what is left.
+- **Dismiss** leaves a model untracked, one or all. A dismissed model is not
+  listed as unknown, and no badge, headline or count includes it. The list is
+  kept on the server (in the models directory, so every browser and every
+  frontend of a cluster sees it). The Updates page lists the dismissed models
+  under **Not tracked**, where you can **Restore** them, or adopt them directly.
+  Only a model that records no origin can be dismissed. Nothing is deleted.
+
 ## Checking
 
 LocalAI checks 30 seconds after the server starts and then every six hours. The
@@ -367,7 +385,23 @@ curl -X POST http://localhost:8080/api/models/qwen3-4b/adopt \
 It answers `409` with `candidates` when more than one gallery lists the entry,
 when the model already records its origin, or while an upgrade of it runs, and
 `422` when the model has no record of a gallery install or no gallery lists the
-entry (with the `candidates` of other galleries, when there are some).
+entry (with the `candidates` of other galleries, when there are some). A
+refusal that naming the gallery and the entry can settle has the code
+`adopt_needs_input`.
+
+Leave models untracked, or track them again. The list is kept in the models
+directory (`._model_updates_dismissed.json`). A dismissed model has
+`"dismissed": true` in `GET /api/models/updates` and `needsPerson` false:
+
+```bash
+curl -X POST http://localhost:8080/api/models/updates/dismiss \
+  -H "Content-Type: application/json" -d '{"names": ["qwen3-4b"], "dismissed": true}'
+# {"dismissed": true, "changed": ["qwen3-4b"], "skipped": []}
+```
+
+A model that records its origin, or is not installed, is returned in `skipped`;
+the others are still applied. With `"dismissed": false` the models are tracked
+again.
 
 ### The old rewrite route is gone
 

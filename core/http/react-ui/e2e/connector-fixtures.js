@@ -116,9 +116,13 @@ export function connectorApi(page, initial = [], kind = 'telegram', senders = [N
         return r.fulfill({ json: { code: 'LA-K7M2QX9P', expires: new Date(Date.now() + 10 * 60 * 1000).toISOString() } })
       })
       await page.route(/\/api\/chats\/connectors\/[^/?]+\/paired\/[^/?]+$/, r => {
-        rec('DELETE', r.request().url(), null)
+        const method = r.request().method()
+        const body = method === 'PUT' ? r.request().postDataJSON() : null
+        rec(method, r.request().url(), body)
         const sender = decodeURIComponent(new URL(r.request().url()).pathname.split('/').pop())
-        s.items = s.items.map(x => ({ ...x, paired: (x.paired || []).filter(p => p.sender_id !== sender) }))
+        s.items = s.items.map(x => ({ ...x, paired: method === 'PUT'
+          ? (x.paired || []).map(p => (p.sender_id === sender ? { ...p, me: body.me } : p))
+          : (x.paired || []).filter(p => p.sender_id !== sender) }))
         return r.fulfill({ json: s.items[0] })
       })
       await page.route(/\/api\/chats\/connectors\/[^/?]+\/senders$/, r => r.fulfill({ json: { senders: s.senders } }))

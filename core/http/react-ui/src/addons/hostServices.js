@@ -6,6 +6,7 @@ import { addonsApi } from '../utils/addonsClient'
 import { chatTriggersApi } from '../utils/api'
 import { resourceRequest, dispatchArgs } from './resourceCalls'
 import { userSettingsRequest } from './userSettingsCalls'
+import { remindersRequest } from './remindersCalls'
 import {
   Button, Spinner, EmptyState, Badge, Stack, Text,
   Section, Field, Select, TextInput, Switch, Choice, Callout, Notice, StatusChip, List, ListRow, Code, Actions, Table, ExternalLink,
@@ -26,6 +27,7 @@ import useObjectUrl from '../hooks/useObjectUrl'
 import { useDelayedAction } from '../hooks/useDelayedAction'
 import { basePath } from '../utils/basePath'
 import ArtifactCard from './ArtifactCard'
+import ArtifactViewer from './ArtifactViewer'
 
 // The real host services behind the SDK (see sdk.js for what an add-on gets).
 
@@ -69,12 +71,16 @@ const gatewayApi = {
     const r = userSettingsRequest(call)
     return addonsApi.call(r.path, { method: r.method, body: r.body, headers: r.headers, signal })
   },
+  async reminderSettings(call, signal) {
+    const r = remindersRequest(call)
+    return addonsApi.call(r.path, { method: r.method, body: r.body, headers: r.headers, signal })
+  },
 }
 
 export const host = Object.freeze({
   React,
   components: {
-    Button, Spinner, EmptyState, Badge, Stack, Text, ArtifactCard,
+    Button, Spinner, EmptyState, Badge, Stack, Text, ArtifactCard, ArtifactViewer,
     Section, Field, Select, TextInput, Switch, Choice, Callout, Notice, StatusChip, List, ListRow, Code, Actions, Table, ExternalLink,
     PageHeader, ConfirmDialog, SideSheet, SidePane, PaneLayout, ActionMenu, ErrorWithTraceLink, ModelSelector, MediaInput, WaveformPlayer,
     DistributionBars, EmbeddingInspector, TabSwitch, ShareDialog, ConnectionShareDialog, ConnectionLogin, RoleBadge, SharedByBadge,

@@ -6,12 +6,13 @@ import { firstSentence } from './labels'
 // <details>: the first sentence is its summary.
 //
 //   text       the whole text
+//   rest       optional text to keep behind More; then `text` shows whole
 //   className  of the outer element
 //   lead       optional node before the text (a chip, a figure)
 //   id, testId
-export default function MoreText({ text, className = '', lead = null, id, testId }) {
+export default function MoreText({ text, rest: more = '', className = '', lead = null, id, testId }) {
   const { t } = useTranslation('modelEditor')
-  const [first, rest] = firstSentence(text)
+  const [first, rest] = more ? [text, more] : firstSentence(text)
   if (!rest) {
     return <span className={`rt-more ${className}`.trim()} id={id} data-testid={testId}>{lead}{first}</span>
   }

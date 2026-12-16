@@ -1,6 +1,7 @@
 import { useRef, useState, useEffect, useCallback, useId } from 'react'
 import Popover from './Popover'
 import Icon from './Icon'
+import { Button } from './ui'
 
 // ActionMenu renders a kebab (three-dot) button that opens a popover with a
 // list of row actions. Replaces the inline cluster of icon buttons that made
@@ -8,7 +9,7 @@ import Icon from './Icon'
 // the user reaches for them, the way Linear/Vercel/Notion handle row menus.
 //
 // Items shape:
-//   { key, icon?, label, onClick, danger?, disabled?, hidden?, shortcut? }
+//   { key, icon?, label, description?, onClick, danger?, disabled?, hidden?, shortcut?, checked?, testId? }
 //   { divider: true }                       // visual separator
 //   { type: 'badge', icon?, label }         // non-interactive badge row
 //
@@ -24,11 +25,20 @@ import Icon from './Icon'
 // a split button. triggerTabIndex takes the kebab out of the tab order (-1) for
 // a list whose rows already carry the same actions in their detail.
 //
+// A menu button: pass `label` and the trigger is a kit Button with the label
+// and a chevron (`buttonVariant`, `buttonIcon`, `buttonTestId` style it) in
+// place of the kebab; `buttonIconOnly` draws it as a square icon button
+// (`buttonIcon`, named by `triggerLabel`). `align="end"` lines the menu up with the right edge of
+// the trigger. An item with `description` gets a second, quieter line. An item
+// with `checked` (true or false) is one choice of a set: a menuitemradio with
+// a check on the chosen one.
+//
 // A context menu: pass `at` ({ x, y, returnFocus }) instead of using the
 // kebab. The menu opens at that point with no trigger while `at` is set, and
 // onClose clears it; focus goes back to returnFocus. menuId sets the id of the
 // menu, so the button that opens it can name it in aria-controls.
-export default function ActionMenu({ items, ariaLabel = 'Actions', triggerLabel, compact = false, at, onClose, icon = 'more-vertical', triggerClassName = '', triggerTabIndex, menuId: menuIdProp }) {
+export default function ActionMenu({ items, ariaLabel = 'Actions', triggerLabel, compact = false, at, onClose, icon = 'more-vertical', triggerClassName = '', triggerTabIndex, menuId: menuIdProp, label, buttonVariant = 'secondary', buttonIcon, buttonIconOnly = false, buttonTestId, align = 'start' }) {
+  const asButton = label !== undefined || buttonIconOnly
   const triggerRef = useRef(null)
   const pointRef = useRef(null)
   const menuId = useId()
@@ -63,6 +73,13 @@ export default function ActionMenu({ items, ariaLabel = 'Actions', triggerLabel,
     }
   }, [open, activeIdx, interactive.length])
 
+  // Before an item runs, focus goes back to the trigger at once. An item
+  // that opens a dialog then records the trigger as the place to return to,
+  // not the menu that is about to unmount.
+  const settleFocus = () => {
+    if (!controlled) triggerRef.current?.focus({ preventScroll: true })
+  }
+
   const handleTriggerKeyDown = (e) => {
     if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') {
       e.preventDefault()
@@ -94,6 +111,7 @@ export default function ActionMenu({ items, ariaLabel = 'Actions', triggerLabel,
       const item = interactive[activeIdx]
       if (item && !item.disabled) {
         close()
+        settleFocus()
         item.onClick?.(triggerRef.current)
       }
     }
@@ -105,7 +123,24 @@ export default function ActionMenu({ items, ariaLabel = 'Actions', triggerLabel,
 
   return (
     <>
-      {!controlled && <button
+      {!controlled && asButton && (
+        <Button
+          ref={triggerRef}
+          variant={buttonVariant}
+          icon={buttonIcon}
+          iconEnd={buttonIconOnly ? undefined : 'chevron-down'}
+          className={triggerClassName || undefined}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          aria-label={triggerLabel}
+          data-testid={buttonTestId}
+          onClick={(e) => { e.stopPropagation(); setOpen(v => !v) }}
+          onKeyDown={handleTriggerKeyDown}
+        >
+          {buttonIconOnly ? undefined : label}
+        </Button>
+      )}
+      {!controlled && !asButton && <button
         ref={triggerRef}
         type="button"
         className={`action-menu__trigger${compact ? ' action-menu__trigger--compact' : ''}${open ? ' is-open' : ''}${triggerClassName ? ` ${triggerClassName}` : ''}`}
@@ -118,7 +153,7 @@ export default function ActionMenu({ items, ariaLabel = 'Actions', triggerLabel,
       >
         <Icon name={icon} />
       </button>}
-      <Popover anchor={controlled ? pointRef : triggerRef} open={open} onClose={close} ariaLabel={ariaLabel}>
+      <Popover anchor={controlled ? pointRef : triggerRef} open={open} onClose={close} ariaLabel={ariaLabel} align={align}>
         <div
           id={menuIdProp}
           role="menu"
@@ -152,20 +187,32 @@ export default function ActionMenu({ items, ariaLabel = 'Actions', triggerLabel,
                 key={item.key}
                 id={`${menuId}-item-${idx}`}
                 type="button"
-                role="menuitem"
+                role={item.checked !== undefined ? 'menuitemradio' : 'menuitem'}
+                aria-checked={item.checked !== undefined ? !!item.checked : undefined}
                 tabIndex={-1}
                 disabled={item.disabled}
-                className={`action-menu__item${item.danger ? ' is-danger' : ''}${active ? ' is-active' : ''}`}
+                data-testid={item.testId}
+                className={`action-menu__item${item.danger ? ' is-danger' : ''}${active ? ' is-active' : ''}${item.description ? ' action-menu__item--described' : ''}`}
                 onMouseEnter={() => setActiveIdx(idx)}
                 onClick={(e) => {
                   e.stopPropagation()
                   if (item.disabled) return
                   close()
+                  settleFocus()
                   item.onClick?.(triggerRef.current)
                 }}
               >
-                {item.icon && <Icon name={item.icon} className="action-menu__icon" />}
-                <span className="action-menu__label">{item.label}</span>
+                {item.checked !== undefined
+                  ? <Icon name="check" className={`action-menu__icon action-menu__check${item.checked ? '' : ' is-off'}`} />
+                  : item.icon && <Icon name={item.icon} className="action-menu__icon" />}
+                {item.description
+                  ? (
+                    <span className="action-menu__text">
+                      <span className="action-menu__label">{item.label}</span>
+                      <span className="action-menu__desc">{item.description}</span>
+                    </span>
+                  )
+                  : <span className="action-menu__label">{item.label}</span>}
                 {item.shortcut && <span className="action-menu__shortcut">{item.shortcut}</span>}
               </button>
             )

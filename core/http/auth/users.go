@@ -3,6 +3,8 @@ package auth
 import (
 	"fmt"
 
+	"github.com/mudler/LocalAI/core/services/addons/delegations"
+	"github.com/mudler/LocalAI/core/services/addons/reminders"
 	"gorm.io/gorm"
 )
 
@@ -40,6 +42,9 @@ func DeleteUserCascade(db *gorm.DB, userID string) error {
 		// Explicit deletes for the CASCADE-backed children too — they're cheap
 		// and keep behaviour identical across SQLite (FKs may be OFF) and
 		// PostgreSQL.
+		if err := tx.Where("user_id = ?", userID).Delete(&PasswordResetToken{}).Error; err != nil {
+			return fmt.Errorf("delete password reset tokens: %w", err)
+		}
 		if err := tx.Where("user_id = ?", userID).Delete(&Session{}).Error; err != nil {
 			return fmt.Errorf("delete sessions: %w", err)
 		}
@@ -51,6 +56,27 @@ func DeleteUserCascade(db *gorm.DB, userID string) error {
 		}
 		if err := tx.Where("user_id = ?", userID).Delete(&QuotaRule{}).Error; err != nil {
 			return fmt.Errorf("delete quota rules: %w", err)
+		}
+		// What the user delegated to add-ons, and the actions of the messages
+		// add-ons sent them. The tables exist once add-ons used them.
+		for _, m := range []any{&delegations.Delegation{}, &delegations.Action{}, &delegations.Conversation{}} {
+			if !tx.Migrator().HasTable(m) {
+				continue
+			}
+			if err := tx.Where("user_id = ?", userID).Delete(m).Error; err != nil {
+				return fmt.Errorf("delete add-on delegations: %w", err)
+			}
+		}
+
+		// The user's add-on reminder choices and what was sent to them. The
+		// things belong to their resource and stay.
+		for _, m := range []any{&reminders.SettingRow{}, &reminders.MarkRow{}} {
+			if !tx.Migrator().HasTable(m) {
+				continue
+			}
+			if err := tx.Where("user_id = ?", userID).Delete(m).Error; err != nil {
+				return fmt.Errorf("delete add-on reminders: %w", err)
+			}
 		}
 
 		result := tx.Where("id = ?", userID).Delete(&User{})

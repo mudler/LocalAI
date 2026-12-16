@@ -19,7 +19,10 @@
     "trashCount_other": "{{count}} items in the Trash"
   },
   "trash": {
-    "empty": "The Trash is empty.",
+    "loadMore": "Load more",
+    "previewFailed": "Could not read the deletion preview.",
+    "empty": "No items to restore.",
+    "nothingToPurge": "Nothing to delete permanently.",
     "restore": "Restore",
     "emptyAll": "Empty Trash",
     "purge": "Delete permanently",
@@ -38,7 +41,8 @@
     "confirmOne": {
       "title": "Delete permanently?",
       "message": "{{path}}: this permanently deletes {{what}}, with earlier versions. It cannot be undone."
-    }
+    },
+    "restoring": "Restoring…"
   },
   "history": {
     "empty": "No changes yet.",
@@ -148,7 +152,8 @@
     },
     "ui": {
       "title": "Appearance",
-      "lede": "How LocalAI looks for you. Changes show at once; Save keeps them."
+      "lede": "How LocalAI looks for you. Changes show at once; Save keeps them.",
+      "browserLede": "How LocalAI looks in this browser. A change applies at once and is kept here."
     },
     "shortcuts": {
       "title": "Shortcuts",
@@ -178,7 +183,8 @@
         "list": "List",
         "metric": "Metric",
         "chats": "Last chats",
-        "page": "Page"
+        "page": "Page",
+        "addon": "Add-on"
       },
       "left": "{{count}} left",
       "fromChats": "from chats",
@@ -300,6 +306,20 @@
         "nothingToRevert": "There is no earlier version to go back to.",
         "revertFailed": "The revert did not work.",
         "removeFailed": "The page could not be removed from Home."
+      },
+      "addon": {
+        "from": "From add-ons",
+        "add": "Add",
+        "addNamed": "Add {{name}}",
+        "loading": "Loading the widget",
+        "failed": "This widget did not load",
+        "retry": "Try again",
+        "off": "{{name}} is turned off.",
+        "stopped": "{{name}} is not running.",
+        "removed": "{{name}} is not installed, or you cannot use it.",
+        "denied": "You cannot use add-ons.",
+        "gone": "{{name}} no longer offers this widget.",
+        "remove": "Remove widget"
       }
     },
     "fields": {
@@ -344,8 +364,25 @@
         }
       },
       "ui": {
-        "theme": {
+        "palette": {
           "label": "Theme",
+          "help": "The colours of the interface. Each theme has a dark and a light mode.",
+          "options": {
+            "localai": "LocalAI",
+            "graphite": "Graphite",
+            "paper": "Paper",
+            "black": "Black",
+            "high-contrast": "High contrast",
+            "terminal": "Terminal",
+            "dusk": "Dusk",
+            "neon": "Neon",
+            "nord": "Nord",
+            "dracula": "Dracula",
+            "solarized": "Solarized"
+          }
+        },
+        "theme": {
+          "label": "Mode",
           "help": "System follows the setting of your device.",
           "options": {
             "dark": "Dark",
@@ -665,7 +702,7 @@
   },
   "discovery": {
     "ex": {
-      "title": "Make LocalAI yours",
+      "title": "Make {{appName}} yours",
       "lede": "Say it in a chat. The assistant saves it, and you can change or undo it.",
       "hide": "Hide these",
       "hiddenToast": "Examples hidden.",
@@ -767,8 +804,8 @@
       "new": "Notes about new things",
       "newHint": "A short \"New\" label in the sidebar the first time something appears.",
       "examples": "Examples on Home",
-      "examplesShown": "The \"Make LocalAI yours\" cards show on Home while you have something left to try.",
-      "examplesHidden": "You hid the \"Make LocalAI yours\" cards.",
+      "examplesShown": "The \"Make {{appName}} yours\" cards show on Home while you have something left to try.",
+      "examplesHidden": "You hid the \"Make {{appName}} yours\" cards.",
       "showExamples": "Show the examples again",
       "examplesBack": "The examples are back on Home.",
       "dismissed": "What the assistant learned",
@@ -1301,5 +1338,6 @@
   },
   "projectMark": {
     "open": "Open project {{name}}"
-  }
+  },
+  "extracting": "Extracting…"
 }

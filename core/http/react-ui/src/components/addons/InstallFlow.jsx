@@ -11,9 +11,9 @@ export default function FlowStatus({ flow, name, onRetry }) {
   if (!flow || flow.step === 'done') return null
   if (flow.step === 'install' || flow.step === 'turn-on') {
     return (
-      <div className="ad-flow" role="status" data-testid="flow-progress" data-step={flow.step}>
-        <span className="ad-flow__label"><Icon name="spinner" spin /> {flow.step === 'install' ? t('flow.installing', { name }) : t('flow.turningOn', { name })}</span>
-        <span className="ad-progress" data-step={flow.step} aria-hidden="true"><span className="ad-progress__bar" /></span>
+      <div className="ao-flow" role="status" data-testid="flow-progress" data-step={flow.step}>
+        <span className="ao-flow__label"><Icon name="spinner" spin /> {flow.step === 'install' ? t('flow.installing', { name }) : t('flow.turningOn', { name })}</span>
+        <span className="ao-progress" data-step={flow.step} aria-hidden="true"><span className="ao-progress__bar" /></span>
       </div>
     )
   }
@@ -22,7 +22,7 @@ export default function FlowStatus({ flow, name, onRetry }) {
     <Callout
       tone="error"
       role="alert"
-      className="ad-flow ad-flow--failed"
+      className="ao-flow ao-flow--failed"
       testId="flow-failed"
       data-step={flow.failedStep}
       title={flow.failedStep === 'install' ? t('flow.installFailed', { name }) : t('flow.turnOnFailed', { name })}

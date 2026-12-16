@@ -322,13 +322,15 @@ var _ = Describe("client tools over the REST client", func() {
 	It("fetches the result of an inpainting call from the address it returns", func() {
 		store.files["/files/a.png"] = localaitools.File{Name: "a.png", Data: pngBytes(4, 4)}
 		store.files["/files/m.png"] = localaitools.File{Name: "m.png", Data: pngBytes(4, 4)}
-		res, err := cl.EditImage(ctx, localaitools.EditImageRequest{Prompt: "a hat", Image: "/files/a.png", Mask: "/files/m.png", Model: "sd"})
+		res, err := cl.EditImage(ctx, localaitools.EditImageRequest{Prompt: "a hat", Image: "/files/a.png", Mask: "/files/m.png", Model: "sd", Size: "768x512"})
 		Expect(err).ToNot(HaveOccurred())
 		Expect(res.Images).To(HaveLen(1))
 		Expect(res.Images[0].Width).To(Equal(8))
 		body := string(srv.seen["/v1/images/inpainting"])
 		Expect(body).To(ContainSubstring("name=mask"))
 		Expect(body).To(ContainSubstring("name=image"))
+		Expect(body).To(ContainSubstring(`name="size"`))
+		Expect(body).To(ContainSubstring("768x512"))
 	})
 
 	It("keeps the vectors out of the result", func() {

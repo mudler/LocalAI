@@ -185,10 +185,10 @@ export default function ProjectPage() {
     navigate('/app/projects')
   }
 
-  if (state === 'off') return <Page width="full"><PageHeader title={t('title')} /><div role="note"><EmptyState variant="unavailable" title={off} /></div></Page>
+  if (state === 'off') return <Page><PageHeader title={t('title')} /><div role="note"><EmptyState variant="unavailable" title={off} /></div></Page>
   if (state === 'missing') {
     return (
-      <Page width="full" className="pj-page">
+      <Page className="pj-page">
         <Link className="pj-back" to="/app/projects"><Icon name="arrow-left" />{t('back')}</Link>
         <EmptyState variant="no-results" title={t('load.notFound')} testId="project-missing" />
       </Page>
@@ -196,14 +196,14 @@ export default function ProjectPage() {
   }
   if (state === 'error') {
     return (
-      <Page width="full" className="pj-page">
+      <Page className="pj-page">
         <Link className="pj-back" to="/app/projects"><Icon name="arrow-left" />{t('back')}</Link>
         <LoadError title={t('load.project')} error={error} onRetry={() => load()} />
       </Page>
     )
   }
   if (state === 'loading' || !project) {
-    return <Page width="full" className="pj-page"><SkeletonRows count={3} /></Page>
+    return <Page className="pj-page"><SkeletonRows count={3} /></Page>
   }
 
   const broken = project.status === 'broken'
@@ -217,7 +217,7 @@ export default function ProjectPage() {
   ]
 
   return (
-    <Page width="full" className="pj-page">
+    <Page className="pj-page">
       <div className="pj-home">
         <Link className="pj-back" to="/app/projects"><Icon name="arrow-left" />{t('back')}</Link>
         <PageHeader

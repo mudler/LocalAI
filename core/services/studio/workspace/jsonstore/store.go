@@ -30,13 +30,16 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/mudler/xlog"
 
 	"github.com/mudler/LocalAI/pkg/atomicfile"
@@ -49,6 +52,7 @@ const (
 	snapshotVersion = 1
 	snapshotName    = "index.json"
 	logName         = "index.log"
+	idName          = "id"
 	// defaultCompactAt is the size of the log in bytes after which a commit
 	// folds it into a new snapshot.
 	defaultCompactAt = 16 << 20
@@ -74,6 +78,7 @@ type Options struct {
 
 // Store is a workspace.Store on a folder of JSON files and a blob.Store.
 type Store struct {
+	id        string // the identity of the store, which views carry
 	mu        sync.RWMutex
 	d         *data
 	dir       string // empty: memory only
@@ -87,6 +92,8 @@ type Store struct {
 	blobGrace time.Duration
 	life      context.Context // ends the removals that wait for their grace
 	endLife   context.CancelFunc
+
+	previewState atomic.Pointer[previewState]
 }
 
 var (
@@ -108,6 +115,7 @@ func New(dir string, blobs blob.Store, o Options) (*Store, error) {
 	}
 	s := &Store{d: newData(), blobs: blobs, admin: o.Admin, maxSize: o.MaxFileSize, now: o.Now, compactAt: o.CompactAt, blobGrace: o.BlobGrace}
 	s.life, s.endLife = context.WithCancel(context.Background())
+	s.id = uuid.NewString()
 	if s.now == nil {
 		s.now = time.Now
 	}
@@ -115,6 +123,7 @@ func New(dir string, blobs blob.Store, o Options) (*Store, error) {
 		s.compactAt = defaultCompactAt
 	}
 	if dir == "" {
+		s.rebuildPreview()
 		return s, nil
 	}
 	abs, err := filepath.Abs(dir)
@@ -130,11 +139,29 @@ func New(dir string, blobs blob.Store, o Options) (*Store, error) {
 		return nil, fmt.Errorf("workspace: the folder %q is open in this process already", abs)
 	}
 	s.dir = abs
+	if s.id, err = storeID(abs, s.id); err != nil {
+		return nil, err
+	}
 	if err := s.load(); err != nil {
 		return nil, err
 	}
+	s.rebuildPreview()
 	openDirs[abs] = struct{}{}
 	return s, nil
+}
+
+// storeID returns the identity kept in dir, and keeps id there when it has
+// none: the revisions and node ids of a store made again start over.
+func storeID(dir, id string) (string, error) {
+	p := filepath.Join(dir, idName)
+	raw, err := os.ReadFile(p) // #nosec G304 -- the store folder
+	if err == nil && len(raw) > 0 {
+		return string(raw), nil
+	}
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return "", err
+	}
+	return id, atomicfile.Write(p, []byte(id), 0o600)
 }
 
 // Close releases the folder. The store must not be used afterwards.
@@ -185,14 +212,18 @@ func (s *Store) isAdmin(a workspace.Actor) bool {
 
 // snapshot is the file index.json.
 type snapshot struct {
-	Version int          `json:"version"`
-	Seq     int64        `json:"seq"`
-	Rev     int64        `json:"rev"`
-	NextID  int64        `json:"next_id"`
-	Nodes   []nodeRow    `json:"nodes"`
-	Journal []journalRow `json:"journal"`
-	Sets    []changeRec  `json:"sets"`
-	Grants  []grantRec   `json:"grants"`
+	Version int   `json:"version"`
+	Seq     int64 `json:"seq"`
+	Rev     int64 `json:"rev"`
+	Purged  int64 `json:"purged_rev,omitempty"`
+	// PurgedAll and PurgedAt are what Store.PurgedRev answers from.
+	PurgedAll int64           `json:"purged_all_rev,omitempty"`
+	PurgedAt  map[int64]int64 `json:"purged_at,omitempty"`
+	NextID    int64           `json:"next_id"`
+	Nodes     []nodeRow       `json:"nodes"`
+	Journal   []journalRow    `json:"journal"`
+	Sets      []changeRec     `json:"sets"`
+	Grants    []grantRec      `json:"grants"`
 }
 
 // record is one line of index.log: what one commit or one grant change wrote.
@@ -310,7 +341,8 @@ func copyFile(src, dst string) error {
 
 // restore loads a snapshot into an empty data.
 func (d *data) restore(snap snapshot) {
-	d.rev, d.seq = snap.Rev, snap.Seq
+	d.rev, d.seq, d.purged = snap.Rev, snap.Seq, snap.Purged
+	d.purgedAll, d.purgedAt = snap.PurgedAll, maps.Clone(snap.PurgedAt)
 	d.nextID = max(d.nextID, snap.NextID)
 	for _, n := range snap.Nodes {
 		d.putLoaded(n)
@@ -321,6 +353,11 @@ func (d *data) restore(snap snapshot) {
 	}
 	for i := range snap.Sets {
 		d.addSet(snap.Sets[i])
+	}
+	for id, n := range d.nodes {
+		if n.Deleted {
+			d.refreshTrash(id)
+		}
 	}
 	for _, g := range snap.Grants {
 		d.putGrant(g)
@@ -367,6 +404,7 @@ func (d *data) apply(rec record) {
 	}
 	if rec.Set != nil {
 		d.addSet(*rec.Set)
+		d.updateTrash(rec)
 	}
 	for _, g := range rec.Grants {
 		d.putGrant(g)
@@ -476,7 +514,7 @@ func syncDir(dir string) error {
 }
 
 func (d *data) snapshot() snapshot {
-	snap := snapshot{Version: snapshotVersion, Seq: d.seq, Rev: d.rev, NextID: d.nextID, Journal: d.journal}
+	snap := snapshot{Version: snapshotVersion, Seq: d.seq, Rev: d.rev, Purged: d.purged, PurgedAll: d.purgedAll, PurgedAt: maps.Clone(d.purgedAt), NextID: d.nextID, Journal: d.journal}
 	for _, n := range d.nodes {
 		snap.Nodes = append(snap.Nodes, *n)
 	}

@@ -66,7 +66,16 @@
   "approval": {
     "action": {
       "create-draft": "保存草稿",
-      "send-draft": "发送电子邮件"
+      "send-draft": "发送电子邮件",
+      "create-calendar-event": "创建日历活动",
+      "create-task-list": "创建任务列表",
+      "create-task": "创建任务",
+      "complete-task": "完成任务",
+      "update-calendar-event": "修改日程",
+      "delete-calendar-event": "删除日程",
+      "update-task": "修改任务",
+      "delete-task": "删除任务",
+      "reopen-task": "重新打开任务"
     },
     "to": "收件人",
     "cc": "抄送",
@@ -78,6 +87,30 @@
     "text": "正文（{{bytes}} 字节）",
     "cut": "这里显示的文本已被截断。完整文本共 {{bytes}} 字节，会被保存。",
     "draftNote": "这会在你的 Gmail 中保存一份草稿，不会发送。",
-    "sendNote": "这会从你的 Gmail 向上面的人发送一封电子邮件。已发送的邮件无法撤回。"
-  }
+    "sendNote": "这会从你的 Gmail 向上面的人发送一封电子邮件。已发送的邮件无法撤回。",
+    "agenda": {
+      "title": "标题",
+      "start": "开始",
+      "endExclusive": "结束日期（不含；最后一天的次日）",
+      "end": "结束",
+      "due": "截止日期",
+      "taskId": "任务 ID",
+      "description": "说明",
+      "note": "这会更改您的 Google 日历或任务。",
+      "newTitle": "新标题",
+      "currentStart": "当前开始时间",
+      "currentEndExclusive": "当前结束日期（不含）",
+      "location": "地点",
+      "currentLocation": "当前地点",
+      "currentEnd": "当前结束时间",
+      "taskListId": "任务列表 ID",
+      "eventId": "日程 ID",
+      "currentAttendees": "当前参与者",
+      "attendees": "替换后的参与者",
+      "sendUpdates": "Google 参与者通知",
+      "sendAll": "发送给所有人",
+      "sendNone": "不发送"
+    }
+  },
+  "agendaNote": "日历和任务需要 ALL 条目及可选的 Google 权限。ALL 会授予整个邮箱的访问权限。Gmail 标签不能限制日历或任务的访问。写入模式也适用于它们。"
 }

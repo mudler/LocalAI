@@ -183,7 +183,7 @@ func CheckGuestPath(s string) error {
 
 // Resolve maps a path the model wrote. An empty path is the primary mount.
 func (p Place) Resolve(s string) (Target, error) {
-	s = strings.TrimSpace(s)
+	s = unquotePath(strings.TrimSpace(s))
 	if err := CheckGuestPath(s); err != nil {
 		return Target{}, err
 	}
@@ -306,4 +306,18 @@ func (p Place) Rel(abs string) string {
 		return strings.TrimPrefix(abs, root)
 	}
 	return ""
+}
+
+// unquotePath drops one pair of quotes around the whole path. A task that
+// names a path in quotes ('reports/x.md') leads some models to pass the quotes
+// on as part of the value; the path then names no file, and a write creates
+// one whose name starts with a quote.
+func unquotePath(s string) string {
+	if len(s) >= 2 {
+		switch first, last := s[0], s[len(s)-1]; {
+		case first == last && (first == '"' || first == '\'' || first == '`'):
+			return strings.TrimSpace(s[1 : len(s)-1])
+		}
+	}
+	return s
 }

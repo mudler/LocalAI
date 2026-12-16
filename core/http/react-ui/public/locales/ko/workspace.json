@@ -45,7 +45,8 @@
     },
     "ui": {
       "title": "모양",
-      "lede": "LocalAI가 표시되는 방식입니다. 변경 사항은 바로 반영되며, 저장하면 유지됩니다."
+      "lede": "LocalAI가 표시되는 방식입니다. 변경 사항은 바로 반영되며, 저장하면 유지됩니다.",
+      "browserLede": "이 브라우저에서 LocalAI가 보이는 모습입니다. 변경 사항은 바로 적용되고 여기에 저장됩니다."
     },
     "shortcuts": {
       "title": "단축 프롬프트",
@@ -75,7 +76,8 @@
         "list": "목록",
         "metric": "지표",
         "chats": "최근 채팅",
-        "page": "페이지"
+        "page": "페이지",
+        "addon": "애드온"
       },
       "left": "{{count}} 남음",
       "fromChats": "채팅에서",
@@ -197,6 +199,20 @@
         "nothingToRevert": "되돌릴 이전 버전이 없습니다.",
         "revertFailed": "되돌리지 못했습니다.",
         "removeFailed": "홈에서 페이지를 제거하지 못했습니다."
+      },
+      "addon": {
+        "from": "애드온에서",
+        "add": "추가",
+        "addNamed": "{{name}} 추가",
+        "loading": "위젯을 불러오는 중",
+        "failed": "이 위젯을 불러오지 못했습니다",
+        "retry": "다시 시도",
+        "off": "{{name}}이(가) 꺼져 있습니다.",
+        "stopped": "{{name}}이(가) 실행 중이 아닙니다.",
+        "removed": "{{name}}이(가) 설치되지 않았거나 사용할 수 없습니다.",
+        "denied": "애드온을 사용할 수 없습니다.",
+        "gone": "{{name}}은(는) 더 이상 이 위젯을 제공하지 않습니다.",
+        "remove": "위젯 제거"
       }
     },
     "fields": {
@@ -241,8 +257,25 @@
         }
       },
       "ui": {
-        "theme": {
+        "palette": {
           "label": "테마",
+          "help": "인터페이스의 색상입니다. 각 테마에는 어두운 모드와 밝은 모드가 있습니다.",
+          "options": {
+            "localai": "LocalAI",
+            "graphite": "그래파이트",
+            "paper": "종이",
+            "black": "블랙",
+            "high-contrast": "고대비",
+            "terminal": "터미널",
+            "dusk": "황혼",
+            "neon": "네온",
+            "nord": "Nord",
+            "dracula": "Dracula",
+            "solarized": "Solarized"
+          }
+        },
+        "theme": {
+          "label": "모드",
           "help": "시스템은 기기 설정을 따릅니다.",
           "options": {
             "dark": "다크",
@@ -562,7 +595,7 @@
   },
   "discovery": {
     "ex": {
-      "title": "LocalAI를 나에게 맞게 만들기",
+      "title": "{{appName}}를 나에게 맞게 만들기",
       "lede": "채팅에서 말해 보세요. 어시스턴트가 저장하고, 나중에 바꾸거나 되돌릴 수 있어요.",
       "hide": "숨기기",
       "hiddenToast": "예시를 숨겼어요.",
@@ -664,8 +697,8 @@
       "new": "새 기능 알림",
       "newHint": "무언가 처음 나타나면 사이드바에 짧은 “새 기능” 라벨이 표시돼요.",
       "examples": "홈의 예시",
-      "examplesShown": "시도해 볼 것이 남아 있는 동안 홈에 “LocalAI를 나에게 맞게 만들기” 카드가 표시돼요.",
-      "examplesHidden": "“LocalAI를 나에게 맞게 만들기” 카드를 숨겼어요.",
+      "examplesShown": "시도해 볼 것이 남아 있는 동안 홈에 “{{appName}}를 나에게 맞게 만들기” 카드가 표시돼요.",
+      "examplesHidden": "“{{appName}}를 나에게 맞게 만들기” 카드를 숨겼어요.",
       "showExamples": "예시 다시 표시",
       "examplesBack": "예시가 홈에 다시 표시돼요.",
       "dismissed": "어시스턴트가 배운 내용",
@@ -683,7 +716,10 @@
     "trashCount_other": "휴지통에 항목 {{count}}개"
   },
   "trash": {
-    "empty": "휴지통이 비어 있습니다.",
+    "loadMore": "더 보기",
+    "previewFailed": "삭제 미리보기를 불러올 수 없습니다.",
+    "empty": "복원할 항목이 없습니다.",
+    "nothingToPurge": "영구적으로 삭제할 항목이 없습니다.",
     "restore": "복원",
     "emptyAll": "휴지통 비우기",
     "purge": "영구 삭제",
@@ -702,7 +738,8 @@
     "confirmOne": {
       "title": "영구 삭제하시겠습니까?",
       "message": "{{path}}: {{what}}이(가) 이전 버전과 함께 영구 삭제됩니다. 되돌릴 수 없습니다."
-    }
+    },
+    "restoring": "복원하는 중…"
   },
   "shared": {
     "adminTitle": "공유 폴더",
@@ -1280,5 +1317,6 @@
   },
   "projectMark": {
     "open": "프로젝트 {{name}} 열기"
-  }
+  },
+  "extracting": "압축을 푸는 중…"
 }

@@ -59,14 +59,14 @@ test.describe('Triggers list', () => {
     await expect(page.getByTestId('jobs-project-filter')).toHaveCount(0)
   })
 
-  test('the detail page of a trigger of a project agent has a Project row that opens the project', async ({ page }) => {
+  test('the editor of a trigger of a project agent has a Project row that opens the project', async ({ page }) => {
     await install(page)
-    await page.goto('/app/triggers/pt2')
-    const facts = page.getByTestId('task-facts')
-    await expect(facts.getByTestId('task-project-chip')).toHaveText('Client site redesign')
-    await expect(facts.getByTestId('task-project-chip')).toHaveAttribute('href', '/app/projects/p1')
-    await page.goto('/app/triggers/pt3')
-    await expect(page.getByTestId('task-facts')).toBeVisible()
+    await page.goto('/app/automations/pt2')
+    const chip = page.getByTestId('task-project-chip')
+    await expect(chip).toHaveText('Client site redesign')
+    await expect(chip).toHaveAttribute('href', '/app/projects/p1')
+    await page.goto('/app/automations/pt3')
+    await expect(page.getByTestId('au-facts')).toBeVisible()
     await expect(page.getByTestId('task-project')).toHaveCount(0)
   })
 })
@@ -74,24 +74,24 @@ test.describe('Triggers list', () => {
 test.describe('New trigger form', () => {
   const open = async (page) => {
     const s = await install(page)
-    await page.goto('/app/triggers/new')
-    await expect(page.getByTestId('task-edit')).toBeVisible()
+    await page.goto('/app/automations/new')
+    await expect(page.getByTestId('au-new')).toBeVisible()
     return s
   }
 
   test('the agent list says which agents belong to a project', async ({ page }) => {
     await open(page)
-    const options = page.locator('#aj-agent option')
+    const options = page.locator('#au-agent option')
     await expect(options.filter({ hasText: 'Copy editor' })).toHaveText('Copy editor (project Client site redesign)')
     await expect(options.filter({ hasText: 'Daily digest' })).toHaveText('Daily digest')
-    await page.locator('#aj-agent').selectOption({ label: 'Copy editor (project Client site redesign)' })
+    await page.locator('#au-agent').selectOption({ label: 'Copy editor (project Client site redesign)' })
     await expect(page.getByTestId('aj-agent-project-chip')).toHaveText('Client site redesign')
   })
 
   test('a file trigger of a project agent offers the folders of the agent, starting with the project files', async ({ page }) => {
     await open(page)
-    await page.locator('#aj-agent').selectOption({ label: 'Asset checker (project Client site redesign)' })
-    await page.locator('#aj-when').selectOption('file')
+    await page.locator('#au-agent').selectOption({ label: 'Asset checker (project Client site redesign)' })
+    await page.getByTestId('au-choice-file').click()
     const base = page.getByTestId('aj-folder-base')
     await expect(base).toHaveValue(FILES)
     await expect(base.locator('option')).toHaveText([FILES, MEMORY])
@@ -100,30 +100,29 @@ test.describe('New trigger form', () => {
 
   test('a subfolder joins the chosen folder, and ".." is refused before Save', async ({ page }) => {
     const s = await open(page)
-    await page.locator('#aj-name').fill('Watch inbox')
-    await page.locator('#aj-agent').selectOption({ label: 'Asset checker (project Client site redesign)' })
-    await page.locator('#aj-prompt').fill('Read the new file.')
-    await page.locator('#aj-when').selectOption('file')
+    await page.locator('#au-agent').selectOption({ label: 'Asset checker (project Client site redesign)' })
+    await page.getByTestId('au-choice-file').click()
+    await page.locator('#au-prompt').fill('Read the new file.')
     await page.getByTestId('aj-folder-sub').fill('../../other')
     await expect(page.getByTestId('aj-folder-problem')).toContainText('cannot contain')
-    await page.getByRole('button', { name: 'Create trigger' }).first().click()
-    await expect(page.getByTestId('aj-folder-problem')).toBeVisible()
+    await page.getByTestId('au-save').click()
+    await expect(page.getByTestId('au-problem')).toBeVisible()
     expect(s.agents.calls.filter(c => c.method === 'POST' && c.url === '/api/chats/triggers')).toHaveLength(0)
     await page.getByTestId('aj-folder-sub').fill('incoming/2026')
     await expect(page.getByTestId('aj-folder-problem')).toHaveCount(0)
-    await page.getByRole('button', { name: 'Create trigger' }).first().click()
-    await expect(page).toHaveURL(/\/app\/triggers$/)
+    await page.getByTestId('au-save').click()
+    await expect(page).toHaveURL(/\/app\/automations\/[^/]+$/)
     const sent = s.agents.calls.find(c => c.method === 'POST' && c.url === '/api/chats/triggers')
     expect(sent.body).toMatchObject({ kind: 'file', agent_id: 'ap2', folder: `${FILES}/incoming/2026` })
   })
 
   test('changing the agent replaces a folder that the new agent does not hold', async ({ page }) => {
     await open(page)
-    await page.locator('#aj-agent').selectOption({ label: 'Asset checker (project Client site redesign)' })
-    await page.locator('#aj-when').selectOption('file')
+    await page.locator('#au-agent').selectOption({ label: 'Asset checker (project Client site redesign)' })
+    await page.getByTestId('au-choice-file').click()
     await expect(page.getByTestId('aj-folder-base')).toHaveValue(FILES)
     // An agent of no project takes any folder: a text field, and the folder stays.
-    await page.locator('#aj-agent').selectOption({ label: 'Daily digest' })
+    await page.locator('#au-agent').selectOption({ label: 'Daily digest' })
     await expect(page.locator('input#aj-folder')).toHaveValue(FILES)
     await expect(page.getByTestId('aj-folder-base')).toHaveCount(0)
   })
@@ -131,32 +130,34 @@ test.describe('New trigger form', () => {
   test('a saved trigger whose folder is outside its agent says so and cannot be saved', async ({ page }) => {
     const s = await install(page)
     s.agents.triggers[1].folder = '/Contracts'
-    await page.goto('/app/triggers/pt2/edit')
-    await expect(page.getByTestId('task-edit')).toBeVisible()
+    await page.goto('/app/automations/pt2')
+    await page.getByTestId('au-node-start').click()
     const problem = page.getByTestId('aj-folder-problem')
     await expect(problem).toContainText('only watch folders inside its own')
     await expect(problem).toContainText(FILES)
-    await page.getByRole('button', { name: 'Save trigger' }).first().click()
+    await page.getByLabel('Quiet period (seconds)').fill('45')
+    await page.getByTestId('au-editor-save').click()
+    await expect(page.getByTestId('au-editor-problem')).toBeVisible()
     expect(s.agents.calls.filter(c => c.method === 'PUT' && c.url === '/api/chats/triggers/pt2')).toHaveLength(0)
     // Choosing the project folder clears the problem and saves.
     await page.getByTestId('aj-folder-base').selectOption(FILES)
     await expect(problem).toHaveCount(0)
-    await page.getByRole('button', { name: 'Save trigger' }).first().click()
-    await expect(page).toHaveURL(/\/app\/triggers$/)
+    await page.getByTestId('au-editor-save').click()
+    await expect.poll(() => s.agents.calls.filter(c => c.method === 'PUT' && c.url === '/api/chats/triggers/pt2').length).toBe(1)
   })
 })
 
 test.describe('New trigger from a project', () => {
-  test('opens the form with the first agent that can work and the project files folder', async ({ page }) => {
+  test('opens the wizard with the first agent that can work and the project files folder', async ({ page }) => {
     await install(page)
     await page.goto('/app/projects/p1?tab=automations')
     const add = page.getByTestId('project-trigger-new')
-    await expect(add).toHaveAttribute('href', '/app/triggers/new?project=p1')
+    await expect(add).toHaveAttribute('href', '/app/automations/new?project=p1')
     await add.click()
-    await expect(page.getByTestId('task-edit')).toBeVisible()
+    await expect(page.getByTestId('au-new')).toBeVisible()
     // ap3 (Client questions) is flagged unavailable; Asset checker comes first by name.
-    await expect(page.locator('#aj-agent')).toHaveValue('ap2')
-    await page.locator('#aj-when').selectOption('file')
+    await expect(page.locator('#au-agent')).toHaveValue('ap2')
+    await page.getByTestId('au-choice-file').click()
     await expect(page.getByTestId('aj-folder-base')).toHaveValue(FILES)
   })
 

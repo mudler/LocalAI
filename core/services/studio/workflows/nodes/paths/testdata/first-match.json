@@ -1,0 +1,16 @@
+{
+  "name": "the first path that holds is taken, the rest are skipped",
+  "config": {
+    "paths": [
+      {"id": "billing", "label": "Billing", "when": [
+        {"path": "message.subject", "type": "text", "op": "matches", "value": "(?i)invoice"},
+        {"path": "message.size", "type": "number", "op": "gt", "value": "100"}
+      ]},
+      {"id": "team", "when": [{"path": "message.from.address", "type": "text", "op": "contains", "value": "@example.com"}]}
+    ],
+    "else": true
+  },
+  "in": {"message": {"subject": "Invoice 42", "size": 2048, "from": {"address": "sam@example.com"}}},
+  "out": {"billing": {"message": {"subject": "Invoice 42", "size": 2048, "from": {"address": "sam@example.com"}}}},
+  "skip": ["team", "else"]
+}

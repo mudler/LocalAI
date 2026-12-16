@@ -310,7 +310,7 @@ export default function ChatsList({
           )}
           {originKind && (
             <span className="cx-row-item__origin" data-testid="chats-origin-badge" title={t(`menu.origin.${originKind}`)}>
-              {(originCtx && resolveOrigin({ origin: chat.origin, originId: chat.originId }, originCtx).title) || originTitle?.(chat) || t(`menu.originBadge.${originKind}`)}
+              {(originCtx && resolveOrigin({ origin: chat.origin, originId: chat.originId, originAddon: chat.originAddon }, originCtx).title) || originTitle?.(chat) || t(`menu.originBadge.${originKind}`)}
             </span>
           )}
         </div>

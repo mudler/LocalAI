@@ -132,7 +132,7 @@ func joinP2P(ctx context.Context, cfg *Config) (*p2pJoin, error) {
 		NoReservations: true, // A tunnel-only worker dials out.
 		IdentityPath:   identity,
 		ListenAddrs:    cfg.P2PListen,
-		PublicDHT:      true,
+		PublicDHT:      !cfg.P2PNoPublicDHT,
 		BootstrapPeers: boot,
 		MDNS:           true,
 		// The frontend may connect back for a hole punch. Nobody else may,

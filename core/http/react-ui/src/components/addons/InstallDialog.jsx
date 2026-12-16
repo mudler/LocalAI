@@ -8,9 +8,11 @@ import Dialog from '../Dialog'
 import { EntryAdds, UnknownNotice, UntrustedNotice } from './AddonBits'
 import { shortDigest, signedBy, skillShadowNotes, untrustedSource } from './addonState'
 import { skillInstallNoticeKey } from '../../utils/chatSkills'
-import { describeInstallRefusal, describeOutcome, lockWords } from './errors'
+import { describeInstallRefusal, describeOutcome, describePreviewError, lockWords } from './errors'
 import Callout from '../ui/Callout'
-import HostAccessList from './HostAccessList'
+import HostAccessList, { UnavailableOps } from './HostAccessList'
+import CredentialHosts from './CredentialHosts'
+import UnsignedTick from './UnsignedTick'
 import { useHostPreview } from './useHostPreview'
 import { approvalBody, installBlock, installBlockWords, needsStep } from './hostGrantsState'
 import { fileAction, fileGate } from './fileInstall'
@@ -53,6 +55,10 @@ export default function InstallDialog({ entry, flow, actions, onClose, installed
   // own facts and, for an older version, ticks a box first.
   const local = entry ? entry.local : undefined
   const [downgrade, setDowngrade] = useState(false)
+  // The tick of an unsigned package that asks for control. It holds for one
+  // preview, so another file or a new review starts unticked.
+  const [sourceReview, setSourceReview] = useState(null)
+  const [ackedFor, setAckedFor] = useState('')
 
   // A new add-on of a batch is a new question: the person lands on the dialog
   // again, not on a button that is gone. The first question keeps the focus
@@ -64,25 +70,32 @@ export default function InstallDialog({ entry, flow, actions, onClose, installed
     shownKey.current = stepKey
     if (stepKey && before) ref.current?.focus()
   }, [stepKey])
+  // Closing the dialog drops the tick, also when the same package comes back.
+  useEffect(() => { setAckedFor('') }, [stepKey])
 
   if (!entry) return null
   const showHost = host.status === 'ready' && needsStep(host.preview)
   const block = host.status === 'ready' ? installBlock(host.preview) : null
+  const needsAck = host.status === 'ready' && host.preview.acknowledgeUnsignedRequired
+  const ackKey = needsAck ? `${entry.key}/${host.preview.nonce}` : ''
+  const acked = needsAck && ackedFor === ackKey
+  const sources = host.preview?.librarySources || []
+  const sourcesApproved = Boolean(host.preview?.nonce && sourceReview === host.preview.nonce)
   const gate = local ? fileGate(local, { downgradeTicked: downgrade, locked: Boolean(host.preview && host.preview.locked) }) : { allowed: true }
   const start = () => {
     if (queued) {
       // Every library install carries the approval of its own preview, with or
       // without host operations: the queue refuses an install without one.
-      return onAccept(approvalBody(host.preview, host.ticked, { operationId: newOperationId(), action: 'install', sourceId: entry.sourceId, addonId: entry.id, version: entry.version }))
+      return onAccept(approvalBody(host.preview, host.ticked, { operationId: newOperationId(), action: 'install', sourceId: entry.sourceId, addonId: entry.id, version: entry.version, acknowledgeUnsigned: acked }))
     }
     if (local) {
       // A file installs only with the approval of this dialog, with or without
       // host operations: the owner refuses a file install that has none.
-      approval.current = approvalBody(host.preview, host.ticked, { action: fileAction(local), sourceId: entry.sourceId, addonId: entry.id, version: entry.version, downgrade: local.relation === 'downgrade' && downgrade })
+      approval.current = approvalBody(host.preview, host.ticked, { action: fileAction(local), sourceId: entry.sourceId, addonId: entry.id, version: entry.version, downgrade: local.relation === 'downgrade' && downgrade, approveLibrarySources: sourcesApproved, acknowledgeUnsigned: acked })
       return actions.installAndTurnOn(entry, { approval: approval.current, turnOn: !local.installed })
     }
     approval.current = showHost || host.preview?.locked
-      ? approvalBody(host.preview, host.ticked, { action: 'install', sourceId: entry.sourceId, addonId: entry.id, version: entry.version })
+      ? approvalBody(host.preview, host.ticked, { action: 'install', sourceId: entry.sourceId, addonId: entry.id, version: entry.version, acknowledgeUnsigned: acked })
       : null
     return actions.installAndTurnOn(entry, approval.current ? { approval: approval.current } : {})
   }
@@ -101,8 +114,8 @@ export default function InstallDialog({ entry, flow, actions, onClose, installed
   return (
     <Dialog
       role="alertdialog"
-      className="ad-dialog"
-      bodyClass="ad-confirm"
+      className="ao-dialog"
+      bodyClass="ao-confirm"
       labelId="install-dialog-title"
       testId="install-dialog"
       panelRef={ref}
@@ -114,7 +127,7 @@ export default function InstallDialog({ entry, flow, actions, onClose, installed
         <>
           {step === 'ask' && <Button onClick={onClose} data-autofocus="true">{t('catalog.cancel')}</Button>}
           {step === 'ask' && several && <Button variant="ghost" onClick={onSkip} disabled={sending} data-testid="install-skip">{t('queue.skip')}</Button>}
-          {step === 'ask' && <Button variant="primary" onClick={start} busy={sending} disabled={sending || host.status === 'loading' || ((Boolean(local) || queued) && host.status !== 'ready') || Boolean(block) || !gate.allowed} data-testid="install-confirm">{local && local.installed ? t('file.upgradeAction', { version: local.version }) : queued ? t(several && !place.last ? 'queue.acceptNext' : several ? 'queue.acceptLast' : 'queue.add') : t('flow.installAndTurnOn')}</Button>}
+          {step === 'ask' && <Button variant="primary" onClick={start} busy={sending} disabled={sending || host.status === 'loading' || ((Boolean(local) || queued) && host.status !== 'ready') || Boolean(block) || !gate.allowed || (sources.length > 0 && !sourcesApproved) || (needsAck && !acked)} data-testid="install-confirm">{local && local.installed ? t('file.upgradeAction', { version: local.version }) : queued ? t(several && !place.last ? 'queue.acceptNext' : several ? 'queue.acceptLast' : 'queue.add') : t('flow.installAndTurnOn')}</Button>}
           {running && <Button onClick={onClose} data-testid="install-dismiss">{t('catalog.close')}</Button>}
           {running && <Button variant="primary" icon="download" busy disabled>{step === 'install' ? t('flow.installing', { name: entry.title }) : t('flow.turningOn', { name: entry.title })}</Button>}
           {step === 'failed' && <Button onClick={onClose}>{t('catalog.close')}</Button>}
@@ -125,23 +138,46 @@ export default function InstallDialog({ entry, flow, actions, onClose, installed
     >
       {step === 'ask' && (
         <>
-          {several && <p className="ad-quiet" data-testid="install-position">{t('queue.position', { number: place.number, total: place.total })} {t('queue.batchNote')}</p>}
+          {several && <p className="ao-quiet" data-testid="install-position">{t('queue.position', { number: place.number, total: place.total })} {t('queue.batchNote')}</p>}
           {queued && review && (
             <Callout tone="warn" testId="install-review-again" title={t('queue.reviewTitle')}>{t('queue.reviewBody')}</Callout>
           )}
           {local
             ? <p>{t(local.installed ? 'file.confirmBodyUpgrade' : 'file.confirmBody', { version: local.version, name: local.name })}</p>
             : <p>{t(queued ? 'queue.confirmBody' : 'flow.confirmBody', { version: entry.version, library: entry.sourceId })}</p>}
-          {local && (
+          {local && local.signed && (
+            <Callout tone="info" icon="shield" testId="install-signed" title={t('file.signed.title')}>
+              <dl className="dk-kv">
+                <dt>{t('file.signed.signer')}</dt><dd className="ao-wrap" data-testid="install-signer">{local.official ? t('file.signed.official') : local.signer}</dd>
+                <dt>{t('file.signed.issuer')}</dt><dd className="ao-wrap">{local.issuer}</dd>
+                <dt>{t('file.signed.library')}</dt><dd className="ao-wrap" data-testid="install-library-url">{local.libraryUrl}</dd>
+              </dl>
+              <p>{local.newLibrary ? t('file.signed.newLibrary', { library: local.libraryId }) : t('file.signed.knownLibrary', { library: local.libraryId })}</p>
+            </Callout>
+          )}
+          {local && sources.length > 0 && <Callout tone="warn" title={t('file.signed.sourcesTitle')}>
+            <pre>{JSON.stringify(sources, null, 2)}</pre>
+            <label><input type="checkbox" className="dk-check" disabled={host.preview.locked} checked={sourcesApproved} onChange={(e) => setSourceReview(e.target.checked ? host.preview.nonce : null)} />{' '}{t('file.signed.sourcesApprove')}</label>
+          </Callout>}
+          {local && !local.signed && (
             <Callout tone="warn" testId="install-unsigned" title={t('file.unsignedTitle')}>
-              {t('file.unsignedNotice')}
+              {needsAck ? t('file.unsignedControlNotice') : t('file.unsignedNotice')}
+              {needsAck && !host.preview.locked && <UnsignedTick checked={acked} onChange={(on) => setAckedFor(on ? ackKey : '')} testId="install-unsigned-ack" />}
+            </Callout>
+          )}
+          {!local && needsAck && (
+            <Callout tone="warn" testId="install-unsigned-control">
+              {t('file.unsignedControlNotice')}
+              {host.preview.locked
+                ? <p>{lockWords(host.preview.lockedReason, t)}</p>
+                : <UnsignedTick checked={acked} onChange={(on) => setAckedFor(on ? ackKey : '')} testId="install-unsigned-ack" />}
             </Callout>
           )}
           {local && host.preview && host.preview.locked && (
             <Callout tone="error" role="alert" testId="install-file-locked">{lockWords(host.preview.lockedReason, t)}</Callout>
           )}
           {local && local.relation === 'upgrade' && (
-            <p className="ad-quiet" data-testid="install-file-upgrade">{t('file.relation.upgrade', { installed: local.installedVersion, version: local.version })}</p>
+            <p className="ao-quiet" data-testid="install-file-upgrade">{t('file.relation.upgrade', { installed: local.installedVersion, version: local.version })}</p>
           )}
           {local && local.relation === 'same' && (
             <Callout tone="error" role="alert" testId="install-file-same">{t('file.relation.same', { version: local.version })}</Callout>
@@ -167,38 +203,40 @@ export default function InstallDialog({ entry, flow, actions, onClose, installed
               {t(skillInstallNoticeKey(c), { skill: c.skill, name: c.name })}
             </Callout>
           ))}
-          {host.status === 'loading' && <p className="ad-quiet" role="status" data-testid="hostaccess-loading">{t(host.slow ? 'hostAccess.loadingSlow' : 'hostAccess.loading')}</p>}
+          {host.status === 'loading' && <p className="ao-quiet" role="status" data-testid="hostaccess-loading">{t(host.slow ? 'hostAccess.loadingSlow' : 'hostAccess.loading')}</p>}
           {host.status === 'error' && (
             <Callout tone="warn" testId="hostaccess-error" actions={<Button size="sm" icon="refresh" onClick={host.retry}>{t('catalog.retry')}</Button>}>
-              {t('hostAccess.previewFailed')}
+              {describePreviewError(host.error, t)}
             </Callout>
           )}
           {queued && host.status === 'ready' && host.preview.digest === 'unpinned' && (
             <Callout tone="warn" testId="install-unpinned">{t('queue.unpinned')}</Callout>
           )}
-          {queued && host.status === 'ready' && !needsStep(host.preview) && <p className="ad-quiet" data-testid="install-asks-nothing">{t('hostAccess.asksNothing')}</p>}
+          {queued && host.status === 'ready' && !needsStep(host.preview) && <p className="ao-quiet" data-testid="install-asks-nothing">{t('hostAccess.asksNothing')}</p>}
           {(showHost || block) && (
-            <section className="ad-hostaccess" aria-labelledby="install-host-title" data-testid="install-host-access">
-              <h3 id="install-host-title" className="ad-hostaccess__title">{t('hostAccess.stepTitle')}</h3>
+            <section className="ao-hostaccess" aria-labelledby="install-host-title" data-testid="install-host-access">
+              <h3 id="install-host-title" className="ao-hostaccess__title">{t('hostAccess.stepTitle')}</h3>
               <p>{t('hostAccess.stepIntro', { name: entry.title })}</p>
               <HostAccessList ops={host.preview.ops} ticked={host.ticked} onTick={host.setTick} locked={host.preview.locked} />
+              <UnavailableOps items={host.preview.unavailable} />
+              <CredentialHosts hosts={host.preview.credentialHosts} />
               {host.preview.locked && <Callout tone="info" testId="hostaccess-locked">{lockWords(host.preview.lockedReason, t)}</Callout>}
               {block && (
                 <Callout tone="error" role="alert" testId="hostaccess-blocked">
                   {installBlockWords(block, t)}
                 </Callout>
               )}
-              <p className="ad-quiet">{t(host.preview.locked && !local ? 'hostAccess.existingGrants' : 'hostAccess.stepFooter')}</p>
+              <p className="ao-quiet">{t(host.preview.locked && !local ? 'hostAccess.existingGrants' : 'hostAccess.stepFooter')}</p>
             </section>
           )}
           {local ? (
             <dl className="dk-kv" data-testid="install-file-facts">
-              <dt>{t('file.facts.file')}</dt><dd className="ad-wrap">{local.name}</dd>
-              <dt>{t('file.facts.sha256')}</dt><dd className="dk-mono ad-wrap" data-testid="install-file-sha">{local.sha256}</dd>
+              <dt>{t('file.facts.file')}</dt><dd className="ao-wrap">{local.name}</dd>
+              <dt>{t('file.facts.sha256')}</dt><dd className="dk-mono ao-wrap" data-testid="install-file-sha">{local.sha256}</dd>
               <dt>{t('file.facts.addon')}</dt><dd>{local.addonId} {local.version}</dd>
               <dt>{t('file.facts.platform')}</dt><dd>{local.platform}</dd>
               <dt>{t('file.facts.api')}</dt><dd>{local.api.min === local.api.max ? local.api.min : `${local.api.min} - ${local.api.max}`}</dd>
-              <dt>{t('trust.verification')}</dt><dd>{t('file.unsignedShort')}</dd>
+              <dt>{t('trust.verification')}</dt><dd>{local.signed ? t('trust.signatureRequired') : t('file.unsignedShort')}</dd>
             </dl>
           ) : (
             <dl className="dk-kv">
@@ -209,11 +247,11 @@ export default function InstallDialog({ entry, flow, actions, onClose, installed
         </>
       )}
       {step !== 'ask' && (
-        <ol className="ad-steps ad-steps--stack" data-testid="flow-steps" aria-label={t('install.stepsLabel')}>
+        <ol className="ao-steps ao-steps--stack" data-testid="flow-steps" aria-label={t('install.stepsLabel')}>
           {['install', 'turn-on'].map(id => {
             const state = stepState(id)
             return (
-              <li key={id} className="ad-steps__item" data-step={id} data-state={state}>
+              <li key={id} className="ao-steps__item" data-step={id} data-state={state}>
                 <Icon name={state === 'done' ? 'check-circle' : state === 'failed' ? 'alert-circle' : state === 'active' ? 'spinner' : 'circle'} spin={state === 'active'} />
                 <span>{t(`flow.step.${id}`)}</span>
                 <span className="dk-sr-only">{t(`install.state.${state}`)}</span>
@@ -223,18 +261,18 @@ export default function InstallDialog({ entry, flow, actions, onClose, installed
         </ol>
       )}
       {step === 'done' && (
-        <p className="ad-entry__note" data-tone="ok" role="status">
+        <p className="ao-entry__note" data-tone="ok" role="status">
           {local && local.installed ? t('file.upgraded', { name: entry.title, version: local.version }) : t('browse.installedOn', { name: entry.title })}
           {entry.ui && entry.ui.mainPage && <> <Link to="/app/addons">{t('flow.seeInList')}</Link></>}
         </p>
       )}
       {step === 'failed' && (
-        <p className="ad-entry__note" data-tone="error" role="alert" data-testid="install-dialog-failed">
+        <p className="ao-entry__note" data-tone="error" role="alert" data-testid="install-dialog-failed">
           {flow.failedStep === 'install' ? t('flow.installFailed', { name: entry.title }) : t('flow.turnOnFailed', { name: entry.title })}
           {reason ? ` ${reason}` : ''}
         </p>
       )}
-      {running && <p className="ad-quiet" role="status" data-testid="install-background">{t('flow.background')}</p>}
+      {running && <p className="ao-quiet" role="status" data-testid="install-background">{t('flow.background')}</p>}
       {step === 'failed' && actions.unknown[entry.id] && <UnknownNotice addonId={entry.id} actions={actions} />}
     </Dialog>
   )

@@ -556,3 +556,10 @@ test.describe('Sharing: no cluster workers', () => {
     }
   }
 })
+
+test('identifies a paired LAN instance in the devices list', async ({ page }) => {
+  await openP2P(page, { devices: [{ ...deviceRows()[0], id: 'lan', label: 'Studio', lan_paired: true }] })
+  const row = page.getByTestId('p2p-device-lan')
+  await expect(row).toContainText('Studio')
+  await expect(row).toContainText('LAN instance')
+})

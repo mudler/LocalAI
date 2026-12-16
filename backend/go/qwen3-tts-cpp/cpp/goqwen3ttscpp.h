@@ -16,6 +16,13 @@ typedef int (*qt3_chunk_cb)(const float *samples, int n_samples,
 int qt3_load(const char *talker_path, const char *codec_path, int use_fa,
              int clamp_fp16, int max_batch);
 
+// ABI note: these entry points take more integer arguments than arm64 has
+// registers (x0-x7), so the trailing ones go on the stack. Apple arm64 packs
+// stack arguments by their natural size (an int takes 4 bytes) while purego
+// gives every stack argument an 8-byte slot. Every integer argument that can
+// land on the stack is therefore 64-bit (long long) or a pointer, so both
+// layouts agree. Keep it that way when adding parameters.
+//
 // Synthesize to a malloc'd float PCM buffer (caller frees via qt3_pcm_free).
 // The synthesis mode (base / custom_voice / voice_design) is auto-detected by
 // qt from the talker GGUF; speaker is honoured only for custom_voice, instruct
@@ -26,22 +33,22 @@ int qt3_load(const char *talker_path, const char *codec_path, int use_fa,
 float *qt3_tts(const char *text, const char *lang, const char *instruct,
                const char *speaker, const float *ref_samples, int ref_n,
                const char *ref_text, long long seed, float temperature,
-               int top_k, float top_p, float repetition_penalty,
-               int max_new_tokens, int *out_n);
+               long long top_k, float top_p, float repetition_penalty,
+               long long max_new_tokens, int *out_n);
 
 // Streaming synthesis: cb is invoked per PCM chunk as audio is produced. Same
 // param semantics as qt3_tts. Returns 0 on success.
 int qt3_tts_stream(const char *text, const char *lang, const char *instruct,
                    const char *speaker, const float *ref_samples, int ref_n,
                    const char *ref_text, long long seed, float temperature,
-                   int top_k, float top_p, float repetition_penalty,
-                   int max_new_tokens, qt3_chunk_cb cb, void *user_data);
+                   long long top_k, float top_p, float repetition_penalty,
+                   long long max_new_tokens, qt3_chunk_cb cb, void *user_data);
 
 typedef int (*qt3_text_cb)(void *user_data, const char **text, size_t *n_bytes);
 int qt3_tts_live(const char *lang, const char *instruct, const char *speaker,
                  const float *ref_samples, int ref_n, const char *ref_text,
-                 long long seed, float temperature, int top_k, float top_p,
-                 float repetition_penalty, int max_new_tokens,
+                 long long seed, float temperature, long long top_k, float top_p,
+                 float repetition_penalty, long long max_new_tokens,
                  qt3_text_cb next_text, qt3_chunk_cb cb, void *user_data);
 
 // Free a buffer returned by qt3_tts.

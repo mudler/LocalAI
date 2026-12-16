@@ -1,4 +1,5 @@
 import { normalizeOperation } from '../../utils/addonsApi.js'
+import { noteSetupPrompt } from '../../utils/setupPrompt.js'
 
 // Pure of React and of the network: the caller hands in the runner and the clients.
 // The two steps of Install and turn on. `run` is the hook's own action runner,
@@ -25,6 +26,8 @@ export async function runInstallAndTurnOn({ run, api, adapter, hostGrants, mark 
       verify: async (signal) => (await api.installed(signal)).some(a => a.id === entry.id),
     })
     if (!installed) return null
+    // A new add-on, not a newer file of one that was there.
+    if (!entry.local?.installed) noteSetupPrompt(entry.id)
     if (installed.outcome !== 'completed') { mark({ step: 'failed', failedStep: 'install', outcome: installed.outcome, error: installed.error }); return installed }
   }
   // An upgrade from a file keeps the add-on as it was: it does not turn it on.

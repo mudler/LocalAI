@@ -208,6 +208,8 @@ If the phone was away from the server for a long time, the saved routes can be o
 
 ### The server page does not open
 
+When the server answers but its page does not load, or the page stops working, the app shows **The page of (server name) did not load** or **stopped working**, with the reason. Select **Try again**. If you report the problem, include that reason.
+
 The app needs Android System WebView (or Chrome) version 111 or later. Update **Android System WebView** in the app store of your phone.
 
 ### "P2P is not available in this build of the app"

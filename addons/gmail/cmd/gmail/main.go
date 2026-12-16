@@ -17,11 +17,13 @@ import (
 	"github.com/mudler/LocalAI/addons/gmail/internal/tools"
 	"github.com/mudler/LocalAI/addons/internal/connector"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
+	"github.com/mudler/LocalAI/pkg/addons/sdk/events"
 	"github.com/mudler/LocalAI/pkg/addons/sdk/protocol"
 )
 
 type runtime struct {
 	*tools.Runtime
+	*events.Watcher
 	platform platform.Platform
 }
 
@@ -32,6 +34,11 @@ func (r runtime) Connector(ctx context.Context, req contract.ConnectorRequest) (
 func main() {
 	os.Exit(protocol.Run(os.Args, func(st protocol.Startup) contract.Runtime {
 		api := gmailapi.New()
-		return runtime{Runtime: tools.New(api).WithDataDir(st.DataDir), platform: platform.Platform{API: api}}
+		rt := tools.New(api).WithDataDir(st.DataDir)
+		w, err := rt.Watcher()
+		if err != nil {
+			panic(err) // the manifest is built in: a test reads it
+		}
+		return runtime{Runtime: rt, Watcher: w, platform: platform.Platform{API: api}}
 	}))
 }

@@ -120,6 +120,38 @@ func (s *Service) ProjectTriggers(ctx context.Context, user, projectID string) (
 	return out, nil
 }
 
+// WorkflowBrief is a workflow of a project as a brief row. TriggerID is the
+// trigger that starts it, empty for one started by hand.
+type WorkflowBrief struct {
+	ID, Name, TriggerID string
+	Enabled             bool
+}
+
+// ProjectWorkflows lists the workflows of user that belong to a project:
+// the project's members may answer their approvals.
+func (s *Service) ProjectWorkflows(ctx context.Context, user, projectID string) ([]WorkflowBrief, error) {
+	out := []WorkflowBrief{}
+	if s.d.Projects == nil {
+		return nil, projects.ErrNotFound
+	}
+	if _, err := s.d.Projects.Get(ctx, principal(user), projectID); err != nil {
+		return nil, err
+	}
+	if s.workflows == nil {
+		return out, nil
+	}
+	all, err := s.workflows.ListWorkflows(ctx, user)
+	if err != nil {
+		return nil, err
+	}
+	for _, wf := range all {
+		if wf.ProjectID == projectID {
+			out = append(out, WorkflowBrief{ID: wf.ID, Name: wf.Name, TriggerID: wf.Start.TriggerID, Enabled: wf.Enabled})
+		}
+	}
+	return out, nil
+}
+
 // ProjectLoops lists the loops in chats of the agents of a project that have
 // not ended: a loop that ended (a chat keeps the last few) is history, not a
 // part of what the project does now. It reads the loops and, once for each

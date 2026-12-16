@@ -58,6 +58,16 @@ sudo dnf install -y cmake git wget protobuf-compiler protobuf-devel \
 </details>
 
 <details>
+<summary><strong>openSUSE</strong></summary>
+
+```bash
+sudo zypper install -y gcc gcc-c++ make cmake git wget \
+  protobuf-devel pkg-config opencv-devel grpc-devel
+```
+
+</details>
+
+<details>
 <summary><strong>macOS</strong></summary>
 
 ```bash
@@ -147,7 +157,7 @@ We welcome contributions from everyone! To get started, follow these steps:
 
 ### Submitting an Issue
 
-If you find a bug, have a feature request, or encounter any issues, please check the [issue tracker](https://github.com/go-skynet/LocalAI/issues) to see if a similar issue has already been reported. If not, feel free to [create a new issue](https://github.com/go-skynet/LocalAI/issues/new) and provide as much detail as possible.
+If you find a bug, have a feature request, or encounter any issues, please check the [issue tracker](https://github.com/mudler/LocalAI/issues) to see if a similar issue has already been reported. If not, feel free to [create a new issue](https://github.com/mudler/LocalAI/issues/new) and provide as much detail as possible.
 
 ### Development Workflow
 
@@ -315,5 +325,5 @@ To use it with the YAML language server, add the following comment at the top of
 ## Community and Communication
 
 - You can reach out via the Github issue tracker.
-- Open a new discussion at [Discussion](https://github.com/go-skynet/LocalAI/discussions)
+- Open a new discussion at [Discussion](https://github.com/mudler/LocalAI/discussions)
 - Join the Discord channel [Discord](https://discord.gg/uJAeKSAGDy)

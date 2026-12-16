@@ -31,15 +31,20 @@ const (
 	// tool.
 	// Version 5 is a project agent: an older server would import it as an
 	// agent of the whole home, with folders it cannot resolve.
-	maxAgentFileVersion = 5
+	// Version 6 is an agent with a list of destinations: an older server
+	// would drop the list and let the agent send anywhere it may.
+	maxAgentFileVersion = 6
 )
 
 // agentFileVersion is the version an export writes: 1 for an agent without a
 // folder or tool switches, so older servers keep importing it, 2 for one with
-// one folder, 3 for one with several, 4 for one with tool switches and 5 for
-// a project agent, which wins over the others.
-func agentFileVersion(folders int, hasSwitches, hasProject bool) int {
+// one folder, 3 for one with several, 4 for one with tool switches, 5 for a
+// project agent and 6 for one with a list of destinations, which wins over
+// the others.
+func agentFileVersion(folders int, hasSwitches, hasProject, hasSendList bool) int {
 	switch {
+	case hasSendList:
+		return 6
 	case hasProject:
 		return 5
 	case hasSwitches:
@@ -57,26 +62,39 @@ func agentFileVersion(folders int, hasSwitches, hasProject bool) int {
 // @Description Returns the definition as a JSON file (version, kind localai-agent, agent). It holds no ID, owner or time. An agent of a project is version 5: it carries projectRef (id, name and slug of the project it was made in, a hint only) and folders as the project-relative paths files (with its mode) and memory (read); it holds no node ID and no path of your files, and a server that knows only versions up to 4 refuses it. An agent with one folder is version 2 and carries folder {path, mode}; an agent with several is version 3 and carries folders [{path, mode}], the folder's home-relative path now (empty when the folder is missing, not chosen, or outside your home, even if readable); importing an empty path preserves the scope as unset with a warning; a server that knows only version 1 refuses it. An agent with switches of built-in tool groups (builtins_off, builtins_on) is version 4. An agent without a folder or switches is version 1. The builtins list (builtin grants) is an extra field of any version: a server that does not know it ignores it, so the agent comes back without the grants. POST /api/chats/agents/import reads it. This replaces the old /api/agents/{name}/export.
 // @Tags chats
 // @Param id path string true "the agent's id"
+// @Param user_id query string false "an administrator only: act on behalf of this user id instead of your own"
 // @Success 200 {object} schema.ChatsAgentExport "The agent file"
+// @Failure 403 {object} schema.ErrorResponse "user_id names another user and you are not an administrator"
 // @Router /api/chats/agents/{id}/export [get]
 func (h *Handlers) ExportAgent(c echo.Context) error {
-	a, err := h.svc.OwnAgent(c.Request().Context(), userID(c), c.Param("id"))
+	owner, ok := h.agentOwner(c)
+	if !ok {
+		return nil
+	}
+	a, err := h.svc.OwnAgent(c.Request().Context(), owner, c.Param("id"))
 	if err != nil {
 		return failFor(c, err)
 	}
 	w := schema.ChatsAgentWrite{Name: a.Name, Description: a.Description, Instructions: a.Instructions, Model: a.Model,
 		MCPServers: a.MCPServers, Addons: a.Addons, Collections: a.Collections, Skills: a.Skills, Plugins: a.Plugins, Network: a.Network, SandboxProfile: a.SandboxProfile, Memory: a.Memory, MemorySave: a.MemorySave,
-		BuiltinsOff: a.BuiltinsOff, BuiltinsOn: a.BuiltinsOn, Builtins: a.Builtins}
-	if a.ProjectID != "" {
-		return h.exportProjectAgent(c, a, w)
+		BuiltinsOff: a.BuiltinsOff, BuiltinsOn: a.BuiltinsOn, Builtins: a.Builtins,
+		SendTo: sendToOut(restrictedSendTo(sendToOut(a.SendTo)))}
+	if len(a.Inputs) > 0 {
+		w.Takes = portsOut(a.Inputs)
 	}
-	rows := h.svc.AgentFolderRows(c.Request().Context(), userID(c), []agents.Agent{a})[a.ID]
+	if len(a.Outputs) > 0 {
+		w.Gives = portsOut(a.Outputs)
+	}
+	if a.ProjectID != "" {
+		return h.exportProjectAgent(c, owner, a, w)
+	}
+	rows := h.svc.AgentFolderRows(c.Request().Context(), owner, []agents.Agent{a})[a.ID]
 	for i, f := range a.FolderList() {
 		// Imports resolve paths in the home only. A followed root outside
 		// it must stay scoped but unset, not bind to a same-spelled home path.
 		exportPath := ""
-		if abs, live := h.svc.FolderResolver().PathOf(c.Request().Context(), h.svc.Principal(userID(c)), f.Node); live {
-			exportPath = h.svc.Files().Rel(h.svc.Principal(userID(c)), abs)
+		if abs, live := h.svc.FolderResolver().PathOf(c.Request().Context(), h.svc.Principal(owner), f.Node); live {
+			exportPath = h.svc.Files().Rel(h.svc.Principal(owner), abs)
 		}
 		mode := f.Mode
 		if i < len(rows) {
@@ -89,18 +107,18 @@ func (h *Handlers) ExportAgent(c echo.Context) error {
 		w.Folder, w.Folders = &w.Folders[0], nil
 	}
 	c.Response().Header().Set(echo.HeaderContentDisposition, fmt.Sprintf("attachment; filename=%q", fileSafe(a.Name)+".json"))
-	return c.JSON(http.StatusOK, schema.ChatsAgentExport{Version: agentFileVersion(len(a.FolderList()), len(a.BuiltinsOff)+len(a.BuiltinsOn) > 0, false), Kind: agentExportKind, ExportedAt: time.Now().UTC(), Agent: w})
+	return c.JSON(http.StatusOK, schema.ChatsAgentExport{Version: agentFileVersion(len(a.FolderList()), len(a.BuiltinsOff)+len(a.BuiltinsOn) > 0, false, len(a.SendTo) > 0), Kind: agentExportKind, ExportedAt: time.Now().UTC(), Agent: w})
 }
 
 // exportProjectAgent writes a project agent as a version 5 file. The folders
 // are the two project-relative paths, never a node or a path of the files of
 // the exporter, and the project is named for a hint only.
-func (h *Handlers) exportProjectAgent(c echo.Context, a agents.Agent, w schema.ChatsAgentWrite) error {
+func (h *Handlers) exportProjectAgent(c echo.Context, owner string, a agents.Agent, w schema.ChatsAgentWrite) error {
 	ref := &schema.ChatsAgentProjectRef{ID: a.ProjectID}
 	if ps := h.svc.Projects(); ps != nil {
 		// A project that cannot be read now (deleted, broken) leaves the id
 		// alone in the reference: the name is not known.
-		if r, err := ps.Get(c.Request().Context(), h.svc.Principal(userID(c)), a.ProjectID); err == nil {
+		if r, err := ps.Get(c.Request().Context(), h.svc.Principal(owner), a.ProjectID); err == nil {
 			ref = &schema.ChatsAgentProjectRef{ID: r.Project.ID, Name: r.Project.Name, Slug: r.Project.Slug}
 		}
 	}
@@ -111,7 +129,7 @@ func (h *Handlers) exportProjectAgent(c echo.Context, a agents.Agent, w schema.C
 	}
 	w.Folders = []schema.ChatsAgentFolderWrite{{Path: projectFilesRel, Mode: filesMode}, {Path: projectMemoryRel, Mode: agents.FolderRead}}
 	c.Response().Header().Set(echo.HeaderContentDisposition, fmt.Sprintf("attachment; filename=%q", fileSafe(a.Name)+".json"))
-	return c.JSON(http.StatusOK, schema.ChatsAgentExport{Version: agentFileVersion(2, false, true), Kind: agentExportKind, ExportedAt: time.Now().UTC(), Agent: w})
+	return c.JSON(http.StatusOK, schema.ChatsAgentExport{Version: agentFileVersion(2, false, true, len(a.SendTo) > 0), Kind: agentExportKind, ExportedAt: time.Now().UTC(), Agent: w})
 }
 
 // The project-relative folder paths of a version 5 file.
@@ -139,15 +157,17 @@ func fileSafe(name string) string {
 
 // ImportAgent saves an agent from a file.
 // @Summary Import a saved agent.
-// @Description Send the export file (version 1 to 5) as the JSON body, or as the file field of a multipart form. A bare agent definition (the body of POST /api/chats/agents) is accepted too, but not one that carries project_id or projectRef (400). A version 5 file is a project agent: send project_id (one of your own active projects: 404 for an unknown or another person's, 400 for an archived one) or create_project true (a project is made from the name in the file) as query parameters, or as form fields of a multipart import; never inside the file, whose own project fields are ignored. The query string wins over a form field, and create_project is the value of that one parameter. Without either the answer is 409 with the error type project_required and the project's name in project_name. The agent is made a project agent of that project with its files and memory folders; the file's files entry only chooses the files mode (read or write), memory is always read, and a project id inside the file's agent is ignored. With project_id, a file of an older version is imported as a project agent too, its folders ignored with a warning. The agent is always new: a name you already use gets a number, and a model this server does not have, or you may not use, is dropped with a warning. A folder is looked up by its path in your files; when you have no such folder the agent keeps the mode without a folder (folder state unset) and does not start until you choose one, and a warning says so.
+// @Description Send the export file (version 1 to 6) as the JSON body, or as the file field of a multipart form. A bare agent definition (the body of POST /api/chats/agents) is accepted too, but not one that carries project_id or projectRef (400). A version 5 file is a project agent: send project_id (one of your own active projects: 404 for an unknown or another person's, 400 for an archived one) or create_project true (a project is made from the name in the file) as query parameters, or as form fields of a multipart import; never inside the file, whose own project fields are ignored. The query string wins over a form field, and create_project is the value of that one parameter. Without either the answer is 409 with the error type project_required and the project's name in project_name. The agent is made a project agent of that project with its files and memory folders; the file's files entry only chooses the files mode (read or write), memory is always read, and a project id inside the file's agent is ignored. With project_id, a file of an older version is imported as a project agent too, its folders ignored with a warning. The agent is always new: a name you already use gets a number, and a model this server does not have, or you may not use, is dropped with a warning. A folder is looked up by its path in your files; when you have no such folder the agent keeps the mode without a folder (folder state unset) and does not start until you choose one, and a warning says so.
 // @Tags chats
 // @Accept json,mpfd
 // @Param request body schema.ChatsAgentExport true "the agent file"
 // @Param file formData file false "the agent file (multipart)"
 // @Param project_id query string false "one of your own active projects to make the agent a project agent of"
 // @Param create_project query bool false "make a project from the project name in the file and put the agent in it"
+// @Param user_id query string false "an administrator only: act on behalf of this user id instead of your own"
 // @Success 201 {object} schema.ChatsAgentImportResult "The new agent and what the import changed"
 // @Failure 409 {object} schema.ChatsAgentProjectRequired "The file is a project agent and no project was chosen (error type project_required)"
+// @Failure 403 {object} schema.ErrorResponse "user_id names another user and you are not an administrator"
 // @Router /api/chats/agents/import [post]
 func (h *Handlers) ImportAgent(c echo.Context) error {
 	var raw []byte
@@ -188,6 +208,10 @@ func (h *Handlers) ImportAgent(c echo.Context) error {
 	if projectID != "" && create {
 		return fail(c, http.StatusBadRequest, "invalid_request_error", "send project_id or create_project, not both")
 	}
+	owner, ok := h.agentOwner(c)
+	if !ok {
+		return nil
+	}
 	if create && !file.ProjectFile {
 		return fail(c, http.StatusBadRequest, "invalid_request_error", "create_project needs a version 5 file of a project agent")
 	}
@@ -216,7 +240,9 @@ func (h *Handlers) ImportAgent(c echo.Context) error {
 	}
 	a := agents.Agent{Name: def.Name, Description: def.Description, Instructions: def.Instructions, Model: def.Model,
 		MCPServers: def.MCPServers, Addons: def.Addons, Collections: def.Collections, Skills: def.Skills, Plugins: def.Plugins, Network: def.Network, SandboxProfile: def.SandboxProfile, Memory: def.Memory, MemorySave: def.MemorySave,
-		BuiltinsOff: def.BuiltinsOff, BuiltinsOn: def.BuiltinsOn, Builtins: def.Builtins}
+		BuiltinsOff: def.BuiltinsOff, BuiltinsOn: def.BuiltinsOn, Builtins: def.Builtins,
+		SendTo: restrictedSendTo(def.SendTo),
+		Inputs: portsIn(def.Takes), Outputs: portsIn(def.Gives)}
 	var rowsIn []studiosvc.AgentFolderWrite
 	switch {
 	case def.Folders != nil:
@@ -229,6 +255,9 @@ func (h *Handlers) ImportAgent(c echo.Context) error {
 	if len(def.Resources) > 0 {
 		warnings = append(warnings, "The resources the file lists belong to the server it came from, so the agent has none. Choose them in the agent.")
 	}
+	if a.SendTo != nil {
+		warnings = append(warnings, "The agent in the file may send only to chosen destinations. They belong to the server it came from, so it sends nowhere until you choose destinations in the agent.")
+	}
 	madeProject := ""
 	if projectID != "" || create {
 		_, mws, merr := studiosvc.ProjectImportFilesMode(rowsIn)
@@ -239,7 +268,7 @@ func (h *Handlers) ImportAgent(c echo.Context) error {
 		if create {
 			// Judge the agent before anything is made for it, so a refused
 			// agent leaves no project behind.
-			if cerr := h.svc.CheckImportedAgent(c.Request().Context(), userID(c), a); cerr != nil {
+			if cerr := h.svc.CheckImportedAgent(c.Request().Context(), owner, a); cerr != nil {
 				return failFor(c, cerr)
 			}
 			ps, ok := h.projectsHost(c)
@@ -253,7 +282,7 @@ func (h *Handlers) ImportAgent(c echo.Context) error {
 			if name == "" {
 				name = strings.TrimSpace(def.Name)
 			}
-			p, perr := ps.Create(c.Request().Context(), h.svc.Principal(userID(c)), projects.CreateInput{Name: name})
+			p, perr := ps.Create(c.Request().Context(), h.svc.Principal(owner), projects.CreateInput{Name: name})
 			if perr != nil {
 				return failProject(c, perr)
 			}
@@ -262,11 +291,11 @@ func (h *Handlers) ImportAgent(c echo.Context) error {
 		}
 		a.ProjectID = projectID
 	}
-	saved, err := h.svc.ImportAgentFolders(c.Request().Context(), userID(c), a, rowsIn)
+	saved, err := h.svc.ImportAgentFolders(c.Request().Context(), owner, a, rowsIn)
 	if err != nil {
 		if madeProject != "" {
 			// The project exists only for this agent: do not leave it empty.
-			if derr := h.svc.Projects().Delete(c.Request().Context(), h.svc.Principal(userID(c)), madeProject); derr != nil {
+			if derr := h.svc.Projects().Delete(c.Request().Context(), h.svc.Principal(owner), madeProject); derr != nil {
 				xlog.Warn("studio: could not remove the project made for a refused import", "project", madeProject, "error", derr)
 			}
 		}
@@ -288,7 +317,17 @@ func (h *Handlers) ImportAgent(c echo.Context) error {
 			warnings = append(warnings, "The file names no folder. Choose a folder before you use this agent.")
 		}
 	}
-	return c.JSON(http.StatusCreated, schema.ChatsAgentImportResult{Agent: h.agentFull(c, saved), Warnings: warnings})
+	return c.JSON(http.StatusCreated, schema.ChatsAgentImportResult{Agent: h.agentFull(c, owner, saved), Warnings: warnings})
+}
+
+// restrictedSendTo is what an agent file keeps of a list of destinations:
+// that there is one. A connection ID belongs to one server, so the list
+// becomes the one destination that is not chosen, which matches nothing.
+func restrictedSendTo(l []schema.ChatsSendTarget) []agents.SendTarget {
+	if len(l) == 0 {
+		return nil
+	}
+	return []agents.SendTarget{{}}
 }
 
 // requestParam is a parameter of the request: the query string, else a form
@@ -352,7 +391,8 @@ func parseAgentFile(raw []byte, newest int) (agentFile, error) {
 		if doc.Version < 5 {
 			def.ProjectRef = nil
 		}
-		return agentFile{Def: def, ProjectFile: doc.Version >= 5}, nil
+		// A version 6 file is a project agent only when it names one.
+		return agentFile{Def: def, ProjectFile: doc.Version == 5 || (doc.Version > 5 && def.ProjectRef != nil)}, nil
 	}
 	var bare schema.ChatsAgentWrite
 	if err := json.Unmarshal(raw, &bare); err != nil || strings.TrimSpace(bare.Name) == "" {
@@ -397,16 +437,22 @@ func (h *Handlers) BuiltinGrants(c echo.Context) error {
 // @Tags chats
 // @Param id path string true "the template's id"
 // @Param request body schema.ChatsAgentTemplateUse false "a name to use instead of the template's"
+// @Param user_id query string false "an administrator only: act on behalf of this user id instead of your own"
 // @Success 201 {object} schema.ChatsAgent "The saved agent"
+// @Failure 403 {object} schema.ErrorResponse "user_id names another user and you are not an administrator"
 // @Router /api/chats/agents/templates/{id}/create [post]
 func (h *Handlers) CreateAgentFromTemplate(c echo.Context) error {
+	owner, ok := h.agentOwner(c)
+	if !ok {
+		return nil
+	}
 	var req schema.ChatsAgentTemplateUse
 	if c.Request().ContentLength != 0 {
 		if err := c.Bind(&req); err != nil {
 			return fail(c, http.StatusBadRequest, "invalid_request_error", "the body is not valid JSON")
 		}
 	}
-	a, err := h.svc.CreateAgentFromTemplate(c.Request().Context(), userID(c), c.Param("id"), req.Name)
+	a, err := h.svc.CreateAgentFromTemplate(c.Request().Context(), owner, c.Param("id"), req.Name)
 	if err != nil {
 		return failFor(c, err)
 	}
@@ -419,10 +465,16 @@ func (h *Handlers) CreateAgentFromTemplate(c echo.Context) error {
 // @Tags chats
 // @Param id path string true "the agent's id"
 // @Param limit query int false "most runs to list (default 50, at most 200)"
+// @Param user_id query string false "an administrator only: act on behalf of this user id instead of your own"
 // @Success 200 {object} schema.ChatsAgentHistory "The runs and the counts"
+// @Failure 403 {object} schema.ErrorResponse "user_id names another user and you are not an administrator"
 // @Router /api/chats/agents/{id}/runs [get]
 func (h *Handlers) AgentRuns(c echo.Context) error {
-	hist, err := h.svc.AgentRuns(c.Request().Context(), userID(c), c.Param("id"), intParam(c, "limit", defaultListLimit, maxListLimit))
+	owner, ok := h.agentOwner(c)
+	if !ok {
+		return nil
+	}
+	hist, err := h.svc.AgentRuns(c.Request().Context(), owner, c.Param("id"), intParam(c, "limit", defaultListLimit, maxListLimit))
 	if err != nil {
 		return failFor(c, err)
 	}

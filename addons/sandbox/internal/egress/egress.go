@@ -126,6 +126,9 @@ type Options struct {
 type Proxy struct {
 	o    Options
 	deny func() []netip.Prefix
+	// Only the offline Git fixture substitutes an unprivileged listener port.
+	// The resolver and socket-address guard still check the real dial.
+	testDialPort func(CheckArgs) int
 	// server holds the server's own addresses as the host sent them last
 	// ([]netip.Prefix). The host owns the list (web_fetch refuses the same
 	// one); the add-on cannot see the server's public address itself.
@@ -464,8 +467,13 @@ func dialReason(err error) string {
 // Private set: only an administrator's rule or answer, with the private
 // switch on, lets it through.
 func (p *Proxy) dial(ctx context.Context, b *use, op string, a CheckArgs, v Verdict) (net.Conn, Verdict, error) {
+	port := a.Port
+	if p.testDialPort != nil {
+		port = p.testDialPort(a)
+	}
+	addr := net.JoinHostPort(a.Host, strconv.Itoa(port))
 	dctx, cancel := context.WithTimeout(ctx, p.o.Limits.Dial)
-	conn, err := p.guard(a.Port, v.AllowPrivate).DialContext(dctx, "tcp", net.JoinHostPort(a.Host, strconv.Itoa(a.Port)))
+	conn, err := p.guard(a.Port, v.AllowPrivate).DialContext(dctx, "tcp", addr)
 	cancel()
 	if err == nil || v.AllowPrivate || dialReason(err) != "private" {
 		return conn, v, err
@@ -477,6 +485,6 @@ func (p *Proxy) dial(ctx context.Context, b *use, op string, a CheckArgs, v Verd
 	}
 	dctx, cancel = context.WithTimeout(ctx, p.o.Limits.Dial)
 	defer cancel()
-	conn, err = p.guard(a.Port, true).DialContext(dctx, "tcp", net.JoinHostPort(a.Host, strconv.Itoa(a.Port)))
+	conn, err = p.guard(a.Port, true).DialContext(dctx, "tcp", addr)
 	return conn, v2, err
 }

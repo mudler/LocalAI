@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import YAML from 'yaml'
 import { modelsApi } from '../utils/api'
+import { watchLoadedModel } from './useLoadedModel'
 
 // The keys the Placement section writes, and the one it reads.
 // `options` is the engine's option list; the section edits only its expert
@@ -77,6 +78,7 @@ export function usePlacementConfig(name, { onSaved, onError } = {}) {
     setSaving(true)
     try {
       await modelsApi.patchConfig(name, patch)
+      watchLoadedModel(name)
       setNonce(n => n + 1)
       onSaved?.()
     } catch (err) {

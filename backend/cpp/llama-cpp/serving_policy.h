@@ -71,13 +71,62 @@ inline int32_t adaptive_prefill_budget(int32_t n_decoding, int32_t n_batch) {
     return std::min(hi, std::max((int32_t) 128, (int32_t) (2048 / n_decoding)));
 }
 
+// Decoding streams the adaptive budget protects in this step: the streams that
+// were already decoding when the oldest prompt the budget holds back arrived.
+//
+// t_decode       when each decoding stream started to decode (0 when unknown:
+//                such a stream counts as protected).
+// t_prompt_first arrival of the oldest prompt the budget holds back, < 0 when
+//                no such prompt waits (then every decoding stream counts).
+//
+// A stream that started to decode after that prompt arrived was not waiting
+// for its tokens when the prompt came in. Mostly it is one of the same burst
+// that finished its own prompt first. Counting it shrank every step of the
+// burst: 32 equal 4K-token prompts were read in chunks of 100-400 tokens, and
+// each chunk paid the full fixed cost of a prompt step.
+inline int32_t protected_streams(const std::vector<int64_t> & t_decode, int64_t t_prompt_first) {
+    if (t_prompt_first < 0) {
+        return (int32_t) t_decode.size();
+    }
+    int32_t n = 0;
+    for (const int64_t t : t_decode) {
+        n += t < t_prompt_first;
+    }
+    return n;
+}
+
 // The budget of this step for a prefill_budget option: a fixed value (> 0),
-// off (0), or adaptive (< 0).
+// off (0), or adaptive (< 0). For the adaptive budget, n_decoding is the
+// count of protected_streams.
 inline int32_t step_prefill_budget(int32_t option, int32_t n_decoding, int32_t n_batch) {
     if (option < 0) {
         return adaptive_prefill_budget(n_decoding, n_batch);
     }
     return option;
+}
+
+// Whether a prompt step near the end of the prompt makes a context checkpoint.
+//
+// Upstream makes one at the start of every step that ends within n_ubatch
+// tokens of the prompt end, and splits the prompt so that one step starts
+// min(n_batch, 4 + n_ubatch) tokens and one 4 tokens before the end (both
+// capped at n_batch). With whole-batch steps
+// that gives two checkpoints. When the prefill budget or prefill_cap reads the
+// prompt in small steps, every step in that window made one: 12 per 4K-token
+// prompt with 175-token steps, each a copy of the recurrent state with the GPU
+// idle. Keep the first one in the window and the one 4 tokens before the end,
+// which the next turn of the conversation restores.
+//
+// n_prompt   tokens of the prompt.
+// n_start    prompt tokens before this step.
+// n_ckpt     position of the last checkpoint this request made, -1 if none.
+inline bool near_end_checkpoint(int64_t n_prompt, int64_t n_start, int64_t n_ckpt, int32_t n_ubatch, int32_t n_batch) {
+    const int64_t n_last   = std::min<int64_t>(n_batch, 4);
+    const int64_t n_window = std::min<int64_t>(n_batch, 4 + (int64_t) n_ubatch);
+    if (n_prompt - n_start <= n_last) {
+        return true;
+    }
+    return n_ckpt < n_prompt - n_window;
 }
 
 // Free cells a request must find beyond its prompt before it starts.
@@ -306,8 +355,10 @@ inline bool should_attach(int32_t n_own, int32_t n_other) {
 
 // Whether speculative drafting is paused, with hysteresis: it pauses when more
 // than n_max streams decode and resumes only when at most n_max - n_max/4 do
-// (at least one fewer), so a count that hovers at the limit does not flip it
-// every step. n_max <= 0 never pauses.
+// (at least one fewer, except for n_max 1, which resumes at one stream: a
+// count of one is the limit itself and idle-only would never resume under
+// load), so a count that hovers at the limit does not flip it every step.
+// n_max <= 0 never pauses.
 inline bool spec_paused(bool paused, int32_t n_streams, int32_t n_max) {
     if (n_max <= 0) {
         return false;
@@ -315,11 +366,177 @@ inline bool spec_paused(bool paused, int32_t n_streams, int32_t n_max) {
     if (!paused) {
         return n_streams > n_max;
     }
-    return n_streams > n_max - std::max((int32_t) 1, n_max / 4);
+    return n_streams > n_max - (n_max >= 2 ? std::max((int32_t) 1, n_max / 4) : 0);
 }
 
 // Default of spec_max_streams: drafting pauses above this many decoding streams.
 constexpr int default_spec_max_streams = 4;
+
+// The drafters of a model, as the default of spec_adaptive sees them.
+enum class drafter_kind {
+    draft_model, // a separate draft model: draft-simple, eagle3
+    ngram,       // the n-gram family: no draft model
+    other,       // MTP (mixed on GB10), DFlash, DSpark and the rest (not measured)
+    mtp,         // the model's own MTP head (for resolve_spec_adaptive: as other)
+    block,       // DFlash, DFlash2, DSpark, LiliCorr: a block per step (as other)
+};
+
+// Whether the adaptive draft length (spec_adaptive, patches/0017) is on. The
+// model option wins, then a --spec-adaptive / --no-spec-adaptive passthrough
+// flag. Without either it is on for a draft model, where it measured faster
+// than a fixed draft length, and off for the n-gram family, where it did not.
+// Drafters not measured yet keep it off, also when chained with a draft model.
+inline bool resolve_spec_adaptive(std::optional<bool> option,
+                                  std::optional<bool> flag,
+                                  const std::vector<drafter_kind> & drafters) {
+    if (option) {
+        return *option;
+    }
+    if (flag) {
+        return *flag;
+    }
+    bool draft_model = false;
+    for (const drafter_kind k : drafters) {
+        if (k == drafter_kind::other || k == drafter_kind::mtp || k == drafter_kind::block) {
+            return false;
+        }
+        draft_model = draft_model || k == drafter_kind::draft_model;
+    }
+    return draft_model;
+}
+
+// How the draft length is chosen (spec_mode, patches/0017).
+//   automatic: llama.cpp measures drafting and plain decoding as it serves and
+//              keeps the faster one for the current load; when it drafts, the
+//              length is adaptive up to spec_n_max. The drafter stays idle
+//              while plain decoding is chosen.
+//   adaptive:  always draft; adaptive length up to spec_n_max.
+//   fixed:     always draft spec_n_max tokens (upstream behaviour).
+//   off:       no drafting; the drafter types are cleared.
+enum class spec_mode { automatic, adaptive, fixed, off };
+
+inline std::optional<spec_mode> parse_spec_mode(const std::string & s) {
+    if (s == "auto" || s == "automatic") {
+        return spec_mode::automatic;
+    }
+    if (s == "adaptive") {
+        return spec_mode::adaptive;
+    }
+    if (s == "fixed") {
+        return spec_mode::fixed;
+    }
+    if (s == "off" || s == "none") {
+        return spec_mode::off;
+    }
+    return std::nullopt;
+}
+
+inline const char * spec_mode_name(spec_mode m) {
+    switch (m) {
+        case spec_mode::automatic: return "auto";
+        case spec_mode::adaptive:  return "adaptive";
+        case spec_mode::fixed:     return "fixed";
+        case spec_mode::off:       return "off";
+    }
+    return "auto";
+}
+
+// The draft ceiling of automatic mode when neither the model nor a flag sets
+// spec_n_max (and spec_p_min): the longest draft the mode may choose. The
+// mode measures, so the ceiling only bounds a probe; 0 keeps llama.cpp's
+// value. A block drafter (DFlash family) clamps it to its block size - 1.
+struct draft_ceiling {
+    int   n_max = 0;
+    float p_min = -1.0f; // < 0: keep llama.cpp's value
+    int   max_streams = 0; // spec_max_streams of automatic mode (0: never pause)
+};
+
+// MTP with a p_min the model set above 0 keeps the one-stream pause (spec_max_streams 1) unless the model
+// sets that too. Many streams draft with p_min 0; with the usual 0.75 a verify step cost up to four plain
+// ones (Qwen4-35B-A3B on Thor, 8 streams), and a short request paid that for every trial of the guard.
+inline bool auto_keeps_mtp_pause(const std::vector<drafter_kind> & drafters, bool p_min_set, float p_min) {
+    return p_min_set && p_min > 0.0f &&
+           std::find(drafters.begin(), drafters.end(), drafter_kind::mtp) != drafters.end();
+}
+
+inline draft_ceiling auto_draft_ceiling(const std::vector<drafter_kind> & drafters) {
+    draft_ceiling c;
+    for (const drafter_kind k : drafters) {
+        switch (k) {
+            case drafter_kind::draft_model:
+                c.n_max = std::max(c.n_max, 16);
+                break;
+            case drafter_kind::mtp:
+                // No pause: with several streams the policy drafts a short fixed length
+                // while it pays (draft_policy.h, mode_params::multi_streams)
+                c.n_max = std::max(c.n_max, 6);
+                c.p_min = 0.75f;
+                c.max_streams = 0;
+                break;
+            case drafter_kind::block:
+                c.n_max = std::max(c.n_max, 16);
+                break;
+            case drafter_kind::ngram:
+            case drafter_kind::other:
+                break;
+        }
+    }
+    return c;
+}
+
+// Whether a device keeps fixed drafting as the default for these drafters.
+// On NVIDIA Thor (Qwen3-8B with a Qwen3-0.6B draft model, greedy, code and
+// prose) automatic mode was 14% to 27% slower than fixed drafts of
+// llama.cpp's default length (3) at 1, 2 and 4 streams. Its draft lengths
+// go up to 16, and a ceiling of 4 was still 6% to 13% slower at 4 streams.
+// MTP keeps automatic mode on Thor: fixed drafting lost 6% to 7% on prose at
+// 1 and 2 streams there. `thor`
+// is the device test of the caller (NVIDIA Thor runs the model);
+// `draft_simple_only` says every drafter is a plain draft model (not EAGLE3,
+// which was not measured).
+inline bool device_fixed_draft(bool thor, bool draft_simple_only, const std::vector<drafter_kind> & drafters) {
+    if (!thor || !draft_simple_only || drafters.empty()) {
+        return false;
+    }
+    for (const drafter_kind k : drafters) {
+        if (k != drafter_kind::draft_model) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// The draft mode. The spec_mode model option wins, then the older
+// spec_adaptive option (true: adaptive, false: fixed), then a passthrough flag
+// (--spec-auto, --spec-adaptive and their --no- forms, already folded into
+// `flag` by the caller). Without any of them the mode is automatic for every
+// drafter when the build has it (`have_auto`), else the spec_adaptive default.
+// `device_fixed` (device_fixed_draft) makes the default fixed instead.
+inline spec_mode resolve_spec_mode(std::optional<spec_mode> option,
+                                   std::optional<bool> adaptive_option,
+                                   std::optional<spec_mode> flag,
+                                   bool have_auto,
+                                   const std::vector<drafter_kind> & drafters,
+                                   bool device_fixed = false) {
+    spec_mode m;
+    if (option) {
+        m = *option;
+    } else if (adaptive_option) {
+        m = *adaptive_option ? spec_mode::adaptive : spec_mode::fixed;
+    } else if (flag) {
+        m = *flag;
+    } else if (device_fixed) {
+        m = spec_mode::fixed;
+    } else if (have_auto) {
+        m = spec_mode::automatic;
+    } else {
+        m = resolve_spec_adaptive(std::nullopt, std::nullopt, drafters) ? spec_mode::adaptive : spec_mode::fixed;
+    }
+    if (m == spec_mode::automatic && !have_auto) {
+        m = spec_mode::adaptive;
+    }
+    return m;
+}
 
 // Order of waiting requests (the deferred queue, the pool admission wait and
 // the prompt fill of each step). Classes come from the request priority

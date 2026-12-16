@@ -2,7 +2,7 @@
 name: 'build base-grpc images'
 
 # Builds + pushes pre-compiled builder base images that downstream
-# llama-cpp / ik-llama-cpp / turboquant variant Dockerfiles will FROM
+# llama-cpp / ik-llama-cpp / bonsai variant Dockerfiles will FROM
 # (PR 2). Each base contains apt deps + protoc + cmake + gRPC at
 # /opt/grpc + (conditionally) CUDA / ROCm / Vulkan toolchains.
 #
@@ -113,7 +113,7 @@ jobs:
           # Legacy JetPack r36.4.0 base for older Jetson devices (CUDA 12).
           # Distinct from base-grpc-cuda-13-arm64 (Ubuntu 24.04 + CUDA 13 sbsa)
           # which targets newer Jetsons. Some matrix entries
-          # (-nvidia-l4t-arm64-llama-cpp / -turboquant) still build against
+          # (-nvidia-l4t-arm64-llama-cpp / -nvidia-l4t-arm64-bonsai) still build against
           # the JetPack image, so we need a matching base.
           - tag: 'base-grpc-l4t-cuda-12-arm64'
             runs-on: 'ubuntu-24.04-arm'

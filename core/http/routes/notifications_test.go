@@ -88,6 +88,20 @@ var _ = Describe("The notification center routes", func() {
 		Expect(decodeJSON(s.do("bob", http.MethodGet, "/api/notifications", nil))["notifications"]).To(HaveLen(1), "alice emptied bob's inbox")
 	})
 
+	It("lists the oldest row of LocalAI also with add-on rows on top of a full inbox", func() {
+		add("alice", "oldest")
+		for range notify.MaxPerUser - 1 {
+			add("alice", "host")
+		}
+		for range notify.MaxPerOrigin {
+			_, err := s.notify.Add(context.Background(), notify.Notification{Principal: "alice", Title: "addon", Origin: "notes", Source: notify.SourceAddon})
+			Expect(err).NotTo(HaveOccurred())
+		}
+		rec := s.do("alice", http.MethodGet, "/api/notifications?limit=1500", nil)
+		Expect(rec.Code).To(Equal(http.StatusOK))
+		Expect(rec.Body.String()).To(ContainSubstring(`"oldest"`))
+	})
+
 	It("answers the old chats paths with the same rows", func() {
 		add("alice", "one")
 		viaNew := decodeJSON(s.do("alice", http.MethodGet, "/api/notifications", nil))["notifications"]

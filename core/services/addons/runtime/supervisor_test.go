@@ -25,6 +25,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/mudler/LocalAI/core/services/addons/catalog"
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
 	"github.com/mudler/LocalAI/core/services/addons/packages"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
@@ -40,6 +41,23 @@ func realTempDir() string {
 	Expect(e).NotTo(HaveOccurred())
 	return d
 }
+
+type fixtureMachine struct{}
+
+func (fixtureMachine) SystemInfo(context.Context) (hostops.SystemInfo, error) {
+	return hostops.SystemInfo{Capability: "fixture-capability"}, nil
+}
+
+type systemInfoAuthority struct{}
+
+func (systemInfoAuthority) Allows(_, op string) (bool, hostops.Reason) {
+	if op == hostops.OpSystemInfo {
+		return true, hostops.ReasonNone
+	}
+	return false, hostops.ReasonNotGranted
+}
+func (systemInfoAuthority) Snapshot(string) hostops.EffectiveSet { return hostops.EffectiveSet{} }
+func (systemInfoAuthority) Entitled(string) bool                 { return true }
 
 var binary string
 var _ = BeforeSuite(func() {
@@ -63,10 +81,19 @@ func fixture(mode string, capabilities contract.Capabilities) packages.PackageRe
 	Expect(os.WriteFile(filepath.Join(dir, "receipt.json"), b, 0400)).To(Succeed())
 	return p
 }
+
+// shutdownBudget is the shutdown timeout of the specs. A stop has two of
+// them: the grace period of the add-on, then the kill, the wait for the
+// process, the cleanup of its process tree and the ledger write. With 100 ms
+// that second part ran out under the load of a full test run and Stop or
+// Close failed with a context deadline at random, in a different spec each
+// time. The specs that check the timing measure it against this value.
+const shutdownBudget = 500 * time.Millisecond
+
 func supervisor() *Supervisor {
 	l := contract.DefaultLimits()
 	l.ReadTimeout = 300 * time.Millisecond
-	l.ShutdownTimeout = 100 * time.Millisecond
+	l.ShutdownTimeout = shutdownBudget
 	l.BackoffInitial = 20 * time.Millisecond
 	l.BackoffMax = 40 * time.Millisecond
 	l.BackoffAttempts = 2
@@ -367,7 +394,7 @@ var _ = Describe("Process state observation", func() {
 	slowBackoff := func() *Supervisor {
 		l := contract.DefaultLimits()
 		l.ReadTimeout = 300 * time.Millisecond
-		l.ShutdownTimeout = 100 * time.Millisecond
+		l.ShutdownTimeout = shutdownBudget
 		l.BackoffInitial = 1500 * time.Millisecond
 		l.BackoffMax = 2 * time.Second
 		l.BackoffAttempts = 3
@@ -615,7 +642,7 @@ var _ = Describe("Addon data directory", func() {
 	supervisorWith := func(dataRoot string) *Supervisor {
 		l := contract.DefaultLimits()
 		l.ReadTimeout = 300 * time.Millisecond
-		l.ShutdownTimeout = 100 * time.Millisecond
+		l.ShutdownTimeout = shutdownBudget
 		s, e := NewSupervisor(Config{StateRoot: realTempDir(), DataRoot: dataRoot, Limits: l, ReadyTimeout: 2 * time.Second, StableHealth: time.Second})
 		Expect(e).NotTo(HaveOccurred())
 		specMode(s)
@@ -690,7 +717,7 @@ var _ = Describe("Addon data directory", func() {
 	hostOpsSupervisorWith = func(auth hostops.Authority) (*Supervisor, *hostops.InFlight) {
 		l := contract.DefaultLimits()
 		l.ReadTimeout = 300 * time.Millisecond
-		l.ShutdownTimeout = 100 * time.Millisecond
+		l.ShutdownTimeout = shutdownBudget
 		in := hostops.NewInFlight()
 		b := hostops.New(in, func(string, string) bool { return true }, l)
 		Expect(b.Register(hostops.Spec{Op: "finetune.get", Scope: "read", Feature: "fine_tuning", Handler: func(context.Context, hostops.Call) (json.RawMessage, error) {
@@ -732,6 +759,35 @@ var _ = Describe("Addon data directory", func() {
 		Expect(call(credential)).To(Equal(http.StatusForbidden))
 	})
 
+	It("lets the distro fixture read the machine in the background", func() {
+		const id = "fixture-distro"
+		l := contract.DefaultLimits()
+		in := hostops.NewInFlight()
+		b := hostops.New(in, nil, l)
+		Expect(hostops.RegisterSystemInfo(b, fixtureMachine{})).To(Succeed())
+		// A fixed list grants no privileged operation.
+		auth := systemInfoAuthority{}
+		s, e := NewSupervisor(Config{StateRoot: realTempDir(), Limits: l, ReadyTimeout: startBudget, StableHealth: time.Second, HostOps: &HostOps{Broker: b, InFlight: in, Authority: auth}})
+		Expect(e).NotTo(HaveOccurred())
+		specMode(s)
+		DeferCleanup(func() { Expect(s.Close(context.Background())).To(Succeed()) })
+		p := fixture("distro", service)
+		p.Manifest.ID = id
+		p.Manifest.Capabilities.HostOperations = &contract.HostOperations{Required: []string{"system.info"}}
+		raw, e := json.Marshal(p)
+		Expect(e).NotTo(HaveOccurred())
+		Expect(os.Chmod(filepath.Join(p.Directory, "receipt.json"), 0600)).To(Succeed())
+		Expect(os.WriteFile(filepath.Join(p.Directory, "receipt.json"), raw, 0400)).To(Succeed())
+		inst, e := s.Start(context.Background(), p, 1)
+		Expect(e).NotTo(HaveOccurred())
+		result, e := inst.Client.Read(context.Background(), contract.Envelope{
+			Request:   contract.Request{AddonID: id, OperationID: "ask", Generation: 1, Action: "a", Arguments: json.RawMessage(`{"op":"system.info","arguments":{}}`)},
+			Authority: contract.Authority{Actor: contract.Actor{UserID: "u", CredentialID: "c", Mode: "named-user"}, Scope: "read", ExpiresAt: time.Now().Add(time.Minute)},
+		})
+		Expect(e).NotTo(HaveOccurred())
+		Expect(string(result.Payload)).To(ContainSubstring(`"capability":"fixture-capability"`))
+	})
+
 	It("opens an endpoint for a declared operation that is not granted, and a later grant works with no restart", func() {
 		auth := &switchAuthority{}
 		s, in := hostOpsSupervisorWith(auth)
@@ -761,6 +817,48 @@ var _ = Describe("Addon data directory", func() {
 		Expect(call()).To(Equal(http.StatusOK))
 		auth.grant.Store(false)
 		Expect(call()).To(Equal(http.StatusForbidden))
+	})
+
+	It("asks for the host access of the package it launches", func() {
+		auth := &packageAuthority{asked: &sync.Map{}}
+		s, _ := hostOpsSupervisorWith(auth)
+		p := withID("sample")
+		p.SourceID, p.SourceURL, p.Verification = "distro", "oci://registry.invalid/library", "sha256+sigstore"
+		p.Policy = &catalog.VerificationPolicy{RequireSignature: true, Issuer: "https://issuer.invalid", Identity: "signer-a"}
+		raw, e := json.Marshal(p)
+		Expect(e).NotTo(HaveOccurred())
+		Expect(os.Chmod(filepath.Join(p.Directory, "receipt.json"), 0600)).To(Succeed())
+		Expect(os.WriteFile(filepath.Join(p.Directory, "receipt.json"), raw, 0400)).To(Succeed())
+		_, e = s.Start(context.Background(), p, 1)
+		Expect(e).NotTo(HaveOccurred())
+		_, ok := auth.asked.Load(p.HostPackage())
+		Expect(ok).To(BeTrue())
+	})
+
+	// Only the scoped authority grants the operation, so the answer of the
+	// endpoint shows which one serves the calls.
+	It("serves the calls of an incarnation with the authority of its package", func() {
+		auth := &packageAuthority{asked: &sync.Map{}}
+		s, in := hostOpsSupervisorWith(auth)
+		p := withID("sample")
+		p.SourceID, p.SourceURL, p.Verification = "distro", "oci://registry.invalid/library", "sha256+sigstore"
+		p.Policy = &catalog.VerificationPolicy{RequireSignature: true, Issuer: "https://issuer.invalid", Identity: "signer-a"}
+		raw, e := json.Marshal(p)
+		Expect(e).NotTo(HaveOccurred())
+		Expect(os.Chmod(filepath.Join(p.Directory, "receipt.json"), 0600)).To(Succeed())
+		Expect(os.WriteFile(filepath.Join(p.Directory, "receipt.json"), raw, 0400)).To(Succeed())
+		inst, e := s.Start(context.Background(), p, 1)
+		Expect(e).NotTo(HaveOccurred())
+		endpoint, credential := hostOpsSeen(p)
+		end := in.BeginRuntime(contract.Envelope{Request: contract.Request{AddonID: "sample", OperationID: "op1", Generation: 1, Action: "a", Arguments: json.RawMessage(`{}`)}, Authority: contract.Authority{Actor: contract.Actor{UserID: "u", CredentialID: "c", Mode: "named-user"}, Scope: "read", ExpiresAt: time.Now().Add(time.Minute)}}, hostops.Binding{}, false, inst.Incarnation)
+		defer end()
+		req, e := http.NewRequest("POST", endpoint+"/host", strings.NewReader(`{"operationId":"op1","op":"finetune.get","arguments":{}}`))
+		Expect(e).NotTo(HaveOccurred())
+		req.Header.Set(contract.HostCredentialHeader, credential)
+		resp, e := http.DefaultClient.Do(req)
+		Expect(e).NotTo(HaveOccurred())
+		_ = resp.Body.Close()
+		Expect(resp.StatusCode).To(Equal(http.StatusOK))
 	})
 
 	It("gives an add-on that the host setting does not name no host endpoint", func() {
@@ -808,3 +906,16 @@ func (a *switchAuthority) Allows(_, op string) (bool, hostops.Reason) {
 }
 func (a *switchAuthority) Snapshot(string) hostops.EffectiveSet { return hostops.EffectiveSet{} }
 func (a *switchAuthority) Entitled(string) bool                 { return a.grant.Load() }
+
+// packageAuthority entitles nothing until it is scoped to a signed package.
+type packageAuthority struct {
+	switchAuthority
+	asked *sync.Map
+}
+
+func (a *packageAuthority) ForPackage(p hostops.Package) hostops.Authority {
+	a.asked.Store(p, true)
+	out := &switchAuthority{}
+	out.grant.Store(p.Library != "")
+	return out
+}

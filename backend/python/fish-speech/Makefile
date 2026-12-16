@@ -16,7 +16,7 @@ run: fish-speech
 
 .PHONY: test-unit
 test-unit:
-	python3 -m unittest -v prepare_upstream_test.py
+	python3 -m unittest -v prepare_upstream_test.py test_dst_format.py
 	bash run_test.sh
 
 .PHONY: test

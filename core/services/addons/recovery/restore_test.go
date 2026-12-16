@@ -3,6 +3,7 @@ package recovery_test
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 
@@ -184,6 +185,28 @@ var _ = Describe("Restore of a backup", func() {
 			for _, en := range entries {
 				Expect(en.Name()).NotTo(HavePrefix(".restore"), phase)
 			}
+		}
+	})
+
+	// The data directory is renamed away before the staged copy is renamed
+	// in. An error between the two renames must not leave the add-on ready
+	// with no data: it would start on an empty folder.
+	It("puts the data back when a restore fails between the two renames", func() {
+		r := newRig(policy.ModeNamedUser, "admin", "alice")
+		r.seed(3)
+		rc, e := r.rec.Backup(context.Background(), addon)
+		Expect(e).NotTo(HaveOccurred())
+		r.closeDBs()
+		r.addRow("after")
+		stop(r)
+		failed := errors.New("disk error")
+		r.rec.SetFailpoint(upgradeFailpoint("restore-swap-mid", failed))
+		Expect(r.rec.Restore(context.Background(), r.admin(), rc.ID, nil)).To(MatchError(failed))
+		Expect(r.rec.StateOf(addon)).To(Equal(recovery.StateReady))
+		Expect(r.rowsIn(r.dbPath())).To(Equal(4), "the data before the restore is in place")
+		entries, _ := os.ReadDir(filepath.Join(r.root, "data"))
+		for _, en := range entries {
+			Expect(en.Name()).NotTo(HavePrefix(".restore"))
 		}
 	})
 })

@@ -20,6 +20,7 @@ Checklist:
 
 - [ ] **Table.** Add the profile to `Declared()` in `addons/sandbox/internal/profiles/profiles.go`. Add an ID constant, and a tool function when the profile adds tools. Each tool has a name, a detail and at least one check command. The first profile must stay `base`. Build a profile on the one before it (`mediaTools()` and `officeTools()` both extend `baseTools()`; a profile need not extend the one before it). An ID must pass `contract.ValidProfileID` (`pkg/addons/contract/execution.go`).
 - [ ] **Limits and disk numbers.** Set `CPUs`, `MemoryMiB` and `DiskMiB` in the same entry. Say in the commit why the numbers fit the tools (for example a profile with a compiler toolchain needs more memory and disk). The host caps (`memory_mib`, `disk_mib` of the policy) only lower them.
+- [ ] **Reserved IDs.** Add the new ID to `reserved` in `pkg/sandboxpolicy/custom.go`, so that no custom profile can take it, and to the "Not `base`, ..." row of the custom profile table in `sandbox-settings.md`. The UI has no list of its own: `customError` in `core/http/react-ui/src/utils/chatSandboxProfile.js` gets the shipped IDs from the server.
 - [ ] **Manifest.** Run `UPDATE_MANIFEST=1 go test ./addons/sandbox/internal/tools/` to write the `execution.profiles` list of the `bash` tool into `addons/sandbox/manifest.json` (spec: "declares the tools of the runtime in the manifest"). Never edit the profile list in the manifest by hand. `pkg/addons/contract/execution_test.go` ("profiles") checks the shape.
 - [ ] **Docs table.** Run `UPDATE_DOCS=1 go test ./addons/sandbox/internal/profiles/`. This rewrites the block between `<!-- sandbox-profiles:start -->` and `<!-- sandbox-profiles:end -->` in `docs/content/addons/catalogue/work/sandbox-settings.md`. `TestDocumentationListsTheProfilesOfTheManifest` fails when the block is stale. Update the prose of the section "Sandbox profiles" in the same file when behaviour changes (the docs-with-code rule).
 - [ ] **Tool note.** Do not write it. `ProfileNote`, `ProfileToolsSentence` and `MissingToolNote` in `core/services/studio/sandbox/profiles.go` build the prompt note, the tool description and the "program not found" line from the declared profile. `core/services/studio/sandbox/profiles_test.go` (`TestProfileNoteNamesTheProfileItsToolsAndTheOthers`, `TestMissingToolNoteNamesTheProfileAndThoseWithMore`) covers them. Keep core free of profile names and tool lists.
@@ -77,7 +78,18 @@ Checklist:
 - [ ] **Docs lists.** Update: the list of built-in skills and the paragraph about the media skills in `docs/content/features/chats-and-agents/chats.md`, the reserved-names row in `docs/content/addons/catalogue/work/sandbox-settings.md`, and the comment in `core/services/studio/builtinskills/builtinskills.go`.
 - [ ] **Skill text rules.** Refer to another skill by its name, never by a path (a builtinskills spec checks this). No internal names or paths (`aioffice`, `localstudio`, a home path). Plain English, no marketing.
 
-## 4. Verify before you push
+## 4. Custom profiles
+
+An administrator can add profiles with images of their own. The code of section 1 does not apply to them: they have no Dockerfile target, digest variable or CI step. The user view is "Custom profiles" in [sandbox-settings.md](../docs/content/addons/catalogue/work/sandbox-settings.md).
+
+- **Setting.** The owner host setting `sandbox_custom_profiles` (`core/services/addons/hostsettings/policy.go`, limits in `pkg/sandboxpolicy/custom.go`). A change replaces the whole list. Every frontend reads it from the owner each time and keeps no copy.
+- **Declaration.** The add-on says it takes them with `execution.customProfiles` on its commands tool (`pkg/addons/contract/execution.go`). The host merges the list into the declared profiles only for such an add-on (`core/services/studio/sandboxcustom.go`).
+- **Wire field.** `ExecutionCall.Custom` (`custom` in the `execution` argument), a `CustomProfiles` with `selected` (the `ImageProfile` of the call, when it is a custom one) and `live` (every custom profile ID that exists now), in `pkg/addons/contract/customprofile.go`. No `custom` means "no information": the add-on keeps what it has. An empty `live` means that none is left.
+- **Only on `act` calls.** A definition names an image, so it travels only from the host to the add-on, in the arguments of `act` calls (a commands call, a job call, a preparation). Do not put it, or the image reference, in a read, a result, an error or anything a model or a person who is no administrator reads. The host adds the field after it checked the model's arguments.
+- **Overlay.** The add-on runs `ociimage.OverlayRef(base, image)` (`addons/sandbox/internal/sandbox/ociimage/overlay.go`): the custom image with three release-owned paths replaced by those of the release's base image: `/boot/vmlinux`, `/sbin/sandbox-agent` (`/usr/sbin/sandbox-agent` on a merged-`/usr` image) and `/usr/local/lib/localai`. A new release-owned file in the guest image must be added to `overlay.go`, with a spec in `overlay_test.go`. Without that, custom images keep the old file or lack it.
+- **Boot proof.** The gVisor and KVM integration suites boot an overlay of `SANDBOX_TEST_IMAGE` and one more layer (CI: `.github/workflows/sandbox-tests.yml`). The macOS VM backend has no VM in CI: run `integration_darwin_test.go` by hand on a Mac when you change how it converts images.
+
+## 5. Verify before you push
 
 Run these in the worktree. Name the packages you changed.
 

@@ -205,7 +205,7 @@ func Classify(res ToolResult, err error) (result, reason string, status int) {
 		case CodeWriteNotAllowed:
 			return OutcomeDenied, "write_mode_off", 0
 		case CodeSelectResource, CodeNotPermitted, CodeResourceNotAllowed, CodeSelectConnection, CodeNoCredential,
-			CodeResourceNotInAgentList, CodeResourceReadOnlyForAgent:
+			CodeResourceNotInAgentList, CodeResourceReadOnlyForAgent, CodeAgentLimitInvalid:
 			return OutcomeDenied, res.Code, 0
 		}
 		return OutcomeError, res.Code, 0

@@ -15,6 +15,7 @@ int64_t get_segment_t1(int i);
 int n_tokens(int i);
 int32_t get_token_id(int i, int j);
 bool get_segment_speaker_turn_next(int i);
+const char *get_detected_language();
 void set_abort(int v);
 
 // Function pointer from Go (returned by purego.NewCallback). Invoked once

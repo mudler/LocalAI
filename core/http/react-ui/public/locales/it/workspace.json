@@ -45,7 +45,8 @@
     },
     "ui": {
       "title": "Aspetto",
-      "lede": "Come appare LocalAI per te. Le modifiche si vedono subito; Salva le mantiene."
+      "lede": "Come appare LocalAI per te. Le modifiche si vedono subito; Salva le mantiene.",
+      "browserLede": "L'aspetto di LocalAI in questo browser. Ogni modifica si applica subito e resta qui."
     },
     "shortcuts": {
       "title": "Scorciatoie",
@@ -75,7 +76,8 @@
         "list": "Elenco",
         "metric": "Metrica",
         "chats": "Ultime chat",
-        "page": "Pagina"
+        "page": "Pagina",
+        "addon": "Add-on"
       },
       "left": "{{count}} rimanenti",
       "fromChats": "dalle chat",
@@ -197,6 +199,20 @@
         "nothingToRevert": "Non c'è una versione precedente da ripristinare.",
         "revertFailed": "Il ripristino non è riuscito.",
         "removeFailed": "Non è stato possibile rimuovere la pagina dalla Home."
+      },
+      "addon": {
+        "from": "Dagli add-on",
+        "add": "Aggiungi",
+        "addNamed": "Aggiungi {{name}}",
+        "loading": "Caricamento del widget",
+        "failed": "Questo widget non è stato caricato",
+        "retry": "Riprova",
+        "off": "{{name}} è disattivato.",
+        "stopped": "{{name}} non è in esecuzione.",
+        "removed": "{{name}} non è installato, oppure non puoi usarlo.",
+        "denied": "Non puoi usare gli add-on.",
+        "gone": "{{name}} non offre più questo widget.",
+        "remove": "Rimuovi widget"
       }
     },
     "fields": {
@@ -241,8 +257,25 @@
         }
       },
       "ui": {
-        "theme": {
+        "palette": {
           "label": "Tema",
+          "help": "I colori dell'interfaccia. Ogni tema ha una modalità scura e una chiara.",
+          "options": {
+            "localai": "LocalAI",
+            "graphite": "Grafite",
+            "paper": "Carta",
+            "black": "Nero",
+            "high-contrast": "Contrasto elevato",
+            "terminal": "Terminale",
+            "dusk": "Crepuscolo",
+            "neon": "Neon",
+            "nord": "Nord",
+            "dracula": "Dracula",
+            "solarized": "Solarized"
+          }
+        },
+        "theme": {
+          "label": "Modalità",
           "help": "Sistema segue l'impostazione del tuo dispositivo.",
           "options": {
             "dark": "Scuro",
@@ -562,7 +595,7 @@
   },
   "discovery": {
     "ex": {
-      "title": "Rendi LocalAI tuo",
+      "title": "Rendi {{appName}} tuo",
       "lede": "Dillo in una chat. L’assistente lo salva, e puoi modificarlo o annullarlo.",
       "hide": "Nascondi",
       "hiddenToast": "Esempi nascosti.",
@@ -664,8 +697,8 @@
       "new": "Note sulle novità",
       "newHint": "Una breve etichetta «Nuovo» nella barra laterale la prima volta che compare qualcosa.",
       "examples": "Esempi in Home",
-      "examplesShown": "Le schede «Rendi LocalAI tuo» compaiono in Home finché hai ancora qualcosa da provare.",
-      "examplesHidden": "Hai nascosto le schede «Rendi LocalAI tuo».",
+      "examplesShown": "Le schede «Rendi {{appName}} tuo» compaiono in Home finché hai ancora qualcosa da provare.",
+      "examplesHidden": "Hai nascosto le schede «Rendi {{appName}} tuo».",
       "showExamples": "Mostra di nuovo gli esempi",
       "examplesBack": "Gli esempi sono tornati in Home.",
       "dismissed": "Cosa ha imparato l'assistente",
@@ -683,7 +716,10 @@
     "trashCount_other": "{{count}} elementi nel Cestino"
   },
   "trash": {
-    "empty": "Il cestino è vuoto.",
+    "loadMore": "Carica altri",
+    "previewFailed": "Impossibile caricare l’anteprima dell’eliminazione.",
+    "empty": "Nessun elemento da ripristinare.",
+    "nothingToPurge": "Nessun elemento da eliminare definitivamente.",
     "restore": "Ripristina",
     "emptyAll": "Svuota il cestino",
     "purge": "Elimina definitivamente",
@@ -702,7 +738,8 @@
     "confirmOne": {
       "title": "Eliminare definitivamente?",
       "message": "{{path}}: verranno eliminati definitivamente {{what}}, con le versioni precedenti. L'operazione non può essere annullata."
-    }
+    },
+    "restoring": "Ripristino in corso…"
   },
   "shared": {
     "adminTitle": "Cartelle condivise",
@@ -1280,5 +1317,6 @@
   },
   "projectMark": {
     "open": "Apri il progetto {{name}}"
-  }
+  },
+  "extracting": "Estrazione in corso…"
 }

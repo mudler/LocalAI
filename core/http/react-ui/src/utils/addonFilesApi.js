@@ -10,7 +10,7 @@ export const FILE_ID = /^[0-9a-f]{32}$/
 // final answer with words of its own from the owner.
 const TYPES = new Set([
   'bad_zip', 'unsafe_path', 'unsupported_entry', 'too_large', 'too_many_files', 'compression_ratio',
-  'bad_manifest', 'digest_mismatch', 'wrong_platform', 'bad_mode', 'not_found', 'busy', 'invalid_request',
+  'review_outcome_unavailable', 'bundle_refused', 'verified_publisher_required', 'bad_manifest', 'digest_mismatch', 'wrong_platform', 'bad_mode', 'not_found', 'busy', 'invalid_request',
 ])
 
 export function classifyFiles(status, body) {
@@ -29,7 +29,10 @@ export function createAddonFilesApi(addonsApi) {
     upload(file, signal) {
       const form = new FormData()
       form.append('file', file, file.name)
-      return call('', { method: 'POST', body: form, signal })
+      return call('', { method: 'POST', body: form, headers: { 'X-LocalAI-Confirm': 'inspect-file' }, signal })
+    },
+    reviewAction(review, action, consent) {
+      return call('/review', { method: 'POST', headers: { 'X-LocalAI-Confirm': review.digest }, body: { handle: review.handle, digest: review.digest, action, consent } })
     },
     describe(id, signal) { return call(`/${encodeURIComponent(id)}`, { signal }) },
     async remove(id, signal) { await call(`/${encodeURIComponent(id)}`, { method: 'DELETE', signal }) },

@@ -5,6 +5,8 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -114,6 +116,44 @@ var _ = Describe("BaseConfigFetcher", func() {
 		_, _, err := f.Fetch(context.TODO(), srv.URL+"/x.yaml", GinkgoT().TempDir())
 		Expect(err).To(HaveOccurred())
 		Expect(err.Error()).To(ContainSubstring("169.254.169.254"))
+	})
+
+	It("checks for updates through HTTP_PROXY and still refuses a metadata redirect", func() {
+		var (
+			mu   sync.Mutex
+			seen []string
+		)
+		// A forward proxy that answers itself: a redirect to the metadata
+		// address for one path, a config for the other.
+		proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			mu.Lock()
+			seen = append(seen, r.URL.String())
+			mu.Unlock()
+			if r.URL.Path == "/bounce.yaml" {
+				http.Redirect(w, r, "http://169.254.169.254/latest/meta-data/", http.StatusFound)
+				return
+			}
+			_, _ = w.Write([]byte("name: proxied"))
+		}))
+		DeferCleanup(proxy.Close)
+		for k, v := range map[string]string{"HTTP_PROXY": proxy.URL, "NO_PROXY": "", "no_proxy": ""} {
+			if old, ok := os.LookupEnv(k); ok {
+				DeferCleanup(os.Setenv, k, old)
+			} else {
+				DeferCleanup(os.Unsetenv, k)
+			}
+			Expect(os.Setenv(k, v)).To(Succeed())
+		}
+		// Built after the environment is set, as at startup.
+		f := NewBaseConfigFetcher()
+
+		body, _, err := f.Fetch(context.TODO(), "http://203.0.113.1/model.yaml", GinkgoT().TempDir())
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(body)).To(Equal("name: proxied"))
+
+		_, _, err = f.Fetch(context.TODO(), "http://203.0.113.1/bounce.yaml", GinkgoT().TempDir())
+		Expect(err).To(MatchError(ContainSubstring("redirect URL validation failed")))
+		Expect(seen).To(Equal([]string{"http://203.0.113.1/model.yaml", "http://203.0.113.1/bounce.yaml"}))
 	})
 
 	It("reports a failed status", func() {
