@@ -2282,6 +2282,19 @@
       "localai_only": true,
       "env": "LLAMA_LOCALAI_MOE_GROUPS",
       "hardware": "NVIDIA CUDA"
+    },
+    {
+      "key": "localai_glue",
+      "target": "option",
+      "path": "options",
+      "option": "localai_glue",
+      "type": "bool",
+      "default": "auto",
+      "doc": "Prompt processing of Qwen4 (qwen4exp) models: the closing norm of a gated delta net layer, the output gate of a full attention layer and the q8_1 quantiser of the matmul after each of them run in one kernel, and the q8_1 image of a matmul input is kept for the next matmul that reads the same tensor. The result does not change: the output is bit-identical. Auto runs it only on DGX Spark (GB10) and Jetson Thor, where prompt processing was about 3% to 6% faster (a 16K prompt: GB10 +6.1%, Thor +3.6%) and decode was unchanged. On runs it on every NVIDIA GPU. Off runs the upstream nodes.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_GLUE",
+      "hardware": "NVIDIA CUDA"
     }
   ],
   "groups": [
@@ -2663,6 +2676,7 @@
         "localai_fa_ncols2": null,
         "localai_fa_q4_0_rows": null,
         "localai_fast_sample": null,
+        "localai_glue": null,
         "localai_gdn_mma": null,
         "localai_graph_arenas": null,
         "localai_hc_norm": null,
@@ -2703,6 +2717,7 @@
         "localai_fa_ncols2": false,
         "localai_fa_q4_0_rows": false,
         "localai_fast_sample": false,
+        "localai_glue": false,
         "localai_gdn_mma": false,
         "localai_graph_arenas": false,
         "localai_hc_norm": false,

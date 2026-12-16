@@ -25,7 +25,8 @@ func readBackendFile(name string) string {
 
 // A later patch can include an earlier switch in unchanged context.
 func addedEnvReads(patch string) []string {
-	re := regexp.MustCompile(`getenv\("(LLAMA_LOCALAI_[A-Z0-9_]+)"\)`)
+	// getenv, or a helper that takes the name and calls getenv
+	re := regexp.MustCompile(`\w+\("(LLAMA_LOCALAI_[A-Z0-9_]+)"\)`)
 	var names []string
 	for line := range strings.SplitSeq(patch, "\n") {
 		if strings.HasPrefix(line, "+") && !strings.HasPrefix(line, "+++ ") {
@@ -40,6 +41,7 @@ func addedEnvReads(patch string) []string {
 // notSwitches are LLAMA_LOCALAI variables that have no model option or
 // editor control. Each entry explains why the variable is omitted.
 var notSwitches = map[string]string{
+	"LLAMA_LOCALAI_GLUE_TRACE":               "prints a count of the glue fusions that ran, for debugging and tests",
 	"LLAMA_LOCALAI_CKPT_FORK":                "backend-only A/B switch for checkpoint forks in the RAM prompt cache (0101 has no model option)",
 	"LLAMA_LOCALAI_FIT_STREAM":               "the instance default of the disk streaming mode; the model option fit_stream sets the field, which wins",
 	"LLAMA_LOCALAI_DFLASH_TAP":               "which tensor of a Qwen4 layer a DFlash2 drafter reads (mix: the attention pre-mix, the default; mean: the stream mean as upstream), for A/B tests and to go back",
@@ -99,6 +101,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 			"localai_direct_pack":          "LLAMA_LOCALAI_DIRECT_PACK",
 			"localai_expert_pf":            "LLAMA_LOCALAI_EXPERT_PF",
 			"localai_moe_groups":           "LLAMA_LOCALAI_MOE_GROUPS",
+			"localai_glue":                 "LLAMA_LOCALAI_GLUE",
 		}))
 	})
 
@@ -165,7 +168,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 				auto = append(auto, s.Option)
 			}
 		}
-		Expect(auto).To(Equal([]string{"localai_mmq_stream_k_order", "localai_fa_ncols2", "localai_moe_group_small", "localai_split_gate", "localai_small_k_inclusive", "localai_mmvq_geom", "localai_li_small_tile", "localai_hc_norm", "localai_moe_prefetch", "localai_mmq_group", "localai_gdn_mma", "localai_expert_pf", "localai_moe_groups"}))
+		Expect(auto).To(Equal([]string{"localai_mmq_stream_k_order", "localai_fa_ncols2", "localai_moe_group_small", "localai_split_gate", "localai_small_k_inclusive", "localai_mmvq_geom", "localai_li_small_tile", "localai_hc_norm", "localai_moe_prefetch", "localai_mmq_group", "localai_gdn_mma", "localai_expert_pf", "localai_moe_groups", "localai_glue"}))
 		// The editor shows a default that is on or off, or Auto.
 		for _, f := range engine.Schema().Flags {
 			if f.Group == lc.GroupPatches {
@@ -184,7 +187,8 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 		}
 		for _, s := range lc.PatchSwitches {
 			src := readBackendFile(filepath.Join("patches", s.Patch))
-			Expect(src).To(ContainSubstring(fmt.Sprintf(`getenv("%s")`, s.Env)), s.Patch)
+			// The patch reads the variable with getenv, or hands its name to a small helper that does.
+			Expect(src).To(MatchRegexp(fmt.Sprintf(`\w+\("%s"\)`, s.Env)), s.Patch)
 			row, ok := rows[s.Patch]
 			Expect(ok).To(BeTrue(), "PATCHES.md has no row for %s", s.Patch)
 			// A patch that is on by default runs unless the variable is "0";

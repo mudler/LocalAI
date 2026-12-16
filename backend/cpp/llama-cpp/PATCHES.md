@@ -92,6 +92,7 @@ description. `patch` ignores all of it.
 | `0120-cuda-mmvq-expert-prefetch.patch` | CUDA, MUL_MAT_ID mat-vec kernels (one token, two to eight tokens, grouped by expert): once a block knows its expert, it prefetches all lines of its weight rows and of the fused gate rows into L2 before the K loop. Hint only, bit-identical output. Automatic when unset: on for DGX Spark (GB10) only, by the owner's decision of 2026-12-15; `LLAMA_LOCALAI_EXPERT_PF=0` (`localai_expert_pf:false`) runs the upstream code, `LLAMA_LOCALAI_EXPERT_PF=1` (`localai_expert_pf:true`) runs it on every GPU. GB10 +2.3% at one stream, flat at 4 and 8 streams; Thor 0.8% to 2.5% slower. Rules and numbers below. |
 | `0121-cuda-moe-group-range.patch` | CUDA, `MUL_MAT_ID` with 25 to 128 tokens of a 256 expert, 8 used model (many-stream verify rounds, DFlash2 batches, short prompt chunks). Few-row MMQ takes up to 64 tokens (upstream 24); full MMQ with 24 to 128 tokens uses a 16 column tile (upstream 8). Automatic when unset: on for NVIDIA Thor only; GB10 measured within noise. `LLAMA_LOCALAI_MOE_GROUPS=0` (`localai_moe_groups:false`) runs the upstream choice, `LLAMA_LOCALAI_MOE_GROUPS=1` (`localai_moe_groups:true`) runs it on every NVIDIA GPU. Not bit-identical for 25 to 64 tokens (last bits). Rules below. |
 | `0124-hip-hc-fusions.patch` | HIP, AMD RDNA3.5 (Strix Halo, gfx1151), prompts of 32 tokens or more, qwen4exp: runs the 0097 and 0116 hyper-connection fusions (the norm of a mix without the normalised stream; the gated residual update, the norm and the q8_1 quantisation in one kernel) on HIP. The matchers were off in the HIP build and tested for an NVIDIA GPU; the kernels need no change. Same arithmetic, bit-identical output. Qwen4-35B-A3B read 16K prompts 5% faster and 8 streams of 512 and 4K tokens 4% to 6% faster; decode does not change. On by default on RDNA3.5 with the switch of 0097 (`localai_hc_norm`); the 0117 gate fusion stays off on AMD because it is slower there (`LLAMA_LOCALAI_HC_GATE=1` forces it). The patch report says on or off for `localai_hc_norm` on RDNA3.5 and not_used on every other AMD GPU. Rules below. |
+| `0125-cuda-glue-fusions.patch` | CUDA, prompt processing of qwen4exp (Qwen4) models, batches of 32 tokens or more, quantised weights that take the MMQ path. Three fusions with one switch: the closing norm of a GDN layer (`RMS_NORM`, `MUL`, `SIGMOID`, `MUL`) and the q8_1 quantiser of the `ssm_out` matmul run in one kernel; the same for the output gate of a full-attention layer (`CONT`, `SIGMOID`, `MUL`) and the quantiser of the `wo` matmul; and the q8_1 image of an F32 matmul input is kept for the next matmul that reads the same tensor (two GDN input projections, three attention projections, two shared expert projections). Bit-identical: the arithmetic is that of the unfused kernels, expression by expression. Automatic when unset: on for NVIDIA GB10 and Jetson Thor. `LLAMA_LOCALAI_GLUE=0` (`localai_glue:false`) runs the upstream nodes, `LLAMA_LOCALAI_GLUE=1` (`localai_glue:true`) runs it on every NVIDIA GPU. Prompt of 16K tokens: GB10 +6.1% (2922 to 3100 tok/s), Thor +3.6% (1557 to 1613); decode within 0.2%. Rules below. |
 
 ## Runtime switches
 
@@ -108,7 +109,7 @@ switches table of `docs/content/models/engine-settings.md`.
 
 An option is a bool: `true` writes `1` and `false` writes `0`. Most switches
 are on when unset, so `false` is the only useful value. 0010, 0012, 0016,
-0024, 0025, 0026, 0096, 0097, 0116, 0117, 0120 and 0121 are automatic when unset. For these
+0024, 0025, 0026, 0096, 0097, 0116, 0117, 0120, 0121 and 0125 are automatic when unset. For these
 switches, `true` requests the kernel and `false` disables it.
 0106 automatically selects eligible shapes on SM80 and integrated SM110 or newer GPUs.
 0107 automatically includes SM80 and integrated SM87 and SM110 GPUs. Set
@@ -6365,3 +6366,86 @@ The tests of 0097 and 0116 are the ones that cover this patch. Build them with t
 HIP backend: apply `patches/tests/0097-cuda-hc-norm-fusion-tests.diff` and then
 `patches/tests/0116-cuda-hc-post-norm-fusion-tests.diff` to the patched source and run
 `test-backend-ops test -o 'HC_NORM_MIX|HC_POST_NORM'`.
+
+## Rules for 0125 (fused prompt glue kernels of qwen4exp)
+
+Scope: the CUDA backend. New files `ggml/src/ggml-cuda/localai-glue.cu` (the
+fused kernel and the two fusion entry points) and `localai-glue.cuh` (the
+switch and the declarations); hooks in `fusion.cu` (the two entry points),
+`mmq.cu` (the q8_1 image that a producer wrote, and the kept image) and
+`ggml-cuda.cu` (the buffer of the kept image); one entry in the patch report.
+The idea that the producer of a matmul input writes the quantised rows of the
+next matmul comes from Basalt (github.com/jesdga95/basalt, MIT, commit
+275110cdb, v0.8.0) and NInfer (Apache-2.0). No code was copied.
+
+A 40 layer qwen4exp model spends about 1.5 s of a 16K prompt in small kernels
+that read and write the full activation. With the switch on:
+
+- The closing norm of a GDN layer (`RMS_NORM`, `MUL` by the weight, `SIGMOID`,
+  `MUL` by the gate) and the q8_1 quantiser of the `MUL_MAT` after it run in one
+  kernel, one warp per 128 values. The `MUL_MAT` takes the blocks as they are.
+- The output gate of a full-attention layer (`CONT` of the gate half, `SIGMOID`,
+  `MUL`, `MUL_MAT`) does the same.
+- The q8_1 image of an F32 input of an MMQ matmul stays in a buffer of the
+  backend context for the next matmul that reads the same tensor.
+
+The arithmetic is that of the unfused kernels, expression by expression, so the
+result is bit-identical: the logits of the perplexity tool and the greedy text of
+prompts of 4096 to 16384 tokens are the same with the switch off and on. The
+fusions run only for batches of 32 tokens or more, for a quantised weight with
+the D4 or DS4 q8_1 layout that takes the MMQ path, and when nothing else reads
+the intermediate results. The kept image is not used while a CUDA graph is
+captured, and it is dropped at the start of each graph evaluation.
+
+`LLAMA_LOCALAI_GLUE`, read once: `0` the upstream nodes, `1` on for every NVIDIA
+GPU, unset on for NVIDIA GB10 (cc 12.1) and Jetson Thor (cc 11.0 with a GPU that
+shares the CPU memory). The model option `localai_glue` (a bool, `true` writes
+`1`, `false` writes `0`) sets it, and the editor says that the result does not
+change. The patch report of 0090 says on, off or not used per device: on or off
+for an NVIDIA GPU as the rule above decides, not used for any other GPU.
+
+| Hook | Anchor (grep) | What it does |
+|---|---|---|
+| G1 | `ggml_cuda_try_fuse_gdn_close` in `ggml_cuda_try_fuse` (`fusion.cu`) | At an `RMS_NORM`: checks the five nodes and the readers, runs the fused kernel and the matmul. |
+| G2 | `ggml_cuda_try_fuse_attn_gate` in `ggml_cuda_try_fuse` (`fusion.cu`) | At a `CONT`: the same for the output gate of a full-attention layer. |
+| G3 | `glue_q8`, `keep_q8` in `ggml_cuda_mul_mat_q` (`mmq.cu`) | Takes the blocks of a producer kernel, or keeps and reuses the image of the last matmul input. |
+| G4 | `q8_keep` in `ggml_backend_cuda_context` (`common.cuh`, `ggml-cuda.cu`) | The kept buffer, freed with the context, marked invalid at each graph evaluation. |
+| G5 | `localai_glue` in `localai-patch-report.cu` | 0090 reports on, off or not used per device. |
+
+Upstream invariants it relies on. Check them after a bump:
+
+1. `ggml_cuda_try_fuse()` sees the nodes of a graph in order and a fusion may
+   return the number of nodes it ran.
+2. `ggml_cuda_mul_mat_q` quantises `src1` itself, with the same layout
+   (`mmq_get_q8_1_ds_layout`) for the weight types that take the fused paths, and
+   the q8_1 blocks of a row are laid out as `quantize_mmq_q8_1` writes them.
+3. The unfused kernels (`rms_norm_f32`, the sigmoid of `unary.cu`, the product of
+   `binbcast.cu`, `quantize_mmq_q8_1`) keep their expressions. If one changes,
+   the fused kernel must change with it, or the output is no longer identical.
+
+Tests: apply `patches/tests/0125-glue-fusions-tests.diff` to the patched source
+and build `test-backend-ops`. It adds the cases `GLUE_GDN_CLOSE`,
+`GLUE_ATTN_GATE` and `GLUE_Q8_REUSE`, each with an `_EXACT` form that runs two
+copies of the graph, the second with an extra reader of the intermediate result
+so that it cannot be fused, and compares the two bit for bit. Run it with
+`LLAMA_LOCALAI_GLUE` at `0` and `1`. `LLAMA_LOCALAI_GLUE_TRACE` prints a count of
+the fusions that ran.
+
+### Prompt processing, switch 0 against 1
+
+| Test | GB10 | Thor |
+|---|---|---|
+| prompt of 16K tokens | +6.1% (2922 to 3100 tok/s) | +3.6% (1557 to 1613 tok/s) |
+| prompt of 4096 tokens | not measured | +3.6% |
+| 8 concurrent prompts of 16K tokens | +4.5% | +3.6% |
+| decode | within 0.2% | within 0.2% |
+
+### Measured and not carried
+
+- SwiGLU to down-projection quantise epilogue for the experts (the activation
+  writes the q8_1 rows of the down matmul): estimated 1.2% to 1.6%, not built.
+- Shared-expert sigmoid, multiply and add fusion (lane J): measured 0.7% to 1.2%,
+  not carried.
+- Indexer pool operations: under 0.15% of the prompt, not worth a kernel.
+- The weighted reduction of the MoE output is bound by memory bandwidth and
+  cannot be fused exactly into the down matmul, so it was not built.

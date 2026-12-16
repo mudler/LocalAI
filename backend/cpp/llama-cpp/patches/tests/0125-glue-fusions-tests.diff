@@ -1,0 +1,279 @@
+--- a/tests/test-backend-ops.cpp
++++ b/tests/test-backend-ops.cpp
+@@ -13075,6 +13075,235 @@
+     GGML_TYPE_BF16,
+ };
+ 
++// LocalAI 0125: the closing norm of a GDN layer and the quantiser of the next matmul, RMS_NORM -> MUL -> (SIGMOID of a strided
++// view of z) -> MUL -> MUL_MAT. The CUDA backend runs the five nodes in one kernel plus the matmul for a batch of 32 tokens or more;
++// the output must not change in a bit. exact: two copies, the second with an extra reader of the norm so that it cannot be fused.
++struct test_glue_gdn_close : public test_case {
++    const int64_t   n_head;
++    const int64_t   n_tokens;
++    const int64_t   n_seqs;
++    const int64_t   n_out;
++    const ggml_type type_w;
++    const bool      exact;
++
++    std::string op_desc(ggml_tensor * t) override {
++        GGML_UNUSED(t);
++        return exact ? "GLUE_GDN_CLOSE_EXACT" : "GLUE_GDN_CLOSE";
++    }
++
++    std::string vars() override {
++        return VARS_TO_STR6(type_w, n_head, n_tokens, n_seqs, n_out, exact);
++    }
++
++    // the matmul quantises its F32 input: the CPU and the GPU round that input differently
++    double max_nmse_err(ggml_backend_t backend) override {
++        GGML_UNUSED(backend);
++        return 1e-3;
++    }
++
++    bool run_whole_graph() override { return true; } // the fusion only runs on a whole graph
++
++    // exact: the output holds both copies, the fused one first. The test fails when one value differs in its bits.
++    double err(const float * a, const float * b, size_t n) override {
++        if (!exact) {
++            return test_case::err(a, b, n);
++        }
++        const size_t half = n / 2;
++        size_t bad = 0;
++        for (size_t i = 0; i < half; i++) {
++            bad += memcmp(&a[i], &a[half + i], sizeof(float)) != 0 && a[i] != a[half + i];
++        }
++        return (double) bad / (double) half;
++    }
++
++    test_glue_gdn_close(int64_t n_head = 32, int64_t n_tokens = 64, int64_t n_seqs = 1, int64_t n_out = 2048,
++            ggml_type type_w = GGML_TYPE_Q6_K, bool exact = false)
++        : n_head(n_head), n_tokens(n_tokens), n_seqs(n_seqs), n_out(n_out), type_w(type_w), exact(exact) {}
++
++    ggml_tensor * close(ggml_context * ctx, ggml_tensor * out, ggml_tensor * qkvz, ggml_tensor * w_norm, ggml_tensor * w_out, bool spy) {
++        // z is a view of the matmul output as in qwen4exp: the head rows are contiguous, the token rows are not
++        const int64_t S_v = 128;
++        ggml_tensor * z = ggml_view_4d(ctx, qkvz, S_v, n_head, n_tokens, n_seqs, ggml_row_size(qkvz->type, S_v), qkvz->nb[1],
++                qkvz->nb[1]*n_tokens, ggml_row_size(qkvz->type, 64));
++        ggml_tensor * n  = ggml_mul(ctx, ggml_rms_norm(ctx, out, 1e-6f), w_norm);
++        ggml_tensor * o  = ggml_mul(ctx, n, ggml_sigmoid(ctx, z));
++        ggml_tensor * y  = ggml_mul_mat(ctx, w_out, ggml_reshape_2d(ctx, o, S_v*n_head, n_tokens*n_seqs));
++        if (spy) {
++            ggml_tensor * zero = ggml_scale(ctx, ggml_sum(ctx, n), 0.0f);
++            y = ggml_add(ctx, y, zero);
++        }
++        return y;
++    }
++
++    ggml_tensor * build_graph(ggml_context * ctx) override {
++        const int64_t S_v = 128;
++        ggml_tensor * out = ggml_new_tensor_4d(ctx, GGML_TYPE_F32, S_v, n_head, n_tokens, n_seqs);
++        ggml_set_name(out, "out");
++        ggml_tensor * qkvz = ggml_new_tensor_2d(ctx, GGML_TYPE_F32, S_v*n_head + 64 + 32, n_tokens*n_seqs);
++        ggml_set_name(qkvz, "qkvz");
++        ggml_tensor * w_norm = ggml_new_tensor_1d(ctx, GGML_TYPE_F32, S_v);
++        ggml_set_name(w_norm, "w_norm");
++        ggml_tensor * w_out = ggml_new_tensor_2d(ctx, type_w, S_v*n_head, n_out);
++        ggml_set_name(w_out, "w_out");
++
++        ggml_tensor * y = close(ctx, out, qkvz, w_norm, w_out, false);
++        ggml_tensor * res;
++        if (!exact) {
++            res = y;
++        } else {
++            ggml_tensor * y2 = close(ctx, out, qkvz, w_norm, w_out, true);
++            res = ggml_concat(ctx, ggml_reshape_1d(ctx, ggml_cont(ctx, y), ggml_nelements(y)),
++                                   ggml_reshape_1d(ctx, ggml_cont(ctx, y2), ggml_nelements(y2)), 0);
++        }
++        ggml_set_name(res, "res");
++        return res;
++    }
++};
++
++// LocalAI 0126: the output gate of a qwen4exp full-attention layer, CONT (the gate half of the q projection) -> SIGMOID -> MUL (attention
++// output) -> MUL_MAT (wo). The CUDA backend runs the three nodes in one kernel plus the matmul for a batch of 32 tokens or more.
++struct test_glue_attn_gate : public test_case {
++    const int64_t   n_head;
++    const int64_t   n_tokens;
++    const int64_t   n_out;
++    const ggml_type type_w;
++    const bool      exact;
++
++    std::string op_desc(ggml_tensor * t) override {
++        GGML_UNUSED(t);
++        return exact ? "GLUE_ATTN_GATE_EXACT" : "GLUE_ATTN_GATE";
++    }
++
++    std::string vars() override {
++        return VARS_TO_STR5(type_w, n_head, n_tokens, n_out, exact);
++    }
++
++    double max_nmse_err(ggml_backend_t backend) override {
++        GGML_UNUSED(backend);
++        return 1e-3;
++    }
++
++    bool run_whole_graph() override { return true; }
++
++    // exact: the output holds both copies, the fused one first. The test fails when one value differs in its bits.
++    double err(const float * a, const float * b, size_t n) override {
++        if (!exact) {
++            return test_case::err(a, b, n);
++        }
++        const size_t half = n / 2;
++        size_t bad = 0;
++        for (size_t i = 0; i < half; i++) {
++            bad += memcmp(&a[i], &a[half + i], sizeof(float)) != 0 && a[i] != a[half + i];
++        }
++        return (double) bad / (double) half;
++    }
++
++    test_glue_attn_gate(int64_t n_head = 16, int64_t n_tokens = 64, int64_t n_out = 2048, ggml_type type_w = GGML_TYPE_Q6_K, bool exact = false)
++        : n_head(n_head), n_tokens(n_tokens), n_out(n_out), type_w(type_w), exact(exact) {}
++
++    ggml_tensor * gated(ggml_context * ctx, ggml_tensor * qfull, ggml_tensor * attn, ggml_tensor * w_o, bool spy) {
++        const int64_t D = 256;
++        ggml_tensor * g = ggml_view_3d(ctx, qfull, D, n_head, n_tokens, ggml_element_size(qfull)*D*2, qfull->nb[1], ggml_element_size(qfull)*D);
++        ggml_tensor * gate = ggml_cont_2d(ctx, g, D*n_head, n_tokens);
++        ggml_tensor * o = ggml_mul(ctx, attn, ggml_sigmoid(ctx, gate));
++        ggml_tensor * y = ggml_mul_mat(ctx, w_o, o);
++        if (spy) {
++            y = ggml_add(ctx, y, ggml_scale(ctx, ggml_sum(ctx, gate), 0.0f));
++        }
++        return y;
++    }
++
++    ggml_tensor * build_graph(ggml_context * ctx) override {
++        const int64_t D = 256;
++        ggml_tensor * qfull = ggml_new_tensor_2d(ctx, GGML_TYPE_F32, 2*D*n_head, n_tokens);
++        ggml_set_name(qfull, "qfull");
++        ggml_tensor * attn = ggml_new_tensor_2d(ctx, GGML_TYPE_F32, D*n_head, n_tokens);
++        ggml_set_name(attn, "attn");
++        ggml_tensor * w_o = ggml_new_tensor_2d(ctx, type_w, D*n_head, n_out);
++        ggml_set_name(w_o, "w_o");
++
++        ggml_tensor * y = gated(ctx, qfull, attn, w_o, false);
++        ggml_tensor * res;
++        if (!exact) {
++            res = y;
++        } else {
++            ggml_tensor * y2 = gated(ctx, qfull, attn, w_o, true);
++            res = ggml_concat(ctx, ggml_reshape_1d(ctx, ggml_cont(ctx, y), ggml_nelements(y)),
++                                   ggml_reshape_1d(ctx, ggml_cont(ctx, y2), ggml_nelements(y2)), 0);
++        }
++        ggml_set_name(res, "res");
++        return res;
++    }
++};
++
++// LocalAI 0127: one input read by several MMQ matmuls. The second and third matmul take the q8_1 image of the first when the weight
++// types share the layout. exact: the matmul on the shared image against the same matmul on a copy of the input (x * 1, a new tensor).
++struct test_glue_q8_reuse : public test_case {
++    const int64_t   n_in;
++    const int64_t   n_tokens;
++    const ggml_type type_a;
++    const ggml_type type_b;
++    const bool      exact;
++
++    std::string op_desc(ggml_tensor * t) override {
++        GGML_UNUSED(t);
++        return exact ? "GLUE_Q8_REUSE_EXACT" : "GLUE_Q8_REUSE";
++    }
++
++    std::string vars() override {
++        return VARS_TO_STR5(type_a, type_b, n_in, n_tokens, exact);
++    }
++
++    double max_nmse_err(ggml_backend_t backend) override {
++        GGML_UNUSED(backend);
++        return 1e-3;
++    }
++
++    bool run_whole_graph() override { return true; }
++
++    // exact: the output is [b on the shared image, b on the copy]
++    // exact: the output holds both copies, the fused one first. The test fails when one value differs in its bits.
++    double err(const float * a, const float * b, size_t n) override {
++        if (!exact) {
++            return test_case::err(a, b, n);
++        }
++        const size_t half = n / 2;
++        size_t bad = 0;
++        for (size_t i = 0; i < half; i++) {
++            bad += memcmp(&a[i], &a[half + i], sizeof(float)) != 0 && a[i] != a[half + i];
++        }
++        return (double) bad / (double) half;
++    }
++
++    test_glue_q8_reuse(int64_t n_in = 2048, int64_t n_tokens = 64, ggml_type type_a = GGML_TYPE_Q6_K, ggml_type type_b = GGML_TYPE_Q8_0, bool exact = false)
++        : n_in(n_in), n_tokens(n_tokens), type_a(type_a), type_b(type_b), exact(exact) {}
++
++    ggml_tensor * build_graph(ggml_context * ctx) override {
++        ggml_tensor * x = ggml_new_tensor_2d(ctx, GGML_TYPE_F32, n_in, n_tokens);
++        ggml_set_name(x, "x");
++        ggml_tensor * wa = ggml_new_tensor_2d(ctx, type_a, n_in, 512);
++        ggml_set_name(wa, "wa");
++        ggml_tensor * wb = ggml_new_tensor_2d(ctx, type_b, n_in, 256);
++        ggml_set_name(wb, "wb");
++
++        ggml_tensor * a = ggml_mul_mat(ctx, wa, x);
++        ggml_tensor * b = ggml_mul_mat(ctx, wb, x);
++        auto flat = [&](ggml_tensor * t) {
++            return ggml_reshape_1d(ctx, ggml_cont(ctx, t), ggml_nelements(t));
++        };
++        ggml_tensor * res;
++        if (!exact) {
++            res = ggml_concat(ctx, flat(a), flat(b), 0);
++        } else {
++            ggml_tensor * c = ggml_mul_mat(ctx, wb, ggml_scale(ctx, x, 1.0f));
++            // the exact check compares the first half with the second: b with c, then a with a
++            res = ggml_concat(ctx, ggml_concat(ctx, flat(b), flat(a), 0), ggml_concat(ctx, flat(c), flat(a), 0), 0);
++        }
++        ggml_set_name(res, "res");
++        return res;
++    }
++};
++
+ #ifdef _MSC_VER
+ // Workaround long compile time with msvc
+ #pragma optimize("", off)
+@@ -17223,6 +17452,40 @@
+     }
+     test_cases.emplace_back(new test_lightning_indexer(128, 4, 65, 33, 2, 1, GGML_TYPE_F32, 1));
+ 
++    // LocalAI 0125: the closing norm of a GDN layer folded into the quantiser of the next matmul
++    for (int64_t n_tokens : { 31, 32, 64, 257, 512 }) {
++        test_cases.emplace_back(new test_glue_gdn_close(32, n_tokens));
++    }
++    for (int64_t n_tokens : { 32, 257, 2048 }) {
++        test_cases.emplace_back(new test_glue_gdn_close(32, n_tokens, 1, 2048, GGML_TYPE_Q6_K, true));
++    }
++    test_cases.emplace_back(new test_glue_gdn_close(16, 64, 1, 512, GGML_TYPE_Q8_0, true));
++    test_cases.emplace_back(new test_glue_gdn_close(32, 64, 1, 512, GGML_TYPE_Q5_K, true));
++    test_cases.emplace_back(new test_glue_gdn_close(32, 40, 3, 512, GGML_TYPE_Q6_K, true));
++    test_cases.emplace_back(new test_glue_gdn_close(8, 64, 1, 512, GGML_TYPE_F16, true));
++
++    // LocalAI 0126: the output gate of a full-attention layer folded into the quantiser of the next matmul
++    for (int64_t n_tokens : { 31, 32, 64, 257, 512 }) {
++        test_cases.emplace_back(new test_glue_attn_gate(16, n_tokens));
++    }
++    for (int64_t n_tokens : { 32, 257, 2048 }) {
++        test_cases.emplace_back(new test_glue_attn_gate(16, n_tokens, 2048, GGML_TYPE_Q6_K, true));
++    }
++    test_cases.emplace_back(new test_glue_attn_gate(8, 64, 512, GGML_TYPE_Q8_0, true));
++    test_cases.emplace_back(new test_glue_attn_gate(16, 64, 512, GGML_TYPE_Q5_K, true));
++    test_cases.emplace_back(new test_glue_attn_gate(16, 64, 512, GGML_TYPE_F16, true));
++
++    // LocalAI 0127: one input read by several MMQ matmuls
++    for (int64_t n_tokens : { 32, 257, 2048 }) {
++        test_cases.emplace_back(new test_glue_q8_reuse(2048, n_tokens));
++    }
++    for (int64_t n_tokens : { 32, 257, 2048 }) {
++        test_cases.emplace_back(new test_glue_q8_reuse(2048, n_tokens, GGML_TYPE_Q6_K, GGML_TYPE_Q8_0, true));
++    }
++    test_cases.emplace_back(new test_glue_q8_reuse(4096, 64, GGML_TYPE_Q6_K, GGML_TYPE_Q5_K, true));
++    test_cases.emplace_back(new test_glue_q8_reuse(2048, 64, GGML_TYPE_Q5_K, GGML_TYPE_Q4_K, true));
++    test_cases.emplace_back(new test_glue_q8_reuse(2048, 64, GGML_TYPE_Q8_0, GGML_TYPE_Q8_0, true));
++
+     return test_cases;
+ }
+ #ifdef _MSC_VER

@@ -219,6 +219,11 @@ var PatchSwitches = []PatchSwitch{
 		Patch: "0121-cuda-moe-group-range.patch", Default: PatchAuto, Hardware: "NVIDIA CUDA",
 		Doc: "Mixture-of-experts models with 25 to 128 tokens in one batch (many streams decoding or drafting at once, verify rounds of a draft model, short prompt chunks): the few-row quantized matmul takes up to 64 tokens instead of 24, and the full one uses a 16 column tile instead of 8. This changes the numerical output slightly, in the last bits, for batches of 25 to 64 tokens. Auto runs it only on Jetson Thor, where decode and drafting with 8 and 16 streams were 2% to 22% faster and prompts and one-stream decode were unchanged; on DGX Spark (GB10) it was within noise. On runs it on every NVIDIA GPU. Off runs the upstream choice and keeps the old output.",
 	},
+	{
+		Option: "localai_glue", Env: "LLAMA_LOCALAI_GLUE",
+		Patch: "0125-cuda-glue-fusions.patch", Default: PatchAuto, Hardware: "NVIDIA CUDA",
+		Doc: "Prompt processing of Qwen4 (qwen4exp) models: the closing norm of a gated delta net layer, the output gate of a full attention layer and the q8_1 quantiser of the matmul after each of them run in one kernel, and the q8_1 image of a matmul input is kept for the next matmul that reads the same tensor. The result does not change: the output is bit-identical. Auto runs it only on DGX Spark (GB10) and Jetson Thor, where prompt processing was about 3% to 6% faster (a 16K prompt: GB10 +6.1%, Thor +3.6%) and decode was unchanged. On runs it on every NVIDIA GPU. Off runs the upstream nodes.",
+	},
 }
 
 // GroupPatches is the editor section of the patch switches.

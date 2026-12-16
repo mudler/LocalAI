@@ -202,6 +202,7 @@
             "options_localai_direct_pack": "直接打包专家激活值",
             "options_localai_expert_pf": "在 DGX Spark 上更快地解码混合专家模型",
             "options_localai_moe_groups": "在 Jetson Thor 上加快混合专家模型的多流解码",
+            "options_localai_glue": "在 DGX Spark 和 Jetson Thor 上加快 Qwen4 模型的提示处理",
       "options_localai_ngram_auto": "没有草稿模型时从文本本身起草",
       "options_spec_adaptive": "自适应草稿长度（旧选项）",
       "options_spec_mode": "草稿长度"
@@ -696,6 +697,7 @@
             "options_localai_direct_pack": "将 SwiGLU 输出直接打包为 Q8_1，供 Q5_K 下投影使用。只允许一块可见的 GB10 或配备 170 或 188 个 SM 的独立 SM120 GPU（如 RTX 5090 或 RTX PRO 6000 Blackwell Server Edition）。使用 SM120 时请勿设置 GGML_CUDA_ENABLE_UNIFIED_MEMORY。门控和上投影使用原生 NVFP4，从 256 个专家中选择 8 个，每个微批次包含 2044 或 2048 个词元。关闭后会单独打包。",
             "options_localai_expert_pf": "混合专家模型的解码：矩阵向量内核的一个块得知所属专家后，会在读取之前先把该专家的全部权重行请求进 L2 缓存，使循环不必在每一步等待。输出逐位相同。自动模式仅在 DGX Spark（GB10）上启用：35B-A3B 模型（30 亿激活参数）单路解码快 2.3%，四路和八路无变化；在 Jetson Thor 上则慢 0.8% 至 2.5%。开启则在所有 NVIDIA GPU 上启用。关闭则运行原始代码。",
             "options_localai_moe_groups": "一个批次含 25 到 128 个词元的混合专家模型（多个流同时解码或起草、草稿模型的验证轮次、较短的提示片段）：少行量化矩阵乘法最多处理 64 个词元，而不是 24 个；完整矩阵乘法使用 16 列的分块，而不是 8 列。对于 25 到 64 个词元的批次，这会让数值输出在最后几位上略有不同。自动模式只在 Jetson Thor 上启用；在那里，8 流和 16 流的解码与起草快了 2% 到 22%，提示处理和单流解码不变；在 DGX Spark（GB10）上差异在噪声范围内。开启会在所有 NVIDIA GPU 上使用。关闭则使用 llama.cpp 原有的选择，并保持旧的输出。",
+            "options_localai_glue": "Qwen4（qwen4exp）模型的提示处理：门控 Delta 网络层的收尾归一化、完整注意力层的输出门，以及各自之后的矩阵乘法的 q8_1 量化器在同一个内核中运行，矩阵乘法输入的 q8_1 图像会保留给下一个读取同一张量的矩阵乘法。结果不变：输出逐位相同。自动模式只在 DGX Spark（GB10）和 Jetson Thor 上使用，在那里提示处理约快 3% 到 6%（16K 提示：GB10 +6.1%，Thor +3.6%），解码不变。开启会在所有 NVIDIA GPU 上使用。关闭则运行 llama.cpp 原有节点。",
       "options_localai_ngram_auto": "没有草稿模型也没有 MTP 时，服务器直接从文本本身提出候选词元：它复制当前词语上一次出现之后的内容，模型会校验每个候选词元，因此输出不变。它会测量起草的代价，并在不划算的地方停止，所以部分从磁盘运行的模型不会受损。在 GB10 上用 Qwen3-8B、1 路并发时，重复输入内容的回答（代码修改、引用）快了 2.7 到 5.4 倍；其他文本与不开启时的速度相差在 1% 以内。设置了 spec_type: none 的模型永远不会得到这种起草，即使此开关打开。关闭则保持 llama.cpp 的行为：没有草稿模型就不起草。"
     },
     "fieldHints": {
@@ -728,6 +730,7 @@
             "options_localai_direct_pack": "处理符合条件的提示词时可省去单独的打包步骤。",
             "options_localai_expert_pf": "混合专家模型在 DGX Spark 上解码略快，输出相同。自动模式只在那里使用。",
             "options_localai_moe_groups": "混合专家模型在 Jetson Thor 上多流解码和起草更快。输出在最后几位上略有变化。自动模式只在那里使用。",
+            "options_localai_glue": "Qwen4 模型的提示处理在 DGX Spark 和 Jetson Thor 上略快。结果不变。自动模式只在那里使用。",
       "options_localai_ngram_auto": "重复提示词内容的回答（如代码修改和引用）出得更快；其他回答不会变慢。",
       "options_fit_stream": "模型无法放入系统内存时的处理方式。自动仅在模型无法放入内存时，才从 SSD 读取专家。开始终从 SSD 读取专家。关拒绝加载这样的模型并给出明确的错误，而不是从 SSD 读取。整个实例的默认值是环境变量 LOCALAI_FIT_STREAM，本设置优先于它。流式加载只从 SSD 读取，从不写入。"
     },

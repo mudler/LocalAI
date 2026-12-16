@@ -535,6 +535,7 @@ settings the profile changed, with **Undo**.
 | Pack expert activations directly | `localai_direct_pack` | `LLAMA_LOCALAI_DIRECT_PACK` | on | One visible CUDA device, GB10 or discrete SM120 with 170 or 188 SMs | Pack SwiGLU output directly into Q8_1 for the Q5_K down projection. Use one visible GB10 or a discrete SM120 GPU with 170 or 188 streaming multiprocessors, such as the RTX 5090 or RTX PRO 6000 Blackwell Server Edition. On SM120, leave GGML_CUDA_ENABLE_UNIFIED_MEMORY unset. This requires native NVFP4 gate and up projections, 8 of 256 experts and a microbatch of 2,044 or 2,048 tokens. Off runs the packing step separately. |
 | Faster decoding of mixture-of-experts models on DGX Spark | `localai_expert_pf` | `LLAMA_LOCALAI_EXPERT_PF` | auto | NVIDIA CUDA | Decode of mixture-of-experts models: once a mat-vec block knows its expert, it asks for all the weight rows of that expert into the L2 cache before it reads them, so the loop does not wait for each step. The output is bit-identical. Auto runs it only on DGX Spark (GB10), where a 35B-A3B model with 3B active parameters decoded one stream 2.3% faster and four and eight streams were unchanged; on Jetson Thor it was 0.8% to 2.5% slower. On runs it on every NVIDIA GPU. Off runs the upstream code. |
 | Faster many-stream decoding of mixture-of-experts models on Jetson Thor | `localai_moe_groups` | `LLAMA_LOCALAI_MOE_GROUPS` | auto | NVIDIA CUDA | Mixture-of-experts models with 25 to 128 tokens in one batch (many streams decoding or drafting at once, verify rounds of a draft model, short prompt chunks): the few-row quantized matmul takes up to 64 tokens instead of 24, and the full one uses a 16 column tile instead of 8. This changes the numerical output slightly, in the last bits, for batches of 25 to 64 tokens. Auto runs it only on Jetson Thor, where decode and drafting with 8 and 16 streams were 2% to 22% faster and prompts and one-stream decode were unchanged; on DGX Spark (GB10) it was within noise. On runs it on every NVIDIA GPU. Off runs the upstream choice and keeps the old output. |
+| Faster prompt processing of Qwen4 models on DGX Spark and Jetson Thor | `localai_glue` | `LLAMA_LOCALAI_GLUE` | auto | NVIDIA CUDA | Prompt processing of Qwen4 (qwen4exp) models: the closing norm of a gated delta net layer, the output gate of a full attention layer and the q8_1 quantiser of the matmul after each of them run in one kernel, and the q8_1 image of a matmul input is kept for the next matmul that reads the same tensor. The result does not change: the output is bit-identical. Auto runs it only on DGX Spark (GB10) and Jetson Thor, where prompt processing was about 3% to 6% faster (a 16K prompt: GB10 +6.1%, Thor +3.6%) and decode was unchanged. On runs it on every NVIDIA GPU. Off runs the upstream nodes. |
 
 The backend reads each patch's variable once per process, so it sets the
 variable from the option before it loads the model. A change applies the next
@@ -625,6 +626,7 @@ options:
   - localai_direct_pack:false
   - localai_expert_pf:false
   - localai_moe_groups:false
+  - localai_glue:false
 ```
 
 A model with none of these options is on the **Recommended** profile.
