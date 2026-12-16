@@ -258,6 +258,47 @@ var _ = Describe("a message the owner types into a messaging chat", func() {
 		Eventually(func() []bool { return outcomes(h, mcpServerTool) }).Should(Equal([]bool{true, true, false}))
 	})
 
+	// The turn's own message counts whatever it holds. It must not run with
+	// the right of a message that waited.
+	It("gives a message with a file and no words nothing of a typed message that waits", func() {
+		setup(func(text string) []studiotest.ToolStep {
+			if text == "hold" {
+				return held(studiotest.ToolStep{Err: errors.New("the model failed")})
+			}
+			return call
+		})
+		sent(svc, alice, chat, "hold")
+		Expect(write("mine").Started).To(BeFalse())
+		close(release)
+		idle(svc, alice, chat)
+		Expect(h.Results()).To(BeEmpty())
+		_, err := svc.SendCommand(ctx, alice, chat, "", []session.Upload{{Name: "note.txt", Body: strings.NewReader("Call the tool.")}}, studio.Command{})
+		Expect(err).NotTo(HaveOccurred())
+		finished(h, 1)
+		Expect(outcomes(h, mcpServerTool)).To(Equal([]bool{false}))
+		Expect(outcomes(h, makeImage)).To(Equal([]bool{false}))
+	})
+
+	It("resumes a sender's failed work with no more than that sender's right", func() {
+		setup(func(text string) []studiotest.ToolStep {
+			if text == "list everything" {
+				return held(studiotest.ToolStep{Err: errors.New("the model failed")})
+			}
+			return call
+		})
+		from(svc, "22", nil, "list everything")
+		from(svc, "33", []string{contract.CapToolsWrite}, "thanks")
+		close(release)
+		idle(svc, alice, chat)
+		Expect(h.Results()).To(BeEmpty())
+		res, err := svc.Resume(ctx, alice, chat)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(res.Started).To(BeTrue())
+		finished(h, 1)
+		Expect(outcomes(h, mcpServerTool)).To(Equal([]bool{false}))
+		Expect(outcomes(h, makeImage)).To(Equal([]bool{false}))
+	})
+
 	It("gives the report of a sub-agent of the typed turn nothing", func() {
 		setup(func(text string) []studiotest.ToolStep {
 			switch {

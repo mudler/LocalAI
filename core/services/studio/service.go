@@ -1592,12 +1592,10 @@ func (s *Service) startClaimed(ctx context.Context, p, conv, runID string, msg s
 	if msg.Typed {
 		own = &turnGrant{Typed: true}
 	}
-	grant, carried := s.access.carried(conv, strings.TrimSpace(msg.Text) != "" || msg.Sender != nil || own != nil, own, msg.Sender, taken)
-	if msg.Resume && grant.Typed {
-		// A resumed turn goes on with work that the typed words did not ask
-		// for.
-		grant = turnGrant{}
-	}
+	// The turn's own message counts whatever it holds, words, files or a
+	// resume: with none counted it would run with the rights of a message that
+	// waited.
+	grant, carried := s.access.carried(conv, true, own, msg.Sender, taken)
 	if carried {
 		s.access.set(conv, grant)
 	}
