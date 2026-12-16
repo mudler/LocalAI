@@ -233,6 +233,78 @@ test.describe('The default connections of an add-on', () => {
   })
 })
 
+test.describe('What an add-on uses by default', () => {
+  const roles = [{ id: 'worker', title: 'Looks after the beds', required: true }]
+  const two = [
+    { id: 'b1', kind: 'telegram', name: 'My bot', enabled: true, notifyChat: true, notifyLabel: 'Garden chat' },
+    { id: 'b2', kind: 'telegram', name: 'Team bot', enabled: true, notifyChat: true, notifyLabel: 'Staff room' },
+  ]
+  const bed = { noun: 'bed', nounPlural: 'beds' }
+  const setup = (page, stored = {}, options = {}) => open(page, '/app/addons/planner?tab=setup', { bindings: two, ...options, stored: { ...SAVED, binding: 'b1', ...stored } })
+  const warning = (page) => page.getByTestId('delegation-save-destination')
+  const chip = (scope) => scope.getByTestId('default-chip')
+  const connect = async (page, id) => {
+    await page.getByTestId('delegation-binding').click()
+    await page.getByTestId('connection-picker').locator(`input[value="${id}"]`).check()
+    await page.getByTestId('connection-picker-add').click()
+  }
+
+  test('is marked Default on the connection and on the agents of the roles', async ({ page }) => {
+    await setup(page, { roles, resource: bed, delegatedAgents: [{ agent: 'ag1', agentTools: [], roles: ['worker'] }, { agent: 'ag2', agentTools: [], roles: [] }] })
+    const connection = chip(page.getByTestId('delegation-connection'))
+    await expect(connection).toHaveText('Default')
+    await expect(connection).toHaveAccessibleDescription('Your default connections are used for every bed that does not choose its own.')
+    const agent = (id) => page.locator(`[data-testid="delegation-agent-block"][data-agent="${id}"]`)
+    await expect(chip(agent('ag1'))).toHaveText('Default')
+    await expect(chip(agent('ag1'))).toHaveAccessibleDescription('These agents are the defaults, used on every bed unless the bed chooses another.')
+    await expect(agent('ag2')).toBeVisible()
+    await expect(chip(agent('ag2'))).toHaveCount(0)
+  })
+
+  test('is not marked on a connection the add-on only uses when chosen', async ({ page }) => {
+    const purposes = [{ id: 'results', title: 'Results' }]
+    await setup(page, { notificationDestinations: true, purposes, connections: [{ binding: 'b1', purposes: ['results'], default: false }, { binding: 'b2', purposes: ['results'], default: true }] })
+    await expect(chip(page.locator('[data-testid="delegation-connection"][data-binding="b2"]'))).toBeVisible()
+    await expect(chip(page.locator('[data-testid="delegation-connection"][data-binding="b1"]'))).toHaveCount(0)
+  })
+
+  test('warns before a save that sends to another chat', async ({ page }) => {
+    await setup(page)
+    await expect(page.getByTestId('delegation-connection')).toBeVisible()
+    await connect(page, 'b2')
+    await expect(warning(page)).toHaveText('This add-on will send messages to Staff room on Team bot unless something inside it chooses another connection. Anyone in that chat can read them.')
+    // Back to what is stored: nothing to warn of.
+    await connect(page, 'b1')
+    await expect(warning(page)).toHaveCount(0)
+  })
+
+  test('names the resources in that warning, also for a first connection', async ({ page }) => {
+    await setup(page, { binding: '', resource: bed })
+    await connect(page, 'b1')
+    await expect(warning(page)).toHaveText('Every bed without its own choice will send messages to Garden chat on My bot. Anyone in that chat can read them.')
+  })
+
+  test('gives no warning for a change that leaves the destinations', async ({ page }) => {
+    await setup(page, {}, { delegable: [...DELEGABLE, 'model.chat'] })
+    await page.getByTestId('delegation-remove-connection').click()
+    await expect(page.getByTestId('delegation-savebar')).toBeVisible()
+    await expect(warning(page)).toHaveCount(0)
+  })
+
+  test('says what else a chat picked for notifications receives', async ({ page }) => {
+    await page.route('**/api/chats/connectors/b3/notify', route => route.fulfill({ json: { choices: [{ chat: '42', name: 'Ada Example', source: 'paired' }] } }))
+    await setup(page, { binding: 'b3' }, { bindings: [{ id: 'b3', kind: 'telegram', name: 'New bot', enabled: true, notifyChat: false }] })
+    // No chat yet: nothing goes to this connection, so it is not marked.
+    await expect(chip(page.getByTestId('delegation-connection'))).toHaveCount(0)
+    const pick = page.getByTestId('notify-choice')
+    await expect(pick.getByTestId('notify-destination')).toHaveText('This add-on will send messages to Ada Example (42) on New bot unless something inside it chooses another connection. Anyone in that chat can read them.')
+    await expect(pick.getByTestId('notify-also')).toHaveText('Your reminders and run results also go to this chat.')
+    // The words of the notice keep their room beside those of the choice.
+    const words = await page.getByTestId('setup-attention').locator('.ui-callout__text').boundingBox()
+    expect(words.width).toBeGreaterThan(200)
+  })
+})
+
 test.describe('Agents without a role', () => {
   const roles = [{ id: 'worker', title: 'Looks after the beds', required: true }]
   const three = [...AGENTS, { id: 'ag3', name: 'Planner two' }]

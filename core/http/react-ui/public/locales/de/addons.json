@@ -1756,7 +1756,8 @@
         "allowed": "Verwendet wird der Chat {{chat}}, die einzige erlaubte Person, die dem Bot geschrieben hat. Koppel ihn oder lege ihn in der Verbindung fest, um sicherzugehen."
       },
       "again": "Erneut prüfen",
-      "choose": "Chat wählen"
+      "choose": "Chat wählen",
+      "alsoGets": "Auch deine Erinnerungen und Ausführungsergebnisse gehen in diesen Chat."
     },
     "connection": {
       "title": "Verbindungen",
@@ -1886,7 +1887,10 @@
       "none": "<b>Gleichzeitige Läufe:</b> kein zusätzliches Limit. Der Server erlaubt {{count}}.",
       "change": "Am Agenten ändern",
       "add": "Limit am Agenten festlegen"
-    }
+    },
+    "defaultChip": "Standard",
+    "sendsTo": "Dieses Add-on sendet Nachrichten an {{chat}} über {{connection}}, sofern darin keine andere Verbindung gewählt wird. Alle in diesem Chat können sie lesen.",
+    "sendsToNoun": "Alle {{plural}} ohne eigene Auswahl senden Nachrichten an {{chat}} über {{connection}}. Alle in diesem Chat können sie lesen."
   },
   "rail": {
     "title": "Was es für dich tun darf",

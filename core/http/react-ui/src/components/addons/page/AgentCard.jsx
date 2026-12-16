@@ -60,7 +60,7 @@ export default function AgentCard({ app, setup, row, number, onTools, onNavigate
       <div className="ao-agent__head">
         <span className="ao-avatar" aria-hidden="true">{monogram(name)}</span>
         <div className="ao-agent__who">
-          <h4 className="ao-agent__name">{name}{main && <Tag tone="accent" testId="delegation-role">{title(main)}</Tag>}</h4>
+          <h4 className="ao-agent__name">{name}{main && <Tag tone="accent" testId="delegation-role">{title(main)}</Tag>}{main && <Tag testId="default-chip" aria-describedby="ao-setup-default-agents">{t('setup.defaultChip')}</Tag>}</h4>
           <span className="ao-note">{(main && keyWords(main, 'description', i18n.language)) || (declared.length ? (main ? '' : t('setup.noRole')) : label)}</span>
         </div>
         <div className="ao-agent__acts">

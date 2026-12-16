@@ -1756,7 +1756,8 @@
         "allowed": "Bildirimler için {{chat}} sohbeti kullanılıyor; bota yazan tek izinli kişi bu. Emin olmak için bağlantıda eşleştirin veya ayarlayın."
       },
       "again": "Tekrar kontrol et",
-      "choose": "Bir sohbet seç"
+      "choose": "Bir sohbet seç",
+      "alsoGets": "Hatırlatmalarınız ve çalıştırma sonuçlarınız da bu sohbete gider."
     },
     "connection": {
       "title": "Bağlantılar",
@@ -1886,7 +1887,10 @@
       "none": "<b>Aynı anda çalışma:</b> ek sınır yok. Sunucu {{count}} çalışmaya izin verir.",
       "change": "Aracıda değiştir",
       "add": "Aracıda sınır belirle"
-    }
+    },
+    "defaultChip": "Varsayılan",
+    "sendsTo": "İçinde başka bir bağlantı seçilmedikçe bu eklenti {{connection}} üzerinde {{chat}} sohbetine mesaj gönderir. O sohbetteki herkes bunları okuyabilir.",
+    "sendsToNoun": "Kendi seçimi olmayan her {{noun}}, {{connection}} üzerinde {{chat}} sohbetine mesaj gönderir. O sohbetteki herkes bunları okuyabilir."
   },
   "rail": {
     "title": "Sizin için neler yapabilir",

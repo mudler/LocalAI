@@ -1756,7 +1756,8 @@
         "allowed": "Se usa el chat {{chat}}, la única persona permitida que escribió al bot. Vincúlalo o fíjalo en la conexión para estar seguro."
       },
       "again": "Comprobar de nuevo",
-      "choose": "Elige un chat"
+      "choose": "Elige un chat",
+      "alsoGets": "Tus recordatorios y resultados de ejecuciones también llegan a este chat."
     },
     "connection": {
       "title": "Conexiones",
@@ -1886,7 +1887,10 @@
       "none": "<b>Ejecuciones a la vez:</b> sin límite adicional. El servidor permite {{count}}.",
       "change": "Cambiar en el agente",
       "add": "Definir un límite en el agente"
-    }
+    },
+    "defaultChip": "Predeterminado",
+    "sendsTo": "Este complemento enviará mensajes a {{chat}} en {{connection}}, salvo que dentro de él se elija otra conexión. Cualquiera en ese chat puede leerlos.",
+    "sendsToNoun": "Cada {{noun}} sin elección propia enviará mensajes a {{chat}} en {{connection}}. Cualquiera en ese chat puede leerlos."
   },
   "rail": {
     "title": "Lo que puede hacer por ti",

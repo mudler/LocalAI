@@ -1756,7 +1756,8 @@
         "allowed": "Notifications go to {{chat}}, the only person on the allowlist. To be sure, pair it or set it in the connection."
       },
       "again": "Check again",
-      "choose": "Choose a chat"
+      "choose": "Choose a chat",
+      "alsoGets": "Your reminders and run results also go to this chat."
     },
     "connection": {
       "title": "Connections",
@@ -1886,7 +1887,10 @@
       "none": "<b>Runs at once:</b> no extra limit. The server allows {{count}}.",
       "change": "Change on the agent",
       "add": "Set a limit on the agent"
-    }
+    },
+    "defaultChip": "Default",
+    "sendsTo": "This add-on will send messages to {{chat}} on {{connection}} unless something inside it chooses another connection. Anyone in that chat can read them.",
+    "sendsToNoun": "Every {{noun}} without its own choice will send messages to {{chat}} on {{connection}}. Anyone in that chat can read them."
   },
   "rail": {
     "title": "What it can do for you",

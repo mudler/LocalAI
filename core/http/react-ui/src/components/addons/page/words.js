@@ -1,4 +1,4 @@
-import { agentName, bindingName, destinationChoices, keyWords, storedConnections, toolFacts } from '../../../addons/delegationModel'
+import { agentName, bindingName, destinationChoices, keyWords, storedConnections, toolFacts, resourceNoun } from '../../../addons/delegationModel'
 
 // Words that several parts of "Your setup" say about the same facts.
 
@@ -35,6 +35,15 @@ export function destinationWords(binding, grant, t, language) {
   const channels = destinationChoices(binding, grant).filter(c => c.selected)
     .map(c => c.unavailable ? t('connections.stale', { channel: c.label }) : c.label)
   return [mode, list(channels, language)].filter(Boolean).join(' · ')
+}
+
+// What to know before an add-on sends to a chat by default: who gets the
+// messages, and that everyone there reads them. It names the resources of an
+// add-on that has a word for them.
+export function destinationWarning(view, chat, binding, t, language) {
+  const word = resourceNoun(view?.resource, language)
+  const values = { chat, connection: bindingName(binding), noun: word?.noun, plural: word?.plural }
+  return t(word ? 'setup.sendsToNoun' : 'setup.sendsTo', values)
 }
 
 // The name of an act grant of an agent.

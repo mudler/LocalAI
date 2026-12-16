@@ -50,6 +50,29 @@ export function missingDefaults(view, connections) {
   return view.purposes.filter(p => !active.some(c => c.every || c.purposes.includes(p.id)))
 }
 
+// A choice that makes its connection one the add-on sends to by default: the
+// add-on sends messages, the choice is not set aside for explicit ones and it
+// takes something.
+const defaultChoice = (view, c) => Boolean(view?.asks?.includes('connector.notify')
+  && c.default !== false && (!view.purposes?.length || c.every || c.purposes.length))
+
+// Whether a message with no destination of its own can go to it now.
+export function sendsByDefault(view, c) {
+  const b = view?.bindings?.find(x => x.id === c.binding)
+  return defaultChoice(view, c) && Boolean(b?.enabled && !b.unavailable && b.notifyChat)
+}
+
+// The connections that the draft makes a default, or a default for more than
+// before: chats that get messages on Save which they do not get now.
+export function newDefaults(view, connections) {
+  const stored = storedConnections(view)
+  return connections.filter(c => {
+    if (!sendsByDefault(view, c)) return false
+    const old = stored.find(o => o.binding === c.binding)
+    return !old || !defaultChoice(view, old) || (!old.every && Boolean(c.every || c.purposes.some(p => !old.purposes.includes(p))))
+  })
+}
+
 export function destinationFields(view, grant) {
   if (!hasDestinations(view)) return {}
   return { default: grant?.default === true, channels: [...(grant?.channels || [])] }

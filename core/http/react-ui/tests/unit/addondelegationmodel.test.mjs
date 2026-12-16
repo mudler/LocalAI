@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { delegationRequest, toolOptions } from '../../src/addons/delegationCalls.js'
 import {
-  addOtherAgent, assignRole, attentionItems, canAddOther, choiceSignature, copiedTicks, draftCall, draftChanges, draftOf, takeRole, filterTools, groupTools, needsConfirm, setupStatus, tick, tickCounts, toolFacts, undoCall,
+  addOtherAgent, assignRole, attentionItems, canAddOther, choiceSignature, copiedTicks, draftCall, draftChanges, draftOf, newDefaults, sendsByDefault, takeRole, filterTools, groupTools, needsConfirm, setupStatus, tick, tickCounts, toolFacts, undoCall,
 } from '../../src/addons/delegationModel.js'
 import { forgetSetupPrompt, noteSetupPrompt, setupPrompts } from '../../src/utils/setupPrompt.js'
 import { trackApprovals } from '../../src/utils/setupPage.js'
@@ -164,4 +164,26 @@ test('setup: an other agent is saved with an empty list of roles', () => {
   assert.deepEqual(draftChanges(view, draft, choices), [{ kind: 'agentAdded', agent: 'a2' }])
   const body = delegationRequest(draftCall('notes', view, draft, choices, asks)).body
   assert.deepEqual(body.delegatedAgents.map(a => [a.agent, a.roles]), [['a1', ['worker']], ['a2', []]])
+})
+
+test('setup: a connection is new by default when added, made a default or given a purpose', () => {
+  const bindings = [{ id: 'b1' }, { id: 'b2' }, { id: 'quiet', notifyChat: false }, { id: 'gone', unavailable: true }, { id: 'off', enabled: false }]
+    .map(b => ({ enabled: true, notifyChat: true, ...b }))
+  const view = stored({ asks: ['connector.notify'], bindings, connections: [{ binding: 'b1', purposes: ['results'], default: true }], purposes: [{ id: 'results' }, { id: 'alerts' }], notificationDestinations: true })
+  const to = connections => newDefaults(view, connections).map(c => c.binding)
+  const kept = { binding: 'b1', purposes: ['results'], default: true, channels: [] }
+  assert.deepEqual(to([kept]), [])
+  assert.deepEqual(to([]), [])
+  assert.deepEqual(to([kept, { binding: 'b2', purposes: ['alerts'], default: true }]), ['b2'])
+  assert.deepEqual(to([{ ...kept, purposes: ['results', 'alerts'] }]), ['b1'])
+  assert.deepEqual(to([{ ...kept, purposes: ['alerts'] }]), ['b1'])
+  // Set aside, without a chat, gone, switched off or taking nothing: no message goes there by default.
+  for (const c of [{ binding: 'b2', purposes: ['alerts'], default: false }, { binding: 'quiet', purposes: ['alerts'], default: true },
+    { binding: 'gone', purposes: ['alerts'], default: true }, { binding: 'off', purposes: ['alerts'], default: true }, { binding: 'b2', purposes: [], default: true }]) {
+    assert.deepEqual(to([kept, c]), [], JSON.stringify(c))
+  }
+  const off = stored({ ...view, connections: [{ binding: 'b1', purposes: ['results'], default: false }] })
+  assert.deepEqual(newDefaults(off, [kept]).map(c => c.binding), ['b1'])
+  // An add-on that sends no message has no default destination.
+  assert.equal(sendsByDefault({ ...view, asks: ['connector.actions'] }, kept), false)
 })

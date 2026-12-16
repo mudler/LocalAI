@@ -1756,7 +1756,8 @@
         "allowed": "Uso la chat {{chat}}, l’unica persona consentita che ha scritto al bot. Abbinala o impostala nella connessione per esserne sicuro."
       },
       "again": "Controlla di nuovo",
-      "choose": "Scegli una chat"
+      "choose": "Scegli una chat",
+      "alsoGets": "In questa chat arrivano anche i tuoi promemoria e i risultati delle esecuzioni."
     },
     "connection": {
       "title": "Connessioni",
@@ -1886,7 +1887,10 @@
       "none": "<b>Esecuzioni contemporanee:</b> nessun limite aggiuntivo. Il server ne consente {{count}}.",
       "change": "Cambia sull'agente",
       "add": "Imposta un limite sull'agente"
-    }
+    },
+    "defaultChip": "Predefinito",
+    "sendsTo": "Questo componente aggiuntivo invierà messaggi a {{chat}} su {{connection}}, a meno che al suo interno non si scelga un’altra connessione. Chiunque sia in quella chat può leggerli.",
+    "sendsToNoun": "Ogni {{noun}} senza una scelta propria invierà messaggi a {{chat}} su {{connection}}. Chiunque sia in quella chat può leggerli."
   },
   "rail": {
     "title": "Cosa può fare per te",

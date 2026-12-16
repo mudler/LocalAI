@@ -1756,7 +1756,8 @@
         "allowed": "Memakai obrolan {{chat}}, satu-satunya orang yang diizinkan dan pernah menulis ke bot. Pasangkan atau atur di koneksi agar yakin."
       },
       "again": "Periksa lagi",
-      "choose": "Pilih obrolan"
+      "choose": "Pilih obrolan",
+      "alsoGets": "Pengingat dan hasil tugas Anda juga masuk ke obrolan ini."
     },
     "connection": {
       "title": "Koneksi",
@@ -1886,7 +1887,10 @@
       "none": "<b>Eksekusi bersamaan:</b> tanpa batas tambahan. Server mengizinkan {{count}}.",
       "change": "Ubah pada agen",
       "add": "Atur batas pada agen"
-    }
+    },
+    "defaultChip": "Bawaan",
+    "sendsTo": "Add-on ini akan mengirim pesan ke {{chat}} di {{connection}}, kecuali ada koneksi lain yang dipilih di dalamnya. Siapa pun di obrolan itu dapat membacanya.",
+    "sendsToNoun": "Setiap {{noun}} tanpa pilihan sendiri akan mengirim pesan ke {{chat}} di {{connection}}. Siapa pun di obrolan itu dapat membacanya."
   },
   "rail": {
     "title": "Yang boleh dilakukan untuk Anda",

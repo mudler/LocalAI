@@ -584,6 +584,9 @@ th[aria-sort="descending"] { color: var(--dk-text); }
 
 /* The choice of a notification chat in the notice of a connection that has none. */
 .ao-notify { display: flex; flex-wrap: wrap; align-items: center; gap: var(--dk-space-2, 0.5rem); }
+.ao-notify__about { display: flex; flex-direction: column; flex-basis: 100%; }
+/* The choice is too wide for the slot beside the words of a notice, which would leave them no room: it goes under them. */
+.ui-callout:has(.ao-notify) > .ui-callout__actions { grid-column: 2 / -1; margin: 0; }
 .ao-notify__pick { display: inline-flex; align-items: center; gap: var(--dk-space-2, 0.5rem); }
 .ao-field { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
 .ao-field > span, .ao-field > label { color: var(--dk-text); font-size: var(--fs-small); line-height: var(--lh-small); }

@@ -98,7 +98,7 @@ export default function SetupTab({ app, title, setup, items, onTools, onSection,
             <div>
               <h3 id="ao-setup-agents" className="ao-box__title">{t('setup.agents')}</h3>
               <p className="ao-note">{t(asks.run ? 'delegation.agentNote' : 'setup.agentsRead')}</p>
-              {roles.length > 0 && <ResourceNote resource={view.resource} plain="setup.rolesDefault" named="setup.rolesDefaultNoun" testId="delegation-roles-default" />}
+              {roles.length > 0 && <ResourceNote resource={view.resource} plain="setup.rolesDefault" named="setup.rolesDefaultNoun" id="ao-setup-default-agents" testId="delegation-roles-default" />}
               {roles.length > 0 && <p className="ao-note">{t('setup.rolesNote')}</p>}
             </div>
             {agents.length > 0 && panelButton('primary')}

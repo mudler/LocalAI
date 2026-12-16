@@ -1761,7 +1761,8 @@
         "allowed": "La discussion {{chat}} reçoit les avis : c’est la seule personne autorisée qui a écrit au bot. Appairez-la ou définissez-la dans la connexion pour en être sûr."
       },
       "again": "Revérifier",
-      "choose": "Choisir une discussion"
+      "choose": "Choisir une discussion",
+      "alsoGets": "Vos rappels et résultats d’exécution arrivent aussi dans cette discussion."
     },
     "connection": {
       "title": "Connexions",
@@ -1891,7 +1892,10 @@
       "none": "<b>Exécutions simultanées :</b> pas de limite supplémentaire. Le serveur en autorise {{count}}.",
       "change": "Modifier sur l'agent",
       "add": "Définir une limite sur l'agent"
-    }
+    },
+    "defaultChip": "Par défaut",
+    "sendsTo": "Ce module enverra des messages à {{chat}} sur {{connection}}, sauf si une autre connexion y est choisie. Toute personne de cette discussion peut les lire.",
+    "sendsToNoun": "Chaque {{noun}} sans choix propre enverra des messages à {{chat}} sur {{connection}}. Toute personne de cette discussion peut les lire."
   },
   "rail": {
     "title": "Ce qu’il peut faire pour vous",
