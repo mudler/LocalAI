@@ -21,9 +21,10 @@ Switch: LLAMA_LOCALAI_MOE_CACHE_PRELOAD=0 (model option
 localai_moe_cache_preload: false) skips the fill. Without a MoE cache
 nothing changes. LLAMA_LOCALAI_MOE_CACHE_PRELOAD_TOKENS sets the batch
 size (512, at most the ubatch size; 32 or less skips the fill).
+Ported to llama.cpp add4be32f: bindings are per device, so the usage count and the fill look up the binding of the device, and the groups that borrow the compute buffer are not filled.
 
 diff --git a/common/common.cpp b/common/common.cpp
-index 40bc30ac4..23932b2fe 100644
+index 45618bfe3..5111b4926 100644
 --- a/common/common.cpp
 +++ b/common/common.cpp
 @@ -5,6 +5,7 @@
@@ -34,7 +35,7 @@ index 40bc30ac4..23932b2fe 100644
  
  #include "../src/llama-ext.h"
  
-@@ -1579,6 +1580,54 @@ common_init_result_ptr common_init_from_params(common_params & params, bool mode
+@@ -1582,6 +1583,54 @@ common_init_result_ptr common_init_from_params(common_params & params, bool mode
              common_batch_set_zero_state(batch, model, zeros);
              llama_process(lctx, LLAMA_PROCESS_TYPE_DECODE, batch.get());
          }
@@ -90,20 +91,20 @@ index 40bc30ac4..23932b2fe 100644
          llama_synchronize(lctx);
          llama_perf_context_reset(lctx);
 diff --git a/src/llama-context.cpp b/src/llama-context.cpp
-index 55c5603d4..92f0211e4 100644
+index 46b3031be..63cf67e46 100644
 --- a/src/llama-context.cpp
 +++ b/src/llama-context.cpp
-@@ -3503,6 +3503,9 @@ bool llama_context::sched_copy_experts(ggml_backend_t backend, const ggml_tensor
+@@ -3626,6 +3626,9 @@ bool llama_context::sched_copy_experts(ggml_backend_t backend, const ggml_tensor
                  st.used[id] = true;
              }
          }
 +        if (lctx->moe_cache) { // LocalAI: count the experts of a preload batch (patches/0091)
-+            lctx->moe_cache->note_usage(src, st.ids_data.data(), ids->ne[0], ids->ne[1], ids->nb[0]/sizeof(int32_t), ids->nb[1]/sizeof(int32_t));
++            lctx->moe_cache->note_usage(backend, src, st.ids_data.data(), ids->ne[0], ids->ne[1], ids->nb[0]/sizeof(int32_t), ids->nb[1]/sizeof(int32_t));
 +        }
  
          st.ids = ids;
      }
-@@ -3552,6 +3555,9 @@ bool llama_context::sched_copy_experts(ggml_backend_t backend, const ggml_tensor
+@@ -3675,6 +3678,9 @@ bool llama_context::sched_copy_experts(ggml_backend_t backend, const ggml_tensor
      if (lctx->moe_cache) {
          lctx->moe_cache->flush_uploads(backend);
      }
@@ -113,7 +114,7 @@ index 55c5603d4..92f0211e4 100644
  
      return true;
  }
-@@ -5513,3 +5519,30 @@ llama_memory_breakdown llama_get_memory_breakdown(const struct llama_context * c
+@@ -5716,3 +5722,30 @@ llama_test_moe_cache_borrow_info llama_test_get_moe_cache_borrow_info(const stru
  llama_context * llama_get_ctx_other(struct llama_context * ctx) {
      return ctx->get_cparams().ctx_other;
  }
@@ -145,10 +146,10 @@ index 55c5603d4..92f0211e4 100644
 +    return bytes;
 +}
 diff --git a/src/llama-context.h b/src/llama-context.h
-index d87213b8c..e74280d6e 100644
+index dd50abde1..fd4f9dc14 100644
 --- a/src/llama-context.h
 +++ b/src/llama-context.h
-@@ -276,6 +276,10 @@ private:
+@@ -279,6 +279,10 @@ private:
      //
  
  public:
@@ -160,20 +161,20 @@ index d87213b8c..e74280d6e 100644
  
      // can reuse the llm_graph_result instance of the context (for example to update a memory module)
 diff --git a/src/llama-moe-cache.cpp b/src/llama-moe-cache.cpp
-index 642b2a903..71e2ead0a 100644
+index 34cd5c97e..320cf9999 100644
 --- a/src/llama-moe-cache.cpp
 +++ b/src/llama-moe-cache.cpp
-@@ -6,6 +6,7 @@
+@@ -7,6 +7,7 @@
  #include "llama-mmap.h"
  #include "llama-model.h"
  #include "localai-moe-stream.h" // LocalAI: patches/0083
 +#include "moe_stream_io.h"      // LocalAI: patches/0091
  
  #include "ggml-cpp.h"
- 
-@@ -1180,6 +1181,14 @@ struct llama_moe_cache::impl {
-     std::vector<moe_cache_reader::range> uploads;
+ #include "ggml-cpu.h"
+@@ -1355,6 +1356,14 @@ struct llama_moe_cache::impl {
      moe_cache_pins pins;
+     std::vector<uint8_t> staging; // see read_upload
  
 +    // LocalAI: patches/0091, the experts a preload batch selects, per layer
 +    bool counting = false;
@@ -186,7 +187,7 @@ index 642b2a903..71e2ead0a 100644
      // LLAMA_MOE_CACHE_TRACE: the selected experts of each slot lookup, for a simulator of the cache
      FILE * trace = nullptr;
  
-@@ -2051,6 +2060,10 @@ struct llama_moe_cache::impl {
+@@ -2752,6 +2761,10 @@ struct llama_moe_cache::impl {
          if (g.dev.dev_newer) {
              return 0;
          }
@@ -196,21 +197,25 @@ index 642b2a903..71e2ead0a 100644
 +        }
  
          // large batches only read the cache, so the experts used in generation stay in it
-         const int32_t * slots = g.lru.slot_map[b.il];
-@@ -2209,6 +2222,90 @@ struct llama_moe_cache::impl {
-         return true;
+         const int32_t pil = layers[b.il].phys_il >= 0 ? layers[b.il].phys_il : b.il;
+@@ -3233,6 +3246,101 @@ struct llama_moe_cache::impl {
+         }
      }
  
 +    // LocalAI: patches/0091
-+    void note_usage(const ggml_tensor * w, const int32_t * ids, int64_t n_used, int64_t n_tokens, size_t s0, size_t s1) {
++    void note_usage(ggml_backend_t backend, const ggml_tensor * w, const int32_t * ids, int64_t n_used, int64_t n_tokens, size_t s0, size_t s1) {
 +        if (!counting) {
 +            return;
 +        }
-+        const auto it = bindings.find(w);
-+        if (it == bindings.end()) {
++        const auto it_dev = std::find_if(devices.begin(), devices.end(), [&](const device & d) { return d.backend == backend; });
++        if (it_dev == devices.end()) {
 +            return;
 +        }
-+        const int32_t il = it->second.il;
++        const binding * pb = find_binding_dev(w, (int32_t) (it_dev - devices.begin()));
++        if (pb == nullptr) {
++            return;
++        }
++        const int32_t il = pb->il;
 +        std::vector<uint32_t> & c = usage[il];
 +        if (c.empty()) {
 +            c.assign(w->ne[2], 0);
@@ -233,13 +238,18 @@ index 642b2a903..71e2ead0a 100644
 +        if (!counting) {
 +            return;
 +        }
-+        const auto it = bindings.find(w);
-+        if (it == bindings.end()) {
++        const auto it_dev = std::find_if(devices.begin(), devices.end(), [&](const device & d) { return d.backend == backend; });
++        if (it_dev == devices.end()) {
 +            return;
 +        }
-+        const binding & b = it->second;
++        const binding * pb = find_binding_dev(w, (int32_t) (it_dev - devices.begin()));
++        if (pb == nullptr) {
++            return;
++        }
++        const binding & b = *pb;
 +        group & g = groups[layers[b.il].ig];
-+        if (backend != devices[g.id].backend || g.n_slots == 0 || usage[b.il].empty()) {
++        // the banks of a borrowed group are in the compute buffer, the large batch overwrites them
++        if (is_borrowed(layers[b.il].ig) || g.n_slots == 0 || usage[b.il].empty()) {
 +            return;
 +        }
 +        if (!pre_done[b.il]) {
@@ -249,6 +259,8 @@ index 642b2a903..71e2ead0a 100644
 +            auto no_cpu = [](size_t) { return (size_t) 0; };
 +            size_t n_hit = 0;
 +            pre_fills[b.il].clear();
++            // a graph that looked up the group on the device left the state there
++            download(g);
 +            if (!pick.empty() && g.lru.plan(b.il, pick.data(), pick.size(), 1, (int32_t) pick.size(), n_zero, no_cpu, fills, cpu, n_hit)) {
 +                // Preload can replace warmup slots. Refresh the device map and LRU before the next in-graph lookup.
 +                g.dev.host_newer = true;
@@ -288,8 +300,8 @@ index 642b2a903..71e2ead0a 100644
      void log_stats() const {
          auto log = [](const char * name, const stats & st) {
              const size_t n = st.hits + st.misses;
-@@ -2409,6 +2506,24 @@ void llama_moe_cache::flush_uploads(ggml_backend_t backend) {
-     }
+@@ -3563,6 +3671,24 @@ llama_test_moe_cache_borrow_info llama_moe_cache::borrow_info(ggml_backend_dev_t
+     return res;
  }
  
 +// LocalAI: patches/0091
@@ -297,8 +309,8 @@ index 642b2a903..71e2ead0a 100644
 +    pimpl->count_usage(on);
 +}
 +
-+void llama_moe_cache::note_usage(const ggml_tensor * w, const int32_t * ids, int64_t n_used, int64_t n_tokens, size_t s0, size_t s1) {
-+    pimpl->note_usage(w, ids, n_used, n_tokens, s0, s1);
++void llama_moe_cache::note_usage(ggml_backend_t backend, const ggml_tensor * w, const int32_t * ids, int64_t n_used, int64_t n_tokens, size_t s0, size_t s1) {
++    pimpl->note_usage(backend, w, ids, n_used, n_tokens, s0, s1);
 +}
 +
 +void llama_moe_cache::preload_copy(ggml_backend_t backend, const ggml_tensor * w, ggml_tensor * dst) {
@@ -314,10 +326,10 @@ index 642b2a903..71e2ead0a 100644
      std::map<ggml_backend_buffer_type_t, size_t> res;
      for (const auto & d : pimpl->devices) {
 diff --git a/src/llama-moe-cache.h b/src/llama-moe-cache.h
-index 781d413d0..8b6516822 100644
+index aa581c716..2fcf7e4a1 100644
 --- a/src/llama-moe-cache.h
 +++ b/src/llama-moe-cache.h
-@@ -83,6 +83,15 @@ public:
+@@ -100,6 +100,15 @@ public:
      // issue the queued uploads, so that the reads of all of them are pipelined with their uploads
      void flush_uploads(ggml_backend_t backend);
  
@@ -326,13 +338,13 @@ index 781d413d0..8b6516822 100644
 +    // they are on the device for the batch, copies the most used ones to the slots (preload_copy)
 +    // count_usage(false) stops; preload_stats() gives the bytes and experts copied
 +    void count_usage(bool on);
-+    void note_usage(const ggml_tensor * w, const int32_t * ids, int64_t n_used, int64_t n_tokens, size_t s0, size_t s1);
++    void note_usage(ggml_backend_t backend, const ggml_tensor * w, const int32_t * ids, int64_t n_used, int64_t n_tokens, size_t s0, size_t s1);
 +    void preload_copy(ggml_backend_t backend, const ggml_tensor * w, ggml_tensor * dst);
 +    size_t preload_stats(size_t & n_experts) const;
 +
      std::map<ggml_backend_buffer_type_t, size_t> memory_breakdown() const;
  
- private:
+     // borrowing: each device caches its last layers in the part of its compute buffer that only the large ubatches use
 diff --git a/src/localai-moe-stream.h b/src/localai-moe-stream.h
 index 818674fc8..c23da6a78 100644
 --- a/src/localai-moe-stream.h
