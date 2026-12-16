@@ -538,12 +538,10 @@ func (s *Service) addonToolsHeld(ctx context.Context, a workspace.Actor, rec ses
 			var ok bool
 			var why string
 			var connected bool
-			if d.Permission == contract.CapToolsWrite && d.Credentialed {
-				connected = s.agentConnectedForWrite(ctx, a.Principal, d.AddonID, conns)
-			} else if d.Permission == contract.CapToolsWrite && d.OwnerData {
-				// The data is the owner's and the agent was given the add-on:
-				// the owner and paired senders write, every other sender reads.
-				connected = true
+			if d.Permission == contract.CapToolsWrite {
+				// For data that is the owner's, the agent was given the add-on:
+				// the owner and paired senders write without a connection.
+				connected = writeConnected(d.Credentialed, d.OwnerData, func() bool { return s.agentConnectedForWrite(ctx, a.Principal, d.AddonID, conns) })
 			}
 			if tool, ok, why = s.gateAddonToolFor(tool, d.Permission, a.ChatID, connected, d.OwnerData); !ok {
 				held.add(d, strings.TrimSuffix(why, "."))
@@ -607,32 +605,18 @@ func (s *Service) gateAddonTool(t session.Tool, permission, chat string, connect
 // bot, every sender the bot let in passes for such a tool (see everyoneWrite);
 // without the tick nothing changes.
 func (s *Service) gateAddonToolFor(t session.Tool, permission, chat string, connected, ownerData bool) (session.Tool, bool, string) {
-	allow, audit := s.turnAllow(chat)
-	if ownerData && permission == contract.CapToolsWrite {
-		plain := allow
-		allow = func(capability string) (bool, string) {
-			ok, why := plain(capability)
-			if ok || capability != contract.CapToolsWrite {
-				return ok, why
-			}
-			if g, found := s.access.get(chat); found && g.EveryoneWrite {
+	plain, audit := s.turnAllow(chat)
+	allow := func(capability string) (bool, string) {
+		ok, why := plain(capability)
+		if ok {
+			return true, ""
+		}
+		if g, found := s.access.get(chat); found {
+			if open, _ := addonGate(g, capability, connected, ownerData); open {
 				return true, ""
 			}
-			return false, why
 		}
-	}
-	if connected && permission == contract.CapToolsWrite {
-		plain := allow
-		allow = func(capability string) (bool, string) {
-			ok, why := plain(capability)
-			if ok || capability != contract.CapToolsWrite {
-				return ok, why
-			}
-			if g, found := s.access.get(chat); found && g.ImpliedWrite {
-				return true, ""
-			}
-			return false, why
-		}
+		return false, why
 	}
 	c := builtins.Chat{Allow: allow, Audit: audit}
 	if held, why := c.Holds(permission); !held {

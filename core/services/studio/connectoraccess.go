@@ -177,6 +177,11 @@ func untrustedReason(capability string, s AccessSubject) string {
 // allows without a tick of the messaging connection (see AuthorizeConnected).
 const ViaAgentConnection = "agent-connection"
 
+// ViaOwnData is the Via of a write that the tick of tools.write opens to every
+// sender the bot lets in, on an add-on that keeps the owner's own data (see
+// everyoneWrite).
+const ViaOwnData = "own-data"
+
 // AgentConnection is a connection that the agent itself selected for an
 // add-on it lists, with the write mode of that connection.
 type AgentConnection struct {
@@ -203,6 +208,37 @@ func impliedWrite(b connectors.Binding, s AccessSubject, now time.Time, off Bloc
 func everyoneWrite(b connectors.Binding, s AccessSubject, off Block) bool {
 	return !b.CredentialsOnly() && !off.Off() && slices.Contains(b.Caps, contract.CapToolsWrite) &&
 		s.Allowlisted && s.SenderID != ""
+}
+
+// addonGate is the rule by which a turn with grant g passes for a tool of an
+// add-on that needs capability. The gate of a turn (gateAddonToolFor) and the
+// permission view use it, so they cannot differ. connected says that a sender
+// who holds tools.write only by the connection of the agent passes (see
+// writeConnected), and ownData that the add-on keeps the owner's own data. via
+// names the rule that passes a sender who does not hold the capability itself.
+func addonGate(g turnGrant, capability string, connected, ownData bool) (ok bool, via string) {
+	switch {
+	case slices.Contains(g.Caps, capability):
+		return true, ""
+	case capability != contract.CapToolsWrite:
+		return false, ""
+	case ownData && g.EveryoneWrite:
+		return true, ViaOwnData
+	case connected && g.ImpliedWrite:
+		return true, ViaAgentConnection
+	}
+	return false, ""
+}
+
+// writeConnected is the connected argument of addonGate for a write tool of an
+// add-on. An add-on with credentials needs a connection that the agent selected
+// and that is not in write mode off (byAgent). An add-on that only keeps the
+// owner's own data needs none: the agent was given the add-on.
+func writeConnected(credentialed, ownData bool, byAgent func() bool) bool {
+	if credentialed {
+		return byAgent()
+	}
+	return ownData
 }
 
 // writeModeOn lists the connections whose write mode lets a call run or wait
@@ -480,15 +516,24 @@ func grantSenderKind(b connectors.Binding, s AccessSubject, paired bool, kind *c
 // list. It records nothing: the tools record a decision when they use it.
 func (c *Connectors) grantFor(ctx context.Context, b connectors.Binding, m contract.ConnectorMessage) turnGrant {
 	kind := c.kindOf(ctx, b)
-	now := c.o.Clock()
-	g := turnGrant{Binding: b.ID, Kind: b.Kind, Senders: []string{m.SenderID}, Roles: slices.Clone(m.Roles),
-		Direct: m.Direct, Paired: m.SenderID != "" && b.IsPaired(m.SenderID, now)}
-	g.Where = whereOf(m)
-	g.ImpliedWrite = impliedWrite(b, c.subjectOf(b, m, true), now, c.offReason(ctx, b, contract.CapToolsWrite))
-	g.EveryoneWrite = everyoneWrite(b, c.subjectOf(b, m, true), c.offReason(ctx, b, contract.CapToolsWrite))
-	g.Sender = grantSenderKind(b, c.subjectOf(b, m, true), g.Paired, kind)
+	s := c.subjectOf(b, m, true)
+	g := c.grantOfSubject(ctx, b, kind, s, c.o.Clock())
+	g.Senders, g.Roles = []string{m.SenderID}, slices.Clone(m.Roles)
+	g.Direct, g.Where = m.Direct, whereOf(m)
+	g.Sender = grantSenderKind(b, s, g.Paired, kind)
+	return g
+}
+
+// grantOfSubject is what a sender of the kind s may do, for the whole closed
+// list: the grant of a turn without the facts of the message. The permission
+// view asks it for each kind of sender.
+func (c *Connectors) grantOfSubject(ctx context.Context, b connectors.Binding, kind *contract.ConnectorKind, s AccessSubject, now time.Time) turnGrant {
+	g := turnGrant{Binding: b.ID, Kind: b.Kind, Paired: s.SenderID != "" && b.IsPaired(s.SenderID, now)}
+	off := c.offReason(ctx, b, contract.CapToolsWrite)
+	g.ImpliedWrite = impliedWrite(b, s, now, off)
+	g.EveryoneWrite = everyoneWrite(b, s, off)
 	for _, name := range contract.ConnectorCapabilityNames() {
-		d := Authorize(b, kind, c.subjectOf(b, m, true), name, now, c.offReason(ctx, b, name))
+		d := Authorize(b, kind, s, name, now, c.offReason(ctx, b, name))
 		switch {
 		case d.Allowed:
 			g.Caps = append(g.Caps, name)
@@ -1024,6 +1069,9 @@ type AccessView struct {
 	// missing tick holds back. The decision itself is in Subjects, under the
 	// capability.
 	AddonTools []AddonToolHold `json:"addon_tools,omitempty"`
+	// AddonToolsUnknown says that the tools of an add-on of the agent cannot
+	// be read now, so AddonTools is not the whole list.
+	AddonToolsUnknown bool `json:"addon_tools_unknown,omitempty"`
 	// ProposalMode is what the connection does with a trigger the agent
 	// proposes: ask, auto or auto_readonly. The page shows "Asks first" next
 	// to the permission to propose triggers when it is not auto.
@@ -1036,19 +1084,30 @@ type AddonToolHold struct {
 	Addon      string   `json:"addon"`
 	Capability string   `json:"capability"`
 	Tools      []string `json:"tools"`
+	// OwnData says that the add-on keeps the owner's own data: with
+	// tools.write ticked, every sender the bot lets in runs these tools.
+	OwnData bool `json:"own_data,omitempty"`
+	// Decisions says for the capability tools.write, by the ID of each subject
+	// of the view, whether the tools run for that sender, by the rule of the
+	// turn. Via is "own-data" or "agent-connection" when a rule other than the
+	// permission of the sender opens them. It is empty for other capabilities:
+	// the decision of the subject holds there.
+	Decisions map[string]Decision `json:"decisions,omitempty"`
 	// Connections are the connections of the add-on that the agent selected,
 	// with their write modes, for the capability tools.write. Empty for
 	// other capabilities and when the agent selected none.
 	Connections []AddonToolConnection `json:"connections,omitempty"`
 	// WithoutTick lists the senders who use these tools although the
-	// connection does not list the capability, because the agent is connected
-	// ("paired"). It is empty when the tick is set, when the owner took it away
-	// (TickRemoved), when every selected connection is in write mode off, and
-	// while a switch is off.
+	// connection does not list the capability ("paired"), because the agent is
+	// connected, or the add-on only keeps the owner's own data. It is empty when
+	// the tick is set, when the owner took it away (TickRemoved), when every
+	// selected connection is in write mode off, and while a switch is off.
 	WithoutTick []string `json:"without_tick,omitempty"`
 	// TickRemoved says the owner took the tick away, so no sender is covered
 	// without it.
 	TickRemoved bool `json:"tick_removed,omitempty"`
+	// connected is the argument of addonGate for these tools.
+	connected bool
 }
 
 // AddonToolConnection is a connection the agent selected for an add-on.
@@ -1061,28 +1120,33 @@ type AddonToolConnection struct {
 // that a messaging chat holds to a capability. A doubt (no broker, an agent
 // that cannot be read) lists none.
 func (c *Connectors) addonToolHolds(ctx context.Context, b connectors.Binding) []AddonToolHold {
-	holds, _ := c.addonToolHoldsWith(ctx, b)
+	holds, _, _ := c.addonToolHoldsWith(ctx, b)
 	return holds
 }
 
 // addonToolHoldsWith is addonToolHolds that also returns the connections of all
-// the add-ons whose write tools a paired sender uses without the tick.
-func (c *Connectors) addonToolHoldsWith(ctx context.Context, b connectors.Binding) ([]AddonToolHold, []AgentConnection) {
+// the add-ons whose write tools a paired sender uses without the tick, and
+// whether an add-on of the agent could not be read.
+func (c *Connectors) addonToolHoldsWith(ctx context.Context, b connectors.Binding) ([]AddonToolHold, []AgentConnection, bool) {
 	if b.AgentID == "" || c.svc.d.AddonTools == nil || c.svc.d.Agents == nil {
-		return nil, nil
+		return nil, nil, false
 	}
 	ag, err := c.svc.d.Agents.Get(ctx, principal(b.Owner), b.AgentID)
 	if err == nil {
 		ag, err = c.svc.runtimeAgentVia(ctx, principal(b.Owner), ag, true)
 	}
 	if err != nil {
-		return nil, nil
+		return nil, nil, true
 	}
 	tools, err := c.svc.d.AddonTools.Tools(ctx, principal(b.Owner))
 	if err != nil {
-		return nil, nil
+		return nil, nil, true
 	}
+	unknown := slices.ContainsFunc(ag.Addons, func(id string) bool {
+		return !slices.ContainsFunc(tools, func(t AddonTool) bool { return t.AddonID == id })
+	})
 	var out []AddonToolHold
+	credentialed := map[string]bool{}
 	for _, t := range tools {
 		if t.Permission == "" || !slices.Contains(ag.Addons, t.AddonID) {
 			continue
@@ -1093,8 +1157,9 @@ func (c *Connectors) addonToolHoldsWith(ctx context.Context, b connectors.Bindin
 		}
 		i := slices.IndexFunc(out, func(h AddonToolHold) bool { return h.Addon == t.AddonID && h.Capability == t.Permission })
 		if i < 0 {
-			out = append(out, AddonToolHold{Addon: t.AddonID, Capability: t.Permission})
+			out = append(out, AddonToolHold{Addon: t.AddonID, Capability: t.Permission, OwnData: t.OwnerData && t.Permission == contract.CapToolsWrite})
 			i = len(out) - 1
+			credentialed[t.AddonID] = t.Credentialed
 		}
 		out[i].Tools = append(out[i].Tools, name)
 	}
@@ -1110,10 +1175,11 @@ func (c *Connectors) addonToolHoldsWith(ctx context.Context, b connectors.Bindin
 			h.Connections = append(h.Connections, AddonToolConnection{Name: x.Name, WriteMode: x.WriteMode})
 		}
 		h.TickRemoved = b.WriteTickRemoved && !slices.Contains(b.Caps, h.Capability)
+		h.connected = writeConnected(credentialed[h.Addon], h.OwnData, func() bool { return len(writeModeOn(conns)) > 0 })
 		sender := AccessSubject{SenderID: "paired", Allowlisted: true}
 		paired := b
 		paired.Paired = []connectors.PairedSender{{SenderID: "paired", At: c.o.Clock()}}
-		if impliedWrite(paired, sender, c.o.Clock(), c.offReason(ctx, b, h.Capability)) && len(writeModeOn(conns)) > 0 {
+		if impliedWrite(paired, sender, c.o.Clock(), c.offReason(ctx, b, h.Capability)) && h.connected {
 			h.WithoutTick = []string{SenderPaired}
 			covered = append(covered, conns...)
 		}
@@ -1121,7 +1187,7 @@ func (c *Connectors) addonToolHoldsWith(ctx context.Context, b connectors.Bindin
 	slices.SortFunc(out, func(x, y AddonToolHold) int {
 		return strings.Compare(x.Addon+"\x00"+x.Capability, y.Addon+"\x00"+y.Capability)
 	})
-	return out, covered
+	return out, covered, unknown
 }
 
 // agentGivesMCP says whether the agent of b gives a chat MCP tools. A doubt
@@ -1315,10 +1381,36 @@ func (c *Connectors) AccessPreview(ctx context.Context, user, id string, d Acces
 func (c *Connectors) accessOf(ctx context.Context, b connectors.Binding, only string) AccessView {
 	kind := c.kindOf(ctx, b)
 	now := c.o.Clock()
-	holds, covered := c.addonToolHoldsWith(ctx, b)
+	holds, covered, unknown := c.addonToolHoldsWith(ctx, b)
 	mcp := c.agentGivesMCP(ctx, b)
 	view := func(id, title string, bind connectors.Binding, s AccessSubject) AccessSubjectView {
 		v := AccessSubjectView{ID: id, Title: title}
+		// What the gate of a turn of this sender answers for the write tools
+		// of each add-on.
+		g := c.grantOfSubject(ctx, bind, kind, s, now)
+		general := Authorize(bind, kind, s, contract.CapToolsWrite, now, c.offReason(ctx, b, contract.CapToolsWrite))
+		writes, open, openVia := 0, 0, ViaAgentConnection
+		for i := range holds {
+			h := &holds[i]
+			if h.Capability != contract.CapToolsWrite {
+				continue
+			}
+			d := general
+			if ok, via := addonGate(g, h.Capability, h.connected, h.OwnData); ok && via != "" {
+				d = Decision{Capability: h.Capability, Allowed: true, Via: via}
+			}
+			if h.Decisions == nil {
+				h.Decisions = map[string]Decision{}
+			}
+			h.Decisions[id] = d
+			writes++
+			if d.Allowed {
+				open++
+			}
+			if d.Via == ViaOwnData {
+				openVia = ViaOwnData
+			}
+		}
 		for _, name := range contract.ConnectorCapabilityNames() {
 			if name == contract.CapToolsWrite {
 				// The MCP tools of the agent and the write tools of the
@@ -1328,6 +1420,12 @@ func (c *Connectors) accessOf(ctx context.Context, b connectors.Binding, only st
 				d := AuthorizeConnected(bind, kind, s, now, off, covered)
 				if !d.Allowed && mcp && impliedWrite(bind, s, now, off) {
 					d = Decision{Capability: name, Allowed: true, Via: ViaAgentConnection}
+				}
+				// Without MCP tools the permission covers the add-on tools
+				// only. When all of them run for this sender, nothing of it
+				// is refused.
+				if !d.Allowed && !mcp && !unknown && writes > 0 && open == writes {
+					d = Decision{Capability: name, Allowed: true, Via: openVia}
 				}
 				v.Decisions = append(v.Decisions, d)
 				continue
@@ -1344,7 +1442,8 @@ func (c *Connectors) accessOf(ctx context.Context, b connectors.Binding, only st
 		}
 		return only == "" || only == id
 	}
-	out := AccessView{Binding: b.ID, Approvals: c.svc.approvalsOf(ctx, b), AddonTools: holds, ProposalMode: b.Approval.ModeOrDefault()}
+	// The subjects fill the maps of holds, which out.AddonTools shares.
+	out := AccessView{Binding: b.ID, Approvals: c.svc.approvalsOf(ctx, b), AddonTools: holds, AddonToolsUnknown: unknown, ProposalMode: b.Approval.ModeOrDefault()}
 	if want("listed") {
 		out.Subjects = append(out.Subjects, view("listed", "A listed person", b, AccessSubject{SenderID: "x", Allowlisted: true, Listed: true}))
 	}

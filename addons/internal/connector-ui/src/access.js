@@ -171,6 +171,17 @@ export function fixLabelKey(fix) {
 }
 
 // A title as a sentence, with the product name right.
+// Why a sender is allowed something, in the words of the page, or '' when the
+// host gave no reason that the page knows.
+export function viaText(d, s) {
+  if (!d?.allowed || !d.via) return ''
+  if (d.via.startsWith('role:')) return s('can.via.role', { role: d.via.slice(5) })
+  if (['paired', 'allowlist', 'channel'].includes(d.via)) return s(`can.via.${d.via}`)
+  if (d.via === 'agent-connection') return s('can.via.agentConnection')
+  if (d.via === 'own-data') return s('can.via.ownData')
+  return ''
+}
+
 export function sentenceCase(text) {
   const t = String(text || '').replace(/\blocalai\b/gi, 'LocalAI')
   return t.charAt(0).toUpperCase() + t.slice(1)

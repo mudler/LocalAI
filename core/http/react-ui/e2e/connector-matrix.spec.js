@@ -176,3 +176,67 @@ for (const width of [1280, 375]) {
     })
   })
 }
+
+// The tools of an add-on that keeps the owner's own data open to every sender
+// the bot lets in: the host says so for each kind of sender.
+test.describe('add-on tools on the data of the owner', () => {
+  const answers = { ...BINDING, allow_trust: {} }
+  const withOwnData = (body) => {
+    const v = previewFor(body, ROLES_KIND.roles)
+    const general = (s) => s.decisions.find((d) => d.capability === 'tools.write')
+    const own = { capability: 'tools.write', allowed: true, via: 'own-data' }
+    // A second add-on that is not the owner's own data keeps the permission.
+    v.addon_tools = [
+      { addon: 'diary', capability: 'tools.write', tools: ['entry-add'], own_data: true,
+        decisions: Object.fromEntries(v.subjects.map((s) => [s.id, general(s).allowed ? general(s) : own])) },
+      { addon: 'tracker', capability: 'tools.write', tools: ['create-issue'], decisions: Object.fromEntries(v.subjects.map((s) => [s.id, general(s)])) },
+    ]
+    v.approvals = []
+    return v
+  }
+
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await mockChat(page)
+    await installStudioAddons(page, { ids: ['slack'] })
+  })
+
+  test('says Yes on the tools for a sender who is only let in, and why', async ({ page }) => {
+    const a = connectorApi(page, [answers], 'slack', [], undefined, { kindExtra: ROLES_KIND, preview: withOwnData })
+    await a.install()
+    await page.goto(PAGE)
+    await openEdit(page)
+    await expandAll(page)
+    const mx = page.getByTestId('connector-matrix')
+    const cell = (row, col) => mx.getByTestId(`connector-matrix-cell-${row}-${col}`)
+    await expect(cell('tools.write:diary:entry-add', 'channel_member')).toHaveAttribute('data-state', 'yes')
+    await expect(cell('tools.write:tracker:create-issue', 'channel_member')).toHaveAttribute('data-state', 'no')
+    await expect(cell('tools.write', 'channel_member')).toHaveAttribute('data-state', 'some')
+    await expect(cell('tools.write', 'channel_member')).toContainText('Some')
+    await cell('tools.write:diary:entry-add', 'channel_member').click()
+    const message = mx.getByTestId('connector-matrix-message')
+    await expect(message).toHaveText('Because this add-on keeps your own data: while the permission is ticked, everyone the bot lets in can change it')
+    await cell('tools.write', 'channel_member').click()
+    await expect(message).toHaveText('Only some of these tools run for them. The rows below say which.')
+    // The fix that is offered is for what does not run, and the page says why.
+    await expect(mx.getByTestId('connector-matrix-rest')).toContainText('For everything else:')
+    // Try it says the same of someone in that channel.
+    await page.getByTestId('connector-try-who').selectOption('channel:C0123')
+    await page.getByTestId('connector-try-action').selectOption('tools.write')
+    const answer = page.getByTestId('connector-try-answer')
+    await expect(answer).toHaveAttribute('data-verdict', 'some')
+    await expect(answer).toContainText('These tools run for them: diary: entry-add.')
+    await expect(answer).toContainText('Those add-ons keep your own data')
+    await expect(answer).toContainText('For everything else:')
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/matrix-own-data.png`, fullPage: true })
+  })
+
+  test('says that it does not know when the tools of an add-on cannot be read', async ({ page }) => {
+    const a = connectorApi(page, [answers], 'slack', [], undefined, { kindExtra: ROLES_KIND, preview: (body) => ({ ...previewFor(body, ROLES_KIND.roles), addon_tools_unknown: true }) })
+    await a.install()
+    await page.goto(PAGE)
+    await openEdit(page)
+    await expandAll(page)
+    await expect(page.getByTestId('connector-addons-unknown')).toContainText('cannot read the tools of an add-on of this agent')
+  })
+})

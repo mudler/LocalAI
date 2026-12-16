@@ -45354,6 +45354,10 @@ const docTemplate = `{
                         "$ref": "#/definitions/schema.ChatsConnectorAddonTools"
                     }
                 },
+                "addon_tools_unknown": {
+                    "description": "AddonToolsUnknown is true when the tools of an add-on of the agent\ncannot be read now, so addon_tools is not the whole list.",
+                    "type": "boolean"
+                },
                 "approvals": {
                     "description": "Approvals lists the tools of the add-on whose confirmation the owner can\nrelax, and for whom each runs without asking now. Absent when the\nadd-on has none.",
                     "type": "array",
@@ -45653,6 +45657,17 @@ const docTemplate = `{
                         "$ref": "#/definitions/schema.ChatsConnectorAddonConnection"
                     }
                 },
+                "decisions": {
+                    "description": "Decisions says for tools.write, by the id of each subject, whether the\ntools run for that sender. It is the rule of the turn, which can differ\nfrom the decision of the subject: via \"own-data\" or \"agent-connection\".\nAbsent for other permissions.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "$ref": "#/definitions/schema.ChatsConnectorAccessDecision"
+                    }
+                },
+                "own_data": {
+                    "description": "OwnData is true when the add-on keeps the owner's own data: while\ntools.write is ticked, everyone the bot lets in runs these tools.",
+                    "type": "boolean"
+                },
                 "tick_removed": {
                     "description": "TickRemoved is true when the owner took the tick away, so nobody is\ncovered without it.",
                     "type": "boolean"
@@ -45665,7 +45680,7 @@ const docTemplate = `{
                     }
                 },
                 "without_tick": {
-                    "description": "WithoutTick lists the senders who use the tools although the permission\nis not ticked, because the agent is connected to the add-on: \"paired\".\nAbsent when the tick is set, was taken away by the owner, or every\nselected connection is in write mode off.",
+                    "description": "WithoutTick lists the senders who use the tools although the permission\nis not ticked, because the agent is connected to the add-on, or the\nadd-on keeps the owner's own data: \"paired\".\nAbsent when the tick is set, was taken away by the owner, or every\nselected connection is in write mode off.",
                     "type": "array",
                     "items": {
                         "type": "string"

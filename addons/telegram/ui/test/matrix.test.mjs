@@ -89,3 +89,34 @@ test('matrix: a kind with roles gets one column for each role the host sent, aft
   assert.equal(cols[2].title, 'Admin')
   assert.deepEqual(matrixColumns({}, view, []).map((c) => c.id), ['on', 'listed'], 'a kind without roles has no role column')
 })
+
+// The host says for each hold of add-on tools what the gate of a turn answers.
+const HELD = {
+  subjects: [
+    { id: 'paired', decisions: [ok('tools.write')] },
+    { id: 'listed', decisions: [ok('tools.write')] },
+    { id: 'anyone', decisions: [no('tools.write')] },
+  ],
+  addon_tools: [
+    { addon: 'diary', capability: 'tools.write', tools: ['entry-add'], own_data: true,
+      decisions: { paired: ok('tools.write'), listed: ok('tools.write'), anyone: { capability: 'tools.write', allowed: true, via: 'own-data' } } },
+    { addon: 'tracker', capability: 'tools.write', tools: ['create-issue'],
+      decisions: { paired: off('tools.write'), listed: ok('tools.write'), anyone: no('tools.write') } },
+  ],
+}
+
+test('matrix: a tool of an add-on reads as the host decided for its add-on, and a permission that opens only some tools reads Some', () => {
+  const columns = matrixColumns({}, HELD)
+  const by = Object.fromEntries(matrixRows(HELD, CAPS, { caps: ['tools.write'] }, columns).map((r) => [r.key, r.cells]))
+  const diary = by['tools.write:diary:entry-add']
+  const tracker = by['tools.write:tracker:create-issue']
+  assert.equal(diary.channel_member.state, 'yes')
+  assert.equal(diary.channel_member.decision.via, 'own-data')
+  assert.equal(tracker.channel_member.state, 'no')
+  assert.equal(by['tools.write'].channel_member.state, 'some')
+  // The permission holds through MCP tools or another add-on, not through this one.
+  assert.equal(tracker.paired.state, 'off')
+  assert.equal(by['tools.write'].paired.state, 'some')
+  assert.equal(by['tools.write'].listed.state, 'yes')
+  assert.equal(by['tools.write'].on.state, 'yes')
+})

@@ -13041,6 +13041,11 @@ definitions:
         items:
           $ref: '#/definitions/schema.ChatsConnectorAddonTools'
         type: array
+      addon_tools_unknown:
+        description: |-
+          AddonToolsUnknown is true when the tools of an add-on of the agent
+          cannot be read now, so addon_tools is not the whole list.
+        type: boolean
       approvals:
         description: |-
           Approvals lists the tools of the add-on whose confirmation the owner can
@@ -13308,6 +13313,20 @@ definitions:
         items:
           $ref: '#/definitions/schema.ChatsConnectorAddonConnection'
         type: array
+      decisions:
+        additionalProperties:
+          $ref: '#/definitions/schema.ChatsConnectorAccessDecision'
+        description: |-
+          Decisions says for tools.write, by the id of each subject, whether the
+          tools run for that sender. It is the rule of the turn, which can differ
+          from the decision of the subject: via "own-data" or "agent-connection".
+          Absent for other permissions.
+        type: object
+      own_data:
+        description: |-
+          OwnData is true when the add-on keeps the owner's own data: while
+          tools.write is ticked, everyone the bot lets in runs these tools.
+        type: boolean
       tick_removed:
         description: |-
           TickRemoved is true when the owner took the tick away, so nobody is
@@ -13321,7 +13340,8 @@ definitions:
       without_tick:
         description: |-
           WithoutTick lists the senders who use the tools although the permission
-          is not ticked, because the agent is connected to the add-on: "paired".
+          is not ticked, because the agent is connected to the add-on, or the
+          add-on keeps the owner's own data: "paired".
           Absent when the tick is set, was taken away by the owner, or every
           selected connection is in write mode off.
         items:

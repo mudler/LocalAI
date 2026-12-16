@@ -606,27 +606,39 @@ func (h *Handlers) ConnectorAccess(c echo.Context) error {
 	return c.JSON(http.StatusOK, accessOut(v, connectortext.Negotiate(c.QueryParam("lang"), c.Request().Header.Get("Accept-Language"))))
 }
 
+// decisionOut is one decision of the access view, with its message in the
+// language of the page.
+func decisionOut(d studiosvc.Decision, lang string) schema.ChatsConnectorAccessDecision {
+	out := schema.ChatsConnectorAccessDecision{Capability: d.Capability, Allowed: d.Allowed, Via: d.Via, Reason: d.Reason,
+		Code: d.Code, BlockedBy: d.BlockedBy, Message: d.Message, ThenCheck: d.ThenCheck}
+	if lang != "" && d.Code != "" {
+		if m, ok := connectortext.Block(lang, d.Code, d.Capability); ok {
+			out.LocalizedMessage = m
+		}
+	}
+	if d.Fix != nil {
+		out.Fix = &schema.ChatsConnectorAccessFix{Kind: d.Fix.Kind, Target: d.Fix.Target, Field: d.Fix.Field}
+	}
+	return out
+}
+
 func accessOut(v studiosvc.AccessView, lang string) schema.ChatsConnectorAccess {
-	out := schema.ChatsConnectorAccess{ProposalMode: v.ProposalMode, Binding: v.Binding, Subjects: []schema.ChatsConnectorAccessSubject{}, Recent: []schema.ChatsConnectorAccessEvent{}, Preview: v.Preview, Language: lang}
+	out := schema.ChatsConnectorAccess{AddonToolsUnknown: v.AddonToolsUnknown, ProposalMode: v.ProposalMode, Binding: v.Binding, Subjects: []schema.ChatsConnectorAccessSubject{}, Recent: []schema.ChatsConnectorAccessEvent{}, Preview: v.Preview, Language: lang}
 	for _, s := range v.Subjects {
 		o := schema.ChatsConnectorAccessSubject{ID: s.ID, Title: s.Title, NoteSave: s.NoteSave, Decisions: []schema.ChatsConnectorAccessDecision{}}
 		for _, d := range s.Decisions {
-			od := schema.ChatsConnectorAccessDecision{Capability: d.Capability, Allowed: d.Allowed, Via: d.Via, Reason: d.Reason,
-				Code: d.Code, BlockedBy: d.BlockedBy, Message: d.Message, ThenCheck: d.ThenCheck}
-			if lang != "" && d.Code != "" {
-				if m, ok := connectortext.Block(lang, d.Code, d.Capability); ok {
-					od.LocalizedMessage = m
-				}
-			}
-			if d.Fix != nil {
-				od.Fix = &schema.ChatsConnectorAccessFix{Kind: d.Fix.Kind, Target: d.Fix.Target, Field: d.Fix.Field}
-			}
-			o.Decisions = append(o.Decisions, od)
+			o.Decisions = append(o.Decisions, decisionOut(d, lang))
 		}
 		out.Subjects = append(out.Subjects, o)
 	}
 	for _, h := range v.AddonTools {
-		o := schema.ChatsConnectorAddonTools{Addon: h.Addon, Capability: h.Capability, Tools: h.Tools, WithoutTick: h.WithoutTick, TickRemoved: h.TickRemoved}
+		o := schema.ChatsConnectorAddonTools{Addon: h.Addon, Capability: h.Capability, Tools: h.Tools, OwnData: h.OwnData, WithoutTick: h.WithoutTick, TickRemoved: h.TickRemoved}
+		for id, d := range h.Decisions {
+			if o.Decisions == nil {
+				o.Decisions = map[string]schema.ChatsConnectorAccessDecision{}
+			}
+			o.Decisions[id] = decisionOut(d, lang)
+		}
 		for _, x := range h.Connections {
 			o.Connections = append(o.Connections, schema.ChatsConnectorAddonConnection{Name: x.Name, WriteMode: x.WriteMode})
 		}

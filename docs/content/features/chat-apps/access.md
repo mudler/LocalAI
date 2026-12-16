@@ -222,15 +222,28 @@ The write mode (`propose` or `auto`) and the approval setting keep deciding whet
 a call runs at once or waits for a confirmation: this changes only whether the tool
 is offered. For every other sender the tick is still needed: a person on the
 allowlist who is not paired, a person let in through a channel entry, anyone when the
-bot accepts anyone (they never get write tools), a role, a trigger, a job and a
-sub-agent. Write tools of an add-on without a connection, such as a table of the
-agent, need the tick for paired people too.
+bot accepts anyone, a role, a trigger, a job and a sub-agent. Write tools of an add-on
+without a connection, such as a table of the agent, need the tick for paired people too.
+
+An add-on that keeps your own data, such as Calendar or Contacts, is different on both
+counts: you and paired people change that data without the tick, and with the tick
+everyone the bot lets in can change it, a channel set to **Answer only** and a bot that
+accepts anyone included. See
+[Add-ons that keep the owner's own data]({{% relref "/addons/contract-reference/owner-forwarding#add-ons-that-keep-the-owners-own-data" %}}).
 
 If you tick the permission and later take the tick away, that is your choice and it
 holds: paired people then have no write tools either. Ticking it again undoes this.
 A save that never had the tick changes nothing.
 
-The access view says it for each kind of sender. The paired sender shows the
+The access view says it for each kind of sender, with the rule that a turn uses. For
+`tools.write`, each entry of `addon_tools` carries `decisions`: for each kind of sender,
+whether the write tools of that add-on run, with the way (`own-data` when only the rule
+for your own data opens them, `agent-connection` when the connection of the agent does).
+This can differ from the decision of the permission itself, which holds for the MCP tools.
+When the agent has no MCP tools and every add-on tool runs for a sender, the permission
+reads as allowed for that sender too.
+`addon_tools_unknown` says that the tools of an add-on of the agent cannot be read now, so
+the list is not complete. The paired sender shows the
 permission as allowed "because this person is verified and the agent is connected to
 the add-on or has MCP tools" (the `agent-connection` way), and the other senders show the reason
 `connection_permission_off`. The table of the connection page has one sub-row for each
@@ -269,8 +282,9 @@ permissions and its columns are **On for this bot**, **Verified person**, **List
 **Anyone**, and one column for each role the kind declares. The switch of a row in **On for this bot**
 is the `caps` ceiling. In a role column, a box is a grant (`grants`): it shows only for a
 permission that the kind can give to a role, that is not sensitive, and a box is off until the
-switch of its row is on. Each other cell is an icon and a word: Yes, Asks first, No, Waiting for a person or Off. The
-page works nothing out for those cells: each one is what the host says in the answer of
+switch of its row is on. Each other cell is an icon and a word: Yes, Asks first, No, Waiting for a person, Off or
+**Some** (the permission opens some of its add-on tools for this sender and not others). The
+page decides nothing for those cells: each one comes from the answer of
 `POST /api/chats/connectors/{id}/access/preview`, which the page calls with the form as it is,
 including `allow_trust`, `channels` (the places the bot may post) and `approval_mode`. The answer
 carries `proposal_mode` (what the connection does with a proposed trigger). A cell that says
@@ -479,7 +493,8 @@ The page of a messaging connection (the Telegram and Slack add-ons) uses these c
   call the host again: it reads the answer of the preview for the form as it is, picks the kind of sender
   (`paired`, `listed`, `channel_acts`, `anyone` or `role:<id>`) and writes one sentence from the `message`, `fix`
   and `then_check` of the decision, for example "Refused. Ada Example is a listed person, writing in a direct
-  message." followed by the sentence of the host and its button. Nothing is sent to the platform and nothing
+  message." followed by the sentence of the host and its button. When the tools of an add-on differ from the
+  permission, the answer is **Only some** and names the tools that run and those that do not. Nothing is sent to the platform and nothing
   is saved. **Recent refusals** lists what was refused since the server started, from the sender log (a
   sender who is not listed, or a message that did not name the bot) and the access log (a permission that was
   refused), one line each with the person, the chat, the action and the reason. Both logs are kept in memory,
