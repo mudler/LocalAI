@@ -268,7 +268,7 @@ diff -ruN a/ggml/src/ggml-cuda/localai-gdn-ninfer.LICENSE b/ggml/src/ggml-cuda/l
 diff -ruN a/ggml/src/ggml-cuda/localai-gdn-ninfer.cu b/ggml/src/ggml-cuda/localai-gdn-ninfer.cu
 --- a/ggml/src/ggml-cuda/localai-gdn-ninfer.cu	1970-01-01 00:00:00.000000000 +0000
 +++ b/ggml/src/ggml-cuda/localai-gdn-ninfer.cu	2026-12-16 14:24:13.358827785 +0000
-@@ -0,0 +1,662 @@
+@@ -0,0 +1,666 @@
 +// Chunked gated delta net (GDN) kernels for prompt processing.
 +//
 +// Derived from NInfer, https://github.com/Neroued/ninfer, commit
@@ -724,6 +724,9 @@ diff -ruN a/ggml/src/ggml-cuda/localai-gdn-ninfer.cu b/ggml/src/ggml-cuda/locala
 +
 +template <int DV> __global__ __launch_bounds__(kThreads<DV>, (DV >= 32 ? 2 : 4)) void chunk_recurrence_kernel(
 +    Args args, const QkChunk * __restrict__ qk_workspace, const ControlChunk * __restrict__ control_workspace) {
++#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ < 900
++    return;  // mbarrier.try_wait.parity and the cluster fence need sm_90; the host never launches this below compute capability 9.0
++#else
 +    constexpr int consumers = DV / 8;
 +    constexpr int stripes   = kStateDim / DV;
 +    extern __shared__ __align__(256) unsigned char backing[];
@@ -810,6 +813,7 @@ diff -ruN a/ggml/src/ggml-cuda/localai-gdn-ninfer.cu b/ggml/src/ggml-cuda/locala
 +        consume<DV>(sm, args, seq, head, hg, value_start, chunks, warp, lane);
 +    }
 +    __syncthreads();
++#endif
 +}
 +
 +// ----- host side -----
@@ -972,13 +976,13 @@ diff -ruN a/ggml/src/ggml-cuda/localai-gdn-ninfer.cuh b/ggml/src/ggml-cuda/local
 +#endif
 +}
 +
-+// True when the hardware can run the kernels (mma.sync with BF16 and TF32, cp.async, mbarrier).
++// True when the hardware can run the kernels (mma.sync with BF16 and TF32, cp.async, mbarrier with try_wait, which needs sm_90).
 +static inline bool localai_gdn_ninfer_hw_ok(int device) {
 +#if defined(GGML_USE_HIP) || defined(GGML_USE_MUSA)
 +    GGML_UNUSED(device);
 +    return false;
 +#else
-+    return ggml_cuda_info().devices[device].cc >= GGML_CUDA_CC_AMPERE;
++    return ggml_cuda_info().devices[device].cc >= GGML_CUDA_CC_HOPPER;
 +#endif
 +}
 +

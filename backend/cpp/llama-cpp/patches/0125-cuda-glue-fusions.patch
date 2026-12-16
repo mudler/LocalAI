@@ -555,7 +555,7 @@ new file mode 100644
 index 0000000..b2d29be
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-glue.cuh
-@@ -0,0 +1,80 @@
+@@ -0,0 +1,85 @@
 +#pragma once
 +
 +// LocalAI 0125: the closing norm of a GDN layer and the q8_1 quantiser of the matmul after it in one kernel.
@@ -625,9 +625,15 @@ index 0000000..b2d29be
 +
 +// a captured CUDA graph would keep the pointer of a buffer that a later, larger batch frees: no kept image while capturing
 +static inline bool localai_q8_capturing(cudaStream_t stream) {
++#if defined(GGML_USE_HIP)
++    hipStreamCaptureStatus capture = hipStreamCaptureStatusNone;
++    CUDA_CHECK(hipStreamIsCapturing(stream, &capture));
++    return capture != hipStreamCaptureStatusNone;
++#else
 +    cudaStreamCaptureStatus capture = cudaStreamCaptureStatusNone;
 +    CUDA_CHECK(cudaStreamIsCapturing(stream, &capture));
 +    return capture != cudaStreamCaptureStatusNone;
++#endif
 +}
 +
 +// at node i (an RMS_NORM): the closing norm of a GDN layer and the matmul after it; returns the number of nodes after i that ran
