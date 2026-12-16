@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/mudler/LocalAI/core/services/p2ppair"
 	"github.com/mudler/LocalAI/pkg/sqlitedb"
 	"gorm.io/driver/postgres"
@@ -27,10 +26,11 @@ func OpenSQLiteFile(path string) (*gorm.DB, error) {
 const postgresLockTimeout = "15s"
 
 // isLockTimeout reports whether err is PostgreSQL's lock_not_available
-// (SQLSTATE 55P03), which lock_timeout raises.
+// (SQLSTATE 55P03), which lock_timeout raises. It asks for the SQLSTATE and
+// not for the driver's error type: only the carrier may import the driver.
 func isLockTimeout(err error) bool {
-	var pgErr *pgconn.PgError
-	return errors.As(err, &pgErr) && pgErr.Code == "55P03"
+	var pgErr interface{ SQLState() string }
+	return errors.As(err, &pgErr) && pgErr.SQLState() == "55P03"
 }
 
 // InitDB initializes the auth database. If databaseURL starts with "postgres://"
