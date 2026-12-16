@@ -66,6 +66,9 @@ type Handlers struct {
 	clock func() time.Time
 	// incognito reads the incognito setting (see WithIncognito).
 	incognito func() schema.ChatsIncognito
+	// authOn says whether requests are authenticated; nil means that no
+	// message counts as typed (see WithTypedMessages).
+	authOn func() bool
 }
 
 // New returns the handlers. A nil models skips the model check.
@@ -94,6 +97,26 @@ func WithUserLookup(exists func(ctx context.Context, id string) (bool, error)) H
 // it the list says nothing and the page offers no incognito chat.
 func WithIncognito(setting func() schema.ChatsIncognito) HandlerOption {
 	return func(h *Handlers) { h.incognito = setting }
+}
+
+// TypedHeader is what the composer of the web UI adds to a message that a
+// person typed there. Nothing else in the web UI sends it: a suggestion, a
+// page, an app and the voice mode post without it, and so does everything the
+// server posts by itself.
+const TypedHeader = "X-LocalAI-Typed"
+
+// WithTypedMessages lets the message routes tell what a person typed at the web
+// UI (see typedAtWebUI). authOn says whether the server authenticates requests.
+// Without this option no message counts as typed.
+func WithTypedMessages(authOn func() bool) HandlerOption {
+	return func(h *Handlers) { h.authOn = authOn }
+}
+
+// typedAtWebUI reports whether the request carries words that the signed-in
+// person typed in their own browser tab. In a messaging chat such a message
+// gets the MCP and LocalAI tools.
+func (h *Handlers) typedAtWebUI(c echo.Context) bool {
+	return h.authOn != nil && c.Request().Header.Get(TypedHeader) == "true" && auth.IsOwnTab(c, h.authOn())
 }
 
 // WithClock sets the clock that the trigger hook reads, for a spec that moves
@@ -623,6 +646,7 @@ func (h *Handlers) Send(c echo.Context) error {
 		cmd = studiosvc.Command{Skill: req.Skill, Agent: req.Agent}
 	}
 	cmd.Skill, cmd.Agent = strings.TrimSpace(cmd.Skill), strings.TrimSpace(cmd.Agent)
+	cmd.Typed = h.typedAtWebUI(c)
 	// The text of a message sent with a skill or a plugin command is what
 	// the person typed after its name: its arguments, before any MCP context
 	// joins the text.
@@ -658,7 +682,11 @@ func (h *Handlers) EditPending(c echo.Context) error {
 	if err := c.Bind(&req); err != nil || req.Text == "" {
 		return fail(c, http.StatusBadRequest, "invalid_request_error", "text is required")
 	}
-	if err := h.svc.EditPending(c.Request().Context(), userID(c), c.Param("id"), c.Param("pid"), req.Text); err != nil {
+	edit := h.svc.EditPending
+	if h.typedAtWebUI(c) {
+		edit = h.svc.EditTypedPending
+	}
+	if err := edit(c.Request().Context(), userID(c), c.Param("id"), c.Param("pid"), req.Text); err != nil {
 		return failFor(c, err)
 	}
 	return c.JSON(http.StatusOK, map[string]bool{"updated": true})

@@ -605,8 +605,16 @@ func (s *Service) gateAddonTool(t session.Tool, permission, chat string, connect
 // bot, every sender the bot let in passes for such a tool (see everyoneWrite);
 // without the tick nothing changes.
 func (s *Service) gateAddonToolFor(t session.Tool, permission, chat string, connected, ownerData bool) (session.Tool, bool, string) {
+	return s.gateTool(t, permission, chat, func(chat string) func(string) (bool, string) {
+		return s.senderAllow(chat, connected, ownerData)
+	})
+}
+
+// gateTool is gateAddonToolFor with the check of the caller: allowOf gives the
+// check of what the turn of a chat holds.
+func (s *Service) gateTool(t session.Tool, permission, chat string, allowOf func(chat string) func(string) (bool, string)) (session.Tool, bool, string) {
 	_, audit := s.turnAllow(chat)
-	c := builtins.Chat{Allow: s.senderAllow(chat, connected, ownerData), Audit: audit}
+	c := builtins.Chat{Allow: allowOf(chat), Audit: audit}
 	if held, why := c.Holds(permission); !held {
 		return t, false, why
 	}
@@ -625,7 +633,7 @@ func (s *Service) gateAddonToolFor(t session.Tool, permission, chat string, conn
 		// A sub-agent runs on the tools of its parent chat: chat is that of
 		// the parent, whose running turn may be another sender's by now.
 		if child, ok := ctx.Value(subCallKey{}).(string); ok {
-			if held, why := s.senderAllow(child, connected, ownerData)(permission); !held {
+			if held, why := allowOf(child)(permission); !held {
 				addontools.OutcomeFrom(ctx).Deny(s.deniedCode(child, permission))
 				return "", fmt.Errorf("%s: %s", permission, why)
 			}
@@ -679,7 +687,7 @@ func asSubAgent(tools []session.Tool, child string) []session.Tool {
 func (s *Service) deniedCode(chat, capability string) string {
 	g, ok := s.access.get(chat)
 	switch {
-	case !ok:
+	case !ok || g.typedAlone():
 		return "no_grant"
 	case g.DeniedCodes[capability] != "":
 		return g.DeniedCodes[capability]

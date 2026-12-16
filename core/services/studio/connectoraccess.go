@@ -435,6 +435,46 @@ type turnGrant struct {
 	// Where is the name of the first sender and the chat of the turn, for the
 	// log of the tool decisions. It stays on this process.
 	Where eventWhere
+	// Typed says the turn holds a message that the owner of the chat typed at
+	// the web UI. Such a message gives the MCP tools and the LocalAI client
+	// tools (see agentToolsAllow) and no other permission, so a Typed grant
+	// holds no capability and no sender of its own. With is the grant of the
+	// senders whose messages the turn also holds, which then decides about
+	// those tools too; nil when there are none. A Typed grant is never sent to
+	// another process: the mark travels with the waiting message.
+	Typed bool
+	With  *turnGrant
+}
+
+// typedAlone is a turn that holds typed messages and no message of a sender:
+// for every permission but those of agentToolsAllow it has no sender.
+func (g turnGrant) typedAlone() bool { return g.Typed && g.With == nil }
+
+// ofSenders is what the senders of the turn hold, nil when it has none.
+func (g turnGrant) ofSenders() *turnGrant {
+	if g.Typed {
+		return g.With
+	}
+	return &g
+}
+
+// mergeTyped is merge when one of the two holds a typed message: the typed
+// words add nothing to what the senders may do, and take nothing from it for
+// the MCP and LocalAI client tools.
+func (g turnGrant) mergeTyped(o turnGrant) turnGrant {
+	with := g.ofSenders()
+	switch other := o.ofSenders(); {
+	case with == nil:
+		with = other
+	case other != nil:
+		m := with.merge(*other)
+		with = &m
+	}
+	out := turnGrant{Typed: true, With: with}
+	if with != nil {
+		out.Binding, out.Kind = with.Binding, with.Kind
+	}
+	return out
 }
 
 // senderMixed is the Sender of a turn with senders who were let in in
@@ -442,6 +482,9 @@ type turnGrant struct {
 const senderMixed = "mixed"
 
 func (g turnGrant) merge(o turnGrant) turnGrant {
+	if g.Typed || o.Typed {
+		return g.mergeTyped(o)
+	}
 	out := turnGrant{Binding: g.Binding, Kind: g.Kind, Direct: g.Direct && o.Direct, Paired: g.Paired && o.Paired, ImpliedWrite: g.ImpliedWrite && o.ImpliedWrite, EveryoneWrite: g.EveryoneWrite && o.EveryoneWrite, Sender: g.Sender, Where: g.Where}
 	if g.Sender != o.Sender {
 		out.Sender = senderMixed
@@ -709,9 +752,10 @@ func (a *accessState) end(chat string) *heldGrant {
 }
 
 // goOn gives the turn that continues an ended one, such as the next turn of a
-// goal, the grant that end returned, with the age it had.
+// goal, the grant that end returned, with the age it had. The right of a typed
+// message is not passed on: no one typed what starts that turn.
 func (a *accessState) goOn(chat string, h *heldGrant) {
-	if h == nil {
+	if h == nil || h.Typed {
 		return
 	}
 	a.mu.Lock()
@@ -829,6 +873,12 @@ func (a *accessState) carried(chat string, own bool, ownGrant *turnGrant, ownSen
 	}
 	for _, t := range taken {
 		var g *heldGrant
+		if t.Typed {
+			// The mark is stored with the message, so it is known on any
+			// process and after a restart. It ages as a sender's grant does.
+			judge(&heldGrant{turnGrant: turnGrant{Typed: true}, at: t.At}, nil)
+			continue
+		}
 		if h, ok := a.waiting[chat][t.ID]; ok {
 			g = &h
 		} else if t.Sender != nil {
@@ -1016,7 +1066,7 @@ func (s *Service) turnAllow(chat string) (allow func(string) (bool, string), aud
 	allow = func(capability string) (bool, string) {
 		g, ok := s.access.get(chat)
 		switch {
-		case !ok:
+		case !ok || g.typedAlone():
 			return false, "no sender of this conversation is authorized for " + capability
 		case slices.Contains(g.Caps, capability):
 			return true, ""
@@ -1028,6 +1078,10 @@ func (s *Service) turnAllow(chat string) (allow func(string) (bool, string), aud
 	}
 	audit = func(capability string, ok bool, reason string) {
 		g, _ := s.access.get(chat)
+		if g.typedAlone() {
+			// The log is of what senders did.
+			return
+		}
 		d := Decision{Capability: capability, Allowed: ok, Reason: reason}
 		if ok {
 			d.Via = "turn"

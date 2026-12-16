@@ -963,6 +963,10 @@ func (s *jsonStore) AddPendingFrom(_ context.Context, principal, id, text string
 	return s.addPending(principal, id, Pending{Text: text, Sender: sender})
 }
 
+func (s *jsonStore) AddPendingTyped(_ context.Context, principal, id, text string) (Pending, error) {
+	return s.addPending(principal, id, Pending{Text: text, Typed: true})
+}
+
 func (s *jsonStore) AddPendingTo(_ context.Context, principal, id, text string, to *session.Destination) (Pending, error) {
 	return s.addPending(principal, id, Pending{Text: text, To: to})
 }
@@ -1015,7 +1019,7 @@ func indexOf(ps []Pending, id string) int {
 	return -1
 }
 
-func (s *jsonStore) EditPending(_ context.Context, principal, id, pendingID, text string) error {
+func (s *jsonStore) EditPending(_ context.Context, principal, id, pendingID, text string, typed bool) error {
 	c, unlock, err := s.get(principal, id)
 	if err != nil {
 		return err
@@ -1031,6 +1035,7 @@ func (s *jsonStore) EditPending(_ context.Context, principal, id, pendingID, tex
 	next := c.chatState
 	next.Pending = append([]Pending(nil), c.Pending...)
 	next.Pending[i].Text = text
+	next.Pending[i].Typed = next.Pending[i].Typed && typed
 	if err := s.save(&next); err != nil {
 		return err
 	}

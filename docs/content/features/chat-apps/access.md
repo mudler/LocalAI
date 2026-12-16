@@ -206,15 +206,16 @@ The [LocalAI client tools]({{% relref "/features/chats-and-agents/localai-client
 rule: they run your models on a sender's word. A turn without the permission has none
 of them, directly or behind the tool search, and does not list the `localai` skill that
 teaches them. So a sender who is only answered has none, and neither has a turn that no
-sender started, you typing into the chat from the web page included. `describe_image` and
-`transcribe_audio` are not part of this group and need no permission: they read what
+sender started, except a message that you type yourself (see
+[When you write into a bot's chat](#when-you-write-into-a-bots-chat)). `describe_image`
+and `transcribe_audio` are not part of this group and need no permission: they read what
 the sender sends.
 
 What a sender may do belongs to the turn of their message, on a chat worker too,
 and ends with it. Only a turn that goes on by itself, such as the next turn of a
 goal, keeps it. A turn that no sender started has none of it: a loop or a wait
-that wakes the chat, the report of a background sub-agent, or you typing into
-that chat from the web page. A loop or a wait keeps only the permissions to wait
+that wakes the chat, the report of a background sub-agent, or a message of yours
+from the web page, apart from the two tool families below. A loop or a wait keeps only the permissions to wait
 and to run on a timer that the sender held when it was set (see
 [Loops]({{% relref "/features/chats-and-agents/chats-loops" %}})). A report of a
 sub-agent never joins the turn of a sender, and a message of a sender never joins
@@ -222,6 +223,26 @@ a turn that no sender started: it waits for a turn of its own. A background
 sub-agent holds what the sender held only while the turn that started it runs. A check of a wait
 runs with no sender too, so a `wait_for` on an MCP tool is refused in a messaging
 chat: call the tool in a turn, or wait on a URL or a job.
+
+#### When you write into a bot's chat
+
+A message that you type on the web page into the chat of a bot gets the MCP tools
+and the LocalAI client tools. It gets no other permission: the write tools of
+add-ons, sending files, proposing triggers and the rest still need what a sender
+may do.
+
+Only words that you type in the message box count: a new message, or an edit of a
+message that still waits. These do not: a suggestion, the **Continue** button, a
+message that a page or an app writes for you, the voice mode, an edit or a rerun of
+an earlier message, and a request with an API key. A loop, a wait, the report of a
+sub-agent, a resume and the next turn of a goal do not count either.
+
+- The weakest sender of a turn decides. When a turn also holds the message of a
+  sender, the tools are there only if that sender may use them.
+- The right ends with the turn. A message that waits keeps it for 2 hours.
+- The server accepts it only from the signed-in web page. Code that runs in that
+  page, such as the page of an add-on you installed, can send the same request.
+  On a server without authentication, any program that reaches the server can.
 
 The tick of `tools.write` is named "Let people who are not verified change things and use
 MCP and LocalAI tools", because that is who it is for. Connecting the agent to a connection

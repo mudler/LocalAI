@@ -816,6 +816,35 @@ func Run(newStore New) {
 		Expect(got[1].Sender).To(BeNil())
 	})
 
+	It("a typed message stays typed until something that did not type it changes it", func() {
+		s := newStore()
+		chat(s, "c1", "alice")
+		for _, text := range []string{"kept", "changed by a program", "changed by its writer"} {
+			Expect(s.AddPendingTyped(ctx(), "alice", "c1", text)).Error().NotTo(HaveOccurred())
+		}
+		plain, err := s.AddPending(ctx(), "alice", "c1", "posted")
+		Expect(err).NotTo(HaveOccurred())
+		waiting, err := s.Pending(ctx(), "alice", "c1")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(s.EditPending(ctx(), "alice", "c1", waiting[1].ID, "other words", false)).To(Succeed())
+		Expect(s.EditPending(ctx(), "alice", "c1", waiting[2].ID, "my words", true)).To(Succeed())
+		Expect(s.EditPending(ctx(), "alice", "c1", plain.ID, "my words", true)).To(Succeed())
+		typed := func(ps []store.Pending) []bool {
+			var out []bool
+			for _, p := range ps {
+				out = append(out, p.Typed)
+			}
+			return out
+		}
+		got, err := s.TakePending(ctx(), "alice", "c1")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(typed(got)).To(Equal([]bool{true, false, true, false}), "an edit never makes a message typed")
+		Expect(s.RestorePending(ctx(), "alice", "c1", []string{got[0].ID})).To(Succeed())
+		again, err := s.TakePending(ctx(), "alice", "c1")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(typed(again)).To(Equal([]bool{true}))
+	})
+
 	It("a pending message with no sender keeps its destination until it is taken", func() {
 		s := newStore()
 		chat(s, "c1", "alice")
@@ -852,11 +881,11 @@ func Run(newStore New) {
 		a, _ := s.AddPending(ctx(), "alice", "c1", "keep")
 		b, _ := s.AddPending(ctx(), "alice", "c1", "drop")
 		c, _ := s.AddPending(ctx(), "alice", "c1", "typo")
-		Expect(s.EditPending(ctx(), "alice", "c1", c.ID, "fixed")).To(Succeed())
+		Expect(s.EditPending(ctx(), "alice", "c1", c.ID, "fixed", false)).To(Succeed())
 		Expect(s.CancelPending(ctx(), "alice", "c1", b.ID)).To(Succeed())
 		got, _ := s.TakePending(ctx(), "alice", "c1")
 		Expect(texts(got)).To(Equal([]string{"keep", "fixed"}), "taken")
-		Expect(s.EditPending(ctx(), "alice", "c1", a.ID, "late")).To(MatchError(store.ErrDelivered), "edit after take")
+		Expect(s.EditPending(ctx(), "alice", "c1", a.ID, "late", false)).To(MatchError(store.ErrDelivered), "edit after take")
 		Expect(s.CancelPending(ctx(), "alice", "c1", a.ID)).To(MatchError(store.ErrDelivered), "cancel after take")
 	})
 
@@ -883,7 +912,7 @@ func Run(newStore New) {
 		calls := map[string]error{}
 		_, calls["AddPending"] = s.AddPending(ctx(), "bob", "c1", "x")
 		_, calls["Pending"] = s.Pending(ctx(), "bob", "c1")
-		calls["EditPending"] = s.EditPending(ctx(), "bob", "c1", p.ID, "x")
+		calls["EditPending"] = s.EditPending(ctx(), "bob", "c1", p.ID, "x", false)
 		calls["CancelPending"] = s.CancelPending(ctx(), "bob", "c1", p.ID)
 		_, calls["TakePending"] = s.TakePending(ctx(), "bob", "c1")
 		calls["RestorePending"] = s.RestorePending(ctx(), "bob", "c1", []string{p.ID})

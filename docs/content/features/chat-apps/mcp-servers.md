@@ -207,7 +207,8 @@ with `***` first. The API returns it as `output` in the answer of
   is saved. It never reads the bytes of a binary file.
 - **In a messaging chat** every MCP tool counts as a change, also one that only
   reads. The sender needs `tools.write`, or is paired with the bot (see
-  [Who may use a bot]({{% relref "/features/chat-apps/access" %}})).
+  [Who may use a bot]({{% relref "/features/chat-apps/access" %}})). A message that
+  you type into the chat on the web page has them too.
 - **Per chat switches.** The tools panel of a chat lists the connectors and the
   model's MCP servers with a switch each. See [Chats]({{% relref "/features/chats-and-agents/chats-tools#mcp-tools" %}}).
 

@@ -59,6 +59,9 @@ type Message struct {
 	Thread      string
 	ThreadLines int
 	ThreadCut   bool
+	// Typed says the owner of a messaging chat typed the message at the web UI.
+	// A message the server sends by itself never has it.
+	Typed bool
 	// Goal marks a message the server sends by itself to go on with the
 	// chat's goal. The transcript keeps it as a RoleGoal line of kind
 	// GoalLineContinue whose Rev is GoalTurn, so it never reads as typed by

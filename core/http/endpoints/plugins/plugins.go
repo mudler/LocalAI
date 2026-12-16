@@ -141,23 +141,10 @@ func (h *Handlers) prepare(c echo.Context) (*plugins.Service, plugins.Actor, boo
 //  3. It carries no tool, agent or MCP marker.
 //  4. ConfirmHeader equals confirm, which a form post or a link cannot set.
 func (h *Handlers) humanSurface(c echo.Context, confirm string) bool {
-	r := c.Request()
-	hd := r.Header
-	if confirm == "" || hd.Get(ConfirmHeader) != confirm {
+	if confirm == "" || c.Request().Header.Get(ConfirmHeader) != confirm {
 		return false
 	}
-	for _, name := range []string{"Authorization", "X-Api-Key", "Xi-Api-Key"} {
-		if hd.Get(name) != "" {
-			return false
-		}
-	}
-	if auth.GetAPIKey(c) != nil || !auth.IsWebSession(c, h.d.AuthOn) {
-		return false
-	}
-	if auth.HasToolContext(hd) {
-		return false
-	}
-	return auth.SameOriginFetch(r)
+	return auth.IsOwnTab(c, h.d.AuthOn)
 }
 
 // fail maps an error of the service to its answer (spec 16).

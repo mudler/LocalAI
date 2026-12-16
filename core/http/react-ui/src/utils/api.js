@@ -11,6 +11,8 @@ import { reportUnauthorized } from './sessionEvents'
 import { INCOGNITO_HEADER, forgetIncognitoChat, incognitoChatLevel, incognitoHeaders } from './incognito'
 
 const enc = encodeURIComponent
+// The mark of words a person typed (TypedHeader of the chat routes).
+const TYPED = { 'X-LocalAI-Typed': 'true' }
 const userQ = (userId) => userId ? `?user_id=${enc(userId)}` : ''
 
 async function handleResponse(response) {
@@ -314,19 +316,24 @@ export const chatsApi = {
   // With files the message goes as a form: the server saves the files in the
   // chat's folder of the user's workspace and the model gets their paths.
   // command: { skill } or { agent } of a message typed as a slash command.
-  send: async (id, text, files = [], command) => {
+  // typed says the person typed text in the composer. The server takes it from
+  // nothing else, so no caller but the composer may set it: in a messaging chat
+  // such a message gets the MCP and LocalAI tools.
+  send: async (id, text, files = [], command, { typed = false } = {}) => {
+    const mark = typed ? TYPED : {}
     const cmd = {}
     if (command?.skill) cmd.skill = command.skill
     if (command?.agent) cmd.agent = command.agent.id || command.agent
-    if (!files.length) return postJSON(API_CONFIG.endpoints.chatMessages(id), { text, ...cmd })
+    if (!files.length) return postJSON(API_CONFIG.endpoints.chatMessages(id), { text, ...cmd }, { headers: { 'Content-Type': 'application/json', ...mark } })
     const form = new FormData()
     form.append('text', text)
     Object.entries(cmd).forEach(([k, v]) => form.append(k, v))
     files.forEach(f => form.append('files', f, f.name))
-    const res = await fetch(apiUrl(API_CONFIG.endpoints.chatMessages(id)), { method: 'POST', body: form, headers: incognitoHeaders() })
+    const res = await fetch(apiUrl(API_CONFIG.endpoints.chatMessages(id)), { method: 'POST', body: form, headers: incognitoHeaders(mark) })
     return handleResponse(res)
   },
-  editPending: (id, pid, text) => fetchJSON(API_CONFIG.endpoints.chatPending(id, pid), { method: 'PATCH', body: JSON.stringify({ text }) }),
+  // A waiting message is edited in a text field, so the words are typed.
+  editPending: (id, pid, text) => fetchJSON(API_CONFIG.endpoints.chatPending(id, pid), { method: 'PATCH', body: JSON.stringify({ text }), headers: { 'Content-Type': 'application/json', ...TYPED } }),
   cancelPending: (id, pid) => fetchJSON(API_CONFIG.endpoints.chatPending(id, pid), { method: 'DELETE' }),
   sendNow: (id) => postJSON(API_CONFIG.endpoints.chatSendNow(id), {}),
   // Takes a chat out of the line of its agent, which has no free place.

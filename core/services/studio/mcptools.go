@@ -92,7 +92,9 @@ func (s *Service) gateSender(rec session.ChatRecord, given bool, source, label s
 	}
 	var out []session.Tool
 	for _, t := range tools {
-		gated, ok, why := s.gateAddonTool(t, contract.CapToolsWrite, rec.ID, given)
+		gated, ok, why := s.gateTool(t, contract.CapToolsWrite, rec.ID, func(chat string) func(string) (bool, string) {
+			return s.agentToolsAllow(chat, given)
+		})
 		if !ok {
 			held.addFrom(source, label, t.Name, strings.TrimSuffix(why, "."))
 			continue
@@ -108,8 +110,32 @@ func (s *Service) senderMayAct(rec session.ChatRecord, given bool) bool {
 	if rec.Origin != session.OriginConnector {
 		return true
 	}
-	ok, _ := builtins.Chat{Allow: s.senderAllow(rec.ID, given, false)}.Holds(contract.CapToolsWrite)
+	ok, _ := builtins.Chat{Allow: s.agentToolsAllow(rec.ID, given)}.Holds(contract.CapToolsWrite)
 	return ok
+}
+
+// agentToolsAllow is senderAllow for the MCP tools and the LocalAI client
+// tools, which a message that the owner typed at the web UI holds too (see
+// turnGrant.Typed). A turn that also holds a message of a sender follows the
+// senders.
+func (s *Service) agentToolsAllow(chat string, given bool) func(string) (bool, string) {
+	allow := s.senderAllow(chat, given, false)
+	return func(capability string) (bool, string) {
+		g, found := s.access.get(chat)
+		if !found || !g.Typed {
+			return allow(capability)
+		}
+		if g.With == nil {
+			return true, ""
+		}
+		if ok, _ := addonGate(*g.With, capability, given, false); ok {
+			return true, ""
+		}
+		if why := g.With.Denied[capability]; why != "" {
+			return false, why
+		}
+		return allow(capability)
+	}
 }
 
 // agentGiven says whether the chat has a saved agent: the given of gateSender.

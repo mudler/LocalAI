@@ -863,7 +863,9 @@ function ChatPage() {
         navigate(`/app/chats/${target}`)
       }
       stickToBottomRef.current = true
-      await chat.send(target, text, sending, command)
+      // Only the composer calls with no override. A suggestion and Continue
+      // hand in words that nobody typed.
+      await chat.send(target, text, sending, command, { typed: typeof override !== 'string' })
     } catch (e) {
       // Give the text and files back to the chat they were written in, unless
       // the user typed something else there. Another chat may be open by now.

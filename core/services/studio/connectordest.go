@@ -171,7 +171,8 @@ func (s *Service) takeElsewhere(ctx context.Context, p, conv string, not session
 	}
 	var to *session.Destination
 	var keep []store.Pending
-	taken, wait := reportsApart(taken, fromSender(taken))
+	// A typed message has no place, so it waits here and holds no report back.
+	taken, wait := reportsApart(taken, slices.ContainsFunc(taken, func(t store.Pending) bool { return t.Sender != nil }))
 	for _, t := range taken {
 		d := destinationOf(t)
 		if d == nil || d.SamePlace(not) || (to != nil && !to.SamePlace(*d)) {
@@ -314,11 +315,12 @@ func pendingIDs(ps []store.Pending) []string {
 // reportsApart keeps a message of a person of a messaging app and the report of
 // a sub-agent out of one turn: the report may bring text that another sender
 // asked for, and it must not run with the rights of this one. bySender says
-// that the turn is one a sender started; then the reports wait, else the
-// messages of senders do.
+// that the turn is one a person started; then the reports wait, else the
+// messages of persons do: a sender's, and one the owner typed, which would
+// lose its right in a turn that no one started.
 func reportsApart(taken []store.Pending, bySender bool) (keep []store.Pending, wait []string) {
 	for _, t := range taken {
-		held := t.Sender != nil
+		held := fromPerson(t)
 		if bySender {
 			held = t.Sender == nil && strings.HasPrefix(t.Text, subAgentFinishedPrefix)
 		}
@@ -331,27 +333,44 @@ func reportsApart(taken []store.Pending, bySender bool) (keep []store.Pending, w
 	return keep, wait
 }
 
-// fromSender says whether one of the messages was written by a person of a
-// messaging app.
-func fromSender(taken []store.Pending) bool {
-	return slices.ContainsFunc(taken, func(t store.Pending) bool { return t.Sender != nil })
-}
+// fromPerson says that a waiting message was written by a person of a messaging
+// app, or typed by the owner.
+func fromPerson(t store.Pending) bool { return t.Sender != nil || t.Typed }
+
+// fromSender says whether one of the messages was written by a person.
+func fromSender(taken []store.Pending) bool { return slices.ContainsFunc(taken, fromPerson) }
 
 // takeFor takes the waiting messages that a turn which starts, answering to,
 // may carry and leaves the others waiting. bySender says that a sender of a
 // messaging app already stands behind the turn. The caller holds no lock of
 // takeMu.
 func (s *Service) takeFor(ctx context.Context, p, conv string, to *session.Destination, bySender bool) ([]store.Pending, *session.Destination, error) {
-	return s.take(ctx, p, conv, to, func(taken []store.Pending) bool { return bySender || fromSender(taken) })
+	return s.take(ctx, p, conv, to, func(taken []store.Pending) ([]store.Pending, []string) {
+		return reportsApart(taken, bySender || fromSender(taken))
+	})
 }
 
 // takeMidTurn is takeFor for the running turn: who started it is settled, and
-// what arrives does not change that.
-func (s *Service) takeMidTurn(ctx context.Context, p, conv string, to *session.Destination, bySender bool) ([]store.Pending, *session.Destination, error) {
-	return s.take(ctx, p, conv, to, func([]store.Pending) bool { return bySender })
+// what arrives does not change that. typedOnly is a turn that runs for words
+// the owner typed and for no sender; a sender's message then waits for a turn
+// of its own, where it has all that the sender may do.
+func (s *Service) takeMidTurn(ctx context.Context, p, conv string, to *session.Destination, bySender, typedOnly bool) ([]store.Pending, *session.Destination, error) {
+	return s.take(ctx, p, conv, to, func(taken []store.Pending) ([]store.Pending, []string) {
+		keep, wait := reportsApart(taken, bySender)
+		if typedOnly {
+			keep = slices.DeleteFunc(keep, func(t store.Pending) bool {
+				if t.Sender != nil {
+					wait = append(wait, t.ID)
+				}
+				return t.Sender != nil
+			})
+		}
+		return keep, wait
+	})
 }
 
-func (s *Service) take(ctx context.Context, p, conv string, to *session.Destination, bySender func([]store.Pending) bool) ([]store.Pending, *session.Destination, error) {
+// take takes the waiting messages; split says which of them the turn carries.
+func (s *Service) take(ctx context.Context, p, conv string, to *session.Destination, split func([]store.Pending) ([]store.Pending, []string)) ([]store.Pending, *session.Destination, error) {
 	// A message put back is absent for a moment; takeMu keeps that moment from
 	// the check that drops the grants of messages that left the queue.
 	s.takeMu.Lock()
@@ -360,7 +379,7 @@ func (s *Service) take(ctx context.Context, p, conv string, to *session.Destinat
 	if err != nil {
 		return nil, to, err
 	}
-	mine, apart := reportsApart(taken, bySender(taken))
+	mine, apart := split(taken)
 	keep, wait, to := splitByDestination(mine, to)
 	wait = append(wait, apart...)
 	if len(wait) > 0 {

@@ -44,6 +44,14 @@ func NewStudioOAuth(app *application.Application) studioendpoint.HandlerOption {
 	}})
 }
 
+// NewStudioTypedMessages lets the message routes tell what a person typed at
+// the web UI from what a program posted.
+func NewStudioTypedMessages(app *application.Application) studioendpoint.HandlerOption {
+	return studioendpoint.WithTypedMessages(func() bool {
+		return app.AuthDB() != nil || len(app.ApplicationConfig().ApiKeys) > 0
+	})
+}
+
 // NewStudioIncognito gives the chat list the server's incognito setting.
 func NewStudioIncognito(app *application.Application) studioendpoint.HandlerOption {
 	return studioendpoint.WithIncognito(func() schema.ChatsIncognito {

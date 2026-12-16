@@ -1419,7 +1419,7 @@ func (c *Connectors) clearIdle(ctx context.Context, b connectors.Binding, chatID
 // cannot take a directive, so the message then goes without it.
 func (c *Connectors) start(ctx context.Context, b connectors.Binding, chatID, text string, up []session.Upload, earlier string) (SendResult, error) {
 	if earlier != "" {
-		res, err := c.svc.sendWithFiles(ctx, b.Owner, chatID, text, up, earlier, nil)
+		res, err := c.svc.sendWithFiles(ctx, b.Owner, chatID, text, up, earlier, nil, false)
 		if !errors.Is(err, ErrCommandBusy) {
 			return res, err
 		}

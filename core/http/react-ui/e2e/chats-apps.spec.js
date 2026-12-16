@@ -50,7 +50,7 @@ const toolLine = {
   },
 }
 
-async function stub(page, { resource, calls = [], sent = [] } = {}) {
+async function stub(page, { resource, calls = [], sent = [], marks = [] } = {}) {
   await mockChat(page)
   await page.route(/\/api\/chats(\?.*)?$/, route => route.fulfill({ json: { conversations: [chat], persistent: true, files: true } }))
   await page.route('**/api/notifications/events', route => route.abort())
@@ -58,6 +58,7 @@ async function stub(page, { resource, calls = [], sent = [] } = {}) {
   await page.route(/\/api\/chats\/c1\/messages(\?.*)?$/, (route) => {
     if (route.request().method() === 'POST') {
       sent.push(route.request().postDataJSON())
+      marks.push(route.request().headers()['x-localai-typed'])
       return route.fulfill({ json: { started: true } })
     }
     return route.fulfill({ json: { messages: [
@@ -120,7 +121,8 @@ test.describe('Chat MCP apps', () => {
 
   test('a message the app suggests waits for a click, and a link opens only after one', async ({ page, context }) => {
     const sent = []
-    await stub(page, { sent })
+    const marks = []
+    await stub(page, { sent, marks })
     await page.goto('/app/chats/c1')
     await expect(frame(page).locator('#out')).toHaveText('12:00 UTC')
 
@@ -130,6 +132,8 @@ test.describe('Chat MCP apps', () => {
     expect(sent).toEqual([])
     await ask.getByRole('button', { name: 'Send' }).click()
     await expect.poll(() => sent).toEqual([{ text: 'Show me March' }])
+    // The app wrote these words: they do not count as typed.
+    expect(marks).toEqual([undefined])
     await expect(ask).toBeHidden()
 
     await frame(page).locator('#badlink').click()
