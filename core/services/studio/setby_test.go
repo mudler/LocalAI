@@ -337,6 +337,27 @@ var _ = Describe("what a loop, a wait or a sub-agent of a bot's chat may use", f
 			Expect(used()).To(Equal([]int{1, 1}))
 		})
 
+		// The pairing alone would not keep the tools: taking the tick away is
+		// recorded, and holds paired people too.
+		It("loses them at its next run once the owner unticks tools.write, and so does a wait", func() {
+			chat := ask(paired, "arm loop")
+			loopID := only(chat).ID
+			ask(paired, "arm wait")
+			list, err := ls.ListChat(ctx, r.svc.Principal(alice), chat)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(list).To(HaveLen(2))
+			waitID := list[0].ID
+			if waitID == loopID {
+				waitID = list[1].ID
+			}
+			saveCaps(contract.CapLoopsWait, contract.CapLoopsStart)
+			wake(host, loopID)
+			Expect(r.h.Sent(chat)).To(ContainElement(ContainSubstring("do the check")), "the loop is still armed and runs")
+			Expect(used()).To(Equal([]int{0, 0}))
+			Expect(check(host, waitID).Watch.LastErr).NotTo(BeEmpty())
+			Expect(calls()).To(BeZero())
+		})
+
 		It("has nothing when the sender could not use the tools when it was set up, also after a tick", func() {
 			saveCaps(contract.CapLoopsWait, contract.CapLoopsStart)
 			chat := ask(paired, "arm loop")

@@ -258,9 +258,19 @@ started it ended, and the turn that receives its report.
 
 Such a turn reads what other people wrote in the chat since the work was set up,
 **including people whom the bot only answers**. Their words can steer what the
-model does with these tools. If that is not acceptable for a bot, turn off **Let
-the agent wait for a change** and **Let the agent run on a timer** for it, and the
-sub-agents of its agent.
+model does with these tools. If that is not acceptable for a bot:
+
+- Delete the loops and waits that are armed: **Stop** or **Stop wait** above the
+  message box, or `/loop stop`. Stopping a sub-agent ends its loop or wait.
+  **Let the agent wait for a change** and **Let the agent run on a timer** only
+  decide whether the model may arm new ones. An armed loop or wait still runs
+  after you turn them off.
+- Untick `tools.write` for the bot. Armed loops and waits then run without the
+  MCP tools and the LocalAI client tools from their next run, those of verified
+  people too. A bot that never had the tick gives a verified person these tools
+  through the pairing alone: remove the pairing there.
+- Switch off the **Sub-agents** tools of the bot's agent, so that no new
+  background sub-agent starts.
 
 #### When you write into a bot's chat
 
