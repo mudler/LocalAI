@@ -26,6 +26,16 @@ export function keyWords(key, field, language = '') {
   return by[language] || by[String(language).split('-')[0]] || key?.[field] || ''
 }
 
+// The add-on's word for its resources in the language of the page, else in
+// English; lang then says so, for a screen reader. Null without a word.
+export function resourceNoun(resource, language = '') {
+  if (!resource?.noun) return null
+  const primary = String(language).split('-')[0]
+  const own = resource.nouns?.[language] || resource.nouns?.[primary]
+  if (own?.noun) return { noun: own.noun, plural: own.nounPlural || own.noun }
+  return { noun: resource.noun, plural: resource.nounPlural || resource.noun, lang: primary === 'en' ? undefined : 'en' }
+}
+
 export const hasDestinations = view => Boolean(view?.notificationDestinations && view.purposes?.length && view.asks?.includes('connector.notify'))
 
 // The host already filtered this list by ownership, capability and approval.

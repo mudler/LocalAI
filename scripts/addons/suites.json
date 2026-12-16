@@ -3273,7 +3273,9 @@
           "keeps an agent whose every role is taken away",
           "types a preview refused for an older host or another SDK range as the install refusal, not as an outage",
           "reports an unavailable read as plain unavailability, without a log line",
-          "logs the cause of a preview it answers as an unavailable owner"
+          "logs the cause of a preview it answers as an unavailable owner",
+          "gives the word the add-on declares for its resources",
+          "reads that word from the manifest, and none from a manifest without one"
         ]
       },
       {
@@ -4560,7 +4562,9 @@
           "keeps an agent whose every role is taken away",
           "types a preview refused for an older host or another SDK range as the install refusal, not as an outage",
           "reports an unavailable read as plain unavailability, without a log line",
-          "logs the cause of a preview it answers as an unavailable owner"
+          "logs the cause of a preview it answers as an unavailable owner",
+          "gives the word the add-on declares for its resources",
+          "reads that word from the manifest, and none from a manifest without one"
         ]
       },
       {
@@ -5388,7 +5392,9 @@
           "keeps an agent whose every role is taken away",
           "types a preview refused for an older host or another SDK range as the install refusal, not as an outage",
           "reports an unavailable read as plain unavailability, without a log line",
-          "logs the cause of a preview it answers as an unavailable owner"
+          "logs the cause of a preview it answers as an unavailable owner",
+          "gives the word the add-on declares for its resources",
+          "reads that word from the manifest, and none from a manifest without one"
         ]
       }
     ]
@@ -6324,7 +6330,9 @@
           "keeps an agent whose every role is taken away",
           "types a preview refused for an older host or another SDK range as the install refusal, not as an outage",
           "logs the cause of a preview it answers as an unavailable owner",
-          "reports an unavailable read as plain unavailability, without a log line"
+          "reports an unavailable read as plain unavailability, without a log line",
+          "gives the word the add-on declares for its resources",
+          "reads that word from the manifest, and none from a manifest without one"
         ]
       }
     ]

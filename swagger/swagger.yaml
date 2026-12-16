@@ -413,6 +413,19 @@ definitions:
         example: paired
         type: string
     type: object
+  addons.DelegationNounView:
+    properties:
+      noun:
+        example: board
+        type: string
+      nounPlural:
+        example: boards
+        type: string
+      nouns:
+        additionalProperties:
+          $ref: '#/definitions/contract.ResourceText'
+        type: object
+    type: object
   addons.DelegationRequest:
     properties:
       agent:
@@ -592,6 +605,11 @@ definitions:
           allowed tool changed or is gone, or the agent gained an act grant that
           its runs do not hold until the caller saves again.
         type: boolean
+      resource:
+        allOf:
+        - $ref: '#/definitions/addons.DelegationNounView'
+        description: Resource is the add-on's word for its resources, when it declares
+          one.
       roles:
         items:
           $ref: '#/definitions/addons.DelegationKeyView'
@@ -2612,6 +2630,13 @@ definitions:
           type: string
         type: array
       kind:
+        type: string
+    type: object
+  contract.ResourceText:
+    properties:
+      noun:
+        type: string
+      nounPlural:
         type: string
     type: object
   contract.Result:

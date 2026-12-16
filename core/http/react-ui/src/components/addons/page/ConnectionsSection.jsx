@@ -8,6 +8,7 @@ import { MAX_CONNECTIONS, bindingNote } from '../../../addons/delegationCalls'
 import { bindingName, destinationFields, hasDestinations, keyWords, missingDefaults } from '../../../addons/delegationModel'
 import { CONNECTIONS_PATH } from '../../../utils/connectionsTabs'
 import DestinationFields from './DestinationFields'
+import ResourceNote from './ResourceNote'
 import { bindingOf, destinationWords, list, titleOf } from './words'
 
 export const NEW_CONNECTION = `${CONNECTIONS_PATH}?tab=messaging`
@@ -42,6 +43,7 @@ export default function ConnectionsSection({ setup, inbox }) {
         <div>
           <h3 id="ao-setup-connections" className="ao-box__title">{t('setup.connection.title')}</h3>
           <p className="ao-note">{t(setup.asks.reminderConnection ? 'connections.noteReminders' : several ? 'connections.note' : 'connections.noteOne')}</p>
+          {view.asks?.includes('connector.notify') && <ResourceNote resource={view.resource} plain="connections.sharedDefault" named="connections.sharedDefaultNoun" testId="delegation-connections-default" />}
         </div>
         {canAdd && (
           <Button size="sm" icon={!several && chosen.length ? 'swap' : 'plus'} disabled={busy} onClick={() => setEditing('')} data-testid="delegation-binding">

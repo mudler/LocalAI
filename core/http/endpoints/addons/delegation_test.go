@@ -75,7 +75,8 @@ var _ = Describe("the delegation routes", func() {
 					return asks(false, contract.InboxPostOp)
 				case "helper":
 					return DelegationAsks{Ops: []string{contract.ConnectorNotifyOp, contract.ConnectorActionsOp, contract.AgentRunOp, contract.AgentResultOp},
-						SeveralAgents: true, Delegation: helperDeclares}, true, nil
+						SeveralAgents: true, Delegation: helperDeclares,
+						Resource: &DelegationNounView{Noun: "bed", NounPlural: "beds", Nouns: map[string]contract.ResourceText{"de": {Noun: "Beet", NounPlural: "Beete"}}}}, true, nil
 				}
 				return DelegationAsks{}, false, nil
 			},
@@ -609,6 +610,24 @@ var _ = Describe("the delegation routes", func() {
 		Expect(code).To(Equal(400), body)
 		_, found, _ = store.Get(ctx, owner, "runner")
 		Expect(found).To(BeFalse())
+	})
+
+	It("gives the word the add-on declares for its resources", func() {
+		code, out, body := req(http.MethodGet, "helper", "")
+		Expect(code).To(Equal(200), body)
+		Expect(out.Resource).To(Equal(&DelegationNounView{Noun: "bed", NounPlural: "beds", Nouns: map[string]contract.ResourceText{"de": {Noun: "Beet", NounPlural: "Beete"}}}))
+		code, _, body = req(http.MethodGet, "notes", "")
+		Expect(code).To(Equal(200), body)
+		Expect(body).NotTo(ContainSubstring(`"resource"`))
+	})
+
+	It("reads that word from the manifest, and none from a manifest without one", func() {
+		texts := map[string]contract.ResourceText{"it": {Noun: "aiuola"}}
+		Expect(nounView(&contract.ResourceTools{Noun: "bed", NounPlural: "beds"}, texts)).To(Equal(&DelegationNounView{Noun: "bed", NounPlural: "beds", Nouns: texts}))
+		// Without a plural the noun stands for both.
+		Expect(nounView(&contract.ResourceTools{Noun: "bed"}, nil)).To(Equal(&DelegationNounView{Noun: "bed", NounPlural: "bed"}))
+		Expect(nounView(&contract.ResourceTools{}, texts)).To(BeNil())
+		Expect(nounView(nil, texts)).To(BeNil())
 	})
 
 	It("shows the purposes and roles the add-on declares, and reads a single connection as one for every purpose", func() {

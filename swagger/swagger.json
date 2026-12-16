@@ -29504,6 +29504,25 @@
                 }
             }
         },
+        "addons.DelegationNounView": {
+            "type": "object",
+            "properties": {
+                "noun": {
+                    "type": "string",
+                    "example": "board"
+                },
+                "nounPlural": {
+                    "type": "string",
+                    "example": "boards"
+                },
+                "nouns": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "$ref": "#/definitions/contract.ResourceText"
+                    }
+                }
+            }
+        },
         "addons.DelegationRequest": {
             "type": "object",
             "properties": {
@@ -29666,6 +29685,14 @@
                 "reconfirm": {
                     "description": "Reconfirm says that the caller must look at the choice again: an\nallowed tool changed or is gone, or the agent gained an act grant that\nits runs do not hold until the caller saves again.",
                     "type": "boolean"
+                },
+                "resource": {
+                    "description": "Resource is the add-on's word for its resources, when it declares one.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/addons.DelegationNounView"
+                        }
+                    ]
                 },
                 "roles": {
                     "type": "array",
@@ -32089,6 +32116,17 @@
                     }
                 },
                 "kind": {
+                    "type": "string"
+                }
+            }
+        },
+        "contract.ResourceText": {
+            "type": "object",
+            "properties": {
+                "noun": {
+                    "type": "string"
+                },
+                "nounPlural": {
                     "type": "string"
                 }
             }

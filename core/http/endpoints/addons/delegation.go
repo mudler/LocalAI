@@ -125,6 +125,8 @@ type DelegationResponse struct {
 	// (capabilities.delegation). Empty when it declares none.
 	Purposes []DelegationKeyView `json:"purposes"`
 	Roles    []DelegationKeyView `json:"roles"`
+	// Resource is the add-on's word for its resources, when it declares one.
+	Resource *DelegationNounView `json:"resource,omitempty"`
 	// InboxRemindersOnly says that the inbox shown here was chosen for
 	// reminders only and that the add-on now asks for an operation that would
 	// use it. It does not use it until the person saves again.
@@ -287,6 +289,8 @@ type DelegationAsks struct {
 	// Delegation is what the manifest declares in capabilities.delegation:
 	// the suggested agent setup, the agent roles and the notify purposes.
 	Delegation *contract.DelegationCapability
+	// Resource is the add-on's word for its resources; nil when it has none.
+	Resource *DelegationNounView
 	// Reminders says that the host reminds people of what the add-on reports.
 	// A person then chooses the inbox, connections and purposes for it; it
 	// grants the add-on no operation.
@@ -343,7 +347,7 @@ func GatewayDelegationAsks(gw *gateway.Gateway) func(ctx context.Context, a cont
 		}
 		for _, app := range list.Apps {
 			if app.ID == addonID {
-				return DelegationAsks{Ops: app.Delegable, SeveralAgents: app.SeveralAgents, Delegation: app.Delegation, Reminders: app.Reminders}, true, nil
+				return DelegationAsks{Ops: app.Delegable, SeveralAgents: app.SeveralAgents, Delegation: app.Delegation, Resource: nounView(app.Resources, app.ResourceTexts), Reminders: app.Reminders}, true, nil
 			}
 		}
 		return none, false, nil
@@ -466,7 +470,7 @@ func delegationView(c echo.Context, deps DelegationDeps, owner, id string, asked
 		Agent: d.Agent, AgentTools: []string{}, ToolsChanged: []string{}, Agents: []DelegationAgentOption{}, ToolChoices: []DelegationToolOption{}, ToolActs: []string{},
 		DelegatedAgents: []DelegatedAgentState{}, ToolNamesShown: d.ToolNamesShown(), SeveralAgents: asked.SeveralAgents,
 		ToolCalls: d.ToolCallsAllowed(), Conversations: d.ConversationsAllowed(), Inbox: d.InboxAllowed(), InboxRemindersOnly: inboxWidens, ConnectionsRemindersOnly: connectionsWiden,
-		Connections: connectionViews(d, asked.Delegation.PurposeIDs()), Purposes: purposeViews(asked.Delegation), Roles: roleViews(asked.Delegation)}
+		Connections: connectionViews(d, asked.Delegation.PurposeIDs()), Purposes: purposeViews(asked.Delegation), Roles: roleViews(asked.Delegation), Resource: asked.Resource}
 	roles := asked.Delegation.RoleIDs()
 	if !asksForAgents(asks) || deps.Agents == nil || deps.AgentTools == nil {
 		for _, ag := range d.Agents() {

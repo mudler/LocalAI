@@ -7,6 +7,7 @@ import { MAX_AGENTS } from '../../../addons/delegationCalls'
 import { agentName, canAddOther, emptyRoles, keyWords, remindersOnly } from '../../../addons/delegationModel'
 import AgentCard from './AgentCard'
 import ConnectionsSection from './ConnectionsSection'
+import ResourceNote from './ResourceNote'
 import Attention from './SetupNotices'
 
 // "Your setup": what the person lets the add-on use for them. Only what it
@@ -97,6 +98,7 @@ export default function SetupTab({ app, title, setup, items, onTools, onSection,
             <div>
               <h3 id="ao-setup-agents" className="ao-box__title">{t('setup.agents')}</h3>
               <p className="ao-note">{t(asks.run ? 'delegation.agentNote' : 'setup.agentsRead')}</p>
+              {roles.length > 0 && <ResourceNote resource={view.resource} plain="setup.rolesDefault" named="setup.rolesDefaultNoun" testId="delegation-roles-default" />}
               {roles.length > 0 && <p className="ao-note">{t('setup.rolesNote')}</p>}
             </div>
             {agents.length > 0 && panelButton('primary')}

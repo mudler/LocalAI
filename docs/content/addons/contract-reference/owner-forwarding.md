@@ -194,7 +194,9 @@ per-agent resources:
   else the manifest is refused.
 - The host names the resources in the agent form with `noun` and `nounPlural`, or
   their translation for the language of the page. `noun` is the singular fallback
-  when there is no plural. Main-app texts name no add-on and no noun.
+  when there is no plural. The add-on's **Your setup** page uses them too, to say
+  what the default agents and connections apply to. Other main-app texts name no
+  add-on and no noun.
 - The add-on is not told about the agent. The host checks the list of the agent
   before it forwards a call that names a resource, and filters the listing and the
   selection of a chat. See
