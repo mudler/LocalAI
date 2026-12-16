@@ -7281,7 +7281,12 @@
       "go: reaches a read tool",
       "go: reaches an action tool although its resource is the chat",
       "go: refuses the call, and does not reach the add-on, when the limit has too many entries",
-      "go: sets nothing for an add-on that did not opt in"
+      "go: sets nothing for an add-on that did not opt in",
+      "go: is asked once, and again by the next build",
+      "go: asks an owner that cannot answer once for the whole build",
+      "go: is asked once by readers that ask together, and timed",
+      "go: is never what a tool call is checked against",
+      "go: is not read after the build ended"
     ]
   },
   "tables-admin": {
