@@ -89,13 +89,16 @@ func (s *Service) chatToolsAll(ctx context.Context, x session.Access) (session.T
 		tools = append(slices.Clone(tools), s.loopTools(ctx, a, rec)...)
 		return session.TurnTools{Tools: tools, Prompt: prompt, Note: workNote}, nil
 	}
-	tools, conns, missing, heldAddons, err := s.scopedHostTools(ctx, a)
+	tools, conns, missing, held, err := s.scopedHostTools(ctx, a)
 	if err != nil {
 		var policyErr *providerPolicyError
 		if errors.As(err, &policyErr) {
 			return session.TurnTools{}, err
 		}
 		s.log.Warn("studio: host tools unavailable", "chat", a.ChatID, "error", err)
+	}
+	if held == nil {
+		held = &heldTools{}
 	}
 	// The tools of the user's MCP connectors go behind the tool search with
 	// the LocalAI groups when the setting says on; otherwise they are sent in
@@ -263,7 +266,7 @@ func (s *Service) chatToolsAll(ctx context.Context, x session.Access) (session.T
 	// not part of hostTools, so the admin tools never reach a sub-agent,
 	// whatever its parent names (the group refuses a sub-agent as well).
 	// A deferred connector tool still holds its name, so no LocalAI tool takes it.
-	aTools, aDeferred, aDeferredGroups, aPrompt, aNote := s.localaiTurn(ctx, a, x, rec, append(slices.Clone(tools), connDeferred...))
+	aTools, aDeferred, aDeferredGroups, aPrompt, aNote := s.localaiTurn(ctx, a, x, rec, append(slices.Clone(tools), connDeferred...), held)
 	// The deferred tools of the add-ons are a source of their own: the LocalAI
 	// groups keep their decision whatever add-ons are installed, and the
 	// add-on tools are decided by the same modes on their own size.
@@ -311,7 +314,7 @@ func (s *Service) chatToolsAll(ctx context.Context, x session.Access) (session.T
 	if absent != "" {
 		reserve = len(absent) + 1
 	}
-	if line := deniedToolsNoteReserve(rec, append(slices.Clone(built), heldAddons...), reserve); line != "" {
+	if line := deniedToolsNoteReserve(rec, append(slices.Clone(built), held.built()...), reserve); line != "" {
 		note = strings.TrimSpace(line + " " + note)
 		s.noteHeldBack(ctx, rec, line)
 	}

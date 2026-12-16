@@ -37,7 +37,7 @@ var _ = Describe("the grant of a turn of a messaging chat", func() {
 			mcpDeps(newFakeMCPConnectors(), fm), func(d *studio.Deps) {
 				as, err := agents.NewJSON("")
 				Expect(err).NotTo(HaveOccurred())
-				d.Agents = as
+				d.Agents, d.ClientTools = as, newFakeClientTools()
 			})
 		saved, err := svc.SaveAgent(ctx, alice, agents.Agent{Name: "Bot", Model: "m", MCPServers: []string{"crm"}})
 		Expect(err).NotTo(HaveOccurred())
@@ -102,6 +102,26 @@ var _ = Describe("the grant of a turn of a messaging chat", func() {
 
 	call := []studiotest.ToolStep{{Tool: mcpServerTool, Args: `{}`}, {Say: "done"}}
 	spawn := []studiotest.ToolStep{{Tool: "spawn_agent", Args: `{"task":"slow","wait":false}`}, {Say: "started"}}
+
+	DescribeTable("decides on a chat worker whether a turn has the LocalAI tools",
+		func(caps []string, has bool) {
+			setup(func(string) []studiotest.ToolStep { return []studiotest.ToolStep{{Say: "done"}} })
+			reply := svc.ServeStart(ctx, workerctl.ChatStartRequest{Principal: svc.Principal(alice), ChatID: chat, Text: "go",
+				Grant: &workerctl.ChatGrant{Binding: "x", Kind: "chatty", Senders: []string{"1"}, Caps: caps, Sender: studio.SenderListed}})
+			Expect(reply.Error).To(BeEmpty())
+			until("the turn", func() bool { return len(h.ToolNames(chat)) > 0 })
+			idle(svc, alice, chat)
+			if has {
+				Expect(h.ToolNames(chat)).To(ContainElements(clientNames()))
+				return
+			}
+			for _, name := range clientNames() {
+				Expect(h.ToolNames(chat)).NotTo(ContainElement(name))
+			}
+		},
+		Entry("a sender who may ask for changes", []string{contract.CapToolsWrite}, true),
+		Entry("a sender who may only be answered", []string(nil), false),
+	)
 
 	It("ends with the turn, so the report of a sub-agent runs with no rights", func() {
 		release := make(chan struct{})

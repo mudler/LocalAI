@@ -712,7 +712,8 @@ type heldGroup struct {
 }
 
 // heldSource is the tools of one server of tools that one reason holds back:
-// an add-on, or the MCP servers and connectors of the chat.
+// an add-on, the MCP servers and connectors of the chat, or the LocalAI client
+// group.
 type heldSource struct {
 	id, label string
 	tools     []string
@@ -755,24 +756,34 @@ func (h *heldTools) addFrom(id, label, name, why string) {
 }
 
 // built turns the groups into the entries deniedToolsNote reads: one per
-// reason, naming the tools it holds back.
+// reason, naming the tools it holds back. The note is short, so a list that
+// does not fit it names fewer tools of each source and keeps every source.
 func (h *heldTools) built() []builtins.Built {
 	var out []builtins.Built
 	for _, k := range h.order {
 		g := h.by[k]
-		parts := make([]string, len(g.from))
-		for i, src := range g.from {
-			names, more := src.tools, ""
-			if len(names) > maxHeldNames {
-				more = fmt.Sprintf(", and %d more", len(names)-maxHeldNames)
-				names = names[:maxHeldNames]
-			}
-			parts[i] = src.label + ": " + strings.Join(names, ", ") + more
+		reason := g.reason(maxHeldNames)
+		for names := maxHeldNames - 1; names > 0 && len(reason) > deniedNoteBudget; names-- {
+			reason = g.reason(names)
 		}
-		out = append(out, builtins.Built{ID: g.from[0].id, Reason: builtins.ReasonNotPermitted + ": " + g.why +
-			" " + heldMark + strings.Join(parts, "; ") + ")"})
+		out = append(out, builtins.Built{ID: g.from[0].id, Reason: builtins.ReasonNotPermitted + ": " + reason})
 	}
 	return out
+}
+
+// reason says why the group is held back and names up to limit tools of each
+// source.
+func (g *heldGroup) reason(limit int) string {
+	parts := make([]string, len(g.from))
+	for i, src := range g.from {
+		names, more := src.tools, ""
+		if len(names) > limit {
+			more = fmt.Sprintf(", and %d more", len(names)-limit)
+			names = names[:limit]
+		}
+		parts[i] = src.label + ": " + strings.Join(names, ", ") + more
+	}
+	return g.why + " " + heldMark + strings.Join(parts, "; ") + ")"
 }
 
 // enabledConnections is the set of connections the chat rec may use for the

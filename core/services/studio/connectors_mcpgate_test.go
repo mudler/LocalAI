@@ -10,7 +10,9 @@ import (
 	"github.com/mudler/LocalAI/core/config"
 	mcpendpoint "github.com/mudler/LocalAI/core/http/endpoints/mcp"
 	"github.com/mudler/LocalAI/core/services/studio"
+	"github.com/mudler/LocalAI/core/services/studio/adminskills"
 	"github.com/mudler/LocalAI/core/services/studio/agents"
+	"github.com/mudler/LocalAI/core/services/studio/builtinskills"
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
 	"github.com/mudler/LocalAI/core/services/studio/session"
 	"github.com/mudler/LocalAI/core/services/studio/studiotest"
@@ -48,10 +50,23 @@ func newFakeServerMCP() *fakeMCP {
 	return &fakeMCP{fns: []functions.Function{{Name: mcpServerTool, Description: "reads a customer", Parameters: map[string]any{"type": "object"}}}}
 }
 
+// makeImage is one of the LocalAI client tools, and hearing reads what the
+// sender sends, which is why the rule does not reach it.
+const (
+	makeImage = "generate_image"
+	hearing   = "transcribe_audio"
+)
+
+// asAskingSender gives the next turn of a messaging chat a sender who may ask
+// for changes, without whom the chat has no LocalAI tool.
+func asAskingSender(svc *studio.Service, chat string) {
+	svc.HoldSenderForTest(chat, connectors.Binding{ID: "x", Kind: "chatty", AgentID: "x", Enabled: true, Caps: []string{contract.CapToolsWrite}, Allow: []string{"11"}}, "11", true, time.Now())
+}
+
 // An MCP tool in a chat that a messaging app starts is an action, like the
 // action tool of an add-on: the person who wrote must be one who may ask for
-// changes.
-var _ = Describe("MCP tools in a messaging chat", func() {
+// changes. So is every tool of the LocalAI client group.
+var _ = Describe("MCP and LocalAI tools in a messaging chat", func() {
 	ctx := context.Background()
 	const (
 		chatID = "C1"
@@ -61,16 +76,21 @@ var _ = Describe("MCP tools in a messaging chat", func() {
 		fake  *postAddon
 		fc    *fakeMCPConnectors
 		fm    *fakeMCP
+		lc    *fakeClientTools
 		r     *connRig
 		slack connectors.Binding
 		steps []studiotest.ToolStep
+		sh    *shared
 	)
 	setup := func(more ...func(*studio.Deps)) {
-		fake, fc, fm = &postAddon{}, newFakeMCPConnectors(), newFakeServerMCP()
+		fake, fc, fm, lc = &postAddon{}, newFakeMCPConnectors(), newFakeServerMCP(), newFakeClientTools()
 		steps = []studiotest.ToolStep{{Say: "ok"}}
-		sh := newShared()
+		sh = newShared()
+		Expect(sh.files.SyncBuiltin(ctx, adminskills.With(builtinskills.FS()))).To(Succeed())
+		media, _ := newMediaService()
 		sh.deps = func(d *studio.Deps) {
 			mcpDeps(fc, fm)(d)
+			d.ClientTools, d.Media = lc, media
 			for _, f := range more {
 				f(d)
 			}
@@ -128,28 +148,37 @@ var _ = Describe("MCP tools in a messaging chat", func() {
 		defer fm.mu.Unlock()
 		return len(fc.calls), len(fm.calls)
 	}
-	callBoth := []studiotest.ToolStep{{Tool: mcpConnTool, Args: `{}`}, {Tool: mcpServerTool, Args: `{}`}, {Say: "ok"}}
+	callAll := []studiotest.ToolStep{{Tool: mcpConnTool, Args: `{}`}, {Tool: mcpServerTool, Args: `{}`}, {Tool: makeImage, Args: `{"prompt":"x"}`}, {Say: "ok"}}
 
 	DescribeTable("offers them only to a sender who may ask for changes",
 		func(arrange func(), sender string, offered bool) {
 			setup()
 			arrange()
-			steps = callBoth
-			_, tools, got := ask(sender)
+			steps = callAll
+			chat, tools, got := ask(sender)
 			c, s := calls()
+			Expect(tools).To(ContainElement(hearing), "the media tools are for every sender")
 			if offered {
 				Expect(tools).To(ContainElements(mcpConnTool, mcpServerTool))
-				// Other things can be held back from this sender; no MCP tool is.
+				Expect(tools).To(ContainElements(clientNames()))
+				Expect(r.h.TurnPrompt(chat)).To(ContainSubstring(indexLine(studio.ClientSkill)))
+				// Other things can be held back from this sender; none of these is.
 				Expect(got).NotTo(ContainSubstring(mcpConnTool))
-				Expect([]int{c, s}).To(Equal([]int{1, 1}))
+				Expect(got).NotTo(ContainSubstring(makeImage))
+				Expect([]int{c, s, lc.callCount()}).To(Equal([]int{1, 1, 1}))
 				return
 			}
 			Expect(tools).NotTo(ContainElement(mcpConnTool), "tools = %v", tools)
 			Expect(tools).NotTo(ContainElement(mcpServerTool), "tools = %v", tools)
+			for _, name := range clientNames() {
+				Expect(tools).NotTo(ContainElement(name), "tools = %v", tools)
+			}
+			Expect(r.h.TurnPrompt(chat)).NotTo(ContainSubstring(indexLine(studio.ClientSkill)))
 			Expect(got).To(ContainSubstring(studiotest.DeniedNoteStart))
 			Expect(got).To(ContainSubstring(mcpConnTool))
 			Expect(got).To(ContainSubstring(mcpServerTool))
-			Expect([]int{c, s}).To(Equal([]int{0, 0}))
+			Expect(got).To(ContainSubstring(makeImage))
+			Expect([]int{c, s, lc.callCount()}).To(Equal([]int{0, 0, 0}))
 		},
 		Entry("listed sender, tools.write ticked: offered", func() { tick() }, "12", true),
 		Entry("channel set to let everyone ask for actions, tools.write ticked: offered", func() {
@@ -176,11 +205,25 @@ var _ = Describe("MCP tools in a messaging chat", func() {
 		Entry("listed sender, tools.write not ticked: withheld", func() {}, "12", false),
 	)
 
+	It("keeps the tick of a bot whose add-ons have nothing to change", func() {
+		setup()
+		tick()
+		sh.addons.tools[alice] = append(sh.addons.tools[alice], studio.AddonTool{Name: "addon__tables__rows-insert", AddonID: "tables", Tool: "rows-insert", Action: true, ResourceScoped: true})
+		ag := r.agent
+		ag.Addons, ag.MCPServers = []string{"tables"}, nil
+		_, err := r.svc.SaveAgent(ctx, alice, ag)
+		Expect(err).NotTo(HaveOccurred())
+		steps = []studiotest.ToolStep{{Tool: makeImage, Args: `{"prompt":"x"}`}, {Say: "ok"}}
+		_, tools, _ := ask("12")
+		Expect(tools).To(ContainElement(makeImage))
+		Expect(lc.callCount()).To(Equal(1))
+	})
+
 	It("names the tools it holds back and why, within the note", func() {
 		setup()
 		_, _, got := ask("12")
 		Expect(got).To(ContainSubstring("The owner has not allowed this bot to change things in other services"))
-		Expect(got).To(ContainSubstring("(held back, MCP tools: " + mcpServerTool + ", " + mcpConnTool + ")"))
+		Expect(got).To(ContainSubstring("(held back, MCP tools: " + mcpServerTool + ", " + mcpConnTool + "; LocalAI tools: " + makeImage))
 	})
 
 	// Another sender can join a running turn: the grant narrows after the
@@ -203,16 +246,16 @@ var _ = Describe("MCP tools in a messaging chat", func() {
 			b.Caps = nil
 			r.svc.HoldSenderForTest(chat, b, "12", false, r.sh.clock.Now())
 		}
-		steps = append([]studiotest.ToolStep{{Tool: "narrow", Args: `{}`}}, callBoth...)
+		steps = append([]studiotest.ToolStep{{Tool: "narrow", Args: `{}`}, {Tool: "voice_profile", Args: `{"action":"create","name":"N","audio":"a.wav","transcript":"t"}`}}, callAll...)
 		_, tools, _ := ask("12")
-		Expect(tools).To(ContainElements(mcpConnTool, mcpServerTool))
-		for _, name := range []string{mcpConnTool, mcpServerTool} {
+		Expect(tools).To(ContainElements(mcpConnTool, mcpServerTool, makeImage, "voice_profile"))
+		for _, name := range []string{mcpConnTool, mcpServerTool, makeImage, "voice_profile"} {
 			res := r.h.ResultsFor(name)
 			Expect(res).To(HaveLen(1))
 			Expect(res[0].Err).To(MatchError(ContainSubstring("not permitted")), name)
 		}
 		c, s := calls()
-		Expect([]int{c, s}).To(Equal([]int{0, 0}))
+		Expect([]int{c, s, lc.callCount()}).To(Equal([]int{0, 0, 0}))
 		v, err := r.conns.Access(ctx, alice, slack.ID)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(slices.ContainsFunc(v.Recent, func(e studio.AccessEvent) bool {
@@ -226,20 +269,20 @@ var _ = Describe("MCP tools in a messaging chat", func() {
 		setup()
 		tick()
 		chat, tools, _ := ask("12")
-		Expect(tools).To(ContainElements(mcpConnTool, mcpServerTool))
+		Expect(tools).To(ContainElements(mcpConnTool, mcpServerTool, makeImage))
 		waitFor("the grant of the sender to end", func() bool {
 			ok, _ := r.svc.TurnAllowForTest(chat, contract.CapToolsWrite)
 			return !ok
 		})
 		idle(r.svc, alice, chat)
-		steps = callBoth
+		steps = callAll
 		Expect(r.svc.WakeForTest(ctx, alice, chat, "wake")).To(Succeed())
-		waitFor("the calls of the turn", func() bool { return len(r.h.ResultsFor(mcpServerTool)) == 1 })
-		for _, name := range []string{mcpConnTool, mcpServerTool} {
+		waitFor("the calls of the turn", func() bool { return len(r.h.ResultsFor(makeImage)) == 1 })
+		for _, name := range []string{mcpConnTool, mcpServerTool, makeImage} {
 			Expect(r.h.ResultsFor(name)[0].Err).To(HaveOccurred(), name)
 		}
 		c, s := calls()
-		Expect([]int{c, s}).To(Equal([]int{0, 0}))
+		Expect([]int{c, s, lc.callCount()}).To(Equal([]int{0, 0, 0}))
 	})
 
 	It("says on the access view what a turn would do", func() {
@@ -261,44 +304,55 @@ var _ = Describe("MCP tools in a messaging chat", func() {
 
 	It("leaves them in a web chat with the same agent", func() {
 		setup()
-		steps = callBoth
+		steps = callAll
 		rec, err := r.svc.Create(ctx, alice, studio.CreateInput{Model: "m", AgentID: r.agent.ID})
 		Expect(err).NotTo(HaveOccurred())
 		sent(r.svc, alice, rec.ID, "go")
 		idle(r.svc, alice, rec.ID)
-		Expect(r.h.ToolNames(rec.ID)).To(ContainElements(mcpConnTool, mcpServerTool))
+		Expect(r.h.ToolNames(rec.ID)).To(ContainElements(mcpConnTool, mcpServerTool, makeImage))
 		c, s := calls()
-		Expect([]int{c, s}).To(Equal([]int{1, 1}))
+		Expect([]int{c, s, lc.callCount()}).To(Equal([]int{1, 1, 1}))
 	})
 
 	DescribeTable("applies the same rule behind the tool search",
-		func(ticked bool) {
+		func(arrange func(), sender string, may bool) {
 			setup(withSearch(config.ToolSearchOn, 0))
-			if ticked {
-				tick()
-			}
+			arrange()
 			steps = []studiotest.ToolStep{
 				{Tool: "tool_search", Args: `{"query":"doc search"}`},
+				{Tool: "tool_search", Args: `{"query":"generate_image"}`},
 				{Tool: "tool_call", Args: `{"name":"doc_search","arguments":{}}`},
+				{Tool: "tool_call", Args: `{"name":"generate_image","arguments":{"prompt":"x"}}`},
 				{Say: "ok"},
 			}
-			_, tools, _ := ask("12")
+			_, tools, _ := ask(sender)
 			Expect(tools).NotTo(ContainElement(mcpConnTool), "deferred tools are not sent in full")
+			Expect(tools).NotTo(ContainElement(makeImage), "deferred tools are not sent in full")
 			found := ""
 			for _, res := range r.h.ResultsFor("tool_search") {
 				found += res.Out
 			}
 			c, _ := calls()
-			if ticked {
+			if may {
 				Expect(found).To(ContainSubstring(mcpConnTool))
-				Expect(c).To(Equal(1))
+				Expect(found).To(ContainSubstring(makeImage))
+				Expect([]int{c, lc.callCount()}).To(Equal([]int{1, 1}))
 				return
 			}
 			Expect(found).NotTo(ContainSubstring(mcpConnTool))
-			Expect(c).To(BeZero())
+			Expect(found).NotTo(ContainSubstring(makeImage))
+			Expect([]int{c, lc.callCount()}).To(Equal([]int{0, 0}))
 		},
-		Entry("a sender who may ask for changes", true),
-		Entry("a sender who may not", false),
+		Entry("a sender who may ask for changes", func() { tick() }, "12", true),
+		Entry("a listed sender without the tick", func() {}, "12", false),
+		Entry("a channel set to answer only", func() {
+			tick()
+			edit(func(b *connectors.Binding) { b.Allow = []string{chatID} })
+		}, "99", false),
+		Entry("a bot that accepts anyone", func() {
+			tick()
+			edit(func(b *connectors.Binding) { b.AcceptAny, b.Allow = true, nil })
+		}, "99", false),
 	)
 })
 

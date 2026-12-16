@@ -814,6 +814,7 @@ var _ = Describe("the LocalAI client tools of the chats, end to end", func() {
 			Expect(err).NotTo(HaveOccurred())
 			rec, err := r.svc.CreateAs(ctx, bob, studio.CreateInput{Model: "m", AgentID: saved.ID}, studio.Origin{Kind: session.OriginConnector, ID: "x"})
 			Expect(err).NotTo(HaveOccurred())
+			asAskingSender(r.svc, rec.ID)
 			r.sayIn(bob, rec.ID, msg("voice_profile", e2eCreateArgs))
 			Expect(r.result(rec.ID, "voice_profile").Out).To(ContainSubstring("not in a messaging chat"))
 
@@ -848,6 +849,9 @@ var _ = Describe("the LocalAI client tools of the chats, end to end", func() {
 				rec, err = r.svc.CreateAs(ctx, owner, studio.CreateInput{Model: "m", AgentID: a.ID}, studio.Origin{Kind: origin, ID: "x"})
 			}
 			Expect(err).NotTo(HaveOccurred())
+			if origin == session.OriginConnector {
+				asAskingSender(r.svc, rec.ID)
+			}
 			r.sayIn(owner, rec.ID, "hi")
 			return rec.ID
 		}

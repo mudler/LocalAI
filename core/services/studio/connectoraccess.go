@@ -1459,19 +1459,19 @@ func (c *Connectors) accessOf(ctx context.Context, b connectors.Binding, only st
 		}
 		for _, name := range contract.ConnectorCapabilityNames() {
 			if name == contract.CapToolsWrite {
-				// The MCP tools of the agent and the write tools of the
-				// add-ons it is connected to need no tick for the owner and
-				// paired senders.
+				// The MCP and LocalAI tools of the agent and the write tools
+				// of the add-ons it is connected to need no tick for the owner
+				// and paired senders.
 				off := c.offReason(ctx, b, name)
 				d := AuthorizeConnected(bind, kind, s, now, off, covered)
 				implied := impliedWrite(bind, s, now, off)
-				if !d.Allowed && sight.mcp && implied {
+				if !d.Allowed && sight.acts && implied {
 					d = Decision{Capability: name, Allowed: true, Via: ViaAgentConnection}
 				}
-				// Without MCP tools the permission covers the add-on tools
-				// only. When all of them run for this sender, nothing of it
-				// is refused.
-				if !d.Allowed && !sight.mcp && !unknown && !unread && !sight.handover && writes > 0 && open == writes {
+				// Without MCP and LocalAI tools the permission covers the
+				// add-on tools only. When all of them run for this sender,
+				// nothing of it is refused.
+				if !d.Allowed && !sight.acts && !unknown && !unread && !sight.handover && writes > 0 && open == writes {
 					d = Decision{Capability: name, Allowed: true, Via: openVia}
 				}
 				switch {

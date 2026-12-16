@@ -162,6 +162,7 @@ var _ = Describe("the voice_profile tool and the consent of a person", func() {
 		Expect(err).NotTo(HaveOccurred())
 		rec, err := r.svc.CreateAs(ctx, "root", studio.CreateInput{Model: "m", AgentID: saved.ID}, studio.Origin{Kind: session.OriginConnector, ID: "x"})
 		Expect(err).NotTo(HaveOccurred())
+		asAskingSender(r.svc, rec.ID)
 		r.turnNames("root", rec.ID)
 		res := r.h.ResultsFor(localaitools.ToolVoiceProfile)
 		Expect(res).To(HaveLen(1))
@@ -268,6 +269,7 @@ var _ = Describe("the guards of the voice tools in a messaging chat", func() {
 		GinkgoHelper()
 		raw, err := json.Marshal(map[string]any{"name": name, "arguments": arguments})
 		Expect(err).NotTo(HaveOccurred())
+		asAskingSender(r.svc, id)
 		r.sayIn(bob, id, msg("tool_call", string(raw)))
 		return said(r.result(id, "tool_call"))
 	}

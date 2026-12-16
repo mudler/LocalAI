@@ -132,14 +132,15 @@ Discord channel) has a trust level, `allow_trust` in the API, a map from the ent
   the channel, in a thread of it too, is treated like a listed person for the
   capabilities that are not sensitive: sending files, proposing triggers, talk-back and
   the like. The ticked permissions of the connection and the grants of the agent still
-  apply, so with an empty ceiling nothing is allowed. The add-on write tools and the MCP
-  tools still need `tools.write` ticked on the connection (the paired rule is unchanged). Sensitive
+  apply, so with an empty ceiling nothing is allowed. The add-on write tools, the MCP
+  tools and the LocalAI client tools still need `tools.write` ticked on the connection
+  (the paired rule is unchanged). Sensitive
   capabilities, such as saving to the owner's notes or knowledge, still need a
   pairing, and the personal notes are still read for paired senders only.
 - `answer` (**Answer only**): the bot answers there, but members who are not listed get
-  no capability. This is the level of an entry stored before the setting existed, so an
-  upgrade never widens trust. It is also the level of an entry that an API client adds
-  without `allow_trust`.
+  no capability, so they have no MCP tool and no LocalAI client tool. This is the level
+  of an entry stored before the setting existed, so an upgrade never widens trust. It
+  is also the level of an entry that an API client adds without `allow_trust`.
 
 On the settings page, **Who can talk to the bot** is one choice, **Only people I choose**
 (the default) or **Anyone who can message it** (`accept_any`, with its warning and
@@ -175,7 +176,8 @@ channel to `act`, in the form, until you save).
 
 The access view and the log name the way a sender got a capability: `allowlist`,
 `paired`, `channel` (a member of a channel set to `act`), `agent-connection` (the write
-tools of an add-on the agent is connected to, and the agent's MCP tools) or `role:<id>`. If several people share one turn, the turn gets only what
+tools of an add-on the agent is connected to, and the agent's MCP and LocalAI client tools)
+or `role:<id>`. If several people share one turn, the turn gets only what
 all of them may do. A message that waits narrows a turn from the moment
 the turn takes it, not before, and the grant of a waiting message counts for 2 hours:
 a message taken later gets a turn with no capabilities. A message whose sender the
@@ -199,6 +201,15 @@ A tool that only reads counts as well, because the server does not trust what an
 MCP server says about its own tools. A sender who may not use them gets none, and
 a call checks again, so a sender who joins a running turn narrows it.
 
+The [LocalAI client tools]({{% relref "/features/chats-and-agents/localai-client-tools#tool-groups" %}})
+(images, speech, sound and video, saved voices and so on) follow the same
+rule: they run your models on a sender's word. A turn without the permission has none
+of them, directly or behind the tool search, and does not list the `localai` skill that
+teaches them. So a sender who is only answered has none, and neither has a turn that no
+sender started, you typing into the chat from the web page included. `describe_image` and
+`transcribe_audio` are not part of this group and need no permission: they read what
+the sender sends.
+
 What a sender may do belongs to the turn of their message, on a chat worker too,
 and ends with it. Only a turn that goes on by itself, such as the next turn of a
 goal, keeps it. A turn that no sender started has none of it: a loop or a wait
@@ -212,8 +223,8 @@ sub-agent holds what the sender held only while the turn that started it runs. A
 runs with no sender too, so a `wait_for` on an MCP tool is refused in a messaging
 chat: call the tool in a turn, or wait on a URL or a job.
 
-The tick of `tools.write` is named "Let people who are not verified change things with
-add-on and MCP tools", because that is who it is for. Connecting the agent to a connection
+The tick of `tools.write` is named "Let people who are not verified change things and use
+MCP and LocalAI tools", because that is who it is for. Connecting the agent to a connection
 of an add-on already says that the agent may use it, so the write tools of that
 add-on need no tick for you and for the people you paired with the bot. All of
 these must hold:
@@ -225,8 +236,9 @@ these must hold:
 - that connection is not in write mode `off`;
 - you did not take the tick away after setting it (see below).
 
-The MCP tools that the agent names follow the same rule. They have no connection
-selection and no write mode, so only the first and the last line apply to them.
+The MCP tools that the agent names and the LocalAI client tools follow the same rule.
+They have no connection selection and no write mode, so only the first and the last line
+apply to them.
 
 The write mode (`propose` or `auto`) and the approval setting keep deciding whether
 a call runs at once or waits for a confirmation: this changes only whether the tool
@@ -249,13 +261,13 @@ The access view says it for each kind of sender, with the rule that a turn uses.
 `tools.write`, each entry of `addon_tools` carries `decisions`: for each kind of sender,
 whether the write tools of that add-on run, with the way (`own-data` when only the rule
 for your own data opens them, `agent-connection` when the connection of the agent does).
-This can differ from the decision of the permission itself, which holds for the MCP tools.
-When the agent has no MCP tools and every add-on tool runs for a sender, the permission
-reads as allowed for that sender too.
+This can differ from the decision of the permission itself, which holds for the MCP and
+LocalAI client tools. When the agent has neither and every add-on tool runs for a sender,
+the permission reads as allowed for that sender too.
 `addon_tools_unknown` says that the tools of an add-on of the agent cannot be read now, so
 the list is not complete. The paired sender shows the
 permission as allowed "because this person is verified and the agent is connected to
-the add-on or has MCP tools" (the `agent-connection` way), and the other senders show the reason
+the add-on or has MCP or LocalAI tools" (the `agent-connection` way), and the other senders show the reason
 `connection_permission_off`. The table of the connection page has one sub-row for each
 add-on tool. It says that paired people can use the tools because the agent is
 connected to the named connection (with its write mode) and that the others need the
@@ -297,7 +309,7 @@ switch of its row is on. Each other cell is an icon and a word: Yes, Asks first,
 **Not known**. A cell reads Not known when the answer is not certain: LocalAI could not read all
 that the agent uses (the decision has `unknown` and the code `not_read`), or the answer differs
 between verified people (`own_accounts_only`): your own accounts can hand work to a saved agent
-that has MCP tools, and other verified people cannot. The
+that has MCP or LocalAI tools, and other verified people cannot. The
 page decides nothing for those cells: each one comes from the answer of
 `POST /api/chats/connectors/{id}/access/preview`, which the page calls with the form as it is,
 including `allow_trust`, `channels` (the places the bot may post) and `approval_mode`. The answer

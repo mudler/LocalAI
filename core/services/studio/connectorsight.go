@@ -10,13 +10,14 @@ import (
 	"github.com/mudler/LocalAI/core/services/studio/session"
 )
 
-// agentSight is what the permission view can tell about the MCP tools that a
-// turn of the bot reaches.
+// agentSight is what the permission view can tell about the tools that a turn
+// of the bot reaches and that gateSender holds to tools.write: MCP tools and
+// the LocalAI client tools.
 type agentSight struct {
-	// mcp says that the agent of the bot gives its chats MCP tools.
-	mcp bool
+	// acts says that the agent of the bot gives its chats such tools.
+	acts bool
 	// handover says that a turn of the owner's own accounts can hand work to
-	// a saved agent that gives MCP tools. Those tools then run for what the
+	// a saved agent that gives such tools. Those tools then run for what the
 	// sender of that turn holds.
 	handover bool
 	// unread says that the agent, its connectors or the saved agents could
@@ -24,7 +25,7 @@ type agentSight struct {
 	unread bool
 }
 
-// sightOf reads the MCP tools of the agent of b and of the saved agents it may
+// sightOf reads the tools of the agent of b and of the saved agents it may
 // hand work to, with the reads and the rules that a turn uses.
 func (c *Connectors) sightOf(ctx context.Context, b connectors.Binding) agentSight {
 	s := c.svc
@@ -39,12 +40,12 @@ func (c *Connectors) sightOf(ctx context.Context, b connectors.Binding) agentSig
 		return agentSight{unread: readFailed(err)}
 	}
 	mcp, err := s.agentMCP(ctx, b.Owner, ag)
-	out := agentSight{mcp: mcp, unread: readFailed(err)}
+	out := agentSight{acts: mcp || s.givesClientTools(ctx, b.Owner, ag), unread: readFailed(err)}
 	// Only an account that the owner marked as their own starts a saved
 	// agent from a messaging chat (see ownerTurn).
 	now := c.o.Clock()
-	if !mcp && slices.ContainsFunc(b.Paired, func(p connectors.PairedSender) bool { return b.IsMe(p.SenderID, now) }) {
-		out.handover, err = s.handsToMCP(ctx, b.Owner, ag)
+	if !out.acts && slices.ContainsFunc(b.Paired, func(p connectors.PairedSender) bool { return b.IsMe(p.SenderID, now) }) {
+		out.handover, err = s.handsToActing(ctx, b.Owner, ag)
 		out.unread = out.unread || readFailed(err)
 	}
 	return out
@@ -56,9 +57,10 @@ func readFailed(err error) bool {
 	return err != nil && !errors.Is(err, agents.ErrNotFound) && !errors.Is(err, ErrProjectUnavailable)
 }
 
-// handsToMCP says whether a chat of the agent ag in a messaging app may hand
-// work to a saved agent that gives MCP tools, by the rules of spawn_agent.
-func (s *Service) handsToMCP(ctx context.Context, owner string, ag agents.Agent) (bool, error) {
+// handsToActing says whether a chat of the agent ag in a messaging app may
+// hand work to a saved agent that gives tools which gateSender holds, by the
+// rules of spawn_agent.
+func (s *Service) handsToActing(ctx context.Context, owner string, ag agents.Agent) (bool, error) {
 	if s.handovers == nil {
 		return false, nil
 	}
@@ -77,7 +79,7 @@ func (s *Service) handsToMCP(ctx context.Context, owner string, ag agents.Agent)
 		if err != nil {
 			failed = err
 		}
-		if mcp && s.agentFitsChat(ctx, chat, other) == nil {
+		if (mcp || s.givesClientTools(ctx, owner, other)) && s.agentFitsChat(ctx, chat, other) == nil {
 			return true, nil
 		}
 	}

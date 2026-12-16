@@ -9,6 +9,7 @@ import (
 
 	"github.com/mudler/LocalAI/core/services/studio"
 	"github.com/mudler/LocalAI/core/services/studio/agents"
+	"github.com/mudler/LocalAI/core/services/studio/builtins"
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
 	"github.com/mudler/LocalAI/core/services/studio/handover"
 	"github.com/mudler/LocalAI/core/services/studio/mcpconns"
@@ -34,14 +35,22 @@ var _ = Describe("the permission view and the tools of a turn", func() {
 		tables = "addon__tables__row-add"
 	)
 	var (
-		fake *postAddon
-		r    *connRig
-		bot  connectors.Binding
+		fake        *postAddon
+		r           *connRig
+		bot         connectors.Binding
+		clientTools bool
 	)
+	BeforeEach(func() { clientTools = false })
 	setupAgent := func(addons, servers []string) {
 		fake = &postAddon{}
 		sh := newShared()
-		sh.deps = mcpDeps(newFakeMCPConnectors(), newFakeServerMCP())
+		base := mcpDeps(newFakeMCPConnectors(), newFakeServerMCP())
+		sh.deps = func(d *studio.Deps) {
+			base(d)
+			if clientTools {
+				d.ClientTools = newFakeClientTools()
+			}
+		}
 		schema := json.RawMessage(`{"type":"object","properties":{"text":{"type":"string"}}}`)
 		sh.addons.tools[alice] = append(sh.addons.tools[alice],
 			studio.AddonTool{Name: diary, AddonID: "diary", Tool: "entry-add", Description: "adds an entry", Schema: schema, OwnerData: true, Action: true, Permission: contract.CapToolsWrite},
@@ -221,6 +230,35 @@ var _ = Describe("the permission view and the tools of a turn", func() {
 		Entry("own data and an add-on that cannot be read", answerOnly, true, []string{"diary", "stopped"}, false, ""),
 	)
 
+	// The LocalAI tools follow the permission as the MCP tools do, so its line
+	// tells the truth about a bot that has them and no MCP server.
+	DescribeTable("says for each sender whether the turn has the LocalAI tools",
+		func(w who, ticked bool, addons []string, offered bool) {
+			clientTools = true
+			setupAgent(addons, nil)
+			edit(func(b *connectors.Binding) {
+				if ticked {
+					b.Caps = []string{contract.CapToolsWrite}
+				}
+				if w.arrange != nil {
+					w.arrange(b)
+				}
+			})
+			v, err := r.conns.Access(ctx, alice, bot.ID)
+			Expect(err).NotTo(HaveOccurred())
+			tools := ask(w.sender, w.roles)
+			Expect(slices.Contains(tools, "generate_image")).To(Equal(offered), "turn, tools = %v", tools)
+			Expect(general(v, w.subject).Allowed).To(Equal(offered), "view: %+v", general(v, w.subject))
+		},
+		Entry("paired, not ticked", paired, false, []string{"diary", "tables"}, true),
+		Entry("listed, ticked", listed, true, []string{"diary"}, true),
+		Entry("channel set to let everyone act, ticked", channelActs, true, []string{"diary"}, true),
+		Entry("listed, not ticked", listed, false, []string{"diary"}, false),
+		// Every add-on tool of this bot runs for them, the LocalAI tools not.
+		Entry("channel set to answer only, ticked", answerOnly, true, []string{"diary"}, false),
+		Entry("bot that accepts anyone, ticked", anyone, true, []string{"diary"}, false),
+	)
+
 	// An add-on of the agent that gives no tool now cannot be judged: the view
 	// says that it does not know, and does not call the bot closed.
 	It("says when it cannot read the tools of an add-on of the agent", func() {
@@ -389,6 +427,26 @@ var _ = Describe("what the permission view does not know", func() {
 		Entry("says refused when no account is the owner's", []string{"crm"}, false, true, false),
 		Entry("says refused when the agent may not call saved agents", []string{"crm"}, true, false, false),
 	)
+
+	It("does not call it refused when the saved agent has the LocalAI tools alone", func() {
+		sh := newShared()
+		sh.deps = func(d *studio.Deps) { d.ClientTools = newFakeClientTools() }
+		r := newHandoverRig(sh, connStore(), newJSONHandovers(),
+			func(workspace.Actor, string) []studiotest.ToolStep { return []studiotest.ToolStep{{Say: "ok"}} })
+		own := r.agent
+		own.BuiltinsOff = []string{builtins.GroupLocalAIClient}
+		Expect(sh.agents.Put(ctx, own)).To(Succeed())
+		withoutToolsWrite(r.connRig, r.binding)
+		edit, err := r.store.GetBinding(ctx, r.binding.ID)
+		Expect(err).NotTo(HaveOccurred())
+		edit.WriteTickRemoved = false
+		Expect(r.store.PutBinding(ctx, edit)).To(Succeed())
+		v, err := r.conns.Access(ctx, alice, r.binding.ID)
+		Expect(err).NotTo(HaveOccurred())
+		d := decision(v, "paired", contract.CapToolsWrite)
+		Expect(d.Unknown).To(BeTrue(), "%+v", d)
+		Expect(decision(v, "listed", contract.CapToolsWrite).Unknown).To(BeFalse())
+	})
 })
 
 func newJSONHandovers() handover.Store {

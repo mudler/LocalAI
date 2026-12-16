@@ -54,7 +54,7 @@ for (const width of [1280, 375]) {
       // Not ticked: the host says the connection does not allow it, which reads Off.
       await expect(cell('files.upload', 'paired')).toHaveAttribute('data-state', 'off')
       // The add-on tools, as sub-rows of the permission to change things in connected services.
-      await expect(mx.getByTestId('connector-matrix-row-tools.write')).toContainText('Change things in connected services')
+      await expect(mx.getByTestId('connector-matrix-row-tools.write')).toContainText('Change things; MCP and LocalAI tools')
       await expect(mx.getByTestId('connector-matrix-row-tools.write:tracker:create-issue')).toContainText('tracker: create-issue')
       await expect(cell('tools.write:tracker:create-issue', 'paired')).toHaveAttribute('data-state', 'waiting')
       await expect(cell('tools.write:tracker:create-issue', 'paired')).toContainText('Waiting for a person')

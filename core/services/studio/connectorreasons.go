@@ -205,7 +205,7 @@ var blockTable = map[string]blockInfo{
 		"LocalAI could not read all that the agent uses, such as its add-ons or connections, so it cannot say whether the bot can {action}.",
 		"It is not known right now whether this bot can {action}."},
 	CodeOwnAccountsOnly: {ByConnection,
-		"For your own accounts the bot can hand work to a saved agent that has MCP tools, and those tools run there. Other verified people need the permission.",
+		"For your own accounts the bot can hand work to a saved agent that has MCP or LocalAI tools, and those tools run there. Other verified people need the permission.",
 		"This bot can {action} only for some verified people."},
 }
 
