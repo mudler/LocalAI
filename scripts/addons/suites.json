@@ -1452,7 +1452,12 @@
           "gives every translated connector kind of kubernetes the fields of its English kind, and no others",
           "has consistent package files for kubernetes",
           "rejects a glyph that is not an image of its type",
-          "installs git in the requirements stage that every runtime image inherits, for git plugin sources"
+          "installs git in the requirements stage that every runtime image inherits, for git plugin sources",
+          "lists every release platform with its runner",
+          "enables a platform exactly when its native check is recorded",
+          "has a catalog template",
+          "translates the title and the description of talking-head in every main language",
+          "gives every translated connector kind of talking-head the fields of its English kind, and no others"
         ]
       },
       {
@@ -3259,7 +3264,11 @@
           "a real connection stays one when inbox posts are added",
           "takes a move only from the person's tab, confirmed for both packages",
           "does not keep a grant the left-waiting agent lost, so it does not return held",
-          "ignores keepChanged for an agent that was not delegated, and checks the hashes of the rest"
+          "ignores keepChanged for an agent that was not delegated, and checks the hashes of the rest",
+          "reads the state of a delegation from the read that may be kept, and checks a choice against a fresh one",
+          "stores them after the agents that hold a role, with their own tools, and gives them none",
+          "keeps them without a role when a save leaves the roles out",
+          "keeps an agent whose every role is taken away"
         ]
       },
       {
@@ -4540,7 +4549,11 @@
           "a real connection stays one when inbox posts are added",
           "takes a move only from the person's tab, confirmed for both packages",
           "does not keep a grant the left-waiting agent lost, so it does not return held",
-          "ignores keepChanged for an agent that was not delegated, and checks the hashes of the rest"
+          "ignores keepChanged for an agent that was not delegated, and checks the hashes of the rest",
+          "reads the state of a delegation from the read that may be kept, and checks a choice against a fresh one",
+          "stores them after the agents that hold a role, with their own tools, and gives them none",
+          "keeps them without a role when a save leaves the roles out",
+          "keeps an agent whose every role is taken away"
         ]
       },
       {
@@ -5359,7 +5372,11 @@
           "a real connection stays one when inbox posts are added",
           "takes a move only from the person's tab, confirmed for both packages",
           "does not keep a grant the left-waiting agent lost, so it does not return held",
-          "ignores keepChanged for an agent that was not delegated, and checks the hashes of the rest"
+          "ignores keepChanged for an agent that was not delegated, and checks the hashes of the rest",
+          "reads the state of a delegation from the read that may be kept, and checks a choice against a fresh one",
+          "stores them after the agents that hold a role, with their own tools, and gives them none",
+          "keeps them without a role when a save leaves the roles out",
+          "keeps an agent whose every role is taken away"
         ]
       }
     ]
@@ -6289,7 +6306,11 @@
           "a real connection stays one when inbox posts are added",
           "takes a move only from the person's tab, confirmed for both packages",
           "does not keep a grant the left-waiting agent lost, so it does not return held",
-          "ignores keepChanged for an agent that was not delegated, and checks the hashes of the rest"
+          "ignores keepChanged for an agent that was not delegated, and checks the hashes of the rest",
+          "reads the state of a delegation from the read that may be kept, and checks a choice against a fresh one",
+          "stores them after the agents that hold a role, with their own tools, and gives them none",
+          "keeps them without a role when a save leaves the roles out",
+          "keeps an agent whose every role is taken away"
         ]
       }
     ]
@@ -8984,7 +9005,9 @@
       "refuses a deleted agent instead of treating it as unrestricted",
       "rejects a selector from a revoked delegation even when the person chooses the same binding",
       "never redirects a missing, invalid, stale or unauthorized target to another connection or the inbox",
-      "checks the selected agent's resource limit and refuses a failed lookup"
+      "checks the selected agent's resource limit and refuses a failed lookup",
+      "lists an agent that holds a role before one that holds none, and names it first",
+      "runs an agent without a role only when the add-on names it"
     ],
     "report": ".cache/addons/logs/host-admission.json"
   },
