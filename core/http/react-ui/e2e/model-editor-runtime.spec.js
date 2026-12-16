@@ -320,7 +320,7 @@ test.describe('Runtime tuning: LocalAI speed patches', () => {
     for (const option of ['localai_mmq_stream_k_order', 'localai_fa_ncols2', 'localai_pdl_stage', 'localai_mmq_few_start', 'localai_moe_group_small', 'localai_drop_page_cache', 'localai_fast_sample', 'localai_graph_arenas', 'localai_split_gate', 'localai_small_k_inclusive', 'localai_mmvq_geom', 'localai_li_small_tile', 'localai_hc_norm', 'localai_rdna35_q6k_mmq', 'localai_rdna35_fa_wmma_nogqa', 'localai_metal_moe_fewrow', 'localai_metal_fa_gqa', 'localai_moe_stream', 'localai_moe_prefetch', 'localai_moe_cache_preload', 'localai_mmq_fused_iq', 'localai_fa_q4_0_rows', 'localai_ngram_auto', 'localai_mtp_lookup', 'localai_mmq_group', 'localai_gdn_mma', 'localai_ssm_conv_prefill', 'localai_direct_pack', 'localai_expert_pf']) {
       await expect(field(page, `options-${option}-false`), option).toHaveAttribute('aria-checked', 'true')
     }
-    await expect(page.getByTestId('rt-applied')).toContainText('Upstream llama.cpp: 28 settings changed')
+    await expect(page.getByTestId('rt-applied')).toContainText('Upstream llama.cpp: 29 settings changed')
 
     // One switch changed by hand: Custom, which changes nothing.
     await field(page, 'options-localai_pdl_stage-').click()
@@ -361,8 +361,8 @@ test.describe('Runtime tuning: what the loaded model detected', () => {
     await ready(page)
     await expect(page.getByTestId('rt-detected')).toHaveText('Detected: NVIDIA GB10, shared memory (sm_121)')
     await expect(page.getByTestId('rt-not-loaded')).toHaveCount(0)
-    await expect(page.getByTestId('rt-switch-summary')).toHaveText('Loaded model: 22 on, 2 off, 4 not used.')
-    await expect(page.getByTestId('rt-switches-toggle')).toHaveText('Switches for this GPU (24)')
+    await expect(page.getByTestId('rt-switch-summary')).toHaveText('Loaded model: 23 on, 2 off, 4 not used.')
+    await expect(page.getByTestId('rt-switches-toggle')).toHaveText('Switches for this GPU (25)')
     await expect(page.getByTestId('rt-switches-unused-toggle')).toHaveText('Not used on this hardware (4)')
     await openSwitches(page)
     for (const option of ['mtp_lookup', 'mmq_group', 'gdn_mma', 'ssm_conv_prefill', 'direct_pack', 'split_gate', 'pdl_stage']) {
@@ -383,7 +383,7 @@ test.describe('Runtime tuning: what the loaded model detected', () => {
     await ready(page)
     await expect(page.getByTestId('rt-detected')).toHaveText('Detected: AMD Radeon RX 7900 XTX, separate GPU memory (gfx1100)')
     await expect(page.getByTestId('rt-switches-toggle')).toHaveText('Switches for this GPU (10)')
-    await expect(page.getByTestId('rt-switches-unused-toggle')).toHaveText('Not used on this hardware (18)')
+    await expect(page.getByTestId('rt-switches-unused-toggle')).toHaveText('Not used on this hardware (19)')
     await openSwitches(page)
     await expect(label(page, 'mtp_lookup')).toHaveText('Automatic: on for this GPU')
     for (const option of ['moe_group_small', 'mmvq_geom']) {
@@ -398,7 +398,7 @@ test.describe('Runtime tuning: what the loaded model detected', () => {
   test('an NVIDIA card shows the GB10-only switches as off by Automatic, ahead of what it does not use', async ({ page }) => {
     await open(page, MODEL, { loaded: loadedModel(NVIDIA_DEFAULTS) })
     await ready(page)
-    await expect(page.getByTestId('rt-switches-toggle')).toHaveText('Switches for this GPU (19)')
+    await expect(page.getByTestId('rt-switches-toggle')).toHaveText('Switches for this GPU (20)')
     await openSwitches(page)
     for (const option of ['mtp_lookup', 'gdn_mma', 'split_gate']) {
       await expect(label(page, option)).toHaveText('Automatic: on for this GPU')

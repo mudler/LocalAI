@@ -54,9 +54,12 @@ test.describe('View as', () => {
     // The list is read as alice; nothing else gets the parameter.
     expect(projectCalls(seen, 'GET').some(c => c.user === 'u-alice')).toBe(true)
     expect(seen.filter(c => !c.path.startsWith('/api/chats/projects') && c.user)).toEqual([])
-    // The nav marks Projects, and the legend explains the mark.
-    await expect(page.getByTestId('viewas-mark')).toHaveCount(1)
-    await expect(page.locator('a.nav-item', { hasText: 'Projects' }).getByTestId('viewas-mark')).toBeVisible()
+    // The nav marks Projects and Knowledge, and
+    // the legend explains the mark.
+    await expect(page.getByTestId('viewas-mark')).toHaveCount(2)
+    for (const name of ['Projects', 'Knowledge']) {
+      await expect(page.locator('a.nav-item', { hasText: name }).getByTestId('viewas-mark')).toBeVisible()
+    }
     await expect(page.getByTestId('viewas-legend')).toContainText("Pages with this mark show alice's data. The others show yours.")
     // The shared-projects routes belong to the viewer: no user_id there.
     expect(projectCalls(seen).filter(c => c.path.includes('/shared') && c.user)).toEqual([])
