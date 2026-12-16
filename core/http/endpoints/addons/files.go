@@ -32,7 +32,7 @@ import (
 // @Success 200 {object} addons.FileView "The verified file"
 // @Failure 400 {object} AddonErrorResponse "Not a multipart form with a file, or the file broke a rule"
 // @Failure 401 {object} AddonErrorResponse "Named authentication required"
-// @Failure 403 {object} AddonErrorResponse "Feature or administration denied"
+// @Failure 403 {object} AddonErrorResponse "Feature or administration denied, or type needs_newer_host or sdk_incompatible when the file needs a newer LocalAI or another SDK version"
 // @Failure 413 {object} AddonErrorResponse "The file is over the size limit"
 // @Failure 429 {object} AddonErrorResponse "Too many staged files"
 // @Failure 503 {object} AddonErrorResponse "Addons or the owner are unavailable"
@@ -90,7 +90,7 @@ func UploadAddonFile(g *gateway.Gateway, db *gorm.DB, opts ...Option) echo.Handl
 // @Param fileId path string true "File ID from the upload"
 // @Success 200 {object} addons.FileView "The staged file"
 // @Failure 401 {object} AddonErrorResponse "Named authentication required"
-// @Failure 403 {object} AddonErrorResponse "Feature or administration denied"
+// @Failure 403 {object} AddonErrorResponse "Feature or administration denied, or type needs_newer_host or sdk_incompatible when the file needs a newer LocalAI or another SDK version"
 // @Failure 404 {object} AddonErrorResponse "No such file"
 // @Failure 503 {object} AddonErrorResponse "Addons or the owner are unavailable"
 // @Router /api/addons/files/{fileId} [get]

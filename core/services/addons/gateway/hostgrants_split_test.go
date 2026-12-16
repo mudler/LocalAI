@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/mudler/LocalAI/core/services/addons"
 	"github.com/mudler/LocalAI/core/services/addons/hostgrants"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 	. "github.com/onsi/ginkgo/v2"
@@ -68,6 +69,24 @@ var _ = Describe("host access in a split deployment", func() {
 		var he *HostGrantsError
 		Expect(errors.As(err, &he)).To(BeTrue())
 		Expect(he.Status).To(Equal(403))
+	})
+
+	It("gives a frontend the typed refusal of a preview for an older host or another SDK range", func() {
+		owner := newHGFixture()
+		a, _, _ := setup(owner)
+		preview := call(HostGrantsPreview, "", "", HostGrantsPreviewRequest{SourceID: "official", AddonID: "newone", Version: "1.0.0"})
+		owner.mgr.previewErr = &contract.FeatureLevelRefusal{Need: 39, Host: 38}
+		_, err := a.HostGrants(context.Background(), actor, preview)
+		var cause *addons.FailureCause
+		Expect(errors.As(err, &cause)).To(BeTrue(), "%v", err)
+		Expect(cause.Code).To(Equal(addons.CauseNeedsNewerHost))
+		Expect(StatusFor(err)).To(Equal(http.StatusForbidden))
+		owner.mgr.previewErr = &contract.SDKRefusal{Min: 2, Max: 2, Host: 1}
+		_, err = a.HostGrants(context.Background(), actor, preview)
+		var sdk *contract.SDKRefusal
+		Expect(errors.As(err, &sdk)).To(BeTrue(), "%v", err)
+		Expect(*sdk).To(Equal(contract.SDKRefusal{Min: 2, Max: 2, Host: 1}))
+		Expect(StatusFor(err)).To(Equal(http.StatusForbidden))
 	})
 
 	It("never lets a frontend with its own service or flags decide: it forwards", func() {

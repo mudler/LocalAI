@@ -2924,7 +2924,10 @@
           "is refused when it is not valid, even if it is signed",
           "keeps a limit to nothing as a limit when it goes through the wire",
           "does not forward a limit that is not valid, and does not forward the call without one",
-          "is refused with 101 entries, even if it is signed"
+          "is refused with 101 entries, even if it is signed",
+          "types a file for an older host or another SDK range like the install refusal",
+          "types a file for an older host or another SDK range like the install refusal",
+          "gives a frontend the typed refusal of a preview for an older host or another SDK range"
         ]
       },
       {
@@ -3268,7 +3271,8 @@
           "reads the state of a delegation from the read that may be kept, and checks a choice against a fresh one",
           "stores them after the agents that hold a role, with their own tools, and gives them none",
           "keeps them without a role when a save leaves the roles out",
-          "keeps an agent whose every role is taken away"
+          "keeps an agent whose every role is taken away",
+          "types a preview refused for an older host or another SDK range as the install refusal, not as an outage"
         ]
       },
       {
@@ -4553,7 +4557,8 @@
           "reads the state of a delegation from the read that may be kept, and checks a choice against a fresh one",
           "stores them after the agents that hold a role, with their own tools, and gives them none",
           "keeps them without a role when a save leaves the roles out",
-          "keeps an agent whose every role is taken away"
+          "keeps an agent whose every role is taken away",
+          "types a preview refused for an older host or another SDK range as the install refusal, not as an outage"
         ]
       },
       {
@@ -5032,7 +5037,10 @@
           "is refused when it is not valid, even if it is signed",
           "keeps a limit to nothing as a limit when it goes through the wire",
           "is refused with 101 entries, even if it is signed",
-          "does not forward a limit that is not valid, and does not forward the call without one"
+          "does not forward a limit that is not valid, and does not forward the call without one",
+          "types a file for an older host or another SDK range like the install refusal",
+          "types a file for an older host or another SDK range like the install refusal",
+          "gives a frontend the typed refusal of a preview for an older host or another SDK range"
         ]
       },
       {
@@ -5376,7 +5384,8 @@
           "reads the state of a delegation from the read that may be kept, and checks a choice against a fresh one",
           "stores them after the agents that hold a role, with their own tools, and gives them none",
           "keeps them without a role when a save leaves the roles out",
-          "keeps an agent whose every role is taken away"
+          "keeps an agent whose every role is taken away",
+          "types a preview refused for an older host or another SDK range as the install refusal, not as an outage"
         ]
       }
     ]
@@ -6310,7 +6319,8 @@
           "reads the state of a delegation from the read that may be kept, and checks a choice against a fresh one",
           "stores them after the agents that hold a role, with their own tools, and gives them none",
           "keeps them without a role when a save leaves the roles out",
-          "keeps an agent whose every role is taken away"
+          "keeps an agent whose every role is taken away",
+          "types a preview refused for an older host or another SDK range as the install refusal, not as an outage"
         ]
       }
     ]

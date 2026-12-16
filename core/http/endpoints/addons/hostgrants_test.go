@@ -22,7 +22,8 @@ import (
 )
 
 type hgManager struct {
-	submitted []gateway.HostApproval
+	submitted  []gateway.HostApproval
+	previewErr error
 }
 
 func (m *hgManager) HostAccess(context.Context) ([]gateway.InstalledAccess, error) {
@@ -31,6 +32,9 @@ func (m *hgManager) HostAccess(context.Context) ([]gateway.InstalledAccess, erro
 }
 
 func (m *hgManager) PreviewHostAccess(context.Context, string, string, string) (gateway.ReleaseAccess, error) {
+	if m.previewErr != nil {
+		return gateway.ReleaseAccess{}, m.previewErr
+	}
 	return gateway.ReleaseAccess{AddonID: "newone", Title: "New one", Version: "1.0.0", Digest: "sha256:aa", Required: []string{"workspace.materialize"}}, nil
 }
 
@@ -266,6 +270,20 @@ var _ = Describe("host access routes", func() {
 		code, _ = asHuman(q)
 		Expect(code).To(Equal(200))
 		Expect(mgr.submitted).To(HaveLen(1))
+	})
+
+	It("types a preview refused for an older host or another SDK range as the install refusal, not as an outage", func() {
+		preview := req{"POST", "/api/addons/host-grants/preview", `{"sourceId":"official","addonId":"newone","version":"1.0.0"}`, ""}
+		mgr.previewErr = &contract.FeatureLevelRefusal{Need: 39, Host: 38}
+		code, out := asHuman(preview)
+		Expect(code).To(Equal(http.StatusForbidden))
+		Expect(out).To(Equal(map[string]any{"error": map[string]any{"type": "needs_newer_host", "code": 403.0,
+			"message": "This add-on needs a newer LocalAI. Update LocalAI, then try again. Nothing was installed"}}))
+		mgr.previewErr = &contract.SDKRefusal{Min: 2, Max: 2, Host: 1}
+		code, out = asHuman(preview)
+		Expect(code).To(Equal(http.StatusForbidden))
+		Expect(out).To(Equal(map[string]any{"error": map[string]any{"type": "sdk_incompatible", "code": 403.0,
+			"message": "the add-on needs SDK 2 to 2 and this host provides SDK 1"}}))
 	})
 
 	It("needs the typed text for the blanket, and a human surface for a deny, but not for its dry run", func() {

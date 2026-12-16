@@ -190,7 +190,7 @@ func GetHostGrants(g *gateway.Gateway, db *gorm.DB, opts ...Option) echo.Handler
 // @Success 200 {object} gateway.HostGrantsPreviewView "What the release asks for"
 // @Failure 400 {object} AddonErrorResponse "Malformed or unknown request fields"
 // @Failure 401 {object} AddonErrorResponse "Named authentication required"
-// @Failure 403 {object} AddonErrorResponse "Feature or administration denied, or the release could not be verified"
+// @Failure 403 {object} AddonErrorResponse "Feature or administration denied, or the release could not be verified, or type needs_newer_host or sdk_incompatible when the package needs a newer LocalAI or another SDK version"
 // @Failure 503 {object} AddonErrorResponse "Addons or the owner are unavailable"
 // @Router /api/addons/host-grants/preview [post]
 func PreviewHostGrants(g *gateway.Gateway, db *gorm.DB, opts ...Option) echo.HandlerFunc {
