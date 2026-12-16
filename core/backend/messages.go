@@ -15,6 +15,12 @@ import (
 func tokenizerMessages(messages schema.Messages, c *config.ModelConfig) []*proto.Message {
 	converted := messages.ToProto()
 	name := strings.TrimSuffix(c.Backend, "-development")
+	if c.InlineMedia() {
+		// The marker is the one this backend process reported: without it the
+		// backend attaches the images to the last user message, as by default.
+		placeImages(converted, messages, c.MediaMarker)
+		return converted
+	}
 	if name != "strata" && !strings.HasSuffix(name, "-strata") {
 		return converted
 	}
@@ -31,13 +37,21 @@ func tokenizerMessages(messages schema.Messages, c *config.ModelConfig) []*proto
 	}
 	// Unlike llama.cpp, Strata consumes markers in the proto message text to
 	// associate the flat image list with the original conversation turns.
-	//
+	placeImages(converted, messages, marker)
+	return converted
+}
+
+func placeImages(converted []*proto.Message, messages schema.Messages, marker string) {
+	if marker == "" {
+		return
+	}
 	// The backend reads every marker in the content as an image placeholder, so
-	// request text that quotes the marker (code and logs do) gets the request
-	// refused, on every later turn too, because the client keeps the text in
-	// its history (mudler/LocalAI#14047). Break those occurrences with a zero
-	// width space: the text reads the same, and the only markers left are the
-	// ones written for the images below.
+	// request text that quotes the marker (code and logs do) would take the image
+	// of another message, or get the request refused by Strata, on every later
+	// turn too, because the client keeps the text in its history
+	// (mudler/LocalAI#14047). Break those occurrences with a zero width space:
+	// the text reads the same, and the only markers left are the ones written
+	// for the images below.
 	first, size := utf8.DecodeRuneInString(marker)
 	quoted := string(first) + "\u200b" + marker[size:]
 	for i, message := range messages {
@@ -48,5 +62,4 @@ func tokenizerMessages(messages schema.Messages, c *config.ModelConfig) []*proto
 			converted[i].Content = strings.ReplaceAll(converted[i].Content, marker, quoted)
 		}
 	}
-	return converted
 }

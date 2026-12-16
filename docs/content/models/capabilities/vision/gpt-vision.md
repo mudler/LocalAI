@@ -35,6 +35,26 @@ Grammars and function tools can be used as well in conjunction with vision APIs:
 
 An image can also be a data URI (`data:image/png;base64,<data>`). A chat completion with an image, a video or an audio clip whose data is not valid base64 is refused with a 400. The Responses and realtime APIs skip such an item and log it.
 
+### Several images in a conversation
+
+By default the llama.cpp backend gets all the images of a conversation together, at the end of the last user message. A model can then mix up which image belongs to which message or tool call.
+
+With `inline_media:true` each image goes in the message it belongs to, including the result of a tool:
+
+```yaml
+name: my-vision-model
+backend: llama-cpp
+parameters:
+  model: model.gguf
+mmproj: mmproj.gguf
+template:
+  use_tokenizer_template: true
+options:
+  - inline_media:true
+```
+
+The option is off by default because the chat template of the model must accept images in those messages; for images in tool results, also in messages with the `tool` role. It needs `use_tokenizer_template: true` and a `llama-cpp` backend of the same LocalAI version or newer.
+
 ### Setup
 
 Install a vision-capable model from the gallery, either from the **Models** page in the web UI or from the CLI:

@@ -41,6 +41,30 @@ var _ = Describe("tokenizer messages with images", func() {
 		Entry("last option wins", "metal-strata", "<image>", []string{"media_marker:old", " media_marker: <image> "}),
 	)
 
+	DescribeTable("places the images for llama.cpp only when asked to",
+		func(marker string, options []string, want string) {
+			messages := schema.Messages{{Role: "tool", Content: "done", StringContent: "done", StringImages: []string{"image"}}}
+			cfg := &config.ModelConfig{Backend: "cuda13-llama-cpp-development", Options: options, MediaMarker: marker}
+			Expect(tokenizerMessages(messages, cfg)[0].Content).To(Equal(want))
+		},
+		Entry("asked", "<m>", []string{"inline_media:true"}, "<m>done"),
+		Entry("not asked", "<m>", nil, "done"),
+		Entry("switched off", "<m>", []string{"inline_media:false"}, "done"),
+		Entry("the backend reported no marker", "", []string{"inline_media:true"}, "done"),
+	)
+
+	It("breaks the markers quoted in the text for llama.cpp too", func() {
+		// Without this the quoted marker would take the image of the tool result.
+		messages := schema.Messages{
+			{Role: "user", Content: "what is <m> in the logs?", StringContent: "what is <m> in the logs?"},
+			{Role: "tool", Content: "read <m>", StringContent: "read <m>", StringImages: []string{"image"}},
+		}
+		cfg := &config.ModelConfig{Backend: "llama-cpp", Options: []string{"inline_media:true"}, MediaMarker: "<m>"}
+		converted := tokenizerMessages(messages, cfg)
+		Expect(converted[0].Content).To(Equal("what is <\u200bm> in the logs?"))
+		Expect(converted[1].Content).To(Equal("<m>read <\u200bm>"))
+	})
+
 	It("handles image-only messages", func() {
 		messages := schema.Messages{{Role: "user", StringImages: []string{"image"}}}
 		Expect(tokenizerMessages(messages, &config.ModelConfig{Backend: "strata"})[0].Content).
