@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -64,7 +65,7 @@ func MessagesEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, evalu
 		}
 
 		// Convert Anthropic messages to OpenAI format for internal processing
-		openAIMessages := convertAnthropicToOpenAIMessages(input)
+		openAIMessages := convertAnthropicMessages(input, cfg.InlineMedia())
 
 		// Convert Anthropic tools to internal Functions format
 		funcs, shouldUseFn := convertAnthropicTools(input, cfg)
@@ -820,6 +821,13 @@ func sendAnthropicError(c echo.Context, statusCode int, errorType, message strin
 // its images by their position among all of them, and that message lists where
 // each one comes from.
 func convertAnthropicToOpenAIMessages(input *schema.AnthropicRequest) []schema.Message {
+	return convertAnthropicMessages(input, false)
+}
+
+// convertAnthropicMessages converts the conversation. With inlineImages the
+// images a tool returned stay in its result; otherwise they go in the user
+// message after it, for a backend that only takes images from user messages.
+func convertAnthropicMessages(input *schema.AnthropicRequest, inlineImages bool) []schema.Message {
 	var messages []schema.Message
 	// Tool names by call ID: a tool_result block only carries the ID.
 	toolNames := map[string]string{}
@@ -945,6 +953,15 @@ func convertAnthropicToOpenAIMessages(input *schema.AnthropicRequest) []schema.M
 							resultText = "Error: " + resultText
 						}
 						if msg.Role == "user" {
+							result := schema.Message{
+								Role:       "tool",
+								Name:       toolNames[toolUseID],
+								ToolCallID: toolUseID,
+							}
+							if inlineImages {
+								result.StringImages = resultImages
+								resultImages = nil
+							}
 							for _, image := range resultImages {
 								toolImages = true
 								stringImages = append(stringImages, image)
@@ -954,13 +971,9 @@ func convertAnthropicToOpenAIMessages(input *schema.AnthropicRequest) []schema.M
 								}
 								resultText += fmt.Sprintf("[Image %d of the conversation, attached to a user message below]", len(imageSources))
 							}
-							toolResults = append(toolResults, schema.Message{
-								Role:          "tool",
-								Name:          toolNames[toolUseID],
-								Content:       resultText,
-								StringContent: resultText,
-								ToolCallID:    toolUseID,
-							})
+							result.Content = resultText
+							result.StringContent = resultText
+							toolResults = append(toolResults, result)
 						}
 					}
 				}
@@ -994,8 +1007,40 @@ func convertAnthropicToOpenAIMessages(input *schema.AnthropicRequest) []schema.M
 	if hasToolImages {
 		listImageSources(messages, imageSources)
 	}
+	if inlineImages {
+		sortToolResults(messages)
+	}
 
 	return messages
+}
+
+// sortToolResults puts each run of tool results in the order of the calls it
+// answers. Chat templates may do it on their own, and then the images, which
+// reach the model in the order of the messages, would change places.
+func sortToolResults(messages []schema.Message) {
+	position := map[string]int{}
+	for i := 0; i < len(messages); i++ {
+		if messages[i].Role != "tool" {
+			if messages[i].Role == "assistant" {
+				position = map[string]int{}
+				for n, call := range messages[i].ToolCalls {
+					position[call.ID] = n
+				}
+			}
+			continue
+		}
+		start, known := i, true
+		for ; i < len(messages) && messages[i].Role == "tool"; i++ {
+			_, ok := position[messages[i].ToolCallID]
+			known = known && ok
+		}
+		if run := messages[start:i]; known {
+			sort.SliceStable(run, func(a, b int) bool {
+				return position[run[a].ToolCallID] < position[run[b].ToolCallID]
+			})
+		}
+		i--
+	}
 }
 
 // maxImageSourceRunes bounds how much of a tool call's input names its images.
