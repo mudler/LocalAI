@@ -80,8 +80,8 @@ diff --git a/ggml/src/ggml-cuda/mmvq.cu b/ggml/src/ggml-cuda/mmvq.cu
 index deaf097fe..995d7f729 100644
 --- a/ggml/src/ggml-cuda/mmvq.cu
 +++ b/ggml/src/ggml-cuda/mmvq.cu
-@@ -2,6 +2,7 @@
- #include "quantize.cuh"
+@@ -3,6 +3,7 @@
+ #include "fusion.cuh"
  #include "unary.cuh"
  #include "vecdotq.cuh"
 +#include "localai-mmvq-split-gate.cuh" // LocalAI: separate gate loop for small k (0024)

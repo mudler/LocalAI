@@ -161,6 +161,7 @@ type p2pRuntime struct {
 	srv          *http.Server
 	sub          messaging.Subscription
 	limit        *globalLimiter
+	lan          *lanSessions
 	// signInLimit counts wrong device credentials per peer only. A paired
 	// peer's identity is proven by the connection, so a source bucket
 	// (shared by every peer behind one relay or NAT) would only let one
@@ -560,6 +561,11 @@ func (n *p2pNet) startRuntime(held *heldIdentity) (*p2pRuntime, config.P2PMode, 
 		cancel()
 		return nil, mode, err
 	}
+	var lan *lanSessions
+	if mode == config.P2PModeShare && pc.MDNS && s.LANPairing {
+		lan = newLANSessions(cmp.Or(strings.TrimSpace(s.LANName), "LocalAI"))
+		pc.LANPair = &p2pnet.LANPairing{Name: lan.name, Version: internal.Version, Begin: lan.begin}
+	}
 	host, err := n.newHost(ctx, pc)
 	if err != nil {
 		n.releaseIdentity(&id)
@@ -583,6 +589,7 @@ func (n *p2pNet) startRuntime(held *heldIdentity) (*p2pRuntime, config.P2PMode, 
 		s.NoRelayPaired = true
 	}
 	rt := &p2pRuntime{
+		lan:          lan,
 		manageRelays: managed,
 		net:          n, mode: mode, cfg: s, host: host, gate: gate, ctx: ctx, cancel: cancel, idLock: idLock,
 		peers: map[p2pnet.ID]struct{}{}, touched: map[p2pnet.ID]time.Time{},
@@ -604,6 +611,9 @@ func (n *p2pNet) startRuntime(held *heldIdentity) (*p2pRuntime, config.P2PMode, 
 			rt.close(false)
 			return nil, mode, err
 		}
+	}
+	if lan != nil {
+		lan.runtime.Store(rt)
 	}
 	return rt, mode, nil
 }

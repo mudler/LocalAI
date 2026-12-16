@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/mudler/LocalAI/core/privacy"
+	"github.com/mudler/LocalAI/core/services/buildtrace"
 	"github.com/mudler/LocalAI/core/services/studio/executionrequest"
 	"github.com/mudler/LocalAI/core/services/studio/session"
 	model "github.com/mudler/LocalAI/pkg/addons/model/executionstatus"
@@ -173,7 +174,9 @@ func ObserveExecution(ctx context.Context, user, addon string) (model.Value, Exe
 	if addon != scopeAddon {
 		return model.Unknown(), ExecutionDetail{Failure: UnknownNotSelected}
 	}
+	observed := buildtrace.Start(ctx, "addon:"+addon+":status")
 	value := request.Observe(ctx)
+	observed()
 	d := read()
 	if value.Readiness == model.UnknownReadiness {
 		failure := cmp.Or(d.Failure, UnknownReportedUnknown)

@@ -1,0 +1,328 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+Keep a partial bank of Q8 routed experts in host memory when the fit
+would stream only because it counted a lazy embedding table in full.
+Require a measured mapping, complete routed layers, and both memory
+margins. Leave explicit placements and the ordinary fit unchanged.
+Use fit_stream off to disable the automatic cache and streaming.
+
+diff --git a/common/arg.cpp b/common/arg.cpp
+index 506831354..7d88b4bff 100644
+--- a/common/arg.cpp
++++ b/common/arg.cpp
+@@ -2707,6 +2707,7 @@ common_params_context common_params_parser_init(common_params & params, llama_ex
+         "- mmap+mlock: mmap + force system to keep model in RAM rather than swapping or compressing\n"
+         "- dio: use DirectIO if available\n",
+         [](common_params & params, const std::string & value) {
++            params.localai_placement_explicit = true;
+             /**/ if (value == "auto")       { params.load_mode = LLAMA_LOAD_MODE_AUTO;       }
+             else if (value == "none")       { params.load_mode = LLAMA_LOAD_MODE_NONE;       }
+             else if (value == "mmap")       { params.load_mode = LLAMA_LOAD_MODE_MMAP;       }
+@@ -2781,6 +2782,7 @@ common_params_context common_params_parser_init(common_params & params, llama_ex
+             if (value < 0) {
+                 throw std::invalid_argument("invalid value");
+             }
++            params.localai_placement_explicit = true;
+             llm_add_n_cpu_ffn_overrides(value, LLM_FFN_EXPS_REGEX, params.tensor_buft_overrides);
+         }
+     ).set_env("LLAMA_ARG_N_CPU_MOE"));
+@@ -2791,6 +2793,7 @@ common_params_context common_params_parser_init(common_params & params, llama_ex
+             if (value < 0) {
+                 throw std::invalid_argument("invalid value");
+             }
++            params.localai_placement_explicit = true;
+             params.moe_cache_size = (size_t) value*1024*1024;
+         }
+     ).set_env("LLAMA_ARG_MOE_CACHE_MIB"));
+@@ -2801,6 +2804,7 @@ common_params_context common_params_parser_init(common_params & params, llama_ex
+             if (value < 0) {
+                 throw std::invalid_argument("invalid value");
+             }
++            params.localai_placement_explicit = true;
+             params.moe_cache_host_size = (size_t) value*1024*1024;
+         }
+     ).set_env("LLAMA_ARG_MOE_CACHE_HOST_MIB"));
+@@ -2812,6 +2816,7 @@ common_params_context common_params_parser_init(common_params & params, llama_ex
+             if (share < 0.0f || share > 1.0f) {
+                 throw std::invalid_argument("invalid value");
+             }
++            params.localai_placement_explicit = true;
+             params.moe_cache_cpu_share = share;
+         }
+     ).set_env("LLAMA_ARG_MOE_CACHE_CPU_SHARE"));
+@@ -2823,6 +2828,7 @@ common_params_context common_params_parser_init(common_params & params, llama_ex
+             if (value < 0) {
+                 throw std::invalid_argument("invalid value");
+             }
++            params.localai_placement_explicit = true;
+             llm_add_n_cpu_ffn_overrides(value, LLM_FFN_DENSE_REGEX, params.tensor_buft_overrides);
+         }
+     ).set_env("LLAMA_ARG_N_CPU_FFN"));
+@@ -2831,6 +2837,7 @@ common_params_context common_params_parser_init(common_params & params, llama_ex
+         {"-ngl", "--gpu-layers", "--n-gpu-layers"}, "N",
+         string_format("max. number of layers to store in VRAM, either an exact number, 'auto', or 'all' (default: %s)", params.n_gpu_layers == -1 ? "auto" : "all"),
+         [](common_params & params, const std::string & value) {
++            params.localai_placement_explicit = true;
+             if (value == "auto") {
+                 params.n_gpu_layers = -1;
+             } else if (value == "all") {
+@@ -2853,6 +2860,7 @@ common_params_context common_params_parser_init(common_params & params, llama_ex
+         "- row: split weight across GPUs by rows (parallelized)\n"
+         "- tensor: split weights and KV across GPUs (parallelized, EXPERIMENTAL)",
+         [](common_params & params, const std::string & value) {
++            params.localai_placement_explicit = true;
+             if (value == "none") {
+                 params.split_mode = LLAMA_SPLIT_MODE_NONE;
+             } else if (value == "layer") {
+@@ -2873,6 +2881,7 @@ common_params_context common_params_parser_init(common_params & params, llama_ex
+         {"-ts", "--tensor-split"}, "N0,N1,N2,...",
+         "fraction of the model to offload to each GPU, comma-separated list of proportions, e.g. 3,1",
+         [](common_params & params, const std::string & value) {
++            params.localai_placement_explicit = true;
+             std::string arg_next = value;
+
+             // split string by , and /
+diff --git a/common/common.cpp b/common/common.cpp
+index 1b77cddc0..26961c1ec 100644
+--- a/common/common.cpp
++++ b/common/common.cpp
+@@ -1271,6 +1271,11 @@ void common_fit_apply(common_params & params, llama_model_params & mparams, llam
+         /*.shares_model =*/ !has_draft, // an MTP context runs on the weights of the main model
+     };
+
++    // The fit can replace these buffers with its own placement.
++    if ((mparams.tensor_buft_overrides && mparams.tensor_buft_overrides->pattern) ||
++        std::any_of(std::begin(params.tensor_split), std::end(params.tensor_split), [](float v) { return v != 0; })) {
++        params.localai_placement_explicit = true;
++    }
+     localai_fit_report_begin(params.localai_fit, mparams, cparams); // LocalAI: record the fit
+     const int stream_mode = localai_resolve_fit_stream(params);
+     if (localai_try_engram(params, mparams, cparams, stream_mode)) { // LocalAI: patches/0086
+diff --git a/common/common.h b/common/common.h
+index cf0f448de..285195f02 100644
+--- a/common/common.h
++++ b/common/common.h
+@@ -523,6 +523,7 @@ struct common_params {
+     // margin per device in bytes for fitting parameters to free memory:
+     std::vector<size_t> fit_params_target = std::vector<size_t>(llama_max_devices(), 1024 * 1024*1024);
+     localai_fit_report localai_fit; // LocalAI: what the fit decided, filled by common_fit_apply
++    bool localai_placement_explicit = false; // includes explicit zero or auto (patches/0110)
+     bool localai_lazy_explicit = false; // includes explicit AUTO (patches/0086)
+     int32_t localai_fit_stream = -1; // LocalAI: fit_stream 0 off, 1 auto, 2 on, -1 unset (patches/0061, localai-fit-auto.h)
+
+diff --git a/common/localai-fit-auto.cpp b/common/localai-fit-auto.cpp
+index 08a107d31..6ced4ca8e 100644
+--- a/common/localai-fit-auto.cpp
++++ b/common/localai-fit-auto.cpp
+@@ -16,6 +16,8 @@
+ #include <cstdlib>
+ #include <cstring>
+ #include <fstream>
++#include <nlohmann/json.hpp>
++#include "resident_expert_fit.h"
+ #include <sstream>
+ #include <string>
+ #include <vector>
+@@ -105,12 +107,14 @@ static int64_t localai_read_stat(const std::string & path, const char * key) {
+ // RAM this process can still use: MemAvailable, capped by the headroom of its
+ // cgroup (v2) and of each parent cgroup that has a memory limit. The file
+ // cache of a cgroup counts as free, as it does in MemAvailable.
+-static int64_t localai_ram_available() {
++static int64_t localai_ram_available(bool strict = false) {
+     int64_t avail = localai_read_meminfo_available();
+     if (avail < 0) {
+         avail = localai_moe_stream_ram_available_os(); // LocalAI: macOS (patches/0083)
+     }
+
++    if (strict && avail <= 0) return -1;
++
+     // LLAMA_LOCALAI_RAM_MIB caps the RAM that fit_stream counts on, in MiB (a RAM budget for the
+     // model, and a way to test the modes on a host with plenty of RAM)
+     if (const char * cap = std::getenv("LLAMA_LOCALAI_RAM_MIB"); cap != nullptr && *cap != '\0') {
+@@ -129,13 +133,25 @@ static int64_t localai_ram_available() {
+             break;
+         }
+     }
++    if (strict && (path.empty() || path.front() != '/' || path.find("..") != std::string::npos)) return -1;
+     while (!path.empty()) {
+         const std::string dir = "/sys/fs/cgroup" + (path == "/" ? std::string() : path);
+         bool unlimited = false;
+-        const int64_t max = localai_read_int(dir + "/memory.max", &unlimited);
++        int64_t max = localai_read_int(dir + "/memory.max", &unlimited);
++        if (strict) {
++            // The root cgroup normally lacks limits. At any other level an
++            // unreadable limit makes a pinned allocation unsafe to assume.
++            if (max < 0 && !unlimited && path != "/") return -1;
++            bool high_max = false;
++            const auto high = localai_read_int(dir + "/memory.high", &high_max);
++            if (high < 0 && !high_max && path != "/") return -1;
++            if (high >= 0 && (max < 0 || high < max)) max = high;
++            if (max == 0) return -1;
++        }
+         if (max > 0) {
+             const int64_t current = localai_read_int(dir + "/memory.current");
+-            const int64_t file    = localai_read_stat(dir + "/memory.stat", "file");
++            if (strict && current < 0) return -1;
++            const int64_t file = localai_read_stat(dir + "/memory.stat", strict ? "inactive_file" : "file");
+             if (current >= 0) {
+                 const int64_t headroom = std::max<int64_t>(0, max - std::max<int64_t>(0, current - file));
+                 avail = avail < 0 ? headroom : std::min(avail, headroom);
+@@ -215,6 +231,66 @@ bool localai_try_engram(common_params & p, llama_model_params & mp, llama_contex
+     return true;
+ }
+
++// 0110: Only consider the measured, complete Q8 routed bank. Leave split
++// backbones, missing metadata and mixed expert formats to the ordinary fit.
++static bool localai_resident_q8(const std::vector<std::string> & paths, size_t mapped) try {
++    const auto m = engram_fit::inspect(paths);
++    if (!mapped || m.skip || m.bytes != mapped || m.architecture != "qwen4exp") return false;
++    std::unique_ptr<gguf_context, decltype(&gguf_free)> h(
++        gguf_init_from_file(paths.front().c_str(), {true, nullptr}), gguf_free);
++    if (!h) return false;
++    auto is = [&](const char * name, uint32_t value) {
++        const auto id = gguf_find_key(h.get(), name);
++        return id >= 0 && gguf_get_kv_type(h.get(), id) == GGUF_TYPE_UINT32 && gguf_get_val_u32(h.get(), id) == value;
++    };
++    if (!is("general.file_type", LLAMA_FTYPE_MOSTLY_Q8_0) || !is("qwen4exp.block_count", 41) ||
++        !is("qwen4exp.nextn_predict_layers", 1) || !is("qwen4exp.expert_count", 256) ||
++        !is("qwen4exp.expert_used_count", 8) || !is("qwen4exp.embedding_length", 2048) ||
++        !is("qwen4exp.expert_feed_forward_length", 512)) return false;
++    for (int i = 0; i < 40; ++i) {
++        for (const std::string part : {"gate", "up", "down"}) {
++            const auto name = "blk." + std::to_string(i) + ".ffn_" + part + "_exps.weight";
++            const auto id = gguf_find_tensor(h.get(), name.c_str());
++            if (id < 0 || gguf_get_tensor_type(h.get(), id) != GGML_TYPE_Q8_0) return false;
++            const auto * ne = gguf_get_tensor_ne(h.get(), id);
++            if (ne[0] != (part == "down" ? 512 : 2048) || ne[1] != (part == "down" ? 2048 : 512) ||
++                ne[2] != 256 || ne[3] != 1) return false;
++        }
++    }
++    return true;
++} catch (const std::exception &) {
++    return false;
++}
++
++static bool localai_resident_device(const common_memory_breakdown_row & row) try {
++    auto * cpu = ggml_backend_dev_by_type(GGML_BACKEND_DEVICE_TYPE_CPU);
++    if (!cpu || !llama_supports_mmap()) return false;
++    ggml_backend_dev_props cpu_props{};
++    ggml_backend_dev_get_props(cpu, &cpu_props);
++    if (!cpu_props.caps.buffer_from_host_ptr) return false;
++    auto * dev = ggml_backend_dev_by_name(row.name.c_str());
++    if (!dev || ggml_backend_dev_type(dev) != GGML_BACKEND_DEVICE_TYPE_GPU) return false;
++    ggml_backend_dev_props props{};
++    ggml_backend_dev_get_props(dev, &props);
++    auto * reg = ggml_backend_dev_backend_reg(dev);
++    if (!reg || std::strcmp(ggml_backend_reg_name(reg), "CUDA") || !props.caps.host_buffer ||
++        !props.caps.mmap_support || !ggml_backend_dev_host_buffer_type(dev)) return false;
++    using report_fn = const char * (*)();
++    auto fn = (report_fn) ggml_backend_reg_get_proc_address(reg, "ggml_backend_localai_patch_report");
++    const char * data = fn ? fn() : nullptr;
++    if (!data) return false;
++    const auto info = nlohmann::json::parse(data, nullptr, false);
++    if (!info.contains("devices") || !info["devices"].is_array()) return false;
++    for (const auto & d : info["devices"]) {
++        if (d.contains("index") && d["index"].is_number_unsigned() &&
++            row.name == "CUDA" + d["index"].dump() && d.contains("arch") && d["arch"] == "sm_120" &&
++            d.contains("integrated") && d["integrated"] == false) return true;
++    }
++    return false;
++} catch (const std::exception &) {
++    return false;
++}
++
+ void localai_fit_auto_apply(common_params & params, llama_model_params & mparams, llama_context_params & cparams, int mode) {
+     auto & r = params.localai_fit;
+     localai_stream_set_active(false);
+@@ -258,9 +334,10 @@ void localai_fit_auto_apply(common_params & params, llama_model_params & mparams
+     std::vector<common_memory_breakdown_row> rows;
+     std::vector<size_t> dev_rows;
+     int64_t host_need = 0;
++    size_t mapped_ple = 0;
+     auto measure = [&]() -> bool {
+         try {
+-            rows = common_fit_measure(paths, &mparams, &cparams, nullptr, nullptr, log_level);
++            rows = common_fit_measure(paths, &mparams, &cparams, nullptr, nullptr, log_level, &mapped_ple);
+         } catch (const std::exception & e) {
+             r.reasons.push_back(std::string("could not measure the memory use: ") + e.what());
+             return false;
+@@ -360,7 +437,79 @@ void localai_fit_auto_apply(common_params & params, llama_model_params & mparams
+
+     // 2. host memory: stream the host weights from the mapped file when they do not fit
+     const int64_t avail     = localai_ram_available();
++    // 0110: the host estimate includes the full per-layer embedding. Only
++    // replace a disk plan when the loader confirms this exact lazy mapping.
++    const int boundary = resident_expert_fit::boundary(r.overrides);
++    if (mode == LOCALAI_FIT_STREAM_AUTO && r.moe_cache_auto && r.n_gpu_layers_in == -1 &&
++        !params.localai_placement_explicit && !params.localai_lazy_explicit && !has_spec &&
++        !mparams.load_mtp && !mparams.no_host && !mparams.check_tensors && !mparams.moe_cache_host_size &&
++        mparams.load_mode == LLAMA_LOAD_MODE_AUTO && mparams.lazy_mode == LLAMA_LAZY_MODE_AUTO &&
++        mparams.split_mode == LLAMA_SPLIT_MODE_LAYER && !params.embedding && params.mmproj.path.empty() &&
++        params.mmproj.url.empty() && params.mmproj.hf_repo.empty() && params.mmproj.shards.empty() &&
++        params.lora_adapters.empty() && params.control_vectors.empty() &&
++        (!mparams.kv_overrides || !mparams.kv_overrides[0].key[0]) &&
++        !cparams.cb_eval && cparams.op_offload && cparams.moe_cache_cpu_share == 0 &&
++        resident_expert_fit::context(r.n_ctx_in, cparams.n_ctx, cparams.n_seq_max) &&
++        cparams.n_batch <= 2048 && cparams.n_ubatch <= 2048 && cparams.type_k == GGML_TYPE_F16 && cparams.type_v == GGML_TYPE_F16 &&
++        !std::getenv("GGML_CUDA_ENABLE_UNIFIED_MEMORY") &&
++        !std::getenv("LLAMA_MOE_CACHE_TRACE") && !std::getenv("LLAMA_MOE_CACHE_IN_GRAPH") &&
++        !params.fit_params_target.empty() && nd == 1 && mapped_ple && avail >= 0 &&
++        host_need > avail - LOCALAI_FIT_RAM_MARGIN && boundary > 0 &&
++        mparams.tensor_buft_overrides == params.tensor_buft_overrides.data() &&
++        localai_resident_device(rows[dev_rows.front()]) && localai_resident_q8(paths, mapped_ple)) {
++        const int64_t budget = std::min(avail, localai_ram_available(true));
++        // Keep the original plan intact until every measurement succeeds.
++        auto overrides = params.tensor_buft_overrides;
++        auto model = mparams;
++        auto ctx = cparams;
++        model.load_mode = LLAMA_LOAD_MODE_NONE;
++        model.tensor_buft_overrides = overrides.data();
++        // Only layers with all their experts on the host can use the cache.
++        // For the boundary layer, leave the shared FFN on the GPU.
++        static const auto patterns = []() {
++            std::vector<std::string> v;
++            for (int l = 0; l < 40; ++l) v.push_back(llm_ffn_block_regex(l, LLM_FFN_EXPS_REGEX));
++            return v;
++        }();
++        if (budget >= 0) {
++            overrides.front().pattern = patterns[boundary].c_str();
++            for (int attempt = 0; attempt < 4; ++attempt) {
++                size_t mapped = 0;
++                std::vector<common_memory_breakdown_row> trial;
++                try {
++                    trial = common_fit_measure(paths, &model, &ctx, nullptr, nullptr, log_level, &mapped);
++                } catch (const std::exception &) {
++                    break;
++                }
++                if (mapped != mapped_ple || trial.empty() || trial.front().name != rows[dev_rows.front()].name) break;
++                const auto & dev = trial.front();
++                int64_t host = 0;
++                bool verified = false;
++                for (const auto & row : trial) {
++                    if (row.kind == common_memory_breakdown_row::HOST && row.model >= mapped) verified = true;
++                    if (row.kind != common_memory_breakdown_row::DEVICE) host += int64_t(row.model + row.context + row.compute);
++                }
++                if (!verified || mapped > INT64_MAX) break;
++                const auto decision = resident_expert_fit::check(host, int64_t(mapped), budget,
++                    int64_t(dev.model + dev.context + dev.compute), dev.free, params.fit_params_target[0]);
++                if (decision == resident_expert_fit::outcome::skip) break;
++                if (decision == resident_expert_fit::outcome::fits) {
++                    params.tensor_buft_overrides.front().pattern = overrides.front().pattern;
++                    mparams.load_mode = model.load_mode;
++                    cparams.moe_cache_size = ctx.moe_cache_size;
++                    host_need = host - int64_t(mapped);
++                    r.overrides.front().first = overrides.front().pattern;
++                    r.reasons.push_back("lazy embedding table: " + std::to_string(mapped / LOCALAI_MIB) +
++                        " MiB mapped. Keep routed experts in host memory, GPU cache " +
++                        std::to_string(ctx.moe_cache_size / LOCALAI_MIB) + " MiB, 512 MiB extra device margin");
++                    break;
++                }
++                if (ctx.moe_cache_size <= LOCALAI_FIT_MOE_CACHE_STEP) break;
++                ctx.moe_cache_size -= LOCALAI_FIT_MOE_CACHE_STEP;
++            }
++        }
++    }
+     r.host_weights_mib = host_need / LOCALAI_MIB; // with the memory of integrated GPUs
+     r.ram_avail_mib    = avail >= 0 ? avail / LOCALAI_MIB : -1;
+
+     const bool over = avail >= 0 && host_need > avail - LOCALAI_FIT_RAM_MARGIN;

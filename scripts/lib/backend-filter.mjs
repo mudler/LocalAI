@@ -77,7 +77,7 @@ export function backendChanged(backend, pathPrefix, changedFiles) {
 
   // Fork backends reuse backend/cpp/llama-cpp sources via thin wrappers;
   // changes to either directory must retrigger their pipelines.
-  return (backend === "turboquant" || backend === "bonsai" || backend === "olala") &&
+  return backend === "bonsai" &&
     changedFiles.some(file => file.startsWith("backend/cpp/llama-cpp/"));
 }
 

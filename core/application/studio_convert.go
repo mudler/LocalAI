@@ -93,6 +93,9 @@ func (a *Application) ConvertStudioData() {
 		if err != nil {
 			return err
 		}
+		if n := rep.Unowned(); n > 0 {
+			xlog.Warn(unownedWarning, "what", "agents, skills, triggers and chats", "items", n)
+		}
 		a.tellConversion(ctx, rep)
 		return nil
 	}
@@ -105,6 +108,28 @@ func (a *Application) ConvertStudioData() {
 	if err != nil {
 		xlog.Warn("Chats: the old data could not be converted", "error", err)
 	}
+}
+
+// unownedWarning is the start-up line for data made while auth was off that no
+// account can see: the root storage area of a server with accounts and no
+// legacy owner (#12665).
+const unownedWarning = "Authentication is on and data made while it was off has no owner, so no account can see it. " +
+	"Set LOCALAI_AUTH_LEGACY_OWNER to the email of the account that should keep it, then restart"
+
+// warnUnownedCollections logs unownedWarning when the root area of the
+// collections holds collections that no account can reach. It returns how
+// many it found.
+func (a *Application) warnUnownedCollections() int {
+	svc := a.CollectionsService()
+	if svc == nil || a.authDB == nil || a.applicationConfig.Auth.LegacyOwnerEmail != "" {
+		return 0
+	}
+	cols, err := svc.ListForUser("")
+	if err != nil || len(cols) == 0 {
+		return 0
+	}
+	xlog.Warn(unownedWarning, "what", "collections", "items", len(cols))
+	return len(cols)
 }
 
 // studioConversionMarks keeps the marks beside the chats: in the auth database,

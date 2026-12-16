@@ -197,7 +197,7 @@ index 642b2a903..71e2ead0a 100644
  
          // large batches only read the cache, so the experts used in generation stay in it
          const int32_t * slots = g.lru.slot_map[b.il];
-@@ -2209,6 +2222,88 @@ struct llama_moe_cache::impl {
+@@ -2209,6 +2222,90 @@ struct llama_moe_cache::impl {
          return true;
      }
  
@@ -250,6 +250,8 @@ index 642b2a903..71e2ead0a 100644
 +            size_t n_hit = 0;
 +            pre_fills[b.il].clear();
 +            if (!pick.empty() && g.lru.plan(b.il, pick.data(), pick.size(), 1, (int32_t) pick.size(), n_zero, no_cpu, fills, cpu, n_hit)) {
++                // Preload can replace warmup slots. Refresh the device map and LRU before the next in-graph lookup.
++                g.dev.host_newer = true;
 +                pre_fills[b.il] = fills;
 +                pre_experts += fills.size();
 +            }
@@ -286,7 +288,7 @@ index 642b2a903..71e2ead0a 100644
      void log_stats() const {
          auto log = [](const char * name, const stats & st) {
              const size_t n = st.hits + st.misses;
-@@ -2409,6 +2504,24 @@ void llama_moe_cache::flush_uploads(ggml_backend_t backend) {
+@@ -2409,6 +2506,24 @@ void llama_moe_cache::flush_uploads(ggml_backend_t backend) {
      }
  }
  

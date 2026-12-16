@@ -23,6 +23,20 @@ func readBackendFile(name string) string {
 	return string(b)
 }
 
+// A later patch can include an earlier switch in unchanged context.
+func addedEnvReads(patch string) []string {
+	re := regexp.MustCompile(`getenv\("(LLAMA_LOCALAI_[A-Z0-9_]+)"\)`)
+	var names []string
+	for line := range strings.SplitSeq(patch, "\n") {
+		if strings.HasPrefix(line, "+") && !strings.HasPrefix(line, "+++ ") {
+			for _, m := range re.FindAllStringSubmatch(line, -1) {
+				names = append(names, m[1])
+			}
+		}
+	}
+	return names
+}
+
 // notSwitches are LLAMA_LOCALAI variables that have no model option or
 // editor control. Each entry explains why the variable is omitted.
 var notSwitches = map[string]string{
@@ -41,6 +55,10 @@ var notSwitches = map[string]string{
 	"LLAMA_LOCALAI_MOE_STREAM_UBATCH_FIRST":  "whether fit_stream lets the prompt ubatch take up to 1 GiB of the device tier before it lowers the ubatch (auto: on Apple silicon), for A/B tests",
 	"LLAMA_LOCALAI_MOE_PREFETCH_MIB":         "the memory of the read-ahead slots of MoE streaming, which fit_stream takes from the device tier, for tuning",
 	"LLAMA_LOCALAI_MOE_PREFETCH_THREADS":     "the number of read-ahead threads of MoE streaming, for tuning",
+	"LLAMA_LOCALAI_DISK_ASYNC_READ":          "backend-only switch of 0100 (0 reads the disk prompt cache on the server loop again); there is no model option",
+	"LLAMA_LOCALAI_HC_POST":                  "backend-only A/B switch of 0116 (the gated residual update with the norm of the next mix); unset follows localai_hc_norm (0097)",
+	"LLAMA_LOCALAI_HC_GATE":                  "backend-only A/B switch of 0117 (the gate of a mix computed inside the DSV4_HC_PRE); unset follows localai_hc_norm (0097)",
+	"LLAMA_LOCALAI_SKIP_PREFETCH":            "backend-only A/B switch of 0118 (the read-ahead hints of a per-layer embedding table that is in memory); 0 always issues the hints",
 	"LLAMA_LOCALAI_MOE_CACHE_PRELOAD_TOKENS": "the size of the batch that fills the MoE cache at load (512), for tuning",
 }
 
@@ -76,21 +94,33 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 			"localai_ngram_auto":           "LLAMA_LOCALAI_NGRAM_AUTO",
 			"localai_mtp_lookup":           "LLAMA_LOCALAI_MTP_LOOKUP",
 			"localai_mmq_group":            "LLAMA_LOCALAI_MMQ_GROUP",
-			"localai_gdn_mma":            "LLAMA_LOCALAI_GDN_MMA",
+			"localai_gdn_mma":              "LLAMA_LOCALAI_GDN_MMA",
+			"localai_ssm_conv_prefill":     "LLAMA_LOCALAI_SSM_CONV_PREFILL",
+			"localai_direct_pack":          "LLAMA_LOCALAI_DIRECT_PACK",
+			"localai_expert_pf":            "LLAMA_LOCALAI_EXPERT_PF",
+			"localai_moe_groups":           "LLAMA_LOCALAI_MOE_GROUPS",
 		}))
+	})
+
+	It("assigns environment reads to the patch that adds them", func() {
+		patch := `@@ -1,2 +1,2 @@
+ getenv("LLAMA_LOCALAI_EARLIER");
+-getenv("LLAMA_LOCALAI_REMOVED");
++std::getenv("LLAMA_LOCALAI_FIRST") || getenv("LLAMA_LOCALAI_SECOND");
+`
+		Expect(addedEnvReads(patch)).To(Equal([]string{"LLAMA_LOCALAI_FIRST", "LLAMA_LOCALAI_SECOND"}))
 	})
 
 	It("lists every LLAMA_LOCALAI variable that a patch reads, in the patch the table names", func() {
 		files, err := filepath.Glob(filepath.Join(llamaBackendDir, "patches", "*.patch"))
 		Expect(err).ToNot(HaveOccurred())
 		Expect(files).ToNot(BeEmpty())
-		re := regexp.MustCompile(`getenv\("(LLAMA_LOCALAI_[A-Z0-9_]+)"\)`)
 		read := map[string]string{}
 		for _, f := range files {
 			b, err := os.ReadFile(f)
 			Expect(err).ToNot(HaveOccurred())
-			for _, m := range re.FindAllStringSubmatch(string(b), -1) {
-				read[m[1]] = filepath.Base(f)
+			for _, env := range addedEnvReads(string(b)) {
+				read[env] = filepath.Base(f)
 			}
 		}
 		listed := map[string]string{}
@@ -135,7 +165,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 				auto = append(auto, s.Option)
 			}
 		}
-		Expect(auto).To(Equal([]string{"localai_mmq_stream_k_order", "localai_fa_ncols2", "localai_moe_group_small", "localai_split_gate", "localai_small_k_inclusive", "localai_mmvq_geom", "localai_li_small_tile", "localai_hc_norm", "localai_moe_prefetch", "localai_mmq_group", "localai_gdn_mma"}))
+		Expect(auto).To(Equal([]string{"localai_mmq_stream_k_order", "localai_fa_ncols2", "localai_moe_group_small", "localai_split_gate", "localai_small_k_inclusive", "localai_mmvq_geom", "localai_li_small_tile", "localai_hc_norm", "localai_moe_prefetch", "localai_mmq_group", "localai_gdn_mma", "localai_expert_pf", "localai_moe_groups"}))
 		// The editor shows a default that is on or off, or Auto.
 		for _, f := range engine.Schema().Flags {
 			if f.Group == lc.GroupPatches {

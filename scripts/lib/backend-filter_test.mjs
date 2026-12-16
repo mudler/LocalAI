@@ -72,9 +72,9 @@ const includes = [
     "base-image": "ubuntu:24.04",
   },
   {
-    backend: "turboquant",
-    dockerfile: "./backend/Dockerfile.turboquant",
-    "tag-suffix": "-turboquant",
+    backend: "bonsai",
+    dockerfile: "./backend/Dockerfile.bonsai",
+    "tag-suffix": "-bonsai",
     "base-image": "ubuntu:24.04",
   },
   {
@@ -182,9 +182,9 @@ test("a change to the NCCL scripts rebuilds the llama-cpp images and nothing els
       "build-type": "cublas",
     },
     {
-      backend: "turboquant",
-      dockerfile: "./backend/Dockerfile.turboquant",
-      "tag-suffix": "-gpu-nvidia-cuda-12-turboquant",
+      backend: "bonsai",
+      dockerfile: "./backend/Dockerfile.bonsai",
+      "tag-suffix": "-gpu-nvidia-cuda-12-bonsai",
       "build-type": "cublas",
     },
   ];
@@ -307,10 +307,10 @@ test("tests for the packaging scripts do not rebuild anything", () => {
   assert.deepEqual(filteredDarwin, []);
 });
 
-test("turboquant still retriggers on llama-cpp source changes", () => {
+test("bonsai still retriggers on llama-cpp source changes", () => {
   const { filtered } = run(["backend/cpp/llama-cpp/grpc-server.cpp"]);
 
-  assert.deepEqual(names(filtered), ["llama-cpp", "turboquant"]);
+  assert.deepEqual(names(filtered), ["bonsai", "llama-cpp"]);
 });
 
 // ---------------------------------------------------------------------------
@@ -374,7 +374,7 @@ test("llama-cpp source changes trigger the Windows build", () => {
     "backend/cpp/llama-cpp/grpc-server.cpp",
   ]);
 
-  assert.deepEqual(names(filtered), ["llama-cpp", "turboquant"]);
+  assert.deepEqual(names(filtered), ["bonsai", "llama-cpp"]);
   assert.deepEqual(names(filteredDarwin), ["llama-cpp"]);
   assert.deepEqual(names(filteredWindows), ["llama-cpp"]);
   assert.ok(changedBackends.has("llama-cpp"));

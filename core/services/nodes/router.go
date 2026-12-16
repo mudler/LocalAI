@@ -1988,7 +1988,10 @@ func (r *SmartRouter) preferNodesWithRoom(ctx context.Context, modelID string, c
 // which case it warns and hands back the original candidates unchanged.
 //
 // stagingPayloadBytes adds up the list stageModelFiles uploads from, which
-// is why the requirement can be answered before a node is chosen at all.
+// is why the requirement can be answered before a node is chosen at all. When
+// the check is on and no node has room for the whole payload, each node is
+// asked what it already holds (a model unloaded from it keeps its staged
+// files), and only what staging would still write there is demanded.
 func (r *SmartRouter) narrowByDiskHeadroom(ctx context.Context, modelID string, modelOpts *pb.ModelOptions, candidateNodeIDs []string) ([]string, error) {
 	// Shared-models mode uploads nothing: every node already mounts this exact
 	// models directory at this exact path (stageModelFiles returns early).
@@ -2000,6 +2003,23 @@ func (r *SmartRouter) narrowByDiskHeadroom(ctx context.Context, modelID string, 
 
 	requiredDisk := DiskRequirementFor(r.stagingPayloadBytes(modelID, modelOpts))
 	diskCandidates, diskErr := r.registry.NarrowByDiskHeadroom(ctx, candidateNodeIDs, requiredDisk)
+	if errors.Is(diskErr, ErrInsufficientDisk) && r.diskHeadroomEnabled() {
+		// Tag the size probes with the model, as stageModelFiles does, so the
+		// worker keeps the files it holds for this model alive.
+		if required, ok := r.stagedDiskRequirement(withStagingModel(ctx, modelID), modelID, modelOpts); ok {
+			staged, stagedErr := r.registry.NarrowByDiskHeadroomFor(ctx, candidateNodeIDs, required)
+			switch {
+			case ctx.Err() != nil:
+				return nil, ctx.Err()
+			case stagedErr == nil || errors.Is(stagedErr, ErrInsufficientDisk):
+				diskCandidates, diskErr = staged, stagedErr
+			default:
+				// A registry read failure is no verdict on the staged files:
+				// the refusal of the whole payload stands.
+				xlog.Warn("Failed to recheck node disk headroom against the files the nodes hold", "model", modelID, "error", stagedErr)
+			}
+		}
+	}
 
 	// The check runs even when disabled. "Disabled" means do not BLOCK, not do
 	// not LOOK: a safety check that goes quiet when switched off is how the

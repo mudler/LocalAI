@@ -5,8 +5,10 @@ import AgentPanel from './agent/Panel'
 import AddonPanel from './addon/Panel'
 import PathsPanel from './paths/Panel'
 import FilterPanel from './filter/Panel'
+import ExtractorPanel from './extractor/Panel'
+import DecisionPanel from './decision/Panel'
 import SendPanel from './send/Panel'
 import InboxPanel from './inbox/Panel'
 import RemindPanel from './remind/Panel'
 
-export const PANELS = { start: StartPanel, agent: AgentPanel, addon: AddonPanel, paths: PathsPanel, filter: FilterPanel, send: SendPanel, inbox: InboxPanel, remind: RemindPanel }
+export const PANELS = { start: StartPanel, agent: AgentPanel, addon: AddonPanel, paths: PathsPanel, filter: FilterPanel, extractor: ExtractorPanel, decision: DecisionPanel, send: SendPanel, inbox: InboxPanel, remind: RemindPanel }

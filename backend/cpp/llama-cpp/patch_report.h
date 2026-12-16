@@ -127,6 +127,10 @@ inline report_rule report_rule_of(const std::string & option) {
         { "localai_mtp_lookup",           report_rule::every_backend  }, // 0102
         { "localai_mmq_group",            report_rule::cuda           }, // 0106
         { "localai_gdn_mma",            report_rule::cuda           }, // 0107
+        { "localai_ssm_conv_prefill",    report_rule::cuda           }, // 0109, 0113
+        { "localai_direct_pack",         report_rule::cuda           }, // 0114
+        { "localai_expert_pf",           report_rule::cuda           }, // 0120
+        { "localai_moe_groups",          report_rule::cuda           }, // 0121
     };
     const auto it = rules.find(option);
     return it == rules.end() ? report_rule::unknown : it->second;

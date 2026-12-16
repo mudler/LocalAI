@@ -132,6 +132,21 @@ type JSONSchemaConverter struct {
 	depth int
 }
 
+// subschema returns the schema object at a oneOf/anyOf alternative or a
+// property. JSON Schema also allows boolean schemas (true / false), and a
+// client can send any JSON value there; the converters only understand schema
+// objects, so anything else is reported as an error for this request instead of
+// panicking on the type assertion.
+func subschema(v any, where string) (map[string]any, error) {
+	if m, ok := v.(map[string]any); ok {
+		return m, nil
+	}
+	if _, ok := v.(bool); ok {
+		return nil, fmt.Errorf("unsupported boolean schema at %s: use a schema object", where)
+	}
+	return nil, fmt.Errorf("invalid schema at %s: expected an object, got %T", where, v)
+}
+
 func NewJSONSchemaConverter(propOrder string) *JSONSchemaConverter {
 	propOrderSlice := strings.Split(propOrder, ",")
 	propOrderMap := make(map[string]int)
@@ -206,6 +221,16 @@ func (sc *JSONSchemaConverter) visit(schema map[string]any, name string, rootSch
 			}
 		}
 	}
+	// A type list whose schema also has properties, items or a length bound
+	// is a union: the branches below would build a rule for the first type
+	// only, so ["object", "null"] with properties could never be null.
+	if len(schemaTypes) > 1 && hasTypedKeyword(schema) && !hasCombinator(schema) {
+		unionName := name
+		if unionName == "" {
+			unionName = "root"
+		}
+		return sc.visitTypeUnion(schema, schemaTypes, unionName, rootSchema)
+	}
 	ruleName := name
 	if name == "" {
 		ruleName = "root"
@@ -219,7 +244,11 @@ func (sc *JSONSchemaConverter) visit(schema map[string]any, name string, rootSch
 
 		if oneOfExists {
 			for i, altSchema := range oneOfSchemas {
-				alternative, err := sc.visit(altSchema.(map[string]any), fmt.Sprintf("%s-%d", ruleName, i), rootSchema)
+				alt, err := subschema(altSchema, fmt.Sprintf("oneOf[%d]", i))
+				if err != nil {
+					return "", err
+				}
+				alternative, err := sc.visit(alt, fmt.Sprintf("%s-%d", ruleName, i), rootSchema)
 				if err != nil {
 					return "", err
 				}
@@ -227,7 +256,11 @@ func (sc *JSONSchemaConverter) visit(schema map[string]any, name string, rootSch
 			}
 		} else if anyOfExists {
 			for i, altSchema := range anyOfSchemas {
-				alternative, err := sc.visit(altSchema.(map[string]any), fmt.Sprintf("%s-%d", ruleName, i), rootSchema)
+				alt, err := subschema(altSchema, fmt.Sprintf("anyOf[%d]", i))
+				if err != nil {
+					return "", err
+				}
+				alternative, err := sc.visit(alt, fmt.Sprintf("%s-%d", ruleName, i), rootSchema)
 				if err != nil {
 					return "", err
 				}
@@ -277,11 +310,15 @@ func (sc *JSONSchemaConverter) visit(schema map[string]any, name string, rootSch
 			propSchema map[string]any
 		}
 
-		for propName, propSchema := range properties {
+		for propName, rawPropSchema := range properties {
+			propSchema, err := subschema(rawPropSchema, fmt.Sprintf("properties.%s", propName))
+			if err != nil {
+				return "", err
+			}
 			propPairs = append(propPairs, struct {
 				propName   string
 				propSchema map[string]any
-			}{propName: propName, propSchema: propSchema.(map[string]any)})
+			}{propName: propName, propSchema: propSchema})
 		}
 
 		slices.SortFunc(propPairs, func(a, b struct {
@@ -387,22 +424,77 @@ func (sc *JSONSchemaConverter) visit(schema map[string]any, name string, rootSch
 		}
 	}
 }
+
+// hasTypedKeyword reports whether schema has a keyword that applies to one
+// type only and that visit reads for that type.
+func hasTypedKeyword(schema map[string]any) bool {
+	for _, k := range []string{"properties", "items", "minLength", "maxLength"} {
+		if _, ok := schema[k]; ok {
+			return true
+		}
+	}
+	return false
+}
+
+// hasCombinator reports whether schema is handled by a branch of visit that
+// does not look at its type.
+func hasCombinator(schema map[string]any) bool {
+	for _, k := range []string{"oneOf", "anyOf", "$ref", "const", "enum"} {
+		if _, ok := schema[k]; ok {
+			return true
+		}
+	}
+	return false
+}
+
+// visitTypeUnion builds one rule per listed type from the same schema and
+// joins them: each type keeps the keywords that apply to it.
+func (sc *JSONSchemaConverter) visitTypeUnion(schema map[string]any, types []string, ruleName string, rootSchema map[string]any) (string, error) {
+	alternatives := make([]string, 0, len(types))
+	for _, t := range types {
+		single := make(map[string]any, len(schema))
+		for k, v := range schema {
+			single[k] = v
+		}
+		single["type"] = t
+		alt, err := sc.visit(single, fmt.Sprintf("%s-%s", ruleName, t), rootSchema)
+		if err != nil {
+			return "", err
+		}
+		alternatives = append(alternatives, alt)
+	}
+	return sc.addRule(ruleName, "("+strings.Join(alternatives, " | ")+")"), nil
+}
+
 func (sc *JSONSchemaConverter) resolveReference(ref string, rootSchema map[string]any) (map[string]any, error) {
-	if !strings.HasPrefix(ref, "#/$defs/") {
+	return resolveLocalReference(ref, rootSchema)
+}
+
+// resolveLocalReference resolves a "$ref" that points into the same document,
+// such as "#/$defs/Item" or "#/definitions/Item". "definitions" is what draft-07
+// and older generators emit (Pydantic v1, many OpenAPI-derived tool schemas),
+// and the llguidance backend already accepts it, so the GBNF converters follow
+// the reference as a JSON Pointer (RFC 6901) instead of only accepting $defs.
+func resolveLocalReference(ref string, rootSchema map[string]any) (map[string]any, error) {
+	if !strings.HasPrefix(ref, "#/") {
 		return nil, fmt.Errorf("invalid reference format: %s", ref)
 	}
-
-	defKey := strings.TrimPrefix(ref, "#/$defs/")
-	definitions, exists := rootSchema["$defs"].(map[string]any)
-	if !exists {
-		return nil, fmt.Errorf("no definitions found in the schema: %s", rootSchema)
+	var node any = rootSchema
+	for _, token := range strings.Split(strings.TrimPrefix(ref, "#/"), "/") {
+		// RFC 6901: "~1" is "/" and "~0" is "~", decoded in that order.
+		token = strings.ReplaceAll(strings.ReplaceAll(token, "~1", "/"), "~0", "~")
+		parent, ok := node.(map[string]any)
+		if !ok {
+			return nil, fmt.Errorf("definition not found: %s", ref)
+		}
+		if node, ok = parent[token]; !ok {
+			return nil, fmt.Errorf("definition not found: %s", ref)
+		}
 	}
-
-	def, exists := definitions[defKey].(map[string]any)
-	if !exists {
-		return nil, fmt.Errorf("definition not found: %s %+v", defKey, definitions)
+	def, ok := node.(map[string]any)
+	if !ok {
+		return nil, fmt.Errorf("reference %s does not point to a schema object", ref)
 	}
-
 	return def, nil
 }
 

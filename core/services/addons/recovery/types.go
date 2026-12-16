@@ -114,6 +114,8 @@ type PolicyExport struct {
 
 // RestoreOptions are the inputs of a policy restore.
 type RestoreOptions struct {
+	Portable bool
+	Preview  bool
 	// Mapping maps owner identifiers of the backup to current accounts.
 	Mapping OwnershipMapping
 	// Account says whether an account still exists and may hold access now.
@@ -180,6 +182,10 @@ type Actor = contract.Actor
 
 // Config makes a Recovery.
 type Config struct {
+	Bindings        BindingHandler
+	SplitConnectors bool
+	Access          func(ctx context.Context, user, id string) error
+	Agent           func(ctx context.Context, user, agent string) error
 	// Root is the owner's storage root. Data is under Root/data/<addon>,
 	// backups under Root/backups/<addon> and recovery state under
 	// Root/recovery/<addon>.

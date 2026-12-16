@@ -7,7 +7,7 @@ import { Callout } from '../ui'
 import CatalogSearchBox from './CatalogSearchBox'
 import CatalogPager from './CatalogPager'
 import CatalogEmpty from './CatalogEmpty'
-import { PAGE_SIZE, normalizeQuery, queryKey, searchableSources, totalPages } from './catalogState'
+import { PAGE_SIZE, liveSourceId, normalizeQuery, queryKey, searchableSources, totalPages } from './catalogState'
 import './catalog.css'
 
 // A searchable, paged listing over a resource adapter. It knows nothing about
@@ -40,6 +40,10 @@ export default function CatalogView({ adapter, query, onQueryChange, renderEntry
   const [attempt, setAttempt] = useState(0)
   const queryRef = useRef(normalized)
   queryRef.current = normalized
+  // Read through a ref so a new callback identity (react-router changes
+  // setSearchParams on every URL change) does not refetch the sources.
+  const onQueryChangeRef = useRef(onQueryChange)
+  onQueryChangeRef.current = onQueryChange
 
   // The field follows the URL (back, forward, a clear) and is debounced the
   // other way, so typing does not search on every key.
@@ -54,7 +58,14 @@ export default function CatalogView({ adapter, query, onQueryChange, renderEntry
     if (!adapter.listSources) return undefined
     const ctl = new AbortController()
     adapter.listSources(ctl.signal)
-      .then(list => setSources(searchableSources(list)))
+      .then(list => {
+        const next = searchableSources(list)
+        setSources(next)
+        // A stale source filter in the URL must not strand the page on an
+        // empty result nobody can clear when the library chips are hidden.
+        const wanted = liveSourceId(queryRef.current.sourceId, next)
+        if (wanted !== queryRef.current.sourceId) onQueryChangeRef.current({ ...queryRef.current, sourceId: wanted, page: 1 })
+      })
       .catch(() => { if (!ctl.signal.aborted) setSources([]) })
     return () => ctl.abort()
   }, [adapter, reloadToken])

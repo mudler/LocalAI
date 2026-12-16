@@ -14,7 +14,7 @@ import (
 )
 
 var CppTTSLive func(lang, instruct, speaker string, refSamples unsafe.Pointer, refN int,
-	refText string, seed int64, temperature float32, topK int, topP, repPen float32, maxNew int,
+	refText string, seed int64, temperature float32, topK int64, topP, repPen float32, maxNew int64,
 	nextText, audio, user uintptr) int
 
 var liveOnce sync.Once
@@ -138,7 +138,7 @@ func (q *Qwen3TtsCpp) TTSLive(ctx context.Context, recv func() (*pb.TTSRequest, 
 	if len(ref) > 0 {
 		refPtr = unsafe.Pointer(&ref[0])
 	}
-	rc := CppTTSLive(lang, instruct, speaker, refPtr, len(ref), refText, s.seed, s.temperature, s.topK, s.topP, s.repPen, s.maxNew, liveTextCB, liveAudioCB, 0)
+	rc := CppTTSLive(lang, instruct, speaker, refPtr, len(ref), refText, s.seed, s.temperature, int64(s.topK), s.topP, s.repPen, int64(s.maxNew), liveTextCB, liveAudioCB, 0)
 	runtime.KeepAlive(ref)
 	runtime.KeepAlive(liveText)
 	if liveError != nil {

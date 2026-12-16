@@ -188,7 +188,7 @@ LOCALAI_AUTH=true \
 LOCALAI_ADMIN_EMAIL=owner@example.com \
 LOCALAI_AUTH_LEGACY_OWNER=owner@example.com \
 LOCALAI_REGISTRATION_MODE=invite \
-local-ai run
+localai run
 ```
 
 Without `LOCALAI_AUTH_LEGACY_OWNER`, or for any other account, the steps below apply.
@@ -235,6 +235,7 @@ trigger and the binding stay, and work again when the feature is given back.
 | `LOCALAI_AUTH_DATABASE_URL` | `{DataPath}/database.db` | Database URL - `postgres://...` for PostgreSQL, or a file path for SQLite |
 | `GITHUB_CLIENT_ID` | | GitHub OAuth App Client ID (auto-enables auth when set) |
 | `GITHUB_CLIENT_SECRET` | | GitHub OAuth App Client Secret |
+| `LOCALAI_GITHUB_ALLOWED_ORGS` | | Comma-separated GitHub org logins (`--github-allowed-orgs`). When set, GitHub sign-in needs an active membership of at least one of them, checked at every sign-in. Adds the `read:org` scope. See [Limit GitHub sign-in to organizations](#limit-github-sign-in-to-organizations) |
 | `LOCALAI_OIDC_ISSUER` | | OIDC issuer URL for auto-discovery (e.g. `https://accounts.google.com`) |
 | `LOCALAI_OIDC_CLIENT_ID` | | OIDC Client ID (auto-enables auth when set) |
 | `LOCALAI_OIDC_CLIENT_SECRET` | | OIDC Client Secret |
@@ -528,6 +529,61 @@ The **Account** page has four tabs: Profile (name and picture address), Security
 3. Set `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` environment variables
 4. Set `LOCALAI_BASE_URL` to your publicly-accessible URL
 
+### Limit GitHub sign-in to organizations
+
+Set `LOCALAI_GITHUB_ALLOWED_ORGS` (or pass `--github-allowed-orgs`) to a
+comma-separated list of GitHub org logins. Only an active member of at least
+one of these orgs can then sign in with GitHub. Org names are not
+case-sensitive. When the setting is empty, every GitHub user can sign in, as
+before.
+
+```bash
+GITHUB_CLIENT_ID=your-client-id \
+GITHUB_CLIENT_SECRET=your-client-secret \
+LOCALAI_GITHUB_ALLOWED_ORGS=my-org,my-other-org \
+LOCALAI_DISABLE_LOCAL_AUTH=true \
+LOCALAI_REGISTRATION_MODE=invite \
+LOCALAI_BASE_URL=https://ai.example.com \
+localai run
+```
+
+How it works:
+
+- LocalAI asks GitHub for the `read:org` scope in addition to `user:email` and
+  `read:user`. It asks for it only when the setting is not empty, so the
+  consent screen of other deployments does not change. Users who signed in
+  before the setting was added see the consent screen again once.
+- At each GitHub sign-in, LocalAI calls
+  `GET /user/memberships/orgs/{org}` for each listed org. Only the state
+  `active` counts: a pending invitation does not. This endpoint also sees
+  private memberships, which `GET /user/orgs` hides.
+- The check runs at every sign-in, not only when the account is created. A
+  person who leaves the org cannot sign in again. Their account stays.
+- The check comes before the other rules. In `invite` or `approval` mode a
+  member still needs an invite or an approval, and an invite is not used up by
+  a person that the org check refuses. The first account, which becomes the
+  admin, must also pass the check.
+- A refused person sees "Your GitHub account is not a member of an
+  organization that can sign in here" on the login page. If GitHub does not
+  answer (an error or a timeout), the sign-in is refused and the login page
+  says that GitHub could not confirm the membership.
+- The setting applies only to GitHub. Local accounts and OIDC sign-in are not
+  affected.
+
+**OAuth app access restrictions.** If an org restricts OAuth app access (the
+default for new orgs), GitHub does not give the membership to an OAuth app
+that the org has not approved, and every member is refused. An
+org owner must approve the LocalAI OAuth app under **Organization settings →
+Third-party access → OAuth app policy**. A member can request this approval on
+the GitHub consent screen. The LocalAI log has a warning when GitHub refuses
+the membership check with `403`.
+
+**Sessions and API keys that exist.** The check runs only at sign-in. A
+session that started before the person left the org stays valid until it
+expires (30 days after the sign-in) or until an admin disables the user. The
+API keys of the user keep working. To remove access at once, disable or delete
+the user under **Administration → Access → Users**.
+
 ### OIDC Setup
 
 Any OIDC-compliant identity provider can be used for single sign-on. This includes Keycloak, Google, Okta, Authentik, Azure AD, and many others.
@@ -793,6 +849,50 @@ go build ./cmd/local-ai
 The `auth` build tag is only left on some tests. The pure-Go driver reads and
 writes the file format of SQLite, so an existing `database.db` opens as it is.
 
+## Recover a password from the server
+
+An operator with access to the auth database can reset an existing local account,
+including the only administrator, without a login session, the old password, or
+SMTP:
+
+```bash
+local-ai auth reset-password --email admin@example.com
+```
+
+The command prompts for the new password twice with input hidden and applies the
+normal password-strength requirements. For automation, read a single password
+from standard input (an optional final LF or CRLF is removed):
+
+```bash
+local-ai auth reset-password --email admin@example.com --password-stdin < /run/secrets/new-password
+```
+
+Run it with the server's database configuration and filesystem permissions. It
+uses `--auth-database-url` (`LOCALAI_AUTH_DATABASE_URL`, or `DATABASE_URL`) when
+set; otherwise it opens `database.db` under `--data-path` (`LOCALAI_DATA_PATH`,
+default `BASEPATH/data`, the same default as the server). For example:
+
+```bash
+local-ai auth reset-password --data-path /srv/localai/data --email admin@example.com
+```
+
+SQLite and PostgreSQL are supported. The command opens an existing database
+without creating or migrating tables; use a binary matching the server version.
+For a container deployment, run it inside the container or with the same data
+volume and database environment. In a cluster, point it at the shared auth
+database. The command can run while the server is live: password changes and
+session creation are ordered through the shared database, so a login that
+verified the old password cannot create a session after the reset.
+
+A successful reset increments the account's credential generation and revokes
+all sessions and outstanding password-reset tokens in the same transaction as
+the password update. Sessions carry that generation and are rejected when it no
+longer matches, even if a stale session row remains. Roles, account
+status, API keys, and account data are preserved; a disabled account stays
+disabled. No account is created. Users who sign in through an external
+provider reset their password with that provider. An email matching multiple
+accounts is rejected.
+
 ## Password reset and invite emails
 
 LocalAI can send email through an SMTP server for two things: password reset links for local accounts, and invite links. Set the SMTP server and the external base URL of the instance:
@@ -805,7 +905,7 @@ LOCALAI_SMTP_PORT=587 \
 LOCALAI_SMTP_USER=localai@example.com \
 LOCALAI_SMTP_PASSWORD=<password> \
 LOCALAI_SMTP_FROM="LocalAI <noreply@example.com>" \
-local-ai run
+localai run
 ```
 
 | Environment Variable | CLI Flag | Default | Description |

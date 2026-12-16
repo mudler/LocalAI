@@ -478,15 +478,20 @@ func (a *Application) studioNodeName(ctx context.Context, nodeID string) string 
 // proxy is not asked: its upstream may refuse a field it does not know.
 func (a *Application) studioPreserveThinking(model string) bool {
 	cfg, ok := a.studioModelConfig(model)
-	if !ok || cfg.IsRemoteProxy() {
+	if !ok || cfg.ServesRemotely() {
 		return false
 	}
-	if v, set := cfg.ChatTemplateKwargs["preserve_thinking"]; set {
-		switch t := v.(type) {
+	// Each target of a chain has its own kwargs; one refusal is enough.
+	for _, m := range append([]config.ModelConfig{cfg}, cfg.ChainTargets()...) {
+		switch t := m.ChatTemplateKwargs["preserve_thinking"].(type) {
 		case bool:
-			return t
+			if !t {
+				return false
+			}
 		case string:
-			return t != "false" && t != "0"
+			if t == "false" || t == "0" {
+				return false
+			}
 		}
 	}
 	return true
@@ -590,14 +595,14 @@ func (a *Application) studioMCP(ctx context.Context, user, model string, only []
 	if d := a.Distributed(); d != nil {
 		control = d.AgentControl
 	}
-	return mcpendpoint.NewToolExecutor(ctx, control, cfg.MCPSessionKey(), remote, stdio, servers), missing
+	return a.studioMCPDiscovery.NewToolExecutor(ctx, control, cfg.MCPSessionKey(), remote, stdio, servers), missing
 }
 
 // studioRemoteModel says whether a model is served by a remote proxy, so the
 // cost of a trigger run can say that its tokens leave this server.
 func (a *Application) studioRemoteModel(model string) bool {
 	cfg, ok := a.ModelConfigLoader().GetModelConfig(model)
-	return ok && cfg.IsRemoteProxy()
+	return ok && cfg.ServesRemotely()
 }
 
 // studioHostExecMode is chats_host_exec as it applies now. Empty is the

@@ -301,6 +301,9 @@ func (re *RequestExtractor) setModelAndConfig(initializer func() schema.LocalAIR
 					})
 				}
 				cfg = resolved
+			} else if cfg != nil && cfg.HasRouter() {
+				// RouteModel may pick a chain, and a retry needs the body.
+				c.Set(contextKeyFailoverResolver, failoverResolver(re.resolveFailover))
 			} else {
 				stopFailoverRecording(c)
 			}

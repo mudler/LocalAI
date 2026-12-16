@@ -1,0 +1,62 @@
+{
+  "generatedAt": "2026-03-01T10:00:00Z",
+  "totalArchives": 4,
+  "models": 3,
+  "datasets": 1,
+  "totalBytes": 7100000100,
+  "seeders": 27,
+  "leechers": 1,
+  "endangered": 1,
+  "verifiedCount": 1,
+  "topArchives": [
+    {"modelId": "example/Qwen-data", "type": "dataset", "seeders": 15}
+  ],
+  "archives": [
+    {
+      "modelId": "example/Qwen-small",
+      "type": "model",
+      "infoHashHex": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "formats": ["safetensors"],
+      "seeders": 1,
+      "totalSize": 1000000000
+    },
+    {
+      "modelId": "example/Qwen",
+      "title": "Tiny chat",
+      "type": "model",
+      "infoHashHex": "0123456789abcdef0123456789abcdef01234567",
+      "infoHashV2": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "totalSize": 5100000000,
+      "formats": ["GGUF", "safetensors"],
+      "license": "mit",
+      "architecture": "qwen3",
+      "quantization": "Q4_K_M",
+      "params": "8B",
+      "revision": "abc123",
+      "upstream": "https://huggingface.co/example/Qwen",
+      "hashesPublished": true,
+      "filesCount": 3,
+      "seeders": 7,
+      "leechers": 1,
+      "completed": 12,
+      "url": "https://nostrface.co/model/0123456789abcdef0123456789abcdef01234567"
+    },
+    {
+      "modelId": "example/chat",
+      "title": "Based on QWEN",
+      "type": "model",
+      "infoHashHex": "cccccccccccccccccccccccccccccccccccccccc",
+      "formats": ["safetensors"],
+      "seeders": 4,
+      "totalSize": 1000000000
+    },
+    {
+      "modelId": "example/Qwen-data",
+      "type": "dataset",
+      "infoHashHex": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "formats": ["parquet"],
+      "seeders": 15,
+      "totalSize": 100
+    }
+  ]
+}

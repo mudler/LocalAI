@@ -1,0 +1,447 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+CUDA: pack routed SwiGLU directly for Q5_K down projections on GB10 and selected discrete SM120 GPUs.
+
+diff --git a/ggml/src/ggml-cuda/fusion.cu b/ggml/src/ggml-cuda/fusion.cu
+index 8d535553b..bf98c1297 100644
+--- a/ggml/src/ggml-cuda/fusion.cu
++++ b/ggml/src/ggml-cuda/fusion.cu
+@@ -6,6 +6,7 @@
+ #include "fp8.cuh"
+ #include "gated_delta_net.cuh"
+ #include "inkling2.cuh"
++#include "localai-direct-pack.cuh" // 0114
+ #include "mmq.cuh"
+ #include "mmq-few.cuh"
+ #include "mmvf.cuh"
+@@ -2655,6 +2656,56 @@ static int ggml_cuda_try_fuse_hc_weights(ggml_backend_cuda_context * cuda_ctx, g
+ }
+
+ // try and fuse nodes and return the number of nodes to skip
++// LocalAI: 0114. The GLU is private to the down projection. Use its graph
++// allocation for compact Q8_1 blocks, including the last tile's load padding.
++static ggml_tensor * localai_direct_down(const ggml_cgraph * graph, int i, const ggml_tensor * up,
++                                         const ggml_tensor * gate, const ggml_tensor * glu, int device) {
++    const auto * a = up->src[0];
++    const auto * x = up->src[1];
++    const auto * ids = up->src[2];
++    if (up->op != GGML_OP_MUL_MAT_ID || a->type != GGML_TYPE_NVFP4 || i + 3 >= graph->n_nodes ||
++        (x->ne[2] != 2048 && x->ne[2] != 2044) || !localai_direct_pack::enabled(device)) {
++        return nullptr;
++    }
++    auto * down = graph->nodes[i + 3];
++    if (down->op != GGML_OP_MUL_MAT_ID || down->src[1] != glu || down->src[2] != ids ||
++        ggml_get_src_scale(up, 1) || ggml_get_src_scale(gate, 1) || ggml_get_src_scale(down, 1) ||
++        ggml_get_src_scale(down, 0) || ggml_get_op_params_i32(down, 1) != GGML_HINT_NONE ||
++        ggml_get_glu_op(glu) != GGML_GLU_OP_SWIGLU || gate->src[2] != ids || gate->src[1] != x ||
++        ggml_prec_get_src(down, 1) != GGML_PREC_UNDEFINED) {
++        return nullptr;
++    }
++    const auto * w = down->src[0];
++    const auto * g = gate->src[0];
++    if (a->ne[0] != 2048 || a->ne[1] != 512 || a->ne[2] != 256 || a->ne[3] != 1 ||
++        g->type != a->type || !ggml_are_same_shape(g, a) ||
++        w->type != GGML_TYPE_Q5_K || w->ne[0] != 512 || w->ne[1] != 2048 || w->ne[2] != 256 || w->ne[3] != 1 ||
++        x->type != GGML_TYPE_F32 || x->ne[0] != 2048 || x->ne[1] != 1 || x->ne[3] != 1 ||
++        ids->nb[0] != sizeof(int32_t) || ids->nb[1] % sizeof(int32_t) || ids->nb[1] > (1u << 21) ||
++        ids->type != GGML_TYPE_I32 || ids->ne[0] != 8 || ids->ne[1] != x->ne[2] || !ggml_is_matrix(ids) ||
++        glu->ne[3] != 1 || down->ne[3] != 1 ||
++        glu->type != GGML_TYPE_F32 || glu->ne[0] != 512 || glu->ne[1] != 8 || glu->ne[2] != x->ne[2] ||
++        down->type != GGML_TYPE_F32 || down->ne[0] != 2048 || down->ne[1] != 8 || down->ne[2] != x->ne[2] ||
++        !ggml_is_contiguous(glu) || !ggml_is_contiguous(down) || !ggml_is_contiguous(w) ||
++        !ggml_is_contiguous(a) || !ggml_is_contiguous(g) || (uintptr_t) glu->data % 16 ||
++        ggml_cuda_tensors_overlap(glu, down)) {
++        return nullptr;
++    }
++    const int last = i + 3;
++    if (!ggml_can_fuse_subgraph(graph, i, { up->op, up->op, GGML_OP_GLU, down->op }, { last }) ||
++        !ggml_cuda_check_fusion_memory_ranges(graph, i, 4, &last, 1, x)) {
++        return nullptr;
++    }
++    const auto buft = ggml_backend_cuda_buffer_type(device);
++    for (const auto * t : { a, g, w, ids, ggml_get_src_scale(up, 0), ggml_get_src_scale(gate, 0) }) {
++        if (t && (!t->buffer || t->buffer->buft != buft ||
++                  ggml_cuda_tensors_overlap(glu, t) || ggml_cuda_tensors_overlap(down, t))) {
++            return nullptr;
++        }
++    }
++    return down;
++}
++
+ int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgraph, int i) {
+     if (int n = ggml_cuda_try_fuse_inkling2(cuda_ctx, cgraph, i)) {
+         return n;
+@@ -3061,9 +3112,10 @@ int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgrap
+                 fusion_data.glu_limit  = ggml_get_op_params_f32(glu, 3);
+                 fusion_data.prec_src1  = ggml_prec_get_src(up, 1);
+
+-                ggml_cuda_mul_mat_q(*cuda_ctx, src0, src1, ids, glu, &fusion_data);
++                auto * down = localai_direct_down(cgraph, i, up, gate, glu, cuda_ctx->device);
++                const bool packed = ggml_cuda_mul_mat_q(*cuda_ctx, src0, src1, ids, glu, &fusion_data, nullptr, down);
+                 fused_mul_mat_vec = true;
+-                fused_node_count  = 3;
++                fused_node_count  = packed ? 4 : 3;
+                 break;
+             }
+         }
+diff --git a/ggml/src/ggml-cuda/localai-direct-pack.cuh b/ggml/src/ggml-cuda/localai-direct-pack.cuh
+new file mode 100644
+index 000000000..ee2565503
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-direct-pack.cuh
+@@ -0,0 +1,29 @@
++#pragma once
++#include "common.cuh"
++#include <cstdlib>
++#include <cstring>
++
++namespace localai_direct_pack {
++static inline bool supported(int device) {
++#if !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA) && CUDART_VERSION >= 12080
++    const auto & info = ggml_cuda_info();
++    const auto & gpu  = info.devices[device];
++    const bool gb10 = gpu.cc == GGML_CUDA_CC_GB10 && gpu.type == GGML_BACKEND_DEVICE_TYPE_IGPU;
++    const bool discrete = gpu.cc == 1200 && (gpu.nsm == 170 || gpu.nsm == 188) && gpu.type == GGML_BACKEND_DEVICE_TYPE_GPU &&
++                         !std::getenv("GGML_CUDA_ENABLE_UNIFIED_MEMORY");
++    return info.device_count == 1 && info.physical_device_count == 1 &&
++           (gb10 || discrete) && blackwell_mma_available(gpu.cc);
++#else
++    GGML_UNUSED(device);
++    return false;
++#endif
++}
++
++static inline bool enabled(int device) {
++    static const bool allow = [] {
++        const char * s = std::getenv("LLAMA_LOCALAI_DIRECT_PACK");
++        return !s || !std::strcmp(s, "auto") || !std::strcmp(s, "1") || !std::strcmp(s, "on");
++    }();
++    return allow && supported(device);
++}
++} // namespace localai_direct_pack
+diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
+index e42bc8cd7..43640365f 100644
+--- a/ggml/src/ggml-cuda/localai-patch-report.cu
++++ b/ggml/src/ggml-cuda/localai-patch-report.cu
+@@ -4,6 +4,7 @@
+ #include "localai-patch-report.cuh"
+ #include "localai-mmq-stream-k-order.cuh" // 0010
+ #include "localai-mmvq-geom.cuh"         // 0026
++#include "localai-direct-pack.cuh"      // 0114
+ #include "localai-ssm-conv-policy.cuh"   // 0109
+ #include "localai-gdn-mma.cuh"       // 0107
+ #include "localai-hc-norm.cuh"           // 0097
+@@ -148,6 +149,8 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
+                 info.devices[id].warp_size != 32 ? "not_used" : localai_mmvq_geom_enabled(id) ? "on" : "off");
+
+             // 0109: device policy. Each prefill also has to match the graph and layout.
++            localai_report_switch(out, first, "localai_direct_pack",
++                !localai_direct_pack::supported(id) ? "not_used" : localai_direct_pack::enabled(id) ? "on" : "off");
+             localai_report_switch(out, first, "localai_ssm_conv_prefill",
+                 !localai_ssm_conv::supported(id) ? "not_used" : localai_ssm_conv::enabled(id) ? "on" : "off");
+
+diff --git a/ggml/src/ggml-cuda/mmq.cu b/ggml/src/ggml-cuda/mmq.cu
+index 8ca0a6ac6..755821898 100644
+--- a/ggml/src/ggml-cuda/mmq.cu
++++ b/ggml/src/ggml-cuda/mmq.cu
+@@ -173,9 +173,108 @@ static int ggml_cuda_mmq_get_J_best(
+     return J_best;
+ }
+
+-void ggml_cuda_mul_mat_q(
++#if !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA) && CUDART_VERSION >= 12080
++// LocalAI: 0114. The elided GLU is never read by the down projection.
++// The normal ID helper zeros its destination before the activation read.
++// Delay the stores until after quantization because x can alias down.
++static __global__ void localai_zero_skipped(const int32_t * ids, int stride, float * down) {
++    for (int expert = 0; expert < 8; ++expert) {
++        if (ids[blockIdx.x*stride + expert] < 0) {
++            float * row = down + (blockIdx.x*8 + expert)*2048;
++            for (int i = threadIdx.x; i < 2048; i += blockDim.x) {
++                row[i] = 0.0f;
++            }
++        }
++    }
++}
++
++// Each CTA finishes one 128-row tile across both Q5_K blocks. Keep the
++// producer's J64 routing, using J32 arithmetic for short final tiles.
++static __global__ void localai_q5_down(const char * __restrict__ x, const int * __restrict__ y,
++                                       const int * __restrict__ ids, const ggml_cuda_mm_id_tile_spec * __restrict__ tiles,
++                                       float * __restrict__ dst, const int n) {
++#if defined(BLACKWELL_MMA_AVAILABLE)
++    const auto t = tiles[blockIdx.x];
++    const int count = t.col_high - t.col_low;
++    if (count <= 0) {
++        return;
++    }
++
++    extern __shared__ int fixed_ids[];
++    const int tid = threadIdx.y*32 + threadIdx.x;
++    if (tid < 64) {
++        fixed_ids[tid] = tid < count ? ids[t.col_low + tid] : 0;
++    }
++    __syncthreads();
++
++    const int row = blockIdx.y*128;
++    const int weight = 2*(2048*t.expert + row);
++    const int * by = y + t.col_low*(sizeof(block_q8_1_mmq)/sizeof(int));
++    if (count <= 32) {
++        mul_mat_q_process_tile<GGML_TYPE_Q5_K, 32, false, false, GGML_PREC_Q8, false>(
++            x, nullptr, weight, by, fixed_ids, dst + row, nullptr, nullptr, GGML_GLU_OP_SWIGLU, 0.0f,
++            nullptr, nullptr, 2, n, 2048, 127, count, 0, 2);
++    } else {
++        mul_mat_q_process_tile<GGML_TYPE_Q5_K, 64, false, false, GGML_PREC_Q8, false>(
++            x, nullptr, weight, by, fixed_ids, dst + row, nullptr, nullptr, GGML_GLU_OP_SWIGLU, 0.0f,
++            nullptr, nullptr, 2, n, 2048, 127, count, 0, 2);
++    }
++#else
++    GGML_UNUSED_VARS(x, y, ids, tiles, dst, n);
++    NO_DEVICE_CODE;
++#endif
++}
++
++static void localai_direct_project(ggml_backend_cuda_context & ctx, const mmq_args & args, const ggml_tensor * ids,
++                                   ggml_tensor * down, size_t shared, cudaStream_t stream) {
++    const int rows = args.ncols_dst;
++    const int blocks = args.stride_row_x;
++    const auto one = init_fastdiv_values(1);
++    // Keep the normal NVFP4 tile geometry and the original compact-to-output
++    // map. Only the fused MMQ epilogue changes. No intermediate allocation.
++    mul_mat_q<GGML_TYPE_NVFP4, 64, false, GGML_PREC_Q4, true, false, MMQ_ITER_ORDER_IWZJ, true>
++        <<<dim3(args.ntj, 8), dim3(32, 8), shared, stream>>>(
++            args.x, (const char *) args.fusion.gate, args.y, args.ids_dst, args.tile_spec,
++            args.dst, nullptr, args.y_scale, args.fusion.glu_op, args.fusion.glu_limit,
++            (const float *) args.fusion.x_scale, (const float *) args.fusion.gate_scale,
++            init_fastdiv_values(blocks), 512, rows, blocks, rows, 512,
++            one, one, 512*blocks, 0, 0, one, one, 0, 0, 0, init_fastdiv_values(args.ntj), one);
++    CUDA_CHECK(cudaGetLastError());
++
++    localai_zero_skipped<<<ids->ne[1], 128, 0, stream>>>(
++        (const int32_t *) ids->data, ids->nb[1]/sizeof(int32_t), (float *) down->data);
++    CUDA_CHECK(cudaGetLastError());
++    const ggml_tensor * w = down->src[0];
++    const int64_t row = w->nb[1] / ggml_type_size(w->type);
++    const int64_t sy  = 8*512*sizeof(block_q8_1)/(QK8_1*sizeof(int));
++    const mmq_args out = {
++        (const char *) w->data, w->type, (const int *) args.dst, args.ids_dst, args.tile_spec, (float *) down->data,
++        nullptr, 512, 2048, rows, row, rows, 2048,
++        256, 1, 2048*row, sy, 8*2048,
++        1, 1, 256*2048*row, ids->ne[1]*sy, rows*2048,
++        args.ntj, 64, {}};
++    const auto & dev = ggml_cuda_info().devices[ctx.device];
++    if (dev.cc == 1200 && dev.nsm == 170 && row == 2) {
++        const auto full = ggml_cuda_mmq_get_config(GGML_TYPE_Q5_K, 64, false, dev.cc, GGML_PREC_Q8);
++        const auto tail = ggml_cuda_mmq_get_config(GGML_TYPE_Q5_K, 32, false, dev.cc, GGML_PREC_Q8);
++        const size_t mem = mmq_get_nbytes_shared(full, dev.cc);
++        if (full.I == 128 && full.nthreads == 256 && mem <= dev.smpbo &&
++            tail.I == 128 && tail.nthreads == 256 && mmq_get_nbytes_shared(tail, dev.cc) <= mem) {
++            CUDA_SET_SHARED_MEMORY_LIMIT(localai_q5_down, mem);
++            localai_q5_down<<<dim3(out.ntj, 16), dim3(32, 8), mem, stream>>>(
++                out.x, out.y, out.ids_dst, out.tile_spec, out.dst, out.ncols_y);
++            CUDA_CHECK(cudaGetLastError());
++            return;
++        }
++    }
++
++    ggml_cuda_mul_mat_q_switch_type(ctx, out, stream, GGML_PREC_Q8);
++}
++#endif
++
++bool ggml_cuda_mul_mat_q(
+         ggml_backend_cuda_context & ctx, const ggml_tensor * src0, const ggml_tensor * src1, const ggml_tensor * ids, ggml_tensor * dst,
+-        const ggml_cuda_mm_fusion_args_host * fusion, const ggml_cuda_hc_norm_state * hc_norm) {
++        const ggml_cuda_mm_fusion_args_host * fusion, const ggml_cuda_hc_norm_state * hc_norm, ggml_tensor * down) {
+     GGML_ASSERT(        src1->type == GGML_TYPE_F32 || src1->type == GGML_TYPE_BF16);
+     GGML_ASSERT(        dst->type  == GGML_TYPE_F32);
+     GGML_ASSERT(!ids || ids->type  == GGML_TYPE_I32); // Optional, used for batched GGML_MUL_MAT_ID.
+@@ -324,7 +423,7 @@ void ggml_cuda_mul_mat_q(
+             ne03, ne13, s03, s13, s3,
+             ntj, J_best, fusion_device};
+         ggml_cuda_mul_mat_q_switch_type(ctx, args, stream, prec_src1);
+-        return;
++        return false;
+     }
+
+     GGML_ASSERT(ne13 == 1);
+@@ -335,6 +434,22 @@ void ggml_cuda_mul_mat_q(
+     const int64_t ne_get_rows = ne12 * n_expert_used;
+     GGML_ASSERT(ne1 == n_expert_used);
+
++    bool direct_pack = false;
++#if !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA) && CUDART_VERSION >= 12080
++    size_t shared = 0;
++    if (down && !fallback && use_native_fp4 && J_best == 64 && localai_mmq_group_mode() != 1) {
++        const auto config = ggml_cuda_mmq_get_config(src0->type, J_best, false, cc, prec_src1);
++        shared = mmq_get_nbytes_shared(config, cc);
++        const size_t packed = ne_get_rows * (512/QK8_1_MMQ) * sizeof(block_q8_1_mmq);
++        direct_pack = config.I == 128 && config.nthreads == 256 && shared >= (64 + 64*68)*sizeof(float) &&
++            shared <= ggml_cuda_info().devices[id].smpb && packed + src1_q8_1_padding <= ggml_nbytes(dst) &&
++            mmq_get_q8_1_ds_layout(GGML_TYPE_Q5_K) == MMQ_Q8_1_DS_LAYOUT_DS4 &&
++            ggml_cuda_mmq_get_J_best(GGML_TYPE_Q5_K, 64, false, cc, smpbo, GGML_PREC_Q8) == 64;
++    }
++#else
++    GGML_UNUSED(down);
++#endif
++
+     ggml_cuda_pool_alloc<int32_t> ids_src1(ctx.pool(), ne_get_rows);
+     ggml_cuda_pool_alloc<int32_t> ids_dst(ctx.pool(), ne_get_rows + J_best-1); // Needs to be padded for unconditional memory access.
+
+@@ -351,7 +466,7 @@ void ggml_cuda_mul_mat_q(
+         const int sis1 = nb12 / nb11;
+
+         ggml_cuda_launch_mm_ids_helper((const int32_t *) ids->data, ids_src1.get(), ids_dst.get(), tile_spec.get(),
+-            ne02, ne12, n_expert_used, ne11, J_best, si1, sis1, /*write_inverse =*/ dedup_bcast, dst_d, ne0, s1, s2, stream);
++            ne02, ne12, n_expert_used, ne11, J_best, si1, sis1, /*write_inverse =*/ dedup_bcast, dst_d, direct_pack ? 0 : ne0, s1, s2, stream);
+         CUDA_CHECK(cudaGetLastError());
+     }
+
+@@ -405,12 +520,20 @@ void ggml_cuda_mul_mat_q(
+         ne03, ne13, s03, s13, s3,
+         ntj, J_best, fusion_device};
+
++#if !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA) && CUDART_VERSION >= 12080
++    if (direct_pack) {
++        localai_direct_project(ctx, args, ids, down, shared, stream);
++        return true;
++    }
++#endif
++
+     // LocalAI: the narrow pass consumes short tails and marks their original tiles empty.
+     if (J_best == 64 && !fallback && !use_native_fp4 && localai_mmq_group_enabled(ctx.device) &&
+         localai_mmq_group_shape(src0->type, ne00, ne01, ne02, n_expert_used, ne12)) {
+         localai_mmq_group_tails(ctx, args, tile_spec.get(), cc, smpbo, prec_src1, stream);
+     }
+     ggml_cuda_mul_mat_q_switch_type(ctx, args, stream, prec_src1);
++    return false;
+ }
+
+ bool ggml_cuda_should_use_mmq(enum ggml_type type, int cc, int64_t ne11, int64_t n_experts) {
+diff --git a/ggml/src/ggml-cuda/mmq.cuh b/ggml/src/ggml-cuda/mmq.cuh
+index fbc22cba2..a5ca344bd 100644
+--- a/ggml/src/ggml-cuda/mmq.cuh
++++ b/ggml/src/ggml-cuda/mmq.cuh
+@@ -935,15 +935,56 @@ static constexpr __device__ ggml_cuda_mmq_write_back_t ggml_cuda_mmq_get_write_b
+
+ // ---------------------------------------------------------------------------------------------
+
++// LocalAI: 0114. Store one half of a 128-value Q8_1 block per tile.
++// As in quantize_mmq_q8_1, eight lanes share a scale and a signed sum.
++#if defined(BLACKWELL_MMA_AVAILABLE)
++static __device__ __forceinline__ void localai_pack_ds4(
++        const float * tile, block_q8_1_mmq * dst, int first, int count, int rows) {
++    // Pair rows so all lanes reach the shuffles on an odd final column.
++    for (int p = threadIdx.y*32 + threadIdx.x; p < ((count + 1) & ~1)*16; p += 256) {
++        const int row = p / 16;
++        const int col = blockIdx.y*64 + (p % 16)*4;
++        const float4 v = row < count ? ((const float4 *) tile)[row*17 + p%16] : make_float4(1,1,1,1);
++        float amax = fmaxf(fmaxf(fabsf(v.x), fabsf(v.y)), fmaxf(fabsf(v.z), fabsf(v.w)));
++#pragma unroll
++        for (int offset = 4; offset; offset >>= 1) {
++            amax = fmaxf(amax, ggml_cuda_shfl_xor(amax, offset, WARP_SIZE));
++        }
++        // A zero group has zero scale, codes and sum. Do not convert NaN
++        // to an integer when an expert produces an all-zero activation.
++        const float inv = amax > 0.0f ? 127.0f / amax : 0.0f;
++        const float d = inv > 0.0f ? 1.0f / inv : 0.0f;
++        struct alignas(4) { int8_t x, y, z, w; } q;
++        q.x = roundf(v.x*inv);
++        q.y = roundf(v.y*inv);
++        q.z = roundf(v.z*inv);
++        q.w = roundf(v.w*inv);
++        int sum = int(q.x) + int(q.y) + int(q.z) + int(q.w);
++#pragma unroll
++        for (int offset = 4; offset; offset >>= 1) {
++            sum += ggml_cuda_shfl_xor(sum, offset, WARP_SIZE);
++        }
++        if (row < count) {
++            auto & out = dst[(col / 128)*rows + first + row];
++            ggml_cuda_memcpy_1<4>(out.qs + col%128, &q);
++            if (col%32 == 0) {
++                out.ds4[(col%128)/32] = make_half2(d, d*float(sum));
++            }
++        }
++    }
++}
++#endif
++
+ // has_fusion: x and x_gate are the up and gate weights.
+-template <ggml_type type, int J, bool fallback, bool fixup, ggml_prec prec_src1, bool has_fusion>
++template <ggml_type type, int J, bool fallback, bool fixup, ggml_prec prec_src1, bool has_fusion, bool direct_pack = false>
+ static __device__ __forceinline__ void mul_mat_q_process_tile(
+         const char * __restrict__ x, const char * __restrict__ x_gate, const int offset_x, const int * __restrict__ y,
+         const int * __restrict__ ids_dst, float * __restrict__ dst, float * __restrict__ tmp_fixup,
+         const float * __restrict__ y_scale, const ggml_glu_op glu_op, const float glu_limit,
+         const float * __restrict__ x_scale, const float * __restrict__ gate_scale,
+         const int stride_row_x, const int ncols_y, const int stride_col_dst,
+-        const int tile_x_i_max, const int tile_y_j_sup, const int kb0_start, const int kb0_stop) {
++        const int tile_x_i_max, const int tile_y_j_sup, const int kb0_start, const int kb0_stop, const int first = 0) {
++    GGML_UNUSED(first);
+     static_assert(!(fixup && has_fusion), "the fused gate/up path does not split K");
+     static_assert(!(fallback && has_fusion), "the fused gate/up path needs nrows_x % 128 == 0");
+
+@@ -1012,6 +1053,16 @@ static __device__ __forceinline__ void mul_mat_q_process_tile(
+
+     if (fixup) {
+         write_back(sum, ids_dst, tmp_fixup + blockIdx.x*(J*I), y_scale, I, I, J, glu_op, glu_limit, x_scale, gate_scale);
++#if defined(BLACKWELL_MMA_AVAILABLE)
++    } else if constexpr (direct_pack) {
++        // Reuse the now dead X/Y tiles. Pad the row stride by one float4.
++        static_assert(type == GGML_TYPE_NVFP4 && J == 64 && I == 128 && nwarps == 8 && has_fusion);
++        __syncthreads();
++        float * tile = (float *) tile_y;
++        write_back(sum, ids_dst, tile, y_scale, 68, tile_x_i_max, tile_y_j_sup, glu_op, glu_limit, x_scale, gate_scale);
++        __syncthreads();
++        localai_pack_ds4(tile, (block_q8_1_mmq *) dst, first, tile_y_j_sup, ncols_y);
++#endif
+     } else {
+         write_back(sum, ids_dst, dst, y_scale, stride_col_dst, tile_x_i_max, tile_y_j_sup, glu_op, glu_limit, x_scale, gate_scale);
+     }
+@@ -1047,7 +1098,8 @@ static __device__ __forceinline__ void mmq_get_tile_indices(
+ // The mul_mat_q kernel implements "stream-k" work partitioning as described in https://arxiv.org/abs/2301.03598
+ // force_tiling lets the host use the native tiled path for configs that normally use Stream-K.
+
+-template <ggml_type type, int J, bool fallback, ggml_prec prec_src1, bool has_fusion, bool force_tiling = false, mmq_iter_order iter_order = MMQ_ITER_ORDER_IWZJ>
++template <ggml_type type, int J, bool fallback, ggml_prec prec_src1, bool has_fusion, bool force_tiling = false, mmq_iter_order iter_order = MMQ_ITER_ORDER_IWZJ,
++          bool direct_pack = false>
+ __launch_bounds__(ggml_cuda_mmq_get_nthreads(type, J, fallback, prec_src1), ggml_cuda_mmq_get_occupancy(type, J, fallback, prec_src1))
+ static __global__ void mul_mat_q(
+         const char * __restrict__ x, const char * __restrict__ x_gate, const int * __restrict__ y, const int32_t * __restrict__ ids_dst,
+@@ -1148,7 +1200,7 @@ static __global__ void mul_mat_q(
+                     break;
+                 }
+
+-                ids_dst_shared[j] = ids_dst[col_low + j];
++                ids_dst_shared[j] = direct_pack ? j : ids_dst[col_low + j];
+             }
+             __syncthreads();
+         }
+@@ -1168,10 +1220,10 @@ static __global__ void mul_mat_q(
+         const float * gate_scale_tile = gate_scale && ids_dst ? gate_scale + zt : gate_scale;
+
+         constexpr bool fixup = false;
+-        mul_mat_q_process_tile<type, J, fallback, fixup, prec_src1, has_fusion>
+-            (x, x_gate, offset_x, y + offset_y, ids_dst_shared, dst + offset_dst, tmp_fixup, y_scale_tile,
++        mul_mat_q_process_tile<type, J, fallback, fixup, prec_src1, has_fusion, direct_pack>
++            (x, x_gate, offset_x, y + offset_y, ids_dst_shared, direct_pack ? dst : dst + offset_dst, tmp_fixup, y_scale_tile,
+              glu_op, glu_limit, x_scale_tile, gate_scale_tile, stride_row_x, ncols_y, stride_col_dst,
+-             tile_x_i_max, col_high - col_low, 0, blocks_per_ne00.z);
++             tile_x_i_max, col_high - col_low, 0, blocks_per_ne00.z, col_low);
+         return;
+     }
+
+@@ -1750,10 +1802,12 @@ extern DECL_MMQ_CASE_W4A4(GGML_TYPE_NVFP4);
+ // -------------------------------------------------------------------------------------------------------------------------
+
+ // hc_norm (LocalAI 0097, localai-hc-norm.cuh): src1 is the skipped norm output of a hyper-connection mix, quantised from its input
+-void ggml_cuda_mul_mat_q(
++// True if LocalAI also evaluated the optional down projection.
++bool ggml_cuda_mul_mat_q(
+         ggml_backend_cuda_context & ctx, const ggml_tensor * src0, const ggml_tensor * src1, const ggml_tensor * ids, ggml_tensor * dst,
+-        const ggml_cuda_mm_fusion_args_host * fusion = nullptr, const ggml_cuda_hc_norm_state * hc_norm = nullptr);
++        const ggml_cuda_mm_fusion_args_host * fusion = nullptr, const ggml_cuda_hc_norm_state * hc_norm = nullptr,
++        ggml_tensor * down = nullptr);
+
+ bool ggml_cuda_should_use_mmq(enum ggml_type type, int cc, int64_t ne11, int64_t n_experts);
+
+ // The src1 precision of MMQ: GGML_PREC_Q4 for MXFP4 and NVFP4 on Blackwell unless the precision is GGML_PREC_Q8, else GGML_PREC_Q8.

@@ -49,7 +49,7 @@ const ROWS = [
   ['parakeet-tdt-0.6b', 'parakeet', 'cc-by-4.0', ['transcript'], 0.6, 'F16', { kv: false }],
   ['kokoro-82m', 'kokoro', 'apache-2.0', ['tts'], 0.082, 'F16', { kv: false }],
   ['piper-en-us-lessac', 'piper', 'mit', ['tts'], 0.06, 'F16', { kv: false }],
-  ['vibevoice-1.5b', 'vibevoice', 'mit', ['tts'], 1.5, 'F16', { kv: false }],
+  ['vibevoice-cpp', 'vibevoice-cpp', 'mit', ['tts'], 0.5, 'Q8_0', { kv: false }],
   ['silero-vad', 'silero', 'mit', ['vad'], 0.002, 'F16', { kv: false }],
   ['pyannote-diarization-3.1', 'pyannote', 'mit', ['diarization'], 0.03, 'F16', { kv: false }],
   ['flux.1-schnell', 'stablediffusion-ggml', 'apache-2.0', ['image'], 12, 'Q8_0', { kv: false }],

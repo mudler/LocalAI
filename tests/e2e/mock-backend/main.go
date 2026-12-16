@@ -5,8 +5,10 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"log"
 	"math"
 	"net"
@@ -934,6 +936,39 @@ func (m *MockBackend) TokenizeString(ctx context.Context, in *pb.PredictOptions)
 		Length: int32(n),
 		Tokens: tokens,
 	}, nil
+}
+
+// TokenClassify marks every occurrence of the word SECRET, so specs can
+// follow a token classification (NER) request end to end.
+func (m *MockBackend) TokenClassify(ctx context.Context, in *pb.TokenClassifyRequest) (*pb.TokenClassifyResponse, error) {
+	if err := checkModelIdentity(in); err != nil {
+		return nil, err
+	}
+	out := &pb.TokenClassifyResponse{}
+	if i := strings.Index(in.Text, "SECRET"); i >= 0 {
+		out.Entities = append(out.Entities, &pb.TokenClassifyEntity{
+			EntityGroup: "SECRET", Start: int32(i), End: int32(i + len("SECRET")), Score: 1, Text: "SECRET",
+		})
+	}
+	return out, nil
+}
+
+// AudioTransformStream echoes each audio frame back.
+func (m *MockBackend) AudioTransformStream(stream pb.Backend_AudioTransformStreamServer) error {
+	for {
+		req, err := stream.Recv()
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if f := req.GetFrame(); f != nil {
+			if err := stream.Send(&pb.AudioTransformFrameResponse{Pcm: f.AudioPcm}); err != nil {
+				return err
+			}
+		}
+	}
 }
 
 // Score implements deterministic marker-driven ranking for router e2e

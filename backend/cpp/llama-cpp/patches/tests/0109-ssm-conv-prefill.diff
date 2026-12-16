@@ -1,0 +1,78 @@
+--- a/tests/test-backend-ops.cpp
++++ b/tests/test-backend-ops.cpp
+@@ -6454,6 +6454,8 @@
+ struct test_ssm_conv_state : public test_case {
+     const int64_t C, Ts, S;
+     const bool    replay;
++    const int64_t ld;
++    const bool    shared;
+     const bool    keep; // replay: store the new columns behind the window, else only the last window
+
+     static constexpr int64_t n_conv = 3;
+@@ -6470,11 +6472,11 @@
+     std::vector<ggml_tensor *> fusion_test_nodes() override { return verify; }
+
+     std::string vars() override {
+-        return VARS_TO_STR5(C, Ts, S, replay, keep);
+-    }
+-
+-    test_ssm_conv_state(int64_t C = 1024, int64_t Ts = 4, int64_t S = 1, bool replay = true, bool keep = true)
+-        : C(C), Ts(Ts), S(S), replay(replay), keep(keep) {}
++        return VARS_TO_STR7(C, Ts, S, replay, keep, ld, shared);
++    }
++
++    test_ssm_conv_state(int64_t C = 1024, int64_t Ts = 4, int64_t S = 1, bool replay = true, bool keep = true, int64_t ld = 0, bool shared = false)
++        : C(C), Ts(Ts), S(S), replay(replay), ld(ld), shared(shared), keep(keep) {}
+
+     void initialize_tensors(ggml_context * ctx) override {
+         for (ggml_tensor * t = ggml_get_first_tensor(ctx); t != NULL; t = ggml_get_next_tensor(ctx, t)) {
+@@ -6501,7 +6503,10 @@
+
+         // the cells of the ubatch start at cell 1
+         ggml_tensor * state = ggml_new_tensor_2d(ctx, GGML_TYPE_F32, C*n_cols, S + 2);
+-        ggml_tensor * x     = ggml_new_tensor_3d(ctx, GGML_TYPE_F32, C, Ts, S);
++        ggml_tensor * x     = ggml_new_tensor_3d(ctx, GGML_TYPE_F32, ld ? ld : C, Ts, S);
++        if (ld) {
++            x = ggml_view_3d(ctx, x, C, Ts, S, x->nb[1], x->nb[2], 0);
++        }
+         ggml_tensor * w     = ggml_new_tensor_2d(ctx, GGML_TYPE_F32, n_conv + 1, C);
+         ggml_set_name(state, "state");
+
+@@ -6537,6 +6542,10 @@
+         ggml_tensor * out = ggml_silu(ctx, ggml_ssm_conv(ctx, conv_x, w));
+         ggml_set_name(out, "out");
+         verify.push_back(out);
++        if (shared) {
++            // A second consumer of the concatenation prevents the fusion.
++            return ggml_add(ctx, out, ggml_view_3d(ctx, conv_x, C, Ts, S, out->nb[1], out->nb[2], 0));
++        }
+         return out;
+     }
+ };
+@@ -16874,6 +16883,26 @@
+     }
+     test_cases.emplace_back(new test_ssm_conv_state(10240, 1, 1, false, false));
+     test_cases.emplace_back(new test_ssm_conv_state(256,   3, 5, false, false));
++    // CUDA prefill fusion: exact tile, tail, lower bound and multiple state rows.
++    test_cases.emplace_back(new test_ssm_conv_state(8192, 2048, 1, false, false, 12288));
++    test_cases.emplace_back(new test_ssm_conv_state(8192, 2044, 1, false, false, 12288));
++    test_cases.emplace_back(new test_ssm_conv_state(8192,  512, 4, false, false));
++    test_cases.emplace_back(new test_ssm_conv_state(8192,  513, 3, false, false, 12288));
++    // HIP gfx1151. Match the state-only shape and exercise partial tiles.
++    test_cases.emplace_back(new test_ssm_conv_state(6144,  128, 1, false, false));
++    test_cases.emplace_back(new test_ssm_conv_state(6144,  130, 2, false, false));
++    test_cases.emplace_back(new test_ssm_conv_state(6144, 2048, 1, false, false));
++    test_cases.emplace_back(new test_ssm_conv_state(6144,  127, 1, false, false));
++    test_cases.emplace_back(new test_ssm_conv_state(6144, 2049, 1, false, false));
++    test_cases.emplace_back(new test_ssm_conv_state(6144,  513, 3, false, false));
++    test_cases.emplace_back(new test_ssm_conv_state(6144,  512, 1, false, false, 8192));
++    test_cases.emplace_back(new test_ssm_conv_state(6144,  512, 1, false, false, 0, true));
++    // Fallback: short or long prefill, unexpected stride, extra reader, rollback.
++    test_cases.emplace_back(new test_ssm_conv_state(8192,  511, 1, false, false));
++    test_cases.emplace_back(new test_ssm_conv_state(8192, 2049, 1, false, false));
++    test_cases.emplace_back(new test_ssm_conv_state(8192,  515, 2, false, false, 9216));
++    test_cases.emplace_back(new test_ssm_conv_state(8192,  517, 1, false, false, 12288, true));
++    test_cases.emplace_back(new test_ssm_conv_state(8192,  519, 1, true, false));
+
+     // gdn + its inputs + the stores fusion; with replay and 5 tokens, or without it and 65 tokens, it is not fused
+     test_cases.emplace_back(new test_gdn_prologue(2,  2,  4, 1, true,  true,  false));

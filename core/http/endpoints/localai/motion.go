@@ -3,6 +3,7 @@ package localai
 
 import (
 	"context"
+	"errors"
 	"math"
 	"net/http"
 	"sync"
@@ -16,6 +17,7 @@ import (
 	"github.com/mudler/LocalAI/core/backend"
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/http/auth"
+	"github.com/mudler/LocalAI/core/services/failover"
 	"github.com/mudler/LocalAI/core/trace"
 	grpcpkg "github.com/mudler/LocalAI/pkg/grpc"
 	pb "github.com/mudler/LocalAI/pkg/grpc/proto"
@@ -219,16 +221,30 @@ func (m *MotionEndpoints) Create(c echo.Context) error {
 	defer stop()
 	loadTimer := time.AfterFunc(5*time.Minute, cancel)
 	defer loadTimer.Stop()
-	stream, err := backend.ModelMotionStream(ctx, m.app.ModelLoader(), m.app.ApplicationConfig(), *cfg)
+	// A chain's session stays on the target that opened it.
+	var stream grpcpkg.MotionStreamClient
+	var ready *pb.MotionResponse
+	err = failover.Run(c.Request().Context(), m.app.FailoverManager(), m.app.ModelConfigLoader(), m.app.ApplicationConfig(), cfg, func(_ context.Context, served *config.ModelConfig, _ func()) error {
+		cfg = served
+		st, err := backend.ModelMotionStream(ctx, m.app.ModelLoader(), m.app.ApplicationConfig(), *cfg)
+		if err != nil {
+			return echo.NewHTTPError(503, "motion backend unavailable")
+		}
+		if err := st.Send(&pb.MotionRequest{ModelIdentity: cfg.Model, Profile: req.Profile}); err != nil {
+			return echo.NewHTTPError(502, "motion configuration failed")
+		}
+		if ready, err = st.Recv(); err != nil {
+			return echo.NewHTTPError(502, "motion backend initialization failed")
+		}
+		stream = st
+		return nil
+	})
 	if err != nil {
-		return echo.NewHTTPError(503, "motion backend unavailable")
-	}
-	if err := stream.Send(&pb.MotionRequest{ModelIdentity: cfg.Model, Profile: req.Profile}); err != nil {
-		return echo.NewHTTPError(502, "motion configuration failed")
-	}
-	ready, err := stream.Recv()
-	if err != nil {
-		return echo.NewHTTPError(502, "motion backend initialization failed")
+		var he *echo.HTTPError
+		if errors.As(err, &he) {
+			return he
+		}
+		return echo.NewHTTPError(503, err.Error())
 	}
 	out := &motion.Output{}
 	if err := proto.Unmarshal(ready.Output, out); err != nil || out.GetDefinition() == nil {

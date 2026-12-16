@@ -60,6 +60,10 @@ int main() {
         { "localai_mtp_lookup",           "LLAMA_LOCALAI_MTP_LOOKUP",           "0102" },
         { "localai_mmq_group",            "LLAMA_LOCALAI_MMQ_GROUP",            "0106" },
         { "localai_gdn_mma",            "LLAMA_LOCALAI_GDN_MMA",            "0107" },
+        { "localai_ssm_conv_prefill",    "LLAMA_LOCALAI_SSM_CONV_PREFILL",    "0109" },
+        { "localai_direct_pack",         "LLAMA_LOCALAI_DIRECT_PACK",         "0114" },
+        { "localai_expert_pf",            "LLAMA_LOCALAI_EXPERT_PF",            "0120" },
+        { "localai_moe_groups",           "LLAMA_LOCALAI_MOE_GROUPS",           "0121" },
     };
     for (const auto & e : expected) {
         const auto * sw = find_patch_switch(e.option);

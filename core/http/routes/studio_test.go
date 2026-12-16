@@ -202,11 +202,7 @@ func newStudioServerWith(f *files.Service, mod func(*studio.Deps)) *studioServer
 		}
 		return nil
 	})
-	ropts := []studioendpoint.HandlerOption{studioendpoint.WithUserLookup(func(_ context.Context, id string) (bool, error) {
-		var n int64
-		err := db.Model(&auth.User{}).Where("id = ?", id).Count(&n).Error
-		return n > 0, err
-	})}
+	ropts := []studioendpoint.HandlerOption{studioendpoint.WithUserLookup(routes.StudioUserLookup(db))}
 	if studioRouteOptions != nil {
 		ropts = append(ropts, studioRouteOptions(s)...)
 	}

@@ -48,34 +48,6 @@
     - CPU
   capabilities:
     default: cpu-ik-llama-cpp
-- name: turboquant
-  alias: turboquant
-  license: mit
-  description: |
-    Fork of llama.cpp adding the TurboQuant KV-cache quantization scheme.
-    Reuses the LocalAI llama.cpp gRPC server sources against the fork's libllama.
-  urls:
-    - https://github.com/TheTom/llama-cpp-turboquant
-  tags:
-    - text-to-text
-    - LLM
-    - CPU
-    - GPU
-    - CUDA
-    - HIP
-    - turboquant
-    - kv-cache
-  capabilities:
-    amd: rocm-turboquant
-    default: cpu-turboquant
-    intel: intel-sycl-f16-turboquant
-    nvidia: cuda12-turboquant
-    nvidia-cuda-12: cuda12-turboquant
-    nvidia-cuda-13: cuda13-turboquant
-    nvidia-l4t: nvidia-l4t-arm64-turboquant
-    nvidia-l4t-cuda-12: nvidia-l4t-arm64-turboquant
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-turboquant
-    vulkan: vulkan-turboquant
 - name: bonsai
   alias: bonsai
   license: apache-2.0
@@ -2223,40 +2195,6 @@
     nvidia-l4t: nvidia-l4t-diffusers
     nvidia-l4t-cuda-12: nvidia-l4t-diffusers
     nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-diffusers
-- name: ace-step
-  alias: ace-step
-  description: |
-    ACE-Step 1.5 is an open-source music generation model. It supports simple mode (natural language description) and advanced mode (caption, lyrics, think, bpm, keyscale, etc.). Uses in-process acestep (LLMHandler for metadata, DiT for audio).
-  urls:
-    - https://github.com/ace-step/ACE-Step-1.5
-  tags:
-    - music-generation
-    - sound-generation
-  capabilities:
-    amd: rocm-ace-step
-    default: cpu-ace-step
-    intel: intel-ace-step
-    metal: metal-ace-step
-    nvidia: cuda12-ace-step
-    nvidia-cuda-12: cuda12-ace-step
-    nvidia-cuda-13: cuda13-ace-step
-- name: ace-step-development
-  alias: ace-step
-  description: |
-    ACE-Step 1.5 is an open-source music generation model. It supports simple mode (natural language description) and advanced mode (caption, lyrics, think, bpm, keyscale, etc.). Uses in-process acestep (LLMHandler for metadata, DiT for audio).
-  urls:
-    - https://github.com/ace-step/ACE-Step-1.5
-  tags:
-    - music-generation
-    - sound-generation
-  capabilities:
-    amd: rocm-ace-step-development
-    default: cpu-ace-step-development
-    intel: intel-ace-step-development
-    metal: metal-ace-step-development
-    nvidia: cuda12-ace-step-development
-    nvidia-cuda-12: cuda12-ace-step-development
-    nvidia-cuda-13: cuda13-ace-step-development
 - name: acestep-cpp
   alias: acestep-cpp
   description: |
@@ -2659,20 +2597,6 @@
     metal: metal-coqui
     nvidia: cuda12-coqui
     nvidia-cuda-12: cuda12-coqui
-- name: outetts
-  alias: outetts
-  license: apache-2.0
-  description: |
-    OuteTTS is an open-weight text-to-speech model from OuteAI (OuteAI/OuteTTS-0.3-1B).
-    Supports custom speaker voices via audio path or default speakers.
-  urls:
-    - https://github.com/OuteAI/outetts
-  tags:
-    - text-to-speech
-    - TTS
-  capabilities:
-    default: cpu-outetts
-    nvidia-cuda-12: cuda12-outetts
 - name: chatterbox
   alias: chatterbox
   license: MIT
@@ -2694,50 +2618,6 @@
     nvidia-l4t: nvidia-l4t-arm64-chatterbox
     nvidia-l4t-cuda-12: nvidia-l4t-arm64-chatterbox
     nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-chatterbox
-- name: vibevoice
-  alias: vibevoice
-  license: mit
-  icon: https://avatars.githubusercontent.com/u/6154722?s=200&v=4
-  description: |
-    VibeVoice-Realtime is a real-time text-to-speech model that generates natural-sounding speech.
-  urls:
-    - https://github.com/microsoft/VibeVoice
-  tags:
-    - text-to-speech
-    - TTS
-  capabilities:
-    amd: rocm-vibevoice
-    default: cpu-vibevoice
-    intel: intel-vibevoice
-    metal: metal-vibevoice
-    nvidia: cuda12-vibevoice
-    nvidia-cuda-12: cuda12-vibevoice
-    nvidia-cuda-13: cuda13-vibevoice
-    nvidia-l4t: nvidia-l4t-vibevoice
-    nvidia-l4t-cuda-12: nvidia-l4t-vibevoice
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-vibevoice
-- name: qwen-tts
-  alias: qwen-tts
-  license: apache-2.0
-  icon: https://cdn-avatars.huggingface.co/v1/production/uploads/620760a26e3b7210c2ff1943/-s1gyJfvbE1RgO5iBeNOi.png
-  description: |
-    Qwen3-TTS is a high-quality text-to-speech model supporting custom voice, voice design, and voice cloning.
-  urls:
-    - https://github.com/QwenLM/Qwen3-TTS
-  tags:
-    - text-to-speech
-    - TTS
-  capabilities:
-    amd: rocm-qwen-tts
-    default: cpu-qwen-tts
-    intel: intel-qwen-tts
-    metal: metal-qwen-tts
-    nvidia: cuda12-qwen-tts
-    nvidia-cuda-12: cuda12-qwen-tts
-    nvidia-cuda-13: cuda13-qwen-tts
-    nvidia-l4t: nvidia-l4t-qwen-tts
-    nvidia-l4t-cuda-12: nvidia-l4t-qwen-tts
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-qwen-tts
 - name: fish-speech
   alias: fish-speech
   license: apache-2.0
@@ -3040,20 +2920,6 @@
   capabilities:
     default: cpu-kitten-tts
     metal: metal-kitten-tts
-- name: neutts
-  license: apache-2.0
-  description: |
-    NeuTTS Air is the world’s first super-realistic, on-device, TTS speech language model with instant voice cloning. Built off a 0.5B LLM backbone, NeuTTS Air brings natural-sounding speech, real-time performance, built-in security and speaker cloning to your local device - unlocking a new category of embedded voice agents, assistants, toys, and compliance-safe apps.
-  urls:
-    - https://github.com/neuphonic/neutts-air
-  tags:
-    - text-to-speech
-    - TTS
-  capabilities:
-    amd: rocm-neutts
-    default: cpu-neutts
-    nvidia: cuda12-neutts
-    nvidia-cuda-12: cuda12-neutts
 - name: sherpa-onnx
   alias: sherpa-onnx
   description: |
@@ -3085,20 +2951,6 @@
   capabilities:
     default: cpu-supertonic
     metal: metal-supertonic
-- name: neutts-development
-  license: apache-2.0
-  description: |
-    NeuTTS Air is the world’s first super-realistic, on-device, TTS speech language model with instant voice cloning. Built off a 0.5B LLM backbone, NeuTTS Air brings natural-sounding speech, real-time performance, built-in security and speaker cloning to your local device - unlocking a new category of embedded voice agents, assistants, toys, and compliance-safe apps.
-  urls:
-    - https://github.com/neuphonic/neutts-air
-  tags:
-    - text-to-speech
-    - TTS
-  capabilities:
-    amd: rocm-neutts-development
-    default: cpu-neutts-development
-    nvidia: cuda12-neutts-development
-    nvidia-cuda-12: cuda12-neutts-development
 - name: llama-cpp-development
   alias: llama-cpp
   license: mit
@@ -3143,34 +2995,6 @@
     - CPU
   capabilities:
     default: cpu-ik-llama-cpp-development
-- name: turboquant-development
-  alias: turboquant
-  license: mit
-  description: |
-    Fork of llama.cpp adding the TurboQuant KV-cache quantization scheme.
-    Reuses the LocalAI llama.cpp gRPC server sources against the fork's libllama.
-  urls:
-    - https://github.com/TheTom/llama-cpp-turboquant
-  tags:
-    - text-to-text
-    - LLM
-    - CPU
-    - GPU
-    - CUDA
-    - HIP
-    - turboquant
-    - kv-cache
-  capabilities:
-    amd: rocm-turboquant-development
-    default: cpu-turboquant-development
-    intel: intel-sycl-f16-turboquant-development
-    nvidia: cuda12-turboquant-development
-    nvidia-cuda-12: cuda12-turboquant-development
-    nvidia-cuda-13: cuda13-turboquant-development
-    nvidia-l4t: nvidia-l4t-arm64-turboquant-development
-    nvidia-l4t-cuda-12: nvidia-l4t-arm64-turboquant-development
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-turboquant-development
-    vulkan: vulkan-turboquant-development
 - name: bonsai-development
   alias: bonsai
   license: apache-2.0
@@ -3306,108 +3130,6 @@
     nvidia-l4t-cuda-12: nvidia-l4t-arm64-trellis2cpp-development
     nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-trellis2cpp-development
     vulkan: vulkan-trellis2cpp-development
-- name: cpu-neutts
-  license: apache-2.0
-  description: |
-    NeuTTS Air is the world’s first super-realistic, on-device, TTS speech language model with instant voice cloning. Built off a 0.5B LLM backbone, NeuTTS Air brings natural-sounding speech, real-time performance, built-in security and speaker cloning to your local device - unlocking a new category of embedded voice agents, assistants, toys, and compliance-safe apps.
-  urls:
-    - https://github.com/neuphonic/neutts-air
-  tags:
-    - text-to-speech
-    - TTS
-  capabilities:
-    amd: rocm-neutts
-    default: cpu-neutts
-    nvidia: cuda12-neutts
-    nvidia-cuda-12: cuda12-neutts
-  uri: quay.io/go-skynet/local-ai-backends:latest-cpu-neutts
-  mirrors:
-    - localai/localai-backends:latest-cpu-neutts
-- name: cuda12-neutts
-  license: apache-2.0
-  description: |
-    NeuTTS Air is the world’s first super-realistic, on-device, TTS speech language model with instant voice cloning. Built off a 0.5B LLM backbone, NeuTTS Air brings natural-sounding speech, real-time performance, built-in security and speaker cloning to your local device - unlocking a new category of embedded voice agents, assistants, toys, and compliance-safe apps.
-  urls:
-    - https://github.com/neuphonic/neutts-air
-  tags:
-    - text-to-speech
-    - TTS
-  capabilities:
-    amd: rocm-neutts
-    default: cpu-neutts
-    nvidia: cuda12-neutts
-    nvidia-cuda-12: cuda12-neutts
-  uri: quay.io/go-skynet/local-ai-backends:latest-gpu-nvidia-cuda-12-neutts
-  mirrors:
-    - localai/localai-backends:latest-gpu-nvidia-cuda-12-neutts
-- name: rocm-neutts
-  license: apache-2.0
-  description: |
-    NeuTTS Air is the world’s first super-realistic, on-device, TTS speech language model with instant voice cloning. Built off a 0.5B LLM backbone, NeuTTS Air brings natural-sounding speech, real-time performance, built-in security and speaker cloning to your local device - unlocking a new category of embedded voice agents, assistants, toys, and compliance-safe apps.
-  urls:
-    - https://github.com/neuphonic/neutts-air
-  tags:
-    - text-to-speech
-    - TTS
-  capabilities:
-    amd: rocm-neutts
-    default: cpu-neutts
-    nvidia: cuda12-neutts
-    nvidia-cuda-12: cuda12-neutts
-  uri: quay.io/go-skynet/local-ai-backends:latest-gpu-rocm-hipblas-neutts
-  mirrors:
-    - localai/localai-backends:latest-gpu-rocm-hipblas-neutts
-- name: cpu-neutts-development
-  license: apache-2.0
-  description: |
-    NeuTTS Air is the world’s first super-realistic, on-device, TTS speech language model with instant voice cloning. Built off a 0.5B LLM backbone, NeuTTS Air brings natural-sounding speech, real-time performance, built-in security and speaker cloning to your local device - unlocking a new category of embedded voice agents, assistants, toys, and compliance-safe apps.
-  urls:
-    - https://github.com/neuphonic/neutts-air
-  tags:
-    - text-to-speech
-    - TTS
-  capabilities:
-    amd: rocm-neutts
-    default: cpu-neutts
-    nvidia: cuda12-neutts
-    nvidia-cuda-12: cuda12-neutts
-  uri: quay.io/go-skynet/local-ai-backends:master-cpu-neutts
-  mirrors:
-    - localai/localai-backends:master-cpu-neutts
-- name: cuda12-neutts-development
-  license: apache-2.0
-  description: |
-    NeuTTS Air is the world’s first super-realistic, on-device, TTS speech language model with instant voice cloning. Built off a 0.5B LLM backbone, NeuTTS Air brings natural-sounding speech, real-time performance, built-in security and speaker cloning to your local device - unlocking a new category of embedded voice agents, assistants, toys, and compliance-safe apps.
-  urls:
-    - https://github.com/neuphonic/neutts-air
-  tags:
-    - text-to-speech
-    - TTS
-  capabilities:
-    amd: rocm-neutts
-    default: cpu-neutts
-    nvidia: cuda12-neutts
-    nvidia-cuda-12: cuda12-neutts
-  uri: quay.io/go-skynet/local-ai-backends:master-gpu-nvidia-cuda-12-neutts
-  mirrors:
-    - localai/localai-backends:master-gpu-nvidia-cuda-12-neutts
-- name: rocm-neutts-development
-  license: apache-2.0
-  description: |
-    NeuTTS Air is the world’s first super-realistic, on-device, TTS speech language model with instant voice cloning. Built off a 0.5B LLM backbone, NeuTTS Air brings natural-sounding speech, real-time performance, built-in security and speaker cloning to your local device - unlocking a new category of embedded voice agents, assistants, toys, and compliance-safe apps.
-  urls:
-    - https://github.com/neuphonic/neutts-air
-  tags:
-    - text-to-speech
-    - TTS
-  capabilities:
-    amd: rocm-neutts
-    default: cpu-neutts
-    nvidia: cuda12-neutts
-    nvidia-cuda-12: cuda12-neutts
-  uri: quay.io/go-skynet/local-ai-backends:master-gpu-rocm-hipblas-neutts
-  mirrors:
-    - localai/localai-backends:master-gpu-rocm-hipblas-neutts
 - name: metal-mlx
   license: MIT
   icon: https://avatars.githubusercontent.com/u/102832242?s=200&v=4
@@ -6242,564 +5964,6 @@
   uri: quay.io/go-skynet/local-ai-backends:master-windows-amd64-llama-cpp
   mirrors:
     - localai/localai-backends:master-windows-amd64-llama-cpp
-- name: cpu-turboquant
-  alias: turboquant
-  license: mit
-  description: |
-    Fork of llama.cpp adding the TurboQuant KV-cache quantization scheme.
-    Reuses the LocalAI llama.cpp gRPC server sources against the fork's libllama.
-  urls:
-    - https://github.com/TheTom/llama-cpp-turboquant
-  tags:
-    - text-to-text
-    - LLM
-    - CPU
-    - GPU
-    - CUDA
-    - HIP
-    - turboquant
-    - kv-cache
-  capabilities:
-    amd: rocm-turboquant
-    default: cpu-turboquant
-    intel: intel-sycl-f16-turboquant
-    nvidia: cuda12-turboquant
-    nvidia-cuda-12: cuda12-turboquant
-    nvidia-cuda-13: cuda13-turboquant
-    nvidia-l4t: nvidia-l4t-arm64-turboquant
-    nvidia-l4t-cuda-12: nvidia-l4t-arm64-turboquant
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-turboquant
-    vulkan: vulkan-turboquant
-  uri: quay.io/go-skynet/local-ai-backends:latest-cpu-turboquant
-  mirrors:
-    - localai/localai-backends:latest-cpu-turboquant
-- name: cpu-turboquant-development
-  alias: turboquant
-  license: mit
-  description: |
-    Fork of llama.cpp adding the TurboQuant KV-cache quantization scheme.
-    Reuses the LocalAI llama.cpp gRPC server sources against the fork's libllama.
-  urls:
-    - https://github.com/TheTom/llama-cpp-turboquant
-  tags:
-    - text-to-text
-    - LLM
-    - CPU
-    - GPU
-    - CUDA
-    - HIP
-    - turboquant
-    - kv-cache
-  capabilities:
-    amd: rocm-turboquant
-    default: cpu-turboquant
-    intel: intel-sycl-f16-turboquant
-    nvidia: cuda12-turboquant
-    nvidia-cuda-12: cuda12-turboquant
-    nvidia-cuda-13: cuda13-turboquant
-    nvidia-l4t: nvidia-l4t-arm64-turboquant
-    nvidia-l4t-cuda-12: nvidia-l4t-arm64-turboquant
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-turboquant
-    vulkan: vulkan-turboquant
-  uri: quay.io/go-skynet/local-ai-backends:master-cpu-turboquant
-  mirrors:
-    - localai/localai-backends:master-cpu-turboquant
-- name: cuda12-turboquant
-  alias: turboquant
-  license: mit
-  description: |
-    Fork of llama.cpp adding the TurboQuant KV-cache quantization scheme.
-    Reuses the LocalAI llama.cpp gRPC server sources against the fork's libllama.
-  urls:
-    - https://github.com/TheTom/llama-cpp-turboquant
-  tags:
-    - text-to-text
-    - LLM
-    - CPU
-    - GPU
-    - CUDA
-    - HIP
-    - turboquant
-    - kv-cache
-  capabilities:
-    amd: rocm-turboquant
-    default: cpu-turboquant
-    intel: intel-sycl-f16-turboquant
-    nvidia: cuda12-turboquant
-    nvidia-cuda-12: cuda12-turboquant
-    nvidia-cuda-13: cuda13-turboquant
-    nvidia-l4t: nvidia-l4t-arm64-turboquant
-    nvidia-l4t-cuda-12: nvidia-l4t-arm64-turboquant
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-turboquant
-    vulkan: vulkan-turboquant
-  uri: quay.io/go-skynet/local-ai-backends:latest-gpu-nvidia-cuda-12-turboquant
-  mirrors:
-    - localai/localai-backends:latest-gpu-nvidia-cuda-12-turboquant
-- name: cuda12-turboquant-development
-  alias: turboquant
-  license: mit
-  description: |
-    Fork of llama.cpp adding the TurboQuant KV-cache quantization scheme.
-    Reuses the LocalAI llama.cpp gRPC server sources against the fork's libllama.
-  urls:
-    - https://github.com/TheTom/llama-cpp-turboquant
-  tags:
-    - text-to-text
-    - LLM
-    - CPU
-    - GPU
-    - CUDA
-    - HIP
-    - turboquant
-    - kv-cache
-  capabilities:
-    amd: rocm-turboquant
-    default: cpu-turboquant
-    intel: intel-sycl-f16-turboquant
-    nvidia: cuda12-turboquant
-    nvidia-cuda-12: cuda12-turboquant
-    nvidia-cuda-13: cuda13-turboquant
-    nvidia-l4t: nvidia-l4t-arm64-turboquant
-    nvidia-l4t-cuda-12: nvidia-l4t-arm64-turboquant
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-turboquant
-    vulkan: vulkan-turboquant
-  uri: quay.io/go-skynet/local-ai-backends:master-gpu-nvidia-cuda-12-turboquant
-  mirrors:
-    - localai/localai-backends:master-gpu-nvidia-cuda-12-turboquant
-- name: cuda13-turboquant
-  alias: turboquant
-  license: mit
-  description: |
-    Fork of llama.cpp adding the TurboQuant KV-cache quantization scheme.
-    Reuses the LocalAI llama.cpp gRPC server sources against the fork's libllama.
-  urls:
-    - https://github.com/TheTom/llama-cpp-turboquant
-  tags:
-    - text-to-text
-    - LLM
-    - CPU
-    - GPU
-    - CUDA
-    - HIP
-    - turboquant
-    - kv-cache
-  capabilities:
-    amd: rocm-turboquant
-    default: cpu-turboquant
-    intel: intel-sycl-f16-turboquant
-    nvidia: cuda12-turboquant
-    nvidia-cuda-12: cuda12-turboquant
-    nvidia-cuda-13: cuda13-turboquant
-    nvidia-l4t: nvidia-l4t-arm64-turboquant
-    nvidia-l4t-cuda-12: nvidia-l4t-arm64-turboquant
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-turboquant
-    vulkan: vulkan-turboquant
-  uri: quay.io/go-skynet/local-ai-backends:latest-gpu-nvidia-cuda-13-turboquant
-  mirrors:
-    - localai/localai-backends:latest-gpu-nvidia-cuda-13-turboquant
-- name: cuda13-turboquant-development
-  alias: turboquant
-  license: mit
-  description: |
-    Fork of llama.cpp adding the TurboQuant KV-cache quantization scheme.
-    Reuses the LocalAI llama.cpp gRPC server sources against the fork's libllama.
-  urls:
-    - https://github.com/TheTom/llama-cpp-turboquant
-  tags:
-    - text-to-text
-    - LLM
-    - CPU
-    - GPU
-    - CUDA
-    - HIP
-    - turboquant
-    - kv-cache
-  capabilities:
-    amd: rocm-turboquant
-    default: cpu-turboquant
-    intel: intel-sycl-f16-turboquant
-    nvidia: cuda12-turboquant
-    nvidia-cuda-12: cuda12-turboquant
-    nvidia-cuda-13: cuda13-turboquant
-    nvidia-l4t: nvidia-l4t-arm64-turboquant
-    nvidia-l4t-cuda-12: nvidia-l4t-arm64-turboquant
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-turboquant
-    vulkan: vulkan-turboquant
-  uri: quay.io/go-skynet/local-ai-backends:master-gpu-nvidia-cuda-13-turboquant
-  mirrors:
-    - localai/localai-backends:master-gpu-nvidia-cuda-13-turboquant
-- name: rocm-turboquant
-  alias: turboquant
-  license: mit
-  description: |
-    Fork of llama.cpp adding the TurboQuant KV-cache quantization scheme.
-    Reuses the LocalAI llama.cpp gRPC server sources against the fork's libllama.
-  urls:
-    - https://github.com/TheTom/llama-cpp-turboquant
-  tags:
-    - text-to-text
-    - LLM
-    - CPU
-    - GPU
-    - CUDA
-    - HIP
-    - turboquant
-    - kv-cache
-  capabilities:
-    amd: rocm-turboquant
-    default: cpu-turboquant
-    intel: intel-sycl-f16-turboquant
-    nvidia: cuda12-turboquant
-    nvidia-cuda-12: cuda12-turboquant
-    nvidia-cuda-13: cuda13-turboquant
-    nvidia-l4t: nvidia-l4t-arm64-turboquant
-    nvidia-l4t-cuda-12: nvidia-l4t-arm64-turboquant
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-turboquant
-    vulkan: vulkan-turboquant
-  uri: quay.io/go-skynet/local-ai-backends:latest-gpu-rocm-hipblas-turboquant
-  mirrors:
-    - localai/localai-backends:latest-gpu-rocm-hipblas-turboquant
-- name: rocm-turboquant-development
-  alias: turboquant
-  license: mit
-  description: |
-    Fork of llama.cpp adding the TurboQuant KV-cache quantization scheme.
-    Reuses the LocalAI llama.cpp gRPC server sources against the fork's libllama.
-  urls:
-    - https://github.com/TheTom/llama-cpp-turboquant
-  tags:
-    - text-to-text
-    - LLM
-    - CPU
-    - GPU
-    - CUDA
-    - HIP
-    - turboquant
-    - kv-cache
-  capabilities:
-    amd: rocm-turboquant
-    default: cpu-turboquant
-    intel: intel-sycl-f16-turboquant
-    nvidia: cuda12-turboquant
-    nvidia-cuda-12: cuda12-turboquant
-    nvidia-cuda-13: cuda13-turboquant
-    nvidia-l4t: nvidia-l4t-arm64-turboquant
-    nvidia-l4t-cuda-12: nvidia-l4t-arm64-turboquant
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-turboquant
-    vulkan: vulkan-turboquant
-  uri: quay.io/go-skynet/local-ai-backends:master-gpu-rocm-hipblas-turboquant
-  mirrors:
-    - localai/localai-backends:master-gpu-rocm-hipblas-turboquant
-- name: intel-sycl-f32-turboquant
-  alias: turboquant
-  license: mit
-  description: |
-    Fork of llama.cpp adding the TurboQuant KV-cache quantization scheme.
-    Reuses the LocalAI llama.cpp gRPC server sources against the fork's libllama.
-  urls:
-    - https://github.com/TheTom/llama-cpp-turboquant
-  tags:
-    - text-to-text
-    - LLM
-    - CPU
-    - GPU
-    - CUDA
-    - HIP
-    - turboquant
-    - kv-cache
-  capabilities:
-    amd: rocm-turboquant
-    default: cpu-turboquant
-    intel: intel-sycl-f16-turboquant
-    nvidia: cuda12-turboquant
-    nvidia-cuda-12: cuda12-turboquant
-    nvidia-cuda-13: cuda13-turboquant
-    nvidia-l4t: nvidia-l4t-arm64-turboquant
-    nvidia-l4t-cuda-12: nvidia-l4t-arm64-turboquant
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-turboquant
-    vulkan: vulkan-turboquant
-  uri: quay.io/go-skynet/local-ai-backends:latest-gpu-intel-sycl-f32-turboquant
-  mirrors:
-    - localai/localai-backends:latest-gpu-intel-sycl-f32-turboquant
-- name: intel-sycl-f32-turboquant-development
-  alias: turboquant
-  license: mit
-  description: |
-    Fork of llama.cpp adding the TurboQuant KV-cache quantization scheme.
-    Reuses the LocalAI llama.cpp gRPC server sources against the fork's libllama.
-  urls:
-    - https://github.com/TheTom/llama-cpp-turboquant
-  tags:
-    - text-to-text
-    - LLM
-    - CPU
-    - GPU
-    - CUDA
-    - HIP
-    - turboquant
-    - kv-cache
-  capabilities:
-    amd: rocm-turboquant
-    default: cpu-turboquant
-    intel: intel-sycl-f16-turboquant
-    nvidia: cuda12-turboquant
-    nvidia-cuda-12: cuda12-turboquant
-    nvidia-cuda-13: cuda13-turboquant
-    nvidia-l4t: nvidia-l4t-arm64-turboquant
-    nvidia-l4t-cuda-12: nvidia-l4t-arm64-turboquant
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-turboquant
-    vulkan: vulkan-turboquant
-  uri: quay.io/go-skynet/local-ai-backends:master-gpu-intel-sycl-f32-turboquant
-  mirrors:
-    - localai/localai-backends:master-gpu-intel-sycl-f32-turboquant
-- name: intel-sycl-f16-turboquant
-  alias: turboquant
-  license: mit
-  description: |
-    Fork of llama.cpp adding the TurboQuant KV-cache quantization scheme.
-    Reuses the LocalAI llama.cpp gRPC server sources against the fork's libllama.
-  urls:
-    - https://github.com/TheTom/llama-cpp-turboquant
-  tags:
-    - text-to-text
-    - LLM
-    - CPU
-    - GPU
-    - CUDA
-    - HIP
-    - turboquant
-    - kv-cache
-  capabilities:
-    amd: rocm-turboquant
-    default: cpu-turboquant
-    intel: intel-sycl-f16-turboquant
-    nvidia: cuda12-turboquant
-    nvidia-cuda-12: cuda12-turboquant
-    nvidia-cuda-13: cuda13-turboquant
-    nvidia-l4t: nvidia-l4t-arm64-turboquant
-    nvidia-l4t-cuda-12: nvidia-l4t-arm64-turboquant
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-turboquant
-    vulkan: vulkan-turboquant
-  uri: quay.io/go-skynet/local-ai-backends:latest-gpu-intel-sycl-f16-turboquant
-  mirrors:
-    - localai/localai-backends:latest-gpu-intel-sycl-f16-turboquant
-- name: intel-sycl-f16-turboquant-development
-  alias: turboquant
-  license: mit
-  description: |
-    Fork of llama.cpp adding the TurboQuant KV-cache quantization scheme.
-    Reuses the LocalAI llama.cpp gRPC server sources against the fork's libllama.
-  urls:
-    - https://github.com/TheTom/llama-cpp-turboquant
-  tags:
-    - text-to-text
-    - LLM
-    - CPU
-    - GPU
-    - CUDA
-    - HIP
-    - turboquant
-    - kv-cache
-  capabilities:
-    amd: rocm-turboquant
-    default: cpu-turboquant
-    intel: intel-sycl-f16-turboquant
-    nvidia: cuda12-turboquant
-    nvidia-cuda-12: cuda12-turboquant
-    nvidia-cuda-13: cuda13-turboquant
-    nvidia-l4t: nvidia-l4t-arm64-turboquant
-    nvidia-l4t-cuda-12: nvidia-l4t-arm64-turboquant
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-turboquant
-    vulkan: vulkan-turboquant
-  uri: quay.io/go-skynet/local-ai-backends:master-gpu-intel-sycl-f16-turboquant
-  mirrors:
-    - localai/localai-backends:master-gpu-intel-sycl-f16-turboquant
-- name: vulkan-turboquant
-  alias: turboquant
-  license: mit
-  description: |
-    Fork of llama.cpp adding the TurboQuant KV-cache quantization scheme.
-    Reuses the LocalAI llama.cpp gRPC server sources against the fork's libllama.
-  urls:
-    - https://github.com/TheTom/llama-cpp-turboquant
-  tags:
-    - text-to-text
-    - LLM
-    - CPU
-    - GPU
-    - CUDA
-    - HIP
-    - turboquant
-    - kv-cache
-  capabilities:
-    amd: rocm-turboquant
-    default: cpu-turboquant
-    intel: intel-sycl-f16-turboquant
-    nvidia: cuda12-turboquant
-    nvidia-cuda-12: cuda12-turboquant
-    nvidia-cuda-13: cuda13-turboquant
-    nvidia-l4t: nvidia-l4t-arm64-turboquant
-    nvidia-l4t-cuda-12: nvidia-l4t-arm64-turboquant
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-turboquant
-    vulkan: vulkan-turboquant
-  uri: quay.io/go-skynet/local-ai-backends:latest-gpu-vulkan-turboquant
-  mirrors:
-    - localai/localai-backends:latest-gpu-vulkan-turboquant
-- name: vulkan-turboquant-development
-  alias: turboquant
-  license: mit
-  description: |
-    Fork of llama.cpp adding the TurboQuant KV-cache quantization scheme.
-    Reuses the LocalAI llama.cpp gRPC server sources against the fork's libllama.
-  urls:
-    - https://github.com/TheTom/llama-cpp-turboquant
-  tags:
-    - text-to-text
-    - LLM
-    - CPU
-    - GPU
-    - CUDA
-    - HIP
-    - turboquant
-    - kv-cache
-  capabilities:
-    amd: rocm-turboquant
-    default: cpu-turboquant
-    intel: intel-sycl-f16-turboquant
-    nvidia: cuda12-turboquant
-    nvidia-cuda-12: cuda12-turboquant
-    nvidia-cuda-13: cuda13-turboquant
-    nvidia-l4t: nvidia-l4t-arm64-turboquant
-    nvidia-l4t-cuda-12: nvidia-l4t-arm64-turboquant
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-turboquant
-    vulkan: vulkan-turboquant
-  uri: quay.io/go-skynet/local-ai-backends:master-gpu-vulkan-turboquant
-  mirrors:
-    - localai/localai-backends:master-gpu-vulkan-turboquant
-- name: nvidia-l4t-arm64-turboquant
-  alias: turboquant
-  license: mit
-  description: |
-    Fork of llama.cpp adding the TurboQuant KV-cache quantization scheme.
-    Reuses the LocalAI llama.cpp gRPC server sources against the fork's libllama.
-  urls:
-    - https://github.com/TheTom/llama-cpp-turboquant
-  tags:
-    - text-to-text
-    - LLM
-    - CPU
-    - GPU
-    - CUDA
-    - HIP
-    - turboquant
-    - kv-cache
-  capabilities:
-    amd: rocm-turboquant
-    default: cpu-turboquant
-    intel: intel-sycl-f16-turboquant
-    nvidia: cuda12-turboquant
-    nvidia-cuda-12: cuda12-turboquant
-    nvidia-cuda-13: cuda13-turboquant
-    nvidia-l4t: nvidia-l4t-arm64-turboquant
-    nvidia-l4t-cuda-12: nvidia-l4t-arm64-turboquant
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-turboquant
-    vulkan: vulkan-turboquant
-  uri: quay.io/go-skynet/local-ai-backends:latest-nvidia-l4t-arm64-turboquant
-  mirrors:
-    - localai/localai-backends:latest-nvidia-l4t-arm64-turboquant
-- name: nvidia-l4t-arm64-turboquant-development
-  alias: turboquant
-  license: mit
-  description: |
-    Fork of llama.cpp adding the TurboQuant KV-cache quantization scheme.
-    Reuses the LocalAI llama.cpp gRPC server sources against the fork's libllama.
-  urls:
-    - https://github.com/TheTom/llama-cpp-turboquant
-  tags:
-    - text-to-text
-    - LLM
-    - CPU
-    - GPU
-    - CUDA
-    - HIP
-    - turboquant
-    - kv-cache
-  capabilities:
-    amd: rocm-turboquant
-    default: cpu-turboquant
-    intel: intel-sycl-f16-turboquant
-    nvidia: cuda12-turboquant
-    nvidia-cuda-12: cuda12-turboquant
-    nvidia-cuda-13: cuda13-turboquant
-    nvidia-l4t: nvidia-l4t-arm64-turboquant
-    nvidia-l4t-cuda-12: nvidia-l4t-arm64-turboquant
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-turboquant
-    vulkan: vulkan-turboquant
-  uri: quay.io/go-skynet/local-ai-backends:master-nvidia-l4t-arm64-turboquant
-  mirrors:
-    - localai/localai-backends:master-nvidia-l4t-arm64-turboquant
-- name: cuda13-nvidia-l4t-arm64-turboquant
-  alias: turboquant
-  license: mit
-  description: |
-    Fork of llama.cpp adding the TurboQuant KV-cache quantization scheme.
-    Reuses the LocalAI llama.cpp gRPC server sources against the fork's libllama.
-  urls:
-    - https://github.com/TheTom/llama-cpp-turboquant
-  tags:
-    - text-to-text
-    - LLM
-    - CPU
-    - GPU
-    - CUDA
-    - HIP
-    - turboquant
-    - kv-cache
-  capabilities:
-    amd: rocm-turboquant
-    default: cpu-turboquant
-    intel: intel-sycl-f16-turboquant
-    nvidia: cuda12-turboquant
-    nvidia-cuda-12: cuda12-turboquant
-    nvidia-cuda-13: cuda13-turboquant
-    nvidia-l4t: nvidia-l4t-arm64-turboquant
-    nvidia-l4t-cuda-12: nvidia-l4t-arm64-turboquant
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-turboquant
-    vulkan: vulkan-turboquant
-  uri: quay.io/go-skynet/local-ai-backends:latest-nvidia-l4t-cuda-13-arm64-turboquant
-  mirrors:
-    - localai/localai-backends:latest-nvidia-l4t-cuda-13-arm64-turboquant
-- name: cuda13-nvidia-l4t-arm64-turboquant-development
-  alias: turboquant
-  license: mit
-  description: |
-    Fork of llama.cpp adding the TurboQuant KV-cache quantization scheme.
-    Reuses the LocalAI llama.cpp gRPC server sources against the fork's libllama.
-  urls:
-    - https://github.com/TheTom/llama-cpp-turboquant
-  tags:
-    - text-to-text
-    - LLM
-    - CPU
-    - GPU
-    - CUDA
-    - HIP
-    - turboquant
-    - kv-cache
-  capabilities:
-    amd: rocm-turboquant
-    default: cpu-turboquant
-    intel: intel-sycl-f16-turboquant
-    nvidia: cuda12-turboquant
-    nvidia-cuda-12: cuda12-turboquant
-    nvidia-cuda-13: cuda13-turboquant
-    nvidia-l4t: nvidia-l4t-arm64-turboquant
-    nvidia-l4t-cuda-12: nvidia-l4t-arm64-turboquant
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-turboquant
-    vulkan: vulkan-turboquant
-  uri: quay.io/go-skynet/local-ai-backends:master-nvidia-l4t-cuda-13-arm64-turboquant
-  mirrors:
-    - localai/localai-backends:master-nvidia-l4t-cuda-13-arm64-turboquant
 - name: cpu-bonsai
   alias: bonsai
   license: apache-2.0
@@ -18210,246 +17374,6 @@
   uri: quay.io/go-skynet/local-ai-backends:master-metal-darwin-arm64-diffusers
   mirrors:
     - localai/localai-backends:master-metal-darwin-arm64-diffusers
-- name: cpu-ace-step
-  alias: ace-step
-  description: |
-    ACE-Step 1.5 is an open-source music generation model. It supports simple mode (natural language description) and advanced mode (caption, lyrics, think, bpm, keyscale, etc.). Uses in-process acestep (LLMHandler for metadata, DiT for audio).
-  urls:
-    - https://github.com/ace-step/ACE-Step-1.5
-  tags:
-    - music-generation
-    - sound-generation
-  capabilities:
-    amd: rocm-ace-step
-    default: cpu-ace-step
-    intel: intel-ace-step
-    metal: metal-ace-step
-    nvidia: cuda12-ace-step
-    nvidia-cuda-12: cuda12-ace-step
-    nvidia-cuda-13: cuda13-ace-step
-  uri: quay.io/go-skynet/local-ai-backends:latest-cpu-ace-step
-  mirrors:
-    - localai/localai-backends:latest-cpu-ace-step
-- name: cpu-ace-step-development
-  alias: ace-step
-  description: |
-    ACE-Step 1.5 is an open-source music generation model. It supports simple mode (natural language description) and advanced mode (caption, lyrics, think, bpm, keyscale, etc.). Uses in-process acestep (LLMHandler for metadata, DiT for audio).
-  urls:
-    - https://github.com/ace-step/ACE-Step-1.5
-  tags:
-    - music-generation
-    - sound-generation
-  capabilities:
-    amd: rocm-ace-step
-    default: cpu-ace-step
-    intel: intel-ace-step
-    metal: metal-ace-step
-    nvidia: cuda12-ace-step
-    nvidia-cuda-12: cuda12-ace-step
-    nvidia-cuda-13: cuda13-ace-step
-  uri: quay.io/go-skynet/local-ai-backends:master-cpu-ace-step
-  mirrors:
-    - localai/localai-backends:master-cpu-ace-step
-- name: cuda12-ace-step
-  alias: ace-step
-  description: |
-    ACE-Step 1.5 is an open-source music generation model. It supports simple mode (natural language description) and advanced mode (caption, lyrics, think, bpm, keyscale, etc.). Uses in-process acestep (LLMHandler for metadata, DiT for audio).
-  urls:
-    - https://github.com/ace-step/ACE-Step-1.5
-  tags:
-    - music-generation
-    - sound-generation
-  capabilities:
-    amd: rocm-ace-step
-    default: cpu-ace-step
-    intel: intel-ace-step
-    metal: metal-ace-step
-    nvidia: cuda12-ace-step
-    nvidia-cuda-12: cuda12-ace-step
-    nvidia-cuda-13: cuda13-ace-step
-  uri: quay.io/go-skynet/local-ai-backends:latest-gpu-nvidia-cuda-12-ace-step
-  mirrors:
-    - localai/localai-backends:latest-gpu-nvidia-cuda-12-ace-step
-- name: cuda12-ace-step-development
-  alias: ace-step
-  description: |
-    ACE-Step 1.5 is an open-source music generation model. It supports simple mode (natural language description) and advanced mode (caption, lyrics, think, bpm, keyscale, etc.). Uses in-process acestep (LLMHandler for metadata, DiT for audio).
-  urls:
-    - https://github.com/ace-step/ACE-Step-1.5
-  tags:
-    - music-generation
-    - sound-generation
-  capabilities:
-    amd: rocm-ace-step
-    default: cpu-ace-step
-    intel: intel-ace-step
-    metal: metal-ace-step
-    nvidia: cuda12-ace-step
-    nvidia-cuda-12: cuda12-ace-step
-    nvidia-cuda-13: cuda13-ace-step
-  uri: quay.io/go-skynet/local-ai-backends:master-gpu-nvidia-cuda-12-ace-step
-  mirrors:
-    - localai/localai-backends:master-gpu-nvidia-cuda-12-ace-step
-- name: cuda13-ace-step
-  alias: ace-step
-  description: |
-    ACE-Step 1.5 is an open-source music generation model. It supports simple mode (natural language description) and advanced mode (caption, lyrics, think, bpm, keyscale, etc.). Uses in-process acestep (LLMHandler for metadata, DiT for audio).
-  urls:
-    - https://github.com/ace-step/ACE-Step-1.5
-  tags:
-    - music-generation
-    - sound-generation
-  capabilities:
-    amd: rocm-ace-step
-    default: cpu-ace-step
-    intel: intel-ace-step
-    metal: metal-ace-step
-    nvidia: cuda12-ace-step
-    nvidia-cuda-12: cuda12-ace-step
-    nvidia-cuda-13: cuda13-ace-step
-  uri: quay.io/go-skynet/local-ai-backends:latest-gpu-nvidia-cuda-13-ace-step
-  mirrors:
-    - localai/localai-backends:latest-gpu-nvidia-cuda-13-ace-step
-- name: cuda13-ace-step-development
-  alias: ace-step
-  description: |
-    ACE-Step 1.5 is an open-source music generation model. It supports simple mode (natural language description) and advanced mode (caption, lyrics, think, bpm, keyscale, etc.). Uses in-process acestep (LLMHandler for metadata, DiT for audio).
-  urls:
-    - https://github.com/ace-step/ACE-Step-1.5
-  tags:
-    - music-generation
-    - sound-generation
-  capabilities:
-    amd: rocm-ace-step
-    default: cpu-ace-step
-    intel: intel-ace-step
-    metal: metal-ace-step
-    nvidia: cuda12-ace-step
-    nvidia-cuda-12: cuda12-ace-step
-    nvidia-cuda-13: cuda13-ace-step
-  uri: quay.io/go-skynet/local-ai-backends:master-gpu-nvidia-cuda-13-ace-step
-  mirrors:
-    - localai/localai-backends:master-gpu-nvidia-cuda-13-ace-step
-- name: rocm-ace-step
-  alias: ace-step
-  description: |
-    ACE-Step 1.5 is an open-source music generation model. It supports simple mode (natural language description) and advanced mode (caption, lyrics, think, bpm, keyscale, etc.). Uses in-process acestep (LLMHandler for metadata, DiT for audio).
-  urls:
-    - https://github.com/ace-step/ACE-Step-1.5
-  tags:
-    - music-generation
-    - sound-generation
-  capabilities:
-    amd: rocm-ace-step
-    default: cpu-ace-step
-    intel: intel-ace-step
-    metal: metal-ace-step
-    nvidia: cuda12-ace-step
-    nvidia-cuda-12: cuda12-ace-step
-    nvidia-cuda-13: cuda13-ace-step
-  uri: quay.io/go-skynet/local-ai-backends:latest-gpu-rocm-hipblas-ace-step
-  mirrors:
-    - localai/localai-backends:latest-gpu-rocm-hipblas-ace-step
-- name: rocm-ace-step-development
-  alias: ace-step
-  description: |
-    ACE-Step 1.5 is an open-source music generation model. It supports simple mode (natural language description) and advanced mode (caption, lyrics, think, bpm, keyscale, etc.). Uses in-process acestep (LLMHandler for metadata, DiT for audio).
-  urls:
-    - https://github.com/ace-step/ACE-Step-1.5
-  tags:
-    - music-generation
-    - sound-generation
-  capabilities:
-    amd: rocm-ace-step
-    default: cpu-ace-step
-    intel: intel-ace-step
-    metal: metal-ace-step
-    nvidia: cuda12-ace-step
-    nvidia-cuda-12: cuda12-ace-step
-    nvidia-cuda-13: cuda13-ace-step
-  uri: quay.io/go-skynet/local-ai-backends:master-gpu-rocm-hipblas-ace-step
-  mirrors:
-    - localai/localai-backends:master-gpu-rocm-hipblas-ace-step
-- name: intel-ace-step
-  alias: ace-step
-  description: |
-    ACE-Step 1.5 is an open-source music generation model. It supports simple mode (natural language description) and advanced mode (caption, lyrics, think, bpm, keyscale, etc.). Uses in-process acestep (LLMHandler for metadata, DiT for audio).
-  urls:
-    - https://github.com/ace-step/ACE-Step-1.5
-  tags:
-    - music-generation
-    - sound-generation
-  capabilities:
-    amd: rocm-ace-step
-    default: cpu-ace-step
-    intel: intel-ace-step
-    metal: metal-ace-step
-    nvidia: cuda12-ace-step
-    nvidia-cuda-12: cuda12-ace-step
-    nvidia-cuda-13: cuda13-ace-step
-  uri: quay.io/go-skynet/local-ai-backends:latest-gpu-intel-ace-step
-  mirrors:
-    - localai/localai-backends:latest-gpu-intel-ace-step
-- name: intel-ace-step-development
-  alias: ace-step
-  description: |
-    ACE-Step 1.5 is an open-source music generation model. It supports simple mode (natural language description) and advanced mode (caption, lyrics, think, bpm, keyscale, etc.). Uses in-process acestep (LLMHandler for metadata, DiT for audio).
-  urls:
-    - https://github.com/ace-step/ACE-Step-1.5
-  tags:
-    - music-generation
-    - sound-generation
-  capabilities:
-    amd: rocm-ace-step
-    default: cpu-ace-step
-    intel: intel-ace-step
-    metal: metal-ace-step
-    nvidia: cuda12-ace-step
-    nvidia-cuda-12: cuda12-ace-step
-    nvidia-cuda-13: cuda13-ace-step
-  uri: quay.io/go-skynet/local-ai-backends:master-gpu-intel-ace-step
-  mirrors:
-    - localai/localai-backends:master-gpu-intel-ace-step
-- name: metal-ace-step
-  alias: ace-step
-  description: |
-    ACE-Step 1.5 is an open-source music generation model. It supports simple mode (natural language description) and advanced mode (caption, lyrics, think, bpm, keyscale, etc.). Uses in-process acestep (LLMHandler for metadata, DiT for audio).
-  urls:
-    - https://github.com/ace-step/ACE-Step-1.5
-  tags:
-    - music-generation
-    - sound-generation
-  capabilities:
-    amd: rocm-ace-step
-    default: cpu-ace-step
-    intel: intel-ace-step
-    metal: metal-ace-step
-    nvidia: cuda12-ace-step
-    nvidia-cuda-12: cuda12-ace-step
-    nvidia-cuda-13: cuda13-ace-step
-  uri: quay.io/go-skynet/local-ai-backends:latest-metal-darwin-arm64-ace-step
-  mirrors:
-    - localai/localai-backends:latest-metal-darwin-arm64-ace-step
-- name: metal-ace-step-development
-  alias: ace-step
-  description: |
-    ACE-Step 1.5 is an open-source music generation model. It supports simple mode (natural language description) and advanced mode (caption, lyrics, think, bpm, keyscale, etc.). Uses in-process acestep (LLMHandler for metadata, DiT for audio).
-  urls:
-    - https://github.com/ace-step/ACE-Step-1.5
-  tags:
-    - music-generation
-    - sound-generation
-  capabilities:
-    amd: rocm-ace-step
-    default: cpu-ace-step
-    intel: intel-ace-step
-    metal: metal-ace-step
-    nvidia: cuda12-ace-step
-    nvidia-cuda-12: cuda12-ace-step
-    nvidia-cuda-13: cuda13-ace-step
-  uri: quay.io/go-skynet/local-ai-backends:master-metal-darwin-arm64-ace-step
-  mirrors:
-    - localai/localai-backends:master-metal-darwin-arm64-ace-step
 - name: nvidia-l4t-arm64-acestep-cpp
   alias: acestep-cpp
   description: |
@@ -23536,88 +22460,6 @@
   uri: quay.io/go-skynet/local-ai-backends:master-metal-darwin-arm64-coqui
   mirrors:
     - localai/localai-backends:master-metal-darwin-arm64-coqui
-- name: outetts-development
-  alias: outetts
-  license: apache-2.0
-  description: |
-    OuteTTS is an open-weight text-to-speech model from OuteAI (OuteAI/OuteTTS-0.3-1B).
-    Supports custom speaker voices via audio path or default speakers.
-  urls:
-    - https://github.com/OuteAI/outetts
-  tags:
-    - text-to-speech
-    - TTS
-  capabilities:
-    default: cpu-outetts-development
-    nvidia-cuda-12: cuda12-outetts-development
-- name: cpu-outetts
-  alias: outetts
-  license: apache-2.0
-  description: |
-    OuteTTS is an open-weight text-to-speech model from OuteAI (OuteAI/OuteTTS-0.3-1B).
-    Supports custom speaker voices via audio path or default speakers.
-  urls:
-    - https://github.com/OuteAI/outetts
-  tags:
-    - text-to-speech
-    - TTS
-  capabilities:
-    default: cpu-outetts
-    nvidia-cuda-12: cuda12-outetts
-  uri: quay.io/go-skynet/local-ai-backends:latest-cpu-outetts
-  mirrors:
-    - localai/localai-backends:latest-cpu-outetts
-- name: cpu-outetts-development
-  alias: outetts
-  license: apache-2.0
-  description: |
-    OuteTTS is an open-weight text-to-speech model from OuteAI (OuteAI/OuteTTS-0.3-1B).
-    Supports custom speaker voices via audio path or default speakers.
-  urls:
-    - https://github.com/OuteAI/outetts
-  tags:
-    - text-to-speech
-    - TTS
-  capabilities:
-    default: cpu-outetts
-    nvidia-cuda-12: cuda12-outetts
-  uri: quay.io/go-skynet/local-ai-backends:master-cpu-outetts
-  mirrors:
-    - localai/localai-backends:master-cpu-outetts
-- name: cuda12-outetts
-  alias: outetts
-  license: apache-2.0
-  description: |
-    OuteTTS is an open-weight text-to-speech model from OuteAI (OuteAI/OuteTTS-0.3-1B).
-    Supports custom speaker voices via audio path or default speakers.
-  urls:
-    - https://github.com/OuteAI/outetts
-  tags:
-    - text-to-speech
-    - TTS
-  capabilities:
-    default: cpu-outetts
-    nvidia-cuda-12: cuda12-outetts
-  uri: quay.io/go-skynet/local-ai-backends:latest-gpu-nvidia-cuda-12-outetts
-  mirrors:
-    - localai/localai-backends:latest-gpu-nvidia-cuda-12-outetts
-- name: cuda12-outetts-development
-  alias: outetts
-  license: apache-2.0
-  description: |
-    OuteTTS is an open-weight text-to-speech model from OuteAI (OuteAI/OuteTTS-0.3-1B).
-    Supports custom speaker voices via audio path or default speakers.
-  urls:
-    - https://github.com/OuteAI/outetts
-  tags:
-    - text-to-speech
-    - TTS
-  capabilities:
-    default: cpu-outetts
-    nvidia-cuda-12: cuda12-outetts
-  uri: quay.io/go-skynet/local-ai-backends:master-gpu-nvidia-cuda-12-outetts
-  mirrors:
-    - localai/localai-backends:master-gpu-nvidia-cuda-12-outetts
 - name: chatterbox-development
   alias: chatterbox
   license: MIT
@@ -23927,850 +22769,6 @@
   uri: quay.io/go-skynet/local-ai-backends:master-nvidia-l4t-cuda-13-arm64-chatterbox
   mirrors:
     - localai/localai-backends:master-nvidia-l4t-cuda-13-arm64-chatterbox
-- name: vibevoice-development
-  alias: vibevoice
-  license: mit
-  icon: https://avatars.githubusercontent.com/u/6154722?s=200&v=4
-  description: |
-    VibeVoice-Realtime is a real-time text-to-speech model that generates natural-sounding speech.
-  urls:
-    - https://github.com/microsoft/VibeVoice
-  tags:
-    - text-to-speech
-    - TTS
-  capabilities:
-    amd: rocm-vibevoice-development
-    default: cpu-vibevoice-development
-    intel: intel-vibevoice-development
-    metal: metal-vibevoice-development
-    nvidia: cuda12-vibevoice-development
-    nvidia-cuda-12: cuda12-vibevoice-development
-    nvidia-cuda-13: cuda13-vibevoice-development
-    nvidia-l4t: nvidia-l4t-vibevoice-development
-    nvidia-l4t-cuda-12: nvidia-l4t-vibevoice-development
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-vibevoice-development
-- name: cpu-vibevoice
-  alias: vibevoice
-  license: mit
-  icon: https://avatars.githubusercontent.com/u/6154722?s=200&v=4
-  description: |
-    VibeVoice-Realtime is a real-time text-to-speech model that generates natural-sounding speech.
-  urls:
-    - https://github.com/microsoft/VibeVoice
-  tags:
-    - text-to-speech
-    - TTS
-  capabilities:
-    amd: rocm-vibevoice
-    default: cpu-vibevoice
-    intel: intel-vibevoice
-    metal: metal-vibevoice
-    nvidia: cuda12-vibevoice
-    nvidia-cuda-12: cuda12-vibevoice
-    nvidia-cuda-13: cuda13-vibevoice
-    nvidia-l4t: nvidia-l4t-vibevoice
-    nvidia-l4t-cuda-12: nvidia-l4t-vibevoice
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-vibevoice
-  uri: quay.io/go-skynet/local-ai-backends:latest-cpu-vibevoice
-  mirrors:
-    - localai/localai-backends:latest-cpu-vibevoice
-- name: cpu-vibevoice-development
-  alias: vibevoice
-  license: mit
-  icon: https://avatars.githubusercontent.com/u/6154722?s=200&v=4
-  description: |
-    VibeVoice-Realtime is a real-time text-to-speech model that generates natural-sounding speech.
-  urls:
-    - https://github.com/microsoft/VibeVoice
-  tags:
-    - text-to-speech
-    - TTS
-  capabilities:
-    amd: rocm-vibevoice
-    default: cpu-vibevoice
-    intel: intel-vibevoice
-    metal: metal-vibevoice
-    nvidia: cuda12-vibevoice
-    nvidia-cuda-12: cuda12-vibevoice
-    nvidia-cuda-13: cuda13-vibevoice
-    nvidia-l4t: nvidia-l4t-vibevoice
-    nvidia-l4t-cuda-12: nvidia-l4t-vibevoice
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-vibevoice
-  uri: quay.io/go-skynet/local-ai-backends:master-cpu-vibevoice
-  mirrors:
-    - localai/localai-backends:master-cpu-vibevoice
-- name: cuda12-vibevoice
-  alias: vibevoice
-  license: mit
-  icon: https://avatars.githubusercontent.com/u/6154722?s=200&v=4
-  description: |
-    VibeVoice-Realtime is a real-time text-to-speech model that generates natural-sounding speech.
-  urls:
-    - https://github.com/microsoft/VibeVoice
-  tags:
-    - text-to-speech
-    - TTS
-  capabilities:
-    amd: rocm-vibevoice
-    default: cpu-vibevoice
-    intel: intel-vibevoice
-    metal: metal-vibevoice
-    nvidia: cuda12-vibevoice
-    nvidia-cuda-12: cuda12-vibevoice
-    nvidia-cuda-13: cuda13-vibevoice
-    nvidia-l4t: nvidia-l4t-vibevoice
-    nvidia-l4t-cuda-12: nvidia-l4t-vibevoice
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-vibevoice
-  uri: quay.io/go-skynet/local-ai-backends:latest-gpu-nvidia-cuda-12-vibevoice
-  mirrors:
-    - localai/localai-backends:latest-gpu-nvidia-cuda-12-vibevoice
-- name: cuda12-vibevoice-development
-  alias: vibevoice
-  license: mit
-  icon: https://avatars.githubusercontent.com/u/6154722?s=200&v=4
-  description: |
-    VibeVoice-Realtime is a real-time text-to-speech model that generates natural-sounding speech.
-  urls:
-    - https://github.com/microsoft/VibeVoice
-  tags:
-    - text-to-speech
-    - TTS
-  capabilities:
-    amd: rocm-vibevoice
-    default: cpu-vibevoice
-    intel: intel-vibevoice
-    metal: metal-vibevoice
-    nvidia: cuda12-vibevoice
-    nvidia-cuda-12: cuda12-vibevoice
-    nvidia-cuda-13: cuda13-vibevoice
-    nvidia-l4t: nvidia-l4t-vibevoice
-    nvidia-l4t-cuda-12: nvidia-l4t-vibevoice
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-vibevoice
-  uri: quay.io/go-skynet/local-ai-backends:master-gpu-nvidia-cuda-12-vibevoice
-  mirrors:
-    - localai/localai-backends:master-gpu-nvidia-cuda-12-vibevoice
-- name: cuda13-vibevoice
-  alias: vibevoice
-  license: mit
-  icon: https://avatars.githubusercontent.com/u/6154722?s=200&v=4
-  description: |
-    VibeVoice-Realtime is a real-time text-to-speech model that generates natural-sounding speech.
-  urls:
-    - https://github.com/microsoft/VibeVoice
-  tags:
-    - text-to-speech
-    - TTS
-  capabilities:
-    amd: rocm-vibevoice
-    default: cpu-vibevoice
-    intel: intel-vibevoice
-    metal: metal-vibevoice
-    nvidia: cuda12-vibevoice
-    nvidia-cuda-12: cuda12-vibevoice
-    nvidia-cuda-13: cuda13-vibevoice
-    nvidia-l4t: nvidia-l4t-vibevoice
-    nvidia-l4t-cuda-12: nvidia-l4t-vibevoice
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-vibevoice
-  uri: quay.io/go-skynet/local-ai-backends:latest-gpu-nvidia-cuda-13-vibevoice
-  mirrors:
-    - localai/localai-backends:latest-gpu-nvidia-cuda-13-vibevoice
-- name: cuda13-vibevoice-development
-  alias: vibevoice
-  license: mit
-  icon: https://avatars.githubusercontent.com/u/6154722?s=200&v=4
-  description: |
-    VibeVoice-Realtime is a real-time text-to-speech model that generates natural-sounding speech.
-  urls:
-    - https://github.com/microsoft/VibeVoice
-  tags:
-    - text-to-speech
-    - TTS
-  capabilities:
-    amd: rocm-vibevoice
-    default: cpu-vibevoice
-    intel: intel-vibevoice
-    metal: metal-vibevoice
-    nvidia: cuda12-vibevoice
-    nvidia-cuda-12: cuda12-vibevoice
-    nvidia-cuda-13: cuda13-vibevoice
-    nvidia-l4t: nvidia-l4t-vibevoice
-    nvidia-l4t-cuda-12: nvidia-l4t-vibevoice
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-vibevoice
-  uri: quay.io/go-skynet/local-ai-backends:master-gpu-nvidia-cuda-13-vibevoice
-  mirrors:
-    - localai/localai-backends:master-gpu-nvidia-cuda-13-vibevoice
-- name: intel-vibevoice
-  alias: vibevoice
-  license: mit
-  icon: https://avatars.githubusercontent.com/u/6154722?s=200&v=4
-  description: |
-    VibeVoice-Realtime is a real-time text-to-speech model that generates natural-sounding speech.
-  urls:
-    - https://github.com/microsoft/VibeVoice
-  tags:
-    - text-to-speech
-    - TTS
-  capabilities:
-    amd: rocm-vibevoice
-    default: cpu-vibevoice
-    intel: intel-vibevoice
-    metal: metal-vibevoice
-    nvidia: cuda12-vibevoice
-    nvidia-cuda-12: cuda12-vibevoice
-    nvidia-cuda-13: cuda13-vibevoice
-    nvidia-l4t: nvidia-l4t-vibevoice
-    nvidia-l4t-cuda-12: nvidia-l4t-vibevoice
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-vibevoice
-  uri: quay.io/go-skynet/local-ai-backends:latest-gpu-intel-vibevoice
-  mirrors:
-    - localai/localai-backends:latest-gpu-intel-vibevoice
-- name: intel-vibevoice-development
-  alias: vibevoice
-  license: mit
-  icon: https://avatars.githubusercontent.com/u/6154722?s=200&v=4
-  description: |
-    VibeVoice-Realtime is a real-time text-to-speech model that generates natural-sounding speech.
-  urls:
-    - https://github.com/microsoft/VibeVoice
-  tags:
-    - text-to-speech
-    - TTS
-  capabilities:
-    amd: rocm-vibevoice
-    default: cpu-vibevoice
-    intel: intel-vibevoice
-    metal: metal-vibevoice
-    nvidia: cuda12-vibevoice
-    nvidia-cuda-12: cuda12-vibevoice
-    nvidia-cuda-13: cuda13-vibevoice
-    nvidia-l4t: nvidia-l4t-vibevoice
-    nvidia-l4t-cuda-12: nvidia-l4t-vibevoice
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-vibevoice
-  uri: quay.io/go-skynet/local-ai-backends:master-gpu-intel-vibevoice
-  mirrors:
-    - localai/localai-backends:master-gpu-intel-vibevoice
-- name: rocm-vibevoice
-  alias: vibevoice
-  license: mit
-  icon: https://avatars.githubusercontent.com/u/6154722?s=200&v=4
-  description: |
-    VibeVoice-Realtime is a real-time text-to-speech model that generates natural-sounding speech.
-  urls:
-    - https://github.com/microsoft/VibeVoice
-  tags:
-    - text-to-speech
-    - TTS
-  capabilities:
-    amd: rocm-vibevoice
-    default: cpu-vibevoice
-    intel: intel-vibevoice
-    metal: metal-vibevoice
-    nvidia: cuda12-vibevoice
-    nvidia-cuda-12: cuda12-vibevoice
-    nvidia-cuda-13: cuda13-vibevoice
-    nvidia-l4t: nvidia-l4t-vibevoice
-    nvidia-l4t-cuda-12: nvidia-l4t-vibevoice
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-vibevoice
-  uri: quay.io/go-skynet/local-ai-backends:latest-gpu-rocm-hipblas-vibevoice
-  mirrors:
-    - localai/localai-backends:latest-gpu-rocm-hipblas-vibevoice
-- name: rocm-vibevoice-development
-  alias: vibevoice
-  license: mit
-  icon: https://avatars.githubusercontent.com/u/6154722?s=200&v=4
-  description: |
-    VibeVoice-Realtime is a real-time text-to-speech model that generates natural-sounding speech.
-  urls:
-    - https://github.com/microsoft/VibeVoice
-  tags:
-    - text-to-speech
-    - TTS
-  capabilities:
-    amd: rocm-vibevoice
-    default: cpu-vibevoice
-    intel: intel-vibevoice
-    metal: metal-vibevoice
-    nvidia: cuda12-vibevoice
-    nvidia-cuda-12: cuda12-vibevoice
-    nvidia-cuda-13: cuda13-vibevoice
-    nvidia-l4t: nvidia-l4t-vibevoice
-    nvidia-l4t-cuda-12: nvidia-l4t-vibevoice
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-vibevoice
-  uri: quay.io/go-skynet/local-ai-backends:master-gpu-rocm-hipblas-vibevoice
-  mirrors:
-    - localai/localai-backends:master-gpu-rocm-hipblas-vibevoice
-- name: nvidia-l4t-vibevoice
-  alias: vibevoice
-  license: mit
-  icon: https://avatars.githubusercontent.com/u/6154722?s=200&v=4
-  description: |
-    VibeVoice-Realtime is a real-time text-to-speech model that generates natural-sounding speech.
-  urls:
-    - https://github.com/microsoft/VibeVoice
-  tags:
-    - text-to-speech
-    - TTS
-  capabilities:
-    amd: rocm-vibevoice
-    default: cpu-vibevoice
-    intel: intel-vibevoice
-    metal: metal-vibevoice
-    nvidia: cuda12-vibevoice
-    nvidia-cuda-12: cuda12-vibevoice
-    nvidia-cuda-13: cuda13-vibevoice
-    nvidia-l4t: nvidia-l4t-vibevoice
-    nvidia-l4t-cuda-12: nvidia-l4t-vibevoice
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-vibevoice
-  uri: quay.io/go-skynet/local-ai-backends:latest-nvidia-l4t-vibevoice
-  mirrors:
-    - localai/localai-backends:latest-nvidia-l4t-vibevoice
-- name: nvidia-l4t-vibevoice-development
-  alias: vibevoice
-  license: mit
-  icon: https://avatars.githubusercontent.com/u/6154722?s=200&v=4
-  description: |
-    VibeVoice-Realtime is a real-time text-to-speech model that generates natural-sounding speech.
-  urls:
-    - https://github.com/microsoft/VibeVoice
-  tags:
-    - text-to-speech
-    - TTS
-  capabilities:
-    amd: rocm-vibevoice
-    default: cpu-vibevoice
-    intel: intel-vibevoice
-    metal: metal-vibevoice
-    nvidia: cuda12-vibevoice
-    nvidia-cuda-12: cuda12-vibevoice
-    nvidia-cuda-13: cuda13-vibevoice
-    nvidia-l4t: nvidia-l4t-vibevoice
-    nvidia-l4t-cuda-12: nvidia-l4t-vibevoice
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-vibevoice
-  uri: quay.io/go-skynet/local-ai-backends:master-nvidia-l4t-vibevoice
-  mirrors:
-    - localai/localai-backends:master-nvidia-l4t-vibevoice
-- name: cuda13-nvidia-l4t-arm64-vibevoice
-  alias: vibevoice
-  license: mit
-  icon: https://avatars.githubusercontent.com/u/6154722?s=200&v=4
-  description: |
-    VibeVoice-Realtime is a real-time text-to-speech model that generates natural-sounding speech.
-  urls:
-    - https://github.com/microsoft/VibeVoice
-  tags:
-    - text-to-speech
-    - TTS
-  capabilities:
-    amd: rocm-vibevoice
-    default: cpu-vibevoice
-    intel: intel-vibevoice
-    metal: metal-vibevoice
-    nvidia: cuda12-vibevoice
-    nvidia-cuda-12: cuda12-vibevoice
-    nvidia-cuda-13: cuda13-vibevoice
-    nvidia-l4t: nvidia-l4t-vibevoice
-    nvidia-l4t-cuda-12: nvidia-l4t-vibevoice
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-vibevoice
-  uri: quay.io/go-skynet/local-ai-backends:latest-nvidia-l4t-cuda-13-arm64-vibevoice
-  mirrors:
-    - localai/localai-backends:latest-nvidia-l4t-cuda-13-arm64-vibevoice
-- name: cuda13-nvidia-l4t-arm64-vibevoice-development
-  alias: vibevoice
-  license: mit
-  icon: https://avatars.githubusercontent.com/u/6154722?s=200&v=4
-  description: |
-    VibeVoice-Realtime is a real-time text-to-speech model that generates natural-sounding speech.
-  urls:
-    - https://github.com/microsoft/VibeVoice
-  tags:
-    - text-to-speech
-    - TTS
-  capabilities:
-    amd: rocm-vibevoice
-    default: cpu-vibevoice
-    intel: intel-vibevoice
-    metal: metal-vibevoice
-    nvidia: cuda12-vibevoice
-    nvidia-cuda-12: cuda12-vibevoice
-    nvidia-cuda-13: cuda13-vibevoice
-    nvidia-l4t: nvidia-l4t-vibevoice
-    nvidia-l4t-cuda-12: nvidia-l4t-vibevoice
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-vibevoice
-  uri: quay.io/go-skynet/local-ai-backends:master-nvidia-l4t-cuda-13-arm64-vibevoice
-  mirrors:
-    - localai/localai-backends:master-nvidia-l4t-cuda-13-arm64-vibevoice
-- name: metal-vibevoice
-  alias: vibevoice
-  license: mit
-  icon: https://avatars.githubusercontent.com/u/6154722?s=200&v=4
-  description: |
-    VibeVoice-Realtime is a real-time text-to-speech model that generates natural-sounding speech.
-  urls:
-    - https://github.com/microsoft/VibeVoice
-  tags:
-    - text-to-speech
-    - TTS
-  capabilities:
-    amd: rocm-vibevoice
-    default: cpu-vibevoice
-    intel: intel-vibevoice
-    metal: metal-vibevoice
-    nvidia: cuda12-vibevoice
-    nvidia-cuda-12: cuda12-vibevoice
-    nvidia-cuda-13: cuda13-vibevoice
-    nvidia-l4t: nvidia-l4t-vibevoice
-    nvidia-l4t-cuda-12: nvidia-l4t-vibevoice
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-vibevoice
-  uri: quay.io/go-skynet/local-ai-backends:latest-metal-darwin-arm64-vibevoice
-  mirrors:
-    - localai/localai-backends:latest-metal-darwin-arm64-vibevoice
-- name: metal-vibevoice-development
-  alias: vibevoice
-  license: mit
-  icon: https://avatars.githubusercontent.com/u/6154722?s=200&v=4
-  description: |
-    VibeVoice-Realtime is a real-time text-to-speech model that generates natural-sounding speech.
-  urls:
-    - https://github.com/microsoft/VibeVoice
-  tags:
-    - text-to-speech
-    - TTS
-  capabilities:
-    amd: rocm-vibevoice
-    default: cpu-vibevoice
-    intel: intel-vibevoice
-    metal: metal-vibevoice
-    nvidia: cuda12-vibevoice
-    nvidia-cuda-12: cuda12-vibevoice
-    nvidia-cuda-13: cuda13-vibevoice
-    nvidia-l4t: nvidia-l4t-vibevoice
-    nvidia-l4t-cuda-12: nvidia-l4t-vibevoice
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-vibevoice
-  uri: quay.io/go-skynet/local-ai-backends:master-metal-darwin-arm64-vibevoice
-  mirrors:
-    - localai/localai-backends:master-metal-darwin-arm64-vibevoice
-- name: qwen-tts-development
-  alias: qwen-tts
-  license: apache-2.0
-  icon: https://cdn-avatars.huggingface.co/v1/production/uploads/620760a26e3b7210c2ff1943/-s1gyJfvbE1RgO5iBeNOi.png
-  description: |
-    Qwen3-TTS is a high-quality text-to-speech model supporting custom voice, voice design, and voice cloning.
-  urls:
-    - https://github.com/QwenLM/Qwen3-TTS
-  tags:
-    - text-to-speech
-    - TTS
-  capabilities:
-    amd: rocm-qwen-tts-development
-    default: cpu-qwen-tts-development
-    intel: intel-qwen-tts-development
-    metal: metal-qwen-tts-development
-    nvidia: cuda12-qwen-tts-development
-    nvidia-cuda-12: cuda12-qwen-tts-development
-    nvidia-cuda-13: cuda13-qwen-tts-development
-    nvidia-l4t: nvidia-l4t-qwen-tts-development
-    nvidia-l4t-cuda-12: nvidia-l4t-qwen-tts-development
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-qwen-tts-development
-- name: cpu-qwen-tts
-  alias: qwen-tts
-  license: apache-2.0
-  icon: https://cdn-avatars.huggingface.co/v1/production/uploads/620760a26e3b7210c2ff1943/-s1gyJfvbE1RgO5iBeNOi.png
-  description: |
-    Qwen3-TTS is a high-quality text-to-speech model supporting custom voice, voice design, and voice cloning.
-  urls:
-    - https://github.com/QwenLM/Qwen3-TTS
-  tags:
-    - text-to-speech
-    - TTS
-  capabilities:
-    amd: rocm-qwen-tts
-    default: cpu-qwen-tts
-    intel: intel-qwen-tts
-    metal: metal-qwen-tts
-    nvidia: cuda12-qwen-tts
-    nvidia-cuda-12: cuda12-qwen-tts
-    nvidia-cuda-13: cuda13-qwen-tts
-    nvidia-l4t: nvidia-l4t-qwen-tts
-    nvidia-l4t-cuda-12: nvidia-l4t-qwen-tts
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-qwen-tts
-  uri: quay.io/go-skynet/local-ai-backends:latest-cpu-qwen-tts
-  mirrors:
-    - localai/localai-backends:latest-cpu-qwen-tts
-- name: cpu-qwen-tts-development
-  alias: qwen-tts
-  license: apache-2.0
-  icon: https://cdn-avatars.huggingface.co/v1/production/uploads/620760a26e3b7210c2ff1943/-s1gyJfvbE1RgO5iBeNOi.png
-  description: |
-    Qwen3-TTS is a high-quality text-to-speech model supporting custom voice, voice design, and voice cloning.
-  urls:
-    - https://github.com/QwenLM/Qwen3-TTS
-  tags:
-    - text-to-speech
-    - TTS
-  capabilities:
-    amd: rocm-qwen-tts
-    default: cpu-qwen-tts
-    intel: intel-qwen-tts
-    metal: metal-qwen-tts
-    nvidia: cuda12-qwen-tts
-    nvidia-cuda-12: cuda12-qwen-tts
-    nvidia-cuda-13: cuda13-qwen-tts
-    nvidia-l4t: nvidia-l4t-qwen-tts
-    nvidia-l4t-cuda-12: nvidia-l4t-qwen-tts
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-qwen-tts
-  uri: quay.io/go-skynet/local-ai-backends:master-cpu-qwen-tts
-  mirrors:
-    - localai/localai-backends:master-cpu-qwen-tts
-- name: cuda12-qwen-tts
-  alias: qwen-tts
-  license: apache-2.0
-  icon: https://cdn-avatars.huggingface.co/v1/production/uploads/620760a26e3b7210c2ff1943/-s1gyJfvbE1RgO5iBeNOi.png
-  description: |
-    Qwen3-TTS is a high-quality text-to-speech model supporting custom voice, voice design, and voice cloning.
-  urls:
-    - https://github.com/QwenLM/Qwen3-TTS
-  tags:
-    - text-to-speech
-    - TTS
-  capabilities:
-    amd: rocm-qwen-tts
-    default: cpu-qwen-tts
-    intel: intel-qwen-tts
-    metal: metal-qwen-tts
-    nvidia: cuda12-qwen-tts
-    nvidia-cuda-12: cuda12-qwen-tts
-    nvidia-cuda-13: cuda13-qwen-tts
-    nvidia-l4t: nvidia-l4t-qwen-tts
-    nvidia-l4t-cuda-12: nvidia-l4t-qwen-tts
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-qwen-tts
-  uri: quay.io/go-skynet/local-ai-backends:latest-gpu-nvidia-cuda-12-qwen-tts
-  mirrors:
-    - localai/localai-backends:latest-gpu-nvidia-cuda-12-qwen-tts
-- name: cuda12-qwen-tts-development
-  alias: qwen-tts
-  license: apache-2.0
-  icon: https://cdn-avatars.huggingface.co/v1/production/uploads/620760a26e3b7210c2ff1943/-s1gyJfvbE1RgO5iBeNOi.png
-  description: |
-    Qwen3-TTS is a high-quality text-to-speech model supporting custom voice, voice design, and voice cloning.
-  urls:
-    - https://github.com/QwenLM/Qwen3-TTS
-  tags:
-    - text-to-speech
-    - TTS
-  capabilities:
-    amd: rocm-qwen-tts
-    default: cpu-qwen-tts
-    intel: intel-qwen-tts
-    metal: metal-qwen-tts
-    nvidia: cuda12-qwen-tts
-    nvidia-cuda-12: cuda12-qwen-tts
-    nvidia-cuda-13: cuda13-qwen-tts
-    nvidia-l4t: nvidia-l4t-qwen-tts
-    nvidia-l4t-cuda-12: nvidia-l4t-qwen-tts
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-qwen-tts
-  uri: quay.io/go-skynet/local-ai-backends:master-gpu-nvidia-cuda-12-qwen-tts
-  mirrors:
-    - localai/localai-backends:master-gpu-nvidia-cuda-12-qwen-tts
-- name: cuda13-qwen-tts
-  alias: qwen-tts
-  license: apache-2.0
-  icon: https://cdn-avatars.huggingface.co/v1/production/uploads/620760a26e3b7210c2ff1943/-s1gyJfvbE1RgO5iBeNOi.png
-  description: |
-    Qwen3-TTS is a high-quality text-to-speech model supporting custom voice, voice design, and voice cloning.
-  urls:
-    - https://github.com/QwenLM/Qwen3-TTS
-  tags:
-    - text-to-speech
-    - TTS
-  capabilities:
-    amd: rocm-qwen-tts
-    default: cpu-qwen-tts
-    intel: intel-qwen-tts
-    metal: metal-qwen-tts
-    nvidia: cuda12-qwen-tts
-    nvidia-cuda-12: cuda12-qwen-tts
-    nvidia-cuda-13: cuda13-qwen-tts
-    nvidia-l4t: nvidia-l4t-qwen-tts
-    nvidia-l4t-cuda-12: nvidia-l4t-qwen-tts
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-qwen-tts
-  uri: quay.io/go-skynet/local-ai-backends:latest-gpu-nvidia-cuda-13-qwen-tts
-  mirrors:
-    - localai/localai-backends:latest-gpu-nvidia-cuda-13-qwen-tts
-- name: cuda13-qwen-tts-development
-  alias: qwen-tts
-  license: apache-2.0
-  icon: https://cdn-avatars.huggingface.co/v1/production/uploads/620760a26e3b7210c2ff1943/-s1gyJfvbE1RgO5iBeNOi.png
-  description: |
-    Qwen3-TTS is a high-quality text-to-speech model supporting custom voice, voice design, and voice cloning.
-  urls:
-    - https://github.com/QwenLM/Qwen3-TTS
-  tags:
-    - text-to-speech
-    - TTS
-  capabilities:
-    amd: rocm-qwen-tts
-    default: cpu-qwen-tts
-    intel: intel-qwen-tts
-    metal: metal-qwen-tts
-    nvidia: cuda12-qwen-tts
-    nvidia-cuda-12: cuda12-qwen-tts
-    nvidia-cuda-13: cuda13-qwen-tts
-    nvidia-l4t: nvidia-l4t-qwen-tts
-    nvidia-l4t-cuda-12: nvidia-l4t-qwen-tts
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-qwen-tts
-  uri: quay.io/go-skynet/local-ai-backends:master-gpu-nvidia-cuda-13-qwen-tts
-  mirrors:
-    - localai/localai-backends:master-gpu-nvidia-cuda-13-qwen-tts
-- name: intel-qwen-tts
-  alias: qwen-tts
-  license: apache-2.0
-  icon: https://cdn-avatars.huggingface.co/v1/production/uploads/620760a26e3b7210c2ff1943/-s1gyJfvbE1RgO5iBeNOi.png
-  description: |
-    Qwen3-TTS is a high-quality text-to-speech model supporting custom voice, voice design, and voice cloning.
-  urls:
-    - https://github.com/QwenLM/Qwen3-TTS
-  tags:
-    - text-to-speech
-    - TTS
-  capabilities:
-    amd: rocm-qwen-tts
-    default: cpu-qwen-tts
-    intel: intel-qwen-tts
-    metal: metal-qwen-tts
-    nvidia: cuda12-qwen-tts
-    nvidia-cuda-12: cuda12-qwen-tts
-    nvidia-cuda-13: cuda13-qwen-tts
-    nvidia-l4t: nvidia-l4t-qwen-tts
-    nvidia-l4t-cuda-12: nvidia-l4t-qwen-tts
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-qwen-tts
-  uri: quay.io/go-skynet/local-ai-backends:latest-gpu-intel-qwen-tts
-  mirrors:
-    - localai/localai-backends:latest-gpu-intel-qwen-tts
-- name: intel-qwen-tts-development
-  alias: qwen-tts
-  license: apache-2.0
-  icon: https://cdn-avatars.huggingface.co/v1/production/uploads/620760a26e3b7210c2ff1943/-s1gyJfvbE1RgO5iBeNOi.png
-  description: |
-    Qwen3-TTS is a high-quality text-to-speech model supporting custom voice, voice design, and voice cloning.
-  urls:
-    - https://github.com/QwenLM/Qwen3-TTS
-  tags:
-    - text-to-speech
-    - TTS
-  capabilities:
-    amd: rocm-qwen-tts
-    default: cpu-qwen-tts
-    intel: intel-qwen-tts
-    metal: metal-qwen-tts
-    nvidia: cuda12-qwen-tts
-    nvidia-cuda-12: cuda12-qwen-tts
-    nvidia-cuda-13: cuda13-qwen-tts
-    nvidia-l4t: nvidia-l4t-qwen-tts
-    nvidia-l4t-cuda-12: nvidia-l4t-qwen-tts
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-qwen-tts
-  uri: quay.io/go-skynet/local-ai-backends:master-gpu-intel-qwen-tts
-  mirrors:
-    - localai/localai-backends:master-gpu-intel-qwen-tts
-- name: rocm-qwen-tts
-  alias: qwen-tts
-  license: apache-2.0
-  icon: https://cdn-avatars.huggingface.co/v1/production/uploads/620760a26e3b7210c2ff1943/-s1gyJfvbE1RgO5iBeNOi.png
-  description: |
-    Qwen3-TTS is a high-quality text-to-speech model supporting custom voice, voice design, and voice cloning.
-  urls:
-    - https://github.com/QwenLM/Qwen3-TTS
-  tags:
-    - text-to-speech
-    - TTS
-  capabilities:
-    amd: rocm-qwen-tts
-    default: cpu-qwen-tts
-    intel: intel-qwen-tts
-    metal: metal-qwen-tts
-    nvidia: cuda12-qwen-tts
-    nvidia-cuda-12: cuda12-qwen-tts
-    nvidia-cuda-13: cuda13-qwen-tts
-    nvidia-l4t: nvidia-l4t-qwen-tts
-    nvidia-l4t-cuda-12: nvidia-l4t-qwen-tts
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-qwen-tts
-  uri: quay.io/go-skynet/local-ai-backends:latest-gpu-rocm-hipblas-qwen-tts
-  mirrors:
-    - localai/localai-backends:latest-gpu-rocm-hipblas-qwen-tts
-- name: rocm-qwen-tts-development
-  alias: qwen-tts
-  license: apache-2.0
-  icon: https://cdn-avatars.huggingface.co/v1/production/uploads/620760a26e3b7210c2ff1943/-s1gyJfvbE1RgO5iBeNOi.png
-  description: |
-    Qwen3-TTS is a high-quality text-to-speech model supporting custom voice, voice design, and voice cloning.
-  urls:
-    - https://github.com/QwenLM/Qwen3-TTS
-  tags:
-    - text-to-speech
-    - TTS
-  capabilities:
-    amd: rocm-qwen-tts
-    default: cpu-qwen-tts
-    intel: intel-qwen-tts
-    metal: metal-qwen-tts
-    nvidia: cuda12-qwen-tts
-    nvidia-cuda-12: cuda12-qwen-tts
-    nvidia-cuda-13: cuda13-qwen-tts
-    nvidia-l4t: nvidia-l4t-qwen-tts
-    nvidia-l4t-cuda-12: nvidia-l4t-qwen-tts
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-qwen-tts
-  uri: quay.io/go-skynet/local-ai-backends:master-gpu-rocm-hipblas-qwen-tts
-  mirrors:
-    - localai/localai-backends:master-gpu-rocm-hipblas-qwen-tts
-- name: nvidia-l4t-qwen-tts
-  alias: qwen-tts
-  license: apache-2.0
-  icon: https://cdn-avatars.huggingface.co/v1/production/uploads/620760a26e3b7210c2ff1943/-s1gyJfvbE1RgO5iBeNOi.png
-  description: |
-    Qwen3-TTS is a high-quality text-to-speech model supporting custom voice, voice design, and voice cloning.
-  urls:
-    - https://github.com/QwenLM/Qwen3-TTS
-  tags:
-    - text-to-speech
-    - TTS
-  capabilities:
-    amd: rocm-qwen-tts
-    default: cpu-qwen-tts
-    intel: intel-qwen-tts
-    metal: metal-qwen-tts
-    nvidia: cuda12-qwen-tts
-    nvidia-cuda-12: cuda12-qwen-tts
-    nvidia-cuda-13: cuda13-qwen-tts
-    nvidia-l4t: nvidia-l4t-qwen-tts
-    nvidia-l4t-cuda-12: nvidia-l4t-qwen-tts
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-qwen-tts
-  uri: quay.io/go-skynet/local-ai-backends:latest-nvidia-l4t-qwen-tts
-  mirrors:
-    - localai/localai-backends:latest-nvidia-l4t-qwen-tts
-- name: nvidia-l4t-qwen-tts-development
-  alias: qwen-tts
-  license: apache-2.0
-  icon: https://cdn-avatars.huggingface.co/v1/production/uploads/620760a26e3b7210c2ff1943/-s1gyJfvbE1RgO5iBeNOi.png
-  description: |
-    Qwen3-TTS is a high-quality text-to-speech model supporting custom voice, voice design, and voice cloning.
-  urls:
-    - https://github.com/QwenLM/Qwen3-TTS
-  tags:
-    - text-to-speech
-    - TTS
-  capabilities:
-    amd: rocm-qwen-tts
-    default: cpu-qwen-tts
-    intel: intel-qwen-tts
-    metal: metal-qwen-tts
-    nvidia: cuda12-qwen-tts
-    nvidia-cuda-12: cuda12-qwen-tts
-    nvidia-cuda-13: cuda13-qwen-tts
-    nvidia-l4t: nvidia-l4t-qwen-tts
-    nvidia-l4t-cuda-12: nvidia-l4t-qwen-tts
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-qwen-tts
-  uri: quay.io/go-skynet/local-ai-backends:master-nvidia-l4t-qwen-tts
-  mirrors:
-    - localai/localai-backends:master-nvidia-l4t-qwen-tts
-- name: cuda13-nvidia-l4t-arm64-qwen-tts
-  alias: qwen-tts
-  license: apache-2.0
-  icon: https://cdn-avatars.huggingface.co/v1/production/uploads/620760a26e3b7210c2ff1943/-s1gyJfvbE1RgO5iBeNOi.png
-  description: |
-    Qwen3-TTS is a high-quality text-to-speech model supporting custom voice, voice design, and voice cloning.
-  urls:
-    - https://github.com/QwenLM/Qwen3-TTS
-  tags:
-    - text-to-speech
-    - TTS
-  capabilities:
-    amd: rocm-qwen-tts
-    default: cpu-qwen-tts
-    intel: intel-qwen-tts
-    metal: metal-qwen-tts
-    nvidia: cuda12-qwen-tts
-    nvidia-cuda-12: cuda12-qwen-tts
-    nvidia-cuda-13: cuda13-qwen-tts
-    nvidia-l4t: nvidia-l4t-qwen-tts
-    nvidia-l4t-cuda-12: nvidia-l4t-qwen-tts
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-qwen-tts
-  uri: quay.io/go-skynet/local-ai-backends:latest-nvidia-l4t-cuda-13-arm64-qwen-tts
-  mirrors:
-    - localai/localai-backends:latest-nvidia-l4t-cuda-13-arm64-qwen-tts
-- name: cuda13-nvidia-l4t-arm64-qwen-tts-development
-  alias: qwen-tts
-  license: apache-2.0
-  icon: https://cdn-avatars.huggingface.co/v1/production/uploads/620760a26e3b7210c2ff1943/-s1gyJfvbE1RgO5iBeNOi.png
-  description: |
-    Qwen3-TTS is a high-quality text-to-speech model supporting custom voice, voice design, and voice cloning.
-  urls:
-    - https://github.com/QwenLM/Qwen3-TTS
-  tags:
-    - text-to-speech
-    - TTS
-  capabilities:
-    amd: rocm-qwen-tts
-    default: cpu-qwen-tts
-    intel: intel-qwen-tts
-    metal: metal-qwen-tts
-    nvidia: cuda12-qwen-tts
-    nvidia-cuda-12: cuda12-qwen-tts
-    nvidia-cuda-13: cuda13-qwen-tts
-    nvidia-l4t: nvidia-l4t-qwen-tts
-    nvidia-l4t-cuda-12: nvidia-l4t-qwen-tts
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-qwen-tts
-  uri: quay.io/go-skynet/local-ai-backends:master-nvidia-l4t-cuda-13-arm64-qwen-tts
-  mirrors:
-    - localai/localai-backends:master-nvidia-l4t-cuda-13-arm64-qwen-tts
-- name: metal-qwen-tts
-  alias: qwen-tts
-  license: apache-2.0
-  icon: https://cdn-avatars.huggingface.co/v1/production/uploads/620760a26e3b7210c2ff1943/-s1gyJfvbE1RgO5iBeNOi.png
-  description: |
-    Qwen3-TTS is a high-quality text-to-speech model supporting custom voice, voice design, and voice cloning.
-  urls:
-    - https://github.com/QwenLM/Qwen3-TTS
-  tags:
-    - text-to-speech
-    - TTS
-  capabilities:
-    amd: rocm-qwen-tts
-    default: cpu-qwen-tts
-    intel: intel-qwen-tts
-    metal: metal-qwen-tts
-    nvidia: cuda12-qwen-tts
-    nvidia-cuda-12: cuda12-qwen-tts
-    nvidia-cuda-13: cuda13-qwen-tts
-    nvidia-l4t: nvidia-l4t-qwen-tts
-    nvidia-l4t-cuda-12: nvidia-l4t-qwen-tts
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-qwen-tts
-  uri: quay.io/go-skynet/local-ai-backends:latest-metal-darwin-arm64-qwen-tts
-  mirrors:
-    - localai/localai-backends:latest-metal-darwin-arm64-qwen-tts
-- name: metal-qwen-tts-development
-  alias: qwen-tts
-  license: apache-2.0
-  icon: https://cdn-avatars.huggingface.co/v1/production/uploads/620760a26e3b7210c2ff1943/-s1gyJfvbE1RgO5iBeNOi.png
-  description: |
-    Qwen3-TTS is a high-quality text-to-speech model supporting custom voice, voice design, and voice cloning.
-  urls:
-    - https://github.com/QwenLM/Qwen3-TTS
-  tags:
-    - text-to-speech
-    - TTS
-  capabilities:
-    amd: rocm-qwen-tts
-    default: cpu-qwen-tts
-    intel: intel-qwen-tts
-    metal: metal-qwen-tts
-    nvidia: cuda12-qwen-tts
-    nvidia-cuda-12: cuda12-qwen-tts
-    nvidia-cuda-13: cuda13-qwen-tts
-    nvidia-l4t: nvidia-l4t-qwen-tts
-    nvidia-l4t-cuda-12: nvidia-l4t-qwen-tts
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-qwen-tts
-  uri: quay.io/go-skynet/local-ai-backends:master-metal-darwin-arm64-qwen-tts
-  mirrors:
-    - localai/localai-backends:master-metal-darwin-arm64-qwen-tts
 - name: fish-speech-development
   alias: fish-speech
   license: apache-2.0
@@ -29577,300 +27575,6 @@
   uri: quay.io/go-skynet/local-ai-backends:master-metal-darwin-arm64-strata
   mirrors:
     - localai/localai-backends:master-metal-darwin-arm64-strata
-- name: olala
-  alias: olala
-  license: mit
-  description: |
-    Fork of llama.cpp (OVHai LLM) that adds the `olala` architecture, a Mamba3 hybrid
-    mixture-of-experts, used by the Olala models. Reuses the LocalAI llama.cpp gRPC
-    server sources against the fork's libllama, so it serves these models with the same
-    OpenAI-compatible API as the stock llama.cpp backend. Use the bf16 file on GPU:
-    quantized weights can give NaN there.
-  urls:
-    - https://github.com/OVHai-LLM/llama.cpp
-    - https://huggingface.co/OVHaiLLM
-  tags:
-    - text-to-text
-    - LLM
-    - CPU
-    - GPU
-    - CUDA
-    - olala
-    - mamba
-  capabilities:
-    default: cpu-olala
-    nvidia: cuda12-olala
-    nvidia-cuda-12: cuda12-olala
-    nvidia-l4t: nvidia-l4t-arm64-olala
-    nvidia-l4t-cuda-12: nvidia-l4t-arm64-olala
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-olala
-- name: olala-development
-  alias: olala
-  license: mit
-  description: |
-    Fork of llama.cpp (OVHai LLM) that adds the `olala` architecture, a Mamba3 hybrid
-    mixture-of-experts, used by the Olala models. Reuses the LocalAI llama.cpp gRPC
-    server sources against the fork's libllama, so it serves these models with the same
-    OpenAI-compatible API as the stock llama.cpp backend. Use the bf16 file on GPU:
-    quantized weights can give NaN there.
-  urls:
-    - https://github.com/OVHai-LLM/llama.cpp
-    - https://huggingface.co/OVHaiLLM
-  tags:
-    - text-to-text
-    - LLM
-    - CPU
-    - GPU
-    - CUDA
-    - olala
-    - mamba
-  capabilities:
-    default: cpu-olala-development
-    nvidia: cuda12-olala-development
-    nvidia-cuda-12: cuda12-olala-development
-    nvidia-l4t: nvidia-l4t-arm64-olala-development
-    nvidia-l4t-cuda-12: nvidia-l4t-arm64-olala-development
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-olala-development
-- name: cpu-olala
-  alias: olala
-  license: mit
-  description: |
-    Fork of llama.cpp (OVHai LLM) that adds the `olala` architecture, a Mamba3 hybrid
-    mixture-of-experts, used by the Olala models. Reuses the LocalAI llama.cpp gRPC
-    server sources against the fork's libllama, so it serves these models with the same
-    OpenAI-compatible API as the stock llama.cpp backend. Use the bf16 file on GPU:
-    quantized weights can give NaN there.
-  urls:
-    - https://github.com/OVHai-LLM/llama.cpp
-    - https://huggingface.co/OVHaiLLM
-  tags:
-    - text-to-text
-    - LLM
-    - CPU
-    - GPU
-    - CUDA
-    - olala
-    - mamba
-  capabilities:
-    default: cpu-olala
-    nvidia: cuda12-olala
-    nvidia-cuda-12: cuda12-olala
-    nvidia-l4t: nvidia-l4t-arm64-olala
-    nvidia-l4t-cuda-12: nvidia-l4t-arm64-olala
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-olala
-  uri: quay.io/go-skynet/local-ai-backends:latest-cpu-olala
-  mirrors:
-    - localai/localai-backends:latest-cpu-olala
-- name: cuda12-olala
-  alias: olala
-  license: mit
-  description: |
-    Fork of llama.cpp (OVHai LLM) that adds the `olala` architecture, a Mamba3 hybrid
-    mixture-of-experts, used by the Olala models. Reuses the LocalAI llama.cpp gRPC
-    server sources against the fork's libllama, so it serves these models with the same
-    OpenAI-compatible API as the stock llama.cpp backend. Use the bf16 file on GPU:
-    quantized weights can give NaN there.
-  urls:
-    - https://github.com/OVHai-LLM/llama.cpp
-    - https://huggingface.co/OVHaiLLM
-  tags:
-    - text-to-text
-    - LLM
-    - CPU
-    - GPU
-    - CUDA
-    - olala
-    - mamba
-  capabilities:
-    default: cpu-olala
-    nvidia: cuda12-olala
-    nvidia-cuda-12: cuda12-olala
-    nvidia-l4t: nvidia-l4t-arm64-olala
-    nvidia-l4t-cuda-12: nvidia-l4t-arm64-olala
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-olala
-  uri: quay.io/go-skynet/local-ai-backends:latest-gpu-nvidia-cuda-12-olala
-  mirrors:
-    - localai/localai-backends:latest-gpu-nvidia-cuda-12-olala
-- name: cpu-olala-development
-  alias: olala
-  license: mit
-  description: |
-    Fork of llama.cpp (OVHai LLM) that adds the `olala` architecture, a Mamba3 hybrid
-    mixture-of-experts, used by the Olala models. Reuses the LocalAI llama.cpp gRPC
-    server sources against the fork's libllama, so it serves these models with the same
-    OpenAI-compatible API as the stock llama.cpp backend. Use the bf16 file on GPU:
-    quantized weights can give NaN there.
-  urls:
-    - https://github.com/OVHai-LLM/llama.cpp
-    - https://huggingface.co/OVHaiLLM
-  tags:
-    - text-to-text
-    - LLM
-    - CPU
-    - GPU
-    - CUDA
-    - olala
-    - mamba
-  capabilities:
-    default: cpu-olala
-    nvidia: cuda12-olala
-    nvidia-cuda-12: cuda12-olala
-    nvidia-l4t: nvidia-l4t-arm64-olala
-    nvidia-l4t-cuda-12: nvidia-l4t-arm64-olala
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-olala
-  uri: quay.io/go-skynet/local-ai-backends:master-cpu-olala
-  mirrors:
-    - localai/localai-backends:master-cpu-olala
-- name: cuda12-olala-development
-  alias: olala
-  license: mit
-  description: |
-    Fork of llama.cpp (OVHai LLM) that adds the `olala` architecture, a Mamba3 hybrid
-    mixture-of-experts, used by the Olala models. Reuses the LocalAI llama.cpp gRPC
-    server sources against the fork's libllama, so it serves these models with the same
-    OpenAI-compatible API as the stock llama.cpp backend. Use the bf16 file on GPU:
-    quantized weights can give NaN there.
-  urls:
-    - https://github.com/OVHai-LLM/llama.cpp
-    - https://huggingface.co/OVHaiLLM
-  tags:
-    - text-to-text
-    - LLM
-    - CPU
-    - GPU
-    - CUDA
-    - olala
-    - mamba
-  capabilities:
-    default: cpu-olala
-    nvidia: cuda12-olala
-    nvidia-cuda-12: cuda12-olala
-    nvidia-l4t: nvidia-l4t-arm64-olala
-    nvidia-l4t-cuda-12: nvidia-l4t-arm64-olala
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-olala
-  uri: quay.io/go-skynet/local-ai-backends:master-gpu-nvidia-cuda-12-olala
-  mirrors:
-    - localai/localai-backends:master-gpu-nvidia-cuda-12-olala
-- name: nvidia-l4t-arm64-olala
-  alias: olala
-  license: mit
-  description: |
-    Fork of llama.cpp (OVHai LLM) that adds the `olala` architecture, a Mamba3 hybrid
-    mixture-of-experts, used by the Olala models. Reuses the LocalAI llama.cpp gRPC
-    server sources against the fork's libllama, so it serves these models with the same
-    OpenAI-compatible API as the stock llama.cpp backend. Use the bf16 file on GPU:
-    quantized weights can give NaN there.
-  urls:
-    - https://github.com/OVHai-LLM/llama.cpp
-    - https://huggingface.co/OVHaiLLM
-  tags:
-    - text-to-text
-    - LLM
-    - CPU
-    - GPU
-    - CUDA
-    - olala
-    - mamba
-  capabilities:
-    default: cpu-olala
-    nvidia: cuda12-olala
-    nvidia-cuda-12: cuda12-olala
-    nvidia-l4t: nvidia-l4t-arm64-olala
-    nvidia-l4t-cuda-12: nvidia-l4t-arm64-olala
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-olala
-  uri: quay.io/go-skynet/local-ai-backends:latest-nvidia-l4t-arm64-olala
-  mirrors:
-    - localai/localai-backends:latest-nvidia-l4t-arm64-olala
-- name: cuda13-nvidia-l4t-arm64-olala
-  alias: olala
-  license: mit
-  description: |
-    Fork of llama.cpp (OVHai LLM) that adds the `olala` architecture, a Mamba3 hybrid
-    mixture-of-experts, used by the Olala models. Reuses the LocalAI llama.cpp gRPC
-    server sources against the fork's libllama, so it serves these models with the same
-    OpenAI-compatible API as the stock llama.cpp backend. Use the bf16 file on GPU:
-    quantized weights can give NaN there.
-  urls:
-    - https://github.com/OVHai-LLM/llama.cpp
-    - https://huggingface.co/OVHaiLLM
-  tags:
-    - text-to-text
-    - LLM
-    - CPU
-    - GPU
-    - CUDA
-    - olala
-    - mamba
-  capabilities:
-    default: cpu-olala
-    nvidia: cuda12-olala
-    nvidia-cuda-12: cuda12-olala
-    nvidia-l4t: nvidia-l4t-arm64-olala
-    nvidia-l4t-cuda-12: nvidia-l4t-arm64-olala
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-olala
-  uri: quay.io/go-skynet/local-ai-backends:latest-nvidia-l4t-cuda-13-arm64-olala
-  mirrors:
-    - localai/localai-backends:latest-nvidia-l4t-cuda-13-arm64-olala
-- name: nvidia-l4t-arm64-olala-development
-  alias: olala
-  license: mit
-  description: |
-    Fork of llama.cpp (OVHai LLM) that adds the `olala` architecture, a Mamba3 hybrid
-    mixture-of-experts, used by the Olala models. Reuses the LocalAI llama.cpp gRPC
-    server sources against the fork's libllama, so it serves these models with the same
-    OpenAI-compatible API as the stock llama.cpp backend. Use the bf16 file on GPU:
-    quantized weights can give NaN there.
-  urls:
-    - https://github.com/OVHai-LLM/llama.cpp
-    - https://huggingface.co/OVHaiLLM
-  tags:
-    - text-to-text
-    - LLM
-    - CPU
-    - GPU
-    - CUDA
-    - olala
-    - mamba
-  capabilities:
-    default: cpu-olala
-    nvidia: cuda12-olala
-    nvidia-cuda-12: cuda12-olala
-    nvidia-l4t: nvidia-l4t-arm64-olala
-    nvidia-l4t-cuda-12: nvidia-l4t-arm64-olala
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-olala
-  uri: quay.io/go-skynet/local-ai-backends:master-nvidia-l4t-arm64-olala
-  mirrors:
-    - localai/localai-backends:master-nvidia-l4t-arm64-olala
-- name: cuda13-nvidia-l4t-arm64-olala-development
-  alias: olala
-  license: mit
-  description: |
-    Fork of llama.cpp (OVHai LLM) that adds the `olala` architecture, a Mamba3 hybrid
-    mixture-of-experts, used by the Olala models. Reuses the LocalAI llama.cpp gRPC
-    server sources against the fork's libllama, so it serves these models with the same
-    OpenAI-compatible API as the stock llama.cpp backend. Use the bf16 file on GPU:
-    quantized weights can give NaN there.
-  urls:
-    - https://github.com/OVHai-LLM/llama.cpp
-    - https://huggingface.co/OVHaiLLM
-  tags:
-    - text-to-text
-    - LLM
-    - CPU
-    - GPU
-    - CUDA
-    - olala
-    - mamba
-  capabilities:
-    default: cpu-olala
-    nvidia: cuda12-olala
-    nvidia-cuda-12: cuda12-olala
-    nvidia-l4t: nvidia-l4t-arm64-olala
-    nvidia-l4t-cuda-12: nvidia-l4t-arm64-olala
-    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-olala
-  uri: quay.io/go-skynet/local-ai-backends:master-nvidia-l4t-cuda-13-arm64-olala
-  mirrors:
-    - localai/localai-backends:master-nvidia-l4t-cuda-13-arm64-olala
 - name: colibri
   alias: colibri
   license: apache-2.0
@@ -30355,3 +28059,321 @@
   uri: quay.io/go-skynet/local-ai-backends:master-nvidia-l4t-cuda-13-arm64-colibri
   mirrors:
     - localai/localai-backends:master-nvidia-l4t-cuda-13-arm64-colibri
+- name: avatarforcing-cpp
+  alias: avatarforcing-cpp
+  license: mit
+  icon: https://avatars.githubusercontent.com/u/95302084
+  description: |
+    avatarforcing.cpp is a C++/ggml port of the AvatarForcing talking-head model. It turns a portrait image and
+    speech audio into a lip-synced 512x512 video at 25 fps, served through the /video endpoint as an mp4 with the
+    speech as its audio track. It runs on CPU, NVIDIA CUDA and NVIDIA Jetson (L4T) targets. It needs ffmpeg on PATH.
+  urls:
+    - https://github.com/mudler/avatarforcing.cpp
+  tags:
+    - video-generation
+    - talking-head
+    - CPU
+    - GPU
+    - CUDA
+  capabilities:
+    default: cpu-avatarforcing-cpp
+    nvidia: cuda12-avatarforcing-cpp
+    nvidia-cuda-12: cuda12-avatarforcing-cpp
+    nvidia-cuda-13: cuda13-avatarforcing-cpp
+    nvidia-l4t: nvidia-l4t-arm64-avatarforcing-cpp
+    nvidia-l4t-cuda-12: nvidia-l4t-arm64-avatarforcing-cpp
+    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-avatarforcing-cpp
+- name: avatarforcing-cpp-development
+  alias: avatarforcing-cpp
+  license: mit
+  icon: https://avatars.githubusercontent.com/u/95302084
+  description: |
+    avatarforcing.cpp is a C++/ggml port of the AvatarForcing talking-head model. It turns a portrait image and
+    speech audio into a lip-synced 512x512 video at 25 fps, served through the /video endpoint as an mp4 with the
+    speech as its audio track. It runs on CPU, NVIDIA CUDA and NVIDIA Jetson (L4T) targets. It needs ffmpeg on PATH.
+  urls:
+    - https://github.com/mudler/avatarforcing.cpp
+  tags:
+    - video-generation
+    - talking-head
+    - CPU
+    - GPU
+    - CUDA
+  capabilities:
+    default: cpu-avatarforcing-cpp-development
+    nvidia: cuda12-avatarforcing-cpp-development
+    nvidia-cuda-12: cuda12-avatarforcing-cpp-development
+    nvidia-cuda-13: cuda13-avatarforcing-cpp-development
+    nvidia-l4t: nvidia-l4t-arm64-avatarforcing-cpp-development
+    nvidia-l4t-cuda-12: nvidia-l4t-arm64-avatarforcing-cpp-development
+    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-avatarforcing-cpp-development
+- name: cpu-avatarforcing-cpp
+  alias: avatarforcing-cpp
+  license: mit
+  icon: https://avatars.githubusercontent.com/u/95302084
+  description: |
+    avatarforcing.cpp is a C++/ggml port of the AvatarForcing talking-head model. It turns a portrait image and
+    speech audio into a lip-synced 512x512 video at 25 fps, served through the /video endpoint as an mp4 with the
+    speech as its audio track. It runs on CPU, NVIDIA CUDA and NVIDIA Jetson (L4T) targets. It needs ffmpeg on PATH.
+  urls:
+    - https://github.com/mudler/avatarforcing.cpp
+  tags:
+    - video-generation
+    - talking-head
+    - CPU
+    - GPU
+    - CUDA
+  capabilities:
+    default: cpu-avatarforcing-cpp
+    nvidia: cuda12-avatarforcing-cpp
+    nvidia-cuda-12: cuda12-avatarforcing-cpp
+    nvidia-cuda-13: cuda13-avatarforcing-cpp
+    nvidia-l4t: nvidia-l4t-arm64-avatarforcing-cpp
+    nvidia-l4t-cuda-12: nvidia-l4t-arm64-avatarforcing-cpp
+    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-avatarforcing-cpp
+  uri: quay.io/go-skynet/local-ai-backends:latest-cpu-avatarforcing-cpp
+  mirrors:
+    - localai/localai-backends:latest-cpu-avatarforcing-cpp
+- name: cpu-avatarforcing-cpp-development
+  alias: avatarforcing-cpp
+  license: mit
+  icon: https://avatars.githubusercontent.com/u/95302084
+  description: |
+    avatarforcing.cpp is a C++/ggml port of the AvatarForcing talking-head model. It turns a portrait image and
+    speech audio into a lip-synced 512x512 video at 25 fps, served through the /video endpoint as an mp4 with the
+    speech as its audio track. It runs on CPU, NVIDIA CUDA and NVIDIA Jetson (L4T) targets. It needs ffmpeg on PATH.
+  urls:
+    - https://github.com/mudler/avatarforcing.cpp
+  tags:
+    - video-generation
+    - talking-head
+    - CPU
+    - GPU
+    - CUDA
+  capabilities:
+    default: cpu-avatarforcing-cpp-development
+    nvidia: cuda12-avatarforcing-cpp-development
+    nvidia-cuda-12: cuda12-avatarforcing-cpp-development
+    nvidia-cuda-13: cuda13-avatarforcing-cpp-development
+    nvidia-l4t: nvidia-l4t-arm64-avatarforcing-cpp-development
+    nvidia-l4t-cuda-12: nvidia-l4t-arm64-avatarforcing-cpp-development
+    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-avatarforcing-cpp-development
+  uri: quay.io/go-skynet/local-ai-backends:master-cpu-avatarforcing-cpp
+  mirrors:
+    - localai/localai-backends:master-cpu-avatarforcing-cpp
+- name: cuda12-avatarforcing-cpp
+  alias: avatarforcing-cpp
+  license: mit
+  icon: https://avatars.githubusercontent.com/u/95302084
+  description: |
+    avatarforcing.cpp is a C++/ggml port of the AvatarForcing talking-head model. It turns a portrait image and
+    speech audio into a lip-synced 512x512 video at 25 fps, served through the /video endpoint as an mp4 with the
+    speech as its audio track. It runs on CPU, NVIDIA CUDA and NVIDIA Jetson (L4T) targets. It needs ffmpeg on PATH.
+  urls:
+    - https://github.com/mudler/avatarforcing.cpp
+  tags:
+    - video-generation
+    - talking-head
+    - CPU
+    - GPU
+    - CUDA
+  capabilities:
+    default: cpu-avatarforcing-cpp
+    nvidia: cuda12-avatarforcing-cpp
+    nvidia-cuda-12: cuda12-avatarforcing-cpp
+    nvidia-cuda-13: cuda13-avatarforcing-cpp
+    nvidia-l4t: nvidia-l4t-arm64-avatarforcing-cpp
+    nvidia-l4t-cuda-12: nvidia-l4t-arm64-avatarforcing-cpp
+    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-avatarforcing-cpp
+  uri: quay.io/go-skynet/local-ai-backends:latest-gpu-nvidia-cuda-12-avatarforcing-cpp
+  mirrors:
+    - localai/localai-backends:latest-gpu-nvidia-cuda-12-avatarforcing-cpp
+- name: cuda12-avatarforcing-cpp-development
+  alias: avatarforcing-cpp
+  license: mit
+  icon: https://avatars.githubusercontent.com/u/95302084
+  description: |
+    avatarforcing.cpp is a C++/ggml port of the AvatarForcing talking-head model. It turns a portrait image and
+    speech audio into a lip-synced 512x512 video at 25 fps, served through the /video endpoint as an mp4 with the
+    speech as its audio track. It runs on CPU, NVIDIA CUDA and NVIDIA Jetson (L4T) targets. It needs ffmpeg on PATH.
+  urls:
+    - https://github.com/mudler/avatarforcing.cpp
+  tags:
+    - video-generation
+    - talking-head
+    - CPU
+    - GPU
+    - CUDA
+  capabilities:
+    default: cpu-avatarforcing-cpp-development
+    nvidia: cuda12-avatarforcing-cpp-development
+    nvidia-cuda-12: cuda12-avatarforcing-cpp-development
+    nvidia-cuda-13: cuda13-avatarforcing-cpp-development
+    nvidia-l4t: nvidia-l4t-arm64-avatarforcing-cpp-development
+    nvidia-l4t-cuda-12: nvidia-l4t-arm64-avatarforcing-cpp-development
+    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-avatarforcing-cpp-development
+  uri: quay.io/go-skynet/local-ai-backends:master-gpu-nvidia-cuda-12-avatarforcing-cpp
+  mirrors:
+    - localai/localai-backends:master-gpu-nvidia-cuda-12-avatarforcing-cpp
+- name: cuda13-avatarforcing-cpp
+  alias: avatarforcing-cpp
+  license: mit
+  icon: https://avatars.githubusercontent.com/u/95302084
+  description: |
+    avatarforcing.cpp is a C++/ggml port of the AvatarForcing talking-head model. It turns a portrait image and
+    speech audio into a lip-synced 512x512 video at 25 fps, served through the /video endpoint as an mp4 with the
+    speech as its audio track. It runs on CPU, NVIDIA CUDA and NVIDIA Jetson (L4T) targets. It needs ffmpeg on PATH.
+  urls:
+    - https://github.com/mudler/avatarforcing.cpp
+  tags:
+    - video-generation
+    - talking-head
+    - CPU
+    - GPU
+    - CUDA
+  capabilities:
+    default: cpu-avatarforcing-cpp
+    nvidia: cuda12-avatarforcing-cpp
+    nvidia-cuda-12: cuda12-avatarforcing-cpp
+    nvidia-cuda-13: cuda13-avatarforcing-cpp
+    nvidia-l4t: nvidia-l4t-arm64-avatarforcing-cpp
+    nvidia-l4t-cuda-12: nvidia-l4t-arm64-avatarforcing-cpp
+    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-avatarforcing-cpp
+  uri: quay.io/go-skynet/local-ai-backends:latest-gpu-nvidia-cuda-13-avatarforcing-cpp
+  mirrors:
+    - localai/localai-backends:latest-gpu-nvidia-cuda-13-avatarforcing-cpp
+- name: cuda13-avatarforcing-cpp-development
+  alias: avatarforcing-cpp
+  license: mit
+  icon: https://avatars.githubusercontent.com/u/95302084
+  description: |
+    avatarforcing.cpp is a C++/ggml port of the AvatarForcing talking-head model. It turns a portrait image and
+    speech audio into a lip-synced 512x512 video at 25 fps, served through the /video endpoint as an mp4 with the
+    speech as its audio track. It runs on CPU, NVIDIA CUDA and NVIDIA Jetson (L4T) targets. It needs ffmpeg on PATH.
+  urls:
+    - https://github.com/mudler/avatarforcing.cpp
+  tags:
+    - video-generation
+    - talking-head
+    - CPU
+    - GPU
+    - CUDA
+  capabilities:
+    default: cpu-avatarforcing-cpp-development
+    nvidia: cuda12-avatarforcing-cpp-development
+    nvidia-cuda-12: cuda12-avatarforcing-cpp-development
+    nvidia-cuda-13: cuda13-avatarforcing-cpp-development
+    nvidia-l4t: nvidia-l4t-arm64-avatarforcing-cpp-development
+    nvidia-l4t-cuda-12: nvidia-l4t-arm64-avatarforcing-cpp-development
+    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-avatarforcing-cpp-development
+  uri: quay.io/go-skynet/local-ai-backends:master-gpu-nvidia-cuda-13-avatarforcing-cpp
+  mirrors:
+    - localai/localai-backends:master-gpu-nvidia-cuda-13-avatarforcing-cpp
+- name: nvidia-l4t-arm64-avatarforcing-cpp
+  alias: avatarforcing-cpp
+  license: mit
+  icon: https://avatars.githubusercontent.com/u/95302084
+  description: |
+    avatarforcing.cpp is a C++/ggml port of the AvatarForcing talking-head model. It turns a portrait image and
+    speech audio into a lip-synced 512x512 video at 25 fps, served through the /video endpoint as an mp4 with the
+    speech as its audio track. It runs on CPU, NVIDIA CUDA and NVIDIA Jetson (L4T) targets. It needs ffmpeg on PATH.
+  urls:
+    - https://github.com/mudler/avatarforcing.cpp
+  tags:
+    - video-generation
+    - talking-head
+    - CPU
+    - GPU
+    - CUDA
+  capabilities:
+    default: cpu-avatarforcing-cpp
+    nvidia: cuda12-avatarforcing-cpp
+    nvidia-cuda-12: cuda12-avatarforcing-cpp
+    nvidia-cuda-13: cuda13-avatarforcing-cpp
+    nvidia-l4t: nvidia-l4t-arm64-avatarforcing-cpp
+    nvidia-l4t-cuda-12: nvidia-l4t-arm64-avatarforcing-cpp
+    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-avatarforcing-cpp
+  uri: quay.io/go-skynet/local-ai-backends:latest-nvidia-l4t-arm64-avatarforcing-cpp
+  mirrors:
+    - localai/localai-backends:latest-nvidia-l4t-arm64-avatarforcing-cpp
+- name: nvidia-l4t-arm64-avatarforcing-cpp-development
+  alias: avatarforcing-cpp
+  license: mit
+  icon: https://avatars.githubusercontent.com/u/95302084
+  description: |
+    avatarforcing.cpp is a C++/ggml port of the AvatarForcing talking-head model. It turns a portrait image and
+    speech audio into a lip-synced 512x512 video at 25 fps, served through the /video endpoint as an mp4 with the
+    speech as its audio track. It runs on CPU, NVIDIA CUDA and NVIDIA Jetson (L4T) targets. It needs ffmpeg on PATH.
+  urls:
+    - https://github.com/mudler/avatarforcing.cpp
+  tags:
+    - video-generation
+    - talking-head
+    - CPU
+    - GPU
+    - CUDA
+  capabilities:
+    default: cpu-avatarforcing-cpp-development
+    nvidia: cuda12-avatarforcing-cpp-development
+    nvidia-cuda-12: cuda12-avatarforcing-cpp-development
+    nvidia-cuda-13: cuda13-avatarforcing-cpp-development
+    nvidia-l4t: nvidia-l4t-arm64-avatarforcing-cpp-development
+    nvidia-l4t-cuda-12: nvidia-l4t-arm64-avatarforcing-cpp-development
+    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-avatarforcing-cpp-development
+  uri: quay.io/go-skynet/local-ai-backends:master-nvidia-l4t-arm64-avatarforcing-cpp
+  mirrors:
+    - localai/localai-backends:master-nvidia-l4t-arm64-avatarforcing-cpp
+- name: cuda13-nvidia-l4t-arm64-avatarforcing-cpp
+  alias: avatarforcing-cpp
+  license: mit
+  icon: https://avatars.githubusercontent.com/u/95302084
+  description: |
+    avatarforcing.cpp is a C++/ggml port of the AvatarForcing talking-head model. It turns a portrait image and
+    speech audio into a lip-synced 512x512 video at 25 fps, served through the /video endpoint as an mp4 with the
+    speech as its audio track. It runs on CPU, NVIDIA CUDA and NVIDIA Jetson (L4T) targets. It needs ffmpeg on PATH.
+  urls:
+    - https://github.com/mudler/avatarforcing.cpp
+  tags:
+    - video-generation
+    - talking-head
+    - CPU
+    - GPU
+    - CUDA
+  capabilities:
+    default: cpu-avatarforcing-cpp
+    nvidia: cuda12-avatarforcing-cpp
+    nvidia-cuda-12: cuda12-avatarforcing-cpp
+    nvidia-cuda-13: cuda13-avatarforcing-cpp
+    nvidia-l4t: nvidia-l4t-arm64-avatarforcing-cpp
+    nvidia-l4t-cuda-12: nvidia-l4t-arm64-avatarforcing-cpp
+    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-avatarforcing-cpp
+  uri: quay.io/go-skynet/local-ai-backends:latest-nvidia-l4t-cuda-13-arm64-avatarforcing-cpp
+  mirrors:
+    - localai/localai-backends:latest-nvidia-l4t-cuda-13-arm64-avatarforcing-cpp
+- name: cuda13-nvidia-l4t-arm64-avatarforcing-cpp-development
+  alias: avatarforcing-cpp
+  license: mit
+  icon: https://avatars.githubusercontent.com/u/95302084
+  description: |
+    avatarforcing.cpp is a C++/ggml port of the AvatarForcing talking-head model. It turns a portrait image and
+    speech audio into a lip-synced 512x512 video at 25 fps, served through the /video endpoint as an mp4 with the
+    speech as its audio track. It runs on CPU, NVIDIA CUDA and NVIDIA Jetson (L4T) targets. It needs ffmpeg on PATH.
+  urls:
+    - https://github.com/mudler/avatarforcing.cpp
+  tags:
+    - video-generation
+    - talking-head
+    - CPU
+    - GPU
+    - CUDA
+  capabilities:
+    default: cpu-avatarforcing-cpp-development
+    nvidia: cuda12-avatarforcing-cpp-development
+    nvidia-cuda-12: cuda12-avatarforcing-cpp-development
+    nvidia-cuda-13: cuda13-avatarforcing-cpp-development
+    nvidia-l4t: nvidia-l4t-arm64-avatarforcing-cpp-development
+    nvidia-l4t-cuda-12: nvidia-l4t-arm64-avatarforcing-cpp-development
+    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-avatarforcing-cpp-development
+  uri: quay.io/go-skynet/local-ai-backends:master-nvidia-l4t-cuda-13-arm64-avatarforcing-cpp
+  mirrors:
+    - localai/localai-backends:master-nvidia-l4t-cuda-13-arm64-avatarforcing-cpp

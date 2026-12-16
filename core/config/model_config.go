@@ -76,6 +76,9 @@ type ModelConfig struct {
 	// batchFromHardware marks a Batch that ApplyHardwareDefaults wrote, so a
 	// later consumer can tell it from a `batch:` the user set.
 	batchFromHardware bool `yaml:"-" json:"-"`
+	// autoMTPOption is the one-based index of the option added from the GGUF
+	// header. Saved options have no runtime provenance and remain explicit.
+	autoMTPOption int `yaml:"-" json:"-"`
 	// threadsDefaulted marks Threads written by SetDefaults from the
 	// application default, not set by a `threads:` of the model.
 	threadsDefaulted bool `yaml:"-" json:"-"`
@@ -121,6 +124,10 @@ type ModelConfig struct {
 	// The model must exist and must not be an alias.
 	VisionAlias string `yaml:"vision_alias,omitempty" json:"vision_alias,omitempty"`
 
+	// chainTargets holds the targets of a failover chain for the capability
+	// methods. The loader sets it on the copies it returns.
+	chainTargets []ModelConfig
+
 	// Failover makes this config a failover chain over other models. Like an
 	// alias it has no backend of its own.
 	Failover *FailoverConfig `yaml:"failover,omitempty" json:"failover,omitempty"`
@@ -163,8 +170,16 @@ type ModelConfig struct {
 	// for this model. A per-request reasoning_effort overrides it. It is forwarded
 	// to the backend as the reasoning_effort chat_template_kwarg (see
 	// gRPCPredictOpts), so jinja-templated models that key on it — e.g. gpt-oss
-	// (Harmony) or LFM2.5 — honor it; "none" also toggles enable_thinking off.
+	// (Harmony) or LFM2.5 — honor it; "none" and "off" also toggle enable_thinking off.
 	ReasoningEffort string `yaml:"reasoning_effort,omitempty" json:"reasoning_effort,omitempty"`
+
+	// ReasoningEffortMap translates the effective reasoning effort into the
+	// vocabulary the model's chat template understands before it is forwarded
+	// to the backend (e.g. {none: off, minimal: low, medium: high} for a template
+	// that only accepts xhigh/high/low/off and raises on anything else). Keys
+	// match case-insensitively; unmapped values pass through unchanged. The
+	// enable_thinking decision is still taken from the requested level.
+	ReasoningEffortMap map[string]string `yaml:"reasoning_effort_map,omitempty" json:"reasoning_effort_map,omitempty"`
 
 	// ChatTemplateKwargs are arbitrary key/values forwarded to the backend's jinja
 	// chat template via chat_template_kwargs (e.g. preserve_thinking: true). The
@@ -1434,7 +1449,7 @@ type PipelineCompaction struct {
 // stores it on the config so gRPCPredictOpts forwards it to the backend as the
 // reasoning_effort chat_template_kwarg, and maps it onto the enable_thinking
 // toggle the backend also reads:
-//   - "none" always disables thinking.
+//   - "none" (and its llama.cpp spelling "off") always disables thinking.
 //   - any explicit level enables it, UNLESS the config already disabled reasoning
 //     (an operator's explicit disable wins over a request asking to think).
 //
@@ -1450,7 +1465,7 @@ func (c *ModelConfig) ApplyReasoningEffort(requestEffort string) {
 	}
 	c.ReasoningEffort = effort
 	switch strings.ToLower(effort) {
-	case "none":
+	case "none", "off":
 		disable := true
 		c.ReasoningConfig.DisableReasoning = &disable
 	case "minimal", "low", "medium", "high", "xhigh", "max":
@@ -1459,6 +1474,33 @@ func (c *ModelConfig) ApplyReasoningEffort(requestEffort string) {
 			c.ReasoningConfig.DisableReasoning = &enable
 		}
 	}
+}
+
+// MapReasoningEffort translates effort through ReasoningEffortMap so the
+// backend receives a level the model's chat template accepts. Templates that
+// raise_exception() on an unknown level would otherwise fail the whole request.
+// Unmapped (or empty) values are returned unchanged.
+func (c *ModelConfig) MapReasoningEffort(effort string) string {
+	if effort == "" || len(c.ReasoningEffortMap) == 0 {
+		return effort
+	}
+	// An exact key wins. Otherwise keys match without regard to case; when
+	// several keys differ only by case, the smallest one wins, so the result
+	// does not depend on map iteration order.
+	if v, ok := c.ReasoningEffortMap[effort]; ok {
+		return v
+	}
+	match := ""
+	found := false
+	for k := range c.ReasoningEffortMap {
+		if strings.EqualFold(k, effort) && (!found || k < match) {
+			match, found = k, true
+		}
+	}
+	if found {
+		return c.ReasoningEffortMap[match]
+	}
+	return effort
 }
 
 // DefaultEffortOverridden reports whether effort is a model default that turns
@@ -1968,6 +2010,12 @@ type TemplateConfig struct {
 }
 
 func (c *ModelConfig) syncKnownUsecasesFromString() {
+	// Only what the file declares: usecases that a chain gets from its targets
+	// must not turn into declared ones.
+	targets := c.chainTargets
+	c.chainTargets = nil
+	defer func() { c.chainTargets = targets }()
+
 	c.KnownUsecases = GetUsecasesFromYAML(c.KnownUsecaseStrings)
 	// Make sure the usecases are valid, we rewrite with what we identified
 	c.KnownUsecaseStrings = []string{}
@@ -2827,6 +2875,9 @@ func GetUsecasesFromYAML(input []string) *ModelConfigUsecase {
 // list is authoritative; declare the generation usecases explicitly
 // alongside score to serve both from one config.
 func (c *ModelConfig) HasUsecases(u ModelConfigUsecase) bool {
+	if c.isResolvedChain() {
+		return c.chainHasUsecases(u)
+	}
 	if c.KnownUsecases != nil {
 		if (u & *c.KnownUsecases) == u {
 			return true
@@ -2857,7 +2908,7 @@ func (c *ModelConfig) GuessUsecases(u ModelConfigUsecase) bool {
 		"whisper", "piper", "kokoro",
 		"diffusers", "stablediffusion", "stablediffusion-ggml",
 		"rerankers", "silero-vad", "rfdetr", "insightface", "speaker-recognition",
-		"transformers-musicgen", "ace-step", "acestep-cpp", "timestral-cpp",
+		"transformers-musicgen", "acestep-cpp", "timestral-cpp",
 	}
 
 	if (u & FLAG_CHAT) == FLAG_CHAT {
@@ -3005,7 +3056,7 @@ func (c *ModelConfig) GuessUsecases(u ModelConfigUsecase) bool {
 	}
 
 	if (u & FLAG_SOUND_GENERATION) == FLAG_SOUND_GENERATION {
-		soundGenBackends := []string{"transformers-musicgen", "ace-step", "acestep-cpp", "mock-backend"}
+		soundGenBackends := []string{"transformers-musicgen", "acestep-cpp", "mock-backend"}
 		if !slices.Contains(soundGenBackends, c.Backend) {
 			return false
 		}

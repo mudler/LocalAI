@@ -1,4 +1,16 @@
 {
+  "lan": {
+    "found": "Instância {{name}} do {{appName}} encontrada. Parear?",
+    "local": "Esta instância se chama {{name}}",
+    "prompts": "Mostrar pedidos de pareamento neste navegador",
+    "compare": "Compare as quatro palavras nas duas telas. Aprove em ambas somente se forem iguais e estiverem na mesma ordem.",
+    "reject": "Rejeitar",
+    "approve": "Palavras iguais, parear",
+    "wait": "Aguardando a outra instância",
+    "review": "Verificar",
+    "ended": "A sessão terminou. Veja as instâncias pareadas em Dispositivos.",
+    "failed": "Não foi possível atualizar o pareamento na LAN. Tente novamente."
+  },
   "title": "Configurações de P2P",
   "lede": {
     "off": "O P2P está desligado. Escolha um modo para usar outras instâncias ou para compartilhar esta.",

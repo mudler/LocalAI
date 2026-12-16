@@ -154,7 +154,7 @@ func NewToolExecutor(ctx context.Context, agentControl AgentControl, modelName s
 	if agentControl != nil {
 		return NewDistributedToolExecutor(ctx, agentControl, modelName, remote, stdio)
 	}
-	sessions, err := NamedSessionsFromMCPConfig(modelName, remote, stdio, enabledServers)
+	sessions, err := namedSessions(ctx, modelName, remote, stdio, enabledServers)
 	if err != nil || len(sessions) == 0 {
 		if err != nil {
 			xlog.Error("Failed to create MCP sessions", "error", err)

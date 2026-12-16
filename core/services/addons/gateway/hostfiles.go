@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 
 	"github.com/mudler/LocalAI/core/services/addons"
@@ -193,6 +194,17 @@ func (o *HostGrantsOwner) fileError(err error) error {
 	}
 	if fe, ok := addons.IsFileRefusal(err); ok {
 		return hgErr(400, fe.Code, fe.Msg)
+	}
+	// A package for a newer host or another SDK range gets the typed answer
+	// of its install, so the dialog says why instead of reporting an owner
+	// outage, and a forwarding frontend decodes the same answer.
+	var level *contract.FeatureLevelRefusal
+	if errors.As(err, &level) {
+		return fmt.Errorf("%w: %w", addons.ErrOperationFailed, &addons.FailureCause{Code: addons.CauseNeedsNewerHost})
+	}
+	var sdk *contract.SDKRefusal
+	if errors.As(err, &sdk) {
+		return SDKRefusalError(sdk)
 	}
 	switch {
 	case errors.Is(err, uploads.ErrNotFound):

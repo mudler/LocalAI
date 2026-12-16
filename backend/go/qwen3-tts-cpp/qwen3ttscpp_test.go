@@ -113,15 +113,15 @@ var _ = Describe("TTS request sampling", func() {
 	It("forwards a request generation bound to the native synthesizer", func() {
 		original := CppTTS
 		DeferCleanup(func() { CppTTS = original })
-		var received int
-		CppTTS = func(_, _, _, _ string, _ unsafe.Pointer, _ int, _ string, _ int64, _ float32, _ int, _, _ float32, maxNew int, _ unsafe.Pointer) uintptr {
+		var received int64
+		CppTTS = func(_, _, _, _ string, _ unsafe.Pointer, _ int, _ string, _ int64, _ float32, _ int64, _, _ float32, maxNew int64, _ unsafe.Pointer) uintptr {
 			received = maxNew
 			return 0
 		}
 		b := &Qwen3TtsCpp{}
 		err := b.TTS(&pb.TTSRequest{Text: "Bounded synthesis", Dst: "unused.wav", Params: map[string]string{"max_new_tokens": "128"}})
 		Expect(err).To(MatchError("qwen3-tts: synthesis failed"))
-		Expect(received).To(Equal(128))
+		Expect(received).To(Equal(int64(128)))
 	})
 })
 
@@ -192,7 +192,7 @@ var _ = Describe("TTSStream routing", func() {
 		// fails (deadlocks into the timeout) if requests were serialized.
 		var started sync.WaitGroup
 		started.Add(2)
-		CppTTSStream = func(text, _, _, _ string, _ unsafe.Pointer, _ int, _ string, _ int64, _ float32, _ int, _, _ float32, _ int, _ uintptr, user uintptr) int {
+		CppTTSStream = func(text, _, _, _ string, _ unsafe.Pointer, _ int, _ string, _ int64, _ float32, _ int64, _, _ float32, _ int64, _ uintptr, user uintptr) int {
 			started.Done()
 			started.Wait()
 			v := float32(0.25)
@@ -246,7 +246,7 @@ var _ = Describe("TTSLive with max_batch", func() {
 	It("rejects incremental synthesis on a batched context", func() {
 		original := CppTTSLive
 		DeferCleanup(func() { CppTTSLive = original })
-		CppTTSLive = func(_, _, _ string, _ unsafe.Pointer, _ int, _ string, _ int64, _ float32, _ int, _, _ float32, _ int, _, _, _ uintptr) int {
+		CppTTSLive = func(_, _, _ string, _ unsafe.Pointer, _ int, _ string, _ int64, _ float32, _ int64, _, _ float32, _ int64, _, _, _ uintptr) int {
 			Fail("native incremental synthesis must not be reached")
 			return 1
 		}
@@ -263,7 +263,7 @@ var _ = Describe("batch warmup", func() {
 	It("reports failed syntheses instead of claiming warmup succeeded", func() {
 		original := CppTTSStream
 		DeferCleanup(func() { CppTTSStream = original })
-		CppTTSStream = func(_, _, _, _ string, _ unsafe.Pointer, _ int, _ string, _ int64, _ float32, _ int, _, _ float32, _ int, _, _ uintptr) int {
+		CppTTSStream = func(_, _, _, _ string, _ unsafe.Pointer, _ int, _ string, _ int64, _ float32, _ int64, _, _ float32, _ int64, _, _ uintptr) int {
 			return 3
 		}
 		Expect(warmupBatch(3)).To(MatchError("3 of 3 synthesis requests failed"))
@@ -279,7 +279,7 @@ var _ = Describe("batch warmup", func() {
 		var texts []string
 		var inside sync.WaitGroup
 		inside.Add(3)
-		CppTTSStream = func(text, _, _, _ string, _ unsafe.Pointer, _ int, _ string, _ int64, _ float32, _ int, _, _ float32, _ int, _ uintptr, user uintptr) int {
+		CppTTSStream = func(text, _, _, _ string, _ unsafe.Pointer, _ int, _ string, _ int64, _ float32, _ int64, _, _ float32, _ int64, _ uintptr, user uintptr) int {
 			Expect(user).To(Equal(uintptr(0)))
 			mu.Lock()
 			texts = append(texts, text)

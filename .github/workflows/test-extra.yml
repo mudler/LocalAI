@@ -43,7 +43,6 @@ jobs:
       coqui: ${{ steps.detect.outputs.coqui }}
       moonshine: ${{ steps.detect.outputs.moonshine }}
       pocket-tts: ${{ steps.detect.outputs.pocket-tts }}
-      qwen-tts: ${{ steps.detect.outputs.qwen-tts }}
       qwen-asr: ${{ steps.detect.outputs.qwen-asr }}
       nemo: ${{ steps.detect.outputs.nemo }}
       voxcpm: ${{ steps.detect.outputs.voxcpm }}
@@ -51,7 +50,6 @@ jobs:
       llama-cpp: ${{ steps.detect.outputs.llama-cpp }}
       test-llama-cpp-grpc: ${{ steps.detect.outputs.test-llama-cpp-grpc }}
       ik-llama-cpp: ${{ steps.detect.outputs.ik-llama-cpp }}
-      turboquant: ${{ steps.detect.outputs.turboquant }}
       vllm: ${{ steps.detect.outputs.vllm }}
       sglang: ${{ steps.detect.outputs.sglang }}
       acestep-cpp: ${{ steps.detect.outputs.acestep-cpp }}
@@ -370,27 +368,6 @@ jobs:
         run: |
           make --jobs=5 --output-sync=target -C backend/python/pocket-tts
           make --jobs=5 --output-sync=target -C backend/python/pocket-tts test
-  tests-qwen-tts:
-    needs: detect-changes
-    if: needs.detect-changes.outputs.qwen-tts == 'true' || needs.detect-changes.outputs.run-all == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Clone
-        uses: actions/checkout@v7
-        with:
-          submodules: true
-      - name: Dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential ffmpeg
-          sudo apt-get install -y ca-certificates cmake curl patch python3-pip
-          # Install UV
-          curl -LsSf https://astral.sh/uv/install.sh | sh
-          pip install --user --no-cache-dir --only-binary=:all: grpcio-tools
-      - name: Test qwen-tts
-        run: |
-          make --jobs=5 --output-sync=target -C backend/python/qwen-tts
-          make --jobs=5 --output-sync=target -C backend/python/qwen-tts test
   # TODO: s2-pro model is too large to load on CPU-only CI runners — re-enable
   # when we have GPU runners or a smaller test model.
   # tests-fish-speech:
@@ -715,29 +692,6 @@ jobs:
       - name: Build ik-llama-cpp backend image and run gRPC e2e tests
         run: |
           make test-extra-backend-ik-llama-cpp
-  tests-turboquant-grpc:
-    needs: detect-changes
-    if: needs.detect-changes.outputs.turboquant == 'true' || needs.detect-changes.outputs.run-all == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    steps:
-      - name: Clone
-        uses: actions/checkout@v7
-        with:
-          submodules: true
-      - name: Setup Go
-        uses: actions/setup-go@v5
-        with:
-          go-version: '1.25.4'
-      # Exercises the turboquant (llama.cpp fork) backend with KV-cache
-      # quantization enabled. The convenience target sets
-      # BACKEND_TEST_CACHE_TYPE_K / _V=q8_0, which are plumbed into the
-      # ModelOptions.CacheTypeKey/Value gRPC fields. LoadModel-success +
-      # backend stdout/stderr (captured by the Ginkgo suite) prove the
-      # cache-type config path reaches the fork's KV-cache init.
-      - name: Build turboquant backend image and run gRPC e2e tests
-        run: |
-          make test-extra-backend-turboquant
   # tests-vllm-grpc is currently disabled in CI.
   #
   # The prebuilt vllm CPU wheel is compiled with AVX-512 VNNI/BF16

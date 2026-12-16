@@ -1125,7 +1125,8 @@
           "is level 32, and the host has it",
           "are level 34 and the host has it",
           "let credential hosts stand on the relay credential operation alone",
-          "bind the relay list to the credential hosts too"
+          "bind the relay list to the credential hosts too",
+          "gates new declarations and rejects unknown requirements or unsafe selectors"
         ]
       },
       {
@@ -1141,6 +1142,7 @@
           "audits actual host calls and strict package contract for studio",
           "audits actual host calls and strict package contract for tables",
           "audits actual host calls and strict package contract for talk",
+          "audits actual host calls and strict package contract for talking-head",
           "audits actual host calls and strict package contract for telegram",
           "audits actual host calls and strict package contract for voice",
           "audits actual host calls and strict package contract for web",
@@ -1209,6 +1211,7 @@
           "has consistent package files for studio",
           "has consistent package files for tables",
           "has consistent package files for talk",
+          "has consistent package files for talking-head",
           "has consistent package files for telegram",
           "has consistent package files for voice",
           "has consistent package files for web",
@@ -1316,6 +1319,7 @@
           "has consistent package files for mail",
           "has consistent package files for pikvm",
           "has consistent package files for pirateface-search",
+          "has consistent package files for nostrface-search",
           "has consistent package files for ollama-search",
           "has consistent package files for ssh",
           "writes the zip of a verified layout with a digest manifest and a sha256 file",
@@ -1327,6 +1331,7 @@
           "audits actual host calls and strict package contract for mail",
           "audits actual host calls and strict package contract for pikvm",
           "audits actual host calls and strict package contract for pirateface-search",
+          "audits actual host calls and strict package contract for nostrface-search",
           "audits actual host calls and strict package contract for ollama-search",
           "audits actual host calls and strict package contract for ssh",
           "lists every release platform with its runner",
@@ -1447,7 +1452,12 @@
           "gives every translated connector kind of kubernetes the fields of its English kind, and no others",
           "has consistent package files for kubernetes",
           "rejects a glyph that is not an image of its type",
-          "installs git in the requirements stage that every runtime image inherits, for git plugin sources"
+          "installs git in the requirements stage that every runtime image inherits, for git plugin sources",
+          "lists every release platform with its runner",
+          "enables a platform exactly when its native check is recorded",
+          "has a catalog template",
+          "translates the title and the description of talking-head in every main language",
+          "gives every translated connector kind of talking-head the fields of its English kind, and no others"
         ]
       },
       {
@@ -2166,6 +2176,7 @@
       "names every enabled add-on for the host, whoever may use it, and no disabled one",
       "names no add-on ID or event type in core/ or the React UI beyond the shrinking allowlist",
       "catches an ID, a declared event type and the shape of a new event type, and nothing else",
+      "fails on an add-on ID that no allowed or known debt entry excuses",
       "treats tests and fixtures as out of scope",
       "reads the access of the reader once for the whole list, and again on the next call",
       "fails the whole list when the access of the reader cannot be read, and hides all when it is refused",
@@ -2913,7 +2924,10 @@
           "is refused when it is not valid, even if it is signed",
           "keeps a limit to nothing as a limit when it goes through the wire",
           "does not forward a limit that is not valid, and does not forward the call without one",
-          "is refused with 101 entries, even if it is signed"
+          "is refused with 101 entries, even if it is signed",
+          "types a file for an older host or another SDK range like the install refusal",
+          "types a file for an older host or another SDK range like the install refusal",
+          "gives a frontend the typed refusal of a preview for an older host or another SDK range"
         ]
       },
       {
@@ -2954,7 +2968,6 @@
           "keeps authentication, the feature gate and administration when accounts exist",
           "reports an unknown mutation outcome from a forwarding frontend with the original operation",
           "documents every field the error responses emit in the Swagger schema",
-          "reports an unavailable read as plain unavailability",
           "reports a denial as forbidden",
           "reports an unclassified account check error as unavailable and a definite denial as forbidden",
           "reports an unknown mutation outcome from the owner's own frontend with the original operation",
@@ -3253,7 +3266,14 @@
           "a real connection stays one when inbox posts are added",
           "takes a move only from the person's tab, confirmed for both packages",
           "does not keep a grant the left-waiting agent lost, so it does not return held",
-          "ignores keepChanged for an agent that was not delegated, and checks the hashes of the rest"
+          "ignores keepChanged for an agent that was not delegated, and checks the hashes of the rest",
+          "reads the state of a delegation from the read that may be kept, and checks a choice against a fresh one",
+          "stores them after the agents that hold a role, with their own tools, and gives them none",
+          "keeps them without a role when a save leaves the roles out",
+          "keeps an agent whose every role is taken away",
+          "types a preview refused for an older host or another SDK range as the install refusal, not as an outage",
+          "reports an unavailable read as plain unavailability, without a log line",
+          "logs the cause of a preview it answers as an unavailable owner"
         ]
       },
       {
@@ -3816,7 +3836,8 @@
       "the note fails and the write stays made",
       "does not note a held plain write in a chat when a chat turn confirms it",
       "is listed for its owner, repeats as one record, and is gone after a release and can be registered again",
-      "is refused with a quota error when the person has the most records"
+      "is refused with a quota error when the person has the most records",
+      "holds a portable export without cancelling a pending proposal"
     ],
     "report": ".cache/addons/logs/policy.json"
   },
@@ -4192,7 +4213,8 @@
           "noted",
           "the note fails and the write stays made",
           "is listed for its owner, repeats as one record, and is gone after a release and can be registered again",
-          "is refused with a quota error when the person has the most records"
+          "is refused with a quota error when the person has the most records",
+          "holds a portable export without cancelling a pending proposal"
         ]
       },
       {
@@ -4233,7 +4255,6 @@
           "keeps authentication, the feature gate and administration when accounts exist",
           "reports an unknown mutation outcome from a forwarding frontend with the original operation",
           "documents every field the error responses emit in the Swagger schema",
-          "reports an unavailable read as plain unavailability",
           "reports a denial as forbidden",
           "reports an unclassified account check error as unavailable and a definite denial as forbidden",
           "reports an unknown mutation outcome from the owner's own frontend with the original operation",
@@ -4532,7 +4553,14 @@
           "a real connection stays one when inbox posts are added",
           "takes a move only from the person's tab, confirmed for both packages",
           "does not keep a grant the left-waiting agent lost, so it does not return held",
-          "ignores keepChanged for an agent that was not delegated, and checks the hashes of the rest"
+          "ignores keepChanged for an agent that was not delegated, and checks the hashes of the rest",
+          "reads the state of a delegation from the read that may be kept, and checks a choice against a fresh one",
+          "stores them after the agents that hold a role, with their own tools, and gives them none",
+          "keeps them without a role when a save leaves the roles out",
+          "keeps an agent whose every role is taken away",
+          "types a preview refused for an older host or another SDK range as the install refusal, not as an outage",
+          "reports an unavailable read as plain unavailability, without a log line",
+          "logs the cause of a preview it answers as an unavailable owner"
         ]
       },
       {
@@ -5011,7 +5039,10 @@
           "is refused when it is not valid, even if it is signed",
           "keeps a limit to nothing as a limit when it goes through the wire",
           "is refused with 101 entries, even if it is signed",
-          "does not forward a limit that is not valid, and does not forward the call without one"
+          "does not forward a limit that is not valid, and does not forward the call without one",
+          "types a file for an older host or another SDK range like the install refusal",
+          "types a file for an older host or another SDK range like the install refusal",
+          "gives a frontend the typed refusal of a preview for an older host or another SDK range"
         ]
       },
       {
@@ -5052,7 +5083,6 @@
           "keeps authentication, the feature gate and administration when accounts exist",
           "reports an unknown mutation outcome from a forwarding frontend with the original operation",
           "documents every field the error responses emit in the Swagger schema",
-          "reports an unavailable read as plain unavailability",
           "reports a denial as forbidden",
           "reports an unclassified account check error as unavailable and a definite denial as forbidden",
           "reports an unknown mutation outcome from the owner's own frontend with the original operation",
@@ -5351,7 +5381,14 @@
           "a real connection stays one when inbox posts are added",
           "takes a move only from the person's tab, confirmed for both packages",
           "does not keep a grant the left-waiting agent lost, so it does not return held",
-          "ignores keepChanged for an agent that was not delegated, and checks the hashes of the rest"
+          "ignores keepChanged for an agent that was not delegated, and checks the hashes of the rest",
+          "reads the state of a delegation from the read that may be kept, and checks a choice against a fresh one",
+          "stores them after the agents that hold a role, with their own tools, and gives them none",
+          "keeps them without a role when a save leaves the roles out",
+          "keeps an agent whose every role is taken away",
+          "types a preview refused for an older host or another SDK range as the install refusal, not as an outage",
+          "reports an unavailable read as plain unavailability, without a log line",
+          "logs the cause of a preview it answers as an unavailable owner"
         ]
       }
     ]
@@ -5698,6 +5735,7 @@
           "names every enabled add-on for the host, whoever may use it, and no disabled one",
           "names no add-on ID or event type in core/ or the React UI beyond the shrinking allowlist",
           "catches an ID, a declared event type and the shape of a new event type, and nothing else",
+          "fails on an add-on ID that no allowed or known debt entry excuses",
           "treats tests and fixtures as out of scope",
           "reads the access of the reader once for the whole list, and again on the next call",
           "fails the whole list when the access of the reader cannot be read, and hides all when it is refused",
@@ -5978,7 +6016,6 @@
           "documents the proposal routes and the proposal schema in the Swagger spec",
           "reports an unknown mutation outcome from a forwarding frontend with the original operation",
           "documents every field the error responses emit in the Swagger schema",
-          "reports an unavailable read as plain unavailability",
           "reports a denial as forbidden",
           "reports an unclassified account check error as unavailable and a definite denial as forbidden",
           "reports an unknown mutation outcome from the owner's own frontend with the original operation",
@@ -6280,7 +6317,14 @@
           "a real connection stays one when inbox posts are added",
           "takes a move only from the person's tab, confirmed for both packages",
           "does not keep a grant the left-waiting agent lost, so it does not return held",
-          "ignores keepChanged for an agent that was not delegated, and checks the hashes of the rest"
+          "ignores keepChanged for an agent that was not delegated, and checks the hashes of the rest",
+          "reads the state of a delegation from the read that may be kept, and checks a choice against a fresh one",
+          "stores them after the agents that hold a role, with their own tools, and gives them none",
+          "keeps them without a role when a save leaves the roles out",
+          "keeps an agent whose every role is taken away",
+          "types a preview refused for an older host or another SDK range as the install refusal, not as an outage",
+          "logs the cause of a preview it answers as an unavailable owner",
+          "reports an unavailable read as plain unavailability, without a log line"
         ]
       }
     ]
@@ -7251,7 +7295,12 @@
       "go: reaches a read tool",
       "go: reaches an action tool although its resource is the chat",
       "go: refuses the call, and does not reach the add-on, when the limit has too many entries",
-      "go: sets nothing for an add-on that did not opt in"
+      "go: sets nothing for an add-on that did not opt in",
+      "go: is asked once, and again by the next build",
+      "go: asks an owner that cannot answer once for the whole build",
+      "go: is asked once by readers that ask together, and timed",
+      "go: is never what a tool call is checked against",
+      "go: is not read after the build ended"
     ]
   },
   "tables-admin": {
@@ -7497,6 +7546,10 @@
       "unit: recovery: upgrade progress follows the journaled phases",
       "unit: recovery: the verification state is a word before it is a colour",
       "unit: recovery: every refusal has words, and an unknown outcome keeps its own",
+      "unit: portable: the page of one add-on accepts an archive of that add-on and no other",
+      "unit: portable: a restore waits for the owner's decision, the conflicts consent and a supported archive",
+      "unit: portable: the passphrase hint reads the length and the list stops at the limit",
+      "unit: portable: every locale carries the same portable keys as English",
       "unit: recovery: every locale carries the same recovery keys as English",
       "unit: recovery: a restore needs a stopped add-on, the typed ID and, from another mode, an account",
       "unit: recovery: a purge needs a scope and an add-on that is not running",
@@ -7610,7 +7663,30 @@
       "recovery: the restore dialog warns, asks for the typed ID and a restore does not give back a revoked share",
       "recovery: a second backup, the sole recovery copy is kept and the keyboard reaches every action",
       "recovery: the page shows a needs-recovery banner with restore and purge as the actions (status mocked)",
-      "recovery: a purge needs a scope, the typed ID and a stopped add-on, and removes the data and its shares"
+      "recovery: a purge needs a scope, the typed ID and a stopped add-on, and removes the data and its shares",
+      "go: moves all supported data directories together, remaps their SQLite owners and excludes declared work directories",
+      "go: updates a frozen row and its nested undo record only on the staged copy and preserves its trigger",
+      "go: transfers WAL rows, files and ownership to a fresh owner exactly once",
+      "go: rejects bad archives, revoked mappings and incompatible packages before writes and rolls back an interrupted swap",
+      "go: fences an interrupted rollback and recovers the exact owner after restart during an account outage",
+      "go: never stages plaintext provider settings on export or preview",
+      "go: blocks connector packages on split deployments before quiescing",
+      "go: resumes the source even when capture fails",
+      "go: holds a portable export without cancelling a pending proposal",
+      "go: rechecks the destination owner's permissions and agent before handoff",
+      "go: lists renewed logins without copying OAuth state or another add-on's bindings",
+      "go: pull",
+      "go: socket",
+      "go: JSON",
+      "go: SQLite",
+      "go: moves a database between owners through a forwarding frontend and preserves a later edit on retry",
+      "one add-on: export only that add-on, with no list of the others",
+      "many add-ons: select all, per add-on choice and a missing dependency",
+      "one add-on: refuse an archive that holds other add-ons, accept one that holds only this one",
+      "one add-on: restore an archive that holds only this add-on",
+      "require reviewed mappings, replacement consent and a separate handoff",
+      "discard consent when the passphrase changes and hide server error details",
+      "go: lists installed packages through the application OAuth purge wrapper"
     ]
   },
   "packaging": {
@@ -7793,6 +7869,7 @@
       "go: has consistent package files for studio",
       "go: has consistent package files for tables",
       "go: has consistent package files for talk",
+      "go: has consistent package files for talking-head",
       "go: has consistent package files for telegram",
       "go: has consistent package files for voice",
       "go: has consistent package files for web",
@@ -7863,6 +7940,7 @@
       "go: audits actual host calls and strict package contract for office",
       "go: audits actual host calls and strict package contract for pikvm",
       "go: audits actual host calls and strict package contract for pirateface-search",
+      "go: audits actual host calls and strict package contract for nostrface-search",
       "go: audits actual host calls and strict package contract for ollama-search",
       "go: audits actual host calls and strict package contract for ssh",
       "go: audits actual host calls and strict package contract for quantization",
@@ -7872,6 +7950,7 @@
       "go: audits actual host calls and strict package contract for studio",
       "go: audits actual host calls and strict package contract for tables",
       "go: audits actual host calls and strict package contract for talk",
+      "go: audits actual host calls and strict package contract for talking-head",
       "go: audits actual host calls and strict package contract for telegram",
       "go: audits actual host calls and strict package contract for voice",
       "go: audits actual host calls and strict package contract for web",
@@ -7888,6 +7967,7 @@
       "go: has consistent package files for mail",
       "go: has consistent package files for pikvm",
       "go: has consistent package files for pirateface-search",
+      "go: has consistent package files for nostrface-search",
       "go: has consistent package files for ollama-search",
       "go: has consistent package files for ssh",
       "go: changes the package digest when a translation changes, and the package still verifies",
@@ -8944,7 +9024,9 @@
       "refuses a deleted agent instead of treating it as unrestricted",
       "rejects a selector from a revoked delegation even when the person chooses the same binding",
       "never redirects a missing, invalid, stale or unauthorized target to another connection or the inbox",
-      "checks the selected agent's resource limit and refuses a failed lookup"
+      "checks the selected agent's resource limit and refuses a failed lookup",
+      "lists an agent that holds a role before one that holds none, and names it first",
+      "runs an agent without a role only when the add-on names it"
     ],
     "report": ".cache/addons/logs/host-admission.json"
   },

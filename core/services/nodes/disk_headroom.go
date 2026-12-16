@@ -82,6 +82,41 @@ func nodesWithDiskHeadroom(candidates []BackendNode, required uint64) []BackendN
 	return fit
 }
 
+// diskRequirementForMissing returns the free bytes a node must have when
+// staging still has to write missingBytes there (the rest of the payload is
+// already on the node). A node that holds every file keeps only the minimum
+// margin: staging writes nothing, but a wedged filesystem still fails the
+// load. DiskRequirementFor(0) means "size unknown", so it does not serve here.
+func diskRequirementForMissing(missingBytes int64) uint64 {
+	if missingBytes <= 0 {
+		return diskHeadroomMinMarginBytes
+	}
+	return DiskRequirementFor(missingBytes)
+}
+
+// nodesWithDiskHeadroomFor filters candidates with a requirement for each
+// node, for a model whose files a node may already hold. It compares with the
+// free space alone: the reclaimable space a worker reports can include the
+// files of this very model, which then count as held already. It also
+// describes every node it drops, with what that node needs.
+func nodesWithDiskHeadroomFor(candidates []BackendNode, required func(BackendNode) uint64) (fit []BackendNode, short []string) {
+	fit = make([]BackendNode, 0, len(candidates))
+	for _, n := range candidates {
+		if !n.reportsDisk() {
+			fit = append(fit, n)
+			continue
+		}
+		need := required(n)
+		if n.AvailableDisk >= need {
+			fit = append(fit, n)
+			continue
+		}
+		short = append(short, fmt.Sprintf("%s needs %s and has %s free of %s",
+			n.Name, humanFileSize(int64(need)), humanFileSize(int64(n.AvailableDisk)), humanFileSize(int64(n.TotalDisk))))
+	}
+	return fit, short
+}
+
 // describeDiskShortfall renders the per-node free-space readings that produced
 // a rejection, so the operator sees the numbers behind the decision instead of
 // a bare "no nodes available".
@@ -122,6 +157,25 @@ func (r *NodeRegistry) NarrowByDiskHeadroom(ctx context.Context, candidateNodeID
 	if len(fit) == 0 {
 		return nil, fmt.Errorf("%w: need %s free on the models filesystem, but %s",
 			ErrInsufficientDisk, humanFileSize(int64(required)), describeDiskShortfall(candidates))
+	}
+	return extractNodeIDs(fit), nil
+}
+
+// NarrowByDiskHeadroomFor is NarrowByDiskHeadroom with a requirement for each
+// node, for a model whose files a node may already hold in part or in full.
+// required is called only for nodes that report disk.
+func (r *NodeRegistry) NarrowByDiskHeadroomFor(ctx context.Context, candidateNodeIDs []string, required func(BackendNode) uint64) ([]string, error) {
+	candidates, err := r.healthyBackendNodes(ctx, candidateNodeIDs)
+	if err != nil {
+		return candidateNodeIDs, err
+	}
+	if len(candidates) == 0 {
+		return candidateNodeIDs, nil
+	}
+
+	fit, short := nodesWithDiskHeadroomFor(candidates, required)
+	if len(fit) == 0 {
+		return nil, fmt.Errorf("%w: %s on the models filesystem", ErrInsufficientDisk, strings.Join(short, ", "))
 	}
 	return extractNodeIDs(fit), nil
 }

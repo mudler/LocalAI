@@ -210,3 +210,62 @@ test.describe('After an install', () => {
     expect(state.writes).toEqual([])
   })
 })
+
+test.describe('Agents without a role', () => {
+  const roles = [{ id: 'worker', title: 'Looks after the beds', required: true }]
+  const three = [...AGENTS, { id: 'ag3', name: 'Planner two' }]
+  const held = { agent: 'ag1', agentTools: ['web_search'], roles: ['worker'] }
+  const setup = (page, stored) => open(page, '/app/addons/planner?tab=setup', { agents: three, stored: { ...SAVED, roles, ...stored } })
+  const others = (page) => page.getByTestId('delegation-others')
+  const card = (page, agent) => others(page).locator(`[data-testid="delegation-agent-block"][data-agent="${agent}"]`)
+  const sent = async (page, state) => {
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect.poll(() => state.writes.length).toBe(1)
+    return state.writes[0].body.delegatedAgents
+  }
+
+  test('can be added beside the roles, with their own tools, and take no role', async ({ page }) => {
+    const state = await setup(page, { delegatedAgents: [held] })
+    await expect(others(page)).toContainText('Other agents the add-on can use')
+    await page.getByTestId('delegation-add-other').click()
+    await others(page).getByTestId('delegation-agent').selectOption('ag2')
+    await expect(card(page, 'ag2')).toContainText('No role')
+    await expect(card(page, 'ag2').getByTestId('delegation-tools')).toBeEnabled()
+    await expect(page.getByTestId('delegation-roles').getByTestId('delegation-agent-block')).toHaveCount(1)
+    const agents = await sent(page, state)
+    expect(agents.map(a => [a.agent, a.roles])).toEqual([['ag1', ['worker']], ['ag2', []]])
+  })
+
+  test('are removed like any other agent', async ({ page }) => {
+    const state = await setup(page, { delegatedAgents: [held, { agent: 'ag2', agentTools: [], roles: [] }] })
+    await card(page, 'ag2').getByRole('button', { name: /Reporter/ }).last().click()
+    await page.getByTestId('delegation-remove-agent').click()
+    await expect(card(page, 'ag2')).toHaveCount(0)
+    const agents = await sent(page, state)
+    expect(agents.map(a => a.agent)).toEqual(['ag1'])
+  })
+
+  test('stay after a role given to them is taken away, and an agent added for a role goes', async ({ page }) => {
+    await setup(page, { delegatedAgents: [{ agent: 'ag2', agentTools: [], roles: [] }] })
+    const menu = (agent) => page.locator(`[data-testid="delegation-agent-block"][data-agent="${agent}"]`).getByRole('button', { name: /Reporter|Gardener/ }).last()
+    await menu('ag2').click()
+    await page.getByTestId('delegation-give-role-worker').click()
+    await expect(page.getByTestId('delegation-roles').locator('[data-agent="ag2"]')).toBeVisible()
+    await menu('ag2').click()
+    await page.getByTestId('delegation-take-role-worker').click()
+    await expect(card(page, 'ag2')).toBeVisible()
+    await expect(page.getByTestId('delegation-empty-role')).toBeVisible()
+
+    await page.getByTestId('delegation-empty-role').getByRole('button').click()
+    await page.getByTestId('delegation-role-agent').selectOption('ag1')
+    await menu('ag1').click()
+    await page.getByTestId('delegation-take-role-worker').click()
+    await expect(page.locator('[data-testid="delegation-agent-block"][data-agent="ag1"]')).toHaveCount(0)
+  })
+
+  test('are not offered to an add-on that may use one agent', async ({ page }) => {
+    await setup(page, { delegatedAgents: [held], severalAgents: false })
+    await expect(page.getByTestId('delegation-roles')).toBeVisible()
+    await expect(others(page)).toHaveCount(0)
+  })
+})

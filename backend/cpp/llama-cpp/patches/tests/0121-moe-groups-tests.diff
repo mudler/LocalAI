@@ -1,0 +1,153 @@
+diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
+index 021e012..13a0900 100644
+--- a/tests/CMakeLists.txt
++++ b/tests/CMakeLists.txt
+@@ -1,3 +1,6 @@
++add_executable(test-moe-groups EXCLUDE_FROM_ALL test-moe-groups.cpp)
++target_link_libraries(test-moe-groups PRIVATE ggml)
++
+ find_package(Threads REQUIRED)
+ 
+ llama_add_compile_flags()
+diff --git a/tests/test-moe-groups.cpp b/tests/test-moe-groups.cpp
+new file mode 100644
+index 0000000..cbe51e8
+--- /dev/null
++++ b/tests/test-moe-groups.cpp
+@@ -0,0 +1,136 @@
++// LocalAI: hash the raw CUDA outputs of routed matmuls (MUL_MAT_ID) at 8 to 128 tokens, to compare kernel choices bit for bit across processes.
++#include "ggml-alloc.h"
++#include "ggml-backend.h"
++
++#include <algorithm>
++#include <cmath>
++#include <cstdint>
++#include <cstdio>
++#include <cstring>
++#include <map>
++#include <tuple>
++#include <random>
++#include <vector>
++
++static uint64_t fnv(const void * p, size_t n) {
++    uint64_t h = 1469598103934665603ull;
++    for (size_t i = 0; i < n; ++i) {
++        h = (h ^ ((const uint8_t *) p)[i]) * 1099511628211ull;
++    }
++    return h;
++}
++
++static void run_case(ggml_backend_t backend, ggml_type type, int n, int k, int m, bool bcast, double skew, uint32_t seed, bool perf) {
++    constexpr int experts = 256, used = 8;
++    ggml_context * ctx = ggml_init({ 4*1024*1024, nullptr, true });
++    GGML_ASSERT(ctx);
++    auto w   = ggml_new_tensor_3d(ctx, type, k, m, experts);
++    auto x   = ggml_new_tensor_3d(ctx, GGML_TYPE_F32, k, bcast ? 1 : used, n);
++    auto ids = ggml_new_tensor_2d(ctx, GGML_TYPE_I32, used, n);
++    const int reps = perf ? 10 : 1;
++    // NVFP4 weights need a per-expert scale
++    ggml_tensor * sc = type == GGML_TYPE_NVFP4 ? ggml_new_tensor_1d(ctx, GGML_TYPE_F32, experts) : nullptr;
++    auto mm = [&]() { return sc ? ggml_mul_mat_id_ext(ctx, w, x, ids, sc, nullptr) : ggml_mul_mat_id(ctx, w, x, ids); };
++    auto y   = mm();
++    auto gf  = ggml_new_graph(ctx);
++    ggml_build_forward_expand(gf, y);
++    for (int r = 1; r < reps; ++r) {
++        ggml_build_forward_expand(gf, mm());
++    }
++    auto buffer = ggml_backend_alloc_ctx_tensors(ctx, backend);
++    GGML_ASSERT(buffer);
++
++    std::mt19937 rng(seed);
++    // 16 distinct quantised experts (real quantisation of random floats), repeated; built once per type and shape
++    static std::map<std::tuple<int, int, int>, std::vector<uint8_t>> cache;
++    auto & wq = cache[std::make_tuple((int) type, k, m)];
++    if (wq.empty()) {
++        wq.resize(ggml_nbytes(w));
++        const size_t per_expert = wq.size() / experts;
++        std::mt19937 wrng(77 + k);
++        std::vector<float> wf(size_t(k)*m);
++        for (int e = 0; e < 16; ++e) {
++            for (auto & v : wf) {
++                v = (int(wrng() % 2048) - 1024) / 1024.0f;
++            }
++            ggml_quantize_chunk(type, wf.data(), wq.data() + e*per_expert, 0, m, k, nullptr);
++        }
++        for (int e = 16; e < experts; ++e) {
++            memcpy(wq.data() + e*per_expert, wq.data() + (e % 16)*per_expert, per_expert);
++        }
++    }
++    ggml_backend_tensor_set(w, wq.data(), 0, wq.size());
++    if (sc) {
++        std::vector<float> ones(experts);
++        for (int e = 0; e < experts; ++e) { ones[e] = 1.0f + 0.01f*(e % 16); }
++        ggml_backend_tensor_set(sc, ones.data(), 0, ones.size()*sizeof(float));
++    }
++    std::vector<float> input(ggml_nelements(x));
++    for (auto & v : input) {
++        v = (int(rng() % 1024) - 512) / 512.0f;
++    }
++    ggml_backend_tensor_set(x, input.data(), 0, ggml_nbytes(x));
++    std::vector<int32_t> routes(ggml_nelements(ids));
++    std::uniform_real_distribution<double> uni(1e-12, 1.0);
++    for (int i = 0; i < n; ++i) {
++        std::vector<std::pair<double, int>> keys(experts);
++        for (int e = 0; e < experts; ++e) {
++            keys[e] = { std::log(uni(rng)) / std::pow(double(e + 1), -skew), e };
++        }
++        std::sort(keys.begin(), keys.end(), [](auto & a, auto & b) { return a.first > b.first; });
++        for (int j = 0; j < used; ++j) {
++            routes[i*used + j] = (i % 7 == 3 && j == 5) ? -1 : keys[j].second; // a few skipped slots
++        }
++    }
++    ggml_backend_tensor_set(ids, routes.data(), 0, ggml_nbytes(ids));
++    GGML_ASSERT(ggml_backend_graph_compute(backend, gf) == GGML_STATUS_SUCCESS);
++    if (perf) {
++        std::vector<double> t;
++        for (int i = 0; i < 25; ++i) {
++            const int64_t t0 = ggml_time_us();
++            GGML_ASSERT(ggml_backend_graph_compute(backend, gf) == GGML_STATUS_SUCCESS);
++            t.push_back(double(ggml_time_us() - t0) / reps);
++        }
++        std::sort(t.begin(), t.end());
++        // the largest number of rows of one expert, to show the routing
++        std::vector<int> cnt(experts, 0);
++        for (int32_t e : routes) { if (e >= 0) { cnt[e]++; } }
++        printf("PERF %s n=%d k=%d m=%d bcast=%d skew=%.1f med_us=%.1f min_us=%.1f maxrows=%d experts_used=%d\n", ggml_type_name(type), n, k, m, (int) bcast, skew,
++               t[t.size()/2], t[0], *std::max_element(cnt.begin(), cnt.end()), (int) std::count_if(cnt.begin(), cnt.end(), [](int c) { return c > 0; }));
++        ggml_backend_buffer_free(buffer);
++        ggml_free(ctx);
++        return;
++    }
++    std::vector<float> result(ggml_nelements(y));
++    ggml_backend_tensor_get(y, result.data(), 0, ggml_nbytes(y));
++    size_t bad = 0;
++    for (float v : result) {
++        bad += !std::isfinite(v);
++    }
++    printf("%s n=%d k=%d m=%d bcast=%d skew=%.1f hash=%016llx nonfinite=%zu\n", ggml_type_name(type), n, k, m, (int) bcast, skew,
++           (unsigned long long) fnv(result.data(), result.size()*sizeof(float)), bad);
++    ggml_backend_buffer_free(buffer);
++    ggml_free(ctx);
++}
++
++int main(int argc, char ** argv) {
++    const bool perf = argc > 1 && !strcmp(argv[1], "perf");
++    const char * only = argc > 2 ? argv[2] : nullptr; // optional type name filter
++    ggml_backend_t backend = ggml_backend_init_by_name("CUDA0", nullptr);
++    GGML_ASSERT(backend);
++    for (auto type : { GGML_TYPE_Q5_K, GGML_TYPE_Q6_K, GGML_TYPE_Q8_0, GGML_TYPE_NVFP4 }) {
++        if (only && strcmp(only, ggml_type_name(type))) {
++            continue;
++        }
++        for (int n : { 8, 9, 16, 24, 25, 31, 32, 33, 48, 64, 96, 128 }) {
++            if (perf && (n == 9 || n == 25 || n == 31 || n == 33)) {
++                continue;
++            }
++            for (double skew : { 0.0, 1.6, 2.0 }) {
++                run_case(backend, type, n, 2048, 512, true, skew, 1000 + n, perf);
++                run_case(backend, type, n, 512, 2048, false, skew, 2000 + n, perf);
++            }
++        }
++    }
++    ggml_backend_free(backend);
++}

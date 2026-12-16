@@ -336,3 +336,70 @@ var _ = Describe("resolvePreviousResponseMessages", func() {
 		)
 	})
 })
+
+// A function_call_output is a tool result: tool_call_id is the call id and
+// name the function, as /v1/chat/completions sends them to the backend.
+var _ = Describe("function_call_output conversion", func() {
+	cfg := &config.ModelConfig{}
+
+	toolResult := func(msgs []schema.Message) schema.Message {
+		for _, m := range msgs {
+			if m.Role == "tool" {
+				return m
+			}
+		}
+		Fail("no tool message")
+		return schema.Message{}
+	}
+
+	It("links an input tool result to its call and names the function", func() {
+		input := []any{
+			map[string]any{"type": "function_call", "call_id": "call_abc123", "name": "get_weather", "arguments": `{"city":"Paris"}`},
+			map[string]any{"type": "function_call_output", "call_id": "call_abc123", "output": `{"temp":21}`},
+		}
+		msgs, err := convertORInputToMessages(input, cfg, "")
+		Expect(err).NotTo(HaveOccurred())
+		tool := toolResult(msgs)
+		Expect(tool.ToolCallID).To(Equal("call_abc123"))
+		Expect(tool.Name).To(Equal("get_weather"))
+
+		proto := schema.Messages(msgs).ToProto()
+		Expect(proto[len(proto)-1].ToolCallId).To(Equal("call_abc123"))
+		Expect(proto[len(proto)-1].Name).To(Equal("get_weather"))
+	})
+
+	It("does the same for the output items of a stored response", func() {
+		msgs, err := convertOROutputItemsToMessages([]schema.ORItemField{
+			{Type: "function_call", CallID: "call_1", Name: "lookup", Arguments: `{}`},
+			{Type: "function_call_output", CallID: "call_1", Output: "found"},
+		})
+		Expect(err).NotTo(HaveOccurred())
+		tool := toolResult(msgs)
+		Expect(tool.ToolCallID).To(Equal("call_1"))
+		Expect(tool.Name).To(Equal("lookup"))
+	})
+
+	It("does the same for a referenced output item", func() {
+		msg, err := convertORItemToMessage(&schema.ORItemField{Type: "function_call_output", CallID: "call_2", Output: "ok"}, "resp_1")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(msg.ToolCallID).To(Equal("call_2"))
+		Expect(msg.Name).To(BeEmpty())
+	})
+
+	It("names a result whose call came in an earlier response", func() {
+		previous, err := convertOROutputItemsToMessages([]schema.ORItemField{
+			{Type: "function_call", CallID: "call_7", Name: "get_time", Arguments: `{}`},
+		})
+		Expect(err).NotTo(HaveOccurred())
+		input, err := convertORInputToMessages([]any{
+			map[string]any{"type": "function_call_output", "call_id": "call_7", "output": "12:00"},
+		}, cfg, "")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(toolResult(input).Name).To(BeEmpty())
+
+		all := nameToolResults(append(previous, input...))
+		tool := toolResult(all)
+		Expect(tool.ToolCallID).To(Equal("call_7"))
+		Expect(tool.Name).To(Equal("get_time"))
+	})
+})

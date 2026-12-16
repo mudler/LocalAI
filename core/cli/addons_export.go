@@ -58,7 +58,11 @@ func (c *AddonsExportCMD) Run(_ *cliContext.Context) error {
 	if err != nil {
 		return err
 	}
-	signature, err := cosignverify.ExportBundle(ctx, pin.ByDigest(), nil)
+	verifier, err := cosignverify.NewVerifier(r.Policy.CosignPolicy(), nil, nil)
+	if err != nil {
+		return err
+	}
+	signature, err := verifier.ExportBundle(ctx, pin.ByDigest())
 	if err != nil {
 		return fmt.Errorf("reading the signature of %s: %w", pin.ByDigest(), err)
 	}

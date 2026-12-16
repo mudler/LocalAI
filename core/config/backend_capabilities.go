@@ -310,6 +310,9 @@ func TTSVoicesForModel(cfg *ModelConfig) []TTSVoice {
 	if cfg == nil {
 		return nil
 	}
+	if cfg.isResolvedChain() && len(cfg.TTSConfig.Voices) == 0 {
+		return cfg.chainTTSVoices()
+	}
 	if len(cfg.TTSConfig.Voices) > 0 {
 		return slices.Clone(cfg.TTSConfig.Voices)
 	}
@@ -586,12 +589,6 @@ var BackendCapabilities = map[string]BackendCapability{
 		DefaultUsecases:  []string{UsecaseTranscript},
 		Description:      "Voxtral speech recognition",
 	},
-	"vibevoice": {
-		GRPCMethods:      []GRPCMethod{MethodAudioTranscription, MethodTTS},
-		PossibleUsecases: []string{UsecaseTranscript, UsecaseTTS},
-		DefaultUsecases:  []string{UsecaseTranscript, UsecaseTTS},
-		Description:      "VibeVoice — bidirectional speech (transcription and synthesis)",
-	},
 	"vibevoice-cpp": {
 		LoadsLocalModelFile: true,
 		GRPCMethods:         []GRPCMethod{MethodAudioTranscription, MethodTTS, MethodTTSStream},
@@ -665,12 +662,6 @@ var BackendCapabilities = map[string]BackendCapability{
 		DefaultUsecases:  []string{UsecaseTTS},
 		Description:      "Kitten TTS",
 	},
-	"outetts": {
-		GRPCMethods:      []GRPCMethod{MethodTTS},
-		PossibleUsecases: []string{UsecaseTTS},
-		DefaultUsecases:  []string{UsecaseTTS},
-		Description:      "OuteTTS",
-	},
 	"pocket-tts": {
 		GRPCMethods:      []GRPCMethod{MethodTTS},
 		PossibleUsecases: []string{UsecaseTTS},
@@ -705,13 +696,6 @@ var BackendCapabilities = map[string]BackendCapability{
 			{Name: "rafael", Language: "pt_PT", Gender: "male"},
 		},
 		Description: "Pocket TTS — lightweight text-to-speech",
-	},
-	"qwen-tts": {
-		GRPCMethods:      []GRPCMethod{MethodTTS},
-		PossibleUsecases: []string{UsecaseTTS},
-		DefaultUsecases:  []string{UsecaseTTS},
-		VoiceCloning:     referenceVoiceCloning(),
-		Description:      "Qwen TTS",
 	},
 	"qwen3-tts-cpp": {
 		LoadsLocalModelFile: true,
@@ -750,13 +734,6 @@ var BackendCapabilities = map[string]BackendCapability{
 		VoiceCloning:     referenceVoiceCloning(),
 		Description:      "Fish Speech TTS",
 	},
-	"neutts": {
-		GRPCMethods:      []GRPCMethod{MethodTTS},
-		PossibleUsecases: []string{UsecaseTTS},
-		DefaultUsecases:  []string{UsecaseTTS},
-		VoiceCloning:     referenceVoiceCloning(),
-		Description:      "NeuTTS — neural text-to-speech",
-	},
 	"chatterbox": {
 		GRPCMethods:      []GRPCMethod{MethodTTS},
 		PossibleUsecases: []string{UsecaseTTS},
@@ -789,12 +766,6 @@ var BackendCapabilities = map[string]BackendCapability{
 	},
 
 	// --- Sound generation backends ---
-	"ace-step": {
-		GRPCMethods:      []GRPCMethod{MethodTTS, MethodSoundGeneration},
-		PossibleUsecases: []string{UsecaseTTS, UsecaseSoundGeneration},
-		DefaultUsecases:  []string{UsecaseSoundGeneration},
-		Description:      "ACE-Step — music and sound generation",
-	},
 	"acestep-cpp": {
 		LoadsLocalModelFile: true,
 		GRPCMethods:         []GRPCMethod{MethodSoundGeneration},
@@ -1077,7 +1048,6 @@ func resolveBackendCapability(backend string) (*BackendCapability, string) {
 // the hardware prefix and the release-channel suffix are stripped.
 var localModelFileForks = map[string]struct{}{
 	"ik-llama-cpp": {},
-	"turboquant":   {},
 	"bonsai":       {},
 	"ds4":          {},
 }
@@ -1164,6 +1134,13 @@ func VoiceCloningForModel(cfg *ModelConfig) *VoiceCloningCapability {
 	if cfg == nil {
 		return nil
 	}
+	if cfg.isResolvedChain() {
+		// Every target must clone; the limits reported are the first one's.
+		if !cfg.everyTarget(func(t *ModelConfig) bool { return VoiceCloningForModel(t) != nil }) {
+			return nil
+		}
+		return VoiceCloningForModel(&cfg.chainTargets[0])
+	}
 	capability, backend := resolveBackendCapability(cfg.Backend)
 	if capability == nil || capability.VoiceCloning == nil {
 		return nil
@@ -1185,7 +1162,7 @@ func VoiceCloningForModel(cfg *ModelConfig) *VoiceCloningCapability {
 	identity := strings.ToLower(strings.Join([]string{cfg.Name, cfg.Model, strings.Join(cfg.Options, " ")}, " "))
 	supported := false
 	switch backend {
-	case "qwen3-tts-cpp", "qwen-tts", "vllm-omni":
+	case "qwen3-tts-cpp", "vllm-omni":
 		supported = strings.Contains(identity, "base") || strings.Contains(identity, "voiceclone") || strings.Contains(identity, "voice_clone")
 	case "vibevoice-cpp":
 		// Realtime 0.5B consumes a precomputed .gguf voice prompt; the 1.5B

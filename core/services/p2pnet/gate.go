@@ -144,6 +144,7 @@ func (a *Allowlist) AdmitStream(p peer.ID, proto protocol.ID) bool {
 // would refuse that connection. The admission is at connection level only:
 // streams to the host's listeners still pass AdmitStream.
 type connGater struct {
+	lan *lanDiscovery
 	// nil leaves peer-specific invite routes unrestricted.
 	selected map[peer.ID]bool
 	gate     Gate
@@ -161,11 +162,20 @@ func (g connGater) InterceptAddrDial(p peer.ID, a ma.Multiaddr) bool {
 
 func (connGater) InterceptAccept(network.ConnMultiaddrs) bool { return true }
 
-func (g connGater) InterceptSecured(d network.Direction, p peer.ID, _ network.ConnMultiaddrs) bool {
+func (g connGater) InterceptSecured(d network.Direction, p peer.ID, c network.ConnMultiaddrs) bool {
 	if d == network.DirOutbound {
 		return true
 	}
 	if !g.gate.AdmitConn(p) && (g.hints == nil || !g.hints.punchingFor(p)) {
+		// An mDNS advert is unauthenticated: any host on the LAN can publish
+		// one for a peer ID it made up. So this is a bounded exception, not
+		// trust. It admits only the lower peer ID (the side that dials), at
+		// most a few connections at a time, and the host closes them when
+		// the discovery exchange ends. Application listeners still enforce
+		// AdmitStream independently.
+		if g.lan != nil && g.lan.admit(p, c.RemoteMultiaddr()) {
+			return true
+		}
 		xlog.Debug("p2p: refused inbound connection from an unknown peer", "peer", p.String())
 		return false
 	}

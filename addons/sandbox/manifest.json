@@ -1,4 +1,14 @@
 {
+  "data": {
+    "cache": [
+      "kvm-bin",
+      "runsc",
+      "unpacked"
+    ],
+    "portable": {
+      "unsupported": "Live guests, external images and host mounts require a separate migration."
+    }
+  },
   "api": {
     "max": 2,
     "min": 2
@@ -696,19 +706,12 @@
       }
     }
   },
-  "data": {
-    "cache": [
-      "kvm-bin",
-      "runsc",
-      "unpacked"
-    ]
-  },
   "dataFormat": {
     "max": 1,
     "min": 1
   },
   "executable": "sandbox",
-  "featureLevel": 22,
+  "featureLevel": 39,
   "host": {
     "max": 1,
     "min": 1

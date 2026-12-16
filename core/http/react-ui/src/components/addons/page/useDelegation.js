@@ -3,7 +3,7 @@ import { apiUrl } from '../../../utils/basePath'
 import { modelsApi } from '../../../utils/api'
 import { emitSetupChanged } from '../../../addons/setupEvents'
 import { allowedTools, asksFor, defaultTools, delegationRequest, toolOptions, unchangedTools } from '../../../addons/delegationCalls'
-import { agentName, assignRole, choiceSignature, chosenSignature, draftCall, draftChanges, draftOf, keptAgents, lacksPurpose, needsConfirm, undoCall, unreviewedAgents } from '../../../addons/delegationModel'
+import { addOtherAgent, agentName, assignRole, choiceSignature, chosenSignature, draftCall, draftChanges, draftOf, keptAgents, lacksPurpose, needsConfirm, takeRole as withoutRole, undoCall, unreviewedAgents } from '../../../addons/delegationModel'
 
 export async function sendDelegation(call) {
   const r = delegationRequest(call)
@@ -32,9 +32,9 @@ export const toolsOf = (v) => ({ tools: toolOptions(v?.toolChoices), acts: v?.to
 const keptAsStored = (a) => ({ tools: toolOptions(a.agentTools), acts: [], unavailable: true })
 
 let lastKey = 0
-const row = (agent = '', agentTools = [], roles = []) => ({ key: ++lastKey, agent, agentTools, roles })
+const row = (agent = '', agentTools = [], roles = [], extra = false) => ({ key: ++lastKey, agent, agentTools, roles, ...(extra ? { extra } : {}) })
 // There is always at least one row, empty while no agent is chosen.
-const withRows = (draft) => ({ ...draft, agents: draft.agents.length ? draft.agents.map(a => row(a.agent, a.agentTools, a.roles)) : [row()] })
+const withRows = (draft) => ({ ...draft, agents: draft.agents.length ? draft.agents.map(a => row(a.agent, a.agentTools, a.roles, a.extra)) : [row()] })
 
 const EMPTY = { connections: [], model: '', agents: [], toolCalls: false, conversations: false, inbox: false }
 
@@ -146,6 +146,7 @@ export function useDelegation(app, { onSaved, onUndone, revision = 0 } = {}) {
   }
   const setTools = (key, agentTools) => { setError(null); setRow(key, () => ({ agentTools })) }
   const addAgent = () => setDraft(d => ({ ...d, agents: [...d.agents, row()] }))
+  const addOther = () => { const made = row(); setDraft(d => ({ ...d, agents: addOtherAgent(d.agents, () => made) })) }
   // Gives a role to an agent, adding the agent when it is not chosen yet.
   const giveRole = (role, agent) => {
     if (!agent) return
@@ -157,11 +158,7 @@ export function useDelegation(app, { onSaved, onUndone, revision = 0 } = {}) {
   }
   // Takes a role away. An agent that was there for that role only goes too.
   const takeRole = (key, role) => setDraft(d => {
-    const agents = d.agents.flatMap(r => {
-      if (r.key !== key) return [r]
-      const roles = r.roles.filter(x => x !== role)
-      return roles.length ? [{ ...r, roles }] : []
-    })
+    const agents = withoutRole(d.agents, key, role)
     return { ...d, agents: agents.length ? agents : [row()] }
   })
   const removeAgent = (key) => setDraft(d => {
@@ -274,7 +271,7 @@ export function useDelegation(app, { onSaved, onUndone, revision = 0 } = {}) {
   return {
     addonId, asks, anyAsk, view, status, loadError, reading, models, draft, choices, stale, busy, error,
     retry: () => setAttempt(n => n + 1),
-    edit, pickAgent, setTools, markReviewed, addAgent, removeAgent, giveRole, takeRole, discard, save, stop,
+    edit, pickAgent, setTools, markReviewed, addAgent, addOther, removeAgent, giveRole, takeRole, discard, save, stop,
     stored, picks, severalAllowed, tooMany, blocked, changes, confirm, keep,
     dirty: changes.length > 0,
   }

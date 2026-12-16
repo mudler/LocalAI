@@ -435,6 +435,8 @@ curl http://localhost:8080/v1/images/generations \
     }'
 ```
 
+The `size` is `WIDTHxHEIGHT`; empty or `auto` means 512x512, and a malformed or non-positive size is rejected with HTTP 400. The same rules apply to the edits and inpainting routes.
+
 #### Image to Image
 
 https://huggingface.co/docs/diffusers/using-diffusers/img2img
@@ -495,6 +497,24 @@ curl http://localhost:8080/v1/images/edits \
   -F image=@/path/to/your/image.png \
   -F size=1024x1024 \
   -F response_format=b64_json
+```
+
+#### Inpainting
+
+`POST /v1/images/inpainting` repaints the masked area of an image. It takes a
+multipart form with `model`, `prompt`, `image` and `mask` (white is repainted,
+black is kept), plus optional `steps` and an optional `size` as `WIDTHxHEIGHT`.
+When `size` is omitted or `auto` the output is 512x512; a malformed or non-positive
+size, or one above 2147483647 on a side, is rejected with HTTP 400.
+
+```bash
+curl http://localhost:8080/v1/images/inpainting \
+  -F model=stablediffusion \
+  -F prompt="a sky background" \
+  -F image=@/path/to/your/image.png \
+  -F mask=@/path/to/your/mask.png \
+  -F steps=25 \
+  -F size=768x512
 ```
 
 #### Depth to Image

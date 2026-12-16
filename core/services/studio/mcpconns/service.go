@@ -15,6 +15,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/mudler/xlog"
 
+	"github.com/mudler/LocalAI/core/services/buildtrace"
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
 	"github.com/mudler/LocalAI/pkg/mcpapps"
 	"github.com/mudler/LocalAI/pkg/stderrtail"
@@ -138,9 +139,11 @@ const appFilesNote = "The files were not saved: a tool with an app view does not
 // frontend notices an edit made on another by the record's update time.
 type Service struct {
 	o      Options
-	mu     sync.Mutex // guards sess and closed; never held across I/O
+	mu     sync.Mutex // guards sess, failures and closed; never held across I/O
 	closed bool       // Close has run: no session may be added
-	wmu    sync.Mutex // serialises writes, so the per-user limit holds
+	// failures are the connectors that could not be reached, per instance.
+	failures map[string]failure
+	wmu      sync.Mutex // serialises writes, so the per-user limit holds
 	// sealMu guards sealer. It is held while the key is read from the store,
 	// so it is not mu: a slow key read must not block the sessions.
 	sealMu sync.Mutex
@@ -553,6 +556,51 @@ func reason(err error) string {
 	return strings.TrimPrefix(err.Error(), ErrInvalid.Error()+": ")
 }
 
+// retryBackoff is how long a connector that failed n times in a row is not
+// tried again, so that one that is down does not cost every turn its
+// connection timeout. The first retry is at the next lookup. It is the rule of
+// the sessions of a model's own MCP servers.
+var retryBackoff = []time.Duration{0, 5 * time.Second, 15 * time.Second, 30 * time.Second, 60 * time.Second}
+
+// failure is the last failed connection of a connector. It holds only for the
+// record and the network policy it was made under: a change of either is
+// tried at once.
+type failure struct {
+	version int64
+	private bool
+	count   int
+	at      time.Time
+	err     error
+}
+
+// failed and backingOff keep and read the failures. backingOff is called with
+// s.mu held.
+func (s *Service) failed(c Connector, version int64, err error) {
+	private := s.o.AllowPrivate()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	f := s.failures[c.ID]
+	if f.version != version || f.private != private {
+		f = failure{version: version, private: private}
+	}
+	f.count, f.at, f.err = f.count+1, s.o.Clock(), err
+	if s.failures == nil {
+		s.failures = map[string]failure{}
+	}
+	s.failures[c.ID] = f
+}
+
+func (s *Service) backingOff(c Connector, version int64) error {
+	f, ok := s.failures[c.ID]
+	if !ok || f.version != version || f.private != s.o.AllowPrivate() {
+		return nil
+	}
+	if s.o.Clock().Sub(f.at) < retryBackoff[min(f.count-1, len(retryBackoff)-1)] {
+		return f.err
+	}
+	return nil
+}
+
 // session returns the open session of a connector, opening one when there is
 // none or when the record changed since it was opened.
 func (s *Service) session(ctx context.Context, c Connector) (*session, error) {
@@ -567,6 +615,10 @@ func (s *Service) session(ctx context.Context, c Connector) (*session, error) {
 		delete(s.sess, c.ID)
 		defer se.conn.close()
 	}
+	if err := s.backingOff(c, version); err != nil {
+		s.mu.Unlock()
+		return nil, err
+	}
 	s.mu.Unlock()
 	sec, err := s.open(ctx, c)
 	if err != nil {
@@ -574,8 +626,15 @@ func (s *Service) session(ctx context.Context, c Connector) (*session, error) {
 	}
 	cn, err := s.openConn(ctx, c, sec)
 	if err != nil {
-		return nil, errors.New(redact(err.Error(), c, sec))
+		err = errors.New(redact(err.Error(), c, sec))
+		if ctx.Err() == nil { // a stopped caller says nothing about the server
+			s.failed(c, version, err)
+		}
+		return nil, err
 	}
+	s.mu.Lock()
+	delete(s.failures, c.ID)
+	s.mu.Unlock()
 	se := &session{owner: c.Owner, version: version, conn: cn, last: s.o.Clock(), private: s.o.AllowPrivate(), hidden: sec.Redact}
 	s.mu.Lock()
 	if s.closed {
@@ -689,7 +748,9 @@ func (s *Service) toolsOf(ctx context.Context, user string, c Connector) ([]Tool
 			return nil, label(c, "a local command is not allowed here")
 		}
 	}
+	done := buildtrace.Start(ctx, "connector:"+c.ID)
 	se, err := s.session(ctx, c)
+	done()
 	if err != nil {
 		xlog.Warn("mcpconns: a connector could not be reached", "connector", c.ID, "error", err)
 		return nil, label(c, "cannot be reached")

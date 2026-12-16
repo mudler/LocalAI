@@ -103,6 +103,45 @@ private:
 // One raw upstream flag: its name and, when it takes one, its value.
 using passthrough_flag = std::vector<std::string>;
 
+struct gpu_device {
+    std::string name;
+    bool integrated;
+};
+
+// llama.cpp already uses the discrete GPUs when both classes are present.
+// Its device names belong to the loaded backend, independent of OS ordinals.
+inline void apply_hybrid_gpu_selection(std::vector<passthrough_flag> & flags,
+                                       const std::string & selection,
+                                       const std::vector<gpu_device> & devices) {
+    if (selection != "integrated" && selection != "all") {
+        return;
+    }
+    for (const auto & flag : flags) {
+        const auto key = flag.front().substr(0, flag.front().find('='));
+        if (key == "--device" || key == "-dev" || key == "--main-gpu" || key == "-mg" ||
+            key == "--tensor-split" || key == "-ts" || key == "--rpc") {
+            return;
+        }
+    }
+
+    bool integrated = false, discrete = false;
+    std::string names;
+    for (const auto & dev : devices) {
+        integrated |= dev.integrated;
+        discrete |= !dev.integrated;
+        if (dev.integrated || selection == "all") {
+            if (!names.empty()) {
+                names += ',';
+            }
+            names += dev.name;
+        }
+    }
+    // A vendor-specific build may see only one class. Keep its default.
+    if (integrated && discrete) {
+        flags.push_back({"--device", names});
+    }
+}
+
 // keep_parsable_flags returns the flags that `parses` accepts one by one and
 // appends the rejected ones to `dropped`. It is for the case where the whole
 // list failed to parse, so one bad flag does not discard the good ones.

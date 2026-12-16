@@ -7642,7 +7642,7 @@
     - deepseek
   files:
     - filename: ds4flash.gguf
-      sha256: ba540285fec0ef89b1de14218b9ca94a4b9e70d9a6538911ca39d1676c138d78
+      sha256: 5c2aea9c13137136c69151627dc660ac76f9d03f33056c7fed846b7434a0ef26
       uri: https://huggingface.co/unsloth/DeepSeek-V4-Flash-Vision-Exp-GGUF
   overrides:
     backend: ds4
@@ -30424,28 +30424,6 @@
     tts:
       voice_cloning: true
 - url: github:mudler/LocalAI/gallery/virtual.yaml@master
-  name: neutts-air
-  description: |
-    NeuTTS Air is the world's first super-realistic, on-device TTS speech language model with instant voice cloning. Built on a 0.5B LLM backbone, it brings natural-sounding speech, real-time performance, and speaker cloning to local devices.
-  license: apache-2.0
-  urls:
-    - https://github.com/neuphonic/neutts-air
-  tags:
-    - tts
-    - text-to-speech
-    - voice-cloning
-    - cpu
-    - gpu
-  size: 1.5GB
-  overrides:
-    backend: neutts
-    known_usecases:
-      - tts
-    parameters:
-      model: neuphonic/neutts-air
-    tts:
-      voice_cloning: true
-- url: github:mudler/LocalAI/gallery/virtual.yaml@master
   name: vllm-omni-z-image-turbo
   description: |
     Z-Image-Turbo via vLLM-Omni - A distilled version of Z-Image optimized for speed with only 8 NFEs. Offers sub-second inference latency on enterprise-grade H800 GPUs and fits within 16GB VRAM. Excels in photorealistic image generation, bilingual text rendering (English & Chinese), and robust instruction adherence.
@@ -30626,6 +30604,134 @@
       - use_distill:true
     parameters:
       model: meituan-longcat/LongCat-Video-Avatar-1.5
+- url: github:mudler/LocalAI/gallery/virtual.yaml@master
+  name: avatarforcing
+  description: |
+    AvatarForcing talking-head model for the avatarforcing-cpp backend (C++/ggml port). It turns a portrait image and
+    speech audio into a lip-synced 512x512 video at 25 fps, returned as an mp4 with the speech as its audio track. The
+    portrait should show one face near the centre; other sizes are cropped to a square and scaled. Runs on CPU and
+    NVIDIA CUDA.
+
+    This is the float16 GGUF, about 700 MB, and the build most users should install. The smaller avatarforcing-q8_0
+    build (about 490 MB, lower fidelity) is offered as a variant. avatarforcing-f32 is the float32 reference build.
+
+    Non-commercial use only: the weights are licensed under CC BY-NC 4.0.
+  license: cc-by-nc-4.0
+  urls:
+    - https://huggingface.co/mudler/avatarforcing-cpp-gguf
+    - https://github.com/mudler/avatarforcing.cpp
+  tags:
+    - audio-to-video
+    - image-to-video
+    - avatar-generation
+    - talking-head
+    - avatarforcing-cpp
+    - gguf
+    - ggml
+    - cpu
+    - cuda
+  files:
+    - filename: avatarforcing-cpp/avatarforcing-f16.gguf
+      sha256: 273d16016b099627c24153e3f25b02e27669d4f92e0d75762d24607df08a0a1d
+      uri: huggingface://mudler/avatarforcing-cpp-gguf/avatarforcing-f16.gguf
+  overrides:
+    backend: avatarforcing-cpp
+    known_input_modalities:
+      - image
+      - audio
+    known_output_modalities:
+      - video
+    known_usecases:
+      - video
+    name: avatarforcing
+    parameters:
+      model: avatarforcing-cpp/avatarforcing-f16.gguf
+  variants:
+    - model: avatarforcing-q8_0
+- url: github:mudler/LocalAI/gallery/virtual.yaml@master
+  name: avatarforcing-f32
+  description: |
+    AvatarForcing talking-head model for the avatarforcing-cpp backend (C++/ggml port). It turns a portrait image and
+    speech audio into a lip-synced 512x512 video at 25 fps, returned as an mp4 with the speech as its audio track. The
+    portrait should show one face near the centre; other sizes are cropped to a square and scaled. Runs on CPU and
+    NVIDIA CUDA.
+
+    This is the reference-precision build: the float32 GGUF, 1.18 GB. Most users should install avatarforcing, the
+    float16 build, which is about 700 MB.
+
+    Non-commercial use only: the weights are licensed under CC BY-NC 4.0.
+  license: cc-by-nc-4.0
+  urls:
+    - https://huggingface.co/mudler/avatarforcing-cpp-gguf
+    - https://github.com/mudler/avatarforcing.cpp
+  tags:
+    - audio-to-video
+    - image-to-video
+    - avatar-generation
+    - talking-head
+    - avatarforcing-cpp
+    - gguf
+    - ggml
+    - cpu
+    - cuda
+  files:
+    - filename: avatarforcing-cpp/avatarforcing-f32.gguf
+      sha256: a2c922c7e0adf1461f96d5b5b0a06d7f916f7b6837a687b9f93e90022e00cb3e
+      uri: huggingface://mudler/avatarforcing-cpp-gguf/avatarforcing-f32.gguf
+  overrides:
+    backend: avatarforcing-cpp
+    known_input_modalities:
+      - image
+      - audio
+    known_output_modalities:
+      - video
+    known_usecases:
+      - video
+    name: avatarforcing-f32
+    parameters:
+      model: avatarforcing-cpp/avatarforcing-f32.gguf
+- url: github:mudler/LocalAI/gallery/virtual.yaml@master
+  name: avatarforcing-q8_0
+  description: |
+    AvatarForcing talking-head model for the avatarforcing-cpp backend (C++/ggml port). It turns a portrait image and
+    speech audio into a lip-synced 512x512 video at 25 fps, returned as an mp4 with the speech as its audio track. The
+    portrait should show one face near the centre; other sizes are cropped to a square and scaled. Runs on CPU and
+    NVIDIA CUDA.
+
+    This is the Q8_0 GGUF, about 490 MB: the smallest build, with lower fidelity. Its motion drifts from the float32
+    build over the length of a clip. Use avatarforcing (float16) when it fits.
+
+    Non-commercial use only: the weights are licensed under CC BY-NC 4.0.
+  license: cc-by-nc-4.0
+  urls:
+    - https://huggingface.co/mudler/avatarforcing-cpp-gguf
+    - https://github.com/mudler/avatarforcing.cpp
+  tags:
+    - audio-to-video
+    - image-to-video
+    - avatar-generation
+    - talking-head
+    - avatarforcing-cpp
+    - gguf
+    - ggml
+    - cpu
+    - cuda
+  files:
+    - filename: avatarforcing-cpp/avatarforcing-q8_0.gguf
+      sha256: 3fc8f4755cbcc667b8bb2be014b07b66beead25eabd9d9459d015fad78e62891
+      uri: huggingface://mudler/avatarforcing-cpp-gguf/avatarforcing-q8_0.gguf
+  overrides:
+    backend: avatarforcing-cpp
+    known_input_modalities:
+      - image
+      - audio
+    known_output_modalities:
+      - video
+    known_usecases:
+      - video
+    name: avatarforcing-q8_0
+    parameters:
+      model: avatarforcing-cpp/avatarforcing-q8_0.gguf
 - url: github:mudler/LocalAI/gallery/virtual.yaml@master
   name: qwen3.8-27b-exl3-vllm-cpp
   description: |
@@ -31782,46 +31888,6 @@
       - tts
     parameters:
       model: Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice
-- url: github:mudler/LocalAI/gallery/virtual.yaml@master
-  name: ace-step-turbo
-  description: |
-    ACE-Step 1.5 Turbo is a music generation model that can create music from text descriptions,
-    lyrics, or audio samples. Supports both simple text-to-music and advanced music generation
-    with metadata like BPM, key scale, and time signature.
-  license: mit
-  urls:
-    - https://huggingface.co/ACE-Step/Ace-Step1.5
-  icon: https://cdn-avatars.huggingface.co/v1/production/uploads/6209bb6ede1c3ff3ec37620c/xk4TNYgu3UPz74tAgzTrA.jpeg
-  tags:
-    - music
-    - audio
-    - music-generation
-    - tts
-    - sound-generation
-    - ace-step
-    - ace-step-1.5
-    - ace-step-1.5-turbo
-  overrides:
-    backend: ace-step
-    known_usecases:
-      - sound_generation
-    name: ace-step-turbo
-    options:
-      - device:auto
-      - use_flash_attention:true
-      - offload_to_cpu:false
-      - offload_dit_to_cpu:false
-      - init_lm:true
-      - lm_model_path:acestep-5Hz-lm-0.6B
-      - lm_backend:pt
-      - temperature:0.85
-      - top_p:0.9
-      - lm_cfg_scale:2.0
-      - inference_steps:8
-      - guidance_scale:7.0
-      - batch_size:1
-    parameters:
-      model: acestep-v15-turbo
 - url: github:mudler/LocalAI/gallery/virtual.yaml@master
   name: acestep-cpp-turbo
   description: |
@@ -33046,56 +33112,6 @@
     template:
       use_tokenizer_template: true
 - url: github:mudler/LocalAI/gallery/virtual.yaml@master
-  name: qwen3-tts-1.7b-custom-voice
-  description: |
-    Qwen3-TTS is a high-quality text-to-speech model supporting custom voice, voice design, and voice cloning.
-  license: apache-2.0
-  urls:
-    - https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice
-  icon: https://cdn-avatars.huggingface.co/v1/production/uploads/620760a26e3b7210c2ff1943/-s1gyJfvbE1RgO5iBeNOi.png
-  tags:
-    - text-to-speech
-    - tts
-  overrides:
-    artifacts:
-      - name: model
-        source:
-          repo: Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice
-          type: huggingface
-        target: model
-    backend: qwen-tts
-    known_usecases:
-      - tts
-    parameters:
-      model: Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice
-    tts:
-      voice: Aiden
-- url: github:mudler/LocalAI/gallery/virtual.yaml@master
-  name: qwen3-tts-0.6b-custom-voice
-  description: |
-    Qwen3-TTS is a high-quality text-to-speech model supporting custom voice, voice design, and voice cloning.
-  license: apache-2.0
-  urls:
-    - https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice
-  icon: https://cdn-avatars.huggingface.co/v1/production/uploads/620760a26e3b7210c2ff1943/-s1gyJfvbE1RgO5iBeNOi.png
-  tags:
-    - text-to-speech
-    - tts
-  overrides:
-    artifacts:
-      - name: model
-        source:
-          repo: Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice
-          type: huggingface
-        target: model
-    backend: qwen-tts
-    known_usecases:
-      - tts
-    parameters:
-      model: Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice
-    tts:
-      voice: Aiden
-- url: github:mudler/LocalAI/gallery/virtual.yaml@master
   name: fish-speech-s2-pro
   description: |
     Fish Speech S2-Pro is a high-quality text-to-speech model supporting voice cloning via reference audio. Uses a two-stage pipeline: text to semantic tokens (LLaMA-based) then semantic to audio (DAC decoder).
@@ -33999,34 +34015,6 @@
       model: llama-cpp/models/GLM-4.5V.i1-Q4_K_M.gguf
     template:
       use_tokenizer_template: true
-- url: github:mudler/LocalAI/gallery/vibevoice.yaml@master
-  name: vibevoice
-  license: mit
-  urls:
-    - https://github.com/microsoft/VibeVoice
-  icon: https://github.com/microsoft/VibeVoice/raw/main/Figures/VibeVoice_logo_white.png
-  tags:
-    - text-to-speech
-    - tts
-  files:
-    - filename: voices/streaming_model/en-Frank_man.pt
-      sha256: acaa8f1a4f46a79f8f5660cfb7a3af06ef473389319df7debc07376fdc840e47
-      uri: https://raw.githubusercontent.com/microsoft/VibeVoice/main/demo/voices/streaming_model/en-Frank_man.pt
-    - filename: voices/streaming_model/en-Grace_woman.pt
-      sha256: 5f0ef02a3f3cace04cf721608b65273879466bb15fe4044e46ec6842190f6bb1
-      uri: https://raw.githubusercontent.com/microsoft/VibeVoice/main/demo/voices/streaming_model/en-Grace_woman.pt
-    - filename: voices/streaming_model/en-Mike_man.pt
-      sha256: afb64b580fbc6fab09af04572bbbd2b3906ff8ed35a28731a90b8681e47bdc89
-      uri: https://raw.githubusercontent.com/microsoft/VibeVoice/main/demo/voices/streaming_model/en-Mike_man.pt
-    - filename: voices/streaming_model/en-Emma_woman.pt
-      sha256: 75b15c481e0d848991f1789620aa9929c583ec2c5f701f8152362cf74498bbf8
-      uri: https://raw.githubusercontent.com/microsoft/VibeVoice/main/demo/voices/streaming_model/en-Emma_woman.pt
-    - filename: voices/streaming_model/en-Carter_man.pt
-      sha256: a7bfdf1cd4939c22469bcfc6f427ae9c4467b3df46c2c14303a39c294cfc6897
-      uri: https://raw.githubusercontent.com/microsoft/VibeVoice/main/demo/voices/streaming_model/en-Carter_man.pt
-    - filename: voices/streaming_model/en-Davis_man.pt
-      sha256: 67561d63bfa2153616e4c02fd967007c182593fc53738a6ad94bf5f84e8832ac
-      uri: https://raw.githubusercontent.com/microsoft/VibeVoice/main/demo/voices/streaming_model/en-Davis_man.pt
 - url: github:mudler/LocalAI/gallery/pocket-tts.yaml@master
   name: pocket-tts
   license: mit
@@ -36011,6 +35999,102 @@
     parameters:
       model: LFM2-VL-1.6B-F16.gguf
 - url: github:mudler/LocalAI/gallery/virtual.yaml@master
+  name: sophon
+  description: |
+    Sophon Realtime v2 (29B) accepts speech or text and streams spoken replies over /v1/realtime.
+    It uses DuplexJev-27B Q4_K_M and Sophon-TTS-Flash BF16 with two F16 audio projectors.
+    The four files total 21.8 GB. Requires a LocalAI llama.cpp backend with Sophon support.
+    Select Done speaking in Talk to end each turn. For automatic turn detection, use sophon-vad.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/adventists-ai/Sophon-Realtime-v2-29B
+    - https://huggingface.co/adventists-ai/Sophon-Realtime-v2-29B-GGUF
+  tags:
+    - gguf
+    - audio
+    - speech
+    - realtime
+    - any-to-any
+    - cpu
+    - gpu
+  files:
+    - filename: DuplexJev-27B-Q4_K_M.gguf
+      sha256: f1baaeed171fcb7a1b1d9333254e48c92c7cfc993958e73e554780db78d2e3fc
+      uri: https://huggingface.co/adventists-ai/Sophon-Realtime-v2-29B-GGUF/resolve/1e638bc95868c1a267dda6e6da1fc9edfb650420/DuplexJev-27B-Q4_K_M.gguf
+    - filename: mmproj-DuplexJev-27B-audio-F16.gguf
+      sha256: e561c463e3b7d869ef8f44cfcf10ea4f9cf2bec311fb5fafde95a426225c78b0
+      uri: https://huggingface.co/adventists-ai/Sophon-Realtime-v2-29B-GGUF/resolve/1e638bc95868c1a267dda6e6da1fc9edfb650420/mmproj-DuplexJev-27B-audio-F16.gguf
+    - filename: Sophon-TTS-Flash-BF16.gguf
+      sha256: 832b6db41fdf60a111e65d2233aab14caefd514166f61e23017e67c401b51c18
+      uri: https://huggingface.co/adventists-ai/Sophon-Realtime-v2-29B-GGUF/resolve/1e638bc95868c1a267dda6e6da1fc9edfb650420/Sophon-TTS-Flash-BF16.gguf
+    - filename: mmproj-Sophon-TTS-Flash-F16.gguf
+      sha256: bc83154e3d43e76adb2bedb6d07e2f5a19b35e211d9115544de168b519b9d90d
+      uri: https://huggingface.co/adventists-ai/Sophon-Realtime-v2-29B-GGUF/resolve/1e638bc95868c1a267dda6e6da1fc9edfb650420/mmproj-Sophon-TTS-Flash-F16.gguf
+  overrides:
+    backend: llama-cpp
+    context_size: 32768
+    known_usecases:
+      - realtime_audio
+    mmproj: mmproj-DuplexJev-27B-audio-F16.gguf
+    options:
+      - parallel:2
+      - n_ctx_checkpoints:64
+      - sophon_talker:Sophon-TTS-Flash-BF16.gguf
+      - sophon_talker_mmproj:mmproj-Sophon-TTS-Flash-F16.gguf
+    parameters:
+      model: DuplexJev-27B-Q4_K_M.gguf
+    pipeline:
+      any_to_any: true
+- url: github:mudler/LocalAI/gallery/virtual.yaml@master
+  name: sophon-vad
+  description: |
+    Sophon Realtime v2 (29B) accepts speech or text and streams spoken replies over /v1/realtime.
+    It uses DuplexJev-27B Q4_K_M and Sophon-TTS-Flash BF16 with two F16 audio projectors.
+    The four files total 21.8 GB. Requires a LocalAI llama.cpp backend with Sophon support.
+    Install silero-vad-ggml first for automatic turn detection in Talk.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/adventists-ai/Sophon-Realtime-v2-29B
+    - https://huggingface.co/adventists-ai/Sophon-Realtime-v2-29B-GGUF
+  tags:
+    - gguf
+    - audio
+    - speech
+    - realtime
+    - any-to-any
+    - vad
+    - cpu
+    - gpu
+  files:
+    - filename: DuplexJev-27B-Q4_K_M.gguf
+      sha256: f1baaeed171fcb7a1b1d9333254e48c92c7cfc993958e73e554780db78d2e3fc
+      uri: https://huggingface.co/adventists-ai/Sophon-Realtime-v2-29B-GGUF/resolve/1e638bc95868c1a267dda6e6da1fc9edfb650420/DuplexJev-27B-Q4_K_M.gguf
+    - filename: mmproj-DuplexJev-27B-audio-F16.gguf
+      sha256: e561c463e3b7d869ef8f44cfcf10ea4f9cf2bec311fb5fafde95a426225c78b0
+      uri: https://huggingface.co/adventists-ai/Sophon-Realtime-v2-29B-GGUF/resolve/1e638bc95868c1a267dda6e6da1fc9edfb650420/mmproj-DuplexJev-27B-audio-F16.gguf
+    - filename: Sophon-TTS-Flash-BF16.gguf
+      sha256: 832b6db41fdf60a111e65d2233aab14caefd514166f61e23017e67c401b51c18
+      uri: https://huggingface.co/adventists-ai/Sophon-Realtime-v2-29B-GGUF/resolve/1e638bc95868c1a267dda6e6da1fc9edfb650420/Sophon-TTS-Flash-BF16.gguf
+    - filename: mmproj-Sophon-TTS-Flash-F16.gguf
+      sha256: bc83154e3d43e76adb2bedb6d07e2f5a19b35e211d9115544de168b519b9d90d
+      uri: https://huggingface.co/adventists-ai/Sophon-Realtime-v2-29B-GGUF/resolve/1e638bc95868c1a267dda6e6da1fc9edfb650420/mmproj-Sophon-TTS-Flash-F16.gguf
+  overrides:
+    backend: llama-cpp
+    context_size: 32768
+    known_usecases:
+      - realtime_audio
+    mmproj: mmproj-DuplexJev-27B-audio-F16.gguf
+    options:
+      - parallel:2
+      - n_ctx_checkpoints:64
+      - sophon_talker:Sophon-TTS-Flash-BF16.gguf
+      - sophon_talker_mmproj:mmproj-Sophon-TTS-Flash-F16.gguf
+    parameters:
+      model: DuplexJev-27B-Q4_K_M.gguf
+    pipeline:
+      any_to_any: true
+      vad: silero-vad-ggml
+- url: github:mudler/LocalAI/gallery/virtual.yaml@master
   name: lfm3-audio-2b
   description: |
     LiquidAI LFM3-Audio-2B in GGUF (Q4_K_M weights with the Q8_0 audio projector). An any-to-any model: one llama.cpp session takes speech or text
@@ -37366,24 +37450,6 @@
     parameters:
       model: nari-labs/Dia-1.6B-0626
     type: DiaForConditionalGeneration
-- url: github:mudler/LocalAI/gallery/virtual.yaml@master
-  name: outetts
-  license: apache-2.0
-  urls:
-    - https://github.com/edwko/OuteTTS
-  tags:
-    - tts
-    - gpu
-    - text-to-speech
-  overrides:
-    backend: outetts
-    description: OuteTTS is a 1.6B parameter text to speech model created by OuteAI.
-    known_usecases:
-      - tts
-    name: outetts
-    parameters:
-      model: OuteAI/OuteTTS-0.3-1B
-    type: OuteTTS
 - url: github:mudler/LocalAI/gallery/chatml.yaml@master
   name: arcee-ai_afm-4.5b
   description: |
@@ -70226,7 +70292,7 @@
     - quantized
   files:
     - filename: audio-cpp/chatterbox-q8_0.gguf
-      sha256: d586dd1aa59613cab8046176fb7ca5ba191c02a9b10ffa5b0d892ed22b470656
+      sha256: 45d71d8d248ba831014813bbbbba74c7d786dd9447c02090fe05c44344f69453
       uri: huggingface://audio-cpp/audio.cpp-gguf/Chatterbox-GGUF/chatterbox-q8_0.gguf
   overrides:
     backend: audio-cpp
@@ -77474,203 +77540,6 @@
     template:
       use_tokenizer_template: true
 - url: github:mudler/LocalAI/gallery/virtual.yaml@master
-  name: olala-v1.0-mini-7a1b-q5-k-m
-  description: |
-    Olala v1.0 mini 7A1B by OVHai LLM: a 6.8B-parameter hybrid model (Mamba3 state space layers
-    with mixture-of-experts, about 1B active parameters) with a 32768 token context, 36 languages,
-    reasoning with four effort levels and tool calling. This build is 5-bit (Q5_K_M), about 6.0 GB, the smallest file with no measured quality loss. For x86 CPU and Apple Silicon.
-    It runs only on the olala backend, which builds the OVHai llama.cpp fork: upstream llama.cpp
-    cannot load the olala architecture. Context is at most 32768 and is shared by parallel
-    requests. The chat template takes a reasoning effort of disabled, low, medium (default) or high.
-    Do not quantize this model with generic recipes: they can produce NaN.
-  license: apache-2.0
-  urls:
-    - https://huggingface.co/OVHaiLLM/Olala-v1.0-mini-7A1B
-    - https://huggingface.co/OVHaiLLM/Olala-v1.0-mini-7A1B-GGUF
-    - https://github.com/OVHai-LLM/llama.cpp
-  icon: https://cdn-avatars.huggingface.co/v1/production/uploads/62cd7b157a036fc9941bb688/d22dF7Bz4v-4LTxgLYALu.jpeg
-  tags:
-    - llm
-    - gguf
-    - chat
-    - reasoning
-    - tools
-    - moe
-    - mamba
-    - multilingual
-    - cpu
-  files:
-    - filename: olala/models/Olala-v1.0-mini-7A1B-q5_k_m.gguf
-      sha256: ed353d2632c406be9ca2022b35e4c13049d6f8f7390b1c1bb61d6a7d6b971860
-      uri: huggingface://OVHaiLLM/Olala-v1.0-mini-7A1B-GGUF/Olala-v1.0-mini-7A1B-q5_k_m.gguf
-  overrides:
-    backend: olala
-    context_size: 32768
-    function:
-      automatic_tool_parsing_fallback: true
-      grammar:
-        disable: true
-    known_usecases:
-      - chat
-    name: olala-v1.0-mini-7a1b-q5-k-m
-    options:
-      - use_jinja:true
-    parameters:
-      model: olala/models/Olala-v1.0-mini-7A1B-q5_k_m.gguf
-      temperature: 0.8
-      top_k: 40
-      top_p: 0.9
-    template:
-      use_tokenizer_template: true
-- url: github:mudler/LocalAI/gallery/virtual.yaml@master
-  name: olala-v1.0-mini-7a1b-q6-k
-  description: |
-    Olala v1.0 mini 7A1B by OVHai LLM: a 6.8B-parameter hybrid model (Mamba3 state space layers
-    with mixture-of-experts, about 1B active parameters) with a 32768 token context, 36 languages,
-    reasoning with four effort levels and tool calling. This build is 6-bit (Q6_K), about 6.3 GB. For x86 CPU and Apple Silicon.
-    It runs only on the olala backend, which builds the OVHai llama.cpp fork: upstream llama.cpp
-    cannot load the olala architecture. Context is at most 32768 and is shared by parallel
-    requests. The chat template takes a reasoning effort of disabled, low, medium (default) or high.
-    Do not quantize this model with generic recipes: they can produce NaN.
-  license: apache-2.0
-  urls:
-    - https://huggingface.co/OVHaiLLM/Olala-v1.0-mini-7A1B
-    - https://huggingface.co/OVHaiLLM/Olala-v1.0-mini-7A1B-GGUF
-    - https://github.com/OVHai-LLM/llama.cpp
-  icon: https://cdn-avatars.huggingface.co/v1/production/uploads/62cd7b157a036fc9941bb688/d22dF7Bz4v-4LTxgLYALu.jpeg
-  tags:
-    - llm
-    - gguf
-    - chat
-    - reasoning
-    - tools
-    - moe
-    - mamba
-    - multilingual
-    - cpu
-  files:
-    - filename: olala/models/Olala-v1.0-mini-7A1B-q6_k.gguf
-      sha256: 58a2b658158290687a431705c3c256c1331580ad4e8e99db55d03a8131d223c8
-      uri: huggingface://OVHaiLLM/Olala-v1.0-mini-7A1B-GGUF/Olala-v1.0-mini-7A1B-q6_k.gguf
-  overrides:
-    backend: olala
-    context_size: 32768
-    function:
-      automatic_tool_parsing_fallback: true
-      grammar:
-        disable: true
-    known_usecases:
-      - chat
-    name: olala-v1.0-mini-7a1b-q6-k
-    options:
-      - use_jinja:true
-    parameters:
-      model: olala/models/Olala-v1.0-mini-7A1B-q6_k.gguf
-      temperature: 0.8
-      top_k: 40
-      top_p: 0.9
-    template:
-      use_tokenizer_template: true
-- url: github:mudler/LocalAI/gallery/virtual.yaml@master
-  name: olala-v1.0-mini-7a1b-q8-0
-  description: |
-    Olala v1.0 mini 7A1B by OVHai LLM: a 6.8B-parameter hybrid model (Mamba3 state space layers
-    with mixture-of-experts, about 1B active parameters) with a 32768 token context, 36 languages,
-    reasoning with four effort levels and tool calling. This build is 8-bit (q8_0-safe2), about 6.9 GB. For x86 CPU.
-    It runs only on the olala backend, which builds the OVHai llama.cpp fork: upstream llama.cpp
-    cannot load the olala architecture. Context is at most 32768 and is shared by parallel
-    requests. The chat template takes a reasoning effort of disabled, low, medium (default) or high.
-    Do not quantize this model with generic recipes: they can produce NaN.
-  license: apache-2.0
-  urls:
-    - https://huggingface.co/OVHaiLLM/Olala-v1.0-mini-7A1B
-    - https://huggingface.co/OVHaiLLM/Olala-v1.0-mini-7A1B-GGUF
-    - https://github.com/OVHai-LLM/llama.cpp
-  icon: https://cdn-avatars.huggingface.co/v1/production/uploads/62cd7b157a036fc9941bb688/d22dF7Bz4v-4LTxgLYALu.jpeg
-  tags:
-    - llm
-    - gguf
-    - chat
-    - reasoning
-    - tools
-    - moe
-    - mamba
-    - multilingual
-    - cpu
-  files:
-    - filename: olala/models/Olala-v1.0-mini-7A1B-q8_0-safe2.gguf
-      sha256: 0bb4560fa6800b41d16a15507ad1843ca17c0849ce0cc989bca337dcf55136d7
-      uri: huggingface://OVHaiLLM/Olala-v1.0-mini-7A1B-GGUF/Olala-v1.0-mini-7A1B-q8_0-safe2.gguf
-  overrides:
-    backend: olala
-    context_size: 32768
-    function:
-      automatic_tool_parsing_fallback: true
-      grammar:
-        disable: true
-    known_usecases:
-      - chat
-    name: olala-v1.0-mini-7a1b-q8-0
-    options:
-      - use_jinja:true
-    parameters:
-      model: olala/models/Olala-v1.0-mini-7A1B-q8_0-safe2.gguf
-      temperature: 0.8
-      top_k: 40
-      top_p: 0.9
-    template:
-      use_tokenizer_template: true
-- url: github:mudler/LocalAI/gallery/virtual.yaml@master
-  name: olala-v1.0-mini-7a1b-bf16
-  description: |
-    Olala v1.0 mini 7A1B by OVHai LLM: a 6.8B-parameter hybrid model (Mamba3 state space layers
-    with mixture-of-experts, about 1B active parameters) with a 32768 token context, 36 languages,
-    reasoning with four effort levels and tool calling. This build is BF16 (16-bit), about 13.6 GB. Use this file on an NVIDIA GPU: the quantized files can produce NaN on GPU backends.
-    It runs only on the olala backend, which builds the OVHai llama.cpp fork: upstream llama.cpp
-    cannot load the olala architecture. Context is at most 32768 and is shared by parallel
-    requests. The chat template takes a reasoning effort of disabled, low, medium (default) or high.
-    Do not quantize this model with generic recipes: they can produce NaN.
-  license: apache-2.0
-  urls:
-    - https://huggingface.co/OVHaiLLM/Olala-v1.0-mini-7A1B
-    - https://huggingface.co/OVHaiLLM/Olala-v1.0-mini-7A1B-GGUF
-    - https://github.com/OVHai-LLM/llama.cpp
-  icon: https://cdn-avatars.huggingface.co/v1/production/uploads/62cd7b157a036fc9941bb688/d22dF7Bz4v-4LTxgLYALu.jpeg
-  tags:
-    - llm
-    - gguf
-    - chat
-    - reasoning
-    - tools
-    - moe
-    - mamba
-    - multilingual
-    - gpu
-    - cpu
-  files:
-    - filename: olala/models/Olala-v1.0-mini-7A1B-bf16.gguf
-      sha256: b266da8e292fb502b161ef0af413242f40c3d5736ebbcb5153fbf9c16bef5747
-      uri: huggingface://OVHaiLLM/Olala-v1.0-mini-7A1B-GGUF/Olala-v1.0-mini-7A1B-bf16.gguf
-  overrides:
-    backend: olala
-    context_size: 32768
-    function:
-      automatic_tool_parsing_fallback: true
-      grammar:
-        disable: true
-    known_usecases:
-      - chat
-    name: olala-v1.0-mini-7a1b-bf16
-    options:
-      - use_jinja:true
-    parameters:
-      model: olala/models/Olala-v1.0-mini-7A1B-bf16.gguf
-      temperature: 0.8
-      top_k: 40
-      top_p: 0.9
-    template:
-      use_tokenizer_template: true
-- url: github:mudler/LocalAI/gallery/virtual.yaml@master
   name: ternary-bonsai-2.5-27b
   description: |
     # Qwen3.8-27B
@@ -82257,5 +82126,153 @@
       - spec_type:draft-mtp
     parameters:
       model: llama-cpp/models/Qwen4-35B-A3B-UD-IQ3_XXS/Qwen4-35B-A3B-UD-IQ3_XXS-00001-of-00002.gguf
+    template:
+      use_tokenizer_template: true
+- url: github:mudler/LocalAI/gallery/virtual.yaml@master
+  name: qwen4-35b-a3b-cyber
+  description: |
+    # Qwen4-35B-A3B-Cyber
+
+    Full BF16 weights of Qwen/Qwen4-35B-A3B (`35B` total / `3B` active MoE with Hyper-Connections and Per-Layer Embeddings) modified for authorized cybersecurity research, red-team engineering, vulnerability analysis, and CTI workflows.
+
+    Ready-to-run imatrix GGUF quantizations (`Q3_K_M`, `IQ4_XS`, `Q4_K_M`, `Q5_K_M`, `Q6_K`, `Q8_0`), the unmodified vision projector (`mmproj`), `imatrix`, and a `74 MB` GGUF LoRA are in sergiogmn/Qwen4-35B-A3B-Cyber-GGUF.
+
+    MLX builds for Apple Silicon (vision encoder included, without MTP) are available in 4-bit (`32.2 GB`), 6-bit (`46.0 GB`), and 8-bit (`59.9 GB`).
+
+    > **Authorized Research Notice:** This checkpoint has intentionally reduced refusal behavior on technical security and offensive-cyber prompts so security practitioners can work on authorized assessments, exploit reproduction, detection engineering, and lab simulations without false refusals. It adds no guardrails back. Do not deploy it unfiltered to untrusted end users.
+
+    ## Summary
+
+    ...
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/sergiogmn/Qwen4-35B-A3B-Cyber-GGUF
+  tags:
+    - llm
+    - gguf
+  files:
+    - filename: llama-cpp/models/Qwen4-35B-A3B-Cyber-Q4_K_M/Qwen4-35B-A3B-Cyber-Q4_K_M.gguf
+      sha256: ec9f7bb8f191c4e89771199f17a8f32d0472d8fcd2707f4c9daffeab073e6d4a
+      uri: https://huggingface.co/sergiogmn/Qwen4-35B-A3B-Cyber-GGUF/resolve/main/Qwen4-35B-A3B-Cyber-Q4_K_M.gguf
+    - filename: llama-cpp/mmproj/Qwen4-35B-A3B-Cyber-Q4_K_M/mmproj-Qwen4-35B-A3B-BF16.gguf
+      sha256: b571c7c244a288c4945979e431fc798d0115151e8c5092a7df040706e0b77cfc
+      uri: https://huggingface.co/sergiogmn/Qwen4-35B-A3B-Cyber-GGUF/resolve/main/mmproj-Qwen4-35B-A3B-BF16.gguf
+  overrides:
+    backend: llama-cpp
+    function:
+      automatic_tool_parsing_fallback: true
+      grammar:
+        disable: true
+    known_usecases:
+      - chat
+    mmproj: llama-cpp/mmproj/Qwen4-35B-A3B-Cyber-Q4_K_M/mmproj-Qwen4-35B-A3B-BF16.gguf
+    options:
+      - use_jinja:true
+    parameters:
+      min_p: 0
+      model: llama-cpp/models/Qwen4-35B-A3B-Cyber-Q4_K_M/Qwen4-35B-A3B-Cyber-Q4_K_M.gguf
+      repeat_penalty: 1
+      temperature: 1
+      top_k: 20
+      top_p: 0.95
+    template:
+      use_tokenizer_template: true
+- url: github:mudler/LocalAI/gallery/virtual.yaml@master
+  name: qwen4-35b-a3b-abliterated-ud
+  description: |
+    # Read our How to Run Qwen4-35B-A3B Guide!
+    Unsloth Dynamic v3.1 GGUFs achieve superior accuracy for local inference.
+    Qwen4’s Engram offloads to SSD, reducing RAM/VRAM use. Unsloth Desktop automates this, enabling 3-bit GGUF run on 18GB RAM. You can swap n-grams. Engram Guide
+    MTP (optional) is built into every quant for faster inference. Read MTP Guide
+    To run, use Unsloth Desktop app or llama.cpp. See Qwen4-35B-A3B running in Unsloth Desktop:
+    # Qwen4-35B-A3B
+    Since the release of Qwen3.8-Flash-Next, the community has embraced the Qwen4 architecture with remarkable creativity. Built for efficient inference, the Qwen4 architecture has already found its way into a wide range of new use cases through community-driven work, especially in local, self-hosted deployment.
+    Meanwhile, we've been pushing hard to unlock the full potential of this next-generation architecture, culminating in Qwen4-Max, the flagship of the Qwen4 series: an ultra-sparse model designed for long-horizon agentic applications, with cost-effectiveness optimized across the board.
+    ...
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF
+  icon: https://github.com/unslothai/unsloth/raw/main/images/unsloth%20new%20logo.png
+  tags:
+    - llm
+    - gguf
+    - reasoning
+  files:
+    - filename: llama-cpp/models/Qwen4-35B-A3B-abliterated-UD-Q4_K_M/Qwen4-35B-A3B-abliterated-UD-Q4_K_M-00001-of-00002.gguf
+      sha256: 93808e18f16e4b34ed3a40d016f1eaa4464e520ccc4b247cba1d842d71137f4a
+      uri: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF/resolve/main/UD-Q4_K_M/Qwen4-35B-A3B-abliterated-UD-Q4_K_M-00001-of-00002.gguf
+    - filename: llama-cpp/models/Qwen4-35B-A3B-abliterated-UD-Q4_K_M/Qwen4-35B-A3B-abliterated-UD-Q4_K_M-00002-of-00002.gguf
+      sha256: 419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4
+      uri: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF/resolve/main/UD-Q4_K_M/Qwen4-35B-A3B-abliterated-UD-Q4_K_M-00002-of-00002.gguf
+    - filename: llama-cpp/mmproj/Qwen4-35B-A3B-abliterated-UD-Q4_K_M/mmproj-BF16.gguf
+      sha256: db3ccef727493272bd338ca87a3e186caaf5fe442118de1c561f7e07ac15a70e
+      uri: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF/resolve/main/mmproj-BF16.gguf
+  overrides:
+    backend: llama-cpp
+    function:
+      automatic_tool_parsing_fallback: true
+      grammar:
+        disable: true
+    known_usecases:
+      - chat
+    mmproj: llama-cpp/mmproj/Qwen4-35B-A3B-abliterated-UD-Q4_K_M/mmproj-BF16.gguf
+    options:
+      - use_jinja:true
+      - spec_type:draft-mtp
+    parameters:
+      min_p: 0
+      model: llama-cpp/models/Qwen4-35B-A3B-abliterated-UD-Q4_K_M/Qwen4-35B-A3B-abliterated-UD-Q4_K_M-00001-of-00002.gguf
+      repeat_penalty: 1
+      temperature: 1
+      top_k: 20
+      top_p: 0.95
+    template:
+      use_tokenizer_template: true
+- url: github:mudler/LocalAI/gallery/virtual.yaml@master
+  name: qwen4-35b-a3b-gsq-rco
+  description: |
+    # Qwen4-35B-A3B
+    > [!Note]
+    > This repository contains model weights and configuration files for the post-trained model in the Hugging Face Transformers format.
+    >
+    > These artifacts are compatible with Hugging Face Transformers, vLLM, SGLang, TokenSpeed, etc.
+    > [!Tip]
+    > For users seeking managed, scalable inference without infrastructure maintenance, the official Qwen API service is provided by Qwen Cloud.
+    >
+    > In particular, **Qwen4-35B-A3B** is served under the model name `qwen4-35b-a3b`, with more production features, e.g., official built-in tools. For more information, please refer to the Qwen4-35B-A3B Overview.
+    Since the release of Qwen3.8-Flash-Next, the community has embraced the Qwen4 architecture with remarkable creativity. Built for efficient inference, the Qwen4 architecture has already found its way into a wide range of new use cases through community-driven work, especially in local, self-hosted deployment.
+    ...
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
+  icon: https://qianwen-res.oss-cn-beijing.aliyuncs.com/qwen4-35ba3b/score.png
+  tags:
+    - llm
+    - gguf
+  files:
+    - filename: llama-cpp/models/Qwen4-35B-A3B-GSQ-RCO-Q2_K_XL/Qwen4-35B-A3B-GSQ-RCO-Q2_K_XL-00001-of-00002.gguf
+      sha256: a8b4b6a39d44fb17547b1fecf2882d59cd9b49de3c2c67ac666c2cbccfc28de8
+      uri: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/resolve/main/Qwen4-35B-A3B-GSQ-RCO-Q2_K_XL-00001-of-00002.gguf
+    - filename: llama-cpp/mmproj/Qwen4-35B-A3B-GSQ-RCO-Q2_K_XL/mmproj-Qwen4-35B-A3B-BF16.gguf
+      sha256: 93d26db1c905ea7fe0635cd85ff7622c477b94dc5d6fbe3f9926a14ad123d69a
+      uri: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/resolve/main/mmproj-Qwen4-35B-A3B-BF16.gguf
+  overrides:
+    backend: llama-cpp
+    function:
+      automatic_tool_parsing_fallback: true
+      grammar:
+        disable: true
+    known_usecases:
+      - chat
+    mmproj: llama-cpp/mmproj/Qwen4-35B-A3B-GSQ-RCO-Q2_K_XL/mmproj-Qwen4-35B-A3B-BF16.gguf
+    options:
+      - use_jinja:true
+    parameters:
+      min_p: 0
+      model: llama-cpp/models/Qwen4-35B-A3B-GSQ-RCO-Q2_K_XL/Qwen4-35B-A3B-GSQ-RCO-Q2_K_XL-00001-of-00002.gguf
+      repeat_penalty: 1
+      temperature: 1
+      top_k: 20
+      top_p: 0.95
     template:
       use_tokenizer_template: true

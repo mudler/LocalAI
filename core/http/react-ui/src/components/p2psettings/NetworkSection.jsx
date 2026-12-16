@@ -2,6 +2,7 @@
 import { useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button, Callout, StatusChip, Switch } from '../ui'
+import { LanSection } from '../p2p/LanPairing'
 import Icon from '../Icon'
 import { RELAY_MODES, modeChoices, parsePeerList } from './p2pSettingsModel'
 
@@ -126,6 +127,7 @@ export default function NetworkSection({ settings, authEnabled, saving, onSave }
             meta={t('network.defaultOn')} checked={settings.p2p_mdns} disabled={busy}
             onChange={(v) => onSave({ p2p_mdns: v })}
           />
+          {share && settings.p2p_mdns && <LanSection />}
           <div className="p2ps-edit" data-field="p2p_bootstrap_peers">
             <label className="st-row__label" htmlFor="p2ps-bootstrap">{t('network.bootstrap.title')}</label>
             <p className="st-row__desc" id="p2ps-bootstrap-desc">{t('network.bootstrap.desc')}</p>

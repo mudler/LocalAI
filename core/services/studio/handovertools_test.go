@@ -206,8 +206,20 @@ var _ = Describe("the bot's handover_jobs tool", func() {
 
 	It("lists the jobs again in a new chat on the same conversation after /new", func() {
 		r := newHandoverRig(sh, st, hs, script)
+		settled := make(chan struct{}, 1)
+		r.conns.OnSettleForTest(func(ok bool) {
+			if ok {
+				select {
+				case settled <- struct{}{}:
+				default:
+				}
+			}
+		})
 		parent := r.message(11, "hello")
 		put(r, parent, "AAAA", nil)
+		// The turn is over before its reply is: /new is refused as busy until
+		// the reply gives the chat up.
+		Eventually(settled, "10s").Should(Receive())
 		r.bot.say(40, 11, "Ada", "ada", "/new")
 		on("list", call(`{"action":"list"}`)...)
 		r.bot.say(41, 11, "Ada", "ada", "list")

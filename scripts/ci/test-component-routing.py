@@ -15,8 +15,6 @@ ROOT = Path(__file__).resolve().parents[2]
 SPECS = ['core/http/react-ui/e2e/' + p for p in ('agents-edit.spec.js', 'ui-quality.spec.js')]
 GUEST = 'addons/sandbox/images/guest/python-requirements.txt'
 PINS = ['backend/python/' + p for p in (
-    'outetts/requirements-cpu.txt', 'outetts/requirements-cublas12.txt',
-    'outetts/requirements-cublas13.txt', 'outetts/requirements-hipblas.txt',
     'sglang/requirements-cpu.txt', 'sglang/requirements-cublas12.txt',
     'vllm-omni/requirements-cublas12.txt', 'whisper-medusa/requirements-cpu.txt',
     'whisper-medusa/requirements-cublas12.txt', 'whisper-medusa/requirements.txt')]

@@ -582,7 +582,11 @@ var _ = Describe("an unattended agent run that calls the tools of the calling ad
 		phone := out["id"].(string)
 		code, out = send(http.MethodPut, "/api/chats/connectors/"+phone+"/notify", map[string]any{"chat": "11"})
 		Expect(code).To(Equal(200), "%v", out)
-		code, out = send(http.MethodPut, "/api/addons/"+addonID+"/delegation", map[string]any{"binding": phone, "delegatedAgents": []any{
+		// The add-on sends the file with no purpose, which goes to a default
+		// connection. A new choice is not one until the person turns it on.
+		code, out = send(http.MethodPut, "/api/addons/"+addonID+"/delegation", map[string]any{"connections": []any{
+			map[string]any{"binding": phone, "default": true, "purposes": []string{"questions", "results"}},
+		}, "delegatedAgents": []any{
 			choice(courier, attachTool, "write_file"),
 		}, "showToolNames": true})
 		Expect(code).To(Equal(200), "%v", out)

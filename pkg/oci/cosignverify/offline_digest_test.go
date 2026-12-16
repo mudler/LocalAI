@@ -284,7 +284,9 @@ var _ = Describe("verification of an exported bundle", func() {
 		reg, _ := signedByCosignWithoutReferrersAPI(signed)
 		for _, ref := range []string{"registry.invalid/image@" + subject, "registry.invalid/image:v1"} {
 			reg.manifests["v1"] = reg.manifests[subject]
-			exported, err := ExportBundle(context.Background(), ref, inMemory(reg))
+			v, err := NewVerifierWithTrustedMaterial(policy, nil, inMemory(reg), authority)
+			Expect(err).NotTo(HaveOccurred())
+			exported, err := v.ExportBundle(context.Background(), ref)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(VerifyDigest(policy, authority, mustHash(subject), exported)).To(Succeed())
 		}
@@ -292,7 +294,9 @@ var _ = Describe("verification of an exported bundle", func() {
 
 	It("reports an unsigned image on export", func() {
 		reg := &fakeRegistry{manifests: map[string]manifestEntry{}}
-		_, err := ExportBundle(context.Background(), "registry.invalid/image@sha256:"+hexValue, inMemory(reg))
+		v, err := NewVerifierWithTrustedMaterial(policy, nil, inMemory(reg), authority)
+		Expect(err).NotTo(HaveOccurred())
+		_, err = v.ExportBundle(context.Background(), "registry.invalid/image@sha256:"+hexValue)
 		Expect(err).To(MatchError(ErrPolicyRejected))
 	})
 })

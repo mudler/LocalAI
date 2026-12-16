@@ -147,12 +147,17 @@ var _ = Describe("registered addon routes with real authentication", func() {
 			// The undo of one change a chat made at once: a browser session only.
 			"POST /api/addons/resources/:resourceId/changes/:changeId/undo": true,
 			// The UI-only data recovery: backups, restore and purge.
-			"POST /api/addons/:id/recovery/backup":        true,
-			"POST /api/addons/:id/recovery/verify":        true,
-			"POST /api/addons/:id/recovery/restore":       true,
-			"POST /api/addons/:id/recovery/delete-backup": true,
-			"POST /api/addons/:id/recovery/prune":         true,
-			"POST /api/addons/:id/purge":                  true,
+			"POST /api/addons/recovery/portable/inventory": true,
+			"POST /api/addons/recovery/portable/export":    true,
+			"POST /api/addons/recovery/portable/preview":   true,
+			"POST /api/addons/recovery/portable/restore":   true,
+			"POST /api/addons/recovery/portable/handoff":   true,
+			"POST /api/addons/:id/recovery/backup":         true,
+			"POST /api/addons/:id/recovery/verify":         true,
+			"POST /api/addons/:id/recovery/restore":        true,
+			"POST /api/addons/:id/recovery/delete-backup":  true,
+			"POST /api/addons/:id/recovery/prune":          true,
+			"POST /api/addons/:id/purge":                   true,
 			// Update detection: the check and the explicit upgrade.
 			"POST /api/addons/:id/update/check": true,
 			"POST /api/addons/:id/upgrade":      true,

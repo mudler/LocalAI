@@ -58,7 +58,7 @@ var _ = Describe("LoadModelEndpoint (/backend/load)", func() {
 		modelLoader = model.NewModelLoader(systemState) // no backends installed
 
 		app = echo.New()
-		app.POST("/backend/load", LoadModelEndpoint(configLoader, modelLoader, appConfig))
+		app.POST("/backend/load", LoadModelEndpoint(configLoader, modelLoader, appConfig, nil))
 	})
 
 	AfterEach(func() {

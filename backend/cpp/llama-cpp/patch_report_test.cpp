@@ -46,6 +46,8 @@ static nlohmann::json gb10_report() {
     return nlohmann::json::parse(R"({"devices":[{"index":0,"name":"NVIDIA GB10","arch":"sm_121","integrated":true,
         "switches":{"localai_mmq_group":{"state":"on"},
         "localai_gdn_mma":{"state":"off"},
+        "localai_ssm_conv_prefill":{"state":"on"},
+        "localai_direct_pack":{"state":"on"},
         "localai_pdl_stage":{"state":"on"},"localai_mmq_few_start":{"state":"on"},
         "localai_moe_group_small":{"state":"on","detail":"q5_0,mxfp4"},
         "localai_mmq_stream_k_order":{"state":"on"},"localai_fa_ncols2":{"state":"off"},"localai_mmq_fused_iq":{"state":"on"},"localai_fa_q4_0_rows":{"state":"on"},"localai_li_small_tile":{"state":"on"},"localai_hc_norm":{"state":"on"},
@@ -92,6 +94,8 @@ int main() {
         EXPECT(state_of(r, "localai_mtp_lookup") == "on");
         EXPECT(state_of(r, "localai_mmq_group") == "on");
         EXPECT(state_of(r, "localai_gdn_mma") == "off");
+        EXPECT(state_of(r, "localai_ssm_conv_prefill") == "on");
+        EXPECT(state_of(r, "localai_direct_pack") == "on");
         const auto off = build_engine_defaults({}, nullptr, {}, env_of({{"LLAMA_LOCALAI_MTP_LOOKUP", "0"}}));
         EXPECT(state_of(off, "localai_mtp_lookup") == "off");
         EXPECT(state_of(r, "localai_li_small_tile") == "on");
@@ -118,6 +122,7 @@ int main() {
         const auto r = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA Thor", true}}, rep, {}, env_of({}));
         EXPECT(state_of(r, "localai_split_gate") == "on");
         EXPECT(state_of(r, "localai_small_k_inclusive") == "on");
+        EXPECT(state_of(r, "localai_direct_pack") == "not_used");
         EXPECT(state_of(r, "localai_mmvq_geom") == "on");
         EXPECT(state_of(r, "localai_li_small_tile") == "on");
     }
@@ -125,14 +130,16 @@ int main() {
     // RDNA 3.5 permits both mat-vec overrides. HIP excludes the norm fusion.
     {
         const auto rep = nlohmann::json::parse(R"({"devices":[{"index":0,"name":"AMD Radeon 8060S Graphics","arch":"gfx1151",
-            "switches":{"localai_moe_group_small":{"state":"on"},"localai_mmvq_geom":{"state":"on"},"localai_hc_norm":{"state":"not_used"}}}]})");
+            "switches":{"localai_ssm_conv_prefill":{"state":"on"},"localai_moe_group_small":{"state":"on"},"localai_mmvq_geom":{"state":"on"},"localai_hc_norm":{"state":"not_used"}}}]})");
         const auto r = build_engine_defaults({{"ROCm0", "ROCm", "AMD Radeon 8060S Graphics", true}}, rep,
             {{"localai_moe_group_small", "model"}, {"localai_mmvq_geom", "model"}, {"localai_hc_norm", "model"}},
             env_of({{"LLAMA_LOCALAI_MOE_GROUP_SMALL", "1"}, {"LLAMA_LOCALAI_MMVQ_GEOM", "1"}, {"LLAMA_LOCALAI_HC_NORM", "1"}}));
         EXPECT(r["devices"][0]["generation"] == "gfx1151");
+        EXPECT(state_of(r, "localai_ssm_conv_prefill") == "on");
         EXPECT(state_of(r, "localai_moe_group_small") == "on");
         EXPECT(state_of(r, "localai_mmvq_geom") == "on");
         EXPECT(state_of(r, "localai_hc_norm") == "not_used");
+        EXPECT(state_of(r, "localai_direct_pack") == "not_used");
         EXPECT(find_switch(r, "localai_hc_norm")->value("set_by", std::string()) == "model");
     }
 
@@ -148,6 +155,19 @@ int main() {
         EXPECT(state_of(r, "localai_drop_page_cache") == "not_used");
         // a switch the report does not name stays not used
         EXPECT(state_of(r, "localai_rdna35_q6k_mmq") == "not_used");
+    }
+
+    // SM120 alone does not determine eligibility. Preserve the device report.
+    {
+        auto rep = nlohmann::json::parse(R"({"devices":[{"index":0,"name":"NVIDIA GeForce RTX 5090","arch":"sm_120","integrated":false,
+            "switches":{"localai_direct_pack":{"state":"on"}}}]})");
+        const std::vector<report_device> devices = {{"CUDA0", "CUDA", "NVIDIA GeForce RTX 5090", false}};
+        for (const char * state : {"on", "off", "not_used"}) {
+            rep["devices"][0]["switches"]["localai_direct_pack"]["state"] = state;
+            const auto r = build_engine_defaults(devices, rep, {}, env_of({}));
+            EXPECT(r["devices"][0]["generation"] == "sm_120");
+            EXPECT(state_of(r, "localai_direct_pack") == state);
+        }
     }
 
     // Two GPUs: a patch on for one of them is on for the load.

@@ -742,6 +742,59 @@ struct slot_in {
     int64_t n_ctx; // tokens in the slot's context
 };
 
+// At eight synchronized streams a few extra draft tokens leave the other
+// streams verifying a succession of smaller batches. Pause this short burst
+// together. Never inherit a pause across slot reuse or a long residual.
+class short_mtp_group {
+public:
+    struct request {
+        int32_t limit;
+        int32_t remaining;
+        bool eligible;
+    };
+
+    template<class GetRequest>
+    bool pause(const std::vector<slot_in> & in, GetRequest get) {
+        bool same = active;
+        const bool draining = active && !in.empty() && in.size() < 8;
+        active = false;
+        if (!draining && in.size() != 8) {
+            return false;
+        }
+        unsigned seen = 0;
+        int32_t limit = 0, progress = 0;
+        for (const auto & s : in) {
+            if (s.id < 0 || s.id >= 8 || (seen & (1u << s.id))) {
+                return false;
+            }
+            seen |= 1u << s.id;
+            const auto r = get(s.id);
+            if (!r.eligible || r.limit <= 0 || r.limit > 256 || r.remaining <= 0 ||
+                    (limit && r.limit != limit)) {
+                return false;
+            }
+            limit = r.limit;
+            same = same && tasks[s.id] == s.task;
+            progress = std::max(progress, r.limit - r.remaining);
+            if (draining && r.remaining > 8) {
+                return false;
+            }
+        }
+        if (!same && (draining || progress > 8)) {
+            return false; // do not join an existing decode midway
+        }
+        for (const auto & s : in) {
+            tasks[s.id] = s.task;
+        }
+        active = true;
+        return true;
+    }
+
+private:
+    bool active = false;
+    int64_t tasks[8] = {-1, -1, -1, -1, -1, -1, -1, -1};
+};
+
 // One fresh draft at trim time.
 struct draft_in {
     int32_t       id;    // slot index

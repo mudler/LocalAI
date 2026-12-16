@@ -6,7 +6,7 @@
 # master and hit the limit on a PR, and nothing reported the drift until a job
 # died. This check makes the margin visible: it writes a table of the slowest
 # jobs to the step summary and fails when a llama.cpp-family job (llama-cpp,
-# ik-llama-cpp, turboquant, bonsai, olala) ran longer than LIMIT_MINUTES.
+# ik-llama-cpp, bonsai) ran longer than LIMIT_MINUTES.
 #
 # Usage: backend-build-timings.sh <run-id> [attempt]
 # Env:   GH_TOKEN, GITHUB_REPOSITORY (owner/name), LIMIT_MINUTES (default 240),
@@ -19,7 +19,7 @@ ATTEMPT=${2:-1}
 LIMIT_MINUTES=${LIMIT_MINUTES:-240}
 TOP=${TOP:-20}
 SUMMARY=${GITHUB_STEP_SUMMARY:-/dev/stdout}
-FAMILY_RE='-(llama-cpp|ik-llama-cpp|turboquant|bonsai|olala)[,) ]'
+FAMILY_RE='-(llama-cpp|ik-llama-cpp|bonsai)[,) ]'
 
 if [ -n "${JOBS_JSON:-}" ]; then
   jobs=$(cat "$JOBS_JSON")

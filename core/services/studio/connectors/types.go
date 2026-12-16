@@ -364,6 +364,7 @@ type SenderNoter interface {
 
 // Store keeps bindings and the state of their loops.
 type Store interface {
+	RestoreStore
 	PutBinding(ctx context.Context, b Binding) error
 	GetBinding(ctx context.Context, id string) (Binding, error)
 	ListBindings(ctx context.Context, owner string) ([]Binding, error)

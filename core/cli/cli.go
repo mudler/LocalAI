@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"github.com/mudler/LocalAI/core/cli/authcmd"
 	"github.com/mudler/LocalAI/core/cli/benchmark"
 	"github.com/mudler/LocalAI/core/cli/cluster"
 	cliContext "github.com/mudler/LocalAI/core/cli/context"
@@ -9,6 +10,7 @@ import (
 var CLI struct {
 	cliContext.Context `embed:""`
 	Benchmark          benchmark.Command `cmd:"" help:"Benchmark configured text models against a running LocalAI server"`
+	Auth               authcmd.Command   `cmd:"" help:"Recover local accounts through direct database access"`
 
 	Cluster         cluster.Command    `cmd:"" help:"Read or store the settings of a distributed cluster through a running frontend"`
 	Run             RunCMD             `cmd:"" help:"Run LocalAI, this the default command if no other command is specified. Run 'local-ai run --help' for more information" default:"withargs"`

@@ -101,7 +101,9 @@ func (a *Application) studioMCPModelConfig(model string) (config.ModelConfig, bo
 		xlog.Warn("Chats: cannot resolve the model alias for MCP", "model", model, "error", err)
 		return config.ModelConfig{}, false
 	}
-	return *resolved, true
+	out := *resolved
+	out.MCP = out.EffectiveMCP()
+	return out, true
 }
 
 // studioModelMCPServers lists the servers of the model's own MCP configuration

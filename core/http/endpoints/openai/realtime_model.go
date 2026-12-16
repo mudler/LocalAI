@@ -392,15 +392,23 @@ func (m *wrappedModel) Predict(ctx context.Context, messages schema.Messages, im
 		}
 	}
 
-	// A routed turn dispatches to the router's pick: chains as router
-	// candidates are not resolved here.
-	if routed || !m.isChainStage(config.PipelineStageLLM) {
+	// A routed turn dispatches to the router's pick, which can be a chain of
+	// its own; else the LLM stage can be one.
+	chained := !routed && m.isChainStage(config.PipelineStageLLM) || routed && turnCfg.IsFailover()
+	if !chained {
 		return infer(turnCfg, tokenCallback)
 	}
 
 	return func() (backend.LLMResponse, error) {
 		var resp backend.LLMResponse
-		err := m.stageCall(ctx, config.PipelineStageLLM, turnCfg, func(cfg *config.ModelConfig, commit func()) error {
+		call := func(fn func(*config.ModelConfig, func()) error) error {
+			if !routed {
+				return m.stageCall(ctx, config.PipelineStageLLM, turnCfg, fn)
+			}
+			return failover.Run(ctx, m.failover, m.confLoader, m.appConfig, turnCfg,
+				func(_ context.Context, cfg *config.ModelConfig, commit func()) error { return fn(cfg, commit) })
+		}
+		err := call(func(cfg *config.ModelConfig, commit func()) error {
 			if m.tuneLLM != nil {
 				m.tuneLLM(cfg)
 			}
@@ -618,7 +626,12 @@ func (m *wrappedModel) routeTurn(ctx context.Context, req *schema.OpenAIRequest)
 		classifier = nil
 	}
 	loader := func(name string) (*config.ModelConfig, error) {
-		return m.confLoader.LoadModelConfigFileByNameDefaultOptions(name, m.appConfig)
+		cfg, err := m.confLoader.LoadModelConfigFileByNameDefaultOptions(name, m.appConfig)
+		if err != nil {
+			return nil, err
+		}
+		resolved, _, err := m.confLoader.ResolveAlias(cfg)
+		return resolved, err
 	}
 	probe := middleware.OpenAIProbeFromRequest(req)
 
@@ -745,6 +758,30 @@ func (m *wrappedModel) scoreConfig() *config.ModelConfig {
 	return m.LLMConfig
 }
 
+// scoreStage is the pipeline stage that holds the scoring model.
+func (m *wrappedModel) scoreStage() string {
+	if m.ScoreConfig != nil {
+		return stageClassifier
+	}
+	return config.PipelineStageLLM
+}
+
+// stageScorer scores through the failover plan of its stage, when it has one.
+type stageScorer struct {
+	model *wrappedModel
+	stage string
+	cfg   *config.ModelConfig
+}
+
+func (s *stageScorer) Score(ctx context.Context, prompt string, stablePrefixLen int, candidates []string) ([]backend.CandidateScore, error) {
+	var out []backend.CandidateScore
+	err := s.model.stageCall(ctx, s.stage, s.cfg, func(cfg *config.ModelConfig, _ func()) (err error) {
+		out, err = backend.NewScorer(s.model.modelLoader, *cfg, s.model.appConfig).Score(ctx, prompt, stablePrefixLen, candidates)
+		return err
+	})
+	return out, err
+}
+
 // classifierFor returns a ScoreClassifier for the given option set,
 // reusing the previous one while options and normalization are unchanged
 // (construction parses the scoring model's chat template).
@@ -764,8 +801,15 @@ func (m *wrappedModel) classifierFor(options []types.ClassifierOption, normaliza
 		return nil, fmt.Errorf("classifier: no options to score")
 	}
 
+	// A chain stage renders with the template of the target that serves now,
+	// and builds the classifier again when that changes.
+	stage := m.scoreStage()
+	cfg := m.activeConfig(stage, scoreCfg)
+
 	var key strings.Builder
 	key.WriteString(normalization)
+	key.WriteString("\x1f")
+	key.WriteString(cfg.Name)
 	for _, o := range options {
 		key.WriteString("\x1f")
 		key.WriteString(o.ID)
@@ -781,7 +825,6 @@ func (m *wrappedModel) classifierFor(options []types.ClassifierOption, normaliza
 		return m.classifier, nil
 	}
 
-	cfg := m.scoreConfig()
 	policies := make([]router.ScorePolicy, 0, len(options))
 	for _, o := range options {
 		if o.ID == "" || o.Description == "" {
@@ -799,9 +842,18 @@ func (m *wrappedModel) classifierFor(options []types.ClassifierOption, normaliza
 		CacheCap:      0,
 		Normalization: normalization,
 	}
-	if m.routerDeps != nil && m.routerDeps.TokenCounter != nil && cfg.ContextSize != nil {
-		opts.TokenCounter = m.routerDeps.TokenCounter(cfg.Name)
-		opts.MaxContextTokens = *cfg.ContextSize
+	counter, window := cfg.Name, 0
+	if cfg.ContextSize != nil {
+		window = *cfg.ContextSize
+	}
+	if chain := m.chainConfig(m.confLoader, stage); chain != nil {
+		// Any target can score: count through the chain, against the
+		// smallest window.
+		counter, window = chain.Name, chain.ChainContextSize()
+	}
+	if m.routerDeps != nil && m.routerDeps.TokenCounter != nil && window > 0 {
+		opts.TokenCounter = m.routerDeps.TokenCounter(counter)
+		opts.MaxContextTokens = window
 	}
 	for i := range options {
 		if options[i].Tool != nil && len(options[i].Tool.Slots) > 0 {
@@ -825,7 +877,7 @@ func (m *wrappedModel) classifierFor(options []types.ClassifierOption, normaliza
 		opts.StopToken = st
 	}
 
-	scorer := backend.NewScorer(m.modelLoader, *cfg, m.appConfig)
+	scorer := &stageScorer{model: m, stage: stage, cfg: cfg}
 	m.classifier = router.NewScoreClassifier(policies, scorer, opts)
 	m.classifierKey = key.String()
 	return m.classifier, nil
@@ -946,21 +998,25 @@ func (m *wrappedModel) FillToolArguments(ctx context.Context, messages schema.Me
 	// completion. The completion usecase must be declared alongside score
 	// — bootstrap-style configs use known_usecases: [chat, completion,
 	// score].
-	cfg := *m.scoreConfig()
-	if !cfg.HasUsecases(config.FLAG_COMPLETION) {
+	if !m.scoreConfig().HasUsecases(config.FLAG_COMPLETION) {
 		return "", nil, fmt.Errorf("classifier: slot filling requires completion in the scoring model's known_usecases")
 	}
-	cfg.Grammar = slotFillGrammar(slots)
+	grammar := slotFillGrammar(slots)
 	maxTokens := slotFillMaxTokens(slots)
 	temperature := 0.0
-	cfg.Maxtokens = &maxTokens
-	cfg.Temperature = &temperature
-
-	fn, err := backend.ModelInference(ctx, prompt, nil, nil, nil, nil, m.modelLoader, &cfg, m.confLoader, m.appConfig, nil, "", "", nil, nil, nil, nil)
-	if err != nil {
-		return "", nil, fmt.Errorf("classifier: slot fill inference: %w", err)
-	}
-	resp, err := fn()
+	var resp backend.LLMResponse
+	err = m.stageCall(ctx, m.scoreStage(), m.scoreConfig(), func(served *config.ModelConfig, _ func()) error {
+		cfg := *served
+		cfg.Grammar = grammar
+		cfg.Maxtokens = &maxTokens
+		cfg.Temperature = &temperature
+		fn, err := backend.ModelInference(ctx, prompt, nil, nil, nil, nil, m.modelLoader, &cfg, m.confLoader, m.appConfig, nil, "", "", nil, nil, nil, nil)
+		if err != nil {
+			return err
+		}
+		resp, err = fn()
+		return err
+	})
 	if err != nil {
 		return "", nil, fmt.Errorf("classifier: slot fill inference: %w", err)
 	}
@@ -985,7 +1041,7 @@ func (m *wrappedModel) Warmup(ctx context.Context) error {
 	}
 	// The scoring model is a separate stage only when it isn't the LLM.
 	if m.ScoreConfig != nil && m.ScoreConfig != m.LLMConfig {
-		stages = append(stages, backend.PreloadStage{Role: "classifier", Cfg: m.ScoreConfig})
+		stages = append(stages, backend.PreloadStage{Role: stageClassifier, Cfg: m.ScoreConfig})
 	}
 	return m.warmStages(ctx, m.modelLoader, m.appConfig, stages)
 }
@@ -1298,6 +1354,9 @@ func newModel(pipeline *config.Pipeline, cl *config.ModelConfigLoader, ml *model
 	if pipeline.Classifier != nil && pipeline.Classifier.Model != "" {
 		cfgScore, err = cl.LoadResolvedModelConfig(pipeline.Classifier.Model, ml.ModelPath, appConfig.ToConfigLoaderOptions()...)
 		if err != nil {
+			return nil, fmt.Errorf("failed to load classifier scoring config: %w", err)
+		}
+		if cfgScore, err = sr.resolveStage(stageClassifier, cfgScore); err != nil {
 			return nil, fmt.Errorf("failed to load classifier scoring config: %w", err)
 		}
 		if valid, err := cfgScore.Validate(); !valid {

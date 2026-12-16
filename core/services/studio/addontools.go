@@ -103,6 +103,10 @@ type AddonGate interface {
 	Unavailable(ctx context.Context, user, addonID string, workspace bool) string
 }
 
+// withListMemo lets the listings of one build of tools share the apps list of
+// the add-on owner (see addontools.WithListMemo).
+func withListMemo(ctx context.Context) (context.Context, func()) { return addontools.WithListMemo(ctx) }
+
 // holdForPerson marks a call whose write must wait for the person, even in a
 // chat that applies the writes of an add-on at once.
 func holdForPerson(ctx context.Context) context.Context { return addontools.HoldForPerson(ctx) }

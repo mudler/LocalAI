@@ -1,4 +1,5 @@
 {
+  "lanInstance": "LAN instance",
   "title": "Sharing",
   "supporting": "Devices and remotes that reach this server over P2P, and the invites that let them in.",
   "loadStatusFailed": "Could not read the state of P2P.",

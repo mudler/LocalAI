@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useContext, Suspense } from 'react'
 import { RegistryContext } from './addons/registryContext'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { LanPairingProvider } from './components/p2p/LanPairing'
 import Sidebar from './components/Sidebar'
 import { ToastContainer, useToast } from './components/Toast'
 import { systemApi } from './utils/api'
@@ -142,6 +143,7 @@ export default function App() {
   // updates and the way to the Updates page.
   return (
     <ViewAsProvider>
+    <LanPairingProvider key={user?.id} adminId={authEnabled && isAdmin && user?.id}>
     <UpdatesProvider features={features}>
     <InboxProvider features={features}>
     {/* The Administration sidebar draws its counts from the summary, so the
@@ -246,6 +248,7 @@ export default function App() {
     </OperateSummaryProvider>
     </InboxProvider>
     </UpdatesProvider>
+    </LanPairingProvider>
     </ViewAsProvider>
   )
 }

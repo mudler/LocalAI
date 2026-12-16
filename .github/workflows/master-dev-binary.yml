@@ -186,7 +186,9 @@ jobs:
           set -euo pipefail
           title="Development build ($(printf '%.7s' "${SHA}"))"
           if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
-            gh release edit "${RELEASE_TAG}" --prerelease --latest=false \
+            # A release whose tag was deleted and made again is a draft, and the
+            # API of the launcher cannot read a draft: publish it again here.
+            gh release edit "${RELEASE_TAG}" --draft=false --prerelease --latest=false \
               --title "${title}" --notes-file notes.md
           else
             gh release create "${RELEASE_TAG}" --verify-tag --prerelease --latest=false \

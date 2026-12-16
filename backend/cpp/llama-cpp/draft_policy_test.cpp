@@ -864,7 +864,43 @@ static void test_multi_takes_the_users_length() {
     EXPECT(lose.draft_steps < 0.15 * lose.steps, "the user's length is still kept only while it pays");
 }
 
+static void test_short_mtp_group() {
+    short_mtp_group group;
+    std::vector<slot_in> in;
+    short_mtp_group::request req{128, 127, true};
+    auto get = [&](int) { return req; };
+    for (int i = 0; i < 8; ++i) {
+        in.push_back({i, i, 6, 512});
+        EXPECT(group.pause(in, get) == (i == 7), "only a full burst can start a pause");
+    }
+    req.remaining = 42;
+    EXPECT(group.pause(in, get), "same eight tasks continue together");
+    in.pop_back();
+    EXPECT(!group.pause(in, get), "early completion leaves a long residual");
+    req.remaining = 2;
+    EXPECT(!group.pause(in, get), "a partial batch cannot rejoin");
+    in.push_back({7, 7, 6, 512});
+    req = {512, 96, true};
+    EXPECT(!group.pause(in, get), "use original generation budget, not remaining tokens");
+    req = {-1, -1, true};
+    EXPECT(!group.pause(in, get), "unbounded request");
+    req = {128, 126, false};
+    EXPECT(!group.pause(in, get), "honor sampler and replay exclusions");
+    req = {128, 126, true};
+    EXPECT(!group.pause(in, [&](int i) {
+        return i == 0 ? short_mtp_group::request{64, 63, true} : req;
+    }), "different generation limits");
+    EXPECT(group.pause(in, get), "synchronized burst");
+    req.remaining = 8;
+    in.resize(1);
+    EXPECT(group.pause(in, get), "same task finishes its final eight tokens");
+    in.front().task = 99;
+    EXPECT(!group.pause(in, get), "slot reuse does not inherit the pause");
+    EXPECT(!group.pause({}, get), "empty batch");
+}
+
 int main() {
+    test_short_mtp_group();
     test_counts();
     test_calibration();
     test_curve();

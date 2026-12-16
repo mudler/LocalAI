@@ -140,7 +140,10 @@ export interface InstallFs {
   /** undefined when the path does not exist. */
   readText(p: string): Promise<string | undefined>
   writeTextAtomic(p: string, text: string): Promise<void>
-  openWriter(p: string): Promise<FileWriter>
+  /** Truncates, unless `append` is set. */
+  openWriter(p: string, append?: boolean): Promise<FileWriter>
+  /** The names in a directory; none when it does not exist. */
+  list(dir: string): Promise<string[]>
   copyFile(src: string, dst: string): Promise<void>
   rename(from: string, to: string): Promise<void>
   /** Remove a file or directory; a missing path is not an error. */
@@ -181,9 +184,17 @@ export const nodeInstallFs: InstallFs = {
       throw e
     }
   },
-  openWriter: async (p) => {
-    const h = await fsp.open(p, 'w', 0o600)
+  openWriter: async (p, append) => {
+    const h = await fsp.open(p, append ? 'a' : 'w', 0o600)
     return { write: (c) => h.writeFile(c), close: () => h.close() }
+  },
+  list: async (d) => {
+    try {
+      return await fsp.readdir(d)
+    } catch (e) {
+      if (enoent(e)) return []
+      throw e
+    }
   },
   copyFile: (a, b) => fsp.copyFile(a, b),
   rename: (a, b) => fsp.rename(a, b),
@@ -204,7 +215,7 @@ export interface InstallPaths {
   binDir: string
   /** Holds `installed-version.json`. */
   metaDir: string
-  /** Scratch space for the download. A partial file is removed on every exit. */
+  /** Scratch space for the download. It holds at most the partial file of one build, which a later run resumes. */
   downloadDir: string
 }
 
@@ -221,6 +232,8 @@ export interface InstallDeps {
   runVersion(binary: string): Promise<string>
   /** Release lookup retries. Default 3 attempts, wait N * 1000 ms before retry N (as the Go launcher did). */
   retry?: { attempts?: number; baseMs?: number }
+  /** Told about each retry of the binary download. */
+  log?(message: string): void
 }
 
 export interface RunOptions {
@@ -240,6 +253,20 @@ export const BINARY_NAME = serverBinaryName()
 export const PREVIOUS_NAME = previousBinaryName()
 const META_NAME = 'installed-version.json'
 const PROGRESS_INTERVAL_MS = 100
+/** The binary download gives up after this many attempts in a row that did not get further than any before. */
+const STALLED_ATTEMPTS = 5
+/** A hard stop, far above what a large file on a bad link needs. */
+const MAX_ATTEMPTS = 500
+const RETRY_BASE_MS = 1000
+const RETRY_MAX_MS = 30_000
+/** Every file the download leaves: the partial, its record and a temporary of the record. */
+const PARTIAL_FILE = /\.part(\.|$)/
+
+/** What the server said about the file that a partial download came from. */
+interface PartialRecord {
+  etag?: string
+  total?: number
+}
 
 interface InstalledRecord {
   /** A semver for a release; the build id for a development build. */
@@ -262,6 +289,13 @@ class StepFail extends Error {
   }
 }
 
+/** A download failure that another attempt can get past. */
+class Transient extends StepFail {
+  constructor(message: string) {
+    super('network', message)
+  }
+}
+
 const NETWORK_CODES = new Set(['ECONNRESET', 'ECONNREFUSED', 'ECONNABORTED', 'ENOTFOUND', 'ETIMEDOUT', 'EAI_AGAIN', 'EPIPE', 'ENETUNREACH', 'EHOSTUNREACH'])
 
 /** Map an error, looking through `cause`, to a stable reason. `fallback` applies when nothing matches. */
@@ -279,6 +313,13 @@ export function classifyError(e: unknown, fallback: FailReason): FailReason {
 }
 
 const errMessage = (e: unknown) => (e instanceof Error ? e.message : String(e))
+
+/** undici says only `terminated` or `fetch failed`; the reason is in the cause. */
+function networkMessage(e: unknown): string {
+  const cause = (e as { cause?: { code?: string; message?: string } } | undefined)?.cause
+  const why = [cause?.code, cause?.message].filter(Boolean).join(': ')
+  return why ? `${errMessage(e)} (${why})` : errMessage(e)
+}
 
 function abortable<T>(p: Promise<T>, sig: AbortSignal): Promise<T> {
   if (sig.aborted) {
@@ -310,6 +351,7 @@ export class ServerInstaller {
   private inflight?: Promise<InstallState>
   private abort?: AbortController
   private committed = false
+  private keepPartialOnCancel = false
   private lastNotify = -Infinity
 
   constructor(private readonly d: InstallDeps) {}
@@ -330,10 +372,12 @@ export class ServerInstaller {
 
   /**
    * Cancel the run. Possible at any point before the swap begins. Returns
-   * false when nothing is running or the swap has already begun.
+   * false when nothing is running or the swap has already begun. The partial
+   * download is removed unless `keepPartial` is set (the app is quitting).
    */
-  cancel(): boolean {
+  cancel(o: { keepPartial?: boolean } = {}): boolean {
     if (!this.inflight || this.committed || !this.abort) return false
+    this.keepPartialOnCancel = !!o.keepPartial
     this.abort.abort()
     return true
   }
@@ -360,6 +404,7 @@ export class ServerInstaller {
     const ac = new AbortController()
     this.abort = ac
     this.committed = false
+    this.keepPartialOnCancel = false
     const run = (async () => {
       try {
         await job(ac.signal)
@@ -543,19 +588,102 @@ export class ServerInstaller {
     }
   }
 
-  private async download(asset: ReleaseAsset, dest: string, sig: AbortSignal): Promise<void> {
+  /**
+   * Download to `part`, resuming what an earlier attempt or run left there.
+   * The caller names `part` after the expected checksum, so bytes of two
+   * builds cannot meet in one file, and verifies the result.
+   */
+  private async download(asset: ReleaseAsset, part: string, sig: AbortSignal): Promise<void> {
+    await this.d.fs.mkdir(this.d.paths.downloadDir)
+    this.dispatch({ type: 'download-start', total: asset.size ?? 0 })
+    const onDisk = async () => (await this.d.fs.stat(part))?.size ?? 0
+    // Progress means getting further than ever before: a server that restarts
+    // from zero and drops at the same place must not keep the loop alive.
+    let furthest = await onDisk()
+    let stalled = 0
+    for (let n = 1; ; n++) {
+      try {
+        return await this.downloadOnce(asset, part, sig)
+      } catch (e) {
+        if (sig.aborted) throw new StepFail('cancelled', 'cancelled')
+        if (!(e instanceof Transient)) throw e
+        const have = await onDisk()
+        stalled = have > furthest ? 0 : stalled + 1
+        furthest = Math.max(furthest, have)
+        if (stalled >= STALLED_ATTEMPTS || n >= MAX_ATTEMPTS) throw e
+        const wait = Math.min(RETRY_BASE_MS * 2 ** stalled, RETRY_MAX_MS)
+        this.d.log?.(`server download interrupted at ${have} bytes: ${e.message}; retry in ${wait / 1000} s`)
+        await abortable(this.d.sleep(wait), sig)
+      }
+    }
+  }
+
+  private async discard(part: string): Promise<void> {
+    await this.d.fs.remove(part)
+    await this.d.fs.remove(`${part}.json`)
+  }
+
+  private async readPartialRecord(part: string): Promise<PartialRecord> {
+    try {
+      return JSON.parse((await this.d.fs.readText(`${part}.json`)) ?? '{}') as PartialRecord
+    } catch {
+      return {}
+    }
+  }
+
+  /** One request. Throws `Transient` when another one is worth making. */
+  private async downloadOnce(asset: ReleaseAsset, part: string, sig: AbortSignal): Promise<void> {
+    const have = (await this.d.fs.stat(part))?.size ?? 0
+    const saved = have ? await this.readPartialRecord(part) : {}
+    // A compressed answer would make the byte offsets meaningless.
+    const headers: Record<string, string> = { 'User-Agent': 'localai-launcher', 'Accept-Encoding': 'identity' }
+    if (have) headers.Range = `bytes=${have}-`
     let res: Response
     try {
-      res = await this.d.fetch(asset.url, { headers: { 'User-Agent': 'localai-launcher' }, signal: sig })
+      res = await this.d.fetch(asset.url, { headers, signal: sig })
     } catch (e) {
-      throw new StepFail(sig.aborted ? 'cancelled' : classifyError(e, 'network'), `download failed: ${errMessage(e)}`)
+      throw new Transient(`download failed: ${networkMessage(e)}`)
     }
-    if (!res.ok || !res.body) throw new StepFail('network', `download failed: HTTP ${res.status}`)
-    const total = Number(res.headers.get('content-length')) || asset.size || 0
-    await this.d.fs.mkdir(this.d.paths.downloadDir)
-    const writer = await this.d.fs.openWriter(dest)
-    this.dispatch({ type: 'download-start', total })
-    let done = 0
+    const drop = async () => void (await res.body?.cancel().catch(() => {}))
+
+    if (res.status === 416 && have) {
+      await drop()
+      const size = Number(/^bytes \*\/(\d+)$/.exec(res.headers.get('content-range') ?? '')?.[1])
+      // Nothing left to send: the partial is the whole file. The checksum decides.
+      if (size === have) return void this.dispatch({ type: 'progress', done: have, total: have })
+      await this.discard(part)
+      throw new Transient('download failed: the server refused to resume')
+    }
+    if (!res.ok || !res.body) {
+      await drop()
+      const message = `download failed: HTTP ${res.status}`
+      if (res.status === 408 || res.status === 429 || res.status >= 500) throw new Transient(message)
+      throw new StepFail('network', message)
+    }
+
+    const etag = res.headers.get('etag') ?? undefined
+    let offset = 0
+    let total = Number(res.headers.get('content-length')) || asset.size || 0
+    if (res.status === 206) {
+      // The development build changes under one URL, and the server may ignore
+      // If-Range, so the answer is compared with what the partial came from.
+      const range = /^bytes (\d+)-\d+\/(\d+)$/.exec(res.headers.get('content-range') ?? '')
+      const size = Number(range?.[2])
+      if (!have || !range || Number(range[1]) !== have || (saved.total && saved.total !== size) || (saved.etag && etag && saved.etag !== etag)) {
+        await drop()
+        await this.discard(part)
+        throw new Transient('download failed: the file changed on the server')
+      }
+      offset = have
+      total = size
+      this.dispatch({ type: 'progress', done: offset, total })
+    } else {
+      await this.d.fs.writeTextAtomic(`${part}.json`, JSON.stringify({ etag, total: total || undefined } satisfies PartialRecord))
+    }
+
+    const writeFail = (e: unknown) => new StepFail(classifyError(e, 'unknown'), `could not write the download: ${errMessage(e)}`)
+    const writer = await this.d.fs.openWriter(part, offset > 0)
+    let done = offset
     try {
       const reader = res.body.getReader()
       for (;;) {
@@ -567,24 +695,37 @@ export class ServerInstaller {
         try {
           chunk = await reader.read()
         } catch (e) {
-          throw new StepFail(sig.aborted ? 'cancelled' : classifyError(e, 'network'), `download failed: ${errMessage(e)}`)
+          throw new Transient(`download failed: ${networkMessage(e)}`)
         }
         if (chunk.done || !chunk.value) break
         try {
           await writer.write(chunk.value)
         } catch (e) {
-          throw new StepFail(classifyError(e, 'unknown'), `could not write the download: ${errMessage(e)}`)
+          throw writeFail(e)
         }
         done += chunk.value.length
         this.dispatch({ type: 'progress', done, total: Math.max(total, done) })
       }
       await writer.close().catch((e) => {
-        throw new StepFail(classifyError(e, 'unknown'), `could not write the download: ${errMessage(e)}`)
+        throw writeFail(e)
       })
-      if (total && done !== total) throw new StepFail('network', 'download was cut short')
+      if (total && done < total) throw new Transient('download was cut short')
     } catch (e) {
       await writer.close().catch(() => {})
       throw e
+    }
+  }
+
+  /** Remove the partial files of every build except `keep`. Never fails the run. */
+  private async sweepPartials(keep?: string): Promise<void> {
+    const dir = this.d.paths.downloadDir
+    try {
+      for (const name of await this.d.fs.list(dir)) {
+        const p = path.join(dir, name)
+        if (PARTIAL_FILE.test(name) && p !== keep && p !== `${keep}.json`) await this.d.fs.remove(p)
+      }
+    } catch {
+      /* the next run tries again */
     }
   }
 
@@ -598,7 +739,7 @@ export class ServerInstaller {
 
   private async doInstall(o: RunOptions, sig: AbortSignal): Promise<void> {
     const plan = await this.doCheck(o, sig)
-    if (!plan) return
+    if (!plan) return this.sweepPartials()
     const { release, version, installed } = plan
     const cancelled = () => {
       if (sig.aborted) throw new StepFail('cancelled', 'cancelled')
@@ -630,14 +771,16 @@ export class ServerInstaller {
       cancelled()
       if (have === want) {
         await this.stamp(version, release.tag, undefined).catch(() => {})
+        await this.sweepPartials()
         this.dispatch({ type: 'installed', version, adopted: true })
         return
       }
     }
 
-    const dest = path.join(this.d.paths.downloadDir, `${asset.name}.part`)
+    // Named after the expected hash: a partial of another build is never resumed.
+    const dest = path.join(this.d.paths.downloadDir, `${asset.name}.${want}.part`)
+    await this.sweepPartials(dest)
     try {
-      await this.d.fs.remove(dest)
       await this.download(asset, dest, sig)
       cancelled()
 
@@ -663,8 +806,13 @@ export class ServerInstaller {
       }
       await this.swap(dest, installed, wasRunning)
       await this.afterSwap(version, release.tag, installed, wasRunning, o.dev)
-    } finally {
-      await this.d.fs.remove(dest).catch(() => {})
+      await this.discard(dest).catch(() => {})
+    } catch (e) {
+      // What a later run can still use stays; a bad or unwritable file does not.
+      const reason = sig.aborted ? 'cancelled' : e instanceof StepFail ? e.reason : classifyError(e, 'unknown')
+      const keep = reason === 'network' || reason === 'supervisor-busy' || (reason === 'cancelled' && this.keepPartialOnCancel)
+      if (!keep) await this.discard(dest).catch(() => {})
+      throw e
     }
   }
 

@@ -654,7 +654,11 @@ The owner refuses a file, with the rule it broke as the error type, when:
 
 The add-on package rules apply after that, as for a library package: the
 manifest against the host, the executable, the UI files, the icon and the skills.
-The owner sets the file modes itself.
+A manifest that needs a newer LocalAI or another UI SDK range is 403 with the
+error type `needs_newer_host` or `sdk_incompatible`, as
+[Feature level]({{% relref "/addons/contract-reference/manifest#feature-level" %}})
+and [SDK versions]({{% relref "/addons/contract-reference/manifest#sdk-versions" %}})
+describe. The owner sets the file modes itself.
 
 In a deployment with a separate owner, you upload to any frontend. The frontend
 keeps no copy: it sends the bytes to the owner in chunks of 1 MiB over the
@@ -743,6 +747,12 @@ The command checks that each file in the bundle matches its digest. It does not
 verify the signature: the host that installs the bundle does that, with its own
 trust root and the signer it expects. Nothing signs `localai-bundle.json`, so
 the signer it names is only a claim of who made the file.
+
+An image can have more than one signature, for example after the signing
+repository was renamed. An install from a library accepts it when one of the
+signatures satisfies the signer policy by itself. A bundle holds one signature:
+the export takes the one that satisfies the policy of the library, or the first
+one when none does.
 
 A bundle is limited to 512 MiB and 10000 files. Install it with
 [Install from file](#install-a-signed-file), or at start with a preinstall file.

@@ -54,6 +54,10 @@ inline constexpr patch_switch patch_switches[] = {
     { "localai_mtp_lookup",           "LLAMA_LOCALAI_MTP_LOOKUP"           }, // patches/0102
     { "localai_mmq_group",            "LLAMA_LOCALAI_MMQ_GROUP"            }, // patches/0106
     { "localai_gdn_mma",            "LLAMA_LOCALAI_GDN_MMA"            }, // patches/0107
+    { "localai_ssm_conv_prefill",    "LLAMA_LOCALAI_SSM_CONV_PREFILL"    }, // patches/0109, 0113
+    { "localai_direct_pack",          "LLAMA_LOCALAI_DIRECT_PACK"          }, // patches/0114
+    { "localai_expert_pf",            "LLAMA_LOCALAI_EXPERT_PF"            }, // patches/0120
+    { "localai_moe_groups",           "LLAMA_LOCALAI_MOE_GROUPS"           }, // patches/0121
 };
 
 // find_patch_switch returns the switch of a model option name, or nullptr.

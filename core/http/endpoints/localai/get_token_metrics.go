@@ -1,14 +1,17 @@
 package localai
 
 import (
+	"context"
+
 	"github.com/labstack/echo/v4"
 	"github.com/mudler/LocalAI/core/backend"
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/http/middleware"
 	"github.com/mudler/LocalAI/core/schema"
-	"github.com/mudler/xlog"
-
+	"github.com/mudler/LocalAI/core/services/failover"
+	"github.com/mudler/LocalAI/pkg/grpc/proto"
 	"github.com/mudler/LocalAI/pkg/model"
+	"github.com/mudler/xlog"
 )
 
 // TODO: This is not yet in use. Needs middleware rework, since it is not referenced.
@@ -22,7 +25,7 @@ import (
 //	@Success	200		{string}	binary				"generated audio/wav file"
 //	@Router		/v1/tokenMetrics [get]
 //	@Router		/tokenMetrics [get]
-func TokenMetricsEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, appConfig *config.ApplicationConfig) echo.HandlerFunc {
+func TokenMetricsEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, appConfig *config.ApplicationConfig, chains *failover.Manager) echo.HandlerFunc {
 	return func(c echo.Context) error {
 
 		input := new(schema.TokenMetricsRequest)
@@ -42,14 +45,14 @@ func TokenMetricsEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, a
 
 		if err != nil {
 			xlog.Error("Error loading model config", "error", err)
-			modelFile = input.Model
-			xlog.Warn("Model not found in context", "model", input.Model)
-		} else {
-			modelFile = cfg.Model
+			return err
 		}
-		xlog.Debug("Token Metrics for model", "model", modelFile)
-
-		response, err := backend.TokenMetrics(c.Request().Context(), modelFile, ml, appConfig, *cfg)
+		var response *proto.MetricsResponse
+		err = failover.Run(c.Request().Context(), chains, cl, appConfig, cfg, func(ctx context.Context, served *config.ModelConfig, _ func()) error {
+			xlog.Debug("Token Metrics for model", "model", served.Model)
+			response, err = backend.TokenMetrics(ctx, served.Model, ml, appConfig, *served)
+			return err
+		})
 		if err != nil {
 			return err
 		}

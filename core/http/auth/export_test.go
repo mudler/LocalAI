@@ -31,3 +31,18 @@ func NewTestOIDCManager(tokenURL string, verifier *oidc.IDTokenVerifier, params 
 	}
 	return m
 }
+
+// NewTestGitHubManager returns an OAuthManager with the GitHub provider. Its
+// token endpoint and the GitHub API are both served at serverURL.
+func NewTestGitHubManager(serverURL string, params OAuthParams) *OAuthManager {
+	params.GitHubClientID = "client-id"
+	params.GitHubClientSecret = "client-secret"
+	m, err := NewOAuthManager("http://localhost", params)
+	if err != nil {
+		panic(err)
+	}
+	p := m.providers[ProviderGitHub]
+	p.oauth2Config.Endpoint = oauth2.Endpoint{AuthURL: serverURL + "/login/oauth/authorize", TokenURL: serverURL + "/login/oauth/access_token"}
+	p.apiURL = serverURL
+	return m
+}

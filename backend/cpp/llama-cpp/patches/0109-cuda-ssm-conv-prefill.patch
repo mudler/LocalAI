@@ -1,0 +1,176 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+CUDA: fuse prefill convolution and state updates on long Qwen4 batches.
+
+diff --git a/ggml/src/ggml-cuda/fusion.cu b/ggml/src/ggml-cuda/fusion.cu
+index 683f27887..8d535553b 100644
+--- a/ggml/src/ggml-cuda/fusion.cu
++++ b/ggml/src/ggml-cuda/fusion.cu
+@@ -16,6 +16,7 @@
+ #include "snake.cuh"
+ #include "softcap.cuh"
+ #include "ssm-conv.cuh"
++#include "localai-ssm-conv-prefill.cuh" // LocalAI: 0109
+ #include "ssm-scan.cuh"
+ #include "topk-moe.cuh"
+ #include "unary.cuh"
+@@ -2223,7 +2224,8 @@ static int ggml_cuda_try_fuse_ssm_conv_state(ggml_backend_cuda_context * cuda_ct
+         }
+     }
+     // the kernel takes d_conv 4 and one thread per channel in blocks of 128
+-    if (n_conv != 3 || w->ne[0] != n_conv + 1 || w->ne[1] != C || C % 128 != 0 || n_t < 1 || n_t > 32 || cat->ne[3] != 1 ||
++    if (n_conv != 3 || w->ne[0] != n_conv + 1 || w->ne[1] != C || C % 128 != 0 || n_t < 1 || cat->ne[3] != 1 ||
++        (n_t > 32 && !localai_ssm_conv::eligible(cuda_ctx->device, x, w, store)) || // LocalAI: 0109
+         state->ne[1] != C || state->ne[2] != S || x->ne[0] != C || x->ne[2] != S || !ggml_is_contiguous(cat) ||
+         !ggml_is_contiguous(silu) || silu->ne[0] != C || silu->ne[1] != n_t || silu->ne[2] != S) {
+         return 0;
+@@ -2252,6 +2254,12 @@ static int ggml_cuda_try_fuse_ssm_conv_state(ggml_backend_cuda_context * cuda_ct
+         }
+     }
+
++    // LocalAI: 0109. The original decode kernel handles at most 32 tokens.
++    if (n_t > 32) {
++        localai_ssm_conv::launch(cuda_ctx->stream(), x, w, store, silu);
++        return n - 1;
++    }
++
+     ggml_cuda_ssm_conv_state args = {};
+     args.state    = (const float *) state->data;
+     args.state_sc = n_conv;
+diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
+index 76b9d5c15..c5baa52b7 100644
+--- a/ggml/src/ggml-cuda/localai-patch-report.cu
++++ b/ggml/src/ggml-cuda/localai-patch-report.cu
+@@ -4,6 +4,7 @@
+ #include "localai-patch-report.cuh"
+ #include "localai-mmq-stream-k-order.cuh" // 0010
+ #include "localai-mmvq-geom.cuh"         // 0026
++#include "localai-ssm-conv-policy.cuh"   // 0109
+ #include "localai-gdn-mma.cuh"       // 0107
+ #include "localai-hc-norm.cuh"           // 0097
+ #include "localai-li-small-tile.cuh"     // 0096
+@@ -146,6 +147,10 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
+             localai_report_switch(out, first, "localai_mmvq_geom",
+                 info.devices[id].warp_size != 32 ? "not_used" : localai_mmvq_geom_enabled(id) ? "on" : "off");
+
++            // 0109: device policy. Each prefill also has to match the graph and layout.
++            localai_report_switch(out, first, "localai_ssm_conv_prefill",
++                !localai_ssm_conv::supported(id) ? "not_used" : localai_ssm_conv::enabled(id) ? "on" : "off");
++
+             // 0107: report the architecture gate. Only eligible prompt shapes use the kernel.
+             {
+                 const int mode = localai_gdn_mma_mode();
+diff --git a/ggml/src/ggml-cuda/localai-ssm-conv-policy.cuh b/ggml/src/ggml-cuda/localai-ssm-conv-policy.cuh
+new file mode 100644
+index 000000000..098a84f1e
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-ssm-conv-policy.cuh
+@@ -0,0 +1,27 @@
++#pragma once
++
++#include "common.cuh"
++#include <cstdlib>
++#include <cstring>
++
++namespace localai_ssm_conv {
++static inline bool supported(int device) {
++#if defined(GGML_USE_HIP) || defined(GGML_USE_MUSA)
++    GGML_UNUSED(device);
++    return false;
++#else
++    const auto & info = ggml_cuda_info().devices[device];
++    return info.cc == GGML_CUDA_CC_AMPERE || info.cc == GGML_CUDA_CC_GB10 ||
++           info.cc == GGML_CUDA_CC_BLACKWELL ||
++           (info.cc == 1100 && info.type == GGML_BACKEND_DEVICE_TYPE_IGPU);
++#endif
++}
++
++static inline bool enabled(int device) {
++    static const bool allow = [] {
++        const char * s = std::getenv("LLAMA_LOCALAI_SSM_CONV_PREFILL");
++        return !s || (std::strcmp(s, "0") != 0 && std::strcmp(s, "off") != 0);
++    }();
++    return allow && supported(device);
++}
++} // namespace localai_ssm_conv
+diff --git a/ggml/src/ggml-cuda/localai-ssm-conv-prefill.cuh b/ggml/src/ggml-cuda/localai-ssm-conv-prefill.cuh
+new file mode 100644
+index 000000000..8069f8420
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-ssm-conv-prefill.cuh
+@@ -0,0 +1,75 @@
++#pragma once
++
++#include "localai-ssm-conv-policy.cuh"
++#include "unary.cuh"
++
++namespace localai_ssm_conv {
++constexpr int channels = 8192;
++constexpr int tile     = 16;
++constexpr int threads  = 128;
++
++// The caller also checks the d_conv=4 window, in-place state, strides,
++// consumers of all skipped nodes and overlap with the output and store.
++static inline bool eligible(int device, const ggml_tensor * x, const ggml_tensor * w, const ggml_tensor * store) {
++    const int64_t tokens = x->ne[1];
++    const int64_t seqs   = x->ne[2];
++    return tokens >= 512 && tokens <= 2048 && seqs >= 1 && seqs <= 4 && x->ne[0] == channels && x->ne[3] == 1 &&
++           (x->nb[1] == channels*sizeof(float) || x->nb[1] == 12288*sizeof(float)) &&
++           (seqs == 1 || x->nb[2] == x->nb[1]*tokens) && store->nb[1] == 3*channels*sizeof(float) &&
++           ggml_is_contiguous(w) && w->ne[2] == 1 && w->ne[3] == 1 && (uintptr_t) w->data % 16 == 0 &&
++           enabled(device);
++}
++
++#if !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA)
++// One thread owns a channel for up to 16 tokens. Tile zero alone reads
++// and updates its three state entries. Later tiles read their three
++// preceding columns from x, so no tile can race with the state update.
++static __global__ void prefill(const float * __restrict__ x, const float * __restrict__ w, float * state,
++                               float * __restrict__ y, int tokens, int stride) {
++    const int c     = blockIdx.y*threads + threadIdx.x;
++    const int seq   = blockIdx.x;
++    const int start = blockIdx.z*tile;
++    const int sc    = (seq*channels + c)*3;
++
++    const float * p   = x + seq*stride*tokens + c;
++    float *       out = y + seq*channels*tokens + c;
++    const float4 taps = reinterpret_cast<const float4 *>(w)[c];
++
++    float a = start ? p[(start - 3)*stride] : state[sc];
++    float b = start ? p[(start - 2)*stride] : state[sc + 1];
++    float d = start ? p[(start - 1)*stride] : state[sc + 2];
++#pragma unroll 4
++    for (int i = start; i < min(start + tile, tokens); ++i) {
++        const float e = p[i*stride];
++        // Match ssm_conv_long_token_f32, including the zero bias.
++        float sum = 0.0f;
++        sum += a*taps.x;
++        sum += b*taps.y;
++        sum += d*taps.z;
++        sum += e*taps.w;
++        sum += 0.0f;
++        out[i*channels] = ggml_cuda_op_silu_single(sum);
++        a = b;
++        b = d;
++        d = e;
++    }
++    if (start == 0) {
++        state[sc]     = p[(tokens - 3)*stride];
++        state[sc + 1] = p[(tokens - 2)*stride];
++        state[sc + 2] = p[(tokens - 1)*stride];
++    }
++}
++#endif
++
++static inline void launch(cudaStream_t stream, const ggml_tensor * x, const ggml_tensor * w,
++                          const ggml_tensor * store, ggml_tensor * silu) {
++#if !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA)
++    const int tokens = x->ne[1];
++    const dim3 blocks(x->ne[2], channels/threads, (tokens + tile - 1)/tile);
++    prefill<<<blocks, threads, 0, stream>>>((const float *) x->data, (const float *) w->data, (float *) store->data,
++                                           (float *) silu->data, tokens, x->nb[1]/sizeof(float));
++#else
++    GGML_UNUSED_VARS(stream, x, w, store, silu);
++#endif
++}
++} // namespace localai_ssm_conv

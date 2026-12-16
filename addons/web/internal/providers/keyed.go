@@ -22,6 +22,7 @@ const (
 	// KeenableEndpoint is the search with a key; the keyless search is the
 	// same address with /public appended.
 	KeenableEndpoint = "https://api.keenable.ai/v1/search"
+	SofyaEndpoint    = "https://sofya.co/v1/search"
 )
 
 // ErrNoKey is returned by a constructor given an empty or malformed key.
@@ -282,4 +283,64 @@ func (k *keenable) Search(ctx context.Context, q search.Query) ([]search.Result,
 	}
 	r := doc.Results
 	return results(len(r), func(i int) (string, string, string) { return r[i].Title, r[i].URL, r[i].Snippet }), nil
+}
+
+// --- Sofya ----------------------------------------------------------------
+
+type sofya struct {
+	keyed
+	key string
+}
+
+// NewSofya returns the Sofya search provider. The key is sent as a bearer
+// token in the Authorization header.
+func NewSofya(endpoint, key string) (search.Provider, error) {
+	if !ValidKey(key) {
+		return nil, ErrNoKey
+	}
+	k, err := newKeyed(Sofya, "Sofya", endpoint)
+	if err != nil {
+		return nil, err
+	}
+	return &sofya{keyed: k, key: key}, nil
+}
+
+func (s *sofya) Search(ctx context.Context, q search.Query) ([]search.Result, error) {
+	// The snippets depth answers with a snippet for each result, not the page.
+	in := map[string]any{"query": q.Text, "max_results": q.MaxResults, "search_depth": "snippets"}
+	if q.Freshness != "" {
+		in["freshness"] = q.Freshness
+	}
+	if q.Site != "" {
+		in["include_domains"] = []string{q.Site}
+	}
+	raw, _ := json.Marshal(in)
+	req, err := newRequest(ctx, http.MethodPost, s.endpoint, raw)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+s.key)
+	body, err := s.do(req)
+	if err != nil {
+		return nil, err
+	}
+	var doc struct {
+		Results []struct {
+			Title       string `json:"title"`
+			URL         string `json:"url"`
+			Description string `json:"description"`
+			Content     string `json:"content"`
+		} `json:"results"`
+	}
+	if json.Unmarshal(body, &doc) != nil {
+		return nil, s.badJSON()
+	}
+	r := doc.Results
+	return results(len(r), func(i int) (string, string, string) {
+		snippet := r[i].Description
+		if snippet == "" {
+			snippet = r[i].Content
+		}
+		return r[i].Title, r[i].URL, snippet
+	}), nil
 }

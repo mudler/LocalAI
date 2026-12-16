@@ -6,15 +6,7 @@ import { cssVars } from '../utils/modelLedger'
 import Icon from './Icon'
 import { Button } from './ui'
 import { isAddonInstallOp, needsApproval } from '../utils/addonQueue'
-import { fileOf } from '../utils/opsActivity'
-
-const phaseKeys = {
-  resolving: 'activity.phase.resolving',
-  downloading: 'activity.phase.downloading',
-  verifying: 'activity.phase.verifying',
-  committing: 'activity.phase.committing',
-  persisting: 'activity.phase.persisting',
-}
+import { fileOf, phaseOf } from '../utils/opsActivity'
 
 const nodeStatusKeys = {
   success: 'activity.node.done',
@@ -98,8 +90,7 @@ export default function OperationCard({ operation, onCancel, onPause, onDismiss,
   const byteLabel = Number.isFinite(operation.currentBytes) && Number.isFinite(operation.totalBytes) && operation.totalBytes > 0
     ? `${formatBytes(operation.currentBytes)} / ${formatBytes(operation.totalBytes)}`
     : ''
-  // A queued operation has not started: the verb says all there is.
-  const phaseKey = operation.isQueued ? '' : operation.isAddon ? `activity.addonStage.${operation.stage || operation.phase}` : phaseKeys[operation.phase]
+  const phaseLabel = failed ? '' : phaseOf(operation, t)
   // For a model with several files, the file it is on ("File 2 of 3: x.gguf").
   // It replaces the raw server message, which names the same file by its path
   // on the server.
@@ -161,7 +152,7 @@ export default function OperationCard({ operation, onCancel, onPause, onDismiss,
             {warnings.map((line) => (
               <span key={line} className="operation-card__review" data-testid="operation-warning" role="status" title={line}>{line}</span>
             ))}
-            {!failed && phaseKey && <span>{t(phaseKey)}</span>}
+            {phaseLabel && <span>{phaseLabel}</span>}
             {/* Phases and byte counters exist only on the managed-artifact
                 path, so a legacy files: gallery model and every backend
                 install would otherwise say nothing beyond the verb. The
@@ -169,7 +160,7 @@ export default function OperationCard({ operation, onCancel, onPause, onDismiss,
                 skipped while queued because there it is just "queued", which
                 the line below already says in the user's language. */}
             {!failed && fileLabel && <span className="operation-card__message" data-testid="operation-file">{fileLabel}</span>}
-            {!failed && !phaseKey && !fileLabel && !operation.isQueued && operation.message && (
+            {!failed && !operation.isAddon && !phaseLabel && !fileLabel && !operation.isQueued && operation.message && (
               <span className="operation-card__message" title={operation.message}>{operation.message}</span>
             )}
             {!failed && byteLabel && (

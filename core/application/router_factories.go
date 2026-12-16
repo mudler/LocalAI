@@ -12,6 +12,7 @@ import (
 
 	"github.com/mudler/LocalAI/core/backend"
 	"github.com/mudler/LocalAI/core/config"
+	"github.com/mudler/LocalAI/core/services/failover"
 	"github.com/mudler/LocalAI/core/services/routing/corpus"
 	"github.com/mudler/LocalAI/core/services/routing/router"
 	"github.com/mudler/LocalAI/pkg/reasoning"
@@ -30,10 +31,61 @@ func (a *Application) adapterConfig(modelName string) *config.ModelConfig {
 	return cfg
 }
 
+// resolvedAdapterConfig is adapterConfig plus a single alias hop: an alias
+// name (e.g. the model an automation node references) resolves to its target's
+// full config, the same way LoadResolvedModelConfig does, so inference does
+// not fail downstream on the alias stub's empty Backend. Non-alias names are
+// returned unchanged, with the same loader default options (threads, context
+// size, f16, debug, ModelPath). Like adapterConfig it returns nil for unknown
+// names, and it re-resolves on every call so edits take effect at once.
+func (a *Application) resolvedAdapterConfig(modelName string) *config.ModelConfig {
+	cfg := a.adapterConfig(modelName)
+	if cfg == nil {
+		return nil
+	}
+	resolved, _, err := a.backendLoader.ResolveAlias(cfg)
+	if err != nil || resolved == nil || resolved.Name == "" {
+		return nil
+	}
+	return resolved
+}
+
 // ModelConfigLookup is the lookup the router middleware's classifier validator
 // uses to confirm classifier_model declares FLAG_SCORE before binding it.
 func (a *Application) ModelConfigLookup() func(modelName string) *config.ModelConfig {
-	return a.adapterConfig
+	return a.classifierConfig
+}
+
+// classifierConfig is adapterConfig for classifier_model. A classifier renders
+// its prompt with the model's template, so a chain answers with the target that
+// serves now, keeping the chain's usecases and its smallest context size. The
+// classifier is rebuilt when that target changes.
+func (a *Application) classifierConfig(modelName string) *config.ModelConfig {
+	cfg := a.resolvedAdapterConfig(modelName)
+	if cfg == nil || !cfg.IsFailover() {
+		return cfg
+	}
+	target, err := failover.Select(a.failoverManager, a.backendLoader, a.applicationConfig, cfg)
+	if err != nil {
+		return cfg
+	}
+	target.KnownUsecaseStrings = cfg.UsecaseStrings()
+	target.KnownUsecases = config.GetUsecasesFromYAML(target.KnownUsecaseStrings)
+	if n := cfg.ChainContextSize(); n > 0 {
+		target.ContextSize = &n
+	}
+	return target
+}
+
+// runModel calls fn with the config that serves the named model now. A chain
+// goes through its failover plan.
+func (a *Application) runModel(ctx context.Context, modelName string, fn func(ctx context.Context, cfg *config.ModelConfig) error) error {
+	cfg := a.adapterConfig(modelName)
+	if cfg == nil {
+		return fmt.Errorf("model %q no longer available", modelName)
+	}
+	return failover.Run(ctx, a.failoverManager, a.backendLoader, a.applicationConfig, cfg,
+		func(ctx context.Context, cfg *config.ModelConfig, _ func()) error { return fn(ctx, cfg) })
 }
 
 // The router-facing factories below (Scorer, Embedder, Reranker, TokenCounter)
@@ -57,11 +109,15 @@ type lazyScorer struct {
 }
 
 func (l *lazyScorer) Score(ctx context.Context, prompt string, stablePrefixLen int, candidates []string) ([]backend.CandidateScore, error) {
-	cfg := l.app.adapterConfig(l.modelName)
-	if cfg == nil {
-		return nil, fmt.Errorf("scorer: model %q no longer available", l.modelName)
+	var out []backend.CandidateScore
+	err := l.app.runModel(ctx, l.modelName, func(ctx context.Context, cfg *config.ModelConfig) (err error) {
+		out, err = backend.NewScorer(l.app.modelLoader, *cfg, l.app.applicationConfig).Score(ctx, prompt, stablePrefixLen, candidates)
+		return err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("scorer: %w", err)
 	}
-	return backend.NewScorer(l.app.modelLoader, *cfg, l.app.applicationConfig).Score(ctx, prompt, stablePrefixLen, candidates)
+	return out, nil
 }
 
 // TokenCounter returns a func so the middleware's literal field type accepts
@@ -71,15 +127,16 @@ func (a *Application) TokenCounter(modelName string) router.Tokenizer {
 		return nil
 	}
 	return func(ctx context.Context, text string) (int, error) {
-		cfg := a.adapterConfig(modelName)
-		if cfg == nil {
-			return 0, fmt.Errorf("token counter: model %q no longer available", modelName)
-		}
-		resp, err := backend.ModelTokenizeCtx(ctx, text, a.modelLoader, *cfg, a.applicationConfig)
+		tokens := 0
+		err := a.runModel(ctx, modelName, func(ctx context.Context, cfg *config.ModelConfig) error {
+			resp, err := backend.ModelTokenizeCtx(ctx, text, a.modelLoader, *cfg, a.applicationConfig)
+			tokens = len(resp.Tokens)
+			return err
+		})
 		if err != nil {
-			return 0, err
+			return 0, fmt.Errorf("token counter: %w", err)
 		}
-		return len(resp.Tokens), nil
+		return tokens, nil
 	}
 }
 
@@ -96,11 +153,15 @@ type lazyReranker struct {
 }
 
 func (l *lazyReranker) Rerank(ctx context.Context, query string, documents []string) ([]backend.RerankResult, error) {
-	cfg := l.app.adapterConfig(l.modelName)
-	if cfg == nil {
-		return nil, fmt.Errorf("reranker: model %q no longer available", l.modelName)
+	var out []backend.RerankResult
+	err := l.app.runModel(ctx, l.modelName, func(ctx context.Context, cfg *config.ModelConfig) (err error) {
+		out, err = backend.NewReranker(l.app.modelLoader, *cfg, l.app.applicationConfig).Rerank(ctx, query, documents)
+		return err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("reranker: %w", err)
 	}
-	return backend.NewReranker(l.app.modelLoader, *cfg, l.app.applicationConfig).Rerank(ctx, query, documents)
+	return out, nil
 }
 
 func (a *Application) Embedder(modelName string) backend.Embedder {
@@ -121,6 +182,25 @@ func (a *Application) EmbedderFingerprint(modelName string) (string, error) {
 	if cfg == nil {
 		return "", fmt.Errorf("embedding model %q not available", modelName)
 	}
+	resolved, _, err := a.backendLoader.ResolveAlias(cfg)
+	if err != nil {
+		return "", err
+	}
+	if resolved.IsFailover() {
+		// Any target can produce a vector, so a change to any of them
+		// changes the fingerprint.
+		var all []string
+		for _, t := range resolved.ChainTargets() {
+			fp, err := a.EmbedderFingerprint(t.Name)
+			if err != nil {
+				return "", err
+			}
+			all = append(all, t.Name+":"+fp)
+		}
+		sum := sha256.Sum256([]byte(strings.Join(all, "\n")))
+		return hex.EncodeToString(sum[:]), nil
+	}
+	cfg = resolved
 	// Reasoning never changes the embedding space, but a chat request against
 	// this model may persist probed reasoning slots into the shared config
 	// (persistProbedReasoning). Hashing them would move the fingerprint on
@@ -176,11 +256,15 @@ type lazyEmbedder struct {
 }
 
 func (l *lazyEmbedder) Embed(ctx context.Context, text string) ([]float32, error) {
-	cfg := l.app.adapterConfig(l.modelName)
-	if cfg == nil {
-		return nil, fmt.Errorf("embedder: model %q no longer available", l.modelName)
+	var out []float32
+	err := l.app.runModel(ctx, l.modelName, func(ctx context.Context, cfg *config.ModelConfig) (err error) {
+		out, err = backend.NewEmbedder(l.app.modelLoader, *cfg, l.app.applicationConfig).Embed(ctx, text)
+		return err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("embedder: %w", err)
 	}
-	return backend.NewEmbedder(l.app.modelLoader, *cfg, l.app.applicationConfig).Embed(ctx, text)
+	return out, nil
 }
 
 // VectorStore takes a store name, not a model name — no adapterConfig, no

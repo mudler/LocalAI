@@ -301,7 +301,7 @@ test.describe('Workspace run-throughs', () => {
     await compose(page).getByLabel('BPM').fill('72')
     await generate(page).click()
     await expect(page.locator('[data-testid="ws-result"] audio')).toBeVisible()
-    expect(body).toMatchObject({ model_id: 'ace-step', caption: 'slow pads', lyrics: 'la la', bpm: 72 })
+    expect(body).toMatchObject({ model_id: 'acestep-cpp-turbo', caption: 'slow pads', lyrics: 'la la', bpm: 72 })
     await expect.poll(async () => (await readStore(page, 'localai_sound_history'))?.[0]?.params?.bpm).toBe('72')
   })
 

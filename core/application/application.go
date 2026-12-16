@@ -4,13 +4,6 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"github.com/mudler/LocalAI/core/services/collections"
-	"github.com/mudler/LocalAI/core/services/messaging"
-	"github.com/mudler/LocalAI/core/services/modelusage"
-	"github.com/mudler/LocalAI/core/services/promptcachesvc"
-	"github.com/mudler/LocalAI/core/services/reclaim"
-	"github.com/mudler/LocalAI/core/services/remotes"
-	"github.com/mudler/LocalAI/pkg/modelsearch"
 	"io"
 	"math/rand/v2"
 	"net/http"
@@ -54,6 +47,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/backendupdates"
 	"github.com/mudler/LocalAI/core/services/cloudproxy/mitm"
 	"github.com/mudler/LocalAI/core/services/clustersettings"
+	"github.com/mudler/LocalAI/core/services/collections"
 	"github.com/mudler/LocalAI/core/services/facerecognition"
 	"github.com/mudler/LocalAI/core/services/failover"
 	"github.com/mudler/LocalAI/core/services/failover/distsync"
@@ -61,11 +55,16 @@ import (
 	"github.com/mudler/LocalAI/core/services/hosthistory"
 	localaitools "github.com/mudler/LocalAI/core/services/localaitools"
 	localaiInproc "github.com/mudler/LocalAI/core/services/localaitools/inproc"
+	"github.com/mudler/LocalAI/core/services/messaging"
 	"github.com/mudler/LocalAI/core/services/modelupdates"
+	"github.com/mudler/LocalAI/core/services/modelusage"
 	"github.com/mudler/LocalAI/core/services/monitoring"
 	"github.com/mudler/LocalAI/core/services/nodes"
 	"github.com/mudler/LocalAI/core/services/notify"
 	"github.com/mudler/LocalAI/core/services/plugins"
+	"github.com/mudler/LocalAI/core/services/promptcachesvc"
+	"github.com/mudler/LocalAI/core/services/reclaim"
+	"github.com/mudler/LocalAI/core/services/remotes"
 	"github.com/mudler/LocalAI/core/services/routing/admission"
 	"github.com/mudler/LocalAI/core/services/routing/billing"
 	"github.com/mudler/LocalAI/core/services/routing/corpus"
@@ -100,6 +99,7 @@ import (
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 	pkggrpc "github.com/mudler/LocalAI/pkg/grpc"
 	"github.com/mudler/LocalAI/pkg/model"
+	"github.com/mudler/LocalAI/pkg/modelsearch"
 	"github.com/mudler/LocalAI/pkg/signals"
 	"github.com/mudler/xlog"
 	"gorm.io/gorm"
@@ -120,6 +120,9 @@ const faceEmbeddingDim = 0
 const voiceEmbeddingDim = 0
 
 type Application struct {
+	// studioMCPDiscovery reuses, for a short time, what agent workers said
+	// about the MCP servers of a model (see studioMCP). Per instance.
+	studioMCPDiscovery mcpTools.DiscoveryCache
 	// modelUsage records when each model was last used (core/services/modelusage).
 	modelUsage *modelusage.FileTracker
 	// reclaimer deletes the least recently used items of a storage category
@@ -750,39 +753,86 @@ func (a *Application) PIINERResolver() pii.NERDetectorResolver {
 		if !ok {
 			return pii.NERConfig{}, false
 		}
-
-		// Pattern detectors match secrets with the restricted-regex tier
-		// in-process (no backend load). Build a pattern matcher instead of the
-		// gRPC token-classifier; on a compile error fail closed with an error
-		// detector so the request is blocked, not silently unscanned.
-		if cfg.IsPatternDetector() {
-			det, err := piidetector.NewPattern(cfg, a.ApplicationConfig())
-			if err != nil {
-				det = pii.NewErrNERDetector(err.Error())
-			}
-			return pii.NERConfigFromRaw(
-				det,
-				0, // patterns are deterministic — no confidence floor
-				cfg.PIIDetectionDefaultAction(),
-				patternEntityActions(cfg),
-				pii.SourcePattern,
-			), true
+		if resolved, _, err := a.ModelConfigLoader().ResolveAlias(&cfg); err == nil && resolved.IsFailover() {
+			return a.chainNERConfig(resolved)
 		}
-
-		det := piidetector.New(a.ModelLoader(), cfg, a.ApplicationConfig())
-		nc := pii.NERConfigFromRaw(
-			det,
-			cfg.PIIDetectionMinScore(),
-			cfg.PIIDetectionDefaultAction(),
-			cfg.PIIDetectionEntityActions(),
-			pii.SourceNER,
-		)
-		nc.ExtendToNextWord = cfg.PIIDetectionExtendToNextWord()
-		nc.ExtendToPreviousWord = cfg.PIIDetectionExtendToPreviousWord()
-		terms, files := cfg.PIIDetectionProtectedTerms()
-		nc.ProtectedTerms = pii.LoadProtectedTerms(terms, files, a.ApplicationConfig().SystemState.Model.ModelsPath)
-		return nc, true
+		return a.nerConfig(cfg, a.nerDetector(cfg)), true
 	}
+}
+
+// chainNERConfig is the detector of a failover chain: every scan goes through
+// the failover plan. Any target can answer a scan, so the policy is the
+// strictest of all targets, and the chain's own pii_detection block can only
+// tighten it.
+func (a *Application) chainNERConfig(chain *config.ModelConfig) (pii.NERConfig, bool) {
+	targets := chain.ChainTargets()
+	if len(targets) == 0 {
+		xlog.Warn("PII detector chain has no target", "chain", chain.Name)
+		return pii.NERConfig{}, false
+	}
+	detector := &chainDetector{app: a, chain: *chain}
+	policies := make([]pii.NERConfig, 0, len(targets))
+	for _, t := range targets {
+		policies = append(policies, a.nerConfig(t, detector))
+	}
+	own := pii.RestrictionFromRaw(chain.PIIDetectionMinScore(), chain.PIIDetectionDefaultAction(), patternEntityActions(*chain))
+	own.ExtendToNextWord = chain.PIIDetectionExtendToNextWord()
+	own.ExtendToPreviousWord = chain.PIIDetectionExtendToPreviousWord()
+	return pii.Strictest(own, policies...), true
+}
+
+type chainDetector struct {
+	app   *Application
+	chain config.ModelConfig
+}
+
+func (d *chainDetector) Detect(ctx context.Context, text string) ([]pii.NEREntity, error) {
+	var out []pii.NEREntity
+	err := failover.Run(ctx, d.app.failoverManager, d.app.ModelConfigLoader(), d.app.ApplicationConfig(), &d.chain,
+		func(ctx context.Context, cfg *config.ModelConfig, _ func()) (err error) {
+			out, err = d.app.nerDetector(*cfg).Detect(ctx, text)
+			return err
+		})
+	return out, err
+}
+
+// nerDetector binds the detector of one model: the in-process pattern matcher,
+// or the token classifier of its backend. A pattern detector that does not
+// compile fails closed, so the request is blocked and not silently unscanned.
+func (a *Application) nerDetector(cfg config.ModelConfig) pii.NERDetector {
+	if cfg.IsPatternDetector() {
+		det, err := piidetector.NewPattern(cfg, a.ApplicationConfig())
+		if err != nil {
+			return pii.NewErrNERDetector(err.Error())
+		}
+		return det
+	}
+	return piidetector.New(a.ModelLoader(), cfg, a.ApplicationConfig())
+}
+
+// nerConfig pairs a detector with the detection policy of cfg.
+func (a *Application) nerConfig(cfg config.ModelConfig, det pii.NERDetector) pii.NERConfig {
+	if cfg.IsPatternDetector() {
+		return pii.NERConfigFromRaw(
+			det,
+			0, // patterns are deterministic — no confidence floor
+			cfg.PIIDetectionDefaultAction(),
+			patternEntityActions(cfg),
+			pii.SourcePattern,
+		)
+	}
+	nc := pii.NERConfigFromRaw(
+		det,
+		cfg.PIIDetectionMinScore(),
+		cfg.PIIDetectionDefaultAction(),
+		cfg.PIIDetectionEntityActions(),
+		pii.SourceNER,
+	)
+	nc.ExtendToNextWord = cfg.PIIDetectionExtendToNextWord()
+	nc.ExtendToPreviousWord = cfg.PIIDetectionExtendToPreviousWord()
+	terms, files := cfg.PIIDetectionProtectedTerms()
+	nc.ProtectedTerms = pii.LoadProtectedTerms(terms, files, a.ApplicationConfig().SystemState.Model.ModelsPath)
+	return nc
 }
 
 // patternEntityActions merges a pattern detector's per-pattern Action overrides
@@ -1302,6 +1352,7 @@ func (a *Application) StartCollections() {
 		return
 	}
 	a.collectionsService.Store(svc)
+	a.warnUnownedCollections()
 }
 
 // collectionsOptions makes the collections reach the embeddings route inside the
@@ -1481,6 +1532,25 @@ func (a *Application) startAddons() error {
 		}
 		rec, rerr := recovery.New(recovery.Config{
 			Root: c.Root, Host: m.RecoveryHost(), Admin: c.AdminCheck, Account: account,
+			Bindings:        a.PortableBindings,
+			SplitConnectors: a.applicationConfig.Distributed.Enabled || c.DedicatedOwner,
+			Access: func(ctx context.Context, user, id string) error {
+				allow, e := auth.AddonFeatureAccessOf(ctx, a.authDB, user)
+				if e != nil {
+					return e
+				}
+				return allow(id)
+			},
+			Agent: func(ctx context.Context, user, id string) error {
+				if a.studioAgents == nil {
+					return recovery.ErrUnavailable
+				}
+				if user == auth.AddonLocalOwnerID {
+					user = "anonymous"
+				}
+				_, err := a.studioAgents.Get(ctx, user, id)
+				return err
+			},
 			SelectionsDir: filepath.Join(c.Root, "selections"),
 			Retention:     recovery.Retention{Keep: c.BackupKeep, MaxAge: c.BackupMaxAge},
 		})

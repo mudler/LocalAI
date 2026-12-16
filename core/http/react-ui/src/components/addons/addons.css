@@ -621,3 +621,118 @@ th[aria-sort="descending"] { color: var(--dk-text); }
 .ao-waiting__addon { font-weight: 600; color: var(--dk-text); }
 .ao-waiting__facts { color: var(--dk-muted); font-size: var(--fs-small); overflow-wrap: anywhere; }
 .ao-waiting__action { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+/* ---- Portable backups: one panel for one add-on or for many ---------------- */
+.ao-portable { width: 100%; display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; padding: 0; margin: 0; border: 0; }
+.ao-portable__lead { margin: 0; color: var(--dk-muted); font-size: var(--fs-body); line-height: var(--lh-body); max-width: 60ch; }
+.ao-portable .ui-tabs { align-self: flex-start; max-width: 100%; }
+.ao-pt-panel { display: flex; flex-direction: column; gap: var(--sp-5); min-width: 0; }
+.ao-pt-sheet { padding-top: var(--sp-4); }
+
+/* A numbered step: the number sits in a column of its own, so the controls
+   keep one left edge on a wide sheet and drop under it on a phone. */
+.ao-pt-step { display: grid; grid-template-columns: 24px minmax(0, 1fr); column-gap: var(--sp-3); align-items: start; }
+.ao-pt-step__n {
+  display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px;
+  border-radius: var(--r-md); border: 1px solid var(--dk-edge); background: var(--dk-inset); color: var(--dk-muted);
+  font-size: var(--fs-small); font-variant-numeric: tabular-nums; font-weight: 600;
+}
+.ao-pt-step__body { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
+.ao-pt-step__title { margin: 0; font-size: var(--fs-body); font-weight: 600; line-height: 24px; color: var(--dk-text); }
+.ao-pt-step__hint { margin: calc(var(--sp-1) * -1) 0 0; color: var(--dk-muted); font-size: var(--fs-small); line-height: var(--lh-small); }
+@media (max-width: 639px) {
+  .ao-pt-step { grid-template-columns: minmax(0, 1fr); row-gap: var(--sp-2); }
+}
+
+/* The add-on list: hairline rows in one frame, as on the Installed list. */
+.ao-pt-list { display: flex; flex-direction: column; border: 1px solid var(--dk-edge); border-radius: var(--r-md); overflow: hidden; }
+.ao-pt-addon { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3); min-width: 0; }
+.ao-pt-addon + .ao-pt-addon { border-top: 1px solid var(--dk-edge); }
+.ao-pt-addon[data-selected="true"] { background: var(--dk-accent-wash); }
+.ao-pt-addon__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2) var(--sp-3); min-width: 0; }
+.ao-pt-addon__pick { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; cursor: pointer; flex: 1 1 14rem; }
+.ao-pt-addon[data-unsupported="true"] .ao-pt-addon__pick { cursor: not-allowed; }
+.ao-pt-addon__name { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); min-width: 0; }
+.ao-pt-addon__name strong { font-weight: 600; color: var(--dk-text); overflow-wrap: anywhere; }
+.ao-pt-addon__id { font-family: var(--font-mono); font-size: var(--fs-meta); color: var(--dk-muted); overflow-wrap: anywhere; }
+.ao-pt-addon[data-unsupported="true"] .ao-pt-addon__name { opacity: 0.7; }
+.ao-pt-addon > .ao-pt-notes, .ao-pt-addon > .ao-pt-note { padding-left: calc(var(--sp-3) + 1rem); }
+.ao-pt-addon:not(:has(.ao-pt-addon__pick)) > .ao-pt-notes, .ao-pt-addon:not(:has(.ao-pt-addon__pick)) > .ao-pt-note { padding-left: 0; }
+.ao-pt-notes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); }
+.ao-pt-notes__label { color: var(--dk-muted); font-size: var(--fs-small); }
+.ao-pt-note { margin: 0; color: var(--dk-muted); font-size: var(--fs-small); line-height: var(--lh-small); overflow-wrap: anywhere; }
+.ao-pt-note[data-tone="warn"] { color: var(--dk-warn-text); }
+.ao-pt-note[data-tone="error"] { color: var(--dk-error-text); display: flex; gap: var(--sp-1); align-items: center; }
+.ao-pt-listbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.ao-pt-listbar__count { color: var(--dk-muted); font-size: var(--fs-small); font-variant-numeric: tabular-nums; }
+.ao-pt-check { display: inline-flex; align-items: center; gap: var(--sp-2); cursor: pointer; font-size: var(--fs-small); color: var(--dk-text); }
+.ao-pt-check--consent { margin-top: var(--sp-3); font-weight: 600; }
+.ao-pt-loading { display: flex; align-items: center; gap: var(--sp-2); color: var(--dk-muted); font-size: var(--fs-small); }
+
+/* The passphrase: the field, the show button, and a length bar of three
+   segments that fills as the passphrase gets longer. */
+.ao-pt-field { display: flex; flex-direction: column; gap: var(--sp-2); max-width: 32rem; }
+.ao-pt-field__label { font-size: var(--fs-small); font-weight: 600; color: var(--dk-text); }
+.ao-pt-pass { display: flex; align-items: center; gap: var(--sp-2); }
+.ao-pt-pass__input { flex: 1 1 auto; min-width: 0; font-family: var(--font-mono); }
+.ao-pt-meter { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-3); font-size: var(--fs-small); color: var(--dk-muted); }
+.ao-pt-meter__bars { display: inline-flex; gap: 3px; }
+.ao-pt-meter__bars i { display: block; width: 28px; height: 4px; border-radius: var(--r-xs); background: var(--dk-edge); }
+.ao-pt-meter[data-level="0"] .ao-pt-meter__bars i:nth-child(-n+1) { background: var(--dk-warn); }
+.ao-pt-meter[data-level="1"] .ao-pt-meter__bars i:nth-child(-n+1),
+.ao-pt-meter[data-level="2"] .ao-pt-meter__bars i:nth-child(-n+2),
+.ao-pt-meter[data-level="3"] .ao-pt-meter__bars i { background: var(--dk-ok); }
+.ao-pt-meter__say { font-variant-numeric: tabular-nums; color: var(--dk-text); }
+.ao-pt-meter__say[data-level="0"] { color: var(--dk-warn-text); }
+.ao-pt-meter__hint { flex: 1 1 100%; }
+
+/* The file drop: a dashed target that is also the real file input. */
+.ao-pt-fieldwrap { display: flex; flex-direction: column; gap: var(--sp-2); }
+.ao-pt-drop {
+  position: relative; display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-4);
+  border: 1px dashed var(--dk-edge-strong, var(--dk-edge)); border-radius: var(--r-md); background: var(--dk-inset);
+  cursor: pointer; min-width: 0;
+}
+.ao-pt-drop:hover, .ao-pt-drop[data-over] { border-color: var(--dk-accent); background: var(--dk-accent-wash); }
+.ao-pt-drop:focus-within { outline: 2px solid var(--dk-accent); outline-offset: 2px; }
+.ao-pt-drop[data-filled="true"] { border-style: solid; }
+.ao-pt-drop[data-invalid] { border-color: var(--dk-error); }
+.ao-pt-drop[data-disabled] { cursor: not-allowed; opacity: 0.6; }
+.ao-pt-drop__input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.ao-pt-drop__icon { flex: none; font-size: 1.75em; color: var(--dk-accent-text); }
+.ao-pt-drop__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ao-pt-drop__name { overflow-wrap: anywhere; font-weight: 600; color: var(--dk-text); }
+.ao-pt-drop__meta { color: var(--dk-muted); font-size: var(--fs-small); }
+
+/* Mapping rows: the source ID, an arrow, and the destination input. */
+.ao-pt-maps { display: flex; flex-direction: column; gap: var(--sp-2); }
+.ao-pt-maps__title { margin: 0; font-size: var(--fs-small); font-weight: 600; color: var(--dk-text); }
+.ao-pt-maps__agents { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); }
+.ao-pt-map { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--sp-2) var(--sp-3); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--dk-edge); border-radius: var(--r-md); }
+.ao-pt-map__src { display: inline-flex; align-items: center; gap: var(--sp-2); min-width: 0; color: var(--dk-muted); }
+.ao-pt-map__kind { font-size: var(--fs-small); }
+.ao-pt-map__id { font-family: var(--font-mono); font-size: var(--fs-meta); color: var(--dk-text); overflow-wrap: anywhere; }
+.ao-pt-map__arrow { color: var(--dk-muted); }
+@media (max-width: 639px) {
+  .ao-pt-map { grid-template-columns: minmax(0, 1fr); }
+  .ao-pt-map__arrow { display: none; }
+}
+.ao-pt-conflicts { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); margin-top: var(--sp-2); }
+.ao-pt-result__omit { display: block; margin-top: var(--sp-1); }
+
+/* The actions of a step list sit under the last step, aligned to its text. */
+.ao-pt-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); padding-left: calc(24px + var(--sp-3)); }
+.ao-pt-actions__say { color: var(--dk-muted); font-size: var(--fs-small); }
+.ao-pt-step .ao-pt-actions { padding-left: 0; }
+@media (max-width: 639px) {
+  .ao-pt-actions { padding-left: 0; }
+  .ao-pt-actions .dk-btn { flex: 1 1 100%; }
+}
+
+/* The paused connectors, as the steps that end the restore. */
+.ao-pt-handoff__body { display: flex; flex-direction: column; gap: var(--sp-2); }
+.ao-pt-handoff__title { font-weight: 600; }
+.ao-pt-handoff__paused, .ao-pt-handoff__intro { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); }
+.ao-pt-handoff__intro { color: var(--dk-muted); }
+.ao-pt-handoff__steps { margin: 0; padding-left: 1.25em; display: flex; flex-direction: column; gap: var(--sp-1); }
+.ao-pt-handoff__act { display: flex; }

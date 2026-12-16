@@ -2,7 +2,6 @@
 # Written by scripts/models/cmd/modelcatalog --golden; do not edit by hand.
 Z-Image-Turbo	4e5c198b3b9c76c8	cd89e11c8d85e628
 a2fm-32b-rl	2ae23560a896c26f	173c81d8ec70ed2d
-ace-step-turbo	b68edbaa66c3dd8e	b260cfec4e62dc0e
 acestep-cpp-turbo	686dac782f45fa1f	a19bb99a3576dfc2
 acestep-cpp-turbo-4b	2b9bc8663942beb4	cde2335359185c37
 acolyte-22b-i1	5142aa5c1d49920f	3720de77cff2d4d5
@@ -980,7 +979,6 @@ neohorse-1-4b-q5	1d002d832b8243e4	9d321f1194476a25
 neohorse-1-4b-q6	536a5e254c7db8ba	181b798b80611ec5
 neohorse-1-4b-q8	ab03497af98e4158	76d21ae0f71c670d
 nera_noctis-12b	cde6e8d032f24883	8b8d289b1cd8cfba
-neutts-air	a9a2360adcc312a8	9cec4f05d61bc96b
 nex-n2-mini	fbbb2bcd31d7e9a6	d6059b67713c52e6
 nex-n2-mini-apex-i-balanced	ee6ec19dbd2a8826	228ce7cd6904e9db
 nex-n2-mini-apex-i-compact	7eaadab77fdd4bc4	790dafd5beb7e9cc
@@ -1014,10 +1012,6 @@ nvidia_acereason-nemotron-14b	e8adb062b1d58f04	f4ea7ee8041d41e3
 nvidia_nemotron-research-reasoning-qwen-1.5b	115a9049cc9a25f7	2a32db7eb95e59eb
 occamy-1.0-q4	6a56e39aa7927cbc	344e0422fe3e9c2e
 occamy-1.0-q8	0cfbd97dac051d28	4b33ac5c30ea5b7b
-olala-v1.0-mini-7a1b-bf16	278017216b1892fe	1ed698877c7a4468
-olala-v1.0-mini-7a1b-q5-k-m	115093919b8b0913	efceeaa4945642d1
-olala-v1.0-mini-7a1b-q6-k	7a833efa92216922	84664f8db0d4feed
-olala-v1.0-mini-7a1b-q8-0	984e6a87eeb04039	c5658258abda107b
 omega-qwen3-atom-8b	ce80c63e32f15a3d	801f89a29ae90dc9
 omnilingual-0.3b-ctc-q8-sherpa	6d5203f8d68e713a	a53f2a3134aa40ed
 omnivoice-cpp	0da91e583566caa4	5b8d4f19c5ce8fdb
@@ -1085,7 +1079,6 @@ orpheus-tts-crispasr	8c3ac0da799b9bfd	bc76fb1f5a200103
 oruk-fourier-2b	9a5766fdb945b3dd	26384af6ec077669
 orukeet	0fdb755dda4b8621	d25de7f39d15b2a8
 ostrich-32b-qwen3-251003-i1	dc077fe85f76ddbd	ff01f8e6a3280049
-outetts	7039e055a1738a21	806756972ac8843b
 ovisocr2	3f896e2def8ea9e8	35b79faffadc878e
 ovisocr2-q8	fb1aa62091056dd1	cbcab01396547fce
 pantheon-rp-1.6-12b-nemo	7216795cfe78aec5	3e0c0de024f22d6d
@@ -1326,8 +1319,6 @@ qwen3-streaming-assistant	f4b9fd8f225353ff	0ed0e14d95197ae6
 qwen3-the-josiefied-omega-directive-22b-uncensored-abliterated-i1	3dc66eaa8f565d97	3c92813c38ff0c4e
 qwen3-the-xiaolong-omega-directive-22b-uncensored-abliterated-i1	e0798432e64ec03f	73d4b162858180b5
 qwen3-tnd-double-deckard-a-c-11b-220-i1	1563baf47248aa3b	3774630f4267c5bb
-qwen3-tts-0.6b-custom-voice	38b9d496792bc8a2	8bede2c50bad9f06
-qwen3-tts-1.7b-custom-voice	2230e15894cb8222	c3f6bd191db886e5
 qwen3-tts-cpp	1f3709cd7ebca86b	a619f75900b38d5e
 qwen3-tts-cpp-0.6b-base-q4	67bd531a2ab46c3b	39bc809f191a3ceb
 qwen3-tts-cpp-1.7b-base	089f0b05f63ea6ec	8fad7d659ed780c3
@@ -1894,7 +1885,6 @@ underdog-saluki-27b-1.0-abliterated	2ce25f49aaefa29b	cdab61f388f41cc9
 underdog-saluki-27b-1.0-abliterated-mtp	75bd38f5a43bb3d4	774b2b47f0dc036c
 underdog-saluki-27b-1.0-mtp	0bd15304d1691f28	1f1ebd571aaad8fd
 verbamaxima-12b-i1	98d1ff2a80002eaa	9c457acae64b7e82
-vibevoice	5b54eff117ad9d8d	0107d912f7c49ac9
 vibevoice-asr-bitnet-aggro-crispasr	c37ce98f466ea424	9390620127cba74f
 vibevoice-asr-bitnet-both-q5-crispasr	3fd273f4932c1c67	9ee1b8d60b9edc7a
 vibevoice-asr-bitnet-crispasr	a8e26c728614b449	1914e972e81dda9e

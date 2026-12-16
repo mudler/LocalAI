@@ -122,10 +122,10 @@ var _ = Describe("Backend Endpoints", func() {
 			Expect(ik.AutoDetect).To(BeFalse())
 			Expect(ik.Modality).To(Equal("text"))
 
-			tq, ok := byName["turboquant"]
-			Expect(ok).To(BeTrue(), "turboquant must be present")
-			Expect(tq.AutoDetect).To(BeFalse())
-			Expect(tq.Modality).To(Equal("text"))
+			vllm, ok := byName["vllm-cpp"]
+			Expect(ok).To(BeTrue(), "vllm-cpp must be present")
+			Expect(vllm.AutoDetect).To(BeFalse())
+			Expect(vllm.Modality).To(Equal("text"))
 		})
 
 		It("includes curated pref-only backends with AutoDetect=false", func() {
@@ -156,8 +156,8 @@ var _ = Describe("Backend Endpoints", func() {
 			expectPrefOnly("whisperx", "asr")
 			expectPrefOnly("crispasr", "asr")
 			expectPrefOnly("kokoros", "tts")
-			expectPrefOnly("qwen-tts", "tts")
 			expectPrefOnly("qwen3-tts-cpp", "tts")
+			expectPrefOnly("avatarforcing-cpp", "video")
 			expectPrefOnly("magpie-tts-cpp", "tts")
 			expectPrefOnly("faster-qwen3-tts", "tts")
 			expectPrefOnly("supertonic", "tts")

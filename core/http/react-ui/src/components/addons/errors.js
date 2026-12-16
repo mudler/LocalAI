@@ -83,6 +83,14 @@ export function describeError(error, t) {
   }
 }
 
+// The words for a host access preview that failed. A refusal says why, such
+// as an add-on that needs a newer LocalAI, which a retry does not change; any
+// other failure keeps the words that offer the retry.
+export function describePreviewError(error, t) {
+  if (error?.kind === 'denied') return describeError(error, t)
+  return t('hostAccess.previewFailed')
+}
+
 // The words for the outcome of an action the user started. `completed` has
 // none: the list on the page shows the new state.
 export function describeOutcome(outcome, t, error) {

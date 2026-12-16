@@ -39,7 +39,6 @@ func (i *LlamaCPPImporter) AutoDetects() bool { return true }
 func (i *LlamaCPPImporter) AdditionalBackends() []KnownBackendEntry {
 	return []KnownBackendEntry{
 		{Name: "ik-llama-cpp", Modality: "text", Description: "GGUF drop-in replacement for llama-cpp with ik-quants"},
-		{Name: "turboquant", Modality: "text", Description: "GGUF drop-in replacement for llama-cpp with TurboQuant optimizations"},
 		{Name: "vllm-cpp", Modality: "text", Description: "vLLM-style continuous-batching engine (vllm.cpp) consuming GGUF, by the LocalAI team"},
 		{Name: "colibri", Modality: "text", Description: "colibri (experimental): very large mixture-of-experts GGUF models with the experts streamed from disk"},
 	}
@@ -154,7 +153,7 @@ func (i *LlamaCPPImporter) Import(details Details) (gallery.ModelConfig, error) 
 	backend := "llama-cpp"
 	if b, ok := preferencesMap["backend"].(string); ok {
 		switch b {
-		case "ik-llama-cpp", "turboquant", "vllm-cpp", "colibri":
+		case "ik-llama-cpp", "vllm-cpp", "colibri":
 			backend = b
 		}
 	}

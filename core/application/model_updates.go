@@ -222,7 +222,7 @@ func (r *modelRuntime) Reload(ctx context.Context, name string) error {
 func (r *modelRuntime) Load(ctx context.Context, name string) error {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 	defer cancel()
-	_, err := backend.PreloadModelByName(ctx, r.app.ModelConfigLoader(), r.app.ModelLoader(), r.app.ApplicationConfig(), name)
+	_, err := backend.PreloadModelByName(ctx, r.app.ModelConfigLoader(), r.app.ModelLoader(), r.app.ApplicationConfig(), r.app.FailoverManager(), name)
 	return err
 }
 

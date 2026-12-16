@@ -108,7 +108,7 @@ download_files:
 
 #### Direct URLs and single-file backends
 
-Backends that open one local file named by `model` cannot use a plain `http://` or `https://` URL there. These are llama.cpp and its builds and forks (`ik-llama-cpp`, `turboquant`, `bonsai`, `ds4`), `whisper`, `stablediffusion-ggml`, and the other native backends that load a GGUF, ONNX or ggml file, such as `piper`, `silero-vad`, `parakeet-cpp` and the `*-tts-cpp` backends. LocalAI does not download such a URL, so the config is refused when it is loaded, with an error that shows the form to use:
+Backends that open one local file named by `model` cannot use a plain `http://` or `https://` URL there. These are llama.cpp and its builds and forks (`ik-llama-cpp`, `bonsai`, `ds4`), `whisper`, `stablediffusion-ggml`, and the other native backends that load a GGUF, ONNX or ggml file, such as `piper`, `silero-vad`, `parakeet-cpp` and the `*-tts-cpp` backends. LocalAI does not download such a URL, so the config is refused when it is loaded, with an error that shows the form to use:
 
 ```yaml
 # Refused: backend llama-cpp loads a local file
@@ -176,7 +176,7 @@ Configurations without `artifacts` keep the existing lazy repository-ID
 behavior.
 
 The initially migrated backend families are `transformers` and its aliases,
-`diffusers`, `qwen-asr`, `fish-speech`, `nemo`, `voxcpm`, `qwen-tts`,
+`diffusers`, `qwen-asr`, `fish-speech`, `nemo`, `voxcpm`,
 `vllm`, `vllm-omni`, and `sglang`. Automatic imports add
 artifact declarations only for this set. Compatible external backends may opt
 in by declaring the artifact explicitly.
@@ -502,7 +502,7 @@ The option needs a llama.cpp build that has `--lazy-mode`.
 | `n_draft` | int32 | Maximum number of draft tokens per speculative step (default: 16) |
 | `quantization` | string | Quantization format |
 | `load_format` | string | Model load format |
-| `numa` | bool | Enable NUMA (Non-Uniform Memory Access) support. On the llama.cpp-family backends (`llama-cpp`, `ik-llama-cpp`, `turboquant`) `true` sets the `distribute` strategy, which spreads threads evenly over the NUMA nodes, as llama.cpp's `--numa` flag does. For best results drop the page cache before the first load. |
+| `numa` | bool | Enable NUMA (Non-Uniform Memory Access) support. On the llama.cpp-family backends (`llama-cpp`, `ik-llama-cpp`) `true` sets the `distribute` strategy, which spreads threads evenly over the NUMA nodes, as llama.cpp's `--numa` flag does. For best results drop the page cache before the first load. |
 | `rms_norm_eps` | float32 | RMS normalization epsilon |
 | `ngqa` | int32 | Natural question generation parameter |
 | `rope_scaling` | string | RoPE scaling configuration |
@@ -782,7 +782,7 @@ Before this change both names wrote the on/off switch, so `reasoning_budget:N` w
 
 This is the load-time reasoning configuration. The orthogonal per-request `enable_thinking` chat-template kwarg toggles thinking on/off per call without restarting the model. It can be driven either by the YAML `reasoning.disable` field (model default) or per request via the OpenAI `reasoning_effort` field on `/v1/chat/completions`:
 
-- `reasoning_effort: "none"` disables thinking for that request (`enable_thinking=false`) - useful to run a single reasoning model like Qwen3 for low-latency tasks while still enabling reasoning on other requests.
+- `reasoning_effort: "none"` (or its llama.cpp spelling `"off"`) disables thinking for that request (`enable_thinking=false`) - useful to run a single reasoning model like Qwen3 for low-latency tasks while still enabling reasoning on other requests.
 - `reasoning_effort: "minimal" | "low" | "medium" | "high" | "xhigh" | "max"` enables thinking, unless the model config explicitly set `reasoning.disable: true` (an operator's explicit disable wins and is never re-enabled by a request).
 {{% /callout %}}
 
@@ -809,6 +809,17 @@ Set a per-model default in the config so every request inherits it (a per-reques
 ```yaml
 name: my-model
 reasoning_effort: none   # none | minimal | low | medium | high | xhigh | max
+```
+
+Some chat templates accept only their own set of levels and raise an error on any other (for example a template that knows only `xhigh`, `high`, `low` and `off`, so `none`, `minimal` or `medium` fail the request). `reasoning_effort_map` translates the effective effort - from the request, from the request `metadata`, or the model default - into that vocabulary before it reaches the backend. Keys match case-insensitively and unmapped levels pass through unchanged. Thinking on/off is still decided by the requested level, so `none` mapped to `off` sends `enable_thinking=false` together with `reasoning_effort=off`:
+
+```yaml
+name: my-model
+reasoning_effort: low
+reasoning_effort_map:
+  none: off
+  minimal: low
+  medium: high
 ```
 
 For [realtime pipelines]({{%relref "/api/openai-realtime" %}}), set it on the pipeline so it applies to the pipeline's LLM without editing that model's own config:
@@ -1018,7 +1029,7 @@ vLLM's default random seed behavior.
 | `disable_log_stats` | bool | Disable logging statistics |
 | `dtype` | string | Data type (e.g., `float16`, `bfloat16`) |
 | `flash_attention` | string | Flash attention configuration |
-| `cache_type_k` | string | Key cache quantization type. Maps to llama.cpp's `-ctk`. Accepted values for llama.cpp-family backends (`llama-cpp`, `ik-llama-cpp`, `turboquant`): `f16`, `f32`, `q8_0`, `q4_0`, `q4_1`, `q5_0`, `q5_1`. The `turboquant` backend additionally accepts `turbo2`, `turbo3`, `turbo4` - the fork's TurboQuant KV-cache schemes. `turbo3`/`turbo4` auto-enable flash_attention. |
+| `cache_type_k` | string | Key cache quantization type. Maps to llama.cpp's `-ctk`. Accepted values for llama.cpp-family backends (`llama-cpp`, `ik-llama-cpp`): `f16`, `f32`, `q8_0`, `q4_0`, `q4_1`, `q5_0`, `q5_1`. |
 | `cache_type_v` | string | Value cache quantization type. Maps to llama.cpp's `-ctv`. Same accepted values as `cache_type_k`. Note: any quantized V cache requires flash_attention to be enabled. |
 | `limit_mm_per_prompt` | object | Limit multimodal content per prompt: `{image: int, video: int, audio: int}` |
 

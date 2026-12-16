@@ -21,6 +21,7 @@ import (
 	"github.com/mudler/LocalAI/core/schema"
 	"github.com/mudler/LocalAI/core/templates"
 	"github.com/mudler/LocalAI/pkg/functions"
+	"github.com/mudler/LocalAI/pkg/grpc/proto"
 	"github.com/mudler/LocalAI/pkg/model"
 	reason "github.com/mudler/LocalAI/pkg/reasoning"
 	"github.com/mudler/LocalAI/pkg/utils"
@@ -88,8 +89,9 @@ func ResponsesEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, eval
 		if err != nil {
 			return sendOpenResponsesError(c, 400, "invalid_request", fmt.Sprintf("failed to parse input: %v", err), "")
 		}
-		// Append new input messages
-		messages = append(messages, newMessages...)
+		// Append new input messages. A tool result in the new input can
+		// answer a call of the previous response.
+		messages = nameToolResults(append(messages, newMessages...))
 
 		// Add instructions as system message if provided
 		if input.Instructions != "" {
@@ -371,10 +373,11 @@ func convertORInputToMessages(input any, cfg *config.ModelConfig, callerID strin
 					outputBytes, _ := json.Marshal(output)
 					outputStr = string(outputBytes)
 				}
-				// For tool messages, we use the Name field to store the call ID
+				// The call id links the result to its call. nameToolResults
+				// fills in the function name from the matching call.
 				messages = append(messages, schema.Message{
 					Role:          "tool",
-					Name:          callID,
+					ToolCallID:    callID,
 					Content:       outputStr,
 					StringContent: outputStr,
 				})
@@ -403,7 +406,7 @@ func convertORInputToMessages(input any, cfg *config.ModelConfig, callerID strin
 				messages = append(messages, msg)
 			}
 		}
-		return mergeContiguousAssistantMessages(messages), nil
+		return mergeContiguousAssistantMessages(nameToolResults(messages)), nil
 	default:
 		return nil, fmt.Errorf("unsupported input type: %T", input)
 	}
@@ -491,7 +494,7 @@ func convertORItemToMessage(item *schema.ORItemField, responseID string) (schema
 		}
 		return schema.Message{
 			Role:          "tool",
-			Name:          item.CallID,
+			ToolCallID:    item.CallID,
 			Content:       outputStr,
 			StringContent: outputStr,
 		}, nil
@@ -682,7 +685,6 @@ func convertOROutputItemsToMessages(outputItems []schema.ORItemField) ([]schema.
 			}
 			messages = append(messages, schema.Message{
 				Role:          "tool",
-				Name:          item.CallID,
 				ToolCallID:    item.CallID,
 				Content:       outputStr,
 				StringContent: outputStr,
@@ -690,7 +692,26 @@ func convertOROutputItemsToMessages(outputItems []schema.ORItemField) ([]schema.
 		}
 	}
 
-	return mergeContiguousAssistantMessages(messages), nil
+	return mergeContiguousAssistantMessages(nameToolResults(messages)), nil
+}
+
+// nameToolResults gives each tool result the name of the function it answers,
+// found by its call id among the tool calls that come before it, as
+// /v1/chat/completions has it: tool_call_id is the call id and name the
+// function. A result whose call is not in messages keeps the name it has.
+func nameToolResults(messages []schema.Message) []schema.Message {
+	names := map[string]string{}
+	for i := range messages {
+		for _, tc := range messages[i].ToolCalls {
+			if tc.ID != "" && tc.FunctionCall.Name != "" {
+				names[tc.ID] = tc.FunctionCall.Name
+			}
+		}
+		if messages[i].Role == "tool" && messages[i].Name == "" && messages[i].ToolCallID != "" {
+			messages[i].Name = names[messages[i].ToolCallID]
+		}
+	}
+	return messages
 }
 
 // mergeContiguousAssistantMessages merges contiguous assistant messages into one.
@@ -1141,7 +1162,12 @@ func handleBackgroundNonStream(ctx context.Context, store *ResponseStore, respon
 }
 
 // handleBackgroundStream handles background streaming responses with event buffering
-func handleBackgroundStream(ctx context.Context, store *ResponseStore, responseID string, createdAt int64, input *schema.OpenResponsesRequest, cfg *config.ModelConfig, ml *model.ModelLoader, cl *config.ModelConfigLoader, appConfig *config.ApplicationConfig, predInput string, openAIReq *schema.OpenAIRequest, funcs functions.Functions, shouldUseFn bool, shouldStore bool, mcpExecutor mcpTools.ToolExecutor, evaluator *templates.Evaluator) (*schema.ORResponseResource, error) {
+// routedInference runs one model call of a response through a failover chain:
+// it calls run with the config, request and prompt of the target to try, and
+// calls it again for the next target while no token has been sent.
+type routedInference func(ctx context.Context, tokens func(string, backend.TokenUsage) bool, run func(cfg *config.ModelConfig, req *schema.OpenAIRequest, prompt string, tokens func(string, backend.TokenUsage) bool) error) error
+
+func handleBackgroundStream(ctx context.Context, store *ResponseStore, responseID string, createdAt int64, input *schema.OpenResponsesRequest, cfg *config.ModelConfig, ml *model.ModelLoader, cl *config.ModelConfigLoader, appConfig *config.ApplicationConfig, predInput string, openAIReq *schema.OpenAIRequest, funcs functions.Functions, shouldUseFn bool, shouldStore bool, mcpExecutor mcpTools.ToolExecutor, evaluator *templates.Evaluator, routed ...routedInference) (*schema.ORResponseResource, error) {
 	// Calls to namespace members leave with their namespace and name restored.
 	toolNames := namespacedToolNames(input.Tools)
 	// Populate openAIReq fields for ComputeChoices
@@ -1251,7 +1277,21 @@ func handleBackgroundStream(ctx context.Context, store *ResponseStore, responseI
 		cb := func(s string, c *[]schema.Choice) {
 			result = s
 		}
-		choices, tokenUsage, chatDeltas, err := openaiEndpoint.ComputeChoices(openAIReq, predInput, cfg, cl, appConfig, ml, cb, tokenCallback)
+		var choices []schema.Choice
+		var tokenUsage backend.TokenUsage
+		var chatDeltas []*proto.ChatDelta
+		var err error
+		if len(routed) > 0 {
+			// The target that answers can differ from the one planned;
+			// its config reads the answer.
+			err = routed[0](ctx, tokenCallback, func(served *config.ModelConfig, req *schema.OpenAIRequest, prompt string, cbToken func(string, backend.TokenUsage) bool) (err error) {
+				cfg = served
+				choices, tokenUsage, chatDeltas, err = openaiEndpoint.ComputeChoices(req, prompt, served, cl, appConfig, ml, cb, cbToken)
+				return err
+			})
+		} else {
+			choices, tokenUsage, chatDeltas, err = openaiEndpoint.ComputeChoices(openAIReq, predInput, cfg, cl, appConfig, ml, cb, tokenCallback)
+		}
 		if err != nil {
 			return nil, fmt.Errorf("model inference failed: %w", err)
 		}

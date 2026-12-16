@@ -185,6 +185,8 @@ var adminRoutesWithoutTool = map[string]string{
 	// P2P: an invite link and a relay claim code are credentials that must
 	// not pass through a chat; a new identity unpairs every device; the
 	// relay admin and the mode are set on the Swarm, P2P page.
+	"GET /api/p2p/lan":                   "live confirmation words for the people comparing two screens",
+	"POST /api/p2p/lan/decision":         "only a person who compared both screens can authorize the pair",
 	"POST /api/p2p/invites":              "the link is a credential shown once: a person mints it and passes it on",
 	"PATCH /api/p2p/devices/:id":         "a label edited in the device list",
 	"POST /api/p2p/relays":               "adding a relay may carry its claim code, a credential",

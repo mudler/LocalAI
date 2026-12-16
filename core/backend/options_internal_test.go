@@ -20,6 +20,64 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+var _ = Describe("grpcModelOpts embedded MTP origin", func() {
+	const marker = "localai_auto_mtp:true"
+	const mtp = "spec_type:draft-mtp"
+
+	load := func(c config.ModelConfig) []string {
+		threads := 1
+		c.Threads = &threads
+		return grpcModelOpts(c, "").Options
+	}
+
+	It("forwards the runtime default once without storing it in the model", func() {
+		cfg := config.ModelConfig{Backend: "llama-cpp", Options: []string{"gpu"}}
+		config.ApplyMTPDefaults(&cfg, 1)
+		config.ApplyMTPDefaults(&cfg, 1)
+		cfg.Options = append(cfg.Options, "parallel:4")
+		Expect(load(cfg)).To(Equal([]string{"gpu", mtp, "parallel:4", marker}))
+		Expect(cfg.Options).To(Equal([]string{"gpu", mtp, "parallel:4"}))
+
+		data, err := yaml.Marshal(cfg)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(data)).NotTo(ContainSubstring("localai_auto_mtp"))
+		var restored config.ModelConfig
+		Expect(yaml.Unmarshal(data, &restored)).To(Succeed())
+		config.ApplyMTPDefaults(&restored, 1)
+		Expect(load(restored)).NotTo(ContainElement(marker))
+	})
+
+	It("strips supplied markers including aliases recognized by the C++ tokenizer", func() {
+		cfg := config.ModelConfig{Options: []string{mtp, marker, ":localai_auto_mtp", "localai_auto_mtp\x00:true"}}
+		config.ApplyMTPDefaults(&cfg, 1)
+		Expect(load(cfg)).To(Equal([]string{mtp}))
+		Expect(cfg.Options).To(HaveLen(4))
+	})
+
+	It("preserves explicit controls, later overrides, sidecars and other backends", func() {
+		for _, option := range []string{
+			mtp, "speculative_type:draft-mtp", "spec_type:none", "spec_mode:auto",
+			"spec_mode:fixed", "spec_n_max:3", "spec_p_min:0.5", "--spec-type:draft-mtp", "--no-spec-auto",
+		} {
+			cfg := config.ModelConfig{Options: []string{option}}
+			config.ApplyMTPDefaults(&cfg, 1)
+			Expect(load(cfg)).NotTo(ContainElement(marker), option)
+		}
+		cfg := config.ModelConfig{}
+		config.ApplyMTPDefaults(&cfg, 1)
+		cfg.DraftModel = "draft.gguf"
+		Expect(load(cfg)).NotTo(ContainElement(marker))
+		cfg.DraftModel = ""
+		cfg.Backend = "vllm-cpp"
+		Expect(load(cfg)).NotTo(ContainElement(marker))
+		cfg.Backend = "llama-cpp"
+		cfg.Options = append(cfg.Options, mtp)
+		Expect(load(cfg)).NotTo(ContainElement(marker))
+		cfg.Options = nil
+		Expect(load(cfg)).To(BeEmpty())
+	})
+})
+
 var _ = Describe("grpcModelOpts EngineArgs", func() {
 	It("serialises engine_args as JSON preserving nested values", func() {
 		threads := 1
@@ -411,6 +469,41 @@ var _ = Describe("gRPCPredictOpts chat_template_kwargs metadata", func() {
 		Entry("the request turns thinking off", "", map[string]string{"enable_thinking": "false"}, "none"),
 		Entry("the request sends the effort too", "none", map[string]string{"enable_thinking": "true"}, "none"),
 		Entry("the request sends the effort as metadata", "", map[string]string{"enable_thinking": "true", "reasoning_effort": "none"}, "none"),
+	)
+
+	// reasoning_effort_map translates what reaches the chat template, while the
+	// enable_thinking toggle still follows the requested level.
+	DescribeTable("reasoning_effort_map",
+		func(effortMap map[string]string, requestEffort string, metadata map[string]string, wantEffort string, wantThinking bool) {
+			cfg := baseCfg()
+			cfg.ReasoningEffort = "low" // the model's default
+			cfg.ReasoningEffortMap = effortMap
+			cfg.ApplyReasoningEffort(requestEffort)
+			cfg.RequestMetadata = metadata
+			opts := gRPCPredictOpts(cfg, "/tmp/models")
+			var blob map[string]any
+			Expect(json.Unmarshal([]byte(opts.Metadata["chat_template_kwargs"]), &blob)).To(Succeed())
+			Expect(opts.Metadata).To(HaveKeyWithValue("reasoning_effort", wantEffort))
+			Expect(blob).To(HaveKeyWithValue("reasoning_effort", wantEffort))
+			Expect(blob).To(HaveKeyWithValue("enable_thinking", wantThinking))
+			Expect(opts.Metadata).To(HaveKeyWithValue("enable_thinking", fmt.Sprintf("%t", wantThinking)))
+		},
+		Entry("none maps to off and turns thinking off",
+			map[string]string{"none": "off", "medium": "high"}, "none", nil, "off", false),
+		Entry("medium maps to high and keeps thinking on",
+			map[string]string{"none": "off", "medium": "high"}, "medium", nil, "high", true),
+		Entry("keys match case-insensitively",
+			map[string]string{"None": "off"}, "NONE", nil, "off", false),
+		Entry("an unmapped level passes through",
+			map[string]string{"none": "off"}, "xhigh", nil, "xhigh", true),
+		Entry("the model default is mapped too",
+			map[string]string{"low": "medium"}, "", nil, "medium", true),
+		Entry("a client-sent metadata effort is mapped",
+			map[string]string{"medium": "high"}, "", map[string]string{"reasoning_effort": "medium"}, "high", true),
+		Entry("without a map the level is forwarded unchanged",
+			nil, "medium", nil, "medium", true),
+		Entry("off without a map disables thinking",
+			nil, "off", nil, "off", false),
 	)
 
 	It("drops a none effort from the config kwargs when the request asks to think", func() {

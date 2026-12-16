@@ -52,8 +52,8 @@ diff --git a/ggml/src/ggml-cuda/mmvq.cu b/ggml/src/ggml-cuda/mmvq.cu
 index 995d7f729..df35fead6 100644
 --- a/ggml/src/ggml-cuda/mmvq.cu
 +++ b/ggml/src/ggml-cuda/mmvq.cu
-@@ -2,6 +2,7 @@
- #include "quantize.cuh"
+@@ -3,6 +3,7 @@
+ #include "fusion.cuh"
  #include "unary.cuh"
  #include "vecdotq.cuh"
 +#include "localai-mmvq-small-k-limit.cuh" // LocalAI: inclusive small-k limit (0025)

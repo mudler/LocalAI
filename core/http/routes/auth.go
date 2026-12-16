@@ -630,6 +630,7 @@ func RegisterAuthRoutes(e *echo.Echo, app *application.Application) {
 			auth.OAuthParams{
 				GitHubClientID:     appConfig.Auth.GitHubClientID,
 				GitHubClientSecret: appConfig.Auth.GitHubClientSecret,
+				GitHubAllowedOrgs:  appConfig.Auth.GitHubAllowedOrgs,
 				OIDCIssuer:         appConfig.Auth.OIDCIssuer,
 				OIDCClientID:       appConfig.Auth.OIDCClientID,
 				OIDCClientSecret:   appConfig.Auth.OIDCClientSecret,
@@ -844,8 +845,11 @@ func RegisterAuthRoutes(e *echo.Echo, app *application.Application) {
 			return c.JSON(http.StatusForbidden, map[string]string{"error": "account pending admin approval"})
 		}
 
-		sessionID, err := auth.CreateSession(db, user.ID, appConfig.Auth.APIKeyHMACSecret)
+		sessionID, err := auth.CreatePasswordSession(db, user.ID, user.CredentialVersion, appConfig.Auth.APIKeyHMACSecret)
 		if err != nil {
+			if errors.Is(err, auth.ErrCredentialsChanged) {
+				return c.JSON(http.StatusUnauthorized, map[string]string{"error": "invalid email or password"})
+			}
 			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to create session"})
 		}
 		auth.SetSessionCookie(c, sessionID)
@@ -990,16 +994,11 @@ func RegisterAuthRoutes(e *echo.Echo, app *application.Application) {
 			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to hash password"})
 		}
 
-		if err := db.Model(&auth.User{}).Where("id = ?", user.ID).Update("password_hash", hash).Error; err != nil {
-			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to update password"})
-		}
-
-		// Invalidate all existing sessions for this user
-		auth.DeleteUserSessions(db, user.ID)
-
-		// Create a fresh session for the current request
-		newSessionID, err := auth.CreateSession(db, user.ID, appConfig.Auth.APIKeyHMACSecret)
+		newSessionID, err := auth.ChangePassword(db, user.ID, hash, user.CredentialVersion, appConfig.Auth.APIKeyHMACSecret)
 		if err != nil {
+			if errors.Is(err, auth.ErrCredentialsChanged) {
+				return c.JSON(http.StatusConflict, map[string]string{"error": "credentials changed; retry with the current password"})
+			}
 			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to create session"})
 		}
 		auth.SetSessionCookie(c, newSessionID)
@@ -1014,11 +1013,7 @@ func RegisterAuthRoutes(e *echo.Echo, app *application.Application) {
 			return c.JSON(http.StatusUnauthorized, map[string]string{"error": "not authenticated"})
 		}
 
-		// Delete all sessions
-		auth.DeleteUserSessions(db, user.ID)
-
-		// Create a fresh session for the current request
-		newSessionID, err := auth.CreateSession(db, user.ID, appConfig.Auth.APIKeyHMACSecret)
+		newSessionID, err := auth.RevokeUserSessions(db, user.ID, appConfig.Auth.APIKeyHMACSecret)
 		if err != nil {
 			auth.ClearSessionCookie(c)
 			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to create session"})
@@ -1327,11 +1322,10 @@ func RegisterAuthRoutes(e *echo.Echo, app *application.Application) {
 			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to hash password"})
 		}
 
-		if err := db.Model(&auth.User{}).Where("id = ?", targetID).Update("password_hash", hash).Error; err != nil {
-			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to update password"})
+		if err := auth.ReplacePassword(db, targetID, hash); err != nil {
+			status, msg := adminPasswordResetError(err)
+			return c.JSON(status, map[string]string{"error": msg})
 		}
-
-		auth.DeleteUserSessions(db, targetID)
 
 		return c.JSON(http.StatusOK, map[string]string{"message": "password reset successfully"})
 	}, adminMw)
@@ -1634,4 +1628,19 @@ func isValidLegacyKey(token string, appConfig *config.ApplicationConfig) bool {
 		}
 	}
 	return false
+}
+
+// adminPasswordResetError maps a failed administrative password reset to its
+// HTTP status and message. The account can be deleted or switch to another
+// provider between the route's checks and the reset transaction.
+func adminPasswordResetError(err error) (int, string) {
+	switch {
+	case errors.Is(err, gorm.ErrRecordNotFound):
+		return http.StatusNotFound, "user not found"
+	case errors.Is(err, auth.ErrPasswordAccountNotLocal):
+		return http.StatusBadRequest, "password reset is only available for local accounts"
+	case errors.Is(err, auth.ErrCredentialsChanged):
+		return http.StatusConflict, "the account changed during the reset, try again"
+	}
+	return http.StatusInternalServerError, "failed to update password"
 }

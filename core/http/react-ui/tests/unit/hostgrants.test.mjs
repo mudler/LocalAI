@@ -8,7 +8,7 @@ import {
 import { createHostGrantsApi, classifyHostGrants } from '../../src/utils/hostGrantsApi.js'
 import { createAddonsApi, AddonsError } from '../../src/utils/addonsApi.js'
 import { runInstallAndTurnOn } from '../../src/components/addons/installAndTurnOn.js'
-import { describeError, describeInstallRefusal } from '../../src/components/addons/errors.js'
+import { describeError, describeInstallRefusal, describePreviewError } from '../../src/components/addons/errors.js'
 
 const json = (status, body) => ({ ok: status >= 200 && status < 300, status, json: async () => body })
 
@@ -262,6 +262,16 @@ test('submit localizes HTTP and queue item refusals using only structured fields
     assert.equal(describeError(http, t), expected)
     assert.equal(describeError(details, t), expected)
   }
+})
+
+test('a refused preview says why, and any other failure keeps the words of the retry', () => {
+  const t = key => key
+  const answer = (status, error) => new AddonsError(classifyHostGrants(status, { error }))
+  const sdk = 'the add-on needs SDK 3 to 3 and this host provides SDK 2'
+  assert.equal(describePreviewError(answer(403, { type: 'needs_newer_host', code: 403, message: 'This add-on needs a newer LocalAI. Update LocalAI, then try again. Nothing was installed' }), t), 'errors.needsNewerHost')
+  assert.equal(describePreviewError(answer(403, { type: 'sdk_incompatible', code: 403, message: sdk }), t), sdk)
+  assert.equal(describePreviewError(answer(503, { type: 'addon_error', code: 503, message: 'Addon owner unavailable' }), t), 'hostAccess.previewFailed')
+  assert.equal(describePreviewError(new AddonsError({ kind: 'network', message: 'Failed to fetch' }), t), 'hostAccess.previewFailed')
 })
 
 test('an install refused by the lock says it was not queued and why, from the structured reason only', () => {

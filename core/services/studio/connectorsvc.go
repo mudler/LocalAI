@@ -930,6 +930,9 @@ func (c *Connectors) DeleteConnector(ctx context.Context, user, id string) error
 	if err != nil {
 		return err
 	}
+	if c.bindingHeld(b.AddonID) {
+		return connectors.ErrRecoveryHeld
+	}
 	if b.UsesOAuth() {
 		// Outside the write lock: the revocation asks the service.
 		if g, err := c.o.Store.GetGrant(ctx, b.ID); err == nil {

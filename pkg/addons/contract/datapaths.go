@@ -13,6 +13,7 @@ const DataFeatureLevel uint64 = 20
 // DataSettings describes the add-on's data directory to the host (feature
 // level 20).
 type DataSettings struct {
+	Portable *PortableData `json:"portable,omitempty"`
 	// Cache names folders of the data directory that hold only files the
 	// add-on can make again, such as downloaded images or programs it
 	// copies from its package. A backup leaves them out, and a restore gives
@@ -56,6 +57,11 @@ func ValidDataPath(p string) bool {
 func (d *DataSettings) validate() error {
 	if d == nil {
 		return nil
+	}
+	if d.Portable != nil {
+		if err := d.Portable.Validate(); err != nil {
+			return err
+		}
 	}
 	if len(d.Cache) > MaxCachePaths {
 		return fmt.Errorf("invalid data.cache: at most %d folders", MaxCachePaths)

@@ -18,7 +18,7 @@ var _ = Describe("TTSLiveAdapter", func() {
 		old := CppTTSLive
 		defer func() { CppTTSLive = old }()
 		var got []string
-		CppTTSLive = func(_, _, _ string, _ unsafe.Pointer, _ int, _ string, _ int64, _ float32, _ int, _, _ float32, _ int, _, _, _ uintptr) int {
+		CppTTSLive = func(_, _, _ string, _ unsafe.Pointer, _ int, _ string, _ int64, _ float32, _ int64, _, _ float32, _ int64, _, _, _ uintptr) int {
 			for {
 				var text unsafe.Pointer
 				var size uintptr
@@ -71,14 +71,14 @@ var _ = Describe("TTSLiveAdapter", func() {
 
 var _ = Describe("TTSLive reference transcript", func() {
 	var old func(lang, instruct, speaker string, refSamples unsafe.Pointer, refN int,
-		refText string, seed int64, temperature float32, topK int, topP, repPen float32, maxNew int,
+		refText string, seed int64, temperature float32, topK int64, topP, repPen float32, maxNew int64,
 		nextText, audio, user uintptr) int
 	var calls int
 	var gotRefText string
 	BeforeEach(func() {
 		old = CppTTSLive
 		calls, gotRefText = 0, "unset"
-		CppTTSLive = func(_, _, _ string, _ unsafe.Pointer, _ int, refText string, _ int64, _ float32, _ int, _, _ float32, _ int, _, _, _ uintptr) int {
+		CppTTSLive = func(_, _, _ string, _ unsafe.Pointer, _ int, refText string, _ int64, _ float32, _ int64, _, _ float32, _ int64, _, _, _ uintptr) int {
 			calls++
 			gotRefText = refText
 			return 0

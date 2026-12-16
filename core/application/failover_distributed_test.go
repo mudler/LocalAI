@@ -89,7 +89,7 @@ var _ = Describe("applyFailoverWarmTargets in distributed mode", func() {
 	It("pins but does not preload on a frontend that is not the probe leader", func() {
 		preloaded := make(chan string, 1)
 		orig := preloadModelByName
-		preloadModelByName = func(_ context.Context, _ *config.ModelConfigLoader, _ *model.ModelLoader, _ *config.ApplicationConfig, name string) ([]string, error) {
+		preloadModelByName = func(_ context.Context, _ *config.ModelConfigLoader, _ *model.ModelLoader, _ *config.ApplicationConfig, _ *failover.Manager, name string) ([]string, error) {
 			preloaded <- name
 			return nil, nil
 		}
@@ -111,7 +111,7 @@ var _ = Describe("applyFailoverWarmTargets in distributed mode", func() {
 	It("preloads warm targets on the probe leader", func() {
 		preloaded := make(chan string, 4)
 		orig := preloadModelByName
-		preloadModelByName = func(_ context.Context, _ *config.ModelConfigLoader, _ *model.ModelLoader, _ *config.ApplicationConfig, name string) ([]string, error) {
+		preloadModelByName = func(_ context.Context, _ *config.ModelConfigLoader, _ *model.ModelLoader, _ *config.ApplicationConfig, _ *failover.Manager, name string) ([]string, error) {
 			preloaded <- name
 			return nil, nil
 		}

@@ -9,6 +9,7 @@ import fs from 'node:fs'
 import { autoUpdater, type UpdateDownloadedEvent } from 'electron-updater'
 import type { UpdateChannelName, UpdaterStatus } from '../shared/types'
 import { appImageEntry, installPath, swapAppImage, type DownloadedAppImage } from './appImageUpdate'
+import { quitAndInstallUpdate } from './updateQuit'
 import { isPortableWindows, launcherFeed, launcherUpdateAction, launcherUpdaterSettings, normalizeUpdaterEvent, selfUpdateGate, type LauncherFeed, type RawUpdaterEvent } from './updaterStatus'
 
 let status: UpdaterStatus = { phase: 'unsupported', message: 'self-update runs in packaged builds only' }
@@ -108,6 +109,10 @@ export async function checkForLauncherUpdate(): Promise<void> {
 export interface InstallHooks {
   /** Stops the server; electron-updater's install quits the app after it. */
   beforeQuit(): Promise<void>
+  /** Marks the app as quitting without exiting, so the window close handler lets the window close. */
+  markQuitting(): void
+  /** Undoes markQuitting when the install did not go through. */
+  clearQuitting(): void
   /** Stops the server and starts the launcher again from its AppImage file. */
   relaunch(): void
   log(message: string, level?: 'info' | 'warn' | 'error'): void
@@ -125,8 +130,20 @@ interface UpdateInstaller {
  */
 const electronUpdaterInstall: UpdateInstaller = {
   async install(hooks) {
-    await hooks.beforeQuit()
-    autoUpdater.quitAndInstall(false, true)
+    // An updater error after the call (Squirrel reports some asynchronously) leaves the app running: undo the mark.
+    const onError = () => hooks.clearQuitting()
+    autoUpdater.once('error', onError)
+    try {
+      await quitAndInstallUpdate({
+        beforeQuit: () => hooks.beforeQuit(),
+        markQuitting: () => hooks.markQuitting(),
+        clearQuitting: () => hooks.clearQuitting(),
+        quitAndInstall: () => autoUpdater.quitAndInstall(false, true),
+      })
+    } catch (error) {
+      autoUpdater.removeListener('error', onError)
+      throw error
+    }
   },
 }
 

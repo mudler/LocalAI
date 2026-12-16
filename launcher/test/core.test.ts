@@ -351,6 +351,31 @@ describe('install', () => {
     expect(of('launcher:server:event').at(-1)?.state).toBe('stopped')
   })
 
+  it('keeps the partial download when the app quits, for the next start', async () => {
+    const rel = publish(feed, 'v3.1.0', bin('3.1.0'))
+    const home = tmpDir('core-')
+    // The binary stops after 1000 bytes and then hangs, as a slow link does when the user quits.
+    const slow = (async (url: string, init?: RequestInit) => {
+      if (String(url).endsWith('checksums.txt')) return fetch(url, init)
+      const body = new ReadableStream<Uint8Array>({
+        start(c) {
+          c.enqueue(bin('3.1.0').subarray(0, 1000))
+          init?.signal?.addEventListener('abort', () => c.error(new Error('aborted')))
+        },
+      })
+      return new Response(body, { headers: { 'content-length': '4096' } })
+    }) as typeof fetch
+    const { core } = makeCore({ home, provider: new FakeProvider(rel), fetch: slow })
+    await core.init()
+    core.installServer({})
+    const downloads = path.join(home, '.localai', 'downloads')
+    const partial = () => (fs.existsSync(downloads) ? fs.readdirSync(downloads).find((f) => f.endsWith('.part')) : undefined)
+    await until(() => !!partial() && fs.statSync(path.join(downloads, partial()!)).size === 1000)
+    await core.shutdown()
+    await core.installIdle()
+    expect(fs.statSync(path.join(downloads, partial()!)).size).toBe(1000)
+  })
+
   it('records the check time, offers release notes only for the offered version, and reports install details', async () => {
     const rel = publish(feed, 'v3.2.0', bin('3.2.0'))
     const home = tmpDir('core-')

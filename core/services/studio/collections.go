@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/mudler/LocalAI/core/services/studio/session"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
@@ -99,12 +100,12 @@ func (s *Service) collectionTools(ctx context.Context, a workspace.Actor, sc *sc
 		},
 		{
 			Name:        "search_collection",
-			Description: "Search one of your collections and get the passages that match best.",
+			Description: "Search your collections and get the passages that match best. Name a collection, or leave it out to search all of them at once.",
 			Schema: json.RawMessage(`{"type":"object","properties":{` +
-				`"collection":{"type":"string","description":"The collection's name, from list_collections."},` +
+				`"collection":{"type":"string","description":"The collection's name, from list_collections. Leave it out to search every collection you can see."},` +
 				`"query":{"type":"string","description":"What to look for."},` +
 				`"limit":{"type":"integer","description":"How many passages, 1 to 20. Default 5."}},` +
-				`"required":["collection","query"]}`),
+				`"required":["query"]}`),
 			Run: func(ctx context.Context, raw json.RawMessage) (string, error) {
 				var args struct {
 					Collection string `json:"collection"`
@@ -114,14 +115,17 @@ func (s *Service) collectionTools(ctx context.Context, a workspace.Actor, sc *sc
 				if err := json.Unmarshal(raw, &args); err != nil {
 					return "", fmt.Errorf("bad arguments: %w", err)
 				}
-				if strings.TrimSpace(args.Collection) == "" || strings.TrimSpace(args.Query) == "" {
-					return "", errors.New("collection and query are required")
+				if strings.TrimSpace(args.Query) == "" {
+					return "", errors.New("query is required")
 				}
 				limit := args.Limit
 				if limit <= 0 {
 					limit = collectionDefaultHits
 				}
 				limit = min(limit, collectionMaxHits)
+				if strings.TrimSpace(args.Collection) == "" {
+					return searchAllCollections(ctx, c, a.Principal, visible, args.Query, limit)
+				}
 				if !visible(args.Collection) {
 					return "", errors.New("collection not found")
 				}
@@ -137,6 +141,93 @@ func (s *Service) collectionTools(ctx context.Context, a workspace.Actor, sc *sc
 		},
 	}
 	return tools, missing
+}
+
+// searchAllCollectionsParallel bounds how many collections are searched at
+// once: each search costs one embedding call.
+const searchAllCollectionsParallel = 4
+
+// searchAllCollections searches every collection the chat can see and merges
+// the hits. Each hit names its collection in the metadata key "collection", so
+// the model can cite it and search it again. A collection that fails is left
+// out; the search fails only when all do.
+//
+// Hits are ordered by their rank inside their own collection first and by
+// similarity second. Collections can use different embedding models, and
+// their raw scores are not comparable, so a score never moves a hit ahead of
+// a better-ranked hit of another collection. The best hit of every collection
+// comes before the second hit of any.
+func searchAllCollections(ctx context.Context, c Collections, user string, visible func(string) bool, query string, limit int) (string, error) {
+	names, err := c.List(ctx, user)
+	if err != nil {
+		return "", fmt.Errorf("could not list collections: %w", err)
+	}
+	var searchable []string
+	for _, n := range names {
+		if visible(n) {
+			searchable = append(searchable, n)
+		}
+	}
+	type outcome struct {
+		hits []CollectionHit
+		err  error
+	}
+	results := make([]outcome, len(searchable))
+	var wg sync.WaitGroup
+	sem := make(chan struct{}, searchAllCollectionsParallel)
+	for i, n := range searchable {
+		wg.Add(1)
+		sem <- struct{}{}
+		go func() {
+			defer wg.Done()
+			defer func() { <-sem }()
+			results[i].hits, results[i].err = c.Search(ctx, user, n, query, limit)
+		}()
+	}
+	wg.Wait()
+
+	type ranked struct {
+		hit  CollectionHit
+		rank int
+	}
+	var hits []ranked
+	failed := 0
+	var lastErr error
+	for i, r := range results {
+		if r.err != nil {
+			failed++
+			lastErr = r.err
+			continue
+		}
+		for rank, h := range r.hits {
+			meta := make(map[string]string, len(h.Metadata)+1)
+			for k, v := range h.Metadata {
+				meta[k] = v
+			}
+			meta["collection"] = searchable[i]
+			h.Metadata = meta
+			hits = append(hits, ranked{h, rank})
+		}
+	}
+	if len(searchable) > 0 && failed == len(searchable) {
+		return "", fmt.Errorf("the search failed: %w", lastErr)
+	}
+	slices.SortStableFunc(hits, func(x, y ranked) int {
+		switch {
+		case x.rank != y.rank:
+			return x.rank - y.rank
+		case x.hit.Similarity > y.hit.Similarity:
+			return -1
+		case x.hit.Similarity < y.hit.Similarity:
+			return 1
+		}
+		return 0
+	})
+	out := make([]CollectionHit, len(hits))
+	for i, h := range hits {
+		out[i] = h.hit
+	}
+	return collectionAnswer(out, limit), nil
 }
 
 // collectionAnswer renders hits as JSON within the bounds above.

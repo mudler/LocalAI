@@ -19,6 +19,7 @@ def main():
         "localai_moe_group_small": args.mode,
         "localai_mmvq_geom": args.mode,
         "localai_hc_norm": "not_used",
+        "localai_ssm_conv_prefill": args.mode,
     }
     value = "true" if args.mode == "on" else "false"
     request = backend_pb2.ModelOptions(

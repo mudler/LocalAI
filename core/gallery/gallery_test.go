@@ -652,7 +652,7 @@ var _ = Describe("Gallery", func() {
 
 		It("honors the typed capability override for custom gallery entries", func() {
 			m := &GalleryModel{
-				Metadata: Metadata{Name: "private-voice-model", Backend: "qwen-tts"},
+				Metadata: Metadata{Name: "private-voice-model", Backend: "qwen3-tts-cpp"},
 				Overrides: map[string]any{
 					"parameters": map[string]any{"model": "private-checkpoint"},
 					"tts":        map[string]any{"voice_cloning": true},

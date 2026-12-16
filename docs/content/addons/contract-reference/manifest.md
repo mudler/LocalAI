@@ -25,7 +25,8 @@ package versions. Registry channels are separate from package identity.
 Namespace IDs match `[a-z][a-z0-9-]{0,63}`. IDs are never paths. An add-on ID
 must not be one of the first path segments the host serves under `/api/addons/`:
 `apps`, `proposals`, `artifacts`, `resources`, `conversations`, `dispatch`, `relay`,
-`catalog`, `icon`, `assets`, `installed` and `sources`. Such a manifest is refused at
+`catalog`, `icon`, `assets`, `installed`, `sources`, `builtin`, `pins`, `host-grants`,
+`files`, `trusted-publishers` and `recovery`. Such a manifest is refused at
 parse, at install and when a catalog library is refreshed, because the asset URL
 `/api/addons/<id>/assets/...` would be answered by the host route of the same
 name. A test derives the registered segments from the real routes and fails when
@@ -78,7 +79,7 @@ The four compatibility ranges above are integers that every published add-on sta
 without making every published add-on incompatible, so the host also has a **feature
 level**: one integer that counts the additive manifest features it understands.
 
-- The host declares its level (`contract.HostFeatureLevel`). This version has level 38. Level 23 adds `librarySources` for signed-file installation. Level 29 adds no manifest field: it is [`workspace.export.chat`]({{% relref "/addons/contract-reference/host-operations#export-a-file-of-the-calling-chat-feature-level-29" %}}) and the [files of a message]({{% relref "/addons/contract-reference/host-operations#send-files-with-a-message-feature-level-29" %}}) (`delegation.get` returns `chatExport` and `messageFiles`).
+- The host declares its level (`contract.HostFeatureLevel`). This version has level 39. Level 23 adds `librarySources` for signed-file installation. Level 29 adds no manifest field: it is [`workspace.export.chat`]({{% relref "/addons/contract-reference/host-operations#export-a-file-of-the-calling-chat-feature-level-29" %}}) and the [files of a message]({{% relref "/addons/contract-reference/host-operations#send-files-with-a-message-feature-level-29" %}}) (`delegation.get` returns `chatExport` and `messageFiles`).
   A host that predates the levels is level 1.
 - A manifest may set `featureLevel` (a positive integer, default 1). It states the level
   the add-on needs. A manifest that uses a field of a higher level must say so: the
@@ -170,10 +171,13 @@ level**: one integer that counts the additive manifest features it understands.
   Declare this level if your add-on requires destination selectors.
   An add-on that supports older hosts can check `delegation.get` for
   `notificationDestinations: true` before using them.
+- Level 39 adds [portable data](#portable-data). Declare this level when you specify
+  how to map stored references or why the add-on cannot move between instances.
 - A host with a lower level refuses the add-on with the plain reason **needs a newer
   LocalAI**. The add-on is not installed and not upgraded. A failed install or upgrade has
-  the cause `needs_newer_host`, and an update check shows the add-on as incompatible with
-  the reason `feature-level`.
+  the cause `needs_newer_host`. The host access preview and the upload of a file answer
+  403 with the error type `needs_newer_host`. An update check shows the add-on as
+  incompatible with the reason `feature-level`.
   The Add-ons page and the install and upgrade dialogs show it as "This add-on needs a newer
   LocalAI." in every language of the interface.
 - The library entry has the optional `requires.featureLevel`. The host reads it before it
@@ -229,6 +233,44 @@ copy of a file), it asks `env.Request.KeepsContent()`. It is false for `zero-ret
 the add-on skips the write and says so in its answer instead of claiming it saved
 something. Deleting is always allowed. `memory-off` keeps the long-term memory of the
 host out of the chat, and an add-on may still keep what the person asked for.
+
+### Portable data
+
+An add-on that stores ordinary files under its data directory needs no export code.
+Declare any embedded account, agent or resource IDs under `data.portable` at feature level 39.
+Use `dataFormat` to declare the range of readable versions. See [Portable backups]({{% relref "/addons/manage-addons#portable-backups" %}}).
+
+```json
+{
+  "featureLevel": 39,
+  "data": {
+    "cache": ["work"],
+    "portable": {
+      "requires": ["sqlite", "json"],
+      "dependencies": [{"id": "calendar", "optional": true}],
+      "references": [
+        {"file": "records.db", "table": "events", "column": "owner", "kind": "user"},
+        {"file": "profiles/*.json", "path": "owner", "kind": "user", "hashed": true},
+        {"file": "profiles/*.json", "path": "tasks.*.agent", "kind": "agent", "sentinel": "none"}
+      ]
+    }
+  }
+}
+```
+
+The host uses the installed manifest and the SDK's `portable.RewriteReferences` hook.
+File patterns match relative paths. A star stays inside one path component.
+A selector can name a SQLite table and column, a JSON path, or a JSON path inside a SQLite column.
+Use `*` to visit array elements or object values and `@keys` for map keys.
+The host checks agent access against the file's mapped owner. A sentinel value stays unchanged.
+For a hashed owner the host renames matching directory names and JSON filename stems
+using the first 16 bytes of SHA-256 in lowercase hexadecimal.
+
+A `resource` must exist in the add-on's resource snapshot. A required `host` reference without a
+destination blocks restore. Use `optional` for references that can become empty.
+Use `kind: "drop"` on a JSON field to clear a source-only value to null.
+Mark unsupported storage with a reason in `data.portable.unsupported`.
+The host rejects unknown required capabilities. Supported names are `sqlite`, `json` and `hashed`.
 
 ### Cache folders
 
@@ -478,8 +520,9 @@ host provides:
 the add-on needs SDK 3 to 3 and this host provides SDK 2
 ```
 
-The dispatch response for that refusal has status 403 and error type
-`sdk_incompatible`, with the message above. A package that does not match its
+The dispatch response for that refusal, the host access preview and the upload
+of a file have status 403 and error type `sdk_incompatible`, with the message
+above. A package that does not match its
 library entry, or is not a valid add-on package, is 403 with error type
 `package_unverified` and a message that says nothing was installed. A failed
 install or upgrade can also name its step in the error type: `library_unavailable`

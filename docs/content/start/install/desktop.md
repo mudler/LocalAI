@@ -100,7 +100,7 @@ When you close the window, the app stays in the notification area of the taskbar
 
 On the first start the app asks you to choose:
 
-- **Run LocalAI on this computer.** The app downloads the latest LocalAI server release into `~/.localai` (`%LOCALAPPDATA%\LocalAI\launcher` on Windows), checks its checksum, and starts it. The first start needs an internet connection. Models and backends are downloaded later, when you use them.
+- **Run LocalAI on this computer.** The app downloads the latest LocalAI server release into `~/.localai` (`%LOCALAPPDATA%\LocalAI\launcher` on Windows), checks its checksum, and starts it. The first start needs an internet connection. If the download is interrupted, the app tries again and continues from where it stopped, also after you restart the app. Models and backends are downloaded later, when you use them.
 - **Connect to a LocalAI server.** You give the address of a server that runs somewhere else, for example `https://localai.example.com`. The app tests the address and then opens that server in its window.
 
 On Windows the server is `local-ai.exe`, and the app keeps it in `%LOCALAPPDATA%\LocalAI\launcher\bin`.

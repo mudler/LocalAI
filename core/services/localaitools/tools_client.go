@@ -155,14 +155,14 @@ func generateImage(ctx context.Context, client LocalAIClient, in GenerateImageTo
 		if in.Image == "" {
 			return nil, errors.New("generate_image: mask needs image; give both to edit an image, or neither to make a new one")
 		}
-		// The inpainting route takes only the image, the mask, the prompt and
-		// the steps. Refuse what it would drop, so the model is not told that
-		// a seed or a reference was used.
+		// The inpainting route takes the image, the mask, the prompt, the
+		// steps and the size. Refuse what it would drop, so the model is not
+		// told that a seed or a reference was used.
 		if in.Seed != nil || len(in.RefImages) > 0 {
 			return nil, errors.New("generate_image: seed and ref_images do not work with mask; drop them, or drop the mask")
 		}
 		return client.EditImage(ctx, EditImageRequest{
-			Prompt: in.Prompt, Image: in.Image, Mask: in.Mask, Model: in.Model, Steps: in.Steps,
+			Prompt: in.Prompt, Image: in.Image, Mask: in.Mask, Model: in.Model, Size: in.Size, Steps: in.Steps,
 		})
 	}
 	return client.GenerateImage(ctx, GenerateImageRequest{

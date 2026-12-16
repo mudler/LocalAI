@@ -222,3 +222,38 @@ var _ = Describe("realtime failover in transcription-only and sound-only session
 		Consistently(failoverEvents(t), 200*time.Millisecond).Should(BeEmpty())
 	})
 })
+
+var _ = Describe("realtime stage router", func() {
+	// The classifier prewarm reads the router in its own goroutine while the
+	// voice gate is built. Run with -race.
+	It("is safe to read while a stage is added", func() {
+		fm := failover.New(rtSource{
+			"a":     {Name: "a", Backend: "llama-cpp"},
+			"chain": {Name: "chain", Failover: &config.FailoverConfig{Targets: []config.FailoverTarget{{Model: "a"}, {Model: "a2"}}}},
+			"a2":    {Name: "a2", Backend: "llama-cpp"},
+		})
+		fm.Sync()
+		appConfig := config.NewApplicationConfig()
+		sr := newStageRouter(fm, config.NewModelConfigLoader(GinkgoT().TempDir()), nil, appConfig)
+		sr.stageTargetConfig = func(name string) (*config.ModelConfig, error) { return &config.ModelConfig{Name: name}, nil }
+		chain := &config.ModelConfig{Name: "chain", Failover: &config.FailoverConfig{Targets: []config.FailoverTarget{{Model: "a"}, {Model: "a2"}}}}
+		_, err := sr.resolveStage(config.PipelineStageLLM, chain)
+		Expect(err).ToNot(HaveOccurred())
+
+		done := make(chan struct{})
+		go func() {
+			defer GinkgoRecover()
+			defer close(done)
+			for range 200 {
+				sr.activeConfig(config.PipelineStageLLM, nil)
+				sr.isChainStage(config.PipelineStageVoiceRecognition)
+				sr.hasChainStages()
+			}
+		}()
+		for range 200 {
+			_, err := sr.resolveStage(config.PipelineStageVoiceRecognition, chain)
+			Expect(err).ToNot(HaveOccurred())
+		}
+		Eventually(done).Should(BeClosed())
+	})
+})

@@ -198,6 +198,10 @@
             "options_localai_mtp_lookup": "在 MTP 中复用重复文本",
             "options_localai_mmq_group": "为专家使用更小的分块",
             "options_localai_gdn_mma": "为 GDN 使用张量核心",
+            "options_localai_ssm_conv_prefill": "单次完成 SSM 卷积",
+            "options_localai_direct_pack": "直接打包专家激活值",
+            "options_localai_expert_pf": "在 DGX Spark 上更快地解码混合专家模型",
+            "options_localai_moe_groups": "在 Jetson Thor 上加快混合专家模型的多流解码",
       "options_localai_ngram_auto": "没有草稿模型时从文本本身起草",
       "options_spec_adaptive": "自适应草稿长度（旧选项）",
       "options_spec_mode": "草稿长度"
@@ -686,8 +690,12 @@
       "options_localai_mmq_fused_iq": "专家为 IQ2_XXS、IQ2_XS、IQ2_S、IQ3_XXS 或 IQ3_S 的混合专家模型的提示词处理：一层的 gate 和 up 矩阵乘与 GLU 作为一个内核运行，而上游 llama.cpp 只对 Q4_K、Q5_K、Q6_K、Q8_0、IQ4_XS 和 NVFP4 这样做。激活值只量化一次、专家只排序一次，不再各做两次，GLU 内核也不再需要。在 GB10 上，Qwen3.8 Flash-Next IQ3_XXS 读取 3.9K 和 5.8K 词元的提示词时，ubatch 为 2048 快 2.5% 到 2.8%，为 4096 快 4.0% 到 4.8%；解码和从磁盘流式加载的模型的提示词没有变化。每个值与上游融合内核一样在一个块内求和，因此最后几位可能与未融合路径不同（与更改 ubatch 的差异相当）。关闭则运行上游路径。",
       "options_localai_fa_q4_0_rows": "对长上下文中只读取部分单元的模型(Qwen4 的稀疏注意力层),在使用 q4_0 K/V 缓存解码时:只把需要的单元转换为 f16 并运行稀疏 MMA 内核,而此前稠密内核会读取每个单元。这是 llama.cpp 一个未合并拉取请求的回移。在 GB10 上,Qwen3.8 Flash-Next IQ3_XXS 在 32K 上下文中解码快 10%,在 64K 中快 21%;短上下文没有变化。它与稠密内核不是同一个内核,所以较长的贪心回答可能在几十个词之后出现差异。关闭则运行上游路径。",
             "options_localai_mtp_lookup": "使用单个槽位和自动 MTP 时，模型会验证复制的后续词元。若未节省时间，则恢复使用 MTP。",
-            "options_localai_mmq_group": "自动模式为计算能力 11.0 及以上的集成 NVIDIA GPU 选择合适的形状。开启后还会尝试其他兼容的形状和 NVIDIA GPU。",
-            "options_localai_gdn_mma": "自动模式还支持 Jetson AGX Orin 和 Thor。关闭后，所有 NVIDIA GPU 均不使用此内核。",
+            "options_localai_mmq_group": "自动模式为 SM80 或计算能力 11.0 及以上的集成 NVIDIA GPU 选择合适的形状。开启后还会尝试其他兼容的形状和 NVIDIA GPU。",
+            "options_localai_gdn_mma": "自动模式还支持 SM80、Jetson AGX Orin 和 Thor。关闭后，所有 NVIDIA GPU 均不使用此内核。",
+            "options_localai_ssm_conv_prefill": "对于兼容的状态空间模型，一次读取提示词和卷积状态。适用于 SM80、SM120、SM121 和集成式 SM110 GPU 上每条序列含 512 至 2048 个词元的批次。AMD gfx1151 上每条序列需包含 128 至 2048 个词元。关闭后沿用原始实现。",
+            "options_localai_direct_pack": "将 SwiGLU 输出直接打包为 Q8_1，供 Q5_K 下投影使用。只允许一块可见的 GB10 或配备 170 或 188 个 SM 的独立 SM120 GPU（如 RTX 5090 或 RTX PRO 6000 Blackwell Server Edition）。使用 SM120 时请勿设置 GGML_CUDA_ENABLE_UNIFIED_MEMORY。门控和上投影使用原生 NVFP4，从 256 个专家中选择 8 个，每个微批次包含 2044 或 2048 个词元。关闭后会单独打包。",
+            "options_localai_expert_pf": "混合专家模型的解码：矩阵向量内核的一个块得知所属专家后，会在读取之前先把该专家的全部权重行请求进 L2 缓存，使循环不必在每一步等待。输出逐位相同。自动模式仅在 DGX Spark（GB10）上启用：35B-A3B 模型（30 亿激活参数）单路解码快 2.3%，四路和八路无变化；在 Jetson Thor 上则慢 0.8% 至 2.5%。开启则在所有 NVIDIA GPU 上启用。关闭则运行原始代码。",
+            "options_localai_moe_groups": "一个批次含 25 到 128 个词元的混合专家模型（多个流同时解码或起草、草稿模型的验证轮次、较短的提示片段）：少行量化矩阵乘法最多处理 64 个词元，而不是 24 个；完整矩阵乘法使用 16 列的分块，而不是 8 列。对于 25 到 64 个词元的批次，这会让数值输出在最后几位上略有不同。自动模式只在 Jetson Thor 上启用；在那里，8 流和 16 流的解码与起草快了 2% 到 22%，提示处理和单流解码不变；在 DGX Spark（GB10）上差异在噪声范围内。开启会在所有 NVIDIA GPU 上使用。关闭则使用 llama.cpp 原有的选择，并保持旧的输出。",
       "options_localai_ngram_auto": "没有草稿模型也没有 MTP 时，服务器直接从文本本身提出候选词元：它复制当前词语上一次出现之后的内容，模型会校验每个候选词元，因此输出不变。它会测量起草的代价，并在不划算的地方停止，所以部分从磁盘运行的模型不会受损。在 GB10 上用 Qwen3-8B、1 路并发时，重复输入内容的回答（代码修改、引用）快了 2.7 到 5.4 倍；其他文本与不开启时的速度相差在 1% 以内。设置了 spec_type: none 的模型永远不会得到这种起草，即使此开关打开。关闭则保持 llama.cpp 的行为：没有草稿模型就不起草。"
     },
     "fieldHints": {
@@ -716,6 +724,10 @@
             "options_localai_mtp_lookup": "可加快长段落的复制。",
             "options_localai_mmq_group": "可加快提示词处理。",
             "options_localai_gdn_mma": "即使采用贪心解码，文本也可能变化。",
+            "options_localai_ssm_conv_prefill": "可缩短兼容模型处理提示词的时间。",
+            "options_localai_direct_pack": "处理符合条件的提示词时可省去单独的打包步骤。",
+            "options_localai_expert_pf": "混合专家模型在 DGX Spark 上解码略快，输出相同。自动模式只在那里使用。",
+            "options_localai_moe_groups": "混合专家模型在 Jetson Thor 上多流解码和起草更快。输出在最后几位上略有变化。自动模式只在那里使用。",
       "options_localai_ngram_auto": "重复提示词内容的回答（如代码修改和引用）出得更快；其他回答不会变慢。",
       "options_fit_stream": "模型无法放入系统内存时的处理方式。自动仅在模型无法放入内存时，才从 SSD 读取专家。开始终从 SSD 读取专家。关拒绝加载这样的模型并给出明确的错误，而不是从 SSD 读取。整个实例的默认值是环境变量 LOCALAI_FIT_STREAM，本设置优先于它。流式加载只从 SSD 读取，从不写入。"
     },

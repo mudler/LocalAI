@@ -4,6 +4,7 @@ package auth_test
 
 import (
 	"path/filepath"
+	"time"
 
 	"github.com/mudler/LocalAI/core/http/auth"
 	. "github.com/onsi/ginkgo/v2"
@@ -73,6 +74,31 @@ var _ = Describe("InitDB", func() {
 			second, err := auth.InitDB(path)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(second.Migrator().HasTable("p2p_devices")).To(BeTrue())
+		})
+
+		It("migrates existing users and sessions to credential version zero", func() {
+			path := filepath.Join(GinkgoT().TempDir(), "legacy-auth.db")
+			legacy, err := auth.OpenSQLiteFile(path)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(legacy.Exec(`CREATE TABLE users (id text PRIMARY KEY, provider text, status text)`).Error).To(Succeed())
+			Expect(legacy.Exec(`CREATE TABLE sessions (id text PRIMARY KEY, user_id text, expires_at datetime)`).Error).To(Succeed())
+			Expect(legacy.Exec(`INSERT INTO users (id, provider, status) VALUES (?, ?, ?)`, "legacy-user", auth.ProviderLocal, auth.StatusActive).Error).To(Succeed())
+			token := "legacy-session-token"
+			hash := auth.HashAPIKey(token, "")
+			Expect(legacy.Exec(`INSERT INTO sessions (id, user_id, expires_at) VALUES (?, ?, ?)`, hash, "legacy-user", time.Now().Add(time.Hour)).Error).To(Succeed())
+			sqlDB, err := legacy.DB()
+			Expect(err).NotTo(HaveOccurred())
+			Expect(sqlDB.Close()).To(Succeed())
+
+			migrated, err := auth.InitDB(path)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(migrated.Migrator().HasColumn(&auth.User{}, "CredentialVersion")).To(BeTrue())
+			Expect(migrated.Migrator().HasColumn(&auth.Session{}, "CredentialVersion")).To(BeTrue())
+			user, session := auth.ValidateSession(migrated, token, "")
+			Expect(user).NotTo(BeNil())
+			Expect(session).NotTo(BeNil())
+			Expect(user.CredentialVersion).To(BeZero())
+			Expect(session.CredentialVersion).To(BeZero())
 		})
 	})
 })

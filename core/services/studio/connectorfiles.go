@@ -82,18 +82,18 @@ type outFile struct {
 func (c *Connectors) outgoing(ctx context.Context, b connectors.Binding, m contract.ConnectorMessage, x session.Access, chatID string, turn int, since time.Time) []outFile {
 	var out []outFile
 	// The files of a handover worker go with the notice of its job, once.
-	seen := c.svc.workerFiles(ctx, x, principal(b.Owner), chatID, since)
-	if seen == nil {
-		seen = map[string]bool{}
-	}
+	jobSends := c.svc.workerFiles(ctx, x, principal(b.Owner), chatID)
+	seen := map[string]bool{}
 	for _, f := range c.turnFiles(ctx, b, x, chatID, turn, since) {
-		if !seen[f.Path] {
+		// The time of the write, not of this reply: the reply can run long
+		// after the turn and the job ended.
+		if !seen[f.Path] && !jobSends(f.Path, f.At) {
 			seen[f.Path] = true
 			out = append(out, outFile{path: f.Path, name: contract.SafeFileName(f.Name), made: true})
 		}
 	}
 	for _, p := range c.takeAttached(x.Actor().Principal, chatID, m.Chat, m.Thread) {
-		if !seen[p] {
+		if !seen[p] && !jobSends(p, since) {
 			seen[p] = true
 			out = append(out, outFile{path: p, name: contract.SafeFileName(path.Base(p))})
 		}

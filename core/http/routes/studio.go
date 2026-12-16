@@ -11,6 +11,7 @@ import (
 	studioendpoint "github.com/mudler/LocalAI/core/http/endpoints/studio"
 	"github.com/mudler/LocalAI/core/schema"
 	studiosvc "github.com/mudler/LocalAI/core/services/studio"
+	"gorm.io/gorm"
 )
 
 // NewStudioModelChecker says whether a user may start a conversation with a
@@ -60,10 +61,20 @@ func NewStudioUserLookup(app *application.Application) studioendpoint.HandlerOpt
 		if db == nil {
 			return false, nil
 		}
-		var n int64
-		err := db.WithContext(ctx).Model(&auth.User{}).Where("id = ?", id).Count(&n).Error
-		return n > 0, err
+		return StudioUserLookup(db)(ctx, id)
 	})
+}
+
+// StudioUserLookup reports whether id names an active user. A disabled user
+// cannot sign in (the session check requires the same status), so an
+// administrator cannot view or act as them either: the project routes answer
+// 404 "user not found", which also ends the View as mode in the web UI.
+func StudioUserLookup(db *gorm.DB) func(context.Context, string) (bool, error) {
+	return func(ctx context.Context, id string) (bool, error) {
+		var n int64
+		err := db.WithContext(ctx).Model(&auth.User{}).Where("id = ? AND status = ?", id, auth.StatusActive).Count(&n).Error
+		return n > 0, err
+	}
 }
 
 // checkStudioModelResolves rejects a model with no config and an alias that

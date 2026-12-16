@@ -148,7 +148,7 @@ func (r *run) owner(ctx context.Context, user string) (string, string) {
 	}
 	if user == "" {
 		if r.src.RootOwner == "" {
-			return "", "the item has no owner: make it again in the new pages"
+			return "", ReasonNoOwner
 		}
 		user = r.src.RootOwner
 	}

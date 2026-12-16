@@ -171,6 +171,22 @@ var _ = Describe("connections by purpose and agents by role", func() {
 		Expect(view.Agents[1].Roles).To(BeEmpty())
 	})
 
+	It("lists an agent that holds a role before one that holds none, and names it first", func() {
+		choose(nil, []delegations.DelegatedAgent{
+			{Agent: "ag1", Roles: []string{"retired"}}, {Agent: "ag2", Roles: []string{"checker"}},
+		})
+		f.live("notes", "g", "ann")
+		code, out := f.call("notes", "g", contract.DelegationGetOp, map[string]any{})
+		Expect(code).To(Equal(http.StatusOK), "%+v", out)
+		var view contract.DelegationView
+		Expect(json.Unmarshal(out.Result, &view)).To(Succeed())
+		Expect(view.Agents).To(Equal([]contract.DelegationAgentRef{
+			{ID: "ag2", Name: "Writer", Roles: []string{"checker"}},
+			{ID: "ag1", Name: "Researcher"},
+		}))
+		Expect(view.Agent.Name).To(Equal("Writer"))
+	})
+
 	Describe("one explicit connection", func() {
 		var id, selector string
 		var choices []delegations.Connection
@@ -389,6 +405,18 @@ var _ = Describe("connections by purpose and agents by role", func() {
 			Expect(code).To(Equal(http.StatusOK), "%+v", out)
 			Expect(fr.starts).To(HaveLen(1))
 			Expect(fr.starts[0].AgentID).To(Equal("ag2"))
+		})
+
+		It("runs an agent without a role only when the add-on names it", func() {
+			_, err := f.store.SetAgents(ctx, "ann", "notes", []delegations.DelegatedAgent{{Agent: "ag1", Roles: []string{"worker"}}, {Agent: "ag2"}}, time.Now())
+			Expect(err).NotTo(HaveOccurred())
+			code, out := run(map[string]any{"agentId": "ag2"})
+			Expect(code).To(Equal(http.StatusOK), "%+v", out)
+			Expect(fr.starts).To(HaveLen(1))
+			Expect(fr.starts[0].AgentID).To(Equal("ag2"))
+			code, out = run(map[string]any{"agentRole": "checker"})
+			refusedWith(code, out, http.StatusConflict, contract.HostConflict)
+			Expect(fr.starts).To(HaveLen(1))
 		})
 
 		It("refuses a role the add-on does not declare, a role nobody fills, and a role with an agent ID", func() {

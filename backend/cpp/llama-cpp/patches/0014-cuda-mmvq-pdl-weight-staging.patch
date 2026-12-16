@@ -137,8 +137,8 @@ diff --git a/ggml/src/ggml-cuda/mmvq.cu b/ggml/src/ggml-cuda/mmvq.cu
 index b1d560c52..412c2f4dd 100644
 --- a/ggml/src/ggml-cuda/mmvq.cu
 +++ b/ggml/src/ggml-cuda/mmvq.cu
-@@ -2,6 +2,7 @@
- #include "quantize.cuh"
+@@ -3,6 +3,7 @@
+ #include "fusion.cuh"
  #include "unary.cuh"
  #include "vecdotq.cuh"
 +#include "localai-pdl-stage.cuh" // LocalAI: PDL weight staging (0014)
@@ -166,7 +166,7 @@ index b1d560c52..412c2f4dd 100644
      __shared__ float tmp_shared[nwarps-1 > 0 ? nwarps-1 : 1][ncols_dst][rows_per_cuda_block][warp_size];
      [[maybe_unused]] __shared__ float tmp_shared_gate[(has_fusion && (nwarps-1 > 0)) ? nwarps-1 : 1][ncols_dst][rows_per_cuda_block][warp_size];
  
-@@ -1670,6 +1678,10 @@ void ggml_cuda_mul_mat_vec_q(
+@@ -1680,6 +1688,10 @@ void ggml_cuda_mul_mat_vec_q(
          }
      }
  
@@ -175,5 +175,5 @@ index b1d560c52..412c2f4dd 100644
 +        (fusion && fusion->gate && localai_pdl_stage_tensor(fusion->gate) ? LOCALAI_PDL_STAGE_GATE : 0); // LocalAI
 +
      const int64_t ne10_padded = GGML_PAD(ne10, MATRIX_ROW_PADDING);
-     ggml_cuda_pool_alloc<char> src1_q8_1(ctx.pool(), ne13*ne12 * ne11*ne10_padded * sizeof(block_q8_1)/QK8_1);
-     {
+     // [TAG_CONVERT_SCRATCH] the producer of src1 may have written the q8_1 rows already
+     const void * src1_q8_1_d = ggml_cuda_convert_lookup(ctx, src1, GGML_TYPE_Q8_1);

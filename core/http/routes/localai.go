@@ -405,11 +405,11 @@ func RegisterLocalAIRoutes(router *echo.Echo,
 	// /backend/load is the inverse of /backend/shutdown: pre-load a model (or all
 	// of a realtime pipeline's sub-models) into memory so clients can drive
 	// warm-up explicitly instead of paying the cold-start cost on first use.
-	router.POST("/backend/load", localai.LoadModelEndpoint(cl, ml, appConfig), adminMiddleware)
+	router.POST("/backend/load", localai.LoadModelEndpoint(cl, ml, appConfig, app.FailoverManager()), adminMiddleware)
 	// The v1/* urls are exactly the same as above - makes local e2e testing easier if they are registered.
 	router.GET("/v1/backend/monitor", localai.BackendMonitorEndpoint(backendMonitorService), adminMiddleware)
 	router.POST("/v1/backend/shutdown", localai.BackendShutdownEndpoint(backendMonitorService), adminMiddleware)
-	router.POST("/v1/backend/load", localai.LoadModelEndpoint(cl, ml, appConfig), adminMiddleware)
+	router.POST("/v1/backend/load", localai.LoadModelEndpoint(cl, ml, appConfig, app.FailoverManager()), adminMiddleware)
 
 	// Traces and backend logs (monitoring)
 	router.GET("/api/traces", localai.GetAPITracesEndpoint(), adminMiddleware)
@@ -431,7 +431,7 @@ func RegisterLocalAIRoutes(router *echo.Echo,
 	// Score (logprob over candidate continuations) — admin-only smoke-test
 	// surface for the gRPC Score primitive. Production consumers should
 	// use application.ScorerFactory() directly rather than HTTP.
-	router.POST("/api/score", localai.ScoreEndpoint(cl, ml, appConfig), adminMiddleware)
+	router.POST("/api/score", localai.ScoreEndpoint(cl, ml, appConfig, app.FailoverManager()), adminMiddleware)
 
 	router.GET("/version", func(c echo.Context) error {
 		return c.JSON(200, struct {
@@ -644,7 +644,7 @@ func RegisterLocalAIRoutes(router *echo.Echo,
 	if evaluator != nil && !appConfig.DisableMCP {
 		chatCompressor := compressionservice.New(
 			compressionservice.CounterFunc(tokens.CountMessages),
-			compressionservice.NewInferenceSummarizer(cl, ml, appConfig),
+			compressionservice.NewInferenceSummarizer(cl, ml, appConfig, app.FailoverManager()),
 		)
 		var agentControl mcpTools.AgentControl
 		if d := app.Distributed(); d != nil {

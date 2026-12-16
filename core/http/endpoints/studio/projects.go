@@ -88,7 +88,7 @@ var userIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,36}$`)
 // a user must not create them under the wrong account without noticing. The
 // 403 comes before the value is looked at, so the answer does not tell whether
 // a user exists. An administrator gets 400 for a user_id that is not a
-// well-formed user id and 404 for one that is not a known user.
+// well-formed user id and 404 for one that is not a known, active user.
 func (h *Handlers) projectOwner(c echo.Context) (string, bool) {
 	caller := userID(c)
 	target := c.QueryParam(auth.UserIDQueryParam)
@@ -114,7 +114,7 @@ func (h *Handlers) projectOwner(c echo.Context) (string, bool) {
 		}
 	}
 	if !known {
-		_ = fail(c, http.StatusNotFound, typeNotFound, "user not found")
+		_ = fail(c, http.StatusNotFound, typeUserNotFound, "user not found")
 		return "", false
 	}
 	// Same audit line as the other routes that honor ?user_id=, written once

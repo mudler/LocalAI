@@ -175,7 +175,6 @@ func ResetPasswordHandler(db *gorm.DB, appConfig *config.ApplicationConfig) echo
 		}
 
 		tokenHash := auth.HashAPIKey(token, appConfig.Auth.APIKeyHMACSecret)
-		var userID string
 		err = db.Transaction(func(tx *gorm.DB) error {
 			var resetToken auth.PasswordResetToken
 			if err := tx.Where("token_hash = ?", tokenHash).First(&resetToken).Error; err != nil {
@@ -191,23 +190,23 @@ func ResetPasswordHandler(db *gorm.DB, appConfig *config.ApplicationConfig) echo
 			if user.Provider != auth.ProviderLocal || user.Status != auth.StatusActive {
 				return errResetTokenInvalid
 			}
-			// Deleting the token claims it: of two concurrent redemptions only
-			// one removes the row. The other reset links of the account go too.
-			res := tx.Where("id = ?", resetToken.ID).Delete(&auth.PasswordResetToken{})
-			if res.Error != nil {
-				return res.Error
-			}
-			if res.RowsAffected != 1 {
-				return errResetTokenInvalid
-			}
-			if err := tx.Where("user_id = ?", user.ID).Delete(&auth.PasswordResetToken{}).Error; err != nil {
-				return err
-			}
-			if err := tx.Model(&auth.User{}).Where("id = ?", user.ID).Update("password_hash", hash).Error; err != nil {
-				return err
-			}
-			userID = user.ID
-			return nil
+			// The password helper locks the user before claiming the token. Every
+			// credential change uses that order, avoiding a user/token deadlock.
+			_, err := auth.ReplacePasswordInTransaction(tx, user.ID, hash, nil, func(tx *gorm.DB) error {
+				var current auth.User
+				if err := tx.Select("status").First(&current, "id = ?", user.ID).Error; err != nil || current.Status != auth.StatusActive {
+					return errResetTokenInvalid
+				}
+				res := tx.Where("id = ?", resetToken.ID).Delete(&auth.PasswordResetToken{})
+				if res.Error != nil {
+					return res.Error
+				}
+				if res.RowsAffected != 1 {
+					return errResetTokenInvalid
+				}
+				return nil
+			})
+			return err
 		})
 		if errors.Is(err, errResetTokenInvalid) {
 			return c.JSON(http.StatusBadRequest, map[string]string{"error": errResetTokenInvalid.Error()})
@@ -217,9 +216,6 @@ func ResetPasswordHandler(db *gorm.DB, appConfig *config.ApplicationConfig) echo
 			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to update password"})
 		}
 
-		if err := auth.DeleteUserSessions(db, userID); err != nil {
-			xlog.Warn("failed to remove the sessions after a password reset", "user", userID, "error", err)
-		}
 		return c.JSON(http.StatusOK, map[string]string{"message": "password has been reset successfully"})
 	}
 }

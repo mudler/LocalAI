@@ -26,6 +26,12 @@ const (
 // is still served, by one target only.
 const MaxFailoverReplayBody = 32 << 20
 
+// contextKeyFailoverResolver carries resolveFailover to RouteModel, whose
+// candidate can be a chain.
+const contextKeyFailoverResolver = "failover_resolver"
+
+type failoverResolver func(c echo.Context, requested string, chain *config.ModelConfig) (*config.ModelConfig, error)
+
 type failoverState struct {
 	attempt *failover.Attempt
 }
@@ -33,6 +39,10 @@ type failoverState struct {
 // SetFailoverManager enables failover chains. Without it, a request for a
 // chain fails with 503.
 func (re *RequestExtractor) SetFailoverManager(m *failover.Manager) { re.failover = m }
+
+// FailoverManager is the manager set by SetFailoverManager, for a handler that
+// runs a model other than the one of the request.
+func (re *RequestExtractor) FailoverManager() *failover.Manager { return re.failover }
 
 // resolveFailover returns the config of the target that should serve this
 // attempt. The first attempt plans the chain; retries reuse the plan.
@@ -54,7 +64,7 @@ func (re *RequestExtractor) resolveFailover(c echo.Context, requested string, ch
 		c.Set(ContextKeyFailoverAttempt, st)
 	}
 	for {
-		cfg, err := re.loadFailoverTarget(st.attempt.Target())
+		cfg, err := failover.LoadTarget(re.modelConfigLoader, re.applicationConfig, chain.Name, st.attempt.Target())
 		// A target that became a chain after its chain was saved has no
 		// backend of its own; like a disabled one it is skipped, not tripped.
 		if err == nil && (cfg.IsDisabled() || cfg.IsFailover()) {
@@ -66,7 +76,6 @@ func (re *RequestExtractor) resolveFailover(c echo.Context, requested string, ch
 			return nil, fmt.Errorf("failover chain %q: target %q is disabled or is itself a chain", chain.Name, cfg.Name)
 		}
 		if err == nil {
-			failover.PrepareTarget(cfg) // cfg is a copy
 			c.Set(ContextKeyRequestedModel, requested)
 			c.Set(ContextKeyServedModel, cfg.Name)
 			setFailoverHeaders(c.Response().Header(), st.attempt)
@@ -78,15 +87,6 @@ func (re *RequestExtractor) resolveFailover(c echo.Context, requested string, ch
 			return nil, err
 		}
 	}
-}
-
-func (re *RequestExtractor) loadFailoverTarget(name string) (*config.ModelConfig, error) {
-	cfg, err := re.modelConfigLoader.LoadModelConfigFileByNameDefaultOptions(name, re.applicationConfig)
-	if err != nil {
-		return nil, err
-	}
-	resolved, _, err := re.modelConfigLoader.ResolveAlias(cfg)
-	return resolved, err
 }
 
 func setFailoverHeaders(h http.Header, att *failover.Attempt) {

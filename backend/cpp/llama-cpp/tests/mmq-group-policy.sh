@@ -16,6 +16,7 @@ struct cuda_info { device devices[1]; };
 static cuda_info info;
 static const cuda_info & ggml_cuda_info() { return info; }
 static bool ampere_mma_available(int cc) { return cc >= 800; }
+#define GGML_CUDA_CC_AMPERE 800
 #define GGML_CUDA_CC_IS_NVIDIA(cc) ((cc) < 2000)
 CPP
 cat >"$build/check.cpp" <<'CPP'
@@ -28,11 +29,11 @@ int main(int argc, char ** argv) {
     const int mode = std::atoi(argv[1]);
     assert(localai_mmq_group_mode() == mode);
 
-    for (int cc : { 750, 870, 1000, 1100, 1200, 1210, 10000 }) {
+    for (int cc : { 750, 800, 860, 870, 1000, 1100, 1200, 1210, 10000 }) {
         for (bool integrated : { false, true }) {
             info.devices[0] = { cc, integrated ? GGML_BACKEND_DEVICE_TYPE_IGPU : GGML_BACKEND_DEVICE_TYPE_GPU };
             const bool supported = cc >= 800 && cc < 2000;
-            const bool automatic = integrated && cc >= 1100;
+            const bool automatic = cc == 800 || (integrated && cc >= 1100);
             assert(localai_mmq_group_enabled(0) == (supported && (mode == 1 || (mode == -1 && automatic))));
         }
     }

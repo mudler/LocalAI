@@ -167,7 +167,10 @@ type s2sSession struct {
 
 	mu        sync.Mutex
 	sentItems map[string]struct{}
-	last      s2sSentConfig
+	// Only backends requesting return_call_id need the original ID. Keep
+	// backend IDs private, even for calls handled by the server.
+	callIDs map[string]s2sPendingCall
+	last    s2sSentConfig
 
 	onError func(errType, message string)
 	// onDead is called when the stream ends outside a response and the
@@ -562,6 +565,19 @@ func (s *s2sSession) claim(id string) bool {
 	return true
 }
 
+type s2sPendingCall struct {
+	backend string
+	// A client can copy a public ID but cannot supply the actual result
+	// object created by the server's executor.
+	serverResult *types.MessageItemFunctionCallOutput
+}
+
+func (s *s2sSession) rememberCallID(public, backend string, result *types.MessageItemFunctionCallOutput) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.callIDs[public] = s2sPendingCall{backend: backend, serverResult: result}
+}
+
 // forwardToolResult queues one tool result unless a user turn is open or the
 // result was already sent. It reports whether the result was queued.
 func (s *s2sSession) forwardToolResult(out *types.MessageItemFunctionCallOutput, id string, audioLock sync.Locker) bool {
@@ -570,12 +586,26 @@ func (s *s2sSession) forwardToolResult(out *types.MessageItemFunctionCallOutput,
 	if s.forwarding || s.turnHasAudio {
 		return false
 	}
-	if !s.claim(id) {
-		return false
+	callID := out.CallID
+	s.mu.Lock()
+	if s.callIDs != nil {
+		pending, ok := s.callIDs[out.CallID]
+		if !ok || (pending.serverResult != nil && pending.serverResult != out) {
+			s.mu.Unlock()
+			return false
+		}
+		callID = pending.backend
+		delete(s.callIDs, out.CallID)
+		s.mu.Unlock()
+	} else {
+		s.mu.Unlock()
+		if !s.claim(id) {
+			return false
+		}
 	}
 	payload, err := json.Marshal(map[string]any{
 		"type":    "function_call_output",
-		"call_id": out.CallID,
+		"call_id": callID,
 		"output":  out.Output,
 	})
 	if err != nil {
@@ -1122,41 +1152,47 @@ func s2sResponseToolCalls(parsed []functions.FuncCallResults, rawText string, ha
 	return calls, "", false, true
 }
 
-// s2sFallbackToolsAllowed tells if the raw text of a response may be parsed
-// for tool calls. The backend knows only the tools of the session, so those are
-// the tools of every response. With tool_choice "none" (the response value wins
-// over the session value) the backend builds no tool parser and a call the
-// model writes anyway is plain text.
-func s2sFallbackToolsAllowed(session *Session, overrides *types.ResponseCreateParams) bool {
-	if len(session.Tools) == 0 {
-		return false
-	}
+// A rejected session.update can leave the backend with an older tool
+// policy. Enforce the effective policy locally for every response.
+func s2sToolPolicy(session *Session, overrides *types.ResponseCreateParams) (string, map[string]bool) {
+	sessionLock.Lock()
+	defer sessionLock.Unlock()
 	choice := session.ToolChoice
 	if overrides != nil && overrides.ToolChoice != nil {
 		choice = overrides.ToolChoice
 	}
-	return s2sToolChoiceMode(choice) != string(types.ToolChoiceModeNone)
+	mode := s2sToolChoiceMode(choice)
+	if mode == string(types.ToolChoiceModeNone) {
+		return mode, nil
+	}
+	names := make(map[string]bool)
+	for _, tool := range session.Tools {
+		if tool.Function != nil {
+			names[tool.Function.Name] = true
+		}
+	}
+	return mode, names
 }
 
 // s2sTurn is the state of one response while its events arrive.
 type s2sTurn struct {
-	ctx      context.Context
-	session  *Session
-	conv     *Conversation
-	t        Transport
-	r        *liveResponse
-	st       *s2sSession
-	textOnly bool
-	isWebRTC bool
-	// hasTools is true if the request had tools; funcCfg is how the model
-	// writes a call, for parsing the raw text of a response.
-	hasTools bool
-	funcCfg  functions.FunctionsConfig
+	ctx          context.Context
+	session      *Session
+	conv         *Conversation
+	t            Transport
+	r            *liveResponse
+	st           *s2sSession
+	textOnly     bool
+	isWebRTC     bool
+	allowedTools map[string]bool
+	funcCfg      functions.FunctionsConfig
 
-	item      *types.MessageItemUnion
-	text      strings.Builder
-	audio     []byte
-	toolCalls []functions.FuncCallResults
+	item       *types.MessageItemUnion
+	text       strings.Builder
+	audio      []byte
+	toolCalls  []functions.FuncCallResults
+	returnIDs  map[string]bool
+	invalidIDs bool
 	// stopped is true once the response is cancelled: nothing more reaches the
 	// client except the closing events.
 	stopped bool
@@ -1352,12 +1388,9 @@ func s2sRunTurn(ctx context.Context, session *Session, conv *Conversation, t Tra
 	if maxOutputTokens != 0 && !maxOutputTokens.IsInf() {
 		payload["max_output_tokens"] = int(maxOutputTokens)
 	}
-	// The mode of the session travels with the config; only an override of the
-	// response is sent here.
-	if overrides != nil {
-		if mode := s2sToolChoiceMode(overrides.ToolChoice); mode != "" {
-			payload["tool_choice"] = mode
-		}
+	mode, allowedTools := s2sToolPolicy(session, overrides)
+	if mode != "" {
+		payload["tool_choice"] = mode
 	}
 
 	_, isWebRTC := t.(*WebRTCTransport)
@@ -1366,9 +1399,7 @@ func s2sRunTurn(ctx context.Context, session *Session, conv *Conversation, t Tra
 		textOnly: !modalitiesContainAudio(modalities),
 		isWebRTC: isWebRTC,
 	}
-	// A response cannot carry tools of its own on this path: the backend has
-	// the tools of the session and nothing else, so Go and the backend agree.
-	tn.hasTools = s2sFallbackToolsAllowed(session, overrides)
+	tn.allowedTools = allowedTools
 	if session.ModelInterface == nil {
 		// no model interface, no function config
 	} else if mc := session.ModelInterface.PredictConfig(); mc != nil {
@@ -1441,17 +1472,34 @@ func (tn *s2sTurn) handle(ev *proto.AudioToAudioResponse, toolTurn int) bool {
 		tn.onText(m.Delta)
 	case "response.function_call_arguments.done":
 		var m struct {
-			Name      string          `json:"name"`
-			Arguments json.RawMessage `json:"arguments"`
+			Name         string          `json:"name"`
+			Arguments    json.RawMessage `json:"arguments"`
+			CallID       string          `json:"call_id"`
+			ReturnCallID bool            `json:"return_call_id"`
 		}
-		_ = json.Unmarshal(ev.GetMeta(), &m)
+		err := json.Unmarshal(ev.GetMeta(), &m)
 		args := string(m.Arguments)
 		var asString string
 		if json.Unmarshal(m.Arguments, &asString) == nil {
 			args = asString
 		}
 		if m.Name != "" && !tn.stopped {
-			tn.toolCalls = append(tn.toolCalls, functions.FuncCallResults{Name: m.Name, Arguments: args})
+			call := functions.FuncCallResults{Name: m.Name, Arguments: args}
+			if m.ReturnCallID {
+				// Drain malformed responses through response.done. No call
+				// in an ambiguous or oversized batch may reach a tool.
+				if err != nil || strings.TrimSpace(m.CallID) == "" || len(m.CallID) > 256 ||
+					tn.returnIDs[m.CallID] || len(tn.returnIDs) >= 128 {
+					tn.invalidIDs = true
+					return false
+				}
+				if tn.returnIDs == nil {
+					tn.returnIDs = make(map[string]bool)
+				}
+				tn.returnIDs[m.CallID] = true
+				call.ID = m.CallID
+			}
+			tn.toolCalls = append(tn.toolCalls, call)
 		}
 	case "error":
 		typ, msg, scoped := s2sErrorMeta(ev.GetMeta())
@@ -1482,9 +1530,29 @@ func (tn *s2sTurn) handle(ev *proto.AudioToAudioResponse, toolTurn int) bool {
 		_ = json.Unmarshal(ev.GetMeta(), &m)
 		tn.r.addUsage(backend.TokenUsage{Completion: m.Usage.OutputTokens})
 		cancelled := tn.stopped || m.Status == "cancelled"
+		if !cancelled && (tn.invalidIDs || (tn.returnIDs != nil && len(tn.returnIDs) != len(tn.toolCalls))) {
+			tn.closeItem("", nil, true)
+			sendError(tn.t, "inference_failed", "Invalid backend tool call IDs", "", "")
+			tn.r.outcome = outcomeFailed
+			return true
+		}
 		var override *string
 		if !cancelled {
-			calls, content, contentKnown, fromText := s2sResponseToolCalls(tn.toolCalls, m.RawText, tn.hasTools, tn.funcCfg)
+			calls, content, contentKnown, fromText := s2sResponseToolCalls(tn.toolCalls, m.RawText, len(tn.allowedTools) != 0, tn.funcCfg)
+			for _, call := range calls {
+				if !tn.allowedTools[call.Name] {
+					tn.closeItem("", nil, true)
+					sendError(tn.t, "inference_failed", "The backend requested a disabled or undeclared tool", "", "")
+					tn.r.outcome = outcomeFailed
+					return true
+				}
+			}
+			if fromText {
+				// Text from the model cannot opt in to ID remapping.
+				for i := range calls {
+					calls[i].ID = ""
+				}
+			}
 			tn.toolCalls = calls
 			if fromText && contentKnown {
 				override = &content
@@ -1498,6 +1566,12 @@ func (tn *s2sTurn) handle(ev *proto.AudioToAudioResponse, toolTurn int) bool {
 		if len(tn.toolCalls) > 0 {
 			hasContent := tn.item != nil
 			tn.after = func() {
+				if tn.returnIDs != nil {
+					// Only the latest batch may receive results.
+					tn.st.mu.Lock()
+					tn.st.callIDs = make(map[string]s2sPendingCall, len(tn.returnIDs))
+					tn.st.mu.Unlock()
+				}
 				emitToolCallItems(tn.ctx, tn.session, tn.conv, tn.t, tn.r, tn.toolCalls, hasContent, toolTurn)
 			}
 		}

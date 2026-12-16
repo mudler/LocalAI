@@ -67,10 +67,10 @@ func ShowModelEndpoint(bcl *config.ModelConfigLoader) echo.HandlerFunc {
 			return ollamaError(c, 400, "name is required")
 		}
 
-		// Strip tag suffix for config lookup
-		configName := strings.Split(name, ":")[0]
-
-		cfg, exists := bcl.GetModelConfig(configName)
+		cfg, exists := bcl.GetModelConfig(name)
+		if untagged := config.TrimLatestTag(name); !exists && untagged != name {
+			cfg, exists = bcl.GetModelConfig(untagged)
+		}
 		if !exists {
 			return ollamaError(c, 404, fmt.Sprintf("model '%s' not found", name))
 		}
@@ -139,8 +139,7 @@ func HeartbeatEndpoint() echo.HandlerFunc {
 // Ollama details block and capability list. Returns zero values when the model
 // is not configured.
 func modelMetaFromConfig(bcl *config.ModelConfigLoader, name string) (schema.OllamaModelDetails, []string) {
-	configName := strings.Split(name, ":")[0]
-	cfg, exists := bcl.GetModelConfig(configName)
+	cfg, exists := bcl.GetModelConfig(name)
 	if !exists {
 		return schema.OllamaModelDetails{}, nil
 	}
@@ -201,7 +200,9 @@ func modelInfoFromModelConfig(cfg *config.ModelConfig) map[string]any {
 	if cfg.Backend != "" {
 		info["general.architecture"] = cfg.Backend
 	}
-	if cfg.ContextSize != nil && *cfg.ContextSize > 0 {
+	if n := cfg.ChainContextSize(); n > 0 {
+		info["general.context_length"] = n
+	} else if !cfg.IsFailover() && cfg.ContextSize != nil && *cfg.ContextSize > 0 {
 		info["general.context_length"] = *cfg.ContextSize
 	}
 	if len(info) == 0 {

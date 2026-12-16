@@ -1,0 +1,198 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+Upstream-PR: none (LocalAI kernel)
+
+"CUDA: L2 prefetch of the routed expert rows in the mat-vec kernels". The
+expert of a MUL_MAT_ID block is known only after the kernel has read its
+ids, so the staging of 0014 (before the PDL wait) cannot cover it. Once the
+id is known, the block asks for all lines of its weight rows (and of the
+fused gate rows) with prefetch.global.L2, one request per 128 bytes, spread
+over the threads of the block, before the K loop. The loop reads the same
+bytes in the same order, so the result is bit-identical. Applies to the
+single-token kernel, the multi-token kernel and the grouped kernel of 0016.
+The idea comes from the expert kernels of another engine, which prefetch
+their weight rows ahead of the K loop; the code is our own.
+
+Switch: LLAMA_LOCALAI_EXPERT_PF, read once: unset = on for NVIDIA GB10 only,
+0 = the upstream code, 1 = on for every GPU. The model option is
+localai_expert_pf; the patch report of 0090 says on, off or not used per
+device. See backend/cpp/llama-cpp/PATCHES.md.
+
+diff --git a/ggml/src/ggml-cuda/localai-expert-prefetch.cuh b/ggml/src/ggml-cuda/localai-expert-prefetch.cuh
+new file mode 100644
+index 000000000..7adb369f7
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-expert-prefetch.cuh
+@@ -0,0 +1,75 @@
++#pragma once
++
++// LocalAI: L2 prefetch of the routed expert weights in the quantized mat-vec kernels (MUL_MAT_ID).
++//
++// The expert of a block is known only after the kernel has read its ids, so the staging of localai-pdl-stage.cuh
++// (before the wait for the previous kernel) cannot cover it. Once the id is known, the block asks for all the
++// lines of its weight rows at once, one request per 128 bytes, spread over the threads of the block. The K loop that
++// follows then finds the rows in L2 or already on their way, where without it each iteration of the loop starts its
++// own loads when the one before is done. A prefetch is a hint: the loop reads the same bytes in the same order, so
++// the result does not change. On GB10 the mat-vec kernel already prefetches inside its K loop (upstream); this one asks
++// for the whole rows first.
++//
++// Switch: LLAMA_LOCALAI_EXPERT_PF, read once. Unset = on for NVIDIA GB10 only, where it measured faster, 0 = off (the
++// upstream code path), 1 = on for every GPU.
++
++#include "common.cuh"
++
++#include <cstdlib>
++
++// bit 2 of the localai_pdl_stage field of the kernel arguments (bits 0 and 1 are in localai-pdl-stage.cuh)
++#define LOCALAI_EXPERT_PF_ROWS 4 // prefetch the rows of the block before the K loop
++
++static bool localai_expert_pf_enabled(const int device) {
++    // -1 (unset) = only where it measured faster
++    static const int mode = [] {
++        const char * env = getenv("LLAMA_LOCALAI_EXPERT_PF");
++        return env != nullptr ? (atoi(env) != 0 ? 1 : 0) : -1;
++    }();
++    if (mode >= 0) {
++        return mode == 1;
++    }
++    // DGX Spark: compute capability 12.1
++    return ggml_cuda_info().devices[device].cc == GGML_CUDA_CC_GB10;
++}
++
++// Host: the bits for the kernel arguments of a launch.
++static int localai_expert_pf_bits(const bool has_ids, const int device) {
++    return has_ids && localai_expert_pf_enabled(device) ? LOCALAI_EXPERT_PF_ROWS : 0;
++}
++
++// Device: prefetch nrows rows of row_bytes bytes each, stride_bytes apart, into L2. tid and nthreads number the
++// threads that take part (a block, or one warp of the multi-token kernel).
++static __device__ __forceinline__ void localai_expert_pf_rows(
++        const char * p, const int row_bytes, const size_t stride_bytes, const int nrows, const int tid, const int nthreads) {
++#if defined(__CUDA_ARCH__) && !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA)
++    constexpr int line = 128;
++    // the lines that hold the row, also when the row does not start at a line boundary
++    const int    lead          = int((uintptr_t) p % line);
++    const int    lines_per_row = (lead + row_bytes + line - 1) / line;
++    const char * p0            = p - lead;
++    for (int l = tid; l < nrows*lines_per_row; l += nthreads) {
++        const int r = l / lines_per_row;
++        const int c = l - r*lines_per_row;
++        ggml_cuda_prefetch_l2(p0 + r*stride_bytes + c*line);
++    }
++#else
++    GGML_UNUSED_VARS(p, row_bytes, stride_bytes, nrows, tid, nthreads);
++#endif // defined(__CUDA_ARCH__) && !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA)
++}
++
++// Device: the rows of the expert for one block of the mat-vec kernels. kbx_offset is in quantization blocks.
++template <ggml_type type>
++static __device__ __forceinline__ void localai_expert_pf_mmvq(
++        const int pf, const void * vx, const void * vgate, const int kbx_offset, const int blocks_per_row,
++        const uint32_t stride_row_x, const int nrows, const int tid, const int nthreads) {
++    if (!(pf & LOCALAI_EXPERT_PF_ROWS) || nrows <= 0) {
++        return;
++    }
++    constexpr int bs = ggml_cuda_type_traits<type>::bs;
++    const size_t off = size_t(kbx_offset)*bs;
++    localai_expert_pf_rows((const char *) vx + off, blocks_per_row*bs, size_t(stride_row_x)*bs, nrows, tid, nthreads);
++    if (vgate) {
++        localai_expert_pf_rows((const char *) vgate + off, blocks_per_row*bs, size_t(stride_row_x)*bs, nrows, tid, nthreads);
++    }
++}
+diff --git a/ggml/src/ggml-cuda/localai-mmvq-moe-group.cuh b/ggml/src/ggml-cuda/localai-mmvq-moe-group.cuh
+index 59c384add..ea1a99ae6 100644
+--- a/ggml/src/ggml-cuda/localai-mmvq-moe-group.cuh
++++ b/ggml/src/ggml-cuda/localai-mmvq-moe-group.cuh
+@@ -109,6 +109,11 @@ static __global__ void localai_mul_mat_vec_q_moe_group(
+     const void * vgate = has_fusion ? fusion.gate : nullptr;
+     const bool use_gate = has_fusion && vgate != nullptr;
+ 
++    if (fusion.localai_pdl_stage & LOCALAI_EXPERT_PF_ROWS) { // LocalAI: L2 prefetch of the expert rows (0120)
++        localai_expert_pf_mmvq<type>(fusion.localai_pdl_stage & LOCALAI_EXPERT_PF_ROWS, vx, use_gate ? vgate : nullptr, kbx_offset, blocks_per_row_x, stride_row_x, // LocalAI
++            rows_per_block == 1 ? 1 : min(rows_per_block, int(nrows_x) - row0), tid, nwarps*warp_size); // LocalAI
++    }
++
+     float tmp[max_cols][rows_per_block]      = {{0.0f}};
+     float tmp_gate[max_cols][rows_per_block] = {{0.0f}};
+ 
+diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
+index 43640365f..94748dc11 100644
+--- a/ggml/src/ggml-cuda/localai-patch-report.cu
++++ b/ggml/src/ggml-cuda/localai-patch-report.cu
+@@ -11,6 +11,7 @@
+ #include "localai-li-small-tile.cuh"     // 0096
+ #include "localai-fa-ncols2.cuh"      // 0012
+ #include "localai-pdl-stage.cuh"      // 0014
++#include "localai-expert-prefetch.cuh" // 0120
+ #include "localai-mmq-few-start.cuh"  // 0015
+ #include "localai-mmvq-split-gate.cuh"   // 0024
+ #include "localai-mmvq-small-k-limit.cuh" // 0025
+@@ -148,6 +149,10 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
+             localai_report_switch(out, first, "localai_mmvq_geom",
+                 info.devices[id].warp_size != 32 ? "not_used" : localai_mmvq_geom_enabled(id) ? "on" : "off");
+ 
++            // 0120: the prefetch of the expert rows; the automatic choice runs it on GB10 only.
++            localai_report_switch(out, first, "localai_expert_pf",
++                !GGML_CUDA_CC_IS_NVIDIA(cc) ? "not_used" : localai_expert_pf_enabled(id) ? "on" : "off");
++
+             // 0109: device policy. Each prefill also has to match the graph and layout.
+             localai_report_switch(out, first, "localai_direct_pack",
+                 !localai_direct_pack::supported(id) ? "not_used" : localai_direct_pack::enabled(id) ? "on" : "off");
+diff --git a/ggml/src/ggml-cuda/localai-pdl-stage.cuh b/ggml/src/ggml-cuda/localai-pdl-stage.cuh
+index aef4ea575..9b9001913 100644
+--- a/ggml/src/ggml-cuda/localai-pdl-stage.cuh
++++ b/ggml/src/ggml-cuda/localai-pdl-stage.cuh
+@@ -90,7 +90,7 @@ static __device__ __forceinline__ void localai_pdl_stage_mmvq(
+ // the next kernel could write; the next kernel still waits for the completion of this one before it reads dst.
+ static __device__ __forceinline__ void localai_pdl_stage_trigger(const int stage) {
+ #if defined(GGML_CUDA_USE_PDL) && defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= GGML_CUDA_CC_HOPPER
+-    if (stage) {
++    if (stage & (LOCALAI_PDL_STAGE_X | LOCALAI_PDL_STAGE_GATE)) {
+         ggml_cuda_pdl_lc();
+     }
+ #else
+diff --git a/ggml/src/ggml-cuda/mmvq.cu b/ggml/src/ggml-cuda/mmvq.cu
+index 4d9ae470a..a0a62e9c7 100644
+--- a/ggml/src/ggml-cuda/mmvq.cu
++++ b/ggml/src/ggml-cuda/mmvq.cu
+@@ -6,6 +6,7 @@
+ #include "localai-mmvq-small-k-limit.cuh" // LocalAI: inclusive small-k limit (0025)
+ #include "localai-mmvq-split-gate.cuh" // LocalAI: separate gate loop for small k (0024)
+ #include "localai-pdl-stage.cuh" // LocalAI: PDL weight staging (0014)
++#include "localai-expert-prefetch.cuh" // LocalAI: L2 prefetch of the expert rows (0120)
+ 
+ #include <cstdint>
+ #include <type_traits>
+@@ -872,6 +873,11 @@ static __global__ void mul_mat_vec_q(
+     const block_q8_1 * y = ((const block_q8_1 *) vy) + sample_y*stride_sample_y + channel_y*stride_channel_y;
+     const int kbx_offset = sample_x*stride_sample_x + channel_x*stride_channel_x + row0*stride_row_x;
+ 
++    if (ids && (fusion.localai_pdl_stage & LOCALAI_EXPERT_PF_ROWS)) { // LocalAI: L2 prefetch of the expert rows (0120)
++        localai_expert_pf_mmvq<type>(fusion.localai_pdl_stage & LOCALAI_EXPERT_PF_ROWS, vx, use_gate ? vgate : nullptr, kbx_offset, blocks_per_row_x, stride_row_x, // LocalAI
++            rows_per_cuda_block == 1 ? 1 : min(rows_per_cuda_block, int(nrows_x) - row0), tid, nwarps*warp_size); // LocalAI
++    }
++
+     for (int kbx = tid / (qi/vdr); kbx < blocks_per_row_x; kbx += blocks_per_iter) {
+         const int kby = kbx * (qk/QK8_1); // y block index that aligns with kbx
+ 
+@@ -1105,6 +1111,11 @@ static __global__ void mul_mat_vec_q_moe(
+     const block_q8_1 * y = ((const block_q8_1 *) vy) + channel_y*stride_channel_y + token_idx*stride_col_y;
+     const int kbx_offset  = channel_x*stride_channel_x + row0*stride_row_x;
+ 
++    if (fusion.localai_pdl_stage & LOCALAI_EXPERT_PF_ROWS) { // LocalAI: L2 prefetch of the expert rows (0120)
++        localai_expert_pf_mmvq<type>(fusion.localai_pdl_stage & LOCALAI_EXPERT_PF_ROWS, vx, use_gate ? vgate : nullptr, kbx_offset, blocks_per_row_x, stride_row_x, // LocalAI
++            c_rows_per_block == 1 ? 1 : min(c_rows_per_block, int(nrows_x) - row0), threadIdx.x, warp_size); // LocalAI
++    }
++
+     // partial sum for each thread
+     float tmp[c_rows_per_block] = {0.0f};
+     float tmp_gate[c_rows_per_block] = {0.0f};
+@@ -1726,7 +1737,8 @@ void ggml_cuda_mul_mat_vec_q(
+ 
+     // LocalAI: weights the kernel may read before the PDL wait (0014)
+     fusion_local.localai_pdl_stage = (localai_pdl_stage_tensor(src0) ? LOCALAI_PDL_STAGE_X : 0) |
+-        (fusion && fusion->gate && localai_pdl_stage_tensor(fusion->gate) ? LOCALAI_PDL_STAGE_GATE : 0); // LocalAI
++        (fusion && fusion->gate && localai_pdl_stage_tensor(fusion->gate) ? LOCALAI_PDL_STAGE_GATE : 0) |
++        localai_expert_pf_bits(ids != nullptr, ggml_cuda_get_device()); // LocalAI: with the L2 prefetch of the expert rows (0120)
+ 
+     const int64_t ne10_padded = GGML_PAD(ne10, MATRIX_ROW_PADDING);
+     // [TAG_CONVERT_SCRATCH] the producer of src1 may have written the q8_1 rows already

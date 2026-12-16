@@ -31,6 +31,32 @@ func binding(id, owner, name string) connectors.Binding {
 func Run(newStore NewStore) {
 	ctx := context.Background()
 	runOAuth(newStore)
+	It("fences edits and deletions only for selected bindings until release", func() {
+		s := newStore()
+		b := binding("held", "u1", "Bot")
+		b.AddonID = "chosen"
+		Expect(s.PutBinding(ctx, b)).To(Succeed())
+		Expect(s.HoldBindingWrites(ctx, []string{"chosen"})).To(Succeed())
+		Expect(s.PutBinding(ctx, b)).To(MatchError(connectors.ErrRecoveryHeld))
+		Expect(s.DeleteBinding(ctx, b.ID)).To(MatchError(connectors.ErrRecoveryHeld))
+		Expect(s.SetOffset(ctx, b.ID, 80)).To(MatchError(connectors.ErrRecoveryHeld))
+		Expect(s.SetAccountID(ctx, b.ID, "other")).To(MatchError(connectors.ErrRecoveryHeld))
+		Expect(s.PutBinding(ctx, binding("unrelated", "u2", "Other"))).To(Succeed())
+		s.ReleaseBindingWrites()
+		Expect(s.DeleteBinding(ctx, b.ID)).To(Succeed())
+	})
+	It("publishes a staged binding and its cursor once across handoff retries", func() {
+		s := newStore()
+		b := binding("recovered", "u1", "Bot")
+		b.AddonID = "chat"
+		batch := []connectors.RestoredBinding{{Binding: b, Offset: 7}}
+		Expect(s.StageRestore(ctx, "receipt", batch)).To(Succeed())
+		Expect(s.EnabledBindings(ctx)).To(BeEmpty())
+		for range 2 {
+			Expect(s.PublishRestore(ctx, "receipt")).To(Succeed())
+		}
+		Expect(s.SnapshotBindings(ctx, []string{"chat"})).To(Equal(batch))
+	})
 	It("round trips a binding and scopes it to its owner", func() {
 		s := newStore()
 		Expect(s.PutBinding(ctx, binding("b1", "u1", "Bot"))).To(Succeed())

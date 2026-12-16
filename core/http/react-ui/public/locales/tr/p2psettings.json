@@ -1,4 +1,16 @@
 {
+  "lan": {
+    "found": "{{appName}} örneği {{name}} bulundu. Eşleştirilsin mi?",
+    "local": "Bu örneğin adı {{name}}",
+    "prompts": "Bu tarayıcıda eşleştirme isteklerini göster",
+    "compare": "İki ekrandaki dört kelimeyi karşılaştırın. Yalnızca kelimeler ve sıraları aynıysa iki ekranda da onaylayın.",
+    "reject": "Reddet",
+    "approve": "Kelimeler aynı, eşleştir",
+    "wait": "Diğer örnek bekleniyor",
+    "review": "İncele",
+    "ended": "Oturum sona erdi. Eşleşen örnekler için Cihazlar bölümüne bakın.",
+    "failed": "LAN eşleştirmesi güncellenemedi. Tekrar deneyin."
+  },
   "title": "P2P ayarları",
   "lede": {
     "off": "P2P kapalı. Diğer örnekleri kullanmak ya da bunu paylaşmak için bir mod seç.",

@@ -89,15 +89,42 @@ func (v *Verifier) VerifyPublisherImage(ctx context.Context, lookup PublisherLoo
 	if _, err = RepositoryStatement(repo, digest); err != nil {
 		return nil, err
 	}
-	bun, err := bundleFromOCISignature(ref, digest, v.remoteOptions(ctx))
+	// One read of the records for all signatures, so each is judged against
+	// the same revision.
+	if lookup != nil {
+		lookup = &lookupOnce{PublisherLookup: lookup}
+	}
+	var match *PublisherMatch
+	// The match, with its signer and evidence digest, comes from the bundle
+	// that passed: verifyPublisher sees one bundle at a time.
+	err = verifyReferrers(ref, digest, v.remoteOptions(ctx), func(bun *sb.Bundle) error {
+		raw, err := bun.MarshalJSON()
+		if err != nil {
+			return err
+		}
+		match, err = verifyPublisher(ctx, lookup, repo, digest, digest, raw, []Policy{v.policy})
+		return err
+	})
 	if err != nil {
 		return nil, err
 	}
-	raw, err := bun.MarshalJSON()
-	if err != nil {
-		return nil, err
+	return match, nil
+}
+
+// lookupOnce keeps the first answer of a PublisherLookup, for one repository.
+type lookupOnce struct {
+	PublisherLookup
+	done     bool
+	profiles []PublisherProfile
+	err      error
+}
+
+func (l *lookupOnce) LookupPublishers(ctx context.Context, repo string) ([]PublisherProfile, error) {
+	if !l.done {
+		l.profiles, l.err = l.PublisherLookup.LookupPublishers(ctx, repo)
+		l.done = true
 	}
-	return verifyPublisher(ctx, lookup, repo, digest, digest, raw, []Policy{v.policy})
+	return l.profiles, l.err
 }
 
 func verifyPublisher(ctx context.Context, lookup PublisherLookup, repo string, artifact, signed v1.Hash, raw []byte, pins []Policy) (*PublisherMatch, error) {

@@ -44,6 +44,7 @@ cp -r draft_vocab_policy.h llama.cpp/common/
 ## moe_stream_policy_test.cpp); the patches include them from src/ and common/.
 cp -r moe_stream_io.h llama.cpp/src/
 cp -r moe_stream_policy.h llama.cpp/common/
+cp -r resident_expert_fit.h llama.cpp/common/
 cp -r engram_fit.h llama.cpp/common/
 cp -r engram_metadata.h llama.cpp/common/
 cp -r engram_placement.h llama.cpp/common/
@@ -58,7 +59,7 @@ cp -r engram_placement.h llama.cpp/common/
 ## INTERFACE so it travels to whoever links the static library.
 ##
 ## Guarded on the marker so a second prepare.sh over the same checkout is a no-op, and on
-## GGML_RPC_RDMA_APPLE so forks that branched before the Apple RDMA transport (turboquant,
+## GGML_RPC_RDMA_APPLE so forks that branched before the Apple RDMA transport (such as
 ## bonsai) are left alone.
 RPC_CMAKE=llama.cpp/ggml/src/ggml-rpc/CMakeLists.txt
 if [ -f "$RPC_CMAKE" ] && grep -q "GGML_RPC_RDMA_APPLE" "$RPC_CMAKE" && ! grep -q "LOCALAI_RDMA_IFACE" "$RPC_CMAKE"; then
@@ -160,6 +161,7 @@ cp -r stream_peer_test.cpp llama.cpp/tools/grpc-server/
 # standalone unit test, and the check against the real LFM3 chat template
 # (ctest only, see CMakeLists.txt).
 cp -r realtime_session.h llama.cpp/tools/grpc-server/
+cp sophon_session.h sophon_runtime.h sophon_dialogue.h sophon_session_test.cpp sophon_dialogue_test.cpp llama.cpp/tools/grpc-server/
 cp -r realtime_session_test.cpp llama.cpp/tools/grpc-server/
 cp -r realtime_chat_check.cpp llama.cpp/tools/grpc-server/
 cp -r prompt_cache_disk_check.cpp llama.cpp/tools/grpc-server/
@@ -185,7 +187,7 @@ cp -rfv llama.cpp/vendor/cpp-httplib/httplib.h llama.cpp/tools/grpc-server/
 
 ## Fork-skew probe. Upstream folded common_params::use_mmap / use_mlock /
 ## use_direct_io into a single `load_mode` enum (ggml-org/llama.cpp#20834).
-## turboquant and bonsai compile this very same grpc-server.cpp against forks
+## bonsai compiles the same grpc-server.cpp against a fork
 ## that branched before that change, so the field set is decided from the
 ## checkout in front of us rather than from a per-fork build flag: the flavor
 ## targets disagree on whether they forward CMAKE_ARGS or EXTRA_CMAKE_ARGS, and
@@ -300,8 +302,14 @@ else
     HAS_CHAT_SESSION=0
 fi
 # Chat requests carry a media marker that is new for each request; only the
-# session knows it, so the media must be split with process_mtmd_chat_prompt.
-if grep -q "process_mtmd_chat_prompt" llama.cpp/tools/server/server-common.h; then
+# session knows it, so the media must be split with the session. Upstream
+# renamed process_mtmd_chat_prompt to tokenize_chat_prompt, which also takes
+# the vocab and the chat_input_special flag.
+HAS_TOKENIZE_CHAT_PROMPT=0
+if grep -q "tokenize_chat_prompt" llama.cpp/tools/server/server-common.h; then
+    HAS_TOKENIZE_CHAT_PROMPT=1
+fi
+if [ "$HAS_TOKENIZE_CHAT_PROMPT" = 1 ] || grep -q "process_mtmd_chat_prompt" llama.cpp/tools/server/server-common.h; then
     HAS_MTMD_CHAT_PROMPT=1
 else
     HAS_MTMD_CHAT_PROMPT=0
@@ -442,6 +450,12 @@ if grep -q "llama_model_n_devices" llama.cpp/src/llama-ext.h 2>/dev/null; then
 else
     HAS_MODEL_DEVICES=0
 fi
+HAS_SHORT_MTP=0
+if grep -q "bool    short_mtp " llama.cpp/common/common.h; then HAS_SHORT_MTP=1; fi
+HAS_MTP_FIT=0
+if grep -q "enum class localai_mtp_fit" llama.cpp/common/common.h; then HAS_MTP_FIT=1; fi
+HAS_RESIDENT_EXPERTS=0
+if grep -q "bool localai_placement_explicit" llama.cpp/common/common.h; then HAS_RESIDENT_EXPERTS=1; fi
 HAS_ENGRAM_FIT=0
 if grep -q "bool localai_lazy_explicit" llama.cpp/common/common.h; then HAS_ENGRAM_FIT=1; fi
 cat > llama.cpp/tools/grpc-server/llama_compat.h <<EOF
@@ -451,6 +465,7 @@ cat > llama.cpp/tools/grpc-server/llama_compat.h <<EOF
 #define LOCALAI_HAS_LOAD_MODE_AUTO ${HAS_LOAD_MODE_AUTO}
 #define LOCALAI_HAS_CHAT_SESSION ${HAS_CHAT_SESSION}
 #define LOCALAI_HAS_MTMD_CHAT_PROMPT ${HAS_MTMD_CHAT_PROMPT}
+#define LOCALAI_HAS_TOKENIZE_CHAT_PROMPT ${HAS_TOKENIZE_CHAT_PROMPT}
 #define LOCALAI_HAS_SERVER_METRICS ${HAS_SERVER_METRICS}
 #define LOCALAI_HAS_MTMD_INIT_OPT ${HAS_MTMD_INIT_OPT}
 #define LOCALAI_HAS_N_CPU_FFN_HELPER ${HAS_N_CPU_FFN_HELPER}
@@ -462,6 +477,9 @@ cat > llama.cpp/tools/grpc-server/llama_compat.h <<EOF
 #define LOCALAI_HAS_SPEC_TYPES_FROM_GGUF ${HAS_SPEC_TYPES_FROM_GGUF}
 #define LOCALAI_HAS_MOE_CACHE ${HAS_MOE_CACHE}
 #define LOCALAI_HAS_MOE_CACHE_CPU_SHARE ${HAS_MOE_CACHE_CPU_SHARE}
+#define LOCALAI_HAS_SHORT_MTP ${HAS_SHORT_MTP}
+#define LOCALAI_HAS_MTP_FIT ${HAS_MTP_FIT}
+#define LOCALAI_HAS_RESIDENT_EXPERTS ${HAS_RESIDENT_EXPERTS}
 #define LOCALAI_HAS_ENGRAM_FIT ${HAS_ENGRAM_FIT}
 #define LOCALAI_HAS_LAZY_MODE ${HAS_LAZY_MODE}
 #define LOCALAI_HAS_RERANK_FILES ${HAS_RERANK_FILES}

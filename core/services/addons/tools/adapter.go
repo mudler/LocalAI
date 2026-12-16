@@ -36,6 +36,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
 	addonruntime "github.com/mudler/LocalAI/core/services/addons/runtime"
 	"github.com/mudler/LocalAI/core/services/addons/toolargs"
+	"github.com/mudler/LocalAI/core/services/buildtrace"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 	"github.com/mudler/xlog"
 )
@@ -579,7 +580,7 @@ func (t *ToolAdapter) visible(ctx context.Context, actor contract.Actor) ([]apps
 	if err := checkActor(actor); err != nil {
 		return nil, err
 	}
-	list, err := t.backend.Apps(ctx, actor)
+	list, err := t.apps(ctx, actor)
 	if err != nil {
 		return nil, gateway.ClassifyCheck(err)
 	}
@@ -602,7 +603,7 @@ func (t *ToolAdapter) Controls(ctx context.Context, actor contract.Actor, addonI
 	if err := checkActor(actor); err != nil {
 		return nil, err
 	}
-	list, err := t.backend.Apps(ctx, actor)
+	list, err := t.apps(ctx, actor)
 	if err != nil {
 		return nil, gateway.ClassifyCheck(err)
 	}
@@ -620,7 +621,7 @@ func (t *ToolAdapter) Network(ctx context.Context, actor contract.Actor, addonID
 	if err := checkActor(actor); err != nil {
 		return apps.NetworkView{}, false, err
 	}
-	list, err := t.backend.Apps(ctx, actor)
+	list, err := t.apps(ctx, actor)
 	if err != nil {
 		return apps.NetworkView{}, false, gateway.ClassifyCheck(err)
 	}
@@ -656,7 +657,7 @@ func (t *ToolAdapter) Skills(ctx context.Context, actor contract.Actor) ([]Addon
 	if err := checkActor(actor); err != nil {
 		return nil, err
 	}
-	list, err := t.backend.Apps(ctx, actor)
+	list, err := t.apps(ctx, actor)
 	if err != nil {
 		return nil, gateway.ClassifyCheck(err)
 	}
@@ -689,7 +690,7 @@ func (t *ToolAdapter) ContextFiles(ctx context.Context, actor contract.Actor) ([
 	if err := checkActor(actor); err != nil {
 		return nil, err
 	}
-	list, err := t.backend.Apps(ctx, actor)
+	list, err := t.apps(ctx, actor)
 	if err != nil {
 		return nil, gateway.ClassifyCheck(err)
 	}
@@ -723,7 +724,7 @@ func (t *ToolAdapter) Providers(ctx context.Context, actor contract.Actor) ([]Ad
 	if err := checkActor(actor); err != nil {
 		return nil, err
 	}
-	list, err := t.backend.Apps(ctx, actor)
+	list, err := t.apps(ctx, actor)
 	if err != nil {
 		return nil, gateway.ClassifyCheck(err)
 	}
@@ -754,7 +755,7 @@ func (t *ToolAdapter) UserSettings(ctx context.Context, actor contract.Actor) ([
 	if err := checkActor(actor); err != nil {
 		return nil, err
 	}
-	list, err := t.backend.Apps(ctx, actor)
+	list, err := t.apps(ctx, actor)
 	if err != nil {
 		return nil, gateway.ClassifyCheck(err)
 	}
@@ -794,7 +795,7 @@ func (t *ToolAdapter) Listings(ctx context.Context, actor contract.Actor) ([]Add
 	if err := checkActor(actor); err != nil {
 		return nil, err
 	}
-	list, err := t.backend.Apps(ctx, actor)
+	list, err := t.apps(ctx, actor)
 	if err != nil {
 		return nil, gateway.ClassifyCheck(err)
 	}
@@ -831,7 +832,7 @@ func (t *ToolAdapter) Shadowers(ctx context.Context, actor contract.Actor) ([]Ad
 	if err := checkActor(actor); err != nil {
 		return nil, err
 	}
-	list, err := t.backend.Apps(ctx, actor)
+	list, err := t.apps(ctx, actor)
 	if err != nil {
 		return nil, gateway.ClassifyCheck(err)
 	}
@@ -1078,7 +1079,7 @@ func (t *ToolAdapter) IsAction(ctx context.Context, actor contract.Actor, name s
 	if !ok {
 		return false, ErrUnknownTool
 	}
-	list, err := t.visible(ctx, actor)
+	list, err := t.visible(liveListing(ctx), actor)
 	if err != nil {
 		return false, err
 	}
@@ -1109,6 +1110,12 @@ func (t *ToolAdapter) ExecuteIn(ctx context.Context, actor contract.Actor, conve
 }
 
 func (t *ToolAdapter) execute(ctx context.Context, actor contract.Actor, conversationID, name string, arguments json.RawMessage) (ToolResult, error) {
+	// A call is checked against the list as it is now, never against the one
+	// a build of tools shares.
+	ctx = liveListing(ctx)
+	if id, _, ok := ParseToolName(name); ok {
+		defer buildtrace.Start(ctx, "addon:"+id+":call")()
+	}
 	var acted connectionUse
 	res, err := t.executeTool(ctx, actor, conversationID, name, arguments, &acted)
 	if o := OutcomeFrom(ctx); o != nil {

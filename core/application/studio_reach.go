@@ -65,7 +65,7 @@ func (a *Application) studioHelperModels(chatModel string) map[string][]string {
 func (a *Application) studioRemoteModels() []string {
 	var out []string
 	for _, c := range a.ModelConfigLoader().GetAllModelsConfigs() {
-		if c.IsRemoteProxy() {
+		if c.ServesRemotely() {
 			out = append(out, c.Name)
 		}
 	}

@@ -199,8 +199,32 @@ func companionFiles(path string) []string {
 
 // bytes totals the files of the plan, each one once.
 func (p stagingPlan) bytes() int64 {
-	seen := map[string]bool{}
 	var total int64
+	p.eachFile(func(_ string, size int64) { total += size })
+	return total
+}
+
+// sizedFile is one file of a plan: the key staging stores it under on the
+// worker, and its size on the frontend.
+type sizedFile struct {
+	key  string
+	size int64
+}
+
+// sizedFiles lists the files of the plan, each one once, with the keys that
+// stageModelFiles uploads them under.
+func (p stagingPlan) sizedFiles(trackingKey string) []sizedFile {
+	keys := &StagingKeyMapper{TrackingKey: trackingKey, FrontendModelsDir: p.modelsDir}
+	var out []sizedFile
+	p.eachFile(func(path string, size int64) {
+		out = append(out, sizedFile{key: keys.Key(path), size: size})
+	})
+	return out
+}
+
+// eachFile calls fn once for every file of the plan that is on the frontend.
+func (p stagingPlan) eachFile(fn func(path string, size int64)) {
+	seen := map[string]bool{}
 	add := func(path string) {
 		path = filepath.Clean(path)
 		if seen[path] {
@@ -209,7 +233,7 @@ func (p stagingPlan) bytes() int64 {
 		seen[path] = true
 		// Stat follows a link, as the upload does.
 		if info, err := os.Stat(path); err == nil && !info.IsDir() {
-			total += info.Size()
+			fn(path, info.Size())
 		}
 	}
 	sources := append(append([]stagingSource(nil), p.options[0]...), p.options[1]...)
@@ -229,5 +253,4 @@ func (p stagingPlan) bytes() int64 {
 			add(path)
 		}
 	}
-	return total
 }

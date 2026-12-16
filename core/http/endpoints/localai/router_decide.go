@@ -7,6 +7,7 @@ import (
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/http/middleware"
 	"github.com/mudler/LocalAI/core/schema"
+	"github.com/mudler/LocalAI/core/services/failover"
 	"github.com/mudler/LocalAI/core/services/routing/router"
 )
 
@@ -37,7 +38,7 @@ import (
 // @Failure  500 {object} map[string]string
 // @Failure  503 {object} map[string]string
 // @Router   /api/router/decide [post]
-func RouterDecideEndpoint(loader *config.ModelConfigLoader, appConfig *config.ApplicationConfig, deps middleware.ClassifierDeps) echo.HandlerFunc {
+func RouterDecideEndpoint(loader *config.ModelConfigLoader, appConfig *config.ApplicationConfig, deps middleware.ClassifierDeps, chains *failover.Manager) echo.HandlerFunc {
 	return func(c echo.Context) error {
 		var req schema.RouterDecideRequest
 		if err := c.Bind(&req); err != nil {
@@ -62,6 +63,10 @@ func RouterDecideEndpoint(loader *config.ModelConfigLoader, appConfig *config.Ap
 		// signals.
 		if cfg == nil || cfg.Name == "" {
 			return echo.NewHTTPError(http.StatusNotFound, "router model not found: "+req.Router)
+		}
+		// A chain of routers decides with the router that serves now.
+		if cfg, err = failover.Select(chains, loader, appConfig, cfg); err != nil {
+			return echo.NewHTTPError(http.StatusServiceUnavailable, err.Error())
 		}
 		if !cfg.HasRouter() {
 			return echo.NewHTTPError(http.StatusBadRequest, "model "+req.Router+" is not a router (no `router:` block)")

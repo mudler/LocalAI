@@ -78,33 +78,36 @@ func (h *Handovers) forgetFile(ctx context.Context, x session.Access, id, p stri
 	}
 }
 
-// workerFiles are the paths in the store that the jobs of a chat send with
-// their result, for the jobs that were at work since the time given. A worker
-// writes into the files of its parent chat, so a turn of that chat that ends
-// meanwhile sees the files as its own. The job has the only notice that sends
-// them, and the reply of the turn must not send them too.
-func (s *Service) workerFiles(ctx context.Context, x session.Access, p, chatID string, since time.Time) map[string]bool {
+// workerFiles tells which paths in the store the jobs of a chat send with
+// their result: sends reports whether a job that was at work at the time given
+// sends the path. A worker writes into the files of its parent chat, so a turn
+// of that chat that ends meanwhile sees the files as its own. The job has the
+// only notice that sends them, and the reply of the turn must not send them
+// too.
+func (s *Service) workerFiles(ctx context.Context, x session.Access, p, chatID string) (sends func(path string, at time.Time) bool) {
+	none := func(string, time.Time) bool { return false }
 	h := s.handovers
 	if h == nil {
-		return nil
+		return none
 	}
 	jobs, err := h.o.Store.ListParent(ctx, p, chatID)
 	if err != nil {
 		h.log.Warn("studio: could not read the handover jobs of a chat", "chat", chatID, "error", err)
-		return nil
+		return none
 	}
-	out := map[string]bool{}
+	files := map[string][]handover.Job{}
 	for _, j := range jobs {
-		if j.State.Final() && j.Ended.Before(since) {
-			continue
-		}
 		for _, f := range j.Files {
 			if t, err := x.Place().Resolve(f); err == nil {
-				out[t.Abs] = true
+				files[t.Abs] = append(files[t.Abs], j)
 			}
 		}
 	}
-	return out
+	return func(path string, at time.Time) bool {
+		return slices.ContainsFunc(files[path], func(j handover.Job) bool {
+			return !j.State.Final() || !j.Ended.Before(at)
+		})
+	}
 }
 
 // received says whether the file at p is one that a connector tool returned to

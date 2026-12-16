@@ -480,7 +480,7 @@ The concrete scoring model must declare `score` in `known_usecases`. A single ll
 A speech-to-speech (S2S) model takes audio in and answers with audio, text or both, in one model. Instead of chaining VAD, transcription, an LLM and TTS, the session sends audio to the model and gets the reply back from it. The llama-cpp backend serves these models.
 
 {{% callout style="warning" %}}
-Speech-to-speech over the Realtime API is experimental. It needs a llama.cpp build with LFM3-Audio and realtime support, which the LocalAI llama.cpp pin must include. Its behaviour may change.
+Speech-to-speech over the Realtime API is experimental. Use a LocalAI llama.cpp build that supports the model you select. Its behaviour may change.
 {{% /callout %}}
 
 ### Configuration
@@ -516,6 +516,66 @@ template:
 
 - **`pipeline.any_to_any: true`** runs the model as one speech-to-speech model. Without it, a `realtime_audio` model keeps the chained path (VAD, transcription, LLM, TTS).
 - **`parallel:2`** gives the model two slots. One is held by the session. The other serves transcription, TTS or chat calls at the same time.
+
+### Sophon Realtime v2
+
+Install **sophon** from the model gallery or run `local-ai models install sophon`.
+In the Talk add-on, select `sophon` and use **Done speaking** to end each turn.
+API clients can connect to `/v1/realtime?model=sophon`.
+
+For automatic turn detection, install the voice activity detector and **sophon-vad** together.
+
+```bash
+local-ai models install silero-vad-ggml sophon-vad
+```
+
+Select `sophon-vad` in Talk or connect to `/v1/realtime?model=sophon-vad`.
+If you use the gallery UI, install `silero-vad-ggml` separately before starting a session.
+
+Both entries use the same four GGUF files (21.8 GB total) from the
+[Sophon release](https://huggingface.co/adventists-ai/Sophon-Realtime-v2-29B-GGUF/tree/1e638bc95868c1a267dda6e6da1fc9edfb650420).
+Use a LocalAI llama.cpp backend with Sophon support. It loads both models in one process.
+You do not need Python or separate HTTP servers.
+
+For a manual installation, put the four files in your models directory alongside `sophon-vad.yaml`.
+
+```yaml
+name: sophon-vad
+backend: llama-cpp
+context_size: 32768
+mmproj: mmproj-DuplexJev-27B-audio-F16.gguf
+parameters:
+  model: DuplexJev-27B-Q4_K_M.gguf
+options:
+  - parallel:2
+  - n_ctx_checkpoints:64
+  - sophon_talker:Sophon-TTS-Flash-BF16.gguf
+  - sophon_talker_mmproj:mmproj-Sophon-TTS-Flash-F16.gguf
+known_usecases: [realtime_audio]
+pipeline:
+  any_to_any: true
+  vad: silero-vad-ggml
+```
+
+The two brain slots serve one conversation
+at a time. Choose `chelsie` (default) or `brand` for English, or
+`chelsie_zh` or `brand_zh` for Chinese. This configuration uses built-in
+voices only. A pending turn can contain up to 128 KiB of text and 120 seconds
+of audio. Each recording rounds up to the next 160 ms. If audio is malformed
+or too long, the backend rejects the turn. Submit a new input before you
+request another response.
+
+The `sophon` gallery entry omits `pipeline.vad` for manual turns.
+An API client sends `input_audio_buffer.commit` and then `response.create`.
+Both modes use LocalAI's turn boundaries and skip Sophon's separate turn judge. Use `response.cancel` to
+interrupt speech. The backend continues to receive audio while replying.
+The model can prepare the next clause while the current clause plays.
+The transcript includes each clause after the talker finishes it.
+
+For client tools, send the function definitions in `session.update`.
+Use `tool_choice: auto` to let the model choose a function or `none` to disable calls.
+Sophon requests one function at a time. Return a `function_call_output`
+item with the matching call ID and send `response.create` to resume.
 
 ### Chained pipeline on LFM3
 

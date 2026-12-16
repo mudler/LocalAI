@@ -236,8 +236,8 @@ If the same update changes `model`, the explicit `audio.output.voice` value take
 
 | Backend | Automatically compatible variants |
 | --- | --- |
-| `chatterbox`, `faster-qwen3-tts`, `fish-speech`, `moss-tts-cpp`, `neutts`, `omnivoice-cpp`, `pocket-tts`, `voxcpm` | Reference-audio cloning models served by these dedicated backends. |
-| `qwen-tts`, `qwen3-tts-cpp`, `vllm-omni` | Base or VoiceClone variants. CustomVoice and VoiceDesign variants are not raw reference-audio models. |
+| `chatterbox`, `faster-qwen3-tts`, `fish-speech`, `moss-tts-cpp`, `omnivoice-cpp`, `pocket-tts`, `voxcpm` | Reference-audio cloning models served by these dedicated backends. |
+| `qwen3-tts-cpp`, `vllm-omni` | Base or VoiceClone variants. CustomVoice and VoiceDesign variants are not raw reference-audio models. |
 | `llama-cpp` | Models that declare `known_usecases: [tts]`, which the Qwen3-TTS gallery entries (`qwen3-tts-llamacpp`, `qwen3-tts-llamacpp-q4`) do. A reference clip is required, since the Base checkpoints have no built-in speaker. Ordinary GGUF chat and vision models served by this backend are excluded. |
 | `vibevoice-cpp` | 1.5B reference-WAV variants. The realtime 0.5B preset-prompt model is excluded. |
 | `coqui` | XTTS and YourTTS variants. |
@@ -362,36 +362,25 @@ Future versions of LocalAI will expose additional control over audio generation 
 
 ### ACE-Step
 
-[ACE-Step 1.5](https://github.com/ACE-Step/ACE-Step-1.5) is a music generation model that can create music from text descriptions, lyrics, or audio samples. It supports both simple text-to-music and advanced music generation with metadata like BPM, key scale, and time signature.
+The `acestep-cpp` backend generates music from a description and optional lyrics. You can set the tempo, key and time signature.
 
 #### Setup
 
-Install the `ace-step-turbo` model from the Model gallery or run `local-ai models install ace-step-turbo`.
+Install the `acestep-cpp-turbo` model from the Model gallery or run `local-ai models install acestep-cpp-turbo`.
 
 #### Usage
 
-ACE-Step supports two modes: **Simple mode** (text description + vocal language) and **Advanced mode** (caption, lyrics, BPM, key, and more).
+Send a caption and optional lyrics to `/v1/sound-generation`.
 
-**Simple mode:**
-```bash
-curl http://localhost:8080/v1/audio/speech -H "Content-Type: application/json" -d '{
-  "model": "ace-step-turbo",
-  "input": "A soft Bengali love song for a quiet evening",
-  "vocal_language": "bn"
-}' --output music.flac
-```
-
-**Advanced mode** (using the `/v1/sound-generation` endpoint):
 ```bash
 curl http://localhost:8080/v1/sound-generation -H "Content-Type: application/json" -d '{
-  "model": "ace-step-turbo",
+  "model_id": "acestep-cpp-turbo",
   "caption": "A funky Japanese disco track",
   "lyrics": "[Verse 1]\n...",
   "bpm": 120,
   "keyscale": "Ab major",
-  "language": "ja",
   "duration_seconds": 225
-}' --output music.flac
+}' --output music.wav
 ```
 
 #### Music and sound generation API (`/v1/sound-generation`)
@@ -406,7 +395,7 @@ do not overwrite earlier recordings in the WebUI history.
 
 | Parameter        | Type     | Required | Description                                  |
 |------------------|----------|----------|----------------------------------------------|
-| `model_id`       | `string` | Yes      | Model identifier (for example `ace-step-turbo`) |
+| `model_id`       | `string` | Yes      | Model identifier (for example `acestep-cpp-turbo`) |
 | `text`           | `string` | Yes      | Audio description or prompt                  |
 | `instrumental`   | `bool`   | No       | Generate instrumental audio (no vocals)      |
 | `vocal_language` | `string` | No       | Language code for vocals (for example `bn`, `ja`) |
@@ -415,7 +404,7 @@ do not overwrite earlier recordings in the WebUI history.
 
 | Parameter           | Type     | Required | Description                                     |
 |---------------------|----------|----------|-------------------------------------------------|
-| `model_id`          | `string` | Yes      | Model identifier (for example `ace-step-turbo`) |
+| `model_id`          | `string` | Yes      | Model identifier (for example `acestep-cpp-turbo`) |
 | `text`              | `string` | Yes      | Text prompt or description                      |
 | `duration_seconds`  | `float`  | No       | Target duration in seconds                      |
 | `prompt_influence`  | `float`  | No       | Temperature / prompt influence parameter        |
@@ -484,75 +473,19 @@ AudioLDM 2 uses the `AudioLDM2Pipeline` from the diffusers backend. The
 `duration_seconds` field maps to the pipeline's `audio_length_in_s` option, and
 `prompt_influence` maps to `guidance_scale`.
 
-#### Configuration
-
-You can configure ACE-Step models with various options:
-
-```yaml
-name: ace-step-turbo
-backend: ace-step
-parameters:
-  model: acestep-v15-turbo
-known_usecases:
-  - sound_generation
-  - tts
-options:
-  - "device:auto"
-  - "use_flash_attention:true"
-  - "init_lm:true"  # Enable LLM for enhanced generation
-  - "lm_model_path:acestep-5Hz-lm-0.6B"  # or acestep-5Hz-lm-4B
-  - "lm_backend:pt"  # or vllm
-  - "temperature:0.85"
-  - "top_p:0.9"
-  - "inference_steps:8"
-  - "guidance_scale:7.0"
-```
-
 ### VibeVoice
 
-[VibeVoice-Realtime](https://github.com/microsoft/VibeVoice) is a real-time text-to-speech model that generates natural-sounding speech from precomputed voice presets.
-
-#### Setup
-
-Install the `vibevoice` model in the Model gallery or run `local-ai models install vibevoice`.
-
-#### Usage
-
-Use the tts endpoint by specifying the vibevoice backend:
-
-```
-curl http://localhost:8080/tts -H "Content-Type: application/json" -d '{
-     "model": "vibevoice",
-     "input":"Hello!"
-   }' | aplay
-```
-
-#### Voice presets
-
-The Python `vibevoice` realtime 0.5B model uses `.pt` voice preset files. You can configure a model with a specific preset:
-
-```yaml
-name: vibevoice
-backend: vibevoice
-parameters:
-  model: microsoft/VibeVoice-Realtime-0.5B
-tts:
-  voice: "Frank"  # or use audio_path to specify a .pt file path
-  # Available English voices: Carter, Davis, Emma, Frank, Grace, Mike
-```
-
-{{% callout style="note" %}}
-The realtime 0.5B preset model is not advertised to the Voice Library because it does not accept a raw reference WAV per request. For Voice Library profiles, use a `vibevoice-cpp` 1.5B reference-WAV model; LocalAI detects the 1.5B variant automatically, or a custom name can set `tts.voice_cloning: true`.
-{{% /callout %}}
-
-Then you can use the model:
+Install `vibevoice-cpp` from the model gallery. The realtime 0.5B model includes a preset voice.
 
 ```bash
+local-ai models install vibevoice-cpp
 curl http://localhost:8080/tts -H "Content-Type: application/json" -d '{
-     "model": "vibevoice",
-     "input":"Hello!"
-   }' | aplay
+  "model": "vibevoice-cpp",
+  "input": "Hello world, this is a test."
+}' > output.wav
 ```
+
+For Voice Library profiles, use a 1.5B variant that accepts a reference WAV.
 
 ### OmniVoice
 
@@ -732,10 +665,6 @@ Supported values depend on the installed `pocket-tts` version; current releases 
 
 [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS) is a high-quality text-to-speech model that supports three modes: custom voice (predefined speakers), voice design (natural language instructions), and voice cloning (from reference audio).
 
-#### Setup
-
-`qwen-tts` is the name of the backend. Install a gallery model that uses it, for example `local-ai models install qwen3-tts-0.6b-custom-voice`, or pick one in the model gallery.
-
 #### C++ / GGML gallery variants
 
 For a native backend, install one of the Base variants `qwen3-tts-cpp`, `qwen3-tts-cpp-0.6b-base-q4`, `qwen3-tts-cpp-1.7b-base`, or `qwen3-tts-cpp-1.7b-base-q4`. These variants accept saved Voice Library profiles and are advertised automatically. Gallery entries containing `customvoice` or `voicedesign` provide their respective Qwen modes but are intentionally excluded from raw reference-audio cloning.
@@ -833,13 +762,14 @@ This backend accepts but ignores `instructions`, `speed` and `sample_rate`. The 
 
 Note that `qwen3-tts-cpp` (qwentts.cpp) remains available and is unaffected. It is a separate, independently maintained path to the same family of weights, not something this replaces.
 
-#### Usage
+#### Named speakers
 
-Use the tts endpoint with the name of the model you installed (the examples use `qwen3-tts-0.6b-custom-voice`):
+Install `qwen3-tts-cpp-customvoice` and select a speaker with the `voice` field.
 
 ```
 curl http://localhost:8080/tts -H "Content-Type: application/json" -d '{
-     "model": "qwen3-tts-0.6b-custom-voice",
+     "model": "qwen3-tts-cpp-customvoice",
+     "voice": "serena",
      "input":"Hello world, this is a test."
    }' | aplay
 ```
@@ -850,7 +780,8 @@ You can hint the synthesis language with the `language` request field:
 
 ```
 curl http://localhost:8080/tts -H "Content-Type: application/json" -d '{
-     "model": "qwen3-tts-0.6b-custom-voice",
+     "model": "qwen3-tts-cpp-customvoice",
+     "voice": "serena",
      "input": "Bonjour le monde.",
      "language": "fr"
    }' | aplay
@@ -864,61 +795,13 @@ The value is matched case-insensitively and accepts a few forms for convenience:
 - a locale/region form, whose region is ignored (`fr-FR`, `pt_BR`, `zh-Hans` → `fr`/`pt`/`zh`)
 - the English full name (`french`, `Portuguese`)
 
-If the field is omitted or the value isn't one of the supported languages, the backend defaults to English.
-
-#### Custom Voice Mode
-
-Qwen3-TTS supports predefined speakers. You can specify a speaker using the `voice` parameter:
-
-```yaml
-name: qwen-tts
-backend: qwen-tts
-parameters:
-  model: Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice
-tts:
-  voice: "Vivian"  # Available speakers: Vivian, Serena, Uncle_Fu, Dylan, Eric, Ryan, Aiden, Ono_Anna, Sohee
-```
-
-Available speakers:
-- **Chinese**: Vivian, Serena, Uncle_Fu, Dylan, Eric
-- **English**: Ryan, Aiden
-- **Japanese**: Ono_Anna
-- **Korean**: Sohee
-
-#### Voice Design Mode
-
-Voice Design allows you to create custom voices using natural language instructions. Configure the model with an `instruct` option:
-
-```yaml
-name: qwen-tts-design
-backend: qwen-tts
-parameters:
-  model: Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign
-options:
-  - "instruct:体现撒娇稚嫩的萝莉女声，音调偏高且起伏明显，营造出黏人、做作又刻意卖萌的听觉效果。"
-```
-
-Then use the model:
-
-```
-curl http://localhost:8080/tts -H "Content-Type: application/json" -d '{
-     "model": "qwen-tts-design",
-     "input":"Hello world, this is a test."
-   }' | aplay
-```
-
 #### Per-request instructions
 
-Instead of (or in addition to) the static YAML `instruct` option, you can pass an
-`instructions` string per request. It maps to the OpenAI
-[`instructions`](https://platform.openai.com/docs/api-reference/audio/createSpeech) field
-and takes precedence over the YAML option when set, falling back to it when empty. This lets
-a single model config serve a different emotion (CustomVoice) or a different designed voice
-(VoiceDesign) on every request - useful for roleplay/narration clients that need many voices:
+Install `qwen3-tts-cpp-1.7b-voicedesign` and describe the voice in the `instructions` field.
 
 ```
 curl http://localhost:8080/v1/audio/speech -H "Content-Type: application/json" -d '{
-     "model": "qwen-tts-design",
+     "model": "qwen3-tts-cpp-1.7b-voicedesign",
      "input": "Hello world, this is a test.",
      "instructions": "A calm, low-pitched elderly storyteller with a warm tone."
    }' | aplay
@@ -938,84 +821,7 @@ curl http://localhost:8080/v1/audio/speech -H "Content-Type: application/json" -
    }' | aplay
 ```
 
-#### Voice Clone Mode
-
-Voice Clone allows you to clone a voice from reference audio. Configure the model with an `AudioPath` and optional `ref_text`:
-
-```yaml
-name: qwen-tts-clone
-backend: qwen-tts
-parameters:
-  model: Qwen/Qwen3-TTS-12Hz-1.7B-Base
-tts:
-  voice_cloning: true  # optional for this Base model; useful when a private checkpoint has an opaque name
-  audio_path: "path/to/reference_audio.wav"  # Reference audio file
-options:
-  - "ref_text:This is the transcript of the reference audio."
-  - "x_vector_only_mode:false"  # Set to true to use only speaker embedding (ref_text not required)
-```
-
-You can also use URLs or base64 strings for the reference audio. The backend automatically detects the mode based on available parameters (AudioPath → VoiceClone, instruct option → VoiceDesign, voice parameter → CustomVoice).
-
-Then use the model:
-
-```
-curl http://localhost:8080/tts -H "Content-Type: application/json" -d '{
-     "model": "qwen-tts-clone",
-     "input":"Hello world, this is a test."
-   }' | aplay
-```
-
-#### Multi-Voice Clone Mode
-
-Qwen3-TTS also supports loading multiple voices for voice cloning, allowing you to select different voices at request time. Configure multiple voices using the `voices` option:
-
-```yaml
-name: qwen-tts-multi-voice
-backend: qwen-tts
-parameters:
-  model: Qwen/Qwen3-TTS-12Hz-1.7B-Base
-options:
-  - voices:[{"name":"jane","audio":"voices/jane.wav","ref_text":"voices/jane-ref.txt"},{"name":"john","audio":"voices/john.wav","ref_text":"voices/john-ref.txt"}]
-```
-
-The `voices` option accepts a JSON array where each voice entry must have:
-- `name`: The voice identifier (used in API requests)
-- `audio`: Path to the reference audio file (relative to model directory or absolute)
-- `ref_text`: Path to the reference text file for the audio it is paired with
-
-Then use the model with voice selection:
-
-```bash
-curl http://localhost:8080/tts -H "Content-Type: application/json" -d '{
-     "model": "qwen-tts-multi-voice",
-     "input":"Hello world, this is Jane speaking.",
-     "voice": "jane"
-   }' | aplay
-
-# Switch to a different voice
-curl http://localhost:8080/tts -H "Content-Type: application/json" -d '{
-     "model": "qwen-tts-multi-voice",
-     "input":"Hello world, this is John speaking.",
-     "voice": "john"
-   }' | aplay
-```
-
-**Voice Selection Priority:**
-1. `voice` parameter in the API request (highest priority)
-2. `voice` option in the model configuration
-3. Error if voice is not found among configured voices
-
-**Error Handling:**
-If you request a voice that doesn't exist in the voices list, the API will return an error with a list of available voices:
-```json
-{"error": "Voice 'unknown' not found. Available voices: jane, john"}
-```
-
-**Backward Compatibility:**
-The multi-voice mode is backward compatible with existing single-voice configurations. Models using `audio_path` in the `tts` section will continue to work as before.
-
-You can also use a `config-file` to specify TTS models and their parameters.
+### Coqui XTTS
 
 In the following example, a custom config loads `xtts_v2` with a default cloning reference and language.
 
@@ -1172,7 +978,7 @@ If your account has a model allowlist, it must allow both the resolved audio
 model and the selected expansion model. Sound permission covers this internal
 expansion; separate Chat permission is not required.
 Omit `expansion_model` to preserve the backend's existing prompt behavior.
-Python ACE-Step then keeps its native Simple-mode expansion.
+
 Advanced requests can continue to send caption, lyrics, and metadata directly.
 
 The chat model must return exactly one `expand_sound` tool call with required
@@ -1236,7 +1042,6 @@ Expanded requests support these audio families:
 | audio-cpp HeartMuLa | Caption as tags, generated lyrics; instrumental requests are rejected because lyrics are required |
 | audio-cpp ACE-Step | Caption as prompt, generated lyrics and supported metadata |
 | audio-cpp Stable Audio | Caption as prompt |
-| Python ACE-Step | Structured caption and lyrics, bypassing its native Simple expansion |
 
 Other audio-cpp families reject expanded requests before audio inference.
 The chat expansion may already have run when the backend reports this error.

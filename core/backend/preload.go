@@ -7,6 +7,7 @@ import (
 	"sync"
 
 	"github.com/mudler/LocalAI/core/config"
+	"github.com/mudler/LocalAI/core/services/failover"
 	"github.com/mudler/LocalAI/pkg/model"
 	"github.com/mudler/xlog"
 )
@@ -22,24 +23,36 @@ import (
 // failures so the caller can surface exactly what is and isn't resident.
 // Compaction's summary_model is deliberately left cold: it is only invoked off
 // the response path, so it can stay lazy.
-func PreloadModelByName(ctx context.Context, cl *config.ModelConfigLoader, ml *model.ModelLoader, appConfig *config.ApplicationConfig, name string) ([]string, error) {
+func PreloadModelByName(ctx context.Context, cl *config.ModelConfigLoader, ml *model.ModelLoader, appConfig *config.ApplicationConfig, chains *failover.Manager, name string) ([]string, error) {
 	cfg, err := cl.LoadModelConfigFileByNameDefaultOptions(name, appConfig)
 	if err != nil {
 		return nil, err
 	}
 
-	stages, err := pipelineStages(cl, &cfg.Pipeline, ml.ModelPath, appConfig.ToConfigLoaderOptions()...)
-	if err != nil {
-		return nil, err
-	}
-	if len(stages) == 0 {
-		// Not a pipeline: load the model's own backend directly.
-		if err := PreloadModel(ctx, ml, *cfg, appConfig); err != nil {
-			return nil, err
+	// A chain preloads through its failover plan: the target that loads.
+	var loaded []string
+	err = failover.Run(ctx, chains, cl, appConfig, cfg, func(ctx context.Context, cfg *config.ModelConfig, _ func()) error {
+		stages, err := pipelineStages(cl, &cfg.Pipeline, ml.ModelPath, appConfig.ToConfigLoaderOptions()...)
+		if err != nil {
+			return err
 		}
-		return []string{cfg.Name}, nil
-	}
-	return PreloadStages(ctx, ml, appConfig, stages)
+		if len(stages) == 0 {
+			// Not a pipeline: load the model's own backend directly.
+			if err := PreloadModel(ctx, ml, *cfg, appConfig); err != nil {
+				return err
+			}
+			loaded = []string{cfg.Name}
+			return nil
+		}
+		for i := range stages {
+			if stages[i].Cfg, err = failover.Select(chains, cl, appConfig, stages[i].Cfg); err != nil {
+				return fmt.Errorf("%s: %w", stages[i].Role, err)
+			}
+		}
+		loaded, err = PreloadStages(ctx, ml, appConfig, stages)
+		return err
+	})
+	return loaded, err
 }
 
 // PreloadStage names one pipeline sub-model to preload and the resolved config

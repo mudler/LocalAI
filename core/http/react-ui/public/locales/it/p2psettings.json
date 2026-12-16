@@ -1,4 +1,16 @@
 {
+  "lan": {
+    "found": "Trovata istanza {{appName}} {{name}}. Associarla?",
+    "local": "Questa istanza si chiama {{name}}",
+    "prompts": "Mostra richieste di associazione in questo browser",
+    "compare": "Confronta le quattro parole su entrambi gli schermi. Conferma su entrambi solo se le parole e il loro ordine coincidono.",
+    "reject": "Rifiuta",
+    "approve": "Coincidono, associa",
+    "wait": "In attesa dell’altra istanza",
+    "review": "Verifica",
+    "ended": "Sessione terminata. Trovi le istanze associate in Dispositivi.",
+    "failed": "Impossibile aggiornare l’associazione LAN. Riprova."
+  },
   "title": "Impostazioni P2P",
   "lede": {
     "off": "P2P è disattivato. Scegli una modalità per usare altre istanze o per condividere questa.",

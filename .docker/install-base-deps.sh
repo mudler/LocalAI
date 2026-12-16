@@ -5,7 +5,6 @@
 #   - backend/Dockerfile.base-grpc-builder        (CI prebuilt-base source of truth)
 #   - backend/Dockerfile.llama-cpp                (builder-fromsource stage)
 #   - backend/Dockerfile.ik-llama-cpp             (builder-fromsource stage)
-#   - backend/Dockerfile.turboquant               (builder-fromsource stage)
 #
 # All four files invoke this script via
 #   RUN --mount=type=bind,source=.docker/install-base-deps.sh,target=/usr/local/sbin/install-base-deps \

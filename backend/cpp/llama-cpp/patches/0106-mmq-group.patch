@@ -4,10 +4,10 @@ CUDA: process short expert tails at width 24 without renumbering Stream-K tiles.
 
 diff --git a/ggml/src/ggml-cuda/localai-mmq-group-policy.cuh b/ggml/src/ggml-cuda/localai-mmq-group-policy.cuh
 new file mode 100644
-index 000000000..1fad14bcf
+index 000000000..ddb85fb27
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-mmq-group-policy.cuh
-@@ -0,0 +1,42 @@
+@@ -0,0 +1,43 @@
 +#pragma once
 +
 +#include "common.cuh"
@@ -35,8 +35,9 @@ index 000000000..1fad14bcf
 +    if (mode >= 0) {
 +        return mode == 1;
 +    }
-+    // Integrated Blackwell and newer. The device type retains CUDA's integrated flag.
-+    return info.cc >= 1100 && info.type == GGML_BACKEND_DEVICE_TYPE_IGPU;
++    // SM80 and integrated Blackwell or newer. The device type retains CUDA's integrated flag.
++    return info.cc == GGML_CUDA_CC_AMPERE ||
++           (info.cc >= 1100 && info.type == GGML_BACKEND_DEVICE_TYPE_IGPU);
 +}
 +
 +static inline bool localai_mmq_group_shape(ggml_type type, int64_t k, int64_t m, int64_t experts,

@@ -57,6 +57,73 @@ Rules:
   name, never the chain name: `proxy.upstream_model`, or the target name when
   `upstream_model` is empty. The health check looks for the same name.
 
+## What a chain can do
+
+A chain has no backend of its own, so it takes its capabilities from its
+targets. It has only what **every** target has, so that a switch never lands on
+a model that cannot serve the request. This applies to the model pickers of the
+web UI (including the chat), the model listings (`/v1/models/capabilities`,
+`/api/models/capabilities`, the Ollama API) and default-model selection.
+
+- Usecases (chat, embeddings, TTS and so on), image, audio and video input,
+  tool calling and thinking: all targets must have them. An alias target counts
+  as the model it points to. A disabled target is not counted.
+- `context_size`: the smallest of the targets.
+- TTS voices: the voices that all targets have.
+- MCP servers: the chain's own `mcp:` block, else the servers of the targets
+  when all of them have the same ones. This set applies to every target of the
+  chain, in the web UI and in `/v1` requests alike. A server that only some
+  targets declare is not offered.
+- Where the data goes: a chain is remote when any target is remote.
+
+To set the usecases yourself, add `known_usecases` to the chain. The list then
+replaces what the targets give:
+
+```yaml
+name: assistant-llm
+known_usecases: [chat]
+failover:
+  targets:
+    - model: argus-llm
+    - model: gemma-local
+```
+
+A target only gives what LocalAI knows about it. If a chain is missing from a
+picker, check that each target is listed there. A `cloud-proxy` or
+`localai-proxy` model usually needs its own `known_usecases`.
+
+## Where a chain works
+
+You can write a chain name wherever you can write a model name or an alias:
+
+- the `model` of any API request, over HTTP or WebSocket (the Responses
+  WebSocket, the audio transformation stream and the realtime API)
+- `router.candidates`, `router.fallback`, `router.classifier_model`,
+  `router.knn.embedding_model` and the embedding cache model
+- `pipeline` stages, `pipeline.classifier.model`,
+  `pipeline.voice_recognition.model` and the summary model of a realtime
+  session
+- `pii.detectors` and the default PII detectors
+- the compressor model of chat history compression
+- `expansion_model` of sound generation, and `/backend/load`
+
+Health and retry work in all these places. Some points to note:
+
+- A session that stays on one backend (a motion session, an audio
+  transformation stream, a realtime session whose model is itself a chain)
+  takes a healthy target when it starts and keeps it.
+- A scoring classifier builds its prompt with the chat template of the active
+  target. Give all targets of such a chain the same template.
+- The targets of an embedding chain must produce vectors in the same embedding
+  space, for example the same model on two hosts. LocalAI cannot check this.
+- A PII detector chain applies the strictest policy of all its targets: the
+  strongest action for each entity group, the lowest `min_score`, every
+  `extend_to_next_word` and `extend_to_previous_word` group, and only the
+  protected terms that all targets list. A `pii_detection` block on the chain
+  can make this stricter, not weaker. Its protected terms are not used.
+- The Responses WebSocket cannot filter PII. A chain whose active target has
+  PII filtering is refused there, and such a target is skipped on a retry.
+
 ## How the target is chosen
 
 - The active target is the first healthy target in the list.
@@ -162,6 +229,9 @@ pipeline:
   llm: assistant-llm
   tts: voice-chain
 ```
+
+The session model can also be a chain, of pipeline models for example. LocalAI
+then picks a healthy target when the session starts.
 
 LocalAI resolves the chain for every call of the stage, in full pipelines and
 in transcription-only and sound-detection-only sessions. When a chain switches,
@@ -348,6 +418,8 @@ share one failover state:
 
 ## Limits
 
-- Chains do not nest.
+- Chains do not nest. A router with a chain as a candidate or fallback cannot
+  be a target of a chain. LocalAI rejects such a chain when you save it or
+  load it, and skips the router target if a later edit creates the nesting.
 - See also [model aliases]({{%relref "/models/model-aliases" %}}) and the
   [realtime API]({{%relref "/api/openai-realtime" %}}).
