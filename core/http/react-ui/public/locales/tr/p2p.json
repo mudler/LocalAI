@@ -447,6 +447,59 @@
       "save": "Kaydet"
     }
   },
+  "folders": {
+    "title": "Paylaştığınız klasörler",
+    "note": "Eşleşmiş örnekler bu klasörleri yalnızca okuyabilir. Bir paylaşımı iptal etmek erişimi hemen keser.",
+    "add": "Klasör paylaş",
+    "loadFailed": "Paylaşılan klasörler yüklenemedi.",
+    "failed": "İstek başarısız oldu: {{message}}",
+    "empty": {
+      "title": "Paylaşılan klasör yok",
+      "body": "Veri yolundan bir klasörü eşleşmiş örneklerinizle paylaşın. Yalnızca okuyabilirler."
+    },
+    "col": {
+      "name": "Ad",
+      "path": "Klasör",
+      "audience": "Paylaşılan kişiler"
+    },
+    "audience": {
+      "all": "Eşleşmiş her örnek",
+      "some": "{{count}} seçili"
+    },
+    "form": {
+      "title": "Klasör paylaş",
+      "name": "Ad",
+      "namePlaceholder": "Proje notları",
+      "path": "Klasör",
+      "pathPlaceholder": "docs",
+      "pathHint": "Veri yolu içinde bir klasör, örneğin docs. Salt okunur paylaşılır.",
+      "create": "Paylaş",
+      "created": "{{name}} paylaşılıyor"
+    },
+    "revoke": {
+      "action": "İptal et",
+      "title": "{{name}} iptal edilsin mi?",
+      "body": "Eşleşmiş örnekler erişimi hemen kaybeder ve açık aktarımlar durur. Önbelleğe aldıkları dosyalar, bağlantıyı kesene kadar onlarda kalır.",
+      "confirm": "Paylaşımı iptal et",
+      "done": "{{name}} iptal edildi"
+    },
+    "remote": {
+      "title": "Sizinle paylaşılanlar",
+      "note": "Eşleşmiş örneklerin bu örnekle paylaştığı klasörler. Dosyalar'da salt okunur okumak için birini bağlayın. Dosyalar açıldığında çekilir ve yerel önbellekte tutulur.",
+      "empty": {
+        "title": "Sizinle paylaşılan bir şey yok",
+        "body": "Eşleşmiş örnekler paylaştıkları klasörleri burada listeler."
+      },
+      "offline": "Çevrimdışı",
+      "relayed": "Röle üzerinden: indirmeler doğrudan bağlantı gerektirir",
+      "mount": "Bağla",
+      "unmount": "Bağlantıyı kes",
+      "mounted": "Bağlı",
+      "noShares": "Sizinle bir şey paylaşmıyor",
+      "mountedToast": "{{name}} bağlandı",
+      "unmountedToast": "{{name}} bağlantısı kesildi"
+    }
+  },
   "grant": {
     "all": "Tüm modeller",
     "some_one": "{{count}} model",

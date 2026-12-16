@@ -1124,6 +1124,18 @@ export const p2pNetApi = {
   setUserPairing: (patch) => fetchJSON(API_CONFIG.endpoints.p2pUserPairing, { method: 'PUT', body: JSON.stringify(patch) }),
 }
 
+// Read-only folder shares between paired instances. The owner side lists,
+// creates and revokes shares; the client side lists what paired instances
+// offer and mounts a share in Files (read it with ?remote=<peer>:<share>).
+export const p2pSharesApi = {
+  list: () => fetchJSON(API_CONFIG.endpoints.p2pShares),
+  create: (body) => postJSON(API_CONFIG.endpoints.p2pShares, body),
+  revoke: (id) => fetchJSON(API_CONFIG.endpoints.p2pShare(id), { method: 'DELETE' }),
+  remote: () => fetchJSON(API_CONFIG.endpoints.p2pSharesRemote, { cache: 'no-store' }),
+  mount: (peer, share) => postJSON(API_CONFIG.endpoints.p2pSharesMounts, { peer, share }),
+  unmount: (peer, share) => fetchJSON(API_CONFIG.endpoints.p2pSharesMount(peer, share), { method: 'DELETE' }),
+}
+
 // A signed-in user's own devices (feature p2p_pair). A device paired from
 // here signs in as the user. 409 needs_account without a user account, 429
 // limit_reached at a limit, 400 for a life over the cap.

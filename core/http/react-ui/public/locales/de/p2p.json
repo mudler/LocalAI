@@ -446,6 +446,59 @@
       "save": "Speichern"
     }
   },
+  "folders": {
+    "title": "Ordner, die du teilst",
+    "note": "Gekoppelte Instanzen können diese Ordner nur lesen. Wird eine Freigabe widerrufen, endet der Zugriff sofort.",
+    "add": "Ordner teilen",
+    "loadFailed": "Die geteilten Ordner konnten nicht geladen werden.",
+    "failed": "Die Anfrage ist fehlgeschlagen: {{message}}",
+    "empty": {
+      "title": "Keine Ordner geteilt",
+      "body": "Teile einen Ordner aus dem Datenpfad mit deinen gekoppelten Instanzen. Sie können ihn nur lesen."
+    },
+    "col": {
+      "name": "Name",
+      "path": "Ordner",
+      "audience": "Geteilt mit"
+    },
+    "audience": {
+      "all": "Jede gekoppelte Instanz",
+      "some": "{{count}} ausgewählt"
+    },
+    "form": {
+      "title": "Ordner teilen",
+      "name": "Name",
+      "namePlaceholder": "Projektnotizen",
+      "path": "Ordner",
+      "pathPlaceholder": "docs",
+      "pathHint": "Ein Ordner im Datenpfad, zum Beispiel docs. Er wird schreibgeschützt geteilt.",
+      "create": "Teilen",
+      "created": "{{name}} wird geteilt"
+    },
+    "revoke": {
+      "action": "Widerrufen",
+      "title": "{{name}} widerrufen?",
+      "body": "Gekoppelte Instanzen verlieren sofort den Zugriff und offene Übertragungen enden. Bereits zwischengespeicherte Dateien bleiben bei ihnen, bis sie die Freigabe trennen.",
+      "confirm": "Freigabe widerrufen",
+      "done": "{{name}} widerrufen"
+    },
+    "remote": {
+      "title": "Mit dir geteilt",
+      "note": "Ordner, die gekoppelte Instanzen mit dieser teilen. Binde einen ein, um ihn in Dateien schreibgeschützt zu lesen. Dateien werden beim Öffnen geladen und lokal zwischengespeichert.",
+      "empty": {
+        "title": "Nichts mit dir geteilt",
+        "body": "Gekoppelte Instanzen zeigen hier die Ordner, die sie teilen."
+      },
+      "offline": "Offline",
+      "relayed": "Über Relay: Downloads brauchen eine direkte Verbindung",
+      "mount": "Einbinden",
+      "unmount": "Trennen",
+      "mounted": "Eingebunden",
+      "noShares": "Teilt nichts mit dir",
+      "mountedToast": "{{name}} eingebunden",
+      "unmountedToast": "{{name}} getrennt"
+    }
+  },
   "grant": {
     "all": "Alle Modelle",
     "some_one": "{{count}} Modell",
