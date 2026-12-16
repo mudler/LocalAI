@@ -116,8 +116,11 @@ Health and retry work in all these places. Some points to note:
   target. Give all targets of such a chain the same template.
 - The targets of an embedding chain must produce vectors in the same embedding
   space, for example the same model on two hosts. LocalAI cannot check this.
-- A PII detector chain applies its own `pii_detection` block. Without one, it
-  applies the block of the active target.
+- A PII detector chain applies the strictest policy of all its targets: the
+  strongest action for each entity group, the lowest `min_score`, every
+  `extend_to_next_word` and `extend_to_previous_word` group, and only the
+  protected terms that all targets list. A `pii_detection` block on the chain
+  can make this stricter, not weaker. Its protected terms are not used.
 - The Responses WebSocket cannot filter PII. A chain whose active target has
   PII filtering is refused there, and such a target is skipped on a retry.
 
@@ -415,6 +418,8 @@ share one failover state:
 
 ## Limits
 
-- Chains do not nest.
+- Chains do not nest. A router with a chain as a candidate or fallback cannot
+  be a target of a chain. LocalAI rejects such a chain when you save it or
+  load it, and skips the router target if a later edit creates the nesting.
 - See also [model aliases]({{%relref "/models/model-aliases" %}}) and the
   [realtime API]({{%relref "/api/openai-realtime" %}}).

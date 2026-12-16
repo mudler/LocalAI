@@ -42,6 +42,30 @@ func (bcl *ModelConfigLoader) withChainTargetsLocked(c ModelConfig) ModelConfig 
 	return c
 }
 
+// ChainCacheModels returns the model strings under which the prompts of a
+// chain's targets can be cached: parameters.model, or the config name of a
+// target without one. Disabled targets count, since their entries remain.
+func (bcl *ModelConfigLoader) ChainCacheModels(chain *ModelConfig) []string {
+	var out []string
+	for _, t := range chain.Failover.Targets {
+		m, ok := bcl.GetModelConfig(t.Model)
+		if ok && m.IsAlias() {
+			m, ok = bcl.GetModelConfig(m.Alias)
+		}
+		if !ok || m.IsFailover() {
+			continue
+		}
+		name := m.Model
+		if name == "" {
+			name = m.Name
+		}
+		if !slices.Contains(out, name) {
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
 // ChainTargets returns the targets that can serve a chain, or nil for a config
 // that is not a chain.
 func (c *ModelConfig) ChainTargets() []ModelConfig { return c.chainTargets }

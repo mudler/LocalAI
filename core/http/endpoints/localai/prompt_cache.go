@@ -71,13 +71,10 @@ func PromptCacheClearEndpoint(app *application.Application) echo.HandlerFunc {
 			if ok && cfg.IsFailover() {
 				// A chain's prompts are cached under its targets' weights.
 				var total PromptCacheClearResponse
-				for _, t := range cfg.ChainTargets() {
-					if t.Model == "" {
-						continue
-					}
-					res, err := app.PromptCacheNodes().Purge(c.Request().Context(), promptcachesvc.ModelScope(t.Model))
+				for _, m := range app.ModelConfigLoader().ChainCacheModels(&cfg) {
+					res, err := app.PromptCacheNodes().Purge(c.Request().Context(), promptcachesvc.ModelScope(m))
 					if err != nil {
-						xlog.Warn("prompt cache clear failed", "model", t.Name, "error", err)
+						xlog.Warn("prompt cache clear failed", "model", m, "error", err)
 						return promptCacheError(c, http.StatusInternalServerError, "could not clear the prompt cache")
 					}
 					total.Files, total.Bytes = total.Files+res.Files, total.Bytes+res.Bytes

@@ -126,6 +126,7 @@ var _ = Describe("Failover chains used by name", Label("failover"), Ordered, Con
 			chainOf("any-rerank", "fail-rerank", "mock-model"),
 			chainOf("any-embed", "fail-embeddings", "mock-model"),
 			chainOf("any-preload", "any-broken-chat", "any-chat"),
+			chainOf("any-assistant", "any-broken-chat", "any-chat"),
 			pipeline("any-pipeline-a", nil), pipeline("any-pipeline-b", nil),
 			chainOf("any-pipeline", "any-pipeline-a", "any-pipeline-b"),
 			chainOf("any-pipeline-scorer", "any-broken-scorer", "mock-classifier"),
@@ -280,6 +281,12 @@ var _ = Describe("Failover chains used by name", Label("failover"), Ordered, Con
 		evt := readServerEvent(conn, 30*time.Second)
 		Expect(evt["type"]).To(Equal("session.created"), "%v", evt)
 		Expect(chainActive("any-voice")).To(Equal("any-speaker"))
+	})
+
+	It("loads a chain for the assistant", func() {
+		out, err := localAIApp.LocalAIAssistant().Executor().ExecuteTool(context.Background(), "load_model", `{"model":"any-assistant"}`)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(out).To(ContainSubstring("any-chat"))
 	})
 
 	It("starts a realtime session on a chain of pipelines", func() {

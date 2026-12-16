@@ -10,7 +10,6 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
-	"reflect"
 	"runtime"
 	"sync"
 	"sync/atomic"
@@ -762,24 +761,24 @@ func (a *Application) PIINERResolver() pii.NERDetectorResolver {
 }
 
 // chainNERConfig is the detector of a failover chain: every scan goes through
-// the failover plan. The policy is the chain's own pii_detection block or,
-// without one, that of the target that serves now.
+// the failover plan. Any target can answer a scan, so the policy is the
+// strictest of all targets, and the chain's own pii_detection block can only
+// tighten it.
 func (a *Application) chainNERConfig(chain *config.ModelConfig) (pii.NERConfig, bool) {
-	policy, err := failover.Select(a.failoverManager, a.ModelConfigLoader(), a.ApplicationConfig(), chain)
-	if err != nil {
-		xlog.Warn("PII detector chain has no target", "chain", chain.Name, "error", err)
+	targets := chain.ChainTargets()
+	if len(targets) == 0 {
+		xlog.Warn("PII detector chain has no target", "chain", chain.Name)
 		return pii.NERConfig{}, false
 	}
 	detector := &chainDetector{app: a, chain: *chain}
-	nc := a.nerConfig(*policy, detector)
-	if !reflect.ValueOf(chain.PIIDetection).IsZero() {
-		own := *chain
-		if policy.IsPatternDetector() {
-			own.Backend = policy.Backend
-		}
-		nc = a.nerConfig(own, detector)
+	policies := make([]pii.NERConfig, 0, len(targets))
+	for _, t := range targets {
+		policies = append(policies, a.nerConfig(t, detector))
 	}
-	return nc, true
+	own := pii.RestrictionFromRaw(chain.PIIDetectionMinScore(), chain.PIIDetectionDefaultAction(), patternEntityActions(*chain))
+	own.ExtendToNextWord = chain.PIIDetectionExtendToNextWord()
+	own.ExtendToPreviousWord = chain.PIIDetectionExtendToPreviousWord()
+	return pii.Strictest(own, policies...), true
 }
 
 type chainDetector struct {
@@ -1291,7 +1290,6 @@ func (a *Application) start() (startErr error) {
 	assistantClient.RouterDecisions = a.routerDecisions
 	// The prompt cache goes through the same seam as the REST routes.
 	assistantClient.PromptCache = a
-	assistantClient.Chains = a.failoverManager
 	assistantClient.Reclaim = a.reclaimer
 	assistantClient.NodeStorage = a.NodeStorage()
 	// Router corpus tools — same factories the RouteModel middleware

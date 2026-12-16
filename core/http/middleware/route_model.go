@@ -5,8 +5,10 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"hash/fnv"
+	"net/http"
 	"strconv"
 	"strings"
 	"time"
@@ -265,7 +267,13 @@ func RouteModel(loader *config.ModelConfigLoader, appConfig *config.ApplicationC
 			// one of its targets.
 			servedCfg, err := resolveCandidateChain(c, result)
 			if err != nil {
-				return echo.NewHTTPError(503, err.Error())
+				status := http.StatusServiceUnavailable
+				if errors.Is(err, errNestedChain) {
+					// Not the router's fault: a status that is not retried
+					// keeps it healthy.
+					status = http.StatusBadRequest
+				}
+				return echo.NewHTTPError(status, err.Error())
 			}
 
 			if req, ok := parsed.(schema.LocalAIRequest); ok {
@@ -300,19 +308,28 @@ func RouteModel(loader *config.ModelConfigLoader, appConfig *config.ApplicationC
 	}
 }
 
+// errNestedChain is a router that picks a chain while it is itself a target of
+// a chain. One request cannot carry the retries of both.
+var errNestedChain = errors.New("nested failover chain")
+
 // resolveCandidateChain returns the config that serves the router's choice:
 // the choice itself, or for a failover chain the target of this attempt.
 func resolveCandidateChain(c echo.Context, result *router.ResolveResult) (*config.ModelConfig, error) {
 	chain := result.ChosenConfig
 	if !chain.IsFailover() {
-		// A retry can pick another candidate than the attempt before it.
-		c.Set(ContextKeyFailoverAttempt, nil)
-		stopFailoverRecording(c)
+		// The resolver is set only when the requested model is the router.
+		// The attempt and the recorded body are then from a chain candidate
+		// that was picked before. Without it they belong to a chain that
+		// routed here, and it needs them to try its next target.
+		if _, ok := c.Get(contextKeyFailoverResolver).(failoverResolver); ok {
+			c.Set(ContextKeyFailoverAttempt, nil)
+			stopFailoverRecording(c)
+		}
 		return chain, nil
 	}
 	resolve, ok := c.Get(contextKeyFailoverResolver).(failoverResolver)
 	if !ok {
-		return nil, fmt.Errorf("model %q is a failover chain, but failover is not running", chain.Name)
+		return nil, fmt.Errorf("%w: router candidate %q is a failover chain and the router is a target of a chain (chains do not nest)", errNestedChain, chain.Name)
 	}
 	requested := c.Get(ContextKeyRequestedModel)
 	cfg, err := resolve(c, result.RouterModel, chain)

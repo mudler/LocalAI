@@ -2422,6 +2422,18 @@ func (c *Client) ClearPromptCache(ctx context.Context, model string) (*localaito
 			return nil, fmt.Errorf("model %q not found", model)
 		}
 		cfg, ok := c.ConfigLoader.GetModelConfig(model)
+		if ok && cfg.IsFailover() {
+			// A chain's prompts are cached under its targets' weights.
+			total := &localaitools.PromptCacheClearResult{}
+			for _, m := range c.ConfigLoader.ChainCacheModels(&cfg) {
+				res, err := c.PromptCache.PromptCacheNodes().Purge(ctx, promptcachesvc.ModelScope(m))
+				if err != nil {
+					return nil, err
+				}
+				total.Files, total.Bytes = total.Files+res.Files, total.Bytes+res.Bytes
+			}
+			return total, nil
+		}
 		if !ok || cfg.Model == "" {
 			return nil, fmt.Errorf("model %q not found", model)
 		}

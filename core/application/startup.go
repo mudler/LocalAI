@@ -345,6 +345,7 @@ func New(opts ...config.AppOption) (*Application, error) {
 	// pin_failover_target / unpin_failover_target see real chains.
 	if application.assistantClient != nil {
 		application.assistantClient.Failover = application.failoverManager
+		application.assistantClient.Chains = application.failoverManager
 		application.assistantClient.P2P = application.P2P()
 		application.assistantClient.P2PSplit = application.P2PSplit()
 		application.assistantClient.SplitDetacher = application
