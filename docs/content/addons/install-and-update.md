@@ -654,7 +654,11 @@ The owner refuses a file, with the rule it broke as the error type, when:
 
 The add-on package rules apply after that, as for a library package: the
 manifest against the host, the executable, the UI files, the icon and the skills.
-The owner sets the file modes itself.
+A manifest that needs a newer LocalAI or another UI SDK range is 403 with the
+error type `needs_newer_host` or `sdk_incompatible`, as
+[Feature level]({{% relref "/addons/contract-reference/manifest#feature-level" %}})
+and [SDK versions]({{% relref "/addons/contract-reference/manifest#sdk-versions" %}})
+describe. The owner sets the file modes itself.
 
 In a deployment with a separate owner, you upload to any frontend. The frontend
 keeps no copy: it sends the bytes to the owner in chunks of 1 MiB over the

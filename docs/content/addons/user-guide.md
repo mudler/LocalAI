@@ -136,6 +136,7 @@ A plugin installed for everyone starts off for you: turn it on under **Installed
 |---|---|
 | A strip at the top says an add-on failed to start | Choose **Set up** or open **Details**. The reason is there. Other add-ons keep running. |
 | "This add-on needs a newer LocalAI" | The add-on needs a feature that your version does not have. Update LocalAI. |
+| "Could not read the host access this add-on asks for", or "Add-ons are not available right now" | Try again. When it keeps failing on a server without a separate owner, look in its log for an `Addon request failed` line. The server writes one for a failure it cannot classify, with the action, the add-on and the reason. |
 | Install from file is refused with `locked_by_deployment` | Sign-in is off or the grants are locked. Turn on sign-in, or set `--addon-host-ui-grants-without-auth` knowingly. |
 | A notice says a library could not be read | The reason is on its row in the **Sources** tab. Check the address and the credential, then choose **Refresh**. The other libraries keep working. |
 | No add-ons in the list | Check that the official library is on, that `--addons-enabled` is not false, and that the server can reach the network. |

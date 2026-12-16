@@ -629,6 +629,13 @@ func StatusFor(e error) int {
 	return http.StatusServiceUnavailable
 }
 
+// Unclassified reports whether StatusFor gives e 503 only because no list
+// names it, and not for a known outage. Its answer then says nothing of the
+// cause, so the HTTP layer logs it.
+func Unclassified(e error) bool {
+	return e != nil && StatusFor(e) == http.StatusServiceUnavailable && !matches(e, unavailable)
+}
+
 // Reasons that WriteUnavailable puts in the body, so a client can tell a
 // disabled feature from an absent owner.
 const (

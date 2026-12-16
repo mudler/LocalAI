@@ -175,8 +175,9 @@ level**: one integer that counts the additive manifest features it understands.
   how to map stored references or why the add-on cannot move between instances.
 - A host with a lower level refuses the add-on with the plain reason **needs a newer
   LocalAI**. The add-on is not installed and not upgraded. A failed install or upgrade has
-  the cause `needs_newer_host`, and an update check shows the add-on as incompatible with
-  the reason `feature-level`.
+  the cause `needs_newer_host`. The host access preview and the upload of a file answer
+  403 with the error type `needs_newer_host`. An update check shows the add-on as
+  incompatible with the reason `feature-level`.
   The Add-ons page and the install and upgrade dialogs show it as "This add-on needs a newer
   LocalAI." in every language of the interface.
 - The library entry has the optional `requires.featureLevel`. The host reads it before it
@@ -519,8 +520,9 @@ host provides:
 the add-on needs SDK 3 to 3 and this host provides SDK 2
 ```
 
-The dispatch response for that refusal has status 403 and error type
-`sdk_incompatible`, with the message above. A package that does not match its
+The dispatch response for that refusal, the host access preview and the upload
+of a file have status 403 and error type `sdk_incompatible`, with the message
+above. A package that does not match its
 library entry, or is not a valid add-on package, is 403 with error type
 `package_unverified` and a message that says nothing was installed. A failed
 install or upgrade can also name its step in the error type: `library_unavailable`

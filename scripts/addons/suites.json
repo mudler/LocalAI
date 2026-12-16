@@ -2924,7 +2924,10 @@
           "is refused when it is not valid, even if it is signed",
           "keeps a limit to nothing as a limit when it goes through the wire",
           "does not forward a limit that is not valid, and does not forward the call without one",
-          "is refused with 101 entries, even if it is signed"
+          "is refused with 101 entries, even if it is signed",
+          "types a file for an older host or another SDK range like the install refusal",
+          "types a file for an older host or another SDK range like the install refusal",
+          "gives a frontend the typed refusal of a preview for an older host or another SDK range"
         ]
       },
       {
@@ -2965,7 +2968,6 @@
           "keeps authentication, the feature gate and administration when accounts exist",
           "reports an unknown mutation outcome from a forwarding frontend with the original operation",
           "documents every field the error responses emit in the Swagger schema",
-          "reports an unavailable read as plain unavailability",
           "reports a denial as forbidden",
           "reports an unclassified account check error as unavailable and a definite denial as forbidden",
           "reports an unknown mutation outcome from the owner's own frontend with the original operation",
@@ -3268,7 +3270,10 @@
           "reads the state of a delegation from the read that may be kept, and checks a choice against a fresh one",
           "stores them after the agents that hold a role, with their own tools, and gives them none",
           "keeps them without a role when a save leaves the roles out",
-          "keeps an agent whose every role is taken away"
+          "keeps an agent whose every role is taken away",
+          "types a preview refused for an older host or another SDK range as the install refusal, not as an outage",
+          "reports an unavailable read as plain unavailability, without a log line",
+          "logs the cause of a preview it answers as an unavailable owner"
         ]
       },
       {
@@ -4250,7 +4255,6 @@
           "keeps authentication, the feature gate and administration when accounts exist",
           "reports an unknown mutation outcome from a forwarding frontend with the original operation",
           "documents every field the error responses emit in the Swagger schema",
-          "reports an unavailable read as plain unavailability",
           "reports a denial as forbidden",
           "reports an unclassified account check error as unavailable and a definite denial as forbidden",
           "reports an unknown mutation outcome from the owner's own frontend with the original operation",
@@ -4553,7 +4557,10 @@
           "reads the state of a delegation from the read that may be kept, and checks a choice against a fresh one",
           "stores them after the agents that hold a role, with their own tools, and gives them none",
           "keeps them without a role when a save leaves the roles out",
-          "keeps an agent whose every role is taken away"
+          "keeps an agent whose every role is taken away",
+          "types a preview refused for an older host or another SDK range as the install refusal, not as an outage",
+          "reports an unavailable read as plain unavailability, without a log line",
+          "logs the cause of a preview it answers as an unavailable owner"
         ]
       },
       {
@@ -5032,7 +5039,10 @@
           "is refused when it is not valid, even if it is signed",
           "keeps a limit to nothing as a limit when it goes through the wire",
           "is refused with 101 entries, even if it is signed",
-          "does not forward a limit that is not valid, and does not forward the call without one"
+          "does not forward a limit that is not valid, and does not forward the call without one",
+          "types a file for an older host or another SDK range like the install refusal",
+          "types a file for an older host or another SDK range like the install refusal",
+          "gives a frontend the typed refusal of a preview for an older host or another SDK range"
         ]
       },
       {
@@ -5073,7 +5083,6 @@
           "keeps authentication, the feature gate and administration when accounts exist",
           "reports an unknown mutation outcome from a forwarding frontend with the original operation",
           "documents every field the error responses emit in the Swagger schema",
-          "reports an unavailable read as plain unavailability",
           "reports a denial as forbidden",
           "reports an unclassified account check error as unavailable and a definite denial as forbidden",
           "reports an unknown mutation outcome from the owner's own frontend with the original operation",
@@ -5376,7 +5385,10 @@
           "reads the state of a delegation from the read that may be kept, and checks a choice against a fresh one",
           "stores them after the agents that hold a role, with their own tools, and gives them none",
           "keeps them without a role when a save leaves the roles out",
-          "keeps an agent whose every role is taken away"
+          "keeps an agent whose every role is taken away",
+          "types a preview refused for an older host or another SDK range as the install refusal, not as an outage",
+          "reports an unavailable read as plain unavailability, without a log line",
+          "logs the cause of a preview it answers as an unavailable owner"
         ]
       }
     ]
@@ -6004,7 +6016,6 @@
           "documents the proposal routes and the proposal schema in the Swagger spec",
           "reports an unknown mutation outcome from a forwarding frontend with the original operation",
           "documents every field the error responses emit in the Swagger schema",
-          "reports an unavailable read as plain unavailability",
           "reports a denial as forbidden",
           "reports an unclassified account check error as unavailable and a definite denial as forbidden",
           "reports an unknown mutation outcome from the owner's own frontend with the original operation",
@@ -6310,7 +6321,10 @@
           "reads the state of a delegation from the read that may be kept, and checks a choice against a fresh one",
           "stores them after the agents that hold a role, with their own tools, and gives them none",
           "keeps them without a role when a save leaves the roles out",
-          "keeps an agent whose every role is taken away"
+          "keeps an agent whose every role is taken away",
+          "types a preview refused for an older host or another SDK range as the install refusal, not as an outage",
+          "logs the cause of a preview it answers as an unavailable owner",
+          "reports an unavailable read as plain unavailability, without a log line"
         ]
       }
     ]
