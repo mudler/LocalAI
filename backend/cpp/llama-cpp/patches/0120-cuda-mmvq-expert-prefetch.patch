@@ -168,7 +168,7 @@ index 4d9ae470a..a0a62e9c7 100644
  
 +    if (ids && (fusion.localai_pdl_stage & LOCALAI_EXPERT_PF_ROWS)) { // LocalAI: L2 prefetch of the expert rows (0120)
 +        localai_expert_pf_mmvq<type>(fusion.localai_pdl_stage & LOCALAI_EXPERT_PF_ROWS, vx, use_gate ? vgate : nullptr, kbx_offset, blocks_per_row_x, stride_row_x, // LocalAI
-+            rows_per_cuda_block == 1 ? 1 : min(rows_per_cuda_block, int(nrows_x) - row0), tid, nwarps*warp_size); // LocalAI
++            rows_per_cuda_block == 1 ? 1 : min(rows_per_cuda_block, int(nrows_dst) - row0), tid, nwarps*warp_size); // LocalAI
 +    }
 +
      for (int kbx = tid / (qi/vdr); kbx < blocks_per_row_x; kbx += blocks_per_iter) {
