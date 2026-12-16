@@ -106,3 +106,49 @@ for (const theme of ['light', 'dark']) {
     })
   })
 }
+
+test('folding the rail keeps the first icon between its two resting positions', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await navFile(page)
+  await page.goto('/app/account')
+  await expect(page.getByTestId('account-page')).toBeVisible({ timeout: 15_000 })
+  await expect(page.locator('#app-sidebar .nav-icon').first()).toBeVisible()
+  const travel = await page.evaluate(async () => {
+    const icon = document.querySelector('#app-sidebar .nav-icon')
+    const button = document.querySelector('.sidebar-collapse-btn')
+    const centre = () => {
+      const rect = icon.getBoundingClientRect()
+      return rect.left + rect.width / 2
+    }
+    const paths = []
+    for (let i = 0; i < 2; i++) {
+      const path = [centre()]
+      button.click()
+      const start = performance.now()
+      do {
+        await new Promise(resolve => requestAnimationFrame(resolve))
+        path.push(centre())
+      } while (performance.now() - start < 400)
+      paths.push(path)
+    }
+    return paths
+  })
+  for (const path of travel) {
+    const ends = [path[0], path.at(-1)]
+    expect(Math.abs(ends[1] - ends[0])).toBeGreaterThan(1)
+    expect(Math.max(...path)).toBeLessThanOrEqual(Math.max(...ends) + 1)
+    expect(Math.min(...path)).toBeGreaterThanOrEqual(Math.min(...ends) - 1)
+  }
+})
+
+test('reduced motion folds the sidebar without animating the page or rows', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto('/app/account')
+  await expect(page.getByTestId('account-page')).toBeVisible({ timeout: 15_000 })
+  await page.locator('.sidebar-collapse-btn').click()
+  await expect(page.locator('.sidebar')).toHaveClass(/collapsed/)
+  const moving = await page.evaluate(() => document.getAnimations().some(a =>
+    a.effect?.target?.matches('.nav-item, .page-transition, .sidebar') && a.effect.getTiming().duration > 1))
+  expect(moving).toBe(false)
+})

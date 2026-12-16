@@ -25,7 +25,7 @@ import { InboxProvider } from './contexts/InboxContext'
 import { UpdatesProvider } from './contexts/UpdatesContext'
 import { OperateSummaryProvider } from './contexts/OperateSummaryContext'
 import { MobileInboxButton } from './components/inbox/InboxTriggers'
-import { readSidebarCollapsed } from './utils/sidebarState'
+import useSidebarMotion from './hooks/useSidebarMotion'
 import { ViewAsProvider } from './contexts/ViewAsContext'
 import ViewAsBar from './components/viewas/ViewAsBar'
 import { ViewAsNotice } from './components/viewas/parts'
@@ -68,7 +68,7 @@ function AddonNotifier({ addToast }) {
 export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   // Read once; the Sidebar owns the stored value and announces changes.
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed)
+  const sidebarCollapsed = useSidebarMotion()
   const { toasts, addToast, removeToast, dropToast } = useToast()
   const [version, setVersion] = useState('')
   // The server's feature switches, read once for the sidebar and the inbox.
@@ -93,12 +93,6 @@ export default function App() {
 
   useEffect(() => {
     fetch(apiUrl('/api/features')).then(r => r.json()).then(f => setFeatures(f || {})).catch(() => setFeatures({}))
-  }, [])
-
-  useEffect(() => {
-    const handler = (e) => setSidebarCollapsed(e.detail.collapsed)
-    window.addEventListener('sidebar-collapse', handler)
-    return () => window.removeEventListener('sidebar-collapse', handler)
   }, [])
 
   // Scroll to top on route change

@@ -1,3 +1,4 @@
+import { scrollBehavior } from '../utils/motion'
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 // eslint-disable-next-line no-unused-vars
 import { Link, useParams, useNavigate, useLocation, useOutletContext, useSearchParams } from 'react-router-dom'
@@ -709,8 +710,7 @@ function AgentEditor() {
     const el = document.getElementById(secDomId(gid))
     if (!el) return
     if (collapsed.has(gid)) setCollapsed(prev => { const n = new Set(prev); n.delete(gid); return n })
-    const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    el.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' })
+    el.scrollIntoView({ behavior: scrollBehavior(), block: 'start' })
     setActiveSec(gid)
   }
 
@@ -720,8 +720,7 @@ function AgentEditor() {
   const goToFiles = () => {
     const el = document.querySelector('[data-section="Files"]')
     if (!el) return
-    const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    el.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' })
+    el.scrollIntoView({ behavior: scrollBehavior(), block: 'start' })
     setActiveSec('capabilities')
   }
 

@@ -1,4 +1,5 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
+import { scrollBehavior } from '../utils/motion'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -138,7 +139,7 @@ export default function ProjectPage() {
     ro.observe(el)
     return () => ro.disconnect()
   }, [measureTabs, state, i18n.language])
-  const scrollTabs = (dir) => tabsRef.current?.scrollBy?.({ left: dir * Math.max(120, tabsRef.current.clientWidth * 0.6), behavior: 'smooth' })
+  const scrollTabs = (dir) => tabsRef.current?.scrollBy?.({ left: dir * Math.max(120, tabsRef.current.clientWidth * 0.6), behavior: scrollBehavior() })
 
   const setTab = (next) => setParams(next === 'overview' ? {} : { tab: next }, { replace: true })
 

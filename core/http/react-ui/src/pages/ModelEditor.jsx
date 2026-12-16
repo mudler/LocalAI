@@ -1,3 +1,4 @@
+import { scrollBehavior } from '../utils/motion'
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { useParams, useNavigate, useOutletContext, useSearchParams, useLocation } from 'react-router-dom'
 import YAML from 'yaml'
@@ -271,7 +272,7 @@ export default function ModelEditor() {
 
   const scrollTo = (id) => {
     setActiveSection(id)
-    sectionRefs.current[id]?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    sectionRefs.current[id]?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' })
   }
 
   const interactiveDirty = useMemo(() => {
@@ -462,7 +463,7 @@ export default function ModelEditor() {
       return next
     })
     setTimeout(() => {
-      sectionRefs.current[field.section]?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      sectionRefs.current[field.section]?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' })
     }, 50)
   }
 

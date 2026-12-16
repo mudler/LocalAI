@@ -546,6 +546,12 @@ Home can be renamed in two places: `nav.home` here, and a `label` on the
 `home` item of `nav.json` (see "Navigation"). The more specific one wins: a
 `nav.json` label beats `nav.home`, which beats the built-in label.
 
+### Motion
+
+LocalAI follows your device’s reduced motion setting. Turn it on to fold the
+sidebar and move between sections without sliding, and to keep background
+videos still. You can change the setting while LocalAI is open.
+
 ### Page backgrounds
 
 In **Account > Appearance**, set **Home background**, **Chat background**

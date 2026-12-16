@@ -176,7 +176,7 @@
   border-radius: 50%;
   border: 2px solid currentColor;
   border-right-color: transparent;
-  animation: dk-spin 700ms linear infinite;
+  animation: dk-spin 900ms linear infinite;
 }
 
 @media (max-width: 640px) {
