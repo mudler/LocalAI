@@ -295,7 +295,7 @@ curl -N -X POST http://localhost:8080/api/p2p/remote-agents/PEER_ID/SHARE_ID/cha
 
 Each remote agent comes with `instance`, the name of the owner instance (the
 name of the paired device), and `remote: true`, for a badge such as *on Home
-Server*. The calls need the chats feature, like the local chats. They go to the
+Server*. The calls need the `p2p_pair` feature, like the other routes a user has for P2P. They go to the
 local server, which forwards them over the P2P stream `/localai/agentchat/1`.
 
 ### How the chat runs
@@ -522,7 +522,7 @@ names the mode.
 | `GET /api/p2p/devices` | The devices, with the path of each one: `direct`, `hole_punched` or `relayed`, and the relay limits. A remote has `all_models` or `models`, what its key may use. A LAN pair has `lan_paired: true`. Each device has `owner_id`, `owner_name` and `sign_in`. `?owner=<user ID>` lists the devices of one user. |
 | `PATCH /api/p2p/devices/{id}` | Renames a device: `{label}`. |
 | `GET /api/p2p/agent-shares`, `POST /api/p2p/agent-shares`, `DELETE /api/p2p/agent-shares/{id}` | The agents this instance shares with paired peers (administrators). `POST` takes `{agent_id, name, description, peers}`; a peer that is not paired gets `400`. See [Chat with an agent on another instance](#chat-with-an-agent-on-another-instance). |
-| `GET /api/p2p/remote-agents`, `POST /api/p2p/remote-agents/{peer}/{share}/chat/completions` | The agents paired peers share with this instance, and a streamed chat with one of them (users with the chats feature). |
+| `GET /api/p2p/remote-agents`, `POST /api/p2p/remote-agents/{peer}/{share}/chat/completions` | The agents paired peers share with this instance, and a streamed chat with one of them (users with the `p2p_pair` feature). |
 | `DELETE /api/p2p/devices/{id}` | Revokes a device. |
 | `GET`, `POST /api/p2p/relays` | Lists the relays, or adds one: `{addr, label, claim_code}`. |
 | `DELETE /api/p2p/relays/{id}` | Removes a relay. |

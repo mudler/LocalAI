@@ -8,8 +8,8 @@ import (
 
 // registerP2PAgentChatRoutes registers the cross-instance agent chat: the
 // administrator shares an agent with the paired peers, and a user with the
-// chats feature lists the agents the peers share and chats with them. The
-// user routes are in auth.RouteFeatureRegistry under the chats feature.
+// p2p_pair feature lists the agents the peers share and chats with them. The
+// user routes are in auth.RouteFeatureRegistry under the p2p_pair feature.
 func registerP2PAgentChatRoutes(e *echo.Echo, svc p2papi.AgentChatService, adminMw echo.MiddlewareFunc) {
 	e.GET("/api/p2p/agent-shares", p2papi.ListAgentSharesEndpoint(svc), adminMw)
 	e.POST("/api/p2p/agent-shares", p2papi.ShareAgentEndpoint(svc), adminMw)
