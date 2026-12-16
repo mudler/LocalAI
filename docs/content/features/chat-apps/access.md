@@ -209,8 +209,8 @@ and to run on a timer that the sender held when it was set (see
 sub-agent never joins the turn of a sender, and a message of a sender never joins
 a turn that no sender started: it waits for a turn of its own. A background
 sub-agent holds what the sender held only while the turn that started it runs. A check of a wait
-runs with no sender too, so a `wait_for` cannot check an MCP tool in the
-background of a messaging chat.
+runs with no sender too, so a `wait_for` on an MCP tool is refused in a messaging
+chat: call the tool in a turn, or wait on a URL or a job.
 
 The tick of `tools.write` is named "Let people who are not verified change things with
 add-on and MCP tools", because that is who it is for. Connecting the agent to a connection

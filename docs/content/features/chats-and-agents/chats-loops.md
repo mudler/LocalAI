@@ -99,7 +99,8 @@ stop it. Type `/loop` in the message box, or use the API.
   read-only tool of the same chat with fixed arguments (for example a tool that
   lists downloads; the chat must be allowed to call it, and only tools whose
   name says they read, such as `list_*`, `get_*`, `search_*` or `*_status`, can
-  be polled), a URL, which is read like `web_fetch` and so passes the same
+  be polled; in a chat that a messaging app started, an MCP tool cannot, because a
+  check runs with no sender), a URL, which is read like `web_fetch` and so passes the same
   checks, a `script`, a shell command that the server runs for each check
   (see below), or a `job`, a background job of the same chat (see "Waits on a
   job"). The condition is `change` (the output differs from the first

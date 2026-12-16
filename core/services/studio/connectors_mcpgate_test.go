@@ -388,3 +388,53 @@ var _ = Describe("MCP tools in a sub-agent of a messaging chat", func() {
 		Expect(calls()).To(Equal(2), "only the turn of the sender called")
 	})
 })
+
+// A wait checks its source on its own, with no sender, so in a messaging chat
+// it could never check an MCP tool: it is refused when it is armed.
+var _ = Describe("a wait on an MCP tool", func() {
+	ctx := context.Background()
+
+	DescribeTable("is armed only where it can be checked",
+		func(tool, origin string, armed bool) {
+			fc, fm := newFakeMCPConnectors(), newFakeServerMCP()
+			sh := newLoopShared()
+			rig := sh.rig(func(_ workspace.Actor, text string) []studiotest.ToolStep {
+				if strings.HasSuffix(text, "start") {
+					return []studiotest.ToolStep{{Tool: "wait_for", Args: `{"tool":"` + tool + `","arguments":{},"every":"1m","timeout":"10m","then":"tell","reason":"news"}`}, {Say: "ok"}}
+				}
+				return []studiotest.ToolStep{{Say: "ok"}}
+			}, studio.LoopOptions{}, mcpDeps(fc, fm), func(d *studio.Deps) {
+				as, err := agents.NewJSON("")
+				Expect(err).NotTo(HaveOccurred())
+				d.Agents = as
+			})
+			saved, err := rig.svc.SaveAgent(ctx, alice, agents.Agent{Name: "Bot", Model: "m", MCPServers: []string{"connector:c1", "crm"}})
+			Expect(err).NotTo(HaveOccurred())
+			from := studio.Origin{}
+			if origin != "" {
+				from = studio.Origin{Kind: origin, ID: "x"}
+			}
+			rec, err := rig.svc.CreateAs(ctx, alice, studio.CreateInput{Model: "m", AgentID: saved.ID}, from)
+			Expect(err).NotTo(HaveOccurred())
+			b := connectors.Binding{ID: "x", Kind: "telegram", AgentID: saved.ID, Allow: []string{"11"}, Caps: []string{contract.CapToolsWrite, contract.CapLoopsWait}}
+			rig.svc.HoldSenderForTest(rec.ID, b, "11", true, time.Now())
+			sent(rig.svc, alice, rec.ID, "start")
+			idle(rig.svc, alice, rec.ID)
+			res := rig.h.ResultsFor("wait_for")
+			Expect(res).To(HaveLen(1))
+			list, err := sh.loops.ListChat(ctx, rig.svc.Principal(alice), rec.ID)
+			Expect(err).NotTo(HaveOccurred())
+			if armed {
+				Expect(said(res[0])).NotTo(ContainSubstring("ERROR"))
+				Expect(list).To(HaveLen(1))
+				return
+			}
+			Expect(said(res[0])).To(ContainSubstring("it is an MCP tool"))
+			Expect(list).To(BeEmpty())
+		},
+		Entry("a tool of a server of the model, in a messaging chat", mcpServerTool, session.OriginConnector, false),
+		Entry("a tool of a connector, in a messaging chat", mcpConnTool, session.OriginConnector, false),
+		Entry("a tool of a server of the model, in a web chat", mcpServerTool, "", true),
+		Entry("a tool of a connector, in a web chat", mcpConnTool, "", true),
+	)
+})

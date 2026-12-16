@@ -18,6 +18,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/studio/loops"
 	"github.com/mudler/LocalAI/core/services/studio/session"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
+	"github.com/mudler/LocalAI/pkg/addons/contract"
 	"github.com/mudler/LocalAI/pkg/web/webtools"
 )
 
@@ -159,6 +160,11 @@ func (s *Service) pollTool(ctx context.Context, p, chat, name string) (session.T
 	}
 	for _, t := range tools {
 		if t.Name == name && t.Run != nil {
+			// A check runs with no sender, so it could never call an MCP tool
+			// of a messaging chat (see gateSenderMCP).
+			if kind := toolSourceKind(t); rec.Origin == session.OriginConnector && (kind == contract.ToolSourceMCP || kind == contract.ToolSourceConnector) {
+				return session.Tool{}, fmt.Errorf("the tool %q cannot be polled here: it is an MCP tool, and in a messaging chat an MCP tool runs only in a turn of a person, while a wait checks on its own. Call the tool in a turn, or wait on a URL or a job", name)
+			}
 			return t, nil
 		}
 	}
