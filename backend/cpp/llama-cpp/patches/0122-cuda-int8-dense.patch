@@ -1,6 +1,6 @@
 Upstream-PR: none (LocalAI kernel)
 Adapted-by: Ettore Di Giacinto <mudler@localai.io> (written for LocalAI; the idea of an int8 W8A8 GEMM for the dense projections of a prompt comes from the public Basalt and NInfer engines; no code copied)
-Rebase-note: Adapted-by: ggml_cuda_mul_mat moved to mm.cu; the int8 header is included there and in ggml-cuda.cu, its cache accessor is inline so both share one cache
+Rebase-note: ggml_cuda_mul_mat moved to mm.cu; the int8 header is included there and in ggml-cuda.cu, its cache accessor is inline so both share one cache
 
 CUDA: int8 W8A8 GEMM for the dense projections of a prompt batch on Jetson Thor
 and GB10.
