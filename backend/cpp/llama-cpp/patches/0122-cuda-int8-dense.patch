@@ -1,5 +1,6 @@
 Upstream-PR: none (LocalAI kernel)
 Adapted-by: Ettore Di Giacinto <mudler@localai.io> (written for LocalAI; the idea of an int8 W8A8 GEMM for the dense projections of a prompt comes from the public Basalt and NInfer engines; no code copied)
+Rebase-note: Adapted-by: ggml_cuda_mul_mat moved to mm.cu; the int8 header is included there and in ggml-cuda.cu, its cache accessor is inline so both share one cache
 
 CUDA: int8 W8A8 GEMM for the dense projections of a prompt batch on Jetson Thor
 and GB10.
@@ -26,18 +27,18 @@ model option localai_int8_dense sets the switch, and the patch report of 0090 sa
 on, off or not used per device. See backend/cpp/llama-cpp/PATCHES.md.
 
 diff --git a/ggml/src/ggml-cuda/ggml-cuda.cu b/ggml/src/ggml-cuda/ggml-cuda.cu
-index 2be1b27fc..9ee800e73 100644
+index c2d7fe970..01bef99f5 100644
 --- a/ggml/src/ggml-cuda/ggml-cuda.cu
 +++ b/ggml/src/ggml-cuda/ggml-cuda.cu
-@@ -36,6 +36,7 @@
- #include "ggml-cuda/mmf.cuh"
- #include "ggml-cuda/mmq.cuh"
- #include "ggml-cuda/localai-hc-norm.cuh"
+@@ -35,6 +35,7 @@
+ #include "ggml-cuda/im2col.cuh"
+ #include "ggml-cuda/internal-ops.cuh"
+ #include "ggml-cuda/mm.cuh"
 +#include "ggml-cuda/localai-int8-dense.cuh" // LocalAI: int8 dense projections (0122)
- #include "ggml-cuda/mmq-few.cuh"
  #include "ggml-cuda/mmvf.cuh"
- #include "ggml-cuda/mmvq.cuh"
-@@ -1055,6 +1056,7 @@ struct ggml_backend_cuda_buffer_context {
+ #include "ggml-cuda/norm.cuh"
+ #include "ggml-cuda/opt-step-adamw.cuh"
+@@ -1152,6 +1153,7 @@ struct ggml_backend_cuda_buffer_context {
  
  static void ggml_backend_cuda_buffer_free_buffer(ggml_backend_buffer_t buffer) {
      ggml_backend_cuda_buffer_context * ctx = (ggml_backend_cuda_buffer_context *)buffer->context;
@@ -45,17 +46,6 @@ index 2be1b27fc..9ee800e73 100644
      delete ctx;
  }
  
-@@ -2245,6 +2247,10 @@ static bool ggml_cuda_mul_mat(ggml_backend_cuda_context & ctx, const ggml_tensor
-         return false;
-     }
- 
-+    if (localai_int8_dense_mul_mat(ctx, src0, src1, dst)) { // LocalAI 0122: int8 W8A8 for dense prompt projections
-+        return false;
-+    }
-+
-     // mmvq and mmq can fold the weight scale (src[2]) into their epilogue for NVFP4 per-tensor scales, few-row mmq for F8_E4M3
-     const bool scale_fold = ggml_get_src_scale(dst, 0) != NULL &&
-         (src0->type == GGML_TYPE_NVFP4 || src0->type == GGML_TYPE_F8_E4M3) && ggml_nelements(ggml_get_src_scale(dst, 0)) == 1;
 diff --git a/ggml/src/ggml-cuda/localai-int8-dense-policy.cuh b/ggml/src/ggml-cuda/localai-int8-dense-policy.cuh
 new file mode 100644
 index 000000000..c68b9c8d4
@@ -102,10 +92,10 @@ index 000000000..c68b9c8d4
 +}
 diff --git a/ggml/src/ggml-cuda/localai-int8-dense.cuh b/ggml/src/ggml-cuda/localai-int8-dense.cuh
 new file mode 100644
-index 000000000..38d1bedc1
+index 000000000..0dca76543
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-int8-dense.cuh
-@@ -0,0 +1,282 @@
+@@ -0,0 +1,283 @@
 +#pragma once
 +
 +// LocalAI: int8 W8A8 for the dense projections of a prompt batch (0122).
@@ -252,7 +242,8 @@ index 000000000..38d1bedc1
 +    size_t bytes = 0;
 +};
 +
-+static localai_int8_dense_cache & localai_int8_dense_state() {
++// inline: ggml-cuda.cu (forget) and mm.cu (matmul) must share one cache
++inline localai_int8_dense_cache & localai_int8_dense_state() {
 +    static localai_int8_dense_cache * cache = new localai_int8_dense_cache; // never destroyed: the CUDA context may be gone at exit
 +    return *cache;
 +}
@@ -411,3 +402,26 @@ index 9e4176cbe..ca6bab83b 100644
              // 0109: device policy. Each prefill also has to match the graph and layout.
              localai_report_switch(out, first, "localai_direct_pack",
                  !localai_direct_pack::supported(id) ? "not_used" : localai_direct_pack::enabled(id) ? "on" : "off");
+diff --git a/ggml/src/ggml-cuda/mm.cu b/ggml/src/ggml-cuda/mm.cu
+index 465d94553..bd383ac7e 100644
+--- a/ggml/src/ggml-cuda/mm.cu
++++ b/ggml/src/ggml-cuda/mm.cu
+@@ -2,6 +2,7 @@
+ #include "common-context.cuh"
+ #include "mm.cuh"
+ #include "localai-hc-norm.cuh"
++#include "localai-int8-dense.cuh" // LocalAI: int8 dense projections (0122)
+ #include "convert.cuh"
+ #include "fp8.cuh"
+ #include "fusion.cuh"
+@@ -446,6 +447,10 @@ static bool ggml_cuda_mul_mat(ggml_backend_cuda_context & ctx, const ggml_tensor
+         return false;
+     }
+ 
++    if (localai_int8_dense_mul_mat(ctx, src0, src1, dst)) { // LocalAI 0122: int8 W8A8 for dense prompt projections
++        return false;
++    }
++
+     // mmvq and mmq can fold the weight scale (src[2]) into their epilogue for NVFP4 per-tensor scales, few-row mmq for F8_E4M3
+     const bool scale_fold = ggml_get_src_scale(dst, 0) != NULL &&
+         (src0->type == GGML_TYPE_NVFP4 || src0->type == GGML_TYPE_F8_E4M3) && ggml_nelements(ggml_get_src_scale(dst, 0)) == 1;
