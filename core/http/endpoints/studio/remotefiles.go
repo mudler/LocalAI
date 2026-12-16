@@ -68,21 +68,21 @@ func failRemote(c echo.Context, err error) error {
 	})
 }
 
-// remoteRef returns the ref of a request, and whether the request is for a
-// remote share. A remote share is for administrators: it is a mount of the
-// instance, not of one user.
-func (h *Handlers) remoteRef(c echo.Context) (string, bool, error) {
+// serveRemote answers a request that names a remote share with serve, and
+// reports whether it did. A remote share is for administrators: it is a mount
+// of the instance, not of one user.
+func (h *Handlers) serveRemote(c echo.Context, serve func(echo.Context, string) error) (bool, error) {
 	ref := c.QueryParam("remote")
 	if ref == "" {
-		return "", false, nil
+		return false, nil
 	}
 	if u := auth.GetUser(c); u != nil && u.Role != auth.RoleAdmin {
-		return "", true, fail(c, http.StatusNotFound, typeNotFound, "not found")
+		return true, fail(c, http.StatusNotFound, typeNotFound, "not found")
 	}
 	if h.remote == nil {
-		return "", true, fail(c, http.StatusConflict, "remote_off", "file sharing between instances is not available on this server")
+		return true, fail(c, http.StatusConflict, "remote_off", "file sharing between instances is not available on this server")
 	}
-	return ref, true, nil
+	return true, serve(c, ref)
 }
 
 // refuseRemoteWrite keeps a write away from the remote parameter: a mounted

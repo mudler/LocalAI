@@ -127,11 +127,8 @@ func (fc fileCall) abs(rel string, allowHome bool) (string, error) {
 // @Failure 409 {object} schema.ErrorResponse "Files are off on this server"
 // @Router /api/chats/files [get]
 func (h *Handlers) ListFiles(c echo.Context) error {
-	if ref, remote, err := h.remoteRef(c); remote {
-		if err != nil {
-			return err
-		}
-		return h.listRemote(c, ref)
+	if handled, err := h.serveRemote(c, h.listRemote); handled {
+		return err
 	}
 	fc, ok := h.files(c)
 	if !ok {
@@ -186,11 +183,8 @@ var videoTypes = map[string]string{".mp4": "video/mp4", ".webm": "video/webm", "
 // @Success 304 "The content matches If-None-Match"
 // @Router /api/chats/files/content [get]
 func (h *Handlers) GetFileContent(c echo.Context) error {
-	if ref, remote, err := h.remoteRef(c); remote {
-		if err != nil {
-			return err
-		}
-		return h.contentRemote(c, ref)
+	if handled, err := h.serveRemote(c, h.contentRemote); handled {
+		return err
 	}
 	fc, ok := h.files(c)
 	if !ok {
