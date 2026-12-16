@@ -2248,5 +2248,36 @@
     "noTrigger": "No se pudieron emparejar los disparadores",
     "triggeredBy": "Desencadenado por {{name}}",
     "failedBy": "Error de {{name}}"
+  },
+  "remote": {
+    "section": "Agentes de instancias emparejadas",
+    "badge": "Compartido por {{instance}}",
+    "badgeHint": "Este agente se ejecuta en otra instancia, con su propio modelo e instrucciones.",
+    "title": "Agente remoto",
+    "subtitle": "Un agente compartido por una instancia emparejada",
+    "supporting": "Se ejecuta en {{instance}}, con su propio modelo e instrucciones. Tus archivos no se comparten con él.",
+    "back": "Agentes",
+    "gone": "Este agente ya no está compartido contigo.",
+    "empty": "Envía un mensaje para empezar. El chat no se guarda en esta instancia.",
+    "placeholder": "Escribe al agente",
+    "send": "Enviar",
+    "failed": "El agente no respondió: {{message}}"
+  },
+  "peerShare": {
+    "action": "Compartir con pares emparejados",
+    "title": "Compartir {{name}} con pares emparejados",
+    "description": "Las instancias emparejadas pueden listar este agente y chatear con él. Se ejecuta aquí, con su propio modelo e instrucciones, y sus archivos nunca se le envían.",
+    "done": "Hecho",
+    "shareAll": "Compartir con todos los pares emparejados",
+    "shareSome": "Compartir con los pares elegidos",
+    "withAll": "Compartido con todos los pares emparejados",
+    "withSome": "Compartido con {{peers}}",
+    "stop": "Dejar de compartir",
+    "pick": "O elige los pares con los que compartir:",
+    "noPeers": "Aún no hay pares emparejados.",
+    "shared": "{{name}} está compartido.",
+    "unshared": "{{name}} ya no está compartido.",
+    "failed": "No se cambió lo compartido: {{message}}",
+    "loadFailed": "No se pudo leer lo compartido: {{message}}"
   }
 }

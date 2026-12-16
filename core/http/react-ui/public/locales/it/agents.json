@@ -2248,5 +2248,36 @@
     "noTrigger": "Corrispondenza con i trigger non riuscita",
     "triggeredBy": "Attivato da {{name}}",
     "failedBy": "Non riuscito per {{name}}"
+  },
+  "remote": {
+    "section": "Agenti delle istanze associate",
+    "badge": "Condiviso da {{instance}}",
+    "badgeHint": "Questo agente gira su un'altra istanza, con il suo modello e le sue istruzioni.",
+    "title": "Agente remoto",
+    "subtitle": "Un agente condiviso da un'istanza associata",
+    "supporting": "Gira su {{instance}}, con il suo modello e le sue istruzioni. I tuoi file non vengono condivisi con lui.",
+    "back": "Agenti",
+    "gone": "Questo agente non è più condiviso con te.",
+    "empty": "Invia un messaggio per iniziare. La chat non viene salvata su questa istanza.",
+    "placeholder": "Scrivi all'agente",
+    "send": "Invia",
+    "failed": "L'agente non ha risposto: {{message}}"
+  },
+  "peerShare": {
+    "action": "Condividi con i peer associati",
+    "title": "Condividi {{name}} con i peer associati",
+    "description": "Le istanze associate possono elencare questo agente e chattare con lui. Gira qui, con il suo modello e le sue istruzioni, e i loro file non gli vengono mai inviati.",
+    "done": "Fatto",
+    "shareAll": "Condividi con tutti i peer associati",
+    "shareSome": "Condividi con i peer scelti",
+    "withAll": "Condiviso con tutti i peer associati",
+    "withSome": "Condiviso con {{peers}}",
+    "stop": "Smetti di condividere",
+    "pick": "Oppure scegli i peer con cui condividere:",
+    "noPeers": "Nessun peer associato per ora.",
+    "shared": "{{name}} è condiviso.",
+    "unshared": "{{name}} non è più condiviso.",
+    "failed": "La condivisione non è stata modificata: {{message}}",
+    "loadFailed": "Impossibile leggere le condivisioni: {{message}}"
   }
 }

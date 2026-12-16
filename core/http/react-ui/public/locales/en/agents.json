@@ -2248,5 +2248,36 @@
     "paused": "{{name}} is paused",
     "resumed": "{{name}} is resumed",
     "failed": "Could not change the agent: {{message}}"
+  },
+  "remote": {
+    "section": "Agents of paired instances",
+    "badge": "Shared by {{instance}}",
+    "badgeHint": "This agent runs on another instance, with its own model and instructions.",
+    "title": "Remote agent",
+    "subtitle": "An agent shared by a paired instance",
+    "supporting": "Runs on {{instance}}, with its own model and instructions. Your files are not shared with it.",
+    "back": "Agents",
+    "gone": "This agent is no longer shared with you.",
+    "empty": "Send a message to start. The chat is not saved on this instance.",
+    "placeholder": "Message the agent",
+    "send": "Send",
+    "failed": "The agent did not answer: {{message}}"
+  },
+  "peerShare": {
+    "action": "Share with paired peers",
+    "title": "Share {{name}} with paired peers",
+    "description": "Paired instances can list this agent and chat with it. It runs here, with its own model and instructions, and their files are never sent to it.",
+    "done": "Done",
+    "shareAll": "Share with every paired peer",
+    "shareSome": "Share with the picked peers",
+    "withAll": "Shared with every paired peer",
+    "withSome": "Shared with {{peers}}",
+    "stop": "Stop sharing",
+    "pick": "Or pick the peers to share with:",
+    "noPeers": "No paired peers yet.",
+    "shared": "{{name}} is shared.",
+    "unshared": "{{name}} is no longer shared.",
+    "failed": "The share was not changed: {{message}}",
+    "loadFailed": "The shares could not be read: {{message}}"
   }
 }

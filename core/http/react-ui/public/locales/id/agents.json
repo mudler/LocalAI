@@ -2248,5 +2248,36 @@
     "noTrigger": "Gagal mencocokkan pemicu",
     "triggeredBy": "Dipicu oleh {{name}}",
     "failedBy": "Gagal oleh {{name}}"
+  },
+  "remote": {
+    "section": "Agen dari instance yang dipasangkan",
+    "badge": "Dibagikan oleh {{instance}}",
+    "badgeHint": "Agen ini berjalan di instance lain, dengan model dan instruksinya sendiri.",
+    "title": "Agen jarak jauh",
+    "subtitle": "Agen yang dibagikan oleh instance yang dipasangkan",
+    "supporting": "Berjalan di {{instance}}, dengan model dan instruksinya sendiri. File Anda tidak dibagikan kepadanya.",
+    "back": "Agen",
+    "gone": "Agen ini tidak lagi dibagikan kepada Anda.",
+    "empty": "Kirim pesan untuk memulai. Obrolan tidak disimpan di instance ini.",
+    "placeholder": "Pesan untuk agen",
+    "send": "Kirim",
+    "failed": "Agen tidak menjawab: {{message}}"
+  },
+  "peerShare": {
+    "action": "Bagikan ke peer yang dipasangkan",
+    "title": "Bagikan {{name}} ke peer yang dipasangkan",
+    "description": "Instance yang dipasangkan dapat melihat agen ini dan mengobrol dengannya. Agen berjalan di sini, dengan model dan instruksinya sendiri, dan file mereka tidak pernah dikirim kepadanya.",
+    "done": "Selesai",
+    "shareAll": "Bagikan ke semua peer yang dipasangkan",
+    "shareSome": "Bagikan ke peer yang dipilih",
+    "withAll": "Dibagikan ke semua peer yang dipasangkan",
+    "withSome": "Dibagikan ke {{peers}}",
+    "stop": "Berhenti berbagi",
+    "pick": "Atau pilih peer untuk dibagikan:",
+    "noPeers": "Belum ada peer yang dipasangkan.",
+    "shared": "{{name}} dibagikan.",
+    "unshared": "{{name}} tidak lagi dibagikan.",
+    "failed": "Pembagian tidak diubah: {{message}}",
+    "loadFailed": "Pembagian tidak dapat dibaca: {{message}}"
   }
 }
