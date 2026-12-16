@@ -26,6 +26,10 @@ import (
 // ProtoHTTP is the protocol of LocalAI's HTTP API over P2P.
 const ProtoHTTP protocol.ID = "/localai/http/1"
 
+// ProtoFileShare is the protocol of the read-only folder shares between paired
+// instances (see package p2pshare). Only paired peers may open it.
+const ProtoFileShare protocol.ID = "/localai/fileshare/1"
+
 // The protocols of the cluster tunnel over P2P: a worker opens one stream for
 // each lane of its tunnel to a frontend. The lanes are separate protocols so
 // that the bulk lane can be dialled with a Need of its own.

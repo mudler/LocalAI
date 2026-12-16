@@ -60,6 +60,12 @@ func NewStudioIncognito(app *application.Application) studioendpoint.HandlerOpti
 	})
 }
 
+// NewStudioRemoteFiles lets the files routes read the folder shares that
+// paired instances offer and this one mounted (the remote parameter).
+func NewStudioRemoteFiles(app *application.Application) studioendpoint.HandlerOption {
+	return studioendpoint.WithRemoteFiles(app.P2PShares())
+}
+
 // NewStudioUserLookup lets the project routes check that the user an
 // administrator names (?user_id=) is a user of this instance. Without an auth
 // database no user is known.

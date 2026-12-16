@@ -24,6 +24,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/messaging"
 	"github.com/mudler/LocalAI/core/services/p2pnet"
 	"github.com/mudler/LocalAI/core/services/p2ppair"
+	"github.com/mudler/LocalAI/core/services/p2pshare"
 	"github.com/mudler/LocalAI/core/services/p2prelay"
 	"github.com/mudler/LocalAI/core/services/p2psplit"
 	"github.com/mudler/LocalAI/core/services/tunnel"
@@ -189,6 +190,13 @@ type p2pRuntime struct {
 	peers   map[p2pnet.ID]struct{}
 	// workers are the paired peers that redeemed a worker invite.
 	workers map[p2pnet.ID]struct{}
+	// sharers are the paired devices and remote servers that may open a
+	// file share stream (see startFiles).
+	sharers map[p2pnet.ID]struct{}
+	// files are the folder shares this instance offers, and fileClient pulls
+	// the ones it mounts; both are nil without a data path.
+	files      *p2pshare.Manager
+	fileClient *p2pshare.Client
 	// reservers are the paired peers that may reserve on the in-process
 	// relay (see reservesOnRelay).
 	reservers map[p2pnet.ID]struct{}
@@ -701,6 +709,9 @@ func (rt *p2pRuntime) startShare() error {
 			xlog.Error("P2P HTTP server stopped", "error", err)
 		}
 	})
+	if err := rt.startFiles(); err != nil {
+		return err
+	}
 	if app.Distributed() != nil {
 		if err := rt.listenTunnels(); err != nil {
 			return err
@@ -1060,6 +1071,7 @@ func (rt *p2pRuntime) reload() {
 	activeOpenInvites := map[string]bool{}
 	workers := map[p2pnet.ID]struct{}{}
 	reservers := map[p2pnet.ID]struct{}{}
+	sharers := map[p2pnet.ID]struct{}{}
 	for _, d := range devices {
 		if d.Status() != p2ppair.DeviceActive || !admitDevice(d, owners) {
 			continue
@@ -1074,6 +1086,9 @@ func (rt *p2pRuntime) reload() {
 		}
 		if d.Kind == p2ppair.KindWorker {
 			workers[p] = struct{}{}
+		}
+		if d.Kind == p2ppair.KindDevice || d.Kind == p2ppair.KindRemote {
+			sharers[p] = struct{}{}
 		}
 		if reservesOnRelay(d, owners) {
 			reservers[p] = struct{}{}
@@ -1096,9 +1111,20 @@ func (rt *p2pRuntime) reload() {
 	rt.peers = next
 	rt.workers = workers
 	rt.reservers = reservers
+	rt.sharers = sharers
 	rt.peersMu.Unlock()
 	for _, p := range gone {
+		rt.revokeFiles(p)
 		rt.host.Revoke(p)
+	}
+	// A peer that stays paired but is no longer a device or a remote server
+	// loses its file streams too.
+	if rt.files != nil {
+		for p := range next {
+			if _, ok := sharers[p]; !ok {
+				rt.revokeFiles(p)
+			}
+		}
 	}
 	// A newly allowed peer: its pairing connection was identified before it
 	// was allowed, and a peer known from an earlier run is dialled now.
