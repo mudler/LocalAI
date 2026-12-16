@@ -6720,3 +6720,57 @@ default on GB10 as well. Automatic therefore runs it on GB10 and Thor.
   op. Folding them needs a fused op or a graph-fusion hook like
   `ggml_cuda_try_fuse_ssm_conv_state`. It would remove one memory pass per layer.
   We did not build it or measure its gain.
+
+## Measured and not carried (stable CUDA graph of drafted rounds, December 2026)
+
+Question: how often does the drafted decode loop rebuild its graph, and does
+keeping the graph (and with it the CUDA graph) across rounds give 2% or more?
+Pin 467be7e230 with the series to 0121, Qwen4-35B-A3B APEX I-Balanced v2,
+`llama-server -np 8 -c 65536 -b 2048 -ub 2048 -fa on --kv-unified`, greedy, 256
+tokens, MTP and DFlash2 with `spec_auto`, 1 and 8 streams, prose and code. A local
+counter in `ggml_backend_cuda_graph_compute` and in `process_ubatch` (not shipped)
+counted, per step, graph reuse, rebuilds and their reason, eager runs, captures,
+instantiations and updates.
+
+What a rebuild costs (Thor): the first call after a rebuild runs without a CUDA
+graph (about 12 ms of host time for the 6,700 nodes), the next one is captured
+(about 10 ms with the GPU idle) and instantiated again (1 to 4 ms); a full
+`cudaGraphExecUpdate` mostly fails and instantiates. A replay costs under 1 ms.
+
+Where the rebuilds come from, graphs of the target context (rebuilt / ubatches):
+
+| Case | Rebuilt | Reason |
+|---|---|---|
+| DFlash2, 1 and 8 streams | 6% to 25% (399 of 1,564 in one cell) | the drafter chunks of 4 to 64 tokens have fewer outputs than tokens and share the main scheduler, where one graph stays allocated, so alternating shapes rebuild each other |
+| MTP, 1 stream | 10% to 16% | same, in the drafter context (1 to 8 tokens) |
+| MTP, 8 streams | 24% to 42% of the target graphs, 33% to 65% of the drafter graphs | the set of sequences in the round changes the recurrent state layout (`head`, `n_rs`, in place or gather) and the KV view, so `can_reuse` of the hybrid memory input fails; the layouts are too many to keep |
+
+Variants tested (patch 0124 and a variant that also keeps one arena per input
+layout; env switch bit mask, medians of 3 alternated rounds, change on against
+off, spread in brackets):
+
+| Variant | DFlash2 Thor | DFlash2 GB10 | MTP Thor | MTP GB10 |
+|---|---|---|---|---|
+| small partial-output ubatch arena (up to 64 tokens), MTP drafter excluded (0124) | 1 stream prose +3.6%, 8 streams code +4.6% (on 174 to 208, off 167 to 173), other two cells within 0.4% | 8 streams prose +3.3%, 8 streams code -3.9% (off 296 to 340, on 316 to 330), 1 stream +1.0% and -0.1% | 8 streams prose -4.4% (off 107 to 111, on 103 to 108), others within 0.7% | 8 streams code -2.1%, others within 1.1% |
+| same, MTP drafter included | not run | not run | 8 streams code -6% | not run |
+| same, plus one arena per input layout | 8 streams code +19% in 2 of 3 rounds, others within 2.2% | 1 stream code +2.7%, 8 streams code +4.8%, 1 stream prose +0.1% | 8 streams code -4.2%, others +0.3% to +1.9% | 1 stream -3.2% to -4.7%, 8 streams code -2.7%, 8 streams prose +4.6% |
+| one arena per input layout alone | not run | not run | within 1% | not run |
+
+Rebuilds of the DFlash2 verify graph fall by 75% to 95% (Thor, 399 to 57, 175 to
+49 and 98 to 25 per cell), but the speed change is inside the spread of the cells
+(3% to 5%, and GB10 DFlash2 8 streams code alternates between 296 and 340 tokens/s
+with the switch off). The rule needs 2% in at least 2 settings with no cell worse
+than noise, and GB10 is the baseline: one DFlash2 cell gains 3.3%, one loses 3.9%
+and MTP loses 2.1% in one cell. Not carried. The patch and its switch
+(`localai_stable_graph`) are on the branch `lane-stable-graph-wip` of the lane.
+
+Exactness: plain greedy decode, 5 sequential and 8 parallel requests of 96 tokens,
+text and top 3 log probabilities equal with the switch off (twice) and on (twice).
+Drafted decode is not repeatable on this pin even with the switch off, so it cannot
+prove anything.
+
+What would pay: a graph whose key does not depend on the set of sequences in the
+round (the recurrent range `head` and `n_rs`, the KV view), so that the 8 stream
+MTP loop keeps one CUDA graph. That changes the graph itself, not how long it is
+kept, and costs a state gather over the full range (about 0.5 GB per step at 8
+sequences on this model), so it is not a small change.
