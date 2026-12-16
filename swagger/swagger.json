@@ -21953,6 +21953,84 @@
                 }
             }
         },
+        "/api/p2p/agent-shares": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "p2p"
+                ],
+                "summary": "List the agents shared with paired peers",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/p2p.AgentShare"
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "p2p"
+                ],
+                "summary": "Share an agent with paired peers",
+                "parameters": [
+                    {
+                        "description": "The agent and the peers",
+                        "name": "share",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/p2p.ShareAgentRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/p2p.AgentShare"
+                        }
+                    },
+                    "400": {
+                        "description": "Unknown agent, or a peer that is not paired"
+                    }
+                }
+            }
+        },
+        "/api/p2p/agent-shares/{id}": {
+            "delete": {
+                "tags": [
+                    "p2p"
+                ],
+                "summary": "Stop sharing an agent",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Share ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    }
+                }
+            }
+        },
         "/api/p2p/device/session": {
             "post": {
                 "description": "Served only on the P2P protocol /localai/http/1, and only to a paired device; the normal HTTP listener answers 404. The body carries the credential that the redeem of a sign-in invite returned, as JSON or as the form field \"credential\". The credential works only from the peer that redeemed the invite. When the device is an active sign-in device, the credential matches, the owner is active and still has the feature p2p_pair (admins always do), the answer sets the session cookie: a form post gets 303 to /, JSON gets 200 with the user. Every other case gets the same 403. After 5 wrong credentials from one peer in an hour the answer is 429.",
@@ -23116,6 +23194,59 @@
                         }
                     }
                 }
+            }
+        },
+        "/api/p2p/remote-agents": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "p2p"
+                ],
+                "summary": "List the remote agents",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/p2p.RemoteAgent"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/p2p/remote-agents/{peer}/{share}/chat/completions": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "text/event-stream"
+                ],
+                "tags": [
+                    "p2p"
+                ],
+                "summary": "Chat with a remote agent",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Peer ID",
+                        "name": "peer",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Share ID",
+                        "name": "share",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {}
             }
         },
         "/api/p2p/routes": {
@@ -32580,14 +32711,14 @@
         "enginesettings.Capability": {
             "type": "string",
             "enum": [
+                "drafting",
                 "command-line",
-                "tensor-placement",
-                "drafting"
+                "tensor-placement"
             ],
             "x-enum-varnames": [
+                "CapabilityDrafting",
                 "CapabilityCommandLine",
-                "CapabilityTensorPlacement",
-                "CapabilityDrafting"
+                "CapabilityTensorPlacement"
             ]
         },
         "enginesettings.Choice": {
@@ -38410,6 +38541,33 @@
                 }
             }
         },
+        "p2p.AgentShare": {
+            "type": "object",
+            "properties": {
+                "agent_id": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "peers": {
+                    "description": "Peers are the peer IDs the share is limited to; empty means every\npaired peer.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
         "p2p.ClaimRelayRequest": {
             "type": "object",
             "properties": {
@@ -39030,6 +39188,34 @@
                 }
             }
         },
+        "p2p.RemoteAgent": {
+            "type": "object",
+            "properties": {
+                "description": {
+                    "type": "string"
+                },
+                "id": {
+                    "description": "ID is \"\u003cpeer\u003e:\u003cshare\u003e\", the ID of the agent in the list.",
+                    "type": "string"
+                },
+                "instance": {
+                    "description": "Instance is the name of the owner instance, for the badge.",
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "peer_id": {
+                    "type": "string"
+                },
+                "remote": {
+                    "type": "boolean"
+                },
+                "share_id": {
+                    "type": "string"
+                }
+            }
+        },
         "p2p.RenameDeviceRequest": {
             "type": "object",
             "properties": {
@@ -39144,6 +39330,28 @@
                 },
                 "relays": {
                     "type": "string"
+                }
+            }
+        },
+        "p2p.ShareAgentRequest": {
+            "type": "object",
+            "properties": {
+                "agent_id": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "name": {
+                    "description": "Name defaults to the name of the agent.",
+                    "type": "string"
+                },
+                "peers": {
+                    "description": "Peers limits the share to these paired peers; empty shares with every\npaired peer.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 }
             }
         },

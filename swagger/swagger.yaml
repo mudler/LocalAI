@@ -2987,14 +2987,14 @@ definitions:
     type: object
   enginesettings.Capability:
     enum:
+    - drafting
     - command-line
     - tensor-placement
-    - drafting
     type: string
     x-enum-varnames:
+    - CapabilityDrafting
     - CapabilityCommandLine
     - CapabilityTensorPlacement
-    - CapabilityDrafting
   enginesettings.Choice:
     properties:
       doc:
@@ -7520,6 +7520,26 @@ definitions:
       label:
         type: string
     type: object
+  p2p.AgentShare:
+    properties:
+      agent_id:
+        type: string
+      created_at:
+        type: string
+      description:
+        type: string
+      id:
+        type: string
+      name:
+        type: string
+      peers:
+        description: |-
+          Peers are the peer IDs the share is limited to; empty means every
+          paired peer.
+        items:
+          type: string
+        type: array
+    type: object
   p2p.ClaimRelayRequest:
     properties:
       code:
@@ -7985,6 +8005,25 @@ definitions:
       running:
         type: boolean
     type: object
+  p2p.RemoteAgent:
+    properties:
+      description:
+        type: string
+      id:
+        description: ID is "<peer>:<share>", the ID of the agent in the list.
+        type: string
+      instance:
+        description: Instance is the name of the owner instance, for the badge.
+        type: string
+      name:
+        type: string
+      peer_id:
+        type: string
+      remote:
+        type: boolean
+      share_id:
+        type: string
+    type: object
   p2p.RenameDeviceRequest:
     properties:
       label:
@@ -8069,6 +8108,23 @@ definitions:
         type: boolean
       relays:
         type: string
+    type: object
+  p2p.ShareAgentRequest:
+    properties:
+      agent_id:
+        type: string
+      description:
+        type: string
+      name:
+        description: Name defaults to the name of the agent.
+        type: string
+      peers:
+        description: |-
+          Peers limits the share to these paired peers; empty shares with every
+          paired peer.
+        items:
+          type: string
+        type: array
     type: object
   p2p.SplitNodeRelay:
     properties:
@@ -40632,6 +40688,56 @@ paths:
       summary: Mark notifications read.
       tags:
       - notifications
+  /api/p2p/agent-shares:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/p2p.AgentShare'
+            type: array
+      summary: List the agents shared with paired peers
+      tags:
+      - p2p
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: The agent and the peers
+        in: body
+        name: share
+        required: true
+        schema:
+          $ref: '#/definitions/p2p.ShareAgentRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/p2p.AgentShare'
+        "400":
+          description: Unknown agent, or a peer that is not paired
+      summary: Share an agent with paired peers
+      tags:
+      - p2p
+  /api/p2p/agent-shares/{id}:
+    delete:
+      parameters:
+      - description: Share ID
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+      summary: Stop sharing an agent
+      tags:
+      - p2p
   /api/p2p/device/session:
     post:
       consumes:
@@ -41475,6 +41581,41 @@ paths:
           schema:
             $ref: '#/definitions/schema.ErrorResponse'
       summary: Sync a P2P relay
+      tags:
+      - p2p
+  /api/p2p/remote-agents:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/p2p.RemoteAgent'
+            type: array
+      summary: List the remote agents
+      tags:
+      - p2p
+  /api/p2p/remote-agents/{peer}/{share}/chat/completions:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Peer ID
+        in: path
+        name: peer
+        required: true
+        type: string
+      - description: Share ID
+        in: path
+        name: share
+        required: true
+        type: string
+      produces:
+      - text/event-stream
+      responses: {}
+      summary: Chat with a remote agent
       tags:
       - p2p
   /api/p2p/routes:

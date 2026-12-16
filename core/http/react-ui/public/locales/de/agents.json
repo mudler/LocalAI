@@ -1990,5 +1990,36 @@
     "paused": "{{name}} ist pausiert",
     "resumed": "{{name}} läuft wieder",
     "failed": "Der Agent konnte nicht geändert werden: {{message}}"
+  },
+  "remote": {
+    "section": "Agenten gekoppelter Instanzen",
+    "badge": "Geteilt von {{instance}}",
+    "badgeHint": "Dieser Agent läuft auf einer anderen Instanz, mit deren eigenem Modell und eigenen Anweisungen.",
+    "title": "Entfernter Agent",
+    "subtitle": "Ein Agent, den eine gekoppelte Instanz teilt",
+    "supporting": "Läuft auf {{instance}}, mit deren eigenem Modell und eigenen Anweisungen. Ihre Dateien werden nicht geteilt.",
+    "back": "Agenten",
+    "gone": "Dieser Agent wird nicht mehr mit Ihnen geteilt.",
+    "empty": "Senden Sie eine Nachricht, um zu beginnen. Der Chat wird auf dieser Instanz nicht gespeichert.",
+    "placeholder": "Nachricht an den Agenten",
+    "send": "Senden",
+    "failed": "Der Agent hat nicht geantwortet: {{message}}"
+  },
+  "peerShare": {
+    "action": "Mit gekoppelten Peers teilen",
+    "title": "{{name}} mit gekoppelten Peers teilen",
+    "description": "Gekoppelte Instanzen können diesen Agenten auflisten und mit ihm chatten. Er läuft hier, mit eigenem Modell und eigenen Anweisungen, und ihre Dateien werden ihm nie gesendet.",
+    "done": "Fertig",
+    "shareAll": "Mit allen gekoppelten Peers teilen",
+    "shareSome": "Mit den gewählten Peers teilen",
+    "withAll": "Mit allen gekoppelten Peers geteilt",
+    "withSome": "Geteilt mit {{peers}}",
+    "stop": "Teilen beenden",
+    "pick": "Oder wählen Sie die Peers aus:",
+    "noPeers": "Noch keine gekoppelten Peers.",
+    "shared": "{{name}} wird geteilt.",
+    "unshared": "{{name}} wird nicht mehr geteilt.",
+    "failed": "Die Freigabe wurde nicht geändert: {{message}}",
+    "loadFailed": "Die Freigaben konnten nicht gelesen werden: {{message}}"
   }
 }

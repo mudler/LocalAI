@@ -1990,5 +1990,36 @@
     "paused": "{{name}} est en pause",
     "resumed": "{{name}} a repris",
     "failed": "Impossible de modifier l’agent : {{message}}"
+  },
+  "remote": {
+    "section": "Agents des instances appairées",
+    "badge": "Partagé par {{instance}}",
+    "badgeHint": "Cet agent s'exécute sur une autre instance, avec son propre modèle et ses propres instructions.",
+    "title": "Agent distant",
+    "subtitle": "Un agent partagé par une instance appairée",
+    "supporting": "S'exécute sur {{instance}}, avec son propre modèle et ses propres instructions. Vos fichiers ne lui sont pas partagés.",
+    "back": "Agents",
+    "gone": "Cet agent n'est plus partagé avec vous.",
+    "empty": "Envoyez un message pour commencer. La conversation n'est pas enregistrée sur cette instance.",
+    "placeholder": "Écrire à l'agent",
+    "send": "Envoyer",
+    "failed": "L'agent n'a pas répondu : {{message}}"
+  },
+  "peerShare": {
+    "action": "Partager avec les pairs appairés",
+    "title": "Partager {{name}} avec les pairs appairés",
+    "description": "Les instances appairées peuvent lister cet agent et discuter avec lui. Il s'exécute ici, avec son propre modèle et ses propres instructions, et leurs fichiers ne lui sont jamais envoyés.",
+    "done": "Terminé",
+    "shareAll": "Partager avec tous les pairs appairés",
+    "shareSome": "Partager avec les pairs choisis",
+    "withAll": "Partagé avec tous les pairs appairés",
+    "withSome": "Partagé avec {{peers}}",
+    "stop": "Arrêter le partage",
+    "pick": "Ou choisissez les pairs avec qui partager :",
+    "noPeers": "Aucun pair appairé pour l'instant.",
+    "shared": "{{name}} est partagé.",
+    "unshared": "{{name}} n'est plus partagé.",
+    "failed": "Le partage n'a pas été modifié : {{message}}",
+    "loadFailed": "Les partages n'ont pas pu être lus : {{message}}"
   }
 }

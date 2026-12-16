@@ -2248,5 +2248,36 @@
     "paused": "{{name}} 已暂停",
     "resumed": "{{name}} 已恢复",
     "failed": "无法更改智能体：{{message}}"
+  },
+  "remote": {
+    "section": "已配对实例的智能体",
+    "badge": "由 {{instance}} 共享",
+    "badgeHint": "此智能体在另一个实例上运行，使用其自己的模型和指令。",
+    "title": "远程智能体",
+    "subtitle": "已配对实例共享的智能体",
+    "supporting": "在 {{instance}} 上运行，使用其自己的模型和指令。你的文件不会与它共享。",
+    "back": "智能体",
+    "gone": "此智能体已不再与你共享。",
+    "empty": "发送消息即可开始。此聊天不会保存在本实例上。",
+    "placeholder": "给智能体发消息",
+    "send": "发送",
+    "failed": "智能体没有回答：{{message}}"
+  },
+  "peerShare": {
+    "action": "与已配对的对等端共享",
+    "title": "将 {{name}} 与已配对的对等端共享",
+    "description": "已配对的实例可以列出此智能体并与其聊天。它在此处运行，使用自己的模型和指令，对方的文件不会发送给它。",
+    "done": "完成",
+    "shareAll": "与所有已配对的对等端共享",
+    "shareSome": "与选中的对等端共享",
+    "withAll": "已与所有已配对的对等端共享",
+    "withSome": "已与 {{peers}} 共享",
+    "stop": "停止共享",
+    "pick": "或选择要共享的对等端：",
+    "noPeers": "暂无已配对的对等端。",
+    "shared": "已共享 {{name}}。",
+    "unshared": "已停止共享 {{name}}。",
+    "failed": "共享未更改：{{message}}",
+    "loadFailed": "无法读取共享：{{message}}"
   }
 }
