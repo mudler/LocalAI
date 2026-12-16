@@ -231,7 +231,7 @@
   flex-direction: column;
   z-index: 50;
   overflow-y: auto;
-  box-shadow: 4px 0 18px color-mix(in srgb, var(--dk-text) 5%, transparent);
+  box-shadow: var(--shadow-sidebar);
   transition: width var(--duration-normal) var(--ease-spring),
               transform var(--duration-normal) var(--ease-spring);
   will-change: transform;
@@ -247,7 +247,8 @@
     z-index: 1;
     pointer-events: none;
     background: url('./theme/grain.svg');
-    opacity: 0.09;
+    mix-blend-mode: multiply;
+    opacity: calc(.08 * var(--dk-shadow-k, 1));
     mask-image: linear-gradient(to right, currentColor, transparent);
   }
 }

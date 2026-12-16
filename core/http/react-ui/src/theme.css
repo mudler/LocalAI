@@ -106,7 +106,7 @@
   --shadow-md: var(--dk-shadow-float);
   --shadow-lg: var(--dk-shadow-float);
   --shadow-glow: var(--dk-shadow-float);
-  --shadow-sidebar: none;
+  --shadow-sidebar: 4px 0 18px rgb(var(--dk-shadow-tint) / calc(.09 * var(--dk-shadow-k, 1)));
 
   --shadow-inset-top: inset 0 0 0 0 transparent;
   --shadow-inset-hi: inset 0 0 0 0 transparent;
