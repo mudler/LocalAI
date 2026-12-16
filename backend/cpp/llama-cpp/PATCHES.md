@@ -1484,6 +1484,47 @@ Ornith-1.5-35B-A3B Q8_0 is the model where MTP unpaused under the arms lost
 default at 4 and 8 streams: prose +4% and -4%, code +22% and +8%, edit +36%
 and +18%. EAGLE3 was not measured.
 
+MTP on AMD Strix Halo (December 2026, Radeon 8060S gfx1151, Qwen4-35B-A3B APEX
+I-Balanced v2, 256 new tokens, greedy, prompts of 512 and 4096 tokens of prose and
+code, 3 alternated rounds, decode tokens per second over the window in which all
+streams generate, median against plain decoding):
+
+| Backend | Streams | Fixed drafts of 1, 2, 3 | Automatic (as LocalAI sets it) |
+|---|---|---|---|
+| HIP | 1 | +28% to +42%, +31% to +50%, +21% to +71% | +16% to +56% |
+| HIP | 4 | +8% to +22%, +10% to +33%, +7% to +46% | +8% to +28% |
+| HIP | 8 | +28% to +30%, +14% to +22%, +18% to +34% | +4% (prose) and +27% (code) |
+| Vulkan | 1 | drafts of 2 and 3: +32% to +65% | +10% to +58% |
+| Vulkan | 2 | | -1% to +22% (one run) |
+| Vulkan | 4 | drafts of 2 and 3: -25% to +1% | -15% to -4% |
+| Vulkan | 8 | drafts of 2 and 3: -10% to +8% | -8% (prose) and +5% (code) |
+
+On HIP the automatic mode stays at or above plain decoding in every cell. At 8
+streams on prose it gained +4% where fixed drafts of 1 gained +28%; no fixed
+length wins everywhere (drafts of 4 lost 11% to 17% on prose at 4 streams), so
+none replaces it. On Vulkan drafting loses with 4 and 8
+streams. Default change: MTP on Strix Halo with Vulkan pauses above two streams
+(`spec_max_streams` 2, `serving_policy::auto_mtp_pause_streams`; the model
+option wins). Paused, it ran 1% to 4% below plain decoding at 4 and 8 streams
+(automatic: 4% to 15% below at 4 streams, 8% below to 5% above at 8), and it
+does not touch 1 and 2 streams, where drafting pays. Not measured: 3 streams,
+and the hysteresis (a paused drafter resumes at one stream).
+
+The -22% at 8 streams of an earlier run of the automatic mode on HIP came from
+the run, not from the policy: it started llama-server with `--spec-draft-p-min
+0.75` and no LocalAI backend, so the many-stream path kept p_min 0.75 (the
+backend marks the p_min it chose, `spec_auto_p_min`, so the policy may draft with
+p_min 0 above one stream). With p_min 0.75 a verify step of 8 streams took 212
+to 230 ms against 51 to 54 ms plain, the guard answered correctly with plain
+decoding (0.56x to 0.73x), and its trial windows plus the drafter that keeps
+reading the batches cost 20% to 33% at 8 streams and 5% to 25% at 4 (repeated
+in this run with the same flags). With p_min 0 a step took 117 to 127 ms and the same
+policy measured 1.05x to 1.40x at 8 streams and gained. A user who sets
+`spec_p_min` above 0 keeps the MTP pause at one stream (`auto_keeps_mtp_pause`).
+A candidate that tries shorter drafts before it pauses (a change of the policy
+for discrete cards, not on master) did not change the HIP numbers beyond the
+spread: 8 streams on prose +7% against +4%, 4 streams on prose +2% against +8%.
+
 Drop 0017 when upstream chooses the draft length from measured cost
 (ggml-org/llama.cpp#27210 adaptive MTP depth, #33352 adaptive n-gram and
 #33429 cover parts of it; probe: an adaptive or `n_max` decision in

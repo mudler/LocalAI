@@ -111,6 +111,7 @@
 #include <regex>
 #include <algorithm>
 #include <atomic>
+#include <cctype>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -804,6 +805,35 @@ static bool localai_on_thor() {
         return false;
     }();
     return thor;
+}
+
+// Whether every GPU of this load is an AMD Strix Halo (gfx1151) on the Vulkan backend
+// (serving_policy::auto_mtp_pause_streams). A GGML_BACKEND_DL build registers no backend before model load.
+// False without GPUs.
+static bool localai_on_strix_vulkan() {
+    static const bool strix = [] {
+        if (!ggml_backend_reg_count()) {
+            ggml_backend_load_all();
+        }
+        bool found = false;
+        for (size_t i = 0; i < ggml_backend_dev_count(); i++) {
+            ggml_backend_dev_t dev = ggml_backend_dev_get(i);
+            const auto type = ggml_backend_dev_type(dev);
+            if (type != GGML_BACKEND_DEVICE_TYPE_GPU && type != GGML_BACKEND_DEVICE_TYPE_IGPU) {
+                continue;
+            }
+            const char * reg  = ggml_backend_reg_name(ggml_backend_dev_backend_reg(dev));
+            const char * desc = ggml_backend_dev_description(dev);
+            std::string d = desc ? desc : "";
+            std::transform(d.begin(), d.end(), d.begin(), [](unsigned char c) { return (char) std::tolower(c); });
+            if (reg == nullptr || std::string(reg) != "Vulkan" || d.find("gfx1151") == std::string::npos) {
+                return false;
+            }
+            found = true;
+        }
+        return found;
+    }();
+    return strix;
 }
 
 static void params_parse(server_context& /*ctx_server*/, const backend::ModelOptions* request,
@@ -2621,7 +2651,11 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
             // Automatic mode decides per number of streams, so it pauses only where the
             // drafter needs it (none now). An explicit spec_max_streams still applies.
             if (!spec_max_streams) {
-                params.spec_max_streams = serving_policy::auto_keeps_mtp_pause(drafters, spec_p_min_set, params.speculative.draft.p_min) ? 1 : c.max_streams;
+                // Asked only for an MTP head on a GPU, so other loads do not query the device here.
+                const bool strix_vulkan = std::find(drafters.begin(), drafters.end(), serving_policy::drafter_kind::mtp) != drafters.end() &&
+                                          request->ngpulayers() != 0 && localai_on_strix_vulkan();
+                params.spec_max_streams = serving_policy::auto_keeps_mtp_pause(drafters, spec_p_min_set, params.speculative.draft.p_min)
+                    ? 1 : std::max(c.max_streams, serving_policy::auto_mtp_pause_streams(drafters, strix_vulkan));
             } else if (*spec_max_streams == 0 && drafters.empty()) {
                 // No drafter named: the server may add the n-gram one, and pauses it
                 // for a mixture-of-experts model when this is 0 (patches/0093). An

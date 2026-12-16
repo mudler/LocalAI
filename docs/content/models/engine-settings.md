@@ -378,7 +378,7 @@ numbers for it.
 When the model does not set `spec_n_max`, Automatic picks the limit: 16 for a
 draft model, 6 for MTP (with `spec_p_min` 0.75), and 16 for DFlash-family
 drafters, but never more than their block size minus 1. N-gram drafting keeps
-its own limits. With several requests, MTP and the DFlash-family drafters draft a fixed short length (3, or your `spec_n_max`; a model that sets `spec_p_min` above 0 keeps MTP at one stream) and keep
+its own limits. With several requests, MTP and the DFlash-family drafters draft a fixed short length (3, or your `spec_n_max`; a model that sets `spec_p_min` above 0 keeps MTP at one stream; MTP on an AMD Strix Halo (Radeon 8060S) with the Vulkan backend pauses above two streams, where drafting measured below plain decoding; `spec_max_streams` changes both) and keep
 doing so only while the measured step time with drafts beats the step time without them; otherwise
 they decode plain and test again after a growing wait.
 
