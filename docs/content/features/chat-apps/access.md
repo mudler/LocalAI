@@ -217,9 +217,11 @@ goal, keeps it. A turn that no sender started has none of it: a loop or a wait
 that wakes the chat, the report of a background sub-agent, or a message of yours
 from the web page, apart from the two tool families below. A loop or a wait keeps only the permissions to wait
 and to run on a timer that the sender held when it was set (see
-[Loops]({{% relref "/features/chats-and-agents/chats-loops" %}})). A report of a
-sub-agent never joins the turn of a sender, and a message of a sender never joins
-a turn that no sender started: it waits for a turn of its own. A background
+[Loops]({{% relref "/features/chats-and-agents/chats-loops" %}})). Only what
+senders write joins the turn of a sender: the report of a sub-agent, and what an
+API client, a page or an add-on posts into the chat meanwhile, waits for a turn of
+its own, which has none of the sender's rights. A message of a sender never joins
+a turn that no sender started either: it waits for a turn of its own. A background
 sub-agent holds what the sender held only while the turn that started it runs. A check of a wait
 runs with no sender too, so a `wait_for` on an MCP tool is refused in a messaging
 chat: call the tool in a turn, or wait on a URL or a job.

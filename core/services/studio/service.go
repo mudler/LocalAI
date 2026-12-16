@@ -2248,18 +2248,21 @@ func (s *Service) inputs(a workspace.Actor) func() ([]string, func(error)) {
 		ctx := context.Background()
 		// The harness asks before each model request: that is one step of the
 		// turn, which the chat's goal counts.
-		_, bySender := s.access.get(a.ChatID)
+		running, bySender := s.access.get(a.ChatID)
+		// A turn that holds a sender's right, one that goes on with that work
+		// included, which names no sender.
+		ofSender := bySender && !running.Typed
 		s.mu.Lock()
 		var to *session.Destination
 		if r := s.runs[key(a.Principal, a.ChatID)]; r != nil {
 			r.steps++
 			to = r.from.to
 			if len(r.from.senders) > 0 {
-				bySender = true
+				bySender, ofSender = true, true
 			}
 		}
 		s.mu.Unlock()
-		taken, _, err := s.takeMidTurn(ctx, a.Principal, a.ChatID, to, bySender)
+		taken, _, err := s.takeMidTurn(ctx, a.Principal, a.ChatID, to, bySender, ofSender && !to.IsWebOnly())
 		if err != nil || len(taken) == 0 {
 			return nil, nil
 		}

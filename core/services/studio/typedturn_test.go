@@ -214,6 +214,50 @@ var _ = Describe("a message the owner types into a messaging chat", func() {
 		Expect(outcomes(h, mcpServerTool)[:2]).To(Equal([]bool{true, false}))
 	})
 
+	// A sender's turn runs with the sender's rights, so nothing that someone
+	// else posts may join it.
+	DescribeTable("keeps words that no sender wrote out of a sender's running turn",
+		func(post func()) {
+			setup(func(string) []studiotest.ToolStep {
+				return []studiotest.ToolStep{{Tool: mcpServerTool, Args: `{}`}, {Block: release}, {Tool: mcpServerTool, Args: `{}`}, {Say: "done"}}
+			})
+			from(svc, "22", []string{contract.CapToolsWrite}, "theirs")
+			until("the first call", func() bool { return len(h.ResultsFor(mcpServerTool)) == 1 })
+			post()
+			close(release)
+			idle(svc, alice, chat)
+			Eventually(func() []bool { return outcomes(h, mcpServerTool) }).Should(Equal([]bool{true, true, false, false}))
+		},
+		Entry("posted by a page or a tool", func() { sent(svc, alice, chat, "posted") }),
+		Entry("sent to the API", func() {
+			_, err := svc.SendCommand(ctx, alice, chat, "posted", nil, studio.Command{})
+			Expect(err).NotTo(HaveOccurred())
+		}),
+		Entry("posted for a trigger, a job or an add-on run", func() {
+			_, err := svc.SendBackground(ctx, alice, chat, "posted", nil)
+			Expect(err).NotTo(HaveOccurred())
+		}),
+	)
+
+	// Such a turn keeps the sender's right and names no sender.
+	It("keeps them out of the turn that goes on with a sender's work", func() {
+		setup(func(text string) []studiotest.ToolStep {
+			switch text {
+			case "theirs":
+				return []studiotest.ToolStep{{Say: "I'll check on it in a few minutes."}}
+			case "posted":
+				return call[:1]
+			}
+			return []studiotest.ToolStep{{Tool: mcpServerTool, Args: `{}`}, {Block: release}, {Tool: mcpServerTool, Args: `{}`}, {Say: "done"}}
+		})
+		from(svc, "22", []string{contract.CapToolsWrite}, "theirs")
+		until("the first call", func() bool { return len(h.ResultsFor(mcpServerTool)) == 1 })
+		sent(svc, alice, chat, "posted")
+		close(release)
+		idle(svc, alice, chat)
+		Eventually(func() []bool { return outcomes(h, mcpServerTool) }).Should(Equal([]bool{true, true, false}))
+	})
+
 	It("gives the report of a sub-agent of the typed turn nothing", func() {
 		setup(func(text string) []studiotest.ToolStep {
 			switch {

@@ -387,10 +387,21 @@ func (s *Service) takeFor(ctx context.Context, p, conv string, to *session.Desti
 }
 
 // takeMidTurn is takeFor for the running turn: who started it is settled, and
-// what arrives does not change that.
-func (s *Service) takeMidTurn(ctx context.Context, p, conv string, to *session.Destination, bySender bool) ([]store.Pending, *session.Destination, error) {
+// what arrives does not change that. ofSender is a turn that runs with the
+// rights of a sender: only what senders write joins it. Words of an API client,
+// a page or an add-on wait, or they would run with those rights.
+func (s *Service) takeMidTurn(ctx context.Context, p, conv string, to *session.Destination, bySender, ofSender bool) ([]store.Pending, *session.Destination, error) {
 	return s.take(ctx, p, conv, to, !to.IsWebOnly(), func(taken []store.Pending) ([]store.Pending, []string) {
-		return reportsApart(taken, bySender)
+		keep, wait := reportsApart(taken, bySender)
+		if ofSender {
+			keep = slices.DeleteFunc(keep, func(t store.Pending) bool {
+				if t.Sender == nil {
+					wait = append(wait, t.ID)
+				}
+				return t.Sender == nil
+			})
+		}
+		return keep, wait
 	})
 }
 

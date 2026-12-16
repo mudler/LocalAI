@@ -389,13 +389,17 @@ var _ = Describe("handover jobs", func() {
 
 	// Another process may queue a message and narrow only its own grant.
 	DescribeTable("counts the sender of a message that joined the running turn",
-		func(joined []string, handed bool) {
+		func(joined []string, joins, handed bool) {
 			r := rig()
 			parent := r.connectorChat(true)
 			gate := blocked(r, parent, "11", spawnStep(hand))
 			say(r, parent, "me too", joined...)
 			r.svc.DeliverPendingForTest(alice, parent)
-			Expect(pendingTexts(r.svc, alice, parent)).To(BeEmpty())
+			if joins {
+				Expect(pendingTexts(r.svc, alice, parent)).To(BeEmpty())
+			} else {
+				Expect(pendingTexts(r.svc, alice, parent)).To(Equal([]string{"me too"}))
+			}
 			close(gate)
 			idle(r.svc, alice, parent)
 			if handed {
@@ -404,9 +408,11 @@ var _ = Describe("handover jobs", func() {
 			}
 			refused(r, parent)
 		},
-		Entry("another person", []string{"22"}, false),
-		Entry("no sender", nil, false),
-		Entry("the owner", []string{"11"}, true),
+		Entry("another person", []string{"22"}, true, false),
+		// Words that no sender wrote wait for a turn of their own, so the
+		// turn stays the owner's.
+		Entry("no sender", nil, false, true),
+		Entry("the owner", []string{"11"}, true, true),
 	)
 
 	// In thread mode two senders of one chat are tracked apart, so the grant
