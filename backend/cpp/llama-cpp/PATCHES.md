@@ -94,6 +94,7 @@ description. `patch` ignores all of it.
 | `0122-cuda-int8-dense.patch` | CUDA, dense projections of a prompt batch (`attn_qkv_gate`, `attn_q`, `attn_output`, `ssm_out` of block 8 or later, Q5_K, Q6_K or Q8_0 weights, 128 or more columns): an int8 W8A8 GEMM with one scale per weight row and per token replaces MMQ; the int8 rows are built from the weights at first use. Automatic when unset: on for NVIDIA Thor and GB10 only. `LLAMA_LOCALAI_INT8_DENSE=0` (`localai_int8_dense:false`) runs MMQ and keeps the old output, `LLAMA_LOCALAI_INT8_DENSE=1` (`localai_int8_dense:true`) runs it on every NVIDIA GPU from Ampere on (not measured). Changes the output (KL divergence 0.012 on Thor, about the size of 0015). Rules below. |
 | `0124-hip-hc-fusions.patch` | HIP, AMD RDNA3.5 (Strix Halo, gfx1151), prompts of 32 tokens or more, qwen4exp: runs the 0097 and 0116 hyper-connection fusions (the norm of a mix without the normalised stream; the gated residual update, the norm and the q8_1 quantisation in one kernel) on HIP. The matchers were off in the HIP build and tested for an NVIDIA GPU; the kernels need no change. Same arithmetic, bit-identical output. Qwen4-35B-A3B read 16K prompts 5% faster and 8 streams of 512 and 4K tokens 4% to 6% faster; decode does not change. On by default on RDNA3.5 with the switch of 0097 (`localai_hc_norm`); the 0117 gate fusion stays off on AMD because it is slower there (`LLAMA_LOCALAI_HC_GATE=1` forces it). The patch report says on or off for `localai_hc_norm` on RDNA3.5 and not_used on every other AMD GPU. Rules below. |
 | `0125-cuda-glue-fusions.patch` | CUDA, prompt processing of qwen4exp (Qwen4) models, batches of 32 tokens or more, quantised weights that take the MMQ path. Three fusions with one switch: the closing norm of a GDN layer (`RMS_NORM`, `MUL`, `SIGMOID`, `MUL`) and the q8_1 quantiser of the `ssm_out` matmul run in one kernel; the same for the output gate of a full-attention layer (`CONT`, `SIGMOID`, `MUL`) and the quantiser of the `wo` matmul; and the q8_1 image of an F32 matmul input is kept for the next matmul that reads the same tensor (two GDN input projections, three attention projections, two shared expert projections). Bit-identical: the arithmetic is that of the unfused kernels, expression by expression. Automatic when unset: on for NVIDIA GB10 and Jetson Thor. `LLAMA_LOCALAI_GLUE=0` (`localai_glue:false`) runs the upstream nodes, `LLAMA_LOCALAI_GLUE=1` (`localai_glue:true`) runs it on every NVIDIA GPU. Prompt of 16K tokens: GB10 +6.1% (2922 to 3100 tok/s), Thor +3.6% (1557 to 1613); decode within 0.2%. Rules below. |
+| `0128-cuda-gdn-ninfer.patch` | CUDA, `GATED_DELTA_NET` for prompts (64 tokens or more per sequence) of a model with 16 q/k heads and 32 value heads, 128 wide (Qwen3.5 and Qwen4 35B-A3B). Chunked kernels adapted from NInfer (Apache-2.0, see `THIRD_PARTY_NOTICES.md`): they replace the 0107 kernels while the switch is on. Automatic when unset: on for DGX Spark (GB10) and NVIDIA Thor, off elsewhere. `LLAMA_LOCALAI_GDN_NINFER=0` (`localai_gdn_ninfer:false`) runs the 0107 or autoregressive kernels, `LLAMA_LOCALAI_GDN_NINFER=1` (`localai_gdn_ninfer:true`) runs it on every NVIDIA GPU of compute capability 8.0 or higher. **Changes output: q, k and the value tile are BF16 in the tensor cores, the logits differ in the last bits and a greedy reply can differ.** Rules below. |
 
 ## Runtime switches
 
@@ -110,7 +111,7 @@ switches table of `docs/content/models/engine-settings.md`.
 
 An option is a bool: `true` writes `1` and `false` writes `0`. Most switches
 are on when unset, so `false` is the only useful value. 0010, 0012, 0016,
-0024, 0025, 0026, 0096, 0097, 0116, 0117, 0120, 0121, 0122 and 0125 are automatic when unset. For these
+0024, 0025, 0026, 0096, 0097, 0116, 0117, 0120, 0121, 0122, 0125 and 0128 are automatic when unset. For these
 switches, `true` requests the kernel and `false` disables it.
 0106 automatically selects eligible shapes on SM80 and integrated SM110 or newer GPUs.
 0107 automatically includes SM80 and integrated SM87 and SM110 GPUs. Set
@@ -6599,3 +6600,123 @@ the fusions that ran.
 - Indexer pool operations: under 0.15% of the prompt, not worth a kernel.
 - The weighted reduction of the MoE output is bound by memory bandwidth and
   cannot be fused exactly into the down matmul, so it was not built.
+
+## Rules for 0128 (NInfer chunked GDN kernels for prompts)
+
+Scope: the CUDA backend. New files `ggml/src/ggml-cuda/localai-gdn-ninfer.cu` and
+`localai-gdn-ninfer.cuh` (the kernels, the switch and the host code), the
+Apache-2.0 text `localai-gdn-ninfer.LICENSE`, a new path in
+`select_gdn_mma_path` in `gated-delta-net-mma.cu`, and one line of the patch
+report. The code is adapted from NInfer (Apache-2.0, commit 10fed7e83b7c); the
+header of the `.cu` file lists every change and `THIRD_PARTY_NOTICES.md` names
+the source. The idea of folding the convolution into the kernels that read the
+qkv rows comes from Basalt (MIT, commits 1d0cc4655, 37e5d720a, 0a68123e6, which
+are themselves adapted from NInfer); it is not implemented here.
+
+What the three implementations do:
+
+| | Recurrence | Inputs | Convolution |
+|---|---|---|---|
+| 0107 (upstream kernel) | one fused kernel per head and value stripe; q, k, state split into BF16 high and low parts, 3 MMAs per product | FP32 | separate pass (0109 fuses the state copy and SiLU) |
+| NInfer | a prepare kernel writes the Gram, solve and gate matrices of each 16-token chunk once per q/k head; a recurrence kernel with one producer warp and consumer warps streams the chunks through an mbarrier ring, each consumer holds the state of 8 value columns in MMA accumulators | BF16 | separate kernel |
+| Basalt | the NInfer design, plus the 4-tap convolution and SiLU computed inside the prepare kernel (q/k) and by the consumers (values); qkv written as BF16 by the projection | BF16 | folded into the readers |
+| 0128 | the NInfer design with FP32 inputs and outputs, read in place with the strides of the op | FP32 q, k, v, g, beta; BF16 packets and value tile | unchanged (0109) |
+
+Use rules:
+
+- The path runs when the switch is on, `LLAMA_LOCALAI_GDN_MMA` is not `0`, the
+  device has compute capability 8.0 or higher, there are 16 q/k heads and 32
+  value heads of 128 columns, at least 64 tokens per sequence, q, k and v are
+  16-byte aligned with strides that are multiples of 4 floats, and the op is not
+  KDA and not a replay. Anything else runs the 0107 kernels or the
+  autoregressive kernel.
+- Head order: NInfer pairs value head `j` with q/k head `j / group` (interleaved).
+  ggml pairs value head `h` with q/k head `h % H_k` (tiled). The kernels keep
+  NInfer's internal order `j` for their packets and address g, beta, v, output and
+  the state with `h = (j % group) * H_k + j / group`. The cases of
+  `test-backend-ops` with `v_repeat=2`, `permuted`, `n_seqs=2` and a partial last
+  chunk cover this.
+- The workspace (the q/k packets and the control packets, 26 MB at 2048 tokens)
+  is a per-device, per-stream buffer that grows on demand. During CUDA graph
+  capture, or when the allocation fails, the call runs the 0107 kernels.
+- On a pin update, compare `chunk_recurrence.cuh` and `chunk_prepare.cuh` of
+  NInfer with the file, and `ggml_cuda_gdn_mma_args` with the fields the file
+  reads.
+
+Tests: apply `patches/tests/0128-gdn-ninfer-tests.diff` to the patched source
+(it relaxes the NMSE limit of the cases that take this path while the switch is
+on) and run `test-backend-ops test -b CUDA0 -o GATED_DELTA_NET` with
+`LLAMA_LOCALAI_GDN_NINFER` at `0` and `1`. At `0`, all cases pass at the default
+limit of 1e-7. At `1`, the cases with 16 heads, 128 columns and `v_repeat=2` have
+an NMSE of 8.4e-6 to 1.0e-5 against the CPU, on both GB10 and Thor, and the error
+does not grow from 256 to 2048 tokens. The C++ switch and report tests
+(`patch_switches_test`, `patch_report_test`) were compiled and run on Thor.
+
+### Output
+
+The kernels round q, k and the value tile to BF16 for the tensor cores and keep
+the state in FP32, as NInfer does. Greedy replies can differ. Thor, Qwen4-35B-A3B
+APEX I-Balanced v2, `llama-perplexity` with the switch at 1 against the saved
+logits of the switch at 0 (same text; switch 0 against switch 0 is identical):
+
+| Context | Chunks | Perplexity, 0 to 1 | Mean KLD | 99th percentile KLD | Same top token | RMS change of p |
+|---|---|---|---|---|---|---|
+| 4,096 | 2 | 3.8453 to 3.8538 (+0.22% ± 0.19%) | 0.0064 | 0.081 | 98.3% | 2.3% |
+| 16,384 | 1 | 2.4771 to 2.4717 (−0.22% ± 0.24%) | 0.0138 | 0.222 | 96.3% | 3.6% |
+
+Greedy, 32 tokens, five prompts of about 4K tokens and five of about 16K
+(`llama-server`, one slot, top-3 log probabilities): the replies were identical
+for 1 of 10 prompts; the first different token was at position 0 to 25. The
+prompts start in the middle of a text, so the next token is often a near tie.
+Switch 0 repeated against switch 0 gave identical replies for all 10. These
+samples do not establish equal quality.
+
+### Speed
+
+Op, `test-backend-ops perf` (median of 3 alternated rounds, 16 q/k heads, 32 value
+heads, 1 sequence), switch 0 to 1, microseconds:
+
+| Tokens | Thor | GB10 |
+|---|---|---|
+| 2,048 | 3,033 to 2,005 (−33.9%) | 1,132 to 1,014 (−10.5%) |
+| 4,096 | 6,028 to 3,968 (−34.2%) | 2,241 to 2,011 (−10.3%) |
+| 8,192 | 12,003 to 7,899 (−34.2%) | 4,488 to 4,047 (−9.8%) |
+| 16,384 | 24,024 to 15,915 (−33.8%) | 8,910 to 7,828 (−12.2%) |
+
+Each call reads and writes about 100 MB of FP32 at 2,048 tokens. We think this
+memory traffic limits the gain on GB10; we did not profile it. NInfer's 440 µs at
+2,048 tokens uses BF16 inputs and outputs.
+
+`llama-bench` (`-fa 1 -b 2048 -ub 2048`, f16 KV, 3 repeats per launch, 3 launches
+per arm, order alternated), median tokens per second:
+
+| Card | pp4096, 0 to 1 | pp16384, 0 to 1 | tg128, 0 to 1 |
+|---|---|---|---|
+| Thor | 1,613.8 to 1,696.3 (+5.1%) | 1,557.9 to 1,636.3 (+5.0%) | 59.7 to 59.8 (+0.2%, noise) |
+| GB10 | 3,008.5 to 3,060.4 (+1.7%) | 2,912.0 to 2,966.9 (+1.9%) | 68.3 to 68.2 (noise) |
+
+`llama-server` on Thor, one slot and eight slots with prompts of about 4K tokens
+sent at once, three alternated rounds each: one stream +5.3%, eight streams +4.2%
+(prompt tokens per second); decode of 128 tokens after a short prompt, one stream
+and eight streams, within noise (75.0 to 75.7 against 75.4 to 76.1, and 176.5 to
+177.7 against 177.3 to 178.2 tokens per second).
+
+The gate (at least 2% in at least 2 settings, no cell worse than noise) passes on
+Thor in all four prompt settings. On GB10 the gain (+1.7% at 4,096 tokens, +1.9%
+at 16,384) is below the usual 2% bar, but every round of every setting was
+faster and decode was flat. It is kept on by
+default on GB10 as well. Automatic therefore runs it on GB10 and Thor.
+`LLAMA_LOCALAI_GDN_NINFER=1` runs it on other NVIDIA GPUs of compute capability
+8.0 or higher.
+
+### Measured and not carried
+
+- **The convolution kernel of NInfer.** Its 142 µs at 1,024 tokens and 8,192
+  channels is a BF16 figure (33 MB moved). Our 0109 kernel moves F32 and reaches
+  589 µs for 2,048 tokens, 228 GB/s on GB10, which is the memory limit. A faster
+  standalone conv needs BF16 activations. Not ported.
+- **Folding the convolution into the GDN readers (Basalt's idea).** In our graph
+  the convolution, SiLU and the q/k L2 norm sit between the projection and the GDN
+  op. Folding them needs a fused op or a graph-fusion hook like
+  `ggml_cuda_try_fuse_ssm_conv_state`. It would remove one memory pass per layer.
+  We did not build it or measure its gain.

@@ -66,6 +66,7 @@ int main() {
         { "localai_moe_groups",           "LLAMA_LOCALAI_MOE_GROUPS",           "0121" },
         { "localai_int8_dense",           "LLAMA_LOCALAI_INT8_DENSE",           "0122" },
         { "localai_glue",                 "LLAMA_LOCALAI_GLUE",                 "0125" },
+        { "localai_gdn_ninfer",           "LLAMA_LOCALAI_GDN_NINFER",           "0128" },
     };
     for (const auto & e : expected) {
         const auto * sw = find_patch_switch(e.option);

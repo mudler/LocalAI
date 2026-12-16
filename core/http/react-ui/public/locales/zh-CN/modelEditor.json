@@ -204,6 +204,7 @@
             "options_localai_moe_groups": "在 Jetson Thor 上加快混合专家模型的多流解码",
             "options_localai_int8_dense": "在 Jetson Thor 和 DGX Spark 上更快地读取长提示",
             "options_localai_glue": "在 DGX Spark 和 Jetson Thor 上加快 Qwen4 模型的提示处理",
+            "options_localai_gdn_ninfer": "在 DGX Spark 和 Jetson Thor 上加快门控 delta net 模型的提示处理",
       "options_localai_ngram_auto": "没有草稿模型时从文本本身起草",
       "options_spec_adaptive": "自适应草稿长度（旧选项）",
       "options_spec_mode": "草稿长度"
@@ -700,6 +701,7 @@
             "options_localai_moe_groups": "一个批次含 25 到 128 个词元的混合专家模型（多个流同时解码或起草、草稿模型的验证轮次、较短的提示片段）：少行量化矩阵乘法最多处理 64 个词元，而不是 24 个；完整矩阵乘法使用 16 列的分块，而不是 8 列。对于 25 到 64 个词元的批次，这会让数值输出在最后几位上略有不同。自动模式只在 Jetson Thor 上启用；在那里，8 流和 16 流的解码与起草快了 2% 到 22%，提示处理和单流解码不变；在 DGX Spark（GB10）上差异在噪声范围内。开启会在所有 NVIDIA GPU 上使用。关闭则使用 llama.cpp 原有的选择，并保持旧的输出。",
             "options_localai_int8_dense": "128 个或更多词元的提示批次：从第 8 层起，注意力、状态空间和输出投影改用 int8 矩阵乘法，而不是量化矩阵乘法。int8 行在首次使用时由权重构建，约占用 1 GiB GPU 内存。这会改变数值输出：在 Qwen4-35B-A3B 上，与旧输出的平均 KL 散度为 0.012，与补丁 0015 的少行 MMQ 起点所带来的变化相当，100 个位置中有 96 个位置的首选词元保持不变。自动模式只在 Jetson Thor 和 DGX Spark (GB10) 上运行，16,384 词元的提示分别快了 12% 和 6%。开启会在 Ampere 及更新的所有 NVIDIA GPU 上运行，这一点未经测量。关闭则保留量化矩阵乘法和旧输出。",
             "options_localai_glue": "Qwen4（qwen4exp）模型的提示处理：门控 Delta 网络层的收尾归一化、完整注意力层的输出门，以及各自之后的矩阵乘法的 q8_1 量化器在同一个内核中运行，矩阵乘法输入的 q8_1 图像会保留给下一个读取同一张量的矩阵乘法。结果不变：输出逐位相同。自动模式只在 DGX Spark（GB10）和 Jetson Thor 上使用，在那里提示处理约快 3% 到 6%（16K 提示：GB10 +6.1%，Thor +3.6%），解码不变。开启会在所有 NVIDIA GPU 上使用。关闭则运行 llama.cpp 原有节点。",
+            "options_localai_gdn_ninfer": "处理含门控 delta net 层的模型的提示（16 个查询/键头和 32 个值头，如 Qwen3.5 和 Qwen4 35B-A3B）：改编自 NInfer 的分块内核把状态保存在寄存器中，并通过一个生产者 warp 传送各块。它为张量核心把 q、k 和值块舍入为 BF16，因此输出会在最后几位上略有变化，贪心回复也可能不同。自动模式在 DGX Spark（GB10）和 Jetson Thor 上启用：4K 和 16K 词元的提示在 GB10 上快了 1.7% 到 1.9%，在 Thor 上快了约 5%，解码不变。开启则在每块计算能力为 8.0 或更高的 NVIDIA GPU 上启用。关闭则使用上游内核并保持原有输出。",
       "options_localai_ngram_auto": "没有草稿模型也没有 MTP 时，服务器直接从文本本身提出候选词元：它复制当前词语上一次出现之后的内容，模型会校验每个候选词元，因此输出不变。它会测量起草的代价，并在不划算的地方停止，所以部分从磁盘运行的模型不会受损。在 GB10 上用 Qwen3-8B、1 路并发时，重复输入内容的回答（代码修改、引用）快了 2.7 到 5.4 倍；其他文本与不开启时的速度相差在 1% 以内。设置了 spec_type: none 的模型永远不会得到这种起草，即使此开关打开。关闭则保持 llama.cpp 的行为：没有草稿模型就不起草。"
     },
     "fieldHints": {
@@ -734,6 +736,7 @@
             "options_localai_moe_groups": "混合专家模型在 Jetson Thor 上多流解码和起草更快。输出在最后几位上略有变化。自动模式只在那里使用。",
             "options_localai_int8_dense": "在 Jetson Thor 和 DGX Spark 上，长提示读取得更快。输出会略有变化。自动模式只在那里使用。",
             "options_localai_glue": "Qwen4 模型的提示处理在 DGX Spark 和 Jetson Thor 上略快。结果不变。自动模式只在那里使用。",
+            "options_localai_gdn_ninfer": "在 DGX Spark 和 Jetson Thor 上，门控 delta net 模型的提示处理更快。输出会在最后几位上略有变化。自动模式只在那里使用。",
       "options_localai_ngram_auto": "重复提示词内容的回答（如代码修改和引用）出得更快；其他回答不会变慢。",
       "options_fit_stream": "模型无法放入系统内存时的处理方式。自动仅在模型无法放入内存时，才从 SSD 读取专家。开始终从 SSD 读取专家。关拒绝加载这样的模型并给出明确的错误，而不是从 SSD 读取。整个实例的默认值是环境变量 LOCALAI_FIT_STREAM，本设置优先于它。流式加载只从 SSD 读取，从不写入。"
     },

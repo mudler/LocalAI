@@ -2308,6 +2308,19 @@
       "localai_only": true,
       "env": "LLAMA_LOCALAI_GLUE",
       "hardware": "NVIDIA CUDA"
+    },
+    {
+      "key": "localai_gdn_ninfer",
+      "target": "option",
+      "path": "options",
+      "option": "localai_gdn_ninfer",
+      "type": "bool",
+      "default": "auto",
+      "doc": "Prompt processing of models with gated delta net layers (16 query/key heads and 32 value heads, as in Qwen3.5 and Qwen4 35B-A3B): a chunked kernel adapted from NInfer keeps the state in registers and streams the chunks through a producer warp. It rounds q, k and the value tile to BF16 for the tensor cores, so the output changes slightly, in the last bits, and a greedy reply can differ. Auto runs it on DGX Spark (GB10) and Jetson Thor, where prompts of 4K and 16K tokens were 1.7% to 1.9% faster on GB10 and about 5% faster on Thor, and decode was unchanged. On runs it on every NVIDIA GPU with compute capability 8.0 or higher. Off runs the upstream kernels and keeps the old output.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_GDN_NINFER",
+      "hardware": "NVIDIA CUDA"
     }
   ],
   "groups": [
@@ -2691,6 +2704,7 @@
         "localai_fast_sample": null,
         "localai_glue": null,
         "localai_gdn_mma": null,
+        "localai_gdn_ninfer": null,
         "localai_graph_arenas": null,
         "localai_hc_norm": null,
         "localai_int8_dense": null,
@@ -2733,6 +2747,7 @@
         "localai_fast_sample": false,
         "localai_glue": false,
         "localai_gdn_mma": false,
+        "localai_gdn_ninfer": false,
         "localai_graph_arenas": false,
         "localai_hc_norm": false,
         "localai_int8_dense": false,
