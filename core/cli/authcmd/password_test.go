@@ -143,7 +143,10 @@ var _ = Describe("Password input and flags", func() {
 		_, err = parser.Parse([]string{"reset-password", "--email", "admin@example.com", "--password-stdin"})
 		Expect(err).NotTo(HaveOccurred())
 		Expect(cmd.ResetPassword.AuthDatabaseURL).To(Equal("postgres://example/auth"))
-		Expect(cmd.ResetPassword.DataPath).To(Equal("/srv/localai"))
+		// type:"path" makes the value absolute, which on Windows adds a drive.
+		dataPath, err := filepath.Abs("/srv/localai")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(cmd.ResetPassword.DataPath).To(Equal(dataPath))
 		Expect(cmd.ResetPassword.PasswordStdin).To(BeTrue())
 	})
 })
