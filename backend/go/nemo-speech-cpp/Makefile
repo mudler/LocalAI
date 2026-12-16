@@ -12,7 +12,7 @@
 # runs 'make -C backend/go/$(BACKEND) build' and then copies package/), so it
 # has to produce the binary and the package, not just the shared libraries.
 
-NEMO_SPEECH_VERSION?=8b7087bb0612d0612c2335420408a515b656a267
+NEMO_SPEECH_VERSION?=745f1fc2bcee76df5a1640a3a924280d5cb461d6
 NEMO_SPEECH_REPO?=https://github.com/NVIDIA/NeMo-Speech.cpp
 
 GOCMD?=go
