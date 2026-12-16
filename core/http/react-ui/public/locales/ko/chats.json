@@ -469,6 +469,8 @@
     },
     "builtinBy": "{{tools}} · 기본 제공",
     "onDemand": "필요할 때 불러옴",
+    "bySender": "작성자에 따라 다름",
+    "bySenderHelp": "이 채팅은 메시징 앱에 있습니다. MCP 및 {{appName}} 도구(이미지, 동영상, 음성, 저장된 목소리)는 여기에서 내가 입력한 내용에 작동합니다. 다른 사람은 그 사람에게 허용된 범위에 따라 다릅니다.",
     "builtinByAddon": "{{tools}} · {{provider}}이(가) 제공",
     "servedBy": "애드온 {{provider}}이(가) 제공",
     "servedByTool": "{{tool}}: {{provider}}",

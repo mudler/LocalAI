@@ -731,6 +731,8 @@
     },
     "builtinBy": "{{tools}} · 内置",
     "onDemand": "按需加载",
+    "bySender": "取决于发消息的人",
+    "bySenderHelp": "此聊天位于消息应用中。MCP 和 {{appName}} 工具（图像、视频、语音、已保存的音色）可用于你在这里输入的内容。对其他人则取决于其权限。",
     "builtinByAddon": "{{tools}} · 由 {{provider}} 提供",
     "servedBy": "由附加组件 {{provider}} 提供",
     "servedByTool": "{{tool}}: {{provider}}",

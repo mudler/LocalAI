@@ -306,7 +306,7 @@
   "matrix.state.waiting": "Wartet auf eine Person",
   "matrix.state.off": "Aus",
   "matrix.state.unknown": "Nicht bekannt",
-  "matrix.row.tools": "Ändern; MCP- und LocalAI-Werkzeuge",
+  "matrix.row.tools": "Ändern, MCP-Werkzeuge, Bilder, Sprache",
   "matrix.toolRow": "{{addon}}: {{tool}}",
   "matrix.detail.label": "Warum eine Zelle Nein oder Aus sagt",
   "matrix.detail.none": "Wähle eine Zelle, um den Grund zu lesen.",

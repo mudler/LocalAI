@@ -306,7 +306,7 @@
   "matrix.state.waiting": "En attente d’une personne",
   "matrix.state.off": "Désactivé",
   "matrix.state.unknown": "Inconnu",
-  "matrix.row.tools": "Modifier ; outils MCP et LocalAI",
+  "matrix.row.tools": "Modifications, MCP, images et voix",
   "matrix.toolRow": "{{addon}} : {{tool}}",
   "matrix.detail.label": "Pourquoi une case dit Non ou Désactivé",
   "matrix.detail.none": "Choisissez une cellule pour lire la raison.",

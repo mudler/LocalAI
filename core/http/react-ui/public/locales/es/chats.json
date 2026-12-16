@@ -469,6 +469,8 @@
     },
     "builtinBy": "{{tools}} · integradas",
     "onDemand": "Se carga bajo demanda",
+    "bySender": "Depende de quién escriba",
+    "bySenderHelp": "Este chat está en una app de mensajería. Las herramientas MCP y de {{appName}} (imágenes, vídeo, voz, voces guardadas) funcionan con lo que escribes aquí. Para los demás dependen de lo que cada persona pueda hacer.",
     "builtinByAddon": "{{tools}} · servidas por {{provider}}",
     "servedBy": "Servido por el complemento {{provider}}",
     "servedByTool": "{{tool}}: {{provider}}",

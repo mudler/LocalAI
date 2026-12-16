@@ -244,8 +244,10 @@ sub-agent, a resume and the next turn of a goal do not count either.
   page, such as the page of an add-on you installed, can send the same request.
   On a server without authentication, any program that reaches the server can.
 
-The tick of `tools.write` is named "Let people who are not verified change things and use
-MCP and LocalAI tools", because that is who it is for. Connecting the agent to a connection
+The tick of `tools.write` is named "Let people who are not verified change things, use
+MCP tools and make images, video or speech", because that is who it is for and what it
+covers: the add-on tools that change something, every MCP tool, and the LocalAI tools
+that run your models, saved voices included. Connecting the agent to a connection
 of an add-on already says that the agent may use it, so the write tools of that
 add-on need no tick for you and for the people you paired with the bot. All of
 these must hold:
@@ -293,8 +295,8 @@ the add-on or has MCP or LocalAI tools" (the `agent-connection` way), and the ot
 add-on tool. It says that paired people can use the tools because the agent is
 connected to the named connection (with its write mode) and that the others need the
 tick. When the tools are held back, the model hears which tools and why, so the bot
-says "the owner has not allowed this bot to change things in other services" and not
-"I have no such tool", and the row says whether the cause is your removed tick, a
+says "the owner has not allowed this bot to change things or make images or video or
+speech" and not "I have no such tool", and the row says whether the cause is your removed tick, a
 connection in write mode `off`, or a missing connection. The same note appears when
 the agent names a connection of an add-on that no longer exists.
 

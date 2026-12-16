@@ -222,7 +222,7 @@ var _ = Describe("MCP and LocalAI tools in a messaging chat", func() {
 	It("names the tools it holds back and why, within the note", func() {
 		setup()
 		_, _, got := ask("12")
-		Expect(got).To(ContainSubstring("The owner has not allowed this bot to change things in other services"))
+		Expect(got).To(ContainSubstring("The owner has not allowed this bot to change things or make images or video or speech"))
 		Expect(got).To(ContainSubstring("(held back, MCP tools: " + mcpServerTool + ", " + mcpConnTool + "; LocalAI tools: " + makeImage))
 	})
 

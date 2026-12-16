@@ -306,7 +306,7 @@
   "matrix.state.waiting": "等待某人确认",
   "matrix.state.off": "关闭",
   "matrix.state.unknown": "未知",
-  "matrix.row.tools": "更改数据并使用 MCP 和 LocalAI 工具",
+  "matrix.row.tools": "更改数据、MCP、图像和语音",
   "matrix.toolRow": "{{addon}}：{{tool}}",
   "matrix.detail.label": "为什么某格显示“否”或“关闭”",
   "matrix.detail.none": "选择一个单元格查看原因。",

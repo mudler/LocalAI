@@ -306,7 +306,7 @@
   "matrix.state.waiting": "Menunggu konfirmasi orang",
   "matrix.state.off": "Nonaktif",
   "matrix.state.unknown": "Tidak diketahui",
-  "matrix.row.tools": "Mengubah data; alat MCP dan LocalAI",
+  "matrix.row.tools": "Perubahan, MCP, gambar, dan ucapan",
   "matrix.toolRow": "{{addon}}: {{tool}}",
   "matrix.detail.label": "Mengapa sel bertuliskan Tidak atau Nonaktif",
   "matrix.detail.none": "Pilih sebuah sel untuk membaca alasannya.",

@@ -731,6 +731,8 @@
     },
     "builtinBy": "{{tools}} · built-in",
     "onDemand": "চাহিদা অনুযায়ী লোড হচ্ছে",
+    "bySender": "কে লিখছেন তার ওপর নির্ভর করে",
+    "bySenderHelp": "এই চ্যাটটি একটি মেসেজিং অ্যাপে আছে। MCP ও {{appName}} টুল (ছবি, ভিডিও, কণ্ঠ, সংরক্ষিত কণ্ঠস্বর) আপনি এখানে যা টাইপ করেন তার জন্য কাজ করে। অন্যদের ক্ষেত্রে তা সেই ব্যক্তির অনুমতির ওপর নির্ভর করে।",
     "builtinByAddon": "{{tools}} · served by {{provider}}",
     "servedBy": "অ্যাড-অন {{provider}}দ্বারা পরিবেশিত",
     "servedByTool": "{{tool}}: {{provider}}",

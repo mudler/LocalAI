@@ -306,7 +306,7 @@
   "matrix.state.waiting": "Bir kişiyi bekliyor",
   "matrix.state.off": "Kapalı",
   "matrix.state.unknown": "Bilinmiyor",
-  "matrix.row.tools": "Değişiklik; MCP ve LocalAI araçları",
+  "matrix.row.tools": "Değişiklik, MCP, görsel ve ses",
   "matrix.toolRow": "{{addon}}: {{tool}}",
   "matrix.detail.label": "Bir hücre neden Hayır veya Kapalı diyor",
   "matrix.detail.none": "Nedenini okumak için bir hücre seç.",

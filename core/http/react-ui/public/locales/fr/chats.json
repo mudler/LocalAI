@@ -469,6 +469,8 @@
     },
     "builtinBy": "{{tools}} · intégrés",
     "onDemand": "Chargé à la demande",
+    "bySender": "Dépend de qui écrit",
+    "bySenderHelp": "Cette conversation est dans une application de messagerie. Les outils MCP et {{appName}} (images, vidéo, parole, voix enregistrées) fonctionnent pour ce que vous tapez ici. Pour les autres, ils dépendent de ce que chaque personne a le droit de faire.",
     "builtinByAddon": "{{tools}} · fournis par {{provider}}",
     "servedBy": "Fourni par l'extension {{provider}}",
     "servedByTool": "{{tool}}: {{provider}}",

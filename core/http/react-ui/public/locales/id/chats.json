@@ -469,6 +469,8 @@
     },
     "builtinBy": "{{tools}} · bawaan",
     "onDemand": "Dimuat sesuai kebutuhan",
+    "bySender": "Tergantung siapa yang menulis",
+    "bySenderHelp": "Obrolan ini ada di aplikasi perpesanan. Alat MCP dan {{appName}} (gambar, video, ucapan, suara tersimpan) berfungsi untuk yang Anda ketik di sini. Untuk orang lain, tergantung pada apa yang boleh dilakukan orang itu.",
     "builtinByAddon": "{{tools}} · dilayani oleh {{provider}}",
     "servedBy": "Dilayani oleh add-on {{provider}}",
     "servedByTool": "{{tool}}: {{provider}}",

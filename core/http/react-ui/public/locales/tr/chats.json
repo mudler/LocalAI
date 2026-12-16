@@ -731,6 +731,8 @@
     },
     "builtinBy": "{{tools}} · yerleşik",
     "onDemand": "İstek üzerine yüklenir",
+    "bySender": "Kimin yazdığına bağlı",
+    "bySenderHelp": "Bu sohbet bir mesajlaşma uygulamasında. MCP ve {{appName}} araçları (görsel, video, konuşma, kayıtlı sesler) burada senin yazdıkların için çalışır. Diğer kişiler için o kişinin yapabildiklerine bağlıdır.",
     "builtinByAddon": "{{tools}} · sunan: {{provider}}",
     "servedBy": "Sunan eklenti: {{provider}}",
     "servedByTool": "{{tool}}: {{provider}}",

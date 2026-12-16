@@ -306,7 +306,7 @@
   "matrix.state.waiting": "사람 확인 대기 중",
   "matrix.state.off": "꺼짐",
   "matrix.state.unknown": "알 수 없음",
-  "matrix.row.tools": "데이터 변경 및 MCP·LocalAI 도구 사용",
+  "matrix.row.tools": "데이터 변경, MCP, 이미지·음성",
   "matrix.toolRow": "{{addon}}: {{tool}}",
   "matrix.detail.label": "'아니요' 또는 '꺼짐'인 이유",
   "matrix.detail.none": "셀을 선택하면 이유를 볼 수 있습니다.",

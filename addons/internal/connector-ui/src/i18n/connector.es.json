@@ -306,7 +306,7 @@
   "matrix.state.waiting": "Esperando a una persona",
   "matrix.state.off": "Desactivado",
   "matrix.state.unknown": "No se sabe",
-  "matrix.row.tools": "Cambios; herramientas MCP y LocalAI",
+  "matrix.row.tools": "Cambios, MCP, imágenes y voz",
   "matrix.toolRow": "{{addon}}: {{tool}}",
   "matrix.detail.label": "Por qué una celda dice No o Desactivado",
   "matrix.detail.none": "Elige una celda para leer el motivo.",

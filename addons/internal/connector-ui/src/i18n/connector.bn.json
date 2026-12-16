@@ -306,7 +306,7 @@
   "matrix.state.waiting": "একজন ব্যক্তির জন্য অপেক্ষা",
   "matrix.state.off": "বন্ধ",
   "matrix.state.unknown": "জানা যায়নি",
-  "matrix.row.tools": "পরিবর্তন; MCP ও LocalAI টুল",
+  "matrix.row.tools": "পরিবর্তন, MCP, ছবি ও কণ্ঠ",
   "matrix.toolRow": "{{addon}}: {{tool}}",
   "matrix.detail.label": "কেন একটি সেল 'না' বা 'বন্ধ' বলে",
   "matrix.detail.none": "কেন জানতে একটি সেল নির্বাচন করুন।",

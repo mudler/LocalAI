@@ -469,6 +469,8 @@
     },
     "builtinBy": "{{tools}} · eingebaut",
     "onDemand": "Bei Bedarf geladen",
+    "bySender": "Hängt davon ab, wer schreibt",
+    "bySenderHelp": "Dieser Chat läuft in einer Messaging-App. MCP- und {{appName}}-Werkzeuge (Bilder, Video, Sprache, gespeicherte Stimmen) funktionieren für das, was du hier tippst. Für alle anderen hängen sie davon ab, was die Person darf.",
     "builtinByAddon": "{{tools}} · bedient von {{provider}}",
     "servedBy": "Bedient vom Add-on {{provider}}",
     "servedByTool": "{{tool}}: {{provider}}",

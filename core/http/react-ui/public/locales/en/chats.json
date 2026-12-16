@@ -731,6 +731,8 @@
     },
     "builtinBy": "{{tools}} · built-in",
     "onDemand": "Loaded on demand",
+    "bySender": "Depends on who writes",
+    "bySenderHelp": "This chat is on a messaging app. MCP tools and {{appName}} tools (images, video, speech, saved voices) work for what you type here. For anyone else they depend on what that person may do.",
     "builtinByAddon": "{{tools}} · served by {{provider}}",
     "servedBy": "Served by add-on {{provider}}",
     "servedByTool": "{{tool}}: {{provider}}",

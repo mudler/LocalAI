@@ -38,12 +38,19 @@ export const builtinRank = (g) => {
 // switches: { builtins, addons, servers, connectors, commands, set*On, toggle* }
 // options.commandState: draw the state of the commands (who runs them, whether
 //   they are isolated) on the shell row. The agent form has no chat to ask.
+// options.bySender: the chat is one of a messaging app, where the LocalAI tools
+//   and the MCP tools run only for some writers. Each of their rows says so.
 // options.forAgent: the rows are the agent's. The connection choice then names
 //   the connection the agent's chats use, and may stay empty (the person picks
 //   in each chat).
-export function useToolGroups(switches, { commandsInfo = null, commandState = true, forAgent = false } = {}) {
+export function useToolGroups(switches, { commandsInfo = null, commandState = true, forAgent = false, bySender = false } = {}) {
   const { t } = useTranslation('chat')
   const { t: tc } = useTranslation('chats')
+
+  // A row that cannot be used keeps only its reason.
+  const senderMark = (row) => (bySender && row.usable !== false
+    ? { ...row, note: [tc('tools.bySender'), row.note].filter(Boolean).join(' · ') }
+    : row)
 
   // Who serves a group of built-in tools: the built-in itself, or an add-on
   // that shadows a tool of the group (the server resolves it).
@@ -208,7 +215,8 @@ export function useToolGroups(switches, { commandsInfo = null, commandState = tr
     {
       // The tools LocalAI serves itself, such as web search: one switch per group.
       key: 'builtins', title: tc('tools.builtins'), icon: 'globe', onSet: switches.setBuiltinsOn,
-      rows: [...builtinList].sort((a, b) => builtinRank(a.group) - builtinRank(b.group)).map((b) => withOptions(builtinRow(b))),
+      rows: [...builtinList].sort((a, b) => builtinRank(a.group) - builtinRank(b.group))
+        .map((b) => (b.group === LOCALAI_CLIENT ? senderMark(withOptions(builtinRow(b))) : withOptions(builtinRow(b)))),
     },
     {
       // An add-on shows the title and the description its manifest declares.
@@ -224,14 +232,14 @@ export function useToolGroups(switches, { commandsInfo = null, commandState = tr
     },
     {
       key: 'servers', title: tc('tools.servers'), icon: 'server', onSet: switches.setMCPOn,
-      rows: switches.servers.map((s) => ({
+      rows: switches.servers.map((s) => senderMark({
         key: `s-${s.name}`, id: s.name, label: s.name, description: tc('tools.serverDescribe'),
         on: !s.off, usable: s.usable, reason: s.reason, onToggle: (on) => switches.toggleMCP(s.name, on), ...projectMark(s),
       })),
     },
     {
       key: 'connectors', title: tc('tools.connectors'), icon: 'plug', onSet: switches.setMCPOn,
-      rows: switches.connectors.map((c) => ({
+      rows: switches.connectors.map((c) => senderMark({
         key: `c-${c.id}`, id: connectorRef(c.id), label: c.name, description: tc('tools.connectorDescribe'),
         note: c.gone ? tc('tools.gone') : (c.hint || ''), on: !c.off, usable: c.usable, reason: c.reason, onToggle: (on) => switches.toggleMCP(connectorRef(c.id), on), ...projectMark(c),
       })),

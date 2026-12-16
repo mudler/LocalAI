@@ -306,7 +306,7 @@
   "matrix.state.waiting": "Waiting for a person",
   "matrix.state.off": "Off",
   "matrix.state.unknown": "Not known",
-  "matrix.row.tools": "Change things; MCP and LocalAI tools",
+  "matrix.row.tools": "Changes, MCP tools, images and speech",
   "matrix.toolRow": "{{addon}}: {{tool}}",
   "matrix.detail.label": "Why a cell says No or Off",
   "matrix.detail.none": "Choose a cell to read why.",
