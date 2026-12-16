@@ -585,6 +585,59 @@ var _ = Describe("Anthropic API E2E test", func() {
 				Expect(len(fullText)).To(BeNumerically("<", 200), "Content should not be duplicated")
 			})
 
+			DescribeTable("streams the reasoning as it is generated, before the answer",
+				func(prompt string, maxTokens int, blockTypes []string) {
+					stream := client.Messages.NewStreaming(context.TODO(), anthropic.MessageNewParams{
+						Model:     "mock-model",
+						MaxTokens: int64(maxTokens),
+						Thinking:  anthropic.ThinkingConfigParamOfEnabled(1024),
+						Messages: []anthropic.MessageParam{
+							anthropic.NewUserMessage(anthropic.NewTextBlock(prompt)),
+						},
+						Tools: []anthropic.ToolUnionParam{{
+							OfTool: &anthropic.ToolParam{
+								Name: "get_weather",
+								InputSchema: anthropic.ToolInputSchemaParam{
+									Type: constant.ValueOf[constant.Object](),
+									Properties: map[string]any{
+										"location": map[string]any{"type": "string"},
+										"unit":     map[string]any{"type": "string"},
+										"days":     map[string]any{"type": "integer"},
+									},
+								},
+							},
+						}},
+					})
+
+					message := anthropic.Message{}
+					var thinkingDeltas []string
+
+					for stream.Next() {
+						event := stream.Current()
+						Expect(message.Accumulate(event)).To(Succeed())
+
+						if e, ok := event.AsAny().(anthropic.ContentBlockDeltaEvent); ok && e.Delta.Type == "thinking_delta" {
+							thinkingDeltas = append(thinkingDeltas, e.Delta.Thinking)
+						}
+					}
+
+					Expect(stream.Err()).ToNot(HaveOccurred())
+					Expect(thinkingDeltas).To(Equal([]string{" mull", " mull", " mull"}))
+
+					var types []string
+					for _, block := range message.Content {
+						types = append(types, string(block.Type))
+					}
+					Expect(types).To(Equal(blockTypes))
+					Expect(message.Content[0].Thinking).To(Equal(" mull mull mull"))
+					Expect(message.Content[0].Signature).ToNot(BeEmpty())
+				},
+				Entry("with a text answer", "MOCK_BENCH reasoning=3 n=2 deltas=1 msg=1", 1024, []string{"thinking", "text"}),
+				Entry("with text and a tool call", "MOCK_BENCH reasoning=3 n=2 tool=1 calls=1 deltas=1 msg=1", 1024, []string{"thinking", "text", "tool_use"}),
+				Entry("with a tool call only", "MOCK_BENCH reasoning=3 n=0 tool=1 calls=1 deltas=1 msg=1", 1024, []string{"thinking", "tool_use"}),
+				Entry("cut by max_tokens before the answer", "MOCK_BENCH reasoning=3 n=0 deltas=1 msg=1", 3, []string{"thinking"}),
+			)
+
 			It("handles tool calls via ChatDeltas in non-streaming mode", func() {
 				message, err := client.Messages.New(context.TODO(), anthropic.MessageNewParams{
 					Model:     "mock-model-autoparser",
