@@ -98,6 +98,7 @@ const Traces = page('traces', () => import('./pages/Traces'))
 const P2P = page('p2p', () => import('./pages/P2P'))
 const P2PSettings = page('p2p', () => import('./pages/P2PSettings'))
 const Federation = page('p2p', () => import('./pages/Federation'))
+const P2PGroups = page('p2p', () => import('./pages/P2PGroups'))
 const Collections = page('collections', () => import('./pages/Collections'))
 const ModelEditor = page(null, () => import('./pages/ModelEditor'))
 // Rendered by Models, through its <Outlet/>: the list stays mounted behind it.
@@ -357,6 +358,7 @@ const appChildren = [
       { path: 'p2p', element: <Admin><P2P /></Admin> },
       { path: 'p2p/settings', element: <Admin><P2PSettings /></Admin> },
       { path: 'p2p/federation', element: <Admin><Federation /></Admin> },
+      { path: 'p2p/groups', element: <Admin><P2PGroups /></Admin> },
       { path: 'nodes', element: <Admin><Nodes /></Admin> },
       { path: 'nodes/add', element: <Admin><AddNode /></Admin> },
       { path: 'nodes/split/:id', element: <Admin><SplitWorkerDetail /></Admin> },

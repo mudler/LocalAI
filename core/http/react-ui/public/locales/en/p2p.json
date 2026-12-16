@@ -7,7 +7,8 @@
     "label": "P2P",
     "devices": "Devices and invites",
     "federation": "Federation",
-    "settings": "Settings"
+    "settings": "Settings",
+    "groups": "Groups"
   },
   "mode": {
     "off": {
@@ -538,6 +539,67 @@
       "open": "Rename",
       "title": "Rename the phone",
       "save": "Save"
+    }
+  },
+  "groups": {
+    "title": "Sharing groups",
+    "loadFailed": "Could not read the sharing groups.",
+    "note": "A sharing group is a named set of paired devices and local accounts, such as your family. Every member sees the resources shared with the group. It is not a federation group, which serves one model name from several instances.",
+    "new": "New group",
+    "edit": "Edit",
+    "delete": "Delete",
+    "created": "Group {{name}} created.",
+    "saved": "Group {{name}} saved.",
+    "deleted": "Group {{name}} deleted.",
+    "deleteTitle": "Delete {{name}}?",
+    "deleteBody": "Its members stop seeing what only this group shares. The devices, accounts and resources stay.",
+    "deleteConfirm": "Delete group",
+    "empty": {
+      "title": "No sharing groups yet",
+      "body": "Make a group of paired devices, then choose what to share with it."
+    },
+    "list": {
+      "title": "Groups",
+      "caption": "Sharing groups with their members",
+      "col": {
+        "name": "Name",
+        "members": "Devices",
+        "people": "People",
+        "shares": "Shared",
+        "actions": "Actions"
+      },
+      "noMembers": "No devices",
+      "noPeople": "None",
+      "unpaired": "No longer paired: it sees nothing",
+      "unpairedShort": "unpaired"
+    },
+    "kind": {
+      "remote": "Remotes",
+      "federation": "Federation groups",
+      "folder": "Folders",
+      "agent": "Agents"
+    },
+    "matrix": {
+      "title": "What is shared with whom",
+      "note": "Tick a cell to share the resource with the group. Members see it on their instances.",
+      "caption": "Resources by sharing groups",
+      "resource": "Resource",
+      "empty": "There is nothing to share yet. Add a remote or a federation group first.",
+      "cell": "Share {{resource}} with {{group}}",
+      "changeFailed": "Could not change the sharing: {{message}}"
+    },
+    "sheet": {
+      "newTitle": "New sharing group",
+      "editTitle": "Edit sharing group",
+      "description": "Choose who belongs to the group.",
+      "save": "Save",
+      "name": "Name",
+      "namePlaceholder": "Family",
+      "members": "Paired devices ({{count}})",
+      "membersHint": "These devices see what the group shares.",
+      "noDevices": "No paired devices yet. Pair a device first.",
+      "people": "Local accounts ({{count}})",
+      "peopleHint": "The people of this instance that belong to the group."
     }
   }
 }

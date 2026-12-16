@@ -551,6 +551,7 @@ func RegisterLocalAIRoutes(router *echo.Echo,
 					"devices":       "/api/p2p/devices",
 					"relays":        "/api/p2p/relays",
 					"split_workers": "/api/p2p/split-workers",
+					"groups":        "/api/p2p/groups",
 				},
 				"settings": map[string]string{
 					"get":    "/api/settings",
