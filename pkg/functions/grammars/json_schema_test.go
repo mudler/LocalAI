@@ -478,6 +478,38 @@ realvalue
 			Expect(grammar).To(ContainSubstring(`root ::= "{" space "}" space`))
 		})
 
+		It("builds a nested object whose schema has properties but no type", func() {
+			schema := `{
+				"type": "object",
+				"properties": {
+					"location": {
+						"properties": {
+							"city": {"type": "string"}
+						}
+					}
+				}
+			}`
+
+			grammar, err := NewJSONSchemaConverter("").GrammarFromBytes([]byte(schema))
+			Expect(err).To(BeNil())
+			Expect(grammar).To(ContainSubstring(`root-location ::= "{" space "\"city\"" space ":" space string "}" space`))
+		})
+
+		It("builds an array, not an empty object, for a schema with items but no type", func() {
+			schema := `{
+				"type": "object",
+				"properties": {
+					"tags": {
+						"items": {"type": "string"}
+					}
+				}
+			}`
+
+			grammar, err := NewJSONSchemaConverter("").GrammarFromBytes([]byte(schema))
+			Expect(err).To(BeNil())
+			Expect(grammar).To(ContainSubstring(`root-tags ::= "[" space (string ("," space string)*)? "]" space`))
+		})
+
 		It("handles multi-type array definitions like [string, null]", func() {
 			// Type defined as an array should not panic
 			multiTypeSchema := `{
