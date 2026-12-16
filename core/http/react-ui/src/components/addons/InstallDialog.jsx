@@ -8,7 +8,7 @@ import Dialog from '../Dialog'
 import { EntryAdds, UnknownNotice, UntrustedNotice } from './AddonBits'
 import { shortDigest, signedBy, skillShadowNotes, untrustedSource } from './addonState'
 import { skillInstallNoticeKey } from '../../utils/chatSkills'
-import { describeInstallRefusal, describeOutcome, lockWords } from './errors'
+import { describeInstallRefusal, describeOutcome, describePreviewError, lockWords } from './errors'
 import Callout from '../ui/Callout'
 import HostAccessList, { UnavailableOps } from './HostAccessList'
 import CredentialHosts from './CredentialHosts'
@@ -206,7 +206,7 @@ export default function InstallDialog({ entry, flow, actions, onClose, installed
           {host.status === 'loading' && <p className="ao-quiet" role="status" data-testid="hostaccess-loading">{t(host.slow ? 'hostAccess.loadingSlow' : 'hostAccess.loading')}</p>}
           {host.status === 'error' && (
             <Callout tone="warn" testId="hostaccess-error" actions={<Button size="sm" icon="refresh" onClick={host.retry}>{t('catalog.retry')}</Button>}>
-              {t('hostAccess.previewFailed')}
+              {describePreviewError(host.error, t)}
             </Callout>
           )}
           {queued && host.status === 'ready' && host.preview.digest === 'unpinned' && (
