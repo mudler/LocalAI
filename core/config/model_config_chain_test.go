@@ -101,10 +101,10 @@ var _ = Describe("Failover chain capabilities", func() {
 		Expect(c.KnownUsecaseStrings).ToNot(ContainElement("FLAG_CHAT"))
 	})
 
-	It("does not inherit the usecases that are loaded by name", func() {
+	It("inherits the usecases of models that are bound by name", func() {
 		body := "backend: llama-cpp\nknown_usecases: [score]\n"
 		cl := load(map[string]string{"a": body, "b": body, "chain": chain("a", "b")})
-		Expect(get(cl, "chain").HasUsecases(FLAG_SCORE)).To(BeFalse())
+		Expect(get(cl, "chain").HasUsecases(FLAG_SCORE)).To(BeTrue())
 	})
 
 	It("reports the limits that are safe on every target", func() {

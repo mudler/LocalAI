@@ -68,6 +68,22 @@ func PromptCacheClearEndpoint(app *application.Application) echo.HandlerFunc {
 		scope := promptcachesvc.Scope{All: true}
 		if req.Model != "" {
 			cfg, ok := app.ModelConfigLoader().GetModelConfig(req.Model)
+			if ok && cfg.IsFailover() {
+				// A chain's prompts are cached under its targets' weights.
+				var total PromptCacheClearResponse
+				for _, t := range cfg.ChainTargets() {
+					if t.Model == "" {
+						continue
+					}
+					res, err := app.PromptCacheNodes().Purge(c.Request().Context(), promptcachesvc.ModelScope(t.Model))
+					if err != nil {
+						xlog.Warn("prompt cache clear failed", "model", t.Name, "error", err)
+						return promptCacheError(c, http.StatusInternalServerError, "could not clear the prompt cache")
+					}
+					total.Files, total.Bytes = total.Files+res.Files, total.Bytes+res.Bytes
+				}
+				return c.JSON(http.StatusOK, total)
+			}
 			if !ok || cfg.Model == "" {
 				return promptCacheError(c, http.StatusNotFound, "model not found")
 			}

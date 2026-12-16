@@ -23,6 +23,7 @@ import (
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/http/middleware"
 	"github.com/mudler/LocalAI/core/schema"
+	"github.com/mudler/LocalAI/core/services/failover"
 	"github.com/mudler/LocalAI/pkg/audio"
 	"github.com/mudler/LocalAI/pkg/grpc/proto"
 	"github.com/mudler/LocalAI/pkg/model"
@@ -302,80 +303,86 @@ func AudioTransformStreamEndpoint(app *application.Application) echo.HandlerFunc
 		ctx, cancel := context.WithCancel(c.Request().Context())
 		defer cancel()
 
-		stream, err := backend.ModelAudioTransformStream(ctx, app.ModelLoader(), app.ApplicationConfig(), *cfg)
-		if err != nil {
-			sendWSError(ws, fmt.Sprintf("failed to open transform stream: %v", err))
-			return nil
-		}
-
 		sampleFormat, err := parseSampleFormat(ctrl.SampleFormat)
 		if err != nil {
 			sendWSError(ws, err.Error())
 			return nil
 		}
-		if err := stream.Send(buildConfigRequest(sampleFormat, &ctrl)); err != nil {
-			sendWSError(ws, fmt.Sprintf("backend send config: %v", err))
-			return nil
-		}
 
-		var wg sync.WaitGroup
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			for {
-				resp, err := stream.Recv()
-				if err != nil {
-					if !errors.Is(err, io.EOF) {
-						sendWSError(ws, fmt.Sprintf("backend recv: %v", err))
-					}
-					return
-				}
-				if err := ws.WriteMessage(websocket.BinaryMessage, resp.Pcm); err != nil {
-					return
-				}
-			}
-		}()
-
-		// Per-connection scratch for stereo de-interleaving — avoids two
-		// allocs per inbound binary frame at the 16 ms cadence.
-		var audioBuf, refBuf []byte
-	readLoop:
-		for {
-			mt, payload, err := ws.ReadMessage()
+		// A chain's session stays on the target that accepted the stream.
+		err = failover.Run(ctx, app.FailoverManager(), app.ModelConfigLoader(), app.ApplicationConfig(), cfg, func(ctx context.Context, cfg *config.ModelConfig, commit func()) error {
+			stream, err := backend.ModelAudioTransformStream(ctx, app.ModelLoader(), app.ApplicationConfig(), *cfg)
 			if err != nil {
-				_ = stream.CloseSend()
-				break readLoop
+				return fmt.Errorf("failed to open transform stream: %w", err)
 			}
-			switch mt {
-			case websocket.BinaryMessage:
-				audio, ref := splitStereoFrameInto(payload, sampleFormat, &audioBuf, &refBuf)
-				if err := stream.Send(&proto.AudioTransformFrameRequest{
-					Payload: &proto.AudioTransformFrameRequest_Frame{
-						Frame: &proto.AudioTransformFrame{
-							AudioPcm:     audio,
-							ReferencePcm: ref,
-						},
-					},
-				}); err != nil {
-					sendWSError(ws, fmt.Sprintf("backend send frame: %v", err))
+			if err := stream.Send(buildConfigRequest(sampleFormat, &ctrl)); err != nil {
+				return fmt.Errorf("backend send config: %w", err)
+			}
+			commit()
+
+			var wg sync.WaitGroup
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				for {
+					resp, err := stream.Recv()
+					if err != nil {
+						if !errors.Is(err, io.EOF) {
+							sendWSError(ws, fmt.Sprintf("backend recv: %v", err))
+						}
+						return
+					}
+					if err := ws.WriteMessage(websocket.BinaryMessage, resp.Pcm); err != nil {
+						return
+					}
+				}
+			}()
+
+			// Per-connection scratch for stereo de-interleaving — avoids two
+			// allocs per inbound binary frame at the 16 ms cadence.
+			var audioBuf, refBuf []byte
+		readLoop:
+			for {
+				mt, payload, err := ws.ReadMessage()
+				if err != nil {
 					_ = stream.CloseSend()
 					break readLoop
 				}
-			case websocket.TextMessage:
-				var ctrl schema.AudioTransformStreamControl
-				if err := json.Unmarshal(payload, &ctrl); err != nil {
-					sendWSError(ws, "invalid mid-stream JSON: "+err.Error())
-					continue
-				}
-				switch ctrl.Type {
-				case schema.AudioTransformCtrlSessionUpdate:
-					_ = stream.Send(buildConfigRequest(sampleFormat, &ctrl))
-				case schema.AudioTransformCtrlSessionClose:
-					_ = stream.CloseSend()
+				switch mt {
+				case websocket.BinaryMessage:
+					audio, ref := splitStereoFrameInto(payload, sampleFormat, &audioBuf, &refBuf)
+					if err := stream.Send(&proto.AudioTransformFrameRequest{
+						Payload: &proto.AudioTransformFrameRequest_Frame{
+							Frame: &proto.AudioTransformFrame{
+								AudioPcm:     audio,
+								ReferencePcm: ref,
+							},
+						},
+					}); err != nil {
+						sendWSError(ws, fmt.Sprintf("backend send frame: %v", err))
+						_ = stream.CloseSend()
+						break readLoop
+					}
+				case websocket.TextMessage:
+					var ctrl schema.AudioTransformStreamControl
+					if err := json.Unmarshal(payload, &ctrl); err != nil {
+						sendWSError(ws, "invalid mid-stream JSON: "+err.Error())
+						continue
+					}
+					switch ctrl.Type {
+					case schema.AudioTransformCtrlSessionUpdate:
+						_ = stream.Send(buildConfigRequest(sampleFormat, &ctrl))
+					case schema.AudioTransformCtrlSessionClose:
+						_ = stream.CloseSend()
+					}
 				}
 			}
+			wg.Wait()
+			return nil
+		})
+		if err != nil {
+			sendWSError(ws, err.Error())
 		}
-		wg.Wait()
 		return nil
 	}
 }

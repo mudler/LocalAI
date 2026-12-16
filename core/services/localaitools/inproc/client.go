@@ -72,6 +72,8 @@ type Client struct {
 	SystemState  *system.SystemState
 	ConfigLoader *config.ModelConfigLoader
 	ModelLoader  *model.ModelLoader
+	// Chains resolves a failover chain named to LoadModel; nil without failover.
+	Chains       *failover.Manager
 	Gallery      *galleryop.GalleryService
 	NodeRegistry *nodes.NodeRegistry
 	// WorkerHistory reads the history of this machine in single mode.
@@ -562,7 +564,7 @@ func (c *Client) LoadModel(ctx context.Context, model string) ([]string, error) 
 	// Reuse the same preload path the REST /backend/load endpoint uses, so a
 	// pipeline model loads all its sub-models and the behaviour stays identical
 	// across the in-process and HTTP clients.
-	return backend.PreloadModelByName(ctx, c.ConfigLoader, c.ModelLoader, c.AppConfig, model)
+	return backend.PreloadModelByName(ctx, c.ConfigLoader, c.ModelLoader, c.AppConfig, c.Chains, model)
 }
 
 // ---- Model aliases ----

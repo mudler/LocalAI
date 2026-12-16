@@ -21,6 +21,7 @@ import (
 	"github.com/mudler/LocalAI/core/schema"
 	"github.com/mudler/LocalAI/core/templates"
 	"github.com/mudler/LocalAI/pkg/functions"
+	"github.com/mudler/LocalAI/pkg/grpc/proto"
 	"github.com/mudler/LocalAI/pkg/model"
 	reason "github.com/mudler/LocalAI/pkg/reasoning"
 	"github.com/mudler/LocalAI/pkg/utils"
@@ -1161,7 +1162,12 @@ func handleBackgroundNonStream(ctx context.Context, store *ResponseStore, respon
 }
 
 // handleBackgroundStream handles background streaming responses with event buffering
-func handleBackgroundStream(ctx context.Context, store *ResponseStore, responseID string, createdAt int64, input *schema.OpenResponsesRequest, cfg *config.ModelConfig, ml *model.ModelLoader, cl *config.ModelConfigLoader, appConfig *config.ApplicationConfig, predInput string, openAIReq *schema.OpenAIRequest, funcs functions.Functions, shouldUseFn bool, shouldStore bool, mcpExecutor mcpTools.ToolExecutor, evaluator *templates.Evaluator) (*schema.ORResponseResource, error) {
+// routedInference runs one model call of a response through a failover chain:
+// it calls run with the config, request and prompt of the target to try, and
+// calls it again for the next target while no token has been sent.
+type routedInference func(ctx context.Context, tokens func(string, backend.TokenUsage) bool, run func(cfg *config.ModelConfig, req *schema.OpenAIRequest, prompt string, tokens func(string, backend.TokenUsage) bool) error) error
+
+func handleBackgroundStream(ctx context.Context, store *ResponseStore, responseID string, createdAt int64, input *schema.OpenResponsesRequest, cfg *config.ModelConfig, ml *model.ModelLoader, cl *config.ModelConfigLoader, appConfig *config.ApplicationConfig, predInput string, openAIReq *schema.OpenAIRequest, funcs functions.Functions, shouldUseFn bool, shouldStore bool, mcpExecutor mcpTools.ToolExecutor, evaluator *templates.Evaluator, routed ...routedInference) (*schema.ORResponseResource, error) {
 	// Calls to namespace members leave with their namespace and name restored.
 	toolNames := namespacedToolNames(input.Tools)
 	// Populate openAIReq fields for ComputeChoices
@@ -1271,7 +1277,21 @@ func handleBackgroundStream(ctx context.Context, store *ResponseStore, responseI
 		cb := func(s string, c *[]schema.Choice) {
 			result = s
 		}
-		choices, tokenUsage, chatDeltas, err := openaiEndpoint.ComputeChoices(openAIReq, predInput, cfg, cl, appConfig, ml, cb, tokenCallback)
+		var choices []schema.Choice
+		var tokenUsage backend.TokenUsage
+		var chatDeltas []*proto.ChatDelta
+		var err error
+		if len(routed) > 0 {
+			// The target that answers can differ from the one planned;
+			// its config reads the answer.
+			err = routed[0](ctx, tokenCallback, func(served *config.ModelConfig, req *schema.OpenAIRequest, prompt string, cbToken func(string, backend.TokenUsage) bool) (err error) {
+				cfg = served
+				choices, tokenUsage, chatDeltas, err = openaiEndpoint.ComputeChoices(req, prompt, served, cl, appConfig, ml, cb, cbToken)
+				return err
+			})
+		} else {
+			choices, tokenUsage, chatDeltas, err = openaiEndpoint.ComputeChoices(openAIReq, predInput, cfg, cl, appConfig, ml, cb, tokenCallback)
+		}
 		if err != nil {
 			return nil, fmt.Errorf("model inference failed: %w", err)
 		}

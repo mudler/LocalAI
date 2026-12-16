@@ -119,6 +119,7 @@ func RegisterMiddlewareRoutes(e *echo.Echo, app *application.Application) {
 		app.ModelConfigLoader(),
 		app.ApplicationConfig(),
 		middleware.NewClassifierDeps(app),
+		app.FailoverManager(),
 	)
 	e.POST("/api/router/decide", adminOnly(app, decideHandler))
 

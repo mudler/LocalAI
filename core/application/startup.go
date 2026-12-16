@@ -686,7 +686,7 @@ func New(opts ...config.AppOption) (*Application, error) {
 			// Same path as POST /backend/load: a realtime pipeline model expands
 			// to its sub-models, and load failures are recorded as model_load
 			// traces.
-			if _, err := backend.PreloadModelByName(options.Context, application.ModelConfigLoader(), application.ModelLoader(), options, m); err != nil {
+			if _, err := backend.PreloadModelByName(options.Context, application.ModelConfigLoader(), application.ModelLoader(), options, application.FailoverManager(), m); err != nil {
 				return nil, err
 			}
 		}

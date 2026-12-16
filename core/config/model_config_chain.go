@@ -14,12 +14,6 @@ import (
 // request. The loader hands out a chain together with copies of its targets
 // (chainTargets), and the capability methods of ModelConfig read them.
 
-// chainReservedUsecases are never inherited by a chain: the models that have
-// them are loaded by their own name, without failover resolution. A chain that
-// declares one in known_usecases still has it.
-const chainReservedUsecases = FLAG_SCORE | FLAG_TOKEN_CLASSIFY | FLAG_DECISIONS |
-	FLAG_MOTION | FLAG_REALTIME_AUDIO
-
 // withChainTargetsLocked attaches to a chain copies of the targets that can
 // serve it, with aliases resolved. It returns any other config unchanged. The
 // loader lock must be held.
@@ -87,9 +81,6 @@ func (c *ModelConfig) chainHasUsecases(u ModelConfigUsecase) bool {
 		}
 		return u&*c.KnownUsecases == u
 	}
-	if u&chainReservedUsecases != 0 {
-		return false
-	}
 	return c.everyTarget(func(t *ModelConfig) bool { return t.HasUsecases(u) })
 }
 
@@ -131,6 +122,21 @@ func (c *ModelConfig) EffectiveMCP() MCPConfig {
 		out.Auto = out.Auto && t.MCP.Auto
 	}
 	return out
+}
+
+// ApplyChainMCP gives a copy of a chain's target the MCP servers of the chain,
+// the set EffectiveMCP reports, so that every target of a chain offers the same
+// tools.
+func (c *ModelConfig) ApplyChainMCP(chain *ModelConfig) {
+	if !chain.IsFailover() {
+		return
+	}
+	c.MCP = chain.EffectiveMCP()
+	// The session cache is keyed by model name; the chain's servers must not
+	// share the sessions of the target's own.
+	if chain.MCP.HasMCPServers() {
+		c.mcpSessionKey = chain.Name
+	}
 }
 
 // ChainContextSize is the smallest context_size of a chain's targets, or 0

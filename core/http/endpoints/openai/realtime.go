@@ -873,7 +873,7 @@ func runRealtimeSession(application *application.Application, t Transport, model
 		defer stop()
 	}
 	cl := application.ModelConfigLoader()
-	cfg, err := cl.LoadModelConfigFileByNameDefaultOptions(model, application.ApplicationConfig())
+	cfg, err := loadSessionConfig(cl, application.ApplicationConfig(), application.FailoverManager(), model)
 	if err != nil {
 		xlog.Error("failed to load model config", "error", err)
 		sendError(t, "model_load_error", "Failed to load model config", "", "")
@@ -1085,6 +1085,7 @@ func runRealtimeSession(application *application.Application, t Transport, model
 			application.ModelLoader(),
 			application.ApplicationConfig(),
 			application.VoiceRegistry(),
+			stagesOf(m),
 		)
 		if gerr != nil {
 			xlog.Error("failed to initialize voice recognition gate", "error", gerr)
@@ -1113,9 +1114,15 @@ func runRealtimeSession(application *application.Application, t Transport, model
 		// summary_model stays lazy — it only runs off the response path.)
 		var gateErr error
 		if session.voiceGate != nil {
-			_, gateErr = backend.PreloadStages(context.Background(), application.ModelLoader(), application.ApplicationConfig(), []backend.PreloadStage{
+			stages := []backend.PreloadStage{
 				{Role: config.PipelineStageVoiceRecognition, Cfg: session.voiceGate.recCfg},
-			})
+			}
+			// A chain warms through its failover plan.
+			if sr := stagesOf(m); sr != nil {
+				gateErr = sr.warmStages(context.Background(), application.ModelLoader(), application.ApplicationConfig(), stages)
+			} else {
+				_, gateErr = backend.PreloadStages(context.Background(), application.ModelLoader(), application.ApplicationConfig(), stages)
+			}
 		}
 		if err := errors.Join(<-warmErr, gateErr); err != nil {
 			xlog.Error("realtime warmup failed", "model", model, "error", err)
@@ -1137,7 +1144,7 @@ func runRealtimeSession(application *application.Application, t Transport, model
 		summaryModelName := session.SummaryModel
 		sid := sessionID
 		session.summarizerFactory = func() (Model, error) {
-			summaryCfg, lerr := application.ModelConfigLoader().LoadModelConfigFileByNameDefaultOptions(summaryModelName, application.ApplicationConfig())
+			summaryCfg, lerr := loadSessionConfig(application.ModelConfigLoader(), application.ApplicationConfig(), application.FailoverManager(), summaryModelName)
 			if lerr != nil {
 				return nil, fmt.Errorf("load summary model config %q: %w", summaryModelName, lerr)
 			}
@@ -1604,7 +1611,7 @@ func updateTransSession(session *Session, update *types.SessionUnion, cl *config
 	session.TranscriptionOnly = true
 
 	if trUpd != nil && trUpd.Model != "" && trUpd.Model != trCur.Model {
-		cfg, err := cl.LoadModelConfigFileByNameDefaultOptions(trUpd.Model, appConfig)
+		cfg, err := loadSessionConfig(cl, appConfig, fm, trUpd.Model)
 		if err != nil {
 			return err
 		}
@@ -1677,7 +1684,11 @@ func updateSession(session *Session, update *types.SessionUnion, cl *config.Mode
 	candidateTranscription := session.InputAudioTranscription
 
 	if rt.Model != "" && session.s2s == nil {
-		cfg, err := cl.LoadModelConfigFileByNameDefaultOptions(rt.Model, appConfig)
+		var fm *failover.Manager
+		if routing != nil {
+			fm = routing.Failover
+		}
+		cfg, err := loadSessionConfig(cl, appConfig, fm, rt.Model)
 		if err != nil {
 			return err
 		}

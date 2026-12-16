@@ -4,6 +4,7 @@ package backend
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"regexp"
 	"slices"
@@ -13,8 +14,11 @@ import (
 
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/schema"
+	"github.com/mudler/LocalAI/core/services/failover"
 	"github.com/mudler/LocalAI/pkg/functions"
 	"github.com/mudler/LocalAI/pkg/model"
+	"google.golang.org/grpc/codes"
+	grpcstatus "google.golang.org/grpc/status"
 )
 
 // SoundExpansion contains neutral music fields, before backend family mapping.
@@ -146,7 +150,7 @@ func soundExpansionTools() string {
 
 // ExpandSoundRequest uses an installed chat model and preserves explicit controls.
 // Callers must stop before audio generation if this returns an error.
-func ExpandSoundRequest(ctx context.Context, input schema.ElevenLabsSoundGenerationRequest, cl *config.ModelConfigLoader, ml *model.ModelLoader, app *config.ApplicationConfig) (schema.ElevenLabsSoundGenerationRequest, error) {
+func ExpandSoundRequest(ctx context.Context, input schema.ElevenLabsSoundGenerationRequest, cl *config.ModelConfigLoader, ml *model.ModelLoader, app *config.ApplicationConfig, chains *failover.Manager) (schema.ElevenLabsSoundGenerationRequest, error) {
 	if input.ExpansionModel == nil {
 		return input, nil
 	}
@@ -167,21 +171,6 @@ func ExpandSoundRequest(ctx context.Context, input schema.ElevenLabsSoundGenerat
 	if !slices.Contains(cfg.Capabilities(), config.UsecaseChat) {
 		return input, fmt.Errorf("expansion_model %q does not support chat; select a chat model", name)
 	}
-	// Native tool calls require the llama.cpp tokenizer-template path.
-	if model.CanonicalBackend(cfg.Backend) != model.LLamaCPP {
-		return input, fmt.Errorf("expansion_model %q requires native tool calls; select a llama-cpp chat model", name)
-	}
-	if !cfg.TemplateConfig.UseTokenizerTemplate {
-		return input, fmt.Errorf("expansion_model %q requires tokenizer-template tool support; select a llama-cpp chat model with use_tokenizer_template enabled", name)
-	}
-	// Explicit grammar suppresses native tools. Clear it only on this value copy.
-	cfg.Grammar = ""
-	// GetModelConfig returns a value copy. Replace pointers instead of changing
-	// the installed model's output limit or sampling configuration in place.
-	tokens := 2048
-	temperature := 0.2
-	cfg.Maxtokens = &tokens
-	cfg.Temperature = &temperature
 	controls, _ := json.Marshal(struct {
 		Text         string `json:"description"`
 		Instrumental *bool  `json:"instrumental,omitempty"`
@@ -189,14 +178,40 @@ func ExpandSoundRequest(ctx context.Context, input schema.ElevenLabsSoundGenerat
 	}{input.Text, input.Instrumental, soundLanguage(input)})
 	prompt := soundExpansionInstruction + "\n" + string(controls)
 	messages := schema.Messages{{Role: "user", Content: prompt, StringContent: prompt}}
-	infer, err := ModelInference(ctx, "", messages, nil, nil, nil, ml, &cfg, cl, app, nil, soundExpansionTools(), "required", nil, nil, nil, nil)
-	if err != nil {
-		return input, fmt.Errorf("could not load expansion_model %q; check the model configuration: %w", name, err)
-	}
-	if err := ctx.Err(); err != nil {
-		return input, err
-	}
-	response, err := infer()
+	var response LLMResponse
+	err := failover.Run(ctx, chains, cl, app, &cfg, func(ctx context.Context, served *config.ModelConfig, _ func()) error {
+		// Native tool calls require the llama.cpp tokenizer-template path. A
+		// chain's target without it is skipped, not counted as failed.
+		unusable := ""
+		if model.CanonicalBackend(served.Backend) != model.LLamaCPP {
+			unusable = fmt.Sprintf("expansion_model %q requires native tool calls; select a llama-cpp chat model", name)
+		} else if !served.TemplateConfig.UseTokenizerTemplate {
+			unusable = fmt.Sprintf("expansion_model %q requires tokenizer-template tool support; select a llama-cpp chat model with use_tokenizer_template enabled", name)
+		}
+		if unusable != "" {
+			if cfg.IsFailover() {
+				return grpcstatus.Error(codes.Unimplemented, unusable)
+			}
+			return errors.New(unusable)
+		}
+		// Change a copy, never the installed model's config.
+		runtime := *served
+		// Explicit grammar suppresses native tools.
+		runtime.Grammar = ""
+		tokens := 2048
+		temperature := 0.2
+		runtime.Maxtokens = &tokens
+		runtime.Temperature = &temperature
+		infer, err := ModelInference(ctx, "", messages, nil, nil, nil, ml, &runtime, cl, app, nil, soundExpansionTools(), "required", nil, nil, nil, nil)
+		if err != nil {
+			return fmt.Errorf("could not load expansion_model %q; check the model configuration: %w", name, err)
+		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		response, err = infer()
+		return err
+	})
 	if err != nil {
 		return input, fmt.Errorf("expansion_model %q failed to return the required tool call; retry or select another chat model: %w", name, err)
 	}

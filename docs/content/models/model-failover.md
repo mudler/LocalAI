@@ -71,7 +71,9 @@ web UI (including the chat), the model listings (`/v1/models/capabilities`,
 - `context_size`: the smallest of the targets.
 - TTS voices: the voices that all targets have.
 - MCP servers: the chain's own `mcp:` block, else the servers of the targets
-  when all of them have the same ones.
+  when all of them have the same ones. This set applies to every target of the
+  chain, in the web UI and in `/v1` requests alike. A server that only some
+  targets declare is not offered.
 - Where the data goes: a chain is remote when any target is remote.
 
 To set the usecases yourself, add `known_usecases` to the chain. The list then
@@ -90,9 +92,34 @@ A target only gives what LocalAI knows about it. If a chain is missing from a
 picker, check that each target is listed there. A `cloud-proxy` or
 `localai-proxy` model usually needs its own `known_usecases`.
 
-The score, token classification, decisions, motion and realtime audio usecases
-are not taken from the targets, because LocalAI loads these models by their own
-name, without failover.
+## Where a chain works
+
+You can write a chain name wherever you can write a model name or an alias:
+
+- the `model` of any API request, over HTTP or WebSocket (the Responses
+  WebSocket, the audio transformation stream and the realtime API)
+- `router.candidates`, `router.fallback`, `router.classifier_model`,
+  `router.knn.embedding_model` and the embedding cache model
+- `pipeline` stages, `pipeline.classifier.model`,
+  `pipeline.voice_recognition.model` and the summary model of a realtime
+  session
+- `pii.detectors` and the default PII detectors
+- the compressor model of chat history compression
+- `expansion_model` of sound generation, and `/backend/load`
+
+Health and retry work in all these places. Some points to note:
+
+- A session that stays on one backend (a motion session, an audio
+  transformation stream, a realtime session whose model is itself a chain)
+  takes a healthy target when it starts and keeps it.
+- A scoring classifier builds its prompt with the chat template of the active
+  target. Give all targets of such a chain the same template.
+- The targets of an embedding chain must produce vectors in the same embedding
+  space, for example the same model on two hosts. LocalAI cannot check this.
+- A PII detector chain applies its own `pii_detection` block. Without one, it
+  applies the block of the active target.
+- The Responses WebSocket cannot filter PII. A chain whose active target has
+  PII filtering is refused there, and such a target is skipped on a retry.
 
 ## How the target is chosen
 
@@ -199,6 +226,9 @@ pipeline:
   llm: assistant-llm
   tts: voice-chain
 ```
+
+The session model can also be a chain, of pipeline models for example. LocalAI
+then picks a healthy target when the session starts.
 
 LocalAI resolves the chain for every call of the stage, in full pipelines and
 in transcription-only and sound-detection-only sessions. When a chain switches,

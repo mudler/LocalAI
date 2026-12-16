@@ -64,6 +64,48 @@ func (r *stageRouter) resolveStage(stage string, cfg *config.ModelConfig) (*conf
 	return r.stageTargetConfig(st.Active)
 }
 
+// stageClassifier is the stage name of pipeline.classifier.model.
+const stageClassifier = "classifier"
+
+// chainConfig returns the config of the chain that stage names, or nil.
+func (r *stageRouter) chainConfig(cl *config.ModelConfigLoader, stage string) *config.ModelConfig {
+	if !r.isChainStage(stage) {
+		return nil
+	}
+	cfg, ok := cl.GetModelConfig(r.stageChains[stage])
+	if !ok {
+		return nil
+	}
+	return &cfg
+}
+
+// activeConfig returns the target that serves a chain stage now, else base.
+func (r *stageRouter) activeConfig(stage string, base *config.ModelConfig) *config.ModelConfig {
+	if !r.isChainStage(stage) {
+		return base
+	}
+	st, ok := r.failover.ChainStatus(r.stageChains[stage])
+	if !ok {
+		return base
+	}
+	cfg, err := r.stageTargetConfig(st.Active)
+	if err != nil {
+		return base
+	}
+	return cfg
+}
+
+// loadSessionConfig loads the config that a session, or a session update,
+// names. An alias gives its target and a failover chain the target that a new
+// request would get.
+func loadSessionConfig(cl *config.ModelConfigLoader, appConfig *config.ApplicationConfig, fm *failover.Manager, name string) (*config.ModelConfig, error) {
+	cfg, err := cl.LoadModelConfigFileByNameDefaultOptions(name, appConfig)
+	if err != nil {
+		return nil, err
+	}
+	return failover.Select(fm, cl, appConfig, cfg)
+}
+
 // isChainStage reports whether stage names a failover chain.
 func (r *stageRouter) isChainStage(stage string) bool {
 	_, ok := r.stageChains[stage]
@@ -76,6 +118,14 @@ func (r *stageRouter) hasChainStages() bool {
 }
 
 func (r *stageRouter) router() *stageRouter { return r }
+
+// stagesOf returns the stage router of a session model, or nil.
+func stagesOf(m Model) *stageRouter {
+	if sr, ok := m.(stageRouted); ok {
+		return sr.router()
+	}
+	return nil
+}
 
 // stageRouted is implemented by every realtime model that embeds a
 // stageRouter; the session uses it to send failover events.
