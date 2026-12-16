@@ -175,8 +175,11 @@ owner account that loses the admin role loses the root area with it.
 
 The owner's chats use the root area too: their collection tools
 (`list_collections`, `search_collection`) and the texts proposed for Knowledge
-work on the root collections. While the owner works in the root area, collections that
-other accounts share with the owner are not reachable. The old agent-pool items
+work on the root collections. The owner shares the root collections like any
+account shares its own (**Knowledge** → **Share**, `POST /api/collections/{name}/share`):
+the share belongs to the owner's account, and a person it is shared with searches,
+reads and, as an editor, writes the root collection. Collections that other accounts
+share with the owner are listed and searched next to the root ones. The old agent-pool items
 of no user are converted to the owner's account (see the list above). The
 chats' own data of the anonymous owner (chats, saved agents, triggers,
 connector bindings, notifications and files made with the chats while auth was
