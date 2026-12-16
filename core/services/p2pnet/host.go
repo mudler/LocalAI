@@ -30,6 +30,10 @@ const ProtoHTTP protocol.ID = "/localai/http/1"
 // instances (see package p2pshare). Only paired peers may open it.
 const ProtoFileShare protocol.ID = "/localai/fileshare/1"
 
+// ProtoAgentChat is the protocol of the chats with the agents that a paired
+// peer shares (see core/services/p2pagent). Only paired peers may open it.
+const ProtoAgentChat protocol.ID = "/localai/agentchat/1"
+
 // The protocols of the cluster tunnel over P2P: a worker opens one stream for
 // each lane of its tunnel to a frontend. The lanes are separate protocols so
 // that the bulk lane can be dialled with a Need of its own.

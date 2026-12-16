@@ -46,6 +46,10 @@ var RouteFeatureRegistry = []RouteFeature{
 	{"GET", "/api/p2p/me/devices", FeatureP2PPair},
 	{"PATCH", "/api/p2p/me/devices/:id", FeatureP2PPair},
 	{"DELETE", "/api/p2p/me/devices/:id", FeatureP2PPair},
+	// Agents that paired instances share: a user with chats lists them and
+	// chats with them. Sharing one is an administrator route.
+	{"GET", "/api/p2p/remote-agents", FeatureChats},
+	{"POST", "/api/p2p/remote-agents/:peer/:share/chat/completions", FeatureChats},
 	{"POST", "/api/chats", FeatureChats},
 	{"GET", "/api/chats", FeatureChats},
 	{"GET", "/api/chats/:id", FeatureChats},
