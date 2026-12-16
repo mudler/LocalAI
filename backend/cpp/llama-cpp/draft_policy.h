@@ -647,7 +647,8 @@ private:
             cur_sample = false;
             return 0;
         }
-        if (!active && b.surprise > 0) {
+        // A window that times plain decoding has to be timed: left untimed it would never end.
+        if (!active && b.timing < 0 && b.surprise > 0) {
             cur_wake = true; // awake for the next sample, not timed
             return cur_arm;
         }
