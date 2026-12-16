@@ -113,6 +113,60 @@ or ownership change ends pending comparisons. Completed pairs remain in
 the shared device store. Set the same startup options on every frontend
 that can run the identity.
 
+## Share folders between paired instances
+
+Two paired LocalAI instances can share folders, read-only. The owner publishes
+a **share**: a folder under its data path, with a name. A paired instance sees
+the shares offered to it under **Cluster -> Sharing -> Shared with you**,
+mounts one, and reads it in Files. Nothing syncs: a file is pulled when you
+open it and kept in a local cache. Writing back and two-way sync are not part
+of this release.
+
+Folder sharing needs mode `share` and a data path, like pairing, and it runs on
+the same P2P connection: no extra port, no extra account. Only a paired device
+or remote may open the stream (`/localai/fileshare/1`); a worker or split node
+may not, and an unpaired machine is refused at the handshake.
+
+**On the owner.** Under **Cluster -> Sharing -> Folders you share** choose
+**Share a folder**, give it a name and the folder, for example `docs` or an
+absolute path inside the data path. The server refuses a path that leaves the
+data path (`..`, a symlink that points outside), the data path itself, and the
+folders that hold the P2P identity key or the share list. Symlinks inside a
+shared folder are not followed or listed. A share is offered to every paired
+instance unless the API names the peers (`peers`).
+
+**On the other instance.** **Shared with you** asks each paired instance what
+it offers, with a few seconds of patience; one that does not answer shows as
+offline. **Mount** adds the share to Files as a read-only folder. Read it with
+the `remote` parameter of the Files routes, where `remote` is
+`<peer ID>:<share ID>` (the `ref` that the list gives):
+
+```bash
+curl "$LOCALAI/api/chats/files?remote=$REF&path=/"
+curl -O -J "$LOCALAI/api/chats/files/content?remote=$REF&path=/notes/todo.txt"
+```
+
+Only administrators may read a mounted share, because a mount belongs to the
+instance. Every write route refuses the parameter (`403 read_only`).
+
+**Transfers.** A file moves in chunks of up to 8 MiB, each on its own stream,
+and a transfer that stops resumes where it stopped, as long as the file did
+not change; if it changed, the pull starts again. A relayed path is fine for
+listing, but a bulk transfer needs a direct connection or a relay without a
+data limit, as for other transfers (see [What "Limited" means](#what-limited-means)).
+The list answer carries `remote.relayed` and a warning when the only path is a
+relay; a file download over a limited relay answers `409 relayed_path`.
+
+**Revoking.** Deleting a share, or revoking the device, takes effect at once:
+the owner refuses new requests and closes the streams that read the share. The
+other instance drops the mount and its cache when it learns that the share is
+gone. When the owner is only offline, the cache answers: listings and files
+read before are served, marked `remote.stale` (or the `X-Remote-Stale` header),
+and a file never read gives `502 owner_offline`.
+
+Shares live in `<data path>/p2p/fileshares.json` on the frontend that runs the
+P2P identity; the cache is in `<data path>/p2p/fileshare-cache`.
+
 ## Pair a device or a remote
 
 Sharing needs mode `share` (**Connect and share**). In another mode the
@@ -446,6 +500,12 @@ names the mode.
 | `DELETE /api/p2p/invites/{id}` | Cancels a pending invite and its relay pass. |
 | `GET /api/p2p/devices` | The devices, with the path of each one: `direct`, `hole_punched` or `relayed`, and the relay limits. A remote has `all_models` or `models`, what its key may use. A LAN pair has `lan_paired: true`. Each device has `owner_id`, `owner_name` and `sign_in`. `?owner=<user ID>` lists the devices of one user. |
 | `PATCH /api/p2p/devices/{id}` | Renames a device: `{label}`. |
+| `GET /api/p2p/shares` | The folder shares this instance offers: `id`, `name`, `kind` (`path`; `collection` is reserved), `path`, `access` (`read`), `peers` and `created_at`. |
+| `POST /api/p2p/shares` | Shares a folder: `{name, path, peers}`. `path` is inside the data path (relative, or absolute inside it). `access` may be `read` only. A path outside the data path, the data path itself, the identity folder or a file gets `400`; a name in use gets `409`; `peers` must be paired peers. |
+| `DELETE /api/p2p/shares/{id}` | Revokes a share and closes the streams that read it. |
+| `GET /api/p2p/shares/remote` | "Shared with you": for each paired instance, whether it answered, whether the path is relayed, and its shares with `ref` and `mounted`; and the `mounts`. |
+| `POST /api/p2p/shares/remote/mounts` | Mounts a share in Files, read-only: `{peer, share}`. |
+| `DELETE /api/p2p/shares/remote/mounts/{peer}/{share}` | Unmounts it and deletes its cache. |
 | `DELETE /api/p2p/devices/{id}` | Revokes a device. |
 | `GET`, `POST /api/p2p/relays` | Lists the relays, or adds one: `{addr, label, claim_code}`. |
 | `DELETE /api/p2p/relays/{id}` | Removes a relay. |
