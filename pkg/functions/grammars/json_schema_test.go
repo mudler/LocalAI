@@ -510,6 +510,26 @@ realvalue
 			Expect(grammar).To(ContainSubstring(`root-tags ::= "[" space (string ("," space string)*)? "]" space`))
 		})
 
+		It("builds an array of any JSON value for an array schema without items", func() {
+			schema := `{
+				"type": "object",
+				"properties": {
+					"values": {"type": "array"},
+					"pair": {"type": "array", "minItems": 2, "maxItems": 2},
+					"maybe": {"type": ["array", "null"]}
+				}
+			}`
+
+			grammar, err := NewJSONSchemaConverter("").GrammarFromBytes([]byte(schema))
+			Expect(err).To(BeNil())
+			Expect(grammar).To(ContainSubstring(`root-values ::= "[" space (any-value ("," space any-value)*)? "]" space`))
+			Expect(grammar).To(ContainSubstring(`root-pair ::= "[" space any-value ("," space any-value){1,1} "]" space`))
+			Expect(grammar).To(ContainSubstring(`root-maybe ::= (root-maybe-array | "null" space)`))
+			Expect(grammar).To(ContainSubstring(`any-value ::= any-object | any-array | string | number | boolean | null`))
+			Expect(grammar).To(ContainSubstring(`any-object ::= "{" space (string ":" space any-value ("," space string ":" space any-value)*)? "}" space`))
+			Expect(grammar).To(ContainSubstring(`any-array ::= "[" space (any-value ("," space any-value)*)? "]" space`))
+		})
+
 		It("handles multi-type array definitions like [string, null]", func() {
 			// Type defined as an array should not panic
 			multiTypeSchema := `{
