@@ -147,6 +147,28 @@ var _ = Describe("Anthropic tool results inbound", func() {
 		}})
 	}
 
+	It("keeps the images in their result, in the order of the calls, for a backend that places them", func() {
+		image := func(data string) map[string]any {
+			return map[string]any{"type": "image", "source": map[string]any{"type": "base64", "media_type": "image/png", "data": data}}
+		}
+		msgs := convertAnthropicMessages(&schema.AnthropicRequest{Messages: []schema.AnthropicMessage{
+			{Role: "user", Content: "Read both files."},
+			{Role: "assistant", Content: []any{toolUse("toolu_1", "read"), toolUse("toolu_2", "list")}},
+			{Role: "user", Content: []any{
+				toolResult("toolu_2", []any{image("BB==")}),
+				toolResult("toolu_1", []any{image("AA=="), map[string]any{"type": "text", "text": "one"}}),
+				map[string]any{"type": "text", "text": "Compare them."}, image("CC=="),
+			}},
+		}}, true)
+		Expect(msgs).To(HaveLen(5))
+		Expect(msgs[2].ToolCallID).To(Equal("toolu_1"))
+		Expect(msgs[2].StringContent).To(Equal("one"))
+		Expect(msgs[2].StringImages).To(Equal([]string{"data:image/png;base64,AA=="}))
+		Expect(msgs[3].StringImages).To(Equal([]string{"data:image/png;base64,BB=="}))
+		Expect(msgs[4].StringContent).To(Equal("Compare them."))
+		Expect(msgs[4].StringImages).To(Equal([]string{"data:image/png;base64,CC=="}))
+	})
+
 	It("sends each result as a tool message linked to its call", func() {
 		msgs := convert(toolResult("toolu_1", "one"), toolResult("toolu_2", "two"))
 		Expect(msgs).To(HaveLen(4))
