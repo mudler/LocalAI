@@ -26,7 +26,13 @@ func VAD(request *schema.VADRequest,
 
 	req := proto.VADRequest{
 		ModelIdentity: modelConfig.Model,
-		Audio:         request.Audio,
+	}
+	// A file upload is the path alone. The sample array stays the JSON path,
+	// and the two are not sent together.
+	if request.Dst != "" {
+		req.Dst = request.Dst
+	} else {
+		req.Audio = request.Audio
 	}
 	release, err := AcquireGlobalBackendSlot()
 	if err != nil {

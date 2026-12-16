@@ -10,6 +10,7 @@ import (
 
 	"github.com/mudler/LocalAI/pkg/grpc/base"
 	pb "github.com/mudler/LocalAI/pkg/grpc/proto"
+	"github.com/mudler/LocalAI/pkg/utils"
 	"github.com/streamer45/silero-vad-go/speech"
 )
 
@@ -71,7 +72,10 @@ func detectorConfigFromOptions(opts *pb.ModelOptions) speech.DetectorConfig {
 }
 
 func (vad *VAD) VAD(req *pb.VADRequest) (pb.VADResponse, error) {
-	audio := req.Audio
+	audio, err := utils.SamplesFromRequest(req.GetDst(), req.GetAudio())
+	if err != nil {
+		return pb.VADResponse{}, err
+	}
 
 	if err := vad.detector.Reset(); err != nil {
 		return pb.VADResponse{}, fmt.Errorf("reset: %w", err)

@@ -659,7 +659,10 @@ func (s *SherpaBackend) VAD(req *pb.VADRequest) (pb.VADResponse, error) {
 		return pb.VADResponse{}, fmt.Errorf("sherpa-onnx VAD not loaded (model must be loaded with type=vad)")
 	}
 
-	audio := req.Audio
+	audio, err := utils.SamplesFromRequest(req.GetDst(), req.GetAudio())
+	if err != nil {
+		return pb.VADResponse{}, err
+	}
 	if len(audio) == 0 {
 		return pb.VADResponse{Segments: []*pb.VADSegment{}}, nil
 	}
