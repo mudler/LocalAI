@@ -244,6 +244,12 @@ sub-agent, a resume and the next turn of a goal do not count either.
   page, such as the page of an add-on you installed, can send the same request.
   On a server without authentication, any program that reaches the server can.
 
+The reply to a typed message shows on the web page. The bot does not post it to the
+messaging app, unless you type while it is still answering someone: then it can post
+your reply there too. In both cases the chat keeps your message and what the tools
+returned, and the bot can use them when it answers a later sender. Do not ask for
+anything there that those people must not see.
+
 The tick of `tools.write` is named "Let people who are not verified change things, use
 MCP tools and make images, video or speech", because that is who it is for and what it
 covers: the add-on tools that change something, every MCP tool, and the LocalAI tools
