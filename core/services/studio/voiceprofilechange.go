@@ -169,13 +169,14 @@ func guardMessagingRegistry(tools []session.Tool, chat builtins.Chat) []session.
 		}
 		run := t.Run
 		tools[i].Run = func(ctx context.Context, args json.RawMessage) (string, error) {
-			var in struct {
-				Action string `json:"action"`
+			in, text, err := readToolArguments(args)
+			if err != nil {
+				return "", err
 			}
-			if json.Unmarshal(args, &in) == nil && in.Action == localaitools.ActionIdentify {
+			if in["action"] == localaitools.ActionIdentify {
 				return "", errMessagingIdentify
 			}
-			return run(ctx, args)
+			return run(ctx, text)
 		}
 	}
 	return tools
@@ -191,16 +192,23 @@ func (s *Service) guardVoiceProfile(tools []session.Tool, chat builtins.Chat, ex
 		}
 		run := t.Run
 		tools[i].Run = func(ctx context.Context, args json.RawMessage) (string, error) {
-			var in localaitools.VoiceProfileToolInput
-			if json.Unmarshal(args, &in) == nil && in.Action == localaitools.ActionDelete && chat.Origin == session.OriginConnector {
+			obj, text, err := readToolArguments(args)
+			if err != nil {
+				return "", err
+			}
+			if obj["action"] == localaitools.ActionDelete && chat.Origin == session.OriginConnector {
 				// The person who writes in a messaging chat may not be the
 				// owner of the voice library, and nobody can confirm there.
 				return "", errMessagingVoiceDelete
 			}
-			if json.Unmarshal(args, &in) != nil || in.Action != localaitools.ActionCreate {
-				return run(ctx, args)
+			if obj["action"] != localaitools.ActionCreate {
+				return run(ctx, text)
 			}
-			return s.proposeVoiceProfile(ctx, chat, exec, in, args)
+			var in localaitools.VoiceProfileToolInput
+			if err := json.Unmarshal(text, &in); err != nil {
+				return "", fmt.Errorf("%w: %v", errToolArguments, err)
+			}
+			return s.proposeVoiceProfile(ctx, chat, exec, in, text)
 		}
 	}
 	return tools
