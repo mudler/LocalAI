@@ -65,6 +65,9 @@ export async function mockP2PShare(page, { mode = 'share', status = {}, invites 
   const state = { invites: invites.map(i => structuredClone(i)), devices: devices.map(d => structuredClone(d)), calls: [], reads: 0 }
   await page.route('**/api/models/capabilities', route => route.fulfill({ json: { data: models.map(id => ({ id, capabilities: ['FLAG_CHAT'] })) } }))
   await page.route('**/api/p2p/status', route => route.fulfill({ json: p2pStatus(mode, status) }))
+  // The folder shares, offered and received: none, unless a spec says otherwise.
+  await page.route('**/api/p2p/shares', route => route.fulfill({ json: { shares: [] } }))
+  await page.route('**/api/p2p/shares/remote', route => route.fulfill({ json: { peers: [], mounts: [] } }))
   await page.route(/\/api\/p2p\/(invites|devices)(\/[^?]*)?(\?.*)?$/, async route => {
     const req = route.request()
     const path = new URL(req.url()).pathname.replace(/^.*\/api\/p2p/, '')
