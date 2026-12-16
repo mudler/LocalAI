@@ -36,7 +36,7 @@ export default function WebhookData({ data, onChange }) {
       {data.from === 'test' && <p className="dk-hint" data-testid="au-test-later">{t('automations.data.testLater')}</p>}
       {data.fields.length === 0 && <p className="dk-hint">{t('automations.data.none')}</p>}
       {data.fields.map((f, i) => (
-        <div className="au-field" key={i} data-testid="au-field">
+        <div className="au-payload-field" key={i} data-testid="au-field">
           <input className="dk-input dk-input--mono" value={f.path} aria-label={t('automations.data.path')} placeholder={t('automations.data.path')}
             spellCheck={false} onChange={(e) => setField(i, { path: e.target.value })} />
           <span className="dk-select-wrap">

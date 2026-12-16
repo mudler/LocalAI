@@ -1,16 +1,15 @@
 import { test, expect } from './coverage-fixtures.js'
 import { AGENTS } from './agents-fixtures.js'
-import { installUses, row } from './agents-uses-fixtures.js'
+import { installUses, row, USES_ADDONS } from './agents-uses-fixtures.js'
 
 // The agent editor, "What it can use": built-in tools, add-ons (one row each)
 // and MCP servers in one section. The API is stubbed. The server's rule for the
 // account is covered by Go tests; here the sentence must follow the form.
 
 const SHOTS = process.env.USES_SHOTS || ''
-async function shot(page, name) {
+async function shot(page, name, section = page.locator('#aed-sec-capabilities')) {
   if (!SHOTS) return
   const width = page.viewportSize().width
-  const section = page.locator('#aed-sec-capabilities')
   for (const theme of ['light', 'dark']) {
     await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
     await page.waitForTimeout(300)
@@ -114,6 +113,44 @@ test.describe('Accounts and the Right now sentence', () => {
     await tracker.getByLabel('Home account').check()
     await expect(now(tracker)).toContainText('9 tools (4 read, 5 change data)')
   })
+})
+
+// The stylesheet of a lazy route stays in the document. The automations pages
+// once used the class of these fields for a four-column grid, and their sheet,
+// loaded after this one, squeezed the heading to one letter per line.
+test.describe('After the Automations page was open', () => {
+  const COMPANIES = { addon_id: 'tables', items: [{ id: 'c1', name: 'LocalAI SRL', role: 'owner' }, { id: 'c2', name: 'Example Holding SpA', role: 'viewer' }] }
+  const addons = (plural, noun) => USES_ADDONS.map((a) => (a.id === 'tables' ? { ...a, resources: { noun, noun_plural: plural } } : a))
+
+  for (const [lang, plural, noun] of [['it', 'aziende', 'azienda'], ['en', 'companies', 'company']]) {
+    for (const width of [1280, 390]) {
+      test(`the field headings keep the width of the row (${lang}, ${width}px)`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 900 })
+        await page.addInitScript((l) => localStorage.setItem('localai-language', l), lang)
+        await installUses(page, { addons: addons(plural, noun), databases: COMPANIES })
+        // Moves inside the app: a reload would drop the stylesheets.
+        const go = (url) => page.evaluate((u) => {
+          window.history.pushState({}, '', u)
+          window.dispatchEvent(new window.PopStateEvent('popstate'))
+        }, url)
+        await page.goto('/app/agents/a2/edit')
+        await expect(page.getByTestId('agent-uses')).toBeVisible()
+        await go('/app/automations')
+        await expect(page.getByTestId('new-automation')).toBeVisible()
+        await go('/app/agents/a2/edit')
+        const tables = row(page, 'Tables')
+        await expect(tables.getByTestId('agent-addon-resource')).toHaveCount(2)
+        await tables.getByRole('checkbox', { name: 'LocalAI SRL' }).check()
+        await shot(page, `resources-${lang}`, tables)
+        for (const field of [tables.getByTestId('agent-addon-resources'), row(page, 'Tracker').getByTestId('agent-addon-accounts')]) {
+          const whole = await field.boundingBox()
+          const heading = await field.locator('.au-field__label').boundingBox()
+          expect(heading.width).toBeGreaterThan(whole.width * 0.9)
+          expect(heading.height).toBeLessThan(60)
+        }
+      })
+    }
+  }
 })
 
 test.describe('Skills that come with an add-on', () => {
