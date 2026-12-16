@@ -91,6 +91,7 @@ description. `patch` ignores all of it.
 | `0119-cuda-mmvq-pdl-coherent-activation-loads.patch` | CUDA, Hopper and newer: the `vec_dot_*_q8_1` functions of the quantized mat-vec kernel (MMVQ) read the q8_1 activation without `restrict` (`GGML_CUDA_RESTRICT`), so nvcc does not emit `ld.global.nc` for it after the PDL wait. Closes the stale-read hazard that 0014 widens. Bit-identical, speed within noise. Rules below. |
 | `0120-cuda-mmvq-expert-prefetch.patch` | CUDA, MUL_MAT_ID mat-vec kernels (one token, two to eight tokens, grouped by expert): once a block knows its expert, it prefetches all lines of its weight rows and of the fused gate rows into L2 before the K loop. Hint only, bit-identical output. Automatic when unset: on for DGX Spark (GB10) only, by the owner's decision of 2026-12-15; `LLAMA_LOCALAI_EXPERT_PF=0` (`localai_expert_pf:false`) runs the upstream code, `LLAMA_LOCALAI_EXPERT_PF=1` (`localai_expert_pf:true`) runs it on every GPU. GB10 +2.3% at one stream, flat at 4 and 8 streams; Thor 0.8% to 2.5% slower. Rules and numbers below. |
 | `0121-cuda-moe-group-range.patch` | CUDA, `MUL_MAT_ID` with 25 to 128 tokens of a 256 expert, 8 used model (many-stream verify rounds, DFlash2 batches, short prompt chunks). Few-row MMQ takes up to 64 tokens (upstream 24); full MMQ with 24 to 128 tokens uses a 16 column tile (upstream 8). Automatic when unset: on for NVIDIA Thor only; GB10 measured within noise. `LLAMA_LOCALAI_MOE_GROUPS=0` (`localai_moe_groups:false`) runs the upstream choice, `LLAMA_LOCALAI_MOE_GROUPS=1` (`localai_moe_groups:true`) runs it on every NVIDIA GPU. Not bit-identical for 25 to 64 tokens (last bits). Rules below. |
+| `0122-cuda-int8-dense.patch` | CUDA, dense projections of a prompt batch (`attn_qkv_gate`, `attn_q`, `attn_output`, `ssm_out` of block 8 or later, Q5_K, Q6_K or Q8_0 weights, 128 or more columns): an int8 W8A8 GEMM with one scale per weight row and per token replaces MMQ; the int8 rows are built from the weights at first use. Automatic when unset: on for NVIDIA Thor and GB10 only. `LLAMA_LOCALAI_INT8_DENSE=0` (`localai_int8_dense:false`) runs MMQ and keeps the old output, `LLAMA_LOCALAI_INT8_DENSE=1` (`localai_int8_dense:true`) runs it on every NVIDIA GPU from Ampere on (not measured). Changes the output (KL divergence 0.012 on Thor, about the size of 0015). Rules below. |
 | `0124-hip-hc-fusions.patch` | HIP, AMD RDNA3.5 (Strix Halo, gfx1151), prompts of 32 tokens or more, qwen4exp: runs the 0097 and 0116 hyper-connection fusions (the norm of a mix without the normalised stream; the gated residual update, the norm and the q8_1 quantisation in one kernel) on HIP. The matchers were off in the HIP build and tested for an NVIDIA GPU; the kernels need no change. Same arithmetic, bit-identical output. Qwen4-35B-A3B read 16K prompts 5% faster and 8 streams of 512 and 4K tokens 4% to 6% faster; decode does not change. On by default on RDNA3.5 with the switch of 0097 (`localai_hc_norm`); the 0117 gate fusion stays off on AMD because it is slower there (`LLAMA_LOCALAI_HC_GATE=1` forces it). The patch report says on or off for `localai_hc_norm` on RDNA3.5 and not_used on every other AMD GPU. Rules below. |
 | `0125-cuda-glue-fusions.patch` | CUDA, prompt processing of qwen4exp (Qwen4) models, batches of 32 tokens or more, quantised weights that take the MMQ path. Three fusions with one switch: the closing norm of a GDN layer (`RMS_NORM`, `MUL`, `SIGMOID`, `MUL`) and the q8_1 quantiser of the `ssm_out` matmul run in one kernel; the same for the output gate of a full-attention layer (`CONT`, `SIGMOID`, `MUL`) and the quantiser of the `wo` matmul; and the q8_1 image of an F32 matmul input is kept for the next matmul that reads the same tensor (two GDN input projections, three attention projections, two shared expert projections). Bit-identical: the arithmetic is that of the unfused kernels, expression by expression. Automatic when unset: on for NVIDIA GB10 and Jetson Thor. `LLAMA_LOCALAI_GLUE=0` (`localai_glue:false`) runs the upstream nodes, `LLAMA_LOCALAI_GLUE=1` (`localai_glue:true`) runs it on every NVIDIA GPU. Prompt of 16K tokens: GB10 +6.1% (2922 to 3100 tok/s), Thor +3.6% (1557 to 1613); decode within 0.2%. Rules below. |
 
@@ -109,7 +110,7 @@ switches table of `docs/content/models/engine-settings.md`.
 
 An option is a bool: `true` writes `1` and `false` writes `0`. Most switches
 are on when unset, so `false` is the only useful value. 0010, 0012, 0016,
-0024, 0025, 0026, 0096, 0097, 0116, 0117, 0120, 0121 and 0125 are automatic when unset. For these
+0024, 0025, 0026, 0096, 0097, 0116, 0117, 0120, 0121, 0122 and 0125 are automatic when unset. For these
 switches, `true` requests the kernel and `false` disables it.
 0106 automatically selects eligible shapes on SM80 and integrated SM110 or newer GPUs.
 0107 automatically includes SM80 and integrated SM87 and SM110 GPUs. Set
@@ -6277,6 +6278,155 @@ for 16 to 128 tokens (a lower number is faster):
 Few-row MMQ up to 128 tokens is slower than the 16 column tile for hot experts
 (Q8_0 +11% at 96 to 128 tokens). Tile 24 and 32 lose for NVFP4. A bigger tile loses
 below 96 tokens because most experts hold one or two rows.
+
+## Rules for 0122 (int8 W8A8 for the dense projections of a prompt batch)
+
+Status: carried, on by default on NVIDIA Thor and GB10 (compute capability 11.0 and
+12.1), off elsewhere, by the owner's decision of 2026-12-16: a change of the numerical
+output is allowed behind a switch, and the default is on only where the speed is
+measured. It changes the output; the numbers are below, next to the same numbers for 0015.
+
+Scope: the CUDA backend. New files `ggml/src/ggml-cuda/localai-int8-dense.cuh` (the
+kernels and the hook) and `localai-int8-dense-policy.cuh` (the switch, so that the patch
+report can include it without the kernels), three hooks in `ggml-cuda.cu` and one in
+`localai-patch-report.cu`. HIP and MUSA compile a stub. The idea (an int8 W8A8 GEMM with
+per-row weight scales and per-token activation scales for the dense projections) comes
+from the public Basalt and NInfer engines; the kernel is our own.
+
+What it does. MMQ unpacks the K-quant or Q8_0 weights on the fly and multiplies them with
+an activation that it quantizes to Q8_1 (one scale per 32 values). On Thor and GB10 that
+runs at 40 to 60 TOPS of int8. With the switch on, a `MUL_MAT` runs a plain int8 GEMM
+(`mma.sync` m16n8k32 s8, `ldmatrix` with a swizzle, a 4 stage `cp.async` pipeline, 128x128x64
+or 128x64x64 tiles, exact int32 sums over all of K, one float scale per weight row and one
+per token) when all of these hold:
+
+- the tensor name is `attn_qkv_gate`, `attn_q`, `attn_output` or `ssm_out` of block 8 or
+  later (`LOCALAI_INT8_DENSE_FIRST_LAYER`; `LLAMA_LOCALAI_INT8_DENSE_FIRST` overrides it);
+- the weight is a whole tensor (no view) of type Q5_K, Q6_K or Q8_0, contiguous, with
+  K a multiple of 64 and N a multiple of 128; src1 and dst are F32;
+- src1 has 128 or more columns (prompt batches; decode and drafting keep MMVQ and few-row MMQ);
+- the int8 rows are built, or can be built now (see below).
+
+The int8 rows are built the first time a weight is used: the weight is dequantized to F32
+into the pool and each row is rounded to int8 with its own scale. They are kept in a table
+keyed by the device pointer of the weight, built outside CUDA graph capture (a matmul
+whose rows are not built stays on MMQ while a graph is captured; a prompt of two or three
+ubatches builds them all on the way) and freed when the backend buffer that holds the
+weight is freed (`localai_int8_dense_forget` in the buffer free hook). A budget of 3 GiB
+for the rows and a check of 1 GiB of free device memory stop the build; what is left stays
+on MMQ. On the mixed APEX file of Qwen4-35B-A3B the rows of the four classes from block 8
+take about 1.1 GiB.
+
+Switch: `LLAMA_LOCALAI_INT8_DENSE` (read once) and the model option `localai_int8_dense`
+(`true` writes `1`, `false` writes `0`). Unset: on for compute capability 11.0 (Thor) and
+12.1 (GB10), off elsewhere. `0` runs MMQ everywhere (the old output). `1` runs it on every
+NVIDIA GPU from compute capability 8.0, which is not measured. The patch report of 0090
+says on, off or not used per device. `LLAMA_LOCALAI_INT8_DENSE_FIRST` has no model option.
+
+| Hook | Anchor (grep) | What it does |
+|---|---|---|
+| I1 | `localai_int8_dense_mul_mat` in `ggml_cuda_mul_mat` (`ggml-cuda.cu`) | The hook, after the FWHT hook and before the scale fold: the rules above, the build, the launch. |
+| I2 | `localai_int8_dense_forget` in `ggml_backend_cuda_buffer_free_buffer` | Frees the int8 rows of the weights inside a freed buffer. |
+| I3 | `localai_int8_dense` in `localai-patch-report.cu` | 0090 reports on, off or not used per device. |
+| I4 | `localai-int8-dense-policy.cuh` | The switch and the first block. |
+
+Upstream invariants it relies on. Check them after a bump:
+
+1. `ggml_cuda_mul_mat` is the one place where a dense `MUL_MAT` of a weight tensor runs, and
+   the weight tensor keeps its name from the GGUF (`blk.N.attn_qkv_gate.weight`, ...). A
+   model that names these tensors differently does not use the path.
+2. A weight stays at the same device address while its buffer lives (the table is keyed by
+   the address).
+3. `ggml_get_to_fp32_cuda` has a converter for Q5_K, Q6_K and Q8_0.
+4. The fusion of a `MUL_MAT` with its following nodes does not take these four classes
+   before `ggml_cuda_mul_mat` is reached (checked on Qwen4-35B-A3B: the kernel is used in
+   every ubatch of the prompt).
+
+### Numerical output
+
+Qwen4-35B-A3B, APEX I-Balanced v2 (Q6_K, Q5_K, Q8_0 dense and expert weights), llama-perplexity,
+8 chunks of 2048 tokens, ub 2048, KL divergence against the same run with the switch off,
+the output head exact. The same test with 0015, which also changes the output (switch on
+against off, the same ub 4 on Thor), is the yardstick:
+
+| Change | Mean KLD | Top-1 same | PPL change | 99.9% KLD |
+|---|---|---|---|---|
+| 0015 on against off, Thor, ub 4 (4 chunks) | 0.0119 | 95.9% | +0.13% | 0.39 |
+| exact ub 4 against exact ub 2048, Thor (no switch, only the batch shape) | 0.0123 | 96.3% | +0.18% | 0.45 |
+| 0122 from block 8 (default), four classes, Thor | 0.0129 | 96.2% | +0.51% | 0.67 |
+| 0122 from block 11, four classes, Thor (the build that the other tests ran on) | 0.0109 | 96.6% | +0.32% | 0.54 |
+| 0122 from block 8 (default), four classes, GB10 | 0.0118 | 96.0% | +0.16% | 0.48 |
+| 0122 from block 11, four classes, GB10 | 0.0112 | 96.3% | +0.31% | 0.43 |
+| 0015 on against off, GB10, ub 2 (4 chunks) | 0.0130 | 95.9% | -0.21% | 0.56 |
+| exact ub 2 against exact ub 2048, GB10 (batch shape only) | 0.0122 | 95.8% | -0.06% | 0.40 |
+| same run, switch off against off | 0.0000 | 100% | 0 | 0 |
+
+The model is sensitive: a change of the kernel or of the batch shape alone moves the
+distribution by about 0.012. 0122 from block 8 is at that level (0.9 to 1.1 times the 0015 figure). Over every layer and
+class (without the head) it is 0.0198 (top-1 95.4%), 1.7 times the yardstick; quantizing
+the head too adds 0.0014. Greedy text, five prompts of 600 to 60,000 characters, 48 tokens,
+temperature 0: different from the exact run in 4 of 5 prompts on Thor (block 11 build; not run on GB10) (the texts stay coherent and branch after 10 to 30 tokens). 0015 changed 5 of 8 requests
+of the same model (see its rules).
+
+`test-int8-dense` (in `patches/tests/0122-int8-dense-tests.diff`) multiplies random Q6_K,
+Q8_0 and Q5_K weights with an F32 input that has outlier channels (x30) and compares with a
+double precision product of the dequantized weights: relative RMS error 0.012 with MMQ, 0.048
+to 0.054 with the int8 path, and 0.012 again for a tensor below block 8, another tensor
+name, and fewer than 128 columns (the cases that must stay on MMQ).
+
+### Speed (llama-bench -p N, -ub 2048, -fa 1, f16 KV, 3 repetitions, alternated, medians)
+
+| Card | Prompt | MMQ (switch 0) | int8 (unset) | Wall change |
+|---|---|---|---|---|
+| Thor | 4096 | 1,609 t/s (2.55 s) | 1,815 t/s (2.26 s) | -11.4% (+12.8% t/s) |
+| Thor | 16384 | 1,551 t/s (10.56 s) | 1,749 t/s (9.37 s) | -11.3% (+12.8% t/s) |
+| GB10 | 4096 (block 11) | 3,017 t/s (1.36 s) | 3,209 t/s (1.28 s) | -6.0% (+6.4% t/s) |
+| GB10 | 16384 (block 11) | 2,947 t/s (5.56 s); 2,931 t/s (5.59 s) in the second run | 3,106 t/s (5.28 s) | -5.1% to -5.7% |
+| GB10 | 16384, block 8 (default) | 5.60 s and 5.59 s | 5.25 s | -6.1% |
+| GB10 | 16384, block 5 | | 5.22 s (KLD 0.0152) | -6.7% |
+| GB10 | 16384, block 0 | | 5.17 s (KLD 0.0191) | -7.7% |
+| Thor | 16384, block 8 (default) | 10.55 s | 9.24 s | -12.4% |
+
+Spread between repetitions under 1% in every cell. A 256 token batch on Thor, +6% with a
+spread of 4%. Decode and batches under 128 columns run the code they ran before. Where the
+speed comes from, Thor, wall of the 16384 prompt, one subset at a time (spike with a switch per
+class and block range; `qkv` is `attn_qkv_gate`):
+
+| Subset | Wall saved | Share of the full gain | KLD |
+|---|---|---|---|
+| all four classes, from block 0 | 1.62 s | 96% | 0.0183 |
+| from block 5 | 1.43 s | 85% | 0.0148 |
+| from block 8 | 1.31 s | 78% | 0.0129 |
+| **from block 8 (carried)** | **1.31 s** | **78%** | **0.0129** |
+| from block 11 | 1.15 s | 71% | 0.0109 |
+| from block 14 | 1.04 s | 62% | 0.0089 |
+| `qkv` alone, from block 14 | 0.61 s | 36% | 0.0060 |
+| `shexp` gate and up, down, `attn_k`, `attn_v` | 0.00 to 0.04 s | | 0.0001 to 0.0116 |
+
+The classes `attn_k`, `attn_v` and the shared expert add error and no speed, so they stay on MMQ.
+The error grows with the number of layers on the int8 path, so the cut is by block.
+
+### Measured and not carried
+
+- Finer scales (Thor, all classes without the head, KLD against exact; op time of `attn_qkv_gate`
+  2048x12288 at 2048 tokens with its activation quantize, MMQ 5.74 ms, row and token scales 1.62 ms):
+  weights in groups of 128, 64, 32 columns and one scale per token: KLD 0.0165, 0.0166, 0.0169 at
+  2.86, 3.11, 4.69 ms; one scale per weight row and activations in groups of 128, 64, 32: 0.0172, 0.0170,
+  0.0159 at 2.79, 2.89, 4.21 ms; both in groups of 32, 64, 128: 0.0128, 0.0128, 0.0139 at 4.70, 2.99,
+  2.65 ms. Against 0.0198 for rows and tokens, a finer scale costs 1.7 to 2.9 times the op time and
+  does not beat the cut by block (0.0109 at 71% of the gain, 0.0129 at 78%). The kernel keeps one float accumulator per
+  output next to the int32 one for these. Not carried.
+- The output head (`output.weight`, Q6_K 248,320 rows): KLD 0.0014 alone, and it runs only for the last
+  token of a prompt, so there is nothing to gain. Excluded.
+- Quantizing every layer of the four classes: 1.62 s saved, KLD 0.0183, 1.5 times the yardstick, 4 of 5
+  texts differ as in the carried subset. The owner can set `LLAMA_LOCALAI_INT8_DENSE_FIRST=0`.
+- Fusing the per-token quantize into the producing norm (spike, op level: 62% to 81% less time for the
+  pair at 2048 K): needs the hc kernels of 0097 and 0116 to write int8; not done.
+- A mostly NVFP4 file of the same model (NVFP4 experts, Q8_0 dense projections): not measured. The dense projections are about a fifth of its 16K prompt time, so the expected gain is of the size seen on the APEX file.
+
+Not measured: other GPUs (Orin, RTX, Mac, AMD), other models (a model with other dense
+tensors, or fewer blocks, may want another first block), a draft model or multi-stream
+server with this path on, `ncu` (not permitted on Thor).
 
 ## Rules for 0124 (the hyper-connection fusions on AMD RDNA3.5)
 

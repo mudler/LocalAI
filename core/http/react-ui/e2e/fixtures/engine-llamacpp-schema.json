@@ -2284,6 +2284,19 @@
       "hardware": "NVIDIA CUDA"
     },
     {
+      "key": "localai_int8_dense",
+      "target": "option",
+      "path": "options",
+      "option": "localai_int8_dense",
+      "type": "bool",
+      "default": "auto",
+      "doc": "Prompt batches of 128 tokens or more: the attention, state space and output projections from layer 8 on run as an int8 matrix multiplication instead of the quantized one. The int8 rows are built from the weights when first used and take about 1 GiB of GPU memory. This changes the numerical output: on Qwen4-35B-A3B the mean KL divergence to the old output is 0.012, about the size of the change that the few-row MMQ start of patch 0015 makes, and the top token stays the same at 96 of 100 positions. Auto runs it only on Jetson Thor and DGX Spark (GB10), where a prompt of 16,384 tokens was read 12% and 6% faster. On runs it on every NVIDIA GPU from Ampere on, which was not measured. Off keeps the quantized matmul and the old output.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_INT8_DENSE",
+      "hardware": "NVIDIA CUDA"
+    },
+    {
       "key": "localai_glue",
       "target": "option",
       "path": "options",
@@ -2680,6 +2693,7 @@
         "localai_gdn_mma": null,
         "localai_graph_arenas": null,
         "localai_hc_norm": null,
+        "localai_int8_dense": null,
         "localai_li_small_tile": null,
         "localai_metal_fa_gqa": null,
         "localai_metal_moe_fewrow": null,
@@ -2721,6 +2735,7 @@
         "localai_gdn_mma": false,
         "localai_graph_arenas": false,
         "localai_hc_norm": false,
+        "localai_int8_dense": false,
         "localai_li_small_tile": false,
         "localai_metal_fa_gqa": false,
         "localai_metal_moe_fewrow": false,
