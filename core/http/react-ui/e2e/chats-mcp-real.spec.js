@@ -1,6 +1,6 @@
 import { test, expect } from './coverage-fixtures.js'
 import { startMcpFixture } from './mcp-fixture.js'
-import { startChat, transcript, watchProblems, b64 } from './journey-fixtures.js'
+import { openNewChat, startChat, transcript, watchProblems, b64 } from './journey-fixtures.js'
 
 // MCP connectors against the real test server and a real MCP server over HTTP
 // (e2e/mcp-fixture.js): the connector form, the connection test, the private
@@ -102,6 +102,72 @@ test('two connectors that offer a tool of the same name still let the model call
     expect(call?.app?.server).toBe(`connector:${ids[1]}`)
   } finally {
     for (const id of ids) await request.delete(`/api/chats/mcp-connectors/${id}`)
+  }
+})
+
+// A connector marked agents only is for saved agents: every form that builds
+// an agent's list offers it by name, and a chat with no agent does not.
+test('a connector for agents only can be given to an agent, and a new chat does not offer it', async ({ page, request }) => {
+  await setAllowPrivate(request, true)
+  const stamp = Date.now().toString(36)
+  const add = async (name, agentsOnly) => {
+    const r = await request.post('/api/chats/mcp-connectors', { data: { name, transport: 'http', url: mcp.url, enabled: true, agents_only: agentsOnly } })
+    expect(r.ok()).toBe(true)
+    return (await r.json()).id
+  }
+  const ledger = `ledger-${stamp}`
+  const shared = `shared-${stamp}`
+  const ledgerId = await add(ledger, true)
+  const sharedId = await add(shared, false)
+  const agentName = `books-${stamp}`
+  let agentId, projectId
+  const stored = async () => (await (await request.get(`/api/chats/agents/${agentId}`)).json()).mcp_servers || []
+  const picker = page.getByTestId('agent-mcp-picker')
+  const sw = (name) => picker.getByRole('switch', { name, exact: true })
+  try {
+    // A chat with no agent: the composer of a new chat.
+    await openNewChat(page)
+    const panel = page.getByTestId('chat-tools')
+    await panel.getByTestId('chat-tools-button').click()
+    await expect(panel.getByRole('switch', { name: new RegExp(shared) })).toBeVisible()
+    await expect(panel.getByRole('switch', { name: new RegExp(ledger) })).toHaveCount(0)
+
+    // The wizard.
+    await page.goto('/app/agents/new')
+    await page.getByLabel('Name', { exact: false }).first().fill(agentName)
+    await page.getByLabel('Instructions', { exact: false }).first().fill('Keep the books.')
+    await page.getByTestId('wizard-next').click()
+    await page.getByTestId('wizard-fine').locator('summary').first().click()
+    await expect(sw(ledger)).not.toBeChecked()
+    await sw(ledger).click()
+    await expect(sw(ledger)).toBeChecked()
+    await page.getByTestId('wizard-next').click()
+    await page.getByTestId('wizard-next').click()
+    await page.getByTestId('wizard-create').click()
+    await expect(page).toHaveURL(/\/app\/agents\/(?!new)[^/]+$/)
+    agentId = page.url().split('/').pop()
+    expect(await stored()).toEqual([`connector:${ledgerId}`])
+
+    // The edit page names it, and switches it off.
+    await page.goto(`/app/agents/${agentId}/edit`)
+    await expect(sw(ledger)).toBeChecked()
+    await sw(ledger).click()
+    await expect(sw(ledger)).not.toBeChecked()
+    await page.getByRole('button', { name: 'Save changes' }).first().click()
+    await expect.poll(stored).toEqual([])
+
+    // A project with a list of connectors still limits its agents.
+    const made = await request.post('/api/chats/projects', { data: { name: `books-${stamp}`, defaults: { connectors: [sharedId] } } })
+    expect(made.ok()).toBe(true)
+    projectId = (await made.json()).id
+    await page.goto(`/app/agents/new?project=${projectId}`)
+    await expect(sw(shared)).toBeVisible()
+    await expect(sw(ledger)).toHaveCount(0)
+  } finally {
+    if (agentId) await request.delete(`/api/chats/agents/${agentId}`)
+    if (projectId) await request.delete(`/api/chats/projects/${projectId}`)
+    await request.delete(`/api/chats/mcp-connectors/${ledgerId}`)
+    await request.delete(`/api/chats/mcp-connectors/${sharedId}`)
   }
 })
 

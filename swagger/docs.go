@@ -9333,7 +9333,7 @@ const docTemplate = `{
         },
         "/api/chats/draft/tools": {
             "get": {
-                "description": "What GET /api/chats/{id}/tools lists, for a chat that does not exist yet: a chat on model, with the saved agent agent_id when it is set (the agent's model, when it has one, replaces model). Every switch is in its default state. The composer of a new chat shows it and sends the person's choices in the switches of POST /api/chats.",
+                "description": "What GET /api/chats/{id}/tools lists, for a chat that does not exist yet: a chat on model, with the saved agent agent_id when it is set (the agent's model, when it has one, replaces model). Every switch is in its default state. The composer of a new chat shows it and sends the person's choices in the switches of POST /api/chats. With for=agent it lists what the form of a saved agent offers instead: the same list for a chat with no agent, plus the connectors marked for agents only; agent_id is then ignored.",
                 "tags": [
                     "chats"
                 ],
@@ -9355,6 +9355,15 @@ const docTemplate = `{
                         "type": "string",
                         "description": "comma-separated add-on IDs the draft switched off; they free room under the limit on add-on tools (tool_cap)",
                         "name": "addons_off",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "agent"
+                        ],
+                        "type": "string",
+                        "description": "agent: list what the form of a saved agent offers, with the connectors for agents only",
+                        "name": "for",
                         "in": "query"
                     }
                 ],

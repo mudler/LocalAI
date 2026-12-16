@@ -149,8 +149,11 @@ with `***` first. The API returns it as `output` in the answer of
   not take room in the context of every plain chat. Like `enabled`, the field is
   part of every `PUT`: a body without it sets it to `false`.
 - **A saved agent** names a connector as `connector:<id>` in its `mcp_servers` list;
-  a name without the prefix is a server of the model. The agent form lists both.
-  The agent holds the ID, so renaming a connector does not break it.
+  a name without the prefix is a server of the model. The agent form lists both,
+  with the connectors marked **Only for agents**, which the tools panel of a new
+  chat leaves out. A client reads that list with
+  `GET /api/chats/draft/tools?for=agent`. The agent holds the ID, so renaming a
+  connector does not break it.
 - **A connector that cannot be used** (switched off, deleted, not yours, the
   address refused or the server down) gives the model a note, "unavailable this
   turn: MCP connector Docs (cannot be reached)", and never fails the turn.

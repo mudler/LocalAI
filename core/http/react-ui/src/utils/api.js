@@ -702,6 +702,9 @@ export const chatToolsApi = {
   // The tools of a chat that does not exist yet, on model with the agent.
   // switches: the add-ons switched off in the composer (addons_off), which free room under the add-on tool cap.
   draft: (model, agentId, switches) => fetchJSON(`/api/chats/draft/tools${draftQuery(model, agentId, switches)}`),
+  // What the form of a saved agent offers on model: the same list with the
+  // connectors for agents only, which a chat with no agent does not get.
+  agentDraft: (model) => fetchJSON(`/api/chats/draft/tools?${new URLSearchParams({ for: 'agent', ...(model && { model }) })}`),
   setMcpOff: (chat, off) => fetchJSON(`/api/chats/${enc2(chat)}/mcp`, { method: 'PUT', body: JSON.stringify({ off }) }),
   // on lists the opt-in groups that are on (saved_agents); omit it to keep them.
   setBuiltinsOff: (chat, off, on) => fetchJSON(`/api/chats/${enc2(chat)}/builtins`, { method: 'PUT', body: JSON.stringify(on ? { off, on } : { off }) }),

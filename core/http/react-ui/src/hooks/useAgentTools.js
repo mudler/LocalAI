@@ -10,8 +10,9 @@ import { addonsAfter, agentAddons, agentGrants, grantsAfter, agentBuiltins, agen
 
 // The Tools list of the agent form. It reads what a new chat on the agent's
 // model could use (the draft lists, the ones the Tools menu of a new chat
-// shows) and applies the agent's grants and switches to them, so the form
-// shows the same rows as the chat. A switch changes the form, not the server:
+// shows, plus the connectors for agents only) and applies the agent's grants
+// and switches to them, so the form shows the same rows as the chat of the
+// agent. A switch changes the form, not the server:
 // the agent is saved with the form. It returns the shape useChatSwitches
 // returns, so useToolGroups draws both.
 //
@@ -28,7 +29,7 @@ export function useAgentTools(form, update, project = null) {
 
   useEffect(() => {
     let live = true
-    chatToolsApi.draft(model, '')
+    chatToolsApi.agentDraft(model)
       .then((res) => { if (live) { setPanel({ builtins: res.builtins || [], addons: res.addons || [], connectors: res.connectors || [] }); setError('') } })
       .catch((e) => { if (live) { setPanel({ builtins: [], addons: [], connectors: [] }); setError(e.message || 'error') } })
     return () => { live = false }

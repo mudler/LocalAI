@@ -17,6 +17,17 @@ import (
 // it is set, could use, every switch in its default state. The agent's model,
 // when it has one, replaces model, as Create does.
 func (s *Service) DraftTools(ctx context.Context, user, model, agentID string, sw Switches) (ToolsPanel, error) {
+	return s.draftTools(ctx, user, model, agentID, sw, false)
+}
+
+// AgentFormTools is DraftTools with no agent, for the form that builds the
+// lists of a saved agent. An agent may hold a connector for agents only, so
+// the form offers it, which a new chat with no agent must not.
+func (s *Service) AgentFormTools(ctx context.Context, user, model string, sw Switches) (ToolsPanel, error) {
+	return s.draftTools(ctx, user, model, "", sw, true)
+}
+
+func (s *Service) draftTools(ctx context.Context, user, model, agentID string, sw Switches, forAgent bool) (ToolsPanel, error) {
 	rec, err := s.draftRecord(ctx, user, model, agentID)
 	if err != nil {
 		return ToolsPanel{}, err
@@ -32,7 +43,7 @@ func (s *Service) DraftTools(ctx context.Context, user, model, agentID string, s
 	// scope has no conversation and the status says "draft".
 	ctx, closeScope := s.executionScope(ctx, principal(user), rec.ID)
 	defer closeScope()
-	return s.toolsFor(ctx, user, rec)
+	return s.toolsFor(ctx, user, rec, forAgent)
 }
 
 // DraftAddons lists the add-ons of a new chat as DraftTools does, and whether

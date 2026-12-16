@@ -38,11 +38,12 @@ func (h *Handlers) draftQuery(c echo.Context) (model, agentID string, ok bool) {
 
 // DraftTools lists the tools a new chat could switch.
 // @Summary List the tools a new chat could switch on and off.
-// @Description What GET /api/chats/{id}/tools lists, for a chat that does not exist yet: a chat on model, with the saved agent agent_id when it is set (the agent's model, when it has one, replaces model). Every switch is in its default state. The composer of a new chat shows it and sends the person's choices in the switches of POST /api/chats.
+// @Description What GET /api/chats/{id}/tools lists, for a chat that does not exist yet: a chat on model, with the saved agent agent_id when it is set (the agent's model, when it has one, replaces model). Every switch is in its default state. The composer of a new chat shows it and sends the person's choices in the switches of POST /api/chats. With for=agent it lists what the form of a saved agent offers instead: the same list for a chat with no agent, plus the connectors marked for agents only; agent_id is then ignored.
 // @Tags chats
 // @Param model query string false "the model of the new chat"
 // @Param agent_id query string false "a saved agent of yours"
 // @Param addons_off query string false "comma-separated add-on IDs the draft switched off; they free room under the limit on add-on tools (tool_cap)"
+// @Param for query string false "agent: list what the form of a saved agent offers, with the connectors for agents only" Enums(agent)
 // @Success 200 {object} schema.ChatsToolsPanel "The tools and their default switches"
 // @Failure 400 {object} schema.ErrorResponse "The request is not valid"
 // @Failure 403 {object} schema.ErrorResponse "Refused"
@@ -53,7 +54,13 @@ func (h *Handlers) DraftTools(c echo.Context) error {
 	if !ok {
 		return nil
 	}
-	p, err := h.svc.DraftTools(c.Request().Context(), userID(c), model, agentID, draftSwitches(c))
+	var p studiosvc.ToolsPanel
+	var err error
+	if c.QueryParam("for") == "agent" {
+		p, err = h.svc.AgentFormTools(c.Request().Context(), userID(c), model, draftSwitches(c))
+	} else {
+		p, err = h.svc.DraftTools(c.Request().Context(), userID(c), model, agentID, draftSwitches(c))
+	}
 	if err != nil {
 		return failFor(c, err)
 	}
