@@ -127,9 +127,17 @@ func (s *Service) guardPlugins(tools []session.Tool, chat builtins.Chat) []sessi
 		}
 		run := t.Run
 		tools[i].Run = func(ctx context.Context, args json.RawMessage) (string, error) {
+			obj, text, err := readToolArguments(args)
+			if err != nil {
+				return "", err
+			}
+			action, _ := obj["action"].(string)
+			if !localaitools.PluginsActionConfirms(action) {
+				return run(ctx, text)
+			}
 			var in localaitools.PluginsRequest
-			if json.Unmarshal(args, &in) != nil || !localaitools.PluginsActionConfirms(in.Action) {
-				return run(ctx, args)
+			if err := json.Unmarshal(text, &in); err != nil {
+				return "", fmt.Errorf("%w: %v", errToolArguments, err)
 			}
 			return s.proposePluginChange(ctx, chat, in)
 		}

@@ -105,6 +105,16 @@ var _ = Describe("the plugins tool in an assistant chat", func() {
 		Entry("add a marketplace", `{"action":"add_marketplace","source":"acme/plugins"}`),
 	)
 
+	// The guard reads the action as the server that runs the tool does.
+	It("asks for a confirmation of the action that the server reads", func() {
+		fa, svc, _ := run(`{"action":1,"action":"install","plugin":"fmt@acme","scope":"instance"}`)
+		calls, _ := fa.seen()
+		Expect(calls).To(BeEmpty(), "nothing is installed before a person confirms")
+		list, err := svc.Changes().List(ctx, "root", contract.ProposalPending)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(list).To(HaveLen(1))
+	})
+
 	It("runs a read action at once", func() {
 		fa, svc, _ := run(`{"action":"browse","query":"fmt"}`)
 		calls, _ := fa.seen()
