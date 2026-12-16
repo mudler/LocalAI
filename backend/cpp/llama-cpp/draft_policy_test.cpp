@@ -664,6 +664,29 @@ static void test_auto_paused_steps_not_counted() {
     EXPECT(!pol.mode().settled(1), "paused steps do not measure the modes");
 }
 
+static void test_auto_refresh_ends_after_a_surprise() {
+    // A hard stretch turns the choice to plain decoding. The text turns easy again, samples are accepted
+    // whole, and drafting takes over before the series of close samples ends. Plain decoding is timed
+    // again later: that window must end, or the stream never drafts again.
+    policy pol(params(), true, waking());
+    const std::vector<slot_in> one = { { 0, 1, 3, 100 } };
+    const int steps = 20000;
+    int drafted = 0;
+    for (int i = 0; i < steps; ++i) {
+        const auto k = pol.plan(one);
+        if (k[0] > 0) {
+            const bool hard = i >= 1500 && i < 1800;
+            const int  n    = hard ? 0 : i % 3 == 0 ? k[0] : i % 3 == 1 ? 1 : 0;
+            pol.observe_accept(0, k[0], n, nullptr);
+            drafted += i >= steps / 2;
+        }
+        pol.observe_step(10000 + 2000 * k[0], 1 + k[0], true);
+    }
+    EXPECT(pol.mode().switches() >= 2, "plain decoding on the hard stretch, then drafting again");
+    EXPECT(pol.mode().chosen_on(1), "drafting is the choice at the end");
+    EXPECT(drafted > steps / 2 * 9 / 10, "and the stream drafts");
+}
+
 static void test_auto_paused_drafter_wakes() {
     // a drafter that cannot catch up: after a pause it processes `wake` batches before it drafts
     policy pol(params(), true, waking());
@@ -934,6 +957,7 @@ int main() {
     test_auto_samples_and_refresh();
     test_auto_buckets_and_dirty_steps();
     test_auto_paused_steps_not_counted();
+    test_auto_refresh_ends_after_a_surprise();
     test_auto_paused_drafter_wakes();
     test_auto_new_request_drafts_at_once();
     test_auto_new_request_without_its_prompt();
