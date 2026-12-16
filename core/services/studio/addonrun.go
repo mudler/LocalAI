@@ -19,6 +19,7 @@ import (
 	"github.com/mudler/LocalAI/core/http/auth"
 	mcpendpoint "github.com/mudler/LocalAI/core/http/endpoints/mcp"
 	addontools "github.com/mudler/LocalAI/core/services/addons/tools"
+	"github.com/mudler/LocalAI/core/services/buildtrace"
 	"github.com/mudler/LocalAI/core/services/studio/agents"
 	"github.com/mudler/LocalAI/core/services/studio/builtins"
 	"github.com/mudler/LocalAI/core/services/studio/mcpconns"
@@ -705,7 +706,9 @@ func (s *Service) addonRunBuild(ctx context.Context, owner, agentID, originID st
 		return fail(err)
 	}
 	steps.mark("access")
-	tt, err := s.chatTools(ctx, x)
+	traced, trace := buildtrace.With(ctx)
+	steps.trace = trace
+	tt, err := s.chatTools(traced, x)
 	if err != nil {
 		closeScope()
 		return fail(err)
@@ -973,6 +976,8 @@ func (s *Service) runModel(ctx context.Context, ag agents.Agent) (string, error)
 type buildSteps struct {
 	start, last time.Time
 	steps       []any
+	// trace times the sources the tools step asked.
+	trace *buildtrace.Trace
 }
 
 func newBuildSteps() *buildSteps {
@@ -992,6 +997,9 @@ const slowAddonRunBuild = time.Second
 func (b *buildSteps) log(s *Service, agentID string) {
 	total := time.Since(b.start)
 	args := append([]any{"agent", agentID, "total_ms", total.Milliseconds()}, b.steps...)
+	if sources := b.trace.String(); sources != "" {
+		args = append(args, "sources", sources)
+	}
 	if total >= slowAddonRunBuild {
 		s.log.Info("studio: a slow build of the tools of an add-on run", args...)
 		return
