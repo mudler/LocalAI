@@ -16,11 +16,11 @@ Switch: LLAMA_LOCALAI_HC_POST, read once: unset = the policy of 0097
 separate kernels of 0097. It is an A/B switch with no model option of its
 own. See backend/cpp/llama-cpp/PATCHES.md.
 
-diff --git a/ggml/src/ggml-cuda/common.cuh b/ggml/src/ggml-cuda/common.cuh
-index e544e07..e3d9157 100644
---- a/ggml/src/ggml-cuda/common.cuh
-+++ b/ggml/src/ggml-cuda/common.cuh
-@@ -1500,12 +1500,22 @@ struct ggml_cuda_hc_norm_state {
+diff --git a/ggml/src/ggml-cuda/common-context.cuh b/ggml/src/ggml-cuda/common-context.cuh
+index 527637d4e..4e1d951e1 100644
+--- a/ggml/src/ggml-cuda/common-context.cuh
++++ b/ggml/src/ggml-cuda/common-context.cuh
+@@ -189,12 +189,22 @@ struct ggml_cuda_hc_norm_state {
      const ggml_tensor * x       = nullptr;
      const ggml_tensor * w       = nullptr;
      float               eps     = 0.0f;
@@ -44,10 +44,10 @@ index e544e07..e3d9157 100644
  
      cudaStream_t streams[GGML_CUDA_MAX_DEVICES][GGML_CUDA_MAX_STREAMS] = {};
 diff --git a/ggml/src/ggml-cuda/fusion.cu b/ggml/src/ggml-cuda/fusion.cu
-index 314a40d..56d4548 100644
+index 62438c4c5..78f096012 100644
 --- a/ggml/src/ggml-cuda/fusion.cu
 +++ b/ggml/src/ggml-cuda/fusion.cu
-@@ -3255,11 +3255,18 @@ int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgrap
+@@ -2640,11 +2640,18 @@ int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgrap
      }
  
      if (ggml_cuda_can_fuse(cgraph, i, { GGML_OP_SCALE, GGML_OP_UNARY, GGML_OP_SCALE, GGML_OP_DSV4_HC_POST }, { GGML_UNARY_OP_SIGMOID })) {
@@ -67,10 +67,10 @@ index 314a40d..56d4548 100644
          return 2;
      }
 diff --git a/ggml/src/ggml-cuda/ggml-cuda.cu b/ggml/src/ggml-cuda/ggml-cuda.cu
-index 44fd16d..f593ba1 100644
+index aceff12ba..15af6bd14 100644
 --- a/ggml/src/ggml-cuda/ggml-cuda.cu
 +++ b/ggml/src/ggml-cuda/ggml-cuda.cu
-@@ -1008,6 +1008,12 @@ ggml_backend_cuda_context::~ggml_backend_cuda_context() {
+@@ -1023,6 +1023,12 @@ ggml_backend_cuda_context::~ggml_backend_cuda_context() {
      if (copy_event != nullptr) {
          CUDA_CHECK(cudaEventDestroy(copy_event));
      }
@@ -84,7 +84,7 @@ index 44fd16d..f593ba1 100644
          for (int j = 0; j < GGML_CUDA_MAX_STREAMS; ++j) {
              if (streams[i][j] != nullptr) {
 diff --git a/ggml/src/ggml-cuda/localai-hc-norm.cu b/ggml/src/ggml-cuda/localai-hc-norm.cu
-index 654e02d..6e70fac 100644
+index 654e02d72..6e70fac0a 100644
 --- a/ggml/src/ggml-cuda/localai-hc-norm.cu
 +++ b/ggml/src/ggml-cuda/localai-hc-norm.cu
 @@ -8,6 +8,7 @@
@@ -367,7 +367,7 @@ index 654e02d..6e70fac 100644
          n_embd, hc, n_tokens,
          (int64_t) (gate->nb[0] / sizeof(float)), (int64_t) (gate->nb[1] / sizeof(float)), (int64_t) (gate->nb[2] / sizeof(float)),
 diff --git a/ggml/src/ggml-cuda/localai-hc-norm.cuh b/ggml/src/ggml-cuda/localai-hc-norm.cuh
-index 3bef677..983f3eb 100644
+index 3bef6773c..983f3ebc4 100644
 --- a/ggml/src/ggml-cuda/localai-hc-norm.cuh
 +++ b/ggml/src/ggml-cuda/localai-hc-norm.cuh
 @@ -42,6 +42,21 @@ static inline bool localai_hc_norm_enabled(const int device) {
@@ -393,10 +393,10 @@ index 3bef677..983f3eb 100644
  int ggml_cuda_try_fuse_hc_norm(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgraph, int i);
  
 diff --git a/ggml/src/ggml-cuda/mmq.cu b/ggml/src/ggml-cuda/mmq.cu
-index 4bff8a9..c24f2b5 100644
+index 6f0361909..79357a809 100644
 --- a/ggml/src/ggml-cuda/mmq.cu
 +++ b/ggml/src/ggml-cuda/mmq.cu
-@@ -391,7 +391,10 @@ bool ggml_cuda_mul_mat_q(
+@@ -397,7 +397,10 @@ bool ggml_cuda_mul_mat_q(
              const int64_t s11 = src1->nb[1] / ts_src1;
              const int64_t s12 = src1->nb[2] / ts_src1;
              const int64_t s13 = src1->nb[3] / ts_src1;
@@ -408,12 +408,12 @@ index 4bff8a9..c24f2b5 100644
                  // LocalAI 0097: the row scale, the norm weight and the q8_1 quantiser in one kernel
                  GGML_ASSERT(!use_native_fp4 && ne12 == 1 && ne13 == 1 && ne10 == ne10_padded);
                  ggml_cuda_hc_norm_quantize(ctx, src1_q8_1.get(), stream);
-@@ -416,7 +419,7 @@ bool ggml_cuda_mul_mat_q(
+@@ -422,7 +425,7 @@ bool ggml_cuda_mul_mat_q(
          const int64_t s13 = ne12*s12;
  
          const mmq_args args = {
--            src0_d, src0->type, (const int *) src1_q8_1.ptr, nullptr, nullptr, dst_d,
-+            src0_d, src0->type, (const int *) (hc_norm && hc_norm->q8_ready ? hc_norm->q8 : (const void *) src1_q8_1.ptr), nullptr, nullptr, dst_d,
+-            src0_d, src0->type, (const int *) src1_q8_1.ptr, nullptr, nullptr, dst_d, dst->type,
++            src0_d, src0->type, (const int *) (hc_norm && hc_norm->q8_ready ? hc_norm->q8 : (const void *) src1_q8_1.ptr), nullptr, nullptr, dst_d, dst->type,
              src0->type == GGML_TYPE_NVFP4 && use_native_fp4 ? src1_scale.ptr : nullptr,
              ne00, ne01, ne1, s01, ne11, s1,
              ne02, ne12, s02, s12, s2,
