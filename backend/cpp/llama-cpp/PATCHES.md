@@ -3101,6 +3101,17 @@ upstream choice. It is on by default: it passes `test-backend-ops -o MUL_MAT`
 `--test-file`) and is faster on every model it touches at micro-batch 512,
 with no change elsewhere.
 
+It changes the output. MMQ and hipBLAS add a row in another order, so the
+logits differ in the last bits and a greedy text can diverge after some tens
+of tokens (the table below: 4 of 5 prompts equal over 64 tokens on an 8B
+dense model, 1 of 5 on a mixture-of-experts model). The model option docs and
+the editor label say so. Any numerics change stays behind
+its switch and is on by default only where it measured at least 2% faster in
+at least 2 settings on a model that takes the path: that holds for dense Q4_K_M
+and Q6_K models (the 35B-A3B model gains 1.7% to 1.8%, below the bar, but takes
+the same path and keeps the default). A default that would turn it off
+must be a new measurement, not a guess.
+
 | Hook | Anchor (grep) | What it does |
 |---|---|---|
 | Q1 | `localai-rdna35-q6k.cuh` in `mmq.cu` | Include of the switch. |
@@ -3125,6 +3136,15 @@ of the paired ratio (llama-bench, `-ngl 99`):
 | Llama-3.1-8B Q4_K_M | pp512 / pp2048 | 1310 / 1265 | 1338 / 1297 | +2.3% / +2.5% |
 | Qwen3-8B Q4_K_M | pp2048, `-ub 2048` (all columns) | 1273 | 1249 | -1.9% (why the patch stops at 512) |
 | all | tg128, pp256 `-ub 256` | | | 0% |
+
+Measured again on 2026-12-16 (same GPU, ROCm 7.2.4, series to 0117, `-fa 1 -ub 512`,
+3 alternated rounds of 3 repeats, medians of the paired ratio) and the greedy text
+of 5 prompts of 512 tokens, 64 new tokens, switch on against off:
+
+| Model | pp512 | pp2048 (4 batches of 512) | Prompts with equal text |
+|---|---|---|---|
+| Qwen3-8B Q4_K_M | 1,347 against 1,312 t/s, +2.7% | 1,294 against 1,268 t/s, +2.4% | 4 of 5 |
+| Qwen4 35B-A3B (APEX I-Balanced v2) | 1,172 against 1,153 t/s, +1.7% | 1,172 against 1,152 t/s, +1.8% | 1 of 5 |
 
 Drop it when the pin changes the RDNA3.5 Q6_K case of
 `ggml_cuda_should_use_mmq` (no open upstream pull request does this at the

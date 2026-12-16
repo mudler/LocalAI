@@ -6,6 +6,12 @@ Upstream sends Q6_K weights with more than 256 columns to dequantize + hipBLAS
 on RDNA3.5 (gfx115x). Up to 512 columns, MMQ is faster there: the Q6_K tensors
 of a Q4_K_M model (ffn_down, attn_v) and every tensor of a Q6_K model at the
 default micro-batch of 512. Above 512, hipBLAS stays faster and is kept.
+MMQ sums a row in another order than hipBLAS, so the output differs from
+the upstream result in the last bits; a greedy text can diverge after some
+tens of tokens (4 of 5 test prompts equal over 64 tokens on a dense 8B
+model, 1 of 5 on a 35B-A3B mixture-of-experts model). Prompt processing was
+2.4% to 2.7% faster on a Q4_K_M 8B model and 1.7% to 1.8% on the
+35B-A3B model, 8% on a Q6_K 8B model.
 Switch: LLAMA_LOCALAI_RDNA35_Q6K_MMQ=0 restores the upstream choice. New code:
 ggml/src/ggml-cuda/localai-rdna35-q6k.cuh; one include and one branch in
 mmq.cu carry "LocalAI:" comments. Drop when the pin tunes the RDNA3.5 Q6_K
