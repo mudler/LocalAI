@@ -313,13 +313,13 @@ func (v *Verifier) loadTrustedMaterial() (root.TrustedMaterialCollection, error)
 	return entry.material, nil
 }
 
-// VerifyImage resolves imageRef to its manifest digest, fetches the cosign
-// signature attachment (the conventional `:sha256-<hex>.sig` tag), assembles
-// a Sigstore bundle from the cosign annotations, and verifies that bundle
+// VerifyImage resolves imageRef to its manifest digest, reads the Sigstore
+// bundles that the registry lists as referrers of it, and verifies them
 // against the configured Policy.
 //
-// Returns nil on the first signature in the attachment that satisfies the
-// policy. Returns an error if none do, or if any part of the fetch fails.
+// Returns nil on the first bundle that satisfies the whole policy by itself.
+// Returns an error if none do, or if no bundle passed and part of the fetch
+// failed.
 func (v *Verifier) VerifyImage(ctx context.Context, imageRef string) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -337,19 +337,18 @@ func (v *Verifier) VerifyImage(ctx context.Context, imageRef string) error {
 		return err
 	}
 
-	bun, err := bundleFromOCISignature(ref, digest, opts)
-	if err != nil {
-		return err
-	}
-
 	// Fetch trust only after discovering a bundle. Unsigned images need no
-	// external trust service to be rejected. Signature verification is unchanged.
-	trusted, err := v.loadTrustedMaterial()
-	if err != nil {
-		return err
-	}
-
-	return v.policy.verifyBundle(trusted, digest, bun, imageRef)
+	// external trust service to be rejected.
+	var trusted root.TrustedMaterialCollection
+	return verifyReferrers(ref, digest, opts, func(bun *bundle.Bundle) error {
+		if trusted == nil {
+			var err error
+			if trusted, err = v.loadTrustedMaterial(); err != nil {
+				return err
+			}
+		}
+		return v.policy.verifyBundle(trusted, digest, bun, imageRef)
+	})
 }
 
 // resolveDigest returns the manifest digest of ref. The cosign signature is

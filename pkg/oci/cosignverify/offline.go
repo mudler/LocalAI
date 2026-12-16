@@ -9,7 +9,6 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
-	"net/http"
 
 	"github.com/google/go-containerregistry/pkg/name"
 	v1 "github.com/google/go-containerregistry/pkg/v1"
@@ -96,26 +95,49 @@ func (v *Verifier) VerifyManualFileDigest(digest v1.Hash, bundleJSON []byte) err
 	return ErrMissingTransparency
 }
 
-// ExportBundle reads the Sigstore bundle that signs imageRef from its
-// registry, for a later VerifyDigest. It does not verify the bundle. rt may be
-// nil. Registry credentials come from the default keychain.
-func ExportBundle(ctx context.Context, imageRef string, rt http.RoundTripper) ([]byte, error) {
+// ExportBundle reads from its registry the Sigstore bundle that signs
+// imageRef, for a later VerifyDigest.
+//
+// It is not a verification. When the image has several signatures, the policy
+// of v selects the one that satisfies it. When none does, or there is only one,
+// the first is returned: the host that installs the file judges it, and that
+// host can trust publishers that v does not know.
+func (v *Verifier) ExportBundle(ctx context.Context, imageRef string) ([]byte, error) {
 	ref, err := name.ParseReference(imageRef)
 	if err != nil {
 		return nil, fmt.Errorf("cosignverify: parse image ref %q: %w", imageRef, err)
 	}
-	opts := (&Verifier{transport: rt}).remoteOptions(ctx)
+	opts := v.remoteOptions(ctx)
 	digest, err := resolveDigest(ref, opts)
 	if err != nil {
 		return nil, err
 	}
-	bun, err := bundleFromOCISignature(ref, digest, opts)
-	if err != nil {
+	var found [][]byte
+	var chosen []byte
+	err = verifyReferrers(ref, digest, opts, func(bun *bundle.Bundle) error {
+		out, err := bun.MarshalJSON()
+		if err != nil {
+			return fmt.Errorf("cosignverify: encoding bundle: %w", err)
+		}
+		found = append(found, out)
+		// Collect them all first: a single signature needs no trust root.
+		return ErrPolicyRejected
+	})
+	// An unread referrer may be the signature to export.
+	outage := !errors.Is(err, ErrPolicyRejected)
+	if len(found) > 1 || outage {
+		for _, out := range found {
+			if v.VerifyDigest(digest, out) == nil {
+				chosen = out
+				break
+			}
+		}
+	}
+	switch {
+	case chosen != nil:
+		return chosen, nil
+	case outage || len(found) == 0:
 		return nil, err
 	}
-	out, err := bun.MarshalJSON()
-	if err != nil {
-		return nil, fmt.Errorf("cosignverify: encoding bundle: %w", err)
-	}
-	return out, nil
+	return found[0], nil
 }

@@ -744,6 +744,12 @@ verify the signature: the host that installs the bundle does that, with its own
 trust root and the signer it expects. Nothing signs `localai-bundle.json`, so
 the signer it names is only a claim of who made the file.
 
+An image can have more than one signature, for example after the signing
+repository was renamed. An install from a library accepts it when one of the
+signatures satisfies the signer policy by itself. A bundle holds one signature:
+the export takes the one that satisfies the policy of the library, or the first
+one when none does.
+
 A bundle is limited to 512 MiB and 10000 files. Install it with
 [Install from file](#install-a-signed-file), or at start with a preinstall file.
 `local-ai addons install` does not read signed bundles.
