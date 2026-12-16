@@ -209,10 +209,12 @@ func (s *Service) gateAgentTool(ctx context.Context, tool session.Tool, rec sess
 			return run(ctx, args)
 		}
 		child, sub := ctx.Value(subCallKey{}).(string)
-		// A sub-agent that goes on after the turn which started it holds what
-		// was recorded for it, whatever runs in the parent chat by now.
+		// A sub-agent is judged by what it holds itself: the grant of the turn
+		// that started it while that turn runs, else its own record. What runs
+		// in the parent chat by now belongs to whoever asked for that, so a
+		// sub-agent with neither must never reach the parent's record.
 		who := rec.ID
-		if sub && s.onItsOwn(child) != nil {
+		if sub {
 			who = child
 		}
 		if by := s.onItsOwn(who); by != nil {

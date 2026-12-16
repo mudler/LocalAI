@@ -96,6 +96,18 @@ var _ = Describe("what a loop, a wait or a sub-agent of a bot's chat may use", f
 			return []studiotest.ToolStep{{Tool: "wait_for", Args: fmt.Sprintf(matchWait, "THEN-CHILD")}, {Say: "child waits"}}
 		case strings.HasSuffix(text, "delegate the wait"):
 			return []studiotest.ToolStep{{Tool: "spawn_agent", Args: `{"task":"waiting task","wait":false}`}, {Block: busy}, {Say: "delegated"}}
+		case strings.HasSuffix(text, "delegate the loop"):
+			return []studiotest.ToolStep{{Tool: "spawn_agent", Args: `{"task":"loop task","wait":false}`}, {Block: busy}, {Say: "delegated"}}
+		case strings.HasSuffix(text, "loop task"):
+			return []studiotest.ToolStep{{Tool: "start_loop", Args: `{"prompt":"do the child check","first_run_after":"10m"}`}, {Say: "armed"}}
+		case strings.Contains(text, "do the child check"):
+			return use("checked")
+		case strings.HasSuffix(text, "delegate a slow one"):
+			return []studiotest.ToolStep{{Tool: "spawn_agent", Args: `{"task":"slow task","wait":false}`}, {Say: "delegated"}}
+		case strings.HasSuffix(text, "slow task"):
+			return []studiotest.ToolStep{{Block: release}, {Say: "slow done"}}
+		case strings.HasSuffix(text, session.ResumePrompt):
+			return use("resumed")
 		case strings.HasSuffix(text, "arm loop"):
 			return []studiotest.ToolStep{{Tool: "start_loop", Args: `{"prompt":"do the check","first_run_after":"1m"}`}, {Say: "armed"}}
 		case strings.HasSuffix(text, "arm slow loop"):
@@ -670,6 +682,118 @@ var _ = Describe("what a loop, a wait or a sub-agent of a bot's chat may use", f
 			})
 			Expect(calls()).To(Equal(2), "results: %+v", r.h.ResultsFor(mcpServerTool))
 			Consistently(func() []string { return fake.texts(room, thread) }, "300ms", "20ms").Should(Equal(before))
+		})
+	})
+
+	// What runs in a chat belongs to whoever asked for that turn. A sub-agent
+	// of the chat must not take it: it has its own rights or none.
+	Describe("a sub-agent that holds no right of its own", func() {
+		BeforeEach(func() {
+			// Both senders may arm a loop.
+			edit(func(b *connectors.Binding) {
+				b.Paired = append(b.Paired, connectors.PairedSender{SenderID: listed, At: sh.clock.Now()})
+			})
+		})
+
+		// childLoop has sender start a background sub-agent that arms a loop.
+		childLoop := func(sender string) (chat, child, id string) {
+			GinkgoHelper()
+			post(sender, "delegate the loop")
+			until("the loop of the sub-agent", func() bool {
+				c := theChat()
+				if c == "" {
+					return false
+				}
+				k, err := sh.chats.ListChildren(ctx, r.svc.Principal(alice), c)
+				if err != nil || len(k) != 1 {
+					return false
+				}
+				chat, child = c, k[0].ID
+				l, err := ls.ListChat(ctx, r.svc.Principal(alice), child)
+				return err == nil && len(l) == 1 && !turn(r.svc, alice, child).Running
+			})
+			open(busy)
+			idle(r.svc, alice, chat)
+			return chat, child, only(child).ID
+		}
+		// busyRun starts the slow loop of chat and leaves its run going.
+		busyRun := func(chat, id string) {
+			GinkgoHelper()
+			started(host, id)
+			until("the run in the parent chat", func() bool { return turn(r.svc, alice, chat).Running })
+		}
+		revoke := func(string) {
+			GinkgoHelper()
+			edit(func(b *connectors.Binding) {
+				b.Allow = []string{paired}
+				b.Paired = slices.DeleteFunc(b.Paired, func(s connectors.PairedSender) bool { return s.SenderID == listed })
+			})
+		}
+		// forget leaves the loop as one that was stored before the change.
+		forget := func(id string) {
+			GinkgoHelper()
+			_, err := ls.Update(ctx, id, func(l *loops.Loop) error { l.SetBy = nil; return nil })
+			Expect(err).NotTo(HaveOccurred())
+		}
+
+		DescribeTable("takes none from a run that goes on in its parent chat",
+			func(lose func(id string), restart bool) {
+				chat, child, id := childLoop(listed)
+				ask(paired, "arm slow loop")
+				parent := only(chat).ID
+				lose(id)
+				if restart {
+					r, host = frontend()
+					r.h.Polls = true
+				}
+				busyRun(chat, parent)
+				sh.clock.Advance(10 * time.Minute)
+				wake(host, id)
+				Expect(r.h.Sent(child)).To(ContainElement(ContainSubstring("do the child check")))
+				Expect(used()).To(Equal([]int{0, 0}), "%+v", r.h.ResultsFor(mcpServerTool))
+				open(release)
+				until("the run in the parent chat to end", func() bool { return !get(parent).Running })
+				Expect(used()).To(Equal([]int{1, 1}), "the run of the parent kept its own")
+			},
+			Entry("once its sender is revoked", revoke, false),
+			Entry("with a loop that has no record", forget, false),
+			Entry("after a restart, where its tools are built again", func(id string) { revoke(id); forget(id) }, true),
+		)
+
+		// The server resumes no sub-agent and no chat of a messaging app. The
+		// gate must not depend on that.
+		It("has none in a turn that is resumed while a run goes on in its parent chat", func() {
+			chat := ask(paired, "arm slow loop")
+			parent := only(chat).ID
+			post(paired, "delegate a slow one")
+			var child string
+			until("the sub-agent at work", func() bool {
+				k, err := sh.chats.ListChildren(ctx, r.svc.Principal(alice), chat)
+				if err != nil || len(k) != 1 {
+					return false
+				}
+				child = k[0].ID
+				return turn(r.svc, alice, child).Running
+			})
+			idle(r.svc, alice, chat)
+			p := r.svc.Principal(alice)
+			info, err := sh.chats.Turn(ctx, p, child)
+			Expect(err).NotTo(HaveOccurred())
+			// The frontend dies under the sub-agent.
+			Expect(sh.chats.MarkInterrupted(ctx, p, child, info.RunID, 0)).To(Succeed())
+			r, host = frontend()
+			r.h.Polls = true
+			_, err = r.svc.Resume(ctx, alice, child)
+			Expect(err).To(MatchError(studio.ErrSubAgentReadOnly), "a person cannot resume it")
+			busyRun(chat, parent)
+			res, err := r.svc.ResumeInterrupted(ctx, p, child)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(res.Started).To(BeTrue())
+			until("the resumed turn", func() bool {
+				return len(r.h.ResultsFor(mcpServerTool)) == 1 && !turn(r.svc, alice, child).Running
+			})
+			Expect(r.h.Sent(child)).To(ContainElement(session.ResumePrompt))
+			Expect(used()).To(Equal([]int{0, 0}), "%+v", r.h.ResultsFor(mcpServerTool))
 		})
 	})
 
