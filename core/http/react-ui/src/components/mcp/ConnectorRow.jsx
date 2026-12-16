@@ -28,7 +28,9 @@ export default function ConnectorRow({ c, state, check, selected, testing, busy,
   else if (state === 'ok') line = check.tools.length ? check.tools.map(x => x.name).join(', ') : t('mcpPage.row.noTools')
   else line = sentence(check.error)
 
+  const needsLogin = c.oauth && c.oauth.state !== 'connected'
   const saved = [
+    c.oauth && (needsLogin ? t('connectorsPage.oauth.notConnected') : t('connectorsPage.oauth.connected')),
     c.has_token && t('mcpPage.row.tokenSaved'),
     c.has_headers && t('mcpPage.row.headersSaved'),
     c.has_env && t('mcpPage.row.envSaved'),
@@ -36,7 +38,9 @@ export default function ConnectorRow({ c, state, check, selected, testing, busy,
 
   // The one action that fits the state: a credential to replace, or a test.
   let act = null
-  if (state === 'auth' && !stdio) {
+  if (needsLogin) {
+    act = <Button size="sm" icon="log-in" onClick={() => onOpen(c.id)}>{t('connectorsPage.oauth.connect')}</Button>
+  } else if (state === 'auth' && !stdio) {
     act = <Button size="sm" icon="key" onClick={() => onReauth(c)} data-testid="mcp-row-reauth">{t('mcpPage.actions.reauth')}</Button>
   } else if (state === 'unchecked' || state === 'error' || state === 'auth') {
     act = (
@@ -52,7 +56,7 @@ export default function ConnectorRow({ c, state, check, selected, testing, busy,
     { key: 'details', icon: 'info', label: t('mcpPage.actions.details'), onClick: () => onOpen(c.id) },
     { key: 'test', icon: 'refresh', label: t('mcpPage.actions.test'), disabled: testing, onClick: () => onTest(c) },
     { key: 'edit', icon: 'pencil', label: t('mcpPage.actions.edit'), hidden: owned, onClick: () => onEdit(c) },
-    { key: 'reauth', icon: 'key', label: t('mcpPage.actions.reauth'), hidden: stdio || owned, onClick: () => onReauth(c) },
+    { key: 'reauth', icon: 'key', label: t('mcpPage.actions.reauth'), hidden: stdio || owned || Boolean(c.oauth), onClick: () => onReauth(c) },
     { divider: true, key: 'divider', hidden: owned },
     { key: 'remove', icon: 'trash', label: t('mcpPage.actions.remove'), danger: true, hidden: owned, onClick: () => onRemove(c) },
   ]
@@ -97,7 +101,7 @@ export default function ConnectorRow({ c, state, check, selected, testing, busy,
       <div className="ao-tile__side mcp-row__side">
         {act && <span className="ao-tile__act mcp-row__act">{act}</span>}
         <span className="mcp-row__switch">
-          <Switch checked={c.enabled} disabled={busy || owned} onChange={(on) => onToggle(c, on)} label={owned ? t('mcpPage.plugin.switch', { name: c.name, plugin: pluginName || c.plugin_server || '' }) : t('mcpPage.row.toggle', { name: c.name })} testId="mcp-switch" />
+          <Switch checked={c.enabled} disabled={busy || owned || Boolean(needsLogin && !c.enabled)} onChange={(on) => onToggle(c, on)} label={owned ? t('mcpPage.plugin.switch', { name: c.name, plugin: pluginName || c.plugin_server || '' }) : t('mcpPage.row.toggle', { name: c.name })} testId="mcp-switch" />
         </span>
         <ActionMenu items={items} ariaLabel={t('mcpPage.row.menu', { name: c.name })} compact />
       </div>

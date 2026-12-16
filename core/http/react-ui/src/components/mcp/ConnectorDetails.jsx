@@ -1,6 +1,7 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import OAuthConnection from '../connectors/OAuthConnection'
 import Icon from '../Icon'
 import { Button, Callout, SearchField, SidePane, Switch } from '../ui'
 import { filterTools, mcpAddress, mcpTarget, sentence, testedWhen as when } from '../../utils/chatMCP'
@@ -11,7 +12,7 @@ import { CommandOutput, StateChip, ToolList } from './ConnectorBits'
 // the last test with the reason when it failed, the tools it offers, how it
 // connects and what is saved for it. Remove is at the foot, apart from the
 // actions that keep it.
-export default function ConnectorDetails({ c, state, check, testing, busy, onClose, onToggle, onTest, onEdit, onReauth, onRemove, pluginName = '' }) {
+export default function ConnectorDetails({ c, oauth, state, check, testing, busy, onClose, onToggle, onTest, onEdit, onReauth, onRemove, pluginName = '' }) {
   const { t, i18n } = useTranslation('chats')
   const [query, setQuery] = useState('')
   const stdio = c.transport === 'stdio'
@@ -39,7 +40,7 @@ export default function ConnectorDetails({ c, state, check, testing, busy, onClo
           {!owned && <Button size="sm" variant="danger-ghost" icon="trash" onClick={() => onRemove(c)} data-testid="mcp-details-remove">{t('mcpPage.actions.remove')}</Button>}
           <span className="mcp-details__grow" />
           {!owned && <Button size="sm" variant="ghost" icon="pencil" onClick={() => onEdit(c)}>{t('mcpPage.actions.edit')}</Button>}
-          <Button size="sm" variant="primary" icon="refresh" busy={testing} onClick={() => onTest(c)} data-testid="mcp-details-test">
+          <Button size="sm" variant="primary" icon="refresh" busy={testing} disabled={Boolean(c.oauth && c.oauth.state !== 'connected')} onClick={() => onTest(c)} data-testid="mcp-details-test">
             {testing ? t('mcpPage.actions.testing') : t('mcpPage.actions.test')}
           </Button>
         </div>
@@ -52,12 +53,14 @@ export default function ConnectorDetails({ c, state, check, testing, busy, onClo
             {t('mcpPage.plugin.body')}
           </Callout>
         )}
+        {c.oauth && <OAuthConnection binding={c} starting={oauth.starting === c.id} disabled={busy || oauth.disconnecting}
+          onConnect={oauth.connect} onDisconnect={oauth.setLeaving} />}
         <div className="mcp-use">
           <div className="mcp-use__text">
             <span className="mcp-use__label" id={`${switchId}-label`}>{t('mcpPage.details.use')}</span>
             <span className="mcp-use__help" id={`${switchId}-help`}>{t('mcpPage.details.useHelp')}</span>
           </div>
-          <Switch checked={c.enabled} disabled={busy || owned} onChange={(on) => onToggle(c, on)} labelledBy={`${switchId}-label`} describedBy={`${switchId}-help`} testId="mcp-details-switch" />
+          <Switch checked={c.enabled} disabled={busy || owned || Boolean(c.oauth && !c.enabled && c.oauth.state !== 'connected')} onChange={(on) => onToggle(c, on)} labelledBy={`${switchId}-label`} describedBy={`${switchId}-help`} testId="mcp-details-switch" />
         </div>
 
         <section className="mcp-section" aria-labelledby="mcp-sec-check">
@@ -74,7 +77,7 @@ export default function ConnectorDetails({ c, state, check, testing, busy, onClo
               icon={state === 'auth' ? 'key' : undefined}
               title={state === 'auth' ? t('mcpPage.details.authTitle') : t('mcpPage.details.errorTitle')}
               testId="mcp-details-error"
-              actions={state === 'auth' && !stdio && !owned ? <Button size="sm" onClick={() => onReauth(c)}>{t('mcpPage.actions.reauth')}</Button> : null}
+              actions={state === 'auth' && !stdio && !owned && !c.oauth ? <Button size="sm" onClick={() => onReauth(c)}>{t('mcpPage.actions.reauth')}</Button> : null}
             >
               <span className="mcp-reason">{sentence(check.error)}</span>{' '}
               <span className="mcp-quiet" title={tested.exact}>{t('mcpPage.details.testedAt', { when: tested.label })}</span>
@@ -114,7 +117,9 @@ export default function ConnectorDetails({ c, state, check, testing, busy, onClo
         <section className="mcp-section" aria-labelledby="mcp-sec-auth">
           <h3 className="mcp-section__title" id="mcp-sec-auth">{t('mcpPage.details.signIn')}</h3>
           <dl className="mcp-kv">
-            {stdio ? (
+            {c.oauth ? (
+              <><dt>{t('mcpPage.details.kind')}</dt><dd>OAuth 2.0</dd></>
+            ) : stdio ? (
               <><dt>{t('mcpPage.details.env')}</dt><dd>{c.has_env ? t('mcpPage.details.saved') : t('mcpPage.details.none')}</dd></>
             ) : (
               <>
