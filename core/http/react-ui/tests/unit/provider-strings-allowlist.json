@@ -4,6 +4,8 @@
   "admin:usage.sources.ribbonAria": "Web UI: the browser interface as a source of API traffic",
   "admin:usage.sources.webUI": "Web UI: the browser interface as a source of API traffic",
   "auth:login.signInWithGitHub": "GitHub as the OAuth identity service a person signs in with; the service, not the GitHub add-on",
+  "auth:login.errors.githubOrgRequired": "GitHub as the OAuth identity service whose organization membership gates sign-in; the service, not the GitHub add-on",
+  "auth:login.errors.githubOrgCheckFailed": "GitHub as the OAuth identity service that could not confirm an organization membership at sign-in; the service, not the GitHub add-on",
   "chat:steps.verb.websearch": "the web (the internet) as a noun: the verb of a search step",
   "chats:connectorsPage.noAddonHint": "Telegram is named as an example of a platform a connector carries; content, not a provider",
   "chats:egress.presetHint.registries": "GitHub releases as a package source the registries preset allows; the service host, not the GitHub add-on",
