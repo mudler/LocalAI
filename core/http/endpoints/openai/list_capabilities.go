@@ -38,6 +38,7 @@ func ListModelCapabilitiesEndpoint(bcl *config.ModelConfigLoader, ml *model.Mode
 		for _, m := range modelNames {
 			entry := schema.ModelCapabilities{ID: m, Object: "model", Loaded: loaded[m]}
 			if cfg, ok := modelConfigFor(bcl, m); ok {
+				entry.Loaded = entry.Loaded || cfg.ResidentIn(loaded)
 				// Mirror the request path: SetDefaults applies the application
 				// default only when the model leaves context_size unset. An
 				// explicit 0 or -1 falls through to the backend fallback there.

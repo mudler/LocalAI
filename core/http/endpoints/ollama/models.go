@@ -200,7 +200,9 @@ func modelInfoFromModelConfig(cfg *config.ModelConfig) map[string]any {
 	if cfg.Backend != "" {
 		info["general.architecture"] = cfg.Backend
 	}
-	if cfg.ContextSize != nil && *cfg.ContextSize > 0 {
+	if n := cfg.ChainContextSize(); n > 0 {
+		info["general.context_length"] = n
+	} else if !cfg.IsFailover() && cfg.ContextSize != nil && *cfg.ContextSize > 0 {
 		info["general.context_length"] = *cfg.ContextSize
 	}
 	if len(info) == 0 {

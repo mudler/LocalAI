@@ -460,7 +460,7 @@ func (bcl *ModelConfigLoader) GetModelConfig(m string) (ModelConfig, bool) {
 	bcl.Lock()
 	defer bcl.Unlock()
 	v, exists := bcl.configs[m]
-	return v, exists
+	return bcl.withChainTargetsLocked(v), exists
 }
 
 // HasModelConfig reports whether the loader holds a config named name, as
@@ -477,7 +477,7 @@ func (bcl *ModelConfigLoader) GetAllModelsConfigs() []ModelConfig {
 	defer bcl.Unlock()
 	var res []ModelConfig
 	for _, v := range bcl.configs {
-		res = append(res, v)
+		res = append(res, bcl.withChainTargetsLocked(v))
 	}
 
 	slices.SortStableFunc(res, func(a, b ModelConfig) int {
@@ -528,6 +528,7 @@ func (bcl *ModelConfigLoader) GetModelConfigsByFilterContext(ctx context.Context
 
 	for n, v := range bcl.configs {
 		count++
+		v = bcl.withChainTargetsLocked(v)
 		if filter(n, &v) {
 			res = append(res, v)
 		}

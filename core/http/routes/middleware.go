@@ -329,7 +329,9 @@ func buildPIIStatus(app *application.Application) map[string]any {
 		// through a text-accepting endpoint with a PII adapter wired).
 		// Skips VAD/STT/embedding/image-only models and the token_classify
 		// detector models themselves, which are the filters, not consumers.
-		if !cfg.PIIFilterApplies() {
+		// A chain request is filtered by the policy of the target that serves
+		// it, so the chain has no row of its own.
+		if cfg.IsFailover() || !cfg.PIIFilterApplies() {
 			continue
 		}
 		explicit := cfg.PII.Enabled != nil

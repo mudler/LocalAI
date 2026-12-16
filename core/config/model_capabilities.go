@@ -52,6 +52,11 @@ func orderedModalities(modalities map[string]bool) []string {
 // declared input modality or KnownUsecases bit, a multimodal projector, or a
 // template/backend multimodal marker.
 func (c *ModelConfig) VisionSupported() bool {
+	if c.isResolvedChain() {
+		return slices.Contains(c.KnownInputModalities, ModalityImage) ||
+			(c.KnownUsecases != nil && *c.KnownUsecases&FLAG_VISION != 0) ||
+			c.everyTarget((*ModelConfig).VisionSupported)
+	}
 	// Translate mode sends the upstream the text of the messages only, so no
 	// declaration makes an image reach a cloud model through it.
 	if c.Backend == model.CloudProxyBackend && c.Proxy.Mode == ProxyModeTranslate {
@@ -87,6 +92,9 @@ func (c *ModelConfig) VisionSupported() bool {
 // format) or the auto-detected tool-format markers the llama.cpp backend
 // populates during model load.
 func (c *ModelConfig) ToolSupported() bool {
+	if c.isResolvedChain() {
+		return c.everyTarget((*ModelConfig).ToolSupported)
+	}
 	fc := c.FunctionsConfig
 	if fc.ToolFormatMarkers != nil && fc.ToolFormatMarkers.FormatType != "" {
 		return true
@@ -107,6 +115,9 @@ func (c *ModelConfig) ToolSupported() bool {
 // LocalAI sets DisableReasoning=false (or leaves thinking markers configured)
 // when the backend probe reports that the model supports thinking.
 func (c *ModelConfig) ThinkingSupported() bool {
+	if c.isResolvedChain() {
+		return c.everyTarget((*ModelConfig).ThinkingSupported)
+	}
 	rc := c.ReasoningConfig
 	if rc.DisableReasoning != nil && !*rc.DisableReasoning {
 		return true
@@ -123,6 +134,9 @@ func (c *ModelConfig) ThinkingSupported() bool {
 // signal it through the per-prompt audio limit. Transcription models are
 // handled separately in InputModalities via FLAG_TRANSCRIPT.
 func (c *ModelConfig) AudioInputSupported() bool {
+	if c.isResolvedChain() {
+		return slices.Contains(c.KnownInputModalities, ModalityAudio) || c.everyTarget((*ModelConfig).AudioInputSupported)
+	}
 	return slices.Contains(c.KnownInputModalities, ModalityAudio) ||
 		c.LimitMMPerPrompt.LimitAudioPerPrompt > 0
 }
@@ -132,6 +146,9 @@ func (c *ModelConfig) AudioInputSupported() bool {
 // signal it through the per-prompt video limit. This is distinct from
 // FLAG_VIDEO, which denotes video generation — an output modality.
 func (c *ModelConfig) VideoInputSupported() bool {
+	if c.isResolvedChain() {
+		return slices.Contains(c.KnownInputModalities, ModalityVideo) || c.everyTarget((*ModelConfig).VideoInputSupported)
+	}
 	return slices.Contains(c.KnownInputModalities, ModalityVideo) ||
 		c.LimitMMPerPrompt.LimitVideoPerPrompt > 0
 }
@@ -193,6 +210,9 @@ func (c *ModelConfig) Capabilities() []string {
 // attachment router consults to decide whether an image/audio/video file can be
 // handed to the active model directly.
 func (c *ModelConfig) InputModalities() []string {
+	if c.isResolvedChain() {
+		return c.chainModalities(c.KnownInputModalities, (*ModelConfig).InputModalities)
+	}
 	modalities := declaredModalities(c.KnownInputModalities)
 	for _, operation := range c.ThreeDOperations() {
 		if operation.ID != "animate" {
@@ -236,6 +256,9 @@ func (c *ModelConfig) InputModalities() []string {
 // OutputModalities returns the set of modalities (text, image, audio, video)
 // the model produces, ordered text→image→audio→video.
 func (c *ModelConfig) OutputModalities() []string {
+	if c.isResolvedChain() {
+		return c.chainModalities(c.KnownOutputModalities, (*ModelConfig).OutputModalities)
+	}
 	modalities := declaredModalities(c.KnownOutputModalities)
 	textOut := c.HasUsecases(FLAG_CHAT) || c.HasUsecases(FLAG_COMPLETION) || c.HasUsecases(FLAG_EDIT) ||
 		c.HasUsecases(FLAG_TRANSCRIPT)

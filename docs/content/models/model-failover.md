@@ -57,6 +57,43 @@ Rules:
   name, never the chain name: `proxy.upstream_model`, or the target name when
   `upstream_model` is empty. The health check looks for the same name.
 
+## What a chain can do
+
+A chain has no backend of its own, so it takes its capabilities from its
+targets. It has only what **every** target has, so that a switch never lands on
+a model that cannot serve the request. This applies to the model pickers of the
+web UI (including the chat), the model listings (`/v1/models/capabilities`,
+`/api/models/capabilities`, the Ollama API) and default-model selection.
+
+- Usecases (chat, embeddings, TTS and so on), image, audio and video input,
+  tool calling and thinking: all targets must have them. An alias target counts
+  as the model it points to. A disabled target is not counted.
+- `context_size`: the smallest of the targets.
+- TTS voices: the voices that all targets have.
+- MCP servers: the chain's own `mcp:` block, else the servers of the targets
+  when all of them have the same ones.
+- Where the data goes: a chain is remote when any target is remote.
+
+To set the usecases yourself, add `known_usecases` to the chain. The list then
+replaces what the targets give:
+
+```yaml
+name: assistant-llm
+known_usecases: [chat]
+failover:
+  targets:
+    - model: argus-llm
+    - model: gemma-local
+```
+
+A target only gives what LocalAI knows about it. If a chain is missing from a
+picker, check that each target is listed there. A `cloud-proxy` or
+`localai-proxy` model usually needs its own `known_usecases`.
+
+The score, token classification, decisions, motion and realtime audio usecases
+are not taken from the targets, because LocalAI loads these models by their own
+name, without failover.
+
 ## How the target is chosen
 
 - The active target is the first healthy target in the list.
