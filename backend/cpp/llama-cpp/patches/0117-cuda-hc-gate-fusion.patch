@@ -18,11 +18,11 @@ Switch: LLAMA_LOCALAI_HC_GATE, read once: unset = the policy of 0097
 MUL_MAT runs. It is an A/B switch with no model option of its own. See
 backend/cpp/llama-cpp/PATCHES.md.
 
-diff --git a/ggml/src/ggml-cuda/common.cuh b/ggml/src/ggml-cuda/common.cuh
-index e3d9157..0da48f3 100644
---- a/ggml/src/ggml-cuda/common.cuh
-+++ b/ggml/src/ggml-cuda/common.cuh
-@@ -1505,6 +1505,12 @@ struct ggml_cuda_hc_norm_state {
+diff --git a/ggml/src/ggml-cuda/common-context.cuh b/ggml/src/ggml-cuda/common-context.cuh
+index 4e1d951e1..1f5929541 100644
+--- a/ggml/src/ggml-cuda/common-context.cuh
++++ b/ggml/src/ggml-cuda/common-context.cuh
+@@ -194,6 +194,12 @@ struct ggml_cuda_hc_norm_state {
      bool                q8_ready = false;
      const void *        q8       = nullptr;
      const float *       scales   = nullptr; // null: the row scales are in mul->data
@@ -35,7 +35,7 @@ index e3d9157..0da48f3 100644
  };
  
  struct ggml_backend_cuda_context {
-@@ -1516,6 +1522,8 @@ struct ggml_backend_cuda_context {
+@@ -205,6 +211,8 @@ struct ggml_backend_cuda_context {
      size_t  hc_post_q8_size     = 0;
      float * hc_post_scales      = nullptr;
      size_t  hc_post_scales_size = 0;
@@ -45,10 +45,10 @@ index e3d9157..0da48f3 100644
  
      cudaStream_t streams[GGML_CUDA_MAX_DEVICES][GGML_CUDA_MAX_STREAMS] = {};
 diff --git a/ggml/src/ggml-cuda/ggml-cuda.cu b/ggml/src/ggml-cuda/ggml-cuda.cu
-index f593ba1..2be1b27 100644
+index 15af6bd14..c2d7fe970 100644
 --- a/ggml/src/ggml-cuda/ggml-cuda.cu
 +++ b/ggml/src/ggml-cuda/ggml-cuda.cu
-@@ -1009,10 +1009,11 @@ ggml_backend_cuda_context::~ggml_backend_cuda_context() {
+@@ -1024,10 +1024,11 @@ ggml_backend_cuda_context::~ggml_backend_cuda_context() {
          CUDA_CHECK(cudaEventDestroy(copy_event));
      }
      // LocalAI 0116: buffers of the fused hc_post and norm
@@ -61,19 +61,19 @@ index f593ba1..2be1b27 100644
      }
      for (int i = 0; i < GGML_CUDA_MAX_DEVICES; ++i) {
          for (int j = 0; j < GGML_CUDA_MAX_STREAMS; ++j) {
-@@ -2235,6 +2236,10 @@ static bool ggml_cuda_mul_mat(ggml_backend_cuda_context & ctx, const ggml_tensor
-     if (ctx.hc_norm.pending && ggml_cuda_hc_norm_mul_mat(ctx, src0, src1, dst)) {
-         return false;
+@@ -2322,6 +2323,10 @@ static bool ggml_cuda_compute_forward(ggml_backend_cuda_context & ctx, struct gg
+         default:
+             return false;
      }
 +    // LocalAI 0117: the gate matmul of that mix is computed by its DSV4_HC_PRE
 +    if (ctx.hc_norm.gate_mm == dst && ggml_cuda_hc_norm_gate_mul_mat(ctx, src0, src1, dst)) {
 +        return false;
 +    }
  
-     if (ggml_cuda_op_mul_mat_use_fwht(dst) && ggml_cuda_op_fwht(ctx, src1, dst)) {
-         return false;
+     cudaError_t err = cudaGetLastError();
+     if (err != cudaSuccess) {
 diff --git a/ggml/src/ggml-cuda/localai-hc-norm.cu b/ggml/src/ggml-cuda/localai-hc-norm.cu
-index 6e70fac..8f3dca8 100644
+index 6e70fac0a..8f3dca84a 100644
 --- a/ggml/src/ggml-cuda/localai-hc-norm.cu
 +++ b/ggml/src/ggml-cuda/localai-hc-norm.cu
 @@ -6,6 +6,7 @@
@@ -404,7 +404,7 @@ index 6e70fac..8f3dca8 100644
      const int64_t nr = n_embd * n_tokens;
      const dim3 grid_dims((nr + block_size - 1) / block_size, 1, 1);
 diff --git a/ggml/src/ggml-cuda/localai-hc-norm.cuh b/ggml/src/ggml-cuda/localai-hc-norm.cuh
-index 983f3eb..92d8b79 100644
+index 983f3ebc4..92d8b794e 100644
 --- a/ggml/src/ggml-cuda/localai-hc-norm.cuh
 +++ b/ggml/src/ggml-cuda/localai-hc-norm.cuh
 @@ -52,6 +52,19 @@ static inline bool localai_hc_post_enabled(const int device) {
