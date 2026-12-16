@@ -107,6 +107,7 @@ const includesDarwin = [
 const includesWindows = [
   { backend: "llama-cpp", lang: "go", "tag-suffix": "-windows-amd64-llama-cpp" },
   { backend: "localai-proxy", lang: "go", "tag-suffix": "-windows-amd64-localai-proxy" },
+  { backend: "cloud-proxy", lang: "go", "tag-suffix": "-windows-amd64-cloud-proxy" },
 ];
 
 const run = (changedFiles, previousMatrix) =>
@@ -427,13 +428,13 @@ test("the Windows llama-cpp PowerShell dispatcher rebuilds only its backend", ()
   assert.deepEqual(names(filteredWindows), ["llama-cpp"]);
 });
 
-test("a pkg/ subtree change rebuilds only the pure-Go Windows entry", () => {
+test("a pkg/ subtree change rebuilds only the pure-Go Windows entries", () => {
   // llama-cpp's launcher is the run.ps1 script (no Go, no compile), so its
-  // image does not depend on LocalAI pkg/ code. localai-proxy compiles pkg/
-  // into its .exe.
+  // image does not depend on LocalAI pkg/ code. localai-proxy and
+  // cloud-proxy compile pkg/ into their .exe.
   const { filteredWindows } = run(["pkg/grpc/server.go"]);
 
-  assert.deepEqual(names(filteredWindows), ["localai-proxy"]);
+  assert.deepEqual(names(filteredWindows), ["cloud-proxy", "localai-proxy"]);
 });
 
 test("localai-proxy resolves to backend/go on Windows", () => {
@@ -456,6 +457,26 @@ test("localai-proxy source changes trigger only its Windows build", () => {
   assert.ok(changedBackends.has("localai-proxy"));
 });
 
+test("cloud-proxy resolves to backend/go on Windows", () => {
+  assert.equal(
+    inferBackendPathWindows({
+      backend: "cloud-proxy",
+      lang: "go",
+      "tag-suffix": "-windows-amd64-cloud-proxy",
+    }),
+    "backend/go/cloud-proxy/"
+  );
+});
+
+test("cloud-proxy source changes trigger only its Windows build", () => {
+  const { filteredWindows, changedBackends } = run([
+    "backend/go/cloud-proxy/run.ps1",
+  ]);
+
+  assert.deepEqual(names(filteredWindows), ["cloud-proxy"]);
+  assert.ok(changedBackends.has("cloud-proxy"));
+});
+
 test("the Windows Go build script rebuilds only the Go Windows entries", () => {
   const { filtered, filteredDarwin, filteredWindows } = run([
     "scripts/build/golang-windows.sh",
@@ -463,7 +484,7 @@ test("the Windows Go build script rebuilds only the Go Windows entries", () => {
 
   assert.deepEqual(filtered, []);
   assert.deepEqual(filteredDarwin, []);
-  assert.deepEqual(names(filteredWindows), ["localai-proxy"]);
+  assert.deepEqual(names(filteredWindows), ["cloud-proxy", "localai-proxy"]);
 });
 
 test("editing the Windows matrix entry rebuilds it", () => {

@@ -30,7 +30,7 @@
 #
 # Windows builds: llama-cpp builds via a bespoke make target + MSYS2 build script
 # (see scripts/build/llama-cpp-windows.sh); pure-Go backends (CGO_ENABLED=0, e.g.
-# localai-proxy) build via scripts/build/golang-windows.sh and need only a
+# localai-proxy, cloud-proxy) build via scripts/build/golang-windows.sh and need only a
 # run.ps1 launcher next to run.sh. Every entry also needs the
 # index.yaml `windows:` capability + `windows-<backend>` image entries, a
 # run-windows launcher next to run.sh, and the "windows" entry in os of
@@ -6730,4 +6730,7 @@ includeWindows:
     lang: "go"
   - backend: "localai-proxy"
     tag-suffix: "-windows-amd64-localai-proxy"
+    lang: "go"
+  - backend: "cloud-proxy"
+    tag-suffix: "-windows-amd64-cloud-proxy"
     lang: "go"

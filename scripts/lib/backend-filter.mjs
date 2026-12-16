@@ -331,7 +331,7 @@ export const SHARED_BUILD_INPUTS = [
     //
     // Windows: llama-cpp's launcher is the run.ps1 script (no Go, no compile)
     // so a pkg/ change never invalidates its image. The pure-Go entries
-    // (localai-proxy) compile pkg/ into their .exe, hence isWindowsGenericGo.
+    // (localai-proxy, cloud-proxy) compile pkg/ into their .exe, hence isWindowsGenericGo.
     matches: file =>
       GO_BACKEND_PKG_PREFIXES.some(prefix => file.startsWith(prefix)) &&
       !file.endsWith("_test.go"),
@@ -487,7 +487,7 @@ export const BACKEND_MATRIX_FILE = ".github/backend-matrix.yml";
 
 // Identity of a matrix entry across revisions. tag-suffix names the image;
 // per-arch legs of the same image are distinguished by platform-tag. Verified
-// unique across all 432 Linux, 57 Darwin and 2 Windows entries.
+// unique across all 432 Linux, 57 Darwin and 3 Windows entries.
 export function matrixEntryKey(item) {
   return JSON.stringify([item["tag-suffix"] || "", item["platform-tag"] || ""]);
 }

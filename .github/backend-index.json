@@ -27,7 +27,7 @@
     },
     "cloud-proxy": {
       "path": "backend/go/cloud-proxy/",
-      "os": ["linux", "darwin"]
+      "os": ["linux", "darwin", "windows"]
     },
     "colibri": {
       "path": "backend/go/colibri/",

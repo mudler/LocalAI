@@ -3661,6 +3661,7 @@
   capabilities:
     default: cpu-cloud-proxy
     metal: metal-cloud-proxy
+    windows: windows-cloud-proxy
   channel: latest
   description: |
     Forward OpenAI-compatible and Anthropic chat requests to external providers.
@@ -6175,6 +6176,7 @@
   capabilities:
     default: cpu-cloud-proxy-development
     metal: metal-cloud-proxy-development
+    windows: windows-cloud-proxy-development
   channel: development
   description: |
     Forward OpenAI-compatible and Anthropic chat requests to external providers.
@@ -6234,6 +6236,58 @@
   mutable: true
   name: metal-cloud-proxy-development
   os: darwin
+  schemaVersion: 1
+  tags:
+    - text-to-text
+    - cloud
+    - proxy
+    - CPU
+  urls:
+    - https://github.com/mudler/LocalAI/tree/master/backend/go/cloud-proxy
+  version: 0.0.0-development
+- alias: cloud-proxy
+  arch: amd64
+  artifact: oci://quay.io/go-skynet/local-ai-backends:latest-windows-amd64-cloud-proxy
+  capabilities:
+    default: cpu-cloud-proxy
+  channel: latest
+  description: |
+    Forward OpenAI-compatible and Anthropic chat requests to external providers.
+  id: windows-cloud-proxy
+  kind: backend
+  license: MIT
+  mirrors:
+    - oci://localai/localai-backends:latest-windows-amd64-cloud-proxy
+  # Unpinned until backend-jobs-windows pushes the image once; pin it with
+  # backendcatalog --repin afterwards.
+  mutable: true
+  name: windows-cloud-proxy
+  os: windows
+  schemaVersion: 1
+  tags:
+    - text-to-text
+    - cloud
+    - proxy
+    - CPU
+  urls:
+    - https://github.com/mudler/LocalAI/tree/master/backend/go/cloud-proxy
+  version: 0.0.0-latest
+- alias: cloud-proxy
+  arch: amd64
+  artifact: oci://quay.io/go-skynet/local-ai-backends:master-windows-amd64-cloud-proxy
+  capabilities:
+    default: cpu-cloud-proxy
+  channel: development
+  description: |
+    Forward OpenAI-compatible and Anthropic chat requests to external providers.
+  id: windows-cloud-proxy-development
+  kind: backend
+  license: MIT
+  mirrors:
+    - oci://localai/localai-backends:master-windows-amd64-cloud-proxy
+  mutable: true
+  name: windows-cloud-proxy-development
+  os: windows
   schemaVersion: 1
   tags:
     - text-to-text
