@@ -1307,7 +1307,7 @@ func (s *Service) Pending(ctx context.Context, user, conv string) ([]store.Pendi
 }
 
 // EditPending changes a waiting message. A message that was typed at the web
-// UI is no longer so: see EditTypedPending.
+// UI is no longer so: see EditTypedPending. The message of a sender is refused.
 func (s *Service) EditPending(ctx context.Context, user, conv, id, text string) error {
 	return s.editPending(ctx, user, conv, id, text, false)
 }
@@ -1327,6 +1327,11 @@ func (s *Service) editPending(ctx context.Context, user, conv, id, text string, 
 	}
 	for _, w := range waiting {
 		if w.ID == id {
+			// The words run with the sender's rights, which whoever calls the
+			// API need not have.
+			if w.Sender != nil && !typed {
+				return fmt.Errorf("%w: only the web page can change the message of a sender", session.ErrInvalid)
+			}
 			_, note, atts := session.SplitMessage(w.Text)
 			text = session.ComposeMessage(text, note, atts)
 			break

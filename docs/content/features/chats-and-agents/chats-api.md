@@ -184,6 +184,9 @@ curl -X PATCH  .../api/chats/3f1c.../pending/p2 -H 'Content-Type: application/js
 curl -X DELETE .../api/chats/3f1c.../pending/p2
 ```
 
+In the chat of a messaging bot, the message of a sender that waits runs with that
+sender's rights, so only the web page can change it: an API request gets `400`.
+
 Once a message has reached the model, both calls answer `409`. A
 `pending_delivered` event tells you when that happened.
 

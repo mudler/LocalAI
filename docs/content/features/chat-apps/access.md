@@ -239,6 +239,9 @@ message that a page or an app writes for you, the voice mode, an edit or a rerun
 an earlier message, and a request with an API key. A loop, a wait, the report of a
 sub-agent, a resume and the next turn of a goal do not count either.
 
+The message of a sender that waits keeps that sender's rights, so only the web
+page can edit it. The API refuses such an edit.
+
 - Your message and a message of a sender never share a turn. Each waits for a
   turn of its own and gets only its own rights.
 - The right ends with the turn. A message that waits keeps it for 2 hours.

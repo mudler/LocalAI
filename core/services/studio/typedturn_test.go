@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"sync"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -297,6 +298,34 @@ var _ = Describe("a message the owner types into a messaging chat", func() {
 		finished(h, 1)
 		Expect(outcomes(h, mcpServerTool)).To(Equal([]bool{false}))
 		Expect(outcomes(h, makeImage)).To(Equal([]bool{false}))
+	})
+
+	// The words of a sender's waiting message run with the sender's right, so
+	// only the owner at the web UI may change them.
+	It("lets only a typed edit change the waiting message of a sender", func() {
+		var texts []string
+		var mu sync.Mutex
+		setup(func(text string) []studiotest.ToolStep {
+			mu.Lock()
+			defer mu.Unlock()
+			texts = append(texts, text)
+			if text == "hold" {
+				return held()
+			}
+			return call
+		})
+		sent(svc, alice, chat, "hold")
+		from(svc, "22", []string{contract.CapToolsWrite}, "theirs")
+		waiting, err := svc.Pending(ctx, alice, chat)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(waiting).To(HaveLen(1))
+		Expect(svc.EditPending(ctx, alice, chat, waiting[0].ID, "from a script")).To(MatchError(session.ErrInvalid))
+		Expect(svc.EditTypedPending(ctx, alice, chat, waiting[0].ID, "from the owner")).To(Succeed())
+		close(release)
+		finished(h, 1)
+		mu.Lock()
+		defer mu.Unlock()
+		Expect(texts).To(Equal([]string{"hold", "from the owner"}))
 	})
 
 	It("gives the report of a sub-agent of the typed turn nothing", func() {
