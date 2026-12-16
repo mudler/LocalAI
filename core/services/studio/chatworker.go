@@ -94,14 +94,9 @@ func (s *Service) ServeStart(ctx context.Context, req workerctl.ChatStartRequest
 		// The grant is the one of the sender of this message. It rides the
 		// context: a message that waits keeps it, and the turn that carries
 		// the message holds the intersection of the grants of its messages.
-		// A turn that runs holds its own grant meanwhile. A resumed turn and
-		// a handover job's turn have no message to carry it, so they hold it
-		// as the chat's grant.
-		g := grantOf(req.Grant)
-		ctx = withTurnGrant(ctx, g)
-		if req.Resume || req.Handover {
-			s.access.set(req.ChatID, g)
-		}
+		// A resumed turn and a handover job's turn have no message to carry
+		// it, so they take it from the context once they are claimed.
+		ctx = withTurnGrant(ctx, grantOf(req.Grant))
 	} else if req.Handover {
 		// A handover job reads its own stored grant, never the chat's.
 		s.access.clear(req.ChatID)

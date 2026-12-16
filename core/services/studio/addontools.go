@@ -605,8 +605,41 @@ func (s *Service) gateAddonTool(t session.Tool, permission, chat string, connect
 // bot, every sender the bot let in passes for such a tool (see everyoneWrite);
 // without the tick nothing changes.
 func (s *Service) gateAddonToolFor(t session.Tool, permission, chat string, connected, ownerData bool) (session.Tool, bool, string) {
-	plain, audit := s.turnAllow(chat)
-	allow := func(capability string) (bool, string) {
+	_, audit := s.turnAllow(chat)
+	c := builtins.Chat{Allow: s.senderAllow(chat, connected, ownerData), Audit: audit}
+	if held, why := c.Holds(permission); !held {
+		return t, false, why
+	}
+	run := t.Run
+	t.Run = func(ctx context.Context, args json.RawMessage) (string, error) {
+		// A check of a wait runs on its own: a grant that the chat holds at
+		// that moment is the grant of a turn, not of the check.
+		if isProbe(ctx) {
+			addontools.OutcomeFrom(ctx).Deny("no_grant")
+			return "", fmt.Errorf("no sender of this conversation is authorized for %s: a check of a wait runs with no sender", permission)
+		}
+		if err := c.Require(permission); err != nil {
+			addontools.OutcomeFrom(ctx).Deny(s.deniedCode(chat, permission))
+			return "", err
+		}
+		// A sub-agent runs on the tools of its parent chat: chat is that of
+		// the parent, whose running turn may be another sender's by now.
+		if child, ok := ctx.Value(subCallKey{}).(string); ok {
+			if held, why := s.senderAllow(child, connected, ownerData)(permission); !held {
+				addontools.OutcomeFrom(ctx).Deny(s.deniedCode(child, permission))
+				return "", fmt.Errorf("%s: %s", permission, why)
+			}
+		}
+		return run(ctx, args)
+	}
+	return t, true, ""
+}
+
+// senderAllow is the check of a tool of an add-on or of MCP against what the
+// turn of chat holds, with the implied-write rule of gateAddonToolFor.
+func (s *Service) senderAllow(chat string, connected, ownerData bool) func(string) (bool, string) {
+	plain, _ := s.turnAllow(chat)
+	return func(capability string) (bool, string) {
 		ok, why := plain(capability)
 		if ok {
 			return true, ""
@@ -618,19 +651,26 @@ func (s *Service) gateAddonToolFor(t session.Tool, permission, chat string, conn
 		}
 		return false, why
 	}
-	c := builtins.Chat{Allow: allow, Audit: audit}
-	if held, why := c.Holds(permission); !held {
-		return t, false, why
-	}
-	run := t.Run
-	t.Run = func(ctx context.Context, args json.RawMessage) (string, error) {
-		if err := c.Require(permission); err != nil {
-			addontools.OutcomeFrom(ctx).Deny(s.deniedCode(chat, permission))
-			return "", err
+}
+
+// subCallKey marks the context of a tool call of a sub-agent that runs on the
+// tools of its parent chat. Its value is the chat of the sub-agent.
+type subCallKey struct{}
+
+// asSubAgent gives the tools of a parent chat to the sub-agent child: a call
+// says who makes it, so that it is held to what the sub-agent holds.
+func asSubAgent(tools []session.Tool, child string) []session.Tool {
+	out := slices.Clone(tools)
+	for i := range out {
+		run := out[i].Run
+		if run == nil {
+			continue
 		}
-		return run(ctx, args)
+		out[i].Run = func(ctx context.Context, args json.RawMessage) (string, error) {
+			return run(context.WithValue(ctx, subCallKey{}, child), args)
+		}
 	}
-	return t, true, ""
+	return out
 }
 
 // deniedCode is the code of the link that refuses a capability to the sender of

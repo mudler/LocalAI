@@ -383,8 +383,11 @@ var _ = Describe("handover jobs that the server drives", func() {
 			change(r, func(b *connectors.Binding) { b.Caps = before })
 			full, err := st.GetBinding(ctx, r.binding.ID)
 			Expect(err).NotTo(HaveOccurred())
-			// The reply to the first message ends the grant of its own turn.
-			waitFor("the first turn to give up its grant", func() bool { return len(r.svc.GrantCapsForTest(parent)) == 0 })
+			// The first turn ends its grant, and the reply to its message clears
+			// the chat once more when it is done: hold nothing before that.
+			waitFor("the reply to the first message to end", func() bool {
+				return !r.conns.RepliesActiveForTest() && len(r.svc.GrantCapsForTest(parent)) == 0
+			})
 			r.svc.HoldDirectSenderForTest(parent, full, "11", true, sh.clock.Now())
 			held := r.svc.GrantCapsForTest(parent)
 			Expect(held).To(ContainElement("tools.write"))

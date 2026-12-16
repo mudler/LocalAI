@@ -630,6 +630,9 @@ type AccessEvent struct {
 type heldGrant struct {
 	turnGrant
 	at time.Time
+	// turn numbers the turn that holds the grant of a chat. A turn that goes
+	// on by itself keeps the number.
+	turn uint64
 }
 
 // accessState holds the grants of the running connector turns of this process
@@ -646,27 +649,70 @@ type accessState struct {
 	expected map[string][]expectation
 	// subs ties the chat of a sub-agent to the turn that started it.
 	subs map[string]subGrant
-	log  []AccessEvent
+	// turns is the last number given to a heldGrant.
+	turns uint64
+	log   []AccessEvent
 	// tools holds the latest outcomes of the tool calls of add-ons, at most
 	// ToolOutcomesPerBinding for each binding and ToolOutcomeLogSize in all.
 	tools []AccessEvent
 }
 
-// The grant lifetime is wall time, not the clock of the connector manager, so
-// a frontend and a worker agree and a test clock cannot expire a grant.
+// set gives a turn of chat its grant. The grant lifetime is wall time, not the
+// clock of the connector manager, so a frontend and a worker agree and a test
+// clock cannot expire a grant.
 func (a *accessState) set(chat string, g turnGrant) {
 	now := time.Now()
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.grants == nil {
-		a.grants = map[string]heldGrant{}
-	}
 	for id, h := range a.grants {
 		if now.Sub(h.at) > grantTTL {
 			delete(a.grants, id)
 		}
 	}
-	a.grants[chat] = heldGrant{turnGrant: g, at: now}
+	a.turns++
+	a.putLocked(chat, heldGrant{turnGrant: g, at: now, turn: a.turns})
+}
+
+func (a *accessState) putLocked(chat string, h heldGrant) {
+	if a.grants == nil {
+		a.grants = map[string]heldGrant{}
+	}
+	a.grants[chat] = h
+}
+
+// narrow leaves the running turn of chat with what it holds and g holds too. A
+// turn that holds nothing stays so.
+func (a *accessState) narrow(chat string, g turnGrant) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if h, ok := a.grants[chat]; ok {
+		h.turnGrant = h.turnGrant.merge(g)
+		a.grants[chat] = h
+	}
+}
+
+// end takes the grant away from a turn of chat that ends: what its sender may
+// do ends with it. It returns the grant for a turn that goes on by itself.
+func (a *accessState) end(chat string) *heldGrant {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	h, ok := a.grants[chat]
+	if !ok {
+		return nil
+	}
+	delete(a.grants, chat)
+	return &h
+}
+
+// goOn gives the turn that continues an ended one, such as the next turn of a
+// goal, the grant that end returned, with the age it had.
+func (a *accessState) goOn(chat string, h *heldGrant) {
+	if h == nil {
+		return
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.putLocked(chat, *h)
 }
 
 // hold keeps the grant of the sender with a message that waits for a turn. The
@@ -832,11 +878,11 @@ type subGrant struct {
 	heldGrant
 }
 
-// inherit ties the sub-agent chat to the grant of parent. From then on the
-// sub-agent holds what its parent holds now and also held at this call, so a
-// later sender of the chat adds nothing. A parent with no grant gives none. The
-// tie is in memory only: after a restart, or on another process, the sub-agent
-// holds nothing.
+// inherit ties the sub-agent chat to the grant of the running turn of parent.
+// The sub-agent holds what that turn holds now and also held at this call, and
+// nothing once the turn has ended: a later turn of the chat gives it nothing
+// back. A parent with no grant gives none. The tie is in memory only: after a
+// restart, or on another process, the sub-agent holds nothing.
 func (a *accessState) inherit(child, parent string) {
 	g, ok := a.get(parent)
 	if !ok {
@@ -845,6 +891,7 @@ func (a *accessState) inherit(child, parent string) {
 	now := time.Now()
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	turn := a.grants[parent].turn
 	if a.subs == nil {
 		a.subs = map[string]subGrant{}
 	}
@@ -853,7 +900,7 @@ func (a *accessState) inherit(child, parent string) {
 			delete(a.subs, id)
 		}
 	}
-	a.subs[child] = subGrant{parent: parent, heldGrant: heldGrant{turnGrant: g, at: now}}
+	a.subs[child] = subGrant{parent: parent, heldGrant: heldGrant{turnGrant: g, at: now, turn: turn}}
 }
 
 func (a *accessState) clear(chat string) {
@@ -871,7 +918,7 @@ func (a *accessState) get(chat string) (turnGrant, bool) {
 		chat = sub.parent
 	}
 	h, ok := a.grants[chat]
-	if !ok || now.Sub(h.at) > grantTTL {
+	if !ok || now.Sub(h.at) > grantTTL || (child && h.turn != sub.turn) {
 		return turnGrant{}, false
 	}
 	if child {

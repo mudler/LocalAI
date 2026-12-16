@@ -72,7 +72,7 @@ func (s *Service) chatToolsAll(ctx context.Context, x session.Access) (session.T
 		if err != nil {
 			return session.TurnTools{}, err
 		}
-		tools := s.childAllowed(ctx, rec, &px)
+		tools := asSubAgent(s.childAllowed(ctx, rec, &px), rec.ID)
 		// The job tool acts for the sub-agent, in the parent's sandbox.
 		tools = s.bindChildJobs(px.Actor(), a, tools)
 		var prompt, work, workNote string
@@ -992,10 +992,13 @@ func (s *Service) reportBack(a workspace.Actor, childID, title string, to *sessi
 	}
 }
 
+// subAgentFinishedPrefix starts the report of a sub-agent (see reportsApart).
+const subAgentFinishedPrefix = "[Sub-agent finished: "
+
 // subAgentFinished is the message that brings the result of a sub-agent to its
 // parent.
 func subAgentFinished(title, result string) string {
-	return fmt.Sprintf("[Sub-agent finished: %s]\n%s", title, result)
+	return fmt.Sprintf("%s%s]\n%s", subAgentFinishedPrefix, title, result)
 }
 
 // stopChildren stops every running sub-agent of a conversation, wherever its

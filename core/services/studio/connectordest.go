@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/mudler/LocalAI/core/services/studio/session"
@@ -170,7 +171,7 @@ func (s *Service) takeElsewhere(ctx context.Context, p, conv string, not session
 	}
 	var to *session.Destination
 	var keep []store.Pending
-	var wait []string
+	taken, wait := reportsApart(taken, fromSender(taken))
 	for _, t := range taken {
 		d := destinationOf(t)
 		if d == nil || d.SamePlace(not) || (to != nil && !to.SamePlace(*d)) {
@@ -310,9 +311,47 @@ func pendingIDs(ps []store.Pending) []string {
 	return ids
 }
 
-// takeFor takes the waiting messages that a turn answering to may carry and
-// leaves the others waiting. The caller holds no lock of takeMu.
-func (s *Service) takeFor(ctx context.Context, p, conv string, to *session.Destination) ([]store.Pending, *session.Destination, error) {
+// reportsApart keeps a message of a person of a messaging app and the report of
+// a sub-agent out of one turn: the report may bring text that another sender
+// asked for, and it must not run with the rights of this one. bySender says
+// that the turn is one a sender started; then the reports wait, else the
+// messages of senders do.
+func reportsApart(taken []store.Pending, bySender bool) (keep []store.Pending, wait []string) {
+	for _, t := range taken {
+		held := t.Sender != nil
+		if bySender {
+			held = t.Sender == nil && strings.HasPrefix(t.Text, subAgentFinishedPrefix)
+		}
+		if held {
+			wait = append(wait, t.ID)
+			continue
+		}
+		keep = append(keep, t)
+	}
+	return keep, wait
+}
+
+// fromSender says whether one of the messages was written by a person of a
+// messaging app.
+func fromSender(taken []store.Pending) bool {
+	return slices.ContainsFunc(taken, func(t store.Pending) bool { return t.Sender != nil })
+}
+
+// takeFor takes the waiting messages that a turn which starts, answering to,
+// may carry and leaves the others waiting. bySender says that a sender of a
+// messaging app already stands behind the turn. The caller holds no lock of
+// takeMu.
+func (s *Service) takeFor(ctx context.Context, p, conv string, to *session.Destination, bySender bool) ([]store.Pending, *session.Destination, error) {
+	return s.take(ctx, p, conv, to, func(taken []store.Pending) bool { return bySender || fromSender(taken) })
+}
+
+// takeMidTurn is takeFor for the running turn: who started it is settled, and
+// what arrives does not change that.
+func (s *Service) takeMidTurn(ctx context.Context, p, conv string, to *session.Destination, bySender bool) ([]store.Pending, *session.Destination, error) {
+	return s.take(ctx, p, conv, to, func([]store.Pending) bool { return bySender })
+}
+
+func (s *Service) take(ctx context.Context, p, conv string, to *session.Destination, bySender func([]store.Pending) bool) ([]store.Pending, *session.Destination, error) {
 	// A message put back is absent for a moment; takeMu keeps that moment from
 	// the check that drops the grants of messages that left the queue.
 	s.takeMu.Lock()
@@ -321,7 +360,9 @@ func (s *Service) takeFor(ctx context.Context, p, conv string, to *session.Desti
 	if err != nil {
 		return nil, to, err
 	}
-	keep, wait, to := splitByDestination(taken, to)
+	mine, apart := reportsApart(taken, bySender(taken))
+	keep, wait, to := splitByDestination(mine, to)
+	wait = append(wait, apart...)
 	if len(wait) > 0 {
 		if err := s.d.Store.RestorePending(ctx, p, conv, wait); err != nil {
 			return nil, to, err

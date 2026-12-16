@@ -530,6 +530,9 @@ func (s *Service) claimHandoverTurn(ctx context.Context, p, conv, text string) (
 		}
 		return "", err
 	}
+	if g, ok := turnGrantFrom(ctx); ok {
+		s.access.set(conv, g)
+	}
 	if err := s.startClaimed(ctx, p, conv, runID, session.Message{Text: text}); err != nil {
 		return "", err
 	}

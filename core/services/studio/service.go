@@ -1543,7 +1543,8 @@ func (s *Service) send(ctx context.Context, user, conv string, msg session.Messa
 // messages that wait: the new one must not overtake them. The caller holds the
 // lock of the chat.
 func (s *Service) startClaimed(ctx context.Context, p, conv, runID string, msg session.Message) error {
-	taken, to, err := s.takeFor(ctx, p, conv, messageDestination(msg))
+	_, granted := turnGrantFrom(ctx)
+	taken, to, err := s.takeFor(ctx, p, conv, messageDestination(msg), msg.Sender != nil || granted)
 	if err != nil {
 		_ = s.giveBackTurn(ctx, p, conv, runID, store.TurnFailed)
 		return err
@@ -1571,9 +1572,7 @@ func (s *Service) startClaimed(ctx context.Context, p, conv, runID string, msg s
 	}
 	from.to = to
 	if err := s.startTurn(ctx, p, conv, runID, joinPending(taken, msg), from); err != nil {
-		if carried {
-			s.access.clear(conv)
-		}
+		s.access.clear(conv)
 		_ = s.d.Store.RestorePending(ctx, p, conv, ids)
 		return err
 	}
@@ -1780,7 +1779,7 @@ func (s *Service) startFromPendingBusy(ctx context.Context, p, conv string) (sta
 		}
 		return false, false, err
 	}
-	taken, to, err := s.takeFor(ctx, p, conv, nil)
+	taken, to, err := s.takeFor(ctx, p, conv, nil, false)
 	if err != nil || len(taken) == 0 {
 		_ = s.giveBackTurn(ctx, p, conv, runID, last)
 		if err == nil {
@@ -2064,6 +2063,10 @@ func (s *Service) finishTurn(chat *session.Chat, p, conv string, ring *eventRing
 	// The network cards of the turn: unanswered ones expire, each is tied to
 	// its tool line.
 	s.settleEgressCards(ctx, p, conv, r.started)
+	// What the sender of a messaging chat may do ends with the turn, before
+	// another turn can claim the chat. A turn that goes on by itself takes it
+	// back.
+	held := s.access.end(conv)
 	status = store.TurnDone
 	switch {
 	case r.stopped:
@@ -2142,10 +2145,10 @@ func (s *Service) finishTurn(chat *session.Chat, p, conv string, ring *eventRing
 			// goal goes on by itself.
 			started, err := s.startFromPending(ctx, p, conv)
 			if err == nil && !started {
-				started, err = s.continueGoal(ctx, p, conv, goalContinue)
+				started, err = s.continueGoal(ctx, p, conv, goalContinue, held)
 			}
 			if err == nil && !started && !guarded {
-				started, err = s.promiseGuard(ctx, p, conv, final)
+				started, err = s.promiseGuard(ctx, p, conv, final, held)
 			}
 			if err != nil {
 				s.log.Warn("studio: could not start the next turn", "chat", conv, "error", err)
@@ -2202,14 +2205,16 @@ func (s *Service) inputs(a workspace.Actor) func() ([]string, func(error)) {
 		ctx := context.Background()
 		// The harness asks before each model request: that is one step of the
 		// turn, which the chat's goal counts.
+		_, bySender := s.access.get(a.ChatID)
 		s.mu.Lock()
 		var to *session.Destination
 		if r := s.runs[key(a.Principal, a.ChatID)]; r != nil {
 			r.steps++
 			to = r.from.to
+			bySender = bySender || len(r.from.senders) > 0
 		}
 		s.mu.Unlock()
-		taken, _, err := s.takeFor(ctx, a.Principal, a.ChatID, to)
+		taken, _, err := s.takeMidTurn(ctx, a.Principal, a.ChatID, to, bySender)
 		if err != nil || len(taken) == 0 {
 			return nil, nil
 		}
@@ -2235,10 +2240,7 @@ func (s *Service) inputs(a workspace.Actor) func() ([]string, func(error)) {
 		}
 		// The turn goes on with what the senders of the new messages may also do.
 		if g, carried := s.access.carried(a.ChatID, false, nil, nil, taken); carried {
-			if cur, held := s.access.get(a.ChatID); held {
-				g = cur.merge(g)
-			}
-			s.access.set(a.ChatID, g)
+			s.access.narrow(a.ChatID, g)
 		}
 		return texts, func(err error) {
 			if err != nil {

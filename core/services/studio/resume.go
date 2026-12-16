@@ -128,6 +128,10 @@ func (s *Service) ResumeInterrupted(ctx context.Context, p, conv string) (SendRe
 	case err != nil:
 		return SendResult{}, err
 	}
+	// Set once the turn is claimed: a resume that is not due gives nothing.
+	if g, ok := turnGrantFrom(ctx); ok {
+		s.access.set(conv, g)
+	}
 	if err := s.startClaimed(ctx, p, conv, runID, session.Message{Resume: true}); err != nil {
 		return SendResult{}, err
 	}

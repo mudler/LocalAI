@@ -531,12 +531,13 @@ var _ = Describe("handover jobs", func() {
 		r.binding = narrow
 		parent := r.connectorChat(true)
 		hold(r, parent, "11")
+		// What the turn holds: it ends with the turn.
+		held := r.svc.GrantCapsForTest(parent)
 		say(r, parent, "go", "11")
 		idle(r.svc, alice, parent)
 		j := r.jobs(parent)[0]
 		var grant workerctl.ChatGrant
 		Expect(json.Unmarshal(j.Grant, &grant)).To(Succeed())
-		held := r.svc.GrantCapsForTest(parent)
 		Expect(held).NotTo(BeEmpty())
 		Expect(grant.Caps).To(Equal(held))
 		for _, c := range missing {

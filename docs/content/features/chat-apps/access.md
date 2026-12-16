@@ -197,9 +197,19 @@ Every MCP tool needs `tools.write` too: the tools of your connectors (those of a
 plugin and those behind the tool search included) and of the model's MCP servers.
 A tool that only reads counts as well, because the server does not trust what an
 MCP server says about its own tools. A sender who may not use them gets none, and
-a call checks again, so a sender who joins a running turn narrows it. A turn that
-no sender started has none: a loop or a wait that wakes the chat, or you typing
-into that chat from the web page. So a `wait_for` cannot check an MCP tool in the
+a call checks again, so a sender who joins a running turn narrows it.
+
+What a sender may do belongs to the turn of their message, on a chat worker too,
+and ends with it. Only a turn that goes on by itself, such as the next turn of a
+goal, keeps it. A turn that no sender started has none of it: a loop or a wait
+that wakes the chat, the report of a background sub-agent, or you typing into
+that chat from the web page. A loop or a wait keeps only the permissions to wait
+and to run on a timer that the sender held when it was set (see
+[Loops]({{% relref "/features/chats-and-agents/chats-loops" %}})). A report of a
+sub-agent never joins the turn of a sender, and a message of a sender never joins
+a turn that no sender started: it waits for a turn of its own. A background
+sub-agent holds what the sender held only while the turn that started it runs. A check of a wait
+runs with no sender too, so a `wait_for` cannot check an MCP tool in the
 background of a messaging chat.
 
 The tick of `tools.write` is named "Let people who are not verified change things with

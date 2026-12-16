@@ -418,7 +418,9 @@ var _ = Describe("a chat that is written from two threads", func() {
 		waitFor("the report", func() bool { return strings.Contains(fake.said("7")+fake.said("8"), "reporting") })
 		idle()
 		Expect(fake.said("7")).To(ContainSubstring("reporting"))
-		Expect(fake.said("7")).To(ContainSubstring("note of the report"))
+		// No sender started the report turn, so send_message is refused in
+		// it, also when it waited behind the turn of another sender.
+		Expect(fake.said("7")).NotTo(ContainSubstring("note of the report"))
 		Expect(fake.said("8")).NotTo(ContainSubstring("report"))
 	})
 
