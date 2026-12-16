@@ -2432,7 +2432,7 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
                         { "cache_type_v", ggml_type_name(params.cache_type_v) },
                         { "flash_attn", (int) params.flash_attn_type },
                         { "swa_full", params.swa_full },
-                        { "compat", server_prompt_cache_disk_compat(params) },
+                        { "compat", server_prompt_cache_disk_compat(params, 0, std::nullopt) }, // informational; the file names carry the real compat hash, which also holds the state ids
                         { "prefix_block_tokens", (int) prompt_cache_policy::block_tokens },
                         { "file_name", "<compat>-<namespace>-<prompt hash>.cache" },
                     };
