@@ -239,4 +239,30 @@ test.describe('add-on tools on the data of the owner', () => {
     await expandAll(page)
     await expect(page.getByTestId('connector-addons-unknown')).toContainText('cannot read the tools of an add-on of this agent')
   })
+
+  test('reads Not known, with the reason, where the host cannot say', async ({ page }) => {
+    const message = 'It depends on the person. For your own accounts those tools run.'
+    const unsure = (body) => {
+      const v = previewFor(body, ROLES_KIND.roles)
+      v.subjects = v.subjects.map((s) => ({ ...s, decisions: s.decisions.map((d) => (s.id === 'paired' && d.capability === 'tools.write'
+        ? { capability: d.capability, allowed: false, unknown: true, code: 'own_accounts_only', blocked_by: 'connection', message } : d)) }))
+      return v
+    }
+    const a = connectorApi(page, [{ ...answers, paired: [{ sender_id: 'U001', expires_at: '2099-01-01T00:00:00Z' }] }], 'slack', [], undefined, { kindExtra: ROLES_KIND, preview: unsure })
+    await a.install()
+    await page.goto(PAGE)
+    await openEdit(page)
+    await expandAll(page)
+    const mx = page.getByTestId('connector-matrix')
+    const cell = mx.getByTestId('connector-matrix-cell-tools.write-paired')
+    await expect(cell).toHaveAttribute('data-state', 'unknown')
+    await expect(cell).toContainText('Not known')
+    await cell.click()
+    await expect(mx.getByTestId('connector-matrix-message')).toHaveText(message)
+    await page.getByTestId('connector-try-who').selectOption('person:U001')
+    await page.getByTestId('connector-try-action').selectOption('tools.write')
+    await expect(page.getByTestId('connector-try-answer')).toHaveAttribute('data-verdict', 'unknown')
+    await expect(page.getByTestId('connector-try-unknown')).toHaveText(message)
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/matrix-not-known.png`, fullPage: true })
+  })
 })

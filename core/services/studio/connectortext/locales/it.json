@@ -66,6 +66,8 @@
   "block.agent_resources_none": "Nessuna risorsa è nell'elenco dell'agente, quindi il bot non può {action}. Aggiungine una all'agente.",
   "block.agent_resources_read_only": "Tutte le risorse nell'elenco dell'agente sono di sola lettura, quindi il bot non può {action}. Consenti le modifiche per una di esse nell'agente.",
   "block.duplicate_connection": "Questo bot è collegato anche come {other}. Entrambe le connessioni risponderanno allo stesso messaggio.",
+  "block.not_read": "LocalAI non è riuscito a leggere tutto ciò che l'agente usa, come le sue app o connessioni, quindi non può dire se il bot può {action}.",
+  "block.own_accounts_only": "Per i tuoi account il bot può affidare un lavoro a un agente salvato che ha strumenti MCP, e lì quegli strumenti vengono eseguiti. Le altre persone verificate hanno bisogno del permesso.",
   "tool.needs_confirmation": "La modifica attende la conferma di una persona.",
   "tool.write_mode_propose": "La modifica attende il proprietario: questa connessione si limita a proporre modifiche.",
   "tool.approval_always": "La modifica attende il proprietario: questo strumento chiede sempre prima di agire.",

@@ -71,6 +71,10 @@ type Decision struct {
 	Message   string   `json:"message,omitempty"`
 	Fix       *Fix     `json:"fix,omitempty"`
 	ThenCheck []string `json:"then_check,omitempty"`
+	// Unknown says that the permission view cannot stand behind a refusal: it
+	// could not read what the answer depends on, or the answer differs between
+	// the people of this kind. Only the view sets it, with Allowed false.
+	Unknown bool `json:"unknown,omitempty"`
 }
 
 // Authorize decides whether the sender may use a capability on a binding. The
@@ -1167,27 +1171,27 @@ type AddonToolConnection struct {
 // that a messaging chat holds to a capability. A doubt (no broker, an agent
 // that cannot be read) lists none.
 func (c *Connectors) addonToolHolds(ctx context.Context, b connectors.Binding) []AddonToolHold {
-	holds, _, _ := c.addonToolHoldsWith(ctx, b)
+	holds, _, _, _ := c.addonToolHoldsWith(ctx, b)
 	return holds
 }
 
 // addonToolHoldsWith is addonToolHolds that also returns the connections of all
-// the add-ons whose write tools a paired sender uses without the tick, and
-// whether an add-on of the agent could not be read.
-func (c *Connectors) addonToolHoldsWith(ctx context.Context, b connectors.Binding) ([]AddonToolHold, []AgentConnection, bool) {
+// the add-ons whose write tools a paired sender uses without the tick, whether
+// an add-on of the agent could not be read, and whether a connection could not.
+func (c *Connectors) addonToolHoldsWith(ctx context.Context, b connectors.Binding) ([]AddonToolHold, []AgentConnection, bool, bool) {
 	if b.AgentID == "" || c.svc.d.AddonTools == nil || c.svc.d.Agents == nil {
-		return nil, nil, false
+		return nil, nil, false, false
 	}
 	ag, err := c.svc.d.Agents.Get(ctx, principal(b.Owner), b.AgentID)
 	if err == nil {
 		ag, err = c.svc.runtimeAgentVia(ctx, principal(b.Owner), ag, true)
 	}
 	if err != nil {
-		return nil, nil, true
+		return nil, nil, true, false
 	}
 	tools, err := c.svc.d.AddonTools.Tools(ctx, principal(b.Owner))
 	if err != nil {
-		return nil, nil, true
+		return nil, nil, true, false
 	}
 	unknown := slices.ContainsFunc(ag.Addons, func(id string) bool {
 		return !slices.ContainsFunc(tools, func(t AddonTool) bool { return t.AddonID == id })
@@ -1211,13 +1215,15 @@ func (c *Connectors) addonToolHoldsWith(ctx context.Context, b connectors.Bindin
 		out[i].Tools = append(out[i].Tools, name)
 	}
 	var covered []AgentConnection
+	unread := false
 	for i := range out {
 		slices.Sort(out[i].Tools)
 		h := &out[i]
 		if h.Capability != contract.CapToolsWrite {
 			continue
 		}
-		conns := c.agentConnectionsOf(ctx, b, ag, h.Addon)
+		conns, err := c.agentConnectionsOf(ctx, b, ag, h.Addon)
+		unread = unread || err != nil
 		for _, x := range conns {
 			h.Connections = append(h.Connections, AddonToolConnection{Name: x.Name, WriteMode: x.WriteMode})
 		}
@@ -1234,33 +1240,20 @@ func (c *Connectors) addonToolHoldsWith(ctx context.Context, b connectors.Bindin
 	slices.SortFunc(out, func(x, y AddonToolHold) int {
 		return strings.Compare(x.Addon+"\x00"+x.Capability, y.Addon+"\x00"+y.Capability)
 	})
-	return out, covered, unknown
-}
-
-// agentGivesMCP says whether the agent of b gives a chat MCP tools. A doubt
-// is a no.
-func (c *Connectors) agentGivesMCP(ctx context.Context, b connectors.Binding) bool {
-	if b.AgentID == "" || c.svc.d.Agents == nil {
-		return false
-	}
-	ag, err := c.svc.d.Agents.Get(ctx, principal(b.Owner), b.AgentID)
-	if err == nil {
-		ag, err = c.svc.runtimeAgentVia(ctx, principal(b.Owner), ag, true)
-	}
-	return err == nil && c.svc.agentHasMCP(ctx, b.Owner, ag)
+	return out, covered, unknown, unread
 }
 
 // agentConnectionsOf lists the connections the agent ag selected for the
 // add-on, with their write modes (the second rule of ConnectionsOf). An agent
 // with no selection gives none: the chat does not fill the gap.
-func (c *Connectors) agentConnectionsOf(ctx context.Context, b connectors.Binding, ag agents.Agent, addonID string) []AgentConnection {
+func (c *Connectors) agentConnectionsOf(ctx context.Context, b connectors.Binding, ag agents.Agent, addonID string) ([]AgentConnection, error) {
 	ids := ag.Connections[addonID]
 	if len(ids) == 0 {
-		return nil
+		return nil, nil
 	}
 	list, err := c.Connections(ctx, b.Owner, addonID)
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	var set ConnectionSet
 	for _, x := range list {
@@ -1268,7 +1261,7 @@ func (c *Connectors) agentConnectionsOf(ctx context.Context, b connectors.Bindin
 			set.Items = append(set.Items, x)
 		}
 	}
-	return c.agentConnections(ctx, b.Owner, addonID, set)
+	return c.agentConnections(ctx, b.Owner, addonID, set), nil
 }
 
 // ToolApproval is the confirmation of one tool that the owner may relax (see
@@ -1428,8 +1421,9 @@ func (c *Connectors) AccessPreview(ctx context.Context, user, id string, d Acces
 func (c *Connectors) accessOf(ctx context.Context, b connectors.Binding, only string) AccessView {
 	kind := c.kindOf(ctx, b)
 	now := c.o.Clock()
-	holds, covered, unknown := c.addonToolHoldsWith(ctx, b)
-	mcp := c.agentGivesMCP(ctx, b)
+	holds, covered, unknown, unread := c.addonToolHoldsWith(ctx, b)
+	sight := c.sightOf(ctx, b)
+	unread = unread || sight.unread
 	view := func(id, title string, bind connectors.Binding, s AccessSubject) AccessSubjectView {
 		v := AccessSubjectView{ID: id, Title: title}
 		// What the gate of a turn of this sender answers for the write tools
@@ -1445,6 +1439,11 @@ func (c *Connectors) accessOf(ctx context.Context, b connectors.Binding, only st
 			d := general
 			if ok, via := addonGate(g, h.Capability, h.connected, h.OwnData); ok && via != "" {
 				d = Decision{Capability: h.Capability, Allowed: true, Via: via}
+			}
+			// The rule for a paired sender reads the connections of the
+			// agent: what could not be read is not refused for certain.
+			if off := c.offReason(ctx, b, h.Capability); !d.Allowed && unread && impliedWrite(bind, s, now, off) {
+				d = notKnown(b, h.Capability, CodeNotRead)
 			}
 			if h.Decisions == nil {
 				h.Decisions = map[string]Decision{}
@@ -1465,19 +1464,35 @@ func (c *Connectors) accessOf(ctx context.Context, b connectors.Binding, only st
 				// paired senders.
 				off := c.offReason(ctx, b, name)
 				d := AuthorizeConnected(bind, kind, s, now, off, covered)
-				if !d.Allowed && mcp && impliedWrite(bind, s, now, off) {
+				implied := impliedWrite(bind, s, now, off)
+				if !d.Allowed && sight.mcp && implied {
 					d = Decision{Capability: name, Allowed: true, Via: ViaAgentConnection}
 				}
 				// Without MCP tools the permission covers the add-on tools
 				// only. When all of them run for this sender, nothing of it
 				// is refused.
-				if !d.Allowed && !mcp && !unknown && writes > 0 && open == writes {
+				if !d.Allowed && !sight.mcp && !unknown && !unread && !sight.handover && writes > 0 && open == writes {
 					d = Decision{Capability: name, Allowed: true, Via: openVia}
+				}
+				switch {
+				case d.Allowed:
+				case implied && (unread || unknown):
+					d = notKnown(b, name, CodeNotRead)
+				case implied && sight.handover:
+					d = notKnown(b, name, CodeOwnAccountsOnly)
+				// The switch of the resources asks for the MCP tools, so a
+				// failed read can put it on.
+				case unread && (d.Code == CodeAgentUnavailable || d.Code == CodeAgentResourcesNone || d.Code == CodeAgentResourcesReadOnly):
+					d = notKnown(b, name, CodeNotRead)
 				}
 				v.Decisions = append(v.Decisions, d)
 				continue
 			}
-			v.Decisions = append(v.Decisions, Authorize(bind, kind, s, name, now, c.offReason(ctx, b, name)))
+			d := Authorize(bind, kind, s, name, now, c.offReason(ctx, b, name))
+			if unread && d.Code == CodeAgentUnavailable {
+				d = notKnown(b, name, CodeNotRead)
+			}
+			v.Decisions = append(v.Decisions, d)
 		}
 		v.Decisions = append(v.Decisions, notesDecision(bind, s, now))
 		v.NoteSave = c.svc.noteSaveOf(ctx, b, bind.IsPaired(s.SenderID, now))

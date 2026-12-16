@@ -66,6 +66,8 @@
   "block.agent_resources_none": "代理的列表中没有任何资源，因此机器人无法{action}。请为代理添加一个资源。",
   "block.agent_resources_read_only": "代理列表中的资源都是只读的，因此机器人无法{action}。请在代理中允许更改其中一个。",
   "block.duplicate_connection": "这个机器人也以 {other} 的名称连接。两个连接都会回复同一条消息。",
+  "block.not_read": "LocalAI 未能读取代理使用的全部内容（例如附加组件或连接），因此无法判断机器人能否{action}。",
+  "block.own_accounts_only": "对于你自己的账号，机器人可以把工作交给带有 MCP 工具的已保存代理，这些工具会在那里运行。其他已验证的人需要该权限。",
   "tool.needs_confirmation": "此更改正在等待有人确认。",
   "tool.write_mode_propose": "此更改正在等待所有者：该连接只提出更改建议。",
   "tool.approval_always": "此更改正在等待所有者：该工具运行前总会先询问。",

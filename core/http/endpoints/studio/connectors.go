@@ -610,7 +610,7 @@ func (h *Handlers) ConnectorAccess(c echo.Context) error {
 // language of the page.
 func decisionOut(d studiosvc.Decision, lang string) schema.ChatsConnectorAccessDecision {
 	out := schema.ChatsConnectorAccessDecision{Capability: d.Capability, Allowed: d.Allowed, Via: d.Via, Reason: d.Reason,
-		Code: d.Code, BlockedBy: d.BlockedBy, Message: d.Message, ThenCheck: d.ThenCheck}
+		Code: d.Code, BlockedBy: d.BlockedBy, Message: d.Message, ThenCheck: d.ThenCheck, Unknown: d.Unknown}
 	if lang != "" && d.Code != "" {
 		if m, ok := connectortext.Block(lang, d.Code, d.Capability); ok {
 			out.LocalizedMessage = m

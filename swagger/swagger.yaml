@@ -13104,8 +13104,9 @@ definitions:
           server_setting_off, tools_switch_off, agent_permission_off,
           agent_unavailable, connection_permission_off, no_agent,
           sender_not_listed, sender_needs_pairing, channel_not_trusted,
-          role_not_granted, kind_not_running, context_rule or
-          unknown_capability. Only a refused capability has it.
+          role_not_granted, kind_not_running, context_rule, unknown_capability,
+          or, with unknown, not_read or own_accounts_only. Only a refused
+          capability has it.
         type: string
       fix:
         allOf:
@@ -13132,6 +13133,12 @@ definitions:
         items:
           type: string
         type: array
+      unknown:
+        description: |-
+          Unknown says that the answer is not known, so allowed is false and does
+          not mean refused: something could not be read (code not_read), or the
+          answer differs between verified people (code own_accounts_only).
+        type: boolean
       via:
         description: 'Via is how the capability is reached: paired, or role:<id>.'
         type: string

@@ -56,7 +56,7 @@ export function tryAnswer({ view, who, capability, proposalMode }) {
     if (!d || d.allowed === decision.allowed) continue
     for (const tool of hold.tools || []) (d.allowed ? runs : refused).push({ addon: hold.addon, tool, via: d.allowed ? d.via || '' : '' })
   }
-  const verdict = runs.length || refused.length ? 'some' : !decision.allowed ? 'refused' : cell.state === 'asks' ? 'asks' : 'allowed'
+  const verdict = runs.length || refused.length ? 'some' : decision.unknown ? 'unknown' : !decision.allowed ? 'refused' : cell.state === 'asks' ? 'asks' : 'allowed'
   return {
     verdict,
     runs,

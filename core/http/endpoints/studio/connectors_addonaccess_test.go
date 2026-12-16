@@ -52,3 +52,16 @@ var _ = Describe("the access view of add-on tools", func() {
 		Expect(h.Decisions["listed"].LocalizedMessage).NotTo(BeEmpty())
 	})
 })
+
+var _ = Describe("an access view that does not know an answer", func() {
+	It("says so, and reads in the language of the page", func() {
+		out := accessOut(studiosvc.AccessView{Subjects: []studiosvc.AccessSubjectView{{ID: "paired", Decisions: []studiosvc.Decision{
+			{Capability: contract.CapToolsWrite, Unknown: true, Code: studiosvc.CodeOwnAccountsOnly, Message: "It depends on the person."},
+		}}}}, "it")
+		Expect(out.Subjects).To(HaveLen(1))
+		d := out.Subjects[0].Decisions[0]
+		Expect(d.Unknown).To(BeTrue())
+		Expect(d.Allowed).To(BeFalse())
+		Expect(d.LocalizedMessage).NotTo(BeEmpty())
+	})
+})

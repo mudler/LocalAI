@@ -66,6 +66,8 @@
   "block.agent_resources_none": "In der Liste des Agenten steht keine Ressource, daher kann der Bot nicht {action}. Füge dem Agenten eine hinzu.",
   "block.agent_resources_read_only": "Alle Ressourcen in der Liste des Agenten sind schreibgeschützt, daher kann der Bot nicht {action}. Erlaube im Agenten Änderungen für eine davon.",
   "block.duplicate_connection": "Dieser Bot ist auch als {other} verbunden. Beide Verbindungen beantworten dieselbe Nachricht.",
+  "block.not_read": "LocalAI konnte nicht alles lesen, was der Agent nutzt, etwa seine Add-ons oder Verbindungen, und kann deshalb nicht sagen, ob der Bot {action} kann.",
+  "block.own_accounts_only": "Für deine eigenen Konten kann der Bot Arbeit an einen gespeicherten Agenten mit MCP-Werkzeugen übergeben, und dort laufen diese Werkzeuge. Andere verifizierte Personen brauchen die Berechtigung.",
   "tool.needs_confirmation": "Die Änderung wartet auf die Bestätigung einer Person.",
   "tool.write_mode_propose": "Die Änderung wartet auf den Besitzer: Diese Verbindung schlägt Änderungen nur vor.",
   "tool.approval_always": "Die Änderung wartet auf den Besitzer: Dieses Werkzeug fragt immer vorher nach.",

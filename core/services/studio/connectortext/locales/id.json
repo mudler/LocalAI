@@ -66,6 +66,8 @@
   "block.agent_resources_none": "Tidak ada sumber daya dalam daftar agen, jadi bot tidak dapat {action}. Tambahkan satu ke agen.",
   "block.agent_resources_read_only": "Semua sumber daya dalam daftar agen hanya-baca, jadi bot tidak dapat {action}. Izinkan perubahan untuk salah satunya di agen.",
   "block.duplicate_connection": "Bot ini juga terhubung sebagai {other}. Kedua koneksi akan menjawab pesan yang sama.",
+  "block.not_read": "LocalAI tidak dapat membaca semua yang dipakai agen, seperti add-on atau koneksinya, sehingga tidak bisa memastikan apakah bot dapat {action}.",
+  "block.own_accounts_only": "Untuk akun Anda sendiri, bot dapat menyerahkan pekerjaan ke agen tersimpan yang memiliki alat MCP, dan alat itu berjalan di sana. Orang terverifikasi lainnya memerlukan izin tersebut.",
   "tool.needs_confirmation": "Perubahan menunggu konfirmasi dari seseorang.",
   "tool.write_mode_propose": "Perubahan menunggu pemilik: koneksi ini hanya mengusulkan perubahan.",
   "tool.approval_always": "Perubahan menunggu pemilik: alat ini selalu bertanya sebelum berjalan.",

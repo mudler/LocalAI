@@ -243,7 +243,8 @@ export function unusable(cap, view, form, lists, paired, now) {
     }
     return null
   }
-  return decisions.find((d) => d.blocked_by !== 'sender') || decisions[0]
+  // What the host cannot say for one kind of sender is not called dead.
+  return decisions.find((d) => d.unknown) || decisions.find((d) => d.blocked_by !== 'sender') || decisions[0]
 }
 
 // ---- The readiness rows --------------------------------------------------
@@ -341,7 +342,8 @@ export function readinessRows(ctx) {
   } else if (pending) {
     rows.push({ id: 'permissions', state: pending, key: pending === 'checking' ? 'ready.checking' : 'ready.unchecked' })
   } else {
-    const dead = others.map((n) => unusable(n, view, form, lists, paired, now)).filter(Boolean)
+    const held = others.map((n) => unusable(n, view, form, lists, paired, now)).filter(Boolean)
+    const dead = held.filter((d) => !d.unknown)
     if (dead.length > 0) {
       const first = dead[0]
       rows.push({
@@ -349,6 +351,8 @@ export function readinessRows(ctx) {
         params: { count: dead.length, names: dead.map((d) => titleOf(d.capability)).join(', '), message: messageOf(first), messageKey: messageKey(first) },
         fix: first.fix,
       })
+    } else if (held.length > 0) {
+      rows.push({ id: 'permissions', state: 'unknown', key: 'ready.unchecked' })
     } else {
       rows.push(afterSave({ id: 'permissions', state: 'ok', key: 'ready.perm.ok', params: { count: others.length } }, 'caps', 'grants', 'allow', 'accept_any'))
     }
@@ -368,7 +372,10 @@ export function readinessRows(ctx) {
       // people who are not paired.
       const conns = hold.connections || []
       const live = conns.find((c) => c.write_mode && c.write_mode !== 'off')
-      if ((hold.without_tick || []).includes('paired') && live) {
+      // The host cannot say whether a verified person has them.
+      if (hold.decisions?.paired?.unknown && !hold.tick_removed) {
+        rows.push({ id, labelKey: 'ready.row.addons', state: 'unknown', key: 'ready.unchecked' })
+      } else if ((hold.without_tick || []).includes('paired') && live) {
         const p = { ...params, connection: live.name, modeKey: `ready.addons.mode.${live.write_mode}` }
         if (!hasPairing(paired, now)) {
           const d = { capability: hold.capability, code: 'nobody_paired', fix: { kind: 'pair_sender', target: 'pairing' } }
@@ -391,7 +398,8 @@ export function readinessRows(ctx) {
       continue
     }
     const d = unusable(hold.capability, view, form, lists, paired, now)
-    if (d) rows.push({ id, labelKey: 'ready.row.addons', state: 'attention', key: 'ready.addons.blocked', params: { ...params, message: messageOf(d), messageKey: messageKey(d) }, fix: d.fix })
+    if (d?.unknown) rows.push({ id, labelKey: 'ready.row.addons', state: 'unknown', key: 'ready.unchecked' })
+    else if (d) rows.push({ id, labelKey: 'ready.row.addons', state: 'attention', key: 'ready.addons.blocked', params: { ...params, message: messageOf(d), messageKey: messageKey(d) }, fix: d.fix })
     else {
       rows.push(afterSave({ id, labelKey: 'ready.row.addons', state: 'ok', key: 'ready.addons.ok', params }, 'caps', 'grants', 'allow', 'accept_any', 'agent_id'))
       if ((hold.connections || []).some((c) => c.write_mode === 'propose') && on('proposals.confirm') && hasPairing(paired, now)) {
@@ -407,7 +415,9 @@ export function readinessRows(ctx) {
     rows.push({ id: 'triggers', state: pending, key: pending === 'checking' ? 'ready.checking' : 'ready.unchecked' })
   } else {
     const d = unusable('triggers.propose', view, form, lists, paired, now)
-    if (d) {
+    if (d?.unknown) {
+      rows.push({ id: 'triggers', state: 'unknown', key: 'ready.unchecked' })
+    } else if (d) {
       rows.push({ id: 'triggers', state: 'attention', key: 'ready.triggers.blocked', params: { message: messageOf(d), messageKey: messageKey(d) }, fix: d.fix })
     } else {
       const mode = form.approval?.mode || 'ask'
@@ -424,7 +434,8 @@ export function readinessRows(ctx) {
       rows.push({ id: 'files', state: pending, key: pending === 'checking' ? 'ready.checking' : 'ready.unchecked' })
     } else {
       const d = unusable('files.upload', view, form, lists, paired, now)
-      if (d) rows.push({ id: 'files', state: 'attention', key: 'ready.files.blocked', params: { message: messageOf(d), messageKey: messageKey(d) }, fix: d.fix })
+      if (d?.unknown) rows.push({ id: 'files', state: 'unknown', key: 'ready.unchecked' })
+      else if (d) rows.push({ id: 'files', state: 'attention', key: 'ready.files.blocked', params: { message: messageOf(d), messageKey: messageKey(d) }, fix: d.fix })
       else rows.push(afterSave({ id: 'files', state: 'ok', key: form.send_files === false ? 'ready.files.okReceive' : 'ready.files.ok' }, 'caps', 'send_files', 'allow', 'accept_any', 'agent_id'))
     }
   }

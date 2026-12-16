@@ -66,6 +66,8 @@
   "block.agent_resources_none": "Ajanın listesinde kaynak yok, bu yüzden bot şunu yapamaz: {action}. Ajana bir kaynak ekle.",
   "block.agent_resources_read_only": "Ajanın listesindeki her kaynak salt okunur, bu yüzden bot şunu yapamaz: {action}. Ajanda bunlardan biri için değişikliğe izin ver.",
   "block.duplicate_connection": "Bu bot ayrıca {other} olarak da bağlı. Her iki bağlantı da aynı mesaja yanıt verecek.",
+  "block.not_read": "LocalAI, eklentileri veya bağlantıları gibi ajanın kullandığı her şeyi okuyamadı, bu yüzden botun şunu yapıp yapamayacağını söyleyemiyor: {action}.",
+  "block.own_accounts_only": "Kendi hesapların için bot, MCP araçları olan kayıtlı bir ajana iş devredebilir ve bu araçlar orada çalışır. Diğer doğrulanmış kişiler için izin gerekir.",
   "tool.needs_confirmation": "Değişiklik, bir kişinin onaylamasını bekliyor.",
   "tool.write_mode_propose": "Değişiklik sahibini bekliyor: bu bağlantı yalnızca değişiklik önerir.",
   "tool.approval_always": "Değişiklik sahibini bekliyor: bu araç çalışmadan önce her zaman sorar.",

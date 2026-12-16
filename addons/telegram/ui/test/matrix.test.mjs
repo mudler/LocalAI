@@ -120,3 +120,12 @@ test('matrix: a tool of an add-on reads as the host decided for its add-on, and 
   assert.equal(by['tools.write'].listed.state, 'yes')
   assert.equal(by['tools.write'].on.state, 'yes')
 })
+
+test('matrix: an answer that the host does not know reads Not known, not No or Off', () => {
+  const unsure = { capability: 'tools.write', allowed: false, unknown: true, blocked_by: 'agent', message: 'It depends on the person.' }
+  const view = { subjects: [{ id: 'paired', decisions: [unsure] }] }
+  const columns = matrixColumns({}, view)
+  const row = matrixRows(view, CAPS, { caps: [] }, columns).find((r) => r.key === 'tools.write')
+  assert.equal(row.cells.paired.state, 'unknown')
+  assert.equal(row.cells.paired.decision.message, 'It depends on the person.')
+})

@@ -73,7 +73,7 @@ export default function TryIt({ form, capabilities, preview, kindInfo, s, ctx, p
         <div className="cn-try__answer" role="status" aria-live="polite" data-testid="connector-try-answer" data-verdict={answer?.verdict || 'wait'}>
           {preview.status === 'error' ? <p>{s('try.error')}</p>
             : !answer ? <p className="cn-muted">{s('try.loading')}</p>
-            : answer.verdict === 'unknown' ? <p>{s('try.unknown')}</p> : (<>
+            : answer.verdict === 'unknown' ? <p data-testid="connector-try-unknown">{answer.message || s('try.unknown')}</p> : (<>
               <p>
                 <strong className={`cn-try__verdict cn-try__verdict--${answer.verdict}`}>{s(`try.verdict.${answer.verdict}`)}</strong>{' '}
                 <span>{whoSentence(pickedWho, place, s)}</span>{' '}

@@ -3,12 +3,15 @@ package studio_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"slices"
 	"time"
 
 	"github.com/mudler/LocalAI/core/services/studio"
 	"github.com/mudler/LocalAI/core/services/studio/agents"
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
+	"github.com/mudler/LocalAI/core/services/studio/handover"
+	"github.com/mudler/LocalAI/core/services/studio/mcpconns"
 	"github.com/mudler/LocalAI/core/services/studio/studiotest"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
@@ -227,3 +230,179 @@ var _ = Describe("the permission view and the tools of a turn", func() {
 		Expect(v.AddonToolsUnknown).To(BeTrue())
 	})
 })
+
+type downMCPConnectors struct {
+	*fakeMCPConnectors
+	down *bool
+}
+
+func (d downMCPConnectors) List(ctx context.Context, user string) ([]mcpconns.Connector, error) {
+	if *d.down {
+		return nil, errors.New("store down")
+	}
+	return d.fakeMCPConnectors.List(ctx, user)
+}
+
+type downAgents struct {
+	agents.Store
+	down *bool
+}
+
+func (d downAgents) Get(ctx context.Context, p, id string) (agents.Agent, error) {
+	if *d.down {
+		return agents.Agent{}, errors.New("store down")
+	}
+	return d.Store.Get(ctx, p, id)
+}
+
+type downBindings struct {
+	connectors.Store
+	down *bool
+}
+
+func (d downBindings) ListBindings(ctx context.Context, owner string) ([]connectors.Binding, error) {
+	if *d.down {
+		return nil, errors.New("store down")
+	}
+	return d.Store.ListBindings(ctx, owner)
+}
+
+// What the view cannot read, and what differs between verified people, it
+// does not call refused.
+var _ = Describe("what the permission view does not know", func() {
+	ctx := context.Background()
+	const mail = "addon__mail__send"
+
+	decision := func(v studio.AccessView, subject, capability string) studio.Decision {
+		for _, s := range v.Subjects {
+			if s.ID != subject {
+				continue
+			}
+			for _, d := range s.Decisions {
+				if d.Capability == capability {
+					return d
+				}
+			}
+		}
+		Fail("no decision for " + subject + " and " + capability)
+		return studio.Decision{}
+	}
+
+	Describe("after a failed read", func() {
+		var (
+			r                          *connRig
+			bot                        connectors.Binding
+			noAgent, noMCP, noBindings bool
+		)
+		setup := func(ag agents.Agent) {
+			noAgent, noMCP, noBindings = false, false, false
+			sh := newShared()
+			base := mcpDeps(newFakeMCPConnectors(), newFakeServerMCP())
+			sh.deps = func(d *studio.Deps) {
+				base(d)
+				d.Connectors = downMCPConnectors{newFakeMCPConnectors(), &noMCP}
+				d.Agents = downAgents{d.Agents, &noAgent}
+			}
+			sh.addons.tools[alice] = append(sh.addons.tools[alice], studio.AddonTool{Name: mail, AddonID: "mail", Tool: "send",
+				Description: "sends a mail", Schema: json.RawMessage(`{"type":"object"}`), Credentialed: true, Action: true, Permission: contract.CapToolsWrite})
+			r = newConnRig(sh, downBindings{connStore(), &noBindings}, newScriptedBot(),
+				func(workspace.Actor, string) []studiotest.ToolStep { return []studiotest.ToolStep{{Say: "ok"}} }, nil)
+			r.svc.SetCapabilityGate(r.conns.CapabilityGate())
+			ag.Name, ag.Model = "Planner", "m"
+			// Set after the save, which refuses a connection that is not there.
+			connections := ag.Connections
+			ag.Connections = nil
+			saved, err := r.svc.SaveAgent(ctx, alice, ag)
+			Expect(err).NotTo(HaveOccurred())
+			saved.Connections = connections
+			Expect(sh.agents.Put(ctx, saved)).To(Succeed())
+			r.agent = saved
+			bot = withoutToolsWrite(r, r.bind(studio.ConnectorInput{Allow: []string{"11", "12"}}))
+		}
+		view := func() studio.AccessView {
+			v, err := r.conns.Access(ctx, alice, bot.ID)
+			Expect(err).NotTo(HaveOccurred())
+			return v
+		}
+
+		It("does not know the permission of a verified person when the connectors cannot be read", func() {
+			setup(agents.Agent{Plugins: []string{"p1"}})
+			Expect(decision(view(), "paired", contract.CapToolsWrite).Unknown).To(BeFalse())
+			noMCP = true
+			d := decision(view(), "paired", contract.CapToolsWrite)
+			Expect(d.Allowed).To(BeFalse())
+			Expect(d.Unknown).To(BeTrue(), "%+v", d)
+			Expect(d.Message).NotTo(BeEmpty())
+			// A listed person without the tick holds nothing, whatever the
+			// connectors are.
+			Expect(decision(view(), "listed", contract.CapToolsWrite).Unknown).To(BeFalse())
+		})
+
+		It("does not know when the agent cannot be read", func() {
+			setup(agents.Agent{MCPServers: []string{"crm"}})
+			Expect(decision(view(), "paired", contract.CapToolsWrite).Allowed).To(BeTrue())
+			noAgent = true
+			v := view()
+			Expect(decision(v, "paired", contract.CapToolsWrite).Unknown).To(BeTrue(), "%+v", decision(v, "paired", contract.CapToolsWrite))
+			Expect(decision(v, "listed", contract.CapTalkbackChannels).Unknown).To(BeTrue(), "%+v", decision(v, "listed", contract.CapTalkbackChannels))
+		})
+
+		It("does not know the add-on tools of a verified person when the connections cannot be read", func() {
+			setup(agents.Agent{Addons: []string{"mail"}, Connections: map[string][]string{"mail": {"c-mail"}}})
+			noBindings = true
+			v := view()
+			i := slices.IndexFunc(v.AddonTools, func(h studio.AddonToolHold) bool { return h.Addon == "mail" })
+			Expect(i).To(BeNumerically(">=", 0))
+			Expect(v.AddonTools[i].Decisions["paired"].Unknown).To(BeTrue(), "%+v", v.AddonTools[i].Decisions["paired"])
+			Expect(v.AddonTools[i].Decisions["listed"].Unknown).To(BeFalse())
+			Expect(decision(v, "paired", contract.CapToolsWrite).Unknown).To(BeTrue())
+		})
+	})
+
+	DescribeTable("with a saved agent that the bot may hand work to",
+		func(servers []string, mine, group, unknown bool) {
+			sh := newShared()
+			sh.deps = mcpDeps(newFakeMCPConnectors(), newFakeServerMCP())
+			r := newHandoverRig(sh, connStore(), newJSONHandovers(),
+				func(workspace.Actor, string) []studiotest.ToolStep { return []studiotest.ToolStep{{Say: "ok"}} })
+			if !group {
+				off := r.agent
+				off.Builtins, off.BuiltinsOn = nil, nil
+				Expect(sh.agents.Put(ctx, off)).To(Succeed())
+			}
+			_, err := r.svc.SaveAgent(ctx, alice, agents.Agent{Name: "Records", Model: "m", MCPServers: servers})
+			Expect(err).NotTo(HaveOccurred())
+			if !mine {
+				_, err = r.conns.SetPairedMe(ctx, alice, r.binding.ID, "11", false)
+				Expect(err).NotTo(HaveOccurred())
+			}
+			withoutToolsWrite(r.connRig, r.binding)
+			v, err := r.conns.Access(ctx, alice, r.binding.ID)
+			Expect(err).NotTo(HaveOccurred())
+			d := decision(v, "paired", contract.CapToolsWrite)
+			Expect(d.Allowed).To(BeFalse())
+			Expect(d.Unknown).To(Equal(unknown), "%+v", d)
+			Expect(decision(v, "listed", contract.CapToolsWrite).Unknown).To(BeFalse())
+		},
+		Entry("says it depends on the person", []string{"crm"}, true, true, true),
+		Entry("says refused when that agent has no MCP tools", nil, true, true, false),
+		Entry("says refused when no account is the owner's", []string{"crm"}, false, true, false),
+		Entry("says refused when the agent may not call saved agents", []string{"crm"}, true, false, false),
+	)
+})
+
+func newJSONHandovers() handover.Store {
+	hs, err := handover.NewJSON("")
+	Expect(err).NotTo(HaveOccurred())
+	return hs
+}
+
+// withoutToolsWrite clears the tick, as a bot that never had it.
+func withoutToolsWrite(r *connRig, b connectors.Binding) connectors.Binding {
+	ctx := context.Background()
+	stored, err := r.store.GetBinding(ctx, b.ID)
+	Expect(err).NotTo(HaveOccurred())
+	stored.Caps = slices.DeleteFunc(slices.Clone(stored.Caps), func(c string) bool { return c == contract.CapToolsWrite })
+	Expect(r.store.PutBinding(ctx, stored)).To(Succeed())
+	return stored
+}

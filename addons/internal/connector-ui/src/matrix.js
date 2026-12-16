@@ -44,6 +44,8 @@ function asksFirst(cap, subject, view) {
 // came from (for the message, the fix and the checks that are left).
 export function cellOf(decision, subject, view, cap) {
   if (!decision) return { state: 'unknown', decision: null }
+  // The host cannot say: neither yes nor no, and its message says why.
+  if (decision.unknown) return { state: 'unknown', decision }
   if (!decision.allowed) return { state: OFF_LINKS.has(decision.blocked_by) ? 'off' : 'no', decision }
   return { state: asksFirst(cap, subject, view) ? 'asks' : 'yes', decision }
 }

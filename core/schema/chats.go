@@ -2423,8 +2423,9 @@ type ChatsConnectorAccessDecision struct {
 	// server_setting_off, tools_switch_off, agent_permission_off,
 	// agent_unavailable, connection_permission_off, no_agent,
 	// sender_not_listed, sender_needs_pairing, channel_not_trusted,
-	// role_not_granted, kind_not_running, context_rule or
-	// unknown_capability. Only a refused capability has it.
+	// role_not_granted, kind_not_running, context_rule, unknown_capability,
+	// or, with unknown, not_read or own_accounts_only. Only a refused
+	// capability has it.
 	Code string `json:"code,omitempty"`
 	// BlockedBy is the link that refused: server, tools, agent, connection
 	// or sender.
@@ -2442,6 +2443,10 @@ type ChatsConnectorAccessDecision struct {
 	// looked at, in order: tools, agent, connection, sender and, for
 	// triggers.propose, approval. More problems may follow.
 	ThenCheck []string `json:"then_check,omitempty"`
+	// Unknown says that the answer is not known, so allowed is false and does
+	// not mean refused: something could not be read (code not_read), or the
+	// answer differs between verified people (code own_accounts_only).
+	Unknown bool `json:"unknown,omitempty"`
 }
 
 // ChatsConnectorAccessFix is the one place that solves a refusal.

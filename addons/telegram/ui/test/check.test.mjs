@@ -112,3 +112,9 @@ test('check: the reason of a refused add-on tool reads in the language of the pa
   assert.equal(out.addon_tools[0].decisions.listed.message, 'Non.')
   assert.equal(out.addon_tools[1].decisions, undefined)
 })
+
+test('check: an answer that the host does not know is neither allowed nor refused', () => {
+  const view = { subjects: [{ id: 'paired', decisions: [{ capability: 'tools.write', allowed: false, unknown: true, message: 'It depends on the person.' }] }] }
+  const answer = tryAnswer({ view, who: { subject: 'paired' }, capability: 'tools.write' })
+  assert.deepEqual([answer.verdict, answer.message], ['unknown', 'It depends on the person.'])
+})

@@ -292,8 +292,12 @@ permissions and its columns are **On for this bot**, **Verified person**, **List
 **Anyone**, and one column for each role the kind declares. The switch of a row in **On for this bot**
 is the `caps` ceiling. In a role column, a box is a grant (`grants`): it shows only for a
 permission that the kind can give to a role, that is not sensitive, and a box is off until the
-switch of its row is on. Each other cell is an icon and a word: Yes, Asks first, No, Waiting for a person, Off or
-**Some** (the permission opens some of its add-on tools for this sender and not others). The
+switch of its row is on. Each other cell is an icon and a word: Yes, Asks first, No, Waiting for a person, Off,
+**Some** (the permission opens some of its add-on tools for this sender and not others) or
+**Not known**. A cell reads Not known when the answer is not certain: LocalAI could not read all
+that the agent uses (the decision has `unknown` and the code `not_read`), or the answer differs
+between verified people (`own_accounts_only`): your own accounts can hand work to a saved agent
+that has MCP tools, and other verified people cannot. The
 page decides nothing for those cells: each one comes from the answer of
 `POST /api/chats/connectors/{id}/access/preview`, which the page calls with the form as it is,
 including `allow_trust`, `channels` (the places the bot may post) and `approval_mode`. The answer

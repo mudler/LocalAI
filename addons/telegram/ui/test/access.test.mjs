@@ -335,3 +335,18 @@ test('access: a connection that asks first and a ticked confirm permission say a
   assert.equal(confirm(rows('propose', [])), undefined, 'without the confirm permission the bot does not ask in the chat')
   assert.equal(confirm(rows('propose', ['proposals.confirm'], [])), undefined, 'nobody is paired')
 })
+
+test('access: what the host does not know is not called dead', () => {
+  const unsure = (cap) => blocked(cap, { unknown: true })
+  const v = view({ listed: [blocked('memory.write', { blocked_by: 'sender' }), blocked('triggers.propose', { blocked_by: 'sender' })], paired: [unsure('memory.write'), unsure('triggers.propose')] })
+  const f = { id: 'b1', agent_id: 'a1', allow: ['U1'], caps: ['memory.write', 'triggers.propose'] }
+  const rows = readinessRows(base(f, { preview: { status: 'ready', view: v } }))
+  assert.deepEqual([row(rows, 'permissions').state, row(rows, 'permissions').key], ['unknown', 'ready.unchecked'])
+  assert.deepEqual([row(rows, 'triggers').state, row(rows, 'triggers').key], ['unknown', 'ready.unchecked'])
+  const hold = [{ addon: 'tracker', capability: 'tools.write', tools: ['create-issue'], decisions: { paired: unsure('tools.write') } }]
+  const caps = [{ name: 'tools.write', title: 'Change things' }]
+  const addon = (ticked, subjects) => row(readinessRows(base({ id: 'b1', agent_id: 'a1', allow: ['U1'], caps: ticked },
+    { capabilities: caps, preview: { status: 'ready', view: { ...view(subjects), addon_tools: hold } } })), 'addons:tracker')
+  assert.equal(addon([], { listed: [blocked('tools.write')], paired: [unsure('tools.write')] }).state, 'unknown')
+  assert.equal(addon(['tools.write'], { listed: [blocked('tools.write', { blocked_by: 'sender' })], paired: [unsure('tools.write')] }).state, 'unknown')
+})

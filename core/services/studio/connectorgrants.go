@@ -211,7 +211,11 @@ func resourcesSwitch(s *Service) CapabilitySwitch {
 				defaultAll[d.AddonID] = true
 			}
 		}
-		if len(scopedWriters) == 0 || s.agentHasMCP(ctx, b.Owner, ag) {
+		if len(scopedWriters) == 0 {
+			return Block{}
+		}
+		// A failed read counts as no MCP tools: the change stays off.
+		if mcp, _ := s.agentMCP(ctx, b.Owner, ag); mcp {
 			return Block{}
 		}
 		listed := false
@@ -234,17 +238,21 @@ func resourcesSwitch(s *Service) CapabilitySwitch {
 	}
 }
 
-// agentHasMCP says whether the agent gives its chats MCP tools: it names a
+// agentMCP says whether the agent gives its chats MCP tools: it names a
 // server or a connector, or it grants a plugin that has an enabled connector.
-func (s *Service) agentHasMCP(ctx context.Context, owner string, ag agents.Agent) bool {
+// The error says that the connectors could not be read.
+func (s *Service) agentMCP(ctx context.Context, owner string, ag agents.Agent) (bool, error) {
 	if len(ag.MCPServers) > 0 {
-		return true
+		return true, nil
 	}
 	if len(ag.Plugins) == 0 || s.d.Connectors == nil {
-		return false
+		return false, nil
 	}
 	list, err := s.d.Connectors.List(ctx, principal(owner))
-	return err == nil && slices.ContainsFunc(list, func(c mcpconns.Connector) bool {
+	if err != nil {
+		return false, err
+	}
+	return slices.ContainsFunc(list, func(c mcpconns.Connector) bool {
 		return c.Enabled && c.PluginInstallID != "" && slices.Contains(ag.Plugins, c.PluginInstallID)
-	})
+	}), nil
 }

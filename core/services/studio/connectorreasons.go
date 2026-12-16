@@ -66,6 +66,10 @@ const (
 	// capability: the sentence names the other connection with {other}, and
 	// DuplicateMessage fills it.
 	CodeDuplicateConnection = "duplicate_connection"
+	// CodeNotRead and CodeOwnAccountsOnly are answers of the permission view
+	// alone, about what it does not know (see Decision.Unknown).
+	CodeNotRead         = "not_read"
+	CodeOwnAccountsOnly = "own_accounts_only"
 )
 
 // BlockCodes lists every code, in the order of the chain.
@@ -73,7 +77,8 @@ func BlockCodes() []string {
 	return []string{CodeNoAgent, CodeUnknownCapability, CodeServerSettingOff, CodeToolsSwitchOff, CodeAgentPermissionOff,
 		CodeAgentUnavailable, CodeConnectionPermissionOff, CodeSenderNotListed, CodeSenderNeedsPairing,
 		CodeChannelNotTrusted, CodeRoleNotGranted, CodeKindNotRunning, CodeContextRule,
-		CodeKnowledgeNone, CodeKnowledgeNoEmbedding, CodeAgentResourcesNone, CodeAgentResourcesReadOnly, CodeDuplicateConnection}
+		CodeKnowledgeNone, CodeKnowledgeNoEmbedding, CodeAgentResourcesNone, CodeAgentResourcesReadOnly, CodeDuplicateConnection,
+		CodeNotRead, CodeOwnAccountsOnly}
 }
 
 // Who holds the link of the chain that refused.
@@ -196,6 +201,12 @@ var blockTable = map[string]blockInfo{
 	CodeContextRule: {ByConnection,
 		"The bot cannot {action} in this place.",
 		"This bot cannot {action} in this place."},
+	CodeNotRead: {ByAgent,
+		"LocalAI could not read all that the agent uses, such as its add-ons or connections, so it cannot say whether the bot can {action}.",
+		"It is not known right now whether this bot can {action}."},
+	CodeOwnAccountsOnly: {ByConnection,
+		"For your own accounts the bot can hand work to a saved agent that has MCP tools, and those tools run there. Other verified people need the permission.",
+		"This bot can {action} only for some verified people."},
 }
 
 // capabilityPhrase says a capability in the words a person uses. Action is a

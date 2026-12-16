@@ -45412,7 +45412,7 @@
                     "type": "string"
                 },
                 "code": {
-                    "description": "Code says which link of the chain refused first. It is one of\nserver_setting_off, tools_switch_off, agent_permission_off,\nagent_unavailable, connection_permission_off, no_agent,\nsender_not_listed, sender_needs_pairing, channel_not_trusted,\nrole_not_granted, kind_not_running, context_rule or\nunknown_capability. Only a refused capability has it.",
+                    "description": "Code says which link of the chain refused first. It is one of\nserver_setting_off, tools_switch_off, agent_permission_off,\nagent_unavailable, connection_permission_off, no_agent,\nsender_not_listed, sender_needs_pairing, channel_not_trusted,\nrole_not_granted, kind_not_running, context_rule, unknown_capability,\nor, with unknown, not_read or own_accounts_only. Only a refused\ncapability has it.",
                     "type": "string"
                 },
                 "fix": {
@@ -45440,6 +45440,10 @@
                     "items": {
                         "type": "string"
                     }
+                },
+                "unknown": {
+                    "description": "Unknown says that the answer is not known, so allowed is false and does\nnot mean refused: something could not be read (code not_read), or the\nanswer differs between verified people (code own_accounts_only).",
+                    "type": "boolean"
                 },
                 "via": {
                     "description": "Via is how the capability is reached: paired, or role:\u003cid\u003e.",
