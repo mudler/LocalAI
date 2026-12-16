@@ -1,5 +1,6 @@
 Upstream-PR: none (LocalAI kernel)
 Adapted-by: Ettore Di Giacinto <mudler@localai.io> (kernels adapted from NInfer, github.com/Neroued/ninfer, commit 10fed7e83b7c, Apache-2.0, see localai-gdn-ninfer.LICENSE and THIRD_PARTY_NOTICES.md; the idea of folding the convolution into the qkv readers comes from Basalt, github.com/jesdga95/basalt, MIT, not implemented here)
+Rebase-note: the GDN MMA launcher is a template on the q,k,v type since upstream added the BF16 path; the NInfer kernels take only F32 and are skipped for BF16
 
 CUDA: chunked gated delta net for prompts with 16 q/k heads and 32 value heads (Qwen3.5 and
 Qwen4 35B-A3B). A prepare kernel packs the BF16 q/k chunks and the gate, Gram and solve
@@ -8,18 +9,20 @@ the state of 8 value columns per warp in MMA accumulators. q, k and the value ti
 for the tensor cores, the state stays FP32. The output differs from the other GDN kernels in
 the last bits. Switch: LLAMA_LOCALAI_GDN_NINFER (auto, 1, 0).
 
-diff -ruN a/ggml/src/ggml-cuda/gated-delta-net-mma.cu b/ggml/src/ggml-cuda/gated-delta-net-mma.cu
---- a/ggml/src/ggml-cuda/gated-delta-net-mma.cu	2026-12-16 14:24:13.355306700 +0000
-+++ b/ggml/src/ggml-cuda/gated-delta-net-mma.cu	2026-12-16 14:24:13.358711282 +0000
-@@ -1,6 +1,7 @@
- #include "gated-delta-net-mma.cuh"
+diff --git a/ggml/src/ggml-cuda/gated-delta-net-mma.cu b/ggml/src/ggml-cuda/gated-delta-net-mma.cu
+index 66833f0b2..dfd84406a 100644
+--- a/ggml/src/ggml-cuda/gated-delta-net-mma.cu
++++ b/ggml/src/ggml-cuda/gated-delta-net-mma.cu
+@@ -6,6 +6,8 @@
+ #include "convert.cuh"
  #include "mma.cuh"
  #include "localai-gdn-mma.cuh" // LocalAI: 0107
 +#include "localai-gdn-ninfer.cuh" // LocalAI: 0128
++#include <type_traits> // LocalAI: 0128
  
  #include <climits>
  #include <mutex>
-@@ -432,10 +433,11 @@
+@@ -442,11 +444,12 @@ enum class gdn_path {
      slice32_one_block,
      slice32_two_blocks,
      slice64,
@@ -28,23 +31,28 @@ diff -ruN a/ggml/src/ggml-cuda/gated-delta-net-mma.cu b/ggml/src/ggml-cuda/gated
 +    ninfer  // LocalAI: 0128
  };
  
--static gdn_path select_gdn_mma_path(int device, const ggml_cuda_gdn_mma_args & a) {
-+static gdn_path select_gdn_mma_path(int device, const ggml_cuda_gdn_mma_args & a, bool allow_ninfer = true) {
+ template <typename T>
+-static gdn_path select_gdn_mma_path(int device, const ggml_cuda_gdn_mma_args<T> & a) {
++static gdn_path select_gdn_mma_path(int device, const ggml_cuda_gdn_mma_args<T> & a, bool allow_ninfer = true) {
      GGML_ASSERT(device >= 0 && device < GGML_CUDA_MAX_DEVICES);
      if (!a.eligible || a.H_k != 16 || (a.H != 16 && a.H != 32 && a.H != 48 && a.H != 64) || a.n_tokens < 64 ||
          a.n_tokens > INT64_MAX - 32 || a.rq3 <= 0 || a.n_seqs <= 0 || a.n_seqs > INT_MAX / (a.H * 4)) {
-@@ -469,6 +471,10 @@
+@@ -480,6 +483,14 @@ static gdn_path select_gdn_mma_path(int device, const ggml_cuda_gdn_mma_args<T>
      // Enable only architectures benchmarked for this schedule. MMA support alone does not imply a speedup.
      // LocalAI: include the measured SM80 and Jetson devices and honor the explicit off switch.
      const int mode = localai_gdn_mma_mode();
 +    // LocalAI: 0128. The NInfer kernels replace the three kernels below when their switch is on.
-+    if (allow_ninfer && mode != 0 && localai_gdn_ninfer_enabled(device) && localai_gdn_ninfer_shape_ok(a)) {
-+        return gdn_path::ninfer;
++    if constexpr (std::is_same_v<T, float>) { // the kernels read F32 q, k and v
++        if (allow_ninfer && mode != 0 && localai_gdn_ninfer_enabled(device) && localai_gdn_ninfer_shape_ok(a)) {
++            return gdn_path::ninfer;
++        }
++    } else {
++        GGML_UNUSED(allow_ninfer);
 +    }
      const bool extra = localai_gdn_mma_extra_device(device);
      if (mode == 0 || !ampere_mma_available(info.cc) ||
          (info.cc != GGML_CUDA_CC_AMPERE_GA10X && info.cc != GGML_CUDA_CC_ADA_LOVELACE &&
-@@ -497,7 +503,14 @@
+@@ -510,7 +521,16 @@ bool ggml_cuda_gdn_mma_launch(int device, const ggml_cuda_gdn_mma_args<T> & a, c
      if (!a.state_out) {
          return false;
      }
@@ -52,17 +60,21 @@ diff -ruN a/ggml/src/ggml-cuda/gated-delta-net-mma.cu b/ggml/src/ggml-cuda/gated
 +    auto path = select_gdn_mma_path(device, a);
 +    if (path == gdn_path::ninfer) {
 +        // LocalAI: 0128. Fall back to the upstream kernels when the workspace is unavailable.
-+        if (localai_gdn_ninfer_launch(device, a, stream)) {
-+            return true;
++        if constexpr (std::is_same_v<T, float>) {
++            if (localai_gdn_ninfer_launch(device, a, stream)) {
++                return true;
++            }
 +        }
 +        path = select_gdn_mma_path(device, a, false);
 +    }
      if (path == gdn_path::ar) {
          return false;
      }
-diff -ruN a/ggml/src/ggml-cuda/localai-gdn-ninfer.LICENSE b/ggml/src/ggml-cuda/localai-gdn-ninfer.LICENSE
---- a/ggml/src/ggml-cuda/localai-gdn-ninfer.LICENSE	1970-01-01 00:00:00.000000000 +0000
-+++ b/ggml/src/ggml-cuda/localai-gdn-ninfer.LICENSE	2026-12-16 14:24:20.800139626 +0000
+diff --git a/ggml/src/ggml-cuda/localai-gdn-ninfer.LICENSE b/ggml/src/ggml-cuda/localai-gdn-ninfer.LICENSE
+new file mode 100644
+index 000000000..261eeb9e9
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-gdn-ninfer.LICENSE
 @@ -0,0 +1,201 @@
 +                                 Apache License
 +                           Version 2.0, January 2004
@@ -265,10 +277,12 @@ diff -ruN a/ggml/src/ggml-cuda/localai-gdn-ninfer.LICENSE b/ggml/src/ggml-cuda/l
 +   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 +   See the License for the specific language governing permissions and
 +   limitations under the License.
-diff -ruN a/ggml/src/ggml-cuda/localai-gdn-ninfer.cu b/ggml/src/ggml-cuda/localai-gdn-ninfer.cu
---- a/ggml/src/ggml-cuda/localai-gdn-ninfer.cu	1970-01-01 00:00:00.000000000 +0000
-+++ b/ggml/src/ggml-cuda/localai-gdn-ninfer.cu	2026-12-16 14:24:13.358827785 +0000
-@@ -0,0 +1,666 @@
+diff --git a/ggml/src/ggml-cuda/localai-gdn-ninfer.cu b/ggml/src/ggml-cuda/localai-gdn-ninfer.cu
+new file mode 100644
+index 000000000..bfecc85a6
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-gdn-ninfer.cu
+@@ -0,0 +1,662 @@
 +// Chunked gated delta net (GDN) kernels for prompt processing.
 +//
 +// Derived from NInfer, https://github.com/Neroued/ninfer, commit
@@ -867,7 +881,7 @@ diff -ruN a/ggml/src/ggml-cuda/localai-gdn-ninfer.cu b/ggml/src/ggml-cuda/locala
 +
 +using namespace localai_gdn_ninfer;
 +
-+bool localai_gdn_ninfer_shape_ok(const ggml_cuda_gdn_mma_args & a) {
++bool localai_gdn_ninfer_shape_ok(const ggml_cuda_gdn_mma_args<float> & a) {
 +    if (!a.eligible || a.H_k != 16 || a.H != 32 || a.n_tokens < 64 || a.n_tokens > (1 << 24) || a.rq3 <= 0 ||
 +        a.n_seqs <= 0 || a.n_seqs > 4096) {
 +        return false;
@@ -880,7 +894,7 @@ diff -ruN a/ggml/src/ggml-cuda/localai-gdn-ninfer.cu b/ggml/src/ggml-cuda/locala
 +    return true;
 +}
 +
-+bool localai_gdn_ninfer_launch(int device, const ggml_cuda_gdn_mma_args & a, cudaStream_t stream) {
++bool localai_gdn_ninfer_launch(int device, const ggml_cuda_gdn_mma_args<float> & a, cudaStream_t stream) {
 +    cudaStreamCaptureStatus capture = cudaStreamCaptureStatusNone;
 +    if (cudaStreamIsCapturing(stream, &capture) != cudaSuccess) {
 +        (void) cudaGetLastError();
@@ -931,14 +945,16 @@ diff -ruN a/ggml/src/ggml-cuda/localai-gdn-ninfer.cu b/ggml/src/ggml-cuda/locala
 +
 +#else
 +
-+bool localai_gdn_ninfer_shape_ok(const ggml_cuda_gdn_mma_args &) { return false; }
-+bool localai_gdn_ninfer_launch(int, const ggml_cuda_gdn_mma_args &, cudaStream_t) { return false; }
++bool localai_gdn_ninfer_shape_ok(const ggml_cuda_gdn_mma_args<float> &) { return false; }
++bool localai_gdn_ninfer_launch(int, const ggml_cuda_gdn_mma_args<float> &, cudaStream_t) { return false; }
 +
 +#endif
-diff -ruN a/ggml/src/ggml-cuda/localai-gdn-ninfer.cuh b/ggml/src/ggml-cuda/localai-gdn-ninfer.cuh
---- a/ggml/src/ggml-cuda/localai-gdn-ninfer.cuh	1970-01-01 00:00:00.000000000 +0000
-+++ b/ggml/src/ggml-cuda/localai-gdn-ninfer.cuh	2026-12-16 16:13:32.759841201 +0000
-@@ -0,0 +1,59 @@
+diff --git a/ggml/src/ggml-cuda/localai-gdn-ninfer.cuh b/ggml/src/ggml-cuda/localai-gdn-ninfer.cuh
+new file mode 100644
+index 000000000..e458e6d12
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-gdn-ninfer.cuh
+@@ -0,0 +1,58 @@
 +#pragma once
 +
 +#include "common.cuh"
@@ -992,15 +1008,16 @@ diff -ruN a/ggml/src/ggml-cuda/localai-gdn-ninfer.cuh b/ggml/src/ggml-cuda/local
 +    return localai_gdn_ninfer_hw_ok(device) && (mode == 1 || (mode == -1 && localai_gdn_ninfer_auto_device(device)));
 +}
 +
-+struct ggml_cuda_gdn_mma_args;
++template <typename T> struct ggml_cuda_gdn_mma_args;
 +
 +// True when the shape, the strides and the pointers suit the kernels.
-+bool localai_gdn_ninfer_shape_ok(const ggml_cuda_gdn_mma_args & args);
++bool localai_gdn_ninfer_shape_ok(const ggml_cuda_gdn_mma_args<float> & args);
 +// Runs the two kernels. Returns false (and runs nothing) when it cannot, for example during graph capture.
-+bool localai_gdn_ninfer_launch(int device, const ggml_cuda_gdn_mma_args & args, cudaStream_t stream);
-diff -ruN a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
---- a/ggml/src/ggml-cuda/localai-patch-report.cu	2026-12-16 14:24:13.356491939 +0000
-+++ b/ggml/src/ggml-cuda/localai-patch-report.cu	2026-12-16 14:24:13.358779453 +0000
++bool localai_gdn_ninfer_launch(int device, const ggml_cuda_gdn_mma_args<float> & args, cudaStream_t stream);
+diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
+index 0e1012068..f741d37f8 100644
+--- a/ggml/src/ggml-cuda/localai-patch-report.cu
++++ b/ggml/src/ggml-cuda/localai-patch-report.cu
 @@ -7,6 +7,7 @@
  #include "localai-direct-pack.cuh"      // 0114
  #include "localai-ssm-conv-policy.cuh"   // 0109
@@ -1009,7 +1026,7 @@ diff -ruN a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/loca
  #include "localai-hc-norm.cuh"           // 0097
  #include "localai-glue.cuh"             // 0125
  #include "localai-li-small-tile.cuh"     // 0096
-@@ -175,6 +176,10 @@
+@@ -181,6 +182,10 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
                      (!standard && !extra) || !ampere_mma_available(cc) ? "not_used" : enabled ? "on" : "off");
              }
  
