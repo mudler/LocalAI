@@ -243,16 +243,27 @@ func (s *Service) toolsFor(ctx context.Context, user string, rec session.ChatRec
 	return p, nil
 }
 
-// connectorTools turns the tools of the user's connectors into chat tools.
+// connectorTools is startConnectorTools for a caller that does nothing while
+// the connectors answer.
+func (s *Service) connectorTools(ctx context.Context, a workspace.Actor, rec session.ChatRecord, sc *scope, refs []string, off map[string]bool, have []session.Tool) ([]session.Tool, []string) {
+	return s.startConnectorTools(ctx, a, rec, sc, refs, off)(have)
+}
+
+// startConnectorTools turns the tools of the user's connectors into chat tools.
 // A chat with no agent gets every enabled connector that is not switched off and
 // not for agents only; a chat with an agent gets the ones in refs (already less
-// the switched-off), whether or not they are for agents only.
-func (s *Service) connectorTools(ctx context.Context, a workspace.Actor, rec session.ChatRecord, sc *scope, refs []string, off map[string]bool, have []session.Tool) ([]session.Tool, []string) {
+// the switched-off), whether or not they are for agents only. The connectors
+// are asked at once; the returned function names their tools beside have, the
+// tools the chat has already.
+func (s *Service) startConnectorTools(ctx context.Context, a workspace.Actor, rec session.ChatRecord, sc *scope, refs []string, off map[string]bool) func(have []session.Tool) ([]session.Tool, []string) {
+	nothing := func(missing []string) func([]session.Tool) ([]session.Tool, []string) {
+		return func([]session.Tool) ([]session.Tool, []string) { return nil, missing }
+	}
 	if s.d.Connectors == nil {
 		if sc == nil {
-			return nil, nil
+			return nothing(nil)
 		}
-		return nil, prefixed("MCP connector", refs)
+		return nothing(prefixed("MCP connector", refs))
 	}
 	// The connectors of the plugins that contribute to the chat come with
 	// the plugin: a chat with an agent gets them when the agent grants the
@@ -263,7 +274,7 @@ func (s *Service) connectorTools(ctx context.Context, a workspace.Actor, rec ses
 		if err != nil {
 			s.log.Warn("studio: connectors unavailable", "chat", a.ChatID, "error", err)
 			if sc == nil {
-				return nil, nil
+				return nothing(nil)
 			}
 		}
 		for _, c := range mine {
@@ -282,9 +293,31 @@ func (s *Service) connectorTools(ctx context.Context, a workspace.Actor, rec ses
 		}
 	}
 	if len(refs) == 0 {
-		return nil, nil
+		return nothing(nil)
 	}
-	defs, missing := s.d.Connectors.Resolve(ctx, a.Principal, refs, false)
+	type resolved struct {
+		defs    []mcpconns.Tool
+		missing []string
+	}
+	answer := startBounded(ctx, s.log, func() resolved {
+		defs, missing := s.d.Connectors.Resolve(ctx, a.Principal, refs, false)
+		return resolved{defs, missing}
+	})
+	return func(have []session.Tool) ([]session.Tool, []string) {
+		got, ok := answer()
+		if !ok {
+			late := prefixed("MCP connector", refs)
+			for i := range late {
+				late[i] += " (did not answer in time)"
+			}
+			return nil, late
+		}
+		return s.nameConnectorTools(a, got.defs, have), got.missing
+	}
+}
+
+// nameConnectorTools makes the chat tools of the tools of the connectors.
+func (s *Service) nameConnectorTools(a workspace.Actor, defs []mcpconns.Tool, have []session.Tool) []session.Tool {
 
 	// A name that is reserved is dropped. A name two connectors share, or that
 	// a tool of the chat has already, gets the connector's name in front, so
@@ -333,7 +366,7 @@ func (s *Service) connectorTools(ctx context.Context, a workspace.Actor, rec ses
 			},
 		})
 	}
-	return tools, missing
+	return tools
 }
 
 // connectorCall runs a tool of a connector and returns its text and the lines

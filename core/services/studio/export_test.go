@@ -21,3 +21,6 @@ func RetryTellEveryForTest(d time.Duration) (restore func()) {
 	retryTellEvery.set(d)
 	return func() { retryTellEvery.set(old) }
 }
+
+// SetMCPBuildBudget sets how long a build waits for the MCP servers.
+func SetMCPBuildBudget(d time.Duration) { mcpBuildBudget = d }

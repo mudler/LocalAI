@@ -590,7 +590,7 @@ func (a *Application) studioMCP(ctx context.Context, user, model string, only []
 	if d := a.Distributed(); d != nil {
 		control = d.AgentControl
 	}
-	return mcpendpoint.NewToolExecutor(ctx, control, cfg.MCPSessionKey(), remote, stdio, servers), missing
+	return a.studioMCPDiscovery.NewToolExecutor(ctx, control, cfg.MCPSessionKey(), remote, stdio, servers), missing
 }
 
 // studioRemoteModel says whether a model is served by a remote proxy, so the

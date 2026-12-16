@@ -154,6 +154,15 @@ with `***` first. The API returns it as `output` in the answer of
 - **A connector that cannot be used** (switched off, deleted, not yours, the
   address refused or the server down) gives the model a note, "unavailable this
   turn: MCP connector Docs (cannot be reached)", and never fails the turn.
+  A server that stays down is tried less and less often, at most once a minute;
+  saving the connector tries it again at once.
+- **A slow server** does not hold the turn: the servers of the model and the
+  connectors are asked side by side, and one that has not listed its tools
+  after 15 seconds is left out, with a note that it did not answer in time.
+  In distributed mode a frontend reuses the tool list of a model's servers for
+  up to 30 seconds. Each frontend keeps its own list and its own count of
+  failures, so for that long two frontends can offer different versions of a
+  tool; every call still goes to the server.
 - **Triggers and sub-agents** follow the rules of agents: a trigger with an agent
   gets what the agent names; a sub-agent gets the tools its parent names.
 - **Tool names.** A tool cannot take the name of a built-in tool or the add-on

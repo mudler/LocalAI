@@ -120,6 +120,9 @@ const faceEmbeddingDim = 0
 const voiceEmbeddingDim = 0
 
 type Application struct {
+	// studioMCPDiscovery reuses, for a short time, what agent workers said
+	// about the MCP servers of a model (see studioMCP). Per instance.
+	studioMCPDiscovery mcpTools.DiscoveryCache
 	// modelUsage records when each model was last used (core/services/modelusage).
 	modelUsage *modelusage.FileTracker
 	// reclaimer deletes the least recently used items of a storage category
