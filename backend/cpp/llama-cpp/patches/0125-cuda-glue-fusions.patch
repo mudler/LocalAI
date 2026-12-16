@@ -553,7 +553,7 @@ index 000000000..18756b2dc
 +#endif // GGML_USE_HIP || GGML_USE_MUSA
 diff --git a/ggml/src/ggml-cuda/localai-glue.cuh b/ggml/src/ggml-cuda/localai-glue.cuh
 new file mode 100644
-index 000000000..b2d29be6e
+index 000000000..381518e5b
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-glue.cuh
 @@ -0,0 +1,86 @@
