@@ -563,6 +563,13 @@ type GrantTree interface {
 	GrantsBelow(ctx context.Context, admin Actor, p string) ([]NodeGrant, error)
 }
 
+// FolderWalker is a Store that walks the folders below a folder with a few
+// queries, not one List for each folder. Call WalkFolders, which also serves a
+// store without it.
+type FolderWalker interface {
+	WalkFolders(ctx context.Context, a Actor, p string, limit int, enter func(dir string, level int) bool) (listed int, more bool, err error)
+}
+
 // Tx is an open change set. Use only its methods until Commit or Rollback.
 type Tx interface {
 	Put(ctx context.Context, p string, r io.Reader, o PutOptions) (Node, error)
