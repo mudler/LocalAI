@@ -616,16 +616,21 @@ func (s *Service) limitAddonRunTools(ctx context.Context, rec session.ChatRecord
 		return nil
 	}
 	out := make([]session.Tool, 0, len(tools))
-	var notChosen, changed []string
+	var notChosen, changed, never, unavailable []string
+	offered := map[string]bool{}
 	for _, tool := range tools {
+		offered[tool.Name] = true
 		id := addonRunToolOf(tool)
 		a, ok := allowed[tool.Name]
 		if !ok || !a.Same(id) {
-			// A tool the person never chose, or one that changed since: say
-			// which, so a run that lacks a tool can be explained.
-			if ok {
+			// Say which tools are left out and why, so a run that lacks a
+			// tool can be explained.
+			switch {
+			case ok:
 				changed = append(changed, tool.Name)
-			} else if !addonRunNever[tool.Name] && tool.Source != "" {
+			case addonRunNever[tool.Name]:
+				never = append(never, tool.Name)
+			default:
 				notChosen = append(notChosen, tool.Name)
 			}
 			continue
@@ -640,9 +645,20 @@ func (s *Service) limitAddonRunTools(ctx context.Context, rec session.ChatRecord
 		}
 		out = append(out, tool)
 	}
-	if _, seen := s.addonRunLeftOut.LoadOrStore(rec.ID, true); !seen && (len(notChosen) > 0 || len(changed) > 0) {
-		s.log.Info("studio: tools left out of an add-on run", "chat", rec.ID, "agent", rec.AgentID,
-			"not_chosen", strings.Join(notChosen, ","), "changed_since_chosen", strings.Join(changed, ","))
+	for name := range allowed {
+		if !offered[name] {
+			unavailable = append(unavailable, name)
+		}
+	}
+	slices.Sort(unavailable)
+	// A run with nothing to report does not use up its line: a tool can go
+	// away at a later turn.
+	if len(notChosen)+len(changed)+len(never)+len(unavailable) > 0 {
+		if _, seen := s.addonRunLeftOut.LoadOrStore(rec.ID, true); !seen {
+			s.log.Info("studio: tools left out of an add-on run", "chat", rec.ID, "agent", rec.AgentID,
+				"not_chosen", strings.Join(notChosen, ","), "changed_since_chosen", strings.Join(changed, ","),
+				"never_in_runs", strings.Join(never, ","), "allowed_but_unavailable", strings.Join(unavailable, ","))
+		}
 	}
 	return out
 }
