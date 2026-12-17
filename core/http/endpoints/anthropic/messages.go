@@ -1033,12 +1033,20 @@ func convertAnthropicToOpenAIMessages(input *schema.AnthropicRequest) []schema.M
 					case "image":
 						// Handle image content
 						if source, ok := blockMap["source"].(map[string]any); ok {
-							if sourceType, ok := source["type"].(string); ok && sourceType == "base64" {
+							sourceType, _ := source["type"].(string)
+							switch sourceType {
+							case "base64":
 								if data, ok := source["data"].(string); ok {
 									mediaType, _ := source["media_type"].(string)
 									// Format as data URI
 									dataURI := fmt.Sprintf("data:%s;base64,%s", mediaType, data)
 									stringImages = append(stringImages, dataURI)
+								}
+							case "url":
+								// URL sources travel downstream as-is; the image
+								// handling resolves them like any other image URL.
+								if imageURL, ok := source["url"].(string); ok && imageURL != "" {
+									stringImages = append(stringImages, imageURL)
 								}
 							}
 						}
@@ -1220,7 +1228,7 @@ func anthropicContentBlocks(content any) any {
 	for _, b := range blocks {
 		m := map[string]any{"type": b.Type, "text": b.Text, "thinking": b.Thinking, "id": b.ID, "name": b.Name, "input": b.Input, "tool_use_id": b.ToolUseID, "content": b.Content, "is_error": b.IsError}
 		if b.Source != nil {
-			m["source"] = map[string]any{"type": b.Source.Type, "media_type": b.Source.MediaType, "data": b.Source.Data}
+			m["source"] = map[string]any{"type": b.Source.Type, "media_type": b.Source.MediaType, "data": b.Source.Data, "url": b.Source.URL}
 		}
 		result = append(result, m)
 	}
