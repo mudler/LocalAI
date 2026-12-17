@@ -1,0 +1,57 @@
+Upstream-PR: none (LocalAI performance fix for ggml-org/llama.cpp#34579)
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+llama: do not pin the mixed-batch embedding path to the CPU.
+
+ggml-org/llama.cpp#34579 sets the backend of the mixed-batch embedding path to
+the CPU when the token embedding lookup runs there, so that the graph splits do
+not change with the batch contents. A model that runs on the GPU with its token
+table in host memory then gets a CPU split and a copy in every decode step.
+Qwen4-35B-A3B decode on Jetson Thor fell from 51.2 to 47.6 tokens/s (stock
+llama-bench tg128, 3 alternated rounds, 7%) with this change, and came back to
+51.2 (+8.5%) with the pin skipped. The pin matters only when a server
+switches between mixed and plain batches of a model that has mixed batches;
+the graph is then rebuilt once at the switch.
+
+Switch: LLAMA_LOCALAI_MIXED_CPU_PIN=1 restores the upstream pin. Environment
+only, no model option. Drop this patch when upstream stops pinning the path or
+makes the pin cost nothing in decode. See backend/cpp/llama-cpp/PATCHES.md.
+
+diff --git a/src/llama-graph.cpp b/src/llama-graph.cpp
+--- a/src/llama-graph.cpp
++++ b/src/llama-graph.cpp
+@@ -18,6 +18,7 @@
+ #include "llama-memory-recurrent.h"
+ 
+ #include <cassert>
++#include <cstdlib>
+ #include <cmath>
+ #include <algorithm>
+ #include <array>
+@@ -2871,6 +2872,17 @@
+     return moe_out;
+ }
+ 
++// LocalAI 0137: upstream pins the mixed-batch embedding path to the CPU when the token lookup runs there, so that the
++// splits do not change with the batch contents. On a model that runs on the GPU this adds a CPU split with a copy to
++// every decode step, about 8% of decode speed on Qwen4-35B-A3B. Off unless LLAMA_LOCALAI_MIXED_CPU_PIN=1.
++static bool llama_localai_mixed_cpu_pin() {
++    static const bool on = [] {
++        const char * s = std::getenv("LLAMA_LOCALAI_MIXED_CPU_PIN");
++        return s != nullptr && std::atoi(s) != 0;
++    }();
++    return on;
++}
++
+ // input embeddings with optional lora
+ ggml_tensor * llm_graph_context::build_inp_embd(ggml_tensor * tok_embd, float tok_scale) const {
+     const int64_t n_embd_inp = hparams.n_embd_inp();
+@@ -3014,7 +3026,7 @@
+ 
+         // if the token path runs on CPU, keep the mixed path there too
+         // otherwise the splits change with the selected path and the graph is reallocated
+-        if (tok_no_mm && backend_cpu && backend_tok == backend_cpu) {
++        if (llama_localai_mixed_cpu_pin() && tok_no_mm && backend_cpu && backend_tok == backend_cpu) {
+             ggml_backend_sched_set_tensor_backend(sched, embd_dup, backend_cpu);
+             ggml_backend_sched_set_tensor_backend(sched, inps[2], backend_cpu);
+         }
