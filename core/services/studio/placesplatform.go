@@ -4,6 +4,7 @@ package studio
 import (
 	"context"
 	"regexp"
+	"strconv"
 	"sync"
 	"time"
 
@@ -31,12 +32,14 @@ type platformList struct {
 	chats        []contract.ConnectorPlace
 	missingScope bool
 	scope        string
+	// partial says that the platform has more channels.
+	partial bool
 }
 
 type cachedPlaces struct {
 	platformList
-	// token is the sealed token of the answer: a new one asks again.
-	token string
+	// key names the credential of the answer (see placesKey).
+	key   string
 	until time.Time
 }
 
@@ -55,7 +58,8 @@ func (c *Connectors) platformPlaces(ctx context.Context, bindings []connectors.B
 	defer cancel()
 	var wg sync.WaitGroup
 	for i, b := range bindings {
-		if l, ok := c.cachedPlacesOf(b); ok {
+		key, keyed := c.placesKey(ctx, b)
+		if l, ok := c.cachedPlacesOf(b.ID, key); keyed && ok {
 			out[i] = l
 			continue
 		}
@@ -69,8 +73,8 @@ func (c *Connectors) platformPlaces(ctx context.Context, bindings []connectors.B
 			l, ttl := c.askPlaces(bounded, b)
 			out[i] = l
 			// A caller that went away says nothing of the platform.
-			if ctx.Err() == nil {
-				c.keepPlaces(b, l, ttl)
+			if keyed && ctx.Err() == nil {
+				c.keepPlaces(b.ID, key, l, ttl)
 			}
 		})
 	}
@@ -96,11 +100,16 @@ func (c *Connectors) askPlaces(ctx context.Context, b connectors.Binding) (platf
 		c.log.Debug("studio: the channels of a connection were not listed", "binding", b.ID, "kind", b.Kind, "error", err)
 		return platformList{}, placesRetry
 	case resp.Error == nil:
-		return platformList{chats: boundedPlaces(resp.Places)}, placesTTL
+		l := listOf(resp)
+		if l.partial {
+			return l, placesRetry
+		}
+		return l, placesTTL
 	case resp.Error.Code == contract.ConnectorUnsupported:
 		return platformList{}, placesTTL
 	case resp.Error.Code == contract.ConnectorMissingScope:
-		l := platformList{missingScope: true}
+		l := listOf(resp)
+		l.missingScope = true
 		if scopeName.MatchString(resp.Error.Scope) {
 			l.scope = resp.Error.Scope
 		}
@@ -108,6 +117,25 @@ func (c *Connectors) askPlaces(ctx context.Context, b connectors.Binding) (platf
 	}
 	c.log.Info("studio: the channels of a connection were not listed", "binding", b.ID, "kind", b.Kind, "code", resp.Error.Code)
 	return platformList{}, placesRetry
+}
+
+// listOf is the list of an answer, partial when the add-on or the bound of the
+// contract left channels out.
+func listOf(resp contract.ConnectorResponse) platformList {
+	return platformList{chats: boundedPlaces(resp.Places), partial: resp.Truncated || len(resp.Places) > contract.MaxConnectorPlaces}
+}
+
+// placesKey names the credential that b lists with: a new token, or a new
+// grant of an OAuth binding, asks again. It is false when that cannot be told.
+func (c *Connectors) placesKey(ctx context.Context, b connectors.Binding) (string, bool) {
+	if !b.UsesOAuth() {
+		return string(b.Token), true
+	}
+	g, err := c.o.Store.GetGrant(ctx, b.ID)
+	if err != nil {
+		return "", false
+	}
+	return "grant " + strconv.FormatInt(g.Version, 10), true
 }
 
 // boundedPlaces holds an add-on to the bounds of the contract.
@@ -125,17 +153,17 @@ func boundedPlaces(in []contract.ConnectorPlace) []contract.ConnectorPlace {
 	return out
 }
 
-func (c *Connectors) cachedPlacesOf(b connectors.Binding) (platformList, bool) {
+func (c *Connectors) cachedPlacesOf(binding, key string) (platformList, bool) {
 	c.placesMu.Lock()
 	defer c.placesMu.Unlock()
-	e, ok := c.placesCache[b.ID]
-	if !ok || e.token != string(b.Token) || !c.o.Clock().Before(e.until) {
+	e, ok := c.placesCache[binding]
+	if !ok || e.key != key || !c.o.Clock().Before(e.until) {
 		return platformList{}, false
 	}
 	return e.platformList, true
 }
 
-func (c *Connectors) keepPlaces(b connectors.Binding, l platformList, ttl time.Duration) {
+func (c *Connectors) keepPlaces(binding, key string, l platformList, ttl time.Duration) {
 	c.placesMu.Lock()
 	defer c.placesMu.Unlock()
 	if c.placesCache == nil {
@@ -152,5 +180,5 @@ func (c *Connectors) keepPlaces(b connectors.Binding, l platformList, ttl time.D
 			clear(c.placesCache)
 		}
 	}
-	c.placesCache[b.ID] = cachedPlaces{platformList: l, token: string(b.Token), until: now.Add(ttl)}
+	c.placesCache[binding] = cachedPlaces{platformList: l, key: key, until: now.Add(ttl)}
 }

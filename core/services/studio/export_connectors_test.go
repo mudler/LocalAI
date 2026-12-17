@@ -95,3 +95,8 @@ func (c *Connectors) SealTokenForTest(ctx context.Context, b connectors.Binding,
 	}
 	return s.Seal(connectors.AAD(b.ID, b.Owner), []byte(token))
 }
+
+// PlacesKeyForTest is placesKey for the specs.
+func (c *Connectors) PlacesKeyForTest(ctx context.Context, b connectors.Binding) (string, bool) {
+	return c.placesKey(ctx, b)
+}

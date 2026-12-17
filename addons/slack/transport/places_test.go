@@ -50,13 +50,25 @@ var _ = Describe("the op places", func() {
 	})
 
 	It("names the scope that the app lacks, without a token", func() {
+		f.AddChannel(botToken, slacktest.Channel{ID: "C1", Name: "ops"})
+		f.MissingScope("users.conversations", "channels:read")
+		out := list(context.Background())
+		Expect(out.Error).NotTo(BeNil())
+		Expect(out.Error.Code).To(Equal(contract.ConnectorMissingScope))
+		Expect(out.Error.Scope).To(Equal("channels:read"))
+		Expect(out.Error.Message).NotTo(ContainSubstring(botToken))
+		Expect(out.Places).To(BeEmpty())
+	})
+
+	It("still lists the public channels when only groups:read is missing", func() {
+		f.AddChannel(botToken, slacktest.Channel{ID: "C1", Name: "ops"})
+		f.AddChannel(botToken, slacktest.Channel{ID: "G2", Name: "secret", Private: true})
 		f.MissingScope("users.conversations", "groups:read")
 		out := list(context.Background())
 		Expect(out.Error).NotTo(BeNil())
 		Expect(out.Error.Code).To(Equal(contract.ConnectorMissingScope))
 		Expect(out.Error.Scope).To(Equal("groups:read"))
-		Expect(out.Error.Message).NotTo(ContainSubstring(botToken))
-		Expect(out.Places).To(BeEmpty())
+		Expect(out.Places).To(Equal([]contract.ConnectorPlace{{ID: "C1", Name: "ops"}}))
 	})
 
 	It("gives up when the host does", func() {

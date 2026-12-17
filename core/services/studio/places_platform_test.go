@@ -123,6 +123,41 @@ var _ = Describe("places the platform reports", func() {
 		Expect(tr.count("b1")).To(Equal(1))
 	})
 
+	It("says when a list is not complete, and asks again soon", func() {
+		put(connectors.Binding{ID: "b1"})
+		lists["b1"] = contract.ConnectorResponse{Places: []contract.ConnectorPlace{{ID: "C1"}}, Truncated: true}
+		got, issues := places()
+		Expect(got).To(HaveKey("b1 C1"))
+		Expect(issues).To(Equal([]studio.PlaceIssue{{Binding: "b1", Reason: studio.DestinationPartialList}}))
+		sh.clock.Advance(20 * time.Second)
+		places()
+		Expect(tr.count("b1")).To(Equal(2))
+	})
+
+	It("keeps the channels that come with a missing scope", func() {
+		put(connectors.Binding{ID: "b1"})
+		lists["b1"] = contract.ConnectorResponse{Places: []contract.ConnectorPlace{{ID: "C1", Name: "ops"}},
+			Error: &contract.ConnectorError{Code: contract.ConnectorMissingScope, Scope: "groups:read"}}
+		got, issues := places()
+		Expect(got).To(HaveKey("b1 C1"))
+		Expect(issues).To(Equal([]studio.PlaceIssue{{Binding: "b1", Reason: studio.DestinationMissingScope, Scope: "groups:read"}}))
+	})
+
+	It("does not use the answer of an earlier grant of an OAuth connection", func() {
+		b := put(connectors.Binding{ID: "b1"})
+		b.AuthKind, b.Token = connectors.AuthOAuth2, nil
+		grant := connectors.Grant{Binding: b.ID, Owner: b.Owner, AddonID: b.AddonID}
+		_, err := store.PutGrant(ctx, grant)
+		Expect(err).NotTo(HaveOccurred())
+		first, ok := conns.PlacesKeyForTest(ctx, b)
+		Expect(ok).To(BeTrue())
+		_, err = store.PutGrant(ctx, grant)
+		Expect(err).NotTo(HaveOccurred())
+		second, ok := conns.PlacesKeyForTest(ctx, b)
+		Expect(ok).To(BeTrue())
+		Expect(second).NotTo(Equal(first))
+	})
+
 	It("does not fail for an add-on that cannot list, an old one or an error", func() {
 		for _, id := range []string{"old", "none", "bad"} {
 			put(connectors.Binding{ID: id, Channels: []connectors.Channel{{ID: "C-" + id}}})

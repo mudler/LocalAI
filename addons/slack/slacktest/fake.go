@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -255,13 +256,17 @@ func (s *Server) Stall(method string, d time.Duration) {
 // conversations pages the channels of the bot. The cursor is the index of the
 // first channel of the page.
 func (s *Server) conversations(w http.ResponseWriter, r *http.Request, token string) {
-	if r.Form.Get("types") != "public_channel,private_channel" {
+	types := r.Form.Get("types")
+	if types != "public_channel,private_channel" && types != "public_channel" {
 		s.reply(w, map[string]any{"ok": false, "error": "invalid_types"})
 		return
 	}
 	s.mu.Lock()
 	all, size := s.channels[token], s.pageSize
 	s.mu.Unlock()
+	if types == "public_channel" {
+		all = slices.DeleteFunc(slices.Clone(all), func(c Channel) bool { return c.Private })
+	}
 	if limit, err := strconv.Atoi(r.Form.Get("limit")); err == nil && (size == 0 || limit < size) {
 		size = limit
 	}
@@ -455,7 +460,8 @@ func (s *Server) api(w http.ResponseWriter, r *http.Request) {
 		s.reply(w, map[string]any{"ok": false, "error": "not_allowed_token_type"})
 		return
 	}
-	if need != "" {
+	// Without groups:read, Slack still lists the public channels alone.
+	if need != "" && !(method == "users.conversations" && need == "groups:read" && r.Form.Get("types") == "public_channel") {
 		s.reply(w, map[string]any{"ok": false, "error": "missing_scope", "needed": need, "provided": "chat:write"})
 		return
 	}

@@ -48,6 +48,12 @@ var _ = Describe("the op places", func() {
 		Expect(out.Truncated).To(BeTrue())
 	})
 
+	It("keeps what was listed beside a missing scope", func() {
+		out := serve(&listing{places: []contract.ConnectorPlace{{ID: "C1"}}, err: &connector.MissingScope{Scope: "groups:read"}})
+		Expect(out.Error.Code).To(Equal(contract.ConnectorMissingScope))
+		Expect(out.Places).To(HaveLen(1))
+	})
+
 	It("names a missing scope", func() {
 		out := serve(&listing{err: &connector.MissingScope{Scope: "channels:read"}})
 		Expect(out.Error.Code).To(Equal(contract.ConnectorMissingScope))

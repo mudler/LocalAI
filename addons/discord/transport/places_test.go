@@ -5,6 +5,8 @@ import (
 	"context"
 	"strconv"
 	"strings"
+	"time"
+	"unicode/utf8"
 
 	"github.com/mudler/LocalAI/addons/discord/transport"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
@@ -98,6 +100,54 @@ var _ = Describe("the op places", func() {
 			{ID: "300000000000000011", Name: "general (Acme)", Private: true},
 			{ID: "300000000000000012", Name: "general (Beta)"},
 		}))
+	})
+
+	two := func(second func(restCall) reply) {
+		f.on["GET /users/@me/guilds"] = answer([]any{guild(guildID, "Acme", view|write), guild(otherGuild, "Beta", view|write)})
+		f.on["GET /guilds/:id/members/:id"] = answer(map[string]any{"roles": []string{}})
+		f.on["GET /guilds/:id/channels"] = func(c restCall) reply {
+			if strings.Contains(c.Path, otherGuild) {
+				return second(c)
+			}
+			return reply{Body: jsonOf([]any{channel("300000000000000011", "general", 0)})}
+		}
+	}
+
+	It("keeps the servers it read when the time is up, and says that there are more", func() {
+		rt.API.PlacesBudget = 300 * time.Millisecond
+		two(func(restCall) reply {
+			time.Sleep(time.Second)
+			return reply{Body: `[]`}
+		})
+		began := time.Now()
+		out := list()
+		Expect(time.Since(began)).To(BeNumerically("<", 900*time.Millisecond))
+		Expect(out.Error).To(BeNil())
+		Expect(out.Places).To(Equal([]contract.ConnectorPlace{{ID: "300000000000000011", Name: "general (Acme)"}}))
+		Expect(out.Truncated).To(BeTrue())
+	})
+
+	It("says that there are more when a server could not be read", func() {
+		two(func(restCall) reply { return reply{Status: 429, Body: `{"retry_after":5}`} })
+		out := list()
+		Expect(out.Error).To(BeNil())
+		Expect(out.Places).To(HaveLen(1))
+		Expect(out.Truncated).To(BeTrue())
+	})
+
+	It("cuts long names so that the server still shows", func() {
+		long := strings.Repeat("é", 100)
+		f.on["GET /users/@me/guilds"] = answer([]any{guild(guildID, long, view|write), guild(otherGuild, "Beta", view|write)})
+		f.on["GET /guilds/:id/members/:id"] = answer(map[string]any{"roles": []string{}})
+		f.on["GET /guilds/:id/channels"] = answer([]any{channel("300000000000000011", long, 0)})
+		out := list()
+		Expect(out.Places).To(HaveLen(2))
+		Expect(out.Places[0].Name).To(HaveSuffix("é)"))
+		Expect(out.Places[1].Name).To(HaveSuffix(" (Beta)"))
+		for _, p := range out.Places {
+			Expect(utf8.RuneCountInString(p.Name)).To(BeNumerically("<=", 80))
+			Expect(len(p.Name)).To(BeNumerically("<=", contract.MaxConnectorPlaceName))
+		}
 	})
 
 	It("reports a refused token without repeating it", func() {

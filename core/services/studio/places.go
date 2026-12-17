@@ -73,7 +73,7 @@ type Place struct {
 type PlaceIssue struct {
 	// Binding is host data.
 	Binding string
-	// Reason is DestinationMissingScope.
+	// Reason is DestinationMissingScope or DestinationPartialList.
 	Reason string
 	// Scope names the permission of the platform to add, or is empty when
 	// the platform did not say in a form that is safe to show.
@@ -171,6 +171,9 @@ func (c *Connectors) Places(ctx context.Context, owner string, q PlaceQuery) ([]
 		reason := reasons[n]
 		if l := listed[b.ID]; l.missingScope {
 			issues = append(issues, PlaceIssue{Binding: b.ID, Reason: DestinationMissingScope, Scope: l.scope})
+		}
+		if listed[b.ID].partial {
+			issues = append(issues, PlaceIssue{Binding: b.ID, Reason: DestinationPartialList})
 		}
 		senders, err := c.o.Store.Senders(ctx, b.ID, 0)
 		if err != nil {

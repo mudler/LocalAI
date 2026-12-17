@@ -263,11 +263,16 @@ func (a *API) Replies(ctx context.Context, bot, channel, thread, latest, cursor 
 }
 
 // Conversations returns one page of the public and private channels that the
-// bot is a member of. It needs the scopes channels:read and groups:read; a
-// missing one is a *connector.MissingScope. The cursor is empty for the first
+// bot is a member of, or with publicOnly the public ones alone. It needs the
+// scopes channels:read and groups:read (publicOnly: the first); a missing one
+// is a *connector.MissingScope. The cursor is empty for the first
 // page; the next one is empty on the last.
-func (a *API) Conversations(ctx context.Context, bot, cursor string) ([]contract.ConnectorPlace, string, error) {
-	form := url.Values{"types": {"public_channel,private_channel"}, "exclude_archived": {"true"}, "limit": {"200"}}
+func (a *API) Conversations(ctx context.Context, bot, cursor string, publicOnly bool) ([]contract.ConnectorPlace, string, error) {
+	types := "public_channel,private_channel"
+	if publicOnly {
+		types = "public_channel"
+	}
+	form := url.Values{"types": {types}, "exclude_archived": {"true"}, "limit": {"200"}}
 	if cursor != "" {
 		form.Set("cursor", cursor)
 	}

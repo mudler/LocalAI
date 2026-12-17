@@ -110,8 +110,9 @@ type Deleter interface {
 
 // PlaceLister is a Platform that lists, for the op places, the channels that
 // the bot is a member of and can post in. It may stop at
-// contract.MaxConnectorPlaces and then says that there are more. Serve checks
-// and bounds the answer.
+// contract.MaxConnectorPlaces, or leave a part out, and then says that there
+// are more. With a *MissingScope it may still return the part it could list.
+// Serve checks and bounds the answer.
 type PlaceLister interface {
 	Places(ctx context.Context, token string) ([]contract.ConnectorPlace, bool, error)
 }
@@ -221,7 +222,13 @@ func ServeWith(ctx context.Context, p Platform, host Host, req contract.Connecto
 		// Not retried after a wait: a person waits for the list.
 		var found []contract.ConnectorPlace
 		var more bool
-		if found, more, err = l.Places(ctx, req.Token); err == nil {
+		found, more, err = l.Places(ctx, req.Token)
+		// A missing scope may leave a part of the list: both go back.
+		var ms *MissingScope
+		if errors.As(err, &ms) {
+			out.Places, out.Truncated = boundPlaces(found, more)
+			out.Error, err = Typed(err), nil
+		} else if err == nil {
 			out.Places, out.Truncated = boundPlaces(found, more)
 		}
 	default:

@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strconv"
 	"sync"
+	"time"
+	"unicode/utf8"
 
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
@@ -33,7 +35,34 @@ const (
 	guildPage    = 200
 	maxGuilds    = 1000
 	guildsAtOnce = 4
+	// defaultPlacesBudget ends a listing before the host stops waiting (3 s),
+	// so that the servers that were read still reach it.
+	defaultPlacesBudget = 2 * time.Second
+	// maxPlaceName is what the host shows of a name, in characters, and
+	// maxServerName the part of it that the server may take.
+	maxPlaceName  = 80
+	maxServerName = 30
 )
+
+// cut shortens s to at most runes characters and size bytes.
+func cut(s string, runes, size int) string {
+	n := 0
+	for i, r := range s {
+		if n == runes || i+utf8.RuneLen(r) > size {
+			return s[:i]
+		}
+		n++
+	}
+	return s
+}
+
+// inServer names a channel of one of several servers. The names are cut so
+// that the server stays in what the host shows.
+func inServer(channel, server string) string {
+	server = cut(server, maxServerName, maxServerName*utf8.UTFMax)
+	suffix := " (" + server + ")"
+	return cut(channel, maxPlaceName-utf8.RuneCountInString(suffix), contract.MaxConnectorPlaceName-len(suffix)) + suffix
+}
 
 // guild is a server the bot is in. Permissions are those of the bot in the
 // server, before the rules of a channel.
@@ -106,6 +135,10 @@ func (a *API) guilds(ctx context.Context, token string) ([]guild, bool, error) {
 		}
 		var page []guild
 		if err := a.do(ctx, token, http.MethodGet, "/users/@me/guilds?"+q.Encode(), nil, "", &page); err != nil {
+			// A later page that fails leaves the servers already named.
+			if len(out) > 0 {
+				return out, true, nil
+			}
 			return nil, false, err
 		}
 		out = append(out, page...)
@@ -145,9 +178,16 @@ func (a *API) channelsOf(ctx context.Context, token, botID string, g guild) ([]c
 }
 
 // Places lists the text channels of the servers of the bot that it can post
-// in. A server that cannot be read is left out, unless none can. With more
+// in. A server that cannot be read, or not in time, is left out and the
+// answer says that there are more, unless no server can be read. With more
 // than one server each name says which one it is.
 func (p platform) Places(ctx context.Context, token string) ([]contract.ConnectorPlace, bool, error) {
+	budget := p.r.API.PlacesBudget
+	if budget <= 0 {
+		budget = defaultPlacesBudget
+	}
+	ctx, cancel := context.WithTimeout(ctx, budget)
+	defer cancel()
 	me, err := p.r.API.Me(ctx, token)
 	if err != nil {
 		return nil, false, err
@@ -168,9 +208,6 @@ func (p platform) Places(ctx context.Context, token string) ([]contract.Connecto
 		})
 	}
 	wg.Wait()
-	if ctx.Err() != nil {
-		return nil, false, ctx.Err()
-	}
 	var out []contract.ConnectorPlace
 	failed := 0
 	for i, g := range guilds {
@@ -180,7 +217,7 @@ func (p platform) Places(ctx context.Context, token string) ([]contract.Connecto
 		}
 		for _, c := range found[i] {
 			if len(guilds) > 1 {
-				c.Name += " (" + g.Name + ")"
+				c.Name = inServer(c.Name, g.Name)
 			}
 			out = append(out, c)
 		}
@@ -188,5 +225,5 @@ func (p platform) Places(ctx context.Context, token string) ([]contract.Connecto
 	if failed > 0 && failed == len(guilds) {
 		return nil, false, errors.Join(errs...)
 	}
-	return out, more, nil
+	return out, more || failed > 0, nil
 }
