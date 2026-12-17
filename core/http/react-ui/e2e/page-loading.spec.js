@@ -40,3 +40,24 @@ test('a slow session check is static with reduced motion', async ({ page }) => {
   respond()
   await expect(ripple).toHaveCount(0)
 })
+
+test('the loading preview keeps the sidebar usable until navigation', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto('/app/ui-catalog')
+  await page.getByRole('link', { name: 'Preview with sidebar' }).click()
+  await expect(page).toHaveURL(/\/app\/ui-catalog\/loading$/)
+  const ripple = page.locator('main .page-loading__ripple')
+  await expect(ripple).toBeVisible()
+  const wave = () => ripple.evaluate(el => {
+    const style = getComputedStyle(el, '::before')
+    return { width: parseFloat(style.width), mask: style.maskImage, color: style.color }
+  })
+  const initial = await wave()
+  expect(initial.width).toBeGreaterThan(900)
+  expect(initial.mask).toContain('url(')
+  await page.locator('.sidebar-footer > .theme-toggle').click()
+  await expect.poll(async () => (await wave()).color).not.toBe(initial.color)
+  await page.locator('#app-sidebar a[href="/app"]').first().click()
+  await expect(page.getByTestId('home-input')).toBeVisible()
+  await expect(ripple).toHaveCount(0)
+})

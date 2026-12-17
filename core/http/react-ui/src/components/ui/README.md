@@ -26,7 +26,9 @@ primitive's base rule. Icons (`components/Icon.jsx`) are the kit's `Icon`,
 drawn inline.
 
 To see every component in every state, open `/app/ui-catalog` (admin only, not
-in the navigation). `e2e/ui-primitives.spec.js` checks the catalog.
+in the navigation). Open `/app/ui-catalog/loading` to keep the main view in
+its loading state with the real sidebar available. `e2e/ui-primitives.spec.js`
+checks the catalog.
 
 ## Which control
 

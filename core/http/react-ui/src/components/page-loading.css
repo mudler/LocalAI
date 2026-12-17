@@ -12,34 +12,40 @@
   position: fixed;
   inset: 0;
   display: grid;
-  place-items: center;
+  place-content: center;
   overflow: clip;
   pointer-events: none;
   color: var(--dk-accent);
-  --ripple-peak: .18;
+  --ripple-peak: .3;
 }
 [data-theme="light"] .page-loading__ripple {
   /* A pale canvas needs a stronger highlight to stay visible. */
   color: color-mix(in srgb, var(--dk-card) 20%, white);
-  --ripple-peak: .76;
+  --ripple-peak: .96;
 }
-.app-shell-fallback.is-embedded .page-loading__ripple { position: absolute; place-content: center; }
+.app-shell-fallback.is-embedded .page-loading__ripple { position: absolute; }
 .page-loading__ripple::before,
 .page-loading__ripple::after {
   content: "";
   grid-area: 1 / 1;
-  width: min(100vmin, 52rem);
+  width: min(155vmin, 84rem);
   aspect-ratio: 1;
-  background: radial-gradient(circle closest-side,
+  /* Use the grain as a luminance mask so the texture only changes the
+     wave's opacity. Both masks move with the wave, without animating noise. */
+  background: currentColor;
+  mask-image: radial-gradient(circle closest-side,
     transparent 28%,
-    color-mix(in srgb, currentColor 12%, transparent) 43%,
-    color-mix(in srgb, currentColor 55%, transparent) 56%,
-    color-mix(in srgb, currentColor 93%, transparent) 66%,
-    currentColor 71%,
-    color-mix(in srgb, currentColor 91%, transparent) 76%,
-    color-mix(in srgb, currentColor 42%, transparent) 86%,
-    color-mix(in srgb, currentColor 8%, transparent) 94%,
-    transparent 100%);
+    color-mix(in srgb, black 12%, transparent) 43%,
+    color-mix(in srgb, black 55%, transparent) 56%,
+    color-mix(in srgb, black 93%, transparent) 66%,
+    black 71%,
+    color-mix(in srgb, black 91%, transparent) 76%,
+    color-mix(in srgb, black 42%, transparent) 86%,
+    color-mix(in srgb, black 8%, transparent) 94%,
+    transparent 100%), url('../theme/grain.svg');
+  mask-mode: alpha, luminance;
+  mask-composite: intersect;
+  mask-size: 100% 100%, 320px 320px;
   transform: scale(.15);
   opacity: var(--ripple-peak);
 }
