@@ -361,5 +361,10 @@ func (s *Workspace) toNode(ctx context.Context, q querier, n nodeRow) (Node, err
 	if err != nil {
 		return Node{}, err
 	}
-	return Node{ID: n.id, Path: p, Name: n.name, Kind: n.kind, Blob: n.blob, Size: n.size, Version: n.version, Rev: n.rev}, nil
+	return n.node(p), nil
+}
+
+// node is the Node of the row at the path p.
+func (n nodeRow) node(p string) Node {
+	return Node{ID: n.id, Path: p, Name: n.name, Kind: n.kind, Blob: n.blob, Size: n.size, Version: n.version, Rev: n.rev}
 }
