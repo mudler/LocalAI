@@ -63,6 +63,9 @@ type DelegationResponse struct {
 	Delegation string `json:"delegation"`
 	Binding    string `json:"binding"`
 	Model      string `json:"model"`
+	// Places are the destinationIds of the places the caller granted, so that
+	// a page can tell that taking the delegation back would remove them.
+	Places []string `json:"places"`
 	// Bindings are the caller's connections that the add-on may be given.
 	Bindings []DelegationBindingOption `json:"bindings"`
 	// Agent is the caller's saved agent that agent.run runs (the first, when
@@ -575,6 +578,13 @@ func delegationView(c echo.Context, deps DelegationDeps, owner, id string, asked
 		DelegatedAgents: []DelegatedAgentState{}, ToolNamesShown: d.ToolNamesShown(), SeveralAgents: asked.SeveralAgents,
 		ToolCalls: d.ToolCallsAllowed(), Conversations: d.ConversationsAllowed(), Inbox: d.InboxAllowed(), InboxRemindersOnly: inboxWidens, ConnectionsRemindersOnly: connectionsWiden,
 		Connections: connectionViews(d, asked.Delegation.PurposeIDs()), Purposes: purposeViews(asked.Delegation), Roles: roleViews(asked.Delegation), Resource: asked.Resource}
+	out.Places = []string{}
+	for _, conn := range d.Places() {
+		for _, p := range conn.Places {
+			_, destination := d.PlaceSelectors(conn.Binding, p)
+			out.Places = append(out.Places, destination)
+		}
+	}
 	roles := asked.Delegation.RoleIDs()
 	out.InheritTools = asked.Delegation.RunsFollowAgent()
 	if !asksForAgents(asks) || deps.Agents == nil || deps.AgentTools == nil {

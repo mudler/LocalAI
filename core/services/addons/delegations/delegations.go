@@ -504,6 +504,23 @@ func (d *Delegation) changePlaces(at time.Time, change func([]Connection) ([]Con
 	return nil
 }
 
+// removeChannel takes one saved channel off the connection of binding and
+// keeps everything else. It reports whether there was one.
+func (d *Delegation) removeChannel(at time.Time, binding, channel string) bool {
+	o := d.options()
+	found := false
+	for i, c := range o.connections {
+		if c.Binding == binding && slices.Contains(c.Channels, channel) {
+			o.connections[i].Channels = slices.DeleteFunc(slices.Clone(c.Channels), func(id string) bool { return id == channel })
+			found = true
+		}
+	}
+	if found {
+		d.setAgents(d.Agents(), at, o)
+	}
+	return found
+}
+
 // AgentTool is a tool the person allowed: its name, who serves it and a
 // digest of its definition.
 type AgentTool struct {
@@ -629,6 +646,9 @@ type Store interface {
 	// request of the person may lead here: never a host operation of an
 	// add-on, a tool or a model.
 	ChangePlaces(ctx context.Context, userID, addonID string, now time.Time, change func([]Connection) ([]Connection, error)) (Delegation, error)
+	// RemoveChannel takes one channel saved before places existed off the
+	// delegation. It succeeds when there is none.
+	RemoveChannel(ctx context.Context, userID, addonID, binding, channel string, now time.Time) error
 	// RecordDelivery keeps how the last message to a granted place went. It
 	// does nothing for a destination that is not granted now.
 	RecordDelivery(ctx context.Context, userID, addonID, destinationID string, v Delivery) error

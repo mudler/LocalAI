@@ -135,6 +135,8 @@ var _ = Describe("the place routes", func() {
 		e.PUT("/api/addons/:id/places", PutPlace(deps, nil, mode))
 		e.DELETE("/api/addons/:id/places/:destination", DeletePlace(deps, nil, mode))
 		e.POST("/api/addons/:id/places/test", TestPlace(deps, nil, mode))
+		e.DELETE("/api/addons/:id/places/channels", DeleteSavedChannel(deps, nil, mode))
+		e.GET("/api/addons/:id/delegation", GetDelegation(deps.delegation(), nil, mode))
 	})
 	req := func(method, path, body string, mod ...func(*http.Request)) (int, string, http.Header) {
 		r := httptest.NewRequest(method, "/api/addons/"+path, strings.NewReader(body))
@@ -185,6 +187,40 @@ var _ = Describe("the place routes", func() {
 			{Binding: "mine", Channel: "C2", Place: studio.PlaceIDOf("mine", "C2")},
 		}))
 		Expect(view(body).Grants).To(BeEmpty())
+	})
+
+	It("removes a saved channel at once, only for the person, and keeps the rest", func() {
+		_, err := store.Put(ctx, owner, "notes", "mine", "", time.Now())
+		Expect(err).NotTo(HaveOccurred())
+		_, err = store.SetAgents(ctx, owner, "notes", nil, time.Now(), delegations.WithConnections([]delegations.Connection{{Binding: "mine", Channels: []string{"C1", "C2"}}}), delegations.AllowInbox())
+		Expect(err).NotTo(HaveOccurred())
+		code, _, _ := req(http.MethodDelete, "notes/places/channels?binding=mine&channel=C2", "", func(r *http.Request) { r.Header.Del(ConfirmHeader) })
+		Expect(code).To(Equal(403))
+		code, body, _ := req(http.MethodDelete, "notes/places/channels?binding=mine&channel=C2", "")
+		Expect(code).To(Equal(200), body)
+		Expect(view(body).Channels).To(Equal([]SavedChannelView{{Binding: "mine", Channel: "C1", Place: c1}}))
+		d, _, err := store.Get(ctx, owner, "notes")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(d.InboxAllowed()).To(BeTrue())
+		Expect(d.Binding).To(Equal("mine"))
+	})
+
+	It("says which destinations are granted places in the delegation, so an undo can see them", func() {
+		_, body, _ := req(http.MethodPut, "notes/places", `{"place":"`+c1+`"}`)
+		destination := view(body).Saved.DestinationID
+		code, body, _ := req(http.MethodGet, "notes/delegation", "")
+		Expect(code).To(Equal(200), body)
+		var out DelegationResponse
+		Expect(json.Unmarshal([]byte(body), &out)).To(Succeed())
+		Expect(out.Places).To(Equal([]string{destination}))
+	})
+
+	It("counts the verified people of a connection", func() {
+		fake.bindings[0].Binding.Paired = append(fake.bindings[0].Binding.Paired,
+			connectors.PairedSender{SenderID: "U2", At: time.Now()},
+			connectors.PairedSender{SenderID: "U3", At: time.Now().Add(-2 * connectors.PairedTTL)})
+		_, body, _ := req(http.MethodGet, "notes/places", "")
+		Expect(view(body).Bindings[0].Verified).To(Equal(2))
 	})
 
 	It("grants a place and returns what an add-on sends with, then shows its last delivery and removes it", func() {

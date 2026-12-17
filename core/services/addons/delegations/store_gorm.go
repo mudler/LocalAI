@@ -139,6 +139,19 @@ func (s *GormStore) changePlaces(ctx context.Context, userID, addonID string, no
 	return out, created, err
 }
 
+func (s *GormStore) RemoveChannel(ctx context.Context, userID, addonID, binding, channel string, now time.Time) error {
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		d, ok, err := first[Delegation](locked(tx).Where("user_id = ? AND addon_id = ?", userID, addonID))
+		if err != nil || !ok || !d.removeChannel(stamp(now), binding, channel) {
+			return err
+		}
+		if err := tx.Save(&d).Error; err != nil {
+			return fmt.Errorf("%w: %w", ErrUnavailable, err)
+		}
+		return nil
+	})
+}
+
 func (s *GormStore) Delete(ctx context.Context, userID, addonID string) error {
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		for _, m := range []any{&Delegation{}, &Conversation{}, &PlaceDelivery{}} {

@@ -127,6 +127,8 @@ type PlaceBindingView struct {
 	Enabled      bool              `json:"enabled"`
 	Buttons      bool              `json:"buttons"`
 	Verification PlaceVerification `json:"verification"`
+	// Verified is how many people are verified on the connection now.
+	Verified int `json:"verified"`
 }
 
 // GrantedPlaceView is a place that the add-on may post to.
@@ -245,6 +247,16 @@ func verificationOf(b connectors.Binding, now time.Time) PlaceVerification {
 	return v
 }
 
+func verifiedPeople(b connectors.Binding, now time.Time) int {
+	n := 0
+	for _, p := range b.Paired {
+		if now.Before(p.At.Add(connectors.PairedTTL)) {
+			n++
+		}
+	}
+	return n
+}
+
 // placesView builds the picker of one add-on.
 func placesView(c echo.Context, deps PlaceDeps, svc PlaceService, owner, id string, saved *SavedPlace) error {
 	ctx := c.Request().Context()
@@ -278,7 +290,7 @@ func placesView(c echo.Context, deps PlaceDeps, svc PlaceService, owner, id stri
 	for _, ab := range bindings {
 		b := ab.Binding
 		byID[b.ID] = ab
-		out.Bindings = append(out.Bindings, PlaceBindingView{ID: b.ID, Name: b.Name, Kind: b.Kind, Enabled: b.Enabled && ab.Available, Buttons: ab.Buttons, Verification: verificationOf(b, now)})
+		out.Bindings = append(out.Bindings, PlaceBindingView{ID: b.ID, Name: b.Name, Kind: b.Kind, Enabled: b.Enabled && ab.Available, Buttons: ab.Buttons, Verification: verificationOf(b, now), Verified: verifiedPeople(b, now)})
 	}
 	for _, i := range issues {
 		out.Issues = append(out.Issues, PlaceIssueView{Binding: i.Binding, Reason: i.Reason, Scope: i.Scope})
@@ -479,6 +491,47 @@ func DeletePlace(deps PlaceDeps, db *gorm.DB, opts ...Option) echo.HandlerFunc {
 			if err := svc.RemovePlace(ctx, owner, id, studio.PlaceIDOf(binding, p.Chat)); err != nil {
 				return placeFailure(c, err)
 			}
+		}
+		return placesView(c, deps, svc, owner, id, nil)
+	}
+}
+
+// DeleteSavedChannel takes a channel saved before places existed off the
+// add-on.
+// @Summary Remove a saved channel from an add-on
+// @Description Removes one channel that was saved for the add-on before places existed. Removing one that is not saved succeeds. It needs the person's own browser session.
+// @Tags AddonNavigation
+// @Produce json
+// @Param id path string true "Add-on ID"
+// @Param binding query string true "Connection ID"
+// @Param channel query string true "Channel ID"
+// @Success 200 {object} PlacesResponse "The picker after the removal"
+// @Failure 400 {object} AddonErrorResponse "No connection or channel named, or the add-on sends no messages"
+// @Failure 401 {object} AddonErrorResponse "Authentication required"
+// @Failure 403 {object} AddonErrorResponse "Not the person's own browser session"
+// @Failure 404 {object} AddonErrorResponse "No such add-on"
+// @Failure 503 {object} AddonErrorResponse "The store, the connectors or the add-on owner is unavailable"
+// @Router /api/addons/{id}/places/channels [delete]
+func DeleteSavedChannel(deps PlaceDeps, db *gorm.DB, opts ...Option) echo.HandlerFunc {
+	s := resolve(opts)
+	return func(c echo.Context) error {
+		_, owner, id, a, ok := placeCall(c, deps, db, s)
+		if !ok {
+			return nil
+		}
+		if !humanSurface(c, s, a, id) {
+			return notHuman(c)
+		}
+		svc := deps.service()
+		if svc == nil {
+			return failure(c, 503, "Connectors unavailable")
+		}
+		binding, channel := c.QueryParam("binding"), c.QueryParam("channel")
+		if binding == "" || channel == "" {
+			return failure(c, 400, "A connection and a channel are expected")
+		}
+		if err := deps.Store.RemoveChannel(c.Request().Context(), owner, id, binding, channel, time.Now()); err != nil {
+			return placeFailure(c, err)
 		}
 		return placesView(c, deps, svc, owner, id, nil)
 	}

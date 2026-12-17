@@ -150,6 +150,23 @@ func (s *FileStore) SetAgents(_ context.Context, userID, addonID string, agents 
 	return out, err
 }
 
+func (s *FileStore) RemoveChannel(_ context.Context, userID, addonID, binding, channel string, now time.Time) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.change(func(st *fileState) (bool, error) {
+		i := slices.IndexFunc(st.Delegations, func(d Delegation) bool { return d.UserID == userID && d.AddonID == addonID })
+		if i < 0 {
+			return false, nil
+		}
+		d := st.Delegations[i]
+		if !d.removeChannel(stamp(now), binding, channel) {
+			return false, nil
+		}
+		st.Delegations[i] = d
+		return true, nil
+	})
+}
+
 func (s *FileStore) ChangePlaces(_ context.Context, userID, addonID string, now time.Time, change func([]Connection) ([]Connection, error)) (Delegation, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

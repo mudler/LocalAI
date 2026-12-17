@@ -214,6 +214,7 @@ func RegisterAddonPlaceRoutes(e *echo.Echo, deps endpoints.PlaceDeps, db *gorm.D
 	write := append(append([]echo.MiddlewareFunc{}, read...), auth.CSRFMiddleware(), endpoints.BrowserProtection())
 	e.GET("/api/addons/:id/places", endpoints.GetPlaces(deps, db, mode), read...)
 	e.PUT("/api/addons/:id/places", endpoints.PutPlace(deps, db, mode), write...)
+	e.DELETE("/api/addons/:id/places/channels", endpoints.DeleteSavedChannel(deps, db, mode), write...)
 	e.DELETE("/api/addons/:id/places/:destination", endpoints.DeletePlace(deps, db, mode), write...)
 	e.POST("/api/addons/:id/places/test", endpoints.TestPlace(deps, db, mode), write...)
 }

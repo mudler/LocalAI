@@ -64,7 +64,7 @@ var _ = Describe("Add-on place routes", func() {
 	}
 	browser := func(r *http.Request) { r.AddCookie(&http.Cookie{Name: "session", Value: session}) }
 
-	all := [][2]string{{http.MethodGet, "notes/places"}, {http.MethodPut, "notes/places"}, {http.MethodDelete, "notes/places/x"}, {http.MethodPost, "notes/places/test"}}
+	all := [][2]string{{http.MethodGet, "notes/places"}, {http.MethodPut, "notes/places"}, {http.MethodDelete, "notes/places/x"}, {http.MethodDelete, "notes/places/channels"}, {http.MethodPost, "notes/places/test"}}
 
 	It("refuses an anonymous caller on every route", func() {
 		for _, r := range all {

@@ -196,6 +196,7 @@ var _ = Describe("registered addon routes with real authentication", func() {
 			"PUT /api/addons/:id/reminders/:resource":    true,
 			"PUT /api/addons/:id/places":                 true,
 			"DELETE /api/addons/:id/places/:destination": true,
+			"DELETE /api/addons/:id/places/channels":     true,
 			"PUT /api/addons/host-grants/deny":           true,
 			"PUT /api/addons/host-grants/:addonId":       true,
 			"DELETE /api/addons/host-grants/:addonId":    true,

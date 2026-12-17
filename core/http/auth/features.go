@@ -409,6 +409,7 @@ var RouteFeatureRegistry = []RouteFeature{
 	{"POST", "/api/addons/:id/reminders/:resource/test", FeatureAddons},
 	{"GET", "/api/addons/:id/places", FeatureAddons},
 	{"PUT", "/api/addons/:id/places", FeatureAddons},
+	{"DELETE", "/api/addons/:id/places/channels", FeatureAddons},
 	{"DELETE", "/api/addons/:id/places/:destination", FeatureAddons},
 	{"POST", "/api/addons/:id/places/test", FeatureAddons},
 	{"GET", "/api/addons/:id/recovery", FeatureAddons},
