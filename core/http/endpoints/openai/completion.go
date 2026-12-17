@@ -259,7 +259,7 @@ func CompletionEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, eva
 
 		totalTokenUsage := backend.TokenUsage{}
 
-		for k, i := range config.PromptStrings {
+		for _, i := range config.PromptStrings {
 			templatedInput, err := evaluator.EvaluateTemplateForPrompt(templates.CompletionPromptTemplate, *config, templates.PromptTemplateData{
 				SystemPrompt:    config.RenderedSystemPrompt(time.Now()),
 				Input:           i,
@@ -274,7 +274,7 @@ func CompletionEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, eva
 			r, tokenUsage, _, err := ComputeChoices(
 				input, i, config, cl, appConfig, ml, func(s string, c *[]schema.Choice) {
 					stopReason := FinishReasonStop
-					*c = append(*c, schema.Choice{Text: s, FinishReason: &stopReason, Index: k})
+					*c = append(*c, schema.Choice{Text: s, FinishReason: &stopReason, Index: len(result) + len(*c)})
 				}, nil)
 			if err != nil {
 				return err
