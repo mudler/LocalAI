@@ -352,43 +352,17 @@ RUN npm run build
 ###################################
 ###################################
 
-# Compile backends first in a separate stage
+# Fetch the Makefile-pinned ./protoc before copying the changing source tree.
+# LD_FLAGS would expand Git metadata before .git is available. make build
+# generates both protobuf packages once the source and metadata are present.
 FROM builder-base AS builder-backends
-ARG TARGETARCH
-ARG TARGETVARIANT
+COPY Makefile .
+RUN env -u LD_FLAGS make protoc
 
-WORKDIR /build
-
-COPY ./Makefile .
-COPY ./backend ./backend
-COPY ./go.mod .
-COPY ./go.sum .
-COPY ./.git ./.git
-
-# Some of the Go backends use libs from the main src, we could further optimize the caching by building the CPP backends before here
-COPY ./pkg/grpc ./pkg/grpc
-COPY ./pkg/motion ./pkg/motion
-COPY ./pkg/utils ./pkg/utils
-
-RUN ls -l ./
-RUN --mount=type=cache,id=localai-go-mod,target=/root/go/pkg/mod \
-    --mount=type=cache,id=localai-go-build-${TARGETARCH}-${BUILD_TYPE},target=/root/.cache/go-build \
-    make protogen-go
-
-# The builder target compiles LocalAI. This target is not the target that will be uploaded to the registry.
-# Adjustments to the build process should likely be made here.
 FROM builder-backends AS builder
-
-WORKDIR /build
-
 COPY . .
-
-# Copy pre-built React UI
 COPY --from=react-ui-builder /app/dist ./core/http/react-ui/dist
 
-## Build the binary
-## If we're on arm64 AND using cublas/hipblas, skip some of the llama-compat backends to save space
-## Otherwise just run the normal build
 RUN --mount=type=cache,id=localai-go-mod,target=/root/go/pkg/mod \
     --mount=type=cache,id=localai-go-build-${TARGETARCH}-${BUILD_TYPE},target=/root/.cache/go-build \
     make build
