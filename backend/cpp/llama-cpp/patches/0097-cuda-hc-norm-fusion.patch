@@ -395,7 +395,7 @@ index 000000000..654e02d72
 +    const int warp_size = ggml_cuda_info().devices[ctx->device].warp_size;
 +    if (!GGML_CUDA_CC_IS_NVIDIA(cc) || ggml_cuda_op_mul_mat_use_fwht(mmn) ||
 +            ggml_cuda_should_use_mmq_few(src0, src1, nullptr, mmn, cc) ||
-+            ggml_cuda_should_use_mmvf(src0, src1->type, cc, warp_size, T, false) ||
++            ggml_cuda_should_use_mmvf(src0, src1->type, mmn->type, cc, warp_size, T, false) ||
 +            ggml_cuda_should_use_mmf(src0->type, cc, warp_size, src0->ne, src0->nb, T, false) ||
 +            ggml_cuda_should_use_mmvq(src0->type, cc, T) ||
 +            !ggml_cuda_should_use_mmq(src0->type, cc, T, 0) ||
