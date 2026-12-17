@@ -78,6 +78,7 @@ var (
 	_ connector.Formatter     = platform{}
 	_ connector.Splitter      = platform{}
 	_ connector.HistoryReader = platform{}
+	_ connector.PlaceLister   = platform{}
 	_ connector.StreamReader  = platform{}
 	_ connector.StreamSender  = platform{}
 )
@@ -97,6 +98,33 @@ func bot(token string) (string, error) {
 		return "", missing(t)
 	}
 	return t.Bot, nil
+}
+
+// maxPlacePages bounds the pages of one listing: Slack may answer short ones.
+const maxPlacePages = 20
+
+// Places lists the channels that the bot is a member of.
+func (p platform) Places(ctx context.Context, token string) ([]contract.ConnectorPlace, bool, error) {
+	b, err := bot(token)
+	if err != nil {
+		return nil, false, err
+	}
+	var out []contract.ConnectorPlace
+	cursor := ""
+	for range maxPlacePages {
+		page, next, err := p.r.API.Conversations(ctx, b, cursor)
+		if err != nil {
+			return nil, false, err
+		}
+		out = append(out, page...)
+		if next == "" {
+			return out, false, nil
+		}
+		if cursor = next; len(out) >= contract.MaxConnectorPlaces {
+			break
+		}
+	}
+	return out, true, nil
 }
 
 // Send posts one part. The first part of an answer replaces the "working"

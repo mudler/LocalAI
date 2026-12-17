@@ -207,7 +207,9 @@ func (r VersionRange) isHostAPI() bool {
 // Level 38: opt-in notification defaults and scoped destinations.
 // Level 39: portable data dependencies and reference selectors.
 // Level 40: capabilities.delegation.runTools, see RunToolsFeatureLevel.
-const HostFeatureLevel uint64 = 40
+// Level 41: the connector op places. Not a manifest field, see
+// ConnectorPlacesFeatureLevel.
+const HostFeatureLevel uint64 = 41
 
 // NotificationDestinationsFeatureLevel lets an add-on target an approved
 // destination within one delegated connection.
