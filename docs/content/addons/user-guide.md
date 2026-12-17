@@ -67,6 +67,20 @@ Some add-ons ask to act for you when you are not using them, for example to send
 
 A place is where an add-on can reach you: a channel or chat of one of your bots, or LocalAI notifications. On the add-on's page, **Where it reaches you** lists its places; **Choose places** opens the picker. An add-on can also open the same picker, which saves only what you confirm. You choose the place, and that choice alone lets the add-on send there. It does not make the bot listen or answer in that channel. You choose from a list; there is no chat ID to type, and another person's direct chat is never in it. To add a channel that is missing, list it on the connection. You can send a test message to a place, choose who may answer the add-on's questions there (only you, verified people or everyone in the channel), see whether the last message arrived, and remove the place. The picker only adds places; places you already have are listed under **Already added** there, and you change or remove them on the add-on's page. **Default delivery**, under **Advanced** on that page, says which connection gets a message when no place was chosen for it. Only you can do this, from your own browser. The routes are in the [host operations reference]({{% relref "/addons/contract-reference/host-operations" %}}).
 
+##### Who can answer
+
+When an add-on posts a question or buttons to a channel, a group or a direct chat, you choose for each place and each add-on whose answer counts:
+
+| Choice | Who is accepted |
+|---|---|
+| **Only me** (the default) | An account you verified on that connection and marked **This is me**. |
+| **Verified people** | Any verified person of the connection. |
+| **Everyone here** | Every member of the channel. Any of them can then approve work in your name. |
+
+You can verify a person from the picker itself. Without an account marked **This is me**, **Only me** accepts nobody, and the picker says so. When a verification ends, the add-on still posts there, but answers that need it are refused until you verify again. The choice covers answers to the add-on's own messages only: it does not change whom the bot listens to, and it never lets another person change where the add-on sends.
+
+If authentication is off, LocalAI cannot tell you from any other program that reaches the server, so such a program can also add or remove places. Keep authentication on if others can reach your server.
+
 #### Set it up with an agent
 
 For an add-on that works through an agent of yours, **Set up with an agent** on **Your setup** opens a panel that LocalAI draws. An add-on page can also ask for it to open over itself; it can do nothing else with it. The panel has up to five steps:
