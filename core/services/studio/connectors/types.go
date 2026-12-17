@@ -338,6 +338,10 @@ type Sender struct {
 	// private chat of that person with the bot. It stays when a later message
 	// comes from a group. Empty until the sender writes directly.
 	DirectChat string
+	// SharedChat and SharedName are the chat of the last message of the sender
+	// that was not one-to-one: a group or a channel. They stay when the sender
+	// writes directly later.
+	SharedChat, SharedName string
 }
 
 // The codes of the reason a message is ignored.
@@ -352,7 +356,8 @@ const (
 type SenderNote struct {
 	Chat, ChatName, Reason string
 	// Direct says the message was one-to-one, so Chat is a private chat of the
-	// sender. It sets Sender.DirectChat; a message that is not direct leaves it.
+	// sender. It sets Sender.DirectChat; a message that is not direct leaves it
+	// and sets Sender.SharedChat.
 	Direct bool
 }
 

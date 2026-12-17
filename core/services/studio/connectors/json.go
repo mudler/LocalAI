@@ -240,8 +240,12 @@ func (s *jsonStore) NoteSender(_ context.Context, binding, senderID string, n Se
 	for i := range list {
 		if list[i].ID == senderID {
 			list[i].Chat, list[i].ChatName, list[i].Reason = n.Chat, n.ChatName, n.Reason
-			if n.Direct && n.Chat != "" {
+			switch {
+			case n.Chat == "":
+			case n.Direct:
 				list[i].DirectChat = n.Chat
+			default:
+				list[i].SharedChat, list[i].SharedName = n.Chat, n.ChatName
 			}
 			return s.save()
 		}

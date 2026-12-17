@@ -95,6 +95,9 @@ type senderRow struct {
 	Reason   string `gorm:"size:32"`
 	// DirectChat is the chat of the last one-to-one message (see Sender).
 	DirectChat string `gorm:"size:128"`
+	// SharedChat and SharedName are the last group or channel (see Sender).
+	SharedChat string `gorm:"size:128"`
+	SharedName string `gorm:"size:255"`
 }
 
 func (senderRow) TableName() string { return "studio_connector_senders" }
@@ -285,8 +288,12 @@ func (s *gormStore) SetOffset(ctx context.Context, id string, offset int64) erro
 // was ignored, on the row that RecordSender made.
 func (s *gormStore) NoteSender(ctx context.Context, binding, senderID string, n SenderNote) error {
 	upd := map[string]any{"chat": n.Chat, "chat_name": n.ChatName, "reason": n.Reason}
-	if n.Direct && n.Chat != "" {
+	switch {
+	case n.Chat == "":
+	case n.Direct:
 		upd["direct_chat"] = n.Chat
+	default:
+		upd["shared_chat"], upd["shared_name"] = n.Chat, n.ChatName
 	}
 	return s.db.WithContext(ctx).Model(&senderRow{}).Where("binding = ? AND id = ?", binding, senderID).
 		Updates(upd).Error
@@ -331,7 +338,8 @@ func (s *gormStore) Senders(ctx context.Context, binding string, limit int) ([]S
 	out := make([]Sender, len(rows))
 	for i, r := range rows {
 		out[i] = Sender{Binding: r.Binding, ID: r.ID, Name: r.Name, Count: r.Count, First: r.First.UTC(), Last: r.Last.UTC(), Allowed: r.Allowed,
-			Chat: r.Chat, ChatName: r.ChatName, Reason: r.Reason, DirectChat: r.DirectChat}
+			Chat: r.Chat, ChatName: r.ChatName, Reason: r.Reason, DirectChat: r.DirectChat,
+			SharedChat: r.SharedChat, SharedName: r.SharedName}
 	}
 	return out, nil
 }
