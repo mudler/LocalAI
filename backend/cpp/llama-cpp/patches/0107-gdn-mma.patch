@@ -3,17 +3,18 @@ Author: Ettore Di Giacinto <mudler@localai.io>
 CUDA: permit chunked GDN on SM80 and integrated SM87 and SM110 devices.
 
 diff --git a/ggml/src/ggml-cuda/gated-delta-net-mma.cu b/ggml/src/ggml-cuda/gated-delta-net-mma.cu
-index 8fdb1edd4..10313849d 100644
+index 3aa937413..66833f0b2 100644
 --- a/ggml/src/ggml-cuda/gated-delta-net-mma.cu
 +++ b/ggml/src/ggml-cuda/gated-delta-net-mma.cu
-@@ -1,5 +1,6 @@
+@@ -5,6 +5,7 @@
  #include "gated-delta-net-mma.cuh"
+ #include "convert.cuh"
  #include "mma.cuh"
 +#include "localai-gdn-mma.cuh" // LocalAI: 0107
-
+ 
  #include <climits>
  #include <mutex>
-@@ -466,9 +467,12 @@ static gdn_path select_gdn_mma_path(int device, const ggml_cuda_gdn_mma_args & a
+@@ -477,9 +478,12 @@ static gdn_path select_gdn_mma_path(int device, const ggml_cuda_gdn_mma_args<T>
      return gdn_path::ar;
  #else
      // Enable only architectures benchmarked for this schedule. MMA support alone does not imply a speedup.
@@ -62,10 +63,10 @@ index 000000000..279cc3894
 +           ((info.cc == 1100 || info.cc == 870) && info.type == GGML_BACKEND_DEVICE_TYPE_IGPU);
 +}
 diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
-index 5769ddc1f..5444d65da 100644
+index 29ada2f53..b0ec810e5 100644
 --- a/ggml/src/ggml-cuda/localai-patch-report.cu
 +++ b/ggml/src/ggml-cuda/localai-patch-report.cu
-@@ -4,6 +4,7 @@
+@@ -5,6 +5,7 @@
  #include "localai-patch-report.cuh"
  #include "localai-mmq-stream-k-order.cuh" // 0010
  #include "localai-mmvq-geom.cuh"         // 0026
@@ -73,10 +74,10 @@ index 5769ddc1f..5444d65da 100644
  #include "localai-hc-norm.cuh"           // 0097
  #include "localai-li-small-tile.cuh"     // 0096
  #include "localai-fa-ncols2.cuh"      // 0012
-@@ -145,6 +146,17 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
+@@ -146,6 +147,17 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
              localai_report_switch(out, first, "localai_mmvq_geom",
                  info.devices[id].warp_size != 32 ? "not_used" : localai_mmvq_geom_enabled(id) ? "on" : "off");
-
+ 
 +            // 0107: report the architecture gate. Only eligible prompt shapes use the kernel.
 +            {
 +                const int mode = localai_gdn_mma_mode();
