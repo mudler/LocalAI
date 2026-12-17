@@ -22,7 +22,7 @@ new file mode 100644
 index 000000000..7adb369f7
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-expert-prefetch.cuh
-@@ -0,0 +1,75 @@
+@@ -0,0 +1,76 @@
 +#pragma once
 +
 +// LocalAI: L2 prefetch of the routed expert weights in the quantized mat-vec kernels (MUL_MAT_ID).
@@ -39,6 +39,7 @@ index 000000000..7adb369f7
 +// upstream code path), 1 = on for every GPU.
 +
 +#include "common.cuh"
++#include "quantize-types.cuh"
 +
 +#include <cstdlib>
 +
