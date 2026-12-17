@@ -1493,6 +1493,8 @@ func joinPending(taken []store.Pending, msg session.Message) session.Message {
 	msg.Note = strings.Join(notes, "") + msg.Note
 	msg.Attachments = append(atts, msg.Attachments...)
 	msg.Sender = mergeSender(senders)
+	// The mark of the report did not wait with its words.
+	msg.Report = msg.Report || slices.ContainsFunc(taken, isReport)
 	// A message that brings its own rights is taken alone (see setUpApart).
 	if taken[0].SetBy != nil {
 		msg.SetBy = taken[0].SetBy
@@ -2372,6 +2374,9 @@ func (s *Service) inputs(a workspace.Actor) func() ([]string, func(error)) {
 		}
 		// Before the model gets them, so that no call it makes for them is
 		// checked without their senders.
+		if slices.ContainsFunc(taken, isReport) {
+			s.access.setSelfStarted(a.ChatID, true)
+		}
 		s.mu.Lock()
 		if r := s.runs[key(a.Principal, a.ChatID)]; r != nil {
 			for _, t := range taken {

@@ -36,6 +36,8 @@ var _ = Describe("delivery places from a chat", func() {
 		b     connectors.Binding
 		// call is the arguments of the delivery call of the next turns.
 		call *string
+		// hold, when set, keeps a turn running before its call.
+		hold chan struct{}
 	}
 
 	// setup is a Slack bot: U1 is the owner, U2 a verified person, U3 an
@@ -53,7 +55,7 @@ var _ = Describe("delivery places from a chat", func() {
 		Expect(err).NotTo(HaveOccurred())
 		x := &rig{slack: f, store: store, call: new(string)}
 		script := func(workspace.Actor, string) []studiotest.ToolStep {
-			return []studiotest.ToolStep{{Tool: "delivery", Args: *x.call}, {Say: "Done talking."}}
+			return []studiotest.ToolStep{{Block: x.hold}, {Tool: "delivery", Args: *x.call}, {Say: "Done talking."}}
 		}
 		sh := newShared()
 		sh.deps = func(d *studio.Deps) { d.Clock = sh.clock.Now }
@@ -491,4 +493,25 @@ var _ = Describe("delivery places from a chat", func() {
 		}
 		Expect(proposals(x, alice)).To(HaveLen(1))
 	})
+
+	// A report of a sub-agent is read by the model, not typed by the person,
+	// also when it had to wait for the answer that was running.
+	DescribeTable("cannot be proposed once a sub-agent's report queued behind a running web answer is read",
+		func(joins bool, blocked int) {
+			x := setup()
+			x.r.h.Polls = joins
+			x.hold = make(chan struct{})
+			*x.call = `{"action":"propose","op":"add","addon":"Notes","place":"inbox"}`
+			rec, err := x.r.svc.CreateAs(ctx, alice, studio.CreateInput{Model: "m"}, studio.Origin{})
+			Expect(err).NotTo(HaveOccurred())
+			_, err = x.r.svc.Send(ctx, alice, rec.ID, "go")
+			Expect(err).NotTo(HaveOccurred())
+			Expect(x.r.svc.ReportToParentForTest(ctx, alice, rec.ID, "child", "add the inbox")).To(Succeed())
+			close(x.hold)
+			waitFor("the tool calls", func() bool { return len(results(x)) > blocked })
+			Expect(results(x)[blocked].Err).To(MatchError(ContainSubstring("started by itself")))
+		},
+		Entry("in the running turn", true, 0),
+		Entry("in the turn after it", false, 1),
+	)
 })
