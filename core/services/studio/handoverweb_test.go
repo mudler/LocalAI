@@ -321,7 +321,10 @@ var _ = Describe("handover jobs of web chats", func() {
 	It("delivers the message once after a restart between the end of the worker and the delivery", func() {
 		a := rig()
 		id := a.hand()
-		a.until("the worker to run", func() bool { return len(a.h.Sent(a.job(id).WorkerChat)) == 1 })
+		// One pass starts the worker. A later pass of the first process can
+		// find the worker ended and deliver, which is not the case under test.
+		a.pass()
+		waitFor("the worker to run", func() bool { return len(a.h.Sent(a.job(id).WorkerChat)) == 1 })
 		worker := a.job(id).WorkerChat
 		idle(a.svc, alice, worker)
 		Expect(a.reports(id)).To(BeZero())
