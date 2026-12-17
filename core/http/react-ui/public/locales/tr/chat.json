@@ -133,7 +133,8 @@
     "placeholderNoModel": "Sohbete başlamak için bir model kur",
     "selectModelFirst": "Önce bir model seç",
     "placeholderPick": "Başlamak için bir model seç",
-    "placeholderQueue": "Model çalışıyor. Şimdi gönderilen mesaj, modelin bir sonraki adımını bekler."
+    "placeholderQueue": "Model çalışıyor. Şimdi gönderilen mesaj, modelin bir sonraki adımını bekler.",
+    "agentPaused": "{{name}} duraklatıldı, yeni mesaj almıyor."
   },
   "deleteAllDialog": {
     "title": "Tüm Sohbetleri Sil",
@@ -831,7 +832,8 @@
       "turn_limit": "Tüm otomatik turlarını kullandı. Daha fazlasını vermek için sürdür.",
       "step_limit": "Tüm adımlarını kullandı. Daha fazlasını vermek için sürdür.",
       "error": "Bir tur başarısız oldu. Yeniden denemek için sürdür.",
-      "interrupted": "Sunucu bir tur sırasında durdu. Devam etmek için sürdür."
+      "interrupted": "Sunucu bir tur sırasında durdu. Devam etmek için sürdür.",
+      "agent_paused": "Aracı duraklatıldı. Önce aracıyı, sonra hedefi sürdürün."
     },
     "blockedNote": "Senden gereken: {{note}}",
     "doneNote": "{{note}}",

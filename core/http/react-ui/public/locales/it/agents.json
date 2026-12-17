@@ -8,7 +8,9 @@
     "chat": "Chat",
     "export": "Esporta",
     "delete": "Elimina",
-    "newAgent": "Nuovo agente"
+    "newAgent": "Nuovo agente",
+    "pause": "Metti in pausa",
+    "resume": "Riprendi"
   },
   "table": {
     "name": "Nome",
@@ -1978,5 +1980,15 @@
     "blockedShared": "Il proprietario non lo ha consentito, quindi l'automazione non può inviare.",
     "allowAgent": "Consenti a questo agente",
     "allowFailed": "L'agente non è stato modificato: {{message}}"
+  },
+  "pause": {
+    "badge": "In pausa",
+    "title": "Questo agente è in pausa",
+    "text": "Non parte nessuna nuova esecuzione: chat, trigger, loop, componenti aggiuntivi e app di messaggistica vengono rifiutati o saltati finché non lo riprendi. Un’esecuzione in corso termina.",
+    "textShared": "Il proprietario lo ha messo in pausa. Non parte nessuna nuova esecuzione finché non viene ripreso.",
+    "chatHint": "In pausa. Riprendi l’agente per chattare con lui.",
+    "paused": "{{name}} è in pausa",
+    "resumed": "{{name}} è stato ripreso",
+    "failed": "Impossibile modificare l’agente: {{message}}"
   }
 }

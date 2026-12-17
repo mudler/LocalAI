@@ -8,7 +8,9 @@
     "chat": "Discuter",
     "export": "Exporter",
     "delete": "Supprimer",
-    "newAgent": "Nouvel agent"
+    "newAgent": "Nouvel agent",
+    "pause": "Mettre en pause",
+    "resume": "Reprendre"
   },
   "table": {
     "name": "Nom",
@@ -1978,5 +1980,15 @@
     "blockedShared": "Son propriétaire ne l'a pas autorisé : l'automatisation ne peut pas envoyer.",
     "allowAgent": "Autoriser pour cet agent",
     "allowFailed": "L'agent n'a pas été modifié : {{message}}"
+  },
+  "pause": {
+    "badge": "En pause",
+    "title": "Cet agent est en pause",
+    "text": "Aucune nouvelle exécution ne démarre : les discussions, les déclencheurs, les boucles, les modules et les applications de messagerie sont refusés ou ignorés jusqu’à la reprise. Une exécution en cours se termine.",
+    "textShared": "Son propriétaire l’a mis en pause. Aucune nouvelle exécution ne démarre avant la reprise.",
+    "chatHint": "En pause. Reprenez l’agent pour discuter avec lui.",
+    "paused": "{{name}} est en pause",
+    "resumed": "{{name}} a repris",
+    "failed": "Impossible de modifier l’agent : {{message}}"
   }
 }

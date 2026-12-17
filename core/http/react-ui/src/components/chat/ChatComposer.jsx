@@ -317,6 +317,7 @@ export default function ChatComposer({
         onRunAction={runSlash}
         onClearFiles={() => setFiles([])}
         {...rest}
+        blockedReason={pickedAgent?.paused ? t('input.agentPaused', { name: pickedAgent.name }) : ''}
       />
       {startProject && (
         <p className="pjc-start" data-testid="project-start-note">

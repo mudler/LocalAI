@@ -133,7 +133,8 @@
     "placeholderNoModel": "安装模型以开始聊天",
     "selectModelFirst": "请先选择模型",
     "placeholderPick": "选择模型以开始",
-    "placeholderQueue": "模型正在工作。现在发送的消息会等待它的下一步。"
+    "placeholderQueue": "模型正在工作。现在发送的消息会等待它的下一步。",
+    "agentPaused": "{{name}} 已暂停，不接收新消息。"
   },
   "deleteAllDialog": {
     "title": "删除所有聊天",
@@ -831,7 +832,8 @@
       "turn_limit": "已用完所有自动轮次。继续可获得更多轮次。",
       "step_limit": "已用完所有步骤。继续可获得更多步骤。",
       "error": "某一轮失败了。继续即可重试。",
-      "interrupted": "服务器在某一轮中停止了。继续即可接着进行。"
+      "interrupted": "服务器在某一轮中停止了。继续即可接着进行。",
+      "agent_paused": "智能体已暂停。请先恢复智能体，再恢复目标。"
     },
     "blockedNote": "需要你提供：{{note}}",
     "doneNote": "{{note}}",

@@ -47,7 +47,8 @@ export function useChatComposer({ chatId = null, draftKey = '', userId, activeCh
     let live = true
     if (canAgents) chatAgentsApi.list().then((r) => { if (live) setAgents(r.agents || []) }).catch(() => { if (live) setAgents([]) })
     return () => { live = false }
-  }, [canAgents])
+    // Read again for each chat: an agent may have been paused or resumed.
+  }, [canAgents, chatId])
 
   const pickedAgent = agents.find((a) => a.id === (activeChat ? activeChat.agent_id : agentId))
   // The model of a new chat comes from the agent when it names one.

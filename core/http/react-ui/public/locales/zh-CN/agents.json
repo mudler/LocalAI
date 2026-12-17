@@ -12,7 +12,9 @@
     "moreFor": "{{name}}的更多操作",
     "triggers": "触发器",
     "tasks": "任务",
-    "newAgent": "新建智能体"
+    "newAgent": "新建智能体",
+    "pause": "暂停",
+    "resume": "恢复"
   },
   "table": {
     "name": "名称",
@@ -2236,5 +2238,15 @@
     "blockedShared": "其所有者未允许，因此自动化无法发送。",
     "allowAgent": "为此智能体启用",
     "allowFailed": "智能体未更改：{{message}}"
+  },
+  "pause": {
+    "badge": "已暂停",
+    "title": "此智能体已暂停",
+    "text": "不会开始新的运行：在恢复之前，聊天、触发器、循环、插件和消息应用都会被拒绝或跳过。正在进行的运行会完成。",
+    "textShared": "所有者已暂停此智能体。恢复之前不会开始新的运行。",
+    "chatHint": "已暂停。恢复智能体后才能与其聊天。",
+    "paused": "{{name}} 已暂停",
+    "resumed": "{{name}} 已恢复",
+    "failed": "无法更改智能体：{{message}}"
   }
 }

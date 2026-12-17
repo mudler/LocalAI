@@ -85,7 +85,8 @@
   },
   "input": {
     "stopGenerating": "Detener generación",
-    "placeholderQueue": "El modelo está trabajando. Un mensaje enviado ahora espera a su siguiente paso."
+    "placeholderQueue": "El modelo está trabajando. Un mensaje enviado ahora espera a su siguiente paso.",
+    "agentPaused": "{{name}} está en pausa y no acepta mensajes nuevos."
   },
   "deleteAllDialog": {
     "title": "Eliminar todos los chats",
@@ -674,7 +675,8 @@
       "turn_limit": "Usó todos sus turnos automáticos. Reanúdalo para darle más.",
       "step_limit": "Usó todos sus pasos. Reanúdalo para darle más.",
       "error": "Un turno falló. Reanúdalo para intentarlo de nuevo.",
-      "interrupted": "El servidor se detuvo durante un turno. Reanúdalo para continuar."
+      "interrupted": "El servidor se detuvo durante un turno. Reanúdalo para continuar.",
+      "agent_paused": "El agente se pausó. Reanude el agente y después el objetivo."
     },
     "blockedNote": "Necesita de ti: {{note}}",
     "doneNote": "{{note}}",

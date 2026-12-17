@@ -81,7 +81,8 @@
   "input": {
     "send": "Envoyer le message",
     "stopGenerating": "Arrêter la génération",
-    "placeholderQueue": "Le modèle travaille. Un message envoyé maintenant attend son étape suivante."
+    "placeholderQueue": "Le modèle travaille. Un message envoyé maintenant attend son étape suivante.",
+    "agentPaused": "{{name}} est en pause et ne prend pas de nouveaux messages."
   },
   "deleteAllDialog": {
     "title": "Supprimer toutes les conversations",
@@ -672,7 +673,8 @@
       "turn_limit": "Il a utilisé tous ses tours automatiques. Reprenez pour lui en donner d'autres.",
       "step_limit": "Il a utilisé toutes ses étapes. Reprenez pour lui en donner d'autres.",
       "error": "Un tour a échoué. Reprenez pour réessayer.",
-      "interrupted": "Le serveur s'est arrêté pendant un tour. Reprenez pour continuer."
+      "interrupted": "Le serveur s'est arrêté pendant un tour. Reprenez pour continuer.",
+      "agent_paused": "L’agent a été mis en pause. Reprenez l’agent, puis l’objectif."
     },
     "blockedNote": "Ce qu'il attend de vous : {{note}}",
     "doneNote": "{{note}}",

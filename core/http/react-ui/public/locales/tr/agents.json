@@ -12,7 +12,9 @@
     "moreFor": "{{name}} için diğer işlemler",
     "triggers": "Tetikleyiciler",
     "tasks": "Görevler",
-    "newAgent": "Yeni ajan"
+    "newAgent": "Yeni ajan",
+    "pause": "Duraklat",
+    "resume": "Sürdür"
   },
   "table": {
     "name": "Ad",
@@ -2205,5 +2207,15 @@
     "blockedShared": "Sahibi izin vermedi, bu yüzden otomasyon gönderemez.",
     "allowAgent": "Bu ajan için izin ver",
     "allowFailed": "Ajan değiştirilmedi: {{message}}"
+  },
+  "pause": {
+    "badge": "Duraklatıldı",
+    "title": "Bu aracı duraklatıldı",
+    "text": "Yeni çalıştırma başlamaz: sürdürene kadar sohbetler, tetikleyiciler, döngüler, eklentiler ve mesajlaşma uygulamaları reddedilir veya atlanır. Devam eden çalıştırma tamamlanır.",
+    "textShared": "Sahibi duraklattı. Sürdürülene kadar yeni çalıştırma başlamaz.",
+    "chatHint": "Duraklatıldı. Sohbet etmek için aracıyı sürdürün.",
+    "paused": "{{name}} duraklatıldı",
+    "resumed": "{{name}} sürdürülüyor",
+    "failed": "Aracı değiştirilemedi: {{message}}"
   }
 }

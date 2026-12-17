@@ -225,3 +225,13 @@
   pointer-events: none;
 }
 .home-drop .dk-icon { width: 18px; height: 18px; }
+
+/* Why the composer takes no message (a paused agent). */
+.home-blocked {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+}

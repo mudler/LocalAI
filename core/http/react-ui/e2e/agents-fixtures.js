@@ -190,6 +190,17 @@ export async function installAgents(page, {
     return route.fulfill({ json: { agents: s.agents } })
   })
 
+  // Pause and resume are the only writes of the paused flag.
+  await page.route(/\/api\/chats\/agents\/[^/?]+\/(pause|resume)(\?.*)?$/, route => {
+    const req = route.request()
+    rec(req)
+    const [id, action] = new URL(req.url()).pathname.split('/').slice(-2)
+    const found = s.agents.find(a => a.id === id)
+    if (!found) return err(route, 404, 'no such agent')
+    found.paused = action === 'pause'
+    return route.fulfill({ json: found })
+  })
+
   // Agent files and run history, as the server answers them: an export is the
   // definition without id or owner, an import always makes a new agent, and
   // the runs are the chats that ran with the agent.

@@ -8,7 +8,9 @@
     "chat": "Chat",
     "export": "Exportieren",
     "delete": "Löschen",
-    "newAgent": "Neuer Agent"
+    "newAgent": "Neuer Agent",
+    "pause": "Pausieren",
+    "resume": "Fortsetzen"
   },
   "table": {
     "name": "Name",
@@ -1978,5 +1980,15 @@
     "blockedShared": "Der Besitzer hat es nicht erlaubt, daher kann die Automatisierung nicht senden.",
     "allowAgent": "Für diesen Agenten erlauben",
     "allowFailed": "Der Agent wurde nicht geändert: {{message}}"
+  },
+  "pause": {
+    "badge": "Pausiert",
+    "title": "Dieser Agent ist pausiert",
+    "text": "Es startet kein neuer Lauf: Chats, Auslöser, Schleifen, Add-ons und Messaging-Apps werden abgelehnt oder übersprungen, bis Sie ihn fortsetzen. Ein laufender Lauf wird beendet.",
+    "textShared": "Sein Besitzer hat ihn pausiert. Bis er fortgesetzt wird, startet kein neuer Lauf.",
+    "chatHint": "Pausiert. Setzen Sie den Agenten fort, um mit ihm zu chatten.",
+    "paused": "{{name}} ist pausiert",
+    "resumed": "{{name}} läuft wieder",
+    "failed": "Der Agent konnte nicht geändert werden: {{message}}"
   }
 }

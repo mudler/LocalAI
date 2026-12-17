@@ -725,6 +725,9 @@ export const chatAgentsApi = {
   update: (id, body) => fetchJSON(`/api/chats/agents/${enc2(id)}`, { method: 'PUT', body: JSON.stringify(body) }),
   // memory says what to do with the agent's own notes: keep (the default) or delete.
   // force deletes an agent that automations use (automations lists them).
+  // A paused agent starts no new run; only these two change the flag.
+  pause: (id) => postJSON(`/api/chats/agents/${enc2(id)}/pause`, {}),
+  resume: (id) => postJSON(`/api/chats/agents/${enc2(id)}/resume`, {}),
   remove: (id, memory, force) => fetchJSON(`/api/chats/agents/${enc2(id)}${q({ memory, force: force ? 'true' : undefined })}`, { method: 'DELETE' }),
   automations: (id) => fetchJSON(`/api/chats/agents/${enc2(id)}/automations`),
   // Moves the agent to another project, or out of its project (project_id ''):

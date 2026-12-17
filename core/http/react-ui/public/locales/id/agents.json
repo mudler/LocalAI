@@ -8,7 +8,9 @@
     "chat": "Obrolan",
     "export": "Ekspor",
     "delete": "Hapus",
-    "newAgent": "Agen baru"
+    "newAgent": "Agen baru",
+    "pause": "Jeda",
+    "resume": "Lanjutkan"
   },
   "table": {
     "name": "Nama",
@@ -1978,5 +1980,15 @@
     "blockedShared": "Pemiliknya belum mengizinkan, jadi otomatisasi tidak bisa mengirim.",
     "allowAgent": "Izinkan untuk agen ini",
     "allowFailed": "Agen tidak diubah: {{message}}"
+  },
+  "pause": {
+    "badge": "Dijeda",
+    "title": "Agen ini dijeda",
+    "text": "Tidak ada proses baru yang dimulai: obrolan, pemicu, perulangan, add-on, dan aplikasi pesan ditolak atau dilewati sampai Anda melanjutkannya. Proses yang sedang berjalan akan selesai.",
+    "textShared": "Pemiliknya menjeda agen ini. Tidak ada proses baru sampai dilanjutkan.",
+    "chatHint": "Dijeda. Lanjutkan agen untuk mengobrol dengannya.",
+    "paused": "{{name}} dijeda",
+    "resumed": "{{name}} dilanjutkan",
+    "failed": "Agen tidak dapat diubah: {{message}}"
   }
 }
