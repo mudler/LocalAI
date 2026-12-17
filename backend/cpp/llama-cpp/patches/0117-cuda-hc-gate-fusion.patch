@@ -66,7 +66,7 @@ index 15af6bd14..c2d7fe970 100644
              return false;
      }
 +    // LocalAI 0117: the gate matmul of that mix is computed by its DSV4_HC_PRE
-+    if (ctx.hc_norm.gate_mm == dst && ggml_cuda_hc_norm_gate_mul_mat(ctx, src0, src1, dst)) {
++    if (ctx.hc_norm.gate_mm == dst && ggml_cuda_hc_norm_gate_mul_mat(ctx, dst->src[0], dst->src[1], dst)) {
 +        return false;
 +    }
  
