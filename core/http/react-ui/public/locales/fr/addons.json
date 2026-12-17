@@ -1860,7 +1860,7 @@
       },
       "channelGone": {
         "title": "Un canal de {{name}} est indisponible",
-        "text": "Supprimez le canal ou approuvez-le à nouveau dans Messagerie."
+        "text": "Retirez-le des canaux enregistrés ou confirmez-le à nouveau."
       },
       "bindingNoChat": {
         "title": "{{name}} n’a pas de discussion pour les notifications",
@@ -2015,11 +2015,8 @@
     "useDefault": "Utiliser par défaut",
     "defaultHelp": "Lorsque le module utilise vos réglages par défaut, il envoie tous les types de messages sélectionnés à la discussion de notification.",
     "defaultChat": "Discussion de notification · {{chat}}",
-    "noDefault": "L’envoi par défaut nécessite une discussion de notification. Vous pouvez toutefois autoriser des canaux individuels.",
+    "noDefault": "L’envoi par défaut a besoin d’une discussion de notification. Un emplacement, non.",
     "explicitOnly": "Uniquement sur sélection",
-    "channels": "Canaux accessibles au module",
-    "channelsHelp": "Autorisez le module à envoyer les types de messages sélectionnés à ces canaux sans modifier la discussion de notification.",
-    "noChannels": "Approuvez les canaux dans Messagerie pour les afficher ici.",
     "stale": "{{channel}} (indisponible)",
     "missing": "Aucune connexion par défaut ne peut recevoir {{purposes}}. Les notifications LocalAI sont désactivées.",
     "noteReminders": "Les rappels vont vers les connexions choisies ici.",
@@ -2288,5 +2285,138 @@
     "adds_one": "Ajoute {{count}} outil : {{names}}",
     "adds_other": "Ajoute {{count}} outils : {{names}}",
     "addsNone": "N'ajoute aucun outil pour le moment."
+  },
+  "places": {
+    "title": "Choisir un emplacement",
+    "titleMany": "Choisir des emplacements",
+    "intro": "Où {{addon}} doit-il vous joindre ? Rien ne change tant que vous n’avez pas confirmé.",
+    "loading": "Recherche des emplacements",
+    "search": "Rechercher un emplacement",
+    "noMatch": "Aucun emplacement ne correspond à « {{query}} ».",
+    "none": "Il n’y a pas encore d’emplacement à choisir.",
+    "group": {
+      "suggested": "Suggérés",
+      "other": "Autres emplacements",
+      "unavailable": "Indisponibles"
+    },
+    "inbox": "Notifications LocalAI",
+    "own": "Votre discussion",
+    "nameless": {
+      "channel": "Canal sans nom",
+      "group": "Groupe sans nom",
+      "direct": "Discussion privée"
+    },
+    "added": "Ajouté",
+    "mark": {
+      "direct": "Discussion privée",
+      "strangers": "Seuls des inconnus ont écrit ici",
+      "unverified": "Des personnes non vérifiées peuvent lire"
+    },
+    "why": {
+      "off": "La connexion {{bot}} est désactivée.",
+      "addonOff": "Le module qui fait fonctionner {{bot}} est désactivé.",
+      "removed": "Sa connexion a été supprimée.",
+      "noAccess": "Vous ne pouvez pas utiliser de connexions pour le moment. Demandez à un administrateur."
+    },
+    "fix": {
+      "turnOn": "Activer",
+      "addon": "Activer le module"
+    },
+    "issue": {
+      "scope": "{{bot}} ne peut pas lister tous ses canaux. Ajoutez la portée {{scope}} à l’application, puis vérifiez à nouveau.",
+      "partial": "Certains canaux de {{bot}} n’ont pas pu être lus à temps et manquent."
+    },
+    "checkAgain": "Vérifier à nouveau",
+    "empty": {
+      "title": "Ajoutez d’abord une connexion",
+      "body": "Une connexion est un bot ou un compte que vous associez. Elle s’ouvre dans un nouvel onglet ; revenez ici et ses canaux apparaissent.",
+      "add": "Ajouter une connexion"
+    },
+    "consent": {
+      "post": "{{addon}} pourra publier dans {{places}}.",
+      "inbox": "{{addon}} pourra ajouter des éléments à vos notifications LocalAI.",
+      "unverified": "Des personnes que vous n’avez pas vérifiées peuvent lire {{places}}."
+    },
+    "useOne": "Utiliser cet emplacement",
+    "useMany": "Utiliser {{count}} emplacements",
+    "partlySaved": "Emplacements déjà ajoutés : {{count}}.",
+    "answer": {
+      "title": "Qui peut répondre",
+      "me": "Moi seulement",
+      "verified": "Personnes vérifiées",
+      "everyone": "Tout le monde ici",
+      "meHelp": "Un compte vérifié que vous avez marqué « C’est moi ».",
+      "verifiedHelp": "Toute personne vérifiée sur cette connexion.",
+      "everyoneHelp": "Tous les membres du canal.",
+      "everyoneWarn": "N’importe quel membre pourra alors approuver des actions en votre nom."
+    },
+    "answeredBy": "Réponses : {{who}}",
+    "verify": {
+      "none": "Aucun compte sur {{bot}} n’est marqué comme le vôtre : vos réponses ne seraient pas acceptées.",
+      "expired": "Votre vérification sur {{bot}} a pris fin. Vérifiez-vous à nouveau pour continuer à répondre.",
+      "expiring": "Votre vérification sur {{bot}} se termine {{time}}. Vérifiez-vous à nouveau pour continuer à répondre.",
+      "ok": "Vous êtes vérifié sur {{bot}}.",
+      "me": "C’est moi",
+      "meHelp": "Peut confier du travail à vos autres agents depuis cette discussion.",
+      "start": "Vérifier une personne",
+      "codeTitle": "Votre code de vérification",
+      "codeHelp": "Envoyez ce code au bot en message privé depuis le compte à vérifier. Il n’est affiché que maintenant, ne sert qu’une fois et expire à {{time}}.",
+      "codeGone": "Le code a expiré. Générez-en un nouveau si la personne n’est pas encore vérifiée.",
+      "done": "Vérifié : {{sender}}.",
+      "hide": "Masquer le code",
+      "full": "Trois personnes sont vérifiées. Retirez-en une pour en vérifier une autre."
+    },
+    "test": {
+      "send": "Envoyer un test",
+      "named": "Envoyer un test à {{place}}",
+      "sent": "Test envoyé.",
+      "queued": "Le test attend dans la file d’envoi. Son résultat apparaîtra comme dernier envoi.",
+      "failed": "Le test a échoué : {{reason}}"
+    },
+    "problem": {
+      "off": "la connexion est désactivée",
+      "queue_full": "la file d’envoi est pleine",
+      "removed": "il a été supprimé",
+      "unavailable": "l’emplacement est indisponible",
+      "failed": "l’envoi a échoué"
+    },
+    "lastOk": "Dernier envoi {{time}}",
+    "lastFailed": "Échec {{time}} : {{reason}}",
+    "lastNever": "Rien n’a encore été envoyé ici",
+    "remove": {
+      "action": "Retirer",
+      "named": "Retirer {{place}}",
+      "title": "Retirer cet emplacement ?",
+      "message": "{{addon}} n’enverra plus rien là, pour tout ce qui utilise cet emplacement. Les messages en attente ne partent pas.",
+      "confirm": "Retirer l’emplacement"
+    },
+    "manage": "Options",
+    "manageNamed": "Options de {{place}}",
+    "state": {
+      "unavailable": "Indisponible",
+      "verify": "Vérification nécessaire pour répondre",
+      "expiring": "Votre vérification sur {{bot}} se termine bientôt."
+    },
+    "granted": {
+      "title": "Où il vous joint",
+      "note": "Choisir un emplacement permet d’y envoyer. Le bot ne se met ni à y écouter ni à y répondre. Les changements s’appliquent aussitôt.",
+      "choose": "Choisir des emplacements",
+      "emptyTitle": "Aucun emplacement choisi",
+      "emptyBody": "Choisissez un canal, votre discussion ou les notifications LocalAI.",
+      "emptyNoConnection": "Choisissez des emplacements pour ajouter une connexion ou utiliser les notifications LocalAI."
+    },
+    "defaults": {
+      "title": "Envoi par défaut",
+      "note": "Quelle connexion reçoit quoi quand rien de plus précis n’est choisi. Cela part vers sa discussion de notification."
+    },
+    "saved": {
+      "title": "Canaux enregistrés",
+      "paused": "En pause, à confirmer",
+      "pausedHelp": "La connexion n’autorise plus ce canal. Confirmez-le pour continuer à y envoyer.",
+      "unknownHelp": "LocalAI ne connaît plus ce canal. Ajoutez-le à la connexion pour le confirmer, ou retirez-le.",
+      "confirm": "Confirmer à nouveau"
+    },
+    "rail": "Envoie vers",
+    "summary": "Envoie vers {{places}}"
   }
 }

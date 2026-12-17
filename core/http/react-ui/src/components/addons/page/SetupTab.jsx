@@ -7,12 +7,13 @@ import { MAX_AGENTS } from '../../../addons/delegationCalls'
 import { agentName, canAddOther, emptyRoles, keyWords, remindersOnly } from '../../../addons/delegationModel'
 import AgentCard from './AgentCard'
 import ConnectionsSection from './ConnectionsSection'
+import GrantedPlaces from '../../places/GrantedPlaces'
 import ResourceNote from './ResourceNote'
 import Attention from './SetupNotices'
 
 // "Your setup": what the person lets the add-on use for them. Only what it
 // asks for is drawn. Nothing changes until they press Save.
-export default function SetupTab({ app, title, setup, items, onTools, onSection, onNavigate, onPanel }) {
+export default function SetupTab({ app, title, setup, items, onTools, onSection, onNavigate, onPanel, places }) {
   const { t, i18n } = useTranslation('addons')
   const { asks, view, draft, busy, status } = setup
 
@@ -119,8 +120,15 @@ export default function SetupTab({ app, title, setup, items, onTools, onSection,
         </section>
       )}
 
+      {places && (
+        <section className="ao-box" id="ao-section-places">
+          <GrantedPlaces places={places} addonId={app.id} addonTitle={title} disabled={busy} onChanged={(next) => setup.noteDelegation(next.delegation)} />
+        </section>
+      )}
+
       {asks.connection && (
         <ConnectionsSection
+          places={places}
           setup={setup}
           inbox={(asks.inbox || asks.notifyInbox) && <ul className="ao-rows"><InboxChoice setup={setup} /></ul>}
         />

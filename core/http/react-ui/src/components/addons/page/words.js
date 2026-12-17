@@ -33,7 +33,7 @@ export function destinationWords(binding, grant, t, language) {
     ? (chat ? t('connections.defaultChat', { chat }) : t('connections.useDefault'))
     : t('connections.explicitOnly')
   const channels = destinationChoices(binding, grant).filter(c => c.selected)
-    .map(c => c.unavailable ? t('connections.stale', { channel: c.label }) : c.label)
+    .map(c => c.unavailable ? t('connections.stale', { channel: binding?.channelNames?.[c.id] || c.label }) : c.label)
   return [mode, list(channels, language)].filter(Boolean).join(' · ')
 }
 

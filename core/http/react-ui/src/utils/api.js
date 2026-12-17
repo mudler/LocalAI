@@ -811,6 +811,10 @@ export const chatConnectorsApi = {
   // setNotify chooses one of those chats (the person's own session; an add-on cannot).
   notify: (id) => fetchJSON(`/api/chats/connectors/${enc2(id)}/notify`),
   setNotify: (id, chat) => fetchJSON(`/api/chats/connectors/${enc2(id)}/notify`, { method: 'PUT', body: JSON.stringify({ chat }) }),
+  // Verifying a person: a code that they send to the bot from their account,
+  // then "This is me" on the verified account.
+  pair: (id) => postJSON(`/api/chats/connectors/${enc2(id)}/pairing`, {}),
+  setMe: (id, sender, me) => fetchJSON(`/api/chats/connectors/${enc2(id)}/paired/${enc2(sender)}`, { method: 'PUT', body: JSON.stringify({ me }) }),
   // Makes a binding of the caller shareable: { resource_id, shared_with }, the
   // ID of the binding in /api/shares/connection (sharesApi).
   share: (id) => postJSON(`/api/chats/connectors/${enc2(id)}/share`, {}),

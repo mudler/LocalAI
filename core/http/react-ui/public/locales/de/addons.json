@@ -1855,7 +1855,7 @@
       },
       "channelGone": {
         "title": "Ein Kanal von {{name}} ist nicht verfügbar",
-        "text": "Entfernen Sie den Kanal oder geben Sie ihn unter Nachrichten erneut frei."
+        "text": "Entfernen Sie ihn aus den gespeicherten Kanälen oder bestätigen Sie ihn erneut."
       },
       "bindingNoChat": {
         "title": "{{name}} hat keinen Chat für Benachrichtigungen",
@@ -2010,11 +2010,8 @@
     "useDefault": "Standardmäßig verwenden",
     "defaultHelp": "Bei Verwendung der Standardeinstellungen gehen alle ausgewählten Nachrichtentypen an den Benachrichtigungschat.",
     "defaultChat": "Benachrichtigungschat · {{chat}}",
-    "noDefault": "Für die Standardzustellung ist ein Benachrichtigungschat erforderlich. Einzelne Kanäle können Sie trotzdem freigeben.",
+    "noDefault": "Die Standardzustellung braucht einen Benachrichtigungschat. Ein Ort braucht keinen.",
     "explicitOnly": "Nur bei Auswahl",
-    "channels": "Kanäle für dieses Add-on",
-    "channelsHelp": "Das Add-on darf die ausgewählten Nachrichtentypen an diese Kanäle senden. Der Benachrichtigungschat bleibt unverändert.",
-    "noChannels": "Geben Sie Kanäle unter Nachrichten frei, damit sie hier erscheinen.",
     "stale": "{{channel}} (nicht verfügbar)",
     "missing": "Keine Standardverbindung kann {{purposes}} empfangen. LocalAI-Benachrichtigungen sind deaktiviert.",
     "noteReminders": "Erinnerungen gehen an die Verbindungen, die du hier wählst.",
@@ -2272,5 +2269,138 @@
     "adds_one": "Fügt {{count}} Werkzeug hinzu: {{names}}",
     "adds_other": "Fügt {{count}} Werkzeuge hinzu: {{names}}",
     "addsNone": "Fügt jetzt kein Werkzeug hinzu."
+  },
+  "places": {
+    "title": "Ort wählen",
+    "titleMany": "Orte wählen",
+    "intro": "Wo soll {{addon}} Sie erreichen? Erst mit Ihrer Bestätigung ändert sich etwas.",
+    "loading": "Orte werden gesucht",
+    "search": "Orte suchen",
+    "noMatch": "Kein Ort passt zu „{{query}}“.",
+    "none": "Noch gibt es keinen Ort zur Auswahl.",
+    "group": {
+      "suggested": "Vorgeschlagen",
+      "other": "Weitere Orte",
+      "unavailable": "Nicht verfügbar"
+    },
+    "inbox": "LocalAI-Benachrichtigungen",
+    "own": "Ihr Chat",
+    "nameless": {
+      "channel": "Kanal ohne Namen",
+      "group": "Gruppe ohne Namen",
+      "direct": "Direktchat"
+    },
+    "added": "Hinzugefügt",
+    "mark": {
+      "direct": "Direktchat",
+      "strangers": "Hier haben nur Unbekannte geschrieben",
+      "unverified": "Nicht verifizierte Personen können mitlesen"
+    },
+    "why": {
+      "off": "Die Verbindung {{bot}} ist ausgeschaltet.",
+      "addonOff": "Das Add-on, das {{bot}} betreibt, ist ausgeschaltet.",
+      "removed": "Die zugehörige Verbindung wurde entfernt.",
+      "noAccess": "Sie dürfen derzeit keine Verbindungen nutzen. Fragen Sie eine Administratorin oder einen Administrator."
+    },
+    "fix": {
+      "turnOn": "Einschalten",
+      "addon": "Add-on einschalten"
+    },
+    "issue": {
+      "scope": "{{bot}} kann nicht alle Kanäle auflisten. Fügen Sie der App die Berechtigung {{scope}} hinzu und prüfen Sie erneut.",
+      "partial": "Einige Kanäle von {{bot}} konnten nicht rechtzeitig gelesen werden und fehlen."
+    },
+    "checkAgain": "Erneut prüfen",
+    "empty": {
+      "title": "Zuerst eine Verbindung hinzufügen",
+      "body": "Eine Verbindung ist ein Bot oder Konto, das Sie verknüpfen. Sie öffnet sich in einem neuen Tab; kehren Sie hierher zurück, dann erscheinen ihre Kanäle.",
+      "add": "Verbindung hinzufügen"
+    },
+    "consent": {
+      "post": "{{addon}} darf dann in {{places}} schreiben.",
+      "inbox": "{{addon}} darf dann Ihre LocalAI-Benachrichtigungen ergänzen.",
+      "unverified": "Personen, die Sie nicht verifiziert haben, können {{places}} mitlesen."
+    },
+    "useOne": "Diesen Ort verwenden",
+    "useMany": "{{count}} Orte verwenden",
+    "partlySaved": "Bereits hinzugefügte Orte: {{count}}.",
+    "answer": {
+      "title": "Wer antworten darf",
+      "me": "Nur ich",
+      "verified": "Verifizierte Personen",
+      "everyone": "Alle hier",
+      "meHelp": "Ein verifiziertes Konto, das Sie mit „Das bin ich“ markiert haben.",
+      "verifiedHelp": "Jede auf dieser Verbindung verifizierte Person.",
+      "everyoneHelp": "Jedes Mitglied des Kanals.",
+      "everyoneWarn": "Dann kann jedes Mitglied Arbeiten in Ihrem Namen freigeben."
+    },
+    "answeredBy": "Antworten: {{who}}",
+    "verify": {
+      "none": "Auf {{bot}} ist kein Konto als Ihres markiert, daher würden Ihre Antworten nicht angenommen.",
+      "expired": "Ihre Verifizierung auf {{bot}} ist abgelaufen. Verifizieren Sie sich erneut, um weiter antworten zu können.",
+      "expiring": "Ihre Verifizierung auf {{bot}} endet {{time}}. Verifizieren Sie sich erneut, um weiter antworten zu können.",
+      "ok": "Sie sind auf {{bot}} verifiziert.",
+      "me": "Das bin ich",
+      "meHelp": "Kann aus diesem Chat Arbeit an deine anderen Agenten übergeben.",
+      "start": "Person verifizieren",
+      "codeTitle": "Dein Verifizierungscode",
+      "codeHelp": "Sende diesen Code als Direktnachricht von dem zu verifizierenden Konto an den Bot. Er wird nur jetzt angezeigt, gilt einmal und läuft um {{time}} ab.",
+      "codeGone": "Der Code ist abgelaufen. Erzeuge einen neuen, falls die Person noch nicht verifiziert ist.",
+      "done": "Verifiziert: {{sender}}.",
+      "hide": "Code ausblenden",
+      "full": "Drei Personen sind verifiziert. Entferne eine, um eine weitere zu verifizieren."
+    },
+    "test": {
+      "send": "Test senden",
+      "named": "Test an {{place}} senden",
+      "sent": "Test gesendet.",
+      "queued": "Der Test wartet in der Sendewarteschlange. Das Ergebnis erscheint als letzte Zustellung.",
+      "failed": "Der Test ist fehlgeschlagen: {{reason}}"
+    },
+    "problem": {
+      "off": "die Verbindung ist ausgeschaltet",
+      "queue_full": "die Sendewarteschlange ist voll",
+      "removed": "der Ort wurde entfernt",
+      "unavailable": "der Ort ist nicht verfügbar",
+      "failed": "die Nachricht konnte nicht gesendet werden"
+    },
+    "lastOk": "Zuletzt gesendet {{time}}",
+    "lastFailed": "Fehlgeschlagen {{time}}: {{reason}}",
+    "lastNever": "Hierhin wurde noch nichts gesendet",
+    "remove": {
+      "action": "Entfernen",
+      "named": "{{place}} entfernen",
+      "title": "Diesen Ort entfernen?",
+      "message": "{{addon}} sendet nicht mehr dorthin, auch nicht für Teile, die diesen Ort verwenden. Wartende Nachrichten werden nicht gesendet.",
+      "confirm": "Ort entfernen"
+    },
+    "manage": "Optionen",
+    "manageNamed": "Optionen für {{place}}",
+    "state": {
+      "unavailable": "Nicht verfügbar",
+      "verify": "Zum Antworten verifizieren",
+      "expiring": "Ihre Verifizierung auf {{bot}} läuft bald ab."
+    },
+    "granted": {
+      "title": "Wo Sie erreicht werden",
+      "note": "Mit der Wahl eines Orts darf es dorthin senden. Der Bot beginnt dort weder zuzuhören noch zu antworten. Änderungen gelten sofort.",
+      "choose": "Orte wählen",
+      "emptyTitle": "Noch kein Ort gewählt",
+      "emptyBody": "Wählen Sie einen Kanal, Ihren eigenen Chat oder LocalAI-Benachrichtigungen.",
+      "emptyNoConnection": "Wählen Sie Orte, um eine Verbindung hinzuzufügen oder LocalAI-Benachrichtigungen zu nutzen."
+    },
+    "defaults": {
+      "title": "Standardzustellung",
+      "note": "Welche Verbindung was übernimmt, wenn nichts Genaueres gewählt ist. Es geht an deren Benachrichtigungschat."
+    },
+    "saved": {
+      "title": "Gespeicherte Kanäle",
+      "paused": "Pausiert, erneut bestätigen",
+      "pausedHelp": "Die Verbindung erlaubt diesen Kanal nicht mehr. Bestätigen Sie ihn, um weiter dorthin zu senden.",
+      "unknownHelp": "LocalAI kennt diesen Kanal nicht mehr. Tragen Sie ihn bei der Verbindung ein, um ihn zu bestätigen, oder entfernen Sie ihn.",
+      "confirm": "Erneut bestätigen"
+    },
+    "rail": "Sendet an",
+    "summary": "Sendet an {{places}}"
   }
 }

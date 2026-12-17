@@ -1855,7 +1855,7 @@
       },
       "channelGone": {
         "title": "A channel on {{name}} is unavailable",
-        "text": "Remove the channel or approve it again in Messaging."
+        "text": "Remove it from the saved channels, or confirm it again."
       },
       "bindingNoChat": {
         "title": "{{name}} has no chat for notifications",
@@ -2011,11 +2011,8 @@
     "useDefault": "Use by default",
     "defaultHelp": "Send all selected message types to the notification chat wherever this add-on uses your defaults.",
     "defaultChat": "Notification chat · {{chat}}",
-    "noDefault": "Default delivery needs a notification chat. You can still allow individual channels below.",
+    "noDefault": "Default delivery needs a notification chat. A place does not need one.",
     "explicitOnly": "Only when selected",
-    "channels": "Channels this add-on can use",
-    "channelsHelp": "Allow the add-on to send the selected message types to these channels without changing the notification chat.",
-    "noChannels": "Approve channels in Messaging to make them available here.",
     "stale": "{{channel}} (unavailable)",
     "noteReminders": "Reminders go to the connections you choose here.",
     "everything": "Everything",
@@ -2272,5 +2269,138 @@
     "adds_one": "Adds {{count}} tool: {{names}}",
     "adds_other": "Adds {{count}} tools: {{names}}",
     "addsNone": "Adds no tool now."
+  },
+  "places": {
+    "title": "Choose a place",
+    "titleMany": "Choose places",
+    "intro": "Where should {{addon}} reach you? Nothing changes until you confirm.",
+    "loading": "Looking for places",
+    "search": "Search places",
+    "noMatch": "No place matches “{{query}}”.",
+    "none": "There is no place to choose yet.",
+    "group": {
+      "suggested": "Suggested",
+      "other": "Other places",
+      "unavailable": "Unavailable"
+    },
+    "inbox": "LocalAI notifications",
+    "own": "Your chat",
+    "nameless": {
+      "channel": "Unnamed channel",
+      "group": "Unnamed group",
+      "direct": "Direct chat"
+    },
+    "added": "Added",
+    "mark": {
+      "direct": "Direct chat",
+      "strangers": "Only strangers wrote here",
+      "unverified": "Unverified people can read"
+    },
+    "why": {
+      "off": "The connection {{bot}} is off.",
+      "addonOff": "The add-on that runs {{bot}} is off.",
+      "removed": "Its connection was removed.",
+      "noAccess": "You may not use connections now. Ask an administrator."
+    },
+    "fix": {
+      "turnOn": "Turn on",
+      "addon": "Turn on the add-on"
+    },
+    "issue": {
+      "scope": "{{bot}} cannot list all its channels. Add the {{scope}} scope to the app, then check again.",
+      "partial": "Some channels of {{bot}} could not be read in time and are missing."
+    },
+    "checkAgain": "Check again",
+    "empty": {
+      "title": "Add a connection first",
+      "body": "A connection is a bot or account you link. It opens in a new tab; come back here and its channels appear.",
+      "add": "Add a connection"
+    },
+    "consent": {
+      "post": "{{addon}} will be able to post in {{places}}.",
+      "inbox": "{{addon}} will be able to add to your LocalAI notifications.",
+      "unverified": "People you have not verified can read {{places}}."
+    },
+    "useOne": "Use this place",
+    "useMany": "Use {{count}} places",
+    "partlySaved": "Places already added: {{count}}.",
+    "answer": {
+      "title": "Who can answer",
+      "me": "Only me",
+      "verified": "Verified people",
+      "everyone": "Everyone here",
+      "meHelp": "A verified account that you marked “This is me”.",
+      "verifiedHelp": "Any person verified on this connection.",
+      "everyoneHelp": "Every member of the channel.",
+      "everyoneWarn": "Any member can then approve work in your name."
+    },
+    "answeredBy": "Answers: {{who}}",
+    "verify": {
+      "none": "No account on {{bot}} is marked as you, so your answers would not be accepted.",
+      "expired": "Your verification on {{bot}} ended. Verify again to keep answering.",
+      "expiring": "Your verification on {{bot}} ends {{time}}. Verify again to keep answering.",
+      "ok": "You are verified on {{bot}}.",
+      "me": "This is me",
+      "meHelp": "Can hand work to your other agents from this chat.",
+      "start": "Verify a person",
+      "codeTitle": "Your verification code",
+      "codeHelp": "Send this code to the bot as a direct message from the account to verify. It is shown only now, works once and expires at {{time}}.",
+      "codeGone": "The code expired. Make a new one if the person is not verified yet.",
+      "done": "Verified: {{sender}}.",
+      "hide": "Hide the code",
+      "full": "Three people are verified. Remove one to verify another."
+    },
+    "test": {
+      "send": "Send test",
+      "named": "Send a test to {{place}}",
+      "sent": "Test sent.",
+      "queued": "The test is waiting in the send queue. Its result shows as the last delivery.",
+      "failed": "The test failed: {{reason}}"
+    },
+    "problem": {
+      "off": "the connection is off",
+      "queue_full": "the send queue is full",
+      "removed": "it was removed",
+      "unavailable": "the place is unavailable",
+      "failed": "it could not be sent"
+    },
+    "lastOk": "Last sent {{time}}",
+    "lastFailed": "Failed {{time}}: {{reason}}",
+    "lastNever": "Nothing sent here yet",
+    "remove": {
+      "action": "Remove",
+      "named": "Remove {{place}}",
+      "title": "Remove this place?",
+      "message": "{{addon}} stops sending there, for everything in it that uses this place. Queued messages are not sent.",
+      "confirm": "Remove place"
+    },
+    "manage": "Options",
+    "manageNamed": "Options for {{place}}",
+    "state": {
+      "unavailable": "Unavailable",
+      "verify": "Verify to answer",
+      "expiring": "Your verification on {{bot}} ends soon."
+    },
+    "granted": {
+      "title": "Where it reaches you",
+      "note": "Choosing a place lets it send there. The bot does not start listening or answering there. Changes apply at once.",
+      "choose": "Choose places",
+      "emptyTitle": "No place chosen yet",
+      "emptyBody": "Choose a channel, your own chat or LocalAI notifications.",
+      "emptyNoConnection": "Choose places to add a connection, or use LocalAI notifications."
+    },
+    "defaults": {
+      "title": "Default delivery",
+      "note": "Which connection takes what when nothing more exact is chosen. It goes to that connection’s notification chat."
+    },
+    "saved": {
+      "title": "Saved channels",
+      "paused": "Paused, confirm again",
+      "pausedHelp": "The connection no longer allows this channel. Confirm it to keep sending there.",
+      "unknownHelp": "LocalAI no longer knows this channel. List it on the connection to confirm it, or remove it.",
+      "confirm": "Confirm again"
+    },
+    "rail": "Sends to",
+    "summary": "Sends to {{places}}"
   }
 }

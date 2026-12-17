@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next'
 import Icon from '../../Icon'
 import { Button, StatusChip } from '../../ui'
 import { allowedLines } from './words'
+import { grantLabels } from '../../places/placesModel'
+import { placeWords } from '../../places/words'
 
 const CHIP = { ready: { tone: 'ok', key: 'setup.state.ready' }, attention: { tone: 'warn', key: 'setup.state.attention' }, unset: { tone: 'idle', key: 'setup.state.unset' } }
 
@@ -13,10 +15,14 @@ export function SetupChip({ state }) {
 
 // What the add-on may do for this person now, as stored, and the way to take
 // all of it back.
-export default function SummaryRail({ app, setup, state }) {
+export default function SummaryRail({ app, setup, state, places }) {
   const { t, i18n } = useTranslation('addons')
   if (setup.status !== 'ready') return null
-  const lines = allowedLines(setup, app, t, i18n.language)
+  const added = grantLabels(places?.data, placeWords(t))
+  const lines = [
+    ...(added.length ? [{ id: 'places', icon: 'send', title: t('places.rail'), text: new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(added) }] : []),
+    ...allowedLines(setup, app, t, i18n.language),
+  ]
   return (
     <section className="ao-box ao-rail" aria-labelledby="ao-rail-title" data-testid="setup-rail">
       <header className="ao-box__head">

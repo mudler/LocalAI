@@ -1124,7 +1124,7 @@ operation and no model tool reaches them.
 
 | Route | What it does |
 |---|---|
-| `GET /api/addons/{id}/places` | `{delegation, places, issues, bindings, grants}`. Query: `resource` and `purpose` (repeated) choose the suggested place; `refresh=true` asks the platforms for their channels again (at most once in 5 seconds) |
+| `GET /api/addons/{id}/places` | `{delegation, places, issues, bindings, grants, channels}`. `channels[]` is `{binding, channel, place}`: the place of each channel saved for the add-on before places existed, to confirm one that is paused. Query: `resource` and `purpose` (repeated) choose the suggested place; `refresh=true` asks the platforms for their channels again (at most once in 5 seconds) |
 | `PUT /api/addons/{id}/places` | grant a place of the list, `{"place": ID}`, with `answer` `me` (default), `verified` or `everyone`. A second write of the same place changes `answer`. The response adds `saved: {place, connectionId, destinationId}` |
 | `DELETE /api/addons/{id}/places/{destinationId}` | remove a grant, also when the add-on no longer asks for `connector.notify` or you lost access to it; queued messages for it are not sent |
 | `POST /api/addons/{id}/places/test` | send one fixed, localized line to a place (granted or not) and return `{ok, queued, reason, error}`. At most 10 in 10 minutes per person on each frontend |

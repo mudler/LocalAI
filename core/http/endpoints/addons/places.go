@@ -154,6 +154,15 @@ type SavedPlace struct {
 	DestinationID string `json:"destinationId"`
 }
 
+// SavedChannelView names the place of a channel that was saved for the add-on
+// before places existed. The page confirms such a channel by granting that
+// place.
+type SavedChannelView struct {
+	Binding string `json:"binding"`
+	Channel string `json:"channel"`
+	Place   string `json:"place"`
+}
+
 // PlacesResponse is the picker of one add-on.
 type PlacesResponse struct {
 	Delegation string             `json:"delegation"`
@@ -161,6 +170,7 @@ type PlacesResponse struct {
 	Issues     []PlaceIssueView   `json:"issues"`
 	Bindings   []PlaceBindingView `json:"bindings"`
 	Grants     []GrantedPlaceView `json:"grants"`
+	Channels   []SavedChannelView `json:"channels"`
 	Saved      *SavedPlace        `json:"saved,omitempty"`
 }
 
@@ -263,7 +273,7 @@ func placesView(c echo.Context, deps PlaceDeps, svc PlaceService, owner, id stri
 		return placeFailure(c, err)
 	}
 	now := time.Now()
-	out := PlacesResponse{Delegation: d.ID, Places: []PlaceView{}, Issues: []PlaceIssueView{}, Bindings: []PlaceBindingView{}, Grants: []GrantedPlaceView{}, Saved: saved}
+	out := PlacesResponse{Delegation: d.ID, Places: []PlaceView{}, Issues: []PlaceIssueView{}, Bindings: []PlaceBindingView{}, Grants: []GrantedPlaceView{}, Channels: []SavedChannelView{}, Saved: saved}
 	byID := map[string]studio.AddonBinding{}
 	for _, ab := range bindings {
 		b := ab.Binding
@@ -276,6 +286,11 @@ func placesView(c echo.Context, deps PlaceDeps, svc PlaceService, owner, id stri
 	listed := map[string]studio.Place{}
 	for _, p := range places {
 		listed[p.ID] = p
+	}
+	for _, conn := range d.Connections() {
+		for _, chat := range conn.Channels {
+			out.Channels = append(out.Channels, SavedChannelView{Binding: conn.Binding, Channel: chat, Place: studio.PlaceIDOf(conn.Binding, chat)})
+		}
 	}
 	granted := map[string]bool{}
 	for _, conn := range d.Places() {
@@ -328,7 +343,7 @@ func placesView(c echo.Context, deps PlaceDeps, svc PlaceService, owner, id stri
 
 // GetPlaces returns the places an add-on can be given and those it has.
 // @Summary List the places where an add-on can reach you
-// @Description Lists the places of the signed-in person (chats of their own connections and the LocalAI inbox), why a connection shows fewer chats (issues), their connections with their own verification on each, and the places granted to the add-on with who may answer, the IDs the add-on passes to connector.notify and the last delivery. The add-on must ask for connector.notify.
+// @Description Lists the places of the signed-in person (chats of their own connections and the LocalAI inbox), why a connection shows fewer chats (issues), their connections with their own verification on each, and the places granted to the add-on with who may answer, the IDs the add-on passes to connector.notify and the last delivery, and the place of each channel saved before places existed (channels). The add-on must ask for connector.notify.
 // @Tags AddonNavigation
 // @Produce json
 // @Param id path string true "Add-on ID"

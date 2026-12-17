@@ -1855,7 +1855,7 @@
       },
       "channelGone": {
         "title": "Salah satu saluran di {{name}} tidak tersedia",
-        "text": "Hapus saluran atau setujui lagi di Pesan."
+        "text": "Hapus dari kanal tersimpan, atau konfirmasi lagi."
       },
       "bindingNoChat": {
         "title": "{{name}} tidak punya obrolan untuk notifikasi",
@@ -2010,11 +2010,8 @@
     "useDefault": "Gunakan sebagai default",
     "defaultHelp": "Saat add-on memakai pengaturan default, semua jenis pesan yang dipilih akan dikirim ke obrolan notifikasi.",
     "defaultChat": "Obrolan notifikasi · {{chat}}",
-    "noDefault": "Pengiriman default memerlukan obrolan notifikasi. Anda tetap bisa mengizinkan masing-masing saluran.",
+    "noDefault": "Pengiriman bawaan memerlukan obrolan notifikasi. Tempat tidak memerlukannya.",
     "explicitOnly": "Hanya jika dipilih",
-    "channels": "Saluran yang dapat digunakan add-on",
-    "channelsHelp": "Izinkan add-on mengirim jenis pesan yang dipilih ke saluran ini tanpa mengubah obrolan notifikasi.",
-    "noChannels": "Setujui saluran di Pesan agar muncul di sini.",
     "stale": "{{channel}} (tidak tersedia)",
     "missing": "Tidak ada koneksi default yang dapat menerima {{purposes}}. Notifikasi LocalAI nonaktif.",
     "noteReminders": "Pengingat dikirim ke koneksi yang Anda pilih di sini.",
@@ -2272,5 +2269,138 @@
     "adds_one": "Menambah {{count}} alat: {{names}}",
     "adds_other": "Menambah {{count}} alat: {{names}}",
     "addsNone": "Tidak menambah alat saat ini."
+  },
+  "places": {
+    "title": "Pilih tempat",
+    "titleMany": "Pilih tempat",
+    "intro": "Di mana {{addon}} harus menghubungi Anda? Tidak ada yang berubah sampai Anda mengonfirmasi.",
+    "loading": "Mencari tempat",
+    "search": "Cari tempat",
+    "noMatch": "Tidak ada tempat yang cocok dengan “{{query}}”.",
+    "none": "Belum ada tempat untuk dipilih.",
+    "group": {
+      "suggested": "Disarankan",
+      "other": "Tempat lain",
+      "unavailable": "Tidak tersedia"
+    },
+    "inbox": "Notifikasi LocalAI",
+    "own": "Obrolan Anda",
+    "nameless": {
+      "channel": "Kanal tanpa nama",
+      "group": "Grup tanpa nama",
+      "direct": "Obrolan langsung"
+    },
+    "added": "Ditambahkan",
+    "mark": {
+      "direct": "Obrolan langsung",
+      "strangers": "Hanya orang asing yang menulis di sini",
+      "unverified": "Orang yang belum diverifikasi dapat membaca"
+    },
+    "why": {
+      "off": "Koneksi {{bot}} nonaktif.",
+      "addonOff": "Add-on yang menjalankan {{bot}} nonaktif.",
+      "removed": "Koneksinya sudah dihapus.",
+      "noAccess": "Anda belum boleh memakai koneksi. Hubungi administrator."
+    },
+    "fix": {
+      "turnOn": "Aktifkan",
+      "addon": "Aktifkan add-on"
+    },
+    "issue": {
+      "scope": "{{bot}} tidak dapat menampilkan semua kanalnya. Tambahkan cakupan {{scope}} ke aplikasi, lalu periksa lagi.",
+      "partial": "Sebagian kanal {{bot}} tidak terbaca tepat waktu dan tidak ditampilkan."
+    },
+    "checkAgain": "Periksa lagi",
+    "empty": {
+      "title": "Tambahkan koneksi dulu",
+      "body": "Koneksi adalah bot atau akun yang Anda tautkan. Koneksi dibuka di tab baru; kembali ke sini dan kanalnya akan muncul.",
+      "add": "Tambahkan koneksi"
+    },
+    "consent": {
+      "post": "{{addon}} akan dapat mengirim ke {{places}}.",
+      "inbox": "{{addon}} akan dapat menambah notifikasi LocalAI Anda.",
+      "unverified": "Orang yang belum Anda verifikasi dapat membaca {{places}}."
+    },
+    "useOne": "Pakai tempat ini",
+    "useMany": "Pakai {{count}} tempat",
+    "partlySaved": "Tempat yang sudah ditambahkan: {{count}}.",
+    "answer": {
+      "title": "Siapa yang boleh menjawab",
+      "me": "Hanya saya",
+      "verified": "Orang terverifikasi",
+      "everyone": "Semua orang di sini",
+      "meHelp": "Akun terverifikasi yang Anda tandai “Ini saya”.",
+      "verifiedHelp": "Siapa pun yang terverifikasi di koneksi ini.",
+      "everyoneHelp": "Setiap anggota kanal.",
+      "everyoneWarn": "Anggota mana pun lalu dapat menyetujui pekerjaan atas nama Anda."
+    },
+    "answeredBy": "Penjawab: {{who}}",
+    "verify": {
+      "none": "Tidak ada akun di {{bot}} yang ditandai sebagai Anda, jadi jawaban Anda tidak akan diterima.",
+      "expired": "Verifikasi Anda di {{bot}} sudah berakhir. Verifikasi lagi agar tetap bisa menjawab.",
+      "expiring": "Verifikasi Anda di {{bot}} berakhir {{time}}. Verifikasi lagi agar tetap bisa menjawab.",
+      "ok": "Anda sudah terverifikasi di {{bot}}.",
+      "me": "Ini saya",
+      "meHelp": "Dapat menyerahkan pekerjaan ke agen Anda yang lain dari obrolan ini.",
+      "start": "Verifikasi orang",
+      "codeTitle": "Kode verifikasi Anda",
+      "codeHelp": "Kirim kode ini ke bot sebagai pesan langsung dari akun yang akan diverifikasi. Kode ini hanya ditampilkan sekarang, berlaku sekali, dan kedaluwarsa pada {{time}}.",
+      "codeGone": "Kode sudah kedaluwarsa. Buat yang baru jika orang tersebut belum terverifikasi.",
+      "done": "Terverifikasi: {{sender}}.",
+      "hide": "Sembunyikan kode",
+      "full": "Tiga orang sudah terverifikasi. Hapus satu untuk memverifikasi yang lain."
+    },
+    "test": {
+      "send": "Kirim uji coba",
+      "named": "Kirim uji coba ke {{place}}",
+      "sent": "Uji coba terkirim.",
+      "queued": "Uji coba menunggu di antrean kirim. Hasilnya muncul sebagai pengiriman terakhir.",
+      "failed": "Uji coba gagal: {{reason}}"
+    },
+    "problem": {
+      "off": "koneksi nonaktif",
+      "queue_full": "antrean kirim penuh",
+      "removed": "sudah dihapus",
+      "unavailable": "tempat tidak tersedia",
+      "failed": "tidak dapat dikirim"
+    },
+    "lastOk": "Terakhir terkirim {{time}}",
+    "lastFailed": "Gagal {{time}}: {{reason}}",
+    "lastNever": "Belum ada yang dikirim ke sini",
+    "remove": {
+      "action": "Hapus",
+      "named": "Hapus {{place}}",
+      "title": "Hapus tempat ini?",
+      "message": "{{addon}} berhenti mengirim ke sana, untuk semua yang memakai tempat ini. Pesan yang antre tidak dikirim.",
+      "confirm": "Hapus tempat"
+    },
+    "manage": "Opsi",
+    "manageNamed": "Opsi untuk {{place}}",
+    "state": {
+      "unavailable": "Tidak tersedia",
+      "verify": "Verifikasi untuk menjawab",
+      "expiring": "Verifikasi Anda di {{bot}} segera berakhir."
+    },
+    "granted": {
+      "title": "Tempat ia menghubungi Anda",
+      "note": "Memilih tempat mengizinkannya mengirim ke sana. Bot tidak mulai mendengarkan atau menjawab di sana. Perubahan langsung berlaku.",
+      "choose": "Pilih tempat",
+      "emptyTitle": "Belum ada tempat dipilih",
+      "emptyBody": "Pilih kanal, obrolan Anda sendiri, atau notifikasi LocalAI.",
+      "emptyNoConnection": "Pilih tempat untuk menambah koneksi, atau pakai notifikasi LocalAI."
+    },
+    "defaults": {
+      "title": "Pengiriman bawaan",
+      "note": "Koneksi mana menerima apa bila tidak ada pilihan yang lebih spesifik. Pesan dikirim ke obrolan notifikasinya."
+    },
+    "saved": {
+      "title": "Kanal tersimpan",
+      "paused": "Dijeda, konfirmasi lagi",
+      "pausedHelp": "Koneksi tidak lagi mengizinkan kanal ini. Konfirmasi agar tetap mengirim ke sana.",
+      "unknownHelp": "LocalAI tidak lagi mengenal kanal ini. Daftarkan di koneksi untuk mengonfirmasi, atau hapus.",
+      "confirm": "Konfirmasi lagi"
+    },
+    "rail": "Mengirim ke",
+    "summary": "Mengirim ke {{places}}"
   }
 }

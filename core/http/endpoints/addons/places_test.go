@@ -174,6 +174,19 @@ var _ = Describe("the place routes", func() {
 		Expect(body).NotTo(ContainSubstring(`"C1"`))
 	})
 
+	It("names the place of a channel saved before places existed", func() {
+		_, err := store.Put(ctx, owner, "notes", "mine", "", time.Now())
+		Expect(err).NotTo(HaveOccurred())
+		_, err = store.SetAgents(ctx, owner, "notes", nil, time.Now(), delegations.WithConnections([]delegations.Connection{{Binding: "mine", Channels: []string{"C1", "C2"}}}))
+		Expect(err).NotTo(HaveOccurred())
+		_, body, _ := req(http.MethodGet, "notes/places", "")
+		Expect(view(body).Channels).To(Equal([]SavedChannelView{
+			{Binding: "mine", Channel: "C1", Place: c1},
+			{Binding: "mine", Channel: "C2", Place: studio.PlaceIDOf("mine", "C2")},
+		}))
+		Expect(view(body).Grants).To(BeEmpty())
+	})
+
 	It("grants a place and returns what an add-on sends with, then shows its last delivery and removes it", func() {
 		code, body, _ := req(http.MethodPut, "notes/places", `{"place":"`+c1+`","answer":"everyone"}`)
 		Expect(code).To(Equal(200), body)

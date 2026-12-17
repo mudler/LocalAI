@@ -371,8 +371,14 @@ export function useSetupPanel(app, { role: askedRole = '', language, onApplied }
     }
   }
 
+  // A first place makes the delegation: the page's copy learns its ID, so a
+  // later save does not take it for a change made elsewhere.
+  const noteDelegation = useCallback((id) => {
+    if (id) setData(d => (d && !d.view.delegation ? { ...d, view: { ...d.view, delegation: id } } : d))
+  }, [])
+
   return {
-    addonId, asks, view, data, loadError, retry: () => setAttempt(n => n + 1), models,
+    noteDelegation, addonId, asks, view, data, loadError, retry: () => setAttempt(n => n + 1), models,
     steps, step, setStep, role, chooseRole, agent, choose, create, agents, state, stored,
     options, ticks, text, setTicks, setText, changes,
     tools, toolsReady,

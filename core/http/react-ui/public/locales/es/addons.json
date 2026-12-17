@@ -1855,7 +1855,7 @@
       },
       "channelGone": {
         "title": "Un canal de {{name}} no está disponible",
-        "text": "Elimina el canal o vuelve a aprobarlo en Mensajería."
+        "text": "Quítelo de los canales guardados o confírmelo de nuevo."
       },
       "bindingNoChat": {
         "title": "{{name}} no tiene un chat para notificaciones",
@@ -2010,11 +2010,8 @@
     "useDefault": "Usar de forma predeterminada",
     "defaultHelp": "Cuando el complemento use la configuración predeterminada, enviará todos los tipos de mensaje seleccionados al chat de notificaciones.",
     "defaultChat": "Chat de notificaciones · {{chat}}",
-    "noDefault": "El envío predeterminado requiere un chat de notificaciones. Puedes autorizar canales individuales de todos modos.",
+    "noDefault": "La entrega predeterminada necesita un chat de notificaciones. Un lugar no.",
     "explicitOnly": "Solo al seleccionar",
-    "channels": "Canales que puede usar este complemento",
-    "channelsHelp": "Permite que el complemento envíe los tipos de mensaje seleccionados a estos canales sin cambiar el chat de notificaciones.",
-    "noChannels": "Aprueba canales en Mensajería para que aparezcan aquí.",
     "stale": "{{channel}} (no disponible)",
     "missing": "Ninguna conexión predeterminada puede recibir {{purposes}}. Las notificaciones de LocalAI están desactivadas.",
     "noteReminders": "Los recordatorios van a las conexiones que elijas aquí.",
@@ -2272,5 +2269,138 @@
     "adds_one": "Añade {{count}} herramienta: {{names}}",
     "adds_other": "Añade {{count}} herramientas: {{names}}",
     "addsNone": "No añade ninguna herramienta ahora."
+  },
+  "places": {
+    "title": "Elegir un lugar",
+    "titleMany": "Elegir lugares",
+    "intro": "¿Dónde debe avisarle {{addon}}? Nada cambia hasta que confirme.",
+    "loading": "Buscando lugares",
+    "search": "Buscar lugares",
+    "noMatch": "Ningún lugar coincide con «{{query}}».",
+    "none": "Todavía no hay ningún lugar para elegir.",
+    "group": {
+      "suggested": "Sugeridos",
+      "other": "Otros lugares",
+      "unavailable": "No disponibles"
+    },
+    "inbox": "Notificaciones de LocalAI",
+    "own": "Su chat",
+    "nameless": {
+      "channel": "Canal sin nombre",
+      "group": "Grupo sin nombre",
+      "direct": "Chat directo"
+    },
+    "added": "Añadido",
+    "mark": {
+      "direct": "Chat directo",
+      "strangers": "Solo han escrito desconocidos",
+      "unverified": "Personas no verificadas pueden leerlo"
+    },
+    "why": {
+      "off": "La conexión {{bot}} está desactivada.",
+      "addonOff": "El complemento de {{bot}} está desactivado.",
+      "removed": "Su conexión se eliminó.",
+      "noAccess": "Ahora no puede usar conexiones. Pídalo a un administrador."
+    },
+    "fix": {
+      "turnOn": "Activar",
+      "addon": "Activar el complemento"
+    },
+    "issue": {
+      "scope": "{{bot}} no puede listar todos sus canales. Añada el permiso {{scope}} a la aplicación y compruebe de nuevo.",
+      "partial": "Algunos canales de {{bot}} no se leyeron a tiempo y faltan."
+    },
+    "checkAgain": "Comprobar de nuevo",
+    "empty": {
+      "title": "Primero añada una conexión",
+      "body": "Una conexión es un bot o una cuenta que usted vincula. Se abre en otra pestaña; vuelva aquí y aparecerán sus canales.",
+      "add": "Añadir una conexión"
+    },
+    "consent": {
+      "post": "{{addon}} podrá publicar en {{places}}.",
+      "inbox": "{{addon}} podrá añadir avisos a sus notificaciones de LocalAI.",
+      "unverified": "Personas que no ha verificado pueden leer {{places}}."
+    },
+    "useOne": "Usar este lugar",
+    "useMany": "Usar {{count}} lugares",
+    "partlySaved": "Lugares ya añadidos: {{count}}.",
+    "answer": {
+      "title": "Quién puede responder",
+      "me": "Solo yo",
+      "verified": "Personas verificadas",
+      "everyone": "Todos aquí",
+      "meHelp": "Una cuenta verificada que marcó como «Soy yo».",
+      "verifiedHelp": "Cualquier persona verificada en esta conexión.",
+      "everyoneHelp": "Todos los miembros del canal.",
+      "everyoneWarn": "Así, cualquier miembro podrá aprobar trabajo en su nombre."
+    },
+    "answeredBy": "Responden: {{who}}",
+    "verify": {
+      "none": "Ninguna cuenta de {{bot}} está marcada como suya, así que no se aceptarían sus respuestas.",
+      "expired": "Su verificación en {{bot}} terminó. Verifíquese de nuevo para seguir respondiendo.",
+      "expiring": "Su verificación en {{bot}} termina {{time}}. Verifíquese de nuevo para seguir respondiendo.",
+      "ok": "Está verificado en {{bot}}.",
+      "me": "Soy yo",
+      "meHelp": "Puede encargar trabajo a tus otros agentes desde este chat.",
+      "start": "Verificar a una persona",
+      "codeTitle": "Tu código de verificación",
+      "codeHelp": "Envía este código al bot como mensaje directo desde la cuenta que quieres verificar. Solo se muestra ahora, sirve una vez y caduca a las {{time}}.",
+      "codeGone": "El código caducó. Genera uno nuevo si la persona aún no está verificada.",
+      "done": "Verificado: {{sender}}.",
+      "hide": "Ocultar el código",
+      "full": "Ya hay tres personas verificadas. Quita una para verificar otra."
+    },
+    "test": {
+      "send": "Enviar prueba",
+      "named": "Enviar una prueba a {{place}}",
+      "sent": "Prueba enviada.",
+      "queued": "La prueba espera en la cola de envío. El resultado aparecerá como último envío.",
+      "failed": "La prueba falló: {{reason}}"
+    },
+    "problem": {
+      "off": "la conexión está desactivada",
+      "queue_full": "la cola de envío está llena",
+      "removed": "se eliminó",
+      "unavailable": "el lugar no está disponible",
+      "failed": "no se pudo enviar"
+    },
+    "lastOk": "Último envío {{time}}",
+    "lastFailed": "Falló {{time}}: {{reason}}",
+    "lastNever": "Aún no se ha enviado nada aquí",
+    "remove": {
+      "action": "Quitar",
+      "named": "Quitar {{place}}",
+      "title": "¿Quitar este lugar?",
+      "message": "{{addon}} dejará de enviar allí, para todo lo que use este lugar. Los mensajes en cola no se envían.",
+      "confirm": "Quitar lugar"
+    },
+    "manage": "Opciones",
+    "manageNamed": "Opciones de {{place}}",
+    "state": {
+      "unavailable": "No disponible",
+      "verify": "Verifíquese para responder",
+      "expiring": "Su verificación en {{bot}} termina pronto."
+    },
+    "granted": {
+      "title": "Dónde le avisa",
+      "note": "Elegir un lugar permite enviar allí. El bot no empieza a escuchar ni a responder allí. Los cambios se aplican al momento.",
+      "choose": "Elegir lugares",
+      "emptyTitle": "Aún no hay lugares elegidos",
+      "emptyBody": "Elija un canal, su propio chat o las notificaciones de LocalAI.",
+      "emptyNoConnection": "Elija lugares para añadir una conexión o usar las notificaciones de LocalAI."
+    },
+    "defaults": {
+      "title": "Entrega predeterminada",
+      "note": "Qué conexión recibe qué cuando no se elige nada más concreto. Va al chat de notificaciones de esa conexión."
+    },
+    "saved": {
+      "title": "Canales guardados",
+      "paused": "En pausa, confirme de nuevo",
+      "pausedHelp": "La conexión ya no permite este canal. Confírmelo para seguir enviando allí.",
+      "unknownHelp": "LocalAI ya no conoce este canal. Añádalo en la conexión para confirmarlo, o quítelo.",
+      "confirm": "Confirmar de nuevo"
+    },
+    "rail": "Envía a",
+    "summary": "Envía a {{places}}"
   }
 }

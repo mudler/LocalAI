@@ -65,7 +65,7 @@ Some add-ons ask to act for you when you are not using them, for example to send
 
 #### Places
 
-A place is where an add-on can reach you: a channel or chat of one of your bots, or LocalAI notifications. You choose the place, and that choice alone lets the add-on send there. It does not make the bot listen or answer in that channel. You choose from a list; there is no chat ID to type, and another person's direct chat is never in it. To add a channel that is missing, list it on the connection. You can send a test message to a place, choose who may answer the add-on's questions there (only you, verified people or everyone in the channel), see whether the last message arrived, and remove the place. Only you can do this, from your own browser. The routes are in the [host operations reference]({{% relref "/addons/contract-reference/host-operations" %}}).
+A place is where an add-on can reach you: a channel or chat of one of your bots, or LocalAI notifications. On the add-on's page, **Where it reaches you** lists its places; **Choose places** opens the picker. An add-on can also open the same picker, which saves only what you confirm. You choose the place, and that choice alone lets the add-on send there. It does not make the bot listen or answer in that channel. You choose from a list; there is no chat ID to type, and another person's direct chat is never in it. To add a channel that is missing, list it on the connection. You can send a test message to a place, choose who may answer the add-on's questions there (only you, verified people or everyone in the channel), see whether the last message arrived, and remove the place. Only you can do this, from your own browser. The routes are in the [host operations reference]({{% relref "/addons/contract-reference/host-operations" %}}).
 
 #### Set it up with an agent
 
@@ -88,11 +88,12 @@ on that connection. Existing connections keep their previous behavior.
 New connections start with the switch off. You can still select them inside
 an add-on that supports individual destinations.
 
-Approve a channel in **Messaging**, then select it in **Your setup** to
-let this add-on use it. You can select several channels on one connection.
-An add-on can send directly to one of them even without a default chat.
-Selecting a channel here leaves the connection's notification chat unchanged.
-Remove the channel from **Your setup** to revoke access for this add-on.
+To send to a channel, choose it as a place (see [Places](#places)). You do not
+approve it on the connection first. A channel that you selected here before
+places existed stays listed under **Saved channels**. If the connection no longer
+allows it, it shows as **Paused** until you confirm it again, which adds it as a
+place. An add-on can send to a place even when the connection has no default chat,
+and choosing a place leaves the connection's notification chat unchanged.
 If a selected channel disappears, choose another one. LocalAI will not
 redirect messages addressed to the missing channel.
 

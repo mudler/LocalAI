@@ -269,8 +269,14 @@ export function useDelegation(app, { onSaved, onUndone, revision = 0 } = {}) {
   const changes = draftChanges(view, draft, choices)
   const confirm = Boolean(view) && (needsConfirm(view, asks, keep) || stale !== null)
 
+  // A first place makes the delegation: the page's copy learns its ID, so a
+  // later save does not take it for a change made elsewhere.
+  const noteDelegation = useCallback((id) => {
+    if (id) setView(v => (v && !v.delegation ? { ...v, delegation: id } : v))
+  }, [])
+
   return {
-    addonId, asks, anyAsk, view, status, loadError, reading, models, draft, choices, stale, busy, error,
+    noteDelegation, addonId, asks, anyAsk, view, status, loadError, reading, models, draft, choices, stale, busy, error,
     retry: () => setAttempt(n => n + 1),
     edit, pickAgent, setTools, markReviewed, addAgent, addOther, removeAgent, giveRole, takeRole, discard, save, stop,
     stored, picks, severalAllowed, tooMany, blocked, changes, confirm, keep,

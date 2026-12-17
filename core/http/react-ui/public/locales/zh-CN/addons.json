@@ -1855,7 +1855,7 @@
       },
       "channelGone": {
         "title": "{{name}} 上的一个频道不可用",
-        "text": "请移除此频道或在消息设置中重新批准。"
+        "text": "请从已保存的频道中移除，或重新确认。"
       },
       "bindingNoChat": {
         "title": "{{name}} 没有用于通知的聊天",
@@ -2011,11 +2011,8 @@
     "useDefault": "默认使用",
     "defaultHelp": "当插件使用默认设置时，将所有选中的消息类型发送到通知聊天。",
     "defaultChat": "通知聊天 · {{chat}}",
-    "noDefault": "默认发送需要通知聊天。你仍然可以在下方授权各个频道。",
+    "noDefault": "默认投递需要通知聊天。位置则不需要。",
     "explicitOnly": "仅在选中时使用",
-    "channels": "此插件可使用的频道",
-    "channelsHelp": "允许插件将选中的消息类型发送到这些频道，通知聊天保持不变。",
-    "noChannels": "在消息设置中批准频道后，即可在此处选择。",
     "stale": "{{channel}}（不可用）",
     "noteReminders": "提醒会发送到你在这里选择的连接。",
     "everything": "全部",
@@ -2272,5 +2269,138 @@
     "adds_one": "新增 {{count}} 个工具：{{names}}",
     "adds_other": "新增 {{count}} 个工具：{{names}}",
     "addsNone": "现在不新增工具。"
+  },
+  "places": {
+    "title": "选择位置",
+    "titleMany": "选择位置",
+    "intro": "{{addon}} 应该在哪里联系你？确认之前不会有任何改动。",
+    "loading": "正在查找位置",
+    "search": "搜索位置",
+    "noMatch": "没有与“{{query}}”匹配的位置。",
+    "none": "还没有可选的位置。",
+    "group": {
+      "suggested": "推荐",
+      "other": "其他位置",
+      "unavailable": "不可用"
+    },
+    "inbox": "LocalAI 通知",
+    "own": "你的聊天",
+    "nameless": {
+      "channel": "未命名频道",
+      "group": "未命名群组",
+      "direct": "私聊"
+    },
+    "added": "已添加",
+    "mark": {
+      "direct": "私聊",
+      "strangers": "只有陌生人在此发过言",
+      "unverified": "未验证的人可以阅读"
+    },
+    "why": {
+      "off": "连接 {{bot}} 已关闭。",
+      "addonOff": "运行 {{bot}} 的附加组件已关闭。",
+      "removed": "它的连接已被移除。",
+      "noAccess": "你目前无法使用连接。请联系管理员。"
+    },
+    "fix": {
+      "turnOn": "开启",
+      "addon": "开启附加组件"
+    },
+    "issue": {
+      "scope": "{{bot}} 无法列出全部频道。请为应用添加 {{scope}} 权限范围，然后重新检查。",
+      "partial": "{{bot}} 的部分频道未能及时读取，因此缺失。"
+    },
+    "checkAgain": "重新检查",
+    "empty": {
+      "title": "请先添加连接",
+      "body": "连接是你关联的机器人或账户。它会在新标签页中打开；回到这里即可看到它的频道。",
+      "add": "添加连接"
+    },
+    "consent": {
+      "post": "{{addon}} 将可以在 {{places}} 中发消息。",
+      "inbox": "{{addon}} 将可以向你的 LocalAI 通知添加内容。",
+      "unverified": "你未验证的人可以阅读 {{places}}。"
+    },
+    "useOne": "使用此位置",
+    "useMany": "使用 {{count}} 个位置",
+    "partlySaved": "已添加的位置：{{count}}。",
+    "answer": {
+      "title": "谁可以回复",
+      "me": "仅我自己",
+      "verified": "已验证的人",
+      "everyone": "这里的所有人",
+      "meHelp": "你标记为“这是我本人”的已验证账户。",
+      "verifiedHelp": "在此连接上验证过的任何人。",
+      "everyoneHelp": "频道中的每个成员。",
+      "everyoneWarn": "这样任何成员都能以你的名义批准操作。"
+    },
+    "answeredBy": "回复者：{{who}}",
+    "verify": {
+      "none": "{{bot}} 上没有标记为你本人的账户，因此你的回复不会被接受。",
+      "expired": "你在 {{bot}} 上的验证已结束。请重新验证以继续回复。",
+      "expiring": "你在 {{bot}} 上的验证将于 {{time}} 结束。请重新验证以继续回复。",
+      "ok": "你已在 {{bot}} 上通过验证。",
+      "me": "这是我本人",
+      "meHelp": "可以在此聊天中把工作交给你的其他智能体。",
+      "start": "验证某人",
+      "codeTitle": "你的验证码",
+      "codeHelp": "请用要验证的账户把此代码私信发给机器人。它只显示这一次，只能使用一次，并在 {{time}} 过期。",
+      "codeGone": "代码已过期。如果此人尚未验证，请重新生成。",
+      "done": "已验证：{{sender}}。",
+      "hide": "隐藏代码",
+      "full": "已验证三个人。请先移除一个，再验证其他人。"
+    },
+    "test": {
+      "send": "发送测试",
+      "named": "向 {{place}} 发送测试",
+      "sent": "测试已发送。",
+      "queued": "测试正在发送队列中等待。结果会显示为最近一次投递。",
+      "failed": "测试失败：{{reason}}"
+    },
+    "problem": {
+      "off": "连接已关闭",
+      "queue_full": "发送队列已满",
+      "removed": "已被移除",
+      "unavailable": "位置不可用",
+      "failed": "无法发送"
+    },
+    "lastOk": "最近发送 {{time}}",
+    "lastFailed": "失败 {{time}}：{{reason}}",
+    "lastNever": "尚未向这里发送任何内容",
+    "remove": {
+      "action": "移除",
+      "named": "移除 {{place}}",
+      "title": "移除此位置？",
+      "message": "{{addon}} 将不再向那里发送，使用此位置的所有内容都受影响。排队中的消息不会发送。",
+      "confirm": "移除位置"
+    },
+    "manage": "选项",
+    "manageNamed": "{{place}} 的选项",
+    "state": {
+      "unavailable": "不可用",
+      "verify": "需验证后回复",
+      "expiring": "你在 {{bot}} 上的验证即将结束。"
+    },
+    "granted": {
+      "title": "联系你的位置",
+      "note": "选择位置即允许向那里发送。机器人不会因此在那里监听或回复。改动立即生效。",
+      "choose": "选择位置",
+      "emptyTitle": "尚未选择位置",
+      "emptyBody": "选择一个频道、你自己的聊天或 LocalAI 通知。",
+      "emptyNoConnection": "点击“选择位置”添加连接，或使用 LocalAI 通知。"
+    },
+    "defaults": {
+      "title": "默认投递",
+      "note": "未作更具体选择时由哪个连接接收什么内容。消息发送到该连接的通知聊天。"
+    },
+    "saved": {
+      "title": "已保存的频道",
+      "paused": "已暂停，请重新确认",
+      "pausedHelp": "该连接不再允许此频道。确认后继续向那里发送。",
+      "unknownHelp": "LocalAI 已无法识别此频道。请在连接中列出它后确认，或将其移除。",
+      "confirm": "重新确认"
+    },
+    "rail": "发送到",
+    "summary": "发送到 {{places}}"
   }
 }

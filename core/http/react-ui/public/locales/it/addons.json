@@ -1855,7 +1855,7 @@
       },
       "channelGone": {
         "title": "Un canale di {{name}} non è disponibile",
-        "text": "Rimuovi il canale o approvalo di nuovo in Messaggistica."
+        "text": "Rimuovilo dai canali salvati o confermalo di nuovo."
       },
       "bindingNoChat": {
         "title": "{{name}} non ha una chat per le notifiche",
@@ -2011,11 +2011,8 @@
     "useDefault": "Usa per impostazione predefinita",
     "defaultHelp": "Invia tutti i tipi di messaggio selezionati alla chat delle notifiche quando l’add-on usa le impostazioni predefinite.",
     "defaultChat": "Chat delle notifiche · {{chat}}",
-    "noDefault": "Per l’invio predefinito serve una chat delle notifiche. Puoi comunque autorizzare i singoli canali qui sotto.",
+    "noDefault": "La consegna predefinita richiede una chat delle notifiche. Un posto no.",
     "explicitOnly": "Solo se selezionata",
-    "channels": "Canali che l’add-on può usare",
-    "channelsHelp": "Consenti all’add-on di inviare i tipi di messaggio selezionati a questi canali senza cambiare la chat delle notifiche.",
-    "noChannels": "Approva i canali in Messaggistica per visualizzarli qui.",
     "stale": "{{channel}} (non disponibile)",
     "noteReminders": "I promemoria vanno alle connessioni che scegli qui.",
     "everything": "Tutto",
@@ -2272,5 +2269,138 @@
     "adds_one": "Aggiunge {{count}} strumento: {{names}}",
     "adds_other": "Aggiunge {{count}} strumenti: {{names}}",
     "addsNone": "Ora non aggiunge strumenti."
+  },
+  "places": {
+    "title": "Scegli un posto",
+    "titleMany": "Scegli i posti",
+    "intro": "Dove deve raggiungerti {{addon}}? Non cambia nulla finché non confermi.",
+    "loading": "Ricerca dei posti",
+    "search": "Cerca un posto",
+    "noMatch": "Nessun posto corrisponde a “{{query}}”.",
+    "none": "Non c’è ancora nessun posto da scegliere.",
+    "group": {
+      "suggested": "Suggeriti",
+      "other": "Altri posti",
+      "unavailable": "Non disponibili"
+    },
+    "inbox": "Notifiche di LocalAI",
+    "own": "La tua chat",
+    "nameless": {
+      "channel": "Canale senza nome",
+      "group": "Gruppo senza nome",
+      "direct": "Chat diretta"
+    },
+    "added": "Aggiunto",
+    "mark": {
+      "direct": "Chat diretta",
+      "strangers": "Qui hanno scritto solo sconosciuti",
+      "unverified": "Persone non verificate possono leggere"
+    },
+    "why": {
+      "off": "La connessione {{bot}} è disattivata.",
+      "addonOff": "Il componente aggiuntivo di {{bot}} è disattivato.",
+      "removed": "La sua connessione è stata rimossa.",
+      "noAccess": "Ora non puoi usare le connessioni. Chiedi a un amministratore."
+    },
+    "fix": {
+      "turnOn": "Attiva",
+      "addon": "Attiva il componente"
+    },
+    "issue": {
+      "scope": "{{bot}} non può elencare tutti i suoi canali. Aggiungi lo scope {{scope}} all’app, poi controlla di nuovo.",
+      "partial": "Alcuni canali di {{bot}} non sono stati letti in tempo e mancano."
+    },
+    "checkAgain": "Controlla di nuovo",
+    "empty": {
+      "title": "Aggiungi prima una connessione",
+      "body": "Una connessione è un bot o un account che colleghi. Si apre in una nuova scheda: torna qui e compaiono i suoi canali.",
+      "add": "Aggiungi una connessione"
+    },
+    "consent": {
+      "post": "{{addon}} potrà scrivere in {{places}}.",
+      "inbox": "{{addon}} potrà aggiungere voci alle tue notifiche di LocalAI.",
+      "unverified": "Persone che non hai verificato possono leggere {{places}}."
+    },
+    "useOne": "Usa questo posto",
+    "useMany": "Usa {{count}} posti",
+    "partlySaved": "Posti già aggiunti: {{count}}.",
+    "answer": {
+      "title": "Chi può rispondere",
+      "me": "Solo io",
+      "verified": "Persone verificate",
+      "everyone": "Tutti qui",
+      "meHelp": "Un account verificato che hai segnato con “Sono io”.",
+      "verifiedHelp": "Qualsiasi persona verificata su questa connessione.",
+      "everyoneHelp": "Tutti i membri del canale.",
+      "everyoneWarn": "Qualsiasi membro potrà così approvare lavori a tuo nome."
+    },
+    "answeredBy": "Risponde: {{who}}",
+    "verify": {
+      "none": "Nessun account su {{bot}} è segnato come tuo, quindi le tue risposte non sarebbero accettate.",
+      "expired": "La tua verifica su {{bot}} è terminata. Verificati di nuovo per continuare a rispondere.",
+      "expiring": "La tua verifica su {{bot}} termina {{time}}. Verificati di nuovo per continuare a rispondere.",
+      "ok": "Sei verificato su {{bot}}.",
+      "me": "Sono io",
+      "meHelp": "Da questa chat può passare lavoro ai tuoi altri agenti.",
+      "start": "Verifica una persona",
+      "codeTitle": "Il tuo codice di verifica",
+      "codeHelp": "Invia questo codice al bot come messaggio diretto dall'account da verificare. Viene mostrato solo ora, vale una sola volta e scade alle {{time}}.",
+      "codeGone": "Il codice è scaduto. Creane uno nuovo se la persona non è ancora verificata.",
+      "done": "Verificato: {{sender}}.",
+      "hide": "Nascondi il codice",
+      "full": "Tre persone sono verificate. Rimuovine una per verificarne un'altra."
+    },
+    "test": {
+      "send": "Invia prova",
+      "named": "Invia una prova a {{place}}",
+      "sent": "Prova inviata.",
+      "queued": "La prova è in coda di invio. L’esito comparirà come ultima consegna.",
+      "failed": "La prova non è riuscita: {{reason}}"
+    },
+    "problem": {
+      "off": "la connessione è disattivata",
+      "queue_full": "la coda di invio è piena",
+      "removed": "è stato rimosso",
+      "unavailable": "il posto non è disponibile",
+      "failed": "invio non riuscito"
+    },
+    "lastOk": "Ultimo invio {{time}}",
+    "lastFailed": "Non riuscito {{time}}: {{reason}}",
+    "lastNever": "Qui non è ancora stato inviato nulla",
+    "remove": {
+      "action": "Rimuovi",
+      "named": "Rimuovi {{place}}",
+      "title": "Rimuovere questo posto?",
+      "message": "{{addon}} smette di inviare lì, per tutto ciò che usa questo posto. I messaggi in coda non vengono inviati.",
+      "confirm": "Rimuovi il posto"
+    },
+    "manage": "Opzioni",
+    "manageNamed": "Opzioni per {{place}}",
+    "state": {
+      "unavailable": "Non disponibile",
+      "verify": "Verificati per rispondere",
+      "expiring": "La tua verifica su {{bot}} sta per scadere."
+    },
+    "granted": {
+      "title": "Dove ti raggiunge",
+      "note": "Scegliere un posto permette di inviare lì. Il bot non inizia ad ascoltare né a rispondere lì. Le modifiche valgono subito.",
+      "choose": "Scegli i posti",
+      "emptyTitle": "Nessun posto scelto",
+      "emptyBody": "Scegli un canale, la tua chat o le notifiche di LocalAI.",
+      "emptyNoConnection": "Scegli i posti per aggiungere una connessione o usare le notifiche di LocalAI."
+    },
+    "defaults": {
+      "title": "Consegna predefinita",
+      "note": "Quale connessione riceve cosa quando non è scelto nulla di più preciso. Arriva nella sua chat delle notifiche."
+    },
+    "saved": {
+      "title": "Canali salvati",
+      "paused": "In pausa, conferma di nuovo",
+      "pausedHelp": "La connessione non consente più questo canale. Confermalo per continuare a inviare lì.",
+      "unknownHelp": "LocalAI non conosce più questo canale. Aggiungilo alla connessione per confermarlo, oppure rimuovilo.",
+      "confirm": "Conferma di nuovo"
+    },
+    "rail": "Invia a",
+    "summary": "Invia a {{places}}"
   }
 }
