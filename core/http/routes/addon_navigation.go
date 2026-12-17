@@ -13,6 +13,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/addons/gateway"
 	"github.com/mudler/LocalAI/core/services/addons/pins"
 	"github.com/mudler/LocalAI/core/services/addons/usersettings"
+	"github.com/mudler/LocalAI/core/services/notify"
 	"github.com/mudler/LocalAI/core/services/studio"
 	"github.com/mudler/LocalAI/core/services/studio/agents"
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
@@ -174,9 +175,47 @@ func RegisterAddonDelegationRoutesFor(e *echo.Echo, a *application.Application, 
 		}
 	}
 	RegisterAddonDelegationRoutes(e, deps, db, a.AddonOwnershipMode(), gate...)
+	RegisterAddonPlaceRoutes(e, placeDeps(a, deps), db, a.AddonOwnershipMode(), gate...)
 	RegisterAgentSetupRoutes(e, agentSetupDeps(a, deps), db, a.AddonOwnershipMode(), gate...)
 	RegisterAddonReminderRoutes(e, reminderDeps(a, deps), db, a.AddonOwnershipMode(), gate...)
 	return nil
+}
+
+// placeDeps wires the place routes. Every frontend answers them itself: the
+// grants and the last deliveries are in the shared store, and a test message
+// goes out through this process's connectors.
+func placeDeps(a *application.Application, d endpoints.DelegationDeps) endpoints.PlaceDeps {
+	deps := endpoints.PlaceDeps{Asks: d.Asks, Store: d.Store, Owner: d.Owner,
+		MayConnect: func(_ context.Context, owner string) bool { return a.AddonOwnerMayConnect(owner) },
+		Places: func() endpoints.PlaceService {
+			if c := a.StudioConnectors(); c != nil {
+				return c
+			}
+			return nil
+		}}
+	if n := a.Notifier(); n != nil {
+		deps.Inbox = func(ctx context.Context, owner, addonID, title string) error {
+			_, err := n.Add(ctx, notify.Notification{Principal: owner, Origin: addonID, Source: notify.SourceAddon,
+				Kind: notify.KindNeedsAttention, Status: notify.StatusOK, Title: title,
+				Code: "addon.notice", Params: map[string]any{"addon": addonID, "name": addonID}})
+			return err
+		}
+	}
+	return deps
+}
+
+// RegisterAddonPlaceRoutes registers the routes of the place picker. A read
+// needs the addons feature; a change or a test also needs the person's own
+// browser session, which the handler checks. No MCP tool maps to them: a model
+// or an add-on must not choose where a person is reached.
+func RegisterAddonPlaceRoutes(e *echo.Echo, deps endpoints.PlaceDeps, db *gorm.DB, ownership string, gate ...echo.MiddlewareFunc) {
+	mode := endpoints.WithOwnership(ownership)
+	read := append(append([]echo.MiddlewareFunc{}, gate...), auth.RequireFeature(db, auth.FeatureAddons))
+	write := append(append([]echo.MiddlewareFunc{}, read...), auth.CSRFMiddleware(), endpoints.BrowserProtection())
+	e.GET("/api/addons/:id/places", endpoints.GetPlaces(deps, db, mode), read...)
+	e.PUT("/api/addons/:id/places", endpoints.PutPlace(deps, db, mode), write...)
+	e.DELETE("/api/addons/:id/places/:destination", endpoints.DeletePlace(deps, db, mode), write...)
+	e.POST("/api/addons/:id/places/test", endpoints.TestPlace(deps, db, mode), write...)
 }
 
 // reminderDeps wires the reminder routes. The records and the inbox are shared

@@ -8,7 +8,9 @@ import (
 	"io"
 	"path/filepath"
 	"strings"
+	"time"
 
+	"github.com/mudler/LocalAI/core/http/auth"
 	"github.com/mudler/LocalAI/core/services/addons"
 	"github.com/mudler/LocalAI/core/services/addons/apps"
 	"github.com/mudler/LocalAI/core/services/addons/delegations"
@@ -76,6 +78,15 @@ func (a *Application) AddonDelegationOwner(user string) string {
 		return studio.AnonymousPrincipal
 	}
 	return user
+}
+
+// AddonOwnerMayConnect says whether the owner of a delegation may use
+// connections now.
+func (a *Application) AddonOwnerMayConnect(owner string) bool {
+	if a.authDB == nil {
+		return owner == studio.AnonymousPrincipal
+	}
+	return addonFeatureCheck(a.authDB)(owner, auth.FeatureConnectors)
 }
 
 // errNoChatHere is the answer of model.chat on a process that runs no models.
@@ -422,6 +433,9 @@ func (a *Application) RegisterAddonDelegated() error {
 		Post: func(ctx context.Context, p hostops.NotifyPost) (bool, []contract.MessageFileResult, error) {
 			c := a.studioConnectors
 			if c == nil {
+				if p.Report != nil {
+					p.Report(delegations.Delivery{At: time.Now(), Reason: "unavailable", Error: "connectors are off on this server"})
+				}
 				return false, nil, hostops.Refusal("connectors are off on this server")
 			}
 			onFail := func() {
@@ -436,7 +450,9 @@ func (a *Application) RegisterAddonDelegated() error {
 			}
 			post := c.PostCheckedAddonMessage
 			if p.Binding.Place {
-				post = c.PostPlaceAddonMessage
+				post = func(ctx context.Context, bindingID, text string, actions []contract.MessageAction, code string, files []connectors.OutboundFile, onFail func(), chat string, check func(context.Context) bool) (bool, []contract.MessageFileResult, error) {
+					return c.PostPlaceAddonMessage(ctx, bindingID, text, actions, code, files, onFail, chat, check, p.Report)
+				}
 			}
 			queued, outcomes, err := post(ctx, p.Binding.ID, p.Text, p.Actions, p.Code, p.Files, onFail, p.Binding.NotifyChat, p.Check)
 			switch {

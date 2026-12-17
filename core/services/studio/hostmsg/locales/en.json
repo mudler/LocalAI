@@ -204,6 +204,7 @@
   "reminder.failed": "Reminder: {title}. (The task {task} did not finish.)",
   "reminder.failed_at": "Reminder: {title} at {when}. (The task {task} did not finish.)",
   "reminder.unchanged": "I could not change this reminder. Change it on the watch's page.",
+  "addon_place.test": "Test message from LocalAI. Messages can reach you here.",
   "addon_action.hint": "Reply with one of: {words}.",
   "addon_action.hint_mention": "Mention the bot and reply with one of: {words}.",
   "addon_action.sent": "Got it: {label}.",

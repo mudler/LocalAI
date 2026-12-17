@@ -18,7 +18,7 @@ type GormStore struct{ db *gorm.DB }
 
 func NewGormStore(db *gorm.DB) (*GormStore, error) {
 	if err := advisorylock.WithLockCtx(context.Background(), db, advisorylock.KeySchemaMigrate, func() error {
-		return db.AutoMigrate(&Delegation{}, &Action{}, &Conversation{})
+		return db.AutoMigrate(&Delegation{}, &Action{}, &Conversation{}, &PlaceDelivery{})
 	}); err != nil {
 		return nil, fmt.Errorf("migrating add-on delegation tables: %w", err)
 	}
@@ -114,6 +114,13 @@ func (s *GormStore) ChangePlaces(ctx context.Context, userID, addonID string, no
 		if err := tx.Save(&d).Error; err != nil {
 			return fmt.Errorf("%w: %w", ErrUnavailable, err)
 		}
+		q := tx.Where("user_id = ? AND addon_id = ?", userID, addonID)
+		if kept := d.destinations(); len(kept) > 0 {
+			q = q.Where("destination_id NOT IN ?", kept)
+		}
+		if err := q.Delete(&PlaceDelivery{}).Error; err != nil {
+			return fmt.Errorf("%w: %w", ErrUnavailable, err)
+		}
 		out = d
 		return nil
 	})
@@ -122,7 +129,7 @@ func (s *GormStore) ChangePlaces(ctx context.Context, userID, addonID string, no
 
 func (s *GormStore) Delete(ctx context.Context, userID, addonID string) error {
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		for _, m := range []any{&Delegation{}, &Conversation{}} {
+		for _, m := range []any{&Delegation{}, &Conversation{}, &PlaceDelivery{}} {
 			if err := tx.Where("user_id = ? AND addon_id = ?", userID, addonID).Delete(m).Error; err != nil {
 				return err
 			}
@@ -269,6 +276,9 @@ func (s *GormStore) DeleteAddon(ctx context.Context, addonID string) error {
 			return err
 		}
 		if err := tx.Where("addon_id = ?", addonID).Delete(&Conversation{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("addon_id = ?", addonID).Delete(&PlaceDelivery{}).Error; err != nil {
 			return err
 		}
 		return tx.Where("addon_id = ?", addonID).Delete(&Action{}).Error

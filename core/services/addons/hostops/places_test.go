@@ -245,4 +245,46 @@ var _ = Describe("granted places of a delegation", func() {
 		Expect(code).NotTo(Equal(http.StatusOK))
 		Expect(posted()).To(HaveLen(1))
 	})
+
+	It("keeps the last delivery of a place: what the sender reports, or why nothing went", func() {
+		d := grant("ann", "notes", "b-ann", ops)
+		connection, destination := d.PlaceSelectors("b-ann", d.Places()[0].Places[0])
+		last := func() delegations.Delivery {
+			got, err := f.store.Deliveries(ctx, "ann", "notes")
+			Expect(err).NotTo(HaveOccurred())
+			return got[destination]
+		}
+		code, out := send("notes", d.ID, connection, destination)
+		Expect(code).To(Equal(http.StatusOK), "%+v", out)
+		Expect(last().At).To(BeZero(), "a queued message has no result yet")
+		f.posts[0].Report(delegations.Delivery{At: time.Now(), OK: true})
+		Expect(last().OK).To(BeTrue())
+		f.posts[0].Report(delegations.Delivery{At: time.Now(), Reason: "channel_not_found", Error: "no such channel"})
+		Expect(last().Reason).To(Equal("channel_not_found"))
+		Expect(last().Error).To(Equal("no such channel"))
+
+		b := f.bindings["b-ann"]
+		b.Enabled = false
+		f.bindings["b-ann"] = b
+		code, _ = send("notes", d.ID, connection, destination)
+		Expect(code).NotTo(Equal(http.StatusOK))
+		Expect(last().OK).To(BeFalse())
+		Expect(last().Reason).To(Equal("unavailable"))
+		Expect(last().Error).To(ContainSubstring("turned off"))
+
+		delete(f.bindings, "b-ann")
+		code, _ = send("notes", d.ID, connection, destination)
+		Expect(code).NotTo(Equal(http.StatusOK))
+		Expect(last().Reason).To(Equal("removed"))
+	})
+
+	It("keeps the last delivery to the inbox place", func() {
+		d := grant("ann", "notes", delegations.InboxPlace, delegations.GrantedPlace{Chat: delegations.InboxPlace})
+		connection, destination := d.PlaceSelectors(delegations.InboxPlace, d.Places()[0].Places[0])
+		code, out := send("notes", d.ID, connection, destination)
+		Expect(code).To(Equal(http.StatusOK), "%+v", out)
+		got, err := f.store.Deliveries(ctx, "ann", "notes")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got[destination].OK).To(BeTrue())
+	})
 })

@@ -204,6 +204,7 @@
   "reminder.failed": "Erinnerung: {title}. (Die Aufgabe {task} wurde nicht fertig.)",
   "reminder.failed_at": "Erinnerung: {title} um {when}. (Die Aufgabe {task} wurde nicht fertig.)",
   "reminder.unchanged": "Ich konnte diese Erinnerung nicht ändern. Ändere sie auf der Seite der Beobachtung.",
+  "addon_place.test": "Testnachricht von LocalAI. Nachrichten können dich hier erreichen.",
   "addon_action.hint": "Antworte mit einem dieser Wörter: {words}.",
   "addon_action.hint_mention": "Erwähne den Bot und antworte mit: {words}.",
   "addon_action.sent": "Erhalten: {label}.",

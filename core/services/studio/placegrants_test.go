@@ -3,6 +3,8 @@ package studio_test
 
 import (
 	"context"
+	"slices"
+	"sync"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -23,6 +25,7 @@ import (
 // nothing else changes in a chat that the bot does not listen to.
 var _ = Describe("places granted to add-ons", func() {
 	ctx := context.Background()
+	const bob = "bob"
 	const code = "K7Q2"
 
 	type rig struct {
@@ -97,7 +100,7 @@ var _ = Describe("places granted to add-ons", func() {
 		Expect(x.store.AddActions(ctx, []delegations.Action{row})).To(Succeed())
 		place := delegations.Action{Delegation: d.ID, AddonID: "notes", UserID: alice, Binding: x.b.ID, Chat: "C2", Route: route}
 		queued, _, err := x.r.conns.PostPlaceAddonMessage(ctx, x.b.ID, "Ready?", []contract.MessageAction{{ID: contract.DelegatedActionsPrefix + token, Label: "OK"}}, code, nil, nil, "C2",
-			func(ctx context.Context) bool { return x.host.NotificationAllowed(ctx, place) })
+			func(ctx context.Context) bool { return x.host.NotificationAllowed(ctx, place) }, nil)
 		return queued, err
 	}
 	reply := func(x *rig, user, text string) {
@@ -141,10 +144,124 @@ var _ = Describe("places granted to add-ons", func() {
 		waitFor("the question", func() bool { return len(posts(x)) == 1 })
 		Expect(texts(x)[0]).To(Equal("Ready?\nMention the bot and reply with one of: OK K7Q2."))
 		_, _, err = x.r.conns.PostPlaceAddonMessage(ctx, x.b.ID, "Ready?", []contract.MessageAction{{ID: contract.DelegatedActionsPrefix + "q2", Label: "OK"}}, code, nil, nil, "D1",
-			func(context.Context) bool { return true })
+			func(context.Context) bool { return true }, nil)
 		Expect(err).NotTo(HaveOccurred())
 		waitFor("the direct question", func() bool { return len(posts(x)) == 2 })
 		Expect(texts(x)[1]).To(Equal("Ready?\nReply with one of: OK K7Q2."))
+	})
+
+	It("tests a place that is not granted: sends the line of the host and grants nothing", func() {
+		x := setup()
+		got, err := x.r.conns.TestPlace(ctx, alice, "notes", studio.PlaceChoice{Binding: x.b.ID, Chat: "C2"})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got.OK).To(BeTrue(), "%+v", got)
+		Expect(got.Queued).To(BeFalse())
+		waitFor("the test", func() bool { return len(posts(x)) == 1 })
+		Expect(texts(x)[0]).To(Equal("Test message from LocalAI. Messages can reach you here."))
+		_, found, err := x.store.Get(ctx, alice, "notes")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(found).To(BeFalse())
+	})
+
+	It("says why a test failed, and keeps it for a granted place", func() {
+		x := setup()
+		d := grant(x, delegations.AnswerMe)
+		_, destination := d.PlaceSelectors(x.b.ID, d.Places()[0].Places[0])
+		x.slack.FailOnce("chat.postMessage", "channel_not_found")
+		got, err := x.r.conns.TestPlace(ctx, alice, "notes", studio.PlaceChoice{PlaceID: studio.PlaceIDOf(x.b.ID, "C2")})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got.OK).To(BeFalse())
+		Expect(got.Error).To(ContainSubstring("channel_not_found"))
+		Expect(got.Reason).NotTo(BeEmpty())
+		kept, err := x.store.Deliveries(ctx, alice, "notes")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(kept[destination].Error).To(Equal(got.Error))
+
+		_, err = ask(x, d, "q1")
+		Expect(err).NotTo(HaveOccurred())
+	})
+
+	It("reports every send to a place, at once and after a wait", func() {
+		x := setup()
+		var mu sync.Mutex
+		var got []delegations.Delivery
+		reports := func() []delegations.Delivery {
+			mu.Lock()
+			defer mu.Unlock()
+			return slices.Clone(got)
+		}
+		send := func() (bool, error) {
+			q, _, err := x.r.conns.PostPlaceAddonMessage(ctx, x.b.ID, "hi", nil, "", nil, nil, "C2",
+				func(context.Context) bool { return true }, func(v delegations.Delivery) {
+					mu.Lock()
+					defer mu.Unlock()
+					got = append(got, v)
+				})
+			return q, err
+		}
+		x.slack.FailOnce("chat.postMessage", "is_archived")
+		_, err := send()
+		Expect(err).To(HaveOccurred())
+		Expect(reports()).To(HaveLen(1))
+		Expect(reports()[0].OK).To(BeFalse())
+		for range 19 {
+			_, err = send()
+			Expect(err).NotTo(HaveOccurred())
+		}
+		queued, err := send()
+		Expect(err).NotTo(HaveOccurred())
+		Expect(queued).To(BeTrue())
+		Expect(reports()).To(HaveLen(20))
+		x.r.sh.clock.Advance(2 * time.Minute)
+		waitFor("the queued report", func() bool { return len(reports()) == 21 })
+		Expect(reports()[20].OK).To(BeTrue())
+	})
+
+	DescribeTable("refuses a test of what is not the caller's",
+		func(choice func(*rig) studio.PlaceChoice, owner string) {
+			x := setup()
+			grant(x, delegations.AnswerMe)
+			_, err := x.r.conns.TestPlace(ctx, owner, "notes", choice(x))
+			Expect(err).To(MatchError(connectors.ErrNotFound))
+			Expect(posts(x)).To(BeEmpty())
+		},
+		Entry("another person's connection", func(x *rig) studio.PlaceChoice { return studio.PlaceChoice{Binding: x.b.ID, Chat: "C2"} }, bob),
+		Entry("another person's place", func(x *rig) studio.PlaceChoice {
+			return studio.PlaceChoice{PlaceID: studio.PlaceIDOf(x.b.ID, "C2")}
+		}, bob),
+		Entry("an unknown place", func(*rig) studio.PlaceChoice { return studio.PlaceChoice{PlaceID: "nope"} }, alice),
+	)
+
+	It("says that a test cannot go on a connection that is off", func() {
+		x := setup()
+		grant(x, delegations.AnswerMe)
+		cur, err := x.r.store.GetBinding(ctx, x.b.ID)
+		Expect(err).NotTo(HaveOccurred())
+		cur.Enabled = false
+		Expect(x.r.store.PutBinding(ctx, cur)).To(Succeed())
+		got, err := x.r.conns.TestPlace(ctx, alice, "notes", studio.PlaceChoice{PlaceID: studio.PlaceIDOf(x.b.ID, "C2")})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got.OK).To(BeFalse())
+		Expect(got.Reason).To(Equal("off"))
+	})
+
+	It("asks the platform again when a refresh is asked for", func() {
+		x := setup()
+		named := func(refresh bool) []string {
+			places, _, err := x.r.conns.Places(ctx, alice, studio.PlaceQuery{Refresh: refresh})
+			Expect(err).NotTo(HaveOccurred())
+			var out []string
+			for _, p := range places {
+				out = append(out, p.Name)
+			}
+			return out
+		}
+		x.slack.AddChannel(slackBot, slacktest.Channel{ID: "C5", Name: "early"})
+		Expect(named(false)).To(ContainElement("early"))
+		x.slack.AddChannel(slackBot, slacktest.Channel{ID: "C6", Name: "late"})
+		x.r.sh.clock.Advance(10 * time.Second)
+		Expect(named(false)).NotTo(ContainElement("late"))
+		Expect(named(true)).To(ContainElement("late"))
 	})
 
 	It("still ignores every other message of the people who may answer", func() {

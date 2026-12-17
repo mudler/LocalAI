@@ -4,7 +4,9 @@ package delegations_test
 import (
 	"context"
 	"path/filepath"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -74,6 +76,48 @@ var _ = Describe("granted places", func() {
 			_, ok, err := s.Get(ctx, "u1", "notes")
 			Expect(err).NotTo(HaveOccurred())
 			Expect(ok).To(BeFalse())
+		})
+	}
+
+	for name, open := range stores {
+		It("keep the last delivery of each granted place only ("+name+")", func() {
+			s := open()
+			now := time.Now().UTC().Truncate(time.Second)
+			d, err := s.ChangePlaces(ctx, "u1", "notes", now, add)
+			Expect(err).NotTo(HaveOccurred())
+			_, dest := d.PlaceSelectors("b2", d.Places()[0].Places[0])
+
+			Expect(s.RecordDelivery(ctx, "u1", "notes", dest, delegations.Delivery{At: now, Reason: "failed", Error: strings.Repeat("é", 2000)})).To(Succeed())
+			Expect(s.RecordDelivery(ctx, "u1", "notes", "nothing", delegations.Delivery{At: now, OK: true})).To(Succeed())
+			Expect(s.RecordDelivery(ctx, "u2", "notes", dest, delegations.Delivery{At: now, OK: true})).To(Succeed())
+			got, err := s.Deliveries(ctx, "u1", "notes")
+			Expect(err).NotTo(HaveOccurred())
+			Expect(got).To(HaveLen(1))
+			Expect(utf8.RuneCountInString(got[dest].Error)).To(Equal(delegations.MaxDeliveryError))
+			Expect(s.Deliveries(ctx, "u2", "notes")).To(BeEmpty())
+
+			Expect(s.RecordDelivery(ctx, "u1", "notes", dest, delegations.Delivery{At: now.Add(time.Minute), OK: true})).To(Succeed())
+			got, err = s.Deliveries(ctx, "u1", "notes")
+			Expect(err).NotTo(HaveOccurred())
+			Expect(got[dest].OK).To(BeTrue())
+			Expect(got[dest].Error).To(BeEmpty())
+			Expect(got[dest].At).To(BeTemporally("==", now.Add(time.Minute)))
+
+			// Gone with the place, and with the delegation.
+			_, err = s.ChangePlaces(ctx, "u1", "notes", now.Add(time.Second), clear)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(s.Deliveries(ctx, "u1", "notes")).To(BeEmpty())
+			for _, remove := range []func() error{
+				func() error { return s.Delete(ctx, "u1", "notes") },
+				func() error { return s.DeleteAddon(ctx, "notes") },
+			} {
+				d, err = s.ChangePlaces(ctx, "u1", "notes", now, add)
+				Expect(err).NotTo(HaveOccurred())
+				_, dest = d.PlaceSelectors("b2", d.Places()[0].Places[0])
+				Expect(s.RecordDelivery(ctx, "u1", "notes", dest, delegations.Delivery{At: now, OK: true})).To(Succeed())
+				Expect(remove()).To(Succeed())
+				Expect(s.Deliveries(ctx, "u1", "notes")).To(BeEmpty())
+			}
 		})
 	}
 

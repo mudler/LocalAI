@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"unicode"
 
 	"github.com/mudler/LocalAI/core/services/addons/delegations"
@@ -146,6 +147,84 @@ func (c *Connectors) choosePlace(ctx context.Context, owner, addonID string, d d
 		place.Label = ch.Label
 	}
 	return b.ID, place, nil
+}
+
+// PlaceTest is how a test message to a place went.
+type PlaceTest struct {
+	delegations.Delivery
+	// Queued says that the message waits for the limit of the connection, so
+	// its result is not known yet.
+	Queued bool
+}
+
+// TestPlace sends the one test line of the host to a chat of owner, which
+// need not be granted, and says how it went. It grants nothing. For a granted
+// place the result is also kept as its last delivery. The LocalAI inbox is no
+// chat: it is ErrInvalid here.
+//
+// Like GrantPlace, only a request of the person may lead here.
+func (c *Connectors) TestPlace(ctx context.Context, owner, addonID string, in PlaceChoice) (PlaceTest, error) {
+	var none PlaceTest
+	owner = principal(owner)
+	store := c.o.AddonActions
+	if store == nil {
+		return none, delegations.ErrUnavailable
+	}
+	d, _, err := store.Get(ctx, owner, addonID)
+	if err != nil {
+		return none, err
+	}
+	bindingID, place, err := c.choosePlace(ctx, owner, addonID, d, in)
+	if err != nil {
+		return none, err
+	}
+	if bindingID == delegations.InboxPlace {
+		return none, fmt.Errorf("%w: the inbox takes no chat message", connectors.ErrInvalid)
+	}
+	// Stored while the place is granted; the store ignores any other.
+	var destination string
+	for _, conn := range d.Places() {
+		for _, p := range conn.Places {
+			if conn.Binding == bindingID && p.Chat == place.Chat {
+				_, destination = d.PlaceSelectors(conn.Binding, p)
+			}
+		}
+	}
+	keep := func(v delegations.Delivery) {
+		if destination == "" {
+			return
+		}
+		if err := store.RecordDelivery(context.WithoutCancel(ctx), owner, addonID, destination, v); err != nil {
+			c.log.Warn("studio: could not keep how a test message went", "addon", addonID, "error", err)
+		}
+	}
+	// A granted place is not checked again by choosePlace.
+	b, err := c.o.Store.GetBinding(ctx, bindingID)
+	if errors.Is(err, connectors.ErrNotFound) || (err == nil && principal(b.Owner) != owner) {
+		return none, connectors.ErrNotFound
+	}
+	if err != nil {
+		return none, err
+	}
+	var mu sync.Mutex
+	var last delegations.Delivery
+	text := c.voice(ctx, b, "", place.Chat).T("addon_place.test")
+	queued, _, err := c.PostPlaceAddonMessage(ctx, b.ID, text, nil, "", nil, nil, place.Chat,
+		func(context.Context) bool { return true }, func(v delegations.Delivery) {
+			mu.Lock()
+			last = v
+			mu.Unlock()
+			keep(v)
+		})
+	mu.Lock()
+	defer mu.Unlock()
+	if err != nil {
+		c.log.Info("studio: a test message was not sent", "binding", b.ID, "error", err)
+	}
+	if queued && last.At.IsZero() {
+		return PlaceTest{Queued: true}, nil
+	}
+	return PlaceTest{Delivery: last}, nil
 }
 
 // RemovePlace takes a place back from the add-on, also one whose connection is

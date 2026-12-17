@@ -63,6 +63,10 @@ Open an add-on in **My add-ons** to see what it can do, its settings and its con
 
 Some add-ons ask to act for you when you are not using them, for example to send you a message on one of your connections and read your answer, or to run a model for you. The page of such an add-on has a **Your setup** tab. Choose the connection and the model it may use. A bar then shows what is not saved, with **Discard** and **Save**. Just after a save you can **Undo** it; no Undo is offered when LocalAI cannot put back exactly what you had, and it never allows more than you had.
 
+#### Places
+
+A place is where an add-on can reach you: a channel or chat of one of your bots, or LocalAI notifications. You choose the place, and that choice alone lets the add-on send there. It does not make the bot listen or answer in that channel. You can send a test message to a place, choose who may answer the add-on's questions there (only you, verified people or everyone in the channel), see whether the last message arrived, and remove the place. Only you can do this, from your own browser. The routes are in the [host operations reference]({{% relref "/addons/contract-reference/host-operations" %}}).
+
 #### Set it up with an agent
 
 For an add-on that works through an agent of yours, **Set up with an agent** on **Your setup** opens a panel that LocalAI draws. An add-on page can also ask for it to open over itself; it can do nothing else with it. The panel has up to five steps:

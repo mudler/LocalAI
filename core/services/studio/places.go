@@ -85,6 +85,9 @@ type PlaceIssue struct {
 type PlaceQuery struct {
 	AddonID, ResourceID string
 	Purposes            []string
+	// Refresh asks the platforms for their channels again instead of using a
+	// recent answer.
+	Refresh bool
 }
 
 // foundChat is a chat of a connection, as one source knows it.
@@ -163,7 +166,7 @@ func (c *Connectors) Places(ctx context.Context, owner string, q PlaceQuery) ([]
 			ask = append(ask, b)
 		}
 	}
-	listed := c.platformPlaces(ctx, ask)
+	listed := c.platformPlaces(ctx, ask, q.Refresh)
 	var out []Place
 	var issues []PlaceIssue
 	best, bestRank := -1, 0

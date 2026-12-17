@@ -1,10 +1,12 @@
 package studio
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/mudler/LocalAI/core/http/auth"
 	"github.com/mudler/LocalAI/core/services/addons/delegations"
@@ -95,7 +97,11 @@ func (c *Connectors) PostCheckedAddonMessage(ctx context.Context, bindingID, tex
 }
 
 func (c *Connectors) postHostAddon(ctx context.Context, p Post, code string, files []connectors.OutboundFile, onFail func()) (bool, []contract.MessageFileResult, error) {
+	also := p.OnFail
 	p.OnFail = func(err error) {
+		if also != nil {
+			also(err)
+		}
 		c.log.Warn("studio: could not send a queued add-on message", "binding", p.Binding, "error", err)
 		if onFail != nil {
 			onFail()
@@ -133,12 +139,47 @@ func (c *Connectors) needsMention(ctx context.Context, bindingID, chat string) b
 
 // PostPlaceAddonMessage sends a message to a place that the owner granted to
 // an add-on. The chat needs no listing on the connection; check must hold the
-// grant, and is asked again for each file and delayed copy.
-func (c *Connectors) PostPlaceAddonMessage(ctx context.Context, bindingID, text string, actions []contract.MessageAction, code string, files []connectors.OutboundFile, onFail func(), chat string, check func(context.Context) bool) (bool, []contract.MessageFileResult, error) {
+// grant, and is asked again for each file and delayed copy. report, when set,
+// is told once how the text went, also when it waited first.
+func (c *Connectors) PostPlaceAddonMessage(ctx context.Context, bindingID, text string, actions []contract.MessageAction, code string, files []connectors.OutboundFile, onFail func(), chat string, check func(context.Context) bool, report func(delegations.Delivery)) (bool, []contract.MessageFileResult, error) {
+	tell := func(err error) {
+		if report != nil {
+			report(deliveryOf(err, c.o.Clock()))
+		}
+	}
 	if chat == "" || check == nil || !check(ctx) {
+		tell(ErrBindingOff)
 		return false, nil, ErrBindingOff
 	}
-	return c.postHostAddon(ctx, Post{Binding: bindingID, Text: text, Actions: actions, Chat: chat, check: check, place: true}, code, files, onFail)
+	p := Post{Binding: bindingID, Text: text, Actions: actions, Chat: chat, check: check, place: true,
+		Delivered: func(string) { tell(nil) }, OnFail: tell}
+	queued, results, err := c.postHostAddon(ctx, p, code, files, onFail)
+	if err != nil {
+		tell(err)
+	}
+	return queued, results, err
+}
+
+// deliveryOf is how a message went, from the error of its send. Only the
+// words of the platform are kept: any other error may name internal
+// addresses, and stays in the log.
+func deliveryOf(err error, at time.Time) delegations.Delivery {
+	v := delegations.Delivery{At: at, OK: err == nil}
+	var platform *contract.ConnectorError
+	switch {
+	case err == nil:
+	case errors.As(err, &platform):
+		v.Reason, v.Error = cmp.Or(platform.Code, "failed"), chatName(platform.Message, false)
+	case errors.Is(err, ErrBindingOff):
+		v.Reason = "off"
+	case errors.Is(err, ErrOutboxFull):
+		v.Reason = "queue_full"
+	case errors.Is(err, ErrAddonPlaceChanged):
+		v.Reason = "removed"
+	default:
+		v.Reason = "failed"
+	}
+	return v
 }
 
 // PostReminder is PostAddonMessage for a reminder that the host wrote itself.

@@ -86,6 +86,9 @@ type NotifyPost struct {
 	// once sent or given up; the host deletes the others when Post returns. A
 	// Post that fails takes none, unless the error is ErrOutcomeUnknown.
 	Files []connectors.OutboundFile
+	// Report is set on a message to a place. The sender calls it with how the
+	// message went, also later for one that waited in a queue.
+	Report func(delegations.Delivery)
 }
 
 // DelegatedHost is what the delegated operations need from the host. Every
@@ -677,7 +680,21 @@ func (h *DelegatedHost) notify(ctx context.Context, c Call) (json.RawMessage, er
 		if !h.allow(d.ID, now) {
 			return nil, &refusal{fmt.Sprintf("at most %d messages an hour", NotifyPerHour)}
 		}
-		return h.notifyInbox(ctx, c, d, req.Text, len(req.Actions) > 0, files)
+		out, err := h.notifyInbox(ctx, c, d, req.Text, len(req.Actions) > 0, files)
+		v := delegations.Delivery{At: now, OK: err == nil}
+		if err != nil {
+			v.Reason = "failed"
+		}
+		h.recordDelivery(ctx, c, d, req.DestinationID, v)
+		return out, err
+	}
+	// place is the destination ID when the message names a granted place,
+	// whose last delivery the host keeps.
+	place := ""
+	if binding, p, ok := d.Place(req.DestinationID); ok {
+		if connectionID, _ := d.PlaceSelectors(binding, p); connectionID == req.ConnectionID {
+			place = req.DestinationID
+		}
 	}
 	targets, why := h.notifyTargets(ctx, c.AddonID, d, route)
 	if ids := req.DefaultDestinationIDs; ids != nil {
@@ -696,6 +713,9 @@ func (h *DelegatedHost) notify(ctx context.Context, c Call) (json.RawMessage, er
 				return nil, &refusal{fmt.Sprintf("at most %d messages an hour", NotifyPerHour)}
 			}
 			return h.notifyInbox(ctx, c, d, req.Text, len(req.Actions) > 0, files)
+		}
+		if place != "" {
+			h.recordUnavailable(ctx, c, d, place, now, why)
 		}
 		return nil, why
 	}
@@ -717,8 +737,11 @@ func (h *DelegatedHost) notify(ctx context.Context, c Call) (json.RawMessage, er
 		post := NotifyPost{Binding: b, Text: text, Notification: notification, Files: files.forSend(i)}
 		copyRoute := route
 		copyRoute.AgentID, copyRoute.Kind, copyRoute.Place = b.AgentID, b.Kind, b.Place
-		place := delegations.Action{Delegation: d.ID, AddonID: c.AddonID, UserID: d.UserID, Binding: b.ID, Chat: b.NotifyChat, Route: &copyRoute}
-		post.Check = func(ctx context.Context) bool { return h.NotificationAllowed(ctx, place) }
+		if place != "" {
+			post.Report = func(v delegations.Delivery) { h.recordDelivery(ctx, c, d, place, v) }
+		}
+		grant := delegations.Action{Delegation: d.ID, AddonID: c.AddonID, UserID: d.UserID, Binding: b.ID, Chat: b.NotifyChat, Route: &copyRoute}
+		post.Check = func(ctx context.Context) bool { return h.NotificationAllowed(ctx, grant) }
 		if len(req.Actions) > 0 {
 			if !b.Buttons {
 				if code == "" {
@@ -728,7 +751,7 @@ func (h *DelegatedHost) notify(ctx context.Context, c Call) (json.RawMessage, er
 			}
 			// One message, one answer: every copy shares the notification, so
 			// the first answer on any connection takes them all.
-			mine := actionRows(c.AddonID, d, notification, post.Code, place, req.Actions, req.ExpiresInSeconds, now)
+			mine := actionRows(c.AddonID, d, notification, post.Code, grant, req.Actions, req.ExpiresInSeconds, now)
 			for _, r := range mine {
 				post.Actions = append(post.Actions, contract.MessageAction{ID: contract.DelegatedActionsPrefix + r.Token, Label: r.Label})
 			}
@@ -770,6 +793,36 @@ func (h *DelegatedHost) notify(ctx context.Context, c Call) (json.RawMessage, er
 		res.Connections = sent
 	}
 	return json.Marshal(res)
+}
+
+// recordDelivery keeps how a message to a granted place went. A failure to
+// keep it does not fail the message. The words of a platform can quote the
+// message, so a private call keeps the code alone.
+func (h *DelegatedHost) recordDelivery(ctx context.Context, c Call, d delegations.Delegation, destination string, v delegations.Delivery) {
+	if c.Privacy.Incognito() {
+		v.Error = ""
+	}
+	if err := h.Store.RecordDelivery(context.WithoutCancel(ctx), d.UserID, c.AddonID, destination, v); err != nil {
+		xlog.Warn("add-on notification: could not keep how a delivery went", "addon", c.AddonID, "error", err)
+	}
+}
+
+// recordUnavailable records why no message could go to a place. A failure of
+// the host itself says nothing of the place, so it is not recorded.
+func (h *DelegatedHost) recordUnavailable(ctx context.Context, c Call, d delegations.Delegation, destination string, now time.Time, why error) {
+	v := delegations.Delivery{At: now, Reason: "unavailable"}
+	var r *refusal
+	switch {
+	case errors.As(why, &r):
+		v.Error = r.message
+	case errors.Is(why, errNoDelegation):
+		if h.owner(ctx, d, featureConnectors) == nil {
+			v.Reason = "removed"
+		}
+	default:
+		return
+	}
+	h.recordDelivery(ctx, c, d, destination, v)
 }
 
 // NotificationAllowed rechecks a queued message, file or answer against

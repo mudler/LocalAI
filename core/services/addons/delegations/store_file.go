@@ -25,7 +25,8 @@ type fileState struct {
 	Delegations []Delegation `json:"delegations"`
 	Actions     []Action     `json:"actions"`
 	// Conversations is absent from a file of an older release.
-	Conversations []Conversation `json:"conversations,omitempty"`
+	Conversations []Conversation  `json:"conversations,omitempty"`
+	Deliveries    []PlaceDelivery `json:"deliveries,omitempty"`
 }
 
 func NewFileStore(path string) (*FileStore, error) {
@@ -70,7 +71,7 @@ func (s *FileStore) save() error {
 // f reports whether it changed anything; the file is written only then, so a
 // poll that finds nothing does not rewrite it.
 func (s *FileStore) change(f func(st *fileState) (bool, error)) error {
-	prev := fileState{Delegations: slices.Clone(s.st.Delegations), Actions: slices.Clone(s.st.Actions), Conversations: slices.Clone(s.st.Conversations)}
+	prev := fileState{Delegations: slices.Clone(s.st.Delegations), Actions: slices.Clone(s.st.Actions), Conversations: slices.Clone(s.st.Conversations), Deliveries: slices.Clone(s.st.Deliveries)}
 	changed, err := f(&s.st)
 	if err != nil {
 		s.st = prev
@@ -170,6 +171,10 @@ func (s *FileStore) ChangePlaces(_ context.Context, userID, addonID string, now 
 		default:
 			return false, nil
 		}
+		kept := d.destinations()
+		st.Deliveries = slices.DeleteFunc(st.Deliveries, func(p PlaceDelivery) bool {
+			return p.UserID == userID && p.AddonID == addonID && !slices.Contains(kept, p.DestinationID)
+		})
 		out = d
 		return true, nil
 	})
@@ -184,7 +189,9 @@ func (s *FileStore) Delete(_ context.Context, userID, addonID string) error {
 		st.Delegations = slices.DeleteFunc(st.Delegations, func(d Delegation) bool { return d.UserID == userID && d.AddonID == addonID })
 		m := len(st.Conversations)
 		st.Conversations = slices.DeleteFunc(st.Conversations, func(c Conversation) bool { return c.UserID == userID && c.AddonID == addonID })
-		return len(st.Delegations) != n || len(st.Conversations) != m, nil
+		k := len(st.Deliveries)
+		st.Deliveries = slices.DeleteFunc(st.Deliveries, func(p PlaceDelivery) bool { return p.UserID == userID && p.AddonID == addonID })
+		return len(st.Delegations) != n || len(st.Conversations) != m || len(st.Deliveries) != k, nil
 	})
 }
 
@@ -371,6 +378,8 @@ func (s *FileStore) DeleteAddon(_ context.Context, addonID string) error {
 		st.Conversations = slices.DeleteFunc(st.Conversations, func(c Conversation) bool { return c.AddonID == addonID })
 		st.Delegations = slices.DeleteFunc(st.Delegations, func(d Delegation) bool { return d.AddonID == addonID })
 		st.Actions = slices.DeleteFunc(st.Actions, func(a Action) bool { return a.AddonID == addonID })
+		// Rows only exist beside a delegation, so the counts below save them.
+		st.Deliveries = slices.DeleteFunc(st.Deliveries, func(p PlaceDelivery) bool { return p.AddonID == addonID })
 		return len(st.Delegations) != n || len(st.Actions) != m || len(st.Conversations) != k, nil
 	})
 }

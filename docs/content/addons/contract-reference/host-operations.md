@@ -1113,6 +1113,50 @@ refuses these operations with a `conflict` that says so.
 | `POST /api/addons/{id}/agent-setup` | apply `{agent, revision, changes}` to one of the caller's own agents, all or none. Each change is `{op, value}`: `addAddon` (the add-on's ID), `addSkill` (a suggested skill), `appendInstructions` (the text as the person left it, only when the add-on suggests text), `grant` (a suggested act grant), or `removeAddon` (this add-on only), `removeSkill`, `removeInstructions` (text that stands on lines of its own, such as an appended paragraph; never part of a line), `revoke` (an act grant). The changes that take away are open to any version, so the person can undo what an earlier version suggested. At most 32. It answers `{agent, revision, applied, undo, has, reconfirm}`; `undo` is the request that takes the applied changes back. A `revision` that is not the agent's now is `409` `agent_changed`; an agent that is not the caller's own is `404`. Two applies of one agent on one server take turns; a save of the agent elsewhere at the same moment is the last to win, as for any two saves of an agent |
 | `POST /api/chats/{id}/addon-actions` | choose an action of an add-on message in your chat: `{token}` from the message line (`role` `addon`, field `addon`). Own browser session only, `X-LocalAI-Confirm` set to the chat ID. `409` `action_gone` when it was answered, expired or withdrawn |
 
+#### Places
+
+A place is where a message can reach a person: a chat of one of their
+connections, or their LocalAI notifications (ID `inbox`). Picking a place is the
+permission to send there. It does not make the bot listen or answer there, and
+the channel needs no listing or approval on the connection. These routes are for
+the host's own page, for add-ons that ask for `connector.notify`. No host
+operation and no model tool reaches them.
+
+| Route | What it does |
+|---|---|
+| `GET /api/addons/{id}/places` | `{delegation, places, issues, bindings, grants}`. Query: `resource` and `purpose` (repeated) choose the suggested place; `refresh=true` asks the platforms for their channels again (at most once in 5 seconds) |
+| `PUT /api/addons/{id}/places` | grant a place, `{"place": ID}` or `{"binding": ID, "chat": CHAT_ID}`, with `answer` `me` (default), `verified` or `everyone`. A second write of the same place changes `answer`. The response adds `saved: {place, connectionId, destinationId}` |
+| `DELETE /api/addons/{id}/places/{destinationId}` | remove a grant; queued messages for it are not sent |
+| `POST /api/addons/{id}/places/test` | send one fixed, localized line to a place (granted or not) and return `{ok, queued, reason, error}`. At most 10 in 10 minutes per person on each frontend |
+
+The writes and the test need the person's own browser session (same-origin
+fetch with `X-LocalAI-Confirm` equal to the add-on ID). An API key, a bearer
+token, an MCP session, a tool call or an add-on backend gets `403
+not_human_surface`. A person without the connectors feature can use `inbox`
+only. Another person's connection reads as a missing one.
+
+`places[]` is `{id, binding, name, type, state, reason, suggested, unverified,
+unknown, granted}`. `type` is `channel`, `group`, `own`, `direct` or `inbox`;
+`reason` is `off` or `addon_off`. `issues[]` is `{binding, reason, scope}`, with
+`reason` `missing_scope` or `partial_list`. `bindings[]` is `{id, name, kind,
+enabled, buttons, verification}`; `verification` is the caller's own, `{state,
+expiresAt}` with `state` `none`, `verified`, `expiring` (7 days or less) or
+`expired`.
+
+`grants[]` is `{place, binding, connectionId, destinationId, name, chat, type,
+state, reason, unverified, answer, verification, lastDelivery}`. The add-on
+passes `connectionId` and `destinationId` to `connector.notify`. `reason` can
+also be `removed` (the connection is gone) or `no_access`. `chat` is a typed
+chat ID without a name, told only to the person's own browser tab.
+
+`lastDelivery` is `{at, ok, reason, error}`, the result of the last message or
+test to the place, also of one that waited in the send queue. `reason` is the
+platform's error code, or `off`, `queue_full`, `removed`, `unavailable` or
+`failed`. `error` holds the words of the platform or the host, and is left out
+for a private call. The host keeps one record for each granted place and
+removes it with the grant.
+
+
 A change needs the person's own browser session (`X-LocalAI-Confirm` set to the
 add-on ID), as for [user settings](#user-settings). The connection must be the
 caller's own, the model one the caller may use, the agent one of the caller's

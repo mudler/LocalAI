@@ -204,6 +204,7 @@
   "reminder.failed": "Lembrete: {title}. (A tarefa {task} não terminou.)",
   "reminder.failed_at": "Lembrete: {title} às {when}. (A tarefa {task} não terminou.)",
   "reminder.unchanged": "Não consegui mudar este lembrete. Mude-o na página da vigia.",
+  "addon_place.test": "Mensagem de teste do LocalAI. As mensagens podem chegar até você aqui.",
   "addon_action.hint": "Responda com uma destas palavras: {words}.",
   "addon_action.hint_mention": "Mencione o bot e responda com uma destas opções: {words}.",
   "addon_action.sent": "Recebido: {label}.",

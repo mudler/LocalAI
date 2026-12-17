@@ -629,8 +629,14 @@ type Store interface {
 	// request of the person may lead here: never a host operation of an
 	// add-on, a tool or a model.
 	ChangePlaces(ctx context.Context, userID, addonID string, now time.Time, change func([]Connection) ([]Connection, error)) (Delegation, error)
-	// Delete removes it, with its conversations. Deleting nothing is not an
-	// error.
+	// RecordDelivery keeps how the last message to a granted place went. It
+	// does nothing for a destination that is not granted now.
+	RecordDelivery(ctx context.Context, userID, addonID, destinationID string, v Delivery) error
+	// Deliveries are the last deliveries of the granted places, by
+	// destination ID.
+	Deliveries(ctx context.Context, userID, addonID string) (map[string]Delivery, error)
+	// Delete removes it, with its conversations and deliveries. Deleting
+	// nothing is not an error.
 	Delete(ctx context.Context, userID, addonID string) error
 	// AddActions stores the actions of one message.
 	AddActions(ctx context.Context, actions []Action) error

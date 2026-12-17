@@ -20,6 +20,9 @@ const (
 	// failure is, so that a platform that is down does not slow every open.
 	placesTTL   = time.Minute
 	placesRetry = 15 * time.Second
+	// placesFresh is the youngest answer that a refresh asks for again, so
+	// that repeated refreshes do not reach the platform.
+	placesFresh = 5 * time.Second
 	// maxPlacesCached bounds the connections whose answer is kept.
 	maxPlacesCached = 512
 )
@@ -40,13 +43,14 @@ type cachedPlaces struct {
 	platformList
 	// key names the credential of the answer (see placesKey).
 	key   string
+	at    time.Time
 	until time.Time
 }
 
 // platformPlaces asks the platforms of the bindings for the channels of their
 // bots, by binding ID. It never fails: a connection that cannot answer in
 // time, or at all, reports none.
-func (c *Connectors) platformPlaces(ctx context.Context, bindings []connectors.Binding) map[string]platformList {
+func (c *Connectors) platformPlaces(ctx context.Context, bindings []connectors.Binding, refresh bool) map[string]platformList {
 	out := make([]platformList, len(bindings))
 	slots := make(chan struct{}, placesAtOnce)
 	timeout := c.o.PlacesTimeout
@@ -59,7 +63,7 @@ func (c *Connectors) platformPlaces(ctx context.Context, bindings []connectors.B
 	var wg sync.WaitGroup
 	for i, b := range bindings {
 		key, keyed := c.placesKey(ctx, b)
-		if l, ok := c.cachedPlacesOf(b.ID, key); keyed && ok {
+		if l, ok := c.cachedPlacesOf(b.ID, key, refresh); keyed && ok {
 			out[i] = l
 			continue
 		}
@@ -153,11 +157,11 @@ func boundedPlaces(in []contract.ConnectorPlace) []contract.ConnectorPlace {
 	return out
 }
 
-func (c *Connectors) cachedPlacesOf(binding, key string) (platformList, bool) {
+func (c *Connectors) cachedPlacesOf(binding, key string, refresh bool) (platformList, bool) {
 	c.placesMu.Lock()
 	defer c.placesMu.Unlock()
 	e, ok := c.placesCache[binding]
-	if !ok || e.key != key || !c.o.Clock().Before(e.until) {
+	if !ok || e.key != key || !c.o.Clock().Before(e.until) || (refresh && c.o.Clock().Sub(e.at) >= placesFresh) {
 		return platformList{}, false
 	}
 	return e.platformList, true
@@ -180,5 +184,5 @@ func (c *Connectors) keepPlaces(binding, key string, l platformList, ttl time.Du
 			clear(c.placesCache)
 		}
 	}
-	c.placesCache[binding] = cachedPlaces{platformList: l, key: key, until: now.Add(ttl)}
+	c.placesCache[binding] = cachedPlaces{platformList: l, key: key, at: now, until: now.Add(ttl)}
 }
