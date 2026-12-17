@@ -414,6 +414,12 @@ line from a row of a listing: "Shared by Alice", "Shared with everyone by Alice"
 owned rows have `role: "owner"` and `sharedWith`, shared rows have `role`, `owner`
 and `everyone`.
 
+## Sharing with paired instances
+
+Sharing groups share resources with other LocalAI instances you paired over
+P2P, such as the computers of your family, instead of with accounts of this
+server. See [Sharing groups]({{% relref "/administration/p2p" %}}#sharing-groups).
+
 ## Distributed mode
 
 The grants, and the records of the bindings and collections that LocalAI shares,

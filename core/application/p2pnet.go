@@ -38,6 +38,10 @@ const redeemPath = "/api/p2p/redeem"
 // served over P2P only, like redeemPath.
 const routesPath = "/api/p2p/routes"
 
+// groupSharesPath tells a paired device what its sharing groups share with
+// it. It is served over P2P only, like routesPath.
+const groupSharesPath = "/api/p2p/groups/shares"
+
 // p2pReloadInterval is how often a running host reloads its allowlist and the
 // pending invites from the store. Another frontend may pair or revoke a
 // device, and an invite may expire; a broadcast makes most changes faster.
@@ -74,6 +78,9 @@ type p2pNet struct {
 
 	// tunnels are the forwarders of the remotes over P2P.
 	tunnels p2pTunnels
+
+	// groups are the sharing groups, built on first use.
+	groups p2pGroups
 
 	// relayFactory builds the relay manager; nil when this build has none
 	// (relay operations then answer 503).
@@ -1226,6 +1233,14 @@ func (rt *p2pRuntime) httpHandler() http.Handler {
 		}
 		rt.touch(p)
 		if r.URL.Path == routesPath {
+			if r.Method != http.MethodGet {
+				http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+				return
+			}
+			h.only.ServeHTTP(w, r)
+			return
+		}
+		if r.URL.Path == groupSharesPath {
 			if r.Method != http.MethodGet {
 				http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 				return

@@ -1137,6 +1137,18 @@ export const myP2PApi = {
   revokeDevice: (id) => fetchJSON(API_CONFIG.endpoints.p2pMyDevice(id), { method: 'DELETE' }),
 }
 
+// Sharing groups (admin): named sets of paired peers and local accounts to
+// which remotes and federation groups are shared. Not federation groups.
+export const p2pGroupsApi = {
+  list: () => fetchJSON(API_CONFIG.endpoints.p2pGroups),
+  matrix: () => fetchJSON(API_CONFIG.endpoints.p2pGroupMatrix),
+  create: (body) => postJSON(API_CONFIG.endpoints.p2pGroups, body),
+  update: (id, body) => fetchJSON(API_CONFIG.endpoints.p2pGroup(id), { method: 'PATCH', body: JSON.stringify(body) }),
+  remove: (id) => fetchJSON(API_CONFIG.endpoints.p2pGroup(id), { method: 'DELETE' }),
+  assign: (id, kind, rid) => postJSON(API_CONFIG.endpoints.p2pGroupShares(id), { kind, id: rid }),
+  unassign: (id, kind, rid) => fetchJSON(`${API_CONFIG.endpoints.p2pGroupShares(id)}?kind=${encodeURIComponent(kind)}&rid=${encodeURIComponent(rid)}`, { method: 'DELETE' }),
+}
+
 // Federation (admin): the instances that can serve a group and the groups,
 // each one model name served by several instances.
 export const federationApi = {

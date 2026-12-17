@@ -309,6 +309,54 @@ The device list of the administrator shows the owner of each device
 `GET /api/p2p/devices?owner=<user ID>` lists the devices of one user. A device of
 an administrator also shows in that administrator's own list.
 
+## Sharing groups
+
+A sharing group is a named set of paired devices and local accounts, such as
+"family". You define it on the instance that holds the pairings (the hub).
+You then assign resources to the group, and every member sees what its groups
+share. A resource can be in zero, one or several groups.
+
+A sharing group is not a federation group. A [federation group]({{% relref "/administration/remotes" %}})
+(Swarm, P2P, Federation) is one model name that several instances serve, with
+routing and failover. A sharing group says who sees a resource. A federation
+group is itself a resource you can share, and a remote over P2P can be a member
+through its peer ID.
+
+What can be shared today:
+
+| Kind | Resource |
+|---|---|
+| `remote` | A remote: a saved connection to another server. Only its name and ID are shown to members; the address and the key stay on the hub. |
+| `federation` | A federation group, by its model name. |
+
+Folder and agent shares use the same assignment model. A kind appears in the
+table and is accepted by the API once the server registers it; until then
+`POST /api/p2p/groups/{id}/shares` answers 400 for it.
+
+Open **Swarm, P2P, Groups** to manage them. The page lists the groups and shows a
+table with one row per resource and one column per group; a ticked cell shares
+the resource with that group, and each change applies at once. A group has:
+
+- `members`: peer IDs of paired devices (kind `device` or `remote`; workers and
+  split nodes are not accepted). A member that is revoked later stays in the
+  group, shown as unpaired, and sees nothing until you remove it.
+- `people`: IDs of local accounts. They are kept with the group for the
+  folder and agent shares; they give no access to remotes.
+- `shares`: the resources, as `{kind, id}`.
+
+The names of the groups are unique, ignoring case. A group has at most 100
+members, 100 people and 500 shares, and a server at most 100 groups.
+
+The groups live in the authentication database when there is one, so every
+frontend of a cluster sees the same groups. Otherwise they are in
+`p2p/p2p-groups.json` under the data path.
+
+A member instance reads what it is shared with `GET /api/p2p/groups/shares`,
+served over P2P only to a paired device. The answer has each resource once, with
+the groups that give it, and nothing else: no address, key or path. A device that
+is in no group, or that was revoked, gets an empty list. A resource that was
+deleted drops out of every group's view.
+
 ## How machines connect
 
 LocalAI tries three paths in this order:
@@ -384,7 +432,7 @@ Command-line flags, read at start:
 
 The routes are for administrators, except three groups: the `/api/p2p/me`
 routes, for a user who has the feature `p2p_pair` (a client key is refused);
-and redeem, routes and device session, which are served only over P2P. The
+and redeem, routes, device session and `groups/shares`, which are served only over P2P. The
 routes of invites, devices and relays need mode `share`. In another mode they answer 409 with a message that
 names the mode.
 
@@ -404,6 +452,11 @@ names the mode.
 | `POST /api/p2p/relays/{id}/check`, `/sync`, `/claim` | Checks a relay, pushes the paired set to it now, or claims it with its code: `{code}`. |
 | `GET /api/p2p/split-workers` | Lists the model-split workers with their state and path. See [Model-split workers over P2P]({{% relref "/administration/p2p-model-split" %}}#http-api-and-assistant). |
 | `PATCH /api/p2p/split-workers/{id}` | `{allow_slow_path}`: uses a worker over a relay ("Use anyway"), or stops. |
+| `GET`, `POST /api/p2p/groups` | Lists the sharing groups, or makes one: `{name, members, people, shares}`. 400 for an unknown peer, account or resource, 409 when the name is taken. |
+| `GET`, `PATCH`, `DELETE /api/p2p/groups/{id}` | Reads, changes (a field left out stays; `members`, `people` and `shares` are replaced as a whole) or deletes a group. |
+| `PUT`, `POST`, `DELETE /api/p2p/groups/{id}/shares` | Replaces the shares `{shares: [{kind, id}]}`, adds one `{kind, id}`, or removes one (`?kind=` and `?rid=`). |
+| `GET /api/p2p/groups/matrix` | The table of the Groups page: `groups`, `kinds` that can be assigned, and `rows`, each resource with the IDs of its `groups`. |
+| `GET /api/p2p/groups/shares` | Served over P2P only, to a paired device: what its sharing groups share with it. |
 | `GET`, `PUT /api/p2p/relays/{id}/limits` | Reads the limits of a relay (`circuit_bytes`, `circuit_seconds`, `rate_bps`; 0 is no limit) and whether this server may change them, or changes them: a field left out stays. A new data or time limit restarts the circuit service of the relay (`restarted` is `true`). `409` when this server is not an admin of the relay or the relay is open. |
 | `GET`, `PUT /api/p2p/user-pairing` | Reads or changes the setting `p2p_user_pairing`: `{relays, allow_open_relay, omit_lan_addrs, max_devices, max_pending, max_ttl_seconds}`. A field left out stays. See [Users pair their own phones](#users-pair-their-own-phones). |
 | `POST /api/p2p/identity/regenerate` | Makes a new identity. The body must be `{"confirm": true}`. Every device must pair again. |

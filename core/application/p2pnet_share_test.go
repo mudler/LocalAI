@@ -21,6 +21,7 @@ import (
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/http/auth"
 	p2papi "github.com/mudler/LocalAI/core/http/endpoints/p2p"
+	"github.com/mudler/LocalAI/core/services/p2pgroups"
 	"github.com/mudler/LocalAI/core/services/p2pnet"
 	"github.com/mudler/LocalAI/core/services/p2ppair"
 	"github.com/mudler/LocalAI/core/services/p2ppair/pairclient"
@@ -45,6 +46,7 @@ func shareServerWith(main func(*Application) http.Handler) (*Application, *p2pRu
 	only.POST(redeemPath, p2papi.RedeemEndpoint(a.P2P()))
 	only.GET(routesPath, p2papi.RoutesEndpoint(a.P2P()))
 	only.POST(deviceSessionPath, p2papi.DeviceSessionEndpoint(a.P2PUsers()))
+	only.GET(groupSharesPath, p2papi.MyGroupSharesEndpoint(a.P2PGroups()))
 	a.ServeP2PHTTP(main(a), only)
 	Expect(a.StartP2PNet()).To(Succeed())
 	rt, _ := a.p2p().runtime()
@@ -535,5 +537,69 @@ var _ = Describe("P2P layer with a relay manager", func() {
 		Expect(a.StartP2PNet()).To(Succeed())
 		_, err = a.P2P().CheckRelay(context.Background(), "r1")
 		Expect(err).To(MatchError(p2papi.ErrUnavailable))
+	})
+})
+
+type groupTestKind struct{ res []p2pgroups.Resource }
+
+func (groupTestKind) Kind() p2pgroups.Kind { return p2pgroups.KindFolder }
+func (k groupTestKind) List(context.Context) ([]p2pgroups.Resource, error) {
+	return k.res, nil
+}
+
+var _ = Describe("sharing groups over P2P", func() {
+	It("shows a paired member the shares of its groups, and nobody else", func() {
+		a, server := shareServer()
+		ctx := context.Background()
+		groups := a.P2PGroups()
+		svc, ok := groups.(*p2pgroups.Service)
+		Expect(ok).To(BeTrue(), "the groups are stored: there is a data path")
+		svc.RegisterKind(groupTestKind{res: []p2pgroups.Resource{{ID: "docs", Name: "Documents"}}})
+
+		pair := func(label string) (*p2pnet.Host, *http.Client) {
+			h, client := device(server)
+			m, err := a.P2P().MintInvite(ctx, "admin", p2papi.MintRequest{Kind: "device", Label: label, Relays: p2papi.RelayChoice{Mode: "none"}})
+			Expect(err).ToNot(HaveOccurred())
+			status, _ := redeemCode(client, server, codeOf(m.Link))
+			Expect(status).To(Equal(http.StatusOK))
+			return h, client
+		}
+		anna, annaClient := pair("anna")
+		_, lucaClient := pair("luca")
+
+		By("refusing a peer that is not paired")
+		_, stranger := device(server)
+		code, _, _ := get(stranger, server, groupSharesPath)
+		Expect(code).ToNot(Equal(http.StatusOK))
+
+		By("refusing a peer that is not a paired device as a member")
+		_, err := groups.Create(ctx, p2pgroups.CreateRequest{Name: "Ghosts", Members: []string{"12D3KooWnobody"}})
+		Expect(err).To(MatchError(p2pgroups.ErrInvalid))
+
+		By("showing nothing before a group exists")
+		code, body, err := get(annaClient, server, groupSharesPath)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(code).To(Equal(http.StatusOK))
+		Expect(body).To(MatchJSON(`{"shares":[]}`))
+
+		By("sharing a resource with a group that has Anna and not Luca")
+		g, err := groups.Create(ctx, p2pgroups.CreateRequest{Name: "Famiglia", Members: []string{anna.ID().String()}})
+		Expect(err).ToNot(HaveOccurred())
+		_, err = groups.Assign(ctx, g.ID, p2pgroups.ShareRef{Kind: p2pgroups.KindFolder, ID: "docs"})
+		Expect(err).ToNot(HaveOccurred())
+
+		code, body, err = get(annaClient, server, groupSharesPath)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(code).To(Equal(http.StatusOK))
+		var got p2papi.GroupShares
+		Expect(json.Unmarshal([]byte(body), &got)).To(Succeed())
+		Expect(got.Shares).To(HaveLen(1))
+		Expect(got.Shares[0].Name).To(Equal("Documents"))
+		Expect(got.Shares[0].Groups).To(ConsistOf(p2pgroups.GroupRef{ID: g.ID, Name: "Famiglia"}))
+
+		code, body, err = get(lucaClient, server, groupSharesPath)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(code).To(Equal(http.StatusOK))
+		Expect(body).To(MatchJSON(`{"shares":[]}`))
 	})
 })
