@@ -401,6 +401,22 @@ at 1, 2 and 4 requests and about as fast at 8. The editor then shows
 **Automatic: fixed length**. MTP and the other drafters keep Automatic on Thor.
 Choose a length in the editor, or set `spec_mode`, to change it.
 
+On the NVIDIA GB10 (the DGX Spark family) and NVIDIA Thor, the default for a
+model whose only drafter is its own MTP head is Automatic with one request, and
+2 fixed draft tokens (with `spec_p_min` 0) from two requests at the same time.
+With Qwen4-35B-A3B on the GB10, this default was 3% to 9% faster than Automatic
+with 2 requests and 1% to 5% faster with 4 (about 3% of noise per measurement),
+and the same with 1 request. Always drafting 2 tokens, including with 1 request,
+was slower than Automatic on some prompts. After a rest at one request, the
+drafter needs 32 plain steps before it drafts again. A model that sets `spec_mode:auto`
+(or passes `--spec-auto`) keeps Automatic at every number of requests, and a
+`spec_n_max` that the model sets is the length from two requests. The environment
+variable `LLAMA_LOCALAI_MTP_FIXED` of the backend changes the rule: `0` keeps
+Automatic everywhere, `1` makes Fixed with 2 draft tokens apply at every number
+of requests, on any device. DFlash2 and the other
+drafters are not changed. Automatic is also what runs `LLAMA_LOCALAI_MTP_LOOKUP`,
+so the lookup is off with `LLAMA_LOCALAI_MTP_FIXED=1`.
+
 After the model loads, the editor shows what llama.cpp reported, for example
 **Automatic: up to 6 tokens**. Before the model loads, it asks you to load it.
 The report is the decision at load time. The choice between drafting and plain

@@ -754,6 +754,15 @@ static llama_grpc::switch_origin patch_switch_origin;
 // params_parse for engine_defaults_report. Null without a drafter.
 static nlohmann::json draft_mode_report;
 
+// Set by params_parse when the default draft mode of this load is the fixed MTP one
+// (LLAMA_LOCALAI_MTP_FIXED=1, serving_policy::mtp_draft::fixed) and no option or flag changed it. LoadModel treats it like
+// automatic mode for the resident experts probe: that probe is about memory, not about the controller.
+#if LOCALAI_HAS_SPEC_ADAPTIVE
+static bool mtp_fixed_default = false;
+#else
+static constexpr bool mtp_fixed_default = false;
+#endif
+
 // The prefill budget entry of engine_defaults_report, filled by params_parse;
 // null when this build has no paged serving hooks.
 static nlohmann::json prefill_budget_report;
@@ -762,6 +771,45 @@ static nlohmann::json prefill_budget_report;
 // option paged serving cannot run with; LoadModel fails with it.
 static std::string paged_load_error;
 
+// Whether every GPU the CUDA patch report (patches/0090) lists has this architecture ("sm_110" Thor,
+// "sm_121" GB10). With igpu_only, every GPU device must also share the memory of the CPU (ggml device
+// type IGPU) and none may be a discrete GPU. A GGML_BACKEND_DL build registers no backend before model
+// load. False without the report (other backends, a tree without the patch).
+static bool localai_gpus_arch(const char * arch, bool igpu_only) {
+    if (!ggml_backend_reg_count()) {
+        ggml_backend_load_all();
+    }
+    bool igpu = false;
+    for (size_t i = 0; i < ggml_backend_dev_count(); i++) {
+        const auto type = ggml_backend_dev_type(ggml_backend_dev_get(i));
+        if (igpu_only && type == GGML_BACKEND_DEVICE_TYPE_GPU) {
+            return false;
+        }
+        igpu = igpu || type == GGML_BACKEND_DEVICE_TYPE_IGPU;
+    }
+    if (igpu_only && !igpu) {
+        return false;
+    }
+    for (size_t i = 0; i < ggml_backend_reg_count(); i++) {
+        using report_fn = const char * (*)(void);
+        auto fn = (report_fn) ggml_backend_reg_get_proc_address(ggml_backend_reg_get(i), "ggml_backend_localai_patch_report");
+        if (fn == nullptr || fn() == nullptr) {
+            continue;
+        }
+        const nlohmann::json r = nlohmann::json::parse(fn(), nullptr, false);
+        if (r.is_discarded() || !r.contains("devices") || !r["devices"].is_array() || r["devices"].empty()) {
+            return false;
+        }
+        for (const auto & d : r["devices"]) {
+            if (!d.is_object() || d.value("arch", std::string()) != arch) {
+                return false;
+            }
+        }
+        return true;
+    }
+    return false;
+}
+
 // Whether the model runs on NVIDIA Thor: every GPU the CUDA patch report
 // lists (patches/0090) is compute capability 11.0, and every GPU device
 // shares the memory of the CPU (ggml device type IGPU), the test of the Thor
@@ -769,42 +817,16 @@ static std::string paged_load_error;
 // false, so the device type is the test. False without the report (other
 // backends, a tree without the patch).
 static bool localai_on_thor() {
-    static const bool thor = [] {
-        // A GGML_BACKEND_DL build registers no backend before model load.
-        if (!ggml_backend_reg_count()) {
-            ggml_backend_load_all();
-        }
-        bool igpu = false;
-        for (size_t i = 0; i < ggml_backend_dev_count(); i++) {
-            const auto type = ggml_backend_dev_type(ggml_backend_dev_get(i));
-            if (type == GGML_BACKEND_DEVICE_TYPE_GPU) {
-                return false;
-            }
-            igpu = igpu || type == GGML_BACKEND_DEVICE_TYPE_IGPU;
-        }
-        if (!igpu) {
-            return false;
-        }
-        for (size_t i = 0; i < ggml_backend_reg_count(); i++) {
-            using report_fn = const char * (*)(void);
-            auto fn = (report_fn) ggml_backend_reg_get_proc_address(ggml_backend_reg_get(i), "ggml_backend_localai_patch_report");
-            if (fn == nullptr || fn() == nullptr) {
-                continue;
-            }
-            const nlohmann::json r = nlohmann::json::parse(fn(), nullptr, false);
-            if (r.is_discarded() || !r.contains("devices") || !r["devices"].is_array() || r["devices"].empty()) {
-                return false;
-            }
-            for (const auto & d : r["devices"]) {
-                if (!d.is_object() || d.value("arch", std::string()) != "sm_110") {
-                    return false;
-                }
-            }
-            return true;
-        }
-        return false;
-    }();
+    static const bool thor = localai_gpus_arch("sm_110", /*igpu_only=*/true);
     return thor;
+}
+
+// Whether every GPU of this load is an NVIDIA GB10 (compute capability 12.1, the DGX Spark family), by
+// the same report (patches/0090). Unlike Thor it does not ask for the IGPU device type: only the GB10
+// has this architecture. False without the report.
+static bool localai_on_gb10() {
+    static const bool gb10 = localai_gpus_arch("sm_121", /*igpu_only=*/false);
+    return gb10;
 }
 
 // Whether every GPU of this load is an AMD Strix Halo (gfx1151) on the Vulkan backend
@@ -2612,7 +2634,15 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
         }
         // Asked only for a draft model on a GPU, so other loads do not query the device here.
         const bool thor = draft_simple_only && request->ngpulayers() != 0 && localai_on_thor();
-        const bool device_fixed = serving_policy::device_fixed_draft(thor, draft_simple_only, drafters);
+        // MTP only (a load with another drafter keeps its defaults): LLAMA_LOCALAI_MTP_FIXED decides when it
+        // is set, else the NVIDIA GB10 and Thor do (serving_policy::mtp_draft_default). The device is asked only then.
+        const auto mtp_fixed_env = serving_policy::parse_mtp_fixed_env(std::getenv("LLAMA_LOCALAI_MTP_FIXED"));
+        const bool mtp_only = !drafters.empty() && std::all_of(drafters.begin(), drafters.end(),
+            [](serving_policy::drafter_kind k) { return k == serving_policy::drafter_kind::mtp; });
+        const bool mtp_device = mtp_only && !mtp_fixed_env && request->ngpulayers() != 0 && (localai_on_gb10() || localai_on_thor());
+        const auto mtp_policy = serving_policy::mtp_draft_default(mtp_fixed_env, mtp_device, drafters);
+        const bool mtp_fixed = mtp_policy == serving_policy::mtp_draft::fixed;
+        const bool device_fixed = serving_policy::device_fixed_draft(thor, draft_simple_only, drafters) || mtp_fixed;
         const auto mode = serving_policy::resolve_spec_mode(spec_mode_opt, spec_adaptive, spec_mode_flag,
                                                             LOCALAI_HAS_SPEC_AUTO != 0, drafters, device_fixed);
         params.spec_adaptive = mode == serving_policy::spec_mode::adaptive;
@@ -2629,8 +2659,19 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
         }
 #endif
         const bool by_default = !spec_mode_opt && !spec_adaptive && !spec_mode_flag;
+        mtp_fixed_default = mtp_fixed && by_default && mode == serving_policy::spec_mode::fixed;
+        if (mtp_fixed_default) {
+            // the fixed MTP default: a length or p_min the model or a flag set stays
+            if (!spec_n_max_set) {
+                params.speculative.draft.n_max = serving_policy::mtp_fixed_n_max;
+            }
+            if (!spec_p_min_set) {
+                params.speculative.draft.p_min = 0.0f;
+            }
+        }
         bool ceiling = false;
         bool p_min_auto = false;
+        bool mtp_fixed_many = false;
         if (mode == serving_policy::spec_mode::automatic) {
             const auto c = serving_policy::auto_draft_ceiling(drafters);
             if (!spec_n_max_set && c.n_max > 0) {
@@ -2646,6 +2687,15 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
             params.spec_auto_p_min = p_min_auto;
             // a length the user set is also the many-stream length (it still has to pay)
             params.spec_auto_len = spec_n_max_set ? params.speculative.draft.n_max : 0;
+            // the MTP default on the GB10 and Thor: from two streams a fixed draft of 2 at every step, no
+            // verdicts (draft_policy.h multi_fixed); one stream keeps the controller. A length the user set stays.
+            mtp_fixed_many = mtp_policy == serving_policy::mtp_draft::fixed_many && by_default;
+            if (mtp_fixed_many) {
+                if (!spec_n_max_set) {
+                    params.spec_auto_len = serving_policy::mtp_fixed_n_max;
+                }
+                setenv("LLAMA_LOCALAI_SPEC_MULTI_FIXED", "1", 1);
+            }
 #endif
 #if LOCALAI_HAS_SERVING_POLICY
             // Automatic mode decides per number of streams, so it pauses only where the
@@ -2676,8 +2726,10 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
         draft_mode_report = nullptr;
         if (!drafters.empty()) {
             SRV_INF("spec_mode: %s%s, up to %d tokens\n", serving_policy::spec_mode_name(mode),
-                    !by_default ? "" : device_fixed ? " (default for a draft model on NVIDIA Thor; set spec_mode to auto, adaptive, fixed or off)"
-                                                    : " (default; set spec_mode to auto, adaptive, fixed or off)",
+                    !by_default ? "" : mtp_fixed_default ? " (LLAMA_LOCALAI_MTP_FIXED=1)"
+                                   : mtp_fixed_many ? " (default for MTP: fixed 2 from two streams; set spec_mode to auto, adaptive, fixed or off, or LLAMA_LOCALAI_MTP_FIXED=0)"
+                                   : device_fixed ? " (default for a draft model on NVIDIA Thor; set spec_mode to auto, adaptive, fixed or off)"
+                                                  : " (default; set spec_mode to auto, adaptive, fixed or off)",
                     params.speculative.draft.n_max);
             // spec_mode, who set it, the drafters and the longest draft
             // (n_max_set_by "auto" when automatic mode chose it).
@@ -3949,7 +4001,7 @@ public:
                      opt.rfind("ngram", 0) == 0 || opt.rfind("lookup_cache", 0) == 0 ||
                      opt.rfind("localai_auto_mtp", 0) == 0 || opt.rfind("localai_mtp", 0) == 0) manual = true;
         }
-        if (!manual && markers == 1 && heads == 1 && params.spec_auto && !std::getenv("LLAMA_LOCALAI_MTP_LOOKUP") &&
+        if (!manual && markers == 1 && heads == 1 && (params.spec_auto || mtp_fixed_default) && !std::getenv("LLAMA_LOCALAI_MTP_LOOKUP") &&
             params.speculative.types.size() == 1 && params.speculative.types.front() == COMMON_SPECULATIVE_TYPE_DRAFT_MTP &&
             !params.speculative.has_dft() && !params.load_mtp && !params.embedding && params.mmproj.path.empty() &&
             !params.score_enabled) {

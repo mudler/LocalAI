@@ -1212,6 +1212,36 @@ every drafter. The decision
 goes back to LocalAI as the `drafting` member of the load's engine defaults.
 The patch is not involved: the fields stay plain bools.
 
+**MTP default from two streams (`serving_policy::mtp_draft_default`).** For a load
+whose every drafter is the model's own MTP head, on the NVIDIA GB10 (every GPU
+`sm_121` in the report of 0090) and on NVIDIA Thor (`sm_110`), the mode stays
+`auto`, so one active stream keeps the controller, and from two streams the
+many-stream path of `draft_policy.h` drafts a fixed 2 tokens at every step (p_min 0)
+with no probe steps and no verdicts. The switch is `mode_params::multi_fixed`,
+read from `LLAMA_LOCALAI_SPEC_MULTI_FIXED=1`, which `grpc-server.cpp` sets for this
+default; the length 2 is `spec_auto_len` (`serving_policy::mtp_fixed_n_max`). The
+number of streams is the number of slots that may draft in the step. The
+`spec_mode:auto` option and the `--spec-auto` flag, or `LLAMA_LOCALAI_MTP_FIXED=0`,
+keep the controller at every number of streams. `LLAMA_LOCALAI_MTP_FIXED=1` makes
+the mode `fixed` (2 tokens, p_min 0) at every number of streams, on any device. An
+explicit `spec_n_max` stays and is the length from two streams. DFlash2 and the
+other block drafters, draft models and n-gram keep their defaults, and so does MTP
+chained with another drafter. No patch changes: the files are `serving_policy.h`,
+`draft_policy.h` and `grpc-server.cpp`. Measured with the shipped default on
+the GB10 (Qwen4-35B-A3B, greedy, the real server, unified KV, 3 rounds, two
+runs) against `LLAMA_LOCALAI_MTP_FIXED=0`: 2 streams +3% to +9% on average
+(round means +0.5% to +11.4%), 4 streams +1% to +5% (round means +0.2% to
++7.1%), no cell below -2% in the second run and the worst cell -6.4% in the
+first, where one cell varied by about 3% (median) across rounds; 1 stream is
+unchanged, as it runs the controller. Forced fixed mode (`=1`) gained +12% at 2
+streams and +4% at 4 streams in the same run. On Thor, fixed 2 gained 7.5% to
+9.3% at 2 streams and 4.9% to 9.2% at 4 streams (round means), measured as fixed
+mode; the shipped default is not measured there. Known cost: the controller
+rests the MTP drafter in plain decoding at one stream, and entering the
+many-stream path costs a wake of 32 plain steps (about 12% of a 256-token
+request), which is why the default gains less than forced fixed mode. Not
+fixed.
+
 ### Automatic mode (spec_auto)
 
 With `spec_auto` on (it sets `spec_adaptive` too, for the measurements), the
