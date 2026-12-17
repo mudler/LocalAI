@@ -231,14 +231,19 @@ export function fleetTelemetry(rows, aggregates = null, { isDown = () => false, 
   let pairTps = 0
   let pairWatts = 0
   let pairs = 0
+  // A worker without a rate that still has requests may be producing output.
+  let unmeasuredBusy = false
   for (const reading of readings) {
     const current = reading.live?.ts === latest ? reading.live.output : null
     const output = live ? current : reading.tps
     if (output !== null) { tps = (tps ?? 0) + output; tpsReporting += 1 }
+    else if (reading.live?.generating > 0 || reading.live?.inFlight > 0) unmeasuredBusy = true
     if (reading.watts !== null) { watts = (watts ?? 0) + reading.watts; wattsReporting += 1 }
     if (output !== null && reading.watts !== null) { pairTps += output; pairWatts += reading.watts; pairs += 1 }
   }
   const total = aggregates?.nodes ?? workers.length
+  // The others being idle does not make the fleet idle.
+  if (live && tps === 0 && unmeasuredBusy) tps = null
   return {
     liveTotal: live ? workers.length : null,
     tps: live ? tps : aggregates?.tps ?? tps,

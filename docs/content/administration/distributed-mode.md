@@ -902,6 +902,8 @@ A dash means no reading. For example, the per-stream rate needs time spent gener
 Move the pointer over the last minute or focus the chart and use the arrow keys to inspect both rates and the stream count.
 The frontend counts output when it receives progress from the backend. Network delays can move tokens between seconds.
 Gaps appear at startup, when a frontend misses data, or when the backend reports only a final token count.
+Only the `llama.cpp` backend reports progress. A worker that serves a stream with another backend, or with an older `llama.cpp` backend, has no rate. For `llama.cpp`, upgrade the backend on that worker.
+The fleet total then shows the other workers and the label **Partial**. If those workers are idle and the missing worker has requests, the total shows a dash, not zero.
 After two missed polls the page hides stale live values.
 **Output while generating** uses completed requests and excludes idle time. Changing its range leaves the live chart unchanged.
 
