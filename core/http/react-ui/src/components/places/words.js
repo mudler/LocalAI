@@ -14,9 +14,10 @@ export function when(iso, language) {
   return d.toLocaleString(language, today ? { timeStyle: 'short' } : { dateStyle: 'medium', timeStyle: 'short' })
 }
 
+// The sentence of a failure. A platform's code alone says nothing to a person.
 export function problemWords(result, t) {
-  const { word, code, detail } = deliveryProblem(result)
-  return [word ? t(`places.problem.${word}`) : code, detail].filter(Boolean).join(': ') || t('places.problem.failed')
+  const { word, detail } = deliveryProblem(result)
+  return detail || t(`places.problem.${word || 'failed'}`)
 }
 
 export function deliveryWords(delivery, t, language) {

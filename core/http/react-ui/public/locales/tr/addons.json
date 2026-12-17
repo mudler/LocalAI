@@ -1868,6 +1868,10 @@
       "bindingRetired": {
         "title": "{{name}} artık hiçbir şey almıyor",
         "text": "Eklenti, bu bağlantıyı seçtiğiniz şeyleri artık göndermiyor. Bağlantıyı düzenleyip yeniden seçin ya da kaldırın."
+      },
+      "channelPaused": {
+        "title": "{{name}} üzerindeki bir kanal duraklatıldı",
+        "text": "“Size ulaştığı yerler” altında yeniden onaylayın veya kaldırın."
       }
     },
     "agentFor": "{{role}} için ajan",
@@ -2281,7 +2285,8 @@
     "group": {
       "suggested": "Önerilen",
       "other": "Diğer yerler",
-      "unavailable": "Kullanılamayan"
+      "unavailable": "Kullanılamayan",
+      "added": "Zaten eklenenler"
     },
     "inbox": "LocalAI bildirimleri",
     "own": "Sohbetiniz",
@@ -2312,8 +2317,8 @@
     },
     "checkAgain": "Yeniden denetle",
     "empty": {
-      "title": "Önce bir bağlantı ekleyin",
-      "body": "Bağlantı, bağladığınız bir bot veya hesaptır. Yeni sekmede açılır; buraya dönünce kanalları görünür.",
+      "title": "Henüz bağlantı yok",
+      "body": "LocalAI bildirimlerini seçin veya bir sohbet kullanmak için bağlantı ekleyin.",
       "add": "Bağlantı ekle"
     },
     "consent": {
@@ -2321,8 +2326,8 @@
       "inbox": "{{addon}}, LocalAI bildirimlerinize ekleme yapabilecek.",
       "unverified": "Doğrulamadığınız kişiler {{places}} içeriğini okuyabilir."
     },
-    "useOne": "Bu yeri kullan",
-    "useMany": "{{count}} yeri kullan",
+    "useOne": "Yer ekle",
+    "useMany": "{{count}} yer ekle",
     "partlySaved": "Eklenmiş olan yerler: {{count}}.",
     "answer": {
       "title": "Kimler yanıtlayabilir",
@@ -2348,7 +2353,8 @@
       "codeGone": "Kodun süresi doldu. Kişi henüz doğrulanmadıysa yeni bir tane oluştur.",
       "done": "Doğrulandı: {{sender}}.",
       "hide": "Kodu gizle",
-      "full": "Üç kişi doğrulanmış. Başka birini doğrulamak için birini kaldır."
+      "full": "Üç kişi doğrulanmış. Başka birini doğrulamak için birini kaldır.",
+      "nobody": "{{bot}} üzerinde doğrulanmış kimse yok, bu yüzden hiçbir yanıt kabul edilmez."
     },
     "test": {
       "send": "Test gönder",
@@ -2386,21 +2392,23 @@
       "note": "Bir yer seçmek oraya göndermesine izin verir. Bot orada dinlemeye veya yanıtlamaya başlamaz. Değişiklikler hemen uygulanır.",
       "choose": "Yerleri seçin",
       "emptyTitle": "Henüz yer seçilmedi",
-      "emptyBody": "Bir kanal, kendi sohbetiniz veya LocalAI bildirimlerini seçin.",
-      "emptyNoConnection": "Bağlantı eklemek veya LocalAI bildirimlerini kullanmak için yer seçin."
+      "emptyBody": "Bir kanal, kendi sohbetiniz veya LocalAI bildirimlerini seçin."
     },
     "defaults": {
-      "title": "Varsayılan teslimat",
-      "note": "Daha belirli bir seçim yokken hangi bağlantının neyi alacağı. İletiler o bağlantının bildirim sohbetine gider."
+      "title": "Gelişmiş",
+      "note": "Varsayılan teslimat: yer seçilmemiş bir iletiyi hangi bağlantının alacağı."
     },
     "saved": {
       "title": "Kayıtlı kanallar",
       "paused": "Duraklatıldı, yeniden onaylayın",
       "pausedHelp": "Bağlantı artık bu kanala izin vermiyor. Göndermeyi sürdürmek için onaylayın.",
       "unknownHelp": "LocalAI bu kanalı artık tanımıyor. Onaylamak için bağlantıda listeleyin veya kaldırın.",
-      "confirm": "Yeniden onayla"
+      "confirm": "Yeniden onayla",
+      "confirmNow": "“Yeniden onayla” hemen kaydeder.",
+      "confirmNamed": "{{place}} yerini yeniden onayla"
     },
     "rail": "Gönderdiği yerler",
-    "summary": "{{places}} yerlerine gönderir"
+    "summary": "{{places}} yerlerine gönderir",
+    "stale": "Liste yenilenemedi: {{reason}}"
   }
 }

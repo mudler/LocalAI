@@ -117,13 +117,15 @@ export function AddonRegistryProvider({ children, api = addonsApi }) {
     if (!open) return
     placePickRef.current = null
     setPlacePick(null)
-    open.resolve(result)
+    // A confirm that failed or was left partway still saved some places: the
+    // add-on hears of those.
+    open.resolve(result || (open.saved.length ? [...open.saved] : null))
   }, [])
   const pickPlaceRef = useRef(null)
   pickPlaceRef.current = (app, spec, signal) => new Promise((resolve, reject) => {
     if (!app?.delegable?.includes('connector.notify')) { reject(new Error('This add-on does not send messages')); return }
     if (placePickRef.current || signal.aborted) { resolve(null); return }
-    const open = { app, spec, path: pathRef.current, resolve }
+    const open = { app, spec, path: pathRef.current, resolve, saved: [] }
     placePickRef.current = open
     signal.addEventListener('abort', () => { if (placePickRef.current === open) endPlacePick(null) }, { once: true })
     setPlacePick(open)
@@ -384,7 +386,7 @@ export function AddonRegistryProvider({ children, api = addonsApi }) {
           <PlacePicker
             addonId={placePick.app.id} addonTitle={localizedText(placePick.app, 'title', i18n.language) || placePick.app.id}
             resourceId={placePick.spec.resourceId} purposes={placePick.spec.purposes} current={placePick.spec.current}
-            multiple={placePick.spec.multiple} inbox={placePick.spec.inbox}
+            multiple={placePick.spec.multiple} inbox={placePick.spec.inbox} saved={placePick.saved}
             onClose={() => endPlacePick(null)} onPicked={endPlacePick}
           />
         </Suspense>

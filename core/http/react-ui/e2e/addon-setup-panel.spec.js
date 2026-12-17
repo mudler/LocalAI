@@ -326,6 +326,8 @@ test.describe('Destination permissions', () => {
       },
     })
     await page.goto('/app/addons/planner?tab=setup')
+    // Nothing delivers by default here, so default delivery starts closed.
+    await page.getByTestId('advanced').locator('summary').click()
     await page.getByTestId('delegation-edit-connection').click()
     const dialog = page.getByTestId('connection-picker')
     await expect(dialog.getByTestId('saved-channel')).toHaveCount(2)

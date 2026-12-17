@@ -254,7 +254,7 @@ export function ReachStep({ panel, title, places }) {
     <>
       {places && (
         <GrantedPlaces places={places} addonId={panel.addonId} addonTitle={title} disabled={panel.busy}
-          onChanged={(next) => panel.noteDelegation(next.delegation)} />
+          bindings={view.bindings} onDropChannel={panel.dropChannel} onChanged={(next) => panel.noteDelegation(next.delegation)} />
       )}
       {asks.connection && (
         <section aria-label={t('panel.reachTitle')}>

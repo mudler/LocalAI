@@ -162,7 +162,9 @@ function Found({ app, actor, reloadRef, stale }) {
   const places = placing ? placeData : null
   // A saved channel that was confirmed as a place no longer needs anything.
   const items = useMemo(() => attentionItems(setup.view, setup.choices, setup.asks).filter(item => item.kind !== 'channelGone'
-    || savedChannels(places?.data, setup.view.bindings.find(b => b.id === item.id)?.channels, item.id, storedConnections(setup.view).find(c => c.binding === item.id)?.channels).some(c => c.paused)),
+    || savedChannels(places?.data, setup.view.bindings.find(b => b.id === item.id)?.channels, item.id, storedConnections(setup.view).find(c => c.binding === item.id)?.channels).some(c => c.paused))
+    // With places, a paused channel is a row of the places list.
+    .map(item => (item.kind === 'channelGone' && places?.data ? { ...item, kind: 'channelPaused' } : item)),
   [setup.view, setup.choices, setup.asks, places?.data])
   const status = setupStatus(setup.view, items)
   // What is drawn names a saved channel by its chat, where LocalAI knows it.
@@ -190,7 +192,11 @@ function Found({ app, actor, reloadRef, stale }) {
   const openTools = (agent) => go('setup', { tools: agent })
   const openSection = (section) => {
     go('setup')
-    requestAnimationFrame(() => document.getElementById(`ao-section-${section}`)?.scrollIntoView({ block: 'start' }))
+    requestAnimationFrame(() => {
+      const el = document.getElementById(`ao-section-${section}`)
+      if (el?.tagName === 'DETAILS') el.open = true
+      el?.scrollIntoView({ block: 'start' })
+    })
   }
   const openPanel = (role = '') => registry?.openSetup(app, role)
   // ?setup=1[&role=] asks for the setup panel, once.

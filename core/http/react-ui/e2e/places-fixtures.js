@@ -21,7 +21,7 @@ export const PLACES = [
 ]
 
 export const BOTS = [
-  { id: 'b1', name: 'Team Bot', kind: 'slack', enabled: true, buttons: true, verification: { state: 'none' } },
+  { id: 'b1', name: 'Team Bot', kind: 'slack', enabled: true, buttons: true, verification: { state: 'none' }, verified: 1 },
   { id: 'b2', name: 'Home Bot', kind: 'telegram', enabled: true, buttons: true, verification: { state: 'verified' } },
   { id: 'b3', name: 'Lab Bot', kind: 'discord', enabled: false, buttons: true, verification: { state: 'none' } },
 ]
@@ -35,8 +35,8 @@ export const grant = (placeId, over = {}) => {
 }
 export const LAST_OK = { at: hours(2), ok: true }
 
-export async function mockPlaces(page, { bots = BOTS, places = PLACES, grants = [], issues = [], test = { ok: true, queued: false }, delegation = '', user = ADMIN, ui = false, connections = [], channels = [] } = {}) {
-  const state = { writes: [], grants: [...grants], places: places.map((p) => ({ ...p })), bots: bots.map((b) => ({ ...b })), delegation, paired: [] }
+export async function mockPlaces(page, { bots = BOTS, places = PLACES, grants = [], issues = [], test = { ok: true, queued: false }, delegation = '', user = ADMIN, ui = false, current, connections = [], channels = [], failPutAfter = Infinity, failGetAfter = Infinity, connectorsFail = false } = {}) {
+  const state = { gets: 0, puts: 0, channels: [...channels], writes: [], grants: [...grants], places: places.map((p) => ({ ...p })), bots: bots.map((b) => ({ ...b })), delegation, paired: [] }
   await page.route('**/api/auth/status', (route) => route.fulfill({ json: sessionFor(user, { addons: true, chats: true }) }))
   const addon = { id: ADDON, name: ADDON, title: 'Weekly Digest', description: 'Sends a summary of the week.', icon: undefined }
   const module = ui ? { ui: { entry: `/api/addons/${ADDON}/assets/${DIGEST_ASSET}/ui.js`, css: [], sdk: { min: 2, max: 2 }, pages: ['home'], navigation: ['home'] } } : {}
@@ -52,7 +52,7 @@ export async function mockPlaces(page, { bots = BOTS, places = PLACES, grants = 
         function Home() {
           const [out, setOut] = sdk.React.useState('none')
           return h('section', null,
-            h('button', { onClick: () => sdk.delegation.pickPlace({ inbox: true }).then((v) => setOut(JSON.stringify(v))) }, 'Where to send'),
+            h('button', { onClick: () => sdk.delegation.pickPlace(${JSON.stringify({ inbox: true, ...(current ? { current, multiple: true } : {}) })}).then((v) => setOut(JSON.stringify(v))) }, 'Where to send'),
             h('p', { 'data-testid': 'picked' }, out))
         }
         return { components: {}, Component: Home, dispose() {} }
@@ -64,34 +64,45 @@ export async function mockPlaces(page, { bots = BOTS, places = PLACES, grants = 
     json: {
       notificationDestinations: true, asks: ['connector.notify'], delegation: state.delegation, binding: connections[0]?.binding || '', model: '',
       bindings: state.bots.map((b) => ({ id: b.id, name: b.name, kind: b.kind, enabled: b.enabled, notifyChat: true, buttons: true, channels: [{ id: 'C1', label: '#general' }] })),
+      
       agent: '', agentTools: [], toolsChanged: [], agents: [], toolChoices: [], toolActs: [], delegatedAgents: [], toolNamesShown: false,
-      toolCalls: false, conversations: false, inbox: false, connections, purposes: connections.length ? [{ id: 'results', title: 'Results' }] : [], roles: [],
+      toolCalls: false, conversations: false, inbox: false, connections, places: state.grants.map((g) => g.destinationId), purposes: connections.length ? [{ id: 'results', title: 'Results' }] : [], roles: [],
     },
   }))
   const view = (saved) => ({
     delegation: state.delegation,
     places: state.places.map((p) => ({ ...p, granted: state.grants.some((g) => g.place === p.id) })),
-    issues, bindings: state.bots, grants: state.grants, channels, ...(saved ? { saved } : {}),
+    issues, bindings: state.bots, grants: state.grants, channels: state.channels, ...(saved ? { saved } : {}),
   })
   await page.route(new RegExp(`/api/addons/${ADDON}/places(/[^?]*)?(\\?.*)?$`), async (route) => {
     const request = route.request()
     const url = new URL(request.url())
     const method = request.method()
-    if (method === 'GET') return route.fulfill({ json: view() })
+    if (method === 'GET') {
+      if (++state.gets > failGetAfter) return route.fulfill({ status: 503, json: { error: { message: 'Places unavailable' } } })
+      return route.fulfill({ json: view() })
+    }
     const body = request.postDataJSON?.() || {}
     state.writes.push({ method, path: url.pathname, body, confirm: request.headers()['x-localai-confirm'] })
     if (url.pathname.endsWith('/test')) return route.fulfill({ json: typeof test === 'function' ? test(body) : test })
+    if (method === 'DELETE' && url.pathname.endsWith('/channels')) {
+      state.channels = state.channels.filter((c) => !(c.binding === url.searchParams.get('binding') && c.channel === url.searchParams.get('channel')))
+      return route.fulfill({ json: view() })
+    }
     if (method === 'DELETE') {
       state.grants = state.grants.filter((g) => !url.pathname.endsWith(g.destinationId))
       return route.fulfill({ json: view() })
     }
+    if (++state.puts > failPutAfter) return route.fulfill({ status: 503, json: { error: { message: 'The store is unavailable' } } })
     state.delegation ||= 'dlg_fixture'
     const next = grant(body.place, { answer: body.answer })
     state.grants = [...state.grants.filter((g) => g.place !== body.place), next]
     return route.fulfill({ json: view({ place: body.place, connectionId: next.connectionId, destinationId: next.destinationId }) })
   })
-  const connectorList = () => ({ connectors: state.bots.map((b) => ({ id: b.id, name: b.name, kind: b.kind, addon: b.kind, enabled: b.enabled, paired: b.id === 'b1' ? state.paired : [] })) })
-  await page.route('**/api/chats/connectors', (route) => route.fulfill({ json: connectorList() }))
+  const connectorList = () => ({ connectors: state.bots.map((b) => ({ id: b.id, name: b.name, kind: b.kind, addon: 'bridge', enabled: b.enabled, paired: b.id === 'b1' ? state.paired : [] })) })
+  await page.route('**/api/chats/connectors', (route) => (connectorsFail
+    ? route.fulfill({ status: 503, json: { error: { message: 'Connections unavailable' } } })
+    : route.fulfill({ json: connectorList() })))
   await page.route('**/api/chats/connectors/*/enable', (route) => {
     state.writes.push({ method: 'POST', path: new URL(route.request().url()).pathname })
     state.bots = state.bots.map((b) => (b.id === 'b3' ? { ...b, enabled: true } : b))

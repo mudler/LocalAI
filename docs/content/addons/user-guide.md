@@ -65,7 +65,7 @@ Some add-ons ask to act for you when you are not using them, for example to send
 
 #### Places
 
-A place is where an add-on can reach you: a channel or chat of one of your bots, or LocalAI notifications. On the add-on's page, **Where it reaches you** lists its places; **Choose places** opens the picker. An add-on can also open the same picker, which saves only what you confirm. You choose the place, and that choice alone lets the add-on send there. It does not make the bot listen or answer in that channel. You choose from a list; there is no chat ID to type, and another person's direct chat is never in it. To add a channel that is missing, list it on the connection. You can send a test message to a place, choose who may answer the add-on's questions there (only you, verified people or everyone in the channel), see whether the last message arrived, and remove the place. Only you can do this, from your own browser. The routes are in the [host operations reference]({{% relref "/addons/contract-reference/host-operations" %}}).
+A place is where an add-on can reach you: a channel or chat of one of your bots, or LocalAI notifications. On the add-on's page, **Where it reaches you** lists its places; **Choose places** opens the picker. An add-on can also open the same picker, which saves only what you confirm. You choose the place, and that choice alone lets the add-on send there. It does not make the bot listen or answer in that channel. You choose from a list; there is no chat ID to type, and another person's direct chat is never in it. To add a channel that is missing, list it on the connection. You can send a test message to a place, choose who may answer the add-on's questions there (only you, verified people or everyone in the channel), see whether the last message arrived, and remove the place. The picker only adds places; places you already have are listed under **Already added** there, and you change or remove them on the add-on's page. **Default delivery**, under **Advanced** on that page, says which connection gets a message when no place was chosen for it. Only you can do this, from your own browser. The routes are in the [host operations reference]({{% relref "/addons/contract-reference/host-operations" %}}).
 
 #### Set it up with an agent
 
@@ -89,13 +89,12 @@ New connections start with the switch off. You can still select them inside
 an add-on that supports individual destinations.
 
 To send to a channel, choose it as a place (see [Places](#places)). You do not
-approve it on the connection first. A channel that you selected here before
-places existed stays listed under **Saved channels**. If the connection no longer
-allows it, it shows as **Paused** until you confirm it again, which adds it as a
-place. An add-on can send to a place even when the connection has no default chat,
-and choosing a place leaves the connection's notification chat unchanged.
-If a selected channel disappears, choose another one. LocalAI will not
-redirect messages addressed to the missing channel.
+have to approve it on the connection first. A channel saved for an add-on before
+places existed keeps working while the connection allows it. If the connection no
+longer does, the channel shows as **Paused** under **Where it reaches you**:
+**Confirm again** adds it as a place, and **Remove** takes it off the add-on. An
+add-on can send to a place even when the connection has no default chat, and
+choosing a place leaves the connection's notification chat unchanged.
 
 **What it can do for you**, beside the tabs, shows what is saved, and **Stop everything** takes it all back at once. **Needs you** lists what stops the add-on from working, for example a connection that is off, each with the way to fix it. It sees only their names. A choice of agents made before LocalAI told you about tool names shows them to the add-on only after you **Save** again. Its model calls count against your usage and quota.
 

@@ -5,7 +5,7 @@ import Dialog from '../../Dialog'
 import Icon from '../../Icon'
 import { Button, EmptyState, StatusChip, Tag } from '../../ui'
 import { MAX_CONNECTIONS, bindingNote } from '../../../addons/delegationCalls'
-import { bindingName, destinationFields, hasDestinations, keyWords, missingDefaults, sendsByDefault } from '../../../addons/delegationModel'
+import { bindingName, destinationFields, hasDestinations, keyWords, missingDefaults, sendsByDefault, storedConnections } from '../../../addons/delegationModel'
 import { CONNECTIONS_PATH } from '../../../utils/connectionsTabs'
 import DestinationFields from './DestinationFields'
 import ResourceNote from './ResourceNote'
@@ -32,6 +32,9 @@ export default function ConnectionsSection({ setup, inbox, places }) {
   const free = bindings.filter(b => !b.unavailable && !chosen.some(c => c.binding === b.id))
   const canAdd = several ? free.length > 0 && chosen.length < MAX_CONNECTIONS : bindings.length > 0
   const set = (connections) => setup.edit({ connections })
+  // With places, default delivery is an advanced matter. It starts open only for
+  // a person who already has a default connection that delivers.
+  const [advanced, setAdvanced] = useState(() => storedConnections(view).some(c => c.default !== false))
   // With a place picker, the connections are about default delivery; channels
   // are places. A person with places but no connection row is reachable.
   const hasPlaces = Boolean(places?.data?.grants.length)
@@ -42,20 +45,32 @@ export default function ConnectionsSection({ setup, inbox, places }) {
     setEditing(null)
   }
 
-  return (
-    <section className="ao-box" aria-labelledby="ao-setup-connections" id="ao-section-connections">
-      <header className="ao-box__head">
-        <div>
-          <h3 id="ao-setup-connections" className="ao-box__title">{t(places ? 'places.defaults.title' : 'setup.connection.title')}</h3>
-          {(!places || chosen.length > 0 || bindings.length > 0) && <p className="ao-note">{t(places ? 'places.defaults.note' : setup.asks.reminderConnection ? 'connections.noteReminders' : several ? 'connections.note' : 'connections.noteOne')}</p>}
-          {view.asks?.includes('connector.notify') && <ResourceNote resource={view.resource} plain="connections.sharedDefault" named="connections.sharedDefaultNoun" id={DEFAULT_NOTE} testId="delegation-connections-default" />}
-        </div>
-        {canAdd && (
-          <Button size="sm" icon={!several && chosen.length ? 'swap' : 'plus'} disabled={busy} onClick={() => setEditing('')} data-testid="delegation-binding">
-            {t(!several && chosen.length ? 'setup.connection.change' : 'connections.add')}
-          </Button>
+  const shared = view.asks?.includes('connector.notify') && <ResourceNote resource={view.resource} plain="connections.sharedDefault" named="connections.sharedDefaultNoun" id={DEFAULT_NOTE} testId="delegation-connections-default" />
+  const add = canAdd && (
+    <Button size="sm" icon={!several && chosen.length ? 'swap' : 'plus'} disabled={busy} onClick={() => setEditing('')} data-testid="delegation-binding">
+      {t(!several && chosen.length ? 'setup.connection.change' : 'connections.add')}
+    </Button>
+  )
+
+  const body = (
+    <>
+      {places
+        ? (
+          <header className="ao-box__head">
+            <div>{shared}</div>
+            {add}
+          </header>
+        )
+        : (
+          <header className="ao-box__head">
+            <div>
+              <h3 id="ao-setup-connections" className="ao-box__title">{t('setup.connection.title')}</h3>
+              <p className="ao-note">{t(setup.asks.reminderConnection ? 'connections.noteReminders' : several ? 'connections.note' : 'connections.noteOne')}</p>
+              {shared}
+            </div>
+            {add}
+          </header>
         )}
-      </header>
       {!places && bindings.length === 0 && chosen.length === 0 && (
         <EmptyState
           variant="unavailable"
@@ -117,7 +132,17 @@ export default function ConnectionsSection({ setup, inbox, places }) {
           places={places}
         />
       )}
-    </section>
+    </>
+  )
+  if (!places) return <section className="ao-box" aria-labelledby="ao-setup-connections" id="ao-section-connections">{body}</section>
+  return (
+    <details className="ao-box ao-advanced" id="ao-section-connections" data-testid="advanced" open={advanced} onToggle={(e) => setAdvanced(e.currentTarget.open)}>
+      <summary>
+        <h3 className="ao-box__title">{t('places.defaults.title')}</h3>
+        <span className="ao-note ao-block">{t('places.defaults.note')}</span>
+      </summary>
+      <div>{body}</div>
+    </details>
   )
 }
 

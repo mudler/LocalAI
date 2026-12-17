@@ -1,27 +1,31 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
 // The one place picker of LocalAI, drawn by the host. It asks "where should
 // this reach you?"; the choice is the permission. Nothing is saved until the
-// person confirms, and Cancel changes nothing.
-import { useEffect, useId, useState } from 'react'
+// person confirms, and Cancel changes nothing. It only adds: places are changed
+// and removed where the add-on's places are listed.
+import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import SideSheet from '../SideSheet'
-import ConfirmDialog from '../ConfirmDialog'
 import { Button, Callout, EmptyState, LoadError, SearchField, SkeletonRows } from '../ui'
+import Icon from '../Icon'
 import { chatConnectorsApi } from '../../utils/api'
 import { CONNECTIONS_PATH } from '../../utils/connectionsTabs'
 import { apiUrl } from '../../utils/basePath'
-import { asksWhoAnswers, bindingOf, consentOf, currentPlaces, grantFor, groupPlaces, placeLabel, togglePlace, verificationNeed, visiblePlaces } from './placesModel'
+import { asksWhoAnswers, bindingOf, consentOf, currentPlaces, grantFor, groupPlaces, pickerPlaces, placeLabel, togglePlace, verificationNeed, visiblePlaces } from './placesModel'
 import { placeWords } from './words'
 import { usePlaces } from './usePlaces'
 import { PlaceRow, UnavailableRow } from './PlaceRow'
 import PlaceOptions from './PlaceOptions'
 import PlaceIssues from './PlaceIssues'
+import StaleNotice from './StaleNotice'
 import './places.css'
 
 const NEW_CONNECTION = `${CONNECTIONS_PATH}?tab=messaging`
 const SEARCH_FROM = 6
 
-export default function PlacePicker({ addonId, addonTitle, resourceId = '', purposes, current, multiple = false, inbox = true, adding = false, onClose, onPicked }) {
+// saved: an array of the caller that collects what was saved, so that what a
+// confirm did before it failed or was left is not lost.
+export default function PlacePicker({ addonId, addonTitle, resourceId = '', purposes, current, multiple = false, inbox = true, adding = false, saved, onClose, onPicked }) {
   const { t, i18n } = useTranslation('addons')
   const places = usePlaces(addonId, { resourceId, purposes })
   const { data } = places
@@ -33,10 +37,16 @@ export default function PlacePicker({ addonId, addonTitle, resourceId = '', purp
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [fixing, setFixing] = useState('')
-  const [removing, setRemoving] = useState(null)
   const [owners, setOwners] = useState({})
+  const own = useRef([])
+  const done = saved || own.current
+  const alive = useRef(true)
   const name = useId()
 
+  useEffect(() => {
+    alive.current = true
+    return () => { alive.current = false }
+  }, [])
   useEffect(() => {
     if (data && selected === null) setSelected(currentPlaces(data, current, { multiple, inbox }))
   }, [data, selected, current, multiple, inbox])
@@ -47,30 +57,38 @@ export default function PlacePicker({ addonId, addonTitle, resourceId = '', purp
       .catch(() => {})
   }, [])
 
-  // With `adding`, a place the add-on has stays as it is: it is shown checked
-  // and is changed or removed where the granted places are listed.
+  // What the add-on's current choice names, pickable now or not.
+  const keep = data ? currentPlaces(data, current, { multiple, inbox }) : []
+  const all = data ? pickerPlaces(data, keep, { inbox }) : []
+  const listedPlace = (id) => all.find((p) => p.id === id)
   const has = (id) => adding && Boolean(grantFor(data, id))
-  const picked = (selected || []).filter((id) => !has(id) && visiblePlaces(data, { inbox }).some((p) => p.id === id && p.state === 'ok'))
+  const picked = (selected || []).filter((id) => !has(id) && (listedPlace(id)?.state === 'ok' || keep.includes(id)))
   const answerOf = (id) => answers[id] || grantFor(data, id)?.answer || 'me'
-  const all = visiblePlaces(data, { inbox })
-  const groups = data ? groupPlaces(data, { query, inbox, words }) : null
-  const shown = groups ? groups.suggested.length + groups.other.length + groups.unavailable.length : 0
+  const groups = data ? groupPlaces(data, { query, inbox, words, adding, keep }) : null
+  const shown = groups ? Object.values(groups).reduce((n, g) => n + g.length, 0) : 0
   const noConnection = Boolean(data) && data.bindings.length === 0
-  const consent = consentOf(data, picked, words)
+  const consent = consentOf(data, picked.filter((id) => listedPlace(id)?.state === 'ok'), words)
   const listed = (names) => new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(names)
 
   const confirm = async () => {
     setBusy(true); setError('')
-    const saved = []
+    const add = (entry) => { if (!done.some((s) => s.destinationId === entry.destinationId)) done.push(entry) }
     try {
       for (const id of picked) {
+        // Closed by the app: nothing more is written.
+        if (!alive.current) return
+        const place = listedPlace(id)
+        if (place.state !== 'ok') {
+          const g = grantFor(data, id)
+          add({ connectionId: g.connectionId, destinationId: g.destinationId, name: placeLabel(place, data, words) })
+          continue
+        }
         const next = await places.write({ op: 'put', place: id, answer: answerOf(id) })
-        const p = next.places.find((x) => x.id === id) || data.places.find((x) => x.id === id)
-        saved.push({ connectionId: next.saved.connectionId, destinationId: next.saved.destinationId, name: placeLabel(p, next, words) })
+        add({ connectionId: next.saved.connectionId, destinationId: next.saved.destinationId, name: placeLabel(next.places.find((x) => x.id === id) || place, next, words) })
       }
-      onPicked(saved)
+      if (alive.current) onPicked([...done])
     } catch (e) {
-      setError([e.status === 403 ? t('delegation.ownSession') : e.message, saved.length ? t('places.partlySaved', { count: saved.length }) : ''].filter(Boolean).join(' '))
+      setError([e.status === 403 ? t('delegation.ownSession') : e.message, done.length ? t('places.partlySaved', { count: done.length }) : ''].filter(Boolean).join(' '))
       setBusy(false)
     }
   }
@@ -79,24 +97,29 @@ export default function PlacePicker({ addonId, addonTitle, resourceId = '', purp
     setFixing(key); setError('')
     try { await run() } catch (e) { setError(e.message) } finally { setFixing('') }
   }
+  const choice = (place) => ({ multiple, name, checked: picked.includes(place.id), onPick: () => setSelected(togglePlace(picked, place.id, multiple)) })
   const unavailable = (place) => {
     const bot = bindingOf(data, place.binding)
+    const owner = owners[place.binding]
     const action = place.reason === 'off'
       ? <Button size="sm" busy={fixing === place.id} onClick={() => fix(place.id, async () => { await chatConnectorsApi.enable(place.binding); await places.reload() })} data-testid="place-turn-on">{t('places.fix.turnOn')}</Button>
-      : <Button size="sm" icon="external-link" href={apiUrl(`/app/addons${owners[place.binding] ? `?detail=${encodeURIComponent(owners[place.binding])}` : ''}`)} target="_blank" rel="noreferrer">{t('places.fix.addon')}</Button>
-    return <UnavailableRow key={place.id} place={place} data={data} action={action} reason={t(`places.why.${place.reason === 'off' ? 'off' : 'addonOff'}`, { bot: bot?.name })} />
+      : place.reason === 'addon_off'
+        ? <Button size="sm" icon="external-link" href={apiUrl(`/app/addons${owner ? `?detail=${encodeURIComponent(owner)}` : ''}`)} target="_blank" rel="noreferrer">{t('places.fix.addon')}</Button>
+        : <Button size="sm" icon="refresh" onClick={() => places.reload(true)}>{t('places.checkAgain')}</Button>
+    const why = { off: 'off', removed: 'removed', no_access: 'noAccess' }[place.reason] || 'addonOff'
+    return <UnavailableRow key={place.id} place={place} data={data} action={action} reason={t(`places.why.${why}`, { bot: bot?.name || '' })}
+      {...(keep.includes(place.id) ? choice(place) : {})} />
   }
   const row = (place) => (
-    <PlaceRow key={place.id} place={place} data={data} multiple={multiple} name={name} checked={picked.includes(place.id)} locked={has(place.id)}
-      onPick={() => setSelected(togglePlace(picked, place.id, multiple))}>
-      {(asksWhoAnswers(place) || place.type !== 'inbox' || grantFor(data, place.id)) && (
-        <PlaceOptions place={place} label={placeLabel(place, data, words)} binding={bindingOf(data, place.binding)} grant={grantFor(data, place.id)}
-          answer={answerOf(place.id)} need={asksWhoAnswers(place) ? verificationNeed(bindingOf(data, place.binding), answerOf(place.id)) : ''}
-          disabled={busy} onAnswer={(a) => setAnswers((x) => ({ ...x, [place.id]: a }))} onTest={places.test}
-          onVerified={() => places.reload()} onRemove={() => setRemoving(grantFor(data, place.id))} />
+    <PlaceRow key={place.id} place={place} data={data} {...choice(place)} onTest={places.test}>
+      {asksWhoAnswers(place) && (
+        <PlaceOptions place={place} label={placeLabel(place, data, words)} binding={bindingOf(data, place.binding)}
+          answer={answerOf(place.id)} need={verificationNeed(bindingOf(data, place.binding), answerOf(place.id))}
+          disabled={busy} onAnswer={(a) => setAnswers((x) => ({ ...x, [place.id]: a }))} onVerified={() => places.reload()} />
       )}
     </PlaceRow>
   )
+  const added = (place) => <PlaceRow key={place.id} place={place} data={data} />
   const group = (key, items, render) => items.length > 0 && (
     <section className="pp-group" key={key} aria-labelledby={`${name}-${key}`} data-testid={`place-group-${key}`}>
       <h3 className="pp-group__title" id={`${name}-${key}`}>{t(`places.group.${key}`)}</h3>
@@ -106,13 +129,14 @@ export default function PlacePicker({ addonId, addonTitle, resourceId = '', purp
 
   const footer = (
     <>
-      {picked.length > 0 && (
+      {error && <Callout tone="error" role="alert" testId="place-error">{error}</Callout>}
+      {(consent.posts.length > 0 || consent.inbox) && (
         <div className="pp-consent" data-testid="place-consent" aria-live="polite">
           <p>
             {consent.posts.length > 0 && t('places.consent.post', { addon: addonTitle, places: listed(consent.posts) })}
             {consent.inbox && ` ${t('places.consent.inbox', { addon: addonTitle })}`}
           </p>
-          {consent.unverified.length > 0 && <p className="pp-consent__warn">{t('places.consent.unverified', { places: listed(consent.unverified) })}</p>}
+          {consent.unverified.length > 0 && <p className="pp-consent__warn"><Icon name="warning" />{t('places.consent.unverified', { places: listed(consent.unverified) })}</p>}
         </div>
       )}
       <div className="pp-actions">
@@ -135,6 +159,7 @@ export default function PlacePicker({ addonId, addonTitle, resourceId = '', purp
         {!data && places.error && <LoadError message={places.error.message} onRetry={() => places.reload()} />}
         {data && (
           <>
+            <StaleNotice places={places} />
             {noConnection && (
               <EmptyState level={3} testId="place-empty" title={t('places.empty.title')} body={t('places.empty.body')}
                 actions={(
@@ -145,29 +170,16 @@ export default function PlacePicker({ addonId, addonTitle, resourceId = '', purp
                 )} />
             )}
             {!noConnection && all.length === 0 && <p className="pp-hint">{t('places.none')}</p>}
-            {all.length > SEARCH_FROM && <SearchField value={query} onChange={setQuery} label={t('places.search')} testId="place-search" />}
+            {visiblePlaces(data, { inbox }).length > SEARCH_FROM && <SearchField value={query} onChange={setQuery} label={t('places.search')} testId="place-search" />}
             {query && shown === 0 && <p className="pp-hint" role="status">{t('places.noMatch', { query })}</p>}
             {group('suggested', groups.suggested, row)}
             {group('other', groups.other, row)}
             {group('unavailable', groups.unavailable, unavailable)}
+            {group('added', groups.added, added)}
             <PlaceIssues data={data} busy={places.loading} onRetry={() => places.reload(true)} />
-            {error && <Callout tone="error" role="alert" testId="place-error">{error}</Callout>}
           </>
         )}
       </div>
-      {removing && (
-        <ConfirmDialog
-          open danger title={t('places.remove.title')} message={t('places.remove.message', { addon: addonTitle })}
-          confirmLabel={t('places.remove.confirm')} cancelLabel={t('catalog.cancel')}
-          onCancel={() => setRemoving(null)}
-          onConfirm={() => {
-            const g = removing
-            setRemoving(null)
-            setSelected((s) => (s || []).filter((id) => id !== g.place))
-            fix('remove', () => places.write({ op: 'delete', destinationId: g.destinationId }))
-          }}
-        />
-      )}
     </SideSheet>
   )
 }

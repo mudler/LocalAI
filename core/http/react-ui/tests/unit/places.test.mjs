@@ -1,8 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  chatName, consentOf, currentPlaces, deliveryProblem, grantLabels, groupPlaces, markers, pickOptions, placeLabel, savedChannels, togglePlace, verificationNeed,
+  chatName, consentOf, currentPlaces, deliveryProblem, grantLabels, groupPlaces, markers, pickOptions, placeLabel, savedChannels, togglePlace, verificationNeed, pickerPlaces, pausedChannels, sentToPlaces,
 } from '../../src/components/places/placesModel.js'
+import { undoAllowed } from '../../src/addons/delegationModel.js'
 import { placesRequest } from '../../src/components/places/placesCalls.js'
 
 const words = { inbox: 'LocalAI notifications', own: 'Your chat', nameless: { channel: 'Unnamed channel', group: 'Unnamed group', direct: 'Direct chat' } }
@@ -47,8 +48,11 @@ test('a row warns about direct chats, strangers and unverified readers', () => {
 
 test('the current choice selects only places that can be picked', () => {
   const current = [{ destinationId: 'd2' }, { destinationId: 'd1' }]
-  assert.deepEqual(currentPlaces(data, current, { multiple: true }), ['random'])
+  // A current target that cannot be picked now stays chosen: the add-on must
+  // not lose it by opening the picker.
+  assert.deepEqual(currentPlaces(data, current, { multiple: true }), ['random', 'dev'])
   assert.deepEqual(currentPlaces(data, { destinationId: 'd1' }), ['random'])
+  assert.deepEqual(currentPlaces(data, { destinationId: 'gone' }), [])
   assert.deepEqual(currentPlaces(data, undefined), [])
   assert.deepEqual(togglePlace(['a'], 'b', false), ['b'])
   assert.deepEqual(togglePlace(['a'], 'b', true), ['a', 'b'])
@@ -67,6 +71,10 @@ test('only me needs a verified account of the person, and an ending one is said'
   assert.equal(verificationNeed(b('expiring'), 'me'), 'expiring')
   assert.equal(verificationNeed(b('expiring'), 'everyone'), '')
   assert.equal(verificationNeed(b('verified'), 'me'), '')
+  const nobody = { verification: { state: 'none' }, verified: 0 }
+  assert.equal(verificationNeed(nobody, 'verified'), 'nobody')
+  assert.equal(verificationNeed({ ...nobody, verified: 2 }, 'verified'), '')
+  assert.equal(verificationNeed(nobody, 'everyone'), '')
 })
 
 test('a failed delivery keeps the platform code and words', () => {
@@ -98,4 +106,42 @@ test('writes of places carry the confirmation of the person', () => {
   assert.equal(placesRequest({ op: 'delete', addonId: 'notes', destinationId: 'a/b' }).path, '/api/addons/notes/places/a%2Fb')
   assert.throws(() => placesRequest({ op: 'get', addonId: '../x' }), TypeError)
   assert.throws(() => placesRequest({ op: 'test', addonId: 'notes' }), TypeError)
+})
+
+test('a granted place whose connection is gone is still listed for the add-on that has it', () => {
+  const gone = { ...data, grants: [{ place: 'old', destinationId: 'd9', binding: 'b9', name: 'old', type: 'channel', state: 'unavailable', reason: 'removed' }] }
+  assert.deepEqual(currentPlaces(gone, { destinationId: 'd9' }), ['old'])
+  const listed = pickerPlaces(gone, ['old'], { inbox: true }).find((p) => p.id === 'old')
+  assert.deepEqual([listed.state, listed.reason], ['unavailable', 'removed'])
+})
+
+test('places the add-on has form their own group and are not suggested again', () => {
+  const groups = groupPlaces({ ...data, grants: [{ place: 'ops', destinationId: 'd3', binding: 'b1' }, { place: 'dev', destinationId: 'd2', binding: 'b2' }] }, { words, adding: true })
+  assert.deepEqual(groups.added.map((p) => p.id), ['ops', 'dev'])
+  assert.deepEqual(groups.suggested, [])
+  assert.deepEqual(groups.other.map((p) => p.id), ['random', 'inbox'])
+})
+
+test('paused channels are those neither approved nor confirmed as a place', () => {
+  const view = [{ id: 'b1', channels: [{ id: 'C1', label: '#ops' }] }]
+  const d = { ...data, channels: [{ binding: 'b1', channel: 'C1', place: 'ops' }, { binding: 'b1', channel: 'C2', place: 'random' }, { binding: 'b1', channel: 'C9', place: 'nine' }], grants: [] }
+  assert.deepEqual(pausedChannels(d, view).map((c) => [c.binding, c.id, c.place]), [['b1', 'C2', 'random'], ['b1', 'C9', '']])
+})
+
+test('one rail entry says where it sends: the places, then the default connections', () => {
+  const lines = [{ id: 'binding', title: 'Messages you', text: 'Results on Bot A' }, { id: 'model', text: 'm' }]
+  assert.deepEqual(sentToPlaces(lines, 'Sends to', '#ops · Bot A').map((l) => [l.id, l.text]), [['places', '#ops · Bot A. Results on Bot A'], ['model', 'm']])
+  assert.deepEqual(sentToPlaces(lines, 'Sends to', '').map((l) => l.id), ['binding', 'model'])
+})
+
+test('undo never takes the delegation back while places exist', () => {
+  assert.equal(undoAllowed({ op: 'clear' }, { places: ['d'] }), false)
+  assert.equal(undoAllowed({ op: 'clear' }, { places: [] }), true)
+  assert.equal(undoAllowed({ op: 'clear' }, {}), true)
+  assert.equal(undoAllowed({ op: 'set' }, { places: ['d'] }), true)
+})
+
+test('removing a saved channel names the connection and the channel', () => {
+  const r = placesRequest({ op: 'dropChannel', addonId: 'notes', binding: 'b 1', channel: 'C/2' })
+  assert.deepEqual([r.method, r.path, r.headers['X-LocalAI-Confirm']], ['DELETE', '/api/addons/notes/places/channels?binding=b+1&channel=C%2F2', 'notes'])
 })

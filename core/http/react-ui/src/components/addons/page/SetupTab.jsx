@@ -122,7 +122,7 @@ export default function SetupTab({ app, title, setup, items, onTools, onSection,
 
       {places && (
         <section className="ao-box" id="ao-section-places">
-          <GrantedPlaces places={places} addonId={app.id} addonTitle={title} disabled={busy} onChanged={(next) => setup.noteDelegation(next.delegation)} />
+          <GrantedPlaces places={places} addonId={app.id} addonTitle={title} disabled={busy} bindings={view.bindings} onDropChannel={setup.dropChannel} onChanged={(next) => setup.noteDelegation(next.delegation)} />
         </section>
       )}
 

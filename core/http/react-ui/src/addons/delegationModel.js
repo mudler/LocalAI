@@ -380,6 +380,10 @@ export function chosenSignature(view) {
   })
 }
 
+// Taking the delegation back removes its places. An undo does not do that to
+// places added since.
+export const undoAllowed = (call, now) => !(call?.op === 'clear' && now?.places?.length)
+
 // undoCall is the delegation call that puts back what the person had before a
 // save, or null when that cannot be done exactly. It never allows more than
 // they had: a choice that waited for a confirmation was narrower than the
@@ -388,7 +392,7 @@ export function chosenSignature(view) {
 // an agent changed since.
 export function undoCall(addonId, before, choices, after = null) {
   if (!before) return null
-  if (!before.delegation) return { op: 'clear', addonId }
+  if (!before.delegation) return after?.places?.length ? null : { op: 'clear', addonId }
   // A save cannot store a choice as one for reminders only again: sending it
   // back would let the add-on use it.
   if (remindersOnly(before)) return null

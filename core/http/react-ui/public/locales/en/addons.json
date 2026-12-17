@@ -1868,6 +1868,10 @@
       "bindingRetired": {
         "title": "{{name}} no longer gets anything from the add-on",
         "text": "The add-on no longer sends what you chose this connection for. Edit the connection and choose again, or remove it."
+      },
+      "channelPaused": {
+        "title": "A channel on {{name}} is paused",
+        "text": "Confirm it again or remove it, under Where it reaches you."
       }
     },
     "agentFor": "Agent for {{role}}",
@@ -2281,7 +2285,8 @@
     "group": {
       "suggested": "Suggested",
       "other": "Other places",
-      "unavailable": "Unavailable"
+      "unavailable": "Unavailable",
+      "added": "Already added"
     },
     "inbox": "LocalAI notifications",
     "own": "Your chat",
@@ -2312,8 +2317,8 @@
     },
     "checkAgain": "Check again",
     "empty": {
-      "title": "Add a connection first",
-      "body": "A connection is a bot or account you link. It opens in a new tab; come back here and its channels appear.",
+      "title": "No connection yet",
+      "body": "Choose LocalAI notifications, or add a connection to use a chat.",
       "add": "Add a connection"
     },
     "consent": {
@@ -2321,8 +2326,8 @@
       "inbox": "{{addon}} will be able to add to your LocalAI notifications.",
       "unverified": "People you have not verified can read {{places}}."
     },
-    "useOne": "Use this place",
-    "useMany": "Use {{count}} places",
+    "useOne": "Add place",
+    "useMany": "Add {{count}} places",
     "partlySaved": "Places already added: {{count}}.",
     "answer": {
       "title": "Who can answer",
@@ -2348,7 +2353,8 @@
       "codeGone": "The code expired. Make a new one if the person is not verified yet.",
       "done": "Verified: {{sender}}.",
       "hide": "Hide the code",
-      "full": "Three people are verified. Remove one to verify another."
+      "full": "Three people are verified. Remove one to verify another.",
+      "nobody": "Nobody is verified on {{bot}}, so no answer would be accepted."
     },
     "test": {
       "send": "Send test",
@@ -2386,21 +2392,23 @@
       "note": "Choosing a place lets it send there. The bot does not start listening or answering there. Changes apply at once.",
       "choose": "Choose places",
       "emptyTitle": "No place chosen yet",
-      "emptyBody": "Choose a channel, your own chat or LocalAI notifications.",
-      "emptyNoConnection": "Choose places to add a connection, or use LocalAI notifications."
+      "emptyBody": "Choose a channel, your own chat or LocalAI notifications."
     },
     "defaults": {
-      "title": "Default delivery",
-      "note": "Which connection takes what when nothing more exact is chosen. It goes to that connection’s notification chat."
+      "title": "Advanced",
+      "note": "Default delivery: which connection gets a message when no place was chosen for it."
     },
     "saved": {
       "title": "Saved channels",
       "paused": "Paused, confirm again",
       "pausedHelp": "The connection no longer allows this channel. Confirm it to keep sending there.",
       "unknownHelp": "LocalAI no longer knows this channel. List it on the connection to confirm it, or remove it.",
-      "confirm": "Confirm again"
+      "confirm": "Confirm again",
+      "confirmNow": "“Confirm again” saves at once.",
+      "confirmNamed": "Confirm {{place}} again"
     },
     "rail": "Sends to",
-    "summary": "Sends to {{places}}"
+    "summary": "Sends to {{places}}",
+    "stale": "The list could not be refreshed: {{reason}}"
   }
 }

@@ -31,7 +31,7 @@ export default function VerifyPerson({ binding, need, onChanged }) {
   }
   useEffect(() => {
     let alive = true
-    read().then((list) => { if (alive) { known.current = new Set(list.map((p) => p.sender_id)); setPaired(list) } }).catch(() => { if (alive) setPaired([]) })
+    read().then((list) => { if (alive) setPaired(list) }).catch(() => {})
     return () => { alive = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id])
@@ -58,7 +58,14 @@ export default function VerifyPerson({ binding, need, onChanged }) {
 
   const start = async () => {
     setBusy(true); setError(''); setDone(''); setExpired(false)
-    try { setCode(await chatConnectorsApi.pair(id)) } catch (e) { setError(e?.message || '') } finally { setBusy(false) }
+    try {
+      // What is new is told apart from what was there just before the code.
+      // Without that list nobody is waited for.
+      const before = await read()
+      known.current = new Set(before.map((p) => p.sender_id))
+      setPaired(before)
+      setCode(await chatConnectorsApi.pair(id))
+    } catch (e) { setError(e?.message || '') } finally { setBusy(false) }
   }
   const setMe = async (sender, me) => {
     setBusy(true); setError('')
@@ -74,6 +81,7 @@ export default function VerifyPerson({ binding, need, onChanged }) {
   if (!need && !code && !done) return null
   const tone = need ? 'warn' : 'ok'
   const text = need === 'none' ? t('places.verify.none', { bot: binding.name })
+    : need === 'nobody' ? t('places.verify.nobody', { bot: binding.name })
     : need === 'expired' ? t('places.verify.expired', { bot: binding.name })
       : need === 'expiring' ? t('places.verify.expiring', { bot: binding.name, time: when(binding.verification.expiresAt, i18n.language) })
         : t('places.verify.ok', { bot: binding.name })

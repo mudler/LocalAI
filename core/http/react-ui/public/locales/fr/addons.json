@@ -1873,6 +1873,10 @@
       "bindingRetired": {
         "title": "{{name}} ne reçoit plus rien",
         "text": "Le module n'envoie plus ce pour quoi vous l'aviez choisie. Modifiez la connexion et choisissez à nouveau, ou retirez-la."
+      },
+      "channelPaused": {
+        "title": "Un canal de {{name}} est en pause",
+        "text": "Confirmez-le à nouveau ou retirez-le dans « Où il vous joint »."
       }
     },
     "agentFor": "Agent pour {{role}}",
@@ -2297,7 +2301,8 @@
     "group": {
       "suggested": "Suggérés",
       "other": "Autres emplacements",
-      "unavailable": "Indisponibles"
+      "unavailable": "Indisponibles",
+      "added": "Déjà ajoutés"
     },
     "inbox": "Notifications LocalAI",
     "own": "Votre discussion",
@@ -2328,8 +2333,8 @@
     },
     "checkAgain": "Vérifier à nouveau",
     "empty": {
-      "title": "Ajoutez d’abord une connexion",
-      "body": "Une connexion est un bot ou un compte que vous associez. Elle s’ouvre dans un nouvel onglet ; revenez ici et ses canaux apparaissent.",
+      "title": "Pas encore de connexion",
+      "body": "Choisissez les notifications LocalAI, ou ajoutez une connexion pour utiliser une discussion.",
       "add": "Ajouter une connexion"
     },
     "consent": {
@@ -2337,8 +2342,8 @@
       "inbox": "{{addon}} pourra ajouter des éléments à vos notifications LocalAI.",
       "unverified": "Des personnes que vous n’avez pas vérifiées peuvent lire {{places}}."
     },
-    "useOne": "Utiliser cet emplacement",
-    "useMany": "Utiliser {{count}} emplacements",
+    "useOne": "Ajouter l’emplacement",
+    "useMany": "Ajouter {{count}} emplacements",
     "partlySaved": "Emplacements déjà ajoutés : {{count}}.",
     "answer": {
       "title": "Qui peut répondre",
@@ -2364,7 +2369,8 @@
       "codeGone": "Le code a expiré. Générez-en un nouveau si la personne n’est pas encore vérifiée.",
       "done": "Vérifié : {{sender}}.",
       "hide": "Masquer le code",
-      "full": "Trois personnes sont vérifiées. Retirez-en une pour en vérifier une autre."
+      "full": "Trois personnes sont vérifiées. Retirez-en une pour en vérifier une autre.",
+      "nobody": "Personne n’est vérifié sur {{bot}} : aucune réponse ne serait acceptée."
     },
     "test": {
       "send": "Envoyer un test",
@@ -2402,21 +2408,23 @@
       "note": "Choisir un emplacement permet d’y envoyer. Le bot ne se met ni à y écouter ni à y répondre. Les changements s’appliquent aussitôt.",
       "choose": "Choisir des emplacements",
       "emptyTitle": "Aucun emplacement choisi",
-      "emptyBody": "Choisissez un canal, votre discussion ou les notifications LocalAI.",
-      "emptyNoConnection": "Choisissez des emplacements pour ajouter une connexion ou utiliser les notifications LocalAI."
+      "emptyBody": "Choisissez un canal, votre discussion ou les notifications LocalAI."
     },
     "defaults": {
-      "title": "Envoi par défaut",
-      "note": "Quelle connexion reçoit quoi quand rien de plus précis n’est choisi. Cela part vers sa discussion de notification."
+      "title": "Avancé",
+      "note": "Envoi par défaut : quelle connexion reçoit un message pour lequel aucun emplacement n’est choisi."
     },
     "saved": {
       "title": "Canaux enregistrés",
       "paused": "En pause, à confirmer",
       "pausedHelp": "La connexion n’autorise plus ce canal. Confirmez-le pour continuer à y envoyer.",
       "unknownHelp": "LocalAI ne connaît plus ce canal. Ajoutez-le à la connexion pour le confirmer, ou retirez-le.",
-      "confirm": "Confirmer à nouveau"
+      "confirm": "Confirmer à nouveau",
+      "confirmNow": "« Confirmer à nouveau » enregistre immédiatement.",
+      "confirmNamed": "Confirmer à nouveau {{place}}"
     },
     "rail": "Envoie vers",
-    "summary": "Envoie vers {{places}}"
+    "summary": "Envoie vers {{places}}",
+    "stale": "Impossible d’actualiser la liste : {{reason}}"
   }
 }

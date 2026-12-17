@@ -26,6 +26,10 @@ export function placesRequest(call) {
       return { method: 'POST', path: `${path}/test`, headers: confirm, body: { place: need(call.place, 'A place is needed') } }
     case 'delete':
       return { method: 'DELETE', path: `${path}/${encodeURIComponent(need(call.destinationId, 'A destination is needed'))}`, headers: confirm }
+    case 'dropChannel': {
+      const query = new URLSearchParams({ binding: need(call.binding, 'A connection is needed'), channel: need(call.channel, 'A channel is needed') })
+      return { method: 'DELETE', path: `${path}/channels?${query}`, headers: confirm }
+    }
   }
   throw new TypeError('Unknown places operation')
 }

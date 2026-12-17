@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import Icon from '../../Icon'
 import { Button, StatusChip } from '../../ui'
 import { allowedLines } from './words'
-import { grantLabels } from '../../places/placesModel'
+import { grantLabels, sentToPlaces } from '../../places/placesModel'
 import { placeWords } from '../../places/words'
 
 const CHIP = { ready: { tone: 'ok', key: 'setup.state.ready' }, attention: { tone: 'warn', key: 'setup.state.attention' }, unset: { tone: 'idle', key: 'setup.state.unset' } }
@@ -19,10 +19,12 @@ export default function SummaryRail({ app, setup, state, places }) {
   const { t, i18n } = useTranslation('addons')
   if (setup.status !== 'ready') return null
   const added = grantLabels(places?.data, placeWords(t))
-  const lines = [
-    ...(added.length ? [{ id: 'places', icon: 'send', title: t('places.rail'), text: new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(added) }] : []),
-    ...allowedLines(setup, app, t, i18n.language),
-  ]
+  const all = allowedLines(setup, app, t, i18n.language)
+  const sent = added.length ? new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(added) : ''
+  // Reminders keep their own line: they say what the connections are used for.
+  const lines = setup.asks.reminderConnection && sent
+    ? [{ id: 'places', icon: 'send', title: t('places.rail'), text: sent }, ...all]
+    : sentToPlaces(all, t('places.rail'), sent)
   return (
     <section className="ao-box ao-rail" aria-labelledby="ao-rail-title" data-testid="setup-rail">
       <header className="ao-box__head">

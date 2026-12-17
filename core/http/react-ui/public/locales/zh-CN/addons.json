@@ -1868,6 +1868,10 @@
       "bindingRetired": {
         "title": "{{name}} 不再接收任何内容",
         "text": "插件已不再发送你为它选择的内容。请编辑该连接并重新选择，或将其移除。"
+      },
+      "channelPaused": {
+        "title": "{{name}} 上的一个频道已暂停",
+        "text": "请在“联系你的位置”中重新确认或移除。"
       }
     },
     "agentFor": "用于{{role}}的代理",
@@ -2281,7 +2285,8 @@
     "group": {
       "suggested": "推荐",
       "other": "其他位置",
-      "unavailable": "不可用"
+      "unavailable": "不可用",
+      "added": "已添加"
     },
     "inbox": "LocalAI 通知",
     "own": "你的聊天",
@@ -2312,8 +2317,8 @@
     },
     "checkAgain": "重新检查",
     "empty": {
-      "title": "请先添加连接",
-      "body": "连接是你关联的机器人或账户。它会在新标签页中打开；回到这里即可看到它的频道。",
+      "title": "还没有连接",
+      "body": "选择 LocalAI 通知，或添加连接以使用聊天。",
       "add": "添加连接"
     },
     "consent": {
@@ -2321,8 +2326,8 @@
       "inbox": "{{addon}} 将可以向你的 LocalAI 通知添加内容。",
       "unverified": "你未验证的人可以阅读 {{places}}。"
     },
-    "useOne": "使用此位置",
-    "useMany": "使用 {{count}} 个位置",
+    "useOne": "添加位置",
+    "useMany": "添加 {{count}} 个位置",
     "partlySaved": "已添加的位置：{{count}}。",
     "answer": {
       "title": "谁可以回复",
@@ -2348,7 +2353,8 @@
       "codeGone": "代码已过期。如果此人尚未验证，请重新生成。",
       "done": "已验证：{{sender}}。",
       "hide": "隐藏代码",
-      "full": "已验证三个人。请先移除一个，再验证其他人。"
+      "full": "已验证三个人。请先移除一个，再验证其他人。",
+      "nobody": "{{bot}} 上没有任何已验证的人，因此不会接受任何回复。"
     },
     "test": {
       "send": "发送测试",
@@ -2386,21 +2392,23 @@
       "note": "选择位置即允许向那里发送。机器人不会因此在那里监听或回复。改动立即生效。",
       "choose": "选择位置",
       "emptyTitle": "尚未选择位置",
-      "emptyBody": "选择一个频道、你自己的聊天或 LocalAI 通知。",
-      "emptyNoConnection": "点击“选择位置”添加连接，或使用 LocalAI 通知。"
+      "emptyBody": "选择一个频道、你自己的聊天或 LocalAI 通知。"
     },
     "defaults": {
-      "title": "默认投递",
-      "note": "未作更具体选择时由哪个连接接收什么内容。消息发送到该连接的通知聊天。"
+      "title": "高级",
+      "note": "默认投递：未指定位置的消息由哪个连接接收。"
     },
     "saved": {
       "title": "已保存的频道",
       "paused": "已暂停，请重新确认",
       "pausedHelp": "该连接不再允许此频道。确认后继续向那里发送。",
       "unknownHelp": "LocalAI 已无法识别此频道。请在连接中列出它后确认，或将其移除。",
-      "confirm": "重新确认"
+      "confirm": "重新确认",
+      "confirmNow": "“重新确认”会立即保存。",
+      "confirmNamed": "重新确认 {{place}}"
     },
     "rail": "发送到",
-    "summary": "发送到 {{places}}"
+    "summary": "发送到 {{places}}",
+    "stale": "无法刷新列表：{{reason}}"
   }
 }

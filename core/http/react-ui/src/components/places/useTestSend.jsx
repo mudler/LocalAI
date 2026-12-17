@@ -1,12 +1,13 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
-// "Send test": the host's fixed line to one place, and what happened.
+// "Send test": the host's fixed line to one place, and what happened. The row
+// puts the button beside its title and the result under it.
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../ui'
 import Icon from '../Icon'
 import { problemWords } from './words'
 
-export default function TestButton({ place, label, onTest }) {
+export function useTestSend(place, label, onTest) {
   const { t } = useTranslation('addons')
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState(null)
@@ -23,12 +24,12 @@ export default function TestButton({ place, label, onTest }) {
       setBusy(false)
     }
   }
-  return (
-    <div className="pp-test">
-      <Button size="sm" icon="send" busy={busy} onClick={run} aria-label={t('places.test.named', { place: label })} data-testid="place-test">{t('places.test.send')}</Button>
+  return {
+    button: <Button size="sm" variant="ghost" icon="send" busy={busy} onClick={run} aria-label={t('places.test.named', { place: label })} data-testid="place-test">{t('places.test.send')}</Button>,
+    result: (
       <span className={`pp-result pp-result--${result?.tone || 'none'}`} role="status" data-testid="place-test-result">
         {result && <><Icon name={result.tone === 'ok' ? 'check-circle' : result.tone === 'wait' ? 'clock' : 'alert-circle'} />{result.text}</>}
       </span>
-    </div>
-  )
+    ),
+  }
 }

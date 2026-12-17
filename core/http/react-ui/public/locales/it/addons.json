@@ -1868,6 +1868,10 @@
       "bindingRetired": {
         "title": "{{name}} non riceve più nulla",
         "text": "Il componente aggiuntivo non invia più ciò per cui l'avevi scelta. Modifica la connessione e scegli di nuovo, oppure rimuovila."
+      },
+      "channelPaused": {
+        "title": "Un canale di {{name}} è in pausa",
+        "text": "Confermalo di nuovo o rimuovilo in “Dove ti raggiunge”."
       }
     },
     "agentFor": "Agente per {{role}}",
@@ -2281,7 +2285,8 @@
     "group": {
       "suggested": "Suggeriti",
       "other": "Altri posti",
-      "unavailable": "Non disponibili"
+      "unavailable": "Non disponibili",
+      "added": "Già aggiunti"
     },
     "inbox": "Notifiche di LocalAI",
     "own": "La tua chat",
@@ -2312,8 +2317,8 @@
     },
     "checkAgain": "Controlla di nuovo",
     "empty": {
-      "title": "Aggiungi prima una connessione",
-      "body": "Una connessione è un bot o un account che colleghi. Si apre in una nuova scheda: torna qui e compaiono i suoi canali.",
+      "title": "Ancora nessuna connessione",
+      "body": "Scegli le notifiche di LocalAI, oppure aggiungi una connessione per usare una chat.",
       "add": "Aggiungi una connessione"
     },
     "consent": {
@@ -2321,8 +2326,8 @@
       "inbox": "{{addon}} potrà aggiungere voci alle tue notifiche di LocalAI.",
       "unverified": "Persone che non hai verificato possono leggere {{places}}."
     },
-    "useOne": "Usa questo posto",
-    "useMany": "Usa {{count}} posti",
+    "useOne": "Aggiungi posto",
+    "useMany": "Aggiungi {{count}} posti",
     "partlySaved": "Posti già aggiunti: {{count}}.",
     "answer": {
       "title": "Chi può rispondere",
@@ -2348,7 +2353,8 @@
       "codeGone": "Il codice è scaduto. Creane uno nuovo se la persona non è ancora verificata.",
       "done": "Verificato: {{sender}}.",
       "hide": "Nascondi il codice",
-      "full": "Tre persone sono verificate. Rimuovine una per verificarne un'altra."
+      "full": "Tre persone sono verificate. Rimuovine una per verificarne un'altra.",
+      "nobody": "Nessuno è verificato su {{bot}}, quindi nessuna risposta sarebbe accettata."
     },
     "test": {
       "send": "Invia prova",
@@ -2386,21 +2392,23 @@
       "note": "Scegliere un posto permette di inviare lì. Il bot non inizia ad ascoltare né a rispondere lì. Le modifiche valgono subito.",
       "choose": "Scegli i posti",
       "emptyTitle": "Nessun posto scelto",
-      "emptyBody": "Scegli un canale, la tua chat o le notifiche di LocalAI.",
-      "emptyNoConnection": "Scegli i posti per aggiungere una connessione o usare le notifiche di LocalAI."
+      "emptyBody": "Scegli un canale, la tua chat o le notifiche di LocalAI."
     },
     "defaults": {
-      "title": "Consegna predefinita",
-      "note": "Quale connessione riceve cosa quando non è scelto nulla di più preciso. Arriva nella sua chat delle notifiche."
+      "title": "Avanzate",
+      "note": "Consegna predefinita: quale connessione riceve un messaggio senza un posto scelto."
     },
     "saved": {
       "title": "Canali salvati",
       "paused": "In pausa, conferma di nuovo",
       "pausedHelp": "La connessione non consente più questo canale. Confermalo per continuare a inviare lì.",
       "unknownHelp": "LocalAI non conosce più questo canale. Aggiungilo alla connessione per confermarlo, oppure rimuovilo.",
-      "confirm": "Conferma di nuovo"
+      "confirm": "Conferma di nuovo",
+      "confirmNow": "“Conferma di nuovo” salva subito.",
+      "confirmNamed": "Conferma di nuovo {{place}}"
     },
     "rail": "Invia a",
-    "summary": "Invia a {{places}}"
+    "summary": "Invia a {{places}}",
+    "stale": "Non è stato possibile aggiornare l’elenco: {{reason}}"
   }
 }

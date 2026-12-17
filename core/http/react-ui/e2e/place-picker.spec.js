@@ -1,5 +1,5 @@
 import { test, expect } from './coverage-fixtures.js'
-import { ADDON, mockPlaces, grant, LAST_OK } from './places-fixtures.js'
+import { ADDON, BOTS, mockPlaces, grant, LAST_OK } from './places-fixtures.js'
 
 // The place picker: where an add-on may reach the person. The API is stubbed.
 
@@ -43,10 +43,11 @@ test.describe('Place picker', () => {
     await expect(page.getByTestId('setup-rail')).toContainText('#ops · Team Bot')
   })
 
-  test('a place the add-on has stays checked and is not saved again', async ({ page }) => {
+  test('places the add-on has are listed apart, without a checkbox, and are not suggested', async ({ page }) => {
     const state = await open(page, { grants: [grant('ops')], delegation: 'dlg_x' })
-    await expect(row(page, 'ops').getByRole('checkbox')).toBeChecked()
-    await expect(row(page, 'ops').getByRole('checkbox')).toBeDisabled()
+    await expect(picker(page).getByTestId('place-group-added')).toContainText('#ops · Team Bot')
+    await expect(picker(page).getByTestId('place-group-suggested')).toHaveCount(0)
+    await expect(row(page, 'ops').getByRole('checkbox')).toHaveCount(0)
     await expect(picker(page).getByTestId('place-confirm')).toBeDisabled()
     await picker(page).getByRole('checkbox', { name: '#general · Team Bot' }).check()
     await expect(picker(page).getByTestId('place-consent')).not.toContainText('#ops')
@@ -75,7 +76,8 @@ test.describe('Place picker', () => {
     await row(page, 'ops').getByTestId('place-test').click()
     await expect(row(page, 'ops').getByTestId('place-test-result')).toContainText('Test sent.')
     await row(page, 'ops').getByTestId('place-test').click()
-    await expect(row(page, 'ops').getByTestId('place-test-result')).toContainText('not_in_channel: The bot is not in the channel')
+    await expect(row(page, 'ops').getByTestId('place-test-result')).toContainText('The bot is not in the channel')
+    await expect(row(page, 'ops').getByTestId('place-test-result')).not.toContainText('not_in_channel')
     expect(places(state).map((w) => w.body)).toEqual([{ place: 'ops' }, { place: 'ops' }])
   })
 
@@ -120,7 +122,7 @@ test.describe('Place picker', () => {
     await page.goto(`/app/addons/${ADDON}?tab=setup`)
     await page.getByTestId('choose-places').click()
     const empty = picker(page).getByTestId('place-empty')
-    await expect(empty).toContainText('Add a connection first')
+    await expect(empty).toContainText('Choose LocalAI notifications, or add a connection to use a chat.')
     await expect(empty.getByRole('link', { name: 'Add a connection' })).toHaveAttribute('href', /\/app\/chats\/connectors\?tab=messaging/)
     await picker(page).getByRole('checkbox', { name: 'LocalAI notifications' }).check()
     await picker(page).getByTestId('place-confirm').click()
@@ -129,11 +131,11 @@ test.describe('Place picker', () => {
   })
 
   test('the page shows the last delivery, changes who answers and removes a place', async ({ page }) => {
-    const state = await mockPlaces(page, { grants: [grant('ops', { lastDelivery: LAST_OK }), grant('general', { lastDelivery: { at: LAST_OK.at, ok: false, reason: 'is_archived' } })], delegation: 'dlg_x' })
+    const state = await mockPlaces(page, { grants: [grant('ops', { lastDelivery: LAST_OK }), grant('general', { lastDelivery: { at: LAST_OK.at, ok: false, reason: 'is_archived', error: 'The channel is archived' } })], delegation: 'dlg_x' })
     await page.goto(`/app/addons/${ADDON}?tab=setup`)
     const ops = page.locator('[data-testid="granted-place"][data-place="ops"]')
     await expect(ops.getByTestId('granted-delivery')).toContainText('Last sent')
-    await expect(page.locator('[data-testid="granted-place"][data-place="general"]').getByTestId('granted-delivery')).toContainText('is_archived')
+    await expect(page.locator('[data-testid="granted-place"][data-place="general"]').getByTestId('granted-delivery')).toContainText('The channel is archived')
     await ops.getByTestId('granted-manage').click()
     await ops.getByTestId('place-answer-verified').check()
     await expect(ops).toContainText('Answers: Verified people')
@@ -143,19 +145,102 @@ test.describe('Place picker', () => {
     expect(places(state).map((w) => w.method)).toEqual(['PUT', 'DELETE'])
   })
 
-  test('a saved channel that is no longer approved is paused until confirmed', async ({ page }) => {
+  test('a paused channel is a row of its own, confirmed or removed at once', async ({ page }) => {
     const state = await mockPlaces(page, {
       delegation: 'dlg_x',
-      connections: [{ binding: 'b1', purposes: ['results'], default: false, channels: ['C2'] }],
-      channels: [{ binding: 'b1', channel: 'C2', place: 'general' }],
+      connections: [{ binding: 'b1', purposes: ['results'], default: false, channels: ['C2', 'C3'] }],
+      channels: [{ binding: 'b1', channel: 'C2', place: 'general' }, { binding: 'b1', channel: 'C3', place: 'nine' }],
     })
     await page.goto(`/app/addons/${ADDON}?tab=setup`)
-    await page.getByTestId('delegation-edit-connection').click()
-    const saved = page.getByTestId('saved-channel')
-    await expect(saved).toContainText('Paused, confirm again')
-    await saved.getByTestId('saved-channel-confirm').click()
-    await expect(saved).toHaveCount(0)
-    expect(places(state).map((w) => w.body)).toEqual([{ place: 'general', answer: 'me' }])
+    const paused = page.getByTestId('paused-place')
+    await expect(paused).toHaveCount(2)
+    await expect(paused.first()).toContainText('Paused, confirm again')
+    await expect(page.getByTestId('granted-empty')).toHaveCount(0)
+    await expect(page.getByTestId('advanced')).not.toHaveAttribute('open', '')
+    // The notice speaks of places, not of a second list, and leads to them.
+    await expect(page.getByText('A channel on Team Bot is paused')).toBeVisible()
+    await expect(page.getByText('saved channels')).toHaveCount(0)
+    await page.getByRole('button', { name: 'Review' }).click()
+    await expect(page.getByTestId('advanced')).not.toHaveAttribute('open', '')
+    await paused.filter({ hasText: 'C3' }).getByTestId('paused-remove').click()
+    await expect(paused).toHaveCount(1)
+    await paused.getByTestId('paused-confirm').click()
+    await expect(paused).toHaveCount(0)
+    await expect(page.getByTestId('granted-place')).toContainText('#general · Team Bot')
+    expect(places(state).map((w) => [w.method, w.path.split('/places')[1]])).toEqual([['DELETE', '/channels'], ['PUT', '']])
+  })
+
+  test('default delivery is under Advanced, open only when a connection delivers by default', async ({ page }) => {
+    await mockPlaces(page, { delegation: 'dlg_x', grants: [grant('ops')], connections: [{ binding: 'b1', purposes: ['results'], default: true, channels: [] }] })
+    await page.goto(`/app/addons/${ADDON}?tab=setup`)
+    await expect(page.getByTestId('advanced')).toHaveAttribute('open', '')
+    const rail = page.getByTestId('setup-rail')
+    await expect(rail.locator('[data-line="places"]')).toContainText('#ops · Team Bot. Results on Team Bot')
+    await expect(rail.locator('[data-line="binding"]')).toHaveCount(0)
+  })
+
+  test('with no default connection, Advanced is closed and opens on demand', async ({ page }) => {
+    await mockPlaces(page)
+    await page.goto(`/app/addons/${ADDON}?tab=setup`)
+    await expect(page.getByTestId('advanced')).toBeVisible()
+    await expect(page.getByTestId('delegation-binding')).toBeHidden()
+    await page.getByTestId('advanced').locator('summary').click()
+    await expect(page.getByTestId('delegation-binding')).toBeVisible()
+  })
+
+  test('the action that fixes an unavailable place is there on a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await open(page)
+    await expect(row(page, 'dev').getByTestId('place-turn-on')).toBeVisible()
+    await row(page, 'dev').getByTestId('place-turn-on').scrollIntoViewIfNeeded()
+    await expect(row(page, 'dev').getByTestId('place-turn-on')).toBeInViewport({ ratio: 1 })
+    const phone = await page.context().newPage()
+    await phone.setViewportSize({ width: 390, height: 844 })
+    await mockPlaces(phone, { grants: [grant('dev', { state: 'unavailable', reason: 'off' })], delegation: 'dlg_x' })
+    await phone.goto(`/app/addons/${ADDON}?tab=setup`)
+    const granted = phone.locator('[data-testid="granted-place"][data-place="dev"]')
+    await expect(granted.getByRole('button', { name: 'Turn on' })).toBeInViewport()
+    await phone.close()
+  })
+
+  test('a removed add-on and a lost permission each have something to do', async ({ page }) => {
+    await mockPlaces(page, { delegation: 'dlg_x', grants: [grant('ops', { state: 'unavailable', reason: 'addon_off' }), grant('general', { state: 'unavailable', reason: 'no_access' })] })
+    await page.goto(`/app/addons/${ADDON}?tab=setup`)
+    await expect(page.locator('[data-testid="granted-place"][data-place="ops"]').getByRole('link', { name: 'Turn on the add-on' })).toHaveAttribute('href', /detail=bridge/)
+    await expect(page.locator('[data-testid="granted-place"][data-place="general"]').getByRole('button', { name: 'Check again' })).toBeVisible()
+  })
+
+  test('a failed refresh is said over what is shown', async ({ page }) => {
+    await mockPlaces(page, { delegation: 'dlg_x', grants: [grant('ops')], failGetAfter: 1 })
+    await page.goto(`/app/addons/${ADDON}?tab=setup`)
+    await expect(page.getByTestId('granted-place')).toHaveCount(1)
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+    await expect(page.getByTestId('places-stale')).toContainText('Places unavailable')
+    await expect(page.getByTestId('granted-place')).toHaveCount(1)
+  })
+
+  test('Verified people with nobody verified warns', async ({ page }) => {
+    await open(page, { bots: BOTS.map((b) => ({ ...b, verified: 0 })) })
+    await picker(page).getByRole('checkbox', { name: '#ops · Team Bot' }).check()
+    await row(page, 'ops').getByTestId('place-answer-verified').check()
+    await expect(row(page, 'ops').getByTestId('place-verify')).toContainText('Nobody is verified on Team Bot')
+  })
+
+  test('verifying does not start from a list that could not be read', async ({ page }) => {
+    const state = await open(page, { connectorsFail: true })
+    await picker(page).getByRole('checkbox', { name: '#ops · Team Bot' }).check()
+    await row(page, 'ops').getByTestId('place-verify-start').click()
+    await expect(row(page, 'ops').getByTestId('place-verify')).toContainText('Connections unavailable')
+    await expect(row(page, 'ops').getByTestId('place-code')).toHaveCount(0)
+    expect(state.paired).toEqual([])
+  })
+
+  test('a save that fails partway says so in the footer and stops', async ({ page }) => {
+    const state = await open(page, { failPutAfter: 1 })
+    for (const name of ['#ops · Team Bot', '#general · Team Bot', 'Your chat · Team Bot']) await picker(page).getByRole('checkbox', { name }).check()
+    await picker(page).getByTestId('place-confirm').click()
+    await expect(picker(page).locator('.dk-sheet-foot').getByTestId('place-error')).toContainText('The store is unavailable')
+    expect(places(state)).toHaveLength(2)
   })
 
   test('an add-on opens the picker and reads what was confirmed, or null', async ({ page }) => {
@@ -168,5 +253,31 @@ test.describe('Place picker', () => {
     await picker(page).getByRole('radio', { name: '#general · Team Bot' }).check()
     await picker(page).getByTestId('place-confirm').click()
     await expect(page.getByTestId('picked')).toHaveText(JSON.stringify([{ connectionId: 'c-b1', destinationId: 'd-general', name: '#general · Team Bot' }]))
+  })
+
+  test('a current target that cannot be picked is kept, and the add-on cannot remove grants', async ({ page }) => {
+    await mockPlaces(page, { ui: true, delegation: 'dlg_x', grants: [grant('dev', { state: 'unavailable', reason: 'off' })], current: [{ connectionId: 'c-b3', destinationId: 'd-dev' }] })
+    await page.goto(`/app/addons/${ADDON}/home`)
+    await page.getByRole('button', { name: 'Where to send' }).click()
+    await expect(row(page, 'dev').getByRole('checkbox')).toBeChecked()
+    await expect(picker(page).getByTestId('place-remove')).toHaveCount(0)
+    await picker(page).getByRole('checkbox', { name: '#ops · Team Bot' }).check()
+    await expect(picker(page).getByTestId('place-remove')).toHaveCount(0)
+    await picker(page).getByTestId('place-confirm').click()
+    await expect(page.getByTestId('picked')).toContainText('"destinationId":"d-dev"')
+    await expect(page.getByTestId('picked')).toContainText('"destinationId":"d-ops"')
+  })
+
+  test('what was saved is returned when the person cancels after a failure', async ({ page }) => {
+    await mockPlaces(page, { ui: true, current: [], failPutAfter: 1 })
+    await page.goto(`/app/addons/${ADDON}/home`)
+    await page.getByRole('button', { name: 'Where to send' }).click()
+    await picker(page).getByRole('checkbox', { name: '#ops · Team Bot' }).check()
+    await picker(page).getByRole('checkbox', { name: '#general · Team Bot' }).check()
+    await picker(page).getByTestId('place-confirm').click()
+    await expect(picker(page).getByTestId('place-error')).toBeVisible()
+    await picker(page).getByTestId('place-cancel').click()
+    await expect(page.getByTestId('picked')).toContainText('d-ops')
+    await expect(page.getByTestId('picked')).not.toContainText('d-general')
   })
 })

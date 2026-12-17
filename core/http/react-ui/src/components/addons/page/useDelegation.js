@@ -3,7 +3,7 @@ import { apiUrl } from '../../../utils/basePath'
 import { modelsApi } from '../../../utils/api'
 import { emitSetupChanged } from '../../../addons/setupEvents'
 import { allowedTools, asksFor, defaultTools, delegationRequest, toolOptions, unchangedTools } from '../../../addons/delegationCalls'
-import { addOtherAgent, agentName, assignRole, choiceSignature, chosenSignature, draftCall, draftChanges, draftOf, keptAgents, lacksPurpose, needsConfirm, takeRole as withoutRole, undoCall, unreviewedAgents } from '../../../addons/delegationModel'
+import { addOtherAgent, agentName, assignRole, choiceSignature, chosenSignature, draftCall, draftChanges, draftOf, keptAgents, lacksPurpose, needsConfirm, takeRole as withoutRole, undoAllowed, undoCall, unreviewedAgents } from '../../../addons/delegationModel'
 
 export async function sendDelegation(call) {
   const r = delegationRequest(call)
@@ -234,7 +234,8 @@ export function useDelegation(app, { onSaved, onUndone, revision = 0 } = {}) {
     if (writes.current !== mine) { setError({ kind: 'undoGone' }); return }
     setBusy(true); setError(null)
     try {
-      if (choiceSignature(await sendDelegation({ op: 'get', addonId })) !== signature) { setError({ kind: 'undoGone' }); return }
+      const now = await sendDelegation({ op: 'get', addonId })
+      if (choiceSignature(now) !== signature || !undoAllowed(call, now)) { setError({ kind: 'undoGone' }); return }
       writes.current += 1
       await take(await sendDelegation(call))
       callbacks.current.onUndone?.()
@@ -275,8 +276,15 @@ export function useDelegation(app, { onSaved, onUndone, revision = 0 } = {}) {
     if (id) setView(v => (v && !v.delegation ? { ...v, delegation: id } : v))
   }, [])
 
+  // A saved channel was removed at once: the page and the draft lose it too.
+  const dropChannel = useCallback((binding, channel) => {
+    const without = (list) => (list || []).map(c => (c.binding === binding ? { ...c, channels: (c.channels || []).filter(x => x !== channel) } : c))
+    setView(v => v && { ...v, connections: without(v.connections) })
+    setDraft(d => ({ ...d, connections: without(d.connections) }))
+  }, [])
+
   return {
-    noteDelegation, addonId, asks, anyAsk, view, status, loadError, reading, models, draft, choices, stale, busy, error,
+    dropChannel, noteDelegation, addonId, asks, anyAsk, view, status, loadError, reading, models, draft, choices, stale, busy, error,
     retry: () => setAttempt(n => n + 1),
     edit, pickAgent, setTools, markReviewed, addAgent, addOther, removeAgent, giveRole, takeRole, discard, save, stop,
     stored, picks, severalAllowed, tooMany, blocked, changes, confirm, keep,

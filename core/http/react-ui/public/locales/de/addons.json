@@ -1868,6 +1868,10 @@
       "bindingRetired": {
         "title": "{{name}} empfängt nichts mehr",
         "text": "Das Add-on sendet nicht mehr, wofür du sie gewählt hast. Bearbeite die Verbindung und wähle erneut, oder entferne sie."
+      },
+      "channelPaused": {
+        "title": "Ein Kanal auf {{name}} ist pausiert",
+        "text": "Bestätigen oder entfernen Sie ihn unter „Wo Sie erreicht werden“."
       }
     },
     "agentFor": "Agent für {{role}}",
@@ -2281,7 +2285,8 @@
     "group": {
       "suggested": "Vorgeschlagen",
       "other": "Weitere Orte",
-      "unavailable": "Nicht verfügbar"
+      "unavailable": "Nicht verfügbar",
+      "added": "Bereits hinzugefügt"
     },
     "inbox": "LocalAI-Benachrichtigungen",
     "own": "Ihr Chat",
@@ -2312,8 +2317,8 @@
     },
     "checkAgain": "Erneut prüfen",
     "empty": {
-      "title": "Zuerst eine Verbindung hinzufügen",
-      "body": "Eine Verbindung ist ein Bot oder Konto, das Sie verknüpfen. Sie öffnet sich in einem neuen Tab; kehren Sie hierher zurück, dann erscheinen ihre Kanäle.",
+      "title": "Noch keine Verbindung",
+      "body": "Wählen Sie LocalAI-Benachrichtigungen oder fügen Sie eine Verbindung hinzu, um einen Chat zu nutzen.",
       "add": "Verbindung hinzufügen"
     },
     "consent": {
@@ -2321,8 +2326,8 @@
       "inbox": "{{addon}} darf dann Ihre LocalAI-Benachrichtigungen ergänzen.",
       "unverified": "Personen, die Sie nicht verifiziert haben, können {{places}} mitlesen."
     },
-    "useOne": "Diesen Ort verwenden",
-    "useMany": "{{count}} Orte verwenden",
+    "useOne": "Ort hinzufügen",
+    "useMany": "{{count}} Orte hinzufügen",
     "partlySaved": "Bereits hinzugefügte Orte: {{count}}.",
     "answer": {
       "title": "Wer antworten darf",
@@ -2348,7 +2353,8 @@
       "codeGone": "Der Code ist abgelaufen. Erzeuge einen neuen, falls die Person noch nicht verifiziert ist.",
       "done": "Verifiziert: {{sender}}.",
       "hide": "Code ausblenden",
-      "full": "Drei Personen sind verifiziert. Entferne eine, um eine weitere zu verifizieren."
+      "full": "Drei Personen sind verifiziert. Entferne eine, um eine weitere zu verifizieren.",
+      "nobody": "Auf {{bot}} ist niemand verifiziert, daher würde keine Antwort angenommen."
     },
     "test": {
       "send": "Test senden",
@@ -2386,21 +2392,23 @@
       "note": "Mit der Wahl eines Orts darf es dorthin senden. Der Bot beginnt dort weder zuzuhören noch zu antworten. Änderungen gelten sofort.",
       "choose": "Orte wählen",
       "emptyTitle": "Noch kein Ort gewählt",
-      "emptyBody": "Wählen Sie einen Kanal, Ihren eigenen Chat oder LocalAI-Benachrichtigungen.",
-      "emptyNoConnection": "Wählen Sie Orte, um eine Verbindung hinzuzufügen oder LocalAI-Benachrichtigungen zu nutzen."
+      "emptyBody": "Wählen Sie einen Kanal, Ihren eigenen Chat oder LocalAI-Benachrichtigungen."
     },
     "defaults": {
-      "title": "Standardzustellung",
-      "note": "Welche Verbindung was übernimmt, wenn nichts Genaueres gewählt ist. Es geht an deren Benachrichtigungschat."
+      "title": "Erweitert",
+      "note": "Standardzustellung: welche Verbindung eine Nachricht erhält, wenn kein Ort dafür gewählt ist."
     },
     "saved": {
       "title": "Gespeicherte Kanäle",
       "paused": "Pausiert, erneut bestätigen",
       "pausedHelp": "Die Verbindung erlaubt diesen Kanal nicht mehr. Bestätigen Sie ihn, um weiter dorthin zu senden.",
       "unknownHelp": "LocalAI kennt diesen Kanal nicht mehr. Tragen Sie ihn bei der Verbindung ein, um ihn zu bestätigen, oder entfernen Sie ihn.",
-      "confirm": "Erneut bestätigen"
+      "confirm": "Erneut bestätigen",
+      "confirmNow": "„Erneut bestätigen“ speichert sofort.",
+      "confirmNamed": "{{place}} erneut bestätigen"
     },
     "rail": "Sendet an",
-    "summary": "Sendet an {{places}}"
+    "summary": "Sendet an {{places}}",
+    "stale": "Die Liste konnte nicht aktualisiert werden: {{reason}}"
   }
 }

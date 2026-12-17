@@ -1868,6 +1868,10 @@
       "bindingRetired": {
         "title": "{{name}} tidak lagi menerima apa pun",
         "text": "Add-on tidak lagi mengirim hal yang Anda pilih untuknya. Ubah koneksi dan pilih lagi, atau hapus."
+      },
+      "channelPaused": {
+        "title": "Sebuah kanal di {{name}} dijeda",
+        "text": "Konfirmasi lagi atau hapus di “Tempat ia menghubungi Anda”."
       }
     },
     "agentFor": "Agen untuk {{role}}",
@@ -2281,7 +2285,8 @@
     "group": {
       "suggested": "Disarankan",
       "other": "Tempat lain",
-      "unavailable": "Tidak tersedia"
+      "unavailable": "Tidak tersedia",
+      "added": "Sudah ditambahkan"
     },
     "inbox": "Notifikasi LocalAI",
     "own": "Obrolan Anda",
@@ -2312,8 +2317,8 @@
     },
     "checkAgain": "Periksa lagi",
     "empty": {
-      "title": "Tambahkan koneksi dulu",
-      "body": "Koneksi adalah bot atau akun yang Anda tautkan. Koneksi dibuka di tab baru; kembali ke sini dan kanalnya akan muncul.",
+      "title": "Belum ada koneksi",
+      "body": "Pilih notifikasi LocalAI, atau tambahkan koneksi untuk memakai obrolan.",
       "add": "Tambahkan koneksi"
     },
     "consent": {
@@ -2321,8 +2326,8 @@
       "inbox": "{{addon}} akan dapat menambah notifikasi LocalAI Anda.",
       "unverified": "Orang yang belum Anda verifikasi dapat membaca {{places}}."
     },
-    "useOne": "Pakai tempat ini",
-    "useMany": "Pakai {{count}} tempat",
+    "useOne": "Tambah tempat",
+    "useMany": "Tambah {{count}} tempat",
     "partlySaved": "Tempat yang sudah ditambahkan: {{count}}.",
     "answer": {
       "title": "Siapa yang boleh menjawab",
@@ -2348,7 +2353,8 @@
       "codeGone": "Kode sudah kedaluwarsa. Buat yang baru jika orang tersebut belum terverifikasi.",
       "done": "Terverifikasi: {{sender}}.",
       "hide": "Sembunyikan kode",
-      "full": "Tiga orang sudah terverifikasi. Hapus satu untuk memverifikasi yang lain."
+      "full": "Tiga orang sudah terverifikasi. Hapus satu untuk memverifikasi yang lain.",
+      "nobody": "Belum ada yang terverifikasi di {{bot}}, jadi jawaban apa pun tidak akan diterima."
     },
     "test": {
       "send": "Kirim uji coba",
@@ -2386,21 +2392,23 @@
       "note": "Memilih tempat mengizinkannya mengirim ke sana. Bot tidak mulai mendengarkan atau menjawab di sana. Perubahan langsung berlaku.",
       "choose": "Pilih tempat",
       "emptyTitle": "Belum ada tempat dipilih",
-      "emptyBody": "Pilih kanal, obrolan Anda sendiri, atau notifikasi LocalAI.",
-      "emptyNoConnection": "Pilih tempat untuk menambah koneksi, atau pakai notifikasi LocalAI."
+      "emptyBody": "Pilih kanal, obrolan Anda sendiri, atau notifikasi LocalAI."
     },
     "defaults": {
-      "title": "Pengiriman bawaan",
-      "note": "Koneksi mana menerima apa bila tidak ada pilihan yang lebih spesifik. Pesan dikirim ke obrolan notifikasinya."
+      "title": "Lanjutan",
+      "note": "Pengiriman bawaan: koneksi mana menerima pesan bila tidak ada tempat yang dipilih."
     },
     "saved": {
       "title": "Kanal tersimpan",
       "paused": "Dijeda, konfirmasi lagi",
       "pausedHelp": "Koneksi tidak lagi mengizinkan kanal ini. Konfirmasi agar tetap mengirim ke sana.",
       "unknownHelp": "LocalAI tidak lagi mengenal kanal ini. Daftarkan di koneksi untuk mengonfirmasi, atau hapus.",
-      "confirm": "Konfirmasi lagi"
+      "confirm": "Konfirmasi lagi",
+      "confirmNow": "“Konfirmasi lagi” langsung tersimpan.",
+      "confirmNamed": "Konfirmasi lagi {{place}}"
     },
     "rail": "Mengirim ke",
-    "summary": "Mengirim ke {{places}}"
+    "summary": "Mengirim ke {{places}}",
+    "stale": "Daftar tidak dapat diperbarui: {{reason}}"
   }
 }

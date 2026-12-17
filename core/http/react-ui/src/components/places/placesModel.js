@@ -54,6 +54,7 @@ export const asksWhoAnswers = (place) => ['channel', 'group', 'direct'].includes
 export function verificationNeed(binding, answer) {
   const state = binding?.verification?.state
   if (!state) return ''
+  if (answer === 'verified' && binding.verified === 0) return 'nobody'
   if (answer === 'me' && state === 'none') return 'none'
   if (state === 'expired') return answer === 'everyone' ? '' : 'expired'
   if (state === 'expiring') return answer === 'everyone' ? '' : 'expiring'
@@ -63,28 +64,40 @@ export function verificationNeed(binding, answer) {
 export const visiblePlaces = (data, { inbox = true } = {}) => list(data?.places).filter((p) => inbox || p.type !== 'inbox')
 
 // The places in the groups of the list, keeping the order of the server. query
-// matches the label and the platform, without case.
-export function groupPlaces(data, { query = '', inbox = true, words } = {}) {
+// matches the label and the platform, without case. With `adding`, the places
+// the add-on has form their own group, and only new ones are suggested.
+export function groupPlaces(data, { query = '', inbox = true, words, adding = false, keep = [] } = {}) {
   const needle = String(query).trim().toLocaleLowerCase()
-  const groups = { suggested: [], other: [], unavailable: [] }
-  for (const place of visiblePlaces(data, { inbox })) {
+  const groups = { suggested: [], other: [], added: [], unavailable: [] }
+  for (const place of pickerPlaces(data, keep, { inbox })) {
     if (needle) {
       const text = `${placeLabel(place, data, words)} ${bindingOf(data, place.binding)?.kind || ''}`.toLocaleLowerCase()
       if (!text.includes(needle)) continue
     }
-    if (place.state !== 'ok') groups.unavailable.push(place)
+    if (adding && grantFor(data, place.id)) groups.added.push(place)
+    else if (place.state !== 'ok') groups.unavailable.push(place)
     else if (place.suggested) groups.suggested.push(place)
     else groups.other.push(place)
   }
   return groups
 }
 
-// The place IDs that an add-on's current choice names, as far as they can be
-// picked now. current is one {connectionId, destinationId} or a list of them.
+// The listed places, and those of `keep` that the add-on has and that the list
+// no longer shows (their connection was removed).
+export function pickerPlaces(data, keep = [], { inbox = true } = {}) {
+  const listed = visiblePlaces(data, { inbox })
+  const extra = list(data?.grants)
+    .filter((g) => keep.includes(g.place) && !listed.some((p) => p.id === g.place))
+    .map((g) => ({ id: g.place, binding: g.binding, name: g.name, type: g.type || 'group', state: g.state || 'unavailable', reason: g.reason }))
+  return [...listed, ...extra]
+}
+
+// The place IDs that an add-on's current choice names. current is one
+// {connectionId, destinationId} or a list of them. A target that cannot be
+// picked now is kept, so the add-on never loses it by opening the picker.
 export function currentPlaces(data, current, { multiple = false, inbox = true } = {}) {
   const wanted = (Array.isArray(current) ? current : current ? [current] : []).map((c) => c?.destinationId).filter(Boolean)
-  const usable = new Set(visiblePlaces(data, { inbox }).filter((p) => p.state === 'ok').map((p) => p.id))
-  const ids = list(data?.grants).filter((g) => wanted.includes(g.destinationId) && usable.has(g.place)).map((g) => g.place)
+  const ids = list(data?.grants).filter((g) => wanted.includes(g.destinationId) && (inbox || g.type !== 'inbox')).map((g) => g.place)
   return multiple ? ids : ids.slice(0, 1)
 }
 
@@ -127,6 +140,25 @@ export function savedChannels(data, approved, binding, channels) {
     const listed = ref && list(data?.places).find((p) => p.id === ref.place)
     return [{ id, label: labels.get(id) || listed?.name || id, paused, place: listed && listed.state === 'ok' ? ref.place : '' }]
   })
+}
+
+// The saved channels of every connection that are paused: what the page lists
+// beside the places, to confirm or remove.
+export function pausedChannels(data, bindings) {
+  const byBinding = new Map()
+  for (const c of list(data?.channels)) byBinding.set(c.binding, [...(byBinding.get(c.binding) || []), c.channel])
+  return [...byBinding].flatMap(([binding, ids]) => {
+    const bot = list(bindings).find((b) => b.id === binding)
+    return savedChannels(data, bot?.channels, binding, ids).filter((c) => c.paused).map((c) => ({ ...c, binding }))
+  })
+}
+
+// The rail says once where the add-on sends: the places and then what the
+// default connections take.
+export function sentToPlaces(lines, title, places) {
+  if (!places) return lines
+  const route = lines.find((l) => l.id === 'binding')
+  return [{ id: 'places', icon: 'send', title, text: [places, route?.text].filter(Boolean).join('. ') }, ...lines.filter((l) => l !== route)]
 }
 
 // The options an add-on may pass to sdk.delegation.pickPlace, checked.

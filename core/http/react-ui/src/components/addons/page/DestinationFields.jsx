@@ -44,6 +44,7 @@ export default function DestinationFields({ binding, grant, disabled, onChange, 
               </li>
             ))}
           </ul>
+          {saved.some(c => c.paused && c.place) && <span className="ao-note">{t('places.saved.confirmNow')}</span>}
         </>
       )}
       {failed && <span className="ao-note ao-warn-text" role="alert">{failed}</span>}
