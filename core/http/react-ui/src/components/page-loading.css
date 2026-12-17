@@ -16,6 +16,12 @@
   overflow: clip;
   pointer-events: none;
   color: var(--dk-accent);
+  --ripple-peak: .18;
+}
+[data-theme="light"] .page-loading__ripple {
+  /* A pale canvas needs a stronger highlight to stay visible. */
+  color: color-mix(in srgb, var(--dk-card) 20%, white);
+  --ripple-peak: .76;
 }
 .app-shell-fallback.is-embedded .page-loading__ripple { position: absolute; place-content: center; }
 .page-loading__ripple::before,
@@ -25,14 +31,19 @@
   width: min(100vmin, 52rem);
   aspect-ratio: 1;
   background: radial-gradient(circle closest-side,
-    transparent 42%,
-    color-mix(in srgb, currentColor 35%, transparent) 68%,
-    currentColor 76%,
-    transparent 84%);
+    transparent 28%,
+    color-mix(in srgb, currentColor 12%, transparent) 43%,
+    color-mix(in srgb, currentColor 55%, transparent) 56%,
+    color-mix(in srgb, currentColor 93%, transparent) 66%,
+    currentColor 71%,
+    color-mix(in srgb, currentColor 91%, transparent) 76%,
+    color-mix(in srgb, currentColor 42%, transparent) 86%,
+    color-mix(in srgb, currentColor 8%, transparent) 94%,
+    transparent 100%);
   transform: scale(.15);
-  opacity: .18;
+  opacity: var(--ripple-peak);
 }
-.page-loading__ripple::after { transform: scale(.3); opacity: .09; }
+.page-loading__ripple::after { transform: scale(.3); opacity: calc(var(--ripple-peak) * .5); }
 
 @media (prefers-reduced-motion: no-preference) {
   .page-loading__ripple::before,
@@ -43,7 +54,7 @@
 }
 @keyframes page-ripple {
   0%   { transform: scale(.02); opacity: 0; }
-  12%  { opacity: .22; }
-  50%  { opacity: .12; }
+  12%  { opacity: var(--ripple-peak); }
+  50%  { opacity: calc(var(--ripple-peak) * .55); }
   100% { transform: scale(1); opacity: 0; }
 }
