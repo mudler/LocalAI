@@ -1,0 +1,86 @@
+// SPDX-License-Identifier: MIT
+package delegations_test
+
+import (
+	"context"
+	"path/filepath"
+	"time"
+
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+
+	"github.com/mudler/LocalAI/core/http/auth"
+	"github.com/mudler/LocalAI/core/services/addons/delegations"
+)
+
+var _ = Describe("granted places", func() {
+	ctx := context.Background()
+	stores := map[string]func() delegations.Store{
+		"file": func() delegations.Store {
+			s, err := delegations.NewFileStore(filepath.Join(GinkgoT().TempDir(), "d.json"))
+			Expect(err).NotTo(HaveOccurred())
+			return s
+		},
+		"database": func() delegations.Store {
+			db, err := auth.InitDB(":memory:")
+			Expect(err).NotTo(HaveOccurred())
+			s, err := delegations.NewGormStore(db)
+			Expect(err).NotTo(HaveOccurred())
+			return s
+		},
+	}
+	add := func(list []delegations.Connection) ([]delegations.Connection, error) {
+		return append(list, delegations.Connection{Binding: "b2", Places: []delegations.GrantedPlace{{Chat: "C9", Label: "Ops", Answer: delegations.AnswerEveryone}}}), nil
+	}
+	clear := func([]delegations.Connection) ([]delegations.Connection, error) { return nil, nil }
+
+	for name, open := range stores {
+		It("are kept through every other write, apart from the connections ("+name+")", func() {
+			s := open()
+			now := time.Now()
+			d, err := s.ChangePlaces(ctx, "u1", "notes", now, add)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(d.ID).NotTo(BeEmpty())
+			Expect(d.Connections()).To(BeEmpty())
+			Expect(d.InboxAllowed()).To(BeFalse())
+
+			_, err = s.Put(ctx, "u1", "notes", "b1", "m", now.Add(time.Second))
+			Expect(err).NotTo(HaveOccurred())
+			_, err = s.SetAgents(ctx, "u1", "notes", nil, now.Add(2*time.Second), delegations.AllowInbox(),
+				delegations.WithConnections([]delegations.Connection{{Binding: "b1", Channels: []string{"C1"}}}))
+			Expect(err).NotTo(HaveOccurred())
+			got, _, err := s.ByID(ctx, d.ID)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(got.Places()).To(Equal([]delegations.Connection{{Binding: "b2", Places: []delegations.GrantedPlace{{Chat: "C9", Label: "Ops", Answer: delegations.AnswerEveryone}}}}))
+			Expect(got.Connections()).To(HaveLen(1))
+			Expect(got.InboxAllowed()).To(BeTrue())
+
+			_, err = s.ChangePlaces(ctx, "u1", "notes", now.Add(3*time.Second), clear)
+			Expect(err).NotTo(HaveOccurred())
+			got, _, err = s.ByID(ctx, d.ID)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(got.Places()).To(BeEmpty())
+			Expect(got.Connections()).To(Equal([]delegations.Connection{{Binding: "b1", Channels: []string{"C1"}}}))
+			Expect(got.InboxAllowed()).To(BeTrue())
+			Expect(got.Model).To(Equal("m"))
+		})
+
+		It("make no delegation when there is nothing to add ("+name+")", func() {
+			s := open()
+			_, err := s.ChangePlaces(ctx, "u1", "notes", time.Now(), clear)
+			Expect(err).NotTo(HaveOccurred())
+			_, ok, err := s.Get(ctx, "u1", "notes")
+			Expect(err).NotTo(HaveOccurred())
+			Expect(ok).To(BeFalse())
+		})
+	}
+
+	It("names a place apart from its connection, and apart for each delegation", func() {
+		a, b := delegations.Delegation{ID: "dlg_a"}, delegations.Delegation{ID: "dlg_b"}
+		c1, d1 := a.PlaceSelectors("b1", "C1")
+		c2, d2 := b.PlaceSelectors("b1", "C1")
+		Expect(c1).To(HaveLen(32))
+		Expect(c1).NotTo(Equal(c2))
+		Expect(d1).NotTo(Equal(d2))
+	})
+})

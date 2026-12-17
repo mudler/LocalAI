@@ -149,6 +149,33 @@ func (s *FileStore) SetAgents(_ context.Context, userID, addonID string, agents 
 	return out, err
 }
 
+func (s *FileStore) ChangePlaces(_ context.Context, userID, addonID string, now time.Time, change func([]Connection) ([]Connection, error)) (Delegation, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out Delegation
+	err := s.change(func(st *fileState) (bool, error) {
+		i := slices.IndexFunc(st.Delegations, func(d Delegation) bool { return d.UserID == userID && d.AddonID == addonID })
+		d := Delegation{ID: NewID(), UserID: userID, AddonID: addonID}
+		if i >= 0 {
+			d = st.Delegations[i]
+		}
+		if err := d.changePlaces(stamp(now), change); err != nil {
+			return false, err
+		}
+		switch {
+		case i >= 0:
+			st.Delegations[i] = d
+		case len(d.Places()) > 0:
+			st.Delegations = append(st.Delegations, d)
+		default:
+			return false, nil
+		}
+		out = d
+		return true, nil
+	})
+	return out, err
+}
+
 func (s *FileStore) Delete(_ context.Context, userID, addonID string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

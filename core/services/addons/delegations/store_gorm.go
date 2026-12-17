@@ -48,7 +48,7 @@ func (s *GormStore) ByID(ctx context.Context, id string) (Delegation, bool, erro
 func (s *GormStore) Put(ctx context.Context, userID, addonID, binding, model string, now time.Time) (Delegation, error) {
 	var out Delegation
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		d, ok, err := first[Delegation](tx.Where("user_id = ? AND addon_id = ?", userID, addonID))
+		d, ok, err := first[Delegation](locked(tx).Where("user_id = ? AND addon_id = ?", userID, addonID))
 		if err != nil {
 			return err
 		}
@@ -73,7 +73,7 @@ func (s *GormStore) SetAgent(ctx context.Context, userID, addonID, agent string,
 func (s *GormStore) SetAgents(ctx context.Context, userID, addonID string, agents []DelegatedAgent, now time.Time, opts ...SetOption) (Delegation, error) {
 	var out Delegation
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		d, ok, err := first[Delegation](tx.Where("user_id = ? AND addon_id = ?", userID, addonID))
+		d, ok, err := first[Delegation](locked(tx).Where("user_id = ? AND addon_id = ?", userID, addonID))
 		if err != nil {
 			return err
 		}
@@ -81,6 +81,36 @@ func (s *GormStore) SetAgents(ctx context.Context, userID, addonID string, agent
 			d = Delegation{ID: NewID(), UserID: userID, AddonID: addonID}
 		}
 		d.choose(agents, stamp(now), opts)
+		if err := tx.Save(&d).Error; err != nil {
+			return fmt.Errorf("%w: %w", ErrUnavailable, err)
+		}
+		out = d
+		return nil
+	})
+	return out, err
+}
+
+// locked holds the row until the transaction ends, so that two writes of one
+// delegation do not undo each other: a removed place must not come back.
+// SQLite has one writer and ignores it.
+func locked(tx *gorm.DB) *gorm.DB { return tx.Clauses(clause.Locking{Strength: "UPDATE"}) }
+
+func (s *GormStore) ChangePlaces(ctx context.Context, userID, addonID string, now time.Time, change func([]Connection) ([]Connection, error)) (Delegation, error) {
+	var out Delegation
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		d, ok, err := first[Delegation](locked(tx).Where("user_id = ? AND addon_id = ?", userID, addonID))
+		if err != nil {
+			return err
+		}
+		if !ok {
+			d = Delegation{ID: NewID(), UserID: userID, AddonID: addonID}
+		}
+		if err := d.changePlaces(stamp(now), change); err != nil {
+			return err
+		}
+		if !ok && len(d.Places()) == 0 {
+			return nil
+		}
 		if err := tx.Save(&d).Error; err != nil {
 			return fmt.Errorf("%w: %w", ErrUnavailable, err)
 		}
