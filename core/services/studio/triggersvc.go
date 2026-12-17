@@ -1234,6 +1234,14 @@ func (h *Triggers) failed(ctx context.Context, t triggers.Trigger, chatID, reaso
 	h.pauseOnFailures(ctx, t)
 }
 
+// chatTimer says whether t is a timer that the person set from a chat ("remind
+// me in 10 minutes") and gave no route. Its notices go to the notification
+// chats: nothing else would reach them in time. With a route, the route alone
+// delivers it.
+func chatTimer(t triggers.Trigger) bool {
+	return t.OneOff() && t.SourceChatID != "" && t.Route.TargetOrDefault() == triggers.TargetInbox
+}
+
 // tell adds a notification for the owner of a trigger. A failure is logged.
 func (h *Triggers) tell(ctx context.Context, t triggers.Trigger, chatID, kind, status, title, body string) {
 	if h.svc.d.Notify == nil {
@@ -1243,7 +1251,7 @@ func (h *Triggers) tell(ctx context.Context, t triggers.Trigger, chatID, kind, s
 	if chatID != "" {
 		link = notify.ChatLink(chatID)
 	}
-	if _, err := h.svc.d.Notify.Add(ctx, notify.Notification{Principal: t.Owner, Kind: kind, Status: status, Source: notify.SourceTrigger, Title: title, Body: body, Link: link}); err != nil {
+	if _, err := h.svc.d.Notify.Add(ctx, notify.Notification{Principal: t.Owner, Kind: kind, Status: status, Source: notify.SourceTrigger, Title: title, Body: body, Link: link, ToChat: t.IsReminder() || chatTimer(t)}); err != nil {
 		h.log.Warn("studio: could not add a notification", "error", err)
 	}
 }

@@ -1738,13 +1738,15 @@ func isAgentMissing(err error) bool {
 // calls it on the frontend that stored the notification, so a notification is
 // sent once. It does not wait, and a failure is only logged.
 //
-// Only what a trigger or a connector sent goes to a chat: the person set those
-// up and wants to hear when a run ends or a connector stops. The news of the
-// system itself (a backend update, a finished install, the conversion of old
-// data) stays in the inbox and in browser push, so an administrator's phone is
-// not filled with it. A notification with no source is the system's.
+// What goes: a connector that stopped, and the items of triggers that ask for
+// it (ToChat): a reminder, a one-off timer set from a chat with no route, a
+// line of a watch that reports to the Inbox and an approval that waits. The
+// result of any other run does not go: the delivery route of
+// its trigger says which connection gets it, and a trigger without one stays in
+// the Inbox. The news of the system (a backend update, a finished install) and
+// a notification with no source stay in the Inbox and in browser push.
 func (c *Connectors) Forward(ctx context.Context, n notify.Notification) {
-	if n.Source != notify.SourceTrigger && n.Source != notify.SourceConnector {
+	if n.Source != notify.SourceConnector && (n.Source != notify.SourceTrigger || !n.ToChat) {
 		return
 	}
 	if c.closed() {
@@ -1760,7 +1762,7 @@ func (c *Connectors) Forward(ctx context.Context, n notify.Notification) {
 		if !b.Enabled || b.CredentialsOnly() {
 			continue
 		}
-		// Run results can hold private text: without a chat the owner set, only a
+		// A notice can hold private text: without a chat the owner set, only a
 		// paired chat takes them, never a chat that was only allowed.
 		target := c.notifyTarget(ctx, b)
 		chat := target.Chat

@@ -542,14 +542,21 @@ bot may post there, with **Let the bot post here too** to make it a place set to
 verified person asks**. Under each place a line says whether scheduled runs can post there: they
 can only when the place is set to **When any allowed person asks**, because nobody is there to
 verify at run time. A place the bot does not listen in is allowed, and the page says the bot will
-only post there. **Send my reminders and run results to**
+only post there. **Send my reminders and notices to**
 (`notify_chat`) is a choice among the people and channels the page already knows (the allowed
 people, the people and chats of the sender log, the places above), with a saved ID that the page
 does not know shown as it is and **Another ID...** for a new one. It saves the ID unchanged.
 
 ### Where reminders and add-on messages go
 
-**Send my reminders and run results to** (`notify_chat`) has its own **Notifications**
+The result of an automation does **not** go to this chat (a one-off timer is the exception below). It goes where the automation says:
+to the Inbox, or to the chat or channel that you chose for it (see
+[Where a trigger reports]({{% relref "/features/chats-and-agents/chats-agents#where-a-trigger-reports" %}})).
+This chat gets your reminders, the one-off timers that you set from a chat ("remind me in 10
+minutes") and gave no other place, the messages of add-ons, the notice that a connection was
+switched off and the approvals that wait for you.
+
+**Send my reminders and notices to** (`notify_chat`) has its own **Notifications**
 section on the connection page, always in view. The page of an add-on that writes to you
 links to it (`?binding=<id>&notify=1` on the page of the connection's add-on) and puts the
 focus on the setting.
@@ -569,7 +576,7 @@ to you only when there is exactly one, and never stores it:
   be sure. When a pairing ends, the same rule applies: a one-entry allowlist still resolves,
   a longer one does not.
 
-Run results of triggers (which can hold private text) use only a chat you set or a paired
+Reminders and approvals that wait for you (which can hold private text) use only a chat you set or a paired
 chat, never a chat that was only allowed. With none or several, messages are refused and the refusal says to open the connection and
 set the chat, or to pair. The add-on page says which chat is in use ("Using your chat X;
 change it in the connection"). `GET /api/chats/connectors/<id>/notify` returns `notify_chat`,

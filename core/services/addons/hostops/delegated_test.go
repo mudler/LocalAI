@@ -213,7 +213,7 @@ var _ = Describe("Delegated host operations", func() {
 				refusedWith(code, out, http.StatusConflict, contract.HostConflict)
 				Expect(out.Error.Message).NotTo(Equal("conflict"))
 				if b == "b-quiet" {
-					Expect(out.Error.Message).To(ContainSubstring("Send my reminders and run results to"), "it says which setting to open")
+					Expect(out.Error.Message).To(ContainSubstring("Send my reminders and notices to"), "it says which setting to open")
 				}
 			}
 		})

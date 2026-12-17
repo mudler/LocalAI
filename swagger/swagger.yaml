@@ -32786,7 +32786,7 @@ paths:
       - chats
   /api/chats/connectors/{id}/notify:
     get:
-      description: 'notify_chat is the chat you chose for reminders and run results.
+      description: 'notify_chat is the chat you chose for reminders and notices.
         Without one, using_chat is the one chat the host takes without a doubt: the
         only paired private chat, or, when no sender is paired, the person of an allowlist
         with exactly one entry who wrote to the bot directly. It is never a group,

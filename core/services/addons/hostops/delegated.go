@@ -60,7 +60,7 @@ type NotifyBinding struct {
 // NoNotifyChatText is the refusal of a connection that has no chat for
 // notifications and no single chat that the host can take. It says where the
 // person fixes it.
-const NoNotifyChatText = "the chosen connection has no chat for notifications: the person opens the connection and sets \"Send my reminders and run results to\", or pairs their own chat"
+const NoNotifyChatText = "the chosen connection has no chat for notifications: the person opens the connection and sets \"Send my reminders and notices to\", or pairs their own chat"
 
 // NotifyPost is one message to send.
 type NotifyPost struct {

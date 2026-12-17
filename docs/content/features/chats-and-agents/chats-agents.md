@@ -817,6 +817,12 @@ message as rules for the run. Treat it as text from whoever can write there.
 
 ### Where a trigger reports
 
+Each trigger selects where its results go. A connection gets the answer of a run only
+when the trigger selected it: the notification chat of a connection (**Send my reminders
+and notices to**) is not a selection, and gets no run results. One case is different: a
+one-off timer that you set from a chat ("remind me in 10 minutes") and gave no other place
+reaches the notification chats, with its result or its failure.
+
 The answer of a run goes to the Inbox by default. A trigger that a messaging
 app proposed, or that you set to report to a connection, can send the answer to
 a chat or a channel of that connection instead. The Automations page and the page
@@ -1394,8 +1400,13 @@ When notifications are read or deleted, the stream sends a
 their unread badge follows. The notifications are rows in the shared database,
 so clearing the inbox on one frontend clears it for all of them. The frontend
 that stores a new or revived item runs the push and the Telegram forward, so
-each happens once in a cluster. Only an item that a trigger or a connector sent
-is forwarded to a Telegram or Slack chat; the news of the system (updates,
+each happens once in a cluster. Besides what a trigger delivers to the place it
+selected, only these items are forwarded to the notification chat of a connection: the
+notice that a connector was switched off, a reminder, a one-off timer set from a chat with no other place (its result
+or its failure), the line of a watch that reports to
+the Inbox and an approval that waits for you. The result of any other run, the notice that such a run
+failed or that a trigger was switched off, and the notes of **Send to Inbox** are not
+forwarded; the news of the system (updates,
 finished operations, the conversion of old data) stays in the inbox and in
 browser push. An item that LocalAI writes on its own (see
 above) is written by one frontend only: the one that holds the lock of the

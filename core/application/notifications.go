@@ -67,8 +67,8 @@ func (a *Application) initNotifications() {
 		fan = notify.NewBroadcastFanout(d.Broadcaster, nil)
 	}
 	n := notify.NewService(notify.Options{Store: st, Fanout: fan})
-	// A notification of a run goes to the Telegram chat of a binding too. The
-	// connector manager is set later and only when the chats are on, so the
+	// Some notifications go to the notification chat of a connection too (see
+	// Connectors.Forward). The connector manager is set later and only when the chats are on, so the
 	// hook looks it up when it runs.
 	n.OnAdd(func(item notify.Notification) {
 		if c := a.studioConnectorsHook.Load(); c != nil {

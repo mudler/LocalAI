@@ -156,7 +156,7 @@ export default function ConnectionSheet({ p }) {
           {/* Always in view, not inside "Replies, files and places": an add-on that messages the person needs this chat, and a link from its page lands here. */}
           {messaging && (
             <Section id="cn-sec-notify" title={s('conn.sheet.notify')}>
-              <NotifyField form={form} setForm={setForm} s={s} label={s('notify.label')} hint={t('notifyHelp')} inputMode={p.notifyMode}
+              <NotifyField form={form} setForm={setForm} s={s} label={s('notify.label')} hint={`${s('notify.scope')} ${t('notifyHelp')}`} inputMode={p.notifyMode}
                 known={knownTargets({ form, senders: p.senderLog, isChannel: p.isChannelEntry })} />
             </Section>
           )}

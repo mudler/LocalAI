@@ -138,7 +138,7 @@ server keeps the link only when it is https and short, and keeps nothing else of
 Each binding has four settings, in the group **Where it posts and how it replies** on the
 add-on page and in the API as `reply_mode`, `conversation` (with `window_minutes`),
 `send_files` and `reply_language`. The group lists, in this order: the places the bot may post
-(see [Where it posts]({{% relref "/features/chat-apps/access#where-it-posts" %}})), **Send my reminders and run results to**, **While the
+(see [Where it posts]({{% relref "/features/chat-apps/access#where-it-posts" %}})), **Send my reminders and notices to**, **While the
 agent works**, **Conversations** and **Send the files the agent makes**. The two settings that
 people change least, the reply language and the file size limits, sit in a closed group named
 **File sizes and reply language**. It opens by itself when one of them is set.
