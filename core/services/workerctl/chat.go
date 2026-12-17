@@ -114,4 +114,6 @@ type ChatStartReply struct {
 	// turns as it may. A frontend that picks the worker sends the start to
 	// another one.
 	Full bool `json:"full,omitempty"`
+	// Paused is set with Error when the chat's agent is paused.
+	Paused bool `json:"paused,omitempty"`
 }

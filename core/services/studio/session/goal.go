@@ -22,11 +22,12 @@ const (
 
 // Why a goal paused.
 const (
-	GoalPausedByUser        = "user"        // the person pressed Stop or Pause
-	GoalPausedByTurnLimit   = "turn_limit"  // the automatic turns reached chats_goal_max_turns
-	GoalPausedByStepLimit   = "step_limit"  // the model steps reached chats_goal_max_steps
-	GoalPausedByError       = "error"       // a turn failed
-	GoalPausedByInterrupted = "interrupted" // the server stopped during a turn
+	GoalPausedByUser        = "user"         // the person pressed Stop or Pause
+	GoalPausedByTurnLimit   = "turn_limit"   // the automatic turns reached chats_goal_max_turns
+	GoalPausedByStepLimit   = "step_limit"   // the model steps reached chats_goal_max_steps
+	GoalPausedByError       = "error"        // a turn failed
+	GoalPausedByInterrupted = "interrupted"  // the server stopped during a turn
+	GoalPausedByAgent       = "agent_paused" // the person paused the agent of the chat
 )
 
 // MaxGoalLen is the longest goal text, in characters.

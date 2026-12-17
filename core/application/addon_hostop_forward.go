@@ -57,6 +57,7 @@ const (
 	hostOpKindRefusal  = "refusal"
 	hostOpKindNotFound = "not_found"
 	hostOpKindGone     = "agent_gone"
+	hostOpKindPaused   = "agent_paused"
 	hostOpKindNoRun    = "run_not_found"
 	hostOpKindNoTool   = "tool_not_allowed"
 	hostOpKindWrites   = "tool_writes"
@@ -297,6 +298,8 @@ func decodeHostOpError(e hostOpError) error {
 		return hostops.ErrNotFound
 	case hostOpKindGone:
 		return hostops.ErrAgentGone
+	case hostOpKindPaused:
+		return hostops.ErrAgentPaused
 	case hostOpKindNoRun:
 		return hostops.ErrRunNotFound
 	case hostOpKindNoTool:
@@ -323,6 +326,8 @@ func encodeHostOpError(op string, err error) *hostOpError {
 		return &hostOpError{Kind: hostOpKindChat, Status: chat.Status, Message: chat.Message, Loading: chat.Loading}
 	case errors.Is(err, hostops.ErrNotFound):
 		return &hostOpError{Kind: hostOpKindNotFound}
+	case errors.Is(err, hostops.ErrAgentPaused):
+		return &hostOpError{Kind: hostOpKindPaused}
 	case errors.Is(err, hostops.ErrAgentGone):
 		return &hostOpError{Kind: hostOpKindGone}
 	case errors.Is(err, hostops.ErrRunNotFound):

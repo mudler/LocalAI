@@ -977,6 +977,13 @@ func (c *Connectors) handle(ctx context.Context, b connectors.Binding, token str
 		tell(projectKey(scopeErr))
 		return
 	}
+	// A paused agent takes no message: one plain reply, no chat, and the
+	// binding stays on.
+	if errors.Is(c.svc.refusePaused(ctx, principal(b.Owner), b.AgentID), ErrAgentPaused) {
+		c.log.Debug("studio: a connector message was refused: the agent is paused", "binding", b.ID)
+		tell("agent_paused")
+		return
+	}
 	// The files are read before the chat is made: a message that cannot
 	// start a turn leaves no empty chat. A sender without the right to send
 	// files gets a plain refusal and no turn.
@@ -999,6 +1006,9 @@ func (c *Connectors) handle(ctx context.Context, b connectors.Binding, token str
 			c.disable(b, "its agent was deleted")
 		case errors.Is(err, ErrNoModel):
 			c.disable(b, "its agent has no model")
+		case errors.Is(err, ErrAgentPaused):
+			tell("agent_paused")
+			return
 		case errors.Is(err, ErrAgentFolderLimit):
 			c.log.Warn("studio: a connector message exceeds the folder limit", "binding", b.ID)
 			tell("folder_limit")
@@ -1081,6 +1091,7 @@ var hostNoteCodes = map[string]string{
 	"rate":                session.HostNoteRate,
 	"pairing.done":        session.HostNotePairing,
 	"no_folder":           session.HostNoteRefused,
+	"agent_paused":        session.HostNoteRefused,
 	"project_unavailable": session.HostNoteRefused,
 	"project_changed":     session.HostNoteRefused,
 	"folder_limit":        session.HostNoteRefused,
@@ -1395,6 +1406,8 @@ func (c *Connectors) deliver(ctx context.Context, b connectors.Binding, token st
 // failureText is what a sender reads when a message could not start a turn.
 func (c *Connectors) failureText(v hostmsg.Voice, b connectors.Binding, err error) string {
 	switch {
+	case errors.Is(err, ErrAgentPaused):
+		return v.T("agent_paused")
 	case errors.Is(err, ErrAgentFolderLimit):
 		c.log.Warn("studio: a connector message exceeds the folder limit", "binding", b.ID)
 		return v.T("folder_limit")

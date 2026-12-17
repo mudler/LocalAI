@@ -147,7 +147,8 @@ The rules:
 
 The answer is `{"result": ...}` or `{"error": {"code", "message"}}`. The error
 codes are `no_live_operation`, `scope`, `feature`, `unknown_op`, `bad_request`,
-`too_large`, `not_found`, `conflict`, `unavailable` and `not_committed` (only
+`too_large`, `not_found`, `conflict`, `agent_paused` (only `agent.run`: see
+[a paused agent](#a-paused-agent)), `unavailable` and `not_committed` (only
 for [registry credentials](#registry-credentials) and the
 [instance operations](#instance-operations)).
 
@@ -568,6 +569,25 @@ its model calls count against the person's usage and quota.
   of a run are the agent's, and the tools of add-ons come from installed
   manifests only. An add-on that needs a tool call back that it does not
   declare uses `model.chat`.
+
+##### A paused agent
+
+A person can [pause]({{% relref "/features/chats-and-agents/chats-agents" %}}#pause-an-agent)
+a saved agent. While it is paused, `agent.run` for it (named by `agentId` or by
+`agentRole`) answers HTTP 409:
+
+```json
+{"error": {"code": "agent_paused", "message": "the agent is paused; it runs again when the person resumes it"}}
+```
+
+Match on the code. In Go, use `errors.As` to get a `*contract.HostError` and
+compare its `Code` with `contract.HostAgentPaused`. The refusal is not a
+failure of the run: nothing starts, no run is recorded and it does not count
+against the runs of an hour. Ask again later.
+
+A run that was [waiting in line](#agent-runs-that-wait-feature-level-28) when
+the person paused the agent never starts. `agent.result` answers it with
+`status: "failed"` and the reason `agent_paused: the agent is paused`.
 
 #### `tool.call` (feature level 25)
 

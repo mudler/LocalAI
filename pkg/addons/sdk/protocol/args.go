@@ -57,7 +57,7 @@ func FromHostError(err error) error {
 		return fmt.Errorf("%w: %s", ErrBadRequest, he.Message)
 	case contract.HostNotFound:
 		return fmt.Errorf("%w: %s", ErrNotFound, he.Message)
-	case contract.HostConflict:
+	case contract.HostConflict, contract.HostAgentPaused:
 		return fmt.Errorf("%w: %s", ErrConflict, he.Message)
 	case contract.HostFeature, contract.HostScope:
 		return fmt.Errorf("%w: %s", ErrForbidden, he.Message)

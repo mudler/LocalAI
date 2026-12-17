@@ -123,6 +123,9 @@ func (s *Service) Resume(ctx context.Context, user, conv string) (SendResult, er
 	if rec.Kind == session.KindSubAgent {
 		return SendResult{}, ErrSubAgentReadOnly
 	}
+	if err := s.refusePaused(ctx, p, rec.AgentID); err != nil {
+		return SendResult{}, err
+	}
 	unlock := s.lock(key(p, conv))
 	defer unlock()
 	// A turn of this process that the store already counts as dead (its claim
@@ -186,6 +189,10 @@ func (s *Service) rerun(ctx context.Context, p, conv string, pick func([]session
 	}
 	if rec.Kind == session.KindSubAgent {
 		return SendResult{}, ErrSubAgentReadOnly
+	}
+	// Before the cut: a refused run must leave the transcript whole.
+	if err := s.refusePaused(ctx, p, rec.AgentID); err != nil {
+		return SendResult{}, err
 	}
 	unlock := s.lock(key(p, conv))
 	defer unlock()

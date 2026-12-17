@@ -43,6 +43,12 @@ func (s *Service) SendBackground(ctx context.Context, user, conv, text string, u
 	if s.d.Workers == nil || len(up) > 0 || s.incognito.Level(conv).Incognito() {
 		return s.SendWithFiles(ctx, user, conv, text, up)
 	}
+	// Refused here: the answer of a chat worker is words only.
+	if rec, err := s.getChatRaw(ctx, principal(user), conv); err == nil {
+		if err := s.refusePaused(ctx, principal(user), rec.AgentID); err != nil {
+			return SendResult{}, err
+		}
+	}
 	req := workerctl.ChatStartRequest{Principal: principal(user), ChatID: conv, Text: text}
 	if g, ok := turnGrantFrom(ctx); ok {
 		req.Grant = g.wire()
@@ -62,6 +68,8 @@ func (s *Service) SendBackground(ctx context.Context, user, conv, text string, u
 		return SendResult{}, fmt.Errorf("studio: start the turn on a chat worker: %w", err)
 	case reply.Busy:
 		return SendResult{}, &AgentBusyError{Text: reply.Error}
+	case reply.Paused:
+		return SendResult{}, ErrAgentPaused
 	case reply.Error != "":
 		return SendResult{}, fmt.Errorf("%w: %s", ErrWorkerRefused, reply.Error)
 	}
@@ -124,7 +132,7 @@ func (s *Service) ServeStart(ctx context.Context, req workerctl.ChatStartRequest
 		return workerctl.ChatStartReply{Error: busy.Text, Busy: true}
 	}
 	if err != nil {
-		return workerctl.ChatStartReply{Error: err.Error()}
+		return workerctl.ChatStartReply{Error: err.Error(), Paused: errors.Is(err, ErrAgentPaused)}
 	}
 	if res.Started {
 		s.limitWorkerRun(ctx, req.Principal, req.ChatID)

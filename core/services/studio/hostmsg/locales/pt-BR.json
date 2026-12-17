@@ -10,6 +10,7 @@
   "failed": "O agente parou por causa de um erro.",
   "folder_limit": "Este agente não pode iniciar porque o acesso dele a arquivos excede o limite de pastas. Peça a um administrador que reduza as pastas compartilhadas disponíveis para você e tente de novo.",
   "no_folder": "Este agente não pode trabalhar agora: a pasta dele não foi encontrada.",
+  "agent_paused": "Este agente está pausado e não aceita novas mensagens.",
   "project_unavailable": "Este agente não pode trabalhar agora: o projeto dele está arquivado ou foi removido.",
   "project_changed": "Este agente não pode trabalhar agora: as pastas do projeto dele mudaram. O proprietário precisa salvar o agente novamente.",
   "no_file": "Não foi possível ler o arquivo que você enviou.",
@@ -253,6 +254,7 @@
   "handover.reason.user": "você o parou",
   "handover.reason.binding": "a conexão com este chat está desligada ou mudou",
   "handover.reason.agent_gone": "o agente não existe mais",
+  "handover.reason.agent_paused": "o agente está pausado",
   "handover.reason.parent_deleted": "o chat que o iniciou foi apagado",
   "handover.reason.sender": "a pessoa que o iniciou não pode mais usar esta conexão"
 }

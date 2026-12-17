@@ -532,6 +532,10 @@ func (h *Loops) fire(ctx context.Context, l loops.Loop, now time.Time, lim LoopL
 		h.skipUnavailable(ctx, l, now)
 		return
 	}
+	if h.agentPaused(ctx, l) {
+		h.skipPaused(ctx, l, now)
+		return
+	}
 	if most := h.maxRunsFor(ctx, l.Owner, l.ChatID, lim); l.Runs >= most {
 		h.end(ctx, l.ID, fmt.Sprintf("Stopped after %d runs, the most a loop may make.", most))
 		return
@@ -619,6 +623,14 @@ func (h *Loops) start(ctx context.Context, l loops.Loop, now time.Time) {
 		delete(h.sup, l.ID)
 		h.mu.Unlock()
 		h.wg.Done()
+		if errors.Is(err, ErrAgentPaused) {
+			// Paused between the check in fire and the send.
+			h.unclaim(ctx, l, func(c *loops.Loop) {
+				h.nextAfterBusy(c, now)
+				c.Reason = loopPausedReason
+			})
+			return
+		}
 		if err != nil {
 			h.log.Warn("studio: a loop run could not start", "loop", l.ID, "chat", l.ChatID, "error", err)
 			if errors.Is(err, ErrProjectUnavailable) {
@@ -735,6 +747,42 @@ func (h *Loops) skipUnavailable(ctx context.Context, l loops.Loop, now time.Time
 	}
 	if err == nil {
 		h.publish(l.Owner, l.ChatID)
+	}
+}
+
+// loopPausedReason is what a loop of a paused agent says.
+const loopPausedReason = "Skipped: the agent is paused."
+
+// agentPaused says whether the agent of the loop's chat is paused.
+func (h *Loops) agentPaused(ctx context.Context, l loops.Loop) bool {
+	return errors.Is(h.svc.refusePausedChat(ctx, l.Owner, l.ChatID), ErrAgentPaused)
+}
+
+// skipPaused records that a run was skipped for a paused agent. An interval
+// loop moves to its next slot, so nothing is caught up. A self-paced loop or a
+// wait has no slot: it backs off and tries again.
+func (h *Loops) skipPaused(ctx context.Context, l loops.Loop, now time.Time) {
+	_, err := h.o.Store.Update(ctx, l.ID, func(c *loops.Loop) error {
+		if c.State != loops.StateActive || c.Running || c.Next.IsZero() || now.Before(c.Next) {
+			return errLoopSkip
+		}
+		if !c.SelfPaced() && c.Watch == nil {
+			h.nextAfterBusy(c, now)
+		} else {
+			window := projectBackoffMin
+			if c.Reason == loopPausedReason {
+				window = min(max(2*c.Next.Sub(c.Updated), projectBackoffMin), projectBackoffMax)
+			}
+			c.Next = now.Add(window)
+		}
+		c.Reason, c.Updated = loopPausedReason, now
+		return nil
+	})
+	switch {
+	case err == nil:
+		h.publish(l.Owner, l.ChatID)
+	case !errors.Is(err, errLoopSkip) && !errors.Is(err, loops.ErrNotFound):
+		h.log.Warn("studio: could not skip a loop of a paused agent", "loop", l.ID, "error", err)
 	}
 }
 

@@ -328,6 +328,8 @@ var RouteFeatureRegistry = []RouteFeature{
 	{"GET", "/api/chats/agents/:id", FeatureAgents},
 	{"PUT", "/api/chats/agents/:id/project", FeatureAgents},
 	{"PUT", "/api/chats/agents/:id", FeatureAgents},
+	{"POST", "/api/chats/agents/:id/pause", FeatureAgents},
+	{"POST", "/api/chats/agents/:id/resume", FeatureAgents},
 	{"DELETE", "/api/chats/agents/:id", FeatureAgents},
 	{"POST", "/api/agent/tasks", FeatureMCPJobs},
 	{"GET", "/api/agent/tasks", FeatureMCPJobs},

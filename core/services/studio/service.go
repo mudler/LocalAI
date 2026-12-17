@@ -1067,6 +1067,12 @@ func (s *Service) CreateAs(ctx context.Context, user string, in CreateInput, ori
 		if err != nil {
 			return session.ChatRecord{}, err
 		}
+		// A run that nobody watches makes no chat for a paused agent. A
+		// person may open one: it runs nothing until a message, which is
+		// refused.
+		if origin.Kind != "" && ag.Paused {
+			return session.ChatRecord{}, ErrAgentPaused
+		}
 		if ag.Model != "" {
 			model = ag.Model
 		}
@@ -1379,6 +1385,10 @@ func (s *Service) sendWithFiles(ctx context.Context, user, conv, text string, up
 	}
 	if rec.Kind == session.KindSubAgent {
 		return SendResult{}, ErrSubAgentReadOnly
+	}
+	// Before anything is saved for a run that will not start.
+	if err := s.refusePaused(ctx, principal(user), rec.AgentID); err != nil {
+		return SendResult{}, err
 	}
 	if len(up) > 0 && !s.d.Files.Available() {
 		return SendResult{}, fmt.Errorf("%w: %s", files.ErrUnavailable, s.d.Files.Unavailable())
@@ -1703,6 +1713,9 @@ func (s *Service) SendNow(ctx context.Context, user, conv string) error {
 	if _, err := s.getChatEffective(ctx, p, conv); err != nil {
 		return err
 	}
+	if err := s.refusePausedChat(ctx, p, conv); err != nil {
+		return err
+	}
 	unlock := s.lock(key(p, conv))
 	defer unlock()
 	_, err := s.startFromPending(ctx, p, conv)
@@ -1817,6 +1830,14 @@ func (s *Service) startFromPendingBusy(ctx context.Context, p, conv string) (sta
 	}
 	if err := s.claimTurn(ctx, p, conv, runID); err != nil {
 		switch {
+		case errors.Is(err, ErrAgentPaused):
+			// A chat that was in line when its agent was paused.
+			if line, lerr := s.d.Store.WaitLine(ctx, ""); lerr == nil && slices.ContainsFunc(line, func(w store.Waiter) bool {
+				return w.Principal == p && w.ChatID == conv
+			}) {
+				s.leaveLinePaused(ctx, p, conv)
+			}
+			return false, false, nil
 		case errors.Is(err, store.ErrTurnRunning):
 			return false, false, nil // a turn is running; it takes them at its next request
 		case errors.Is(err, store.ErrAgentBusy):
@@ -1873,6 +1894,12 @@ func (s *Service) startTurn(ctx context.Context, p, conv, runID string, msg sess
 	// A chat with an agent shared with its owner runs as admitted work of
 	// the agent's sharing record: a lowering or a revocation stops it.
 	release, recheck, err := s.admitAgentTurn(ctx, p, conv)
+	if err == nil {
+		// The last gate, for a start that claimed its turn by itself.
+		if err = s.refusePausedChat(ctx, p, conv); err != nil {
+			release()
+		}
+	}
 	if err != nil {
 		_ = s.giveBackTurn(ctx, p, conv, runID, store.TurnFailed)
 		return err

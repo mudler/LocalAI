@@ -7690,6 +7690,50 @@
                 }
             }
         },
+        "/api/chats/agents/{id}/pause": {
+            "post": {
+                "description": "No new run of the agent starts until it is resumed: a chat message, a goal, a trigger, a loop, a sub-agent, an add-on or a messaging app. A run that is going finishes. A run that waits for a free place does not start. An agent that you share is paused for everybody. A refused run has the error type agent_paused (409). Pausing a paused agent changes nothing. Only the owner may call it.",
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Pause a saved agent.",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "the agent's id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "an administrator only: act on behalf of this user id instead of your own",
+                        "name": "user_id",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The paused agent",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsAgent"
+                        }
+                    },
+                    "403": {
+                        "description": "The agent is shared with you, not yours; or user_id names another user and you are not an administrator",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "No such agent",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/chats/agents/{id}/project": {
             "put": {
                 "description": "The one way to change the project of an agent: a normal save (PUT /api/chats/agents/{id}) refuses a changed project. project_id is an active project of yours, or empty to leave the project. Into a project the agent gets the project's files folder (files_mode read or write, write by default) and the memory folder at read; the grant to write the project's memory is removed, and its waiting project notes are voided. Out of a project, folders (or whole_home true) are required, so the agent never gets all your files by accident. The agent's own notes start empty: the old ones are moved to Memory/Moved agent notes in your files, not deleted. Chats the agent already has keep their history but take no new turn (the answer is 409 agent_moved: start a new chat), and their loops end. The move is refused with 409 agent_move_blocked while a chat of the agent runs a turn, while the agent is shared and enters a project (revoke_shares true removes the grants), or while an enabled file trigger watches a folder outside the new folders (disable_triggers true switches it off). The answer also lists what the new project attaches (attached_new), what the old project attached and the new one does not (attached_old, these stop applying), and project_skills_switch, true when the skills of the old project stop and those of the new one start. With dry_run true nothing is written and the answer lists what the move touches, including the blockers.",
@@ -7782,6 +7826,50 @@
                         "description": "The references",
                         "schema": {
                             "$ref": "#/definitions/schema.ChatsAgentReferenceList"
+                        }
+                    },
+                    "403": {
+                        "description": "The agent is shared with you, not yours; or user_id names another user and you are not an administrator",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "No such agent",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/chats/agents/{id}/resume": {
+            "post": {
+                "description": "Runs of the agent start again. What was refused or skipped while it was paused does not run now: a trigger waits for its next firing. Resuming an agent that is not paused changes nothing. Only the owner may call it.",
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Resume a paused agent.",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "the agent's id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "an administrator only: act on behalf of this user id instead of your own",
+                        "name": "user_id",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The resumed agent",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsAgent"
                         }
                     },
                     "403": {
@@ -42980,6 +43068,10 @@
                 },
                 "owner": {
                     "type": "string"
+                },
+                "paused": {
+                    "description": "Paused says that no new run of the agent starts. POST\n/api/chats/agents/{id}/pause and /resume set it; a write of the agent\nnever does.",
+                    "type": "boolean"
                 },
                 "plugins": {
                     "description": "Plugins are the install IDs of the plugins the agent may use (exact\ngrant: empty grants none).",

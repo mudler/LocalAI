@@ -219,6 +219,9 @@ func (s *Service) agentDirective(ctx context.Context, p string, rec session.Chat
 	if err != nil {
 		return "", nil, fmt.Errorf("%w: you have no saved agent %q", ErrBadCommand, strings.TrimSpace(ref))
 	}
+	if ag.Paused {
+		return "", nil, ErrAgentPaused
+	}
 	directive := fmt.Sprintf("(System note: the user asked you to hand the task of this message to their saved agent %q. "+
 		"Call spawn_agent with agent=%q and the task, then tell the user what the agent answered.)", skills.Clean(ag.Name), ag.ID)
 	return directive, &session.Invocation{Kind: session.InvokeAgent, Name: ag.Name, ID: ag.ID}, nil

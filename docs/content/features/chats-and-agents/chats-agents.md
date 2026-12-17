@@ -127,6 +127,41 @@ Agents need the `agents` feature, which is off by default for a user (see
 [Chats permissions]({{% relref "/administration/chats-deployment#permissions" %}})). They have no administration
 tools, as they are your own settings.
 
+### Pause an agent
+
+Pause an agent to stop it from starting anything, without changing its
+definition, triggers or connections. Use **Pause** in the menu of its row on the
+agents page or on its own page, and **Resume** to start it again. The agent then
+shows **Paused**. Only the owner can pause or resume an agent. An agent that you
+share is paused for every person who uses it.
+
+While an agent is paused, no new run of it starts:
+
+| What would start a run | What happens |
+|---|---|
+| A chat message, regenerate, edit or resume | Refused. The composer of the chat is off and says why |
+| A [goal]({{% relref "/features/chats-and-agents/chats-goals" %}}) | It pauses. Resume the agent, then the goal |
+| A [trigger]({{% relref "/features/chats-and-agents/chats-automations" %}}) or a [loop]({{% relref "/features/chats-and-agents/chats-loops" %}}) | The run is recorded as skipped, with the reason. The trigger or loop keeps its own on or off state |
+| A [sub-agent]({{% relref "/features/chats-and-agents/chats-sub-agents" %}}) or a handover | Refused, or the handover job stops |
+| A workflow step or an agent job | Fails with the reason |
+| An add-on (`agent.run`) | Refused with the code `agent_paused` |
+| A message from a messaging app | The sender is told that the agent is paused |
+
+A run that is going finishes. A run that [waits in line](#runs-at-once) does
+not start. Nothing is caught up after you resume: a trigger waits for its next
+firing.
+
+On the API, `POST /api/chats/agents/{id}/pause` and
+`POST /api/chats/agents/{id}/resume` return the agent, whose `paused` field says
+the state. A `PUT` of the agent never changes it. A refused request answers
+`409` with the error type `agent_paused`; an agent job answers `409` with
+`"code": "agent_paused"`.
+
+```
+curl -X POST .../api/chats/agents/<id>/pause
+curl -X POST .../api/chats/agents/<id>/resume
+```
+
 ### Runs at once
 
 An agent can limit how many of its runs go at the same time. In the agent

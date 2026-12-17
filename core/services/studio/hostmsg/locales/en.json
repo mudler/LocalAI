@@ -10,6 +10,7 @@
   "failed": "The agent stopped because of an error.",
   "folder_limit": "This agent cannot start because its file access exceeds the folder limit. Ask an administrator to reduce the shared folders available to you, then try again.",
   "no_folder": "This agent cannot work right now: its folder is missing.",
+  "agent_paused": "This agent is paused, so it takes no new messages.",
   "project_unavailable": "This agent cannot work right now: its project is archived or was removed.",
   "project_changed": "This agent cannot work right now: the folders of its project changed. Its owner must save the agent again.",
   "no_file": "I could not read the file you sent.",
@@ -253,6 +254,7 @@
   "handover.reason.user": "you stopped it",
   "handover.reason.binding": "the connection to this chat is off or was changed",
   "handover.reason.agent_gone": "the agent no longer exists",
+  "handover.reason.agent_paused": "the agent is paused",
   "handover.reason.parent_deleted": "the chat that started it was deleted",
   "handover.reason.sender": "the person who started it may no longer use this connection"
 }

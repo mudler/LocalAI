@@ -444,6 +444,10 @@ func (h *Triggers) startRun(ctx context.Context, t triggers.Trigger, run trigger
 			}
 			return "", errors.New(triggers.CutReason("could not read the agent: " + err.Error()))
 		}
+		if ag.Paused {
+			// The trigger stays as it is; this firing is over.
+			return "", &triggers.SkipError{Reason: agentPausedReason}
+		}
 		if fencedAgent(ag) {
 			scope, err = h.svc.liveFolder(ctx, owner, ag)
 			if errors.Is(err, ErrProjectUnavailable) {
@@ -479,6 +483,9 @@ func (h *Triggers) startRun(ctx context.Context, t triggers.Trigger, run trigger
 	if errors.Is(err, ErrProjectUnavailable) {
 		// The project went away since the check above.
 		return "", &triggers.SkipError{Reason: reasonProjectUnavailable}
+	}
+	if errors.Is(err, ErrAgentPaused) {
+		return "", &triggers.SkipError{Reason: agentPausedReason}
 	}
 	if err != nil {
 		return "", err
@@ -539,6 +546,9 @@ func (h *Triggers) startRun(ctx context.Context, t triggers.Trigger, run trigger
 		delete(h.sup, rec.ID)
 		h.mu.Unlock()
 		h.wg.Done()
+		if errors.Is(err, ErrAgentPaused) {
+			return "", &triggers.SkipError{Reason: agentPausedReason}
+		}
 		return "", err
 	}
 	started = true
@@ -979,6 +989,11 @@ func (h *Triggers) supervise(run triggers.Run, t triggers.Trigger, chatID string
 		h.finishRun(run, t, chatID, triggers.StatusFailed, "took longer than "+limitText(runLimit), end.Tokens, false)
 	default:
 		status, reason := outcome(end.Info.Last, end.ErrText)
+		if reason == agentPausedReason {
+			// Not a failure of the trigger: it must not count towards
+			// switching it off.
+			status = triggers.StatusSkipped
+		}
 		if missing, ok := h.svc.refusedActs.LoadAndDelete(chatID); ok && status == triggers.StatusDone && reason == "" {
 			// The run ended, but an action it tried was refused: the owner has
 			// to grant it before the run can do its job.

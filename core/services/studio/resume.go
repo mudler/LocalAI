@@ -121,6 +121,10 @@ func (s *Service) ResumeInterrupted(ctx context.Context, p, conv string) (SendRe
 			return SendResult{}, nil
 		}
 	}
+	// A paused agent too: nothing is claimed, so no attempt is spent.
+	if err := s.refusePausedChat(ctx, p, conv); errors.Is(err, ErrAgentPaused) {
+		return SendResult{}, nil
+	}
 	runID := newID()
 	switch err := s.d.Store.ClaimResume(ctx, p, conv, runID); {
 	case errors.Is(err, store.ErrTurnRunning), errors.Is(err, store.ErrNotResumable):

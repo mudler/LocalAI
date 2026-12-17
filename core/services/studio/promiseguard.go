@@ -138,6 +138,9 @@ func (s *Service) promiseGuard(ctx context.Context, p, conv, final string, held 
 	if s.guardArmed(ctx, rec) {
 		return false, nil
 	}
+	if err := s.refusePaused(ctx, p, rec.AgentID); errors.Is(err, ErrAgentPaused) {
+		return false, nil
+	}
 	runID := newID()
 	if err := s.d.Store.ClaimTurn(ctx, p, conv, runID); err != nil {
 		if errors.Is(err, store.ErrTurnRunning) {

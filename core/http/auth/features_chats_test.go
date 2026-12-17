@@ -56,6 +56,8 @@ var _ = Describe("Chats feature registration", func() {
 			"GET /api/chats/projects/:id/agents",
 			"GET /api/chats/agents/:id",
 			"PUT /api/chats/agents/:id",
+			"POST /api/chats/agents/:id/pause",
+			"POST /api/chats/agents/:id/resume",
 			"PUT /api/chats/agents/:id/project",
 			"DELETE /api/chats/agents/:id",
 		))

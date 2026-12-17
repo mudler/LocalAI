@@ -75,9 +75,9 @@ func (s *jsonStore) Put(_ context.Context, a Agent) error {
 			return ErrNameTaken
 		}
 	}
-	a.ShareRef = ""
+	a.ShareRef, a.Paused = "", false
 	if exists {
-		a.Created, a.ShareRef = old.Created, old.ShareRef
+		a.Created, a.ShareRef, a.Paused = old.Created, old.ShareRef, old.Paused
 	}
 	s.byID[a.ID] = a.clone()
 	if err := s.save(); err != nil {
@@ -149,6 +149,23 @@ func (s *jsonStore) Delete(_ context.Context, principal, id string) error {
 	delete(s.byID, id)
 	if err := s.save(); err != nil {
 		s.byID[id] = a
+		return err
+	}
+	return nil
+}
+
+func (s *jsonStore) SetPaused(_ context.Context, principal, id string, paused bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	a, ok := s.byID[id]
+	if !ok || a.Principal != principal {
+		return ErrNotFound
+	}
+	old := a
+	a.Paused = paused
+	s.byID[id] = a
+	if err := s.save(); err != nil {
+		s.byID[id] = old
 		return err
 	}
 	return nil

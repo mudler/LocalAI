@@ -68,6 +68,10 @@ type ChatsSendTarget struct {
 // ChatsAgent is a saved agent. The four lists are exact grants: an empty list
 // grants nothing, and a chat gets only what you may use at that moment.
 type ChatsAgent struct {
+	// Paused says that no new run of the agent starts. POST
+	// /api/chats/agents/{id}/pause and /resume set it; a write of the agent
+	// never does.
+	Paused       bool     `json:"paused,omitempty"`
 	ID           string   `json:"id"`
 	Owner        string   `json:"owner,omitempty"`
 	Name         string   `json:"name"`

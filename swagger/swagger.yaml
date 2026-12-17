@@ -11061,6 +11061,12 @@ definitions:
         type: string
       owner:
         type: string
+      paused:
+        description: |-
+          Paused says that no new run of the agent starts. POST
+          /api/chats/agents/{id}/pause and /resume set it; a write of the agent
+          never does.
+        type: boolean
       plugins:
         description: |-
           Plugins are the install IDs of the plugins the agent may use (exact
@@ -31794,6 +31800,42 @@ paths:
       summary: List what an agent needs and whether you have it.
       tags:
       - chats
+  /api/chats/agents/{id}/pause:
+    post:
+      description: 'No new run of the agent starts until it is resumed: a chat message,
+        a goal, a trigger, a loop, a sub-agent, an add-on or a messaging app. A run
+        that is going finishes. A run that waits for a free place does not start.
+        An agent that you share is paused for everybody. A refused run has the error
+        type agent_paused (409). Pausing a paused agent changes nothing. Only the
+        owner may call it.'
+      parameters:
+      - description: the agent's id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: 'an administrator only: act on behalf of this user id instead
+          of your own'
+        in: query
+        name: user_id
+        type: string
+      responses:
+        "200":
+          description: The paused agent
+          schema:
+            $ref: '#/definitions/schema.ChatsAgent'
+        "403":
+          description: The agent is shared with you, not yours; or user_id names another
+            user and you are not an administrator
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+        "404":
+          description: No such agent
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+      summary: Pause a saved agent.
+      tags:
+      - chats
   /api/chats/agents/{id}/project:
     put:
       description: 'The one way to change the project of an agent: a normal save (PUT
@@ -31889,6 +31931,39 @@ paths:
           schema:
             $ref: '#/definitions/schema.ErrorResponse'
       summary: List what your agent uses.
+      tags:
+      - chats
+  /api/chats/agents/{id}/resume:
+    post:
+      description: 'Runs of the agent start again. What was refused or skipped while
+        it was paused does not run now: a trigger waits for its next firing. Resuming
+        an agent that is not paused changes nothing. Only the owner may call it.'
+      parameters:
+      - description: the agent's id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: 'an administrator only: act on behalf of this user id instead
+          of your own'
+        in: query
+        name: user_id
+        type: string
+      responses:
+        "200":
+          description: The resumed agent
+          schema:
+            $ref: '#/definitions/schema.ChatsAgent'
+        "403":
+          description: The agent is shared with you, not yours; or user_id names another
+            user and you are not an administrator
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+        "404":
+          description: No such agent
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+      summary: Resume a paused agent.
       tags:
       - chats
   /api/chats/agents/{id}/runs:

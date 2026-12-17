@@ -138,6 +138,9 @@ func (s *Service) SetGoal(ctx context.Context, user, conv, text string) (prev, c
 	if text, err = cleanGoal(text); err != nil {
 		return nil, nil, err
 	}
+	if err := s.refusePaused(ctx, p, rec.AgentID); err != nil {
+		return nil, nil, err
+	}
 	now := time.Now().UTC()
 	err = s.d.Store.UpdateGoal(ctx, p, conv, func(old *session.Goal) (*session.Goal, error) {
 		prev = old
@@ -193,6 +196,9 @@ func (s *Service) ResumeGoal(ctx context.Context, user, conv string) (*session.G
 		return nil, err
 	}
 	if err := goalAllowed(rec); err != nil {
+		return nil, err
+	}
+	if err := s.refusePaused(ctx, p, rec.AgentID); err != nil {
 		return nil, err
 	}
 	var cur *session.Goal
@@ -255,6 +261,14 @@ func (s *Service) continueGoal(ctx context.Context, p, conv string, prompt func(
 	}
 	if !goalActive(rec) {
 		return false, nil
+	}
+	if err := s.refusePaused(ctx, p, rec.AgentID); err != nil {
+		if errors.Is(err, ErrAgentPaused) {
+			// Paused and said so: the person resumes the goal with the agent.
+			s.pauseGoal(ctx, p, conv, session.GoalPausedByAgent)
+			return false, nil
+		}
+		return false, err
 	}
 	last := store.TurnDone
 	if info, terr := s.d.Store.Turn(ctx, p, conv); terr == nil && info.Last != "" {

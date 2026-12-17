@@ -262,6 +262,10 @@ func (s *Service) StartAddonRun(ctx context.Context, owner string, in AddonRunIn
 	if err != nil {
 		return "", err
 	}
+	if ag.Paused {
+		// Before a chat is made: a refused start leaves no run behind.
+		return "", ErrAgentPaused
+	}
 	title := fmt.Sprintf("%s: run for %s", ag.Name, addonRunName(in))
 	// An agent has its own model when it names one; the chat takes it. For an
 	// agent that shows as "Any model" the run names the model here.
@@ -369,6 +373,16 @@ func (s *Service) addonRunState(ctx context.Context, owner, runID string) (Addon
 	info, err := s.Turn(ctx, owner, runID)
 	if err != nil {
 		return AddonRunState{}, err
+	}
+	if turn == 0 && !info.Running && !info.WillResume && info.Last == store.TurnFailed {
+		// A run that was ended while it waited, before it had a turn.
+		reason := "the run did not start"
+		if r, ok := s.addonRunsState.reasons.Load(runID); ok {
+			reason = r.(string)
+		} else if rec, err := s.getChatRaw(ctx, principal(owner), runID); err == nil && errors.Is(s.refusePaused(ctx, rec.Principal, rec.AgentID), ErrAgentPaused) {
+			reason = addonPausedReason
+		}
+		return AddonRunState{Status: "failed", Reason: reason}, nil
 	}
 	if turn == 0 || info.Running || info.WillResume || info.Last == "" {
 		return AddonRunState{Running: true}, nil

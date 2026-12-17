@@ -479,6 +479,9 @@ func (s *Service) spawn(ctx context.Context, x session.Access, raw json.RawMessa
 		if agent, err = s.resolveAgent(ctx, a.Principal, ref); err != nil {
 			return "", err
 		}
+		if agent.Paused {
+			return "", ErrAgentPaused
+		}
 		if err := s.agentFitsChat(ctx, parent, agent); err != nil {
 			return "", err
 		}

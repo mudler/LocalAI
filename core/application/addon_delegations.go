@@ -262,6 +262,8 @@ func (r addonAgentRunner) Start(ctx context.Context, owner string, in hostops.Ag
 		return "", hostops.Refusal(strings.TrimPrefix(err.Error(), studio.ErrAgentQueueFull.Error()+": "))
 	}
 	switch {
+	case errors.Is(err, studio.ErrAgentPaused):
+		return "", hostops.ErrAgentPaused
 	case errors.Is(err, studio.ErrAddonRunAgentGone):
 		return "", hostops.ErrAgentGone
 	case errors.Is(err, studio.ErrAddonRunsOff):
