@@ -351,6 +351,9 @@ func (c *Changes) prepare(ctx context.Context, kind proposals.Kind, p contract.C
 		return nil
 	}
 	if err := kind.Dest.Prepare(ctx, proposals.ApplyInput{Owner: p.Owner, Proposal: p}); err != nil {
+		if errors.Is(err, ErrTargetChanged) {
+			return err
+		}
 		return fmt.Errorf("%w: %s", ErrBadChange, err)
 	}
 	return nil
@@ -549,6 +552,9 @@ func (c *Changes) confirm(ctx context.Context, user, id string, edited *string) 
 		return contract.ChangeProposal{}, fmt.Errorf("%w: this server no longer offers %s changes", ErrBadChange, p.Kind)
 	}
 	orig := p.Content
+	if edited != nil && kind.Name == contract.ChangeDelivery {
+		return contract.ChangeProposal{}, fmt.Errorf("%w: a delivery change cannot be edited; ask for another place", ErrBadChange)
+	}
 	if edited != nil {
 		switch {
 		case len(*edited) > kind.Limit():
@@ -658,6 +664,11 @@ func (c *Changes) confirmExternal(ctx context.Context, owner string, p contract.
 		return contract.ChangeProposal{}, err
 	}
 	if err := c.prepare(ctx, kind, p); err != nil {
+		if errors.Is(err, ErrTargetChanged) {
+			if won, _ := c.store.Settle(ctx, owner, p.ID, contract.ProposalPending, contract.ProposalStale, c.s.now().UTC(), 0); won {
+				c.audit(ctx, proposals.ActionStale, p, 0, "")
+			}
+		}
 		return contract.ChangeProposal{}, err
 	}
 	won, err := c.store.Settle(ctx, owner, p.ID, contract.ProposalPending, contract.ProposalApplied, c.s.now().UTC(), 0)

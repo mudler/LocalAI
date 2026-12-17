@@ -107,7 +107,7 @@
       "notApplied": "未应用",
       "previewStart": "文件的开头部分。",
       "pageNoDownload": "网页不提供下载。",
-"pageSealed": "此文件无法下载或预览。",
+      "pageSealed": "此文件无法下载或预览。",
       "downloadButton": "下载",
       "downloadFile": "下载 {{name}}",
       "review": "检查并确认",
@@ -1603,7 +1603,8 @@
       "dashboard": "仪表板",
       "knowledge": "知识库",
       "voice_profile": "语音档案",
-      "plugin": "插件"
+      "plugin": "插件",
+      "delivery": "投递位置"
     },
     "scope": {
       "user": "你的所有聊天",
@@ -1717,6 +1718,32 @@
       "source": "来源",
       "ref": "分支或标签",
       "marketplace": "市场 ID"
+    },
+    "delivery": {
+      "help": "在您确认之前不会有任何更改。",
+      "title": {
+        "add": "将 {{addon}} 的消息发送到 {{place}}？",
+        "remove": "停止将 {{addon}} 的消息发送到 {{place}}？"
+      },
+      "addon": "插件",
+      "place": "位置",
+      "before": "当前",
+      "after": "更改后",
+      "answer": "谁可以回复",
+      "none": "没有位置",
+      "another": "选择其他位置",
+      "cancel": "取消",
+      "answers": {
+        "me": "仅您本人",
+        "verified": "已验证的人员",
+        "everyone": "聊天中的所有人"
+      },
+      "type": {
+        "own": "您的聊天",
+        "direct": "私聊",
+        "chat": "频道",
+        "inbox": "LocalAI 通知"
+      }
     }
   },
   "proposalsPage": {

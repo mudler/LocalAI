@@ -1227,7 +1227,8 @@
       "dashboard": "Dashboard",
       "knowledge": "Conoscenza",
       "voice_profile": "Profilo vocale",
-      "plugin": "Plugin"
+      "plugin": "Plugin",
+      "delivery": "Luogo di consegna"
     },
     "scope": {
       "user": "Tutte le tue chat",
@@ -1341,6 +1342,32 @@
       "source": "Origine",
       "ref": "Branch o tag",
       "marketplace": "ID del marketplace"
+    },
+    "delivery": {
+      "help": "Non cambia nulla finché non confermi.",
+      "title": {
+        "add": "Inviare i messaggi di {{addon}} a {{place}}?",
+        "remove": "Smettere di inviare i messaggi di {{addon}} a {{place}}?"
+      },
+      "addon": "Add-on",
+      "place": "Luogo",
+      "before": "Ora",
+      "after": "Dopo",
+      "answer": "Chi può rispondere",
+      "none": "Nessun luogo",
+      "another": "Scegline un altro",
+      "cancel": "Annulla",
+      "answers": {
+        "me": "Solo tu",
+        "verified": "Persone verificate",
+        "everyone": "Tutti nella chat"
+      },
+      "type": {
+        "own": "La tua chat",
+        "direct": "Una chat diretta",
+        "chat": "Un canale",
+        "inbox": "Notifiche di LocalAI"
+      }
     }
   },
   "proposalsPage": {
@@ -1983,7 +2010,7 @@
       "notApplied": "Non applicata",
       "previewStart": "La prima parte del file.",
       "pageNoDownload": "Una pagina web non viene offerta per il download.",
-"pageSealed": "Questo file non può essere scaricato né visualizzato in anteprima.",
+      "pageSealed": "Questo file non può essere scaricato né visualizzato in anteprima.",
       "downloadButton": "Scarica",
       "downloadFile": "Scarica {{name}}",
       "review": "Controlla e conferma",

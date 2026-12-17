@@ -1,6 +1,7 @@
 package studio
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/labstack/echo/v4"
 
+	"github.com/mudler/LocalAI/core/http/auth"
 	studiosvc "github.com/mudler/LocalAI/core/services/studio"
 	"github.com/mudler/LocalAI/core/services/studio/proposals"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
@@ -68,12 +70,31 @@ func (h *Handlers) GetChange(c echo.Context) error {
 	return c.JSON(http.StatusOK, p)
 }
 
+// confirmHeader names the proposal that the person's own tab confirms.
+const confirmHeader = "X-LocalAI-Confirm"
+
+// personConfirms marks ctx for a change that only the person may confirm, a
+// delivery change, when the request comes from their own browser tab and names
+// the proposal. It reports false for any other request for such a change.
+func (h *Handlers) personConfirms(c echo.Context, id string) (context.Context, bool, error) {
+	ctx := c.Request().Context()
+	p, err := h.svc.Changes().Get(ctx, userID(c), id)
+	if err != nil || p.Kind != contract.ChangeDelivery {
+		return ctx, true, err
+	}
+	if h.authOn == nil || c.Request().Header.Get(confirmHeader) != id || !auth.IsOwnTab(c, h.authOn()) {
+		return ctx, false, nil
+	}
+	return studiosvc.WithDeliveryConfirm(ctx), true, nil
+}
+
 // ConfirmChange writes a proposed change.
 // @Summary Confirm a proposed change.
 // @Description Writes the change to your files as one change set that Undo can take back. A JSON body {"content": "..."} writes your own text in place of the proposed one; it has the same size limit. It is refused with 409 when the file changed since the proposal, or when the proposal expired or was answered.
 // @Tags chats
 // @Param id path string true "the proposal"
 // @Success 200 {object} contract.ChangeProposal "The applied proposal"
+// @Failure 403 {object} schema.ErrorResponse "A delivery change needs the person's own browser session (X-LocalAI-Confirm equal to the proposal ID)"
 // @Failure 404 {object} schema.ErrorResponse "Not yours or unknown"
 // @Failure 409 {object} schema.ErrorResponse "Stale, expired, answered, or the person who proposed it can no longer edit the shared project"
 // @Router /api/chats/changes/{id}/confirm [post]
@@ -86,12 +107,18 @@ func (h *Handlers) ConfirmChange(c echo.Context) error {
 			return fail(c, http.StatusBadRequest, typeInvalid, "the body must be JSON")
 		}
 	}
+	ctx, ok, err := h.personConfirms(c, c.Param("id"))
+	if err != nil {
+		return failChange(c, err)
+	}
+	if !ok {
+		return fail(c, http.StatusForbidden, "not_human_surface", "This needs your own browser session.")
+	}
 	var p contract.ChangeProposal
-	var err error
 	if body.Content != nil {
-		p, err = h.svc.Changes().ConfirmEdited(c.Request().Context(), userID(c), c.Param("id"), *body.Content)
+		p, err = h.svc.Changes().ConfirmEdited(ctx, userID(c), c.Param("id"), *body.Content)
 	} else {
-		p, err = h.svc.Changes().Confirm(c.Request().Context(), userID(c), c.Param("id"))
+		p, err = h.svc.Changes().Confirm(ctx, userID(c), c.Param("id"))
 	}
 	if err != nil {
 		return failChange(c, err)

@@ -1227,7 +1227,8 @@
       "dashboard": "Dashboard",
       "knowledge": "Wissen",
       "voice_profile": "Stimmprofil",
-      "plugin": "Plugin"
+      "plugin": "Plugin",
+      "delivery": "Zustellort"
     },
     "scope": {
       "user": "Alle deine Chats",
@@ -1341,6 +1342,32 @@
       "source": "Quelle",
       "ref": "Branch oder Tag",
       "marketplace": "Marktplatz-ID"
+    },
+    "delivery": {
+      "help": "Nichts ändert sich, bis du bestätigst.",
+      "title": {
+        "add": "Nachrichten von {{addon}} an {{place}} senden?",
+        "remove": "Keine Nachrichten von {{addon}} mehr an {{place}} senden?"
+      },
+      "addon": "Add-on",
+      "place": "Ort",
+      "before": "Jetzt",
+      "after": "Danach",
+      "answer": "Wer antworten darf",
+      "none": "Kein Ort",
+      "another": "Anderen wählen",
+      "cancel": "Abbrechen",
+      "answers": {
+        "me": "Nur du",
+        "verified": "Verifizierte Personen",
+        "everyone": "Alle im Chat"
+      },
+      "type": {
+        "own": "Dein Chat",
+        "direct": "Ein Direktchat",
+        "chat": "Ein Kanal",
+        "inbox": "LocalAI-Benachrichtigungen"
+      }
     }
   },
   "proposalsPage": {
@@ -1983,7 +2010,7 @@
       "notApplied": "Nicht angewendet",
       "previewStart": "Der Anfang der Datei.",
       "pageNoDownload": "Eine Webseite wird nicht zum Herunterladen angeboten.",
-"pageSealed": "Diese Datei kann weder heruntergeladen noch in der Vorschau angezeigt werden.",
+      "pageSealed": "Diese Datei kann weder heruntergeladen noch in der Vorschau angezeigt werden.",
       "downloadButton": "Herunterladen",
       "downloadFile": "{{name}} herunterladen",
       "review": "Prüfen und bestätigen",

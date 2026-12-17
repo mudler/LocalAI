@@ -9,6 +9,7 @@ import (
 
 	"github.com/mudler/LocalAI/core/services/addons/delegations"
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
+	"github.com/mudler/LocalAI/core/services/studio/hostmsg"
 )
 
 // The grants of places to add-ons. The choice of a place is the permission, so
@@ -166,6 +167,11 @@ type PlaceTest struct {
 //
 // Like GrantPlace, only a request of the person may lead here.
 func (c *Connectors) TestPlace(ctx context.Context, owner, addonID string, in PlaceChoice) (PlaceTest, error) {
+	return c.sendTest(ctx, owner, addonID, in, func(v hostmsg.Voice) string { return v.T("addon_place.test") })
+}
+
+// sendTest is TestPlace with the words of the host's line.
+func (c *Connectors) sendTest(ctx context.Context, owner, addonID string, in PlaceChoice, words func(hostmsg.Voice) string) (PlaceTest, error) {
 	var none PlaceTest
 	owner = principal(owner)
 	store := c.o.AddonActions
@@ -205,7 +211,7 @@ func (c *Connectors) TestPlace(ctx context.Context, owner, addonID string, in Pl
 	}
 	var mu sync.Mutex
 	var last delegations.Delivery
-	text := c.voice(ctx, b, "", place.Chat).T("addon_place.test")
+	text := words(c.voice(ctx, b, "", place.Chat))
 	queued, _, err := c.PostPlaceAddonMessage(ctx, b.ID, text, nil, "", nil, nil, place.Chat,
 		func(context.Context) bool { return true }, func(v delegations.Delivery) {
 			mu.Lock()

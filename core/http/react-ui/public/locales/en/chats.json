@@ -107,7 +107,7 @@
       "notApplied": "Not applied",
       "previewStart": "The first part of the file.",
       "pageNoDownload": "A web page is not offered for download.",
-"pageSealed": "This file cannot be downloaded or previewed.",
+      "pageSealed": "This file cannot be downloaded or previewed.",
       "downloadButton": "Download",
       "downloadFile": "Download {{name}}",
       "review": "Review and confirm",
@@ -1603,7 +1603,8 @@
       "dashboard": "Dashboard",
       "knowledge": "Knowledge",
       "voice_profile": "Voice profile",
-      "plugin": "Plugin"
+      "plugin": "Plugin",
+      "delivery": "Delivery place"
     },
     "scope": {
       "user": "All your chats",
@@ -1717,6 +1718,32 @@
       "source": "Source",
       "ref": "Branch or tag",
       "marketplace": "Marketplace ID"
+    },
+    "delivery": {
+      "help": "Nothing changes until you confirm.",
+      "title": {
+        "add": "Send {{addon}} messages to {{place}}?",
+        "remove": "Stop sending {{addon}} messages to {{place}}?"
+      },
+      "addon": "Add-on",
+      "place": "Place",
+      "before": "Now",
+      "after": "After",
+      "answer": "Who may answer",
+      "none": "No place",
+      "another": "Choose another",
+      "cancel": "Cancel",
+      "answers": {
+        "me": "Only you",
+        "verified": "Verified people",
+        "everyone": "Everyone in the chat"
+      },
+      "type": {
+        "own": "Your chat",
+        "direct": "A direct chat",
+        "chat": "A channel",
+        "inbox": "LocalAI notifications"
+      }
     }
   },
   "proposalsPage": {

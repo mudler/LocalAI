@@ -1227,7 +1227,8 @@
       "dashboard": "Panel",
       "knowledge": "Conocimiento",
       "voice_profile": "Perfil de voz",
-      "plugin": "Plugin"
+      "plugin": "Plugin",
+      "delivery": "Lugar de entrega"
     },
     "scope": {
       "user": "Todos tus chats",
@@ -1341,6 +1342,32 @@
       "source": "Origen",
       "ref": "Rama o etiqueta",
       "marketplace": "ID del marketplace"
+    },
+    "delivery": {
+      "help": "Nada cambia hasta que confirmes.",
+      "title": {
+        "add": "¿Enviar los mensajes de {{addon}} a {{place}}?",
+        "remove": "¿Dejar de enviar los mensajes de {{addon}} a {{place}}?"
+      },
+      "addon": "Complemento",
+      "place": "Lugar",
+      "before": "Ahora",
+      "after": "Después",
+      "answer": "Quién puede responder",
+      "none": "Ningún lugar",
+      "another": "Elegir otro",
+      "cancel": "Cancelar",
+      "answers": {
+        "me": "Solo tú",
+        "verified": "Personas verificadas",
+        "everyone": "Todos en el chat"
+      },
+      "type": {
+        "own": "Tu chat",
+        "direct": "Un chat directo",
+        "chat": "Un canal",
+        "inbox": "Notificaciones de LocalAI"
+      }
     }
   },
   "proposalsPage": {
@@ -1983,7 +2010,7 @@
       "notApplied": "Sin aplicar",
       "previewStart": "La primera parte del archivo.",
       "pageNoDownload": "Una página web no se ofrece para descargar.",
-"pageSealed": "Este archivo no se puede descargar ni previsualizar.",
+      "pageSealed": "Este archivo no se puede descargar ni previsualizar.",
       "downloadButton": "Descargar",
       "downloadFile": "Descargar {{name}}",
       "review": "Revisar y confirmar",

@@ -256,6 +256,11 @@ func (c *Connectors) hereChanges(ctx context.Context, b connectors.Binding, m co
 // proposal. A kind that changes what the agent may do is sensitive: only a
 // paired sender passes.
 func (c *Connectors) mayAnswerChange(ctx context.Context, b connectors.Binding, m contract.ConnectorMessage, p contract.ChangeProposal) bool {
+	// Where add-ons reach the owner is the owner's alone to say, whatever the
+	// connection lets senders do.
+	if p.Kind == contract.ChangeDelivery {
+		return b.IsMe(m.SenderID, c.o.Clock())
+	}
 	if c.svc.changes.pairedAnswerOnly(ctx, p) && !b.IsPaired(m.SenderID, c.o.Clock()) {
 		return false
 	}
@@ -270,6 +275,9 @@ func (c *Connectors) answerChange(ctx context.Context, b connectors.Binding, m c
 	detail := byTextFrom(m.SenderID)
 	if !c.mayAnswerChange(ctx, b, m, p) {
 		ch.audit(ctx, proposals.ActionRefuse, p, 0, "not allowed; "+detail)
+		if p.Kind == contract.ChangeDelivery {
+			return v.T("delivery.owner_only"), true
+		}
 		if bare && p.Source.Sender == m.SenderID {
 			// The sender who asked cannot confirm, and the host wrote nothing
 			// to answer: an ordinary "ok" is just a message.
@@ -297,6 +305,9 @@ func (c *Connectors) answerChange(ctx context.Context, b connectors.Binding, m c
 		}
 		return v.T("proposal.cancelled"), true
 	}
+	if p.Kind == contract.ChangeDelivery {
+		return c.confirmDelivery(ctx, b, m, p, v), true
+	}
 	done, err := ch.Confirm(ctx, b.Owner, p.ID)
 	if err != nil {
 		ch.audit(ctx, proposals.ActionRefuse, p, 0, "confirm failed; "+detail)
@@ -319,7 +330,7 @@ func (c *Connectors) undoChange(ctx context.Context, b connectors.Binding, m con
 	now := c.o.Clock()
 	var last *contract.ChangeProposal
 	for i, p := range here {
-		if p.Status == contract.ProposalApplied && !p.Auto && now.Sub(p.Answered) < cancelWindow &&
+		if p.Status == contract.ProposalApplied && !p.Auto && p.Kind != contract.ChangeDelivery && now.Sub(p.Answered) < cancelWindow &&
 			(last == nil || p.Answered.After(last.Answered)) {
 			last = &here[i]
 		}
@@ -384,6 +395,14 @@ func (c *Connectors) answerChanges(ctx context.Context, b connectors.Binding, m 
 			return v.T("proposal.gone"), true
 		}
 		return "", false
+	}
+	// A change of delivery is not one of the things that another person could
+	// pick from: its summary names a place of the owner.
+	if !b.IsMe(m.SenderID, now) {
+		others := slices.DeleteFunc(slices.Clone(waiting), func(p contract.ChangeProposal) bool { return p.Kind == contract.ChangeDelivery })
+		if len(others) > 0 {
+			waiting = others
+		}
 	}
 	// Several things can wait here, triggers too: a bare word answers only when
 	// exactly one does.

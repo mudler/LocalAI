@@ -1227,7 +1227,8 @@
       "dashboard": "Tableau de bord",
       "knowledge": "Connaissance",
       "voice_profile": "Profil vocal",
-      "plugin": "Plugin"
+      "plugin": "Plugin",
+      "delivery": "Destination"
     },
     "scope": {
       "user": "Toutes vos conversations",
@@ -1341,6 +1342,32 @@
       "source": "Source",
       "ref": "Branche ou tag",
       "marketplace": "ID du marketplace"
+    },
+    "delivery": {
+      "help": "Rien ne change tant que vous n'avez pas confirmé.",
+      "title": {
+        "add": "Envoyer les messages de {{addon}} à {{place}} ?",
+        "remove": "Ne plus envoyer les messages de {{addon}} à {{place}} ?"
+      },
+      "addon": "Module",
+      "place": "Destination",
+      "before": "Actuellement",
+      "after": "Ensuite",
+      "answer": "Qui peut répondre",
+      "none": "Aucune destination",
+      "another": "En choisir une autre",
+      "cancel": "Annuler",
+      "answers": {
+        "me": "Vous seulement",
+        "verified": "Personnes vérifiées",
+        "everyone": "Tout le monde dans la conversation"
+      },
+      "type": {
+        "own": "Votre conversation",
+        "direct": "Une conversation directe",
+        "chat": "Un canal",
+        "inbox": "Notifications LocalAI"
+      }
     }
   },
   "proposalsPage": {
@@ -1983,7 +2010,7 @@
       "notApplied": "Non appliquée",
       "previewStart": "Le début du fichier.",
       "pageNoDownload": "Une page web n’est pas proposée au téléchargement.",
-"pageSealed": "Ce fichier ne peut être ni téléchargé ni prévisualisé.",
+      "pageSealed": "Ce fichier ne peut être ni téléchargé ni prévisualisé.",
       "downloadButton": "Télécharger",
       "downloadFile": "Télécharger {{name}}",
       "review": "Vérifier et confirmer",

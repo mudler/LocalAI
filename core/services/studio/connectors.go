@@ -137,6 +137,9 @@ type ConnectorOptions struct {
 	AddonActions delegations.Store
 	// NotificationAllowed rechecks the grant of a stored notification action.
 	NotificationAllowed func(context.Context, delegations.Action) bool
+	// MessagingAddons lists the add-ons that owner may use and that can send
+	// them messages. Nil: the chats offer no delivery tool.
+	MessagingAddons func(ctx context.Context, owner string) ([]MessagingAddon, error)
 	// Reminders keeps the reminders of the things that add-ons report; the
 	// buttons of their messages are answered from it. Nil: they are answered
 	// as gone.

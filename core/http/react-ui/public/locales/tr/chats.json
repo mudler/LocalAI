@@ -107,7 +107,7 @@
       "notApplied": "Uygulanmadı",
       "previewStart": "Dosyanın ilk kısmı.",
       "pageNoDownload": "İnternet sayfaları indirmeye sunulmaz.",
-"pageSealed": "Bu dosya indirilemez ve önizlenemez.",
+      "pageSealed": "Bu dosya indirilemez ve önizlenemez.",
       "downloadButton": "İndir",
       "downloadFile": "{{name}} dosyasını indir",
       "review": "İncele ve onayla",
@@ -1603,7 +1603,8 @@
       "dashboard": "Pano",
       "knowledge": "Bilgi",
       "voice_profile": "Ses profili",
-      "plugin": "Plugin"
+      "plugin": "Plugin",
+      "delivery": "Teslim yeri"
     },
     "scope": {
       "user": "Tüm sohbetlerin",
@@ -1717,6 +1718,32 @@
       "source": "Kaynak",
       "ref": "Dal veya etiket",
       "marketplace": "Pazar yeri kimliği"
+    },
+    "delivery": {
+      "help": "Onaylayana kadar hiçbir şey değişmez.",
+      "title": {
+        "add": "{{addon}} mesajları {{place}} yerine gönderilsin mi?",
+        "remove": "{{addon}} mesajlarının {{place}} yerine gönderilmesi durdurulsun mu?"
+      },
+      "addon": "Eklenti",
+      "place": "Yer",
+      "before": "Şimdi",
+      "after": "Sonra",
+      "answer": "Kim yanıtlayabilir",
+      "none": "Yer yok",
+      "another": "Başka bir yer seç",
+      "cancel": "İptal",
+      "answers": {
+        "me": "Yalnızca siz",
+        "verified": "Doğrulanmış kişiler",
+        "everyone": "Sohbetteki herkes"
+      },
+      "type": {
+        "own": "Sohbetiniz",
+        "direct": "Doğrudan sohbet",
+        "chat": "Bir kanal",
+        "inbox": "LocalAI bildirimleri"
+      }
     }
   },
   "proposalsPage": {

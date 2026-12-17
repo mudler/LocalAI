@@ -1227,7 +1227,8 @@
       "dashboard": "대시보드",
       "knowledge": "지식",
       "voice_profile": "음성 프로필",
-      "plugin": "플러그인"
+      "plugin": "플러그인",
+      "delivery": "전달 위치"
     },
     "scope": {
       "user": "내 모든 채팅",
@@ -1341,6 +1342,32 @@
       "source": "출처",
       "ref": "브랜치 또는 태그",
       "marketplace": "마켓플레이스 ID"
+    },
+    "delivery": {
+      "help": "확인하기 전에는 아무것도 바뀌지 않습니다.",
+      "title": {
+        "add": "{{addon}} 메시지를 {{place}}(으)로 보낼까요?",
+        "remove": "{{addon}} 메시지를 {{place}}(으)로 그만 보낼까요?"
+      },
+      "addon": "애드온",
+      "place": "위치",
+      "before": "현재",
+      "after": "변경 후",
+      "answer": "답할 수 있는 사람",
+      "none": "위치 없음",
+      "another": "다른 곳 선택",
+      "cancel": "취소",
+      "answers": {
+        "me": "본인만",
+        "verified": "인증된 사람",
+        "everyone": "채팅의 모든 사람"
+      },
+      "type": {
+        "own": "내 채팅",
+        "direct": "1:1 채팅",
+        "chat": "채널",
+        "inbox": "LocalAI 알림"
+      }
     }
   },
   "proposalsPage": {
@@ -1983,7 +2010,7 @@
       "notApplied": "적용 안 됨",
       "previewStart": "파일의 앞부분입니다.",
       "pageNoDownload": "웹 페이지는 다운로드할 수 없습니다.",
-"pageSealed": "이 파일은 다운로드하거나 미리 볼 수 없습니다.",
+      "pageSealed": "이 파일은 다운로드하거나 미리 볼 수 없습니다.",
       "downloadButton": "다운로드",
       "downloadFile": "{{name}} 다운로드",
       "review": "검토하고 확인",

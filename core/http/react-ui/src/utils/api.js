@@ -924,6 +924,8 @@ export const chatChangesApi = {
   list: (status) => fetchJSON(`/api/chats/changes${q({ status })}`),
   get: (id) => fetchJSON(`/api/chats/changes/${enc2(id)}`),
   confirm: (id, content) => postJSON(`/api/chats/changes/${enc2(id)}/confirm`, content === undefined ? {} : { content }),
+  // A delivery change is confirmed by the person's own tab only: it names the proposal.
+  confirmDelivery: (id) => fetchJSON(`/api/chats/changes/${enc2(id)}/confirm`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-LocalAI-Confirm': id }, body: '{}' }),
   dismiss: (id) => postJSON(`/api/chats/changes/${enc2(id)}/dismiss`, {}),
   undo: (id) => postJSON(`/api/chats/changes/${enc2(id)}/undo`, {}),
   contextFiles: () => fetchJSON('/api/chats/context-files'),

@@ -1227,7 +1227,8 @@
       "dashboard": "Dasbor",
       "knowledge": "Pengetahuan",
       "voice_profile": "Profil suara",
-      "plugin": "Plugin"
+      "plugin": "Plugin",
+      "delivery": "Tempat pengiriman"
     },
     "scope": {
       "user": "Semua obrolan Anda",
@@ -1341,6 +1342,32 @@
       "source": "Sumber",
       "ref": "Branch atau tag",
       "marketplace": "ID marketplace"
+    },
+    "delivery": {
+      "help": "Tidak ada yang berubah sebelum Anda mengonfirmasi.",
+      "title": {
+        "add": "Kirim pesan {{addon}} ke {{place}}?",
+        "remove": "Berhenti mengirim pesan {{addon}} ke {{place}}?"
+      },
+      "addon": "Add-on",
+      "place": "Tempat",
+      "before": "Sekarang",
+      "after": "Sesudahnya",
+      "answer": "Siapa yang boleh menjawab",
+      "none": "Tidak ada tempat",
+      "another": "Pilih yang lain",
+      "cancel": "Batal",
+      "answers": {
+        "me": "Hanya Anda",
+        "verified": "Orang terverifikasi",
+        "everyone": "Semua di obrolan"
+      },
+      "type": {
+        "own": "Obrolan Anda",
+        "direct": "Obrolan langsung",
+        "chat": "Sebuah kanal",
+        "inbox": "Notifikasi LocalAI"
+      }
     }
   },
   "proposalsPage": {
@@ -1983,7 +2010,7 @@
       "notApplied": "Tidak diterapkan",
       "previewStart": "Bagian awal berkas.",
       "pageNoDownload": "Halaman web tidak disediakan untuk diunduh.",
-"pageSealed": "File ini tidak dapat diunduh atau dipratinjau.",
+      "pageSealed": "File ini tidak dapat diunduh atau dipratinjau.",
       "downloadButton": "Unduh",
       "downloadFile": "Unduh {{name}}",
       "review": "Tinjau dan konfirmasi",

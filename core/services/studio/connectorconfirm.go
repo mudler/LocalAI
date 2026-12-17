@@ -23,6 +23,10 @@ func (c *Connectors) answerPhrase(ctx context.Context, b connectors.Binding, m c
 		say(c.answerAddonTap(ctx, b, m, v))
 		return true
 	}
+	if strings.HasPrefix(m.Action, deliveryActionPrefix) {
+		say(c.tapDelivery(ctx, b, m, v))
+		return true
+	}
 	// What answers a held write of a worker is taken before any other rule, so
 	// that it never decides something else that waits in the chat.
 	if c.answerApproval(ctx, b, m, say, v) {
