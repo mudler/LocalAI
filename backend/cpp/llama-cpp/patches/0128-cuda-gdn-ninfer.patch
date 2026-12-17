@@ -282,7 +282,9 @@ new file mode 100644
 index 000000000..26646e6c1
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-gdn-ninfer.cu
-@@ -0,0 +1,666 @@
+@@ -0,0 +1,668 @@
++#include "common-arch.cuh"
++#include "common-context.cuh"
 +// Chunked gated delta net (GDN) kernels for prompt processing.
 +//
 +// Derived from NInfer, https://github.com/Neroued/ninfer, commit
@@ -954,7 +956,7 @@ new file mode 100644
 index 000000000..29a017926
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-gdn-ninfer.cuh
-@@ -0,0 +1,58 @@
+@@ -0,0 +1,59 @@
 +#pragma once
 +
 +#include "common.cuh"
