@@ -581,7 +581,7 @@ index 0000000..b2d29be
 +//
 +// LocalAI 0125 also keeps the q8_1 image of the input of an MMQ matmul for the next matmul that reads the same tensor, (same switch).
 +//
-+// One switch for the three: LLAMA_LOCALAI_GLUE, read once. Unset = on for NVIDIA GB10 and Jetson Thor only, 0 = the upstream nodes,
++// One switch for the three: LLAMA_LOCALAI_GLUE, read once. Unset = on for NVIDIA GB10, Jetson Thor and the RTX 5090 (cc 12.0) only, 0 = the upstream nodes,
 +// 1 = on for every NVIDIA GPU.
 +
 +#include "common.cuh"
@@ -594,11 +594,11 @@ index 0000000..b2d29be
 +    return env != nullptr ? (atoi(env) != 0 ? 1 : 0) : -1;
 +}
 +
-+// the policy of the automatic choice: DGX Spark (compute capability 12.1) and Jetson Thor (11.0 and a GPU that shares the CPU memory)
++// the policy of the automatic choice: DGX Spark (compute capability 12.1), Jetson Thor (11.0 and a GPU that shares the CPU memory) and the RTX 5090 (12.0)
 +static inline bool localai_glue_auto_device(const int device) {
 +    const auto & info = ggml_cuda_info().devices[device];
 +    return GGML_CUDA_CC_IS_NVIDIA(info.cc) &&
-+        ((info.cc == 1100 && info.type == GGML_BACKEND_DEVICE_TYPE_IGPU) || info.cc == GGML_CUDA_CC_GB10);
++        ((info.cc == 1100 && info.type == GGML_BACKEND_DEVICE_TYPE_IGPU) || info.cc == GGML_CUDA_CC_GB10 || info.cc == GGML_CUDA_CC_BLACKWELL);
 +}
 +
 +static inline bool localai_glue_enabled(const int device, const int mode) {

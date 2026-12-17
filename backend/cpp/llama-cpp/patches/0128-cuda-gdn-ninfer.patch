@@ -938,7 +938,7 @@ diff -ruN a/ggml/src/ggml-cuda/localai-gdn-ninfer.cu b/ggml/src/ggml-cuda/locala
 diff -ruN a/ggml/src/ggml-cuda/localai-gdn-ninfer.cuh b/ggml/src/ggml-cuda/localai-gdn-ninfer.cuh
 --- a/ggml/src/ggml-cuda/localai-gdn-ninfer.cuh	1970-01-01 00:00:00.000000000 +0000
 +++ b/ggml/src/ggml-cuda/localai-gdn-ninfer.cuh	2026-12-16 16:13:32.759841201 +0000
-@@ -0,0 +1,58 @@
+@@ -0,0 +1,59 @@
 +#pragma once
 +
 +#include "common.cuh"
@@ -965,14 +965,15 @@ diff -ruN a/ggml/src/ggml-cuda/localai-gdn-ninfer.cuh b/ggml/src/ggml-cuda/local
 +}
 +
 +// Cards where the automatic choice turns the kernels on: Jetson Thor (integrated SM110, prompts 4% to 5%
-+// faster) and GB10 (SM121, 1.7% to 1.9% faster in every round; kept on by decision of 2026-12-16).
++// faster), GB10 (SM121, 1.7% to 1.9% faster in every round; kept on by decision of 2026-12-16) and the
++// RTX 5090 (SM120, 2% to 6% faster in every round).
 +static inline bool localai_gdn_ninfer_auto_device(int device) {
 +#if defined(GGML_USE_HIP) || defined(GGML_USE_MUSA)
 +    GGML_UNUSED(device);
 +    return false;
 +#else
 +    const auto & info = ggml_cuda_info().devices[device];
-+    return (info.cc == 1100 && info.type == GGML_BACKEND_DEVICE_TYPE_IGPU) || info.cc == GGML_CUDA_CC_GB10;
++    return (info.cc == 1100 && info.type == GGML_BACKEND_DEVICE_TYPE_IGPU) || info.cc == GGML_CUDA_CC_GB10 || info.cc == GGML_CUDA_CC_BLACKWELL;
 +#endif
 +}
 +

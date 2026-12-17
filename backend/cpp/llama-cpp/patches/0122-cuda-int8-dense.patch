@@ -61,7 +61,7 @@ new file mode 100644
 index 000000000..c68b9c8d4
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-int8-dense-policy.cuh
-@@ -0,0 +1,37 @@
+@@ -0,0 +1,38 @@
 +#pragma once
 +
 +// LocalAI: the switch of the int8 dense projections (0122), apart from the kernels so that the patch report
@@ -73,6 +73,7 @@ index 000000000..c68b9c8d4
 +
 +#define LOCALAI_INT8_DENSE_CC_THOR        1100
 +#define LOCALAI_INT8_DENSE_CC_GB10        1210
++#define LOCALAI_INT8_DENSE_CC_SM120       1200 // RTX 5090 (discrete Blackwell), measured
 +#define LOCALAI_INT8_DENSE_FIRST_LAYER    8
 +#define LOCALAI_INT8_DENSE_BUDGET         (3ull << 30)
 +
@@ -89,7 +90,7 @@ index 000000000..c68b9c8d4
 +    if (mode >= 0) {
 +        return mode == 1 && GGML_CUDA_CC_IS_NVIDIA(cc) && cc >= GGML_CUDA_CC_AMPERE;
 +    }
-+    return cc == LOCALAI_INT8_DENSE_CC_THOR || cc == LOCALAI_INT8_DENSE_CC_GB10;
++    return cc == LOCALAI_INT8_DENSE_CC_THOR || cc == LOCALAI_INT8_DENSE_CC_GB10 || cc == LOCALAI_INT8_DENSE_CC_SM120;
 +}
 +
 +static int localai_int8_dense_first_layer() {
