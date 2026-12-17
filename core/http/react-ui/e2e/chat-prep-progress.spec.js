@@ -107,6 +107,26 @@ test.describe('Preparation progress of a running call', () => {
     expect(pct.x + pct.width).toBeLessThanOrEqual(360)
   })
 
+  test('shows the files being prepared on a background job start, and clears it on success', async ({ page }) => {
+    await open(page)
+    const status = 'Preparing files and starting the sandbox (2m4s)'
+    await emit(page, 'tool_start', { kind: 'tool_start', tool: { call_id: 'j', name: 'job', summary: 'make test' } })
+    await progress(page, 'j', { message: status })
+    await expect(page.getByRole('progressbar', { name: status })).toBeVisible()
+    await shot(page, 'preparing-files')
+    await emit(page, 'tool_end', { kind: 'tool_end', tool: { call_id: 'j', name: 'job', summary: 'make test', ok: true, output: 'started', seq: 0 } })
+    await expect(page.getByTestId('prep-progress')).toHaveCount(0)
+  })
+
+  test('clears the status when the turn is stopped', async ({ page }) => {
+    await open(page)
+    await start(page, 'a', 'ls')
+    await progress(page, 'a', { message: MESSAGE })
+    await expect(page.getByTestId('prep-progress')).toBeVisible()
+    await emit(page, 'turn_end', { kind: 'turn_end', turn: 1, code: 'cancelled' })
+    await expect(page.getByTestId('prep-progress')).toHaveCount(0)
+  })
+
   test('lines up inside a group of calls', async ({ page }) => {
     await open(page)
     await start(page, 'a', 'ls')

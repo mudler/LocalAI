@@ -6,6 +6,7 @@ package tools_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"strconv"
 	"strings"
@@ -62,6 +63,11 @@ type jobsRig struct {
 var admin = workspace.Actor{Principal: "admin"}
 
 func newJobsRig(lifetime, grace time.Duration) *jobsRig {
+	return newJobsRigOn(func(b sandbox.Backend) sandbox.Backend { return b }, lifetime, grace)
+}
+
+// newJobsRigOn is newJobsRig with a backend that wrap made from the fake one.
+func newJobsRigOn(wrap func(sandbox.Backend) sandbox.Backend, lifetime, grace time.Duration) *jobsRig {
 	ctx := context.Background()
 	st := sbtest.OpenStore()
 	for _, u := range []string{"alice", "bob"} {
@@ -69,7 +75,7 @@ func newJobsRig(lifetime, grace time.Duration) *jobsRig {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(st.Grant(ctx, admin, u, "/users/"+u, workspace.ModeWrite)).To(Succeed())
 	}
-	backend := sbtest.NewFakeBackend(GinkgoT().TempDir())
+	backend := wrap(sbtest.NewFakeBackend(GinkgoT().TempDir()))
 	m, err := runner.New(runner.Options{
 		Backend: func() (sandbox.Backend, error) { return backend, nil },
 		Store:   st,
@@ -353,5 +359,91 @@ var _ = Describe("background jobs in the add-on", func() {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(out["ok"]).To(Equal(false))
 		Expect(out["error"]).To(ContainSubstring("cannot run background jobs"))
+	})
+})
+
+// gatedBackend makes a sandbox only when the gate opens, as a backend that
+// copies many files does.
+type gatedBackend struct {
+	sandbox.Backend
+	gate chan error
+}
+
+func (b gatedBackend) Create(ctx context.Context, spec sandbox.Spec) (sandbox.Sandbox, error) {
+	select {
+	case err := <-b.gate:
+		if err != nil {
+			return nil, err
+		}
+		return b.Backend.Create(ctx, spec)
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+var _ = Describe("a background job that waits for the files of a new sandbox", func() {
+	const op = "jobopwaits"
+	var (
+		r    *jobsRig
+		gate chan error
+	)
+
+	BeforeEach(func() {
+		tick := sandbox.StageTick
+		sandbox.StageTick = 10 * time.Millisecond
+		DeferCleanup(func() { sandbox.StageTick = tick })
+		gate = make(chan error, 1)
+		r = newJobsRigOn(func(b sandbox.Backend) sandbox.Backend { return gatedBackend{b, gate} }, time.Hour, time.Second)
+	})
+
+	progress := func() any {
+		return read(r.rt.(contract.Runtime), contract.ToolProgressTool, "alice", map[string]any{"invocation": op}, "p0123456789abcdef")["progress"]
+	}
+	// start calls the job tool and waits until its status is up.
+	start := func(ctx context.Context) <-chan contract.JobReply {
+		GinkgoHelper()
+		done := make(chan contract.JobReply, 1)
+		e := env(tools.ToolJob, "alice", "c1", map[string]any{"verb": "start", "command": "true"})
+		e.Request.OperationID = op
+		go func() {
+			defer GinkgoRecover()
+			res, err := r.rt.Act(ctx, e)
+			Expect(err).NotTo(HaveOccurred())
+			var out contract.JobReply
+			Expect(json.Unmarshal(res.Payload, &out)).To(Succeed())
+			done <- out
+		}()
+		Eventually(progress).Should(HaveKeyWithValue("message", ContainSubstring("Preparing files")))
+		return done
+	}
+
+	It("shows the status and clears it when the job has started", func() {
+		done := start(context.Background())
+		gate <- nil
+		var out contract.JobReply
+		Eventually(done).Should(Receive(&out))
+		Expect(out.OK).To(BeTrue(), "%+v", out)
+		Expect(progress()).To(BeNil())
+		r.finished("alice", "c1", out.Job.ID)
+	})
+
+	It("clears the status when the sandbox cannot be made", func() {
+		done := start(context.Background())
+		gate <- errors.New("no space left")
+		var out contract.JobReply
+		Eventually(done).Should(Receive(&out))
+		Expect(out.OK).To(BeFalse())
+		Expect(progress()).To(BeNil())
+	})
+
+	It("clears the status when the call is cancelled", func() {
+		ctx, cancel := context.WithCancel(context.Background())
+		done := start(ctx)
+		cancel()
+		var out contract.JobReply
+		Eventually(done).Should(Receive(&out))
+		Expect(out.OK).To(BeFalse())
+		Expect(progress()).To(BeNil())
+		gate <- nil // lets the creation, which outlives the call, end
 	})
 })
