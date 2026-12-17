@@ -3894,6 +3894,360 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/addons/{id}/places": {
+            "get": {
+                "description": "Lists the places of the signed-in person (chats of their own connections and the LocalAI inbox), why a connection shows fewer chats (issues), their connections with their own verification on each, and the places granted to the add-on with who may answer, the IDs the add-on passes to connector.notify and the last delivery, and the place of each channel saved before places existed (channels). The add-on must ask for connector.notify.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "AddonNavigation"
+                ],
+                "summary": "List the places where an add-on can reach you",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Add-on ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "A resource of the add-on, to suggest a place for it",
+                        "name": "resource",
+                        "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "Purposes of the messages",
+                        "name": "purpose",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Ask the platforms for their channels again",
+                        "name": "refresh",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The places and the grants",
+                        "schema": {
+                            "$ref": "#/definitions/addons.PlacesResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "The add-on sends no messages",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Authentication required",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "No such add-on",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "The store, the connectors or the add-on owner is unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "description": "Grants one place of the list (or \"inbox\") to the add-on, or changes who may answer there (me, verified, everyone). The choice is the permission to send there and nothing else. It needs the person's own browser session (same-origin fetch with X-LocalAI-Confirm equal to the add-on ID): an API key, a bearer token, an MCP session, a tool call or an add-on backend is refused with 403 not_human_surface.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "AddonNavigation"
+                ],
+                "summary": "Let an add-on reach you at a place",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Add-on ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The place and who may answer",
+                        "name": "place",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/addons.PlaceRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The picker after the write; saved names the grant",
+                        "schema": {
+                            "$ref": "#/definitions/addons.PlacesResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Not a place that can be granted, or the add-on sends no messages",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Authentication required",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Not the person's own browser session, or no connectors feature",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "No such add-on or place",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "The store, the connectors or the add-on owner is unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/addons/{id}/places/channels": {
+            "delete": {
+                "description": "Removes one channel that was saved for the add-on before places existed. Removing one that is not saved succeeds. It needs the person's own browser session.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "AddonNavigation"
+                ],
+                "summary": "Remove a saved channel from an add-on",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Add-on ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Connection ID",
+                        "name": "binding",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Channel ID",
+                        "name": "channel",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The picker after the removal",
+                        "schema": {
+                            "$ref": "#/definitions/addons.PlacesResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "No connection or channel named, or the add-on sends no messages",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Authentication required",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Not the person's own browser session",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "No such add-on",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "The store, the connectors or the add-on owner is unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/addons/{id}/places/test": {
+            "post": {
+                "description": "Sends one fixed line, written by the host, to a place of the signed-in person, which need not be granted to the add-on, and says why it failed when it did. It grants nothing. It needs the person's own browser session and is limited to 10 in 10 minutes per person on each frontend.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "AddonNavigation"
+                ],
+                "summary": "Send yourself a test message at a place",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Add-on ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The place",
+                        "name": "place",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/addons.PlaceRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "How the message went",
+                        "schema": {
+                            "$ref": "#/definitions/addons.PlaceTestResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Not a place that can take a message",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Authentication required",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Not the person's own browser session, or no connectors feature",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "No such add-on or place",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too many tests; Retry-After says when",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "The store, the connectors or the add-on owner is unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/addons/{id}/places/{destination}": {
+            "delete": {
+                "description": "Removes the grant of one place, named by its destinationId, also from an add-on that no longer sends messages or that the person lost access to. Messages still queued for it are not sent. Removing one that is not granted succeeds. It needs the person's own browser session.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "AddonNavigation"
+                ],
+                "summary": "Take a place back from an add-on",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Add-on ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "destinationId of the grant",
+                        "name": "destination",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The picker after the removal",
+                        "schema": {
+                            "$ref": "#/definitions/addons.PlacesResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Authentication required",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Not the person's own browser session",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not an add-on ID",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "The store, the connectors or the add-on owner is unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/addons/{id}/purge": {
             "post": {
                 "description": "Administrators only, from their own browser session, with the add-on ID typed as confirm. Removes retained data the scope names: the add-on's data and the owner's records of its resources and shares (data), its backups (backups) and the data copies that restores and failed upgrades set aside (recoveryCopies). The add-on must be uninstalled or disabled. An add-on the deployment requires is refused with 409 required_by_deployment, except a purge of its data only while it needs recovery, after which it stays installed and is started again. It is not the deletion of a database and not an uninstall; those never remove retained data. The purge is journaled and finished after a crash, and it touches no other add-on. No MCP tool maps to this route.",
@@ -8385,6 +8739,12 @@ const docTemplate = `{
                         "description": "The applied proposal",
                         "schema": {
                             "$ref": "#/definitions/contract.ChangeProposal"
+                        }
+                    },
+                    "403": {
+                        "description": "A delivery change needs the person's own browser session (X-LocalAI-Confirm equal to the proposal ID)",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
                         }
                     },
                     "404": {
@@ -30313,6 +30673,13 @@ const docTemplate = `{
                 "notificationDestinations": {
                     "type": "boolean"
                 },
+                "places": {
+                    "description": "Places are the destinationIds of the places the caller granted, so that\na page can tell that taking the delegation back would remove them.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "purposes": {
                     "description": "Purposes are what the add-on's messages are for, and Roles the roles\nthat its agents can have, as the add-on declares them\n(capabilities.delegation). Empty when it declares none.",
                     "type": "array",
@@ -30532,6 +30899,63 @@ const docTemplate = `{
                 }
             }
         },
+        "addons.GrantedPlaceView": {
+            "type": "object",
+            "properties": {
+                "answer": {
+                    "type": "string",
+                    "enum": [
+                        "me",
+                        "verified",
+                        "everyone"
+                    ]
+                },
+                "binding": {
+                    "type": "string"
+                },
+                "connectionId": {
+                    "description": "ConnectionID and DestinationID are what the add-on passes to\nconnector.notify. DestinationID also names the grant to DELETE.",
+                    "type": "string"
+                },
+                "destinationId": {
+                    "type": "string"
+                },
+                "lastDelivery": {
+                    "$ref": "#/definitions/delegations.Delivery"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "place": {
+                    "type": "string"
+                },
+                "reason": {
+                    "type": "string",
+                    "enum": [
+                        "off",
+                        "addon_off",
+                        "removed",
+                        "no_access"
+                    ]
+                },
+                "state": {
+                    "type": "string",
+                    "enum": [
+                        "ok",
+                        "unavailable"
+                    ]
+                },
+                "type": {
+                    "type": "string"
+                },
+                "unverified": {
+                    "type": "boolean"
+                },
+                "verification": {
+                    "$ref": "#/definitions/addons.PlaceVerification"
+                }
+            }
+        },
         "addons.HostGrantsQueueBody": {
             "type": "object",
             "properties": {
@@ -30692,6 +31116,198 @@ const docTemplate = `{
                 "stage": {
                     "description": "RuntimeState is an observation, never a durable execution receipt.",
                     "type": "string"
+                }
+            }
+        },
+        "addons.PlaceBindingView": {
+            "type": "object",
+            "properties": {
+                "buttons": {
+                    "type": "boolean"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "verification": {
+                    "$ref": "#/definitions/addons.PlaceVerification"
+                },
+                "verified": {
+                    "description": "Verified is how many people are verified on the connection now.",
+                    "type": "integer"
+                }
+            }
+        },
+        "addons.PlaceIssueView": {
+            "type": "object",
+            "properties": {
+                "binding": {
+                    "type": "string"
+                },
+                "reason": {
+                    "type": "string",
+                    "enum": [
+                        "missing_scope",
+                        "partial_list"
+                    ]
+                },
+                "scope": {
+                    "type": "string"
+                }
+            }
+        },
+        "addons.PlaceRequest": {
+            "type": "object",
+            "properties": {
+                "answer": {
+                    "description": "Answer says who may answer there, \"me\" when empty. A test ignores it.",
+                    "type": "string",
+                    "enum": [
+                        "me",
+                        "verified",
+                        "everyone"
+                    ]
+                },
+                "place": {
+                    "type": "string"
+                }
+            }
+        },
+        "addons.PlaceTestResponse": {
+            "type": "object",
+            "properties": {
+                "error": {
+                    "type": "string"
+                },
+                "ok": {
+                    "type": "boolean"
+                },
+                "queued": {
+                    "description": "Queued says that the message waits for the limit of the connection.",
+                    "type": "boolean"
+                },
+                "reason": {
+                    "type": "string"
+                }
+            }
+        },
+        "addons.PlaceVerification": {
+            "type": "object",
+            "properties": {
+                "expiresAt": {
+                    "type": "string"
+                },
+                "state": {
+                    "type": "string",
+                    "enum": [
+                        "none",
+                        "verified",
+                        "expiring",
+                        "expired"
+                    ]
+                }
+            }
+        },
+        "addons.PlaceView": {
+            "type": "object",
+            "properties": {
+                "binding": {
+                    "description": "Binding is the ID of the connection, empty for the inbox.",
+                    "type": "string"
+                },
+                "granted": {
+                    "type": "boolean"
+                },
+                "id": {
+                    "description": "ID is what a write names the place by. \"inbox\" is the LocalAI inbox.",
+                    "type": "string",
+                    "example": "3f9a0c1d2e4b5a6978c1d2e3f4a5b6c7"
+                },
+                "name": {
+                    "description": "Name is the name of the chat, empty when the host knows none.",
+                    "type": "string"
+                },
+                "reason": {
+                    "type": "string",
+                    "enum": [
+                        "off",
+                        "addon_off"
+                    ]
+                },
+                "state": {
+                    "type": "string",
+                    "enum": [
+                        "ok",
+                        "unavailable"
+                    ]
+                },
+                "suggested": {
+                    "type": "boolean"
+                },
+                "type": {
+                    "type": "string",
+                    "enum": [
+                        "channel",
+                        "group",
+                        "own",
+                        "direct",
+                        "inbox"
+                    ]
+                },
+                "unknown": {
+                    "type": "boolean"
+                },
+                "unverified": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "addons.PlacesResponse": {
+            "type": "object",
+            "properties": {
+                "bindings": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/addons.PlaceBindingView"
+                    }
+                },
+                "channels": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/addons.SavedChannelView"
+                    }
+                },
+                "delegation": {
+                    "type": "string"
+                },
+                "grants": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/addons.GrantedPlaceView"
+                    }
+                },
+                "issues": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/addons.PlaceIssueView"
+                    }
+                },
+                "places": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/addons.PlaceView"
+                    }
+                },
+                "saved": {
+                    "$ref": "#/definitions/addons.SavedPlace"
                 }
             }
         },
@@ -30895,6 +31511,34 @@ const docTemplate = `{
                 },
                 "reason": {
                     "description": "Reason is why the owner stops waiting. Required, at most 512 characters.",
+                    "type": "string"
+                }
+            }
+        },
+        "addons.SavedChannelView": {
+            "type": "object",
+            "properties": {
+                "binding": {
+                    "type": "string"
+                },
+                "channel": {
+                    "type": "string"
+                },
+                "place": {
+                    "type": "string"
+                }
+            }
+        },
+        "addons.SavedPlace": {
+            "type": "object",
+            "properties": {
+                "connectionId": {
+                    "type": "string"
+                },
+                "destinationId": {
+                    "type": "string"
+                },
+                "place": {
                     "type": "string"
                 }
             }
@@ -32252,7 +32896,8 @@ const docTemplate = `{
                 "dashboard",
                 "knowledge",
                 "voice_profile",
-                "plugin"
+                "plugin",
+                "delivery"
             ],
             "x-enum-varnames": [
                 "ChangeMemory",
@@ -32262,7 +32907,8 @@ const docTemplate = `{
                 "ChangeDashboard",
                 "ChangeKnowledge",
                 "ChangeVoiceProfile",
-                "ChangePlugin"
+                "ChangePlugin",
+                "ChangeDelivery"
             ]
         },
         "contract.ChangeProposal": {
@@ -33063,6 +33709,24 @@ const docTemplate = `{
                 },
                 "min": {
                     "type": "integer"
+                }
+            }
+        },
+        "delegations.Delivery": {
+            "type": "object",
+            "properties": {
+                "at": {
+                    "type": "string"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "ok": {
+                    "type": "boolean"
+                },
+                "reason": {
+                    "description": "Reason is a short code of a failure, and Error what the platform or the\nhost said of it.",
+                    "type": "string"
                 }
             }
         },
