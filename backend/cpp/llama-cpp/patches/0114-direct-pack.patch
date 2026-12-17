@@ -208,12 +208,12 @@ index b8d861387..6f0361909 100644
 +    const int * by = y + t.col_low*(sizeof(block_q8_1_mmq)/sizeof(int));
 +    if (count <= 32) {
 +        mul_mat_q_process_tile<GGML_TYPE_Q5_K, 32, false, false, GGML_PREC_Q8, false>(
-+            x, nullptr, weight, by, fixed_ids, dst + row, nullptr, nullptr, GGML_GLU_OP_SWIGLU, 0.0f,
-+            nullptr, nullptr, 2, n, 2048, 127, count, 0, 2);
++            x, nullptr, weight, by, fixed_ids, dst + row, 0, nullptr, nullptr, GGML_GLU_OP_SWIGLU, 0.0f,
++            nullptr, nullptr, 2, n, 2048, 127, count, 0, 2, GGML_TYPE_F32);
 +    } else {
 +        mul_mat_q_process_tile<GGML_TYPE_Q5_K, 64, false, false, GGML_PREC_Q8, false>(
-+            x, nullptr, weight, by, fixed_ids, dst + row, nullptr, nullptr, GGML_GLU_OP_SWIGLU, 0.0f,
-+            nullptr, nullptr, 2, n, 2048, 127, count, 0, 2);
++            x, nullptr, weight, by, fixed_ids, dst + row, 0, nullptr, nullptr, GGML_GLU_OP_SWIGLU, 0.0f,
++            nullptr, nullptr, 2, n, 2048, 127, count, 0, 2, GGML_TYPE_F32);
 +    }
 +#else
 +    GGML_UNUSED_VARS(x, y, ids, tiles, dst, n);
@@ -234,7 +234,7 @@ index b8d861387..6f0361909 100644
 +            args.dst, nullptr, args.y_scale, args.fusion.glu_op, args.fusion.glu_limit,
 +            (const float *) args.fusion.x_scale, (const float *) args.fusion.gate_scale,
 +            init_fastdiv_values(blocks), 512, rows, blocks, rows, 512,
-+            one, one, 512*blocks, 0, 0, one, one, 0, 0, 0, init_fastdiv_values(args.ntj), one);
++            one, one, 512*blocks, 0, 0, one, one, 0, 0, 0, init_fastdiv_values(args.ntj), one, args.type_dst);
 +    CUDA_CHECK(cudaGetLastError());
 +
 +    localai_zero_skipped<<<ids->ne[1], 128, 0, stream>>>(
@@ -244,7 +244,7 @@ index b8d861387..6f0361909 100644
 +    const int64_t row = w->nb[1] / ggml_type_size(w->type);
 +    const int64_t sy  = 8*512*sizeof(block_q8_1)/(QK8_1*sizeof(int));
 +    const mmq_args out = {
-+        (const char *) w->data, w->type, (const int *) args.dst, args.ids_dst, args.tile_spec, (float *) down->data,
++        (const char *) w->data, w->type, (const int *) args.dst, args.ids_dst, args.tile_spec, (float *) down->data, GGML_TYPE_F32,
 +        nullptr, 512, 2048, rows, row, rows, 2048,
 +        256, 1, 2048*row, sy, 8*2048,
 +        1, 1, 256*2048*row, ids->ne[1]*sy, rows*2048,
@@ -258,7 +258,7 @@ index b8d861387..6f0361909 100644
 +            tail.I == 128 && tail.nthreads == 256 && mmq_get_nbytes_shared(tail, dev.cc) <= mem) {
 +            CUDA_SET_SHARED_MEMORY_LIMIT(localai_q5_down, mem);
 +            localai_q5_down<<<dim3(out.ntj, 16), dim3(32, 8), mem, stream>>>(
-+                out.x, out.y, out.ids_dst, out.tile_spec, out.dst, out.ncols_y);
++                out.x, out.y, out.ids_dst, out.tile_spec, (float *) out.dst, out.ncols_y);
 +            CUDA_CHECK(cudaGetLastError());
 +            return;
 +        }
