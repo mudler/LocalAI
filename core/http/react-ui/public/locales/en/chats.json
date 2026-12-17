@@ -1723,7 +1723,8 @@
       "help": "Nothing changes until you confirm.",
       "title": {
         "add": "Send {{addon}} messages to {{place}}?",
-        "remove": "Stop sending {{addon}} messages to {{place}}?"
+        "remove": "Stop sending {{addon}} messages to {{place}}?",
+        "answer": "Change who may answer {{addon}} in {{place}}: from {{old}} to {{new}}?"
       },
       "addon": "Add-on",
       "place": "Place",
@@ -1743,6 +1744,16 @@
         "direct": "A direct chat",
         "chat": "A channel",
         "inbox": "LocalAI notifications"
+      },
+      "who": {
+        "me": "only you",
+        "verified": "verified people",
+        "everyone": "everyone in the chat"
+      },
+      "warn": {
+        "readers": "Everyone in that chat can read them, also people you have not verified.",
+        "any": "{{addon}} may send any of its messages there.",
+        "everyone": "With Everyone, any member can then approve work in your name."
       }
     }
   },

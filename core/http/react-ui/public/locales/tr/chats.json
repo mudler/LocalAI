@@ -1723,7 +1723,8 @@
       "help": "Onaylayana kadar hiçbir şey değişmez.",
       "title": {
         "add": "{{addon}} mesajları {{place}} yerine gönderilsin mi?",
-        "remove": "{{addon}} mesajlarının {{place}} yerine gönderilmesi durdurulsun mu?"
+        "remove": "{{addon}} mesajlarının {{place}} yerine gönderilmesi durdurulsun mu?",
+        "answer": "{{place}} yerinde {{addon}} mesajlarını kimin yanıtlayabileceği {{old}} yerine {{new}} olsun mu?"
       },
       "addon": "Eklenti",
       "place": "Yer",
@@ -1743,6 +1744,16 @@
         "direct": "Doğrudan sohbet",
         "chat": "Bir kanal",
         "inbox": "LocalAI bildirimleri"
+      },
+      "who": {
+        "me": "yalnızca siz",
+        "verified": "doğrulanmış kişiler",
+        "everyone": "sohbetteki herkes"
+      },
+      "warn": {
+        "readers": "Doğrulamadığınız kişiler dahil o sohbetteki herkes bunları okuyabilir.",
+        "any": "{{addon}} oraya her türlü mesajını gönderebilir.",
+        "everyone": "Herkes seçilirse her üye sizin adınıza iş onaylayabilir."
       }
     }
   },

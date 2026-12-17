@@ -19,7 +19,9 @@ import (
 const deliveryActionPrefix = "dlv:"
 
 // postDeliveryAsk writes the confirmation where the request was written.
-func (c *Connectors) postDeliveryAsk(ctx context.Context, ask deliveryAsk, p contract.ChangeProposal, content deliveryContent) error {
+// The confirmation can be answered in this chat only once it was sent there:
+// a person cannot agree to what they were never shown.
+func (c *Connectors) postDeliveryAsk(ctx context.Context, ask deliveryAsk, p contract.ChangeProposal, content deliveryContent) (queued bool, err error) {
 	v := ask.voice
 	place := content.Item.words(v)
 	if content.Item.Type != PlaceInbox && content.Place == PlaceIDOf(ask.binding.ID, ask.chat) {
@@ -29,7 +31,12 @@ func (c *Connectors) postDeliveryAsk(ctx context.Context, ask deliveryAsk, p con
 	if content.Op == deliveryRemove {
 		key = "delivery.remove"
 	}
-	lines := []string{v.T(key, "addon", content.AddonName, "place", place)}
+	title := v.T(key, "addon", content.AddonName, "place", place)
+	if content.OldAnswer != "" {
+		title = v.T("delivery.change", "addon", content.AddonName, "place", place,
+			"old", v.T("delivery.who."+content.OldAnswer), "new", v.T("delivery.who."+content.Answer))
+	}
+	lines := []string{title}
 	list := func(items []deliveryItem) string {
 		if len(items) == 0 {
 			return v.T("delivery.nowhere")
@@ -47,23 +54,26 @@ func (c *Connectors) postDeliveryAsk(ctx context.Context, ask deliveryAsk, p con
 		lines = append(lines, v.T("delivery.old_new", "old", list(content.Before), "new", list(content.After)))
 	}
 	if content.Op == deliveryAdd && content.Item.Type != PlaceInbox {
+		if content.Item.Type != PlaceOwn {
+			lines = append(lines, v.T("delivery.readers"))
+		}
+		if content.OldAnswer == "" {
+			lines = append(lines, v.T("delivery.any", "addon", content.AddonName))
+		}
 		lines = append(lines, v.T("delivery.answer."+content.Answer))
 	}
 	code := ChangeCode(p.ID)
 	lines = append(lines, v.T("delivery.ask", "code", code))
 	text := neutralMentions.ReplaceAllString(strings.Join(lines, "\n"), "${1}\u200b${2}")
-	_, err := c.Post(ctx, Post{Binding: ask.binding.ID, Chat: ask.chat, Thread: ask.thread, Text: text,
+	chat, thread, kept := ask.chat, ask.thread, context.WithoutCancel(ctx)
+	return c.Post(ctx, Post{Binding: ask.binding.ID, Chat: ask.chat, Thread: ask.thread, Text: text,
 		// The chat is the one the owner just wrote in, listed or not.
 		place: true, check: func(context.Context) bool { return true },
+		Delivered: func(string) { c.rememberPrompt(kept, ask.binding.ID, p.ID, chat, thread) },
 		Actions: []contract.MessageAction{
 			{ID: deliveryActionPrefix + "yes:" + code, Label: v.T("delivery.confirm")},
 			{ID: deliveryActionPrefix + "no:" + code, Label: v.T("delivery.cancel")},
 		}})
-	if err != nil {
-		return err
-	}
-	c.rememberPrompt(ctx, ask.binding.ID, p.ID, ask.chat, ask.thread)
-	return nil
 }
 
 // tapDelivery answers a button of a delivery confirmation.

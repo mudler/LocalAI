@@ -1347,7 +1347,8 @@
       "help": "Tidak ada yang berubah sebelum Anda mengonfirmasi.",
       "title": {
         "add": "Kirim pesan {{addon}} ke {{place}}?",
-        "remove": "Berhenti mengirim pesan {{addon}} ke {{place}}?"
+        "remove": "Berhenti mengirim pesan {{addon}} ke {{place}}?",
+        "answer": "Ubah siapa yang boleh menjawab {{addon}} di {{place}}: dari {{old}} menjadi {{new}}?"
       },
       "addon": "Add-on",
       "place": "Tempat",
@@ -1367,6 +1368,16 @@
         "direct": "Obrolan langsung",
         "chat": "Sebuah kanal",
         "inbox": "Notifikasi LocalAI"
+      },
+      "who": {
+        "me": "hanya Anda",
+        "verified": "orang terverifikasi",
+        "everyone": "semua di obrolan"
+      },
+      "warn": {
+        "readers": "Semua orang di obrolan itu dapat membacanya, termasuk orang yang belum Anda verifikasi.",
+        "any": "{{addon}} dapat mengirim pesan apa pun miliknya ke sana.",
+        "everyone": "Dengan Semua, anggota mana pun dapat menyetujui pekerjaan atas nama Anda."
       }
     }
   },

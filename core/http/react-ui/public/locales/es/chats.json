@@ -1347,7 +1347,8 @@
       "help": "Nada cambia hasta que confirmes.",
       "title": {
         "add": "¿Enviar los mensajes de {{addon}} a {{place}}?",
-        "remove": "¿Dejar de enviar los mensajes de {{addon}} a {{place}}?"
+        "remove": "¿Dejar de enviar los mensajes de {{addon}} a {{place}}?",
+        "answer": "¿Cambiar quién puede responder a {{addon}} en {{place}}: de {{old}} a {{new}}?"
       },
       "addon": "Complemento",
       "place": "Lugar",
@@ -1367,6 +1368,16 @@
         "direct": "Un chat directo",
         "chat": "Un canal",
         "inbox": "Notificaciones de LocalAI"
+      },
+      "who": {
+        "me": "solo tú",
+        "verified": "personas verificadas",
+        "everyone": "todos en el chat"
+      },
+      "warn": {
+        "readers": "Todos en ese chat pueden leerlos, también personas que no has verificado.",
+        "any": "{{addon}} puede enviar allí cualquiera de sus mensajes.",
+        "everyone": "Con Todos, cualquier miembro podrá aprobar trabajo en tu nombre."
       }
     }
   },

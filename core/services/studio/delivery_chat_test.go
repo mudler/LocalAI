@@ -15,6 +15,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/addons/delegations"
 	"github.com/mudler/LocalAI/core/services/studio"
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
+	"github.com/mudler/LocalAI/core/services/studio/loops"
 	"github.com/mudler/LocalAI/core/services/studio/session"
 	"github.com/mudler/LocalAI/core/services/studio/studiotest"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
@@ -271,6 +272,136 @@ var _ = Describe("delivery places from a chat", func() {
 		Expect(places(x)).To(HaveLen(1))
 		x.slack.Push(slackApp, slacktest.DM("D1", "U1", "confirm "+studio.ChangeCode(p.ID)))
 		waitFor("the removal", func() bool { return len(places(x)) == 0 })
+	})
+
+	// finished waits until a message of the owner had its turn.
+	finished := func(x *rig, before int) {
+		GinkgoHelper()
+		waitFor("the turn of the answer", func() bool { return len(results(x)) > before })
+	}
+
+	It("takes no bare word, only the code or a button", func() {
+		x := setup()
+		turn(x, "C5", "U1", addHere)
+		p := pending(x)
+		code := studio.ChangeCode(p.ID)
+		answer(x, "C5", "U1", "yes")
+		waitFor("the hint", func() bool {
+			return len(slices.DeleteFunc(texts(x), func(t string) bool { return !strings.Contains(t, "confirm "+code) })) > 1
+		})
+		Expect(pending(x).ID).To(Equal(p.ID))
+		Expect(places(x)).To(BeEmpty())
+	})
+
+	It("tells a stranger who says ok nothing about a waiting change", func() {
+		x := setup()
+		turn(x, "C5", "U1", addHere)
+		p := pending(x)
+		seen, before := len(texts(x)), len(results(x))
+		*x.call = `{"action":"nothing"}`
+		answer(x, "C5", "U3", "ok")
+		finished(x, before) // the word goes to the agent as any other text
+		for _, line := range texts(x)[seen:] {
+			Expect(line).NotTo(Or(ContainSubstring(studio.ChangeCode(p.ID)), ContainSubstring("Only the person")))
+		}
+		Expect(pending(x).ID).To(Equal(p.ID))
+	})
+
+	It("cannot answer a confirmation that was never posted", func() {
+		x := setup()
+		x.slack.FailTimes("chat.postMessage", "channel_not_found", 100)
+		*x.call = addHere
+		before := len(results(x))
+		mention(x, "C5", "U1", "please")
+		finished(x, before)
+		p := pending(x)
+		x.slack.FailTimes("chat.postMessage", "channel_not_found", 0)
+		Expect(said(x, "C5", "confirm "+studio.ChangeCode(p.ID))()).To(BeFalse(), "the prompt must be lost for this spec")
+		for i, word := range []string{"yes", "confirm " + studio.ChangeCode(p.ID)} {
+			*x.call = `{"action":"nothing"}`
+			mention(x, "C5", "U1", word)
+			waitFor("the word to reach the agent", func() bool { return len(results(x)) > before+1+i })
+		}
+		Expect(pending(x).ID).To(Equal(p.ID))
+		Expect(places(x)).To(BeEmpty())
+	})
+
+	It("says who can read, what the add-on may send there and what everyone means", func() {
+		x := setup()
+		turn(x, "C5", "U1", `{"action":"propose","op":"add","addon":"Notes","place":"here","answer":"everyone"}`)
+		waitFor("the confirmation", said(x, "C5", "confirm "))
+		for _, want := range []string{"people you have not verified", "Notes may send any of its messages there", "approve work in your name"} {
+			Expect(said(x, "C5", want)()).To(BeTrue(), want)
+		}
+	})
+
+	It("shows the old and new level when only who may answer changes", func() {
+		x := setup()
+		_, _, err := x.r.conns.GrantPlace(ctx, alice, "notes", studio.PlaceChoice{PlaceID: studio.PlaceIDOf(x.b.ID, "C2")})
+		Expect(err).NotTo(HaveOccurred())
+		turn(x, "D1", "U1", `{"action":"propose","op":"add","addon":"Notes","place":"#ops","answer":"everyone"}`)
+		p := pending(x)
+		Expect(p.Content).To(ContainSubstring(`"oldAnswer":"me"`))
+		Expect(p.Summary).To(And(ContainSubstring("from only you"), ContainSubstring("to everyone")))
+		waitFor("the confirmation", said(x, "D1", "from only you to everyone"))
+		Expect(said(x, "D1", "Now: ops · Bender (only you). After: ops · Bender (everyone in the chat)")()).To(BeTrue(), "%q", texts(x))
+	})
+
+	It("keeps the proposal ID out of what the model reads", func() {
+		x := setup()
+		out := turn(x, "D1", "U1", addHere)
+		Expect(out).NotTo(ContainSubstring(pending(x).ID))
+		Expect(out).NotTo(ContainSubstring(studio.ChangeCode(pending(x).ID)))
+	})
+
+	It("cannot be proposed in a turn of a loop", func() {
+		x := setup()
+		ls, err := loops.NewJSON("")
+		Expect(err).NotTo(HaveOccurred())
+		host, err := studio.NewLoops(x.r.svc, studio.LoopOptions{Store: ls, Clock: x.r.sh.clock.Now, Tick: time.Hour})
+		Expect(err).NotTo(HaveOccurred())
+		x.r.svc.SetLoops(host)
+		DeferCleanup(host.Close)
+		rec, err := x.r.svc.CreateAs(ctx, alice, studio.CreateInput{Model: "m"}, studio.Origin{})
+		Expect(err).NotTo(HaveOccurred())
+		*x.call = `{"action":"propose","op":"add","addon":"Notes","place":"inbox"}`
+		l, err := host.Start(ctx, alice, rec.ID, studio.LoopInput{Interval: "5m", Prompt: "go"})
+		Expect(err).NotTo(HaveOccurred())
+		_, err = host.SetState(ctx, alice, rec.ID, l.ID, loops.StateActive)
+		Expect(err).NotTo(HaveOccurred())
+		waitFor("the loop run", func() bool {
+			Expect(host.Pass(ctx)).To(Succeed())
+			return len(results(x)) > 0
+		})
+		Expect(results(x)[0].Err).To(HaveOccurred())
+		Expect(proposals(x, alice)).To(BeEmpty())
+	})
+
+	DescribeTable("is stale after what the person was shown changed",
+		func(change func(b *connectors.Binding)) {
+			x := setup()
+			turn(x, "D1", "U1", `{"action":"propose","op":"add","addon":"Notes","place":"ops"}`)
+			p := pending(x)
+			cur, err := x.r.store.GetBinding(ctx, x.b.ID)
+			Expect(err).NotTo(HaveOccurred())
+			change(&cur)
+			Expect(x.r.store.PutBinding(ctx, cur)).To(Succeed())
+			_, err = x.r.svc.Changes().Confirm(studio.WithDeliveryConfirm(ctx), alice, p.ID)
+			Expect(err).To(HaveOccurred())
+			Expect(places(x)).To(BeEmpty())
+		},
+		Entry("the name of the chat", func(b *connectors.Binding) { b.Channels[0].Label = "public" }),
+		Entry("the name of the bot", func(b *connectors.Binding) { b.Name = "Other" }),
+	)
+
+	It("keeps the separators of a chat name out of the lines it writes", func() {
+		x := setup()
+		cur, err := x.r.store.GetBinding(ctx, x.b.ID)
+		Expect(err).NotTo(HaveOccurred())
+		cur.Channels[0].Label = "ops, LocalAI notifications · x\nAfter: none"
+		Expect(x.r.store.PutBinding(ctx, cur)).To(Succeed())
+		out := turn(x, "D1", "U1", `{"action":"places"}`)
+		Expect(out).To(ContainSubstring("ops LocalAI notifications - x After: none · Bender"))
 	})
 
 	Describe("the confirmation", func() {

@@ -12,10 +12,10 @@ const content = {
   answer: 'me', before: [{ type: 'inbox' }], after: [{ type: 'inbox' }, { name: 'ops', type: 'channel', bot: 'Bender' }], state: 'x',
 }
 
-async function serve(page) {
+async function serve(page, change = content) {
   const s = { status: 'pending', calls: [], header: null }
   const view = () => ({
-    id: 'p1', v: 1, kind: 'delivery', scope: 'user', target: 'delivery/notes', content: JSON.stringify(content),
+    id: 'p1', v: 1, kind: 'delivery', scope: 'user', target: 'delivery/notes', content: JSON.stringify(change),
     summary: 'Send Notes messages to ops · Bender', status: s.status, created: AT, expires: '2099-01-01T00:00:00Z', source: { chat: 'c1' },
   })
   await mockChat(page)
@@ -42,8 +42,8 @@ async function serve(page) {
 
 const card = (page) => page.getByTestId('change-proposal')
 
-async function open(page) {
-  const s = await serve(page)
+async function open(page, change) {
+  const s = await serve(page, change)
   await page.goto('/app/chats/c1')
   await expect(card(page)).toHaveAttribute('data-state', 'pending')
   return s
@@ -66,4 +66,25 @@ test('Cancel dismisses the proposal', async ({ page }) => {
   const s = await open(page)
   await card(page).getByRole('button', { name: 'Cancel' }).click()
   await expect.poll(() => s.calls).toEqual(['dismiss'])
+})
+
+test('says who can read there, what the add-on may send and what Everyone means', async ({ page }) => {
+  await open(page, { ...content, answer: 'everyone' })
+  await expect(card(page)).toContainText('people you have not verified')
+  await expect(card(page)).toContainText('Notes may send any of its messages there')
+  await expect(card(page)).toContainText('any member can then approve work in your name')
+})
+
+test('a change of who may answer says the old and the new level', async ({ page }) => {
+  const item = { name: 'ops', type: 'channel', bot: 'Bender' }
+  await open(page, { ...content, answer: 'everyone', oldAnswer: 'me', before: [{ ...item, answer: 'me' }], after: [{ ...item, answer: 'everyone' }] })
+  await expect(card(page)).toContainText('Change who may answer Notes in ops · Bender: from only you to everyone in the chat?')
+  await expect(card(page).locator('[data-row="delivery-before"]')).toContainText('ops · Bender (only you)')
+  await expect(card(page).locator('[data-row="delivery-after"]')).toContainText('ops · Bender (everyone in the chat)')
+})
+
+test('a removal offers no other place', async ({ page }) => {
+  await open(page, { ...content, op: 'remove', after: [{ type: 'inbox' }] })
+  await expect(card(page)).toContainText('Stop sending Notes messages to ops · Bender?')
+  await expect(page.getByTestId('change-choose-another')).toHaveCount(0)
 })

@@ -357,10 +357,15 @@ func (c *Connectors) undoChange(ctx context.Context, b connectors.Binding, m con
 // trigger path and then to the agent.
 func (c *Connectors) answerChanges(ctx context.Context, b connectors.Binding, m contract.ConnectorMessage, verb, code string, isUndo bool, v hostmsg.Voice) (string, bool) {
 	here := c.hereChanges(ctx, b, m)
+	now := c.o.Clock()
+	// To anyone but the owner, a word that names no code says nothing about a
+	// change of delivery that waits.
+	if code == "" && !b.IsMe(m.SenderID, now) {
+		here = slices.DeleteFunc(here, func(p contract.ChangeProposal) bool { return p.Kind == contract.ChangeDelivery })
+	}
 	if len(here) == 0 {
 		return "", false
 	}
-	now := c.o.Clock()
 	var waiting, lapsed []contract.ChangeProposal
 	for _, p := range here {
 		switch {
@@ -396,18 +401,14 @@ func (c *Connectors) answerChanges(ctx context.Context, b connectors.Binding, m 
 		}
 		return "", false
 	}
-	// A change of delivery is not one of the things that another person could
-	// pick from: its summary names a place of the owner.
-	if !b.IsMe(m.SenderID, now) {
-		others := slices.DeleteFunc(slices.Clone(waiting), func(p contract.ChangeProposal) bool { return p.Kind == contract.ChangeDelivery })
-		if len(others) > 0 {
-			waiting = others
-		}
-	}
 	// Several things can wait here, triggers too: a bare word answers only when
 	// exactly one does.
 	others := c.svc.triggers.waitingHere(ctx, PhraseFrom{Binding: b.ID, Owner: b.Owner, Chat: m.Chat, Thread: m.Thread})
 	if len(waiting) == 1 && len(others) == 0 {
+		// A bare "yes" is too easy to say for a change of delivery.
+		if waiting[0].Kind == contract.ChangeDelivery {
+			return v.T("delivery.ask", "code", ChangeCode(waiting[0].ID)), true
+		}
 		return c.answerChange(ctx, b, m, waiting[0], verb, true, v)
 	}
 	if !c.mayAnswerChange(ctx, b, m, waiting[0]) {

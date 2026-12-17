@@ -50,6 +50,7 @@ func (s *Service) SetAgentPaused(ctx context.Context, user, id string, paused bo
 // agent of an idle parent may be paused: the result then waits there as a
 // message, so that it is not lost.
 func (s *Service) reportToParent(ctx context.Context, p, conv string, msg session.Message) error {
+	msg.Report = true
 	_, err := s.send(ctx, p, conv, msg)
 	if !errors.Is(err, ErrAgentPaused) {
 		return err

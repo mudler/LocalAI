@@ -105,13 +105,22 @@ function DeliveryPreview({ f, t }) {
   const list = (items) => (items.length ? items.map((i) => deliveryPlace(i, t)).join(', ') : t('changes.delivery.none'))
   const rows = [['addon', f.addonName], ['place', deliveryPlace(f.item, t)], ['before', list(f.before)], ['after', list(f.after)],
     ['answer', f.answer && t(`changes.delivery.answers.${f.answer}`)]].filter(([, v]) => v)
-  return (
+  // What the person agrees to beyond the names: who reads there, that the
+  // add-on is not held to one kind of message, and who may approve work.
+  const shown = f.op === 'add' && f.item.type !== 'inbox'
+  const warnings = [
+    shown && f.item.type !== 'own' && 'readers',
+    f.op === 'add' && !f.oldAnswer && 'any',
+    f.answer === 'everyone' && 'everyone',
+  ].filter(Boolean)
+  return (<>
     <dl className="cx-plan" data-testid="change-delivery-preview">
       {rows.map(([key, value]) => (
         <div className="cx-plan__row" key={key} data-row={`delivery-${key}`}><dt>{t(`changes.delivery.${key}`)}</dt><dd>{value}</dd></div>
       ))}
     </dl>
-  )
+    {warnings.map((w) => <p className="cx-help" key={w}>{t(`changes.delivery.warn.${w}`, { addon: f.addonName })}</p>)}
+  </>)
 }
 
 // The text a knowledge change would add to a collection: its first lines, how
@@ -264,7 +273,10 @@ export default function ChangeProposalCard({ id, initial, t, tick = 0 }) {
   // A voice profile and a plugin action name no file and have nothing to edit.
   const delivery = isDelivery(p) ? deliveryFields(p) : null
   const special = voice || action || isDelivery(p)
-  const summary = delivery ? t(`changes.delivery.title.${delivery.op}`, { addon: delivery.addonName, place: deliveryPlace(delivery.item, t) }) : p.summary
+  const summary = delivery ? t(`changes.delivery.title.${delivery.oldAnswer ? 'answer' : delivery.op}`, {
+    addon: delivery.addonName, place: deliveryPlace(delivery.item, t),
+    ...(delivery.oldAnswer && { old: t(`changes.delivery.who.${delivery.oldAnswer}`), new: t(`changes.delivery.who.${delivery.answer}`) }),
+  }) : p.summary
   const knowledge = writesElsewhere(p) && !special
   // A knowledge change belongs to the person and names a collection, not a file.
   const meta = special ? [
@@ -384,7 +396,7 @@ export default function ChangeProposalCard({ id, initial, t, tick = 0 }) {
           <button type="button" className="cx-btn cx-btn--primary" disabled={!!busy}
             onClick={() => act('confirm', () => (isDelivery(p) ? chatChangesApi.confirmDelivery(p.id) : chatChangesApi.confirm(p.id)), t('changes.announce.applied'))}
           >{t(voice ? 'changes.voice.confirm' : 'changes.confirm')}</button>
-          {delivery && <button type="button" className="cx-btn" disabled={!!busy} onClick={() => setPicking(true)} data-testid="change-choose-another">{t('changes.delivery.another')}</button>}
+          {delivery?.op === 'add' && <button type="button" className="cx-btn" disabled={!!busy} onClick={() => setPicking(true)} data-testid="change-choose-another">{t('changes.delivery.another')}</button>}
           {!special && <button type="button" className="cx-btn" disabled={!!busy} onClick={() => setEdit(p.content || '')}>{t('changes.edit')}</button>}
           <button type="button" className="cx-btn" disabled={!!busy}
             onClick={() => act('dismiss', () => chatChangesApi.dismiss(p.id), t('changes.announce.dismissed'))}

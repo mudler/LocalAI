@@ -90,7 +90,17 @@ func (s *Service) deliveryAddons(ctx context.Context, c builtins.Chat) ([]Messag
 	if len(list) == 0 {
 		return nil, "no add-on of this account sends messages"
 	}
+	list = slices.Clone(list)
+	for i := range list {
+		list[i].Name = hostName(list[i].Name)
+	}
 	return list, ""
+}
+
+// hostName is a name from a platform or a person as part of a line the host
+// writes: on one line, and without the marks that separate the parts of it.
+func hostName(s string) string {
+	return strings.Join(strings.Fields(strings.NewReplacer("·", "-", ",", " ").Replace(s)), " ")
 }
 
 // deliveryAsk is who asks in the turn that runs the tool.
@@ -188,6 +198,9 @@ func (c *Connectors) deliveryTool(ctx context.Context, chat builtins.Chat, raw j
 		}
 		return c.listDeliveryPlaces(ctx, ask)
 	case "propose":
+		if c.svc.access.selfStarted(chat.Actor.ChatID) {
+			return "", errors.New("this turn started by itself, so no change can be proposed in it; the person can ask for it")
+		}
 		a, err := matchAddon(addons, in.Addon)
 		if err != nil {
 			return "", err
@@ -240,7 +253,7 @@ func (c *Connectors) deliveryView(ctx context.Context, owner, addonID string) (d
 	}
 	for _, b := range all {
 		if principal(b.Owner) == owner {
-			v.bots[b.ID] = b.Name
+			v.bots[b.ID] = hostName(b.Name)
 		}
 	}
 	v.places = places
@@ -261,11 +274,11 @@ func (v deliveryView) item(binding, id, label string) deliveryItem {
 		return deliveryItem{Type: PlaceInbox}
 	}
 	p, ok := v.place(id)
-	out := deliveryItem{Name: label, Type: PlaceGroup, Bot: v.bots[binding]}
+	out := deliveryItem{Name: hostName(label), Type: PlaceGroup, Bot: v.bots[binding]}
 	if ok {
 		out.Type = p.Type
 		if out.Name == "" {
-			out.Name = p.Name
+			out.Name = hostName(p.Name)
 		}
 	}
 	return out
@@ -288,6 +301,9 @@ func (i deliveryItem) words(v hostmsg.Voice) string {
 	}
 	if i.Bot != "" {
 		name += " · " + i.Bot
+	}
+	if i.Answer != "" {
+		name += " (" + v.T("delivery.who."+i.Answer) + ")"
 	}
 	return name
 }
@@ -366,7 +382,7 @@ func (c *Connectors) listDeliveryPlaces(ctx context.Context, ask deliveryAsk) (s
 	}
 	var b strings.Builder
 	for _, p := range view.places {
-		item := deliveryItem{Name: p.Name, Type: p.Type, Bot: view.bots[p.Binding]}
+		item := deliveryItem{Name: hostName(p.Name), Type: p.Type, Bot: view.bots[p.Binding]}
 		fmt.Fprintf(&b, "- %s (id %s, %s)", item.words(hostmsg.Voice{}), p.ID, p.Type)
 		if p.State != PlaceOK {
 			fmt.Fprintf(&b, " unavailable: %s", p.Reason)
@@ -405,7 +421,9 @@ func (c *Connectors) namedPlace(ask deliveryAsk, candidates []Place, bots map[st
 		found = keepPlaces(candidates, func(p Place) bool { return p.ID == want })
 		if len(found) == 0 {
 			// A name that only strangers gave a chat names nothing.
-			found = keepPlaces(candidates, func(p Place) bool { return !p.Unknown && p.Name != "" && placeWord(p.Name) == want })
+			found = keepPlaces(candidates, func(p Place) bool {
+				return !p.Unknown && p.Name != "" && (placeWord(p.Name) == want || placeWord(hostName(p.Name)) == want)
+			})
 		}
 	}
 	if in.Bot != "" {
@@ -479,10 +497,14 @@ func (c *Connectors) proposeDelivery(ctx context.Context, chat builtins.Chat, as
 			}
 		}
 		content.After = slices.Clone(content.Before)
-		if i < 0 {
+		switch {
+		case i < 0:
 			content.After = append(content.After, content.Item)
-		} else if have[i].answer == content.Answer {
+		case have[i].answer == content.Answer:
 			return "", errors.New("nothing changes: the add-on already sends there")
+		default:
+			content.OldAnswer = have[i].answer
+			content.Before[i].Answer, content.After[i].Answer = content.OldAnswer, content.Answer
 		}
 	case deliveryRemove:
 		// Only what is granted can be removed, listed or not.
@@ -509,7 +531,7 @@ func (c *Connectors) proposeDelivery(ctx context.Context, chat builtins.Chat, as
 	default:
 		return "", errors.New("op must be add or remove")
 	}
-	if content.State, err = c.deliveryState(ctx, ask.owner, addon.ID, binding); err != nil {
+	if content.State, err = c.deliveryState(ctx, ask.owner, addon.ID, binding, content.Place); err != nil {
 		return "", errors.New("the change cannot be prepared now")
 	}
 	raw, err := json.Marshal(content)
@@ -521,9 +543,14 @@ func (c *Connectors) proposeDelivery(ctx context.Context, chat builtins.Chat, as
 		src = sourceOf(chat)
 		src.Sender = ask.sender
 	}
-	summary := fmt.Sprintf("Send %s messages to %s", addon.Name, content.Item.words(hostmsg.Voice{}))
-	if content.Op == deliveryRemove {
-		summary = fmt.Sprintf("Stop sending %s messages to %s", addon.Name, content.Item.words(hostmsg.Voice{}))
+	place, english := content.Item.words(hostmsg.Voice{}), hostmsg.Voice{}
+	summary := fmt.Sprintf("Send %s messages to %s", addon.Name, place)
+	switch {
+	case content.Op == deliveryRemove:
+		summary = fmt.Sprintf("Stop sending %s messages to %s", addon.Name, place)
+	case content.OldAnswer != "":
+		summary = fmt.Sprintf("Change who may answer %s in %s from %s to %s", addon.Name, place,
+			english.T("delivery.who."+content.OldAnswer), english.T("delivery.who."+content.Answer))
 	}
 	p, err := c.svc.changes.Propose(ctx, ProposeInput{User: ask.owner, Agent: chat.AgentID, Source: src,
 		Kind: string(contract.ChangeDelivery), Scope: string(contract.ScopeUser), Target: addon.ID, Content: string(raw), Summary: summary})
@@ -531,13 +558,19 @@ func (c *Connectors) proposeDelivery(ctx context.Context, chat builtins.Chat, as
 		return "", changeErr(err)
 	}
 	session.SetToolCard(ctx, session.ToolCard{Kind: ChangeProposalCardKind, ID: p.ID})
-	head := fmt.Sprintf("Proposal %s stored: %s. Nothing changes yet, and it expires in 24 hours. Do not say it is done.", p.ID, p.Summary)
+	// The ID stays out of what the model reads: with authentication off, a
+	// program that knows it could send the confirmation of the web page.
+	head := fmt.Sprintf("Proposal stored: %s. Nothing changes yet, and it expires in 24 hours. Do not say it is done.", p.Summary)
 	if ask.binding == nil {
 		return head + " The person confirms on the card in this chat.", nil
 	}
-	if err := c.postDeliveryAsk(ctx, ask, p, content); err != nil {
+	queued, err := c.postDeliveryAsk(ctx, ask, p, content)
+	switch {
+	case err != nil:
 		c.log.Warn("studio: could not write a delivery confirmation to its chat", "proposal", p.ID, "error", err)
 		return head + " The host could not write the confirmation in this chat, so it waits in the web interface.", nil
+	case queued:
+		return head + " The host writes the confirmation in this chat shortly; the person answers there.", nil
 	}
 	return head + " The host wrote the confirmation in this chat; the person answers there. Say in one short sentence that you asked.", nil
 }

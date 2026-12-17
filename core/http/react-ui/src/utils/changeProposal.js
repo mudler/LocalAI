@@ -52,6 +52,7 @@ export function deliveryFields(p) {
     return {
       op: c.op, addon: String(c.addon), addonName: String(c.addonName || c.addon), item: c.item,
       answer: c.item.type === 'inbox' || c.op !== 'add' ? '' : String(c.answer || 'me'),
+      oldAnswer: c.op === 'add' ? String(c.oldAnswer || '') : '',
       before: Array.isArray(c.before) ? c.before : [], after: Array.isArray(c.after) ? c.after : [],
     }
   } catch {
@@ -65,7 +66,9 @@ export function deliveryPlace(item, t) {
   let name = item?.name || ''
   if (item?.type === 'own') name = t('changes.delivery.type.own')
   else if (!name) name = t(item?.type === 'direct' ? 'changes.delivery.type.direct' : 'changes.delivery.type.chat')
-  return item?.bot ? `${name} · ${item.bot}` : name
+  if (item?.bot) name = `${name} · ${item.bot}`
+  // Set only when who may answer there is what changes.
+  return item?.answer ? `${name} (${t(`changes.delivery.who.${item.answer}`)})` : name
 }
 
 // A plugin proposal is an action of the plugins tool of an assistant chat

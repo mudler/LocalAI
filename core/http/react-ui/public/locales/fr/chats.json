@@ -1347,7 +1347,8 @@
       "help": "Rien ne change tant que vous n'avez pas confirmé.",
       "title": {
         "add": "Envoyer les messages de {{addon}} à {{place}} ?",
-        "remove": "Ne plus envoyer les messages de {{addon}} à {{place}} ?"
+        "remove": "Ne plus envoyer les messages de {{addon}} à {{place}} ?",
+        "answer": "Changer qui peut répondre à {{addon}} dans {{place}} : de {{old}} à {{new}} ?"
       },
       "addon": "Module",
       "place": "Destination",
@@ -1367,6 +1368,16 @@
         "direct": "Une conversation directe",
         "chat": "Un canal",
         "inbox": "Notifications LocalAI"
+      },
+      "who": {
+        "me": "vous seulement",
+        "verified": "les personnes vérifiées",
+        "everyone": "tout le monde dans la conversation"
+      },
+      "warn": {
+        "readers": "Tout le monde dans cette conversation peut les lire, y compris des personnes que vous n'avez pas vérifiées.",
+        "any": "{{addon}} peut y envoyer n'importe lequel de ses messages.",
+        "everyone": "Avec « Tout le monde », tout membre pourra approuver un travail en votre nom."
       }
     }
   },

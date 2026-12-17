@@ -698,6 +698,8 @@ type accessState struct {
 	// the MCP tools and the LocalAI client tools and no other permission. It
 	// is per instance: each turn takes it from the stored record at its start.
 	standing map[string]*session.SetBy
+	// byItself marks the chats whose running turn no person's message started.
+	byItself map[string]bool
 	// turns is the last number given to a heldGrant.
 	turns uint64
 	log   []AccessEvent
@@ -974,6 +976,27 @@ func (a *accessState) setStanding(chat string, by *session.SetBy) {
 		a.standing = map[string]*session.SetBy{}
 	}
 	a.standing[chat] = by.Clone()
+}
+
+// setSelfStarted records whether the turn of chat that starts was started by
+// no message of a person: a loop, a wait, a goal, a report or the host.
+func (a *accessState) setSelfStarted(chat string, by bool) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if !by {
+		delete(a.byItself, chat)
+		return
+	}
+	if a.byItself == nil {
+		a.byItself = map[string]bool{}
+	}
+	a.byItself[chat] = true
+}
+
+func (a *accessState) selfStarted(chat string) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.byItself[chat]
 }
 
 // standingOf is the record of the running turn of chat, or nil.

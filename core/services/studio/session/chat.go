@@ -63,6 +63,9 @@ type Message struct {
 	// Typed says the owner of a messaging chat typed the message at the web UI.
 	// A message the server sends by itself never has it.
 	Typed bool
+	// Report marks the result of a sub-agent that the server brings to its
+	// parent chat.
+	Report bool
 	// SetBy is set on a message that a loop, a wait or a sub-agent of a
 	// messaging chat sends by itself (see SetBy). Only the server sets it.
 	SetBy *SetBy

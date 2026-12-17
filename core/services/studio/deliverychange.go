@@ -9,7 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
+	"strconv"
 
 	"github.com/mudler/LocalAI/core/services/addons/delegations"
 	"github.com/mudler/LocalAI/core/services/notify"
@@ -65,6 +65,9 @@ type deliveryItem struct {
 	Name string `json:"name,omitempty"`
 	Type string `json:"type"`
 	Bot  string `json:"bot,omitempty"`
+	// Answer is who may answer there. It is set only when that is what
+	// changes.
+	Answer string `json:"answer,omitempty"`
 }
 
 // deliveryContent is the content of a delivery proposal. The interface draws
@@ -74,11 +77,14 @@ type deliveryContent struct {
 	Addon     string `json:"addon"`
 	AddonName string `json:"addonName"`
 	// Place is the ID of the place, as Places lists it.
-	Place  string         `json:"place"`
-	Item   deliveryItem   `json:"item"`
-	Answer string         `json:"answer,omitempty"`
-	Before []deliveryItem `json:"before"`
-	After  []deliveryItem `json:"after"`
+	Place  string       `json:"place"`
+	Item   deliveryItem `json:"item"`
+	Answer string       `json:"answer,omitempty"`
+	// OldAnswer is who may answer there now, when the add-on already sends
+	// there and only that changes.
+	OldAnswer string         `json:"oldAnswer,omitempty"`
+	Before    []deliveryItem `json:"before"`
+	After     []deliveryItem `json:"after"`
 	// State is what the grants and the connection were at the proposal: a
 	// confirmation after either changed is refused.
 	State string `json:"state"`
@@ -128,28 +134,46 @@ func (c *Changes) deliveryKind() proposals.Kind {
 	}
 }
 
-// deliveryState is a fingerprint of the places of one add-on and of the
-// connection of the change.
-func (c *Connectors) deliveryState(ctx context.Context, owner, addonID, binding string) (string, error) {
+// deliveryState is a fingerprint of what the person is shown: the places of
+// one add-on with their names and connections, and for the place of the change
+// its name, whether anyone verified it and the connection. It is JSON, so that
+// no name can pass for a separator.
+func (c *Connectors) deliveryState(ctx context.Context, owner, addonID, binding, place string) (string, error) {
 	d, _, err := c.o.AddonActions.Get(ctx, owner, addonID)
 	if err != nil {
 		return "", err
 	}
-	var parts []string
+	var parts [][]string
 	for _, conn := range d.Places() {
+		name := ""
+		if b, err := c.o.Store.GetBinding(ctx, conn.Binding); err == nil {
+			name = b.Name
+		}
 		for _, p := range conn.Places {
-			parts = append(parts, strings.Join([]string{conn.Binding, p.Chat, p.Answer, p.Nonce}, "\x00"))
+			parts = append(parts, []string{conn.Binding, name, p.Chat, p.Label, p.Answer, p.Nonce})
 		}
 	}
-	slices.Sort(parts)
+	slices.SortFunc(parts, slices.Compare[[]string])
 	if binding != "" && binding != delegations.InboxPlace {
 		b, err := c.o.Store.GetBinding(ctx, binding)
 		if err != nil {
 			return "", err
 		}
-		parts = append(parts, fmt.Sprintf("%s\x00%s\x00%s\x00%t", b.ID, b.AddonID, b.Kind, b.Enabled))
+		target := []string{b.ID, b.Name, b.AddonID, b.Kind, strconv.FormatBool(b.Enabled)}
+		listed, _, err := c.Places(ctx, owner, PlaceQuery{AddonID: addonID})
+		if err != nil {
+			return "", err
+		}
+		if i := slices.IndexFunc(listed, func(p Place) bool { return p.ID == place }); i >= 0 {
+			target = append(target, listed[i].Name, listed[i].Type, strconv.FormatBool(listed[i].Unverified))
+		}
+		parts = append(parts, target)
 	}
-	sum := sha256.Sum256([]byte(strings.Join(parts, "\x01")))
+	raw, err := json.Marshal(parts)
+	if err != nil {
+		return "", err
+	}
+	sum := sha256.Sum256(raw)
 	return hex.EncodeToString(sum[:16]), nil
 }
 
@@ -206,7 +230,7 @@ func (s *Service) checkDeliveryChange(ctx context.Context, in proposals.ApplyInp
 			return fmt.Errorf("%w: the place is not available any more", ErrTargetChanged)
 		}
 	}
-	state, err := conns.deliveryState(ctx, in.Owner, content.Addon, binding)
+	state, err := conns.deliveryState(ctx, in.Owner, content.Addon, binding, content.Place)
 	if err != nil {
 		return err
 	}

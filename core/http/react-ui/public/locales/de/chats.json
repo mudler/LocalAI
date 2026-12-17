@@ -1347,7 +1347,8 @@
       "help": "Nichts ändert sich, bis du bestätigst.",
       "title": {
         "add": "Nachrichten von {{addon}} an {{place}} senden?",
-        "remove": "Keine Nachrichten von {{addon}} mehr an {{place}} senden?"
+        "remove": "Keine Nachrichten von {{addon}} mehr an {{place}} senden?",
+        "answer": "Ändern, wer {{addon}} in {{place}} antworten darf: von {{old}} zu {{new}}?"
       },
       "addon": "Add-on",
       "place": "Ort",
@@ -1367,6 +1368,16 @@
         "direct": "Ein Direktchat",
         "chat": "Ein Kanal",
         "inbox": "LocalAI-Benachrichtigungen"
+      },
+      "who": {
+        "me": "nur du",
+        "verified": "verifizierte Personen",
+        "everyone": "alle im Chat"
+      },
+      "warn": {
+        "readers": "Alle in diesem Chat können sie lesen, auch Personen, die du nicht verifiziert hast.",
+        "any": "{{addon}} kann dorthin jede seiner Nachrichten senden.",
+        "everyone": "Mit „Alle“ kann jedes Mitglied Arbeiten in deinem Namen genehmigen."
       }
     }
   },

@@ -1723,7 +1723,8 @@
       "help": "在您确认之前不会有任何更改。",
       "title": {
         "add": "将 {{addon}} 的消息发送到 {{place}}？",
-        "remove": "停止将 {{addon}} 的消息发送到 {{place}}？"
+        "remove": "停止将 {{addon}} 的消息发送到 {{place}}？",
+        "answer": "将 {{place}} 中可以回复 {{addon}} 的人从{{old}}改为{{new}}？"
       },
       "addon": "插件",
       "place": "位置",
@@ -1743,6 +1744,16 @@
         "direct": "私聊",
         "chat": "频道",
         "inbox": "LocalAI 通知"
+      },
+      "who": {
+        "me": "仅您本人",
+        "verified": "已验证的人员",
+        "everyone": "聊天中的所有人"
+      },
+      "warn": {
+        "readers": "该聊天中的所有人都能看到这些消息，包括您未验证的人。",
+        "any": "{{addon}} 可以向那里发送它的任何消息。",
+        "everyone": "选择“所有人”后，任何成员都可以以您的名义批准工作。"
       }
     }
   },

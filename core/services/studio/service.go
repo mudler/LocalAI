@@ -1950,6 +1950,7 @@ func (s *Service) startTurn(ctx context.Context, p, conv, runID string, msg sess
 	k := key(p, conv)
 	// The tools of the turn are built with what its record holds now.
 	s.access.setStanding(conv, s.standingFor(ctx, p, conv, msg))
+	s.access.setSelfStarted(conv, msg.Loop != nil || msg.Goal || msg.Report || msg.Resume || msg.HostNote != "" || msg.SetBy != nil)
 	// Before the turn: its tools write to the place of the chat. A turn that
 	// does not start leaves the place as it was.
 	before, had := s.chatDestination(ctx, p, conv)
