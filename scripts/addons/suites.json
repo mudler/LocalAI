@@ -7319,7 +7319,10 @@
       "go: asks an owner that cannot answer once for the whole build",
       "go: is asked once by readers that ask together, and timed",
       "go: is never what a tool call is checked against",
-      "go: is not read after the build ended"
+      "go: is not read after the build ended",
+      "go: reaches the caller and clears on success",
+      "go: reaches the caller and clears on failure",
+      "go: reaches the caller and clears on cancel"
     ]
   },
   "tables-admin": {
@@ -9045,7 +9048,9 @@
       "never redirects a missing, invalid, stale or unauthorized target to another connection or the inbox",
       "checks the selected agent's resource limit and refuses a failed lookup",
       "lists an agent that holds a role before one that holds none, and names it first",
-      "runs an agent without a role only when the add-on names it"
+      "runs an agent without a role only when the add-on names it",
+      "for an agent named by ID",
+      "for an agent named by role"
     ],
     "report": ".cache/addons/logs/host-admission.json"
   },
