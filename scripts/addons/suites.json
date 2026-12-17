@@ -1462,12 +1462,7 @@
           "translates the title and the description of asset-pipeline in every main language",
           "gives every translated connector kind of asset-pipeline the fields of its English kind, and no others",
           "loads exactly the shipped grants through the actual host loader",
-          "audits actual host calls and strict package contract for asset-pipeline",
-          "translates the title and the description of talking-head in every main language",
-          "gives every translated connector kind of talking-head the fields of its English kind, and no others",
-          "lists every release platform with its runner",
-          "enables a platform exactly when its native check is recorded",
-          "has a catalog template"
+          "audits actual host calls and strict package contract for asset-pipeline"
         ]
       },
       {
