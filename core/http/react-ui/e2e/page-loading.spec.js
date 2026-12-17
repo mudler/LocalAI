@@ -52,10 +52,11 @@ test('the loading preview keeps the sidebar usable until navigation', async ({ p
   await expect(ripple).toBeVisible()
   const wave = () => ripple.evaluate(el => {
     const style = getComputedStyle(el, '::before')
-    return { mask: style.maskImage, color: style.color }
+    return { mask: style.maskImage, background: style.backgroundImage, color: style.color }
   })
   const initial = await wave()
-  expect(initial.mask).toContain('url(')
+  expect(initial.mask).toBe('none')
+  expect(initial.background).toContain('radial-gradient')
   await page.locator('.sidebar-footer > .theme-toggle').click()
   await expect.poll(async () => (await wave()).color).not.toBe(initial.color)
   await page.locator('#app-sidebar a[href="/app"]').first().click()

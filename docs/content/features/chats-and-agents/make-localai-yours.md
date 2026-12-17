@@ -552,8 +552,9 @@ LocalAI follows your device’s reduced motion setting. Turn it on to fold the
 sidebar and move between sections without sliding, and to keep background
 videos still. You can change the setting while LocalAI is open.
 
-When a page takes more than 200 ms to load, a soft, grainy ripple spreads from the
-centre of the screen to the corners. It uses a pale highlight in light mode and your
+When a page takes more than 200 ms to load, a soft ripple spreads from the centre
+of the screen to the corners. The background grain stays still as the wave
+passes over it. The ripple uses a pale highlight in light mode and your
 theme’s accent colour in dark mode. With reduced motion
 enabled, two faint rings stay still until the page loads.
 
