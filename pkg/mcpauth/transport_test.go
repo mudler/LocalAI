@@ -44,7 +44,7 @@ var _ = Describe("Shared MCP authentication", func() {
 		base = func(r *http.Request) (*http.Response, error) {
 			requests = append(requests, r)
 			if r.Body != nil {
-				defer r.Body.Close()
+				defer func() { _ = r.Body.Close() }()
 				body, err := io.ReadAll(r.Body)
 				Expect(err).NotTo(HaveOccurred())
 				bodies = append(bodies, string(body))
@@ -63,7 +63,7 @@ var _ = Describe("Shared MCP authentication", func() {
 			resp, err := rt.RoundTrip(req)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(resp.StatusCode).To(Equal(401))
-			resp.Body.Close()
+			_ = resp.Body.Close()
 			Expect(req.Header).To(BeEmpty())
 		}
 		Expect(requests).To(HaveLen(3))
@@ -100,7 +100,7 @@ var _ = Describe("Shared MCP authentication", func() {
 			return
 		}
 		Expect(err).NotTo(HaveOccurred())
-		defer res.Body.Close()
+		defer func() { _ = res.Body.Close() }()
 		Expect(res.StatusCode).To(Equal(401))
 		Expect(requests).To(HaveLen(2))
 		Expect(requests[1].Header.Get("Authorization")).To(Equal("Bearer replacement"))

@@ -99,7 +99,7 @@ var _ = Describe("Chats MCP connectors OAuth", func() {
 			case "/.well-known/oauth-authorization-server":
 				reply(map[string]any{
 					"issuer":                                         base,
-					"authorization_endpoint":                         base + "/authorize",
+					"authorization_endpoint":                         base + "/authorize?tenant=demo",
 					"token_endpoint":                                 base + "/token",
 					"registration_endpoint":                          base + "/register",
 					"revocation_endpoint":                            base + "/revoke",
@@ -119,12 +119,12 @@ var _ = Describe("Chats MCP connectors OAuth", func() {
 				reply(map[string]string{"client_id": "localai"})
 			case "/authorize":
 				q := r.URL.Query()
-				if q.Get("client_id") != "localai" || q.Get("redirect_uri") != callback || q.Get("resource") != resource || q.Get("scope") != "read" || q.Get("code_challenge_method") != "S256" || q.Get("response_type") != "code" || q.Get("state") == "" {
+				if q.Get("tenant") != "demo" || q.Get("client_id") != "localai" || q.Get("redirect_uri") != callback || q.Get("resource") != resource || q.Get("scope") != "read" || q.Get("code_challenge_method") != "S256" || q.Get("response_type") != "code" || q.Get("state") == "" {
 					w.WriteHeader(400)
 					return
 				}
 				if r.Method == http.MethodGet {
-					fmt.Fprint(w, "Sign in and allow read access")
+					_, _ = fmt.Fprint(w, "Sign in and allow read access")
 					return
 				}
 				challenge.Store(q.Get("code_challenge"))
@@ -181,7 +181,7 @@ var _ = Describe("Chats MCP connectors OAuth", func() {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		resp, err := browser.Do(req)
 		Expect(err).NotTo(HaveOccurred())
-		defer resp.Body.Close()
+		defer func() { _ = resp.Body.Close() }()
 		data, err := io.ReadAll(resp.Body)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(resp.StatusCode).To(Equal(status), string(data))

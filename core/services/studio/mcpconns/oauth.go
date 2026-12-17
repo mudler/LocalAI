@@ -4,17 +4,18 @@ package mcpconns
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
 	"errors"
 	"net/url"
 	"strings"
 	"time"
 
-	"golang.org/x/oauth2"
-
 	"github.com/mudler/LocalAI/core/privacy"
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
 	"github.com/mudler/LocalAI/core/services/studio/oauthtoken"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
+	"github.com/mudler/LocalAI/pkg/randtoken"
 )
 
 // oauthSecrets is sealed together with the connector's other credentials.
@@ -172,10 +173,18 @@ func (s *Service) StartOAuth(ctx context.Context, user, id, callback, document s
 		return LoginStart{}, err
 	}
 
+	target, err := url.Parse(endpoint)
+	if err != nil {
+		return LoginStart{}, bad("invalid OAuth authorization endpoint")
+	}
+	verifier, err := randtoken.Base64URL(32)
+	if err != nil {
+		return LoginStart{}, err
+	}
 	login := &pendingLogin{
 		Provider: p, Scopes: scopes,
 		State: id + "." + rand.Text(), Nonce: rand.Text(),
-		Verifier: oauth2.GenerateVerifier(),
+		Verifier: verifier,
 		Expires:  s.o.Clock().UTC().Add(connectors.LoginStateTTL),
 	}
 	sec.OAuth.Pending = login
@@ -183,9 +192,20 @@ func (s *Service) StartOAuth(ctx context.Context, user, id, callback, document s
 		return LoginStart{}, err
 	}
 
-	cfg := oauth2.Config{ClientID: p.ClientID, RedirectURL: callback, Scopes: scopes, Endpoint: oauth2.Endpoint{AuthURL: endpoint}}
-	target := cfg.AuthCodeURL(login.State, oauth2.S256ChallengeOption(login.Verifier), oauth2.SetAuthURLParam("resource", c.URL))
-	return LoginStart{URL: target, State: login.State, Nonce: login.Nonce, Expires: login.Expires}, nil
+	challenge := sha256.Sum256([]byte(verifier))
+	q := target.Query()
+	q.Set("response_type", "code")
+	q.Set("client_id", p.ClientID)
+	q.Set("redirect_uri", callback)
+	q.Set("state", login.State)
+	q.Set("resource", c.URL)
+	q.Set("code_challenge_method", contract.OAuthPKCES256)
+	q.Set("code_challenge", base64.RawURLEncoding.EncodeToString(challenge[:]))
+	if len(scopes) > 0 {
+		q.Set("scope", strings.Join(scopes, " "))
+	}
+	target.RawQuery = q.Encode()
+	return LoginStart{URL: target.String(), State: login.State, Nonce: login.Nonce, Expires: login.Expires}, nil
 }
 
 var (

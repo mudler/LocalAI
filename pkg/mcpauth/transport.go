@@ -122,13 +122,13 @@ func (t *Transport) RoundTrip(r *http.Request) (*http.Response, error) {
 		return res, err
 	}
 	if res.StatusCode == http.StatusForbidden && Challenge(res.Header)["error"] == "insufficient_scope" {
-		res.Body.Close()
+		_ = res.Body.Close()
 		return nil, errors.New("403 insufficient OAuth scope, review the MCP server permissions")
 	}
 	if res.StatusCode != http.StatusUnauthorized {
 		return res, nil
 	}
-	res.Body.Close()
+	_ = res.Body.Close()
 
 	fresh, err := renewable.Refresh(r.Context(), token)
 	if err != nil {
@@ -155,7 +155,7 @@ func safeRetryBody(req *http.Request) (io.ReadCloser, bool) {
 	if err != nil {
 		return nil, false
 	}
-	defer body.Close()
+	defer func() { _ = body.Close() }()
 	var rpc struct {
 		Method string `json:"method"`
 	}

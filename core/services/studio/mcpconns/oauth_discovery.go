@@ -55,7 +55,7 @@ func resourceMetadata(ctx context.Context, hc *http.Client, resource string) (*o
 	if err != nil {
 		return nil, "", bad("could not reach the MCP server for OAuth discovery")
 	}
-	res.Body.Close()
+	_ = res.Body.Close()
 	var params map[string]string
 	if res.StatusCode == http.StatusUnauthorized || res.StatusCode == http.StatusForbidden {
 		params = mcpauth.Challenge(res.Header)
@@ -111,7 +111,7 @@ func metadataJSON(ctx context.Context, hc *http.Client, endpoint string, body, a
 	if err != nil {
 		return 0
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return resp.StatusCode
 	}
