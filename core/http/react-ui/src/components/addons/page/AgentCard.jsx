@@ -5,7 +5,8 @@ import Icon from '../../Icon'
 import ActionMenu from '../../ActionMenu'
 import { Button, Callout, Tag } from '../../ui'
 import { monogram } from '../addonState'
-import { addonTool, agentName, emptyRoles, keyWords, missingAddonGrant } from '../../../addons/delegationModel'
+import { addonTool, agentName, emptyRoles, keyWords, missingAddonGrant, runTools } from '../../../addons/delegationModel'
+import FollowOffer from './FollowOffer'
 
 // One agent the add-on may use: who it is, what it needs and has, and the way
 // to its tools. An empty one is the choice of an agent. When the add-on
@@ -53,7 +54,9 @@ export default function AgentCard({ app, setup, row, number, onTools, onNavigate
   }
 
   const own = read && !read.unavailable && read.tools.some(x => addonTool(x.name)?.addon === app.id)
-  const grantMissing = asks.run && read && !read.unavailable && missingAddonGrant(row.agentTools, read.tools, read.acts)
+  const on = read ? runTools(read, row) : []
+  const grantMissing = asks.run && read && !read.unavailable && missingAddonGrant(on, read.tools, read.acts)
+  const away = read ? read.tools.filter(x => x.standIn || (x.unavailable && on.includes(x.name))) : []
   const mayAct = asks.run && read && !read.unavailable && (read.acts.includes('act.addons') || read.acts.includes(`act.addons:${app.id}`))
   return (
     <div className="ao-agent" data-testid="delegation-agent-block" data-agent={row.agent}>
@@ -85,7 +88,8 @@ export default function AgentCard({ app, setup, row, number, onTools, onNavigate
         {own && <Tag tone="ok" icon="check">{t('setup.hasAddon')}</Tag>}
         {mayAct && <Tag tone="ok" icon="check">{t('setup.mayAct')}</Tag>}
         {grantMissing && <Tag tone="warn" icon="warning">{t('setup.mayNotAct')}</Tag>}
-        {read && !read.unavailable && <Tag testId="delegation-tool-count">{t('setup.toolCount', { ticked: row.agentTools.length, count: read.tools.length })}</Tag>}
+        {read && !read.unavailable && <Tag testId="delegation-tool-count">{t(row.toolMode === 'inherit' ? 'setup.toolCountFollows' : 'setup.toolCount', { ticked: on.length, count: read.tools.filter(x => !x.standIn).length })}</Tag>}
+        {away.length > 0 && <Tag tone="warn" icon="clock" testId="delegation-tools-away">{t('setup.toolsAway', { count: away.length })}</Tag>}
       </div>
       {view.serverRunsAtOnce > 0 && (
         <p className="ao-agent__limit" data-testid="delegation-runs-limit" data-limited={limit > 0 || undefined}>
@@ -99,6 +103,9 @@ export default function AgentCard({ app, setup, row, number, onTools, onNavigate
             {t(limit > 0 ? 'setup.runsLimit.change' : 'setup.runsLimit.add')}
           </Button>
         </p>
+      )}
+      {view.inheritTools && row.toolMode === 'list' && read && !read.unavailable && (
+        <FollowOffer app={app} title={app.title || app.id} read={read} row={row} busy={busy} onChange={(patch) => setup.setTools(row.key, patch)} />
       )}
       {was?.reconfirm && (
         <Callout tone="warn" testId="delegation-reconfirm">

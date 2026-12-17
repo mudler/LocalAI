@@ -176,11 +176,31 @@ func (a *Application) addonRunPolicy(ctx context.Context, owner, delegationID, a
 	if !found {
 		return pol, true, nil
 	}
-	pol.AgentID, pol.Acts = ag.Agent, ag.Acts
+	follows := false
+	if ag.Inherits() {
+		facts, ok, err := a.addonFacts(ctx, d.AddonID)
+		if err != nil {
+			return studio.AddonRunPolicy{}, false, err
+		}
+		follows = ok && facts.RunTools
+	}
+	return agentRunPolicy(d.AddonID, ag, follows), true, nil
+}
+
+// agentRunPolicy is the choice for one agent as its runs take it. follows says
+// that the installed version of the add-on takes the inherit mode: without it
+// the runs have the listed tools, as before the mode.
+func agentRunPolicy(addonID string, ag delegations.DelegatedAgent, follows bool) studio.AddonRunPolicy {
+	pol := studio.AddonRunPolicy{AddonID: addonID, AgentID: ag.Agent, Acts: ag.Acts}
+	if ag.Inherits() {
+		// The excluded tools are not on the list, so they stay off also
+		// without the mode.
+		pol.Inherit, pol.Excluded = follows, ag.Excluded
+	}
 	for _, t := range ag.Tools {
 		pol.Tools = append(pol.Tools, studio.AddonRunTool{Name: t.Name, Source: t.Source, Hash: t.Hash})
 	}
-	return pol, true, nil
+	return pol
 }
 
 // Tools lists the tools that a run of the agent would have now.
@@ -464,7 +484,7 @@ func factsOf(list []apps.App, addonID string) (hostops.AddonFacts, bool) {
 		if app.ID != addonID || !app.Enabled {
 			continue
 		}
-		facts := hostops.AddonFacts{Name: app.Title, Purposes: app.Delegation.PurposeIDs(), Roles: app.Delegation.RoleIDs(), FeatureLevel: app.FeatureLevel}
+		facts := hostops.AddonFacts{Name: app.Title, Purposes: app.Delegation.PurposeIDs(), Roles: app.Delegation.RoleIDs(), FeatureLevel: app.FeatureLevel, RunTools: app.Delegation.RunsFollowAgent()}
 		if app.UI != nil {
 			facts.Pages = app.UI.Pages
 		}

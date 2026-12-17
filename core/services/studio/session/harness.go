@@ -104,6 +104,9 @@ type Tool struct {
 	// can tell that the built-in serves in its place. The harness does not
 	// read it.
 	StandInFor []string
+	// StandIn is set on the stand-in tool of an add-on that cannot work now.
+	// It is not a tool of the agent: the harness does not read it.
+	StandIn bool
 	// Deferrable is set on a tool of an add-on that the add-on marked deferred:
 	// the chat may serve it through the tool search (see
 	// studio.deferrableAddonTools). The harness does not read it.

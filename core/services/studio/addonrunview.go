@@ -198,6 +198,10 @@ func policyPrint(p AddonRunPolicy) string {
 	slices.Sort(acts)
 	var b strings.Builder
 	b.WriteString(p.AddonID + "\x01" + p.AgentID + "\x01" + strings.Join(acts, ","))
+	if p.Inherit {
+		b.WriteString("\x01inherit")
+	}
+	b.WriteString("\x01" + strings.Join(p.Excluded, "\x02"))
 	for _, t := range p.Tools {
 		b.WriteString("\x01" + t.Name + "\x02" + t.Source + "\x02" + t.Hash)
 	}

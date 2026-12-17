@@ -1664,7 +1664,10 @@
       "off": "Koneksi ini mati: pesan menunggu sampai Anda menyalakannya.",
       "unavailable": "Koneksi ini tidak dapat menerima pesan.",
       "noChat": "Koneksi ini tidak memiliki obrolan notifikasi untuk pengiriman default."
-    }
+    },
+    "introAgentFollows": "Add-on ini meminta memakai sebagian milik Anda saat Anda tidak memakainya. Pilih apa yang boleh dipakai. Ia melihat nama pilihan Anda, serta nama alat yang boleh dipakai prosesnya dan asal tiap alat. Anda dapat menghentikannya kapan saja.",
+    "agentToolsNoteFollows": "Prosesnya mendapat alat agen: semua yang dimiliki sekarang dan semua yang didapat nanti, dari Anda, pembaruan add-on, atau server yang terhubung, tanpa bertanya lagi. Ini termasuk alat yang mengubah, mengirim, atau membelanjakan, sejauh diizinkan izin agen. Matikan yang tidak boleh dimiliki proses.",
+    "toolCallsNoteFollows": "Add-on dapat mencari informasi sendiri, juga saat Anda tidak memakainya dan tanpa bertanya kepada agen. Ia melihat hasilnya. Ia hanya memakai alat baca: yang sejak awal diizinkan atau yang pernah Anda centang, tidak pernah yang Anda matikan dan tidak pernah yang dapat mengubah sesuatu, mengirim pesan, atau membelanjakan uang."
   },
   "blocked": {
     "label": "Dibagikan kepada Anda di add-on yang tidak dapat Anda gunakan",
@@ -1802,7 +1805,9 @@
       "inboxOff": "notifikasi dinonaktifkan",
       "roleGiven": "{{name}} untuk {{role}}",
       "roleTaken": "{{name}} tidak lagi untuk {{role}}",
-      "purposes": "{{purposes}} di {{name}}"
+      "purposes": "{{purposes}} di {{name}}",
+      "followsAgent": "{{name}} mengikuti alat agen",
+      "followsList": "{{name}} memakai daftar alat tetap"
     },
     "needs": {
       "chip_one": "{{count}} perlu tindakan Anda",
@@ -1826,7 +1831,7 @@
       },
       "noGrant": {
         "title": "{{name}} tidak boleh menjalankan aksi add-on sendiri",
-        "text": "Proses berhenti pada alat tercentang pertama yang mengubah sesuatu. Izinkan pada agen, atau hapus centangnya."
+        "text": "Proses berhenti pada alat diizinkan pertama yang mengubah sesuatu. Izinkan pada agen, atau matikan alat tersebut."
       },
       "agentGone": {
         "title": "Agen yang Anda pilih sudah tidak ada",
@@ -1890,7 +1895,11 @@
     },
     "defaultChip": "Bawaan",
     "sendsTo": "Add-on ini akan mengirim pesan ke {{chat}} di {{connection}}, kecuali ada koneksi lain yang dipilih di dalamnya. Siapa pun di obrolan itu dapat membacanya.",
-    "sendsToNoun": "Setiap {{noun}} tanpa pilihan sendiri akan mengirim pesan ke {{chat}} di {{connection}}. Siapa pun di obrolan itu dapat membacanya."
+    "sendsToNoun": "Setiap {{noun}} tanpa pilihan sendiri akan mengirim pesan ke {{chat}} di {{connection}}. Siapa pun di obrolan itu dapat membacanya.",
+    "toolCountFollows_one": "{{ticked}} dari {{count}} alat aktif",
+    "toolCountFollows_other": "{{ticked}} dari {{count}} alat aktif",
+    "toolsAway_one": "{{count}} sedang tidak tersedia",
+    "toolsAway_other": "{{count}} sedang tidak tersedia"
   },
   "rail": {
     "title": "Yang boleh dilakukan untuk Anda",
@@ -1917,7 +1926,10 @@
     "seesTools": "Ia melihat nama pilihan Anda dan alat yang Anda centang.",
     "stop": "Hentikan semua",
     "route": "{{purposes}} di {{name}}",
-    "remindersOnly": "Dipilih hanya untuk pengingat. Simpan lagi penyiapan Anda agar add-on boleh memakainya."
+    "remindersOnly": "Dipilih hanya untuk pengingat. Simpan lagi penyiapan Anda agar add-on boleh memakainya.",
+    "toolsFollows": "Memakai alat agen Anda, kecuali yang Anda matikan",
+    "toolCallsFollows": "Memakai alat baca yang diizinkan, juga saat Anda tidak ada",
+    "seesToolsFollows": "Ia melihat nama pilihan Anda dan alat yang boleh dipakai prosesnya."
   },
   "picker": {
     "title": "Alat untuk {{name}}",
@@ -1956,7 +1968,12 @@
     "noneInFilter": "Tidak ada alat jenis ini",
     "noMatchBody": "Hanya alat milik agen yang ditampilkan. Tambahkan alat ke agen agar muncul di sini.",
     "private": "Alat ini membaca file, dokumen, atau koleksi milik Anda sendiri, jadi awalnya mati. Jika Anda mencentangnya, proses agen boleh memakainya. Add-on tidak pernah menjalankannya sendiri.",
-    "readsYours": "Membaca data Anda sendiri"
+    "readsYours": "Membaca data Anda sendiri",
+    "on": "Aktif: {{ticked}} dari {{total}}",
+    "groupOn": "{{ticked}} dari {{count}} aktif",
+    "unavailableNow": "Sedang tidak tersedia",
+    "standInFollows": "Sedang tidak tersedia: {{names}}. Alatnya tidak ditampilkan. Tetap diizinkan kecuali sudah Anda matikan sebelumnya.",
+    "standInList": "Sedang tidak tersedia: {{names}}. Alatnya tidak ditampilkan. Yang Anda centang tetap diizinkan."
   },
   "permissions": {
     "plain": "Yang nonaktif di sini tidak bisa dilakukan add-on.",
@@ -2131,7 +2148,7 @@
     "onItsOwn": "Dengan sendirinya, {{name}} boleh: {{grants}}.",
     "stopsTitle": "Proses akan berhenti pada alat pertama yang mengubah sesuatu",
     "allow": "Izinkan",
-    "stopsText": "Anda mencentang alat add-on yang mengubah sesuatu, dan agen tidak boleh melakukan ini: {{grant}}.",
+    "stopsText": "Alat add-on yang mengubah sesuatu diizinkan, dan agen tidak boleh melakukan ini: {{grant}}.",
     "reviewTools": "Alat yang boleh dipakai add-on",
     "toolsRead_one": "{{count}} alat yang hanya membaca",
     "toolsRead_other": "{{count}} alat yang hanya membaca",
@@ -2247,5 +2264,13 @@
       "older": "Pustaka menawarkan versi yang lebih lama daripada versi yang menulis data. Tidak ada yang diubah.",
       "publisher": "Penerbit lain menandatangani versi sebelumnya dari add-on ini, sehingga datanya tidak dapat dipindahkan. Tidak ada yang diubah."
     }
+  },
+  "follow": {
+    "title": "Ikuti alat agen",
+    "text": "Proses mendapat semua alat agen, termasuk yang ditambahkan nanti, kecuali yang Anda matikan. Anda tidak lagi mencentangnya di sini.",
+    "switch": "Ikuti agen",
+    "adds_one": "Menambah {{count}} alat: {{names}}",
+    "adds_other": "Menambah {{count}} alat: {{names}}",
+    "addsNone": "Tidak menambah alat saat ini."
   }
 }

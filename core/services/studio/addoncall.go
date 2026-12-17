@@ -51,7 +51,7 @@ func (s *Service) CallAddonTool(ctx context.Context, owner, delegationID, agentI
 		return "", false, err
 	}
 	i := slices.IndexFunc(pol.Tools, func(t AddonRunTool) bool { return t.Name == name })
-	if !ok || pol.AgentID == "" || pol.AgentID != agentID || i < 0 {
+	if !ok || pol.AgentID == "" || pol.AgentID != agentID || i < 0 || slices.Contains(pol.Excluded, name) {
 		return "", false, ErrAddonToolNotAllowed
 	}
 	ticked := pol.Tools[i]

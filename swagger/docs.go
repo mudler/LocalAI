@@ -29384,6 +29384,12 @@ const docTemplate = `{
                         "type": "string"
                     }
                 },
+                "excludedTools": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "reconfirm": {
                     "type": "boolean"
                 },
@@ -29394,6 +29400,14 @@ const docTemplate = `{
                         "type": "string"
                     }
                 },
+                "toolMode": {
+                    "description": "ToolMode is \"inherit\" when a run has every tool of the agent but\nExcludedTools, and absent when it has AgentTools only. AgentTools are\nin both modes what tool.call may run.",
+                    "type": "string",
+                    "enum": [
+                        "inherit"
+                    ],
+                    "example": "inherit"
+                },
                 "toolsChanged": {
                     "type": "array",
                     "items": {
@@ -29403,6 +29417,13 @@ const docTemplate = `{
                 "toolsUnavailable": {
                     "description": "ToolsUnavailable says that the tools of the agent cannot be read now,\nfor example because its folder was deleted. AgentTools are then the\ntools the person allowed, as stored. A save may keep them or take some\naway, but cannot add one.",
                     "type": "boolean"
+                },
+                "unavailableTools": {
+                    "description": "UnavailableTools are the tools of AgentTools that the agent does not\nhave at this moment, such as those of an add-on that is starting. They\nstay allowed.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 }
             }
         },
@@ -29431,6 +29452,12 @@ const docTemplate = `{
                         "type": "string"
                     }
                 },
+                "excludedTools": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "keepChanged": {
                     "description": "KeepChanged says that the person saved without looking at this agent:\nthe stored tools that changed stay stored, and so off, and the stored\nact grants stay, so the read keeps asking for it (reconfirm).",
                     "type": "boolean"
@@ -29441,6 +29468,14 @@ const docTemplate = `{
                     "items": {
                         "type": "string"
                     }
+                },
+                "toolMode": {
+                    "description": "ToolMode is \"inherit\": the runs have every tool of the agent, also\nlater ones, but ExcludedTools; or \"list\": they have AgentTools only.\nAgentTools is in both modes what tool.call may run. Left out, the\nstored mode is kept: a tool of the stored list that is left out of\nAgentTools is then switched off, and a tool that is unavailable now is\nkept. Sent, the save says all: an unavailable tool left out of\nAgentTools is taken away.",
+                    "type": "string",
+                    "enum": [
+                        "inherit",
+                        "list"
+                    ]
                 }
             }
         },
@@ -29663,6 +29698,12 @@ const docTemplate = `{
                         "$ref": "#/definitions/addons.DelegationAgentChoice"
                     }
                 },
+                "excludedTools": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "inbox": {
                     "description": "Inbox is the person's agreement that the add-on adds notifications to\ntheir inbox (inbox.post), and that a message of connector.notify that\nno chosen connection can take goes there. It needs an add-on that asks\nfor inbox.post or connector.notify, and nothing else chosen.",
                     "type": "boolean"
@@ -29678,6 +29719,14 @@ const docTemplate = `{
                 "toolCalls": {
                     "description": "ToolCalls is the person's agreement that the add-on runs the ticked\ntools that only read itself, without the agent's model (tool.call). It\nneeds an agent and an add-on that asks for it.",
                     "type": "boolean"
+                },
+                "toolMode": {
+                    "description": "ToolMode is \"inherit\" or \"list\", and ExcludedTools the names of the\ntools switched off in the inherit mode. See DelegationAgentChoice.",
+                    "type": "string",
+                    "enum": [
+                        "inherit",
+                        "list"
+                    ]
                 }
             }
         },
@@ -29758,6 +29807,10 @@ const docTemplate = `{
                 },
                 "inboxRemindersOnly": {
                     "description": "InboxRemindersOnly says that the inbox shown here was chosen for\nreminders only and that the add-on now asks for an operation that would\nuse it. It does not use it until the person saves again.",
+                    "type": "boolean"
+                },
+                "inheritTools": {
+                    "description": "InheritTools says that the add-on lets runs follow the agent's tools\n(capabilities.delegation.runTools), so toolMode \"inherit\" may be saved.",
                     "type": "boolean"
                 },
                 "model": {
@@ -29872,10 +29925,17 @@ const docTemplate = `{
                     ],
                     "example": "builtin"
                 },
+                "standIn": {
+                    "type": "boolean"
+                },
                 "title": {
                     "description": "Title is a readable name of the tool and Description what it says it\ndoes: the words of whoever serves it, to show as plain text.",
                     "type": "string",
                     "example": "Current time"
+                },
+                "unavailable": {
+                    "description": "Unavailable says that the agent does not have the tool now: it is a\ntool the caller allowed or switched off before. StandIn says that the\nrow is not a tool but the note of an add-on that cannot work now.",
+                    "type": "boolean"
                 },
                 "writes": {
                     "description": "Writes says that the tool is not known to only read: it may write,\nsend or spend.",

@@ -245,6 +245,10 @@ definitions:
         items:
           type: string
         type: array
+      excludedTools:
+        items:
+          type: string
+        type: array
       reconfirm:
         type: boolean
       roles:
@@ -252,6 +256,15 @@ definitions:
         items:
           type: string
         type: array
+      toolMode:
+        description: |-
+          ToolMode is "inherit" when a run has every tool of the agent but
+          ExcludedTools, and absent when it has AgentTools only. AgentTools are
+          in both modes what tool.call may run.
+        enum:
+        - inherit
+        example: inherit
+        type: string
       toolsChanged:
         items:
           type: string
@@ -263,6 +276,14 @@ definitions:
           tools the person allowed, as stored. A save may keep them or take some
           away, but cannot add one.
         type: boolean
+      unavailableTools:
+        description: |-
+          UnavailableTools are the tools of AgentTools that the agent does not
+          have at this moment, such as those of an add-on that is starting. They
+          stay allowed.
+        items:
+          type: string
+        type: array
     type: object
   addons.DelegationAgentChoice:
     properties:
@@ -281,6 +302,10 @@ definitions:
         items:
           type: string
         type: array
+      excludedTools:
+        items:
+          type: string
+        type: array
       keepChanged:
         description: |-
           KeepChanged says that the person saved without looking at this agent:
@@ -295,6 +320,19 @@ definitions:
         items:
           type: string
         type: array
+      toolMode:
+        description: |-
+          ToolMode is "inherit": the runs have every tool of the agent, also
+          later ones, but ExcludedTools; or "list": they have AgentTools only.
+          AgentTools is in both modes what tool.call may run. Left out, the
+          stored mode is kept: a tool of the stored list that is left out of
+          AgentTools is then switched off, and a tool that is unavailable now is
+          kept. Sent, the save says all: an unavailable tool left out of
+          AgentTools is taken away.
+        enum:
+        - inherit
+        - list
+        type: string
     type: object
   addons.DelegationAgentOption:
     properties:
@@ -479,6 +517,10 @@ definitions:
         items:
           $ref: '#/definitions/addons.DelegationAgentChoice'
         type: array
+      excludedTools:
+        items:
+          type: string
+        type: array
       inbox:
         description: |-
           Inbox is the person's agreement that the add-on adds notifications to
@@ -501,6 +543,14 @@ definitions:
           tools that only read itself, without the agent's model (tool.call). It
           needs an agent and an add-on that asks for it.
         type: boolean
+      toolMode:
+        description: |-
+          ToolMode is "inherit" or "list", and ExcludedTools the names of the
+          tools switched off in the inherit mode. See DelegationAgentChoice.
+        enum:
+        - inherit
+        - list
+        type: string
     type: object
   addons.DelegationResponse:
     properties:
@@ -586,6 +636,11 @@ definitions:
           InboxRemindersOnly says that the inbox shown here was chosen for
           reminders only and that the add-on now asks for an operation that would
           use it. It does not use it until the person saves again.
+        type: boolean
+      inheritTools:
+        description: |-
+          InheritTools says that the add-on lets runs follow the agent's tools
+          (capabilities.delegation.runTools), so toolMode "inherit" may be saved.
         type: boolean
       model:
         type: string
@@ -703,12 +758,20 @@ definitions:
         - mcp
         example: builtin
         type: string
+      standIn:
+        type: boolean
       title:
         description: |-
           Title is a readable name of the tool and Description what it says it
           does: the words of whoever serves it, to show as plain text.
         example: Current time
         type: string
+      unavailable:
+        description: |-
+          Unavailable says that the agent does not have the tool now: it is a
+          tool the caller allowed or switched off before. StandIn says that the
+          row is not a tool but the note of an add-on that cannot work now.
+        type: boolean
       writes:
         description: |-
           Writes says that the tool is not known to only read: it may write,

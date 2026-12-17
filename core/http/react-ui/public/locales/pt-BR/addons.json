@@ -1664,7 +1664,10 @@
       "off": "Esta conexão está desligada: as mensagens esperam até você ligá-la.",
       "unavailable": "Esta conexão não pode receber mensagens.",
       "noChat": "Esta conexão não tem um chat de notificações para o envio padrão."
-    }
+    },
+    "introAgentFollows": "Este complemento pede para usar algumas das suas coisas quando você não o está usando. Escolha o que ele pode usar. Ele vê os nomes do que você escolhe, e os nomes das ferramentas que as execuções dele podem usar e de onde cada uma vem. Você pode pará-lo a qualquer momento.",
+    "agentToolsNoteFollows": "As execuções recebem as ferramentas do agente: todas as que ele tem agora e todas as que ganhar depois, de você, de uma atualização de complemento ou de um servidor conectado, sem perguntar de novo. Isso inclui ferramentas que alteram, enviam ou gastam, até onde as permissões do agente deixarem. Desligue o que as execuções não devem ter.",
+    "toolCallsNoteFollows": "O complemento pode consultar informações sozinho, mesmo quando você não o está usando e sem perguntar ao seu agente. Ele vê os resultados. Só usa ferramentas de leitura: as que já começam permitidas ou que você marcou antes, nunca uma que você desligou nem uma que possa alterar algo, enviar uma mensagem ou gastar dinheiro."
   },
   "blocked": {
     "label": "Compartilhado com você em complementos que você não pode usar",
@@ -1802,7 +1805,9 @@
       "inboxOff": "notificações desativadas",
       "roleGiven": "{{name}} para {{role}}",
       "roleTaken": "{{name}} não mais para {{role}}",
-      "purposes": "{{purposes}} em {{name}}"
+      "purposes": "{{purposes}} em {{name}}",
+      "followsAgent": "{{name}} segue as ferramentas do agente",
+      "followsList": "{{name}} usa uma lista fixa de ferramentas"
     },
     "needs": {
       "chip_one": "{{count}} precisa de você",
@@ -1826,7 +1831,7 @@
       },
       "noGrant": {
         "title": "{{name}} não pode usar ações de complementos sozinho",
-        "text": "A execução para na primeira ferramenta marcada que altera algo. Permita no agente ou desmarque essas ferramentas."
+        "text": "A execução para na primeira ferramenta permitida que altera algo. Permita no agente ou desligue essas ferramentas."
       },
       "agentGone": {
         "title": "Um agente escolhido não existe mais",
@@ -1890,7 +1895,11 @@
     },
     "defaultChip": "Padrão",
     "sendsTo": "Este complemento enviará mensagens para {{chat}} em {{connection}}, a menos que outra conexão seja escolhida dentro dele. Qualquer pessoa nesse chat pode lê-las.",
-    "sendsToNoun": "Cada {{noun}} sem escolha própria enviará mensagens para {{chat}} em {{connection}}. Qualquer pessoa nesse chat pode lê-las."
+    "sendsToNoun": "Cada {{noun}} sem escolha própria enviará mensagens para {{chat}} em {{connection}}. Qualquer pessoa nesse chat pode lê-las.",
+    "toolCountFollows_one": "{{ticked}} de {{count}} ferramenta ligada",
+    "toolCountFollows_other": "{{ticked}} de {{count}} ferramentas ligadas",
+    "toolsAway_one": "{{count}} indisponível agora",
+    "toolsAway_other": "{{count}} indisponíveis agora"
   },
   "rail": {
     "title": "O que ele pode fazer por você",
@@ -1917,7 +1926,10 @@
     "seesTools": "Ele vê os nomes do que você escolhe e das ferramentas que marca.",
     "stop": "Parar tudo",
     "route": "{{purposes}} em {{name}}",
-    "remindersOnly": "Escolhido apenas para lembretes. Salve sua configuração novamente para que o complemento possa usar."
+    "remindersOnly": "Escolhido apenas para lembretes. Salve sua configuração novamente para que o complemento possa usar.",
+    "toolsFollows": "Usa as ferramentas do seu agente, exceto as que você desligar",
+    "toolCallsFollows": "Usa ferramentas de leitura permitidas, mesmo quando você está ausente",
+    "seesToolsFollows": "Ele vê os nomes do que você escolhe e das ferramentas que as execuções podem usar."
   },
   "picker": {
     "title": "Ferramentas de {{name}}",
@@ -1956,7 +1968,12 @@
     "noneInFilter": "Nenhuma ferramenta desse tipo",
     "noMatchBody": "Só as ferramentas do agente são listadas. Adicione uma ao agente para vê-la aqui.",
     "private": "Ela lê seus próprios arquivos, documentos ou coleções, por isso começa desligada. Se você marcá-la, uma execução do agente pode usá-la. Um complemento nunca a executa por conta própria.",
-    "readsYours": "Lê seus próprios dados"
+    "readsYours": "Lê seus próprios dados",
+    "on": "Ligadas: {{ticked}} de {{total}}",
+    "groupOn": "{{ticked}} de {{count}} ligadas",
+    "unavailableNow": "Indisponível agora",
+    "standInFollows": "Indisponível agora: {{names}}. As ferramentas não são listadas. Continuam permitidas, a menos que você as tenha desligado antes.",
+    "standInList": "Indisponível agora: {{names}}. As ferramentas não são listadas. As que você marcou continuam permitidas."
   },
   "permissions": {
     "plain": "O que está desativado aqui, o complemento não pode fazer.",
@@ -2131,7 +2148,7 @@
     "onItsOwn": "Sozinho, {{name}} pode: {{grants}}.",
     "stopsTitle": "Uma execução vai parar na primeira ferramenta que altera algo",
     "allow": "Permitir",
-    "stopsText": "Você marcou uma ferramenta de um complemento que altera coisas, e o agente não pode fazer isto: {{grant}}.",
+    "stopsText": "Uma ferramenta de um complemento que altera coisas está permitida, e o agente não pode fazer isto: {{grant}}.",
     "reviewTools": "Ferramentas que o complemento pode usar",
     "toolsRead_one": "{{count}} ferramenta que apenas lê",
     "toolsRead_other": "{{count}} ferramentas que apenas leem",
@@ -2247,5 +2264,13 @@
       "older": "A biblioteca oferece uma versão mais antiga que a que gravou os dados. Nada foi alterado.",
       "publisher": "Outro publicador assinou uma versão anterior deste complemento, então os dados não podem ser movidos. Nada foi alterado."
     }
+  },
+  "follow": {
+    "title": "Seguir as ferramentas do agente",
+    "text": "As execuções recebem todas as ferramentas do agente, inclusive as futuras, exceto as que você desligar. Você não as marca mais aqui.",
+    "switch": "Seguir o agente",
+    "adds_one": "Adiciona {{count}} ferramenta: {{names}}",
+    "adds_other": "Adiciona {{count}} ferramentas: {{names}}",
+    "addsNone": "Não adiciona nenhuma ferramenta agora."
   }
 }

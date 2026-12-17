@@ -158,6 +158,19 @@ var _ = Describe("the delegated host operations of the application", func() {
 	})
 })
 
+var _ = Describe("the choice of an agent as its runs take it", func() {
+	ag := delegations.DelegatedAgent{Agent: "ag1", Mode: delegations.ModeInherit, Excluded: []string{"bash"},
+		Tools: []delegations.AgentTool{{Name: "web_search", Source: "host", Hash: "s"}}}
+
+	It("follows the agent's tools only for an add-on that takes the mode", func() {
+		Expect(agentRunPolicy("notes", ag, true).Inherit).To(BeTrue())
+		pol := agentRunPolicy("notes", ag, false)
+		Expect(pol.Inherit).To(BeFalse())
+		Expect(pol.Excluded).To(Equal([]string{"bash"}))
+		Expect(pol.Tools).To(HaveLen(1))
+	})
+})
+
 var _ = Describe("the limits of the agent runs of add-ons", func() {
 	It("gives the host operations the runtime settings as they are now, with the same defaults", func() {
 		a := &Application{applicationConfig: &config.ApplicationConfig{}}

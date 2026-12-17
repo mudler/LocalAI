@@ -160,7 +160,11 @@ export function useSetupPanel(app, { role: askedRole = '', language, onApplied }
           // A ticked tool that is no longer the same is off, and marked.
           const same = was ? unchangedTools(was.read.tools, got.tools) : null
           const changed = was ? was.ticked.filter(n => !same.has(n)) : stored?.toolsChanged || []
-          return { agent, read: got, ticked, changed, seen: [...new Set([...(was?.seen || []), ...got.tools.map(x => x.name)])], loading: false, error: '' }
+          // A new choice follows the agent when the add-on takes that; a
+          // stored one stays as it is until the person switches.
+          const kept = was ? { toolMode: t.toolMode, excluded: t.excluded }
+            : view.inheritTools ? { toolMode: stored ? stored.toolMode || 'list' : 'inherit', excluded: stored?.excludedTools || [] } : {}
+          return { agent, read: got, ticked, ...kept, changed, seen: [...new Set([...(was?.seen || []), ...got.tools.map(x => x.name)])], loading: false, error: '' }
         })
       })
       .catch(e => { if (current) setTools({ agent, loading: false, error: e.message }) })
@@ -171,7 +175,7 @@ export function useSetupPanel(app, { role: askedRole = '', language, onApplied }
   const toolsReady = Boolean(tools && tools.agent === agent && tools.read && !tools.loading && !tools.error && !tools.read.unavailable)
 
   const planned = view && reach && (!asks.agent || toolsReady)
-    ? panelDraft(view, data.choices, { agent: asks.agent ? agent : '', role, tools: tools?.ticked || [], ...reach })
+    ? panelDraft(view, data.choices, { agent: asks.agent ? agent : '', role, tools: tools?.ticked || [], toolMode: tools?.toolMode, excluded: tools?.excluded, ...reach })
     : null
   const choices = planned && asks.agent ? { ...data.choices, [agent]: tools.read } : data?.choices || {}
   const delegationChanges = planned ? draftChanges(view, planned.draft, data.choices) : []
@@ -371,7 +375,9 @@ export function useSetupPanel(app, { role: askedRole = '', language, onApplied }
     addonId, asks, view, data, loadError, retry: () => setAttempt(n => n + 1), models,
     steps, step, setStep, role, chooseRole, agent, choose, create, agents, state, stored,
     options, ticks, text, setTicks, setText, changes,
-    tools, toolsReady, setTicked: (ticked) => { setProblem(null); setTools(t => ({ ...t, ticked })) }, retryTools: () => setToolsAttempt(n => n + 1),
+    tools, toolsReady,
+    toolRow: tools ? { toolMode: tools.toolMode, agentTools: tools.ticked || [], excluded: tools.excluded || [] } : null,
+    setTools: (patch) => { setProblem(null); setTools(t => ({ ...t, ...patch, ...(patch.agentTools ? { ticked: patch.agentTools } : {}) })) }, retryTools: () => setToolsAttempt(n => n + 1),
     reach, setReach: (patch) => { setProblem(null); setReach(r => ({ ...r, ...patch })) },
     planned, delegationChanges, others, confirmed, setConfirmed, count, confirmOnly, missingPurpose, canApply,
     busy, problem, done, undone, apply, undo, stop, again, reloadConnections,

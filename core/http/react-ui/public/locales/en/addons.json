@@ -1664,7 +1664,10 @@
       "off": "This connection is off. Messages wait until you turn it on.",
       "unavailable": "This connection cannot receive messages.",
       "noChat": "This connection has no notification chat for default delivery."
-    }
+    },
+    "introAgentFollows": "This add-on asks to use some of your things when you are not using it. Choose what it may use. It sees the names of what you choose, and the names of the tools its runs may use and where each comes from. You can stop it at any time.",
+    "agentToolsNoteFollows": "Its runs get the agent's tools: every tool it has now and every tool it gets later, from you, an add-on update or a connected server, without asking you again. That includes tools that change, send or spend, as far as the agent's permissions allow. Switch off what runs must not have.",
+    "toolCallsNoteFollows": "The add-on can look things up by itself, even when you are not using it and without asking your agent. It sees the results. It only uses tools that read: those that start allowed or that you ticked before, never one you switched off and never one that can change something, send a message or spend money."
   },
   "blocked": {
     "label": "Shared with you in add-ons you cannot use",
@@ -1802,7 +1805,9 @@
       "inboxOff": "notifications turned off",
       "roleGiven": "{{name}} for {{role}}",
       "roleTaken": "{{name}} no longer for {{role}}",
-      "purposes": "{{purposes}} on {{name}}"
+      "purposes": "{{purposes}} on {{name}}",
+      "followsAgent": "{{name}} follows the agent's tools",
+      "followsList": "{{name}} uses a fixed list of tools"
     },
     "needs": {
       "chip_one": "{{count}} needs you",
@@ -1826,7 +1831,7 @@
       },
       "noGrant": {
         "title": "{{name}} cannot use add-on actions unwatched",
-        "text": "A run stops at the first ticked tool that changes something. Allow this on the agent, or untick those tools."
+        "text": "A run stops at the first allowed tool that changes something. Allow this on the agent, or turn those tools off."
       },
       "agentGone": {
         "title": "An agent you chose no longer exists",
@@ -1890,7 +1895,11 @@
     },
     "defaultChip": "Default",
     "sendsTo": "This add-on will send messages to {{chat}} on {{connection}} unless something inside it chooses another connection. Anyone in that chat can read them.",
-    "sendsToNoun": "Every {{noun}} without its own choice will send messages to {{chat}} on {{connection}}. Anyone in that chat can read them."
+    "sendsToNoun": "Every {{noun}} without its own choice will send messages to {{chat}} on {{connection}}. Anyone in that chat can read them.",
+    "toolCountFollows_one": "{{ticked}} of {{count}} tool on",
+    "toolCountFollows_other": "{{ticked}} of {{count}} tools on",
+    "toolsAway_one": "{{count}} unavailable now",
+    "toolsAway_other": "{{count}} unavailable now"
   },
   "rail": {
     "title": "What it can do for you",
@@ -1917,7 +1926,10 @@
     "seesTools": "It sees the names of what you choose and of the tools you tick.",
     "stop": "Stop everything",
     "route": "{{purposes}} on {{name}}",
-    "remindersOnly": "Chosen for reminders only. Save your setup again to let the add-on use it."
+    "remindersOnly": "Chosen for reminders only. Save your setup again to let the add-on use it.",
+    "toolsFollows": "Uses the tools of your agent, except those you switch off",
+    "toolCallsFollows": "Uses reading tools you allowed, also when you are away",
+    "seesToolsFollows": "It sees the names of what you choose and of the tools its runs may use."
   },
   "picker": {
     "title": "Tools for {{name}}",
@@ -1956,7 +1968,12 @@
     "noneInFilter": "No tool of this kind",
     "noMatchBody": "Only the tools of the agent are listed. Add a tool to the agent to see it here.",
     "private": "It reads your own files, documents or collections, so it starts off. If you tick it, a run of the agent may use it. An add-on never runs it by itself.",
-    "readsYours": "Reads your own data"
+    "readsYours": "Reads your own data",
+    "on": "On: {{ticked}} of {{total}}",
+    "groupOn": "{{ticked}} of {{count}} on",
+    "unavailableNow": "Unavailable now",
+    "standInFollows": "Unavailable now: {{names}}. Its tools are not listed. They stay allowed unless you switched them off before.",
+    "standInList": "Unavailable now: {{names}}. Its tools are not listed. The ones you ticked stay allowed."
   },
   "permissions": {
     "plain": "What is off here, the add-on cannot do.",
@@ -2131,7 +2148,7 @@
     "onItsOwn": "On its own, {{name}} may: {{grants}}.",
     "stopsTitle": "A run will stop at the first tool that changes something",
     "allow": "Allow it",
-    "stopsText": "You ticked a tool of an add-on that changes things, and the agent may not do this: {{grant}}.",
+    "stopsText": "A tool of an add-on that changes things is allowed, and the agent may not do this: {{grant}}.",
     "reviewTools": "Tools the add-on may use",
     "toolsRead_one": "{{count}} tool that only reads",
     "toolsRead_other": "{{count}} tools that only read",
@@ -2247,5 +2264,13 @@
       "older": "The library offers an older version than the one that wrote the data. Nothing was changed.",
       "publisher": "Another publisher signed an earlier version of this add-on, so its data cannot move. Nothing was changed."
     }
+  },
+  "follow": {
+    "title": "Follow the agent's tools",
+    "text": "Runs get every tool of the agent, also the ones it gets later, except those you switch off. You no longer tick them here.",
+    "switch": "Follow the agent",
+    "adds_one": "Adds {{count}} tool: {{names}}",
+    "adds_other": "Adds {{count}} tools: {{names}}",
+    "addsNone": "Adds no tool now."
   }
 }

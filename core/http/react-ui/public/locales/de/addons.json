@@ -1664,7 +1664,10 @@
       "off": "Diese Verbindung ist aus: Nachrichten warten, bis du sie einschaltest.",
       "unavailable": "Diese Verbindung kann keine Nachrichten empfangen.",
       "noChat": "Für diese Verbindung fehlt ein Chat für die Standardzustellung."
-    }
+    },
+    "introAgentFollows": "Dieses Add-on möchte einige deiner Dinge nutzen, während du es nicht verwendest. Wähle, was es nutzen darf. Es sieht die Namen deiner Auswahl sowie die Namen der Werkzeuge, die seine Läufe nutzen dürfen, und deren Herkunft. Du kannst es jederzeit stoppen.",
+    "agentToolsNoteFollows": "Die Läufe erhalten die Werkzeuge des Agenten: jedes, das er jetzt hat, und jedes, das er später durch dich, ein Add-on-Update oder einen verbundenen Server bekommt, ohne dass du erneut gefragt wirst. Dazu gehören Werkzeuge, die etwas ändern, senden oder Geld ausgeben, soweit die Berechtigungen des Agenten das erlauben. Schalte ab, was Läufe nicht haben dürfen.",
+    "toolCallsNoteFollows": "Das Add-on kann selbst Dinge nachschlagen, auch wenn du es nicht verwendest und ohne deinen Agenten zu fragen. Es sieht die Ergebnisse. Es nutzt nur lesende Werkzeuge: solche, die vorab erlaubt sind oder die du früher angehakt hast, nie ein abgeschaltetes und nie eines, das etwas ändern, eine Nachricht senden oder Geld ausgeben kann."
   },
   "blocked": {
     "label": "Mit dir in Add-ons geteilt, die du nicht nutzen kannst",
@@ -1802,7 +1805,9 @@
       "inboxOff": "Benachrichtigungen ausgeschaltet",
       "roleGiven": "{{name}} für {{role}}",
       "roleTaken": "{{name}} nicht mehr für {{role}}",
-      "purposes": "{{purposes}} über {{name}}"
+      "purposes": "{{purposes}} über {{name}}",
+      "followsAgent": "{{name}} folgt den Werkzeugen des Agenten",
+      "followsList": "{{name}} nutzt eine feste Werkzeugliste"
     },
     "needs": {
       "chip_one": "{{count}} braucht dich",
@@ -1826,7 +1831,7 @@
       },
       "noGrant": {
         "title": "{{name}} darf Add-on-Aktionen nicht selbst ausführen",
-        "text": "Ein Lauf hält beim ersten angekreuzten Werkzeug an, das etwas ändert. Erlaube es beim Agenten oder entferne die Haken."
+        "text": "Ein Lauf hält beim ersten erlaubten Werkzeug an, das etwas ändert. Erlaube es beim Agenten oder schalte diese Werkzeuge ab."
       },
       "agentGone": {
         "title": "Ein gewählter Agent existiert nicht mehr",
@@ -1890,7 +1895,11 @@
     },
     "defaultChip": "Standard",
     "sendsTo": "Dieses Add-on sendet Nachrichten an {{chat}} über {{connection}}, sofern darin keine andere Verbindung gewählt wird. Alle in diesem Chat können sie lesen.",
-    "sendsToNoun": "Alle {{plural}} ohne eigene Auswahl senden Nachrichten an {{chat}} über {{connection}}. Alle in diesem Chat können sie lesen."
+    "sendsToNoun": "Alle {{plural}} ohne eigene Auswahl senden Nachrichten an {{chat}} über {{connection}}. Alle in diesem Chat können sie lesen.",
+    "toolCountFollows_one": "{{ticked}} von {{count}} Werkzeug an",
+    "toolCountFollows_other": "{{ticked}} von {{count}} Werkzeugen an",
+    "toolsAway_one": "{{count}} derzeit nicht verfügbar",
+    "toolsAway_other": "{{count}} derzeit nicht verfügbar"
   },
   "rail": {
     "title": "Was es für dich tun darf",
@@ -1917,7 +1926,10 @@
     "seesTools": "Es sieht die Namen deiner Auswahl und der angekreuzten Werkzeuge.",
     "stop": "Alles stoppen",
     "route": "{{purposes}} über {{name}}",
-    "remindersOnly": "Nur für Erinnerungen gewählt. Speichere deine Einrichtung erneut, damit das Add-on es nutzen darf."
+    "remindersOnly": "Nur für Erinnerungen gewählt. Speichere deine Einrichtung erneut, damit das Add-on es nutzen darf.",
+    "toolsFollows": "Nutzt die Werkzeuge deines Agenten, außer den abgeschalteten",
+    "toolCallsFollows": "Nutzt erlaubte lesende Werkzeuge, auch wenn du weg bist",
+    "seesToolsFollows": "Es sieht die Namen deiner Auswahl und der Werkzeuge, die seine Läufe nutzen dürfen."
   },
   "picker": {
     "title": "Werkzeuge für {{name}}",
@@ -1956,7 +1968,12 @@
     "noneInFilter": "Kein Werkzeug dieser Art",
     "noMatchBody": "Es werden nur die Werkzeuge des Agenten aufgeführt. Füge dem Agenten eines hinzu, um es hier zu sehen.",
     "private": "Es liest deine eigenen Dateien, Dokumente oder Sammlungen und ist daher zunächst aus. Wenn du es ankreuzt, darf ein Lauf des Agenten es verwenden. Ein Add-on führt es nie von sich aus aus.",
-    "readsYours": "Liest deine eigenen Daten"
+    "readsYours": "Liest deine eigenen Daten",
+    "on": "An: {{ticked}} von {{total}}",
+    "groupOn": "{{ticked}} von {{count}} an",
+    "unavailableNow": "Derzeit nicht verfügbar",
+    "standInFollows": "Derzeit nicht verfügbar: {{names}}. Die Werkzeuge werden nicht aufgelistet. Sie bleiben erlaubt, sofern du sie nicht früher abgeschaltet hast.",
+    "standInList": "Derzeit nicht verfügbar: {{names}}. Die Werkzeuge werden nicht aufgelistet. Die angehakten bleiben erlaubt."
   },
   "permissions": {
     "plain": "Was hier aus ist, kann das Add-on nicht.",
@@ -2131,7 +2148,7 @@
     "onItsOwn": "Von sich aus darf {{name}}: {{grants}}.",
     "stopsTitle": "Ein Lauf stoppt beim ersten Werkzeug, das etwas ändert",
     "allow": "Erlauben",
-    "stopsText": "Du hast ein Werkzeug eines Add-ons angekreuzt, das etwas ändert, und der Agent darf Folgendes nicht: {{grant}}.",
+    "stopsText": "Ein Werkzeug eines Add-ons, das etwas ändert, ist erlaubt, und der Agent darf Folgendes nicht: {{grant}}.",
     "reviewTools": "Werkzeuge, die das Add-on verwenden darf",
     "toolsRead_one": "{{count}} Werkzeug, das nur liest",
     "toolsRead_other": "{{count}} Werkzeuge, die nur lesen",
@@ -2247,5 +2264,13 @@
       "older": "Die Bibliothek bietet eine ältere Version an als die, die die Daten geschrieben hat. Nichts wurde geändert.",
       "publisher": "Ein anderer Herausgeber hat eine frühere Version dieses Add-ons signiert, daher können die Daten nicht umziehen. Nichts wurde geändert."
     }
+  },
+  "follow": {
+    "title": "Den Werkzeugen des Agenten folgen",
+    "text": "Läufe erhalten jedes Werkzeug des Agenten, auch spätere, außer den von dir abgeschalteten. Du hakst sie hier nicht mehr an.",
+    "switch": "Dem Agenten folgen",
+    "adds_one": "Fügt {{count}} Werkzeug hinzu: {{names}}",
+    "adds_other": "Fügt {{count}} Werkzeuge hinzu: {{names}}",
+    "addsNone": "Fügt jetzt kein Werkzeug hinzu."
   }
 }

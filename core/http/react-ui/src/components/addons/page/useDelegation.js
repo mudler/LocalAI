@@ -34,7 +34,7 @@ const keptAsStored = (a) => ({ tools: toolOptions(a.agentTools), acts: [], unava
 let lastKey = 0
 const row = (agent = '', agentTools = [], roles = [], extra = false) => ({ key: ++lastKey, agent, agentTools, roles, ...(extra ? { extra } : {}) })
 // There is always at least one row, empty while no agent is chosen.
-const withRows = (draft) => ({ ...draft, agents: draft.agents.length ? draft.agents.map(a => row(a.agent, a.agentTools, a.roles, a.extra)) : [row()] })
+const withRows = (draft) => ({ ...draft, agents: draft.agents.length ? draft.agents.map(a => ({ ...row(a.agent, a.agentTools, a.roles, a.extra), ...(a.toolMode ? { toolMode: a.toolMode, excluded: a.excluded } : {}) })) : [row()] })
 
 const EMPTY = { connections: [], model: '', agents: [], toolCalls: false, conversations: false, inbox: false }
 
@@ -123,14 +123,15 @@ export function useDelegation(app, { onSaved, onUndone, revision = 0 } = {}) {
     picked.current[key] = agent
     // The role stays with the card: it is the part, not the agent, that the
     // person is filling.
-    setRow(key, () => ({ agent, agentTools: [] }))
+    // A new choice follows the agent when the add-on takes that.
+    setRow(key, () => ({ agent, agentTools: [], toolMode: view.inheritTools ? 'inherit' : undefined, excluded: [] }))
     setStale(null)
     setError(null)
     if (!agent) return
     // An agent that is stored comes back as stored, not with new defaults.
     const stored = keptAgents(view).find(a => a.agent === agent)
     if (stored && choices[agent]) {
-      setRow(key, () => ({ agentTools: allowedTools(choices[agent].tools, stored.agentTools) }))
+      setRow(key, () => ({ agentTools: allowedTools(choices[agent].tools, stored.agentTools), ...(view.inheritTools ? { toolMode: stored.toolMode || 'list', excluded: stored.excludedTools || [] } : {}) }))
       return
     }
     setChoices(c => { const next = { ...c }; delete next[agent]; return next })
@@ -144,7 +145,7 @@ export function useDelegation(app, { onSaved, onUndone, revision = 0 } = {}) {
       setError({ kind: 'load', message: e.message })
     }
   }
-  const setTools = (key, agentTools) => { setError(null); setRow(key, () => ({ agentTools })) }
+  const setTools = (key, patch) => { setError(null); setRow(key, () => patch) }
   const addAgent = () => setDraft(d => ({ ...d, agents: [...d.agents, row()] }))
   const addOther = () => { const made = row(); setDraft(d => ({ ...d, agents: addOtherAgent(d.agents, () => made) })) }
   // Gives a role to an agent, adding the agent when it is not chosen yet.

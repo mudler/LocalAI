@@ -53,6 +53,19 @@ type AddonRunPolicy struct {
 	// Acts are the act grants of the agent when the person chose: a run
 	// never holds more, also when the agent gains a grant later.
 	Acts []string
+	// Inherit gives a run every tool of the agent but the Excluded ones.
+	// Tools is then only what tool.call may run.
+	Inherit  bool
+	Excluded []string
+}
+
+// allows says whether a run may have the tool, as it is now. It does not look
+// at the tools that a run never gets.
+func (p AddonRunPolicy) allows(now AddonRunTool) bool {
+	if slices.Contains(p.Excluded, now.Name) {
+		return false
+	}
+	return p.Inherit || slices.ContainsFunc(p.Tools, func(a AddonRunTool) bool { return a.Name == now.Name && a.Same(now) })
 }
 
 // AddonRunTool is a tool as the person allowed it: its name, who serves it
@@ -85,6 +98,9 @@ type AddonRunTool struct {
 	Description string `json:"description,omitempty"`
 	SourceTitle string `json:"sourceTitle,omitempty"`
 	SourceKind  string `json:"sourceKind,omitempty"`
+	// StandIn says that this is not a tool but the note of an add-on that
+	// cannot work now.
+	StandIn bool `json:"standIn,omitempty"`
 }
 
 // The kinds of the group a tool comes from, for the person who chooses.
@@ -564,21 +580,6 @@ func (s *Service) addonRunDelegation(ctx context.Context, rec session.ChatRecord
 	return pol, true
 }
 
-// addonRunPolicy gives the allowed tools of a run's chat by name.
-func (s *Service) addonRunPolicy(ctx context.Context, rec session.ChatRecord) (map[string]AddonRunTool, bool) {
-	pol, ok := s.addonRunDelegation(ctx, rec)
-	if !ok {
-		return nil, false
-	}
-	allowed := map[string]AddonRunTool{}
-	for _, t := range pol.Tools {
-		if !addonRunNever[t.Name] {
-			allowed[t.Name] = t
-		}
-	}
-	return allowed, true
-}
-
 // addonRunActs is the act ceiling of a run: the grants its agent holds now,
 // but never one it did not hold when the person chose.
 func (s *Service) addonRunActs(ctx context.Context, rec session.ChatRecord, ceiling []string) []string {
@@ -611,9 +612,13 @@ func (s *Service) limitAddonRunTools(ctx context.Context, rec session.ChatRecord
 	if preview, _ := ctx.Value(addonRunPreviewKey{}).(bool); preview {
 		return slices.DeleteFunc(slices.Clone(tools), func(t session.Tool) bool { return addonRunNever[t.Name] })
 	}
-	allowed, ok := s.addonRunPolicy(ctx, rec)
+	pol, ok := s.addonRunDelegation(ctx, rec)
 	if !ok {
 		return nil
+	}
+	listed := map[string]bool{}
+	for _, t := range pol.Tools {
+		listed[t.Name] = true
 	}
 	out := make([]session.Tool, 0, len(tools))
 	var notChosen, changed, never, unavailable []string
@@ -621,15 +626,14 @@ func (s *Service) limitAddonRunTools(ctx context.Context, rec session.ChatRecord
 	for _, tool := range tools {
 		offered[tool.Name] = true
 		id := addonRunToolOf(tool)
-		a, ok := allowed[tool.Name]
-		if !ok || !a.Same(id) {
+		if addonRunNever[tool.Name] || !pol.allows(id) {
 			// Say which tools are left out and why, so a run that lacks a
 			// tool can be explained.
 			switch {
-			case ok:
-				changed = append(changed, tool.Name)
 			case addonRunNever[tool.Name]:
 				never = append(never, tool.Name)
+			case listed[tool.Name] && !slices.Contains(pol.Excluded, tool.Name):
+				changed = append(changed, tool.Name)
 			default:
 				notChosen = append(notChosen, tool.Name)
 			}
@@ -637,7 +641,9 @@ func (s *Service) limitAddonRunTools(ctx context.Context, rec session.ChatRecord
 		}
 		run, name := tool.Run, tool.Name
 		tool.Run = func(ctx context.Context, args json.RawMessage) (string, error) {
-			if now, ok := s.addonRunPolicy(ctx, rec); !ok || !now[name].Same(id) {
+			// The choice as it is now: a tool switched off since the turn
+			// began does not run.
+			if now, ok := s.addonRunDelegation(ctx, rec); !ok || !now.allows(id) {
 				s.log.Info("studio: a tool of an add-on run was refused", "chat", rec.ID, "tool", name)
 				return addonRunRefused, nil
 			}
@@ -645,8 +651,8 @@ func (s *Service) limitAddonRunTools(ctx context.Context, rec session.ChatRecord
 		}
 		out = append(out, tool)
 	}
-	for name := range allowed {
-		if !offered[name] {
+	for name := range listed {
+		if !offered[name] && !addonRunNever[name] && !slices.Contains(pol.Excluded, name) {
 			unavailable = append(unavailable, name)
 		}
 	}
@@ -854,6 +860,7 @@ func (s *Service) describeRunTool(t session.Tool, o AddonRunTool, addons map[str
 		o.Description = string(r[:maxToolDescription-1]) + "…"
 	}
 	o.Title = humanToolName(t.Name)
+	o.StandIn = t.StandIn
 	switch toolSourceKind(t) {
 	case contract.ToolSourceMCP:
 		o.SourceKind, o.SourceTitle = AddonRunSourceMCP, cmp.Or(t.Server, "MCP")
@@ -921,8 +928,8 @@ type AddonRunEffectiveTool struct {
 }
 
 // AddonRunEffectiveTools lists the tools that a run of the agent for the
-// delegation would have now: those the person ticked, that are still as they
-// ticked them, and that the act policy of the run does not refuse.
+// delegation would have now: those the person's choice allows (see
+// AddonRunPolicy) and that the act policy of the run does not refuse.
 func (s *Service) AddonRunEffectiveTools(ctx context.Context, owner, delegationID, agentID string) ([]AddonRunEffectiveTool, error) {
 	if s.d.AddonRunPolicy == nil {
 		return nil, ErrAgentsOff
@@ -932,7 +939,7 @@ func (s *Service) AddonRunEffectiveTools(ctx context.Context, owner, delegationI
 		return nil, err
 	}
 	out := []AddonRunEffectiveTool{}
-	if !ok || pol.AgentID != agentID || len(pol.Tools) == 0 {
+	if !ok || pol.AgentID != agentID || (!pol.Inherit && len(pol.Tools) == 0) {
 		return out, nil
 	}
 	tools, err := s.addonRunPreviewKept(ctx, owner, agentID, delegationID, pol)
@@ -942,7 +949,7 @@ func (s *Service) AddonRunEffectiveTools(ctx context.Context, owner, delegationI
 	seen := map[string]bool{}
 	for _, t := range tools {
 		now := addonRunToolOf(t)
-		if seen[t.Name] || t.ActRefused || !slices.ContainsFunc(pol.Tools, func(a AddonRunTool) bool { return a.Name == t.Name && a.Same(now) }) {
+		if seen[t.Name] || t.ActRefused || t.StandIn || addonRunNever[t.Name] || !pol.allows(now) {
 			continue
 		}
 		seen[t.Name] = true

@@ -40,6 +40,9 @@ type AddonFacts struct {
 	Roles    []string
 	// FeatureLevel is the level the manifest declares (1 when it sets none).
 	FeatureLevel uint64
+	// RunTools says that runs may follow the agent's tools
+	// (capabilities.delegation.runTools).
+	RunTools bool
 }
 
 // Inbox is the notification center as the operation needs it.

@@ -1,4 +1,4 @@
-import { agentName, bindingName, destinationChoices, keyWords, storedConnections, toolFacts, resourceNoun } from '../../../addons/delegationModel'
+import { agentName, bindingName, destinationChoices, keyWords, storedConnections, toolFacts, resourceNoun, runTools } from '../../../addons/delegationModel'
 
 // Words that several parts of "Your setup" say about the same facts.
 
@@ -55,6 +55,8 @@ export function changeWords(change, view, t, language) {
   switch (change.kind) {
     case 'agentAdded': return t('setup.change.agentAdded', { name })
     case 'agentRemoved': return t('setup.change.agentRemoved', { name })
+    case 'followsAgent': return t('setup.change.followsAgent', { name })
+    case 'followsList': return t('setup.change.followsList', { name })
     case 'toolsMore': return t('setup.change.toolsMore', { name, count: change.count })
     case 'toolsFewer': return t('setup.change.toolsFewer', { name, count: change.count })
     case 'roleGiven': return t('setup.change.roleGiven', { name, role: titleOf(view?.roles, change.role, language) })
@@ -91,11 +93,12 @@ export function allowedLines({ view, choices, asks }, app, t, language) {
       title: t(asks.run ? 'rail.runs' : 'rail.readsFrom', { count: kept.length }),
       text: list(kept.map(a => agentName(view, a.agent)), language),
     })
-    const writes = kept.flatMap(a => (choices[a.agent]?.tools || []).filter(x => x.writes && a.agentTools.includes(x.name)).map(x => toolTitle(choices[a.agent], x.name, app)))
-    const counts = kept.map(a => t('rail.toolsFor', { count: a.agentTools.length, name: agentName(view, a.agent) }))
+    const on = (a) => runTools(choices[a.agent], a)
+    const writes = kept.flatMap(a => (choices[a.agent]?.tools || []).filter(x => x.writes && on(a).includes(x.name)).map(x => toolTitle(choices[a.agent], x.name, app)))
+    const counts = kept.map(a => t('rail.toolsFor', { count: on(a).length, name: agentName(view, a.agent) }))
     const unique = [...new Set(writes)]
     out.push({
-      id: 'tools', icon: 'wrench', title: t('rail.tools'),
+      id: 'tools', icon: 'wrench', title: t(kept.some(a => a.toolMode === 'inherit') ? 'rail.toolsFollows' : 'rail.tools'),
       text: [list(counts, language), unique.length ? t('rail.writes', { count: unique.length, names: list(unique.slice(0, 4), language) }) : ''].filter(Boolean).join('. '),
     })
   }
@@ -109,7 +112,7 @@ export function allowedLines({ view, choices, asks }, app, t, language) {
     })
   }
   if (view.model) out.push({ id: 'model', icon: 'cpu', title: t('rail.model'), text: view.model })
-  if (view.toolCalls) out.push({ id: 'toolCalls', icon: 'book', title: t('setup.toolCalls'), text: t('rail.toolCalls') })
+  if (view.toolCalls) out.push({ id: 'toolCalls', icon: 'book', title: t('setup.toolCalls'), text: t(kept.some(a => a.toolMode === 'inherit') ? 'rail.toolCallsFollows' : 'rail.toolCalls') })
   if (view.conversations) out.push({ id: 'conversations', icon: 'chat', title: t('rail.conversations'), text: t('rail.conversationsNote') })
   if (view.inbox) {
     const reminds = reminderChoice(asks.reminderInbox, view.inboxRemindersOnly)

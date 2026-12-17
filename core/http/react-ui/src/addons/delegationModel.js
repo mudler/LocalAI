@@ -97,6 +97,37 @@ const destinationKey = c => JSON.stringify([c.default, [...(c.channels || [])].s
 const connectionKey = c => JSON.stringify([c.binding, purposeKey(c), destinationKey(c)])
 export const sameConnections = (a, b) => a.length === b.length && a.every((c, i) => connectionKey(c) === connectionKey(b[i]))
 
+// Whether the runs of a draft row, or of a stored agent, follow the agent.
+const inherits = (row) => row?.toolMode === 'inherit'
+
+// The names of the tools a run has: the ticked ones, or for a row that follows
+// the agent every tool of it but the ones switched off.
+export function runTools(read, row) {
+  if (!inherits(row)) return row.agentTools
+  const off = new Set(row.excluded || row.excludedTools || [])
+  return toolOptions(read?.tools).filter(t => !t.standIn && !off.has(t.name)).map(t => t.name)
+}
+
+// The tools that the runs gain when a ticked list is changed for "follow the
+// agent": shown before the person saves.
+export function addedBySwitch(read, row) {
+  return toolOptions(read?.tools).filter(t => !t.standIn && !t.unavailable && !row.agentTools.includes(t.name)).map(t => t.name)
+}
+
+export const followAgent = () => ({ toolMode: 'inherit', excluded: [] })
+
+// Switches tools of a row that follows the agent off or on. agentTools, which
+// is what tool.call may run, loses a tool that goes off and gets it back only
+// when it was listed before (`listed`) or is one a first choice ticks, so a
+// switch never widens it.
+export function switchTools(read, row, names, on, listed = []) {
+  const restore = new Set([...listed, ...toolOptions(read?.tools).filter(t => t.defaultOn).map(t => t.name)])
+  return {
+    excluded: tick(row.excluded || [], names, !on),
+    agentTools: tick(row.agentTools, on ? names.filter(n => restore.has(n)) : names, on),
+  }
+}
+
 // The draft of what the server holds: one row per kept agent with its tools
 // and roles. For an add-on that declares roles, an agent that holds none is one
 // of its "other" agents (extra), and stays chosen when a role it is given later
@@ -108,6 +139,7 @@ export function draftOf(view, choices) {
     model: view?.model || '',
     agents: keptAgents(view).map(a => ({
       agent: a.agent, agentTools: allowedTools(choices?.[a.agent]?.tools, a.agentTools), roles: [...(a.roles || [])],
+      ...(view?.inheritTools ? { toolMode: a.toolMode || 'list', excluded: [...(a.excludedTools || [])] } : {}),
       ...(declared && !a.roles?.length ? { extra: true } : {}),
     })),
     toolCalls: Boolean(view?.toolCalls),
@@ -130,9 +162,17 @@ export function draftChanges(view, draft, choices) {
     if (!old) { if (!roles.length) out.push({ kind: 'agentAdded', agent: row.agent }); continue }
     for (const role of old.roles.filter(r => !roles.includes(r))) out.push({ kind: 'roleTaken', agent: row.agent, role })
     const stored = keptAgents(view).find(a => a.agent === row.agent)
-    const more = row.agentTools.filter(n => !old.agentTools.includes(n)).length
+    if (inherits(row) !== inherits(old)) out.push({ kind: inherits(row) ? 'followsAgent' : 'followsList', agent: row.agent })
+    // A row that follows the agent changes by what is switched off.
+    const off = row.excluded || []
+    const wasOff = old.excluded || []
+    const more = inherits(row)
+      ? wasOff.filter(n => !off.includes(n)).length
+      : row.agentTools.filter(n => !old.agentTools.includes(n)).length
     // A tool the agent lost counts: saving takes it out of the choice.
-    const fewer = (stored.agentTools || []).filter(n => !row.agentTools.includes(n)).length
+    const fewer = inherits(row)
+      ? off.filter(n => !wasOff.includes(n)).length
+      : (stored.agentTools || []).filter(n => !row.agentTools.includes(n)).length
     if (more) out.push({ kind: 'toolsMore', agent: row.agent, count: more })
     if (fewer) out.push({ kind: 'toolsFewer', agent: row.agent, count: fewer })
   }
@@ -183,13 +223,23 @@ export function unreviewedAgents(view, changes, { reviewed, held, refused = [] }
 // draftCall is the delegation call of a draft. The hashes and grants are those
 // of `choices`: what the person saw. The agents of `keep` stay as they wait.
 export function draftCall(addonId, view, draft, choices, asks, keep = new Set()) {
+  // A row that follows the agent lists a changed tool again when the person
+  // saves what they saw: it is on.
+  const listed = (r) => {
+    if (!inherits(r) || keep.has(r.agent)) return r.agentTools
+    const changed = keptAgents(view).find(a => a.agent === r.agent)?.toolsChanged || []
+    return tick(r.agentTools, changed.filter(n => !(r.excluded || []).includes(n)), true)
+  }
+  // Without a mode the server keeps every unavailable tool, so a save that
+  // may take one away names the mode.
+  const mode = (r) => r.toolMode || (choices[r.agent]?.tools?.some(t => t.unavailable) ? 'list' : undefined)
   const roles = (view?.roles || []).length > 0
   return {
     op: 'set', addonId, ...connectionsCall(view, draft.connections), model: draft.model, showToolNames: true,
     toolCalls: asks.toolCalls && draft.toolCalls, conversations: asks.conversations && draft.conversations,
     inbox: Boolean((asks.inbox || asks.notifyInbox) && draft.inbox),
     agents: draft.agents.filter(r => r.agent).map(r => ({
-      agent: r.agent, agentTools: r.agentTools, toolChoices: choices[r.agent]?.tools || [], toolActs: choices[r.agent]?.acts || [], unavailable: choices[r.agent]?.unavailable,
+      agent: r.agent, agentTools: listed(r), ...(mode(r) ? { toolMode: mode(r), excludedTools: r.excluded || [] } : {}), toolChoices: choices[r.agent]?.tools || [], toolActs: choices[r.agent]?.acts || [], unavailable: choices[r.agent]?.unavailable,
       ...(roles ? { roles: r.roles || [] } : {}),
       ...(keep.has(r.agent) ? { keepChanged: true } : {}),
     })),
@@ -287,7 +337,7 @@ export function attentionItems(view, choices, asks) {
     else if (a.reconfirm) out.push({ kind: 'reconfirm', agent: a.agent })
     const read = choices?.[a.agent]
     if (read?.unavailable) out.push({ kind: 'unreadable', agent: a.agent })
-    else if (read && asks.run && missingAddonGrant(a.agentTools || [], read.tools, read.acts)) out.push({ kind: 'noGrant', agent: a.agent })
+    else if (read && asks.run && missingAddonGrant(runTools(read, { ...a, agentTools: a.agentTools || [] }), read.tools, read.acts)) out.push({ kind: 'noGrant', agent: a.agent })
   }
   if ((view.delegatedAgents || []).some(a => a.agentGone)) out.push({ kind: 'agentGone' })
   if (view.delegation && kept.length) {
@@ -315,7 +365,7 @@ export function setupStatus(view, items) {
 export function choiceSignature(view) {
   return JSON.stringify([
     view?.delegation || '', view?.binding || '', view?.model || '', Boolean(view?.toolCalls), Boolean(view?.conversations), Boolean(view?.inbox), Boolean(view?.toolNamesShown),
-    (view?.delegatedAgents || []).map(a => [a.agent, [...(a.agentTools || [])].sort(), [...(a.roles || [])].sort()]),
+    (view?.delegatedAgents || []).map(a => [a.agent, [...(a.agentTools || [])].sort(), [...(a.roles || [])].sort(), a.toolMode || '', [...(a.excludedTools || [])].sort()]),
     storedConnections(view).map(connectionKey),
   ])
 }
@@ -358,6 +408,7 @@ export function undoCall(addonId, before, choices, after = null) {
     showToolNames: Boolean(before.toolNamesShown), toolCalls: Boolean(before.toolCalls), conversations: Boolean(before.conversations), inbox: Boolean(before.inbox),
     agents: kept.map(a => ({
       agent: a.agent, agentTools: allowedTools(choices[a.agent].tools, a.agentTools), toolChoices: choices[a.agent].tools, toolActs: choices[a.agent].acts,
+      ...(before.inheritTools ? { toolMode: a.toolMode || 'list', excludedTools: a.excludedTools || [] } : {}),
       ...(roles ? { roles: a.roles || [] } : {}),
     })),
   }

@@ -79,7 +79,7 @@ export default function SetupTab({ app, title, setup, items, onTools, onSection,
   return (
     <div className="ao-setup" data-testid="app-delegation">
       <Attention app={app} setup={setup} items={items} onTools={onTools} onSection={onSection} />
-      <p className="ao-note" data-testid="delegation-intro">{t(asks.agent ? 'delegation.introAgent' : 'delegation.intro')}</p>
+      <p className="ao-note" data-testid="delegation-intro">{t(asks.agent ? (view.inheritTools ? 'delegation.introAgentFollows' : 'delegation.introAgent') : 'delegation.intro')}</p>
       {setup.stale && (
         <Callout
           tone="error" role="alert" testId="delegation-stale"
@@ -134,7 +134,7 @@ export default function SetupTab({ app, title, setup, items, onTools, onSection,
           <ul className="ao-rows">
             {asks.conversations && <Choice checked={draft.conversations} disabled={busy} onChange={(on) => setup.edit({ conversations: on })} label={t('delegation.conversations')} note={t('delegation.conversationsNote')} testId="delegation-conversations" />}
             {asks.inbox && !asks.connection && <InboxChoice setup={setup} />}
-            {asks.toolCalls && <Choice checked={draft.toolCalls && setup.picks.length > 0} disabled={busy || setup.picks.length === 0} onChange={(on) => setup.edit({ toolCalls: on })} label={t('delegation.toolCalls')} note={t('delegation.toolCallsNote')} testId="delegation-tool-calls" widens />}
+            {asks.toolCalls && <Choice checked={draft.toolCalls && setup.picks.length > 0} disabled={busy || setup.picks.length === 0} onChange={(on) => setup.edit({ toolCalls: on })} label={t('delegation.toolCalls')} note={t(setup.picks.some(r => r.toolMode === 'inherit') ? 'delegation.toolCallsNoteFollows' : 'delegation.toolCallsNote')} testId="delegation-tool-calls" widens />}
           </ul>
         </section>
       )}
