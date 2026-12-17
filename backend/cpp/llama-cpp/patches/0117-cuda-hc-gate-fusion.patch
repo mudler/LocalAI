@@ -61,17 +61,6 @@ index 15af6bd14..c2d7fe970 100644
      }
      for (int i = 0; i < GGML_CUDA_MAX_DEVICES; ++i) {
          for (int j = 0; j < GGML_CUDA_MAX_STREAMS; ++j) {
-@@ -2322,6 +2323,10 @@ static bool ggml_cuda_compute_forward(ggml_backend_cuda_context & ctx, struct gg
-         default:
-             return false;
-     }
-+    // LocalAI 0117: the gate matmul of that mix is computed by its DSV4_HC_PRE
-+    if (ctx.hc_norm.gate_mm == dst && ggml_cuda_hc_norm_gate_mul_mat(ctx, dst->src[0], dst->src[1], dst)) {
-+        return false;
-+    }
- 
-     cudaError_t err = cudaGetLastError();
-     if (err != cudaSuccess) {
 diff --git a/ggml/src/ggml-cuda/localai-hc-norm.cu b/ggml/src/ggml-cuda/localai-hc-norm.cu
 index 6e70fac0a..8f3dca84a 100644
 --- a/ggml/src/ggml-cuda/localai-hc-norm.cu
@@ -294,7 +283,7 @@ index 6e70fac0a..8f3dca84a 100644
 +    const int warp_size = ggml_cuda_info().devices[ctx->device].warp_size;
 +    if (!GGML_CUDA_CC_IS_NVIDIA(cc) || ggml_cuda_op_mul_mat_use_fwht(g) ||
 +            ggml_cuda_should_use_mmq_few(src0, src1, nullptr, g, cc) ||
-+            ggml_cuda_should_use_mmvf(src0, src1->type, cc, warp_size, T, false) ||
++            ggml_cuda_should_use_mmvf(src0, src1->type, g->type, cc, warp_size, T, false) ||
 +            ggml_cuda_should_use_mmf(src0->type, cc, warp_size, src0->ne, src0->nb, T, false) ||
 +            ggml_cuda_should_use_mmvq(src0->type, cc, T) ||
 +            !ggml_cuda_should_use_mmq(src0->type, cc, T, 0) ||
@@ -427,3 +416,17 @@ index 983f3ebc4..92d8b794e 100644
  // at node post_idx (a DSV4_HC_POST) followed by the RMS_NORM and MUL of the next mix: run the three in one kernel; returns
  // the number of nodes after post_idx that it consumed, 0 for none. gate_scale_in/out: the fused [SCALE ->] SIGMOID -> SCALE chain
  int ggml_cuda_try_fuse_hc_post_norm(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgraph, int post_idx,
+diff --git a/ggml/src/ggml-cuda/mm.cu b/ggml/src/ggml-cuda/mm.cu
+--- a/ggml/src/ggml-cuda/mm.cu
++++ b/ggml/src/ggml-cuda/mm.cu
+@@ -442,6 +442,10 @@ static bool ggml_cuda_mul_mat(ggml_backend_cuda_context & ctx, const ggml_tensor
+     if (ctx.hc_norm.pending && ggml_cuda_hc_norm_mul_mat(ctx, src0, src1, dst)) {
+         return false;
+     }
++    // LocalAI 0117: the gate matmul of that mix is computed by its DSV4_HC_PRE
++    if (ctx.hc_norm.gate_mm == dst && ggml_cuda_hc_norm_gate_mul_mat(ctx, src0, src1, dst)) {
++        return false;
++    }
+ 
+     if (ggml_cuda_op_mul_mat_use_fwht(dst) && ggml_cuda_op_fwht(ctx, src1, dst)) {
+         return false;
