@@ -477,12 +477,15 @@ test.describe('What a person delegates to an add-on', () => {
     expect(state.writes[0].body).toMatchObject({ toolMode: 'inherit', excludedTools: [], agentTools: ['web_search'] })
   })
 
+  // Sandbox cannot work: its stored tool is listed as unavailable, and the
+  // stand-in says that others may be missing.
+  const away = { ag1: [...shell.ag1.slice(1), { ...shell.ag1[0], unavailable: true }, { name: 'addon__sandbox__unavailable', hash: 'u1', source: 'Sandbox', sourceKind: 'addon', writes: true, standIn: true }], ag2: [] }
+
   test('labels a tool that is unavailable now and keeps it on a save', async ({ page }) => {
-    const away = { ag1: [...shell.ag1.slice(1), { ...shell.ag1[0], unavailable: true }, { name: 'addon__sandbox__unavailable', hash: 'u1', source: 'Sandbox', sourceKind: 'addon', writes: true, standIn: true }], ag2: [] }
     const state = await setup(page, { ...runner, initial: { ...listed, tools: away, agentTools: ['bash', 'web_search'] } })
     await expect(page.getByTestId('delegation-tools-away')).toBeVisible()
     await openTools(page)
-    await expect(page.getByTestId('tools-standin')).toContainText('Sandbox')
+    await expect(page.getByTestId('tools-standin')).toContainText('The ones you ticked stay allowed, listed or not.')
     await expect(page.getByTestId('delegation-tool-unavailable-bash')).toBeVisible()
     await expect(page.getByTestId('delegation-tool-bash')).toBeChecked()
     await expect(page.getByTestId('delegation-tool-addon__sandbox__unavailable')).toHaveCount(0)
@@ -492,5 +495,15 @@ test.describe('What a person delegates to an add-on', () => {
     await back(page)
     await save(page, state, 1)
     expect(state.writes[0].body).toMatchObject({ toolMode: 'list', agentTools: ['bash', 'send_mail', 'web_search'] })
+  })
+
+  test('labels an unavailable tool also when the runs follow the agent', async ({ page }) => {
+    const state = await setup(page, { ...runner, initial: { ...listed, tools: away, toolMode: 'inherit', excludedTools: [], agentTools: ['bash', 'web_search'] } })
+    await openTools(page)
+    await expect(page.getByTestId('tools-standin')).toContainText('Its tools stay allowed, listed or not, unless you switched them off.')
+    await expect(page.getByTestId('delegation-tool-unavailable-bash')).toBeVisible()
+    await expect(page.getByTestId('delegation-tool-bash')).toBeChecked()
+    await shot(page, 'tool-unavailable-follow')
+    expect(state.writes).toEqual([])
   })
 })

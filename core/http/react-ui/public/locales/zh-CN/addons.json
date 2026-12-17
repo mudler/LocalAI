@@ -1972,8 +1972,8 @@
     "on": "已开启：{{ticked}}/{{total}}",
     "groupOn": "已开启 {{ticked}}/{{count}}",
     "unavailableNow": "当前不可用",
-    "standInFollows": "当前不可用：{{names}}。其工具未列出。除非你之前关闭过，否则仍然允许。",
-    "standInList": "当前不可用：{{names}}。其工具未列出。你勾选过的仍然允许。"
+    "standInFollows": "当前不可用：{{names}}。其部分工具可能不在此列表中。无论是否列出，除非你关闭过，其工具仍然允许。",
+    "standInList": "当前不可用：{{names}}。其部分工具可能不在此列表中。无论是否列出，你勾选过的工具仍然允许。"
   },
   "permissions": {
     "plain": "此处关闭的操作，附加组件无法执行。",

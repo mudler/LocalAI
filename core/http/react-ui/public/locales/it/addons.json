@@ -1972,8 +1972,8 @@
     "on": "Attivi: {{ticked}} di {{total}}",
     "groupOn": "{{ticked}} di {{count}} attivi",
     "unavailableNow": "Ora non disponibile",
-    "standInFollows": "Ora non disponibile: {{names}}. I suoi strumenti non sono elencati. Restano consentiti, a meno che tu non li abbia spenti.",
-    "standInList": "Ora non disponibile: {{names}}. I suoi strumenti non sono elencati. Quelli spuntati restano consentiti."
+    "standInFollows": "Ora non disponibile: {{names}}. Alcuni suoi strumenti possono mancare da questo elenco. I suoi strumenti restano consentiti, elencati o no, a meno che tu non li abbia spenti.",
+    "standInList": "Ora non disponibile: {{names}}. Alcuni suoi strumenti possono mancare da questo elenco. Quelli spuntati restano consentiti, elencati o no."
   },
   "permissions": {
     "plain": "Ciò che qui è disattivato, il componente aggiuntivo non può farlo.",

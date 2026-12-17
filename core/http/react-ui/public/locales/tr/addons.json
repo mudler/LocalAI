@@ -1972,8 +1972,8 @@
     "on": "Açık: {{ticked}} / {{total}}",
     "groupOn": "{{ticked}} / {{count}} açık",
     "unavailableNow": "Şu an kullanılamıyor",
-    "standInFollows": "Şu an kullanılamıyor: {{names}}. Araçları listelenmiyor. Daha önce kapatmadıysanız izinli kalırlar.",
-    "standInList": "Şu an kullanılamıyor: {{names}}. Araçları listelenmiyor. İşaretledikleriniz izinli kalır."
+    "standInFollows": "Şu an kullanılamıyor: {{names}}. Bazı araçları bu listede olmayabilir. Kapatmadıysanız araçları, listelensin ya da listelenmesin, izinli kalır.",
+    "standInList": "Şu an kullanılamıyor: {{names}}. Bazı araçları bu listede olmayabilir. İşaretledikleriniz, listelensin ya da listelenmesin, izinli kalır."
   },
   "permissions": {
     "plain": "Burada kapalı olanı eklenti yapamaz.",

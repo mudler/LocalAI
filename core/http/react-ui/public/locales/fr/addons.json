@@ -1977,8 +1977,8 @@
     "on": "Activés : {{ticked}} sur {{total}}",
     "groupOn": "{{ticked}} sur {{count}} activés",
     "unavailableNow": "Indisponible pour le moment",
-    "standInFollows": "Indisponible pour le moment : {{names}}. Ses outils ne sont pas listés. Ils restent autorisés sauf si vous les aviez désactivés.",
-    "standInList": "Indisponible pour le moment : {{names}}. Ses outils ne sont pas listés. Ceux que vous aviez cochés restent autorisés."
+    "standInFollows": "Indisponible pour le moment : {{names}}. Certains de ses outils peuvent manquer dans cette liste. Ses outils restent autorisés, listés ou non, sauf si vous les avez désactivés.",
+    "standInList": "Indisponible pour le moment : {{names}}. Certains de ses outils peuvent manquer dans cette liste. Ceux que vous avez cochés restent autorisés, listés ou non."
   },
   "permissions": {
     "plain": "Ce qui est désactivé ici, le module ne peut pas le faire.",

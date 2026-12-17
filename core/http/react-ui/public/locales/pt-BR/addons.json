@@ -1972,8 +1972,8 @@
     "on": "Ligadas: {{ticked}} de {{total}}",
     "groupOn": "{{ticked}} de {{count}} ligadas",
     "unavailableNow": "Indisponível agora",
-    "standInFollows": "Indisponível agora: {{names}}. As ferramentas não são listadas. Continuam permitidas, a menos que você as tenha desligado antes.",
-    "standInList": "Indisponível agora: {{names}}. As ferramentas não são listadas. As que você marcou continuam permitidas."
+    "standInFollows": "Indisponível agora: {{names}}. Algumas das ferramentas podem faltar nesta lista. Elas continuam permitidas, listadas ou não, a menos que você as tenha desligado.",
+    "standInList": "Indisponível agora: {{names}}. Algumas das ferramentas podem faltar nesta lista. As que você marcou continuam permitidas, listadas ou não."
   },
   "permissions": {
     "plain": "O que está desativado aqui, o complemento não pode fazer.",

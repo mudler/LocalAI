@@ -1972,8 +1972,8 @@
     "on": "Aktif: {{ticked}} dari {{total}}",
     "groupOn": "{{ticked}} dari {{count}} aktif",
     "unavailableNow": "Sedang tidak tersedia",
-    "standInFollows": "Sedang tidak tersedia: {{names}}. Alatnya tidak ditampilkan. Tetap diizinkan kecuali sudah Anda matikan sebelumnya.",
-    "standInList": "Sedang tidak tersedia: {{names}}. Alatnya tidak ditampilkan. Yang Anda centang tetap diizinkan."
+    "standInFollows": "Sedang tidak tersedia: {{names}}. Sebagian alatnya mungkin tidak ada di daftar ini. Alatnya tetap diizinkan, tercantum atau tidak, kecuali sudah Anda matikan.",
+    "standInList": "Sedang tidak tersedia: {{names}}. Sebagian alatnya mungkin tidak ada di daftar ini. Yang Anda centang tetap diizinkan, tercantum atau tidak."
   },
   "permissions": {
     "plain": "Yang nonaktif di sini tidak bisa dilakukan add-on.",

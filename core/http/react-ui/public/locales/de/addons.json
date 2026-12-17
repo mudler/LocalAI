@@ -1972,8 +1972,8 @@
     "on": "An: {{ticked}} von {{total}}",
     "groupOn": "{{ticked}} von {{count}} an",
     "unavailableNow": "Derzeit nicht verfügbar",
-    "standInFollows": "Derzeit nicht verfügbar: {{names}}. Die Werkzeuge werden nicht aufgelistet. Sie bleiben erlaubt, sofern du sie nicht früher abgeschaltet hast.",
-    "standInList": "Derzeit nicht verfügbar: {{names}}. Die Werkzeuge werden nicht aufgelistet. Die angehakten bleiben erlaubt."
+    "standInFollows": "Derzeit nicht verfügbar: {{names}}. Manche Werkzeuge davon fehlen möglicherweise in dieser Liste. Die Werkzeuge bleiben erlaubt, ob aufgelistet oder nicht, sofern du sie nicht abgeschaltet hast.",
+    "standInList": "Derzeit nicht verfügbar: {{names}}. Manche Werkzeuge davon fehlen möglicherweise in dieser Liste. Die angehakten bleiben erlaubt, ob aufgelistet oder nicht."
   },
   "permissions": {
     "plain": "Was hier aus ist, kann das Add-on nicht.",

@@ -1972,8 +1972,8 @@
     "on": "On: {{ticked}} of {{total}}",
     "groupOn": "{{ticked}} of {{count}} on",
     "unavailableNow": "Unavailable now",
-    "standInFollows": "Unavailable now: {{names}}. Its tools are not listed. They stay allowed unless you switched them off before.",
-    "standInList": "Unavailable now: {{names}}. Its tools are not listed. The ones you ticked stay allowed."
+    "standInFollows": "Unavailable now: {{names}}. Some of its tools may be missing from this list. Its tools stay allowed, listed or not, unless you switched them off.",
+    "standInList": "Unavailable now: {{names}}. Some of its tools may be missing from this list. The ones you ticked stay allowed, listed or not."
   },
   "permissions": {
     "plain": "What is off here, the add-on cannot do.",
