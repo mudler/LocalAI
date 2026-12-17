@@ -7,8 +7,9 @@ the target accelerator, the Strata Python files the backend uses, and a Python r
 [Strata backend](../../../docs/content/models/engines/strata.md) for the build targets and pins).
 
 Status: experimental. The unit tests run against a stub engine that speaks the same line protocol,
-including `LP` lines and `GENI`. The backend has not yet been run against a real engine and model;
-that check is still open. The Hy4-Flash family has the same status: its unit tests use the stub engine, and its tokenizer and
+including `LP` lines and `GENI`. The Qwen path has been run against a real engine and model; the
+tests still use the stub, and they do not cover the gallery entries. The Hy4-Flash family has not
+been run against a real engine: its unit tests use the stub engine, and its tokenizer and
 chat-template path was checked against the real Section 0 of an SQ-64 build file, but no Hy4 engine has loaded a model through this backend.
 
 `make test-extra-backend-strata` runs the shared gRPC suite (`tests/e2e-backends`) against the built backend with a stub engine
