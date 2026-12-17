@@ -55,6 +55,9 @@ type NotifyBinding struct {
 	// AgentID is the saved agent that answers on the connection. Empty when
 	// the connection has none.
 	AgentID string
+	// Place says that NotifyChat is a place the person granted to the add-on,
+	// which needs no listing on the connection.
+	Place bool
 }
 
 // NoNotifyChatText is the refusal of a connection that has no chat for
@@ -325,7 +328,8 @@ func (h *DelegatedHost) get(ctx context.Context, c Call) (json.RawMessage, error
 	*view.Conversations = d.ConversationsAllowed()
 	*view.Inbox = d.InboxAllowed()
 	grants := d.Connections()
-	if h.owner(ctx, d, featureConnectors) != nil {
+	mayConnect := h.owner(ctx, d, featureConnectors) == nil
+	if !mayConnect {
 		grants = nil
 	}
 	if len(grants) > 0 && d.Binding != "" {
@@ -352,6 +356,11 @@ func (h *DelegatedHost) get(ctx context.Context, c Call) (json.RawMessage, error
 			return nil, err
 		}
 		view.Connections = append(view.Connections, v)
+	}
+	for _, conn := range d.Places() {
+		if v, ok := h.placeView(ctx, d, conn, mayConnect, facts.Purposes); ok {
+			view.Connections = append(view.Connections, v)
+		}
 	}
 	if h.Agents != nil {
 		for _, a := range d.Agents() {
@@ -407,6 +416,77 @@ func (h *DelegatedHost) get(ctx context.Context, c Call) (json.RawMessage, error
 		}
 	}
 	return json.Marshal(view)
+}
+
+// placeView lists the granted places of one connection, apart from the
+// connection itself: with its own ID, no default destination and never part of
+// automatic routing. A place carries every purpose. No chat ID is told.
+func (h *DelegatedHost) placeView(ctx context.Context, d delegations.Delegation, conn delegations.Connection, mayConnect bool, declared []string) (contract.DelegationConnection, bool) {
+	connectionID, _ := d.PlaceSelectors(conn.Binding, "")
+	v := contract.DelegationConnection{ConnectionID: connectionID, Default: new(false), Purposes: append([]string{}, declared...)}
+	if conn.Binding == delegations.InboxPlace {
+		if h.Inbox == nil {
+			return v, false
+		}
+		v.Kind, v.Name = delegations.InboxPlace, inboxPlaceName
+	} else {
+		if !mayConnect {
+			return v, false
+		}
+		b, err := h.bindingOf(ctx, d, conn.Binding)
+		if err != nil {
+			return v, false
+		}
+		v.Kind, v.Name, v.Buttons = b.Kind, b.Name, b.Buttons
+		if !b.Enabled {
+			return v, true
+		}
+	}
+	for i, p := range conn.Places {
+		name := p.Label
+		switch {
+		case conn.Binding == delegations.InboxPlace:
+			name = inboxPlaceName
+		case name == "" || name == p.Chat:
+			name = fmt.Sprintf("Place %d", i+1)
+		}
+		_, id := d.PlaceSelectors(conn.Binding, p.Chat)
+		v.Destinations = append(v.Destinations, contract.NotificationDestination{DestinationID: id, Name: name})
+	}
+	return v, true
+}
+
+const inboxPlaceName = "LocalAI notifications"
+
+// holdsInboxPlace says whether the message names the inbox as a granted place.
+func holdsInboxPlace(d delegations.Delegation, r delegations.NotificationRoute) bool {
+	connectionID, _ := d.PlaceSelectors(delegations.InboxPlace, "")
+	binding, _, ok := d.Place(r.DestinationID)
+	return ok && binding == delegations.InboxPlace && r.ConnectionID == connectionID
+}
+
+// placeTarget is the one chat of a granted place, or why it cannot take a
+// message. It never gives another chat.
+func (h *DelegatedHost) placeTarget(ctx context.Context, d delegations.Delegation, conn delegations.Connection, destination string) ([]NotifyBinding, error) {
+	if err := h.owner(ctx, d, featureConnectors); err != nil {
+		return nil, err
+	}
+	i := slices.IndexFunc(conn.Places, func(p delegations.GrantedPlace) bool {
+		_, id := d.PlaceSelectors(conn.Binding, p.Chat)
+		return id == destination
+	})
+	if i < 0 {
+		return nil, &refusal{"the selected destination is unavailable"}
+	}
+	b, err := h.bindingOf(ctx, d, conn.Binding)
+	if err != nil {
+		return nil, err
+	}
+	if !b.Enabled {
+		return nil, &refusal{"the chosen connection is turned off"}
+	}
+	b.NotifyChat, b.NotifyLabel, b.Place = conn.Places[i].Chat, "", true
+	return []NotifyBinding{b}, nil
 }
 
 // connectionView returns selectors only for chats available now. The
@@ -590,6 +670,15 @@ func (h *DelegatedHost) notify(ctx context.Context, c Call) (json.RawMessage, er
 	defer files.close()
 	now := h.now()
 	route := delegations.NotificationRoute{ConnectionID: req.ConnectionID, DestinationID: req.DestinationID, Purpose: req.Purpose, ResourceID: req.ResourceID}
+	if holdsInboxPlace(d, route) {
+		if h.Inbox == nil || c.Privacy.Incognito() || h.MayUse == nil || h.MayUse(ctx, d.UserID, c.AddonID) != nil {
+			return nil, &refusal{"the inbox is unavailable"}
+		}
+		if !h.allow(d.ID, now) {
+			return nil, &refusal{fmt.Sprintf("at most %d messages an hour", NotifyPerHour)}
+		}
+		return h.notifyInbox(ctx, c, d, req.Text, files)
+	}
 	targets, why := h.notifyTargets(ctx, c.AddonID, d, route)
 	if ids := req.DefaultDestinationIDs; ids != nil {
 		targets = slices.DeleteFunc(targets, func(b NotifyBinding) bool { return !slices.Contains(*ids, defaultDestinationID(d, b)) })
@@ -627,7 +716,7 @@ func (h *DelegatedHost) notify(ctx context.Context, c Call) (json.RawMessage, er
 	for i, b := range targets {
 		post := NotifyPost{Binding: b, Text: text, Notification: notification, Files: files.forSend(i)}
 		copyRoute := route
-		copyRoute.AgentID, copyRoute.Kind = b.AgentID, b.Kind
+		copyRoute.AgentID, copyRoute.Kind, copyRoute.Place = b.AgentID, b.Kind, b.Place
 		place := delegations.Action{Delegation: d.ID, AddonID: c.AddonID, UserID: d.UserID, Binding: b.ID, Chat: b.NotifyChat, Route: &copyRoute}
 		post.Check = func(ctx context.Context) bool { return h.NotificationAllowed(ctx, place) }
 		if len(req.Actions) > 0 {
@@ -743,6 +832,13 @@ func (h *DelegatedHost) notifyTargets(ctx context.Context, addonID string, d del
 		}
 	}
 	if connectionID != "" {
+		// A place is the person's own choice for this add-on: neither the
+		// purposes nor the agent of the connection narrow it.
+		for _, conn := range d.Places() {
+			if id, _ := d.PlaceSelectors(conn.Binding, ""); id == connectionID && conn.Binding != delegations.InboxPlace {
+				return h.placeTarget(ctx, d, conn, r.DestinationID)
+			}
+		}
 		i := slices.IndexFunc(all, func(conn delegations.Connection) bool {
 			return notifyConnectionID(d, conn.Binding) == connectionID && conn.Carries(purpose)
 		})

@@ -913,6 +913,8 @@ func (c *Connectors) handle(ctx context.Context, b connectors.Binding, token str
 		}
 	}
 	if !allowed {
+		// Save for an answer that a granted place takes from anyone it names.
+		c.answerPlaceAsOutsider(ctx, b, token, m)
 		return // ignored: not answered, and in the sender log for the owner
 	}
 	c.noteLanguage(b, m)

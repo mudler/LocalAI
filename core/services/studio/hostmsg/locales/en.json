@@ -209,6 +209,8 @@
   "addon_post.from": "From the add-on {name}:",
   "addon_file.not_sent": "Not sent here: {names}",
   "addon_action.gone": "This action is no longer available.",
+  "addon_action.owner_only": "Only the person who set this up can answer it.",
+  "addon_action.verified_only": "Only verified people can answer this.",
   "thing.in_1h": "In 1 hour",
   "thing.hint": "Reply \"1h\" to be reminded in 1 hour.",
   "thing.late": "Late",

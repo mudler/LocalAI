@@ -209,6 +209,8 @@
   "addon_post.from": "Dall'add-on {name}:",
   "addon_file.not_sent": "Non inviati qui: {names}",
   "addon_action.gone": "Questa azione non è più disponibile.",
+  "addon_action.owner_only": "Può rispondere solo chi ha configurato questo messaggio.",
+  "addon_action.verified_only": "Possono rispondere solo le persone verificate.",
   "thing.in_1h": "Tra 1 ora",
   "thing.hint": "Rispondi \"1h\" per un nuovo promemoria tra 1 ora.",
   "thing.late": "In ritardo",

@@ -209,6 +209,8 @@
   "addon_post.from": "De l'extension {name} :",
   "addon_file.not_sent": "Non envoyé ici : {names}",
   "addon_action.gone": "Cette action n'est plus disponible.",
+  "addon_action.owner_only": "Seule la personne qui a configuré ceci peut répondre.",
+  "addon_action.verified_only": "Seules les personnes vérifiées peuvent répondre.",
   "thing.in_1h": "Dans 1 h",
   "thing.hint": "Répondez « 1h » pour un nouveau rappel dans 1 heure.",
   "thing.late": "En retard",

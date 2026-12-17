@@ -1,0 +1,268 @@
+// SPDX-License-Identifier: MIT
+package studio_test
+
+import (
+	"context"
+	"time"
+
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+
+	"github.com/mudler/LocalAI/addons/slack/slacktest"
+	slack "github.com/mudler/LocalAI/addons/slack/transport"
+	"github.com/mudler/LocalAI/addons/telegram/transport"
+	"github.com/mudler/LocalAI/core/services/addons/delegations"
+	"github.com/mudler/LocalAI/core/services/addons/hostops"
+	"github.com/mudler/LocalAI/core/services/studio"
+	"github.com/mudler/LocalAI/core/services/studio/connectors"
+	"github.com/mudler/LocalAI/pkg/addons/contract"
+	"github.com/mudler/LocalAI/tests/studiobot"
+)
+
+// A place that the owner granted to an add-on: who may answer there, and that
+// nothing else changes in a chat that the bot does not listen to.
+var _ = Describe("places granted to add-ons", func() {
+	ctx := context.Background()
+	const code = "K7Q2"
+
+	type rig struct {
+		r     *connRig
+		slack *slacktest.Server
+		store *delegations.FileStore
+		b     connectors.Binding
+		host  *hostops.DelegatedHost
+	}
+
+	// hostFor rechecks grants as the application does.
+	hostFor := func(conns func() *studio.Connectors, store delegations.Store) *hostops.DelegatedHost {
+		return &hostops.DelegatedHost{Store: store, Binding: func(ctx context.Context, id string) (hostops.NotifyBinding, error) {
+			ab, err := conns().AddonBindingOf(ctx, id)
+			if err != nil {
+				return hostops.NotifyBinding{}, hostops.ErrNotFound
+			}
+			b := ab.Binding
+			return hostops.NotifyBinding{ID: b.ID, Owner: b.Owner, Kind: b.Kind, NotifyChat: ab.Notify.Chat, Enabled: b.Enabled && ab.Available, AgentID: b.AgentID}, nil
+		}}
+	}
+
+	// setup is a Slack bot that listens to U1 alone, with C2 not listed. U1
+	// is the owner, U2 a verified person, U3 nobody.
+	setup := func() *rig {
+		f := slacktest.New()
+		DeferCleanup(f.Close)
+		f.AddApp(slacktest.App{Bot: slackBot, AppToken: slackApp, UserID: "UBOT"})
+		for _, u := range []string{"U1", "U2", "U3"} {
+			f.AddUser(u, u, u)
+		}
+		rt := slack.New(&slack.API{BaseURL: f.URL, FilesHost: f.FilesHost})
+		DeferCleanup(rt.Close)
+		store, err := delegations.NewFileStore("")
+		Expect(err).NotTo(HaveOccurred())
+		x := &rig{slack: f, store: store}
+		x.host = hostFor(func() *studio.Connectors { return x.r.conns }, store)
+		x.r = newConnRigOpts(newShared(), connStore(), studiobot.NewTransport(studiobot.Slack(rt)), connSay("Ordinary."), nil, func(o *studio.ConnectorOptions) {
+			o.AddonActions = store
+			o.NotificationAllowed = x.host.NotificationAllowed
+		})
+		x.r.untrusted = true
+		x.b = x.r.bind(studio.ConnectorInput{Kind: "slack", Token: slackBot + " " + slackApp, Allow: []string{"U1"}, NotifyChat: "D1"})
+		cur, err := x.r.store.GetBinding(ctx, x.b.ID)
+		Expect(err).NotTo(HaveOccurred())
+		now := x.r.sh.clock.Now()
+		cur.Paired = []connectors.PairedSender{{SenderID: "U1", At: now, Chat: "D1", Me: true}, {SenderID: "U2", At: now, Chat: "D2"}}
+		Expect(x.r.store.PutBinding(ctx, cur)).To(Succeed())
+		waitFor("the Socket Mode link", func() bool { return f.Connected(slackApp) })
+		return x
+	}
+	posts := func(x *rig) []slacktest.Post { return (&slackRig{connRig: x.r, slack: x.slack}).answers() }
+	texts := func(x *rig) []string {
+		var out []string
+		for _, p := range posts(x) {
+			out = append(out, p.Text)
+		}
+		return out
+	}
+	grant := func(x *rig, answer string) delegations.Delegation {
+		d, _, err := x.r.conns.GrantPlace(ctx, alice, "notes", studio.PlaceChoice{Binding: x.b.ID, Chat: "C2", Answer: answer})
+		Expect(err).NotTo(HaveOccurred())
+		return d
+	}
+	// ask posts a question to the place, as connector.notify does.
+	ask := func(x *rig, d delegations.Delegation, token string) (bool, error) {
+		now := x.r.sh.clock.Now()
+		connection, destination := d.PlaceSelectors(x.b.ID, "C2")
+		route := &delegations.NotificationRoute{ConnectionID: connection, DestinationID: destination, Kind: "slack", AgentID: x.b.AgentID, Place: true}
+		row := delegations.Action{Token: token, Notification: token, AddonID: "notes", Delegation: d.ID, UserID: alice, Binding: x.b.ID, Chat: "C2",
+			Action: "ok", Label: "OK", Word: contract.ReplyWord("OK " + code), CreatedAt: now, ExpiresAt: now.Add(time.Hour), Route: route}
+		Expect(x.store.AddActions(ctx, []delegations.Action{row})).To(Succeed())
+		place := delegations.Action{Delegation: d.ID, AddonID: "notes", UserID: alice, Binding: x.b.ID, Chat: "C2", Route: route}
+		queued, _, err := x.r.conns.PostPlaceAddonMessage(ctx, x.b.ID, "Ready?", []contract.MessageAction{{ID: contract.DelegatedActionsPrefix + token, Label: "OK"}}, code, nil, nil, "C2",
+			func(ctx context.Context) bool { return x.host.NotificationAllowed(ctx, place) })
+		return queued, err
+	}
+	reply := func(x *rig, user, text string) {
+		x.slack.Push(slackApp, slacktest.Mention("C2", user, "UBOT", text, ""))
+	}
+
+	DescribeTable("takes an answer from whom the owner chose, in a channel the bot does not listen to",
+		func(answer, user, refusal string) {
+			x := setup()
+			_, err := ask(x, grant(x, answer), "q1")
+			Expect(err).NotTo(HaveOccurred())
+			waitFor("the question", func() bool { return len(posts(x)) == 1 })
+			reply(x, user, "OK "+code)
+			waitFor("the reply", func() bool { return len(posts(x)) == 2 })
+			got, err := x.store.Pending(ctx, "notes", 10)
+			Expect(err).NotTo(HaveOccurred())
+			if refusal == "" {
+				Expect(texts(x)[1]).To(Equal("Got it: OK."))
+				Expect(got).To(HaveLen(1))
+				Expect(got[0].SenderID).To(Equal(user))
+				return
+			}
+			Expect(texts(x)[1]).To(Equal(refusal))
+			Expect(got).To(BeEmpty())
+		},
+		Entry("only me: me", "", "U1", ""),
+		Entry("only me: verified", delegations.AnswerMe, "U2", "Only the person who set this up can answer it."),
+		Entry("only me: anyone else", delegations.AnswerMe, "U3", "Only the person who set this up can answer it."),
+		Entry("verified: me", delegations.AnswerVerified, "U1", ""),
+		Entry("verified: verified", delegations.AnswerVerified, "U2", ""),
+		Entry("verified: anyone else", delegations.AnswerVerified, "U3", "Only verified people can answer this."),
+		Entry("everyone: me", delegations.AnswerEveryone, "U1", ""),
+		Entry("everyone: verified", delegations.AnswerEveryone, "U2", ""),
+		Entry("everyone: anyone else", delegations.AnswerEveryone, "U3", ""),
+	)
+
+	It("still ignores every other message of the people who may answer", func() {
+		x := setup()
+		_, err := ask(x, grant(x, delegations.AnswerEveryone), "q1")
+		Expect(err).NotTo(HaveOccurred())
+		waitFor("the question", func() bool { return len(posts(x)) == 1 })
+		reply(x, "U3", "hello there")
+		reply(x, "U3", "OK ZZZZ")
+		reply(x, "U3", "OK "+code)
+		waitFor("the answer", func() bool { return len(posts(x)) == 2 })
+		Consistently(func() []string { return texts(x) }, "300ms").Should(HaveLen(2))
+		Expect(texts(x)[1]).To(Equal("Got it: OK."))
+		chats, err := x.r.svc.List(ctx, alice, 10)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(chats).To(BeEmpty())
+	})
+
+	It("gives a second add-on neither the place nor its answers", func() {
+		x := setup()
+		d := grant(x, delegations.AnswerEveryone)
+		other, err := x.store.Put(ctx, alice, "other", x.b.ID, "", x.r.sh.clock.Now())
+		Expect(err).NotTo(HaveOccurred())
+		now := x.r.sh.clock.Now()
+		connection, destination := d.PlaceSelectors(x.b.ID, "C2")
+		route := &delegations.NotificationRoute{ConnectionID: connection, DestinationID: destination, Kind: "slack", AgentID: x.b.AgentID, Place: true}
+		row := delegations.Action{Token: "o1", Notification: "o1", AddonID: "other", Delegation: other.ID, UserID: alice, Binding: x.b.ID, Chat: "C2",
+			Action: "ok", Label: "OK", Word: contract.ReplyWord("OK " + code), CreatedAt: now, ExpiresAt: now.Add(time.Hour), Route: route}
+		Expect(x.store.AddActions(ctx, []delegations.Action{row})).To(Succeed())
+		Expect(x.host.NotificationAllowed(ctx, row)).To(BeFalse())
+		reply(x, "U3", "OK "+code)
+		waitFor("the refusal", func() bool { return len(posts(x)) == 1 })
+		Expect(texts(x)[0]).To(Equal("This action is no longer available."))
+		Expect(x.store.Pending(ctx, "other", 10)).To(BeEmpty())
+	})
+
+	It("drops the messages still queued for a removed place, and their answers", func() {
+		x := setup()
+		d := grant(x, delegations.AnswerEveryone)
+		var queued bool
+		for i := range 21 {
+			var err error
+			queued, err = ask(x, d, delegations.NewToken())
+			Expect(err).NotTo(HaveOccurred(), "%d", i)
+		}
+		Expect(queued).To(BeTrue())
+		Expect(x.r.conns.RemovePlace(ctx, alice, "notes", studio.PlaceIDOf(x.b.ID, "C2"))).To(Succeed())
+		x.r.sh.clock.Advance(2 * time.Minute)
+		Consistently(func() int { return len(posts(x)) }, "1500ms").Should(Equal(20))
+		reply(x, "U3", "OK "+code)
+		waitFor("the refusal", func() bool { return len(posts(x)) == 21 })
+		Expect(texts(x)[20]).To(Equal("This action is no longer available."))
+		_, err := ask(x, d, "after")
+		Expect(err).To(MatchError(studio.ErrBindingOff))
+	})
+
+	It("takes a tap in a group that the bot does not listen to", func() {
+		bot := newScriptedBot()
+		store, err := delegations.NewFileStore("")
+		Expect(err).NotTo(HaveOccurred())
+		addon := studiobot.Telegram(&transport.API{BaseURL: bot.srv.URL, Client: bot.srv.Client()})
+		addon.Kind.Actions = true
+		var r *connRig
+		host := hostFor(func() *studio.Connectors { return r.conns }, store)
+		r = newConnRigOpts(newShared(), connStore(), studiobot.NewTransport(addon), connSay("Ordinary."), nil, func(o *studio.ConnectorOptions) {
+			o.AddonActions = store
+			o.NotificationAllowed = host.NotificationAllowed
+		})
+		r.bot, r.untrusted = bot, true
+		b := r.bind(studio.ConnectorInput{Allow: []string{"11"}})
+		d, _, err := r.conns.GrantPlace(ctx, alice, "notes", studio.PlaceChoice{Binding: b.ID, Chat: "-5"})
+		Expect(err).NotTo(HaveOccurred())
+		now := r.sh.clock.Now()
+		connection, destination := d.PlaceSelectors(b.ID, "-5")
+		row := delegations.Action{Token: "t1", Notification: "t1", AddonID: "notes", Delegation: d.ID, UserID: alice, Binding: b.ID, Chat: "-5", Action: "ok", Label: "OK",
+			CreatedAt: now, ExpiresAt: now.Add(time.Hour), Route: &delegations.NotificationRoute{ConnectionID: connection, DestinationID: destination, Kind: "telegram", AgentID: b.AgentID, Place: true}}
+		Expect(store.AddActions(ctx, []delegations.Action{row})).To(Succeed())
+		bot.mu.Lock()
+		bot.updates = append(bot.updates, map[string]any{"update_id": 1, "callback_query": map[string]any{
+			"id": "cb", "from": map[string]any{"id": 33, "first_name": "Eve"}, "data": contract.DelegatedActionsPrefix + "t1",
+			"message": map[string]any{"message_id": 5, "chat": map[string]any{"id": -5, "type": "group"}}}})
+		bot.mu.Unlock()
+		waitFor("the refusal", func() bool { return len(bot.answers()) == 1 })
+		Expect(bot.answers()[0]).To(Equal("Only the person who set this up can answer it."))
+		Expect(store.Pending(ctx, "notes", 10)).To(BeEmpty())
+	})
+
+	It("grants, changes and removes only places of the person", func() {
+		x := setup()
+		listed, _, err := x.r.conns.Places(ctx, alice, studio.PlaceQuery{})
+		Expect(err).NotTo(HaveOccurred())
+		var own studio.Place
+		for _, p := range listed {
+			if p.Chat == "D1" {
+				own = p
+			}
+		}
+		Expect(own.ID).NotTo(BeEmpty())
+		d, id, err := x.r.conns.GrantPlace(ctx, alice, "notes", studio.PlaceChoice{PlaceID: own.ID})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(id).To(Equal(own.ID))
+		Expect(d.Places()[0].Places[0]).To(Equal(delegations.GrantedPlace{Chat: "D1", Answer: delegations.AnswerMe}))
+		d, _, err = x.r.conns.GrantPlace(ctx, alice, "notes", studio.PlaceChoice{PlaceID: id, Answer: delegations.AnswerVerified})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(d.Places()[0].Places).To(HaveLen(1))
+		Expect(d.Places()[0].Places[0].Answer).To(Equal(delegations.AnswerVerified))
+		d, _, err = x.r.conns.GrantPlace(ctx, alice, "notes", studio.PlaceChoice{PlaceID: studio.PlaceInboxID})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(d.Places()).To(HaveLen(2))
+		Expect(d.InboxAllowed()).To(BeFalse())
+
+		for _, bad := range []studio.PlaceChoice{
+			{PlaceID: "nothing"},
+			{Binding: x.b.ID},
+			{Binding: x.b.ID, Chat: "C2\n"},
+			{Binding: x.b.ID, Chat: "C2", Answer: "anybody"},
+			{PlaceID: id, Chat: "C2"},
+		} {
+			_, _, err = x.r.conns.GrantPlace(ctx, alice, "notes", bad)
+			Expect(err).To(HaveOccurred(), "%+v", bad)
+		}
+		_, _, err = x.r.conns.GrantPlace(ctx, bob, "notes", studio.PlaceChoice{Binding: x.b.ID, Chat: "C2"})
+		Expect(err).To(MatchError(connectors.ErrNotFound))
+		_, _, err = x.r.conns.GrantPlace(ctx, bob, "notes", studio.PlaceChoice{PlaceID: own.ID})
+		Expect(err).To(MatchError(connectors.ErrNotFound))
+		Expect(x.r.conns.RemovePlace(ctx, bob, "notes", id)).To(Succeed())
+
+		Expect(x.r.conns.RemovePlace(ctx, alice, "notes", id)).To(Succeed())
+		Expect(x.r.conns.RemovePlace(ctx, alice, "notes", studio.PlaceInboxID)).To(Succeed())
+		got, _, err := x.store.Get(ctx, alice, "notes")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got.Places()).To(BeEmpty())
+	})
+})

@@ -434,7 +434,11 @@ func (a *Application) RegisterAddonDelegated() error {
 					xlog.Warn("Could not remove the actions of an add-on message that was not sent", "error", err)
 				}
 			}
-			queued, outcomes, err := c.PostCheckedAddonMessage(ctx, p.Binding.ID, p.Text, p.Actions, p.Code, p.Files, onFail, p.Binding.NotifyChat, p.Check)
+			post := c.PostCheckedAddonMessage
+			if p.Binding.Place {
+				post = c.PostPlaceAddonMessage
+			}
+			queued, outcomes, err := post(ctx, p.Binding.ID, p.Text, p.Actions, p.Code, p.Files, onFail, p.Binding.NotifyChat, p.Check)
 			switch {
 			case errors.Is(err, studio.ErrBindingOff):
 				return false, nil, hostops.Refusal("the chosen connection is turned off")
