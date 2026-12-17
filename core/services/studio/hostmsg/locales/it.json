@@ -205,6 +205,7 @@
   "reminder.failed_at": "Promemoria: {title} alle {when}. (L'attività {task} non è stata completata.)",
   "reminder.unchanged": "Non ho potuto cambiare questo promemoria. Cambialo dalla pagina della sorveglianza.",
   "addon_action.hint": "Rispondi con una di queste parole: {words}.",
+  "addon_action.hint_mention": "Menziona il bot e rispondi con una di queste parole: {words}.",
   "addon_action.sent": "Ricevuto: {label}.",
   "addon_post.from": "Dall'add-on {name}:",
   "addon_file.not_sent": "Non inviati qui: {names}",

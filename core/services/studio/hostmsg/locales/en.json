@@ -205,6 +205,7 @@
   "reminder.failed_at": "Reminder: {title} at {when}. (The task {task} did not finish.)",
   "reminder.unchanged": "I could not change this reminder. Change it on the watch's page.",
   "addon_action.hint": "Reply with one of: {words}.",
+  "addon_action.hint_mention": "Mention the bot and reply with one of: {words}.",
   "addon_action.sent": "Got it: {label}.",
   "addon_post.from": "From the add-on {name}:",
   "addon_file.not_sent": "Not sent here: {names}",

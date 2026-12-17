@@ -236,17 +236,10 @@ func (c *Connectors) placesOf(b connectors.Binding, senders []connectors.Sender,
 	now := c.o.Clock()
 	// direct are the chats known to be one-to-one; verified those of a
 	// pairing that has not ended, mine those the owner marked as their own.
-	direct, verified, mine := map[string]bool{}, map[string]bool{}, map[string]bool{}
-	directOf := map[string]string{}
-	for _, s := range senders {
-		directOf[s.ID] = s.DirectChat
-		direct[s.DirectChat] = true
-		// A platform whose private chat has the ID of the person.
-		direct[s.ID] = true
-	}
+	direct, directOf := directChats(b, senders)
+	verified, mine := map[string]bool{}, map[string]bool{}
 	for _, p := range b.Paired {
 		chat := cmp.Or(p.Chat, directOf[p.SenderID])
-		direct[chat] = true
 		if b.IsPaired(p.SenderID, now) {
 			verified[chat] = true
 		}
@@ -325,6 +318,22 @@ func (c *Connectors) placesOf(b connectors.Binding, senders []connectors.Sender,
 		return cmp.Or(cmp.Compare(rank[x.Type], rank[y.Type]), strings.Compare(x.Name, y.Name), strings.Compare(x.Chat, y.Chat))
 	})
 	return out
+}
+
+// directChats are the chats that the senders and pairings of b show to be
+// one-to-one, and the direct chat of each sender.
+func directChats(b connectors.Binding, senders []connectors.Sender) (direct map[string]bool, directOf map[string]string) {
+	direct, directOf = map[string]bool{}, map[string]string{}
+	for _, s := range senders {
+		directOf[s.ID] = s.DirectChat
+		direct[s.DirectChat] = true
+		// A platform whose private chat has the ID of the person.
+		direct[s.ID] = true
+	}
+	for _, p := range b.Paired {
+		direct[cmp.Or(p.Chat, directOf[p.SenderID])] = true
+	}
+	return direct, directOf
 }
 
 func placeID(binding, chat string) string {

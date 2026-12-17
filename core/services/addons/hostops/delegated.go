@@ -422,7 +422,7 @@ func (h *DelegatedHost) get(ctx context.Context, c Call) (json.RawMessage, error
 // connection itself: with its own ID, no default destination and never part of
 // automatic routing. A place carries every purpose. No chat ID is told.
 func (h *DelegatedHost) placeView(ctx context.Context, d delegations.Delegation, conn delegations.Connection, mayConnect bool, declared []string) (contract.DelegationConnection, bool) {
-	connectionID, _ := d.PlaceSelectors(conn.Binding, "")
+	connectionID, _ := d.PlaceSelectors(conn.Binding, delegations.GrantedPlace{})
 	v := contract.DelegationConnection{ConnectionID: connectionID, Default: new(false), Purposes: append([]string{}, declared...)}
 	if conn.Binding == delegations.InboxPlace {
 		if h.Inbox == nil {
@@ -450,7 +450,7 @@ func (h *DelegatedHost) placeView(ctx context.Context, d delegations.Delegation,
 		case name == "" || name == p.Chat:
 			name = fmt.Sprintf("Place %d", i+1)
 		}
-		_, id := d.PlaceSelectors(conn.Binding, p.Chat)
+		_, id := d.PlaceSelectors(conn.Binding, p)
 		v.Destinations = append(v.Destinations, contract.NotificationDestination{DestinationID: id, Name: name})
 	}
 	return v, true
@@ -460,7 +460,7 @@ const inboxPlaceName = "LocalAI notifications"
 
 // holdsInboxPlace says whether the message names the inbox as a granted place.
 func holdsInboxPlace(d delegations.Delegation, r delegations.NotificationRoute) bool {
-	connectionID, _ := d.PlaceSelectors(delegations.InboxPlace, "")
+	connectionID, _ := d.PlaceSelectors(delegations.InboxPlace, delegations.GrantedPlace{})
 	binding, _, ok := d.Place(r.DestinationID)
 	return ok && binding == delegations.InboxPlace && r.ConnectionID == connectionID
 }
@@ -472,7 +472,7 @@ func (h *DelegatedHost) placeTarget(ctx context.Context, d delegations.Delegatio
 		return nil, err
 	}
 	i := slices.IndexFunc(conn.Places, func(p delegations.GrantedPlace) bool {
-		_, id := d.PlaceSelectors(conn.Binding, p.Chat)
+		_, id := d.PlaceSelectors(conn.Binding, p)
 		return id == destination
 	})
 	if i < 0 {
@@ -677,7 +677,7 @@ func (h *DelegatedHost) notify(ctx context.Context, c Call) (json.RawMessage, er
 		if !h.allow(d.ID, now) {
 			return nil, &refusal{fmt.Sprintf("at most %d messages an hour", NotifyPerHour)}
 		}
-		return h.notifyInbox(ctx, c, d, req.Text, files)
+		return h.notifyInbox(ctx, c, d, req.Text, len(req.Actions) > 0, files)
 	}
 	targets, why := h.notifyTargets(ctx, c.AddonID, d, route)
 	if ids := req.DefaultDestinationIDs; ids != nil {
@@ -695,7 +695,7 @@ func (h *DelegatedHost) notify(ctx context.Context, c Call) (json.RawMessage, er
 			if !h.allow(d.ID, now) {
 				return nil, &refusal{fmt.Sprintf("at most %d messages an hour", NotifyPerHour)}
 			}
-			return h.notifyInbox(ctx, c, d, req.Text, files)
+			return h.notifyInbox(ctx, c, d, req.Text, len(req.Actions) > 0, files)
 		}
 		return nil, why
 	}
@@ -791,7 +791,8 @@ func (h *DelegatedHost) NotificationAllowed(ctx context.Context, a delegations.A
 	}
 	targets, _ := h.notifyTargets(ctx, a.AddonID, d, *r)
 	return slices.ContainsFunc(targets, func(b NotifyBinding) bool {
-		return b.ID == a.Binding && b.NotifyChat == a.Chat && b.AgentID == r.AgentID && b.Kind == r.Kind
+		// A place is the grant of a chat, whichever agent the bot has now.
+		return b.ID == a.Binding && b.NotifyChat == a.Chat && (r.Place || b.AgentID == r.AgentID) && b.Kind == r.Kind
 	})
 }
 
@@ -835,7 +836,7 @@ func (h *DelegatedHost) notifyTargets(ctx context.Context, addonID string, d del
 		// A place is the person's own choice for this add-on: neither the
 		// purposes nor the agent of the connection narrow it.
 		for _, conn := range d.Places() {
-			if id, _ := d.PlaceSelectors(conn.Binding, ""); id == connectionID && conn.Binding != delegations.InboxPlace {
+			if id, _ := d.PlaceSelectors(conn.Binding, delegations.GrantedPlace{}); id == connectionID && conn.Binding != delegations.InboxPlace {
 				return h.placeTarget(ctx, d, conn, r.DestinationID)
 			}
 		}
@@ -946,7 +947,7 @@ func (h *DelegatedHost) inboxFallback(ctx context.Context, c Call, d delegations
 // notifyInbox puts a message in the person's inbox: its first line is the
 // title and the rest the body. Actions cannot be answered there, so they are
 // left out. No file goes there: the body names them.
-func (h *DelegatedHost) notifyInbox(ctx context.Context, c Call, d delegations.Delegation, text string, files *messageFiles) (json.RawMessage, error) {
+func (h *DelegatedHost) notifyInbox(ctx context.Context, c Call, d delegations.Delegation, text string, actions bool, files *messageFiles) (json.RawMessage, error) {
 	if !h.posts.allow(d.ID, h.now(), InboxPostsPerHour) {
 		return nil, &refusal{fmt.Sprintf("at most %d notifications an hour", InboxPostsPerHour)}
 	}
@@ -967,7 +968,7 @@ func (h *DelegatedHost) notifyInbox(ctx context.Context, c Call, d delegations.D
 		return nil, err
 	}
 	xlog.Info("add-on notification in the inbox in place of a connection", "addon", c.AddonID)
-	return json.Marshal(contract.NotifyResult{Delegation: d.ID, Notification: delegations.NewToken(), Inbox: true, Files: files.results})
+	return json.Marshal(contract.NotifyResult{Delegation: d.ID, Notification: delegations.NewToken(), Inbox: true, ActionsDropped: actions, Files: files.results})
 }
 
 // inboxBody ends the body of an inbox row with line, cutting the body so that

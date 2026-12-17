@@ -51,7 +51,9 @@ var _ = Describe("granted places", func() {
 			Expect(err).NotTo(HaveOccurred())
 			got, _, err := s.ByID(ctx, d.ID)
 			Expect(err).NotTo(HaveOccurred())
-			Expect(got.Places()).To(Equal([]delegations.Connection{{Binding: "b2", Places: []delegations.GrantedPlace{{Chat: "C9", Label: "Ops", Answer: delegations.AnswerEveryone}}}}))
+			nonce := d.Places()[0].Places[0].Nonce
+			Expect(nonce).NotTo(BeEmpty())
+			Expect(got.Places()).To(Equal([]delegations.Connection{{Binding: "b2", Places: []delegations.GrantedPlace{{Chat: "C9", Label: "Ops", Answer: delegations.AnswerEveryone, Nonce: nonce}}}}))
 			Expect(got.Connections()).To(HaveLen(1))
 			Expect(got.InboxAllowed()).To(BeTrue())
 
@@ -77,8 +79,9 @@ var _ = Describe("granted places", func() {
 
 	It("names a place apart from its connection, and apart for each delegation", func() {
 		a, b := delegations.Delegation{ID: "dlg_a"}, delegations.Delegation{ID: "dlg_b"}
-		c1, d1 := a.PlaceSelectors("b1", "C1")
-		c2, d2 := b.PlaceSelectors("b1", "C1")
+		place := delegations.GrantedPlace{Chat: "C1", Nonce: "n1"}
+		c1, d1 := a.PlaceSelectors("b1", place)
+		c2, d2 := b.PlaceSelectors("b1", place)
 		Expect(c1).To(HaveLen(32))
 		Expect(c1).NotTo(Equal(c2))
 		Expect(d1).NotTo(Equal(d2))

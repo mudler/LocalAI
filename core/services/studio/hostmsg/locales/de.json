@@ -205,6 +205,7 @@
   "reminder.failed_at": "Erinnerung: {title} um {when}. (Die Aufgabe {task} wurde nicht fertig.)",
   "reminder.unchanged": "Ich konnte diese Erinnerung nicht ändern. Ändere sie auf der Seite der Beobachtung.",
   "addon_action.hint": "Antworte mit einem dieser Wörter: {words}.",
+  "addon_action.hint_mention": "Erwähne den Bot und antworte mit: {words}.",
   "addon_action.sent": "Erhalten: {label}.",
   "addon_post.from": "Vom Add-on {name}:",
   "addon_file.not_sent": "Hier nicht gesendet: {names}",

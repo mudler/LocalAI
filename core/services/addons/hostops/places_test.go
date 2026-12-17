@@ -75,7 +75,7 @@ var _ = Describe("granted places of a delegation", func() {
 		v := view("ann", "op1")
 		Expect(v.Connections).To(HaveLen(1))
 		got := v.Connections[0]
-		connection, destination := d.PlaceSelectors("b-ann", "C9")
+		connection, destination := d.PlaceSelectors("b-ann", d.Places()[0].Places[0])
 		Expect(got.ConnectionID).To(Equal(connection))
 		Expect(got.ConnectionID).NotTo(Equal(notifyConnectionID(d, "b-ann")))
 		Expect(*got.Default).To(BeFalse())
@@ -89,7 +89,7 @@ var _ = Describe("granted places of a delegation", func() {
 
 	It("posts to the place only, never to the notification chat or automatically", func() {
 		d := grant("ann", "notes", "b-ann", ops)
-		connection, destination := d.PlaceSelectors("b-ann", "C9")
+		connection, destination := d.PlaceSelectors("b-ann", d.Places()[0].Places[0])
 		code, out := send("notes", d.ID, connection, destination, "alerts")
 		Expect(code).To(Equal(http.StatusOK), "%+v", out)
 		Expect(f.posts).To(HaveLen(1))
@@ -112,7 +112,7 @@ var _ = Describe("granted places of a delegation", func() {
 	DescribeTable("never redirects a place that cannot take the message",
 		func(breakIt func()) {
 			d := grant("ann", "notes", "b-ann", ops)
-			connection, destination := d.PlaceSelectors("b-ann", "C9")
+			connection, destination := d.PlaceSelectors("b-ann", d.Places()[0].Places[0])
 			code, out := send("notes", d.ID, connection, destination)
 			Expect(code).To(Equal(http.StatusOK), "%+v", out)
 			queued := f.posts[0].Check
@@ -136,6 +136,48 @@ var _ = Describe("granted places of a delegation", func() {
 		Entry("removed place", func() { revoke("ann", "notes") }),
 	)
 
+	It("leaves the old buttons and queued copies dead when a place is granted again", func() {
+		d := grant("ann", "notes", "b-ann", ops)
+		old := view("ann", "op1").Connections[0]
+		code, out := send("notes", d.ID, old.ConnectionID, old.Destinations[0].DestinationID)
+		Expect(code).To(Equal(http.StatusOK), "%+v", out)
+		queued := f.posts[0].Check
+		revoke("ann", "notes")
+		grant("ann", "notes", "b-ann", ops)
+		Expect(queued(ctx)).To(BeFalse())
+		now := view("ann", "op2").Connections[0]
+		Expect(now.ConnectionID).To(Equal(old.ConnectionID))
+		Expect(now.Destinations[0].DestinationID).NotTo(Equal(old.Destinations[0].DestinationID))
+		code, _ = send("notes", d.ID, old.ConnectionID, old.Destinations[0].DestinationID)
+		Expect(code).NotTo(Equal(http.StatusOK))
+	})
+
+	It("keeps the traffic of a place when the agent of the bot changes", func() {
+		b := f.bindings["b-ann"]
+		b.AgentID = "a1"
+		f.bindings["b-ann"] = b
+		d := grant("ann", "notes", "b-ann", ops)
+		c := view("ann", "op1").Connections[0]
+		code, out := send("notes", d.ID, c.ConnectionID, c.Destinations[0].DestinationID)
+		Expect(code).To(Equal(http.StatusOK), "%+v", out)
+		b.AgentID = "a2"
+		f.bindings["b-ann"] = b
+		Expect(f.posts[0].Check(ctx)).To(BeTrue())
+	})
+
+	It("says that the inbox place dropped the actions of a question", func() {
+		d := grant("ann", "notes", delegations.InboxPlace, delegations.GrantedPlace{Chat: delegations.InboxPlace})
+		c := view("ann", "op1").Connections[0]
+		args := map[string]any{"delegation": d.ID, "text": "Publish?", "connectionId": c.ConnectionID, "destinationId": c.Destinations[0].DestinationID}
+		code, out := f.call("notes", "bg1", contract.ConnectorNotifyOp, args)
+		Expect(code).To(Equal(http.StatusOK), "%+v", out)
+		Expect(string(out.Result)).NotTo(ContainSubstring("actionsDropped"))
+		args["actions"] = []any{map[string]string{"id": "ok", "label": "OK"}}
+		code, out = f.call("notes", "bg2", contract.ConnectorNotifyOp, args)
+		Expect(code).To(Equal(http.StatusOK), "%+v", out)
+		Expect(string(out.Result)).To(ContainSubstring(`"actionsDropped":true`))
+	})
+
 	It("keeps old grants: an approved channel delivers, an unapproved one stays paused", func() {
 		_, err := f.store.Put(ctx, "ann", "notes", "b-ann", "", time.Now())
 		Expect(err).NotTo(HaveOccurred())
@@ -154,7 +196,7 @@ var _ = Describe("granted places of a delegation", func() {
 
 		// Confirming it again is a place, beside the old grant.
 		d = grant("ann", "notes", "b-ann", delegations.GrantedPlace{Chat: "C2"})
-		cid, dst := d.PlaceSelectors("b-ann", "C2")
+		cid, dst := d.PlaceSelectors("b-ann", d.Places()[0].Places[0])
 		code, out = send("notes", d.ID, cid, dst)
 		Expect(code).To(Equal(http.StatusOK), "%+v", out)
 		Expect(view("ann", "op2").Connections).To(HaveLen(2))
@@ -164,7 +206,7 @@ var _ = Describe("granted places of a delegation", func() {
 		mine := grant("ann", "notes", "b-ann", ops)
 		theirs := grant("bob", "notes", "b-bob", delegations.GrantedPlace{Chat: "C7"})
 		other := grant("ann", "other", "b-ann", delegations.GrantedPlace{Chat: "C6"})
-		connection, destination := mine.PlaceSelectors("b-ann", "C9")
+		connection, destination := mine.PlaceSelectors("b-ann", mine.Places()[0].Places[0])
 
 		v := view("bob", "op-bob")
 		Expect(v.Connections).To(HaveLen(1))
@@ -178,7 +220,7 @@ var _ = Describe("granted places of a delegation", func() {
 		}
 		// A place of another person's connection is no grant.
 		stolen := grant("bob", "other", "b-ann", ops)
-		c, dst := stolen.PlaceSelectors("b-ann", "C9")
+		c, dst := stolen.PlaceSelectors("b-ann", stolen.Places()[0].Places[0])
 		code, _ = send("other", stolen.ID, c, dst)
 		Expect(code).NotTo(Equal(http.StatusOK))
 		Expect(f.posts).To(BeEmpty())
@@ -191,7 +233,7 @@ var _ = Describe("granted places of a delegation", func() {
 		Expect(v.Connections).To(HaveLen(1))
 		Expect(v.Connections[0].Destinations).To(HaveLen(1))
 		Expect(v.Connections[0].Destinations[0].Name).To(Equal("LocalAI notifications"))
-		connection, destination := d.PlaceSelectors(delegations.InboxPlace, delegations.InboxPlace)
+		connection, destination := d.PlaceSelectors(delegations.InboxPlace, d.Places()[0].Places[0])
 		code, _ := send("notes", d.ID, connection, "")
 		Expect(code).NotTo(Equal(http.StatusOK))
 		code, out := send("notes", d.ID, connection, destination)

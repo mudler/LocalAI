@@ -325,6 +325,9 @@ type NotifyResult struct {
 	Buttons      bool   `json:"buttons"`
 	Connections  int    `json:"connections,omitempty"`
 	Inbox        bool   `json:"inbox,omitempty"`
+	// ActionsDropped says that the message went to the inbox, which cannot
+	// take an answer, so its actions were left out.
+	ActionsDropped bool `json:"actionsDropped,omitempty"`
 	// Files is one result per file of the request, in the same order.
 	Files []MessageFileResult `json:"files,omitempty"`
 }

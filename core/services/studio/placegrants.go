@@ -80,6 +80,8 @@ func (c *Connectors) GrantPlace(ctx context.Context, owner, addonID string, in P
 			list, i = append(list, delegations.Connection{Binding: binding}), len(list)
 		}
 		if j := slices.IndexFunc(list[i].Places, func(p delegations.GrantedPlace) bool { return p.Chat == place.Chat }); j >= 0 {
+			// The same grant goes on: its messages stay answerable.
+			place.Nonce = list[i].Places[j].Nonce
 			list[i].Places[j] = place
 		} else if total >= MaxGrantedPlaces {
 			return nil, fmt.Errorf("%w: at most %d places", connectors.ErrInvalid, MaxGrantedPlaces)

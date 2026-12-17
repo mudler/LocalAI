@@ -332,6 +332,7 @@ contract: field NotifyResult.Queued bool "json:\"queued\""
 contract: field NotifyResult.Buttons bool "json:\"buttons\""
 contract: field NotifyResult.Connections int "json:\"connections,omitempty\""
 contract: field NotifyResult.Inbox bool "json:\"inbox,omitempty\""
+contract: field NotifyResult.ActionsDropped bool "json:\"actionsDropped,omitempty\""
 contract: field NotifyResult.Files []contract.MessageFileResult "json:\"files,omitempty\""
 contract: type PreparationHint struct
 contract: field PreparationHint.Kind string "json:\"kind\""

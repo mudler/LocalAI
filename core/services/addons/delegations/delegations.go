@@ -124,6 +124,10 @@ type GrantedPlace struct {
 	// Answer says who may answer the actions of a message posted there, one of
 	// the Answer* values. Empty is AnswerMe.
 	Answer string `json:"answer,omitempty"`
+	// Nonce is random and set by the store when the place is granted. It is
+	// part of the destination ID, so that the actions and queued messages of
+	// a removed grant stay dead when the same chat is granted again.
+	Nonce string `json:"nonce,omitempty"`
 }
 
 // Who may answer a message that was posted to a place.
@@ -158,7 +162,7 @@ func (d Delegation) Places() []Connection {
 func (d Delegation) Place(destinationID string) (binding string, p GrantedPlace, ok bool) {
 	for _, c := range d.Places() {
 		for _, p := range c.Places {
-			if _, id := d.PlaceSelectors(c.Binding, p.Chat); id == destinationID {
+			if _, id := d.PlaceSelectors(c.Binding, p); id == destinationID {
 				return c.Binding, p, true
 			}
 		}
@@ -171,12 +175,12 @@ func (d Delegation) Place(destinationID string) (binding string, p GrantedPlace,
 // those of the connection itself, so a place never stands for its
 // notification chat, and they stay while the delegation does. A selector is
 // never authority to send.
-func (d Delegation) PlaceSelectors(binding, chat string) (connectionID, destinationID string) {
+func (d Delegation) PlaceSelectors(binding string, p GrantedPlace) (connectionID, destinationID string) {
 	id := func(s string) string {
 		sum := sha256.Sum256([]byte(d.ID + "\x00" + s))
 		return hex.EncodeToString(sum[:16])
 	}
-	return id("places\x00" + binding), id("place\x00" + binding + "\x00" + chat)
+	return id("places\x00" + binding), id("place\x00" + binding + "\x00" + p.Chat + "\x00" + p.Nonce)
 }
 
 func (c Connection) Automatic() bool { return c.Default == nil || *c.Default }
@@ -486,6 +490,14 @@ func (d *Delegation) changePlaces(at time.Time, change func([]Connection) ([]Con
 	places, err := change(d.Places())
 	if err != nil {
 		return err
+	}
+	for i := range places {
+		places[i].Places = slices.Clone(places[i].Places)
+		for j := range places[i].Places {
+			if places[i].Places[j].Nonce == "" {
+				places[i].Places[j].Nonce = random(10)
+			}
+		}
 	}
 	o.places = places
 	d.setAgents(d.Agents(), at, o)

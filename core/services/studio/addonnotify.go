@@ -106,8 +106,29 @@ func (c *Connectors) postHostAddon(ctx context.Context, p Post, code string, fil
 		for i, a := range p.Actions {
 			words[i] = strings.TrimSpace(a.Label + " " + code)
 		}
-		return v.T("addon_action.hint", "words", strings.Join(words, ", "))
+		key := "addon_action.hint"
+		if p.place && c.needsMention(ctx, p.Binding, p.Chat) {
+			key = "addon_action.hint_mention"
+		}
+		return v.T(key, "words", strings.Join(words, ", "))
 	})
+}
+
+// needsMention says whether a reply in the chat counts only when it mentions
+// the bot: the host reads no other message of a chat that is not one-to-one.
+// A kind with buttons shows no hint. A chat that nothing shows to be
+// one-to-one counts as a channel, where a mention does no harm.
+func (c *Connectors) needsMention(ctx context.Context, bindingID, chat string) bool {
+	b, err := c.o.Store.GetBinding(ctx, bindingID)
+	if err != nil {
+		return true
+	}
+	senders, err := c.o.Store.Senders(ctx, b.ID, 0)
+	if err != nil {
+		c.log.Warn("studio: could not read the senders of a connection", "binding", b.ID, "error", err)
+	}
+	direct, _ := directChats(b, senders)
+	return !direct[chat]
 }
 
 // PostPlaceAddonMessage sends a message to a place that the owner granted to

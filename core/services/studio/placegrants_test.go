@@ -90,7 +90,7 @@ var _ = Describe("places granted to add-ons", func() {
 	// ask posts a question to the place, as connector.notify does.
 	ask := func(x *rig, d delegations.Delegation, token string) (bool, error) {
 		now := x.r.sh.clock.Now()
-		connection, destination := d.PlaceSelectors(x.b.ID, "C2")
+		connection, destination := d.PlaceSelectors(x.b.ID, d.Places()[0].Places[0])
 		route := &delegations.NotificationRoute{ConnectionID: connection, DestinationID: destination, Kind: "slack", AgentID: x.b.AgentID, Place: true}
 		row := delegations.Action{Token: token, Notification: token, AddonID: "notes", Delegation: d.ID, UserID: alice, Binding: x.b.ID, Chat: "C2",
 			Action: "ok", Label: "OK", Word: contract.ReplyWord("OK " + code), CreatedAt: now, ExpiresAt: now.Add(time.Hour), Route: route}
@@ -134,6 +134,19 @@ var _ = Describe("places granted to add-ons", func() {
 		Entry("everyone: anyone else", delegations.AnswerEveryone, "U3", ""),
 	)
 
+	It("tells to mention the bot in a channel, and not in a direct chat", func() {
+		x := setup()
+		_, err := ask(x, grant(x, delegations.AnswerMe), "q1")
+		Expect(err).NotTo(HaveOccurred())
+		waitFor("the question", func() bool { return len(posts(x)) == 1 })
+		Expect(texts(x)[0]).To(Equal("Ready?\nMention the bot and reply with one of: OK K7Q2."))
+		_, _, err = x.r.conns.PostPlaceAddonMessage(ctx, x.b.ID, "Ready?", []contract.MessageAction{{ID: contract.DelegatedActionsPrefix + "q2", Label: "OK"}}, code, nil, nil, "D1",
+			func(context.Context) bool { return true })
+		Expect(err).NotTo(HaveOccurred())
+		waitFor("the direct question", func() bool { return len(posts(x)) == 2 })
+		Expect(texts(x)[1]).To(Equal("Ready?\nReply with one of: OK K7Q2."))
+	})
+
 	It("still ignores every other message of the people who may answer", func() {
 		x := setup()
 		_, err := ask(x, grant(x, delegations.AnswerEveryone), "q1")
@@ -156,7 +169,7 @@ var _ = Describe("places granted to add-ons", func() {
 		other, err := x.store.Put(ctx, alice, "other", x.b.ID, "", x.r.sh.clock.Now())
 		Expect(err).NotTo(HaveOccurred())
 		now := x.r.sh.clock.Now()
-		connection, destination := d.PlaceSelectors(x.b.ID, "C2")
+		connection, destination := d.PlaceSelectors(x.b.ID, d.Places()[0].Places[0])
 		route := &delegations.NotificationRoute{ConnectionID: connection, DestinationID: destination, Kind: "slack", AgentID: x.b.AgentID, Place: true}
 		row := delegations.Action{Token: "o1", Notification: "o1", AddonID: "other", Delegation: other.ID, UserID: alice, Binding: x.b.ID, Chat: "C2",
 			Action: "ok", Label: "OK", Word: contract.ReplyWord("OK " + code), CreatedAt: now, ExpiresAt: now.Add(time.Hour), Route: route}
@@ -205,7 +218,7 @@ var _ = Describe("places granted to add-ons", func() {
 		d, _, err := r.conns.GrantPlace(ctx, alice, "notes", studio.PlaceChoice{Binding: b.ID, Chat: "-5"})
 		Expect(err).NotTo(HaveOccurred())
 		now := r.sh.clock.Now()
-		connection, destination := d.PlaceSelectors(b.ID, "-5")
+		connection, destination := d.PlaceSelectors(b.ID, d.Places()[0].Places[0])
 		row := delegations.Action{Token: "t1", Notification: "t1", AddonID: "notes", Delegation: d.ID, UserID: alice, Binding: b.ID, Chat: "-5", Action: "ok", Label: "OK",
 			CreatedAt: now, ExpiresAt: now.Add(time.Hour), Route: &delegations.NotificationRoute{ConnectionID: connection, DestinationID: destination, Kind: "telegram", AgentID: b.AgentID, Place: true}}
 		Expect(store.AddActions(ctx, []delegations.Action{row})).To(Succeed())
@@ -233,10 +246,12 @@ var _ = Describe("places granted to add-ons", func() {
 		d, id, err := x.r.conns.GrantPlace(ctx, alice, "notes", studio.PlaceChoice{PlaceID: own.ID})
 		Expect(err).NotTo(HaveOccurred())
 		Expect(id).To(Equal(own.ID))
-		Expect(d.Places()[0].Places[0]).To(Equal(delegations.GrantedPlace{Chat: "D1", Answer: delegations.AnswerMe}))
-		d, _, err = x.r.conns.GrantPlace(ctx, alice, "notes", studio.PlaceChoice{PlaceID: id, Answer: delegations.AnswerVerified})
+		Expect(d.Places()[0].Places[0]).To(Equal(delegations.GrantedPlace{Chat: "D1", Answer: delegations.AnswerMe, Nonce: d.Places()[0].Places[0].Nonce}))
+		nonce := d.Places()[0].Places[0].Nonce
+		d, _, err = x.r.conns.GrantPlace(ctx, alice, "notes", studio.PlaceChoice{Binding: x.b.ID, Chat: "D1", Answer: delegations.AnswerVerified})
 		Expect(err).NotTo(HaveOccurred())
 		Expect(d.Places()[0].Places).To(HaveLen(1))
+		Expect(d.Places()[0].Places[0].Nonce).To(Equal(nonce))
 		Expect(d.Places()[0].Places[0].Answer).To(Equal(delegations.AnswerVerified))
 		d, _, err = x.r.conns.GrantPlace(ctx, alice, "notes", studio.PlaceChoice{PlaceID: studio.PlaceInboxID})
 		Expect(err).NotTo(HaveOccurred())
