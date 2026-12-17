@@ -490,6 +490,10 @@ export const FIELDS = [
     desc: 'Reject worker nodes that lack free space for the model, at scheduling time instead of partway through staging. Free space is measured on each worker and compared with the model size plus a small margin. Off restores selection that ignores free disk; the check still runs and warns when it would have rejected every node.',
     default: true, fallback: true, apply: 'live' },
 
+  { key: 'local_inference', group: 'swarm', was: 'distributed', kind: 'select', options: ['auto', 'disabled', 'preferred'], label: 'Inference placement',
+    desc: 'Where models run when worker nodes are registered. auto: on workers first, on this machine only when no worker is eligible (with no workers, models run here). disabled: never on this machine; a request that no worker can serve fails with 503. preferred: on this machine first, workers take the overflow. Takes effect on the next model load. Instances started with --distributed stay on disabled until you change this.',
+    default: 'auto', fallback: 'auto', emptyIsDefault: true, apply: 'live' },
+
   // ---- Look and feel -------------------------------------------------------
   { key: 'instance_name', group: 'look', was: 'branding', kind: 'text', label: 'Instance Name',
     desc: 'Replaces "LocalAI" in the sidebar, footer and browser tab. Shown on the sign-in screen.', placeholder: 'LocalAI' },

@@ -327,6 +327,12 @@ func UpdateSettingsEndpoint(app *application.Application) echo.HandlerFunc {
 			return c.JSON(http.StatusBadRequest, schema.SettingsResponse{Success: false, Error: msg})
 		}
 
+		if settings.LocalInference != nil {
+			if err := config.ValidateLocalInference(*settings.LocalInference); err != nil {
+				return c.JSON(http.StatusBadRequest, schema.SettingsResponse{Success: false, Error: err.Error()})
+			}
+		}
+
 		if err := config.ValidateReclaimSettings(settings); err != nil {
 			return c.JSON(http.StatusBadRequest, schema.SettingsResponse{Success: false, Error: "Invalid storage reclaim setting: " + err.Error()})
 		}
