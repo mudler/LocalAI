@@ -1,3 +1,4 @@
+import { scrollBehavior } from '../utils/motion'
 import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react'
 import { useParams, useOutletContext, useNavigate, useLocation, useSearchParams, Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -603,7 +604,7 @@ function ChatPage() {
   // nothing waits for a change of data to scroll.
   useEffect(() => {
     if (!stickToBottomRef.current) return
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+    messagesEndRef.current?.scrollIntoView({ behavior: scrollBehavior() })
   }, [messages.length, chat.pending.length])
   useEffect(() => {
     const el = messagesRef.current
@@ -1686,7 +1687,7 @@ function ChatPage() {
               onClick={() => {
                 stickToBottomRef.current = true
                 setScrolledUp(false)
-                messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+                messagesEndRef.current?.scrollIntoView({ behavior: scrollBehavior() })
               }}
             >
               <Icon name="arrow-down" /> {t('actions.jumpToLatest')}

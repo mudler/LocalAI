@@ -39,6 +39,10 @@ Type what you want in the box under **What do you want to make?**, or pick a typ
 
 A type with no installed model is a dashed chip. Picking it shows one model from the gallery, its download size and memory need where the gallery knows them, the memory free now, and an **Install** button. Nothing installs until you press it, and the words you typed stay in the box while it installs. When the gallery gives no size, the note says so.
 
+3D previews pause while out of view. With reduced motion enabled on your
+device, a model starts still and an animation starts paused. Use **Auto-rotate**
+or **Play** to start the preview yourself.
+
 ## Your work
 
 **Your work** lists the results in your history, newest first, with filters for each type and counts. Each tile shows a thumbnail (a waveform drawing for audio, one bar per speaker for diarization), the prompt, the model and the age. The star marks a favourite.

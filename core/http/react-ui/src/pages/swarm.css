@@ -294,8 +294,7 @@
 .sw-cmd__text:focus-visible { outline: 2px solid var(--dk-accent); outline-offset: -2px; border-radius: var(--dk-radius-3); }
 .sw-cmd__copy { position: absolute; top: var(--dk-space-2); right: var(--dk-space-2); }
 .sw-wait { display: flex; align-items: center; gap: var(--dk-space-3); margin: 0; font-size: var(--dk-text-13); color: var(--dk-muted); }
-.sw-wait__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--dk-muted); animation: sw-pulse 1.6s ease-in-out infinite; }
-@keyframes sw-pulse { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+.sw-wait__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--dk-muted); animation: pulse 1.6s ease-in-out infinite; }
 .sw-found { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--dk-space-3); padding: var(--dk-space-3) var(--dk-space-4); border-radius: var(--dk-radius-2); background: var(--dk-ok-wash); font-size: var(--dk-text-13); }
 .sw-found__text { display: flex; align-items: center; flex-wrap: wrap; gap: var(--dk-space-3); }
 .sw-found__addr { color: var(--dk-muted); }

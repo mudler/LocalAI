@@ -1,3 +1,4 @@
+import PageLoading from '../components/PageLoading'
 import ModelLaunch from '../addons/ModelLaunch'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
@@ -127,9 +128,6 @@ function ReclaimMark({ item, t }) {
   if (item.position) return <span>{t('reclaim.mark.order', { position: item.position })}</span>
   return null
 }
-
-// How many rows the loading state draws.
-const SKELETON_ROWS = 6
 
 export default function InstalledModels({
   addToast,
@@ -696,17 +694,8 @@ export default function InstalledModels({
                     </tr>
                   </thead>
                   {firstLoad ? (
-                    <tbody data-testid="gallery-loader" className="ledger-skeleton">
-                      {Array.from({ length: SKELETON_ROWS }, (_, i) => (
-                        <tr key={i} className="dk-table-loading" aria-hidden="true">
-                          <td className="ledger-mark-cell" />
-                          <td><span className="dk-skeleton dk-skeleton--line ledger-skeleton__name" /><span className="dk-skeleton dk-skeleton--line ledger-skeleton__sub" /></td>
-                          <td><span className="dk-skeleton dk-skeleton--line" /></td>
-                          <td className="dk-hide-phone"><span className="dk-skeleton dk-skeleton--line" /></td>
-                          {showUsed && <td className="dk-hide-phone"><span className="dk-skeleton dk-skeleton--line" /></td>}
-                          <td className="ledger-status"><span className="dk-skeleton dk-skeleton--line ledger-skeleton__action" /></td>
-                        </tr>
-                      ))}
+                    <tbody data-testid="gallery-loader">
+                      <tr><td colSpan={showUsed ? 6 : 5}><PageLoading /></td></tr>
                     </tbody>
                   ) : (
                     <tbody ref={bodyRef}>

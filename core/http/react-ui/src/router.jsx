@@ -7,6 +7,7 @@ import RequireAuth from './components/RequireAuth'
 import RequireAuthEnabled from './components/RequireAuthEnabled'
 import RequireFeature from './components/RequireFeature'
 import RouteError from './components/RouteError'
+import RouteFallback from './components/RouteFallback'
 import { recoverFromChunkError } from './utils/chunkReload'
 import i18n from './i18n'
 
@@ -388,6 +389,7 @@ const appChildren = [
   { path: 'model-editor', element: <Admin><ModelEditor /></Admin> },
   { path: 'model-editor/:name', element: <Admin><ModelEditor /></Admin> },
   { path: 'ui-catalog', element: <Admin><UiCatalog /></Admin> },
+  { path: 'ui-catalog/loading', element: <Admin><RouteFallback /></Admin> },
   { path: '*', element: <NotFound /> },
 ]
 

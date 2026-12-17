@@ -1,4 +1,8 @@
 {
+  "pageLoad": {
+    "connecting": "Connexion à LocalAI",
+    "waiting": "En attente de LocalAI"
+  },
   "unsaved": {
     "title": "Abandonner les modifications ?",
     "message": "Des modifications non enregistrées seront perdues si vous quittez cette page.",

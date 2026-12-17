@@ -8,6 +8,10 @@ keywords = ["talk", "voice", "realtime", "add-on"]
 
 Talk starts a realtime voice session with a pipeline you pick (speech in, model, speech out) and plays the answer.
 
+The circle stays still between sessions. During a session it responds to the
+microphone and the spoken reply. If you prefer a still indicator, enable
+reduced motion on your device. The status text and transcript still update.
+
 ## At a glance
 
 | Topic | Detail |

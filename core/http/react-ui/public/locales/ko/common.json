@@ -1,4 +1,8 @@
 {
+  "pageLoad": {
+    "connecting": "LocalAI에 연결 중",
+    "waiting": "LocalAI 응답 대기 중"
+  },
   "unsaved": {
     "title": "Discard unsaved changes?",
     "message": "You have unsaved changes that will be lost if you leave this page.",

@@ -17,7 +17,7 @@ import { clusterEviction, evictionCounts } from '../components/nodes/nodeEvictio
 import { useUpdates } from '../contexts/UpdatesContext'
 import { entriesFromPairs } from '../utils/nodeUpdates'
 import NodeUpdateDialog from '../components/updates/NodeUpdateDialog'
-import { Button, Callout, EmptyState, Segmented, SkeletonRows } from '../components/ui'
+import { Button, Callout, EmptyState, Segmented, PageLoading } from '../components/ui'
 import ConfirmDialog from '../components/ConfirmDialog'
 import ActionMenu from '../components/ActionMenu'
 import AdminPage from '../components/admin/AdminPage'
@@ -227,7 +227,7 @@ export default function Nodes() {
   )
   const clusterSheet = clusterOpen ? <ClusterSheet onClose={() => setClusterOpen(false)} /> : null
 
-  if (loadStatus === 'loading') return <div className="page sw-page"><SkeletonRows /></div>
+  if (loadStatus === 'loading') return <div className="page sw-page"><PageLoading /></div>
   if (loadStatus === 'single') {
     return <LocalMachineView addToast={addToast} scaleOut={<ScaleOut addToast={addToast} />} extra={<SplitWorkers addToast={addToast} />} />
   }

@@ -307,6 +307,10 @@
           "label": "Arrière-plan des conversations",
           "help": "Une couleur, un dégradé ou une image de vos fichiers derrière vos conversations. Les autres pages ne changent pas."
         },
+        "pageBackground": {
+          "label": "Autres pages",
+          "help": "Partout sauf sur l’accueil et dans les discussions."
+        },
         "look": {
           "label": "Style",
           "help": "Police, coins, messages et code, à partir de listes fixes."
@@ -329,7 +333,12 @@
     "details": "Détails",
     "bg": {
       "kind": "Type d'arrière-plan",
+      "shape": "Forme",
+      "linear": "Linéaire",
+      "radial": "Radial",
+      "grain": "Grain {{n}}%",
       "kinds": {
+        "theme": "Thème",
         "none": "Aucun",
         "color": "Couleur",
         "gradient": "Dégradé",

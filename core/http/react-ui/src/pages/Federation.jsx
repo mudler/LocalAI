@@ -6,7 +6,7 @@ import Dialog from '../components/Dialog'
 import SideSheet from '../components/SideSheet'
 import { HubHeader } from '../components/hub/HubHeader'
 import P2PTabs from '../components/p2p/P2PTabs'
-import { Button, Callout, EmptyState, LoadError, Segmented, SkeletonRows, StatusChip, Tag, useLoad } from '../components/ui'
+import { Button, Callout, EmptyState, LoadError, Segmented, PageLoading, StatusChip, Tag, useLoad } from '../components/ui'
 import { federationApi } from '../utils/api'
 import { candidateGroups, instancePath, memberTone, POLICIES, shortPeer } from '../utils/federation'
 import '../components/p2p/p2p.css'
@@ -50,7 +50,7 @@ export default function Federation() {
         )}
       />
       <P2PTabs />
-      {fed.status === 'loading' && <SkeletonRows count={3} />}
+      {fed.status === 'loading' && <PageLoading />}
       {fed.status === 'error' && <LoadError title={t('federation.loadFailed')} error={fed.error} onRetry={fed.retry} />}
       {data && (
         <>

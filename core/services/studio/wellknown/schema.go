@@ -255,7 +255,7 @@ func backgroundPathOK(p string, exts []string) bool {
 
 // backgroundKeys are the keys of ui.json that hold a background. They share
 // one shape, so one rule checks the picture path of each.
-var backgroundKeys = []string{"homeBackground", "chatBackground"}
+var backgroundKeys = []string{"homeBackground", "chatBackground", "pageBackground"}
 
 // backgroundErrors says, in words, what is wrong with the image of each
 // background.

@@ -1,3 +1,4 @@
+import { scrollBehavior } from '../utils/motion'
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { useParams, useNavigate, useOutletContext, useSearchParams, useLocation } from 'react-router-dom'
 import YAML from 'yaml'
@@ -7,7 +8,7 @@ import { waitForImportJob as waitForJob } from '../utils/importJob'
 import { apiUrl } from '../utils/basePath'
 import { useConfigMetadata } from '../hooks/useConfigMetadata'
 import { useVramEstimate } from '../hooks/useVramEstimate'
-import LoadingSpinner from '../components/LoadingSpinner'
+import PageLoading from '../components/PageLoading'
 import CodeEditor from '../components/CodeEditor'
 import FieldBrowser from '../components/FieldBrowser'
 import ConfigFieldRenderer from '../components/ConfigFieldRenderer'
@@ -271,7 +272,7 @@ export default function ModelEditor() {
 
   const scrollTo = (id) => {
     setActiveSection(id)
-    sectionRefs.current[id]?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    sectionRefs.current[id]?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' })
   }
 
   const interactiveDirty = useMemo(() => {
@@ -462,7 +463,7 @@ export default function ModelEditor() {
       return next
     })
     setTimeout(() => {
-      sectionRefs.current[field.section]?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      sectionRefs.current[field.section]?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' })
     }, 50)
   }
 
@@ -519,7 +520,7 @@ export default function ModelEditor() {
   const loading = metaLoading || configLoading
   const showTemplateSelector = isCreateMode && !selectedTemplate
 
-  if (loading) return <div className="page page--medium loading-center"><LoadingSpinner size="lg" /></div>
+  if (loading) return <div className="page page--medium loading-center"><PageLoading /></div>
   if (metaError) {
     return (
       <div className="page page--medium">
