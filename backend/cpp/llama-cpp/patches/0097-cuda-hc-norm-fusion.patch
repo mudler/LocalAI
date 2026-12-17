@@ -110,7 +110,14 @@ new file mode 100644
 index 000000000..654e02d72
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-hc-norm.cu
-@@ -0,0 +1,377 @@
+@@ -0,0 +1,384 @@
++#include "common-arch.cuh"
++#include "common-context.cuh"
++#include "common-launch.cuh"
++#include "common-fastdiv.cuh"
++#include "common-math.cuh"
++#include "common-reduce.cuh"
++#include "quantize.cuh"
 +#include "localai-hc-norm.cuh"
 +
 +#include "fwht.cuh"
