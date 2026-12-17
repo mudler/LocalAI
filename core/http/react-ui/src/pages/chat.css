@@ -773,7 +773,7 @@ button.cx-step__head:hover,
 .cx-dock { flex: none; padding: 6px 24px 10px; }
 .cx-dock__in { max-width: var(--cx-width, 760px); margin: 0 auto; position: relative; }
 .cx-dock .home-cmd__top { flex-wrap: wrap; }
-.cx-dock .home-textarea { min-height: 52px; max-height: 220px; }
+.cx-dock .home-textarea { min-height: 52px; max-height: 60vh; }
 /* The dock sits at the bottom of the page, so its menus open upward. */
 .cx-dock .home-menu { top: auto; bottom: calc(100% + 8px); }
 .cx-dock .dk-cmdlist.home-slash { top: auto; bottom: calc(100% + 6px); }
