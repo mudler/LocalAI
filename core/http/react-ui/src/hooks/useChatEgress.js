@@ -84,6 +84,11 @@ export function useChatEgress(chatId, tick, draft = null) {
     }
   }, [chatId])
 
+  // The preset picked in the draft, when it differs from what a new chat starts
+  // with and the limit admits it, else ''. A caller that creates the chat with
+  // the pick uses it instead of saveDraft.
+  const draftPick = useCallback(() => draftPresetToSave(latest.current.state, latest.current.choice), [])
+
   // Sends the preset picked in the draft to the chat just created. It returns
   // an error text, or '' when there was nothing to send or it was saved.
   const saveDraft = useCallback(async (id) => {
@@ -100,5 +105,5 @@ export function useChatEgress(chatId, tick, draft = null) {
   }, [])
 
   const view = draftOn ? draftEgressView({ ...state }, Boolean(draft?.profilesApply), choice) : state
-  return { ...view, loaded, error, setPreset, denyDestination, removeRule, refresh, answer, saveDraft }
+  return { ...view, loaded, error, setPreset, denyDestination, removeRule, refresh, answer, saveDraft, draftPick }
 }

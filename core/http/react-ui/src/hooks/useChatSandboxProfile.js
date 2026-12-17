@@ -9,7 +9,8 @@ const empty = { applies: false, profiles: [] }
 // only keeps the person's pick on the screen: saveDraft(id) sends it to the
 // chat once it is created. While an image is pulled the view is read again
 // every POLL_MS; the timer stops when no pull runs and when the page unmounts.
-// For a started chat setProfile changes the chat's choice and keeps the answer;
+// A caller that creates the chat with the pick (chatsApi.create) reads it
+// with draftPick instead. For a started chat setProfile changes the chat's choice and keeps the answer;
 // the server restarts the sandbox at the next command.
 export function useChatSandboxProfile(chatId, tick) {
   const [state, setState] = useState(empty)
@@ -58,6 +59,10 @@ export function useChatSandboxProfile(chatId, tick) {
     }
   }, [chatId])
 
+  // The profile picked in the draft, when a new chat would not start with it,
+  // else ''.
+  const draftPick = useCallback(() => draftProfileToSave(latest.current.state, latest.current.choice), [])
+
   // Sends the profile picked in the draft to the chat just created. It returns
   // an error key, or '' when there was nothing to send or it was saved.
   const saveDraft = useCallback(async (id) => {
@@ -81,5 +86,5 @@ export function useChatSandboxProfile(chatId, tick) {
 
   const refresh = useCallback(() => setOwn(n => n + 1), [])
   const view = !chatId && state.draft ? withDraftChoice(state, choice) : state
-  return { ...view, loaded, error, setProfile, refresh, saveDraft }
+  return { ...view, loaded, error, setProfile, refresh, saveDraft, draftPick }
 }

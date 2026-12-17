@@ -47024,8 +47024,16 @@ const docTemplate = `{
                     "description": "Model is the model the conversation talks to. It cannot change later.",
                     "type": "string"
                 },
+                "network": {
+                    "description": "Network is the network preset of the chat's commands, as\nPUT /api/chats/{id}/egress takes it, with the same checks and errors. A\nrefused preset refuses the whole request.",
+                    "type": "string"
+                },
                 "project_id": {
                     "description": "ProjectID starts the chat in one of your projects. The project's\ndefaults set the switches the request leaves unset. An unknown or\narchived project refuses the request.",
+                    "type": "string"
+                },
+                "sandbox_profile": {
+                    "description": "SandboxProfile is the sandbox profile of the chat, as\nPUT /api/chats/{id}/sandbox-profile takes it, with the same checks and\nerrors. A refused profile refuses the whole request.",
                     "type": "string"
                 },
                 "switches": {

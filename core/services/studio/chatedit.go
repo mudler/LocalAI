@@ -37,7 +37,14 @@ func (s *Service) rebuildState(ctx context.Context, rec session.ChatRecord, entr
 			place = x.Place()
 		}
 	}
-	state, err := nibharness.TranscriptStateIn(entries, place)
+	// The next turn sends what the model never got, so the state must not
+	// hold it too.
+	unsent := map[int64]bool{}
+	for _, e := range session.Unsent(entries) {
+		unsent[e.Seq] = true
+	}
+	held := slices.DeleteFunc(slices.Clone(entries), func(e session.Entry) bool { return unsent[e.Seq] })
+	state, err := nibharness.TranscriptStateIn(held, place)
 	if err != nil {
 		s.log.Warn("studio: could not rebuild the model state of a chat", "error", err)
 		return nil

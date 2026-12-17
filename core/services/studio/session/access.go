@@ -188,7 +188,8 @@ func (c *Chat) syncAccess(ctx context.Context, x Access) error {
 	c.mu.Lock()
 	closed := c.closed
 	c.mu.Unlock()
-	promptStale := !closed && !sameView(oldPrompt, view)
+	// A chat with no harness has no prompt yet: its start reads the access.
+	promptStale := !closed && c.harness() != nil && !sameView(oldPrompt, view)
 	if !boxStale && !promptStale {
 		return nil
 	}
@@ -230,8 +231,8 @@ func (c *Chat) syncAccess(ctx context.Context, x Access) error {
 		c.host.fp = ""
 		c.hostMu.Unlock()
 	}
-	if closed {
-		return nil // reopen starts the harness with the new prompt
+	if closed || c.harness() == nil {
+		return nil // the start of the harness uses the new prompt
 	}
 	return c.restartHarness(ctx)
 }
@@ -306,12 +307,11 @@ func (m *Manager) EnsureChatFolder(ctx context.Context, owner workspace.Actor, c
 }
 
 // folderChat returns the chat in memory, or a chat value that is only used to
-// name and make the folder of a chat that is not open here. Open is held off
+// name and make the folder of a chat that is not open here. Open of the chat is held off
 // meanwhile, so the record it saves is not saved over by an Open that read
 // it before.
 func (m *Manager) folderChat(ctx context.Context, owner workspace.Actor, chatID string) (*Chat, error) {
-	m.openMu.Lock()
-	defer m.openMu.Unlock()
+	defer m.lockChat(chatID)()
 	m.mu.Lock()
 	c := m.chats[chatID]
 	m.mu.Unlock()
@@ -333,7 +333,7 @@ func (m *Manager) folderChat(ctx context.Context, owner workspace.Actor, chatID 
 	}
 	c = newChat(m, x, rec)
 	if rec.Folder == "" {
-		// The name is saved here, under openMu, so that the chat value can
+		// The name is saved here, under the lock of the chat, so that the chat value can
 		// be dropped afterwards.
 		if _, err := c.reserveFolder(ctx); err != nil {
 			return nil, err

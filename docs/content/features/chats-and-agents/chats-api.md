@@ -34,6 +34,13 @@ curl -s -X PATCH localhost:8080/api/chats/3f1c... \
   -d '{"title": "Trip plans"}'
 ```
 
+The send returns as soon as the message is stored and the turn is taken. The
+server builds the tools of the chat and starts the model loop inside the turn,
+so a `200` with `"started": true` does not mean that the loop started. When the
+start fails, the turn ends as failed: the event stream has an `error` event, the
+transcript keeps your message and a failure line, and the next turn gives the
+model the message it did not get. A stop works while the loop starts.
+
 The reply is not in that response. Read it from the event stream or from the
 transcript:
 
@@ -99,6 +106,22 @@ empty, because the turn's changes are already kept call by call.
 
 A chat is named after the first line of its first message, unless you gave it a
 title. To rename it, see [Settings, rename and model change](#settings-rename-and-model-change).
+
+### Start a chat with its sandbox profile and network
+
+`POST /api/chats` takes `sandbox_profile` and `network`, so that no other
+request comes before the first message. They take the values of
+`PUT /api/chats/{id}/sandbox-profile` and `PUT /api/chats/{id}/egress`, with the
+same checks and errors. A value that the server refuses refuses the whole
+request, and no chat is created.
+
+```bash
+curl -s localhost:8080/api/chats -H 'Content-Type: application/json' -d '{
+  "model": "my-model",
+  "sandbox_profile": "media",
+  "network": "off"
+}'
+```
 
 ### Start a chat with its switches
 

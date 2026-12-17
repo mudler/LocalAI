@@ -318,6 +318,8 @@ async function stubDraft(page, { draftView = view({ applies: false, applies_reas
       const id = `c${chats.size + 1}`
       chats.set(id, draftView.preset)
       state.calls.push('create')
+      state.body = route.request().postDataJSON()
+      if (state.body.network) chats.set(id, state.body.network)
       return route.fulfill({ json: { ...DETAIL, id } })
     }
     const conversations = Array.from(chats.keys(), id => ({ ...DETAIL, id }))
@@ -382,14 +384,15 @@ test.describe('Network of a new chat', () => {
     await shot(page, 'network-draft')
   })
 
-  test('the pick is saved right after the chat is created, before the message goes', async ({ page }) => {
+  test('the pick goes with the request that creates the chat, with no save of its own', async ({ page }) => {
     const state = await stubDraft(page)
     await page.goto('/app')
     await page.getByTestId('chat-tools-button').click()
     await page.getByTestId('chat-network-registries').click()
     await page.getByTestId('home-input').fill('install the package')
     await page.getByTestId('home-input').press('Enter')
-    await expect.poll(() => state.calls).toEqual(['create', 'network:registries', 'send'])
+    await expect.poll(() => state.calls).toEqual(['create', 'send'])
+    expect(state.body.network).toBe('registries')
   })
 
   test('the empty chat page saves the pick too', async ({ page }) => {
@@ -416,6 +419,7 @@ test.describe('Network of a new chat', () => {
     await page.getByTestId('home-input').fill('hello')
     await page.getByTestId('home-input').press('Enter')
     await expect.poll(() => state.calls).toEqual(['create', 'send'])
+    expect(state.body.network).toBeUndefined()
   })
 
   test('is not offered without a sandbox with profiles', async ({ page }) => {

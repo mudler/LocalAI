@@ -183,7 +183,12 @@ async function stubDraft(page, { applies = true } = {}) {
   })
   await page.route('**/api/chats/c1', route => route.fulfill({ json: DETAIL }))
   await page.route(/\/api\/chats(\?.*)?$/, route => {
-    if (route.request().method() === 'POST') { state.calls.push('create'); return route.fulfill({ json: DETAIL }) }
+    if (route.request().method() === 'POST') {
+      state.calls.push('create')
+      state.body = route.request().postDataJSON()
+      if (state.refuse) return route.fulfill({ status: 403, json: { error: { type: state.refuse, message: 'no' } } })
+      return route.fulfill({ json: DETAIL })
+    }
     return route.fulfill({ json: { conversations: [], persistent: true, files: true, files_reason: '' } })
   })
   return state
@@ -210,14 +215,28 @@ test.describe('Sandbox profile of a new chat', () => {
     await shot(page, 'sbp-draft')
   })
 
-  test('the pick is saved right after the chat is created, before the message goes', async ({ page }) => {
+  test('the pick goes with the request that creates the chat, with no save of its own', async ({ page }) => {
     const state = await stubDraft(page)
     await page.goto('/app')
     await page.getByTestId('chat-tools-button').click()
     await page.getByTestId('chat-sandbox-profile-media').click()
     await page.getByTestId('home-input').fill('convert this video')
     await page.getByTestId('home-input').press('Enter')
-    await expect.poll(() => state.calls).toEqual(['create', 'profile:media', 'send'])
+    await expect.poll(() => state.calls).toEqual(['create', 'send'])
+    expect(state.body.sandbox_profile).toBe('media')
+  })
+
+  test('a pick the server refuses creates no chat and keeps the message', async ({ page }) => {
+    const state = await stubDraft(page)
+    state.refuse = 'sandbox_profile_not_allowed'
+    await page.goto('/app')
+    await page.getByTestId('chat-tools-button').click()
+    await page.getByTestId('chat-sandbox-profile-media').click()
+    await page.getByTestId('home-input').fill('convert this video')
+    await page.getByTestId('home-input').press('Enter')
+    await expect(page.getByText(/administrator/i).first()).toBeVisible()
+    await expect(page.getByTestId('home-input')).toHaveValue('convert this video')
+    expect(state.calls).toEqual(['create'])
   })
 
   test('the empty chat page saves the pick too', async ({ page }) => {

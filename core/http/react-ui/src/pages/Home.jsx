@@ -14,6 +14,7 @@ import BrandName from '../components/BrandName'
 import ChatComposer from '../components/chat/ChatComposer'
 import { useChatEgress } from '../hooks/useChatEgress'
 import { useChatSandboxProfile } from '../hooks/useChatSandboxProfile'
+import { errorKey as sandboxProfileErrorKey } from '../utils/chatSandboxProfile'
 import { useDraftReach } from '../hooks/useChatReach'
 import { levelOf } from '../utils/chatReach'
 // eslint-disable-next-line no-unused-vars -- used as JSX
@@ -152,12 +153,12 @@ export default function Home() {
     draftKey: HOME_DRAFT, userId: user?.id, filesOn: chatServer.files && incognito !== ZERO_RETENTION, pluginsOn: chatServer.files, canAgents: hasFeature('agents'),
     initialModel: searchParams.get('model') || '',
   })
-  // The sandbox profile and the network of the new chat: picked here, saved
-  // with the chat when it is created (createChat).
+  // The sandbox profile and the network of the new chat: picked here, and part
+  // of the request that creates it (createChat).
   const sandboxProfile = useChatSandboxProfile(null, 0)
   const egress = useChatEgress(null, 0, { model: composer.draftModel, agentId: composer.agentId, profilesApply: Boolean(sandboxProfile.applies) })
-  const { saveDraft: saveProfileDraft } = sandboxProfile
-  const { saveDraft: saveNetworkDraft } = egress
+  const { draftPick: pickedProfile } = sandboxProfile
+  const { draftPick: pickedNetwork } = egress
   const { drafts, effectiveModel: selectedModel, draftModel, agentId, projectId, pulledDraft, switches } = composer
   const { text: message, setText: setMessage, files } = drafts
   // The reasoning effort picked before the chat exists; the new chat gets it
@@ -495,7 +496,16 @@ export default function Home() {
   const createChat = useCallback(async () => {
     // An incognito chat belongs to no project; the marker is on the request.
     const drafted = withPluginDraft(switches.draftSwitches(), composer.plugins?.draftSwitches?.())
-    const chat = await chatsApi.create(draftModel, undefined, agentId, false, drafted || undefined, incognito ? undefined : (projectId || undefined))
+    // The profile and the network go with the request, so no other save comes
+    // before the message. A pick the server refuses refuses the chat.
+    let chat
+    try {
+      chat = await chatsApi.create(draftModel, undefined, agentId, false, drafted || undefined, incognito ? undefined : (projectId || undefined),
+        { sandboxProfile: pickedProfile(), network: pickedNetwork() })
+    } catch (e) {
+      const key = sandboxProfileErrorKey(e)
+      throw key ? new Error(tc(`sandboxProfile.${key}`)) : e
+    }
     if (incognito) rememberIncognitoChat(chat.id, chat.incognito || incognito)
     // The shared projects picked in the composer are pulled into the new chat.
     if (pulledDraft?.length && !incognito) {
@@ -506,10 +516,6 @@ export default function Home() {
         addToast(tpj('toasts.pullFailed', { message: e.message }), 'warning')
       }
     }
-    const profileError = await saveProfileDraft(chat.id)
-    if (profileError) addToast(tc(`sandboxProfile.${profileError}`), 'error')
-    const networkError = await saveNetworkDraft(chat.id)
-    if (networkError) addToast(networkError, 'error')
     if (draftEffort) {
       const settings = settingsWithEffort(null, draftEffort)
       try {
@@ -520,7 +526,7 @@ export default function Home() {
       }
     }
     return chat
-  }, [draftModel, agentId, projectId, pulledDraft, draftEffort, switches, composer.plugins, addToast, tpj, tch, tc, saveProfileDraft, saveNetworkDraft, incognito])
+  }, [draftModel, agentId, projectId, pulledDraft, draftEffort, switches, composer.plugins, addToast, tpj, tch, tc, pickedProfile, pickedNetwork, incognito])
   const doSubmit = useCallback(async (override) => {
     const own = typeof override !== 'string'
     let text = (own ? message : override).trim()

@@ -234,12 +234,8 @@ func (s *Service) SetEgressPreset(ctx context.Context, user, conv string, preset
 	if rec.Kind == session.KindSubAgent {
 		return ErrSubAgentReadOnly
 	}
-	set, err := s.egressSettings(ctx)
-	if err != nil {
+	if err := s.allowedPreset(ctx, preset); err != nil {
 		return err
-	}
-	if preset.Rank() > egress.Min(set.Ceiling, egress.PresetAll).Rank() {
-		return ErrEgressAboveCeiling
 	}
 	if err := s.d.Store.UpdateEgress(ctx, p, conv, func(st *egress.ChatState) error {
 		st.Preset = preset
@@ -249,6 +245,21 @@ func (s *Service) SetEgressPreset(ctx context.Context, user, conv string, preset
 		return err
 	}
 	s.publishEgress(p, conv, "")
+	return nil
+}
+
+// allowedPreset checks that a person may give a chat this preset.
+func (s *Service) allowedPreset(ctx context.Context, preset egress.Preset) error {
+	if !preset.Valid() {
+		return ErrEgressPreset
+	}
+	set, err := s.egressSettings(ctx)
+	if err != nil {
+		return err
+	}
+	if preset.Rank() > egress.Min(set.Ceiling, egress.PresetAll).Rank() {
+		return ErrEgressAboveCeiling
+	}
 	return nil
 }
 

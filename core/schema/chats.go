@@ -36,6 +36,14 @@ type ChatsCreateRequest struct {
 	// you have no collection of matches nothing. At most 100 names, each
 	// 1 to 200 characters. It overrides the project's default list.
 	Collections []string `json:"collections,omitempty"`
+	// SandboxProfile is the sandbox profile of the chat, as
+	// PUT /api/chats/{id}/sandbox-profile takes it, with the same checks and
+	// errors. A refused profile refuses the whole request.
+	SandboxProfile string `json:"sandbox_profile,omitempty"`
+	// Network is the network preset of the chat's commands, as
+	// PUT /api/chats/{id}/egress takes it, with the same checks and errors. A
+	// refused preset refuses the whole request.
+	Network string `json:"network,omitempty"`
 }
 
 // ChatsSwitches are the switches of a chat, each list in the form its own

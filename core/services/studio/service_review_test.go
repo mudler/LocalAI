@@ -102,14 +102,14 @@ type countedSession struct {
 func (s *countedSession) Close() error { s.c.closes.Add(1); return s.HarnessSession.Close() }
 
 var _ = Describe("service review", func() {
-	It("a failed send closes the chat", func() {
+	It("a refused send closes the chat and starts no harness", func() {
 		h := &closeCounting{Harness: studiotest.NewGateHarness()}
 		svc := newServiceOn(mustJSON(), h)
 		id := create(svc, alice)
 		_, err := svc.Send(context.Background(), alice, id, "")
 		Expect(err).To(HaveOccurred(), "an empty message should fail")
-		Expect(h.starts.Load()).To(BeNumerically("==", 1), "starts=%d closes=%d, want the chat opened once and closed once", h.starts.Load(), h.closes.Load())
-		Expect(h.closes.Load()).To(BeNumerically("==", 1), "starts=%d closes=%d, want the chat opened once and closed once", h.starts.Load(), h.closes.Load())
+		Expect(h.starts.Load()).To(BeZero(), "a refused message started a harness")
+		Expect(h.closes.Load()).To(BeZero())
 		info := turn(svc, alice, id)
 		Expect(info.Running).To(BeFalse(), "turn = %+v, want released as failed", info)
 		Expect(info.Last).To(Equal(store.TurnFailed), "turn = %+v, want released as failed", info)

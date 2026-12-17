@@ -14,8 +14,10 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 	"unicode/utf8"
 
+	"github.com/mudler/LocalAI/core/services/buildtrace"
 	"github.com/mudler/LocalAI/core/services/studio/workspace/workfiles"
 )
 
@@ -300,7 +302,10 @@ func (c *Chat) applyChatTools(ctx context.Context, message string) (note string,
 	c.accMu.RLock()
 	x := c.acc
 	c.accMu.RUnlock()
-	tt, err := callChatTools(context.WithValue(ctx, turnMessageKey{}, message), f, x, c.m.log)
+	began := time.Now()
+	traced, trace := buildtrace.With(context.WithValue(ctx, turnMessageKey{}, message))
+	tt, err := callChatTools(traced, f, x, c.m.log)
+	c.logSlow("session: built the tools of a turn", began, trace)
 	if ctx.Err() != nil {
 		// The turn was stopped while the hook ran. Its result is partial: keep
 		// the state of the last turn, so that the next turn does not see a change.
