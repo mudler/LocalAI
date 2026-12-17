@@ -3487,7 +3487,18 @@
           "names the backend that is too old",
           "keeps the backend through the transcript line",
           "drops one pair of quotes around the whole path",
-          "keeps a quote that does not wrap the whole path"
+          "keeps a quote that does not wrap the whole path",
+          "returns from Send with the message stored while the tools are still built",
+          "stops during the start, and gives the message to the next turn",
+          "gives a message that waited for a stopped turn to a resumed harness once",
+          "gives a message that waited for a stopped start to a new harness once",
+          "gives a message that waited for a failed start to the next try once",
+          "says that the harness did not start, keeps the message and gives it to the next turn",
+          "does not repeat the message of a failed first start, which the summary holds",
+          "gives the model the message of a turn that died before it checkpointed",
+          "lets an open of the running chat through, without a second harness",
+          "starts the harness at a plain open of an idle chat that was opened deferred",
+          "does not make one chat wait for the open of another"
         ]
       }
     ]
