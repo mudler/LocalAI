@@ -7,10 +7,18 @@ import (
 	"fmt"
 	"net/http"
 	"sync"
+	"time"
 
 	"github.com/mudler/LocalAI/tests/addons/foundation/cluster"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+)
+
+// burstDeadline bounds how long one caller of the burst retries, and burstPause
+// is the wait after the add-on refused a call because it was busy.
+const (
+	burstDeadline = 60 * time.Second
+	burstPause    = 10 * time.Millisecond
 )
 
 var _ = Describe("Tables staleness, replay and races across the owner and two frontends", Ordered, func() {
@@ -129,14 +137,21 @@ var _ = Describe("Tables staleness, replay and races across the owner and two fr
 				defer wg.Done()
 				<-gate
 				// Revisions race, so a stale answer is correct; the caller
-				// retries with the revision it reads, under the same ID.
-				for attempt := 0; attempt < 40; attempt++ {
+				// retries with the revision it reads, under the same ID. The
+				// add-on admits four calls at once and refuses the rest at
+				// once, so a refusal is not progress: the caller waits a
+				// little and asks again, and only the deadline ends the
+				// retries. A count of attempts would run out in milliseconds
+				// on a slow machine while the four slots are busy.
+				deadline := time.Now().Add(burstDeadline)
+				for attempt := 0; time.Now().Before(deadline); attempt++ {
 					n := nodes[(i+attempt)%len(nodes)]
 					// The add-on admits four calls at once, and a read it
 					// did not take answers 503 with nothing done. A read is
 					// safe to repeat, so the caller reads again.
 					read := d.read(d.c.Token(n, "member"), res, map[string]any{"tool": "databases-inspect"})
 					if read.Status == http.StatusServiceUnavailable {
+						time.Sleep(burstPause)
 						continue
 					}
 					Expect(read.Status).To(Equal(200), read.String())
@@ -152,6 +167,9 @@ var _ = Describe("Tables staleness, replay and races across the owner and two fr
 					if !stale && !unknown {
 						results[i] = r
 						return
+					}
+					if unknown {
+						time.Sleep(burstPause)
 					}
 				}
 			}(i)
