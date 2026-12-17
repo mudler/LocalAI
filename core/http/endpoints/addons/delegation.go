@@ -877,7 +877,9 @@ func PutDelegation(deps DelegationDeps, db *gorm.DB, opts ...Option) echo.Handle
 		if req.Inbox && !slices.Contains(asks.Ops, contract.InboxPostOp) && !slices.Contains(asks.Ops, contract.ConnectorNotifyOp) && !asks.Reminders {
 			return failure(c, 400, "This add-on does not ask to notify you")
 		}
-		if req.Binding == "" && req.Model == "" && len(chosen) == 0 && !req.Conversations && !req.Inbox {
+		// The places are removed one by one, not by a save that leaves the
+		// rest empty.
+		if req.Binding == "" && req.Model == "" && len(chosen) == 0 && !req.Conversations && !req.Inbox && len(stored.Places()) == 0 {
 			if err := deps.Store.Delete(ctx, owner, id); err != nil {
 				return failure(c, 503, "Delegations unavailable")
 			}
