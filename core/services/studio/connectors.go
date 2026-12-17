@@ -899,6 +899,13 @@ func (c *Connectors) handle(ctx context.Context, b connectors.Binding, token str
 			c.log.Warn("studio: could not note a sender", "binding", b.ID, "error", err)
 		}
 	}
+	if !m.Direct && m.Chat != "" {
+		k := connectors.KnownChat{Binding: b.ID, Chat: m.Chat, Name: m.ChatName, LastSeen: c.o.Clock(),
+			Accepted: letsIn(b, senderID, m.SenderUsername, m.Chat, false) || b.IsPaired(senderID, c.o.Clock())}
+		if err := c.o.Store.NoteChat(ctx, k); err != nil {
+			c.log.Warn("studio: could not note a chat", "binding", b.ID, "error", err)
+		}
+	}
 	if !allowed {
 		return // ignored: not answered, and in the sender log for the owner
 	}

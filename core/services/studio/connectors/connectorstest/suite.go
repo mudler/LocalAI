@@ -392,18 +392,47 @@ func Run(newStore NewStore) {
 		l, _ := s.Senders(ctx, "b1", 0)
 		Expect([]string{l[0].Chat, l[0].DirectChat}).To(Equal([]string{"G9", "D1"}))
 	})
-	It("keeps the last group chat of a sender across later one-to-one messages", func() {
+	It("keeps the chats of each connection, newest first", func() {
 		s := newStore()
-		noter, ok := s.(connectors.SenderNoter)
-		if !ok {
-			Skip("this store keeps no notes of a sender")
+		note := func(binding, chat, name string, accepted bool, after time.Duration) {
+			Expect(s.NoteChat(ctx, connectors.KnownChat{Binding: binding, Chat: chat, Name: name, Accepted: accepted, LastSeen: t0.Add(after)})).To(Succeed())
 		}
-		_ = s.RecordSender(ctx, "b1", "1", "One", true, t0)
-		Expect(noter.NoteSender(ctx, "b1", "1", connectors.SenderNote{Chat: "G9", ChatName: "ops"})).To(Succeed())
-		_ = s.RecordSender(ctx, "b1", "1", "One", true, t0.Add(time.Minute))
-		Expect(noter.NoteSender(ctx, "b1", "1", connectors.SenderNote{Chat: "D1", Direct: true})).To(Succeed())
-		l, _ := s.Senders(ctx, "b1", 0)
-		Expect([]string{l[0].SharedChat, l[0].SharedName}).To(Equal([]string{"G9", "ops"}))
+		note("b1", "G1", "ops", true, 0)
+		note("b1", "G2", "", false, time.Minute)
+		note("b2", "G3", "", false, 0)
+		// Accepted stays, and so does a name that a later message lacks.
+		note("b1", "G1", "", false, 2*time.Minute)
+		l, err := s.KnownChats(ctx, "b1")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(l).To(HaveLen(2))
+		Expect([]any{l[0].Binding, l[0].Chat, l[0].Name, l[0].Accepted}).To(Equal([]any{"b1", "G1", "ops", true}))
+		Expect(l[0].LastSeen).To(BeTemporally("==", t0.Add(2*time.Minute)))
+		Expect(l[1].Chat).To(Equal("G2"))
+		Expect(s.DeleteBinding(ctx, "b1")).To(Succeed())
+		Expect(s.KnownChats(ctx, "b1")).To(BeEmpty())
+		Expect(s.KnownChats(ctx, "b2")).To(HaveLen(1))
+	})
+	It("bounds the chats and never drops an accepted one for another", func() {
+		s := newStore()
+		note := func(chat string, accepted bool, i int) {
+			Expect(s.NoteChat(ctx, connectors.KnownChat{Binding: "b1", Chat: chat, Accepted: accepted, LastSeen: t0.Add(time.Duration(i) * time.Second)})).To(Succeed())
+		}
+		note("mine", true, 0)
+		for i := range connectors.MaxChatsKept + 5 {
+			note(fmt.Sprintf("G%d", i), false, i+1)
+		}
+		chats := func() []string {
+			l, err := s.KnownChats(ctx, "b1")
+			Expect(err).NotTo(HaveOccurred())
+			out := []string{}
+			for _, k := range l {
+				out = append(out, k.Chat)
+			}
+			return out
+		}
+		Expect(chats()).To(HaveLen(connectors.MaxChatsKept))
+		Expect(chats()).To(ContainElement("mine"))
+		Expect(chats()).NotTo(ContainElement("G0"))
 	})
 	It("maps a sender to a chat", func() {
 		s := newStore()

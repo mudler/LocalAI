@@ -91,6 +91,7 @@ const (
 	MaxAllowRunes    = 64
 	MaxPerUser       = 50
 	MaxSendersKept   = 200
+	MaxChatsKept     = 200
 	MaxOptions       = 8
 	MaxOptionRunes   = 32
 	// MaxPaired is how many paired senders a binding holds.
@@ -338,10 +339,6 @@ type Sender struct {
 	// private chat of that person with the bot. It stays when a later message
 	// comes from a group. Empty until the sender writes directly.
 	DirectChat string
-	// SharedChat and SharedName are the chat of the last message of the sender
-	// that was not one-to-one: a group or a channel. They stay when the sender
-	// writes directly later.
-	SharedChat, SharedName string
 }
 
 // The codes of the reason a message is ignored.
@@ -356,9 +353,17 @@ const (
 type SenderNote struct {
 	Chat, ChatName, Reason string
 	// Direct says the message was one-to-one, so Chat is a private chat of the
-	// sender. It sets Sender.DirectChat; a message that is not direct leaves it
-	// and sets Sender.SharedChat.
+	// sender. It sets Sender.DirectChat; a message that is not direct leaves it.
 	Direct bool
+}
+
+// KnownChat is a chat that is not one-to-one, a group or a channel, where the
+// bot of a binding received a message.
+type KnownChat struct {
+	Binding, Chat, Name string
+	LastSeen            time.Time
+	// Accepted says that a sender the binding accepts wrote there at least once.
+	Accepted bool
 }
 
 // SenderNoter is implemented by the stores that keep where a sender wrote and
@@ -391,6 +396,13 @@ type Store interface {
 	RecordSender(ctx context.Context, binding, senderID, name string, allowed bool, at time.Time) error
 	// Senders returns the most recent senders first.
 	Senders(ctx context.Context, binding string, limit int) ([]Sender, error)
+
+	// NoteChat records a message in a chat of a binding. Accepted stays once
+	// set, and a name stays until another one comes. At most MaxChatsKept are
+	// kept: the oldest chats that no accepted sender wrote in go first.
+	NoteChat(ctx context.Context, k KnownChat) error
+	// KnownChats returns the chats of a binding, the most recent first.
+	KnownChats(ctx context.Context, binding string) ([]KnownChat, error)
 
 	// ChatOf is the chat of a sender of a binding.
 	ChatOf(ctx context.Context, binding, senderID string) (string, bool, error)

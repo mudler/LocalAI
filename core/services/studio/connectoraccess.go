@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mudler/LocalAI/core/services/addons/gateway"
 	"github.com/mudler/LocalAI/core/services/studio/agents"
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
 	"github.com/mudler/LocalAI/core/services/studio/session"
@@ -333,15 +334,22 @@ func (c *Connectors) offReason(ctx context.Context, b connectors.Binding, capabi
 
 // kindOf finds the running kind that serves a binding.
 func (c *Connectors) kindOf(ctx context.Context, b connectors.Binding) *contract.ConnectorKind {
+	kind, _ := c.servingKind(ctx, b)
+	return kind
+}
+
+// servingKind is kindOf for a caller that must not take a failure to ask as
+// "no kind runs".
+func (c *Connectors) servingKind(ctx context.Context, b connectors.Binding) (*contract.ConnectorKind, error) {
 	kinds, err := c.o.Transport.Kinds(ctx)
 	if err != nil {
-		return nil
+		return nil, fmt.Errorf("studio: list the connector kinds: %w: %w", gateway.ErrUnavailable, err)
 	}
 	if k, ok := kindFor(kinds, b); ok {
 		kind := k.ConnectorKind
-		return &kind
+		return &kind, nil
 	}
-	return nil
+	return nil, nil
 }
 
 // subjectOf describes the sender of a message that Ingest let in. Listed is

@@ -1,6 +1,7 @@
 package connectors
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -95,12 +96,20 @@ type senderRow struct {
 	Reason   string `gorm:"size:32"`
 	// DirectChat is the chat of the last one-to-one message (see Sender).
 	DirectChat string `gorm:"size:128"`
-	// SharedChat and SharedName are the last group or channel (see Sender).
-	SharedChat string `gorm:"size:128"`
-	SharedName string `gorm:"size:255"`
 }
 
 func (senderRow) TableName() string { return "studio_connector_senders" }
+
+// knownChatRow is a group or channel of a binding (see KnownChat).
+type knownChatRow struct {
+	Binding  string `gorm:"primaryKey;size:64"`
+	Chat     string `gorm:"primaryKey;size:128"`
+	Name     string `gorm:"size:255"`
+	LastSeen time.Time
+	Accepted bool
+}
+
+func (knownChatRow) TableName() string { return "studio_connector_known_chats" }
 
 type chatRow struct {
 	Binding string `gorm:"primaryKey;size:64"`
@@ -146,7 +155,7 @@ func NewGORM(db *gorm.DB) (Store, error) {
 	if db == nil {
 		return nil, errors.New("connectors: nil *gorm.DB")
 	}
-	if err := db.AutoMigrate(&restoreRow{}, &bindingRow{}, &stateRow{}, &senderRow{}, &chatRow{}, &keyRow{}, &pairingRow{}, &migrationRow{},
+	if err := db.AutoMigrate(&restoreRow{}, &bindingRow{}, &stateRow{}, &senderRow{}, &knownChatRow{}, &chatRow{}, &keyRow{}, &pairingRow{}, &migrationRow{},
 		&grantRow{}, &oauthClientRow{}, &loginStateRow{}); err != nil {
 		return nil, fmt.Errorf("connectors: migrate: %w", err)
 	}
@@ -258,7 +267,7 @@ func (s *gormStore) DeleteBinding(ctx context.Context, id string) error {
 		if err := tx.Where("id = ?", id).Delete(&bindingRow{}).Error; err != nil {
 			return err
 		}
-		for _, m := range []any{&stateRow{}, &senderRow{}, &chatRow{}, &pairingRow{}, &grantRow{}, &loginStateRow{}} {
+		for _, m := range []any{&stateRow{}, &senderRow{}, &knownChatRow{}, &chatRow{}, &pairingRow{}, &grantRow{}, &loginStateRow{}} {
 			if err := tx.Where("binding = ?", id).Delete(m).Error; err != nil {
 				return err
 			}
@@ -288,12 +297,8 @@ func (s *gormStore) SetOffset(ctx context.Context, id string, offset int64) erro
 // was ignored, on the row that RecordSender made.
 func (s *gormStore) NoteSender(ctx context.Context, binding, senderID string, n SenderNote) error {
 	upd := map[string]any{"chat": n.Chat, "chat_name": n.ChatName, "reason": n.Reason}
-	switch {
-	case n.Chat == "":
-	case n.Direct:
+	if n.Direct && n.Chat != "" {
 		upd["direct_chat"] = n.Chat
-	default:
-		upd["shared_chat"], upd["shared_name"] = n.Chat, n.ChatName
 	}
 	return s.db.WithContext(ctx).Model(&senderRow{}).Where("binding = ? AND id = ?", binding, senderID).
 		Updates(upd).Error
@@ -326,6 +331,42 @@ func (s *gormStore) RecordSender(ctx context.Context, binding, senderID, name st
 	})
 }
 
+func (s *gormStore) NoteChat(ctx context.Context, k KnownChat) error {
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var r knownChatRow
+		err := tx.Where("binding = ? AND chat = ?", k.Binding, k.Chat).Take(&r).Error
+		if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+			return err
+		}
+		r = knownChatRow{Binding: k.Binding, Chat: k.Chat, Name: cmp.Or(k.Name, r.Name), LastSeen: k.LastSeen.UTC(), Accepted: k.Accepted || r.Accepted}
+		if err := tx.Save(&r).Error; err != nil {
+			return err
+		}
+		var drop []string
+		// The limit is for SQLite, which takes no offset without one.
+		if err := tx.Model(&knownChatRow{}).Where("binding = ?", k.Binding).Order("accepted DESC, last_seen DESC, chat DESC").
+			Offset(MaxChatsKept).Limit(MaxChatsKept).Pluck("chat", &drop).Error; err != nil {
+			return err
+		}
+		if len(drop) == 0 {
+			return nil
+		}
+		return tx.Where("binding = ? AND chat IN ?", k.Binding, drop).Delete(&knownChatRow{}).Error
+	})
+}
+
+func (s *gormStore) KnownChats(ctx context.Context, binding string) ([]KnownChat, error) {
+	var rows []knownChatRow
+	if err := s.db.WithContext(ctx).Where("binding = ?", binding).Order("last_seen DESC, chat DESC").Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	out := make([]KnownChat, len(rows))
+	for i, r := range rows {
+		out[i] = KnownChat{Binding: r.Binding, Chat: r.Chat, Name: r.Name, LastSeen: r.LastSeen.UTC(), Accepted: r.Accepted}
+	}
+	return out, nil
+}
+
 func (s *gormStore) Senders(ctx context.Context, binding string, limit int) ([]Sender, error) {
 	q := s.db.WithContext(ctx).Where("binding = ?", binding).Order("last DESC, id DESC")
 	if limit > 0 {
@@ -338,8 +379,7 @@ func (s *gormStore) Senders(ctx context.Context, binding string, limit int) ([]S
 	out := make([]Sender, len(rows))
 	for i, r := range rows {
 		out[i] = Sender{Binding: r.Binding, ID: r.ID, Name: r.Name, Count: r.Count, First: r.First.UTC(), Last: r.Last.UTC(), Allowed: r.Allowed,
-			Chat: r.Chat, ChatName: r.ChatName, Reason: r.Reason, DirectChat: r.DirectChat,
-			SharedChat: r.SharedChat, SharedName: r.SharedName}
+			Chat: r.Chat, ChatName: r.ChatName, Reason: r.Reason, DirectChat: r.DirectChat}
 	}
 	return out, nil
 }

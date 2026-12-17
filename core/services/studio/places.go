@@ -9,9 +9,11 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
 	"github.com/mudler/LocalAI/core/services/studio/resourcesets"
+	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
 
 // A place is where a message of LocalAI can reach a person: a chat of one of
@@ -27,6 +29,9 @@ const (
 	PlaceGroup = "group"
 	// PlaceOwn is the person's own chat with the bot.
 	PlaceOwn = "own"
+	// PlaceDirect is a one-to-one chat that is not marked as the person's own:
+	// only the notification chat they chose can be one.
+	PlaceDirect = "direct"
 	// PlaceInbox is the LocalAI inbox.
 	PlaceInbox = "inbox"
 )
@@ -48,7 +53,8 @@ type Place struct {
 	// Both are empty for the inbox.
 	Binding, Chat string
 	// Name is the name of the chat, or empty when the host knows none. It is
-	// not the name of the connection.
+	// not the name of the connection. A name that comes from a chat where no
+	// accepted sender wrote is in quotation marks.
 	Name string
 	// Type is one of the Place* types, State PlaceOK or PlaceUnavailable.
 	Type, State string
@@ -58,6 +64,9 @@ type Place struct {
 	Suggested bool
 	// Unverified says that people who are not verified can read the place.
 	Unverified bool
+	// Unknown says that only the log knows the chat and no sender that the
+	// connection accepts wrote there. It is never suggested.
+	Unknown bool
 }
 
 // PlaceQuery says what the places are wanted for. It only changes which place
@@ -70,6 +79,8 @@ type PlaceQuery struct {
 // foundChat is a chat of a connection, as one source knows it.
 type foundChat struct {
 	chat, name, kind string
+	// stranger is a chat that only strangers are known to have written in.
+	stranger bool
 }
 
 // platformChats is where the chats that the platform itself reports join the
@@ -78,9 +89,31 @@ func (c *Connectors) platformChats(context.Context, connectors.Binding) []foundC
 	return nil
 }
 
+const maxPlaceNameRunes = 80
+
+// chatName is the name of a chat as the platform sent it, made safe to show:
+// no line break or direction mark, a bounded length and, for a chat of
+// strangers, quotation marks so that it cannot read as a label of LocalAI.
+func chatName(name string, stranger bool) string {
+	name = strings.TrimSpace(strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) || (stranger && (r == '\u201c' || r == '\u201d')) {
+			return -1
+		}
+		return r
+	}, name))
+	if runes := []rune(name); len(runes) > maxPlaceNameRunes {
+		name = string(runes[:maxPlaceNameRunes])
+	}
+	if name != "" && stranger {
+		name = "\u201c" + name + "\u201d"
+	}
+	return name
+}
+
 // Places lists where messages can reach owner: the chats of their own
-// connections, ordered by connection name, then the inbox. The direct chat of
-// another person is never listed.
+// connections that carry messages, ordered by connection name, then the inbox.
+// The direct chat of another person is never listed, unless the owner chose it
+// as the notification chat.
 func (c *Connectors) Places(ctx context.Context, owner string, q PlaceQuery) ([]Place, error) {
 	owner = principal(owner)
 	all, err := c.o.Store.ListBindings(ctx, owner)
@@ -100,7 +133,16 @@ func (c *Connectors) Places(ctx context.Context, owner string, q PlaceQuery) ([]
 		if principal(b.Owner) != owner {
 			continue
 		}
-		reason, err := c.placeReason(ctx, b)
+		kind, err := c.servingKind(ctx, b)
+		if err != nil {
+			return nil, err
+		}
+		// A service that agents use as a tool, or a connection with no agent,
+		// carries no message.
+		if b.CredentialsOnly() || (kind != nil && !kindCanReceive(kind)) {
+			continue
+		}
+		reason, err := c.placeReason(ctx, b, kind)
 		if err != nil {
 			return nil, err
 		}
@@ -108,18 +150,22 @@ func (c *Connectors) Places(ctx context.Context, owner string, q PlaceQuery) ([]
 		if err != nil {
 			return nil, err
 		}
-		notify := b.EffectiveNotify(senders, c.o.Clock()).Chat
-		for _, p := range c.placesOf(ctx, b, senders, notify) {
+		known, err := c.o.Store.KnownChats(ctx, b.ID)
+		if err != nil {
+			return nil, err
+		}
+		for _, p := range c.placesOf(ctx, b, senders, known) {
 			p.State = PlaceOK
 			if reason != "" {
 				p.State, p.Reason = PlaceUnavailable, reason
 			}
 			// A chat only seen in the log may be one of strangers: it is
 			// never suggested.
-			if rank := agentRank(b.AgentID); rank > 0 && p.State == PlaceOK && (p.Chat == notify || p.Type != PlaceGroup) {
+			chosen := p.Chat == b.NotifyChat
+			if rank := agentRank(b.AgentID); rank > 0 && p.State == PlaceOK && !p.Unknown && (chosen || p.Type != PlaceGroup) {
 				rank *= 4
 				switch {
-				case p.Chat == notify:
+				case chosen:
 					rank += 2
 				case p.Type == PlaceOwn:
 					rank++
@@ -138,7 +184,7 @@ func (c *Connectors) Places(ctx context.Context, owner string, q PlaceQuery) ([]
 }
 
 // placeReason says why no chat of b can take a message now, or "".
-func (c *Connectors) placeReason(ctx context.Context, b connectors.Binding) (string, error) {
+func (c *Connectors) placeReason(ctx context.Context, b connectors.Binding, kind *contract.ConnectorKind) (string, error) {
 	err := c.addonAllowed(ctx, b.Owner, b.AddonID)
 	if errors.Is(err, connectors.ErrForbidden) {
 		return DestinationAddonOff, nil
@@ -146,11 +192,9 @@ func (c *Connectors) placeReason(ctx context.Context, b connectors.Binding) (str
 	if err != nil {
 		return "", err
 	}
-	switch k := c.kindOf(ctx, b); {
-	case k == nil:
+	switch {
+	case kind == nil:
 		return DestinationAddonOff, nil
-	case !kindCanReceive(k) || b.CredentialsOnly():
-		return DestinationToolOnly, nil
 	case !b.Enabled:
 		return DestinationOff, nil
 	}
@@ -159,7 +203,7 @@ func (c *Connectors) placeReason(ctx context.Context, b connectors.Binding) (str
 
 // placesOf lists the chats of one connection, one place each, ordered by type,
 // name and chat.
-func (c *Connectors) placesOf(ctx context.Context, b connectors.Binding, senders []connectors.Sender, notify string) []Place {
+func (c *Connectors) placesOf(ctx context.Context, b connectors.Binding, senders []connectors.Sender, known []connectors.KnownChat) []Place {
 	now := c.o.Clock()
 	// direct are the chats known to be one-to-one; verified those of a
 	// pairing that has not ended, mine those the owner marked as their own.
@@ -188,52 +232,55 @@ func (c *Connectors) placesOf(ctx context.Context, b connectors.Binding, senders
 		if name == ch.ID {
 			name = ""
 		}
-		found = append(found, foundChat{ch.ID, name, PlaceChannel})
+		found = append(found, foundChat{chat: ch.ID, name: name, kind: PlaceChannel})
 	}
 	for _, p := range b.Paired {
 		if chat := cmp.Or(p.Chat, directOf[p.SenderID]); mine[chat] {
 			found = append(found, foundChat{chat: chat, kind: PlaceOwn})
 		}
 	}
-	if notify != "" {
-		kind := PlaceGroup
-		if direct[notify] {
-			kind = PlaceOwn
-		}
-		found = append(found, foundChat{chat: notify, kind: kind})
+	// Only the chat that the owner chose: one that the host would guess for
+	// the notices (Binding.EffectiveNotify) may be another person's.
+	if b.NotifyChat != "" {
+		found = append(found, foundChat{chat: b.NotifyChat, kind: PlaceGroup})
+	}
+	for _, k := range known {
+		found = append(found, foundChat{chat: k.Chat, name: chatName(k.Name, !k.Accepted), kind: PlaceGroup, stranger: !k.Accepted})
 	}
 	for _, s := range senders {
-		if s.SharedChat != "" {
-			found = append(found, foundChat{s.SharedChat, s.SharedName, PlaceGroup})
-		}
-		// An entry from before SharedChat: its last chat counts only with a
-		// sign that it is not one-to-one, as old entries did not say.
+		// An entry from before the registry of chats: its last chat counts
+		// only with a sign that it is not one-to-one, as old entries did not say.
 		if s.Chat != "" && (s.Reason == connectors.ReasonNotAddressed || s.ChatName != "" || (s.DirectChat != "" && s.DirectChat != s.Chat)) {
-			found = append(found, foundChat{s.Chat, s.ChatName, PlaceGroup})
+			stranger := !s.Allowed && !letsIn(b, s.ID, "", s.Chat, false)
+			found = append(found, foundChat{chat: s.Chat, name: chatName(s.ChatName, stranger), kind: PlaceGroup, stranger: stranger})
 		}
 	}
 	found = append(found, c.platformChats(ctx, b)...)
 
-	rank := map[string]int{PlaceOwn: 0, PlaceChannel: 1, PlaceGroup: 2}
+	rank := map[string]int{PlaceOwn: 0, PlaceDirect: 1, PlaceChannel: 2, PlaceGroup: 3}
 	var out []Place
 	at := map[string]int{}
 	for _, f := range found {
 		// The notification chat is the owner's own choice; any other
 		// one-to-one chat that is not theirs belongs to someone else.
-		if f.chat == "" || (direct[f.chat] && !mine[f.chat] && f.chat != notify) {
+		if f.chat == "" || (direct[f.chat] && !mine[f.chat] && f.chat != b.NotifyChat) {
 			continue
 		}
-		if f.kind == PlaceChannel && mine[f.chat] {
+		switch {
+		case mine[f.chat]:
 			f.kind = PlaceOwn
+		case direct[f.chat]:
+			f.kind = PlaceDirect
 		}
 		i, ok := at[f.chat]
 		if !ok {
 			at[f.chat] = len(out)
 			out = append(out, Place{ID: placeID(b.ID, f.chat), Binding: b.ID, Chat: f.chat, Name: f.name, Type: f.kind,
-				Unverified: !verified[f.chat]})
+				Unverified: !verified[f.chat], Unknown: f.stranger})
 			continue
 		}
 		out[i].Name = cmp.Or(out[i].Name, f.name)
+		out[i].Unknown = out[i].Unknown && f.stranger
 		if rank[f.kind] < rank[out[i].Type] {
 			out[i].Type = f.kind
 		}

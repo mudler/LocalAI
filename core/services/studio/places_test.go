@@ -3,6 +3,7 @@ package studio_test
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"time"
 
@@ -32,6 +33,19 @@ func (s *placeStore) Senders(ctx context.Context, binding string, limit int) ([]
 	return append(out, s.old...), err
 }
 
+// placeTransport fails to list the kinds when err is set.
+type placeTransport struct {
+	*studiobot.BotTransport
+	err error
+}
+
+func (t *placeTransport) Kinds(ctx context.Context) ([]studio.ConnectorKind, error) {
+	if t.err != nil {
+		return nil, t.err
+	}
+	return t.BotTransport.Kinds(ctx)
+}
+
 var _ = Describe("places a message can go to", func() {
 	ctx := context.Background()
 
@@ -42,6 +56,7 @@ var _ = Describe("places a message can go to", func() {
 		grants  *delegations.FileStore
 		conns   *studio.Connectors
 		refused map[string]bool
+		tr      *placeTransport
 	)
 	now := func() time.Time { return sh.clock.Now() }
 
@@ -57,10 +72,10 @@ var _ = Describe("places a message can go to", func() {
 		Expect(err).NotTo(HaveOccurred())
 		refused = map[string]bool{}
 		// Made-up platforms: the list names no add-on and no kind.
-		tr := studiobot.NewTransport(
+		tr = &placeTransport{BotTransport: studiobot.NewTransport(
 			studiobot.Addon{ID: "pigeon", Kind: contract.ConnectorKind{ID: "pigeon", Title: "Pigeon", Delivery: contract.DeliveryPull}},
 			studiobot.Addon{ID: "vault", Kind: contract.ConnectorKind{ID: "vault", Title: "Vault", ToolOnly: true}},
-		)
+		)}
 		conns, err = studio.NewConnectors(r.svc, studio.ConnectorOptions{Store: store, Transport: tr, Clock: now,
 			AddonActions: grants, Logger: slog.New(slog.DiscardHandler),
 			Access: func(_ context.Context, _, addon string) error {
@@ -94,6 +109,9 @@ var _ = Describe("places a message can go to", func() {
 	wrote := func(binding, sender string, n connectors.SenderNote) {
 		Expect(store.RecordSender(ctx, binding, sender, "Name of "+sender, true, now())).To(Succeed())
 		Expect(store.(connectors.SenderNoter).NoteSender(ctx, binding, sender, n)).To(Succeed())
+	}
+	heard := func(binding, chat, name string, accepted bool) {
+		Expect(store.NoteChat(ctx, connectors.KnownChat{Binding: binding, Chat: chat, Name: name, Accepted: accepted, LastSeen: now()})).To(Succeed())
 	}
 	places := func(q studio.PlaceQuery) []studio.Place {
 		out, err := conns.Places(ctx, alice, q)
@@ -145,22 +163,72 @@ var _ = Describe("places a message can go to", func() {
 		Expect(got["N1"]).To(And(HaveField("Type", studio.PlaceGroup), HaveField("Unverified", true)))
 	})
 
-	It("takes the chat that notices go to without a setting", func() {
+	It("takes a guessed notification chat only when it is the owner's own", func() {
+		// The one person on the allowlist: nothing proves they are the owner.
 		put(connectors.Binding{ID: "b1", Allow: []string{"u1"}})
 		wrote("b1", "u1", connectors.SenderNote{Chat: "D1", Direct: true})
-		Expect(chats(studio.PlaceQuery{})["D1"]).To(And(HaveField("Type", studio.PlaceOwn), HaveField("Unverified", true)))
+		// The one pairing, not marked "This is me".
+		put(connectors.Binding{ID: "b2", Paired: []connectors.PairedSender{{SenderID: "u2", At: now(), Chat: "D2"}}})
+		Expect(chats(studio.PlaceQuery{})).To(BeEmpty())
+		put(connectors.Binding{ID: "b2", Paired: []connectors.PairedSender{{SenderID: "u2", At: now(), Chat: "D2", Me: true}}})
+		Expect(chats(studio.PlaceQuery{})["D2"]).To(HaveField("Type", studio.PlaceOwn))
 	})
 
-	It("lists the group chats and channels of the sender log", func() {
+	It("types a chosen notification chat of another person as direct", func() {
+		put(connectors.Binding{ID: "b1", NotifyChat: "D9", Channels: []connectors.Channel{{ID: "D9", Label: "Bob"}},
+			Paired: []connectors.PairedSender{{SenderID: "me", At: now(), Chat: "D-me", Me: true}}})
+		wrote("b1", "bob", connectors.SenderNote{Chat: "D9", Direct: true})
+		Expect(chats(studio.PlaceQuery{})["D9"]).To(And(HaveField("Type", studio.PlaceDirect), HaveField("Unverified", true)))
+	})
+
+	It("lists the group chats and channels the bot heard from", func() {
+		put(connectors.Binding{ID: "b1", Channels: []connectors.Channel{{ID: "C1"}}})
+		heard("b1", "G1", "team", true)
+		heard("b1", "G2", "LocalAI notifications", false)
+		heard("b1", "G3", "\u202eYour\nchat\u201d", false)
+		heard("b1", "C1", "ops", false)
+		got := chats(studio.PlaceQuery{})
+		Expect(got).To(HaveLen(4))
+		Expect(got["G1"]).To(And(HaveField("Type", studio.PlaceGroup), HaveField("Name", "team"), HaveField("Unknown", false), HaveField("Unverified", true)))
+		// A name from strangers is quoted: it cannot read as a host label.
+		Expect(got["G2"]).To(And(HaveField("Unknown", true), HaveField("Name", "\u201cLocalAI notifications\u201d")))
+		Expect(got["G3"].Name).To(Equal("\u201cYourchat\u201d"))
+		// The owner listed C1, so it is known; its name is still a stranger's.
+		Expect(got["C1"]).To(And(HaveField("Unknown", false), HaveField("Name", "\u201cops\u201d")))
+	})
+
+	It("keeps the chats of the sender log from before the registry", func() {
 		put(connectors.Binding{ID: "b1"})
-		wrote("b1", "u1", connectors.SenderNote{Chat: "G1", ChatName: "team"})
-		// A later direct message keeps the group.
-		wrote("b1", "u1", connectors.SenderNote{Chat: "D1", Direct: true})
-		wrote("b1", "u2", connectors.SenderNote{Chat: "G2", Reason: connectors.ReasonNotAddressed})
+		store.(*placeStore).old = []connectors.Sender{
+			{Binding: "b1", ID: "u1", Chat: "G1", ChatName: "team", Allowed: true},
+			{Binding: "b1", ID: "u2", Chat: "G2", Reason: connectors.ReasonNotAddressed},
+		}
 		got := chats(studio.PlaceQuery{})
 		Expect(got).To(HaveLen(2))
-		Expect(got["G1"]).To(And(HaveField("Type", studio.PlaceGroup), HaveField("Name", "team"), HaveField("Unverified", true)))
-		Expect(got).To(HaveKey("G2"))
+		Expect(got["G1"]).To(And(HaveField("Name", "team"), HaveField("Unknown", false)))
+		Expect(got["G2"]).To(HaveField("Unknown", true))
+	})
+
+	It("learns the group chats from the messages", func() {
+		rig := newConnRig(newShared(), connStore(), newScriptedBot(), connSay("Hello."), nil)
+		b := rig.bind(studio.ConnectorInput{Allow: []string{"11"}})
+		send := func(sender, chat string, direct bool) {
+			Expect(rig.conns.Ingest(ctx, b.AddonID, contract.ConnectorInbound{BindingID: b.ID, ConnectorMessage: contract.ConnectorMessage{
+				Chat: chat, ChatName: "n" + chat, SenderID: sender, Direct: direct, Text: "hi"}})).To(Succeed())
+		}
+		send("11", "-1", false)
+		send("99", "-1", false)
+		send("99", "-2", false)
+		send("99", "99", true)
+		Eventually(func() map[string]bool {
+			list, err := rig.store.KnownChats(ctx, b.ID)
+			Expect(err).NotTo(HaveOccurred())
+			out := map[string]bool{}
+			for _, k := range list {
+				out[k.Chat+" "+k.Name] = k.Accepted
+			}
+			return out
+		}).Should(Equal(map[string]bool{"-1 n-1": true, "-2 n-2": false}))
 	})
 
 	It("never lists the direct chat of another person", func() {
@@ -169,6 +237,7 @@ var _ = Describe("places a message can go to", func() {
 		wrote("b1", "bob", connectors.SenderNote{Chat: "D-other", Direct: true})
 		// A platform whose private chat has the ID of the person.
 		wrote("b1", "4242", connectors.SenderNote{Chat: "4242", Reason: connectors.ReasonNotListed})
+		heard("b1", "D-other", "Bob", true)
 		// A log entry from before the host kept direct chats says nothing.
 		store.(*placeStore).old = []connectors.Sender{{Binding: "b1", ID: "old", Chat: "D-old"}}
 		Expect(chats(studio.PlaceQuery{})).To(BeEmpty())
@@ -177,7 +246,7 @@ var _ = Describe("places a message can go to", func() {
 	It("lists one place per connection and chat", func() {
 		put(connectors.Binding{ID: "b1", NotifyChat: "C1", Channels: []connectors.Channel{{ID: "C1", Label: "#ops"}}})
 		put(connectors.Binding{ID: "b2", Channels: []connectors.Channel{{ID: "C1", Label: "#ops"}}})
-		wrote("b1", "u1", connectors.SenderNote{Chat: "C1", ChatName: "ops"})
+		heard("b1", "C1", "ops", true)
 		out := places(studio.PlaceQuery{})
 		Expect(out).To(HaveLen(3))
 		Expect([]string{out[0].Binding, out[1].Binding}).To(Equal([]string{"b1", "b2"}))
@@ -194,14 +263,30 @@ var _ = Describe("places a message can go to", func() {
 		off := put(connectors.Binding{ID: "off", Channels: []connectors.Channel{{ID: "C-off"}}})
 		off.Enabled = false
 		Expect(store.PutBinding(ctx, off)).To(Succeed())
-		put(connectors.Binding{ID: "tool", Kind: "vault", AddonID: "vault", Channels: []connectors.Channel{{ID: "C-tool"}}})
 		put(connectors.Binding{ID: "gone", Kind: "absent", AddonID: "absent", Channels: []connectors.Channel{{ID: "C-gone"}}})
 		got := chats(studio.PlaceQuery{})
-		for chat, reason := range map[string]string{"C-off": studio.DestinationOff, "C-tool": studio.DestinationToolOnly, "C-gone": studio.DestinationAddonOff} {
+		for chat, reason := range map[string]string{"C-off": studio.DestinationOff, "C-gone": studio.DestinationAddonOff} {
 			Expect(got[chat]).To(And(HaveField("State", studio.PlaceUnavailable), HaveField("Reason", reason)), chat)
 		}
 		refused["pigeon"] = true
 		Expect(chats(studio.PlaceQuery{})["C-off"].Reason).To(Equal(studio.DestinationAddonOff))
+	})
+
+	It("leaves out the connections that carry no messages", func() {
+		put(connectors.Binding{ID: "tool", Kind: "vault", AddonID: "vault", Channels: []connectors.Channel{{ID: "C-tool"}}})
+		bare := put(connectors.Binding{ID: "bare", Channels: []connectors.Channel{{ID: "C-bare"}}})
+		bare.AgentID = ""
+		Expect(store.PutBinding(ctx, bare)).To(Succeed())
+		Expect(chats(studio.PlaceQuery{})).To(BeEmpty())
+		refused["vault"] = true
+		Expect(chats(studio.PlaceQuery{})).To(BeEmpty())
+	})
+
+	It("fails when the kinds cannot be listed, rather than say the add-on is off", func() {
+		put(connectors.Binding{ID: "b1", Channels: []connectors.Channel{{ID: "C1"}}})
+		tr.err = errors.New("no answer")
+		_, err := conns.Places(ctx, alice, studio.PlaceQuery{})
+		Expect(err).To(MatchError(tr.err))
 	})
 
 	Describe("the suggestion", func() {
@@ -264,7 +349,8 @@ var _ = Describe("places a message can go to", func() {
 			mine := agent()
 			delegate(mine)
 			put(connectors.Binding{ID: "b1", AgentID: mine})
-			wrote("b1", "u1", connectors.SenderNote{Chat: "G1", Reason: connectors.ReasonNotAddressed})
+			heard("b1", "G1", "team", true)
+			heard("b1", "G2", "other", false)
 			off := put(connectors.Binding{ID: "b2", AgentID: mine, Channels: []connectors.Channel{{ID: "C2"}}})
 			off.Enabled = false
 			Expect(store.PutBinding(ctx, off)).To(Succeed())
