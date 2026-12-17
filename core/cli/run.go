@@ -287,7 +287,8 @@ type RunCMD struct {
 	GitHubAllowedOrgs []string `name:"github-allowed-orgs" env:"LOCALAI_GITHUB_ALLOWED_ORGS" help:"Allow GitHub sign-in only to active members of at least one of these GitHub orgs (comma-separated logins, case-insensitive). Checked at every sign-in. Adds the read:org scope. Empty allows every GitHub user" group:"auth"`
 
 	// Distributed / Horizontal Scaling
-	Distributed                  bool   `env:"LOCALAI_DISTRIBUTED" default:"false" help:"Enable distributed mode (requires PostgreSQL; NATS is optional)" group:"distributed"`
+	Distributed                  bool   `env:"LOCALAI_DISTRIBUTED" default:"false" help:"Deprecated: same as --local-inference=disabled plus the PostgreSQL-backed worker registry (requires PostgreSQL; NATS is optional)" group:"distributed"`
+	LocalInference               string `env:"LOCALAI_LOCAL_INFERENCE" help:"Where models run when worker nodes exist: auto (workers first, this machine only when no worker is eligible; the default), disabled (never on this machine) or preferred (this machine first, workers take the overflow). Can also be changed at runtime." group:"distributed"`
 	InstanceID                   string `env:"LOCALAI_INSTANCE_ID" help:"Unique instance ID for distributed mode (auto-generated UUID if empty)" group:"distributed"`
 	PeerAddress                  string `env:"LOCALAI_PEER_ADDRESS" help:"host:port at which the other frontends dial this one to reach a worker tunnel it holds (found from the route to the database if empty)" group:"distributed"`
 	PeerTLS                      bool   `env:"LOCALAI_PEER_TLS" default:"false" help:"dial the other frontends over wss; they must sit behind TLS at the address they publish. On when this frontend serves the API over TLS (--tls-cert, --tls-self-signed). Without either, the peer link, which carries the credential of this replica and relayed requests, is clear text" group:"distributed"`
@@ -775,6 +776,12 @@ func (r *RunCMD) Run(ctx *cliContext.Context) (result error) {
 	}
 	if !r.DistributedPrefixCache {
 		opts = append(opts, config.DisablePrefixCache)
+	}
+	if r.LocalInference != "" {
+		if err := config.ValidateLocalInference(r.LocalInference); err != nil {
+			return err
+		}
+		opts = append(opts, config.WithLocalInference(r.LocalInference))
 	}
 	if !r.DistributedDiskHeadroomCheck {
 		opts = append(opts, config.DisableDiskHeadroomCheck)

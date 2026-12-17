@@ -86,20 +86,65 @@ func (ml *ModelLoader) grpcModel(backend string, o *Options) func(string, string
 		router := ml.modelRouter
 		ml.mu.Unlock()
 		if router != nil {
-			xlog.Info("Routing model to remote node via ModelRouter", "modelID", modelID, "backend", backend)
-			// This measures the callback, not transport or worker execution.
-			end := diagnostics.Begin(o.context, diagnostics.PhaseModelRouterCallback)
-			model, err := router(o.context, backend, modelID, modelName, modelFile, o.configRevision, o.gRPCOptions, o.parallelRequests)
-			outcome := diagnostics.OutcomeOK
-			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-				outcome = diagnostics.OutcomeCanceled
-			} else if err != nil {
-				outcome = diagnostics.OutcomeError
+			remote := func() (*Model, error) {
+				xlog.Info("Routing model to remote node via ModelRouter", "modelID", modelID, "backend", backend)
+				// This measures the callback, not transport or worker execution.
+				end := diagnostics.Begin(o.context, diagnostics.PhaseModelRouterCallback)
+				model, err := router(o.context, backend, modelID, modelName, modelFile, o.configRevision, o.gRPCOptions, o.parallelRequests)
+				outcome := diagnostics.OutcomeOK
+				if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+					outcome = diagnostics.OutcomeCanceled
+				} else if err != nil {
+					outcome = diagnostics.OutcomeError
+				}
+				end(outcome, 0)
+				return model, err
 			}
-			end(outcome, 0)
-			return model, err
+			switch ml.currentPlacement() {
+			case PlacementPreferred:
+				// This machine first; workers take what it cannot serve.
+				m, err := ml.loadLocalOnce(backend, o, modelID, modelName, modelFile)
+				if err == nil {
+					return m, nil
+				}
+				xlog.Info("Local load failed, trying workers", "modelID", modelID, "error", err)
+				if rm, rerr := remote(); rerr == nil {
+					return rm, nil
+				} else if !errors.Is(rerr, ErrFallbackLocal) {
+					return nil, errors.Join(err, rerr)
+				}
+				return nil, err
+			default:
+				m, err := remote()
+				if !errors.Is(err, ErrFallbackLocal) {
+					return m, err
+				}
+				// Only "no eligible worker" lands here; a worker that was
+				// picked and failed already returned its own error above.
+				xlog.Info("No eligible worker, serving on this machine", "modelID", modelID)
+				return ml.loadLocalOnce(backend, o, modelID, modelName, modelFile)
+			}
 		}
 
+		return ml.loadLocal(backend, o, modelID, modelName, modelFile)
+	}
+}
+
+// loadLocalOnce is loadLocal for a load that runs per request (the router
+// path bypasses the model cache): a healthy local process is reused and
+// concurrent loads are serialised, so a fallback never spawns a duplicate.
+func (ml *ModelLoader) loadLocalOnce(backend string, o *Options, modelID, modelName, modelFile string) (*Model, error) {
+	ml.localPlacementMu.Lock()
+	defer ml.localPlacementMu.Unlock()
+	if m := ml.checkIsLoaded(modelID); m != nil && m.Process() != nil {
+		return m, nil
+	}
+	return ml.loadLocal(backend, o, modelID, modelName, modelFile)
+}
+
+// loadLocal starts the backend on this machine and loads the model.
+func (ml *ModelLoader) loadLocal(backend string, o *Options, modelID, modelName, modelFile string) (*Model, error) {
+	{
 		// Local cold loads outlive the initiating request so a client
 		// disconnecting mid-load does not cancel option finalization or the
 		// backend LoadModel RPC, kill the backend process, or arm the failure
