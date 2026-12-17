@@ -1,9 +1,5 @@
 {
   "pageLoad": {
-    "browser": "浏览器",
-    "asks": "请求",
-    "thinks": "思考",
-    "responds": "响应",
     "connecting": "正在连接 LocalAI",
     "waiting": "正在等待 LocalAI 响应"
   },

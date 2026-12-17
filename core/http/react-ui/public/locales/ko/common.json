@@ -1,9 +1,5 @@
 {
   "pageLoad": {
-    "browser": "브라우저",
-    "asks": "요청",
-    "thinks": "처리",
-    "responds": "응답",
     "connecting": "LocalAI에 연결 중",
     "waiting": "LocalAI 응답 대기 중"
   },

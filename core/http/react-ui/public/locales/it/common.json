@@ -1,9 +1,5 @@
 {
   "pageLoad": {
-    "browser": "Browser",
-    "asks": "Chiede",
-    "thinks": "Pensa",
-    "responds": "Risponde",
     "connecting": "Connessione a LocalAI",
     "waiting": "In attesa di LocalAI"
   },

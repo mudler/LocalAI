@@ -1,59 +1,49 @@
 .page-loading {
-  display: grid;
-  place-items: center;
   width: 100%;
   min-height: min(44dvh, 24rem);
   min-width: 0;
 }
-.route-fallback, .app-shell-fallback__main { display: grid; place-items: center; }
 .route-fallback { flex: 1; }
 .app-shell-fallback__main .page-loading { min-height: 0; }
-.request-map {
-  display: block;
-  width: min(100%, 22rem);
-  max-height: 40dvh;
-  color: var(--dk-accent);
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.75;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+
+/* Anchor the wave to the viewport even when the loading region is a table
+   row. The catalog's miniature shell keeps its own preview inside the frame. */
+.page-loading__ripple {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: clip;
   pointer-events: none;
+  color: var(--dk-accent);
 }
-.request-map--leaving { position: fixed; z-index: 2; }
-.request-map .lai-icon { width: 28px; height: 28px; }
-.request-map text {
-  fill: var(--color-text-secondary);
-  stroke: none;
-  text-anchor: middle;
-  font: 500 var(--fs-small) var(--font-sans);
+.app-shell-fallback.is-embedded .page-loading__ripple { position: absolute; place-content: center; }
+.page-loading__ripple::before,
+.page-loading__ripple::after {
+  content: "";
+  grid-area: 1 / 1;
+  width: min(100vmin, 52rem);
+  aspect-ratio: 1;
+  background: radial-gradient(circle closest-side,
+    transparent 42%,
+    color-mix(in srgb, currentColor 35%, transparent) 68%,
+    currentColor 76%,
+    transparent 84%);
+  transform: scale(.15);
+  opacity: .18;
 }
-.request-map__browser > circle { fill: var(--dk-card); }
-.request-map__server > rect { fill: var(--dk-accent); }
-.request-map__server :is(.lai-icon, text) { color: var(--dk-on-accent); fill: currentColor; }
-.request-map__browser text, .request-map__server text { font-weight: 600; }
-.request-map:not([data-phase="waiting"]) .request-map__server > rect { fill: none; }
-.request-map:not([data-phase="waiting"]) .request-map__server :is(.lai-icon, text) { color: var(--color-text-secondary); }
-.request-map[data-phase="failed"] .request-map__ask { color: var(--dk-error-text); }
-.request-map[data-phase="failed"] .request-map__ask text { fill: currentColor; }
-.auth-unreachable .page-loading { min-height: 0; margin-top: var(--sp-5); }
+.page-loading__ripple::after { transform: scale(.3); opacity: .09; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .request-map:not([data-phase="failed"]) {
-    /* Keep completed entrances in getAnimations() so the exit copy can
-       freeze each path at its current frame, even during a long wait. */
-    --arrive: ui-appear var(--dur-base) var(--ease-out) both;
-    --breathe: pulse 1.6s ease-in-out infinite;
+  .page-loading__ripple::before,
+  .page-loading__ripple::after {
+    animation: page-ripple 3s linear infinite backwards;
   }
-  .request-map__browser { animation: var(--arrive); }
-  .request-map__ask { animation: var(--arrive) 120ms; }
-  .request-map:not([data-phase="failed"]) .request-map__line {
-    animation: request-draw 320ms var(--ease-in-out) 120ms both;
-    stroke-dasharray: 1;
-  }
-  .request-map__tip, .request-map__server { animation: var(--arrive) 400ms; }
-  .request-map[data-phase="connecting"] .request-map__ask { animation: var(--arrive) 120ms, var(--breathe) 480ms; }
-  .request-map__think { animation: var(--arrive) 560ms, var(--breathe) 760ms; }
-  .request-map__reply { animation: var(--arrive) 680ms, var(--breathe) 880ms; }
+  .page-loading__ripple::after { animation-delay: 1.5s; }
 }
-@keyframes request-draw { from { stroke-dashoffset: 1; } }
+@keyframes page-ripple {
+  0%   { transform: scale(.02); opacity: 0; }
+  12%  { opacity: .22; }
+  50%  { opacity: .12; }
+  100% { transform: scale(1); opacity: 0; }
+}

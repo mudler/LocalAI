@@ -401,10 +401,9 @@ reversible. Don't: report a page load failure in a toast.
 
 ## PageLoading, Skeleton, SkeletonRows and LoadingSpinner
 
-- Use `<PageLoading />` for a first page load. After 200 ms it draws the
-  browser and LocalAI request diagram. Pass `connecting` for the initial
-  session check or `failed` beside the connection error. When the response
-  arrives, replace the component with the content immediately.
+- Use `<PageLoading />` for a first page load. After 200 ms a ripple spreads
+  from the centre of the screen. Pass `connecting` for the initial session
+  check. Replace the component with the content or an error when ready.
 - Keep smaller placeholders local to their section or control.
 
 - `<SkeletonRows count={3} />`: rows in the shape of a list row. They appear
@@ -420,7 +419,7 @@ reversible. Don't: report a page load failure in a toast.
 
 - `RouteFallback` keeps the sidebar and header in place while a lazy route loads.
 - `ShellFallback` reserves the sidebar column or phone header during startup.
-  Both use the same delayed request diagram.
+  Both use the same delayed ripple.
 
 ## SearchField and Segmented
 

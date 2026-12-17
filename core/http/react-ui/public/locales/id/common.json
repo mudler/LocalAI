@@ -1,9 +1,5 @@
 {
   "pageLoad": {
-    "browser": "Peramban",
-    "asks": "Bertanya",
-    "thinks": "Berpikir",
-    "responds": "Menjawab",
     "connecting": "Menghubungkan ke LocalAI",
     "waiting": "Menunggu LocalAI"
   },

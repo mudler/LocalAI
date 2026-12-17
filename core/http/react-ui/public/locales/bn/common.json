@@ -1,9 +1,5 @@
 {
   "pageLoad": {
-    "browser": "ব্রাউজার",
-    "asks": "জিজ্ঞাসা করে",
-    "thinks": "ভাবে",
-    "responds": "উত্তর দেয়",
     "connecting": "LocalAI-এর সঙ্গে সংযোগ করা হচ্ছে",
     "waiting": "LocalAI-এর জন্য অপেক্ষা করা হচ্ছে"
   },
