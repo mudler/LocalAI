@@ -162,12 +162,14 @@ diff --git a/ggml/src/ggml-cuda/mmq.cu b/ggml/src/ggml-cuda/mmq.cu
 index b8d861387..6f0361909 100644
 --- a/ggml/src/ggml-cuda/mmq.cu
 +++ b/ggml/src/ggml-cuda/mmq.cu
-@@ -175,9 +175,108 @@ static int ggml_cuda_mmq_get_J_best(
+@@ -175,9 +175,110 @@ static int ggml_cuda_mmq_get_J_best(
      return J_best;
  }
  
 -void ggml_cuda_mul_mat_q(
 +#if !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA) && CUDART_VERSION >= 12080
++#include "common-fastdiv.cuh" // LocalAI: 0114
++#include "mmq.cuh" // LocalAI: 0114, the kernel is instantiated here
 +// LocalAI: 0114. The elided GLU is never read by the down projection.
 +// The normal ID helper zeros its destination before the activation read.
 +// Delay the stores until after quantization because x can alias down.
