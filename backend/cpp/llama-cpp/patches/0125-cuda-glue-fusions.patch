@@ -126,7 +126,14 @@ new file mode 100644
 index 000000000..18756b2dc
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-glue.cu
-@@ -0,0 +1,424 @@
+@@ -0,0 +1,431 @@
++#include "common-arch.cuh"
++#include "common-context.cuh"
++#include "common-launch.cuh"
++#include "common-fastdiv.cuh"
++#include "common-math.cuh"
++#include "common-reduce.cuh"
++#include "quantize.cuh"
 +#include "graph.cuh"
 +#include "localai-glue.cuh"
 +
@@ -746,3 +753,31 @@ index fe41dec39..61e60d77a 100644
              src0->type == GGML_TYPE_NVFP4 && use_native_fp4 ? src1_scale.ptr : nullptr,
              ne00, ne01, ne1, s01, ne11, s1,
              ne02, ne12, s02, s12, s2,
+diff --git a/ggml/src/ggml-cuda/quantize.cu b/ggml/src/ggml-cuda/quantize.cu
+index 3bddfeaae..a769ab91e 100644
+--- a/ggml/src/ggml-cuda/quantize.cu
++++ b/ggml/src/ggml-cuda/quantize.cu
+@@ -12,7 +12,8 @@
+ struct alignas(4) mmq_i8x4 { int8_t x, y, z, w; };
+ static_assert(sizeof(mmq_i8x4) == 4);
+ 
+-static mmq_q8_1_ds_layout mmq_get_q8_1_ds_layout(const ggml_type type_x) {
++// LocalAI: 0125. Not static: localai-glue.cu and mmq.cu read the layout of a weight type.
++mmq_q8_1_ds_layout mmq_get_q8_1_ds_layout(const ggml_type type_x) {
+     switch (type_x) {
+         case GGML_TYPE_Q1_0:
+         case GGML_TYPE_Q2_0:
+diff --git a/ggml/src/ggml-cuda/quantize.cuh b/ggml/src/ggml-cuda/quantize.cuh
+index c273ad8e0..41245168d 100644
+--- a/ggml/src/ggml-cuda/quantize.cuh
++++ b/ggml/src/ggml-cuda/quantize.cuh
+@@ -13,6 +13,9 @@ static_assert(MATRIX_ROW_PADDING % (4*CUDA_QUANTIZE_BLOCK_SIZE_MMQ) == 0, "Risk
+ 
+ // x holds the src1 values, type_src1 is GGML_TYPE_F32 or GGML_TYPE_BF16
+ 
++// LocalAI: 0125
++mmq_q8_1_ds_layout mmq_get_q8_1_ds_layout(const ggml_type type_x);
++
+ void quantize_row_q8_1_cuda(
+         const void * x, ggml_type type_src1, void * vy,
+         int64_t ne00, int64_t s01, int64_t s02, int64_t s03,
