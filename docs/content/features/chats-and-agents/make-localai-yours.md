@@ -552,6 +552,14 @@ LocalAI follows your device’s reduced motion setting. Turn it on to fold the
 sidebar and move between sections without sliding, and to keep background
 videos still. You can change the setting while LocalAI is open.
 
+When a page takes more than 200 ms to load, a diagram shows the browser
+asking LocalAI for the page. An outlined LocalAI box means the session is
+still connecting or the browser is offline. While the page waits for a
+response, the box fills and the **Thinks** and **Responds** arrows pulse.
+These indicate a pending request, including ordinary page data loads.
+If the session check fails, **Asks** turns red and you can try again.
+With reduced motion enabled, the diagram stays still.
+
 ### Page backgrounds
 
 In **Account > Appearance**, set **Home background**, **Chat background**

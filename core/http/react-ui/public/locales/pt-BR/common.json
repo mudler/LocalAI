@@ -1,4 +1,12 @@
 {
+  "pageLoad": {
+    "browser": "Navegador",
+    "asks": "Pergunta",
+    "thinks": "Pensa",
+    "responds": "Responde",
+    "connecting": "Conectando ao LocalAI",
+    "waiting": "Aguardando o LocalAI"
+  },
   "unsaved": {
     "title": "Descartar alterações não salvas?",
     "message": "Você tem alterações não salvas que serão perdidas se você sair desta página.",

@@ -17,7 +17,7 @@ import Icon from '../components/Icon'
 // eslint-disable-next-line no-unused-vars
 import StatusChip from '../components/ui/StatusChip'
 // eslint-disable-next-line no-unused-vars
-import { Button, Callout, EmptyState, LoadError, Page, PageHeader, SkeletonRows } from '../components/ui'
+import { Button, Callout, EmptyState, LoadError, Page, PageHeader, PageLoading } from '../components/ui'
 // eslint-disable-next-line no-unused-vars
 import AgentSetupCard from '../components/agents/AgentSetupCard'
 import { useAgentDelete } from '../components/agents/useAgentDelete'
@@ -157,7 +157,7 @@ export default function AgentPage() {
           {back}
           {error
             ? <LoadError title={t('load.agent')} error={error} onRetry={load} />
-            : <SkeletonRows count={4} />}
+            : <PageLoading />}
         </div>
       </Page>
     )

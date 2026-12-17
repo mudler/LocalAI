@@ -13,7 +13,7 @@ import ActionMenu from '../components/ActionMenu'
 import ConfirmDialog from '../components/ConfirmDialog'
 import Icon from '../components/Icon'
 import { Guarded } from '../components/viewas/parts'
-import { Button, Callout, EmptyState, LoadError, Page, PageHeader, SkeletonRows, Tabs } from '../components/ui'
+import { Button, Callout, EmptyState, LoadError, Page, PageHeader, PageLoading, Tabs } from '../components/ui'
 import ProjectSheet from '../components/projects/ProjectSheet'
 import ProjectChats, { ChatRows, chatPath } from '../components/projects/ProjectChats'
 import ProjectAgents from '../components/projects/ProjectAgents'
@@ -204,7 +204,7 @@ export default function ProjectPage() {
     )
   }
   if (state === 'loading' || !project) {
-    return <Page className="pj-page"><SkeletonRows count={3} /></Page>
+    return <Page className="pj-page"><PageLoading /></Page>
   }
 
   const broken = project.status === 'broken'

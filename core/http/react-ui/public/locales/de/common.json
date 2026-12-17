@@ -1,4 +1,12 @@
 {
+  "pageLoad": {
+    "browser": "Browser",
+    "asks": "Fragt",
+    "thinks": "Denkt nach",
+    "responds": "Antwortet",
+    "connecting": "Verbindung zu LocalAI wird hergestellt",
+    "waiting": "Warten auf LocalAI"
+  },
   "unsaved": {
     "title": "Discard unsaved changes?",
     "message": "You have unsaved changes that will be lost if you leave this page.",

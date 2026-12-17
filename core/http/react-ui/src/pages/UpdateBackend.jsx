@@ -2,7 +2,7 @@
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Button, Callout, EmptyState, SkeletonRows, StatusChip } from '../components/ui'
+import { Button, Callout, EmptyState, PageLoading, StatusChip } from '../components/ui'
 import PageHeader from '../components/PageHeader'
 import ResponsiveTable from '../components/ResponsiveTable'
 import NodeUpdateDialog from '../components/updates/NodeUpdateDialog'
@@ -64,7 +64,7 @@ function Body({ updates, onPlan }) {
   )
 
   if (updates.loading) {
-    return <div className="page op-page nu-page" data-testid="update-backend-page">{crumbs}<SkeletonRows count={3} label={t('loading')} /></div>
+    return <div className="page op-page nu-page" data-testid="update-backend-page">{crumbs}<PageLoading label={t('loading')} /></div>
   }
   if (updates.loadError && !item) {
     return (

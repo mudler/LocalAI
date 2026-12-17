@@ -30,7 +30,7 @@ import UnsavedChangesGuard from '../components/UnsavedChangesGuard'
 import { CAP_CHAT } from '../utils/capabilities'
 import Icon from '../components/Icon'
 // eslint-disable-next-line no-unused-vars
-import { Button, Callout, LoadError, Page, Segmented, SkeletonRows, Tabs, Tag } from '../components/ui'
+import { Button, Callout, LoadError, Page, Segmented, PageLoading, Tabs, Tag } from '../components/ui'
 // eslint-disable-next-line no-unused-vars
 import AgentFolderDialog from '../components/agents/AgentFolderDialog'
 // eslint-disable-next-line no-unused-vars
@@ -391,7 +391,7 @@ function AgentEditor() {
           <button type="button" className="ag-back" onClick={() => navigate('/app/agents')}><Icon name="arrow-left" /> {t('agent.back')}</button>
           {loadError
             ? <LoadError title={t('load.agentForm')} error={loadError} onRetry={() => { setLoading(true); setAttempt(n => n + 1) }} />
-            : <SkeletonRows count={4} />}
+            : <PageLoading />}
         </div>
       </Page>
     )

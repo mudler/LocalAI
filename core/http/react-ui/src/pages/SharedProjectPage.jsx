@@ -8,7 +8,7 @@ import { useModels } from '../hooks/useModels'
 import { usePolling } from '../hooks/usePolling'
 import ActionMenu from '../components/ActionMenu'
 import Icon from '../components/Icon'
-import { Button, Callout, EmptyState, LoadError, Page, PageHeader, SkeletonRows, StatusChip, Tabs } from '../components/ui'
+import { Button, Callout, EmptyState, LoadError, Page, PageHeader, PageLoading, StatusChip, Tabs } from '../components/ui'
 import { SharedAccess, unavailableText } from '../components/projects/SharedProjects'
 import { chatPath } from '../components/projects/ProjectChats'
 import { readChatStart, readLastModel } from '../utils/lastModel'
@@ -143,7 +143,7 @@ export default function SharedProjectPage() {
       </Page>
     )
   }
-  if (state === 'loading' || !project) return <Page className="pj-page"><SkeletonRows count={3} /></Page>
+  if (state === 'loading' || !project) return <Page className="pj-page"><PageLoading /></Page>
 
   const usable = sharedUsable(project)
   const write = sharedAccess(project.mode) === 'write'

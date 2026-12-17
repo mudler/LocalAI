@@ -399,7 +399,13 @@ can register with `useToastAnchor(ref)` (from `components/Toast`).
 Do: say what happened and offer Undo instead of a confirm dialog for anything
 reversible. Don't: report a page load failure in a toast.
 
-## Skeleton, SkeletonRows and LoadingSpinner
+## PageLoading, Skeleton, SkeletonRows and LoadingSpinner
+
+- Use `<PageLoading />` for a first page load. After 200 ms it draws the
+  browser and LocalAI request diagram. Pass `connecting` for the initial
+  session check or `failed` beside the connection error. When the response
+  arrives, replace the component with the content immediately.
+- Keep smaller placeholders local to their section or control.
 
 - `<SkeletonRows count={3} />`: rows in the shape of a list row. They appear
   after 200 ms, so a fast answer never flashes them. Use for a first load only;
@@ -412,11 +418,9 @@ reversible. Don't: report a page load failure in a toast.
 
 ## RouteFallback and ShellFallback
 
-- `RouteFallback` is the Suspense fallback of lazy routes: a title, a line and
-  three rows in the page frame, after 200 ms. The sidebar and header stay.
-- `ShellFallback` is the boot screen (`main.jsx`): the sidebar column (collapsed
-  if the person left it so), the phone header and the content placeholder. A
-  cold start never shows a blank window with a centred spinner.
+- `RouteFallback` keeps the sidebar and header in place while a lazy route loads.
+- `ShellFallback` reserves the sidebar column or phone header during startup.
+  Both use the same delayed request diagram.
 
 ## SearchField and Segmented
 

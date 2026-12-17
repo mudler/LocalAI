@@ -548,9 +548,10 @@ test.describe('Model page - an installed model', () => {
 })
 
 test.describe('Model page - states', () => {
-  test('loading shows a skeleton, not a half page', async ({ page }) => {
+  test('loading shows the request diagram', async ({ page }) => {
     await setup(page, { listingDelay: 1500 }, '/app/models/qwen3-32b-instruct')
     await expect(page.getByTestId('model-page')).toHaveAttribute('data-state', 'loading')
+    await expect(page.getByTestId('model-page').locator('.request-map')).toBeVisible()
     await expect(page.getByRole('status', { name: 'Loading the model' })).toBeVisible()
     await expect(name(page)).toHaveText('qwen3-32b-instruct', { timeout: 10_000 })
   })

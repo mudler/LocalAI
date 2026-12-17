@@ -2,7 +2,7 @@
 import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import ChangeProposalCard from '../components/chat/ChangeProposalCard'
-import { EmptyState, LoadError, Page, PageHeader, SkeletonRows } from '../components/ui'
+import { EmptyState, LoadError, Page, PageHeader, PageLoading } from '../components/ui'
 import { usePendingChanges } from '../hooks/usePendingChanges'
 import './chats.css'
 
@@ -22,7 +22,7 @@ export default function Proposals() {
   return (
     <Page className="pp-page" data-testid="proposals-page">
       <PageHeader title={t('proposalsPage.title')} supporting={t('proposalsPage.supporting')} />
-      {status === 'loading' && <SkeletonRows count={3} />}
+      {status === 'loading' && <PageLoading />}
       {status === 'error' && <LoadError title={t('proposalsPage.loadError')} error={error} onRetry={refresh} testId="proposals-load-error" />}
       {status === 'ready' && items.length === 0 && (
         <EmptyState variant="no-results" icon="check-circle" title={t('proposalsPage.emptyTitle')} body={t('proposalsPage.emptyBody')} testId="proposals-empty" />

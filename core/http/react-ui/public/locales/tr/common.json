@@ -1,4 +1,12 @@
 {
+  "pageLoad": {
+    "browser": "Tarayıcı",
+    "asks": "Sorar",
+    "thinks": "Düşünür",
+    "responds": "Yanıtlar",
+    "connecting": "LocalAI bağlantısı kuruluyor",
+    "waiting": "LocalAI bekleniyor"
+  },
   "unsaved": {
     "title": "Kaydedilmemiş değişiklikler silinsin mi?",
     "message": "Kaydedilmemiş değişikliklerin var; bu sayfadan ayrılırsan kaybolacaklar.",

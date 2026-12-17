@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useOutletContext, useSearchParams } from 'react-router-dom'
 import ConfirmDialog from '../components/ConfirmDialog'
 import ConnectionsTabs from '../components/connectors/ConnectionsTabs'
-import { Button, Callout, EmptyState, LoadError, PageHeader, PaneLayout, SearchField, Segmented, SkeletonRows } from '../components/ui'
+import { Button, Callout, EmptyState, LoadError, PageHeader, PaneLayout, SearchField, Segmented, PageLoading } from '../components/ui'
 import ConnectorRow from '../components/mcp/ConnectorRow'
 import ConnectorDetails from '../components/mcp/ConnectorDetails'
 import ConnectorSheet from '../components/mcp/ConnectorSheet'
@@ -289,7 +289,7 @@ export default function ChatMCPConnectors() {
       {note && <Callout tone="ok" role="status">{note}</Callout>}
       {browser.length > 0 && <ImportBanner servers={browser} busy={importing} onImport={importAll} t={t} />}
 
-      {loading && <SkeletonRows count={3} label={t('mcpPage.loading')} />}
+      {loading && <PageLoading label={t('mcpPage.loading')} />}
       {loadError && <LoadError title={t('mcpPage.loadFailed')} error={loadError} onRetry={load} testId="mcp-load-error" />}
 
       {empty && (

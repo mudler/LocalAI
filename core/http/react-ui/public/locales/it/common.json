@@ -1,4 +1,12 @@
 {
+  "pageLoad": {
+    "browser": "Browser",
+    "asks": "Chiede",
+    "thinks": "Pensa",
+    "responds": "Risponde",
+    "connecting": "Connessione a LocalAI",
+    "waiting": "In attesa di LocalAI"
+  },
   "unsaved": {
     "title": "Scartare le modifiche non salvate?",
     "message": "Hai modifiche non salvate che andranno perse se esci da questa pagina.",

@@ -22,7 +22,7 @@ import { LIVE_POLL_MS, NO_VALUE, readNodeList, readTelemetry } from '../utils/no
 import { useUpdates } from '../contexts/UpdatesContext'
 import { entriesFromPairs, entryOf } from '../utils/nodeUpdates'
 import NodeUpdateDialog from '../components/updates/NodeUpdateDialog'
-import LoadingSpinner from '../components/LoadingSpinner'
+import PageLoading from '../components/PageLoading'
 import { Button, StatusChip, Tabs } from '../components/ui'
 import ConfirmDialog from '../components/ConfirmDialog'
 import ActionMenu from '../components/ActionMenu'
@@ -154,7 +154,7 @@ export default function NodeDetail() {
     return leavePreview({ node, rows: cluster.rows, nodes: cluster.nodes, rules: cluster.rules })
   }, [node, cluster])
 
-  if (loading) return <div className="page loading-center"><LoadingSpinner size="lg" /></div>
+  if (loading) return <div className="page loading-center"><PageLoading /></div>
   if (!node && loadError) {
     const notFound = loadError.includes('404') || loadError.toLowerCase().includes('not found')
     return (

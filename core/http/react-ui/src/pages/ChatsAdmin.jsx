@@ -8,7 +8,7 @@ import { StatusMark, formatWhen } from '../components/agents/AgentBits'
 // eslint-disable-next-line no-unused-vars
 import ChatDeleteConfirm from '../components/ChatDeleteConfirm'
 // eslint-disable-next-line no-unused-vars
-import LoadingSpinner from '../components/LoadingSpinner'
+import PageLoading from '../components/PageLoading'
 // eslint-disable-next-line no-unused-vars
 import { Button } from '../components/ui'
 import './agents.css'
@@ -78,7 +78,7 @@ export default function ChatsAdmin() {
     </div>
   )
 
-  if (loading) return <div className="page loading-center"><LoadingSpinner size="lg" /></div>
+  if (loading) return <div className="page loading-center"><PageLoading /></div>
 
   return (
     <div className="page ag-page aj-page" data-testid="chats-admin-page">

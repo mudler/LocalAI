@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useOutletContext, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Button, Callout, EmptyState, LoadError, Segmented, SkeletonRows } from '../components/ui'
+import { Button, Callout, EmptyState, LoadError, Segmented, PageLoading } from '../components/ui'
 import PageHeader from '../components/PageHeader'
 import UpdateRow from '../components/updates/UpdateRow'
 import UpdateStrip, { RunStrip, UpdateSources } from '../components/updates/UpdateStrip'
@@ -254,7 +254,7 @@ function UpdatesPage({ updates }) {
   const shownRunItems = useMemo(() => filterRunItems(runItems, filter, runActive), [runItems, filter, runActive])
 
   const body = () => {
-    if (updates.loading) return <SkeletonRows count={4} label={t('loading')} testId="updates-loading" />
+    if (updates.loading) return <PageLoading label={t('loading')} testId="updates-loading" />
     if (updates.loadError) {
       return (
         <LoadError
