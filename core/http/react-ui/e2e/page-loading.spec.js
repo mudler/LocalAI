@@ -15,12 +15,14 @@ test('a slow page ripples from the viewport centre until its data arrives', asyn
   for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(viewport)
     await expect.poll(() => ripple.boundingBox()).toEqual({ x: 0, y: 0, ...viewport })
+    const diameter = await ripple.evaluate(el => parseFloat(getComputedStyle(el, '::before').width))
+    expect(diameter).toBeCloseTo(Math.hypot(viewport.width, viewport.height), 0)
   }
   const waves = await ripple.evaluate(el => ['::before', '::after'].map(part => {
     const style = getComputedStyle(el, part)
     return [style.animationName, style.animationDelay]
   }))
-  expect(waves).toEqual([['page-ripple', '0s'], ['page-ripple', '1.5s']])
+  expect(waves).toEqual([['page-ripple', '0s'], ['page-ripple', '2.3s']])
   respond()
   await expect(ripple).toHaveCount(0)
 })
@@ -50,10 +52,9 @@ test('the loading preview keeps the sidebar usable until navigation', async ({ p
   await expect(ripple).toBeVisible()
   const wave = () => ripple.evaluate(el => {
     const style = getComputedStyle(el, '::before')
-    return { width: parseFloat(style.width), mask: style.maskImage, color: style.color }
+    return { mask: style.maskImage, color: style.color }
   })
   const initial = await wave()
-  expect(initial.width).toBeGreaterThan(900)
   expect(initial.mask).toContain('url(')
   await page.locator('.sidebar-footer > .theme-toggle').click()
   await expect.poll(async () => (await wave()).color).not.toBe(initial.color)

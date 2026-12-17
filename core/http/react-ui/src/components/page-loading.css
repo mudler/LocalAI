@@ -11,6 +11,7 @@
 .page-loading__ripple {
   position: fixed;
   inset: 0;
+  container-type: size;
   display: grid;
   place-content: center;
   overflow: clip;
@@ -28,20 +29,22 @@
 .page-loading__ripple::after {
   content: "";
   grid-area: 1 / 1;
-  width: min(155vmin, 84rem);
+  /* One diameter spans the frame diagonal, including in the embedded shell.
+     At 1.5x scale the crest (two thirds of the radius) reaches each corner. */
+  width: hypot(100cqw, 100cqh);
   aspect-ratio: 1;
   /* Use the grain as a luminance mask so the texture only changes the
      wave's opacity. Both masks move with the wave, without animating noise. */
   background: currentColor;
   mask-image: radial-gradient(circle closest-side,
-    transparent 28%,
-    color-mix(in srgb, black 12%, transparent) 43%,
-    color-mix(in srgb, black 55%, transparent) 56%,
-    color-mix(in srgb, black 93%, transparent) 66%,
-    black 71%,
-    color-mix(in srgb, black 91%, transparent) 76%,
-    color-mix(in srgb, black 42%, transparent) 86%,
-    color-mix(in srgb, black 8%, transparent) 94%,
+    transparent 6%,
+    color-mix(in srgb, black 12%, transparent) 25%,
+    color-mix(in srgb, black 55%, transparent) 45%,
+    color-mix(in srgb, black 93%, transparent) 58%,
+    black 66.67%,
+    color-mix(in srgb, black 91%, transparent) 75%,
+    color-mix(in srgb, black 42%, transparent) 87%,
+    color-mix(in srgb, black 8%, transparent) 95%,
     transparent 100%), url('../theme/grain.svg');
   mask-mode: alpha, luminance;
   mask-composite: intersect;
@@ -54,13 +57,13 @@
 @media (prefers-reduced-motion: no-preference) {
   .page-loading__ripple::before,
   .page-loading__ripple::after {
-    animation: page-ripple 3s linear infinite backwards;
+    animation: page-ripple 4.6s linear infinite backwards;
   }
-  .page-loading__ripple::after { animation-delay: 1.5s; }
+  .page-loading__ripple::after { animation-delay: 2.3s; }
 }
 @keyframes page-ripple {
   0%   { transform: scale(.02); opacity: 0; }
   12%  { opacity: var(--ripple-peak); }
-  50%  { opacity: calc(var(--ripple-peak) * .55); }
-  100% { transform: scale(1); opacity: 0; }
+  70%  { transform: scale(1.5); opacity: calc(var(--ripple-peak) * .78); }
+  100% { transform: scale(2.14); opacity: 0; }
 }
