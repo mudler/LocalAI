@@ -86,3 +86,12 @@ func (s *Service) WaitingGrantsForTest(chat string) int {
 	defer s.access.mu.Unlock()
 	return len(s.access.waiting[chat])
 }
+
+// SealTokenForTest seals a token as a stored binding holds it.
+func (c *Connectors) SealTokenForTest(ctx context.Context, b connectors.Binding, token string) ([]byte, error) {
+	s, err := c.sealerFor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return s.Seal(connectors.AAD(b.ID, b.Owner), []byte(token))
+}

@@ -108,6 +108,9 @@ type ConnectorOptions struct {
 	// for a connection whose reply language is auto and that holds no language
 	// of its own (Binding.UILanguage). Nil: not known.
 	OwnerLanguage func(ctx context.Context, owner string) string
+	// PlacesTimeout bounds how long Places waits for the platform of one
+	// connection to list its channels; zero means 3 seconds.
+	PlacesTimeout time.Duration
 	// OutboxPoll is how often a queued message looks again for room under
 	// the limit of its binding; zero means one second.
 	OutboxPoll time.Duration
@@ -156,7 +159,8 @@ type ConnectorOptions struct {
 // sender are in the store; the polling loops run on one frontend at a time, the
 // leader, and a new leader continues from the stored offset. The add-on runs on
 // the process that owns the add-ons, so the loops run only where the add-on
-// answers.
+// answers. The channels that platforms report are cached for a short time in
+// each frontend: a stale or missing entry only costs one more call.
 type Connectors struct {
 	svc *Service
 	o   ConnectorOptions
@@ -184,6 +188,8 @@ type Connectors struct {
 	instance     string
 	defaultToken *oauthtoken.Client
 	wmu          sync.Mutex // serialises writes of bindings
+	placesMu     sync.Mutex // guards placesCache
+	placesCache  map[string]cachedPlaces
 	// logins counts the login starts of each person in this process (see
 	// allowLoginStart).
 	loginMu sync.Mutex

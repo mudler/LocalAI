@@ -69,6 +69,17 @@ type Place struct {
 	Unknown bool
 }
 
+// PlaceIssue says why a connection does not show every chat it could.
+type PlaceIssue struct {
+	// Binding is host data.
+	Binding string
+	// Reason is DestinationMissingScope.
+	Reason string
+	// Scope names the permission of the platform to add, or is empty when
+	// the platform did not say in a form that is safe to show.
+	Scope string
+}
+
 // PlaceQuery says what the places are wanted for. It only changes which place
 // is suggested.
 type PlaceQuery struct {
@@ -81,12 +92,9 @@ type foundChat struct {
 	chat, name, kind string
 	// stranger is a chat that only strangers are known to have written in.
 	stranger bool
-}
-
-// platformChats is where the chats that the platform itself reports join the
-// list. No connector reports any yet.
-func (c *Connectors) platformChats(context.Context, connectors.Binding) []foundChat {
-	return nil
+	// platform is a channel that the platform reports. It says nothing of
+	// who writes there.
+	platform bool
 }
 
 const maxPlaceNameRunes = 80
@@ -113,29 +121,33 @@ func chatName(name string, stranger bool) string {
 // Places lists where messages can reach owner: the chats of their own
 // connections that carry messages, ordered by connection name, then the inbox.
 // The direct chat of another person is never listed, unless the owner chose it
-// as the notification chat.
-func (c *Connectors) Places(ctx context.Context, owner string, q PlaceQuery) ([]Place, error) {
+// as the notification chat. The channels that a platform reports are asked
+// for at once, with a bound time; a platform that does not answer only leaves
+// its channels out. The issues say what the owner can do about that.
+func (c *Connectors) Places(ctx context.Context, owner string, q PlaceQuery) ([]Place, []PlaceIssue, error) {
 	owner = principal(owner)
 	all, err := c.o.Store.ListBindings(ctx, owner)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	slices.SortFunc(all, func(a, b connectors.Binding) int {
 		return cmp.Or(strings.Compare(a.Name, b.Name), strings.Compare(a.ID, b.ID))
 	})
 	agentRank, err := c.placeAgents(ctx, owner, q)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	var out []Place
-	best, bestRank := -1, 0
+	// The connections that carry messages, and why one cannot now.
+	var carry []connectors.Binding
+	var reasons []string
+	var ask []connectors.Binding
 	for _, b := range all {
 		if principal(b.Owner) != owner {
 			continue
 		}
 		kind, err := c.servingKind(ctx, b)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		// A service that agents use as a tool, or a connection with no agent,
 		// carries no message.
@@ -144,17 +156,31 @@ func (c *Connectors) Places(ctx context.Context, owner string, q PlaceQuery) ([]
 		}
 		reason, err := c.placeReason(ctx, b, kind)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
+		}
+		carry, reasons = append(carry, b), append(reasons, reason)
+		if reason == "" {
+			ask = append(ask, b)
+		}
+	}
+	listed := c.platformPlaces(ctx, ask)
+	var out []Place
+	var issues []PlaceIssue
+	best, bestRank := -1, 0
+	for n, b := range carry {
+		reason := reasons[n]
+		if l := listed[b.ID]; l.missingScope {
+			issues = append(issues, PlaceIssue{Binding: b.ID, Reason: DestinationMissingScope, Scope: l.scope})
 		}
 		senders, err := c.o.Store.Senders(ctx, b.ID, 0)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		known, err := c.o.Store.KnownChats(ctx, b.ID)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
-		for _, p := range c.placesOf(ctx, b, senders, known) {
+		for _, p := range c.placesOf(b, senders, known, listed[b.ID].chats) {
 			p.State = PlaceOK
 			if reason != "" {
 				p.State, p.Reason = PlaceUnavailable, reason
@@ -180,7 +206,7 @@ func (c *Connectors) Places(ctx context.Context, owner string, q PlaceQuery) ([]
 	if best >= 0 {
 		out[best].Suggested = true
 	}
-	return append(out, Place{ID: PlaceInboxID, Type: PlaceInbox, Name: "LocalAI notifications", State: PlaceOK}), nil
+	return append(out, Place{ID: PlaceInboxID, Type: PlaceInbox, Name: "LocalAI notifications", State: PlaceOK}), issues, nil
 }
 
 // placeReason says why no chat of b can take a message now, or "".
@@ -203,7 +229,7 @@ func (c *Connectors) placeReason(ctx context.Context, b connectors.Binding, kind
 
 // placesOf lists the chats of one connection, one place each, ordered by type,
 // name and chat.
-func (c *Connectors) placesOf(ctx context.Context, b connectors.Binding, senders []connectors.Sender, known []connectors.KnownChat) []Place {
+func (c *Connectors) placesOf(b connectors.Binding, senders []connectors.Sender, known []connectors.KnownChat, listed []contract.ConnectorPlace) []Place {
 	now := c.o.Clock()
 	// direct are the chats known to be one-to-one; verified those of a
 	// pairing that has not ended, mine those the owner marked as their own.
@@ -255,7 +281,9 @@ func (c *Connectors) placesOf(ctx context.Context, b connectors.Binding, senders
 			found = append(found, foundChat{chat: s.Chat, name: chatName(s.ChatName, stranger), kind: PlaceGroup, stranger: stranger})
 		}
 	}
-	found = append(found, c.platformChats(ctx, b)...)
+	for _, l := range listed {
+		found = append(found, foundChat{chat: l.ID, name: l.Name, kind: PlaceGroup, platform: true})
+	}
 
 	rank := map[string]int{PlaceOwn: 0, PlaceDirect: 1, PlaceChannel: 2, PlaceGroup: 3}
 	var out []Place
@@ -273,6 +301,11 @@ func (c *Connectors) placesOf(ctx context.Context, b connectors.Binding, senders
 			f.kind = PlaceDirect
 		}
 		i, ok := at[f.chat]
+		if f.platform {
+			// A channel is not accepted because the platform lists it: one
+			// where only strangers wrote stays so, and its name is quoted.
+			f.name = chatName(f.name, ok && out[i].Unknown)
+		}
 		if !ok {
 			at[f.chat] = len(out)
 			out = append(out, Place{ID: placeID(b.ID, f.chat), Binding: b.ID, Chat: f.chat, Name: f.name, Type: f.kind,
@@ -280,7 +313,7 @@ func (c *Connectors) placesOf(ctx context.Context, b connectors.Binding, senders
 			continue
 		}
 		out[i].Name = cmp.Or(out[i].Name, f.name)
-		out[i].Unknown = out[i].Unknown && f.stranger
+		out[i].Unknown = out[i].Unknown && (f.stranger || f.platform)
 		if rank[f.kind] < rank[out[i].Type] {
 			out[i].Type = f.kind
 		}

@@ -114,7 +114,7 @@ var _ = Describe("places a message can go to", func() {
 		Expect(store.NoteChat(ctx, connectors.KnownChat{Binding: binding, Chat: chat, Name: name, Accepted: accepted, LastSeen: now()})).To(Succeed())
 	}
 	places := func(q studio.PlaceQuery) []studio.Place {
-		out, err := conns.Places(ctx, alice, q)
+		out, _, err := conns.Places(ctx, alice, q)
 		Expect(err).NotTo(HaveOccurred())
 		return out
 	}
@@ -285,7 +285,7 @@ var _ = Describe("places a message can go to", func() {
 	It("fails when the kinds cannot be listed, rather than say the add-on is off", func() {
 		put(connectors.Binding{ID: "b1", Channels: []connectors.Channel{{ID: "C1"}}})
 		tr.err = errors.New("no answer")
-		_, err := conns.Places(ctx, alice, studio.PlaceQuery{})
+		_, _, err := conns.Places(ctx, alice, studio.PlaceQuery{})
 		Expect(err).To(MatchError(tr.err))
 	})
 
