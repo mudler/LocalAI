@@ -97,6 +97,7 @@ description. `patch` ignores all of it.
 | `0128-cuda-gdn-ninfer.patch` | CUDA, `GATED_DELTA_NET` for prompts (64 tokens or more per sequence) of a model with 16 q/k heads and 32 value heads, 128 wide (Qwen3.5 and Qwen4 35B-A3B). Chunked kernels adapted from NInfer (Apache-2.0, see `THIRD_PARTY_NOTICES.md`): they replace the 0107 kernels while the switch is on. Automatic when unset: on for DGX Spark (GB10) and NVIDIA Thor, off elsewhere. `LLAMA_LOCALAI_GDN_NINFER=0` (`localai_gdn_ninfer:false`) runs the 0107 or autoregressive kernels, `LLAMA_LOCALAI_GDN_NINFER=1` (`localai_gdn_ninfer:true`) runs it on every NVIDIA GPU of compute capability 9.0 or higher (the kernels use `mbarrier.try_wait`). **Changes output: q, k and the value tile are BF16 in the tensor cores, the logits differ in the last bits and a greedy reply can differ.** Rules below. |
 | `0136-dflash2-tap-default.patch` | A DFlash2 drafter for Qwen4-35B-A3B that has no `dflash.target_feature_tap` key reads the attention input, as 0095 did, so the public drafters published before the key (`linsonkurian/Qwen4-35B-A3B-Dflash2-GGUF`) keep their acceptance. A GGUF with the key is read as upstream reads it. Switch: `LLAMA_LOCALAI_DFLASH_TAP=mean` (environment only) keeps the layer input. Drop when the public drafters carry the key. |
 | `0137-skip-mixed-cpu-pin.patch` | Decode speed of a model that runs on the GPU with its token table in host memory: ggml-org/llama.cpp#34579 pins the mixed-batch embedding path to the CPU, which adds a CPU split and a copy to every decode step (Qwen4-35B-A3B on Jetson Thor: 7% to 8% of tg128). The patch skips the pin. `LLAMA_LOCALAI_MIXED_CPU_PIN=1` restores the upstream pin, env only. A server that switches between mixed and plain batches rebuilds the graph once at the switch. Drop it when upstream makes the pin free in decode. |
+| `0138-idle-prompt-save.patch` | Server, every backend. When all slots are idle, save the finished prompt of each idle slot to the RAM prompt cache at once, instead of when the next task takes the slot (stock llama.cpp saves in front of that task's first ubatch: 28 ms for the 76 MiB state of Qwen4 on DGX Spark, 12 ms on Jetson Thor). The cache holds the same state, so the output is identical. On when unset. `LLAMA_LOCALAI_IDLE_SAVE=0` keeps the upstream order; it is a backend-only A/B switch with no model option. Rules below. |
 
 ## Runtime switches
 
@@ -6781,3 +6782,99 @@ round (the recurrent range `head` and `n_rs`, the KV view), so that the 8 stream
 MTP loop keeps one CUDA graph. That changes the graph itself, not how long it is
 kept, and costs a state gather over the full range (about 0.5 GB per step at 8
 sequences on this model), so it is not a small change.
+
+## Measured (first-token latency, 512-token prompt, December 2026)
+
+The idle prompt save is carried (rules below). The other numbers of the
+same work follow.
+
+Other numbers from the same work (DGX Spark, 20 requests, median first token):
+`llama-server` drafting off 332 ms, stock llama.cpp 340 ms, LocalAI with
+`spec_mode:off` 338 ms, LocalAI auto 368 ms, `llama-server` MTP 361 ms. The GPU
+kernels of the 508-token pass sum to about 266 ms. A 29 ms gap with an idle GPU
+sits between that pass and the 4-token tail pass: the host copy of the 63 MiB
+context checkpoint (`update_tgt` resizes and zero-fills a fresh vector).
+
+## Rules for 0138 (idle prompt save)
+
+Scope: `tools/server/server-context.cpp`. A function that reads
+`LLAMA_LOCALAI_IDLE_SAVE` once, a member `idle_saved_at` of `server_slot`, and one
+loop in the idle branch of `update_slots()`, next to the write-behind of the disk
+prompt cache. The loop calls `slot.prompt_save()` for each idle slot that holds
+tokens and that was not offered to the cache since it last ended a request
+(`t_last_used`), then `prompt_cache->update()`. The save at task start finds the
+prompt in the cache and skips it. Nothing else changes: the same state goes to
+the same cache, only earlier, while the server waits for work.
+
+- A request that arrives while the save runs waits for it, at most the 28 ms it
+  would have paid at task start, and not more than once per finished request.
+- The loop runs only when the RAM prompt cache exists (`prompt_cache` is set).
+- On a pin update, check that `prompt_save()` and `server_slot::t_last_used`
+  keep their meaning, and that the idle branch still runs once per idle
+  transition.
+
+Tests: `bash tests/idle-save.sh llama-server model.gguf` runs the server with the
+switch at `0` and at `1` over the same 12 requests (6 prompts twice, greedy) and
+fails unless the replies are byte-identical. It needs a model and runs on any
+backend.
+
+### Measurements
+
+DGX Spark (GB10), Qwen4 35B-A3B APEX I-Balanced v2, 512-token prompts that are not
+in the cache, 20 requests per cell, median first token in ms, three rounds with
+the two switch values alternated (switch 0, then 1, per arm and round):
+
+| Arm | Switch 0 (r1 / r2 / r3) | Switch 1 (r1 / r2 / r3) |
+|---|---|---|
+| `llama-server`, drafting off | 333.6 / 334.2 / 333.2 | 307.6 / 309.9 / 305.6 |
+| LocalAI, `spec_mode:off` | 338.1 / 337.8 / 337.0 | 313.0 / 310.5 / 310.0 |
+| LocalAI, auto drafting (MTP) | 366.1 / 368.5 / 367.3 | 335.9 / 336.7 / 335.8 |
+
+Faster in all nine pairs, by 24 to 32 ms (7% to 8%); the spread inside a column
+is 1 to 3 ms. Jetson Thor, `llama-server` drafting off, 12 requests per arm:
+538.7 to 525.0, 538.7 to 523.0 and 537.1 to 524.7 ms (12 to 16 ms faster). Thor
+with LocalAI auto drafting is flat: 557.7 to 557.7, 555.7 to 562.0 and 559.1 to
+558.9 ms.
+
+Output: with drafting off (`llama-server` and LocalAI `spec_mode:off`) the SHA of
+each of the 20 replies is the same with the switch at 0 and 1, in all three rounds
+(each of the six runs gives the same 20 hashes). With auto drafting the replies of
+three requests change from run to run, with the switch at 0 as well as at 1, so
+the switch does not cause it.
+
+## Measured and not carried (host registration of the batched state copy, December 2026)
+
+`ggml_cuda_batch_copy_mapping` (`ggml-cuda/batch-copy.cu`, upstream) registers the
+host range of each batched state copy with `cudaHostRegister` and releases it
+after. An nsys trace of a 512-token prompt on DGX Spark and Jetson Thor shows
+that call at 20.6 ms (24.5 ms with MTP) inside the prompt checkpoint, with the GPU
+idle, in front of every first token. One call per save: `llama_io_write_host`
+makes one `ggml_backend_tensor_get_n` call over a 63 to 76 MiB span, and most of
+its reads are over 128 KiB, so they take the `cudaMemcpyAsync` path, not the
+kernel.
+
+Tried: when the device reports `cudaDevAttrPageableMemoryAccess` and
+`cudaDevAttrPageableMemoryAccessUsesHostPageTables` (both set on GB10 and Thor),
+use the host pointer as it is and register nothing. A standalone test of a 64 MiB
+copy favours it: register, kernel and unregister take 8.8 ms (GB10) and 3.0 ms
+(Thor); the direct kernel takes 0.7 ms; a pinned staging buffer plus `memcpy`
+takes 4.7 ms and 4.0 ms. In the server it is slower, in every cell. Median first
+token, 512-token prompt, 20 requests per cell, registration (old) then direct
+(new):
+
+| Device, arm | Rounds | Registered | Direct |
+|---|---|---|---|
+| GB10, `llama-server` drafting off | 3 | 307.0 / 307.4 / 308.1 | 314.4 / 324.8 / 317.2 |
+| GB10, LocalAI `spec_mode:off` | 3 | 311.7 / 313.1 / 314.0 | 321.5 / 319.2 / 319.9 |
+| GB10, LocalAI auto drafting | 3 | 337.4 / 338.6 / 338.4 | 344.4 / 340.9 / 346.4 |
+| Thor, `llama-server` drafting off | 1 | 523.7 | 530.8 |
+| Thor, LocalAI `spec_mode:off` | 1 | 529.9 | 533.3 |
+| Thor, LocalAI auto drafting | 1 | 540.4 | 552.9 |
+
+The direct copy is 2 to 17 ms slower in all 12 pairs, with the same reply hashes
+(LocalAI auto drafting on GB10 differs between runs, as without the change). The
+20 ms in the server is not the registration call alone: the same call takes 2.2 ms
+(Thor) and 5 to 8 ms (GB10) in a bare process with a fresh 64 MiB vector. Not
+carried. Pinned staging was not tried: in the standalone test it saves 4 ms on
+GB10 and costs 1 ms on Thor, and the direct copy, which was the fastest there,
+lost in the server.
