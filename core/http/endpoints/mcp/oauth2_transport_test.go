@@ -14,6 +14,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/pkg/httpclient"
+	"github.com/mudler/LocalAI/pkg/mcpauth"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -169,8 +170,12 @@ var _ = Describe("OAuth2 client_credentials for remote MCP servers", func() {
 		clock = &fakeClock{t: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)}
 	})
 
+	var tokenBase http.RoundTripper
 	clientFor := func(cfg config.MCPOAuth2Config) *http.Client {
-		rt, err := newOAuth2ClientCredentialsRoundTripper(cfg, httpclient.HardenedTransport(), clock.Now)
+		tokenBase = httpclient.HardenedTransport()
+		provider, err := newClientCredentials(cfg, oauth2TestRoundTripper(func(r *http.Request) (*http.Response, error) { return tokenBase.RoundTrip(r) }), clock.Now)
+		Expect(err).NotTo(HaveOccurred())
+		rt, err := mcpauth.NewTransport(httpclient.HardenedTransport(), mcpauth.Config{Endpoint: rec.server.URL, Provider: provider})
 		Expect(err).NotTo(HaveOccurred())
 		return httpclient.New(httpclient.WithTransport(rt))
 	}
@@ -203,6 +208,27 @@ var _ = Describe("OAuth2 client_credentials for remote MCP servers", func() {
 		}
 		Expect(idp.requests.Load()).To(BeEquivalentTo(1))
 		Expect(rec.headers()).To(HaveEach("Bearer tok-1"))
+	})
+
+	It("replaces an early rejection once and reuses the replacement for concurrent rejections", func() {
+		cfg := baseCfg()
+		provider, err := newClientCredentials(cfg, httpclient.HardenedTransport(), clock.Now)
+		Expect(err).NotTo(HaveOccurred())
+		token, err := provider.Token(context.Background())
+		Expect(err).NotTo(HaveOccurred())
+		Expect(token).To(Equal("tok-1"))
+
+		for range 2 {
+			next, err := provider.Refresh(context.Background(), token)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(next).To(Equal("tok-2"))
+		}
+		Expect(idp.requests.Load()).To(BeEquivalentTo(2))
+		idp.failing.Store(true)
+		_, err = provider.Refresh(context.Background(), "tok-2")
+		Expect(err).To(HaveOccurred())
+		_, err = provider.Token(context.Background())
+		Expect(err).To(HaveOccurred())
 	})
 
 	It("refreshes proactively at half of the token lifetime", func() {
@@ -245,7 +271,7 @@ var _ = Describe("OAuth2 client_credentials for remote MCP servers", func() {
 
 		// Counter-check: once the IdP recovers, requests succeed again.
 		idp.failing.Store(false)
-		clock.Advance(oauth2RetryInterval)
+		clock.Advance(mcpauth.RetryInterval)
 		Expect(doGet(client, rec.server.URL)).To(Succeed())
 		Expect(rec.headers()[len(rec.headers())-1]).To(MatchRegexp(`^Bearer tok-\d+$`))
 		Expect(rec.headers()[len(rec.headers())-1]).NotTo(Equal("Bearer tok-1"))
@@ -254,9 +280,8 @@ var _ = Describe("OAuth2 client_credentials for remote MCP servers", func() {
 	It("rechecks token expiry after a slow failed refresh", func() {
 		client := clientFor(baseCfg())
 		Expect(doGet(client, rec.server.URL)).To(Succeed())
-		rt := client.Transport.(*oauth2ClientCredentialsRoundTripper)
-		base := rt.tokenClient.Transport
-		rt.tokenClient.Transport = oauth2TestRoundTripper(func(r *http.Request) (*http.Response, error) {
+		base := tokenBase
+		tokenBase = oauth2TestRoundTripper(func(r *http.Request) (*http.Response, error) {
 			clock.Advance(20 * time.Second)
 			return base.RoundTrip(r)
 		})
@@ -270,9 +295,8 @@ var _ = Describe("OAuth2 client_credentials for remote MCP servers", func() {
 	It("starts the retry interval when a slow failed refresh finishes", func() {
 		client := clientFor(baseCfg())
 		Expect(doGet(client, rec.server.URL)).To(Succeed())
-		rt := client.Transport.(*oauth2ClientCredentialsRoundTripper)
-		base := rt.tokenClient.Transport
-		rt.tokenClient.Transport = oauth2TestRoundTripper(func(r *http.Request) (*http.Response, error) {
+		base := tokenBase
+		tokenBase = oauth2TestRoundTripper(func(r *http.Request) (*http.Response, error) {
 			clock.Advance(10 * time.Second)
 			return base.RoundTrip(r)
 		})
@@ -297,7 +321,7 @@ var _ = Describe("OAuth2 client_credentials for remote MCP servers", func() {
 		Expect(rec.headers()).To(BeEmpty())
 
 		idp.failing.Store(false)
-		clock.Advance(oauth2RetryInterval)
+		clock.Advance(mcpauth.RetryInterval)
 		Expect(doGet(client, rec.server.URL)).To(Succeed())
 		Expect(rec.headers()).To(HaveLen(1))
 	})

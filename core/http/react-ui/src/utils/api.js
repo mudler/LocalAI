@@ -661,6 +661,8 @@ export const modelMCPServersApi = {
 // MCP connectors: the MCP servers a user defines for their chats. Tokens,
 // headers and environments only go in; the server never returns them.
 export const chatMCPConnectorsApi = {
+  oauthStart: (id) => postJSON(`/api/chats/mcp-connectors/${enc2(id)}/oauth/start`, {}),
+  oauthDisconnect: (id) => postJSON(`/api/chats/mcp-connectors/${enc2(id)}/oauth/disconnect`, {}),
   list: () => fetchJSON('/api/chats/mcp-connectors'),
   create: (body) => postJSON('/api/chats/mcp-connectors', body),
   update: (id, body) => fetchJSON(`/api/chats/mcp-connectors/${enc2(id)}`, { method: 'PUT', body: JSON.stringify(body) }),
