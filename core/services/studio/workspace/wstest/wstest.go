@@ -55,6 +55,7 @@ func RunStoreSuite(newStore NewStore) {
 	describeNodeByID(newStore)
 	describeDataMode(newStore)
 	describePageGrants(newStore)
+	describeGrantsBelow(newStore)
 }
 
 // Ctx returns the context the suite uses.

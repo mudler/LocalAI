@@ -307,14 +307,19 @@ func (s *Workspace) GrantsBelow(ctx context.Context, admin Actor, p string) ([]N
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.db.QueryContext(ctx, `WITH RECURSIVE sub(id) AS (
-			SELECT id FROM studio_ws_nodes WHERE id = ?
+	// Start at the folders that hold a grant and walk up to top. The number
+	// of grants is small, the folder below top can hold a whole home. A chain
+	// that passes a deleted folder is in the Trash and ends there.
+	rows, err := s.db.QueryContext(ctx, `WITH RECURSIVE up(start, id, parent_id) AS (
+			SELECT id, id, parent_id FROM studio_ws_nodes
+			WHERE kind = 'dir' AND deleted = 0 AND id <> ? AND id IN (SELECT node_id FROM studio_ws_grants)
 			UNION ALL
-			SELECT n.id FROM studio_ws_nodes n JOIN sub ON n.parent_id = sub.id WHERE n.deleted = 0)
-		SELECT g.node_id, g.principal, g.mode, pg.principal IS NOT NULL FROM studio_ws_grants g JOIN sub ON g.node_id = sub.id
-		JOIN studio_ws_nodes n ON n.id = g.node_id
+			SELECT up.start, n.id, n.parent_id FROM up JOIN studio_ws_nodes n ON n.id = up.parent_id
+			WHERE n.deleted = 0 AND up.id <> ?)
+		SELECT g.node_id, g.principal, g.mode, pg.principal IS NOT NULL FROM up
+		JOIN studio_ws_grants g ON g.node_id = up.start
 		LEFT JOIN studio_ws_page_grants pg ON pg.principal = g.principal AND pg.node_id = g.node_id
-		WHERE g.node_id <> ? AND n.kind = 'dir' AND n.deleted = 0`, top.id, top.id)
+		WHERE up.id = ?`, top.id, top.id, top.id)
 	if err != nil {
 		return nil, err
 	}
