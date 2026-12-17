@@ -3,8 +3,10 @@ package studio_test
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -29,11 +31,13 @@ var _ = Describe("places granted to add-ons", func() {
 	const code = "K7Q2"
 
 	type rig struct {
-		r     *connRig
-		slack *slacktest.Server
-		store *delegations.FileStore
-		b     connectors.Binding
-		host  *hostops.DelegatedHost
+		actions *racingPlaces
+		conns   *failingSenders
+		r       *connRig
+		slack   *slacktest.Server
+		store   *delegations.FileStore
+		b       connectors.Binding
+		host    *hostops.DelegatedHost
 	}
 
 	// hostFor rechecks grants as the application does.
@@ -61,10 +65,10 @@ var _ = Describe("places granted to add-ons", func() {
 		DeferCleanup(rt.Close)
 		store, err := delegations.NewFileStore("")
 		Expect(err).NotTo(HaveOccurred())
-		x := &rig{slack: f, store: store}
+		x := &rig{slack: f, store: store, actions: &racingPlaces{Store: store}, conns: &failingSenders{Store: connStore()}}
 		x.host = hostFor(func() *studio.Connectors { return x.r.conns }, store)
-		x.r = newConnRigOpts(newShared(), connStore(), studiobot.NewTransport(studiobot.Slack(rt)), connSay("Ordinary."), nil, func(o *studio.ConnectorOptions) {
-			o.AddonActions = store
+		x.r = newConnRigOpts(newShared(), x.conns, studiobot.NewTransport(studiobot.Slack(rt)), connSay("Ordinary."), nil, func(o *studio.ConnectorOptions) {
+			o.AddonActions = x.actions
 			o.NotificationAllowed = x.host.NotificationAllowed
 		})
 		x.r.untrusted = true
@@ -72,6 +76,7 @@ var _ = Describe("places granted to add-ons", func() {
 		cur, err := x.r.store.GetBinding(ctx, x.b.ID)
 		Expect(err).NotTo(HaveOccurred())
 		now := x.r.sh.clock.Now()
+		cur.Channels = []connectors.Channel{{ID: "C2", Label: "ops"}}
 		cur.Paired = []connectors.PairedSender{{SenderID: "U1", At: now, Chat: "D1", Me: true}, {SenderID: "U2", At: now, Chat: "D2"}}
 		Expect(x.r.store.PutBinding(ctx, cur)).To(Succeed())
 		waitFor("the Socket Mode link", func() bool { return f.Connected(slackApp) })
@@ -86,10 +91,49 @@ var _ = Describe("places granted to add-ons", func() {
 		return out
 	}
 	grant := func(x *rig, answer string) delegations.Delegation {
-		d, _, err := x.r.conns.GrantPlace(ctx, alice, "notes", studio.PlaceChoice{Binding: x.b.ID, Chat: "C2", Answer: answer})
+		d, _, err := x.r.conns.GrantPlace(ctx, alice, "notes", studio.PlaceChoice{PlaceID: studio.PlaceIDOf(x.b.ID, "C2"), Answer: answer})
 		Expect(err).NotTo(HaveOccurred())
 		return d
 	}
+	It("does not grant or test the direct chat of another person, or an unlisted chat", func() {
+		x := setup()
+		for _, chat := range []string{"D2", "C9"} {
+			_, _, err := x.r.conns.GrantPlace(ctx, alice, "notes", studio.PlaceChoice{PlaceID: studio.PlaceIDOf(x.b.ID, chat)})
+			Expect(err).To(MatchError(connectors.ErrNotFound), chat)
+			_, err = x.r.conns.TestPlace(ctx, alice, "notes", studio.PlaceChoice{PlaceID: studio.PlaceIDOf(x.b.ID, chat)})
+			Expect(err).To(MatchError(connectors.ErrNotFound), chat)
+		}
+		Expect(posts(x)).To(BeEmpty())
+		d, _, err := x.store.Get(ctx, alice, "notes")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(d.Places()).To(BeEmpty())
+	})
+
+	It("grants and tests nothing when the senders cannot be read", func() {
+		x := setup()
+		x.conns.fail.Store(true)
+		choice := studio.PlaceChoice{PlaceID: studio.PlaceIDOf(x.b.ID, "C2")}
+		_, _, err := x.r.conns.GrantPlace(ctx, alice, "notes", choice)
+		Expect(err).To(HaveOccurred())
+		_, err = x.r.conns.TestPlace(ctx, alice, "notes", choice)
+		Expect(err).To(HaveOccurred())
+		Expect(posts(x)).To(BeEmpty())
+	})
+
+	It("does not bring back a place that is removed while its answer changes", func() {
+		x := setup()
+		grant(x, delegations.AnswerMe)
+		id := studio.PlaceIDOf(x.b.ID, "C2")
+		x.actions.before = func() {
+			Expect(x.r.conns.RemovePlace(ctx, alice, "notes", id)).To(Succeed())
+		}
+		_, _, err := x.r.conns.GrantPlace(ctx, alice, "notes", studio.PlaceChoice{PlaceID: id, Answer: delegations.AnswerEveryone})
+		Expect(err).To(MatchError(connectors.ErrNotFound))
+		d, _, err := x.store.Get(ctx, alice, "notes")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(d.Places()).To(BeEmpty())
+	})
+
 	// ask posts a question to the place, as connector.notify does.
 	ask := func(x *rig, d delegations.Delegation, token string) (bool, error) {
 		now := x.r.sh.clock.Now()
@@ -152,7 +196,7 @@ var _ = Describe("places granted to add-ons", func() {
 
 	It("tests a place that is not granted: sends the line of the host and grants nothing", func() {
 		x := setup()
-		got, err := x.r.conns.TestPlace(ctx, alice, "notes", studio.PlaceChoice{Binding: x.b.ID, Chat: "C2"})
+		got, err := x.r.conns.TestPlace(ctx, alice, "notes", studio.PlaceChoice{PlaceID: studio.PlaceIDOf(x.b.ID, "C2")})
 		Expect(err).NotTo(HaveOccurred())
 		Expect(got.OK).To(BeTrue(), "%+v", got)
 		Expect(got.Queued).To(BeFalse())
@@ -225,7 +269,6 @@ var _ = Describe("places granted to add-ons", func() {
 			Expect(err).To(MatchError(connectors.ErrNotFound))
 			Expect(posts(x)).To(BeEmpty())
 		},
-		Entry("another person's connection", func(x *rig) studio.PlaceChoice { return studio.PlaceChoice{Binding: x.b.ID, Chat: "C2"} }, bob),
 		Entry("another person's place", func(x *rig) studio.PlaceChoice {
 			return studio.PlaceChoice{PlaceID: studio.PlaceIDOf(x.b.ID, "C2")}
 		}, bob),
@@ -332,7 +375,11 @@ var _ = Describe("places granted to add-ons", func() {
 		})
 		r.bot, r.untrusted = bot, true
 		b := r.bind(studio.ConnectorInput{Allow: []string{"11"}})
-		d, _, err := r.conns.GrantPlace(ctx, alice, "notes", studio.PlaceChoice{Binding: b.ID, Chat: "-5"})
+		cur, err := r.store.GetBinding(ctx, b.ID)
+		Expect(err).NotTo(HaveOccurred())
+		cur.Channels = []connectors.Channel{{ID: "-5", Label: "crew"}}
+		Expect(r.store.PutBinding(ctx, cur)).To(Succeed())
+		d, _, err := r.conns.GrantPlace(ctx, alice, "notes", studio.PlaceChoice{PlaceID: studio.PlaceIDOf(b.ID, "-5")})
 		Expect(err).NotTo(HaveOccurred())
 		now := r.sh.clock.Now()
 		connection, destination := d.PlaceSelectors(b.ID, d.Places()[0].Places[0])
@@ -365,7 +412,7 @@ var _ = Describe("places granted to add-ons", func() {
 		Expect(id).To(Equal(own.ID))
 		Expect(d.Places()[0].Places[0]).To(Equal(delegations.GrantedPlace{Chat: "D1", Answer: delegations.AnswerMe, Nonce: d.Places()[0].Places[0].Nonce}))
 		nonce := d.Places()[0].Places[0].Nonce
-		d, _, err = x.r.conns.GrantPlace(ctx, alice, "notes", studio.PlaceChoice{Binding: x.b.ID, Chat: "D1", Answer: delegations.AnswerVerified})
+		d, _, err = x.r.conns.GrantPlace(ctx, alice, "notes", studio.PlaceChoice{PlaceID: own.ID, Answer: delegations.AnswerVerified})
 		Expect(err).NotTo(HaveOccurred())
 		Expect(d.Places()[0].Places).To(HaveLen(1))
 		Expect(d.Places()[0].Places[0].Nonce).To(Equal(nonce))
@@ -376,16 +423,15 @@ var _ = Describe("places granted to add-ons", func() {
 		Expect(d.InboxAllowed()).To(BeFalse())
 
 		for _, bad := range []studio.PlaceChoice{
+			{},
 			{PlaceID: "nothing"},
-			{Binding: x.b.ID},
-			{Binding: x.b.ID, Chat: "C2\n"},
-			{Binding: x.b.ID, Chat: "C2", Answer: "anybody"},
-			{PlaceID: id, Chat: "C2"},
+			{PlaceID: studio.PlaceIDOf(x.b.ID, "C2\n")},
+			{PlaceID: id, Answer: "anybody"},
 		} {
 			_, _, err = x.r.conns.GrantPlace(ctx, alice, "notes", bad)
 			Expect(err).To(HaveOccurred(), "%+v", bad)
 		}
-		_, _, err = x.r.conns.GrantPlace(ctx, bob, "notes", studio.PlaceChoice{Binding: x.b.ID, Chat: "C2"})
+		_, _, err = x.r.conns.GrantPlace(ctx, bob, "notes", studio.PlaceChoice{PlaceID: studio.PlaceIDOf(x.b.ID, "C2")})
 		Expect(err).To(MatchError(connectors.ErrNotFound))
 		_, _, err = x.r.conns.GrantPlace(ctx, bob, "notes", studio.PlaceChoice{PlaceID: own.ID})
 		Expect(err).To(MatchError(connectors.ErrNotFound))
@@ -398,3 +444,31 @@ var _ = Describe("places granted to add-ons", func() {
 		Expect(got.Places()).To(BeEmpty())
 	})
 })
+
+// racingPlaces runs before ahead of the next write of the places, as a request
+// that overtakes it would.
+type racingPlaces struct {
+	delegations.Store
+	before func()
+}
+
+func (r *racingPlaces) ChangePlaces(ctx context.Context, userID, addonID string, now time.Time, change func([]delegations.Connection) ([]delegations.Connection, error)) (delegations.Delegation, error) {
+	if f := r.before; f != nil {
+		r.before = nil
+		f()
+	}
+	return r.Store.ChangePlaces(ctx, userID, addonID, now, change)
+}
+
+// failingSenders is a connector store whose sender log cannot be read.
+type failingSenders struct {
+	connectors.Store
+	fail atomic.Bool
+}
+
+func (f *failingSenders) Senders(ctx context.Context, binding string, limit int) ([]connectors.Sender, error) {
+	if f.fail.Load() {
+		return nil, errors.New("the sender log cannot be read")
+	}
+	return f.Store.Senders(ctx, binding, limit)
+}

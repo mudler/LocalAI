@@ -10,6 +10,7 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"gorm.io/gorm"
 
 	"github.com/mudler/LocalAI/core/http/auth"
 	"github.com/mudler/LocalAI/core/services/addons/delegations"
@@ -120,6 +121,24 @@ var _ = Describe("granted places", func() {
 			}
 		})
 	}
+
+	It("tries the first write of a delegation again when another made the row", func() {
+		db, err := auth.InitDB(":memory:")
+		Expect(err).NotTo(HaveOccurred())
+		s, err := delegations.NewGormStore(db)
+		Expect(err).NotTo(HaveOccurred())
+		lose := 1
+		Expect(db.Callback().Create().Before("gorm:create").Register("test:lose", func(tx *gorm.DB) {
+			if lose > 0 && tx.Statement.Table == "addon_delegations" {
+				lose--
+				_ = tx.AddError(gorm.ErrDuplicatedKey)
+			}
+		})).To(Succeed())
+		d, err := s.ChangePlaces(ctx, "u1", "notes", time.Now(), add)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(d.Places()).To(HaveLen(1))
+		Expect(lose).To(BeZero())
+	})
 
 	It("names a place apart from its connection, and apart for each delegation", func() {
 		a, b := delegations.Delegation{ID: "dlg_a"}, delegations.Delegation{ID: "dlg_b"}

@@ -65,7 +65,7 @@ Some add-ons ask to act for you when you are not using them, for example to send
 
 #### Places
 
-A place is where an add-on can reach you: a channel or chat of one of your bots, or LocalAI notifications. You choose the place, and that choice alone lets the add-on send there. It does not make the bot listen or answer in that channel. You can send a test message to a place, choose who may answer the add-on's questions there (only you, verified people or everyone in the channel), see whether the last message arrived, and remove the place. Only you can do this, from your own browser. The routes are in the [host operations reference]({{% relref "/addons/contract-reference/host-operations" %}}).
+A place is where an add-on can reach you: a channel or chat of one of your bots, or LocalAI notifications. You choose the place, and that choice alone lets the add-on send there. It does not make the bot listen or answer in that channel. You choose from a list; there is no chat ID to type, and another person's direct chat is never in it. To add a channel that is missing, list it on the connection. You can send a test message to a place, choose who may answer the add-on's questions there (only you, verified people or everyone in the channel), see whether the last message arrived, and remove the place. Only you can do this, from your own browser. The routes are in the [host operations reference]({{% relref "/addons/contract-reference/host-operations" %}}).
 
 #### Set it up with an agent
 

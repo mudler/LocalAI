@@ -96,8 +96,19 @@ func (s *GormStore) SetAgents(ctx context.Context, userID, addonID string, agent
 func locked(tx *gorm.DB) *gorm.DB { return tx.Clauses(clause.Locking{Strength: "UPDATE"}) }
 
 func (s *GormStore) ChangePlaces(ctx context.Context, userID, addonID string, now time.Time, change func([]Connection) ([]Connection, error)) (Delegation, error) {
-	var out Delegation
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	out, created, err := s.changePlaces(ctx, userID, addonID, now, change)
+	if err != nil && created {
+		// No row could be locked, so another write may have made it first.
+		// It can be locked now.
+		out, _, err = s.changePlaces(ctx, userID, addonID, now, change)
+	}
+	return out, err
+}
+
+// changePlaces is one try of ChangePlaces. created says that it failed to
+// write a row that it did not find.
+func (s *GormStore) changePlaces(ctx context.Context, userID, addonID string, now time.Time, change func([]Connection) ([]Connection, error)) (out Delegation, created bool, err error) {
+	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		d, ok, err := first[Delegation](locked(tx).Where("user_id = ? AND addon_id = ?", userID, addonID))
 		if err != nil {
 			return err
@@ -112,6 +123,7 @@ func (s *GormStore) ChangePlaces(ctx context.Context, userID, addonID string, no
 			return nil
 		}
 		if err := tx.Save(&d).Error; err != nil {
+			created = !ok
 			return fmt.Errorf("%w: %w", ErrUnavailable, err)
 		}
 		q := tx.Where("user_id = ? AND addon_id = ?", userID, addonID)
@@ -124,7 +136,7 @@ func (s *GormStore) ChangePlaces(ctx context.Context, userID, addonID string, no
 		out = d
 		return nil
 	})
-	return out, err
+	return out, created, err
 }
 
 func (s *GormStore) Delete(ctx context.Context, userID, addonID string) error {

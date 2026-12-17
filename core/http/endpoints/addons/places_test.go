@@ -26,12 +26,14 @@ type fakePlaces struct {
 	bindings []studio.AddonBinding
 	places   []studio.Place
 	query    studio.PlaceQuery
+	listed   int
 	test     studio.PlaceTest
 	tested   []studio.PlaceChoice
 }
 
 func (f *fakePlaces) Places(_ context.Context, _ string, q studio.PlaceQuery) ([]studio.Place, []studio.PlaceIssue, error) {
 	f.query = q
+	f.listed++
 	return f.places, []studio.PlaceIssue{{Binding: "mine", Reason: studio.DestinationMissingScope, Scope: "channels:read"}}, nil
 }
 
@@ -40,11 +42,8 @@ func (f *fakePlaces) OwnerAddonBindings(context.Context, string) ([]studio.Addon
 }
 
 func (f *fakePlaces) owned(in studio.PlaceChoice) (string, string, error) {
-	switch {
-	case in.PlaceID == studio.PlaceIDOf("mine", "C1"):
+	if in.PlaceID == studio.PlaceIDOf("mine", "C1") {
 		return "mine", "C1", nil
-	case in.Binding == "mine":
-		return "mine", in.Chat, nil
 	}
 	return "", "", connectors.ErrNotFound
 }
@@ -211,14 +210,6 @@ var _ = Describe("the place routes", func() {
 		Expect(code).To(Equal(200), body)
 	})
 
-	It("names a typed chat only to the person's own browser tab", func() {
-		code, body, _ := req(http.MethodPut, "notes/places", `{"binding":"mine","chat":"C77"}`)
-		Expect(code).To(Equal(200), body)
-		Expect(view(body).Grants[0].Chat).To(Equal("C77"))
-		_, body, _ = req(http.MethodGet, "notes/places", "", func(r *http.Request) { r.Header.Set("Authorization", "Bearer x") })
-		Expect(body).NotTo(ContainSubstring("C77"))
-	})
-
 	DescribeTable("refuses every caller but the person's own browser session",
 		func(method, path, body string, mod func(*http.Request)) {
 			code, b, _ := req(method, path, body, mod)
@@ -247,8 +238,8 @@ var _ = Describe("the place routes", func() {
 		Entry("an unknown add-on", http.MethodGet, "nope/places", ``, 404),
 		Entry("an unknown add-on, test", http.MethodPost, "nope/places/test", `{"place":"inbox"}`, 404),
 		Entry("an add-on that sends nothing", http.MethodGet, "chatonly/places", ``, 400),
-		Entry("another person's connection", http.MethodPut, "notes/places", `{"binding":"theirs","chat":"C1"}`, 404),
-		Entry("another person's connection, test", http.MethodPost, "notes/places/test", `{"binding":"theirs","chat":"C1"}`, 404),
+		Entry("another person's place", http.MethodPut, "notes/places", `{"place":"theirs"}`, 404),
+		Entry("another person's place, test", http.MethodPost, "notes/places/test", `{"place":"theirs"}`, 404),
 		Entry("a choice the service refuses", http.MethodPut, "notes/places", `{"place":"inbox","answer":"nobody"}`, 400),
 		Entry("no place at all", http.MethodPut, "notes/places", `{}`, 400),
 		Entry("an unknown field", http.MethodPut, "notes/places", `{"place":"inbox","owner":"bob"}`, 400),
@@ -269,6 +260,42 @@ var _ = Describe("the place routes", func() {
 		Expect(code).To(Equal(200), body)
 		Expect(view(body).Places).To(HaveLen(1))
 		Expect(view(body).Bindings).To(BeEmpty())
+	})
+
+	It("takes no typed chat, to grant or to test", func() {
+		for _, r := range [][2]string{{http.MethodPut, "notes/places"}, {http.MethodPost, "notes/places/test"}} {
+			code, b, _ := req(r[0], r[1], `{"binding":"mine","chat":"D9"}`)
+			Expect(code).To(Equal(400), b)
+		}
+		Expect(fake.tested).To(BeEmpty())
+		d, _, err := store.Get(ctx, owner, "notes")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(d.Places()).To(BeEmpty())
+	})
+
+	DescribeTable("removes a place also when the add-on no longer asks or the person lost it",
+		func(id string) {
+			d, err := store.ChangePlaces(ctx, owner, id, time.Now(), func([]delegations.Connection) ([]delegations.Connection, error) {
+				return []delegations.Connection{{Binding: "mine", Places: []delegations.GrantedPlace{{Chat: "C1"}}}}, nil
+			})
+			Expect(err).NotTo(HaveOccurred())
+			_, destination := d.PlaceSelectors("mine", d.Places()[0].Places[0])
+			code, b, _ := req(http.MethodDelete, id+"/places/"+destination, "")
+			Expect(code).To(Equal(200), b)
+			d, _, err = store.Get(ctx, owner, id)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(d.Places()).To(BeEmpty())
+		},
+		Entry("no connector.notify any more", "chatonly"),
+		Entry("no access to the add-on", "nope"),
+	)
+
+	It("asks no platform for a person without the connectors feature", func() {
+		mayUse = false
+		code, b, _ := req(http.MethodGet, "notes/places?refresh=true", "")
+		Expect(code).To(Equal(200), b)
+		Expect(fake.listed).To(BeZero())
+		Expect(view(b).Places).To(HaveLen(1))
 	})
 
 	It("returns the real reason of a failed test", func() {

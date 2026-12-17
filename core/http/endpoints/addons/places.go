@@ -135,19 +135,16 @@ type GrantedPlaceView struct {
 	Binding string `json:"binding,omitempty"`
 	// ConnectionID and DestinationID are what the add-on passes to
 	// connector.notify. DestinationID also names the grant to DELETE.
-	ConnectionID  string `json:"connectionId"`
-	DestinationID string `json:"destinationId"`
-	Name          string `json:"name"`
-	// Chat is the typed chat ID of a place without a name, told only to the
-	// person's own browser tab.
-	Chat         string                `json:"chat,omitempty"`
-	Type         string                `json:"type,omitempty"`
-	State        string                `json:"state" enums:"ok,unavailable"`
-	Reason       string                `json:"reason,omitempty" enums:"off,addon_off,removed,no_access"`
-	Unverified   bool                  `json:"unverified"`
-	Answer       string                `json:"answer" enums:"me,verified,everyone"`
-	Verification *PlaceVerification    `json:"verification,omitempty"`
-	LastDelivery *delegations.Delivery `json:"lastDelivery,omitempty"`
+	ConnectionID  string                `json:"connectionId"`
+	DestinationID string                `json:"destinationId"`
+	Name          string                `json:"name"`
+	Type          string                `json:"type,omitempty"`
+	State         string                `json:"state" enums:"ok,unavailable"`
+	Reason        string                `json:"reason,omitempty" enums:"off,addon_off,removed,no_access"`
+	Unverified    bool                  `json:"unverified"`
+	Answer        string                `json:"answer" enums:"me,verified,everyone"`
+	Verification  *PlaceVerification    `json:"verification,omitempty"`
+	LastDelivery  *delegations.Delivery `json:"lastDelivery,omitempty"`
 }
 
 // SavedPlace names the grant that a PUT made or changed.
@@ -167,25 +164,15 @@ type PlacesResponse struct {
 	Saved      *SavedPlace        `json:"saved,omitempty"`
 }
 
-// PlaceRequest names a place: one that the list has, or a chat that the person
-// typed on a connection of theirs.
+// PlaceRequest names a place of the list, or one already granted.
 type PlaceRequest struct {
-	Place   string `json:"place,omitempty"`
-	Binding string `json:"binding,omitempty"`
-	Chat    string `json:"chat,omitempty"`
+	Place string `json:"place"`
 	// Answer says who may answer there, "me" when empty. A test ignores it.
 	Answer string `json:"answer,omitempty" enums:"me,verified,everyone"`
 }
 
 func (r PlaceRequest) choice() studio.PlaceChoice {
-	return studio.PlaceChoice{PlaceID: r.Place, Binding: r.Binding, Chat: r.Chat, Answer: r.Answer}
-}
-
-func (r PlaceRequest) valid() bool {
-	if r.Place != "" {
-		return r.Binding == "" && r.Chat == ""
-	}
-	return r.Binding != "" && r.Chat != ""
+	return studio.PlaceChoice{PlaceID: r.Place, Answer: r.Answer}
 }
 
 // PlaceTestResponse is how a test message went.
@@ -249,22 +236,23 @@ func verificationOf(b connectors.Binding, now time.Time) PlaceVerification {
 }
 
 // placesView builds the picker of one add-on.
-func placesView(c echo.Context, deps PlaceDeps, s settings, svc PlaceService, owner, id string, a contract.Actor, saved *SavedPlace) error {
+func placesView(c echo.Context, deps PlaceDeps, svc PlaceService, owner, id string, saved *SavedPlace) error {
 	ctx := c.Request().Context()
 	mayConnect := deps.mayConnect(ctx, owner)
 	q := studio.PlaceQuery{AddonID: id, ResourceID: c.QueryParam("resource"), Purposes: c.QueryParams()["purpose"], Refresh: c.QueryParam("refresh") == "true"}
-	places, issues, err := svc.Places(ctx, owner, q)
-	if err != nil {
-		return placeFailure(c, err)
-	}
+	// A person without connectors has only the inbox, and no platform is asked
+	// for them.
+	places := []studio.Place{{ID: studio.PlaceInboxID, Type: studio.PlaceInbox, Name: "LocalAI notifications", State: studio.PlaceOK}}
+	var issues []studio.PlaceIssue
 	var bindings []studio.AddonBinding
 	if mayConnect {
+		var err error
+		if places, issues, err = svc.Places(ctx, owner, q); err != nil {
+			return placeFailure(c, err)
+		}
 		if bindings, err = svc.OwnerAddonBindings(ctx, owner); err != nil {
 			return placeFailure(c, err)
 		}
-	} else {
-		places = slices.DeleteFunc(slices.Clone(places), func(p studio.Place) bool { return p.ID != studio.PlaceInboxID })
-		issues = nil
 	}
 	d, _, err := deps.Store.Get(ctx, owner, id)
 	if err != nil {
@@ -290,7 +278,6 @@ func placesView(c echo.Context, deps PlaceDeps, s settings, svc PlaceService, ow
 		listed[p.ID] = p
 	}
 	granted := map[string]bool{}
-	ownBrowser := ownTab(c, s, a)
 	for _, conn := range d.Places() {
 		for _, p := range conn.Places {
 			g := GrantedPlaceView{Place: studio.PlaceIDOf(conn.Binding, p.Chat), Name: p.Label, State: studio.PlaceOK, Answer: p.Answer}
@@ -323,9 +310,6 @@ func placesView(c echo.Context, deps PlaceDeps, s settings, svc PlaceService, ow
 					if g.Name == "" {
 						g.Name = place.Name
 					}
-				}
-				if g.Name == "" && ownBrowser {
-					g.Chat = p.Chat
 				}
 				if mine {
 					v := verificationOf(ab.Binding, now)
@@ -360,7 +344,7 @@ func placesView(c echo.Context, deps PlaceDeps, s settings, svc PlaceService, ow
 func GetPlaces(deps PlaceDeps, db *gorm.DB, opts ...Option) echo.HandlerFunc {
 	s := resolve(opts)
 	return func(c echo.Context) error {
-		_, owner, id, a, ok := placeCall(c, deps, db, s)
+		_, owner, id, _, ok := placeCall(c, deps, db, s)
 		if !ok {
 			return nil
 		}
@@ -368,35 +352,35 @@ func GetPlaces(deps PlaceDeps, db *gorm.DB, opts ...Option) echo.HandlerFunc {
 		if svc == nil {
 			return failure(c, 503, "Connectors unavailable")
 		}
-		return placesView(c, deps, s, svc, owner, id, a, nil)
+		return placesView(c, deps, svc, owner, id, nil)
 	}
 }
 
 // placeWrite reads a write or a test: the person's own browser session, a
 // place, and the right to use connectors for a chat.
-func placeWrite(c echo.Context, deps PlaceDeps, db *gorm.DB, s settings) (owner, id string, a contract.Actor, svc PlaceService, req PlaceRequest, ok bool) {
-	_, owner, id, a, ok = placeCall(c, deps, db, s)
+func placeWrite(c echo.Context, deps PlaceDeps, db *gorm.DB, s settings) (owner, id string, svc PlaceService, req PlaceRequest, ok bool) {
+	_, owner, id, a, ok := placeCall(c, deps, db, s)
 	if !ok {
-		return owner, id, a, nil, req, false
+		return owner, id, nil, req, false
 	}
 	switch {
 	case !humanSurface(c, s, a, id):
 		_ = notHuman(c)
-	case decode(c, &req) != nil || !req.valid():
-		_ = failure(c, 400, "A place, or a connection and a chat, is expected")
+	case decode(c, &req) != nil || req.Place == "":
+		_ = failure(c, 400, "A place is expected")
 	case deps.service() == nil:
 		_ = failure(c, 503, "Connectors unavailable")
 	case req.Place != studio.PlaceInboxID && !deps.mayConnect(c.Request().Context(), owner):
 		_ = failure(c, 403, "You may not use connections")
 	default:
-		return owner, id, a, deps.service(), req, true
+		return owner, id, deps.service(), req, true
 	}
-	return owner, id, a, nil, req, false
+	return owner, id, nil, req, false
 }
 
 // PutPlace grants a place to an add-on, or changes who may answer there.
 // @Summary Let an add-on reach you at a place
-// @Description Grants one place (from the list, "inbox", or a chat ID typed on a connection of the signed-in person) to the add-on, or changes who may answer there (me, verified, everyone). The choice is the permission to send there and nothing else. It needs the person's own browser session (same-origin fetch with X-LocalAI-Confirm equal to the add-on ID): an API key, a bearer token, an MCP session, a tool call or an add-on backend is refused with 403 not_human_surface.
+// @Description Grants one place of the list (or "inbox") to the add-on, or changes who may answer there (me, verified, everyone). The choice is the permission to send there and nothing else. It needs the person's own browser session (same-origin fetch with X-LocalAI-Confirm equal to the add-on ID): an API key, a bearer token, an MCP session, a tool call or an add-on backend is refused with 403 not_human_surface.
 // @Tags AddonNavigation
 // @Accept json
 // @Produce json
@@ -412,7 +396,7 @@ func placeWrite(c echo.Context, deps PlaceDeps, db *gorm.DB, s settings) (owner,
 func PutPlace(deps PlaceDeps, db *gorm.DB, opts ...Option) echo.HandlerFunc {
 	s := resolve(opts)
 	return func(c echo.Context) error {
-		owner, id, a, svc, req, ok := placeWrite(c, deps, db, s)
+		owner, id, svc, req, ok := placeWrite(c, deps, db, s)
 		if !ok {
 			return nil
 		}
@@ -428,34 +412,45 @@ func PutPlace(deps PlaceDeps, db *gorm.DB, opts ...Option) echo.HandlerFunc {
 				}
 			}
 		}
-		return placesView(c, deps, s, svc, owner, id, a, saved)
+		return placesView(c, deps, svc, owner, id, saved)
 	}
 }
 
 // DeletePlace takes a place back from an add-on.
 // @Summary Take a place back from an add-on
-// @Description Removes the grant of one place, named by its destinationId. Messages still queued for it are not sent. Removing one that is not granted succeeds. It needs the person's own browser session.
+// @Description Removes the grant of one place, named by its destinationId, also from an add-on that no longer sends messages or that the person lost access to. Messages still queued for it are not sent. Removing one that is not granted succeeds. It needs the person's own browser session.
 // @Tags AddonNavigation
 // @Produce json
 // @Param id path string true "Add-on ID"
 // @Param destination path string true "destinationId of the grant"
 // @Success 200 {object} PlacesResponse "The picker after the removal"
-// @Failure 400 {object} AddonErrorResponse "The add-on sends no messages"
 // @Failure 401 {object} AddonErrorResponse "Authentication required"
 // @Failure 403 {object} AddonErrorResponse "Not the person's own browser session"
-// @Failure 404 {object} AddonErrorResponse "No such add-on"
+// @Failure 404 {object} AddonErrorResponse "Not an add-on ID"
 // @Failure 503 {object} AddonErrorResponse "The store, the connectors or the add-on owner is unavailable"
 // @Router /api/addons/{id}/places/{destination} [delete]
 func DeletePlace(deps PlaceDeps, db *gorm.DB, opts ...Option) echo.HandlerFunc {
 	s := resolve(opts)
 	return func(c echo.Context) error {
-		_, owner, id, a, ok := placeCall(c, deps, db, s)
+		// Not placeCall: a person can take a place back from an add-on that
+		// no longer sends messages, or that they no longer have.
+		privateHeaders(c)
+		user, ok := pinUser(c, db)
 		if !ok {
-			return nil
+			return failure(c, 401, "Authentication required")
+		}
+		id := c.Param("id")
+		if !addonIDParam.MatchString(id) {
+			return failure(c, 404, "No such add-on")
+		}
+		a, err := actor(c, db, s)
+		if err != nil {
+			return failure(c, 401, "Authentication required")
 		}
 		if !humanSurface(c, s, a, id) {
 			return notHuman(c)
 		}
+		owner := deps.Owner(user)
 		svc := deps.service()
 		if svc == nil {
 			return failure(c, 503, "Connectors unavailable")
@@ -470,7 +465,7 @@ func DeletePlace(deps PlaceDeps, db *gorm.DB, opts ...Option) echo.HandlerFunc {
 				return placeFailure(c, err)
 			}
 		}
-		return placesView(c, deps, s, svc, owner, id, a, nil)
+		return placesView(c, deps, svc, owner, id, nil)
 	}
 }
 
@@ -562,7 +557,7 @@ func TestPlace(deps PlaceDeps, db *gorm.DB, opts ...Option) echo.HandlerFunc {
 	s := resolve(opts)
 	tests := &placeTests{}
 	return func(c echo.Context) error {
-		owner, id, _, svc, req, ok := placeWrite(c, deps, db, s)
+		owner, id, svc, req, ok := placeWrite(c, deps, db, s)
 		if !ok {
 			return nil
 		}

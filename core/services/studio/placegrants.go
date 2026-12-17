@@ -3,16 +3,12 @@ package studio
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
-	"strings"
 	"sync"
-	"unicode"
 
 	"github.com/mudler/LocalAI/core/services/addons/delegations"
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
-	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
 
 // The grants of places to add-ons. The choice of a place is the permission, so
@@ -23,14 +19,13 @@ import (
 // MaxGrantedPlaces bounds the places of one add-on for one person.
 const MaxGrantedPlaces = 32
 
-// PlaceChoice is the place that a person picks.
+// PlaceChoice is the place that a person picks. It names no chat: only what
+// Places lists can be granted or tested, so that a typed ID cannot reach the
+// direct chat of another person.
 type PlaceChoice struct {
 	// PlaceID is the ID of a place that Places lists, or of one already
-	// granted. It is empty for a chat that the person typed.
+	// granted.
 	PlaceID string
-	// Binding and Chat are a connection of the person and the chat ID they
-	// typed.
-	Binding, Chat string
 	// Answer is one of the delegations.Answer* values; empty is AnswerMe.
 	Answer string
 }
@@ -66,28 +61,41 @@ func (c *Connectors) GrantPlace(ctx context.Context, owner, addonID string, in P
 	if err != nil {
 		return none, "", err
 	}
-	binding, place, err := c.choosePlace(ctx, owner, addonID, d, in)
+	binding, place, granted, err := c.choosePlace(ctx, owner, addonID, d, in)
 	if err != nil {
 		return none, "", err
 	}
-	place.Answer = in.Answer
 	d, err = store.ChangePlaces(ctx, owner, addonID, c.o.Clock(), func(list []delegations.Connection) ([]delegations.Connection, error) {
+		next := place
 		total := 0
 		for _, conn := range list {
 			total += len(conn.Places)
 		}
 		i := slices.IndexFunc(list, func(conn delegations.Connection) bool { return conn.Binding == binding })
+		j := -1
+		if i >= 0 {
+			j = slices.IndexFunc(list[i].Places, func(p delegations.GrantedPlace) bool { return p.Chat == place.Chat })
+		}
+		switch {
+		case j >= 0:
+			// The same grant goes on, as it is now: its messages stay
+			// answerable.
+			next = list[i].Places[j]
+		case granted:
+			// Removed since it was read: a change of its answer must not
+			// grant it again.
+			return nil, connectors.ErrNotFound
+		case total >= MaxGrantedPlaces:
+			return nil, fmt.Errorf("%w: at most %d places", connectors.ErrInvalid, MaxGrantedPlaces)
+		}
+		next.Answer = in.Answer
 		if i < 0 {
 			list, i = append(list, delegations.Connection{Binding: binding}), len(list)
 		}
-		if j := slices.IndexFunc(list[i].Places, func(p delegations.GrantedPlace) bool { return p.Chat == place.Chat }); j >= 0 {
-			// The same grant goes on: its messages stay answerable.
-			place.Nonce = list[i].Places[j].Nonce
-			list[i].Places[j] = place
-		} else if total >= MaxGrantedPlaces {
-			return nil, fmt.Errorf("%w: at most %d places", connectors.ErrInvalid, MaxGrantedPlaces)
+		if j >= 0 {
+			list[i].Places[j] = next
 		} else {
-			list[i].Places = append(list[i].Places, place)
+			list[i].Places = append(list[i].Places, next)
 		}
 		return list, nil
 	})
@@ -97,56 +105,50 @@ func (c *Connectors) GrantPlace(ctx context.Context, owner, addonID string, in P
 	return d, PlaceIDOf(binding, place.Chat), nil
 }
 
-// choosePlace checks the choice against what the person owns.
-func (c *Connectors) choosePlace(ctx context.Context, owner, addonID string, d delegations.Delegation, in PlaceChoice) (string, delegations.GrantedPlace, error) {
-	var none delegations.GrantedPlace
-	if in.PlaceID != "" {
-		if in.Binding != "" || in.Chat != "" {
-			return "", none, fmt.Errorf("%w: give a place or a typed chat", connectors.ErrInvalid)
-		}
-		// A granted one is changed without asking the platforms again.
-		for _, conn := range d.Places() {
-			for _, p := range conn.Places {
-				if PlaceIDOf(conn.Binding, p.Chat) == in.PlaceID {
-					return conn.Binding, p, nil
-				}
+// grantedPlace finds the grant of d that has the place ID.
+func grantedPlace(d delegations.Delegation, placeID string) (string, delegations.GrantedPlace, bool) {
+	for _, conn := range d.Places() {
+		for _, p := range conn.Places {
+			if PlaceIDOf(conn.Binding, p.Chat) == placeID {
+				return conn.Binding, p, true
 			}
 		}
-		if in.PlaceID == PlaceInboxID {
-			return delegations.InboxPlace, delegations.GrantedPlace{Chat: delegations.InboxPlace}, nil
-		}
-		places, _, err := c.Places(ctx, owner, PlaceQuery{AddonID: addonID})
-		if err != nil {
-			return "", none, err
-		}
-		i := slices.IndexFunc(places, func(p Place) bool { return p.ID == in.PlaceID })
-		if i < 0 {
-			return "", none, connectors.ErrNotFound
-		}
-		if places[i].State != PlaceOK {
-			return "", none, fmt.Errorf("%w: the place is unavailable", connectors.ErrInvalid)
-		}
-		return places[i].Binding, delegations.GrantedPlace{Chat: places[i].Chat, Label: places[i].Name}, nil
 	}
-	if in.Chat == "" || len(in.Chat) > contract.MaxConnectorSender || strings.TrimSpace(in.Chat) != in.Chat || strings.IndexFunc(in.Chat, unicode.IsControl) >= 0 {
-		return "", none, fmt.Errorf("%w: not a chat ID", connectors.ErrInvalid)
-	}
-	b, err := c.o.Store.GetBinding(ctx, in.Binding)
-	if errors.Is(err, connectors.ErrNotFound) || (err == nil && principal(b.Owner) != owner) {
-		// Somebody else's connection and a missing one read the same.
-		return "", none, connectors.ErrNotFound
-	}
+	return "", delegations.GrantedPlace{}, false
+}
+
+// listedPlace is the place of owner that has the ID, as Places lists it now.
+// A failure to list is an error, never a place.
+func (c *Connectors) listedPlace(ctx context.Context, owner, addonID, placeID string) (Place, error) {
+	places, _, err := c.Places(ctx, owner, PlaceQuery{AddonID: addonID})
 	if err != nil {
-		return "", none, err
+		return Place{}, err
 	}
-	if !b.Enabled || !c.canReceiveReports(ctx, b) {
-		return "", none, fmt.Errorf("%w: the connection cannot take messages", connectors.ErrInvalid)
+	i := slices.IndexFunc(places, func(p Place) bool { return p.ID == placeID })
+	if i < 0 {
+		return Place{}, connectors.ErrNotFound
 	}
-	place := delegations.GrantedPlace{Chat: in.Chat}
-	if ch, ok := b.FindChannel(in.Chat); ok && ch.Label != ch.ID {
-		place.Label = ch.Label
+	return places[i], nil
+}
+
+// choosePlace checks the choice against what the person owns. granted says
+// that the place is one of d, which is changed without asking the platforms
+// again.
+func (c *Connectors) choosePlace(ctx context.Context, owner, addonID string, d delegations.Delegation, in PlaceChoice) (binding string, place delegations.GrantedPlace, granted bool, err error) {
+	if binding, p, ok := grantedPlace(d, in.PlaceID); ok {
+		return binding, p, true, nil
 	}
-	return b.ID, place, nil
+	if in.PlaceID == PlaceInboxID {
+		return delegations.InboxPlace, delegations.GrantedPlace{Chat: delegations.InboxPlace}, false, nil
+	}
+	p, err := c.listedPlace(ctx, owner, addonID, in.PlaceID)
+	if err != nil {
+		return "", place, false, err
+	}
+	if p.State != PlaceOK {
+		return "", place, false, fmt.Errorf("%w: the place is unavailable", connectors.ErrInvalid)
+	}
+	return p.Binding, delegations.GrantedPlace{Chat: p.Chat, Label: p.Name}, false, nil
 }
 
 // PlaceTest is how a test message to a place went.
@@ -157,8 +159,8 @@ type PlaceTest struct {
 	Queued bool
 }
 
-// TestPlace sends the one test line of the host to a chat of owner, which
-// need not be granted, and says how it went. It grants nothing. For a granted
+// TestPlace sends the one test line of the host to a listed place of owner,
+// which need not be granted, and says how it went. It grants nothing. For a granted
 // place the result is also kept as its last delivery. The LocalAI inbox is no
 // chat: it is ErrInvalid here.
 //
@@ -170,25 +172,24 @@ func (c *Connectors) TestPlace(ctx context.Context, owner, addonID string, in Pl
 	if store == nil {
 		return none, delegations.ErrUnavailable
 	}
+	if in.PlaceID == PlaceInboxID {
+		return none, fmt.Errorf("%w: the inbox takes no chat message", connectors.ErrInvalid)
+	}
 	d, _, err := store.Get(ctx, owner, addonID)
 	if err != nil {
 		return none, err
 	}
-	bindingID, place, err := c.choosePlace(ctx, owner, addonID, d, in)
+	// Listed now, also for a granted place.
+	place, err := c.listedPlace(ctx, owner, addonID, in.PlaceID)
 	if err != nil {
 		return none, err
 	}
-	if bindingID == delegations.InboxPlace {
-		return none, fmt.Errorf("%w: the inbox takes no chat message", connectors.ErrInvalid)
-	}
 	// Stored while the place is granted; the store ignores any other.
 	var destination string
-	for _, conn := range d.Places() {
-		for _, p := range conn.Places {
-			if conn.Binding == bindingID && p.Chat == place.Chat {
-				_, destination = d.PlaceSelectors(conn.Binding, p)
-			}
-		}
+	if binding, p, ok := grantedPlace(d, in.PlaceID); ok {
+		_, destination = d.PlaceSelectors(binding, p)
+	} else if place.State != PlaceOK {
+		return none, fmt.Errorf("%w: the place is unavailable", connectors.ErrInvalid)
 	}
 	keep := func(v delegations.Delivery) {
 		if destination == "" {
@@ -198,11 +199,7 @@ func (c *Connectors) TestPlace(ctx context.Context, owner, addonID string, in Pl
 			c.log.Warn("studio: could not keep how a test message went", "addon", addonID, "error", err)
 		}
 	}
-	// A granted place is not checked again by choosePlace.
-	b, err := c.o.Store.GetBinding(ctx, bindingID)
-	if errors.Is(err, connectors.ErrNotFound) || (err == nil && principal(b.Owner) != owner) {
-		return none, connectors.ErrNotFound
-	}
+	b, err := c.o.Store.GetBinding(ctx, place.Binding)
 	if err != nil {
 		return none, err
 	}

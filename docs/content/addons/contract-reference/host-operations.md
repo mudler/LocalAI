@@ -1125,8 +1125,8 @@ operation and no model tool reaches them.
 | Route | What it does |
 |---|---|
 | `GET /api/addons/{id}/places` | `{delegation, places, issues, bindings, grants}`. Query: `resource` and `purpose` (repeated) choose the suggested place; `refresh=true` asks the platforms for their channels again (at most once in 5 seconds) |
-| `PUT /api/addons/{id}/places` | grant a place, `{"place": ID}` or `{"binding": ID, "chat": CHAT_ID}`, with `answer` `me` (default), `verified` or `everyone`. A second write of the same place changes `answer`. The response adds `saved: {place, connectionId, destinationId}` |
-| `DELETE /api/addons/{id}/places/{destinationId}` | remove a grant; queued messages for it are not sent |
+| `PUT /api/addons/{id}/places` | grant a place of the list, `{"place": ID}`, with `answer` `me` (default), `verified` or `everyone`. A second write of the same place changes `answer`. The response adds `saved: {place, connectionId, destinationId}` |
+| `DELETE /api/addons/{id}/places/{destinationId}` | remove a grant, also when the add-on no longer asks for `connector.notify` or you lost access to it; queued messages for it are not sent |
 | `POST /api/addons/{id}/places/test` | send one fixed, localized line to a place (granted or not) and return `{ok, queued, reason, error}`. At most 10 in 10 minutes per person on each frontend |
 
 The writes and the test need the person's own browser session (same-origin
@@ -1143,11 +1143,13 @@ enabled, buttons, verification}`; `verification` is the caller's own, `{state,
 expiresAt}` with `state` `none`, `verified`, `expiring` (7 days or less) or
 `expired`.
 
-`grants[]` is `{place, binding, connectionId, destinationId, name, chat, type,
+`grants[]` is `{place, binding, connectionId, destinationId, name, type,
 state, reason, unverified, answer, verification, lastDelivery}`. The add-on
 passes `connectionId` and `destinationId` to `connector.notify`. `reason` can
-also be `removed` (the connection is gone) or `no_access`. `chat` is a typed
-chat ID without a name, told only to the person's own browser tab.
+also be `removed` (the connection is gone) or `no_access`. A chat ID is never
+typed or told: only a chat that the list shows can be granted or tested, and
+the direct chat of another person is not in the list. To reach a channel that
+is missing, list it on the connection.
 
 `lastDelivery` is `{at, ok, reason, error}`, the result of the last message or
 test to the place, also of one that waited in the send queue. `reason` is the
