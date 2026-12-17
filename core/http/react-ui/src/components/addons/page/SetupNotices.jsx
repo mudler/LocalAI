@@ -38,7 +38,7 @@ export default function Attention({ app, setup, items, onTools, onSection }) {
   })
   if (rows.length === 1) {
     return (
-      <Callout tone="warn" title={rows[0].title} actions={rows[0].action} testId="setup-attention" data-kind={rows[0].kind}>
+      <Callout tone="warn" className="ao-attention" title={rows[0].title} actions={rows[0].action} testId="setup-attention" data-kind={rows[0].kind}>
         {rows[0].text}
       </Callout>
     )

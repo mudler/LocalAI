@@ -630,7 +630,7 @@
         "always": "Bei jedem Lauf",
         "keep": "Beibehalten: {{place}}",
         "origin": "Der Chat, in dem er vorgeschlagen wurde",
-        "hint": "Aufgeführt sind nur die Kanäle, die du in deinen Verbindungen freigegeben hast, auf Verbindungen, die in Kanälen schreiben dürfen.",
+        "hint": "Aufgeführt sind nur die Orte, an denen deine Bots posten dürfen, auf Verbindungen, die in Kanälen schreiben dürfen.",
         "fromChat": "Dieser Trigger wurde in einem Chat einer Messaging-App vorgeschlagen: seine Berichte bleiben auf dieser Verbindung.",
         "loadFailed": "Die Verbindungen konnten nicht gelesen werden: {{message}}",
         "unusable": "{{name}}: {{reason}}",
@@ -639,7 +639,7 @@
           "addon_off": "sein Add-on läuft nicht",
           "tool_only": "ein Dienst für Werkzeuge, kann keine Berichte empfangen",
           "talkback_off": "darf nicht in Kanälen schreiben",
-          "no_channel": "kein freigegebener Kanal"
+          "no_channel": "kein Ort zum Posten"
         }
       }
     },
@@ -660,7 +660,7 @@
         "off": "Verbindung ist aus",
         "gone": "Verbindung gelöscht",
         "unavailable": "Verbindung nicht verfügbar",
-        "no_channel": "Kanal nicht freigegeben",
+        "no_channel": "Ort nicht erlaubt",
         "blocked": "Senden ist nicht erlaubt"
       },
       "fallback": "Bis das behoben ist, gehen die Berichte in den Posteingang.",
@@ -1471,7 +1471,7 @@
       "acts": "Was sie selbstständig tun darf",
       "actsHint": "Ohne diese kann sie nur lesen und antworten. Erlaube nur, was sie braucht.",
       "answer": "Wohin die Antwort geht",
-      "answerHint": "Dein Posteingang oder ein Kanal, den du genehmigt hast.",
+      "answerHint": "Dein Posteingang oder ein Ort, an dem deine Bots posten dürfen.",
       "files": "Dateien und Home-Widget",
       "filesHint": "Optional: was sie liest, wohin sie schreibt und was dein Home zeigt.",
       "readsPlaceholder": "/Notes/inbox.md",
@@ -1495,7 +1495,7 @@
       "agent": "Einer deiner Agenten verarbeitet die Daten",
       "addon": "Ein Werkzeug eines Add-ons liest oder ändert etwas",
       "paths": "Je nach Bedingungen den einen oder anderen Weg gehen",
-      "send": "Eine Nachricht an einen genehmigten Kanal",
+      "send": "Eine Nachricht an einen Ort, an dem deine Bots posten dürfen",
       "inbox": "Eine Zeile in deinem Posteingang",
       "filter": "Nur weiter, wenn Bedingungen erfüllt sind, oder passende Einträge einer Liste behalten",
       "extractor": "Turn text into the fields you define",
@@ -1509,7 +1509,7 @@
       "placeholderHint": "Schreibe {name}, um ein Feld in den Text einzufügen. Jedes wird zu einem Feld, das dieser Schritt erhält.",
       "send": "Kann selbst Nachrichten senden",
       "sendTo": "Er darf senden an: {{channels}}.",
-      "sendNone": "Du hast noch keinen genehmigten Kanal. Genehmige einen in der Verbindung einer Chat-App.",
+      "sendNone": "Noch kein Ort. Füge einen unter „Ort, an dem der Bot posten darf“ in einer Verbindung einer Chat-App hinzu.",
       "outsideTitle": "Text von außen erreicht diesen Agenten",
       "outside": "Er liest Inhalte, die andere schreiben, etwa E-Mails, Webhook-Aufrufe oder die genutzten Add-ons. Text darin könnte steuern, was der Agent sendet. Ein Schritt „Nachricht senden“ ist sicherer.",
       "addonsTitle": "Was er über seine Add-ons tun darf",
@@ -1548,9 +1548,9 @@
     "send": {
       "to": "Senden an",
       "pick": "Kanal wählen",
-      "gone": "{{channel}} (nicht mehr genehmigt)",
-      "approved": "Nur genehmigte Kanäle werden angezeigt.",
-      "noChannels": "Du hast noch keinen genehmigten Kanal. Genehmige einen in der Verbindung einer Chat-App.",
+      "gone": "{{channel}} (nicht mehr erlaubt)",
+      "approved": "Nur Orte, an denen deine Bots posten dürfen, werden angezeigt.",
+      "noChannels": "Noch kein Ort. Füge einen unter „Ort, an dem der Bot posten darf“ in einer Verbindung einer Chat-App hinzu.",
       "text": "Nachricht",
       "textPlaceholder": "Neue Buchung von {name}"
     },
@@ -1661,7 +1661,7 @@
       "description": "Beschreibung (optional)",
       "permissions": "Was sie selbstständig tun darf",
       "noActs": "Nichts: sie liest und antwortet nur.",
-      "actSend": "Nachrichten an genehmigte Kanäle senden",
+      "actSend": "Nachrichten an Orte senden, an denen deine Bots posten dürfen",
       "actAddon": "Mit {{addon}} Dinge ändern",
       "actsHint": "Diese ergeben sich aus den Schritten. Du erteilst sie beim Einschalten.",
       "runs": "Läufe",
@@ -1960,7 +1960,7 @@
     "empty": "Keine Liste: Für den Agenten gelten die üblichen Berechtigungen deiner Verbindungen.",
     "listed": "Der Agent sendet in Chats und Automatisierungen nur an diese Ziele. Ein Bot einer Messaging-App behält seine eigenen Einstellungen.",
     "add": "Ziel hinzufügen",
-    "noChoices": "Kein freigegebener Kanal mehr zum Hinzufügen. Gib Kanäle auf der Seite einer Messaging-Verbindung frei.",
+    "noChoices": "Kein Ort mehr zum Hinzufügen. Füge Orte unter „Ort, an dem der Bot posten darf“ in einer Messaging-Verbindung hinzu.",
     "destination": "{{connection}}: {{channel}}",
     "unknown": "Kanal {{channel}} einer Verbindung, die nicht mehr existiert",
     "unchosen": "Ziel noch nicht gewählt",
@@ -1969,7 +1969,7 @@
     "state": {
       "unchosen": "Der Agent sendet nirgendwohin, bis du ein Ziel wählst.",
       "gone": "Die Verbindung existiert nicht mehr.",
-      "no_channel": "Der Kanal wurde entfernt oder ist nicht freigegeben.",
+      "no_channel": "Der Ort wurde entfernt, oder der Bot darf dort nicht mehr posten.",
       "off": "Die Verbindung ist ausgeschaltet.",
       "unavailable": "Diese Verbindung kann derzeit keine Nachrichten empfangen."
     },

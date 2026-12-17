@@ -1855,7 +1855,7 @@
       },
       "channelGone": {
         "title": "Ein Kanal von {{name}} ist nicht verfügbar",
-        "text": "Entfernen Sie ihn aus den gespeicherten Kanälen oder bestätigen Sie ihn erneut."
+        "text": "Dorthin wird nichts gesendet. Prüfen Sie die Verbindung."
       },
       "bindingNoChat": {
         "title": "{{name}} hat keinen Chat für Benachrichtigungen",
@@ -1871,7 +1871,7 @@
       },
       "channelPaused": {
         "title": "Ein Kanal auf {{name}} ist pausiert",
-        "text": "Bestätigen oder entfernen Sie ihn unter „Wo Sie erreicht werden“."
+        "text": "Dorthin wird nichts gesendet. Prüfen Sie ihn unter „Wo Sie erreicht werden“."
       }
     },
     "agentFor": "Agent für {{role}}",
@@ -2016,7 +2016,9 @@
     "defaultChat": "Benachrichtigungschat · {{chat}}",
     "noDefault": "Die Standardzustellung braucht einen Benachrichtigungschat. Ein Ort braucht keinen.",
     "explicitOnly": "Nur bei Auswahl",
-    "stale": "{{channel}} (nicht verfügbar)",
+    "stale": "{{channel}} (pausiert)",
+    "stalePaused_one": "{{count}} pausierter Kanal",
+    "stalePaused_other": "{{count}} pausierte Kanäle",
     "missing": "Keine Standardverbindung kann {{purposes}} empfangen. LocalAI-Benachrichtigungen sind deaktiviert.",
     "noteReminders": "Erinnerungen gehen an die Verbindungen, die du hier wählst.",
     "everything": "Alles",
@@ -2399,7 +2401,7 @@
       "note": "Standardzustellung: welche Verbindung eine Nachricht erhält, wenn kein Ort dafür gewählt ist."
     },
     "saved": {
-      "title": "Gespeicherte Kanäle",
+      "title": "Frühere Kanalauswahl",
       "paused": "Pausiert, erneut bestätigen",
       "pausedHelp": "Die Verbindung erlaubt diesen Kanal nicht mehr. Bestätigen Sie ihn, um weiter dorthin zu senden.",
       "unknownHelp": "LocalAI kennt diesen Kanal nicht mehr. Tragen Sie ihn bei der Verbindung ein, um ihn zu bestätigen, oder entfernen Sie ihn.",

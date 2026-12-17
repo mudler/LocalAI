@@ -248,17 +248,17 @@ func mergeDestinations(want []DelegationConnection, stored []delegations.Connect
 			return "This connection cannot receive messages"
 		}
 		if len(w.Channels) > connectors.MaxChannels {
-			return "Choose approved channels on this connection"
+			return "Choose channels that the bot of this connection may post to"
 		}
 		for n, id := range w.Channels {
 			if id == "" || slices.Contains(w.Channels[:n], id) {
-				return "Choose each approved channel once"
+				return "Choose each channel once"
 			}
 			if slices.Contains(old.Channels, id) {
 				continue
 			}
 			if b.Unavailable || !b.Enabled || !slices.ContainsFunc(b.Channels, func(ch DelegationChannel) bool { return ch.ID == id }) {
-				return "Choose approved channels on this connection"
+				return "Choose channels that the bot of this connection may post to"
 			}
 		}
 	}

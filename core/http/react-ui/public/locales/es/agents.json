@@ -630,7 +630,7 @@
         "always": "En cada ejecución",
         "keep": "Mantener: {{place}}",
         "origin": "El chat donde se propuso",
-        "hint": "Solo se muestran los canales que aprobaste en tus conexiones, en conexiones que pueden escribir en canales.",
+        "hint": "Solo se muestran los lugares donde tus bots pueden publicar, en conexiones que pueden escribir en canales.",
         "fromChat": "Este disparador se propuso en un chat de una app de mensajería: sus informes se quedan en esa conexión.",
         "loadFailed": "No se pudieron leer las conexiones: {{message}}",
         "unusable": "{{name}}: {{reason}}",
@@ -639,7 +639,7 @@
           "addon_off": "su complemento no está en ejecución",
           "tool_only": "un servicio para herramientas, no puede recibir informes",
           "talkback_off": "no puede escribir en canales",
-          "no_channel": "ningún canal aprobado"
+          "no_channel": "ningún lugar donde publicar"
         }
       }
     },
@@ -660,7 +660,7 @@
         "off": "La conexión está desactivada",
         "gone": "Conexión eliminada",
         "unavailable": "Conexión no disponible",
-        "no_channel": "Canal no aprobado",
+        "no_channel": "Lugar no permitido",
         "blocked": "El envío no está permitido"
       },
       "fallback": "Hasta que se corrija, los informes van a la Bandeja de entrada.",
@@ -1471,7 +1471,7 @@
       "acts": "Qué puede hacer por sí sola",
       "actsHint": "Sin estos, solo puede leer y responder. Concede solo lo que necesite.",
       "answer": "Adónde va la respuesta",
-      "answerHint": "Tu Bandeja de entrada o un canal que aprobaste.",
+      "answerHint": "Tu Bandeja de entrada o un lugar donde tus bots pueden publicar.",
       "files": "Archivos y widget de Inicio",
       "filesHint": "Opcional: qué lee, dónde escribe y qué muestra tu Inicio.",
       "readsPlaceholder": "/Notes/inbox.md",
@@ -1495,7 +1495,7 @@
       "agent": "Uno de tus agentes trabaja con los datos",
       "addon": "Una herramienta de un complemento lee o cambia algo",
       "paths": "Ir por un camino u otro según condiciones",
-      "send": "Un mensaje a un canal que aprobaste",
+      "send": "Un mensaje a un lugar donde tus bots pueden publicar",
       "inbox": "Una fila en tu Bandeja de entrada",
       "filter": "Seguir solo si se cumplen las condiciones, o quedarse con los elementos de una lista que coinciden",
       "extractor": "Turn text into the fields you define",
@@ -1509,7 +1509,7 @@
       "placeholderHint": "Escribe {name} para poner un campo en el texto. Cada uno pasa a ser un campo que recibe este paso.",
       "send": "Puede enviar mensajes por sí mismo",
       "sendTo": "Puede enviar a: {{channels}}.",
-      "sendNone": "Aún no tienes un canal aprobado. Aprueba uno en la conexión de una app de chat.",
+      "sendNone": "Aún no hay ningún lugar. Añade uno en «Lugar donde el bot puede publicar» en la conexión de una app de chat.",
       "outsideTitle": "A este agente le llega texto externo",
       "outside": "Lee contenido escrito por otras personas, como correo, llamadas webhook o los complementos que usa. Ese texto podría dirigir lo que envía el agente. Un paso Enviar mensaje es más seguro.",
       "addonsTitle": "Qué puede hacer mediante sus complementos",
@@ -1548,9 +1548,9 @@
     "send": {
       "to": "Enviar a",
       "pick": "Elige un canal",
-      "gone": "{{channel}} (ya no aprobado)",
-      "approved": "Solo se muestran los canales que aprobaste.",
-      "noChannels": "Aún no tienes un canal aprobado. Aprueba uno en la conexión de una app de chat.",
+      "gone": "{{channel}} (ya no permitido)",
+      "approved": "Solo se muestran los lugares donde tus bots pueden publicar.",
+      "noChannels": "Aún no hay ningún lugar. Añade uno en «Lugar donde el bot puede publicar» en la conexión de una app de chat.",
       "text": "Mensaje",
       "textPlaceholder": "Nueva reserva de {name}"
     },
@@ -1661,7 +1661,7 @@
       "description": "Descripción (opcional)",
       "permissions": "Qué puede hacer por sí sola",
       "noActs": "Nada: solo lee y responde.",
-      "actSend": "Enviar mensajes a canales que aprobaste",
+      "actSend": "Enviar mensajes a lugares donde tus bots pueden publicar",
       "actAddon": "Cambiar cosas con {{addon}}",
       "actsHint": "Se derivan de sus pasos. Los concedes al activarla.",
       "runs": "Ejecuciones",
@@ -1960,7 +1960,7 @@
     "empty": "Sin lista: el agente sigue los permisos habituales de tus conexiones.",
     "listed": "El agente solo envía a estos destinos, en sus chats y automatizaciones. Un bot de una app de mensajería mantiene sus propios ajustes.",
     "add": "Añadir un destino",
-    "noChoices": "No quedan canales aprobados por añadir. Aprueba canales en la página de una conexión de mensajería.",
+    "noChoices": "No quedan lugares por añadir. Añade lugares en «Lugar donde el bot puede publicar» en una conexión de mensajería.",
     "destination": "{{connection}}: {{channel}}",
     "unknown": "Canal {{channel}} de una conexión que ya no existe",
     "unchosen": "Destino aún sin elegir",
@@ -1969,7 +1969,7 @@
     "state": {
       "unchosen": "El agente no envía a ningún sitio hasta que elijas uno.",
       "gone": "La conexión ya no existe.",
-      "no_channel": "El canal se ha quitado o no está aprobado.",
+      "no_channel": "El lugar se ha quitado o el bot ya no puede publicar allí.",
       "off": "La conexión está desactivada.",
       "unavailable": "Esta conexión no puede recibir mensajes ahora."
     },

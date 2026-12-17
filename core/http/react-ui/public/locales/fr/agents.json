@@ -630,7 +630,7 @@
         "always": "À chaque exécution",
         "keep": "Conserver : {{place}}",
         "origin": "Le chat où il a été proposé",
-        "hint": "Seuls les canaux que vous avez approuvés dans vos connexions sont listés, sur les connexions autorisées à écrire dans les canaux.",
+        "hint": "Seuls les lieux où vos bots peuvent publier sont listés, sur les connexions autorisées à écrire dans les canaux.",
         "fromChat": "Ce déclencheur a été proposé dans un chat d'une application de messagerie : ses rapports restent sur cette connexion.",
         "loadFailed": "Impossible de lire les connexions : {{message}}",
         "unusable": "{{name}} : {{reason}}",
@@ -639,7 +639,7 @@
           "addon_off": "son module complémentaire ne tourne pas",
           "tool_only": "un service pour les outils, il ne peut pas recevoir de rapports",
           "talkback_off": "non autorisée à écrire dans les canaux",
-          "no_channel": "aucun canal approuvé"
+          "no_channel": "aucun lieu où publier"
         }
       }
     },
@@ -660,7 +660,7 @@
         "off": "La connexion est désactivée",
         "gone": "Connexion supprimée",
         "unavailable": "Connexion indisponible",
-        "no_channel": "Canal non approuvé",
+        "no_channel": "Lieu non autorisé",
         "blocked": "L'envoi n'est pas autorisé"
       },
       "fallback": "Tant que ce n'est pas corrigé, les rapports vont dans la boîte de réception.",
@@ -1471,7 +1471,7 @@
       "acts": "Ce qu’elle peut faire seule",
       "actsHint": "Sans cela, elle peut seulement lire et répondre. N’accordez que le nécessaire.",
       "answer": "Où va la réponse",
-      "answerHint": "Votre boîte de réception, ou un canal que vous avez approuvé.",
+      "answerHint": "Votre boîte de réception, ou un lieu où vos bots peuvent publier.",
       "files": "Fichiers et widget d’accueil",
       "filesHint": "Facultatif : ce qu’elle lit, où elle écrit et ce que montre votre accueil.",
       "readsPlaceholder": "/Notes/inbox.md",
@@ -1495,7 +1495,7 @@
       "agent": "Un de vos agents travaille sur les données",
       "addon": "Un outil d’un module lit ou modifie quelque chose",
       "paths": "Aller d’un côté ou de l’autre, selon des conditions",
-      "send": "Un message vers un canal que vous avez approuvé",
+      "send": "Un message vers un lieu où vos bots peuvent publier",
       "inbox": "Une ligne dans votre boîte de réception",
       "filter": "Continuer seulement si les conditions sont remplies, ou garder les éléments d’une liste qui correspondent",
       "extractor": "Turn text into the fields you define",
@@ -1509,7 +1509,7 @@
       "placeholderHint": "Écrivez {name} pour placer un champ dans le texte. Chacun devient un champ que cette étape reçoit.",
       "send": "Peut envoyer des messages lui-même",
       "sendTo": "Il peut envoyer à : {{channels}}.",
-      "sendNone": "Vous n’avez pas encore de canal approuvé. Approuvez-en un dans la connexion d’une application de discussion.",
+      "sendNone": "Aucun lieu pour l’instant. Ajoutez-en un sous « Lieu où le bot peut publier » dans la connexion d’une application de discussion.",
       "outsideTitle": "Du texte extérieur atteint cet agent",
       "outside": "Il lit du contenu écrit par d’autres, comme des e-mails, des appels webhook ou les modules qu’il utilise. Ce texte pourrait orienter ce que l’agent envoie. Une étape Envoyer un message est plus sûre.",
       "addonsTitle": "Ce qu’il peut faire via ses modules",
@@ -1548,9 +1548,9 @@
     "send": {
       "to": "Envoyer à",
       "pick": "Choisir un canal",
-      "gone": "{{channel}} (plus approuvé)",
-      "approved": "Seuls les canaux approuvés sont listés.",
-      "noChannels": "Vous n’avez pas encore de canal approuvé. Approuvez-en un dans la connexion d’une application de discussion.",
+      "gone": "{{channel}} (plus autorisé)",
+      "approved": "Seuls les lieux où vos bots peuvent publier sont listés.",
+      "noChannels": "Aucun lieu pour l’instant. Ajoutez-en un sous « Lieu où le bot peut publier » dans la connexion d’une application de discussion.",
       "text": "Message",
       "textPlaceholder": "Nouvelle réservation de {name}"
     },
@@ -1661,7 +1661,7 @@
       "description": "Description (facultative)",
       "permissions": "Ce qu’elle peut faire seule",
       "noActs": "Rien : elle lit et répond seulement.",
-      "actSend": "Envoyer des messages aux canaux approuvés",
+      "actSend": "Envoyer des messages aux lieux où vos bots peuvent publier",
       "actAddon": "Modifier des choses avec {{addon}}",
       "actsHint": "Elles découlent de ses étapes. Vous les accordez en l’activant.",
       "runs": "Exécutions",
@@ -1960,7 +1960,7 @@
     "empty": "Aucune liste : l'agent suit les autorisations habituelles de vos connexions.",
     "listed": "L'agent n'envoie qu'à ces destinations, dans ses discussions et automatisations. Un bot d'une application de messagerie garde ses propres réglages.",
     "add": "Ajouter une destination",
-    "noChoices": "Aucun canal approuvé à ajouter. Approuvez des canaux sur la page d'une connexion de messagerie.",
+    "noChoices": "Aucun lieu à ajouter. Ajoutez des lieux sous « Lieu où le bot peut publier » dans une connexion de messagerie.",
     "destination": "{{connection}} : {{channel}}",
     "unknown": "Canal {{channel}} d'une connexion qui n'existe plus",
     "unchosen": "Destination pas encore choisie",
@@ -1969,7 +1969,7 @@
     "state": {
       "unchosen": "L'agent n'envoie nulle part tant que vous n'en choisissez pas une.",
       "gone": "La connexion n'existe plus.",
-      "no_channel": "Le canal a été retiré ou n'est pas approuvé.",
+      "no_channel": "Le lieu a été retiré, ou le bot ne peut plus y publier.",
       "off": "La connexion est désactivée.",
       "unavailable": "Cette connexion ne peut pas recevoir de messages pour le moment."
     },

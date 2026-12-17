@@ -1855,7 +1855,7 @@
       },
       "channelGone": {
         "title": "Um canal de {{name}} está indisponível",
-        "text": "Remova-o dos canais salvos ou confirme de novo."
+        "text": "Nada é enviado para lá. Revise a conexão."
       },
       "bindingNoChat": {
         "title": "{{name}} não tem um chat para notificações",
@@ -1871,7 +1871,7 @@
       },
       "channelPaused": {
         "title": "Um canal de {{name}} está pausado",
-        "text": "Confirme de novo ou remova em “Onde ele fala com você”."
+        "text": "Nada é enviado para lá. Revise em “Onde ele fala com você”."
       }
     },
     "agentFor": "Agente para {{role}}",
@@ -2016,7 +2016,9 @@
     "defaultChat": "Chat de notificações · {{chat}}",
     "noDefault": "A entrega padrão precisa de uma conversa de notificações. Um lugar não precisa.",
     "explicitOnly": "Somente quando selecionada",
-    "stale": "{{channel}} (indisponível)",
+    "stale": "{{channel}} (pausado)",
+    "stalePaused_one": "{{count}} canal pausado",
+    "stalePaused_other": "{{count}} canais pausados",
     "missing": "Nenhuma conexão padrão pode receber {{purposes}}. As notificações do LocalAI estão desativadas.",
     "noteReminders": "Os lembretes vão para as conexões que você escolher aqui.",
     "everything": "Tudo",
@@ -2399,7 +2401,7 @@
       "note": "Entrega padrão: qual conexão recebe uma mensagem sem lugar escolhido."
     },
     "saved": {
-      "title": "Canais salvos",
+      "title": "Canais escolhidos antes",
       "paused": "Pausado, confirme de novo",
       "pausedHelp": "A conexão não permite mais este canal. Confirme para continuar enviando.",
       "unknownHelp": "O LocalAI não conhece mais este canal. Liste-o na conexão para confirmar, ou remova-o.",

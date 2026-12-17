@@ -13,7 +13,7 @@ export default function PausedRow({ channel: c, data, busy, onConfirm, onRemove 
   const label = listed ? placeLabel(listed, data, placeWords(t)) : [c.label, bindingOf(data, c.binding)?.name].filter(Boolean).join(' · ')
   return (
     <li className="ao-row ao-row--place" data-testid="paused-place">
-      <div className="pp-grant">
+      <div className="pp-grant pp-grant--paused">
         <span className="ao-avatar ao-avatar--square" aria-hidden="true"><Icon name="pause" /></span>
         <span className="ao-row__text">
           <span className="ao-row__name">{label}<Tag tone="warn">{t('places.saved.paused')}</Tag></span>

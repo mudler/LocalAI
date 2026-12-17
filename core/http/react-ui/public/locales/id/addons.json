@@ -1855,7 +1855,7 @@
       },
       "channelGone": {
         "title": "Salah satu saluran di {{name}} tidak tersedia",
-        "text": "Hapus dari kanal tersimpan, atau konfirmasi lagi."
+        "text": "Tidak ada yang dikirim ke sana. Periksa koneksinya."
       },
       "bindingNoChat": {
         "title": "{{name}} tidak punya obrolan untuk notifikasi",
@@ -1871,7 +1871,7 @@
       },
       "channelPaused": {
         "title": "Sebuah kanal di {{name}} dijeda",
-        "text": "Konfirmasi lagi atau hapus di “Tempat ia menghubungi Anda”."
+        "text": "Tidak ada yang dikirim ke sana. Periksa di “Tempat ia menghubungi Anda”."
       }
     },
     "agentFor": "Agen untuk {{role}}",
@@ -2016,7 +2016,9 @@
     "defaultChat": "Obrolan notifikasi · {{chat}}",
     "noDefault": "Pengiriman bawaan memerlukan obrolan notifikasi. Tempat tidak memerlukannya.",
     "explicitOnly": "Hanya jika dipilih",
-    "stale": "{{channel}} (tidak tersedia)",
+    "stale": "{{channel}} (dijeda)",
+    "stalePaused_one": "{{count}} kanal dijeda",
+    "stalePaused_other": "{{count}} kanal dijeda",
     "missing": "Tidak ada koneksi default yang dapat menerima {{purposes}}. Notifikasi LocalAI nonaktif.",
     "noteReminders": "Pengingat dikirim ke koneksi yang Anda pilih di sini.",
     "everything": "Semua",
@@ -2399,7 +2401,7 @@
       "note": "Pengiriman bawaan: koneksi mana menerima pesan bila tidak ada tempat yang dipilih."
     },
     "saved": {
-      "title": "Kanal tersimpan",
+      "title": "Pilihan kanal sebelumnya",
       "paused": "Dijeda, konfirmasi lagi",
       "pausedHelp": "Koneksi tidak lagi mengizinkan kanal ini. Konfirmasi agar tetap mengirim ke sana.",
       "unknownHelp": "LocalAI tidak lagi mengenal kanal ini. Daftarkan di koneksi untuk mengonfirmasi, atau hapus.",

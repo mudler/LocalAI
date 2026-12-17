@@ -160,6 +160,13 @@ test.describe('Place picker', () => {
     // The notice speaks of places, not of a second list, and leads to them.
     await expect(page.getByText('A channel on Team Bot is paused')).toBeVisible()
     await expect(page.getByText('saved channels')).toHaveCount(0)
+    // The notice asks for no button that a row may not have, and the rail says
+    // paused, never a bare channel ID.
+    await expect(page.getByTestId('setup-attention')).not.toContainText('Confirm it again')
+    const rail = page.getByTestId('setup-rail')
+    await expect(rail).toContainText('(paused)')
+    await expect(rail).not.toContainText('unavailable')
+    await expect(rail).not.toContainText(/\bC[23]\b/)
     await page.getByRole('button', { name: 'Review' }).click()
     await expect(page.getByTestId('advanced')).not.toHaveAttribute('open', '')
     await paused.filter({ hasText: 'C3' }).getByTestId('paused-remove').click()
@@ -167,6 +174,8 @@ test.describe('Place picker', () => {
     await paused.getByTestId('paused-confirm').click()
     await expect(paused).toHaveCount(0)
     await expect(page.getByTestId('granted-place')).toContainText('#general · Team Bot')
+    // What was confirmed is a place now, and no longer a paused channel.
+    await expect(rail).not.toContainText('paused')
     expect(places(state).map((w) => [w.method, w.path.split('/places')[1]])).toEqual([['DELETE', '/channels'], ['PUT', '']])
   })
 

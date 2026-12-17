@@ -1855,7 +1855,7 @@
       },
       "channelGone": {
         "title": "{{name}} bağlantısındaki bir kanal kullanılamıyor",
-        "text": "Kayıtlı kanallardan kaldırın veya yeniden onaylayın."
+        "text": "Oraya hiçbir şey gönderilmez. Bağlantıyı kontrol edin."
       },
       "bindingNoChat": {
         "title": "{{name}} için bildirim sohbeti yok",
@@ -1871,7 +1871,7 @@
       },
       "channelPaused": {
         "title": "{{name}} üzerindeki bir kanal duraklatıldı",
-        "text": "“Size ulaştığı yerler” altında yeniden onaylayın veya kaldırın."
+        "text": "Oraya hiçbir şey gönderilmez. “Size ulaştığı yerler” altında kontrol edin."
       }
     },
     "agentFor": "{{role}} için ajan",
@@ -2016,7 +2016,9 @@
     "defaultChat": "Bildirim sohbeti · {{chat}}",
     "noDefault": "Varsayılan teslimat için bildirim sohbeti gerekir. Bir yer için gerekmez.",
     "explicitOnly": "Yalnızca seçildiğinde",
-    "stale": "{{channel}} (kullanılamıyor)",
+    "stale": "{{channel}} (duraklatıldı)",
+    "stalePaused_one": "{{count}} duraklatılmış kanal",
+    "stalePaused_other": "{{count}} duraklatılmış kanal",
     "missing": "Hiçbir varsayılan bağlantı {{purposes}} alamıyor. LocalAI bildirimleri kapalı.",
     "noteReminders": "Hatırlatmalar burada seçtiğiniz bağlantılara gider.",
     "everything": "Her şey",
@@ -2399,7 +2401,7 @@
       "note": "Varsayılan teslimat: yer seçilmemiş bir iletiyi hangi bağlantının alacağı."
     },
     "saved": {
-      "title": "Kayıtlı kanallar",
+      "title": "Önceki kanal seçimleri",
       "paused": "Duraklatıldı, yeniden onaylayın",
       "pausedHelp": "Bağlantı artık bu kanala izin vermiyor. Göndermeyi sürdürmek için onaylayın.",
       "unknownHelp": "LocalAI bu kanalı artık tanımıyor. Onaylamak için bağlantıda listeleyin veya kaldırın.",

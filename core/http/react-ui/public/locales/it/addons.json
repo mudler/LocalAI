@@ -1855,7 +1855,7 @@
       },
       "channelGone": {
         "title": "Un canale di {{name}} non è disponibile",
-        "text": "Rimuovilo dai canali salvati o confermalo di nuovo."
+        "text": "Non viene inviato nulla lì. Controlla la connessione."
       },
       "bindingNoChat": {
         "title": "{{name}} non ha una chat per le notifiche",
@@ -1871,7 +1871,7 @@
       },
       "channelPaused": {
         "title": "Un canale di {{name}} è in pausa",
-        "text": "Confermalo di nuovo o rimuovilo in “Dove ti raggiunge”."
+        "text": "Non viene inviato nulla lì. Controllalo in “Dove ti raggiunge”."
       }
     },
     "agentFor": "Agente per {{role}}",
@@ -2017,7 +2017,9 @@
     "defaultChat": "Chat delle notifiche · {{chat}}",
     "noDefault": "La consegna predefinita richiede una chat delle notifiche. Un posto no.",
     "explicitOnly": "Solo se selezionata",
-    "stale": "{{channel}} (non disponibile)",
+    "stale": "{{channel}} (in pausa)",
+    "stalePaused_one": "{{count}} canale in pausa",
+    "stalePaused_other": "{{count}} canali in pausa",
     "noteReminders": "I promemoria vanno alle connessioni che scegli qui.",
     "everything": "Tutto",
     "note": "Scegli una o più delle tue connessioni e a cosa serve ciascuna. Non può leggere le tue chat lì.",
@@ -2399,7 +2401,7 @@
       "note": "Consegna predefinita: quale connessione riceve un messaggio senza un posto scelto."
     },
     "saved": {
-      "title": "Canali salvati",
+      "title": "Canali scelti in precedenza",
       "paused": "In pausa, conferma di nuovo",
       "pausedHelp": "La connessione non consente più questo canale. Confermalo per continuare a inviare lì.",
       "unknownHelp": "LocalAI non conosce più questo canale. Aggiungilo alla connessione per confermarlo, oppure rimuovilo.",

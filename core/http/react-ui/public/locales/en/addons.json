@@ -1855,7 +1855,7 @@
       },
       "channelGone": {
         "title": "A channel on {{name}} is unavailable",
-        "text": "Remove it from the saved channels, or confirm it again."
+        "text": "Nothing is sent there. Review the connection."
       },
       "bindingNoChat": {
         "title": "{{name}} has no chat for notifications",
@@ -1871,7 +1871,7 @@
       },
       "channelPaused": {
         "title": "A channel on {{name}} is paused",
-        "text": "Confirm it again or remove it, under Where it reaches you."
+        "text": "Nothing is sent there. Review it under Where it reaches you."
       }
     },
     "agentFor": "Agent for {{role}}",
@@ -2017,7 +2017,9 @@
     "defaultChat": "Notification chat · {{chat}}",
     "noDefault": "Default delivery needs a notification chat. A place does not need one.",
     "explicitOnly": "Only when selected",
-    "stale": "{{channel}} (unavailable)",
+    "stale": "{{channel}} (paused)",
+    "stalePaused_one": "{{count}} paused channel",
+    "stalePaused_other": "{{count}} paused channels",
     "noteReminders": "Reminders go to the connections you choose here.",
     "everything": "Everything",
     "note": "Choose one or more of your connections, and what each is for. It cannot read your chats there.",
@@ -2399,7 +2401,7 @@
       "note": "Default delivery: which connection gets a message when no place was chosen for it."
     },
     "saved": {
-      "title": "Saved channels",
+      "title": "Earlier channel choices",
       "paused": "Paused, confirm again",
       "pausedHelp": "The connection no longer allows this channel. Confirm it to keep sending there.",
       "unknownHelp": "LocalAI no longer knows this channel. List it on the connection to confirm it, or remove it.",

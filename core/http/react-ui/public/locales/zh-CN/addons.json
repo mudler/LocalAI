@@ -1855,7 +1855,7 @@
       },
       "channelGone": {
         "title": "{{name}} 上的一个频道不可用",
-        "text": "请从已保存的频道中移除，或重新确认。"
+        "text": "不会向那里发送任何内容。请检查该连接。"
       },
       "bindingNoChat": {
         "title": "{{name}} 没有用于通知的聊天",
@@ -1871,7 +1871,7 @@
       },
       "channelPaused": {
         "title": "{{name}} 上的一个频道已暂停",
-        "text": "请在“联系你的位置”中重新确认或移除。"
+        "text": "不会向那里发送任何内容。请在“联系你的位置”中检查。"
       }
     },
     "agentFor": "用于{{role}}的代理",
@@ -2017,7 +2017,9 @@
     "defaultChat": "通知聊天 · {{chat}}",
     "noDefault": "默认投递需要通知聊天。位置则不需要。",
     "explicitOnly": "仅在选中时使用",
-    "stale": "{{channel}}（不可用）",
+    "stale": "{{channel}}（已暂停）",
+    "stalePaused_one": "{{count}} 个已暂停的频道",
+    "stalePaused_other": "{{count}} 个已暂停的频道",
     "noteReminders": "提醒会发送到你在这里选择的连接。",
     "everything": "全部",
     "note": "选择你的一个或多个连接，以及每个连接的用途。它无法读取你在那里的聊天。",
@@ -2399,7 +2401,7 @@
       "note": "默认投递：未指定位置的消息由哪个连接接收。"
     },
     "saved": {
-      "title": "已保存的频道",
+      "title": "之前选择的频道",
       "paused": "已暂停，请重新确认",
       "pausedHelp": "该连接不再允许此频道。确认后继续向那里发送。",
       "unknownHelp": "LocalAI 已无法识别此频道。请在连接中列出它后确认，或将其移除。",

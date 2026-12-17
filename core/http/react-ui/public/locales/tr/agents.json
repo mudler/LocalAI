@@ -853,7 +853,7 @@
         "always": "Her çalıştırma",
         "keep": "Koru: {{place}}",
         "origin": "Önerildiği sohbet",
-        "hint": "Yalnızca bağlantılarında onayladığın kanallar listelenir, kanallara yazmasına izin verilen bağlantılarda.",
+        "hint": "Yalnızca botlarınızın gönderebileceği yerler listelenir, kanallara yazmasına izin verilen bağlantılarda.",
         "fromChat": "Bu tetikleyici bir mesajlaşma uygulamasının sohbetinde önerildi: raporları o bağlantıda kalır.",
         "loadFailed": "Bağlantılar okunamadı: {{message}}",
         "unusable": "{{name}}: {{reason}}",
@@ -862,7 +862,7 @@
           "addon_off": "eklentisi çalışmıyor",
           "tool_only": "araçlar için bir hizmet, rapor alamaz",
           "talkback_off": "kanallara yazmasına izin verilmiyor",
-          "no_channel": "onaylı kanal yok"
+          "no_channel": "gönderilecek yer yok"
         }
       }
     },
@@ -884,7 +884,7 @@
         "off": "Bağlantı kapalı",
         "gone": "Bağlantı silindi",
         "unavailable": "Bağlantı kullanılamıyor",
-        "no_channel": "Kanal onaylanmadı",
+        "no_channel": "Yere izin verilmiyor",
         "blocked": "Göndermeye izin verilmiyor"
       },
       "fallback": "Bu düzeltilene kadar raporlar Gelen kutusu'na gider.",
@@ -1704,7 +1704,7 @@
       "acts": "Kendi başına ne yapabilir",
       "actsHint": "Bunlar olmadan yalnızca okuyup yanıtlayabilir. Yalnızca gerekeni verin.",
       "answer": "Yanıt nereye gider",
-      "answerHint": "Gelen kutunuz veya onayladığınız bir kanal.",
+      "answerHint": "Gelen kutunuz veya botlarınızın gönderebileceği bir yer.",
       "files": "Dosyalar ve Ana sayfa widget'ı",
       "filesHint": "İsteğe bağlı: ne okur, nereye yazar ve Ana sayfanız ne gösterir.",
       "readsPlaceholder": "/Notes/inbox.md",
@@ -1728,7 +1728,7 @@
       "agent": "Ajanlarınızdan biri veriler üzerinde çalışır",
       "addon": "Bir eklentinin aracı bir şey okur veya değiştirir",
       "paths": "Koşullara göre bir yöne veya diğerine gider",
-      "send": "Onayladığınız bir kanala mesaj",
+      "send": "Botlarınızın gönderebileceği bir yere mesaj",
       "inbox": "Gelen kutunuzda bir satır",
       "filter": "Yalnızca koşullar sağlanınca devam et ya da bir listenin eşleşen öğelerini tut",
       "extractor": "Turn text into the fields you define",
@@ -1742,7 +1742,7 @@
       "placeholderHint": "Metne bir alan koymak için {name} yazın. Her biri bu adımın aldığı bir alan olur.",
       "send": "Kendisi mesaj gönderebilir",
       "sendTo": "Şuralara gönderebilir: {{channels}}.",
-      "sendNone": "Henüz onaylı bir kanalınız yok. Bir sohbet uygulamasının bağlantısında bir tane onaylayın.",
+      "sendNone": "Henüz yer yok. Bir sohbet uygulaması bağlantısında “Botun gönderebileceği yerler” altına bir tane ekleyin.",
       "outsideTitle": "Bu ajana dışarıdan metin ulaşıyor",
       "outside": "E-posta, webhook çağrıları veya kullandığı eklentiler gibi başkalarının yazdığı içerikleri okur. Bunlardaki metin ajanın ne göndereceğini yönlendirebilir. Mesaj gönder adımı daha güvenlidir.",
       "addonsTitle": "Eklentileri üzerinden neler yapabilir",
@@ -1781,9 +1781,9 @@
     "send": {
       "to": "Gönderilecek yer",
       "pick": "Bir kanal seçin",
-      "gone": "{{channel}} (artık onaylı değil)",
-      "approved": "Yalnızca onayladığınız kanallar listelenir.",
-      "noChannels": "Henüz onaylı bir kanalınız yok. Bir sohbet uygulamasının bağlantısında bir tane onaylayın.",
+      "gone": "{{channel}} (artık izin verilmiyor)",
+      "approved": "Yalnızca botlarınızın gönderebileceği yerler listelenir.",
+      "noChannels": "Henüz yer yok. Bir sohbet uygulaması bağlantısında “Botun gönderebileceği yerler” altına bir tane ekleyin.",
       "text": "Mesaj",
       "textPlaceholder": "{name} adlı kişiden yeni rezervasyon"
     },
@@ -1894,7 +1894,7 @@
       "description": "Açıklama (isteğe bağlı)",
       "permissions": "Kendi başına ne yapabilir",
       "noActs": "Hiçbir şey: yalnızca okur ve yanıtlar.",
-      "actSend": "Onayladığınız kanallara mesaj göndermek",
+      "actSend": "Botlarınızın gönderebileceği yerlere mesaj göndermek",
       "actAddon": "{{addon}} ile bir şeyleri değiştirmek",
       "actsHint": "Bunlar adımlarından gelir. Otomasyonu açarken verirsiniz.",
       "runs": "Çalıştırmalar",
@@ -2187,7 +2187,7 @@
     "empty": "Liste yok: ajan, bağlantılarınızın olağan izinlerini izler.",
     "listed": "Ajan sohbetlerinde ve otomasyonlarında yalnızca bunlara gönderir. Bir mesajlaşma uygulamasındaki bot kendi ayarlarını korur.",
     "add": "Hedef ekle",
-    "noChoices": "Eklenecek onaylı kanal kalmadı. Kanalları bir mesajlaşma bağlantısının sayfasında onaylayın.",
+    "noChoices": "Eklenecek yer kalmadı. Bir mesajlaşma bağlantısında “Botun gönderebileceği yerler” altına yer ekleyin.",
     "destination": "{{connection}}: {{channel}}",
     "unknown": "Artık var olmayan bir bağlantının {{channel}} kanalı",
     "unchosen": "Hedef henüz seçilmedi",
@@ -2196,7 +2196,7 @@
     "state": {
       "unchosen": "Bir hedef seçene kadar ajan hiçbir yere göndermez.",
       "gone": "Bağlantı artık yok.",
-      "no_channel": "Kanal kaldırıldı veya onaylı değil.",
+      "no_channel": "Yer kaldırıldı veya bot artık oraya gönderemiyor.",
       "off": "Bağlantı kapalı.",
       "unavailable": "Bu bağlantı şu anda mesaj alamıyor."
     },

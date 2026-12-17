@@ -129,3 +129,6 @@
 /* The limit of runs at once of an agent, read only; it is changed on the agent. */
 .ao-agent__limit { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin: 0; padding: var(--sp-2) var(--sp-3); border-radius: var(--radius-md); background: var(--dk-inset, transparent); font-size: var(--fs-small); color: var(--dk-text); }
 .ao-agent__limit > span { flex: 0 1 auto; }
+/* The title of what needs the person is a line of its own, not the first words
+   of the text. */
+.ao-attention .ui-callout__title { display: block; }

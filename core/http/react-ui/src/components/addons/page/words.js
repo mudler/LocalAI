@@ -18,22 +18,33 @@ export const purposeWords = (view, ids, t, language) => (ids?.length
 // The words of what a connection takes.
 export const connectionWords = (view, c, t, language) => (c.every || c.purposes?.length ? purposeWords(view, c.purposes, t, language) : t('connections.nothing'))
 
-export function routeWords(view, c, t, language) {
+export function routeWords(view, c, t, language, placed) {
   const b = bindingOf(view, c.binding)
   const name = bindingName(b) || t('setup.connection.gone')
   if (!view.purposes?.length) return name
   const route = t('rail.route', { purposes: connectionWords(view, c, t, language), name })
-  return [route, destinationWords(b, c, t, language)].filter(Boolean).join(' · ')
+  return [route, destinationWords(b, c, t, language, placed)].filter(Boolean).join(' · ')
 }
 
-export function destinationWords(binding, grant, t, language) {
+// placed is the places of the add-on: a saved channel that was confirmed as one
+// is named with them and not here.
+export function destinationWords(binding, grant, t, language, placed) {
   if (grant.default === undefined) return ''
   const chat = binding?.notifyLabel || binding?.notifyUsing?.chat
   const mode = grant.default
     ? (chat ? t('connections.defaultChat', { chat }) : t('connections.useDefault'))
     : t('connections.explicitOnly')
-  const channels = destinationChoices(binding, grant).filter(c => c.selected)
-    .map(c => c.unavailable ? t('connections.stale', { channel: binding?.channelNames?.[c.id] || c.label }) : c.label)
+  const isPlace = (id) => (placed?.channels || []).some(r => r.binding === grant.binding && r.channel === id
+    && (placed.grants || []).some(g => g.place === r.place))
+  const saved = destinationChoices(binding, grant).filter(c => c.selected)
+  const paused = saved.filter(c => c.unavailable && !isPlace(c.id))
+  // A paused channel is said by its name; without one, only how many there are.
+  const names = paused.map(c => binding?.channelNames?.[c.id] || (c.label !== c.id ? c.label : '')).filter(Boolean)
+  const channels = [
+    ...saved.filter(c => !c.unavailable).map(c => c.label),
+    ...names.map(channel => t('connections.stale', { channel })),
+    ...(paused.length > names.length ? [t('connections.stalePaused', { count: paused.length - names.length })] : []),
+  ]
   return [mode, list(channels, language)].filter(Boolean).join(' · ')
 }
 
@@ -83,7 +94,7 @@ export const toolTitle = (read, name, app) => {
 export const reminderChoice = (only, waits) => (only ? 'only' : waits ? 'resave' : '')
 
 // What an add-on may do for the person now, as stored: one line each.
-export function allowedLines({ view, choices, asks }, app, t, language) {
+export function allowedLines({ view, choices, asks }, app, t, language, placed) {
   if (!view?.delegation) return []
   const out = []
   const kept = (view.delegatedAgents || []).filter(a => !a.agentGone)
@@ -105,7 +116,7 @@ export function allowedLines({ view, choices, asks }, app, t, language) {
   const connections = storedConnections(view)
   if (connections.length) {
     const reminds = reminderChoice(asks.reminderConnection, view.connectionsRemindersOnly)
-    const where = connections.map(c => routeWords(view, c, t, language)).join('; ')
+    const where = connections.map(c => routeWords(view, c, t, language, placed)).join('; ')
     out.push({
       id: 'binding', icon: 'send', title: t(reminds ? 'rail.reminders' : 'rail.messages'),
       text: reminds === 'resave' ? `${where}. ${t('rail.remindersOnly')}` : where,

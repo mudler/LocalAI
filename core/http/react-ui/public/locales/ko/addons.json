@@ -1855,7 +1855,7 @@
       },
       "channelGone": {
         "title": "{{name}}의 채널을 사용할 수 없습니다",
-        "text": "저장된 채널에서 제거하거나 다시 확인하세요."
+        "text": "아무것도 보내지 않습니다. 연결을 확인하세요."
       },
       "bindingNoChat": {
         "title": "{{name}}에 알림용 채팅이 없습니다",
@@ -1871,7 +1871,7 @@
       },
       "channelPaused": {
         "title": "{{name}}의 채널이 일시 중지되었습니다",
-        "text": "“연락받는 곳”에서 다시 확인하거나 삭제하세요."
+        "text": "아무것도 보내지 않습니다. “연락받는 곳”에서 확인하세요."
       }
     },
     "agentFor": "{{role}} 담당 에이전트",
@@ -2016,7 +2016,9 @@
     "defaultChat": "알림 채팅 · {{chat}}",
     "noDefault": "기본 전달에는 알림 채팅이 필요합니다. 장소에는 필요하지 않습니다.",
     "explicitOnly": "선택한 경우에만",
-    "stale": "{{channel}} (사용 불가)",
+    "stale": "{{channel}} (일시 중지됨)",
+    "stalePaused_one": "일시 중지된 채널 {{count}}개",
+    "stalePaused_other": "일시 중지된 채널 {{count}}개",
     "missing": "{{purposes}} 항목을 받을 기본 연결이 없습니다. LocalAI 알림이 꺼져 있습니다.",
     "noteReminders": "리마인더는 여기에서 선택한 연결로 전송됩니다.",
     "everything": "전체",
@@ -2399,7 +2401,7 @@
       "note": "기본 전달: 장소를 정하지 않은 메시지를 받을 연결입니다."
     },
     "saved": {
-      "title": "저장된 채널",
+      "title": "이전 채널 선택",
       "paused": "일시 중지됨, 다시 확인 필요",
       "pausedHelp": "연결이 더 이상 이 채널을 허용하지 않습니다. 계속 보내려면 확인하세요.",
       "unknownHelp": "LocalAI가 더 이상 이 채널을 알지 못합니다. 확인하려면 연결에 등록하고, 아니면 제거하세요.",

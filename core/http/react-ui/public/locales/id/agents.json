@@ -630,7 +630,7 @@
         "always": "Setiap kali berjalan",
         "keep": "Pertahankan: {{place}}",
         "origin": "Chat tempat pemicu ini diusulkan",
-        "hint": "Hanya kanal yang Anda setujui pada koneksi Anda yang ditampilkan, pada koneksi yang diizinkan menulis di kanal.",
+        "hint": "Hanya tempat di mana bot Anda boleh memposting yang ditampilkan, pada koneksi yang diizinkan menulis di kanal.",
         "fromChat": "Pemicu ini diusulkan di chat aplikasi pesan: laporannya tetap di koneksi itu.",
         "loadFailed": "Koneksi tidak dapat dibaca: {{message}}",
         "unusable": "{{name}}: {{reason}}",
@@ -639,7 +639,7 @@
           "addon_off": "add-on-nya tidak berjalan",
           "tool_only": "layanan untuk alat, tidak dapat menerima laporan",
           "talkback_off": "tidak diizinkan menulis di kanal",
-          "no_channel": "tidak ada kanal yang disetujui"
+          "no_channel": "tidak ada tempat untuk memposting"
         }
       }
     },
@@ -660,7 +660,7 @@
         "off": "Koneksi nonaktif",
         "gone": "Koneksi dihapus",
         "unavailable": "Koneksi tidak tersedia",
-        "no_channel": "Kanal belum disetujui",
+        "no_channel": "Tempat tidak diizinkan",
         "blocked": "Pengiriman tidak diizinkan"
       },
       "fallback": "Sampai diperbaiki, laporan masuk ke Kotak masuk.",
@@ -1471,7 +1471,7 @@
       "acts": "Yang boleh dilakukan sendiri",
       "actsHint": "Tanpa ini, hanya bisa membaca dan menjawab. Beri hanya yang diperlukan.",
       "answer": "Ke mana jawaban dikirim",
-      "answerHint": "Kotak masuk Anda, atau kanal yang sudah Anda setujui.",
+      "answerHint": "Kotak masuk Anda, atau tempat di mana bot Anda boleh memposting.",
       "files": "Berkas dan widget Beranda",
       "filesHint": "Opsional: yang dibaca, tempat menulis, dan yang ditampilkan Beranda Anda.",
       "readsPlaceholder": "/Notes/inbox.md",
@@ -1495,7 +1495,7 @@
       "agent": "Salah satu agen Anda mengolah data",
       "addon": "Alat dari add-on membaca atau mengubah sesuatu",
       "paths": "Pilih satu arah atau lainnya, menurut syarat",
-      "send": "Pesan ke kanal yang sudah Anda setujui",
+      "send": "Pesan ke tempat di mana bot Anda boleh memposting",
       "inbox": "Satu baris di Kotak masuk Anda",
       "filter": "Lanjut hanya jika syarat terpenuhi, atau simpan item daftar yang cocok",
       "extractor": "Turn text into the fields you define",
@@ -1509,7 +1509,7 @@
       "placeholderHint": "Tulis {name} untuk memasukkan kolom ke teks. Masing-masing menjadi kolom yang diterima langkah ini.",
       "send": "Dapat mengirim pesan sendiri",
       "sendTo": "Boleh mengirim ke: {{channels}}.",
-      "sendNone": "Anda belum memiliki kanal yang disetujui. Setujui satu di koneksi aplikasi obrolan.",
+      "sendNone": "Belum ada tempat. Tambahkan satu di “Tempat ia boleh memposting” pada koneksi aplikasi obrolan.",
       "outsideTitle": "Teks dari luar sampai ke agen ini",
       "outside": "Agen ini membaca konten yang ditulis orang lain, seperti email, panggilan webhook, atau add-on yang dipakainya. Teks di dalamnya bisa mengarahkan apa yang dikirim agen. Langkah Kirim pesan lebih aman.",
       "addonsTitle": "Apa yang boleh dilakukan lewat add-on-nya",
@@ -1548,9 +1548,9 @@
     "send": {
       "to": "Kirim ke",
       "pick": "Pilih kanal",
-      "gone": "{{channel}} (tidak lagi disetujui)",
-      "approved": "Hanya kanal yang Anda setujui yang tercantum.",
-      "noChannels": "Anda belum memiliki kanal yang disetujui. Setujui satu di koneksi aplikasi obrolan.",
+      "gone": "{{channel}} (tidak lagi diizinkan)",
+      "approved": "Hanya tempat di mana bot Anda boleh memposting yang tercantum.",
+      "noChannels": "Belum ada tempat. Tambahkan satu di “Tempat ia boleh memposting” pada koneksi aplikasi obrolan.",
       "text": "Pesan",
       "textPlaceholder": "Pemesanan baru dari {name}"
     },
@@ -1661,7 +1661,7 @@
       "description": "Deskripsi (opsional)",
       "permissions": "Yang boleh dilakukan sendiri",
       "noActs": "Tidak ada: hanya membaca dan menjawab.",
-      "actSend": "Mengirim pesan ke kanal yang Anda setujui",
+      "actSend": "Mengirim pesan ke tempat di mana bot Anda boleh memposting",
       "actAddon": "Mengubah sesuatu dengan {{addon}}",
       "actsHint": "Ini mengikuti langkah-langkahnya. Anda memberikannya saat mengaktifkan.",
       "runs": "Jalan",
@@ -1960,7 +1960,7 @@
     "empty": "Tanpa daftar: agen mengikuti izin biasa dari koneksi Anda.",
     "listed": "Agen hanya mengirim ke tujuan ini, di obrolan dan otomatisasinya. Bot aplikasi perpesanan tetap memakai pengaturannya sendiri.",
     "add": "Tambah tujuan",
-    "noChoices": "Tidak ada lagi kanal yang disetujui untuk ditambahkan. Setujui kanal di halaman koneksi perpesanan.",
+    "noChoices": "Tidak ada lagi tempat untuk ditambahkan. Tambahkan tempat di “Tempat ia boleh memposting” pada koneksi perpesanan.",
     "destination": "{{connection}}: {{channel}}",
     "unknown": "Kanal {{channel}} dari koneksi yang sudah tidak ada",
     "unchosen": "Tujuan belum dipilih",
@@ -1969,7 +1969,7 @@
     "state": {
       "unchosen": "Agen tidak mengirim ke mana pun sampai Anda memilih tujuan.",
       "gone": "Koneksi sudah tidak ada.",
-      "no_channel": "Kanal dihapus atau tidak disetujui.",
+      "no_channel": "Tempat dihapus, atau bot tidak lagi boleh memposting di sana.",
       "off": "Koneksi dimatikan.",
       "unavailable": "Koneksi ini sekarang tidak dapat menerima pesan."
     },

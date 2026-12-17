@@ -1860,7 +1860,7 @@
       },
       "channelGone": {
         "title": "Un canal de {{name}} est indisponible",
-        "text": "Retirez-le des canaux enregistrés ou confirmez-le à nouveau."
+        "text": "Rien n’y est envoyé. Vérifiez la connexion."
       },
       "bindingNoChat": {
         "title": "{{name}} n’a pas de discussion pour les notifications",
@@ -1876,7 +1876,7 @@
       },
       "channelPaused": {
         "title": "Un canal de {{name}} est en pause",
-        "text": "Confirmez-le à nouveau ou retirez-le dans « Où il vous joint »."
+        "text": "Rien n’y est envoyé. Vérifiez-le dans « Où il vous joint »."
       }
     },
     "agentFor": "Agent pour {{role}}",
@@ -2021,7 +2021,9 @@
     "defaultChat": "Discussion de notification · {{chat}}",
     "noDefault": "L’envoi par défaut a besoin d’une discussion de notification. Un emplacement, non.",
     "explicitOnly": "Uniquement sur sélection",
-    "stale": "{{channel}} (indisponible)",
+    "stale": "{{channel}} (en pause)",
+    "stalePaused_one": "{{count}} canal en pause",
+    "stalePaused_other": "{{count}} canaux en pause",
     "missing": "Aucune connexion par défaut ne peut recevoir {{purposes}}. Les notifications LocalAI sont désactivées.",
     "noteReminders": "Les rappels vont vers les connexions choisies ici.",
     "everything": "Tout",
@@ -2415,7 +2417,7 @@
       "note": "Envoi par défaut : quelle connexion reçoit un message pour lequel aucun emplacement n’est choisi."
     },
     "saved": {
-      "title": "Canaux enregistrés",
+      "title": "Canaux choisis auparavant",
       "paused": "En pause, à confirmer",
       "pausedHelp": "La connexion n’autorise plus ce canal. Confirmez-le pour continuer à y envoyer.",
       "unknownHelp": "LocalAI ne connaît plus ce canal. Ajoutez-le à la connexion pour le confirmer, ou retirez-le.",
