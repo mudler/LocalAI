@@ -143,11 +143,12 @@ While an agent is paused, no new run of it starts:
 | A [goal]({{% relref "/features/chats-and-agents/chats-goals" %}}) | It pauses. Resume the agent, then the goal |
 | A [trigger]({{% relref "/features/chats-and-agents/chats-automations" %}}) or a [loop]({{% relref "/features/chats-and-agents/chats-loops" %}}) | The run is recorded as skipped, with the reason. The trigger or loop keeps its own on or off state |
 | A [sub-agent]({{% relref "/features/chats-and-agents/chats-sub-agents" %}}) or a handover | Refused, or the handover job stops |
-| A workflow step or an agent job | Fails with the reason |
+| A workflow step or an agent job | Fails with the reason. A trigger that started the workflow records the firing as skipped |
 | An add-on (`agent.run`) | Refused with the code `agent_paused` |
 | A message from a messaging app | The sender is told that the agent is paused |
 
-A run that is going finishes. A run that [waits in line](#runs-at-once) does
+A run that is going finishes. The result of a background sub-agent for a chat
+of the paused agent waits there as a message. A run that [waits in line](#runs-at-once) does
 not start. Nothing is caught up after you resume: a trigger waits for its next
 firing.
 

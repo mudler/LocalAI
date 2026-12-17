@@ -3,6 +3,7 @@ package studio_test
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -11,11 +12,26 @@ import (
 	"github.com/mudler/LocalAI/core/services/studio"
 	"github.com/mudler/LocalAI/core/services/studio/agents"
 	"github.com/mudler/LocalAI/core/services/studio/handover"
+	"github.com/mudler/LocalAI/core/services/studio/store"
 	"github.com/mudler/LocalAI/core/services/studio/studiotest"
 	"github.com/mudler/LocalAI/core/services/studio/triggers"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
 	"github.com/mudler/LocalAI/core/services/workerctl"
 )
+
+// leftLine reports the turn of a chat at the moment it leaves the line.
+type leftLine struct {
+	store.Store
+	saw func(p, chatID string)
+}
+
+func (s *leftLine) LeaveWaitLine(ctx context.Context, p, chatID string) error {
+	err := s.Store.LeaveWaitLine(ctx, p, chatID)
+	if s.saw != nil {
+		s.saw(p, chatID)
+	}
+	return err
+}
 
 var _ = Describe("runs of a paused agent", func() {
 	ctx := context.Background()
@@ -138,5 +154,64 @@ var _ = Describe("runs of a paused agent", func() {
 		Expect(got.State).To(Equal(handover.StateStopped))
 		Expect(got.Reason).To(Equal("agent_paused"))
 		Consistently(func() []string { return r.words(j.WorkerChat) }, 200*time.Millisecond).Should(BeEmpty())
+	})
+
+	It("keeps the report of a sub-agent for a parent whose agent is paused", func() {
+		hold := make(chan struct{})
+		as, err := agents.NewJSON("")
+		Expect(err).NotTo(HaveOccurred())
+		svc, _ := newToolService(func(_ workspace.Actor, text string) []studiotest.ToolStep {
+			if text == "go" {
+				return []studiotest.ToolStep{{Tool: "spawn_agent", Args: `{"task":"dig","wait":false}`}, {Say: "spawned"}}
+			}
+			return []studiotest.ToolStep{{Block: hold}, {Say: "found it"}}
+		}, func(d *studio.Deps) { d.Agents = as })
+		ag, err := svc.SaveAgent(ctx, alice, agents.Agent{Name: "Researcher", Model: "m"})
+		Expect(err).NotTo(HaveOccurred())
+		rec, err := svc.Create(ctx, alice, studio.CreateInput{AgentID: ag.ID})
+		Expect(err).NotTo(HaveOccurred())
+		sent(svc, alice, rec.ID, "go")
+		idle(svc, alice, rec.ID)
+		Expect(childrenOf(svc, alice, rec.ID)).To(HaveLen(1))
+		pause(svc, ag.ID)
+		close(hold)
+		until("the report to be kept", func() bool {
+			return strings.Contains(strings.Join(pendingTexts(svc, alice, rec.ID), "\n"), "found it")
+		})
+		Expect(turn(svc, alice, rec.ID).Running).To(BeFalse())
+	})
+
+	// Whoever follows a run in line reads "no longer in line and no turn" as
+	// stopped by the person, so the run must never be seen like that.
+	It("keeps a run that waited visible while the pause ends it", func() {
+		hold := make(chan struct{})
+		defer close(hold)
+		st := &leftLine{}
+		as, err := agents.NewJSON("")
+		Expect(err).NotTo(HaveOccurred())
+		svc, _ := newToolService(blocked(hold), func(d *studio.Deps) {
+			d.Agents = as
+			d.AddonRunPolicy = func(context.Context, string, string, string) (studio.AddonRunPolicy, bool, error) {
+				return studio.AddonRunPolicy{AddonID: "notes"}, true, nil
+			}
+			st.Store, d.Store = d.Store, st
+		})
+		ag, err := svc.SaveAgent(ctx, alice, agents.Agent{Name: "Researcher", Model: "m", RunsAtOnce: 1})
+		Expect(err).NotTo(HaveOccurred())
+		_, err = svc.StartAddonRun(ctx, alice, in(ag, true))
+		Expect(err).NotTo(HaveOccurred())
+		second, err := svc.StartAddonRun(ctx, alice, in(ag, true))
+		Expect(err).NotTo(HaveOccurred())
+		var seen []store.TurnInfo
+		st.saw = func(p, chatID string) {
+			if chatID == second {
+				info, err := st.Store.Turn(ctx, p, chatID)
+				Expect(err).NotTo(HaveOccurred())
+				seen = append(seen, info)
+			}
+		}
+		pause(svc, ag.ID)
+		Expect(seen).NotTo(BeEmpty())
+		Expect(seen[0].Running || seen[0].Last != "").To(BeTrue(), "%+v", seen[0])
 	})
 })

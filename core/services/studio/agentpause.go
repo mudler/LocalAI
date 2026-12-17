@@ -46,6 +46,26 @@ func (s *Service) SetAgentPaused(ctx context.Context, user, id string, paused bo
 	return s.d.Agents.Get(ctx, p, id)
 }
 
+// reportToParent brings the result of a sub-agent to its parent chat. The
+// agent of an idle parent may be paused: the result then waits there as a
+// message, so that it is not lost.
+func (s *Service) reportToParent(ctx context.Context, p, conv string, msg session.Message) error {
+	_, err := s.send(ctx, p, conv, msg)
+	if !errors.Is(err, ErrAgentPaused) {
+		return err
+	}
+	text := session.ComposeMessage(msg.Text, msg.Note, msg.Attachments)
+	switch {
+	case msg.SetBy != nil:
+		_, err = s.d.Store.AddPendingSetBy(ctx, p, conv, text, msg.To, msg.SetBy)
+	case msg.To != nil:
+		_, err = s.d.Store.AddPendingTo(ctx, p, conv, text, msg.To)
+	default:
+		_, err = s.d.Store.AddPending(ctx, p, conv, text)
+	}
+	return err
+}
+
 // refusePaused is ErrAgentPaused when the agent id that principal p runs is
 // paused: their own agent, or one shared with them. No id and a deleted agent
 // are no refusal; the callers say what they say about those.
@@ -97,17 +117,23 @@ func (s *Service) dropPausedLine(ctx context.Context, agentID string) {
 // nobody watches is ended, so that whatever follows it hears why. The caller
 // holds the lock of the chat.
 func (s *Service) leaveLinePaused(ctx context.Context, p, conv string) {
-	if err := s.d.Store.LeaveWaitLine(ctx, p, conv); err != nil {
-		s.log.Warn("studio: could not take a chat out of the line of a paused agent", "chat", conv, "error", err)
-		return
+	leave := func() {
+		if err := s.d.Store.LeaveWaitLine(ctx, p, conv); err != nil {
+			s.log.Warn("studio: could not take a chat out of the line of a paused agent", "chat", conv, "error", err)
+		}
 	}
 	rec, err := s.getChatRaw(ctx, p, conv)
 	if err != nil || rec.Origin == "" {
+		leave()
 		return
 	}
 	s.dropWaiting(p, conv)
+	// Claimed before it leaves the line: a follower that finds it in neither
+	// place would take it as stopped by the person.
 	runID := newID()
-	if err := s.d.Store.ClaimTurn(ctx, p, conv, runID); err != nil {
+	err = s.d.Store.ClaimTurn(ctx, p, conv, runID)
+	leave()
+	if err != nil {
 		return // a turn is running: it ends by itself
 	}
 	if rec.Origin == session.OriginAddon {

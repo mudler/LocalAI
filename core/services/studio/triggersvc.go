@@ -1193,6 +1193,12 @@ func (h *Triggers) finishWorkflowRun(ctx context.Context, r workflows.Run) {
 	switch r.Status {
 	case workflows.StatusFailed:
 		status, reason = triggers.StatusFailed, "the workflow failed: "+r.Error
+		// A step of a paused agent is a skipped firing, not a failure that
+		// counts towards switching the trigger off. The run keeps the error
+		// as text only.
+		if strings.Contains(r.Error, ErrAgentPaused.Error()) {
+			status, reason = triggers.StatusSkipped, agentPausedReason
+		}
 	case workflows.StatusStopped:
 		status, reason = triggers.StatusFailed, "the workflow was stopped"
 	case workflows.StatusSkipped:

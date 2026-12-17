@@ -308,8 +308,9 @@ func (s *gormStore) Put(ctx context.Context, a Agent) error {
 			row.MovedAtNano = a.MovedAt.UnixNano()
 		}
 		if exists {
-			row.Created, row.ShareRef, row.Paused = old.Created, old.ShareRef, old.Paused
-			err = tx.Save(&row).Error
+			row.Created, row.ShareRef = old.Created, old.ShareRef
+			// Not written, so a pause that lands meanwhile stays.
+			err = tx.Omit("Paused").Save(&row).Error
 		} else {
 			err = tx.Create(&row).Error
 		}
