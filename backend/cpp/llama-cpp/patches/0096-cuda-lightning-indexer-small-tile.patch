@@ -21,11 +21,11 @@ hooks carry "LocalAI:" comments. Drop this patch when the pin contains #33993.
 See backend/cpp/llama-cpp/PATCHES.md.
 
 diff --git a/ggml/src/ggml-cuda/lightning-indexer.cu b/ggml/src/ggml-cuda/lightning-indexer.cu
-index adff1e0af..91abe3f8e 100644
+index 62eb61cb6..5ba1433c4 100644
 --- a/ggml/src/ggml-cuda/lightning-indexer.cu
 +++ b/ggml/src/ggml-cuda/lightning-indexer.cu
-@@ -3,9 +3,17 @@
- #include "fattn-common.cuh"
+@@ -6,9 +6,17 @@
+ #include "fattn-vec-quant.cuh"
  #include "convert.cuh"
  #include "mma.cuh"
 +#include "localai-li-small-tile.cuh" // LocalAI: runtime switch of the small-batch tile
@@ -43,7 +43,7 @@ index adff1e0af..91abe3f8e 100644
  
  // heads whose queries the tile kernel stages per pass, MUSA arch 21 caps static shared memory
  // at 28 KB and the queries of four heads do not fit there next to the key tile
-@@ -332,7 +340,7 @@ static __global__ void lightning_indexer_kernel_vec(
+@@ -337,7 +345,7 @@ static __global__ void lightning_indexer_kernel_vec(
  // staged in half precision and the queries of every head in float, each thread owns KEYS_PER_THREAD
  // keys for one token, a warp shares its token so the query reads are broadcasts, and every key
  // element is widened once for all heads, so no dot product needs a cross thread reduction
@@ -52,15 +52,15 @@ index adff1e0af..91abe3f8e 100644
  static __global__ void lightning_indexer_kernel_tile(
          const float * Q, const char * K, const float * W, const half * M, float * dst,
          int64_t n_stream, int64_t n_batch, int64_t n_kv,
-@@ -345,7 +353,6 @@ static __global__ void lightning_indexer_kernel_tile(
-     ) {
+@@ -351,7 +359,6 @@ static __global__ void lightning_indexer_kernel_tile(
  
+     GGML_UNUSED_VARS(n_stream, nb2, nbk1, nbw2, nbm2);
      constexpr int THREADS_PER_BLOCK = WARPS_PER_BLOCK * WARP_SIZE;
 -    constexpr int TOKENS_PER_BLOCK  = LIGHTNING_INDEXER_TILE_TOKENS;
      constexpr int KEY_LANES         = THREADS_PER_BLOCK / TOKENS_PER_BLOCK;
      constexpr int KEYS_PER_THREAD   = K_VECS_PER_BLOCK / KEY_LANES;
      constexpr int N_EMBD_H2         = N_EMBD / 2;
-@@ -501,6 +508,56 @@ static __global__ void lightning_indexer_kernel_tile(
+@@ -507,6 +514,56 @@ static __global__ void lightning_indexer_kernel_tile(
          );                                                                                  \
      } else
  
@@ -117,7 +117,7 @@ index adff1e0af..91abe3f8e 100644
  void ggml_cuda_lightning_indexer(ggml_backend_cuda_context & ctx, ggml_tensor * dst) {
      const ggml_tensor * q = dst->src[0];
      const ggml_tensor * k = dst->src[1];
-@@ -664,28 +721,21 @@ void ggml_cuda_lightning_indexer(ggml_backend_cuda_context & ctx, ggml_tensor *
+@@ -670,28 +727,21 @@ void ggml_cuda_lightning_indexer(ggml_backend_cuda_context & ctx, ggml_tensor *
              LIGHTNING_INDEXER_CASE(lightning_indexer_kernel_vec, 128, 16, k, GGML_TYPE_F32)
              GGML_ABORT("fatal error");
          }
@@ -161,7 +161,7 @@ index adff1e0af..91abe3f8e 100644
          constexpr int K_VECS_PER_BLOCK = K_VECS_PER_WARP * WARPS_PER_BLOCK;
 diff --git a/ggml/src/ggml-cuda/localai-li-small-tile.cuh b/ggml/src/ggml-cuda/localai-li-small-tile.cuh
 new file mode 100644
-index 000000000..a0ac253a9
+index 000000000..ce1ab8e42
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-li-small-tile.cuh
 @@ -0,0 +1,29 @@
@@ -195,10 +195,10 @@ index 000000000..a0ac253a9
 +    return thor || info.cc == GGML_CUDA_CC_GB10;
 +}
 diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
-index 479508bc4..5f5b89222 100644
+index c1d01049e..b00685e16 100644
 --- a/ggml/src/ggml-cuda/localai-patch-report.cu
 +++ b/ggml/src/ggml-cuda/localai-patch-report.cu
-@@ -4,6 +4,7 @@
+@@ -5,6 +5,7 @@
  #include "localai-patch-report.cuh"
  #include "localai-mmq-stream-k-order.cuh" // 0010
  #include "localai-mmvq-geom.cuh"         // 0026
@@ -206,7 +206,7 @@ index 479508bc4..5f5b89222 100644
  #include "localai-fa-ncols2.cuh"      // 0012
  #include "localai-pdl-stage.cuh"      // 0014
  #include "localai-mmq-few-start.cuh"  // 0015
-@@ -138,6 +139,10 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
+@@ -139,6 +140,10 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
              localai_report_switch(out, first, "localai_mmvq_geom",
                  info.devices[id].warp_size != 32 ? "not_used" : localai_mmvq_geom_enabled(id) ? "on" : "off");
  
