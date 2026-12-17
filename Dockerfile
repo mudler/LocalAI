@@ -246,8 +246,11 @@ EOT
 RUN curl -L -s https://go.dev/dl/go${GO_VERSION}.linux-${TARGETARCH}.tar.gz | tar -C /usr/local -xz
 ENV PATH=$PATH:/root/go/bin:/usr/local/go/bin
 
-# Install grpc compilers
-RUN go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.34.2 && \
+# Keep the Go binaries in the layer. Only downloads and compiler output
+# belong in the builder-local caches shared with make build.
+RUN --mount=type=cache,id=localai-go-mod,target=/root/go/pkg/mod \
+    --mount=type=cache,id=localai-go-build-${TARGETARCH}-${BUILD_TYPE},target=/root/.cache/go-build \
+    go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.34.2 && \
     go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@1958fcbe2ca8bd93af633f11e97d44e567e945af
 
 COPY --chmod=644 custom-ca-certs/* /usr/local/share/ca-certificates/
@@ -342,7 +345,7 @@ EOT
 FROM node:26-slim AS react-ui-builder
 WORKDIR /app
 COPY core/http/react-ui/package*.json ./
-RUN npm install
+RUN --mount=type=cache,id=localai-npm,target=/root/.npm npm install --prefer-offline
 COPY core/http/react-ui/ ./
 RUN npm run build
 
@@ -368,7 +371,9 @@ COPY ./pkg/motion ./pkg/motion
 COPY ./pkg/utils ./pkg/utils
 
 RUN ls -l ./
-RUN make protogen-go
+RUN --mount=type=cache,id=localai-go-mod,target=/root/go/pkg/mod \
+    --mount=type=cache,id=localai-go-build-${TARGETARCH}-${BUILD_TYPE},target=/root/.cache/go-build \
+    make protogen-go
 
 # The builder target compiles LocalAI. This target is not the target that will be uploaded to the registry.
 # Adjustments to the build process should likely be made here.
@@ -384,7 +389,9 @@ COPY --from=react-ui-builder /app/dist ./core/http/react-ui/dist
 ## Build the binary
 ## If we're on arm64 AND using cublas/hipblas, skip some of the llama-compat backends to save space
 ## Otherwise just run the normal build
-RUN make build
+RUN --mount=type=cache,id=localai-go-mod,target=/root/go/pkg/mod \
+    --mount=type=cache,id=localai-go-build-${TARGETARCH}-${BUILD_TYPE},target=/root/.cache/go-build \
+    make build
 
 ###################################
 ###################################
@@ -401,9 +408,10 @@ RUN apt-get update && \
         ssh less
 # For the devcontainer, leave apt functional in case additional devtools are needed at runtime.
 
-RUN go install github.com/go-delve/delve/cmd/dlv@latest
-
-RUN go install github.com/mikefarah/yq/v4@latest
+RUN --mount=type=cache,id=localai-go-mod,target=/root/go/pkg/mod \
+    --mount=type=cache,id=localai-go-build-${TARGETARCH}-${BUILD_TYPE},target=/root/.cache/go-build \
+    go install github.com/go-delve/delve/cmd/dlv@latest && \
+    go install github.com/mikefarah/yq/v4@latest
 
 ###################################
 ###################################
