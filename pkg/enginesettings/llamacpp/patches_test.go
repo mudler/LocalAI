@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -157,6 +158,8 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 			Expect(f.Env).To(Equal(s.Env))
 			Expect(f.Hardware).To(Equal(s.Hardware), s.Option)
 			Expect(f.Doc).To(Equal(s.Doc), s.Option)
+			Expect(f.ChangesOutput).To(Equal(s.ChangesOutput), s.Option)
+			Expect(f.Quality).To(Equal(s.Quality), s.Option)
 			Expect(f.Hardware).ToNot(BeEmpty())
 			Expect(f.Doc).ToNot(BeEmpty())
 			Expect([]lc.PatchDefault{lc.PatchOn, lc.PatchOff, lc.PatchAuto}).To(ContainElement(s.Default), s.Option)
@@ -228,65 +231,189 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 		Expect(cpp).To(Equal(goTable))
 	})
 
-	Describe("the patches profile", func() {
-		var byID map[string]es.Preset
+	Describe("the speed rows of the quick setup", func() {
+		var rows map[string]es.SpeedRow
+		rowOf := map[string]string{}
+		sw := map[string]es.SpeedSwitch{}
 		BeforeEach(func() {
-			byID = map[string]es.Preset{}
-			for _, p := range engine.Schema().Presets {
-				if p.Set == es.ProfileSetPatches {
-					byID[p.ID] = p
+			rows = map[string]es.SpeedRow{}
+			for _, r := range engine.Schema().SpeedRows {
+				rows[r.ID] = r
+				for _, s := range r.Switches {
+					rowOf[s.Key] = r.ID
+					sw[s.Key] = s
 				}
 			}
 		})
 
-		It("is one choice of two exclusive profiles, Recommended and Upstream llama.cpp", func() {
-			Expect(byID).To(HaveLen(2))
-			for id, name := range map[string]string{"patchesRecommended": "Recommended (default)", "patchesUpstream": "Upstream llama.cpp"} {
-				p, ok := byID[id]
-				Expect(ok).To(BeTrue(), id)
-				Expect(p.Name).To(Equal(name))
-				Expect(p.Profile).To(BeTrue(), id)
-				Expect(p.Description).ToNot(BeEmpty(), id)
-				Expect(p.Placement).To(BeNil(), id)
+		It("offers the rows in the order a person feels them, with no empty row", func() {
+			ids := []string{}
+			for _, r := range engine.Schema().SpeedRows {
+				ids = append(ids, r.ID)
+				Expect(r.Switches).ToNot(BeEmpty(), r.ID)
 			}
+			Expect(ids).To(Equal([]string{"prompts", "replies", "larger_than_memory"}))
 		})
 
-		It("has a Recommended profile that leaves every switch unset", func() {
-			rec := byID["patchesRecommended"]
-			Expect(rec.Settings).To(HaveLen(len(lc.PatchSwitches)))
+		It("puts every switch in a row, or names it as one that only the list of single switches shows", func() {
+			advancedOnly := []string{
+				"localai_drop_page_cache", "localai_rdna35_q6k_mmq", "localai_rdna35_fa_wmma_nogqa",
+				"localai_metal_moe_fewrow", "localai_metal_fa_gqa",
+			}
 			for _, s := range lc.PatchSwitches {
-				Expect(rec.Settings).To(HaveKeyWithValue(s.Option, BeNil()), s.Option)
+				if slices.Contains(advancedOnly, s.Option) {
+					Expect(s.Row).To(BeEmpty(), s.Option)
+					Expect(rowOf).ToNot(HaveKey(s.Option))
+					continue
+				}
+				Expect(s.Row).ToNot(BeEmpty(), "%s has no speed row; put it in one or in advancedOnly with a reason", s.Option)
+				Expect(rowOf).To(HaveKeyWithValue(s.Option, s.Row))
+			}
+			// The steps of one kind of hardware are never a row: Automatic handles them.
+			for option := range rowOf {
+				Expect(option).ToNot(HavePrefix("localai_rdna35_"))
+				Expect(option).ToNot(HavePrefix("localai_metal_"))
 			}
 		})
 
-		It("has an Upstream profile that turns every switch off, the four CUDA and ROCm ones included", func() {
-			up := byID["patchesUpstream"]
-			Expect(up.Settings).To(HaveLen(len(lc.PatchSwitches)))
+		It("assigns each switch to the row of what it speeds up, as the patch notes measure it", func() {
+			want := map[string][]string{
+				"prompts": {
+					"localai_mmq_stream_k_order", "localai_fa_ncols2", "localai_mmq_fused_iq", "localai_mmq_group", "localai_gdn_mma",
+					"localai_gdn_ninfer", "localai_ssm_conv_prefill", "localai_hc_norm", "localai_direct_pack", "localai_glue", "localai_int8_dense",
+				},
+				"replies": {
+					"localai_pdl_stage", "localai_mmq_few_start", "localai_moe_group_small", "localai_fast_sample", "localai_graph_arenas",
+					"localai_split_gate", "localai_small_k_inclusive", "localai_mmvq_geom", "localai_li_small_tile", "localai_fa_q4_0_rows",
+					"localai_ngram_auto", "localai_mtp_lookup", "localai_expert_pf", "localai_moe_groups",
+				},
+				"larger_than_memory": {"localai_moe_stream", "localai_moe_prefetch", "localai_moe_cache_preload"},
+			}
+			for id, options := range want {
+				got := []string{}
+				for _, s := range rows[id].Switches {
+					got = append(got, s.Key)
+				}
+				Expect(got).To(ConsistOf(options), id)
+			}
+		})
+
+		It("gives every switch that changes the output a measured line, and no other switch one", func() {
 			for _, s := range lc.PatchSwitches {
-				Expect(up.Settings).To(HaveKeyWithValue(s.Option, false), s.Option)
-			}
-			for _, option := range []string{"localai_pdl_stage", "localai_moe_group_small", "localai_rdna35_q6k_mmq", "localai_rdna35_fa_wmma_nogqa"} {
-				Expect(up.Settings).To(HaveKeyWithValue(option, false))
-			}
-		})
-
-		It("is no one-shot preset any more: nothing of the patches is left in the start-from-a-setup list", func() {
-			for _, p := range engine.Schema().Presets {
-				if !p.Profile {
-					Expect(p.Settings).ToNot(HaveKey("localai_metal_fa_gqa"), p.ID)
+				if s.ChangesOutput {
+					Expect(s.Quality).ToNot(BeEmpty(), s.Option)
+				} else {
+					Expect(s.Quality).To(BeEmpty(), s.Option)
+					Expect(s.Maximum).To(BeFalse(), s.Option)
 				}
 			}
+			for _, s := range lc.PatchSwitches {
+				if s.Row == "" {
+					continue
+				}
+				Expect(sw[s.Option].ChangesOutput).To(Equal(s.ChangesOutput), s.Option)
+				Expect(sw[s.Option].Quality).To(Equal(s.Quality), s.Option)
+				Expect(sw[s.Option].Maximum).To(Equal(s.Maximum), s.Option)
+			}
 		})
 
-		It("serializes the unset switches as null, which a client reads as unset", func() {
-			b, err := json.Marshal(byID["patchesRecommended"])
+		It("keeps the switches the notes show as exact marked exact", func() {
+			for _, option := range []string{
+				"localai_pdl_stage", "localai_fast_sample", "localai_graph_arenas", "localai_split_gate", "localai_small_k_inclusive",
+				"localai_hc_norm", "localai_glue", "localai_expert_pf", "localai_moe_stream", "localai_moe_prefetch", "localai_moe_cache_preload",
+				"localai_ngram_auto", "localai_mtp_lookup", "localai_mmq_group", "localai_ssm_conv_prefill", "localai_direct_pack",
+			} {
+				Expect(sw[option].ChangesOutput).To(BeFalse(), option)
+			}
+			for _, option := range []string{"localai_int8_dense", "localai_gdn_ninfer", "localai_gdn_mma", "localai_mmq_few_start", "localai_li_small_tile", "localai_mmvq_geom"} {
+				Expect(sw[option].ChangesOutput).To(BeTrue(), option)
+			}
+		})
+
+		It("quotes only figures that the patch notes record", func() {
+			notes := readBackendFile("PATCHES.md")
+			figure := regexp.MustCompile(`\d+(?:\.\d+)?`)
+			// Figures that are not measurements: model sizes and names, and counts of tokens.
+			allowed := map[string]bool{"35": true, "3": true, "4": true, "2": true, "7": true, "8": true, "100": true}
+			rec := func(text string) []string {
+				var bad []string
+				for _, n := range figure.FindAllString(text, -1) {
+					if !allowed[n] && !strings.Contains(notes, n) {
+						bad = append(bad, n)
+					}
+				}
+				return bad
+			}
+			for _, s := range lc.PatchSwitches {
+				Expect(rec(s.Quality)).To(BeEmpty(), s.Option)
+			}
+			for id, r := range rows {
+				Expect(rec(r.Quality)).To(BeEmpty(), id)
+			}
+		})
+
+		It("has a maximum level exactly for a row with a switch that takes part in it", func() {
+			Expect(rows["prompts"].Levels).To(Equal([]string{"off", "auto", "max"}))
+			Expect(rows["replies"].Levels).To(Equal([]string{"off", "auto", "max"}))
+			Expect(rows["larger_than_memory"].Levels).To(Equal([]string{"off", "auto"}))
+			for _, r := range rows {
+				Expect(r.Quality != "").To(Equal(slices.Contains(r.Levels, "max")), r.ID)
+			}
+		})
+
+		It("takes only switches that change the output into the maximum level", func() {
+			for _, r := range rows {
+				for _, s := range r.Switches {
+					if s.Maximum {
+						Expect(s.ChangesOutput).To(BeTrue(), s.Key)
+					}
+				}
+			}
+			// Where a forced run was measured slower, Maximum leaves the switch to Automatic.
+			for _, option := range []string{"localai_mmq_stream_k_order", "localai_fa_ncols2", "localai_moe_group_small"} {
+				Expect(sw[option].Maximum).To(BeFalse(), option)
+			}
+		})
+
+		It("shows the larger than memory row only to a model that runs partly from disk", func() {
+			Expect(rows["larger_than_memory"].Needs).To(Equal(es.NeedsDisk))
+			Expect(rows["prompts"].Needs).To(BeEmpty())
+			Expect(rows["replies"].Needs).To(BeEmpty())
+		})
+
+		It("serializes the rows with their switches and levels", func() {
+			b, err := json.Marshal(engine.Schema())
 			Expect(err).ToNot(HaveOccurred())
-			var back map[string]any
+			var back struct {
+				Rows []map[string]any `json:"speed_rows"`
+			}
 			Expect(json.Unmarshal(b, &back)).To(Succeed())
-			settings := back["settings"].(map[string]any)
-			Expect(settings).To(HaveKeyWithValue("localai_pdl_stage", BeNil()))
-			Expect(back).To(HaveKeyWithValue("set", "patches"))
-			Expect(back).To(HaveKeyWithValue("profile", true))
+			Expect(back.Rows).To(HaveLen(3))
+			Expect(back.Rows[0]).To(HaveKeyWithValue("id", "prompts"))
+			Expect(back.Rows[0]["levels"]).To(Equal([]any{"off", "auto", "max"}))
+			Expect(back.Rows[0]["quality"]).To(ContainSubstring("Output differs slightly"))
+		})
+
+		It("is no profile of the patches any more", func() {
+			for _, p := range engine.Schema().Presets {
+				Expect(p.ID).ToNot(HavePrefix("patches"))
+				Expect(p.Settings).ToNot(HaveKey("localai_pdl_stage"), p.ID)
+			}
+		})
+
+		It("refuses a row that names an unknown key, repeats a switch or misses its quality line", func() {
+			e := lc.Engine()
+			e.SpeedRows = append(e.SpeedRows, es.SpeedRow{ID: "x", Levels: []string{"off", "auto"}, Switches: []es.SpeedSwitch{{Key: "no_such_key"}}})
+			Expect(e.Validate()).To(MatchError(ContainSubstring("unknown key no_such_key")))
+
+			e = lc.Engine()
+			e.SpeedRows = append(e.SpeedRows, es.SpeedRow{ID: "again", Levels: []string{"off", "auto"}, Switches: []es.SpeedSwitch{{Key: "localai_pdl_stage"}}})
+			Expect(e.Validate()).To(MatchError(ContainSubstring("localai_pdl_stage is in the speed rows")))
+
+			e = lc.Engine()
+			e.SpeedRows[0].Switches[0].ChangesOutput = true
+			e.SpeedRows[0].Switches[0].Quality = ""
+			Expect(e.Validate()).To(MatchError(ContainSubstring("needs a quality line")))
 		})
 	})
 

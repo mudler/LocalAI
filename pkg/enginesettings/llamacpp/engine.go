@@ -319,7 +319,7 @@ var presets = []es.Preset{
 // allPresets lists the profiles, then the one-shot presets.
 func allPresets() []es.Preset {
 	out := append(append(append([]es.Preset{}, placementProfiles...), profiles...), draftProfiles...)
-	return append(append(out, patchProfiles()...), presets...)
+	return append(out, presets...)
 }
 
 // Engine returns the llama.cpp engine.
@@ -371,5 +371,7 @@ func Engine() *es.Engine {
 		},
 		Drafting: drafting,
 		Memory:   memory,
+		// Faster prompts and replies, by what a person feels.
+		SpeedRows: speedRows(),
 	}
 }

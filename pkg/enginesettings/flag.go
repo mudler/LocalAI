@@ -81,6 +81,11 @@ type Flag struct {
 	// Hardware names the hardware the setting changes, such as "Apple Metal".
 	// Elsewhere it does nothing. Optional.
 	Hardware string `json:"hardware,omitempty"`
+	// ChangesOutput is true for a setting that can change the text a model
+	// writes, even slightly. Only for LocalAI speed switches. Quality is the
+	// measured line about the change, set exactly when ChangesOutput is.
+	ChangesOutput bool   `json:"changes_output,omitempty"`
+	Quality       string `json:"quality,omitempty"`
 }
 
 // Named is one named value of a flag.
