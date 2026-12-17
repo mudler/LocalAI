@@ -282,24 +282,10 @@ engine-python:
 	touch python/$(STAMP)-$(PBS_RELEASE)-$(PBS_PYTHON)
 
 # Fails when a shipped Python file imports a Strata module that is not shipped.
-# Without it the miss shows up only when a model is loaded ("cannot import name
-# ... from 'serve'"). A serve module is one named by `from serve import`; a
-# tools module is any imported name that has a file in the tools/ folder of the
-# pinned Strata tree.
+# The check lives in check-modules.sh so that it can be run on its own, and tested
+# against a tree of any shape, without fetching the engine.
 define check_modules
-set -e; \
-p=; if [ -d $(SRC_DIR)/terminal/tools ]; then p=terminal/; fi; \
-known=$$(git -C $(SRC_DIR) ls-tree --name-only HEAD $${p}tools/ | sed -n 's|.*/\([A-Za-z0-9_]*\)\.py$$|\1|p'); \
-if [ -z "$$known" ]; then echo "strata: cannot list the tools modules in $(SRC_DIR)" >&2; exit 1; fi; \
-missing=; \
-for m in $$(grep -ho 'from serve import [a-z0-9_]*' strata-src/serve/*.py | awk '{print $$4}' | sort -u); do \
-  [ -f strata-src/serve/$$m.py ] || missing="$$missing serve/$$m.py"; \
-done; \
-for m in $$(sed -n -E 's/^[[:space:]]*(from|import)[[:space:]]+([A-Za-z0-9_]+).*/\2/p' strata-src/tools/*.py strata-src/serve/*.py | sort -u); do \
-  if echo "$$known" | grep -qx "$$m" && [ ! -f strata-src/tools/$$m.py ]; then missing="$$missing tools/$$m.py"; fi; \
-done; \
-if [ -n "$$missing" ]; then echo "strata: modules imported but not shipped:$$missing" >&2; exit 1; fi; \
-echo "==> every Strata module that is imported is shipped"
+sh ./check-modules.sh $(SRC_DIR) strata-src
 endef
 
 # The Strata files the backend uses, fetched at the pinned commit (the commit
