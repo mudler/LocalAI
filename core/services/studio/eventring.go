@@ -1,6 +1,7 @@
 package studio
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -29,6 +30,13 @@ type ringEntry struct {
 	size        int
 }
 
+// openCall is a tool call that has started and not ended: its start and the
+// last progress it reported, if any.
+type openCall struct {
+	start    session.Event
+	progress *session.Event
+}
+
 // eventRing numbers the events of one run and keeps the last of them, bounded
 // by count and by bytes, oldest out. dropped is the number of the newest event
 // that was evicted: a client that has seen less than that cannot be served.
@@ -43,6 +51,9 @@ type eventRing struct {
 	bytes    int
 	maxCount int
 	maxBytes int
+	// open holds the running tool calls, in the order they started, outside
+	// the bounds of entries: a long call must not fall out of it.
+	open []openCall
 }
 
 func newEventRing(run string, maxCount, maxBytes int) *eventRing {
@@ -96,6 +107,7 @@ func (r *eventRing) Add(ev session.Event) session.Event {
 	// The caller publishes ev through its bus (which computes the same key).
 	// Store only the bounded key for replay, including remote replay replies.
 	stored := forStream(ev)
+	r.track(stored)
 	size := eventSize(stored)
 	if n := len(r.entries); n > 0 && mergeable(r.entries[n-1].ev, ev) {
 		e := &r.entries[n-1]
@@ -124,6 +136,58 @@ func (r *eventRing) Add(ev session.Event) session.Event {
 		r.entries = append([]ringEntry(nil), r.entries...)
 	}
 	return ev
+}
+
+// track keeps open in step with the events. The lock is held.
+func (r *eventRing) track(ev session.Event) {
+	if ev.Kind == session.KindTurnEnd {
+		r.open = nil
+		return
+	}
+	// A call with no id cannot be matched to its end.
+	if ev.Tool == nil || len(ev.IDs) != 1 || ev.IDs[0] == "" {
+		return
+	}
+	i := slices.IndexFunc(r.open, func(c openCall) bool { return c.start.IDs[0] == ev.IDs[0] })
+	switch ev.Kind {
+	case session.KindToolStart:
+		if i >= 0 {
+			r.open = slices.Delete(r.open, i, i+1)
+		}
+		r.open = append(r.open, openCall{start: ev})
+	case session.KindToolProgress:
+		if i < 0 {
+			return
+		}
+		r.open[i].progress = nil
+		if ev.Tool.Progress != nil {
+			r.open[i].progress = &ev
+		}
+	case session.KindToolEnd:
+		if i >= 0 {
+			r.open = slices.Delete(r.open, i, i+1)
+		}
+	}
+}
+
+// Open returns the events that draw the running tool calls for a client that
+// did not see them start. They have no id: they are copies, and must not move
+// the point the client resumes from.
+func (r *eventRing) Open() []session.Event {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var out []session.Event
+	for _, c := range r.open {
+		ev := c.start
+		ev.ID = ""
+		out = append(out, ev)
+		if c.progress != nil {
+			p := *c.progress
+			p.ID = ""
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 // Head is the id of the newest event, or "" when the ring is empty.

@@ -25,6 +25,9 @@ import (
 type ReplayRequest struct {
 	Key   string `json:"key"`
 	After string `json:"after"`
+	// Open asks for the running tool calls instead. A process that does not
+	// know it sees an empty After and answers with a resync.
+	Open bool `json:"open,omitempty"`
 }
 
 // ReplayReply is the answer to a ReplayRequest. Resync says the events cannot be
@@ -142,6 +145,9 @@ func (s *Service) answerReplay(req ReplayRequest) ReplayReply {
 	if r == nil {
 		return ReplayReply{Resync: true}
 	}
+	if req.Open {
+		return ReplayReply{Events: r.Open()}
+	}
 	evs, ok := r.After(req.After)
 	if !ok {
 		return ReplayReply{Resync: true, Head: r.Head()}
@@ -212,6 +218,37 @@ func (s *Service) askOwner(p, conv, from string) (evs []session.Event, head stri
 	// Still more after the last page: the client takes what it has and the
 	// gap check of the live events asks for the rest.
 	return evs, "", true, ""
+}
+
+// openCalls gives the events that draw the running tool calls of a chat, from
+// this process's ring or from the process that runs the turn. It gives none
+// when no turn runs or its owner does not answer: the stream then shows a call
+// when it ends, as the transcript gets it.
+func (s *Service) openCalls(p, conv string) []session.Event {
+	k := key(p, conv)
+	ctx, cancel := context.WithTimeout(context.Background(), replayTimeout)
+	info, err := s.d.Store.Turn(ctx, p, conv)
+	cancel()
+	if err != nil || !info.Running {
+		return nil
+	}
+	// The owner comes first: this process may still hold the ring of an
+	// earlier turn.
+	if info.Owner != "" && info.Owner != s.d.Instance && s.d.Replay != nil {
+		rep, err := s.d.Replay.Ask(info.Owner, ReplayRequest{Key: k, Open: true})
+		if err != nil {
+			s.log.Debug("studio: the owner of a turn did not give its running calls", "chat", conv, "error", err)
+			return nil
+		}
+		if rep.Resync {
+			return nil
+		}
+		return rep.Events
+	}
+	if r := s.ringOf(k); r != nil {
+		return r.Open()
+	}
+	return nil
 }
 
 // recordOwner names this process as the owner of the turn runID, so another

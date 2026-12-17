@@ -69,6 +69,14 @@ go on: the `resync` event carries the id of the newest event known, when there
 is one, and the live events follow it. A gap in the numbers of the live events
 is filled from the ring in the same way.
 
+The transcript gets the line of a tool call when the call ends. So a stream with
+no resume point (a page that was opened or reloaded), and one after a `resync`,
+first gets the `tool_start` and the latest `tool_progress` of each running call.
+These copies have no id, and a `tool_start` can arrive twice for one `call_id`:
+ignore the second. In a cluster the server that serves the stream asks the server
+that runs the turn; if that one does not answer, the running call shows only when
+it ends.
+
 A user can have 8 event streams open on one chat on one server; one more gets
 HTTP 429 until one closes. The counter `localai_chat_event_resyncs_total` counts
 the reconnects that got a `resync`, by `reason`: `local` (the ring of this server

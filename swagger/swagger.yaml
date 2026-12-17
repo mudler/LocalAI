@@ -29490,7 +29490,10 @@ paths:
         event means the server cannot give them (the id is of another run, is too
         old, or the server that runs the turn is gone or does not answer): read the
         transcript, and go on from the id of the resync event. Without an id the stream
-        starts from now; read the transcript for what came before.'
+        starts from now; read the transcript for what came before. The transcript does
+        not hold a tool call that still runs: such a stream (and one after a resync)
+        first gets the tool_start and the latest tool_progress of each running call,
+        with no id, so a start can arrive twice for one call_id.'
       parameters:
       - description: conversation id
         in: path

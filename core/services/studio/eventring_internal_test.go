@@ -198,3 +198,24 @@ var _ = Describe("eventRing", func() {
 		})
 	})
 })
+
+var _ = Describe("the open calls of an event ring", func() {
+	call := func(kind session.EventKind, id string) session.Event {
+		return session.Event{Kind: kind, IDs: []string{id}, Tool: &session.ToolEvent{Name: "bash"}}
+	}
+	It("keeps a running call whose start the ring has dropped, until it or the turn ends", func() {
+		r := newEventRing("run", 2, ringMaxBytes)
+		r.Add(call(session.KindToolStart, "a"))
+		r.Add(call(session.KindToolStart, "b"))
+		for range 8 {
+			r.Add(session.Event{Kind: session.KindUsage})
+		}
+		Expect(r.Open()).To(HaveLen(2))
+		r.Add(call(session.KindToolEnd, "a"))
+		got := r.Open()
+		Expect(got).To(HaveLen(1))
+		Expect(got[0].IDs).To(Equal([]string{"b"}))
+		r.Add(session.Event{Kind: session.KindTurnEnd})
+		Expect(r.Open()).To(BeEmpty())
+	})
+})

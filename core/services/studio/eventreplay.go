@@ -85,7 +85,12 @@ func (s *Service) openStream(k string) (release func(), err error) {
 // run, is older than the ring keeps, or the process that runs the turn is gone
 // or does not answer) the stream starts with a resync event, which carries the
 // newest id known; the client reads the transcript. A gap in the numbers of the
-// live events is filled the same way. An empty after gives the live events only.
+// live events is filled the same way.
+//
+// The transcript does not hold a tool call that still runs. So a stream with an
+// empty after, and one after a resync, is first given the start and the latest
+// progress of every running call (openCalls), then the live events. These
+// copies have no id. A client may get the start of a call twice.
 func (s *Service) EventsAfter(ctx context.Context, user, conv, after string) (<-chan session.Event, func(), error) {
 	p := principal(user)
 	if _, err := s.getChatEffective(ctx, p, conv); err != nil {
@@ -95,11 +100,6 @@ func (s *Service) EventsAfter(ctx context.Context, user, conv, after string) (<-
 	release, err := s.openStream(k)
 	if err != nil {
 		return nil, nil, err
-	}
-	if after == "" {
-		live, cancelLive := s.bus.Subscribe(k)
-		var once sync.Once
-		return live, func() { once.Do(func() { cancelLive(); release() }) }, nil
 	}
 	// Subscribe before reading the ring: an event published in between is then
 	// in both, and the numbers tell the copies apart.
@@ -114,7 +114,11 @@ func (s *Service) EventsAfter(ctx context.Context, user, conv, after string) (<-
 			release()
 		})
 	}
-	go s.resume(p, conv, after, live, out, done)
+	if after == "" {
+		go s.join(p, conv, live, out, done)
+	} else {
+		go s.resume(p, conv, after, live, out, done)
+	}
 	return out, cancel, nil
 }
 
@@ -136,6 +140,36 @@ func (s *Service) replayFrom(p, conv, from string) (evs []session.Event, head st
 		recordResync(why)
 	}
 	return evs, head, ok
+}
+
+// join serves a stream that has seen nothing: the running calls, then the live
+// events. The subscription is made first, so a call that starts meanwhile is in
+// the live events, and one that ends meanwhile ends there.
+func (s *Service) join(p, conv string, live <-chan session.Event, out chan<- session.Event, done <-chan struct{}) {
+	defer close(out)
+	send := func(ev session.Event) bool {
+		select {
+		case out <- ev:
+			return true
+		case <-done:
+			return false
+		}
+	}
+	for _, ev := range s.openCalls(p, conv) {
+		if !send(ev) {
+			return
+		}
+	}
+	for {
+		select {
+		case <-done:
+			return
+		case ev, open := <-live:
+			if !open || !send(ev) {
+				return
+			}
+		}
+	}
 }
 
 func (s *Service) resume(p, conv, after string, live <-chan session.Event, out chan<- session.Event, done <-chan struct{}) {
@@ -162,7 +196,16 @@ func (s *Service) resume(p, conv, after string, live <-chan session.Event, out c
 			// The client learns where the stream is now, to go on from there.
 			ev := session.Event{Kind: session.KindResync, ID: head}
 			advance(ev.ID)
-			return send(ev)
+			if !send(ev) {
+				return false
+			}
+			// What the client missed may hold the start of a running call.
+			for _, ev := range s.openCalls(p, conv) {
+				if !send(ev) {
+					return false
+				}
+			}
+			return true
 		}
 		for _, ev := range evs {
 			advance(ev.ID)
