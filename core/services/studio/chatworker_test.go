@@ -374,7 +374,7 @@ var _ = Describe("chatworker", func() {
 		Expect(got).To(HaveLen(1), "the worker ran %q, want the trigger's prompt", got)
 		Expect(got[0]).To(ContainSubstring("Review the open items."), "the worker ran %q, want the trigger's prompt", got)
 		Expect(r.h.Sent(run.ChatID)).To(BeEmpty())
-		ns := r.notes()
+		ns := r.ownerTold()
 		Expect(ns).To(HaveLen(1), "notifications = %+v, want the worker's answer", ns)
 		Expect(ns[0].Body).To(Equal("All caught up."), "notifications = %+v, want the worker's answer", ns)
 	})
