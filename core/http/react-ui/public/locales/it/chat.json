@@ -5,7 +5,7 @@
     "result": "Risultato",
     "toolResult": "Risultato di {{name}}",
     "thinking": "Sto pensando...",
-    "toolCall": "Chiamata a strumento",
+    "toolCall": "Chiamata a uno strumento",
     "toolCalls_one": "{{count}} chiamata a uno strumento",
     "toolCalls_other": "{{count}} chiamate agli strumenti"
   },
@@ -63,8 +63,8 @@
     "topP": "Top P",
     "topK": "Top K",
     "contextSize": "Dimensione del contesto (token)",
-    "reasoningEffort": "Impegno di ragionamento",
-    "modelDefault": "Predefinita del modello",
+    "reasoningEffort": "Sforzo di ragionamento",
+    "modelDefault": "Impostazione predefinita del modello",
     "effort": {
       "default": "Predefinito",
       "none": "Nessuna",
@@ -247,7 +247,7 @@
     "group": {
       "today": "Oggi",
       "yesterday": "Ieri",
-      "week": "Più volte questa settimana",
+      "week": "A inizio settimana",
       "older": "Più vecchi"
     },
     "deleted": "Eliminato \"{{title}}\"",
@@ -346,7 +346,7 @@
       "help": "Aiuto",
       "yours": "I tuoi",
       "plugins": "Plugin",
-      "chat": "LLM",
+      "chat": "Chat",
       "view": "Visualizza"
     },
     "models": {
@@ -1222,8 +1222,8 @@
   "picker": {
     "readyNow": "pronto ora",
     "fits": "{{amount}} GB liberi",
-    "spill": "{{amount}} GB di esecuzione su CPU",
-    "over": "{{amount}} GB in più di quanto ha questa macchina",
+    "spill": "{{amount}} GB gestiti dalla CPU",
+    "over": "{{amount}} GB in più rispetto alla memoria disponibile su questo computer",
     "memory": "Memoria",
     "gpuMemory": "Memoria GPU",
     "memoryUsed": "{{used}} di {{total}} {{unit}} usati"

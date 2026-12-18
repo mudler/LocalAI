@@ -187,7 +187,7 @@
     "makeStart": "Rendi questa la mia prima pagina fissata",
     "startAlone": "È la tua unica pagina fissata.",
     "startFailed": "Non è stato possibile salvare la pagina iniziale: {{message}}",
-    "runsAsYou": "Gira come te",
+    "runsAsYou": "Eseguito con i tuoi permessi",
     "runsAsYouHint": "La pagina legge e scrive i file della sua cartella con i tuoi permessi. Non può raggiungere la rete né i tuoi altri file.",
     "updated": {
       "you": "Aggiornato {{when}} da te",

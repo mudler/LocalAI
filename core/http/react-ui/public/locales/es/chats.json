@@ -412,7 +412,7 @@
       "listed_other": "{{count}} remitentes listados"
     },
     "on": "Activado",
-    "onFor": "{{name}} en",
+    "onFor": "Activar {{name}}",
     "intro": "Un conector enlaza una plataforma de mensajería con tus chats, para que las personas puedan hablar con uno de tus agentes desde allí. Cada plataforma viene de un complemento de conector.",
     "manage": "Añadir o cambiar bindings",
     "noAddon": "No hay ningún complemento de conector instalado.",
@@ -1675,7 +1675,7 @@
       "expired": "Caducado"
     },
     "label": "Subagentes",
-    "title": "Los subagentos de este chat",
+    "title": "Subagentes iniciados por este chat",
     "heading": "{{running}} en ejecución, como máximo {{limit}} en segundo plano",
     "running": "Ejecutando",
     "untitled": "Subagente",
@@ -1711,7 +1711,7 @@
     "title": "Disparadores",
     "new": "Nuevo disparador",
     "edit": "Editar disparador",
-    "intro": "Un disparador inicia un chat como tú, por sí solo: a una hora, o cuando llega un archivo a una carpeta. Cada ejecución es un chat ordinario que puedes abrir y deshacer.",
+    "intro": "Un disparador inicia un chat automáticamente en tu nombre a una hora determinada o cuando llega un archivo a una carpeta. Cada ejecución es un chat normal que puedes abrir y deshacer.",
     "name": "Nombre",
     "when": "Cuándo",
     "time": "Hora",
@@ -1729,7 +1729,7 @@
     "agent": "Agente",
     "dailyCap": "Ejecuciones máximas por día",
     "on": "Activado",
-    "onFor": "{{name}} en",
+    "onFor": "Activar {{name}}",
     "runNow": "Ejecutar ahora",
     "runs": "Ejecuciones",
     "noRuns": "No hay ejecuciones todavía.",
@@ -1738,7 +1738,7 @@
     "next": "próximo {{time}}",
     "nextRuns": "Próximo: {{times}}",
     "empty": "Aún no hay disparadores.",
-    "noAgentNote": "Sin agente, una ejecución usa el modelo y los cambios del chat que la originó, y ninguna herramienta que actúe a la vez. Elige un agente para darle más.",
+    "noAgentNote": "Si no eliges un agente, se usarán el modelo y los ajustes del chat donde creaste el disparador. No se usarán herramientas de acción inmediata. Elige un agente para habilitar más opciones.",
     "proposals": "Propuesto por un chat",
     "proposalsNote": "Una propuesta no hace nada hasta que la confirmas.",
     "confirm": "Confirmar",
@@ -2088,7 +2088,7 @@
       "held_one": "1 cambio espera tu confirmación",
       "held_other": "{{count}} cambios esperan tu confirmación"
     },
-    "running": "Ejecutando",
+    "running": "En ejecución",
     "failed": "Error",
     "undo": "Deshacer",
     "undoing": "Deshaciendo.",
@@ -2114,9 +2114,9 @@
     "workflow": "Se eliminan el flujo, sus ejecuciones y su inicio.",
     "title": "¿Eliminar {{name}}?",
     "chat": "El chat y sus mensajes se eliminan permanentemente.",
-    "agent": "Los chats que usan este agente se conservan. Los desencadenantes que lo usan dejan de funcionar.",
-    "trigger": "El desencadenante se detiene y se elimina su historial de ejecuciones.",
-    "skill": "La skill se elimina permanentemente.",
+    "agent": "Los chats que usan este agente se conservan. Los disparadores que lo usan dejan de funcionar.",
+    "trigger": "El disparador se detiene y se elimina su historial de ejecuciones.",
+    "skill": "La habilidad se elimina permanentemente.",
     "confirm": "Eliminar",
     "pending": "Eliminando",
     "mcp": "El conector se elimina con su token guardado, sus cabeceras y su entorno. Un agente guardado que lo nombre ya no puede usarlo.",
@@ -2153,7 +2153,7 @@
   "transcript": "Conversación",
   "composer": {
     "label": "Mensaje",
-    "placeholder": "Mensaje. Intro envía, Shift+Intro añade una línea.",
+    "placeholder": "Mensaje. Pulsa Intro para enviar o Mayús+Intro para añadir una línea.",
     "send": "Enviar",
     "stop": "Detener",
     "sendNow": "Enviar ahora"
@@ -2180,7 +2180,7 @@
     "title": "Vista interactiva de {{tool}}",
     "loading": "Cargando la vista",
     "unavailable": "No se ha podido cargar la vista ({{reason}}). Aquí está el resultado como texto.",
-    "notRead": "no se ha podido leer el resultado ahora; la página se vuelve a intentar cuando termine el turno",
+    "notRead": "no se ha podido leer el resultado. Se volverá a consultar la página cuando termine el turno",
     "suggests": "La aplicación sugiere este mensaje",
     "send": "Enviar",
     "dismiss": "Descartar",
@@ -2208,7 +2208,7 @@
   },
   "skills": {
     "summary": "Skills ({{on}} de {{total}} activadas)",
-    "none": "Aún no hay skills.",
+    "none": "Aún no hay habilidades.",
     "manage": "Gestionar habilidades",
     "off": "desactivado en este chat"
   },
@@ -2218,8 +2218,8 @@
   },
   "skillsPage": {
     "title": "Habilidades",
-    "intro": "Una skill le indica al modelo cómo hacer un tipo de tarea. Los chats listan las skills que pueden usar, y el modelo lee una cuando una tarea coincide. Cuando dos skills tienen el mismo nombre, gana la más cercana.",
-    "new": "Nueva skill",
+    "intro": "Una habilidad le indica al modelo cómo hacer un tipo de tarea. Los chats listan las habilidades que pueden usar, y el modelo lee una cuando una tarea coincide. Cuando dos habilidades tienen el mismo nombre, gana la más cercana.",
+    "new": "Nueva habilidad",
     "edit": "Editar habilidad",
     "editButton": "Editar",
     "delete": "Eliminar",
@@ -2237,7 +2237,7 @@
     },
     "shadowed": "Anulado por {{layer}}",
     "invalid": "Omitido: {{reason}}",
-    "empty": "Aún no tienes skills.",
+    "empty": "Aún no tienes habilidades.",
     "back": "Volver a los chats"
   },
   "agentsPage": {
@@ -2257,12 +2257,12 @@
     "collections": "Colecciones",
     "collectionsHint": "Nombre de la colección",
     "skills": "Habilidades",
-    "skillsHint": "Nombre de la skill",
+    "skillsHint": "Nombre de la habilidad",
     "save": "Guardar",
     "cancel": "Cancelar",
     "editButton": "Editar",
     "delete": "Eliminar",
-    "chat": "LLM",
+    "chat": "Chat",
     "empty": "Aún no hay agentes.",
     "noGrants": "No da herramientas",
     "fixModel": "Usar siempre un modelo (de lo contrario eliges el modelo para cada chat)",
@@ -2275,21 +2275,21 @@
   "title_agent": "Agente: {{name}}",
   "conversionPage": {
     "title": "Convertido del chat antiguo",
-    "intro": "El chat antiguo, los agentes, las tareas y las skills se convirtieron cuando este servidor se inició. Los disparadores están desactivados hasta que los actives. Los conectores no se convierten: añade el bot de nuevo en la página Conectores. Un chat conserva lo que se dijo, no lo que el modelo recordó.",
+    "intro": "El chat antiguo, los agentes, las tareas y las habilidades se convirtieron cuando este servidor se inició. Los disparadores están desactivados hasta que los actives. Los conectores no se convierten: añade el bot de nuevo en la página Conectores. Un chat conserva lo que se dijo, no lo que el modelo recordó.",
     "notRun": "No se ha ejecutado ninguna conversión en este servidor.",
     "nothing": "No había nada tuyo que convertir.",
     "allUsers": "Todos los usuarios:",
     "count": {
       "converted": "{{count}} convertidos",
       "skipped": "{{count}} omitidos",
-      "failed": "{{count}} fallido",
+      "failed": "{{count}} fallidos",
       "dropped": "{{count}} descartados"
     },
     "kind": {
       "agent": "Agente",
       "trigger": "Disparador",
       "skill": "Habilidad",
-      "chat": "LLM",
+      "chat": "Chat",
       "connector": "Conector"
     },
     "status": {

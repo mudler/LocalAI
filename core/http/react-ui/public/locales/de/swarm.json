@@ -153,9 +153,9 @@
     },
     "distributed": {
       "title": "Zuerst den verteilten Modus aktivieren",
-      "sub": "Diese Installation läuft auf einem Rechner. Es mit verteiltem Modus starten, dann Worker hinzufügen.",
-      "docs": "Production-Setup ist im",
-      "docsLink": "verteilter-Modus-Dokumentation"
+      "sub": "Diese Installation läuft auf einem einzelnen Rechner. Starten Sie sie im verteilten Modus und fügen Sie anschließend Worker hinzu.",
+      "docs": "Hinweise zur Einrichtung für den Produktivbetrieb finden Sie in der",
+      "docsLink": "Dokumentation zum verteilten Betrieb"
     }
   },
   "inspector": {
@@ -210,7 +210,7 @@
       "inactive": "Nur Richtlinie",
       "placement": "Platzierung",
       "autoscale": "Auto-scaling",
-      "spread": "Spread"
+      "spread": "Verteilen"
     },
     "route": {
       "default": "Standardrichtlinie",
@@ -227,7 +227,7 @@
     "notLoaded": "Derzeit nicht geladen",
     "aliasBroken": "Alias zeigt ins Leere",
     "thresholds": "Treffer {{match}} · abs. {{abs}} · rel. {{rel}}",
-    "inherit": "inherit",
+    "inherit": "übernehmen",
     "shadowed": "Überlagert",
     "shadowedTitle": "Eine andere Regel gilt bereits für dasselbe Modell, daher hat diese keine Wirkung. Das Placement entscheidet, wo eine einzelne gemeinsame Last läuft, daher kann pro Modell nur eine Regel gelten.",
     "unsatisfiable": "Bis {{time}} nicht erfüllbar",
@@ -244,23 +244,23 @@
     "sentence": {
       "placement": "{{model}} läuft als ein Replikat auf einem Knoten mit {{labels}}.",
       "inactive": "{{model}} hat kein eigenes Placement: Der Scheduler entscheidet.",
-      "spreadAll": "{{model}} läuft auf jedem unhealthy Knoten.",
+      "spreadAll": "{{model}} läuft auf jedem funktionsfähigen Knoten.",
       "spreadLabels": "{{model}} läuft auf jedem Knoten mit {{labels}}.",
       "auto": {
-        "atLeastAny": "{{model}} hält auf jedem unhealthy Knoten mindestens {{min}} Replikate.",
+        "atLeastAny": "Für {{model}} bleiben mindestens {{min}} Replikate aktiv. Dafür kommen alle funktionsfähigen Knoten infrage.",
         "atLeastLabels": "{{model}} hält auf Knoten mit {{labels}} mindestens {{min}} Replikate.",
-        "exactlyAny": "{{model}} hält {{min}} Replikate auf jedem unhealthy Knoten.",
+        "exactlyAny": "Für {{model}} bleiben {{min}} Replikate aktiv. Dafür kommen alle funktionsfähigen Knoten infrage.",
         "exactlyLabels": "{{model}} hält {{min}} Replikate auf Knoten mit {{labels}}.",
-        "upToAny": "{{model}} läuft mit bis zu {{max}} Replikaten auf jedem unhealthy Knoten.",
+        "upToAny": "Für {{model}} laufen bis zu {{max}} Replikate. Dafür kommen alle funktionsfähigen Knoten infrage.",
         "upToLabels": "{{model}} läuft mit bis zu {{max}} Replikaten auf Knoten mit {{labels}}.",
-        "betweenAny": "{{model}} hält {{min}} bis {{max}} Replikate auf jedem unhealthy Knoten.",
+        "betweenAny": "Für {{model}} bleiben {{min}} bis {{max}} Replikate aktiv. Dafür kommen alle funktionsfähigen Knoten infrage.",
         "betweenLabels": "{{model}} hält {{min}} bis {{max}} Replikate auf Knoten mit {{labels}}."
       }
     }
   },
   "failover": {
     "lostConnection": "Verbindung:",
-    "lede": "Eine Failover-Kette stellt einen Modellnamen aus einer geordneten Liste von Zielen bereit und leitet Anfragen zum nächsten gesunden Ziel weiter. When a worker stops answering, the router and the health monitor already reroute around it.",
+    "lede": "Eine Failover-Kette ordnet einem Modellnamen eine geordnete Liste von Zielen zu. Fällt ein Ziel aus, übernimmt das nächste verfügbare Ziel. Antwortet ein Worker nicht mehr, leiten Router und Zustandsüberwachung die Anfragen bereits automatisch um.",
     "lost_one": "{{names}} antwortet nicht.",
     "lost_other": "{{names}} antworten nicht.",
     "lostSub": "Letzter Heartbeat {{when}}. Anfragen überspringen einen Knoten, der nicht antwortet.",
@@ -277,7 +277,7 @@
       },
       "replicas": {
         "title": "Die Replikate, die darauf liefen",
-        "text": "Bei einer Regel dazu erneut auf einem passenden Knoten platziert. Regeln, die nicht erfüllt werden können, werden erneut versucht, wenn ein Knoten beitritt oder austritt."
+        "text": "Wenn eine Platzierungsregel es verlangt, werden sie erneut einem passenden Knoten zugewiesen. Sobald ein Knoten dem Cluster beitritt oder ihn verlässt, versucht das System erneut, bisher unerfüllte Regeln umzusetzen."
       },
       "back": {
         "title": "Wenn es zurückkommt",
@@ -285,12 +285,12 @@
       }
     },
     "policyNote": "Dies beschreibt das Verhalten von Router und Health-Monitor. Die Zeitpunkte sind Servereinstellungen, die diese Seite nicht ausliest.",
-    "tryTitle": "Wenn dieser Knoten weggefallen ist",
+    "tryTitle": "Bei Ausfall dieses Knotens",
     "tryPick": "Knoten",
     "tryLoading": "Die geladenen Replikate werden gelesen…",
     "single_one": "{{count}} Modelle laufen auf einem einzigen Replikat.",
     "single_other": "{{count}} Modelle laufen auf einem einzigen Replikat.",
-    "singleSub": "Wenn der Knoten wegfällt, endet es, bis der Knoten zurückkehrt oder eine Last anderswo landet.",
+    "singleSub": "Fällt der Knoten aus, stoppt das Modell, bis der Knoten zurückkehrt oder das Modell auf einem anderen Knoten geladen wird.",
     "addRule": "2 Replikate ausführen",
     "singleMore": "und {{count}} weitere."
   },
@@ -347,9 +347,9 @@
     "downSub": "Die unten stehenden Zahlen sind die zuletzt gemeldeten. Anfragen überspringen bereits diesen Knoten.",
     "seeFailover": "Failover ansehen",
     "pending": "Warten auf Genehmigung.",
-    "pendingSub": "Es entgegennimmt bis zur Genehmigung keine Anfragen.",
-    "draining": "Draining.",
-    "drainingSub": "Es nimmt keine neuen Modelle auf. Jedes Modell darauf wird weiter bereitgestellt, bis es auf einem anderen Knoten läuft, dann verlässt es diesen. Fortsetzen, um es wieder in den Dienst zu stellen.",
+    "pendingSub": "Der Knoten erhält erst Anfragen, wenn Sie ihn genehmigen.",
+    "draining": "Knoten wird geleert.",
+    "drainingSub": "Der Knoten nimmt keine neuen Modelle an. Jedes Modell beantwortet weiter Anfragen, bis es auf einem anderen Knoten läuft, und wird dann entfernt. Wählen Sie „Fortsetzen“, um den Knoten wieder zu aktivieren.",
     "resources": "Knotenressourcen",
     "disk": "Freier Platz auf dem Modelllaufwerk",
     "noData": "Keine Daten",
@@ -364,7 +364,7 @@
     "replicaTitle": "Replikat {{n}} auf diesem Knoten",
     "viewLogs": "Logs anzeigen",
     "unload": "Modell entladen…",
-    "placementNote": "Wo Modelle hin gelangen, entscheidet der Scheduler und",
+    "placementNote": "Die Platzierung der Modelle bestimmen der Scheduler und",
     "placementLink": "Placement-Regeln",
     "installedBackends": "Installierte Backends",
     "backendsSub": "Auf diesem Knoten verfügbare Runtime-Engines.",
@@ -391,16 +391,16 @@
     "reloadDrain": "wird auf einem anderen passenden gesunden Knoten geladen, während dieser es weiter bedient, und verlässt dann diesen Knoten. Hat es keine Regel und ist es unbenutzt (nicht angeheftet, nicht kürzlich genutzt), wird es stattdessen entfernt. Freier Speicher wird hier nicht verglichen.",
     "reloadNoneDrain": "hat keinen anderen gesunden Knoten, auf den es wechseln kann, und bedient daher hier weiter bis zur Frist der Entleerung, dann stoppt es. Hat es keine Regel und ist es unbenutzt (nicht angeheftet, nicht kürzlich genutzt), wird es stattdessen entfernt.",
     "blockedDrain": "bedient hier weiter bis zur Frist der Entleerung, dann stoppt es: seine Regel erlaubt nur {{selector}}, und kein anderer gesunder Knoten hat diese Labels.",
-    "title": "Was passiert, wenn ich diesen Knoten drainen",
-    "titleDraining": "Was ist während der Drainage betroffen",
+    "title": "Was passiert, wenn ich diesen Knoten leere?",
+    "titleDraining": "Was ist vom Leeren betroffen?",
     "titleLost": "Was der Verlust dieses Knotens bedeutet",
-    "empty": "Hier ist nichts geladen und läuft keine Anfrage, daher ändert die Drainage nichts.",
+    "empty": "Hier ist nichts geladen und es laufen keine Anfragen. Das Leeren hat daher keine Auswirkungen.",
     "emptyLost": "Auf diesem Knoten war nichts geladen, daher stoppt nichts die Bereitstellung.",
     "inflight": "{{count}} aktive Anfragen werden zuerst abgeschlossen. Keine neuen Anfragen werden hierher gesendet.",
     "inflightLost": "{{count}} Anfragen waren auf diesem Knoten aktiv und können nicht abgeschlossen werden.",
     "staysOn": "bleibt auf {{nodes}} verfügbar.",
     "blocked": "ist nicht verfügbar, bis dieser Knoten zurückkehrt: Die Regel erlaubt nur {{selector}} und kein anderer gesunder Knoten hat diese Labels.",
-    "reload": "lädt beim nächsten Request auf einem anderen passenden gesunden Knoten. Freier Speicher wird hier nicht verglichen.",
+    "reload": "wird bei der nächsten Anfrage auf einem anderen geeigneten, funktionsfähigen Knoten geladen. Der freie Speicher wird hier nicht verglichen.",
     "reloadNone": "hat keinen anderen gesunden Knoten, zu dem es wechseln kann, daher stoppt es, bis dieser Knoten zurückkehrt.",
     "unavailable": "Das Cluster hat die geladenen Replikas oder Regeln nicht zurückgegeben, daher kann dies derzeit nicht ermittelt werden.",
     "how": "Im Browser aus der Knotenliste, den geladenen Replikas und den Platzierungsregeln ermittelt. Der Server berechnet es nicht, und der Scheduler berücksichtigt beim Laden eines Modells auch freien Speicher und Festplatte."
@@ -514,7 +514,7 @@
   },
   "state": {
     "healthy": "Gesund",
-    "draining": "Draining",
+    "draining": "Wird geleert",
     "pending": "Wartet auf Freigabe",
     "down": "Antwortet nicht",
     "offline": "Offline",
@@ -524,13 +524,13 @@
   "modelState": {
     "loaded": "Geladen",
     "loading": "Wird geladen",
-    "staging": "Staging",
+    "staging": "Vorbereitung",
     "unloading": "Entladen",
     "idle": "Inaktiv"
   },
   "actions": {
     "approve": "Genehmigen",
-    "drain": "Draining…",
+    "drain": "Leeren…",
     "resume": "Fortsetzen",
     "remove": "Entfernen…",
     "cancel": "Abbrechen"
@@ -555,17 +555,17 @@
   "bulk": {
     "label": "Ausgewählte Knoten",
     "selected": "{{count}} ausgewählt",
-    "drain": "Ausgewählte knoten drainen",
+    "drain": "Ausgewählte Knoten leeren",
     "resume": "Ausgewählte Knoten fortsetzen",
     "remove": "Ausgewählte entfernen",
     "clear": "Auswahl aufheben",
     "removeTitle": "Ausgewählte Knoten entfernen",
-    "removeMessage": "Entferne {{count}} ausgewählte Knoten aus dem Cluster?",
+    "removeMessage": "{{count}} ausgewählte Knoten aus dem Cluster entfernen?",
     "removeConfirm": "Knoten entfernen",
     "removing": "Wird entfernt…",
     "result": "{{label}} abgeschlossen: {{succeeded}} erfolgreich, {{failed}} fehlgeschlagen, {{skipped}} übersprungen",
     "done": {
-      "drain": "Entleeren",
+      "drain": "Leeren",
       "resume": "Fortsetzen",
       "delete": "Entfernen"
     },
@@ -573,12 +573,12 @@
     "inView_other": "{{count}} Knoten in der Ansicht"
   },
   "update": {
-    "named_one": "Update {{backend}} auf {{count}} Knoten",
+    "named_one": "{{backend}} auf {{count}} Knoten aktualisieren",
     "named_other": "Update {{backend}} auf {{count}} Knoten",
     "many_one": "Backends auf {{count}} Knoten aktualisieren",
     "many_other": "Backends auf {{count}} Knoten aktualisieren",
-    "started_one": "Backends auf {{count}} Knoten aktualisieren. Fortschritt in Activity.",
-    "started_other": "Backends auf {{count}} Knoten aktualisieren. Fortschritt in Activity.",
+    "started_one": "Die Backends auf {{count}} Knoten werden aktualisiert. Den Fortschritt sehen Sie unter „Aktivität“.",
+    "started_other": "Die Backends auf {{count}} Knoten werden aktualisiert. Den Fortschritt sehen Sie unter „Aktivität“.",
     "partial": "{{failed}} von {{total}} Updates konnten nicht gestartet werden."
   },
   "map": {
@@ -645,7 +645,7 @@
     "resumed": "Knoten fortgesetzt",
     "draining": "Knoten auf Drainage gesetzt",
     "removed": "Knoten entfernt",
-    "unloaded": "Modell „{{name}}\" entladen",
+    "unloaded": "Modell „{{name}}“ entladen",
     "backendDeleted": "Backend „{{name}}\" gelöscht",
     "loadFailed": "Fehler beim Laden des Knotens: {{message}}"
   },
@@ -662,11 +662,11 @@
     "copyAria": "Befehl kopieren"
   },
   "drain": {
-    "title": "{{name}} draining?",
-    "desc": "Ein drainender Knoten nimmt keine neuen Modelle auf. Die Modelle darauf werden weiter bereitgestellt, bis sie auf einem anderen Knoten laufen, dann verlassen sie ihn. Alles, was bis zur Frist hier noch vorhanden ist, wird entfernt. Ein unhealthy oder offline Knoten wird sofort gedraint: Seine Modelle werden jetzt entfernt.",
-    "confirm": "Knoten draining",
-    "pending": "Draining…",
-    "undo": "Sie können den Knoten jederzeit fortsetzen."
+    "title": "Knoten „{{name}}“ leeren?",
+    "desc": "Beim Leeren nimmt der Knoten keine neuen Modelle an. Jedes Modell beantwortet weiter Anfragen, bis es auf einem anderen Knoten läuft. Dann wird es entfernt. Nach Ablauf der Frist werden alle verbliebenen Modelle entfernt. Ist der Knoten fehlerhaft oder offline, werden alle Modelle sofort entfernt.",
+    "confirm": "Knoten leeren",
+    "pending": "Knoten wird geleert…",
+    "undo": "Sie können den Knoten jederzeit wieder aktivieren."
   },
   "remove": {
     "title": "{{name}} entfernen?",
@@ -716,11 +716,11 @@
     "mode": {
       "placement": "Platzierung",
       "autoscaling": "Auto-scaling",
-      "spread": "Spread"
+      "spread": "Verteilen"
     },
     "help": {
       "placement": "Dieses Modell auf bestimmte Knoten beschränken. Es wird bei Bedarf geladen und kann bei Inaktivität entfernt werden.",
-      "spread": "Ein Replikat auf jedem passenden Knoten ausführen. Ohne Bezeichnungen auf jedemhealthy Knoten. Es folgt Knoten, die beitreten und austreten.",
+      "spread": "Auf jedem passenden Knoten läuft ein Replikat. Ohne Labels gilt das für alle funktionsfähigen Knoten. Die Regel berücksichtigt automatisch, wenn Knoten hinzukommen oder wegfallen.",
       "autoscaling": "Eine Zielanzahl an Replikaten im Cluster halten. Ein Minimum von 1 oder mehr schützt es vor Entfernung."
     },
     "selector": "Nur auf Knoten mit diesen Bezeichnungen",
@@ -730,7 +730,7 @@
     "selectorHelp": {
       "placement": "Das Modell wird nur auf Knoten geladen, die alle Bezeichnungen erfüllen.",
       "some": "Replikate werden nur auf passenden Knoten platziert.",
-      "empty": "Ohne Bezeichnungen bedeutet jeder gesunde Knoten."
+      "empty": "Ohne Labels kommen alle funktionsfähigen Knoten infrage."
     },
     "min": "Min. Replikate",
     "max": "Max. Replikate",
@@ -765,7 +765,7 @@
   },
   "nodeLogs": {
     "noneTitle": "Kein Knoten oder Modell ausgewählt",
-    "noneBefore": "Öffnen Sie die Logs einer Replik auf der",
+    "noneBefore": "Öffnen Sie die Protokolle eines Replikats auf der",
     "noneLink": "Knoten-Seite",
     "backNode": "Knoten",
     "replica": "Replikat {{n}}",

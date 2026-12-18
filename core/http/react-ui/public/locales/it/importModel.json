@@ -174,7 +174,7 @@
   },
   "preview": {
     "title": "Anteprima della richiesta",
-    "note": "Questa è la cosa che invia il modulo. LocalAI non restituisce alcuna anteprima della configurazione del modello: viene scritta dopo l'avvio dell'importazione. Scrivi YAML ti permette di scrivere tu la configurazione."
+    "note": "Questi sono i dati inviati dal modulo. LocalAI scrive la configurazione del modello dopo l’avvio dell’importazione e non ne mostra un’anteprima. Seleziona «Scrivi YAML» per definire la configurazione manualmente."
   },
   "checks": {
     "heading": "Verifiche",

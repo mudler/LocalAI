@@ -33,10 +33,10 @@
     "installedView": "Installiert",
     "catalogView": "Katalog",
     "searchInstalled": "Installierte Backends durchsuchen",
-    "searchCatalog": "Search-Backends",
+    "searchCatalog": "Backends durchsuchen",
     "filters": {
       "all": "Alle",
-      "chat": "LLM",
+      "chat": "Chat",
       "image": "Bild",
       "video": "Video",
       "tts": "TTS",
@@ -88,7 +88,7 @@
     "delete": "Löschen",
     "deleteTitle": "Backend löschen",
     "deleteMessage": "Backend {{name}} löschen?",
-    "deleteModels_one": "{{count}} Model benötigt dieses Backend und wird ohne es nicht geladen: {{list}}.",
+    "deleteModels_one": "{{count}} Modell benötigt dieses Backend und kann ohne dieses nicht geladen werden: {{list}}.",
     "deleteModels_other": "{{count}} Modelle benötigen dieses Backend und werden ohne es nicht geladen: {{list}}.",
     "deleteMetas_one": "{{list}} verweist darauf und wird nicht mehr aufgelöst.",
     "deleteMetas_other": "{{list}} verweisen darauf und werden nicht mehr on aufgelöst.",
@@ -102,7 +102,7 @@
     "installDisabledTitle": "Die Backend-Installation ist auf diesem Server deaktiviert",
     "installDisabledShort": "Installation deaktiviert",
     "logs": "Protokolle",
-    "usedBy_one": "Wird von {{count}} Model verwendet:",
+    "usedBy_one": "Wird von {{count}} Modell verwendet:",
     "usedBy_other": "Wird von {{count}} Modellen verwendet:",
     "installedOn": "Installiert auf",
     "targetBefore": "Nur installiert auf",
@@ -179,14 +179,14 @@
     "library": {
       "from": "Bibliothek: {{library}}",
       "pinned": "Angepinnt auf {{digest}}",
-      "updated": "{{name}} aus seiner Bibliothek aktualisiert.",
+      "updated": "{{name}} wurde aus der zugehörigen Bibliothek aktualisiert.",
       "updateFailed": "Die Aktualisierung ist fehlgeschlagen. {{message}}"
     }
   },
   "capacity": {
     "diskChip": "Datenträger fast voll",
     "unavailable": "Kapazität wird durch diesen Host nicht gemeldet.",
-    "unavailableBody": "Dieser Host meldet keinen Speicher. Es wird nichts angezeigt, nur eine Schätzung.",
+    "unavailableBody": "Dieser Host meldet keine Speicherdaten. Das Diagramm bleibt leer, damit keine Schätzwerte angezeigt werden.",
     "summary": {
       "gpu": "GPU-Speicher {{used}} von {{total}} belegt ({{percent}} %)",
       "ram": "Systemspeicher {{used}} von {{total}} belegt ({{percent}} %)"
@@ -207,7 +207,7 @@
     "nodeMeter": "{{name}}: {{used}} von {{total}} belegt",
     "openMachine": "Diesen Rechner öffnen",
     "openNodes": "Den Swarm öffnen",
-    "reclaimer": "Die Speicherverwaltung ist aktiviert."
+    "reclaimer": "Die automatische Speicherfreigabe ist aktiviert."
   },
   "activity": {
     "node": {
@@ -231,7 +231,7 @@
       "installing": "{{kind}} wird installiert",
       "failed": "{{kind}} konnte nicht installiert werden",
       "queued": "In Warteschlange",
-      "staging": "Modell wird Vorbereitet",
+      "staging": "Modell wird vorbereitet",
       "removing": "{{kind}} wird entfernt",
       "failedRemoval": "{{kind}} konnte nicht entfernt werden",
       "failedStaging": "Modell konnte nicht vorbereitet werden"
@@ -258,7 +258,7 @@
       "backed-up": "Backup überprüft",
       "staged": "Paket committet",
       "migrating": "Kandidat wird gestartet und Migration wird geprüft",
-      "healthy": "Kandidat healthy",
+      "healthy": "Kandidat ist funktionsfähig",
       "publishing": "Generierung wird veröffentlicht",
       "completed": "Aktualisierung abgeschlossen",
       "failed": "Aktualisierung fehlgeschlagen",
@@ -316,13 +316,13 @@
     "record": "Aufzeichnung",
     "historyNote": "Behält die letzten 50 Vorgänge. Der Verlauf befindet sich im Speicher und wird bei einem LocalAI-Neustart zurückgesetzt.",
     "emptyTitle": "Seit dem Start keine Vorgänge",
-    "emptyBody": "Model- und Backend-Installationen werden hier angezeigt, solange sie laufen, und danach als Nachweis. Der Verlauf bleibt im Speicher, wird also bei einem LocalAI-Neustart zurückgesetzt.",
+    "emptyBody": "Hier sehen Sie laufende und abgeschlossene Modell- und Backend-Installationen. Der Verlauf wird im Arbeitsspeicher gespeichert und beim Neustart von LocalAI zurückgesetzt.",
     "browseModels": "Modelle durchsuchen",
     "viewInModels": "In Modellen anzeigen",
     "viewInBackends": "In Backends anzeigen",
     "startAgain": "Erneut starten",
     "startAgainTitle": "Startet die Installation erneut. Ein pausierter Download setzt an der Stelle fort, an der er unterbrochen wurde; ein abgebrochener beginnt von vorn.",
-    "startAgainNode": "Eine Node-Installation kann hier nicht erneut gestartet werden",
+    "startAgainNode": "Die Installation auf einem Knoten lässt sich hier nicht erneut starten",
     "startedAgain": "{{name}} erneut gestartet",
     "rowInstalled": "in {{duration}} installiert",
     "rowFailed": "fehlgeschlagen: {{error}}",
@@ -381,26 +381,26 @@
     "scopeCluster_other": "Cluster, {{count}} Knoten",
     "lookingSub": "Nichts braucht eine Entscheidung. Eine Zeile darunter hat etwas zu lesen.",
     "headline": {
-      "loading": "Den Zustand dieser Installation wird gelesen",
+      "loading": "Status dieser Installation wird abgerufen",
       "ok": "Alles läuft.",
-      "needs_one": "{{count}} Sache braucht Sie.",
-      "needs_other": "{{count}} Dinge brauchen Sie.",
-      "looking_one": "Läuft, mit {{count}} Sache zum Ansehen.",
-      "looking_other": "Läuft, mit {{count}} Dingen zum Ansehen.",
+      "needs_one": "{{count}} Eintrag erfordert Ihre Aufmerksamkeit.",
+      "needs_other": "{{count}} Einträge erfordern Ihre Aufmerksamkeit.",
+      "looking_one": "In Betrieb. {{count}} Eintrag ist zu prüfen.",
+      "looking_other": "In Betrieb. {{count}} Einträge sind zu prüfen.",
       "firstRun": "Noch läuft nichts."
     },
     "firstRunBody": "Administration zeigt den Zustand, sobald ein Modell geladen ist. Beginnen Sie mit einem Backend: Es ist das Programm, das Modelle ausführt.",
     "firstRunBackend": "Backend installieren",
     "firstRunModels": "Modelle durchsuchen",
     "rows": {
-      "needs": "Braucht Sie",
+      "needs": "Erfordert Ihre Aufmerksamkeit",
       "capacity": "Kapazität",
       "running": "Läuft gerade",
       "failures": "Letzte Fehler"
     }
   },
   "needs": {
-    "clear": "Nichts braucht Sie",
+    "clear": "Keine Aktion erforderlich",
     "summary_one": "{{count}} Element zu bearbeiten",
     "summary_other": "{{count}} Elemente zu bearbeiten",
     "operationFailed": "{{name}} wurde nicht abgeschlossen",
@@ -420,7 +420,7 @@
     "installing": "Wird installiert",
     "clusterNote": "Modelle laufen auf den Workern. Jeder listet auf, was er geladen hat.",
     "openActivity": "Aktivität öffnen",
-    "openCluster": "Geladene Modelle auf der Swarm-Seite"
+    "openCluster": "Laufende Modelle auf der Swarm-Seite"
   },
   "failures": {
     "none": "Keine Anfragen in den letzten 24 Stunden aufgezeichnet.",
@@ -485,7 +485,7 @@
     "summaryLabel": "Zusammenfassung laufender Modelle",
     "runningCount_one": "{{count}} laufend",
     "runningCount_other": "{{count}} laufend",
-    "resident": "resident",
+    "resident": "im Arbeitsspeicher",
     "ofRam": "von {{total}} RAM",
     "noReadings": "noch keine Speichermessungen",
     "noneInMemory": "Keine Modelle belegen Speicher",
@@ -536,7 +536,7 @@
     "listSupporting": "Wählen Sie einen Prozess aus, um dessen Ausgabe zu lesen.",
     "listFailed": "Die Prozesse konnten nicht aufgelistet werden: {{message}}",
     "noProcessesTitle": "Kein Prozess hat etwas ausgegeben",
-    "noProcessesBody": "Ein Backend-Prozess startet, wenn ein Modell geladen wird. Laden Sie ein Modell von",
+    "noProcessesBody": "Beim Laden eines Modells startet ein Backend-Prozess. Laden Sie ein Modell über die Seite",
     "noProcessesLink": "Installierte Modelle",
     "process": "Prozess",
     "stream": "Stream",

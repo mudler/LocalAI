@@ -33,7 +33,7 @@
       "assistant": "vom Assistenten"
     },
     "open": "Öffnen",
-    "pinFailed": "Die Pin-Nadel wurde nicht gespeichert: {{message}}",
+    "pinFailed": "Die Fixierung wurde nicht gespeichert. {{message}}",
     "ask": "Bitten Sie den Assistenten, dies zu ändern",
     "list": "Ihre Seiten"
   },
@@ -187,8 +187,8 @@
     "makeStart": "Als meine erste angeheftete Seite festlegen",
     "startAlone": "Es ist deine einzige angeheftete Seite.",
     "startFailed": "Die Startseite konnte nicht gespeichert werden: {{message}}",
-    "runsAsYou": "Läuft als du",
-    "runsAsYouHint": "Die Seite liest und schreibt die Dateien ihres Ordners mit deinen Rechten. Sie hat keinen Zugriff auf das Netzwerk oder deine anderen Dateien.",
+    "runsAsYou": "Wird mit Ihren Berechtigungen ausgeführt",
+    "runsAsYouHint": "Die Seite liest und schreibt Dateien in ihrem Ordner mit Ihren Berechtigungen. Sie kann weder auf das Netzwerk noch auf Ihre anderen Dateien zugreifen.",
     "updated": {
       "you": "aktualisiert {{when}} von Ihnen",
       "assistant": "aktualisiert {{when}} vom Assistenten"

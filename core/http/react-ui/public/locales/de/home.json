@@ -125,7 +125,7 @@
     "hideSection": "Diesen Abschnitt ausblenden"
   },
   "jump": {
-    "heading": "Weiter where you left off",
+    "heading": "Hier weitermachen",
     "models": "Models",
     "modelsSummary": "Explore, install, and manage models",
     "create": "Create",
@@ -138,7 +138,7 @@
     "group": {
       "today": "Heute",
       "yesterday": "Gestern",
-      "week": "Früher diese Woche",
+      "week": "Anfang dieser Woche",
       "older": "Älter"
     },
     "messages_one": "{{count}} Nachricht",
@@ -164,7 +164,7 @@
     },
     "group": {
       "addons": "Apps",
-      "chat": "LLM",
+      "chat": "Chat",
       "models": "Modelle",
       "go": "Zur Seite"
     },
@@ -194,11 +194,11 @@
     },
     "chat": {
       "label": "Alle Chats",
-      "desc": "Finden, umbenennen und Löschen Ihrer Chats"
+      "desc": "Chats suchen, umbenennen und löschen"
     },
     "assistant": {
       "label": "Per Chat verwalten",
-      "desc": "Modelle installieren und konfigurieren durch Gespräch"
+      "desc": "Modelle im Gespräch installieren und konfigurieren"
     },
     "gallery": {
       "label": "Galerie durchsuchen",
@@ -214,7 +214,7 @@
     },
     "stop": {
       "label": "Ein Modell stoppen",
-      "desc": "Speicher freugeben durch Entladen eines Modells"
+      "desc": "Speicher durch Entladen eines Modells freigeben"
     },
     "settings": {
       "label": "Einstellungen",
@@ -241,7 +241,7 @@
     "loadFailedTitle": "{{appName}} konnte Ihre Modelle nicht laden",
     "loadFailedBody": "Der Server hat nicht geantwortet. Prüfen Sie, ob er läuft, und versuchen Sie es erneut.",
     "retry": "Erneut versuchen",
-    "stagingFailedTitle": "{{name}} konnte nicht Vorbereitet werden",
+    "stagingFailedTitle": "{{name}} konnte nicht vorbereitet werden",
     "stagingFailedBody": "Das Modell konnte nicht an einen Knoten gesendet werden. Nichts anderes wurde geändert.",
     "stagingFailedBodyNode": "Das Modell konnte nicht an {{node}} gesendet werden. Nichts anderes wurde geändert.",
     "openActivity": "Aktivität öffnen",
@@ -272,7 +272,7 @@
     "label": "Modell",
     "heading": "Chat-Modelle",
     "noMatch": "Kein Modell passt.",
-    "warm": "warm",
+    "warm": "bereits im Speicher",
     "cold": "Nicht geladen",
     "loadedNow": "Jetzt geladen",
     "installed": "Installiert",
@@ -353,7 +353,7 @@
     "progress": "Fortschritt von {{name}}",
     "staging": "{{name}} wird übertragen",
     "stagingTo": "auf {{node}}",
-    "failed": "Konnte nicht Vorbereitet werden",
+    "failed": "konnte nicht vorbereitet werden",
     "firstRun": "Keine Modelle laufen. Speichernutzung wird hier angezeigt, sobald ein Modell geladen wird."
   },
   "library": {
