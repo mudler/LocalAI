@@ -106,8 +106,10 @@ test('two connectors that offer a tool of the same name still let the model call
 })
 
 // A connector marked agents only is for saved agents: every form that builds
-// an agent's list offers it by name, and a chat with no agent does not.
-test('a connector for agents only can be given to an agent, and a new chat does not offer it', async ({ page, request }) => {
+// an agent's list offers it by name, and a chat with no agent does not. Two
+// tests, because one with every page load of both does not fit the time of a
+// test on a slow runner.
+async function addAgentsOnlyPair(request) {
   await setAllowPrivate(request, true)
   const stamp = Date.now().toString(36)
   const add = async (name, agentsOnly) => {
@@ -119,55 +121,71 @@ test('a connector for agents only can be given to an agent, and a new chat does 
   const shared = `shared-${stamp}`
   const ledgerId = await add(ledger, true)
   const sharedId = await add(shared, false)
-  const agentName = `books-${stamp}`
-  let agentId, projectId
-  const stored = async () => (await (await request.get(`/api/chats/agents/${agentId}`)).json()).mcp_servers || []
-  const picker = page.getByTestId('agent-mcp-picker')
-  const sw = (name) => picker.getByRole('switch', { name, exact: true })
+  const remove = async () => {
+    await request.delete(`/api/chats/mcp-connectors/${ledgerId}`)
+    await request.delete(`/api/chats/mcp-connectors/${sharedId}`)
+  }
+  return { stamp, ledger, shared, ledgerId, sharedId, remove }
+}
+
+const agentSwitch = (page, name) => page.getByTestId('agent-mcp-picker').getByRole('switch', { name, exact: true })
+
+test('a connector for agents only is not offered in a new chat, or in a project that does not list it', async ({ page, request }) => {
+  const pair = await addAgentsOnlyPair(request)
+  let projectId
   try {
     // A chat with no agent: the composer of a new chat.
     await openNewChat(page)
     const panel = page.getByTestId('chat-tools')
     await panel.getByTestId('chat-tools-button').click()
-    await expect(panel.getByRole('switch', { name: new RegExp(shared) })).toBeVisible()
-    await expect(panel.getByRole('switch', { name: new RegExp(ledger) })).toHaveCount(0)
+    await expect(panel.getByRole('switch', { name: new RegExp(pair.shared) })).toBeVisible()
+    await expect(panel.getByRole('switch', { name: new RegExp(pair.ledger) })).toHaveCount(0)
 
+    // A project with a list of connectors still limits its agents.
+    const made = await request.post('/api/chats/projects', { data: { name: `books-${pair.stamp}`, defaults: { connectors: [pair.sharedId] } } })
+    expect(made.ok()).toBe(true)
+    projectId = (await made.json()).id
+    await page.goto(`/app/agents/new?project=${projectId}`)
+    await expect(agentSwitch(page, pair.shared)).toBeVisible()
+    await expect(agentSwitch(page, pair.ledger)).toHaveCount(0)
+  } finally {
+    if (projectId) await request.delete(`/api/chats/projects/${projectId}`)
+    await pair.remove()
+  }
+})
+
+test('a connector for agents only can be given to an agent and taken away', async ({ page, request }) => {
+  const pair = await addAgentsOnlyPair(request)
+  const sw = agentSwitch(page, pair.ledger)
+  let agentId
+  const stored = async () => (await (await request.get(`/api/chats/agents/${agentId}`)).json()).mcp_servers || []
+  try {
     // The wizard.
     await page.goto('/app/agents/new')
-    await page.getByLabel('Name', { exact: false }).first().fill(agentName)
+    await page.getByLabel('Name', { exact: false }).first().fill(`books-${pair.stamp}`)
     await page.getByLabel('Instructions', { exact: false }).first().fill('Keep the books.')
     await page.getByTestId('wizard-next').click()
     await page.getByTestId('wizard-fine').locator('summary').first().click()
-    await expect(sw(ledger)).not.toBeChecked()
-    await sw(ledger).click()
-    await expect(sw(ledger)).toBeChecked()
+    await expect(sw).not.toBeChecked()
+    await sw.click()
+    await expect(sw).toBeChecked()
     await page.getByTestId('wizard-next').click()
     await page.getByTestId('wizard-next').click()
     await page.getByTestId('wizard-create').click()
     await expect(page).toHaveURL(/\/app\/agents\/(?!new)[^/]+$/)
     agentId = page.url().split('/').pop()
-    expect(await stored()).toEqual([`connector:${ledgerId}`])
+    expect(await stored()).toEqual([`connector:${pair.ledgerId}`])
 
     // The edit page names it, and switches it off.
     await page.goto(`/app/agents/${agentId}/edit`)
-    await expect(sw(ledger)).toBeChecked()
-    await sw(ledger).click()
-    await expect(sw(ledger)).not.toBeChecked()
+    await expect(sw).toBeChecked()
+    await sw.click()
+    await expect(sw).not.toBeChecked()
     await page.getByRole('button', { name: 'Save changes' }).first().click()
     await expect.poll(stored).toEqual([])
-
-    // A project with a list of connectors still limits its agents.
-    const made = await request.post('/api/chats/projects', { data: { name: `books-${stamp}`, defaults: { connectors: [sharedId] } } })
-    expect(made.ok()).toBe(true)
-    projectId = (await made.json()).id
-    await page.goto(`/app/agents/new?project=${projectId}`)
-    await expect(sw(shared)).toBeVisible()
-    await expect(sw(ledger)).toHaveCount(0)
   } finally {
     if (agentId) await request.delete(`/api/chats/agents/${agentId}`)
-    if (projectId) await request.delete(`/api/chats/projects/${projectId}`)
-    await request.delete(`/api/chats/mcp-connectors/${ledgerId}`)
-    await request.delete(`/api/chats/mcp-connectors/${sharedId}`)
+    await pair.remove()
   }
 })
 
