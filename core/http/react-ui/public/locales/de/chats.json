@@ -1290,6 +1290,7 @@
     },
     "askAgain": "Erneut anfragen",
     "askAgainText": "Bitte schlage diese Änderung noch einmal vor, die Datei hat sich inzwischen geändert: {{summary}} ({{target}})",
+    "askAgainDeliveryText": "Bitte schlage diese Änderung noch einmal vor: {{summary}}",
     "announce": {
       "applied": "Änderung angewendet.",
       "dismissed": "Änderung abgelehnt.",

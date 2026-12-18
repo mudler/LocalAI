@@ -1290,6 +1290,7 @@
     },
     "askAgain": "Pedir de nuevo",
     "askAgainText": "Por favor, propón este cambio de nuevo; el archivo ha cambiado desde entonces: {{summary}} ({{target}})",
+    "askAgainDeliveryText": "Vuelve a proponer este cambio: {{summary}}",
     "announce": {
       "applied": "Cambio aplicado.",
       "dismissed": "Cambio descartado.",

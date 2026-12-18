@@ -1666,6 +1666,7 @@
     },
     "askAgain": "Yeniden iste",
     "askAgainText": "Lütfen bu değişikliği yeniden öner, dosya o zamandan beri değişti: {{summary}} ({{target}})",
+    "askAgainDeliveryText": "Lütfen bu değişikliği yeniden önerin: {{summary}}",
     "announce": {
       "applied": "Değişiklik uygulandı.",
       "dismissed": "Değişiklik reddedildi.",

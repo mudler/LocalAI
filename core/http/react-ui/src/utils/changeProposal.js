@@ -44,6 +44,9 @@ export const isVoiceProfile = (p) => p?.kind === 'voice_profile'
 // file, so an outdated one has words of its own.
 export const changeWhyKey = (kind, p) => `changes.why.${kind === 'stale' && isDelivery(p) ? 'staleDelivery' : kind}`
 
+// What Ask again sends to the assistant.
+export const askAgainKey = (p) => isDelivery(p) ? 'changes.askAgainDeliveryText' : 'changes.askAgainText'
+
 // A delivery proposal adds or removes a place where an add-on may reach the
 // person. Only their confirmation, from their own tab, writes it.
 export const isDelivery = (p) => p?.kind === 'delivery'

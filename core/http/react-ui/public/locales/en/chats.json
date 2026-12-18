@@ -1666,6 +1666,7 @@
     },
     "askAgain": "Ask again",
     "askAgainText": "Please propose this change again, the file has changed since: {{summary}} ({{target}})",
+    "askAgainDeliveryText": "Please propose this change again: {{summary}}",
     "announce": {
       "applied": "Change applied.",
       "dismissed": "Change dismissed.",

@@ -1666,6 +1666,7 @@
     },
     "askAgain": "重新请求",
     "askAgainText": "请重新提议这项更改，文件此后已变化：{{summary}}（{{target}}）",
+    "askAgainDeliveryText": "请重新提出此项更改：{{summary}}",
     "announce": {
       "applied": "更改已应用。",
       "dismissed": "更改已拒绝。",

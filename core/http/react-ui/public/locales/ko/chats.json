@@ -1290,6 +1290,7 @@
     },
     "askAgain": "다시 요청",
     "askAgainText": "파일이 그 사이 바뀌었으니 이 변경을 다시 제안해 주세요: {{summary}} ({{target}})",
+    "askAgainDeliveryText": "이 변경을 다시 제안해 주세요: {{summary}}",
     "announce": {
       "applied": "변경을 적용했습니다.",
       "dismissed": "변경을 거절했습니다.",

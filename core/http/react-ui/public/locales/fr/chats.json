@@ -1290,6 +1290,7 @@
     },
     "askAgain": "Redemander",
     "askAgainText": "Merci de proposer à nouveau cette modification, le fichier a changé entre-temps : {{summary}} ({{target}})",
+    "askAgainDeliveryText": "Propose à nouveau ce changement : {{summary}}",
     "announce": {
       "applied": "Modification appliquée.",
       "dismissed": "Modification refusée.",

@@ -1290,6 +1290,7 @@
     },
     "askAgain": "Minta lagi",
     "askAgainText": "Tolong usulkan perubahan ini lagi, berkas sudah berubah sejak itu: {{summary}} ({{target}})",
+    "askAgainDeliveryText": "Ajukan kembali perubahan ini: {{summary}}",
     "announce": {
       "applied": "Perubahan diterapkan.",
       "dismissed": "Perubahan ditolak.",

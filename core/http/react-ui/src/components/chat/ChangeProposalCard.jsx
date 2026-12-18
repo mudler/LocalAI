@@ -3,7 +3,7 @@ import { Suspense, useCallback, useContext, useEffect, useId, useMemo, useState 
 import { Link } from 'react-router-dom'
 import { agentCollectionsApi, chatChangesApi, filesApi } from '../../utils/api'
 import {
-  appliedReceiptKey, byteText, changeWhyKey, CHANGES_EVENT, changeProposalView, estimatePassages, KNOWLEDGE_MAX_BYTES, knowledgeEntryText, isDelivery, deliveryFields, deliveryPlace, isPluginAction, isVoiceProfile, KNOWN_KINDS, KNOWN_SCOPES, previewLines, proposalProject, proposalProposer, scopeOfProposal, sourceOfProposal,
+  appliedReceiptKey, askAgainKey, byteText, changeWhyKey, CHANGES_EVENT, changeProposalView, estimatePassages, KNOWLEDGE_MAX_BYTES, knowledgeEntryText, isDelivery, deliveryFields, deliveryPlace, isPluginAction, isVoiceProfile, KNOWN_KINDS, KNOWN_SCOPES, previewLines, proposalProject, proposalProposer, scopeOfProposal, sourceOfProposal,
   pluginActionFields, targetPath, timeLeft, voiceProfileFields, writesElsewhere,
 } from '../../utils/changeProposal'
 import { diffLines, diffStats, withContext } from '../../utils/lineDiff'
@@ -339,7 +339,7 @@ export default function ChangeProposalCard({ id, initial, t, tick = 0 }) {
         {again && (
           <span className="cx-receipt__acts">
             <Button size="sm" variant="secondary" busy={busy === 'again'} disabled={!!busy}
-              onClick={() => act('again', async () => { await sendToChat(t('changes.askAgainText', { summary: p.summary, target })) }, t('changes.announce.asked'))}
+              onClick={() => act('again', async () => { await sendToChat(t(askAgainKey(p), { summary: p.summary, target })) }, t('changes.announce.asked'))}
             >{t('changes.askAgain')}</Button>
           </span>
         )}
