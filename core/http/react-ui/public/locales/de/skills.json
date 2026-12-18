@@ -70,7 +70,7 @@
       "overview": "Übersicht",
       "instructions": "Anweisungen"
     },
-    "tokens": "Über {{count}} Token",
+    "tokens": "Etwa {{count}} Tokens",
     "tokensTitle": "Schätzung: Zeichen geteilt durch vier",
     "noContent": "Dieser Skill hat keine Anweisungen.",
     "startsWith": "Beginnt mit",

@@ -230,7 +230,7 @@
     "inherit": "heredar",
     "shadowed": "Oculto por otra regla",
     "shadowedTitle": "Otra regla ya gobierna el mismo modelo, por lo que esta no tiene efecto. La ubicación determina dónde se ejecuta una única carga compartida, así que solo puede aplicarse una regla por modelo.",
-    "unsatisfiable": "Insatisfiable hasta {{time}}",
+    "unsatisfiable": "No se puede cumplir hasta {{time}}",
     "unsatisfiableTitle": "El reconciler no pudo satisfacer esta regla (capacidad agotada). Reintenta a {{when}}, o antes si un nodo se une o se va.",
     "edit": "Editar regla",
     "delete": "Eliminar regla",
@@ -263,17 +263,17 @@
     "lede": "Una cadena de conmutación por error sirve un nombre de modelo desde una lista ordenada de destinos y traslada las solicitudes al siguiente saludable. Cuando un worker deja de responder, el enrutador y el monitor de salud ya lo sortean.",
     "lost_one": "{{names}} no está respondiendo.",
     "lost_other": "{{names}} no están respondiendo.",
-    "lostSub": "Último latido {{when}}. Las solicitudes omiten un nodo que no responde.",
+    "lostSub": "Última señal de actividad: {{when}}. Las solicitudes evitan los nodos que no responden.",
     "openNode": "Nodo abierto",
     "policyTitle": "Cuando un nodo deja de responder",
     "policy": {
       "notAnswering": {
-        "title": "Declarado que no responde",
-        "text": "Después de 5 minutos sin latido de forma predeterminada (el umbral de nodo obsoleto). Una comprobación de salud del modelo fallida o una solicitud fallida detecta antes a un worker perdido."
+        "title": "Marcado como «sin respuesta»",
+        "text": "De forma predeterminada, el nodo se considera inactivo tras 5 minutos sin señales de actividad. Un error en la comprobación del modelo o en una solicitud permite detectar antes que el nodo de trabajo ya no responde."
       },
       "requests": {
         "title": "Solicitudes para sus modelos",
-        "text": "Pasa a otro nodo que tenga el modelo cargado. Si ninguno lo tiene, el enrutador lo carga en un nodo adecuado. Una solicitud enviada a un worker que se ha ido se reintenta en otro lugar."
+        "text": "Se envían a otro nodo que ya tenga cargado el modelo. Si ninguno lo tiene, el enrutador lo carga en un nodo con capacidad suficiente. Si el nodo de destino deja de estar disponible, la solicitud se reintenta en otro."
       },
       "replicas": {
         "title": "Réplicas que estaba ejecutando",
@@ -290,7 +290,7 @@
     "tryLoading": "Leyendo las réplicas cargadas…",
     "single_one": "{{count}} modelo se ejecuta en una sola réplica.",
     "single_other": "{{count}} modelos se ejecutan en una sola réplica.",
-    "singleSub": "Si su nodo se va, se detiene hasta que ese nodo vuelve o una carga se ubica en otro lugar.",
+    "singleSub": "Si el nodo deja de estar disponible, el modelo se detiene hasta que el nodo vuelva o el modelo se cargue en otro.",
     "addRule": "Ejecuta 2 réplicas",
     "singleMore": "y {{count}} más."
   },
@@ -348,8 +348,8 @@
     "seeFailover": "Ver conmutación por error",
     "pending": "Esperando aprobación.",
     "pendingSub": "No recibe solicitudes hasta que lo apruebes.",
-    "draining": "Drenando.",
-    "drainingSub": "No acepta modelos nuevos. Cada modelo en él sigue sirviendo hasta que se ejecuta en otro nodo, y luego se va. Reanuda para devolverlo al servicio.",
+    "draining": "Vaciado en curso.",
+    "drainingSub": "No admite modelos nuevos. Cada modelo sigue respondiendo hasta que empieza a ejecutarse en otro nodo y entonces se retira. Pulsa Reanudar para volver a poner el nodo en servicio.",
     "resources": "Recursos del nodo",
     "disk": "Espacio libre en el disco de modelos",
     "noData": "Sin datos",
@@ -363,8 +363,8 @@
     "actions": "Acciones",
     "replicaTitle": "Réplica {{n}} en este nodo",
     "viewLogs": "Ver registros",
-    "unload": "Descargar modelo…",
-    "placementNote": "A dónde van los modelos lo decide el planificador y las",
+    "unload": "Retirar modelo de la memoria…",
+    "placementNote": "La ubicación de los modelos depende del planificador y de las",
     "placementLink": "reglas de ubicación",
     "installedBackends": "Backends instalados",
     "backendsSub": "Motores de ejecución disponibles en este nodo.",
@@ -391,10 +391,10 @@
     "reloadDrain": "se carga en otro nodo sano que encaje mientras este lo sigue sirviendo, y luego deja este nodo. Si no tiene regla y está inactivo (no fijado, sin uso reciente), se elimina en su lugar. Aquí no se compara la memoria libre.",
     "reloadNoneDrain": "no tiene otro nodo sano al que pasar, así que sigue sirviendo aquí hasta el plazo del vaciado y luego se detiene. Si no tiene regla y está inactivo (no fijado, sin uso reciente), se elimina en su lugar.",
     "blockedDrain": "sigue sirviendo aquí hasta el plazo del vaciado y luego se detiene: su regla solo permite {{selector}} y ningún otro nodo sano tiene esas etiquetas.",
-    "title": "Qué sucede si drenar este nodo",
-    "titleDraining": "Qué se ve afectado mientras se drena",
+    "title": "Qué ocurre si vacío este nodo",
+    "titleDraining": "Qué se ve afectado durante el vaciado",
     "titleLost": "Qué implica la pérdida de este nodo",
-    "empty": "Aquí no hay nada cargado y no se está ejecutando ninguna solicitud, así que drenar no cambia nada.",
+    "empty": "No hay modelos cargados ni solicitudes en curso en este nodo, por lo que vaciarlo no cambia nada.",
     "emptyLost": "No había nada cargado en este nodo, así que nada deja de servir.",
     "inflight": "Las {{count}} solicitudes en curso se completan primero. No se envían nuevas aquí.",
     "inflightLost": "Había {{count}} solicitudes en curso en este nodo y no pueden completarse.",
@@ -514,7 +514,7 @@
   },
   "state": {
     "healthy": "Saludable",
-    "draining": "Drenando",
+    "draining": "Vaciado en curso",
     "pending": "Esperando aprobación",
     "down": "No responde",
     "offline": "Sin conexión",
@@ -525,12 +525,12 @@
     "loaded": "Cargado",
     "loading": "Cargando",
     "staging": "Preparando",
-    "unloading": "Descargando",
+    "unloading": "Retirando de la memoria",
     "idle": "Inactivo"
   },
   "actions": {
     "approve": "Aprobar",
-    "drain": "Drenar…",
+    "drain": "Vaciar…",
     "resume": "Reanudar",
     "remove": "Eliminar…",
     "cancel": "Cancelar"
@@ -549,13 +549,13 @@
     "nextAria": "Página siguiente"
   },
   "first": {
-    "title": "Aún no hay nodos registrados",
+    "title": "Aún no hay nodos de trabajo registrados",
     "sub": "Ejecuta un comando en una máquina para añadir capacidad de cálculo. Se registra con esta instancia y aparece aquí automáticamente."
   },
   "bulk": {
     "label": "Nodos seleccionados",
     "selected": "{{count}} seleccionados",
-    "drain": "Drenar seleccionados",
+    "drain": "Vaciar los nodos seleccionados",
     "resume": "Reanudar seleccionados",
     "remove": "Eliminar seleccionados",
     "clear": "Borrar selección",
@@ -565,7 +565,7 @@
     "removing": "Quitando…",
     "result": "{{label}} completado: {{succeeded}} correctos, {{failed}} fallidos, {{skipped}} omitidos",
     "done": {
-      "drain": "Drenar",
+      "drain": "Vaciar",
       "resume": "Reanudar",
       "delete": "Eliminar"
     },
@@ -643,9 +643,9 @@
     "approved": "{{name}} aprobado",
     "approvedOne": "Nodo aprobado",
     "resumed": "Nodo reanudado",
-    "draining": "Nodo configurado como drenando",
+    "draining": "Se ha iniciado el vaciado del nodo",
     "removed": "Nodo eliminado",
-    "unloaded": "Modelo \"{{name}}\" descargado",
+    "unloaded": "Modelo «{{name}}» retirado de la memoria",
     "backendDeleted": "Backend \"{{name}}\" eliminado",
     "loadFailed": "Error al cargar el nodo: {{message}}"
   },
@@ -662,10 +662,10 @@
     "copyAria": "Copiar comando"
   },
   "drain": {
-    "title": "¿Drenar {{name}}?",
-    "desc": "Un nodo en drenaje no acepta modelos nuevos. Los modelos que tiene siguen sirviendo hasta que se ejecutan en otro nodo, y entonces se van. Lo que aún esté aquí al límite se elimina. Un nodo no saludable o sin conexión se drena de inmediato: sus modelos se eliminan ahora.",
-    "confirm": "Drenar nodo",
-    "pending": "Drenando…",
+    "title": "¿Vaciar el nodo {{name}}?",
+    "desc": "Durante el vaciado, el nodo no admite modelos nuevos. Cada modelo sigue respondiendo hasta que empieza a ejecutarse en otro nodo y entonces se retira. Al vencer el plazo se retiran los modelos restantes. Si el nodo no funciona correctamente o está desconectado, se retiran todos sus modelos de inmediato.",
+    "confirm": "Vaciar nodo",
+    "pending": "Vaciando…",
     "undo": "Puedes reanudar el nodo en cualquier momento."
   },
   "remove": {
@@ -677,10 +677,10 @@
     "pending": "Quitando…"
   },
   "unload": {
-    "title": "Descargar modelo",
-    "message": "¿Descargar \"{{name}}\" de {{node}}?",
-    "busy": "\"\"{{name}}\" tiene {{count}} solicitud(es) en curso. Descargarlas interrumpe las solicitudes. ¿Continuar?",
-    "confirm": "Descargar"
+    "title": "Retirar modelo de la memoria",
+    "message": "¿Retirar «{{name}}» de la memoria de {{node}}?",
+    "busy": "Hay {{count}} solicitudes en curso para «{{name}}». Si retiras el modelo de la memoria, se interrumpirán. ¿Continuar?",
+    "confirm": "Retirar de la memoria"
   },
   "backendDelete": {
     "title": "Eliminar backend",
@@ -741,7 +741,7 @@
     "routingDefault": "Predeterminado (configuración del clúster)",
     "routingRound": "Por turnos",
     "routingPrefix": "Caché de prefijo",
-    "routingHelp": "La caché de prefijo envía al mismo réplica las solicitudes que comparten un prefijo para reutilizar su caché KV, y vuelve a round robin cuando las réplicas están desequilibradas.",
+    "routingHelp": "La caché de prefijos dirige las solicitudes que comparten un prefijo a la misma réplica para reutilizar su caché KV. Si la carga se desequilibra, se vuelve a la distribución por turnos.",
     "minPrefix": "Coincidencia mínima de prefijo",
     "minPrefixHelp": "Proporción del prompt (de 0 a 1) que debe coincidir con un prefijo en caché antes de que se aplique la afinidad. 0 hereda el valor predeterminado.",
     "balanceAbs": "Umbral absoluto de equilibrio",

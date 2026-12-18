@@ -416,7 +416,7 @@
       "noTrafficShort": "No hay solicitudes en este periodo.",
       "noKeysYet": "Cuando lleguen solicitudes, las verás desglosadas aquí.",
       "createKey": "Crea tu primera clave de API",
-      "truncatedWarning": "Mostrando las 200 principales claves. Aplica un filtro para afinar más."
+      "truncatedWarning": "Se muestran las 200 claves principales. Aplica un filtro para acotar los resultados."
     }
   },
   "operate": {

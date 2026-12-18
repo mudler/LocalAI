@@ -49,8 +49,8 @@
       "reloading": "Ricaricamento…",
       "enable": "Abilita modello",
       "disable": "Disabilita modello",
-      "pin": "Fissa (impedisce lo scaricamento inattivo)",
-      "unpin": "Rilascia (consente lo scaricamento inattivo)",
+      "pin": "Fissa in memoria anche quando il modello è inattivo",
+      "unpin": "Consenti la rimozione dalla memoria in caso di inattività",
       "edit": "Modifica configurazione",
       "logs": "Log del backend",
       "delete": "Elimina modello",
@@ -162,7 +162,7 @@
     "summary": "{{n}} modelli suggeriti",
     "bestFit": "Compatibilità ottimale",
     "alternative": "Anche compatibile",
-    "more": "Altri {{count}} che entrano",
+    "more": "Altri {{count}} compatibili",
     "fewer": "Mostra meno"
   },
   "stats": {
@@ -212,7 +212,7 @@
     "detection": "Rilevamento",
     "vad": "VAD",
     "ner": "NER",
-    "fitsMemory": "Entrano in memoria"
+    "fitsMemory": "Entra in memoria"
   },
   "search": {
     "placeholder": "Cerca modelli...",
@@ -428,7 +428,7 @@
     },
     "moe": {
       "title": "Esperti (MoE)",
-      "keepOn": "Mantieni esperti attivi",
+      "keepOn": "Posizione degli esperti",
       "modes": {
         "gpu": "GPU",
         "some": "Alcuni strati su CPU",
@@ -436,7 +436,7 @@
       },
       "autoHint": "Auto-fit può spostare automaticamente gli esperti nella memoria di sistema. Una scelta esplicita qui ha la priorità.",
       "layers": "Strati con esperti su CPU",
-      "sliderValue": "Esperti dei primi {{count}} strati su {{total}} su CPU",
+      "sliderValue": "Esperti dei primi {{count}} livelli su {{total}} sulla CPU",
       "sliderShort": "{{count}} su {{total}}",
       "noSlider": "Il numero di strati di questo modello non è riportato, quindi non è presente uno slider. Inserisci un numero di strati.",
       "cache": "Cache esperti",
@@ -468,7 +468,7 @@
     "noSlider": "Il conteggio dei livelli di questo modello non è riportato, quindi non c'è uno slider. Inserisci un numero, oppure usa Tutti i livelli, che scrive {{all}}.",
     "context": "Dimensione del contesto",
     "contextTokens": "Dimensione del contesto in token",
-    "contextHint": "Alimenta la KV cache nelle barre sottostanti.",
+    "contextHint": "Determina le dimensioni della cache KV nei grafici a barre qui sotto.",
     "contextUnset": "Non impostato. La stima usa {{context}}.",
     "split": {
       "title": "Diviso tra le GPU",
@@ -492,7 +492,7 @@
       "gpu": "GPU, {{name}}",
       "gpuNamed": "GPU {{index}}, {{name}}",
       "ram": "Memoria di sistema",
-      "freeAfter": "{{amount}} liberi dopo",
+      "freeAfter": "{{amount}} disponibili dopo il caricamento",
       "over": "{{amount}} in eccesso",
       "aria": "{{name}}: {{parts}}, su {{capacity}}"
     },
@@ -699,14 +699,14 @@
     "toasts": {
       "queued_one": "L'eliminazione di {{models}} è in coda. Inizia quando terminano le operazioni sui modelli in corso, e fino ad allora i file restano sul disco. Attività ne mostra l'avanzamento.",
       "queued_other": "L'eliminazione di {{count}} modelli è in coda: {{models}}. Inizia quando terminano le operazioni sui modelli in corso, e fino ad allora i file restano sul disco. Attività ne mostra l'avanzamento.",
-      "undoMessage_one": "Rimosso {{count}} modello. {{amount}} è liberato allo scadere del tempo di annullamento in {{seconds}} s.",
-      "undoMessage_other": "Rimossi {{count}} modelli. {{amount}} viene liberato allo scadere del periodo di annullamento in {{seconds}} s.",
+      "undoMessage_one": "Rimosso {{count}} modello. Tra {{seconds}} s scadrà il termine per annullare l’operazione e si libereranno {{amount}}.",
+      "undoMessage_other": "Rimossi {{count}} modelli. Tra {{seconds}} s scadrà il termine per annullare l’operazione e si libereranno {{amount}}.",
       "removing_one": "Eliminazione di {{count}} modello...",
       "removing_other": "Eliminazione di {{count}} modelli...",
       "removed_one": "Eliminato {{count}} modello.",
       "removed_other": "Eliminati {{count}} modelli.",
       "failed": "Impossibile eliminare {{model}}: {{message}}",
-      "skipped": "Non eliminato, perché nel frattempo sono stati caricati: {{models}}",
+      "skipped": "Questi modelli non sono stati eliminati perché nel frattempo sono stati caricati: {{models}}",
       "abandoned_one": "Hai lasciato la pagina, quindi {{count}} modello non è stato eliminato.",
       "abandoned_other": "Hai lasciato la pagina, quindi {{count}} modelli non sono stati eliminati."
     },
@@ -753,15 +753,15 @@
       },
       "call": {
         "title": "La tua chiamata",
-        "hint": "Nulla le usa e nessuno è cargato. LocalAI non sa quando li hai usati, quindi decidi tu."
+        "hint": "Nessuno di questi modelli è in uso o caricato in memoria. LocalAI non sa quando li hai usati l’ultima volta. Decidi tu se eliminarli."
       }
     },
     "reason": {
       "duplicate": "Un'altra build è installata: {{keep}}. LocalAI sceglierebbe quella su questo host.",
       "disabledGallery": "Disabilitato e non usato. Può essere scaricato di nuovo.",
       "disabledLocal": "Disabilitato e non usato. Non è nella gallery, quindi non può essere scaricato di nuovo.",
-      "idleGallery": "Non cargato e non usato da nulla. Può essere scaricato di nuovo.",
-      "idleLocal": "Non cargato e non usato da nulla. Non è nella gallery, quindi non può essere scaricato di nuovo.",
+      "idleGallery": "Il modello non è caricato né in uso. Puoi scaricarlo di nuovo.",
+      "idleLocal": "Il modello non è caricato né in uso. Non è nella galleria, quindi non puoi scaricarlo di nuovo.",
       "unverified": "Impossibile verificare gli agenti o le attività.",
       "running": "Caricato ora.",
       "pinned": "Fissato.",
@@ -779,7 +779,7 @@
     },
     "empty": {
       "title": "Nulla da liberare",
-      "text": "Ogni modello installato è cargato, fissato o in uso, oppure nessuno è installato."
+      "text": "Tutti i modelli installati sono caricati, fissati o in uso, oppure non è installato alcun modello."
     },
     "effect": {
       "none": "Niente selezionato",
@@ -787,7 +787,7 @@
       "couldFreeUnknown": "{{count}} modelli potrebbero essere rimossi. Le loro dimensioni non sono note.",
       "selected_one": "{{count}} modello selezionato",
       "selected_other": "{{count}} modelli selezionati",
-      "frees": "Libera {{freed}}. {{after}} liberi dopo, da {{now}}.",
+      "frees": "Libera {{freed}}. Lo spazio libero passerà da {{now}} a {{after}}.",
       "freesNoDisk": "Libera {{freed}}.",
       "unknown_one": "La dimensione di {{count}} è sconosciuta e non è conteggiata.",
       "unknown_other": "Le dimensioni di {{count}} sono sconosciute e non sono conteggiate.",
@@ -802,7 +802,7 @@
       "title_one": "Rimuovere {{count}} modello?",
       "title_other": "Rimuovere {{count}} modelli?",
       "caption": "Modelli da rimuovere, motivo e dimensione",
-      "effect": "Questo libera {{freed}}. Avrai {{after}} liberi, da {{now}}.",
+      "effect": "Questa operazione libera {{freed}}. Lo spazio disponibile passerà da {{now}} a {{after}}.",
       "effectNoDisk": "Questo libera {{freed}}.",
       "unknownSizes_one": "La dimensione di {{count}} modello è sconosciuta e non è conteggiata.",
       "unknownSizes_other": "Le dimensioni di {{count}} modelli sono sconosciute e non sono conteggiate.",
@@ -908,7 +908,7 @@
     "sizeEstimateTitle": "Stima basata sulle dimensioni dei file della galleria. La dimensione su disco non è stata letta.",
     "sizeOnDiskTitle": "{{exact}} su disco",
     "sharedSize": "{{size}} condiviso",
-    "sharedSizeTitle": "{{size}} dei file di questo modello sono usati anche da {{models}}. Rimuovendo questo modello restano su disco.",
+    "sharedSizeTitle": "I file di questo modello condivisi con {{models}} occupano {{size}}. Rimarranno sul disco anche se rimuovi il modello.",
     "columns": {
       "size": "Dimensione",
       "fit": "Compatibilità con contesto di {{context}}"
@@ -1066,7 +1066,7 @@
     },
     "fit": {
       "fitsGpu": "Entra nella GPU",
-      "fitsMemory": "Entrano in memoria",
+      "fitsMemory": "Entra in memoria",
       "spill": "Passa in parte alla CPU",
       "over": "Non entra",
       "fitsText": "{{need}} necessari su {{free}} disponibili in un contesto di {{context}}. {{spare}} di margine.",
@@ -1096,14 +1096,14 @@
       "unavailableInstalled": "Il server non è stato in grado di leggere i file di questo modello. Potrebbero essere mancanti, in fase di download o in un formato non coperto dalla stima."
     },
     "variants": {
-      "caption": "Build di questo modello con dimensione e adattamento",
+      "caption": "Versioni di questo modello con dimensioni e compatibilità",
       "build": "Build",
       "chosen": "Build scelta",
       "choose": "Usa la build {{build}}",
       "fit": "Adattamento",
       "fitAt": "L'adattamento è mostrato con un contesto di {{context}}",
       "fitsGpu": "Entra nella GPU",
-      "fitsMemory": "Entrano in memoria",
+      "fitsMemory": "Entra in memoria",
       "fitsServer": "Compatibile",
       "spill": "+{{amount}} GB su CPU",
       "over": "{{amount}} GB in eccesso",
@@ -1120,7 +1120,7 @@
     "files": {
       "title": "File su disco",
       "view": "Vedi i file",
-      "caption": "File su cui {{model}} usa su disco, con la loro dimensione e stato",
+      "caption": "File usati da {{model}} sul disco, con dimensioni e stato",
       "total": "{{size}} in {{count}} file",
       "total_other": "{{size}} in {{count}} file",
       "sharedWith": "Usato anche da",

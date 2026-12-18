@@ -49,8 +49,8 @@
       "reloading": "Recargando…",
       "enable": "Habilitar modelo",
       "disable": "Deshabilitar modelo",
-      "pin": "Fijar (evitar la descarga por inactividad)",
-      "unpin": "Liberar (permitir la descarga por inactividad)",
+      "pin": "Fijar en memoria incluso durante los periodos de inactividad",
+      "unpin": "Permitir que el modelo se retire de la memoria por inactividad",
       "edit": "Editar configuración",
       "logs": "Registros del backend",
       "delete": "Eliminar modelo",
@@ -212,7 +212,7 @@
     "detection": "Detección",
     "vad": "VAD",
     "ner": "NER",
-    "fitsMemory": "Cabes en memoria"
+    "fitsMemory": "Cabe en memoria"
   },
   "search": {
     "placeholder": "Buscar modelos...",
@@ -428,7 +428,7 @@
     },
     "moe": {
       "title": "Expertos (MoE)",
-      "keepOn": "Mantener expertos en",
+      "keepOn": "Ubicación de los expertos",
       "modes": {
         "gpu": "GPU",
         "some": "Algunas capas en CPU",
@@ -468,7 +468,7 @@
     "noSlider": "El número de capas de este modelo no se informa, así que no hay control deslizante. Introduce un número o usa Todas las capas, que escribe {{all}}.",
     "context": "Tamaño del contexto",
     "contextTokens": "Tamaño de contexto en tokens",
-    "contextHint": "Alimenta la caché KV en las barras siguientes.",
+    "contextHint": "Determina el tamaño de la caché KV en las barras de abajo.",
     "contextUnset": "Sin definir. La estimación usa {{context}}.",
     "split": {
       "title": "Repartir entre GPUs",
@@ -492,7 +492,7 @@
       "gpu": "GPU, {{name}}",
       "gpuNamed": "GPU {{index}}, {{name}}",
       "ram": "Memoria del sistema",
-      "freeAfter": "{{amount}} libres tras",
+      "freeAfter": "{{amount}} disponibles después de la carga",
       "over": "{{amount}} de más",
       "aria": "{{name}}: {{parts}}, de un total de {{capacity}}"
     },
@@ -706,7 +706,7 @@
       "removed_one": "Se ha eliminado {{count}} modelo.",
       "removed_other": "Se han eliminado {{count}} modelos.",
       "failed": "No se pudo eliminar {{model}}: {{message}}",
-      "skipped": "No se ha eliminado, porque los modelos estaban cargados en ese momento: {{models}}",
+      "skipped": "No se eliminaron porque se cargaron mientras tanto: {{models}}",
       "abandoned_one": "Has salido de la página, así que no se ha eliminado {{count}} modelo.",
       "abandoned_other": "Has salido de la página, por lo que no se han eliminado {{count}} modelos."
     },
@@ -787,7 +787,7 @@
       "couldFreeUnknown": "Se podrían eliminar {{count}} modelos. Sus tamaños se desconocen.",
       "selected_one": "{{count}} modelo seleccionado",
       "selected_other": "{{count}} modelos seleccionados",
-      "frees": "Libera {{freed}}. Quedan {{after}} libres, más que los {{now}} actuales.",
+      "frees": "Libera {{freed}}. El espacio libre pasará de {{now}} a {{after}}.",
       "freesNoDisk": "Libera {{freed}}.",
       "unknown_one": "El tamaño de {{count}} se desconoce y no se cuenta.",
       "unknown_other": "Los tamaños de {{count}} se desconocen y no se cuentan.",
@@ -802,7 +802,7 @@
       "title_one": "¿Eliminar {{count}} modelo?",
       "title_other": "¿Eliminar {{count}} modelos?",
       "caption": "Modelos a eliminar, motivo y tamaño",
-      "effect": "Esto libera {{freed}}. Tendrás {{after}} libres, más que los {{now}} actuales.",
+      "effect": "Esta operación libera {{freed}}. El espacio disponible pasará de {{now}} a {{after}}.",
       "effectNoDisk": "Esto libera {{freed}}.",
       "unknownSizes_one": "El tamaño de {{count}} modelo se desconoce y no se cuenta.",
       "unknownSizes_other": "El tamaño de {{count}} modelos se desconoce y no se cuenta.",
@@ -1066,7 +1066,7 @@
     },
     "fit": {
       "fitsGpu": "Cabe en la GPU",
-      "fitsMemory": "Cabes en memoria",
+      "fitsMemory": "Cabe en memoria",
       "spill": "Pasa parte a la CPU",
       "over": "No cabe",
       "fitsText": "{{need}} necesarios de {{free}} disponibles en un contexto de {{context}}. {{spare}} de margen.",
@@ -1101,9 +1101,9 @@
       "chosen": "Compilación elegida",
       "choose": "Usar la compilación {{build}}",
       "fit": "Ajuste",
-      "fitAt": "El ajuste se muestra en un contexto de {{context}}",
+      "fitAt": "La compatibilidad se calcula para un contexto de {{context}}",
       "fitsGpu": "Cabe en la GPU",
-      "fitsMemory": "Cabes en memoria",
+      "fitsMemory": "Cabe en memoria",
       "fitsServer": "Cabe",
       "spill": "+{{amount}} GB en CPU",
       "over": "{{amount}} GB de más",

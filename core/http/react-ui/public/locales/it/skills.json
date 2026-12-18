@@ -62,17 +62,17 @@
   "pane": {
     "loading": "Loading...",
     "loadFailed": "Impossibile leggere la skill.",
-    "tokensExplain": "Una chat legge una skill solo quando un'attività corrisponde alla sua descrizione, quindi non aggiunge nulla fino a quel momento. Circa {{count}} token quando letta (stima).",
-    "back": "Tutte le competenze",
-    "pick": "Scegli uno skill per vederne il contenuto e chi lo usa.",
-    "tabs": "Sezioni dello skill",
+    "tokensExplain": "La chat legge una skill solo quando un’attività corrisponde alla sua descrizione. Fino ad allora la skill non occupa spazio nel contesto. La lettura richiede circa {{count}} token.",
+    "back": "Tutte le skill",
+    "pick": "Scegli una skill per leggerne il contenuto e vedere chi la usa.",
+    "tabs": "Sezioni della skill",
     "tab": {
       "overview": "Panoramica",
       "instructions": "Istruzioni"
     },
     "tokens": "Circa {{count}} token",
     "tokensTitle": "Stima: caratteri diviso quattro",
-    "noContent": "Questo skill non ha istruzioni.",
+    "noContent": "Questa skill non contiene istruzioni.",
     "startsWith": "Inizia con",
     "showAll": "Mostra tutte le istruzioni"
   },
@@ -83,7 +83,7 @@
     "basic": "Informazioni di base",
     "content": "Content",
     "layer": "Layer",
-    "layerHelp": "Personale è solo tuo. Condiviso è letto da tutti gli utenti.",
+    "layerHelp": "Le skill personali sono visibili solo a te. Tutti gli utenti possono leggere quelle condivise.",
     "name": "Nome (minuscole, solo trattini)",
     "nameLocked": "Il nome non può essere modificato dopo la creazione.",
     "description": "Descrizione (quando usarla)",
@@ -131,8 +131,8 @@
     "countAll_other": "{{count}} skill",
     "countOf": "{{shown}} di {{total}} skill",
     "menu": "Azioni per {{name}}",
-    "label": "Competenze",
-    "none": "Nessuno skill corrisponde."
+    "label": "Skill",
+    "none": "Nessuna skill corrispondente."
   },
   "filters": {
     "label": "Mostra",

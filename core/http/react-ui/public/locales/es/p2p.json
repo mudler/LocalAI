@@ -144,7 +144,7 @@
       "passOn": "Registrado en {{relay}}, válido {{ttl}}, un solo uso",
       "passUnreachable": "Ninguno: {{relay}} no respondió",
       "passNone": "Ninguno",
-      "hints": "Perforación de agujeros",
+      "hints": "Apertura de puertos mediante hole punching",
       "hintsSome_one": "A través de {{count}} relay público",
       "hintsSome_other": "A través de {{count}} relays públicos",
       "hintsNone": "Ningún relay público",

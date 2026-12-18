@@ -130,7 +130,7 @@
     "installedBackendNote": "Instalado como backend en este nodo. Los modelos pueden usarlo ahora.",
     "confirmBackendBody": "La versión {{version}} del backend de la biblioteca {{library}} se descargará, se verificará con su digest y firma, y se instalará en este nodo. La galería de backends no se modifica.",
     "confirmBackendNote": "Un backend ejecuta código nativo con los permisos de LocalAI. Instálalo solo desde una biblioteca en la que confíes.",
-    "backendFailed": "El complemento no se instaló.",
+    "backendFailed": "No se instaló el backend.",
     "alias": "Alias",
     "kindLabel": "Kind",
     "installedOn": "{{name}} está instalado y activado.",

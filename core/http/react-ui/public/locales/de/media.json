@@ -64,8 +64,8 @@
       "noModel": "Kein Modell installiert",
       "size": "Größe",
       "count": "Wie viele",
-      "countOption_one": "{{count}} image",
-      "countOption_other": "{{count}} images",
+      "countOption_one": "{{count}} Bild",
+      "countOption_other": "{{count}} Bilder",
       "startFrom": "Ausgangsbasis",
       "sourceNone": "Von Null aus starten",
       "sourceOnPage": "Auf der nächsten Seite eine Datei hinzufügen",
@@ -87,8 +87,8 @@
           "text": "Ein Fischerhafen im Morgenlicht, Pastellhäuser, lange Spiegelungen, 35-mm-Filmkorn"
         },
         {
-          "label": "Papierbögen-Berge",
-          "text": "Papierschritt-Berge in geschichteten Türkis- und Bernsteintönen, sanfter Dunst"
+          "label": "Berge als Scherenschnitt",
+          "text": "Berglandschaft aus mehreren Lagen Papier in Petrol- und Bernsteintönen, leichter Dunst"
         },
         {
           "label": "Makro-Farn",
@@ -131,7 +131,7 @@
     },
     "install": {
       "title": "Kein {{type}}-Modell installiert",
-      "size": "ist {{size}} groß und wird heruntergeladen.",
+      "size": "hat eine Downloadgröße von {{size}}.",
       "sizeUnknown": "hat keine Download-Größe angegeben.",
       "need": "Es benötigt etwa {{need}} Speicher, während es läuft.",
       "needUnknown": "Sein Speicherbedarf ist nicht angegeben.",
@@ -147,10 +147,10 @@
     },
     "work": {
       "title": "Ihre Arbeit",
-      "results_one": "{{count}} result",
-      "results_other": "{{count}} results",
-      "nResults_one": "{{count}} result",
-      "nResults_other": "{{count}} results",
+      "results_one": "{{count}} Ergebnis",
+      "results_other": "{{count}} Ergebnisse",
+      "nResults_one": "{{count}} Ergebnis",
+      "nResults_other": "{{count}} Ergebnisse",
       "group": "Zugehörige Ergebnisse gruppieren",
       "clear": "Verlauf löschen",
       "clearTitle": "Arbeitsverlauf löschen?",
@@ -180,8 +180,8 @@
     },
     "lineage": {
       "back": "Ihre Arbeit",
-      "sub_one": "{{count}} result",
-      "sub_other": "{{count}} Ergebnisse, die voneinander stammt",
+      "sub_one": "{{count}} Ergebnis",
+      "sub_other": "{{count}} Ergebnisse, die aufeinander aufbauen",
       "subOne": "Ein Ergebnis",
       "board": "Wie diese Ergebnisse erstellt wurden, vom Prompt links",
       "prompt": "Prompt",
@@ -313,7 +313,7 @@
         "quality": "Qualität",
         "background": "Hintergrund",
         "voice": "Stimme",
-        "instructions": "Zustellung",
+        "instructions": "Sprechweise",
         "mode": "Modus",
         "caption": "Beschriftung",
         "lyrics": "Songtext",
@@ -338,7 +338,7 @@
       "from": "von",
       "fromGone": "aus einem Resultat, das sich nicht mehr in diesem Browser befindet ({{edge}})",
       "failed": {
-        "title": "Das nicht abgeschlossen wurde",
+        "title": "Der Vorgang wurde nicht abgeschlossen",
         "note": "Ihre Eingabeaufforderung und Einstellungen sind noch vorhanden.",
         "retry": "Erneut versuchen",
         "traces": "Traces für Details anzeigen"
@@ -358,10 +358,10 @@
         "noModel": "Bitte wählen Sie ein Modell aus",
         "noAudio": "Bitte wählen Sie eine Audiodatei aus",
         "done": "Audio transformiert",
-        "inputGone": "Der Audio, den der Lauf verwendet hat, befindet sich nicht mehr auf dem Server. Fügen Sie ihn erneut hinzu, um ihn auszuführen.",
+        "inputGone": "Die Audiodatei dieses Laufs ist nicht mehr auf dem Server verfügbar. Fügen Sie sie für einen erneuten Lauf wieder hinzu.",
         "loadReference": "Zuerst eine Referenz laden",
         "noMic": "Dieser Browser stellt das Mikrofon nicht bereit",
-        "recorded": "Das Mikrofon wurde mit der Referenz-Echokanalloption aufgenommen. Drücken Sie Transformieren, um die Echokompensation zu testen.",
+        "recorded": "Das Mikrofonsignal wurde mit dem Echo der Referenzaufnahme aufgezeichnet. Wählen Sie „Transformieren“, um die Echounterdrückung zu testen.",
         "echoFailed": "Echotest fehlgeschlagen: {{message}}",
         "recording": "Aufnahme {{seconds}} s",
         "whyAudio": "Zuerst eine Audiodatei hinzufügen",
@@ -390,7 +390,7 @@
       "model": "Upscaling-Modell",
       "scale": "Skalierung",
       "source": "Quellbild",
-      "loading": "Upscaling…",
+      "loading": "Auflösung wird erhöht…",
       "failed": "Upscaling fehlgeschlagen: {{message}}",
       "noResult": "Es wurde kein Ausgabebild zurückgegeben."
     }
@@ -609,8 +609,8 @@
       "background_black": "Schwarz entfernen",
       "background_white": "Weiß entfernen",
       "advanced": "Erweiterte Einstellungen",
-      "steps": "Form-Schritte",
-      "textureSteps": "Material-Schritte",
+      "steps": "Formschritte",
+      "textureSteps": "Materialschritte",
       "guidance": "Guidance",
       "seed": "Seed",
       "seedPlaceholder": "Zufällig"
@@ -637,7 +637,7 @@
       "noWebgl": "WebGL2 ist in diesem Browser nicht verfügbar – laden Sie die GLB-Datei herunter, um sie anderswo anzuzeigen.",
       "contextLost": "Die 3D-Ansicht hat den GPU-Kontext verloren – laden Sie die Seite neu, um sie wiederherzustellen.",
       "stats": "{{verts}} Vertices · {{tris}} Dreiecke",
-      "hint": "Ziehen: Drehen · Pinienrad/Rad: Zoom · Zwei-Finger-/Rechtsziehen: Verschieben · Doppelklick: Zurücksetzen"
+      "hint": "Ziehen zum Drehen · Zwei Finger zusammenziehen oder Mausrad zum Zoomen · Mit zwei Fingern oder gedrückter rechter Maustaste ziehen zum Verschieben · Doppelklick zum Zurücksetzen"
     },
     "empty": "Generiertes 3D-Modell erscheint hier",
     "toasts": {
@@ -647,9 +647,9 @@
     }
   },
   "voiceLibrary": {
-    "title": "Sprachstimmen",
+    "title": "Stimmen für die Sprachsynthese",
     "subtitle": "Eine Aufnahme und ihr exaktes Transkript. Text-to-Speech-Modelle, die Referenz-Audio akzeptieren, können damit sprechen.",
-    "loadFailed": "Sprachstimmen konnten nicht geladen werden",
+    "loadFailed": "Die Stimmen für die Sprachsynthese konnten nicht geladen werden",
     "loading": "Gespeicherte Persönlichkeiten werden geladen…",
     "listLabel": "Gespeicherte Sprachpersönlichkeiten",
     "status": {
@@ -671,7 +671,7 @@
       "allLanguages": "Alle Sprachen"
     },
     "empty": {
-      "title": "Noch keine Sprachstimmen",
+      "title": "Noch keine Stimmen für die Sprachsynthese",
       "body": "Nehmen Sie eine Einwilligung-Aufnahme auf oder laden Sie eine Einwilligung-Referenz hoch, fügen Sie das exakte Transkript hinzu und verwenden Sie die Stimme über kompatible Text-to-Speech-Modelle hinweg weiter."
     },
     "noResults": {
@@ -720,8 +720,8 @@
       "endpointNote": "Dasselbe Modell, dieselbe Eingabe und dieselben Sprachfelder funktionieren auch mit POST /tts."
     },
     "actions": {
-      "create": "Fügen Sie eine Sprachstimme hinzu",
-      "createFirst": "Fügen Sie Ihre erste Sprachstimme hinzu",
+      "create": "Stimme hinzufügen",
+      "createFirst": "Erste Stimme hinzufügen",
       "retry": "Erneut versuchen",
       "clearFilters": "Filter zurücksetzen",
       "useInTTS": "In Text to Speech verwenden",
@@ -743,8 +743,8 @@
     }
   },
   "voiceCreate": {
-    "title": "Fügen Sie eine Sprachstimme hinzu",
-    "subtitle": "Eine Sprachstimme ist eine oder mehrere saubere Referenz-Clips und ihre exakten Transkripte. Text-to-Speech-Modelle, die Referenz-Audio akzeptieren, können damit sprechen.",
+    "title": "Stimme hinzufügen",
+    "subtitle": "Eine Stimme besteht aus einer oder mehreren störungsfreien Referenzaufnahmen und deren wortgetreuen Transkripten. Sprachsynthesemodelle, die Referenzaufnahmen unterstützen, können diese Stimme verwenden.",
     "references": {
       "add": "Weiteren Referenz hinzufügen",
       "additional": "Referenz {{number}}",
@@ -769,7 +769,7 @@
       "normalizing": "Sichere PCM-WAV wird vorbereitet…",
       "preview": "Normalisierte Referenz",
       "tooLarge": "Diese Datei ist größer als 50 MiB.",
-      "durationError": "Die Sprachreferenz muss zwischen 1 Sekunde und 2 Minuten liegen.",
+      "durationError": "Die Referenzaufnahme muss zwischen 1 Sekunde und 2 Minuten lang sein.",
       "decodeError": "Dieser Browser konnte die ausgewählte Audiodatei nicht dekodieren.",
       "qualityReady": "Empfohlene Länge",
       "qualityHint": "6–30 Sekunden erzeugen in der Regel einen stärkeren Klon"
@@ -783,7 +783,7 @@
       "descriptionPlaceholder": "Ton, Quelle oder beabsichtigte Verwendung",
       "transcript": "Exaktes Transkript",
       "transcriptPlaceholder": "Geben Sie jedes gesprochene Wort der Referenzsequenz ein…",
-      "transcriptHint": "Decken Sie sich exakt mit der Aufnahme. Kein Grammatik-Override, keine Leerstellen oder Füllwörter streichen."
+      "transcriptHint": "Schreiben Sie die Aufnahme wortgetreu ab. Korrigieren Sie weder die Grammatik noch lassen Sie Pausen oder Füllwörter weg."
     },
     "consent": {
       "title": "Ich bestätige, dass diese Stimme geklont werden darf",
@@ -827,15 +827,15 @@
       "upload": "Hochladen",
       "uploadDescription": "Datei hierher ziehen oder",
       "uploadBrowse": "Durchsuchen",
-      "record": "Aufzeichnung",
+      "record": "Aufnehmen",
       "startRecording": "Aufnahme starten",
       "stop": "Stopp",
       "encoding": "Codierung...",
       "clear": "Löschen",
-      "microphoneUnavailable": "Mikrofonerofassung ist in diesem Browser nicht verfügbar.",
+      "microphoneUnavailable": "Dieser Browser unterstützt keine Mikrofonaufnahme.",
       "echoNotice": "Browser wenden häufig standardmäßig ihre eigene WebRTC-Echo-Uncancellation und Rauschunterdrückung an. Dies führt in der Regel zu schlechterer Leistung als LocalVQE auf dem Roaudio auszuführen.",
-      "echoTest": "Echolizt-Test (Mikrofon aufnehmen, während Referenz abgespielt wird)",
-      "stopEchoTest": "Echolizt-Test stoppen"
+      "echoTest": "Echotest (Mikrofon während der Wiedergabe der Referenzaufnahme aufzeichnen)",
+      "stopEchoTest": "Echotest beenden"
     },
     "result": {
       "audio": "Audio",

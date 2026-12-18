@@ -93,11 +93,11 @@
     "downloadLabel": "Descarga",
     "vramLabel": "VRAM al cargar",
     "fit": {
-      "fits": "Cabrá en el espacio libre de {{free}}.",
-      "tight": "Casi cabrá en el espacio libre de {{free}}.",
-      "over": "No cabrá en el espacio libre de {{free}}."
+      "fits": "Cabe en los {{free}} disponibles.",
+      "tight": "Se acerca al límite de {{free}} disponibles.",
+      "over": "Supera los {{free}} disponibles."
     },
-    "diskShort": "Más del espacio libre de {{free}} en el disco de modelos."
+    "diskShort": "Supera los {{free}} disponibles en el disco de modelos."
   },
   "progress": {
     "label": "Progreso de la importación",
