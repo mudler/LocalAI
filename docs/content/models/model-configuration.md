@@ -932,6 +932,54 @@ These llama.cpp options are passed through the `options:` array.
 | `kv_output_reserve` | int | `256` | With paged serving: free cells a request needs beyond its prompt to start, capped at its max tokens. |
 | `paged_preempt` | bool | `true` | With paged serving: preempt and later resume a request when the pool runs out. Keep it on: with `false`, an overflow fails every in-flight stream with HTTP 500. |
 | `yarn_orig_ctx` | int | 0 (model value) | Original context size of the model for YaRN scaling (upstream `--yarn-orig-ctx`). |
+| `ban_scripts` | string | "" | Comma-separated Unicode scripts that the model cannot write: `han`, `hiragana`, `katakana`, `hangul`, `cyrillic`. See [Banned scripts](#banned-scripts). |
+
+#### Banned scripts
+
+`ban_scripts` stops a model from writing in a Unicode script, without a list of
+token IDs. Use it for a model that switches to another language in the middle of
+an answer.
+
+```yaml
+name: my-model
+backend: llama-cpp
+parameters:
+  model: my-model.gguf
+options:
+  - "ban_scripts:han"                  # one script
+  # - "ban_scripts:hiragana,katakana"  # or a list
+```
+
+At model load, the backend reads the vocabulary and finds each token that writes
+a character of these scripts. It gives these tokens a logit bias of minus
+infinity in every request. The log shows the number of banned tokens. An unknown
+script name gives a warning and is ignored.
+
+{{% callout style="warning" %}}
+The model cannot produce a banned script, even when the user asks for it. A
+request to translate into Chinese, to quote a Chinese name or to repeat Chinese
+input gives an answer without Han characters, and that answer can be wrong or
+make no sense. The ban applies to all generated text, which includes reasoning
+and tool call arguments. A request cannot turn it off.
+{{% /callout %}}
+
+Limits:
+
+- The ban is for letters and ideographs. Punctuation that languages share, such
+  as `。` and `，`, stays allowed. `han` also covers the Han characters in
+  Japanese and Korean text.
+- A tokenizer can split one character into two or more tokens. The backend also
+  bans a partial token when every character that it can become is banned. Some
+  first bytes are shared with characters that are not banned, so a rare
+  character can still get through, for example kana or a CJK Extension A
+  ideograph that the model builds byte by byte.
+- A grammar or JSON schema that requires a character of a banned script cannot
+  be completed.
+- Input is not changed. The model can read banned scripts.
+- While a ban or a `logit_bias` is active, the backend does not use its shortcuts
+  for faster sampling. It samples from the full vocabulary as upstream llama.cpp
+  does.
+- The option works with the `llama-cpp` backend.
 
 #### Generic option passthrough
 
