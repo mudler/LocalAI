@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"encoding/json"
 	"slices"
+	"strings"
 )
 
 // ToolRef is a tool of an agent as a switched-off entry is matched against it.
@@ -38,13 +39,34 @@ func (e *ExcludedTool) UnmarshalJSON(b []byte) error {
 
 // Matches says whether the entry switches the tool off. present holds the IDs
 // of the tools of the agent now. The same ID always matches. A tool that only
-// has the name matches when the switched-off one cannot be told apart from
-// it: the entry has no ID, or no tool of the agent has that ID now.
+// has the name, or that another connector serves under the same name of its
+// own, matches when the switched-off one cannot be told apart from it: the
+// entry has no ID, or no tool of the agent has that ID now.
 func (e ExcludedTool) Matches(t ToolRef, present map[string]bool) bool {
 	if e.ID == "" {
 		return e.Name != "" && (e.Name == t.Name || slices.Contains(t.Aliases, e.Name))
 	}
-	return e.ID == t.ID || e.Name != "" && e.Name == t.Name && !present[e.ID]
+	if e.ID == t.ID {
+		return true
+	}
+	// A connector or a server that was added again has a new ID, and may
+	// give its tools other names: what it serves as the same tool stays off.
+	return e.Name != "" && !present[e.ID] && (e.Name == t.Name || sameTool(e.ID, t.ID))
+}
+
+// sameTool says whether two IDs name the same tool of a connector, or of an
+// MCP server, whichever one serves it.
+func sameTool(a, b string) bool {
+	for _, kind := range []string{"connector:", "mcp:"} {
+		x, inA := strings.CutPrefix(a, kind)
+		y, inB := strings.CutPrefix(b, kind)
+		if inA && inB {
+			_, x, _ = strings.Cut(x, "/")
+			_, y, _ = strings.Cut(y, "/")
+			return x != "" && x == y
+		}
+	}
+	return false
 }
 
 // Excludes says whether any entry of list switches the tool off.

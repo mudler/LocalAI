@@ -133,7 +133,8 @@ var _ = Describe("delegated agents that follow their tools", func() {
 		put(inherit)
 		put(`{"agent":"ag1","toolMode":"list","agentTools":["web_search"],"agentToolHashes":{"web_search":"s"},"agentActs":["act.spend"]}`)
 		Expect(stored().Inherits()).To(BeFalse())
-		Expect(stored().Excluded).To(BeEmpty())
+		// What was switched off stays for when the mode is chosen again.
+		Expect(offNames(stored().Excluded)).To(Equal([]string{"send_mail"}))
 	})
 
 	It("refuses the mode for an add-on that does not take it, and reads a stored one as a list", func() {

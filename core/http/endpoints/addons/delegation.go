@@ -1033,7 +1033,9 @@ func checkAgentChoice(ctx context.Context, deps DelegationDeps, owner string, ow
 		out.RunToolsSince = asked.RunToolsSince
 	case out.Mode == delegations.ModeInherit:
 		out.RunToolsSince = was.RunToolsSince
-	case was.Inherits() && !asked.confirmed(was):
+	default:
+		// What was switched off stays off for when the mode is chosen again,
+		// however many saves come between. A tool ticked now is on.
 		out.Excluded = allowNames(was.Excluded, w.AgentTools, now.Tools)
 	}
 	if hadWas && w.ToolMode == "" {
@@ -1093,16 +1095,14 @@ func keepAgentChoice(stored delegations.Delegation, w DelegationAgentChoice, ask
 		}
 		out.Tools = append(out.Tools, was.Tools[i])
 	}
+	// What was switched off stays off, whatever the mode.
+	out.Excluded = slices.Clone(was.Excluded)
 	// The list cannot become "everything" unseen; the reverse narrows.
 	if was.Inherits() {
 		// Nothing that cannot be read is confirmed.
 		out.Mode, out.RunToolsSince = chosenMode(was, w, follows), was.RunToolsSince
-		if out.Mode != delegations.ModeInherit && !asked.confirmed(was) {
-			out.Excluded = slices.Clone(was.Excluded)
-		}
 	}
 	if out.Mode == delegations.ModeInherit {
-		out.Excluded = slices.Clone(was.Excluded)
 		for _, n := range w.ExcludedTools {
 			if !slices.ContainsFunc(was.Excluded, func(e delegations.ExcludedTool) bool { return e.Name == n }) {
 				out.Excluded = append(out.Excluded, delegations.ExcludedTool{Name: n})

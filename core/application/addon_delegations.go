@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/mudler/LocalAI/core/services/addons"
 	"github.com/mudler/LocalAI/core/services/addons/apps"
 	"github.com/mudler/LocalAI/core/services/addons/delegations"
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
@@ -178,13 +179,32 @@ func (a *Application) addonRunPolicy(ctx context.Context, owner, delegationID, a
 	}
 	follows := false
 	if ag.Inherits() {
-		facts, ok, err := a.addonFacts(ctx, d.AddonID)
+		facts, ok, err := a.addonRunFacts(ctx, owner, d.AddonID)
 		if err != nil {
 			return studio.AddonRunPolicy{}, false, err
 		}
 		follows = ok && followsAgent(facts, ag)
 	}
 	return agentRunPolicy(d.AddonID, ag, follows), true, nil
+}
+
+// addonRunFacts is addonFacts for the runs of owner, which a frontend that
+// does not own the add-ons has too: it reads the owner's list as that person.
+func (a *Application) addonRunFacts(ctx context.Context, owner, addonID string) (hostops.AddonFacts, bool, error) {
+	facts, ok, err := a.addonFacts(ctx, addonID)
+	if !errors.Is(err, addons.ErrNotOwner) || a.addonGateway == nil {
+		return facts, ok, err
+	}
+	actor, err := (&studioAddons{mode: a.AddonOwnershipMode()}).actor(owner)
+	if err != nil {
+		return hostops.AddonFacts{}, false, err
+	}
+	list, err := a.addonGateway.Apps(ctx, actor)
+	if err != nil {
+		return hostops.AddonFacts{}, false, err
+	}
+	facts, ok = factsOf(list.Apps, addonID)
+	return facts, ok, nil
 }
 
 // followsAgent says whether the installed version of the add-on takes the

@@ -482,7 +482,9 @@ can let the runs follow the agent instead:
   called. It stays off when its name changes, for example when a second
   connector brings the same name or an add-on update starts or stops replacing
   a built-in tool. When the tool that was switched off is gone and another one
-  has its name, that one is also off until the person turns it on.
+  has its name, that one is also off until the person turns it on. The same
+  holds for a connector or MCP server that is deleted and added again, also
+  when its new title changes the tool names.
 - The act grants that the person confirmed, the approval gates and the tools
   that never run in a run stay as they are. A grant that the agent gains later
   is not held by the runs until the person saves again.
