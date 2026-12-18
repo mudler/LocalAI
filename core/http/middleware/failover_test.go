@@ -85,6 +85,10 @@ var _ = Describe("failover chains in the request pipeline", func() {
 		write("remote", "name: remote\nbackend: cloud-proxy\nproxy:\n  mode: passthrough\n  upstream_url: http://127.0.0.1:1/v1/chat/completions\n")
 		write("remote-mapped", "name: remote-mapped\nbackend: cloud-proxy\nproxy:\n  mode: translate\n  provider: openai\n  upstream_url: http://127.0.0.1:1/v1/chat/completions\n  upstream_model: big-llm\n")
 		write("chain-remote", "name: chain-remote\nfailover:\n  targets:\n    - model: remote\n    - model: remote-mapped\n")
+		write("tools-a", "name: tools-a\nbackend: fake-a\nmcp:\n  remote: '{\"mcpServers\":{\"own-a\":{\"url\":\"http://a\"}}}'\n")
+		write("tools-b", "name: tools-b\nbackend: fake-b\n")
+		write("chain-tools", "name: chain-tools\nmcp:\n  auto: true\n  remote: '{\"mcpServers\":{\"of-chain\":{\"url\":\"http://c\"}}}'\nfailover:\n  targets:\n    - model: tools-a\n    - model: tools-b\n")
+		write("chain-no-tools", "name: chain-no-tools\nfailover:\n  targets:\n    - model: tools-a\n    - model: tools-b\n")
 		write("group", "name: group\nfailover:\n  policy: round_robin\n  targets:\n    - model: a\n    - model: b\n")
 
 		ss := &system.SystemState{Model: system.Model{ModelsPath: dir}}
@@ -123,6 +127,33 @@ var _ = Describe("failover chains in the request pipeline", func() {
 		app.POST("/v1/audio/transcriptions-default", handler,
 			re.BuildFilteredFirstAvailableDefaultModel(config.NoFilterFn),
 			re.SetModelAndConfig(func() schema.LocalAIRequest { return new(schema.OpenAIRequest) }))
+	})
+
+	It("gives every target the MCP servers of the chain", func() {
+		var servers, keys []string
+		record := func(c echo.Context) error {
+			cfg := c.Get(CONTEXT_LOCALS_KEY_MODEL_CONFIG).(*config.ModelConfig)
+			servers = append(servers, cfg.MCP.Servers)
+			keys = append(keys, cfg.MCPSessionKey())
+			Expect(cfg.MCP.Auto).To(BeTrue())
+			if cfg.Name == "tools-a" {
+				return errors.New("dial tcp: connection refused")
+			}
+			return served(c)
+		}
+		behavior["tools-a"], behavior["tools-b"] = record, record
+		Expect(chat("chain-tools").Code).To(Equal(http.StatusOK))
+		Expect(calls).To(Equal([]string{"tools-a", "tools-b"}))
+		Expect(servers).To(HaveEach(ContainSubstring("of-chain")))
+		Expect(keys).To(HaveEach("chain-tools"))
+	})
+
+	It("offers no server that only some targets of a chain have", func() {
+		behavior["tools-a"] = func(c echo.Context) error {
+			Expect(c.Get(CONTEXT_LOCALS_KEY_MODEL_CONFIG).(*config.ModelConfig).MCP.HasMCPServers()).To(BeFalse())
+			return served(c)
+		}
+		Expect(chat("chain-no-tools").Code).To(Equal(http.StatusOK))
 	})
 
 	It("spreads the requests of a balanced chain and moves a failed one on", func() {

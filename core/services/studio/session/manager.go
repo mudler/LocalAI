@@ -92,7 +92,6 @@ type Manager struct {
 	// turn. Only the specs set it.
 	beforeTurnEnd func()
 
-	openMu   sync.Mutex // serializes Open and Delete
 	layoutMu sync.Mutex // chat folder names
 	// capMu serializes the creates and resumes of sandboxes under the cap.
 	// Lock order: a chat's vmMu, then capMu. The evictor takes the vmMu of
@@ -104,6 +103,60 @@ type Manager struct {
 	live   map[*Chat]struct{} // chats with a running sandbox
 	gone   map[string]bool    // chats that Delete is removing
 	closed bool
+	// locks serializes the open, the delete and the idle close of one chat,
+	// so that a slow one does not hold up the other chats. opening counts the
+	// calls under way, which Close waits for.
+	locks   map[string]*chatLock
+	opening sync.WaitGroup
+}
+
+// chatLock is the lock of one chat ID. It stays in Manager.locks while a
+// caller holds it or waits for it.
+type chatLock struct {
+	mu    sync.Mutex
+	users int
+}
+
+// lockChat locks the chat ID and returns the unlock. The caller must not hold
+// m.mu.
+func (m *Manager) lockChat(chatID string) func() {
+	m.mu.Lock()
+	l := m.locks[chatID]
+	if l == nil {
+		l = &chatLock{}
+		m.locks[chatID] = l
+	}
+	l.users++
+	m.mu.Unlock()
+	l.mu.Lock()
+	return func() {
+		l.mu.Unlock()
+		m.mu.Lock()
+		if l.users--; l.users == 0 {
+			delete(m.locks, chatID)
+		}
+		m.mu.Unlock()
+	}
+}
+
+// begin locks the chat ID for a call that may register a chat. It is
+// ErrClosed after Close began; Close waits for the calls that began before.
+func (m *Manager) begin(chatID string) (func(), error) {
+	unlock := m.lockChat(chatID)
+	m.mu.Lock()
+	closed := m.closed
+	if !closed {
+		m.opening.Add(1)
+	}
+	m.mu.Unlock()
+	if closed {
+		unlock()
+		return nil, ErrClosed
+	}
+	return func() {
+		unlock()
+		m.opening.Done()
+	}, nil
 }
 
 // New returns a Manager.
@@ -132,7 +185,7 @@ func New(o Options) (*Manager, error) {
 		log = slog.Default()
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	m := &Manager{o: o, log: log, ctx: ctx, cancel: cancel, quit: make(chan struct{}), chats: map[string]*Chat{}, live: map[*Chat]struct{}{}, gone: map[string]bool{}}
+	m := &Manager{o: o, log: log, ctx: ctx, cancel: cancel, quit: make(chan struct{}), chats: map[string]*Chat{}, locks: map[string]*chatLock{}, live: map[*Chat]struct{}{}, gone: map[string]bool{}}
 	if o.IdleClose > 0 {
 		m.jwg.Add(1)
 		go m.janitor()
@@ -159,15 +212,10 @@ func (m *Manager) janitor() {
 }
 
 // closeIdleChats closes each open chat that has no turn and was last used
-// more than IdleClose ago. It holds openMu while it decides and closes, so an
-// Open that is about to hand the chat to a caller either finishes first, and
-// refreshes the use time, or waits.
+// more than IdleClose ago. It holds the lock of a chat while it decides and
+// closes, so an Open that is about to hand the chat to a caller either
+// finishes first, and refreshes the use time, or waits.
 func (m *Manager) closeIdleChats() {
-	m.openMu.Lock()
-	defer m.openMu.Unlock()
-	if m.isClosed() {
-		return
-	}
 	m.mu.Lock()
 	var idle []*Chat
 	for _, c := range m.chats {
@@ -177,11 +225,18 @@ func (m *Manager) closeIdleChats() {
 	}
 	m.mu.Unlock()
 	for _, c := range idle {
-		ctx, cancel := context.WithTimeout(m.ctx, checkpointLimit+time.Minute)
-		if err := c.close(ctx); err != nil {
-			m.log.Warn("session: could not close an idle chat", "chat", c.id, "error", err)
+		unlock, err := m.begin(c.id)
+		if err != nil {
+			return // Close closes the chats
 		}
-		cancel()
+		if c.idleForClose(m.o.IdleClose) {
+			ctx, cancel := context.WithTimeout(m.ctx, checkpointLimit+time.Minute)
+			if err := c.close(ctx); err != nil {
+				m.log.Warn("session: could not close an idle chat", "chat", c.id, "error", err)
+			}
+			cancel()
+		}
+		unlock()
 	}
 }
 
@@ -202,6 +257,19 @@ func (m *Manager) chatDir(chatID string) string {
 // A chat of another principal is ErrNotFound. The first tool call creates or
 // resumes the sandbox.
 func (m *Manager) Open(ctx context.Context, x Access, chatID string) (*Chat, error) {
+	return m.open(ctx, x, chatID, true)
+}
+
+// OpenDeferred is Open for a caller that goes on with a turn, or only stores
+// files: it does not start the harness of a chat that has none, and so does
+// not wait for the build of its tools. The next turn starts it (see
+// Chat.Send), and a failure to start fails that turn. A later Open of the
+// idle chat starts it at once.
+func (m *Manager) OpenDeferred(ctx context.Context, x Access, chatID string) (*Chat, error) {
+	return m.open(ctx, x, chatID, false)
+}
+
+func (m *Manager) open(ctx context.Context, x Access, chatID string, start bool) (*Chat, error) {
 	a := x.Actor()
 	if chatID == "" || a.Principal == "" || a.ChatID != chatID {
 		return nil, fmt.Errorf("%w: the actor's ChatID must be the chat ID", ErrInvalid)
@@ -209,11 +277,11 @@ func (m *Manager) Open(ctx context.Context, x Access, chatID string) (*Chat, err
 	if !validPrincipal(a.Principal) {
 		return nil, fmt.Errorf("%w: the principal must be one path segment", ErrInvalid)
 	}
-	m.openMu.Lock()
-	defer m.openMu.Unlock()
-	if m.isClosed() {
-		return nil, ErrClosed
+	unlock, err := m.begin(chatID)
+	if err != nil {
+		return nil, err
 	}
+	defer unlock()
 	m.mu.Lock()
 	c := m.chats[chatID]
 	deleting := m.gone[chatID]
@@ -228,8 +296,14 @@ func (m *Manager) Open(ctx context.Context, x Access, chatID string) (*Chat, err
 		if err := c.syncAccess(ctx, x); err != nil {
 			return nil, err
 		}
-		if err := c.reopen(ctx); err != nil {
+		if err := c.reopen(ctx, start); err != nil {
 			return nil, err
+		}
+		// A chat that runs a turn starts its harness itself.
+		if start && !c.isRunning() {
+			if err := c.ensureHarness(ctx); err != nil {
+				return nil, err
+			}
 		}
 		c.lastUse.Store(time.Now().UnixNano()) // not idle: a caller has the chat now
 		return c, nil
@@ -255,8 +329,10 @@ func (m *Manager) Open(ctx context.Context, x Access, chatID string) (*Chat, err
 		return nil, err
 	}
 	c = newChat(m, x, rec)
-	if err := c.startHarness(ctx); err != nil {
-		return nil, err
+	if start {
+		if err := c.ensureHarness(ctx); err != nil {
+			return nil, err
+		}
 	}
 	m.mu.Lock()
 	m.chats[chatID] = c
@@ -274,21 +350,20 @@ func (m *Manager) Delete(ctx context.Context, a workspace.Actor, chatID string) 
 	if !validPrincipal(a.Principal) {
 		return fmt.Errorf("%w: the principal must be one path segment", ErrInvalid)
 	}
-	m.openMu.Lock()
-	if m.isClosed() {
-		m.openMu.Unlock()
-		return ErrClosed
+	unlock, err := m.begin(chatID)
+	if err != nil {
+		return err
 	}
 	rec, err := m.o.Store.GetChat(ctx, a.Principal, chatID)
 	if err != nil {
-		m.openMu.Unlock()
+		unlock()
 		return err
 	}
 	m.mu.Lock()
 	c := m.chats[chatID]
 	m.gone[chatID] = true // Open refuses the ID until the delete is over
 	m.mu.Unlock()
-	m.openMu.Unlock() // the close below is slow: let other chats open
+	unlock() // the close below is slow, and Open refuses the ID by now
 
 	defer func() {
 		m.mu.Lock()
@@ -332,17 +407,18 @@ func (m *Manager) Delete(ctx context.Context, a workspace.Actor, chatID string) 
 // Close stops every turn, suspends every live sandbox and stops background
 // work. The chats stay stored.
 func (m *Manager) Close(ctx context.Context) error {
-	// Take openMu so that an Open in progress finishes and registers its chat
-	// before we list the chats, and later Opens see the closed flag.
-	m.openMu.Lock()
+	// Later Opens see the closed flag, and an Open in progress finishes and
+	// registers its chat before we list the chats.
 	m.mu.Lock()
 	m.closed = true
+	m.mu.Unlock()
+	m.opening.Wait()
+	m.mu.Lock()
 	chats := make([]*Chat, 0, len(m.chats))
 	for _, c := range m.chats {
 		chats = append(chats, c)
 	}
 	m.mu.Unlock()
-	m.openMu.Unlock()
 	m.quitMu.Do(func() { close(m.quit) })
 	m.jwg.Wait()
 	var errs []error

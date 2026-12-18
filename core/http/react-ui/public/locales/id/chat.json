@@ -114,7 +114,8 @@
     "placeholderModel": "Pesan {{model}}...",
     "placeholderNoModel": "Instal model untuk memulai obrolan",
     "selectModelFirst": "Pilih model dahulu",
-    "placeholderPick": "Pilih model untuk memulai"
+    "placeholderPick": "Pilih model untuk memulai",
+    "agentPaused": "{{name}} dijeda dan tidak menerima pesan baru."
   },
   "deleteAllDialog": {
     "title": "Hapus Semua Obrolan",
@@ -755,7 +756,8 @@
       "turn_limit": "Semua giliran otomatisnya sudah terpakai. Lanjutkan untuk memberi lebih banyak.",
       "step_limit": "Semua langkahnya sudah terpakai. Lanjutkan untuk memberi lebih banyak.",
       "error": "Sebuah giliran gagal. Lanjutkan untuk mencoba lagi.",
-      "interrupted": "Server berhenti saat sebuah giliran berjalan. Lanjutkan untuk meneruskan."
+      "interrupted": "Server berhenti saat sebuah giliran berjalan. Lanjutkan untuk meneruskan.",
+      "agent_paused": "Agen dijeda. Lanjutkan agen, lalu lanjutkan tujuan."
     },
     "blockedNote": "Butuh dari Anda: {{note}}",
     "doneNote": "{{note}}",

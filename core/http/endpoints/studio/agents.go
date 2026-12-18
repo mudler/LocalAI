@@ -77,7 +77,7 @@ func agentOut(a agents.Agent) schema.ChatsAgent {
 		}
 		return l
 	}
-	return schema.ChatsAgent{ID: a.ID, Owner: a.Principal, Name: a.Name, Description: a.Description, Instructions: a.Instructions, Model: a.Model,
+	return schema.ChatsAgent{Paused: a.Paused, ID: a.ID, Owner: a.Principal, Name: a.Name, Description: a.Description, Instructions: a.Instructions, Model: a.Model,
 		MCPServers: nz(a.MCPServers), Addons: nz(a.Addons), Collections: nz(a.Collections), Skills: nz(a.Skills), Plugins: nz(a.Plugins),
 		Network: networkOf(a.Network), SandboxProfile: a.SandboxProfile, RunsAtOnce: a.RunsAtOnce, Memory: a.Memory, MemorySave: a.MemorySave, ProjectID: a.ProjectID, BuiltinsOff: nz(a.BuiltinsOff), BuiltinsOn: nz(a.BuiltinsOn), Builtins: nz(a.Builtins), Connections: a.Connections, SendTo: sendToOut(a.SendTo), Resources: a.Resources, Created: a.Created, Updated: a.Updated,
 		Takes: portsOut(a.Inputs), Gives: portsOut(a.Outputs)}
@@ -198,7 +198,7 @@ func (h *Handlers) accessOut(acc studiosvc.AgentAccess, a agents.Agent) *schema.
 func (h *Handlers) sharedOut(a agents.Agent, acc studiosvc.AgentAccess) schema.ChatsAgent {
 	a.Connections, a.SendTo, a.Resources, a.Folders, a.FolderID, a.FolderMode, a.ShareRef, a.ProjectID = nil, nil, nil, nil, 0, "", "", ""
 	if acc.Role != studiosvc.AgentRoleView {
-		a = agents.Agent{ID: a.ID, Name: a.Name, Description: a.Description, Model: a.Model, Created: a.Created, Updated: a.Updated}
+		a = agents.Agent{ID: a.ID, Name: a.Name, Description: a.Description, Model: a.Model, Paused: a.Paused, Created: a.Created, Updated: a.Updated}
 	}
 	out := agentOut(a)
 	// The owner's user id stays private: the person it is shared with
@@ -448,6 +448,42 @@ func (h *Handlers) UpdateAgent(c echo.Context) error {
 		return failFor(c, err)
 	}
 	return c.JSON(http.StatusOK, h.agentFull(c, owner, saved))
+}
+
+// PauseAgent pauses a saved agent.
+// @Summary Pause a saved agent.
+// @Description No new run of the agent starts until it is resumed: a chat message, a goal, a trigger, a loop, a sub-agent, an add-on or a messaging app. A run that is going finishes. A run that waits for a free place does not start. An agent that you share is paused for everybody. A refused run has the error type agent_paused (409). Pausing a paused agent changes nothing. Only the owner may call it.
+// @Tags chats
+// @Param id path string true "the agent's id"
+// @Param user_id query string false "an administrator only: act on behalf of this user id instead of your own"
+// @Success 200 {object} schema.ChatsAgent "The paused agent"
+// @Failure 403 {object} schema.ErrorResponse "The agent is shared with you, not yours; or user_id names another user and you are not an administrator"
+// @Failure 404 {object} schema.ErrorResponse "No such agent"
+// @Router /api/chats/agents/{id}/pause [post]
+func (h *Handlers) PauseAgent(c echo.Context) error { return h.setAgentPaused(c, true) }
+
+// ResumeAgent resumes a paused agent.
+// @Summary Resume a paused agent.
+// @Description Runs of the agent start again. What was refused or skipped while it was paused does not run now: a trigger waits for its next firing. Resuming an agent that is not paused changes nothing. Only the owner may call it.
+// @Tags chats
+// @Param id path string true "the agent's id"
+// @Param user_id query string false "an administrator only: act on behalf of this user id instead of your own"
+// @Success 200 {object} schema.ChatsAgent "The resumed agent"
+// @Failure 403 {object} schema.ErrorResponse "The agent is shared with you, not yours; or user_id names another user and you are not an administrator"
+// @Failure 404 {object} schema.ErrorResponse "No such agent"
+// @Router /api/chats/agents/{id}/resume [post]
+func (h *Handlers) ResumeAgent(c echo.Context) error { return h.setAgentPaused(c, false) }
+
+func (h *Handlers) setAgentPaused(c echo.Context, paused bool) error {
+	owner, ok := h.agentOwner(c)
+	if !ok {
+		return nil
+	}
+	a, err := h.svc.SetAgentPaused(c.Request().Context(), owner, c.Param("id"), paused)
+	if err != nil {
+		return failFor(c, err)
+	}
+	return c.JSON(http.StatusOK, h.agentFull(c, owner, a))
 }
 
 // DeleteAgent deletes a saved agent.

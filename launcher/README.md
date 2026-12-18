@@ -210,6 +210,19 @@ saved server id or a typed address, never an origin. The switcher shortcut is
 Ctrl+Shift+S (Cmd+Shift+S on macOS), a View menu accelerator, so it works
 while the WebUI has the focus (`menuModel.ts` lists what was checked).
 
+### Server download
+
+The server binary is about 200 MB. The installer writes it to
+`downloads/<asset>.<sha256>.part` and, after a failed transfer, asks for the
+rest with a `Range` request, with a growing wait (1 s to 30 s). It gives up
+after 5 attempts in a row that did not get further than before. A later run,
+also after a restart of the app, continues the same file. The hash in the name
+is the published checksum, so a partial of one build is never continued with
+bytes of another; a changed `ETag` or size also starts the file again. The
+checksum of the whole file stays mandatory, and a mismatch removes it. Cancel,
+a full disk and a permission error remove the partial; quitting the app keeps
+it. Only the partial of the current build stays on disk.
+
 ### Update channel
 
 Settings, Updates. `stable` is the default and uses the latest release.

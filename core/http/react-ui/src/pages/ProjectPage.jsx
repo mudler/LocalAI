@@ -1,4 +1,5 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
+import { scrollBehavior } from '../utils/motion'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -12,7 +13,7 @@ import ActionMenu from '../components/ActionMenu'
 import ConfirmDialog from '../components/ConfirmDialog'
 import Icon from '../components/Icon'
 import { Guarded } from '../components/viewas/parts'
-import { Button, Callout, EmptyState, LoadError, Page, PageHeader, SkeletonRows, Tabs } from '../components/ui'
+import { Button, Callout, EmptyState, LoadError, Page, PageHeader, PageLoading, Tabs } from '../components/ui'
 import ProjectSheet from '../components/projects/ProjectSheet'
 import ProjectChats, { ChatRows, chatPath } from '../components/projects/ProjectChats'
 import ProjectAgents from '../components/projects/ProjectAgents'
@@ -138,7 +139,7 @@ export default function ProjectPage() {
     ro.observe(el)
     return () => ro.disconnect()
   }, [measureTabs, state, i18n.language])
-  const scrollTabs = (dir) => tabsRef.current?.scrollBy?.({ left: dir * Math.max(120, tabsRef.current.clientWidth * 0.6), behavior: 'smooth' })
+  const scrollTabs = (dir) => tabsRef.current?.scrollBy?.({ left: dir * Math.max(120, tabsRef.current.clientWidth * 0.6), behavior: scrollBehavior() })
 
   const setTab = (next) => setParams(next === 'overview' ? {} : { tab: next }, { replace: true })
 
@@ -203,7 +204,7 @@ export default function ProjectPage() {
     )
   }
   if (state === 'loading' || !project) {
-    return <Page className="pj-page"><SkeletonRows count={3} /></Page>
+    return <Page className="pj-page"><PageLoading /></Page>
   }
 
   const broken = project.status === 'broken'

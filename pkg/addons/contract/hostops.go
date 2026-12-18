@@ -48,6 +48,10 @@ const (
 	// HostNotCommitted answers a change of a registry credential from an
 	// upgrade that has not committed yet. Retry until it succeeds.
 	HostNotCommitted = "not_committed"
+	// HostAgentPaused (HTTP 409) refuses a run of a saved agent that the
+	// person paused. Nothing started and nothing was counted. The same call
+	// works again once the person resumes the agent.
+	HostAgentPaused = "agent_paused"
 )
 
 // HostCredentialHeader carries the host credential of the incarnation.

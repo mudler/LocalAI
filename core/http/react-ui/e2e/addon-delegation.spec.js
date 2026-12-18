@@ -13,7 +13,7 @@ async function setup(page, { delegable = ['delegation.get', 'connector.notify', 
   })
   await page.route('**/v1/models', route => route.fulfill({ json: { object: 'list', data: [{ id: 'qwen3-8b' }, { id: 'gemma-4b' }] } }))
   const state = { delegation: '', binding: '', model: '', agent: '', agentTools: [], toolsChanged: [], reconfirm: false, more: [], toolNamesShown: false, toolCalls: false, conversations: false, inbox: false, writes: [], ...initial }
-  const tools = {
+  const tools = state.tools || {
     ag1: [{ name: 'crm_lookup', writes: true, hash: 'c1' }, { name: 'web_search', writes: false, defaultOn: true, hash: 's1' }],
     ag2: [{ name: 'write_file', writes: true, hash: 'w1' }],
   }
@@ -27,11 +27,12 @@ async function setup(page, { delegable = ['delegation.get', 'connector.notify', 
     toolChoices: tools[pick || state.agent] || [],
     toolActs: acts[pick || state.agent] || [],
     severalAgents: several,
+    inheritTools: state.inheritTools,
     toolChoicesUnavailable: state.unavailable === (pick || state.agent),
     toolNamesShown: state.toolNamesShown, toolCalls: state.toolCalls, conversations: state.conversations, inbox: state.inbox,
     // The first agent as above, then the others.
     delegatedAgents: state.agent
-      ? [{ agent: state.agent, agentTools: state.agentTools, toolsChanged: state.toolsChanged, reconfirm: state.reconfirm }, ...state.more]
+      ? [{ agent: state.agent, agentTools: state.agentTools, toolsChanged: state.toolsChanged, reconfirm: state.reconfirm, toolMode: state.toolMode, excludedTools: state.excludedTools }, ...state.more]
       : [],
   })
   await page.route(/\/api\/addons\/notes\/delegation(\?.*)?$/, route => {
@@ -426,5 +427,83 @@ test.describe('What a person delegates to an add-on', () => {
     await expect(page.getByTestId('delegation-inbox')).toBeChecked()
     await page.getByRole('link', { name: 'Add-ons', exact: true }).first().click()
     await expect(page.getByRole('alertdialog')).toBeVisible()
+  })
+
+  const shell = {
+    ag1: [
+      { name: 'bash', title: 'Bash', description: 'Run a command.', writes: true, hash: 'b1', source: 'Sandbox', sourceKind: 'addon' },
+      { name: 'send_mail', title: 'Send mail', description: 'Send a message.', writes: true, hash: 'm1', source: 'Mail', sourceKind: 'builtin' },
+      { name: 'web_search', title: 'Web search', description: 'Search the web.', writes: false, defaultOn: true, hash: 's1', source: 'Mail', sourceKind: 'builtin' },
+    ],
+    ag2: [],
+  }
+  const runner = { delegable: ['agent.run', 'agent.result'] }
+  // Set SETUP_SHOTS to a folder to keep a picture of each state.
+  const shot = async (page, name) => {
+    if (process.env.SETUP_SHOTS) await page.screenshot({ path: `${process.env.SETUP_SHOTS}/${name}.png`, fullPage: true })
+  }
+
+  test('gives a new setup every tool of the agent, each with a switch to turn it off', async ({ page }) => {
+    const state = await setup(page, { ...runner, initial: { inheritTools: true, tools: shell } })
+    await page.getByTestId('delegation-agent').selectOption('ag1')
+    await openTools(page)
+    await expect(page.getByTestId('delegation-tool-bash')).toBeChecked()
+    await expect(page.getByTestId('delegation-tool-send_mail')).toBeChecked()
+    await expect(page.getByTestId('follow-offer')).toHaveCount(0)
+    await shot(page, 'new-setup')
+    await page.getByTestId('delegation-tool-send_mail').click()
+    await expect(page.getByTestId('delegation-tool-send_mail')).not.toBeChecked()
+    await back(page)
+    await expect(page.getByTestId('delegation-tool-count')).toHaveText('2 of 3 tools on')
+    await save(page, state, 1)
+    expect(state.writes[0].body).toMatchObject({ toolMode: 'inherit', excludedTools: ['send_mail'], agentTools: ['web_search'] })
+  })
+
+  const listed = {
+    inheritTools: true, tools: shell, delegation: 'dlg_aaaaaaaaaaaaaaaaaaaa', agent: 'ag1',
+    agentTools: ['web_search'], toolNamesShown: true,
+  }
+
+  test('keeps a ticked list until the person switches, and shows what the switch adds', async ({ page }) => {
+    const state = await setup(page, { ...runner, initial: listed })
+    await expect(page.getByTestId('follow-adds')).toHaveText('Adds 2 tools: Bash and Send mail')
+    await expect(page.getByTestId('delegation-savebar')).toHaveCount(0)
+    await shot(page, 'existing-setup-offer')
+    await page.getByTestId('follow-switch').click()
+    await expect(page.getByTestId('follow-offer')).toHaveCount(0)
+    await expect(page.getByTestId('delegation-savebar')).toContainText('follows the agent')
+    expect(state.writes).toEqual([])
+    await save(page, state, 1)
+    expect(state.writes[0].body).toMatchObject({ toolMode: 'inherit', excludedTools: [], agentTools: ['web_search'] })
+  })
+
+  // Sandbox cannot work: its stored tool is listed as unavailable, and the
+  // stand-in says that others may be missing.
+  const away = { ag1: [...shell.ag1.slice(1), { ...shell.ag1[0], unavailable: true }, { name: 'addon__sandbox__unavailable', hash: 'u1', source: 'Sandbox', sourceKind: 'addon', writes: true, standIn: true }], ag2: [] }
+
+  test('labels a tool that is unavailable now and keeps it on a save', async ({ page }) => {
+    const state = await setup(page, { ...runner, initial: { ...listed, tools: away, agentTools: ['bash', 'web_search'] } })
+    await expect(page.getByTestId('delegation-tools-away')).toBeVisible()
+    await openTools(page)
+    await expect(page.getByTestId('tools-standin')).toContainText('The ones you ticked stay allowed, listed or not.')
+    await expect(page.getByTestId('delegation-tool-unavailable-bash')).toBeVisible()
+    await expect(page.getByTestId('delegation-tool-bash')).toBeChecked()
+    await expect(page.getByTestId('delegation-tool-addon__sandbox__unavailable')).toHaveCount(0)
+    await shot(page, 'tool-unavailable')
+    await picker(page).getByRole('button', { name: /Mail/ }).first().click()
+    await page.getByTestId('delegation-tool-send_mail').check()
+    await back(page)
+    await save(page, state, 1)
+    expect(state.writes[0].body).toMatchObject({ toolMode: 'list', agentTools: ['bash', 'send_mail', 'web_search'] })
+  })
+
+  test('labels an unavailable tool also when the runs follow the agent', async ({ page }) => {
+    const state = await setup(page, { ...runner, initial: { ...listed, tools: away, toolMode: 'inherit', excludedTools: [], agentTools: ['bash', 'web_search'] } })
+    await openTools(page)
+    await expect(page.getByTestId('tools-standin')).toContainText('Its tools stay allowed, listed or not, unless you switched them off.')
+    await expect(page.getByTestId('delegation-tool-unavailable-bash')).toBeVisible()
+    await expect(page.getByTestId('delegation-tool-bash')).toBeChecked()
+    await shot(page, 'tool-unavailable-follow')
+    expect(state.writes).toEqual([])
   })
 })

@@ -444,6 +444,72 @@ type AddonProfilePreparer interface {
 	PrepareProfile(ctx context.Context, user, conv, addon, profile string) error
 }
 
+// prepareProfileTimeout bounds the image preparation that a create schedules.
+const prepareProfileTimeout = 30 * time.Second
+
+// chosenProfile is a profile a person may pick, as allowedProfile found it.
+type chosenProfile struct {
+	cat profileCatalog
+	// prepareAddon is the add-on whose image of the profile may be prepared
+	// now, or empty.
+	prepareAddon string
+}
+
+// allowedProfile checks that the person p may pick the profile.
+func (s *Service) allowedProfile(ctx context.Context, p, profile string) (chosenProfile, error) {
+	cat, ok := s.profileCatalogOf(ctx, p)
+	if !ok {
+		return chosenProfile{}, ErrNoSandboxProfiles
+	}
+	if _, known := cat.Exec.ProfileByID(profile); !known {
+		// It may be a custom one that cannot be read now.
+		if cat.customErr != nil {
+			return chosenProfile{}, cat.customErr
+		}
+		return chosenProfile{}, ErrSandboxProfileUnknown
+	}
+	pol, err := s.sandboxPolicy(ctx)
+	if err != nil {
+		return chosenProfile{}, err
+	}
+	if !pol.Allows(profile, p, s.profileRole(ctx, p)) {
+		return chosenProfile{}, ErrSandboxProfileNotAllowed
+	}
+	chosen := chosenProfile{cat: cat}
+	// Prepare only the current release. When pinned, Resolve owns the choice
+	// of the previous digest; do not rotate the cache under it.
+	if _, custom := customOf(cat.declared, cat.custom, profile); custom || !pol.Pinned(profile) {
+		chosen.prepareAddon = cat.Addon
+	}
+	return chosen, nil
+}
+
+// prepareProfile asks the add-on that runs the commands of the chat to get the
+// image of a chosen profile ready.
+func (s *Service) prepareProfile(ctx context.Context, rec session.ChatRecord, chosen chosenProfile, profile string) {
+	preparer, ok := s.d.AddonTools.(AddonProfilePreparer)
+	if !ok || chosen.prepareAddon == "" {
+		return
+	}
+	p, conv := rec.Principal, rec.ID
+	ctx, done := s.executionScope(ctx, p, conv)
+	defer done()
+	// The same eligibility as the picker: a stored preference does not
+	// authorize work for a disabled, out-of-scope or host commands provider.
+	cmds, err := s.commandsFor(ctx, p, rec)
+	if err != nil || cmds.State != CommandsAvailable || cmds.Provider != chosen.prepareAddon || cmds.Isolation != "isolated" {
+		return
+	}
+	// Best effort: older add-ons prepare on first use. The owner only
+	// acknowledges scheduling; it never waits for the image here.
+	cat := chosen.cat
+	// Only an add-on that declares custom profiles takes them.
+	if cat.customErr == nil && cat.declared.CustomProfiles {
+		ctx = contract.WithExecutionCall(ctx, contract.ExecutionCall{Custom: customCall(cat.declared, cat.Exec, cat.custom, profile)})
+	}
+	_ = preparer.PrepareProfile(ctx, p, conv, chosen.prepareAddon, profile)
+}
+
 // SetSandboxProfile sets the profile of a chat. An empty profile goes back to
 // the agent's or the default. The sandbox restarts on the next command: the
 // files stay, running processes and installed packages are lost.
@@ -458,32 +524,10 @@ func (s *Service) SetSandboxProfile(ctx context.Context, user, conv, profile str
 	if rec.Kind == session.KindSubAgent {
 		return ErrSubAgentReadOnly
 	}
-	var prepareAddon string
-	var cat profileCatalog
+	var chosen chosenProfile
 	if profile != "" {
-		var ok bool
-		cat, ok = s.profileCatalogOf(ctx, p)
-		if !ok {
-			return ErrNoSandboxProfiles
-		}
-		if _, known := cat.Exec.ProfileByID(profile); !known {
-			// It may be a custom one that cannot be read now.
-			if cat.customErr != nil {
-				return cat.customErr
-			}
-			return ErrSandboxProfileUnknown
-		}
-		pol, err := s.sandboxPolicy(ctx)
-		if err != nil {
+		if chosen, err = s.allowedProfile(ctx, p, profile); err != nil {
 			return err
-		}
-		if !pol.Allows(profile, p, s.profileRole(ctx, p)) {
-			return ErrSandboxProfileNotAllowed
-		}
-		// Prepare only the current release. When pinned, Resolve owns the
-		// choice of the previous digest; do not rotate the cache under it.
-		if _, custom := customOf(cat.declared, cat.custom, profile); custom || !pol.Pinned(profile) {
-			prepareAddon = cat.Addon
 		}
 	}
 	if err := s.d.Store.UpdateEgress(ctx, p, conv, func(st *egress.ChatState) error {
@@ -492,20 +536,7 @@ func (s *Service) SetSandboxProfile(ctx context.Context, user, conv, profile str
 	}); err != nil {
 		return err
 	}
-	if preparer, ok := s.d.AddonTools.(AddonProfilePreparer); ok && prepareAddon != "" {
-		// The same eligibility as the picker: a stored preference does not
-		// authorize work for a disabled, out-of-scope or host commands provider.
-		if cmds, err := s.commandsFor(ctx, p, rec); err == nil && cmds.State == CommandsAvailable && cmds.Provider == prepareAddon && cmds.Isolation == "isolated" {
-			// Best effort: older add-ons prepare on first use. The owner only
-			// acknowledges scheduling; it never waits for the image here.
-			pctx := ctx
-			// Only an add-on that declares custom profiles takes them.
-			if cat.customErr == nil && cat.declared.CustomProfiles {
-				pctx = contract.WithExecutionCall(ctx, contract.ExecutionCall{Custom: customCall(cat.declared, cat.Exec, cat.custom, profile)})
-			}
-			_ = preparer.PrepareProfile(pctx, p, conv, prepareAddon, profile)
-		}
-	}
+	s.prepareProfile(ctx, rec, chosen, profile)
 	s.publishEgress(p, conv, "")
 	return nil
 }

@@ -358,6 +358,9 @@ var _ = Describe("the admin recipes as skills", func() {
 			Expect(err).NotTo(HaveOccurred())
 			rec, err := r.svc.CreateAs(ctx, "root", studio.CreateInput{Model: "m", AgentID: saved.ID}, studio.Origin{Kind: origin, ID: "x"})
 			Expect(err).NotTo(HaveOccurred(), origin)
+			if origin == session.OriginConnector {
+				asAskingSender(r.svc, rec.ID)
+			}
 			prompt := turn(r, "root", rec.ID)
 			listsNone(prompt)
 			Expect(prompt).To(ContainSubstring(indexLine("localai")), origin+": the client skill stays")

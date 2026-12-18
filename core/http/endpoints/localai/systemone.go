@@ -21,6 +21,7 @@ import (
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/http/middleware"
 	"github.com/mudler/LocalAI/core/schema"
+	"github.com/mudler/LocalAI/core/services/failover"
 	"github.com/mudler/LocalAI/core/systemone"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -438,10 +439,62 @@ func resolveClassifier(app *application.Application, modelName string, threshold
 	if !ok {
 		return nil, fmt.Errorf("model %q not found", modelName)
 	}
-	opts := backend.TokenClassifyOptions{
-		Threshold: threshold,
+	return &routedClassifier{app: app, cfg: cfg, opts: backend.TokenClassifyOptions{Threshold: threshold}}, nil
+}
+
+// routedClassifier is the token classifier of a model that can be a failover
+// chain or an alias: each call picks the config that serves it.
+type routedClassifier struct {
+	app  *application.Application
+	cfg  config.ModelConfig
+	opts backend.TokenClassifyOptions
+}
+
+func (r *routedClassifier) run(ctx context.Context, fn func(context.Context, backend.TokenClassifier) ([]backend.TokenEntity, error)) ([]backend.TokenEntity, error) {
+	var out []backend.TokenEntity
+	err := failover.Run(ctx, r.app.FailoverManager(), r.app.ModelConfigLoader(), r.app.ApplicationConfig(), &r.cfg,
+		func(ctx context.Context, cfg *config.ModelConfig, _ func()) (err error) {
+			out, err = fn(ctx, backend.NewTokenClassifier(r.app.ModelLoader(), *cfg, r.app.ApplicationConfig(), r.opts))
+			return err
+		})
+	return out, err
+}
+
+func (r *routedClassifier) TokenClassify(ctx context.Context, text string) ([]backend.TokenEntity, error) {
+	return r.run(ctx, func(ctx context.Context, c backend.TokenClassifier) ([]backend.TokenEntity, error) {
+		return c.TokenClassify(ctx, text)
+	})
+}
+
+func (r *routedClassifier) TokenClassifyWithLabels(ctx context.Context, text string, labels []string) ([]backend.TokenEntity, error) {
+	return r.run(ctx, func(ctx context.Context, c backend.TokenClassifier) ([]backend.TokenEntity, error) {
+		return c.TokenClassifyWithLabels(ctx, text, labels)
+	})
+}
+
+// checkEveryTarget applies check to a model, or to each target of a chain:
+// a request can reach any of them.
+func checkEveryTarget(app *application.Application, modelName string, check func(config.ModelConfig) error) error {
+	cl := app.ModelConfigLoader()
+	if cl == nil {
+		return nil
 	}
-	return backend.NewTokenClassifier(app.ModelLoader(), cfg, app.ApplicationConfig(), opts), nil
+	cfg, ok := cl.GetModelConfig(modelName)
+	if !ok {
+		return nil
+	}
+	if resolved, _, err := cl.ResolveAlias(&cfg); err == nil {
+		cfg = *resolved
+	}
+	if !cfg.IsFailover() {
+		return check(cfg)
+	}
+	for _, t := range cfg.ChainTargets() {
+		if err := check(t); err != nil {
+			return fmt.Errorf("failover chain %q: %w", cfg.Name, err)
+		}
+	}
+	return nil
 }
 
 func systemOneError(c echo.Context, status int, msg string) error {
@@ -465,15 +518,7 @@ func systemOneModelAllowed(cfg config.ModelConfig) error {
 // name. An unknown model passes here so the existing not-found handling
 // downstream keeps its status code.
 func checkSystemOneModel(app *application.Application, modelName string) error {
-	cl := app.ModelConfigLoader()
-	if cl == nil {
-		return nil
-	}
-	cfg, ok := cl.GetModelConfig(modelName)
-	if !ok {
-		return nil
-	}
-	return systemOneModelAllowed(cfg)
+	return checkEveryTarget(app, modelName, systemOneModelAllowed)
 }
 
 // systemOneUsesDecisionPipeline reports whether /v1/systemone forwards the
@@ -497,15 +542,7 @@ func systemOneNERAllowed(cfg config.ModelConfig) error {
 // checkSystemOneNERModel applies systemOneNERAllowed to a model looked up by
 // name; an unknown model passes so the not-found handling keeps its status.
 func checkSystemOneNERModel(app *application.Application, modelName string) error {
-	cl := app.ModelConfigLoader()
-	if cl == nil {
-		return nil
-	}
-	cfg, ok := cl.GetModelConfig(modelName)
-	if !ok {
-		return nil
-	}
-	return systemOneNERAllowed(cfg)
+	return checkEveryTarget(app, modelName, systemOneNERAllowed)
 }
 
 // Text wire requests retain their original cap independently of image requests.
@@ -651,18 +688,38 @@ func executeSystemOne(c echo.Context, app *application.Application, req *schema.
 	// Score RPC and return the backend's response as-is.
 	cl := app.ModelConfigLoader()
 	if cl != nil {
-		if cfg, ok := cl.GetModelConfig(req.Model); ok && systemOneUsesDecisionPipeline(cfg) {
+		cfg, ok := cl.GetModelConfig(req.Model)
+		if ok {
+			// A chain or an alias takes the path of the model that serves it.
+			served, err := failover.Select(app.FailoverManager(), cl, app.ApplicationConfig(), &cfg)
+			if err != nil {
+				return systemOneError(c, http.StatusServiceUnavailable, err.Error())
+			}
+			ok = systemOneUsesDecisionPipeline(*served)
+		}
+		if ok {
 			reqJSON, err := json.Marshal(req)
 			if err != nil {
 				return systemOneError(c, http.StatusInternalServerError, "failed to marshal request: "+err.Error())
 			}
-			fn, err := backend.ModelSystemOne(string(reqJSON), app.ModelLoader(), cfg, app.ApplicationConfig())
+			var response string
+			failed := http.StatusInternalServerError
+			err = failover.Run(c.Request().Context(), app.FailoverManager(), cl, app.ApplicationConfig(), &cfg, func(ctx context.Context, served *config.ModelConfig, _ func()) error {
+				if cfg.IsFailover() && !systemOneUsesDecisionPipeline(*served) {
+					return status.Errorf(codes.Unimplemented, "model %q has no decision pipeline", served.Name)
+				}
+				fn, err := backend.ModelSystemOne(string(reqJSON), app.ModelLoader(), *served, app.ApplicationConfig())
+				if err != nil {
+					return err
+				}
+				response, err = fn(ctx)
+				if err != nil {
+					failed = systemOneBackendStatus(err)
+				}
+				return err
+			})
 			if err != nil {
-				return systemOneError(c, http.StatusInternalServerError, err.Error())
-			}
-			response, err := fn(c.Request().Context())
-			if err != nil {
-				return systemOneError(c, systemOneBackendStatus(err), err.Error())
+				return systemOneError(c, failed, err.Error())
 			}
 			return respond(response)
 		}

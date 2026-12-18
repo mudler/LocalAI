@@ -104,6 +104,10 @@ export const API_CONFIG = {
     p2pRelayClaim: (id) => `/api/p2p/relays/${encodeURIComponent(id)}/claim`,
     p2pIdentityRegenerate: '/api/p2p/identity/regenerate',
     // Federation: groups of instances behind one model name
+    p2pGroups: '/api/p2p/groups',
+    p2pGroup: (id) => `/api/p2p/groups/${encodeURIComponent(id)}`,
+    p2pGroupShares: (id) => `/api/p2p/groups/${encodeURIComponent(id)}/shares`,
+    p2pGroupMatrix: '/api/p2p/groups/matrix',
     federation: '/api/federation',
     federationGroups: '/api/federation/groups',
     federationGroup: (name) => `/api/federation/groups/${encodeURIComponent(name)}`,

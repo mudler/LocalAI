@@ -127,6 +127,42 @@ Agents need the `agents` feature, which is off by default for a user (see
 [Chats permissions]({{% relref "/administration/chats-deployment#permissions" %}})). They have no administration
 tools, as they are your own settings.
 
+### Pause an agent
+
+Pause an agent to stop it from starting anything, without changing its
+definition, triggers or connections. Use **Pause** in the menu of its row on the
+agents page or on its own page, and **Resume** to start it again. The agent then
+shows **Paused**. Only the owner can pause or resume an agent. An agent that you
+share is paused for every person who uses it.
+
+While an agent is paused, no new run of it starts:
+
+| What would start a run | What happens |
+|---|---|
+| A chat message, regenerate, edit or resume | Refused. The composer of the chat is off and says why |
+| A [goal]({{% relref "/features/chats-and-agents/chats-goals" %}}) | It pauses. Resume the agent, then the goal |
+| A [trigger]({{% relref "/features/chats-and-agents/chats-automations" %}}) or a [loop]({{% relref "/features/chats-and-agents/chats-loops" %}}) | The run is recorded as skipped, with the reason. The trigger or loop keeps its own on or off state |
+| A [sub-agent]({{% relref "/features/chats-and-agents/chats-sub-agents" %}}) or a handover | Refused, or the handover job stops |
+| A workflow step or an agent job | Fails with the reason. A trigger that started the workflow records the firing as skipped |
+| An add-on (`agent.run`) | Refused with the code `agent_paused` |
+| A message from a messaging app | The sender is told that the agent is paused |
+
+A run that is going finishes. The result of a background sub-agent for a chat
+of the paused agent waits there as a message. A run that [waits in line](#runs-at-once) does
+not start. Nothing is caught up after you resume: a trigger waits for its next
+firing.
+
+On the API, `POST /api/chats/agents/{id}/pause` and
+`POST /api/chats/agents/{id}/resume` return the agent, whose `paused` field says
+the state. A `PUT` of the agent never changes it. A refused request answers
+`409` with the error type `agent_paused`; an agent job answers `409` with
+`"code": "agent_paused"`.
+
+```
+curl -X POST .../api/chats/agents/<id>/pause
+curl -X POST .../api/chats/agents/<id>/resume
+```
+
 ### Runs at once
 
 An agent can limit how many of its runs go at the same time. In the agent
@@ -331,8 +367,10 @@ after what you may use yourself (you own it, or it was shared with you):
 In a messaging chat the tools that change things need the `tools.write` permission of
 the connection, as for an add-on that holds a credential (see
 [Connectors]({{% relref "/features/chat-apps" %}})); paired people have them without the tick
-only for an add-on the agent is connected to. The access view and its preview say when
-an agent whose add-ons only change resources has none to change
+only for an add-on the agent is connected to. Every MCP tool counts as a change there
+(see [Who may use a bot]({{% relref "/features/chat-apps/access" %}})), and paired people
+have the agent's MCP tools without the tick. The access view and its preview say when
+an agent with no MCP tools whose add-ons only change resources has none to change
 (`agent_resources_none`) or only read ones (`agent_resources_read_only`), and point at
 the agent. The export file never carries `resources`: a resource ID belongs to one
 server. An import drops the field and says so under `warnings`.
@@ -779,6 +817,12 @@ message as rules for the run. Treat it as text from whoever can write there.
 
 ### Where a trigger reports
 
+Each trigger selects where its results go. A connection gets the answer of a run only
+when the trigger selected it: the notification chat of a connection (**Send my reminders
+and notices to**) is not a selection, and gets no run results. One case is different: a
+one-off timer that you set from a chat ("remind me in 10 minutes") and gave no other place
+reaches the notification chats, with its result or its failure.
+
 The answer of a run goes to the Inbox by default. A trigger that a messaging
 app proposed, or that you set to report to a connection, can send the answer to
 a chat or a channel of that connection instead. The Automations page and the page
@@ -932,7 +976,11 @@ What a run holds:
   clear it. The trigger form (the **Permissions** section on the Automations page)
   edits the same list. A model can ask for `acts` only when it proposes a trigger
   (`propose_trigger` takes an optional `acts` list), and only for what its own
-  agent holds; no tool changes the `acts` of a trigger afterwards. The proposal
+  agent holds. `update_trigger` can change the list later: each act it adds must
+  be held by the agent of the trigger (and allowed by the connection, for a
+  trigger from a messaging app), while an act that the trigger already lists does
+  not block a change. The refusal names that agent, all the acts it lacks and its
+  edit page. The change waits for you on its card. The proposal
   card lists them, and confirming it grants exactly those. A proposal from a
   chat of a messaging app carries only the acts that the binding allows
   (`approval.acts`, see [Runs may act]({{% relref "/features/chat-apps/actions#runs-may-act" %}})) and the
@@ -969,7 +1017,10 @@ to do; the owner can allow act.files for this run." The model then reports it in
 its answer. The refusal is a result, not an error, so the model does not retry.
 Each call of a tool that is not a read writes one log line, `studio: unattended
 action`, with the chat, the trigger or job, the tool, `allowed`, `reason`
-(`granted`, `not_granted` or `read_only`) and the missing grant.
+(`granted`, `not_granted` or `read_only`) and the missing grant. A trigger run
+that was refused a grant ends as blocked, and its reason says when the agent of
+the trigger does not hold that grant: then you must add it to the agent, because
+adding it to the trigger alone does not help.
 
 ### Triggers of an agent with a folder
 
@@ -1136,11 +1187,13 @@ The model can also change the triggers you already have. `list_triggers` gives
 each trigger a short `ref` (for example `t1a2b3c4d`): it stays the same for the
 trigger and it is not the trigger's id. The list shows no prompts. To read the
 prompt and the other settings of one trigger, the model passes its `ref` with
-`include_prompt: true`. A `ref` of another user's trigger, or one that does not
+`include_prompt: true`. Each row names the agent that runs the trigger, and with
+`include_prompt` it also gives `acts` (what the trigger lists), `acts_held` (what
+applies to a run) and `acts_agent_lacks` (what its agent does not hold). A `ref` of another user's trigger, or one that does not
 exist, is an error for the model. The model can also name a trigger by its
 exact name when only one trigger has that name.
 
-- `update_trigger {ref, name, prompt, when, time_zone, daily_cap, run_limit, enabled, reads, writes, widget, estimated_tokens}`
+- `update_trigger {ref, name, prompt, when, time_zone, daily_cap, run_limit, enabled, reads, writes, widget, estimated_tokens, acts, delivery}`
   changes the fields it names and keeps the others. The same rules as for a
   proposal apply: a schedule that changes runs at most once every 5 minutes, the
   folder and the `writes` file must be in your files. A change of anything
@@ -1347,8 +1400,13 @@ When notifications are read or deleted, the stream sends a
 their unread badge follows. The notifications are rows in the shared database,
 so clearing the inbox on one frontend clears it for all of them. The frontend
 that stores a new or revived item runs the push and the Telegram forward, so
-each happens once in a cluster. Only an item that a trigger or a connector sent
-is forwarded to a Telegram or Slack chat; the news of the system (updates,
+each happens once in a cluster. Besides what a trigger delivers to the place it
+selected, only these items are forwarded to the notification chat of a connection: the
+notice that a connector was switched off, a reminder, a one-off timer set from a chat with no other place (its result
+or its failure), the line of a watch that reports to
+the Inbox and an approval that waits for you. The result of any other run, the notice that such a run
+failed or that a trigger was switched off, and the notes of **Send to Inbox** are not
+forwarded; the news of the system (updates,
 finished operations, the conversion of old data) stays in the inbox and in
 browser push. An item that LocalAI writes on its own (see
 above) is written by one frontend only: the one that holds the lock of the

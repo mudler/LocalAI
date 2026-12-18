@@ -8,7 +8,9 @@ import (
 	"github.com/mudler/LocalAI/core/services/studio/agents"
 	"github.com/mudler/LocalAI/core/services/studio/builtins"
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
+	"github.com/mudler/LocalAI/core/services/studio/mcpconns"
 	"github.com/mudler/LocalAI/core/services/studio/resourcesets"
+	"github.com/mudler/LocalAI/core/services/studio/session"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
 
@@ -172,8 +174,9 @@ func knowledgeSwitch(s *Service) CapabilitySwitch {
 // make: when every add-on of the agent that can change things works on
 // resources the agent lists, and the list holds none to change, the capability
 // is off for the binding. An agent that also names an add-on without such a
-// list keeps the capability, because that add-on's tools can still change
-// things. Other capabilities pass.
+// list, has MCP tools or gives its chats the LocalAI tools keeps the
+// capability: it decides who may use those too (see gateSender), and no
+// resource list limits them. Other capabilities pass.
 func resourcesSwitch(s *Service) CapabilitySwitch {
 	return func(ctx context.Context, b connectors.Binding, capability string) Block {
 		if capability != contract.CapToolsWrite || b.AgentID == "" || s.d.Agents == nil || s.d.AddonTools == nil {
@@ -213,6 +216,10 @@ func resourcesSwitch(s *Service) CapabilitySwitch {
 		if len(scopedWriters) == 0 {
 			return Block{}
 		}
+		// A failed read counts as no MCP tools: the change stays off.
+		if mcp, _ := s.agentMCP(ctx, b.Owner, ag); mcp {
+			return Block{}
+		}
 		listed := false
 		for addon := range scopedWriters {
 			if defaultAll[addon] && len(ag.Resources[addon]) == 0 {
@@ -225,10 +232,44 @@ func resourcesSwitch(s *Service) CapabilitySwitch {
 				}
 			}
 		}
+		if s.givesClientTools(ctx, b.Owner, ag) {
+			return Block{}
+		}
 		fix := &Fix{Kind: FixOpenAgent, Target: b.AgentID, Field: "resources"}
 		if listed {
 			return Block{Code: CodeAgentResourcesReadOnly, Reason: "every resource on the list of the agent is read only", Fix: fix}
 		}
 		return Block{Code: CodeAgentResourcesNone, Reason: "no resource is on the list of the agent", Fix: fix}
 	}
+}
+
+// givesClientTools says whether the chats of the agent ag in a messaging app
+// have the LocalAI client tools, before the rule of the sender (gateSender).
+func (s *Service) givesClientTools(ctx context.Context, owner string, ag agents.Agent) bool {
+	if s.d.ClientTools == nil {
+		return false
+	}
+	chat := session.ChatRecord{Principal: principal(owner), Origin: session.OriginConnector, AgentID: ag.ID,
+		BuiltinsOn: grantedOn(ag, false), BuiltinsOff: ag.BuiltinsOff}
+	b, ok := s.builtins.BuildOne(ctx, builtins.GroupLocalAIClient, s.builtinChat(ctx, userChatActor(chat.Principal, ""), chat, false))
+	return ok && b.OK
+}
+
+// agentMCP says whether the agent gives its chats MCP tools: it names a
+// server or a connector, or it grants a plugin that has an enabled connector.
+// The error says that the connectors could not be read.
+func (s *Service) agentMCP(ctx context.Context, owner string, ag agents.Agent) (bool, error) {
+	if len(ag.MCPServers) > 0 {
+		return true, nil
+	}
+	if len(ag.Plugins) == 0 || s.d.Connectors == nil {
+		return false, nil
+	}
+	list, err := s.d.Connectors.List(ctx, principal(owner))
+	if err != nil {
+		return false, err
+	}
+	return slices.ContainsFunc(list, func(c mcpconns.Connector) bool {
+		return c.Enabled && c.PluginInstallID != "" && slices.Contains(ag.Plugins, c.PluginInstallID)
+	}), nil
 }

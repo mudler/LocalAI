@@ -32,7 +32,7 @@ export const CAPABILITIES = [
   { name: 'proposals.confirm', title: 'Confirm changes from the chat', description: 'A sender can confirm a trigger or a change that the agent proposed (a memory note, the agent rules, a skill, a page or the dashboard) by answering yes or no in the same chat. Changes to the rules, skills, pages and dashboard need a verified person.', sensitive: false, usual: true },
   { name: 'talkback.channels', title: 'Post to other channels', description: 'The agent may write to the channels listed under Place the bot may post when a sender asks.', sensitive: false, usual: true },
   { name: 'talkback.new_channel', title: 'Post to a new channel', description: 'The agent may write to a channel that is not approved yet.', sensitive: true, usual: false },
-  { name: 'tools.write', title: 'Let people who are not verified change things with add-on tools', description: 'Verified people already use the write tools of the add-ons the agent is connected to. Turn this on for people on the allowlist who are not paired.', sensitive: false, usual: false },
+  { name: 'tools.write', title: 'Let people who are not verified change things, use MCP tools and make images, video or speech', description: 'Verified people already use the write tools of the add-ons the agent is connected to. Turn this on for people on the allowlist who are not paired.', sensitive: false, usual: false },
   { name: 'triggers.propose', title: 'Propose triggers', description: 'The agent may propose a timer or an event trigger when a sender asks for one.', sensitive: false, usual: true },
   { name: 'triggers.run', title: 'Fire event triggers', description: 'A message from a sender may start a run of an event trigger.', sensitive: false, usual: true },
 ]
@@ -56,7 +56,7 @@ const WORDS = {
   'triggers.propose': 'set reminders and scheduled tasks', 'triggers.run': 'run scheduled tasks',
   'talkback.channels': 'write to other channels', 'talkback.new_channel': 'start conversations in new channels',
   'profile.write': "change the agent's rules", 'skills.write': 'save skills', 'pages.write': 'publish pages',
-  'dashboard.write': 'change the dashboard', 'knowledge.write': 'write to knowledge', 'tools.write': 'change things in other services with add-on tools',
+  'dashboard.write': 'change the dashboard', 'knowledge.write': 'write to knowledge', 'tools.write': 'change things or make images or video or speech',
 }
 
 export function previewFor(body, roles = []) {

@@ -462,7 +462,9 @@ func (h *Triggers) watchNote(ctx context.Context, w triggers.Trigger, line watch
 		return
 	}
 	n := notify.Notification{Principal: w.Owner, Kind: notify.KindRunEnded, Status: notify.StatusOK, Source: notify.SourceTrigger,
-		Title: w.Name, Body: line.Text, Link: "/app/triggers/" + url.PathEscape(w.ID), Code: line.Code, Params: line.Params}
+		Title: w.Name, Body: line.Text, Link: "/app/triggers/" + url.PathEscape(w.ID), Code: line.Code, Params: line.Params,
+		// A watch with a channel says what it has to say there.
+		ToChat: w.Route.TargetOrDefault() == triggers.TargetInbox}
 	if _, err := h.svc.d.Notify.Add(ctx, n); err != nil {
 		h.log.Warn("studio: could not add a notification", "error", err)
 	}

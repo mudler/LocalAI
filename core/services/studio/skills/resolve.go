@@ -419,49 +419,26 @@ func cleanPath(p string) string { return path.Clean("/" + strings.Trim(p, "/")) 
 func walk(ctx context.Context, s workspace.Store, a workspace.Actor, r Root, skip map[string]bool, walked *int) (found []container, cut bool, err error) {
 	base := cleanPath(r.Path)
 	guestBase := strings.TrimSuffix(r.Guest, "/")
-	type item struct {
-		path  string
-		depth int
+	listed, more, err := workspace.WalkFolders(ctx, s, a, base, maxWalkFolders-*walked, func(dir string, level int) bool {
+		if skip[dir] {
+			return false
+		}
+		if path.Base(dir) == SkillsDir {
+			rel := strings.TrimPrefix(dir, strings.TrimSuffix(base, "/"))
+			found = append(found, container{layer: LayerFolder, path: dir, guest: guestBase + rel, depth: level - 1})
+			return false
+		}
+		if level > maxWalkDepth {
+			cut = true
+			return false
+		}
+		return true
+	})
+	*walked += listed
+	if err != nil {
+		return nil, false, fmt.Errorf("skills: walk %s: %w", base, err)
 	}
-	queue := []item{{base, 0}}
-	for len(queue) > 0 {
-		it := queue[0]
-		queue = queue[1:]
-		if *walked >= maxWalkFolders {
-			return found, true, nil
-		}
-		*walked++
-		kids, err := s.List(ctx, a, it.path)
-		if err != nil {
-			if skippable(err) {
-				continue
-			}
-			return nil, false, fmt.Errorf("skills: list %s: %w", it.path, err)
-		}
-		for _, k := range kids {
-			if k.Kind != workspace.KindDir {
-				continue
-			}
-			kp := k.Path
-			if kp == "" {
-				kp = path.Join(it.path, k.Name)
-			}
-			if skip[kp] {
-				continue
-			}
-			if k.Name == SkillsDir {
-				rel := strings.TrimPrefix(kp, strings.TrimSuffix(base, "/"))
-				found = append(found, container{layer: LayerFolder, path: kp, guest: guestBase + rel, depth: it.depth})
-				continue
-			}
-			if it.depth+1 > maxWalkDepth {
-				cut = true
-				continue
-			}
-			queue = append(queue, item{kp, it.depth + 1})
-		}
-	}
-	return found, cut, nil
+	return found, cut || more, nil
 }
 
 // skillDir is the workspace path of the skill folder dir of the container b.

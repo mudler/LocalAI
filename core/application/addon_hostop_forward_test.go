@@ -127,7 +127,7 @@ var _ = Describe("the host operations that a dedicated add-on owner hands to a f
 	})
 
 	It("maps the errors of the operations to the errors of a combined process", func() {
-		for _, e := range []error{hostops.ErrNotFound, hostops.ErrAgentGone, hostops.ErrRunNotFound, hostops.ErrToolNotAllowed, hostops.ErrToolWrites} {
+		for _, e := range []error{hostops.ErrNotFound, hostops.ErrAgentGone, hostops.ErrAgentPaused, hostops.ErrRunNotFound, hostops.ErrToolNotAllowed, hostops.ErrToolWrites} {
 			got := decodeHostOpError(*encodeHostOpError("t", e))
 			Expect(errors.Is(got, e)).To(BeTrue(), "%v", e)
 		}

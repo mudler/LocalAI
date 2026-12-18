@@ -3,6 +3,7 @@ package studio_test
 import (
 	"context"
 	"net/http"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -262,7 +263,11 @@ var _ = Describe("add-on actions in a messaging app", func() {
 			return http.StatusBadRequest, `{"ok":false,"error_code":400,"description":"Bad Request: cannot send Title SENTINEL-queued"}`
 		})
 		x.r.sh.clock.Advance(61 * time.Second)
-		Eventually(x.r.logs.String).Should(ContainSubstring("could not send a queued connector message"))
+		// The queue looks at its limit once a second, so wait with the bound of
+		// this suite and not with the one second of Eventually.
+		waitFor("the logged failure", func() bool {
+			return strings.Contains(x.r.logs.String(), "could not send a queued connector message")
+		})
 		Consistently(x.r.logs.String, 200*time.Millisecond).ShouldNot(ContainSubstring("SENTINEL"))
 	})
 

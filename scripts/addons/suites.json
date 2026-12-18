@@ -1126,7 +1126,8 @@
           "are level 34 and the host has it",
           "let credential hosts stand on the relay credential operation alone",
           "bind the relay list to the credential hosts too",
-          "gates new declarations and rejects unknown requirements or unsafe selectors"
+          "gates new declarations and rejects unknown requirements or unsafe selectors",
+          "takes runTools for agent runs, and needs feature level 40"
         ]
       },
       {
@@ -2240,7 +2241,8 @@
       "during verified backup and candidate startup",
       "on startup failure and rollback",
       "on failed backup",
-      "during startup without recovery"
+      "during startup without recovery",
+      "counts from the first version of the unbroken run up to the installed one"
     ],
     "report": ".cache/addons/logs/lifecycle.json"
   },
@@ -2924,7 +2926,10 @@
           "is refused when it is not valid, even if it is signed",
           "keeps a limit to nothing as a limit when it goes through the wire",
           "does not forward a limit that is not valid, and does not forward the call without one",
-          "is refused with 101 entries, even if it is signed"
+          "is refused with 101 entries, even if it is signed",
+          "types a file for an older host or another SDK range like the install refusal",
+          "types a file for an older host or another SDK range like the install refusal",
+          "gives a frontend the typed refusal of a preview for an older host or another SDK range"
         ]
       },
       {
@@ -2965,7 +2970,6 @@
           "keeps authentication, the feature gate and administration when accounts exist",
           "reports an unknown mutation outcome from a forwarding frontend with the original operation",
           "documents every field the error responses emit in the Swagger schema",
-          "reports an unavailable read as plain unavailability",
           "reports a denial as forbidden",
           "reports an unclassified account check error as unavailable and a definite denial as forbidden",
           "reports an unknown mutation outcome from the owner's own frontend with the original operation",
@@ -3268,7 +3272,31 @@
           "reads the state of a delegation from the read that may be kept, and checks a choice against a fresh one",
           "stores them after the agents that hold a role, with their own tools, and gives them none",
           "keeps them without a role when a save leaves the roles out",
-          "keeps an agent whose every role is taken away"
+          "keeps an agent whose every role is taken away",
+          "types a preview refused for an older host or another SDK range as the install refusal, not as an outage",
+          "reports an unavailable read as plain unavailability, without a log line",
+          "logs the cause of a preview it answers as an unavailable owner",
+          "gives the word the add-on declares for its resources",
+          "reads that word from the manifest, and none from a manifest without one",
+          "stores the mode and the tools switched off, and says that the add-on takes it",
+          "never lists an excluded tool for tool.call",
+          "keeps a choice made before as a list, also on a save of a client that knows no mode",
+          "keeps the mode on a save of a client that knows none, and switches off what that client unticked",
+          "goes back to a list when the client says so",
+          "refuses the mode for an add-on that does not take it, and reads a stored one as a list",
+          "still checks the act grants of an inheriting choice",
+          "stays allowed, is offered as a choice marked unavailable, and asks for no new confirmation",
+          "survives a save that sends it, and a save of a client that does not see it",
+          "goes when the person switches it off",
+          "stays switched off in an inheriting choice",
+          "is not added by a save when it was never allowed",
+          "asks again for the mode after a version of the add-on dropped it",
+          "keeps a switch off on the tool when its connector renames it",
+          "does not allow the switched off tool when another of its name is allowed",
+          "only narrows an agent that cannot be read",
+          "asks of the add-on what the owner does, also since when it takes runTools",
+          "keeps what was switched off through any number of saves of a list",
+          "keeps a connector tool off when the connector is added again under another title"
         ]
       },
       {
@@ -3480,7 +3508,18 @@
           "names the backend that is too old",
           "keeps the backend through the transcript line",
           "drops one pair of quotes around the whole path",
-          "keeps a quote that does not wrap the whole path"
+          "keeps a quote that does not wrap the whole path",
+          "returns from Send with the message stored while the tools are still built",
+          "stops during the start, and gives the message to the next turn",
+          "gives a message that waited for a stopped turn to a resumed harness once",
+          "gives a message that waited for a stopped start to a new harness once",
+          "gives a message that waited for a failed start to the next try once",
+          "says that the harness did not start, keeps the message and gives it to the next turn",
+          "does not repeat the message of a failed first start, which the summary holds",
+          "gives the model the message of a turn that died before it checkpointed",
+          "lets an open of the running chat through, without a second harness",
+          "starts the harness at a plain open of an idle chat that was opened deferred",
+          "does not make one chat wait for the open of another"
         ]
       }
     ]
@@ -4250,7 +4289,6 @@
           "keeps authentication, the feature gate and administration when accounts exist",
           "reports an unknown mutation outcome from a forwarding frontend with the original operation",
           "documents every field the error responses emit in the Swagger schema",
-          "reports an unavailable read as plain unavailability",
           "reports a denial as forbidden",
           "reports an unclassified account check error as unavailable and a definite denial as forbidden",
           "reports an unknown mutation outcome from the owner's own frontend with the original operation",
@@ -4553,7 +4591,31 @@
           "reads the state of a delegation from the read that may be kept, and checks a choice against a fresh one",
           "stores them after the agents that hold a role, with their own tools, and gives them none",
           "keeps them without a role when a save leaves the roles out",
-          "keeps an agent whose every role is taken away"
+          "keeps an agent whose every role is taken away",
+          "types a preview refused for an older host or another SDK range as the install refusal, not as an outage",
+          "reports an unavailable read as plain unavailability, without a log line",
+          "logs the cause of a preview it answers as an unavailable owner",
+          "gives the word the add-on declares for its resources",
+          "reads that word from the manifest, and none from a manifest without one",
+          "asks of the add-on what the owner does, also since when it takes runTools",
+          "keeps what was switched off through any number of saves of a list",
+          "keeps a connector tool off when the connector is added again under another title",
+          "stores the mode and the tools switched off, and says that the add-on takes it",
+          "never lists an excluded tool for tool.call",
+          "keeps a choice made before as a list, also on a save of a client that knows no mode",
+          "keeps the mode on a save of a client that knows none, and switches off what that client unticked",
+          "goes back to a list when the client says so",
+          "refuses the mode for an add-on that does not take it, and reads a stored one as a list",
+          "still checks the act grants of an inheriting choice",
+          "stays allowed, is offered as a choice marked unavailable, and asks for no new confirmation",
+          "survives a save that sends it, and a save of a client that does not see it",
+          "goes when the person switches it off",
+          "stays switched off in an inheriting choice",
+          "is not added by a save when it was never allowed",
+          "asks again for the mode after a version of the add-on dropped it",
+          "keeps a switch off on the tool when its connector renames it",
+          "does not allow the switched off tool when another of its name is allowed",
+          "only narrows an agent that cannot be read"
         ]
       },
       {
@@ -5032,7 +5094,10 @@
           "is refused when it is not valid, even if it is signed",
           "keeps a limit to nothing as a limit when it goes through the wire",
           "is refused with 101 entries, even if it is signed",
-          "does not forward a limit that is not valid, and does not forward the call without one"
+          "does not forward a limit that is not valid, and does not forward the call without one",
+          "types a file for an older host or another SDK range like the install refusal",
+          "types a file for an older host or another SDK range like the install refusal",
+          "gives a frontend the typed refusal of a preview for an older host or another SDK range"
         ]
       },
       {
@@ -5073,7 +5138,6 @@
           "keeps authentication, the feature gate and administration when accounts exist",
           "reports an unknown mutation outcome from a forwarding frontend with the original operation",
           "documents every field the error responses emit in the Swagger schema",
-          "reports an unavailable read as plain unavailability",
           "reports a denial as forbidden",
           "reports an unclassified account check error as unavailable and a definite denial as forbidden",
           "reports an unknown mutation outcome from the owner's own frontend with the original operation",
@@ -5376,7 +5440,31 @@
           "reads the state of a delegation from the read that may be kept, and checks a choice against a fresh one",
           "stores them after the agents that hold a role, with their own tools, and gives them none",
           "keeps them without a role when a save leaves the roles out",
-          "keeps an agent whose every role is taken away"
+          "keeps an agent whose every role is taken away",
+          "types a preview refused for an older host or another SDK range as the install refusal, not as an outage",
+          "reports an unavailable read as plain unavailability, without a log line",
+          "logs the cause of a preview it answers as an unavailable owner",
+          "gives the word the add-on declares for its resources",
+          "reads that word from the manifest, and none from a manifest without one",
+          "stores the mode and the tools switched off, and says that the add-on takes it",
+          "never lists an excluded tool for tool.call",
+          "keeps a choice made before as a list, also on a save of a client that knows no mode",
+          "keeps the mode on a save of a client that knows none, and switches off what that client unticked",
+          "goes back to a list when the client says so",
+          "refuses the mode for an add-on that does not take it, and reads a stored one as a list",
+          "still checks the act grants of an inheriting choice",
+          "stays allowed, is offered as a choice marked unavailable, and asks for no new confirmation",
+          "survives a save that sends it, and a save of a client that does not see it",
+          "goes when the person switches it off",
+          "stays switched off in an inheriting choice",
+          "is not added by a save when it was never allowed",
+          "asks again for the mode after a version of the add-on dropped it",
+          "keeps a switch off on the tool when its connector renames it",
+          "does not allow the switched off tool when another of its name is allowed",
+          "only narrows an agent that cannot be read",
+          "asks of the add-on what the owner does, also since when it takes runTools",
+          "keeps what was switched off through any number of saves of a list",
+          "keeps a connector tool off when the connector is added again under another title"
         ]
       }
     ]
@@ -5787,7 +5875,8 @@
           "during verified backup and candidate startup",
           "on startup failure and rollback",
           "on failed backup",
-          "during startup without recovery"
+          "during startup without recovery",
+          "counts from the first version of the unbroken run up to the installed one"
         ]
       },
       {
@@ -6004,7 +6093,6 @@
           "documents the proposal routes and the proposal schema in the Swagger spec",
           "reports an unknown mutation outcome from a forwarding frontend with the original operation",
           "documents every field the error responses emit in the Swagger schema",
-          "reports an unavailable read as plain unavailability",
           "reports a denial as forbidden",
           "reports an unclassified account check error as unavailable and a definite denial as forbidden",
           "reports an unknown mutation outcome from the owner's own frontend with the original operation",
@@ -6310,7 +6398,31 @@
           "reads the state of a delegation from the read that may be kept, and checks a choice against a fresh one",
           "stores them after the agents that hold a role, with their own tools, and gives them none",
           "keeps them without a role when a save leaves the roles out",
-          "keeps an agent whose every role is taken away"
+          "keeps an agent whose every role is taken away",
+          "types a preview refused for an older host or another SDK range as the install refusal, not as an outage",
+          "logs the cause of a preview it answers as an unavailable owner",
+          "reports an unavailable read as plain unavailability, without a log line",
+          "gives the word the add-on declares for its resources",
+          "reads that word from the manifest, and none from a manifest without one",
+          "stores the mode and the tools switched off, and says that the add-on takes it",
+          "never lists an excluded tool for tool.call",
+          "keeps a choice made before as a list, also on a save of a client that knows no mode",
+          "keeps the mode on a save of a client that knows none, and switches off what that client unticked",
+          "goes back to a list when the client says so",
+          "refuses the mode for an add-on that does not take it, and reads a stored one as a list",
+          "still checks the act grants of an inheriting choice",
+          "stays allowed, is offered as a choice marked unavailable, and asks for no new confirmation",
+          "survives a save that sends it, and a save of a client that does not see it",
+          "goes when the person switches it off",
+          "stays switched off in an inheriting choice",
+          "is not added by a save when it was never allowed",
+          "asks again for the mode after a version of the add-on dropped it",
+          "keeps a switch off on the tool when its connector renames it",
+          "does not allow the switched off tool when another of its name is allowed",
+          "only narrows an agent that cannot be read",
+          "asks of the add-on what the owner does, also since when it takes runTools",
+          "keeps what was switched off through any number of saves of a list",
+          "keeps a connector tool off when the connector is added again under another title"
         ]
       }
     ]
@@ -7281,7 +7393,15 @@
       "go: reaches a read tool",
       "go: reaches an action tool although its resource is the chat",
       "go: refuses the call, and does not reach the add-on, when the limit has too many entries",
-      "go: sets nothing for an add-on that did not opt in"
+      "go: sets nothing for an add-on that did not opt in",
+      "go: is asked once, and again by the next build",
+      "go: asks an owner that cannot answer once for the whole build",
+      "go: is asked once by readers that ask together, and timed",
+      "go: is never what a tool call is checked against",
+      "go: is not read after the build ended",
+      "go: reaches the caller and clears on success",
+      "go: reaches the caller and clears on failure",
+      "go: reaches the caller and clears on cancel"
     ]
   },
   "tables-admin": {
@@ -9006,8 +9126,11 @@
       "rejects a selector from a revoked delegation even when the person chooses the same binding",
       "never redirects a missing, invalid, stale or unauthorized target to another connection or the inbox",
       "checks the selected agent's resource limit and refuses a failed lookup",
+      "for an agent named by ID",
+      "for an agent named by role",
       "lists an agent that holds a role before one that holds none, and names it first",
-      "runs an agent without a role only when the add-on names it"
+      "runs an agent without a role only when the add-on names it",
+      "counts the tools a run has for an agent that follows its tools, not the stored list"
     ],
     "report": ".cache/addons/logs/host-admission.json"
   },

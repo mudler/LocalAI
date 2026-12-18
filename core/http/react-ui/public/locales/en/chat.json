@@ -133,7 +133,8 @@
     "placeholderNoModel": "Install a model to start chatting",
     "selectModelFirst": "Select a model first",
     "placeholderPick": "Pick a model to start",
-    "placeholderQueue": "The model is working. A message sent now waits for its next step."
+    "placeholderQueue": "The model is working. A message sent now waits for its next step.",
+    "agentPaused": "{{name}} is paused, so it takes no new messages."
   },
   "deleteAllDialog": {
     "title": "Delete All Chats",
@@ -831,7 +832,8 @@
       "turn_limit": "It used all its automatic turns. Resume to give it more.",
       "step_limit": "It used all its steps. Resume to give it more.",
       "error": "A turn failed. Resume to try again.",
-      "interrupted": "The server stopped during a turn. Resume to go on."
+      "interrupted": "The server stopped during a turn. Resume to go on.",
+      "agent_paused": "The agent was paused. Resume the agent, then resume the goal."
     },
     "blockedNote": "Needs from you: {{note}}",
     "doneNote": "{{note}}",

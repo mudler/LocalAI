@@ -123,6 +123,12 @@ concurrency:
   group: ci-addons-package-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref == 'refs/heads/master' && 'master') || format('{0}-{1}', github.ref, github.event_name) }}-${{ github.repository }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+env:
+  # Runners at times cannot reach proxy.golang.org (dial timeouts on the macOS
+  # legs). With a comma, Go asks the next source only after a 404 or a 410; with
+  # a pipe it does so after any error. go.sum still checks every module.
+  GOPROXY: 'https://proxy.golang.org|direct'
+
 permissions:
   contents: read
 

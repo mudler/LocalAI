@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/mudler/LocalAI/core/services/addons"
 	"github.com/mudler/LocalAI/core/services/addons/apps"
 	"github.com/mudler/LocalAI/core/services/addons/delegations"
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
@@ -176,11 +177,57 @@ func (a *Application) addonRunPolicy(ctx context.Context, owner, delegationID, a
 	if !found {
 		return pol, true, nil
 	}
-	pol.AgentID, pol.Acts = ag.Agent, ag.Acts
+	follows := false
+	if ag.Inherits() {
+		facts, ok, err := a.addonRunFacts(ctx, owner, d.AddonID)
+		if err != nil {
+			return studio.AddonRunPolicy{}, false, err
+		}
+		follows = ok && followsAgent(facts, ag)
+	}
+	return agentRunPolicy(d.AddonID, ag, follows), true, nil
+}
+
+// addonRunFacts is addonFacts for the runs of owner, which a frontend that
+// does not own the add-ons has too: it reads the owner's list as that person.
+func (a *Application) addonRunFacts(ctx context.Context, owner, addonID string) (hostops.AddonFacts, bool, error) {
+	facts, ok, err := a.addonFacts(ctx, addonID)
+	if !errors.Is(err, addons.ErrNotOwner) || a.addonGateway == nil {
+		return facts, ok, err
+	}
+	actor, err := (&studioAddons{mode: a.AddonOwnershipMode()}).actor(owner)
+	if err != nil {
+		return hostops.AddonFacts{}, false, err
+	}
+	list, err := a.addonGateway.Apps(ctx, actor)
+	if err != nil {
+		return hostops.AddonFacts{}, false, err
+	}
+	facts, ok = factsOf(list.Apps, addonID)
+	return facts, ok, nil
+}
+
+// followsAgent says whether the installed version of the add-on takes the
+// inherit mode as the person chose it: a version without the mode since then
+// asks them again.
+func followsAgent(facts hostops.AddonFacts, ag delegations.DelegatedAgent) bool {
+	return facts.RunTools && ag.RunToolsSince == facts.RunToolsSince
+}
+
+// agentRunPolicy is the choice for one agent as its runs take it. follows says
+// that the installed version of the add-on takes the inherit mode: without it
+// the runs have the listed tools, as before the mode.
+func agentRunPolicy(addonID string, ag delegations.DelegatedAgent, follows bool) studio.AddonRunPolicy {
+	pol := studio.AddonRunPolicy{AddonID: addonID, AgentID: ag.Agent, Acts: ag.Acts}
+	if ag.Inherits() {
+		// The excluded tools are not on the list, so they stay off also
+		// without the mode.
+		pol.Inherit, pol.Excluded = follows, ag.Excluded
+	}
 	for _, t := range ag.Tools {
 		pol.Tools = append(pol.Tools, studio.AddonRunTool{Name: t.Name, Source: t.Source, Hash: t.Hash})
 	}
-	return pol, true, nil
+	return pol
 }
 
 // Tools lists the tools that a run of the agent would have now.
@@ -262,6 +309,8 @@ func (r addonAgentRunner) Start(ctx context.Context, owner string, in hostops.Ag
 		return "", hostops.Refusal(strings.TrimPrefix(err.Error(), studio.ErrAgentQueueFull.Error()+": "))
 	}
 	switch {
+	case errors.Is(err, studio.ErrAgentPaused):
+		return "", hostops.ErrAgentPaused
 	case errors.Is(err, studio.ErrAddonRunAgentGone):
 		return "", hostops.ErrAgentGone
 	case errors.Is(err, studio.ErrAddonRunsOff):
@@ -462,7 +511,7 @@ func factsOf(list []apps.App, addonID string) (hostops.AddonFacts, bool) {
 		if app.ID != addonID || !app.Enabled {
 			continue
 		}
-		facts := hostops.AddonFacts{Name: app.Title, Purposes: app.Delegation.PurposeIDs(), Roles: app.Delegation.RoleIDs(), FeatureLevel: app.FeatureLevel}
+		facts := hostops.AddonFacts{Name: app.Title, Purposes: app.Delegation.PurposeIDs(), Roles: app.Delegation.RoleIDs(), FeatureLevel: app.FeatureLevel, RunTools: app.Delegation.RunsFollowAgent(), RunToolsSince: app.RunToolsSince}
 		if app.UI != nil {
 			facts.Pages = app.UI.Pages
 		}

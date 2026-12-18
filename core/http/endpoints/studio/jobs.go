@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/labstack/echo/v4"
+	"github.com/mudler/LocalAI/pkg/addons/contract"
 	"github.com/mudler/xlog"
 
 	"github.com/mudler/LocalAI/core/http/auth"
@@ -35,6 +36,8 @@ func (h *Handlers) jobHost(c echo.Context) (*studiosvc.Jobs, bool) {
 // failJob maps the errors of the job host.
 func failJob(c echo.Context, err error) error {
 	switch {
+	case errors.Is(err, studiosvc.ErrAgentPaused):
+		return c.JSON(http.StatusConflict, map[string]string{"error": studiosvc.AgentPausedText, "code": contract.HostAgentPaused})
 	case errors.Is(err, jobs.ErrNotFound):
 		return jobFail(c, http.StatusNotFound, "not found")
 	case errors.Is(err, agents.ErrNotFound):

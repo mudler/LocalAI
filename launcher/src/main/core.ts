@@ -448,6 +448,7 @@ export class LauncherCore {
       fetch: this.d.fetch,
       fs: nodeInstallFs,
       sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+      log: (m) => this.hub.write('launcher', m, 'warn'),
       now: Date.now,
       supervisor: handle,
       // Never used without a target: install and check refuse first (see unsupported()).
@@ -1872,7 +1873,8 @@ export class LauncherCore {
 
   async shutdown(): Promise<void> {
     this.servers?.stopAll()
-    this.installer?.cancel()
+    // Quitting is not the user's Cancel: the next start resumes the download.
+    this.installer?.cancel({ keepPartial: true })
     try {
       await this.supervisor?.stop()
     } finally {

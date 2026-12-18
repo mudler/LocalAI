@@ -37,12 +37,29 @@ func (s *Service) rebuildState(ctx context.Context, rec session.ChatRecord, entr
 			place = x.Place()
 		}
 	}
-	state, err := nibharness.TranscriptStateIn(entries, place)
+	// The next turn sends what the model never got, so the state must not
+	// hold it too.
+	unsent := map[int64]bool{}
+	for _, e := range session.Unsent(entries) {
+		unsent[e.Seq] = true
+	}
+	held := slices.DeleteFunc(slices.Clone(entries), func(e session.Entry) bool { return unsent[e.Seq] })
+	state, err := nibharness.TranscriptStateIn(held, place)
 	if err != nil {
 		s.log.Warn("studio: could not rebuild the model state of a chat", "error", err)
 		return nil
 	}
 	return state
+}
+
+// webOnlyLastTurn reports whether the last turn of entries answered on the web
+// page alone.
+func webOnlyLastTurn(entries []session.Entry) bool {
+	if len(entries) == 0 {
+		return false
+	}
+	last := entries[len(entries)-1].Turn
+	return slices.ContainsFunc(entries, func(e session.Entry) bool { return e.Turn == last && e.WebOnly })
 }
 
 // Regenerate answers the last message of the chat again. The last turn's user
@@ -113,6 +130,9 @@ func (s *Service) Resume(ctx context.Context, user, conv string) (SendResult, er
 	if rec.Kind == session.KindSubAgent {
 		return SendResult{}, ErrSubAgentReadOnly
 	}
+	if err := s.refusePaused(ctx, p, rec.AgentID); err != nil {
+		return SendResult{}, err
+	}
 	unlock := s.lock(key(p, conv))
 	defer unlock()
 	// A turn of this process that the store already counts as dead (its claim
@@ -177,6 +197,10 @@ func (s *Service) rerun(ctx context.Context, p, conv string, pick func([]session
 	if rec.Kind == session.KindSubAgent {
 		return SendResult{}, ErrSubAgentReadOnly
 	}
+	// Before the cut: a refused run must leave the transcript whole.
+	if err := s.refusePaused(ctx, p, rec.AgentID); err != nil {
+		return SendResult{}, err
+	}
 	unlock := s.lock(key(p, conv))
 	defer unlock()
 	prev, err := s.d.Store.Turn(ctx, p, conv)
@@ -198,7 +222,7 @@ func (s *Service) rerun(ctx context.Context, p, conv string, pick func([]session
 		return SendResult{}, err
 	}
 	s.recommand(ctx, p, rec, &msg)
-	if err := s.startTurn(ctx, p, conv, runID, msg, carried{unknown: true}); err != nil {
+	if err := s.startTurn(ctx, p, conv, runID, msg, carried{unknown: true, to: msg.To}); err != nil {
 		return SendResult{}, err
 	}
 	return SendResult{Started: true}, nil
@@ -236,6 +260,10 @@ func (s *Service) cut(ctx context.Context, p, conv string, pick func([]session.E
 	}
 	if err := s.d.Store.TruncateEntries(ctx, p, conv, keep); err != nil {
 		return session.Message{}, err
+	}
+	// Work that was typed at the web UI is done again for the web UI.
+	if slices.ContainsFunc(entries, func(e session.Entry) bool { return e.Seq > keep && e.WebOnly }) {
+		msg.To = webOnly()
 	}
 	var kept []session.Entry
 	for _, e := range entries {

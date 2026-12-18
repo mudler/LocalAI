@@ -580,6 +580,8 @@ func answer(w http.ResponseWriter, result json.RawMessage, err error) {
 	if err != nil {
 		status, code, msg := http.StatusServiceUnavailable, contract.HostUnavailable, "operation unavailable"
 		switch {
+		case errors.Is(err, ErrAgentPaused):
+			status, code, msg = http.StatusConflict, contract.HostAgentPaused, ErrAgentPaused.Error()
 		case errors.Is(err, errNotCommitted):
 			status, code, msg = http.StatusConflict, contract.HostNotCommitted, "the upgrade is not committed yet; retry"
 		case errors.Is(err, errNotAllowed):

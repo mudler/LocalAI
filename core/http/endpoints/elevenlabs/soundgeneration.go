@@ -11,6 +11,7 @@ import (
 	"github.com/mudler/LocalAI/core/http/auth"
 	"github.com/mudler/LocalAI/core/http/middleware"
 	"github.com/mudler/LocalAI/core/schema"
+	"github.com/mudler/LocalAI/core/services/failover"
 	"github.com/mudler/LocalAI/pkg/audio"
 	"github.com/mudler/LocalAI/pkg/model"
 	"github.com/mudler/xlog"
@@ -23,7 +24,7 @@ import (
 // @Param request body schema.ElevenLabsSoundGenerationRequest true "query params"
 // @Success 200 {string} binary	 "Response"
 // @Router /v1/sound-generation [post]
-func SoundGenerationEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, appConfig *config.ApplicationConfig, authDB *gorm.DB) echo.HandlerFunc {
+func SoundGenerationEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, appConfig *config.ApplicationConfig, authDB *gorm.DB, chains *failover.Manager) echo.HandlerFunc {
 	return func(c echo.Context) error {
 
 		input, ok := c.Get(middleware.CONTEXT_LOCALS_KEY_LOCALAI_REQUEST).(*schema.ElevenLabsSoundGenerationRequest)
@@ -56,7 +57,7 @@ func SoundGenerationEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader
 			}
 		}
 
-		expandedInput, err := backend.ExpandSoundRequest(c.Request().Context(), *input, cl, ml, appConfig)
+		expandedInput, err := backend.ExpandSoundRequest(c.Request().Context(), *input, cl, ml, appConfig, chains)
 		if err != nil {
 			return echo.NewHTTPError(400, err.Error()).SetInternal(err)
 		}

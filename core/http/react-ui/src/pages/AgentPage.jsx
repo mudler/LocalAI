@@ -17,10 +17,11 @@ import Icon from '../components/Icon'
 // eslint-disable-next-line no-unused-vars
 import StatusChip from '../components/ui/StatusChip'
 // eslint-disable-next-line no-unused-vars
-import { Button, Callout, EmptyState, LoadError, Page, PageHeader, SkeletonRows } from '../components/ui'
+import { Button, Callout, EmptyState, LoadError, Page, PageHeader, PageLoading } from '../components/ui'
 // eslint-disable-next-line no-unused-vars
 import AgentSetupCard from '../components/agents/AgentSetupCard'
 import { useAgentDelete } from '../components/agents/useAgentDelete'
+import { useAgentPause } from '../components/agents/useAgentPause'
 // eslint-disable-next-line no-unused-vars
 import AgentUsedBy from '../components/agents/AgentUsedBy'
 // eslint-disable-next-line no-unused-vars
@@ -144,6 +145,7 @@ export default function AgentPage() {
       setReconnecting(false)
     }
   }
+  const togglePause = useAgentPause({ addToast, t, reload: load })
   const remove = (a) => agentDelete.ask(a, () => navigate('/app/agents'))
 
   const back = <Link className="ag-back" to="/app/agents"><Icon name="arrow-left" /> {t('agent.back')}</Link>
@@ -155,7 +157,7 @@ export default function AgentPage() {
           {back}
           {error
             ? <LoadError title={t('load.agent')} error={error} onRetry={load} />
-            : <SkeletonRows count={4} />}
+            : <PageLoading />}
         </div>
       </Page>
     )
@@ -191,9 +193,15 @@ export default function AgentPage() {
           actions={(
             <div className="ag-bar__acts">
               {pausedReason ? <StatusChip tone="warn" icon="alert-circle" label={t('project.unavailable')} testId="agent-unavailable-chip" /> : <StatusMark status={state} />}
-              <Button variant="primary" icon="chat" disabled={Boolean(pausedReason)} onClick={() => navigate('/app/chats', { state: { agentId: agent.id } })} data-testid="agent-chat">
+              {agent.paused && <StatusChip tone="warn" icon="pause" label={t('pause.badge')} testId="agent-paused-badge" />}
+              <Button variant="primary" icon="chat" disabled={Boolean(pausedReason || agent.paused)} onClick={() => navigate('/app/chats', { state: { agentId: agent.id } })} data-testid="agent-chat">
                 {t('actions.chat')}
               </Button>
+              {!guest && (
+                <Button icon={agent.paused ? 'play' : 'pause'} onClick={() => togglePause(agent)} data-testid="agent-pause-toggle">
+                  {t(agent.paused ? 'actions.resume' : 'actions.pause')}
+                </Button>
+              )}
               {!guest && <Button icon="edit" to={agentPath(agent.id, '/edit')}>{t('actions.edit')}</Button>}
               {canShareAgent(agent) && <Button icon="share" onClick={() => setSharing(true)} data-testid="agent-share">{t('share.action')}</Button>}
               {!guest && (
@@ -216,6 +224,11 @@ export default function AgentPage() {
           </div>
         )}
 
+        {agent.paused && (
+          <Callout tone="warn" testId="agent-user-paused" title={t('pause.title')}>
+            {t(guest ? 'pause.textShared' : 'pause.text')}
+          </Callout>
+        )}
         {pausedReason && (
           <Callout
             tone="warn" testId="agent-paused"

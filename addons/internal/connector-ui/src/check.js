@@ -47,9 +47,20 @@ export function tryAnswer({ view, who, capability, proposalMode }) {
   const decision = (subject.decisions || []).find((d) => d.capability === capability)
   if (!decision) return { verdict: 'unknown', subject: who.subject }
   const cell = cellOf(decision, subject, view, capability)
-  const verdict = !decision.allowed ? 'refused' : cell.state === 'asks' ? 'asks' : 'allowed'
+  // The tools of an add-on can differ from the permission: the host says for
+  // each add-on what the gate of a turn of this kind of sender answers.
+  const runs = []
+  const refused = []
+  for (const hold of view.addon_tools || []) {
+    const d = hold.capability === capability ? hold.decisions?.[who.subject] : null
+    if (!d || d.allowed === decision.allowed) continue
+    for (const tool of hold.tools || []) (d.allowed ? runs : refused).push({ addon: hold.addon, tool, via: d.allowed ? d.via || '' : '' })
+  }
+  const verdict = runs.length || refused.length ? 'some' : decision.unknown ? 'unknown' : !decision.allowed ? 'refused' : cell.state === 'asks' ? 'asks' : 'allowed'
   return {
     verdict,
+    runs,
+    refused,
     subject: who.subject,
     decision,
     message: decision.allowed ? '' : decision.message || decision.reason || '',

@@ -120,11 +120,15 @@ func validReturnTo(s string) bool {
 // administrator set it as LOCALAI_BASE_URL: over plain http the code, the
 // state and the nonce cookie cross the network in clear text.
 func oauthRedirectURI(c echo.Context) (string, bool) {
+	return callbackURI(c, OAuthCallbackPath)
+}
+
+func callbackURI(c echo.Context, path string) (string, bool) {
 	ext, _ := c.Get("_external_base_url").(string)
 	if ext == "" && !middleware.ForwardedHeadersTrusted(c) && !loopbackHost(c.Request().Host) {
 		return "", false
 	}
-	uri := strings.TrimSuffix(middleware.BaseURL(c), "/") + OAuthCallbackPath
+	uri := strings.TrimSuffix(middleware.BaseURL(c), "/") + path
 	if ext == "" {
 		u, err := url.Parse(uri)
 		if err != nil || (u.Scheme != "https" && !loopbackHost(u.Host)) {

@@ -131,11 +131,12 @@ func (s *Service) Tools(ctx context.Context, user, conv string) (ToolsPanel, err
 	if err != nil {
 		return ToolsPanel{}, err
 	}
-	return s.toolsFor(ctx, user, rec)
+	return s.toolsFor(ctx, user, rec, false)
 }
 
-// toolsFor lists what the chat of rec can use, with its switches.
-func (s *Service) toolsFor(ctx context.Context, user string, rec session.ChatRecord) (ToolsPanel, error) {
+// toolsFor lists what the chat of rec can use, with its switches. forAgent is
+// set for the form of a saved agent (see AgentFormTools).
+func (s *Service) toolsFor(ctx context.Context, user string, rec session.ChatRecord, forAgent bool) (ToolsPanel, error) {
 	conv := rec.ID
 	ctx, closeScope := s.executionScope(ctx, principal(user), conv)
 	defer closeScope()
@@ -222,7 +223,7 @@ func (s *Service) toolsFor(ctx context.Context, user string, rec session.ChatRec
 			for _, c := range mine {
 				// A connector for agents only is never a tool of a chat
 				// with no agent, so it is not offered as a switch there.
-				if c.PluginInstallID == "" && !c.AgentsOnly {
+				if c.PluginInstallID == "" && (!c.AgentsOnly || forAgent) {
 					add(c)
 				}
 			}

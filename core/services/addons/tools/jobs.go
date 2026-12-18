@@ -70,6 +70,10 @@ func (t *ToolAdapter) ExecuteJobs(ctx context.Context, actor contract.Actor, cal
 	}
 	request := contract.Request{AddonID: app.ID, ResourceID: toolargs.ActionResourceID(call.conversation), OperationID: op,
 		Generation: app.Generation, Action: "act", Arguments: body}
+	// A start may wait long for the add-on to prepare, so the chat's step
+	// shows what the add-on reports, as for any other call of a tool.
+	stopProgress := watchToolProgress(ctx, t.backend.Dispatch, t.newID, actor, request, def.Kind, app.ToolDefinitions)
+	defer stopProgress()
 	out, err := ab.Act(hostops.WithBinding(ctx, b), actor, request)
 	if err != nil {
 		return contract.JobReply{}, err

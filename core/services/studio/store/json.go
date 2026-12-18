@@ -492,6 +492,7 @@ func cloneRec(r session.ChatRecord) session.ChatRecord {
 	r.BuiltinsOff = append([]string(nil), r.BuiltinsOff...)
 	r.BuiltinsOn = append([]string(nil), r.BuiltinsOn...)
 	r.AllowedTools = append([]string(nil), r.AllowedTools...)
+	r.SetBy = r.SetBy.Clone()
 	r.PulledProjects = append([]string(nil), r.PulledProjects...)
 	r.Collections = append([]string(nil), r.Collections...)
 	r.Connections = connsets.Clone(r.Connections)
@@ -963,8 +964,16 @@ func (s *jsonStore) AddPendingFrom(_ context.Context, principal, id, text string
 	return s.addPending(principal, id, Pending{Text: text, Sender: sender})
 }
 
+func (s *jsonStore) AddPendingTyped(_ context.Context, principal, id, text string) (Pending, error) {
+	return s.addPending(principal, id, Pending{Text: text, Typed: true})
+}
+
 func (s *jsonStore) AddPendingTo(_ context.Context, principal, id, text string, to *session.Destination) (Pending, error) {
 	return s.addPending(principal, id, Pending{Text: text, To: to})
+}
+
+func (s *jsonStore) AddPendingSetBy(_ context.Context, principal, id, text string, to *session.Destination, by *session.SetBy) (Pending, error) {
+	return s.addPending(principal, id, Pending{Text: text, To: to, SetBy: by.Clone()})
 }
 
 // addPending queues p, whose ID, place in line and time it sets.
@@ -1015,7 +1024,7 @@ func indexOf(ps []Pending, id string) int {
 	return -1
 }
 
-func (s *jsonStore) EditPending(_ context.Context, principal, id, pendingID, text string) error {
+func (s *jsonStore) EditPending(_ context.Context, principal, id, pendingID, text string, typed bool) error {
 	c, unlock, err := s.get(principal, id)
 	if err != nil {
 		return err
@@ -1031,6 +1040,8 @@ func (s *jsonStore) EditPending(_ context.Context, principal, id, pendingID, tex
 	next := c.chatState
 	next.Pending = append([]Pending(nil), c.Pending...)
 	next.Pending[i].Text = text
+	next.Pending[i].Typed = next.Pending[i].Typed && typed
+	next.Pending[i].SetBy = nil
 	if err := s.save(&next); err != nil {
 		return err
 	}

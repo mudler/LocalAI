@@ -19,7 +19,7 @@ func (s *Service) Reach(ctx context.Context, user, conv string) (datareach.Resul
 	if err != nil {
 		return datareach.Result{}, err
 	}
-	panel, err := s.toolsFor(ctx, user, rec)
+	panel, err := s.toolsFor(ctx, user, rec, false)
 	if err != nil {
 		return datareach.Result{}, err
 	}
@@ -62,7 +62,7 @@ func (s *Service) DraftReach(ctx context.Context, user, model, agentID string, s
 func (s *Service) draftPanel(ctx context.Context, user string, rec session.ChatRecord) (ToolsPanel, error) {
 	ctx, closeScope := s.executionScope(ctx, principal(user), rec.ID)
 	defer closeScope()
-	return s.toolsFor(ctx, user, rec)
+	return s.toolsFor(ctx, user, rec, false)
 }
 
 // classifyReach fills the input of datareach.Classify from what the chat

@@ -59,6 +59,11 @@ func deniedToolsNoteReserve(rec session.ChatRecord, built []builtins.Built, rese
 	used := 0
 	for _, why := range reasons {
 		if used+len(why)+1 > deniedNoteBudget-reserve {
+			// The first reason matters more than its list of tools: when
+			// even that is too long, the list goes and the reason stays.
+			if head, _, ok := strings.Cut(why, " "+heldMark); ok && len(kept) == 0 && len(head)+2 <= deniedNoteBudget-reserve {
+				kept = append(kept, head+".")
+			}
 			break
 		}
 		kept = append(kept, why)

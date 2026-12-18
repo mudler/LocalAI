@@ -12,7 +12,9 @@ import { defaultChat, notifyAddress, notifyLabel, notifyOptions } from '../../..
 // How long the saved line stays before the setup is read again and the notice goes.
 const SHOWN_MS = 1800
 
-export default function NotifyChoice({ binding, disabled, onDone, shownMs = SHOWN_MS }) {
+// warning is the sentence about who reads what the add-on sends to a chat, for
+// a connection it sends to by default.
+export default function NotifyChoice({ binding, disabled, onDone, warning, shownMs = SHOWN_MS }) {
   const { t } = useTranslation('addons')
   const [state, setState] = useState({ status: 'loading', choices: [] })
   const [chat, setChat] = useState('')
@@ -84,6 +86,12 @@ export default function NotifyChoice({ binding, disabled, onDone, shownMs = SHOW
       </label>
       <Button size="sm" variant="primary" disabled={!chat || busy || disabled || Boolean(result?.ok)} onClick={use} data-testid="notify-use">{t('setup.notify.use')}</Button>
       {open}
+      {chat && !result?.ok && (
+        <span className="ao-notify__about">
+          {warning && <span className="ao-note ao-warn-text" data-testid="notify-destination">{warning(notifyLabel(state.choices.find(c => c.chat === chat)))}</span>}
+          <span className="ao-note" data-testid="notify-also">{t('setup.notify.alsoGets')}</span>
+        </span>
+      )}
       {result && (
         <span className={result.ok ? 'ao-note' : 'ao-note ao-warn-text'} role="status" data-testid="notify-result">
           {result.ok ? t('setup.notify.done', { chat: result.chat }) : t('setup.notify.failed', { message: result.message })}

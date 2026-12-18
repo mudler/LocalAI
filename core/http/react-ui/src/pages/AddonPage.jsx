@@ -6,7 +6,7 @@ import Icon from '../components/Icon'
 import SideSheet from '../components/SideSheet'
 import ConfirmDialog from '../components/ConfirmDialog'
 import UnsavedChangesGuard from '../components/UnsavedChangesGuard'
-import { Button, Callout, EmptyState, LoadError, Notice, Page, SkeletonRows, StatusChip, Tabs } from '../components/ui'
+import { Button, Callout, EmptyState, LoadError, Notice, Page, PageLoading, StatusChip, Tabs } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
 import { useNavigation } from '../context/NavigationContext'
 import { addonsApi, addonsCatalog } from '../utils/addonsClient'
@@ -69,7 +69,7 @@ export default function AddonPage() {
   }
   if (app) return <Found key={`${actor}:${app.id}`} app={app} actor={actor} reloadRef={reloadRef} stale={state.stale} />
   let body
-  if (state.status === 'loading') body = <SkeletonRows count={3} label={t('apps.loading')} />
+  if (state.status === 'loading') body = <PageLoading label={t('apps.loading')} />
   else if (state.status === 'error' || state.stale) {
     body = (
       <LoadError title={t('apps.loadError.title')} testId="addons-load-error" nothingChanged={false} onRetry={retry}>
@@ -331,7 +331,7 @@ function Found({ app, actor, reloadRef, stale }) {
                 )}
               </div>
             )
-            : <SkeletonRows count={3} label={t('apps.loading')} />)}
+            : <PageLoading label={t('apps.loading')} />)}
         </div>
         {rail && (
           <aside className="ao-addon__rail">

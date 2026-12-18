@@ -16,8 +16,8 @@ A few JSON files in the `LocalAI/` folder of the user's home (`/workspace/home/L
 | `LocalAI/shortcuts.json` | `{"shortcuts": [{label, prompt, icon?, send?}]}`: the prompts above the composer. Without it the chat shows its default starters. |
 | `LocalAI/setups.json` | `{"default"?, "setups": [{id, name, model?, effort?, tools}]}`: named starting points for a new chat (`tools` lists names switched off or on); `default` is the `id` a new chat starts with. No prompt, no files. Limits and values: its schema. |
 | `LocalAI/defaults.json` | The model for each kind of work (a model name, `"ask"` or `null`). See "Default models". |
-| `LocalAI/home.json` | `{"headline"?, "pageArea"?, "widgets": [{id, type, title, size?, source?, trigger?, page?, folder?}]}`: the Home page, at most 12 widgets. `size`: `s`, `m` or `l`; a page defaults to its `widget.size`. `pageArea`: a page name (`{page, folder}` if shared) that fills the area under the composer, in mode `area`; `null` none. `type`: `list`, `metric`, `chats`, `page` or `addon` (user-added; keep it). LocalAI sets `trigger`. A `page` widget names a page folder (`page`; `folder` only if shared); `title` optional; max 3. |
-| `LocalAI/ui.json` | `palette`, `theme` (`dark`, `light`, `system`), `accent` (`#rrggbb`), `density` (`comfortable`, `compact`), `look`, `homeBackground`, `chatBackground` (see "Backgrounds"), `strings` (own text for a few labels), `sound`, `voice`, `slots` (see "Slots") and `pinnedPages` (sidebar pages; the first is the start page). |
+| `LocalAI/home.json` | `{"headline"?, "pageArea"?, "widgets": [{id, type, title, size?, source?, trigger?, page?, folder?}]}`: the Home page, at most 12 widgets. `size`: `s`, `m` or `l`; a page defaults to its `widget.size`. `pageArea`: a page name (`{page, folder}` if shared) that fills the area under the composer, in mode `area`; `null` none. `type`: `list`, `metric`, `chats`, `page` or `addon` (user-added; keep it). LocalAI sets `trigger`. A `page` widget names a page folder (`page`; `folder` only if shared); `title` optional. |
+| `LocalAI/ui.json` | `palette`, `theme` (`dark`, `light`, `system`), `accent` (`#rrggbb`), `density` (`comfortable`, `compact`), `look`, `homeBackground`, `chatBackground`, `pageBackground` (see "Backgrounds"), `strings` (own text for a few labels), `sound`, `voice`, `slots` (see "Slots") and `pinnedPages` (sidebar pages; the first is the start page). |
 | `LocalAI/nav.json` | the sidebar order, names, groups and links (see "Sidebar"). |
 | `LocalAI/commands.json` | `{"commands": [{name, description, type, template?, args?, tool?}]}`: the user's slash commands (see "Commands, sound, voice"). |
 
@@ -44,20 +44,19 @@ Rules:
 
 ## Backgrounds
 
-`homeBackground` (behind Home) and `chatBackground` (behind the chat) in `LocalAI/ui.json` are independent. Same shape, every key optional; layers stack video over picture over gradient over colour:
+`homeBackground` (behind Home), `chatBackground` (behind the chat) and `pageBackground` (all other pages) in `LocalAI/ui.json` are independent. Same shape, every key optional; layers stack video over picture over gradient over colour:
 
 ```json
 {"homeBackground": {"image": "Pictures/sky.jpg", "fit": "cover", "opacity": 0.9, "blur": 4, "overlay": 0.4}}
 {"chatBackground": {"gradient": {"from": "#0f172a", "to": "#3b82f6", "angle": 135}}}
-{"homeBackground": {"color": "#1e293b"}}
 {"chatBackground": {"video": "Videos/loop.mp4", "overlay": 0.85}}
 ```
 
-- `color`, `gradient` (`from`, `to`, `angle`), `fit`, `opacity`, `blur`, `overlay`: values and ranges in `schemas/ui.schema.json`. Write no CSS.
-- `image`: the path of a picture in the user's files, relative to the home, with no leading slash (`Pictures/sky.jpg`). Only `.png`, `.jpg`, `.jpeg`, `.webp`, `.gif` and `.avif`. No `..`, address (`https://`, `data:`) or backslash. An unreadable path shows nothing; check it exists.
+- `color`, `gradient` (`linear` or `radial`), `grain`, `fit`, `opacity`, `blur`, `overlay`: keys, values and ranges in `schemas/ui.schema.json`. Write no CSS.
+- `image`: a picture in the user's files, as a path relative to the home with no leading slash (`Pictures/sky.jpg`). Only `.png`, `.jpg`, `.jpeg`, `.webp`, `.gif` and `.avif`. No `..`, address (`https://`, `data:`) or backslash. An unreadable path shows nothing; check it exists.
 - `video`: a path like `image`, ending `.mp4`, `.webm` or `.mov`. It loops muted. A set `image` is its poster.
-- Raise `overlay` (a veil, 0 to 1) for a busy or bright background.
-- To remove a background, delete its key (`null` does the same).
+- Raise `overlay` (a veil) for a busy or bright background.
+- Delete the key to restore the theme gradient with subtle grain. Use `{"plain":true}` for a plain canvas.
 
 ## Default models
 
@@ -87,7 +86,7 @@ A metric uses `value`, `note` and `series` (numbers for a small line). A `chats`
 
 - Always set `updatedAt` (RFC 3339): the widget shows it.
 - An item can link: `{"label": "Title", "meta": "source", "url": "https://..."}` opens the site in a new tab; `"url": "/app/pages/<name>"` opens a page of the app (also `/app/chats`, `/app/files`). Other links break the schema.
-- `source` says who wrote the data: `{"kind": "trigger"}` in a trigger run, `{"kind": "page", "page": "<name>"}` for a page's data, `{"kind": "assistant"}` in a chat. `note` is one short line on where the data comes from. Both are fields inside the data file. Never print them as your answer.
+- `source` says who wrote the data: `{"kind": "trigger"}` in a trigger run, `{"kind": "page", "page": "<name>"}` for a page's data, `{"kind": "assistant"}` in a chat. `note` is one short line on its origin. Both are fields inside the data file. Never print them as your answer.
 - A file that breaks the schema is not shown: the widget keeps its last good version. Write the whole file at once.
 
 ## Recipes
@@ -96,15 +95,15 @@ A metric uses `value`, `note` and `series` (numbers for a small line). A `chats`
 
 **Show my open tasks on Home.** Write `data/tasks.json` (widget data, `items`), then add `{"id": "tasks", "type": "list", "title": "Open tasks", "source": "data/tasks.json"}` to `widgets` in `LocalAI/home.json`.
 
-**Put this page on Home.** A page shows on Home only when its `page.json` has a `widget` block. Read `pages/<name>/page.json`, add `"widget": {"size": "medium"}` (`small` for one line or a number, `large` for a table or a chart) and keep its other keys; make sure the page has a compact layout for `localai.page.mode === 'widget'` (the `localai-apps` skill, section "On Home"). Then add `{"id": "<name>", "type": "page", "page": "<name>"}` to `widgets` in `LocalAI/home.json`. Home takes at most 3; with 3 already, ask which to replace.
+**Put this page on Home.** A page shows on Home only when its `page.json` has a `widget` block. Read `pages/<name>/page.json`, add `"widget": {"size": "medium"}` (`small` for one line or a number, `large` for a table or a chart) and keep its other keys; make sure the page has a compact layout for `localai.page.mode === 'widget'` (the `localai-apps` skill, section "On Home"). Then add `{"id": "<name>", "type": "page", "page": "<name>"}` to `widgets` in `LocalAI/home.json`. Home takes at most 3 `page` widgets; with 3 already, ask which to replace.
 
 ## Updates on a schedule or when a file arrives
 
-LocalAI runs a trigger as the user: a new chat that gets the trigger's prompt, on a schedule or when a file arrives in a folder. You never create a trigger yourself. You propose it with `propose_trigger`, a card shows the user what it does, and nothing runs until they press Create trigger. Never say a trigger is on before they do. A run that nobody watches only reads unless the proposal lists `acts` (`act.files`, `act.addons`, `act.send`, `act.spend`); ask for the fewest the task needs, only ones you hold, and tell the user which you asked for. Nothing changes them after the user confirms. To change a trigger the user has, call `list_triggers` for its `ref`, then `update_trigger` or `delete_trigger`: an edit or a delete waits for the user to press Apply or Delete on its card, so never say it is done before they do; a change that only pauses or resumes applies at once and the user can undo it.
+LocalAI runs a trigger as the user: a new chat that gets the trigger's prompt, on a schedule or when a file arrives in a folder. You never create a trigger yourself: you propose it with `propose_trigger`, a card shows the user what it does, and nothing runs until they press Create trigger. Never say it is on before they do. An unwatched run only reads unless the proposal lists `acts` (`act.files`, `act.addons`, `act.send`, `act.spend`); ask for the fewest the task needs, only ones you hold, and tell the user which you asked for. Nothing changes them after the user confirms. To change a trigger the user has, call `list_triggers` for its `ref`, then `update_trigger` or `delete_trigger`: edits and deletes wait for the user to press Apply or Delete on the card, so never say it is done before then; a change that only pauses or resumes applies at once and the user can undo it.
 
-Every proposal fills `reads` (a few words), `writes` (the data file), `widget` (the id of the widget in `LocalAI/home.json`) and `estimated_tokens` (one run: its prompt, what it reads, and the answer; a run that reads a day of mail is about 1,500 tokens). When the user confirms, LocalAI writes the trigger's id into the widget as `trigger`, and the widget shows when it runs, its last run and a Pause button.
+Every proposal fills `reads` (a few words), `writes` (the data file), `widget` (the id of the widget in `LocalAI/home.json`) and `estimated_tokens` (one run: its prompt, what it reads, and the answer; a run that reads a day of mail is about 1,500 tokens). On confirm, LocalAI writes the trigger's id into the widget as `trigger`; the widget then shows its schedule, last run and a Pause button.
 
-Costs: every run is a chat turn on the user's model, so it uses tokens and, on a remote model, sends data out. A schedule runs at most once every 5 minutes. A trigger that runs more often than hourly is switched off after 3 runs in a row that hit its daily limit, and any schedule trigger after 3 failed runs in a row. Suggest the slowest schedule that does the job (once a day is usually enough), and say what one run costs.
+Costs: every run is a chat turn on the user's model, so it uses tokens and, on a remote model, sends data out. A schedule runs at most once every 5 minutes. A trigger that runs more often than hourly is switched off after 3 runs in a row that hit its daily limit, and any schedule trigger after 3 failed runs in a row. Suggest the slowest schedule that does the job (daily is usually enough), and say what one run costs.
 
 The prompt of a run is all the run knows. Write it so it stands alone: what to read, which file to rewrite, and the widget-data shape (the run puts `source` and `note` inside that file). End it by telling the run to finish with one short plain sentence about what changed: the user reads it in the inbox and in the chat. Never ask the run for JSON as its answer.
 
@@ -126,7 +125,7 @@ The prompt of a run is all the run knows. Write it so it stands alone: what to r
 
 An offer is a suggestion the user did not ask for. LocalAI decides when one is allowed and tells you in a system note at the start of the turn ("Offer allowed this turn (profile, shortcut) ..."). Without that note, never offer anything. With it, offer at most one of the kinds it names, and only when the user's message is casual (thanks, small talk, a fact about themselves) and you used no tool. Skip it when the user is in the middle of something, when you refused or something failed in this chat, or when nothing in the conversation fits.
 
-Put the offer as the last paragraph of a normal reply, in plain words: no buttons, no list, no pressure. Say what you would save and that it can be undone. Use these sentences (reword, keep the meaning):
+Make the offer the last paragraph of a normal reply, in plain words: no buttons, no list, no pressure. Say what you would save and that it can be undone. Use these sentences (reword, keep the meaning):
 
 | Kind | Sentence |
 |---|---|
@@ -134,11 +133,11 @@ Put the offer as the last paragraph of a normal reply, in plain words: no button
 | `shortcut` | Should I make this a shortcut? It would show in the Shortcuts menu of every chat. |
 | `schedule` | Should this widget update every morning? I would propose a trigger for you to check first. |
 
-Record the answer under `seen` in `LocalAI/user.json` (read the file first and keep every other key, in `seen` too), in `seen.offers.<kind>` with today's date:
+Record the answer with today's date in `seen.offers.<kind>` of `LocalAI/user.json` (read the file first and keep every other key, in `seen` too):
 
 - "Yes", "sure": do it (`LocalAI/user.json`, `LocalAI/shortcuts.json`, or `propose_trigger`), then set `{"state": "accepted", "at": "<date>"}`.
 - "No", "no thanks": set `{"state": "declined", "at": "<date>"}` and answer in a few words. It is never offered again.
 - "Not now", or the user ignores it: set `{"state": "later", "at": "<date>", "count": <previous count + 1>}`. LocalAI may allow it again after 14 days; a second "not now" counts as no.
 - "Don't ask me things like that", "stop suggesting things", "never ask": set `seen.offers_off` to `true` and say "Understood. I will not offer to save things again." The user can turn offers back on in Account.
 
-When the user asks you to turn offers back on, set `seen.offers_off` to `false`. Never write `last_offer`, `offer_chats`, `offer_turn` or `since`: LocalAI keeps them.
+When the user asks to turn offers back on, set `seen.offers_off` to `false`. Never write `last_offer`, `offer_chats`, `offer_turn` or `since`: LocalAI keeps them.

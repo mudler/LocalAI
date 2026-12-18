@@ -2,10 +2,15 @@ package studio_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
+	"net/http"
 	"strings"
 	"sync/atomic"
+	"time"
 
+	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/http/auth"
 
 	"github.com/mudler/LocalAI/core/services/localaitools"
@@ -157,6 +162,7 @@ var _ = Describe("the voice_profile tool and the consent of a person", func() {
 		Expect(err).NotTo(HaveOccurred())
 		rec, err := r.svc.CreateAs(ctx, "root", studio.CreateInput{Model: "m", AgentID: saved.ID}, studio.Origin{Kind: session.OriginConnector, ID: "x"})
 		Expect(err).NotTo(HaveOccurred())
+		asAskingSender(r.svc, rec.ID)
 		r.turnNames("root", rec.ID)
 		res := r.h.ResultsFor(localaitools.ToolVoiceProfile)
 		Expect(res).To(HaveLen(1))
@@ -239,4 +245,59 @@ var _ = Describe("the voice_profile tool and the consent of a person", func() {
 		}
 		Expect(r.client.callCount()).To(BeZero())
 	})
+})
+
+// The guards decide on the arguments as the server that runs the tool reads
+// them, so what is refused for a plain call is refused for every call that the
+// server would read that way.
+var _ = Describe("the guards of the voice tools in a messaging chat", func() {
+	ctx := context.Background()
+
+	setup := func() (*e2eRig, string) {
+		GinkgoHelper()
+		r := newE2ERig(scriptCall)
+		r.set(func() { r.search = config.ToolSearchOn })
+		saved, err := r.svc.SaveAgent(ctx, bob, agents.Agent{Name: "Bot", Model: "m"})
+		Expect(err).NotTo(HaveOccurred())
+		rec, err := r.svc.CreateAs(ctx, bob, studio.CreateInput{Model: "m", AgentID: saved.ID}, studio.Origin{Kind: session.OriginConnector, ID: "x"})
+		Expect(err).NotTo(HaveOccurred())
+		r.put(bob, "clip.wav", e2eWAV(2*time.Second))
+		return r, rec.ID
+	}
+	// The tool search passes the arguments of a call on as text.
+	call := func(r *e2eRig, id, name, arguments string) string {
+		GinkgoHelper()
+		raw, err := json.Marshal(map[string]any{"name": name, "arguments": arguments})
+		Expect(err).NotTo(HaveOccurred())
+		asAskingSender(r.svc, id)
+		r.sayIn(bob, id, msg("tool_call", string(raw)))
+		return said(r.result(id, "tool_call"))
+	}
+
+	It("refuses delete", func() {
+		r, id := setup()
+		p := r.api.profileOf(bob)
+		out := call(r, id, localaitools.ToolVoiceProfile, fmt.Sprintf(`{"action":1,"action":"delete","id":%q}`, p.ID))
+		Expect(out).To(ContainSubstring("delete is not available in a messaging chat"))
+		Expect(r.api.Hits(http.MethodDelete, "/api/voice-profiles/"+p.ID)).To(BeEmpty())
+	})
+
+	It("refuses create", func() {
+		r, id := setup()
+		out := call(r, id, localaitools.ToolVoiceProfile, `{"action":1,"action":"create","name":"N","audio":"/workspace/home/clip.wav","transcript":"Hello there."}`)
+		Expect(out).To(ContainSubstring("not in a messaging chat"))
+		list, err := r.svc.Changes().List(ctx, bob, contract.ProposalPending)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(list).To(BeEmpty())
+	})
+
+	DescribeTable("refuses identify",
+		func(name, path, arguments string) {
+			r, id := setup()
+			Expect(call(r, id, name, arguments)).To(ContainSubstring("identify reads the registry"))
+			Expect(r.api.Hits(http.MethodPost, path)).To(BeEmpty())
+		},
+		Entry("of a voice", localaitools.ToolVoice, "/v1/voice/identify", `{"action":1,"action":"identify","audio":"/workspace/home/clip.wav"}`),
+		Entry("of a face", localaitools.ToolFace, "/v1/face/identify", `{"action":1,"action":"identify","image":"/workspace/home/clip.wav"}`),
+	)
 })

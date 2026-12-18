@@ -105,6 +105,12 @@ type Notification struct {
 	// Op is set only on a live signal that the inbox changed (OpChanged), not
 	// on a stored row. Clients that hear it read the list again.
 	Op string `json:"op,omitempty"`
+	// ToChat asks for a new item of a trigger to go to the notification chats
+	// of the owner's connections too. It is not stored: only the OnAdd hooks
+	// read it. A run result does not set it: the delivery route of the trigger
+	// says which connection gets a result. The one exception is a timer that
+	// the person set from a chat and that has no route.
+	ToChat bool `json:"-"`
 }
 
 // Sticky reports whether the row is a set row, which no trim removes.

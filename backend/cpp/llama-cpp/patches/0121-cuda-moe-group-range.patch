@@ -1,5 +1,6 @@
 Upstream-PR: none (LocalAI kernel)
 Adapted-by: Ettore Di Giacinto <mudler@localai.io> (written for LocalAI; the idea of a token group sized to the real routing comes from Strata, MIT, commits 7d635fe05 and 5281882cf; no code copied)
+Rebase-note: rebased onto #34173, whose hash kernel of the few-row id quantizer already takes 128 tokens of an 8-used model: the token-bit words of the quantizer and the shared-memory test are dropped
 
 CUDA: MUL_MAT_ID with 25 to 128 tokens (many-stream verify rounds, DFlash2 batches,
 short prompt chunks) of a model with 256 experts and 8 used.
@@ -13,9 +14,9 @@ than 16, so the 8-wide full-MMQ tiles are slow for 25 to 64 tokens and too narro
 for the hot experts above that.
 
 With the switch on:
- - few-row MMQ takes MUL_MAT_ID up to 64 tokens. Its id quantizer kept one bit per
-   token in a 32-bit word; it now keeps one word per 32 tokens, up to 128 tokens.
-   Up to 32 tokens it computes the same pairs as before.
+ - few-row MMQ takes MUL_MAT_ID up to 64 tokens. Upstream's id quantizer builds the
+   pairs of up to 1024 entries (128 tokens of an 8-used model) with a hash table
+   (#34173), so this patch no longer changes the quantizer.
  - full MMQ for MUL_MAT_ID with 24 to 128 tokens uses a tile of 16 columns (types that
    few-row MMQ does not take, such as NVFP4 on Thor, and more than 64 tokens).
 The tile width does not change any bit of the result. Few-row MMQ and full MMQ
@@ -31,7 +32,7 @@ backend/cpp/llama-cpp/PATCHES.md.
 
 diff --git a/ggml/src/ggml-cuda/localai-moe-group-range.cuh b/ggml/src/ggml-cuda/localai-moe-group-range.cuh
 new file mode 100644
-index 0000000..f856ad4
+index 000000000..f856ad44f
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-moe-group-range.cuh
 @@ -0,0 +1,50 @@
@@ -85,11 +86,34 @@ index 0000000..f856ad4
 +static int localai_moe_groups_tile(const int cc, const int64_t n_tokens) {
 +    return localai_moe_groups_enabled(cc) && n_tokens >= 24 && n_tokens <= 128 ? 16 : 0;
 +}
+diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
+index 94748dc11..9e4176cbe 100644
+--- a/ggml/src/ggml-cuda/localai-patch-report.cu
++++ b/ggml/src/ggml-cuda/localai-patch-report.cu
+@@ -12,6 +12,7 @@
+ #include "localai-fa-ncols2.cuh"      // 0012
+ #include "localai-pdl-stage.cuh"      // 0014
+ #include "localai-expert-prefetch.cuh" // 0120
++#include "localai-moe-group-range.cuh" // 0121
+ #include "localai-mmq-few-start.cuh"  // 0015
+ #include "localai-mmvq-split-gate.cuh"   // 0024
+ #include "localai-mmvq-small-k-limit.cuh" // 0025
+@@ -153,6 +154,10 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
+             localai_report_switch(out, first, "localai_expert_pf",
+                 !GGML_CUDA_CC_IS_NVIDIA(cc) ? "not_used" : localai_expert_pf_enabled(id) ? "on" : "off");
+ 
++            // 0121: the token range of few-row MMQ and the full-MMQ tile; the automatic choice runs it on Thor only.
++            localai_report_switch(out, first, "localai_moe_groups",
++                !GGML_CUDA_CC_IS_NVIDIA(cc) ? "not_used" : localai_moe_groups_enabled(cc) ? "on" : "off");
++
+             // 0109: device policy. Each prefill also has to match the graph and layout.
+             localai_report_switch(out, first, "localai_direct_pack",
+                 !localai_direct_pack::supported(id) ? "not_used" : localai_direct_pack::enabled(id) ? "on" : "off");
 diff --git a/ggml/src/ggml-cuda/mmq-few.cu b/ggml/src/ggml-cuda/mmq-few.cu
-index 272f9a4..c750eea 100644
+index 087ab16ac..2af5892b1 100644
 --- a/ggml/src/ggml-cuda/mmq-few.cu
 +++ b/ggml/src/ggml-cuda/mmq-few.cu
-@@ -5,6 +5,7 @@
+@@ -11,6 +11,7 @@
  #include "quantize.cuh"
  #include "vecdotq.cuh"
  #include "localai-mmq-few-start.cuh" // LocalAI: few-row MMQ start per GPU (0015)
@@ -97,7 +121,7 @@ index 272f9a4..c750eea 100644
  
  #include <type_traits>
  
-@@ -1669,7 +1670,9 @@ bool ggml_cuda_should_use_mmq_few(const ggml_tensor * src0, const ggml_tensor *
+@@ -1704,7 +1705,9 @@ bool ggml_cuda_should_use_mmq_few(const ggml_tensor * src0, const ggml_tensor *
      const bool fp4       = !ids && mmq_few_use_fp4(src0->type, prec_requested, cc);
      const int  min_ncols = localai_mmq_few_start_min_ncols(src0->type, ids != nullptr, cc, // LocalAI: per-GPU start (0015)
          ggml_cuda_mmq_few_min_ncols(src0->type, cc, src0->ne[0], ids != nullptr, fp4)); // LocalAI
@@ -108,28 +132,19 @@ index 272f9a4..c750eea 100644
          return false;
      }
      // MUL_MAT: the src1 quantizer launches ne12*ne13 CUDA blocks in z, the limit is 65535
-@@ -1677,7 +1680,7 @@ bool ggml_cuda_should_use_mmq_few(const ggml_tensor * src0, const ggml_tensor *
-         return false;
-     }
-     // MUL_MAT_ID: the pairs are built in shared memory
--    if (ids && (2*src0->ne[2] + 1)*sizeof(int) > ggml_cuda_info().devices[ggml_cuda_get_device()].smpb) {
-+    if (ids && (src0->ne[2]*((ncols + 31)/32 + 1) + 1)*sizeof(int) > ggml_cuda_info().devices[ggml_cuda_get_device()].smpb) { // LocalAI 0121: one word of token bits per 32 tokens
-         return false;
-     }
-     if (mmq_few_use_wmma(cc)) {
 diff --git a/ggml/src/ggml-cuda/mmq.cu b/ggml/src/ggml-cuda/mmq.cu
-index c24f2b5..06d50f0 100644
+index 79357a809..fe41dec39 100644
 --- a/ggml/src/ggml-cuda/mmq.cu
 +++ b/ggml/src/ggml-cuda/mmq.cu
-@@ -2,6 +2,7 @@
- #include "mmq.cuh"
+@@ -3,6 +3,7 @@
+ #include "mmq-config.cuh"
  #include "localai-hc-norm.cuh"
  #include "localai-rdna35-q6k.cuh" // LocalAI: patch 0040
 +#include "localai-moe-group-range.cuh" // LocalAI: patch 0121
  #include "quantize.cuh"
  #include "mmid.cuh"
  
-@@ -368,6 +369,16 @@ bool ggml_cuda_mul_mat_q(
+@@ -374,6 +375,16 @@ bool ggml_cuda_mul_mat_q(
          }
  
          J_best = ggml_cuda_mmq_get_J_best(src0->type, ncols_opt, fallback, cc, smpbo, prec_src1, &nthreads_best);
@@ -146,121 +161,3 @@ index c24f2b5..06d50f0 100644
      }
      GGML_ASSERT(J_best > 0);
  
-diff --git a/ggml/src/ggml-cuda/quantize.cu b/ggml/src/ggml-cuda/quantize.cu
-index a34396d..c1fc908 100644
---- a/ggml/src/ggml-cuda/quantize.cu
-+++ b/ggml/src/ggml-cuda/quantize.cu
-@@ -814,10 +814,11 @@ static __global__ void quantize_mmq_few_id_q8_1(
-         const src_t * x_ptr, const int32_t * ids, void * vy_ptr, int * pairs, const int64_t ne00, const int64_t s11, const int64_t s12,
-         const int ne11, const int n_experts, const int n_expert_used, const int64_t si1, const int npairs_max,
-         float * dst, const int nrows_dst, const int64_t stride_channel_dst, const int64_t stride_col_dst) {
--    // per expert: bit t set if token t uses it and the index of its first pair; then the total number of pairs
-+    // per expert: nw words with bit t set if token t uses it, then the index of its first pair; then the total number of pairs
-     extern __shared__ unsigned int data_mmq_few_id[];
-+    const int nw = (gridDim.x / n_expert_used + 31) / 32; // LocalAI: words of token bits per expert (one for up to 32 tokens)
-     unsigned int * tokens = data_mmq_few_id;
--    int          * pair0  = (int *) (tokens + n_experts);
-+    int          * pair0  = (int *) (tokens + n_experts*nw);
-     int          & npairs = pair0[n_experts];
- 
-     ggml_cuda_pdl_lc();
-@@ -830,15 +831,23 @@ static __global__ void quantize_mmq_few_id_q8_1(
-         const int e = ids[(i / n_expert_used)*si1 + i % n_expert_used];
-         return e >= 0 && e < n_experts ? e : -1; // other ids skip the slot
-     };
-+    auto ntok_of = [&](const int e) {
-+        int c = 0;
-+        for (int w = 0; w < nw; ++w) {
-+            c += __popc(tokens[e*nw + w]);
-+        }
-+        return c;
-+    };
- 
--    for (int e = threadIdx.x; e < n_experts; e += blockDim.x) {
-+    for (int e = threadIdx.x; e < n_experts*nw; e += blockDim.x) {
-         tokens[e] = 0;
-     }
-     __syncthreads();
-     for (int i = threadIdx.x; i < nentries; i += blockDim.x) {
-         const int e = expert_of(i);
-         if (e >= 0) {
--            atomicOr(&tokens[e], 1u << (i / n_expert_used));
-+            const int t = i / n_expert_used;
-+            atomicOr(&tokens[e*nw + t/32], 1u << (t % 32));
-         }
-     }
-     __syncthreads();
-@@ -848,12 +857,12 @@ static __global__ void quantize_mmq_few_id_q8_1(
-         const int e1       = min(e0 + per_lane, n_experts);
-         int n = 0;
-         for (int e = e0; e < e1; ++e) {
--            n += (__popc(tokens[e]) + MMQ_FEW_NCOLS - 1) / MMQ_FEW_NCOLS;
-+            n += (ntok_of(e) + MMQ_FEW_NCOLS - 1) / MMQ_FEW_NCOLS;
-         }
-         int p = warp_prefix_inclusive_sum<int>(n) - n;
-         for (int e = e0; e < e1; ++e) {
-             pair0[e] = p;
--            p += (__popc(tokens[e]) + MMQ_FEW_NCOLS - 1) / MMQ_FEW_NCOLS;
-+            p += (ntok_of(e) + MMQ_FEW_NCOLS - 1) / MMQ_FEW_NCOLS;
-         }
-         if (threadIdx.x == WARP_SIZE - 1) {
-             npairs = p;
-@@ -862,7 +871,12 @@ static __global__ void quantize_mmq_few_id_q8_1(
-     __syncthreads();
- 
-     auto rank = [&](const int i, const int e) {
--        return __popc(tokens[e] & ((1u << (i / n_expert_used)) - 1u));
-+        const int t = i / n_expert_used;
-+        int c = 0;
-+        for (int w = 0; w < t/32; ++w) {
-+            c += __popc(tokens[e*nw + w]);
-+        }
-+        return c + __popc(tokens[e*nw + t/32] & ((1u << (t % 32)) - 1u));
-     };
- 
-     if (blockIdx.x == 0 && blockIdx.y == 0) {
-@@ -876,7 +890,7 @@ static __global__ void quantize_mmq_few_id_q8_1(
-             pair[2 + r % MMQ_FEW_NCOLS] = i;
-             if (r % MMQ_FEW_NCOLS == 0) {
-                 pair[0] = e;
--                pair[1] = min(__popc(tokens[e]) - r, MMQ_FEW_NCOLS);
-+                pair[1] = min(ntok_of(e) - r, MMQ_FEW_NCOLS);
-             }
-         }
-         for (int p = npairs + threadIdx.x; p < npairs_max; p += blockDim.x) {
-@@ -1112,10 +1126,11 @@ static void quantize_mmq_few_id_q8_1_cuda(
-         const int64_t ne11, const int64_t n_experts, const int64_t n_expert_used, const int64_t n_tokens, const int64_t si1, const int64_t npairs_max,
-         float * dst, const int64_t nrows_dst, const int64_t stride_channel_dst, const int64_t stride_col_dst, cudaStream_t stream) {
-     GGML_ASSERT(ne00 % QK_K == 0);
--    GGML_ASSERT(n_tokens <= 32); // one bit per token
-+    GGML_ASSERT(n_tokens <= 128); // one bit per token, 32 per word of shared memory
-+    const int64_t nw = (n_tokens + 31) / 32;
- 
-     const int64_t block_num_y   = (ne00 + 4*CUDA_QUANTIZE_BLOCK_SIZE_MMQ - 1) / (4*CUDA_QUANTIZE_BLOCK_SIZE_MMQ);
--    const size_t  nbytes_shared = (2*n_experts + 1)*sizeof(int);
-+    const size_t  nbytes_shared = (n_experts*(nw + 1) + 1)*sizeof(int);
-     GGML_ASSERT(nbytes_shared <= ggml_cuda_info().devices[ggml_cuda_get_device()].smpb);
-     const dim3 num_blocks(n_tokens*n_expert_used, block_num_y, 1);
-     const dim3 block_size(CUDA_QUANTIZE_BLOCK_SIZE_MMQ, 1, 1);
-diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
---- a/ggml/src/ggml-cuda/localai-patch-report.cu
-+++ b/ggml/src/ggml-cuda/localai-patch-report.cu
-@@ -12,6 +12,7 @@
- #include "localai-fa-ncols2.cuh"      // 0012
- #include "localai-pdl-stage.cuh"      // 0014
- #include "localai-expert-prefetch.cuh" // 0120
-+#include "localai-moe-group-range.cuh" // 0121
- #include "localai-mmq-few-start.cuh"  // 0015
- #include "localai-mmvq-split-gate.cuh"   // 0024
- #include "localai-mmvq-small-k-limit.cuh" // 0025
-@@ -153,6 +154,10 @@
-             localai_report_switch(out, first, "localai_expert_pf",
-                 !GGML_CUDA_CC_IS_NVIDIA(cc) ? "not_used" : localai_expert_pf_enabled(id) ? "on" : "off");
- 
-+            // 0121: the token range of few-row MMQ and the full-MMQ tile; the automatic choice runs it on Thor only.
-+            localai_report_switch(out, first, "localai_moe_groups",
-+                !GGML_CUDA_CC_IS_NVIDIA(cc) ? "not_used" : localai_moe_groups_enabled(cc) ? "on" : "off");
-+
-             // 0109: device policy. Each prefill also has to match the graph and layout.
-             localai_report_switch(out, first, "localai_direct_pack",
-                 !localai_direct_pack::supported(id) ? "not_used" : localai_direct_pack::enabled(id) ? "on" : "off");

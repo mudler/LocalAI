@@ -26,6 +26,9 @@ function whoSentence(who, place, s) {
   }
 }
 
+// The tools of add-ons in a sentence, each with the add-on that serves it.
+const toolNames = (tools, s) => tools.map((t) => s('matrix.toolRow', { addon: t.addon, tool: t.tool })).join(', ')
+
 export default function TryIt({ form, capabilities, preview, kindInfo, s, ctx, paired, isChannel, mixed, chatNames }) {
   const people = usePeople()
   const { who, places } = tryChoices({ form, people, chatNames, paired, isChannel, mixed, roles: kindInfo?.roles })
@@ -70,12 +73,20 @@ export default function TryIt({ form, capabilities, preview, kindInfo, s, ctx, p
         <div className="cn-try__answer" role="status" aria-live="polite" data-testid="connector-try-answer" data-verdict={answer?.verdict || 'wait'}>
           {preview.status === 'error' ? <p>{s('try.error')}</p>
             : !answer ? <p className="cn-muted">{s('try.loading')}</p>
-            : answer.verdict === 'unknown' ? <p>{s('try.unknown')}</p> : (<>
+            : answer.verdict === 'unknown' ? <p data-testid="connector-try-unknown">{answer.message || s('try.unknown')}</p> : (<>
               <p>
                 <strong className={`cn-try__verdict cn-try__verdict--${answer.verdict}`}>{s(`try.verdict.${answer.verdict}`)}</strong>{' '}
                 <span>{whoSentence(pickedWho, place, s)}</span>{' '}
-                <span>{answer.message}</span>
+                {answer.verdict !== 'some' && <span>{answer.message}</span>}
               </p>
+              {answer.runs.length > 0 && (
+                <p data-testid="connector-try-runs">
+                  {s('try.some.runs', { tools: toolNames(answer.runs, s) })}
+                  {answer.runs.some((t) => t.via === 'own-data') && ` ${s('try.some.ownData')}`}
+                </p>
+              )}
+              {answer.refused.length > 0 && <p data-testid="connector-try-refused">{s('try.some.refused', { tools: toolNames(answer.refused, s) })}</p>}
+              {answer.verdict === 'some' && answer.message && <p>{s('try.some.rest')} {answer.message}</p>}
               {answer.then.length > 0 && <p className="cn-muted" data-testid="connector-try-then">{s('can.then', { list: answer.then.map((x) => s(`can.then.${x}`)).join(', ') })}</p>}
               {answer.fix && <div className="cn-can__fix"><FixButton fix={answer.fix} ctx={ctx} s={s} /></div>}
             </>)}

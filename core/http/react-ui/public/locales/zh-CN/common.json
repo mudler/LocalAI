@@ -1,4 +1,8 @@
 {
+  "pageLoad": {
+    "connecting": "正在连接 LocalAI",
+    "waiting": "正在等待 LocalAI 响应"
+  },
   "unsaved": {
     "title": "放弃未保存的更改？",
     "message": "你有未保存的更改，离开此页面将丢失这些更改。",

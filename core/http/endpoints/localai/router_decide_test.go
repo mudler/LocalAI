@@ -201,7 +201,7 @@ func invokeDecide(loader *config.ModelConfigLoader, appConfig *config.Applicatio
 	// handler directly with a fresh Context skips that step and
 	// leaves the recorder empty on errors.
 	e := echo.New()
-	e.POST("/api/router/decide", localai.RouterDecideEndpoint(loader, appConfig, d))
+	e.POST("/api/router/decide", localai.RouterDecideEndpoint(loader, appConfig, d, nil))
 	req := httptest.NewRequest(http.MethodPost, "/api/router/decide", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()

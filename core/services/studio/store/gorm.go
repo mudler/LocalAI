@@ -64,6 +64,7 @@ type chatRow struct {
 	// AllowedTools came after the table existed: it is a nullable text
 	// column, so AutoMigrate adds it and older rows read as no list.
 	AllowedTools string `gorm:"type:text"` // JSON list of the tool names of a sub-agent
+	SetBy        string `gorm:"type:text"` // JSON of session.SetBy of a sub-agent
 	HostConsent  string `gorm:"type:text"` // JSON of session.HostConsent while a card waits
 	Egress       string `gorm:"type:text"` // JSON of egress.ChatState
 	// Jobs and JobsRev came after the table existed: the defaults fill the
@@ -127,7 +128,10 @@ type entryRow struct {
 	Sender string `gorm:"type:text"`
 	// Addon is the JSON of the add-on of a message it posted; empty otherwise.
 	Addon string `gorm:"type:text"`
-	At    time.Time
+	// WebOnly is Entry.WebOnly. The column came after the table existed, so
+	// older rows read as false.
+	WebOnly bool
+	At      time.Time
 }
 
 func (entryRow) TableName() string { return "studio_entries" }
@@ -135,7 +139,7 @@ func (entryRow) TableName() string { return "studio_entries" }
 // toEntryRow is the row of entry e of chat id with sequence number seq.
 func toEntryRow(id string, seq int64, e session.Entry) (entryRow, error) {
 	r := entryRow{ChatID: id, Seq: seq, Turn: e.Turn, Role: e.Role, Text: e.Text, Rev: e.Rev,
-		DurMs: e.Dur.Milliseconds(), Note: e.Note, At: e.At}
+		DurMs: e.Dur.Milliseconds(), Note: e.Note, WebOnly: e.WebOnly, At: e.At}
 	if e.Card != nil {
 		raw, err := json.Marshal(e.Card)
 		if err != nil {
@@ -194,6 +198,10 @@ type pendingRow struct {
 	Sender string `gorm:"type:text"`
 	// Dest is the JSON of Pending.To; empty when there is none.
 	Dest string `gorm:"type:text"`
+	// Typed is Pending.Typed.
+	Typed bool
+	// SetBy is the JSON of Pending.SetBy; empty when there is none.
+	SetBy string `gorm:"type:text"`
 }
 
 func (pendingRow) TableName() string { return "studio_pending" }
@@ -330,6 +338,11 @@ func (r chatRow) record() (session.ChatRecord, error) {
 			return rec, err
 		}
 	}
+	if r.SetBy != "" {
+		if err := json.Unmarshal([]byte(r.SetBy), &rec.SetBy); err != nil {
+			return rec, err
+		}
+	}
 	if r.AllowedTools != "" {
 		if err := json.Unmarshal([]byte(r.AllowedTools), &rec.AllowedTools); err != nil {
 			return rec, err
@@ -429,6 +442,13 @@ func (s *gormStore) CreateChat(ctx context.Context, rec session.ChatRecord) erro
 			return err
 		}
 		*l.to = string(raw)
+	}
+	if rec.SetBy != nil {
+		raw, err := json.Marshal(rec.SetBy)
+		if err != nil {
+			return err
+		}
+		row.SetBy = string(raw)
 	}
 	if len(rec.AllowedTools) > 0 {
 		raw, err := json.Marshal(rec.AllowedTools)
@@ -1153,7 +1173,7 @@ func toEntries(rows []entryRow) ([]session.Entry, error) {
 	for _, r := range rows {
 		e := session.Entry{
 			Seq: r.Seq, Turn: r.Turn, Role: r.Role, Text: r.Text, Rev: r.Rev,
-			Dur: time.Duration(r.DurMs) * time.Millisecond, Note: r.Note, At: r.At,
+			Dur: time.Duration(r.DurMs) * time.Millisecond, Note: r.Note, WebOnly: r.WebOnly, At: r.At,
 		}
 		if r.Attachments != "" {
 			if err := json.Unmarshal([]byte(r.Attachments), &e.Attachments); err != nil {
@@ -1201,7 +1221,7 @@ func toEntries(rows []entryRow) ([]session.Entry, error) {
 }
 
 func toPending(r pendingRow) Pending {
-	p := Pending{ID: r.ID, Text: r.Text, Seq: r.Seq, Delivered: r.Delivered, Unconfirmed: r.Unconfirmed, At: r.At}
+	p := Pending{ID: r.ID, Text: r.Text, Seq: r.Seq, Delivered: r.Delivered, Unconfirmed: r.Unconfirmed, At: r.At, Typed: r.Typed}
 	if r.Sender != "" {
 		var sd session.Sender
 		if json.Unmarshal([]byte(r.Sender), &sd) == nil {
@@ -1214,6 +1234,12 @@ func toPending(r pendingRow) Pending {
 			p.To = &to
 		}
 	}
+	if r.SetBy != "" {
+		var by session.SetBy
+		if json.Unmarshal([]byte(r.SetBy), &by) == nil {
+			p.SetBy = &by
+		}
+	}
 	return p
 }
 
@@ -1222,27 +1248,42 @@ func (s *gormStore) AddPending(ctx context.Context, principal, id, text string) 
 }
 
 func (s *gormStore) AddPendingFrom(ctx context.Context, principal, id, text string, sender *session.Sender) (Pending, error) {
-	return s.addPending(ctx, principal, id, text, sender, nil)
+	return s.addPending(ctx, principal, id, text, sender, nil, false, nil)
+}
+
+func (s *gormStore) AddPendingTyped(ctx context.Context, principal, id, text string) (Pending, error) {
+	return s.addPending(ctx, principal, id, text, nil, nil, true, nil)
 }
 
 func (s *gormStore) AddPendingTo(ctx context.Context, principal, id, text string, to *session.Destination) (Pending, error) {
-	return s.addPending(ctx, principal, id, text, nil, to)
+	return s.addPending(ctx, principal, id, text, nil, to, false, nil)
 }
 
-func (s *gormStore) addPending(ctx context.Context, principal, id, text string, sender *session.Sender, to *session.Destination) (Pending, error) {
+func (s *gormStore) AddPendingSetBy(ctx context.Context, principal, id, text string, to *session.Destination, by *session.SetBy) (Pending, error) {
+	return s.addPending(ctx, principal, id, text, nil, to, false, by)
+}
+
+func (s *gormStore) addPending(ctx context.Context, principal, id, text string, sender *session.Sender, to *session.Destination, typed bool, by *session.SetBy) (Pending, error) {
 	var out Pending
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		seq, err := lock(tx, principal, id, "next_pending")
 		if err != nil {
 			return err
 		}
-		row := pendingRow{ChatID: id, ID: fmt.Sprintf("p%d", seq), Seq: seq, Text: text, At: time.Now().UTC()}
+		row := pendingRow{ChatID: id, ID: fmt.Sprintf("p%d", seq), Seq: seq, Text: text, At: time.Now().UTC(), Typed: typed}
 		if sender != nil {
 			raw, err := json.Marshal(sender)
 			if err != nil {
 				return err
 			}
 			row.Sender = string(raw)
+		}
+		if by != nil {
+			raw, err := json.Marshal(by)
+			if err != nil {
+				return err
+			}
+			row.SetBy = string(raw)
 		}
 		if to != nil {
 			raw, err := json.Marshal(to)
@@ -1303,7 +1344,7 @@ func (s *gormStore) withChatLock(ctx context.Context, principal, id string, f fu
 	})
 }
 
-func (s *gormStore) EditPending(ctx context.Context, principal, id, pendingID, text string) error {
+func (s *gormStore) EditPending(ctx context.Context, principal, id, pendingID, text string, typed bool) error {
 	return s.withChatLock(ctx, principal, id, func(tx *gorm.DB) error {
 		var row pendingRow
 		if err := tx.Where("chat_id = ? AND id = ?", id, pendingID).Take(&row).Error; err != nil {
@@ -1315,7 +1356,7 @@ func (s *gormStore) EditPending(ctx context.Context, principal, id, pendingID, t
 		if row.Delivered {
 			return ErrDelivered
 		}
-		return tx.Model(&pendingRow{}).Where("chat_id = ? AND id = ?", id, pendingID).Update("text", text).Error
+		return tx.Model(&pendingRow{}).Where("chat_id = ? AND id = ?", id, pendingID).Updates(map[string]any{"text": text, "typed": row.Typed && typed, "set_by": ""}).Error
 	})
 }
 

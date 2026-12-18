@@ -35,6 +35,9 @@ type ToolResult struct {
 // and per message. It calls the host tools the chat was started with, so a test
 // can drive tools such as spawn_agent and see what they returned.
 type ToolHarness struct {
+	// Polls makes a turn ask for pending input before each tool call, as nib
+	// does before each model request. Set it before the first turn.
+	Polls bool
 	// Script returns the steps of the turn for this chat and message.
 	Script func(a workspace.Actor, text string) []ToolStep
 	// Compact, when set, makes the sessions compact on request
@@ -239,6 +242,11 @@ func (s *toolSession) Send(ctx context.Context, text string) error {
 		case step.Think != "":
 			s.env.Emit(session.Event{Kind: session.KindReasoning, Text: step.Think})
 		case step.Tool != "":
+			if s.h.Polls && s.env.Inputs != nil {
+				if _, settle := s.env.Inputs(); settle != nil {
+					settle(nil)
+				}
+			}
 			s.env.Emit(session.Event{Kind: session.KindToolStart, Tool: &session.ToolEvent{Name: step.Tool, Summary: session.Summarize(json.RawMessage(step.Args))}})
 			out, err := s.call(ctx, step.Tool, step.Args)
 			text := out

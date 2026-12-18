@@ -132,14 +132,15 @@ Discord channel) has a trust level, `allow_trust` in the API, a map from the ent
   the channel, in a thread of it too, is treated like a listed person for the
   capabilities that are not sensitive: sending files, proposing triggers, talk-back and
   the like. The ticked permissions of the connection and the grants of the agent still
-  apply, so with an empty ceiling nothing is allowed. The add-on write tools still need
-  `tools.write` ticked on the connection (the paired rule is unchanged). Sensitive
+  apply, so with an empty ceiling nothing is allowed. The add-on write tools, the MCP
+  tools and the LocalAI client tools still need `tools.write` ticked on the connection
+  (the paired rule is unchanged). Sensitive
   capabilities, such as saving to the owner's notes or knowledge, still need a
   pairing, and the personal notes are still read for paired senders only.
 - `answer` (**Answer only**): the bot answers there, but members who are not listed get
-  no capability. This is the level of an entry stored before the setting existed, so an
-  upgrade never widens trust. It is also the level of an entry that an API client adds
-  without `allow_trust`.
+  no capability, so they have no MCP tool and no LocalAI client tool. This is the level
+  of an entry stored before the setting existed, so an upgrade never widens trust. It
+  is also the level of an entry that an API client adds without `allow_trust`.
 
 On the settings page, **Who can talk to the bot** is one choice, **Only people I choose**
 (the default) or **Anyone who can message it** (`accept_any`, with its warning and
@@ -175,7 +176,8 @@ channel to `act`, in the form, until you save).
 
 The access view and the log name the way a sender got a capability: `allowlist`,
 `paired`, `channel` (a member of a channel set to `act`), `agent-connection` (the write
-tools of an add-on the agent is connected to) or `role:<id>`. If several people share one turn, the turn gets only what
+tools of an add-on the agent is connected to, and the agent's MCP and LocalAI client tools)
+or `role:<id>`. If several people share one turn, the turn gets only what
 all of them may do. A message that waits narrows a turn from the moment
 the turn takes it, not before, and the grant of a waiting message counts for 2 hours:
 a message taken later gets a turn with no capabilities. A message whose sender the
@@ -193,8 +195,127 @@ shape. The
 sender needs the capability as above; the write mode of the connection and the
 confirmation of the change still apply on top of it.
 
-The tick of `tools.write` is named "Let people who are not paired change things with
-add-on tools", because that is who it is for. Connecting the agent to a connection
+Every MCP tool needs `tools.write` too: the tools of your connectors (those of a
+plugin and those behind the tool search included) and of the model's MCP servers.
+A tool that only reads counts as well, because the server does not trust what an
+MCP server says about its own tools. A sender who may not use them gets none, and
+a call checks again, so a sender who joins a running turn narrows it.
+
+The [LocalAI client tools]({{% relref "/features/chats-and-agents/localai-client-tools#tool-groups" %}})
+(images, speech, sound and video, saved voices and so on) follow the same
+rule: they run your models on a sender's word. A turn without the permission has none
+of them, directly or behind the tool search, and does not list the `localai` skill that
+teaches them. So a sender who is only answered has none, and neither has a turn that no
+sender started, except a message that you type yourself (see
+[When you write into a bot's chat](#when-you-write-into-a-bots-chat)). `describe_image`
+and `transcribe_audio` are not part of this group and need no permission: they read what
+the sender sends.
+
+What a sender may do belongs to the turn of their message, on a chat worker too,
+and ends with it. Only a turn that goes on by itself, such as the next turn of a
+goal, keeps it. A turn that no sender started has none of it: a loop or a wait
+that wakes the chat, the report of a background sub-agent, or a message of yours
+from the web page, apart from the MCP tools and the LocalAI client tools (see the
+two sections below). A loop or a wait also keeps the permissions to wait and to
+run on a timer that the sender held when it was set (see
+[Loops]({{% relref "/features/chats-and-agents/chats-loops" %}})). Only what
+senders write joins the turn of a sender: the report of a sub-agent, and what an
+API client, a page or an add-on posts into the chat meanwhile, waits for a turn of
+its own, which has none of the sender's rights. A message of a sender never joins
+a turn that no sender started either: it waits for a turn of its own.
+
+#### Loops, waits and background sub-agents
+
+A loop, a wait (`wait_for`) and a background sub-agent go on after the turn that
+set them up. They keep the right of that turn to the MCP tools and the LocalAI
+client tools, and no other permission. This covers the turn that a loop or a wait
+starts, each check of a wait on an MCP tool, a sub-agent after the turn that
+started it ended, and the turn that receives its report.
+
+- The server stores with the work who asked: the senders of the turn, or your
+  typed message. A turn that may not use these tools stores nothing, and then
+  nothing that comes from it has them.
+- Each run and each check asks the connection again, as it is set up at that
+  moment: the bot is on, every stored sender is still let in, the level of the
+  channel, the `tools.write` permission, and the pairing where the pairing is
+  what gives the right. If one of these fails for one of the senders, the work
+  goes on without the tools.
+- Work that several senders asked for holds what each of them holds. A wait on a
+  sub-agent holds no more than what started the sub-agent.
+- When a turn of a person changes a loop (`schedule_next`), the loop keeps only
+  what both hold, so nobody gets the right of the person who set it up by
+  changing it. A pause or a resume on the web page keeps the record, and the
+  next run is checked as any other.
+- A turn that runs on this record takes no other message. What arrives meanwhile
+  waits for a turn of its own. A report that waits is a turn of its own too, and
+  an edit of it removes its right.
+- The answer goes where it went before: work that you typed answers on the web
+  page only.
+- A loop or a wait that was set up before this version has no record, so it has
+  none of these tools. A turn that is resumed after a failure has none either.
+- The platform roles and the channel membership are those of the message that
+  set the work up. The server cannot ask the platform for them again.
+
+Such a turn reads what other people wrote in the chat since the work was set up,
+**including people whom the bot only answers**. Their words can steer what the
+model does with these tools. If that is not acceptable for a bot:
+
+- Delete the loops and waits that are armed: **Stop** or **Stop wait** above the
+  message box, or `/loop stop`. Stopping a sub-agent ends its loop or wait.
+  **Let the agent wait for a change** and **Let the agent run on a timer** only
+  decide whether the model may arm new ones. An armed loop or wait still runs
+  after you turn them off.
+- Untick `tools.write` for the bot. Armed loops and waits then run without the
+  MCP tools and the LocalAI client tools from their next run, those of verified
+  people too. A bot that never had the tick gives a verified person these tools
+  through the pairing alone: remove the pairing there.
+- Switch off the **Sub-agents** tools of the bot's agent, so that no new
+  background sub-agent starts.
+
+#### When you write into a bot's chat
+
+A message that you type on the web page into the chat of a bot gets the MCP tools
+and the LocalAI client tools. It gets no other permission: the write tools of
+add-ons, sending files, proposing triggers and the rest still need what a sender
+may do.
+
+Only words that you type in the message box count: a new message, or an edit of a
+message that still waits. These do not: a suggestion, the **Continue** button, a
+message that a page or an app writes for you, the voice mode, an edit or a rerun of
+an earlier message, and a request with an API key. A resume and the next turn of a
+goal do not count either.
+
+A message that you type cannot set up a loop or a wait in a bot's chat, because
+the two loop permissions belong to senders. A background sub-agent that your
+message starts keeps the two tool families, and so does the turn that receives its
+report.
+
+The message of a sender that waits keeps that sender's rights, so only the web
+page can edit it. The API refuses such an edit.
+
+- Your message and a message of a sender never share a turn. Each waits for a
+  turn of its own and gets only its own rights.
+- The right ends with the turn. A message that waits keeps it for 2 hours.
+- The server accepts it only from the signed-in web page. Code that runs in that
+  page, such as the page of an add-on you installed, can send the same request.
+  On a server without authentication, any program that reaches the server can.
+
+The bot answers a typed message on the web page only. The messaging app gets no
+answer, live preview or file of that work, also when your message waited behind the
+turn of a sender or a sender wrote while it ran. That sender is answered in a turn
+of their own. The same applies to what goes on with your work: the report of a
+sub-agent that it started, the next turn after the bot said it would check again,
+and a resume, a new answer or an edit of it. The `attach_file` tool is refused in
+these turns.
+
+The chat and its folder are still the ones the senders use. They keep your message,
+what the tools returned and the files, and the bot can use them when it answers a
+later sender. Do not ask for anything there that those people must not see.
+
+The tick of `tools.write` is named "Let people who are not verified change things, use
+MCP tools and make images, video or speech", because that is who it is for and what it
+covers: the add-on tools that change something, every MCP tool, and the LocalAI tools
+that run your models, saved voices included. Connecting the agent to a connection
 of an add-on already says that the agent may use it, so the write tools of that
 add-on need no tick for you and for the people you paired with the bot. All of
 these must hold:
@@ -206,27 +327,44 @@ these must hold:
 - that connection is not in write mode `off`;
 - you did not take the tick away after setting it (see below).
 
+The MCP tools that the agent names and the LocalAI client tools follow the same rule.
+They have no connection selection and no write mode, so only the first and the last line
+apply to them.
+
 The write mode (`propose` or `auto`) and the approval setting keep deciding whether
 a call runs at once or waits for a confirmation: this changes only whether the tool
 is offered. For every other sender the tick is still needed: a person on the
 allowlist who is not paired, a person let in through a channel entry, anyone when the
-bot accepts anyone (they never get write tools), a role, a trigger, a job and a
-sub-agent. Write tools of an add-on without a connection, such as a table of the
-agent, need the tick for paired people too.
+bot accepts anyone, a role, a trigger, a job and a sub-agent. Write tools of an add-on
+without a connection, such as a table of the agent, need the tick for paired people too.
+
+An add-on that keeps your own data, such as Calendar or Contacts, is different on both
+counts: you and paired people change that data without the tick, and with the tick
+everyone the bot lets in can change it, a channel set to **Answer only** and a bot that
+accepts anyone included. See
+[Add-ons that keep the owner's own data]({{% relref "/addons/contract-reference/owner-forwarding#add-ons-that-keep-the-owners-own-data" %}}).
 
 If you tick the permission and later take the tick away, that is your choice and it
 holds: paired people then have no write tools either. Ticking it again undoes this.
 A save that never had the tick changes nothing.
 
-The access view says it for each kind of sender. The paired sender shows the
-permission as allowed "because this person is paired and the agent is connected to
-the add-on" (the `agent-connection` way), and the other senders show the reason
+The access view says it for each kind of sender, with the rule that a turn uses. For
+`tools.write`, each entry of `addon_tools` carries `decisions`: for each kind of sender,
+whether the write tools of that add-on run, with the way (`own-data` when only the rule
+for your own data opens them, `agent-connection` when the connection of the agent does).
+This can differ from the decision of the permission itself, which holds for the MCP and
+LocalAI client tools. When the agent has neither and every add-on tool runs for a sender,
+the permission reads as allowed for that sender too.
+`addon_tools_unknown` says that the tools of an add-on of the agent cannot be read now, so
+the list is not complete. The paired sender shows the
+permission as allowed "because this person is verified and the agent is connected to
+the add-on or has MCP or LocalAI tools" (the `agent-connection` way), and the other senders show the reason
 `connection_permission_off`. The table of the connection page has one sub-row for each
 add-on tool. It says that paired people can use the tools because the agent is
 connected to the named connection (with its write mode) and that the others need the
 tick. When the tools are held back, the model hears which tools and why, so the bot
-says "the owner has not allowed this bot to change things in other services" and not
-"I have no such tool", and the row says whether the cause is your removed tick, a
+says "the owner has not allowed this bot to change things or make images or video or
+speech" and not "I have no such tool", and the row says whether the cause is your removed tick, a
 connection in write mode `off`, or a missing connection. The same note appears when
 the agent names a connection of an add-on that no longer exists.
 
@@ -257,8 +395,13 @@ permissions and its columns are **On for this bot**, **Verified person**, **List
 **Anyone**, and one column for each role the kind declares. The switch of a row in **On for this bot**
 is the `caps` ceiling. In a role column, a box is a grant (`grants`): it shows only for a
 permission that the kind can give to a role, that is not sensitive, and a box is off until the
-switch of its row is on. Each other cell is an icon and a word: Yes, Asks first, No, Waiting for a person or Off. The
-page works nothing out for those cells: each one is what the host says in the answer of
+switch of its row is on. Each other cell is an icon and a word: Yes, Asks first, No, Waiting for a person, Off,
+**Some** (the permission opens some of its add-on tools for this sender and not others) or
+**Not known**. A cell reads Not known when the answer is not certain: LocalAI could not read all
+that the agent uses (the decision has `unknown` and the code `not_read`), or the answer differs
+between verified people (`own_accounts_only`): your own accounts can hand work to a saved agent
+that has MCP or LocalAI tools, and other verified people cannot. The
+page decides nothing for those cells: each one comes from the answer of
 `POST /api/chats/connectors/{id}/access/preview`, which the page calls with the form as it is,
 including `allow_trust`, `channels` (the places the bot may post) and `approval_mode`. The answer
 carries `proposal_mode` (what the connection does with a proposed trigger). A cell that says
@@ -399,14 +542,21 @@ bot may post there, with **Let the bot post here too** to make it a place set to
 verified person asks**. Under each place a line says whether scheduled runs can post there: they
 can only when the place is set to **When any allowed person asks**, because nobody is there to
 verify at run time. A place the bot does not listen in is allowed, and the page says the bot will
-only post there. **Send my reminders and run results to**
+only post there. **Send my reminders and notices to**
 (`notify_chat`) is a choice among the people and channels the page already knows (the allowed
 people, the people and chats of the sender log, the places above), with a saved ID that the page
 does not know shown as it is and **Another ID...** for a new one. It saves the ID unchanged.
 
 ### Where reminders and add-on messages go
 
-**Send my reminders and run results to** (`notify_chat`) has its own **Notifications**
+The result of an automation does **not** go to this chat (a one-off timer is the exception below). It goes where the automation says:
+to the Inbox, or to the chat or channel that you chose for it (see
+[Where a trigger reports]({{% relref "/features/chats-and-agents/chats-agents#where-a-trigger-reports" %}})).
+This chat gets your reminders, the one-off timers that you set from a chat ("remind me in 10
+minutes") and gave no other place, the messages of add-ons, the notice that a connection was
+switched off and the approvals that wait for you.
+
+**Send my reminders and notices to** (`notify_chat`) has its own **Notifications**
 section on the connection page, always in view. The page of an add-on that writes to you
 links to it (`?binding=<id>&notify=1` on the page of the connection's add-on) and puts the
 focus on the setting.
@@ -426,7 +576,7 @@ to you only when there is exactly one, and never stores it:
   be sure. When a pairing ends, the same rule applies: a one-entry allowlist still resolves,
   a longer one does not.
 
-Run results of triggers (which can hold private text) use only a chat you set or a paired
+Reminders and approvals that wait for you (which can hold private text) use only a chat you set or a paired
 chat, never a chat that was only allowed. With none or several, messages are refused and the refusal says to open the connection and
 set the chat, or to pair. The add-on page says which chat is in use ("Using your chat X;
 change it in the connection"). `GET /api/chats/connectors/<id>/notify` returns `notify_chat`,
@@ -467,7 +617,8 @@ The page of a messaging connection (the Telegram and Slack add-ons) uses these c
   call the host again: it reads the answer of the preview for the form as it is, picks the kind of sender
   (`paired`, `listed`, `channel_acts`, `anyone` or `role:<id>`) and writes one sentence from the `message`, `fix`
   and `then_check` of the decision, for example "Refused. Ada Example is a listed person, writing in a direct
-  message." followed by the sentence of the host and its button. Nothing is sent to the platform and nothing
+  message." followed by the sentence of the host and its button. When the tools of an add-on differ from the
+  permission, the answer is **Only some** and names the tools that run and those that do not. Nothing is sent to the platform and nothing
   is saved. **Recent refusals** lists what was refused since the server started, from the sender log (a
   sender who is not listed, or a message that did not name the bot) and the access log (a permission that was
   refused), one line each with the person, the chat, the action and the reason. Both logs are kept in memory,

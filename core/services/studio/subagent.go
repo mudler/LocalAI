@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/mudler/LocalAI/core/services/studio/agents"
 	"github.com/mudler/LocalAI/core/services/studio/connsets"
@@ -72,7 +73,7 @@ func (s *Service) chatToolsAll(ctx context.Context, x session.Access) (session.T
 		if err != nil {
 			return session.TurnTools{}, err
 		}
-		tools := s.childAllowed(ctx, rec, &px)
+		tools := asSubAgent(s.childAllowed(ctx, rec, &px), rec.ID)
 		// The job tool acts for the sub-agent, in the parent's sandbox.
 		tools = s.bindChildJobs(px.Actor(), a, tools)
 		var prompt, work, workNote string
@@ -89,13 +90,16 @@ func (s *Service) chatToolsAll(ctx context.Context, x session.Access) (session.T
 		tools = append(slices.Clone(tools), s.loopTools(ctx, a, rec)...)
 		return session.TurnTools{Tools: tools, Prompt: prompt, Note: workNote}, nil
 	}
-	tools, conns, missing, heldAddons, err := s.scopedHostTools(ctx, a)
+	tools, conns, missing, held, err := s.scopedHostTools(ctx, a)
 	if err != nil {
 		var policyErr *providerPolicyError
 		if errors.As(err, &policyErr) {
 			return session.TurnTools{}, err
 		}
 		s.log.Warn("studio: host tools unavailable", "chat", a.ChatID, "error", err)
+	}
+	if held == nil {
+		held = &heldTools{}
 	}
 	// The tools of the user's MCP connectors go behind the tool search with
 	// the LocalAI groups when the setting says on; otherwise they are sent in
@@ -263,7 +267,7 @@ func (s *Service) chatToolsAll(ctx context.Context, x session.Access) (session.T
 	// not part of hostTools, so the admin tools never reach a sub-agent,
 	// whatever its parent names (the group refuses a sub-agent as well).
 	// A deferred connector tool still holds its name, so no LocalAI tool takes it.
-	aTools, aDeferred, aDeferredGroups, aPrompt, aNote := s.localaiTurn(ctx, a, x, rec, append(slices.Clone(tools), connDeferred...))
+	aTools, aDeferred, aDeferredGroups, aPrompt, aNote := s.localaiTurn(ctx, a, x, rec, append(slices.Clone(tools), connDeferred...), held)
 	// The deferred tools of the add-ons are a source of their own: the LocalAI
 	// groups keep their decision whatever add-ons are installed, and the
 	// add-on tools are decided by the same modes on their own size.
@@ -311,7 +315,7 @@ func (s *Service) chatToolsAll(ctx context.Context, x session.Access) (session.T
 	if absent != "" {
 		reserve = len(absent) + 1
 	}
-	if line := deniedToolsNoteReserve(rec, append(slices.Clone(built), heldAddons...), reserve); line != "" {
+	if line := deniedToolsNoteReserve(rec, append(slices.Clone(built), held.built()...), reserve); line != "" {
 		note = strings.TrimSpace(line + " " + note)
 		s.noteHeldBack(ctx, rec, line)
 	}
@@ -475,6 +479,9 @@ func (s *Service) spawn(ctx context.Context, x session.Access, raw json.RawMessa
 		if agent, err = s.resolveAgent(ctx, a.Principal, ref); err != nil {
 			return "", err
 		}
+		if agent.Paused {
+			return "", ErrAgentPaused
+		}
 		if err := s.agentFitsChat(ctx, parent, agent); err != nil {
 			return "", err
 		}
@@ -497,6 +504,9 @@ func (s *Service) spawn(ctx context.Context, x session.Access, raw json.RawMessa
 
 	// The report of the sub-agent goes to whoever asked for it.
 	askedBy := s.turnTo(a.Principal, a.ChatID)
+	// What the turn may use of the MCP and LocalAI tools goes with the
+	// sub-agent and with its report.
+	setBy := s.setByOf(ctx, parent)
 	parentKey := key(a.Principal, a.ChatID)
 	childID := newID()
 	title := "Sub-agent: " + truncate(task, 60)
@@ -535,7 +545,8 @@ func (s *Service) spawn(ctx context.Context, x session.Access, raw json.RawMessa
 		Collections: slices.Clone(stored.Collections),
 		// The child is refused, never given the whole home, when the folder
 		// it works in can no longer be found (chatScopes).
-		ScopedAgent: parent.ScopedAgent || fencedAgent(agent)}
+		ScopedAgent: parent.ScopedAgent || fencedAgent(agent),
+		SetBy:       setBy}
 	if agent.ID == "" {
 		// The names the parent granted live with the chat, so the tools can be
 		// rebuilt after a restart or on another frontend (childAllowed).
@@ -561,7 +572,7 @@ func (s *Service) spawn(ctx context.Context, x session.Access, raw json.RawMessa
 	}
 	s.access.inherit(childID, a.ChatID)
 	done := s.waitFor(childKey)
-	if _, err := s.send(context.WithoutCancel(ctx), a.Principal, childID, session.Message{Text: task}); err != nil {
+	if _, err := s.send(context.WithoutCancel(ctx), a.Principal, childID, session.Message{Text: task, SetBy: setBy}); err != nil {
 		// The child never ran: drop what was set up for it, or the waiter and
 		// an empty sub-agent conversation would stay behind.
 		s.forgetWaiter(childKey, done)
@@ -573,7 +584,7 @@ func (s *Service) spawn(ctx context.Context, x session.Access, raw json.RawMessa
 	}
 
 	if !wait {
-		go s.reportBack(a, childID, title, askedBy, done) // #nosec G118 -- a background sub-agent reports after the request ended
+		go s.reportBack(a, childID, title, askedBy, setBy, done) // #nosec G118 -- a background sub-agent reports after the request ended
 		return startedInBackground(childID), nil
 	}
 	st, err := s.waitChild(ctx, a.Principal, childID, done, foregroundLoopWait.get())
@@ -585,7 +596,7 @@ func (s *Service) spawn(ctx context.Context, x session.Access, raw json.RawMessa
 			c.background = true
 		}
 		s.mu.Unlock()
-		go s.reportBack(a, childID, title, askedBy, done) // #nosec G118 -- the sub-agent reports after the request ended
+		go s.reportBack(a, childID, title, askedBy, setBy, done) // #nosec G118 -- the sub-agent reports after the request ended
 		return fmt.Sprintf("The sub-agent %s keeps running: it waits for a loop or a wait it armed. It continues in the background and its result will arrive as a message.", childID), nil
 	}
 	if err != nil {
@@ -827,6 +838,11 @@ func (s *Service) childAllowed(ctx context.Context, rec session.ChatRecord, px *
 	} else {
 		a = s.chatActorFor(ctx, parent)
 	}
+	if s.access.standingOf(rec.ID) != nil {
+		// The parent chat may hold nothing now; the sub-agent holds what was
+		// recorded for it.
+		ctx = context.WithValue(ctx, offerForKey{}, rec.ID)
+	}
 	have, err := s.parentTools(ctx, a, px)
 	if err != nil {
 		s.log.Warn("studio: could not list the tools of the parent of a sub-agent; it has no tools", "chat", rec.ID, "error", err)
@@ -932,7 +948,8 @@ func (s *Service) finalText(ctx context.Context, convID string) string {
 // finalTextOf is finalText for one turn: the last assistant text that the turn
 // numbered turn wrote. A message that waited starts the next turn at once, so
 // the latest text may belong to a later turn than the one that ended. turn 0,
-// or a turn that wrote no text, gives the latest text of the chat.
+// or a turn that wrote no text, gives the latest text of the chat. Text of a
+// turn for the web page alone is never that text: a messaging chat sends it.
 func (s *Service) finalTextOf(ctx context.Context, convID string, turn int) string {
 	const page = 1000
 	var after int64
@@ -943,7 +960,7 @@ func (s *Service) finalTextOf(ctx context.Context, convID string, turn int) stri
 			return pick(lastOfTurn, last)
 		}
 		for _, e := range entries {
-			if e.Role == session.RoleAssistant {
+			if e.Role == session.RoleAssistant && !e.WebOnly {
 				last = e.Text
 				if turn > 0 && e.Turn == turn && strings.TrimSpace(e.Text) != "" {
 					lastOfTurn = e.Text
@@ -965,10 +982,36 @@ func pick(ofTurn, latest string) string {
 	return latest
 }
 
+// lastForApp reads the transcript of a messaging chat whose events were lost.
+// private says that what ran last answered on the web page alone; turn is then
+// the latest turn since since that answers the app, 0 when there is none.
+func (s *Service) lastForApp(convID string, since time.Time) (turn int, private bool) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	entries, err := s.d.Store.Entries(ctx, convID, 0, 0)
+	if err != nil {
+		// With nothing to go by, nothing is sent.
+		return 0, true
+	}
+	return latestForApp(entries, since)
+}
+
+func latestForApp(entries []session.Entry, since time.Time) (turn int, private bool) {
+	if !webOnlyLastTurn(entries) {
+		return 0, false
+	}
+	for _, e := range slices.Backward(entries) {
+		if !e.WebOnly && !e.At.Before(since) {
+			return e.Turn, true
+		}
+	}
+	return 0, true
+}
+
 // reportBack waits for a background sub-agent and tells the parent. A finished
 // one reaches the parent as a message, which starts a turn when the parent is
 // idle. One that was stopped or failed only raises the event.
-func (s *Service) reportBack(a workspace.Actor, childID, title string, to *session.Destination, done <-chan store.TurnStatus) {
+func (s *Service) reportBack(a workspace.Actor, childID, title string, to *session.Destination, by *session.SetBy, done <-chan store.TurnStatus) {
 	ctx := context.Background()
 	st, err := s.waitChild(ctx, a.Principal, childID, done, 0)
 	if err != nil {
@@ -987,15 +1030,18 @@ func (s *Service) reportBack(a workspace.Actor, childID, title string, to *sessi
 		return
 	}
 	msg := subAgentFinished(title, s.finalText(ctx, childID))
-	if _, err := s.send(ctx, a.Principal, a.ChatID, session.Message{Text: msg, To: to}); err != nil {
+	if err := s.reportToParent(ctx, a.Principal, a.ChatID, session.Message{Text: msg, To: to, SetBy: by}); err != nil {
 		s.log.Warn("studio: could not tell the parent that a sub-agent finished", "chat", a.ChatID, "error", err)
 	}
 }
 
+// subAgentFinishedPrefix starts the report of a sub-agent (see reportsApart).
+const subAgentFinishedPrefix = "[Sub-agent finished: "
+
 // subAgentFinished is the message that brings the result of a sub-agent to its
 // parent.
 func subAgentFinished(title, result string) string {
-	return fmt.Sprintf("[Sub-agent finished: %s]\n%s", title, result)
+	return fmt.Sprintf("%s%s]\n%s", subAgentFinishedPrefix, title, result)
 }
 
 // stopChildren stops every running sub-agent of a conversation, wherever its

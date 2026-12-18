@@ -131,7 +131,7 @@ var _ = Describe("add-on write tools in a messaging chat", func() {
 		Entry("nothing ticked, paired sender, write mode propose: offered (the proposal still asks)",
 			func() { pairSender("11"); setMode(connectors.WritePropose) }, "11", true, true),
 		Entry("nothing ticked, paired sender, write mode off: withheld, the model is told why",
-			func() { pairSender("11"); setMode(connectors.WriteOff) }, "11", false, true, "Held back from this sender", "create-issue", "change things in other services"),
+			func() { pairSender("11"); setMode(connectors.WriteOff) }, "11", false, true, "Held back from this sender", "create-issue", "change things or make images or video or speech"),
 		Entry("nothing ticked, sender on the allowlist but not paired: withheld",
 			func() {}, "12", false, true, "Held back from this sender", "create-issue"),
 		Entry("nothing ticked, sender let in only through a listed channel: withheld",

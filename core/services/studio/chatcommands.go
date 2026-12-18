@@ -44,6 +44,10 @@ type Command struct {
 	// Args are the arguments typed after a plugin command or skill, as
 	// typed. Empty: the text of the message.
 	Args string
+	// Typed says the owner of the chat typed this message at the web UI. Only
+	// the HTTP handler sets it, after it checked where the request comes from
+	// (see turnGrant.Typed). Nothing the server posts by itself has it.
+	Typed bool
 }
 
 func (c Command) empty() bool { return c.Skill == "" && c.Agent == "" }
@@ -215,6 +219,9 @@ func (s *Service) agentDirective(ctx context.Context, p string, rec session.Chat
 	if err != nil {
 		return "", nil, fmt.Errorf("%w: you have no saved agent %q", ErrBadCommand, strings.TrimSpace(ref))
 	}
+	if ag.Paused {
+		return "", nil, ErrAgentPaused
+	}
 	directive := fmt.Sprintf("(System note: the user asked you to hand the task of this message to their saved agent %q. "+
 		"Call spawn_agent with agent=%q and the task, then tell the user what the agent answered.)", skills.Clean(ag.Name), ag.ID)
 	return directive, &session.Invocation{Kind: session.InvokeAgent, Name: ag.Name, ID: ag.ID}, nil
@@ -225,7 +232,7 @@ func (s *Service) agentDirective(ctx context.Context, p string, rec session.Chat
 // anything is saved; it does not wait for a running turn (ErrCommandBusy).
 func (s *Service) SendCommand(ctx context.Context, user, conv, text string, up []session.Upload, cmd Command) (SendResult, error) {
 	if cmd.empty() {
-		return s.SendWithFiles(ctx, user, conv, text, up)
+		return s.sendWithFiles(ctx, user, conv, text, up, "", nil, cmd.Typed)
 	}
 	p := principal(user)
 	rec, err := s.getChatEffective(ctx, p, conv)
@@ -242,7 +249,7 @@ func (s *Service) SendCommand(ctx context.Context, user, conv, text string, up [
 	if err != nil {
 		return SendResult{}, err
 	}
-	return s.sendWithFiles(ctx, user, conv, text, up, directive, inv)
+	return s.sendWithFiles(ctx, user, conv, text, up, directive, inv, cmd.Typed)
 }
 
 // isThread reports whether the model sees at least one message of the person

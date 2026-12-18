@@ -1,0 +1,99 @@
+diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
+index 021e0128c..b91103ebb 100644
+--- a/tests/CMakeLists.txt
++++ b/tests/CMakeLists.txt
+@@ -1,3 +1,6 @@
++add_executable(test-int8-dense EXCLUDE_FROM_ALL test-int8-dense.cpp)
++target_link_libraries(test-int8-dense PRIVATE ggml)
++
+ find_package(Threads REQUIRED)
+ 
+ llama_add_compile_flags()
+diff --git a/tests/test-int8-dense.cpp b/tests/test-int8-dense.cpp
+new file mode 100644
+index 000000000..d5b4aaa20
+--- /dev/null
++++ b/tests/test-int8-dense.cpp
+@@ -0,0 +1,82 @@
++// LocalAI: error of the dense projections of a prompt batch (MUL_MAT with 128 or more columns) on CUDA against a double precision
++// reference made from the dequantized weights. Run it with LLAMA_LOCALAI_INT8_DENSE=0 (MMQ) and =1 (int8 path), and compare.
++//   test-int8-dense [max_rel_rms]   exits 1 when a case has a relative RMS error above max_rel_rms (default 0.06)
++#include "ggml.h"
++#include "ggml-alloc.h"
++#include "ggml-backend.h"
++
++#include <cmath>
++#include <cstdio>
++#include <cstdlib>
++#include <random>
++#include <string>
++#include <vector>
++
++struct test_case { const char * name; ggml_type type; int k, n, t; };
++
++int main(int argc, char ** argv) {
++    const double max_err = argc > 1 ? atof(argv[1]) : 0.06;
++    ggml_backend_t backend = ggml_backend_init_by_name("CUDA0", nullptr);
++    if (!backend) {
++        printf("no CUDA backend, skipped\n");
++        return 0;
++    }
++    const test_case cases[] = {
++        { "blk.20.attn_qkv_gate.weight", GGML_TYPE_Q6_K, 2048, 4096, 2048 },
++        { "blk.20.attn_q.weight",        GGML_TYPE_Q6_K, 2048, 1024, 640  },
++        { "blk.20.attn_output.weight",   GGML_TYPE_Q8_0, 4096, 2048, 300  },
++        { "blk.20.ssm_out.weight",       GGML_TYPE_Q5_K, 4096, 512,  128  },
++        { "blk.3.ssm_out.weight",        GGML_TYPE_Q6_K, 2048, 512,  256  }, // below the first block: always MMQ
++        { "blk.20.ffn_down.weight",      GGML_TYPE_Q6_K, 2048, 512,  256  }, // other tensor: always MMQ
++        { "blk.20.ssm_out.weight",       GGML_TYPE_Q6_K, 2048, 512,  100  }, // fewer than 128 columns: always MMQ
++    };
++    int failed = 0;
++    for (const auto & c : cases) {
++        ggml_init_params ip = { ggml_tensor_overhead() * 16 + ggml_graph_overhead(), nullptr, true };
++        ggml_context * ctx = ggml_init(ip);
++        ggml_tensor * w = ggml_new_tensor_2d(ctx, c.type, c.k, c.n);
++        ggml_set_name(w, c.name);
++        ggml_tensor * x = ggml_new_tensor_2d(ctx, GGML_TYPE_F32, c.k, c.t);
++        ggml_tensor * y = ggml_mul_mat(ctx, w, x);
++        ggml_cgraph * gf = ggml_new_graph(ctx);
++        ggml_build_forward_expand(gf, y);
++        ggml_backend_buffer_t buf = ggml_backend_alloc_ctx_tensors(ctx, backend);
++        std::mt19937 rng(1234);
++        std::normal_distribution<float> nd(0.f, 1.f);
++        std::vector<float> wf((size_t) c.k * c.n), xf((size_t) c.k * c.t);
++        for (auto & v : wf) { v = nd(rng) * 0.02f; }
++        for (auto & v : xf) { v = nd(rng); }
++        for (size_t i = 0; i < xf.size(); i += 97) { xf[i] *= 30.f; } // a few outlier channels
++        ggml_quantize_init(c.type);
++        std::vector<uint8_t> wq(ggml_row_size(c.type, c.k) * c.n);
++        ggml_quantize_chunk(c.type, wf.data(), wq.data(), 0, c.n, c.k, nullptr);
++        ggml_backend_tensor_set(w, wq.data(), 0, wq.size());
++        ggml_backend_tensor_set(x, xf.data(), 0, xf.size() * sizeof(float));
++        ggml_backend_graph_compute(backend, gf);
++        std::vector<float> out((size_t) c.n * c.t);
++        ggml_backend_tensor_get(y, out.data(), 0, out.size() * sizeof(float));
++        // reference: the dequantized weights times the float input, in double
++        const ggml_type_traits * tr = ggml_get_type_traits(c.type);
++        std::vector<float> wd((size_t) c.k * c.n);
++        for (int r = 0; r < c.n; ++r) {
++            tr->to_float(wq.data() + ggml_row_size(c.type, c.k) * r, wd.data() + (size_t) r * c.k, c.k);
++        }
++        double e2 = 0, r2 = 0;
++        for (int t = 0; t < c.t; t += 3) {
++            for (int r = 0; r < c.n; r += 5) {
++                double ref = 0;
++                for (int k = 0; k < c.k; ++k) { ref += (double) wd[(size_t) r * c.k + k] * xf[(size_t) t * c.k + k]; }
++                const double d = out[(size_t) t * c.n + r] - ref;
++                e2 += d * d;
++                r2 += ref * ref;
++            }
++        }
++        const double rel = std::sqrt(e2 / r2);
++        printf("%-30s %-5s K=%-5d N=%-5d T=%-5d rel_rms_error=%.5f %s\n", c.name, ggml_type_name(c.type), c.k, c.n, c.t, rel, rel > max_err ? "FAIL" : "ok");
++        failed += rel > max_err;
++        ggml_backend_buffer_free(buf);
++        ggml_free(ctx);
++    }
++    ggml_backend_free(backend);
++    return failed ? 1 : 0;
++}

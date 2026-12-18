@@ -11,21 +11,12 @@ import { useEffect, useState } from 'react'
 import Icon from '../../host-compat/src/components/Icon'
 import { FixNotice, Hint, Select, Switch } from './controls'
 import { FixButton } from './accessHooks'
-import { hasPairing, remainingChecks, sentenceCase } from './access'
+import { hasPairing, remainingChecks, sentenceCase, viaText } from './access'
 import { agentHas, agentHeld, grantableFor, matrixCaps, roleHas, setCap, setGrant } from './connector'
 import { matrixColumns, matrixRows } from './matrix'
 import ApprovalOptions, { approvalEffect, changeEffect } from './ApprovalFields'
 
-const ICON = { yes: 'check-circle', asks: 'help-circle', no: 'close', waiting: 'clock', off: 'minus', unknown: 'minus' }
-
-// Why a cell is allowed, in the words of the page.
-function viaText(d, s) {
-  if (!d?.allowed || !d.via) return ''
-  if (d.via.startsWith('role:')) return s('can.via.role', { role: d.via.slice(5) })
-  if (['paired', 'allowlist', 'channel'].includes(d.via)) return s(`can.via.${d.via}`)
-  if (d.via === 'agent-connection') return s('can.via.agentConnection')
-  return ''
-}
+const ICON = { yes: 'check-circle', asks: 'help-circle', some: 'info', no: 'close', waiting: 'clock', off: 'minus', unknown: 'minus' }
 
 function Word({ state, s }) {
   return <span className="cn-mx__word"><Icon name={ICON[state] || 'minus'} /><span>{s(`matrix.state.${state}`)}</span></span>
@@ -94,6 +85,7 @@ export default function AccessMatrix({ form, setForm, kindInfo, capabilities, pr
       <div className="cn-mx__tools">
         <button type="button" className="cn-link cn-link--text" data-testid="connector-usual" onClick={onReset}>{s('matrix.reset')}</button>
       </div>
+      {view?.addon_tools_unknown && (form.caps || []).includes('tools.write') && <p className="cn-muted" data-testid="connector-addons-unknown">{s('matrix.unknownAddons')}</p>}
       {dirty && <p className="cn-muted" data-testid="connector-can-dirty">{s(form.id ? 'can.fromForm' : 'can.fromFormNew')}</p>}
       <p className="cn-muted cn-can__live" role="status" aria-live="polite" data-testid="connector-can-status">{loading ? s(view ? 'can.stale' : 'can.loading') : ''}</p>
       {preview.status === 'error' && (
@@ -189,9 +181,13 @@ export default function AccessMatrix({ form, setForm, kindInfo, capabilities, pr
         {!d ? <p className="cn-muted">{s('matrix.detail.none')}</p> : (
           <div data-testid={`connector-can-${selRow.cap}`} data-allowed={d.allowed ? 'true' : 'false'} className="cn-mx__detail-body">
             <p className="cn-mx__detail-title">{s('matrix.detail.title', { capability: rowTitle(selRow), who: colLabel(columns.find((c) => c.id === picked.col)) })}</p>
-            {d.allowed
-              ? <p data-testid="connector-matrix-message">{viaText(d, s) ? sentenceCase(viaText(d, s)) : s('can.allowed')}</p>
-              : <p data-testid="connector-matrix-message">{d.message || d.reason || s('can.noMessage')}</p>}
+            {sel.state === 'some'
+              ? <p data-testid="connector-matrix-message">{s('matrix.detail.some')}</p>
+              : d.allowed
+                ? <p data-testid="connector-matrix-message">{viaText(d, s) ? sentenceCase(viaText(d, s)) : s('can.allowed')}</p>
+                : <p data-testid="connector-matrix-message">{d.message || d.reason || s('can.noMessage')}</p>}
+            {/* The reason and the fix below are about what does not run. */}
+            {sel.state === 'some' && !d.allowed && d.message && <p data-testid="connector-matrix-rest">{`${s('try.some.rest')} ${d.message}`}</p>}
             {!d.allowed && remainingChecks(d.then_check).length > 0 && (
               <p className="cn-muted">{s('can.then', { list: remainingChecks(d.then_check).map((x) => s(`can.then.${x}`)).join(', ') })}</p>
             )}

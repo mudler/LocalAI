@@ -39,6 +39,27 @@ func CheckSeed(s mcpconns.Store) {
 // Run registers the store specs. Call it inside a Describe.
 func Run(newStore NewStore) {
 	ctx := context.Background()
+	It("rejects stale OAuth grant writes after rotation or deletion", func() {
+		s := newStore()
+		c := conn("c1", "u1", "Docs")
+		c.Secrets = nil
+		Expect(s.Put(ctx, c)).To(Succeed())
+		old, err := s.Get(ctx, c.ID)
+		Expect(err).NotTo(HaveOccurred())
+		next := old
+		next.OAuth = true
+		next.Secrets = []byte("first")
+		Expect(s.Replace(ctx, old, next)).To(Succeed())
+		latest, err := s.Get(ctx, c.ID)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(latest.OAuth).To(BeTrue())
+		rotated := latest
+		rotated.Secrets = []byte("rotated")
+		Expect(s.Replace(ctx, latest, rotated)).To(Succeed())
+		Expect(s.Replace(ctx, latest, next)).To(MatchError(mcpconns.ErrChanged))
+		Expect(s.Delete(ctx, c.ID)).To(Succeed())
+		Expect(s.Replace(ctx, rotated, next)).To(MatchError(mcpconns.ErrChanged))
+	})
 	It("round-trips a connector and scopes it to its owner", func() {
 		s := newStore()
 		a := conn("c1", "u1", "Docs")

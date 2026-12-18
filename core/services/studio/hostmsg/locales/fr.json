@@ -10,6 +10,7 @@
   "failed": "L'agent s'est arrêté à cause d'une erreur.",
   "folder_limit": "Cet agent ne peut pas démarrer, car son accès aux fichiers dépasse la limite de dossiers. Demandez à un administrateur de réduire les dossiers partagés mis à votre disposition, puis réessayez.",
   "no_folder": "Cet agent ne peut pas travailler pour le moment : son dossier est introuvable.",
+  "agent_paused": "Cet agent est en pause et ne prend pas de nouveaux messages.",
   "project_unavailable": "Cet agent ne peut pas travailler pour le moment : son projet est archivé ou a été supprimé.",
   "project_changed": "Cet agent ne peut pas travailler pour le moment : les dossiers de son projet ont changé. Son propriétaire doit enregistrer à nouveau l'agent.",
   "no_file": "Le fichier que vous avez envoyé n'a pas pu être lu.",
@@ -253,6 +254,7 @@
   "handover.reason.user": "vous l’avez arrêté",
   "handover.reason.binding": "la connexion à cette discussion est coupée ou a changé",
   "handover.reason.agent_gone": "l’agent n’existe plus",
+  "handover.reason.agent_paused": "l’agent est en pause",
   "handover.reason.parent_deleted": "la discussion qui l’a lancé a été supprimée",
   "handover.reason.sender": "la personne qui l’a lancé ne peut plus utiliser cette connexion"
 }

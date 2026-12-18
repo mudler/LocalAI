@@ -220,8 +220,9 @@ func (v DelegationView) ListsAgents() bool { return v.Agents != nil }
 type DelegationAgentRef struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
-	// Tools are the tools that the person ticked and that a run would have
-	// now. Nil (null or absent) means the host does not say: it is older,
+	// Tools are the tools that a run would have now, as the person chose:
+	// those they ticked, or every tool of the agent but those they switched
+	// off (capabilities.delegation.runTools). Nil (null or absent) means the host does not say: it is older,
 	// the person has not saved their choice since they were told that the
 	// add-on sees the names, or the tools could not be read. An empty list
 	// means a run has no tool.

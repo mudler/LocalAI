@@ -41,7 +41,9 @@ const (
 	// CapToolsWrite lets a sender make an add-on tool change something, such
 	// as a comment on an issue outside LocalAI, or a table of the owner. It is
 	// for the tools of a kind whose binding holds a credential and for the
-	// tools of an add-on whose resources are scoped per agent.
+	// tools of an add-on whose resources are scoped per agent. It is also what
+	// a sender needs for any MCP tool, which the host cannot tell to be
+	// read-only, and for the LocalAI client tools, which run the models.
 	CapToolsWrite = "tools.write"
 	// CapLoopsWait lets the model of a connector chat wait for a change with
 	// wait_for and wait_agents. A wait polls a source with code and costs no
@@ -130,7 +132,7 @@ var capabilityText = map[string][2]string{
 	CapPagesWrite:       {"Write pages", "The agent may write or change pages."},
 	CapDashboardWrite:   {"Write the dashboard", "The agent may change the dashboard."},
 	CapKnowledgeWrite:   {"Add to knowledge", "The agent may propose a text for a collection of the Knowledge. The owner confirms each one."},
-	CapToolsWrite:       {"Let people who are not verified change things with add-on tools", "An add-on tool may change something outside LocalAI or in your own data. Verified people already use the write tools of the add-ons the agent is connected to; the write mode of the connection still applies. Turn this on to let listed people who are not verified use them too, and to let verified people use the write tools of add-ons that have no connection. People let in only through a channel, or by a bot that accepts anyone, do not get them, unless a role grants it. The one exception is an add-on that keeps your own data, such as Calendar or Contacts: with this on, everyone the bot lets in can change that data."},
+	CapToolsWrite:       {"Let people who are not verified change things, use MCP tools and make images, video or speech", "Covers add-on tools that change something, every MCP tool (also one that only reads), and the LocalAI tools that run your models: images, video, speech, sound and saved voices. Reading a picture or a voice note that someone sends needs no permission. What you type into the chat on the web page has the MCP and LocalAI tools without this. Verified people already use the agent's MCP tools, its LocalAI tools and the write tools of the add-ons the agent is connected to; the write mode of the connection still applies. Turn this on to let listed people who are not verified use them too, and to let verified people use the write tools of add-ons that have no connection. People let in only through a channel set to Answer only, or by a bot that accepts anyone, do not get them, unless a role grants it. The one exception is an add-on that keeps your own data, such as Calendar or Contacts: with this on, everyone the bot lets in can change that data."},
 	CapLoopsWait:        {"Let the agent wait for a change", "The agent may wait for a page, a tool, a job or its sub-agents, and then answer in the same chat. A wait is checked by code and costs no model call until it ends. A wait that runs a command needs a verified person. Waits count against the loops and waits a chat may have."},
 	CapLoopsStart:       {"Let the agent run on a timer", "The agent may start a loop in the chat: it comes back by itself, as often as the server limits allow, and each run is a model call. Only a verified person can use it. A loop started this way ends after a fifth of the runs that the server allows a loop. It is off until you turn it on."},
 }

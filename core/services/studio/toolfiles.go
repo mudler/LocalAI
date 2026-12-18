@@ -52,6 +52,13 @@ const toolFilesDir = "tool-files"
 // what stands for the files of the result.
 type probeFilesKey struct{}
 
+// isProbe says whether ctx is that of a check of a wait, which runs with no
+// sender behind it.
+func isProbe(ctx context.Context) bool {
+	_, ok := ctx.Value(probeFilesKey{}).(*strings.Builder)
+	return ok
+}
+
 // noteProbeFiles records the files of a result for a check of a wait and
 // reports whether ctx is one. A check saves nothing: it repeats every interval,
 // and each save would give a new path, which reads as a change. The digests

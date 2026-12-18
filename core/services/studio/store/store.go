@@ -82,6 +82,14 @@ type Pending struct {
 	// To is where the answer goes to, for a message with no sender that a
 	// turn of a messaging chat caused, such as the report of a sub-agent.
 	To *session.Destination
+	// Typed says the owner of the chat typed the message at the web UI. It is
+	// kept with the message so that whichever process takes it can tell, and
+	// only AddPendingTyped sets it.
+	Typed bool
+	// SetBy is kept with the report of a sub-agent that waits, so that
+	// whichever process takes it can tell what its turn may use (see
+	// session.SetBy). An edit of the words removes it.
+	SetBy *session.SetBy
 }
 
 // TurnStatus is how a turn ended.
@@ -194,13 +202,21 @@ type Store interface {
 	// messages not yet delivered. RunID is empty. A chat in the line of its
 	// agent is listed only with lined: the line starts what it holds.
 	Stranded(ctx context.Context, lined bool) ([]ReapedTurn, error)
+	// AddPendingTyped is AddPending for a message that the owner typed at the
+	// web UI (see Pending.Typed).
+	AddPendingTyped(ctx context.Context, principal, chatID, text string) (Pending, error)
 	// AddPendingTo is AddPending for a message with a destination and no
 	// sender.
 	AddPendingTo(ctx context.Context, principal, chatID, text string, to *session.Destination) (Pending, error)
+	// AddPendingSetBy is AddPendingTo for a message that carries the record of
+	// who set up the work that sends it (see Pending.SetBy).
+	AddPendingSetBy(ctx context.Context, principal, chatID, text string, to *session.Destination, by *session.SetBy) (Pending, error)
 	// Pending returns the messages not yet delivered, in send order.
 	Pending(ctx context.Context, principal, chatID string) ([]Pending, error)
-	// EditPending changes the text of an undelivered message.
-	EditPending(ctx context.Context, principal, chatID, pendingID, text string) error
+	// EditPending changes the text of an undelivered message. With typed false
+	// the message is no longer Typed; an edit never makes one Typed. An edit
+	// removes SetBy: the new words are not what was set up.
+	EditPending(ctx context.Context, principal, chatID, pendingID, text string, typed bool) error
 	// CancelPending removes an undelivered message.
 	CancelPending(ctx context.Context, principal, chatID, pendingID string) error
 	// TakePending marks every undelivered message delivered and returns them in

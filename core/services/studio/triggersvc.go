@@ -444,6 +444,10 @@ func (h *Triggers) startRun(ctx context.Context, t triggers.Trigger, run trigger
 			}
 			return "", errors.New(triggers.CutReason("could not read the agent: " + err.Error()))
 		}
+		if ag.Paused {
+			// The trigger stays as it is; this firing is over.
+			return "", &triggers.SkipError{Reason: agentPausedReason}
+		}
 		if fencedAgent(ag) {
 			scope, err = h.svc.liveFolder(ctx, owner, ag)
 			if errors.Is(err, ErrProjectUnavailable) {
@@ -479,6 +483,9 @@ func (h *Triggers) startRun(ctx context.Context, t triggers.Trigger, run trigger
 	if errors.Is(err, ErrProjectUnavailable) {
 		// The project went away since the check above.
 		return "", &triggers.SkipError{Reason: reasonProjectUnavailable}
+	}
+	if errors.Is(err, ErrAgentPaused) {
+		return "", &triggers.SkipError{Reason: agentPausedReason}
 	}
 	if err != nil {
 		return "", err
@@ -539,6 +546,9 @@ func (h *Triggers) startRun(ctx context.Context, t triggers.Trigger, run trigger
 		delete(h.sup, rec.ID)
 		h.mu.Unlock()
 		h.wg.Done()
+		if errors.Is(err, ErrAgentPaused) {
+			return "", &triggers.SkipError{Reason: agentPausedReason}
+		}
 		return "", err
 	}
 	started = true
@@ -979,10 +989,17 @@ func (h *Triggers) supervise(run triggers.Run, t triggers.Trigger, chatID string
 		h.finishRun(run, t, chatID, triggers.StatusFailed, "took longer than "+limitText(runLimit), end.Tokens, false)
 	default:
 		status, reason := outcome(end.Info.Last, end.ErrText)
+		if reason == agentPausedReason {
+			// Not a failure of the trigger: it must not count towards
+			// switching it off.
+			status = triggers.StatusSkipped
+		}
 		if missing, ok := h.svc.refusedActs.LoadAndDelete(chatID); ok && status == triggers.StatusDone && reason == "" {
 			// The run ended, but an action it tried was refused: the owner has
 			// to grant it before the run can do its job.
-			status, reason = triggers.StatusBlocked, "needs "+missing.(string)+", which this trigger does not have"
+			ctx, done := context.WithTimeout(context.Background(), finishTimeout)
+			status, reason = triggers.StatusBlocked, h.missingGrantReason(ctx, t, missing.(string))
+			done()
 		}
 		recordOnly := false
 		if status == triggers.StatusDone && reason == "" {
@@ -1176,6 +1193,12 @@ func (h *Triggers) finishWorkflowRun(ctx context.Context, r workflows.Run) {
 	switch r.Status {
 	case workflows.StatusFailed:
 		status, reason = triggers.StatusFailed, "the workflow failed: "+r.Error
+		// A step of a paused agent is a skipped firing, not a failure that
+		// counts towards switching the trigger off. The run keeps the error
+		// as text only.
+		if strings.Contains(r.Error, ErrAgentPaused.Error()) {
+			status, reason = triggers.StatusSkipped, agentPausedReason
+		}
 	case workflows.StatusStopped:
 		status, reason = triggers.StatusFailed, "the workflow was stopped"
 	case workflows.StatusSkipped:
@@ -1211,6 +1234,14 @@ func (h *Triggers) failed(ctx context.Context, t triggers.Trigger, chatID, reaso
 	h.pauseOnFailures(ctx, t)
 }
 
+// chatTimer says whether t is a timer that the person set from a chat ("remind
+// me in 10 minutes") and gave no route. Its notices go to the notification
+// chats: nothing else would reach them in time. With a route, the route alone
+// delivers it.
+func chatTimer(t triggers.Trigger) bool {
+	return t.OneOff() && t.SourceChatID != "" && t.Route.TargetOrDefault() == triggers.TargetInbox
+}
+
 // tell adds a notification for the owner of a trigger. A failure is logged.
 func (h *Triggers) tell(ctx context.Context, t triggers.Trigger, chatID, kind, status, title, body string) {
 	if h.svc.d.Notify == nil {
@@ -1220,7 +1251,7 @@ func (h *Triggers) tell(ctx context.Context, t triggers.Trigger, chatID, kind, s
 	if chatID != "" {
 		link = notify.ChatLink(chatID)
 	}
-	if _, err := h.svc.d.Notify.Add(ctx, notify.Notification{Principal: t.Owner, Kind: kind, Status: status, Source: notify.SourceTrigger, Title: title, Body: body, Link: link}); err != nil {
+	if _, err := h.svc.d.Notify.Add(ctx, notify.Notification{Principal: t.Owner, Kind: kind, Status: status, Source: notify.SourceTrigger, Title: title, Body: body, Link: link, ToChat: t.IsReminder() || chatTimer(t)}); err != nil {
 		h.log.Warn("studio: could not add a notification", "error", err)
 	}
 }

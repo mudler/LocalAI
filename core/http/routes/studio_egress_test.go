@@ -5,6 +5,7 @@ package routes_test
 import (
 	"context"
 	"net/http"
+	"net/http/httptest"
 	"time"
 
 	"github.com/mudler/LocalAI/core/services/studio"
@@ -65,6 +66,23 @@ var _ = Describe("Chats Sandbox network routes", func() {
 		Expect(v["cards"]).To(BeEmpty())
 		// It is not a chat: the id "draft" does not shadow the route.
 		Expect(s.do("alice", http.MethodGet, "/api/chats/draft/egress?agent_id=nope", nil).Code).To(Equal(http.StatusNotFound))
+	})
+
+	It("takes the preset with the request that creates a chat, with the same checks", func() {
+		create := func(body map[string]any) *httptest.ResponseRecorder {
+			body["model"] = "test-model"
+			return s.do("alice", http.MethodPost, "/api/chats", body)
+		}
+		rec := create(map[string]any{"network": "registries"})
+		Expect(rec.Code).To(Equal(http.StatusCreated), rec.Body.String())
+		id := decodeJSON(rec)["id"].(string)
+		Expect(decodeJSON(s.do("alice", http.MethodGet, "/api/chats/"+id+"/egress", nil))).To(HaveKeyWithValue("preset", "registries"))
+		for _, preset := range []string{"all", "wide"} {
+			Expect(create(map[string]any{"network": preset}).Code).To(Equal(http.StatusBadRequest), preset)
+		}
+		// This server has no add-on with profiles.
+		Expect(create(map[string]any{"sandbox_profile": "media"}).Code).To(Equal(s.do("alice", http.MethodPut, "/api/chats/"+id+"/sandbox-profile", map[string]any{"profile": "media"}).Code))
+		Expect(decodeJSON(s.do("alice", http.MethodGet, "/api/chats", nil))["conversations"]).To(HaveLen(1))
 	})
 
 	It("shows and sets the preset of a chat up to the ceiling, for its owner only", func() {

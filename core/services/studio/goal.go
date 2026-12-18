@@ -138,6 +138,9 @@ func (s *Service) SetGoal(ctx context.Context, user, conv, text string) (prev, c
 	if text, err = cleanGoal(text); err != nil {
 		return nil, nil, err
 	}
+	if err := s.refusePaused(ctx, p, rec.AgentID); err != nil {
+		return nil, nil, err
+	}
 	now := time.Now().UTC()
 	err = s.d.Store.UpdateGoal(ctx, p, conv, func(old *session.Goal) (*session.Goal, error) {
 		prev = old
@@ -195,6 +198,9 @@ func (s *Service) ResumeGoal(ctx context.Context, user, conv string) (*session.G
 	if err := goalAllowed(rec); err != nil {
 		return nil, err
 	}
+	if err := s.refusePaused(ctx, p, rec.AgentID); err != nil {
+		return nil, err
+	}
 	var cur *session.Goal
 	resumed := false
 	err = s.d.Store.UpdateGoal(ctx, p, conv, func(g *session.Goal) (*session.Goal, error) {
@@ -232,7 +238,7 @@ func (s *Service) kickGoal(ctx context.Context, p, conv string, prompt func(stri
 	unlock := s.lock(key(p, conv))
 	defer unlock()
 	ctx = context.WithoutCancel(ctx)
-	started, err := s.continueGoal(ctx, p, conv, prompt)
+	started, err := s.continueGoal(ctx, p, conv, prompt, nil)
 	if err != nil {
 		s.log.Warn("studio: could not start a turn on the goal", "chat", conv, "error", err)
 		return
@@ -245,15 +251,24 @@ func (s *Service) kickGoal(ctx context.Context, p, conv string, prompt func(stri
 // continueGoal starts the next turn of an active goal, when no turn runs and
 // the goal has turns and steps left; a goal at a limit is paused instead. The
 // turn claim decides: whoever holds the chat runs the next turn, so two
-// frontends, or a frontend and a person's message, never start two. The
-// caller holds the lock of the chat.
-func (s *Service) continueGoal(ctx context.Context, p, conv string, prompt func(string) string) (bool, error) {
+// frontends, or a frontend and a person's message, never start two. held is
+// the grant of the turn that this one continues, or nil. The caller holds the
+// lock of the chat.
+func (s *Service) continueGoal(ctx context.Context, p, conv string, prompt func(string) string, held *heldGrant) (bool, error) {
 	rec, err := s.getChatEffective(ctx, p, conv)
 	if err != nil {
 		return false, err
 	}
 	if !goalActive(rec) {
 		return false, nil
+	}
+	if err := s.refusePaused(ctx, p, rec.AgentID); err != nil {
+		if errors.Is(err, ErrAgentPaused) {
+			// Paused and said so: the person resumes the goal with the agent.
+			s.pauseGoal(ctx, p, conv, session.GoalPausedByAgent)
+			return false, nil
+		}
+		return false, err
 	}
 	last := store.TurnDone
 	if info, terr := s.d.Store.Turn(ctx, p, conv); terr == nil && info.Last != "" {
@@ -305,7 +320,9 @@ func (s *Service) continueGoal(ctx context.Context, p, conv string, prompt func(
 	}
 	s.publishGoal(p, conv, cur)
 	msg := session.Message{Text: prompt(cur.Text), Goal: true, GoalTurn: cur.Turns}
+	s.access.goOn(conv, held)
 	if err := s.startTurn(ctx, p, conv, runID, msg, carried{unknown: true}); err != nil {
+		s.access.clear(conv)
 		// startTurn gave the claim back as failed.
 		s.pauseGoal(ctx, p, conv, session.GoalPausedByError)
 		return false, err

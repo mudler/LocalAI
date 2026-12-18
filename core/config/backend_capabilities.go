@@ -310,6 +310,9 @@ func TTSVoicesForModel(cfg *ModelConfig) []TTSVoice {
 	if cfg == nil {
 		return nil
 	}
+	if cfg.isResolvedChain() && len(cfg.TTSConfig.Voices) == 0 {
+		return cfg.chainTTSVoices()
+	}
 	if len(cfg.TTSConfig.Voices) > 0 {
 		return slices.Clone(cfg.TTSConfig.Voices)
 	}
@@ -1130,6 +1133,13 @@ func init() {
 func VoiceCloningForModel(cfg *ModelConfig) *VoiceCloningCapability {
 	if cfg == nil {
 		return nil
+	}
+	if cfg.isResolvedChain() {
+		// Every target must clone; the limits reported are the first one's.
+		if !cfg.everyTarget(func(t *ModelConfig) bool { return VoiceCloningForModel(t) != nil }) {
+			return nil
+		}
+		return VoiceCloningForModel(&cfg.chainTargets[0])
 	}
 	capability, backend := resolveBackendCapability(cfg.Backend)
 	if capability == nil || capability.VoiceCloning == nil {

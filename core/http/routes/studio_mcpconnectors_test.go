@@ -143,6 +143,25 @@ var _ = Describe("Chats MCP connectors endpoints", func() {
 		Expect(decodeJSON(put)).To(HaveKeyWithValue("agents_only", true))
 	})
 
+	// The agent form builds the list of an agent, so it must name the
+	// connectors that a chat with no agent does not get.
+	It("lists a connector for agents only to the agent form and to no new chat", func() {
+		private = true
+		rec := create("alice", map[string]any{"name": "Finance", "transport": "http", "url": mcpSrv.URL, "enabled": true, "agents_only": true})
+		Expect(rec.Code).To(Equal(http.StatusCreated), rec.Body.String())
+		id := decodeJSON(rec)["id"].(string)
+		connectors := func(user, path string) any {
+			got := s.do(user, http.MethodGet, path, nil)
+			ExpectWithOffset(1, got.Code).To(Equal(http.StatusOK), got.Body.String())
+			return decodeJSON(got)["connectors"]
+		}
+		Expect(connectors("alice", "/api/chats/draft/tools?model=test-model")).To(BeEmpty())
+		for _, path := range []string{"/api/chats/draft/tools?for=agent", "/api/chats/draft/tools?model=test-model&for=agent"} {
+			Expect(connectors("alice", path)).To(ConsistOf(And(HaveKeyWithValue("id", id), HaveKeyWithValue("name", "Finance"), HaveKeyWithValue("usable", true))), path)
+		}
+		Expect(connectors("bob", "/api/chats/draft/tools?for=agent")).To(BeEmpty())
+	})
+
 	It("keeps connectors private to their owner", func() {
 		private = true
 		id := decodeJSON(create("alice", map[string]any{"name": "Mine", "transport": "http", "url": mcpSrv.URL, "enabled": true}))["id"].(string)

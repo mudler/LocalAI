@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/mudler/LocalAI/core/services/studio/mcpconns"
+	"github.com/mudler/LocalAI/core/services/studio/triggers"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
 )
 
@@ -24,3 +25,9 @@ func RetryTellEveryForTest(d time.Duration) (restore func()) {
 
 // SetMCPBuildBudget sets how long a build waits for the MCP servers.
 func SetMCPBuildBudget(d time.Duration) { mcpBuildBudget = d }
+
+// CheckChangedActsForTest is checkChangedActs, for a trigger of a messaging
+// app whose change a spec cannot easily drive through a chat.
+func (h *Triggers) CheckChangedActsForTest(ctx context.Context, t triggers.Trigger, names []string) ([]string, error) {
+	return h.checkChangedActs(ctx, t, names)
+}

@@ -39,7 +39,7 @@ function sizesSet(form) {
  * @param {Function} props.t
  * @param {object} [props.kindInfo]
  * @param {object} [props.places]  the places the bot may post, above the reply fields
- * @param {object} [props.notify]  where reminders and run results go
+ * @param {object} [props.notify]  where reminders and notices go
  * @param {object} [props.sizes]   the file size limits, in the group of the least used
  */
 export default function AnswerFields({ form, setForm, t, kindInfo, places, notify, sizes }) {

@@ -9,6 +9,7 @@ import (
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/http/endpoints/openai/types"
 	"github.com/mudler/LocalAI/core/services/voicerecognition"
+	"github.com/mudler/LocalAI/pkg/grpc/proto"
 	"github.com/mudler/LocalAI/pkg/model"
 )
 
@@ -67,6 +68,7 @@ func newVoiceGate(
 	ml *model.ModelLoader,
 	appConfig *config.ApplicationConfig,
 	registry voicerecognition.Registry,
+	stages ...*stageRouter,
 ) (*voiceGate, error) {
 	cfg.Normalize()
 	if err := cfg.Validate(registry != nil); err != nil {
@@ -79,6 +81,19 @@ func newVoiceGate(
 	if err != nil {
 		return nil, fmt.Errorf("voice_recognition: failed to load model %q: %w", cfg.Model, err)
 	}
+	// A chain resolves like every other pipeline stage.
+	sr := &stageRouter{}
+	if len(stages) > 0 && stages[0] != nil {
+		sr = stages[0]
+	}
+	if recCfg.IsFailover() {
+		if sr.stageChains == nil {
+			return nil, fmt.Errorf("voice_recognition: model %q is a failover chain, but failover is not running", cfg.Model)
+		}
+		if recCfg, err = sr.resolveStage(config.PipelineStageVoiceRecognition, recCfg); err != nil {
+			return nil, fmt.Errorf("voice_recognition: %w", err)
+		}
+	}
 	if valid, _ := recCfg.Validate(); !valid {
 		return nil, fmt.Errorf("voice_recognition: invalid model config %q", cfg.Model)
 	}
@@ -88,14 +103,22 @@ func newVoiceGate(
 		recCfg:   recCfg,
 		registry: registry,
 		embedFn: func(ctx context.Context, wavPath string) ([]float32, error) {
-			res, err := backend.VoiceEmbed(ctx, wavPath, ml, appConfig, *recCfg)
+			var res *proto.VoiceEmbedResponse
+			err := sr.stageCall(ctx, config.PipelineStageVoiceRecognition, recCfg, func(c *config.ModelConfig, _ func()) (err error) {
+				res, err = backend.VoiceEmbed(ctx, wavPath, ml, appConfig, *c)
+				return err
+			})
 			if err != nil {
 				return nil, err
 			}
 			return res.Embedding, nil
 		},
 		verifyFn: func(ctx context.Context, uttWav, refWav string) (bool, error) {
-			res, err := backend.VoiceVerify(ctx, uttWav, refWav, cfg.Threshold, true, ml, appConfig, *recCfg)
+			var res *proto.VoiceVerifyResponse
+			err := sr.stageCall(ctx, config.PipelineStageVoiceRecognition, recCfg, func(c *config.ModelConfig, _ func()) (err error) {
+				res, err = backend.VoiceVerify(ctx, uttWav, refWav, cfg.Threshold, true, ml, appConfig, *c)
+				return err
+			})
 			if err != nil {
 				return false, err
 			}

@@ -86,6 +86,13 @@ type MoreAgents struct {
 	RemindConnections []Connection `json:"remindConnections,omitempty"`
 	// FirstRoles are the roles of the first agent; the others carry theirs.
 	FirstRoles []string `json:"firstRoles,omitempty"`
+	// FirstMode and FirstExcluded are DelegatedAgent.Mode and Excluded of the
+	// first agent. A release that does not know them leaves this record
+	// behind, and so runs the listed tools only.
+	FirstMode     string         `json:"firstMode,omitempty"`
+	FirstExcluded []ExcludedTool `json:"firstExcluded,omitempty"`
+	// FirstSince is DelegatedAgent.RunToolsSince of the first agent.
+	FirstSince uint64 `json:"firstSince,omitempty"`
 }
 
 // Connection is one connection of the person that the add-on's messages go
@@ -277,15 +284,34 @@ func CompareRoleHolders(a, b []string) int {
 	return 1
 }
 
+// ModeInherit is the DelegatedAgent.Mode of an agent whose runs have every
+// tool of the agent but the excluded ones. The empty mode is the list: a run
+// has the tools of Tools and no other.
+const ModeInherit = "inherit"
+
 // DelegatedAgent is one agent the person chose, with the tools its runs may
 // call and the act grants it held then.
 type DelegatedAgent struct {
-	Agent string      `json:"agent"`
+	Agent string `json:"agent"`
+	// Tools are the tools the person allowed, as they saw them: what a run
+	// has in the list mode, and what tool.call may run in both modes.
 	Tools []AgentTool `json:"tools"`
 	Acts  []string    `json:"acts"`
+	// Mode is "" or ModeInherit.
+	Mode string `json:"mode,omitempty"`
+	// Excluded are the tools the person switched off.
+	Excluded []ExcludedTool `json:"excluded,omitempty"`
+	// RunToolsSince is the generation of the add-on since which its versions
+	// took the inherit mode, as it was when the person chose the mode. A
+	// version that dropped the mode in between starts a new count, so the
+	// person chooses again.
+	RunToolsSince uint64 `json:"runToolsSince,omitempty"`
 	// Roles are the roles the add-on declares that the person gave the agent.
 	Roles []string `json:"roles,omitempty"`
 }
+
+// Inherits says whether the runs of the agent have the agent's own tools.
+func (a DelegatedAgent) Inherits() bool { return a.Mode == ModeInherit }
 
 // Agents lists the delegated agents, the first one first.
 func (d Delegation) Agents() []DelegatedAgent {
@@ -295,6 +321,7 @@ func (d Delegation) Agents() []DelegatedAgent {
 	out := []DelegatedAgent{{Agent: d.Agent, Tools: d.AgentTools, Acts: d.AgentActs}}
 	if m := d.current(); m != nil {
 		out[0].Roles = slices.Clone(m.FirstRoles)
+		out[0].Mode, out[0].Excluded, out[0].RunToolsSince = m.FirstMode, slices.Clone(m.FirstExcluded), m.FirstSince
 		out = append(out, m.Agents...)
 	}
 	return out
@@ -329,24 +356,31 @@ func (d *Delegation) setAgents(list []DelegatedAgent, at time.Time, o setOptions
 		if len(a.Roles) == 0 {
 			a.Roles = nil
 		}
+		if a.Mode != ModeInherit {
+			a.Mode = ""
+		}
+		a.Excluded = sortExcluded(a.Excluded)
 		kept = append(kept, a)
 	}
 	d.Agent, d.More, d.UpdatedAt = "", nil, at
 	d.AgentTools, d.AgentActs = []AgentTool{}, []string{}
 	var rest []DelegatedAgent
 	var firstRoles []string
+	var firstExcluded []ExcludedTool
+	var firstSince uint64
+	var firstMode string
 	if len(kept) > 0 {
 		d.Agent, d.AgentTools, d.AgentActs = kept[0].Agent, kept[0].Tools, kept[0].Acts
-		firstRoles = kept[0].Roles
+		firstRoles, firstMode, firstExcluded, firstSince = kept[0].Roles, kept[0].Mode, kept[0].Excluded, kept[0].RunToolsSince
 		if len(kept) > 1 {
 			rest = kept[1:]
 		}
 	}
 	// A consent can stand without an agent (conversations), so it is kept also
 	// when the list is empty.
-	if len(rest) > 0 || len(firstRoles) > 0 || !o.zero() {
+	if len(rest) > 0 || len(firstRoles) > 0 || firstMode != "" || len(firstExcluded) > 0 || firstSince != 0 || !o.zero() {
 		d.More = &MoreAgents{At: at.UnixMicro(), Agents: rest, ToolNames: o.toolNames, ToolCalls: o.toolCalls, Conversations: o.conversations, Inbox: o.inbox,
-			Connections: o.connections, RemindInbox: o.remindInbox, RemindConnections: o.remind, FirstRoles: firstRoles}
+			Connections: o.connections, RemindInbox: o.remindInbox, RemindConnections: o.remind, FirstRoles: firstRoles, FirstMode: firstMode, FirstExcluded: firstExcluded, FirstSince: firstSince}
 		if slices.ContainsFunc(o.connections, func(c Connection) bool { return !c.Automatic() }) {
 			d.More.Grants = o.connections
 			d.More.Connections = slices.DeleteFunc(slices.Clone(o.connections), func(c Connection) bool { return !c.Automatic() })

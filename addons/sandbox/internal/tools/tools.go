@@ -462,12 +462,8 @@ func (r *runtime) Act(ctx context.Context, env contract.Envelope) (contract.Resu
 		delete(a, sandbox.CallArgKey)
 	}
 	args, _ := json.Marshal(a)
-	report, finish := r.progress.Begin(env)
+	ctx, finish := r.withProgress(ctx, env)
 	defer finish()
-	ctx = profiles.WithImageWait(ctx, report)
-	// What the call does before its command starts (waiting for the sandbox,
-	// syncing files, starting it) shows on the step of the call.
-	ctx = runner.WithProgress(ctx, func(msg string) { report(&contract.ToolProgress{Message: msg}) })
 	out, err := r.run.Run(ctx, runner.Request{User: user, Conversation: conv, Operation: op, Tool: tool, Args: bytes.TrimSpace(args), Call: call})
 	switch {
 	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
@@ -481,6 +477,15 @@ func (r *runtime) Act(ctx context.Context, env contract.Envelope) (contract.Resu
 		out = out[:maxAnswer] + "\n[output cut]"
 	}
 	return contract.Result{Payload: protocol.Payload(map[string]any{"ok": true, "output": out})}, nil
+}
+
+// withProgress makes what a call does before its command starts (waiting for
+// the sandbox, preparing its files, downloading its image) readable on the
+// step of the call. The caller defers finish.
+func (r *runtime) withProgress(ctx context.Context, env contract.Envelope) (context.Context, func()) {
+	report, finish := r.progress.Begin(env)
+	ctx = profiles.WithImageWait(ctx, report)
+	return runner.WithProgress(ctx, func(msg string) { report(&contract.ToolProgress{Message: msg}) }), finish
 }
 
 // actJob serves the job tool. The user and the chat come from the envelope,
@@ -499,5 +504,8 @@ func (r *runtime) actJob(ctx context.Context, env contract.Envelope, a map[strin
 		}
 		delete(a, sandbox.CallArgKey)
 	}
+	// A start makes the sandbox when the chat has none.
+	ctx, finish := r.withProgress(ctx, env)
+	defer finish()
 	return r.jobs.act(ctx, user, conv, op, call, a)
 }

@@ -8,7 +8,9 @@
     "chat": "Conversar",
     "export": "Exportar",
     "delete": "Excluir",
-    "newAgent": "Novo agente"
+    "newAgent": "Novo agente",
+    "pause": "Pausar",
+    "resume": "Retomar"
   },
   "table": {
     "name": "Nome",
@@ -1978,5 +1980,15 @@
     "blockedShared": "O proprietário não permitiu, então a automação não pode enviar.",
     "allowAgent": "Permitir para este agente",
     "allowFailed": "O agente não foi alterado: {{message}}"
+  },
+  "pause": {
+    "badge": "Pausado",
+    "title": "Este agente está pausado",
+    "text": "Nenhuma nova execução começa: chats, gatilhos, loops, complementos e apps de mensagens são recusados ou ignorados até você retomar. Uma execução em andamento termina.",
+    "textShared": "O proprietário pausou este agente. Nenhuma nova execução começa até ele ser retomado.",
+    "chatHint": "Pausado. Retome o agente para conversar com ele.",
+    "paused": "{{name}} está pausado",
+    "resumed": "{{name}} foi retomado",
+    "failed": "Não foi possível alterar o agente: {{message}}"
   }
 }

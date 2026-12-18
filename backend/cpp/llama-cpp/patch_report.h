@@ -131,6 +131,9 @@ inline report_rule report_rule_of(const std::string & option) {
         { "localai_direct_pack",         report_rule::cuda           }, // 0114
         { "localai_expert_pf",           report_rule::cuda           }, // 0120
         { "localai_moe_groups",          report_rule::cuda           }, // 0121
+        { "localai_int8_dense",          report_rule::cuda           }, // 0122
+        { "localai_glue",                report_rule::cuda           }, // 0125
+        { "localai_gdn_ninfer",          report_rule::cuda           }, // 0128
     };
     const auto it = rules.find(option);
     return it == rules.end() ? report_rule::unknown : it->second;

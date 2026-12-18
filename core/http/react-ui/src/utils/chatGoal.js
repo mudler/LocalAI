@@ -5,7 +5,7 @@
 
 export const GOAL_STATES = ['active', 'paused', 'done', 'blocked']
 
-const PAUSED_BY = ['user', 'turn_limit', 'step_limit', 'error', 'interrupted']
+const PAUSED_BY = ['user', 'turn_limit', 'step_limit', 'error', 'interrupted', 'agent_paused']
 
 // The key of the sentence that says why a goal paused.
 export function pausedWhyKey(by) {

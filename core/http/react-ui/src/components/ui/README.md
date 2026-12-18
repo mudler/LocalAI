@@ -26,7 +26,9 @@ primitive's base rule. Icons (`components/Icon.jsx`) are the kit's `Icon`,
 drawn inline.
 
 To see every component in every state, open `/app/ui-catalog` (admin only, not
-in the navigation). `e2e/ui-primitives.spec.js` checks the catalog.
+in the navigation). Open `/app/ui-catalog/loading` to keep the main view in
+its loading state with the real sidebar available. `e2e/ui-primitives.spec.js`
+checks the catalog.
 
 ## Which control
 
@@ -399,7 +401,12 @@ can register with `useToastAnchor(ref)` (from `components/Toast`).
 Do: say what happened and offer Undo instead of a confirm dialog for anything
 reversible. Don't: report a page load failure in a toast.
 
-## Skeleton, SkeletonRows and LoadingSpinner
+## PageLoading, Skeleton, SkeletonRows and LoadingSpinner
+
+- Use `<PageLoading />` for a first page load. After 200 ms a ripple spreads
+  from the centre of the screen. Pass `connecting` for the initial session
+  check. Replace the component with the content or an error when ready.
+- Keep smaller placeholders local to their section or control.
 
 - `<SkeletonRows count={3} />`: rows in the shape of a list row. They appear
   after 200 ms, so a fast answer never flashes them. Use for a first load only;
@@ -412,11 +419,9 @@ reversible. Don't: report a page load failure in a toast.
 
 ## RouteFallback and ShellFallback
 
-- `RouteFallback` is the Suspense fallback of lazy routes: a title, a line and
-  three rows in the page frame, after 200 ms. The sidebar and header stay.
-- `ShellFallback` is the boot screen (`main.jsx`): the sidebar column (collapsed
-  if the person left it so), the phone header and the content placeholder. A
-  cold start never shows a blank window with a centred spinner.
+- `RouteFallback` keeps the sidebar and header in place while a lazy route loads.
+- `ShellFallback` reserves the sidebar column or phone header during startup.
+  Both use the same delayed ripple.
 
 ## SearchField and Segmented
 

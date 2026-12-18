@@ -85,7 +85,8 @@
   },
   "input": {
     "stopGenerating": "Generierung stoppen",
-    "placeholderQueue": "Das Modell arbeitet. Eine jetzt gesendete Nachricht wartet auf seinen nächsten Schritt."
+    "placeholderQueue": "Das Modell arbeitet. Eine jetzt gesendete Nachricht wartet auf seinen nächsten Schritt.",
+    "agentPaused": "{{name}} ist pausiert und nimmt keine neuen Nachrichten an."
   },
   "deleteAllDialog": {
     "title": "Alle Chats löschen",
@@ -674,7 +675,8 @@
       "turn_limit": "Alle automatischen Runden sind aufgebraucht. Setze fort, um weitere zu geben.",
       "step_limit": "Alle Schritte sind aufgebraucht. Setze fort, um weitere zu geben.",
       "error": "Eine Runde ist fehlgeschlagen. Setze fort, um es erneut zu versuchen.",
-      "interrupted": "Der Server wurde während einer Runde beendet. Setze fort, um weiterzumachen."
+      "interrupted": "Der Server wurde während einer Runde beendet. Setze fort, um weiterzumachen.",
+      "agent_paused": "Der Agent wurde pausiert. Setzen Sie den Agenten fort und dann das Ziel."
     },
     "blockedNote": "Braucht von dir: {{note}}",
     "doneNote": "{{note}}",

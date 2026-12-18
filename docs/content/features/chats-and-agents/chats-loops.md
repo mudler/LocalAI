@@ -66,9 +66,12 @@ stop it. Type `/loop` in the message box, or use the API.
   at that moment on the wait itself, and whether that sender was paired. The wake-up has no sender, so it continues the
   sender who armed the wait: it is offered `wait_for` again if the sender held
   `loops.wait`, and `start_loop` only if the sender held `loops.start`. A wait on a
-  command is allowed in the wake-up only if that sender was paired. Nothing else
-  is granted (`triggers.propose` and the other capabilities stay refused), the limits
-  still apply, and the stored capabilities end with the wait. A wait that was armed
+  command is allowed in the wake-up only if that sender was paired. The runs also
+  keep the MCP tools and the LocalAI client tools of that sender, which the server
+  checks again at each run (see
+  [Loops, waits and background sub-agents]({{% relref "/features/chat-apps/access#loops-waits-and-background-sub-agents" %}})).
+  Nothing else is granted (`triggers.propose` and the other capabilities stay
+  refused), the limits still apply, and the stored capabilities end with the wait. A wait that was armed
   before this change has none stored and behaves as before. This is shared state in the
   loops store (the auth database), so any frontend that runs the wake-up sees it.
 - **Report to a messaging app.** `start_loop` takes an optional `report`
@@ -99,7 +102,9 @@ stop it. Type `/loop` in the message box, or use the API.
   read-only tool of the same chat with fixed arguments (for example a tool that
   lists downloads; the chat must be allowed to call it, and only tools whose
   name says they read, such as `list_*`, `get_*`, `search_*` or `*_status`, can
-  be polled), a URL, which is read like `web_fetch` and so passes the same
+  be polled; in a chat that a messaging app started, an MCP tool can be polled
+  only if the person who asks may use the MCP tools there, and each check asks the
+  bot again), a URL, which is read like `web_fetch` and so passes the same
   checks, a `script`, a shell command that the server runs for each check
   (see below), or a `job`, a background job of the same chat (see "Waits on a
   job"). The condition is `change` (the output differs from the first

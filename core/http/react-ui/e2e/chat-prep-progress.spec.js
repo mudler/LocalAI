@@ -13,7 +13,7 @@ const emit = (page, kind, payload) => page.evaluate(([k, p]) => window.__emit(k,
 const start = (page, id, summary) => emit(page, 'tool_start', { kind: 'tool_start', tool: { call_id: id, name: 'bash', summary } })
 const progress = (page, id, p) => emit(page, 'tool_progress', { kind: 'tool_progress', tool: { call_id: id, progress: p } })
 
-async function open(page) {
+async function open(page, { turnStart = true } = {}) {
   await page.addInitScript(() => {
     window.__sources = []
     window.EventSource = class {
@@ -36,7 +36,7 @@ async function open(page) {
   await page.goto('/app/chats/n1')
   await expect(page.getByTestId('chat-thread')).toBeVisible()
   await page.waitForFunction(() => window.__sources.some((s) => s.url.includes('/api/chats/n1/events')))
-  await emit(page, 'turn_start', { kind: 'turn_start', turn: 1 })
+  if (turnStart) await emit(page, 'turn_start', { kind: 'turn_start', turn: 1 })
 }
 
 async function shot(page, name) {
@@ -105,6 +105,38 @@ test.describe('Preparation progress of a running call', () => {
     expect(await text.evaluate(el => el.scrollWidth > el.clientWidth && getComputedStyle(el).textOverflow === 'ellipsis')).toBe(true)
     const pct = await page.getByTestId('prep-progress').getByText('40%').boundingBox()
     expect(pct.x + pct.width).toBeLessThanOrEqual(360)
+  })
+
+  test('shows the files being prepared on a background job start, and clears it on success', async ({ page }) => {
+    await open(page)
+    const status = 'Preparing files and starting the sandbox (2m4s)'
+    await emit(page, 'tool_start', { kind: 'tool_start', tool: { call_id: 'j', name: 'job', summary: 'make test' } })
+    await progress(page, 'j', { message: status })
+    await expect(page.getByRole('progressbar', { name: status })).toBeVisible()
+    await shot(page, 'preparing-files')
+    await emit(page, 'tool_end', { kind: 'tool_end', tool: { call_id: 'j', name: 'job', summary: 'make test', ok: true, output: 'started', seq: 0 } })
+    await expect(page.getByTestId('prep-progress')).toHaveCount(0)
+  })
+
+  test('shows a running call that a newly opened stream is given, once', async ({ page }) => {
+    // A page that opens during a call gets the call and its status with no
+    // turn_start, and the live start can arrive as well.
+    await open(page, { turnStart: false })
+    await start(page, 'a', 'ls')
+    await progress(page, 'a', { message: MESSAGE })
+    await expect(page.getByRole('progressbar', { name: MESSAGE })).toBeVisible()
+    await start(page, 'a', 'ls')
+    await expect(page.getByTestId('chat-step')).toHaveCount(1)
+    await expect(page.getByRole('progressbar', { name: MESSAGE })).toBeVisible()
+  })
+
+  test('clears the status when the turn is stopped', async ({ page }) => {
+    await open(page)
+    await start(page, 'a', 'ls')
+    await progress(page, 'a', { message: MESSAGE })
+    await expect(page.getByTestId('prep-progress')).toBeVisible()
+    await emit(page, 'turn_end', { kind: 'turn_end', turn: 1, code: 'cancelled' })
+    await expect(page.getByTestId('prep-progress')).toHaveCount(0)
   })
 
   test('lines up inside a group of calls', async ({ page }) => {

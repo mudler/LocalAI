@@ -168,7 +168,7 @@
 .operation-card__review { max-width: 70ch; color: var(--dk-warn-text); overflow-wrap: anywhere; }
 .operation-card__error { max-width: 70ch; color: var(--dk-error-text); overflow-wrap: anywhere; }
 .operation-card__track { height: 6px; max-width: 420px; border-radius: var(--dk-radius-pill); background: var(--dk-inset); box-shadow: inset 0 0 0 1px var(--dk-edge); overflow: hidden; }
-.operation-card__fill { display: block; height: 100%; width: var(--op-w, 0%); border-radius: inherit; background: var(--dk-accent); transition: width var(--dk-dur-3) var(--dk-ease-out); }
+.operation-card__fill { display: block; height: 100%; transform: translateX(calc(var(--op-w, 0%) - 100%)); border-radius: inherit; background: var(--dk-accent); transition: transform var(--dur-slow) var(--ease-out); }
 .operation-card__actions { display: flex; align-items: center; gap: var(--dk-space-2); }
 .operation-card__pct { font-size: var(--dk-text-12); font-variant-numeric: tabular-nums; color: var(--dk-muted); min-width: 3ch; text-align: right; }
 .operation-card--cancelling { opacity: .6; }
@@ -193,7 +193,7 @@
 .operation-card .operation-node-file { max-width: 30ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--dk-font-mono); }
 .operation-card .operation-node-error { color: var(--dk-error-text); }
 .operation-card .operation-node-bar-container { flex-basis: 100%; height: 4px; border-radius: var(--dk-radius-pill); background: var(--dk-inset); overflow: hidden; }
-.operation-card .operation-node-bar { height: 100%; width: var(--op-w, 0%); border-radius: inherit; background: var(--dk-accent); transition: width var(--dk-dur-3) var(--dk-ease-out); }
+.operation-card .operation-node-bar { height: 100%; transform: translateX(calc(var(--op-w, 0%) - 100%)); border-radius: inherit; background: var(--dk-accent); transition: transform var(--dur-slow) var(--ease-out); }
 
 .activity-row { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto auto; align-items: center; gap: var(--dk-space-3); padding: var(--dk-space-3) var(--dk-space-2); border-bottom: 1px solid var(--dk-edge); }
 .activity-row__icon { font-size: 18px; color: var(--dk-muted); }

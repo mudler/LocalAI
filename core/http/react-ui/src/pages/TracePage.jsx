@@ -9,7 +9,7 @@ import {
 } from '../utils/traffic'
 import { cssVars } from '../utils/modelLedger'
 import Icon from '../components/Icon'
-import LoadingSpinner from '../components/LoadingSpinner'
+import PageLoading from '../components/PageLoading'
 import './traffic.css'
 import { Button, EmptyState } from '../components/ui'
 
@@ -81,7 +81,7 @@ export default function TracePage() {
   )
 
   if (state.loading) {
-    return <div className="page tf-page" data-testid="trace-page">{back}<div className="tf-loading"><LoadingSpinner size="lg" /></div></div>
+    return <div className="page tf-page" data-testid="trace-page">{back}<div className="tf-loading"><PageLoading /></div></div>
   }
   if (!trace) {
     return (

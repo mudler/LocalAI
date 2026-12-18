@@ -111,7 +111,7 @@ func (h *Handovers) deliverResult(ctx context.Context, j handover.Job, n handove
 	// send, as at the end of a background sub-agent: the message waits behind a
 	// running turn. SendWithFiles would add the result of a confirmed tool as a
 	// directive, and a message with one cannot wait.
-	_, err := h.svc.send(context.WithoutCancel(ctx), j.Owner, j.ParentChat, session.Message{Text: msg})
+	err := h.svc.reportToParent(context.WithoutCancel(ctx), j.Owner, j.ParentChat, session.Message{Text: msg})
 	if errors.Is(err, session.ErrNotFound) {
 		return nil
 	}

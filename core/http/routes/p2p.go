@@ -20,7 +20,9 @@ func RegisterP2PRoutes(e *echo.Echo, app *application.Application, adminMw echo.
 	registerP2PAdminRoutes(e, svc, adminMw)
 	registerP2PUserRoutes(e, app.P2PUsers())
 	registerP2PSplitRoutes(e, app.P2PSplit(), adminMw)
-	app.ServeP2PHTTP(e, P2POnlyHandler(svc, app.P2PUsers()))
+	groups := app.P2PGroups()
+	registerP2PGroupRoutes(e, groups, adminMw)
+	app.ServeP2PHTTP(e, P2POnlyHandler(svc, app.P2PUsers(), groups))
 }
 
 func registerP2PAdminRoutes(e *echo.Echo, svc p2papi.Service, adminMw echo.MiddlewareFunc) {
@@ -65,18 +67,33 @@ func registerP2PSplitRoutes(e *echo.Echo, svc p2papi.SplitService, adminMw echo.
 	e.PATCH("/api/p2p/split-workers/:id", p2papi.SetSplitWorkerEndpoint(svc), adminMw)
 }
 
+// registerP2PGroupRoutes registers the sharing groups, for administrators. The
+// matrix route comes first so that "matrix" is no group ID.
+func registerP2PGroupRoutes(e *echo.Echo, svc p2papi.GroupService, adminMw echo.MiddlewareFunc) {
+	e.GET("/api/p2p/groups", p2papi.ListGroupsEndpoint(svc), adminMw)
+	e.POST("/api/p2p/groups", p2papi.CreateGroupEndpoint(svc), adminMw)
+	e.GET("/api/p2p/groups/matrix", p2papi.GroupMatrixEndpoint(svc), adminMw)
+	e.GET("/api/p2p/groups/:id", p2papi.GetGroupEndpoint(svc), adminMw)
+	e.PATCH("/api/p2p/groups/:id", p2papi.UpdateGroupEndpoint(svc), adminMw)
+	e.DELETE("/api/p2p/groups/:id", p2papi.DeleteGroupEndpoint(svc), adminMw)
+	e.PUT("/api/p2p/groups/:id/shares", p2papi.SetGroupSharesEndpoint(svc), adminMw)
+	e.POST("/api/p2p/groups/:id/shares", p2papi.AssignGroupShareEndpoint(svc), adminMw)
+	e.DELETE("/api/p2p/groups/:id/shares", p2papi.UnassignGroupShareEndpoint(svc), adminMw)
+}
+
 // P2POnlyHandler serves POST /api/p2p/redeem, GET /api/p2p/routes and POST
 // /api/p2p/device/session for requests that arrived over P2P. It has no
 // session, CSRF or API key middleware: a redeeming caller has no account yet,
 // a device asking for routes may have none, a device signing in proves itself
 // with its credential, and the connection already authenticated its peer ID.
 // The application lets only paired peers reach the routes and session routes.
-func P2POnlyHandler(svc p2papi.Service, users p2papi.UserService) http.Handler {
+func P2POnlyHandler(svc p2papi.Service, users p2papi.UserService, groups p2papi.GroupService) http.Handler {
 	e := echo.New()
 	e.HideBanner = true
 	e.HidePort = true
 	e.POST("/api/p2p/redeem", p2papi.RedeemEndpoint(svc))
 	e.GET("/api/p2p/routes", p2papi.RoutesEndpoint(svc))
 	e.POST("/api/p2p/device/session", p2papi.DeviceSessionEndpoint(users))
+	e.GET("/api/p2p/groups/shares", p2papi.MyGroupSharesEndpoint(groups))
 	return e
 }

@@ -307,6 +307,10 @@
           "label": "Latar belakang obrolan",
           "help": "Warna, gradasi, atau gambar dari berkas Anda di belakang obrolan Anda. Halaman lain tidak berubah."
         },
+        "pageBackground": {
+          "label": "Halaman lain",
+          "help": "Berlaku di semua halaman kecuali Beranda dan obrolan."
+        },
         "look": {
           "label": "Tampilan",
           "help": "Font, sudut, pesan, dan kode, dari daftar tetap."
@@ -329,7 +333,12 @@
     "details": "Detail",
     "bg": {
       "kind": "Jenis latar belakang",
+      "shape": "Bentuk",
+      "linear": "Linear",
+      "radial": "Radial",
+      "grain": "Bintik {{n}}%",
       "kinds": {
+        "theme": "Tema",
         "none": "Tidak ada",
         "color": "Warna",
         "gradient": "Gradasi",

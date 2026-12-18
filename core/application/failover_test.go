@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/mudler/LocalAI/core/config"
+	"github.com/mudler/LocalAI/core/services/failover"
 	"github.com/mudler/LocalAI/pkg/grpc"
 	"github.com/mudler/LocalAI/pkg/model"
 	"github.com/mudler/LocalAI/pkg/system"
@@ -20,7 +21,7 @@ var _ = Describe("applyFailoverWarmTargets", func() {
 		started := make(chan struct{})
 		release := make(chan struct{})
 		orig := preloadModelByName
-		preloadModelByName = func(ctx context.Context, cl *config.ModelConfigLoader, ml *model.ModelLoader, appConfig *config.ApplicationConfig, name string) ([]string, error) {
+		preloadModelByName = func(ctx context.Context, cl *config.ModelConfigLoader, ml *model.ModelLoader, appConfig *config.ApplicationConfig, _ *failover.Manager, name string) ([]string, error) {
 			close(started)
 			<-release // never released within the test's timeout
 			return nil, nil

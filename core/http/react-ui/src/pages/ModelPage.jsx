@@ -1,3 +1,4 @@
+import PageLoading from '../components/PageLoading'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 // eslint-disable-next-line no-unused-vars
 import { Link, useLocation, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router-dom'
@@ -247,12 +248,7 @@ export default function ModelPage() {
     return (
       <div className="page page--wide page--app modelpage" data-testid="model-page" data-state="loading" aria-busy="true">
         <div className="modelpage-top">{backButton}</div>
-        <div className="modelpage-skeleton" role="status" aria-label={t('page.loading')}>
-          <span className="dk-skeleton dk-skeleton--title modelpage-skeleton__title" />
-          <span className="dk-skeleton dk-skeleton--line modelpage-skeleton__chips" />
-          <span className="dk-skeleton dk-skeleton--line modelpage-skeleton__lede" />
-          <span className="dk-skeleton dk-skeleton--block modelpage-skeleton__body" />
-        </div>
+        <PageLoading label={t('page.loading')} />
       </div>
     )
   }

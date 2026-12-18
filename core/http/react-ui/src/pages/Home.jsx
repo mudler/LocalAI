@@ -1,3 +1,4 @@
+import { scrollBehavior } from '../utils/motion'
 import { useState, useEffect, useRef, useCallback, useMemo, Suspense } from 'react'
 import { useLocation, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -14,6 +15,7 @@ import BrandName from '../components/BrandName'
 import ChatComposer from '../components/chat/ChatComposer'
 import { useChatEgress } from '../hooks/useChatEgress'
 import { useChatSandboxProfile } from '../hooks/useChatSandboxProfile'
+import { errorKey as sandboxProfileErrorKey } from '../utils/chatSandboxProfile'
 import { useDraftReach } from '../hooks/useChatReach'
 import { levelOf } from '../utils/chatReach'
 // eslint-disable-next-line no-unused-vars -- used as JSX
@@ -101,10 +103,6 @@ function isTyping(el) {
 // a reload. Chat ids are hex, so it is never one.
 const HOME_DRAFT = 'home'
 
-function reducedMotion() {
-  try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches } catch { return false }
-}
-
 export default function Home() {
   const navigate = useNavigate()
   const { addToast } = useOutletContext()
@@ -152,12 +150,12 @@ export default function Home() {
     draftKey: HOME_DRAFT, userId: user?.id, filesOn: chatServer.files && incognito !== ZERO_RETENTION, pluginsOn: chatServer.files, canAgents: hasFeature('agents'),
     initialModel: searchParams.get('model') || '',
   })
-  // The sandbox profile and the network of the new chat: picked here, saved
-  // with the chat when it is created (createChat).
+  // The sandbox profile and the network of the new chat: picked here, and part
+  // of the request that creates it (createChat).
   const sandboxProfile = useChatSandboxProfile(null, 0)
   const egress = useChatEgress(null, 0, { model: composer.draftModel, agentId: composer.agentId, profilesApply: Boolean(sandboxProfile.applies) })
-  const { saveDraft: saveProfileDraft } = sandboxProfile
-  const { saveDraft: saveNetworkDraft } = egress
+  const { draftPick: pickedProfile } = sandboxProfile
+  const { draftPick: pickedNetwork } = egress
   const { drafts, effectiveModel: selectedModel, draftModel, agentId, projectId, pulledDraft, switches } = composer
   const { text: message, setText: setMessage, files } = drafts
   // The reasoning effort picked before the chat exists; the new chat gets it
@@ -495,7 +493,16 @@ export default function Home() {
   const createChat = useCallback(async () => {
     // An incognito chat belongs to no project; the marker is on the request.
     const drafted = withPluginDraft(switches.draftSwitches(), composer.plugins?.draftSwitches?.())
-    const chat = await chatsApi.create(draftModel, undefined, agentId, false, drafted || undefined, incognito ? undefined : (projectId || undefined))
+    // The profile and the network go with the request, so no other save comes
+    // before the message. A pick the server refuses refuses the chat.
+    let chat
+    try {
+      chat = await chatsApi.create(draftModel, undefined, agentId, false, drafted || undefined, incognito ? undefined : (projectId || undefined),
+        { sandboxProfile: pickedProfile(), network: pickedNetwork() })
+    } catch (e) {
+      const key = sandboxProfileErrorKey(e)
+      throw key ? new Error(tc(`sandboxProfile.${key}`)) : e
+    }
     if (incognito) rememberIncognitoChat(chat.id, chat.incognito || incognito)
     // The shared projects picked in the composer are pulled into the new chat.
     if (pulledDraft?.length && !incognito) {
@@ -506,10 +513,6 @@ export default function Home() {
         addToast(tpj('toasts.pullFailed', { message: e.message }), 'warning')
       }
     }
-    const profileError = await saveProfileDraft(chat.id)
-    if (profileError) addToast(tc(`sandboxProfile.${profileError}`), 'error')
-    const networkError = await saveNetworkDraft(chat.id)
-    if (networkError) addToast(networkError, 'error')
     if (draftEffort) {
       const settings = settingsWithEffort(null, draftEffort)
       try {
@@ -520,7 +523,7 @@ export default function Home() {
       }
     }
     return chat
-  }, [draftModel, agentId, projectId, pulledDraft, draftEffort, switches, composer.plugins, addToast, tpj, tch, tc, saveProfileDraft, saveNetworkDraft, incognito])
+  }, [draftModel, agentId, projectId, pulledDraft, draftEffort, switches, composer.plugins, addToast, tpj, tch, tc, pickedProfile, pickedNetwork, incognito])
   const doSubmit = useCallback(async (override) => {
     const own = typeof override !== 'string'
     let text = (own ? message : override).trim()
@@ -774,7 +777,7 @@ export default function Home() {
       case 'installed': navigate('/app/models?view=installed'); break
       case 'import': navigate('/app/import-model'); break
       case 'stop':
-        stripRef.current?.scrollIntoView?.({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' })
+        stripRef.current?.scrollIntoView?.({ block: 'nearest', behavior: scrollBehavior() })
         stripRef.current?.querySelector('[data-stop]')?.focus({ preventScroll: true })
         break
       case 'agents': navigate('/app/agents'); break
@@ -873,7 +876,7 @@ export default function Home() {
 
   return (
     <div className="home-page" data-depart={depart || undefined}>
-      {chatsOn && <BackgroundLayer bgKey="homeBackground" testId="home-bg" />}
+      <BackgroundLayer bgKey="homeBackground" testId="home-bg" />
       <div className="page page--medium">
         <div className="home-col">
           <header className="home-header">

@@ -61,6 +61,9 @@ type Connector struct {
 	// Secrets is sealed JSON (see Secrets). In a Store it is sealed bytes; the
 	// Store returns what it was given.
 	Secrets []byte
+	OAuth   bool
+	// OAuthStatus is populated only in public views from the sealed grant.
+	OAuthStatus *OAuthStatus `json:"-"`
 	// HasToken, HasHeaders and HasEnv tell the API what is set without opening
 	// the sealed value.
 	HasToken, HasHeaders, HasEnv bool
@@ -84,6 +87,7 @@ type Connector struct {
 
 // Secrets is what is sealed.
 type Secrets struct {
+	OAuth   *oauthSecrets     `json:"oauth,omitempty"`
 	Token   string            `json:"token,omitempty"`
 	Headers map[string]string `json:"headers,omitempty"`
 	Env     map[string]string `json:"env,omitempty"`
@@ -97,6 +101,8 @@ type Store interface {
 	// Put creates or replaces a connector. Two connectors of one owner cannot
 	// share a name: the error wraps ErrInvalid.
 	Put(ctx context.Context, c Connector) error
+	// Replace compares the definition and sealed credentials atomically.
+	Replace(ctx context.Context, old, next Connector) error
 	Get(ctx context.Context, id string) (Connector, error)
 	List(ctx context.Context, owner string) ([]Connector, error)
 	// Delete is not an error when the connector does not exist.
@@ -105,6 +111,8 @@ type Store interface {
 	// owns.
 	ListPlugin(ctx context.Context, installID string) ([]Connector, error)
 }
+
+var ErrChanged = bad("the connector changed, please retry")
 
 // ErrNameTaken is the error of a name another connector of the owner has. It
 // wraps ErrInvalid.

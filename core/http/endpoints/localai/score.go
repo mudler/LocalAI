@@ -1,9 +1,13 @@
 package localai
 
 import (
+	"context"
+	"fmt"
+
 	"github.com/labstack/echo/v4"
 	"github.com/mudler/LocalAI/core/backend"
 	"github.com/mudler/LocalAI/core/config"
+	"github.com/mudler/LocalAI/core/services/failover"
 	"github.com/mudler/LocalAI/pkg/model"
 )
 
@@ -40,7 +44,7 @@ type ScoreResponse struct {
 // ScoreEndpoint exposes the Score gRPC primitive over HTTP. Admin-only —
 // scoring loads a model and runs inference, same risk surface as
 // /v1/chat/completions.
-func ScoreEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, appConfig *config.ApplicationConfig) echo.HandlerFunc {
+func ScoreEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, appConfig *config.ApplicationConfig, chains *failover.Manager) echo.HandlerFunc {
 	return func(c echo.Context) error {
 		var req ScoreRequest
 		if err := c.Bind(&req); err != nil {
@@ -58,14 +62,18 @@ func ScoreEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, appConfi
 			return echo.NewHTTPError(404, "model not found: "+req.Model)
 		}
 
-		fn, err := backend.ModelScore(req.Prompt, req.Candidates, backend.ScoreOptions{
-			IncludeTokenLogprobs: req.IncludeTokenLogprobs,
-			LengthNormalize:      req.LengthNormalize,
-		}, ml, *modelConfig, appConfig)
-		if err != nil {
-			return echo.NewHTTPError(500, "failed to bind scorer: "+err.Error())
-		}
-		results, err := fn(c.Request().Context())
+		var results []backend.CandidateScore
+		err = failover.Run(c.Request().Context(), chains, cl, appConfig, modelConfig, func(ctx context.Context, served *config.ModelConfig, _ func()) error {
+			fn, err := backend.ModelScore(req.Prompt, req.Candidates, backend.ScoreOptions{
+				IncludeTokenLogprobs: req.IncludeTokenLogprobs,
+				LengthNormalize:      req.LengthNormalize,
+			}, ml, *served, appConfig)
+			if err != nil {
+				return fmt.Errorf("failed to bind scorer: %w", err)
+			}
+			results, err = fn(ctx)
+			return err
+		})
 		if err != nil {
 			return echo.NewHTTPError(500, "score call failed: "+err.Error())
 		}

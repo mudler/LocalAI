@@ -43,6 +43,12 @@ func (s *Service) SendBackground(ctx context.Context, user, conv, text string, u
 	if s.d.Workers == nil || len(up) > 0 || s.incognito.Level(conv).Incognito() {
 		return s.SendWithFiles(ctx, user, conv, text, up)
 	}
+	// Refused here: the answer of a chat worker is words only.
+	if rec, err := s.getChatRaw(ctx, principal(user), conv); err == nil {
+		if err := s.refusePaused(ctx, principal(user), rec.AgentID); err != nil {
+			return SendResult{}, err
+		}
+	}
 	req := workerctl.ChatStartRequest{Principal: principal(user), ChatID: conv, Text: text}
 	if g, ok := turnGrantFrom(ctx); ok {
 		req.Grant = g.wire()
@@ -62,6 +68,8 @@ func (s *Service) SendBackground(ctx context.Context, user, conv, text string, u
 		return SendResult{}, fmt.Errorf("studio: start the turn on a chat worker: %w", err)
 	case reply.Busy:
 		return SendResult{}, &AgentBusyError{Text: reply.Error}
+	case reply.Paused:
+		return SendResult{}, ErrAgentPaused
 	case reply.Error != "":
 		return SendResult{}, fmt.Errorf("%w: %s", ErrWorkerRefused, reply.Error)
 	}
@@ -94,14 +102,9 @@ func (s *Service) ServeStart(ctx context.Context, req workerctl.ChatStartRequest
 		// The grant is the one of the sender of this message. It rides the
 		// context: a message that waits keeps it, and the turn that carries
 		// the message holds the intersection of the grants of its messages.
-		// A turn that runs holds its own grant meanwhile. A resumed turn and
-		// a handover job's turn have no message to carry it, so they hold it
-		// as the chat's grant.
-		g := grantOf(req.Grant)
-		ctx = withTurnGrant(ctx, g)
-		if req.Resume || req.Handover {
-			s.access.set(req.ChatID, g)
-		}
+		// A resumed turn and a handover job's turn have no message to carry
+		// it, so they take it from the context once they are claimed.
+		ctx = withTurnGrant(ctx, grantOf(req.Grant))
 	} else if req.Handover {
 		// A handover job reads its own stored grant, never the chat's.
 		s.access.clear(req.ChatID)
@@ -129,7 +132,7 @@ func (s *Service) ServeStart(ctx context.Context, req workerctl.ChatStartRequest
 		return workerctl.ChatStartReply{Error: busy.Text, Busy: true}
 	}
 	if err != nil {
-		return workerctl.ChatStartReply{Error: err.Error()}
+		return workerctl.ChatStartReply{Error: err.Error(), Paused: errors.Is(err, ErrAgentPaused)}
 	}
 	if res.Started {
 		s.limitWorkerRun(ctx, req.Principal, req.ChatID)

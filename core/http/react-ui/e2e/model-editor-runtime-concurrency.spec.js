@@ -1,7 +1,7 @@
 import { test, expect } from './coverage-fixtures.js'
 import { CONFIGS, MODEL, mockRuntime } from './engine-runtime-fixtures.js'
 
-// The Concurrency choice of the quick setup: Default, 8, 16 and 32+ streams,
+// The Concurrency choice of the quick setup: Default, 2, 4, 8, 16 and 32+ streams, and Custom,
 // with values that depend on the memory kind of the host (unified, discrete,
 // no GPU). /api/resources says what the host is; the person can override it.
 // The estimate route is a stand-in: weights plus a KV cache sized from the
@@ -169,5 +169,110 @@ test.describe('Runtime tuning: concurrency', () => {
     await open(page, { name: 'mapped', configs })
     await expect(page.getByTestId('rt-conc-set')).toBeVisible()
     await expect(page.getByTestId('rt-advice-unifiedLoadMode')).toHaveCount(0)
+  })
+})
+
+test.describe('Runtime tuning: 2 and 4 streams, and a number of your own', () => {
+  const slots = page => page.getByTestId('rt-slots-input')
+  const withParallel = (n) => ({ configs: { ...CONFIGS, [MODEL]: `${CONFIGS[MODEL]}  - parallel:${n}\n` } })
+
+  test('the choice lists Default, 2, 4, 8, 16, 32+ and Custom in that order', async ({ page }) => {
+    await open(page)
+    const labels = await page.getByTestId('rt-conc-choice').getByRole('radio').allInnerTexts()
+    expect(labels.map(l => l.split('\n')[0].trim())).toEqual(['Default', '2', '4', '8', '16', '32+', 'Custom'])
+    await expect(page.getByTestId('rt-slots')).toHaveCount(0)
+  })
+
+  test('2 and 4 streams write the slots and paged serving, like 8, and nothing else', async ({ page }) => {
+    const state = await open(page)
+    await tier(page, 'streams2').click()
+    await expect(page.getByTestId('rt-conc-line')).toHaveText('For you and one more person or tool.')
+    await expect(field(page, 'options-parallel')).toHaveValue('2')
+    await save(page).click()
+    await expect.poll(() => state.patches.length).toBe(1)
+    expect([...lastPatch(state).options].sort()).toEqual(['keep_me:true', 'paged_kv:true', 'paged_preempt:true', 'parallel:2'])
+    await tier(page, 'streams4').click()
+    await expect(tier(page, 'streams4')).toHaveAttribute('aria-checked', 'true')
+    await save(page).click()
+    await expect.poll(() => state.patches.length).toBe(2)
+    expect([...lastPatch(state).options].sort()).toEqual(['keep_me:true', 'paged_kv:true', 'paged_preempt:true', 'parallel:4'])
+    expect(lastPatch(state).options.join(' ')).not.toContain('kv_unified')
+  })
+
+  test('typing 3 and then 12 writes the slots with the values of the choice below, and Enter commits', async ({ page }) => {
+    const state = await open(page)
+    await page.getByTestId('rt-conc-custom').click()
+    await expect(slots(page)).toBeVisible()
+    await expect(slots(page)).toHaveAccessibleName('Number of slots')
+    await slots(page).fill('3')
+    await slots(page).press('Enter')
+    await expect(field(page, 'options-parallel')).toHaveValue('3')
+    await save(page).click()
+    await expect.poll(() => state.patches.length).toBe(1)
+    expect([...lastPatch(state).options].sort()).toEqual(['keep_me:true', 'paged_kv:true', 'paged_preempt:true', 'parallel:3'])
+    // 12 is above 8 streams and below 16: the values of 8, with 12 slots.
+    await slots(page).fill('12')
+    await slots(page).blur()
+    await expect(field(page, 'options-parallel')).toHaveValue('12')
+    await save(page).click()
+    await expect.poll(() => state.patches.length).toBe(2)
+    expect([...lastPatch(state).options].sort()).toEqual(['keep_me:true', 'paged_kv:true', 'paged_preempt:true', 'parallel:12'])
+    // 20 is above 16: GPU sampling on and drafting off, as for 16 streams.
+    await slots(page).fill('20')
+    await slots(page).press('Enter')
+    await expect(page.getByTestId('rt-backend-sampling')).toHaveValue('on')
+    await expect(field(page, 'options-parallel')).toHaveValue('20')
+  })
+
+  test('a file with 3 slots opens on Custom with the number', async ({ page }) => {
+    await open(page, withParallel(3))
+    await expect(page.getByTestId('rt-conc-custom')).toHaveAttribute('aria-checked', 'true')
+    await expect(slots(page)).toHaveValue('3')
+  })
+
+  test('a file with 12 slots opens on Custom with 12', async ({ page }) => {
+    await open(page, withParallel(12))
+    await expect(page.getByTestId('rt-conc-custom')).toHaveAttribute('aria-checked', 'true')
+    await expect(slots(page)).toHaveValue('12')
+  })
+
+  test('a file whose slots match a choice opens on that choice, and with none opens on Default', async ({ page }) => {
+    await open(page, { configs: { ...CONFIGS, [MODEL]: `${CONFIGS[MODEL]}  - parallel:4\n  - paged_kv:true\n  - paged_preempt:true\n` } })
+    await expect(tier(page, 'streams4')).toHaveAttribute('aria-checked', 'true')
+    await expect(page.getByTestId('rt-slots')).toHaveCount(0)
+  })
+
+  test('Default still means nothing written', async ({ page }) => {
+    const state = await open(page, withParallel(3))
+    await tier(page, 'concurrencyDefault').click()
+    await expect(field(page, 'options-parallel')).toHaveValue('')
+    await save(page).click()
+    await expect.poll(() => state.patches.length).toBe(1)
+    expect(lastPatch(state).options).toEqual(['keep_me:true'])
+  })
+
+  test('a wrong number says so in plain words, is never clamped or written, and Escape puts back the file value', async ({ page }) => {
+    const state = await open(page, withParallel(3))
+    for (const [text, words] of [['0', 'Use at least 1 slot.'], ['abc', 'Use a whole number, such as 6.'], ['2.5', 'Use a whole number, such as 6.'], ['1000', 'Use at most 256 slots.']]) {
+      await slots(page).fill(text)
+      await expect(page.getByTestId('rt-slots-error')).toHaveText(words)
+      await expect(slots(page)).toHaveAttribute('aria-invalid', 'true')
+      await slots(page).press('Enter')
+      await expect(slots(page)).toHaveValue(text)
+    }
+    await expect(field(page, 'options-parallel')).toHaveValue('3')
+    await expect(save(page)).toBeDisabled()
+    await slots(page).press('Escape')
+    await expect(slots(page)).toHaveValue('3')
+    await expect(page.getByTestId('rt-slots-error')).toHaveCount(0)
+    expect(state.patches).toHaveLength(0)
+  })
+
+  test('the number box fits a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await open(page, withParallel(3))
+    await slots(page).fill('0')
+    await expect(page.getByTestId('rt-slots-error')).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
   })
 })

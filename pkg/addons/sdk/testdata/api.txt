@@ -423,9 +423,11 @@ contract: type DelegationCapability struct
 contract: field DelegationCapability.AgentSetup *contract.AgentSetup "json:\"agentSetup,omitempty\""
 contract: field DelegationCapability.AgentRoles []contract.AgentRole "json:\"agentRoles,omitempty\""
 contract: field DelegationCapability.NotifyPurposes []contract.NotifyPurpose "json:\"notifyPurposes,omitempty\""
+contract: field DelegationCapability.RunTools string "json:\"runTools,omitempty\""
 contract: method (*DelegationCapability) Clone() *contract.DelegationCapability
 contract: method (*DelegationCapability) PurposeIDs() []string
 contract: method (*DelegationCapability) RoleIDs() []string
+contract: method (*DelegationCapability) RunsFollowAgent() bool
 contract: type DelegationConnection struct
 contract: field DelegationConnection.Default *bool "json:\"default,omitempty\""
 contract: field DelegationConnection.DefaultDestinationID string "json:\"defaultDestinationId,omitempty\""

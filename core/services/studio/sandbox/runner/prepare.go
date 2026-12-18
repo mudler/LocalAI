@@ -65,10 +65,10 @@ var progressText = map[string]string{
 	stageWaiting:  "Waiting for the previous command of this chat to finish",
 	stageChecking: "Checking whether your files changed",
 	stageSyncing:  "Syncing your files into the sandbox",
-	stageStarting: "Starting the sandbox: copying your files and booting it",
+	stageStarting: "Preparing files and starting the sandbox",
 	stageWaking:   "Waking the sandbox",
 
-	stagePreparing: "Still preparing the sandbox: copying your files and booting it",
+	stagePreparing: "Still preparing files and starting the sandbox",
 }
 
 // runningText is the last thing a person sees before the output.

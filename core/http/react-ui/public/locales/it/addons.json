@@ -1664,7 +1664,10 @@
       "off": "Questa connessione è spenta: i messaggi aspettano finché non la accendi.",
       "unavailable": "Questa connessione non può ricevere messaggi.",
       "noChat": "Questa connessione non ha una chat delle notifiche per l’invio predefinito."
-    }
+    },
+    "introAgentFollows": "Questo componente aggiuntivo chiede di usare alcune tue cose quando non lo stai usando. Scegli cosa può usare. Vede i nomi di ciò che scegli, e i nomi degli strumenti che le sue esecuzioni possono usare e da dove vengono. Puoi fermarlo in qualsiasi momento.",
+    "agentToolsNoteFollows": "Le sue esecuzioni ricevono gli strumenti dell'agente: tutti quelli che ha ora e tutti quelli che avrà in seguito, da te, da un aggiornamento di un componente o da un server collegato, senza chiedertelo di nuovo. Sono compresi strumenti che modificano, inviano o spendono, nei limiti dei permessi dell'agente. Spegni ciò che le esecuzioni non devono avere.",
+    "toolCallsNoteFollows": "Il componente può cercare informazioni da solo, anche quando non lo stai usando e senza chiedere al tuo agente. Vede i risultati. Usa solo strumenti che leggono: quelli consentiti in partenza o che avevi spuntato, mai uno che hai spento e mai uno che può modificare qualcosa, inviare un messaggio o spendere denaro."
   },
   "blocked": {
     "label": "Condivisioni in componenti aggiuntivi che non puoi usare",
@@ -1756,7 +1759,8 @@
         "allowed": "Uso la chat {{chat}}, l’unica persona consentita che ha scritto al bot. Abbinala o impostala nella connessione per esserne sicuro."
       },
       "again": "Controlla di nuovo",
-      "choose": "Scegli una chat"
+      "choose": "Scegli una chat",
+      "alsoGets": "In questa chat arriva anche ciò che i tuoi trigger inviano alle notifiche di LocalAI. I promemoria di un componente aggiuntivo arrivano qui solo se scegli questa connessione per riceverli."
     },
     "connection": {
       "title": "Connessioni",
@@ -1801,7 +1805,9 @@
       "inboxOff": "notifiche disattivate",
       "roleGiven": "{{name}} per {{role}}",
       "roleTaken": "{{name}} non più per {{role}}",
-      "purposes": "{{purposes}} su {{name}}"
+      "purposes": "{{purposes}} su {{name}}",
+      "followsAgent": "{{name}} segue gli strumenti dell'agente",
+      "followsList": "{{name}} usa un elenco fisso di strumenti"
     },
     "needs": {
       "chip_one": "{{count}} richiede te",
@@ -1825,7 +1831,7 @@
       },
       "noGrant": {
         "title": "{{name}} non può usare da solo le azioni dei componenti aggiuntivi",
-        "text": "Un’esecuzione si ferma al primo strumento spuntato che modifica qualcosa. Consentilo sull’agente o togli la spunta."
+        "text": "Un'esecuzione si ferma al primo strumento consentito che modifica qualcosa. Consentilo sull'agente o spegni quegli strumenti."
       },
       "agentGone": {
         "title": "Un agente che hai scelto non esiste più",
@@ -1871,8 +1877,10 @@
     "alsoRole": "Anche {{role}}",
     "saveFirst": "Prima salva o scarta le modifiche.",
     "rolesNote": "I ruoli e le loro descrizioni provengono dal componente aggiuntivo.",
+    "rolesDefault": "Questi agenti sono quelli predefiniti: si usano finché qualcosa nel componente aggiuntivo non ne sceglie un altro.",
+    "rolesDefaultNoun": "Questi agenti sono quelli predefiniti: si usano per ogni <n>{{noun}}</n>, salvo che lì ne venga scelto un altro.",
     "others": "Altri agenti che il componente aggiuntivo può usare",
-    "othersNote": "Il componente aggiuntivo può sceglierli per cose specifiche. Non assumono alcun ruolo predefinito.",
+    "othersNote": "Non sono predefiniti. Il componente aggiuntivo può usarne uno qualsiasi.",
     "addOther": "Aggiungi un agente",
     "roleNeeded": "Necessario",
     "roleOptional": "Facoltativo",
@@ -1884,7 +1892,14 @@
       "none": "<b>Esecuzioni contemporanee:</b> nessun limite aggiuntivo. Il server ne consente {{count}}.",
       "change": "Cambia sull'agente",
       "add": "Imposta un limite sull'agente"
-    }
+    },
+    "defaultChip": "Predefinito",
+    "sendsTo": "Questo componente aggiuntivo invierà messaggi a {{chat}} su {{connection}}, a meno che al suo interno non si scelga un’altra connessione. Chiunque sia in quella chat può leggerli.",
+    "sendsToNoun": "Ogni {{noun}} senza una scelta propria invierà messaggi a {{chat}} su {{connection}}. Chiunque sia in quella chat può leggerli.",
+    "toolCountFollows_one": "{{ticked}} di {{count}} strumento attivo",
+    "toolCountFollows_other": "{{ticked}} di {{count}} strumenti attivi",
+    "toolsAway_one": "{{count}} ora non disponibile",
+    "toolsAway_other": "{{count}} ora non disponibili"
   },
   "rail": {
     "title": "Cosa può fare per te",
@@ -1911,7 +1926,10 @@
     "seesTools": "Vede i nomi di ciò che scegli e degli strumenti che spunti.",
     "stop": "Ferma tutto",
     "route": "{{purposes}} su {{name}}",
-    "remindersOnly": "Scelto solo per i promemoria. Salva di nuovo la configurazione perché il componente aggiuntivo possa usarlo."
+    "remindersOnly": "Scelto solo per i promemoria. Salva di nuovo la configurazione perché il componente aggiuntivo possa usarlo.",
+    "toolsFollows": "Usa gli strumenti del tuo agente, tranne quelli che spegni",
+    "toolCallsFollows": "Usa strumenti di lettura consentiti, anche quando non ci sei",
+    "seesToolsFollows": "Vede i nomi di ciò che scegli e degli strumenti che le sue esecuzioni possono usare."
   },
   "picker": {
     "title": "Strumenti per {{name}}",
@@ -1950,7 +1968,12 @@
     "noneInFilter": "Nessuno strumento di questo tipo",
     "noMatchBody": "Sono elencati solo gli strumenti dell’agente. Aggiungi uno strumento all’agente per vederlo qui.",
     "private": "Legge i tuoi file, documenti o raccolte, quindi parte spento. Se lo spunti, un'esecuzione dell'agente può usarlo. Un componente aggiuntivo non lo esegue mai da sé.",
-    "readsYours": "Legge i tuoi dati"
+    "readsYours": "Legge i tuoi dati",
+    "on": "Attivi: {{ticked}} di {{total}}",
+    "groupOn": "{{ticked}} di {{count}} attivi",
+    "unavailableNow": "Ora non disponibile",
+    "standInFollows": "Ora non disponibile: {{names}}. Alcuni suoi strumenti possono mancare da questo elenco. I suoi strumenti restano consentiti, elencati o no, a meno che tu non li abbia spenti.",
+    "standInList": "Ora non disponibile: {{names}}. Alcuni suoi strumenti possono mancare da questo elenco. Quelli spuntati restano consentiti, elencati o no."
   },
   "permissions": {
     "plain": "Ciò che qui è disattivato, il componente aggiuntivo non può farlo.",
@@ -1998,6 +2021,8 @@
     "everything": "Tutto",
     "note": "Scegli una o più delle tue connessioni e a cosa serve ciascuna. Non può leggere le tue chat lì.",
     "noteOne": "Può scriverti su una delle tue connessioni. Non può leggere le tue chat lì.",
+    "sharedDefault": "Le tue connessioni predefinite si usano salvo che qualcosa nel componente aggiuntivo ne scelga altre.",
+    "sharedDefaultNoun": "Le tue connessioni predefinite valgono per ogni <n>{{noun}}</n> in cui non ne vengono scelte altre.",
     "add": "Aggiungi una connessione",
     "addIt": "Aggiungi connessione",
     "use": "Usa questa connessione",
@@ -2123,7 +2148,7 @@
     "onItsOwn": "Da solo, {{name}} può: {{grants}}.",
     "stopsTitle": "Un'esecuzione si fermerà al primo strumento che modifica qualcosa",
     "allow": "Consentilo",
-    "stopsText": "Hai spuntato uno strumento di un componente aggiuntivo che modifica le cose, e l'agente non può fare questo: {{grant}}.",
+    "stopsText": "È consentito uno strumento di un componente aggiuntivo che modifica le cose, e l'agente non può fare questo: {{grant}}.",
     "reviewTools": "Strumenti che il componente aggiuntivo può usare",
     "toolsRead_one": "{{count}} strumento che legge soltanto",
     "toolsRead_other": "{{count}} strumenti che leggono soltanto",
@@ -2239,5 +2264,13 @@
       "older": "La libreria offre una versione più vecchia di quella che ha scritto i dati. Nulla è stato modificato.",
       "publisher": "Un altro editore ha firmato una versione precedente di questo componente, quindi i dati non possono essere spostati. Nulla è stato modificato."
     }
+  },
+  "follow": {
+    "title": "Segui gli strumenti dell'agente",
+    "text": "Le esecuzioni ricevono tutti gli strumenti dell'agente, anche quelli futuri, tranne quelli che spegni. Non li spunti più qui.",
+    "switch": "Segui l'agente",
+    "adds_one": "Aggiunge {{count}} strumento: {{names}}",
+    "adds_other": "Aggiunge {{count}} strumenti: {{names}}",
+    "addsNone": "Ora non aggiunge strumenti."
   }
 }

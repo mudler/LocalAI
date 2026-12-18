@@ -8,8 +8,10 @@ import (
 
 	"github.com/mudler/LocalAI/core/services/studio/agents"
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
+	"github.com/mudler/LocalAI/core/services/studio/mcpconns"
 	"github.com/mudler/LocalAI/core/services/studio/resourcesets"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
+	"github.com/onsi/gomega"
 )
 
 type switchAddons struct{}
@@ -35,6 +37,17 @@ func (switchAddonsAll) Tools(context.Context, string) ([]AddonTool, error) {
 	return []AddonTool{
 		{Name: "addon__tables__rows-insert", AddonID: "tables", Tool: "rows-insert", Action: true, ResourceScoped: true, ResourceDefaultAll: true},
 	}, nil
+}
+
+// pluginConnectorList is the connectors of a user, for the switch only.
+type pluginConnectorList []mcpconns.Connector
+
+func (l pluginConnectorList) List(context.Context, string) ([]mcpconns.Connector, error) {
+	return l, nil
+}
+
+func (pluginConnectorList) Resolve(context.Context, string, []string, bool) ([]mcpconns.Tool, []string) {
+	return nil, nil
 }
 
 // An add-on that defaults an agent to every resource gives no block to an
@@ -82,6 +95,17 @@ func TestResourcesSwitch(t *testing.T) {
 	put("mixed", nil, "tables", "office")
 	put("other", nil, "office")
 	put("empty", nil)
+	// An agent with an MCP server, or with a plugin that brings a connector,
+	// can change things whatever the resource list of its add-ons says.
+	for id, ag := range map[string]agents.Agent{
+		"server":          {Addons: []string{"tables"}, MCPServers: []string{"crm"}},
+		"plugin":          {Addons: []string{"tables"}, Plugins: []string{"in-mcp"}},
+		"plugin-no-tools": {Addons: []string{"tables"}, Plugins: []string{"in-skills"}},
+	} {
+		ag.ID, ag.Name, ag.Principal, ag.Created = id, id, principal("alice"), time.Now()
+		gomega.NewWithT(t).Expect(store.Put(ctx, ag)).To(gomega.Succeed())
+	}
+	s.d.Connectors = pluginConnectorList{{ID: "c1", Enabled: true, PluginInstallID: "in-mcp"}}
 	sw := resourcesSwitch(s)
 	cases := []struct {
 		agent, capability, code string
@@ -92,6 +116,9 @@ func TestResourcesSwitch(t *testing.T) {
 		{"mixed", contract.CapToolsWrite, ""},
 		{"other", contract.CapToolsWrite, ""},
 		{"empty", contract.CapToolsWrite, ""},
+		{"server", contract.CapToolsWrite, ""},
+		{"plugin", contract.CapToolsWrite, ""},
+		{"plugin-no-tools", contract.CapToolsWrite, CodeAgentResourcesNone},
 		{"none", contract.CapMemoryWrite, ""},
 		{"missing", contract.CapToolsWrite, ""},
 		{"", contract.CapToolsWrite, ""},

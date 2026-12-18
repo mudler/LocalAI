@@ -60,7 +60,7 @@ type NotifyBinding struct {
 // NoNotifyChatText is the refusal of a connection that has no chat for
 // notifications and no single chat that the host can take. It says where the
 // person fixes it.
-const NoNotifyChatText = "the chosen connection has no chat for notifications: the person opens the connection and sets \"Send my reminders and run results to\", or pairs their own chat"
+const NoNotifyChatText = "the chosen connection has no chat for notifications: the person opens the connection and sets \"Send my reminders and notices to\", or pairs their own chat"
 
 // NotifyPost is one message to send.
 type NotifyPost struct {
@@ -398,6 +398,13 @@ func (h *DelegatedHost) get(ctx context.Context, c Call) (json.RawMessage, error
 			view.Agent = &contract.DelegationAgent{Name: view.Agents[0].Name, Tools: len(first.Tools)}
 		}
 		h.addTools(ctx, d, view.Agents)
+		// The stored list of an agent whose runs follow its tools is not what
+		// a run has: count what was read instead.
+		if len(view.Agents) > 0 {
+			if first, _ := d.AgentByID(view.Agents[0].ID); first.Inherits() && facts.RunTools && view.Agents[0].Tools != nil {
+				view.Agent.Tools = len(view.Agents[0].Tools)
+			}
+		}
 	}
 	return json.Marshal(view)
 }

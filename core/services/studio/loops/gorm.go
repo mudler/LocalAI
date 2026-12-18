@@ -41,6 +41,8 @@ type loopRow struct {
 	GrantJSON string `gorm:"type:text"`
 	// DestJSON is Loop.To; empty when there is none.
 	DestJSON string `gorm:"type:text"`
+	// SetByJSON is Loop.SetBy; empty when there is none.
+	SetByJSON string `gorm:"type:text"`
 	// Rev is bumped by Update; the bump takes the row lock, so a second
 	// frontend's change waits for the first and then reads what it wrote.
 	Rev int64
@@ -111,6 +113,11 @@ func toRow(l Loop) loopRow {
 			r.WatchJSON = string(raw)
 		}
 	}
+	if l.SetBy != nil {
+		if raw, err := json.Marshal(l.SetBy); err == nil {
+			r.SetByJSON = string(raw)
+		}
+	}
 	return r
 }
 
@@ -139,6 +146,12 @@ func (r loopRow) loop() Loop {
 		var to session.Destination
 		if json.Unmarshal([]byte(r.DestJSON), &to) == nil {
 			l.To = &to
+		}
+	}
+	if r.SetByJSON != "" {
+		var by session.SetBy
+		if json.Unmarshal([]byte(r.SetByJSON), &by) == nil {
+			l.SetBy = &by
 		}
 	}
 	if r.WatchJSON != "" {

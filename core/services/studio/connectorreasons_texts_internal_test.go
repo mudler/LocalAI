@@ -2,6 +2,7 @@ package studio
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -79,8 +80,13 @@ var _ = Describe("the texts of a refusal", func() {
 				continue
 			}
 			for _, name := range contract.ConnectorCapabilityNames() {
-				Expect(blockMessage(code, name)).To(ContainSubstring(capabilityWords[name].Action), code+"/"+name)
-				Expect(BlockSay(code, name)).To(ContainSubstring(capabilityWords[name].Action), code+"/"+name)
+				action := capabilityWords[name].Action
+				// The resources of an agent limit the tools of add-ons alone.
+				if name == contract.CapToolsWrite && (code == CodeAgentResourcesNone || code == CodeAgentResourcesReadOnly) {
+					action = "change things in other services"
+				}
+				Expect(blockMessage(code, name)).To(ContainSubstring(action), code+"/"+name)
+				Expect(BlockSay(code, name)).To(ContainSubstring(action), code+"/"+name)
 			}
 		}
 	})
@@ -120,8 +126,15 @@ var _ = Describe("the texts of a refusal", func() {
 			"The role of this person does not let the bot write to other channels. Allow it for that role on the connection.",
 			"The owner has not allowed this bot to write to other channels for your role."},
 		{CodeToolsSwitchOff, contract.CapToolsWrite,
-			"The tools the bot needs to change things in other services with add-on tools are switched off for the agent. Switch them on in the agent.",
-			"The owner switched off the tools the bot needs to change things in other services with add-on tools."},
+			"The tools the bot needs to change things or make images or video or speech are switched off for the agent. Switch them on in the agent.",
+			"The owner switched off the tools the bot needs to change things or make images or video or speech."},
+		// The resources of an agent limit add-on tools and nothing else.
+		{CodeAgentResourcesNone, contract.CapToolsWrite,
+			"No resource is on the list of the agent, so the bot cannot change things in other services. Add one to the agent.",
+			"The owner gave this bot no resource to work on, so it cannot change things in other services."},
+		{CodeAgentResourcesReadOnly, contract.CapToolsWrite,
+			"Every resource on the list of the agent is read only, so the bot cannot change things in other services. Allow changes for one of them in the agent.",
+			"The owner let this bot read what it works on, not change it, so it cannot change things in other services."},
 	}
 	for _, g := range golden {
 		It("says "+g.code+" for "+g.capability+" the same way every time", func() {
@@ -129,6 +142,20 @@ var _ = Describe("the texts of a refusal", func() {
 			Expect(BlockSay(g.code, g.capability)).To(Equal(g.say))
 		})
 	}
+
+	// The permission also decides who gets the LocalAI tools, which run the
+	// owner's models, so what the owner ticks has to say so.
+	It("says in the title and the detail of tools.write what it covers", func() {
+		i := slices.IndexFunc(contract.ConnectorCapabilities(), func(c contract.CapabilityInfo) bool { return c.Name == contract.CapToolsWrite })
+		Expect(i).To(BeNumerically(">=", 0))
+		info := contract.ConnectorCapabilities()[i]
+		for _, word := range []string{"change things", "MCP tools", "images", "video", "speech"} {
+			Expect(info.Title).To(ContainSubstring(word))
+		}
+		for _, word := range []string{"images", "video", "speech", "saved voices", "type into the chat"} {
+			Expect(info.Description).To(ContainSubstring(word))
+		}
+	})
 })
 
 // sampleOther fills {other} of a sentence with a name, so the sentence is read as a person reads it.

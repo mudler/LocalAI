@@ -1668,7 +1668,10 @@
       "off": "Cette connexion est désactivée : les messages attendent que vous l'activiez.",
       "unavailable": "Cette connexion ne peut pas recevoir de messages.",
       "noChat": "Cette connexion n’a pas de discussion de notification pour l’envoi par défaut."
-    }
+    },
+    "introAgentFollows": "Ce module demande à utiliser certaines de vos affaires quand vous ne l'utilisez pas. Choisissez ce qu'il peut utiliser. Il voit les noms de ce que vous choisissez, ainsi que les noms des outils que ses exécutions peuvent utiliser et leur provenance. Vous pouvez l'arrêter à tout moment.",
+    "agentToolsNoteFollows": "Ses exécutions reçoivent les outils de l'agent : tous ceux qu'il a maintenant et tous ceux qu'il obtiendra plus tard, de vous, d'une mise à jour de module ou d'un serveur connecté, sans vous le redemander. Cela comprend les outils qui modifient, envoient ou dépensent, dans la limite des autorisations de l'agent. Désactivez ce que les exécutions ne doivent pas avoir.",
+    "toolCallsNoteFollows": "Le module peut chercher des informations par lui-même, même quand vous ne l'utilisez pas et sans demander à votre agent. Il voit les résultats. Il n'utilise que des outils qui lisent : ceux autorisés d'office ou que vous aviez cochés, jamais un outil désactivé ni un outil qui peut modifier quelque chose, envoyer un message ou dépenser de l'argent."
   },
   "blocked": {
     "label": "Partagé avec vous dans des modules complémentaires que vous ne pouvez pas utiliser",
@@ -1761,7 +1764,8 @@
         "allowed": "La discussion {{chat}} reçoit les avis : c’est la seule personne autorisée qui a écrit au bot. Appairez-la ou définissez-la dans la connexion pour en être sûr."
       },
       "again": "Revérifier",
-      "choose": "Choisir une discussion"
+      "choose": "Choisir une discussion",
+      "alsoGets": "Ce que vos déclencheurs envoient dans vos notifications LocalAI arrive aussi dans cette discussion. Les rappels d’un module n’arrivent ici que si vous choisissez cette connexion pour eux."
     },
     "connection": {
       "title": "Connexions",
@@ -1806,7 +1810,9 @@
       "inboxOff": "notifications désactivées",
       "roleGiven": "{{name}} pour {{role}}",
       "roleTaken": "{{name}} n’est plus utilisé pour {{role}}",
-      "purposes": "{{purposes}} sur {{name}}"
+      "purposes": "{{purposes}} sur {{name}}",
+      "followsAgent": "{{name}} suit les outils de l'agent",
+      "followsList": "{{name}} utilise une liste d'outils fixe"
     },
     "needs": {
       "chip_one": "{{count}} requiert votre action",
@@ -1830,7 +1836,7 @@
       },
       "noGrant": {
         "title": "{{name}} ne peut pas utiliser seul les actions de modules",
-        "text": "Une exécution s’arrête au premier outil coché qui modifie quelque chose. Autorisez-le sur l’agent ou décochez ces outils."
+        "text": "Une exécution s'arrête au premier outil autorisé qui modifie quelque chose. Autorisez-le sur l'agent ou désactivez ces outils."
       },
       "agentGone": {
         "title": "Un agent choisi n’existe plus",
@@ -1876,8 +1882,10 @@
     "alsoRole": "Aussi {{role}}",
     "saveFirst": "Enregistrez ou abandonnez d’abord vos modifications.",
     "rolesNote": "Les rôles et leurs descriptions viennent du module.",
+    "rolesDefault": "Ces agents sont ceux par défaut : ils servent tant que rien dans le module n’en choisit un autre.",
+    "rolesDefaultNoun": "Ces agents sont ceux par défaut : ils servent pour chaque <n>{{noun}}</n>, sauf si un autre y est choisi.",
     "others": "Autres agents que le module peut utiliser",
-    "othersNote": "Le module peut les choisir pour des tâches précises. Ils ne prennent aucun rôle par défaut.",
+    "othersNote": "Ce ne sont pas des agents par défaut. Le module peut utiliser n’importe lequel d’entre eux.",
     "addOther": "Ajouter un agent",
     "roleNeeded": "Requis",
     "roleOptional": "Facultatif",
@@ -1889,7 +1897,14 @@
       "none": "<b>Exécutions simultanées :</b> pas de limite supplémentaire. Le serveur en autorise {{count}}.",
       "change": "Modifier sur l'agent",
       "add": "Définir une limite sur l'agent"
-    }
+    },
+    "defaultChip": "Par défaut",
+    "sendsTo": "Ce module enverra des messages à {{chat}} sur {{connection}}, sauf si une autre connexion y est choisie. Toute personne de cette discussion peut les lire.",
+    "sendsToNoun": "Chaque {{noun}} sans choix propre enverra des messages à {{chat}} sur {{connection}}. Toute personne de cette discussion peut les lire.",
+    "toolCountFollows_one": "{{ticked}} sur {{count}} outil activé",
+    "toolCountFollows_other": "{{ticked}} sur {{count}} outils activés",
+    "toolsAway_one": "{{count}} indisponible pour le moment",
+    "toolsAway_other": "{{count}} indisponibles pour le moment"
   },
   "rail": {
     "title": "Ce qu’il peut faire pour vous",
@@ -1916,7 +1931,10 @@
     "seesTools": "Il voit les noms de ce que vous choisissez et des outils que vous cochez.",
     "stop": "Tout arrêter",
     "route": "{{purposes}} sur {{name}}",
-    "remindersOnly": "Choisi pour les rappels uniquement. Enregistrez à nouveau votre configuration pour que le module puisse l’utiliser."
+    "remindersOnly": "Choisi pour les rappels uniquement. Enregistrez à nouveau votre configuration pour que le module puisse l’utiliser.",
+    "toolsFollows": "Utilise les outils de votre agent, sauf ceux que vous désactivez",
+    "toolCallsFollows": "Utilise des outils de lecture autorisés, même en votre absence",
+    "seesToolsFollows": "Il voit les noms de ce que vous choisissez et des outils que ses exécutions peuvent utiliser."
   },
   "picker": {
     "title": "Outils de {{name}}",
@@ -1955,7 +1973,12 @@
     "noneInFilter": "Aucun outil de ce type",
     "noMatchBody": "Seuls les outils de l’agent sont listés. Ajoutez un outil à l’agent pour le voir ici.",
     "private": "Il lit vos propres fichiers, documents ou collections : il est donc désactivé au départ. Si vous le cochez, une exécution de l’agent peut l’utiliser. Un module ne l’exécute jamais de lui-même.",
-    "readsYours": "Lit vos propres données"
+    "readsYours": "Lit vos propres données",
+    "on": "Activés : {{ticked}} sur {{total}}",
+    "groupOn": "{{ticked}} sur {{count}} activés",
+    "unavailableNow": "Indisponible pour le moment",
+    "standInFollows": "Indisponible pour le moment : {{names}}. Certains de ses outils peuvent manquer dans cette liste. Ses outils restent autorisés, listés ou non, sauf si vous les avez désactivés.",
+    "standInList": "Indisponible pour le moment : {{names}}. Certains de ses outils peuvent manquer dans cette liste. Ceux que vous avez cochés restent autorisés, listés ou non."
   },
   "permissions": {
     "plain": "Ce qui est désactivé ici, le module ne peut pas le faire.",
@@ -2003,6 +2026,8 @@
     "everything": "Tout",
     "note": "Choisissez une ou plusieurs de vos connexions, et à quoi sert chacune. Il ne peut pas y lire vos discussions.",
     "noteOne": "Il peut vous écrire sur l’une de vos connexions. Il ne peut pas y lire vos discussions.",
+    "sharedDefault": "Vos connexions par défaut servent tant que rien dans le module n’en choisit d’autres.",
+    "sharedDefaultNoun": "Vos connexions par défaut servent pour chaque <n>{{noun}}</n> où aucune autre n’est choisie.",
     "add": "Ajouter une connexion",
     "addIt": "Ajouter la connexion",
     "use": "Utiliser cette connexion",
@@ -2128,7 +2153,7 @@
     "onItsOwn": "Seul, {{name}} peut : {{grants}}.",
     "stopsTitle": "Une exécution s’arrêtera au premier outil qui modifie quelque chose",
     "allow": "L’autoriser",
-    "stopsText": "Vous avez coché un outil d’un module qui modifie des choses, et l’agent n’a pas le droit de faire ceci : {{grant}}.",
+    "stopsText": "Un outil d'un module qui modifie des choses est autorisé, et l'agent n'a pas le droit de faire ceci : {{grant}}.",
     "reviewTools": "Outils que le module peut utiliser",
     "toolsRead_one": "{{count}} outil qui ne fait que lire",
     "toolsRead_other": "{{count}} outils qui ne font que lire",
@@ -2255,5 +2280,13 @@
       "older": "La bibliothèque propose une version plus ancienne que celle qui a écrit les données. Rien n’a changé.",
       "publisher": "Un autre éditeur a signé une version antérieure de ce module, ses données ne peuvent donc pas être déplacées. Rien n’a changé."
     }
+  },
+  "follow": {
+    "title": "Suivre les outils de l'agent",
+    "text": "Les exécutions reçoivent tous les outils de l'agent, y compris les futurs, sauf ceux que vous désactivez. Vous ne les cochez plus ici.",
+    "switch": "Suivre l'agent",
+    "adds_one": "Ajoute {{count}} outil : {{names}}",
+    "adds_other": "Ajoute {{count}} outils : {{names}}",
+    "addsNone": "N'ajoute aucun outil pour le moment."
   }
 }

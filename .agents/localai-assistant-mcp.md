@@ -230,7 +230,13 @@ group:
 - Group `localai_client`, setting `chats_localai_client`: on by default in a chat.
   Each tool is offered when the user holds its `Feature` (`ClientTools`) and the
   `ModelChooser` finds an installed model. `describe_image` and `transcribe_audio`
-  are left to the `media` group (`clientSkipped`).
+  are left to the `media` group (`clientSkipped`). In a messaging chat the
+  group is held to the sender of the turn like the MCP tools (`gateSender`, the
+  `tools.write` rule), so a change of that rule covers both, and the `localai`
+  skill follows it. A message the owner typed at the web UI holds both too
+  (`turnGrant.Typed`, read only by `agentToolsAllow`). Only `Handlers.Send` and
+  `EditPending` set the mark, for a request that `typedAtWebUI` accepts; a new
+  way to post into a chat must not set `Command.Typed`.
 - Group `localai_admin`, setting `chats_localai_admin`: opt-in (`OptIn`), so off
   until the chat or the saved agent (`builtins_on`) switches it on. Assistant mode
   adds it to the chat's switches (`switchesOf`). It needs `assistantAllowed` (the

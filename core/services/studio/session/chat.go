@@ -18,6 +18,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/mudler/LocalAI/core/services/buildtrace"
 	"github.com/mudler/LocalAI/core/services/studio/sandbox"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
 	"github.com/mudler/LocalAI/core/services/studio/workspace/workfiles"
@@ -59,6 +60,15 @@ type Message struct {
 	Thread      string
 	ThreadLines int
 	ThreadCut   bool
+	// Typed says the owner of a messaging chat typed the message at the web UI.
+	// A message the server sends by itself never has it.
+	Typed bool
+	// SetBy is set on a message that a loop, a wait or a sub-agent of a
+	// messaging chat sends by itself (see SetBy). Only the server sets it.
+	SetBy *SetBy
+	// WebOnly marks the lines of a turn that answers on the web page alone
+	// (see Entry.WebOnly). The service sets it from where the turn answers.
+	WebOnly bool
 	// Goal marks a message the server sends by itself to go on with the
 	// chat's goal. The transcript keeps it as a RoleGoal line of kind
 	// GoalLineContinue whose Rev is GoalTurn, so it never reads as typed by
@@ -143,6 +153,9 @@ type Chat struct {
 	renaming chan struct{} // non-nil while SetTitle runs; closed at its end
 	done     chan struct{} // closed when the running turn loop ends
 	stopped  bool          // Stop was called in the running turn
+	// webOnly marks the lines of the running turn (see Entry.WebOnly). It
+	// keeps the value of the last turn until the next one starts.
+	webOnly  atomic.Bool
 	cancel   context.CancelFunc
 	pending  []string // messages that arrived when the turn was ending
 	swapping bool     // the harness is being swapped inside the turn; under mu
@@ -170,6 +183,18 @@ type Chat struct {
 
 	// turnBlock is the TurnTools.Context of the turn that runs. hostMu guards it.
 	turnBlock string
+	// startMu makes one caller start the harness of a chat that has none.
+	startMu sync.Mutex
+	// summarized says that the harness started with the end of the transcript
+	// in its system prompt instead of a saved state; turnSeq is the sequence
+	// number of the first transcript line of the message that starts the
+	// running turn, or 0. mu guards both.
+	summarized bool
+	turnSeq    int64
+	// carried are the messages of the running turn that the transcript holds
+	// apart from the one that started it: those that waited for the chat. mu
+	// guards it.
+	carried []string
 	// releasedState is the hash of the harness state the chat held when it
 	// released it. mu guards it.
 	releasedState [sha256.Size]byte
@@ -293,6 +318,7 @@ func (c *Chat) emit(e Event) {
 }
 
 func (c *Chat) appendEntry(ctx context.Context, e Entry) int64 {
+	e.WebOnly = e.WebOnly || c.webOnly.Load()
 	seq, err := c.m.o.Store.AppendEntry(ctx, c.id, e)
 	if err != nil {
 		c.m.log.Error("session: append entry", "chat", c.id, "error", err)
@@ -377,6 +403,69 @@ func (c *Chat) startHarness(ctx context.Context) error {
 	return c.startHarnessWith(ctx, true)
 }
 
+func (c *Chat) harness() HarnessSession {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.hs
+}
+
+// primed says whether the chat holds the host tools of an earlier build.
+func (c *Chat) primed() bool {
+	c.hostMu.Lock()
+	defer c.hostMu.Unlock()
+	return c.host.fp != ""
+}
+
+// ensureHarness starts the harness of a chat that has none. When ctx ends
+// while the tools are built, nothing starts and it returns the error of ctx.
+//
+// A chat that ran a turn holds the host tools of that turn, and its next turn
+// asks the hook again before the model runs, so a start does not wait on the
+// hook a second time: the hook lists the tools of every MCP server and add-on.
+func (c *Chat) ensureHarness(ctx context.Context) error {
+	c.startMu.Lock()
+	defer c.startMu.Unlock()
+	if c.harness() != nil {
+		return nil
+	}
+	began := time.Now()
+	traced, trace := buildtrace.With(ctx)
+	if !c.primed() {
+		if err := c.primeChatTools(traced); err != nil {
+			return err
+		}
+	}
+	built := time.Now()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := c.startHarnessWith(ctx, false); err != nil {
+		return err
+	}
+	c.logSlow("session: started the harness of a chat", began, trace,
+		"tools_ms", built.Sub(began).Milliseconds(), "harness_ms", time.Since(built).Milliseconds())
+	return nil
+}
+
+// slowStart is the time over which a build of the tools or a start of the
+// harness is worth an info line.
+const slowStart = time.Second
+
+// logSlow logs how long a step that began at began took, with the sources
+// that the build of the tools asked.
+func (c *Chat) logSlow(msg string, began time.Time, trace *buildtrace.Trace, args ...any) {
+	total := time.Since(began)
+	args = append([]any{"chat", c.id, "total_ms", total.Milliseconds()}, args...)
+	if sources := trace.String(); sources != "" {
+		args = append(args, "sources", sources)
+	}
+	if total >= slowStart {
+		c.m.log.Info(msg, args...)
+		return
+	}
+	c.m.log.Debug(msg, args...)
+}
+
 // startHarnessWith is startHarness. With prime false the harness starts with
 // the host tools the chat already holds, and the ChatTools hook is not asked:
 // the turn asks it anyway (applyChatTools) and restarts the harness only when
@@ -429,6 +518,7 @@ func (c *Chat) startHarnessWith(ctx context.Context, prime bool) error {
 			env.Resume = nil
 		}
 	}
+	summarized := hs == nil
 	if hs == nil {
 		// The new session has no history that names the files.
 		c.forgetFiles()
@@ -440,7 +530,7 @@ func (c *Chat) startHarnessWith(ctx context.Context, prime bool) error {
 		}
 	}
 	c.mu.Lock()
-	c.hs = hs
+	c.hs, c.summarized = hs, summarized
 	c.mu.Unlock()
 	return nil
 }
@@ -453,7 +543,8 @@ func (c *Chat) summary(ctx context.Context) string {
 	if err != nil || len(es) == 0 {
 		return ""
 	}
-	es = SinceCleared(es)
+	// The message of the running turn goes to the model by itself.
+	es = c.dropCarried(c.beforeTurnMessage(SinceCleared(es)))
 	// The messages of add-ons that no turn has read go with the next one.
 	unread := map[int64]bool{}
 	for _, e := range UnreadAddonMessages(es) {
@@ -475,8 +566,144 @@ func (c *Chat) summary(ctx context.Context) string {
 	return strings.Join(lines, "\n")
 }
 
-// reopen revives a closed chat.
-func (c *Chat) reopen(ctx context.Context) error {
+// unsentNote marks the checkpoint of a turn whose message never reached the
+// harness: it was stopped, or failed, before that.
+const unsentNote = "unsent"
+
+// beforeTurnMessage cuts es before the message that starts the running turn.
+func (c *Chat) beforeTurnMessage(es []Entry) []Entry {
+	c.mu.Lock()
+	seq := c.turnSeq
+	c.mu.Unlock()
+	if seq == 0 {
+		return es
+	}
+	if i := slices.IndexFunc(es, func(e Entry) bool { return e.Seq >= seq }); i >= 0 {
+		return es[:i]
+	}
+	return es
+}
+
+// unsentTexts are the messages of the last turns that the model never got
+// (see Unsent). A harness that resumes from its saved state does not hold
+// them, so they go with the next message.
+func (c *Chat) unsentTexts(ctx context.Context) []string {
+	var (
+		es  []Entry
+		err error
+	)
+	if t, ok := c.m.o.Store.(TailStore); ok {
+		es, err = t.LastEntries(ctx, c.id, unreadScan)
+	} else {
+		es, err = c.History(ctx)
+	}
+	if err != nil {
+		c.m.log.Warn("session: could not read the messages that the model has not got", "chat", c.id, "error", err)
+		return nil
+	}
+	var out []string
+	for _, e := range c.dropCarried(Unsent(c.beforeTurnMessage(es))) {
+		out = append(out, c.entryText(e))
+	}
+	return out
+}
+
+// entryText is the text the model gets for a message of the transcript.
+func (c *Chat) entryText(e Entry) string {
+	switch e.Role {
+	case RoleUser:
+		return c.modelText(e)
+	case RoleAddon:
+		return AddonText(e)
+	}
+	return e.Text
+}
+
+// dropCarried returns es without the messages that the running turn carries,
+// so that the model does not get them twice.
+func (c *Chat) dropCarried(es []Entry) []Entry {
+	c.mu.Lock()
+	carried := slices.Clone(c.carried)
+	c.mu.Unlock()
+	if len(carried) == 0 {
+		return es
+	}
+	out := slices.Clone(es)
+	// Newest first: an older message with the same words stays.
+	for i := len(out) - 1; i >= 0 && len(carried) > 0; i-- {
+		if r := out[i].Role; r != RoleUser && r != RoleThread && r != RoleAddon {
+			continue
+		}
+		text := c.entryText(out[i])
+		// A message with a command carries its instructions first.
+		j := slices.IndexFunc(carried, func(s string) bool { return s == text || strings.HasSuffix(s, "\n\n"+text) })
+		if j >= 0 {
+			carried = slices.Delete(carried, j, j+1)
+			out = slices.Delete(out, i, i+1)
+		}
+	}
+	return out
+}
+
+// Unsent returns the messages at the end of the transcript es that the model
+// never got, oldest first: the checkpoint of their turn says so, or the turn
+// has none because its process died before the model answered. A model state
+// that is rebuilt from a transcript must leave them out, because the next
+// turn sends them.
+func Unsent(es []Entry) []Entry {
+	// Newest first. lines are those of the turn being read: a turn's
+	// checkpoint follows them, so it is read first and says what they are.
+	var (
+		out   []Entry
+		lines []Entry
+		ended bool // a checkpoint was read
+	)
+	take := func(after int) {
+		for _, e := range lines {
+			if e.Turn > after {
+				out = append(out, e)
+			}
+		}
+		lines = nil
+	}
+scan:
+	for _, e := range slices.Backward(es) {
+		switch e.Role {
+		case RoleCheckpoint:
+			// Lines after the last checkpoint are of a turn that died only
+			// when they name a later turn: a message queued at the end of
+			// that turn can land after its checkpoint.
+			after := -1
+			if !ended {
+				after = e.Turn
+			}
+			take(after)
+			ended = true
+			if e.Note != unsentNote {
+				break scan
+			}
+		case RoleUser, RoleThread, RoleAddon:
+			lines = append(lines, e)
+		case RoleAssistant, RoleTool, RoleReasoning, RoleToolIntent:
+			if !ended {
+				return nil // the turn that died had got somewhere
+			}
+			// The answer of an earlier turn, which has no checkpoint: a
+			// copy of a chat drops them.
+			take(e.Turn)
+			break scan
+		case RoleCleared, RoleCompacted:
+			break scan
+		}
+	}
+	take(-1)
+	slices.Reverse(out)
+	return out
+}
+
+// reopen revives a closed chat. With start false the harness is left to the
+// next turn.
+func (c *Chat) reopen(ctx context.Context, start bool) error {
 	c.mu.Lock()
 	if !c.closed {
 		c.mu.Unlock()
@@ -501,15 +728,10 @@ func (c *Chat) reopen(ctx context.Context) error {
 			c.forgetFiles()
 		}
 	}
-	// A chat that ran a turn holds the host tools of that turn. Its next turn
-	// asks the hook again before the model runs, so the open does not wait on
-	// the hook a second time: the hook lists the tools of every MCP server and
-	// add-on, and the request that opens the chat would wait for all of them.
-	c.hostMu.Lock()
-	primed := c.host.fp != ""
-	c.hostMu.Unlock()
-	if err := c.startHarnessWith(ctx, !primed); err != nil {
-		return err
+	if start {
+		if err := c.ensureHarness(ctx); err != nil {
+			return err
+		}
 	}
 	c.evMu.Lock()
 	c.bus = newEventBus()
@@ -730,7 +952,7 @@ func (c *Chat) flushReasoning(ctx context.Context, turn int) {
 		t += reasoningCut
 	}
 	dur := max(time.Since(first), time.Millisecond)
-	e := Entry{Turn: turn, Role: RoleReasoning, Text: t, Dur: dur}
+	e := Entry{Turn: turn, Role: RoleReasoning, Text: t, Dur: dur, WebOnly: c.webOnly.Load()}
 	if _, err := c.m.o.Store.AppendEntry(ctx, c.id, e); err != nil {
 		c.m.log.Error("session: append reasoning entry", "chat", c.id, "error", err)
 	}
@@ -784,6 +1006,7 @@ func (c *Chat) send(ctx context.Context, msg Message, logged bool) error {
 	if msg.Goal {
 		entry = Entry{Role: RoleGoal, Text: text, Note: GoalLineContinue, Rev: int64(msg.GoalTurn)}
 	}
+	entry.WebOnly = msg.WebOnly
 	for {
 		c.mu.Lock()
 		if c.closed {
@@ -878,6 +1101,8 @@ func (c *Chat) send(ctx context.Context, msg Message, logged bool) error {
 	// The text that a death cut off goes into the transcript first, before the
 	// message of this turn (or, for a resume, before the model goes on).
 	cut, history := c.settleCut(ctx, msg.Resume)
+	// After the cut text, which belongs to the turn before this one.
+	c.webOnly.Store(msg.WebOnly)
 	// Read before this turn's message is stored, which ends the unread ones.
 	posted := c.unreadAddonTexts(ctx)
 	parts := append(carried, withDirective(msg.Directive, c.modelText(entry)))
@@ -894,6 +1119,14 @@ func (c *Chat) send(ctx context.Context, msg Message, logged bool) error {
 		parts = append(parts, msg.HostNote)
 	}
 	full := strings.Join(append(posted, parts...), "\n\n")
+	// What the transcript holds already and this turn sends.
+	inTranscript := append(slices.Clone(posted), carried...)
+	if logged {
+		inTranscript = append(inTranscript, withDirective(msg.Directive, c.modelText(entry)))
+	}
+	c.mu.Lock()
+	c.carried = inTranscript
+	c.mu.Unlock()
 	if !logged {
 		entry.Turn = c.turnNow() + 1
 		if msg.Thread != "" {
@@ -903,13 +1136,23 @@ func (c *Chat) send(ctx context.Context, msg Message, logged bool) error {
 			if msg.ThreadCut {
 				th.Note = ThreadCut
 			}
-			c.appendEntry(ctx, th)
+			c.startsTurn(c.appendEntry(ctx, th))
 		}
-		c.appendEntry(ctx, entry)
+		c.startsTurn(c.appendEntry(ctx, entry))
 	}
 	c.m.wg.Add(1)
 	go c.loop(full, len(saved) > 0, msg.Media, done)
 	return nil
+}
+
+// startsTurn records the first transcript line of the message that starts
+// the running turn.
+func (c *Chat) startsTurn(seq int64) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.turnSeq == 0 {
+		c.turnSeq = seq
+	}
 }
 
 // Limits of the queue of messages that wait for the next turn. The queue only
@@ -998,6 +1241,7 @@ func (c *Chat) loop(text string, refresh bool, media []Media, done chan struct{}
 		c.mu.Lock()
 		more := len(c.pending) > 0 && !c.closed && !c.stopped
 		if more {
+			c.carried = c.pending
 			text, c.pending, refresh = strings.Join(c.pending, "\n\n"), nil, false
 		} else {
 			c.endLoopLocked(done)
@@ -1036,6 +1280,9 @@ func (c *Chat) runTurn(text string, refresh bool, media []Media) int {
 		c.mu.Unlock()
 	}()
 
+	// The start of the harness runs before ProductScope: it has a scope of
+	// its own while it builds the tools.
+	base := ctx
 	if f := c.m.o.ProductScope; f != nil {
 		c.accMu.RLock()
 		x := c.acc
@@ -1055,7 +1302,13 @@ func (c *Chat) runTurn(text string, refresh bool, media []Media) int {
 	var turnErr error
 	// failure is why the turn ended, when an error ended it.
 	var failure *Failure
+	// A chat opened with OpenDeferred has no harness yet. Stop ends the
+	// context, so it also ends the wait here.
 	if !skip {
+		turnErr = c.ensureHarness(base)
+		hs = c.harness()
+	}
+	if !skip && turnErr == nil {
 		var hookRefresh bool
 		note, hookRefresh, turnErr = c.applyChatTools(ctx, text)
 		c.mu.Lock()
@@ -1071,11 +1324,19 @@ func (c *Chat) runTurn(text string, refresh bool, media []Media) int {
 			c.emit(Event{Kind: KindError, Turn: n, Text: reasonRefresh})
 		}
 	}
+	// sent says that the harness got the message, so its state holds it.
+	sent := false
 	if !skip && (hs != nil || turnErr != nil) {
 		toModel := text
+		c.mu.Lock()
+		resumed := hs != nil && !c.summarized
+		c.mu.Unlock()
+		if resumed && turnErr == nil {
+			toModel = strings.Join(append(c.unsentTexts(ctx), toModel), "\n\n")
+		}
 		if note != "" {
 			// The note is for the model only: the transcript keeps the user's words.
-			toModel = "(System note: " + note + ")\n\n" + text
+			toModel = "(System note: " + note + ")\n\n" + toModel
 		}
 		c.hostMu.Lock()
 		block := c.turnBlock
@@ -1087,6 +1348,7 @@ func (c *Chat) runTurn(text string, refresh bool, media []Media) int {
 		}
 		err := turnErr
 		if err == nil {
+			sent = ctx.Err() == nil
 			err = safeSend(ctx, hs, toModel, media, c.m.log)
 		}
 		c.mu.Lock()
@@ -1108,11 +1370,15 @@ func (c *Chat) runTurn(text string, refresh bool, media []Media) int {
 	}
 
 	ch := c.checkpoint(n, text)
-	c.appendEntry(context.Background(), Entry{Turn: n, Role: RoleCheckpoint, Rev: ch.Rev, Text: strings.Join(ch.Paths, "\n")})
+	end := Entry{Turn: n, Role: RoleCheckpoint, Rev: ch.Rev, Text: strings.Join(ch.Paths, "\n")}
+	if !sent {
+		end.Note = unsentNote
+	}
+	c.appendEntry(context.Background(), end)
 	// The turn count advances with every turn, so that a restart never
 	// numbers a turn twice. The state stays the old one when Export fails.
 	c.mu.Lock()
-	c.rec.Turns = n
+	c.rec.Turns, c.turnSeq, c.carried = n, 0, nil
 	c.mu.Unlock()
 	if hs != nil {
 		if state, err := hs.Export(); err != nil {

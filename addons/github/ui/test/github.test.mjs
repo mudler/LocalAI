@@ -120,7 +120,7 @@ test('github: the Test says reachable, read only, not reachable, refused or unfi
 })
 
 test('github: the permission table covers the permissions the steps name', () => {
-  assert.deepEqual(PERMISSIONS.map((p) => p.id), ['contents', 'issues', 'pulls', 'metadata'])
+  assert.deepEqual(PERMISSIONS.map((p) => p.id), ['contents', 'issues', 'pulls', 'statuses', 'metadata'])
   for (const p of PERMISSIONS) {
     assert.ok(en.setup.table[p.id], p.id)
     assert.ok(en.setup.table.levels[p.read] && en.setup.table.levels[p.write], p.id)

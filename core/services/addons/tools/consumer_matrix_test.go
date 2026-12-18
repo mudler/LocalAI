@@ -176,6 +176,7 @@ var _ = Describe("Tool consumer matrix", func() {
 			"core/services/studio/capabilities.go",      // parses stand-in identities without dispatch
 			"core/services/studio/handoverapproval.go",  // holds a worker's write for a person and records the held proposal, without dispatch
 			"core/services/studio/service.go",           // binds display-only progress to the invoking tool
+			"core/services/studio/setby.go",             // logs a refused MCP or client tool call of set-up work, without dispatch
 			"core/services/studio/workflowcalls.go",     // records a call of an agent step that waits for approval
 			"core/http/endpoints/mcp/addon_tools.go",    // the one executor of the namespace
 			"core/http/endpoints/mcp/tools.go",          // refuses the namespace in MCP sessions

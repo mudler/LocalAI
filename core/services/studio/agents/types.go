@@ -155,6 +155,11 @@ type Agent struct {
 	// SetShareRef sets it: Put keeps the stored value whatever the caller
 	// sends, so an edit of the definition never drops the grants.
 	ShareRef string
+	// Paused says that no new run of the agent starts, whatever asks for it.
+	// Runs that are going finish. Only SetPaused sets it: Put keeps the
+	// stored value whatever the caller sends, so an edit of the definition
+	// never pauses or resumes the agent.
+	Paused bool
 	// Inputs and Outputs are what the agent takes and gives as a step of an
 	// automation. No inputs and no outputs is the default: the step gives
 	// one text, "answer", the agent's last reply. Outputs are returned with
@@ -286,6 +291,9 @@ type Store interface {
 	// concurrent first shares agree on one record. ErrNotFound when the agent
 	// is not the principal's.
 	SetShareRef(ctx context.Context, principal, id, ref string) (string, error)
+	// SetPaused pauses or resumes an agent of the principal. ErrNotFound when
+	// the agent is not the principal's.
+	SetPaused(ctx context.Context, principal, id string, paused bool) error
 	// GetShared returns an agent by ID whatever its principal, only when it
 	// has a sharing reference; any other agent is ErrNotFound. The caller
 	// must check the grant on the reference before it uses the agent.

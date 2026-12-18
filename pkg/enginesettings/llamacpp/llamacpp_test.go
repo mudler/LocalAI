@@ -591,21 +591,69 @@ var _ = Describe("the llama.cpp engine", func() {
 			Entry("no GPU: 512", es.MemorySystem, 512),
 		)
 
-		It("has Default, 8, 16 and 32+ streams in the concurrency set", func() {
+		It("has Default, 2, 4, 8, 16 and 32+ streams in the concurrency set", func() {
 			got := profilesOf(es.ProfileSetConcurrency)
 			var ids []string
 			for _, p := range got {
 				ids = append(ids, p.ID)
 				Expect(p.BestFor).ToNot(BeEmpty(), p.ID)
 			}
-			Expect(ids).To(Equal([]string{"concurrencyDefault", "streams8", "streams16", "streams32"}))
-			Expect(got[1].Streams).To(Equal(8))
-			Expect(got[2].Streams).To(Equal(16))
-			Expect(got[3].Streams).To(Equal(32))
+			Expect(ids).To(Equal([]string{"concurrencyDefault", "streams2", "streams4", "streams8", "streams16", "streams32"}))
+			Expect(got[1].Streams).To(Equal(2))
+			Expect(got[2].Streams).To(Equal(4))
+			Expect(got[3].Streams).To(Equal(8))
+			Expect(got[4].Streams).To(Equal(16))
+			Expect(got[5].Streams).To(Equal(32))
+			// A client resolves a slot count it was given (the Custom choice) to the
+			// largest profile at or below it, so the profiles must ascend.
+			for i := 2; i < len(got); i++ {
+				Expect(got[i].Streams).To(BeNumerically(">", got[i-1].Streams), got[i].ID)
+			}
 			// Default unsets the keys every tier shares, so a switch back
 			// removes what a tier wrote.
 			for _, k := range []string{"parallel", "paged_kv", "paged_preempt"} {
 				Expect(got[0].Settings).To(HaveKeyWithValue(k, BeNil()))
+			}
+		})
+
+		It("writes 2 and 4 streams like 8: the slots and paged serving, with no GPU sampling and no cache or draft change", func() {
+			for _, c := range []struct {
+				id    string
+				slots int
+			}{{"streams2", 2}, {"streams4", 4}} {
+				p := byID(c.id)
+				for _, kind := range es.MemoryKinds {
+					s := p.SettingsFor(kind, false)
+					Expect(s).To(HaveKeyWithValue("parallel", c.slots), c.id)
+					Expect(s).To(HaveKeyWithValue("paged_kv", true), c.id)
+					Expect(s).To(HaveKeyWithValue("paged_preempt", true), c.id)
+					Expect(s).ToNot(HaveKey("backend_sampling"), c.id)
+					Expect(s).ToNot(HaveKey("spec_type"), c.id)
+					Expect(s).ToNot(HaveKey("cache_type_k"), c.id)
+					// The same bounds and floors as 8 streams, and nothing unsupported.
+					Expect(p.Memory[kind].Unsupported).To(BeFalse(), c.id)
+					Expect(p.Memory[kind].MinMemory).To(Equal(byID("streams8").Memory[kind].MinMemory), c.id)
+					Expect(p.Memory[kind].Tight).To(BeEmpty(), c.id)
+					Expect(s).ToNot(HaveKey("kv_unified"), c.id)
+				}
+				Expect(p.SettingsFor(es.MemoryUnified, false)).To(HaveKey("cache_ram"))
+				Expect(p.SettingsFor(es.MemoryDiscrete, false)).ToNot(HaveKey("cache_ram"))
+			}
+		})
+
+		It("accepts any whole slot count of at least 1 in the parallel setting, so Custom has nothing to clamp", func() {
+			var f es.Flag
+			for _, x := range engine.Schema().Flags {
+				if x.Key == "parallel" {
+					f = x
+				}
+			}
+			Expect(f.Type).To(Equal(es.TypeInt))
+			Expect(*f.Min).To(BeNumerically("<=", 1))
+			Expect(f.Max).To(BeNil())
+			for _, n := range []string{"1", "2", "3", "12", "64"} {
+				_, err := es.NormalizeValue(&f, n)
+				Expect(err).ToNot(HaveOccurred(), n)
 			}
 		})
 
@@ -641,7 +689,7 @@ var _ = Describe("the llama.cpp engine", func() {
 		})
 
 		It("bounds the host caches on unified memory and the CPU, and leaves them on a discrete GPU", func() {
-			for _, id := range []string{"streams8", "streams16", "streams32"} {
+			for _, id := range []string{"streams2", "streams4", "streams8", "streams16", "streams32"} {
 				Expect(byID(id).SettingsFor(es.MemoryUnified, false)).To(HaveKey("cache_ram"), id)
 				Expect(byID(id).SettingsFor(es.MemoryUnified, false)).To(HaveKey("cache_ram"), id)
 				// The checkpoints are bounded per model by the hardware defaults, not fixed here.
@@ -651,7 +699,7 @@ var _ = Describe("the llama.cpp engine", func() {
 		})
 
 		It("allows more slots on unified memory than its floors on a discrete GPU, and no 32 streams without a GPU", func() {
-			for _, id := range []string{"streams8", "streams16", "streams32"} {
+			for _, id := range []string{"streams2", "streams4", "streams8", "streams16", "streams32"} {
 				Expect(byID(id).Memory[es.MemoryDiscrete].MinMemory).To(BeNumerically(">", 0), id)
 				Expect(byID(id).Memory[es.MemoryUnified].MinMemory).To(BeNumerically(">", 0), id)
 			}

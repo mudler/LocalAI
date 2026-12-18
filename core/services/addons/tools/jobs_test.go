@@ -4,6 +4,7 @@ package tools_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"time"
 
@@ -12,6 +13,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/addons/toolargs"
 	"github.com/mudler/LocalAI/core/services/addons/tools"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
+	"github.com/mudler/LocalAI/pkg/addons/sdk/progress"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
@@ -117,3 +119,63 @@ var _ = Describe("the jobs tool of an add-on", func() {
 })
 
 func mustJSON(v any) []byte { b, _ := json.Marshal(v); return b }
+
+// preparingJobs is a jobs tool that reports a status while its call waits.
+type preparingJobs struct {
+	*actFake
+	store   progress.Store
+	release chan error
+	reply   json.RawMessage
+}
+
+func (p *preparingJobs) Act(ctx context.Context, a contract.Actor, r contract.Request) (contract.Result, error) {
+	report, finish := p.store.Begin(contract.Envelope{Authority: contract.Authority{Actor: a}, Request: r})
+	defer finish()
+	report(&contract.ToolProgress{Message: "Preparing files"})
+	select {
+	case err := <-p.release:
+		return contract.Result{Payload: p.reply}, err
+	case <-ctx.Done():
+		return contract.Result{}, ctx.Err()
+	}
+}
+
+func (p *preparingJobs) Dispatch(_ context.Context, a contract.Actor, r contract.Request) (contract.Result, error) {
+	return p.store.Read(contract.Envelope{Authority: contract.Authority{Actor: a}, Request: r})
+}
+
+var _ = Describe("the status of a jobs call that waits", func() {
+	for _, tc := range []string{"success", "failure", "cancel"} {
+		It("reaches the caller and clears on "+tc, func() {
+			app := jobsApp()
+			app.Tools = append(app.Tools, contract.ToolProgressTool)
+			app.ToolDefinitions = append(app.ToolDefinitions, contract.ProgressDefinition())
+			reply, err := json.Marshal(contract.JobReply{Code: contract.JobCodeFailed, Error: "Not started."})
+			Expect(err).NotTo(HaveOccurred())
+			p := &preparingJobs{actFake: &actFake{fake: &fake{list: apps.List{Apps: []apps.App{app}}}}, release: make(chan error, 1), reply: reply}
+			events := make(chan *contract.ToolProgress, 4)
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			done := make(chan error, 1)
+			go func() {
+				_, err := tools.NewChatToolAdapter(p).ExecuteJobs(tools.WithToolProgress(ctx, func(v *contract.ToolProgress) { events <- v }),
+					member, tools.NewChatCall("bob", "conv1"), "sandbox", contract.JobArgs{Verb: contract.JobStart, Command: "make", Label: "build"})
+				done <- err
+			}()
+			var got *contract.ToolProgress
+			Eventually(events, 5*time.Second).Should(Receive(&got))
+			Expect(got).To(Equal(&contract.ToolProgress{Message: "Preparing files"}))
+			switch tc {
+			case "success":
+				p.release <- nil
+			case "failure":
+				p.release <- errors.New("the add-on failed")
+			case "cancel":
+				cancel()
+			}
+			Eventually(done, 5*time.Second).Should(Receive())
+			// The clear is sent before the call returns.
+			Expect(events).To(Receive(BeNil()))
+		})
+	}
+})

@@ -11,6 +11,7 @@ import { cssVars } from '../utils/modelLedger'
 import BackendTraceDetail from '../components/traffic/BackendTraceDetail'
 import Icon from '../components/Icon'
 import LoadingSpinner from '../components/LoadingSpinner'
+import PageLoading from '../components/PageLoading'
 import './traffic.css'
 import { Button, EmptyState, SearchField } from '../components/ui'
 
@@ -297,7 +298,7 @@ export default function Traces() {
       )}
 
       {loading ? (
-        <div className="tf-loading"><LoadingSpinner size="lg" /></div>
+        <div className="tf-loading"><PageLoading /></div>
       ) : traces.length === 0 ? (
         <EmptyState
           variant={(tab === 'api' ? off : backendOff) ? 'unavailable' : 'first-run'}

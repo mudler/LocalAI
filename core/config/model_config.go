@@ -124,6 +124,10 @@ type ModelConfig struct {
 	// The model must exist and must not be an alias.
 	VisionAlias string `yaml:"vision_alias,omitempty" json:"vision_alias,omitempty"`
 
+	// chainTargets holds the targets of a failover chain for the capability
+	// methods. The loader sets it on the copies it returns.
+	chainTargets []ModelConfig
+
 	// Failover makes this config a failover chain over other models. Like an
 	// alias it has no backend of its own.
 	Failover *FailoverConfig `yaml:"failover,omitempty" json:"failover,omitempty"`
@@ -2006,6 +2010,12 @@ type TemplateConfig struct {
 }
 
 func (c *ModelConfig) syncKnownUsecasesFromString() {
+	// Only what the file declares: usecases that a chain gets from its targets
+	// must not turn into declared ones.
+	targets := c.chainTargets
+	c.chainTargets = nil
+	defer func() { c.chainTargets = targets }()
+
 	c.KnownUsecases = GetUsecasesFromYAML(c.KnownUsecaseStrings)
 	// Make sure the usecases are valid, we rewrite with what we identified
 	c.KnownUsecaseStrings = []string{}
@@ -2865,6 +2875,9 @@ func GetUsecasesFromYAML(input []string) *ModelConfigUsecase {
 // list is authoritative; declare the generation usecases explicitly
 // alongside score to serve both from one config.
 func (c *ModelConfig) HasUsecases(u ModelConfigUsecase) bool {
+	if c.isResolvedChain() {
+		return c.chainHasUsecases(u)
+	}
 	if c.KnownUsecases != nil {
 		if (u & *c.KnownUsecases) == u {
 			return true

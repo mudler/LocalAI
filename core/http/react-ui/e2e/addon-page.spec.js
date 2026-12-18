@@ -211,6 +211,100 @@ test.describe('After an install', () => {
   })
 })
 
+test.describe('The default connections of an add-on', () => {
+  const note = (page) => page.getByTestId('delegation-connections-default')
+  const bindings = [{ id: 'b1', kind: 'telegram', name: 'My bot', enabled: true, notifyChat: true }]
+  const setup = (page, options = {}) => open(page, '/app/addons/planner?tab=setup', { bindings, ...options, stored: { ...SAVED, binding: 'b1', ...options.stored } })
+
+  test('are said to be the ones used unless the add-on chooses others', async ({ page }) => {
+    await setup(page)
+    await expect(note(page)).toHaveText('Your default connections are used unless something inside the add-on chooses others.')
+  })
+
+  test('name the resources that use them when the add-on has a word for them', async ({ page }) => {
+    await setup(page, { stored: { resource: { noun: 'bed', nounPlural: 'beds' } } })
+    await expect(note(page)).toHaveText('Your default connections are used for every bed that does not choose its own.')
+  })
+
+  test('are not mentioned for an add-on that sends no messages', async ({ page }) => {
+    await setup(page, { delegable: ['agent.run', 'connector.actions'] })
+    await expect(page.getByTestId('delegation-connection')).toBeVisible()
+    await expect(note(page)).toHaveCount(0)
+  })
+})
+
+test.describe('What an add-on uses by default', () => {
+  const roles = [{ id: 'worker', title: 'Looks after the beds', required: true }]
+  const two = [
+    { id: 'b1', kind: 'telegram', name: 'My bot', enabled: true, notifyChat: true, notifyLabel: 'Garden chat' },
+    { id: 'b2', kind: 'telegram', name: 'Team bot', enabled: true, notifyChat: true, notifyLabel: 'Staff room' },
+  ]
+  const bed = { noun: 'bed', nounPlural: 'beds' }
+  const setup = (page, stored = {}, options = {}) => open(page, '/app/addons/planner?tab=setup', { bindings: two, ...options, stored: { ...SAVED, binding: 'b1', ...stored } })
+  const warning = (page) => page.getByTestId('delegation-save-destination')
+  const chip = (scope) => scope.getByTestId('default-chip')
+  const connect = async (page, id) => {
+    await page.getByTestId('delegation-binding').click()
+    await page.getByTestId('connection-picker').locator(`input[value="${id}"]`).check()
+    await page.getByTestId('connection-picker-add').click()
+  }
+
+  test('is marked Default on the connection and on the agents of the roles', async ({ page }) => {
+    await setup(page, { roles, resource: bed, delegatedAgents: [{ agent: 'ag1', agentTools: [], roles: ['worker'] }, { agent: 'ag2', agentTools: [], roles: [] }] })
+    const connection = chip(page.getByTestId('delegation-connection'))
+    await expect(connection).toHaveText('Default')
+    await expect(connection).toHaveAccessibleDescription('Your default connections are used for every bed that does not choose its own.')
+    const agent = (id) => page.locator(`[data-testid="delegation-agent-block"][data-agent="${id}"]`)
+    await expect(chip(agent('ag1'))).toHaveText('Default')
+    await expect(chip(agent('ag1'))).toHaveAccessibleDescription('These agents are the defaults, used on every bed unless the bed chooses another.')
+    await expect(agent('ag2')).toBeVisible()
+    await expect(chip(agent('ag2'))).toHaveCount(0)
+  })
+
+  test('is not marked on a connection the add-on only uses when chosen', async ({ page }) => {
+    const purposes = [{ id: 'results', title: 'Results' }]
+    await setup(page, { notificationDestinations: true, purposes, connections: [{ binding: 'b1', purposes: ['results'], default: false }, { binding: 'b2', purposes: ['results'], default: true }] })
+    await expect(chip(page.locator('[data-testid="delegation-connection"][data-binding="b2"]'))).toBeVisible()
+    await expect(chip(page.locator('[data-testid="delegation-connection"][data-binding="b1"]'))).toHaveCount(0)
+  })
+
+  test('warns before a save that sends to another chat', async ({ page }) => {
+    await setup(page)
+    await expect(page.getByTestId('delegation-connection')).toBeVisible()
+    await connect(page, 'b2')
+    await expect(warning(page)).toHaveText('This add-on will send messages to Staff room on Team bot unless something inside it chooses another connection. Anyone in that chat can read them.')
+    // Back to what is stored: nothing to warn of.
+    await connect(page, 'b1')
+    await expect(warning(page)).toHaveCount(0)
+  })
+
+  test('names the resources in that warning, also for a first connection', async ({ page }) => {
+    await setup(page, { binding: '', resource: bed })
+    await connect(page, 'b1')
+    await expect(warning(page)).toHaveText('Every bed without its own choice will send messages to Garden chat on My bot. Anyone in that chat can read them.')
+  })
+
+  test('gives no warning for a change that leaves the destinations', async ({ page }) => {
+    await setup(page, {}, { delegable: [...DELEGABLE, 'model.chat'] })
+    await page.getByTestId('delegation-remove-connection').click()
+    await expect(page.getByTestId('delegation-savebar')).toBeVisible()
+    await expect(warning(page)).toHaveCount(0)
+  })
+
+  test('says what else a chat picked for notifications receives', async ({ page }) => {
+    await page.route('**/api/chats/connectors/b3/notify', route => route.fulfill({ json: { choices: [{ chat: '42', name: 'Ada Example', source: 'paired' }] } }))
+    await setup(page, { binding: 'b3' }, { bindings: [{ id: 'b3', kind: 'telegram', name: 'New bot', enabled: true, notifyChat: false }] })
+    // No chat yet: nothing goes to this connection, so it is not marked.
+    await expect(chip(page.getByTestId('delegation-connection'))).toHaveCount(0)
+    const pick = page.getByTestId('notify-choice')
+    await expect(pick.getByTestId('notify-destination')).toHaveText('This add-on will send messages to Ada Example (42) on New bot unless something inside it chooses another connection. Anyone in that chat can read them.')
+    await expect(pick.getByTestId('notify-also')).toHaveText("What your triggers send to your LocalAI notifications also goes to this chat. An add-on's reminders come here only if you choose this connection for them.")
+    // The words of the notice keep their room beside those of the choice.
+    const words = await page.getByTestId('setup-attention').locator('.ui-callout__text').boundingBox()
+    expect(words.width).toBeGreaterThan(200)
+  })
+})
+
 test.describe('Agents without a role', () => {
   const roles = [{ id: 'worker', title: 'Looks after the beds', required: true }]
   const three = [...AGENTS, { id: 'ag3', name: 'Planner two' }]
@@ -234,6 +328,30 @@ test.describe('Agents without a role', () => {
     await expect(page.getByTestId('delegation-roles').getByTestId('delegation-agent-block')).toHaveCount(1)
     const agents = await sent(page, state)
     expect(agents.map(a => [a.agent, a.roles])).toEqual([['ag1', ['worker']], ['ag2', []]])
+  })
+
+  test('are open to the add-on, and only the role agents are the defaults', async ({ page }) => {
+    await setup(page, { delegatedAgents: [held] })
+    await expect(page.getByTestId('delegation-roles-default')).toHaveText('These agents are the defaults, used unless something inside the add-on chooses another.')
+    await expect(others(page)).toContainText('They are not defaults. The add-on can use any of them.')
+  })
+
+  const beds = { noun: 'bed', nounPlural: 'beds', nouns: { de: { noun: 'Beet', nounPlural: 'Beete' } } }
+
+  test('name the resources of an add-on that has a word for them', async ({ page }) => {
+    await setup(page, { delegatedAgents: [held], resource: beds })
+    await expect(page.getByTestId('delegation-roles-default')).toHaveText('These agents are the defaults, used on every bed unless the bed chooses another.')
+  })
+
+  test('name the resources in the language of the page, else mark the English word', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('localai-language', 'de'))
+    await setup(page, { delegatedAgents: [held], resource: beds })
+    await expect(page.getByTestId('delegation-roles-default')).toContainText('für alle Beete')
+    await page.addInitScript(() => localStorage.setItem('localai-language', 'it'))
+    await page.reload()
+    const note = page.getByTestId('delegation-roles-default')
+    await expect(note).toContainText('per ogni bed')
+    await expect(note.locator('[lang="en"]')).toHaveText('bed')
   })
 
   test('are removed like any other agent', async ({ page }) => {

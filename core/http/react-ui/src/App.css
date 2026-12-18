@@ -1,9 +1,13 @@
 /* Layout */
+/* No stacking context and no background here: sheets and dialogs are portaled
+   to <body>, so a context would hold the toasts inside the shell under their
+   veils. The page background layer (z-index -1) then paints over the canvas,
+   which takes its color from <body>. */
 .app-layout {
+  overflow-x: clip;
   display: flex;
   min-height: 100vh;
   min-height: 100dvh;
-  background-color: var(--color-bg-primary);
 }
 
 .main-content {
@@ -18,7 +22,6 @@
      a wide table on a phone) drags the whole column past the viewport and
      every page gets a horizontal scrollbar. */
   min-width: 0;
-  transition: margin-left var(--duration-normal) var(--ease-default);
 }
 
 .sidebar-is-collapsed .main-content {
@@ -87,7 +90,7 @@
 .app-footer-version a {
   color: var(--color-text-muted);
   text-decoration: none;
-  transition: color 150ms;
+  transition: color var(--dur-fast);
 }
 
 .app-footer-version a:hover {
@@ -108,7 +111,7 @@
   font-size: var(--text-xs);
   color: var(--color-text-muted);
   text-decoration: none;
-  transition: color 150ms;
+  transition: color var(--dur-fast);
 }
 
 .app-footer-links a:hover {
@@ -123,7 +126,7 @@
 .app-footer-copyright a {
   color: var(--color-text-muted);
   text-decoration: none;
-  transition: color 150ms;
+  transition: color var(--dur-fast);
 }
 
 .app-footer-copyright a:hover {
@@ -224,16 +227,60 @@
   width: var(--sidebar-width);
   height: 100vh;
   height: 100dvh;
-  background: var(--color-bg-primary);
-  border-right: 1px solid transparent;
+  background: color-mix(in srgb, var(--dk-canvas) 96%, var(--dk-text));
+  border-right: 1px solid var(--dk-edge);
   display: flex;
   flex-direction: column;
   z-index: 50;
   overflow-y: auto;
   box-shadow: var(--shadow-sidebar);
-  transition: width var(--duration-normal) var(--ease-spring),
-              transform var(--duration-normal) var(--ease-spring);
-  will-change: transform;
+  transition: width var(--dur-slow) var(--ease-in-out),
+              transform var(--dur-slow) var(--ease-out);
+}
+
+/* The main column takes its final width immediately. Keep the shadow with
+   the moving sidebar and clip expanded labels until there is room. */
+@media (min-width: 1024px) {
+  .sidebar { overflow-x: hidden; }
+  .sidebar-header:not(.admin-header) {
+    transition: top var(--dur-slow) var(--ease-in-out), right var(--dur-slow) var(--ease-in-out);
+  }
+  .sidebar > .sidebar-nav, .sidebar > .sidebar-footer {
+    width: calc(var(--sidebar-width) - 1px);
+  }
+  .sidebar.collapsed > .sidebar-nav, .sidebar.collapsed > .sidebar-footer {
+    width: calc(var(--sidebar-width-collapsed) - 1px);
+  }
+  .sidebar-nav:not(.sidebar-nav--pinned) { overflow-x: hidden; }
+  .sidebar:not(.collapsed) :is(.nav-label, .sidebar-section-title) {
+    transition: opacity var(--dur-base) var(--ease-out) var(--dur-instant);
+  }
+  @starting-style {
+    .sidebar:not(.collapsed) :is(.nav-label, .sidebar-section-title) { opacity: 0; }
+  }
+  html[data-handoff] .main-content::before,
+  html[data-handoff] .sidebar-header:not(.admin-header) { transition: none; }
+  .main-content::before {
+    left: 0;
+    transform: translateX(var(--sidebar-width));
+    transition: transform var(--dur-slow) var(--ease-in-out);
+  }
+  .sidebar-is-collapsed .main-content::before { transform: translateX(var(--sidebar-width-collapsed)); }
+}
+
+@media (min-width: 640px) {
+  .main-content::before {
+    content: "";
+    position: fixed;
+    inset-block: 0;
+    width: 20px;
+    z-index: 1;
+    pointer-events: none;
+    background: url('./theme/grain.svg');
+    mix-blend-mode: multiply;
+    opacity: calc(.08 * var(--dk-shadow-k, 1));
+    mask-image: linear-gradient(to right, currentColor, transparent);
+  }
 }
 
 .sidebar-overlay {
@@ -265,8 +312,7 @@
    .sidebar.collapsed .sidebar-nav). */
 .sidebar.collapsed .sidebar-header:not(.admin-header) {
   top: var(--sp-3);
-  right: 0;
-  left: 0;
+  right: calc((var(--sidebar-width-collapsed) - 1px - var(--control-h)) / 2);
   justify-content: center;
 }
 
@@ -412,7 +458,7 @@
   flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
-  transition: opacity 150ms ease;
+  transition: opacity var(--dur-fast) var(--ease-out);
 }
 
 /* Sidebar rows: 32px, 2px apart, inset from the edges. The gap is the margin
@@ -773,7 +819,7 @@
   border: 2px solid var(--color-border-default);
   border-top-color: var(--color-primary);
   border-radius: 50%;
-  animation: dk-spin 0.8s linear infinite;
+  animation: dk-spin 900ms linear infinite;
   display: inline-block;
 }
 
@@ -1858,7 +1904,7 @@ button.collapsible-header:focus-visible {
   border-radius: var(--radius-md);
   cursor: pointer;
   font-size: var(--fs-small);
-  transition: all var(--duration-fast);
+  transition: color var(--dur-fast), border-color var(--dur-fast), background-color var(--dur-fast);
 }
 
 .pagination-btn:hover:not(:disabled) {
@@ -2064,7 +2110,7 @@ button.collapsible-header:focus-visible {
   flex-direction: column;
   overflow: hidden;
   flex-shrink: 0;
-  transition: width 200ms ease, opacity 150ms ease;
+  transition: width var(--dur-base) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
 }
 .chat-sidebar.hidden {
   width: 0;
@@ -2379,7 +2425,7 @@ button.collapsible-header:focus-visible {
   display: flex;
   gap: 2px;
   opacity: 0;
-  transition: opacity 150ms;
+  transition: opacity var(--dur-fast);
   padding-left: 2px;
 }
 .chat-message:hover .chat-message-actions {
@@ -2393,7 +2439,7 @@ button.collapsible-header:focus-visible {
   padding: 3px 6px;
   font-size: 0.6875rem;
   border-radius: var(--radius-sm);
-  transition: all 150ms;
+  transition: color var(--dur-fast), border-color var(--dur-fast), background-color var(--dur-fast);
 }
 .chat-message-actions button:hover {
   color: var(--color-primary);
@@ -2684,7 +2730,7 @@ button.collapsible-header:focus-visible {
   cursor: pointer;
   font-family: inherit;
   color: var(--color-text-muted);
-  transition: color 150ms;
+  transition: color var(--dur-fast);
   width: 100%;
   text-align: left;
 }
@@ -2868,7 +2914,7 @@ button.collapsible-header:focus-visible {
   font-size: var(--fs-meta);
   color: var(--color-text-primary);
   outline: none;
-  transition: border-color 150ms;
+  transition: border-color var(--dur-fast);
 }
 .chat-search-input:focus {
   border-color: var(--color-primary-border);
@@ -2894,7 +2940,7 @@ button.collapsible-header:focus-visible {
   display: flex;
   gap: 2px;
   opacity: 0;
-  transition: opacity 150ms;
+  transition: opacity var(--dur-fast);
   flex-shrink: 0;
 }
 .chat-list-item:hover .chat-list-item-actions {
@@ -3276,7 +3322,7 @@ button.collapsible-header:focus-visible {
   cursor: pointer;
   font-size: 0.8rem;
   background: var(--color-bg-secondary);
-  transition: border-color 150ms;
+  transition: border-color var(--dur-fast);
 }
 .resource-card:hover {
   border-color: var(--color-primary);
@@ -3341,7 +3387,7 @@ button.collapsible-header:focus-visible {
   display: block;
   min-height: 100px;
   max-height: 600px;
-  transition: height 0.2s ease;
+  transition: height var(--dur-base) var(--ease-out);
   background: var(--color-bg-primary);
 }
 
@@ -3474,7 +3520,7 @@ button.collapsible-header:focus-visible {
 .home-strip__head > .home-bar { order: 2; flex: 1 1 100%; }
 .home-strip[data-mode="error"] .home-strip__head > .lai-icon:first-child { color: var(--dk-error-text); }
 .home-strip--skeleton { padding: 16px 14px; }
-.home-strip--skeleton .skeleton { height: 12px; margin: 0; background: var(--dk-hover); animation: pulse 1.4s ease-in-out infinite; }
+.home-strip--skeleton .skeleton { height: 12px; margin: 0; background: var(--dk-hover); }
 .home-bar {
   position: relative;
   display: block;
@@ -3488,11 +3534,12 @@ button.collapsible-header:focus-visible {
 .home-bar--thin { height: 8px; padding: 1px; border-radius: var(--r-xs); }
 .home-bar__fill {
   display: block;
-  width: var(--home-fill, 0%);
+  scale: var(--home-fill, 0%) 1;
+  transform-origin: left;
   height: 100%;
   border-radius: 3px;
   background: var(--dk-accent);
-  transition: width var(--dk-dur-3) var(--dk-ease-out);
+  transition: scale var(--dur-slow) var(--ease-out);
 }
 .home-bar[data-level="warn"] .home-bar__fill { background: var(--dk-warn); }
 .home-fig { font-family: var(--font-mono); font-size: var(--fs-small); font-weight: 600; color: var(--dk-text); white-space: nowrap; font-variant-numeric: tabular-nums; }

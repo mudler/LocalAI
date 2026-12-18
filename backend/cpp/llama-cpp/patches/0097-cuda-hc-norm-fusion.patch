@@ -1,5 +1,6 @@
 Upstream-PR: none (LocalAI kernel)
 Adapted-by: Ettore Di Giacinto <mudler@localai.io> (written for LocalAI; a runtime switch and a row in the patch report of 0090)
+Rebase-note: rebased onto the split of common.cuh, mmq.cuh and ggml-cuda.cu, and onto the fused hc_pre weights chain of #34207: the chain fusion is not used while a skipped norm is pending
 
 "CUDA: norm of a hyper-connection mix without the normalised stream". A
 qwen4exp mix reads its residual streams through RMS_NORM * w, which upstream
@@ -15,11 +16,11 @@ unset = GB10 and Thor only, 0 = the upstream nodes, 1 = every NVIDIA GPU. New
 code: ggml/src/ggml-cuda/localai-hc-norm.cu and .cuh; the hooks carry
 "LocalAI:" comments. See backend/cpp/llama-cpp/PATCHES.md.
 
-diff --git a/ggml/src/ggml-cuda/common.cuh b/ggml/src/ggml-cuda/common.cuh
-index bab0d8d24..efd643ddd 100644
---- a/ggml/src/ggml-cuda/common.cuh
-+++ b/ggml/src/ggml-cuda/common.cuh
-@@ -1490,9 +1490,22 @@ static inline ggml_tensor * ggml_cuda_convert_scratch(const ggml_tensor * producer) {
+diff --git a/ggml/src/ggml-cuda/common-context.cuh b/ggml/src/ggml-cuda/common-context.cuh
+index 5d581c081..527637d4e 100644
+--- a/ggml/src/ggml-cuda/common-context.cuh
++++ b/ggml/src/ggml-cuda/common-context.cuh
+@@ -179,9 +179,22 @@ static inline ggml_tensor * ggml_cuda_convert_scratch(const ggml_tensor * produc
      return scratch;
  }
  
@@ -43,33 +44,33 @@ index bab0d8d24..efd643ddd 100644
  
      cudaStream_t streams[GGML_CUDA_MAX_DEVICES][GGML_CUDA_MAX_STREAMS] = {};
 diff --git a/ggml/src/ggml-cuda/dsv4-hc.cu b/ggml/src/ggml-cuda/dsv4-hc.cu
-index 783e92ef4..8712b916d 100644
+index 658d2cd72..0d36dcec7 100644
 --- a/ggml/src/ggml-cuda/dsv4-hc.cu
 +++ b/ggml/src/ggml-cuda/dsv4-hc.cu
-@@ -1,6 +1,7 @@
- #include "common.cuh"
+@@ -2,6 +2,7 @@
+ #include "common-launch.cuh"
  #include "convert.cuh"
  #include "dsv4-hc.cuh"
 +#include "localai-hc-norm.cuh"
  
  
  static constexpr int DSV4_HC = 4;
-@@ -328,6 +329,10 @@ static void dsv4_hc_pre_cuda(ggml_backend_cuda_context & ctx, ggml_tensor * dst)
+@@ -346,6 +347,10 @@ static void dsv4_hc_pre_cuda(ggml_backend_cuda_context & ctx, ggml_tensor * dst,
  }
  
- void ggml_cuda_op_dsv4_hc_pre(ggml_backend_cuda_context & ctx, ggml_tensor * dst) {
+ void ggml_cuda_op_dsv4_hc_pre(ggml_backend_cuda_context & ctx, ggml_tensor * dst, const ggml_tensor * weights_scale) {
 +    // LocalAI 0097: the norm output was never written, recompute it from its input
-+    if (ctx.hc_norm.pending && ggml_cuda_hc_norm_hc_pre(ctx, dst)) {
++    if (weights_scale == nullptr && ctx.hc_norm.pending && ggml_cuda_hc_norm_hc_pre(ctx, dst)) {
 +        return;
 +    }
+     // the fused weights chain is F32 only
+     GGML_ASSERT(weights_scale == nullptr || dst->type == GGML_TYPE_F32);
      switch (dst->type) {
-         case GGML_TYPE_F32:
-             dsv4_hc_pre_cuda<float>(ctx, dst);
 diff --git a/ggml/src/ggml-cuda/fusion.cu b/ggml/src/ggml-cuda/fusion.cu
-index 6479341c0..683f27887 100644
+index 4f1172f75..1cc436045 100644
 --- a/ggml/src/ggml-cuda/fusion.cu
 +++ b/ggml/src/ggml-cuda/fusion.cu
-@@ -2,6 +2,7 @@
+@@ -4,6 +4,7 @@
  #include "graph.cuh"
  #include "binbcast.cuh"
  #include "dsv4-hc.cuh"
@@ -77,7 +78,16 @@ index 6479341c0..683f27887 100644
  #include "fp8.cuh"
  #include "gated_delta_net.cuh"
  #include "inkling2.cuh"
-@@ -2666,6 +2667,9 @@ int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgrap
+@@ -1991,7 +1992,7 @@ static int ggml_cuda_try_fuse_hc_weights(ggml_backend_cuda_context * cuda_ctx, g
+     if (j < cgraph->n_nodes && cgraph->nodes[j]->op == GGML_OP_DSV4_HC_PRE && ggml_node_has_n_uses(cgraph, idxs[3], 1)) {
+         ggml_tensor * pre   = cgraph->nodes[j];
+         const bool    gated = ggml_get_op_params_i32(pre, 1) != 0;
+-        if (pre->src[1] == dst && pre->type == GGML_TYPE_F32 && !gated && (pre->flags & GGML_TENSOR_FLAG_COMPUTE) &&
++        if (pre->src[1] == dst && pre->type == GGML_TYPE_F32 && !gated && !cuda_ctx->hc_norm.pending && (pre->flags & GGML_TENSOR_FLAG_COMPUTE) &&
+             !ggml_cuda_tensors_overlap(x, pre) && !ggml_cuda_tensors_overlap(scale_in, pre) && !ggml_cuda_tensors_overlap(base, pre)) {
+             ggml_cuda_op_dsv4_hc_pre(*cuda_ctx, pre, dst);
+             return j - i;
+@@ -2029,6 +2030,9 @@ int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgrap
      }
  
      if (node->op == GGML_OP_RMS_NORM) {
@@ -87,7 +97,7 @@ index 6479341c0..683f27887 100644
          if (int n = ggml_cuda_try_fuse_gdn_prologue(cuda_ctx, cgraph, i)) {
              return n;
          }
-@@ -3225,6 +3229,7 @@ void ggml_cuda_fusion_add_alloc_deps(ggml_backend_cuda_context * cuda_ctx, ggml_
+@@ -2611,6 +2615,7 @@ void ggml_cuda_fusion_add_alloc_deps(ggml_backend_cuda_context * cuda_ctx, ggml_
      for (int i = 0; i < cgraph->n_nodes; ++i) {
          ggml_cuda_gather_ssm_conv_state(cgraph, i, params);
          ggml_cuda_gather_gdn_prologue(cgraph, i, params);
@@ -95,36 +105,19 @@ index 6479341c0..683f27887 100644
      }
      for (int i = 0; i + 5 < cgraph->n_nodes; ++i) {
          if (cgraph->nodes[i]->op != GGML_OP_MUL_MAT_ID) {
-diff --git a/ggml/src/ggml-cuda/ggml-cuda.cu b/ggml/src/ggml-cuda/ggml-cuda.cu
-index 29cb12cad..c9baee102 100644
---- a/ggml/src/ggml-cuda/ggml-cuda.cu
-+++ b/ggml/src/ggml-cuda/ggml-cuda.cu
-@@ -35,6 +35,7 @@
- #include "ggml-cuda/internal-ops.cuh"
- #include "ggml-cuda/mmf.cuh"
- #include "ggml-cuda/mmq.cuh"
-+#include "ggml-cuda/localai-hc-norm.cuh"
- #include "ggml-cuda/mmq-few.cuh"
- #include "ggml-cuda/mmvf.cuh"
- #include "ggml-cuda/mmvq.cuh"
-@@ -2224,6 +2225,11 @@ static void ggml_cuda_mul_mat_cublas(ggml_backend_cuda_context & ctx, const ggml
- static bool ggml_cuda_mul_mat(ggml_backend_cuda_context & ctx, const ggml_tensor * src0, const ggml_tensor * src1, ggml_tensor * dst) {
-     GGML_TENSOR_BINARY_OP_LOCALS
- 
-+    // LocalAI 0097: src1 is the norm output of a hyper-connection mix that was never written
-+    if (ctx.hc_norm.pending && ggml_cuda_hc_norm_mul_mat(ctx, src0, src1, dst)) {
-+        return false;
-+    }
-+
-     if (ggml_cuda_op_mul_mat_use_fwht(dst) && ggml_cuda_op_fwht(ctx, src1, dst)) {
-         return false;
-     }
 diff --git a/ggml/src/ggml-cuda/localai-hc-norm.cu b/ggml/src/ggml-cuda/localai-hc-norm.cu
 new file mode 100644
 index 000000000..654e02d72
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-hc-norm.cu
-@@ -0,0 +1,377 @@
+@@ -0,0 +1,384 @@
++#include "common-arch.cuh"
++#include "common-context.cuh"
++#include "common-launch.cuh"
++#include "common-fastdiv.cuh"
++#include "common-math.cuh"
++#include "common-reduce.cuh"
++#include "quantize.cuh"
 +#include "localai-hc-norm.cuh"
 +
 +#include "fwht.cuh"
@@ -402,7 +395,7 @@ index 000000000..654e02d72
 +    const int warp_size = ggml_cuda_info().devices[ctx->device].warp_size;
 +    if (!GGML_CUDA_CC_IS_NVIDIA(cc) || ggml_cuda_op_mul_mat_use_fwht(mmn) ||
 +            ggml_cuda_should_use_mmq_few(src0, src1, nullptr, mmn, cc) ||
-+            ggml_cuda_should_use_mmvf(src0, src1->type, cc, warp_size, T, false) ||
++            ggml_cuda_should_use_mmvf(src0, src1->type, mmn->type, cc, warp_size, T, false) ||
 +            ggml_cuda_should_use_mmf(src0->type, cc, warp_size, src0->ne, src0->nb, T, false) ||
 +            ggml_cuda_should_use_mmvq(src0->type, cc, T) ||
 +            !ggml_cuda_should_use_mmq(src0->type, cc, T, 0) ||
@@ -569,7 +562,7 @@ index 000000000..3bef6773c
 +// per (128 columns, token), column-block major
 +void ggml_cuda_hc_norm_quantize(ggml_backend_cuda_context & ctx, void * q8, cudaStream_t stream);
 diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
-index f4a71ad5b..c660f392e 100644
+index bfdc884d1..755cc93c4 100644
 --- a/ggml/src/ggml-cuda/localai-patch-report.cu
 +++ b/ggml/src/ggml-cuda/localai-patch-report.cu
 @@ -4,6 +4,7 @@
@@ -591,31 +584,72 @@ index f4a71ad5b..c660f392e 100644
              // 0024 and 0025: short-row mat-vec, CUDA and HIP except RDNA. The 0024 device report
              // shows eligibility. The launch also checks the weight shape on GPUs other than Thor.
              {
+diff --git a/ggml/src/ggml-cuda/mm.cu b/ggml/src/ggml-cuda/mm.cu
+index ab739452d..465d94553 100644
+--- a/ggml/src/ggml-cuda/mm.cu
++++ b/ggml/src/ggml-cuda/mm.cu
+@@ -1,6 +1,7 @@
+ #include "common-arch.cuh"
+ #include "common-context.cuh"
+ #include "mm.cuh"
++#include "localai-hc-norm.cuh"
+ #include "convert.cuh"
+ #include "fp8.cuh"
+ #include "fusion.cuh"
+@@ -436,6 +437,11 @@ static bool ggml_cuda_mul_mat_cublas(ggml_backend_cuda_context & ctx, const ggml
+ static bool ggml_cuda_mul_mat(ggml_backend_cuda_context & ctx, const ggml_tensor * src0, const ggml_tensor * src1, ggml_tensor * dst) {
+     GGML_TENSOR_BINARY_OP_LOCALS
+ 
++    // LocalAI 0097: src1 is the norm output of a hyper-connection mix that was never written
++    if (ctx.hc_norm.pending && ggml_cuda_hc_norm_mul_mat(ctx, src0, src1, dst)) {
++        return false;
++    }
++
+     if (ggml_cuda_op_mul_mat_use_fwht(dst) && ggml_cuda_op_fwht(ctx, src1, dst)) {
+         return false;
+     }
+diff --git a/ggml/src/ggml-cuda/mm.cuh b/ggml/src/ggml-cuda/mm.cuh
+index b039652c0..7acd7f690 100644
+--- a/ggml/src/ggml-cuda/mm.cuh
++++ b/ggml/src/ggml-cuda/mm.cuh
+@@ -51,9 +51,10 @@ static constexpr __host__ __device__ bool ggml_cuda_mmq_fusion_supported(const g
+         type == GGML_TYPE_NVFP4 || localai_mmq_fused_iq_type(type); // LocalAI: IQ2 and IQ3 types, off by a host check in fusion.cu
+ }
+ 
++// hc_norm (LocalAI 0097, localai-hc-norm.cuh): src1 is the skipped norm output of a hyper-connection mix, quantised from its input
+ void ggml_cuda_mul_mat_q(
+         ggml_backend_cuda_context & ctx, const ggml_tensor * src0, const ggml_tensor * src1, const ggml_tensor * ids, ggml_tensor * dst,
+-        const ggml_cuda_mm_fusion_args_host * fusion = nullptr);
++        const ggml_cuda_mm_fusion_args_host * fusion = nullptr, const ggml_cuda_hc_norm_state * hc_norm = nullptr);
+ 
+ bool ggml_cuda_should_use_mmq(enum ggml_type type, int cc, int64_t ne11, int64_t n_experts);
+ 
 diff --git a/ggml/src/ggml-cuda/mmq.cu b/ggml/src/ggml-cuda/mmq.cu
-index 02b16f430..e06d13b91 100644
+index 1d372fee8..976bc76b4 100644
 --- a/ggml/src/ggml-cuda/mmq.cu
 +++ b/ggml/src/ggml-cuda/mmq.cu
-@@ -1,5 +1,6 @@
- #include "common.cuh"
- #include "mmq.cuh"
+@@ -1,6 +1,7 @@
+ #include "common-arch.cuh"
+ #include "common-context.cuh"
+ #include "mmq-config.cuh"
 +#include "localai-hc-norm.cuh"
  #include "localai-rdna35-q6k.cuh" // LocalAI: patch 0040
  #include "quantize.cuh"
  #include "mmid.cuh"
-@@ -170,10 +171,11 @@ static int ggml_cuda_mmq_get_J_best(
+@@ -172,10 +173,11 @@ static int ggml_cuda_mmq_get_J_best(
  
  void ggml_cuda_mul_mat_q(
          ggml_backend_cuda_context & ctx, const ggml_tensor * src0, const ggml_tensor * src1, const ggml_tensor * ids, ggml_tensor * dst,
 -        const ggml_cuda_mm_fusion_args_host * fusion) {
 +        const ggml_cuda_mm_fusion_args_host * fusion, const ggml_cuda_hc_norm_state * hc_norm) {
      GGML_ASSERT(        src1->type == GGML_TYPE_F32 || src1->type == GGML_TYPE_BF16);
-     GGML_ASSERT(        dst->type  == GGML_TYPE_F32);
+     GGML_ASSERT(        dst->type  == GGML_TYPE_F32 || dst->type  == GGML_TYPE_BF16);
      GGML_ASSERT(!ids || ids->type  == GGML_TYPE_I32); // Optional, used for batched GGML_MUL_MAT_ID.
 +    GGML_ASSERT(!hc_norm || (!ids && !fusion));
  
      // Fused gate/up/GLU: src0 is the up weight, dst the GLU output.
      // Fused scale (no gate): dst is the MUL_MAT whose attached weight scale is applied.
-@@ -286,7 +288,11 @@ void ggml_cuda_mul_mat_q(
+@@ -292,7 +294,11 @@ void ggml_cuda_mul_mat_q(
              const int64_t s11 = src1->nb[1] / ts_src1;
              const int64_t s12 = src1->nb[2] / ts_src1;
              const int64_t s13 = src1->nb[3] / ts_src1;
@@ -628,19 +662,3 @@ index 02b16f430..e06d13b91 100644
                  static constexpr size_t align_float8 = 32;
                  const bool use_aligned_float8 = ggml_cuda_is_aligned(src1, align_float8);
                  static_assert(sizeof(block_fp4_mmq) == 4 * sizeof(block_q8_1));
-diff --git a/ggml/src/ggml-cuda/mmq.cuh b/ggml/src/ggml-cuda/mmq.cuh
-index 4a83b72e0..fbc22cba2 100644
---- a/ggml/src/ggml-cuda/mmq.cuh
-+++ b/ggml/src/ggml-cuda/mmq.cuh
-@@ -1749,9 +1749,10 @@ extern DECL_MMQ_CASE_W4A4(GGML_TYPE_NVFP4);
- 
- // -------------------------------------------------------------------------------------------------------------------------
- 
-+// hc_norm (LocalAI 0097, localai-hc-norm.cuh): src1 is the skipped norm output of a hyper-connection mix, quantised from its input
- void ggml_cuda_mul_mat_q(
-         ggml_backend_cuda_context & ctx, const ggml_tensor * src0, const ggml_tensor * src1, const ggml_tensor * ids, ggml_tensor * dst,
--        const ggml_cuda_mm_fusion_args_host * fusion = nullptr);
-+        const ggml_cuda_mm_fusion_args_host * fusion = nullptr, const ggml_cuda_hc_norm_state * hc_norm = nullptr);
- 
- bool ggml_cuda_should_use_mmq(enum ggml_type type, int cc, int64_t ne11, int64_t n_experts);
- 

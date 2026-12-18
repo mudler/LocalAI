@@ -178,7 +178,8 @@ type Binding struct {
 	// Allow list of strings, and every export or client that only knows it,
 	// keeps working.
 	AllowTrust map[string]string
-	// NotifyChat, when set, receives the owner's run notifications.
+	// NotifyChat, when set, receives the owner's reminders and notices. The
+	// results of triggers go where the route of each trigger says, not here.
 	NotifyChat string
 	// Reply is a reply mode (ReplyOff, ReplyProgress, ReplyStream, ReplyReasoning); empty
 	// means ReplyProgress.

@@ -7,7 +7,8 @@
     "label": "P2P",
     "devices": "기기 및 초대",
     "federation": "연합",
-    "settings": "설정"
+    "settings": "설정",
+    "groups": "그룹"
   },
   "mode": {
     "off": {
@@ -538,6 +539,67 @@
       "open": "이름 바꾸기",
       "title": "휴대폰 이름 바꾸기",
       "save": "저장"
+    }
+  },
+  "groups": {
+    "title": "공유 그룹",
+    "loadFailed": "공유 그룹을 읽을 수 없습니다.",
+    "note": "공유 그룹은 가족처럼 페어링된 기기와 로컬 계정을 묶어 이름을 붙인 것입니다. 모든 구성원은 그룹에 공유된 리소스를 볼 수 있습니다. 여러 인스턴스에서 하나의 모델 이름을 제공하는 연합 그룹과는 다릅니다.",
+    "new": "새 그룹",
+    "edit": "편집",
+    "delete": "삭제",
+    "created": "{{name}} 그룹을 만들었습니다.",
+    "saved": "{{name}} 그룹을 저장했습니다.",
+    "deleted": "{{name}} 그룹을 삭제했습니다.",
+    "deleteTitle": "{{name}}을(를) 삭제할까요?",
+    "deleteBody": "구성원은 이 그룹에서만 공유하는 항목을 더 이상 볼 수 없습니다. 기기, 계정, 리소스는 그대로 남습니다.",
+    "deleteConfirm": "그룹 삭제",
+    "empty": {
+      "title": "아직 공유 그룹이 없습니다",
+      "body": "페어링된 기기로 그룹을 만든 다음 공유할 항목을 선택하세요."
+    },
+    "list": {
+      "title": "그룹",
+      "caption": "공유 그룹과 구성원",
+      "col": {
+        "name": "이름",
+        "members": "기기",
+        "people": "사용자",
+        "shares": "공유 항목",
+        "actions": "작업"
+      },
+      "noMembers": "기기 없음",
+      "noPeople": "없음",
+      "unpaired": "더 이상 페어링되지 않음: 아무것도 볼 수 없습니다",
+      "unpairedShort": "페어링 해제됨"
+    },
+    "kind": {
+      "remote": "원격",
+      "federation": "연합 그룹",
+      "folder": "폴더",
+      "agent": "에이전트"
+    },
+    "matrix": {
+      "title": "누구와 무엇을 공유하는지",
+      "note": "리소스를 그룹과 공유하려면 칸을 선택하세요. 구성원은 자신의 인스턴스에서 볼 수 있습니다.",
+      "caption": "공유 그룹별 리소스",
+      "resource": "리소스",
+      "empty": "아직 공유할 항목이 없습니다. 먼저 원격 또는 연합 그룹을 추가하세요.",
+      "cell": "{{group}}에 {{resource}} 공유",
+      "changeFailed": "공유를 변경할 수 없습니다: {{message}}"
+    },
+    "sheet": {
+      "newTitle": "새 공유 그룹",
+      "editTitle": "공유 그룹 편집",
+      "description": "그룹에 속할 대상을 선택하세요.",
+      "save": "저장",
+      "name": "이름",
+      "namePlaceholder": "가족",
+      "members": "페어링된 기기 ({{count}})",
+      "membersHint": "이 기기들은 그룹이 공유하는 항목을 볼 수 있습니다.",
+      "noDevices": "아직 페어링된 기기가 없습니다. 먼저 기기를 페어링하세요.",
+      "people": "로컬 계정 ({{count}})",
+      "peopleHint": "이 인스턴스의 사용자 중 그룹에 속한 사람입니다."
     }
   }
 }

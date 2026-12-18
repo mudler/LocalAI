@@ -22,6 +22,8 @@ import (
 // works on SQLite and PostgreSQL. NameKey is the lower-cased name: the unique
 // index on (principal, name_key) is what keeps names apart under a race.
 type agentRow struct {
+	// Paused came later: false, as every agent before it.
+	Paused       bool   `gorm:"not null;default:false"`
 	ID           string `gorm:"primaryKey;size:64"`
 	Principal    string `gorm:"index:idx_studio_agents_name,unique;size:255"`
 	NameKey      string `gorm:"index:idx_studio_agents_name,unique;size:255"`
@@ -190,7 +192,7 @@ func listFromJSON(s string) ([]string, error) {
 
 func (r agentRow) agent(folders []folderRow) (Agent, error) {
 	a := Agent{ID: r.ID, Principal: r.Principal, Name: r.Name, Description: r.Description,
-		Instructions: r.Instructions, Model: r.Model, Network: r.Network, SandboxProfile: r.SandboxProfile, RunsAtOnce: r.RunsAtOnce, Memory: r.Memory, MemorySave: r.MemorySave, ProjectID: r.ProjectID, FolderID: r.FolderID, FolderMode: r.FolderMode, ShareRef: r.ShareRef, Created: r.Created, Updated: r.Updated}
+		Paused: r.Paused, Instructions: r.Instructions, Model: r.Model, Network: r.Network, SandboxProfile: r.SandboxProfile, RunsAtOnce: r.RunsAtOnce, Memory: r.Memory, MemorySave: r.MemorySave, ProjectID: r.ProjectID, FolderID: r.FolderID, FolderMode: r.FolderMode, ShareRef: r.ShareRef, Created: r.Created, Updated: r.Updated}
 	if r.MovedAtNano != 0 {
 		a.MovedAt = time.Unix(0, r.MovedAtNano).UTC()
 	}
@@ -307,7 +309,8 @@ func (s *gormStore) Put(ctx context.Context, a Agent) error {
 		}
 		if exists {
 			row.Created, row.ShareRef = old.Created, old.ShareRef
-			err = tx.Save(&row).Error
+			// Not written, so a pause that lands meanwhile stays.
+			err = tx.Omit("Paused").Save(&row).Error
 		} else {
 			err = tx.Create(&row).Error
 		}
@@ -377,6 +380,17 @@ func (s *gormStore) Delete(ctx context.Context, principal, id string) error {
 		}
 		return tx.Where("agent_id = ?", id).Delete(&folderRow{}).Error
 	})
+}
+
+func (s *gormStore) SetPaused(ctx context.Context, principal, id string, paused bool) error {
+	res := s.db.WithContext(ctx).Model(&agentRow{}).Where("id = ? AND principal = ?", id, principal).Update("paused", paused)
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return ErrNotFound
+	}
+	return nil
 }
 
 func (s *gormStore) SetShareRef(ctx context.Context, principal, id, ref string) (string, error) {

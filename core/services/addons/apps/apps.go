@@ -27,6 +27,9 @@ type Snapshot struct {
 	Installed  bool
 	Enabled    bool
 	Generation uint64
+	// RunToolsSince is App.RunToolsSince, which the journal's generations
+	// tell and one receipt cannot.
+	RunToolsSince uint64
 	// State is the supervisor's observation of the process.
 	State   string
 	Receipt packages.PackageReceipt
@@ -322,6 +325,10 @@ type App struct {
 	// delegated agents and the purposes of its messages. It is the add-on's
 	// own text, shown to the person; it grants nothing.
 	Delegation *contract.DelegationCapability `json:"delegationSetup,omitempty"`
+	// RunToolsSince is the first generation of the unbroken run of installed
+	// versions, up to this one, that take runs that follow the agent's tools;
+	// 0 when this one does not.
+	RunToolsSince uint64 `json:"-"`
 	// JobsTool is the tool that runs the background jobs of the add-on's
 	// commands (capabilities.executionProvider.jobs), or empty: the add-on
 	// cannot run them. Not part of the apps API.
@@ -547,6 +554,7 @@ func build(s Snapshot, admin bool) App {
 	}
 	usesAgents := slices.Contains(a.Delegable, contract.AgentRunOp) || slices.Contains(a.Delegable, contract.ToolCallOp)
 	a.FeatureLevel = m.RequiredFeatureLevel()
+	a.RunToolsSince = s.RunToolsSince
 	a.SeveralAgents = usesAgents && m.RequiredFeatureLevel() >= contract.DelegatedAgentsFeatureLevel
 	a.Reminders = m.Capabilities.HasReminderSources()
 	if d := m.Capabilities.Delegation; d != nil {

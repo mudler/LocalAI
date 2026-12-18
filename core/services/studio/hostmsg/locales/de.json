@@ -10,6 +10,7 @@
   "failed": "Der Agent wurde wegen eines Fehlers angehalten.",
   "folder_limit": "Dieser Agent kann nicht starten, weil sein Dateizugriff das Ordnerlimit überschreitet. Bitte einen Administrator, die für dich freigegebenen Ordner zu verringern, und versuche es dann erneut.",
   "no_folder": "Dieser Agent kann gerade nicht arbeiten: Sein Ordner fehlt.",
+  "agent_paused": "Dieser Agent ist pausiert und nimmt keine neuen Nachrichten an.",
   "project_unavailable": "Dieser Agent kann gerade nicht arbeiten: Sein Projekt ist archiviert oder wurde entfernt.",
   "project_changed": "Dieser Agent kann gerade nicht arbeiten: Die Ordner seines Projekts haben sich geändert. Sein Besitzer muss den Agenten erneut speichern.",
   "no_file": "Die Datei, die du gesendet hast, konnte nicht gelesen werden.",
@@ -253,6 +254,7 @@
   "handover.reason.user": "du hast es gestoppt",
   "handover.reason.binding": "die Verbindung zu diesem Chat ist aus oder wurde geändert",
   "handover.reason.agent_gone": "der Agent existiert nicht mehr",
+  "handover.reason.agent_paused": "der Agent ist pausiert",
   "handover.reason.parent_deleted": "der Chat, der es gestartet hat, wurde gelöscht",
   "handover.reason.sender": "die Person, die es gestartet hat, darf diese Verbindung nicht mehr nutzen"
 }

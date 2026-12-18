@@ -44,6 +44,14 @@ func NewStudioOAuth(app *application.Application) studioendpoint.HandlerOption {
 	}})
 }
 
+// NewStudioTypedMessages lets the message routes tell what a person typed at
+// the web UI from what a program posted.
+func NewStudioTypedMessages(app *application.Application) studioendpoint.HandlerOption {
+	return studioendpoint.WithTypedMessages(func() bool {
+		return app.AuthDB() != nil || len(app.ApplicationConfig().ApiKeys) > 0
+	})
+}
+
 // NewStudioIncognito gives the chat list the server's incognito setting.
 func NewStudioIncognito(app *application.Application) studioendpoint.HandlerOption {
 	return studioendpoint.WithIncognito(func() schema.ChatsIncognito {
@@ -361,6 +369,10 @@ func RegisterStudioRoutes(e *echo.Echo, svc *studiosvc.Service, models studioend
 	e.POST(base+"/connectors/:id/oauth/start", h.StartConnectorOAuth)
 	e.POST(base+"/connectors/:id/oauth/disconnect", h.DisconnectConnectorOAuth)
 	e.GET(base+"/connectors/oauth/callback", h.ConnectorOAuthCallback)
+	e.GET(studioendpoint.MCPClientPath, studioendpoint.MCPClientDocument)
+	e.POST(base+"/mcp-connectors/:id/oauth/start", h.StartMCPOAuth)
+	e.POST(base+"/mcp-connectors/:id/oauth/disconnect", h.DisconnectMCPOAuth)
+	e.GET(studioendpoint.MCPCallbackPath, h.MCPOAuthCallback)
 	e.GET(base+"/mcp-connectors", h.ListMCPConnectors)
 	e.POST(base+"/mcp-connectors", h.CreateMCPConnector)
 	e.GET(base+"/mcp-connectors/:id", h.GetMCPConnector)
@@ -394,6 +406,8 @@ func RegisterStudioRoutes(e *echo.Echo, svc *studiosvc.Service, models studioend
 	e.GET(base+"/agents/:id", h.GetAgent)
 	e.PUT(base+"/agents/:id/project", h.MoveAgentProject)
 	e.PUT(base+"/agents/:id", h.UpdateAgent)
+	e.POST(base+"/agents/:id/pause", h.PauseAgent)
+	e.POST(base+"/agents/:id/resume", h.ResumeAgent)
 	e.DELETE(base+"/agents/:id", h.DeleteAgent)
 	e.POST(base, h.Create)
 	e.GET(base, h.List)

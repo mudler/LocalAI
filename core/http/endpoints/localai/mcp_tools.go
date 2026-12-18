@@ -155,6 +155,7 @@ func mcpModelConfig(cl *config.ModelConfigLoader, name string) (*config.ModelCon
 	if err != nil {
 		return nil, true, err
 	}
+	resolved.MCP = resolved.EffectiveMCP()
 	return resolved, true, nil
 }
 

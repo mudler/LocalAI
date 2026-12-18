@@ -13,6 +13,7 @@ import (
 	. "github.com/onsi/gomega"
 
 	"github.com/mudler/LocalAI/core/services/studio/loops"
+	"github.com/mudler/LocalAI/core/services/studio/session"
 )
 
 // NewStore returns an empty Store for one spec. It registers its own cleanup.
@@ -123,6 +124,30 @@ func RunStoreSuite(newStore NewStore) {
 		Expect(s.Add(ctx, plain, loops.Limits{})).To(Succeed())
 		got, _ = s.Get(ctx, "g2")
 		Expect(got.Grant).To(BeEmpty())
+	})
+
+	It("keeps who set up a loop through Add, Update and Get, and drops it when an update does", func() {
+		l := sample("sb1", "u1", "c1", 0)
+		by := &session.SetBy{Binding: "b1", Senders: []session.SetBySender{{ID: "U1", Username: "ada", Chat: "G1", Direct: true, Roles: []string{"r1"}}}}
+		l.SetBy = by
+		Expect(s.Add(ctx, l, loops.Limits{})).To(Succeed())
+		got, err := s.Get(ctx, "sb1")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got.SetBy).To(Equal(by))
+		got, err = s.Update(ctx, "sb1", func(c *loops.Loop) error {
+			c.Reason = "x"
+			return nil
+		})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got.SetBy).To(Equal(by), "an update that does not touch the record keeps it")
+		_, err = s.Update(ctx, "sb1", func(c *loops.Loop) error {
+			c.SetBy = nil
+			return nil
+		})
+		Expect(err).NotTo(HaveOccurred())
+		got, err = s.Get(ctx, "sb1")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got.SetBy).To(BeNil())
 	})
 
 	It("keeps the job fields of a wait through Add, Update and Get", func() {

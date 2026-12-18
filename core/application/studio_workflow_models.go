@@ -7,7 +7,9 @@ import (
 	"strings"
 
 	"github.com/mudler/LocalAI/core/backend"
+	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/schema"
+	"github.com/mudler/LocalAI/core/services/failover"
 	"github.com/mudler/LocalAI/core/services/studio/workflows/node"
 	"github.com/mudler/LocalAI/pkg/functions"
 	"github.com/mudler/LocalAI/pkg/functions/grammars"
@@ -18,7 +20,7 @@ import (
 // one alias hop, so an automation that references an alias gets the alias
 // target's full config instead of the alias stub's empty Backend.
 func (a *Application) decideForWorkflow(ctx context.Context, model string, req *schema.SystemOneRequest) (*schema.SystemOneResponse, error) {
-	return backend.NewDecisionRunner(model, a.resolvedAdapterConfig, a.modelLoader, a.applicationConfig).Decide(ctx, req)
+	return a.decisionRunner(model, a.resolvedAdapterConfig).Decide(ctx, req)
 }
 
 // extractForWorkflow is the JSON Extractor step's model call: one request
@@ -46,11 +48,22 @@ func (a *Application) extractForWorkflow(ctx context.Context, r node.ExtractRequ
 		runtime.Grammar = grammar
 	}
 	prompt := r.System + "\n\n" + r.Text
-	fn, err := backend.ModelInference(ctx, prompt, nil, nil, nil, nil, a.modelLoader, &runtime, a.backendLoader, a.applicationConfig, nil, "", "", nil, nil, nil, nil)
-	if err != nil {
-		return "", err
-	}
-	resp, err := fn()
+	var resp backend.LLMResponse
+	err := failover.Run(ctx, a.failoverManager, a.backendLoader, a.applicationConfig, &runtime,
+		func(ctx context.Context, served *config.ModelConfig, _ func()) error {
+			// A chain serves a target's config: it takes the step's settings.
+			step := *served
+			step.Temperature, step.Grammar = runtime.Temperature, runtime.Grammar
+			if step.Maxtokens == nil || *step.Maxtokens <= 0 || *step.Maxtokens > 4096 {
+				step.Maxtokens = runtime.Maxtokens
+			}
+			fn, err := backend.ModelInference(ctx, prompt, nil, nil, nil, nil, a.modelLoader, &step, a.backendLoader, a.applicationConfig, nil, "", "", nil, nil, nil, nil)
+			if err != nil {
+				return err
+			}
+			resp, err = fn()
+			return err
+		})
 	if err != nil {
 		return "", err
 	}

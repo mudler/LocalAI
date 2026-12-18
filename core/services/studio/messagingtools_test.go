@@ -15,9 +15,9 @@ import (
 )
 
 // The LocalAI groups in a chat that comes from a messaging app. The person who
-// writes there may not be the owner, but the owner's own permissions still
-// bound what the client tools can do, so the client group works there like in
-// a Studio chat; the admin group, which changes the server, never does.
+// writes there may not be the owner: the client group works there, within the
+// owner's own permissions, only for a sender who may ask for changes, and the
+// admin group, which changes the server, never does.
 var _ = Describe("the LocalAI groups in a messaging chat", func() {
 	ctx := context.Background()
 
@@ -28,6 +28,7 @@ var _ = Describe("the LocalAI groups in a messaging chat", func() {
 		Expect(err).NotTo(HaveOccurred())
 		rec, err := r.svc.CreateAs(ctx, owner, studio.CreateInput{Model: "m", AgentID: saved.ID}, studio.Origin{Kind: session.OriginConnector, ID: "binding"})
 		Expect(err).NotTo(HaveOccurred())
+		asAskingSender(r.svc, rec.ID)
 		return rec.ID
 	}
 
@@ -98,6 +99,9 @@ var _ = Describe("the LocalAI groups in a messaging chat", func() {
 		Expect(err).NotTo(HaveOccurred())
 		rec, err := r.svc.CreateAs(ctx, "root", studio.CreateInput{Model: "m", AgentID: saved.ID}, studio.Origin{Kind: origin, ID: "binding"})
 		Expect(err).NotTo(HaveOccurred())
+		if origin == session.OriginConnector {
+			asAskingSender(r.svc, rec.ID)
+		}
 		r.turnNames("root", rec.ID)
 		res := r.h.ResultsFor(tool)
 		Expect(res).To(HaveLen(1))

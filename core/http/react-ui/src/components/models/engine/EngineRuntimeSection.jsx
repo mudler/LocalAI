@@ -26,8 +26,6 @@ import { CommandPreview, PasteCommand } from './CommandTools'
 // eslint-disable-next-line no-unused-vars
 import QuickSetup from './QuickSetup'
 // eslint-disable-next-line no-unused-vars
-import PatchSwitches from './PatchSwitches'
-// eslint-disable-next-line no-unused-vars
 import DraftingSection from './DraftingSection'
 // eslint-disable-next-line no-unused-vars
 import PrefillBudgetField from './PrefillBudgetField'
@@ -84,7 +82,11 @@ export default function EngineRuntimeSection({ engine, model, values, onChange, 
   const { t } = useTranslation('modelEditor')
   const state = useEngineSchema(engine.id)
   const schema = state.schema
-  const blocks = useMemo(() => (schema ? groupItems(schema) : []), [schema])
+  // The speed switches are drawn in the Advanced fold of the quick setup, so
+  // the group of fields is left out when the quick setup is there.
+  const blocks = useMemo(() => (schema
+    ? groupItems(schema).filter(g => !(g.id === PATCHES_GROUP && schema.profiles.length > 0 && schema.speedRows.length > 0))
+    : []), [schema])
   const owned = useMemo(() => (schema ? ownedOptionNames(schema) : new Set()), [schema])
   const words = { engine: engine.name, binary: engine.binary || engine.name }
   const [flags, setFlags] = useStoredChoice(FLAGS_KEY, 'off', ['on', 'off'])
@@ -145,7 +147,10 @@ export default function EngineRuntimeSection({ engine, model, values, onChange, 
     })
     const changes = describeChanges(schema, values, draft)
     const ns = preset.profile ? 'profiles' : 'presets'
-    setApplied({ kind: 'preset', name: t(`engineSettings.${ns}.${preset.id}.name`, { defaultValue: preset.name }), changes })
+    const name = preset.speed
+      ? t('engineSettings.speed.applied', { row: t(`engineSettings.speed.rows.${preset.speed.row}`), level: t(`engineSettings.speed.levels.${preset.speed.level}`) })
+      : t(`engineSettings.${ns}.${preset.id}.name`, { defaultValue: preset.name })
+    setApplied({ kind: 'preset', name, changes })
   }
 
   const writePlacement = useCallback((entry) => commit(d => {
@@ -279,7 +284,10 @@ export default function EngineRuntimeSection({ engine, model, values, onChange, 
       )}
 
       {schema.profiles.length > 0 && (
-        <QuickSetup schema={schema} model={model} values={values} onPick={runPreset} readOnly={readOnly} draftPending={draftPending} />
+        <QuickSetup
+          schema={schema} model={model} values={values} onPick={runPreset} onWrite={write} onValidity={onFieldValidity}
+          readOnly={readOnly} draftPending={draftPending}
+        />
       )}
 
       {!readOnly && schema.presets.length > 0 && (
@@ -370,21 +378,7 @@ export default function EngineRuntimeSection({ engine, model, values, onChange, 
                 <fieldset className="rt-group" key={g.id} data-testid={`rt-group-${g.id}`}>
                   <legend className="rt-group__title">{groupTitle(g.id)}</legend>
                   {groupLead(g.id) && <p className="dk-hint rt-group__lead">{groupLead(g.id)}</p>}
-                  {g.id === PATCHES_GROUP
-                    ? (
-                      <PatchSwitches
-                        t={t}
-                        schema={schema}
-                        items={g.items}
-                        model={model}
-                        values={values}
-                        onPick={runPreset}
-                        onWrite={write}
-                        onValidity={onFieldValidity}
-                        readOnly={readOnly}
-                      />
-                    )
-                    : groupGrid(g)}
+                  {groupGrid(g)}
                 </fieldset>
               )))}
 

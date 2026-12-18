@@ -220,6 +220,10 @@ func (s *Incognito) AddPendingFrom(ctx context.Context, principal, chatID, text 
 	return s.pick(chatID).AddPendingFrom(ctx, principal, chatID, text, sender)
 }
 
+func (s *Incognito) AddPendingTyped(ctx context.Context, principal, chatID, text string) (Pending, error) {
+	return s.pick(chatID).AddPendingTyped(ctx, principal, chatID, text)
+}
+
 func (s *Incognito) Stranded(ctx context.Context, lined bool) ([]ReapedTurn, error) {
 	out, err := s.Store.Stranded(ctx, lined)
 	if err != nil {
@@ -233,12 +237,16 @@ func (s *Incognito) AddPendingTo(ctx context.Context, principal, chatID, text st
 	return s.pick(chatID).AddPendingTo(ctx, principal, chatID, text, to)
 }
 
+func (s *Incognito) AddPendingSetBy(ctx context.Context, principal, chatID, text string, to *session.Destination, by *session.SetBy) (Pending, error) {
+	return s.pick(chatID).AddPendingSetBy(ctx, principal, chatID, text, to, by)
+}
+
 func (s *Incognito) Pending(ctx context.Context, principal, chatID string) ([]Pending, error) {
 	return s.pick(chatID).Pending(ctx, principal, chatID)
 }
 
-func (s *Incognito) EditPending(ctx context.Context, principal, chatID, pendingID, text string) error {
-	return s.pick(chatID).EditPending(ctx, principal, chatID, pendingID, text)
+func (s *Incognito) EditPending(ctx context.Context, principal, chatID, pendingID, text string, typed bool) error {
+	return s.pick(chatID).EditPending(ctx, principal, chatID, pendingID, text, typed)
 }
 
 func (s *Incognito) CancelPending(ctx context.Context, principal, chatID, pendingID string) error {

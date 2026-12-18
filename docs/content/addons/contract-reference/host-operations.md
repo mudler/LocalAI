@@ -147,7 +147,8 @@ The rules:
 
 The answer is `{"result": ...}` or `{"error": {"code", "message"}}`. The error
 codes are `no_live_operation`, `scope`, `feature`, `unknown_op`, `bad_request`,
-`too_large`, `not_found`, `conflict`, `unavailable` and `not_committed` (only
+`too_large`, `not_found`, `conflict`, `agent_paused` (only `agent.run`: see
+[a paused agent](#a-paused-agent)), `unavailable` and `not_committed` (only
 for [registry credentials](#registry-credentials) and the
 [instance operations](#instance-operations)).
 
@@ -450,7 +451,9 @@ missing. Each is `{name, source, server}`:
   [`tool.call`](#toolcall-feature-level-25) runs. It is left out otherwise.
 
 A tool is listed when the person ticked it, it is still as they ticked it, and
-the act policy of the run does not refuse it. A tool that the policy checks by
+the act policy of the run does not refuse it. For an agent whose runs
+[follow its tools](#runs-that-follow-the-agents-tools-feature-level-40), a
+tool is listed when the person did not switch it off. A tool that the policy checks by
 action, such as `job`, is listed when some of its actions work. There is no
 description, schema, address or credential, no connector or add-on is named
 apart from what the tool name says, and no unticked tool is listed.
@@ -462,6 +465,39 @@ tools could not be read in about 15 seconds. Calls made while the tools of a
 delegation are being read share that reading. A host below feature level 24
 sends no `agents` at all. An empty list means a run
 has no tool. In Go, `DelegationAgentRef.ToolsKnown` tells the two apart.
+
+#### Runs that follow the agent's tools (feature level 40)
+
+By default a run has the tools that the person ticked, each as it was when they
+ticked it. With `"runTools": "agent"` in `capabilities.delegation`, the person
+can let the runs follow the agent instead:
+
+- A run has every tool of the agent except the ones the person switched off.
+  This includes a tool that the agent gets later, from the person, from an
+  add-on update or from a connected server, and a tool whose definition
+  changed. It applies to unattended runs, and the consent text says so.
+- A new setup starts in this mode. A stored setup keeps its ticked list until
+  the person switches it, and the page names the tools that the switch adds.
+- A tool that is switched off is not offered to the model and is refused when
+  called. It stays off when its name changes, for example when a second
+  connector brings the same name or an add-on update starts or stops replacing
+  a built-in tool. When the tool that was switched off is gone and another one
+  has its name, that one is also off until the person turns it on. The same
+  holds for a connector or MCP server that is deleted and added again, also
+  when its new title changes the tool names.
+- The act grants that the person confirmed, the approval gates and the tools
+  that never run in a run stay as they are. A grant that the agent gains later
+  is not held by the runs until the person saves again.
+- [`tool.call`](#toolcall-feature-level-25) still runs only tools that are in
+  the stored list and have not changed, never one that is switched off.
+
+When an update of the add-on removes `runTools`, the runs go back to the
+stored list, which is never wider. A later version that declares it again does
+not restore the mode: the person chooses it again on the setup page, and what
+they switched off stays off. In both modes a tool that cannot be listed
+now, for example because its add-on is not ready, stays in the stored choice.
+
+Manifests that declare `runTools` need `featureLevel: 40`.
 
 **`agent.run`** runs a saved agent that the person chose, with no live
 request. The run is an unattended run of the person, as a trigger run or an
@@ -568,6 +604,25 @@ its model calls count against the person's usage and quota.
   of a run are the agent's, and the tools of add-ons come from installed
   manifests only. An add-on that needs a tool call back that it does not
   declare uses `model.chat`.
+
+##### A paused agent
+
+A person can [pause]({{% relref "/features/chats-and-agents/chats-agents" %}}#pause-an-agent)
+a saved agent. While it is paused, `agent.run` for it (named by `agentId` or by
+`agentRole`) answers HTTP 409:
+
+```json
+{"error": {"code": "agent_paused", "message": "the agent is paused; it runs again when the person resumes it"}}
+```
+
+Match on the code. In Go, use `errors.As` to get a `*contract.HostError` and
+compare its `Code` with `contract.HostAgentPaused`. The refusal is not a
+failure of the run: nothing starts, no run is recorded and it does not count
+against the runs of an hour. Ask again later.
+
+A run that was [waiting in line](#agent-runs-that-wait-feature-level-28) when
+the person paused the agent never starts. `agent.result` answers it with
+`status: "failed"` and the reason `agent_paused: the agent is paused`.
 
 #### `tool.call` (feature level 25)
 
@@ -924,8 +979,10 @@ shown as its own words, as plain text.
 | `agentRoles` | at most 8 roles that a delegated agent can have: `id` (1 to 32 lower-case letters, digits or `-`, starting with a letter), `title` (1 to 60 characters), optional `description` (1 to 200) and `required`. Needs `agent.run` in `hostOperations` |
 | `notifyPurposes` | at most 8 purposes of the add-on's messages, with the same `id`, `title` and `description`. Needs `connector.notify` in `hostOperations`, or a [reminder source](#reminder-sources-feature-level-30) |
 
+| `runTools` | only `"agent"`: the add-on takes [runs that follow the agent's tools](#runs-that-follow-the-agents-tools-feature-level-40). Needs `agent.run` in `hostOperations` and `featureLevel: 40` |
+
 The block needs `featureLevel: 27`; a host below it does not install the
-add-on. At least one of the three parts must be there, and `agentSetup` must
+add-on. At least one of the four parts must be there, and `agentSetup` must
 suggest something.
 
 **Agent setup.** The person reads the suggestion and where each of their own
@@ -1049,8 +1106,8 @@ refuses these operations with a `conflict` that says so.
 
 | Route | Does |
 |---|---|
-| `GET /api/addons/{id}/delegation` | what the caller delegated: `{asks, delegation, binding, model, bindings, agent, agentTools, toolsChanged, reconfirm, agents, toolChoices, toolActs, agentGone, delegatedAgents, toolNamesShown, toolCalls, conversations, inbox}`, where `asks` are the delegated operations the manifest asks for, `bindings` the caller's connections that can carry a message, `agents` the caller's own saved agents and `toolChoices` the tools of one agent (`?agent=ID`, else the delegated agent; with `withAddon=true`, `withSkill=NAME` or `withGrant=GRANT`, the tools and grants the agent would have after that suggested change, with nothing written, so the person can tick tools before they apply it), each `{name, writes, hash, defaultOn}`, with `toolActs` the act grants of that agent. `hash` is an opaque digest of the tool as offered. `defaultOn` is true for a tool that a first choice ticks: one that only reads, does not read the caller's own data (their files, documents, collections, saved agents or the skills they wrote) and is not served by another add-on than `{id}`. A tool an add-on serves under a built-in name, such as `web_search`, is not known to only read, so it starts unticked. A stored choice does not follow `defaultOn`. `agentTools` are the allowed tools that are still the same, `toolsChanged` those whose source or definition changed, and `reconfirm` is true when a tool changed or the agent gained an act grant: saving the choice again confirms it, except for an agent saved with `keepChanged`. `delegatedAgents` lists every delegated agent as `{agent, roles, agentTools, toolsChanged, reconfirm, agentGone, toolsUnavailable}`; the top-level fields of the same names describe the first. Each tool choice also has `title`, `description` (the words of whoever serves the tool, plain text), `source` (the group it comes from: the built-in group, the add-on or the MCP server) and `sourceKind` (`builtin`, `addon` or `mcp`). `connections` are `{binding, purposes}`, the first one first; `purposes` and `roles` are what the add-on declares, each `{id, title, titles, description, descriptions}` (`required` on a role). `severalAgents` is true when more than one agent may be chosen. An agent whose tools cannot be read now, for example because its folder was deleted, does not fail the request: it is marked `toolsUnavailable` and `agentTools` are the stored names; `toolChoicesUnavailable` says the same of `toolChoices` |
-| `PUT /api/addons/{id}/delegation` | set `{binding, model, agent, agentTools, agentToolHashes, agentActs}`; each may be empty, all empty clear it. For several agents give `delegatedAgents`, a list of `{agent, agentTools, agentToolHashes, agentActs}` (at most 16, each once), in place of the last four; each is checked as a single one is, and one that fails stores nothing. More than one is refused unless the add-on declares `featureLevel: 24`. Set `keepChanged: true` on an agent of the list that the person did not review: its stored tools that changed and its stored act grants are kept, so those tools stay off and the read still says `reconfirm` for it. An agent that is already delegated and whose tools cannot be read now is kept as stored, with at most the tools named in `agentTools`; no tool can be added to it. `showToolNames: true` is the person's agreement that the add-on sees the [names of the ticked tools](#delegated-agent-tools); a write without it takes the agreement back. `toolCalls: true` (needs an agent), `conversations: true` and `inbox: true` are the three agreements above, each only for an add-on that asks for the operation; `inbox` is also allowed for an add-on that asks for `connector.notify`, as the place for a message that no connection can take. `connections`, a list of `{binding, purposes, default, channels}` (at most 8, each one of the caller's, once), sets the connections of the messages; `binding` may then be left out or must be the first. For an add-on that declares `notifyPurposes`, each connection carries one or more of them; otherwise there is one connection without purposes. Each item of `delegatedAgents` may have `roles`, declared roles, each on one agent at most. A write that leaves out `connections` but names the same first connection keeps the stored connections (with the purposes the add-on still declares), and an agent given without `roles` keeps its stored roles, so a page that knows neither does not widen or drop them; `roles: []` takes them away. An agent without a role stays delegated. The agents that hold a role are stored and listed first. Each tool choice that reads the caller's own files has `private: true` and is not one that `tool.call` runs. The write replaces the whole delegation. `agentToolHashes` gives the `hash` of each tool in `agentTools` and `agentActs` the `toolActs` that the person saw; when the agent changed since, the write is refused with `409` and the type `choice_changed`, and nothing is stored |
+| `GET /api/addons/{id}/delegation` | what the caller delegated: `{asks, delegation, binding, model, bindings, agent, agentTools, toolsChanged, reconfirm, agents, toolChoices, toolActs, agentGone, delegatedAgents, toolNamesShown, toolCalls, conversations, inbox}`, where `asks` are the delegated operations the manifest asks for, `bindings` the caller's connections that can carry a message, `agents` the caller's own saved agents and `toolChoices` the tools of one agent (`?agent=ID`, else the delegated agent; with `withAddon=true`, `withSkill=NAME` or `withGrant=GRANT`, the tools and grants the agent would have after that suggested change, with nothing written, so the person can tick tools before they apply it), each `{name, writes, hash, defaultOn}`, with `toolActs` the act grants of that agent. `hash` is an opaque digest of the tool as offered. `defaultOn` is true for a tool that a first choice ticks: one that only reads, does not read the caller's own data (their files, documents, collections, saved agents or the skills they wrote) and is not served by another add-on than `{id}`. A tool an add-on serves under a built-in name, such as `web_search`, is not known to only read, so it starts unticked. A stored choice does not follow `defaultOn`. `agentTools` are the allowed tools that are still the same, `toolsChanged` those whose source or definition changed, and `reconfirm` is true when a tool changed or the agent gained an act grant: saving the choice again confirms it, except for an agent saved with `keepChanged`. `delegatedAgents` lists every delegated agent as `{agent, roles, agentTools, toolsChanged, reconfirm, agentGone, toolsUnavailable, toolMode, excludedTools, unavailableTools}`; the top-level fields of the same names describe the first. Each tool choice also has `title`, `description` (the words of whoever serves the tool, plain text), `source` (the group it comes from: the built-in group, the add-on or the MCP server) and `sourceKind` (`builtin`, `addon` or `mcp`). `connections` are `{binding, purposes}`, the first one first; `purposes` and `roles` are what the add-on declares, each `{id, title, titles, description, descriptions}` (`required` on a role). `severalAgents` is true when more than one agent may be chosen. `inheritTools` is true when the add-on takes runs that follow the agent's tools. `toolMode` is `inherit` for an agent whose runs do, with the switched-off names in `excludedTools`. A stored tool that the agent does not list now is in `unavailableTools` and stays in `agentTools`; its tool choice has `unavailable: true`. A choice with `standIn: true` stands for an add-on that cannot work now and is not a tool of its own. An agent whose tools cannot be read now, for example because its folder was deleted, does not fail the request: it is marked `toolsUnavailable` and `agentTools` are the stored names; `toolChoicesUnavailable` says the same of `toolChoices` |
+| `PUT /api/addons/{id}/delegation` | set `{binding, model, agent, agentTools, agentToolHashes, agentActs}`; each may be empty, all empty clear it. For several agents give `delegatedAgents`, a list of `{agent, agentTools, agentToolHashes, agentActs}` (at most 16, each once), in place of the last four; each is checked as a single one is, and one that fails stores nothing. More than one is refused unless the add-on declares `featureLevel: 24`. Set `keepChanged: true` on an agent of the list that the person did not review: its stored tools that changed and its stored act grants are kept, so those tools stay off and the read still says `reconfirm` for it. An agent that is already delegated and whose tools cannot be read now is kept as stored, with at most the tools named in `agentTools`; no tool can be added to it. `showToolNames: true` is the person's agreement that the add-on sees the [names of the ticked tools](#delegated-agent-tools); a write without it takes the agreement back. `toolCalls: true` (needs an agent), `conversations: true` and `inbox: true` are the three agreements above, each only for an add-on that asks for the operation; `inbox` is also allowed for an add-on that asks for `connector.notify`, as the place for a message that no connection can take. `connections`, a list of `{binding, purposes, default, channels}` (at most 8, each one of the caller's, once), sets the connections of the messages; `binding` may then be left out or must be the first. For an add-on that declares `notifyPurposes`, each connection carries one or more of them; otherwise there is one connection without purposes. Each item of `delegatedAgents` may have `roles`, declared roles, each on one agent at most. A write that leaves out `connections` but names the same first connection keeps the stored connections (with the purposes the add-on still declares), and an agent given without `roles` keeps its stored roles, so a page that knows neither does not widen or drop them; `roles: []` takes them away. An agent without a role stays delegated. The agents that hold a role are stored and listed first. Each tool choice that reads the caller's own files has `private: true` and is not one that `tool.call` runs. The write replaces the whole delegation. `toolMode` (`inherit` or `list`) and `excludedTools` (at most 1024 names) set how the runs of an agent take their tools, also per item of `delegatedAgents`; `inherit` is refused unless the add-on declares `runTools`. A write without `toolMode` keeps the stored mode and every unavailable tool, and in the `inherit` mode switches off a stored tool that it leaves out. A write with `toolMode` states the whole choice. `agentToolHashes` gives the `hash` of each tool in `agentTools` and `agentActs` the `toolActs` that the person saw; when the agent changed since, the write is refused with `409` and the type `choice_changed`, and nothing is stored |
 | `DELETE /api/addons/{id}/delegation` | take everything back |
 | `GET /api/addons/{id}/agent-setup` | what the add-on suggests and where each of the caller's own agents stands: `{addon, suggestion, roles, agents}`. `suggestion` is `{skills, instructions, instructionsByLanguage, acts, maxInstructions}` (or `null`), each act `{grant, reason, reasons, widens}`. Each agent is `{id, name, revision, project, has, uses, delegated, roles}`: `has` is `{addon, skills, instructions, acts}` (what it already has of the suggestion, and the act grants it holds), `uses` is `{chats, chatsMore, automations}`. Needs the addons and agents features. An add-on without `capabilities.delegation` is `404` |
 | `POST /api/addons/{id}/agent-setup` | apply `{agent, revision, changes}` to one of the caller's own agents, all or none. Each change is `{op, value}`: `addAddon` (the add-on's ID), `addSkill` (a suggested skill), `appendInstructions` (the text as the person left it, only when the add-on suggests text), `grant` (a suggested act grant), or `removeAddon` (this add-on only), `removeSkill`, `removeInstructions` (text that stands on lines of its own, such as an appended paragraph; never part of a line), `revoke` (an act grant). The changes that take away are open to any version, so the person can undo what an earlier version suggested. At most 32. It answers `{agent, revision, applied, undo, has, reconfirm}`; `undo` is the request that takes the applied changes back. A `revision` that is not the agent's now is `409` `agent_changed`; an agent that is not the caller's own is `404`. Two applies of one agent on one server take turns; a save of the agent elsewhere at the same moment is the last to win, as for any two saves of an agent |

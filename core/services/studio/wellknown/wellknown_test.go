@@ -780,11 +780,19 @@ var _ = Describe("the chat background of ui.json", func() {
 		Entry("an SVG document", map[string]any{"image": "Pictures/a.svg"}),
 	)
 
-	It("checks both backgrounds in one file and names each bad one", func() {
-		data := []byte(`{"homeBackground":{"image":"../a.png"},"chatBackground":{"image":"/b.png"}}`)
+	It("checks all backgrounds in one file and names each bad one", func() {
+		data := []byte(`{"homeBackground":{"image":"../a.png"},"chatBackground":{"image":"/b.png"},"pageBackground":{"video":"../c.mp4"}}`)
 		_, errs := wellknown.Validate(wellknown.UI, data)
 		Expect(errs).To(ContainElement(ContainSubstring("homeBackground.image")))
 		Expect(errs).To(ContainElement(ContainSubstring("chatBackground.image")))
+		Expect(errs).To(ContainElement(ContainSubstring("pageBackground.video")))
+	})
+
+	It("validates radial gradients and grain on other pages", func() {
+		_, errs := wellknown.Validate(wellknown.UI, []byte(`{"pageBackground":{"gradient":{"type":"radial","from":"#123456","to":"#abcdef"},"grain":0.2}}`))
+		Expect(errs).To(BeEmpty())
+		_, errs = wellknown.Validate(wellknown.UI, []byte(`{"pageBackground":{"grain":1.1}}`))
+		Expect(errs).NotTo(BeEmpty())
 	})
 
 	It("describes the chat background with the same keys as the Home one", func() {

@@ -71,8 +71,13 @@ var _ = Describe("messages that wait for the next turn", func() {
 				}()
 				// Wait until Stop has marked the turn. The turn winds down slowly,
 				// so it still runs when Send looks at it again.
+				// The probe carries a file: a running turn refuses it before it
+				// reaches the harness or the queue. A plain message that passes
+				// the check just before Stop marks the turn would queue behind
+				// the turn, which only ends after this hook returns.
+				probe := session.Message{Text: "probe", Files: []session.Upload{{Name: "probe.txt"}}}
 				Eventually(func() error {
-					return chat.Send(context.Background(), session.Message{Text: "probe"})
+					return chat.Send(context.Background(), probe)
 				}).Should(MatchError(ContainSubstring("stopping")))
 				time.AfterFunc(100*time.Millisecond, release)
 			}

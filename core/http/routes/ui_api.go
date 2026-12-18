@@ -1055,11 +1055,11 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 			} else if isAlias {
 				effective, entry.AliasOf = resolved, cfg.Alias
 			}
-			entry.Capabilities = effective.KnownUsecaseStrings
+			entry.Capabilities = effective.UsecaseStrings()
 			entry.UpscaleScale = config.UpscaleScaleFromOptions(*effective)
 			entry.ThreeDOperations = effective.ThreeDOperations()
 			entry.Backend = effective.Backend
-			if entry.Remote = config.IsRemoteBackend(effective.Backend); entry.Remote {
+			if entry.Remote = effective.ServesRemotely(); entry.Remote {
 				if showRemoteID {
 					entry.RemoteID = effective.Proxy.Remote
 				}
@@ -1075,8 +1075,9 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 			entry.ContextSize = corebackend.EffectiveRequestContextSize(sized)
 			entry.VoiceCloning = config.VoiceCloningForModel(effective)
 			entry.LoadedOn = loadedByModel[effective.Name]
-			entry.Loaded = resident[effective.Name] || len(entry.LoadedOn) > 0
-			entry.MCP = !appConfig.DisableMCP && effective.MCP.HasMCPServers()
+			entry.Loaded = effective.ResidentIn(resident) || len(entry.LoadedOn) > 0
+			mcp := effective.EffectiveMCP()
+			entry.MCP = !appConfig.DisableMCP && mcp.HasMCPServers()
 			result = append(result, entry)
 		}
 		for _, name := range modelsWithoutConfig {

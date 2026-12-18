@@ -307,6 +307,10 @@
           "label": "Fondo del chat",
           "help": "Un color, un degradado o una imagen de tus archivos detrás de tus chats. Las demás páginas no cambian."
         },
+        "pageBackground": {
+          "label": "Otras páginas",
+          "help": "En todas las páginas salvo Inicio y el chat."
+        },
         "look": {
           "label": "Aspecto",
           "help": "Fuente, esquinas, mensajes y código, de listas fijas."
@@ -329,7 +333,12 @@
     "details": "Detalles",
     "bg": {
       "kind": "Tipo de fondo",
+      "shape": "Forma",
+      "linear": "Lineal",
+      "radial": "Radial",
+      "grain": "Grano {{n}}%",
       "kinds": {
+        "theme": "Tema",
         "none": "Ninguno",
         "color": "Color",
         "gradient": "Degradado",

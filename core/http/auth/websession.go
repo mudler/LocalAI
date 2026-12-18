@@ -47,6 +47,25 @@ func HasToolContext(h http.Header) bool {
 	return false
 }
 
+// IsOwnTab reports whether the request is a fetch by the web UI in a person's
+// own browser tab: the web UI's credential (IsWebSession) and no API key or
+// credential header, no tool marker, and a same-origin fetch. It cannot tell
+// the web UI's code from a person's click; a caller that needs that asks for a
+// header of its own besides. Without authentication (authOn false) a local
+// program can send the same headers.
+func IsOwnTab(c echo.Context, authOn bool) bool {
+	r := c.Request()
+	for _, name := range []string{"Authorization", "X-Api-Key", "Xi-Api-Key"} {
+		if r.Header.Get(name) != "" {
+			return false
+		}
+	}
+	if GetAPIKey(c) != nil || !IsWebSession(c, authOn) {
+		return false
+	}
+	return !HasToolContext(r.Header) && SameOriginFetch(r)
+}
+
 // SameOriginFetch reports whether r is a same-origin fetch of this page's
 // own code. With Sec-Fetch-Site it must be same-origin, with destination
 // empty and mode cors or same-origin. Browsers omit Sec-Fetch-* over plain

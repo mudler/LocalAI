@@ -249,7 +249,7 @@ var _ = Describe("a sandbox that takes longer to make than a call waits", func()
 		mu.Lock()
 		defer mu.Unlock()
 		Expect(first).To(HaveLen(seen))
-		Expect(second).To(ContainElement(ContainSubstring("Still preparing the sandbox")))
+		Expect(second).To(ContainElement(ContainSubstring("Still preparing files")))
 	})
 
 	It("tells the next call why the creation failed, and the one after starts again", func() {

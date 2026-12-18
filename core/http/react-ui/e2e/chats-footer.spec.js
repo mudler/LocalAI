@@ -264,9 +264,11 @@ test.describe('Chat status line', () => {
     await expect(live(page)).toContainText('after 40 steps')
 
     const posted = []
+    const marks = []
     await page.route(/\/api\/chats\/c1\/messages(\?.*)?$/, (route) => {
       if (route.request().method() !== 'POST') return route.fallback()
       posted.push(route.request().postDataJSON())
+      marks.push(route.request().headers()['x-localai-typed'])
       return route.fulfill({ json: { started: true } })
     })
     const button = page.getByTestId('chat-continue')
@@ -274,6 +276,12 @@ test.describe('Chat status line', () => {
     await button.click()
     await expect.poll(() => posted.length).toBe(1)
     expect(posted[0].text).toBe('Continue from where you stopped.')
+    // Only words from the composer say that a person typed them: in a messaging
+    // chat that mark gives a message the MCP and LocalAI tools.
+    await page.getByTestId('chat-input').fill('and now?')
+    await page.getByTestId('chat-input').press('Enter')
+    await expect.poll(() => posted.length).toBe(2)
+    expect(marks).toEqual([undefined, 'true'])
   })
 
   test('a done turn has no Continue button', async ({ page }) => {

@@ -34,6 +34,13 @@ curl -s -X PATCH localhost:8080/api/chats/3f1c... \
   -d '{"title": "Trip plans"}'
 ```
 
+The send returns as soon as the message is stored and the turn is taken. The
+server builds the tools of the chat and starts the model loop inside the turn,
+so a `200` with `"started": true` does not mean that the loop started. When the
+start fails, the turn ends as failed: the event stream has an `error` event, the
+transcript keeps your message and a failure line, and the next turn gives the
+model the message it did not get. A stop works while the loop starts.
+
 The reply is not in that response. Read it from the event stream or from the
 transcript:
 
@@ -69,6 +76,14 @@ go on: the `resync` event carries the id of the newest event known, when there
 is one, and the live events follow it. A gap in the numbers of the live events
 is filled from the ring in the same way.
 
+The transcript gets the line of a tool call when the call ends. So a stream with
+no resume point (a page that was opened or reloaded), and one after a `resync`,
+first gets the `tool_start` and the latest `tool_progress` of each running call.
+These copies have no id, and a `tool_start` can arrive twice for one `call_id`:
+ignore the second. In a cluster the server that serves the stream asks the server
+that runs the turn; if that one does not answer, the running call shows only when
+it ends.
+
 A user can have 8 event streams open on one chat on one server; one more gets
 HTTP 429 until one closes. The counter `localai_chat_event_resyncs_total` counts
 the reconnects that got a `resync`, by `reason`: `local` (the ring of this server
@@ -91,6 +106,22 @@ empty, because the turn's changes are already kept call by call.
 
 A chat is named after the first line of its first message, unless you gave it a
 title. To rename it, see [Settings, rename and model change](#settings-rename-and-model-change).
+
+### Start a chat with its sandbox profile and network
+
+`POST /api/chats` takes `sandbox_profile` and `network`, so that no other
+request comes before the first message. They take the values of
+`PUT /api/chats/{id}/sandbox-profile` and `PUT /api/chats/{id}/egress`, with the
+same checks and errors. A value that the server refuses refuses the whole
+request, and no chat is created.
+
+```bash
+curl -s localhost:8080/api/chats -H 'Content-Type: application/json' -d '{
+  "model": "my-model",
+  "sandbox_profile": "media",
+  "network": "off"
+}'
+```
 
 ### Start a chat with its switches
 
@@ -183,6 +214,9 @@ chips a sent message has. Until it is delivered you can change or remove it:
 curl -X PATCH  .../api/chats/3f1c.../pending/p2 -H 'Content-Type: application/json' -d '{"text": "Use euros."}'
 curl -X DELETE .../api/chats/3f1c.../pending/p2
 ```
+
+In the chat of a messaging bot, the message of a sender that waits runs with that
+sender's rights, so only the web page can change it: an API request gets `400`.
 
 Once a message has reached the model, both calls answer `409`. A
 `pending_delivered` event tells you when that happened.

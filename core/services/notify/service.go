@@ -69,6 +69,7 @@ func (s *Service) Upsert(ctx context.Context, n Notification, mode UpsertMode) (
 	if err != nil {
 		return Notification{}, "", err
 	}
+	got.ToChat = n.ToChat // the store does not keep it
 	switch {
 	case res.Announced() && mode != ModeSetQuiet:
 		s.fan.Publish(got.Principal, got)

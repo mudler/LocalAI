@@ -577,7 +577,8 @@ export function useServerChat({ seed = null } = {}) {
   }, [])
 
   // command: { skill } or { agent } of a message typed as a slash command.
-  const send = useCallback((id, text, attached = [], command) => {
+  // options.typed: the words are what the person typed (see chatsApi.send).
+  const send = useCallback((id, text, attached = [], command, options) => {
     setError('')
     // Shown before anything goes out, unless the page showed it already (the
     // first message of a new chat).
@@ -586,7 +587,7 @@ export function useServerChat({ seed = null } = {}) {
     setSending(o => (o && o.key === entry.key && !o.chatId ? { ...o, chatId: id } : o))
     const run = async () => {
       try {
-        const res = await chatsApi.send(id, text, attached, command)
+        const res = await chatsApi.send(id, text, attached, command, options)
         // Another chat may be open by now: its state is not this chat's.
         if (res.started && activeRef.current === id) setDetail(d => (d ? { ...d, running: true } : d))
         await refreshChat(id)

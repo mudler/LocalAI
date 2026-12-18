@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"sync/atomic"
+	"time"
 
 	"github.com/mudler/LocalAI/core/services/studio"
 	"github.com/mudler/LocalAI/core/services/studio/mcpconns"
@@ -76,14 +77,23 @@ var _ = Describe("mandatory policy on session turns", func() {
 		Expect(turn(svc, alice, id).Last).To(Equal(store.TurnFailed))
 	})
 
-	It("rejects priming before starting the harness and preserves the owner cause", func() {
+	It("fails the turn before the harness starts and preserves the owner cause", func() {
 		ownerErr := errors.New("owner policy unavailable")
 		svc, h := newToolService(sayOK, func(d *studio.Deps) {
 			d.ToolPins = func(context.Context) (map[string]string, error) { return nil, fmt.Errorf("read owner: %w", ownerErr) }
 		})
 		id := create(svc, alice)
-		_, err := svc.Send(context.Background(), alice, id, "must not start")
-		Expect(errors.Is(err, ownerErr)).To(BeTrue(), "priming must return the mandatory policy cause, got %v", err)
+		events, cancel, err := svc.Events(context.Background(), alice, id)
+		Expect(err).NotTo(HaveOccurred())
+		defer cancel()
+		// The harness starts inside the turn, so the send is taken and the
+		// turn fails with the cause.
+		sent(svc, alice, id, "must not start")
+		var fatal session.Event
+		Eventually(events, 20*time.Second).Should(Receive(&fatal, And(HaveField("Kind", session.KindError), HaveField("Fatal", true))))
+		Expect(fatal.Detail).To(ContainSubstring("owner policy unavailable"))
+		idle(svc, alice, id)
+		Expect(turn(svc, alice, id).Last).To(Equal(store.TurnFailed))
 		Expect(h.ToolNames(id)).To(BeNil(), "priming must fail before harness Start")
 		Expect(h.Sent(id)).To(BeEmpty())
 		Expect(h.Results()).To(BeEmpty())

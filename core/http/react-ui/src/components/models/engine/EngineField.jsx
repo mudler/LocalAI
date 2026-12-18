@@ -103,6 +103,11 @@ export default function RuntimeField({ item, values, onWrite, onValidity, readOn
       {item.env && <code className="rt-flag rt-flag--hint" data-testid={`${id}-env`}>{item.env}</code>}
       {patch && <code className="rt-flag rt-flag--hint" data-testid={`${id}-option`}>{item.option}</code>}
       {doc && <MoreText text={doc} rest={details} />}
+      {patch && item.changesOutput && item.quality && (
+        <p className="rt-field__quality" data-testid={`${id}-quality`}>
+          {t(`engineSettings.speed.qualityOf.${item.option}`, { defaultValue: item.quality })}
+        </p>
+      )}
     </div>
   )
   // The hardware a setting changes, so nobody expects a Metal switch to do
@@ -113,6 +118,12 @@ export default function RuntimeField({ item, values, onWrite, onValidity, readOn
   const hardware = item.hardware && !placed && (
     <Tag icon="cpu" title={t('engineSettings.hardware', { hardware: item.hardware })} testId={`${id}-hardware`}>
       {item.hardware}
+    </Tag>
+  )
+  // Whether the switch keeps the text exact or can change it slightly.
+  const exactness = patch && (
+    <Tag tone={item.changesOutput ? 'warn' : 'neutral'} testId={`${id}-exactness`}>
+      {t(`engineSettings.speed.${item.changesOutput ? 'changesOutput' : 'exact'}`)}
     </Tag>
   )
   const environment = patch?.report?.kind === 'environment' ? patch.report : null
@@ -241,12 +252,13 @@ export default function RuntimeField({ item, values, onWrite, onValidity, readOn
   const grouped = Boolean(item.named) || item.type === 'bool' || (item.type === 'enum' && item.enum.length <= 3)
   return (
     <div className="dk-field rt-field" data-testid={`${id}-field`}>
-      {hardware
+      {hardware || exactness
         ? (
           <div className="rt-field__head">
             {grouped
               ? <span className="dk-label" id={`${id}-label`}>{label}</span>
               : <label className="dk-label" id={`${id}-label`} htmlFor={id}>{label}</label>}
+            {exactness}
             {hardware}
           </div>
         )

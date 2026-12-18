@@ -131,6 +131,28 @@ var profiles = []es.Preset{
 		Settings:    map[string]any{"parallel": nil, "paged_kv": nil, "paged_preempt": nil},
 	},
 	{
+		ID: "streams2", Name: "2 streams", Profile: true, Set: es.ProfileSetConcurrency, Streams: 2,
+		Description: "2 slots with paged serving: two requests at once, and a request waits instead of failing when the KV cache is full. On a GPU with 4 to 8 GiB, Default already picks 2.",
+		BestFor:     "You and one more person or tool.",
+		Settings:    map[string]any{"parallel": 2, "paged_kv": true, "paged_preempt": true},
+		Memory: map[es.MemoryKind]es.PresetMemory{
+			es.MemoryUnified:  {Settings: hostBounds, MinMemory: minUnified},
+			es.MemoryDiscrete: {MinMemory: minDiscrete},
+			es.MemorySystem:   {Settings: hostBounds, MinMemory: minSystem},
+		},
+	},
+	{
+		ID: "streams4", Name: "4 streams", Profile: true, Set: es.ProfileSetConcurrency, Streams: 4,
+		Description: "4 slots with paged serving: requests share the KV cache and wait instead of failing when it is full. On a GPU with 8 to 32 GiB, Default already picks 4.",
+		BestFor:     "A small group, or a person with a few tools at once.",
+		Settings:    map[string]any{"parallel": 4, "paged_kv": true, "paged_preempt": true},
+		Memory: map[es.MemoryKind]es.PresetMemory{
+			es.MemoryUnified:  {Settings: hostBounds, MinMemory: minUnified},
+			es.MemoryDiscrete: {MinMemory: minDiscrete},
+			es.MemorySystem:   {Settings: hostBounds, MinMemory: minSystem},
+		},
+	},
+	{
 		ID: "streams8", Name: "8 streams", Profile: true, Set: es.ProfileSetConcurrency, Streams: 8,
 		Description: "8 slots with paged serving: requests share the KV cache and wait instead of failing when it is full.",
 		BestFor:     "A team chatting with one model.",

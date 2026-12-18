@@ -54,7 +54,7 @@ func RegisterOpenAIRoutes(app *echo.Echo,
 	// chat
 	chatCompressor := compressionservice.New(
 		compressionservice.CounterFunc(tokens.CountMessages),
-		compressionservice.NewInferenceSummarizer(application.ModelConfigLoader(), application.ModelLoader(), application.ApplicationConfig()),
+		compressionservice.NewInferenceSummarizer(application.ModelConfigLoader(), application.ModelLoader(), application.ApplicationConfig(), application.FailoverManager()),
 	)
 	chatHandler := openai.ChatEndpoint(application.ModelConfigLoader(), application.ModelLoader(), application.TemplatesEvaluator(), application.ApplicationConfig(), agentControl, application.LocalAIAssistant(), application.AddonToolProvider(), chatCompressor, application.AuthDB())
 	chatMiddleware := []echo.MiddlewareFunc{

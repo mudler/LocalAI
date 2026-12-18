@@ -106,6 +106,10 @@ func (c *Connectors) checkAttach(ctx context.Context, x session.Access, b connec
 // sent, because the file or the access can change in between; this one lets
 // the model tell the person at once why a file cannot go.
 func (c *Connectors) attachFile(ctx context.Context, x session.Access, b connectors.Binding, raw json.RawMessage) (string, error) {
+	if c.svc.turnTo(x.Actor().Principal, x.Actor().ChatID).IsWebOnly() {
+		// A mark would wait and go out with the answer to a sender.
+		return "", errors.New("this turn answers on the web page only, so no file goes to the messaging app; the person sees the files of this chat there")
+	}
 	in, err := session.DecodeArgs[struct{ Path string }](raw)
 	if err != nil {
 		return "", err

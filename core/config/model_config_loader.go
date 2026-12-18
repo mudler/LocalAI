@@ -460,7 +460,7 @@ func (bcl *ModelConfigLoader) GetModelConfig(m string) (ModelConfig, bool) {
 	bcl.Lock()
 	defer bcl.Unlock()
 	v, exists := bcl.configs[m]
-	return v, exists
+	return bcl.withChainTargetsLocked(v), exists
 }
 
 // HasModelConfig reports whether the loader holds a config named name, as
@@ -477,7 +477,7 @@ func (bcl *ModelConfigLoader) GetAllModelsConfigs() []ModelConfig {
 	defer bcl.Unlock()
 	var res []ModelConfig
 	for _, v := range bcl.configs {
-		res = append(res, v)
+		res = append(res, bcl.withChainTargetsLocked(v))
 	}
 
 	slices.SortStableFunc(res, func(a, b ModelConfig) int {
@@ -528,6 +528,7 @@ func (bcl *ModelConfigLoader) GetModelConfigsByFilterContext(ctx context.Context
 
 	for n, v := range bcl.configs {
 		count++
+		v = bcl.withChainTargetsLocked(v)
 		if filter(n, &v) {
 			res = append(res, v)
 		}
@@ -763,8 +764,31 @@ var failoverUsecases = []ModelConfigUsecase{
 	FLAG_SOUND_CLASSIFICATION,
 }
 
+// RouterChainCandidate returns the first candidate or fallback of a router
+// that is a failover chain. Such a router cannot be a chain target.
+func RouterChainCandidate(cfg *ModelConfig, lookup func(string) (ModelConfig, bool)) (string, bool) {
+	if !cfg.HasRouter() {
+		return "", false
+	}
+	names := []string{cfg.Router.Fallback}
+	for _, c := range cfg.Router.Candidates {
+		names = append(names, c.Model)
+	}
+	for _, name := range names {
+		m, ok := lookup(name)
+		if ok && m.IsAlias() {
+			m, ok = lookup(m.Alias)
+		}
+		if ok && m.IsFailover() {
+			return name, true
+		}
+	}
+	return "", false
+}
+
 // ValidateFailoverTargets checks that every target of a chain exists and is
-// not itself a chain. Alias targets are allowed and resolve one hop.
+// not a chain, or a router that routes to one. Alias targets are allowed and
+// resolve one hop.
 func (bcl *ModelConfigLoader) ValidateFailoverTargets(cfg *ModelConfig) error {
 	return validateFailoverTargets(cfg, bcl.GetModelConfig)
 }
@@ -792,6 +816,9 @@ func validateFailoverTargets(cfg *ModelConfig, lookup func(string) (ModelConfig,
 		}
 		if target.IsFailover() {
 			return fmt.Errorf("failover chain %q: target %q is a chain (chains do not nest)", cfg.Name, t.Model)
+		}
+		if chain, ok := RouterChainCandidate(&target, lookup); ok {
+			return fmt.Errorf("failover chain %q: target %q is a router that routes to the chain %q (chains do not nest)", cfg.Name, t.Model, chain)
 		}
 	}
 	return nil

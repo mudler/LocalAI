@@ -1,5 +1,5 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
-// "Send my reminders and run results to": a choice among the people and the
+// "Send my reminders and notices to": a choice among the people and the
 // channels the bot already knows, with the raw ID as a fallback for a saved ID
 // it does not know and for one the owner types. The saved field does not
 // change: notify_chat is the ID of the chat.

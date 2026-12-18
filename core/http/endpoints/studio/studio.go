@@ -19,12 +19,14 @@ import (
 	"github.com/mudler/LocalAI/core/services/addons/gateway"
 	studiosvc "github.com/mudler/LocalAI/core/services/studio"
 	"github.com/mudler/LocalAI/core/services/studio/agents"
+	"github.com/mudler/LocalAI/core/services/studio/egress"
 	"github.com/mudler/LocalAI/core/services/studio/files"
 	"github.com/mudler/LocalAI/core/services/studio/pages"
 	"github.com/mudler/LocalAI/core/services/studio/projects"
 	"github.com/mudler/LocalAI/core/services/studio/session"
 	"github.com/mudler/LocalAI/core/services/studio/store"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
+	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
 
 // Errors a ModelChecker returns.
@@ -66,6 +68,9 @@ type Handlers struct {
 	clock func() time.Time
 	// incognito reads the incognito setting (see WithIncognito).
 	incognito func() schema.ChatsIncognito
+	// authOn says whether requests are authenticated; nil means that no
+	// message counts as typed (see WithTypedMessages).
+	authOn func() bool
 }
 
 // New returns the handlers. A nil models skips the model check.
@@ -94,6 +99,26 @@ func WithUserLookup(exists func(ctx context.Context, id string) (bool, error)) H
 // it the list says nothing and the page offers no incognito chat.
 func WithIncognito(setting func() schema.ChatsIncognito) HandlerOption {
 	return func(h *Handlers) { h.incognito = setting }
+}
+
+// TypedHeader is what the composer of the web UI adds to a message that a
+// person typed there. Nothing else in the web UI sends it: a suggestion, a
+// page, an app and the voice mode post without it, and so does everything the
+// server posts by itself.
+const TypedHeader = "X-LocalAI-Typed"
+
+// WithTypedMessages lets the message routes tell what a person typed at the web
+// UI (see typedAtWebUI). authOn says whether the server authenticates requests.
+// Without this option no message counts as typed.
+func WithTypedMessages(authOn func() bool) HandlerOption {
+	return func(h *Handlers) { h.authOn = authOn }
+}
+
+// typedAtWebUI reports whether the request carries words that the signed-in
+// person typed in their own browser tab. In a messaging chat such a message
+// gets the MCP and LocalAI tools.
+func (h *Handlers) typedAtWebUI(c echo.Context) bool {
+	return h.authOn != nil && c.Request().Header.Get(TypedHeader) == "true" && auth.IsOwnTab(c, h.authOn())
 }
 
 // WithClock sets the clock that the trigger hook reads, for a spec that moves
@@ -153,6 +178,7 @@ var chatRules = []errRule{
 	fixed(http.StatusConflict, typeConflict, "a turn is running; stop it first", studiosvc.ErrChatBusy),
 	fixed(http.StatusTooManyRequests, "rate_limit_error", "too many open event streams on this chat; close one first", studiosvc.ErrTooManyStreams),
 	sentinelText(http.StatusTooManyRequests, "agent_queue_full", studiosvc.ErrAgentQueueFull),
+	fixed(http.StatusConflict, contract.HostAgentPaused, studiosvc.AgentPausedText, studiosvc.ErrAgentPaused),
 	fixed(http.StatusConflict, "agent_folder_limit", "This agent cannot start because its file access exceeds the folder limit. Ask an administrator to reduce the shared folders available to you, then try again.", studiosvc.ErrAgentFolderLimit),
 	fixed(http.StatusConflict, "agent_folder_missing", "The folder of this agent is missing. Choose a folder in the agent's settings.", studiosvc.ErrAgentFolderMissing),
 	fixed(http.StatusConflict, "project_folders_changed", studiosvc.ProjectFoldersChangedText, studiosvc.ErrProjectFoldersChanged),
@@ -331,7 +357,8 @@ func (h *Handlers) Create(c echo.Context) error {
 		}
 	}
 	user := userID(c)
-	in := studiosvc.CreateInput{Title: req.Title, Model: req.Model, AgentID: req.AgentID, Assistant: req.Assistant, ProjectID: req.ProjectID, Collections: req.Collections}
+	in := studiosvc.CreateInput{Title: req.Title, Model: req.Model, AgentID: req.AgentID, Assistant: req.Assistant, ProjectID: req.ProjectID, Collections: req.Collections,
+		SandboxProfile: req.SandboxProfile, Network: egress.Preset(req.Network)}
 	if sw := req.Switches; sw != nil {
 		in.Switches = studiosvc.Switches{AddonsOff: sw.AddonsOff, McpOff: sw.McpOff, BuiltinsOff: sw.BuiltinsOff, BuiltinsOn: sw.BuiltinsOn, SkillsOff: sw.SkillsOff, PluginsOff: sw.PluginsOff, Connections: sw.Connections}
 	}
@@ -623,6 +650,7 @@ func (h *Handlers) Send(c echo.Context) error {
 		cmd = studiosvc.Command{Skill: req.Skill, Agent: req.Agent}
 	}
 	cmd.Skill, cmd.Agent = strings.TrimSpace(cmd.Skill), strings.TrimSpace(cmd.Agent)
+	cmd.Typed = h.typedAtWebUI(c)
 	// The text of a message sent with a skill or a plugin command is what
 	// the person typed after its name: its arguments, before any MCP context
 	// joins the text.
@@ -658,7 +686,11 @@ func (h *Handlers) EditPending(c echo.Context) error {
 	if err := c.Bind(&req); err != nil || req.Text == "" {
 		return fail(c, http.StatusBadRequest, "invalid_request_error", "text is required")
 	}
-	if err := h.svc.EditPending(c.Request().Context(), userID(c), c.Param("id"), c.Param("pid"), req.Text); err != nil {
+	edit := h.svc.EditPending
+	if h.typedAtWebUI(c) {
+		edit = h.svc.EditTypedPending
+	}
+	if err := edit(c.Request().Context(), userID(c), c.Param("id"), c.Param("pid"), req.Text); err != nil {
 		return failFor(c, err)
 	}
 	return c.JSON(http.StatusOK, map[string]bool{"updated": true})
@@ -734,7 +766,7 @@ func (h *Handlers) Stop(c echo.Context) error {
 
 // Events streams the conversation's live events.
 // @Summary Stream a chat's events.
-// @Description Server-sent events: text, reasoning, tool_start, tool_end, checkpoint, turn_start, turn_end, error, pending_delivered, sub_agent_done, compacted (the context was compacted, by the chat or by POST compact; before and after are token counts), cleared (the context was cleared; read the transcript again), paused (the tool loop reached its step limit, chats_max_iterations; steps is the limit), goal (the chat's goal changed; text is its state, empty when cleared: read the chat again), files and loops (the loops of the chat changed; read GET /api/chats/{id}/loops). The events of a running turn carry an id ("<run>.<n>"). Send the last id back as the Last-Event-ID header or the after query parameter to get the events you missed, then the live ones. A "resync" event means the server cannot give them (the id is of another run, is too old, or the server that runs the turn is gone or does not answer): read the transcript, and go on from the id of the resync event. Without an id the stream starts from now; read the transcript for what came before.
+// @Description Server-sent events: text, reasoning, tool_start, tool_end, checkpoint, turn_start, turn_end, error, pending_delivered, sub_agent_done, compacted (the context was compacted, by the chat or by POST compact; before and after are token counts), cleared (the context was cleared; read the transcript again), paused (the tool loop reached its step limit, chats_max_iterations; steps is the limit), goal (the chat's goal changed; text is its state, empty when cleared: read the chat again), files and loops (the loops of the chat changed; read GET /api/chats/{id}/loops). The events of a running turn carry an id ("<run>.<n>"). Send the last id back as the Last-Event-ID header or the after query parameter to get the events you missed, then the live ones. A "resync" event means the server cannot give them (the id is of another run, is too old, or the server that runs the turn is gone or does not answer): read the transcript, and go on from the id of the resync event. Without an id the stream starts from now; read the transcript for what came before. The transcript does not hold a tool call that still runs: such a stream (and one after a resync) first gets the tool_start and the latest tool_progress of each running call, with no id, so a start can arrive twice for one call_id.
 // @Tags chats
 // @Param id path string true "conversation id"
 // @Param after query string false "resume after this event id"

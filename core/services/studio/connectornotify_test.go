@@ -35,7 +35,7 @@ var _ = Describe("The notification chat of a connection", func() {
 
 		waitFor("the answer to the person's message", func() bool { return len(bot.answers()) == 1 })
 		By("a run result is not sent to a chat that was only allowed")
-		r.conns.Forward(ctx, notify.Notification{Principal: alice, Source: notify.SourceTrigger, Title: "Nightly failed", Body: "x"})
+		r.conns.Forward(ctx, notify.Notification{Principal: alice, Source: notify.SourceTrigger, ToChat: true, Title: "Nightly failed", Body: "x"})
 		time.Sleep(150 * time.Millisecond)
 		Expect(bot.answers()).To(HaveLen(1), "only the answer to the person's own message")
 
@@ -63,7 +63,7 @@ var _ = Describe("The notification chat of a connection", func() {
 		Expect(v.Using.Chat).To(BeEmpty())
 		Expect(v.Choices).To(HaveLen(2))
 		waitFor("both answered", func() bool { return len(bot.answers()) == 2 })
-		r.conns.Forward(ctx, notify.Notification{Principal: alice, Source: notify.SourceTrigger, Title: "t", Body: "b"})
+		r.conns.Forward(ctx, notify.Notification{Principal: alice, Source: notify.SourceTrigger, ToChat: true, Title: "t", Body: "b"})
 		time.Sleep(150 * time.Millisecond)
 		Expect(bot.answers()).To(HaveLen(2), "no notice was sent")
 	})

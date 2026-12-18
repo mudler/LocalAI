@@ -9,6 +9,7 @@ import (
 	"github.com/mudler/LocalAI/core/backend"
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/schema"
+	"github.com/mudler/LocalAI/core/services/failover"
 	"github.com/mudler/LocalAI/pkg/functions"
 	"github.com/mudler/LocalAI/pkg/model"
 )
@@ -19,10 +20,11 @@ type InferenceSummarizer struct {
 	configs *config.ModelConfigLoader
 	models  *model.ModelLoader
 	app     *config.ApplicationConfig
+	chains  *failover.Manager
 }
 
-func NewInferenceSummarizer(configs *config.ModelConfigLoader, models *model.ModelLoader, app *config.ApplicationConfig) *InferenceSummarizer {
-	return &InferenceSummarizer{configs: configs, models: models, app: app}
+func NewInferenceSummarizer(configs *config.ModelConfigLoader, models *model.ModelLoader, app *config.ApplicationConfig, chains *failover.Manager) *InferenceSummarizer {
+	return &InferenceSummarizer{configs: configs, models: models, app: app, chains: chains}
 }
 
 func (s *InferenceSummarizer) Summarize(ctx context.Context, modelName string, messages []schema.Message, maxTokens int) (string, int, error) {
@@ -33,21 +35,24 @@ func (s *InferenceSummarizer) Summarize(ctx context.Context, modelName string, m
 	if cfg == nil {
 		return "", 0, fmt.Errorf("load compressor model %q: configuration not found", modelName)
 	}
-	runtimeCfg := *cfg
-	cfg = &runtimeCfg
-	cfg.Maxtokens = &maxTokens
-	temperature := 0.0
-	cfg.Temperature = &temperature
 	payload, err := json.Marshal(messages)
 	if err != nil {
 		return "", 0, fmt.Errorf("encode conversation: %w", err)
 	}
 	prompt := fmt.Sprintf("%s\n\nMaximum summary length: %d tokens.\n\nConversation:\n%s", summarizerInstruction, maxTokens, payload)
-	fn, err := backend.ModelInference(ctx, prompt, nil, nil, nil, nil, s.models, cfg, s.configs, s.app, nil, "", "", nil, nil, nil, nil)
-	if err != nil {
-		return "", 0, err
-	}
-	response, err := fn()
+	var response backend.LLMResponse
+	err = failover.Run(ctx, s.chains, s.configs, s.app, cfg, func(ctx context.Context, served *config.ModelConfig, _ func()) error {
+		runtimeCfg := *served
+		runtimeCfg.Maxtokens = &maxTokens
+		temperature := 0.0
+		runtimeCfg.Temperature = &temperature
+		fn, err := backend.ModelInference(ctx, prompt, nil, nil, nil, nil, s.models, &runtimeCfg, s.configs, s.app, nil, "", "", nil, nil, nil, nil)
+		if err != nil {
+			return err
+		}
+		response, err = fn()
+		return err
+	})
 	if err != nil {
 		return "", 0, err
 	}

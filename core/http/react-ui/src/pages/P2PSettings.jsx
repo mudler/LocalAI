@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useOutletContext, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../context/AuthContext'
-import { Callout, LoadError, SkeletonRows } from '../components/ui'
+import { Callout, LoadError, PageLoading } from '../components/ui'
 import { HubHeader } from '../components/hub/HubHeader'
 import P2PTabs from '../components/p2p/P2PTabs'
 import { p2pRelaysApi, settingsApi } from '../utils/api'
@@ -106,7 +106,7 @@ export default function P2PSettings() {
       </div>
     )
   }
-  if (!settings) return <div className="page page--medium st-page"><SkeletonRows /></div>
+  if (!settings) return <div className="page page--medium st-page"><PageLoading /></div>
 
   return (
     <div className="page page--medium st-page" data-testid="p2p-settings-page" data-mode={mode}>

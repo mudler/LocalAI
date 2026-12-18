@@ -119,9 +119,11 @@ func (s *Service) guardTools(ctx context.Context, rec session.ChatRecord) []stri
 }
 
 // promiseGuard starts the extra turn when the answer final of the turn that
-// just ended is an empty promise. It reports whether it started a turn. The
-// caller holds the lock of the chat.
-func (s *Service) promiseGuard(ctx context.Context, p, conv, final string) (bool, error) {
+// just ended is an empty promise. It reports whether it started a turn. held is
+// the grant of the turn that ended, or nil, and to where the turn answers when
+// that is not the place of the chat. by is the record that the turn ran on, or
+// nil. The caller holds the lock of the chat.
+func (s *Service) promiseGuard(ctx context.Context, p, conv, final string, held *heldGrant, by *session.SetBy, to *session.Destination) (bool, error) {
 	if strings.TrimSpace(final) == "" || s.isClosed() {
 		return false, nil
 	}
@@ -136,6 +138,9 @@ func (s *Service) promiseGuard(ctx context.Context, p, conv, final string) (bool
 	if s.guardArmed(ctx, rec) {
 		return false, nil
 	}
+	if err := s.refusePaused(ctx, p, rec.AgentID); errors.Is(err, ErrAgentPaused) {
+		return false, nil
+	}
 	runID := newID()
 	if err := s.d.Store.ClaimTurn(ctx, p, conv, runID); err != nil {
 		if errors.Is(err, store.ErrTurnRunning) {
@@ -144,8 +149,10 @@ func (s *Service) promiseGuard(ctx context.Context, p, conv, final string) (bool
 		return false, err
 	}
 	s.guardRuns.Store(key(p, conv), runID)
-	if err := s.startTurn(ctx, p, conv, runID, session.Message{HostNote: guardNote(m.Sentence, s.guardTools(ctx, rec))}, carried{unknown: true}); err != nil {
+	s.access.goOn(conv, held)
+	if err := s.startTurn(ctx, p, conv, runID, session.Message{HostNote: guardNote(m.Sentence, s.guardTools(ctx, rec)), SetBy: by}, carried{unknown: true, to: to}); err != nil {
 		s.guardRuns.Delete(key(p, conv))
+		s.access.clear(conv)
 		return false, err
 	}
 	return true, nil

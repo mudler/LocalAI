@@ -459,6 +459,20 @@ inline bool auto_keeps_mtp_pause(const std::vector<drafter_kind> & drafters, boo
            std::find(drafters.begin(), drafters.end(), drafter_kind::mtp) != drafters.end();
 }
 
+// Streams above which automatic mode pauses the MTP head by default on this device, 0 for never.
+// `strix_vulkan` is the device test of the caller (every GPU of the load is an AMD Strix Halo, gfx1151,
+// on the Vulkan backend). There drafting pays with 1 and 2 streams (Qwen4-35B-A3B: +10% to +58% with one
+// stream, -1% to +22% with two), but a verify step of 4 or 8 streams costs more than the tokens it gains:
+// automatic mode ran 4% to 15% below plain decoding with 4 streams and 8% below to 5% above with 8. The pause
+// runs plain decoding near its own speed (1% to 4% below it), where the automatic guard still pays for
+// the drafter and its trial windows. The model option spec_max_streams wins.
+constexpr int strix_vulkan_mtp_max_streams = 2;
+
+inline int auto_mtp_pause_streams(const std::vector<drafter_kind> & drafters, bool strix_vulkan) {
+    const bool mtp = std::find(drafters.begin(), drafters.end(), drafter_kind::mtp) != drafters.end();
+    return strix_vulkan && mtp ? strix_vulkan_mtp_max_streams : 0;
+}
+
 inline draft_ceiling auto_draft_ceiling(const std::vector<drafter_kind> & drafters) {
     draft_ceiling c;
     for (const drafter_kind k : drafters) {

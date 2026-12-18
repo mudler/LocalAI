@@ -15,7 +15,7 @@
 .au-conditions { display: flex; flex-direction: column; gap: var(--sp-3); container-type: inline-size; }
 .au-condition { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.2fr) auto; gap: var(--sp-2); align-items: center; }
 .au-condition__note { grid-column: 1 / -1; margin: 0; }
-.au-field { display: grid; grid-template-columns: minmax(0, 1fr) 140px auto auto; gap: var(--sp-2); align-items: center; }
+.au-payload-field { display: grid; grid-template-columns: minmax(0, 1fr) 140px auto auto; gap: var(--sp-2); align-items: center; }
 .au-data-list { display: flex; flex-direction: column; gap: var(--sp-1); margin: 0; padding: 0; list-style: none; }
 .au-data-list li { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: baseline; overflow-wrap: anywhere; }
 .au-data-list span { color: var(--dk-muted); font-size: var(--fs-meta); }
@@ -48,9 +48,9 @@
 }
 
 @media (max-width: 640px) {
-  .au-field { grid-template-columns: minmax(0, 1fr) auto; }
-  .au-field > :not(button) { grid-column: 1; }
-  .au-field > button { grid-column: 2; grid-row: 1; }
+  .au-payload-field { grid-template-columns: minmax(0, 1fr) auto; }
+  .au-payload-field > :not(button) { grid-column: 1; }
+  .au-payload-field > button { grid-column: 2; grid-row: 1; }
 }
 .au-kinds--compact { grid-template-columns: minmax(0, 1fr); }
 .au-sender > summary { font-size: var(--fs-small); color: var(--dk-muted); }

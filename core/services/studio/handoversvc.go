@@ -23,6 +23,7 @@ const (
 	handoverStoppedParentDelete = "parent_deleted"
 	handoverStoppedBinding      = "binding"
 	handoverStoppedAgentGone    = "agent_gone"
+	handoverStoppedAgentPaused  = "agent_paused"
 	handoverStoppedSender       = "sender"
 	handoverFailedError         = "error"
 	handoverFailedInterrupted   = "interrupted"

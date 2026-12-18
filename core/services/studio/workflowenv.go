@@ -204,6 +204,10 @@ func (a workflowAgents) Start(ctx context.Context, turn node.AgentTurn) (string,
 	}
 	rec, err := s.CreateAs(ctx, turn.Owner, CreateInput{Title: title, AgentID: turn.Agent},
 		Origin{Kind: session.OriginWorkflow, ID: agentOrigin(turn.Run, turn.Step, turn.Item)})
+	if errors.Is(err, ErrAgentPaused) {
+		// Not ErrUnavailable: the step must not be tried again by itself.
+		return "", err
+	}
 	if err != nil {
 		return "", fmt.Errorf("%w: %v", node.ErrUnavailable, err)
 	}

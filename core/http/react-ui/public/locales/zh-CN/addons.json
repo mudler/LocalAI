@@ -1664,7 +1664,10 @@
       "off": "此连接已关闭：消息会等到你开启它。",
       "unavailable": "此连接无法接收消息。",
       "noChat": "此连接没有用于默认发送的通知聊天。"
-    }
+    },
+    "introAgentFollows": "此插件请求在你不使用它时使用你的一些内容。选择它可以使用什么。它能看到你所选内容的名称，以及其运行可使用的工具名称和来源。你可以随时停止它。",
+    "agentToolsNoteFollows": "它的运行会获得智能体的工具：现有的所有工具，以及以后由你、插件更新或已连接服务器新增的所有工具，且不会再次询问你。其中包括在智能体权限允许范围内会更改、发送或花费的工具。请关闭运行不应拥有的工具。",
+    "toolCallsNoteFollows": "即使你没有使用插件，它也可以不询问你的智能体而自行查询信息，并能看到结果。它只使用读取类工具：默认允许的或你之前勾选过的工具，绝不使用你关闭的工具，也绝不使用能更改内容、发送消息或花钱的工具。"
   },
   "blocked": {
     "label": "在你无法使用的附加组件中与你共享的内容",
@@ -1756,7 +1759,8 @@
         "allowed": "通知正在使用聊天 {{chat}}，它是唯一给机器人发过消息的已允许的人。请配对或在连接中设置以确保无误。"
       },
       "again": "重新检查",
-      "choose": "选择一个聊天"
+      "choose": "选择一个聊天",
+      "alsoGets": "触发器发送到 LocalAI 通知的内容也会发送到此聊天。只有当你为提醒选择了此连接时，插件的提醒才会发送到这里。"
     },
     "connection": {
       "title": "连接",
@@ -1801,7 +1805,9 @@
       "inboxOff": "关闭通知",
       "roleGiven": "{{name}} 用于{{role}}",
       "roleTaken": "{{name}} 不再用于{{role}}",
-      "purposes": "{{name}} 上的{{purposes}}"
+      "purposes": "{{name}} 上的{{purposes}}",
+      "followsAgent": "{{name}} 跟随智能体的工具",
+      "followsList": "{{name}} 使用固定的工具列表"
     },
     "needs": {
       "chip_one": "{{count}} 项待处理",
@@ -1825,7 +1831,7 @@
       },
       "noGrant": {
         "title": "{{name}} 不可自行使用附加组件操作",
-        "text": "运行会在第一个会更改内容的已勾选工具处停止。请在代理上允许，或取消勾选这些工具。"
+        "text": "运行会在第一个会更改内容的已允许工具处停止。请在智能体上允许，或关闭这些工具。"
       },
       "agentGone": {
         "title": "你选择的某个代理已不存在",
@@ -1871,8 +1877,10 @@
     "alsoRole": "同时担任{{role}}",
     "saveFirst": "请先保存或放弃你的更改。",
     "rolesNote": "角色及其说明来自插件。",
+    "rolesDefault": "这些是默认代理：除非插件内另有选择，否则使用它们。",
+    "rolesDefaultNoun": "这些是默认代理：每个<n>{{noun}}</n>都使用它们，除非该<n>{{noun}}</n>另选了代理。",
     "others": "插件可使用的其他代理",
-    "othersNote": "插件可以为特定事项选用这些代理。它们不担任任何默认角色。",
+    "othersNote": "它们不是默认代理。插件可以使用其中任何一个。",
     "addOther": "添加代理",
     "roleNeeded": "必需",
     "roleOptional": "可选",
@@ -1884,7 +1892,14 @@
       "none": "<b>同时运行数：</b>无额外限制。服务器允许 {{count}} 个。",
       "change": "在智能体上更改",
       "add": "在智能体上设置限制"
-    }
+    },
+    "defaultChip": "默认",
+    "sendsTo": "除非在插件内另选连接，否则此插件会将消息发送到 {{connection}} 上的 {{chat}}。该聊天中的任何人都能看到这些消息。",
+    "sendsToNoun": "凡未自行选择的{{noun}}，都会将消息发送到 {{connection}} 上的 {{chat}}。该聊天中的任何人都能看到这些消息。",
+    "toolCountFollows_one": "已开启 {{ticked}}/{{count}} 个工具",
+    "toolCountFollows_other": "已开启 {{ticked}}/{{count}} 个工具",
+    "toolsAway_one": "{{count}} 个当前不可用",
+    "toolsAway_other": "{{count}} 个当前不可用"
   },
   "rail": {
     "title": "它可以为你做什么",
@@ -1911,7 +1926,10 @@
     "seesTools": "它能看到你所选内容和已勾选工具的名称。",
     "stop": "全部停止",
     "route": "{{name}} 上的{{purposes}}",
-    "remindersOnly": "仅为提醒而选择。请再次保存你的设置，插件才能使用它。"
+    "remindersOnly": "仅为提醒而选择。请再次保存你的设置，插件才能使用它。",
+    "toolsFollows": "使用智能体的工具，你关闭的除外",
+    "toolCallsFollows": "即使你不在，也会使用你允许的读取工具",
+    "seesToolsFollows": "它能看到你所选内容和其运行可使用工具的名称。"
   },
   "picker": {
     "title": "{{name}} 的工具",
@@ -1950,7 +1968,12 @@
     "noneInFilter": "没有此类工具",
     "noMatchBody": "这里只列出代理的工具。给代理添加工具后即可在此看到。",
     "private": "它会读取你自己的文件、文档或集合，因此默认关闭。如果你勾选它，代理的运行可以使用它。插件绝不会自行运行它。",
-    "readsYours": "读取你自己的数据"
+    "readsYours": "读取你自己的数据",
+    "on": "已开启：{{ticked}}/{{total}}",
+    "groupOn": "已开启 {{ticked}}/{{count}}",
+    "unavailableNow": "当前不可用",
+    "standInFollows": "当前不可用：{{names}}。其部分工具可能不在此列表中。无论是否列出，除非你关闭过，其工具仍然允许。",
+    "standInList": "当前不可用：{{names}}。其部分工具可能不在此列表中。无论是否列出，你勾选过的工具仍然允许。"
   },
   "permissions": {
     "plain": "此处关闭的操作，附加组件无法执行。",
@@ -1998,6 +2021,8 @@
     "everything": "全部",
     "note": "选择你的一个或多个连接，以及每个连接的用途。它无法读取你在那里的聊天。",
     "noteOne": "它可以通过你的某个连接给你发消息。它无法读取你在那里的聊天。",
+    "sharedDefault": "除非插件内另有选择，否则使用你的默认连接。",
+    "sharedDefaultNoun": "凡未另选连接的<n>{{noun}}</n>，都使用你的默认连接。",
     "add": "添加一个连接",
     "addIt": "添加连接",
     "use": "使用此连接",
@@ -2123,7 +2148,7 @@
     "onItsOwn": "{{name}} 可自行：{{grants}}。",
     "stopsTitle": "运行会在第一个会改动内容的工具处停止",
     "allow": "允许",
-    "stopsText": "你勾选了插件的一个会改动内容的工具，而代理不可以执行此项：{{grant}}。",
+    "stopsText": "已允许一个会更改内容的插件工具，而智能体不可以执行此项：{{grant}}。",
     "reviewTools": "插件可以使用的工具",
     "toolsRead_one": "{{count}} 个只读工具",
     "toolsRead_other": "{{count}} 个只读工具",
@@ -2239,5 +2264,13 @@
       "older": "库提供的版本比写入数据的版本旧。未做任何更改。",
       "publisher": "此插件的早期版本由另一个发布者签名，因此其数据无法迁移。未做任何更改。"
     }
+  },
+  "follow": {
+    "title": "跟随智能体的工具",
+    "text": "运行会获得智能体的所有工具（包括以后新增的），你关闭的除外。无需再在此勾选。",
+    "switch": "跟随智能体",
+    "adds_one": "新增 {{count}} 个工具：{{names}}",
+    "adds_other": "新增 {{count}} 个工具：{{names}}",
+    "addsNone": "现在不新增工具。"
   }
 }

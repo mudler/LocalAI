@@ -49,7 +49,7 @@ export function recentPeople(senders, listed, max = 8) {
 }
 
 // The people and the channels the bot already knows, to choose where it sends
-// reminders and run results: the people of the allowlist and of the sender
+// reminders and notices: the people of the allowlist and of the sender
 // log, the channels of the allowlist and the places it may post. A chat in the
 // sender log counts as a channel when it is not a person. Each has an ID and,
 // when known, a name. A person is { id, name }, a channel { id, name }.

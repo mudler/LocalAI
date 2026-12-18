@@ -196,13 +196,14 @@ func (s *Workspace) List(ctx context.Context, a Actor, p string) ([]Node, error)
 	} else if gid == n.id {
 		kids = slices.DeleteFunc(kids, func(k nodeRow) bool { return !s.allowed(ctx, a, k.name) })
 	}
+	// One path query for the folder, not one for each entry.
+	dir, err := pathOf(ctx, s.db, n.id)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]Node, 0, len(kids))
 	for _, k := range kids {
-		node, err := s.toNode(ctx, s.db, k)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, node)
+		out = append(out, k.node(JoinChild(dir, k.name)))
 	}
 	if err := fillModified(ctx, s.db, out); err != nil {
 		return nil, err

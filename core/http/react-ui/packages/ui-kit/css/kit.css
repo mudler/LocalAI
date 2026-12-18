@@ -671,9 +671,6 @@
 }
 
 /* ---- Route fallback and the loading shell --------------------------------- */
-.route-fallback { animation: ui-appear var(--dur-base) var(--ease-out) 200ms both; }
-.route-fallback__body { display: grid; gap: var(--sp-2); }
-.route-fallback__body > .skeleton--line { max-width: 64ch; margin-bottom: var(--sp-5); }
 
 .app-shell-fallback {
   position: fixed;
@@ -693,17 +690,10 @@
   padding: var(--sp-5) var(--sp-4);
   border-right: 1px solid var(--color-border-subtle);
 }
-.app-shell-fallback__side .skeleton--logo { width: 120px; height: 40px; margin-bottom: var(--sp-5); border-radius: var(--r-md); }
-.app-shell-fallback__side .skeleton--nav { height: 20px; width: 80%; border-radius: var(--r-sm); }
-.app-shell-fallback.is-collapsed .skeleton--logo,
-.app-shell-fallback.is-collapsed .skeleton--nav { width: 32px; }
 .app-shell-fallback__top { display: none; }
 .app-shell-fallback__main { overflow: hidden; }
-.app-shell-fallback__main .route-fallback__body { animation: ui-appear var(--dur-base) var(--ease-out) 200ms both; }
 @media (max-width: 1023px) and (min-width: 640px) {
   .app-shell-fallback { grid-template-columns: var(--sidebar-width-collapsed) minmax(0, 1fr); }
-  .app-shell-fallback .skeleton--logo,
-  .app-shell-fallback .skeleton--nav { width: 32px; }
 }
 @media (max-width: 639px) {
   .app-shell-fallback { grid-template-columns: minmax(0, 1fr); grid-template-rows: 56px minmax(0, 1fr); }
@@ -715,8 +705,6 @@
     padding: 0 var(--sp-4);
     border-bottom: 1px solid var(--color-border-subtle);
   }
-  .app-shell-fallback__top .skeleton--icon { width: 24px; height: 24px; border-radius: var(--r-sm); }
-  .app-shell-fallback__top .skeleton--line { width: 120px; margin: 0; }
 }
 
 /* ---- Side pane --------------------------------------------------------------- */

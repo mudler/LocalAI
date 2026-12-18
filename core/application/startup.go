@@ -345,6 +345,7 @@ func New(opts ...config.AppOption) (*Application, error) {
 	// pin_failover_target / unpin_failover_target see real chains.
 	if application.assistantClient != nil {
 		application.assistantClient.Failover = application.failoverManager
+		application.assistantClient.Chains = application.failoverManager
 		application.assistantClient.P2P = application.P2P()
 		application.assistantClient.P2PSplit = application.P2PSplit()
 		application.assistantClient.SplitDetacher = application
@@ -686,7 +687,7 @@ func New(opts ...config.AppOption) (*Application, error) {
 			// Same path as POST /backend/load: a realtime pipeline model expands
 			// to its sub-models, and load failures are recorded as model_load
 			// traces.
-			if _, err := backend.PreloadModelByName(options.Context, application.ModelConfigLoader(), application.ModelLoader(), options, m); err != nil {
+			if _, err := backend.PreloadModelByName(options.Context, application.ModelConfigLoader(), application.ModelLoader(), options, application.FailoverManager(), m); err != nil {
 				return nil, err
 			}
 		}

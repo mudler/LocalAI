@@ -313,6 +313,16 @@ func (h *Loops) begin(ctx context.Context, user, conv string, in LoopInput, by *
 		l.Report = by.report
 		l.Grant = h.svc.armedGrant(ctx, rec)
 		l.To = h.svc.turnTo(p, conv)
+		l.SetBy = h.svc.setByOf(ctx, rec)
+		if by.watch != nil && by.watch.Agent {
+			// The wake-up brings what the sub-agent wrote, so it holds no
+			// more than who set the sub-agent up.
+			if child, cerr := h.svc.getChatRaw(ctx, p, by.watch.Job); cerr == nil {
+				l.SetBy = session.WeakestSetBy(l.SetBy, child.SetBy)
+			} else {
+				l.SetBy = nil
+			}
+		}
 		l.State, l.Next, l.Scheduled, l.Wait = loops.StateActive, now.Add(by.wait), true, loops.Cut(by.reason)
 		if by.watch != nil {
 			l.Interval, l.Next, l.Watch = by.wait, now, by.watch
@@ -346,7 +356,7 @@ func loopSkill(prompt string) (name, words string, ok bool) {
 // with the skill's text for the model and the skill named in the transcript.
 // Any other slash command is refused.
 func (h *Loops) message(ctx context.Context, rec session.ChatRecord, l loops.Loop) (session.Message, error) {
-	msg := session.Message{Text: l.Prompt, To: l.To}
+	msg := session.Message{Text: l.Prompt, To: l.To, SetBy: l.SetBy.Clone()}
 	if l.ID != "" {
 		msg.Loop = &session.LoopMark{ID: l.ID, Run: l.Runs, SelfPaced: l.SelfPaced()}
 	}
@@ -522,6 +532,10 @@ func (h *Loops) fire(ctx context.Context, l loops.Loop, now time.Time, lim LoopL
 		h.skipUnavailable(ctx, l, now)
 		return
 	}
+	if h.agentPaused(ctx, l) {
+		h.skipPaused(ctx, l, now)
+		return
+	}
 	if most := h.maxRunsFor(ctx, l.Owner, l.ChatID, lim); l.Runs >= most {
 		h.end(ctx, l.ID, fmt.Sprintf("Stopped after %d runs, the most a loop may make.", most))
 		return
@@ -609,6 +623,14 @@ func (h *Loops) start(ctx context.Context, l loops.Loop, now time.Time) {
 		delete(h.sup, l.ID)
 		h.mu.Unlock()
 		h.wg.Done()
+		if errors.Is(err, ErrAgentPaused) {
+			// Paused between the check in fire and the send.
+			h.unclaim(ctx, l, func(c *loops.Loop) {
+				h.nextAfterBusy(c, now)
+				c.Reason = loopPausedReason
+			})
+			return
+		}
 		if err != nil {
 			h.log.Warn("studio: a loop run could not start", "loop", l.ID, "chat", l.ChatID, "error", err)
 			if errors.Is(err, ErrProjectUnavailable) {
@@ -725,6 +747,42 @@ func (h *Loops) skipUnavailable(ctx context.Context, l loops.Loop, now time.Time
 	}
 	if err == nil {
 		h.publish(l.Owner, l.ChatID)
+	}
+}
+
+// loopPausedReason is what a loop of a paused agent says.
+const loopPausedReason = "Skipped: the agent is paused."
+
+// agentPaused says whether the agent of the loop's chat is paused.
+func (h *Loops) agentPaused(ctx context.Context, l loops.Loop) bool {
+	return errors.Is(h.svc.refusePausedChat(ctx, l.Owner, l.ChatID), ErrAgentPaused)
+}
+
+// skipPaused records that a run was skipped for a paused agent. An interval
+// loop moves to its next slot, so nothing is caught up. A self-paced loop or a
+// wait has no slot: it backs off and tries again.
+func (h *Loops) skipPaused(ctx context.Context, l loops.Loop, now time.Time) {
+	_, err := h.o.Store.Update(ctx, l.ID, func(c *loops.Loop) error {
+		if c.State != loops.StateActive || c.Running || c.Next.IsZero() || now.Before(c.Next) {
+			return errLoopSkip
+		}
+		if !c.SelfPaced() && c.Watch == nil {
+			h.nextAfterBusy(c, now)
+		} else {
+			window := projectBackoffMin
+			if c.Reason == loopPausedReason {
+				window = min(max(2*c.Next.Sub(c.Updated), projectBackoffMin), projectBackoffMax)
+			}
+			c.Next = now.Add(window)
+		}
+		c.Reason, c.Updated = loopPausedReason, now
+		return nil
+	})
+	switch {
+	case err == nil:
+		h.publish(l.Owner, l.ChatID)
+	case !errors.Is(err, errLoopSkip) && !errors.Is(err, loops.ErrNotFound):
+		h.log.Warn("studio: could not skip a loop of a paused agent", "loop", l.ID, "error", err)
 	}
 }
 

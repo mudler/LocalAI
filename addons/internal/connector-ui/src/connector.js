@@ -14,15 +14,17 @@ export function localizeCapabilities(list) {
   return (list || []).map((c) => ({ ...c, title: c.localized_title || c.title, description: c.localized_description || c.description }))
 }
 
+const localizeMessage = (x) => (x.localized_message ? { ...x, message: x.localized_message } : x)
+
 export function localizeAccess(view) {
   if (!view || !Array.isArray(view.subjects)) return view
   return {
     ...view,
-    tool_outcomes: (view.tool_outcomes || []).map((e) => (e.localized_message ? { ...e, message: e.localized_message } : e)),
-    subjects: view.subjects.map((subject) => ({
-      ...subject,
-      decisions: (subject.decisions || []).map((d) => (d.localized_message ? { ...d, message: d.localized_message } : d)),
-    })),
+    tool_outcomes: (view.tool_outcomes || []).map(localizeMessage),
+    subjects: view.subjects.map((subject) => ({ ...subject, decisions: (subject.decisions || []).map(localizeMessage) })),
+    addon_tools: view.addon_tools?.map((hold) => (hold.decisions
+      ? { ...hold, decisions: Object.fromEntries(Object.entries(hold.decisions).map(([id, d]) => [id, localizeMessage(d)])) }
+      : hold)),
   }
 }
 

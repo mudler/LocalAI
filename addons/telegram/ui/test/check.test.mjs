@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { placeFor, refusalActions, refusalRows, tryAnswer, tryChoices } from '../../../internal/connector-ui/src/check.js'
+import { localizeAccess } from '../../../internal/connector-ui/src/connector.js'
 
 const FORM = { accept_any: false, allow: ['U001', 'U002', 'C0123'], allow_trust: { C0123: 'act' } }
 const PAIRED = [{ sender_id: 'U001', expires_at: '2099-01-01T00:00:00Z' }, { sender_id: 'U009', expires_at: '2000-01-01T00:00:00Z' }]
@@ -84,4 +85,36 @@ test('check: a refusal offers Allow for a person who is not listed, and Let memb
   assert.deepEqual(refusalActions(row, { allow: ['C0123', 'U002'], allow_trust: { C0123: 'act' } }), [])
   assert.deepEqual(refusalActions({ ...row, code: 'sender_not_listed' }, { allow: ['C0123'] }), [{ type: 'allow', sender: 'U002' }])
   assert.deepEqual(refusalActions(row, { accept_any: true, allow: [] }), [])
+})
+
+test('check: a permission that opens only some add-on tools says which run and which do not', () => {
+  const refused = { capability: 'tools.write', allowed: false, message: 'Only listed people.' }
+  const own = { capability: 'tools.write', allowed: true, via: 'own-data' }
+  const view = {
+    subjects: [{ id: 'anyone', decisions: [refused] }, { id: 'listed', decisions: [{ capability: 'tools.write', allowed: true, via: 'allowlist' }] }],
+    addon_tools: [
+      { addon: 'diary', capability: 'tools.write', tools: ['entry-add'], decisions: { anyone: own, listed: own } },
+      { addon: 'tracker', capability: 'tools.write', tools: ['create-issue'], decisions: { anyone: refused, listed: refused } },
+    ],
+  }
+  const anyone = tryAnswer({ view, who: { subject: 'anyone' }, capability: 'tools.write' })
+  assert.deepEqual([anyone.verdict, anyone.runs, anyone.refused], ['some', [{ addon: 'diary', tool: 'entry-add', via: 'own-data' }], []])
+  const listed = tryAnswer({ view, who: { subject: 'listed' }, capability: 'tools.write' })
+  assert.deepEqual([listed.verdict, listed.runs, listed.refused], ['some', [], [{ addon: 'tracker', tool: 'create-issue', via: '' }]])
+  // Nothing differs: the answer is the one of the permission.
+  const closed = { ...view, addon_tools: [view.addon_tools[1]] }
+  assert.equal(tryAnswer({ view: closed, who: { subject: 'anyone' }, capability: 'tools.write' }).verdict, 'refused')
+})
+
+test('check: the reason of a refused add-on tool reads in the language of the page', () => {
+  const view = { subjects: [], addon_tools: [{ addon: 'diary', decisions: { listed: { allowed: false, message: 'No.', localized_message: 'Non.' } } }, { addon: 'tracker' }] }
+  const out = localizeAccess(view)
+  assert.equal(out.addon_tools[0].decisions.listed.message, 'Non.')
+  assert.equal(out.addon_tools[1].decisions, undefined)
+})
+
+test('check: an answer that the host does not know is neither allowed nor refused', () => {
+  const view = { subjects: [{ id: 'paired', decisions: [{ capability: 'tools.write', allowed: false, unknown: true, message: 'It depends on the person.' }] }] }
+  const answer = tryAnswer({ view, who: { subject: 'paired' }, capability: 'tools.write' })
+  assert.deepEqual([answer.verdict, answer.message], ['unknown', 'It depends on the person.'])
 })

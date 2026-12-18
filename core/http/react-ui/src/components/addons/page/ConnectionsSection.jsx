@@ -5,12 +5,15 @@ import Dialog from '../../Dialog'
 import Icon from '../../Icon'
 import { Button, EmptyState, StatusChip, Tag } from '../../ui'
 import { MAX_CONNECTIONS, bindingNote } from '../../../addons/delegationCalls'
-import { bindingName, destinationFields, hasDestinations, keyWords, missingDefaults } from '../../../addons/delegationModel'
+import { bindingName, destinationFields, hasDestinations, keyWords, missingDefaults, sendsByDefault } from '../../../addons/delegationModel'
 import { CONNECTIONS_PATH } from '../../../utils/connectionsTabs'
 import DestinationFields from './DestinationFields'
+import ResourceNote from './ResourceNote'
 import { bindingOf, destinationWords, list, titleOf } from './words'
 
 export const NEW_CONNECTION = `${CONNECTIONS_PATH}?tab=messaging`
+// The line that says what the Default chip of a connection means.
+const DEFAULT_NOTE = 'ao-setup-default-connections'
 
 // Where the add-on may reach the person: their own connections, each with what
 // it is for when the add-on says what its messages are for. An add-on that
@@ -42,6 +45,7 @@ export default function ConnectionsSection({ setup, inbox }) {
         <div>
           <h3 id="ao-setup-connections" className="ao-box__title">{t('setup.connection.title')}</h3>
           <p className="ao-note">{t(setup.asks.reminderConnection ? 'connections.noteReminders' : several ? 'connections.note' : 'connections.noteOne')}</p>
+          {view.asks?.includes('connector.notify') && <ResourceNote resource={view.resource} plain="connections.sharedDefault" named="connections.sharedDefaultNoun" id={DEFAULT_NOTE} testId="delegation-connections-default" />}
         </div>
         {canAdd && (
           <Button size="sm" icon={!several && chosen.length ? 'swap' : 'plus'} disabled={busy} onClick={() => setEditing('')} data-testid="delegation-binding">
@@ -70,6 +74,7 @@ export default function ConnectionsSection({ setup, inbox }) {
                 <span className="ao-row__name">
                   {name}
                   {b && <StatusChip tone={b.enabled ? 'ok' : 'warn'} label={t(b.enabled ? 'setup.on' : 'setup.off')} />}
+                  {sendsByDefault(view, c) && <Tag testId="default-chip" aria-describedby={DEFAULT_NOTE}>{t('setup.defaultChip')}</Tag>}
                 </span>
                 {several && (
                   <span className="ao-agent__chips" data-testid="delegation-connection-purposes">

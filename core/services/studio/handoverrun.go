@@ -423,6 +423,9 @@ func (h *Handovers) startWorker(ctx context.Context, j handover.Job) error {
 		return nil
 	case errors.Is(err, ErrWorkerFull), ctx.Err() != nil, h.svc.isClosed():
 		return nil
+	case errors.Is(err, ErrAgentPaused):
+		// Ended now: it must not start by itself once the agent is resumed.
+		return h.finish(ctx, j.ID, handover.StateStopped, handoverStoppedAgentPaused, "")
 	}
 	since, first := h.startFailed(j.ID)
 	switch {
@@ -474,6 +477,8 @@ func (s *Service) sendHandoverTurn(ctx context.Context, p, conv, text string) (S
 		return SendResult{}, fmt.Errorf("studio: start the turn on a chat worker: %w", err)
 	case reply.Full:
 		return SendResult{}, ErrWorkerFull
+	case reply.Paused:
+		return SendResult{}, ErrAgentPaused
 	case reply.Error != "":
 		return SendResult{}, fmt.Errorf("%w: %s", ErrWorkerRefused, reply.Error)
 	}
@@ -529,6 +534,9 @@ func (s *Service) claimHandoverTurn(ctx context.Context, p, conv, text string) (
 			s.log.Warn("studio: could not give back the claim of a handover turn", "chat", conv, "error", rerr)
 		}
 		return "", err
+	}
+	if g, ok := turnGrantFrom(ctx); ok {
+		s.access.set(conv, g)
 	}
 	if err := s.startClaimed(ctx, p, conv, runID, session.Message{Text: text}); err != nil {
 		return "", err

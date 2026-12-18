@@ -166,6 +166,40 @@ var _ = Describe("the workflows host", func() {
 		Expect(titles).To(ContainElement("Pushed"))
 	})
 
+	It("records the trigger run of a workflow with a paused agent as skipped", func() {
+		r, w := rig(saySummary)
+		ag, err := r.svc.SaveAgent(ctx, alice, agents.Agent{Name: "Plain", Model: "m"})
+		Expect(err).NotTo(HaveOccurred())
+		t := r.schedule(studio.TriggerInput{})
+		t.Kind, t.Schedule, t.TZ = triggers.KindEvent, "", ""
+		t.Source, t.EventType = "example-hook", "push"
+		Expect(r.sh.trg.PutTrigger(ctx, t)).To(Succeed())
+		wf, _, err := w.SaveWorkflow(ctx, alice, workflows.Workflow{Name: "On push", KeepDetails: 24 * time.Hour,
+			Start: workflows.Start{TriggerID: t.ID},
+			Steps: []workflows.Step{
+				{ID: "start", Kind: "start", ConfigVersion: 1, Config: cfg(map[string]any{})},
+				{ID: "a", Kind: "agent", ConfigVersion: 1, Config: cfg(map[string]any{"agent": ag.ID})},
+			},
+			Links: []workflows.Link{{From: "start", To: "a"}},
+		}, 0)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(w.EnableWorkflow(ctx, alice, wf.ID, true)).To(Succeed())
+		_, err = r.svc.SetAgentPaused(ctx, alice, ag.ID, true)
+		Expect(err).NotTo(HaveOccurred())
+
+		Expect(r.host.Publish(ctx, t.ID, triggers.Event{Source: "example-hook", Type: "push", DedupeKey: "k1", Payload: []byte(`{}`)})).To(Succeed())
+		var trun triggers.Run
+		until("the trigger run to start the workflow", func() bool {
+			r.pass()
+			trun = r.lastRun(t.ID)
+			return strings.HasPrefix(trun.ChatID, studio.WorkflowRunPrefix)
+		})
+		finish(w, trun.ChatID)
+		ended := r.waitEnded(t.ID)
+		Expect(ended.Status).To(Equal(triggers.StatusSkipped), ended.Reason)
+		Expect(ended.Reason).To(ContainSubstring("paused"))
+	})
+
 	It("gives the workflow run the chain of reactions of its event, and skips one past the cap", func() {
 		r, w := rig(saySummary)
 		t := r.schedule(studio.TriggerInput{})

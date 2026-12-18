@@ -35,7 +35,7 @@ export default function SummaryRail({ app, setup, state }) {
             ))}
           </ul>
         )}
-      <p className="ao-note ao-rail__sees">{t(setup.asks.agent ? 'rail.seesTools' : 'rail.sees')}</p>
+      <p className="ao-note ao-rail__sees">{t(setup.asks.agent ? (setup.view?.inheritTools ? 'rail.seesToolsFollows' : 'rail.seesTools') : 'rail.sees')}</p>
       {setup.view.delegation && (
         <div><Button size="sm" variant="danger-ghost" icon="close" disabled={setup.busy} onClick={setup.stop} data-testid="delegation-stop">{t('rail.stop')}</Button></div>
       )}

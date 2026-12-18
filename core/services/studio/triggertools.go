@@ -150,7 +150,7 @@ const connectorChangeNote = " This chat is in a messaging app, so there is no ca
 	"or does it at once and tells the person; the result of this tool says which happened, so never say more than it says. You see and change only the triggers of this agent."
 
 const listTriggersDescription = "List the triggers of the user and the proposals that still wait: a ref, the name, when it runs or which folder it watches, its state (active, paused or proposed), whether it is on, and how its last run ended. " +
-	"It lists at most 50 and shows no prompts. Use the ref to name a trigger in update_trigger and delete_trigger. " +
+	"It lists at most 50 and shows no prompts. With include_prompt, acts is what the trigger lists, acts_held what applies to a run and acts_agent_lacks what its agent does not hold. Use the ref to name a trigger in update_trigger and delete_trigger. " +
 	"To read the prompt and the other settings of ONE trigger before you change it, pass its ref and include_prompt: true."
 
 const listTriggersSchema = `{"type":"object","properties":{` +
@@ -162,7 +162,7 @@ const updateTriggerDescription = "Change a trigger of the user, named by its ref
 	"A change that only pauses or resumes applies at once, and the user can undo it on the card in the chat: then say that it is paused or resumed. " +
 	"Any other change does nothing by itself: a card shows the user the fields before and after, and nothing changes until they press Apply, so never say that the change is made until they do. " +
 	"This holds for acts and delivery too: a change that widens acts, or moves the answers to another place, is applied only when the user presses Apply on the card. " +
-	"acts is the whole list that the trigger should have, within what the agent holds; delivery moves the answers to a channel of a connection (from list_connections) or back to the Inbox. " +
+	"acts is the whole list that the trigger should have; each act you add must be one that the trigger's agent holds; delivery moves the answers to a channel of a connection (from list_connections) or back to the Inbox. " +
 	"The same rules as propose_trigger apply: the prompt must stand alone and must not ask the run to print JSON; when is a schedule text or {\"file_arrives_in\": folder}; a schedule runs at most once every 5 minutes, and writes is a path inside the user's files. " + triggerFilesNote
 
 const updateTriggerSchema = `{"type":"object","properties":{` +
@@ -181,7 +181,7 @@ const updateTriggerSchema = `{"type":"object","properties":{` +
 	`"reads":{"type":"string","maxLength":200},` +
 	`"writes":{"type":"string","maxLength":256,"description":"The file in the user's home that a run rewrites."},` +
 	`"widget":{"type":"string","pattern":"^[a-z0-9][a-z0-9-]{0,39}$"},` +
-	`"acts":{"type":"array","maxItems":8,"items":{"type":"string","enum":["act.files","act.addons","act.send","act.spend"]},"description":"The full list of what a run may do when nobody is present; it replaces the list the trigger has, and [] takes every act away. Only what the agent holds, and for a trigger from a messaging app only what the owner allows for that connection. The change waits for the person on the card."},` +
+	`"acts":{"type":"array","maxItems":8,"items":{"type":"string","enum":["act.files","act.addons","act.send","act.spend"]},"description":"The full list of what a run may do when nobody is present; it replaces the list the trigger has, and [] takes every act away. An act you add must be held by the agent of the trigger and, for a trigger from a messaging app, be allowed by the owner for that connection. The change waits for the person on the card."},` +
 	`"delivery":{"type":"object","description":"Where the answer of each run goes.","properties":{` +
 	`"target":{"type":"string","enum":["inbox","origin","channel"],"description":"origin writes the answer in the chat and thread where a messaging app proposed the trigger, inbox in the owner's Inbox, channel in an approved channel itself, at the top and not in a thread."},` +
 	`"connection":{"type":"string","description":"In a chat in Studio, with target channel: the id of a connection from list_connections that can receive reports."},` +
@@ -628,15 +628,23 @@ func (h *Triggers) proposeTool(ctx context.Context, a workspace.Actor, c builtin
 		// The binding decides which acts a proposal from its chats may carry;
 		// the agent must hold them too. What is beyond that is dropped and
 		// named in the proposal, not refused.
-		asked, aerr := checkProposedActs(args.Acts, "", nil, in.Route.ReadOnly)
+		asked, aerr := checkProposedActs(args.Acts, in.Route.ReadOnly)
 		if aerr != nil {
 			return "", toolErr(aerr)
 		}
 		ap := h.svc.connectors.ApprovalOf(ctx, in.Route.Binding)
 		in.Acts, dropped = limitConnectorActs(asked, ap, c.Grants)
 		may = requestableActs(ap, c.Grants)
-	} else if in.Acts, err = checkProposedActs(args.Acts, agentID, c.Grants, in.Route.ReadOnly); err != nil {
-		return "", toolErr(err)
+	} else {
+		// A chat without an agent is the person's own and has no ceiling.
+		if in.Acts, err = checkProposedActs(args.Acts, in.Route.ReadOnly); err != nil {
+			return "", toolErr(err)
+		}
+		if agentID != "" {
+			if lacked := lackedActs(in.Acts, c.Grants); len(lacked) > 0 {
+				return "", toolErr(h.agentLacksError(ctx, a.Principal, agentID, lacked))
+			}
+		}
 	}
 	sc, err := h.toolScope(ctx, a, agentID)
 	if err != nil {
@@ -694,8 +702,13 @@ func (h *Triggers) listTool(ctx context.Context, a workspace.Actor, agentID stri
 		Writes    string `json:"writes,omitempty"`
 		Widget    string `json:"widget,omitempty"`
 		EstTokens int    `json:"estimated_tokens,omitempty"`
-		// Acts are shown so the model can tell the person; no tool changes them.
-		Acts []string `json:"acts,omitempty"`
+		// Acts is what the trigger lists. ActsHeld is what applies to a run, by
+		// the rules of the run, and ActsAgentLacks the listed ones its agent does
+		// not hold, so the model can tell the person where to add them.
+		Acts           []string  `json:"acts,omitempty"`
+		ActsHeld       *[]string `json:"acts_held,omitempty"`
+		ActsAgentLacks []string  `json:"acts_agent_lacks,omitempty"`
+		ReadOnlyWhy    string    `json:"read_only_why,omitempty"`
 		// Event fields of an event trigger. Its secret is never shown.
 		Source    string   `json:"source,omitempty"`
 		EventType string   `json:"event_type,omitempty"`
@@ -708,7 +721,9 @@ func (h *Triggers) listTool(ctx context.Context, a workspace.Actor, agentID stri
 		On   bool   `json:"on"`
 		// State is active, paused or proposed: a proposal that waits is listed
 		// too, and is not on.
-		State   string  `json:"state"`
+		State string `json:"state"`
+		// Agent is the display name of the agent that runs it.
+		Agent   string  `json:"agent,omitempty"`
 		Expires string  `json:"expires,omitempty"`
 		LastRun string  `json:"last_run,omitempty"`
 		Detail  *detail `json:"detail,omitempty"`
@@ -748,6 +763,11 @@ func (h *Triggers) listTool(ctx context.Context, a workspace.Actor, agentID stri
 	for _, t := range all {
 		pf := h.proofFor(t, h.o.Clock())
 		r := row{Ref: pf.Ref, Name: t.Name, When: h.summary(t), On: t.Enabled, State: pf.State, Expires: pf.Expires}
+		if t.AgentID != "" {
+			if ag, err := h.svc.chatAgent(ctx, principal(t.Owner), t.AgentID); err == nil {
+				r.Agent = ag.Name
+			}
+		}
 		if runs, err := h.o.Store.ListRuns(ctx, t.ID, 1); !t.Proposed && err == nil && len(runs) == 1 {
 			r.LastRun = string(runs[0].Status)
 			if runs[0].Reason != "" {
@@ -758,6 +778,14 @@ func (h *Triggers) listTool(ctx context.Context, a workspace.Actor, agentID stri
 			r.Detail = &detail{Prompt: t.Prompt, Schedule: t.Schedule, TimeZone: t.TZ, Folder: h.RelFolder(t), DailyCap: t.DailyCap, RunLimit: runLimitText(t.RunLimit),
 				Reads: t.Reads, Writes: t.Writes, Widget: t.Widget, EstTokens: t.EstTokens, Acts: t.Acts,
 				Source: t.Source, EventType: t.EventType, Matches: t.Matches}
+			if listed := effectiveActs(t); len(listed) > 0 {
+				v := h.ActsView(ctx, t)
+				held := append([]string{}, v.Held...)
+				r.Detail.ActsHeld, r.Detail.ReadOnlyWhy = &held, v.Why
+				if t.AgentID != "" {
+					r.Detail.ActsAgentLacks = lackedActs(listed, h.svc.AgentGrants(ctx, t.Owner, t.AgentID))
+				}
+			}
 		}
 		rows = append(rows, r)
 	}

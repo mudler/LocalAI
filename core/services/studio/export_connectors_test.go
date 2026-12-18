@@ -43,6 +43,11 @@ func (s *Service) HoldNextTurnForTest(f func()) { s.beforeNext = f }
 // up, with the outcome. It sets the hook before any message comes in.
 func (c *Connectors) OnSettleForTest(f func(settled bool)) { c.afterSettle = f }
 
+// HoldSettleForTest runs f in each check whether a reply may give its chat up,
+// between the two reads of the chat. It sets the hook before any message comes
+// in.
+func (c *Connectors) HoldSettleForTest(f func()) { c.betweenSettleReads = f }
+
 // HeldGrantView is the part of a turn grant that the specs of the sender
 // mixing read.
 type HeldGrantView struct {

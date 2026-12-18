@@ -301,6 +301,25 @@ func Run(newStore NewStore) {
 		byRef, _ = s.ListShared(ctx, []string{"rshare1"})
 		Expect(byRef).To(BeEmpty(), "a deleted agent is not found by its reference")
 	})
+	It("PausedIsSetOnlyBySetPaused", func() {
+		s := newStore()
+		a := sample("a1", "u1", "x")
+		a.Paused = true
+		Expect(s.Put(ctx, a)).To(Succeed())
+		got, _ := s.Get(ctx, "u1", "a1")
+		Expect(got.Paused).To(BeFalse(), "a new agent is not paused")
+		Expect(s.SetPaused(ctx, "u2", "a1", true)).To(MatchError(agents.ErrNotFound))
+		Expect(s.SetPaused(ctx, "u1", "a1", true)).To(Succeed())
+		got.Name = "y"
+		Expect(s.Put(ctx, got)).To(Succeed())
+		got.Paused = false
+		Expect(s.Put(ctx, got)).To(Succeed())
+		got, _ = s.Get(ctx, "u1", "a1")
+		Expect(got.Paused).To(BeTrue(), "an edit keeps the pause")
+		Expect(s.SetPaused(ctx, "u1", "a1", false)).To(Succeed())
+		got, _ = s.Get(ctx, "u1", "a1")
+		Expect(got.Paused).To(BeFalse())
+	})
 	It("ReturnedListsAreCopies", func() {
 		s := newStore()
 		_ = s.Put(ctx, sample("a1", "u1", "x"))

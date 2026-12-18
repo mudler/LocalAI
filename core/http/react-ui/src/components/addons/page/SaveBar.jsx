@@ -3,8 +3,8 @@ import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../../ui'
 import { useToastAnchor } from '../../Toast'
-import { agentName, keptAgents } from '../../../addons/delegationModel'
-import { changeWords, grantTitle, list } from './words'
+import { agentName, keptAgents, newDefaults } from '../../../addons/delegationModel'
+import { bindingOf, changeWords, destinationWarning, grantTitle, list } from './words'
 
 // The bar that stays in view while the draft holds something the server has
 // not seen: what it is, Discard and Save. A choice that only has to be
@@ -23,12 +23,19 @@ function Bar({ setup, t, language }) {
   // A save confirms a chosen agent as it is now, also one that may do more
   // than before: say what. Not the ones it leaves waiting (keep).
   const confirms = view ? keptAgents(view).filter(a => a.reconfirm && !setup.keep.has(a.agent) && setup.picks.some(r => r.agent === a.agent)) : []
+  // Chats that the save makes a default: say who will read what goes there.
+  const reaches = view ? newDefaults(view, setup.draft.connections).map(c => bindingOf(view, c.binding)) : []
   return (
     <section className="ao-savebar" ref={ref} aria-label={t('setup.bar.label')} data-testid="delegation-savebar">
       <p className="ao-savebar__what" role="status">
         {setup.dirty
           ? <><strong>{t('setup.bar.unsaved', { count: changes.length })}</strong> {changes.map(c => changeWords(c, view, t, language)).join('; ')}</>
           : <strong>{t('setup.bar.confirm')}</strong>}
+        {reaches.map(b => (
+          <span key={b.id} className="ao-block ao-warn-text" data-testid="delegation-save-destination">
+            {destinationWarning(view, b.notifyLabel || b.notifyUsing?.chat, b, t, language)}
+          </span>
+        ))}
         {confirms.map(a => (
           <span key={a.agent} className="ao-block ao-warn-text" data-testid="delegation-save-confirms">
             {t('panel.confirmsOther', {

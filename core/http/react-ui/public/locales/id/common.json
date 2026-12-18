@@ -1,4 +1,8 @@
 {
+  "pageLoad": {
+    "connecting": "Menghubungkan ke LocalAI",
+    "waiting": "Menunggu LocalAI"
+  },
   "unsaved": {
     "title": "Buang perubahan yang belum disimpan?",
     "message": "Anda memiliki perubahan yang belum disimpan. Perubahan tersebut akan hilang jika Anda meninggalkan halaman ini.",

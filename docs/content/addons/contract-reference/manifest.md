@@ -79,7 +79,7 @@ The four compatibility ranges above are integers that every published add-on sta
 without making every published add-on incompatible, so the host also has a **feature
 level**: one integer that counts the additive manifest features it understands.
 
-- The host declares its level (`contract.HostFeatureLevel`). This version has level 39. Level 23 adds `librarySources` for signed-file installation. Level 29 adds no manifest field: it is [`workspace.export.chat`]({{% relref "/addons/contract-reference/host-operations#export-a-file-of-the-calling-chat-feature-level-29" %}}) and the [files of a message]({{% relref "/addons/contract-reference/host-operations#send-files-with-a-message-feature-level-29" %}}) (`delegation.get` returns `chatExport` and `messageFiles`).
+- The host declares its level (`contract.HostFeatureLevel`). This version has level 40. Level 23 adds `librarySources` for signed-file installation. Level 29 adds no manifest field: it is [`workspace.export.chat`]({{% relref "/addons/contract-reference/host-operations#export-a-file-of-the-calling-chat-feature-level-29" %}}) and the [files of a message]({{% relref "/addons/contract-reference/host-operations#send-files-with-a-message-feature-level-29" %}}) (`delegation.get` returns `chatExport` and `messageFiles`).
   A host that predates the levels is level 1.
 - A manifest may set `featureLevel` (a positive integer, default 1). It states the level
   the add-on needs. A manifest that uses a field of a higher level must say so: the
@@ -173,10 +173,13 @@ level**: one integer that counts the additive manifest features it understands.
   `notificationDestinations: true` before using them.
 - Level 39 adds [portable data](#portable-data). Declare this level when you specify
   how to map stored references or why the add-on cannot move between instances.
+- Level 40 adds `capabilities.delegation.runTools`: the add-on takes runs that
+  [follow the agent's tools]({{% relref "/addons/contract-reference/host-operations#runs-that-follow-the-agents-tools-feature-level-40" %}}).
 - A host with a lower level refuses the add-on with the plain reason **needs a newer
   LocalAI**. The add-on is not installed and not upgraded. A failed install or upgrade has
-  the cause `needs_newer_host`, and an update check shows the add-on as incompatible with
-  the reason `feature-level`.
+  the cause `needs_newer_host`. The host access preview and the upload of a file answer
+  403 with the error type `needs_newer_host`. An update check shows the add-on as
+  incompatible with the reason `feature-level`.
   The Add-ons page and the install and upgrade dialogs show it as "This add-on needs a newer
   LocalAI." in every language of the interface.
 - The library entry has the optional `requires.featureLevel`. The host reads it before it
@@ -519,8 +522,9 @@ host provides:
 the add-on needs SDK 3 to 3 and this host provides SDK 2
 ```
 
-The dispatch response for that refusal has status 403 and error type
-`sdk_incompatible`, with the message above. A package that does not match its
+The dispatch response for that refusal, the host access preview and the upload
+of a file have status 403 and error type `sdk_incompatible`, with the message
+above. A package that does not match its
 library entry, or is not a valid add-on package, is 403 with error type
 `package_unverified` and a message that says nothing was installed. A failed
 install or upgrade can also name its step in the error type: `library_unavailable`

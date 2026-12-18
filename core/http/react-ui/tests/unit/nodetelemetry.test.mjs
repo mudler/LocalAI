@@ -266,3 +266,18 @@ test('fleet: only complete reports for the latest fresh second share a total', (
   assert.equal(fleetTelemetry([b, c], null, { now: NOW }).tps, null)
   assert.equal(fleetTelemetry([b, a], null, { now: NOW, isDown: row => row.id === 'a' }).tps, 80)
 })
+
+test('fleet: a total of zero is not shown while an unmeasured worker has requests', () => {
+  const worker = (id, fields) => ({ id, telemetry: { live: live(0, fields) } })
+  const idle = worker('idle', { output_tps: 0, per_stream_tps: null, generating: 0, in_flight: 0 })
+  const unmeasured = fields => worker('busy', { coverage: 'unavailable', output_tps: null, per_stream_tps: null, generating: null, in_flight: null, ...fields })
+  for (const fields of [{ generating: 1, in_flight: 1 }, { in_flight: 1 }]) {
+    const sum = fleetTelemetry([idle, unmeasured(fields)], null, { now: NOW })
+    assert.deepEqual([sum.tps, sum.tpsReporting, sum.liveTotal], [null, 1, 2])
+  }
+  // A missing worker with nothing to do leaves the measured zero in place.
+  assert.equal(fleetTelemetry([idle, unmeasured({ generating: 0, in_flight: 0 })], null, { now: NOW }).tps, 0)
+  // Measured output stays as the partial total.
+  const busy = worker('measured', {})
+  assert.equal(fleetTelemetry([busy, unmeasured({ generating: 1, in_flight: 1 })], null, { now: NOW }).tps, 80)
+})

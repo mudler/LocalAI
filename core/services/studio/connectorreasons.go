@@ -66,6 +66,10 @@ const (
 	// capability: the sentence names the other connection with {other}, and
 	// DuplicateMessage fills it.
 	CodeDuplicateConnection = "duplicate_connection"
+	// CodeNotRead and CodeOwnAccountsOnly are answers of the permission view
+	// alone, about what it does not know (see Decision.Unknown).
+	CodeNotRead         = "not_read"
+	CodeOwnAccountsOnly = "own_accounts_only"
 )
 
 // BlockCodes lists every code, in the order of the chain.
@@ -73,7 +77,8 @@ func BlockCodes() []string {
 	return []string{CodeNoAgent, CodeUnknownCapability, CodeServerSettingOff, CodeToolsSwitchOff, CodeAgentPermissionOff,
 		CodeAgentUnavailable, CodeConnectionPermissionOff, CodeSenderNotListed, CodeSenderNeedsPairing,
 		CodeChannelNotTrusted, CodeRoleNotGranted, CodeKindNotRunning, CodeContextRule,
-		CodeKnowledgeNone, CodeKnowledgeNoEmbedding, CodeAgentResourcesNone, CodeAgentResourcesReadOnly, CodeDuplicateConnection}
+		CodeKnowledgeNone, CodeKnowledgeNoEmbedding, CodeAgentResourcesNone, CodeAgentResourcesReadOnly, CodeDuplicateConnection,
+		CodeNotRead, CodeOwnAccountsOnly}
 }
 
 // Who holds the link of the chain that refused.
@@ -196,6 +201,12 @@ var blockTable = map[string]blockInfo{
 	CodeContextRule: {ByConnection,
 		"The bot cannot {action} in this place.",
 		"This bot cannot {action} in this place."},
+	CodeNotRead: {ByAgent,
+		"LocalAI could not read all that the agent uses, such as its add-ons or connections, so it cannot say whether the bot can {action}.",
+		"It is not known right now whether this bot can {action}."},
+	CodeOwnAccountsOnly: {ByConnection,
+		"For your own accounts the bot can hand work to a saved agent that has MCP or LocalAI tools, and those tools run there. Other verified people need the permission.",
+		"This bot can {action} only for some verified people."},
 }
 
 // capabilityPhrase says a capability in the words a person uses. Action is a
@@ -219,7 +230,7 @@ var capabilityWords = map[string]capabilityPhrase{
 	contract.CapPagesWrite:       {"publish pages", "publishing pages"},
 	contract.CapDashboardWrite:   {"change the dashboard", "changing the dashboard"},
 	contract.CapKnowledgeWrite:   {"write to knowledge", "writing to knowledge"},
-	contract.CapToolsWrite:       {"change things in other services with add-on tools", "changes made by add-on tools"},
+	contract.CapToolsWrite:       {"change things or make images or video or speech", "changes or new images or video or speech"},
 	contract.CapLoopsWait:        {"wait for a change", "waiting for a change"},
 	contract.CapLoopsStart:       {"run on a timer", "running on a timer"},
 }
@@ -238,13 +249,25 @@ func actionOf(capability string) string {
 	return "do this"
 }
 
+// addonChanges is the verb phrase of tools.write where only the tools of
+// add-ons are meant: the refusals about the resources of an agent, which limit
+// those and none of the other tools that the permission covers.
+const addonChanges = "change things in other services"
+
+func phraseOf(code, capability string) string {
+	if capability == contract.CapToolsWrite && (code == CodeAgentResourcesNone || code == CodeAgentResourcesReadOnly) {
+		return addonChanges
+	}
+	return actionOf(capability)
+}
+
 // blockMessage is what the owner reads for a code.
 func blockMessage(code, capability string) string {
 	row, ok := blockTable[code]
 	if !ok {
 		return ""
 	}
-	return strings.ReplaceAll(row.Message, "{action}", actionOf(capability))
+	return strings.ReplaceAll(row.Message, "{action}", phraseOf(code, capability))
 }
 
 // BlockSay is what the person who asked, and the model, is told for a code:
@@ -254,7 +277,7 @@ func BlockSay(code, capability string) string {
 	if !ok {
 		return ""
 	}
-	return strings.ReplaceAll(row.Say, "{action}", actionOf(capability))
+	return strings.ReplaceAll(row.Say, "{action}", phraseOf(code, capability))
 }
 
 // Say is the sentence for the person who asked and for the model. A refusal

@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	. "github.com/onsi/gomega"
+
 	"github.com/mudler/LocalAI/core/services/studio"
 	"github.com/mudler/LocalAI/core/services/studio/connectortext"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
@@ -63,6 +65,23 @@ func TestPlaceholdersMatchEnglish(t *testing.T) {
 	}
 }
 
+// The resources of an agent limit add-on tools only, so their refusals name
+// those and not the images, speech and MCP tools of tools.write.
+func TestResourceRefusalsNameTheAddonToolsOnly(t *testing.T) {
+	g := NewWithT(t)
+	for _, lang := range connectortext.Languages {
+		all, _ := connectortext.Action(lang, contract.CapToolsWrite)
+		for _, code := range []string{studio.CodeAgentResourcesNone, studio.CodeAgentResourcesReadOnly} {
+			got, ok := connectortext.Block(lang, code, contract.CapToolsWrite)
+			g.Expect(ok).To(BeTrue(), "%s: %s", lang, code)
+			g.Expect(got).NotTo(ContainSubstring("{"), "%s: %s", lang, code)
+			g.Expect(got).NotTo(ContainSubstring(all), "%s: %s", lang, code)
+		}
+		other, _ := connectortext.Block(lang, studio.CodeAgentPermissionOff, contract.CapToolsWrite)
+		g.Expect(other).To(ContainSubstring(all), "%s: another refusal names all that tools.write covers", lang)
+	}
+}
+
 // The sentence about two connections of one bot names the other connection in
 // every language, so the owner reads which one it is.
 func TestDuplicateNamesTheOtherConnection(t *testing.T) {
@@ -86,7 +105,7 @@ func TestDuplicateNamesTheOtherConnection(t *testing.T) {
 
 func TestNoLocaleHasAnExtraKey(t *testing.T) {
 	// Locale keys outside the closed lists would be dead text.
-	known := map[string]bool{"action.unknown": true}
+	known := map[string]bool{"action.unknown": true, connectortext.AddonChangesKey: true}
 	for _, name := range contract.ConnectorCapabilityNames() {
 		for _, f := range []string{"title", "description", "action"} {
 			known[connectortext.CapabilityKey(name, f)] = true

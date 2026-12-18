@@ -335,6 +335,13 @@ var _ = Describe("handover jobs that the server drives", func() {
 
 	Describe("the rights of a worker", func() {
 		BeforeEach(func() {
+			before := sh.deps
+			sh.deps = func(d *studio.Deps) {
+				if before != nil {
+					before(d)
+				}
+				d.ClientTools = newFakeClientTools()
+			}
 			sh.addons.tools[alice] = append(sh.addons.tools[alice], studio.AddonTool{
 				Name: write, AddonID: "office", Tool: "write-doc", Description: "writes",
 				Schema: json.RawMessage(`{"type":"object"}`), Permission: "tools.write",
@@ -373,6 +380,24 @@ var _ = Describe("handover jobs that the server drives", func() {
 			Expect(tools(r, parent, j.WorkerChat)).NotTo(ContainElement(write))
 		})
 
+		DescribeTable("decide whether the worker has the LocalAI tools",
+			func(edit func(*connectors.Binding), has bool) {
+				r, parent, j := rig(nil)
+				change(r, edit)
+				names := tools(r, parent, j.WorkerChat)
+				if has {
+					Expect(names).To(ContainElement("generate_image"))
+					return
+				}
+				Expect(names).NotTo(ContainElement("generate_image"))
+			},
+			Entry("the sender may still ask for changes", func(*connectors.Binding) {}, true),
+			Entry("the owner took the tick away", func(b *connectors.Binding) {
+				noWrite(b)
+				b.WriteTickRemoved = true
+			}, false),
+		)
+
 		It("do not grow with the connection or with a later turn of the parent chat", func() {
 			var before []string
 			r, parent, j := rig(func(b *connectors.Binding) {
@@ -383,8 +408,11 @@ var _ = Describe("handover jobs that the server drives", func() {
 			change(r, func(b *connectors.Binding) { b.Caps = before })
 			full, err := st.GetBinding(ctx, r.binding.ID)
 			Expect(err).NotTo(HaveOccurred())
-			// The reply to the first message ends the grant of its own turn.
-			waitFor("the first turn to give up its grant", func() bool { return len(r.svc.GrantCapsForTest(parent)) == 0 })
+			// The first turn ends its grant, and the reply to its message clears
+			// the chat once more when it is done: hold nothing before that.
+			waitFor("the reply to the first message to end", func() bool {
+				return !r.conns.RepliesActiveForTest() && len(r.svc.GrantCapsForTest(parent)) == 0
+			})
 			r.svc.HoldDirectSenderForTest(parent, full, "11", true, sh.clock.Now())
 			held := r.svc.GrantCapsForTest(parent)
 			Expect(held).To(ContainElement("tools.write"))

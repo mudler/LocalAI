@@ -51,6 +51,9 @@ export const NO_LIVE = Object.freeze({ text: '', reasoning: '', tools: Object.fr
 export const toolKey = (seq) => `tool-${seq}`
 
 export function toolStart(live, tool, now) {
+  // A stream that opens during a call is given its start, which the live
+  // events may hold too.
+  if (tool?.call_id && live.tools.some(t => t.callId === tool.call_id && t.state === 'running')) return live
   const l = closeRound(live, now)
   return {
     ...l,

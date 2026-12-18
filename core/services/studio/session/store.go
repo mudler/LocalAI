@@ -145,6 +145,9 @@ type ChatRecord struct {
 	// parent may use then, so the list survives a restart and works on
 	// every frontend. It is empty for any other chat.
 	AllowedTools []string
+	// SetBy says who set up a sub-agent of a messaging chat. It is set by
+	// CreateChat, does not change, and is nil for any other chat.
+	SetBy *SetBy
 	// Settings are the per-chat model settings. SetChatMeta sets them;
 	// UpdateChat leaves them alone, like the switches above.
 	Settings ChatSettings
@@ -299,6 +302,11 @@ type Entry struct {
 	// the person asked for with a slash command. The interface shows it as a
 	// chip; the instructions it gave the model are not stored.
 	Invoked *Invocation `json:",omitempty"`
+	// WebOnly marks the lines of a turn of a messaging chat that answers on
+	// the web page alone (see Destination.WebOnly). The messaging app never
+	// gets their text, and a turn that does that work again, such as a
+	// resume, stays on the web page too.
+	WebOnly bool `json:",omitempty"`
 	// Sender says who wrote a user message that a messaging connection
 	// delivered. It is nil for every other line and for lines stored before
 	// it existed. It is for display: the model never reads it.
@@ -325,17 +333,27 @@ type Sender struct {
 	To *Destination `json:"to,omitempty"`
 }
 
-// Destination is the place in a messaging app where a turn's answer goes.
+// Destination is where a turn's answer goes: a place in a messaging app, or
+// the web page alone.
 type Destination struct {
-	Chat   string `json:"chat"`
-	Thread string `json:"thread,omitempty"`
-	Direct bool   `json:"direct,omitempty"`
+	// WebOnly says that nothing of the turn goes to the messaging app, neither
+	// the answer nor a preview or a file of it: the turn does work that the
+	// owner typed at the web UI. Chat and Thread are then empty.
+	WebOnly bool   `json:"web_only,omitempty"`
+	Chat    string `json:"chat"`
+	Thread  string `json:"thread,omitempty"`
+	Direct  bool   `json:"direct,omitempty"`
 	// Sender is who asked, for the language of the host's sentences.
 	Sender string `json:"sender,omitempty"`
 }
 
 // SamePlace reports whether a and b are the same chat and thread.
-func (d Destination) SamePlace(o Destination) bool { return d.Chat == o.Chat && d.Thread == o.Thread }
+func (d Destination) SamePlace(o Destination) bool {
+	return d.WebOnly == o.WebOnly && d.Chat == o.Chat && d.Thread == o.Thread
+}
+
+// IsWebOnly reports whether d keeps a turn on the web page. A nil d does not.
+func (d *Destination) IsWebOnly() bool { return d != nil && d.WebOnly }
 
 // Shown is the sender as a transcript keeps it.
 func (s *Sender) Shown() *Sender {

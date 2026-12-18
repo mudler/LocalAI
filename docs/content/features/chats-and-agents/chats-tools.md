@@ -81,6 +81,11 @@ Switches only take away: a chat with a [saved agent]({{% relref "/features/chats
 lists only what the agent grants and never gets more than that. A trigger run with no
 agent copies the switches of the chat that proposed it.
 
+In the chat of a messaging bot, the menu marks the LocalAI client tools, the MCP
+servers and the connectors with **Depends on who writes**: they work for a message
+that you type on the web page, and for a sender only when that person may use them (see
+[When you write into a bot's chat]({{% relref "/features/chat-apps/access#when-you-write-into-a-bots-chat" %}})).
+
 The menu groups the rows under **Built-in tools**, **Add-ons**, **MCP servers
 of the model** and **Your connectors**. Each row has the name, a line of text
 when there is something to say (why it cannot be used, how the Sandbox runs

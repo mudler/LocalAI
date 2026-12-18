@@ -362,6 +362,7 @@ fieldset.cn-group {
 .cn-try__answer p { margin: 0; }
 .cn-try__verdict--refused { color: var(--color-error, var(--color-text-primary)); }
 .cn-try__verdict--allowed, .cn-try__verdict--asks { color: var(--color-success, var(--color-text-primary)); }
+.cn-try__verdict--some { color: var(--dk-warn-text, var(--color-text-primary)); }
 .cn-refusals li { overflow-wrap: anywhere; }
 .cn-refusals__reason { flex-basis: 100%; }
 

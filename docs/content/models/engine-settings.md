@@ -214,11 +214,22 @@ the model's backend is `llama-cpp` (or a build of it, or no backend at all),
 the **Interactive** tab has a **Runtime tuning** section with the badge
 `llama.cpp`.
 
-- **Quick setup.** Four choices at the top of the section: the **Placement**
+- **Quick setup.** Choices at the top of the section: the **Placement**
   (**Auto (recommended)** or **Custom**), the **Batch** (Balanced, Long prompts
-  or **Custom**), the **Concurrency** (Default, 8, 16 or 32+ streams) and the
+  or **Custom**), the **Concurrency** (Default, 2, 4, 8, 16, 32+ streams or
+  **Custom**) and the **Speed** rows (see [Speed rows](#speed-rows)), with the
   **Drafting** (Off, Automatic, Chat, Code or MTP, see
-  [Drafting setups](#drafting-setups)). The chosen setup has one line that says what it is for.
+  [Drafting setups](#drafting-setups)) under **Faster replies**. The chosen setup has one line that says what it is for.
+  **Custom** under **Concurrency** shows a box for the number of slots: a whole
+  number from 1 to 256, applied with Enter or when the box loses focus, undone
+  with Escape. Another number is never changed to fit; the box says why it is
+  refused. The values written are those of the largest choice at or below the
+  number (the slots, paged serving, and GPU sampling and no drafting from 16
+  slots), with the number as the slots. A file with 2, 4, 8, 16 or 32 slots and
+  the values of that choice shows the choice; any other number shows **Custom**
+  with the number, and no slots at all is **Default**. **Default** already
+  picks 2 slots on a GPU with 4 to 8 GiB and 4 slots on one with 8 to 32 GiB;
+  the 2 and 4 choices also turn paged serving on.
   Each other setup shows how much more (+) or less (−) memory it needs than
   the current values; a setup with about the same memory shows no figure. The
   figure is an estimate of the KV cache and the compute buffers, beside the
@@ -256,6 +267,8 @@ the **Interactive** tab has a **Runtime tuning** section with the badge
   | **Balanced** | Removes `parameters.batch` and `ubatch`. | Same. | Same. |
   | **Long prompts** | `parameters.batch: 2048`, `ubatch:2048`. | `parameters.batch: 2048`, `ubatch:1024` (the compute buffer must fit one card). | `parameters.batch: 2048`, `ubatch:512`. |
   | **Default** | Removes `parallel`, `paged_kv`, `paged_preempt`, and what a stream setup wrote. | Same. | Same. |
+  | **2 streams** | `parallel:2`, `paged_kv:true`, `paged_preempt:true`, `cache_ram:4096`. From 16 GB. | `parallel:2`, `paged_kv:true`, `paged_preempt:true`. From 8 GB. | As unified memory. From 16 GB. |
+  | **4 streams** | `parallel:4`, `paged_kv:true`, `paged_preempt:true`, `cache_ram:4096`. From 16 GB. | `parallel:4`, `paged_kv:true`, `paged_preempt:true`. From 8 GB. | As unified memory. From 16 GB. |
   | **8 streams** | `parallel:8`, `paged_kv:true`, `paged_preempt:true`, `cache_ram:4096`. From 16 GB. | `parallel:8`, `paged_kv:true`, `paged_preempt:true`. From 8 GB. | As unified memory. From 16 GB. |
   | **16 streams** | 8 streams with `parallel:16`, `backend_sampling:on`, `spec_type:none` and no draft model. From 16 GB. | Same, without the cache bounds. From 8 GB. | As unified memory, without GPU sampling. From 16 GB. |
   | **32+ streams** | `parallel:32`, `backend_sampling:on`, drafting off, the cache bounds, f16 KV cache; `cache_type_k`/`cache_type_v: q8_0` and flash attention only when the f16 cache does not fit. From 16 GB. | `parallel:32`, `backend_sampling:on`, drafting off, `q8_0` K and V cache, flash attention on. From 8 GB. | Not offered. |
@@ -284,7 +297,7 @@ the **Interactive** tab has a **Runtime tuning** section with the badge
   **Custom**. **Custom** changes nothing: set the fields yourself. The section
   lists the settings a setup changed, with **Undo**.
 - **Fields.** Every option the llama.cpp backend of LocalAI reads has a field,
-  in the groups Memory, Speed, LocalAI speed patches, Concurrent serving,
+  in the groups Memory, Speed, Concurrent serving,
   Sampling defaults and Chat template, and in the Drafting section below. Rarely used or risky options
   are in a group that starts closed, **Advanced llama.cpp options** (for example
   `context_shift`, `cont_batching` and `kv_unified`, which turn paged serving
@@ -299,10 +312,9 @@ the **Interactive** tab has a **Runtime tuning** section with the badge
   setting out of the file. A value that does not fit the type or the range is
   marked, and **Save** stays off until you correct it.
 - **Drafting (speculative decoding).** See [Drafting](#drafting).
-- **LocalAI speed patches.** What the loaded model detected, a **Profile**
-  choice (**Recommended** or **Upstream llama.cpp**) and, folded, one switch for
-  each speed patch of LocalAI's llama.cpp that can be turned off. See
-  [LocalAI speed patches](#localai-speed-patches).
+- **LocalAI speed switches.** Folded under **Advanced: individual switches**,
+  one switch for each speed patch of LocalAI's llama.cpp that can be turned off,
+  grouped by speed row. See [LocalAI speed patches](#localai-speed-patches).
 - **Load mode.** One choice for `mmap`, `mmlock` and `direct_io`, as in the
   load mode table.
 - **Tensor placement.** Off by default. See [Tensor placement](#tensor-placement).
@@ -311,8 +323,8 @@ the **Interactive** tab has a **Runtime tuning** section with the badge
   **Max context** (128K context, flash attention, 8-bit KV cache) and **Low
   VRAM** (4K context, 4-bit KV cache, a small micro-batch). The section lists
   each setting it changed, with **Undo**. A setting you edit after the preset
-  keeps your value when you undo. Turning every LocalAI speed patch off is a
-  choice of the **LocalAI speed patches** group, not a preset.
+  keeps your value when you undo. Turning every LocalAI speed patch off is the
+  **Use plain upstream llama.cpp** link of the **Speed** rows, not a preset.
 - **Command preview.** The `llama-server` command that matches the form, with a
   **Copy** button. It follows your edits.
 - **Advanced options.** The other entries of `options`, one per row. An entry
@@ -378,7 +390,7 @@ numbers for it.
 When the model does not set `spec_n_max`, Automatic picks the limit: 16 for a
 draft model, 6 for MTP (with `spec_p_min` 0.75), and 16 for DFlash-family
 drafters, but never more than their block size minus 1. N-gram drafting keeps
-its own limits. With several requests, MTP and the DFlash-family drafters draft a fixed short length (3, or your `spec_n_max`; a model that sets `spec_p_min` above 0 keeps MTP at one stream) and keep
+its own limits. With several requests, MTP and the DFlash-family drafters draft a fixed short length (3, or your `spec_n_max`; a model that sets `spec_p_min` above 0 keeps MTP at one stream; MTP on an AMD Strix Halo (Radeon 8060S) with the Vulkan backend pauses above two streams, where drafting measured below plain decoding; `spec_max_streams` changes both) and keep
 doing so only while the measured step time with drafts beats the step time without them; otherwise
 they decode plain and test again after a growing wait.
 
@@ -438,6 +450,31 @@ suit one kind of use. The choice shows the setup the file holds, and
 A setup removes the settings that the previous drafting setup wrote and the
 new one does not list, as the other Quick setup choices do.
 
+### Speed rows
+
+The **Speed** block of the Quick setup has one row for each outcome. A row has
+three levels: **Off** writes every switch of the row as `false`, so the row runs
+the upstream llama.cpp code. **Automatic** writes nothing: each switch does what
+its own default says for the hardware. **Maximum**, on **Faster prompts** and
+**Faster replies** only, also turns on the steps that change the output slightly
+where they are measured to help, and shows one line with the measured
+difference. A row whose switches are set in another mix reads **Custom**, and
+picking a level replaces them. Each row shows one line of what is active. When
+the model is loaded, the line counts the steps that are on for its GPU.
+
+| Row | Switches (`localai_` options) |
+|---|---|
+| **Faster prompts** | `mmq_stream_k_order`, `fa_ncols2`, `mmq_fused_iq`, `gdn_mma`, `gdn_ninfer`, `int8_dense`, `mmq_group`, `ssm_conv_prefill`, `hc_norm`, `direct_pack`, `glue` |
+| **Faster replies** | `mmq_few_start`, `moe_group_small`, `mmvq_geom`, `li_small_tile`, `moe_groups`, `fa_q4_0_rows`, `pdl_stage`, `fast_sample`, `graph_arenas`, `split_gate`, `small_k_inclusive`, `ngram_auto`, `mtp_lookup`, `expert_pf` |
+| **Larger than memory** (only for a model that streams from disk) | `moe_stream`, `moe_prefetch`, `moe_cache_preload` |
+
+**Maximum** turns on `gdn_ninfer` and `int8_dense` for prompts, and
+`mmvq_geom`, `li_small_tile` and `moe_groups` for replies. The switches for one
+kind of hardware (`drop_page_cache` and the RDNA3.5 and Metal ones) are only in
+the Advanced fold. **Use plain upstream llama.cpp** sets every row to Off. The
+fold **Advanced: individual switches** lists every switch, grouped by row, each
+tagged **Exact output** or **Changes output** with the measured line.
+
 ### LocalAI speed patches
 
 LocalAI builds llama.cpp with some patches of its own
@@ -486,22 +523,12 @@ variable sets is locked: the model option cannot override the environment. Turn
 on **Show llama.cpp flags** to see the option name and the environment variable
 of each switch.
 
-You do not have to choose. The **Profile** choice at the top of the group
-shows which setup the model has:
+You do not have to choose. The **Speed** rows of the Quick setup are the short
+way to the same switches. See [Speed rows](#speed-rows).
 
-- **Recommended (default).** No switch is set in the model file. Each patch
-  does what its own default says, and every default is the behaviour that
-  measured fastest on the hardware the patch is for. A model that sets none of
-  the switch options shows this profile.
-- **Upstream llama.cpp.** Every switch is off, so the model runs the upstream
-  llama.cpp code paths. Use it to compare speed with upstream llama.cpp or to
-  debug against it.
-- **Custom.** Some switches are set, on or off. **Custom** changes nothing:
-  set the switches yourself.
-
-Picking **Recommended** after **Upstream llama.cpp** removes the switch options
-from the model file again and keeps every other option. The section lists the
-settings the profile changed, with **Undo**.
+Picking **Automatic** on a row after **Off** removes the switch options of the
+row from the model file again and keeps every other option. The section lists
+the settings the row changed, with **Undo**.
 
 | Switch | Option | Environment variable | Default | Hardware | What it does |
 |---|---|---|---|---|---|
@@ -517,8 +544,8 @@ settings the profile changed, with **Undo**.
 | Faster replies from more small models on Jetson Thor | `localai_small_k_inclusive` | `LLAMA_LOCALAI_SMALL_K_INCLUSIVE` | auto | NVIDIA CUDA and AMD ROCm (not RDNA) | Decode of models whose rows are exactly at the short-row limit (2048 values for Q4_K, for example): they also take the short-row mat-vec kernel. From an earlier revision of an open llama.cpp pull request, with identical results. Auto runs it only on Jetson Thor, where Qwen2.5-3B Q4_K_M decoded 18% faster and OLMoE 7% faster, or 22% and 18% together with the gate weight loop. On runs it on every GPU that has this kernel: on GB10 it was 1% to 3% slower. Off runs the upstream code. |
 | Faster decoding of mixture-of-experts models on Jetson Thor | `localai_mmvq_geom` | `LLAMA_LOCALAI_MMVQ_GEOM` | auto | NVIDIA CUDA | Launch geometry of the mat-vec kernel for single-token decode matmuls of mixture-of-experts models with Q5_K, Q6_K and Q8_0 weights: a block of 1 or 2 warps on 4 rows instead of 4 warps on one row, for one token of an expert matmul and for 1 to 3 columns of the other matmuls. Auto runs it only on Jetson Thor, where decode of a 35B-A3B model with 3B active parameters was 5% to 8% faster, a window of 2 or 3 tokens 7% to 9% faster in llama-bench, and decode with MTP up to 1% faster. It has not been measured on GB10. On runs it on every NVIDIA GPU. Off (0) runs the upstream geometry. The sum of a row is added in another order, so plain decode can differ from the upstream result in the last bits; MTP output was identical. |
 | Faster decoding of several requests on DGX Spark and Jetson Thor | `localai_li_small_tile` | `LLAMA_LOCALAI_LI_SMALL_TILE` | auto | NVIDIA CUDA and AMD ROCm | Decode of several sequences and speculative verify of models with a 4-head block selection indexer (Qwen4): for 2 to 7 tokens the indexer reads the keys once for several tokens instead of once per token. From an open llama.cpp pull request. Auto runs it only on DGX Spark (GB10) and Jetson Thor. On Thor, a 35B-A3B model with 3B active parameters decoding 4 or 6 sequences was 3% to 5% faster at a 32K context and 11% faster with 4 sequences at 100K; one stream with MTP gained up to 2%. On GB10, 6 sequences were 5% faster at 32K and 34% faster at 100K, and 4 sequences 18% faster at 100K. On runs it on every GPU. Off runs the upstream code. Prompt processing does not change. |
-| Faster prompt reading of Qwen4 on DGX Spark and Jetson Thor | `localai_hc_norm` | `LLAMA_LOCALAI_HC_NORM` | auto | NVIDIA CUDA | Prompt reading of models with hyper-connection residual streams (Qwen4): the norm in front of each mix does not write its normalised stream. The matmul quantises its input straight from the raw stream and the mix computes the norm again, so each mix moves less memory. The output is bit-identical to the upstream nodes. Auto runs it only on DGX Spark (GB10) and Jetson Thor. With a 35B-A3B model, GB10 read prompts of 4K, 16K and 100K tokens 4% to 5% faster and Thor prompts of 4K and 16K tokens about 2% faster. On runs it on every NVIDIA GPU. Off runs the upstream code. Decode and prompts below 32 tokens do not change. |
-| Quicker prompt reading for Q6_K models on AMD | `localai_rdna35_q6k_mmq` | `LLAMA_LOCALAI_RDNA35_Q6K_MMQ` | on | AMD ROCm, RDNA3.5 | Q6_K weights with 257 to 512 prompt tokens use the quantized matmul kernel instead of a dequantize and a hipBLAS matmul. Prompt processing 8.7% to 10.1% faster for a Q6_K 8B model on Strix Halo. |
+| Faster prompt reading of Qwen4 on DGX Spark, Jetson Thor and Strix Halo | `localai_hc_norm` | `LLAMA_LOCALAI_HC_NORM` | auto | NVIDIA CUDA and AMD ROCm, RDNA3.5 | Prompt reading of models with hyper-connection residual streams (Qwen4): the norm in front of each mix does not write its normalised stream. The matmul quantises its input straight from the raw stream and the mix computes the norm again, so each mix moves less memory. The output is bit-identical to the upstream nodes. Auto runs it only on DGX Spark (GB10), Jetson Thor and AMD Strix Halo (RDNA3.5). With a 35B-A3B model, GB10 read prompts of 4K, 16K and 100K tokens 4% to 5% faster, Thor prompts of 4K and 16K tokens about 2% faster, and Strix Halo prompts of 16K tokens 5% faster and 8 streams of 512 and 4K tokens 4% to 6% faster. On runs it on every NVIDIA GPU and on RDNA3.5. Off runs the upstream code. Decode and prompts below 32 tokens do not change. |
+| Quicker prompt reading for Q6_K models on AMD | `localai_rdna35_q6k_mmq` | `LLAMA_LOCALAI_RDNA35_Q6K_MMQ` | on | AMD ROCm, RDNA3.5 | Q6_K weights with 257 to 512 prompt tokens use the quantized matmul kernel instead of a dequantize and a hipBLAS matmul. Prompt processing 8.7% to 10.1% faster for a Q6_K 8B model on Strix Halo. The output can differ slightly, in the last bits, so a greedy text can diverge after some tens of tokens. Off runs the upstream code. |
 | Quicker prompt reading for more models on AMD | `localai_rdna35_fa_wmma_nogqa` | `LLAMA_LOCALAI_RDNA35_FA_WMMA_NOGQA` | on | AMD ROCm, RDNA3.5 | Models without grouped-query attention, such as OLMoE, run prompt attention on the WMMA flash attention kernel. Prompt processing 2% to 6% faster for OLMoE on Strix Halo. |
 | Faster mixture-of-experts models on Apple | `localai_metal_moe_fewrow` | `LLAMA_LOCALAI_METAL_MOE_FEWROW` | on | Apple Metal | MoE models with Q8_0 experts: 8 to 31 tokens routed to the same expert share one read of its weights. OLMoE decoded 1.5 to 1.7x faster at 8 to 16 sequences. |
 | Faster replies in long chats on Apple | `localai_metal_fa_gqa` | `LLAMA_LOCALAI_METAL_FA_GQA` | on | Apple Metal | Decode attention reads each K/V element once for all query heads of a GQA group, from a KV of 4096 tokens. Up to 1.10x faster at a 32K context. |
@@ -535,6 +562,9 @@ settings the profile changed, with **Undo**.
 | Pack expert activations directly | `localai_direct_pack` | `LLAMA_LOCALAI_DIRECT_PACK` | on | One visible CUDA device, GB10 or discrete SM120 with 170 or 188 SMs | Pack SwiGLU output directly into Q8_1 for the Q5_K down projection. Use one visible GB10 or a discrete SM120 GPU with 170 or 188 streaming multiprocessors, such as the RTX 5090 or RTX PRO 6000 Blackwell Server Edition. On SM120, leave GGML_CUDA_ENABLE_UNIFIED_MEMORY unset. This requires native NVFP4 gate and up projections, 8 of 256 experts and a microbatch of 2,044 or 2,048 tokens. Off runs the packing step separately. |
 | Faster decoding of mixture-of-experts models on DGX Spark | `localai_expert_pf` | `LLAMA_LOCALAI_EXPERT_PF` | auto | NVIDIA CUDA | Decode of mixture-of-experts models: once a mat-vec block knows its expert, it asks for all the weight rows of that expert into the L2 cache before it reads them, so the loop does not wait for each step. The output is bit-identical. Auto runs it only on DGX Spark (GB10), where a 35B-A3B model with 3B active parameters decoded one stream 2.3% faster and four and eight streams were unchanged; on Jetson Thor it was 0.8% to 2.5% slower. On runs it on every NVIDIA GPU. Off runs the upstream code. |
 | Faster many-stream decoding of mixture-of-experts models on Jetson Thor | `localai_moe_groups` | `LLAMA_LOCALAI_MOE_GROUPS` | auto | NVIDIA CUDA | Mixture-of-experts models with 25 to 128 tokens in one batch (many streams decoding or drafting at once, verify rounds of a draft model, short prompt chunks): the few-row quantized matmul takes up to 64 tokens instead of 24, and the full one uses a 16 column tile instead of 8. This changes the numerical output slightly, in the last bits, for batches of 25 to 64 tokens. Auto runs it only on Jetson Thor, where decode and drafting with 8 and 16 streams were 2% to 22% faster and prompts and one-stream decode were unchanged; on DGX Spark (GB10) it was within noise. On runs it on every NVIDIA GPU. Off runs the upstream choice and keeps the old output. |
+| Faster reading of long prompts on Jetson Thor, DGX Spark and RTX 5090 | `localai_int8_dense` | `LLAMA_LOCALAI_INT8_DENSE` | auto | NVIDIA CUDA | Prompt batches of 128 tokens or more: the attention, state space and output projections from layer 8 on run as an int8 matrix multiplication instead of the quantized one. The int8 rows are built from the weights when first used and take about 1 GiB of GPU memory. This changes the numerical output: on Qwen4-35B-A3B the mean KL divergence to the old output is 0.012, about the size of the change that the few-row MMQ start of patch 0015 makes, and the top token stays the same at 96 of 100 positions. Auto runs it on Jetson Thor, DGX Spark (GB10) and the RTX 5090 (compute capability 12.0), where a prompt of 16,384 tokens was read 12%, 6% and 7% faster. On runs it on every NVIDIA GPU from Ampere on, which was not measured on other cards. Off keeps the quantized matmul and the old output. |
+| Faster prompt processing of Qwen4 models on DGX Spark, Jetson Thor and RTX 5090 | `localai_glue` | `LLAMA_LOCALAI_GLUE` | auto | NVIDIA CUDA | Prompt processing of Qwen4 (qwen4exp) models: the closing norm of a gated delta net layer, the output gate of a full attention layer and the q8_1 quantiser of the matmul after each of them run in one kernel, and the q8_1 image of a matmul input is kept for the next matmul that reads the same tensor. The result does not change: the output is bit-identical. Auto runs it on DGX Spark (GB10), Jetson Thor and the RTX 5090 (compute capability 12.0), where prompt processing was about 3% to 6% faster (a 16K prompt: GB10 +6.1%, Thor +3.6%, RTX 5090 +3.6%) and decode was unchanged. On runs it on every NVIDIA GPU. Off runs the upstream nodes. |
+| Faster prompts for gated delta net models on DGX Spark, Jetson Thor and RTX 5090 | `localai_gdn_ninfer` | `LLAMA_LOCALAI_GDN_NINFER` | auto | NVIDIA CUDA | Prompt processing of models with gated delta net layers (16 query/key heads and 32 value heads, as in Qwen3.5 and Qwen4 35B-A3B): a chunked kernel adapted from NInfer keeps the state in registers and streams the chunks through a producer warp. It rounds q, k and the value tile to BF16 for the tensor cores, so the output changes slightly, in the last bits, and a greedy reply can differ. Auto runs it on DGX Spark (GB10), Jetson Thor and the RTX 5090 (compute capability 12.0), where prompts of 4K and 16K tokens were 1.7% to 1.9% faster on GB10, about 5% faster on Thor and 2% to 6% faster on the RTX 5090, and decode was unchanged. On runs it on every NVIDIA GPU with compute capability 8.0 or higher. Off runs the upstream kernels and keeps the old output. |
 
 The backend reads each patch's variable once per process, so it sets the
 variable from the option before it loads the model. A change applies the next
@@ -625,9 +655,12 @@ options:
   - localai_direct_pack:false
   - localai_expert_pf:false
   - localai_moe_groups:false
+  - localai_int8_dense:false
+  - localai_glue:false
+  - localai_gdn_ninfer:false
 ```
 
-A model with none of these options is on the **Recommended** profile.
+A model with none of these options has every row on **Automatic**.
 
 ### Paste a command
 

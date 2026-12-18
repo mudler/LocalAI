@@ -46,10 +46,11 @@ new file mode 100644
 index 000000000..7f6bb8883
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-patch-report.cu
-@@ -0,0 +1,163 @@
+@@ -0,0 +1,164 @@
 +// LocalAI: per-device report of LocalAI's CUDA and HIP patches (see localai-patch-report.cuh).
 +
-+#include "common.cuh"
++#include "common-arch.cuh"
++#include "common-context.cuh"
 +#include "localai-patch-report.cuh"
 +#include "localai-mmq-stream-k-order.cuh" // 0010
 +#include "localai-mmvq-geom.cuh"         // 0026

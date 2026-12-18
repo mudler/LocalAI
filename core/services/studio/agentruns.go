@@ -99,6 +99,14 @@ func (s *Service) claimTurn(ctx context.Context, p, conv, runID string) error {
 	if err != nil {
 		return err
 	}
+	if err := s.refusePaused(ctx, p, rec.AgentID); err != nil {
+		// A turn that is running takes what arrives for it: that is not a
+		// new run.
+		if info, terr := s.d.Store.Turn(ctx, p, conv); errors.Is(err, ErrAgentPaused) && terr == nil && info.Running {
+			return store.ErrTurnRunning
+		}
+		return err
+	}
 	l, _ := s.runLimitsOf(ctx, p, rec)
 	return s.d.Store.ClaimTurnFor(ctx, p, conv, runID, l)
 }

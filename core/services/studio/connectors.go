@@ -166,6 +166,10 @@ type Connectors struct {
 	// up, with the outcome. Only the specs set it.
 	afterSettle func(settled bool)
 
+	// betweenSettleReads runs in settled between its two reads of the chat.
+	// Only the specs set it, to start the next turn in that gap.
+	betweenSettleReads func()
+
 	// beforeJoin runs in deliver after a message has joined a running reply
 	// and before it reaches the chat. Only the specs set it, to hold a
 	// message in that gap.
@@ -973,6 +977,13 @@ func (c *Connectors) handle(ctx context.Context, b connectors.Binding, token str
 		tell(projectKey(scopeErr))
 		return
 	}
+	// A paused agent takes no message: one plain reply, no chat, and the
+	// binding stays on.
+	if errors.Is(c.svc.refusePaused(ctx, principal(b.Owner), b.AgentID), ErrAgentPaused) {
+		c.log.Debug("studio: a connector message was refused: the agent is paused", "binding", b.ID)
+		tell("agent_paused")
+		return
+	}
 	// The files are read before the chat is made: a message that cannot
 	// start a turn leaves no empty chat. A sender without the right to send
 	// files gets a plain refusal and no turn.
@@ -995,6 +1006,9 @@ func (c *Connectors) handle(ctx context.Context, b connectors.Binding, token str
 			c.disable(b, "its agent was deleted")
 		case errors.Is(err, ErrNoModel):
 			c.disable(b, "its agent has no model")
+		case errors.Is(err, ErrAgentPaused):
+			tell("agent_paused")
+			return
 		case errors.Is(err, ErrAgentFolderLimit):
 			c.log.Warn("studio: a connector message exceeds the folder limit", "binding", b.ID)
 			tell("folder_limit")
@@ -1077,6 +1091,7 @@ var hostNoteCodes = map[string]string{
 	"rate":                session.HostNoteRate,
 	"pairing.done":        session.HostNotePairing,
 	"no_folder":           session.HostNoteRefused,
+	"agent_paused":        session.HostNoteRefused,
 	"project_unavailable": session.HostNoteRefused,
 	"project_changed":     session.HostNoteRefused,
 	"folder_limit":        session.HostNoteRefused,
@@ -1343,8 +1358,9 @@ func (c *Connectors) deliver(ctx context.Context, b connectors.Binding, token st
 		c.smu.Unlock()
 	}
 	// here says whether what runs now answers where this message was written.
+	// A turn for the web page answers nowhere in the app.
 	here := res.Started
-	if !was && err == nil && !here {
+	if !was && err == nil && !here && !c.svc.turnTo(principal(b.Owner), chatID).IsWebOnly() {
 		chat, thread, ok := c.PlaceOf(ctx, b.ID, chatID)
 		here = !ok || (chat == m.Chat && thread == m.Thread)
 	}
@@ -1390,6 +1406,8 @@ func (c *Connectors) deliver(ctx context.Context, b connectors.Binding, token st
 // failureText is what a sender reads when a message could not start a turn.
 func (c *Connectors) failureText(v hostmsg.Voice, b connectors.Binding, err error) string {
 	switch {
+	case errors.Is(err, ErrAgentPaused):
+		return v.T("agent_paused")
 	case errors.Is(err, ErrAgentFolderLimit):
 		c.log.Warn("studio: a connector message exceeds the folder limit", "binding", b.ID)
 		return v.T("folder_limit")
@@ -1419,7 +1437,7 @@ func (c *Connectors) clearIdle(ctx context.Context, b connectors.Binding, chatID
 // cannot take a directive, so the message then goes without it.
 func (c *Connectors) start(ctx context.Context, b connectors.Binding, chatID, text string, up []session.Upload, earlier string) (SendResult, error) {
 	if earlier != "" {
-		res, err := c.svc.sendWithFiles(ctx, b.Owner, chatID, text, up, earlier, nil)
+		res, err := c.svc.sendWithFiles(ctx, b.Owner, chatID, text, up, earlier, nil, false)
 		if !errors.Is(err, ErrCommandBusy) {
 			return res, err
 		}
@@ -1471,9 +1489,12 @@ func (c *Connectors) reply(b connectors.Binding, token string, first contract.Co
 			l = c.startLive(b, token, m, pace)
 		}
 	}
+	// after is where the turn that ended last answered, when that was the web
+	// page.
+	var after *session.Destination
 	// settle gives the chat up when it is idle (see settled).
 	settle := func() bool {
-		ok := c.settled(b, st, chatID, events)
+		ok := c.settled(b, st, chatID, events, after)
 		if c.afterSettle != nil {
 			c.afterSettle(ok)
 		}
@@ -1508,6 +1529,28 @@ func (c *Connectors) reply(b connectors.Binding, token string, first contract.Co
 				continue
 			}
 			quiet = false
+			if ev.To.IsWebOnly() {
+				// The turn does what the owner typed at the web UI: the app
+				// gets nothing of it, no preview, answer or file.
+				if l != nil {
+					c.removePreview(b, token, m, l)
+					l = nil
+				}
+				if ev.Kind != session.KindTurnEnd {
+					continue
+				}
+				after, errText, since = ev.To, "", time.Now()
+				if settle() {
+					return
+				}
+				quiet = true
+				continue
+			}
+			// Lines that no turn wrote, such as a card, have no destination
+			// and say nothing about the turn that ended last.
+			if ev.To != nil || ev.Kind == session.KindTurnStart {
+				after = nil
+			}
 			// A turn that ends unseen needs no preview.
 			if ev.Kind != session.KindTurnEnd && (ev.To != nil || ev.Kind == session.KindTurnStart) {
 				follow(ev.To)
@@ -1526,6 +1569,22 @@ func (c *Connectors) reply(b connectors.Binding, token string, first contract.Co
 		case <-poll:
 			if info, err := c.svc.Turn(context.Background(), b.Owner, chatID); err == nil && !info.Running && info.Last != "" {
 				ended = true
+				// With the events gone, the transcript says which turn to
+				// answer with: what ran last may be typed work.
+				if t, private := c.svc.lastForApp(chatID, since); private {
+					if t == 0 {
+						ended, after = false, webOnly()
+						if l != nil {
+							c.removePreview(b, token, m, l)
+							l = nil
+						}
+						if settle() {
+							return
+						}
+						break
+					}
+					turn, outcome = t, string(store.TurnDone)
+				}
 				if chat, thread, ok := c.PlaceOf(context.Background(), b.ID, chatID); ok && (chat != m.Chat || thread != m.Thread) {
 					if l != nil {
 						c.removePreview(b, token, m, l)
@@ -1570,9 +1629,16 @@ func (c *Connectors) reply(b connectors.Binding, token string, first contract.Co
 // runs, when its events are queued, or when one is on its way. The check is
 // under smu on purpose: a message that arrives now must see either the running
 // turn or the cleared flag.
-func (c *Connectors) settled(b connectors.Binding, st *senderState, chatID string, events <-chan session.Event) bool {
+func (c *Connectors) settled(b connectors.Binding, st *senderState, chatID string, events <-chan session.Event, after *session.Destination) bool {
 	c.smu.Lock()
 	tctx, tcancel := context.WithTimeout(context.Background(), 5*time.Second)
+	// The waiting messages are read before the turn. What starts the next turn
+	// claims the chat first and takes them second, so a list that is empty
+	// because they were just taken is followed by a turn that runs.
+	wait, perr := c.svc.Pending(tctx, b.Owner, chatID)
+	if c.betweenSettleReads != nil {
+		c.betweenSettleReads()
+	}
 	info, err := c.svc.Turn(tctx, b.Owner, chatID)
 	tcancel()
 	// A waiting message starts the next turn at once, and that turn may be
@@ -1583,19 +1649,17 @@ func (c *Connectors) settled(b connectors.Binding, st *senderState, chatID strin
 	}
 	// A turn that stopped or failed starts the messages of other places, which
 	// need this reply too.
-	if err == nil && (info.Last == store.TurnStopped || info.Last == store.TurnFailed) &&
-		c.svc.waitingElsewhere(context.Background(), principal(b.Owner), chatID) {
+	if err == nil && perr == nil && (info.Last == store.TurnStopped || info.Last == store.TurnFailed) &&
+		c.svc.waitingElsewhere(context.Background(), principal(b.Owner), chatID, wait, after) {
 		c.smu.Unlock()
 		return false
 	}
 	// A turn that finished starts the next one from the waiting messages
 	// after it has announced its end, so for a moment the chat is idle with a
 	// message waiting. That turn needs this reply.
-	if err == nil && info.Last.Finished() {
-		if wait, perr := c.svc.Pending(context.Background(), b.Owner, chatID); perr == nil && len(wait) > 0 {
-			c.smu.Unlock()
-			return false
-		}
+	if err == nil && perr == nil && info.Last.Finished() && len(wait) > 0 {
+		c.smu.Unlock()
+		return false
 	}
 	st.active = false
 	c.smu.Unlock()
@@ -1674,13 +1738,15 @@ func isAgentMissing(err error) bool {
 // calls it on the frontend that stored the notification, so a notification is
 // sent once. It does not wait, and a failure is only logged.
 //
-// Only what a trigger or a connector sent goes to a chat: the person set those
-// up and wants to hear when a run ends or a connector stops. The news of the
-// system itself (a backend update, a finished install, the conversion of old
-// data) stays in the inbox and in browser push, so an administrator's phone is
-// not filled with it. A notification with no source is the system's.
+// What goes: a connector that stopped, and the items of triggers that ask for
+// it (ToChat): a reminder, a one-off timer set from a chat with no route, a
+// line of a watch that reports to the Inbox and an approval that waits. The
+// result of any other run does not go: the delivery route of
+// its trigger says which connection gets it, and a trigger without one stays in
+// the Inbox. The news of the system (a backend update, a finished install) and
+// a notification with no source stay in the Inbox and in browser push.
 func (c *Connectors) Forward(ctx context.Context, n notify.Notification) {
-	if n.Source != notify.SourceTrigger && n.Source != notify.SourceConnector {
+	if n.Source != notify.SourceConnector && (n.Source != notify.SourceTrigger || !n.ToChat) {
 		return
 	}
 	if c.closed() {
@@ -1696,7 +1762,7 @@ func (c *Connectors) Forward(ctx context.Context, n notify.Notification) {
 		if !b.Enabled || b.CredentialsOnly() {
 			continue
 		}
-		// Run results can hold private text: without a chat the owner set, only a
+		// A notice can hold private text: without a chat the owner set, only a
 		// paired chat takes them, never a chat that was only allowed.
 		target := c.notifyTarget(ctx, b)
 		chat := target.Chat

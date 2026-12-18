@@ -202,6 +202,9 @@
             "options_localai_direct_pack": "直接打包专家激活值",
             "options_localai_expert_pf": "在 DGX Spark 上更快地解码混合专家模型",
             "options_localai_moe_groups": "在 Jetson Thor 上加快混合专家模型的多流解码",
+            "options_localai_int8_dense": "在 Jetson Thor 和 DGX Spark 上更快地读取长提示",
+            "options_localai_glue": "在 DGX Spark 和 Jetson Thor 上加快 Qwen4 模型的提示处理",
+            "options_localai_gdn_ninfer": "在 DGX Spark 和 Jetson Thor 上加快门控 delta net 模型的提示处理",
       "options_localai_ngram_auto": "没有草稿模型时从文本本身起草",
       "options_spec_adaptive": "自适应草稿长度（旧选项）",
       "options_spec_mode": "草稿长度"
@@ -348,6 +351,17 @@
       "title": "快速设置",
       "custom": "自定义",
       "customText": "自行设置下面的字段。",
+      "slots": {
+        "label": "槽位数",
+        "placeholder": "例如 6",
+        "hint": "1 到 {{max}} 之间的整数。按 Enter 应用，按 Esc 撤销。",
+        "text": "输入同时处理的请求数。",
+        "errors": {
+          "integer": "请输入整数，例如 6。",
+          "min": "至少需要 1 个槽位。",
+          "max": "最多 {{max}} 个槽位。"
+        }
+      },
       "estimating": "正在估算...",
       "more": "内存约增加 {{size}}",
       "less": "内存约减少 {{size}}",
@@ -392,6 +406,20 @@
         "text": "LocalAI 按你的 GPU 选择槽位，后端使用其默认服务设置。",
         "bestFor": "一人或少数人。",
         "line": "适合一人或少数人。槽位由 LocalAI 选择。"
+      },
+      "streams2": {
+        "name": "2 个流",
+        "text": "分页服务的 2 个槽位：同时处理两个请求，KV 缓存满时请求等待而不是失败。在内存为 4 到 8 GiB 的 GPU 上，默认已选 2。",
+        "bestFor": "你和另一个人或工具。",
+        "short": "2",
+        "line": "适合你和另一个人或工具。"
+      },
+      "streams4": {
+        "name": "4 个流",
+        "text": "分页服务的 4 个槽位：请求共享 KV 缓存，缓存满时等待而不是失败。在内存为 8 到 32 GiB 的 GPU 上，默认已选 4。",
+        "bestFor": "一个小团队，或同时运行的几个工具。",
+        "short": "4",
+        "line": "适合小团队，或同时运行的几个工具。"
       },
       "streams8": {
         "name": "8 个流",
@@ -463,20 +491,6 @@
         "text": "llama.cpp 在加载时让模型适应空闲内存：决定多少层放到 GPU 上，以及哪些 MoE 专家留在系统内存中。",
         "bestFor": "大多数模型。只有需要手动放置模型时才更改。",
         "line": "llama.cpp 在加载时按空闲内存放置模型。"
-      },
-      "patchesRecommended": {
-        "name": "推荐（默认）",
-        "short": "推荐（默认）",
-        "text": "每个 LocalAI 加速补丁都按自己的默认值行事：只在测得更快的硬件上运行，其他地方不运行。",
-        "bestFor": "大多数模型。",
-        "line": "每个补丁自行决定。模型文件中不设置任何开关。"
-      },
-      "patchesUpstream": {
-        "name": "上游 llama.cpp",
-        "short": "上游 llama.cpp",
-        "text": "关闭所有 LocalAI 加速补丁，用于与上游 llama.cpp 对比或调试。",
-        "bestFor": "速度对比和错误报告。",
-        "line": "所有补丁都已关闭。模型运行上游代码。"
       }
     },
     "choiceHints": {
@@ -680,7 +694,7 @@
       "options_localai_mmvq_geom": "解码使用 Q5_K、Q6_K 和 Q8_0 权重的混合专家模型时,单 token matmul 所用矩阵-向量内核的启动几何:每 4 行用 1 或 2 个 warp 的块,而不是每行 4 个 warp;适用于专家 matmul 的一个 token 和其他 matmul 的 1 到 3 列。自动仅在 Jetson Thor 上运行它,在那里 3B 激活参数的 35B-A3B 模型解码快 5% 到 8%,2 或 3 个 token 的窗口在 llama-bench 中快 7% 到 9%,MTP 解码最多快 1%。未在 GB10 上测量。开在所有 NVIDIA GPU 上运行。关(0)使用原始几何。一行的和以另一种顺序相加,因此普通解码的结果在最后几位可能与原始结果不同;MTP 输出相同。",
       "options_localai_li_small_tile": "带有 4 头块选择索引器的模型（Qwen4）的多序列解码和推测验证：当为 2 到 7 个 token 时，索引器为多个 token 读取一次键，而不是每个 token 读取一次。来自一个尚未合并的 llama.cpp pull request。自动模式仅在 DGX Spark（GB10）和 Jetson Thor 上启用。在 Thor 上，一个激活参数为 3B 的 35B-A3B 模型解码 4 或 6 个序列时，32K 上下文快 3% 到 5%，100K 下 4 个序列快 11%；带 MTP 的单流最多快 2%。在 GB10 上，6 个序列在 32K 快 5%、在 100K 快 34%，4 个序列在 100K 快 18%。开启则在所有 GPU 上运行。关闭则运行上游代码。提示词处理不变。",
       "options_localai_hc_norm": "带超连接残差流的模型（Qwen4）的提示词读取：每次混合前的归一化不再写出归一化后的流。矩阵乘法直接从原始流量化输入，混合时重新计算归一化，因此每次混合搬移的内存更少。输出与上游节点逐位一致。自动模式仅在 DGX Spark（GB10）和 Jetson Thor 上启用。使用 35B-A3B 模型时，GB10 读取 4K、16K 和 100K token 的提示词快 4% 到 5%，Thor 读取 4K 和 16K token 的提示词快约 2%。开启则在所有 NVIDIA GPU 上使用。关闭则运行上游代码。解码以及少于 32 个 token 的提示词不受影响。",
-      "options_localai_rdna35_q6k_mmq": "提示词为 257 到 512 个 token 时，Q6_K 权重使用量化矩阵乘内核，而不是先反量化再用 hipBLAS 矩阵乘。在 Strix Halo 上，8B 的 Q6_K 模型提示词处理快 8.7% 到 10.1%。",
+      "options_localai_rdna35_q6k_mmq": "提示词为 257 到 512 个 token 时，Q6_K 权重使用量化矩阵乘内核，而不是先反量化再用 hipBLAS 矩阵乘。在 Strix Halo 上，8B 的 Q6_K 模型提示词处理快 8.7% 到 10.1%。输出在最后几位上可能略有不同，因此贪心解码的文本可能在几十个 token 之后出现分歧。关闭时运行上游代码。",
       "options_localai_rdna35_fa_wmma_nogqa": "没有分组查询注意力（GQA）的模型，例如 OLMoE，在 WMMA Flash Attention 内核上运行提示词注意力。在 Strix Halo 上，OLMoE 的提示词处理快 2% 到 6%。",
       "options_localai_metal_moe_fewrow": "使用 Q8_0 专家的 MoE 模型：路由到同一专家的 8 到 31 个 token 共用一次权重读取。OLMoE 在 8 到 16 条序列时解码快 1.5 到 1.7 倍。",
       "options_localai_metal_fa_gqa": "当 KV 达到 4096 个 token 时，解码注意力为一个 GQA 组的所有查询头只读取每个 K/V 元素一次。在 32K 上下文时最多快 1.10 倍。",
@@ -696,6 +710,9 @@
             "options_localai_direct_pack": "将 SwiGLU 输出直接打包为 Q8_1，供 Q5_K 下投影使用。只允许一块可见的 GB10 或配备 170 或 188 个 SM 的独立 SM120 GPU（如 RTX 5090 或 RTX PRO 6000 Blackwell Server Edition）。使用 SM120 时请勿设置 GGML_CUDA_ENABLE_UNIFIED_MEMORY。门控和上投影使用原生 NVFP4，从 256 个专家中选择 8 个，每个微批次包含 2044 或 2048 个词元。关闭后会单独打包。",
             "options_localai_expert_pf": "混合专家模型的解码：矩阵向量内核的一个块得知所属专家后，会在读取之前先把该专家的全部权重行请求进 L2 缓存，使循环不必在每一步等待。输出逐位相同。自动模式仅在 DGX Spark（GB10）上启用：35B-A3B 模型（30 亿激活参数）单路解码快 2.3%，四路和八路无变化；在 Jetson Thor 上则慢 0.8% 至 2.5%。开启则在所有 NVIDIA GPU 上启用。关闭则运行原始代码。",
             "options_localai_moe_groups": "一个批次含 25 到 128 个词元的混合专家模型（多个流同时解码或起草、草稿模型的验证轮次、较短的提示片段）：少行量化矩阵乘法最多处理 64 个词元，而不是 24 个；完整矩阵乘法使用 16 列的分块，而不是 8 列。对于 25 到 64 个词元的批次，这会让数值输出在最后几位上略有不同。自动模式只在 Jetson Thor 上启用；在那里，8 流和 16 流的解码与起草快了 2% 到 22%，提示处理和单流解码不变；在 DGX Spark（GB10）上差异在噪声范围内。开启会在所有 NVIDIA GPU 上使用。关闭则使用 llama.cpp 原有的选择，并保持旧的输出。",
+            "options_localai_int8_dense": "128 个或更多词元的提示批次：从第 8 层起，注意力、状态空间和输出投影改用 int8 矩阵乘法，而不是量化矩阵乘法。int8 行在首次使用时由权重构建，约占用 1 GiB GPU 内存。这会改变数值输出：在 Qwen4-35B-A3B 上，与旧输出的平均 KL 散度为 0.012，与补丁 0015 的少行 MMQ 起点所带来的变化相当，100 个位置中有 96 个位置的首选词元保持不变。自动模式只在 Jetson Thor 和 DGX Spark (GB10) 上运行，16,384 词元的提示分别快了 12% 和 6%。开启会在 Ampere 及更新的所有 NVIDIA GPU 上运行，这一点未经测量。关闭则保留量化矩阵乘法和旧输出。",
+            "options_localai_glue": "Qwen4（qwen4exp）模型的提示处理：门控 Delta 网络层的收尾归一化、完整注意力层的输出门，以及各自之后的矩阵乘法的 q8_1 量化器在同一个内核中运行，矩阵乘法输入的 q8_1 图像会保留给下一个读取同一张量的矩阵乘法。结果不变：输出逐位相同。自动模式只在 DGX Spark（GB10）和 Jetson Thor 上使用，在那里提示处理约快 3% 到 6%（16K 提示：GB10 +6.1%，Thor +3.6%），解码不变。开启会在所有 NVIDIA GPU 上使用。关闭则运行 llama.cpp 原有节点。",
+            "options_localai_gdn_ninfer": "处理含门控 delta net 层的模型的提示（16 个查询/键头和 32 个值头，如 Qwen3.5 和 Qwen4 35B-A3B）：改编自 NInfer 的分块内核把状态保存在寄存器中，并通过一个生产者 warp 传送各块。它为张量核心把 q、k 和值块舍入为 BF16，因此输出会在最后几位上略有变化，贪心回复也可能不同。自动模式在 DGX Spark（GB10）和 Jetson Thor 上启用：4K 和 16K 词元的提示在 GB10 上快了 1.7% 到 1.9%，在 Thor 上快了约 5%，解码不变。开启则在每块计算能力为 8.0 或更高的 NVIDIA GPU 上启用。关闭则使用上游内核并保持原有输出。",
       "options_localai_ngram_auto": "没有草稿模型也没有 MTP 时，服务器直接从文本本身提出候选词元：它复制当前词语上一次出现之后的内容，模型会校验每个候选词元，因此输出不变。它会测量起草的代价，并在不划算的地方停止，所以部分从磁盘运行的模型不会受损。在 GB10 上用 Qwen3-8B、1 路并发时，重复输入内容的回答（代码修改、引用）快了 2.7 到 5.4 倍；其他文本与不开启时的速度相差在 1% 以内。设置了 spec_type: none 的模型永远不会得到这种起草，即使此开关打开。关闭则保持 llama.cpp 的行为：没有草稿模型就不起草。"
     },
     "fieldHints": {
@@ -712,7 +729,7 @@
             "options_localai_mmvq_geom": "使用 Q5_K、Q6_K 和 Q8_0 权重的混合专家模型在 NVIDIA Jetson Thor 上解码快几个百分点。自动仅在那里使用。普通解码的结果在最后几位可能不同;设为 0 可关闭。",
             "options_localai_li_small_tile": "当多个请求同时运行时，尤其是长对话，Qwen4 模型在 DGX Spark 和 NVIDIA Jetson Thor 上生成回复会稍快一些。自动模式仅在该设备上使用。",
             "options_localai_hc_norm": "Qwen4 模型在 DGX Spark 和 NVIDIA Jetson Thor 上读取长提示词略快，输出相同。自动模式仅在这些设备上使用。",
-      "options_localai_rdna35_q6k_mmq": "在 Strix Halo 等 AMD RDNA3.5 显卡上，使用 Q6_K 模型文件时更早读完提示词。",
+      "options_localai_rdna35_q6k_mmq": "在 Strix Halo 等 AMD RDNA3.5 显卡上，使用 Q6_K 模型文件时更早读完提示词。输出在最后几位上可能略有不同。",
       "options_localai_rdna35_fa_wmma_nogqa": "OLMoE 等部分模型在 AMD RDNA3.5 显卡上稍早读完提示词。",
       "options_localai_metal_moe_fewrow": "Q8_0 格式的混合专家模型在 Apple GPU 上能更快地回答大量请求。",
       "options_localai_metal_fa_gqa": "在 Apple GPU 上，当对话或文档较长时回答更快。",
@@ -728,6 +745,9 @@
             "options_localai_direct_pack": "处理符合条件的提示词时可省去单独的打包步骤。",
             "options_localai_expert_pf": "混合专家模型在 DGX Spark 上解码略快，输出相同。自动模式只在那里使用。",
             "options_localai_moe_groups": "混合专家模型在 Jetson Thor 上多流解码和起草更快。输出在最后几位上略有变化。自动模式只在那里使用。",
+            "options_localai_int8_dense": "在 Jetson Thor 和 DGX Spark 上，长提示读取得更快。输出会略有变化。自动模式只在那里使用。",
+            "options_localai_glue": "Qwen4 模型的提示处理在 DGX Spark 和 Jetson Thor 上略快。结果不变。自动模式只在那里使用。",
+            "options_localai_gdn_ninfer": "在 DGX Spark 和 Jetson Thor 上，门控 delta net 模型的提示处理更快。输出会在最后几位上略有变化。自动模式只在那里使用。",
       "options_localai_ngram_auto": "重复提示词内容的回答（如代码修改和引用）出得更快；其他回答不会变慢。",
       "options_fit_stream": "模型无法放入系统内存时的处理方式。自动仅在模型无法放入内存时，才从 SSD 读取专家。开始终从 SSD 读取专家。关拒绝加载这样的模型并给出明确的错误，而不是从 SSD 读取。整个实例的默认值是环境变量 LOCALAI_FIT_STREAM，本设置优先于它。流式加载只从 SSD 读取，从不写入。"
     },
@@ -752,21 +772,64 @@
         "offGpu": "自动：此 GPU 上关闭",
         "onGpu": "自动：此 GPU 上开启"
       },
-      "unused": "此硬件上不使用（{{count}}）",
-      "all": "全部开关（{{count}}）",
-      "forHardware": "适用于此硬件的开关（{{count}}）",
-      "forGpu": "适用于此 GPU 的开关（{{count}}）",
-      "setHere": "本模型中已设置：{{count}} 个。",
-      "counts": "已加载的模型：{{on}} 个开启，{{off}} 个关闭，{{unused}} 个未使用。",
       "notLoaded": "加载模型后可查看哪些适用于此 GPU。",
       "memory": {
         "separate": "{{name}}，独立显存",
         "shared": "{{name}}，共享内存"
       },
       "detected": "检测到：{{devices}}",
-      "unusedHere": "此处未使用（{{count}}）",
-      "mmapNote": "未使用，因为模型文件是内存映射（mmap）的。只有当模型被读入内存时它才会释放内存。",
-      "title": "配置"
-    }
+      "mmapNote": "未使用，因为模型文件是内存映射（mmap）的。只有当模型被读入内存时它才会释放内存。"
+    },
+    "speed": {
+        "title": "速度",
+        "plain": "使用原版上游 llama.cpp",
+        "noReport": "已加载的模型没有报告其硬件在使用什么。",
+        "rows": {
+          "prompts": "更快的提示",
+          "replies": "更快的回复",
+          "larger_than_memory": "超出内存的模型"
+        },
+        "levels": {
+          "off": "关",
+          "auto": "自动",
+          "max": "最大"
+        },
+        "line": {
+          "off": "关：这一行的每一步都已关闭，与原版 llama.cpp 相同。",
+          "auto": "自动：此硬件上有 {{count}} 步已开启。",
+          "autoChanges": "自动：此硬件上有 {{count}} 步已开启。其中一些会略微改变输出。",
+          "autoNone": "自动：没有适用于此硬件的步骤。",
+          "autoUnknown": "自动：最多 {{count}} 步，每一步只在测得更快的硬件上开启。",
+          "custom": "自定义：有 {{count}} 步在“高级”中逐项设置。选择一个级别可替换它们。"
+        },
+        "quality": {
+          "prompts": "输出略有不同：相对精确路径的平均 KL 为 0.006 到 0.014，96% 到 98% 的位置上首选词元相同（Qwen4-35B-A3B）。",
+          "replies": "输出的最后几位可能不同，贪心回复也可能不同；该提速只在 Jetson Thor 和 GB10 上测过。"
+        },
+        "qualityOf": {
+          "localai_mmq_stream_k_order": "图块以另一种顺序求和，所以最后几位数字不同；在 RTX 5090 上的一次 Qwen4 测试中，18 条贪心回复只有 2 条一致。",
+          "localai_fa_ncols2": "图块宽度不同；在 RTX 5090 上的一次测试中，63 词元的提示给出相同回复，更长的提示在前 20 和 61 个词元上一致。",
+          "localai_mmq_few_start": "相对旧路径的平均 KL 为 0.012，约 96% 的位置上首选词元相同，与批形状改变的影响相当（Qwen4-35B-A3B）。",
+          "localai_moe_group_small": "没有记录其输出与上游内核的对比。",
+          "localai_mmvq_geom": "一行的和以另一种顺序相加，所以普通解码在最后几位可能不同；MTP 输出相同。",
+          "localai_li_small_tile": "2 到 7 个词元时键被舍入为半精度，所以贪心结果可能不同；在 GB10 上用 MTP 在 8K 和 100K 下观察到。",
+          "localai_rdna35_q6k_mmq": "最后几位可能不同，所以贪心文本可能在几十个词元后出现分歧。",
+          "localai_rdna35_fa_wmma_nogqa": "没有记录其输出与上游内核的对比。",
+          "localai_metal_moe_fewrow": "没有记录其输出与上游内核的对比。",
+          "localai_metal_fa_gqa": "没有记录其输出与上游内核的对比。",
+          "localai_mmq_fused_iq": "最后几位数字可能与未融合路径不同，与 ubatch 改变的影响相当；没有记录 KL 数值。",
+          "localai_fa_q4_0_rows": "内核与稠密内核不同，所以较长的贪心回答可能在几十个词元后出现分歧。",
+          "localai_gdn_mma": "对 4K 代码提示的贪心回复在三次配对运行中全都不同；一次测试中困惑度 +0.080%。",
+          "localai_moe_groups": "对 25 到 64 个词元的批不是逐位相同：最后几位不同。",
+          "localai_int8_dense": "相对精确路径的平均 KL 为 0.012 到 0.013，约 96% 的位置上首选词元相同（Qwen4-35B-A3B）；在 Thor 上 5 条贪心回复有 4 条不同。",
+          "localai_gdn_ninfer": "4K 上下文的平均 KL 为 0.0064，16K 为 0.0138，首选词元相同的比例为 98.3% 和 96.3%（Qwen4-35B-A3B）。"
+        },
+        "applied": "{{row}}：{{level}}",
+        "changesOutput": "改变输出",
+        "exact": "输出精确",
+        "advanced": "高级：单个开关（{{count}}）",
+        "advancedLead": "每个开关是上面某一行的一步。手动设置其中一个，会让它所在的行变为自定义。",
+        "otherHardware": "针对某一类硬件"
+      }
   }
 }

@@ -108,6 +108,8 @@ func (r *shareAPI) call(user, method, path, body string) (int, string) {
 	e.DELETE("/api/chats/agents/:id", r.hs.DeleteAgent)
 	e.GET("/api/chats/agents/:id/export", r.hs.ExportAgent)
 	e.POST("/api/chats/agents/:id/share", r.hs.ShareAgent)
+	e.POST("/api/chats/agents/:id/pause", r.hs.PauseAgent)
+	e.POST("/api/chats/agents/:id/resume", r.hs.ResumeAgent)
 	e.GET("/api/chats/agents/:id/references", r.hs.AgentReferences)
 	e.GET("/api/chats/agents/:id/needs", r.hs.AgentNeeds)
 	e.GET("/api/chats/agents/:id/runs", r.hs.AgentRuns)

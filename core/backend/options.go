@@ -327,6 +327,19 @@ func EffectiveContextSize(c config.ModelConfig) int {
 // Clients read this through /v1/models/capabilities to budget a request, so it
 // must be the per-request limit, not the size of the whole KV cache.
 func EffectiveRequestContextSize(c config.ModelConfig) int {
+	// A chain answers from any target, so a request must fit the smallest.
+	if targets := c.ChainTargets(); len(targets) > 0 {
+		smallest := 0
+		for _, t := range targets {
+			if t.ContextSize == nil {
+				t.ContextSize = c.ContextSize
+			}
+			if n := EffectiveRequestContextSize(t); smallest == 0 || n < smallest {
+				smallest = n
+			}
+		}
+		return smallest
+	}
 	ctx := EffectiveContextSize(c)
 	parallel, unified := 1, true
 	for _, o := range c.Options {

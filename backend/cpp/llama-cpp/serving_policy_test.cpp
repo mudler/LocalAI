@@ -460,6 +460,12 @@ static void test_spec_mode() {
     EXPECT(!auto_keeps_mtp_pause({k::mtp}, false, 0.75f), "Automatic's own p_min does not");
     EXPECT(!auto_keeps_mtp_pause({k::mtp}, true, 0.0f), "p_min 0 does not");
     EXPECT(!auto_keeps_mtp_pause({k::block}, true, 0.75f), "only MTP");
+    EXPECT(auto_mtp_pause_streams({k::mtp}, true) == 2, "MTP on Strix Halo with Vulkan pauses above two streams");
+    EXPECT(auto_mtp_pause_streams({k::mtp, k::ngram}, true) == 2, "chained with another drafter");
+    EXPECT(auto_mtp_pause_streams({k::mtp}, false) == 0, "other devices keep the many-stream guard");
+    EXPECT(auto_mtp_pause_streams({k::block}, true) == 0, "only MTP");
+    EXPECT(auto_mtp_pause_streams({k::draft_model}, true) == 0, "a draft model is not paused");
+    EXPECT(auto_mtp_pause_streams({}, true) == 0, "no drafter, nothing to pause");
     EXPECT(auto_draft_ceiling({k::block}).n_max == 16 && auto_draft_ceiling({k::block}).p_min < 0, "block ceiling");
     EXPECT(auto_draft_ceiling({k::ngram}).n_max == 0, "n-gram keeps its own limits");
     EXPECT(auto_draft_ceiling({k::draft_model, k::ngram}).n_max == 16, "chained: the draft model sets it");

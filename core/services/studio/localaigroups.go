@@ -19,9 +19,9 @@ import (
 //   - LocalAI client (builtins.GroupLocalAIClient): inference for any user.
 //     Each tool is offered when the user holds its feature permission and an
 //     installed model has the use case, so the model sees only what it can call.
-//     It has no special case for the origin of a chat: a messaging chat gets
-//     it like a Studio chat, for the owner's permissions, and an agent switches
-//     it off with builtins_off. Unattended runs go through act.spend.
+//     A messaging chat gets it, for the owner's permissions, only on the turn
+//     of a sender who may ask for changes (see gateSender), and an agent
+//     switches it off with builtins_off. Unattended runs go through act.spend.
 //   - LocalAI admin (builtins.GroupLocalAIAdmin): the tools that manage this
 //     instance. For administrators, opt-in per chat or per saved agent, and
 //     never for a sub-agent or a run that nobody watches.
@@ -66,7 +66,7 @@ var clientToolNames = func() map[string]bool {
 func (s *Service) registerLocalAIGroups() error {
 	s.builtins.DescribeGroup(builtins.GroupLocalAIClient, builtins.GroupInfo{
 		Title:       "LocalAI client",
-		Description: "The model can make images, speech, sound and video, transcribe, embed, rerank, detect objects and compare voices and faces, with the models installed here. Each tool needs your permission for that feature.",
+		Description: "The model can make images, speech, sound and video, transcribe, embed, rerank, detect objects and compare voices and faces, with the models installed here. Each tool needs your permission for that feature. In a messaging chat only a sender who may ask for changes gets them.",
 		WhenOff:     "The model cannot run these models itself.",
 	})
 	s.builtins.DescribeGroup(builtins.GroupLocalAIAdmin, builtins.GroupInfo{
@@ -162,7 +162,8 @@ func (s *Service) skillsOffOf(ctx context.Context, rec session.ChatRecord, sc *s
 // origin. For a chat that has a group, it records on the scope of a saved
 // agent that the host grants those skills (a built-in skill is otherwise off
 // for an agent unless it was granted). The scope is built for this call, so a
-// caller must call this before it resolves the skills.
+// caller must call this before it resolves the skills. A messaging chat whose
+// sender gets no client tool (see gateSender) does not have that group.
 func (s *Service) groupSkillsOff(ctx context.Context, rec session.ChatRecord, sc *scope, off []string) []string {
 	chat := s.builtinChat(ctx, userChatActor(rec.Principal, rec.ID), rec, rec.Kind == session.KindSubAgent)
 	out := slices.Clone(off)
@@ -171,7 +172,8 @@ func (s *Service) groupSkillsOff(ctx context.Context, rec session.ChatRecord, sc
 		if len(names) == 0 {
 			continue
 		}
-		if b, ok := s.builtins.BuildOne(ctx, g, chat); ok && b.OK {
+		b, ok := s.builtins.BuildOne(ctx, g, chat)
+		if ok && b.OK && (g != builtins.GroupLocalAIClient || s.senderMayAct(rec, sc != nil && !sc.deleted)) {
 			if sc != nil {
 				if sc.groupSkills == nil {
 					sc.groupSkills = map[string]bool{}
@@ -302,7 +304,10 @@ func (s *Service) ownerOf(ctx context.Context, principal string) (*auth.User, er
 // come back in deferred instead of tools: the caller gates them and hides them
 // behind the bridge tools (toolSearchTools). deferredGroups names the groups
 // that have a tool there.
-func (s *Service) localaiTurn(ctx context.Context, a workspace.Actor, x session.Access, rec session.ChatRecord, have []session.Tool) (tools, deferred []session.Tool, deferredGroups []string, prompt, note string) {
+//
+// The client tools that the sender of a messaging chat may not use are left
+// out and named in held.
+func (s *Service) localaiTurn(ctx context.Context, a workspace.Actor, x session.Access, rec session.ChatRecord, have []session.Tool, held *heldTools) (tools, deferred []session.Tool, deferredGroups []string, prompt, note string) {
 	taken := map[string]bool{}
 	for _, t := range have {
 		taken[t.Name] = true
@@ -350,7 +355,10 @@ func (s *Service) localaiTurn(ctx context.Context, a workspace.Actor, x session.
 			if ts, err := s.toolsOf(ctx, rec.ID, exec); err != nil {
 				s.log.Warn("studio: the LocalAI client tools are unavailable", "chat", rec.ID, "error", err)
 			} else {
-				add(builtins.GroupLocalAIClient, guardProjects(guardMessagingRegistry(s.guardVoiceProfile(ts, chat, exec), chat), chat, s.chatFenced(ctx, rec), func(ctx context.Context) string { return s.ownProjectID(ctx, rec) }))
+				ts = guardProjects(guardMessagingRegistry(s.guardVoiceProfile(ts, chat, exec), chat), chat, s.chatFenced(ctx, rec), func(ctx context.Context) string { return s.ownProjectID(ctx, rec) })
+				// The rule of the sender goes around the guards: a call that
+				// it refuses reaches none of them.
+				add(builtins.GroupLocalAIClient, s.gateSender(ctx, rec, s.agentGiven(ctx, rec), builtins.GroupLocalAIClient, "LocalAI tools", ts, held))
 			}
 		}
 	}

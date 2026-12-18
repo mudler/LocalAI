@@ -78,7 +78,7 @@ func (w *Workflows) approvalChanged(ctx context.Context, a workflows.Approval) {
 		return
 	}
 	row := notify.Notification{Principal: a.Owner, Kind: notify.KindNeedsAttention, Status: notify.StatusOK, Source: notify.SourceTrigger,
-		Key: approvalKey(a.ID), Link: "/app/automations"}
+		Key: approvalKey(a.ID), Link: "/app/automations", ToChat: true}
 	if a.Answer == "" {
 		row.Ids = []string{a.ID}
 		row.Title, row.Body, row.Code, row.Params = w.approvalText(ctx, a)

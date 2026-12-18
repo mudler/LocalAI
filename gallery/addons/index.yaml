@@ -1466,7 +1466,7 @@
       "ko": "에이전트가 선택한 저장소의 코드, 이슈, 풀 리퀘스트를 읽고, 허용하면 그곳에 쓸 수 있게 합니다."
       "pt-BR": "Deixe seus agentes lerem o código, as issues e os pull requests dos repositórios que você escolher, e escreverem neles se você permitir."
       "zh-CN": "让你的智能体读取你所选仓库的代码、Issue 和 Pull Request，并在你允许时向其中写入。"
-  toolCount: 15
+  toolCount: 16
   tools:
     - "search-code"
     - "read-file"
@@ -1475,6 +1475,7 @@
     - "get-issue"
     - "get-pr"
     - "get-pr-diff"
+    - "get-pr-checks"
     - "check"
     - "list-repos"
     - "comment-issue"
@@ -1520,7 +1521,7 @@
       "ko": "에이전트가 선택한 저장소의 코드, 이슈, 풀 리퀘스트를 읽고, 허용하면 그곳에 쓸 수 있게 합니다."
       "pt-BR": "Deixe seus agentes lerem o código, as issues e os pull requests dos repositórios que você escolher, e escreverem neles se você permitir."
       "zh-CN": "让你的智能体读取你所选仓库的代码、Issue 和 Pull Request，并在你允许时向其中写入。"
-  toolCount: 15
+  toolCount: 16
   tools:
     - "search-code"
     - "read-file"
@@ -1529,6 +1530,7 @@
     - "get-issue"
     - "get-pr"
     - "get-pr-diff"
+    - "get-pr-checks"
     - "check"
     - "list-repos"
     - "comment-issue"
@@ -1574,7 +1576,7 @@
       "ko": "에이전트가 선택한 저장소의 코드, 이슈, 풀 리퀘스트를 읽고, 허용하면 그곳에 쓸 수 있게 합니다."
       "pt-BR": "Deixe seus agentes lerem o código, as issues e os pull requests dos repositórios que você escolher, e escreverem neles se você permitir."
       "zh-CN": "让你的智能体读取你所选仓库的代码、Issue 和 Pull Request，并在你允许时向其中写入。"
-  toolCount: 15
+  toolCount: 16
   tools:
     - "search-code"
     - "read-file"
@@ -1583,6 +1585,7 @@
     - "get-issue"
     - "get-pr"
     - "get-pr-diff"
+    - "get-pr-checks"
     - "check"
     - "list-repos"
     - "comment-issue"
@@ -1628,7 +1631,7 @@
       "ko": "에이전트가 선택한 저장소의 코드, 이슈, 풀 리퀘스트를 읽고, 허용하면 그곳에 쓸 수 있게 합니다."
       "pt-BR": "Deixe seus agentes lerem o código, as issues e os pull requests dos repositórios que você escolher, e escreverem neles se você permitir."
       "zh-CN": "让你的智能体读取你所选仓库的代码、Issue 和 Pull Request，并在你允许时向其中写入。"
-  toolCount: 15
+  toolCount: 16
   tools:
     - "search-code"
     - "read-file"
@@ -1637,6 +1640,7 @@
     - "get-issue"
     - "get-pr"
     - "get-pr-diff"
+    - "get-pr-checks"
     - "check"
     - "list-repos"
     - "comment-issue"
@@ -1682,7 +1686,7 @@
       "ko": "에이전트가 선택한 저장소의 코드, 이슈, 풀 리퀘스트를 읽고, 허용하면 그곳에 쓸 수 있게 합니다."
       "pt-BR": "Deixe seus agentes lerem o código, as issues e os pull requests dos repositórios que você escolher, e escreverem neles se você permitir."
       "zh-CN": "让你的智能体读取你所选仓库的代码、Issue 和 Pull Request，并在你允许时向其中写入。"
-  toolCount: 15
+  toolCount: 16
   tools:
     - "search-code"
     - "read-file"
@@ -1691,6 +1695,7 @@
     - "get-issue"
     - "get-pr"
     - "get-pr-diff"
+    - "get-pr-checks"
     - "check"
     - "list-repos"
     - "comment-issue"

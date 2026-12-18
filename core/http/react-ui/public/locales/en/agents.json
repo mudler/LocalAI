@@ -12,7 +12,9 @@
     "moreFor": "More actions for {{name}}",
     "triggers": "Triggers",
     "tasks": "Tasks",
-    "newAgent": "New agent"
+    "newAgent": "New agent",
+    "pause": "Pause",
+    "resume": "Resume"
   },
   "table": {
     "name": "Name",
@@ -2236,5 +2238,15 @@
     "blockedShared": "Its owner has not allowed it, so the automation cannot send.",
     "allowAgent": "Allow for this agent",
     "allowFailed": "The agent was not changed: {{message}}"
+  },
+  "pause": {
+    "badge": "Paused",
+    "title": "This agent is paused",
+    "text": "No new run of it starts: chats, triggers, loops, add-ons and messaging apps are refused or skipped until you resume it. A run that is going finishes.",
+    "textShared": "Its owner paused it. No new run of it starts until it is resumed.",
+    "chatHint": "Paused. Resume the agent to chat with it.",
+    "paused": "{{name}} is paused",
+    "resumed": "{{name}} is resumed",
+    "failed": "Could not change the agent: {{message}}"
   }
 }

@@ -17,8 +17,8 @@ import { PairRows, SecretInput, ToolList } from './ConnectorBits'
 // The test runs on the saved definition (the API tests a stored connector), so
 // Save comes first. Escape, the close button and Cancel ask before they drop
 // typed changes; Enter in a field saves.
-export default function ConnectorSheet({ initial, isAdmin, items, focus, onSave, onTest, onTurnOn, onClose }) {
-  const { t } = useTranslation('chats')
+export default function ConnectorSheet({ initial, isAdmin, items, focus, onSave, onConnect, onTest, onTurnOn, onClose }) {
+  const { t } = useTranslation(['chats', 'addons'])
   const editing = Boolean(initial.id)
   const [form, setForm] = useState(initial)
   const [step, setStep] = useState('form')
@@ -68,6 +68,10 @@ export default function ConnectorSheet({ initial, isAdmin, items, focus, onSave,
       const c = await onSave(form)
       setSaved(c)
       start.current = formFingerprint(form)
+      if (c.oauth && c.oauth.state !== 'connected') {
+        onConnect(c)
+        return
+      }
       setStep('test')
       runTest(c)
     } catch (err) {
@@ -110,7 +114,7 @@ export default function ConnectorSheet({ initial, isAdmin, items, focus, onSave,
       <>
         <Button variant="ghost" onClick={close}>{t('mcpPage.sheet.cancel')}</Button>
         <Button type="submit" form="mcp-sheet-form" variant="primary" busy={saving} data-testid="mcp-save">
-          {saving ? t('mcpPage.sheet.saving') : t('mcpPage.sheet.saveAndTest')}
+          {saving ? t('mcpPage.sheet.saving') : !stdio && form.oauth && form.oauth.state !== 'connected' ? t('connectorsPage.oauth.connect') : t('mcpPage.sheet.saveAndTest')}
         </Button>
       </>
     )
@@ -220,8 +224,29 @@ export default function ConnectorSheet({ initial, isAdmin, items, focus, onSave,
 
             <div className="mcp-group" role="group" aria-labelledby="mcp-g-signin">
               <h3 className="mcp-group__title" id="mcp-g-signin">{t('mcpPage.sheet.signIn')}</h3>
-              <p className="mcp-group__help">{stdio ? t('mcpPage.sheet.envIntro') : t('mcpPage.sheet.signInHelp')}</p>
               {!stdio && (
+                <label className="dk-choice mcp-choice">
+                  <input type="checkbox" className="dk-check" checked={Boolean(form.oauth)} onChange={(e) => set({ oauth: e.target.checked })} data-testid="mcp-oauth" />
+                  <span>OAuth 2.0 · {t('addons:oauthClient.title')}</span>
+                </label>
+              )}
+              {!stdio && form.oauth && (
+                <>
+                  <p className="mcp-group__help">{t('mcpPage.sheet.oauthHint')}</p>
+                  {(form.has_token || form.has_headers) && <Callout tone="warn">{t('mcpPage.sheet.oauthReplace')}</Callout>}
+                  <div className="dk-field">
+                    <label className="dk-label" htmlFor="mcp-client-id" data-optional>{t('addons:oauthClient.clientId')}</label>
+                    <input id="mcp-client-id" className="dk-input dk-input--mono" autoComplete="off" value={form.client_id || ''} onChange={(e) => set({ client_id: e.target.value })} />
+                    <p className="dk-hint">{t('addons:oauthClient.auth.none')}</p>
+                  </div>
+                  <div className="dk-field">
+                    <label className="dk-label" htmlFor="mcp-scopes" data-optional>{t('mcpPage.sheet.oauthScopes')}</label>
+                    <input id="mcp-scopes" className="dk-input dk-input--mono" placeholder="read write" autoComplete="off" value={form.requested_scopes || ''} onChange={(e) => set({ requested_scopes: e.target.value })} />
+                  </div>
+                </>
+              )}
+              {(stdio || !form.oauth) && <p className="mcp-group__help">{stdio ? t('mcpPage.sheet.envIntro') : t('mcpPage.sheet.signInHelp')}</p>}
+              {!stdio && !form.oauth && (
                 <>
                   <div className="dk-field">
                     <label className="dk-label" htmlFor="mcp-token" data-optional>{t('mcpPage.sheet.token')}</label>

@@ -44,6 +44,9 @@ var (
 	// ErrAgentGone means the delegated agent was deleted or is no longer
 	// the owner's.
 	ErrAgentGone = errors.New("the delegated agent no longer exists")
+	// ErrAgentPaused means the person paused the agent. The add-on reads the
+	// code contract.HostAgentPaused.
+	ErrAgentPaused = errors.New("the agent is paused; it runs again when the person resumes it")
 	// ErrRunNotFound means there is no run of that ID for the delegation.
 	ErrRunNotFound = errors.New("no such run")
 )
@@ -177,6 +180,11 @@ func (h *DelegatedHost) startRun(ctx context.Context, owner, id string, now time
 		return "", err
 	}
 	run, err := start()
+	if errors.Is(err, ErrAgentPaused) && !waits {
+		// An add-on asks again while the agent is paused: that must not use
+		// up its starts of the hour.
+		h.forgetStart(id, now)
+	}
 	if err != nil {
 		return "", agentErr(err)
 	}
@@ -225,6 +233,15 @@ func (h *DelegatedHost) recordStart(id string, at time.Time) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.runs.started[id] = append(h.runs.started[id], at)
+}
+
+// forgetStart takes back the start that countStart recorded at the time at.
+func (h *DelegatedHost) forgetStart(id string, at time.Time) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if i := slices.Index(h.runs.started[id], at); i >= 0 {
+		h.runs.started[id] = slices.Delete(h.runs.started[id], i, i+1)
+	}
 }
 
 // runLimits are the limits of one delegation that apply now. A value that is
