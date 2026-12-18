@@ -95,6 +95,7 @@
 #include "option_parse.h"
 #include "patch_switches.h"
 #include "patch_report.h"
+#include "prefill_recipes.h"
 #include "passthrough_options.h"
 #include "cached_tokens.h"
 #include "stream_peer.h"
@@ -3776,7 +3777,63 @@ public:
         if (!prefill_budget_report.is_null()) {
             out["switches"].push_back(prefill_budget_report);
         }
+        if (out.is_object()) {
+            const nlohmann::json pf = prefill_fusion_report(model);
+            if (!pf.is_null()) {
+                out["prefill_fusion"] = pf;
+            }
+        }
         return out;
+    }
+
+    // prefill_fusion_report: the fusion families of the CUDA prefill framework
+    // (patches/0134) and their planned and fired counts after the warmup, with a
+    // warning for each family the recipe of the model's architecture lists but
+    // that planned nothing (prefill_recipes.h). Null without the framework.
+    static nlohmann::json prefill_fusion_report(const llama_model * model) {
+        const char * text = nullptr;
+        for (size_t i = 0; i < ggml_backend_reg_count() && text == nullptr; i++) {
+            using report_fn = const char * (*)(void);
+            auto fn = (report_fn) ggml_backend_reg_get_proc_address(ggml_backend_reg_get(i), "ggml_backend_localai_pf_report");
+            if (fn != nullptr) {
+                text = fn();
+            }
+        }
+        if (text == nullptr) {
+            return nullptr;
+        }
+        nlohmann::json pf = nlohmann::json::parse(text, nullptr, false);
+        if (pf.is_discarded() || !pf.is_object()) {
+            return nullptr;
+        }
+        char arch[128] = {0};
+        if (llama_model_meta_val_str(model, "general.architecture", arch, sizeof(arch)) < 0) {
+            arch[0] = 0;
+        }
+        std::vector<llama_grpc::prefill_family_state> fams;
+        if (pf.contains("families") && pf["families"].is_array()) {
+            for (const auto & f : pf["families"]) {
+                if (!f.is_object()) {
+                    continue;
+                }
+                llama_grpc::prefill_family_state st;
+                st.name    = f.value("name", std::string());
+                st.enabled = f.value("enabled", false);
+                st.planned = f.value("planned", 0LL);
+                st.fired   = f.value("fired", 0LL);
+                fams.push_back(st);
+            }
+        }
+        const auto warnings = llama_grpc::prefill_recipe_warnings(arch, fams);
+        for (const auto & w : warnings) {
+            LOG_WRN("%s\n", w.c_str());
+        }
+        pf["architecture"] = arch;
+        if (const auto * r = llama_grpc::find_prefill_recipe(arch); r != nullptr && r->chunk_hint > 0) {
+            pf["chunk_hint"] = r->chunk_hint;
+        }
+        pf["warnings"] = warnings;
+        return pf;
     }
 
     // memory_fit_report collects what the memory fit decided for the model just

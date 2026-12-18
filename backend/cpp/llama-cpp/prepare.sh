@@ -17,6 +17,22 @@ if [ -d "patches" ]; then
     done
 fi
 
+## Prefill framework (patches/0134). Each fusion family is a file of its own,
+## ggml-cuda/localai-pf-fam-<name>.cu, with a function localai_pf_family_<name>()
+## that registers it. Nothing else references that file, so a static ggml-cuda
+## library would drop it: list the families for the registry to call. Forks
+## without the patches have no localai-pf.cuh and get nothing.
+PF_DIR=llama.cpp/ggml/src/ggml-cuda
+if [ -f "$PF_DIR/localai-pf.cuh" ]; then
+    : > "$PF_DIR/localai-pf-families.inc"
+    for fam in "$PF_DIR"/localai-pf-fam-*.cu; do
+        [ -e "$fam" ] || continue
+        name=$(basename "$fam" .cu)
+        echo "LOCALAI_PF_FAMILY(${name#localai-pf-fam-})" >> "$PF_DIR/localai-pf-families.inc"
+    done
+    echo "Prefill framework families: $(tr '\n' ' ' < "$PF_DIR/localai-pf-families.inc")"
+fi
+
 ## Paged serving policy (serving_policy.h). patches/0002-paged-serving.patch
 ## includes it from tools/server/server-context.cpp, so it goes next to that
 ## file before the copy below. Forks that drop the patches still get the

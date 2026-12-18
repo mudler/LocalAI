@@ -182,6 +182,12 @@ if(LLAMA_GRPC_BUILD_TESTS)
     target_compile_features(patch_report_test PRIVATE cxx_std_17)
     add_test(NAME patch_report_test COMMAND patch_report_test)
 
+    # 0134: the fusion families each architecture should fire.
+    add_executable(prefill_recipes_test prefill_recipes_test.cpp prefill_recipes.h)
+    target_include_directories(prefill_recipes_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_compile_features(prefill_recipes_test PRIVATE cxx_std_17)
+    add_test(NAME prefill_recipes_test COMMAND prefill_recipes_test)
+
     add_executable(parallel_params_test parallel_params_test.cpp parallel_params.h)
     target_include_directories(parallel_params_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     target_compile_features(parallel_params_test PRIVATE cxx_std_17)

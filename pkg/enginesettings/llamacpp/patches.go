@@ -310,6 +310,12 @@ var PatchSwitches = []PatchSwitch{
 		Patch: "0128-cuda-gdn-ninfer.patch", Default: PatchAuto, Hardware: "NVIDIA CUDA",
 		Doc: "Prompt processing of models with gated delta net layers (16 query/key heads and 32 value heads, as in Qwen3.5 and Qwen4 35B-A3B): a chunked kernel adapted from NInfer keeps the state in registers and streams the chunks through a producer warp. It rounds q, k and the value tile to BF16 for the tensor cores, so the output changes slightly, in the last bits, and a greedy reply can differ. Auto runs it on DGX Spark (GB10), Jetson Thor and the RTX 5090 (compute capability 12.0), where prompts of 4K and 16K tokens were 1.7% to 1.9% faster on GB10, about 5% faster on Thor and 2% to 6% faster on the RTX 5090, and decode was unchanged. On runs it on every NVIDIA GPU with compute capability 8.0 or higher. Off runs the upstream kernels and keeps the old output.",
 	},
+	{
+		Row:    RowPrompts,
+		Option: "localai_prefill_fusion", Env: "LLAMA_LOCALAI_PREFILL_FUSION",
+		Patch: "0134-cuda-prefill-framework.patch", Default: PatchAuto, Hardware: "NVIDIA CUDA",
+		Doc: "Prompt processing on NVIDIA GPUs: a framework in the CUDA backend lets one kernel do the work of several graph nodes and write the quantized input of the next matrix multiplication directly, so the separate quantize pass is skipped. This option covers only the fusions whose output is bit-identical to the unfused path; a fusion that changes the numbers gets its own option. Auto runs the exact fusions that are marked for it on DGX Spark (GB10) and Jetson Thor. Today that is the shared-expert tail of mixture-of-experts models (sigmoid gate, multiply and add in one kernel), which was 0.2% to 0.8% faster on prompts of 4K and 16K tokens in every round on GB10 and Thor. A self-test fusion (RMS norm and multiply writing the quantized input of the next matrix multiplication) runs only when the option is on. Off runs the upstream code.",
+	},
 }
 
 // GroupPatches is the editor section of the patch switches.

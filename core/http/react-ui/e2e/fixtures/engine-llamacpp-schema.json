@@ -2353,6 +2353,19 @@
       "hardware": "NVIDIA CUDA",
       "changes_output": true,
       "quality": "Mean KL 0.0064 at a 4K and 0.0138 at a 16K context, the same top token at 98.3% and 96.3% (Qwen4-35B-A3B)."
+    },
+    {
+      "key": "localai_prefill_fusion",
+      "target": "option",
+      "path": "options",
+      "option": "localai_prefill_fusion",
+      "type": "bool",
+      "default": "auto",
+      "doc": "Prompt processing on NVIDIA GPUs: a framework in the CUDA backend lets one kernel do the work of several graph nodes and write the quantized input of the next matrix multiplication directly, so the separate quantize pass is skipped. This option covers only the fusions whose output is bit-identical to the unfused path; a fusion that changes the numbers gets its own option. Auto runs the exact fusions that are marked for it on DGX Spark (GB10) and Jetson Thor. Today that is the shared-expert tail of mixture-of-experts models (sigmoid gate, multiply and add in one kernel), which was 0.2% to 0.8% faster on prompts of 4K and 16K tokens in every round on GB10 and Thor. A self-test fusion (RMS norm and multiply writing the quantized input of the next matrix multiplication) runs only when the option is on. Off runs the upstream code.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_PREFILL_FUSION",
+      "hardware": "NVIDIA CUDA"
     }
   ],
   "groups": [
@@ -3026,6 +3039,9 @@
           "changes_output": true,
           "quality": "Mean KL 0.0064 at a 4K and 0.0138 at a 16K context, the same top token at 98.3% and 96.3% (Qwen4-35B-A3B).",
           "maximum": true
+        },
+        {
+          "key": "localai_prefill_fusion"
         }
       ],
       "quality": "Output differs slightly: mean KL 0.006 to 0.014 against the exact path, same top token at 96% to 98% of positions (Qwen4-35B-A3B)."

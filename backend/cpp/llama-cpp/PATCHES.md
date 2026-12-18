@@ -95,6 +95,9 @@ description. `patch` ignores all of it.
 | `0124-hip-hc-fusions.patch` | HIP, AMD RDNA3.5 (Strix Halo, gfx1151), prompts of 32 tokens or more, qwen4exp: runs the 0097 and 0116 hyper-connection fusions (the norm of a mix without the normalised stream; the gated residual update, the norm and the q8_1 quantisation in one kernel) on HIP. The matchers were off in the HIP build and tested for an NVIDIA GPU; the kernels need no change. Same arithmetic, bit-identical output. Qwen4-35B-A3B read 16K prompts 5% faster and 8 streams of 512 and 4K tokens 4% to 6% faster; decode does not change. On by default on RDNA3.5 with the switch of 0097 (`localai_hc_norm`); the 0117 gate fusion stays off on AMD because it is slower there (`LLAMA_LOCALAI_HC_GATE=1` forces it). The patch report says on or off for `localai_hc_norm` on RDNA3.5 and not_used on every other AMD GPU. Rules below. |
 | `0125-cuda-glue-fusions.patch` | CUDA, prompt processing of qwen4exp (Qwen4) models, batches of 32 tokens or more, quantised weights that take the MMQ path. Three fusions with one switch: the closing norm of a GDN layer (`RMS_NORM`, `MUL`, `SIGMOID`, `MUL`) and the q8_1 quantiser of the `ssm_out` matmul run in one kernel; the same for the output gate of a full-attention layer (`CONT`, `SIGMOID`, `MUL`) and the quantiser of the `wo` matmul; and the q8_1 image of an F32 matmul input is kept for the next matmul that reads the same tensor (two GDN input projections, three attention projections, two shared expert projections). Bit-identical: the arithmetic is that of the unfused kernels, expression by expression. Automatic when unset: on for NVIDIA GB10 and Jetson Thor. `LLAMA_LOCALAI_GLUE=0` (`localai_glue:false`) runs the upstream nodes, `LLAMA_LOCALAI_GLUE=1` (`localai_glue:true`) runs it on every NVIDIA GPU. Prompt of 16K tokens: GB10 +6.1% (2922 to 3100 tok/s), Thor +3.6% (1557 to 1613); decode within 0.2%. Rules below. |
 | `0128-cuda-gdn-ninfer.patch` | CUDA, `GATED_DELTA_NET` for prompts (64 tokens or more per sequence) of a model with 16 q/k heads and 32 value heads, 128 wide (Qwen3.5 and Qwen4 35B-A3B). Chunked kernels adapted from NInfer (Apache-2.0, see `THIRD_PARTY_NOTICES.md`): they replace the 0107 kernels while the switch is on. Automatic when unset: on for DGX Spark (GB10) and NVIDIA Thor, off elsewhere. `LLAMA_LOCALAI_GDN_NINFER=0` (`localai_gdn_ninfer:false`) runs the 0107 or autoregressive kernels, `LLAMA_LOCALAI_GDN_NINFER=1` (`localai_gdn_ninfer:true`) runs it on every NVIDIA GPU of compute capability 9.0 or higher (the kernels use `mbarrier.try_wait`). **Changes output: q, k and the value tile are BF16 in the tensor cores, the logits differ in the last bits and a greedy reply can differ.** Rules below. |
+| `0134-cuda-prefill-framework.patch` | CUDA: the prefill framework. A registry of fused prompt kernels (fusion families) in new files `localai-pf-*.cu`, reached from about 30 lines of hooks in upstream files, and the activation image: a family can write the q8_1 MMQ input of the next quantized matmul next to its float output, and the matmul (dense or `MUL_MAT_ID`) reads it instead of quantizing again. Registers no family by itself. `LLAMA_LOCALAI_PREFILL_FUSION=0`, or the model option `localai_prefill_fusion:false`, turns all exact families off; `LLAMA_LOCALAI_PREFILL_FUSION=1`, or `localai_prefill_fusion:true`, turns them all on; unset runs the families marked for auto on NVIDIA GB10 and Thor. A family that changes numbers has its own variable and option. Rules below. |
+| `0135-cuda-pf-rms-mul-q8.patch` | CUDA: the self-test family of 0134, `rms_mul_q8`: `RMS_NORM` then `MUL` read by full-MMQ matmuls writes the q8_1 image of its output in the same kernel. Bit-identical (test cases `PF_RMS_MUL_Q8` and `PF_RMS_MUL_Q8_EXACT`). Not marked for auto: it runs only with `localai_prefill_fusion:true` or `LLAMA_LOCALAI_PF_RMS_MUL_Q8=1`. |
+| `0139-cuda-pf-shexp-tail.patch` | CUDA, prompt batches of 32 tokens or more of a mixture-of-experts model with a shared expert and a gate (Qwen3.5-MoE, Qwen4): the shared-expert tail `out = moe + shexp*sigmoid(g)` (`SIGMOID`, a broadcast `MUL`, `ADD`) runs as one kernel, without the two intermediate tensors. A prefill framework family (0134), bit-identical (test cases `PF_SHEXP_TAIL` and `PF_SHEXP_TAIL_EXACT`). Automatic on GB10 and Thor (faster in every round of an alternated A/B at 4K and 16K); follows `localai_prefill_fusion`; `LLAMA_LOCALAI_PF_SHEXP_TAIL=0/1` turns it off or on for one A/B run. |
 | `0136-dflash2-tap-default.patch` | A DFlash2 drafter for Qwen4-35B-A3B that has no `dflash.target_feature_tap` key reads the attention input, as 0095 did, so the public drafters published before the key (`linsonkurian/Qwen4-35B-A3B-Dflash2-GGUF`) keep their acceptance. A GGUF with the key is read as upstream reads it. Switch: `LLAMA_LOCALAI_DFLASH_TAP=mean` (environment only) keeps the layer input. Drop when the public drafters carry the key. |
 | `0137-skip-mixed-cpu-pin.patch` | Decode speed of a model that runs on the GPU with its token table in host memory: ggml-org/llama.cpp#34579 pins the mixed-batch embedding path to the CPU, which adds a CPU split and a copy to every decode step (Qwen4-35B-A3B on Jetson Thor: 7% to 8% of tg128). The patch skips the pin. `LLAMA_LOCALAI_MIXED_CPU_PIN=1` restores the upstream pin, env only. A server that switches between mixed and plain batches rebuilds the graph once at the switch. Drop it when upstream makes the pin free in decode. |
 | `0138-idle-prompt-save.patch` | Server, every backend. When all slots are idle, save the finished prompt of each idle slot to the RAM prompt cache at once, instead of when the next task takes the slot (stock llama.cpp saves in front of that task's first ubatch: 28 ms for the 76 MiB state of Qwen4 on DGX Spark, 12 ms on Jetson Thor). The cache holds the same state, so the output is identical. On when unset. `LLAMA_LOCALAI_IDLE_SAVE=0` keeps the upstream order; it is a backend-only A/B switch with no model option. Rules below. |
@@ -115,7 +118,7 @@ switches table of `docs/content/models/engine-settings.md`.
 
 An option is a bool: `true` writes `1` and `false` writes `0`. Most switches
 are on when unset, so `false` is the only useful value. 0010, 0012, 0016,
-0024, 0025, 0026, 0096, 0097, 0116, 0117, 0120, 0121, 0122, 0125 and 0128 are automatic when unset. For these
+0024, 0025, 0026, 0096, 0097, 0116, 0117, 0120, 0121, 0122, 0125, 0128 and 0134 (through its family 0139, on GB10 and Thor) are automatic when unset. For these
 switches, `true` requests the kernel and `false` disables it.
 0106 automatically selects eligible shapes on SM80 and integrated SM110 or newer GPUs.
 0107 automatically includes SM80 and integrated SM87 and SM110 GPUs. Set
@@ -7011,3 +7014,94 @@ later). What is left of the cost of MTP after 0140 is the head's own pass
 synchronisation that reads the pending row of each ubatch (`cudaStreamSynchronize`
 113 calls against 45 without drafting). A device-to-device copy of that row would
 remove the gaps. That is not implemented.
+## Rules for 0134 and 0135 (the prefill framework)
+
+Scope: the CUDA backend. 0134 is the framework, 0135 its self-test family.
+Later fusions are new files on top of 0134 and do not touch upstream files.
+
+### What runs where
+
+- New files: `localai-pf.cuh` (API version 1), `localai-pf-state.cuh`,
+  `localai-pf-registry.cu` (registry, switches, report), `localai-pf-image.cu`
+  (activation images, MMQ reader checks, the `MUL_MAT_ID` gather).
+- A family is one file, `localai-pf-fam-<name>.cu`, with a function
+  `localai_pf_family_<name>()` that calls `localai_pf_register`. LocalAI builds
+  ggml-cuda as a static library, which drops an object file that nothing
+  references, so `prepare.sh` writes `localai-pf-families.inc` with one
+  `LOCALAI_PF_FAMILY(<name>)` line per family file, and the registry calls each.
+- A family names its anchor op (the first node of the run; not `MUL` or `GLU`,
+  whose `extra` upstream's convert scratch uses), its exactness class
+  (`EXACT`, `SHAPE` or `NUMERICS`), its switch, a priority and the GPUs it runs
+  on, and gives a `match` and a `launch` function.
+- A provider computes a whole `MUL_MAT`, `MUL_MAT_ID` or `GATED_DELTA_NET`.
+
+### Hooks
+
+All are marked `LocalAI 0134`. The upstream-file diff is 30 lines (limit 60):
+
+| File | Hook |
+|---|---|
+| `common.cuh` | one forward declaration and one pointer in `ggml_backend_cuda_context` |
+| `fusion.cu` | include, one call at the top of `ggml_cuda_try_fuse` |
+| `ggml-cuda.cu` | include; `graph_optimize` plans images; the end of `graph_compute` drops them; the destructor frees the state; providers at the top of `ggml_cuda_mul_mat`, `ggml_cuda_mul_mat_id` and the `GATED_DELTA_NET` case; proc address `ggml_backend_localai_pf_report` |
+| `mmq.cu` | include; the dense path takes the image instead of quantizing src1; the `MUL_MAT_ID` path gathers its rows from the image |
+| `tests/test-backend-ops.cpp` (test diff) | include `localai-pf-tests.inc`, add its cases |
+
+### The activation image
+
+- `graph_optimize` matches each family that is on and reserves the image with
+  the scheduler's `add_scratch` (as upstream's convert scratch of #34122), live
+  from the producer to its last reader. The scratch is linked from the anchor
+  node's `extra`, because the scheduler computes a view of the original graph,
+  not the copy that holds the scratch node.
+- A graph computed without `graph_optimize` (test-backend-ops) takes its images
+  from the CUDA pool, freed at the end of `graph_compute`.
+- A reader takes an image only when it is in the same `graph_compute` call, on
+  stream 0, the same data pointer, shape and format (q8_1 MMQ with the ds layout
+  of the reader's weight type). In every other case it quantizes as upstream.
+- The format values (`1<<16` plus the ds layout) are those of upstream #34719.
+
+### Switches
+
+- `LLAMA_LOCALAI_PREFILL_FUSION` (model option `localai_prefill_fusion`), read
+  once: `0` all `EXACT` families off, `1` all on, unset (or `auto`) the families
+  marked for auto, on NVIDIA GB10 and Thor only.
+- `LLAMA_LOCALAI_PF_<NAME>=0` or `=1` turns one family off or on, for A/B runs.
+  It has no model option.
+- A `NUMERICS` family (its output can differ from the unfused path) is never
+  covered by `localai_prefill_fusion`. The change that adds it adds its own
+  variable and model option, with the default on only where it measured
+  faster, and a row in this file that says that it changes output.
+- `LLAMA_LOCALAI_PF_TRACE=1` logs each fire and each image read.
+- The patch report has a `localai_prefill_fusion` row per device: `not_used`
+  when no exact family runs on the device, else `on` or `off`, with the families
+  that are on and off and their planned and fired counts.
+
+### Upstream #34719
+
+ggml-org/llama.cpp#34719 (open, MIT) writes MMQ images from the fused gate/up
+GLU. It does not apply to the pin: its base is 24 commits later and contains
+#34513, which moved the MMQ code to `mm.cu`, `mmq-config.cuh` and
+`quantize-types.cuh` (10 of 11 hunks in `mmq.cuh` and 4 of 7 in `mmq.cu` fail).
+0134 is not a backport of it. It uses the same format codes, so once the pin
+contains #34719 the dense lookup and the gather can move onto upstream's lookup
+and the hook in `mmq.cu` shrinks.
+
+### Tests
+
+- `PF_RMS_MUL_Q8`: the family against the CPU (dense readers, `MUL_MAT_ID`
+  readers, the three ds layouts, a case too small to fire).
+- `PF_RMS_MUL_Q8_EXACT`: one graph with the fused copy and an unfused copy (a
+  `SCALE` by 1 in front of the readers stops the match); both halves of the CUDA
+  output must be equal bit by bit.
+- `pf-check.sh` checks a pin bump: the series applies without fuzz, each hook is
+  there once, the CUDA build passes and the `PF_` cases pass with the switch at
+  `0` and `1`.
+
+### Recipes
+
+`prefill_recipes.h` lists per model architecture the families that should fire
+and a chunk hint. After a load `grpc-server.cpp` compares the report of the
+framework with the recipe of the model's architecture and logs a warning (and
+puts it in `engine_defaults`) when a listed family planned nothing. The list is
+empty for now; the changes that add families fill it.
