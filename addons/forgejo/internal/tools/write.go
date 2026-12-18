@@ -221,7 +221,7 @@ func sum64(parts ...string) uint64 {
 	h := sha256.New()
 	for _, p := range parts {
 		var l [4]byte
-		binary.BigEndian.PutUint32(l[:], uint32(len(p)))
+		binary.BigEndian.PutUint32(l[:], uint32(len(p))) // #nosec G115 -- the parts are short strings, far below 4 GiB
 		h.Write(l[:])
 		h.Write([]byte(p))
 	}

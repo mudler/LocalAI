@@ -9,13 +9,14 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"strings"
 	"sync"
 	"testing"
 
 	"github.com/mudler/LocalAI/addons/forgejo/internal/fgapi"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 	"github.com/mudler/LocalAI/pkg/addons/sdk/protocol"
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
 )
 
 const token = "0123456789abcdef0123456789abcdef01234567"
@@ -28,7 +29,7 @@ type fake struct {
 	srv  *httptest.Server
 }
 
-func newFake(t *testing.T) *fake {
+func newFake() *fake {
 	f := &fake{body: map[string]string{}}
 	f.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "token "+token {
@@ -66,11 +67,11 @@ func newFake(t *testing.T) *fake {
 			w.WriteHeader(404)
 		}
 	}))
-	t.Cleanup(f.srv.Close)
+	DeferCleanup(f.srv.Close)
 	return f
 }
 
-func (f *fake) env(t *testing.T, op string, args map[string]any, key string) contract.Envelope {
+func (f *fake) env(op string, args map[string]any, key string) contract.Envelope {
 	b, _ := json.Marshal(args)
 	if key == "" {
 		key = f.srv.URL
@@ -78,175 +79,145 @@ func (f *fake) env(t *testing.T, op string, args map[string]any, key string) con
 	return contract.Envelope{Request: contract.Request{OperationID: op, Arguments: b, Credential: token, ResourceKey: key}}
 }
 
-func read(t *testing.T, r *Runtime, env contract.Envelope) map[string]any {
-	t.Helper()
+func read(r *Runtime, env contract.Envelope) map[string]any {
 	res, err := r.Read(context.Background(), env)
-	if err != nil {
-		t.Fatalf("read: %v", err)
-	}
+	Expect(err).ToNot(HaveOccurred())
 	var out struct {
 		Untrusted bool           `json:"untrusted"`
 		Data      map[string]any `json:"data"`
 	}
-	if json.Unmarshal(res.Payload, &out) != nil || !out.Untrusted {
-		t.Fatalf("result is not wrapped as untrusted: %s", res.Payload)
-	}
+	Expect(json.Unmarshal(res.Payload, &out)).To(Succeed())
+	Expect(out.Untrusted).To(BeTrue(), string(res.Payload))
 	return out.Data
-}
-
-func TestReadTools(t *testing.T) {
-	f := newFake(t)
-	r := New(fgapi.New()).WithDataDir(t.TempDir())
-
-	if d := read(t, r, f.env(t, "1", map[string]any{"tool": "check", "repo": "o/r"}, "")); d["login"] != "bot" {
-		t.Errorf("check: %v", d)
-	}
-	d := read(t, r, f.env(t, "1", map[string]any{"tool": "search-code", "repo": "o/r", "query": "needlehere"}, ""))
-	if d["total"] != float64(1) || !strings.Contains(string(mustJSON(d)), "a.go") || d["scannedFiles"] != float64(2) {
-		t.Errorf("search-code: %v", d)
-	}
-	d = read(t, r, f.env(t, "1", map[string]any{"tool": "search-issues", "repo": "o/r", "query": "crash"}, ""))
-	if items, _ := d["items"].([]any); len(items) != 1 {
-		t.Errorf("search-issues: %v", d)
-	}
-	d = read(t, r, f.env(t, "1", map[string]any{"tool": "read-file", "repo": "o/r", "path": "a.go"}, ""))
-	if !strings.Contains(d["content"].(string), "NeedleHere") {
-		t.Errorf("read-file: %v", d)
-	}
-	d = read(t, r, f.env(t, "1", map[string]any{"tool": "list-tree", "repo": "o/r"}, ""))
-	if d["total"] != float64(3) {
-		t.Errorf("list-tree: %v", d)
-	}
-	d = read(t, r, f.env(t, "1", map[string]any{"tool": "get-pr-diff", "repo": "o/r", "number": 12, "file": "x.go"}, ""))
-	if d["additions"] != float64(1) || d["deletions"] != float64(1) {
-		t.Errorf("get-pr-diff: %v", d)
-	}
 }
 
 func mustJSON(v any) []byte { b, _ := json.Marshal(v); return b }
 
-func TestReadRefusals(t *testing.T) {
-	f := newFake(t)
-	r := New(fgapi.New())
-	cases := map[string]map[string]any{
-		"another instance": {"tool": "search-issues", "repo": "o/r", "instance": "https://evil.example.org"},
-		"bad repo":         {"tool": "read-file", "repo": "o/../r", "path": "a"},
-		"bad path":         {"tool": "read-file", "repo": "o/r", "path": "../etc/passwd"},
-		"unknown field":    {"tool": "search-issues", "repo": "o/r", "url": "http://x"},
-		"unknown tool":     {"tool": "delete-repo", "repo": "o/r"},
-	}
-	for name, args := range cases {
-		if _, err := r.Read(context.Background(), f.env(t, "1", args, "")); !errors.Is(err, protocol.ErrBadRequest) {
-			t.Errorf("%s: err = %v", name, err)
-		}
-	}
-	// A key that is not a valid address is refused before any request.
-	if _, err := r.Read(context.Background(), f.env(t, "1", map[string]any{"tool": "check"}, "http://example.org")); !errors.Is(err, protocol.ErrBadRequest) {
-		t.Errorf("public http address accepted: %v", err)
-	}
+func TestTools(t *testing.T) {
+	RegisterFailHandler(Fail)
+	RunSpecs(t, "Forgejo add-on tools")
 }
 
-func TestCreatePR(t *testing.T) {
-	f := newFake(t)
-	r := New(fgapi.New()).WithDataDir(t.TempDir())
-	env := f.env(t, "op-1", map[string]any{"tool": "create-pr", "repo": "o/r", "title": "Add x", "head": "feat", "base": "main", "body": "why"}, "")
-	pv, err := r.Preview(context.Background(), env)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(pv.Summary), "Open a pull request") {
-		t.Errorf("summary: %s", pv.Summary)
-	}
-	rc, err := r.Apply(context.Background(), env, pv.Revision)
-	if err != nil || rc.State != contract.ReceiptCommitted {
-		t.Fatalf("apply: %v %+v", err, rc)
-	}
-	if !strings.Contains(string(rc.Result.Payload), `"number":12`) {
-		t.Errorf("receipt: %s", rc.Result.Payload)
-	}
-	var sent map[string]any
-	_ = json.Unmarshal([]byte(f.body["POST /api/v1/repos/o/r/pulls"]), &sent)
-	if sent["head"] != "feat" || sent["base"] != "main" || !strings.Contains(sent["body"].(string), "localai-op:op-1") {
-		t.Errorf("request: %v", sent)
-	}
-	// The same operation again returns the receipt and sends nothing.
-	n := len(f.log)
-	if _, err := r.Apply(context.Background(), env, pv.Revision); err != nil {
-		t.Fatal(err)
-	}
-	for _, l := range f.log[n:] {
-		if strings.HasPrefix(l, "POST") {
-			t.Errorf("repeated a change: %s", l)
-		}
-	}
-}
+var _ = Describe("Forgejo tools", func() {
+	It("runs the read tools", func() {
+		f := newFake()
+		r := New(fgapi.New()).WithDataDir(GinkgoT().TempDir())
 
-func TestWriteRefusals(t *testing.T) {
-	f := newFake(t)
-	r := New(fgapi.New()).WithDataDir(t.TempDir())
-	cases := map[string]map[string]any{
-		"secret in body":  {"tool": "comment-issue", "repo": "o/r", "number": 1, "body": "my token " + token},
-		"same branches":   {"tool": "create-pr", "repo": "o/r", "title": "t", "head": "main", "base": "main"},
-		"bad head":        {"tool": "create-pr", "repo": "o/r", "title": "t", "head": "a..b", "base": "main"},
-		"number on issue": {"tool": "create-issue", "repo": "o/r", "title": "t", "number": 3},
-		"empty edit":      {"tool": "edit-issue", "repo": "o/r", "number": 1},
-		"other instance":  {"tool": "create-issue", "repo": "o/r", "title": "t", "instance": "https://evil.example.org"},
-	}
-	for name, args := range cases {
-		if _, err := r.Preview(context.Background(), f.env(t, "x", args, "")); !errors.Is(err, protocol.ErrBadRequest) {
-			t.Errorf("%s: err = %v", name, err)
-		}
-	}
-	for _, l := range f.log {
-		if strings.HasPrefix(l, "POST") || strings.HasPrefix(l, "PATCH") {
-			t.Errorf("a refused write sent %s", l)
-		}
-	}
-}
+		d := read(r, f.env("1", map[string]any{"tool": "check", "repo": "o/r"}, ""))
+		Expect(d["login"]).To(Equal("bot"))
+		d = read(r, f.env("1", map[string]any{"tool": "search-code", "repo": "o/r", "query": "needlehere"}, ""))
+		Expect(d["total"]).To(Equal(float64(1)))
+		Expect(string(mustJSON(d))).To(ContainSubstring("a.go"))
+		Expect(d["scannedFiles"]).To(Equal(float64(2)))
+		d = read(r, f.env("1", map[string]any{"tool": "search-issues", "repo": "o/r", "query": "crash"}, ""))
+		items, _ := d["items"].([]any)
+		Expect(items).To(HaveLen(1))
+		d = read(r, f.env("1", map[string]any{"tool": "read-file", "repo": "o/r", "path": "a.go"}, ""))
+		Expect(d["content"]).To(ContainSubstring("NeedleHere"))
+		d = read(r, f.env("1", map[string]any{"tool": "list-tree", "repo": "o/r"}, ""))
+		Expect(d["total"]).To(Equal(float64(3)))
+		d = read(r, f.env("1", map[string]any{"tool": "get-pr-diff", "repo": "o/r", "number": 12, "file": "x.go"}, ""))
+		Expect(d["additions"]).To(Equal(float64(1)))
+		Expect(d["deletions"]).To(Equal(float64(1)))
+	})
 
-func TestDeclaredMatchesManifest(t *testing.T) {
-	raw, err := os.ReadFile("../../manifest.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var m struct {
-		Capabilities struct {
-			Tools           []string `json:"tools"`
-			ToolDefinitions []struct {
-				Name string `json:"name"`
-				Kind string `json:"kind"`
-			} `json:"toolDefinitions"`
-		} `json:"capabilities"`
-	}
-	if err := json.Unmarshal(raw, &m); err != nil {
-		t.Fatal(err)
-	}
-	want := map[string]bool{}
-	for _, n := range Declared() {
-		want[n] = true
-	}
-	if len(m.Capabilities.Tools) != len(want) || len(m.Capabilities.ToolDefinitions) != len(want) {
-		t.Fatalf("manifest lists %d tools and %d definitions, code %d", len(m.Capabilities.Tools), len(m.Capabilities.ToolDefinitions), len(want))
-	}
-	for _, d := range m.Capabilities.ToolDefinitions {
-		if !want[d.Name] || (d.Kind == "write") != isWrite(d.Name) {
-			t.Errorf("tool %s differs between manifest and code", d.Name)
+	It("refuses bad reads", func() {
+		f := newFake()
+		r := New(fgapi.New())
+		cases := map[string]map[string]any{
+			"another instance": {"tool": "search-issues", "repo": "o/r", "instance": "https://evil.example.org"},
+			"bad repo":         {"tool": "read-file", "repo": "o/../r", "path": "a"},
+			"bad path":         {"tool": "read-file", "repo": "o/r", "path": "../etc/passwd"},
+			"unknown field":    {"tool": "search-issues", "repo": "o/r", "url": "http://x"},
+			"unknown tool":     {"tool": "delete-repo", "repo": "o/r"},
 		}
-	}
-}
+		for name, args := range cases {
+			_, err := r.Read(context.Background(), f.env("1", args, ""))
+			Expect(errors.Is(err, protocol.ErrBadRequest)).To(BeTrue(), "%s: err = %v", name, err)
+		}
+		// A key that is not a valid address is refused before any request.
+		_, err := r.Read(context.Background(), f.env("1", map[string]any{"tool": "check"}, "http://example.org"))
+		Expect(errors.Is(err, protocol.ErrBadRequest)).To(BeTrue(), "public http address accepted: %v", err)
+	})
 
-func TestManifestValidates(t *testing.T) {
-	raw, err := os.ReadFile("../../manifest.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	m, err := contract.ParseManifest(raw)
-	if err != nil {
-		t.Fatal(err)
-	}
-	h := contract.HostCompatibility{Host: contract.HostVersion, API: contract.HostAPIVersion, Protocol: contract.HostProtocolVersion, SDK: contract.HostSDKVersion,
-		DataFormat: contract.HostDataFormatVersion, FeatureLevel: contract.HostFeatureLevel, OS: "linux", Arch: "amd64"}
-	if err := contract.ValidateManifest(m, h); err != nil {
-		t.Fatal(err)
-	}
-}
+	It("creates a pull request once", func() {
+		f := newFake()
+		r := New(fgapi.New()).WithDataDir(GinkgoT().TempDir())
+		env := f.env("op-1", map[string]any{"tool": "create-pr", "repo": "o/r", "title": "Add x", "head": "feat", "base": "main", "body": "why"}, "")
+		pv, err := r.Preview(context.Background(), env)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(string(pv.Summary)).To(ContainSubstring("Open a pull request"))
+		rc, err := r.Apply(context.Background(), env, pv.Revision)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(rc.State).To(Equal(contract.ReceiptCommitted))
+		Expect(string(rc.Result.Payload)).To(ContainSubstring(`"number":12`))
+		var sent map[string]any
+		_ = json.Unmarshal([]byte(f.body["POST /api/v1/repos/o/r/pulls"]), &sent)
+		Expect(sent["head"]).To(Equal("feat"))
+		Expect(sent["base"]).To(Equal("main"))
+		Expect(sent["body"]).To(ContainSubstring("localai-op:op-1"))
+		// The same operation again returns the receipt and sends nothing.
+		n := len(f.log)
+		_, err = r.Apply(context.Background(), env, pv.Revision)
+		Expect(err).ToNot(HaveOccurred())
+		for _, l := range f.log[n:] {
+			Expect(l).ToNot(HavePrefix("POST"), "repeated a change")
+		}
+	})
+
+	It("refuses bad writes without sending anything", func() {
+		f := newFake()
+		r := New(fgapi.New()).WithDataDir(GinkgoT().TempDir())
+		cases := map[string]map[string]any{
+			"secret in body":  {"tool": "comment-issue", "repo": "o/r", "number": 1, "body": "my token " + token},
+			"same branches":   {"tool": "create-pr", "repo": "o/r", "title": "t", "head": "main", "base": "main"},
+			"bad head":        {"tool": "create-pr", "repo": "o/r", "title": "t", "head": "a..b", "base": "main"},
+			"number on issue": {"tool": "create-issue", "repo": "o/r", "title": "t", "number": 3},
+			"empty edit":      {"tool": "edit-issue", "repo": "o/r", "number": 1},
+			"other instance":  {"tool": "create-issue", "repo": "o/r", "title": "t", "instance": "https://evil.example.org"},
+		}
+		for name, args := range cases {
+			_, err := r.Preview(context.Background(), f.env("x", args, ""))
+			Expect(errors.Is(err, protocol.ErrBadRequest)).To(BeTrue(), "%s: err = %v", name, err)
+		}
+		for _, l := range f.log {
+			Expect(l).ToNot(HavePrefix("POST"))
+			Expect(l).ToNot(HavePrefix("PATCH"))
+		}
+	})
+
+	It("declares the tools its manifest lists", func() {
+		raw, err := os.ReadFile("../../manifest.json")
+		Expect(err).ToNot(HaveOccurred())
+		var m struct {
+			Capabilities struct {
+				Tools           []string `json:"tools"`
+				ToolDefinitions []struct {
+					Name string `json:"name"`
+					Kind string `json:"kind"`
+				} `json:"toolDefinitions"`
+			} `json:"capabilities"`
+		}
+		Expect(json.Unmarshal(raw, &m)).To(Succeed())
+		want := map[string]bool{}
+		for _, n := range Declared() {
+			want[n] = true
+		}
+		Expect(m.Capabilities.Tools).To(HaveLen(len(want)))
+		Expect(m.Capabilities.ToolDefinitions).To(HaveLen(len(want)))
+		for _, d := range m.Capabilities.ToolDefinitions {
+			Expect(want[d.Name]).To(BeTrue(), "tool %s differs between manifest and code", d.Name)
+			Expect(d.Kind == "write").To(Equal(isWrite(d.Name)), "tool %s differs between manifest and code", d.Name)
+		}
+	})
+
+	It("ships a manifest that validates", func() {
+		raw, err := os.ReadFile("../../manifest.json")
+		Expect(err).ToNot(HaveOccurred())
+		m, err := contract.ParseManifest(raw)
+		Expect(err).ToNot(HaveOccurred())
+		h := contract.HostCompatibility{Host: contract.HostVersion, API: contract.HostAPIVersion, Protocol: contract.HostProtocolVersion, SDK: contract.HostSDKVersion,
+			DataFormat: contract.HostDataFormatVersion, FeatureLevel: contract.HostFeatureLevel, OS: "linux", Arch: "amd64"}
+		Expect(contract.ValidateManifest(m, h)).To(Succeed())
+	})
+})

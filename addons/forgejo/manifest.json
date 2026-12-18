@@ -720,5 +720,15 @@
         }
       ]
     }
+  },
+  "i18n": {
+    "it": {"kinds": {"forgejo": {"title": "Forgejo", "description": "Lascia che i tuoi agenti leggano il codice, le issue e le pull request della tua istanza Forgejo e, se lo permetti, aprano pull request o commentino, con un token di accesso.", "setup": "l'indirizzo della tua istanza Forgejo e un token di accesso"}}},
+    "de": {"kinds": {"forgejo": {"title": "Forgejo", "description": "Lassen Sie Ihre Agenten den Code, die Issues und die Pull Requests Ihrer eigenen Forgejo-Instanz lesen und, wenn Sie es erlauben, Pull Requests öffnen oder kommentieren, mit einem Zugriffstoken.", "setup": "die Adresse Ihrer Forgejo-Instanz und ein Zugriffstoken"}}},
+    "es": {"kinds": {"forgejo": {"title": "Forgejo", "description": "Permite que tus agentes lean el código, las issues y los pull requests de tu propia instancia de Forgejo y, si lo autorizas, abran pull requests o comenten, con un token de acceso.", "setup": "la dirección de tu instancia de Forgejo y un token de acceso"}}},
+    "fr": {"kinds": {"forgejo": {"title": "Forgejo", "description": "Laissez vos agents lire le code, les issues et les pull requests de votre propre instance Forgejo et, si vous l'autorisez, ouvrir des pull requests ou commenter, avec un jeton d'accès.", "setup": "l'adresse de votre instance Forgejo et un jeton d'accès"}}},
+    "pt-BR": {"kinds": {"forgejo": {"title": "Forgejo", "description": "Deixe seus agentes lerem o código, as issues e os pull requests da sua própria instância do Forgejo e, se você permitir, abrirem pull requests ou comentarem, com um token de acesso.", "setup": "o endereço da sua instância do Forgejo e um token de acesso"}}},
+    "zh-CN": {"kinds": {"forgejo": {"title": "Forgejo", "description": "让你的智能体读取你自己的 Forgejo 实例的代码、Issue 和 Pull Request，并在你允许时创建 Pull Request 或发表评论，使用访问令牌。", "setup": "你的 Forgejo 实例的地址和一个访问令牌"}}},
+    "ko": {"kinds": {"forgejo": {"title": "Forgejo", "description": "에이전트가 직접 운영하는 Forgejo 인스턴스의 코드, 이슈, 풀 리퀘스트를 읽고, 허용하면 풀 리퀘스트를 열거나 댓글을 달 수 있게 합니다. 액세스 토큰을 사용합니다.", "setup": "Forgejo 인스턴스의 주소와 액세스 토큰"}}},
+    "id": {"kinds": {"forgejo": {"title": "Forgejo", "description": "Izinkan agen Anda membaca kode, isu, dan pull request dari instans Forgejo Anda sendiri, serta membuka pull request atau berkomentar jika Anda mengizinkan, dengan token akses.", "setup": "alamat instans Forgejo Anda dan token akses"}}}
   }
 }
