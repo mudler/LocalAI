@@ -2379,6 +2379,21 @@
       "localai_only": true,
       "env": "LLAMA_LOCALAI_EXT_HC_PRE",
       "hardware": "NVIDIA CUDA"
+    },
+    {
+      "key": "localai_int8_dense_wide",
+      "target": "option",
+      "path": "options",
+      "option": "localai_int8_dense_wide",
+      "type": "bool",
+      "default": "off",
+      "doc": "Prompt batches of 128 tokens or more: the attention input projections (attn_qkv, attn_gate, attn_k, attn_v and the indexer projections) and the shared expert from layer 8 on run as the int8 matrix multiplication of localai_int8_dense, where the quantized one ran before. A model whose file keeps attn_qkv and attn_gate as separate tensors, such as the public NVFP4 file of Qwen4-35B-A3B, gains the most. This changes the numerical output: on Qwen4-35B-A3B the mean KL divergence to the default output is 0.039 at a 4K and 0.053 at a 16K context, the same top token at 93.4% and 93.4% of positions, which is as much as a change of the batch size alone gives on the same text (0.040 and 0.053). A prompt of 4096 tokens was read 4.5% faster and one of 16,384 tokens 4.0% faster on DGX Spark (GB10). Off by default; On runs it on every NVIDIA GPU from Ampere on. Needs localai_int8_dense to be on or Auto for the GPU.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_INT8_DENSE_WIDE",
+      "hardware": "NVIDIA CUDA",
+      "changes_output": true,
+      "quality": "Mean KL 0.039 at a 4K and 0.053 at a 16K context against the default output, the same top token at 93.4% and 93.4%; a change of the batch size alone gives 0.040 and 0.053 on the same text (Qwen4-35B-A3B)."
     }
   ],
   "groups": [
@@ -3054,13 +3069,19 @@
           "maximum": true
         },
         {
+          "key": "localai_int8_dense_wide",
+          "changes_output": true,
+          "quality": "Mean KL 0.039 at a 4K and 0.053 at a 16K context against the default output, the same top token at 93.4% and 93.4%; a change of the batch size alone gives 0.040 and 0.053 on the same text (Qwen4-35B-A3B).",
+          "maximum": true
+        },
+        {
           "key": "localai_prefill_fusion"
         },
         {
           "key": "localai_ext_hc_pre"
         }
       ],
-      "quality": "Output differs slightly: mean KL 0.006 to 0.014 against the exact path, same top token at 96% to 98% of positions (Qwen4-35B-A3B)."
+      "quality": "Output differs slightly: mean KL 0.006 to 0.014 against the exact path, same top token at 96% to 98% of positions; the wider int8 matrix multiplication adds a change about the size of a change of the batch size (Qwen4-35B-A3B)."
     },
     {
       "id": "replies",

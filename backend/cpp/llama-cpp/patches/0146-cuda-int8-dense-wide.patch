@@ -1,0 +1,126 @@
+Upstream-PR: none (LocalAI kernel)
+Adapted-by: Ettore Di Giacinto <mudler@localai.io> (written for LocalAI on top of 0122; the idea of running every dense projection of a prompt as an int8 W8A8 GEMM comes from the public Basalt and NInfer engines; no code copied)
+
+CUDA: int8 W8A8 for more dense projections of a prompt batch, behind a switch.
+
+0122 runs four classes of dense projections (the merged attn_qkv_gate, attn_q,
+attn_output, ssm_out) as an int8 GEMM. A GGUF that keeps the attention input
+projections as separate tensors (attn_qkv, attn_gate, attn_k, attn_v), and every
+shared expert projection, stayed on MMQ at 25 to 60 TOPS on GB10.
+
+LLAMA_LOCALAI_INT8_DENSE_WIDE, read once, off when unset. 1 turns on the groups
+that measured within the quality limit: the attention projections (attn_qkv,
+attn_gate, attn_k, attn_v, indexer q_proj and k_proj) and the shared expert
+(ffn_gate_shexp, ffn_up_shexp, ffn_down_shexp), from block 8 on, on every NVIDIA
+GPU from Ampere on. Other numbers are bit masks for tests: 2 attention, 4 shared
+expert, 8 hyper-connection down and up matrices, 16 blocks below block 8 for every
+group that is on. LLAMA_LOCALAI_INT8_DENSE=0 still means MMQ everywhere.
+
+The path is that of 0122: int8 rows built from the weights at first use, one scale
+per weight row and per token, exact int32 sums. The result differs from MMQ, see
+PATCHES.md for the KL divergence. The patch report of 0090 gets a row
+localai_int8_dense_wide. test-int8-dense gets cases for the new names.
+
+diff --git a/ggml/src/ggml-cuda/localai-int8-dense-policy.cuh b/ggml/src/ggml-cuda/localai-int8-dense-policy.cuh
+index f85245e..43d42a8 100644
+--- a/ggml/src/ggml-cuda/localai-int8-dense-policy.cuh
++++ b/ggml/src/ggml-cuda/localai-int8-dense-policy.cuh
+@@ -36,3 +36,29 @@ static int localai_int8_dense_first_layer() {
+     }();
+     return first;
+ }
++
++// LocalAI: the wide switch of the int8 dense projections (0146). LLAMA_LOCALAI_INT8_DENSE_WIDE, read once. Unset or 0 = off
++// (the 0122 classes only). 1 = the groups below that measured within the quality limit, on every NVIDIA GPU from Ampere on.
++// Another number is a bit mask of the groups, for tests.
++#define LOCALAI_INT8_WIDE_ATTN    2   // attn_qkv, attn_gate, attn_k, attn_v, indexer q_proj and k_proj (the unmerged names)
++#define LOCALAI_INT8_WIDE_SHEXP   4   // ffn_gate_shexp, ffn_up_shexp, ffn_down_shexp
++#define LOCALAI_INT8_WIDE_HC      8   // hc_*_down and hc_*_up of the hyper-connection mixes
++#define LOCALAI_INT8_WIDE_EARLY   16  // blocks below the first block, for every group that is on
++#define LOCALAI_INT8_WIDE_DEFAULT (LOCALAI_INT8_WIDE_ATTN | LOCALAI_INT8_WIDE_SHEXP)
++
++static int localai_int8_dense_wide_mask() {
++    static const int mask = [] {
++        const char * env = getenv("LLAMA_LOCALAI_INT8_DENSE_WIDE");
++        if (env == nullptr) {
++            return 0;
++        }
++        const int v = atoi(env);
++        return v == 1 ? LOCALAI_INT8_WIDE_DEFAULT : (v < 0 ? 0 : v);
++    }();
++    return mask;
++}
++
++static bool localai_int8_dense_wide_enabled(const int cc) {
++    // LLAMA_LOCALAI_INT8_DENSE=0 keeps MMQ everywhere, wide or not
++    return localai_int8_dense_wide_mask() != 0 && localai_int8_dense_mode() != 0 && GGML_CUDA_CC_IS_NVIDIA(cc) && cc >= GGML_CUDA_CC_AMPERE;
++}
+diff --git a/ggml/src/ggml-cuda/localai-int8-dense.cuh b/ggml/src/ggml-cuda/localai-int8-dense.cuh
+index 0dca765..d962b2e 100644
+--- a/ggml/src/ggml-cuda/localai-int8-dense.cuh
++++ b/ggml/src/ggml-cuda/localai-int8-dense.cuh
+@@ -167,17 +167,29 @@ static void localai_int8_dense_forget(const void * base, const size_t size) {
+     }
+ }
+ 
++// 1: a class of 0122. A bit of LOCALAI_INT8_WIDE_*: a class of 0146. 0: not for this path.
+ static int localai_int8_dense_class(const char * name) {
+     if (strstr(name, "attn_qkv_gate") || strstr(name, ".attn_q.") || strstr(name, "attn_output") || strstr(name, "ssm_out")) {
+         return 1;
+     }
++    if (strstr(name, "attn_qkv") || strstr(name, "attn_gate") || strstr(name, ".attn_k.") || strstr(name, ".attn_v.") ||
++            strstr(name, "indexer.q_proj") || strstr(name, "indexer.k_proj")) {
++        return LOCALAI_INT8_WIDE_ATTN;
++    }
++    if (strstr(name, "ffn_gate_shexp") || strstr(name, "ffn_up_shexp") || strstr(name, "ffn_down_shexp")) {
++        return LOCALAI_INT8_WIDE_SHEXP;
++    }
++    if (strstr(name, "hc_attn_down.") || strstr(name, "hc_ffn_down.") || strstr(name, "hc_attn_up.") || strstr(name, "hc_ffn_up.")) {
++        return LOCALAI_INT8_WIDE_HC;
++    }
+     return 0;
+ }
+ 
+ // Returns true when it computed dst = src0 * src1 with the int8 path.
+ static bool localai_int8_dense_mul_mat(ggml_backend_cuda_context & ctx, const ggml_tensor * src0, const ggml_tensor * src1, ggml_tensor * dst) {
+     const int cc = ggml_cuda_info().devices[ctx.device].cc;
+-    if (!localai_int8_dense_enabled(cc)) {
++    const bool wide = localai_int8_dense_wide_enabled(cc);
++    if (!wide && !localai_int8_dense_enabled(cc)) {
+         return false;
+     }
+     if (src0->type != GGML_TYPE_Q6_K && src0->type != GGML_TYPE_Q8_0 && src0->type != GGML_TYPE_Q5_K) {
+@@ -196,11 +208,16 @@ static bool localai_int8_dense_mul_mat(ggml_backend_cuda_context & ctx, const gg
+     if (!ggml_is_contiguous(src0) || src1->nb[0] != 4 || src1->nb[1] != (size_t) K * 4 || dst->nb[0] != 4 || dst->nb[1] != (size_t) N * 4) {
+         return false;
+     }
+-    if (src0->view_src != nullptr || !localai_int8_dense_class(src0->name)) {
++    const int cls = src0->view_src != nullptr ? 0 : localai_int8_dense_class(src0->name);
++    if (cls == 0) {
++        return false;
++    }
++    const int mask = wide ? localai_int8_dense_wide_mask() : 0;
++    if (cls == 1 ? !(wide || localai_int8_dense_enabled(cc)) : !(mask & cls)) {
+         return false;
+     }
+     const char * blk = strstr(src0->name, "blk.");
+-    if (blk != nullptr && atoi(blk + 4) < localai_int8_dense_first_layer()) {
++    if (blk != nullptr && atoi(blk + 4) < ((mask & LOCALAI_INT8_WIDE_EARLY) ? 0 : localai_int8_dense_first_layer())) {
+         return false;
+     }
+ 
+diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
+index 129a7be..6ab563d 100644
+--- a/ggml/src/ggml-cuda/localai-patch-report.cu
++++ b/ggml/src/ggml-cuda/localai-patch-report.cu
+@@ -166,6 +166,10 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
+             localai_report_switch(out, first, "localai_int8_dense",
+                 !GGML_CUDA_CC_IS_NVIDIA(cc) ? "not_used" : localai_int8_dense_enabled(cc) ? "on" : "off");
+ 
++            // 0146: the wide group of int8 dense projections; off unless the switch is set.
++            localai_report_switch(out, first, "localai_int8_dense_wide",
++                !GGML_CUDA_CC_IS_NVIDIA(cc) ? "not_used" : localai_int8_dense_wide_enabled(cc) ? "on" : "off");
++
+             // 0109: device policy. Each prefill also has to match the graph and layout.
+             localai_report_switch(out, first, "localai_direct_pack",
+                 !localai_direct_pack::supported(id) ? "not_used" : localai_direct_pack::enabled(id) ? "on" : "off");

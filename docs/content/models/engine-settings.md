@@ -480,11 +480,11 @@ the model is loaded, the line counts the steps that are on for its GPU.
 
 | Row | Switches (`localai_` options) |
 |---|---|
-| **Faster prompts** | `mmq_stream_k_order`, `fa_ncols2`, `mmq_fused_iq`, `gdn_mma`, `gdn_ninfer`, `int8_dense`, `mmq_group`, `ssm_conv_prefill`, `hc_norm`, `direct_pack`, `glue` |
+| **Faster prompts** | `mmq_stream_k_order`, `fa_ncols2`, `mmq_fused_iq`, `gdn_mma`, `gdn_ninfer`, `int8_dense`, `int8_dense_wide`, `mmq_group`, `ssm_conv_prefill`, `hc_norm`, `direct_pack`, `glue` |
 | **Faster replies** | `mmq_few_start`, `moe_group_small`, `mmvq_geom`, `li_small_tile`, `moe_groups`, `fa_q4_0_rows`, `pdl_stage`, `fast_sample`, `graph_arenas`, `split_gate`, `small_k_inclusive`, `ngram_auto`, `mtp_lookup`, `expert_pf` |
 | **Larger than memory** (only for a model that streams from disk) | `moe_stream`, `moe_prefetch`, `moe_cache_preload` |
 
-**Maximum** turns on `gdn_ninfer` and `int8_dense` for prompts, and
+**Maximum** turns on `gdn_ninfer`, `int8_dense` and `int8_dense_wide` for prompts, and
 `mmvq_geom`, `li_small_tile` and `moe_groups` for replies. The switches for one
 kind of hardware (`drop_page_cache` and the RDNA3.5 and Metal ones) are only in
 the Advanced fold. **Use plain upstream llama.cpp** sets every row to Off. The
@@ -583,6 +583,7 @@ the settings the row changed, with **Undo**.
 | Faster prompts for gated delta net models on DGX Spark, Jetson Thor and RTX 5090 | `localai_gdn_ninfer` | `LLAMA_LOCALAI_GDN_NINFER` | auto | NVIDIA CUDA | Prompt processing of models with gated delta net layers (16 query/key heads and 32 value heads, as in Qwen3.5 and Qwen4 35B-A3B): a chunked kernel adapted from NInfer keeps the state in registers and streams the chunks through a producer warp. It rounds q, k and the value tile to BF16 for the tensor cores, so the output changes slightly, in the last bits, and a greedy reply can differ. Auto runs it on DGX Spark (GB10), Jetson Thor and the RTX 5090 (compute capability 12.0), where prompts of 4K and 16K tokens were 1.7% to 1.9% faster on GB10, about 5% faster on Thor and 2% to 6% faster on the RTX 5090, and decode was unchanged. On runs it on every NVIDIA GPU with compute capability 8.0 or higher. Off runs the upstream kernels and keeps the old output. |
 | Fused prompt kernels | `localai_prefill_fusion` | `LLAMA_LOCALAI_PREFILL_FUSION` | auto | NVIDIA CUDA | Prompt processing on NVIDIA GPUs: a framework in the CUDA backend lets one kernel do the work of several graph nodes and write the quantized input of the next matrix multiplication directly, so the separate quantize pass is skipped. This option covers only the fusions whose output is bit-identical to the unfused path; a fusion that changes the numbers gets its own option. Auto runs the exact fusions that are marked for it on DGX Spark (GB10) and Jetson Thor. Today that is the shared-expert tail of mixture-of-experts models (sigmoid gate, multiply and add in one kernel), which was 0.2% to 0.8% faster on prompts of 4K and 16K tokens in every round on GB10 and Thor. A self-test fusion (RMS norm and multiply writing the quantized input of the next matrix multiplication) runs only when the option is on. Off runs the upstream code. |
 | Faster prompts of Qwen4 models with split mix weights on DGX Spark and Jetson Thor | `localai_ext_hc_pre` | `LLAMA_LOCALAI_EXT_HC_PRE` | auto | NVIDIA CUDA | Prompt reading of Qwen4 models whose hyper-connection mix stores its down and inject weights as two tensors (the layout of the public NVFP4 file): the norm, both matmuls, the gate and the stream mix run as one operation that the model graph builder emits, so the mix reads the stream once. The output is bit-identical to the upstream nodes. Auto runs it on DGX Spark (GB10) and Jetson Thor, where prompts of 4K and 16K tokens were 19% and 5% faster and decode was unchanged. On runs it on every NVIDIA GPU. Off runs the upstream nodes. Files that keep the down and inject weights in one tensor are not changed by this switch: they keep the fusion of the hc_norm switch. |
+| Wider int8 matrix multiplication for prompts | `localai_int8_dense_wide` | `LLAMA_LOCALAI_INT8_DENSE_WIDE` | off | NVIDIA CUDA | Prompt batches of 128 tokens or more: the attention input projections (attn_qkv, attn_gate, attn_k, attn_v and the indexer projections) and the shared expert from layer 8 on run as the int8 matrix multiplication of localai_int8_dense, where the quantized one ran before. A model whose file keeps attn_qkv and attn_gate as separate tensors, such as the public NVFP4 file of Qwen4-35B-A3B, gains the most. This changes the numerical output: on Qwen4-35B-A3B the mean KL divergence to the default output is 0.039 at a 4K and 0.053 at a 16K context, the same top token at 93.4% and 93.4% of positions, which is as much as a change of the batch size alone gives on the same text (0.040 and 0.053). A prompt of 4096 tokens was read 4.5% faster and one of 16,384 tokens 4.0% faster on DGX Spark (GB10). Off by default; On runs it on every NVIDIA GPU from Ampere on. Needs localai_int8_dense to be on or Auto for the GPU. |
 
 The backend reads each patch's variable once per process, so it sets the
 variable from the option before it loads the model. A change applies the next
@@ -678,6 +679,7 @@ options:
   - localai_gdn_ninfer:false
   - localai_prefill_fusion:false
   - localai_ext_hc_pre:false
+  - localai_int8_dense_wide:false
 ```
 
 A model with none of these options has every row on **Automatic**.

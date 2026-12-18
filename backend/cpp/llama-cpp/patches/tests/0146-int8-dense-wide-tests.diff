@@ -1,0 +1,50 @@
+diff --git a/tests/test-int8-dense.cpp b/tests/test-int8-dense.cpp
+index d5b4aaa..6169270 100644
+--- a/tests/test-int8-dense.cpp
++++ b/tests/test-int8-dense.cpp
+@@ -5,6 +5,7 @@
+ #include "ggml-alloc.h"
+ #include "ggml-backend.h"
+ 
++#include <chrono>
+ #include <cmath>
+ #include <cstdio>
+ #include <cstdlib>
+@@ -29,6 +30,21 @@ int main(int argc, char ** argv) {
+         { "blk.3.ssm_out.weight",        GGML_TYPE_Q6_K, 2048, 512,  256  }, // below the first block: always MMQ
+         { "blk.20.ffn_down.weight",      GGML_TYPE_Q6_K, 2048, 512,  256  }, // other tensor: always MMQ
+         { "blk.20.ssm_out.weight",       GGML_TYPE_Q6_K, 2048, 512,  100  }, // fewer than 128 columns: always MMQ
++        // 0146 (LLAMA_LOCALAI_INT8_DENSE_WIDE): the unmerged attention names, the shared expert and the hyper-connection matrices
++        { "blk.20.attn_qkv.weight",      GGML_TYPE_Q8_0, 2048, 1024, 640  },
++        { "blk.20.attn_gate.weight",     GGML_TYPE_Q8_0, 2048, 512,  256  },
++        { "blk.20.ffn_down_shexp.weight", GGML_TYPE_Q8_0, 512, 2048, 512  },
++        { "blk.20.ffn_gate_shexp.weight", GGML_TYPE_Q8_0, 2048, 512, 2048 },
++        { "blk.20.hc_attn_down.weight",  GGML_TYPE_Q8_0, 8192, 256, 640  },
++        { "blk.20.hc_ffn_up.weight",     GGML_TYPE_Q8_0, 256, 1024, 640  },
++        { "blk.3.attn_gate.weight",      GGML_TYPE_Q8_0, 2048, 512,  256  }, // below the first block: MMQ unless the early bit is set
++        // sizes of Qwen4-35B-A3B at a 2048 token batch (the speed of these is what LLAMA_LOCALAI_TEST_BENCH prints)
++        { "blk.20.attn_qkv.weight",      GGML_TYPE_Q8_0, 2048, 8192, 2048 },
++        { "blk.20.attn_gate.weight",     GGML_TYPE_Q8_0, 2048, 4096, 2048 },
++        { "blk.20.ffn_up_shexp.weight",  GGML_TYPE_Q8_0, 2048, 512,  2048 },
++        { "blk.20.ffn_down_shexp.weight", GGML_TYPE_Q8_0, 512, 2048, 2048 },
++        { "blk.20.ssm_out.weight",       GGML_TYPE_Q8_0, 4096, 2048, 2048 },
++        { "blk.20.attn_k.weight",        GGML_TYPE_Q8_0, 2048, 512,  2048 },
+     };
+     int failed = 0;
+     for (const auto & c : cases) {
+@@ -53,6 +69,15 @@ int main(int argc, char ** argv) {
+         ggml_backend_tensor_set(w, wq.data(), 0, wq.size());
+         ggml_backend_tensor_set(x, xf.data(), 0, xf.size() * sizeof(float));
+         ggml_backend_graph_compute(backend, gf);
++        if (getenv("LLAMA_LOCALAI_TEST_BENCH") != nullptr) { // time of the whole node: quantiser plus GEMM, 20 runs
++            const int reps = 20;
++            ggml_backend_synchronize(backend);
++            const auto t0 = std::chrono::steady_clock::now();
++            for (int i = 0; i < reps; ++i) { ggml_backend_graph_compute(backend, gf); }
++            ggml_backend_synchronize(backend);
++            const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count() / reps;
++            printf("  bench %-28s %.3f ms  %.1f TOPS\n", c.name, ms, 2.0 * c.k * c.n * c.t / (ms * 1e-3) / 1e12);
++        }
+         std::vector<float> out((size_t) c.n * c.t);
+         ggml_backend_tensor_get(y, out.data(), 0, out.size() * sizeof(float));
+         // reference: the dequantized weights times the float input, in double

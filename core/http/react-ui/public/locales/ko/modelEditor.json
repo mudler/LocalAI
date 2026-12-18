@@ -169,6 +169,7 @@
             "options_localai_int8_dense": "Jetson Thor와 DGX Spark에서 긴 프롬프트를 더 빠르게 읽기",
             "options_localai_glue": "DGX Spark와 Jetson Thor에서 Qwen4 모델의 프롬프트 처리 가속",
             "options_localai_gdn_ninfer": "DGX Spark와 Jetson Thor에서 게이트 델타 넷 모델의 프롬프트 가속",
+            "options_localai_int8_dense_wide": "프롬프트용 더 넓은 int8 행렬 곱셈",
             "options_localai_prefill_fusion": "프롬프트 커널 융합",
             "options_localai_ext_hc_pre": "DGX Spark와 Jetson Thor에서 분리된 믹스 가중치를 쓰는 Qwen4 모델의 더 빠른 프롬프트",
             "options_localai_ngram_auto": "초안 모델이 없을 때 텍스트에서 초안 만들기",
@@ -679,6 +680,7 @@
             "options_localai_int8_dense": "128개 이상의 토큰으로 된 프롬프트 배치에서 11번째 레이어부터의 어텐션, 상태 공간, 출력 프로젝션이 양자화된 행렬 곱 대신 int8 행렬 곱으로 실행됩니다. int8 행은 처음 사용할 때 가중치로부터 만들어지며 GPU 메모리를 약 1 GiB 차지합니다. 이는 수치 출력을 바꿉니다. Qwen4-35B-A3B에서 이전 출력과의 평균 KL 발산은 0.012로, 패치 0015의 소수 행 MMQ 시작점이 만드는 변화와 비슷하며, 가장 확률이 높은 토큰은 100개 위치 중 96개에서 같습니다. 자동은 Jetson Thor와 DGX Spark(GB10)에서만 실행하며, 16,384 토큰 프롬프트가 각각 12%와 6% 더 빨리 읽혔습니다. 켜짐은 Ampere 이후 모든 NVIDIA GPU에서 실행하며 측정하지 않았습니다. 꺼짐은 양자화된 행렬 곱과 이전 출력을 유지합니다.",
             "options_localai_glue": "Qwen4(qwen4exp) 모델의 프롬프트 처리: 게이티드 델타 넷 레이어의 마무리 정규화, 풀 어텐션 레이어의 출력 게이트, 그리고 각각 뒤에 오는 행렬 곱의 q8_1 양자화기가 하나의 커널에서 실행되며, 행렬 곱 입력의 q8_1 이미지는 같은 텐서를 읽는 다음 행렬 곱을 위해 보관됩니다. 결과는 바뀌지 않습니다. 출력은 비트 단위로 같습니다. 자동 모드는 DGX Spark(GB10)와 Jetson Thor에서만 이를 사용하며, 그곳에서 프롬프트 처리가 약 3%~6% 빨랐고(16K 프롬프트: GB10 +6.1%, Thor +3.6%) 디코딩은 그대로였습니다. 켜짐은 모든 NVIDIA GPU에서 사용합니다. 꺼짐은 llama.cpp 원래 노드를 실행합니다.",
             "options_localai_gdn_ninfer": "게이트 델타 넷 층이 있는 모델(Qwen3.5와 Qwen4 35B-A3B처럼 쿼리/키 헤드 16개와 값 헤드 32개)의 프롬프트 처리: NInfer에서 가져온 청크 커널이 상태를 레지스터에 두고 생산자 워프로 청크를 흘려보냅니다. 텐서 코어를 위해 q, k, 값 타일을 BF16으로 반올림하므로 출력이 마지막 비트에서 약간 달라지고 탐욕 응답이 달라질 수 있습니다. 자동은 DGX Spark(GB10)와 Jetson Thor에서 사용합니다. 4K와 16K 토큰 프롬프트가 GB10에서 1.7%~1.9%, Thor에서 약 5% 빨라졌고 디코딩은 그대로였습니다. 켜짐은 컴퓨트 캡빌리티 8.0 이상의 모든 NVIDIA GPU에서 사용합니다. 꺼짐은 업스트림 커널을 사용하고 이전 출력을 유지합니다.",
+            "options_localai_int8_dense_wide": "토큰 128개 이상의 프롬프트 배치: 어텐션 입력 프로젝션(attn_qkv, attn_gate, attn_k, attn_v와 인덱서 프로젝션)과 공유 전문가가 8번째 레이어부터 양자화된 곱셈 대신 localai_int8_dense의 int8 행렬 곱셈으로 실행됩니다. attn_qkv와 attn_gate를 별도 텐서로 두는 파일, 예를 들어 Qwen4-35B-A3B의 공개 NVFP4 파일이 가장 큰 이득을 봅니다. 수치 출력이 바뀝니다. Qwen4-35B-A3B에서 기본 출력 대비 평균 KL 발산은 컨텍스트 4K에서 0.039, 16K에서 0.053이며, 최상위 토큰은 위치의 93.4%와 93.4%에서 같습니다. 같은 텍스트에서 배치 크기만 바꿔도 이만큼 달라집니다(0.040과 0.053). DGX Spark(GB10)에서 4096토큰 프롬프트는 4.5%, 16,384토큰 프롬프트는 4.0% 더 빠르게 읽혔습니다. 기본값은 꺼짐이며, 켜면 Ampere 이상의 모든 NVIDIA GPU에서 실행합니다. localai_int8_dense가 켜져 있거나 GPU에 대해 자동이어야 합니다.",
             "options_localai_prefill_fusion": "NVIDIA GPU의 프롬프트 처리: 커널 하나가 여러 그래프 노드의 일을 하고 다음 행렬 곱셈에 쓸 양자화된 입력을 바로 기록하므로 별도의 양자화 단계를 건너뜁니다. 출력은 비트 단위로 동일합니다. 자동은 DGX Spark(GB10)와 Jetson Thor에서 이를 실행하고, 자체 테스트 융합은 이 옵션이 켜져 있을 때만 실행됩니다.",
             "options_localai_ext_hc_pre": "하이퍼 커넥션 믹스가 down과 inject 가중치를 두 개의 텐서로 저장하는 Qwen4 모델(공개 NVFP4 파일의 배치)의 프롬프트 읽기: 노름, 두 번의 행렬 곱, 게이트, 스트림 혼합이 모델 그래프 빌더가 내보내는 하나의 연산으로 실행되므로 믹스가 스트림을 한 번만 읽습니다. 출력은 llama.cpp 노드와 비트 단위로 같습니다. Auto는 DGX Spark(GB10)와 Jetson Thor에서 실행하며, 거기서 4K와 16K 토큰 프롬프트는 19%와 5% 더 빠르게 읽혔고 디코딩은 그대로였습니다. On은 모든 NVIDIA GPU에서 실행합니다. Off는 llama.cpp 노드를 사용합니다. down과 inject 가중치를 하나의 텐서에 두는 파일은 이 스위치의 영향을 받지 않고 hc_norm 스위치의 융합을 그대로 씁니다.",
             "options_localai_ngram_auto": "초안 모델과 MTP가 없으면 서버가 텍스트 자체에서 토큰을 제안합니다. 현재 단어가 마지막으로 나온 뒤 이어진 내용을 복사하고, 모델이 제안된 모든 토큰을 검증하므로 출력은 같습니다. 제안에 드는 비용을 측정해 이득이 없는 곳에서는 멈추므로, 일부를 디스크에서 실행하는 모델도 손해를 보지 않습니다. GB10에서 Qwen3-8B 스트림 1개일 때 입력을 반복하는 답변(코드 수정, 인용)은 2.7배에서 5.4배 빨랐고, 다른 텍스트는 이 기능이 없을 때 속도의 1% 이내였습니다. spec_type: none인 모델은 이 스위치가 켜져 있어도 이 제안을 받지 않습니다. 끔은 llama.cpp 동작을 유지합니다. 초안 모델이 없으면 제안하지 않습니다."
@@ -716,6 +718,7 @@
             "options_localai_int8_dense": "긴 프롬프트가 Jetson Thor와 DGX Spark에서 더 빨리 읽힙니다. 출력이 약간 바뀝니다. 자동은 그곳에서만 사용합니다.",
             "options_localai_glue": "DGX Spark와 Jetson Thor에서 Qwen4 모델의 프롬프트 처리가 조금 더 빠릅니다. 결과는 바뀌지 않습니다. 자동 모드는 그곳에서만 사용합니다.",
             "options_localai_gdn_ninfer": "DGX Spark와 Jetson Thor에서 게이트 델타 넷 모델의 프롬프트가 더 빨리 처리됩니다. 출력이 마지막 비트에서 약간 달라집니다. 자동 모드에서는 그곳에서만 사용합니다.",
+            "options_localai_int8_dense_wide": "긴 프롬프트를 더 빠르게 읽습니다. 출력이 약간 달라집니다. 기본값은 꺼짐이며 최대로 설정하면 켜집니다.",
             "options_localai_prefill_fusion": "NVIDIA GPU에서 프롬프트를 조금 더 빠르게 처리할 수 있으며 출력은 같습니다. 자동은 DGX Spark와 Jetson Thor에서 이를 사용합니다.",
             "options_localai_ext_hc_pre": "분리된 믹스 가중치를 쓰는 Qwen4 프롬프트가 DGX Spark와 Jetson Thor에서 더 빠르게 읽힙니다. 결과는 바뀌지 않습니다. 자동은 그곳에서만 사용합니다.",
             "options_localai_ngram_auto": "코드 수정이나 인용처럼 프롬프트의 텍스트를 반복하는 답변은 더 빨리 나오고, 다른 답변은 느려지지 않습니다.",
@@ -773,7 +776,7 @@
                     "custom": "직접 설정: {{count}}개 단계가 고급에서 하나씩 설정되어 있습니다. 수준을 고르면 대체됩니다."
                 },
                 "quality": {
-                    "prompts": "출력이 약간 다릅니다. 정확한 경로 대비 평균 KL 0.006~0.014, 위치의 96%~98%에서 최상위 토큰이 같습니다 (Qwen4-35B-A3B).",
+                    "prompts": "출력이 약간 다릅니다. 정확한 경로 대비 평균 KL 0.006~0.014, 위치의 96%~98%에서 최상위 토큰이 같습니다; 더 넓은 int8 행렬 곱셈은 배치 크기를 바꾼 것만큼의 변화를 더합니다 (Qwen4-35B-A3B).",
                     "replies": "마지막 비트에서 출력이 다를 수 있고 그리디 응답이 달라질 수 있습니다. 이득은 Jetson Thor와 GB10에서만 측정했습니다."
                 },
                 "qualityOf": {
@@ -792,7 +795,8 @@
                     "localai_gdn_mma": "4K 코드 프롬프트에 대한 그리디 응답이 짝지은 세 번의 실행 모두에서 달랐습니다. 한 테스트에서 퍼플렉서티 +0.080%.",
                     "localai_moe_groups": "25~64토큰 배치에서는 비트 단위로 같지 않습니다. 마지막 비트가 다릅니다.",
                     "localai_int8_dense": "정확한 경로 대비 평균 KL 0.012~0.013, 위치의 약 96%에서 최상위 토큰이 같습니다 (Qwen4-35B-A3B). Thor에서는 그리디 응답 5개 중 4개가 달랐습니다.",
-                    "localai_gdn_ninfer": "컨텍스트 4K에서 평균 KL 0.0064, 16K에서 0.0138이며, 최상위 토큰은 98.3%와 96.3%에서 같습니다 (Qwen4-35B-A3B)."
+                    "localai_gdn_ninfer": "컨텍스트 4K에서 평균 KL 0.0064, 16K에서 0.0138이며, 최상위 토큰은 98.3%와 96.3%에서 같습니다 (Qwen4-35B-A3B).",
+                    "localai_int8_dense_wide": "기본 출력 대비 평균 KL은 컨텍스트 4K에서 0.039, 16K에서 0.053이며, 최상위 토큰은 93.4%와 93.4%에서 같습니다. 같은 텍스트에서 배치 크기만 바꾸면 0.040과 0.053입니다 (Qwen4-35B-A3B)."
                 },
                 "applied": "{{row}}: {{level}}",
                 "changesOutput": "출력이 바뀜",

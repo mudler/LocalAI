@@ -63,6 +63,7 @@ inline constexpr patch_switch patch_switches[] = {
     { "localai_gdn_ninfer",           "LLAMA_LOCALAI_GDN_NINFER"           }, // patches/0128
     { "localai_prefill_fusion",       "LLAMA_LOCALAI_PREFILL_FUSION"       }, // patches/0134
     { "localai_ext_hc_pre",           "LLAMA_LOCALAI_EXT_HC_PRE"           }, // ggml-ext, op localai.hc.pre
+    { "localai_int8_dense_wide",      "LLAMA_LOCALAI_INT8_DENSE_WIDE"      }, // patches/0146
 };
 
 // find_patch_switch returns the switch of a model option name, or nullptr.

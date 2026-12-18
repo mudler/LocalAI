@@ -136,6 +136,7 @@ inline report_rule report_rule_of(const std::string & option) {
         { "localai_gdn_ninfer",          report_rule::cuda           }, // 0128
         { "localai_prefill_fusion",      report_rule::cuda           }, // 0134
         { "localai_ext_hc_pre",          report_rule::cuda           }, // ggml-ext
+        { "localai_int8_dense_wide",     report_rule::cuda           }, // 0146
     };
     const auto it = rules.find(option);
     return it == rules.end() ? report_rule::unknown : it->second;

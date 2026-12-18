@@ -70,6 +70,9 @@ var notSwitches = map[string]string{
 	"LLAMA_LOCALAI_HC_GATE":                  "backend-only A/B switch of 0117 (the gate of a mix computed inside the DSV4_HC_PRE); unset follows localai_hc_norm (0097)",
 	"LLAMA_LOCALAI_SKIP_PREFETCH":            "backend-only A/B switch of 0118 (the read-ahead hints of a per-layer embedding table that is in memory); 0 always issues the hints",
 	"LLAMA_LOCALAI_INT8_DENSE_FIRST":         "the first block of the int8 dense projections of 0122 (default 8), for tests and tuning",
+	"LLAMA_LOCALAI_INT8_DENSE_SHARE":         "backend-only A/B switch of 0147 (0 quantises the input of every int8 dense matmul again instead of keeping the image), for tests",
+	"LLAMA_LOCALAI_INT8_DENSE_BN":            "the token tile of the int8 dense projections of 0147 (64, or 128 from 1024 tokens up), for tests",
+	"LLAMA_LOCALAI_INT8_DENSE_QUANT":         "backend-only A/B switch of 0147 (0 runs the block quantiser of 0122 for every K instead of the warp quantiser), for tests",
 	"LLAMA_LOCALAI_IDLE_SAVE":                "backend-only A/B switch of the idle prompt save (0 saves a finished prompt to the RAM prompt cache when the next task takes the slot, as upstream); there is no model option",
 	"LLAMA_LOCALAI_SSM_CONV_HIST":            "backend-only A/B switch of 0140 (the prefill convolution of the rollback history layout that speculative decoding uses; 0 takes the unfused path); the switch of 0109 covers it too",
 	"LLAMA_LOCALAI_CKPT_HUGEPAGES":           "backend-only A/B switch of 0145 (huge pages on the host buffer of a batched state copy from the device, the checkpoint and prompt-cache saves; 0 leaves the pages alone, as upstream); there is no model option",
@@ -121,6 +124,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 			"localai_gdn_ninfer":           "LLAMA_LOCALAI_GDN_NINFER",
 			"localai_prefill_fusion":       "LLAMA_LOCALAI_PREFILL_FUSION",
 			"localai_ext_hc_pre":           "LLAMA_LOCALAI_EXT_HC_PRE",
+			"localai_int8_dense_wide":      "LLAMA_LOCALAI_INT8_DENSE_WIDE",
 		}))
 	})
 
@@ -313,7 +317,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 			want := map[string][]string{
 				"prompts": {
 					"localai_mmq_stream_k_order", "localai_fa_ncols2", "localai_mmq_fused_iq", "localai_mmq_group", "localai_gdn_mma",
-					"localai_gdn_ninfer", "localai_ssm_conv_prefill", "localai_hc_norm", "localai_direct_pack", "localai_glue", "localai_int8_dense", "localai_prefill_fusion", "localai_ext_hc_pre",
+					"localai_gdn_ninfer", "localai_ssm_conv_prefill", "localai_hc_norm", "localai_direct_pack", "localai_glue", "localai_int8_dense", "localai_int8_dense_wide", "localai_prefill_fusion", "localai_ext_hc_pre",
 				},
 				"replies": {
 					"localai_pdl_stage", "localai_mmq_few_start", "localai_moe_group_small", "localai_fast_sample", "localai_graph_arenas",
@@ -358,7 +362,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 			} {
 				Expect(sw[option].ChangesOutput).To(BeFalse(), option)
 			}
-			for _, option := range []string{"localai_int8_dense", "localai_gdn_ninfer", "localai_gdn_mma", "localai_mmq_few_start", "localai_li_small_tile", "localai_mmvq_geom"} {
+			for _, option := range []string{"localai_int8_dense", "localai_int8_dense_wide", "localai_gdn_ninfer", "localai_gdn_mma", "localai_mmq_few_start", "localai_li_small_tile", "localai_mmvq_geom"} {
 				Expect(sw[option].ChangesOutput).To(BeTrue(), option)
 			}
 		})
