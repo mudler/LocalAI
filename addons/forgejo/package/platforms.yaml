@@ -19,22 +19,22 @@ executable: forgejo
 manifest: addons/forgejo/manifest.json
 platforms:
   - platform: linux/amd64
-    enabled: false
+    enabled: true
     runner: ubuntu-24.04
     native_check: executable-start
   - platform: linux/arm64
-    enabled: false
+    enabled: true
     runner: ubuntu-24.04-arm
     native_check: executable-start
   - platform: darwin/arm64
-    enabled: false
+    enabled: true
     runner: macos-15
     native_check: executable-start
   - platform: darwin/amd64
-    enabled: false
+    enabled: true
     runner: macos-15-intel
     native_check: executable-start
   - platform: windows/amd64
-    enabled: false
+    enabled: true
     runner: windows-2025
     native_check: executable-start
