@@ -214,11 +214,22 @@ the model's backend is `llama-cpp` (or a build of it, or no backend at all),
 the **Interactive** tab has a **Runtime tuning** section with the badge
 `llama.cpp`.
 
-- **Quick setup.** Four choices at the top of the section: the **Placement**
+- **Quick setup.** Choices at the top of the section: the **Placement**
   (**Auto (recommended)** or **Custom**), the **Batch** (Balanced, Long prompts
-  or **Custom**), the **Concurrency** (Default, 8, 16 or 32+ streams) and the
+  or **Custom**), the **Concurrency** (Default, 2, 4, 8, 16, 32+ streams or
+  **Custom**) and the **Speed** rows (see [Speed rows](#speed-rows)), with the
   **Drafting** (Off, Automatic, Chat, Code or MTP, see
-  [Drafting setups](#drafting-setups)). The chosen setup has one line that says what it is for.
+  [Drafting setups](#drafting-setups)) under **Faster replies**. The chosen setup has one line that says what it is for.
+  **Custom** under **Concurrency** shows a box for the number of slots: a whole
+  number from 1 to 256, applied with Enter or when the box loses focus, undone
+  with Escape. Another number is never changed to fit; the box says why it is
+  refused. The values written are those of the largest choice at or below the
+  number (the slots, paged serving, and GPU sampling and no drafting from 16
+  slots), with the number as the slots. A file with 2, 4, 8, 16 or 32 slots and
+  the values of that choice shows the choice; any other number shows **Custom**
+  with the number, and no slots at all is **Default**. **Default** already
+  picks 2 slots on a GPU with 4 to 8 GiB and 4 slots on one with 8 to 32 GiB;
+  the 2 and 4 choices also turn paged serving on.
   Each other setup shows how much more (+) or less (−) memory it needs than
   the current values; a setup with about the same memory shows no figure. The
   figure is an estimate of the KV cache and the compute buffers, beside the
@@ -256,6 +267,8 @@ the **Interactive** tab has a **Runtime tuning** section with the badge
   | **Balanced** | Removes `parameters.batch` and `ubatch`. | Same. | Same. |
   | **Long prompts** | `parameters.batch: 2048`, `ubatch:2048`. | `parameters.batch: 2048`, `ubatch:1024` (the compute buffer must fit one card). | `parameters.batch: 2048`, `ubatch:512`. |
   | **Default** | Removes `parallel`, `paged_kv`, `paged_preempt`, and what a stream setup wrote. | Same. | Same. |
+  | **2 streams** | `parallel:2`, `paged_kv:true`, `paged_preempt:true`, `cache_ram:4096`. From 16 GB. | `parallel:2`, `paged_kv:true`, `paged_preempt:true`. From 8 GB. | As unified memory. From 16 GB. |
+  | **4 streams** | `parallel:4`, `paged_kv:true`, `paged_preempt:true`, `cache_ram:4096`. From 16 GB. | `parallel:4`, `paged_kv:true`, `paged_preempt:true`. From 8 GB. | As unified memory. From 16 GB. |
   | **8 streams** | `parallel:8`, `paged_kv:true`, `paged_preempt:true`, `cache_ram:4096`. From 16 GB. | `parallel:8`, `paged_kv:true`, `paged_preempt:true`. From 8 GB. | As unified memory. From 16 GB. |
   | **16 streams** | 8 streams with `parallel:16`, `backend_sampling:on`, `spec_type:none` and no draft model. From 16 GB. | Same, without the cache bounds. From 8 GB. | As unified memory, without GPU sampling. From 16 GB. |
   | **32+ streams** | `parallel:32`, `backend_sampling:on`, drafting off, the cache bounds, f16 KV cache; `cache_type_k`/`cache_type_v: q8_0` and flash attention only when the f16 cache does not fit. From 16 GB. | `parallel:32`, `backend_sampling:on`, drafting off, `q8_0` K and V cache, flash attention on. From 8 GB. | Not offered. |
@@ -284,7 +297,7 @@ the **Interactive** tab has a **Runtime tuning** section with the badge
   **Custom**. **Custom** changes nothing: set the fields yourself. The section
   lists the settings a setup changed, with **Undo**.
 - **Fields.** Every option the llama.cpp backend of LocalAI reads has a field,
-  in the groups Memory, Speed, LocalAI speed patches, Concurrent serving,
+  in the groups Memory, Speed, Concurrent serving,
   Sampling defaults and Chat template, and in the Drafting section below. Rarely used or risky options
   are in a group that starts closed, **Advanced llama.cpp options** (for example
   `context_shift`, `cont_batching` and `kv_unified`, which turn paged serving
@@ -299,10 +312,9 @@ the **Interactive** tab has a **Runtime tuning** section with the badge
   setting out of the file. A value that does not fit the type or the range is
   marked, and **Save** stays off until you correct it.
 - **Drafting (speculative decoding).** See [Drafting](#drafting).
-- **LocalAI speed patches.** What the loaded model detected, a **Profile**
-  choice (**Recommended** or **Upstream llama.cpp**) and, folded, one switch for
-  each speed patch of LocalAI's llama.cpp that can be turned off. See
-  [LocalAI speed patches](#localai-speed-patches).
+- **LocalAI speed switches.** Folded under **Advanced: individual switches**,
+  one switch for each speed patch of LocalAI's llama.cpp that can be turned off,
+  grouped by speed row. See [LocalAI speed patches](#localai-speed-patches).
 - **Load mode.** One choice for `mmap`, `mmlock` and `direct_io`, as in the
   load mode table.
 - **Tensor placement.** Off by default. See [Tensor placement](#tensor-placement).
@@ -311,8 +323,8 @@ the **Interactive** tab has a **Runtime tuning** section with the badge
   **Max context** (128K context, flash attention, 8-bit KV cache) and **Low
   VRAM** (4K context, 4-bit KV cache, a small micro-batch). The section lists
   each setting it changed, with **Undo**. A setting you edit after the preset
-  keeps your value when you undo. Turning every LocalAI speed patch off is a
-  choice of the **LocalAI speed patches** group, not a preset.
+  keeps your value when you undo. Turning every LocalAI speed patch off is the
+  **Use plain upstream llama.cpp** link of the **Speed** rows, not a preset.
 - **Command preview.** The `llama-server` command that matches the form, with a
   **Copy** button. It follows your edits.
 - **Advanced options.** The other entries of `options`, one per row. An entry
@@ -438,6 +450,31 @@ suit one kind of use. The choice shows the setup the file holds, and
 A setup removes the settings that the previous drafting setup wrote and the
 new one does not list, as the other Quick setup choices do.
 
+### Speed rows
+
+The **Speed** block of the Quick setup has one row for each outcome. A row has
+three levels: **Off** writes every switch of the row as `false`, so the row runs
+the upstream llama.cpp code. **Automatic** writes nothing: each switch does what
+its own default says for the hardware. **Maximum**, on **Faster prompts** and
+**Faster replies** only, also turns on the steps that change the output slightly
+where they are measured to help, and shows one line with the measured
+difference. A row whose switches are set in another mix reads **Custom**, and
+picking a level replaces them. Each row shows one line of what is active. When
+the model is loaded, the line counts the steps that are on for its GPU.
+
+| Row | Switches (`localai_` options) |
+|---|---|
+| **Faster prompts** | `mmq_stream_k_order`, `fa_ncols2`, `mmq_fused_iq`, `gdn_mma`, `gdn_ninfer`, `int8_dense`, `mmq_group`, `ssm_conv_prefill`, `hc_norm`, `direct_pack`, `glue` |
+| **Faster replies** | `mmq_few_start`, `moe_group_small`, `mmvq_geom`, `li_small_tile`, `moe_groups`, `fa_q4_0_rows`, `pdl_stage`, `fast_sample`, `graph_arenas`, `split_gate`, `small_k_inclusive`, `ngram_auto`, `mtp_lookup`, `expert_pf` |
+| **Larger than memory** (only for a model that streams from disk) | `moe_stream`, `moe_prefetch`, `moe_cache_preload` |
+
+**Maximum** turns on `gdn_ninfer` and `int8_dense` for prompts, and
+`mmvq_geom`, `li_small_tile` and `moe_groups` for replies. The switches for one
+kind of hardware (`drop_page_cache` and the RDNA3.5 and Metal ones) are only in
+the Advanced fold. **Use plain upstream llama.cpp** sets every row to Off. The
+fold **Advanced: individual switches** lists every switch, grouped by row, each
+tagged **Exact output** or **Changes output** with the measured line.
+
 ### LocalAI speed patches
 
 LocalAI builds llama.cpp with some patches of its own
@@ -486,22 +523,12 @@ variable sets is locked: the model option cannot override the environment. Turn
 on **Show llama.cpp flags** to see the option name and the environment variable
 of each switch.
 
-You do not have to choose. The **Profile** choice at the top of the group
-shows which setup the model has:
+You do not have to choose. The **Speed** rows of the Quick setup are the short
+way to the same switches. See [Speed rows](#speed-rows).
 
-- **Recommended (default).** No switch is set in the model file. Each patch
-  does what its own default says, and every default is the behaviour that
-  measured fastest on the hardware the patch is for. A model that sets none of
-  the switch options shows this profile.
-- **Upstream llama.cpp.** Every switch is off, so the model runs the upstream
-  llama.cpp code paths. Use it to compare speed with upstream llama.cpp or to
-  debug against it.
-- **Custom.** Some switches are set, on or off. **Custom** changes nothing:
-  set the switches yourself.
-
-Picking **Recommended** after **Upstream llama.cpp** removes the switch options
-from the model file again and keeps every other option. The section lists the
-settings the profile changed, with **Undo**.
+Picking **Automatic** on a row after **Off** removes the switch options of the
+row from the model file again and keeps every other option. The section lists
+the settings the row changed, with **Undo**.
 
 | Switch | Option | Environment variable | Default | Hardware | What it does |
 |---|---|---|---|---|---|
@@ -633,7 +660,7 @@ options:
   - localai_gdn_ninfer:false
 ```
 
-A model with none of these options is on the **Recommended** profile.
+A model with none of these options has every row on **Automatic**.
 
 ### Paste a command
 

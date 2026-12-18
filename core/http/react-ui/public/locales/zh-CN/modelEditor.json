@@ -351,6 +351,17 @@
       "title": "快速设置",
       "custom": "自定义",
       "customText": "自行设置下面的字段。",
+      "slots": {
+        "label": "槽位数",
+        "placeholder": "例如 6",
+        "hint": "1 到 {{max}} 之间的整数。按 Enter 应用，按 Esc 撤销。",
+        "text": "输入同时处理的请求数。",
+        "errors": {
+          "integer": "请输入整数，例如 6。",
+          "min": "至少需要 1 个槽位。",
+          "max": "最多 {{max}} 个槽位。"
+        }
+      },
       "estimating": "正在估算...",
       "more": "内存约增加 {{size}}",
       "less": "内存约减少 {{size}}",
@@ -395,6 +406,20 @@
         "text": "LocalAI 按你的 GPU 选择槽位，后端使用其默认服务设置。",
         "bestFor": "一人或少数人。",
         "line": "适合一人或少数人。槽位由 LocalAI 选择。"
+      },
+      "streams2": {
+        "name": "2 个流",
+        "text": "分页服务的 2 个槽位：同时处理两个请求，KV 缓存满时请求等待而不是失败。在内存为 4 到 8 GiB 的 GPU 上，默认已选 2。",
+        "bestFor": "你和另一个人或工具。",
+        "short": "2",
+        "line": "适合你和另一个人或工具。"
+      },
+      "streams4": {
+        "name": "4 个流",
+        "text": "分页服务的 4 个槽位：请求共享 KV 缓存，缓存满时等待而不是失败。在内存为 8 到 32 GiB 的 GPU 上，默认已选 4。",
+        "bestFor": "一个小团队，或同时运行的几个工具。",
+        "short": "4",
+        "line": "适合小团队，或同时运行的几个工具。"
       },
       "streams8": {
         "name": "8 个流",
@@ -466,20 +491,6 @@
         "text": "llama.cpp 在加载时让模型适应空闲内存：决定多少层放到 GPU 上，以及哪些 MoE 专家留在系统内存中。",
         "bestFor": "大多数模型。只有需要手动放置模型时才更改。",
         "line": "llama.cpp 在加载时按空闲内存放置模型。"
-      },
-      "patchesRecommended": {
-        "name": "推荐（默认）",
-        "short": "推荐（默认）",
-        "text": "每个 LocalAI 加速补丁都按自己的默认值行事：只在测得更快的硬件上运行，其他地方不运行。",
-        "bestFor": "大多数模型。",
-        "line": "每个补丁自行决定。模型文件中不设置任何开关。"
-      },
-      "patchesUpstream": {
-        "name": "上游 llama.cpp",
-        "short": "上游 llama.cpp",
-        "text": "关闭所有 LocalAI 加速补丁，用于与上游 llama.cpp 对比或调试。",
-        "bestFor": "速度对比和错误报告。",
-        "line": "所有补丁都已关闭。模型运行上游代码。"
       }
     },
     "choiceHints": {
@@ -761,21 +772,64 @@
         "offGpu": "自动：此 GPU 上关闭",
         "onGpu": "自动：此 GPU 上开启"
       },
-      "unused": "此硬件上不使用（{{count}}）",
-      "all": "全部开关（{{count}}）",
-      "forHardware": "适用于此硬件的开关（{{count}}）",
-      "forGpu": "适用于此 GPU 的开关（{{count}}）",
-      "setHere": "本模型中已设置：{{count}} 个。",
-      "counts": "已加载的模型：{{on}} 个开启，{{off}} 个关闭，{{unused}} 个未使用。",
       "notLoaded": "加载模型后可查看哪些适用于此 GPU。",
       "memory": {
         "separate": "{{name}}，独立显存",
         "shared": "{{name}}，共享内存"
       },
       "detected": "检测到：{{devices}}",
-      "unusedHere": "此处未使用（{{count}}）",
-      "mmapNote": "未使用，因为模型文件是内存映射（mmap）的。只有当模型被读入内存时它才会释放内存。",
-      "title": "配置"
-    }
+      "mmapNote": "未使用，因为模型文件是内存映射（mmap）的。只有当模型被读入内存时它才会释放内存。"
+    },
+    "speed": {
+        "title": "速度",
+        "plain": "使用原版上游 llama.cpp",
+        "noReport": "已加载的模型没有报告其硬件在使用什么。",
+        "rows": {
+          "prompts": "更快的提示",
+          "replies": "更快的回复",
+          "larger_than_memory": "超出内存的模型"
+        },
+        "levels": {
+          "off": "关",
+          "auto": "自动",
+          "max": "最大"
+        },
+        "line": {
+          "off": "关：这一行的每一步都已关闭，与原版 llama.cpp 相同。",
+          "auto": "自动：此硬件上有 {{count}} 步已开启。",
+          "autoChanges": "自动：此硬件上有 {{count}} 步已开启。其中一些会略微改变输出。",
+          "autoNone": "自动：没有适用于此硬件的步骤。",
+          "autoUnknown": "自动：最多 {{count}} 步，每一步只在测得更快的硬件上开启。",
+          "custom": "自定义：有 {{count}} 步在“高级”中逐项设置。选择一个级别可替换它们。"
+        },
+        "quality": {
+          "prompts": "输出略有不同：相对精确路径的平均 KL 为 0.006 到 0.014，96% 到 98% 的位置上首选词元相同（Qwen4-35B-A3B）。",
+          "replies": "输出的最后几位可能不同，贪心回复也可能不同；该提速只在 Jetson Thor 和 GB10 上测过。"
+        },
+        "qualityOf": {
+          "localai_mmq_stream_k_order": "图块以另一种顺序求和，所以最后几位数字不同；在 RTX 5090 上的一次 Qwen4 测试中，18 条贪心回复只有 2 条一致。",
+          "localai_fa_ncols2": "图块宽度不同；在 RTX 5090 上的一次测试中，63 词元的提示给出相同回复，更长的提示在前 20 和 61 个词元上一致。",
+          "localai_mmq_few_start": "相对旧路径的平均 KL 为 0.012，约 96% 的位置上首选词元相同，与批形状改变的影响相当（Qwen4-35B-A3B）。",
+          "localai_moe_group_small": "没有记录其输出与上游内核的对比。",
+          "localai_mmvq_geom": "一行的和以另一种顺序相加，所以普通解码在最后几位可能不同；MTP 输出相同。",
+          "localai_li_small_tile": "2 到 7 个词元时键被舍入为半精度，所以贪心结果可能不同；在 GB10 上用 MTP 在 8K 和 100K 下观察到。",
+          "localai_rdna35_q6k_mmq": "最后几位可能不同，所以贪心文本可能在几十个词元后出现分歧。",
+          "localai_rdna35_fa_wmma_nogqa": "没有记录其输出与上游内核的对比。",
+          "localai_metal_moe_fewrow": "没有记录其输出与上游内核的对比。",
+          "localai_metal_fa_gqa": "没有记录其输出与上游内核的对比。",
+          "localai_mmq_fused_iq": "最后几位数字可能与未融合路径不同，与 ubatch 改变的影响相当；没有记录 KL 数值。",
+          "localai_fa_q4_0_rows": "内核与稠密内核不同，所以较长的贪心回答可能在几十个词元后出现分歧。",
+          "localai_gdn_mma": "对 4K 代码提示的贪心回复在三次配对运行中全都不同；一次测试中困惑度 +0.080%。",
+          "localai_moe_groups": "对 25 到 64 个词元的批不是逐位相同：最后几位不同。",
+          "localai_int8_dense": "相对精确路径的平均 KL 为 0.012 到 0.013，约 96% 的位置上首选词元相同（Qwen4-35B-A3B）；在 Thor 上 5 条贪心回复有 4 条不同。",
+          "localai_gdn_ninfer": "4K 上下文的平均 KL 为 0.0064，16K 为 0.0138，首选词元相同的比例为 98.3% 和 96.3%（Qwen4-35B-A3B）。"
+        },
+        "applied": "{{row}}：{{level}}",
+        "changesOutput": "改变输出",
+        "exact": "输出精确",
+        "advanced": "高级：单个开关（{{count}}）",
+        "advancedLead": "每个开关是上面某一行的一步。手动设置其中一个，会让它所在的行变为自定义。",
+        "otherHardware": "针对某一类硬件"
+      }
   }
 }

@@ -315,6 +315,17 @@
             "title": "Configuration rapide",
             "custom": "Personnalisée",
             "customText": "Réglez vous-même les champs ci-dessous.",
+            "slots": {
+                "label": "Nombre de slots",
+                "placeholder": "par exemple 6",
+                "hint": "Un nombre entier de 1 à {{max}}. Entrée pour appliquer, Échap pour annuler.",
+                "text": "Saisissez combien de requêtes servir en même temps.",
+                "errors": {
+                    "integer": "Utilisez un nombre entier, par exemple 6.",
+                    "min": "Utilisez au moins 1 slot.",
+                    "max": "Utilisez au plus {{max}} slots."
+                }
+            },
             "estimating": "Estimation...",
             "more": "≈ {{size}} de mémoire en plus",
             "less": "≈ {{size}} de mémoire en moins",
@@ -359,6 +370,20 @@
                 "text": "LocalAI choisit les slots pour votre GPU et le backend applique ses valeurs par défaut.",
                 "bestFor": "Une personne, ou quelques-unes.",
                 "line": "Pour une personne ou quelques-unes. LocalAI choisit les slots."
+            },
+            "streams2": {
+                "name": "2 flux",
+                "text": "2 slots avec service paginé : deux requêtes à la fois, et une requête attend au lieu d’échouer quand le cache KV est plein. Par défaut choisit déjà 2 sur un GPU de 4 à 8 Gio de mémoire.",
+                "bestFor": "Vous et une autre personne ou un autre outil.",
+                "short": "2",
+                "line": "Pour vous et une autre personne ou un autre outil."
+            },
+            "streams4": {
+                "name": "4 flux",
+                "text": "4 slots avec service paginé : les requêtes partagent le cache KV et attendent au lieu d’échouer quand il est plein. Par défaut choisit déjà 4 sur un GPU de 8 à 32 Gio de mémoire.",
+                "bestFor": "Un petit groupe, ou quelques outils à la fois.",
+                "short": "4",
+                "line": "Pour un petit groupe, ou quelques outils à la fois."
             },
             "streams8": {
                 "name": "8 flux",
@@ -430,20 +455,6 @@
                 "text": "llama.cpp ajuste le modèle à la mémoire libre au chargement : combien de couches vont sur le GPU, et quels experts MoE restent en mémoire système.",
                 "bestFor": "La plupart des modèles. Changez-le seulement pour placer le modèle à la main.",
                 "line": "llama.cpp place le modèle selon la mémoire libre au chargement."
-            },
-            "patchesRecommended": {
-                "name": "Recommandé (par défaut)",
-                "short": "Recommandé (par défaut)",
-                "text": "Chaque correctif de vitesse de LocalAI fait ce que dit sa propre valeur par défaut : il s'exécute sur le matériel où il s'est montré plus rapide, et nulle part ailleurs.",
-                "bestFor": "La plupart des modèles.",
-                "line": "Chaque correctif décide seul. Aucun interrupteur n'est réglé dans le fichier du modèle."
-            },
-            "patchesUpstream": {
-                "name": "llama.cpp d'origine",
-                "short": "llama.cpp d'origine",
-                "text": "Tous les correctifs de vitesse de LocalAI désactivés, pour comparer ou déboguer face à llama.cpp d'origine.",
-                "bestFor": "Comparaisons de vitesse et rapports de bogue.",
-                "line": "Tous les correctifs sont désactivés. Le modèle exécute le code d'origine."
             }
         },
         "choiceHints": {
@@ -725,21 +736,64 @@
               "offGpu": "Automatique : désactivé pour ce GPU",
               "onGpu": "Automatique : activé pour ce GPU"
             },
-            "unused": "Sans effet sur ce matériel ({{count}})",
-            "all": "Tous les interrupteurs ({{count}})",
-            "forHardware": "Interrupteurs pour ce matériel ({{count}})",
-            "forGpu": "Interrupteurs pour ce GPU ({{count}})",
-            "setHere": "Réglés dans ce modèle : {{count}}.",
-            "counts": "Modèle chargé : {{on}} activés, {{off}} désactivés, {{unused}} sans effet.",
             "notLoaded": "Chargez le modèle pour voir ce qui s’applique à ce GPU.",
             "memory": {
                 "separate": "{{name}}, mémoire GPU dédiée",
                 "shared": "{{name}}, mémoire partagée"
             },
             "detected": "Détecté : {{devices}}",
-            "unusedHere": "Non utilisés ici ({{count}})",
-            "mmapNote": "Non utilisé car le fichier du modèle est mappé en mémoire (mmap). Il ne libère de la mémoire que lorsque le modèle est lu en mémoire.",
-            "title": "Profil"
-        }
+            "mmapNote": "Non utilisé car le fichier du modèle est mappé en mémoire (mmap). Il ne libère de la mémoire que lorsque le modèle est lu en mémoire."
+        },
+        "speed": {
+                "title": "Vitesse",
+                "plain": "Utiliser llama.cpp amont sans modification",
+                "noReport": "Le modèle chargé n’a pas indiqué ce que son matériel utilise.",
+                "rows": {
+                    "prompts": "Prompts plus rapides",
+                    "replies": "Réponses plus rapides",
+                    "larger_than_memory": "Plus grand que la mémoire"
+                },
+                "levels": {
+                    "off": "Désactivé",
+                    "auto": "Automatique",
+                    "max": "Maximum"
+                },
+                "line": {
+                    "off": "Désactivé : chaque étape de cette ligne est désactivée, comme dans llama.cpp amont.",
+                    "auto": "Automatique : {{count}} étapes actives pour ce matériel.",
+                    "autoChanges": "Automatique : {{count}} étapes actives pour ce matériel. Certaines modifient légèrement la sortie.",
+                    "autoNone": "Automatique : aucune étape ne s’applique à ce matériel.",
+                    "autoUnknown": "Automatique : jusqu’à {{count}} étapes, chacune sur le matériel où elle a été mesurée plus rapide.",
+                    "custom": "Personnalisée : {{count}} étapes sont réglées une à une dans Avancé. Choisissez un niveau pour les remplacer."
+                },
+                "quality": {
+                    "prompts": "La sortie diffère légèrement : KL moyenne de 0,006 à 0,014 par rapport au chemin exact, même premier jeton à 96 % à 98 % des positions (Qwen4-35B-A3B).",
+                    "replies": "La sortie peut différer dans les derniers bits, et une réponse gloutonne peut différer ; le gain n’est mesuré que sur Jetson Thor et GB10."
+                },
+                "qualityOf": {
+                    "localai_mmq_stream_k_order": "Les tuiles sont sommées dans un autre ordre, donc les derniers chiffres diffèrent ; dans un test Qwen4 sur une RTX 5090, seules 2 réponses gloutonnes sur 18 coïncidaient.",
+                    "localai_fa_ncols2": "Une autre largeur de tuile ; dans un test sur une RTX 5090, un prompt de 63 jetons a donné la même réponse, et des prompts plus longs coïncidaient sur les 20 et 61 premiers jetons.",
+                    "localai_mmq_few_start": "KL moyenne de 0,012 par rapport à l’ancien chemin et même premier jeton à environ 96 % des positions, soit l’ampleur d’un changement de forme de lot (Qwen4-35B-A3B).",
+                    "localai_moe_group_small": "Aucune comparaison de sa sortie avec le noyau amont n’est enregistrée.",
+                    "localai_mmvq_geom": "La somme d’une ligne est additionnée dans un autre ordre, donc le décodage simple peut différer dans les derniers bits ; la sortie avec MTP était identique.",
+                    "localai_li_small_tile": "Les clés sont arrondies en demi-précision pour 2 à 7 jetons, donc les résultats gloutons peuvent différer ; observé sur GB10 avec MTP à 8K et 100K.",
+                    "localai_rdna35_q6k_mmq": "Les derniers bits peuvent différer, donc un texte glouton peut diverger après quelques dizaines de jetons.",
+                    "localai_rdna35_fa_wmma_nogqa": "Aucune comparaison de sa sortie avec le noyau amont n’est enregistrée.",
+                    "localai_metal_moe_fewrow": "Aucune comparaison de sa sortie avec le noyau amont n’est enregistrée.",
+                    "localai_metal_fa_gqa": "Aucune comparaison de sa sortie avec le noyau amont n’est enregistrée.",
+                    "localai_mmq_fused_iq": "Les derniers chiffres peuvent différer du chemin non fusionné, l’ampleur d’un changement d’ubatch ; aucun chiffre de KL n’est enregistré.",
+                    "localai_fa_q4_0_rows": "Un noyau différent du noyau dense, donc une longue réponse gloutonne peut diverger après quelques dizaines de jetons.",
+                    "localai_gdn_mma": "Les réponses gloutonnes à des prompts de code de 4K différaient dans les trois exécutions appariées ; perplexité +0,080 % dans un test.",
+                    "localai_moe_groups": "Pas identique au bit près pour des lots de 25 à 64 jetons : les derniers bits diffèrent.",
+                    "localai_int8_dense": "KL moyenne de 0,012 à 0,013 par rapport au chemin exact et même premier jeton à environ 96 % des positions (Qwen4-35B-A3B) ; 4 réponses gloutonnes sur 5 différaient sur Thor.",
+                    "localai_gdn_ninfer": "KL moyenne de 0,0064 à un contexte de 4K et 0,0138 à 16K, même premier jeton à 98,3 % et 96,3 % (Qwen4-35B-A3B)."
+                },
+                "applied": "{{row}} : {{level}}",
+                "changesOutput": "Modifie la sortie",
+                "exact": "Sortie exacte",
+                "advanced": "Avancé : interrupteurs individuels ({{count}})",
+                "advancedLead": "Chaque interrupteur est une étape d’une ligne ci-dessus. En régler un à la main met sa ligne en Personnalisée.",
+                "otherHardware": "Pour un type de matériel"
+            }
     }
 }

@@ -131,10 +131,13 @@ or not used on this hardware, and who set it. A new switch needs a rule in
 switch a line in `localai-patch-report.cu` of 0090 that asks the patch's own
 code.
 
-The model editor has a Profile choice over all the switches (`patchProfiles`
-in `patches.go`): Recommended leaves every switch unset, Upstream llama.cpp
-sets every switch to `false`, and any other mix reads as Custom. Both profiles
-are built from the table, so a new switch is part of them.
+The model editor groups the switches into speed rows (`speedRows` in
+`patches.go`): each switch names its `Row`, whether it `ChangesOutput` and, if
+it does, a `Quality` line that quotes only figures recorded in this file. Off
+writes every switch of a row as `false`, Automatic writes nothing, and Maximum
+turns on the output-changing switches marked `Maximum`. A new switch needs a
+row (or an entry in the test's advanced-only list), an exactness and, when it
+changes output, a quality line.
 
 ## Upstream speed backports (0010, 0012)
 

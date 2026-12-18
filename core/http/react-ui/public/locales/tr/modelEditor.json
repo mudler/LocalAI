@@ -493,6 +493,17 @@
             "title": "Hızlı kurulum",
             "custom": "Özel",
             "customText": "Aşağıdaki alanları kendin ayarla.",
+            "slots": {
+                "label": "Yuva sayısı",
+                "placeholder": "örneğin 6",
+                "hint": "1 ile {{max}} arasında bir tam sayı. Uygulamak için Enter, geri almak için Escape.",
+                "text": "Aynı anda kaç isteğin sunulacağını yaz.",
+                "errors": {
+                    "integer": "Bir tam sayı kullan, örneğin 6.",
+                    "min": "En az 1 yuva kullan.",
+                    "max": "En fazla {{max}} yuva kullan."
+                }
+            },
             "estimating": "Tahmin ediliyor...",
             "more": "≈ {{size}} daha fazla bellek",
             "less": "≈ {{size}} daha az bellek",
@@ -537,6 +548,20 @@
                 "text": "LocalAI yuvaları GPU'nuz için seçer ve arka uç kendi varsayılanlarını kullanır.",
                 "bestFor": "Bir veya birkaç kişi.",
                 "line": "Bir veya birkaç kişi için. Slotları LocalAI seçer."
+            },
+            "streams2": {
+                "name": "2 akış",
+                "text": "Sayfalı sunumlu 2 yuva: aynı anda iki istek, KV önbelleği dolunca istek başarısız olmak yerine bekler. Varsayılan, 4 ile 8 GiB belleğe sahip bir GPU’da zaten 2 seçer.",
+                "bestFor": "Sen ve bir kişi veya araç daha.",
+                "short": "2",
+                "line": "Senin ve bir kişi veya aracın için."
+            },
+            "streams4": {
+                "name": "4 akış",
+                "text": "Sayfalı sunumlu 4 yuva: istekler KV önbelleğini paylaşır ve önbellek dolunca başarısız olmak yerine bekler. Varsayılan, 8 ile 32 GiB belleğe sahip bir GPU’da zaten 4 seçer.",
+                "bestFor": "Küçük bir grup veya aynı anda birkaç araç.",
+                "short": "4",
+                "line": "Küçük bir grup veya aynı anda birkaç araç için."
             },
             "streams8": {
                 "name": "8 akış",
@@ -608,20 +633,6 @@
                 "text": "llama.cpp modeli yüklerken boş belleğe sığdırır: kaç katmanın GPU'ya gideceğine ve hangi MoE uzmanlarının sistem belleğinde kalacağına karar verir.",
                 "bestFor": "Çoğu model. Yalnızca modeli elle yerleştirmek için değiştirin.",
                 "line": "llama.cpp modeli yüklerken boş belleğe göre yerleştirir."
-            },
-            "patchesRecommended": {
-                "name": "Önerilen (varsayılan)",
-                "short": "Önerilen (varsayılan)",
-                "text": "Her LocalAI hız yaması kendi varsayılanının dediğini yapar: daha hızlı ölçüldüğü donanımda çalışır, başka hiçbir yerde çalışmaz.",
-                "bestFor": "Çoğu model.",
-                "line": "Her yama kendi kararını verir. Model dosyasında hiçbir anahtar ayarlı değildir."
-            },
-            "patchesUpstream": {
-                "name": "Orijinal llama.cpp",
-                "short": "Orijinal llama.cpp",
-                "text": "Tüm LocalAI hız yamaları kapalı; orijinal llama.cpp ile karşılaştırmak ya da hata ayıklamak için.",
-                "bestFor": "Hız karşılaştırmaları ve hata raporları.",
-                "line": "Tüm yamalar kapalı. Model orijinal kodu çalıştırır."
             }
         },
         "choiceHints": {
@@ -761,21 +772,64 @@
               "offGpu": "Otomatik: bu GPU için kapalı",
               "onGpu": "Otomatik: bu GPU için açık"
             },
-            "unused": "Bu donanımda kullanılmayanlar ({{count}})",
-            "all": "Tüm anahtarlar ({{count}})",
-            "forHardware": "Bu donanım için anahtarlar ({{count}})",
-            "forGpu": "Bu GPU için anahtarlar ({{count}})",
-            "setHere": "Bu modelde ayarlanan: {{count}}.",
-            "counts": "Yüklü model: {{on}} açık, {{off}} kapalı, {{unused}} kullanılmıyor.",
             "notLoaded": "Bu GPU için neyin geçerli olduğunu görmek için modeli yükleyin.",
             "memory": {
                 "separate": "{{name}}, ayrı GPU belleği",
                 "shared": "{{name}}, paylaşımlı bellek"
             },
             "detected": "Algılanan: {{devices}}",
-            "unusedHere": "Burada kullanılmayanlar ({{count}})",
-            "mmapNote": "Model dosyası belleğe eşlendiği (mmap) için kullanılmıyor. Yalnızca model belleğe okunduğunda bellek boşaltır.",
-            "title": "Profil"
-        }
+            "mmapNote": "Model dosyası belleğe eşlendiği (mmap) için kullanılmıyor. Yalnızca model belleğe okunduğunda bellek boşaltır."
+        },
+        "speed": {
+                "title": "Hız",
+                "plain": "Yalın upstream llama.cpp kullan",
+                "noReport": "Yüklenen model donanımının ne kullandığını bildirmedi.",
+                "rows": {
+                    "prompts": "Daha hızlı istemler",
+                    "replies": "Daha hızlı yanıtlar",
+                    "larger_than_memory": "Bellekten büyük"
+                },
+                "levels": {
+                    "off": "Kapalı",
+                    "auto": "Otomatik",
+                    "max": "Maksimum"
+                },
+                "line": {
+                    "off": "Kapalı: bu satırdaki her adım kapalı, yalın llama.cpp’deki gibi.",
+                    "auto": "Otomatik: bu donanım için {{count}} adım açık.",
+                    "autoChanges": "Otomatik: bu donanım için {{count}} adım açık. Bazıları çıktıyı hafifçe değiştirir.",
+                    "autoNone": "Otomatik: bu donanım için hiçbir adım geçerli değil.",
+                    "autoUnknown": "Otomatik: en fazla {{count}} adım, her biri daha hızlı ölçüldüğü donanımda.",
+                    "custom": "Özel: {{count}} adım Gelişmiş bölümünde tek tek ayarlanmış. Bunları değiştirmek için bir düzey seçin."
+                },
+                "quality": {
+                    "prompts": "Çıktı hafifçe farklılaşır: kesin yola göre ortalama KL 0,006 ile 0,014 arası, konumların %96 ile %98’inde aynı en olası belirteç (Qwen4-35B-A3B).",
+                    "replies": "Çıktı son bitlerde farklılaşabilir ve açgözlü bir yanıt değişebilir; kazanç yalnızca Jetson Thor ve GB10’da ölçüldü."
+                },
+                "qualityOf": {
+                    "localai_mmq_stream_k_order": "Karolar başka bir sırayla toplanır, bu yüzden son basamaklar farklılaşır; bir RTX 5090 üzerindeki bir Qwen4 testinde 18 açgözlü yanıttan yalnızca 2’si eşleşti.",
+                    "localai_fa_ncols2": "Farklı bir karo genişliği; bir RTX 5090 üzerindeki bir testte 63 belirteçlik bir istem aynı yanıtı verdi, daha uzun istemler ilk 20 ve 61 belirteçte eşleşti.",
+                    "localai_mmq_few_start": "Eski yola göre ortalama KL 0,012 ve konumların yaklaşık %96’sında aynı en olası belirteç, bir toplu iş şekli değişikliğinin boyutunda (Qwen4-35B-A3B).",
+                    "localai_moe_group_small": "Çıktısının upstream çekirdekle karşılaştırması kayıtlı değil.",
+                    "localai_mmvq_geom": "Bir satırın toplamı başka bir sırayla eklenir, bu yüzden düz kod çözme son bitlerde farklılaşabilir; MTP çıktısı aynıydı.",
+                    "localai_li_small_tile": "Anahtarlar 2 ile 7 belirteç için yarım duyarlığa yuvarlanır, bu yüzden açgözlü sonuçlar farklılaşabilir; GB10’da MTP ile 8K ve 100K’da görüldü.",
+                    "localai_rdna35_q6k_mmq": "Son bitler farklılaşabilir, bu yüzden açgözlü bir metin birkaç düzine belirteç sonra ayrışabilir.",
+                    "localai_rdna35_fa_wmma_nogqa": "Çıktısının upstream çekirdekle karşılaştırması kayıtlı değil.",
+                    "localai_metal_moe_fewrow": "Çıktısının upstream çekirdekle karşılaştırması kayıtlı değil.",
+                    "localai_metal_fa_gqa": "Çıktısının upstream çekirdekle karşılaştırması kayıtlı değil.",
+                    "localai_mmq_fused_iq": "Son basamaklar kaynaştırılmamış yoldan farklılaşabilir, bir ubatch değişikliğinin boyutunda; kayıtlı KL değeri yok.",
+                    "localai_fa_q4_0_rows": "Yoğun çekirdekten farklı bir çekirdek, bu yüzden uzun bir açgözlü yanıt birkaç düzine belirteç sonra ayrışabilir.",
+                    "localai_gdn_mma": "4K kod istemlerine açgözlü yanıtlar üç eşli çalıştırmanın hepsinde farklıydı; bir testte perpleksite +%0,080.",
+                    "localai_moe_groups": "25 ile 64 belirteçlik toplu işlerde bit düzeyinde aynı değil: son bitler farklı.",
+                    "localai_int8_dense": "Kesin yola göre ortalama KL 0,012 ile 0,013 ve konumların yaklaşık %96’sında aynı en olası belirteç (Qwen4-35B-A3B); Thor’da 5 açgözlü yanıttan 4’ü farklıydı.",
+                    "localai_gdn_ninfer": "4K bağlamda ortalama KL 0,0064, 16K’da 0,0138; aynı en olası belirteç %98,3 ve %96,3’te (Qwen4-35B-A3B)."
+                },
+                "applied": "{{row}}: {{level}}",
+                "changesOutput": "Çıktıyı değiştirir",
+                "exact": "Kesin çıktı",
+                "advanced": "Gelişmiş: tek tek anahtarlar ({{count}})",
+                "advancedLead": "Her anahtar yukarıdaki bir satırın bir adımıdır. Birini elle ayarlamak satırını Özel yapar.",
+                "otherHardware": "Tek tür donanım için"
+            }
     }
 }

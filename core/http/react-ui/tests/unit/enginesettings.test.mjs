@@ -5,7 +5,7 @@ import {
   readEntry, readCombined, writeCombined, placementRequest, placementModes, choiceFromPlacement, patternOf,
   validateOverride, ownedOptionNames, rawOptions, replaceRawOptions, validateRawOption,
   rawOptionFor, applyPreset, applyParsed, describeChanges, undoChanges, diffPaths, unflatten,
-  optionNames, hasCapability, readProfile, withProfile, resolveProfile, CUSTOM_PROFILE, CONCURRENCY_SET, PLACEMENT_SET, PATCHES_SET, PATCHES_GROUP,
+  optionNames, hasCapability, readProfile, withProfile, resolveProfile, CUSTOM_PROFILE, CONCURRENCY_SET, PLACEMENT_SET, PATCHES_GROUP,
   namedChoice,
 } from '../../src/utils/engineSettings.js'
 import { ALL_LAYERS, isAllLayers } from '../../src/utils/placement.js'
@@ -100,6 +100,8 @@ test('engine settings: the patch switches carry their variable and hardware, in 
   for (const i of patches.items) {
     assert.equal(i.type, 'bool', i.id)
     assert.equal(i.localAIOnly, true, i.id)
+    assert.equal(typeof i.changesOutput, 'boolean', i.id)
+    assert.equal(i.changesOutput, i.quality !== '', i.id)
     assert.match(i.env, /^LLAMA_LOCALAI_[A-Z0-9_]+$/, i.id)
     assert.ok(i.hardware, i.id)
     assert.ok(i.doc, i.id)
@@ -387,13 +389,13 @@ test('engine settings: a preset fills settings, lists them and undoes them', () 
 
 test('engine settings: the quick setup profiles are apart from the presets', () => {
   assert.deepEqual(schema.profiles.map(p => p.id), ['balanced', 'longPrompts'])
-  assert.deepEqual(schema.concurrency.map(p => p.id), ['concurrencyDefault', 'streams8', 'streams16', 'streams32'])
-  assert.deepEqual(schema.concurrency.map(p => p.streams), [0, 8, 16, 32])
+  assert.deepEqual(schema.concurrency.map(p => p.id), ['concurrencyDefault', 'streams2', 'streams4', 'streams8', 'streams16', 'streams32'])
+  assert.deepEqual(schema.concurrency.map(p => p.streams), [0, 2, 4, 8, 16, 32])
   assert.ok(schema.concurrency.every(p => p.set === CONCURRENCY_SET && p.bestFor))
   assert.equal(schema.memory.fallback, 'discrete')
   assert.equal(schema.memory.fitFraction, 0.9)
   assert.deepEqual(schema.memory.kinds.map(k => k.kind), ['unified', 'discrete', 'system'])
-  // Upstream llama.cpp is a profile of the patches set now, not a one-shot preset.
+  // The speed levels are profiles of the speed rows, not one-shot presets.
   assert.deepEqual(schema.presets.map(p => p.id), ['bigMoe', 'maxContext', 'lowVram'])
   assert.deepEqual(schema.draftProfiles.map(p => [p.id, p.draftMode]), [['draftOff', 'off'], ['draftAuto', 'auto'], ['draftChat', 'model'], ['draftCode', 'ngram'], ['draftMtp', 'mtp']])
   assert.ok(schema.profiles.every(p => p.profile && p.placement === undefined))
@@ -530,74 +532,6 @@ test('engine settings: placement is Auto until a field, a tensor placement or an
   // The manual presets stay, and read back as Custom.
   const big = withProfile(schema, {}, schema.presets.find(p => p.id === 'bigMoe'))
   assert.equal(held(big), CUSTOM_PROFILE)
-})
-
-test('engine settings: the patches profile reads Recommended, Upstream llama.cpp or Custom from the switches', () => {
-  assert.equal(PATCHES_GROUP, 'localai_patches')
-  assert.deepEqual(schema.patchProfiles.map(p => p.id), ['patchesRecommended', 'patchesUpstream'])
-  assert.ok(schema.patchProfiles.every(p => p.profile && p.set === PATCHES_SET))
-  const [recommended, upstream] = schema.patchProfiles
-  const switches = schema.items.filter(i => i.group === PATCHES_GROUP)
-  assert.equal(switches.length, 33)
-  // Both profiles name every switch of the group, so a new switch is part of them.
-  assert.deepEqual(Object.keys(recommended.settings).sort(), switches.map(i => i.id).sort())
-  assert.deepEqual(Object.keys(upstream.settings).sort(), switches.map(i => i.id).sort())
-  assert.ok(Object.values(recommended.settings).every(v => v === null))
-  assert.ok(Object.values(upstream.settings).every(v => v === false))
-  const held = (values) => readProfile(schema, values, { set: PATCHES_SET })
-
-  // None of the switch options set: Recommended, whatever else the file holds.
-  assert.equal(held({}), 'patchesRecommended')
-  assert.equal(held({ context_size: 8192, options: ['ubatch:64', 'keep:1'] }), 'patchesRecommended')
-  // Every switch off: Upstream llama.cpp. A spelling that reads false counts.
-  const allOff = { options: ['keep:1', ...switches.map(i => `${i.option}:false`)] }
-  assert.equal(held(allOff), 'patchesUpstream')
-  assert.equal(held({ options: switches.map(i => `${i.option}:off`) }), 'patchesUpstream')
-  // Some switches set, on or off, or every one on: Custom.
-  assert.equal(held({ options: ['localai_pdl_stage:false'] }), CUSTOM_PROFILE)
-  assert.equal(held({ options: ['localai_moe_group_small:true'] }), CUSTOM_PROFILE)
-  assert.equal(held({ options: switches.slice(0, 5).map(i => `${i.option}:false`) }), CUSTOM_PROFILE)
-  assert.equal(held({ options: switches.map(i => `${i.option}:true`) }), CUSTOM_PROFILE)
-  assert.equal(held({ options: ['localai_metal_fa_gqa:false', 'localai_rdna35_q6k_mmq:true'] }), CUSTOM_PROFILE)
-  // The other sets do not read the switches.
-  assert.equal(readProfile(schema, allOff), 'balanced')
-  assert.equal(readProfile(schema, allOff, { set: PLACEMENT_SET }), 'placementAuto')
-})
-
-test('engine settings: picking a patches profile writes or removes the switches and keeps everything else', () => {
-  const [recommended, upstream] = schema.patchProfiles
-  const held = (values) => readProfile(schema, values, { set: PATCHES_SET })
-  const names = schema.items.filter(i => i.group === PATCHES_GROUP).map(i => i.option)
-
-  // Upstream llama.cpp writes one false per switch, the four CUDA and ROCm ones included.
-  const up = withProfile(schema, { context_size: 8192, options: ['keep:1'] }, upstream)
-  assert.equal(up.context_size, 8192)
-  assert.deepEqual([...up.options].sort(), ['keep:1', ...names.map(o => `${o}:false`)].sort())
-  for (const o of ['localai_pdl_stage', 'localai_moe_group_small', 'localai_rdna35_q6k_mmq', 'localai_rdna35_fa_wmma_nogqa']) {
-    assert.ok(up.options.includes(`${o}:false`), o)
-  }
-  assert.equal(held(up), 'patchesUpstream')
-
-  // Back to Recommended removes every switch entry and nothing else.
-  const back = withProfile(schema, up, recommended)
-  assert.deepEqual(back.options, ['keep:1'])
-  assert.equal(held(back), 'patchesRecommended')
-
-  // From Custom (some switches set) either profile gives a clean state.
-  const some = { options: ['localai_pdl_stage:true', 'localai_metal_fa_gqa:false', 'keep:1'] }
-  assert.equal(held(some), CUSTOM_PROFILE)
-  assert.deepEqual(withProfile(schema, some, recommended).options, ['keep:1'])
-  assert.equal(held(withProfile(schema, some, upstream)), 'patchesUpstream')
-
-  // Recommended on a file with no other option drops the options list.
-  assert.equal('options' in withProfile(schema, { options: names.map(o => `${o}:false`) }, recommended), false)
-
-  // A switch edited after the profile reads as Custom again, and Undo of the
-  // profile is the plain list of changes.
-  const edited = { ...up, options: up.options.filter(e => e !== 'localai_pdl_stage:false') }
-  assert.equal(held(edited), CUSTOM_PROFILE)
-  const changes = describeChanges(schema, { context_size: 8192, options: ['keep:1'] }, up)
-  assert.equal(changes.length, 33)
 })
 
 test('engine settings: the Inkling command fills every field', () => {

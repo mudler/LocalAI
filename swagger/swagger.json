@@ -33167,7 +33167,7 @@
                     "type": "boolean"
                 },
                 "set": {
-                    "description": "Set groups the profiles into independent choices. Empty is the default\nset; ProfileSetConcurrency is the slot count, ProfileSetDrafting the\ndrafting mode, ProfileSetPlacement where the model is placed and\nProfileSetPatches the LocalAI speed patches. A switch within a set only unsets the keys of that set's\nprofiles. Profiles only.",
+                    "description": "Set groups the profiles into independent choices. Empty is the default\nset; ProfileSetConcurrency is the slot count, ProfileSetDrafting the\ndrafting mode and ProfileSetPlacement where the model is placed. A\nswitch within a set only unsets the keys of that set's\nprofiles. Profiles only.",
                     "type": "string"
                 },
                 "settings": {

@@ -351,6 +351,17 @@
       "title": "Configuração rápida",
       "custom": "Personalizada",
       "customText": "Ajuste você mesmo os campos abaixo.",
+      "slots": {
+        "label": "Número de slots",
+        "placeholder": "por exemplo 6",
+        "hint": "Um número inteiro de 1 a {{max}}. Enter para aplicar, Esc para desfazer.",
+        "text": "Digite quantas requisições atender ao mesmo tempo.",
+        "errors": {
+          "integer": "Use um número inteiro, por exemplo 6.",
+          "min": "Use pelo menos 1 slot.",
+          "max": "Use no máximo {{max}} slots."
+        }
+      },
       "estimating": "Estimando...",
       "more": "≈ {{size}} a mais de memória",
       "less": "≈ {{size}} a menos de memória",
@@ -395,6 +406,20 @@
         "text": "O LocalAI escolhe os slots para sua GPU e o backend usa seus padrões.",
         "bestFor": "Uma pessoa, ou poucas.",
         "line": "Para uma pessoa ou poucas. O LocalAI escolhe os slots."
+      },
+      "streams2": {
+        "name": "2 fluxos",
+        "text": "2 slots com serving paginado: duas requisições ao mesmo tempo, e uma requisição espera em vez de falhar quando o cache KV está cheio. O Padrão já escolhe 2 em uma GPU com 4 a 8 GiB de memória.",
+        "bestFor": "Você e mais uma pessoa ou ferramenta.",
+        "short": "2",
+        "line": "Para você e mais uma pessoa ou ferramenta."
+      },
+      "streams4": {
+        "name": "4 fluxos",
+        "text": "4 slots com serving paginado: as requisições compartilham o cache KV e esperam em vez de falhar quando ele está cheio. O Padrão já escolhe 4 em uma GPU com 8 a 32 GiB de memória.",
+        "bestFor": "Um grupo pequeno, ou algumas ferramentas ao mesmo tempo.",
+        "short": "4",
+        "line": "Para um grupo pequeno, ou algumas ferramentas ao mesmo tempo."
       },
       "streams8": {
         "name": "8 fluxos",
@@ -466,20 +491,6 @@
         "text": "O llama.cpp ajusta o modelo à memória livre ao carregar: quantas camadas vão para a GPU e quais especialistas MoE ficam na memória do sistema.",
         "bestFor": "A maioria dos modelos. Mude só para posicionar o modelo à mão.",
         "line": "O llama.cpp posiciona o modelo conforme a memória livre ao carregar."
-      },
-      "patchesRecommended": {
-        "name": "Recomendado (padrão)",
-        "short": "Recomendado (padrão)",
-        "text": "Cada patch de velocidade do LocalAI faz o que diz o seu próprio padrão: roda no hardware em que foi mais rápido e em nenhum outro.",
-        "bestFor": "A maioria dos modelos.",
-        "line": "Cada patch decide por si. Nenhuma chave fica definida no arquivo do modelo."
-      },
-      "patchesUpstream": {
-        "name": "llama.cpp original",
-        "short": "llama.cpp original",
-        "text": "Todos os patches de velocidade do LocalAI desligados, para comparar ou depurar com o llama.cpp original.",
-        "bestFor": "Comparações de velocidade e relatórios de bug.",
-        "line": "Todos os patches estão desligados. O modelo usa o código original."
       }
     },
     "choiceHints": {
@@ -761,21 +772,64 @@
         "offGpu": "Automático: desligado nesta GPU",
         "onGpu": "Automático: ligado nesta GPU"
       },
-      "unused": "Sem uso neste hardware ({{count}})",
-      "all": "Todas as chaves ({{count}})",
-      "forHardware": "Chaves para este hardware ({{count}})",
-      "forGpu": "Chaves para esta GPU ({{count}})",
-      "setHere": "Definidas neste modelo: {{count}}.",
-      "counts": "Modelo carregado: {{on}} ligadas, {{off}} desligadas, {{unused}} sem uso.",
       "notLoaded": "Carregue o modelo para ver o que se aplica a esta GPU.",
       "memory": {
         "separate": "{{name}}, memória de GPU própria",
         "shared": "{{name}}, memória compartilhada"
       },
       "detected": "Detectado: {{devices}}",
-      "unusedHere": "Não usados aqui ({{count}})",
-      "mmapNote": "Não usado porque o arquivo do modelo é mapeado na memória (mmap). Só libera memória quando o modelo é lido para a memória.",
-      "title": "Perfil"
-    }
+      "mmapNote": "Não usado porque o arquivo do modelo é mapeado na memória (mmap). Só libera memória quando o modelo é lido para a memória."
+    },
+    "speed": {
+        "title": "Velocidade",
+        "plain": "Usar o llama.cpp original sem alterações",
+        "noReport": "O modelo carregado não informou o que o hardware dele usa.",
+        "rows": {
+          "prompts": "Prompts mais rápidos",
+          "replies": "Respostas mais rápidas",
+          "larger_than_memory": "Maior que a memória"
+        },
+        "levels": {
+          "off": "Desligado",
+          "auto": "Automático",
+          "max": "Máximo"
+        },
+        "line": {
+          "off": "Desligado: todos os passos desta linha estão desligados, como no llama.cpp original.",
+          "auto": "Automático: {{count}} passos ligados para este hardware.",
+          "autoChanges": "Automático: {{count}} passos ligados para este hardware. Alguns mudam um pouco a saída.",
+          "autoNone": "Automático: nenhum passo se aplica a este hardware.",
+          "autoUnknown": "Automático: até {{count}} passos, cada um no hardware em que mediu mais rápido.",
+          "custom": "Personalizada: {{count}} passos estão definidos um a um em Avançado. Escolha um nível para substituí-los."
+        },
+        "quality": {
+          "prompts": "A saída difere um pouco: KL média de 0,006 a 0,014 contra o caminho exato, mesmo token principal em 96% a 98% das posições (Qwen4-35B-A3B).",
+          "replies": "A saída pode diferir nos últimos bits, e uma resposta gulosa pode diferir; o ganho foi medido só no Jetson Thor e no GB10."
+        },
+        "qualityOf": {
+          "localai_mmq_stream_k_order": "Os blocos são somados em outra ordem, então os últimos dígitos diferem; em um teste do Qwen4 em uma RTX 5090, só 2 de 18 respostas gulosas coincidiram.",
+          "localai_fa_ncols2": "Uma largura de bloco diferente; em um teste em uma RTX 5090, um prompt de 63 tokens deu a mesma resposta, e prompts mais longos coincidiram nos primeiros 20 e 61 tokens.",
+          "localai_mmq_few_start": "KL média de 0,012 contra o caminho antigo e o mesmo token principal em cerca de 96% das posições, o tamanho de uma mudança de forma do lote (Qwen4-35B-A3B).",
+          "localai_moe_group_small": "Não há comparação registrada da saída dele com o kernel original.",
+          "localai_mmvq_geom": "A soma de uma linha é feita em outra ordem, então a decodificação normal pode diferir nos últimos bits; a saída com MTP foi idêntica.",
+          "localai_li_small_tile": "As chaves são arredondadas para meia precisão para 2 a 7 tokens, então resultados gulosos podem diferir; visto no GB10 com MTP em 8K e 100K.",
+          "localai_rdna35_q6k_mmq": "Os últimos bits podem diferir, então um texto guloso pode divergir após algumas dezenas de tokens.",
+          "localai_rdna35_fa_wmma_nogqa": "Não há comparação registrada da saída dele com o kernel original.",
+          "localai_metal_moe_fewrow": "Não há comparação registrada da saída dele com o kernel original.",
+          "localai_metal_fa_gqa": "Não há comparação registrada da saída dele com o kernel original.",
+          "localai_mmq_fused_iq": "Os últimos dígitos podem diferir do caminho sem fusão, o tamanho de uma mudança de ubatch; nenhum valor de KL está registrado.",
+          "localai_fa_q4_0_rows": "Um kernel diferente do denso, então uma resposta gulosa longa pode divergir após algumas dezenas de tokens.",
+          "localai_gdn_mma": "Respostas gulosas a prompts de código de 4K diferiram nas três execuções pareadas; perplexidade +0,080% em um teste.",
+          "localai_moe_groups": "Não é idêntico bit a bit para lotes de 25 a 64 tokens: os últimos bits diferem.",
+          "localai_int8_dense": "KL média de 0,012 a 0,013 contra o caminho exato e o mesmo token principal em cerca de 96% das posições (Qwen4-35B-A3B); 4 de 5 respostas gulosas diferiram no Thor.",
+          "localai_gdn_ninfer": "KL média de 0,0064 com contexto de 4K e 0,0138 com 16K, o mesmo token principal em 98,3% e 96,3% (Qwen4-35B-A3B)."
+        },
+        "applied": "{{row}}: {{level}}",
+        "changesOutput": "Muda a saída",
+        "exact": "Saída exata",
+        "advanced": "Avançado: chaves individuais ({{count}})",
+        "advancedLead": "Cada chave é um passo de uma linha acima. Definir uma à mão deixa a linha dela como Personalizada.",
+        "otherHardware": "Para um tipo de hardware"
+      }
   }
 }

@@ -351,6 +351,17 @@
             "title": "Quick setup",
             "custom": "Custom",
             "customText": "Set the fields below yourself.",
+            "slots": {
+                "label": "Number of slots",
+                "placeholder": "for example 6",
+                "hint": "A whole number from 1 to {{max}}. Press Enter to apply, Escape to undo.",
+                "text": "Type how many requests to serve at the same time.",
+                "errors": {
+                    "integer": "Use a whole number, such as 6.",
+                    "min": "Use at least 1 slot.",
+                    "max": "Use at most {{max}} slots."
+                }
+            },
             "estimating": "Estimating...",
             "more": "≈ {{size}} more memory",
             "less": "≈ {{size}} less memory",
@@ -395,6 +406,20 @@
                 "text": "LocalAI picks the slots for your GPU and the backend uses its serving defaults.",
                 "bestFor": "One person, or a few.",
                 "line": "For one person or a few. LocalAI picks the slots."
+            },
+            "streams2": {
+                "name": "2 streams",
+                "text": "2 slots with paged serving: two requests at once, and a request waits instead of failing when the KV cache is full. Default already picks 2 on a GPU with 4 to 8 GiB of memory.",
+                "bestFor": "You and one more person or tool.",
+                "short": "2",
+                "line": "For you and one more person or tool."
+            },
+            "streams4": {
+                "name": "4 streams",
+                "text": "4 slots with paged serving: requests share the KV cache and wait instead of failing when it is full. Default already picks 4 on a GPU with 8 to 32 GiB of memory.",
+                "bestFor": "A small group, or a few tools at once.",
+                "short": "4",
+                "line": "For a small group, or a few tools at once."
             },
             "streams8": {
                 "name": "8 streams",
@@ -466,20 +491,6 @@
                 "text": "llama.cpp fits the model to the free memory when it loads: how many layers go to the GPU, and which MoE experts stay in system memory.",
                 "bestFor": "Most models. Override it only to place the model by hand.",
                 "line": "llama.cpp places the model to fit the free memory when it loads."
-            },
-            "patchesRecommended": {
-                "name": "Recommended (default)",
-                "short": "Recommended (default)",
-                "text": "Every LocalAI speed patch does what its own default says: it runs on the hardware it measured faster on, and nowhere else.",
-                "bestFor": "Most models.",
-                "line": "Each patch decides for itself. No switch is set in the model file."
-            },
-            "patchesUpstream": {
-                "name": "Upstream llama.cpp",
-                "short": "Upstream llama.cpp",
-                "text": "Every LocalAI speed patch off, to compare with or debug against upstream llama.cpp.",
-                "bestFor": "Speed comparisons and bug reports.",
-                "line": "Every patch is off. The model runs the upstream code."
             }
         },
         "choiceHints": {
@@ -761,21 +772,64 @@
               "offGpu": "Automatic: off for this GPU",
               "onGpu": "Automatic: on for this GPU"
             },
-            "unused": "Not used on this hardware ({{count}})",
-            "all": "All switches ({{count}})",
-            "forHardware": "Switches for this hardware ({{count}})",
-            "forGpu": "Switches for this GPU ({{count}})",
-            "setHere": "Set in this model: {{count}}.",
-            "counts": "Loaded model: {{on}} on, {{off}} off, {{unused}} not used.",
             "notLoaded": "Load the model to see what applies to this GPU.",
             "memory": {
                 "separate": "{{name}}, separate GPU memory",
                 "shared": "{{name}}, shared memory"
             },
             "detected": "Detected: {{devices}}",
-            "unusedHere": "Not used here ({{count}})",
-            "mmapNote": "Not used because the model file is memory-mapped (mmap). It frees memory only when the model is read into memory.",
-            "title": "Profile"
-        }
+            "mmapNote": "Not used because the model file is memory-mapped (mmap). It frees memory only when the model is read into memory."
+        },
+        "speed": {
+                "title": "Speed",
+                "plain": "Use plain upstream llama.cpp",
+                "noReport": "The loaded model did not report what its hardware uses.",
+                "rows": {
+                    "prompts": "Faster prompts",
+                    "replies": "Faster replies",
+                    "larger_than_memory": "Larger than memory"
+                },
+                "levels": {
+                    "off": "Off",
+                    "auto": "Automatic",
+                    "max": "Maximum"
+                },
+                "line": {
+                    "off": "Off: every step of this row is off, as in plain llama.cpp.",
+                    "auto": "Automatic: {{count}} steps on for this hardware.",
+                    "autoChanges": "Automatic: {{count}} steps on for this hardware. Some change the output slightly.",
+                    "autoNone": "Automatic: no step applies to this hardware.",
+                    "autoUnknown": "Automatic: up to {{count}} steps, each on the hardware where it measured faster.",
+                    "custom": "Custom: {{count}} steps are set one by one in Advanced. Pick a level to replace them."
+                },
+                "quality": {
+                    "prompts": "Output differs slightly: mean KL 0.006 to 0.014 against the exact path, same top token at 96% to 98% of positions (Qwen4-35B-A3B).",
+                    "replies": "Output can differ in the last bits, and a greedy reply can differ; the gain is measured on Jetson Thor and GB10 only."
+                },
+                "qualityOf": {
+                    "localai_mmq_stream_k_order": "Tiles are summed in another order, so the last digits differ; in one Qwen4 test on an RTX 5090 only 2 of 18 greedy replies matched.",
+                    "localai_fa_ncols2": "A different tile width; in one test on an RTX 5090 a 63-token prompt gave the same reply, and longer prompts matched for the first 20 and 61 tokens.",
+                    "localai_mmq_few_start": "Mean KL 0.012 against the old path and the same top token at about 96% of positions, the size of a batch-shape change (Qwen4-35B-A3B).",
+                    "localai_moe_group_small": "No comparison of its output with the upstream kernel is recorded.",
+                    "localai_mmvq_geom": "The sum of a row is added in another order, so plain decode can differ in the last bits; MTP output was identical.",
+                    "localai_li_small_tile": "Keys are rounded to half precision for 2 to 7 tokens, so greedy results can differ; seen on GB10 with MTP at 8K and 100K.",
+                    "localai_rdna35_q6k_mmq": "The last bits can differ, so a greedy text can diverge after some tens of tokens.",
+                    "localai_rdna35_fa_wmma_nogqa": "No comparison of its output with the upstream kernel is recorded.",
+                    "localai_metal_moe_fewrow": "No comparison of its output with the upstream kernel is recorded.",
+                    "localai_metal_fa_gqa": "No comparison of its output with the upstream kernel is recorded.",
+                    "localai_mmq_fused_iq": "The last digits can differ from the unfused path, the size of a ubatch change; no KL figure is recorded.",
+                    "localai_fa_q4_0_rows": "A different kernel from the dense one, so a long greedy answer can diverge after a few dozen tokens.",
+                    "localai_gdn_mma": "Greedy replies to 4K code prompts differed in all three paired runs; perplexity +0.080% on one test.",
+                    "localai_moe_groups": "Not bit-identical for batches of 25 to 64 tokens: the last bits differ.",
+                    "localai_int8_dense": "Mean KL 0.012 to 0.013 against the exact path and the same top token at about 96% of positions (Qwen4-35B-A3B); 4 of 5 greedy replies differed on Thor.",
+                    "localai_gdn_ninfer": "Mean KL 0.0064 at a 4K and 0.0138 at a 16K context, the same top token at 98.3% and 96.3% (Qwen4-35B-A3B)."
+                },
+                "applied": "{{row}}: {{level}}",
+                "changesOutput": "Changes output",
+                "exact": "Exact output",
+                "advanced": "Advanced: individual switches ({{count}})",
+                "advancedLead": "Each switch is one step of a row above. Setting one by hand makes its row Custom.",
+                "otherHardware": "For one kind of hardware"
+            }
     }
 }
