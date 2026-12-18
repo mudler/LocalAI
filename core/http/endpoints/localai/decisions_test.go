@@ -167,6 +167,53 @@ var _ = Describe("Decisions runtime contract", func() {
 			Expect(err).To(HaveOccurred(), input)
 		}
 	})
+	DescribeTable("accepts structured Decisions requests before inference",
+		func(content, instructions, state, prompt string) {
+			body := `{"model":"m","input":[{"type":"message","role":"user","content":` + content +
+				`}],"questions":[{"type":"predicate","name":"is_true","instructions":` + instructions + `}]}`
+			rec := httptest.NewRecorder()
+			c := echo.New().NewContext(httptest.NewRequest(http.MethodPost, "/v1/decisions", strings.NewReader(body)), rec)
+			calls := 0
+			err := decisionsEndpoint(func(_ echo.Context, req *schema.SystemOneRequest, respond func(string) error) error {
+				calls++
+				Expect(req.State).To(Equal(json.RawMessage(state)))
+				Expect(req.Questions[decisionQuestionID(0)].Instructions).To(Equal(json.RawMessage(prompt)))
+				return respond(`{"model":"m","answers":{"q000000":{"type":"noul","noul":0.9}},"usage":{"input_tokens":7,"output_tokens":1}}`)
+			})(c)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(rec.Code).To(Equal(http.StatusOK), rec.Body.String())
+			Expect(calls).To(Equal(1))
+		},
+		Entry("text instructions in order", `"2 + 2 equals 4."`,
+			`[{"type":"input_text","text":"Check"},{"type":"input_text","text":"the statement."}]`,
+			`"2 + 2 equals 4."`, `"Check\nthe statement."`),
+		Entry("JSON evidence with a large integer", `[{"type":"input_json","data":[{"id":9007199254740993}, {"ok":true}]}]`,
+			`"Match?"`, `"[{\"id\":9007199254740993},{\"ok\":true}]"`, `"Match?"`),
+		Entry("mixed text and JSON", `[{"type":"input_text","text":"order"},{"type":"input_json","data":{"status":"paid"}}]`,
+			`[{"type":"input_text","text":"Match"},{"type":"input_json","data":[{"paid":true}]}]`,
+			`"order\n{\"status\":\"paid\"}"`, `"Match\n[{\"paid\":true}]"`),
+	)
+	DescribeTable("rejects malformed parts before execution",
+		func(content, instructions string) {
+			body := `{"model":"m","input":[{"role":"user","content":` + content +
+				`}],"questions":[{"type":"predicate","instructions":` + instructions + `}]}`
+			rec := httptest.NewRecorder()
+			c := echo.New().NewContext(httptest.NewRequest(http.MethodPost, "/v1/decisions", strings.NewReader(body)), rec)
+			Expect(decisionsEndpoint(func(echo.Context, *schema.SystemOneRequest, func(string) error) error {
+				Fail("invalid request reached inference")
+				return nil
+			})(c)).To(Succeed())
+			Expect(rec.Code).To(Equal(http.StatusBadRequest))
+		},
+		Entry("empty instructions", `"x"`, `[]`),
+		Entry("null instructions", `"x"`, `null`),
+		Entry("missing instruction text", `"x"`, `[{"type":"input_text"}]`),
+		Entry("image in instructions", `"x"`, `[{"type":"input_image","image_url":"x"}]`),
+		Entry("missing data", `[{"type":"input_json"}]`, `"x"`),
+		Entry("null data", `[{"type":"input_json","data":null}]`, `"x"`),
+		Entry("non-object array item", `[{"type":"input_json","data":[{},42]}]`, `"x"`),
+		Entry("scalar instruction data", `"x"`, `[{"type":"input_json","data":true}]`),
+	)
 	It("executes in process and stamps actual usage", func() {
 		e := echo.New()
 		rec := httptest.NewRecorder()
