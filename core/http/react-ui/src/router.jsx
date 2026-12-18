@@ -107,6 +107,7 @@ const ModelEditor = page(null, () => import('./pages/ModelEditor'))
 const ModelPage = page(null, () => import('./pages/ModelPage'))
 // PipelineEditor removed — the Model Editor with templates handles all model types
 const ImportModel = page(null, () => import('./pages/ImportModel'))
+const GallerySimulator = page(null, () => import('./pages/GallerySimulator'))
 const BackendLogs = page(null, () => import('./pages/BackendLogs'))
 const Login = page(null, () => import('./pages/Login'))
 const Nodes = page('nodes', () => import('./pages/Nodes'))
@@ -330,6 +331,7 @@ const appChildren = [
   { path: 'collections', element: <Feature feature="collections"><Collections /></Feature> },
   { path: 'collections/:name', element: <Feature feature="collections"><Collections /></Feature> },
   { path: 'import-model', element: <Admin><ImportModel /></Admin> },
+  { path: 'gallery-simulator', element: <Admin><GallerySimulator /></Admin> },
   // The user's MCP connectors have a page of their own; the old address was a
   // tab of the messaging connectors.
   { path: 'mcp-connectors', element: <Feature feature="chats"><MCPConnectors /></Feature> },
