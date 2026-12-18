@@ -2,7 +2,7 @@
 
 The backend pins `LLAMA_VERSION` in `Makefile` to llama.cpp commit
 `80ca635e13fe0baadbb82861e5937b0400ce7ba2`. Before the build, `prepare.sh`
-applies all 71 patches through `0137-skip-mixed-cpu-pin.patch` in filename order.
+applies all 71 patches through `0138-idle-prompt-save.patch` in filename order.
 If a patch fails to apply, the build stops.
 
 This file is for the maintainer who bumps llama.cpp and has to keep the
