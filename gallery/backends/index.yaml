@@ -113,9 +113,11 @@
     nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-ds4
   channel: latest
   description: |
-    antirez/ds4 - DeepSeek V4 Flash inference engine. Single-model,
-    optimized for Metal (Darwin) and CUDA (Linux). Requires the GGUFs
-    published at huggingface.co/antirez/deepseek-v4-gguf.
+    antirez/ds4 - runs upstream's ds4-server for DeepSeek V4 and V4.1,
+    Qwen, GLM 5.3 and Mistral 5 models, optimized for Metal (Darwin) and
+    CUDA (Linux). Needs the GGUF files that upstream publishes for these
+    families, such as those at huggingface.co/antirez/deepseek-v4-gguf and
+    huggingface.co/antirez/mistral-5-nano-gguf.
   id: ds4
   kind: backend
   license: mit
@@ -3899,9 +3901,11 @@
     nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-ds4-development
   channel: development
   description: |
-    antirez/ds4 - DeepSeek V4 Flash inference engine. Single-model,
-    optimized for Metal (Darwin) and CUDA (Linux). Requires the GGUFs
-    published at huggingface.co/antirez/deepseek-v4-gguf.
+    antirez/ds4 - runs upstream's ds4-server for DeepSeek V4 and V4.1,
+    Qwen, GLM 5.3 and Mistral 5 models, optimized for Metal (Darwin) and
+    CUDA (Linux). Needs the GGUF files that upstream publishes for these
+    families, such as those at huggingface.co/antirez/deepseek-v4-gguf and
+    huggingface.co/antirez/mistral-5-nano-gguf.
   id: ds4-development
   kind: backend
   license: mit
@@ -9396,9 +9400,11 @@
     nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-ds4
   channel: latest
   description: |
-    antirez/ds4 - DeepSeek V4 Flash inference engine. Single-model,
-    optimized for Metal (Darwin) and CUDA (Linux). Requires the GGUFs
-    published at huggingface.co/antirez/deepseek-v4-gguf.
+    antirez/ds4 - runs upstream's ds4-server for DeepSeek V4 and V4.1,
+    Qwen, GLM 5.3 and Mistral 5 models, optimized for Metal (Darwin) and
+    CUDA (Linux). Needs the GGUF files that upstream publishes for these
+    families, such as those at huggingface.co/antirez/deepseek-v4-gguf and
+    huggingface.co/antirez/mistral-5-nano-gguf.
   digest: sha256:15bbdd953bd5ecaaa381beced63539df4d454f1016a3f64d9e8471960d9587b1
   id: cpu-ds4
   kind: backend
@@ -9429,9 +9435,11 @@
     nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-ds4
   channel: latest
   description: |
-    antirez/ds4 - DeepSeek V4 Flash inference engine. Single-model,
-    optimized for Metal (Darwin) and CUDA (Linux). Requires the GGUFs
-    published at huggingface.co/antirez/deepseek-v4-gguf.
+    antirez/ds4 - runs upstream's ds4-server for DeepSeek V4 and V4.1,
+    Qwen, GLM 5.3 and Mistral 5 models, optimized for Metal (Darwin) and
+    CUDA (Linux). Needs the GGUF files that upstream publishes for these
+    families, such as those at huggingface.co/antirez/deepseek-v4-gguf and
+    huggingface.co/antirez/mistral-5-nano-gguf.
   digest: sha256:73f95c0c78758b39956ed0905016b0467a36c426a726ac31f83792d77166bd18
   id: cpu-ds4
   kind: backend
@@ -9462,9 +9470,11 @@
     nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-ds4
   channel: development
   description: |
-    antirez/ds4 - DeepSeek V4 Flash inference engine. Single-model,
-    optimized for Metal (Darwin) and CUDA (Linux). Requires the GGUFs
-    published at huggingface.co/antirez/deepseek-v4-gguf.
+    antirez/ds4 - runs upstream's ds4-server for DeepSeek V4 and V4.1,
+    Qwen, GLM 5.3 and Mistral 5 models, optimized for Metal (Darwin) and
+    CUDA (Linux). Needs the GGUF files that upstream publishes for these
+    families, such as those at huggingface.co/antirez/deepseek-v4-gguf and
+    huggingface.co/antirez/mistral-5-nano-gguf.
   id: cpu-ds4-development
   kind: backend
   license: mit
@@ -9495,9 +9505,11 @@
     nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-ds4
   channel: development
   description: |
-    antirez/ds4 - DeepSeek V4 Flash inference engine. Single-model,
-    optimized for Metal (Darwin) and CUDA (Linux). Requires the GGUFs
-    published at huggingface.co/antirez/deepseek-v4-gguf.
+    antirez/ds4 - runs upstream's ds4-server for DeepSeek V4 and V4.1,
+    Qwen, GLM 5.3 and Mistral 5 models, optimized for Metal (Darwin) and
+    CUDA (Linux). Needs the GGUF files that upstream publishes for these
+    families, such as those at huggingface.co/antirez/deepseek-v4-gguf and
+    huggingface.co/antirez/mistral-5-nano-gguf.
   id: cpu-ds4-development
   kind: backend
   license: mit
@@ -9528,9 +9540,11 @@
     nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-ds4
   channel: latest
   description: |
-    antirez/ds4 - DeepSeek V4 Flash inference engine. Single-model,
-    optimized for Metal (Darwin) and CUDA (Linux). Requires the GGUFs
-    published at huggingface.co/antirez/deepseek-v4-gguf.
+    antirez/ds4 - runs upstream's ds4-server for DeepSeek V4 and V4.1,
+    Qwen, GLM 5.3 and Mistral 5 models, optimized for Metal (Darwin) and
+    CUDA (Linux). Needs the GGUF files that upstream publishes for these
+    families, such as those at huggingface.co/antirez/deepseek-v4-gguf and
+    huggingface.co/antirez/mistral-5-nano-gguf.
   digest: sha256:9e4dde56a5c73388c0cddf01715b7d1db67aed4cb2a6a9fc121b250030f3a7d3
   id: cuda13-ds4
   kind: backend
@@ -9561,9 +9575,11 @@
     nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-ds4
   channel: development
   description: |
-    antirez/ds4 - DeepSeek V4 Flash inference engine. Single-model,
-    optimized for Metal (Darwin) and CUDA (Linux). Requires the GGUFs
-    published at huggingface.co/antirez/deepseek-v4-gguf.
+    antirez/ds4 - runs upstream's ds4-server for DeepSeek V4 and V4.1,
+    Qwen, GLM 5.3 and Mistral 5 models, optimized for Metal (Darwin) and
+    CUDA (Linux). Needs the GGUF files that upstream publishes for these
+    families, such as those at huggingface.co/antirez/deepseek-v4-gguf and
+    huggingface.co/antirez/mistral-5-nano-gguf.
   id: cuda13-ds4-development
   kind: backend
   license: mit
@@ -9594,9 +9610,11 @@
     nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-ds4
   channel: latest
   description: |
-    antirez/ds4 - DeepSeek V4 Flash inference engine. Single-model,
-    optimized for Metal (Darwin) and CUDA (Linux). Requires the GGUFs
-    published at huggingface.co/antirez/deepseek-v4-gguf.
+    antirez/ds4 - runs upstream's ds4-server for DeepSeek V4 and V4.1,
+    Qwen, GLM 5.3 and Mistral 5 models, optimized for Metal (Darwin) and
+    CUDA (Linux). Needs the GGUF files that upstream publishes for these
+    families, such as those at huggingface.co/antirez/deepseek-v4-gguf and
+    huggingface.co/antirez/mistral-5-nano-gguf.
   digest: sha256:9a0f22f18ab4af6121f693ef0553371461507c248705fcb1544304e3dab6bd51
   id: cuda13-nvidia-l4t-arm64-ds4
   kind: backend
@@ -9627,9 +9645,11 @@
     nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-ds4
   channel: development
   description: |
-    antirez/ds4 - DeepSeek V4 Flash inference engine. Single-model,
-    optimized for Metal (Darwin) and CUDA (Linux). Requires the GGUFs
-    published at huggingface.co/antirez/deepseek-v4-gguf.
+    antirez/ds4 - runs upstream's ds4-server for DeepSeek V4 and V4.1,
+    Qwen, GLM 5.3 and Mistral 5 models, optimized for Metal (Darwin) and
+    CUDA (Linux). Needs the GGUF files that upstream publishes for these
+    families, such as those at huggingface.co/antirez/deepseek-v4-gguf and
+    huggingface.co/antirez/mistral-5-nano-gguf.
   id: cuda13-nvidia-l4t-arm64-ds4-development
   kind: backend
   license: mit
@@ -9660,9 +9680,11 @@
     nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-ds4
   channel: latest
   description: |
-    antirez/ds4 - DeepSeek V4 Flash inference engine. Single-model,
-    optimized for Metal (Darwin) and CUDA (Linux). Requires the GGUFs
-    published at huggingface.co/antirez/deepseek-v4-gguf.
+    antirez/ds4 - runs upstream's ds4-server for DeepSeek V4 and V4.1,
+    Qwen, GLM 5.3 and Mistral 5 models, optimized for Metal (Darwin) and
+    CUDA (Linux). Needs the GGUF files that upstream publishes for these
+    families, such as those at huggingface.co/antirez/deepseek-v4-gguf and
+    huggingface.co/antirez/mistral-5-nano-gguf.
   digest: sha256:64345e1554549d98289487542db3ebf159590401d9dbc94746782dee5f84c62c
   id: metal-ds4
   kind: backend
@@ -9693,9 +9715,11 @@
     nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-ds4
   channel: development
   description: |
-    antirez/ds4 - DeepSeek V4 Flash inference engine. Single-model,
-    optimized for Metal (Darwin) and CUDA (Linux). Requires the GGUFs
-    published at huggingface.co/antirez/deepseek-v4-gguf.
+    antirez/ds4 - runs upstream's ds4-server for DeepSeek V4 and V4.1,
+    Qwen, GLM 5.3 and Mistral 5 models, optimized for Metal (Darwin) and
+    CUDA (Linux). Needs the GGUF files that upstream publishes for these
+    families, such as those at huggingface.co/antirez/deepseek-v4-gguf and
+    huggingface.co/antirez/mistral-5-nano-gguf.
   id: metal-ds4-development
   kind: backend
   license: mit

@@ -71355,13 +71355,14 @@
 - kind: model
   id: deepseek-v4-flash-q4-ssd
   name: deepseek-v4-flash-q4-ssd
-  version: 0.0.0-gallery.5a998bab5c4d
+  version: 0.0.0-gallery.cd0287d9d2e6
   description: |
     DeepSeek V4 Flash (full 4-bit experts GGUF, ~153 GB) - only loadable via the
     ds4 backend, with SSD streaming enabled so it runs on a 128 GB machine even
     though the weights do not fit in RAM: routed MoE experts stream from the GGUF
-    on SSD while the non-routed weights stay resident. SSD streaming is Metal
-    (Darwin) only; generation speed depends on SSD speed and the expert cache.
+    on SSD while the non-routed weights stay resident. SSD streaming runs on
+    Metal (Darwin) and CUDA (Linux); generation speed depends on SSD speed and
+    the expert cache.
     Tune the routed-expert cache with the 'ssd_streaming_cache_experts:NGB'
     option (default: automatic budget). See https://github.com/antirez/ds4.
   urls:
@@ -71429,14 +71430,15 @@
 - kind: model
   id: deepseek-v4-pro-q2-ssd
   name: deepseek-v4-pro-q2-ssd
-  version: 0.0.0-gallery.81310b76dfd0
+  version: 0.0.0-gallery.7858289172ac
   description: |
     DeepSeek V4 Pro (IQ2XXS GGUF, ~433 GB, imatrix-tuned) - only loadable via the
     ds4 backend, with SSD streaming so the Pro-class model can be run on a 128 GB
     machine. This is experimental and slow: it needs ~433 GB of free SSD plus
     enough RAM for the resident weights, KV cache, and routed-expert cache, and
     is best used with thinking off for inspection or occasional work. SSD
-    streaming is Metal (Darwin) only. See https://github.com/antirez/ds4.
+    streaming runs on Metal (Darwin) and CUDA (Linux). See
+    https://github.com/antirez/ds4.
   urls:
     - https://huggingface.co/antirez/deepseek-v4-gguf
   tags:

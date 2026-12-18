@@ -2008,7 +2008,9 @@ engine_args:
 
 ## ds4 Layer-Split Distributed Inference
 
-The ds4 backend (DeepSeek V4 Flash) supports **layer-parallel** distributed inference: a single model that is too large for one machine is split by transformer layer across several machines. Each machine must have the GGUF present locally, but loads **only its own slice** of the layers. This lets you run a model whose weights exceed any single host's memory.
+The ds4 backend (see [the ds4 backend]({{%relref "/models/engines/ds4" %}}) for the model families) supports **layer-parallel** distributed inference: a single model that is too large for one machine is split by transformer layer across several machines. Each machine must have the GGUF present locally, but loads **only its own slice** of the layers. This lets you run a model whose weights exceed any single host's memory.
+
+Layer split is not available for DeepSeek V4.1 (upstream has not implemented pipeline execution for it). Every machine must run the same ds4 backend version: upstream asks for the same commit on every peer, and the coordinator and each worker are separate backend installs.
 
 This is **not** routed through the SmartRouter: it is a model-internal split, configured manually (Phase 1). It is unrelated to the NATS/PostgreSQL distributed mode described above.
 
@@ -2018,7 +2020,7 @@ This is **not** routed through the SmartRouter: it is a model-internal split, co
 
 ds4 uses a **coordinator/worker** split:
 
-- The **coordinator** owns tokenization, sampling, the prompt, and a low layer range (e.g. `0:19`). It is LocalAI's ds4 backend and **listens** on a host/port. Workers dial into it.
+- The **coordinator** owns tokenization, sampling, the prompt, and a low layer range (e.g. `0:19`). It is the `ds4-server` that LocalAI's ds4 backend runs, and it **listens** on a host/port. Workers dial into it.
 - One or more **workers** own higher layer ranges (e.g. `20:output`). Each worker loads only its slice and **dials the coordinator** to register the range it can serve. The last worker normally owns the output head.
 - Activations flow through the connected slices and back to the coordinator. The route is "ready" only once the coordinator plus all connected workers cover every layer.
 
@@ -2040,8 +2042,8 @@ options:
 | Option | Meaning |
 |--------|---------|
 | `ds4_role:coordinator` | Enables distributed coordinator mode. Without `ds4_role`, the backend behaves as a normal single-node ds4 model. |
-| `ds4_layers:0:19` | The coordinator's own layer slice (inclusive). |
-| `ds4_listen:0.0.0.0:1234` | Address that workers dial into. |
+| `ds4_layers:0:19` | The coordinator's own layer slice (inclusive). Required with `ds4_role:coordinator`. |
+| `ds4_listen:0.0.0.0:1234` | Address that workers dial into. Required with `ds4_role:coordinator`. |
 | `ds4_route_timeout:60` | Optional. Seconds the coordinator waits for the worker route to form before returning an error on a request. Defaults to 60. |
 
 {{% callout style="warning" %}}
@@ -2062,7 +2064,7 @@ local-ai worker ds4-distributed -- \
   --coordinator <coordinator-host> 1234
 ```
 
-`local-ai worker ds4-distributed` resolves the ds4 backend and execs the packaged `ds4-worker` binary, passing everything after `--` straight through.
+`local-ai worker ds4-distributed` resolves the ds4 backend and execs the packaged `ds4-worker`, a link to upstream's `ds4` command line tool, passing everything after `--` straight through.
 
 ### Layer-range semantics
 

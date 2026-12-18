@@ -25,8 +25,8 @@ import (
 // backends that should appear in the import form dropdown.
 var knownPrefOnlyBackends = []schema.KnownBackend{
 	// Text LLM
-	// ds4: antirez/ds4 - single-model DeepSeek V4 Flash engine; auto-detected via DS4Importer
-	{Name: "ds4", Modality: "text", AutoDetect: false, Description: "antirez/ds4 DeepSeek V4 Flash engine (auto-detected; pref-only fallback)"},
+	// ds4: antirez/ds4 - runs ds4-server for DeepSeek V4, Qwen, GLM 5.3 and Mistral 5; auto-detected via DS4Importer
+	{Name: "ds4", Modality: "text", AutoDetect: false, Description: "antirez/ds4 ds4-server: DeepSeek V4, Qwen, GLM 5.3, Mistral 5 (auto-detected; pref-only fallback)"},
 	// privacy-filter is now auto-detected via PrivacyFilterImporter (see
 	// core/gallery/importers/privacy-filter.go); the importer registry entry
 	// supersedes any pref-only line here, which the /backends/known merge would

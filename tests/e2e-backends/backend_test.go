@@ -259,7 +259,8 @@ var _ = Describe("Backend container", Ordered, func() {
 		image := os.Getenv("BACKEND_IMAGE")
 		// BACKEND_BINARY is an escape hatch for hardware-gated backends (e.g. ds4)
 		// where building a full Docker image around an 80+ GB model is impractical.
-		// Points at a `run.sh` produced by `make -C backend/cpp/<name> package`.
+		// Points at a `run.sh` produced by `make -C backend/cpp/<name> package`
+		// (`make -C backend/go/ds4 build` for ds4).
 		binary := os.Getenv("BACKEND_BINARY")
 		Expect(image != "" || binary != "").To(BeTrue(),
 			"either BACKEND_IMAGE or BACKEND_BINARY env var must be set")
@@ -1882,7 +1883,7 @@ var _ = Describe("ds4 layer-split distributed inference", Ordered, func() {
 		Expect(binary).NotTo(BeEmpty(),
 			"ds4 distributed spec requires BACKEND_BINARY pointing at the packaged ds4 run.sh")
 		Expect(filepath.Base(binary)).To(Equal("run.sh"),
-			"BACKEND_BINARY must point at a run.sh produced by 'make -C backend/cpp/ds4 package'")
+			"BACKEND_BINARY must point at a run.sh produced by 'make -C backend/go/ds4 build'")
 		binaryDir = filepath.Dir(binary)
 		Expect(filepath.Join(binaryDir, "run.sh")).To(BeAnExistingFile())
 

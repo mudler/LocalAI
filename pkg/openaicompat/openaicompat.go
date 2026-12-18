@@ -16,6 +16,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -31,7 +32,43 @@ type Settings struct {
 	// MaxCompletionLogprobs, when above zero, refuses a completion that
 	// asks for more logprobs than the server returns.
 	MaxCompletionLogprobs int32
+	// FullSampling sends top_p, top_k and min_p as the request carries
+	// them, 0 included, and the seed, for a server whose sampler takes
+	// them as they come. Otherwise top_p is sent only in (0, 1], and top_k,
+	// min_p and the seed are left out.
+	FullSampling bool
+	// DropLogits leaves out logit_bias and logprobs, which the server
+	// does not use.
+	DropLogits bool
+	// Think is how the metadata enable_thinking is sent.
+	Think ThinkStyle
+	// ReasoningEfforts, when set, are the reasoning_effort values the
+	// server takes; another value is left out instead of being refused by
+	// the server.
+	ReasoningEfforts []string
+	// DropUnsupported drops what the body cannot carry (a grammar and media
+	// on every request, tools on one without structured messages) instead of
+	// refusing the request, for a backend that answers such requests without
+	// them.
+	DropUnsupported bool
+	// PlainThinksOnRequest, with ThinkField, sends think: false with a
+	// request without structured messages unless its metadata turns
+	// thinking on, for a server that renders a plain prompt as a chat,
+	// which would think by default.
+	PlainThinksOnRequest bool
 }
+
+// ThinkStyle is how a request asks the server to think or not.
+type ThinkStyle int
+
+const (
+	// ThinkTopLevel sends enable_thinking as a top-level boolean and
+	// refuses a value that is not one.
+	ThinkTopLevel ThinkStyle = iota
+	// ThinkField sends it as the boolean think, on only for "true" or "1",
+	// and sends reasoning_effort only while thinking is not off.
+	ThinkField
+)
 
 // Wire types of the OpenAI-compatible API. Only the fields the translation
 // reads or writes are modelled.
@@ -64,12 +101,16 @@ type Request struct {
 	MaxTokens   *int32   `json:"max_tokens,omitempty"`
 	Temperature *float32 `json:"temperature,omitempty"`
 	TopP        *float32 `json:"top_p,omitempty"`
+	TopK        *int32   `json:"top_k,omitempty"`
+	MinP        *float32 `json:"min_p,omitempty"`
+	Seed        *int32   `json:"seed,omitempty"`
 	Stop        []string `json:"stop,omitempty"`
 
 	Tools      json.RawMessage `json:"tools,omitempty"`
 	ToolChoice json.RawMessage `json:"tool_choice,omitempty"`
 
 	EnableThinking  *bool  `json:"enable_thinking,omitempty"`
+	Think           *bool  `json:"think,omitempty"`
 	ReasoningEffort string `json:"reasoning_effort,omitempty"`
 
 	// Chat takes a boolean and top_logprobs, completions an integer count.
@@ -136,6 +177,9 @@ func IsChat(opts *pb.PredictOptions) bool {
 // CheckRequest refuses what the request body cannot carry and LocalAI only
 // sends when a request asked for it, instead of answering without it.
 func (s Settings) CheckRequest(opts *pb.PredictOptions) error {
+	if s.DropUnsupported {
+		return nil
+	}
 	if opts.GetGrammar() != "" {
 		return fmt.Errorf("%s: grammars are not supported. For tool calls set `function.grammar.disable: true` in the model config (%s parses the model's own tool-call format); `response_format` JSON modes are not supported", s.Backend, s.Backend)
 	}
@@ -156,7 +200,8 @@ func (s Settings) CheckRequest(opts *pb.PredictOptions) error {
 // Sampling settings that LocalAI fills with defaults on every request
 // (top_k, min_p, repeat, presence and frequency penalties, typical_p, tfz,
 // mirostat, seed) cannot be told apart from a user's choice here, so they
-// are left out of the request.
+// are left out of the request, except top_k, min_p and the seed with
+// FullSampling.
 func (s Settings) BuildRequest(opts *pb.PredictOptions, model string, stream bool) ([]byte, error) {
 	r := Request{Model: model, Stream: stream}
 	if stream {
@@ -167,11 +212,14 @@ func (s Settings) BuildRequest(opts *pb.PredictOptions, model string, stream boo
 	}
 	t, p := opts.GetTemperature(), opts.GetTopP()
 	r.Temperature = &t
-	if p > 0 && p <= 1 {
+	if s.FullSampling {
+		k, minP, seed := opts.GetTopK(), opts.GetMinP(), opts.GetSeed()
+		r.TopP, r.TopK, r.MinP, r.Seed = &p, &k, &minP, &seed
+	} else if p > 0 && p <= 1 {
 		r.TopP = &p
 	}
 	r.Stop = opts.GetStopPrompts()
-	if b := strings.TrimSpace(opts.GetLogitBias()); b != "" && b != "{}" && b != "null" {
+	if b := strings.TrimSpace(opts.GetLogitBias()); !s.DropLogits && b != "" && b != "{}" && b != "null" {
 		r.LogitBias = json.RawMessage(b)
 	}
 
@@ -199,16 +247,10 @@ func (s Settings) BuildRequest(opts *pb.PredictOptions, model string, stream boo
 		if r.ToolChoice, err = s.toolChoice(opts.GetToolChoice()); err != nil {
 			return nil, err
 		}
-		md := opts.GetMetadata()
-		if v, ok := md["enable_thinking"]; ok {
-			b, err := strconv.ParseBool(v)
-			if err != nil {
-				return nil, fmt.Errorf("%s: enable_thinking must be true or false, got %q", s.Backend, v)
-			}
-			r.EnableThinking = &b
+		if err := s.thinking(opts.GetMetadata(), &r); err != nil {
+			return nil, err
 		}
-		r.ReasoningEffort = md["reasoning_effort"]
-		if opts.GetLogprobs() > 0 || opts.GetTopLogprobs() > 0 {
+		if !s.DropLogits && (opts.GetLogprobs() > 0 || opts.GetTopLogprobs() > 0) {
 			r.Logprobs = true
 			if n := opts.GetTopLogprobs(); n > 0 {
 				r.TopLogprobs = &n
@@ -217,11 +259,51 @@ func (s Settings) BuildRequest(opts *pb.PredictOptions, model string, stream boo
 	} else {
 		prompt := opts.GetPrompt()
 		r.Prompt = &prompt
-		if n := opts.GetLogprobs(); n > 0 {
+		if s.Think == ThinkField && s.PlainThinksOnRequest {
+			md := opts.GetMetadata()
+			on := md["enable_thinking"] == "true" || md["enable_thinking"] == "1"
+			r.Think = &on
+			if on {
+				r.ReasoningEffort = s.effort(md["reasoning_effort"])
+			}
+		}
+		if n := opts.GetLogprobs(); !s.DropLogits && n > 0 {
 			r.Logprobs = n
 		}
 	}
 	return json.Marshal(r)
+}
+
+// thinking sets the thinking fields of a chat request from its metadata.
+func (s Settings) thinking(md map[string]string, r *Request) error {
+	v, set := md["enable_thinking"]
+	on := true
+	switch {
+	case !set:
+	case s.Think == ThinkField:
+		on = v == "true" || v == "1"
+		r.Think = &on
+	default:
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			return fmt.Errorf("%s: enable_thinking must be true or false, got %q", s.Backend, v)
+		}
+		r.EnableThinking = &b
+	}
+	if s.Think == ThinkField && !on {
+		return nil
+	}
+	r.ReasoningEffort = s.effort(md["reasoning_effort"])
+	return nil
+}
+
+// effort is the reasoning_effort to send: v, or none when the server does
+// not take it.
+func (s Settings) effort(v string) string {
+	if s.ReasoningEfforts != nil && !slices.Contains(s.ReasoningEfforts, v) {
+		return ""
+	}
+	return v
 }
 
 func (s Settings) rawJSON(name, v string) (json.RawMessage, error) {

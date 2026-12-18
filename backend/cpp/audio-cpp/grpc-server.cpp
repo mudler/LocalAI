@@ -280,8 +280,7 @@ int parse_device_index(const std::string &value) {
 }
 
 // Mirrors pkg/grpc/server.go's checkModelIdentity, backend/cpp/llama-cpp,
-// backend/cpp/ds4, backend/cpp/privacy-filter and
-// backend/python/common/model_identity.py.
+// backend/cpp/privacy-filter and backend/python/common/model_identity.py.
 //
 // Why every backend has to carry this: in distributed mode a worker can recycle
 // a stopped backend's gRPC port for a different model's backend, and the

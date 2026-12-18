@@ -17,9 +17,9 @@ import (
 
 var _ Importer = &DS4Importer{}
 
-// DS4Importer detects antirez/ds4 weights - single-model DeepSeek V4 Flash
-// inference engine. ds4 only loads the GGUFs published at
-// huggingface.co/antirez/deepseek-v4-gguf; auto-detect keys on:
+// DS4Importer detects DeepSeek V4 Flash weights for antirez/ds4, which
+// runs other model families too; those take the backend by hand.
+// Auto-detect keys on:
 //
 //   - the repo name itself ("antirez/deepseek-v4-gguf" anywhere in URI)
 //   - the canonical filename pattern "DeepSeek-V4-Flash-*.gguf"
@@ -102,8 +102,9 @@ func (i *DS4Importer) Import(details Details) (gallery.ModelConfig, error) {
 		},
 		FunctionsConfig: functions.FunctionsConfig{
 			GrammarConfig: functions.GrammarConfig{NoGrammar: true},
-			// ds4 emits OpenAI-shape tool_calls in ChatDelta natively via
-			// our DSML parser; the Go-side regex fallback should NOT fire.
+			// ds4-server parses the tool calls and ds4 returns them as
+			// OpenAI-shape tool_calls in ChatDelta; the Go-side regex
+			// fallback should NOT fire.
 			AutomaticToolParsingFallback: false,
 		},
 	}

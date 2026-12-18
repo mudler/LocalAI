@@ -760,14 +760,9 @@ LocalAI supports various types of backends:
 
 See the [Backend & Model Compatibility Table]({{%relref "/models/compatibility-table" %}}) for the full catalog.
 
-### DS4 request cancellation
+### ds4 backend
 
-The DS4 backend stops inference when a client cancels or disconnects, including
-when a streaming response can no longer be written. Already-streamed chunks
-cannot be retracted; DS4 does not flush incomplete buffered parser state or
-persist an abandoned request to the disk KV cache. Cancellation is cooperative:
-DS4 checks it at safe prompt-prefill and decode-loop boundaries, so a GPU kernel
-already in flight may finish before the request stops.
+The `ds4` backend runs upstream's `ds4-server`; see [the ds4 backend]({{%relref "/models/engines/ds4" %}}).
 
 ### llama.cpp request cancellation
 
