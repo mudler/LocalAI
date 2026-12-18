@@ -45,6 +45,12 @@ func applyOllamaOptions(opts *schema.OllamaOptions, cfg *config.ModelConfig) {
 	if opts.TopK != nil {
 		cfg.TopK = opts.TopK
 	}
+	if opts.MinP != nil {
+		cfg.MinP = opts.MinP
+	}
+	if opts.TypicalP != nil {
+		cfg.TypicalP = opts.TypicalP
+	}
 	if opts.NumPredict != nil {
 		cfg.Maxtokens = opts.NumPredict
 	}
@@ -56,6 +62,12 @@ func applyOllamaOptions(opts *schema.OllamaOptions, cfg *config.ModelConfig) {
 	}
 	if opts.RepeatLastN != 0 {
 		cfg.RepeatLastN = opts.RepeatLastN
+	}
+	if opts.PresencePenalty != 0 {
+		cfg.PresencePenalty = opts.PresencePenalty
+	}
+	if opts.FrequencyPenalty != 0 {
+		cfg.FrequencyPenalty = opts.FrequencyPenalty
 	}
 	if len(opts.Stop) > 0 {
 		cfg.StopWords = append(cfg.StopWords, opts.Stop...)

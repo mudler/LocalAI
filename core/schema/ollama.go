@@ -9,15 +9,19 @@ import (
 
 // OllamaOptions represents runtime parameters for Ollama generation
 type OllamaOptions struct {
-	Temperature   *float64 `json:"temperature,omitempty"`
-	TopP          *float64 `json:"top_p,omitempty"`
-	TopK          *int     `json:"top_k,omitempty"`
-	NumPredict    *int     `json:"num_predict,omitempty"`
-	RepeatPenalty float64  `json:"repeat_penalty,omitempty"`
-	RepeatLastN   int      `json:"repeat_last_n,omitempty"`
-	Seed          *int     `json:"seed,omitempty"`
-	Stop          []string `json:"stop,omitempty"`
-	NumCtx        int      `json:"num_ctx,omitempty"`
+	Temperature      *float64 `json:"temperature,omitempty"`
+	TopP             *float64 `json:"top_p,omitempty"`
+	TopK             *int     `json:"top_k,omitempty"`
+	MinP             *float64 `json:"min_p,omitempty"`
+	TypicalP         *float64 `json:"typical_p,omitempty"`
+	NumPredict       *int     `json:"num_predict,omitempty"`
+	RepeatPenalty    float64  `json:"repeat_penalty,omitempty"`
+	RepeatLastN      int      `json:"repeat_last_n,omitempty"`
+	PresencePenalty  float64  `json:"presence_penalty,omitempty"`
+	FrequencyPenalty float64  `json:"frequency_penalty,omitempty"`
+	Seed             *int     `json:"seed,omitempty"`
+	Stop             []string `json:"stop,omitempty"`
+	NumCtx           int      `json:"num_ctx,omitempty"`
 }
 
 // UnmarshalJSON accepts integer parameters encoded as either JSON ints
@@ -26,15 +30,19 @@ type OllamaOptions struct {
 // to decode into int fields. See https://github.com/mudler/LocalAI/issues/9837.
 func (o *OllamaOptions) UnmarshalJSON(data []byte) error {
 	type aux struct {
-		Temperature   *float64     `json:"temperature,omitempty"`
-		TopP          *float64     `json:"top_p,omitempty"`
-		TopK          *json.Number `json:"top_k,omitempty"`
-		NumPredict    *json.Number `json:"num_predict,omitempty"`
-		RepeatPenalty float64      `json:"repeat_penalty,omitempty"`
-		RepeatLastN   *json.Number `json:"repeat_last_n,omitempty"`
-		Seed          *json.Number `json:"seed,omitempty"`
-		Stop          []string     `json:"stop,omitempty"`
-		NumCtx        *json.Number `json:"num_ctx,omitempty"`
+		Temperature      *float64     `json:"temperature,omitempty"`
+		TopP             *float64     `json:"top_p,omitempty"`
+		TopK             *json.Number `json:"top_k,omitempty"`
+		MinP             *float64     `json:"min_p,omitempty"`
+		TypicalP         *float64     `json:"typical_p,omitempty"`
+		NumPredict       *json.Number `json:"num_predict,omitempty"`
+		RepeatPenalty    float64      `json:"repeat_penalty,omitempty"`
+		RepeatLastN      *json.Number `json:"repeat_last_n,omitempty"`
+		PresencePenalty  float64      `json:"presence_penalty,omitempty"`
+		FrequencyPenalty float64      `json:"frequency_penalty,omitempty"`
+		Seed             *json.Number `json:"seed,omitempty"`
+		Stop             []string     `json:"stop,omitempty"`
+		NumCtx           *json.Number `json:"num_ctx,omitempty"`
 	}
 	var a aux
 	if err := json.Unmarshal(data, &a); err != nil {
@@ -43,7 +51,11 @@ func (o *OllamaOptions) UnmarshalJSON(data []byte) error {
 
 	o.Temperature = a.Temperature
 	o.TopP = a.TopP
+	o.MinP = a.MinP
+	o.TypicalP = a.TypicalP
 	o.RepeatPenalty = a.RepeatPenalty
+	o.PresencePenalty = a.PresencePenalty
+	o.FrequencyPenalty = a.FrequencyPenalty
 	o.Stop = a.Stop
 
 	var err error
