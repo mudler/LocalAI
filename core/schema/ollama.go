@@ -251,6 +251,9 @@ type OllamaEmbedResponse struct {
 	TotalDuration   int64       `json:"total_duration,omitempty"`
 	LoadDuration    int64       `json:"load_duration,omitempty"`
 	PromptEvalCount int         `json:"prompt_eval_count,omitempty"`
+	// Embedding is the vector of the first input, which is how Ollama answers
+	// its older /api/embeddings endpoint. It is left out on /api/embed.
+	Embedding []float32 `json:"embedding,omitempty"`
 }
 
 // OllamaShowRequest represents a request to the Ollama Show API
