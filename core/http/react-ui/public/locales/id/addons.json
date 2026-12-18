@@ -75,8 +75,8 @@
       "title": "Belum ada add-on",
       "lead": "Add-on memberi LocalAI halaman dan alat chat baru. Add-on berjalan sendiri dan hanya meminta yang dicantumkannya.",
       "featuredLabel": "Mulai dengan salah satu ini",
-      "featuredFailed": "The list of add-ons could not be read.",
-      "noFeatured": "Your sources do not list an add-on yet. Add a source, then find add-ons.",
+      "featuredFailed": "Daftar add-on tidak dapat dibaca.",
+      "noFeatured": "Sumber Anda belum mencantumkan add-on. Tambahkan sumber, lalu cari add-on.",
       "factChecked": "Diperiksa terhadap sumber Anda sebelum berjalan",
       "factRemove": "Matikan atau hapus kapan saja"
     },
@@ -94,9 +94,9 @@
     "tools_other": "{{count}} alat",
     "version": "Versi {{version}}",
     "working": "Menunggu konfirmasi.",
-    "noMatchTitle": "No add-on matches",
+    "noMatchTitle": "Add-on tidak cocok",
     "noMatchBody": "Tidak ada yang terpasang cocok dengan \"{{query}}\". Coba kata lain.",
-    "clearSearch": "Clear search",
+    "clearSearch": "Hapus pencarian",
     "loadError": {
       "title": "Add-on tidak tersedia saat ini.",
       "paused": "Halaman dan alat add-on dijeda sampai layanan kembali."
@@ -127,13 +127,13 @@
       "backend": "Backend"
     },
     "installedBackend": "Installed",
-    "installedBackendNote": "Installed as a backend on this node. Models can use it now.",
-    "confirmBackendBody": "Version {{version}} of the backend from the library {{library}} will be downloaded, checked against its digest and signature, and installed on this node. The backend gallery is not changed.",
-    "confirmBackendNote": "A backend runs native code with the rights of LocalAI. Install it only from a library you trust.",
-    "backendFailed": "The backend was not installed.",
+    "installedBackendNote": "Terpasang sebagai backend di node ini. Model dapat menggunakannya sekarang.",
+    "confirmBackendBody": "Versi {{version}} dari backend di pustaka {{library}} akan diunduh, diperiksa terhadap digest dan tandatangnya, lalu dipasang di node ini. Galeri backend tidak berubah.",
+    "confirmBackendNote": "Backend menjalankan kode asli dengan hak LocalAI. Instal hanya dari pustaka yang Anda percayai.",
+    "backendFailed": "Backend tidak dipasang.",
     "alias": "Alias",
     "kindLabel": "Kind",
-    "installedOn": "{{name}} is installed and on.",
+    "installedOn": "{{name}} terpasang dan aktif.",
     "installedChip": "Terpasang",
     "category": {
       "label": "Kategori",
@@ -166,13 +166,13 @@
   "drawer": {
     "add": "Add a new add-on",
     "browse": "Browse add-ons",
-    "builtinDetail": "This add-on ships with LocalAI.",
+    "builtinDetail": "Add-on ini disertakan bersama LocalAI.",
     "close": "Close",
-    "limitBody": "The sidebar shows at most eight pinned add-ons. Unpin one first.",
-    "limitTitle": "Eight add-ons are pinned",
-    "moveEarlier": "Move {{name}} earlier",
-    "moveLater": "Move {{name}} later",
-    "pin": "Pin {{name}}",
+    "limitBody": "Bilah sisi menampilkan maksimal delapan add-on yang disematkan. Lepaskan sematan salah satu terlebih dahulu.",
+    "limitTitle": "Delapan add-on disematkan",
+    "moveEarlier": "Geser {{name}} ke atas",
+    "moveLater": "Geser {{name}} ke bawah",
+    "pin": "Sematkan {{name}}",
     "pinLabel": "Pin",
     "pinned": "Pinned",
     "running": "Berjalan",
@@ -182,7 +182,7 @@
       "starting": "starting"
     },
     "stopped": "Nonaktif",
-    "unpin": "Unpin {{name}}"
+    "unpin": "Lepas sematan {{name}}"
   },
   "errors": {
     "auth": "Anda sudah keluar. Masuk lagi.",
@@ -220,10 +220,10 @@
       "url": "Masukkan alamat http, https, atau oci://.",
       "urlCredentials": "Alamat tidak boleh berisi nama pengguna atau kata sandi.",
       "urlQuery": "Alamat tidak boleh berisi query string atau fragmen.",
-      "either": "Use the exact identity or the pattern, not both.",
-      "sourceRepository": "Enter an https address, such as https://github.com/owner/repo.",
-      "urlEmpty": "Enter the address of the index.",
-      "mirrors": "Each mirror must start with https://, http://, github:, oci:// or file://, and at most 8 are allowed."
+      "either": "Gunakan identitas persis atau pola, bukan keduanya.",
+      "sourceRepository": "Masukkan alamat https, seperti https://github.com/owner/repo.",
+      "urlEmpty": "Masukkan alamat indeks.",
+      "mirrors": "Setiap mirror harus dimulai dengan https://, http://, github:, oci://, atau file://, dan maksimal 8 mirror diperbolehkan."
     },
     "fields": {
       "enabled": "Aktif",
@@ -234,10 +234,10 @@
       "reference": "Referensi kredensial (opsional)",
       "requireSignature": "Wajibkan tanda tangan",
       "url": "URL katalog",
-      "identityRegex": "Signer identity pattern (optional)",
-      "sourceRepository": "Source repository (optional)",
+      "identityRegex": "Pola identitas penandatangan (opsional)",
+      "sourceRepository": "Repositori sumber (opsional)",
       "kind": "Kind",
-      "format": "Index format",
+      "format": "Format indeks",
       "mirrors": "Mirrors"
     },
     "hints": {
@@ -245,9 +245,9 @@
       "reference": "Nama kredensial yang dikonfigurasi administrator di server ini. Jangan pernah menempelkan token atau kata sandi di sini.",
       "url": "Alamat https atau oci:// tanpa kredensial dan tanpa query string.",
       "identityRegex": "An anchored pattern, from ^ to $, used instead of the exact identity. Backend libraries use it so builds from master and from tags both verify.",
-      "sourceRepository": "The https address of the repository the signature must be made for, such as https://github.com/owner/repo. LocalAI compares it exactly with the signing certificate.",
-      "format": "A library index uses the shared library entry shape. A gallery index is a model or backend gallery, as the gallery flags name it.",
-      "mirrors": "Fallback addresses, one per line, tried in order when the main address cannot be fetched."
+      "sourceRepository": "Alamat https repositori yang tandatangnya harus dibuat, seperti https://github.com/owner/repo. LocalAI membandingkannya secara persis dengan sertifikat penandatangan.",
+      "format": "Indeks pustaka menggunakan bentuk entri pustaka bersama. Indeks galeri adalah galeri model atau backend, seperti yang dinamai oleh flag galeri.",
+      "mirrors": "Alamat cadangan, satu per baris, dicoba berurutan saat alamat utama tidak dapat diambil."
     },
     "lastGood": "Terakhir dimuat {{when}}",
     "lastRefresh": "Disegarkan {{when}}, {{count}} entri",
@@ -266,47 +266,47 @@
     "removed": "{{name}} dihapus.",
     "save": "Simpan",
     "saved": "{{name}} disimpan.",
-    "skipped_one": "{{count}} entry skipped: kind {{kinds}} is not read by this version",
-    "skipped_other": "{{count}} entries skipped: kind {{kinds}} is not read by this version",
+    "skipped_one": "{{count}} entri dilewati: jenis {{kinds}} tidak dibaca oleh versi ini",
+    "skipped_other": "{{count}} entri dilewati: jenis {{kinds}} tidak dibaca oleh versi ini",
     "default": "Default",
-    "emptyKindBody": "Add a library of this kind, or pick another filter.",
-    "emptyKindTitle": "No libraries of this kind",
+    "emptyKindBody": "Tambahkan pustaka jenis ini, atau pilih filter lain.",
+    "emptyKindTitle": "Tidak ada pustaka jenis ini",
     "formats": {
-      "library": "Library index",
-      "gallery": "Gallery index"
+      "library": "Indeks pustaka",
+      "gallery": "Indeks galeri"
     },
-    "gallery": "Gallery index",
+    "gallery": "Indeks galeri",
     "kind": {
       "addon": "Add-on",
       "backend": "Backend",
       "model": "Model"
     },
-    "kindFilter": "Filter by kind",
+    "kindFilter": "Filter berdasarkan jenis",
     "kinds": {
       "all": "All",
-      "addon": "Add-ons",
+      "addon": "Add-on",
       "backend": "Backends",
       "model": "Models"
     },
-    "officialOff": "Official libraries are off in Settings. The default libraries stay listed, shown as off, and are not read. Libraries you added are not affected.",
-    "removeDefaultBody": "This is a default library that comes with LocalAI. It is removed from the list and stays removed at the next start. You can restore it from the list. Installed items are not touched.",
-    "removedDefault": "Removed {{name}}. It stays removed at the next start; restore it to bring it back.",
+    "officialOff": "Pustaka resmi dinonaktifkan di Pengaturan. Pustaka default tetap tercantum, ditampilkan sebagai nonaktif, dan tidak dibaca. Pustaka yang Anda tambahkan tidak terpengaruh.",
+    "removeDefaultBody": "Ini adalah pustaka default yang disertakan bersama LocalAI. Pustaka dihapus dari daftar dan tetap terhapus pada start berikutnya. Anda dapat memulihkannya dari daftar. Item terpasang tidak tersentuh.",
+    "removedDefault": "{{name}} dihapus. Tetap terhapus pada start berikutnya; pulihkan untuk mengembalikannya.",
     "restore": "Restore",
     "state": {
       "enabled": "Enabled",
       "disabled": "Disabled",
       "removed": "Removed",
-      "suspended": "Off (official libraries are off)"
+      "suspended": "Nonaktif (pustaka resmi dinonaktifkan)"
     },
-    "turnOff": "Turn off",
-    "turnOn": "Turn on",
-    "turnedOff": "Turned off {{name}}.",
-    "turnedOn": "Turned on {{name}}.",
-    "manage": "Manage libraries",
+    "turnOff": "Matikan",
+    "turnOn": "Aktikan",
+    "turnedOff": "Mematikan {{name}}.",
+    "turnedOn": "Mengaktifkan {{name}}.",
+    "manage": "Kelola pustaka",
     "manageTitle": {
-      "backend": "Backend libraries",
-      "model": "Model libraries",
-      "addon": "Add-on libraries"
+      "backend": "Pustaka backend",
+      "model": "Pustaka model",
+      "addon": "Pustaka add-on"
     }
   },
   "manage": {
@@ -402,16 +402,16 @@
       "close": "Tutup"
     },
     "off": {
-      "title": "{{name}} is off",
-      "body": "Turn it on to use its page.",
-      "reader": "An administrator can turn it on."
+      "title": "{{name}} nonaktif",
+      "body": "Aktikan untuk menggunakan halamannya.",
+      "reader": "Administrator dapat mengaktifkannya."
     },
     "notInstalled": {
-      "title": "{{name}} is not installed",
-      "body": "Find it in Find add-ons, then install and turn it on.",
-      "reader": "An administrator can install it."
+      "title": "{{name}} tidak terpasang",
+      "body": "Temukan di Cari add-on, lalu instal dan aktifkan.",
+      "reader": "Administrator dapat menginstalnya."
     },
-    "failedTitle": "{{name}} failed to start"
+    "failedTitle": "{{name}} gagal dimulai"
   },
   "slots": {
     "unavailable": "Tidak tersedia",
@@ -453,7 +453,7 @@
     "platform": "Platform",
     "selection": "Dipilih sebagai",
     "signatureRequired": "Tanda tangan diwajibkan",
-    "sourceRepository": "Source repository",
+    "sourceRepository": "Repositori sumber",
     "verification": "Verifikasi",
     "version": "Versi"
   },
@@ -829,13 +829,13 @@
     "checkNowShort": "Periksa sekarang"
   },
   "install": {
-    "stepsLabel": "Install steps",
+    "stepsLabel": "Langkah instalasi",
     "step": {
-      "resolving": "Resolve the library entry",
-      "verifying": "Verify the signature",
-      "size": "Check the image size",
-      "fetching": "Fetch the image",
-      "writing": "Write the metadata"
+      "resolving": "Menguraikan entri pustaka",
+      "verifying": "Memverifikasi tanda tangan",
+      "size": "Memeriksa ukuran image",
+      "fetching": "Mengambil image",
+      "writing": "Menulis metadata"
     },
     "state": {
       "pending": "Waiting",
@@ -845,25 +845,25 @@
     }
   },
   "settingsView": {
-    "loadFailed": "The library sources could not be read.",
-    "none": "No library sources of this kind.",
-    "listLabel": "Library sources",
-    "mirrors": "Mirrors: {{list}}"
+    "loadFailed": "Sumber pustaka tidak dapat dibaca.",
+    "none": "Tidak ada sumber pustaka jenis ini.",
+    "listLabel": "Sumber pustaka",
+    "mirrors": "Mirror: {{list}}"
   },
   "card": {
     "showInSidebar": "Tampilkan di bilah samping",
-    "hideFromSidebar": "Remove from sidebar",
+    "hideFromSidebar": "Hapus dari bilah sisi",
     "details": "Detail",
     "remove": "Hapus",
-    "menu": "Actions for {{name}}",
+    "menu": "Tindakan untuk {{name}}",
     "addsPage": "Menambah satu halaman",
-    "chatTools_one": "{{count}} chat tool",
-    "chatTools_other": "{{count}} chat tools",
-    "addsTools_one": "Adds {{count}} tool",
-    "addsTools_other": "Adds {{count}} tools",
-    "openNamed": "Open {{name}}",
-    "removeTitle": "Remove {{name}}?",
-    "removeBody": "{{name}} turns off and is removed from this server. Its data is kept, so installing it again picks it up. Nothing is deleted.",
+    "chatTools_one": "{{count}} alat obrolan",
+    "chatTools_other": "{{count}} alat chat",
+    "addsTools_one": "Menambahkan {{count}} alat",
+    "addsTools_other": "Menambahkan {{count}} alat",
+    "openNamed": "Membuka {{name}}",
+    "removeTitle": "Hapus {{name}}?",
+    "removeBody": "{{name}} dinonaktifkan dan dihapus dari server ini. Datanya tetap disimpan, jadi jika Anda menginstalnya lagi, LocalAI akan mendeteksinya kembali. Tidak ada yang dihapus.",
     "removeNamed": "Hapus {{name}}…",
     "setUp": "Siapkan",
     "setUpNamed": "Siapkan {{name}}",
@@ -874,24 +874,24 @@
   "preview": {
     "screenshots": "Screenshots",
     "adds": "Yang dapat dilakukannya",
-    "page": "A page of its own in LocalAI",
-    "addsNothing": "Nothing you can see. It works in the background.",
+    "page": "Halaman tersendiri di LocalAI",
+    "addsNothing": "Tidak ada yang bisa Anda lihat. Ini bekerja di latar belakang.",
     "version": "Version",
     "id": "Identifier",
-    "sourceUnknown": "Not known",
+    "sourceUnknown": "Tidak diketahui",
     "updateTitle": "Perbarui ke {{version}}"
   },
   "flow": {
     "installAndTurnOn": "Pasang dan aktifkan",
-    "installing": "Installing {{name}}...",
-    "turningOn": "Turning on {{name}}...",
-    "installFailed": "{{name}} was not installed.",
-    "turnOnFailed": "{{name}} is installed but did not turn on.",
-    "confirmTitle": "Install and turn on {{name}}?",
-    "confirmBody": "Version {{version}} from the source {{library}} is downloaded and verified, installed, and turned on.",
+    "installing": "Menginstal {{name}}...",
+    "turningOn": "Mengaktifkan {{name}}...",
+    "installFailed": "{{name}} tidak terinstal.",
+    "turnOnFailed": "{{name}} terinstal tetapi tidak aktif.",
+    "confirmTitle": "Menginstal dan mengaktifkan {{name}}?",
+    "confirmBody": "Versi {{version}} dari sumber {{library}} telah diunduh dan diverifikasi, diinstal, dan diaktifkan.",
     "step": {
-      "install": "Download, verify and install",
-      "turn-on": "Turn on"
+      "install": "Mengunduh, memverifikasi, dan menginstal",
+      "turn-on": "Aktikan"
     },
     "seeInList": "Lihat di Terpasang",
     "install": "Pasang",
@@ -1082,7 +1082,7 @@
       "credentials": "Kredensial registry",
       "connector": "Konektor",
       "egress": "Pemeriksaan jaringan",
-      "finetune": "Fine-tuning",
+      "finetune": "Penyesuaian halus",
       "quantize": "Kuantisasi",
       "workspace": "Berkas ruang kerja",
       "agent": "Agen Anda",
@@ -2033,7 +2033,7 @@
     "use": "Gunakan koneksi ini",
     "edit": "Edit",
     "editTitle": "Edit koneksi",
-    "editNamed": "Edit {{name}}",
+    "editNamed": "Ubah {{name}}",
     "buttons": "{{kind}} · dapat menampilkan tombol Setujui dan Tolak",
     "whatFor": "Untuk apa koneksi ini?",
     "fromAddon": "Nama dan deskripsi di atas berasal dari add-on.",

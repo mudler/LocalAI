@@ -17,7 +17,7 @@
     "modelsLoaded_other": "{{count}} model dimuat",
     "noModelsLoaded": "Tidak ada model yang dimuat",
     "nodes_one": "{{count}} node",
-    "nodes_other": "{{count}} nodes",
+    "nodes_other": "{{count}} node",
     "loadedLabel": "Loaded",
     "nodesLabel": "Nodes"
   },
@@ -28,7 +28,8 @@
     "tooltip": "Kelola {{appName}} melalui obrolan",
     "noModel": "Pilih model obrolan terlebih dahulu.",
     "startFailed": "Tidak dapat memulai obrolan asisten: {{message}}",
-    "chatTitle": "Asisten {{appName}}"
+    "chatTitle": "Asisten {{appName}}",
+    "dismiss": "Tutup"
   },
   "input": {
     "placeholder": "Pesan...",
@@ -45,7 +46,15 @@
     "dictateEmpty": "Tidak ada ucapan yang dikenali.",
     "dictateFailed": "Transkripsi gagal: {{error}}",
     "dictateNoMic": "Mikrofon tidak tersedia: {{error}}",
-    "pdfScannedAsImages": "{{name}} tidak memiliki lapisan teks (pindaian). {{count}} dari {{total}} halaman dilampirkan sebagai gambar untuk model visi."
+    "pdfScannedAsImages": "{{name}} tidak memiliki lapisan teks (pindaian). {{count}} dari {{total}} halaman dilampirkan sebagai gambar untuk model visi.",
+    "pdfReadFailed": "Tidak dapat membaca teks dari {{name}}. Mungkin file ini dipindai, dienkripsi atau rusak.",
+    "placeholderFirstRun": "Instal model untuk memulai obrolan",
+    "label": "Pesan",
+    "slashHint": "Ketik <kbd>/</kbd> untuk aksi",
+    "enterHint": "Enter untuk mengirim, Shift+Enter untuk baris baru",
+    "send": "Kirim",
+    "removeFile": "Hapus {{name}}",
+    "stop": "Hentikan"
   },
   "quickLinks": {
     "manageByChat": "Kelola melalui obrolan",
@@ -90,7 +99,7 @@
       "step4Title": "Siapkan agen Anda",
       "step4Body": "Buat kunci API, lalu hubungkan agen pemrograman: {{agents}}. Panduan mengisi alamat dan kunci untuk Anda.",
       "step5Title": "Perluas {{appName}} dengan add-on",
-      "step5Body": "Add-on menambah kemampuan baru. Pasang dari pustaka."
+      "step5Body": "Add-on memberikan kemampuan baru pada {{appName}}. Instal dari pustaka."
     },
     "browseGallery": "Jelajahi Galeri Model",
     "importModel": "Impor Model",
@@ -98,7 +107,8 @@
     "noModelsTitle": "Tidak Ada Model yang Tersedia",
     "noModelsBody": "Belum ada model yang terinstal. Hubungi administrator Anda untuk menyiapkan model agar Anda dapat mulai mengobrol.",
     "connectAgents": "Hubungkan agen pemrograman",
-    "browseAddons": "Jelajahi add-on"
+    "browseAddons": "Jelajahi add-on",
+    "guideLabel": "Mengenal lebih dekat"
   },
   "connect": {
     "title": "Satu endpoint, semua API",
@@ -111,17 +121,40 @@
     "browse": "Jelajahi API",
     "hide": "Sembunyikan endpoint",
     "dismiss": "Abaikan",
-    "agentsLink": "Hubungkan agen pemrograman: buat kunci API dan salin konfigurasinya"
+    "agentsLink": "Hubungkan agen pemrograman: buat kunci API dan salin konfigurasinya",
+    "hideSection": "Sembunyikan bagian ini"
   },
   "jump": {
-    "heading": "Jump back in",
+    "heading": "Lanjutkan",
     "models": "Models",
     "modelsSummary": "Explore, install, and manage models",
     "create": "Create",
     "createSummary": "Open a chat, image or voice session",
     "operate": "Administrasi",
     "operateSummary": "{{models}} models configured · nodes, activity and traces",
-    "allChats": "Semua obrolan"
+    "allChats": "Semua obrolan",
+    "move": "pindah",
+    "resume": "Lanjutkan",
+    "group": {
+      "today": "Hari ini",
+      "yesterday": "Kemarin",
+      "week": "Awal minggu ini",
+      "older": "Lebih lama"
+    },
+    "messages_one": "{{count}} pesan",
+    "messages_other": "{{count}} pesan",
+    "delete": "Hapus percakapan",
+    "deleteNamed": "Hapus percakapan: {{title}}",
+    "deleted": "\"{{title}}\" telah dihapus",
+    "undo": "Membatalkan",
+    "dismissToast": "Tutup",
+    "showMore_one": "Tampilkan {{count}} percakapan yang lebih lama",
+    "showMore_other": "Tampilkan {{count}} percakapan yang lebih lama",
+    "emptyTitle": "Percakapan Anda akan menunggu di sini.",
+    "emptyBody": "Dikelompokkan berdasarkan hari, dengan model yang menjawab. Navigasi dengan j dan k, lanjutkan dengan Enter.",
+    "hasImage": "Termasuk gambar",
+    "noModel": "Tidak ada model",
+    "examples": "Tindakan slash"
   },
   "slash": {
     "commandDiagnostics": "Diagnostik perintah aplikasi",
@@ -130,7 +163,10 @@
       "desc": "Jelajahi aplikasi terpasang"
     },
     "group": {
-      "addons": "Aplikasi"
+      "addons": "Aplikasi",
+      "chat": "Obrolan",
+      "models": "Model",
+      "go": "Pergi ke"
     },
     "agents": {
       "label": "Agen",
@@ -144,7 +180,50 @@
       "label": "Pengetahuan",
       "desc": "Pengetahuan yang bisa dicari obrolan Anda"
     },
-    "complete": "lengkapi"
+    "complete": "lengkapi",
+    "label": "Tindakan",
+    "move": "pindah",
+    "close": "tutup",
+    "model": {
+      "label": "Ganti model",
+      "desc": "Pilih model obrolan yang berbeda"
+    },
+    "new": {
+      "label": "Chat baru",
+      "desc": "Mulai percakapan baru"
+    },
+    "chat": {
+      "label": "Semua obrolan",
+      "desc": "Temu, ganti nama, dan hapus obrolan Anda"
+    },
+    "assistant": {
+      "label": "Kelola melalui obrolan",
+      "desc": "Pasang dan konfigurasikan model dengan berbicara"
+    },
+    "gallery": {
+      "label": "Jelajahi galeri",
+      "desc": "Temu dan pasang model"
+    },
+    "installed": {
+      "label": "Model terpasang",
+      "desc": "Lihat dan kelola apa yang terpasang"
+    },
+    "import": {
+      "label": "Impor Model",
+      "desc": "Tambahkan file model Anda sendiri"
+    },
+    "stop": {
+      "label": "Hentikan model",
+      "desc": "Bebaskan memori dengan melepas model"
+    },
+    "settings": {
+      "label": "Pengaturan",
+      "desc": "Ubah cara {{appName}} berjalan"
+    },
+    "docs": {
+      "label": "Dokumentasi",
+      "desc": "Buka localai.io di tab baru"
+    }
   },
   "notice": {
     "appUnavailable": "Aplikasi tidak lagi tersedia.",
@@ -158,7 +237,21 @@
     "setupRetry": "Coba lagi",
     "setupAddons": "Buka Add-on",
     "setupContinue": "Lanjutkan penyiapan",
-    "setupSkip": "Lewati dulu"
+    "setupSkip": "Lewati dulu",
+    "loadFailedTitle": "{{appName}} tidak dapat memuat model Anda",
+    "loadFailedBody": "Server tidak merespons. Periksa apakah server berjalan, lalu coba lagi.",
+    "retry": "Coba lagi",
+    "stagingFailedTitle": "{{name}} tidak dapat disiapkan",
+    "stagingFailedBody": "Model tidak dapat dikirim ke node. Tidak ada yang lain berubah.",
+    "stagingFailedBodyNode": "Model tidak dapat dikirim ke {{node}}. Tidak ada yang lain berubah.",
+    "openActivity": "Buka Aktivitas",
+    "details": "Detail",
+    "addonsOffTitle": "Add-on nonaktif di server ini",
+    "addonsOffAdmin": "{{name}} adalah add-on. Mulai {{appName}} dengan add-on aktif, lalu pasang dari Add-on.",
+    "addonsOffReader": "{{name}} adalah add-on. Minta administrator untuk mengaktifkan add-on.",
+    "thisPage": "Halaman itu",
+    "addonsDocs": "Cara mengaktifkan add-on",
+    "dismiss": "Tutup"
   },
   "picker": {
     "aliasOf": "alias dari {{target}}",
@@ -170,7 +263,20 @@
     "defaultMissing": "Model default Anda {{model}} tidak terpasang. Pilih model.",
     "empty": "Tidak ada model",
     "add": "Tambah model",
-    "clear": "Kosongkan"
+    "clear": "Kosongkan",
+    "loading": "Memuat model",
+    "none": "Tidak ada model obrolan",
+    "noneSelected": "Tidak ada model yang dipilih",
+    "title": "Pilih model untuk pesan ini",
+    "filter": "Saring model",
+    "label": "Model",
+    "heading": "Model obrolan",
+    "noMatch": "Tidak ada model yang cocok.",
+    "warm": "hangat",
+    "cold": "tidak dimuat",
+    "loadedNow": "Dimuat sekarang",
+    "installed": "Terpasang",
+    "vision": "Memahami gambar"
   },
   "starters": {
     "checkingFit": "Memeriksa model yang sesuai dengan perangkat keras Anda…",
@@ -230,9 +336,28 @@
   },
   "strip": {
     "allNodes": "Semua node",
-    "nodeDown": "Tidak sehat"
+    "nodeDown": "Tidak sehat",
+    "label": "Memori",
+    "noneLoaded": "Tidak ada model yang dimuat",
+    "modelsLoaded_one": "model dimuat",
+    "modelsLoaded_other": "model dimuat",
+    "modelsOn_one": "model aktif",
+    "modelsOn_other": "model aktif",
+    "nodes_one": "node",
+    "nodes_other": "node",
+    "gpus_one": "{{count}} GPU",
+    "gpus_other": "{{count}} GPU",
+    "memoryLabel": "Memori yang digunakan",
+    "ramLabel": "RAM sistem yang digunakan",
+    "nodesLabel": "Node",
+    "progress": "Kemajuan {{name}}",
+    "staging": "Mentransfer {{name}}",
+    "stagingTo": "ke {{node}}",
+    "failed": "tidak dapat disiapkan",
+    "firstRun": "Tidak ada model berjalan. Penggunaan memori ditampilkan di sini setelah satu model dimuat."
   },
   "library": {
-    "connect": "Hubungkan aplikasi"
+    "connect": "Hubungkan aplikasi",
+    "label": "Pustaka"
   }
 }

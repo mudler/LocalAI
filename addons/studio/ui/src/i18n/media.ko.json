@@ -6,7 +6,9 @@
       "tts": "TTS",
       "sound": "사운드",
       "transform": "Transform",
-      "overview": "Overview"
+      "overview": "Overview",
+      "threed": "3D",
+      "diarization": "화자 분리"
     },
     "overview": {
       "eyebrow": "{{ready}} of {{total}} modalities ready",
@@ -32,6 +34,365 @@
       "create": "Create",
       "voice": "Voice",
       "transform": "Transform"
+    },
+    "tabState": {
+      "on": "(모델 설치됨)",
+      "off": "(설치된 모델 없음)"
+    },
+    "composer": {
+      "title": "무엇을 만들고 싶으십니까?",
+      "lede": "설명을 입력하면 Studio가 형식을 제안합니다. Alt+1~7로 선택하십시오.",
+      "startTyping": "입력 시작",
+      "prompt": "프롬프트",
+      "placeholder": {
+        "images": "원하는 이미지를 설명하십시오…",
+        "video": "샷을 설명하십시오: 대상, 카메라 움직임, 조명…",
+        "tts": "발음할 단어를 입력하십시오…",
+        "sound": "소리나 음악을 설명하십시오…"
+      },
+      "fileLead": {
+        "threed": "3D는 한 장의 이미지를 객체로 변환합니다. 아래 이미지 중 하나에서 시작하거나 다음 페이지에서 파일을 추가하십시오.",
+        "transform": "Transform은 녹음을 정리하거나 목소리를 변경합니다. 아래 녹음 중 하나에서 시작하거나 다음 페이지에서 파일을 추가하십시오.",
+        "diarization": "화자 분리는 녹음에서 누가 언제 말했는지 확인합니다. 아래 녹음 중 하나에서 시작하거나 다음 페이지에서 파일을 추가하십시오."
+      },
+      "starters": "스타터",
+      "soundsLike": "{{type}}sound 같습니다.",
+      "soundsLikeMissing": "{{type}}sound 같습니다. {{type}} 모델이 아직 설치되지 않았습니다.",
+      "switchTo": "{{type}}switch",
+      "seeNeeds": "필요한 항목 보기",
+      "model": "모델",
+      "noModel": "설치된 모델 없음",
+      "size": "크기",
+      "count": "개",
+      "countOption_one": "{{count}} 이미지",
+      "countOption_other": "{{count}} 이미지",
+      "startFrom": "시작점",
+      "sourceNone": "처음부터 시작",
+      "sourceOnPage": "다음 페이지에서 파일 추가",
+      "fit": {
+        "fits": "{{need}} 필요, {{amount}} GB 여유",
+        "spill": "{{need}} 필요, {{amount}} GB RAM으로 넘침",
+        "over": "{{need}} 필요, 이 기기에 {{amount}} GB 부족"
+      },
+      "whyModel": "먼저 {{type}} 모델 설치",
+      "whyPrompt": "먼저 프롬프트를 입력",
+      "generate": "생성",
+      "openType": "{{type}} 열기",
+      "firstRun": "설치된 항목이 없습니다. 먼저 원하는 것을 설치하세요. 나머지는 나중에 추가하거나 추가하지 않아도 됩니다."
+    },
+    "starters": {
+      "images": [
+        {
+          "label": "새벽 항구",
+          "text": "새벽의 어항, 파스텔 톤 집, 긴 반영, 35 mm 필름 그레인"
+        },
+        {
+          "label": "페이퍼컷 산",
+          "text": "청록과 호박색 겹겹이 쌓인 페이퍼컷 산, 부드러운 안개"
+        },
+        {
+          "label": "마이크로 고사리",
+          "text": "이슬 묻은 고사리의 매크로 사진, 얕은 심도"
+        }
+      ],
+      "video": [
+        {
+          "label": "안개 낀 숲 딜리",
+          "text": "일출 순간 소나무 숲을 천천히 딜리"
+        },
+        {
+          "label": "검은 모래 사구의 파도",
+          "text": "검은 모래로 밀려오는 파도, 드론 촬영"
+        }
+      ],
+      "tts": [
+        {
+          "label": "환영 문구",
+          "text": "항구 투어에 오신 것을 환영합니다. 첫 번째 배는 6시에 출발하며, 빵집은 5시에 엽니다."
+        },
+        {
+          "label": "릴리스 노트",
+          "text": "릴리스 3.2가 출시되었습니다. 더 빠른 스케줄러가 추가되고 모델 언로드 버그가 수정되었습니다."
+        }
+      ],
+      "sound": [
+        {
+          "label": "로파이 피아노",
+          "text": "유리에 내리는 비 소리와 함께한 로파이 피아노"
+        },
+        {
+          "label": "소나무의 바람",
+          "text": "소나무를 스치는 바람, 음악 없음"
+        }
+      ],
+      "threed": [],
+      "transform": [],
+      "diarization": []
+    },
+    "install": {
+      "title": "{{type}} 모델이 설치되지 않음",
+      "size": "{{size}} 다운로드.",
+      "sizeUnknown": "다운로드 크기가 표기되지 않음.",
+      "need": "실행 중 메모리가 약 {{need}} 필요.",
+      "needUnknown": "메모리 요구량이 표기되지 않음.",
+      "free": "현재 {{free}} 사용 가능.",
+      "nothingStarts": "설치하기 전에는 시작할 수 없습니다.",
+      "button": "{{model}} 설치",
+      "installing": "{{model}} 설치 중",
+      "started": "{{model}} 설치 중",
+      "failed": "설치가 시작되지 않음: {{message}}",
+      "galleryDown": "모델 갤러리에 연결할 수 없어 추천할 항목이 없습니다. 연결을 확인하거나 모델을 직접 추가하세요.",
+      "noneListed": "갤러리에 {{type}} 모델이 목록되어 있지 않음.",
+      "browse": "모든 모델 찾아보기"
+    },
+    "work": {
+      "title": "작업 내용",
+      "results_one": "결과 {{count}}개",
+      "results_other": "결과 {{count}}개",
+      "nResults_one": "결과 {{count}}개",
+      "nResults_other": "결과 {{count}}개",
+      "group": "관련 결과 그룹화",
+      "clear": "기록 지우기",
+      "clearTitle": "작업 기록을 삭제할까요?",
+      "clearBody": "이 브라우저의 결과 및 즐겨찾기 목록이 삭제됩니다. 이미 생성된 파일은 서버에 남아 있습니다.",
+      "clearConfirm": "기록 지우기",
+      "filters": "작업 필터링",
+      "all": "전체",
+      "favourites": "즐겨찾기",
+      "favourite": "즐겨찾기",
+      "open": "{{title}} 열기",
+      "openProject": "{{title}} 열기, 서로 연결된 {{count}}개 결과",
+      "project": "프로젝트",
+      "emptyTitle": "아직 항목 없음",
+      "emptyBody": "작업한 내용이 여기에 표시되어 다시 찾고 이어서 작업할 수 있습니다.",
+      "emptyFilterTitle": "아직 {{filter}} 없음",
+      "emptyFilterBody": "다른 필터를 선택하거나 무언가를 만들어 보세요.",
+      "fileGone": "파일이 서버에 더 이상 없음",
+      "untitled": {
+        "images": "이미지",
+        "video": "클립",
+        "threed": "3D 개체",
+        "tts": "음성",
+        "sound": "사운드",
+        "transform": "변환된 오디오",
+        "diarization": "녹음"
+      }
+    },
+    "lineage": {
+      "back": "작업 내용",
+      "sub_one": "결과 {{count}}개",
+      "sub_other": "서로 연결된 {{count}}개 결과",
+      "subOne": "단일 결과",
+      "board": "좌측 프롬프트에서 생성된 결과 생성 방식",
+      "prompt": "프롬프트",
+      "file": "파일",
+      "suggested": "추천",
+      "draft": "초안",
+      "needsModel": "{{type}} 모델 필요",
+      "ready": "준비됨",
+      "dock": "선택된 결과",
+      "details": "세부 정보 보기",
+      "take": "새 테이크로 실행",
+      "branch": "여기서 분기",
+      "cancel": "취소",
+      "openIn": "{{type}}에서 열기",
+      "newBranch": "새 분기: {{step}}",
+      "fromResult": "{{title}}에서",
+      "makeFrom": "이 결과로 만들기",
+      "targets": "다음으로 만들 것",
+      "describe": "설명 입력",
+      "keeps": "원본은 유지됩니다. 이 값이 채워진 작업 공간이 열리며, 거기에서 생성을 누르기 전에는 실행되지 않습니다.",
+      "promptLabel": "프롬프트",
+      "continue": "이 결과에서 이어하기",
+      "download": "다운로드",
+      "took": "{{seconds}}초 소요",
+      "speakers_one": "{{count}} 화자",
+      "speakers_other": "{{count}} 화자",
+      "noInput": "원본 입력이 보존되지 않아 원래 방식으로 다시 실행할 수 없습니다.",
+      "noBranch": "아직 {{type}}을(를) 시작점으로 사용할 수 있는 작업이 없습니다.",
+      "cannotStart": "{{page}} 페이지에서 {{what}}으로 시작할 수 없습니다.",
+      "goneTitle": "해당 결과가 이 브라우저에 더 이상 없음",
+      "goneBody": "기록에서 삭제되었을 수 있습니다. 작업 내용으로 돌아가 남아 있는 것을 확인하세요."
+    },
+    "edges": {
+      "take": "테이크",
+      "animate": "애니메이션",
+      "to-3d": "3D로 변환",
+      "variation": "변형",
+      "transform": "변환",
+      "diarize": "화자 확인",
+      "soundtrack": "사운드트랙",
+      "turntable": "턴테이블",
+      "upscale": "업스케일"
+    },
+    "steps": {
+      "animate": {
+        "title": "Animate",
+        "why": "이 이미지를 짧은 클립으로 만듭니다",
+        "template": "느린 푸시인, 자연스러운 작은 움직임"
+      },
+      "to-3d": {
+        "title": "3D로 만듭니다",
+        "why": "주위를 돌려볼 수 있는 객체를 만듭니다",
+        "plain": "3D는 이 이미지에서 시작됩니다. 다음 페이지에서 모델과 옵션을 선택하세요."
+      },
+      "variation": {
+        "title": "변형",
+        "why": "편집이 적용된 다른 버전"
+      },
+      "transform": {
+        "title": "변환",
+        "why": "이 오디오를 정리하거나 목소리를 변경합니다",
+        "plain": "변환은 이 오디오에서 작동합니다. 다음 페이지에서 모델과 옵션을 선택하세요."
+      },
+      "diarize": {
+        "title": "화자 확인",
+        "why": "타임라인에 각 화자를 표시합니다",
+        "plain": "이 기능으로 녹음 파일을 화자 분리에 엽니다. 다음 페이지에서 모델을 선택하세요."
+      },
+      "soundtrack": {
+        "title": "사운드트랙 추가",
+        "why": "장면에 맞는 소리"
+      },
+      "turntable": {
+        "title": "턴테이블 클립",
+        "why": "모든 각도에서 객체를 보여줍니다"
+      },
+      "upscale": {
+        "title": "업스케일",
+        "why": "이 이미지의 해상도를 높입니다."
+      }
+    },
+    "kinds": {
+      "video": "video",
+      "mesh": "3D 개체"
+    },
+    "handoff": {
+      "aResult": "Studio의 결과물",
+      "loading": "{{name}}을(를) 시작점으로 불러오는 중…",
+      "ready": "{{name}}에서 시작합니다.",
+      "missing": "원본 결과물이 이 브라우저 기록에 더 이상 없어 시작점이 없습니다. 아래에서 파일을 추가할 수 있습니다.",
+      "error": "{{name}}을(를) 불러올 수 없습니다. 서버에서 파일을 정리했을 수 있습니다. 아래에서 파일을 추가할 수 있습니다.",
+      "remove": "제거"
+    },
+    "error": {
+      "title": "Studio에서 설치된 모델을 읽을 수 없습니다",
+      "body": "모델 목록이 불러워지지 않아 Studio에서 준비된 유형을 알 수 없습니다. 아래 작업에는 영향을 주지 않습니다.",
+      "retry": "다시 시도"
+    },
+    "workspace": {
+      "sourcesLabel": "시작점",
+      "lede": {
+        "images": "텍스트-이미지, 이미지-이미지, 참조 이미지",
+        "video": "텍스트-비디오, 이미지-비디오",
+        "threed": "한 장의 이미지에서 3D 객체 하나를 만듭니다",
+        "tts": "텍스트-음성, 모델이 음성을 복제하면 저장된 음성",
+        "sound": "설명에서 음악과 소리",
+        "transform": "녹음 정리 또는 음성 변경",
+        "diarization": "누가 언제 말했는지 확인"
+      },
+      "sources": {
+        "startImage": "이미지에서 시작",
+        "endImage": "종료 이미지",
+        "chosen": "선택한 파일",
+        "audio": "오디오",
+        "reference": "참조"
+      },
+      "fields": {
+        "prompt": "텍스트",
+        "model": "모델",
+        "size": "크기",
+        "count": "개수",
+        "steps": "단계",
+        "seed": "시드",
+        "negative": "네거티브 프롬프트",
+        "duration": "길이",
+        "fps": "fps",
+        "frames": "프레임",
+        "cfg": "CFG",
+        "quality": "품질",
+        "background": "배경",
+        "voice": "음성",
+        "instructions": "출력",
+        "mode": "모드",
+        "caption": "캡션",
+        "lyrics": "가사",
+        "bpm": "BPM",
+        "key": "키",
+        "language": "언어",
+        "timesignature": "박표",
+        "instrumental": "반주",
+        "think": "생각 모드",
+        "params": "매개변수",
+        "speakers": "화자",
+        "detail": "디테일"
+      },
+      "changedFrom": "이 버전에서 변경됨:",
+      "edited": "수정됨",
+      "runAgain": "다시 실행",
+      "useIn": "사용 위치",
+      "rerun": "편집하여 다시 실행",
+      "lineage": "계보",
+      "download": "다운로드",
+      "tools": "결과 작업",
+      "from": "출처",
+      "fromGone": "이 브라우저에 더 이상 없는 결과물({{edge}})에서",
+      "failed": {
+        "title": "완료되지 않았습니다",
+        "note": "프롬프트와 설정은 그대로 있습니다.",
+        "retry": "다시 시도",
+        "traces": "자세한 내용은 트레이스를 확인하세요"
+      },
+      "strip": {
+        "title": "최근 결과물",
+        "allWork": "모든 작업",
+        "noFavourites": "즐겨찾기가 없습니다. 결과물에 별을 눌러 여기에 보관하세요."
+      },
+      "auto": "자동",
+      "sound": {
+        "more": "추가 옵션",
+        "generated": "사운드 생성됨",
+        "noCaption": "캡션 또는 가사를 입력하세요"
+      },
+      "transform": {
+        "noModel": "모델을 선택해 주세요",
+        "noAudio": "오디오 파일을 선택하세요",
+        "done": "오디오가 변환됨",
+        "inputGone": "실행에 사용한 오디오가 더 이상 서버에 없습니다. 다시 추가하여 실행하세요.",
+        "loadReference": "먼저 참조를 로드하세요",
+        "noMic": "이 브라우저에서는 마이크를 노출하지 않습니다",
+        "recorded": "참향의 에코로 마이크를 녹음했습니다. 변환을 눌러 에코 제거를 테스트하세요.",
+        "echoFailed": "에코 테스트 실패: {{message}}",
+        "recording": "녹음 {{seconds}}초",
+        "whyAudio": "먼저 오디오 파일을 추가하세요",
+        "waiting": "변환을 기다리는 오디오",
+        "paramCount_one": "{{count}}개 매개변수",
+        "paramCount_other": "{{count}}개 매개변수"
+      },
+      "threed": {
+        "whyImage": "먼저 이미지를 추가하세요"
+      },
+      "choose": "선택",
+      "replace": "바꾸기",
+      "dropHint": "또는 여기에 끌어다 놓으세요",
+      "diarization": {
+        "whyFile": "먼저 녹음 파일을 선택하세요",
+        "hint": "오디오 또는 비디오, 또는 여기에 끌어다 놓으세요",
+        "timeline": "{{length}} 동안 {{count}}명 화자의 타임라인",
+        "segmentCount_one": "{{count}}개 구간",
+        "segmentCount_other": "{{count}}개 구간",
+        "talk": "{{seconds}}초 발언, {{percent}}%",
+        "notKept": "녹음과 트랜스크립트는 저장되지 않으므로 이번 실행의 요약만 표시됩니다. 파일로 다시 실행하면 타임라인을 확인할 수 있습니다.",
+        "empty": "누가 언제 말했는지 보려면 녹음 파일을 선택하세요"
+      }
+    },
+    "upscale": {
+      "model": "업스케일링 모델",
+      "scale": "배율",
+      "source": "소스 이미지",
+      "loading": "업스케일링 중…",
+      "failed": "업스케일링 실패: {{message}}",
+      "noResult": "출력 이미지가 반환되지 않았습니다."
     }
   },
   "image": {
@@ -116,7 +477,17 @@
     "toasts": {
       "noText": "텍스트를 입력해 주세요",
       "noModel": "모델을 선택해 주세요",
-      "generateFailed": "생성에 실패했습니다"
+      "generateFailed": "생성에 실패했습니다",
+      "generated": "음성이 생성됨"
+    },
+    "voiceLibrary": {
+      "cloningReady": "음성 복제",
+      "loading": "저장된 페르소나 로드 중…",
+      "modelDefault": "모델 기본값 사용",
+      "empty": "아직 저장된 페르소나가 없습니다.",
+      "create": "페르소나 만들기",
+      "manage": "페르소나 라이브러리 관리",
+      "namedVoiceHint": "이 모델은 참조 오디오 프로필을 지원하지 않습니다. 백엔드에서 지원하는 화자의 이름은 입력할 수 있습니다."
     }
   },
   "sound": {
@@ -132,7 +503,15 @@
       "lyricsPlaceholder": "보컬 생성을 위한 가사",
       "advanced": "고급 설정",
       "seed": "시드",
-      "seedPlaceholder": "랜덤"
+      "seedPlaceholder": "랜덤",
+      "instrumental": "반주",
+      "bpm": "BPM",
+      "timesignature": "박표",
+      "keyscale": "키/음계",
+      "vocalLanguagePlaceholder": "예: 영어",
+      "caption": "캡션",
+      "simple": "간단",
+      "thinkMode": "Think 모드"
     },
     "actions": {
       "generate": "생성",
@@ -143,6 +522,16 @@
       "noPrompt": "프롬프트를 입력해 주세요",
       "noModel": "모델을 선택해 주세요",
       "generateFailed": "생성에 실패했습니다"
+    },
+    "expansion": {
+      "label": "프롬프트 확장 모델",
+      "placeholder": "모델 또는 백엔드 기본값 선택",
+      "backendDefault": "백엔드 기본값",
+      "choose": "채팅 모델 또는 백엔드 기본값을 선택하여 계속합니다.",
+      "loading": "설치된 채팅 모델을 불러오는 중…",
+      "error": "채팅 모델을 불러올 수 없습니다. 백엔드 기본값을 선택하거나 이 탭으로 돌아와서 다시 시도하세요.",
+      "noChat": "설치된 채팅 모델이 없습니다. 백엔드 기본값을 선택하여 오디오 백엔드를 사용하세요.",
+      "help": "채팅 모델은 설명을 스타일과 가사로 확장합니다. 백엔드 기본값은 오디오 백엔드의 기존 프롬프트 동작을 사용합니다."
     }
   },
   "talk": {
@@ -189,7 +578,302 @@
   },
   "request": {
     "heading": "Request",
-    "copyCurl": "Copy as curl",
+    "copyCurl": "curl로 복사",
     "copied": "Copied"
+  },
+  "threed": {
+    "title": "3D 생성",
+    "animation": {
+      "skeletonHint": "메시나 스킨 없이 애니메이션 스켈레톤을 생성합니다.",
+      "preview": "애니메이션 스켈레톤 미리보기",
+      "pause": "일시정지",
+      "play": "재생",
+      "reset": "보기 재설정",
+      "timeline": "타임라인",
+      "zoom": "확대/축소",
+      "inputTooLong": "입력이 {{limit}}바이트 한도를 초과합니다.",
+      "fileTooLarge": "선택한 파일이 너무 큽니다.",
+      "readFailed": "선택한 파일을 읽을 수 없습니다."
+    },
+    "labels": {
+      "model": "모델",
+      "image": "입력 이미지",
+      "quality": "품질",
+      "quality_auto": "자동(최고 가용 품질)",
+      "quality_coarse": "거친 미리보기(빠름)",
+      "quality_512": "512³ 정밀",
+      "quality_1024": "1024³ 캐스케이드(느림)",
+      "background": "배경",
+      "background_auto": "단색 배경 자동 제거",
+      "background_keep": "원본 유지",
+      "background_black": "검은색 제거",
+      "background_white": "흰색 제거",
+      "advanced": "고급 설정",
+      "steps": "형태 스텝",
+      "textureSteps": "머티리얼 스텝",
+      "guidance": "가이던스",
+      "seed": "시드",
+      "seedPlaceholder": "랜덤"
+    },
+    "actions": {
+      "generate": "생성",
+      "generating": "생성 중...",
+      "remesh": "리메싱 적용",
+      "remeshing": "리메싱 적용 중...",
+      "showOriginal": "원본 표시",
+      "download": "GLB 다운로드"
+    },
+    "remesh": {
+      "title": "방수 인쇄 리메시",
+      "detail": "리메시 디테일",
+      "coarser": "거친 · 빠른",
+      "finer": "섬세한 · 느린",
+      "hint": "디테일이 가장 작은 보존 특징을 제어합니다. 외곽 오프셋이 이를 자동으로 따릅니다.",
+      "ready": "방수 리메시 모델 미리보기입니다. 이것이 다운로드될 버전입니다."
+    },
+    "viewer": {
+      "wireframe": "와이어프레임",
+      "autoRotate": "자동 회전",
+      "noWebgl": "이 브라우저에서는 WebGL2를 사용할 수 없습니다 — GLB를 다운로드하여 다른 곳에서 보세요.",
+      "contextLost": "3D 보기에서 GPU 컨텍스트가 손실되었습니다 — 페이지를 새로 고쳐 복원하세요.",
+      "stats": "{{verts}}개 정점 · {{tris}}개 삼각형",
+      "hint": "드래그: 회전 · 핀치/휠: 확대/축소 · 두 손가락/오른쪽 드래그: 이동 · 더블 클릭: 재설정"
+    },
+    "empty": "생성된 3D 모델이 여기에 표시됩니다",
+    "toasts": {
+      "noImage": "입력 이미지를 제공하세요",
+      "noModel": "모델을 선택해 주세요",
+      "noResults": "모델이 생성되지 않음"
+    }
+  },
+  "voiceLibrary": {
+    "title": "음성",
+    "subtitle": "녹음과 그 정확한 트랜스크립트. 참조 오디오를 수락하는 TTS 모델에서 이를 사용하여 음성을 낼 수 있습니다.",
+    "loadFailed": "음성을 불러올 수 없음",
+    "loading": "저장된 페르소나 로드 중…",
+    "listLabel": "저장된 음성 페르소나",
+    "status": {
+      "ready": "준비됨"
+    },
+    "summary": {
+      "label": "음성 라이브러리 상태",
+      "profiles": "저장된 페르소나",
+      "modelsReady_one": "호환 모델 {{count}}개 준비 완료",
+      "modelsReady_other": "{{count}}개의 호환 모델 준비 완료",
+      "noModels": "호환 모델이 설치되어 있지 않음"
+    },
+    "search": {
+      "label": "음성 프로필 검색",
+      "placeholder": "음성, 언어 또는 트랜스크립트 검색"
+    },
+    "filters": {
+      "language": "언어별 필터",
+      "allLanguages": "모든 언어"
+    },
+    "empty": {
+      "title": "아직 음성이 없음",
+      "body": "동의한 참조 클립을 녹음하거나 업로드하고 정확한 트랜스크립트를 추가한 후, 호환되는 텍스트-음성 모델에서 해당 음성을 재사용할 수 있습니다."
+    },
+    "noResults": {
+      "title": "해당 필터와 일치하는 음성이 없음",
+      "body": "다른 검색을 시도하거나 모든 언어를 표시합니다."
+    },
+    "detail": {
+      "eyebrow": "참조 녹음 및 정확한 트랜스크립트",
+      "close": "닫기",
+      "emptyTitle": "음성을 선택하여 상세 정보 확인",
+      "emptyBody": "참조 오디오, 트랜스크립트, 호환성 및 동의 세부 정보가 여기에 표시됩니다.",
+      "referenceAudio": "참조 오디오",
+      "transcript": "참조 트랜스크립트"
+    },
+    "metadata": {
+      "language": "언어",
+      "languageUnknown": "지정되지 않음",
+      "duration": "길이",
+      "sampleRate": "샘플 레이트",
+      "created": "생성일"
+    },
+    "consent": {
+      "label": "허가",
+      "confirmed": "동의 확인됨",
+      "confirmedAt": "{{date}}에 확인됨"
+    },
+    "modelSetup": {
+      "title": "음성 복제 모델 설치",
+      "body": "이 음성은 준비되었지만 참조 오디오를 수락하는 모델이 필요합니다. 이 서버에서 검증된 모델 중 하나를 선택하세요.",
+      "loading": "갤러리에서 호환 모델을 찾는 중…",
+      "backendUnknown": "설치 중 선택된 백엔드",
+      "install": "설치",
+      "installing": "설치 중…",
+      "loadFailed": "호환 추천을 불러올 수 없습니다.",
+      "noneAvailable": "구성된 갤러리에서 설치되지 않은 호환 모델을 사용할 수 없습니다.",
+      "capabilityNote": "추천은 모델 기능 메타데이터에서 제공되며 브라우저 측 모델 목록이 아닙니다."
+    },
+    "api": {
+      "title": "API 사용 및 호환 모델",
+      "summary": "브라우저 외부에서 이 음성 사용 또는 모델 지원 확인",
+      "body": "각 음성 요청에 프로필의 안정적인 음성 URI를 보냅니다. LocalAI는 생성 시 비공개 참조 오디오와 트랜스크립트를 해결하며 모델 설정은 변경되지 않습니다.",
+      "compatibleModels": "호환된 설치 모델",
+      "noInstalledModels": "아직 없음. 이 요청을 보내기 전에 서버에서 검증된 모델 중 하나를 설치하세요.",
+      "curlExample": "cURL 예시",
+      "copy": "요청 복사",
+      "endpointNote": "동일한 모델, 입력 및 음성 필드가 POST /tts에서도 작동합니다."
+    },
+    "actions": {
+      "create": "음성 추가",
+      "createFirst": "첫 번째 음성 추가",
+      "retry": "다시 시도",
+      "clearFilters": "필터 지우기",
+      "useInTTS": "텍스트-음성에서 사용",
+      "delete": "음성 삭제",
+      "installModel": "호환 모델 설치",
+      "browseModels": "모든 모델 찾아보기"
+    },
+    "deleteDialog": {
+      "title": "이 음성을 삭제하시겠습니까?",
+      "message": "\"{{name}}\" 및 참조 오디오가 영구적으로 삭제됩니다. 이 음성으로 설정된 모델은 변경되지 않습니다.",
+      "deleting": "삭제 중…"
+    },
+    "toasts": {
+      "deleted": "{{name}} 삭제됨",
+      "installStarted": "{{name}} 설치 중. 진행 상황은 운영에서 확인할 수 있습니다.",
+      "installFailed": "설치를 시작할 수 없음: {{message}}",
+      "apiCopied": "API 요청 복사됨",
+      "copyFailed": "API 요청을 복사할 수 없음"
+    }
+  },
+  "voiceCreate": {
+    "title": "음성 추가",
+    "subtitle": "음성 프로필은 하나 이상의 깨끗한 참조 클립과 정확한 트랜스크립트입니다. 참조 오디오를 수락하는 텍스트-음성 모델에서 이를 사용하여 음성을 생성할 수 있습니다.",
+    "references": {
+      "add": "다른 참조 추가",
+      "additional": "참조 {{number}}",
+      "remove": "제거"
+    },
+    "sections": {
+      "reference": {
+        "title": "참조 오디오",
+        "body": "브라우저에서 녹음하거나 기존 클립을 업로드합니다. 음성은 깨끗하고 자연스러우며 한 명의 화자여야 합니다."
+      },
+      "details": {
+        "title": "신원 및 트랜스크립트",
+        "body": "음성에 알아볼 수 있는 이름을 부여하고, 필러 및 구두점까지 클립을 정확히 전사합니다."
+      },
+      "consent": {
+        "title": "승인",
+        "body": "음성 복제는 민감할 수 있습니다. 이 참조가 저장되기 전에 허가를 확인하세요."
+      }
+    },
+    "audio": {
+      "label": "음성 참조",
+      "normalizing": "안전한 PCM WAV 준비 중…",
+      "preview": "정규화된 참조",
+      "tooLarge": "이 파일은 50MiB보다 큽니다.",
+      "durationError": "참조 오디오는 1초에서 2분 사이여야 합니다.",
+      "decodeError": "이 브라우저에서 선택한 오디오 파일을 디코딩할 수 없습니다.",
+      "qualityReady": "권장 길이",
+      "qualityHint": "6–30초가 더 나은 복제를 생성합니다"
+    },
+    "fields": {
+      "name": "음성 이름",
+      "namePlaceholder": "예: 다큐멘터리 내레이터",
+      "language": "언어(선택 사항)",
+      "languagePlaceholder": "예: en-US",
+      "description": "설명(선택)",
+      "descriptionPlaceholder": "어조, 출처 또는 용도",
+      "transcript": "정확한 트랜스크립트",
+      "transcriptPlaceholder": "참조 클립에서 말한 모든 단어를 입력…",
+      "transcriptHint": "녹음을 정확히 일치시킵니다. 문법을 수정하거나 일시 정지 및 필러를 제거하지 마세요."
+    },
+    "consent": {
+      "title": "이 음성을 복제하는 데 동의합니다",
+      "body": "화자의 동의 또는 합법적 근거를 가지고 있으며, 이 녹음음을 합성 음성 저장 및 사용하는 데 동의합니다."
+    },
+    "readiness": {
+      "title": "프로필 준비 상태",
+      "body": "모든 필수 항목이 완료되면 텍스트-음성에서 음성을 사용할 수 있습니다.",
+      "audio": "유효한 PCM-WAV 참조",
+      "quality": "6–30초 품질 구간",
+      "name": "알아볼 수 있는 음성 이름",
+      "transcript": "정확한 참조 트랜스크립트",
+      "consent": "승인 확인됨"
+    },
+    "privacy": {
+      "title": "기본적으로 비공개. ",
+      "body": "참조 오디오는 LocalAI의 데이터 디렉터리에 제한된 파일 권한으로 저장되며 모델 폴더 경로로 노출되지 않습니다."
+    },
+    "actions": {
+      "back": "라이브러리로 돌아가기",
+      "cancel": "취소",
+      "save": "음성 저장",
+      "saving": "저장 중…"
+    },
+    "toasts": {
+      "created": "{{name}}을(를) 사용할 준비가 되었습니다"
+    }
+  },
+  "audioTransform": {
+    "title": "오디오 변환",
+    "labels": {
+      "model": "모델",
+      "audio": "오디오(필수)",
+      "reference": "참고 자료(선택)",
+      "referenceHelp": "에코 캔슬레이션용 루프백/원거리 신호, 음성 변환용 대상 화자. 비워 두면 조건 없는 변환을 수행합니다.",
+      "advancedParameters": "고급 매개변수",
+      "advancedParametersHelp": "백엔드별(한 줄에 하나씩 key=value, 예: noise_gate=true)",
+      "advancedParametersPlaceholder": "# 선택 사항. LocalVQE의 경우:\n# noise_gate=true\n# noise_gate_threshold_dbfs=-50"
+    },
+    "input": {
+      "upload": "업로드",
+      "uploadDescription": "파일을 여기에 놓거나",
+      "uploadBrowse": "찾아보기",
+      "record": "기록",
+      "startRecording": "녹음 시작",
+      "stop": "중지",
+      "encoding": "인코딩 중...",
+      "clear": "지우기",
+      "microphoneUnavailable": "이 브라우저에서는 마이크 캡처를 사용할 수 없습니다.",
+      "echoNotice": "브라우저는 일반적으로 기본적으로 자체 WebRTC 에코 캔슬레이션 및 노드 억제 기능을 적용합니다. 이 경우 일반적으로 원시 오디오에서 LocalVQE를 실행하는 것보다 성능이 좋지 않습니다.",
+      "echoTest": "에코 테스트(참고 자료 재생 중 마이크 녹음)",
+      "stopEchoTest": "에코 테스트 중지"
+    },
+    "result": {
+      "audio": "오디오",
+      "reference": "참조",
+      "inputSpectrum": "입력 스펙트럼",
+      "outputSpectrum": "출력 스펙트럼",
+      "outputSpectrumHint": "감쇠 비교 변환",
+      "output": "출력"
+    },
+    "actions": {
+      "transform": "변환",
+      "processing": "처리 중..."
+    },
+    "empty": "변환할 오디오 파일(및 선택적 참고 자료) 선택"
+  },
+  "diarization": {
+    "title": "화자 분리",
+    "subtitle": "녹음을 업로드하여 누가 언제 말했는지 확인하세요. 깨끗한 음성을 미리 보고 음성을 기억하세요.",
+    "model": "모델",
+    "recording": "녹음",
+    "optIn": "화자 정보 저장 준비",
+    "warning": "저장한 음성은 이 서버의 모든 사용자가 공유하며 서버를 다시 시작하면 사라집니다. 음성은 자동으로 저장되지 않습니다.",
+    "manage": "저장된 음성 관리",
+    "running": "분리 중…",
+    "run": "분리",
+    "unsupported": "화자 인코더가 있고 프로필을 지원하는 모델을 선택하세요. 일반 화자 분리를 실행하려면 “화자 정보 저장 준비”를 끄세요.",
+    "previewError": "이 녹음을 재생할 수 없습니다. 브라우저가 오디오 형식을 지원하는지 확인하세요.",
+    "speakers": "화자",
+    "segments": "세그먼트",
+    "duration": "깨끗한 음성: {{seconds}}초",
+    "preview": "미리 보기 {{number}}",
+    "insufficient": "충분한 깨끗한 음성이 없거나 사용 가능한 프로필이 없습니다. 더 길고 중복 없는 음성이 있는 녹음을 시도하세요.",
+    "nameAndRemember": "이름 지정 및 저장",
+    "name": "이름",
+    "saving": "저장 중…",
+    "remember": "Remember",
+    "cancel": "취소",
+    "stop": "미리 보기 중지",
+    "missingProfiles": "백엔드가 요청한 화자 프로필을 반환하지 않았습니다."
   }
 }

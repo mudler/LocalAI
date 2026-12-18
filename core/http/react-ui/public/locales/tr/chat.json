@@ -545,7 +545,7 @@
     "fallback_one": "Yerleşik {{skills}} kullanımda: {{name}} eklentisinin kendi yeteneği kapalı veya burada çalışmıyor.",
     "fallback_other": "Yerleşik {{skills}} kullanımda: {{name}} eklentisinin kendi yetenekleri kapalı veya burada çalışmıyor.",
     "fromProject": "Projeden",
-    "pluginGroup": "Plugin: {{name}}",
+    "pluginGroup": "Eklenti: {{name}}",
     "pluginSwitch": "{{name}} bu sohbette kullanılsın",
     "pluginOff": "Bu sohbette kapalı. Yetenekleri, komutları ve bağlayıcıları burada çalışmaz.",
     "pluginNoSkills": "Bu plugin komutlar veya bağlayıcılar ekler, yetenek eklemez."
@@ -1239,5 +1239,14 @@
     "closed": "Bu eylemler sona erdi.",
     "gone": "Bu eylem artık kullanılamıyor.",
     "failed": "Seçim kaydedilemedi."
+  },
+  "wait": {
+    "agent": "<b>Bekleniyor:</b> Bu ajanın {{going}} / {{limit}} çalıştırması etkin. Sizinki biri bittiğinde başlar.",
+    "server": "<b>Bekleniyor:</b> Bu sunucudaki {{going}} / {{limit}} ajan çalıştırması etkin. Sizinki biri bittiğinde başlar.",
+    "next": "Sırada bir sonraki. {{since}} beri bekleniyor.",
+    "place": "Sırada {{place}} sıra. {{since}} beri bekleniyor.",
+    "stop": "Beklemeyi durdur",
+    "placeholder": "Mesajınız sırada. Yine de yazabilirsiniz; bu mesajdan sonra gönderilir.",
+    "lapsed": "Başlamadı: Bu ajanın boş çalıştırması için {{minutes}} dakika bekledi ve vazgeçti. Mesajınız saklandı."
   }
 }

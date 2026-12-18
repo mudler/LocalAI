@@ -66,16 +66,16 @@
   },
   "list": {
     "label": "সংগ্রহসমূহ",
-    "countAll_one": "{{count}} collection",
-    "countAll_other": "{{count}} collections",
-    "countOf": "{{shown}} of {{total}} collections",
+    "countAll_one": "{{count}} টি সংগ্রহ",
+    "countAll_other": "{{count}} টি সংগ্রহ",
+    "countOf": "{{total}} কালেকশনের মধ্যে {{shown}}",
     "menu": "{{name}}-এর জন্য পদক্ষেপ"
   },
   "pane": {
     "back": "সমস্ত সংগ্রহ",
     "pick": "কোনো সংগ্রহ নির্বাচন করুন: সেটি অনুসন্ধান করতে, তাতে যোগ করতে, অথবা দেখতে কে এটি ব্যবহার করে।",
     "counts": "{{files}} ফাইল, {{sources}} ওয়েব উৎস",
-    "failed": "{{count}} failed",
+    "failed": "{{count}}টি ব্যর্থ হয়েছে",
     "addSource": "উৎস যোগ করুন",
     "addFile": "ফাইল যোগ করুন"
   },
@@ -128,8 +128,8 @@
     "adding": "ফাইল যোগ করা",
     "loadFailed": "ফাইলগুলো লোড করা যায়নি।",
     "filter": "ফাইল ফিল্টার করুন",
-    "countAll_one": "{{count}} file",
-    "countAll_other": "{{count}} files",
+    "countAll_one": "{{count}} ফাইল",
+    "countAll_other": "{{count}} ফাইল",
     "countOf": "{{shown}} ফাইলের {{total}}",
     "noMatch": "কোনও ফাইল মেলে না।"
   },

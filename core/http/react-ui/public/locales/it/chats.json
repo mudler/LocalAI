@@ -401,7 +401,25 @@
     "noAddonAccounts": "Non è installato nessun add-on di account.",
     "noAddonAccountsHint": "Un add-on di account collega un servizio alle tue chat e ai tuoi agenti. Installane uno dalla galleria degli add-on per aggiungere una connessione.",
     "noAddonMessaging": "Non è installato nessun add-on di messaggistica.",
-    "noAddonMessagingHint": "Un add-on di messaggistica porta i messaggi di una piattaforma di chat. Installane uno dalla galleria degli add-on per aggiungere un collegamento."
+    "noAddonMessagingHint": "Un add-on di messaggistica porta i messaggi di una piattaforma di chat. Installane uno dalla galleria degli add-on per aggiungere un collegamento.",
+    "empty": "Ancora nessun connettore.",
+    "agentOf": "Agente: {{name}}",
+    "accepts": "Accetta: {{who}}",
+    "modes": {
+      "anyone": "chiunque",
+      "nobody": "nessuno ancora",
+      "listed_one": "1 mittente elencato",
+      "listed_other": "{{count}} mittenti elencati"
+    },
+    "on": "Attivo",
+    "onFor": "{{name}} su",
+    "intro": "Un connettore collega una piattaforma di messaggistica alle tue chat, così le persone possono parlare con uno dei tuoi agenti da lì. Ogni piattaforma deriva da un add-on connettore.",
+    "manage": "Aggiungi o modifica i binding",
+    "noAddon": "Nessun add-on connettore è installato.",
+    "noAddonHint": "Un add-on connettore trasporta i messaggi di una piattaforma come Telegram. Installane uno dalla galleria degli add-on per aggiungere un binding.",
+    "gallery": "Apri la galleria degli add-on",
+    "inactive": "Non in esecuzione: {{reason}}.",
+    "bindingsOf": "Binding di {{name}}"
   },
   "tools": {
     "commands": {
@@ -626,7 +644,13 @@
       }
     },
     "fromProject": "Dal progetto",
-    "fromProjectTitle": "Il progetto collega questo strumento, quindi qui è sempre attivo. Per disattivarlo, scollegalo nel progetto."
+    "fromProjectTitle": "Il progetto collega questo strumento, quindi qui è sempre attivo. Per disattivarlo, scollegalo nel progetto.",
+    "summary": "Strumenti ({{on}} di {{total}} attivi)",
+    "addons": "Add-on",
+    "servers": "Server MCP del modello",
+    "connectors": "I tuoi connettori",
+    "manage": "Gestisci connettori",
+    "tools": "{{count}} strumenti"
   },
   "vision": {
     "describedBy": "Questo modello non può guardare le immagini. Scegli un altro modello, oppure l'immagine sarà descritta da {{model}}.",
@@ -1691,7 +1715,19 @@
       "stopped": "Interrotto",
       "failed": "Non riuscito",
       "expired": "Scaduto"
-    }
+    },
+    "label": "Sotto-agenti",
+    "title": "I sub-agenti di questa chat",
+    "heading": "{{running}} in esecuzione, al massimo {{limit}} in background",
+    "running": "In esecuzione",
+    "untitled": "Sub-agente",
+    "show": "Mostra",
+    "hide": "Nascondi",
+    "stop": "Annulla",
+    "loading": "Sto leggendo...",
+    "empty": "Ancora niente.",
+    "task": "Compito",
+    "answer": "Risposta"
   },
   "connectionsTabs": {
     "label": "Sezioni delle connessioni",
@@ -1702,7 +1738,68 @@
   "triggersPage": {
     "runLimit": "Limite di tempo di un'esecuzione",
     "presets": {
-      "event": "Quando arriva un evento"
+      "event": "Quando arriva un evento",
+      "daily": "Ogni giorno",
+      "weekdays": "Ogni giorno feriale",
+      "weekly": "Determinati giorni della settimana",
+      "monthly": "Una volta al mese",
+      "hourly": "Ogni ora",
+      "everyHours": "Ogni poche ore",
+      "everyMinutes": "Ogni pochi minuti",
+      "once": "Una volta",
+      "cron": "Avanzate (cron)",
+      "file": "Quando arriva un file"
+    },
+    "title": "Trigger",
+    "new": "Nuovo trigger",
+    "edit": "Modifica trigger",
+    "intro": "Un trigger avvia una chat al posto tuo, da sé: a un orario, o quando un file arriva in una cartella. Ogni esecuzione è una chat ordinaria che puoi aprire e annullare.",
+    "name": "Nome",
+    "when": "Quando",
+    "time": "Ora",
+    "dayOfMonth": "Giorno del mese",
+    "date": "Data",
+    "minute": "Minuto dopo l'ora",
+    "everyHours": "Ogni (ore)",
+    "everyMinutes": "Ogni (minuti)",
+    "cron": "Cron (cinque campi)",
+    "zone": "Fuso orario",
+    "days": "Giorni",
+    "folder": "Cartella nei tuoi file",
+    "quiet": "Periodo di quiete (secondi)",
+    "prompt": "Cosa fare",
+    "agent": "Agente",
+    "dailyCap": "Esecuzioni al giorno",
+    "on": "Attivo",
+    "onFor": "{{name}} su",
+    "runNow": "Esegui ora",
+    "runs": "Esecuzioni",
+    "noRuns": "Ancora nessuna esecuzione.",
+    "neverRan": "Mai eseguito",
+    "openChat": "Apri la chat",
+    "next": "prossimo {{time}}",
+    "nextRuns": "Prossimo: {{times}}",
+    "empty": "Ancora nessun trigger.",
+    "noAgentNote": "Senza un agente, un'esecuzione usa il modello e le scelte della chat che l'ha creata, e nessuno strumento che agisce contemporaneamente. Scegli un agente per dargli di più.",
+    "proposals": "Proposto da una chat",
+    "proposalsNote": "Una proposta non fa nulla finché non la confermi.",
+    "confirm": "Conferma",
+    "dismiss": "Ignora",
+    "status": {
+      "queued": "In attesa",
+      "running": "In esecuzione",
+      "done": "Completato",
+      "failed": "Non riuscito",
+      "skipped": "Ignorato"
+    },
+    "day": {
+      "mon": "Lun",
+      "tue": "Mar",
+      "wed": "Mer",
+      "thu": "Gio",
+      "fri": "Ven",
+      "sat": "Sab",
+      "sun": "Dom"
     }
   },
   "sandboxProfile": {
@@ -2032,9 +2129,218 @@
       "reviewUnavailable": "Il componente aggiuntivo è disattivato o non può mostrare qui la sua approvazione, quindi questa modifica non si può aprire dalla chat.",
       "held_one": "1 modifica attende la tua conferma",
       "held_other": "{{count}} modifiche attendono la tua conferma"
+    },
+    "running": "In esecuzione",
+    "failed": "Non riuscito",
+    "undo": "Annulla",
+    "undoing": "Annullando.",
+    "undoDone": "Annullato.",
+    "undoAlready": "Già annullato.",
+    "undoStale": "Non annullato. I dati sono cambiati dopo questa modifica, quindi annullarla sovrascriverebbe il lavoro successivo. {{detail}}",
+    "undoNotFound": "Non annullato. Il registro di questa modifica è gone.",
+    "undoExpired": "Non annullato. Questa modifica è troppo vecchia per essere annullata.",
+    "undoCannot": "Non annullato. {{detail}}",
+    "undoDenied": "Non annullato. Il tuo ruolo su questi dati non lo consente.",
+    "undoUnknown": "Non sono sicuro che l'annullamento sia andato a buon fine. Premi Annulla per verificare; non verrà eseguito due volte.",
+    "undoUnavailable": "Non annullato. Impossibile raggiungere l'add-on.",
+    "refused": {
+      "anAddon": "l'add-on",
+      "not_permitted": "Non hai l'autorizzazione {{addon}} necessaria per questo. Non è nulla stato modificato. Un amministratore può concederla.",
+      "resource_unreachable": "{{addon}} non ha trovato quella risorsa, oppure non hai accesso. Nulla è stato modificato.",
+      "not_running": "{{addon}} está iniciando o detenido, por lo que no se ha enviado nada. Inténtalo de nuevo en un momento.",
+      "invalid_request": "{{addon}} ha rifiutato la richiesta:",
+      "said": "Diceva: {{message}}"
     }
   },
   "confirmDelete": {
-    "workflow": "Il flusso, le sue esecuzioni e il suo avvio vengono eliminati."
+    "workflow": "Il flusso, le sue esecuzioni e il suo avvio vengono eliminati.",
+    "title": "Eliminare {{name}}?",
+    "chat": "La chat e i suoi messaggi sono eliminati definitivamente.",
+    "agent": "Le chat che usano questo agente vengono conservate. I trigger che lo usano smettono di funzionare.",
+    "trigger": "Il trigger si interrompe e la sua cronologia di esecuzioni viene eliminata.",
+    "skill": "La skill viene eliminata definitivamente.",
+    "confirm": "Elimina",
+    "pending": "Elimina",
+    "mcp": "Il connettore viene eliminato con il suo token salvato, intestazioni e ambiente. Un agente salvato che lo nomina non può più usarlo.",
+    "task": "L'attività viene eliminata. I suoi job restano fino alla scadenza della retention.",
+    "connector": "Il connettore si interrompe e le sue impostazioni vengono eliminate."
+  },
+  "title": "Chat",
+  "list": {
+    "new": "Nuova chat",
+    "label": "Le tue chat",
+    "empty": "Nessuna chat ancora.",
+    "untitled": "Nuova chat",
+    "delete": "Elimina chat",
+    "deleteNamed": "Elimina chat {{title}}",
+    "toggle": "Chat",
+    "working": "In corso",
+    "agentPicker": "Agente",
+    "noAgent": "Nessun agente",
+    "agents": "Agenti",
+    "triggers": "Trigger",
+    "library": "Libreria",
+    "automation": "Automazione",
+    "files": "File",
+    "inbox": "Posta in arrivo",
+    "automatic": "Avviata da un trigger",
+    "unread": "Da leggere",
+    "connectors": "Connettori"
+  },
+  "empty": {
+    "title": "Inizia una chat",
+    "body": "Scegli un modello e chiedi qualsiasi cosa. Puoi continuare a scrivere mentre lavora."
+  },
+  "model": "Modello",
+  "transcript": "Conversazione",
+  "composer": {
+    "label": "Messaggio",
+    "placeholder": "Messaggio. Invio invia, Maiuscole+Invio aggiunge una riga.",
+    "send": "Invia",
+    "stop": "Annulla",
+    "sendNow": "Invia ora"
+  },
+  "pending": {
+    "header_one": "1 messaggio in attesa",
+    "header_other": "{{count}} messaggi in attesa",
+    "note": "Raggiungono il modello insieme, in ordine, al suo prossimo passo.",
+    "afterStop": "Hai interrotto il turno. Questi messaggi ti aspettano.",
+    "afterFailure": "Il turno è terminato prima del previsto. Questi messaggi ti aspettano.",
+    "edit": "Modifica",
+    "cancel": "Annulla",
+    "save": "Salva",
+    "discard": "Scarta"
+  },
+  "status": {
+    "working": "In corso…",
+    "stopped": "Interrotto",
+    "failed": "L’ultimo turno non è riuscito.",
+    "interrupted": "L'ultimo turno è stato interrotto.",
+    "done": "Completato"
+  },
+  "app": {
+    "title": "Vista interattiva di {{tool}}",
+    "loading": "Caricamento della vista",
+    "unavailable": "La vista non ha potuto essere caricata ({{reason}}). Ecco il risultato come testo.",
+    "notRead": "il risultato non ha potuto essere letto ora; la pagina è stata provata di nuovo quando il turno finisce",
+    "suggests": "L'app suggerisce questo messaggio",
+    "send": "Invia",
+    "dismiss": "Ignora",
+    "wantsLink": "L'app vuole aprire {{host}}",
+    "open": "Apri"
+  },
+  "reasoning": "Pensiero",
+  "notes": {
+    "compacted": "La conversazione è stata compattata per fare spazio (da {{before}} a {{after}} token).",
+    "subAgentDone": "Sotto-agente finito: {{title}}"
+  },
+  "errors": {
+    "send": "Il messaggio non ha potuto essere inviato.",
+    "delete": "Impossibile eliminare la chat.",
+    "dismiss": "Ignora"
+  },
+  "memoryNotice": "Le chat vengono conservate solo in memoria. Si perdono al riavvio del server.",
+  "attach": {
+    "button": "Allega un file",
+    "busy": "I file vengono inviati con un messaggio che avvia un turno. Attendi la fine di questo o interrompilo.",
+    "list": "File allegati",
+    "remove": "Rimuovi {{name}}",
+    "off": "I file sono disattivati su questo server.",
+    "queued": "Un file inviato ora attende con il suo messaggio fino a quando il modello lo prende al prossimo passo."
+  },
+  "skills": {
+    "summary": "Skill ({{on}} di {{total}} attive)",
+    "none": "Ancora nessuna skill.",
+    "manage": "Gestisci le skill",
+    "off": "disattivo per questa chat"
+  },
+  "addons": {
+    "summary": "Add-on ({{on}} di {{total}} attivi)",
+    "tools": "{{count}} strumenti"
+  },
+  "skillsPage": {
+    "title": "Competenze",
+    "intro": "Una skill indica al modello come eseguire un tipo di attività. Le chat elencano le skill che possono usare, e il modello ne legge una quando un'attività corrisponde. Quando due skill hanno lo stesso nome, vince quella più vicina.",
+    "new": "Nuova skill",
+    "edit": "Modifica competenza",
+    "editButton": "Modifica",
+    "delete": "Elimina",
+    "save": "Salva",
+    "cancel": "Annulla",
+    "layer": "Dove",
+    "name": "Nome",
+    "description": "Descrizione",
+    "body": "Istruzioni",
+    "groups": {
+      "personal": "Personale",
+      "folder": "Nelle tue cartelle",
+      "shared": "Condiviso",
+      "builtin": "Integrato"
+    },
+    "shadowed": "Sovrascritto da {{layer}}",
+    "invalid": "Ignorato: {{reason}}",
+    "empty": "Non hai ancora skill.",
+    "back": "Torna alle chat"
+  },
+  "agentsPage": {
+    "title": "Agenti",
+    "new": "Nuovo agente",
+    "edit": "Modifica agente",
+    "intro": "Un agente è un insieme salvato di istruzioni e strumenti. Una chat con un agente riceve solo quanto indicano le sue liste, e solo ciò che puoi usare in quel momento.",
+    "name": "Nome",
+    "description": "Descrizione",
+    "instructions": "Istruzioni",
+    "model": "Modello",
+    "grants": "Ciò che una chat con questo agente può usare. Un elenco vuoto non dà nulla.",
+    "addons": "Add-on",
+    "addonsHint": "ID add-on",
+    "mcp": "Server MCP del modello",
+    "mcpHint": "Nome server dalla configurazione MCP del modello",
+    "collections": "Raccolte",
+    "collectionsHint": "Nome della raccolta",
+    "skills": "Competenze",
+    "skillsHint": "Nome dello skill",
+    "save": "Salva",
+    "cancel": "Annulla",
+    "editButton": "Modifica",
+    "delete": "Elimina",
+    "chat": "LLM",
+    "empty": "Ancora nessun agente.",
+    "noGrants": "Non dà strumenti",
+    "fixModel": "Usa sempre un modello (altrimenti scegli il modello per ogni chat)",
+    "mcpConnectors": "I tuoi connettori MCP",
+    "connectorOff": "disattivata",
+    "connectorGone": "{{id}} (eliminato)",
+    "noConnectors": "Non hai ancora connettori MCP.",
+    "manageConnectors": "Gestisci connettori"
+  },
+  "title_agent": "Agente: {{name}}",
+  "conversionPage": {
+    "title": "Convertito dalla chat precedente",
+    "intro": "La chat precedente, gli agenti, le attività e gli skill sono stati convertiti all'avvio di questo server. I trigger sono disattivati finché non li attivi. I connettori non vengono convertiti: aggiungi di nuovo il bot nella pagina Connettori. Una chat conserva quanto è stato detto, non quanto il modello ha ricordato.",
+    "notRun": "Nessuna conversione è stata eseguita su questo server.",
+    "nothing": "Nulla dei tuoi richiedeva una conversione.",
+    "allUsers": "Tutti gli utenti:",
+    "count": {
+      "converted": "{{count}} convertiti",
+      "skipped": "{{count}} ignorati",
+      "failed": "{{count}} non riuscite",
+      "dropped": "{{count}} scartati"
+    },
+    "kind": {
+      "agent": "Agente",
+      "trigger": "Trigger",
+      "skill": "Abilità",
+      "chat": "LLM",
+      "connector": "Connettore"
+    },
+    "status": {
+      "converted": "Convertito",
+      "skipped": "Ignorato",
+      "failed": "Non riuscito",
+      "dropped": "Rimosso"
+    },
+    "openTriggers": "Trigger",
+    "openConnectors": "Connettori"
   }
 }

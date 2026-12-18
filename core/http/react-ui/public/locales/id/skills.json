@@ -13,17 +13,18 @@
     "export": "Ekspor"
   },
   "search": {
-    "placeholder": "Cari skill..."
+    "placeholder": "Cari skill...",
+    "label": "Cari skill"
   },
   "card": {
     "noDescription": "Tidak ada deskripsi",
     "readOnly": "Hanya baca",
-    "editTitle": "Edit skill",
+    "editTitle": "Sunting keterampilan",
     "deleteTitle": "Hapus skill",
-    "invalid": "Skipped: not a valid skill",
+    "invalid": "Dilewati: bukan skill yang valid",
     "invalidWhy": "Skill ini dilewati: {{reason}}",
-    "shadowed": "Hidden by a {{layer}} skill",
-    "shadowedLong": "Hidden by a {{layer}} skill of the same name",
+    "shadowed": "Disembunyikan oleh skill {{layer}}",
+    "shadowedLong": "Disembunyikan oleh skill {{layer}} dengan nama yang sama",
     "providedBy": "Disediakan oleh {{name}}",
     "replacedBy": "Digantikan oleh {{name}}",
     "notActive": "Tidak aktif: skill bawaan yang dipakai",
@@ -38,9 +39,9 @@
   "empty": {
     "title": "Tidak ada skill yang ditemukan",
     "text": "Buat atau impor skill untuk memulai.",
-    "stepWrite": "Write a skill: a name, a line that says when to use it, and the instructions.",
-    "stepTry": "Check it in the list: it shows who uses it and what it says.",
-    "stepAdd": "Add it to an agent when you want it used."
+    "stepWrite": "Tulis skill: nama, baris yang menyatakan kapan digunakan, dan instruksinya.",
+    "stepTry": "Periksa di daftar: terlihat siapa yang menggunakannya dan isinya.",
+    "stepAdd": "Tambahkan ke agen saat ingin digunakan."
   },
   "toasts": {
     "loadFailed": "Gagal memuat skill",
@@ -52,7 +53,7 @@
     "label": "Layer",
     "personal": "Personal",
     "shared": "Shared",
-    "builtin": "Built-in",
+    "builtin": "Bawaan",
     "folder": "Workspace",
     "addon": "Add-on",
     "agent": "Agen",
@@ -60,31 +61,43 @@
   },
   "pane": {
     "loading": "Loading...",
-    "loadFailed": "The skill could not be read.",
-    "tokensExplain": "A chat reads a skill only when a task matches its description, so it adds nothing until then. About {{count}} tokens when read (estimate)."
+    "loadFailed": "Skill tidak dapat dibaca.",
+    "tokensExplain": "Chat membaca skill hanya saat tugas cocok dengan deskripsinya, jadi tidak menambah apa pun sampai saat itu. Sekitar {{count}} token saat dibaca (estimasi).",
+    "back": "Semua skill",
+    "pick": "Pilih skill untuk melihat isinya dan siapa yang menggunakannya.",
+    "tabs": "Bagian skill",
+    "tab": {
+      "overview": "Ikhtisar",
+      "instructions": "Instruksi"
+    },
+    "tokens": "Sekitar {{count}} token",
+    "tokensTitle": "Perkiraan: jumlah karakter dibagi empat",
+    "noContent": "Skill ini tidak memiliki instruksi.",
+    "startsWith": "Dimulai dengan",
+    "showAll": "Tampilkan semua instruksi"
   },
   "edit": {
-    "back": "Back to skills",
-    "titleNew": "New skill",
+    "back": "Kembali ke skill",
+    "titleNew": "Skill baru",
     "titleEdit": "Edit: {{name}}",
-    "basic": "Basic information",
+    "basic": "Informasi dasar",
     "content": "Content",
     "layer": "Layer",
-    "layerHelp": "Personal is yours alone. Shared is read by every user.",
-    "name": "Name (lowercase, hyphens only)",
-    "nameLocked": "Name cannot be changed after creation.",
-    "description": "Description (when to use it)",
-    "descriptionHelp": "A chat reads this line to decide whether the skill fits the task.",
-    "body": "Skill content (markdown)",
+    "layerHelp": "Pribadi hanya milik Anda. Dibagi dibaca oleh semua pengguna.",
+    "name": "Nama (huruf kecil, hanya tanda hubung)",
+    "nameLocked": "Nama tidak dapat diubah setelah pembuatan.",
+    "description": "Deskripsi (kapan digunakan)",
+    "descriptionHelp": "Chat membaca baris ini untuk menentukan apakah skill cocok dengan tugasnya.",
+    "body": "Isi skill (markdown)",
     "cancel": "Cancel",
-    "save": "Save changes",
-    "create": "Create skill",
+    "save": "Simpan perubahan",
+    "create": "Buat skill",
     "saving": "Saving...",
-    "created": "Skill created",
-    "updated": "Skill updated",
-    "required": "A name and a description are required",
-    "saveFailed": "Save failed",
-    "loadFailed": "Failed to load the skill",
+    "created": "Skill dibuat",
+    "updated": "Skill diperbarui",
+    "required": "Nama dan deskripsi diperlukan",
+    "saveFailed": "Gagal menyimpan",
+    "loadFailed": "Gagal memuat skill",
     "readOnly": "Skill ini hanya-baca di sini. Skill bawaan disertakan dengan server, dan skill dari berkas Anda diubah di Berkas.",
     "counter": "{{count}} dari {{max}}",
     "nameInvalid": "Gunakan huruf kecil, angka, dan tanda hubung tunggal.",
@@ -117,6 +130,14 @@
     "countAll_one": "{{count}} skill",
     "countAll_other": "{{count}} skill",
     "countOf": "{{shown}} dari {{total}} skill",
-    "menu": "Tindakan untuk {{name}}"
+    "menu": "Tindakan untuk {{name}}",
+    "label": "Skill",
+    "none": "Tidak ada skill yang cocok."
+  },
+  "filters": {
+    "label": "Tampilkan",
+    "all": "Semua",
+    "used": "Terpakai",
+    "unused": "Belum terpakai"
   }
 }

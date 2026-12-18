@@ -224,7 +224,7 @@
       "urlCredentials": "地址不能包含用户名或密码。",
       "urlQuery": "地址不能包含查询字符串或片段。",
       "either": "精确身份和匹配模式只能选择其一。",
-      "sourceRepository": "Enter an https address, such as https://github.com/owner/repo.",
+      "sourceRepository": "输入 HTTPS 地址，例如 https://github.com/owner/repo。",
       "urlEmpty": "输入索引地址。",
       "mirrors": "每个镜像地址必须以 https://、http://、github:、oci:// 或 file:// 开头，最多允许 8 个。"
     },
@@ -238,7 +238,7 @@
       "requireSignature": "要求签名",
       "url": "目录 URL",
       "identityRegex": "签名者身份匹配模式（可选）",
-      "sourceRepository": "Source repository (optional)",
+      "sourceRepository": "源仓库（可选）",
       "kind": "类型",
       "format": "索引格式",
       "mirrors": "镜像地址"
@@ -253,7 +253,7 @@
       "reference": "管理员在此服务器上配置的凭据名称。切勿在此粘贴令牌或密码。",
       "url": "不含凭据和查询字符串的 https 或 oci:// 地址。",
       "identityRegex": "An anchored pattern, from ^ to $, used instead of the exact identity. Backend libraries use it so builds from master and from tags both verify.",
-      "sourceRepository": "The https address of the repository the signature must be made for, such as https://github.com/owner/repo. LocalAI compares it exactly with the signing certificate.",
+      "sourceRepository": "签名所针对的仓库 HTTPS 地址，例如 https://github.com/owner/repo。LocalAI 将其与签名证书进行精确比对。",
       "format": "资源库索引使用共享的条目结构。模型库索引对应配置参数所指的模型或后端模型库。",
       "mirrors": "备用地址，每行一个。无法获取主地址时依次尝试。"
     },
@@ -453,7 +453,7 @@
     "platform": "平台",
     "selection": "选定为",
     "signatureRequired": "需要签名",
-    "sourceRepository": "Source repository",
+    "sourceRepository": "源仓库",
     "verification": "验证",
     "version": "版本"
   },

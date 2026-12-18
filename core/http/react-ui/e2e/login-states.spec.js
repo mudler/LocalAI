@@ -6,6 +6,30 @@ import { mockAccess } from './access-fixtures.js'
 
 const body = (req) => req.postDataJSON()
 
+test.describe('Italian mobile sign-in', () => {
+  test.use({ locale: 'it-IT', viewport: { width: 390, height: 844 } })
+
+  test('honours an explicit English choice over the browser locale', async ({ page }) => {
+    await mockAccess(page, { status: 'localOnly', statusExtra: { user: null } })
+    await page.goto('/login?lng=en')
+    await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
+  })
+
+  test('keeps both steps and provider options in Italian', async ({ page }) => {
+    await mockAccess(page, { status: 'signedOut', statusExtra: { providers: ['local', 'github'], user: null } })
+    await page.goto('/login')
+    await expect(page.getByRole('heading', { name: 'Accedi' })).toBeVisible()
+    await expect(page.getByRole('img', { name: 'Passaggio 1 di 2' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Continua con GitHub' })).toBeVisible()
+    await page.getByLabel('Email').fill('alice@lab.example')
+    await page.getByRole('button', { name: 'Continua', exact: true }).click()
+    await expect(page.getByRole('img', { name: 'Passaggio 2 di 2' })).toBeVisible()
+    await expect(page.getByText('Accedi come alice@lab.example')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Usa un’altra email' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Indietro' })).toBeVisible()
+  })
+})
+
 test.describe('Sign-in', () => {
   test('asks for the email, then the password, and sends both in one call', async ({ page }) => {
     await mockAccess(page, { status: 'localOnly', statusExtra: { user: null } })

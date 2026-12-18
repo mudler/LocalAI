@@ -3,15 +3,15 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { languages } from '../../../internal/i18ncheck/check.mjs'
 import { hasKey, hostUi, iconLiterals, iconNames, literalKeys, sourceFiles, spriteNames, text, unresolvedImports } from '../../../internal/host-compat/test/parity.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const src = join(here, '../src')
 const files = sourceFiles(src)
-const LANGUAGES = ['en', 'it', 'es', 'de', 'zh-CN', 'id', 'ko', 'pt-BR', 'tr']
 
 test('the media locale files are byte copies of the host ones', () => {
-  for (const lng of LANGUAGES) {
+  for (const lng of languages()) {
     assert.equal(
       readFileSync(join(src, `i18n/media.${lng}.json`), 'utf8'),
       readFileSync(join(hostUi, `public/locales/${lng}/media.json`), 'utf8'),

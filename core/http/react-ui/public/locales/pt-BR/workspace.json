@@ -722,7 +722,11 @@
   "tabs": {
     "shared": "Compartilhado",
     "trashCount_one": "{{count}} item na Lixeira",
-    "trashCount_other": "{{count}} itens na Lixeira"
+    "trashCount_other": "{{count}} itens na Lixeira",
+    "label": "Visualizações",
+    "files": "Arquivos",
+    "trash": "Lixeira",
+    "history": "Histórico"
   },
   "trash": {
     "loadMore": "Carregar mais",
@@ -827,7 +831,7 @@
     "textOnly": "Prévia do texto, sem formatação.",
     "truncated": "O texto foi cortado.",
     "noText": "Este arquivo não tem texto para mostrar.",
-    "slide": "Slide {{n}}",
+    "slide": "slide {{n}}",
     "notes": "Anotações do apresentador",
     "pdfTitle": "PDF {{name}}",
     "pdfFallback": "Se o PDF não aparecer aqui, baixe-o.",
@@ -990,7 +994,9 @@
     "everywhere": "Pesquisar “{{query}}” em todos os arquivos",
     "everywhereShort": "Pesquisar em todos os arquivos",
     "noMatch": "Nada nesta pasta corresponde a “{{query}}”.",
-    "clear": "Limpar o filtro"
+    "clear": "Limpar o filtro",
+    "label": "Pesquise seus arquivos",
+    "none": "Nada encontrado."
   },
   "emptyHome": {
     "title": "Seus arquivos ficam aqui"
@@ -1327,5 +1333,20 @@
   "projectMark": {
     "open": "Abrir o projeto {{name}}"
   },
-  "extracting": "Extraindo…"
+  "extracting": "Extraindo…",
+  "title": "Arquivos",
+  "home": "Início",
+  "breadcrumb": "Caminho da pasta",
+  "upload": "Enviar",
+  "newFolder": "Nova pasta",
+  "folderName": "Nome da pasta",
+  "download": "Baixar",
+  "rename": "Renomear",
+  "delete": "Mover para a Lixeira",
+  "dismiss": "Dispensar",
+  "history": {
+    "empty": "Nenhuma alteração ainda.",
+    "undo": "Desfazer",
+    "agent": "chat"
+  }
 }

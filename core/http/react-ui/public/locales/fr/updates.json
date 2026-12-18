@@ -40,7 +40,7 @@
     "name": {
       "gallery": "Galerie de backends",
       "library": "Bibliothèque de backends",
-      "addons": "Add-ons",
+      "addons": "Modules complémentaires",
       "models": "Galerie de modèles"
     },
     "checked": "vérifié {{when}}",
@@ -97,7 +97,7 @@
     "tag": {
       "gallery": "Backend",
       "library": "Backend de bibliothèque",
-      "addon": "Add-on",
+      "addon": "Module complémentaire",
       "model": "Modèle"
     },
     "origin": {

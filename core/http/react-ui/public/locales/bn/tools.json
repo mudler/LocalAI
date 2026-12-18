@@ -44,11 +44,11 @@
     "now": {
       "running": {
         "fineTune": "সূক্ষ্ম-সংশোধন {{model}}",
-        "quantize": "Quantizing {{model}} to {{type}}"
+        "quantize": "{{model}}-কে {{type}}-এ কোয়ান্টিজাইজ করা হচ্ছে"
       },
       "failed": {
         "fineTune": "{{model}}-এর ফাইন-টিউনিং ব্যর্থ হয়েছে।",
-        "quantize": "Quantizing {{model}} to {{type}} failed"
+        "quantize": "{{model}}-কে {{type}}-এ কোয়ান্টিজাইজ করা ব্যর্থ হয়েছে"
       }
     },
     "groups": {
@@ -66,7 +66,7 @@
       }
     },
     "sentence": {
-      "import": "Bring in a model from Hugging Face, a URL, an Ollama or OCI reference, or a file on this host. LocalAI picks the backend and writes the configuration.",
+      "import": "Hugging Face, একটি URL, একটি Ollama বা OCI রেফারেন্স, অথবা এই হোস্টে একটি ফাইল থেকে একটি মডেল আনুন। LocalAI ব্যাকএন্ড বেছে নেয় এবং কনফিগারেশন লেখে।",
       "quantize": "মডেলটিকে ছোট করুন যাতে এটি কম মেমোরিতে ফিট হয়। এটি আপনার নির্বাচিত নির্ভুলতা অনুযায়ী একটি Hugging Face মডেলকে GGUF-এ রূপান্তর করে।",
       "fine-tune": "একটি অ্যাডাপ্টার ব্যবহার করে আপনার নিজস্ব ডেটা দিয়ে মডেলটিকে প্রশিক্ষণ দিন, তারপর এটিকে এমন একটি মডেল হিসেবে রপ্তানি করুন যার সাথে আপনি চ্যাট করতে পারেন।"
     },
@@ -79,7 +79,7 @@
         "backend": "{{name}} ব্যাকএন্ড ইনস্টল করা হয়েছে",
         "backendMissing": "কোয়ান্টাইজেশন ব্যাকএন্ড ইনস্টল করা নেই",
         "backendUnknown": "ব্যাকএন্ড স্ট্যাটাস পড়া যায়নি",
-        "cpu": "Runs on the CPU, no GPU needed"
+        "cpu": "CPU-তে চলে, কোনো GPU প্রয়োজন নেই"
       },
       "fineTune": {
         "backend": "{{name}} ব্যাকএন্ড ইনস্টল করা হয়েছে",
@@ -98,7 +98,7 @@
   "checks": {
     "heading": "শুরু করার আগে পরীক্ষা করুন",
     "live": "আপনি সেটআপ পরিবর্তন করার সাথে সাথে আপডেট হয়।",
-    "meterLabel": "{{used}} percent in use, {{free}} free of {{total}}",
+    "meterLabel": "{{used}} শতাংশ ব্যবহার হচ্ছে, {{total}}-এর মধ্যে {{free}} মুক্ত",
     "openBackends": "ব্যাকএন্ডসমূহ খোলা",
     "barOk": "শুরুতে কিছুই বাধা দেয় না।",
     "barWarn_one": "{{count}} সতর্কবার্তা। আপনি এখনও শুরু করতে পারেন।",
@@ -125,8 +125,8 @@
       "backendMissing": "কোনো ফাইন-টিউনিং ব্যাকএন্ড ইনস্টল করা নেই, তাই কাজটি শুরু হতে ব্যর্থ হতে পারে।",
       "backendOther": "{{name}} ইনস্টলকৃত ফাইন-টিউনিং ব্যাকএন্ডগুলির ({{list}}) মধ্যে নেই।",
       "backendUnknown": "ইনস্টল করা ব্যাকএন্ডগুলো পড়া যায়নি।",
-      "memoryGpu": "{{name}}: {{free}} of {{total}} free. Batch size {{batch}}, sequence length {{seq}}, gradient accumulation {{accum}}. How much the job needs depends on the model and these settings, and LocalAI does not estimate it before the job starts.",
-      "memoryCluster": "{{total}} on the best node ({{node}}). Batch size {{batch}}, sequence length {{seq}}. How much the job needs depends on the model and these settings.",
+      "memoryGpu": "{{name}}: {{total}}-এর মধ্যে {{free}} মুক্ত। ব্যাচ সাইজ {{batch}}, সিকোয়েন্স দৈর্ঘ্য {{seq}}, গ্র্যাডিয়েন্ট অ্যাকুমুলেশন {{accum}}। কাজের জন্য কতটা প্রয়োজন তা মডেল এবং এই সেটিংগুলোর উপর নির্ভর করে, এবং LocalAI কাজ শুরু হওয়ার আগে এটি অনুমান করে না।",
+      "memoryCluster": "সেরা নোডে ({{node}}) {{total}}। ব্যাচ সাইজ {{batch}}, সিকোয়েন্স দৈর্ঘ্য {{seq}}। কাজের জন্য কতটা প্রয়োজন তা মডেল এবং এই সেটিংগুলোর উপর নির্ভর করে।",
       "memoryCpu": "কোনো GPU পাওয়া যায়নি। প্রশিক্ষণে CPU এবং {{free}} ব্যবহার করা হয়। {{total}}-এর RAM বিনামূল্যে। এটি ধীর হবে বলে আশা করা হচ্ছে। ব্যাচের আকার {{batch}}, ক্রমের দৈর্ঘ্য {{seq}}।",
       "memoryUnknown": "এই অ্যাকাউন্টটি মেশিনের মেমোরি পড়তে পারে না। ব্যাচের আকার {{batch}}, ক্রমের দৈর্ঘ্য {{seq}}। কাজের কতটা প্রয়োজন তা মডেল এবং এই সেটিংসের উপর নির্ভর করে।",
       "disk": "{{free}} মডেল ডিস্কে বিনামূল্যে। ডাউনলোড এবং চেকপয়েন্টের জন্য জায়গা প্রয়োজন।",
@@ -144,7 +144,7 @@
       "backendMissing": "কোনও কোয়ান্টাইজেশন ব্যাকএন্ড ইনস্টল করা নেই, তাই কাজটি শুরু হতে ব্যর্থ হতে পারে।",
       "backendOther": "{{name}} ইনস্টলকৃত কোয়ান্টাইজেশন ব্যাকএন্ডগুলির ({{list}}) মধ্যে নেই।",
       "backendUnknown": "ইনস্টল করা ব্যাকএন্ডগুলো পড়া যায়নি।",
-      "memory": "{{free}} of {{total}} RAM is free. Conversion runs on the CPU.",
+      "memory": "{{total}} RAM-এর মধ্যে {{free}} মুক্ত। রূপান্তর CPU-তে চলে।",
       "disk": "{{free}} মডেল ডিস্কে বিনামূল্যে। ডাউনলোড, রূপান্তরিত ফাইল এবং ফলাফল ডিস্কে লেখা হয়।",
       "diskLow": "মডেলের ডিস্কে শুধুমাত্র {{free}} ফ্রি। ডাউনলোড, রূপান্তরিত ফাইল এবং ফলাফল ডিস্কে লেখা হয়।",
       "accessNone": "কোনও টোকেন সেট নেই। একটি গেটেড মডেলকে More options-এর অধীনে Hugging Face টোকেন প্রয়োজন।",
@@ -159,7 +159,7 @@
       "sourceOk_local": "এটি LocalAIচালানো মেশিনে একটি পথ হিসেবে পড়া হয়।",
       "sourceOk": "উৎসটি স্বীকৃত।",
       "sourceUnknown": "এটি LocalAI যে কোনো ফর্মের মতো দেখায় না। এটি তবুও চেষ্টা করবে, এবং ব্যর্থ হতে পারে।",
-      "backendDownload": "{{name}} is not installed yet. LocalAI downloads it first.",
+      "backendDownload": "{{name}} এখনো ইনস্টল করা হয়নি। LocalAI প্রথমে এটি ডাউনলোড করে।",
       "backendChosen": "{{name}} নির্বাচিত এবং ইনস্টল করা হয়েছে।",
       "backendAuto": "LocalAI ইমপোর্ট শুরু হলে সোর্সের ফাইলগুলো থেকে ব্যাকএন্ড নির্বাচন করে।",
       "nameTaken": "{{name}} নামে একটি মডেল ইতিমধ্যেই ইনস্টল করা আছে।",
@@ -227,7 +227,7 @@
     "targetModules": "টার্গেট মডিউলসমূহ",
     "targetModulesHint": "কমা দ্বারা পৃথককৃত। ব্যাকএন্ড ডিফল্টের জন্য ফাঁকা রাখুন।",
     "gradCheckpointing": "গ্র্যাডিয়েন্ট চেকপয়েন্টিং (ধীর, কম মেমোরি ব্যবহার করে)",
-    "token": "Hugging Face token",
+    "token": "Hugging Face টোকেন",
     "tokenHint": "কেবল গেটযুক্ত মডেলগুলির জন্য প্রয়োজন।",
     "evalEnable": "প্রশিক্ষণের সময় মূল্যায়ন করুন",
     "evalStrategy": "মূল্যায়ন কৌশল",
@@ -280,7 +280,7 @@
     "resuming": "চেকপয়েন্ট থেকে পুনরায় শুরু করা:",
     "clear": "স্বচ্ছ",
     "barNote": "আপনি শুরু না করা পর্যন্ত কিছুই বদলায় না।",
-    "jobMeta": "{{kind}} {{method}} on {{backend}}, started {{started}}",
+    "jobMeta": "{{backend}} এ {{kind}} {{method}}, {{started}} শুরু হয়েছে",
     "failed": "প্রশিক্ষণ ব্যর্থ হয়েছে",
     "failedAt": "প্রশিক্ষণ {{step}} ধাপের {{total}}এ থেমে গেছে।",
     "noMessage": "ব্যাকএন্ড কোনো বার্তা দেয়নি।",
@@ -324,7 +324,7 @@
     "waiting": "আরও পদক্ষেপের অপেক্ষায়।",
     "window": "{{from}} থেকে {{to}} পর্যন্ত {{total}}-এর ধাপসমূহ",
     "windowEval": "{{from}} থেকে {{to}} পর্যন্ত {{total}}-এর ধাপগুলো। ফাঁকা বিন্দুগুলো মূল্যায়ন ক্ষতির নির্দেশক।",
-    "aria": "{{metric}} over training steps. The last value is {{last}} at step {{step}}.",
+    "aria": "প্রশিক্ষণ ধাপে {{metric}}। শেষ মানটি ধাপ {{step}} এ {{last}}।",
     "readout": "ধাপ {{step}}: {{value}}",
     "dataTitle": "সংখ্যাগুলো দেখান",
     "emptyText": "চার্টটি তখনই আঁকে যখন কাজটি দুইটি ধাপ রিপোর্ট করে।"
@@ -411,11 +411,11 @@
     "customPlaceholder": "উদাহরণস্বরূপ iq4_nl",
     "moreHint": "ব্যাকএন্ড, Hugging Face টোকেন",
     "tokenHint": "কেবল গেটযুক্ত মডেলগুলির জন্য প্রয়োজন।",
-    "recipe": "Convert {{model}} to GGUF at {{type}}.",
+    "recipe": "{{model}} মডেলটি {{type}} দিয়ে GGUF ফরম্যাটে রূপান্তর করুন।",
     "recipeEmpty": "কি তৈরি হবে দেখতে একটি মডেল প্রবেশ করান।",
     "start": "কোয়ান্টাইজ ({{type}})",
     "barNote": "আপনি শুরু না করা পর্যন্ত কিছুই বদলায় না।",
-    "jobMeta": "{{type}} on {{backend}}, started {{started}}",
+    "jobMeta": "{{backend}} এ {{type}}, {{started}} শুরু হয়েছে",
     "failed": "কোয়ান্টাইজেশন ব্যর্থ হয়েছে",
     "finished": "কোয়ান্টাইজেশন শেষ: {{type}}",
     "stopped": "কাজটি বন্ধ করা হয়েছিল।",

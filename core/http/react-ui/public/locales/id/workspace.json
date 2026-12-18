@@ -363,7 +363,7 @@
         "contain": "Tampilkan seluruh gambar"
       },
       "opacity": "Kekuatan: {{n}}%",
-      "blur": "Blur: {{n}} px",
+      "blur": "Keburaman: {{n}} px",
       "overlay": "Selubung untuk teks: {{n}}%",
       "clear": "Hapus latar belakang",
       "pickFailed": "Folder tidak dapat dibaca.",
@@ -722,7 +722,11 @@
   "tabs": {
     "shared": "Dibagikan",
     "trashCount_one": "{{count}} item di Sampah",
-    "trashCount_other": "{{count}} item di Sampah"
+    "trashCount_other": "{{count}} item di Sampah",
+    "label": "Tampilan",
+    "files": "Berkas",
+    "trash": "Tempat Sampah",
+    "history": "Riwayat"
   },
   "trash": {
     "loadMore": "Muat lebih banyak",
@@ -990,7 +994,9 @@
     "everywhere": "Cari “{{query}}” di semua file",
     "everywhereShort": "Cari di semua file",
     "noMatch": "Tidak ada yang cocok dengan “{{query}}” di folder ini.",
-    "clear": "Hapus saringan"
+    "clear": "Hapus saringan",
+    "label": "Cari file Anda",
+    "none": "Tidak ada apa pun yang ditemukan."
   },
   "emptyHome": {
     "title": "File Anda ada di sini"
@@ -1327,5 +1333,20 @@
   "projectMark": {
     "open": "Buka proyek {{name}}"
   },
-  "extracting": "Mengekstrak…"
+  "extracting": "Mengekstrak…",
+  "title": "Berkas",
+  "home": "Beranda",
+  "breadcrumb": "Path folder",
+  "upload": "Unggah",
+  "newFolder": "Folder baru",
+  "folderName": "Nama folder",
+  "download": "Unduh",
+  "rename": "Ubah nama",
+  "delete": "Pindahkan ke Tempat Sampah",
+  "dismiss": "Tutup",
+  "history": {
+    "empty": "Belum ada perubahan.",
+    "undo": "Membatalkan",
+    "agent": "chat"
+  }
 }

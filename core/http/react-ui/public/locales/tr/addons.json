@@ -1352,7 +1352,7 @@
       "commands_other": "{{count}} komut",
       "agents_one": "{{count}} ajan",
       "agents_other": "{{count}} ajan",
-      "hooks_one": "{{count}} hook",
+      "hooks_one": "{{count}} kancası",
       "hooks_other": "{{count}} hook",
       "connects": "{{host}} adresine bağlanır",
       "connectsTitle": "Bu plugin'in uzak bir MCP sunucusu {{host}} adresine bağlanır.",

@@ -15,7 +15,7 @@
         "default": "기본값",
         "defaultIs": "기본값 ({{value}})",
         "defaultTexts": {
-          "options_no_host": "on while streaming from the SSD"
+            "options_no_host": "SSD에서 스트리밍하는 동안 켜짐"
         },
         "on": "켜기",
         "off": "끄기",
@@ -36,7 +36,7 @@
             "context_size": "컨텍스트 크기",
             "gpu_layers": "GPU 레이어",
             "options_parallel": "병렬 슬롯",
-            "flash_attention": "Flash attention",
+            "flash_attention": "플래시 어텐션",
             "cache_type_k": "KV 캐시 유형 (K)",
             "cache_type_v": "KV 캐시 유형 (V)",
             "parameters_batch": "배치 크기",
@@ -83,7 +83,7 @@
             "options_n_cpu_ffn": "CPU의 밀집 FFN 레이어",
             "options_moe_cache_cpu_share": "MoE 캐시 CPU 비율",
             "options_moe_cache_host_mib": "MoE 캐시 호스트 계층 (MiB)",
-            "options_no_host": "Pageable host memory",
+            "options_no_host": "페이지 가능한 호스트 메모리",
             "options_lazy_mode": "지연 로딩",
             "options_split_mode": "다중 GPU 분할",
             "options_device": "장치",
@@ -739,14 +739,14 @@
                 "on": "이 모델에서 켜기로 설정했습니다."
             },
             "auto": {
-              "plain": "자동",
-              "unused": "자동: 여기서 사용 안 함",
-              "unusedMmap": "자동: mmap에서는 사용 안 함",
-              "onTypes": "자동: {{types}}에 켜짐",
-              "offHardware": "자동: 이 하드웨어에서 꺼짐",
-              "onHardware": "자동: 이 하드웨어에서 켜짐",
-              "offGpu": "자동: 이 GPU에서 꺼짐",
-              "onGpu": "자동: 이 GPU에서 켜짐"
+                "plain": "자동",
+                "unused": "자동: 여기서 사용 안 함",
+                "unusedMmap": "자동: mmap에서는 사용 안 함",
+                "onTypes": "자동: {{types}}에 켜짐",
+                "offHardware": "자동: 이 하드웨어에서 꺼짐",
+                "onHardware": "자동: 이 하드웨어에서 켜짐",
+                "offGpu": "자동: 이 GPU에서 꺼짐",
+                "onGpu": "자동: 이 GPU에서 켜짐"
             },
             "notLoaded": "이 GPU에 무엇이 적용되는지 보려면 모델을 로드하세요.",
             "memory": {
@@ -757,56 +757,92 @@
             "mmapNote": "모델 파일이 메모리에 매핑(mmap)되어 있어 사용되지 않습니다. 모델을 메모리로 읽어 올 때만 메모리를 비웁니다."
         },
         "speed": {
-                "title": "속도",
-                "plain": "순정 upstream llama.cpp 사용",
-                "noReport": "불러온 모델이 하드웨어가 무엇을 쓰는지 알려 주지 않았습니다.",
-                "rows": {
-                    "prompts": "더 빠른 프롬프트",
-                    "replies": "더 빠른 응답",
-                    "larger_than_memory": "메모리보다 큰 모델"
-                },
-                "levels": {
-                    "off": "끔",
-                    "auto": "자동",
-                    "max": "최대"
-                },
-                "line": {
-                    "off": "끔: 이 줄의 모든 단계가 꺼져 있습니다. 순정 llama.cpp와 같습니다.",
-                    "auto": "자동: 이 하드웨어에서 {{count}}개 단계가 켜져 있습니다.",
-                    "autoChanges": "자동: 이 하드웨어에서 {{count}}개 단계가 켜져 있습니다. 일부는 출력을 약간 바꿉니다.",
-                    "autoNone": "자동: 이 하드웨어에 적용되는 단계가 없습니다.",
-                    "autoUnknown": "자동: 최대 {{count}}개 단계이며, 각각 더 빠르게 측정된 하드웨어에서만 켜집니다.",
-                    "custom": "직접 설정: {{count}}개 단계가 고급에서 하나씩 설정되어 있습니다. 수준을 고르면 대체됩니다."
-                },
-                "quality": {
-                    "prompts": "출력이 약간 다릅니다. 정확한 경로 대비 평균 KL 0.006~0.014, 위치의 96%~98%에서 최상위 토큰이 같습니다; 더 넓은 int8 행렬 곱셈은 배치 크기를 바꾼 것만큼의 변화를 더합니다 (Qwen4-35B-A3B).",
-                    "replies": "마지막 비트에서 출력이 다를 수 있고 그리디 응답이 달라질 수 있습니다. 이득은 Jetson Thor와 GB10에서만 측정했습니다."
-                },
-                "qualityOf": {
-                    "localai_mmq_stream_k_order": "타일을 다른 순서로 더해 마지막 자릿수가 다릅니다. RTX 5090의 Qwen4 테스트 하나에서 그리디 응답 18개 중 2개만 일치했습니다.",
-                    "localai_fa_ncols2": "타일 폭이 다릅니다. RTX 5090의 테스트 하나에서 63토큰 프롬프트는 같은 응답을 냈고, 더 긴 프롬프트는 처음 20토큰과 61토큰까지 일치했습니다.",
-                    "localai_mmq_few_start": "이전 경로 대비 평균 KL 0.012, 위치의 약 96%에서 최상위 토큰이 같으며, 배치 모양이 바뀔 때의 차이와 같은 크기입니다 (Qwen4-35B-A3B).",
-                    "localai_moe_group_small": "upstream 커널과 출력을 비교한 기록이 없습니다.",
-                    "localai_mmvq_geom": "한 행의 합을 다른 순서로 더하므로 일반 디코딩은 마지막 비트에서 다를 수 있습니다. MTP 출력은 같았습니다.",
-                    "localai_li_small_tile": "2~7토큰에서 키를 반정밀도로 반올림하므로 그리디 결과가 다를 수 있습니다. GB10에서 MTP 8K와 100K로 확인했습니다.",
-                    "localai_rdna35_q6k_mmq": "마지막 비트가 다를 수 있어 그리디 텍스트가 수십 토큰 뒤에 갈라질 수 있습니다.",
-                    "localai_rdna35_fa_wmma_nogqa": "upstream 커널과 출력을 비교한 기록이 없습니다.",
-                    "localai_metal_moe_fewrow": "upstream 커널과 출력을 비교한 기록이 없습니다.",
-                    "localai_metal_fa_gqa": "upstream 커널과 출력을 비교한 기록이 없습니다.",
-                    "localai_mmq_fused_iq": "융합하지 않은 경로와 마지막 자릿수가 다를 수 있으며, ubatch를 바꿀 때의 차이와 같은 크기입니다. KL 수치는 기록되어 있지 않습니다.",
-                    "localai_fa_q4_0_rows": "밀집 커널과 다른 커널이어서 긴 그리디 응답이 수십 토큰 뒤에 갈라질 수 있습니다.",
-                    "localai_gdn_mma": "4K 코드 프롬프트에 대한 그리디 응답이 짝지은 세 번의 실행 모두에서 달랐습니다. 한 테스트에서 퍼플렉서티 +0.080%.",
-                    "localai_moe_groups": "25~64토큰 배치에서는 비트 단위로 같지 않습니다. 마지막 비트가 다릅니다.",
-                    "localai_int8_dense": "정확한 경로 대비 평균 KL 0.012~0.013, 위치의 약 96%에서 최상위 토큰이 같습니다 (Qwen4-35B-A3B). Thor에서는 그리디 응답 5개 중 4개가 달랐습니다.",
-                    "localai_gdn_ninfer": "컨텍스트 4K에서 평균 KL 0.0064, 16K에서 0.0138이며, 최상위 토큰은 98.3%와 96.3%에서 같습니다 (Qwen4-35B-A3B).",
-                    "localai_int8_dense_wide": "기본 출력 대비 평균 KL은 컨텍스트 4K에서 0.039, 16K에서 0.053이며, 최상위 토큰은 93.4%와 93.4%에서 같습니다. 같은 텍스트에서 배치 크기만 바꾸면 0.040과 0.053입니다 (Qwen4-35B-A3B)."
-                },
-                "applied": "{{row}}: {{level}}",
-                "changesOutput": "출력이 바뀜",
-                "exact": "정확한 출력",
-                "advanced": "고급: 개별 스위치 ({{count}})",
-                "advancedLead": "각 스위치는 위 줄 중 하나의 단계입니다. 하나를 직접 설정하면 그 줄은 직접 설정이 됩니다.",
-                "otherHardware": "한 종류의 하드웨어용"
-            }
+            "title": "속도",
+            "plain": "순정 upstream llama.cpp 사용",
+            "noReport": "불러온 모델이 하드웨어가 무엇을 쓰는지 알려 주지 않았습니다.",
+            "rows": {
+                "prompts": "더 빠른 프롬프트",
+                "replies": "더 빠른 응답",
+                "larger_than_memory": "메모리보다 큰 모델"
+            },
+            "levels": {
+                "off": "끔",
+                "auto": "자동",
+                "max": "최대"
+            },
+            "line": {
+                "off": "끔: 이 줄의 모든 단계가 꺼져 있습니다. 순정 llama.cpp와 같습니다.",
+                "auto": "자동: 이 하드웨어에서 {{count}}개 단계가 켜져 있습니다.",
+                "autoChanges": "자동: 이 하드웨어에서 {{count}}개 단계가 켜져 있습니다. 일부는 출력을 약간 바꿉니다.",
+                "autoNone": "자동: 이 하드웨어에 적용되는 단계가 없습니다.",
+                "autoUnknown": "자동: 최대 {{count}}개 단계이며, 각각 더 빠르게 측정된 하드웨어에서만 켜집니다.",
+                "custom": "직접 설정: {{count}}개 단계가 고급에서 하나씩 설정되어 있습니다. 수준을 고르면 대체됩니다."
+            },
+            "quality": {
+                "prompts": "출력이 약간 다릅니다. 정확한 경로 대비 평균 KL 0.006~0.014, 위치의 96%~98%에서 최상위 토큰이 같습니다; 더 넓은 int8 행렬 곱셈은 배치 크기를 바꾼 것만큼의 변화를 더합니다 (Qwen4-35B-A3B).",
+                "replies": "마지막 비트에서 출력이 다를 수 있고 그리디 응답이 달라질 수 있습니다. 이득은 Jetson Thor와 GB10에서만 측정했습니다."
+            },
+            "qualityOf": {
+                "localai_mmq_stream_k_order": "타일을 다른 순서로 더해 마지막 자릿수가 다릅니다. RTX 5090의 Qwen4 테스트 하나에서 그리디 응답 18개 중 2개만 일치했습니다.",
+                "localai_fa_ncols2": "타일 폭이 다릅니다. RTX 5090의 테스트 하나에서 63토큰 프롬프트는 같은 응답을 냈고, 더 긴 프롬프트는 처음 20토큰과 61토큰까지 일치했습니다.",
+                "localai_mmq_few_start": "이전 경로 대비 평균 KL 0.012, 위치의 약 96%에서 최상위 토큰이 같으며, 배치 모양이 바뀔 때의 차이와 같은 크기입니다 (Qwen4-35B-A3B).",
+                "localai_moe_group_small": "upstream 커널과 출력을 비교한 기록이 없습니다.",
+                "localai_mmvq_geom": "한 행의 합을 다른 순서로 더하므로 일반 디코딩은 마지막 비트에서 다를 수 있습니다. MTP 출력은 같았습니다.",
+                "localai_li_small_tile": "2~7토큰에서 키를 반정밀도로 반올림하므로 그리디 결과가 다를 수 있습니다. GB10에서 MTP 8K와 100K로 확인했습니다.",
+                "localai_rdna35_q6k_mmq": "마지막 비트가 다를 수 있어 그리디 텍스트가 수십 토큰 뒤에 갈라질 수 있습니다.",
+                "localai_rdna35_fa_wmma_nogqa": "upstream 커널과 출력을 비교한 기록이 없습니다.",
+                "localai_metal_moe_fewrow": "upstream 커널과 출력을 비교한 기록이 없습니다.",
+                "localai_metal_fa_gqa": "upstream 커널과 출력을 비교한 기록이 없습니다.",
+                "localai_mmq_fused_iq": "융합하지 않은 경로와 마지막 자릿수가 다를 수 있으며, ubatch를 바꿀 때의 차이와 같은 크기입니다. KL 수치는 기록되어 있지 않습니다.",
+                "localai_fa_q4_0_rows": "밀집 커널과 다른 커널이어서 긴 그리디 응답이 수십 토큰 뒤에 갈라질 수 있습니다.",
+                "localai_gdn_mma": "4K 코드 프롬프트에 대한 그리디 응답이 짝지은 세 번의 실행 모두에서 달랐습니다. 한 테스트에서 퍼플렉서티 +0.080%.",
+                "localai_moe_groups": "25~64토큰 배치에서는 비트 단위로 같지 않습니다. 마지막 비트가 다릅니다.",
+                "localai_int8_dense": "정확한 경로 대비 평균 KL 0.012~0.013, 위치의 약 96%에서 최상위 토큰이 같습니다 (Qwen4-35B-A3B). Thor에서는 그리디 응답 5개 중 4개가 달랐습니다.",
+                "localai_gdn_ninfer": "컨텍스트 4K에서 평균 KL 0.0064, 16K에서 0.0138이며, 최상위 토큰은 98.3%와 96.3%에서 같습니다 (Qwen4-35B-A3B).",
+                "localai_int8_dense_wide": "기본 출력 대비 평균 KL은 컨텍스트 4K에서 0.039, 16K에서 0.053이며, 최상위 토큰은 93.4%와 93.4%에서 같습니다. 같은 텍스트에서 배치 크기만 바꾸면 0.040과 0.053입니다 (Qwen4-35B-A3B)."
+            },
+            "applied": "{{row}}: {{level}}",
+            "changesOutput": "출력이 바뀜",
+            "exact": "정확한 출력",
+            "advanced": "고급: 개별 스위치 ({{count}})",
+            "advancedLead": "각 스위치는 위 줄 중 하나의 단계입니다. 하나를 직접 설정하면 그 줄은 직접 설정이 됩니다.",
+            "otherHardware": "한 종류의 하드웨어용"
+        }
+    },
+    "title": {
+        "add": "모델 추가",
+        "edit": "모델 편집기"
+    },
+    "subtitle": {
+        "chooseModelType": "시작할 모델 유형 선택",
+        "newModel": "새 모델"
+    },
+    "actions": {
+        "backTo": "{{page}}로 돌아가기",
+        "models": "모델",
+        "templates": "템플릿",
+        "createModel": "모델 생성",
+        "saveChanges": "변경 사항 저장",
+        "saving": "저장 중...",
+        "saved": "저장됨",
+        "switchWarning": "탭을 전환하기 전에 변경 사항을 저장하거나 취소하세요.",
+        "discardAndSwitch": "취소 및 전환"
+    },
+    "tabs": {
+        "interactive": "대화형",
+        "yaml": "YAML",
+        "yamlDescription": "YAML을 직접 편집하세요. 생성하려면 YAML에 모델 이름이 설정되어야 합니다."
+    },
+    "forms": {
+        "modelName": {
+            "label": "모델 이름",
+            "placeholder": "my-model-name",
+            "hint": "문자, 숫자, 하이픈, 밑줄 및 마침표만 사용하세요."
+        },
+        "empty": {
+            "nav": "위의 검색 창을 사용하여 필드를 추가하세요",
+            "title": "구성된 필드 없음",
+            "text": "위의 검색 창을 사용하여 구성 필드를 찾고 추가하세요."
+        }
     }
 }

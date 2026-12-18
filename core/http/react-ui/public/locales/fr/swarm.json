@@ -128,10 +128,35 @@
   },
   "nodes": {
     "retry": "Réessayer",
-    "title": "Workers"
+    "title": "Workers",
+    "filter": "Afficher",
+    "view": "Afficher",
+    "list": "Liste",
+    "map": "Carte",
+    "running": "Modèles en cours d'exécution",
+    "filterType": "Type de filtre",
+    "anyType": "Tout type",
+    "group": "Grouper les nœuds",
+    "noGroup": "Aucun regroupement",
+    "groupType": "Grouper par type",
+    "groupLabel": "Étiquette : {{key}}",
+    "stale": "La liste des nœuds n'a pas pu être actualisée. Ce que vous voyez est la dernière lecture.",
+    "sort": "Trier les nœuds",
+    "sortDirection": "Inverser l'ordre de tri"
   },
   "add": {
-    "run": {}
+    "run": {
+      "hardware": "Matériel",
+      "how": "Exécuter avec",
+      "docker": "Docker",
+      "cli": "CLI"
+    },
+    "distributed": {
+      "title": "Activez d’abord le mode distribué",
+      "sub": "Cette installation fonctionne sur une seule machine. Démarrez-la en mode distribué, puis ajoutez des workers.",
+      "docs": "La configuration de production se trouve dans la",
+      "docsLink": "documentation du mode distribué"
+    }
   },
   "inspector": {
     "peer": "ID de pair"
@@ -182,16 +207,92 @@
     "byPrefix": "Sa politique est prefix cache.",
     "byRound": "Sa politique est round robin.",
     "kind": {
-      "inactive": "Politique seule"
+      "inactive": "Politique seule",
+      "placement": "Placement",
+      "autoscale": "Mise à l’échelle automatique",
+      "spread": "Répartition"
     },
     "route": {
       "default": "Politique par défaut",
       "prefix_cache": "Politique prefix cache",
       "round_robin": "Politique round robin"
+    },
+    "title": "Règles de placement",
+    "lede": "Les règles indiquent quel modèle peut s'exécuter où. Un modèle sans règle va où le scheduler trouve de la place.",
+    "new": "Nouvelle règle",
+    "heading": "Règles",
+    "emptyTitle": "Aucune règle de placement pour l'instant",
+    "empty": "Ajoutez une règle pour maintenir un modèle sur certains nœuds, pour maintenir des réplicas en cours d'exécution, ou pour l'exécuter sur chaque nœud.",
+    "placedOn": "Actuellement placé sur",
+    "notLoaded": "Non chargé actuellement",
+    "aliasBroken": "l'alias ne pointe vers rien",
+    "thresholds": "correspondance {{match}} · abs {{abs}} · rel {{rel}}",
+    "inherit": "hérite",
+    "shadowed": "Écrasé",
+    "shadowedTitle": "Une autre règle régit déjà le même modèle, elle n'a donc aucun effet. Le placement décide où un modèle partagé unique s'exécute, seule une règle par modèle peut s'appliquer.",
+    "unsatisfiable": "Insatisfaisable jusqu'à {{time}}",
+    "unsatisfiableTitle": "Le reconciler n'a pas pu satisfaire cette règle (capacité épuisée). Il réessaie d'ici {{when}}, ou plus tôt lorsqu'un nœud rejoint ou quitte le cluster.",
+    "edit": "Modifier la règle",
+    "delete": "Supprimer la règle",
+    "saved": "Règle de placement enregistrée",
+    "saveFailed": "Échec de l'enregistrement de la règle : {{message}}",
+    "removed": "Règle de placement supprimée",
+    "removeFailed": "Échec de la suppression de la règle : {{message}}",
+    "undoMessage": "Règle pour {{name}} supprimée.",
+    "undo": "Annuler",
+    "undoDismiss": "Ignorer",
+    "sentence": {
+      "placement": "{{model}} s'exécute en un réplica sur un nœud avec {{labels}}.",
+      "inactive": "{{model}} n'a pas de règle de placement propre : le scheduler décide.",
+      "spreadAll": "{{model}} s'exécute sur chaque nœud sain.",
+      "spreadLabels": "{{model}} s'exécute sur chaque nœud avec {{labels}}.",
+      "auto": {
+        "atLeastAny": "{{model}} conserve au moins {{min}} réplicas sur tout nœud sain.",
+        "atLeastLabels": "{{model}} conserve au moins {{min}} réplicas sur les nœuds avec {{labels}}.",
+        "exactlyAny": "{{model}} conserve {{min}} réplicas sur tout nœud sain.",
+        "exactlyLabels": "{{model}} conserve {{min}} réplicas sur les nœuds avec {{labels}}.",
+        "upToAny": "{{model}} exécute jusqu'à {{max}} réplicas sur tout nœud sain.",
+        "upToLabels": "{{model}} exécute jusqu'à {{max}} réplicas sur les nœuds avec {{labels}}.",
+        "betweenAny": "{{model}} conserve entre {{min}} et {{max}} réplicas sur tout nœud sain.",
+        "betweenLabels": "{{model}} conserve entre {{min}} et {{max}} réplicas sur les nœuds avec {{labels}}."
+      }
     }
   },
   "failover": {
-    "lostConnection": "Connexion :"
+    "lostConnection": "Connexion :",
+    "lede": "Une chaîne de basculement sert un nom de modèle à partir d’une liste ordonnée de cibles et redirige les requêtes vers la cible saine suivante. Lorsqu’un worker cesse de répondre, le routeur et le moniteur de santé le contournent déjà.",
+    "lost_one": "{{names}} ne répond pas.",
+    "lost_other": "{{names}} ne répondent pas.",
+    "lostSub": "Dernier heartbeat {{when}}. Les requêtes ignorent un nœud qui ne répond pas.",
+    "openNode": "Nœud ouvert",
+    "policyTitle": "Quand un nœud cesse de répondre",
+    "policy": {
+      "notAnswering": {
+        "title": "Déclaré ne pas répondre",
+        "text": "Après 5 minutes sans heartbeat par défaut (seuil de péremption du nœud). Un échec de vérification de santé du modèle ou une requête échouée détecte plus tôt un worker perdu."
+      },
+      "requests": {
+        "title": "Requêtes pour ses modèles",
+        "text": "Vers un autre nœud qui a le modèle chargé. Si aucun ne l’a, le routeur le charge sur un nœud adapté. Une requête envoyée à un worker qui a disparu est réessayée ailleurs."
+      },
+      "replicas": {
+        "title": "Répliques qu’il exécutait",
+        "text": "Placées à nouveau sur un nœud correspondant lorsqu’une règle de placement les demande. Les règles qui ne peuvent pas être satisfaites sont réessayées lorsqu’un nœud rejoint ou quitte le cluster."
+      },
+      "back": {
+        "title": "Quand il revient",
+        "text": "Il traite de nouveau les requêtes après son prochain heartbeat frais. Ses modèles se chargent de nouveau à la demande."
+      }
+    },
+    "policyNote": "Ceci décrit le comportement du routeur et du moniteur de santé. Les délais sont des paramètres du serveur que cette page ne lit pas.",
+    "tryTitle": "Si ce nœud a disparu",
+    "tryPick": "Nœud",
+    "tryLoading": "Lecture des répliques chargées…",
+    "single_one": "{{count}} modèle s’exécute sur une seule réplique.",
+    "single_other": "{{count}} modèles s’exécutent sur une seule réplique.",
+    "singleSub": "Si son nœud disparaît, il s’arrête jusqu’au retour de ce nœud ou jusqu’à ce qu’un chargement ait lieu ailleurs.",
+    "addRule": "Exécuter 2 répliques",
+    "singleMore": "et {{count}} autres."
   },
   "limits": {
     "title": "Limites",
@@ -229,14 +330,80 @@
     "tab": {
       "settings": "Réglages",
       "history": "Historique",
-      "storage": "Stockage"
+      "storage": "Stockage",
+      "backends": "Backends",
+      "logs": "Journaux"
     },
-    "back": "Tous les workers"
+    "back": "Tous les workers",
+    "notFound": "Nœud introuvable",
+    "notFoundSub": "Il a peut-être été supprimé du cluster.",
+    "loadFailed": "Impossible de charger ce nœud",
+    "loadFailedSub": "Le cluster est peut-être temporairement indisponible.",
+    "retry": "Réessayer",
+    "kind": "Nœud {{type}}",
+    "seen": "vu {{when}}",
+    "never": "jamais",
+    "down": "Dernier heartbeat {{when}}.",
+    "downSub": "Les chiffres ci-dessous sont ceux du dernier rapport. Les requêtes existantes ignorent déjà ce nœud.",
+    "seeFailover": "Voir le failover",
+    "pending": "En attente d'approbation.",
+    "pendingSub": "Il ne reçoit aucune requête tant que vous ne l'avez pas approuvé.",
+    "draining": "Drain en cours.",
+    "drainingSub": "Il ne prend pas de nouveaux modèles. Chaque modèle qu'il contient continue de servir jusqu'à ce qu'il tourne sur un autre nœud, puis le quitte. Reprise pour le remettre en service.",
+    "resources": "Ressources du nœud",
+    "disk": "Espace libre sur le disque des modèles",
+    "noData": "Aucune donnée",
+    "load": "charge {{load}} (1m)",
+    "inFlight": "En cours",
+    "tabs": "Sections du nœud",
+    "runningModels": "Modèles en cours d'exécution",
+    "noModels": "Aucun modèle chargé pour le moment. Les replicas apparaissent ici lorsqu'ils sont planifiés sur ce nœud.",
+    "model": "Modèle",
+    "state": "État",
+    "actions": "Actions",
+    "replicaTitle": "Replica {{n}} sur ce nœud",
+    "viewLogs": "Afficher les journaux",
+    "unload": "Décharger le modèle…",
+    "placementNote": "La destination des modèles est décidée par le scheduler et par les",
+    "placementLink": "règles de placement",
+    "installedBackends": "Backends installés",
+    "backendsSub": "Moteurs d'exécution disponibles sur ce nœud.",
+    "addBackend": "Ajouter un backend",
+    "backendsFailed": "Impossible de lire les backends sur ce nœud.",
+    "noBackends": "Aucun installé.",
+    "installOne": "Installez-en un depuis la galerie",
+    "name": "Nom",
+    "source": "Source",
+    "installed": "Installé",
+    "system": "système",
+    "gallery": "galerie",
+    "deleteBackend": "Supprimer le backend…",
+    "logsSub": "Journaux ouverts par replica, avec la sortie de son processus backend.",
+    "noLogs": "Rien n'est chargé ici, il n'y a donc aucun journal de processus.",
+    "replicaShort": "réplica {{n}}",
+    "config": "Configuration des nœuds",
+    "replicaCap": "Capacité des réplicas",
+    "replicaCapSub": "Limiter le nombre de réplicas d'un modèle pouvant s'exécuter ici.",
+    "labels": "Labels",
+    "labelsSub": "Les labels décrivent ce worker et déterminent quelles règles de placement peuvent l'utiliser."
   },
   "leave": {
     "reloadDrain": "se charge sur un autre nœud sain qui convient pendant que celui-ci continue de le servir, puis quitte ce nœud. S'il n'a pas de règle et qu'il est inactif (non épinglé, pas utilisé récemment), il est retiré à la place. La mémoire libre n'est pas comparée ici.",
     "reloadNoneDrain": "n'a aucun autre nœud sain où aller : il continue de servir ici jusqu'à l'échéance de la vidange, puis s'arrête. S'il n'a pas de règle et qu'il est inactif (non épinglé, pas utilisé récemment), il est retiré à la place.",
-    "blockedDrain": "continue de servir ici jusqu'à l'échéance de la vidange, puis s'arrête : sa règle n'autorise que {{selector}} et aucun autre nœud sain n'a ces étiquettes."
+    "blockedDrain": "continue de servir ici jusqu'à l'échéance de la vidange, puis s'arrête : sa règle n'autorise que {{selector}} et aucun autre nœud sain n'a ces étiquettes.",
+    "title": "Ce qui se passe si je drain ce nœud",
+    "titleDraining": "Ce qui est affecté pendant le drainage",
+    "titleLost": "Ce que signifie la perte de ce nœud",
+    "empty": "Rien n'est chargé ici et aucune requête n'est en cours, le drainage ne change donc rien.",
+    "emptyLost": "Rien n'a été chargé sur ce nœud, donc rien ne sert de trafic.",
+    "inflight": "Les {{count}} requêtes en cours se terminent d'abord. Aucune nouvelle requête n'est envoyée ici.",
+    "inflightLost": "{{count}} requêtes étaient en cours sur ce nœud et ne peuvent pas se terminer.",
+    "staysOn": "reste disponible sur {{nodes}}.",
+    "blocked": "est indisponible tant que ce nœud est hors ligne : sa règle n'autorise que {{selector}} et aucun autre nœud sain n'a ces labels.",
+    "reload": "se charge à nouveau à la prochaine requête sur un autre nœud sain compatible. La mémoire libre n'est pas comparée ici.",
+    "reloadNone": "n'a aucun autre nœud sain vers lequel se déplacer, il s'arrête donc jusqu'au retour de ce nœud.",
+    "unavailable": "Le cluster n'a pas renvoyé les replicas chargés ni les règles, cela ne peut donc pas être déterminé maintenant.",
+    "how": "Calculé dans ce navigateur à partir de la liste des nœuds, des replicas chargés et des règles de placement. Le serveur ne le calcule pas, et le scheduler prend aussi en compte la mémoire libre et le disque lorsqu'il charge un modèle."
   },
   "eviction": {
     "column": "Faire de la place",
@@ -303,13 +470,310 @@
   },
   "attention": {
     "connection": "Problème de connexion",
-    "connectionFilter": "Problème de connexion"
+    "connectionFilter": "Problème de connexion",
+    "pending": "En attente d'approbation",
+    "down": "Ne répond pas",
+    "lowVram": "Mémoire GPU faible",
+    "lowRam": "Mémoire système faible",
+    "lowDisk": "Espace faible sur le disque des modèles",
+    "pendingFilter": "En attente d'approbation",
+    "downFilter": "Ne répond pas",
+    "lowVramFilter": "Mémoire GPU faible",
+    "lowRamFilter": "Mémoire système faible",
+    "lowDiskFilter": "Espace faible sur le disque des modèles"
   },
   "table": {
-    "memoryShort": "Mémoire"
+    "memoryShort": "Mémoire",
+    "caption": "Les nœuds avec leur état, leur mémoire et leurs modèles",
+    "node": "Nœud",
+    "state": "État",
+    "memory": "GPU et mémoire",
+    "models": "Modèles",
+    "lastSeen": "Dernière activité",
+    "version": "Version",
+    "selectPage": "Sélectionner la page",
+    "selectPageTitle": "Sélectionner les nœuds sur cette page",
+    "select": "Sélectionner {{name}}",
+    "selectGroup": "Sélectionner le groupe {{name}}",
+    "noMatch": "Aucun nœud ne correspond à la vue actuelle.",
+    "approve": "Approuver {{name}}",
+    "memoryAria": "{{used}} sur {{total}} utilisés, {{percent}} pour cent"
   },
   "row": {
     "modelCount_one": "{{count}} modèle",
-    "modelCount_other": "{{count}} modèles"
+    "modelCount_other": "{{count}} modèles",
+    "noHeartbeat": "Aucun heartbeat",
+    "idle": "Aucun modèle chargé",
+    "agent": "Nœud de calcul des agents",
+    "selectAll": "Tout sélectionner sur cette page",
+    "groupNodes_one": "{{count}} nœud",
+    "groupNodes_other": "{{count}} nœuds",
+    "groupAttention_one": "{{count}} demande votre attention",
+    "groupAttention_other": "{{count}} demandent votre attention",
+    "groupSelected": "{{count}} sélectionné"
+  },
+  "state": {
+    "healthy": "Sain",
+    "draining": "Drainage",
+    "pending": "En attente d'approbation",
+    "down": "Ne répond pas",
+    "offline": "Hors ligne",
+    "registering": "Enregistrement",
+    "unknown": "Inconnu"
+  },
+  "modelState": {
+    "loaded": "Chargé",
+    "loading": "Chargement",
+    "staging": "Préparation",
+    "unloading": "Déchargement",
+    "idle": "Inactif"
+  },
+  "actions": {
+    "approve": "Approuver",
+    "drain": "Drainage…",
+    "resume": "Reprendre",
+    "remove": "Suppression…",
+    "cancel": "Annuler"
+  },
+  "preview": {
+    "label": "Aperçu"
+  },
+  "dialog": {
+    "close": "Fermer"
+  },
+  "pager": {
+    "page": "Page {{page}} sur {{total}}",
+    "previous": "Précédent",
+    "next": "Suivant",
+    "previousAria": "Page précédente",
+    "nextAria": "Page suivante"
+  },
+  "first": {
+    "title": "Aucun worker enregistré pour l'instant",
+    "sub": "Exécutez une commande sur une machine pour ajouter de la puissance de calcul. Il s'enregistre auprès de cette instance et apparaît ici automatiquement."
+  },
+  "bulk": {
+    "label": "Nœuds sélectionnés",
+    "selected": "{{count}} sélectionné",
+    "drain": "Vider la sélection",
+    "resume": "Drain selected",
+    "remove": "Retirer la sélection",
+    "clear": "Effacer la sélection",
+    "removeTitle": "Retirer les nœuds sélectionnés",
+    "removeMessage": "Supprimer les {{count}} nœuds sélectionnés du cluster ?",
+    "removeConfirm": "Retirer des nœuds",
+    "removing": "Suppression…",
+    "result": "{{label}} terminé : {{succeeded}} réussis, {{failed}} échoués, {{skipped}} ignorés",
+    "done": {
+      "drain": "Vider",
+      "resume": "Reprendre",
+      "delete": "Supprimer"
+    },
+    "inView_one": "{{count}} nœud affiché",
+    "inView_other": "{{count}} nœuds affichés"
+  },
+  "update": {
+    "named_one": "Mettre à jour {{backend}} sur {{count}} nœud",
+    "named_other": "Mettre à jour {{backend}} sur {{count}} nœuds",
+    "many_one": "Mettre à jour les backends sur {{count}} nœud",
+    "many_other": "Mettre à jour les backends sur {{count}} nœuds",
+    "started_one": "Mise à jour des backends sur {{count}} nœud. La progression est dans Activité.",
+    "started_other": "Mise à jour des backends sur {{count}} nœuds. La progression est dans Activité.",
+    "partial": "{{failed}} sur {{total}} mises à jour n'ont pas pu être lancées."
+  },
+  "map": {
+    "instance": "Cette instance",
+    "instanceSub": "interface · reçoit les requêtes",
+    "bus": "bus de messages et base de données",
+    "cpuOnly": "CPU seul",
+    "agent": "exécute les tâches d'agent",
+    "noModels": "aucun modèle chargé",
+    "more": "{{count}} nœuds supplémentaires. Utilisez la liste pour les voir tous.",
+    "note": "Les lignes sont les workers enregistrés. Une ligne pointillée signifie qu'aucun trafic n'est routé vers ce nœud. Sélectionnez un nœud pour l'ouvrir."
+  },
+  "models": {
+    "loading": "Chargement des modèles en cours d'exécution…",
+    "loadingSub": "Lecture des replicas actuels du contrôleur.",
+    "error": "Impossible de charger les modèles en cours d'exécution",
+    "retry": "Réessayer",
+    "retryAria": "Recharger les modèles en cours d'exécution",
+    "none": "Aucun modèle en cours d'exécution",
+    "noneSub": "Les replicas chargés sur les nœuds sains apparaissent ici.",
+    "search": "Rechercher un modèle ou un backend…",
+    "caption": "Modèles en cours d'exécution dans le cluster",
+    "model": "Modèle",
+    "replicas": "Replicas",
+    "nodes": "Nœuds",
+    "inFlight": "En cours",
+    "backends": "Backends",
+    "lastUsed": "Dernière utilisation",
+    "actions": "Actions",
+    "unknown": "Inconnu",
+    "never": "Jamais",
+    "menu": "actions {{name}}",
+    "menuTrigger": "Actions pour {{name}}",
+    "viewLogs": "Afficher les journaux…",
+    "stop": "Arrêter le modèle…",
+    "stopping": "Arrêt…",
+    "show": "Afficher les replicas de {{name}}",
+    "hide": "Masquer les replicas de {{name}}",
+    "unknownNode": "Nœud inconnu",
+    "replicaCount_one": "{{count}} replica",
+    "replicaCount_other": "{{count}} replicas",
+    "replica": "Replica {{n}}",
+    "noAddress": "Aucune adresse",
+    "logs": "Journaux",
+    "logsFor": "Afficher les journaux du replica {{n}} de {{name}} sur {{node}}",
+    "prevPage": "Page modèle précédente",
+    "nextPage": "Page modèle suivante",
+    "stopTitle": "Arrêter {{name}} ?",
+    "stopTitleFallback": "Arrêter le modèle ?",
+    "stopMessage": "{{name}} a {{replicas}} chargés sur {{nodes}}. Cela arrête tous les placements chargés sur ces nœuds.",
+    "stopConfirm": "Arrêter le modèle",
+    "stopped": "{{name}} arrêté : {{replicas}} sur {{nodes}}.",
+    "stopFailed": "Impossible d'arrêter {{name}} : {{message}}. Certains replicas ont peut-être déjà été arrêtés.",
+    "nReplicas_one": "{{count}} replica",
+    "nReplicas_other": "{{count}} replicas",
+    "nNodes_one": "{{count}} nœud",
+    "nNodes_other": "{{count}} nœuds",
+    "inView_one": "{{count}} modèle dans la vue",
+    "inView_other": "{{count}} modèles dans la vue"
+  },
+  "toast": {
+    "approved": "{{name}} approuvé",
+    "approvedOne": "Nœud approuvé",
+    "resumed": "Nœud repris",
+    "draining": "Nœud défini en drain",
+    "removed": "Nœud supprimé",
+    "unloaded": "Modèle \"{{name}}\" déchargé",
+    "backendDeleted": "Backend \"{{name}}\" supprimé",
+    "loadFailed": "Échec du chargement du nœud : {{message}}"
+  },
+  "scale": {
+    "title": "Le mode distribué n'est pas activé",
+    "sub": "Le mode distribué répartit les modèles sur les machines workers et route les requêtes entre elles. Démarrez LocalAI avec ce mode activé, puis enregistrez un worker.",
+    "next": "Configurer un worker"
+  },
+  "command": {
+    "copy": "Copier",
+    "done": "Copié",
+    "copied": "Copié dans le presse-papiers",
+    "copyFailed": "Impossible de copier. Sélectionnez le texte et copiez-le manuellement.",
+    "copyAria": "Copier la commande"
+  },
+  "drain": {
+    "title": "Vider {{name}} ?",
+    "desc": "Un nœud en cours de vidage ne prend pas de nouveaux modèles. Les modèles qu'il héberge continuent de servir jusqu'à ce qu'ils s'exécutent sur un autre nœud, puis quittent le nœud. Tout ce qui reste ici à la date limite est supprimé. Un nœud non sain ou hors ligne se vide immédiatement : ses modèles sont supprimés maintenant.",
+    "confirm": "Vider le nœud",
+    "pending": "Vidage en cours…",
+    "undo": "Vous pouvez reprendre le nœud à tout moment."
+  },
+  "remove": {
+    "title": "Supprimer {{name}} ?",
+    "desc": "Cela désenregistre le nœud du cluster. Un worker toujours en fonctionnement s'enregistre à nouveau et attend l'approbation.",
+    "impact": "{{count}} réplicas chargés sur ce nœud cessent de servir.",
+    "type": "Saisissez {{name}} pour confirmer",
+    "confirm": "Supprimer le nœud",
+    "pending": "Suppression…"
+  },
+  "unload": {
+    "title": "Décharger le modèle",
+    "message": "Décharger \"{{name}}\" de {{node}} ?",
+    "busy": "\"{{name}}\" a {{count}} requête(s) en cours. Le déchargement les interrompt. Continuer ?",
+    "confirm": "Décharger"
+  },
+  "backendDelete": {
+    "title": "Supprimer le backend",
+    "message": "Supprimer \"{{backend}}\" de {{node}} ? Cela supprime les fichiers du backend uniquement de ce nœud.",
+    "confirm": "Supprimer"
+  },
+  "shrink": {
+    "title": "Réduire la capacité des réplicas",
+    "message": "{{name}} a au moins un modèle chargé avec {{loaded}} replica(s). Réduire la capacité à {{value}} ne supime rien pour l'instant : les réplicas en cours continuent et le reconciler les réduit lors de la prochaine fenêtre d'inactivité. Continuer ?",
+    "confirm": "Réduire"
+  },
+  "matrix": {
+    "title": "Aperçu du placement",
+    "caption": "Où chaque règle place son modèle, par nœud",
+    "model": "Modèle",
+    "cell": {
+      "loaded": "chargé actuellement",
+      "planned": "planifié",
+      "eligible": "éligible"
+    },
+    "how": "Calculé dans ce navigateur à partir de la liste de nœuds, des labels et des règles. « Chargé actuellement » est lu à partir des réplicas chargés. Le scheduler vérifie aussi la mémoire et le disque libres lorsqu'il charge un modèle.",
+    "more": "Affichage de {{shown}} nœuds sur {{total}}."
+  },
+  "sheet": {
+    "newTitle": "Nouvelle règle",
+    "editTitle": "Modifier la règle",
+    "desc": "Choisissez le modèle, le nombre de réplicas et le lieu.",
+    "close": "Fermer",
+    "model": "Modèle",
+    "modelPlaceholder": "Saisissez pour rechercher des modèles ou des alias, ou collez un nom…",
+    "aliasNote": "{{name}} est un alias de {{target}}. Cette règle s'applique au modèle vers lequel pointe l'alias, et le suit si vous le redirigez.",
+    "how": "Nombre de réplicas",
+    "mode": {
+      "placement": "Placement",
+      "autoscaling": "Mise à l’échelle automatique",
+      "spread": "Répartition"
+    },
+    "help": {
+      "placement": "Restreint ce modèle à certains nœuds. Il se charge à la demande et peut être évincé lorsqu'il est inactif.",
+      "spread": "Exécute un réplica sur chaque nœud correspondant. Sans labels, sur chaque nœud sain. Suit les nœuds qui rejoignent et quittent le cluster.",
+      "autoscaling": "Conserve un nombre cible de réplicas dans le cluster. Un minimum de 1 ou plus le protège de l'éviction."
+    },
+    "selector": "Uniquement sur les nœuds avec ces labels",
+    "selectorOptional": "Uniquement sur les nœuds avec ces labels (facultatif)",
+    "selectorKey": "clé (ex. gpu.vendor)",
+    "selectorValue": "valeur (ex. nvidia)",
+    "selectorHelp": {
+      "placement": "Le modèle ne se charge que sur les nœuds qui correspondent à tous les labels.",
+      "some": "Les répliques se placent uniquement sur les nœuds correspondants.",
+      "empty": "Absence de labels : tout nœud sain est possible."
+    },
+    "min": "Répliques min",
+    "max": "Répliques max",
+    "minPresets": "Minimums courants",
+    "maxPresets": "Maximums courants",
+    "noLimit": "aucune limite",
+    "routing": "Politique de routage",
+    "routingDefault": "Par défaut (paramètre du cluster)",
+    "routingRound": "À tour de rôle",
+    "routingPrefix": "Cache de préfixe",
+    "routingHelp": "Le cache de préfixe envoie aux mêmes répliques les requêtes partageant un préfixe, afin de réutiliser son cache KV, et revient au round robin quand les répliques sont déséquilibrées.",
+    "minPrefix": "Correspondance minimale du préfixe",
+    "minPrefixHelp": "Part du prompt (de 0 à 1) qui doit correspondre à un préfixe en cache avant que l’affinité s’applique. 0 hérite de la valeur par défaut.",
+    "balanceAbs": "Seuil absolu d’équilibrage",
+    "balanceAbsHelp": "Écart maximal en cours d’exécution autorisé avant de revenir au round robin. 0 hérite de la valeur par défaut.",
+    "balanceRel": "Seuil relatif d’équilibrage",
+    "balanceRelHelp": "Ratio maximal en cours d’exécution (1 ou plus) autorisé avant de revenir au round robin. 0 hérite de la valeur par défaut.",
+    "save": "Enregistrer la règle",
+    "preview": {
+      "title": "Où cette règle le place",
+      "pickModel": "Sélectionnez un modèle pour voir où il irait.",
+      "noRoster": "La liste des nœuds n’est pas disponible, il n’y a donc rien à comparer.",
+      "needLabels": "Ajoutez au moins un label pour indiquer les nœuds qu’il peut utiliser.",
+      "none": "Aucun nœud sain ne correspond à {{labels}}. La règle ne peut pas être satisfaite tant qu’aucun nœud ne correspond.",
+      "anyNode": "tout nœud",
+      "spread": "s’exécuterait sur tous les {{count}} nœuds correspondants : {{nodes}}.",
+      "autoscale": "garderait {{count}} répliques sur {{nodes}}.",
+      "shortfall": "{{count}} répliques de plus que ces nœuds ne peuvent en accueillir selon leur limite de répliques.",
+      "placement": "se chargerait à la demande sur l’un des {{count}} nœuds correspondants : {{nodes}}.",
+      "how": "Calculé dans ce navigateur à partir de la liste des nœuds et des labels. Le planificateur vérifie aussi la mémoire et le disque libres lorsqu’il charge un modèle."
+    }
+  },
+  "nodeLogs": {
+    "noneTitle": "Aucun nœud ni modèle sélectionné",
+    "noneBefore": "Ouvrez les logs d’une réplique depuis la",
+    "noneLink": "page Nœuds",
+    "backNode": "Nœud",
+    "replica": "réplica {{n}}",
+    "merged": "fusionnés · {{count}} répliques",
+    "supporting": "Logs backend du nœud {{node}}",
+    "scope": "Portée de réplique",
+    "replicaN": "Replica {{n}}",
+    "allMerged": "Tout fusionner",
+    "mergedTitle": "Une chronologie entrelacée de chaque réplique, pour les comparer côte à côte"
   }
 }

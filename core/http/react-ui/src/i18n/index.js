@@ -70,6 +70,12 @@ i18n
     },
     detection: {
       order: ['querystring', 'localStorage', 'navigator', 'htmlTag'],
+      // i18next checks every exact match before trying base languages.
+      // Otherwise the page's lang="en" takes precedence over e.g. it-IT.
+      convertDetectedLanguage(code) {
+        const base = code.split('-')[0].toLowerCase()
+        return SUPPORTED_LANGUAGES.some((l) => l.code === base) ? base : code
+      },
       lookupQuerystring: 'lng',
       lookupLocalStorage: 'localai-language',
       caches: [],

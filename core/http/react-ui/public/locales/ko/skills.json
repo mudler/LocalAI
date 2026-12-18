@@ -13,17 +13,18 @@
     "export": "내보내기"
   },
   "search": {
-    "placeholder": "스킬 검색..."
+    "placeholder": "스킬 검색...",
+    "label": "스킬 검색"
   },
   "card": {
     "noDescription": "설명 없음",
     "readOnly": "읽기 전용",
     "editTitle": "스킬 편집",
     "deleteTitle": "스킬 삭제",
-    "invalid": "Skipped: not a valid skill",
+    "invalid": "건너뜀: 유효한 스킬이 아님",
     "invalidWhy": "이 스킬은 건너뛰었습니다: {{reason}}",
-    "shadowed": "Hidden by a {{layer}} skill",
-    "shadowedLong": "Hidden by a {{layer}} skill of the same name",
+    "shadowed": "{{layer}} 스킬로 숨김",
+    "shadowedLong": "동일한 이름의 {{layer}} 스킬로 숨김",
     "providedBy": "{{name}} 제공",
     "replacedBy": "{{name}}(으)로 대체됨",
     "notActive": "비활성: 기본 제공 스킬이 사용됩니다",
@@ -38,9 +39,9 @@
   "empty": {
     "title": "스킬을 찾을 수 없습니다",
     "text": "스킬을 만들거나 가져와서 시작하세요.",
-    "stepWrite": "Write a skill: a name, a line that says when to use it, and the instructions.",
-    "stepTry": "Check it in the list: it shows who uses it and what it says.",
-    "stepAdd": "Add it to an agent when you want it used."
+    "stepWrite": "스킬을 작성하세요: 이름, 사용 시점을 알리는 한 줄, 그리고 지침.",
+    "stepTry": "목록에서 확인하세요: 누가 사용하는지, 어떤 내용을 담고 있는지 표시됩니다.",
+    "stepAdd": "사용하고 싶을 때 에이전트에 추가하세요."
   },
   "toasts": {
     "loadFailed": "스킬을 불러오지 못했습니다",
@@ -52,7 +53,7 @@
     "label": "Layer",
     "personal": "Personal",
     "shared": "Shared",
-    "builtin": "Built-in",
+    "builtin": "내장",
     "folder": "Workspace",
     "addon": "애드온",
     "agent": "에이전트",
@@ -60,31 +61,43 @@
   },
   "pane": {
     "loading": "Loading...",
-    "loadFailed": "The skill could not be read.",
-    "tokensExplain": "A chat reads a skill only when a task matches its description, so it adds nothing until then. About {{count}} tokens when read (estimate)."
+    "loadFailed": "스킬을 읽을 수 없습니다.",
+    "tokensExplain": "채팅은 작업이 설명과 일치할 때만 스킬을 읽으므로, 그때까지는 아무것도 추가하지 않습니다. 읽을 때 약 {{count}}토큰(추정).",
+    "back": "모든 스킬",
+    "pick": "스킬을 선택하면 설명과 사용자를 확인할 수 있습니다.",
+    "tabs": "스킬 섹션",
+    "tab": {
+      "overview": "개요",
+      "instructions": "지침"
+    },
+    "tokens": "약 {{count}}토큰",
+    "tokensTitle": "추정: 문자 수를 4로 나눈 값",
+    "noContent": "이 스킬에는 설명이 없습니다.",
+    "startsWith": "다음으로 시작",
+    "showAll": "모든 설명 표시"
   },
   "edit": {
-    "back": "Back to skills",
-    "titleNew": "New skill",
-    "titleEdit": "Edit: {{name}}",
-    "basic": "Basic information",
+    "back": "스킬로 돌아가기",
+    "titleNew": "새 스킬",
+    "titleEdit": "편집: {{name}}",
+    "basic": "기본 정보",
     "content": "Content",
     "layer": "Layer",
-    "layerHelp": "Personal is yours alone. Shared is read by every user.",
-    "name": "Name (lowercase, hyphens only)",
-    "nameLocked": "Name cannot be changed after creation.",
-    "description": "Description (when to use it)",
-    "descriptionHelp": "A chat reads this line to decide whether the skill fits the task.",
-    "body": "Skill content (markdown)",
+    "layerHelp": "개인는 본인 것만 해당합니다. 공유는 모든 사용자가 읽습니다.",
+    "name": "이름(소문자, 하이픈만)",
+    "nameLocked": "이름은 생성 후 변경할 수 없습니다.",
+    "description": "설명(사용 시점)",
+    "descriptionHelp": "채팅은 이 줄을 읽어 스킬이 작업에 적합한지 판단합니다.",
+    "body": "스킬 내용(마크다운)",
     "cancel": "Cancel",
-    "save": "Save changes",
-    "create": "Create skill",
+    "save": "변경 사항 저장",
+    "create": "스킬 생성",
     "saving": "Saving...",
-    "created": "Skill created",
-    "updated": "Skill updated",
-    "required": "A name and a description are required",
-    "saveFailed": "Save failed",
-    "loadFailed": "Failed to load the skill",
+    "created": "스킬이 생성되었습니다",
+    "updated": "스킬이 업데이트되었습니다",
+    "required": "이름과 설명이 필요합니다",
+    "saveFailed": "저장 실패",
+    "loadFailed": "스킬을 불러오지 못했습니다",
     "readOnly": "이 스킬은 여기서 읽기 전용입니다. 기본 제공 스킬은 서버에 포함되어 있고, 내 파일의 스킬은 파일에서 바꿉니다.",
     "counter": "{{max}}자 중 {{count}}자",
     "nameInvalid": "소문자, 숫자, 하이픈 하나만 사용하세요.",
@@ -117,6 +130,14 @@
     "countAll_one": "스킬 {{count}}개",
     "countAll_other": "스킬 {{count}}개",
     "countOf": "스킬 {{total}}개 중 {{shown}}개",
-    "menu": "{{name}} 작업"
+    "menu": "{{name}} 작업",
+    "label": "스킬",
+    "none": "일치하는 스킬이 없습니다."
+  },
+  "filters": {
+    "label": "표시",
+    "all": "전체",
+    "used": "사용 중",
+    "unused": "사용하지 않음"
   }
 }

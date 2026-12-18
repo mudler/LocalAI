@@ -4,8 +4,8 @@
     "waiting": "Warten auf LocalAI"
   },
   "unsaved": {
-    "title": "Discard unsaved changes?",
-    "message": "You have unsaved changes that will be lost if you leave this page.",
+    "title": "Ungespeicherte Änderungen verwerfen?",
+    "message": "Sie haben ungespeicherte Änderungen, die verloren gehen, wenn Sie diese Seite verlassen.",
     "leave": "Leave"
   },
   "actions": {
@@ -95,7 +95,8 @@
     "type": "Typ",
     "value": "Wert",
     "search": "Suchen...",
-    "selectPlaceholder": "Option auswählen..."
+    "selectPlaceholder": "Option auswählen...",
+    "noMatch": "Keine Treffer"
   },
   "time": {
     "now": "jetzt",
