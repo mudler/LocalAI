@@ -285,3 +285,26 @@ test('custom slots: moving between Custom, a built-in choice and Default removes
   assert.ok(!eight.options.includes('backend_sampling:on'))
   assert.deepEqual(writeSlots(writeSlots({}, 3), 5).options.filter(o => o.startsWith('parallel')), ['parallel:5'])
 })
+
+test('speed rows: each row counts only its own switches, also when two rows have the same count', () => {
+  const report = (promptsOn, repliesOn) => readEngineDefaults({
+    id: 'm',
+    engine_defaults: {
+      devices: [{ name: 'NVIDIA GB10', backend: 'CUDA', memory: 'shared', generation: 'sm_121' }],
+      switches: [
+        ...optionsOf(prompts).map((o, i) => sw(o, i < promptsOn ? 'on' : 'off')),
+        ...optionsOf(replies).map((o, i) => sw(o, i < repliesOn ? 'on' : 'off')),
+        sw('localai_moe_stream', 'not_used'), sw('localai_moe_prefetch', 'not_used'), sw('localai_moe_cache_preload', 'not_used'),
+      ],
+    },
+  })
+  const count = (r, row) => rowLine(schema, {}, row, 'auto', r).params.count
+  // The same count in two rows is a coincidence of the report, not a shared count.
+  assert.equal(count(report(5, 5), prompts), 5)
+  assert.equal(count(report(5, 5), replies), 5)
+  // Changing one row's switches moves only that row's count.
+  assert.equal(count(report(4, 5), prompts), 4)
+  assert.equal(count(report(4, 5), replies), 5)
+  assert.equal(count(report(5, 9), prompts), 5)
+  assert.equal(count(report(5, 9), replies), 9)
+})
