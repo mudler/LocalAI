@@ -1126,7 +1126,8 @@
           "are level 34 and the host has it",
           "let credential hosts stand on the relay credential operation alone",
           "bind the relay list to the credential hosts too",
-          "gates new declarations and rejects unknown requirements or unsafe selectors"
+          "gates new declarations and rejects unknown requirements or unsafe selectors",
+          "takes runTools for agent runs, and needs feature level 40"
         ]
       },
       {
@@ -2240,7 +2241,8 @@
       "during verified backup and candidate startup",
       "on startup failure and rollback",
       "on failed backup",
-      "during startup without recovery"
+      "during startup without recovery",
+      "counts from the first version of the unbroken run up to the installed one"
     ],
     "report": ".cache/addons/logs/lifecycle.json"
   },
@@ -3275,7 +3277,26 @@
           "reports an unavailable read as plain unavailability, without a log line",
           "logs the cause of a preview it answers as an unavailable owner",
           "gives the word the add-on declares for its resources",
-          "reads that word from the manifest, and none from a manifest without one"
+          "reads that word from the manifest, and none from a manifest without one",
+          "stores the mode and the tools switched off, and says that the add-on takes it",
+          "never lists an excluded tool for tool.call",
+          "keeps a choice made before as a list, also on a save of a client that knows no mode",
+          "keeps the mode on a save of a client that knows none, and switches off what that client unticked",
+          "goes back to a list when the client says so",
+          "refuses the mode for an add-on that does not take it, and reads a stored one as a list",
+          "still checks the act grants of an inheriting choice",
+          "stays allowed, is offered as a choice marked unavailable, and asks for no new confirmation",
+          "survives a save that sends it, and a save of a client that does not see it",
+          "goes when the person switches it off",
+          "stays switched off in an inheriting choice",
+          "is not added by a save when it was never allowed",
+          "asks again for the mode after a version of the add-on dropped it",
+          "keeps a switch off on the tool when its connector renames it",
+          "does not allow the switched off tool when another of its name is allowed",
+          "only narrows an agent that cannot be read",
+          "asks of the add-on what the owner does, also since when it takes runTools",
+          "keeps what was switched off through any number of saves of a list",
+          "keeps a connector tool off when the connector is added again under another title"
         ]
       },
       {
@@ -4575,7 +4596,26 @@
           "reports an unavailable read as plain unavailability, without a log line",
           "logs the cause of a preview it answers as an unavailable owner",
           "gives the word the add-on declares for its resources",
-          "reads that word from the manifest, and none from a manifest without one"
+          "reads that word from the manifest, and none from a manifest without one",
+          "asks of the add-on what the owner does, also since when it takes runTools",
+          "keeps what was switched off through any number of saves of a list",
+          "keeps a connector tool off when the connector is added again under another title",
+          "stores the mode and the tools switched off, and says that the add-on takes it",
+          "never lists an excluded tool for tool.call",
+          "keeps a choice made before as a list, also on a save of a client that knows no mode",
+          "keeps the mode on a save of a client that knows none, and switches off what that client unticked",
+          "goes back to a list when the client says so",
+          "refuses the mode for an add-on that does not take it, and reads a stored one as a list",
+          "still checks the act grants of an inheriting choice",
+          "stays allowed, is offered as a choice marked unavailable, and asks for no new confirmation",
+          "survives a save that sends it, and a save of a client that does not see it",
+          "goes when the person switches it off",
+          "stays switched off in an inheriting choice",
+          "is not added by a save when it was never allowed",
+          "asks again for the mode after a version of the add-on dropped it",
+          "keeps a switch off on the tool when its connector renames it",
+          "does not allow the switched off tool when another of its name is allowed",
+          "only narrows an agent that cannot be read"
         ]
       },
       {
@@ -5405,7 +5445,26 @@
           "reports an unavailable read as plain unavailability, without a log line",
           "logs the cause of a preview it answers as an unavailable owner",
           "gives the word the add-on declares for its resources",
-          "reads that word from the manifest, and none from a manifest without one"
+          "reads that word from the manifest, and none from a manifest without one",
+          "stores the mode and the tools switched off, and says that the add-on takes it",
+          "never lists an excluded tool for tool.call",
+          "keeps a choice made before as a list, also on a save of a client that knows no mode",
+          "keeps the mode on a save of a client that knows none, and switches off what that client unticked",
+          "goes back to a list when the client says so",
+          "refuses the mode for an add-on that does not take it, and reads a stored one as a list",
+          "still checks the act grants of an inheriting choice",
+          "stays allowed, is offered as a choice marked unavailable, and asks for no new confirmation",
+          "survives a save that sends it, and a save of a client that does not see it",
+          "goes when the person switches it off",
+          "stays switched off in an inheriting choice",
+          "is not added by a save when it was never allowed",
+          "asks again for the mode after a version of the add-on dropped it",
+          "keeps a switch off on the tool when its connector renames it",
+          "does not allow the switched off tool when another of its name is allowed",
+          "only narrows an agent that cannot be read",
+          "asks of the add-on what the owner does, also since when it takes runTools",
+          "keeps what was switched off through any number of saves of a list",
+          "keeps a connector tool off when the connector is added again under another title"
         ]
       }
     ]
@@ -5816,7 +5875,8 @@
           "during verified backup and candidate startup",
           "on startup failure and rollback",
           "on failed backup",
-          "during startup without recovery"
+          "during startup without recovery",
+          "counts from the first version of the unbroken run up to the installed one"
         ]
       },
       {
@@ -6343,7 +6403,26 @@
           "logs the cause of a preview it answers as an unavailable owner",
           "reports an unavailable read as plain unavailability, without a log line",
           "gives the word the add-on declares for its resources",
-          "reads that word from the manifest, and none from a manifest without one"
+          "reads that word from the manifest, and none from a manifest without one",
+          "stores the mode and the tools switched off, and says that the add-on takes it",
+          "never lists an excluded tool for tool.call",
+          "keeps a choice made before as a list, also on a save of a client that knows no mode",
+          "keeps the mode on a save of a client that knows none, and switches off what that client unticked",
+          "goes back to a list when the client says so",
+          "refuses the mode for an add-on that does not take it, and reads a stored one as a list",
+          "still checks the act grants of an inheriting choice",
+          "stays allowed, is offered as a choice marked unavailable, and asks for no new confirmation",
+          "survives a save that sends it, and a save of a client that does not see it",
+          "goes when the person switches it off",
+          "stays switched off in an inheriting choice",
+          "is not added by a save when it was never allowed",
+          "asks again for the mode after a version of the add-on dropped it",
+          "keeps a switch off on the tool when its connector renames it",
+          "does not allow the switched off tool when another of its name is allowed",
+          "only narrows an agent that cannot be read",
+          "asks of the add-on what the owner does, also since when it takes runTools",
+          "keeps what was switched off through any number of saves of a list",
+          "keeps a connector tool off when the connector is added again under another title"
         ]
       }
     ]
@@ -7111,9 +7190,6 @@
       "go: keeps the order of the manifest in the definition a model gets",
       "go: rejects a definition that declares an identity, role, approval or operation property",
       "go: rejects an undeclared tool, a repeated tool, an unknown kind and a missing or unbounded schema",
-      "go: reaches the caller and clears on cancel",
-      "go: reaches the caller and clears on failure",
-      "go: reaches the caller and clears on success",
       "go: binds every tool kind of a chat call to the chat",
       "go: refuses a call of the chats adapter that names a conversation without its binding",
       "go: refuses an incomplete chat call",
@@ -9054,8 +9130,7 @@
       "for an agent named by role",
       "lists an agent that holds a role before one that holds none, and names it first",
       "runs an agent without a role only when the add-on names it",
-      "for an agent named by ID",
-      "for an agent named by role"
+      "counts the tools a run has for an agent that follows its tools, not the stored list"
     ],
     "report": ".cache/addons/logs/host-admission.json"
   },
