@@ -187,7 +187,20 @@ test.describe('Place picker', () => {
     // What was confirmed is a place now, and no longer a paused channel.
     await expect(rail).not.toContainText('paused')
     expect(places(state).map((w) => [w.method, w.path.split('/places')[1]])).toEqual([['DELETE', '/channels'], ['PUT', '']])
-    expect(places(state)[1].body.receives).toBe(true)
+    // Confirming keeps what the channel got before. It does not add the place.
+    expect(places(state)[1].body).toEqual({ place: 'general', answer: 'me' })
+  })
+
+  test('confirming a paused channel on the page does not add the place', async ({ page }) => {
+    const state = await mockPlaces(page, {
+      delegation: 'dlg_x',
+      connections: [{ binding: 'b1', purposes: ['results'], default: false, channels: ['C2'] }],
+      channels: [{ binding: 'b1', channel: 'C2', place: 'general' }],
+    })
+    await page.goto(`/app/addons/${ADDON}?tab=setup`)
+    await page.getByTestId('paused-confirm').click()
+    await expect(page.getByTestId('paused-place')).toHaveCount(0)
+    expect(places(state).map((w) => w.body)).toEqual([{ place: 'general', answer: 'me' }])
   })
 
   test('default delivery is under Advanced, open only when a connection delivers by default', async ({ page }) => {

@@ -74,7 +74,7 @@ export default function GrantedPlaces({ places, addonId, addonTitle, disabled, b
       )}
       {data && !empty && (
         <ul className="ao-rows">
-          {paused.map((c) => <PausedRow key={`${c.binding}:${c.id}`} channel={c} data={data} busy={busy || disabled} onConfirm={() => write({ op: 'put', place: c.place, receives: true })} onRemove={drop} />)}
+          {paused.map((c) => <PausedRow key={`${c.binding}:${c.id}`} channel={c} data={data} busy={busy || disabled} onConfirm={() => write({ op: 'put', place: c.place })} onRemove={drop} />)}
           {data.grants.map((g) => (
             <GrantedRow key={g.destinationId} grant={g} data={data} owner={owners[g.binding]} busy={busy} disabled={disabled}
               expanded={open === g.destinationId} onExpand={() => setOpen(open === g.destinationId ? '' : g.destinationId)}

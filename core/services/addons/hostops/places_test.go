@@ -509,6 +509,31 @@ var _ = Describe("places that the person added themselves", func() {
 		Expect(posted()).To(HaveLen(2))
 	})
 
+	It("sends no unnamed message to a paused channel that the person only confirms", func() {
+		now := time.Now()
+		_, err := f.store.Put(ctx, "ann", "notes", "b-ann", "", now)
+		Expect(err).NotTo(HaveOccurred())
+		d, err := f.store.SetAgents(ctx, "ann", "notes", nil, now, delegations.WithConnections([]delegations.Connection{{Binding: "b-ann", Channels: []string{"C9"}}}))
+		Expect(err).NotTo(HaveOccurred())
+		b := f.bindings["b-ann"]
+		b.Channels = []connectors.Channel{{ID: "C9", Label: "ops", Approved: true}}
+		f.bindings["b-ann"] = b
+		old := view().Connections[0]
+		b.Channels = nil
+		f.bindings["b-ann"] = b
+		confirmed := ops
+		confirmed.Receives = false
+		d = grant("b-ann", confirmed)
+
+		code, out := send(map[string]any{"delegation": d.ID, "text": "report", "connectionId": old.ConnectionID, "destinationId": old.Destinations[0].DestinationID})
+		Expect(code).To(Equal(http.StatusOK), "%+v", out)
+		Expect(chats()).To(Equal([]string{"b-ann/C9"}))
+		f.posts = nil
+		code, out = send(map[string]any{"delegation": d.ID, "text": "unnamed"})
+		Expect(code).To(Equal(http.StatusOK), "%+v", out)
+		Expect(chats()).To(Equal([]string{"b-ann/100"}))
+	})
+
 	It("keeps the IDs of a saved channel that the person confirms", func() {
 		now := time.Now()
 		_, err := f.store.Put(ctx, "ann", "notes", "b-ann", "", now)
