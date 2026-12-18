@@ -2427,6 +2427,7 @@
     },
     "rail": "Envoie vers",
     "summary": "Envoie vers {{places}}",
+    "only": "Seulement là où ses réglages les désignent : {{places}}",
     "stale": "Impossible d’actualiser la liste : {{reason}}"
   }
 }

@@ -2411,6 +2411,7 @@
     },
     "rail": "Envía a",
     "summary": "Envía a {{places}}",
+    "only": "Solo donde sus ajustes los nombran: {{places}}",
     "stale": "No se pudo actualizar la lista: {{reason}}"
   }
 }

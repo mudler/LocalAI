@@ -2411,6 +2411,7 @@
     },
     "rail": "Mengirim ke",
     "summary": "Mengirim ke {{places}}",
+    "only": "Hanya saat pengaturannya menyebutnya: {{places}}",
     "stale": "Daftar tidak dapat diperbarui: {{reason}}"
   }
 }

@@ -2411,6 +2411,7 @@
     },
     "rail": "发送到",
     "summary": "发送到 {{places}}",
+    "only": "仅在其设置指定时：{{places}}",
     "stale": "无法刷新列表：{{reason}}"
   }
 }

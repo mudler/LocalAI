@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import Icon from '../../Icon'
 import { Button, StatusChip } from '../../ui'
 import { allowedLines } from './words'
-import { grantLabels, sentToPlaces } from '../../places/placesModel'
+import { sendsTo, sentToPlaces } from '../../places/placesModel'
 import { placeWords } from '../../places/words'
 
 const CHIP = { ready: { tone: 'ok', key: 'setup.state.ready' }, attention: { tone: 'warn', key: 'setup.state.attention' }, unset: { tone: 'idle', key: 'setup.state.unset' } }
@@ -18,9 +18,8 @@ export function SetupChip({ state }) {
 export default function SummaryRail({ app, setup, state, places }) {
   const { t, i18n } = useTranslation('addons')
   if (setup.status !== 'ready') return null
-  const added = grantLabels(places?.data, placeWords(t))
   const all = allowedLines(setup, app, t, i18n.language, places?.data)
-  const sent = added.length ? new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(added) : ''
+  const sent = sendsTo(places?.data, placeWords(t), t, (names) => new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(names))
   // Reminders keep their own line: they say what the connections are used for.
   const lines = setup.asks.reminderConnection && sent
     ? [{ id: 'places', icon: 'send', title: t('places.rail'), text: sent }, ...all]

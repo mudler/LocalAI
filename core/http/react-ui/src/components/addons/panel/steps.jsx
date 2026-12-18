@@ -381,6 +381,8 @@ export function ReviewStep({ panel, app, title, places }) {
   const lost = purposes.length ? uncovered.map(p => keyWords(p, 'title', language)) : []
   const go = (id) => (steps.includes(id) ? () => panel.setStep(id) : undefined)
   const added = grantLabels(places?.data, placeWords(t))
+  const defaults = grantLabels(places?.data, placeWords(t), true)
+  const named = grantLabels(places?.data, placeWords(t), false)
   return (
     <>
       {asks.agent && (
@@ -417,7 +419,8 @@ export function ReviewStep({ panel, app, title, places }) {
       )}
       {steps.includes('reach') && (
         <Block label={t('panel.reviewReach')} onChange={go('reach')} testId="panel-review-reach">
-          {added.length > 0 && <Line icon="send">{t('places.summary', { places: list(added, language) })}</Line>}
+          {defaults.length > 0 && <Line icon="send">{t('places.summary', { places: list(defaults, language) })}</Line>}
+          {named.length > 0 && <Line icon="send">{t('places.only', { places: list(named, language) })}</Line>}
           {reach.connections.map(c => (
             <Line key={c.binding} icon="send">{routeWords(view, c, t, language)}</Line>
           ))}

@@ -57,7 +57,7 @@ test.describe('Place picker', () => {
   })
 
   test('a place that only the add-on asked for can be added by the person, and keeps who answers', async ({ page }) => {
-    const state = await open(page, { grants: [grant('ops', { answer: 'everyone' })], delegation: 'dlg_x' })
+    const state = await open(page, { grants: [grant('ops', { answer: 'everyone', receives: false })], delegation: 'dlg_x' })
     await picker(page).getByRole('checkbox', { name: '#ops · Team Bot' }).check()
     await picker(page).getByTestId('place-confirm').click()
     await expect(picker(page)).toBeHidden()
@@ -210,6 +210,13 @@ test.describe('Place picker', () => {
     const rail = page.getByTestId('setup-rail')
     await expect(rail.locator('[data-line="places"]')).toContainText('#ops · Team Bot. Results on Team Bot')
     await expect(rail.locator('[data-line="binding"]')).toHaveCount(0)
+  })
+
+  test('the rail tells a place that only the settings of the add-on name from a default one', async ({ page }) => {
+    await mockPlaces(page, { delegation: 'dlg_x', grants: [grant('ops'), grant('general', { receives: false })] })
+    await page.goto(`/app/addons/${ADDON}?tab=setup`)
+    const line = page.getByTestId('setup-rail').locator('[data-line="places"]')
+    await expect(line).toContainText('#ops · Team Bot. Only where its settings name them: #general · Team Bot')
   })
 
   test('with no default connection, Advanced is closed and opens on demand', async ({ page }) => {

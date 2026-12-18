@@ -2411,6 +2411,7 @@
     },
     "rail": "Sends to",
     "summary": "Sends to {{places}}",
+    "only": "Only where its settings name them: {{places}}",
     "stale": "The list could not be refreshed: {{reason}}"
   }
 }

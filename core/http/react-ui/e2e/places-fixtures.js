@@ -30,7 +30,7 @@ export const grant = (placeId, over = {}) => {
   const p = PLACES.find((x) => x.id === placeId)
   return {
     place: placeId, ...(p.binding ? { binding: p.binding } : {}), connectionId: `c-${p.binding || 'inbox'}`, destinationId: `d-${placeId}`,
-    name: p.name, type: p.type, state: p.state, unverified: p.unverified, answer: 'me', ...over,
+    name: p.name, type: p.type, state: p.state, unverified: p.unverified, answer: 'me', receives: true, ...over,
   }
 }
 export const LAST_OK = { at: hours(2), ok: true }

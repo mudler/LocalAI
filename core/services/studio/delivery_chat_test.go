@@ -647,6 +647,24 @@ var _ = Describe("delivery places from a chat", func() {
 		waitFor("the refusal", said(x, "D1", "The places changed after this was proposed, so nothing was saved."))
 	})
 
+	It("tells default places from places that only the add-on uses", func() {
+		x := setup()
+		_, _, err := x.r.conns.GrantPlace(ctx, alice, "notes", studio.PlaceChoice{PlaceID: studio.PlaceIDOf(x.b.ID, "C2")})
+		Expect(err).NotTo(HaveOccurred())
+		_, _, err = x.r.conns.GrantPlace(ctx, alice, "notes", studio.PlaceChoice{PlaceID: studio.PlaceInboxID, Receives: true})
+		Expect(err).NotTo(HaveOccurred())
+		out := turn(x, "D1", "U1", `{"action":"list","addon":"Notes"}`)
+		lines := strings.Split(out, "\n")
+		line := func(part string) string {
+			GinkgoHelper()
+			i := slices.IndexFunc(lines, func(l string) bool { return strings.Contains(l, part) })
+			Expect(i).To(BeNumerically(">=", 0), out)
+			return lines[i]
+		}
+		Expect(line("ops")).To(ContainSubstring("not a default place"))
+		Expect(line("LocalAI notifications")).To(And(ContainSubstring("default place"), Not(ContainSubstring("not a default"))))
+	})
+
 	It("is offered on the web without a chat to mean by here, and never to unattended runs", func() {
 		x := setup()
 		send := func(origin, args string) string {

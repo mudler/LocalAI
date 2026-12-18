@@ -378,6 +378,11 @@ func (c *Connectors) listDelivery(ctx context.Context, ask deliveryAsk, addons [
 		for _, g := range view.granted(d) {
 			n++
 			fmt.Fprintf(&b, "- %s", g.item.words(hostmsg.Voice{}))
+			if g.receives {
+				b.WriteString(", default place")
+			} else {
+				b.WriteString(", not a default place: it gets only what the add-on sends there itself (for one board, for example)")
+			}
 			if g.binding != delegations.InboxPlace {
 				fmt.Fprintf(&b, ", may answer: %s", g.answer)
 			}

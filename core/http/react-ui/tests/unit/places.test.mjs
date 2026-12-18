@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  chatName, consentOf, currentPlaces, deliveryProblem, grantLabels, groupPlaces, markers, pickOptions, placeLabel, savedChannels, togglePlace, verificationNeed, pickerPlaces, pausedChannels, sentToPlaces,
+  chatName, consentOf, currentPlaces, deliveryProblem, grantLabels, groupPlaces, markers, pickOptions, placeLabel, savedChannels, togglePlace, verificationNeed, pickerPlaces, pausedChannels, sentToPlaces, sendsTo,
 } from '../../src/components/places/placesModel.js'
 import { undoAllowed } from '../../src/addons/delegationModel.js'
 import { placesRequest } from '../../src/components/places/placesCalls.js'
@@ -16,7 +16,7 @@ const data = {
     { id: 'inbox', name: '', type: 'inbox', state: 'ok' },
   ],
   bindings: [{ id: 'b1', name: 'Bot A', kind: 'slack' }, { id: 'b2', name: 'Bot B', kind: 'discord' }],
-  grants: [{ place: 'random', destinationId: 'd1', binding: 'b1', name: 'random', type: 'channel' }, { place: 'dev', destinationId: 'd2', binding: 'b2', name: 'dev' }],
+  grants: [{ place: 'random', destinationId: 'd1', binding: 'b1', name: 'random', type: 'channel', receives: true }, { place: 'dev', destinationId: 'd2', binding: 'b2', name: 'dev' }],
   channels: [{ binding: 'b1', channel: 'C1', place: 'ops' }, { binding: 'b1', channel: 'C2', place: 'random' }],
 }
 
@@ -138,6 +138,16 @@ test('one rail entry says where it sends: the places, then the default connectio
   const lines = [{ id: 'binding', title: 'Messages you', text: 'Results on Bot A' }, { id: 'model', text: 'm' }]
   assert.deepEqual(sentToPlaces(lines, 'Sends to', '#ops · Bot A').map((l) => [l.id, l.text]), [['places', '#ops · Bot A. Results on Bot A'], ['model', 'm']])
   assert.deepEqual(sentToPlaces(lines, 'Sends to', '').map((l) => l.id), ['binding', 'model'])
+})
+
+test('places that get unnamed messages are told apart from those that only the add-on names', () => {
+  assert.deepEqual(grantLabels(data, words, true), ['#random · Bot A'])
+  assert.deepEqual(grantLabels(data, words, false), ['dev · Bot B'])
+  const t = (key, v) => `${key}(${v.places})`
+  const join = (names) => names.join(' and ')
+  assert.equal(sendsTo(data, words, t, join), '#random · Bot A. places.only(dev · Bot B)')
+  assert.equal(sendsTo({ ...data, grants: data.grants.slice(1) }, words, t, join), 'places.only(dev · Bot B)')
+  assert.equal(sendsTo({ ...data, grants: [] }, words, t, join), '')
 })
 
 test('undo never takes the delegation back while places exist', () => {

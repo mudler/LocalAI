@@ -2411,6 +2411,7 @@
     },
     "rail": "Gönderdiği yerler",
     "summary": "{{places}} yerlerine gönderir",
+    "only": "Yalnızca ayarlarında belirtildiğinde: {{places}}",
     "stale": "Liste yenilenemedi: {{reason}}"
   }
 }

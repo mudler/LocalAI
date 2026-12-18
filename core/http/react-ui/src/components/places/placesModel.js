@@ -32,8 +32,19 @@ export function placeLabel(place, data, words) {
   return place?.type === 'inbox' || !bot?.name ? chat : `${chat} · ${bot.name}`
 }
 
-// The labels of the places an add-on has.
-export const grantLabels = (data, words) => list(data?.grants).map((g) => placeLabel({ id: g.place, binding: g.binding, name: g.name, type: g.type || 'group' }, data, words))
+// The labels of the places an add-on has: all of them, or with receives only
+// those that get (true) or do not get (false) the messages that name no place.
+export const grantLabels = (data, words, receives) => list(data?.grants)
+  .filter((g) => receives === undefined || (g.receives === true) === receives)
+  .map((g) => placeLabel({ id: g.place, binding: g.binding, name: g.name, type: g.type || 'group' }, data, words))
+
+// Where the add-on sends, in words: the places it sends to by itself, and then
+// those that only its own settings name. join joins names in the language.
+export function sendsTo(data, words, t, join) {
+  const to = grantLabels(data, words, true)
+  const only = grantLabels(data, words, false)
+  return [to.length ? join(to) : '', only.length ? t('places.only', { places: join(only) }) : ''].filter(Boolean).join('. ')
+}
 
 // What a row warns about.
 export function markers(place) {
