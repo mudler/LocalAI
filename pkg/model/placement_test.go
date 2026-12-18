@@ -1,15 +1,26 @@
-package model
+package model_test
 
-import "testing"
+import (
+	. "github.com/mudler/LocalAI/pkg/model"
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+)
 
-func TestParsePlacement(t *testing.T) {
-	for in, want := range map[string]Placement{"": PlacementAuto, " Auto ": PlacementAuto, "disabled": PlacementDisabled, "PREFERRED": PlacementPreferred} {
-		got, err := ParsePlacement(in)
-		if err != nil || got != want {
-			t.Errorf("ParsePlacement(%q) = %q, %v; want %q", in, got, err, want)
-		}
-	}
-	if _, err := ParsePlacement("nope"); err == nil {
-		t.Error("want an error for an unknown value")
-	}
-}
+var _ = Describe("ParsePlacement", func() {
+	DescribeTable("known values",
+		func(in string, want Placement) {
+			got, err := ParsePlacement(in)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(got).To(Equal(want))
+		},
+		Entry("empty is auto", "", PlacementAuto),
+		Entry("trimmed and case-folded", " Auto ", PlacementAuto),
+		Entry("disabled", "disabled", PlacementDisabled),
+		Entry("preferred upper-case", "PREFERRED", PlacementPreferred),
+	)
+
+	It("rejects an unknown value", func() {
+		_, err := ParsePlacement("nope")
+		Expect(err).To(HaveOccurred())
+	})
+})

@@ -4,10 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"testing"
 
 	pb "github.com/mudler/LocalAI/pkg/grpc/proto"
 	"github.com/mudler/LocalAI/pkg/model"
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
 )
 
 func fusedCall(inner error, p model.Placement) error {
@@ -18,26 +19,31 @@ func fusedCall(inner error, p model.Placement) error {
 	return err
 }
 
-func TestFusedRouter(t *testing.T) {
+var _ = Describe("FusedRouter", func() {
 	none := fmt.Errorf("no healthy nodes available: %w", ErrNoAvailableNodes)
 	rule := fmt.Errorf("%w: %w", ErrSchedulingRuleUnavailable, ErrNoAvailableNodes)
 	loadFail := errors.New("worker failed to load model")
 
 	for _, p := range []model.Placement{model.PlacementAuto, model.PlacementPreferred} {
-		if err := fusedCall(none, p); !errors.Is(err, model.ErrFallbackLocal) {
-			t.Errorf("%s: no worker should fall back locally, got %v", p, err)
-		}
-		if err := fusedCall(rule, p); errors.Is(err, model.ErrFallbackLocal) {
-			t.Errorf("%s: a scheduling rule must not fall back locally", p)
-		}
-		if err := fusedCall(loadFail, p); !errors.Is(err, loadFail) {
-			t.Errorf("%s: a worker load failure must surface, got %v", p, err)
-		}
-		if err := fusedCall(nil, p); err != nil {
-			t.Errorf("%s: success must pass through, got %v", p, err)
-		}
+		Context(string(p), func() {
+			It("falls back locally when there is no worker", func() {
+				Expect(fusedCall(none, p)).To(MatchError(model.ErrFallbackLocal))
+			})
+			It("does not fall back locally on a scheduling rule", func() {
+				Expect(errors.Is(fusedCall(rule, p), model.ErrFallbackLocal)).To(BeFalse())
+			})
+			It("surfaces a worker load failure", func() {
+				Expect(fusedCall(loadFail, p)).To(MatchError(loadFail))
+			})
+			It("passes success through", func() {
+				Expect(fusedCall(nil, p)).To(Succeed())
+			})
+		})
 	}
-	if err := fusedCall(none, model.PlacementDisabled); !errors.Is(err, ErrNoAvailableNodes) || errors.Is(err, model.ErrFallbackLocal) {
-		t.Errorf("disabled: want ErrNoAvailableNodes, got %v", err)
-	}
-}
+
+	It("returns ErrNoAvailableNodes without a local fallback when disabled", func() {
+		err := fusedCall(none, model.PlacementDisabled)
+		Expect(err).To(MatchError(ErrNoAvailableNodes))
+		Expect(errors.Is(err, model.ErrFallbackLocal)).To(BeFalse())
+	})
+})

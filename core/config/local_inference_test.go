@@ -1,28 +1,27 @@
-package config
+package config_test
 
-import "testing"
+import (
+	. "github.com/mudler/LocalAI/core/config"
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+)
 
-func TestEffectiveLocalInference(t *testing.T) {
-	cases := []struct {
-		name        string
-		set         string
-		distributed bool
-		want        string
-	}{
-		{"default is auto", "", false, LocalInferenceAuto},
-		{"deprecated --distributed pins disabled", "", true, LocalInferenceDisabled},
-		{"a chosen value wins over --distributed", LocalInferenceAuto, true, LocalInferenceAuto},
-		{"preferred", "Preferred", false, LocalInferencePreferred},
-		{"invalid falls back", "bogus", false, LocalInferenceAuto},
-	}
-	for _, c := range cases {
-		o := &ApplicationConfig{LocalInference: c.set}
-		o.Distributed.Enabled = c.distributed
-		if got := o.EffectiveLocalInference(); got != c.want {
-			t.Errorf("%s: got %q want %q", c.name, got, c.want)
-		}
-	}
-	if ValidateLocalInference("bogus") == nil || ValidateLocalInference("") != nil {
-		t.Error("ValidateLocalInference")
-	}
-}
+var _ = Describe("EffectiveLocalInference", func() {
+	DescribeTable("resolution",
+		func(set string, distributed bool, want string) {
+			o := &ApplicationConfig{LocalInference: set}
+			o.Distributed.Enabled = distributed
+			Expect(o.EffectiveLocalInference()).To(Equal(want))
+		},
+		Entry("default is auto", "", false, LocalInferenceAuto),
+		Entry("deprecated --distributed pins disabled", "", true, LocalInferenceDisabled),
+		Entry("a chosen value wins over --distributed", LocalInferenceAuto, true, LocalInferenceAuto),
+		Entry("preferred", "Preferred", false, LocalInferencePreferred),
+		Entry("invalid falls back", "bogus", false, LocalInferenceAuto),
+	)
+
+	It("validates the setting", func() {
+		Expect(ValidateLocalInference("bogus")).ToNot(Succeed())
+		Expect(ValidateLocalInference("")).To(Succeed())
+	})
+})

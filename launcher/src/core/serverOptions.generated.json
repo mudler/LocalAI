@@ -1131,7 +1131,7 @@
     "type": "bool",
     "default": "false",
     "group": "distributed",
-    "help": "Enable distributed mode (requires PostgreSQL; NATS is optional)"
+    "help": "Deprecated: same as --local-inference=disabled plus the PostgreSQL-backed worker registry (requires PostgreSQL; NATS is optional)"
   },
   {
     "flag": "distributed-chat-workers",
@@ -1483,6 +1483,16 @@
     "type": "list",
     "group": "models",
     "help": "A list of models to load into memory at startup"
+  },
+  {
+    "flag": "local-inference",
+    "env": [
+      "LOCALAI_LOCAL_INFERENCE"
+    ],
+    "type": "string",
+    "group": "distributed",
+    "help": "Where models run when worker nodes exist: auto (workers first, this machine only when no worker is eligible; the default), disabled (never on this machine) or preferred (this machine first, workers take the overflow). Can also be changed at runtime.",
+    "runtimeKey": "local_inference"
   },
   {
     "flag": "localai-config-dir",
