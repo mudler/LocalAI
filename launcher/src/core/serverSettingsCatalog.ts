@@ -48,6 +48,8 @@ export const SERVER_SETTINGS_CATALOG: readonly ServerSettingEntry[] = [
   { flag: 'link-verified-email', category: 'signin', type: 'bool', section: 'account-rules' },
   { flag: 'auth-legacy-owner-email', category: 'signin', type: 'text', section: 'account-rules', example: 'you@example.com' },
   { flag: 'default-api-key-expiry', category: 'signin', type: 'text', section: 'account-rules', example: '90d' },
+  { flag: 'voice-profiles-per-user', category: 'signin', type: 'int', section: 'account-rules', min: 0 },
+  { flag: 'voice-profile-bytes-per-user', category: 'signin', type: 'int', section: 'account-rules', min: 0 },
   { flag: 'auth-database-url', category: 'signin', type: 'secret', section: 'account-rules' },
   { flag: 'auth-api-key-hmac-secret', category: 'signin', type: 'secret', section: 'account-rules' },
   { flag: 'git-hub-client-id', category: 'signin', type: 'text', section: 'github-sign-in', example: 'Iv1.0123456789' },
