@@ -1,0 +1,136 @@
+#!/bin/bash
+# SPDX-License-Identifier: MIT
+# Author: Ettore Di Giacinto <mudler@localai.io>
+#
+# check-hooks.sh [--tests] [TREE]: the check of the hooks of the LocalAI ggml extension, run by prepare.sh after apply-hooks.sh
+# and by the landing gate. Exits non-zero, naming the file, when
+#   1. a hook line is missing or twice in its file, or an upstream file has a "LocalAI ext:" line that is not in the table
+#   2. the upstream symbols the extension relies on are gone or changed (the internal op table and its entry points, the
+#      image of the MMQ matmul, the quantiser, the signature of the matmul entry)
+#   3. a file of the extension includes an upstream header that is not its adapter
+# so that a bump of the pin that breaks the extension fails here, loudly, and not in a compile error or in a wrong result.
+
+# Plain POSIX-ish bash: prepare.sh runs on macOS too, whose /bin/bash is 3.2 (no associative arrays, no mapfile).
+set -eu -o pipefail
+
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+EXT=$(cd "$HERE/.." && pwd)
+TESTS=0
+if [ "${1:-}" = "--tests" ]; then
+    TESTS=1
+    shift
+fi
+TREE=${1:-llama.cpp}
+
+# shellcheck source=hooks.sh
+. "$HERE/hooks.sh"
+
+bad=0
+fail() {
+    echo "check-hooks: FAIL $*" >&2
+    bad=1
+}
+
+# 1. the hook lines: each exactly once, next to its anchor (the line after it for "before", the line before it for "after"),
+# and no other line with the marker in the files that carry hooks
+HOOKED_FILES=''
+hook() {
+    local file=$1 where=$2 anchor=$3 text=$4
+    local n ln neighbour
+    n=$(grep -cxF -- "$text" "$TREE/$file" 2>/dev/null || true)
+    if [ "$n" != 1 ]; then
+        fail "$file: hook line found $n times, expected once: $text"
+    else
+        ln=$(grep -nxF -- "$text" "$TREE/$file" | cut -d: -f1)
+        if [ "$where" = before ]; then
+            neighbour=$(sed -n "$((ln + 1))p" "$TREE/$file")
+        else
+            neighbour=$(sed -n "$((ln - 1))p" "$TREE/$file")
+        fi
+        [ "$neighbour" = "$anchor" ] || fail "$file: the hook is not next to its anchor ($where): $anchor"
+    fi
+    HOOKED_FILES="$HOOKED_FILES
+$file"
+}
+localai_ext_hooks
+if [ "$TESTS" = 1 ]; then
+    localai_ext_test_hooks
+fi
+
+for f in $(printf '%s\n' "$HOOKED_FILES" | sort -u | grep -v '^$'); do
+    want=$(printf '%s\n' "$HOOKED_FILES" | grep -cxF -- "$f" || true)
+    n=$(grep -c -F -- "// $LOCALAI_EXT_MARK" "$TREE/$f" 2>/dev/null || true)
+    [ "$n" = "$want" ] || fail "$f: $want hook lines in the table, $n lines with the marker in the file"
+done
+
+# 2. the upstream symbols
+need() { # file, fixed string
+    grep -qF -- "$2" "$TREE/$1" 2>/dev/null || fail "$1: upstream no longer has: $2"
+}
+need ggml/src/ggml-cuda/internal-ops.cu 'bool ggml_cuda_internal_op_supported(const ggml_tensor * op) {'
+need ggml/src/ggml-cuda/internal-ops.cu 'bool ggml_cuda_op_internal(ggml_backend_cuda_context & ctx, ggml_tensor * dst) {'
+need ggml/src/ggml-cuda/internal-ops.cu 'bool (*supported)(const ggml_tensor * op);'
+need ggml/src/ggml-cuda/internal-ops.cu 'void (*forward)(ggml_backend_cuda_context & ctx, ggml_tensor * dst);'
+need ggml/src/ggml-cuda/internal-ops.cu 'static const ggml_cuda_internal_op ggml_cuda_internal_ops[] = {'
+need ggml/src/ggml-cpu/ops.cpp 'static const struct {'
+need ggml/src/ggml-cpu/ops.cpp '} ggml_internal_ops[] = {'
+need ggml/src/ggml-cpu/ops.cpp 'typedef void (*ggml_internal_op_fun)(const ggml_compute_params * params, ggml_tensor * dst);'
+need ggml/src/ggml-cpu/ops.cpp 'static ggml_internal_op_fun ggml_internal_op_find(const char * id) {'
+need ggml/include/ggml.h '#define GGML_INTERNAL_OP_PARAMS 8'
+need ggml/include/ggml.h 'GGML_API struct ggml_tensor * ggml_custom_4d('
+need ggml/src/ggml-impl.h 'static inline const char * ggml_internal_op_id(const struct ggml_tensor * tensor) {'
+need ggml/src/ggml-cuda/ggml-cuda.cu 'return ggml_cuda_internal_op_supported(op);'
+need ggml/src/ggml-cuda/ggml-cuda.cu 'struct ggml_backend_cuda_device_context {'
+# the matmul entry and the image of its input that a producer wrote (patches/0125), which the extension uses
+need ggml/src/ggml-cuda/mm.cuh 'ggml_backend_cuda_context & ctx, const ggml_tensor * src0, const ggml_tensor * src1, const ggml_tensor * ids, ggml_tensor * dst,'
+need ggml/src/ggml-cuda/mmq.cu 'const void * glue_q8 = (!ids && ctx.glue_q8 != nullptr && ctx.glue_src1 == src1) ? ctx.glue_q8 : nullptr;'
+need ggml/src/ggml-cuda/common-context.cuh 'const void *        glue_q8   = nullptr;'
+need ggml/src/ggml-cuda/common-context.cuh 'const ggml_tensor * glue_src1 = nullptr;'
+need ggml/src/ggml-cuda/quantize.cuh 'void quantize_mmq_q8_1_cuda('
+need ggml/src/ggml-cuda/quantize.cuh 'mmq_q8_1_ds_layout mmq_get_q8_1_ds_layout(const ggml_type type_x);'
+need ggml/src/ggml-cuda/dsv4-hc.cu 'wv = 1.0f / (1.0f + expf(-ggml_cuda_cast<float>(weights[i0*sw0 + ih*sw1 + it*sw2])));'
+need ggml/src/ggml-cuda/unary.cuh 'return x / (1.0f + expf(-x));'
+need ggml/src/ggml-cuda/scale.cu 'dst[i_dst] = ggml_cuda_cast<T>(scale * ggml_cuda_cast<float>(x[i_src]) + bias);'
+need ggml/src/ggml-cuda/ggml-cuda.cu 'case GGML_OP_CUSTOM:'
+need ggml/src/ggml-cuda/ggml-cuda.cu 'struct ggml_backend_cuda_buffer_type_context {'
+need ggml/src/ggml-cuda/ggml-cuda.cu 'static bool ggml_backend_buft_is_cuda(ggml_backend_buffer_type_t buft) {'
+need ggml/src/ggml-cuda/ggml-cuda.cu 'static void * ggml_backend_cuda_reg_get_proc_address(ggml_backend_reg_t reg, const char * name) {'
+# the arithmetic of build_hc_mix, which the node reproduces (hc.pre in README.md): when a pin bump changes one of these lines
+# the hook still applies and the node would compute the old arithmetic, so the bump has to look at them first
+need src/models/qwen4exp.cpp 'ggml_tensor * xn = ggml_rms_norm(ctx0, x, hparams.f_norm_rms_eps);'
+need src/models/qwen4exp.cpp 'xn = ggml_mul(ctx0, xn, w_norm);'
+need src/models/qwen4exp.cpp 'lo_inject = ggml_scale(ctx0, lo_inject, 1.0f / (float) hc);'
+need src/models/qwen4exp.cpp 'lo = ggml_scale(ctx0, build_lora_mm(w_down, xn), 1.0f / (float) hc);'
+need src/models/qwen4exp.cpp 'lo = ggml_silu(ctx0, lo);'
+need src/models/qwen4exp.cpp 'ggml_tensor * gate = build_lora_mm(w_up, lo);'
+need src/models/qwen4exp.cpp 'ggml_reshape_3d(ctx0, gate, n_embd, hc, nt), 1.0f / (float) hc);'
+need src/models/qwen4exp.cpp 'ggml_tensor * gated = ggml_mul(ctx0, xn, ggml_sigmoid(ctx0, gate));'
+need src/models/qwen4exp.cpp 'mixed = ggml_scale(ctx0, mixed, 1.0f / (float) hc);'
+need src/models/qwen4exp.cpp 'inject = ggml_scale(ctx0, build_lora_mm(w_inject, xn), 1.0f / (float) hc);'
+need src/models/qwen4exp.cpp 'if (cparams.fused_dsv4_hc_pre && il >= 0) {'
+# the members of the graph context that the builder reads
+need src/llama-graph.h 'const llama_hadamard * hdmd;'
+need src/llama-graph.h 'const llama_adapter_loras    * loras;'
+need src/llama-graph.h 'const llama_prec_policy & prec_policy;'
+need src/llama-graph.h 'ggml_tensor * get_weight_scale(const ggml_tensor * w) const;'
+need src/llama-graph.h 'ggml_tensor * get_input_scale(const ggml_tensor * w) const;'
+need src/llama-cparams.h 'bool fused_dsv4_hc_pre;'
+need src/llama-model.h 'ggml_backend_dev_t dev_layer(int il) const;'
+
+# 3. the extension includes upstream through its adapter only
+for f in "$EXT"/cuda/*.cu "$EXT"/cuda/*.cuh "$EXT"/builder/*.cpp "$EXT"/builder/*.h "$EXT"/cpu/*.cpp "$EXT"/core/*.h "$EXT"/include/*.h; do
+    [ -f "$f" ] || continue
+    while IFS= read -r line; do
+        inc=${line#*\"}
+        inc=${inc%%\"*}
+        case "$inc" in
+            localai-ext-*|../localai-ext/*|../../ggml/src/localai-ext/*|models.h|llama-impl.h|ggml.h) ;;
+            *) fail "$(basename "$f"): includes an upstream header other than the adapter: $inc" ;;
+        esac
+    done < <(grep -E '^[[:space:]]*#[[:space:]]*include[[:space:]]*"' "$f")
+done
+
+if [ "$bad" = 0 ]; then
+    echo "check-hooks: OK"
+fi
+exit $bad

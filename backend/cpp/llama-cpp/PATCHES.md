@@ -102,6 +102,7 @@ description. `patch` ignores all of it.
 | `0137-skip-mixed-cpu-pin.patch` | Decode speed of a model that runs on the GPU with its token table in host memory: ggml-org/llama.cpp#34579 pins the mixed-batch embedding path to the CPU, which adds a CPU split and a copy to every decode step (Qwen4-35B-A3B on Jetson Thor: 7% to 8% of tg128). The patch skips the pin. `LLAMA_LOCALAI_MIXED_CPU_PIN=1` restores the upstream pin, env only. A server that switches between mixed and plain batches rebuilds the graph once at the switch. Drop it when upstream makes the pin free in decode. |
 | `0138-idle-prompt-save.patch` | Server, every backend. When all slots are idle, save the finished prompt of each idle slot to the RAM prompt cache at once, instead of when the next task takes the slot (stock llama.cpp saves in front of that task's first ubatch: 28 ms for the 76 MiB state of Qwen4 on DGX Spark, 12 ms on Jetson Thor). The cache holds the same state, so the output is identical. On when unset. `LLAMA_LOCALAI_IDLE_SAVE=0` keeps the upstream order; it is a backend-only A/B switch with no model option. Rules below. |
 | `0140-cuda-ssm-conv-hist-prefill.patch` | CUDA, NVIDIA SM80, SM120, SM121 and SM110. Fuse the prefill convolution of the rollback layout too. With drafting on (MTP), a recurrent layer keeps the history of its conv columns, and 0109 did not cover that layout: every prompt ubatch of a Qwen4 model ran an unfused concat, a copy, a transpose and the slow long-token convolution (about 4.5% of a 16,384-token prompt). The same tile kernel now reads the window from the history and stores the last columns back in place. Same arithmetic as 0109, so the output is identical. The switch of 0109 covers it; `LLAMA_LOCALAI_SSM_CONV_HIST=0` turns off only this layout, a backend-only A/B switch with no model option. Rules below. |
+| `ggml-ext/core/localai-ext-switches.h` | The ggml extension (`ggml-ext/`, our own source files, not a patch) and its first operation `localai.hc.pre`, CUDA, prompt processing (32 tokens or more) of qwen4exp (Qwen4) models whose hyper-connection mix has split `hc_*_down` and `hc_*_inject` tensors (the public NVFP4 file). The model builder emits one node for the norm, the down and inject matmuls, the silu, the gate and the stream mix, in place of the upstream nodes. Output equal to the upstream nodes on GB10 and Jetson Thor (the arithmetic of 0097 and 0117 and the matmul of the MMQ path). Automatic when unset: on for NVIDIA GB10 and Jetson Thor. `LLAMA_LOCALAI_EXT_HC_PRE=0` (`localai_ext_hc_pre:false`) builds the upstream nodes, `LLAMA_LOCALAI_EXT_HC_PRE=1` (`localai_ext_hc_pre:true`) runs it on every NVIDIA GPU. Files with the merged `hc_*_down_inject` tensor keep 0097, 0116 and 0117 unless `LLAMA_LOCALAI_EXT_IMPL=hc.pre:new` asks for the new node. Rules below. |
 
 ## Runtime switches
 
@@ -118,7 +119,7 @@ switches table of `docs/content/models/engine-settings.md`.
 
 An option is a bool: `true` writes `1` and `false` writes `0`. Most switches
 are on when unset, so `false` is the only useful value. 0010, 0012, 0016,
-0024, 0025, 0026, 0096, 0097, 0116, 0117, 0120, 0121, 0122, 0125, 0128 and 0134 (through its family 0139, on GB10 and Thor) are automatic when unset. For these
+0024, 0025, 0026, 0096, 0097, 0116, 0117, 0120, 0121, 0122, 0125, 0128, 0134 (through its family 0139, on GB10 and Thor) and the extension switch `localai_ext_hc_pre` are automatic when unset. For these
 switches, `true` requests the kernel and `false` disables it.
 0106 automatically selects eligible shapes on SM80 and integrated SM110 or newer GPUs.
 0107 automatically includes SM80 and integrated SM87 and SM110 GPUs. Set
@@ -6642,6 +6643,132 @@ the fusions that ran.
 - Indexer pool operations: under 0.15% of the prompt, not worth a kernel.
 - The weighted reduction of the MoE output is bound by memory bandwidth and
   cannot be fused exactly into the down matmul, so it was not built.
+
+## Rules for the ggml extension and `localai.hc.pre` (`ggml-ext/`)
+
+Scope: a new directory of our own source files, `backend/cpp/llama-cpp/ggml-ext/`, and
+the first operation in it. The older fusions (0097, 0116, 0117, 0125) look for their
+nodes in the graph after the model builder made it. The extension does the opposite: the
+model builder emits one fused node (`GGML_OP_CUSTOM` with no function and the id
+`localai.hc.pre`, which upstream dispatches by string id) and the backends run it. See
+`ggml-ext/README.md` for the layout, and `ggml-ext/hooks/hooks.sh` for the table of hook
+lines. The idea of fusing the norm, the low-rank gate and the stream mix of a
+hyper-connection layer comes from Basalt (github.com/jesdga95/basalt, MIT, v0.8.0). No
+code was copied (`THIRD_PARTY_NOTICES.md`).
+
+What the node does, per prompt batch of 32 tokens or more: one kernel computes the norm of
+the streams and writes the q8_1 image of the matmul input; the matmuls of the down and
+inject weights read that image (the `glue_q8` hook of 0125 in `mmq.cu`, no new hook);
+one kernel scales and applies the silu; the gate is the integer kernel of 0117 for a Q8_0
+`w_up` of 256 columns and 4 streams, and the upstream matmul for any other type; the last
+kernel mixes the streams. The output is one F32 tensor that holds the mixed stream and
+the inject weights, which the builder reads as two views.
+
+The builder emits the node only when: the switch is not off; the batch has 32 tokens or
+more; the context uses the fused hyper-connection op (`cparams.fused_dsv4_hc_pre`, the
+op the node stands for; when it is off the upstream graph keeps its other rounding); the weights have no scale, adapter, Hadamard fold or precision hint; the layer is on
+a CUDA device that answers yes to `ggml_backend_localai_ext_allowed` for the real shapes
+and types; and the layout is split, or `LLAMA_LOCALAI_EXT_IMPL=hc.pre:new` asks for the
+merged layout. Otherwise it returns before it creates a node, and the graph is the
+upstream graph (by construction: no `ggml` call comes before the last check; the logits of the switch-off run are bit-equal to the build without the extension). The widths follow 0097: the
+float4 count of the norm row is 128, 256, 512 or 1024, or a multiple of 512 above 1024.
+
+`LLAMA_LOCALAI_EXT_HC_PRE`, read once: `0` the upstream nodes, `1` on for every NVIDIA
+GPU, unset on for NVIDIA GB10 (cc 12.1) and Jetson Thor (cc 11.0 with a GPU that shares
+the CPU memory). The model option `localai_ext_hc_pre` writes it. `LLAMA_LOCALAI_EXT_TRACE=1`
+prints one line per run and the reason each layer did not take the node (without the trace, the
+first reason only).
+`LLAMA_LOCALAI_EXT_IMPL=hc.pre:new` or `:old` is a development selector.
+
+| Hook | Anchor (grep) | What it does |
+|---|---|---|
+| H1 | `LOCALAI_EXT_CUDA_OP_ENTRIES` in `internal-ops.cu` | The CUDA table of internal ops gets the entry. |
+| H2 | `LOCALAI_EXT_CPU_OP_ENTRIES` in `ggml-cpu/ops.cpp` | The CPU table gets the reference. |
+| H3 | `localai_ext_build_hc_pre` in `build_hc_mix` (`models/qwen4exp.cpp`) | The builder asks for the node. |
+| H5 | `ggml_backend_localai_ext_allowed` and `localai_ext_cuda_buffer_device` in `ggml-cuda.cu`; `localai_ext_hc_pre` in `localai-patch-report.cu` | The answer of the backend (the device of the node is the device of its weight buffer, in the scheduler's `supports_op` as in the builder's question), and the row of the patch report. |
+| H6 | `localai_ext_register_tests` in `tests/test-backend-ops.cpp` | The test cases (test builds only). |
+
+`ggml-ext/hooks/apply-hooks.sh` inserts the lines and `check-hooks.sh` checks that each is present once, next to
+its anchor, and that the lines of `build_hc_mix` the node reproduces are unchanged; both
+fail with the file and the anchor when a pin bump moves one. `ggml-ext/hooks/test-hooks.sh TREE` is the negative
+test (a moved anchor, a missing hook line and a changed arithmetic line must fail). `prepare.sh` runs
+`apply-hooks.sh` and `check-hooks.sh` for every build that has the patch series, and logs the skip for a build
+without it (the bonsai fork tree).
+
+Upstream invariants it relies on. Check them after a bump (`check-hooks.sh` tests the
+symbols and the arithmetic lines of 1 and 3):
+
+1. `GGML_OP_CUSTOM` with `fun == NULL` is dispatched by id, on the CPU in `ops.cpp` and on
+   CUDA in `internal-ops.cu`, and `op_params` from `GGML_INTERNAL_OP_PARAMS` on are free.
+2. `ggml_cuda_mul_mat_q` takes the q8_1 image of `src1` from `ctx.glue_q8` when
+   `ctx.glue_src1 == src1` (0125). The prefill framework (0134) looks up its own image
+   (`localai_pf_image_lookup`) before it uses `glue_q8`; that registry keys on graph tensors on the
+   heap, and the adapter's stack tensor never matches a key. If 0134 changes the lookup, the adapter
+   changes with it.
+3. `quantize_mmq_q8_1`, `rms_norm_f32`, `ggml_scale` and `ggml_silu` keep their expressions.
+4. `ggml_cuda_mul_mat` picks the MMQ path for the weight and the batch (`mul_mat_takes_mmq`
+   in the adapter mirrors the checks).
+
+Tests: `apply-hooks.sh --tests` puts `tests/localai-ext-test-cases.inc` into
+`test-backend-ops`. It adds `LOCALAI_HC_PRE` (against the CPU reference, NMSE) and
+`LOCALAI_HC_PRE_EXACT` (the node and the upstream nodes in one graph, with a second reader
+of the norm output so that 0097 leaves the upstream copy alone; every bit must be equal).
+Cases: merged and split, 32 to 4096 tokens, Q8_0, Q5_0, Q5_K, Q4_K, Q6_K and IQ4_NL
+weights, widths 512 to 8192, 2 and 4 streams, 256 and 512 low-rank rows.
+
+### Public NVFP4 file (split layout), prompt of 4096 and 16384 tokens, switch off against auto
+
+Measured on the series with the prefill framework (0134, 0135, 0139) in place. Three alternated rounds,
+the first of three passes of each run dropped as warm-up, mean of the other two (tokens per second). `base`
+is the build without the extension.
+
+| Device | Prompt | base | switch off | switch on (auto) | Change |
+|---|---|---|---|---|---|
+| GB10 | 4096 | 2941 to 2956 | 2949 to 2951 | 3487 to 3529 | +18.2% to +19.6%, faster in every round |
+| GB10 | 16384 | 2890 to 2904 | 2894 to 2904 | 3444 to 3486 | +18.6% to +20.4%, faster in every round |
+| Thor | 4096 | 1562 to 1566 | 1563 to 1565 | 1648 to 1650 | +5.3% to +5.5%, faster in every round |
+| Thor | 16384 | 1532 to 1535 | 1532 | 1613 to 1615 | +5.3% to +5.4%, faster in every round |
+
+The same run with the prefill framework off (`LLAMA_LOCALAI_PREFILL_FUSION=0`, both builds) gives +18.0% to
++20.0% on GB10 and +5.2% to +5.5% on Thor: the node and the framework do not take from each other (the
+framework itself adds about 0.5% on `base` here; the adapter's image is never one of its keys). The switch off run equals `base`
+within noise on both devices. The logits of a 4096 token prompt (a hash of 64 rows of the logits) and the 32
+greedy tokens after it are the same for `base`, switch off, auto, on, the prefill framework off, on GB10 and on
+Thor. With the switch on the node runs 160 times in a 4096 token prompt (2 ubatches, 40 layers, 2 mixes), and
+0 times with it off. `test-backend-ops` `LOCALAI_HC_PRE` (8 cases) and `LOCALAI_HC_PRE_EXACT` (38 cases) pass
+on both devices, and so do `HC_NORM_MIX`, `HC_NORM_MIX_EXACT`, `HC_POST_NORM_EXACT`, `RMS_NORM`,
+`PF_RMS_MUL_Q8`, `PF_RMS_MUL_Q8_EXACT`, `PF_SHEXP_TAIL` and `PF_SHEXP_TAIL_EXACT`.
+
+### Why the public file gains more than the merged file
+
+0097, 0116 and 0117 accept one matmul reader of the norm output, so none of them fires on
+the split layout: the public file ran the whole chain as separate kernels. The node removes
+those kernels. The `w_up` of the public file is Q8_0, so the 0117 gate kernel is the one that
+runs there; the upstream matmul is the gate path only for other weight types (tested).
+
+### Merged layout (APEX I-Balanced file), `LLAMA_LOCALAI_EXT_IMPL=hc.pre:new` against the old path
+
+The logits hash and the greedy text are equal. The new node is slower on both devices, in every round. Thor: 1788 against
+1883 tokens per second at 4096 tokens (-5.1%) and 1740 against 1834 at 16384 tokens (-5.1%).
+GB10: 3134 to 3151 against 3251 to 3261 at 4096 tokens (-3.1% to -3.8%) and 3103 to 3134
+against 3203 to 3210 at 16384 tokens (-2.2% to -3.3%). The cause (not traced) is that the node has no fused residual update with the next norm of
+0116. So the merged layout keeps the old path unless `hc.pre:new` is set. It moves to the
+node when the residual update (`hc.post`) is a node too.
+
+### Not verified here
+
+HIP and Metal run no node (syntax check of the CUDA file on HIP only). The CPU reference is
+tested only through the NMSE case on the CUDA test run. CUDA graphs capture the node as one
+kernel sequence; no test with `GGML_CUDA_GRAPHS` unset. Multi-GPU: the builder asks the device of the
+layer and the scheduler asks the device of the weight buffer, so the two agree; a split of the layers over
+GPUs of different architectures with the switch forced on (`=1`) is not tested. Bit-equality with the
+matmul path was measured on GB10 and Jetson Thor. On other NVIDIA GPUs (`=1`) the file compiles for sm_80
+and sm_86 and runs the same integer kernels, but equality with that arch's MMQ path was not measured.
+A model with NVFP4 mix weights does not take the node (the builder gives its matmul a precision hint).
+The node takes its working buffers (the q8_1 image, the raw and low-rank rows, and for a gate that is not
+the kernel one an F32 buffer of `hc * n_embd * tokens`) from the CUDA pool at run time. They are not part of
+the compute buffer that the memory fit estimates; they replace the norm output of the upstream graph,
+which is of the same size or larger.
 
 ## Rules for 0128 (NInfer chunked GDN kernels for prompts)
 

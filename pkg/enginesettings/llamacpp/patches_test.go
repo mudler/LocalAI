@@ -3,6 +3,7 @@ package llamacpp_test
 import (
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -39,6 +40,11 @@ func addedEnvReads(patch string) []string {
 	return names
 }
 
+// envReads lists the variables a plain source file reads, every line counting.
+func envReads(src string) []string {
+	return addedEnvReads("+" + strings.ReplaceAll(src, "\n", "\n+"))
+}
+
 // notSwitches are LLAMA_LOCALAI variables that have no model option or
 // editor control. Each entry explains why the variable is omitted.
 var notSwitches = map[string]string{
@@ -67,6 +73,8 @@ var notSwitches = map[string]string{
 	"LLAMA_LOCALAI_IDLE_SAVE":                "backend-only A/B switch of the idle prompt save (0 saves a finished prompt to the RAM prompt cache when the next task takes the slot, as upstream); there is no model option",
 	"LLAMA_LOCALAI_SSM_CONV_HIST":            "backend-only A/B switch of 0140 (the prefill convolution of the rollback history layout that speculative decoding uses; 0 takes the unfused path); the switch of 0109 covers it too",
 	"LLAMA_LOCALAI_PF_TRACE":                 "logs each fire and image read of the prefill framework (0134), for debugging",
+	"LLAMA_LOCALAI_EXT_TRACE":                "prints one line per run of an extension op (localai.hc.pre) and the reason a model graph did not take it, for debugging and tests",
+	"LLAMA_LOCALAI_EXT_IMPL":                 "development selector of the ggml extension, hc.pre:old or hc.pre:new: new also takes the op on files that keep the down and inject weights in one tensor, old keeps the upstream nodes",
 	"LLAMA_LOCALAI_MOE_CACHE_PRELOAD_TOKENS": "the size of the batch that fills the MoE cache at load (512), for tuning",
 }
 
@@ -111,6 +119,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 			"localai_glue":                 "LLAMA_LOCALAI_GLUE",
 			"localai_gdn_ninfer":           "LLAMA_LOCALAI_GDN_NINFER",
 			"localai_prefill_fusion":       "LLAMA_LOCALAI_PREFILL_FUSION",
+			"localai_ext_hc_pre":           "LLAMA_LOCALAI_EXT_HC_PRE",
 		}))
 	})
 
@@ -135,6 +144,21 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 				read[env] = filepath.Base(f)
 			}
 		}
+		// The ggml extension is plain source: every line counts, and a switch names the file that reads it.
+		Expect(filepath.WalkDir(filepath.Join(llamaBackendDir, "ggml-ext"), func(path string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() || strings.HasSuffix(path, ".md") || strings.HasSuffix(path, ".sh") {
+				return err
+			}
+			b, err := os.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			rel, _ := filepath.Rel(llamaBackendDir, path)
+			for _, env := range envReads(string(b)) {
+				read[env] = filepath.ToSlash(rel)
+			}
+			return nil
+		})).To(Succeed())
 		listed := map[string]string{}
 		for _, s := range lc.PatchSwitches {
 			listed[s.Env] = s.Patch
@@ -179,7 +203,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 				auto = append(auto, s.Option)
 			}
 		}
-		Expect(auto).To(Equal([]string{"localai_mmq_stream_k_order", "localai_fa_ncols2", "localai_moe_group_small", "localai_split_gate", "localai_small_k_inclusive", "localai_mmvq_geom", "localai_li_small_tile", "localai_hc_norm", "localai_moe_prefetch", "localai_mmq_group", "localai_gdn_mma", "localai_expert_pf", "localai_moe_groups", "localai_int8_dense", "localai_glue", "localai_gdn_ninfer", "localai_prefill_fusion"}))
+		Expect(auto).To(Equal([]string{"localai_mmq_stream_k_order", "localai_fa_ncols2", "localai_moe_group_small", "localai_split_gate", "localai_small_k_inclusive", "localai_mmvq_geom", "localai_li_small_tile", "localai_hc_norm", "localai_moe_prefetch", "localai_mmq_group", "localai_gdn_mma", "localai_expert_pf", "localai_moe_groups", "localai_int8_dense", "localai_glue", "localai_gdn_ninfer", "localai_prefill_fusion", "localai_ext_hc_pre"}))
 		// The editor shows a default that is on or off, or Auto.
 		for _, f := range engine.Schema().Flags {
 			if f.Group == lc.GroupPatches {
@@ -192,12 +216,16 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 		doc := readBackendFile("PATCHES.md")
 		rows := map[string]string{}
 		for _, line := range strings.Split(doc, "\n") {
-			if strings.HasPrefix(line, "| `0") {
+			if strings.HasPrefix(line, "| `0") || strings.HasPrefix(line, "| `ggml-ext/") {
 				rows[strings.SplitN(line, "`", 3)[1]] = line
 			}
 		}
 		for _, s := range lc.PatchSwitches {
-			src := readBackendFile(filepath.Join("patches", s.Patch))
+			path := filepath.Join("patches", s.Patch)
+			if strings.HasPrefix(s.Patch, "ggml-ext/") {
+				path = s.Patch // a source file of the extension, which is not a patch
+			}
+			src := readBackendFile(path)
 			// The patch reads the variable with getenv, or hands its name to a small helper that does.
 			Expect(src).To(MatchRegexp(fmt.Sprintf(`\w+\("%s"\)`, s.Env)), s.Patch)
 			row, ok := rows[s.Patch]
@@ -284,7 +312,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 			want := map[string][]string{
 				"prompts": {
 					"localai_mmq_stream_k_order", "localai_fa_ncols2", "localai_mmq_fused_iq", "localai_mmq_group", "localai_gdn_mma",
-					"localai_gdn_ninfer", "localai_ssm_conv_prefill", "localai_hc_norm", "localai_direct_pack", "localai_glue", "localai_int8_dense", "localai_prefill_fusion",
+					"localai_gdn_ninfer", "localai_ssm_conv_prefill", "localai_hc_norm", "localai_direct_pack", "localai_glue", "localai_int8_dense", "localai_prefill_fusion", "localai_ext_hc_pre",
 				},
 				"replies": {
 					"localai_pdl_stage", "localai_mmq_few_start", "localai_moe_group_small", "localai_fast_sample", "localai_graph_arenas",
@@ -325,7 +353,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 			for _, option := range []string{
 				"localai_pdl_stage", "localai_fast_sample", "localai_graph_arenas", "localai_split_gate", "localai_small_k_inclusive",
 				"localai_hc_norm", "localai_glue", "localai_expert_pf", "localai_moe_stream", "localai_moe_prefetch", "localai_moe_cache_preload",
-				"localai_ngram_auto", "localai_mtp_lookup", "localai_mmq_group", "localai_ssm_conv_prefill", "localai_direct_pack",
+				"localai_ngram_auto", "localai_mtp_lookup", "localai_mmq_group", "localai_ssm_conv_prefill", "localai_direct_pack", "localai_ext_hc_pre",
 			} {
 				Expect(sw[option].ChangesOutput).To(BeFalse(), option)
 			}

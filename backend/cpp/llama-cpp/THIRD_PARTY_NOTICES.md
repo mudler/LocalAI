@@ -31,3 +31,6 @@ patch credits the idea and this file has no entry.
   kernels (commits `1d0cc4655`, `37e5d720a`, `0a68123e6`) are themselves adapted from NInfer.
   No Basalt code is copied. The idea of folding the convolution into the kernels that read
   the qkv rows is not implemented in 0128.
+- Also used by: the ggml extension operation `localai.hc.pre` (`ggml-ext/`), as a source of the
+  idea only: one kernel that computes the norm of a hyper-connection mix, the low-rank gate
+  and the stream mix. No Basalt code is copied.

@@ -68,6 +68,7 @@ int main() {
         { "localai_glue",                 "LLAMA_LOCALAI_GLUE",                 "0125" },
         { "localai_gdn_ninfer",           "LLAMA_LOCALAI_GDN_NINFER",           "0128" },
         { "localai_prefill_fusion",       "LLAMA_LOCALAI_PREFILL_FUSION",       "0134" },
+        { "localai_ext_hc_pre",           "LLAMA_LOCALAI_EXT_HC_PRE",           "ggml-ext" },
     };
     for (const auto & e : expected) {
         const auto * sw = find_patch_switch(e.option);

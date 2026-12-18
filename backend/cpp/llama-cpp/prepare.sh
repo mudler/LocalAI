@@ -33,6 +33,24 @@ if [ -f "$PF_DIR/localai-pf.cuh" ]; then
     echo "Prefill framework families: $(tr '\n' ' ' < "$PF_DIR/localai-pf-families.inc")"
 fi
 
+## The LocalAI ggml extension (ggml-ext/): fused ops that the model builder
+## emits, as our own source files plus a few hook lines in upstream files. Runs
+## after the patches because its hooks sit next to lines the series adds.
+## A build that carries the series (a patches directory with patches) gets the
+## extension or stops here, loudly: a missing hook site or a moved anchor is an
+## error, never a silent skip. A build without the series is a fork tree, such
+## as the bonsai build, which removes the patches directory: it has none of the
+## hook sites, and the skip is logged. See ggml-ext/README.md.
+if [ -d "ggml-ext" ]; then
+    if ls patches/*.patch > /dev/null 2>&1; then
+        echo "Applying the LocalAI ggml extension"
+        bash ggml-ext/hooks/apply-hooks.sh llama.cpp
+        bash ggml-ext/hooks/check-hooks.sh llama.cpp
+    else
+        echo "Skipping the LocalAI ggml extension: this build has no patch series (a fork tree)"
+    fi
+fi
+
 ## Paged serving policy (serving_policy.h). patches/0002-paged-serving.patch
 ## includes it from tools/server/server-context.cpp, so it goes next to that
 ## file before the copy below. Forks that drop the patches still get the

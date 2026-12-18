@@ -1,0 +1,83 @@
+#!/bin/bash
+# SPDX-License-Identifier: MIT
+# Author: Ettore Di Giacinto <mudler@localai.io>
+#
+# The hook lines of the LocalAI ggml extension in the upstream files, in one table. Sourced by apply-hooks.sh and by
+# check-hooks.sh, so that the insertion and the check can not disagree.
+#
+# A hook is one line that ends in "// LocalAI ext:" (or a "LocalAI ext" comment where a comment has to stand alone), put
+# next to an anchor: an upstream line that must exist exactly once, matched as a whole line. When a pin bump moves or
+# renames an anchor the insertion fails and says which one.
+#
+# hook <file> <before|after> <anchor line> <hook line>
+
+LOCALAI_EXT_MARK='LocalAI ext:'
+
+localai_ext_hooks() {
+    # H1: the table of internal ops of the CUDA backend
+    hook ggml/src/ggml-cuda/internal-ops.cu after \
+        '#include "top-k-mask.cuh"' \
+        '#include "../localai-ext/localai-ext.h" // LocalAI ext:'
+    hook ggml/src/ggml-cuda/internal-ops.cu after \
+        '    { "ggml_internal_top_k_rows",   ggml_cuda_internal_top_k_rows_supported,   ggml_cuda_op_top_k_rows         },' \
+        '    LOCALAI_EXT_CUDA_OP_ENTRIES // LocalAI ext:'
+
+    # H2: the table of internal ops of the CPU backend
+    hook ggml/src/ggml-cpu/ops.cpp before \
+        'typedef void (*ggml_internal_op_fun)(const ggml_compute_params * params, ggml_tensor * dst);' \
+        '#include "../localai-ext/localai-ext-cpu.inc" // LocalAI ext:'
+    hook ggml/src/ggml-cpu/ops.cpp after \
+        '    { "ggml_internal_top_k_rows", ggml_compute_forward_top_k_rows     },' \
+        '    LOCALAI_EXT_CPU_OP_ENTRIES // LocalAI ext:'
+
+    # H3: the model builder (one call per op, in build_hc_mix of qwen4exp)
+    hook src/models/qwen4exp.cpp after \
+        '#include "llama-memory-recurrent.h"' \
+        '#include "localai-ext-builder.h" // LocalAI ext:'
+    hook src/models/qwen4exp.cpp before \
+        '    // grouped RMSNorm: reduce over one stream, then scale all streams with the [n_embd, hc] gamma' \
+        '    { ggml_tensor * ext_mixed = nullptr; ggml_tensor * ext_inject = nullptr; if (localai_ext_build_hc_pre(*this, x, w_norm, w_down, w_up, w_inject, w_down_inject, hparams.f_norm_rms_eps, il, &ext_mixed, &ext_inject)) { return { ext_mixed, ext_inject }; } } // LocalAI ext:'
+
+    # H5: the answer of the CUDA backend to the model builder, and the row of the patch report
+    hook ggml/src/ggml-cuda/ggml-cuda.cu after \
+        '#include <vector>' \
+        '#include "../localai-ext/localai-ext.h" // LocalAI ext:'
+    hook ggml/src/ggml-cuda/ggml-cuda.cu before \
+        'static void * ggml_backend_cuda_reg_get_proc_address(ggml_backend_reg_t reg, const char * name) {' \
+        'static bool ggml_backend_cuda_localai_ext_allowed(ggml_backend_dev_t dev, const ggml_tensor * op) { return localai_ext_cuda_allowed(((ggml_backend_cuda_device_context *) dev->context)->device, op); } int localai_ext_cuda_buffer_device(const ggml_tensor * t) { return t != nullptr && t->buffer != nullptr && ggml_backend_buft_is_cuda(ggml_backend_buffer_get_type(t->buffer)) ? ((ggml_backend_cuda_buffer_type_context *) ggml_backend_buffer_get_type(t->buffer)->context)->device : -1; } // LocalAI ext:'
+    hook ggml/src/ggml-cuda/ggml-cuda.cu after \
+        'static void * ggml_backend_cuda_reg_get_proc_address(ggml_backend_reg_t reg, const char * name) {' \
+        '    if (strcmp(name, "ggml_backend_localai_ext_allowed") == 0) { return (void *) ggml_backend_cuda_localai_ext_allowed; } // LocalAI ext:'
+    hook ggml/src/ggml-cuda/localai-patch-report.cu after \
+        '#include "localai-hc-norm.cuh"           // 0097' \
+        '#include "../localai-ext/localai-ext.h" // LocalAI ext:'
+    hook ggml/src/ggml-cuda/localai-patch-report.cu before \
+        '            // 0097: the norm of the hyper-connection mix without the normalised stream; the automatic choice runs it on GB10 and Thor.' \
+        '            localai_report_switch(out, first, "localai_ext_hc_pre", localai_ext_cuda_switch_state(id)); // LocalAI ext:'
+}
+
+# the hooks of the test cases: not applied by prepare.sh, like the test diffs of the patches (apply-hooks.sh --tests)
+localai_ext_test_hooks() {
+    hook tests/test-backend-ops.cpp before \
+        'static std::vector<std::unique_ptr<test_case>> make_test_cases_eval() {' \
+        '#include "localai-ext-test-cases.inc" // LocalAI ext:'
+    hook tests/test-backend-ops.cpp after \
+        '    std::default_random_engine rng(0);' \
+        '    localai_ext_register_tests(test_cases); // LocalAI ext:'
+}
+
+# the files of the extension and where prepare.sh puts them, relative to the llama.cpp tree: "<source in ggml-ext/> <destination>"
+LOCALAI_EXT_FILES='
+cuda/localai-ext-hc.cu ggml/src/ggml-cuda/localai-ext-hc.cu
+adapter/localai-ext-adapter.cuh ggml/src/ggml-cuda/localai-ext-adapter.cuh
+include/localai-ext.h ggml/src/localai-ext/localai-ext.h
+core/localai-ext-ops.h ggml/src/localai-ext/localai-ext-ops.h
+core/localai-ext-switches.h ggml/src/localai-ext/localai-ext-switches.h
+builder/localai-ext-hc.cpp src/models/localai-ext-hc.cpp
+builder/localai-ext-builder.h src/models/localai-ext-builder.h
+'
+
+# the test cases, copied with --tests
+LOCALAI_EXT_TEST_FILES='
+tests/localai-ext-test-cases.inc tests/localai-ext-test-cases.inc
+'

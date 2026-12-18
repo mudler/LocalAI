@@ -2366,6 +2366,19 @@
       "localai_only": true,
       "env": "LLAMA_LOCALAI_PREFILL_FUSION",
       "hardware": "NVIDIA CUDA"
+    },
+    {
+      "key": "localai_ext_hc_pre",
+      "target": "option",
+      "path": "options",
+      "option": "localai_ext_hc_pre",
+      "type": "bool",
+      "default": "auto",
+      "doc": "Prompt reading of Qwen4 models whose hyper-connection mix stores its down and inject weights as two tensors (the layout of the public NVFP4 file): the norm, both matmuls, the gate and the stream mix run as one operation that the model graph builder emits, so the mix reads the stream once. The output is bit-identical to the upstream nodes. Auto runs it on DGX Spark (GB10) and Jetson Thor, where prompts of 4K and 16K tokens were 19% and 5% faster and decode was unchanged. On runs it on every NVIDIA GPU. Off runs the upstream nodes. Files that keep the down and inject weights in one tensor are not changed by this switch: they keep the fusion of the hc_norm switch.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_EXT_HC_PRE",
+      "hardware": "NVIDIA CUDA"
     }
   ],
   "groups": [
@@ -3042,6 +3055,9 @@
         },
         {
           "key": "localai_prefill_fusion"
+        },
+        {
+          "key": "localai_ext_hc_pre"
         }
       ],
       "quality": "Output differs slightly: mean KL 0.006 to 0.014 against the exact path, same top token at 96% to 98% of positions (Qwen4-35B-A3B)."
