@@ -358,15 +358,13 @@ func (c *Connectors) answerPlaceAsOutsider(ctx context.Context, b connectors.Bin
 }
 
 // answeredByOwner says whether the sender of an answer is the owner of the
-// connection. The "This is me" mark says so. A connection with no such mark
-// has no other way to tell, except that the private chat where the owner
-// receives the messages of an add-on outside a place is their own.
-func answeredByOwner(b connectors.Binding, m contract.ConnectorMessage, place bool, now time.Time) bool {
+// connection. A message posted into a conversation, or sent to a place, needs
+// the "This is me" mark; see ownerAccount for the other sign.
+func answeredByOwner(b connectors.Binding, m contract.ConnectorMessage, conversation string, place bool, now time.Time) bool {
 	if b.IsMe(m.SenderID, now) {
 		return true
 	}
-	marked := slices.ContainsFunc(b.Paired, func(p connectors.PairedSender) bool { return b.IsMe(p.SenderID, now) })
-	return !place && m.Direct && !marked
+	return !place && conversation == "" && ownerAccount(b, m.SenderID, m.Chat, m.Direct, now)
 }
 
 // consumeAddonAction checks an action against the binding it came from and
@@ -417,7 +415,7 @@ func (c *Connectors) consumeAddonAction(ctx context.Context, b connectors.Bindin
 		}
 	}
 	won, err := store.Consume(ctx, a.Token, delegations.Sender{ID: m.SenderID, Name: m.SenderName, Username: m.SenderUsername,
-		Owner: answeredByOwner(b, m, place, c.o.Clock())}, via, c.o.Clock())
+		Owner: answeredByOwner(b, m, a.Conversation, place, c.o.Clock())}, via, c.o.Clock())
 	if err != nil && !errors.Is(err, delegations.ErrNotFound) {
 		c.log.Warn("studio: could not record the answer to an add-on action", "binding", b.ID, "error", err)
 	}
