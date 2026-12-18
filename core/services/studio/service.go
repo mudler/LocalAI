@@ -2403,7 +2403,7 @@ func (s *Service) inputs(a workspace.Actor) func() ([]string, func(error)) {
 				s.access.narrow(a.ChatID, g)
 			}
 		} else if cur, held := s.access.get(a.ChatID); held && cur.Typed {
-			s.access.narrow(a.ChatID, turnGrant{})
+			s.access.narrow(a.ChatID, turnGrant{ByOwner: ownersWork(taken)})
 		}
 		return texts, func(err error) {
 			if err != nil {

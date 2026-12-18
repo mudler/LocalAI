@@ -429,6 +429,9 @@ type turnGrant struct {
 	// first such sender (see ownerAccount).
 	Others bool
 	Other  string
+	// ByOwner says that what joined a typed turn was work of the owner: the
+	// turn holds none of the typed rights then, and it is still the owner's.
+	ByOwner bool
 	// ImpliedWrite says tools.write is held by this sender for the write tools
 	// of an add-on the agent is connected to, although the ceiling does not
 	// list it (see impliedWrite). The tool builder still checks the connection.
@@ -470,10 +473,10 @@ func (g turnGrant) merge(o turnGrant) turnGrant {
 	if g.Typed || o.Typed {
 		// Typed words and a sender never share a turn. Should they, the turn
 		// holds nothing.
-		return turnGrant{Typed: g.Typed && o.Typed, Others: g.Others || o.Others, Other: cmp.Or(g.Other, o.Other)}
+		return turnGrant{Typed: g.Typed && o.Typed, ByOwner: (g.Typed || g.ByOwner) && (o.Typed || o.ByOwner), Others: g.Others || o.Others, Other: cmp.Or(g.Other, o.Other)}
 	}
 	out := turnGrant{Binding: g.Binding, Kind: g.Kind, Direct: g.Direct && o.Direct, Paired: g.Paired && o.Paired, ImpliedWrite: g.ImpliedWrite && o.ImpliedWrite, EveryoneWrite: g.EveryoneWrite && o.EveryoneWrite, Sender: g.Sender, Where: g.Where,
-		Others: g.Others || o.Others, Other: cmp.Or(g.Other, o.Other)}
+		ByOwner: (g.Typed || g.ByOwner) && (o.Typed || o.ByOwner), Others: g.Others || o.Others, Other: cmp.Or(g.Other, o.Other)}
 	if g.Sender != o.Sender {
 		out.Sender = senderMixed
 	}

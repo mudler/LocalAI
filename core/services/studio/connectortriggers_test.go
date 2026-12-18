@@ -245,6 +245,8 @@ var _ = Describe("triggers proposed from a connector chat", func() {
 			Expect(p.Route.Code).To(MatchRegexp(`^[A-Z2-9]{4}$`))
 			Expect(p.Route.Expires.Sub(p.Route.ProposedAt)).To(Equal(24 * time.Hour))
 			Expect(p.AgentID).To(Equal(r.agent.ID))
+			Expect(p.ByOther).To(BeTrue(), "its runs are for the sender who asked")
+			Expect(p.ByName).To(Equal("Cy"))
 			texts := fake.texts(chatID, thread)
 			Expect(texts[0]).To(ContainSubstring("Proposal " + p.Route.Code))
 			Expect(texts[0]).To(ContainSubstring(`confirm ` + p.Route.Code))

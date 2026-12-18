@@ -3,10 +3,12 @@ package studio
 import (
 	"cmp"
 	"context"
+	"slices"
 	"strings"
 	"unicode"
 
 	"github.com/mudler/LocalAI/core/services/studio/session"
+	"github.com/mudler/LocalAI/core/services/studio/store"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
 
@@ -31,15 +33,19 @@ func (s *Service) requesterOf(ctx context.Context, rec session.ChatRecord) (cont
 		case g.Others:
 			other.Name = g.Other
 			return other, true
-		case g.Typed || len(g.Senders) > 0:
+		case g.Typed || g.ByOwner || len(g.Senders) > 0:
 			return owner, true
 		}
 	} else if by := s.access.standingOf(rec.ID); by != nil {
 		// Work that somebody set up earlier.
 		return s.standingRequester(ctx, by), true
 	}
-	// A turn of a messaging chat that nothing tells about.
-	return other, rec.Origin == session.OriginConnector
+	if r, ok := s.triggerRequester(ctx, rec); ok {
+		return r, true
+	}
+	// A turn of a messaging chat, or of a sub-agent of one, that nothing tells
+	// about.
+	return other, s.viaConnector(ctx, rec)
 }
 
 func (s *Service) standingRequester(ctx context.Context, by *session.SetBy) contract.Requester {
@@ -60,4 +66,12 @@ func (s *Service) standingRequester(ctx context.Context, by *session.SetBy) cont
 		}
 	}
 	return contract.Requester{Owner: true}
+}
+
+// ownersWork says whether every message is the owner's: typed by them, or the
+// report of work that they set up with typed words.
+func ownersWork(taken []store.Pending) bool {
+	return !slices.ContainsFunc(taken, func(t store.Pending) bool {
+		return !t.Typed && (t.Sender != nil || t.SetBy == nil || !t.SetBy.Typed || len(t.SetBy.Senders) > 0)
+	})
 }

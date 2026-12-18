@@ -655,6 +655,7 @@ func (h *Triggers) proposeTool(ctx context.Context, a workspace.Actor, c builtin
 			return "", toolErr(err)
 		}
 	}
+	in.by = h.authorOf(ctx, a.Principal, a.ChatID)
 	t, fresh, err := h.propose(ctx, a.Principal, in)
 	if err != nil {
 		return "", errors.New(strings.TrimPrefix(err.Error(), ErrBadTrigger.Error()+": "))
