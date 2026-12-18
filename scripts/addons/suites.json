@@ -1127,7 +1127,8 @@
           "let credential hosts stand on the relay credential operation alone",
           "bind the relay list to the credential hosts too",
           "gates new declarations and rejects unknown requirements or unsafe selectors",
-          "takes runTools for agent runs, and needs feature level 40"
+          "takes runTools for agent runs, and needs feature level 40",
+          "is feature level 41"
         ]
       },
       {
@@ -2452,7 +2453,10 @@
           "refuses the call and sends nothing: a bad mode",
           "refuses the call and sends nothing: a repeat",
           "refuses an act and sends nothing",
-          "keeps the bound: 100 entries still go out"
+          "keeps the bound: 100 entries still go out",
+          "is sent to an add-on of the level, on a read and a preview",
+          "is not sent to an add-on of an older level",
+          "drops what a caller put in the request"
         ]
       },
       {
@@ -2931,7 +2935,8 @@
           "is refused with 101 entries, even if it is signed",
           "types a file for an older host or another SDK range like the install refusal",
           "types a file for an older host or another SDK range like the install refusal",
-          "gives a frontend the typed refusal of a preview for an older host or another SDK range"
+          "gives a frontend the typed refusal of a preview for an older host or another SDK range",
+          "is covered by the signature, and refused when it is not valid"
         ]
       },
       {
@@ -3298,7 +3303,40 @@
           "only narrows an agent that cannot be read",
           "asks of the add-on what the owner does, also since when it takes runTools",
           "keeps what was switched off through any number of saves of a list",
-          "keeps a connector tool off when the connector is added again under another title"
+          "keeps a connector tool off when the connector is added again under another title",
+          "keeps the granted places through a save that clears everything, until a revoke",
+          "lists places, issues, connections and no grant, without chat IDs",
+          "keeps that the person added a place, and not for one the add-on asked for",
+          "names the place of a channel saved before places existed",
+          "removes a saved channel at once, only for the person, and keeps the rest",
+          "says which destinations are granted places in the delegation, so an undo can see them",
+          "counts the verified people of a connection",
+          "grants a place and returns what an add-on sends with, then shows its last delivery and removes it",
+          "put with a bearer token",
+          "put with an API key",
+          "put without the confirmation",
+          "put from a tool call",
+          "put from another site",
+          "delete",
+          "test",
+          "an unknown add-on",
+          "an unknown add-on, test",
+          "an add-on that sends nothing",
+          "another person's place",
+          "another person's place, test",
+          "a choice the service refuses",
+          "no place at all",
+          "an unknown field",
+          "no place to test",
+          "refuses a chat place to a person without the connectors feature",
+          "takes no typed chat, to grant or to test",
+          "no connector.notify any more",
+          "no access to the add-on",
+          "asks no platform for a person without the connectors feature",
+          "returns the real reason of a failed test",
+          "tests the inbox in the person's language and keeps it for a granted inbox",
+          "limits the test messages of one person",
+          "answers 503 without a connector service"
         ]
       },
       {
@@ -4617,7 +4655,40 @@
           "asks again for the mode after a version of the add-on dropped it",
           "keeps a switch off on the tool when its connector renames it",
           "does not allow the switched off tool when another of its name is allowed",
-          "only narrows an agent that cannot be read"
+          "only narrows an agent that cannot be read",
+          "keeps the granted places through a save that clears everything, until a revoke",
+          "lists places, issues, connections and no grant, without chat IDs",
+          "keeps that the person added a place, and not for one the add-on asked for",
+          "names the place of a channel saved before places existed",
+          "removes a saved channel at once, only for the person, and keeps the rest",
+          "says which destinations are granted places in the delegation, so an undo can see them",
+          "counts the verified people of a connection",
+          "grants a place and returns what an add-on sends with, then shows its last delivery and removes it",
+          "put with a bearer token",
+          "put with an API key",
+          "put without the confirmation",
+          "put from a tool call",
+          "put from another site",
+          "delete",
+          "test",
+          "an unknown add-on",
+          "an unknown add-on, test",
+          "an add-on that sends nothing",
+          "another person's place",
+          "another person's place, test",
+          "a choice the service refuses",
+          "no place at all",
+          "an unknown field",
+          "no place to test",
+          "refuses a chat place to a person without the connectors feature",
+          "takes no typed chat, to grant or to test",
+          "no connector.notify any more",
+          "no access to the add-on",
+          "asks no platform for a person without the connectors feature",
+          "returns the real reason of a failed test",
+          "tests the inbox in the person's language and keeps it for a granted inbox",
+          "limits the test messages of one person",
+          "answers 503 without a connector service"
         ]
       },
       {
@@ -5099,7 +5170,8 @@
           "does not forward a limit that is not valid, and does not forward the call without one",
           "types a file for an older host or another SDK range like the install refusal",
           "types a file for an older host or another SDK range like the install refusal",
-          "gives a frontend the typed refusal of a preview for an older host or another SDK range"
+          "gives a frontend the typed refusal of a preview for an older host or another SDK range",
+          "is covered by the signature, and refused when it is not valid"
         ]
       },
       {
@@ -5466,7 +5538,40 @@
           "only narrows an agent that cannot be read",
           "asks of the add-on what the owner does, also since when it takes runTools",
           "keeps what was switched off through any number of saves of a list",
-          "keeps a connector tool off when the connector is added again under another title"
+          "keeps a connector tool off when the connector is added again under another title",
+          "lists places, issues, connections and no grant, without chat IDs",
+          "keeps that the person added a place, and not for one the add-on asked for",
+          "names the place of a channel saved before places existed",
+          "removes a saved channel at once, only for the person, and keeps the rest",
+          "says which destinations are granted places in the delegation, so an undo can see them",
+          "counts the verified people of a connection",
+          "grants a place and returns what an add-on sends with, then shows its last delivery and removes it",
+          "put with a bearer token",
+          "put with an API key",
+          "put without the confirmation",
+          "put from a tool call",
+          "put from another site",
+          "delete",
+          "test",
+          "an unknown add-on",
+          "an unknown add-on, test",
+          "an add-on that sends nothing",
+          "another person's place",
+          "another person's place, test",
+          "a choice the service refuses",
+          "no place at all",
+          "an unknown field",
+          "no place to test",
+          "refuses a chat place to a person without the connectors feature",
+          "takes no typed chat, to grant or to test",
+          "no connector.notify any more",
+          "no access to the add-on",
+          "asks no platform for a person without the connectors feature",
+          "returns the real reason of a failed test",
+          "tests the inbox in the person's language and keeps it for a granted inbox",
+          "limits the test messages of one person",
+          "answers 503 without a connector service",
+          "keeps the granted places through a save that clears everything, until a revoke"
         ]
       }
     ]
@@ -6057,7 +6162,10 @@
           "refuses the call and sends nothing: a bad mode",
           "refuses the call and sends nothing: a repeat",
           "refuses an act and sends nothing",
-          "keeps the bound: 100 entries still go out"
+          "keeps the bound: 100 entries still go out",
+          "is sent to an add-on of the level, on a read and a preview",
+          "is not sent to an add-on of an older level",
+          "drops what a caller put in the request"
         ]
       },
       {
@@ -6424,7 +6532,40 @@
           "only narrows an agent that cannot be read",
           "asks of the add-on what the owner does, also since when it takes runTools",
           "keeps what was switched off through any number of saves of a list",
-          "keeps a connector tool off when the connector is added again under another title"
+          "keeps a connector tool off when the connector is added again under another title",
+          "an unknown field",
+          "keeps the granted places through a save that clears everything, until a revoke",
+          "lists places, issues, connections and no grant, without chat IDs",
+          "keeps that the person added a place, and not for one the add-on asked for",
+          "names the place of a channel saved before places existed",
+          "removes a saved channel at once, only for the person, and keeps the rest",
+          "says which destinations are granted places in the delegation, so an undo can see them",
+          "counts the verified people of a connection",
+          "grants a place and returns what an add-on sends with, then shows its last delivery and removes it",
+          "put with a bearer token",
+          "put with an API key",
+          "put without the confirmation",
+          "put from a tool call",
+          "put from another site",
+          "delete",
+          "test",
+          "an unknown add-on",
+          "an unknown add-on, test",
+          "an add-on that sends nothing",
+          "another person's place",
+          "another person's place, test",
+          "a choice the service refuses",
+          "no place at all",
+          "no place to test",
+          "refuses a chat place to a person without the connectors feature",
+          "takes no typed chat, to grant or to test",
+          "no connector.notify any more",
+          "no access to the add-on",
+          "asks no platform for a person without the connectors feature",
+          "returns the real reason of a failed test",
+          "tests the inbox in the person's language and keeps it for a granted inbox",
+          "limits the test messages of one person",
+          "answers 503 without a connector service"
         ]
       }
     ]
@@ -9134,7 +9275,33 @@
       "for an agent named by role",
       "lists an agent that holds a role before one that holds none, and names it first",
       "runs an agent without a role only when the add-on names it",
-      "counts the tools a run has for an agent that follows its tools, not the stored list"
+      "counts the tools a run has for an agent that follows its tools, not the stored list",
+      "gets the messages that name no destination, with no other connection",
+      "is added to the default connection, which is not redirected",
+      "is not added when the add-on asked for the place",
+      "is shown to the add-on as a default, one entry per place, and takes its captured ID",
+      "takes more captured IDs than the connections alone could give",
+      "gets one copy when it is also the chat of a default connection",
+      "is not left out when a resource narrows the default connections",
+      "keeps a question answerable there, and drops the queued copy once removed",
+      "says why a place that cannot take the message got none",
+      "posts to the inbox place too",
+      "sends no unnamed message to a paused channel that the person only confirms",
+      "keeps the IDs of a saved channel that the person confirms",
+      "lists a place with stable IDs, no default chat and no chat ID",
+      "posts to the place only, never to the notification chat or automatically",
+      "removed bot",
+      "connection off",
+      "lost feature",
+      "removed place",
+      "leaves the old buttons and queued copies dead when a place is granted again",
+      "keeps the traffic of a place when the agent of the bot changes",
+      "says that the inbox place dropped the actions of a question",
+      "keeps old grants: an approved channel delivers, an unapproved one stays paused",
+      "isolates two people and two add-ons",
+      "holds the inbox as a place without the inbox consent",
+      "keeps the last delivery of a place: what the sender reports, or why nothing went",
+      "keeps the last delivery to the inbox place"
     ],
     "report": ".cache/addons/logs/host-admission.json"
   },
