@@ -892,6 +892,9 @@ definitions:
         - removed
         - no_access
         type: string
+      receives:
+        description: Receives says that the place gets the messages that name no destination.
+        type: boolean
       state:
         enum:
         - ok
@@ -1056,6 +1059,12 @@ definitions:
         type: string
       place:
         type: string
+      receives:
+        description: |-
+          Receives is set when the person adds the place themselves, not for one
+          that an add-on asked for: it then also gets the messages that name no
+          destination. It is never turned off by a later write.
+        type: boolean
     type: object
   addons.PlaceTestResponse:
     properties:
@@ -3274,14 +3283,14 @@ definitions:
     type: object
   enginesettings.Capability:
     enum:
+    - drafting
     - command-line
     - tensor-placement
-    - drafting
     type: string
     x-enum-varnames:
+    - CapabilityDrafting
     - CapabilityCommandLine
     - CapabilityTensorPlacement
-    - CapabilityDrafting
   enginesettings.Choice:
     properties:
       doc:

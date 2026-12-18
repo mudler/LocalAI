@@ -30938,6 +30938,10 @@ const docTemplate = `{
                         "no_access"
                     ]
                 },
+                "receives": {
+                    "description": "Receives says that the place gets the messages that name no destination.",
+                    "type": "boolean"
+                },
                 "state": {
                     "type": "string",
                     "enum": [
@@ -31178,6 +31182,10 @@ const docTemplate = `{
                 },
                 "place": {
                     "type": "string"
+                },
+                "receives": {
+                    "description": "Receives is set when the person adds the place themselves, not for one\nthat an add-on asked for: it then also gets the messages that name no\ndestination. It is never turned off by a later write.",
+                    "type": "boolean"
                 }
             }
         },
@@ -33805,14 +33813,14 @@ const docTemplate = `{
         "enginesettings.Capability": {
             "type": "string",
             "enum": [
+                "drafting",
                 "command-line",
-                "tensor-placement",
-                "drafting"
+                "tensor-placement"
             ],
             "x-enum-varnames": [
+                "CapabilityDrafting",
                 "CapabilityCommandLine",
-                "CapabilityTensorPlacement",
-                "CapabilityDrafting"
+                "CapabilityTensorPlacement"
             ]
         },
         "enginesettings.Choice": {
