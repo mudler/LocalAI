@@ -163,6 +163,9 @@ cp -r patch_switches_test.cpp llama.cpp/tools/grpc-server/
 # of the load result) and its standalone regression test.
 cp -r patch_report.h llama.cpp/tools/grpc-server/
 cp -r patch_report_test.cpp llama.cpp/tools/grpc-server/
+# Prefill fusion recipes (included by grpc-server.cpp) and their standalone test.
+cp -r prefill_recipes.h llama.cpp/tools/grpc-server/
+cp -r prefill_recipes_test.cpp llama.cpp/tools/grpc-server/
 cp -r moe_cache_option_test.cpp llama.cpp/tools/grpc-server/
 # Parent-death watcher (included by grpc-server.cpp) and its standalone unit
 # test (run via backend/cpp/run-unit-tests.sh; also buildable under ctest).
