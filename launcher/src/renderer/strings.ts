@@ -398,6 +398,8 @@ export const S = {
     'link-verified-email': { label: 'Match accounts by email', help: 'Let a first GitHub or company sign-in open the account with the same verified email.' },
     'auth-legacy-owner-email': { label: 'Owner of existing data', help: 'Account that keeps what was created before sign-in was on.' },
     'default-api-key-expiry': { label: 'New keys expire after', help: 'For example 90d or 1y. Empty means never.', defaultText: 'never' },
+    'voice-profiles-per-user': { label: 'Voice profiles per user', help: 'Most saved voices one user who is not an administrator may keep. 0 means no limit.', defaultText: '20' },
+    'voice-profile-bytes-per-user': { label: 'Voice audio per user', help: 'Most bytes of reference audio for the saved voices of one user who is not an administrator. 0 means no limit.', unit: 'bytes', defaultText: '104857600 (100 MiB)' },
     'auth-database-url': { label: 'Accounts database', help: 'A PostgreSQL address or a file path. Default is a local file.' },
     'auth-api-key-hmac-secret': { label: 'Key hashing secret', help: 'Generated for you if empty.' },
     'git-hub-client-id': { label: 'GitHub client ID', help: 'From your GitHub OAuth app. Turns sign-in on.' },

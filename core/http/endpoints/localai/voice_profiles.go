@@ -120,10 +120,10 @@ func ListVoiceProfilesEndpoint(store *voiceprofile.Store) echo.HandlerFunc {
 // reference. It accepts multipart/form-data (audio field) or JSON with a
 // base64-encoded 16-bit PCM WAV. The profile belongs to the caller, except
 // that an administrator creates instance-wide profiles. A user who is not an
-// administrator may own at most voiceprofile.MaxProfilesPerUser profiles.
+// administrator may own at most the profiles that the store's user limits allow.
 //
 // @Summary Create a voice profile
-// @Description Save a consent-confirmed PCM WAV reference clip and exact transcript for voice cloning. Needs the audio speech feature. The profile belongs to the caller (an administrator creates instance-wide profiles); a user who is not an administrator may own at most 20.
+// @Description Save a consent-confirmed PCM WAV reference clip and exact transcript for voice cloning. Needs the audio speech feature. The profile belongs to the caller (an administrator creates instance-wide profiles); a user who is not an administrator may own at most the number the administrator sets (20 by default).
 // @Tags audio,voice-profiles
 // @Accept multipart/form-data
 // @Accept json

@@ -209,6 +209,13 @@ type ApplicationConfig struct {
 	UploadDir string
 	DataPath  string // Persistent data directory for collectiondb, agents, etc.
 
+	// VoiceProfilesPerUser and VoiceProfileBytesPerUser limit the voice
+	// profiles, and the bytes of their reference audio, that one user who is
+	// not an administrator may own. Zero means no limit; a negative value
+	// keeps the default of the voice profile store (20 profiles, 100 MiB).
+	VoiceProfilesPerUser     int
+	VoiceProfileBytesPerUser int64
+
 	DynamicConfigsDir             string
 	DynamicConfigsDirPollInterval time.Duration
 	CORS                          bool
@@ -807,6 +814,10 @@ func NewApplicationConfig(o ...AppOption) *ApplicationConfig {
 		VRAMPersistentCache:         true,
 		PromptCache:                 DefaultPromptCacheConfig(),
 		ArtifactDownloadConcurrency: modelartifacts.DefaultDownloadConcurrency,
+		// Negative: the voice profile store keeps its own defaults, so a
+		// config built without the CLI flags does not lose the limits.
+		VoiceProfilesPerUser:     -1,
+		VoiceProfileBytesPerUser: -1,
 
 		MaxConcurrentBackendOperations: 2,
 		MaxConcurrentModelOperations:   DefaultMaxConcurrentModelOperations,
@@ -2366,6 +2377,16 @@ func (o *ApplicationConfig) BrandingAssetURL(kind, file, defaultURL string) stri
 func WithDefaultLanguage(lang string) AppOption {
 	return func(o *ApplicationConfig) {
 		o.Branding.DefaultLanguage = lang
+	}
+}
+
+// WithVoiceProfileUserLimits sets how many voice profiles, and how many bytes
+// of reference audio, one user who is not an administrator may own. Zero means
+// no limit. CLI: --voice-profiles-per-user, --voice-profile-bytes-per-user.
+func WithVoiceProfileUserLimits(profiles int, bytes int64) AppOption {
+	return func(o *ApplicationConfig) {
+		o.VoiceProfilesPerUser = profiles
+		o.VoiceProfileBytesPerUser = bytes
 	}
 }
 
