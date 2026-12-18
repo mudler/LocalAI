@@ -73,3 +73,47 @@ var _ = Describe("Ollama embed usage", func() {
 		Entry("as an estimate when the backend reports none", int32(0), 5),
 	)
 })
+
+var _ = Describe("Ollama embeddings response shape", func() {
+	embed := func(handler func(*config.ModelConfigLoader, *model.ModelLoader, *config.ApplicationConfig) echo.HandlerFunc, path string) map[string]json.RawMessage {
+		loader := model.NewModelLoader(&system.SystemState{})
+		loader.SetModelRouter(func(_ context.Context, id string, _, _, _, _ string, _ *pb.ModelOptions, _ bool) (*model.Model, error) {
+			return model.NewModelWithClient(id, "test://shape", &embedUsageBackend{promptTokens: 3}), nil
+		})
+
+		threads := 1
+		cfg := &config.ModelConfig{Name: "embed-shape", Backend: "test", Threads: &threads}
+		cfg.SetDefaults()
+		cfg.Model = "embed.gguf"
+
+		rec := httptest.NewRecorder()
+		c := echo.New().NewContext(httptest.NewRequest(http.MethodPost, path, nil), rec)
+		c.Set(middleware.CONTEXT_LOCALS_KEY_LOCALAI_REQUEST, &schema.OllamaEmbedRequest{
+			Model:  "embed-shape",
+			Prompt: "hello",
+		})
+		c.Set(middleware.CONTEXT_LOCALS_KEY_MODEL_CONFIG, cfg)
+
+		appCfg := config.NewApplicationConfig(config.WithSystemState(&system.SystemState{}))
+		Expect(handler(nil, loader, appCfg)(c)).To(Succeed())
+		Expect(rec.Code).To(Equal(http.StatusOK))
+
+		var body map[string]json.RawMessage
+		Expect(json.Unmarshal(rec.Body.Bytes(), &body)).To(Succeed())
+		return body
+	}
+
+	It("answers /api/embeddings with the prompt's vector under embedding, as Ollama does", func() {
+		body := embed(EmbeddingsEndpoint, "/api/embeddings")
+		Expect(body).To(HaveKey("embedding"))
+		var vector []float32
+		Expect(json.Unmarshal(body["embedding"], &vector)).To(Succeed())
+		Expect(vector).To(Equal([]float32{1, 2}))
+	})
+
+	It("answers /api/embed with the embeddings list only", func() {
+		body := embed(EmbedEndpoint, "/api/embed")
+		Expect(body).To(HaveKey("embeddings"))
+		Expect(body).NotTo(HaveKey("embedding"))
+	})
+})
