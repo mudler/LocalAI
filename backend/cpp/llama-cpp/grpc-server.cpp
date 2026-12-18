@@ -2060,7 +2060,7 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
             grammar_max_repetition_option = optval_str;
         } else if (!strcmp(optname, "ban_scripts")) {
             for (const auto & name : llama_grpc::add_banned_scripts(optval_str, banned_ranges)) {
-                SRV_WRN("ban_scripts: ignoring unknown script '%s'\n", name.c_str());
+                SRV_WRN("ban_scripts: ignoring '%s': not a script name or a U+XXXX range\n", name.c_str());
             }
         } else if (!strcmp(optname, "grammar_engine")) {
             // auto | gbnf | llguidance, see grammar_engine.h.

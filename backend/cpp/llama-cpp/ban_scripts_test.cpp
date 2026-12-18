@@ -66,6 +66,36 @@ int main() {
     CHECK(token_writes_banned_script("\xE4\xB8\xAD", r));
     CHECK(!token_writes_banned_script("\xE4\xB8\xAD", scripts("")));
 
+    // code point ranges
+    const auto thai = scripts("U+0E00-U+0E7F");
+    CHECK(token_writes_banned_script("\xE0\xB8\x81", thai)); // U+0E01
+    CHECK(token_writes_banned_script("\xE0\xB8", thai));     // U+0E00-0E3F, all inside
+    CHECK(token_writes_banned_script("\xE0\xB9", thai));     // U+0E40-0E7F, all inside
+    CHECK(!token_writes_banned_script("\xE0", thai));         // U+0800-0FFF
+    CHECK(!token_writes_banned_script("\xE0\xBA", thai));     // Lao
+    CHECK(!token_writes_banned_script("a", thai));
+
+    const auto stop = scripts("U+3002");
+    CHECK(token_writes_banned_script("\xE3\x80\x82", stop));
+    CHECK(!token_writes_banned_script("\xE3\x80\x81", stop));
+    CHECK(!token_writes_banned_script("\xE3\x80", stop)); // can still become another character
+
+    // adjacent ranges cover a partial character together
+    CHECK(token_writes_banned_script("\xE0\xB8", scripts("U+0E20-U+0E3F,U+0E00-U+0E1F")));
+    CHECK(!token_writes_banned_script("\xE0\xB8", scripts("U+0E00-U+0E1F")));
+    // ASCII, lower case, spaces and a mix with a script name
+    CHECK(token_writes_banned_script("abc", scripts("u+0062")));
+    CHECK(token_writes_banned_script("\xE0\xB8\x81", scripts("han, U+0e01 ")));
+    CHECK(token_writes_banned_script("\xF4\x8F\xBF\xBF", scripts("U+10FFFF")));
+
+    for (const char * bad : {"U+", "U+XYZ", "0E00", "U+0E7F-U+0E00", "U+0E00-", "U+0E00-0E7F", "U+110000",
+                             "U+0000001", "U+0E00-U+0E7Fx"}) {
+        std::vector<codepoint_range> out;
+        const auto rejected = add_banned_scripts(bad, out);
+        CHECK(rejected.size() == 1 && rejected[0] == bad);
+        CHECK(out.empty());
+    }
+
     if (failures == 0) {
         std::printf("ban_scripts_test: all checks passed\n");
     }

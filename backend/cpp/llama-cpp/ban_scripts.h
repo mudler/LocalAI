@@ -1,10 +1,11 @@
 #pragma once
 
 // The `ban_scripts` model option: ban every token that writes a character of a
-// Unicode script, so the model cannot produce that script. grpc-server.cpp asks
+// Unicode script or code point range, so the model cannot produce it. grpc-server.cpp asks
 // this about each token of the vocabulary at model load.
 
 #include <algorithm>
+#include <cctype>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -41,31 +42,67 @@ inline const std::vector<script_def> & script_defs() {
     return defs;
 }
 
-// Adds the ranges of the scripts in a comma separated list to `ranges`.
-// Returns the names that no script has.
+// Reads "U+XXXX" at `pos` of `text` and moves `pos` past it.
+inline bool parse_codepoint(const std::string & text, size_t & pos, uint32_t & cp) {
+    if (pos + 2 >= text.size() || (text[pos] != 'U' && text[pos] != 'u') || text[pos + 1] != '+') {
+        return false;
+    }
+    pos += 2;
+    const size_t start = pos;
+    cp = 0;
+    while (pos < text.size() && std::isxdigit(static_cast<unsigned char>(text[pos])) && pos - start < 6) {
+        const char c = static_cast<char>(std::tolower(static_cast<unsigned char>(text[pos])));
+        cp = cp * 16 + static_cast<uint32_t>(c <= '9' ? c - '0' : c - 'a' + 10);
+        pos++;
+    }
+    return pos > start && cp <= 0x10FFFF;
+}
+
+// "U+XXXX" or "U+XXXX-U+YYYY".
+inline bool parse_codepoint_range(const std::string & text, codepoint_range & range) {
+    size_t pos = 0;
+    if (!parse_codepoint(text, pos, range.lo)) {
+        return false;
+    }
+    range.hi = range.lo;
+    if (pos < text.size()) {
+        if (text[pos++] != '-' || !parse_codepoint(text, pos, range.hi)) {
+            return false;
+        }
+    }
+    return pos == text.size() && range.lo <= range.hi;
+}
+
+// Adds the scripts and code point ranges of a comma separated list to `ranges`.
+// Returns the entries that are neither.
 inline std::vector<std::string> add_banned_scripts(const std::string & list, std::vector<codepoint_range> & ranges) {
-    std::vector<std::string> unknown;
+    std::vector<std::string> invalid;
     for (size_t pos = 0; pos <= list.size();) {
         size_t end = list.find(',', pos);
         if (end == std::string::npos) {
             end = list.size();
         }
-        const std::string name = list.substr(pos, end - pos);
+        std::string name = list.substr(pos, end - pos);
         pos = end + 1;
+        name.erase(0, name.find_first_not_of(" \t"));
+        name.erase(name.find_last_not_of(" \t") + 1);
         if (name.empty()) {
             continue;
         }
         const auto & defs = script_defs();
         const auto it = std::find_if(defs.begin(), defs.end(), [&](const script_def & d) { return name == d.name; });
-        if (it == defs.end()) {
-            unknown.push_back(name);
-        } else {
+        codepoint_range range{0, 0};
+        if (it != defs.end()) {
             ranges.insert(ranges.end(), it->ranges.begin(), it->ranges.end());
+        } else if (parse_codepoint_range(name, range)) {
+            ranges.push_back(range);
+        } else {
+            invalid.push_back(name);
         }
     }
     std::sort(ranges.begin(), ranges.end(),
               [](const codepoint_range & a, const codepoint_range & b) { return a.lo < b.lo; });
-    return unknown;
+    return invalid;
 }
 
 // True when `ranges` (sorted by lo) holds every code point of [lo, hi].
@@ -94,6 +131,9 @@ inline bool token_writes_banned_script(const std::string & piece, const std::vec
         const size_t len = lead >= 0xC2 && lead <= 0xDF ? 2 : lead >= 0xE0 && lead <= 0xEF ? 3
                          : lead >= 0xF0 && lead <= 0xF4 ? 4 : 0;
         if (len == 0) {
+            if (lead < 0x80 && ranges_cover(ranges, lead, lead)) {
+                return true; // only a U+ range can hold ASCII
+            }
             i++; // ASCII, a stray continuation byte or an invalid byte
             continue;
         }

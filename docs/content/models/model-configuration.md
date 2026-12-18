@@ -932,7 +932,7 @@ These llama.cpp options are passed through the `options:` array.
 | `kv_output_reserve` | int | `256` | With paged serving: free cells a request needs beyond its prompt to start, capped at its max tokens. |
 | `paged_preempt` | bool | `true` | With paged serving: preempt and later resume a request when the pool runs out. Keep it on: with `false`, an overflow fails every in-flight stream with HTTP 500. |
 | `yarn_orig_ctx` | int | 0 (model value) | Original context size of the model for YaRN scaling (upstream `--yarn-orig-ctx`). |
-| `ban_scripts` | string | "" | Comma-separated Unicode scripts that the model cannot write: `han`, `hiragana`, `katakana`, `hangul`, `cyrillic`. See [Banned scripts](#banned-scripts). |
+| `ban_scripts` | string | "" | Comma-separated Unicode scripts (`han`, `hiragana`, `katakana`, `hangul`, `cyrillic`) and code point ranges (`U+0E00-U+0E7F`) that the model cannot write. See [Banned scripts](#banned-scripts). |
 
 #### Banned scripts
 
@@ -948,12 +948,17 @@ parameters:
 options:
   - "ban_scripts:han"                  # one script
   # - "ban_scripts:hiragana,katakana"  # or a list
+  # - "ban_scripts:han,U+0E00-U+0E7F,U+3002"  # with code point ranges
 ```
 
+An entry is a script name, a range `U+XXXX-U+YYYY` with both ends included, or
+one code point `U+XXXX`. Use a range for a script without a name here, for
+example `U+0E00-U+0E7F` for Thai.
+
 At model load, the backend reads the vocabulary and finds each token that writes
-a character of these scripts. It gives these tokens a logit bias of minus
-infinity in every request. The log shows the number of banned tokens. An unknown
-script name gives a warning and is ignored.
+a banned character. It gives these tokens a logit bias of minus infinity in
+every request. The log shows the number of banned tokens. An unknown script name
+or an invalid range (for example a reversed one) gives a warning and is ignored.
 
 {{% callout style="warning" %}}
 The model cannot produce a banned script, even when the user asks for it. A
@@ -965,9 +970,9 @@ and tool call arguments. A request cannot turn it off.
 
 Limits:
 
-- The ban is for letters and ideographs. Punctuation that languages share, such
-  as `。` and `，`, stays allowed. `han` also covers the Han characters in
-  Japanese and Korean text.
+- The script names cover letters and ideographs. Punctuation that languages
+  share, such as `。` and `，`, stays allowed unless you add it as a code point.
+  `han` also covers the Han characters in Japanese and Korean text.
 - A tokenizer can split one character into two or more tokens. The backend also
   bans a partial token when every character that it can become is banned. Some
   first bytes are shared with characters that are not banned, so a rare
