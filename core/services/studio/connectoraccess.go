@@ -1,6 +1,7 @@
 package studio
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log/slog"
@@ -423,6 +424,11 @@ type turnGrant struct {
 	// once (see effectiveSaveLevel). With several senders they hold only when
 	// they hold for each.
 	Direct, Paired bool
+	// Others says that a sender of the turn is not the owner of the
+	// connection, or that who wrote is unknown, and Other is the name of the
+	// first such sender (see ownerAccount).
+	Others bool
+	Other  string
 	// ImpliedWrite says tools.write is held by this sender for the write tools
 	// of an add-on the agent is connected to, although the ceiling does not
 	// list it (see impliedWrite). The tool builder still checks the connection.
@@ -464,9 +470,10 @@ func (g turnGrant) merge(o turnGrant) turnGrant {
 	if g.Typed || o.Typed {
 		// Typed words and a sender never share a turn. Should they, the turn
 		// holds nothing.
-		return turnGrant{Typed: g.Typed && o.Typed}
+		return turnGrant{Typed: g.Typed && o.Typed, Others: g.Others || o.Others, Other: cmp.Or(g.Other, o.Other)}
 	}
-	out := turnGrant{Binding: g.Binding, Kind: g.Kind, Direct: g.Direct && o.Direct, Paired: g.Paired && o.Paired, ImpliedWrite: g.ImpliedWrite && o.ImpliedWrite, EveryoneWrite: g.EveryoneWrite && o.EveryoneWrite, Sender: g.Sender, Where: g.Where}
+	out := turnGrant{Binding: g.Binding, Kind: g.Kind, Direct: g.Direct && o.Direct, Paired: g.Paired && o.Paired, ImpliedWrite: g.ImpliedWrite && o.ImpliedWrite, EveryoneWrite: g.EveryoneWrite && o.EveryoneWrite, Sender: g.Sender, Where: g.Where,
+		Others: g.Others || o.Others, Other: cmp.Or(g.Other, o.Other)}
 	if g.Sender != o.Sender {
 		out.Sender = senderMixed
 	}
@@ -520,7 +527,7 @@ func unionOf(a, b []string) []string {
 
 func grantOf(w *workerctl.ChatGrant) turnGrant {
 	g := turnGrant{Binding: w.Binding, Kind: w.Kind, Senders: w.Senders, Roles: w.Roles, Caps: w.Caps, Denied: w.Denied, Direct: w.Direct, Paired: w.Paired, ImpliedWrite: w.ImpliedWrite, EveryoneWrite: w.EveryoneWrite,
-		Sender: w.Sender, DeniedCodes: w.DeniedCodes}
+		Sender: w.Sender, DeniedCodes: w.DeniedCodes, Others: !w.Owner, Other: w.Other}
 	for _, s := range w.Who {
 		g.Who = append(g.Who, session.SetBySender(s))
 	}
@@ -529,7 +536,7 @@ func grantOf(w *workerctl.ChatGrant) turnGrant {
 
 func (g turnGrant) wire() *workerctl.ChatGrant {
 	w := &workerctl.ChatGrant{Binding: g.Binding, Kind: g.Kind, Senders: g.Senders, Roles: g.Roles, Caps: g.Caps, Denied: g.Denied, Direct: g.Direct, Paired: g.Paired, ImpliedWrite: g.ImpliedWrite, EveryoneWrite: g.EveryoneWrite,
-		Sender: g.Sender, DeniedCodes: g.DeniedCodes}
+		Sender: g.Sender, DeniedCodes: g.DeniedCodes, Owner: !g.Others, Other: g.Other}
 	for _, s := range g.Who {
 		w.Who = append(w.Who, workerctl.GrantSender(s))
 	}
@@ -565,6 +572,9 @@ func (c *Connectors) grantFor(ctx context.Context, b connectors.Binding, m contr
 		Direct: m.Direct, Roles: slices.Clone(m.Roles)}}
 	g.Direct, g.Where = m.Direct, whereOf(m)
 	g.Sender = grantSenderKind(b, s, g.Paired, kind)
+	if !ownerAccount(b, m.SenderID, m.Chat, m.Direct, c.o.Clock()) {
+		g.Others, g.Other = true, requesterName(m.SenderName, m.SenderUsername)
+	}
 	return g
 }
 
@@ -919,9 +929,10 @@ func (a *accessState) carried(chat string, own bool, ownGrant *turnGrant, ownSen
 		return turnGrant{}, false
 	}
 	if unknown || len(gs) == 0 {
-		out := turnGrant{}
-		if len(gs) > 0 {
-			out.Binding, out.Kind = gs[0].Binding, gs[0].Kind
+		out := turnGrant{Others: true}
+		for _, g := range gs {
+			out.Binding, out.Kind = cmp.Or(out.Binding, g.Binding), cmp.Or(out.Kind, g.Kind)
+			out.Other = cmp.Or(out.Other, g.Other)
 		}
 		return out, true
 	}
