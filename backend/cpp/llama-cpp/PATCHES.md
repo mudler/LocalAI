@@ -98,6 +98,7 @@ description. `patch` ignores all of it.
 | `0136-dflash2-tap-default.patch` | A DFlash2 drafter for Qwen4-35B-A3B that has no `dflash.target_feature_tap` key reads the attention input, as 0095 did, so the public drafters published before the key (`linsonkurian/Qwen4-35B-A3B-Dflash2-GGUF`) keep their acceptance. A GGUF with the key is read as upstream reads it. Switch: `LLAMA_LOCALAI_DFLASH_TAP=mean` (environment only) keeps the layer input. Drop when the public drafters carry the key. |
 | `0137-skip-mixed-cpu-pin.patch` | Decode speed of a model that runs on the GPU with its token table in host memory: ggml-org/llama.cpp#34579 pins the mixed-batch embedding path to the CPU, which adds a CPU split and a copy to every decode step (Qwen4-35B-A3B on Jetson Thor: 7% to 8% of tg128). The patch skips the pin. `LLAMA_LOCALAI_MIXED_CPU_PIN=1` restores the upstream pin, env only. A server that switches between mixed and plain batches rebuilds the graph once at the switch. Drop it when upstream makes the pin free in decode. |
 | `0138-idle-prompt-save.patch` | Server, every backend. When all slots are idle, save the finished prompt of each idle slot to the RAM prompt cache at once, instead of when the next task takes the slot (stock llama.cpp saves in front of that task's first ubatch: 28 ms for the 76 MiB state of Qwen4 on DGX Spark, 12 ms on Jetson Thor). The cache holds the same state, so the output is identical. On when unset. `LLAMA_LOCALAI_IDLE_SAVE=0` keeps the upstream order; it is a backend-only A/B switch with no model option. Rules below. |
+| `0140-cuda-ssm-conv-hist-prefill.patch` | CUDA, NVIDIA SM80, SM120, SM121 and SM110. Fuse the prefill convolution of the rollback layout too. With drafting on (MTP), a recurrent layer keeps the history of its conv columns, and 0109 did not cover that layout: every prompt ubatch of a Qwen4 model ran an unfused concat, a copy, a transpose and the slow long-token convolution (about 4.5% of a 16,384-token prompt). The same tile kernel now reads the window from the history and stores the last columns back in place. Same arithmetic as 0109, so the output is identical. The switch of 0109 covers it; `LLAMA_LOCALAI_SSM_CONV_HIST=0` turns off only this layout, a backend-only A/B switch with no model option. Rules below. |
 
 ## Runtime switches
 
@@ -6451,7 +6452,7 @@ The error grows with the number of layers on the int8 path, so the cut is by blo
   2048x12288 at 2048 tokens with its activation quantize, MMQ 5.74 ms, row and token scales 1.62 ms):
   weights in groups of 128, 64, 32 columns and one scale per token: KLD 0.0165, 0.0166, 0.0169 at
   2.86, 3.11, 4.69 ms; one scale per weight row and activations in groups of 128, 64, 32: 0.0172, 0.0170,
-  0.0159 at 2.79, 2.89, 4.21 ms; both in groups of 32, 64, 128: 0.0128, 0.0128, 0.0139 at 4.70, 2.99,
+  0.0159 at 2.79, 2.89, 4.21 ms; both in groups of 32, 64, 128: 0.0128, 0.0128, 0.0140 at 4.70, 2.99,
   2.65 ms. Against 0.0198 for rows and tokens, a finer scale costs 1.7 to 2.9 times the op time and
   does not beat the cut by block (0.0109 at 71% of the gain, 0.0129 at 78%). The kernel keeps one float accumulator per
   output next to the int32 one for these. Not carried.
@@ -6908,3 +6909,105 @@ The direct copy is 2 to 17 ms slower in all 12 pairs, with the same reply hashes
 carried. Pinned staging was not tried: in the standalone test it saves 4 ms on
 GB10 and costs 1 ms on Thor, and the direct copy, which was the fastest there,
 lost in the server.
+
+## Rules for 0140 (CUDA convolution during prefill, rollback layout)
+
+With drafting on, the recurrent layers of Qwen4 keep the last convolution
+columns of every ubatch for rollback (`rs_replay`). The graph for that layout is
+GET_ROWS of the history, CONCAT with the projection, a store of the last columns,
+TRANSPOSE, CONT, SSM_CONV and SILU. `ggml_cuda_try_fuse_ssm_conv_hist` fused it
+only for 32 tokens or fewer. Patch 0140 adds the long case. It reuses the tile
+kernel of 0109 (`localai_ssm_conv::prefill_hist`): tile 0 reads the three window
+columns from the history rows named by the column index tensor, later tiles read
+them from the projection, and the last `n_dst` projection columns are stored back
+into the history in place. The tap order and the sum order are those of 0109, so
+the output is identical.
+
+- The same shape limits as 0109 apply (512 to 2,048 tokens per sequence, one to
+  four sequences, 8,192 channels, float32, weights 16-byte aligned), plus
+  `1 <= n_dst <= tokens` and a history with one row per channel.
+- `LLAMA_LOCALAI_SSM_CONV_PREFILL=0` turns off both layouts. `LLAMA_LOCALAI_SSM_CONV_HIST=0`
+  turns off only this one (default on). It is a backend-only A/B switch, listed in
+  `notSwitches`, with no model option.
+- Without drafting the layout is the one of 0109 and nothing changes.
+- On a pin update, check that `ggml_cuda_try_fuse_ssm_conv_hist` still matches the
+  graph of `build_conv_state_replay` and that the history is still written in place.
+
+After `prepare.sh`, apply the cases of 0109 and then the cases of 0140.
+
+```sh
+patch -d llama.cpp -p1 < patches/tests/0109-ssm-conv-prefill.diff
+patch -d llama.cpp -p1 < patches/tests/0140-ssm-conv-hist-tests.diff
+```
+
+Run `test-backend-ops test -b CUDA0 -o SSM_CONV_STATE` with
+`LLAMA_LOCALAI_SSM_CONV_HIST` set to `0` and `1`. The four new cases (2,048 tokens,
+the 2,044-token tail with a 12,288 stride, four sequences and three sequences)
+use `replay=1`. The kernel trace must show `prefill_hist` for them and `concat_cont`
+plus `ssm_conv_long_token` with the switch at `0`.
+
+### Measurements for 0140
+
+Qwen4 35B-A3B NVFP4, MTP head in the text file, one slot, 2,048-token ubatches,
+greedy. Three rounds, arms alternated inside each round, the same binary, one
+fresh server per arm. Prompt rate is the median change of prompts at 4,096 and
+16,384 tokens. Short decode is the mean of five short prompts, long decode the
+mean of four prompts of 4,096 and 16,384 tokens that quote their context.
+
+| GPU | Drafting | 4,096 tokens | 16,384 tokens | Short decode | Long decode | Rounds faster |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| NVIDIA GB10 | `n2` fixed | +5.47% | +5.76% | −0.30% | +0.04% | 3 of 3 |
+| NVIDIA GB10 | auto | +5.74% | +5.68% | −0.36% | +0.13% | 3 of 3 |
+| Jetson Thor | `n2` fixed | +4.33% | +4.19% | +0.50% | −0.14% | 3 of 3 |
+| Jetson Thor | auto | +4.41% | +4.17% | −0.43% | +0.22% | 3 of 3 |
+
+With fixed drafting every text, and every draft and accepted count, is identical with and
+without the switch (GB10 round 3 of the switch-off arm drafted 665 tokens instead of 615
+with the same text and one 5% slower decode in the baseline; the other rounds are within
+1%). Automatic drafting on GB10 does not repeat between runs, with or without the
+change, so its texts are not compared. Prompt rate without drafting, for scale:
+GB10 2,964 and 3,126, Thor 1,600 and 1,664 tokens per second. With drafting and
+without 0140 GB10 drops to 2,648 and 2,726 (−10.7% and −12.8%), with 0140 to
+2,788 and 2,873 (−5.9% and −8.1%). Thor drops 8.6% and 10.0% without 0140, 4.8%
+and 6.2% with it. The generated text with drafting off matches the text of the
+unmodified build.
+
+Kernel time of one 16,384-token prompt on Jetson Thor (Nsight Systems): drafting
+off 9,917 ms in 25,020 launches; drafting on 10,858 ms in 28,007; drafting on with
+0140 10,404 ms in 27,287. The `concat_cont` kernels of drafting on cost 324 ms, the
+`ssm_conv_long_token` kernels 164 ms and the transposes 155 ms; with 0140 they cost
+33, 0 and 10 ms. The compile for
+SM80 and SM86 passes with CUDA 12.6 and 13.0, and a syntax check with HIP passes.
+After the pin moved to `80ca635e1`, three more alternating rounds on NVIDIA GB10
+with fixed drafting gave +5.05% at 4,096 tokens and +5.59% at 16,384 (every round
+faster), decode −0.71% and +0.52% (noise), identical texts and draft counts.
+
+## MTP prompt window (measured, not carried)
+
+With MTP the head runs a prompt pass over every target ubatch (about 4% of a
+16,384-token prompt: `mul_mat_q` +222 ms and `flash_attn_ext` +63 ms on Jetson Thor).
+An exact way to cut it is to run the head only on the last K positions of the
+prompt: the target verifies every draft token, so the text cannot change, and a
+sequence that restarts after a gap is already a supported state (`spec_fill_gaps`).
+A patch added `LLAMA_LOCALAI_MTP_PROMPT_WINDOW=K` (positions before `n_prompt - K` are
+skipped and the draft memory of the sequence is cleared). It cut the prompt cost but
+it also lowered acceptance on prompts that quote their context, because the head
+no longer sees the early part of the prompt:
+
+| Device | Window | 16,384-token prompt rate | Long decode | Accepted of drafted |
+| --- | ---: | ---: | ---: | --- |
+| NVIDIA GB10 (3 rounds, auto) | off | 2,873 | 75.0 | 448 of 541 |
+| NVIDIA GB10 (3 rounds, auto) | 1,024 | 2,999 (+4.4%) | 67.7 (−9.7%) | 356 of 471 |
+| Jetson Thor (1 round) | off | 1,500 | 59.9 | 410 of 507 |
+| Jetson Thor (1 round) | 1,024 | 1,575 (+5.0%) | 55.2 (−7.8%) | 350 of 456 |
+
+Short prompts lose nothing. The loss is in the decode of long prompts, which breaks the rule
+that decode must not get worse. Not carried. Other options that were measured or
+costed: a window of 256 on Jetson Thor (the same prompt gain, a similar loss of acceptance); skipping the tap
+outputs of the target in the window (about 0.4%, and it needs a new graph input, not
+worth it); deferring the head's prompt KV to the first decode step (the same compute,
+later). What is left of the cost of MTP after 0140 is the head's own pass
+(about 4%) and about 230 ms of idle gaps in the 16,384-token prompt, from a host
+synchronisation that reads the pending row of each ubatch (`cudaStreamSynchronize`
+113 calls against 45 without drafting). A device-to-device copy of that row would
+remove the gaps. That is not implemented.
