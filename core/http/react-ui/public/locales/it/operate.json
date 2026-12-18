@@ -36,7 +36,7 @@
     "searchCatalog": "Cerca backend",
     "filters": {
       "all": "Tutti",
-      "chat": "LLM",
+      "chat": "Chat",
       "image": "Immagine",
       "video": "Video",
       "tts": "TTS",
@@ -90,7 +90,7 @@
     "deleteMessage": "Eliminare il backend {{name}}?",
     "deleteModels_one": "{{count}} modello richiede questo backend e non si caricherà senza di esso: {{list}}.",
     "deleteModels_other": "{{count}} modelli richiedono questo backend e non si caricheranno senza di esso: {{list}}.",
-    "deleteMetas_one": "{{list}} lo indica e smetterà di risolversi.",
+    "deleteMetas_one": "{{list}} fa riferimento a questo backend e non potrà più essere risolto.",
     "deleteMetas_other": "{{list}} lo indicano e smetteranno di risolversi.",
     "deleting": "Eliminazione di {{name}}...",
     "deleteSucceeded": "Backend {{name}} eliminato",
@@ -180,34 +180,34 @@
       "from": "Libreria: {{library}}",
       "pinned": "Fissato a {{digest}}",
       "updated": "{{name}} aggiornato dalla sua libreria.",
-      "updateFailed": "L'aggiornamento è riuscito. {{message}}"
+      "updateFailed": "Aggiornamento non riuscito. {{message}}"
     }
   },
   "capacity": {
     "diskChip": "Disco quasi pieno",
     "unavailable": "La capacità non è riportata da questo host.",
-    "unavailableBody": "Questo host non riporta la memoria. Non viene disegnato nulla, solo una stima.",
+    "unavailableBody": "Questo host non fornisce dati sulla memoria. Il grafico resta vuoto per evitare stime imprecise.",
     "summary": {
       "gpu": "Memoria GPU {{used}} di {{total}} in uso ({{percent}}%)",
       "ram": "Memoria di sistema {{used}} di {{total}} in uso ({{percent}}%)"
     },
-    "acrossNodes_one": "in {{count}} nodo",
-    "acrossNodes_other": "in {{count}} nodi",
+    "acrossNodes_one": "su {{count}} nodo",
+    "acrossNodes_other": "su {{count}} nodi",
     "diskFree": "{{free}} liberi di {{total}} sul disco dei modelli",
     "diskLow": "disco dei modelli quasi pieno, {{free}} liberi",
-    "diskBody": "Il disco dei modelli ha {{free}} liberi di {{total}}. Un download che non ci sta fallirà.",
+    "diskBody": "Sul disco dei modelli sono disponibili {{free}} su {{total}}. Il download non riuscirà se lo spazio è insufficiente.",
     "reviewModels": "Rivedi i modelli installati",
     "memoryFull": "La memoria è piena al {{percent}}%.",
-    "unloadHint": "Scaricare un modello libera la sua memoria. La prossima richiesta che lo usa lo ricarica.",
+    "unloadHint": "Rimuovere un modello dalla memoria libera lo spazio che occupa. Alla prossima richiesta il modello verrà caricato di nuovo.",
     "nothingLoaded": "Nessun modello è caricato qui, quindi qualcos'altro sta usando la memoria.",
     "loadedModels": "Modelli caricati",
-    "unload": "Scarica",
-    "unloadLabel": "Scarica {{name}}",
+    "unload": "Rimuovi dalla memoria",
+    "unloadLabel": "Rimuovi {{name}} dalla memoria",
     "nodes": "Memoria per nodo",
     "nodeMeter": "{{name}}: {{used}} di {{total}} in uso",
     "openMachine": "Apri questa macchina",
     "openNodes": "Apri lo swarm",
-    "reclaimer": "Il reclaim della memoria è attivo."
+    "reclaimer": "Il recupero automatico della memoria è attivo."
   },
   "activity": {
     "node": {
@@ -334,7 +334,7 @@
     "summaryFailed_one": "{{count}} operazione richiede attenzione.",
     "summaryFailed_other": "{{count}} operazioni richiedono attenzione.",
     "summaryQuiet_one": "Nessuna operazione in corso. {{count}} operazione dall'avvio.",
-    "summaryQuiet_other": "Nessuna Operazione in corso. {{count}} operazioni dall'avvio.",
+    "summaryQuiet_other": "Nessuna operazione in corso. {{count}} operazioni dall’avvio.",
     "summaryIdle": "Nessuna operazione in corso.",
     "emptyFiltered": "Nessuna operazione corrisponde a questo filtro.",
     "showAll": "Mostra tutti"
@@ -389,7 +389,7 @@
       "looking_other": "In esecuzione, con {{count}} elementi da esaminare.",
       "firstRun": "Nulla è in esecuzione."
     },
-    "firstRunBody": "Amministrazione mostra lo stato una volta caricato un modello. Inizia con un backend: è il programma che esegue i modelli.",
+    "firstRunBody": "La sezione Amministrazione mostra lo stato del sistema dopo il caricamento di un modello. Inizia da un backend, il programma che esegue i modelli.",
     "firstRunBackend": "Installa un backend",
     "firstRunModels": "Sfoglia modelli",
     "rows": {
@@ -463,7 +463,7 @@
     "message": "Questo arresta il processo {{backend}} che serve {{name}} e ne libera la memoria. La prossima richiesta che lo usa lo ricarica.",
     "backendFallback": "backend",
     "confirm": "Ferma modello",
-    "pending": "Arresto…",
+    "pending": "Arresto in corso…",
     "done": "{{name}} arrestato",
     "failed": "Impossibile arrestare {{name}}: {{message}}"
   },
@@ -477,17 +477,17 @@
     "gpuMemoryUsed": "Memoria GPU, {{used}} di {{total}} in uso",
     "gpuMeter": "Memoria GPU: {{used}} di {{total}} in uso, {{percent}} percento",
     "gpuFree": "{{free}} liberi.",
-    "gpuFreeHint": "Il prossimo modello deveerci, o uno caricato deve essere fermato prima.",
+    "gpuFreeHint": "Se la memoria non basta per il prossimo modello, devi prima arrestarne uno già caricato.",
     "noGpu": "Nessuna GPU rilevata",
     "gpus": "GPU",
     "gpuN": "GPU {{n}}",
     "inMemory": "Modelli in memoria host",
     "summaryLabel": "Riepilogo modelli in esecuzione",
-    "runningCount_one": "{{count}} in corso",
-    "runningCount_other": "{{count}} in corso",
+    "runningCount_one": "{{count}} in esecuzione",
+    "runningCount_other": "{{count}} in esecuzione",
     "resident": "residente",
     "ofRam": "di {{total}} RAM",
-    "noReadings": "nessuna lettura di memoria ancora disponibile",
+    "noReadings": "nessun dato sulla memoria disponibile",
     "noneInMemory": "Nessun modello usa memoria",
     "othersCount_one": "altri {{count}}",
     "othersCount_other": "altri {{count}}",
@@ -527,7 +527,7 @@
     "cpuNone": "CPU non riportata",
     "viewLogs": "Visualizza log",
     "stopModel": "Ferma modello…",
-    "stopping": "Arresto…"
+    "stopping": "Arresto in corso…"
   },
   "logs": {
     "title": "Log del backend",
@@ -554,7 +554,7 @@
     "clearFailed": "Impossibile cancellare: {{message}}",
     "output": "Output del log",
     "emptyTitle": "Nessuna riga di log",
-    "emptyStream": "Nessun output di {{stream}}. Prova a passare ad \"All\".",
+    "emptyStream": "Nessun output per {{stream}}. Prova a selezionare «Tutti».",
     "emptyFilter": "Nessuna riga contiene quel testo.",
     "emptyBody": "L'output del log apparirà qui mentre il processo backend è in esecuzione."
   }

@@ -52,7 +52,7 @@
       "effort": "Gilt sofort, ab dem nächsten Beitrag."
     },
     "focusMode": "Fokusmodus",
-    "focusModeDesc": "Klappt die Sidebar zu und verschlankt den Header, solange eine Konversation aktiv ist. Esc stellt sie vorübergehend wieder her; schalten Sie dies aus, um das vollständige Layout zu behalten.",
+    "focusModeDesc": "Blendet während eines Gesprächs die Seitenleiste aus und verkleinert die Kopfzeile. Mit Esc stellen Sie beide vorübergehend wieder her. Deaktivieren Sie diese Option, um die vollständige Ansicht beizubehalten.",
     "behaviour": "Verhalten",
     "conversation": "Diese Unterhaltung",
     "answers": "Antworten",
@@ -110,7 +110,7 @@
     "title": "Woran arbeiten wir?",
     "try": "Ausprobieren",
     "warmReady": "{{model}} ist geladen und bereit.",
-    "coldReady": "{{model}} ist noch nicht geladen. Die erste Antwort lädt es.",
+    "coldReady": "{{model}} ist noch nicht geladen. Das Modell wird für die erste Antwort geladen.",
     "hintKeys": "Enter sendet, Shift+Enter fügt eine Zeile hinzu. Drücken Sie Ctrl K für alle Chats."
   },
   "errors": {
@@ -138,7 +138,7 @@
     "placeholderQueue": "Das Modell arbeitet. Eine jetzt gesendete Nachricht wartet auf seinen nächsten Schritt.",
     "agentPaused": "{{name}} ist pausiert und nimmt keine neuen Nachrichten an.",
     "send": "Nachricht senden",
-    "placeholderModel": "Nachricht {{model}}...",
+    "placeholderModel": "Nachricht an {{model}}…",
     "placeholderNoModel": "Installieren Sie ein Modell, um mit dem Chatten zu beginnen",
     "selectModelFirst": "Zuerst ein Modell auswählen",
     "placeholderPick": "Wählen Sie ein Modell, um zu starten"
@@ -247,7 +247,7 @@
     "group": {
       "today": "Heute",
       "yesterday": "Gestern",
-      "week": "Früher diese Woche",
+      "week": "Anfang dieser Woche",
       "older": "Älter"
     },
     "deleted": "\"{{title}}\" gelöscht",
@@ -346,7 +346,7 @@
       "help": "Hilfe",
       "yours": "Deine",
       "plugins": "Plugins",
-      "chat": "LLM",
+      "chat": "Chat",
       "view": "Ansehen"
     },
     "models": {
@@ -1108,7 +1108,7 @@
     },
     "title": "Wird geladen",
     "bytes": "{{sent}} von {{total}}",
-    "queued": "Ihre Nachricht steht in der Warteschlange und wird gesendet, wenn das Modell bereit ist. Stopp bricht sie ab.",
+    "queued": "Ihre Nachricht steht in der Warteschlange und wird gesendet, sobald das Modell bereit ist. Mit „Stopp“ brechen Sie den Versand ab.",
     "cold": "Dieses Modell ist noch nicht geladen, daher dauert die erste Antwort länger. Ihre Nachricht wird gesendet, sobald das Modell bereit ist."
   },
   "plugins": {
@@ -1218,7 +1218,7 @@
   "picker": {
     "readyNow": "jetzt bereit",
     "fits": "{{amount}} GB frei",
-    "spill": "{{amount}} GB läuft auf der CPU",
+    "spill": "{{amount}} GB werden von der CPU verarbeitet",
     "over": "{{amount}} GB mehr, als dieser Rechner hat",
     "memory": "Speicher",
     "gpuMemory": "GPU-Speicher",
@@ -1240,7 +1240,7 @@
     "import": "Modell importieren"
   },
   "browserImport": {
-    "found_one": "Dieser Browser hat noch {{count}} Chat von der alten Chat-Seite.",
+    "found_one": "In diesem Browser ist noch {{count}} Chat von der alten Chatseite gespeichert.",
     "found_other": "Dieser Browser hat noch {{count}} Chats von der alten Chat-Seite.",
     "import": "Importieren",
     "dismiss": "Nicht jetzt",
@@ -1248,12 +1248,12 @@
     "failed": "Die alten Chats konnten nicht importiert werden: {{message}}"
   },
   "wait": {
-    "agent": "<b>Warten:</b> {{going}} von {{limit}} Läufen dieses Agenten sind aktiv. Ihrer startet, wenn einer endet.",
-    "server": "<b>Warten:</b> {{going}} von {{limit}} Agentenläufen auf diesem Server sind aktiv. Ihrer startet, wenn einer endet.",
+    "agent": "<b>Warteschlange:</b> {{going}} von {{limit}} möglichen Läufen dieses Agenten sind aktiv. Ihr Lauf startet, sobald einer endet.",
+    "server": "<b>Warteschlange:</b> {{going}} von {{limit}} möglichen Agentenläufen auf diesem Server sind aktiv. Ihr Lauf startet, sobald einer endet.",
     "next": "Als Nächstes in der Warteschlange. Wartet seit {{since}}.",
     "place": "Platz {{place}} in der Warteschlange. Wartet seit {{since}}.",
     "stop": "Warten beenden",
     "placeholder": "Ihre Nachricht steht in der Warteschlange. Sie können weiterhin schreiben; sie wird nach dieser Nachricht gesendet.",
-    "lapsed": "Nicht gestartet: Es hat {{minutes}} Minuten auf einen freien Lauf dieses Agenten gewartet und ist aufgegeben. Ihre Nachricht bleibt erhalten."
+    "lapsed": "Nicht gestartet. Nach {{minutes}} Minuten war noch kein Platz für einen weiteren Lauf dieses Agenten frei. Ihre Nachricht bleibt erhalten."
   }
 }

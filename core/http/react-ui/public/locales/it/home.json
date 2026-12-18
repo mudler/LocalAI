@@ -54,7 +54,7 @@
     "enterHint": "Invio per inviare, Shift+Invio per una nuova riga",
     "send": "Invia",
     "removeFile": "Rimuovi {{name}}",
-    "stop": "Annulla"
+    "stop": "Interrompi"
   },
   "quickLinks": {
     "manageByChat": "Gestisci via chat",
@@ -138,7 +138,7 @@
     "group": {
       "today": "Oggi",
       "yesterday": "Ieri",
-      "week": "Più volte questa settimana",
+      "week": "A inizio settimana",
       "older": "Più vecchi"
     },
     "messages_one": "{{count}} messaggio",
@@ -148,8 +148,8 @@
     "deleted": "Eliminato \"{{title}}\"",
     "undo": "Annulla",
     "dismissToast": "Ignora",
-    "showMore_one": "Mostra {{count}} conversazione più vecchia",
-    "showMore_other": "Mostra {{count}} conversazioni più vecchie",
+    "showMore_one": "Mostra {{count}} conversazione precedente",
+    "showMore_other": "Mostra {{count}} conversazioni precedenti",
     "emptyTitle": "Le tue conversazioni ti aspettano qui.",
     "emptyBody": "Sono raggruppate per giorno, con il modello che ha risposto. Muoviti con j e k, riprendi con Invio.",
     "hasImage": "Include un'immagine",
@@ -164,7 +164,7 @@
     },
     "group": {
       "addons": "App",
-      "chat": "LLM",
+      "chat": "Chat",
       "models": "Modelli",
       "go": "Vai a"
     },
@@ -214,7 +214,7 @@
     },
     "stop": {
       "label": "Ferma un modello",
-      "desc": "Liberare memoria scaricando un modello"
+      "desc": "Libera spazio in memoria arrestando un modello"
     },
     "settings": {
       "label": "Impostazioni",
@@ -241,9 +241,9 @@
     "loadFailedTitle": "{{appName}} non è riuscito a caricare i tuoi modelli",
     "loadFailedBody": "Il server non ha risposto. Verifica che sia in esecuzione, poi riprova.",
     "retry": "Riprova",
-    "stagingFailedTitle": "{{name}} non è stato possibile prepararlo",
-    "stagingFailedBody": "Il modello non è stato possibile inviare a un nodo. Nient'altro è stato modificato.",
-    "stagingFailedBodyNode": "Il modello non è stato possibile inviare a {{node}}. Nient'altro è stato modificato.",
+    "stagingFailedTitle": "Impossibile preparare {{name}}",
+    "stagingFailedBody": "Impossibile inviare il modello a un nodo. Non sono state apportate altre modifiche.",
+    "stagingFailedBodyNode": "Impossibile inviare il modello a {{node}}. Non sono state apportate altre modifiche.",
     "openActivity": "Apri Attività",
     "details": "Dettagli",
     "addonsOffTitle": "Gli add-on sono disattivati su questo server",
@@ -272,7 +272,7 @@
     "label": "Modello",
     "heading": "Modelli di chat",
     "noMatch": "Nessun modello corrisponde.",
-    "warm": "caldo",
+    "warm": "già in memoria",
     "cold": "non caricato",
     "loadedNow": "Caricato ora",
     "installed": "Installato",

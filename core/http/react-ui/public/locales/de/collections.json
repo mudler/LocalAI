@@ -24,7 +24,7 @@
     "text": "Mit Sammlungen organisieren Sie Dokumente in Wissensdatenbanken, die Agenten mit RAG (Retrieval-Augmented Generation) durchsuchen können. Erstellen Sie oben eine Sammlung, um zu beginnen.",
     "noPersonal": "Sie haben noch keine Sammlungen.",
     "learn": "So funktioniert der Bereich Wissen",
-    "stepCreate": "Erstellen Sie eine Collection.",
+    "stepCreate": "Erstellen Sie eine Sammlung.",
     "stepFill": "Fügen Sie Dateien oder eine Webseite hinzu.",
     "stepAsk": "Stellen Sie eine Frage, um zu sehen, was zurückkommt, und geben Sie sie dann an einen Agenten."
   },
@@ -59,7 +59,7 @@
     "loadFailed": "Die Webquellen konnten nicht geladen werden.",
     "noneShared": "Keine Webquellen.",
     "title": "Web-Quellen",
-    "none": "Keine Web-Quellen. Fügen Sie eine URL hinzu, um eine Seite oder einen Feed in dieser Collection zu speichern.",
+    "none": "Keine Webquellen. Fügen Sie eine URL hinzu, um eine Seite oder einen Feed in dieser Sammlung zu speichern.",
     "every": "Aktualisiert alle {{count}} Min.",
     "manual": "Nicht automatisch aktualisiert",
     "updated": "Zuletzt aktualisiert {{when}}",
@@ -75,7 +75,7 @@
     "countOf": "{{shown}} von {{total}} Dateien",
     "noMatch": "Keine Datei passt.",
     "title": "Dateien",
-    "none": "Noch keine Dateien. Fügen Sie eine Datei oder eine Webseite hinzu, um diese Collection zu füllen.",
+    "none": "Noch keine Dateien. Fügen Sie der Sammlung eine Datei oder eine Webseite hinzu.",
     "indexing": "Indexierung...",
     "uploadFailed": "Upload fehlgeschlagen",
     "retry": "Erneut versuchen",
@@ -110,8 +110,8 @@
   },
   "pane": {
     "addFile": "Datei hinzufügen",
-    "back": "Alle Collections",
-    "pick": "Wählen Sie eine Collection, um sie zu durchsuchen, ihr etwas hinzuzufügen oder zu sehen, wer sie verwendet.",
+    "back": "Alle Sammlungen",
+    "pick": "Wählen Sie eine Sammlung aus, um sie zu durchsuchen, Inhalte hinzuzufügen oder zu sehen, wer sie verwendet.",
     "counts": "{{files}} Dateien, {{sources}} Web-Quellen",
     "failed": "{{count}} fehlgeschlagen",
     "addSource": "Quelle hinzufügen"
@@ -151,30 +151,30 @@
   "menu": {
     "try": "Eine Frage ausprobieren"
   },
-  "newLabel": "Neuer Name der Collection",
+  "newLabel": "Neuer Name der Sammlung",
   "filter": {
-    "label": "Collections filtern",
-    "placeholder": "Collections filtern",
+    "label": "Sammlungen filtern",
+    "placeholder": "Sammlungen filtern",
     "show": "Anzeigen",
     "all": "Alle",
     "used": "Verwendet",
     "unused": "Noch nicht verwendet",
-    "none": "Keine Collection passt."
+    "none": "Keine passende Sammlung."
   },
   "add": {
     "file": "Eine Datei",
     "upload": "Hochladen",
     "url": "Eine Webseite oder einen Feed",
-    "interval": "Aktualisieren alle",
+    "interval": "Aktualisierung alle",
     "intervalPlaceholder": "Minuten",
     "addUrl": "URL hinzufügen"
   },
   "ask": {
     "title": "Eine Frage ausprobieren",
-    "label": "Fragen Sie diese Collection",
+    "label": "Frage an diese Sammlung stellen",
     "placeholder": "Frage stellen",
     "search": "Suchen",
-    "alone": "Läuft nur auf dieser Collection. Kein Chat, kein Modell und kein Agent involviert.",
+    "alone": "Wird ausschließlich für diese Sammlung ausgeführt. Dabei kommen weder Chat noch Modell oder Agent zum Einsatz.",
     "tune": "Suche anpassen",
     "max": "Zurückzugebende Passagen",
     "none": "Es kam nichts zurück für diese Frage.",

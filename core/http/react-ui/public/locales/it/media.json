@@ -98,7 +98,7 @@
       "video": [
         {
           "label": "Dolly nella foresta nebbiosa",
-          "text": "Dolly lento through a pine forest at sunrise"
+          "text": "Carrellata lenta in una pineta avvolta nella nebbia all’alba"
         },
         {
           "label": "Onde sulla sabbia nera",
@@ -161,7 +161,7 @@
       "favourites": "Preferiti",
       "favourite": "Preferito",
       "open": "Apri {{title}}",
-      "openProject": "Apri {{title}}, {{count}} risultati che provengono l'uno dall'altro",
+      "openProject": "Apri {{title}}, {{count}} risultati derivati l’uno dall’altro",
       "project": "Progetto",
       "emptyTitle": "Ancora niente qui",
       "emptyBody": "Quello che crei appare qui, così puoi ritrovarlo e ripartirne.",
@@ -181,7 +181,7 @@
     "lineage": {
       "back": "Il tuo lavoro",
       "sub_one": "{{count}} risultato",
-      "sub_other": "{{count}} risultati che provengono l'uno dall'altro",
+      "sub_other": "{{count}} risultati derivati l’uno dall’altro",
       "subOne": "Un risultato",
       "board": "Come sono stati creati questi risultati, dal prompt a sinistra",
       "prompt": "Prompt",
@@ -206,8 +206,8 @@
       "continue": "Continua da questo risultato",
       "download": "Scarica",
       "took": "richiesto {{seconds}} s",
-      "speakers_one": "{{count}} altoparlante",
-      "speakers_other": "{{count}} altoparlanti",
+      "speakers_one": "{{count}} parlante",
+      "speakers_other": "{{count}} parlanti",
       "noInput": "L'input originale non è stato conservato, quindi non può essere rieseguito come era.",
       "noBranch": "Nulla accetta un {{type}} come punto di partenza.",
       "cannotStart": "La pagina {{page}} non può partire da un {{what}}.",
@@ -247,7 +247,7 @@
       },
       "diarize": {
         "title": "Individua chi ha parlato",
-        "why": "Contrassegna ogni altoparlante su una timeline",
+        "why": "Mostra sulla linea temporale quando parla ogni persona",
         "plain": "Questo apre la registrazione in Diarizzazione. Scegli il modello nella pagina successiva."
       },
       "soundtrack": {
@@ -255,7 +255,7 @@
         "why": "Suono che si adatta alla ripresa"
       },
       "turntable": {
-        "title": "Clip disco girevole",
+        "title": "Video dell’oggetto in rotazione",
         "why": "Mostra l'oggetto da ogni lato"
       },
       "upscale": {
@@ -313,7 +313,7 @@
         "quality": "qualità",
         "background": "sfondo",
         "voice": "voce",
-        "instructions": "consegna",
+        "instructions": "stile di lettura",
         "mode": "modalità",
         "caption": "sottotitoli",
         "lyrics": "testo",
@@ -324,7 +324,7 @@
         "instrumental": "strumentale",
         "think": "modalità think",
         "params": "parametri",
-        "speakers": "altoparlanti",
+        "speakers": "parlanti",
         "detail": "dettaglio"
       },
       "changedFrom": "Modificato da questa presa:",
@@ -378,7 +378,7 @@
       "diarization": {
         "whyFile": "Scegli prima una registrazione",
         "hint": "Audio o video, o trascinalo qui",
-        "timeline": "Cronologia di {{count}} altoparlanti su {{length}}",
+        "timeline": "Interventi di {{count}} parlanti nell’arco di {{length}}",
         "segmentCount_one": "{{count}} segmento",
         "segmentCount_other": "{{count}} segmenti",
         "talk": "{{seconds}} s di parlato, {{percent}}%",
@@ -390,7 +390,7 @@
       "model": "Modello di upscaling",
       "scale": "Scala",
       "source": "Immagine sorgente",
-      "loading": "Upscaling…",
+      "loading": "Aumento della risoluzione…",
       "failed": "Upscaling non riuscito: {{message}}",
       "noResult": "Nessuna immagine di output restituita."
     }
@@ -483,7 +483,7 @@
     "voiceLibrary": {
       "cloningReady": "Clonazione della voce",
       "loading": "Caricamento delle personalità salvate…",
-      "modelDefault": "Usa predefinito modello",
+      "modelDefault": "Usa l’impostazione predefinita del modello",
       "empty": "Ancora nessuna personalità salvata.",
       "create": "Crea una",
       "manage": "Gestisci libreria di personalità",
@@ -628,7 +628,7 @@
       "detail": "Dettaglio del remesh",
       "coarser": "Più grossolano · più veloce",
       "finer": "Più fine · più lento",
-      "hint": "Il dettaglio controlla le funzionalità più piccole preservate. L'offset che racchiude segue automaticamente.",
+      "hint": "Il livello di dettaglio determina le dimensioni minime dei particolari da conservare. La distanza dell’involucro si regola automaticamente.",
       "ready": "Anteprima del modello remeshed watertight. È la versione che verrà scaricata."
     },
     "viewer": {
@@ -637,7 +637,7 @@
       "noWebgl": "WebGL2 non è disponibile in questo browser — scarica il GLB per visualizzarlo altrove.",
       "contextLost": "La vista 3D ha perso il contesto GPU — ricarica la pagina per ripristinarla.",
       "stats": "{{verts}} vertici · {{tris}} triangoli",
-      "hint": "trascina: ruota · pinch/ruota: zoom · dito due/trascina col tasto destro: sposta · doppio clic: reimposta"
+      "hint": "Trascina per ruotare · Pizzica o usa la rotellina per lo zoom · Trascina con due dita o con il tasto destro per spostare la vista · Fai doppio clic per ripristinarla"
     },
     "empty": "Il modello 3D generato apparirà qui",
     "toasts": {
@@ -647,9 +647,9 @@
     }
   },
   "voiceLibrary": {
-    "title": "Voci vocali",
+    "title": "Voci per la sintesi vocale",
     "subtitle": "Una registrazione e la sua trascrizione esatta. I modelli text-to-speech che accettano audio di riferimento possono parlare con esso.",
-    "loadFailed": "Impossibile caricare le voci vocali",
+    "loadFailed": "Impossibile caricare le voci per la sintesi vocale",
     "loading": "Caricamento delle personalità salvate…",
     "listLabel": "Personalità vocali salvate",
     "status": {
@@ -671,7 +671,7 @@
       "allLanguages": "Tutte le lingue"
     },
     "empty": {
-      "title": "Ancora nessuna voce vocale",
+      "title": "Ancora nessuna voce per la sintesi vocale",
       "body": "Registra o carica un clip di riferimento con consenso, aggiungi la sua trascrizione esatta e riutilizza la voce in modelli text-to-speech compatibili."
     },
     "noResults": {
@@ -720,8 +720,8 @@
       "endpointNote": "Gli stessi campi modello, input e voce funzionano anche con POST /tts."
     },
     "actions": {
-      "create": "Aggiungi una voce vocale",
-      "createFirst": "Aggiungi la tua prima voce vocale",
+      "create": "Aggiungi una voce",
+      "createFirst": "Aggiungi la tua prima voce",
       "retry": "Riprova",
       "clearFilters": "Cancella filtri",
       "useInTTS": "Usa in Text to Speech",
@@ -743,8 +743,8 @@
     }
   },
   "voiceCreate": {
-    "title": "Aggiungi una voce vocale",
-    "subtitle": "Una voce vocale è uno o più clip di riferimento puliti e le loro trascizioni esatte. I modelli text-to-speech che accettano audio di riferimento possono parlarci con esso.",
+    "title": "Aggiungi una voce",
+    "subtitle": "Una voce è composta da una o più clip audio di riferimento prive di rumore e dalle relative trascrizioni esatte. I modelli di sintesi vocale che accettano audio di riferimento possono usare questa voce.",
     "references": {
       "add": "Aggiungi un altro riferimento",
       "additional": "Riferimento {{number}}",
@@ -776,14 +776,14 @@
     },
     "fields": {
       "name": "Nome della voce",
-      "namePlaceholder": "es. Narratore documentaristico",
+      "namePlaceholder": "es. Narratore di documentari",
       "language": "Lingua (facoltativo)",
       "languagePlaceholder": "es. en-US",
       "description": "Descrizione (facoltativa)",
       "descriptionPlaceholder": "Tono, fonte o uso previsto",
       "transcript": "Trascrizione esatta",
       "transcriptPlaceholder": "Digita ogni parola pronunciata nel clip di riferimento…",
-      "transcriptHint": "Corrisponde alla registrazione esattamente. Non riscrivere la grammatica né rimuovere pause e riempitivi."
+      "transcriptHint": "Trascrivi fedelmente la registrazione. Non correggere la grammatica e non eliminare le pause o gli intercalari."
     },
     "consent": {
       "title": "Confermo che questa voce può essere clonata",
@@ -791,10 +791,10 @@
     },
     "readiness": {
       "title": "Prontezza del profilo",
-      "body": "Una voce diventa disponibile in Text to Speech quando ogni elemento richiesto è completo.",
+      "body": "La voce sarà disponibile nella sezione Sintesi vocale quando avrai completato tutti i passaggi obbligatori.",
       "audio": "Riferimento PCM-WAV valido",
       "quality": "Finestra di qualità di 6–30 secondi",
-      "name": "Nome di voce riconoscibile",
+      "name": "Nome facilmente riconoscibile per la voce",
       "transcript": "Trascrizione esatta del riferimento",
       "consent": "Autorizzazione confermata"
     },
@@ -827,9 +827,9 @@
       "upload": "Carica",
       "uploadDescription": "Trascina un file qui o",
       "uploadBrowse": "sfoglia",
-      "record": "Registro",
+      "record": "Registra",
       "startRecording": "Avvia registrazione",
-      "stop": "Annulla",
+      "stop": "Interrompi",
       "encoding": "Codifica...",
       "clear": "Cancella",
       "microphoneUnavailable": "La cattura del microfono non è disponibile in questo browser.",
@@ -860,14 +860,14 @@
     "warning": "Le voci memorizzate sono condivise globalmente su questo server e si perdono al riavvio. Nulla viene memorizzato automaticamente.",
     "manage": "Gestisci le voci memorizzate",
     "running": "Diariizzazione…",
-    "run": "Diariizza",
+    "run": "Separa i parlanti",
     "unsupported": "Scegli un modello con supporto per profili con un encoder vocale, o disattiva \"Prepara i parlanti da memorizzare\" per eseguire la diariizzazione normale.",
     "previewError": "Impossibile riprodurre questa registrazione. Verifica che il browser supporti il suo formato audio.",
     "speakers": "Parlanti",
     "segments": "Segmenti",
-    "duration": "Speech pulito: {{seconds}} secondi",
+    "duration": "Parlato pulito per {{seconds}} secondi",
     "preview": "Anteprima {{number}}",
-    "insufficient": "Non c'è abbastanza speech pulito o nessun profilo utilizzabile. Prova una registrazione con speech più lungo e non sovrapposto.",
+    "insufficient": "Il parlato pulito è insufficiente o non ci sono profili utilizzabili. Prova con una registrazione con interventi più lunghi e senza voci sovrapposte.",
     "nameAndRemember": "Nome e memorizza",
     "name": "Nome",
     "saving": "Salvataggio…",

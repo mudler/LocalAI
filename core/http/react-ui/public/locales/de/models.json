@@ -22,7 +22,7 @@
       "disabled": "Disabled",
       "pinned": "Pinned",
       "distributed": "Distributed",
-      "motion": "Bewegungserkennung"
+      "motion": "Bewegungserfassung"
     },
     "installed": {
       "searchPlaceholder": "Installierte Modelle suchen",
@@ -49,8 +49,8 @@
       "reloading": "Wird neu geladen…",
       "enable": "Modell aktivieren",
       "disable": "Modell deaktivieren",
-      "pin": "Pinnen (verhindern Leerlauf-Entlade)",
-      "unpin": "Lösen (Leerlauf-Entlade zulassen)",
+      "pin": "Im Speicher halten (auch bei Inaktivität)",
+      "unpin": "Entladen bei Inaktivität zulassen",
       "edit": "Konfiguration bearbeiten",
       "logs": "Backend-Protokolle",
       "delete": "Modell löschen",
@@ -160,7 +160,7 @@
     "memory": "ca. {{memory}} Speicher",
     "dismiss": "Empfehlungen ausblenden",
     "summary": "{{n}} Modelle vorgeschlagen",
-    "bestFit": "Beste Passung",
+    "bestFit": "Beste Übereinstimmung",
     "alternative": "Passt ebenfalls",
     "more": "{{count}} weitere, die passen",
     "fewer": "Weniger anzeigen"
@@ -200,7 +200,7 @@
     "unavailableForBackend": "Für das gewählte Backend nicht verfügbar",
     "someSelected": "{{count}} ausgewählt",
     "refineLabel": "Verfeinern",
-    "motion": "Bewegungserkennung",
+    "motion": "Bewegungserfassung",
     "forecast": "Prognose",
     "video": "Video",
     "threed": "3D",
@@ -428,7 +428,7 @@
     },
     "moe": {
       "title": "Experten (MoE)",
-      "keepOn": "Experten an lassen",
+      "keepOn": "Speicherort der Experten",
       "modes": {
         "gpu": "GPU",
         "some": "Einige Schichten auf CPU",
@@ -468,7 +468,7 @@
     "noSlider": "Die Layeranzahl dieses Modells wird nicht gemeldet, daher gibt es keinen Slider. Geben Sie eine Zahl ein oder verwenden Sie Alle Layer, was {{all}} schreibt.",
     "context": "Kontextgröße",
     "contextTokens": "Kontextgröße in Tokens",
-    "contextHint": "Ernährt den KV-Cache in den Balken unten.",
+    "contextHint": "Bestimmt die Größe des KV-Caches in den Balken unten.",
     "contextUnset": "Nicht festgelegt. Die Schätzung verwendet {{context}}.",
     "split": {
       "title": "Auf GPUs aufgeteilt",
@@ -482,7 +482,7 @@
     "weights": "{{size}} an Gewichten auf der Festplatte. Speicher angezeigt für {{context}} Kontext.",
     "noBars": "Nichts darzustellen für diese Auswahl.",
     "cluster": "Dieser Server plant Modelle auf anderen Rechnosen, daher sagen die Geräte dieses Rechners nicht, wo das Modell laufen wird. Die Schätzung wird nicht pro Gerät angezeigt.",
-    "estimateLoading": "Estimierung wird gelesen",
+    "estimateLoading": "Schätzung wird geladen",
     "unavailable": {
       "title": "Schätzung nicht verfügbar",
       "text": "LocalAI konnte die Modelldatei nicht lesen, daher kann nicht sagen, wie viel Speicher diese Einstellung benötigt. Die Datei wird möglicherweise noch heruntergeladen oder hat ein Format, das die Schätzung nicht abdeckt.",
@@ -492,7 +492,7 @@
       "gpu": "GPU, {{name}}",
       "gpuNamed": "GPU {{index}}, {{name}}",
       "ram": "Systemspeicher",
-      "freeAfter": "{{amount}} frei nach",
+      "freeAfter": "Danach {{amount}} frei",
       "over": "{{amount}} zu viel",
       "aria": "{{name}}: {{parts}}, von {{capacity}}"
     },
@@ -752,8 +752,8 @@
         "hint": "Deaktiviert und unbenutzt. Die Galerie kann sie erneut herunterladen."
       },
       "call": {
-        "title": "Nach Ihrem Ermessen",
-        "hint": "Nichts verwendet diese und keines ist geladen. LocalAI kann nicht erkennen, wann Sie sie zuletzt verwendet haben, daher entscheiden Sie."
+        "title": "Ihre Entscheidung",
+        "hint": "Keines dieser Modelle ist in Gebrauch oder geladen. LocalAI weiß nicht, wann Sie sie zuletzt verwendet haben. Entscheiden Sie selbst, ob Sie sie entfernen möchten."
       }
     },
     "reason": {
@@ -787,7 +787,7 @@
       "couldFreeUnknown": "{{count}} Modelle können entfernt werden. Ihre Größen sind nicht bekannt.",
       "selected_one": "{{count}} Modell ausgewählt",
       "selected_other": "{{count}} Modelle ausgewählt",
-      "frees": "Setzt {{freed}} frei. {{after}} danach frei, höher als {{now}}.",
+      "frees": "Gibt {{freed}} frei. Der freie Speicherplatz steigt von {{now}} auf {{after}}.",
       "freesNoDisk": "Setzt {{freed}} frei.",
       "unknown_one": "{{count}} Größe ist unbekannt und wird nicht gezählt.",
       "unknown_other": "{{count}} Größen sind unbekannt und werden nicht gezählt.",
@@ -802,7 +802,7 @@
       "title_one": "{{count}} Modell entfernen?",
       "title_other": "{{count}} Modelle entfernen?",
       "caption": "Zu entfernende Modelle, Grund und deren Größe",
-      "effect": "Dies setzt {{freed}} frei. Sie haben {{after}} frei, mehr als {{now}}.",
+      "effect": "Dadurch werden {{freed}} frei. Anschließend sind {{after}} statt {{now}} verfügbar.",
       "effectNoDisk": "Dies setzt {{freed}} frei.",
       "unknownSizes_one": "{{count}} Modell hat keine bekannte Größe und wird nicht gezählt.",
       "unknownSizes_other": "{{count}} Modelle haben keine bekannte Größe und werden nicht gezählt.",
@@ -968,7 +968,7 @@
     "low": "Wenig Speicherplatz",
     "lowShort": "Wenig Speicherplatz.",
     "stripAria": "Modelldatenträger: {{free}} frei von {{total}}. {{low}} Öffnen Sie die Bereinigungsprüfung.",
-    "leaves": "{{size}} Download, hinterlässt {{amount}} frei",
+    "leaves": "Downloadgröße {{size}}, danach {{amount}} frei",
     "notEnough": "{{size}} Download. Die Festplatte hat {{amount}} weniger davon frei.",
     "freeUp": "Speicher freisetzen"
   },
@@ -1001,7 +1001,7 @@
     },
     "primary": {
       "running": "Läuft gerade",
-      "idle": "Nicht geladen. Es wird beim ersten Use geladen.",
+      "idle": "Nicht geladen. Das Modell wird bei der ersten Verwendung geladen.",
       "disabled": "Ausgeschaltet. Aktivieren Sie es, um es zu nutzen."
     },
     "install": {
@@ -1029,8 +1029,8 @@
       "does": "Was es tut",
       "install": "Installieren",
       "state": "Status",
-      "fitLoading": "Estimierung wird gelesen...",
-      "fitNone": "Noch keine Estimierung für dieses Modell.",
+      "fitLoading": "Schätzung wird geladen…",
+      "fitNone": "Für dieses Modell liegt noch keine Schätzung vor.",
       "opensIn": "Öffnet sich in {{useCases}}.",
       "opensAfter": "Öffnet sich nach der Installation auf der passenden Seite.",
       "installing": "Wird installiert",
@@ -1041,7 +1041,7 @@
       "notInstalledNote": "Installieren Sie es, um es zu nutzen.",
       "leaves": "Hinterlässt {{amount}} frei auf dem Modelldatenträger.",
       "runningNote": "Im Speicher geladen und einsatzbereit.",
-      "idleNote": "Installiert. Es wird beim ersten Use geladen, oder jetzt laden.",
+      "idleNote": "Installiert. Das Modell wird bei der ersten Verwendung geladen. Sie können es auch jetzt laden.",
       "disabledNote": "Ausgeschaltet. Aktivieren Sie es, um es zu nutzen."
     },
     "overview": {
@@ -1076,7 +1076,7 @@
       "poolGpu": "GPU, {{memory}}",
       "poolRam": "Systemspeicher, {{memory}}",
       "barAria": "{{pool}}: Dieses Modell benötigt {{need}}. Der Marker kennzeichnet das {{limit}}, das diese Seite einem Modell zugewiesen lässt.",
-      "limitNote": "Passung zählt bis zu {{percent}} Prozent des Speichers, das gleiche Limit wie die Liste.",
+      "limitNote": "Für die Prüfung werden wie in der Liste bis zu {{percent}} Prozent des Speichers berücksichtigt.",
       "chartTitle": "Speicherbedarf nach Kontextgröße ({{build}})",
       "chartTitleRam": "Systemspeicherbedarf nach Kontextgröße ({{build}})",
       "limitLabel": "{{memory}} verfügbarer {{pool}}",
@@ -1088,20 +1088,20 @@
       "tableFits": "Passt",
       "tableOver": "Passt nicht",
       "flat": "Der Speicher wächst bei diesem Modell nicht mit der Kontextgröße, daher gibt es kein Diagramm.",
-      "footnote": "Estimierungen basieren auf der Modelldatei und dem Speicher dieses Rechners. Ein anderer Build oder eine andere Kontextgröße ändert die Balken.",
-      "loading": "Estimierung wird gelesen",
+      "footnote": "Die Schätzungen basieren auf der Modelldatei und dem Speicher dieses Rechners. Die Balken ändern sich je nach Modellvariante und Kontextgröße.",
+      "loading": "Schätzung wird geladen",
       "noMachine": "Der Speicher dieses Rechners konnte nicht gelesen werden, daher gibt es kein Ergebnis.",
       "unavailableTitle": "Keine Schätzung",
-      "unavailableText": "Die Estimierung benötigt die Dateien des Modells, und die Galerie listet keine für diesen Build.",
-      "unavailableInstalled": "Der Server konnte die Dateien dieses Modells nicht lesen. Sie fehlen möglicherweise, werden noch heruntergeladen oder haben ein Format, das die Estimierung nicht abdeckt."
+      "unavailableText": "Für die Schätzung werden die Modelldateien benötigt. Die Galerie führt für diese Variante keine auf.",
+      "unavailableInstalled": "Der Server konnte die Modelldateien nicht lesen. Möglicherweise fehlen sie, werden noch heruntergeladen oder liegen in einem Format vor, das die Schätzung nicht unterstützt."
     },
     "variants": {
-      "caption": "Builds dieses Modells mit Größe und Passung",
+      "caption": "Modellvarianten mit Größe und Kompatibilität",
       "build": "Build",
       "chosen": "Gewählter Build",
       "choose": "Den {{build}} Build nutzen",
-      "fit": "Anpassung",
-      "fitAt": "Passung wird bei {{context}} Kontext angezeigt",
+      "fit": "Kompatibilität",
+      "fitAt": "Die Kompatibilität wird für eine Kontextgröße von {{context}} angezeigt",
       "fitsGpu": "Passt in die GPU",
       "fitsMemory": "Passt in den Speicher",
       "fitsServer": "Passt",
@@ -1137,7 +1137,7 @@
       "missing": {
         "requests": {
           "name": "Anfragen pro Tag",
-          "why": "Der Server erfasst keine anfragebasierte Zählung pro Modell."
+          "why": "Der Server zählt Anfragen nicht getrennt nach Modell."
         },
         "ttft": {
           "name": "Zeit bis zum ersten Token",

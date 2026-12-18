@@ -406,10 +406,10 @@
     "agentOf": "Agent: {{name}}",
     "accepts": "Akzeptiert: {{who}}",
     "modes": {
-      "anyone": "Jemand",
+      "anyone": "Alle",
       "nobody": "Noch niemand",
       "listed_one": "1 aufgeführter Absender",
-      "listed_other": "{{count}} listed sender"
+      "listed_other": "{{count}} aufgeführte Absender"
     },
     "on": "Ein",
     "onFor": "{{name}} aktiviert",
@@ -1717,9 +1717,9 @@
       "expired": "Abgelaufen"
     },
     "label": "Sub-Agenten",
-    "title": "Die Sub-Agenten, die diesen Chat gestartet haben",
+    "title": "Von diesem Chat gestartete Unteragenten",
     "heading": "{{running}} aktiv, höchstens {{limit}} im Hintergrund",
-    "running": "Ausführung",
+    "running": "Läuft",
     "untitled": "Sub-Agent",
     "show": "Anzeigen",
     "hide": "Ausblenden",
@@ -1778,9 +1778,9 @@
     "neverRan": "Noch nie ausgeführt",
     "openChat": "Chat öffnen",
     "next": "nächstes {{time}}",
-    "nextRuns": "Nächster: {{times}}",
+    "nextRuns": "Nächste Ausführungen: {{times}}",
     "empty": "Noch keine Trigger.",
-    "noAgentNote": "Ohne Agent verwendet ein Lauf das Modell und die Chat-Schaltflächen, die es erstellt hat, und keine Tools, die gleichzeitig agieren. Wählen Sie einen Agent, um ihm mehr zu geben.",
+    "noAgentNote": "Ohne Agent verwendet der Lauf das Modell und die Einstellungen des Chats, in dem er erstellt wurde. Werkzeuge mit sofortiger Wirkung sind ausgeschlossen. Wählen Sie einen Agenten, um weitere Funktionen zu nutzen.",
     "proposals": "Vorgeschlagen von einem Chat",
     "proposalsNote": "Ein Vorschlag tut nichts, bis Sie ihn bestätigen.",
     "confirm": "Bestätigen",
@@ -2189,7 +2189,7 @@
   },
   "empty": {
     "title": "Chat beginnen",
-    "body": "Wählen Sie ein Modell und fragen Sie alles. Sie können weiterhin schreiben, während es arbeitet."
+    "body": "Wählen Sie ein Modell aus und stellen Sie eine Frage. Sie können während der Verarbeitung weiterschreiben."
   },
   "model": "Modell",
   "transcript": "Konversation",
@@ -2203,7 +2203,7 @@
   "pending": {
     "header_one": "1 wartende Nachricht",
     "header_other": "{{count}} wartende Nachrichten",
-    "note": "Sie erreichen das Modell gemeinsam, in Reihenfolge, bei seinem nächsten Schritt.",
+    "note": "Das Modell erhält sie im nächsten Schritt gemeinsam in dieser Reihenfolge.",
     "afterStop": "Sie haben den Turn gestoppt. Diese Nachrichten warten auf Sie.",
     "afterFailure": "Der Turn wurde vorzeitig beendet. Diese Nachrichten warten auf Sie.",
     "edit": "Bearbeiten",
@@ -2222,7 +2222,7 @@
     "title": "Interaktive Ansicht von {{tool}}",
     "loading": "Ansicht wird geladen",
     "unavailable": "Die Ansicht konnte nicht geladen werden ({{reason}}). Hier ist das Ergebnis als Text.",
-    "notRead": "das Ergebnis konnte derzeit nicht gelesen werden; die Seite wird erneut versucht, wenn der Turn endet",
+    "notRead": "das Ergebnis konnte nicht gelesen werden. Die Seite wird am Ende des Durchgangs erneut abgefragt",
     "suggests": "Die App schlägt diese Nachricht vor",
     "send": "Senden",
     "dismiss": "Ausblenden",
@@ -2304,7 +2304,7 @@
     "cancel": "Abbrechen",
     "editButton": "Bearbeiten",
     "delete": "Löschen",
-    "chat": "LLM",
+    "chat": "Chat",
     "empty": "Noch keine Agenten.",
     "noGrants": "Liefert keine Tools",
     "fixModel": "Immer ein Modell verwenden (andernfalls wählen Sie das Modell für jeden Chat aus)",
@@ -2331,7 +2331,7 @@
       "agent": "Agent",
       "trigger": "Auslöser",
       "skill": "Fähigkeit",
-      "chat": "LLM",
+      "chat": "Chat",
       "connector": "Connector"
     },
     "status": {

@@ -161,7 +161,7 @@
       "favourites": "Favoritos",
       "favourite": "Favorito",
       "open": "Abrir {{title}}",
-      "openProject": "Abrir {{title}}, {{count}} resultados que se originaron entre sí",
+      "openProject": "Abrir {{title}}, {{count}} resultados derivados unos de otros",
       "project": "Proyecto",
       "emptyTitle": "Aquí no hay nada todavía",
       "emptyBody": "Lo que crees aparece aquí, para que puedas encontrarlo de nuevo y seguir trabajándolo.",
@@ -181,7 +181,7 @@
     "lineage": {
       "back": "Tu trabajo",
       "sub_one": "{{count}} resultado",
-      "sub_other": "{{count}} resultados que se originaron entre sí",
+      "sub_other": "{{count}} resultados derivados unos de otros",
       "subOne": "Un resultado",
       "board": "Cómo se hicieron estos resultados, a partir del prompt de la izquierda",
       "prompt": "Prompt",
@@ -196,7 +196,7 @@
       "branch": "Ramificar desde aquí",
       "cancel": "Cancelar",
       "openIn": "Abrir en {{type}}",
-      "newBranch": "Nueva variante: {{step}}",
+      "newBranch": "Nueva rama: {{step}}",
       "fromResult": "de {{title}}",
       "makeFrom": "Crear a partir de este resultado",
       "targets": "Qué crear a continuación",
@@ -313,7 +313,7 @@
         "quality": "calidad",
         "background": "fondo",
         "voice": "voz",
-        "instructions": "entrega",
+        "instructions": "estilo de locución",
         "mode": "modo",
         "caption": "subtítulo",
         "lyrics": "letra",
@@ -324,7 +324,7 @@
         "instrumental": "instrumental",
         "think": "modo de razonamiento",
         "params": "parámetros",
-        "speakers": "altavoces",
+        "speakers": "hablantes",
         "detail": "detalle"
       },
       "changedFrom": "Cambiado de esta toma:",
@@ -338,7 +338,7 @@
       "from": "de",
       "fromGone": "de un resultado que ya no está en este navegador ({{edge}})",
       "failed": {
-        "title": "Eso no se ha completado",
+        "title": "No se ha completado",
         "note": "Tu prompt y tu configuración siguen aquí.",
         "retry": "Vuelve a intentarlo",
         "traces": "Ver trazas para más detalles"
@@ -378,7 +378,7 @@
       "diarization": {
         "whyFile": "Elige primero una grabación",
         "hint": "Audio o vídeo, o suéltalo aquí",
-        "timeline": "Cronología de {{count}} altavoces durante {{length}}",
+        "timeline": "Intervenciones de {{count}} hablantes a lo largo de {{length}}",
         "segmentCount_one": "{{count}} segmento",
         "segmentCount_other": "{{count}} segmentos",
         "talk": "{{seconds}} s de habla, {{percent}}%",
@@ -589,7 +589,7 @@
       "pause": "Pausar",
       "play": "Reproducir",
       "reset": "Restablecer vista",
-      "timeline": "Cronología",
+      "timeline": "Línea de tiempo",
       "zoom": "Zoom",
       "inputTooLong": "La entrada supera el límite de {{limit}} bytes.",
       "fileTooLarge": "El archivo seleccionado es demasiado grande.",
@@ -632,12 +632,12 @@
       "ready": "Vista previa del modelo remallado estanco. Esta es la versión que se descargará."
     },
     "viewer": {
-      "wireframe": "Alambre",
+      "wireframe": "Malla alámbrica",
       "autoRotate": "Rotación automática",
       "noWebgl": "WebGL2 no está disponible en este navegador; descarga el GLB para verlo en otro lugar.",
       "contextLost": "La vista 3D perdió el contexto de GPU; vuelve a cargar la página para restaurarlo.",
       "stats": "{{verts}} vértices · {{tris}} triángulos",
-      "hint": "Arrastrar: rotar · pellizco/rueda: zoom · dos dedos/clic derecho: desplazar · doble clic: restablecer"
+      "hint": "Arrastra para girar · Pellizca o usa la rueda para acercar o alejar · Arrastra con dos dedos o con el botón derecho para desplazar · Haz doble clic para restablecer"
     },
     "empty": "El modelo 3D generado aparecerá aquí",
     "toasts": {
@@ -647,9 +647,9 @@
     }
   },
   "voiceLibrary": {
-    "title": "Voces de voz",
+    "title": "Voces para síntesis de voz",
     "subtitle": "Una grabación y su transcripción exacta. Los modelos de texto a voz que aceptan audio de referencia pueden hablar con ella.",
-    "loadFailed": "No se pudieron cargar las voces de voz",
+    "loadFailed": "No se pudieron cargar las voces para síntesis de voz",
     "loading": "Cargando personalidades guardadas…",
     "listLabel": "Personalidades de voz guardadas",
     "status": {
@@ -671,7 +671,7 @@
       "allLanguages": "Todos los idiomas"
     },
     "empty": {
-      "title": "Aún no hay voces de voz",
+      "title": "Aún no hay voces para síntesis de voz",
       "body": "Graba o sube un clip de referencia con consentimiento, añade su transcripción exacta y reutiliza la voz en modelos de texto a voz compatibles."
     },
     "noResults": {
@@ -720,8 +720,8 @@
       "endpointNote": "Los mismos campos de modelo, entrada y voz también funcionan con POST /tts."
     },
     "actions": {
-      "create": "Añade una voz de voz",
-      "createFirst": "Añade tu primera voz de voz",
+      "create": "Añadir una voz",
+      "createFirst": "Añade tu primera voz",
       "retry": "Vuelve a intentarlo",
       "clearFilters": "Borrar filtros",
       "useInTTS": "Usar en Texto a voz",
@@ -743,8 +743,8 @@
     }
   },
   "voiceCreate": {
-    "title": "Añade una voz de voz",
-    "subtitle": "Una voz de voz es una o varias muestras de referencia limpias y sus transcripciones exactas. Los modelos de texto a voz que aceptan audio de referencia pueden hablar con ella.",
+    "title": "Añadir una voz",
+    "subtitle": "Una voz consta de una o varias grabaciones de referencia sin ruido y de sus transcripciones exactas. Los modelos de síntesis de voz que admiten audio de referencia pueden usarla para hablar.",
     "references": {
       "add": "Añade otra referencia",
       "additional": "Referencia {{number}}",
@@ -768,7 +768,7 @@
       "label": "Referencia de voz",
       "normalizing": "Preparando un PCM WAV seguro…",
       "preview": "Referencia normalizada",
-      "tooLarge": "Este archivo es más grande de 50 MiB.",
+      "tooLarge": "Este archivo supera los 50 MiB.",
       "durationError": "El audio de referencia debe tener entre 1 segundo y 2 minutos.",
       "decodeError": "Este navegador no pudo descodificar el archivo de audio seleccionado.",
       "qualityReady": "Duración recomendada",
@@ -783,7 +783,7 @@
       "descriptionPlaceholder": "Tono, fuente o uso previsto",
       "transcript": "Transcripción exacta",
       "transcriptPlaceholder": "Escribe cada palabra dicha en el fragmento de referencia…",
-      "transcriptHint": "Coincide con la grabación exactamente. No reescribas la gramática ni elimines pausas y muletillas."
+      "transcriptHint": "Transcribe la grabación tal como se oye. No corrijas la gramática ni elimines las pausas o las muletillas."
     },
     "consent": {
       "title": "Confirmo que esta voz puede clonarse",
@@ -827,7 +827,7 @@
       "upload": "Subir",
       "uploadDescription": "Arrastra un archivo aquí o",
       "uploadBrowse": "explorar",
-      "record": "Registro",
+      "record": "Grabar",
       "startRecording": "Iniciar grabación",
       "stop": "Detener",
       "encoding": "Codificando...",
@@ -853,10 +853,10 @@
   },
   "diarization": {
     "title": "Diarización de hablantes",
-    "subtitle": "Sube una grabación para ver quién habló y cuándo. Escucha el audio limpio antes de recordar una voz.",
+    "subtitle": "Sube una grabación para saber quién habló en cada momento. Escucha una muestra de voz sin ruido antes de guardar un perfil.",
     "model": "Modelo",
     "recording": "Grabación",
-    "optIn": "Preparar hablantes para recordar",
+    "optIn": "Preparar los perfiles de los hablantes para guardarlos",
     "warning": "Las voces recordadas se comparten globalmente en este servidor y se pierden cuando se reinicia. No se recuerda nada automáticamente.",
     "manage": "Gestionar voces recordadas",
     "running": "Diarizando…",

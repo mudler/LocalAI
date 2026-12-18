@@ -34,7 +34,7 @@
     "noMatching": "Keine passenden Agenten",
     "noMatchingText": "Kein Agent entspricht \"{{query}}\"",
     "clearSearch": "Suche leeren",
-    "startWith": "Starten Sie von einem davon aus",
+    "startWith": "Wählen Sie eine dieser Vorlagen",
     "useTemplate": "Verwenden"
   },
   "deleteDialog": {
@@ -108,7 +108,7 @@
     "missingTitle": "Kein Agent namens \"{{name}}\""
   },
   "record": {
-    "where": "Ein Lauf ist ein Chat, der mit dem Agenten ausgeführt wurde, einschließlich der chats, die seine Trigger und Konnektoren gestartet haben.",
+    "where": "Ein Lauf ist ein Chat mit diesem Agenten. Dazu zählen auch Chats, die seine Trigger oder Konnektoren gestartet haben.",
     "none": "Noch keine Läufe",
     "line_one": "{{pct}}% von {{count}} Lauf abgeschlossen",
     "line_other": "{{pct}}% von {{count}} Läufen abgeschlossen"
@@ -561,7 +561,7 @@
       "loweredTitle": "Der Server erlaubt jetzt {{count}}.",
       "loweredBody": "Dieser Agent ist auf {{saved}} festgelegt, führt also höchstens {{count}} gleichzeitig aus, bis ein Administrator das Serverlimit erhöht oder Sie diesen Wert senken.",
       "setTo": "Auf {{count}} festgelegt",
-      "waitHelp": "Zusätzliche Läufe warten their turn and start when one ends. Up to {{count}} can wait; after that a new run is refused.",
+      "waitHelp": "Weitere Läufe warten, bis ein laufender Vorgang endet. Die Warteschlange fasst bis zu {{count}} Läufe. Ist sie voll, werden neue Läufe abgewiesen.",
       "summaryNone": "Keine zusätzliche Begrenzung",
       "summarySet_one": "Höchstens {{count}} gleichzeitig",
       "summarySet_other": "Höchstens {{count}} gleichzeitig"
@@ -574,7 +574,7 @@
     "title": "Triggers",
     "newTask": "Neuer Trigger",
     "createTask": "Trigger erstellen",
-    "loading": "Auslöser werden geladen",
+    "loading": "Trigger werden geladen",
     "loadFailed": "Laden fehlgeschlagen: {{message}}",
     "actionFailed": "Aktion fehlgeschlagen: {{message}}",
     "summary": {
@@ -689,7 +689,7 @@
       "cap": "Maximale Anzahl von Läufen pro Tag",
       "watches": "Beobachtet den Ordner {{folder}}",
       "noRuns": "Dieser Auslöser wurde noch nicht ausgeführt.",
-      "runMeta": "{{time}} dauern",
+      "runMeta": "Dauer: {{time}}",
       "prompt": "Was zu tun ist",
       "acts": "Berechtigungen",
       "runLimit": "Zeitlimit",
@@ -733,7 +733,7 @@
         "capDefault": "Standardlimit",
         "acts_one": "Darf {{count}} Art von Aktion nutzen",
         "acts_other": "Darf {{count}} Arten von Aktionen nutzen",
-        "runLimit": "{{limit}} pro Lauf maximal",
+        "runLimit": "Höchstens {{limit}} pro Lauf",
         "basicsEmpty": "Benötigt einen Namen"
       },
       "name": "Name",
@@ -743,7 +743,7 @@
       "enabled": "On",
       "enabledHint": "Ein deaktivierter Auslöser behält seinen Zeitplan, läuft aber nicht.",
       "prompt": "Was zu tun ist",
-      "promptPlaceholder": "Fasse zusammen, was neu ist in meinem Berichtsordner.",
+      "promptPlaceholder": "Fasse zusammen, was es in meinem Ordner „Berichte“ Neues gibt.",
       "promptHint": "Dieser Text startet bei jeder Auslösung des Auslösers den Chat.",
       "capHint": "Die Anzahl der Chats, die dieser Auslöser an einem Tag starten darf. Leer verwendet den Standardwert.",
       "previewEdit": "Was der nächste Lauf senden würde und was vom gespeicherten Auslöser abweicht.",
@@ -2196,7 +2196,7 @@
     "failed": "Der Agent konnte nicht geändert werden: {{message}}"
   },
   "sections": {
-    "agents": "Deine Agenten"
+    "agents": "Ihre Agenten"
   },
   "state": {
     "ready": "Bereit",

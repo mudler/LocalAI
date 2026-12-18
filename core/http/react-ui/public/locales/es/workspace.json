@@ -723,9 +723,9 @@
     "shared": "Compartido",
     "trashCount_one": "{{count}} elemento en la papelera",
     "trashCount_other": "{{count}} elementos en la papelera",
-    "label": "Views",
+    "label": "Vistas",
     "files": "Archivos",
-    "trash": "Trash",
+    "trash": "Papelera",
     "history": "Historial"
   },
   "trash": {
@@ -1341,7 +1341,7 @@
   "newFolder": "Carpeta nueva",
   "folderName": "Nombre de la carpeta",
   "download": "Descargar",
-  "rename": "Rename",
+  "rename": "Cambiar nombre",
   "delete": "Mover a la Papelera",
   "dismiss": "Descartar",
   "history": {

@@ -64,7 +64,7 @@
     "topK": "Top K",
     "contextSize": "Tamaño de contexto (tokens)",
     "reasoningEffort": "Esfuerzo de razonamiento",
-    "modelDefault": "La del modelo",
+    "modelDefault": "Valor predeterminado del modelo",
     "effort": {
       "default": "Predeterminado",
       "none": "Ninguno",
@@ -111,7 +111,7 @@
     "try": "Prueba",
     "warmReady": "{{model}} está cargado y listo.",
     "coldReady": "{{model}} aún no está cargado. La primera respuesta lo carga.",
-    "hintKeys": "Intro envía, Shift+Intro añade una línea. Pulsa Ctrl K para todos los chats."
+    "hintKeys": "Pulsa Intro para enviar o Mayús+Intro para añadir una línea. Pulsa Ctrl+K para ver todos los chats."
   },
   "errors": {
     "viewTraces": "Ver trazas para más detalles"
@@ -247,7 +247,7 @@
     "group": {
       "today": "Hoy",
       "yesterday": "Ayer",
-      "week": "Hace unos días",
+      "week": "A principios de esta semana",
       "older": "Más antiguo"
     },
     "deleted": "Se eliminó \"{{title}}\"",
@@ -346,7 +346,7 @@
       "help": "Ayuda",
       "yours": "Tuyos",
       "plugins": "Plugins",
-      "chat": "LLM",
+      "chat": "Chat",
       "view": "Ver"
     },
     "models": {
@@ -1222,7 +1222,7 @@
   "picker": {
     "readyNow": "listo ahora",
     "fits": "{{amount}} GB libres",
-    "spill": "{{amount}} GB se ejecuta en la CPU",
+    "spill": "La CPU se encarga de {{amount}} GB",
     "over": "{{amount}} GB más que los que tiene esta máquina",
     "memory": "Memoria",
     "gpuMemory": "Memoria de GPU",
@@ -1244,7 +1244,7 @@
     "import": "Importar un modelo"
   },
   "browserImport": {
-    "found_one": "Este navegador todavía tiene {{count}} chat del chat antiguo.",
+    "found_one": "Este navegador aún conserva {{count}} conversación de la página de chat anterior.",
     "found_other": "Este navegador todavía tiene {{count}} chats del chat antiguo.",
     "import": "Importarlos",
     "dismiss": "Ahora no",

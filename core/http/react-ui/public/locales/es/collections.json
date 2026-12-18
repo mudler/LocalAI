@@ -113,7 +113,7 @@
     "back": "Todas las colecciones",
     "pick": "Elige una colección para buscar en ella, añadirle algo o ver quién la usa.",
     "counts": "{{files}} archivos, {{sources}} fuentes web",
-    "failed": "{{count}} fallido",
+    "failed": "{{count}} fallidos",
     "addSource": "Añadir fuente"
   },
   "share": {
