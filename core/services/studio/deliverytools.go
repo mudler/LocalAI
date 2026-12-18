@@ -36,9 +36,9 @@ const deliveryDescription = "Where add-ons reach the person with their messages 
 
 const deliverySchema = `{"type":"object","properties":{` +
 	`"action":{"type":"string","enum":["list","places","propose"]},` +
-	`"op":{"type":"string","enum":["add","remove"],"description":"For propose."},` +
+	`"op":{"type":"string","enum":["add","remove"],"description":"Required for propose."},` +
 	`"addon":{"type":"string","description":"The add-on, by name or ID."},` +
-	`"place":{"type":"string","description":"For propose: \"here\" for the chat this request came from, \"inbox\", a chat name such as #ops, or a place ID from places. A platform chat ID is not accepted."},` +
+	`"place":{"type":"string","description":"Required for propose: \"here\" for the chat this request came from, \"inbox\", a chat name such as #ops, or a place ID from places. A platform chat ID is not accepted."},` +
 	`"bot":{"type":"string","description":"The connection, when two have a place of the same name."},` +
 	`"answer":{"type":"string","enum":["me","verified","everyone"],"description":"Who may answer the add-on's messages there. Only when the person asks."}},` +
 	`"required":["action"]}`
@@ -179,7 +179,13 @@ func (c *Connectors) deliveryTool(ctx context.Context, chat builtins.Chat, raw j
 	if len(addons) == 0 {
 		return "", errors.New(why)
 	}
+	// Only propose takes an op.
+	if in.Action == "" && in.Op != "" {
+		in.Action = "propose"
+	}
 	switch in.Action {
+	case "":
+		return "", errors.New(`missing "action": give "list", "places" or "propose"`)
 	case "list":
 		if ask.shared && in.Addon == "" {
 			return "", errors.New("others read this chat: give addon, the one the person asks about. The whole list is for a direct message or the web")
@@ -201,13 +207,26 @@ func (c *Connectors) deliveryTool(ctx context.Context, chat builtins.Chat, raw j
 		if c.svc.access.selfStarted(chat.Actor.ChatID) {
 			return "", errors.New("this turn started by itself, so no change can be proposed in it; the person can ask for it")
 		}
+		// Only an addition takes an answer. Nothing else says which way a
+		// call without op goes, and a wrong guess would take a place away.
+		if in.Op == "" && in.Answer != "" {
+			in.Op = deliveryAdd
+		}
+		switch in.Op {
+		case deliveryAdd, deliveryRemove:
+		case "":
+			// Said in full: a small model reads a short error as "already done".
+			return "", errors.New(`missing "op": give "add" or "remove". Nothing was proposed or changed; call again with op`)
+		default:
+			return "", errors.New(`op must be "add" or "remove". Nothing was proposed or changed`)
+		}
 		a, err := matchAddon(addons, in.Addon)
 		if err != nil {
 			return "", err
 		}
 		return c.proposeDelivery(ctx, chat, ask, a, in)
 	}
-	return "", errors.New("action must be list, places or propose")
+	return "", errors.New(`action must be "list", "places" or "propose"`)
 }
 
 func matchAddon(addons []MessagingAddon, name string) (MessagingAddon, error) {
@@ -232,7 +251,11 @@ func matchAddon(addons []MessagingAddon, name string) (MessagingAddon, error) {
 	for i, a := range addons {
 		names[i] = a.Name
 	}
-	return MessagingAddon{}, fmt.Errorf("say which add-on; those that send messages are: %s", strings.Join(names, ", "))
+	problem := "no such add-on"
+	if want == "" {
+		problem = `missing "addon"`
+	}
+	return MessagingAddon{}, fmt.Errorf("%s: say which add-on; those that send messages are: %s", problem, strings.Join(names, ", "))
 }
 
 // deliveryView is what the tool knows of the places of a person.
@@ -408,7 +431,7 @@ func (c *Connectors) namedPlace(ask deliveryAsk, candidates []Place, bots map[st
 	var found []Place
 	switch want {
 	case "":
-		return Place{}, errors.New("say which place: here, inbox, a chat name or a place ID")
+		return Place{}, errors.New(`missing "place": give "here", "inbox", a chat name or a place ID. Nothing was proposed or changed`)
 	case "here":
 		if ask.binding == nil || ask.chat == "" {
 			return Place{}, errors.New("here means a chat of a messaging app; name the place instead")
@@ -539,8 +562,6 @@ func (c *Connectors) proposeDelivery(ctx context.Context, chat builtins.Chat, as
 				content.Defaults = append(content.Defaults, name)
 			}
 		}
-	default:
-		return "", errors.New("op must be add or remove")
 	}
 	if content.State, err = c.deliveryState(ctx, ask.owner, addon.ID, binding, content.Place); err != nil {
 		return "", errors.New("the change cannot be prepared now")

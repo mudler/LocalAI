@@ -437,6 +437,35 @@ var _ = Describe("delivery places from a chat", func() {
 		Expect(said(x, "D1", "Now: ops · Bender (only you). After: ops · Bender (everyone in the chat)")()).To(BeTrue(), "%q", texts(x))
 	})
 
+	// A model that leaves a field out must not read the answer as "done".
+	DescribeTable("names the field that a call lacks, and proposes nothing",
+		func(args string, says ...string) {
+			x := setup()
+			out := turn(x, "D1", "U1", args)
+			Expect(out).To(HavePrefix("error: "))
+			for _, part := range says {
+				Expect(out).To(ContainSubstring(part))
+			}
+			Expect(proposals(x, alice)).To(BeEmpty())
+		},
+		Entry("op", `{"action":"propose","addon":"Notes","place":"here"}`, `missing "op"`, `"add"`, `"remove"`, "Nothing was proposed"),
+		Entry("action", `{"addon":"Notes"}`, `missing "action"`, `"list"`, `"places"`, `"propose"`),
+		Entry("addon", `{"action":"propose","op":"add","place":"here"}`, `missing "addon"`, "Notes, Board"),
+		Entry("place", `{"action":"propose","op":"add","addon":"Notes"}`, `missing "place"`, "here"),
+		Entry("op, before the add-on", `{"action":"propose"}`, `missing "op"`),
+	)
+
+	DescribeTable("fills a field that only one value fits",
+		func(args string) {
+			x := setup()
+			Expect(turn(x, "D1", "U1", args)).NotTo(HavePrefix("error: "))
+			Expect(pending(x).Summary).To(HavePrefix("Send Notes messages to "))
+		},
+		Entry("the action of a call with an op", `{"op":"add","addon":"Notes","place":"inbox"}`),
+		// Only an addition takes an answer.
+		Entry("the op of a call with an answer", `{"action":"propose","addon":"Notes","place":"here","answer":"verified"}`),
+	)
+
 	It("keeps the proposal ID out of what the model reads", func() {
 		x := setup()
 		out := turn(x, "D1", "U1", addHere)
