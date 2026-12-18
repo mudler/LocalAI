@@ -47,14 +47,14 @@ func registerStoreContract(open func() delegations.Store) {
 		d, err := s.Put(ctx, "u1", "notes", "", "", now)
 		Expect(err).NotTo(HaveOccurred())
 		_, err = s.SetAgents(ctx, "u1", "notes", []delegations.DelegatedAgent{
-			{Agent: "a1", Mode: delegations.ModeInherit, Excluded: []string{"job", "bash", "job", ""}},
+			{Agent: "a1", Mode: delegations.ModeInherit, Excluded: []delegations.ExcludedTool{{Name: "job"}, {Name: "bash"}, {Name: "job"}, {Name: ""}}},
 			{Agent: "a2", Tools: []delegations.AgentTool{{Name: "x", Source: "host", Hash: "h"}}},
 		}, now)
 		Expect(err).NotTo(HaveOccurred())
 		got, _, err := s.ByID(ctx, d.ID)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(got.Agents()[0].Inherits()).To(BeTrue())
-		Expect(got.Agents()[0].Excluded).To(Equal([]string{"bash", "job"}))
+		Expect(got.Agents()[0].Excluded).To(Equal([]delegations.ExcludedTool{{Name: "bash"}, {Name: "job"}}))
 		Expect(got.Agents()[1].Inherits()).To(BeFalse())
 		// A rewrite that keeps the agents keeps the mode.
 		kept, err := s.Put(ctx, "u1", "notes", "b1", "", now.Add(time.Second))

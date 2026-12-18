@@ -30677,6 +30677,10 @@ const docTemplate = `{
                     "description": "Reminders is true when an event of the verified manifest names the\npeople to remind: each of them may then choose, with no delegated host\noperation, whether and where the host reminds them.",
                     "type": "boolean"
                 },
+                "runToolsSince": {
+                    "description": "RunToolsSince is the first generation of the unbroken run of installed\nversions, up to this one, that take runs that follow the agent's tools;\n0 when this one does not.",
+                    "type": "integer"
+                },
                 "setup": {
                     "description": "Setup says in one short phrase what the person needs before the add-on\nworks, such as \"an access token\". It is English plain text, absent when\nthe manifest declares none. Setups carries the translations by BCP 47\ntag and LocalizedSetup follows the rule of LocalizedTitle; it is absent\nwhen the add-on has no setup text.",
                     "type": "string",

@@ -1375,6 +1375,12 @@ definitions:
           people to remind: each of them may then choose, with no delegated host
           operation, whether and where the host reminds them.
         type: boolean
+      runToolsSince:
+        description: |-
+          RunToolsSince is the first generation of the unbroken run of installed
+          versions, up to this one, that take runs that follow the agent's tools;
+          0 when this one does not.
+        type: integer
       setup:
         description: |-
           Setup says in one short phrase what the person needs before the add-on

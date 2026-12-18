@@ -95,3 +95,22 @@ test('a grant that a tool of the runs needs is missed also for an inherited tool
   const v = { ...view({ toolMode: 'inherit', agentTools: [] }), delegation: 'd' }
   assert.equal(attentionItems(v, read, { run: true }).some(i => i.kind === 'noGrant'), true)
 })
+
+test('a switch back on never lists a tool that the stored list did not have', () => {
+  const [row] = draftOf(view({ toolMode: 'inherit', agentTools: ['bash'], excludedTools: ['web_search'] }), choices).agents
+  // web_search is one a first choice ticks, and was not stored.
+  const on = switchTools(choices.a1, row, ['web_search', 'send_mail'], true, ['bash'])
+  assert.deepEqual(on.excluded, [])
+  assert.deepEqual(on.agentTools, ['bash'])
+})
+
+test('choosing the mode again keeps what was switched off before', () => {
+  // A version of the add-on dropped the mode: the server reads the choice as
+  // a list and still names what was switched off.
+  const [row] = draftOf(view({ agentTools: ['web_search'], excludedTools: ['send_mail'] }), choices).agents
+  assert.equal(row.toolMode, 'list')
+  assert.deepEqual(addedBySwitch(choices.a1, row), [])
+  const next = { ...row, ...followAgent() }
+  assert.deepEqual(next.excluded, ['send_mail'])
+  assert.deepEqual(runTools(choices.a1, next), ['bash', 'web_search'])
+})

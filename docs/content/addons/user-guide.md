@@ -105,6 +105,10 @@ later, from you, from an add-on update or from a connected server, without a
 new question. This includes tools that change, send or spend, as far as the
 permissions of the agent allow.
 
+If an update of the add-on stops using your agent's tools and a later one
+starts again, the runs keep the ticked list until you select **Follow the
+agent** once more.
+
 A setup that you saved before keeps its ticked list. **Follow the agent** on
 **Your setup** changes it, after it shows the tools that this adds. Press
 **Save** to apply the change.

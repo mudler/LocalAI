@@ -99,6 +99,10 @@ type Tool struct {
 	// Execution is what the add-on that serves a command tool declares about
 	// itself, or nil. The harness does not read it.
 	Execution *contract.ExecutionDescriptor
+	// Identity is the name of a tool that an add-on serves under another
+	// one (the built-in name it replaces), so a choice about the tool holds
+	// when the name changes. The harness does not read it.
+	Identity string
 	// StandInFor is set on the stand-in tool of an add-on that cannot work
 	// now: the built-in tools that add-on replaces (bash, say), so the chat
 	// can tell that the built-in serves in its place. The harness does not

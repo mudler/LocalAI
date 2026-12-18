@@ -182,9 +182,16 @@ func (a *Application) addonRunPolicy(ctx context.Context, owner, delegationID, a
 		if err != nil {
 			return studio.AddonRunPolicy{}, false, err
 		}
-		follows = ok && facts.RunTools
+		follows = ok && followsAgent(facts, ag)
 	}
 	return agentRunPolicy(d.AddonID, ag, follows), true, nil
+}
+
+// followsAgent says whether the installed version of the add-on takes the
+// inherit mode as the person chose it: a version without the mode since then
+// asks them again.
+func followsAgent(facts hostops.AddonFacts, ag delegations.DelegatedAgent) bool {
+	return facts.RunTools && ag.RunToolsSince == facts.RunToolsSince
 }
 
 // agentRunPolicy is the choice for one agent as its runs take it. follows says
@@ -484,7 +491,7 @@ func factsOf(list []apps.App, addonID string) (hostops.AddonFacts, bool) {
 		if app.ID != addonID || !app.Enabled {
 			continue
 		}
-		facts := hostops.AddonFacts{Name: app.Title, Purposes: app.Delegation.PurposeIDs(), Roles: app.Delegation.RoleIDs(), FeatureLevel: app.FeatureLevel, RunTools: app.Delegation.RunsFollowAgent()}
+		facts := hostops.AddonFacts{Name: app.Title, Purposes: app.Delegation.PurposeIDs(), Roles: app.Delegation.RoleIDs(), FeatureLevel: app.FeatureLevel, RunTools: app.Delegation.RunsFollowAgent(), RunToolsSince: app.RunToolsSince}
 		if app.UI != nil {
 			facts.Pages = app.UI.Pages
 		}

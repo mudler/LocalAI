@@ -12,6 +12,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
+	"github.com/mudler/LocalAI/core/services/addons/delegations"
 	"github.com/mudler/LocalAI/core/services/studio"
 	"github.com/mudler/LocalAI/core/services/studio/agents"
 	"github.com/mudler/LocalAI/core/services/studio/session"
@@ -451,7 +452,10 @@ var _ = Describe("an agent run that an add-on started", func() {
 			allow(x, agentID, explicit...)
 			x.mu.Lock()
 			defer x.mu.Unlock()
-			x.policy.Inherit, x.policy.Excluded = true, excluded
+			x.policy.Inherit, x.policy.Excluded = true, nil
+			for _, n := range excluded {
+				x.policy.Excluded = append(x.policy.Excluded, delegations.ExcludedTool{Name: n})
+			}
 		}
 		withCRM := func(x *addonRig) agents.Agent {
 			ag, err := x.svc.SaveAgent(ctx, alice, agents.Agent{Name: "Worker", Model: "m",

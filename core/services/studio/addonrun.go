@@ -18,6 +18,7 @@ import (
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/http/auth"
 	mcpendpoint "github.com/mudler/LocalAI/core/http/endpoints/mcp"
+	"github.com/mudler/LocalAI/core/services/addons/delegations"
 	addontools "github.com/mudler/LocalAI/core/services/addons/tools"
 	"github.com/mudler/LocalAI/core/services/buildtrace"
 	"github.com/mudler/LocalAI/core/services/studio/agents"
@@ -56,16 +57,53 @@ type AddonRunPolicy struct {
 	// Inherit gives a run every tool of the agent but the Excluded ones.
 	// Tools is then only what tool.call may run.
 	Inherit  bool
-	Excluded []string
+	Excluded []delegations.ExcludedTool
 }
 
-// allows says whether a run may have the tool, as it is now. It does not look
-// at the tools that a run never gets.
-func (p AddonRunPolicy) allows(now AddonRunTool) bool {
-	if slices.Contains(p.Excluded, now.Name) {
+// allows says whether a run may have the tool, as it is now. present holds the
+// IDs of the tools of the agent now. It does not look at the tools that a run
+// never gets.
+func (p AddonRunPolicy) allows(now AddonRunTool, present map[string]bool) bool {
+	if delegations.Excludes(p.Excluded, now.Ref(), present) {
 		return false
 	}
 	return p.Inherit || slices.ContainsFunc(p.Tools, func(a AddonRunTool) bool { return a.Name == now.Name && a.Same(now) })
+}
+
+// Ref is the tool as a switched-off entry is matched against it.
+func (t AddonRunTool) Ref() delegations.ToolRef {
+	return delegations.ToolRef{Name: t.Name, ID: t.ID, Aliases: t.Aliases}
+}
+
+// presentTools holds the IDs of the tools.
+func presentTools(tools []session.Tool) map[string]bool {
+	out := make(map[string]bool, len(tools))
+	for _, t := range tools {
+		id, _ := toolIdentity(t)
+		out[id] = true
+	}
+	return out
+}
+
+// toolIdentity is who serves a tool and what they call it, which stays when
+// the name the model sees changes: a connector tool takes a prefix when a
+// second one has its name, and an add-on tool takes the built-in name that it
+// replaces. aliases are the other names a choice may have stored it under.
+func toolIdentity(t session.Tool) (string, []string) {
+	switch {
+	case t.Identity != "":
+		return "addon:" + t.Identity, []string{t.Identity}
+	case mcpendpoint.IsAddonToolName(t.Name):
+		return "addon:" + t.Name, nil
+	case strings.HasPrefix(t.Source, mcpconns.Prefix):
+		_, original, _ := strings.Cut(t.Source, "/")
+		return t.Source, []string{original, prefixName(t.SourceTitle, original)}
+	case strings.HasPrefix(t.Source, "mcp:"):
+		return "mcp:" + t.Server + "/" + t.Name, nil
+	case t.Provider != "" && t.Provider != BuiltinProvider:
+		return "addon:" + t.Provider + "/" + t.Name, nil
+	}
+	return "host:" + t.Name, nil
 }
 
 // AddonRunTool is a tool as the person allowed it: its name, who serves it
@@ -79,6 +117,10 @@ type AddonRunTool struct {
 	// Writes says that the tool is not known to only read: it may write,
 	// send or spend. It is set on the lists given to the person.
 	Writes bool `json:"writes,omitempty"`
+	// ID and Aliases name the tool whatever it is called now (see
+	// toolIdentity). They are not part of Hash.
+	ID      string   `json:"id,omitempty"`
+	Aliases []string `json:"aliases,omitempty"`
 	// Private says that the tool reads the person's own files, documents or
 	// collections: tool.call does not run it, and it is not ticked by
 	// default. It is set on the lists given to the person.
@@ -166,7 +208,8 @@ func addonRunToolOf(t session.Tool) AddonRunTool {
 		h.Write(part)
 		h.Write([]byte{0})
 	}
-	return AddonRunTool{Name: t.Name, Source: src, Hash: hex.EncodeToString(h.Sum(nil)[:16]), Writes: !t.ReadOnly, Private: t.Private, Personal: t.Personal}
+	id, aliases := toolIdentity(t)
+	return AddonRunTool{ID: id, Aliases: aliases, Name: t.Name, Source: src, Hash: hex.EncodeToString(h.Sum(nil)[:16]), Writes: !t.ReadOnly, Private: t.Private, Personal: t.Personal}
 }
 
 // Errors of the add-on runs.
@@ -623,16 +666,17 @@ func (s *Service) limitAddonRunTools(ctx context.Context, rec session.ChatRecord
 	out := make([]session.Tool, 0, len(tools))
 	var notChosen, changed, never, unavailable []string
 	offered := map[string]bool{}
+	present := presentTools(tools)
 	for _, tool := range tools {
 		offered[tool.Name] = true
 		id := addonRunToolOf(tool)
-		if addonRunNever[tool.Name] || !pol.allows(id) {
+		if addonRunNever[tool.Name] || !pol.allows(id, present) {
 			// Say which tools are left out and why, so a run that lacks a
 			// tool can be explained.
 			switch {
 			case addonRunNever[tool.Name]:
 				never = append(never, tool.Name)
-			case listed[tool.Name] && !slices.Contains(pol.Excluded, tool.Name):
+			case listed[tool.Name] && !delegations.Excludes(pol.Excluded, id.Ref(), present):
 				changed = append(changed, tool.Name)
 			default:
 				notChosen = append(notChosen, tool.Name)
@@ -643,7 +687,7 @@ func (s *Service) limitAddonRunTools(ctx context.Context, rec session.ChatRecord
 		tool.Run = func(ctx context.Context, args json.RawMessage) (string, error) {
 			// The choice as it is now: a tool switched off since the turn
 			// began does not run.
-			if now, ok := s.addonRunDelegation(ctx, rec); !ok || !now.allows(id) {
+			if now, ok := s.addonRunDelegation(ctx, rec); !ok || !now.allows(id, present) {
 				s.log.Info("studio: a tool of an add-on run was refused", "chat", rec.ID, "tool", name)
 				return addonRunRefused, nil
 			}
@@ -652,7 +696,7 @@ func (s *Service) limitAddonRunTools(ctx context.Context, rec session.ChatRecord
 		out = append(out, tool)
 	}
 	for name := range listed {
-		if !offered[name] && !addonRunNever[name] && !slices.Contains(pol.Excluded, name) {
+		if !offered[name] && !addonRunNever[name] && !delegations.Excludes(pol.Excluded, delegations.ToolRef{Name: name}, present) {
 			unavailable = append(unavailable, name)
 		}
 	}
@@ -947,9 +991,10 @@ func (s *Service) AddonRunEffectiveTools(ctx context.Context, owner, delegationI
 		return nil, err
 	}
 	seen := map[string]bool{}
+	present := presentTools(tools)
 	for _, t := range tools {
 		now := addonRunToolOf(t)
-		if seen[t.Name] || t.ActRefused || t.StandIn || addonRunNever[t.Name] || !pol.allows(now) {
+		if seen[t.Name] || t.ActRefused || t.StandIn || addonRunNever[t.Name] || !pol.allows(now, present) {
 			continue
 		}
 		seen[t.Name] = true

@@ -479,7 +479,10 @@ can let the runs follow the agent instead:
 - A new setup starts in this mode. A stored setup keeps its ticked list until
   the person switches it, and the page names the tools that the switch adds.
 - A tool that is switched off is not offered to the model and is refused when
-  called.
+  called. It stays off when its name changes, for example when a second
+  connector brings the same name or an add-on update starts or stops replacing
+  a built-in tool. When the tool that was switched off is gone and another one
+  has its name, that one is also off until the person turns it on.
 - The act grants that the person confirmed, the approval gates and the tools
   that never run in a run stay as they are. A grant that the agent gains later
   is not held by the runs until the person saves again.
@@ -487,7 +490,9 @@ can let the runs follow the agent instead:
   the stored list and have not changed, never one that is switched off.
 
 When an update of the add-on removes `runTools`, the runs go back to the
-stored list, which is never wider. In both modes a tool that cannot be listed
+stored list, which is never wider. A later version that declares it again does
+not restore the mode: the person chooses it again on the setup page, and what
+they switched off stays off. In both modes a tool that cannot be listed
 now, for example because its add-on is not ready, stays in the stored choice.
 
 Manifests that declare `runTools` need `featureLevel: 40`.

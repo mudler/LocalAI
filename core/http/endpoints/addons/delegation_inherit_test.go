@@ -24,6 +24,7 @@ var _ = Describe("delegated agents that follow their tools", func() {
 		ag     AgentToolChoices
 		opted  bool
 		broken bool
+		since  uint64
 	)
 	owner := auth.AddonLocalOwnerID
 	bash := DelegationToolOption{Name: "bash", Writes: true, Origin: "provider:sandbox", Hash: "b", Title: "Bash", Source: "Sandbox", SourceKind: "addon"}
@@ -34,13 +35,14 @@ var _ = Describe("delegated agents that follow their tools", func() {
 	BeforeEach(func() {
 		s, err := delegations.NewFileStore("")
 		Expect(err).NotTo(HaveOccurred())
-		store, opted, broken = s, true, false
+		store, opted, broken, since = s, true, false, 1
 		ag = AgentToolChoices{Acts: []string{"act.spend"}, Tools: []DelegationToolOption{bash, mail, search}}
 		deps := DelegationDeps{
 			Asks: func(context.Context, contract.Actor, string) (DelegationAsks, bool, error) {
 				asks := DelegationAsks{Ops: []string{contract.AgentRunOp, contract.ToolCallOp}}
 				if opted {
 					asks.Delegation = &contract.DelegationCapability{RunTools: contract.RunToolsAgent}
+					asks.RunToolsSince = since
 				}
 				return asks, true, nil
 			},
@@ -121,10 +123,10 @@ var _ = Describe("delegated agents that follow their tools", func() {
 		put(`{"agent":"ag1","toolMode":"inherit","agentTools":["bash","web_search"],"agentToolHashes":{"bash":"b","web_search":"s"},"agentActs":["act.spend"],"excludedTools":["send_mail"]}`)
 		put(`{"agent":"ag1","agentTools":["web_search"],"agentToolHashes":{"web_search":"s"},"agentActs":["act.spend"]}`)
 		Expect(stored().Inherits()).To(BeTrue())
-		Expect(stored().Excluded).To(Equal([]string{"bash", "send_mail"}))
+		Expect(offNames(stored().Excluded)).To(Equal([]string{"bash", "send_mail"}))
 		// Ticking it there switches it on again.
 		put(list)
-		Expect(stored().Excluded).To(Equal([]string{"send_mail"}))
+		Expect(offNames(stored().Excluded)).To(Equal([]string{"send_mail"}))
 	})
 
 	It("goes back to a list when the client says so", func() {
@@ -190,7 +192,7 @@ var _ = Describe("delegated agents that follow their tools", func() {
 
 		It("stays switched off in an inheriting choice", func() {
 			put(`{"agent":"ag1","toolMode":"inherit","agentTools":["web_search"],"agentToolHashes":{"web_search":"s"},"agentActs":["act.spend"],"excludedTools":["bash"]}`)
-			Expect(stored().Excluded).To(Equal([]string{"bash"}))
+			Expect(offNames(stored().Excluded)).To(Equal([]string{"bash"}))
 			Expect(names(stored().Tools)).To(Equal([]string{"web_search"}))
 			_, out, _ := req(http.MethodGet, "")
 			Expect(out.DelegatedAgents[0].UnavailableTools).To(BeEmpty())
@@ -202,6 +204,53 @@ var _ = Describe("delegated agents that follow their tools", func() {
 		})
 	})
 
+	It("asks again for the mode after a version of the add-on dropped it", func() {
+		put(inherit)
+		// Version B drops runTools, C restores it: the count starts anew.
+		since = 3
+		_, out, _ := req(http.MethodGet, "")
+		Expect(out.DelegatedAgents[0].ToolMode).To(BeEmpty())
+		Expect(out.DelegatedAgents[0].ExcludedTools).To(Equal([]string{"send_mail"}))
+
+		// Saving something else is no confirmation, and keeps what was
+		// switched off.
+		put(`{"agent":"ag1","agentTools":["web_search"],"agentToolHashes":{"web_search":"s"},"agentActs":["act.spend"]}`)
+		Expect(stored().RunToolsSince).To(Equal(uint64(1)))
+		out = put(`{"agent":"ag1","toolMode":"list","agentTools":["web_search"],"agentToolHashes":{"web_search":"s"},"agentActs":["act.spend"]}`)
+		Expect(out.DelegatedAgents[0].ToolMode).To(BeEmpty())
+		Expect(offNames(stored().Excluded)).To(Equal([]string{"send_mail"}))
+
+		out = put(inherit)
+		Expect(out.DelegatedAgents[0].ToolMode).To(Equal("inherit"))
+		Expect(stored().RunToolsSince).To(Equal(uint64(3)))
+	})
+
+	It("keeps a switch off on the tool when its connector renames it", func() {
+		sendA := DelegationToolOption{Name: "send_email", ID: "connector:a/send_email", Writes: true, Origin: "connector:a/send_email", Hash: "a"}
+		ag.Tools = []DelegationToolOption{sendA, search}
+		put(`{"agent":"ag1","toolMode":"inherit","agentTools":[],"agentActs":["act.spend"],"excludedTools":["send_email"]}`)
+		Expect(stored().Excluded).To(Equal([]delegations.ExcludedTool{{Name: "send_email", ID: "connector:a/send_email"}}))
+
+		// A second connector brings the same name: both take a prefix.
+		sendA.Name = "work__send_email"
+		ag.Tools = []DelegationToolOption{sendA, {Name: "home__send_email", ID: "connector:b/send_email", Writes: true, Origin: "connector:b/send_email", Hash: "h"}, search}
+		_, out, _ := req(http.MethodGet, "")
+		Expect(out.DelegatedAgents[0].ExcludedTools).To(Equal([]string{"work__send_email"}))
+		put(`{"agent":"ag1","toolMode":"inherit","agentTools":[],"agentActs":["act.spend"],"excludedTools":["work__send_email"]}`)
+		Expect(stored().Excluded).To(Equal([]delegations.ExcludedTool{{Name: "work__send_email", ID: "connector:a/send_email"}}))
+	})
+
+	It("does not allow the switched off tool when another of its name is allowed", func() {
+		ag.Tools = []DelegationToolOption{{Name: "send_email", ID: "connector:a/send_email", Origin: "connector:a/send_email", Hash: "a"}}
+		put(`{"agent":"ag1","toolMode":"inherit","agentTools":[],"agentActs":["act.spend"],"excludedTools":["send_email"]}`)
+		ag.Tools = []DelegationToolOption{{Name: "send_email", ID: "connector:b/send_email", Origin: "connector:b/send_email", Hash: "h"}}
+		_, out, _ := req(http.MethodGet, "")
+		Expect(out.DelegatedAgents[0].ExcludedTools).To(Equal([]string{"send_email"}))
+		out = put(`{"agent":"ag1","toolMode":"inherit","agentTools":[],"agentActs":["act.spend"],"excludedTools":[]}`)
+		Expect(out.DelegatedAgents[0].ExcludedTools).To(BeEmpty())
+		Expect(stored().Excluded).To(Equal([]delegations.ExcludedTool{{ID: "connector:a/send_email"}}))
+	})
+
 	It("only narrows an agent that cannot be read", func() {
 		put(list)
 		broken = true
@@ -211,6 +260,15 @@ var _ = Describe("delegated agents that follow their tools", func() {
 		put(inherit)
 		broken = true
 		put(`{"agent":"ag1","toolMode":"inherit","agentTools":[],"excludedTools":["bash"]}`)
-		Expect(stored().Excluded).To(Equal([]string{"bash", "send_mail", "web_search"}))
+		Expect(offNames(stored().Excluded)).To(Equal([]string{"bash", "send_mail", "web_search"}))
 	})
 })
+
+// offNames are the names of the stored switched-off tools.
+func offNames(list []delegations.ExcludedTool) []string {
+	var out []string
+	for _, e := range list {
+		out = append(out, e.Name)
+	}
+	return out
+}

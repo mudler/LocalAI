@@ -201,7 +201,10 @@ func policyPrint(p AddonRunPolicy) string {
 	if p.Inherit {
 		b.WriteString("\x01inherit")
 	}
-	b.WriteString("\x01" + strings.Join(p.Excluded, "\x02"))
+	b.WriteString("\x01")
+	for _, e := range p.Excluded {
+		b.WriteString("\x02" + e.Name + "\x03" + e.ID)
+	}
 	for _, t := range p.Tools {
 		b.WriteString("\x01" + t.Name + "\x02" + t.Source + "\x02" + t.Hash)
 	}

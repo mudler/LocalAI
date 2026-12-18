@@ -43,6 +43,8 @@ type AddonFacts struct {
 	// RunTools says that runs may follow the agent's tools
 	// (capabilities.delegation.runTools).
 	RunTools bool
+	// RunToolsSince is apps.App.RunToolsSince.
+	RunToolsSince uint64
 }
 
 // Inbox is the notification center as the operation needs it.

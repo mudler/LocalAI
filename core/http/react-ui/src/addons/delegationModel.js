@@ -111,20 +111,20 @@ export function runTools(read, row) {
 // The tools that the runs gain when a ticked list is changed for "follow the
 // agent": shown before the person saves.
 export function addedBySwitch(read, row) {
-  return toolOptions(read?.tools).filter(t => !t.standIn && !t.unavailable && !row.agentTools.includes(t.name)).map(t => t.name)
+  return toolOptions(read?.tools).filter(t => !t.standIn && !t.unavailable && !row.agentTools.includes(t.name) && !(row.excluded || []).includes(t.name)).map(t => t.name)
 }
 
-export const followAgent = () => ({ toolMode: 'inherit', excluded: [] })
+// What was switched off before stays off.
+export const followAgent = () => ({ toolMode: 'inherit' })
 
 // Switches tools of a row that follows the agent off or on. agentTools, which
 // is what tool.call may run, loses a tool that goes off and gets it back only
-// when it was listed before (`listed`) or is one a first choice ticks, so a
-// switch never widens it.
+// when it was in the stored list (`listed`), so a switch never widens it.
 export function switchTools(read, row, names, on, listed = []) {
-  const restore = new Set([...listed, ...toolOptions(read?.tools).filter(t => t.defaultOn).map(t => t.name)])
+  const stored = new Set(listed)
   return {
     excluded: tick(row.excluded || [], names, !on),
-    agentTools: tick(row.agentTools, on ? names.filter(n => restore.has(n)) : names, on),
+    agentTools: tick(row.agentTools, on ? names.filter(n => stored.has(n)) : names, on),
   }
 }
 

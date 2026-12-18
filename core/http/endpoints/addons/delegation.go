@@ -203,6 +203,10 @@ type DelegationToolOption struct {
 	// row is not a tool but the note of an add-on that cannot work now.
 	Unavailable bool `json:"unavailable,omitempty"`
 	StandIn     bool `json:"standIn,omitempty"`
+	// ID and Aliases name the tool whatever it is called now; the page
+	// works with names.
+	ID      string   `json:"-"`
+	Aliases []string `json:"-"`
 }
 
 // markDefaultTicks returns the tools with DefaultOn set for the delegation to
@@ -312,6 +316,8 @@ type DelegationAgentChoice struct {
 
 // DelegationAsks is what the verified manifest of an add-on asks of a person.
 type DelegationAsks struct {
+	// RunToolsSince is apps.App.RunToolsSince.
+	RunToolsSince uint64
 	// Ops are the delegated host operations.
 	Ops []string
 	// SeveralAgents says that the add-on may be given more than one agent: it
@@ -379,7 +385,7 @@ func GatewayDelegationAsks(gw *gateway.Gateway) func(ctx context.Context, a cont
 		}
 		for _, app := range list.Apps {
 			if app.ID == addonID {
-				return DelegationAsks{Ops: app.Delegable, SeveralAgents: app.SeveralAgents, Delegation: app.Delegation, Resource: nounView(app.Resources, app.ResourceTexts), Reminders: app.Reminders}, true, nil
+				return DelegationAsks{Ops: app.Delegable, SeveralAgents: app.SeveralAgents, Delegation: app.Delegation, RunToolsSince: app.RunToolsSince, Resource: nounView(app.Resources, app.ResourceTexts), Reminders: app.Reminders}, true, nil
 			}
 		}
 		return none, false, nil
@@ -457,9 +463,10 @@ func isStandInName(name string) bool {
 // stay on the page and a save keeps them.
 func withUnavailable(tools []DelegationToolOption, ag delegations.DelegatedAgent) []DelegationToolOption {
 	names := map[string]delegations.AgentTool{}
-	if ag.Inherits() {
-		for _, n := range ag.Excluded {
-			names[n] = delegations.AgentTool{Name: n}
+	_, present := listedRefs(tools)
+	for _, e := range ag.Excluded {
+		if e.Name != "" && !slices.ContainsFunc(tools, func(o DelegationToolOption) bool { return e.Matches(optionRef(o), present) }) {
+			names[e.Name] = delegations.AgentTool{Name: e.Name}
 		}
 	}
 	for _, t := range ag.Tools {
@@ -492,9 +499,9 @@ func delegatedAgentState(ctx context.Context, deps DelegationDeps, owner string,
 	st := DelegatedAgentState{Agent: ag.Agent, Roles: declaredOnly(ag.Roles, roles), AgentTools: []string{}, ToolsChanged: []string{}}
 	// A mode stored for a version that took it reads as a list, which is how
 	// its runs behave.
-	inherits := ag.Inherits() && asked.Delegation.RunsFollowAgent()
+	inherits := asked.confirmed(ag)
 	if inherits {
-		st.ToolMode, st.ExcludedTools = delegations.ModeInherit, ag.Excluded
+		st.ToolMode, st.ExcludedTools = delegations.ModeInherit, excludedNames(ag.Excluded, nil)
 	}
 	if !slices.ContainsFunc(own, func(o DelegationAgentOption) bool { return o.ID == ag.Agent }) {
 		st.AgentGone = true
@@ -510,6 +517,11 @@ func delegatedAgentState(ctx context.Context, deps DelegationDeps, owner string,
 			st.AgentTools = append(st.AgentTools, t.Name)
 		}
 		return st
+	}
+	// Also for a mode that waits for the person: what they switched off stays
+	// off when they choose it again.
+	if asked.Delegation.RunsFollowAgent() && len(ag.Excluded) > 0 {
+		st.ExcludedTools = excludedNames(ag.Excluded, now.Tools)
 	}
 	for _, t := range ag.Tools {
 		switch i := toolIndex(now.Tools, t.Name); {
@@ -840,7 +852,7 @@ func PutDelegation(deps DelegationDeps, db *gorm.DB, opts ...Option) echo.Handle
 				if slices.ContainsFunc(chosen, func(a delegations.DelegatedAgent) bool { return a.Agent == w.Agent }) {
 					return failure(c, 400, "An agent is chosen twice")
 				}
-				ag, refusal, err := checkAgentChoice(ctx, deps, owner, list, stored, w, follows)
+				ag, refusal, err := checkAgentChoice(ctx, deps, owner, list, stored, w, asks)
 				switch {
 				case errors.Is(err, errChoiceChanged):
 					return choiceChanged(c)
@@ -945,10 +957,18 @@ func chosenMode(was delegations.DelegatedAgent, w DelegationAgentChoice, follows
 	return was.Mode
 }
 
+// confirmed says whether the person chose the inherit mode of ag for the
+// versions of the add-on as installed now: a version without the mode in
+// between asks them again.
+func (a DelegationAsks) confirmed(ag delegations.DelegatedAgent) bool {
+	return a.Delegation.RunsFollowAgent() && ag.Inherits() && ag.RunToolsSince == a.RunToolsSince
+}
+
 // checkAgentChoice checks one chosen agent against the owner's own agents and
 // the tools and grants it has now. refusal says what the caller asked that
 // they cannot have. stored is the delegation as it is.
-func checkAgentChoice(ctx context.Context, deps DelegationDeps, owner string, own []DelegationAgentOption, stored delegations.Delegation, w DelegationAgentChoice, follows bool) (delegations.DelegatedAgent, string, error) {
+func checkAgentChoice(ctx context.Context, deps DelegationDeps, owner string, own []DelegationAgentOption, stored delegations.Delegation, w DelegationAgentChoice, asked DelegationAsks) (delegations.DelegatedAgent, string, error) {
+	follows := asked.Delegation.RunsFollowAgent()
 	out := delegations.DelegatedAgent{Agent: w.Agent}
 	// Somebody else's agent and a missing one read the same.
 	const notYours = "That is not one of your agents"
@@ -961,7 +981,7 @@ func checkAgentChoice(ctx context.Context, deps DelegationDeps, owner string, ow
 	}
 	if err != nil {
 		xlog.Warn("add-on delegation: the tools of an agent cannot be read", "agent", w.Agent, "error", err)
-		kept, refusal := keepAgentChoice(stored, w, follows)
+		kept, refusal := keepAgentChoice(stored, w, asked)
 		return kept, refusal, nil
 	}
 	// Each tool is kept as the caller saw it, with who serves it and its
@@ -995,17 +1015,26 @@ func checkAgentChoice(ctx context.Context, deps DelegationDeps, owner string, ow
 	switch {
 	case out.Mode != delegations.ModeInherit:
 	case w.ToolMode != "":
-		out.Excluded = w.ExcludedTools
+		out.Excluded = switchedOff(was.Excluded, w.ExcludedTools, now.Tools)
 	default:
 		// A client that knows no mode saw the stored list only: a tool it
 		// left out of that list is switched off, and one it ticked is on.
 		out.Excluded = slices.Clone(was.Excluded)
 		for _, t := range was.Tools {
 			if i := toolIndex(now.Tools, t.Name); i >= 0 && now.Tools[i].Hash == t.Hash && !slices.Contains(w.AgentTools, t.Name) {
-				out.Excluded = append(out.Excluded, t.Name)
+				out.Excluded = append(out.Excluded, delegations.ExcludedTool{Name: t.Name, ID: now.Tools[i].ID})
 			}
 		}
-		out.Excluded = slices.DeleteFunc(out.Excluded, func(n string) bool { return slices.Contains(w.AgentTools, n) })
+		out.Excluded = allowNames(out.Excluded, w.AgentTools, now.Tools)
+	}
+	// Only a save that names the mode confirms it.
+	switch {
+	case out.Mode == delegations.ModeInherit && w.ToolMode != "":
+		out.RunToolsSince = asked.RunToolsSince
+	case out.Mode == delegations.ModeInherit:
+		out.RunToolsSince = was.RunToolsSince
+	case was.Inherits() && !asked.confirmed(was):
+		out.Excluded = allowNames(was.Excluded, w.AgentTools, now.Tools)
 	}
 	if hadWas && w.ToolMode == "" {
 		// Such a client does not show an unavailable tool, so leaving it out
@@ -1019,7 +1048,14 @@ func checkAgentChoice(ctx context.Context, deps DelegationDeps, owner string, ow
 	if hadWas && w.KeepChanged {
 		keepWaiting(&out, was, now, w.AgentTools)
 	}
-	out.Tools = slices.DeleteFunc(out.Tools, func(t delegations.AgentTool) bool { return slices.Contains(out.Excluded, t.Name) })
+	refs, present := listedRefs(now.Tools)
+	out.Tools = slices.DeleteFunc(out.Tools, func(t delegations.AgentTool) bool {
+		ref := storedRef(t)
+		if i := slices.IndexFunc(refs, func(r delegations.ToolRef) bool { return r.Name == t.Name }); i >= 0 {
+			ref = refs[i]
+		}
+		return delegations.Excludes(out.Excluded, ref, present)
+	})
 	return out, "", nil
 }
 
@@ -1042,7 +1078,8 @@ func keepWaiting(out *delegations.DelegatedAgent, was delegations.DelegatedAgent
 // so that it does not stop the person from changing the rest: the stored
 // entry, with at most the tools it already allows. Nothing is added, and no
 // tool or grant is approved that cannot be checked.
-func keepAgentChoice(stored delegations.Delegation, w DelegationAgentChoice, follows bool) (delegations.DelegatedAgent, string) {
+func keepAgentChoice(stored delegations.Delegation, w DelegationAgentChoice, asked DelegationAsks) (delegations.DelegatedAgent, string) {
+	follows := asked.Delegation.RunsFollowAgent()
 	const unreadable = "The tools of that agent cannot be read now"
 	was, ok := stored.AgentByID(w.Agent)
 	if !ok {
@@ -1058,16 +1095,25 @@ func keepAgentChoice(stored delegations.Delegation, w DelegationAgentChoice, fol
 	}
 	// The list cannot become "everything" unseen; the reverse narrows.
 	if was.Inherits() {
-		out.Mode = chosenMode(was, w, follows)
+		// Nothing that cannot be read is confirmed.
+		out.Mode, out.RunToolsSince = chosenMode(was, w, follows), was.RunToolsSince
+		if out.Mode != delegations.ModeInherit && !asked.confirmed(was) {
+			out.Excluded = slices.Clone(was.Excluded)
+		}
 	}
 	if out.Mode == delegations.ModeInherit {
-		out.Excluded = append(slices.Clone(was.Excluded), w.ExcludedTools...)
-		for _, t := range was.Tools {
-			if !slices.Contains(w.AgentTools, t.Name) {
-				out.Excluded = append(out.Excluded, t.Name)
+		out.Excluded = slices.Clone(was.Excluded)
+		for _, n := range w.ExcludedTools {
+			if !slices.ContainsFunc(was.Excluded, func(e delegations.ExcludedTool) bool { return e.Name == n }) {
+				out.Excluded = append(out.Excluded, delegations.ExcludedTool{Name: n})
 			}
 		}
-		out.Tools = slices.DeleteFunc(out.Tools, func(t delegations.AgentTool) bool { return slices.Contains(out.Excluded, t.Name) })
+		for _, t := range was.Tools {
+			if !slices.Contains(w.AgentTools, t.Name) {
+				out.Excluded = append(out.Excluded, delegations.ExcludedTool{Name: t.Name, ID: storedRef(t).ID})
+			}
+		}
+		out.Tools = slices.DeleteFunc(out.Tools, func(t delegations.AgentTool) bool { return delegations.Excludes(out.Excluded, storedRef(t), nil) })
 	}
 	return out, ""
 }
