@@ -2828,7 +2828,7 @@
     "type": "int",
     "default": "104857600",
     "group": "auth",
-    "help": "Most bytes of reference audio the voice profiles of one user who is not an administrator may hold in total. 0 means no limit. Administrators have no limit"
+    "help": "Most bytes of reference audio the voice profiles of one user who is not an administrator may hold in total. 0 means no limit: with open registration, any account can then fill the disk. Administrators have no limit"
   },
   {
     "flag": "voice-profiles-per-user",
