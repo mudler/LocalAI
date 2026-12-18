@@ -2694,7 +2694,12 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
                 if (!spec_n_max_set) {
                     params.spec_auto_len = serving_policy::mtp_fixed_n_max;
                 }
+#ifdef _WIN32
+                // MinGW and MSVC have no setenv: _putenv_s sets the variable draft_policy.h reads with getenv.
+                _putenv_s("LLAMA_LOCALAI_SPEC_MULTI_FIXED", "1");
+#else
                 setenv("LLAMA_LOCALAI_SPEC_MULTI_FIXED", "1", 1);
+#endif
             }
 #endif
 #if LOCALAI_HAS_SERVING_POLICY
