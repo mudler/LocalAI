@@ -1290,7 +1290,7 @@ func (h *DelegatedHost) actions(ctx context.Context, c Call) (json.RawMessage, e
 			out := contract.ActionsResult{Actions: make([]contract.ActionEvent, 0, len(rows))}
 			for _, r := range rows {
 				ev := contract.ActionEvent{Notification: r.Notification, Action: r.Action, Delegation: r.Delegation,
-					Binding: contract.DelegationBinding{ID: r.Binding}, Sender: contract.ActionSender{ID: r.SenderID, Name: r.SenderName, Username: r.SenderUsername},
+					Binding: contract.DelegationBinding{ID: r.Binding}, Sender: contract.ActionSender{ID: r.SenderID, Name: r.SenderName, Username: r.SenderUsername, Owner: r.SenderOwner},
 					Via: r.Via, Conversation: r.Conversation}
 				if r.ConsumedAt != nil {
 					ev.At = r.ConsumedAt.UTC().Format(time.RFC3339)

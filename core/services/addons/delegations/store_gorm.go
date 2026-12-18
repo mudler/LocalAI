@@ -249,7 +249,7 @@ func (s *GormStore) Consume(ctx context.Context, token string, who Sender, via s
 			return nil
 		}
 		if err := tx.Model(&Action{}).Where("token = ?", token).Updates(map[string]any{
-			"via": via, "sender_id": who.ID, "sender_name": who.Name, "sender_username": who.Username,
+			"via": via, "sender_id": who.ID, "sender_name": who.Name, "sender_username": who.Username, "sender_owner": who.Owner,
 		}).Error; err != nil {
 			return fmt.Errorf("%w: %w", ErrUnavailable, err)
 		}

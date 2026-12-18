@@ -319,6 +319,7 @@ func (s *FileStore) Consume(_ context.Context, token string, who Sender, via str
 		}
 		a := &st.Actions[i]
 		a.Via, a.SenderID, a.SenderName, a.SenderUsername = via, who.ID, who.Name, who.Username
+		a.SenderOwner = &who.Owner
 		won = true
 		return true, nil
 	})

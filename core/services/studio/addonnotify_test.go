@@ -183,6 +183,8 @@ var _ = Describe("add-on actions in a messaging app", func() {
 		Expect(got).To(HaveLen(1))
 		Expect(got[0].Action).To(Equal("id-Wait"))
 		Expect(got[0].SenderID).To(Equal("11"))
+		// No account is marked: the private chat of the notices is the owner's.
+		Expect(got[0].SenderOwner).To(HaveValue(BeTrue()))
 		Expect(got[0].Via).To(Equal("button"))
 		chats, _ := x.r.svc.List(ctx, alice, 10)
 		Expect(chats).To(BeEmpty(), "no model turn")

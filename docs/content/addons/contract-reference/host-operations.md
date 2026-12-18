@@ -345,8 +345,14 @@ copying it to `NotifyRequest.ConnectionID`.
 for a first answer), `limit` (1 to 50, default 20) and `ack` (at most 50
 notification IDs). Each answer is
 `{notification, action, delegation, binding: {id, kind, name},
-sender: {id, name, username}, via, at}`, where `action` is the add-on's own ID
-of the action and `via` is `button` or `reply`. A read changes nothing: every
+sender: {id, name, username, owner}, via, at}`, where `action` is the add-on's own ID
+of the action and `via` is `button`, `reply` or `ui` (a click in a chat of
+the web interface). `sender.owner` says whether the answer is from the person
+the delegation belongs to: an account marked **This is me** on the connection,
+the person in the web interface, or, when no account of the connection is
+marked, the private chat that received a message outside a granted place. When
+it is `false`, the add-on must not record the answer as the person's own words
+or preference. An older host leaves the field out. A read changes nothing: every
 call returns the answers that the add-on has not acknowledged, oldest first.
 When the add-on has done the work for an answer, it gives the notification ID
 in `ack` on its next call. The host marks those answers read before it looks

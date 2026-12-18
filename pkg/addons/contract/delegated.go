@@ -483,6 +483,10 @@ type ActionSender struct {
 	ID       string `json:"id"`
 	Name     string `json:"name,omitempty"`
 	Username string `json:"username,omitempty"`
+	// Owner says whether the answer is from the person the delegation belongs
+	// to. An add-on records an answer with false under the name of the sender
+	// and never as that person's own choice. An older host leaves it out.
+	Owner *bool `json:"owner,omitempty"`
 }
 
 // ActionsResult is the result of ConnectorActionsOp.

@@ -186,6 +186,8 @@ var _ = Describe("places granted to add-ons", func() {
 				Expect(texts(x)[1]).To(Equal("Got it: OK."))
 				Expect(got).To(HaveLen(1))
 				Expect(got[0].SenderID).To(Equal(user))
+				// The add-on is told whether the person themselves answered.
+				Expect(got[0].SenderOwner).To(HaveValue(Equal(user == "U1")))
 				return
 			}
 			Expect(texts(x)[1]).To(Equal(refusal))

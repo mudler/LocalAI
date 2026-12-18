@@ -622,7 +622,9 @@ type Action struct {
 	SenderID       string `gorm:"size:255"`
 	SenderName     string `gorm:"size:255"`
 	SenderUsername string `gorm:"size:255"`
-	DeliveredAt    *time.Time
+	// SenderOwner is nil for an answer stored before the host kept it.
+	SenderOwner *bool
+	DeliveredAt *time.Time
 	// Conversation and HostChat are set on the actions of a message posted
 	// into a conversation: the handle the add-on knows, and the chat ID. In a
 	// chat of the web UI there is no connection, so Binding and Chat are
@@ -661,7 +663,11 @@ func newConversation(d Delegation, chatID string, now time.Time) Conversation {
 }
 
 // Sender is who answered an action.
-type Sender struct{ ID, Name, Username string }
+type Sender struct {
+	ID, Name, Username string
+	// Owner says that the account of the delegation answered.
+	Owner bool
+}
 
 // Errors of the store.
 var (
