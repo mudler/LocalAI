@@ -405,7 +405,8 @@ permission still applies.
 Pass `connectionId` and a `destinationId` from that connection's
 `destinations` list to `connector.notify`. Each list item contains
 `{destinationId, name}`. Store the opaque ID and display the name.
-Only channels the owner approved and granted to this add-on appear.
+Only channels the owner approved and granted to this add-on, and the
+[places](#places) they picked, appear.
 The connection needs no notification chat for this operation. To pin
 its current notification chat instead, use its `defaultDestinationId`
 when present. The optional `defaultDestinationName` gives its label.
@@ -414,7 +415,7 @@ A request with just `connectionId` continues to use the current notification cha
 For delayed automatic delivery, capture the eligible connections'
 `defaultDestinationId` values when you queue the message. Match the purpose
 first. For a resource, prefer connections whose `defaultResources` include its ID.
-If none match, keep the eligible defaults. Pass at most eight captured IDs
+If none match, keep the eligible defaults. Pass at most 40 captured IDs
 as `defaultDestinationIds` without `connectionId`. The host intersects the
 current recipients with this list. An empty list permits only inbox delivery.
 If none of the captured IDs in a nonempty list still qualify, the call fails.
@@ -422,6 +423,20 @@ If none of the captured IDs in a nonempty list still qualify, the call fails.
 The host checks the current grant again before posting each queued message
 or file and before accepting an answer from the original chat.
 If an explicit destination disappears, the call fails without a fallback.
+
+A granted place is a connection entry of its own, with one destination and
+its own `connectionId`. A place that the person added on the add-on's page or
+in a chat has `default: true` and a `defaultDestinationId`: it gets every
+message that names no destination, of every purpose, in addition to the
+default connections and also when a resource narrows those. Its
+`connectionId` alone names it too. A place that the add-on asked for with
+`pickPlace` has `default: false` until the person adds it. The LocalAI inbox
+held as a place behaves the same way. A chat that is both a default
+connection's notification chat and a place gets one copy.
+
+A channel that was saved for the add-on before places existed and that the
+person confirms keeps its `connectionId` and `destinationId`. If it also
+receives, one more default entry names it.
 Older hosts reject these selectors. After a downgrade, hold affected messages
 until a compatible host can deliver them. Never remove a selector to retry.
 
@@ -1125,7 +1140,7 @@ operation and no model tool reaches them.
 | Route | What it does |
 |---|---|
 | `GET /api/addons/{id}/places` | `{delegation, places, issues, bindings, grants, channels}`. `channels[]` is `{binding, channel, place}`: the place of each channel saved for the add-on before places existed, to confirm one that is paused. `bindings[].verified` counts the people verified on the connection now. Query: `resource` and `purpose` (repeated) choose the suggested place; `refresh=true` asks the platforms for their channels again (at most once in 5 seconds) |
-| `PUT /api/addons/{id}/places` | grant a place of the list, `{"place": ID}`, with `answer` `me` (default), `verified` or `everyone`. A second write of the same place changes `answer`. The response adds `saved: {place, connectionId, destinationId}` |
+| `PUT /api/addons/{id}/places` | grant a place of the list, `{"place": ID}`, with `answer` `me` (default), `verified` or `everyone`, and `receives: true` when the person adds the place themselves, so it gets the messages that name no destination (the picker that an add-on opens leaves it out). A second write of the same place changes `answer` and can turn `receives` on, never off. The response adds `saved: {place, connectionId, destinationId}` |
 | `DELETE /api/addons/{id}/places/{destinationId}` | remove a grant, also when the add-on no longer asks for `connector.notify` or you lost access to it; queued messages for it are not sent |
 | `DELETE /api/addons/{id}/places/channels?binding={binding}&channel={channel}` | remove one channel saved before places existed |
 | `POST /api/addons/{id}/places/test` | send one fixed, localized line to a place (granted or not) and return `{ok, queued, reason, error}`. At most 10 in 10 minutes per person on each frontend |
@@ -1145,7 +1160,7 @@ expiresAt}` with `state` `none`, `verified`, `expiring` (7 days or less) or
 `expired`.
 
 `grants[]` is `{place, binding, connectionId, destinationId, name, type,
-state, reason, unverified, answer, verification, lastDelivery}`. The add-on
+state, reason, unverified, answer, receives, verification, lastDelivery}`. The add-on
 passes `connectionId` and `destinationId` to `connector.notify`. `reason` can
 also be `removed` (the connection is gone) or `no_access`. A chat ID is never
 typed or told: only a chat that the list shows can be granted or tested, and
