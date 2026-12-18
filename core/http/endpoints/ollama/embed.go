@@ -13,8 +13,19 @@ import (
 	"github.com/mudler/xlog"
 )
 
-// EmbedEndpoint handles Ollama-compatible /api/embed and /api/embeddings requests
+// EmbedEndpoint handles Ollama-compatible /api/embed requests
 func EmbedEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, appConfig *config.ApplicationConfig) echo.HandlerFunc {
+	return embedEndpoint(ml, appConfig, false)
+}
+
+// EmbeddingsEndpoint handles Ollama's older /api/embeddings requests. Ollama
+// answers those with the vector of the one prompt under `embedding`, which is
+// what its clients read there, rather than with an `embeddings` list.
+func EmbeddingsEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, appConfig *config.ApplicationConfig) echo.HandlerFunc {
+	return embedEndpoint(ml, appConfig, true)
+}
+
+func embedEndpoint(ml *model.ModelLoader, appConfig *config.ApplicationConfig, single bool) echo.HandlerFunc {
 	return func(c echo.Context) error {
 		input, ok := c.Get(middleware.CONTEXT_LOCALS_KEY_LOCALAI_REQUEST).(*schema.OllamaEmbedRequest)
 		if !ok || input.Model == "" {
@@ -63,6 +74,9 @@ func EmbedEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, appConfi
 			Embeddings:      allEmbeddings,
 			TotalDuration:   totalDuration.Nanoseconds(),
 			PromptEvalCount: promptEvalCount,
+		}
+		if single {
+			resp.Embedding = allEmbeddings[0]
 		}
 
 		middleware.StampUsage(c, input.Model, promptEvalCount, 0)
