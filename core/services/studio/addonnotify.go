@@ -71,7 +71,7 @@ func (c *Connectors) addonBinding(ctx context.Context, b connectors.Binding) Add
 		if ch.Approved {
 			ab.Channels = append(ab.Channels, ch)
 			if ch.ID == ab.Notify.Chat && ch.ID != ch.Label {
-				ab.NotifyLabel = ch.Label
+				ab.NotifyLabel = connectors.ChannelName(ch.Label)
 			}
 		}
 	}

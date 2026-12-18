@@ -4,13 +4,13 @@
 import { useTranslation } from 'react-i18next'
 import Icon from '../Icon'
 import { Button, Tag } from '../ui'
-import { bindingOf, placeLabel } from './placesModel'
+import { bindingOf, channelName, placeLabel } from './placesModel'
 import { placeWords } from './words'
 
 export default function PausedRow({ channel: c, data, busy, onConfirm, onRemove }) {
   const { t } = useTranslation('addons')
   const listed = data.places.find((p) => p.id === c.place)
-  const label = listed ? placeLabel(listed, data, placeWords(t)) : [c.label, bindingOf(data, c.binding)?.name].filter(Boolean).join(' · ')
+  const label = listed ? placeLabel(listed, data, placeWords(t)) : [c.label === c.id ? c.id : channelName(c.label), bindingOf(data, c.binding)?.name].filter(Boolean).join(' · ')
   return (
     <li className="ao-row ao-row--place" data-testid="paused-place">
       <div className="pp-grant pp-grant--paused">

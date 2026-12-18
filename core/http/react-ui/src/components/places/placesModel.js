@@ -145,6 +145,10 @@ export function deliveryProblem(result) {
   return { word, code: word ? '' : reason, detail }
 }
 
+// A channel is shown with its mark, wherever its name came from: the same rule
+// as the server has. A quoted name, chosen by strangers, stays as it is.
+export const channelName = (name) => !name || /^[#\u201c]/.test(name) ? name || '' : `#${name}`
+
 // The channel grants saved before places existed, for one connection of the
 // add-on. `approved` is what the connection offers now. A grant on any other
 // channel is paused until the person confirms it again, which makes a place:

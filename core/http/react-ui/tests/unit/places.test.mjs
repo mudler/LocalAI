@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  chatName, consentOf, currentPlaces, deliveryProblem, grantLabels, groupPlaces, markers, pickOptions, placeLabel, savedChannels, togglePlace, verificationNeed, pickerPlaces, pausedChannels, sentToPlaces, sendsTo,
+  chatName, consentOf, currentPlaces, deliveryProblem, grantLabels, groupPlaces, markers, pickOptions, placeLabel, savedChannels, togglePlace, verificationNeed, pickerPlaces, pausedChannels, sentToPlaces, sendsTo, channelName,
 } from '../../src/components/places/placesModel.js'
 import { undoAllowed } from '../../src/addons/delegationModel.js'
 import { placesRequest } from '../../src/components/places/placesCalls.js'
@@ -160,4 +160,11 @@ test('undo never takes the delegation back while places exist', () => {
 test('removing a saved channel names the connection and the channel', () => {
   const r = placesRequest({ op: 'dropChannel', addonId: 'notes', binding: 'b 1', channel: 'C/2' })
   assert.deepEqual([r.method, r.path, r.headers['X-LocalAI-Confirm']], ['DELETE', '/api/addons/notes/places/channels?binding=b+1&channel=C%2F2', 'notes'])
+})
+
+test('a channel name has its mark once, and a quoted name none', () => {
+  assert.equal(channelName('ops'), '#ops')
+  assert.equal(channelName('#ops'), '#ops')
+  assert.equal(channelName('\u201cops\u201d'), '\u201cops\u201d')
+  assert.equal(channelName(undefined), '')
 })

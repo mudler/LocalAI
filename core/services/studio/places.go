@@ -319,13 +319,12 @@ func (c *Connectors) placesOf(b connectors.Binding, senders []connectors.Sender,
 			out[i].Type = f.kind
 		}
 	}
-	// A channel reads the same wherever its name came from: the person may
-	// have typed the mark, and a platform leaves it out. A quoted name of
-	// strangers stays as it is.
+	// A channel reads the same wherever its name came from.
 	for i := range out {
-		if n := out[i].Name; out[i].Type == PlaceChannel && n != "" && !strings.HasPrefix(n, "#") && !strings.HasPrefix(n, "\u201c") {
-			marked := []rune("#" + n)
-			out[i].Name = string(marked[:min(len(marked), maxPlaceNameRunes)])
+		if out[i].Type == PlaceChannel {
+			if marked := []rune(connectors.ChannelName(out[i].Name)); string(marked) != out[i].Name {
+				out[i].Name = string(marked[:min(len(marked), maxPlaceNameRunes)])
+			}
 		}
 	}
 	slices.SortFunc(out, func(x, y Place) int {

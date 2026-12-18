@@ -557,8 +557,8 @@ func (h *DelegatedHost) connectionView(ctx context.Context, d delegations.Delega
 		if !ch.Approved || ch.ID == "" || !slices.Contains(conn.Channels, ch.ID) {
 			continue
 		}
-		name := ch.Label
-		if name == "" || name == ch.ID {
+		name := connectors.ChannelName(ch.Label)
+		if ch.Label == "" || ch.Label == ch.ID {
 			name = fmt.Sprintf("Channel %d", len(v.Destinations)+1)
 		}
 		v.Destinations = append(v.Destinations, contract.NotificationDestination{DestinationID: channelID(d, b, ch.ID), Name: name})
