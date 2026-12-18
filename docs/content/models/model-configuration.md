@@ -247,10 +247,30 @@ These settings will be used as defaults for all the API calls to the model.
 | `n` | int | `1` | Number of completions to generate |
 | `logprobs` | bool/int | `false` | Return log probabilities of tokens |
 | `top_logprobs` | int | `0` | Number of top logprobs to return per token (0-20) |
-| `logit_bias` | map | `{}` | Map of token IDs to bias values (-100 to 100) |
+| `logit_bias` | map | `{}` | Map of token IDs to bias values (-100 to 100), applied to every request. See [Logit bias](#logit-bias) |
 | `typical_p` | float | `1.0` | Typical sampling parameter |
 | `tfz` | float | `1.0` | Tail free z parameter |
 | `keep` | int | `0` | Number of tokens to keep from the prompt |
+
+#### Logit bias
+
+`logit_bias` changes the score of single tokens before the backend picks the next
+one. `-100` removes a token in practice, and a positive value makes it more likely.
+
+```yaml
+parameters:
+  model: my-model.gguf
+  logit_bias:
+    1234: -100
+    5678: 2.5
+```
+
+LocalAI sends the value of the model config with every request for the model, on
+all APIs. A request can set its own `logit_bias`. LocalAI merges the two, and for
+a token ID that both name, the value of the request wins.
+
+Token IDs belong to the vocabulary of one model. The backend must support
+`logit_bias`: a backend that does not can ignore it or reject the request.
 
 {{% callout style="note" %}}
 The DS4 backend preserves its legacy behavior for omitted or non-positive
