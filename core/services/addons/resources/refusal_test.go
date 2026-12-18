@@ -81,3 +81,38 @@ func TestAddonRefusalIsTheInvalidRequestAnswer(t *testing.T) {
 	_, held := s.bound("wire-1")
 	NewWithT(t).Expect(held).To(BeFalse(), "a refused apply must not keep the operation ID bound")
 }
+
+// busyClient has no free call slot for the preview, and answers the read that
+// follows because a slot is free again by then.
+type busyClient struct{ refusingClient }
+
+func (c *busyClient) Read(context.Context, contract.Envelope) (contract.Result, error) {
+	return contract.Result{}, nil
+}
+
+func (c *busyClient) Preview(context.Context, contract.Envelope) (contract.Preview, error) {
+	return contract.Preview{}, addonruntime.ErrNotSent
+}
+
+// A call the host did not send because the add-on is busy is not a refusal of
+// the request. The typed apply cannot know whether an earlier try of the same
+// operation ID committed, so its outcome is unknown.
+func TestBusyAddonIsNotAnInvalidRequest(t *testing.T) {
+	s, _, _, key := confirmedDeletion(t, func(context.Context, policy.ResourceKey) (bool, error) { return false, nil })
+	client := &busyClient{}
+	inst := addonruntime.Instance{Generation: 1, Client: client}
+	s.o.Runtime = fixedRuntime{inst}
+	actor := contract.Actor{UserID: "bob", CredentialID: "key:bob", Mode: "named-user"}
+	body := json.RawMessage(`{"a":1}`)
+	ctx := context.Background()
+	g := NewWithT(t)
+
+	_, err := s.typedApply(ctx, actor, key, inst, "write", "wire-1", body, contract.Revision{Schema: 1}, "op-1", binding{tool: "databases-write", hash: "h"})
+	var unknown *gateway.OutcomeUnknown
+	g.Expect(errors.As(err, &unknown)).To(BeTrue(), "want an unknown outcome, got %v", err)
+
+	err = s.typedChange(ctx, actor, key, inst, "schema", "wire-2", body, contract.Revision{Schema: 1}, "op-2")
+	g.Expect(errors.Is(err, gateway.ErrUnavailable)).To(BeTrue(), "want unavailable, got %v", err)
+	g.Expect(errors.Is(err, gateway.ErrInvalidRequest)).To(BeFalse(), "got %v", err)
+	g.Expect(client.applies).To(BeZero())
+}

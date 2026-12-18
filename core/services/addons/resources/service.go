@@ -988,6 +988,11 @@ func (s *Service) typedApply(ctx context.Context, actor contract.Actor, key poli
 		if errors.Is(err, contract.ErrRefused) {
 			return gateway.ApplyResult{}, gateway.Refused(err)
 		}
+		if errors.Is(err, addonruntime.ErrNotSent) {
+			// The add-on had no free call slot. An earlier try of this ID
+			// may have committed, and the same call is the recovery.
+			return gateway.ApplyResult{}, &gateway.OutcomeUnknown{OperationID: original}
+		}
 		return gateway.ApplyResult{}, s.previewFailure(ctx, actor, key, cur, err)
 	}
 	if preview.Revision != seen {
@@ -1040,6 +1045,11 @@ func (s *Service) typedApply(ctx context.Context, actor contract.Actor, key poli
 // client reports any non-success the same way, so an add-on that still
 // answers a read made the refusal.
 func (s *Service) previewFailure(ctx context.Context, actor contract.Actor, key policy.ResourceKey, inst addonruntime.Instance, cause error) error {
+	// Nothing reached the add-on, so it refused nothing. The read below would
+	// find a free slot again and call a busy add-on an invalid request.
+	if errors.Is(cause, addonruntime.ErrNotSent) {
+		return unavailable(cause)
+	}
 	args, _ := json.Marshal(map[string]string{gateway.ToolKey: "resource-exists"})
 	env := contract.Envelope{
 		Request:   contract.Request{AddonID: key.AddonID, ResourceID: key.ResourceID, OperationID: randomID("p"), Generation: inst.Generation, Action: "read", Arguments: args},
