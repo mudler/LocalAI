@@ -15,7 +15,7 @@ backend runs on CPU (for wiring tests only), CUDA 13 and Metal.
 
 ## Installing a model
 
-The gallery and the importer install DeepSeek V4 models. For
+The gallery and the importer install DeepSeek V4 and Mistral 5 models. For
 another family, write the model YAML by hand with at least:
 
 ```yaml

@@ -226,13 +226,17 @@ coordinator listens and the workers dial in, the inverse of llama.cpp RPC.
 ## Importer
 
 `core/gallery/importers/ds4.go` (`DS4Importer`) auto-detects ds4 weights by
-matching the `antirez/deepseek-v4-gguf` repo URI or the
-`DeepSeek-V4-Flash-*.gguf` filename pattern. **Registered BEFORE
-`LlamaCPPImporter`** in `defaultImporters` - both match `.gguf` but ds4 is more
-specific, and first-match-wins. The importer emits `backend: ds4`, uses
-`ds4flash.gguf` as the local filename (matches ds4's own CLI default), and
-disables the Go-side automatic tool-parsing fallback (the backend returns
-`ChatDelta.tool_calls` from `ds4-server`, which parses them).
+matching the `antirez/deepseek-v4-gguf`, `antirez/mistral-5-nano-gguf` or
+`antirez/mistral-5-flash-gguf` repo URI, or the `DeepSeek-V4-Flash-*.gguf` /
+`NemoChonk-*-Preview-*.gguf` filename patterns (as a URI base name or in a
+repository's file list). **Registered BEFORE `LlamaCPPImporter`** in
+`defaultImporters` - both match `.gguf` but ds4 is more specific, and
+first-match-wins. The importer emits `backend: ds4` and disables the Go-side
+automatic tool-parsing fallback (the backend returns `ChatDelta.tool_calls`
+from `ds4-server`, which parses them). A DeepSeek V4 file is stored as
+`ds4flash.gguf` (matches ds4's own CLI default); a Mistral 5 file keeps its
+own name. From a Mistral 5 repository with no `quantizations` preference it
+picks the `-MXFP4.gguf` file, the format Mistral ships.
 
 ds4 is also listed in `core/http/endpoints/localai/backend.go`'s pref-only
 slice so the import page (`/app/import-model`) surfaces it as a manual choice for users who

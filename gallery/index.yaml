@@ -21249,6 +21249,46 @@
     - model: deepseek-v4-flash-q4-ssd
     - model: deepseek-v4-flash-q2-mtp
 - url: github:mudler/LocalAI/gallery/virtual.yaml@master
+  name: mistral-5-nano
+  description: |
+    Mistral 5 Nano (NemoChonk-Nano-95B-A7B-Preview), a Mixture-of-Experts
+    model with 95B parameters, 7B active, in Mistral's native tool syntax.
+    Only loadable via the ds4 backend, which runs upstream ds4-server. The
+    default variant keeps the experts in MXFP4, the format Mistral
+    ships (54.49 GiB), for a machine with 128 GB of memory. The
+    mxfp4-q2_k variant converts only the down projections to Q2_K
+    (45.66 GiB), for 64 GB, with a small loss of quality. Allow extra memory
+    for the context and working buffers. Metal or CUDA.
+    See https://github.com/antirez/ds4 for details.
+  license: other
+  urls:
+    - https://huggingface.co/antirez/mistral-5-nano-gguf
+    - https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+  tags:
+    - mistral
+    - ds4
+    - gguf
+    - llm
+    - chat
+  files:
+    - filename: NemoChonk-Nano-95B-A7B-Preview-Q8_0-MXFP4.gguf
+      sha256: e48b54426894d4eb86e13927a19609d6bfef94aacf197681c86a90a049e66d6b
+      uri: huggingface://antirez/mistral-5-nano-gguf/NemoChonk-Nano-95B-A7B-Preview-Q8_0-MXFP4.gguf
+  overrides:
+    backend: ds4
+    function:
+      grammar:
+        disable: true
+    known_usecases:
+      - chat
+    parameters:
+      model: NemoChonk-Nano-95B-A7B-Preview-Q8_0-MXFP4.gguf
+    template:
+      use_tokenizer_template: true
+  variants:
+    - model: mistral-5-nano-mxfp4
+    - model: mistral-5-nano-mxfp4-q2_k
+- url: github:mudler/LocalAI/gallery/virtual.yaml@master
   name: qwopus3.6-35b-a3b-coder-mtp
   description: "# \U0001F31F Qwopus3.6-35B-A3B-v1\n\n## \U0001F4A1 Base Model Overview\n\n**Qwen3.6-35B-A3B** is an advanced hybrid sparse MoE (Mixture-of-Experts) model developed by Alibaba Cloud. It features 35B total parameters with only 3B active parameters per token, ensuring high inference efficiency. Architecturally, it combines Gated DeltaNet linear attention with standard gated attention layers, routing tokens across **256 experts**. It natively supports a massive **262k context window** and is specifically designed for high-performance agentic coding, deep reasoning, and multimodal tasks.\n\n## \U0001F680 Model Refinement & Logic Tuning （Qwopus3.6-35B-A3B-v1）\n\n\U0001FA90**Qwopus3.6-35B-A3B-v1** is a reasoning-enhanced MoE (Mixture of Experts) model fine-tuned on top of **Qwen3.6-35B-A3B**.\n\n### \U0001F6E0 Training Strategy\n\nThe fine-tuning process for this model is structured into **three distinct stages of distributed SFT (Supervised Fine-Tuning)**, progressively scaling reasoning complexity and data diversity. This systematic approach ensures the model inherits the base MoE capabilities while sharpening its logic-handling depth.\n\n...\n"
   license: apache-2.0
@@ -59256,6 +59296,71 @@
       - ssd_streaming
     parameters:
       model: ds4pro.gguf
+- name: mistral-5-nano-mxfp4
+  description: |
+    Mistral 5 Nano (NemoChonk-Nano-95B-A7B-Preview, Q8_0 dense projections
+    and MXFP4 experts, 54.49 GiB), 95B parameters with 7B active. Only
+    loadable via the ds4 backend. This is the format Mistral ships, for a
+    machine with 128 GB of memory; allow extra memory for the context and
+    working buffers. Metal or CUDA. See https://github.com/antirez/ds4.
+  license: other
+  urls:
+    - https://huggingface.co/antirez/mistral-5-nano-gguf
+    - https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+  tags:
+    - mistral
+    - ds4
+    - gguf
+    - llm
+    - chat
+  files:
+    - filename: NemoChonk-Nano-95B-A7B-Preview-Q8_0-MXFP4.gguf
+      sha256: e48b54426894d4eb86e13927a19609d6bfef94aacf197681c86a90a049e66d6b
+      uri: huggingface://antirez/mistral-5-nano-gguf/NemoChonk-Nano-95B-A7B-Preview-Q8_0-MXFP4.gguf
+  overrides:
+    backend: ds4
+    function:
+      grammar:
+        disable: true
+    known_usecases:
+      - chat
+    parameters:
+      model: NemoChonk-Nano-95B-A7B-Preview-Q8_0-MXFP4.gguf
+    template:
+      use_tokenizer_template: true
+- name: mistral-5-nano-mxfp4-q2_k
+  description: |
+    Mistral 5 Nano (NemoChonk-Nano-95B-A7B-Preview, Q8_0 dense projections,
+    MXFP4 up and Q2_K down experts, 45.66 GiB), 95B parameters with 7B
+    active. Only loadable via the ds4 backend. Converting just the down
+    projections saves almost 9 GiB for a 64 GB machine, with a small
+    difference in quality; allow extra memory for the context and working
+    buffers. Metal or CUDA. See https://github.com/antirez/ds4.
+  license: other
+  urls:
+    - https://huggingface.co/antirez/mistral-5-nano-gguf
+    - https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+  tags:
+    - mistral
+    - ds4
+    - gguf
+    - llm
+    - chat
+  files:
+    - filename: NemoChonk-Nano-95B-A7B-Preview-Q8_0-MXFP4-Q2_K.gguf
+      sha256: e935991be58f1984d767266063a83bf953249ddfc07d1a5d473ca23afb7dd42a
+      uri: huggingface://antirez/mistral-5-nano-gguf/NemoChonk-Nano-95B-A7B-Preview-Q8_0-MXFP4-Q2_K.gguf
+  overrides:
+    backend: ds4
+    function:
+      grammar:
+        disable: true
+    known_usecases:
+      - chat
+    parameters:
+      model: NemoChonk-Nano-95B-A7B-Preview-Q8_0-MXFP4-Q2_K.gguf
+    template:
+      use_tokenizer_template: true
 - url: github:mudler/LocalAI/gallery/virtual.yaml@master
   name: parakeet-cpp-tdt_ctc-110m
   description: |
