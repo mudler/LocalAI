@@ -1285,7 +1285,8 @@
     },
     "why": {
       "expired": "Menunggu lebih dari sehari. Tidak ada yang disimpan.",
-      "stale": "Berkas berubah setelah usulan dibuat, jadi tidak ada yang disimpan."
+      "stale": "Berkas berubah setelah usulan dibuat, jadi tidak ada yang disimpan.",
+      "staleDelivery": "Tujuan berubah setelah usulan ini, jadi tidak ada yang disimpan."
     },
     "askAgain": "Minta lagi",
     "askAgainText": "Tolong usulkan perubahan ini lagi, berkas sudah berubah sejak itu: {{summary}} ({{target}})",

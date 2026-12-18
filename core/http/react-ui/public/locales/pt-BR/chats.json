@@ -1285,7 +1285,8 @@
     },
     "why": {
       "expired": "Aguardou mais de um dia. Nada foi salvo.",
-      "stale": "O arquivo mudou depois da proposta, então nada foi salvo."
+      "stale": "O arquivo mudou depois da proposta, então nada foi salvo.",
+      "staleDelivery": "Os destinos mudaram depois desta proposta, então nada foi salvo."
     },
     "askAgain": "Pedir de novo",
     "askAgainText": "Por favor, proponha esta alteração de novo; o arquivo mudou desde então: {{summary}} ({{target}})",

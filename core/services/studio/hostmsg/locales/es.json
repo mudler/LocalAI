@@ -227,6 +227,7 @@
   "delivery.confirm": "Confirmar",
   "delivery.cancel": "Cancelar",
   "delivery.done": "Hecho.",
+  "delivery.stale": "Los destinos cambiaron después de esta propuesta, así que no se guardó nada. Vuelve a pedirlo si aún lo quieres.",
   "delivery.test_failed": "Guardado, pero el primer mensaje no llegó. Revisa el lugar en la página del complemento.",
   "delivery.arrived": "Los mensajes de {name} ahora te llegan aquí.",
   "delivery.place.own": "tu chat",

@@ -227,6 +227,7 @@
   "delivery.confirm": "Confirmer",
   "delivery.cancel": "Annuler",
   "delivery.done": "C'est fait.",
+  "delivery.stale": "Les destinations ont changé depuis cette proposition, rien n’a donc été enregistré. Redemandez-le si vous le voulez toujours.",
   "delivery.test_failed": "Enregistré, mais le premier message n'est pas arrivé. Vérifiez la destination sur la page du module.",
   "delivery.arrived": "Les messages de {name} vous parviennent désormais ici.",
   "delivery.place.own": "votre conversation",

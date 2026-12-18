@@ -40,6 +40,10 @@ export const writesElsewhere = (p) => p?.kind === 'knowledge' || isVoiceProfile(
 // the delete button of the Voice library.
 export const isVoiceProfile = (p) => p?.kind === 'voice_profile'
 
+// The sentence under a proposal that did not apply. A delivery change writes no
+// file, so an outdated one has words of its own.
+export const changeWhyKey = (kind, p) => `changes.why.${kind === 'stale' && isDelivery(p) ? 'staleDelivery' : kind}`
+
 // A delivery proposal adds or removes a place where an add-on may reach the
 // person. Only their confirmation, from their own tab, writes it.
 export const isDelivery = (p) => p?.kind === 'delivery'

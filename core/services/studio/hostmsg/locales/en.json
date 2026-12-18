@@ -227,6 +227,7 @@
   "delivery.confirm": "Confirm",
   "delivery.cancel": "Cancel",
   "delivery.done": "Done.",
+  "delivery.stale": "The places changed after this was proposed, so nothing was saved. Ask again if you still want it.",
   "delivery.test_failed": "Saved, but the first message did not arrive. Check the place on the add-on's page.",
   "delivery.arrived": "Messages from {name} now reach you here.",
   "delivery.place.own": "your chat",

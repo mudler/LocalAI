@@ -1285,7 +1285,8 @@
     },
     "why": {
       "expired": "Elle a attendu plus d'un jour. Rien n'a été enregistré.",
-      "stale": "Le fichier a changé après la proposition : rien n'a été enregistré."
+      "stale": "Le fichier a changé après la proposition : rien n'a été enregistré.",
+      "staleDelivery": "Les destinations ont changé depuis cette proposition, rien n’a donc été enregistré."
     },
     "askAgain": "Redemander",
     "askAgainText": "Merci de proposer à nouveau cette modification, le fichier a changé entre-temps : {{summary}} ({{target}})",

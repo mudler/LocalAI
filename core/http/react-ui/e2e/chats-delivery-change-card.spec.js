@@ -49,6 +49,14 @@ async function open(page, change) {
   return s
 }
 
+test('says that the places changed when the change is out of date', async ({ page }) => {
+  const s = await serve(page)
+  s.status = 'stale'
+  await page.goto('/app/chats/c1')
+  await expect(card(page)).toHaveAttribute('data-state', 'stale')
+  await expect(card(page).getByTestId('change-why')).toHaveText('The places changed after this was proposed, so nothing was saved.')
+})
+
 test('shows the add-on, the place, before and after, and confirms from the tab', async ({ page }) => {
   const s = await open(page)
   await expect(card(page)).toContainText('Send Notes messages to ops · Bender?')

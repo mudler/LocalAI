@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/mudler/LocalAI/core/http/auth"
 	"github.com/mudler/LocalAI/core/services/addons/delegations"
@@ -51,13 +52,15 @@ func (s *Service) registerDeliveryTools() error {
 	return s.builtins.Register(builtins.Tool{
 		ID: deliveryToolName, Label: "Add-on delivery", Description: deliveryDescription, Unlisted: true,
 		Build: func(ctx context.Context, c builtins.Chat) (session.Tool, bool, string) {
+			// The proposals that already have a card in this turn.
+			carded := &sync.Map{}
 			addons, why := s.deliveryAddons(ctx, c)
 			if len(addons) == 0 {
 				return session.Tool{}, false, why
 			}
 			return session.Tool{Description: deliveryDescription, Schema: json.RawMessage(deliverySchema),
 				Run: func(ctx context.Context, raw json.RawMessage) (string, error) {
-					return s.connectors.deliveryTool(ctx, c, raw)
+					return s.connectors.deliveryTool(ctx, c, carded, raw)
 				}}, true, ""
 		},
 	})
@@ -164,7 +167,7 @@ func (c *Connectors) deliveryAsker(ctx context.Context, chat builtins.Chat) (del
 	return a, nil
 }
 
-func (c *Connectors) deliveryTool(ctx context.Context, chat builtins.Chat, raw json.RawMessage) (string, error) {
+func (c *Connectors) deliveryTool(ctx context.Context, chat builtins.Chat, carded *sync.Map, raw json.RawMessage) (string, error) {
 	var in deliveryArgs
 	if err := json.Unmarshal(raw, &in); err != nil {
 		return "", fmt.Errorf("%w: %v", errToolArguments, err)
@@ -224,7 +227,7 @@ func (c *Connectors) deliveryTool(ctx context.Context, chat builtins.Chat, raw j
 		if err != nil {
 			return "", err
 		}
-		return c.proposeDelivery(ctx, chat, ask, a, in)
+		return c.proposeDelivery(ctx, chat, ask, carded, a, in)
 	}
 	return "", errors.New(`action must be "list", "places" or "propose"`)
 }
@@ -480,7 +483,7 @@ func keepPlaces(in []Place, keep func(Place) bool) []Place {
 	return out
 }
 
-func (c *Connectors) proposeDelivery(ctx context.Context, chat builtins.Chat, ask deliveryAsk, addon MessagingAddon, in deliveryArgs) (string, error) {
+func (c *Connectors) proposeDelivery(ctx context.Context, chat builtins.Chat, ask deliveryAsk, carded *sync.Map, addon MessagingAddon, in deliveryArgs) (string, error) {
 	switch in.Answer {
 	case "", delegations.AnswerMe, delegations.AnswerVerified, delegations.AnswerEveryone:
 	default:
@@ -584,12 +587,18 @@ func (c *Connectors) proposeDelivery(ctx context.Context, chat builtins.Chat, as
 		summary = fmt.Sprintf("Change who may answer %s in %s from %s to %s", addon.Name, place,
 			english.T("delivery.who."+content.OldAnswer), english.T("delivery.who."+content.Answer))
 	}
-	p, err := c.svc.changes.Propose(ctx, ProposeInput{User: ask.owner, Agent: chat.AgentID, Source: src,
+	p, repeat, err := c.svc.changes.proposeOnce(ctx, ProposeInput{User: ask.owner, Agent: chat.AgentID, Source: src,
 		Kind: string(contract.ChangeDelivery), Scope: string(contract.ScopeUser), Target: addon.ID, Content: string(raw), Summary: summary})
 	if err != nil {
 		return "", changeErr(err)
 	}
-	session.SetToolCard(ctx, session.ToolCard{Kind: ChangeProposalCardKind, ID: p.ID})
+	// A model may make the same call twice: one card for each answer.
+	if _, shown := carded.LoadOrStore(p.ID, true); !shown {
+		session.SetToolCard(ctx, session.ToolCard{Kind: ChangeProposalCardKind, ID: p.ID})
+	}
+	if repeat {
+		return fmt.Sprintf("Already proposed: %s. It waits for the person's confirmation, and no second proposal was made. Nothing changes yet. Do not say it is done.", p.Summary), nil
+	}
 	// The ID stays out of what the model reads: with authentication off, a
 	// program that knows it could send the confirmation of the web page.
 	head := fmt.Sprintf("Proposal stored: %s. Nothing changes yet, and it expires in 24 hours. Do not say it is done.", p.Summary)

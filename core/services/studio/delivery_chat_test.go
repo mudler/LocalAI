@@ -42,6 +42,7 @@ var _ = Describe("delivery places from a chat", func() {
 		hold chan struct{}
 		// noConnectors takes the connections feature from the account.
 		noConnectors *atomic.Bool
+		twice        *atomic.Bool
 	}
 
 	// setup is a Slack bot: U1 is the owner, U2 a verified person, U3 an
@@ -57,9 +58,13 @@ var _ = Describe("delivery places from a chat", func() {
 		DeferCleanup(rt.Close)
 		store, err := delegations.NewFileStore("")
 		Expect(err).NotTo(HaveOccurred())
-		x := &rig{slack: f, store: store, call: new(string), noConnectors: &atomic.Bool{}}
+		x := &rig{slack: f, store: store, call: new(string), noConnectors: &atomic.Bool{}, twice: &atomic.Bool{}}
 		script := func(workspace.Actor, string) []studiotest.ToolStep {
-			return []studiotest.ToolStep{{Block: x.hold}, {Tool: "delivery", Args: *x.call}, {Say: "Done talking."}}
+			steps := []studiotest.ToolStep{{Block: x.hold}, {Tool: "delivery", Args: *x.call}}
+			if x.twice.Load() {
+				steps = append(steps, studiotest.ToolStep{Tool: "delivery", Args: *x.call})
+			}
+			return append(steps, studiotest.ToolStep{Say: "Done talking."})
 		}
 		sh := newShared()
 		sh.deps = func(d *studio.Deps) {
@@ -583,6 +588,63 @@ var _ = Describe("delivery places from a chat", func() {
 			Expect(confirm(x, alice, p.ID)).To(HaveOccurred())
 			Expect(places(x)).To(BeEmpty())
 		})
+	})
+
+	It("shows one card for a change that the model proposes twice", func() {
+		x := setup()
+		x.twice.Store(true)
+		*x.call = `{"action":"propose","op":"add","addon":"Notes","place":"ops"}`
+		rec, err := x.r.svc.CreateAs(ctx, alice, studio.CreateInput{Model: "m"}, studio.Origin{})
+		Expect(err).NotTo(HaveOccurred())
+		cards := func() []string {
+			var out []string
+			for _, e := range toolEntries(x.r.svc, alice, rec.ID) {
+				if e.Card != nil {
+					out = append(out, e.Card.ID)
+				}
+			}
+			return out
+		}
+		send := func(calls int) {
+			GinkgoHelper()
+			_, err := x.r.svc.Send(ctx, alice, rec.ID, "go")
+			Expect(err).NotTo(HaveOccurred())
+			waitFor("the tool calls", func() bool { return len(results(x)) == calls })
+			idle(x.r.svc, alice, rec.ID)
+		}
+		send(2)
+		p := pending(x)
+		Expect(results(x)[1].Out).To(And(ContainSubstring("Already proposed"), ContainSubstring("Nothing changes yet")))
+		Expect(cards()).To(Equal([]string{p.ID}))
+
+		// Asked again later: the same proposal, shown once beside that answer.
+		x.twice.Store(false)
+		for i := range contract.MaxChangesPerHour {
+			send(3 + i)
+		}
+		Expect(pending(x).ID).To(Equal(p.ID), "a repeat does not use up the hourly limit")
+		Expect(cards()).To(HaveLen(1 + contract.MaxChangesPerHour))
+		Expect(cards()).To(HaveEach(p.ID))
+	})
+
+	It("writes one confirmation in a messaging app for the same request", func() {
+		x := setup()
+		turn(x, "D1", "U1", addHere)
+		waitFor("the confirmation", said(x, "D1", "confirm "))
+		Expect(turn(x, "D1", "U1", addHere)).To(ContainSubstring("Already proposed"))
+		pending(x)
+		Expect(slices.DeleteFunc(texts(x), func(t string) bool { return !strings.Contains(t, `"confirm `) })).To(HaveLen(1))
+	})
+
+	It("says that the places changed when a confirmation is too old", func() {
+		x := setup()
+		turn(x, "D1", "U1", addHere)
+		p := pending(x)
+		waitFor("the confirmation", said(x, "D1", "confirm "+studio.ChangeCode(p.ID)))
+		_, _, err := x.r.conns.GrantPlace(ctx, alice, "notes", studio.PlaceChoice{PlaceID: studio.PlaceIDOf(x.b.ID, "C2")})
+		Expect(err).NotTo(HaveOccurred())
+		x.slack.Push(slackApp, slacktest.DM("D1", "U1", "confirm "+studio.ChangeCode(p.ID)))
+		waitFor("the refusal", said(x, "D1", "The places changed after this was proposed, so nothing was saved."))
 	})
 
 	It("is offered on the web without a chat to mean by here, and never to unattended runs", func() {

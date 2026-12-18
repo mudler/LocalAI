@@ -227,6 +227,7 @@
   "delivery.confirm": "Bestätigen",
   "delivery.cancel": "Abbrechen",
   "delivery.done": "Erledigt.",
+  "delivery.stale": "Die Ziele haben sich seit dem Vorschlag geändert, daher wurde nichts gespeichert. Frag erneut, wenn du es noch willst.",
   "delivery.test_failed": "Gespeichert, aber die erste Nachricht ist nicht angekommen. Prüfe den Ort auf der Seite des Add-ons.",
   "delivery.arrived": "Nachrichten von {name} erreichen dich jetzt hier.",
   "delivery.place.own": "dein Chat",

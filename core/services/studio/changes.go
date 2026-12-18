@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -64,6 +65,7 @@ type Changes struct {
 	store proposals.Store
 	gate  proposals.Gate
 	kinds *proposals.Kinds
+	once  sync.Mutex
 }
 
 func newChanges(s *Service) (*Changes, error) {
@@ -172,6 +174,27 @@ func cleanSummary(s string) string {
 		s = string([]rune(s)[:maxSummaryRunes])
 	}
 	return s
+}
+
+// proposeOnce is Propose, except that a change that already waits, asked for
+// in the same place with the same content, is returned instead of stored
+// again, and repeat is true. It does not count against the hourly limit.
+func (c *Changes) proposeOnce(ctx context.Context, in ProposeInput) (p contract.ChangeProposal, repeat bool, err error) {
+	// Two calls of one answer may run at once.
+	c.once.Lock()
+	defer c.once.Unlock()
+	waiting, err := c.store.List(ctx, principal(in.User), contract.ProposalPending)
+	if err != nil {
+		return p, false, err
+	}
+	now := c.s.now()
+	for _, w := range waiting {
+		if string(w.Kind) == in.Kind && w.Content == in.Content && w.Source == in.Source && w.Proposer == "" && now.Before(w.Expires) {
+			return w, true, nil
+		}
+	}
+	p, err = c.Propose(ctx, in)
+	return p, false, err
 }
 
 // Propose stores a proposal. It changes no file.

@@ -1285,7 +1285,8 @@
     },
     "why": {
       "expired": "Ha atteso più di un giorno. Non è stato salvato nulla.",
-      "stale": "Il file è cambiato dopo la proposta, quindi non è stato salvato nulla."
+      "stale": "Il file è cambiato dopo la proposta, quindi non è stato salvato nulla.",
+      "staleDelivery": "Le destinazioni sono cambiate dopo questa proposta, quindi non è stato salvato nulla."
     },
     "askAgain": "Chiedi di nuovo",
     "askAgainText": "Per favore proponi di nuovo questa modifica, il file è cambiato nel frattempo: {{summary}} ({{target}})",

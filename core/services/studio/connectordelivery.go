@@ -3,6 +3,7 @@ package studio
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 
@@ -114,6 +115,9 @@ func (c *Connectors) confirmDelivery(ctx context.Context, b connectors.Binding, 
 	ctx, done := withDeliveryResult(ctx)
 	if _, err := c.svc.changes.Confirm(ctx, b.Owner, p.ID); err != nil {
 		c.svc.changes.audit(ctx, proposals.ActionRefuse, p, 0, "confirm failed; "+byTextFrom(m.SenderID))
+		if errors.Is(err, ErrTargetChanged) {
+			return v.T("delivery.stale")
+		}
 		return v.T("proposal.failed", "error", changeErr(err))
 	}
 	switch {

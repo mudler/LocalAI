@@ -1661,7 +1661,8 @@
     },
     "why": {
       "expired": "Bir günden fazla bekledi. Hiçbir şey kaydedilmedi.",
-      "stale": "Dosya bu önerildikten sonra değişti, bu yüzden hiçbir şey kaydedilmedi."
+      "stale": "Dosya bu önerildikten sonra değişti, bu yüzden hiçbir şey kaydedilmedi.",
+      "staleDelivery": "Bu öneriden sonra hedefler değişti, bu yüzden hiçbir şey kaydedilmedi."
     },
     "askAgain": "Yeniden iste",
     "askAgainText": "Lütfen bu değişikliği yeniden öner, dosya o zamandan beri değişti: {{summary}} ({{target}})",

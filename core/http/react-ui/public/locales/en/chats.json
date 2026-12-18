@@ -1661,7 +1661,8 @@
     },
     "why": {
       "expired": "It waited more than a day. Nothing was saved.",
-      "stale": "The file changed after this was proposed, so nothing was saved."
+      "stale": "The file changed after this was proposed, so nothing was saved.",
+      "staleDelivery": "The places changed after this was proposed, so nothing was saved."
     },
     "askAgain": "Ask again",
     "askAgainText": "Please propose this change again, the file has changed since: {{summary}} ({{target}})",

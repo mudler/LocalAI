@@ -227,6 +227,7 @@
   "delivery.confirm": "Conferma",
   "delivery.cancel": "Annulla",
   "delivery.done": "Fatto.",
+  "delivery.stale": "Le destinazioni sono cambiate dopo questa proposta, quindi non è stato salvato nulla. Chiedilo di nuovo se lo vuoi ancora.",
   "delivery.test_failed": "Salvato, ma il primo messaggio non è arrivato. Controlla il luogo nella pagina dell'add-on.",
   "delivery.arrived": "I messaggi di {name} ora ti raggiungono qui.",
   "delivery.place.own": "la tua chat",

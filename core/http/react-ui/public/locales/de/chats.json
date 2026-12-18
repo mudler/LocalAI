@@ -1285,7 +1285,8 @@
     },
     "why": {
       "expired": "Sie hat mehr als einen Tag gewartet. Nichts wurde gespeichert.",
-      "stale": "Die Datei hat sich seit dem Vorschlag geändert, daher wurde nichts gespeichert."
+      "stale": "Die Datei hat sich seit dem Vorschlag geändert, daher wurde nichts gespeichert.",
+      "staleDelivery": "Die Ziele haben sich seit dem Vorschlag geändert, daher wurde nichts gespeichert."
     },
     "askAgain": "Erneut anfragen",
     "askAgainText": "Bitte schlage diese Änderung noch einmal vor, die Datei hat sich inzwischen geändert: {{summary}} ({{target}})",

@@ -1285,7 +1285,8 @@
     },
     "why": {
       "expired": "Esperó más de un día. No se guardó nada.",
-      "stale": "El archivo cambió después de la propuesta, así que no se guardó nada."
+      "stale": "El archivo cambió después de la propuesta, así que no se guardó nada.",
+      "staleDelivery": "Los destinos cambiaron después de esta propuesta, así que no se guardó nada."
     },
     "askAgain": "Pedir de nuevo",
     "askAgainText": "Por favor, propón este cambio de nuevo; el archivo ha cambiado desde entonces: {{summary}} ({{target}})",

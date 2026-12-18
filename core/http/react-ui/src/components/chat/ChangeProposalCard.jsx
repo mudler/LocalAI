@@ -3,7 +3,7 @@ import { Suspense, useCallback, useContext, useEffect, useId, useMemo, useState 
 import { Link } from 'react-router-dom'
 import { agentCollectionsApi, chatChangesApi, filesApi } from '../../utils/api'
 import {
-  appliedReceiptKey, byteText, CHANGES_EVENT, changeProposalView, estimatePassages, KNOWLEDGE_MAX_BYTES, knowledgeEntryText, isDelivery, deliveryFields, deliveryPlace, isPluginAction, isVoiceProfile, KNOWN_KINDS, KNOWN_SCOPES, previewLines, proposalProject, proposalProposer, scopeOfProposal, sourceOfProposal,
+  appliedReceiptKey, byteText, changeWhyKey, CHANGES_EVENT, changeProposalView, estimatePassages, KNOWLEDGE_MAX_BYTES, knowledgeEntryText, isDelivery, deliveryFields, deliveryPlace, isPluginAction, isVoiceProfile, KNOWN_KINDS, KNOWN_SCOPES, previewLines, proposalProject, proposalProposer, scopeOfProposal, sourceOfProposal,
   pluginActionFields, targetPath, timeLeft, voiceProfileFields, writesElsewhere,
 } from '../../utils/changeProposal'
 import { diffLines, diffStats, withContext } from '../../utils/lineDiff'
@@ -333,7 +333,7 @@ export default function ChangeProposalCard({ id, initial, t, tick = 0 }) {
             {voided && <span data-testid="change-voided">{t('changes.fromOther.voided', { name: proposer })}{' '}</span>}
             <span data-testid="change-summary">{voided ? t('changes.fromOther.noteFor', { project: projectName || t('changes.fromOther.thisProject') }) : summary}</span>
           </p>
-          {(view.kind === 'expired' || view.kind === 'stale') && <p className="cx-help" data-testid="change-why">{t(voided ? 'changes.fromOther.why' : `changes.why.${view.kind}`)}</p>}
+          {(view.kind === 'expired' || view.kind === 'stale') && <p className="cx-help" data-testid="change-why">{t(voided ? 'changes.fromOther.why' : changeWhyKey(view.kind, p))}</p>}
           {alert}
         </div>
         {again && (
