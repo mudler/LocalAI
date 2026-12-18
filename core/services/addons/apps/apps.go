@@ -328,7 +328,7 @@ type App struct {
 	// RunToolsSince is the first generation of the unbroken run of installed
 	// versions, up to this one, that take runs that follow the agent's tools;
 	// 0 when this one does not.
-	RunToolsSince uint64 `json:"runToolsSince,omitempty"`
+	RunToolsSince uint64 `json:"-"`
 	// JobsTool is the tool that runs the background jobs of the add-on's
 	// commands (capabilities.executionProvider.jobs), or empty: the add-on
 	// cannot run them. Not part of the apps API.
