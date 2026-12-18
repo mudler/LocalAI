@@ -1,11 +1,13 @@
 /* Layout */
+/* No stacking context and no background here: sheets and dialogs are portaled
+   to <body>, so a context would hold the toasts inside the shell under their
+   veils. The page background layer (z-index -1) then paints over the canvas,
+   which takes its color from <body>. */
 .app-layout {
-  isolation: isolate;
   overflow-x: clip;
   display: flex;
   min-height: 100vh;
   min-height: 100dvh;
-  background-color: var(--color-bg-primary);
 }
 
 .main-content {
