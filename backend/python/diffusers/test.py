@@ -449,6 +449,23 @@ class TestDeviceSelection(unittest.TestCase):
     def test_mps_overrides(self):
         self.assertEqual(backend.select_device(False, None, True, False, True), "mps")
 
+    def test_xpu_available(self):
+        self.assertEqual(backend.select_device(False, None, False, True, False), "xpu")
+
+    def test_xpu_unavailable_fallback(self):
+        self.assertEqual(backend.select_device(False, None, False, False, False), "cpu")
+
+    def test_xpu_detection_with_mock_torch(self):
+        import torch
+
+        with patch.object(torch, "xpu", create=True) as mock_xpu:
+            mock_xpu.is_available.return_value = True
+            mock_xpu.get_device_name.return_value = "Intel Arc A770"
+            xpu_avail = True and hasattr(torch, "xpu") and torch.xpu.is_available()
+            self.assertTrue(xpu_avail)
+            self.assertEqual(backend.select_device(False, None, False, xpu_avail, False), "xpu")
+            self.assertEqual(torch.xpu.get_device_name(0), "Intel Arc A770")
+
 
 class TestWritePcmWav(unittest.TestCase):
     def test_writes_clipped_float_samples_as_mono_pcm(self):
