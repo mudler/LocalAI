@@ -101,6 +101,9 @@ export const engineSettingsApi = {
 
 // Models API
 export const modelsApi = {
+  // Dry-run the install of a gallery entry (admin only). Nothing is installed.
+  // body: { entry, base_config?, probe? }; the answer is a SimulateReport.
+  simulate: (body, options) => postJSON('/models/simulate', body, options),
   list: (params) => fetchJSON(buildUrl(API_CONFIG.endpoints.models, params)),
   // Remote sources (Hugging Face and the sources that add-ons provide). params
   // come from remoteSearchParams().

@@ -736,6 +736,8 @@ export default function ImportModel() {
         }
       />
 
+      <p><Link to="/app/gallery-simulator" data-testid="import-simulator-link">{t('models:simulator.openLink')}</Link></p>
+
       {!isYaml && <ToolSteps steps={steps} current={current} label={t('steps.label')} />}
 
       {/* Both tabs import through the same job, so one place shows it. */}
