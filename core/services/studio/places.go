@@ -22,7 +22,8 @@ import (
 
 // The types of a place.
 const (
-	// PlaceChannel is a channel listed on the connection.
+	// PlaceChannel is a channel that is listed on the connection or that the
+	// platform reports.
 	PlaceChannel = "channel"
 	// PlaceGroup is a chat that is not known to be one-to-one: a group or a
 	// channel where the bot received a message.
@@ -191,10 +192,11 @@ func (c *Connectors) Places(ctx context.Context, owner string, q PlaceQuery) ([]
 			if reason != "" {
 				p.State, p.Reason = PlaceUnavailable, reason
 			}
-			// A chat only seen in the log may be one of strangers: it is
-			// never suggested.
+			// A chat only seen in the log or only reported by the platform may
+			// be one of strangers: it is never suggested.
 			chosen := p.Chat == b.NotifyChat
-			if rank := agentRank(b.AgentID); rank > 0 && p.State == PlaceOK && !p.Unknown && (chosen || p.Type != PlaceGroup) {
+			_, onConnection := b.FindChannel(p.Chat)
+			if rank := agentRank(b.AgentID); rank > 0 && p.State == PlaceOK && !p.Unknown && (chosen || onConnection || p.Type == PlaceOwn || p.Type == PlaceDirect) {
 				rank *= 4
 				switch {
 				case chosen:
@@ -281,7 +283,7 @@ func (c *Connectors) placesOf(b connectors.Binding, senders []connectors.Sender,
 		}
 	}
 	for _, l := range listed {
-		found = append(found, foundChat{chat: l.ID, name: l.Name, kind: PlaceGroup, platform: true})
+		found = append(found, foundChat{chat: l.ID, name: l.Name, kind: PlaceChannel, platform: true})
 	}
 
 	rank := map[string]int{PlaceOwn: 0, PlaceDirect: 1, PlaceChannel: 2, PlaceGroup: 3}
@@ -315,6 +317,15 @@ func (c *Connectors) placesOf(b connectors.Binding, senders []connectors.Sender,
 		out[i].Unknown = out[i].Unknown && (f.stranger || f.platform)
 		if rank[f.kind] < rank[out[i].Type] {
 			out[i].Type = f.kind
+		}
+	}
+	// A channel reads the same wherever its name came from: the person may
+	// have typed the mark, and a platform leaves it out. A quoted name of
+	// strangers stays as it is.
+	for i := range out {
+		if n := out[i].Name; out[i].Type == PlaceChannel && n != "" && !strings.HasPrefix(n, "#") && !strings.HasPrefix(n, "\u201c") {
+			marked := []rune("#" + n)
+			out[i].Name = string(marked[:min(len(marked), maxPlaceNameRunes)])
 		}
 	}
 	slices.SortFunc(out, func(x, y Place) int {

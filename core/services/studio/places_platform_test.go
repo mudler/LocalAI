@@ -103,7 +103,7 @@ var _ = Describe("places the platform reports", func() {
 		Expect(issues).To(BeEmpty())
 		Expect(got).To(HaveLen(3))
 		Expect(got["b1 C1"]).To(And(HaveField("Type", studio.PlaceChannel), HaveField("Name", "#ops"), HaveField("Unverified", true)))
-		Expect(got["b1 C2"]).To(And(HaveField("Type", studio.PlaceGroup), HaveField("Name", "newroom"), HaveField("Unverified", true), HaveField("Suggested", false), HaveField("Unknown", false)))
+		Expect(got["b1 C2"]).To(And(HaveField("Type", studio.PlaceChannel), HaveField("Name", "#newroom"), HaveField("Unverified", true), HaveField("Suggested", false), HaveField("Unknown", false)))
 		// Only strangers wrote there: the platform does not make it accepted.
 		Expect(got["b1 C3"]).To(And(HaveField("Unknown", true), HaveField("Name", "\u201clab\u201d")))
 	})

@@ -336,11 +336,11 @@ var _ = Describe("places granted to add-ons", func() {
 			return out
 		}
 		x.slack.AddChannel(slackBot, slacktest.Channel{ID: "C5", Name: "early"})
-		Expect(named(false)).To(ContainElement("early"))
+		Expect(named(false)).To(ContainElement("#early"))
 		x.slack.AddChannel(slackBot, slacktest.Channel{ID: "C6", Name: "late"})
 		x.r.sh.clock.Advance(10 * time.Second)
-		Expect(named(false)).NotTo(ContainElement("late"))
-		Expect(named(true)).To(ContainElement("late"))
+		Expect(named(false)).NotTo(ContainElement("#late"))
+		Expect(named(true)).To(ContainElement("#late"))
 	})
 
 	It("still ignores every other message of the people who may answer", func() {

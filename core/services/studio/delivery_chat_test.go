@@ -439,7 +439,7 @@ var _ = Describe("delivery places from a chat", func() {
 		Expect(p.Content).To(ContainSubstring(`"oldAnswer":"me"`))
 		Expect(p.Summary).To(And(ContainSubstring("from only you"), ContainSubstring("to everyone")))
 		waitFor("the confirmation", said(x, "D1", "from only you to everyone"))
-		Expect(said(x, "D1", "Now: ops · Bender (only you). After: ops · Bender (everyone in the chat)")()).To(BeTrue(), "%q", texts(x))
+		Expect(said(x, "D1", "Now: #ops · Bender (only you). After: #ops · Bender (everyone in the chat)")()).To(BeTrue(), "%q", texts(x))
 	})
 
 	// A model that leaves a field out must not read the answer as "done".
@@ -661,7 +661,7 @@ var _ = Describe("delivery places from a chat", func() {
 			Expect(i).To(BeNumerically(">=", 0), out)
 			return lines[i]
 		}
-		Expect(line("ops")).To(ContainSubstring("not a default place"))
+		Expect(line("#ops")).To(ContainSubstring("not a default place"))
 		Expect(line("LocalAI notifications")).To(And(ContainSubstring("default place"), Not(ContainSubstring("not a default"))))
 	})
 
