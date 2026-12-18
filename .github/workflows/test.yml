@@ -286,6 +286,19 @@ jobs:
             Start-Sleep -Seconds (10 * $i)
           }
           if (-not (Test-Path $shim)) { exit 1 }
+      # The Git for Windows of the runner no longer ships unzip, and the
+      # protoc target of the Makefile needs it. The Chocolatey feed answers
+      # 503 now and then and choco can still exit with 0, so check the shim.
+      - name: Install unzip
+        run: |
+          $shim = Join-Path $env:ChocolateyInstall 'bin\unzip.exe'
+          foreach ($i in 1..5) {
+            choco install unzip -y
+            if (Test-Path $shim) { break }
+            Write-Host "unzip is not installed (try $i of 5)"
+            Start-Sleep -Seconds (10 * $i)
+          }
+          if (-not (Test-Path $shim)) { throw 'unzip is not installed' }
       # The ffmpeg specs of pkg/utils run the real binary.
       - name: Install ffmpeg
         run: |

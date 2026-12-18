@@ -133,6 +133,10 @@
       "path": "backend/go/magpie-tts-cpp/",
       "os": ["linux", "darwin"]
     },
+    "meshremesh": {
+      "path": "backend/go/meshremesh/",
+      "os": ["linux", "darwin"]
+    },
     "mlx": {
       "path": "backend/python/mlx/",
       "os": ["linux", "darwin"]
@@ -235,6 +239,10 @@
     },
     "silero-vad": {
       "path": "backend/go/silero-vad/",
+      "os": ["linux", "darwin"]
+    },
+    "skintokenscpp": {
+      "path": "backend/go/skintokenscpp/",
       "os": ["linux", "darwin"]
     },
     "speaker-recognition": {

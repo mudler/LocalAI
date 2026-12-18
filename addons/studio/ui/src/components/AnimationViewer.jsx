@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { useEffect, useRef, useState } from 'react'
-import { motionPreference, observePreview } from '../utils/previewMotion'
+import { motionPreference, observePreview } from '../../../../internal/glb-viewer/previewMotion.js'
 import { useTranslation } from 'react-i18next'
 import { animationPose, parseAnimationGlb } from '../utils/animationGlb'
 

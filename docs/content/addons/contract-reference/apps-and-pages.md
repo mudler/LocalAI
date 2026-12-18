@@ -690,6 +690,13 @@ with WebRTC or by navigating its own frame, and so send out what is inside the
 file. Closing the frame afterwards does not undo that request. Do not put in an
 HTML file what must not leave the machine of the person who opens it.
 
+For interactive previews, `await sdk.files.blob(id, { signal })` retrieves an
+authenticated `Blob` for an identifier previously returned by `sdk.files.read`
+to the same live SDK instance. It waits for ingestion, enforces the artifact size
+bound and cancels with the SDK's lifetime. It does not accept URLs or add-on paths.
+The page owns any object URL or WebGL resources it creates and must release them
+when unloading a preview. Use `ArtifactCard` for ordinary download-only results.
+
 ### Verification
 
 `sh scripts/addons/verify.sh host-slots` runs the node unit tests of the slot registry,
