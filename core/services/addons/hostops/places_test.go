@@ -513,7 +513,7 @@ var _ = Describe("places that the person added themselves", func() {
 		now := time.Now()
 		_, err := f.store.Put(ctx, "ann", "notes", "b-ann", "", now)
 		Expect(err).NotTo(HaveOccurred())
-		d, err := f.store.SetAgents(ctx, "ann", "notes", nil, now, delegations.WithConnections([]delegations.Connection{{Binding: "b-ann", Channels: []string{"C9"}}}))
+		_, err = f.store.SetAgents(ctx, "ann", "notes", nil, now, delegations.WithConnections([]delegations.Connection{{Binding: "b-ann", Channels: []string{"C9"}}}))
 		Expect(err).NotTo(HaveOccurred())
 		b := f.bindings["b-ann"]
 		b.Channels = []connectors.Channel{{ID: "C9", Label: "ops", Approved: true}}
@@ -523,7 +523,7 @@ var _ = Describe("places that the person added themselves", func() {
 		f.bindings["b-ann"] = b
 		confirmed := ops
 		confirmed.Receives = false
-		d = grant("b-ann", confirmed)
+		d := grant("b-ann", confirmed)
 
 		code, out := send(map[string]any{"delegation": d.ID, "text": "report", "connectionId": old.ConnectionID, "destinationId": old.Destinations[0].DestinationID})
 		Expect(code).To(Equal(http.StatusOK), "%+v", out)
@@ -538,7 +538,7 @@ var _ = Describe("places that the person added themselves", func() {
 		now := time.Now()
 		_, err := f.store.Put(ctx, "ann", "notes", "b-ann", "", now)
 		Expect(err).NotTo(HaveOccurred())
-		d, err := f.store.SetAgents(ctx, "ann", "notes", nil, now, delegations.WithConnections([]delegations.Connection{{Binding: "b-ann", Channels: []string{"C9"}}}))
+		_, err = f.store.SetAgents(ctx, "ann", "notes", nil, now, delegations.WithConnections([]delegations.Connection{{Binding: "b-ann", Channels: []string{"C9"}}}))
 		Expect(err).NotTo(HaveOccurred())
 		b := f.bindings["b-ann"]
 		b.Channels = []connectors.Channel{{ID: "C9", Label: "ops", Approved: true}}
@@ -548,7 +548,7 @@ var _ = Describe("places that the person added themselves", func() {
 		b.Channels = nil
 		f.bindings["b-ann"] = b
 		Expect(view().Connections[0].Destinations).To(BeEmpty())
-		d = grant("b-ann", ops)
+		d := grant("b-ann", ops)
 
 		v := view()
 		Expect(v.Connections[0].Destinations).To(HaveLen(1))
