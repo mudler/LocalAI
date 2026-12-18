@@ -2,9 +2,14 @@
 package studio_test
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -95,6 +100,22 @@ var _ = Describe("places granted to add-ons", func() {
 		Expect(err).NotTo(HaveOccurred())
 		return d
 	}
+	It("sends an unnamed message to a place added on the page, not to one the add-on asked for", func() {
+		x := setup()
+		_, _, err := x.r.conns.GrantPlace(ctx, alice, "notes", studio.PlaceChoice{PlaceID: studio.PlaceIDOf(x.b.ID, "C2"), Receives: true})
+		Expect(err).NotTo(HaveOccurred())
+		// Granted again by the add-on's picker: it goes on receiving.
+		grant(x, delegations.AnswerEveryone)
+		unnamedSend(x.r, x.store, "the weekly report")
+		waitFor("the report", func() bool { return slices.Contains(texts(x), "the weekly report") })
+		Expect(posts(x)).To(HaveLen(1))
+		Expect(posts(x)[0].Channel).To(Equal("C2"))
+
+		Expect(x.r.conns.RemovePlace(ctx, alice, "notes", studio.PlaceIDOf(x.b.ID, "C2"))).To(Succeed())
+		d := grant(x, delegations.AnswerMe)
+		Expect(d.Places()[0].Places[0].Receives).To(BeFalse())
+	})
+
 	It("does not grant or test the direct chat of another person, or an unlisted chat", func() {
 		x := setup()
 		for _, chat := range []string{"D2", "C9"} {
@@ -471,4 +492,51 @@ func (f *failingSenders) Senders(ctx context.Context, binding string, limit int)
 		return nil, errors.New("the sender log cannot be read")
 	}
 	return f.Store.Senders(ctx, binding, limit)
+}
+
+// unnamedSend is connector.notify of the add-on notes without a destination,
+// through the host operation and the sender of the connections.
+func unnamedSend(r *connRig, store delegations.Store, text string) {
+	GinkgoHelper()
+	ctx := context.Background()
+	host := &hostops.DelegatedHost{Store: store,
+		Binding: func(ctx context.Context, id string) (hostops.NotifyBinding, error) {
+			ab, err := r.conns.AddonBindingOf(ctx, id)
+			if err != nil {
+				return hostops.NotifyBinding{}, hostops.ErrNotFound
+			}
+			b := ab.Binding
+			return hostops.NotifyBinding{ID: b.ID, Owner: b.Owner, Kind: b.Kind, Name: b.Name, NotifyChat: ab.Notify.Chat,
+				Enabled: b.Enabled && ab.Available, AgentID: b.AgentID}, nil
+		},
+		Post: func(ctx context.Context, p hostops.NotifyPost) (bool, []contract.MessageFileResult, error) {
+			if p.Binding.Place {
+				return r.conns.PostPlaceAddonMessage(ctx, p.Binding.ID, p.Text, p.Actions, p.Code, p.Files, nil, p.Binding.NotifyChat, p.Check, p.Report)
+			}
+			return r.conns.PostCheckedAddonMessage(ctx, p.Binding.ID, p.Text, p.Actions, p.Code, p.Files, nil, p.Binding.NotifyChat, p.Check)
+		},
+	}
+	broker := hostops.New(hostops.NewInFlight(), func(string, string) bool { return true }, contract.DefaultLimits())
+	Expect(hostops.RegisterDelegated(broker, host)).To(Succeed())
+	d, _, err := store.Get(ctx, alice, "notes")
+	Expect(err).NotTo(HaveOccurred())
+	args, err := json.Marshal(map[string]any{"delegation": d.ID, "text": text})
+	Expect(err).NotTo(HaveOccurred())
+	body, err := json.Marshal(contract.HostRequest{OperationID: "bg-" + delegations.NewToken(), Op: contract.ConnectorNotifyOp, Arguments: args})
+	Expect(err).NotTo(HaveOccurred())
+	req := httptest.NewRequest(http.MethodPost, "/host", bytes.NewReader(body))
+	req.Header.Set(contract.HostCredentialHeader, "secret")
+	rec := httptest.NewRecorder()
+	broker.HandlerForRuntime("notes", "secret", hostops.NewStaticAuthority(map[string][]string{"notes": {"connector."}}), 0, "").ServeHTTP(rec, req)
+	Expect(rec.Code).To(Equal(http.StatusOK), rec.Body.String())
+}
+
+// threadOfCode is the thread of the confirmation that names the code.
+func threadOfCode(r *connRig, f *slacktest.Server, channel, code string) string {
+	for _, p := range (&slackRig{connRig: r, slack: f}).answers() {
+		if p.Channel == channel && strings.Contains(p.Text, "confirm "+code) {
+			return p.Thread
+		}
+	}
+	return ""
 }

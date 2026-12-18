@@ -1377,7 +1377,9 @@
       "warn": {
         "readers": "Todos en ese chat pueden leerlos, también personas que no has verificado.",
         "any": "{{addon}} puede enviar allí cualquiera de sus mensajes.",
-        "everyone": "Con Todos, cualquier miembro podrá aprobar trabajo en tu nombre."
+        "everyone": "Con Todos, cualquier miembro podrá aprobar trabajo en tu nombre.",
+        "still": "Los ajustes propios de {{addon}} todavía pueden enviar allí o a otro lugar.",
+        "stillDefault": "{{bots}} es una conexión predeterminada de {{addon}} y sigue recibiendo sus mensajes. Sus ajustes propios todavía pueden enviar allí o a otro lugar."
       }
     }
   },

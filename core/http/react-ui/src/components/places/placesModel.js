@@ -63,10 +63,18 @@ export function verificationNeed(binding, answer) {
 
 export const visiblePlaces = (data, { inbox = true } = {}) => list(data?.places).filter((p) => inbox || p.type !== 'inbox')
 
+// Whether the add-on has the place already. With `receiving`, the person adds
+// it: one that only the add-on asked for does not get its messages yet, so it
+// can still be added.
+export const hasPlace = (data, placeId, receiving = false) => {
+  const grant = grantFor(data, placeId)
+  return Boolean(grant) && (!receiving || grant.receives === true)
+}
+
 // The places in the groups of the list, keeping the order of the server. query
 // matches the label and the platform, without case. With `adding`, the places
 // the add-on has form their own group, and only new ones are suggested.
-export function groupPlaces(data, { query = '', inbox = true, words, adding = false, keep = [] } = {}) {
+export function groupPlaces(data, { query = '', inbox = true, words, adding = false, receiving = false, keep = [] } = {}) {
   const needle = String(query).trim().toLocaleLowerCase()
   const groups = { suggested: [], other: [], added: [], unavailable: [] }
   for (const place of pickerPlaces(data, keep, { inbox })) {
@@ -74,7 +82,7 @@ export function groupPlaces(data, { query = '', inbox = true, words, adding = fa
       const text = `${placeLabel(place, data, words)} ${bindingOf(data, place.binding)?.kind || ''}`.toLocaleLowerCase()
       if (!text.includes(needle)) continue
     }
-    if (adding && grantFor(data, place.id)) groups.added.push(place)
+    if (adding && hasPlace(data, place.id, receiving)) groups.added.push(place)
     else if (place.state !== 'ok') groups.unavailable.push(place)
     else if (place.suggested) groups.suggested.push(place)
     else groups.other.push(place)

@@ -2398,7 +2398,7 @@
     },
     "defaults": {
       "title": "Erweitert",
-      "note": "Standardzustellung: welche Verbindung eine Nachricht erhält, wenn kein Ort dafür gewählt ist."
+      "note": "Standardzustellung: Verbindungen, die die Nachrichten erhalten, wenn das Add-on kein Ziel nennt. Die oben gewählten Orte erhalten sie ebenfalls."
     },
     "saved": {
       "title": "Frühere Kanalauswahl",

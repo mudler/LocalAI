@@ -21,7 +21,7 @@ export function placesRequest(call) {
       return { method: 'GET', path: q ? `${path}?${q}` : path, headers: json }
     }
     case 'put':
-      return { method: 'PUT', path, headers: confirm, body: { place: need(call.place, 'A place is needed'), answer: call.answer || 'me' } }
+      return { method: 'PUT', path, headers: confirm, body: { place: need(call.place, 'A place is needed'), answer: call.answer || 'me', ...(call.receives ? { receives: true } : {}) } }
     case 'test':
       return { method: 'POST', path: `${path}/test`, headers: confirm, body: { place: need(call.place, 'A place is needed') } }
     case 'delete':

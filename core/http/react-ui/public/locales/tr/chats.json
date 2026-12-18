@@ -1753,7 +1753,9 @@
       "warn": {
         "readers": "Doğrulamadığınız kişiler dahil o sohbetteki herkes bunları okuyabilir.",
         "any": "{{addon}} oraya her türlü mesajını gönderebilir.",
-        "everyone": "Herkes seçilirse her üye sizin adınıza iş onaylayabilir."
+        "everyone": "Herkes seçilirse her üye sizin adınıza iş onaylayabilir.",
+        "still": "{{addon}} ayarları yine de oraya veya başka bir yere gönderebilir.",
+        "stillDefault": "{{bots}}, {{addon}} için varsayılan bağlantıdır ve mesajlarını almaya devam eder. Eklentinin kendi ayarları yine de oraya veya başka bir yere gönderebilir."
       }
     }
   },

@@ -60,7 +60,7 @@ func (f *fakePlaces) GrantPlace(ctx context.Context, owner, addonID string, in s
 		return delegations.Delegation{}, "", connectors.ErrInvalid
 	}
 	d, err := f.store.ChangePlaces(ctx, owner, addonID, time.Now(), func(list []delegations.Connection) ([]delegations.Connection, error) {
-		return append(list, delegations.Connection{Binding: binding, Places: []delegations.GrantedPlace{{Chat: chat, Answer: in.Answer}}}), nil
+		return append(list, delegations.Connection{Binding: binding, Places: []delegations.GrantedPlace{{Chat: chat, Answer: in.Answer, Receives: in.Receives}}}), nil
 	})
 	return d, studio.PlaceIDOf(binding, chat), err
 }
@@ -174,6 +174,15 @@ var _ = Describe("the place routes", func() {
 		Expect(v.Bindings[0].Verification.ExpiresAt).NotTo(BeNil())
 		Expect(v.Grants).To(BeEmpty())
 		Expect(body).NotTo(ContainSubstring(`"C1"`))
+	})
+
+	It("keeps that the person added a place, and not for one the add-on asked for", func() {
+		code, body, _ := req(http.MethodPut, "notes/places", `{"place":"`+c1+`","receives":true}`)
+		Expect(code).To(Equal(200), body)
+		Expect(view(body).Grants[0].Receives).To(BeTrue())
+		code, body, _ = req(http.MethodPut, "notes/places", `{"place":"inbox"}`)
+		Expect(code).To(Equal(200), body)
+		Expect(view(body).Grants[1].Receives).To(BeFalse())
 	})
 
 	It("names the place of a channel saved before places existed", func() {

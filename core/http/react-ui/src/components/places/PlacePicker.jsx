@@ -11,7 +11,7 @@ import Icon from '../Icon'
 import { chatConnectorsApi } from '../../utils/api'
 import { CONNECTIONS_PATH } from '../../utils/connectionsTabs'
 import { apiUrl } from '../../utils/basePath'
-import { asksWhoAnswers, bindingOf, consentOf, currentPlaces, grantFor, groupPlaces, pickerPlaces, placeLabel, togglePlace, verificationNeed, visiblePlaces } from './placesModel'
+import { asksWhoAnswers, bindingOf, consentOf, currentPlaces, grantFor, groupPlaces, hasPlace, pickerPlaces, placeLabel, togglePlace, verificationNeed, visiblePlaces } from './placesModel'
 import { placeWords } from './words'
 import { usePlaces } from './usePlaces'
 import { PlaceRow, UnavailableRow } from './PlaceRow'
@@ -23,9 +23,11 @@ import './places.css'
 const NEW_CONNECTION = `${CONNECTIONS_PATH}?tab=messaging`
 const SEARCH_FROM = 6
 
+// receives: the person adds the places themselves, so they also get the
+// messages that name no destination. Not set when an add-on opened the picker.
 // saved: an array of the caller that collects what was saved, so that what a
 // confirm did before it failed or was left is not lost.
-export default function PlacePicker({ addonId, addonTitle, resourceId = '', purposes, current, multiple = false, inbox = true, adding = false, saved, onClose, onPicked }) {
+export default function PlacePicker({ addonId, addonTitle, resourceId = '', purposes, current, multiple = false, inbox = true, adding = false, receives = false, saved, onClose, onPicked }) {
   const { t, i18n } = useTranslation('addons')
   const places = usePlaces(addonId, { resourceId, purposes })
   const { data } = places
@@ -61,10 +63,10 @@ export default function PlacePicker({ addonId, addonTitle, resourceId = '', purp
   const keep = data ? currentPlaces(data, current, { multiple, inbox }) : []
   const all = data ? pickerPlaces(data, keep, { inbox }) : []
   const listedPlace = (id) => all.find((p) => p.id === id)
-  const has = (id) => adding && Boolean(grantFor(data, id))
+  const has = (id) => adding && hasPlace(data, id, receives)
   const picked = (selected || []).filter((id) => !has(id) && (listedPlace(id)?.state === 'ok' || keep.includes(id)))
   const answerOf = (id) => answers[id] || grantFor(data, id)?.answer || 'me'
-  const groups = data ? groupPlaces(data, { query, inbox, words, adding, keep }) : null
+  const groups = data ? groupPlaces(data, { query, inbox, words, adding, receiving: receives, keep }) : null
   const shown = groups ? Object.values(groups).reduce((n, g) => n + g.length, 0) : 0
   const noConnection = Boolean(data) && data.bindings.length === 0
   const consent = consentOf(data, picked.filter((id) => listedPlace(id)?.state === 'ok'), words)
@@ -83,7 +85,7 @@ export default function PlacePicker({ addonId, addonTitle, resourceId = '', purp
           add({ connectionId: g.connectionId, destinationId: g.destinationId, name: placeLabel(place, data, words) })
           continue
         }
-        const next = await places.write({ op: 'put', place: id, answer: answerOf(id) })
+        const next = await places.write({ op: 'put', place: id, answer: answerOf(id), receives })
         add({ connectionId: next.saved.connectionId, destinationId: next.saved.destinationId, name: placeLabel(next.places.find((x) => x.id === id) || place, next, words) })
       }
       if (alive.current) onPicked([...done])

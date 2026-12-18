@@ -29,6 +29,10 @@ type PlaceChoice struct {
 	PlaceID string
 	// Answer is one of the delegations.Answer* values; empty is AnswerMe.
 	Answer string
+	// Receives is set when the person adds the place on the add-on's page or
+	// in a chat: it then also gets the messages that name no destination. It
+	// is never turned off by a later grant of the same place.
+	Receives bool
 }
 
 // PlaceIDOf is the ID of the place of a chat, as Places lists it.
@@ -89,7 +93,7 @@ func (c *Connectors) GrantPlace(ctx context.Context, owner, addonID string, in P
 		case total >= MaxGrantedPlaces:
 			return nil, fmt.Errorf("%w: at most %d places", connectors.ErrInvalid, MaxGrantedPlaces)
 		}
-		next.Answer = in.Answer
+		next.Answer, next.Receives = in.Answer, next.Receives || in.Receives
 		if i < 0 {
 			list, i = append(list, delegations.Connection{Binding: binding}), len(list)
 		}

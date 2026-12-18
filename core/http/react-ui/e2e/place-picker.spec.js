@@ -36,15 +36,15 @@ test.describe('Place picker', () => {
     await picker(page).getByTestId('place-confirm').click()
     await expect(picker(page)).toBeHidden()
     expect(places(state).map((w) => [w.method, w.body, w.confirm])).toEqual([
-      ['PUT', { place: 'ops', answer: 'me' }, ADDON],
-      ['PUT', { place: 'inbox', answer: 'me' }, ADDON],
+      ['PUT', { place: 'ops', answer: 'me', receives: true }, ADDON],
+      ['PUT', { place: 'inbox', answer: 'me', receives: true }, ADDON],
     ])
     await expect(page.getByTestId('granted-place')).toHaveCount(2)
     await expect(page.getByTestId('setup-rail')).toContainText('#ops · Team Bot')
   })
 
   test('places the add-on has are listed apart, without a checkbox, and are not suggested', async ({ page }) => {
-    const state = await open(page, { grants: [grant('ops')], delegation: 'dlg_x' })
+    const state = await open(page, { grants: [grant('ops', { receives: true })], delegation: 'dlg_x' })
     await expect(picker(page).getByTestId('place-group-added')).toContainText('#ops · Team Bot')
     await expect(picker(page).getByTestId('place-group-suggested')).toHaveCount(0)
     await expect(row(page, 'ops').getByRole('checkbox')).toHaveCount(0)
@@ -54,6 +54,14 @@ test.describe('Place picker', () => {
     await picker(page).getByTestId('place-confirm').click()
     await expect(picker(page)).toBeHidden()
     expect(places(state).map((w) => w.body.place)).toEqual(['general'])
+  })
+
+  test('a place that only the add-on asked for can be added by the person, and keeps who answers', async ({ page }) => {
+    const state = await open(page, { grants: [grant('ops', { answer: 'everyone' })], delegation: 'dlg_x' })
+    await picker(page).getByRole('checkbox', { name: '#ops · Team Bot' }).check()
+    await picker(page).getByTestId('place-confirm').click()
+    await expect(picker(page)).toBeHidden()
+    expect(places(state).map((w) => w.body)).toEqual([{ place: 'ops', answer: 'everyone', receives: true }])
   })
 
   test('cancel changes nothing, and Escape is a cancel', async ({ page }) => {
@@ -114,7 +122,7 @@ test.describe('Place picker', () => {
     await expect(ops).toContainText('Any member can then approve work in your name.')
     await picker(page).getByTestId('place-confirm').click()
     await expect(picker(page)).toBeHidden()
-    expect(places(state).at(-1).body).toEqual({ place: 'ops', answer: 'everyone' })
+    expect(places(state).at(-1).body).toEqual({ place: 'ops', answer: 'everyone', receives: true })
   })
 
   test('with no connection, the picker says how to add one and keeps notifications', async ({ page }) => {
@@ -143,6 +151,8 @@ test.describe('Place picker', () => {
     await page.getByRole('alertdialog').getByRole('button', { name: 'Remove place' }).click()
     await expect(page.getByTestId('granted-place')).toHaveCount(1)
     expect(places(state).map((w) => w.method)).toEqual(['PUT', 'DELETE'])
+    // A change of who answers adds nothing.
+    expect(places(state)[0].body).toEqual({ place: 'ops', answer: 'verified' })
   })
 
   test('a paused channel is a row of its own, confirmed or removed at once', async ({ page }) => {
@@ -177,6 +187,7 @@ test.describe('Place picker', () => {
     // What was confirmed is a place now, and no longer a paused channel.
     await expect(rail).not.toContainText('paused')
     expect(places(state).map((w) => [w.method, w.path.split('/places')[1]])).toEqual([['DELETE', '/channels'], ['PUT', '']])
+    expect(places(state)[1].body.receives).toBe(true)
   })
 
   test('default delivery is under Advanced, open only when a connection delivers by default', async ({ page }) => {
@@ -253,7 +264,7 @@ test.describe('Place picker', () => {
   })
 
   test('an add-on opens the picker and reads what was confirmed, or null', async ({ page }) => {
-    await mockPlaces(page, { ui: true })
+    const state = await mockPlaces(page, { ui: true })
     await page.goto(`/app/addons/${ADDON}/home`)
     await page.getByRole('button', { name: 'Where to send' }).click()
     await picker(page).getByTestId('place-cancel').click()
@@ -262,6 +273,7 @@ test.describe('Place picker', () => {
     await picker(page).getByRole('radio', { name: '#general · Team Bot' }).check()
     await picker(page).getByTestId('place-confirm').click()
     await expect(page.getByTestId('picked')).toHaveText(JSON.stringify([{ connectionId: 'c-b1', destinationId: 'd-general', name: '#general · Team Bot' }]))
+    expect(places(state).map((w) => w.body)).toEqual([{ place: 'general', answer: 'me' }])
   })
 
   test('a current target that cannot be picked is kept, and the add-on cannot remove grants', async ({ page }) => {

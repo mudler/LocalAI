@@ -122,6 +122,12 @@ test('places the add-on has form their own group and are not suggested again', (
   assert.deepEqual(groups.other.map((p) => p.id), ['random', 'inbox'])
 })
 
+test('a place the person adds says so, and one the add-on asked for can still be added', () => {
+  assert.deepEqual(placesRequest({ op: 'put', addonId: 'notes', place: 'p1', receives: true }).body, { place: 'p1', answer: 'me', receives: true })
+  const granted = { ...data, grants: [{ place: 'ops', destinationId: 'd3', binding: 'b1', receives: false }, { place: 'dev', destinationId: 'd2', binding: 'b2', receives: true }] }
+  assert.deepEqual(groupPlaces(granted, { words, adding: true, receiving: true }).added.map((p) => p.id), ['dev'])
+})
+
 test('paused channels are those neither approved nor confirmed as a place', () => {
   const view = [{ id: 'b1', channels: [{ id: 'C1', label: '#ops' }] }]
   const d = { ...data, channels: [{ binding: 'b1', channel: 'C1', place: 'ops' }, { binding: 'b1', channel: 'C2', place: 'random' }, { binding: 'b1', channel: 'C9', place: 'nine' }], grants: [] }

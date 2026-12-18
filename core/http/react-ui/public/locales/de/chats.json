@@ -1377,7 +1377,9 @@
       "warn": {
         "readers": "Alle in diesem Chat können sie lesen, auch Personen, die du nicht verifiziert hast.",
         "any": "{{addon}} kann dorthin jede seiner Nachrichten senden.",
-        "everyone": "Mit „Alle“ kann jedes Mitglied Arbeiten in deinem Namen genehmigen."
+        "everyone": "Mit „Alle“ kann jedes Mitglied Arbeiten in deinem Namen genehmigen.",
+        "still": "Die eigenen Einstellungen von {{addon}} können weiterhin dorthin oder anderswohin senden.",
+        "stillDefault": "{{bots}} ist eine Standardverbindung von {{addon}} und erhält weiterhin seine Nachrichten. Die eigenen Einstellungen können weiterhin dorthin oder anderswohin senden."
       }
     }
   },

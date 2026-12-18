@@ -1377,7 +1377,9 @@
       "warn": {
         "readers": "Semua orang di obrolan itu dapat membacanya, termasuk orang yang belum Anda verifikasi.",
         "any": "{{addon}} dapat mengirim pesan apa pun miliknya ke sana.",
-        "everyone": "Dengan Semua, anggota mana pun dapat menyetujui pekerjaan atas nama Anda."
+        "everyone": "Dengan Semua, anggota mana pun dapat menyetujui pekerjaan atas nama Anda.",
+        "still": "Pengaturan milik {{addon}} masih dapat mengirim ke sana atau ke tempat lain.",
+        "stillDefault": "{{bots}} adalah koneksi default {{addon}} dan masih menerima pesannya. Pengaturannya sendiri masih dapat mengirim ke sana atau ke tempat lain."
       }
     }
   },

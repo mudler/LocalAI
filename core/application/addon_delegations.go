@@ -439,7 +439,7 @@ func (a *Application) RegisterAddonDelegated() error {
 				return false, nil, hostops.Refusal("connectors are off on this server")
 			}
 			onFail := func() {
-				if len(p.Actions) == 0 {
+				if len(p.Actions) == 0 || p.Shared {
 					return
 				}
 				// Only this copy: the same message on another connection

@@ -54,6 +54,7 @@ export function deliveryFields(p) {
       answer: c.item.type === 'inbox' || c.op !== 'add' ? '' : String(c.answer || 'me'),
       oldAnswer: c.op === 'add' ? String(c.oldAnswer || '') : '',
       before: Array.isArray(c.before) ? c.before : [], after: Array.isArray(c.after) ? c.after : [],
+      defaults: Array.isArray(c.defaults) ? c.defaults.map(String) : [],
     }
   } catch {
     return null

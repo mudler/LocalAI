@@ -1377,7 +1377,9 @@
       "warn": {
         "readers": "Tout le monde dans cette conversation peut les lire, y compris des personnes que vous n'avez pas vérifiées.",
         "any": "{{addon}} peut y envoyer n'importe lequel de ses messages.",
-        "everyone": "Avec « Tout le monde », tout membre pourra approuver un travail en votre nom."
+        "everyone": "Avec « Tout le monde », tout membre pourra approuver un travail en votre nom.",
+        "still": "Les réglages propres à {{addon}} peuvent encore envoyer là ou ailleurs.",
+        "stillDefault": "{{bots}} est une connexion par défaut de {{addon}} et reçoit toujours ses messages. Ses réglages propres peuvent encore envoyer là ou ailleurs."
       }
     }
   },

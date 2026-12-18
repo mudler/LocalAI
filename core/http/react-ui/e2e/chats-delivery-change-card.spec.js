@@ -84,7 +84,13 @@ test('a change of who may answer says the old and the new level', async ({ page 
 })
 
 test('a removal offers no other place', async ({ page }) => {
-  await open(page, { ...content, op: 'remove', after: [{ type: 'inbox' }] })
+  await open(page, { ...content, op: 'remove', after: [{ type: 'inbox' }], defaults: ['Bender'] })
+  await expect(card(page)).toContainText('Bender is a default connection of Notes and still gets its messages.')
   await expect(card(page)).toContainText('Stop sending Notes messages to ops · Bender?')
   await expect(page.getByTestId('change-choose-another')).toHaveCount(0)
+})
+
+test('a removal says that the add-on\'s own settings may still send', async ({ page }) => {
+  await open(page, { ...content, op: 'remove', after: [{ type: 'inbox' }] })
+  await expect(card(page)).toContainText('Notes’s own settings may still send there or elsewhere.')
 })

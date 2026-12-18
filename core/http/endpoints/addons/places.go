@@ -137,16 +137,18 @@ type GrantedPlaceView struct {
 	Binding string `json:"binding,omitempty"`
 	// ConnectionID and DestinationID are what the add-on passes to
 	// connector.notify. DestinationID also names the grant to DELETE.
-	ConnectionID  string                `json:"connectionId"`
-	DestinationID string                `json:"destinationId"`
-	Name          string                `json:"name"`
-	Type          string                `json:"type,omitempty"`
-	State         string                `json:"state" enums:"ok,unavailable"`
-	Reason        string                `json:"reason,omitempty" enums:"off,addon_off,removed,no_access"`
-	Unverified    bool                  `json:"unverified"`
-	Answer        string                `json:"answer" enums:"me,verified,everyone"`
-	Verification  *PlaceVerification    `json:"verification,omitempty"`
-	LastDelivery  *delegations.Delivery `json:"lastDelivery,omitempty"`
+	ConnectionID  string `json:"connectionId"`
+	DestinationID string `json:"destinationId"`
+	Name          string `json:"name"`
+	Type          string `json:"type,omitempty"`
+	State         string `json:"state" enums:"ok,unavailable"`
+	Reason        string `json:"reason,omitempty" enums:"off,addon_off,removed,no_access"`
+	Unverified    bool   `json:"unverified"`
+	Answer        string `json:"answer" enums:"me,verified,everyone"`
+	// Receives says that the place gets the messages that name no destination.
+	Receives     bool                  `json:"receives"`
+	Verification *PlaceVerification    `json:"verification,omitempty"`
+	LastDelivery *delegations.Delivery `json:"lastDelivery,omitempty"`
 }
 
 // SavedPlace names the grant that a PUT made or changed.
@@ -181,10 +183,14 @@ type PlaceRequest struct {
 	Place string `json:"place"`
 	// Answer says who may answer there, "me" when empty. A test ignores it.
 	Answer string `json:"answer,omitempty" enums:"me,verified,everyone"`
+	// Receives is set when the person adds the place themselves, not for one
+	// that an add-on asked for: it then also gets the messages that name no
+	// destination. It is never turned off by a later write.
+	Receives bool `json:"receives,omitempty"`
 }
 
 func (r PlaceRequest) choice() studio.PlaceChoice {
-	return studio.PlaceChoice{PlaceID: r.Place, Answer: r.Answer}
+	return studio.PlaceChoice{PlaceID: r.Place, Answer: r.Answer, Receives: r.Receives}
 }
 
 // PlaceTestResponse is how a test message went.
@@ -307,7 +313,7 @@ func placesView(c echo.Context, deps PlaceDeps, svc PlaceService, owner, id stri
 	granted := map[string]bool{}
 	for _, conn := range d.Places() {
 		for _, p := range conn.Places {
-			g := GrantedPlaceView{Place: studio.PlaceIDOf(conn.Binding, p.Chat), Name: p.Label, State: studio.PlaceOK, Answer: p.Answer}
+			g := GrantedPlaceView{Place: studio.PlaceIDOf(conn.Binding, p.Chat), Name: p.Label, State: studio.PlaceOK, Answer: p.Answer, Receives: p.Receives}
 			g.ConnectionID, g.DestinationID = d.PlaceSelectors(conn.Binding, p)
 			granted[g.Place] = true
 			if g.Answer == "" {

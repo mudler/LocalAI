@@ -128,6 +128,13 @@ type GrantedPlace struct {
 	// part of the destination ID, so that the actions and queued messages of
 	// a removed grant stay dead when the same chat is granted again.
 	Nonce string `json:"nonce,omitempty"`
+	// Receives says that the person added the place on the add-on's page or
+	// in a chat, so it also gets the messages that name no destination. A
+	// place that the add-on asked for is the add-on's to use by name.
+	Receives bool `json:"receives,omitempty"`
+	// Saved says that the chat was a channel saved for the add-on before
+	// places existed. The place keeps the IDs that channel had.
+	Saved bool `json:"saved,omitempty"`
 }
 
 // Who may answer a message that was posted to a place.
@@ -170,17 +177,49 @@ func (d Delegation) Place(destinationID string) (binding string, p GrantedPlace,
 	return "", GrantedPlace{}, false
 }
 
-// PlaceSelectors are the IDs by which the add-on names a place: the one of the
-// places of a connection, and the one of the destination. They differ from
-// those of the connection itself, so a place never stands for its
-// notification chat, and they stay while the delegation does. A selector is
-// never authority to send.
+// PlaceSelectors are the IDs by which the add-on names a place: the one of
+// its entry in the list of connections, and the one of the destination. They
+// differ from those of the connection itself, so a place never stands for its
+// notification chat, and they stay while the delegation does. A place that was
+// a saved channel keeps the IDs that channel had, which the add-on may have
+// stored. A selector is never authority to send.
 func (d Delegation) PlaceSelectors(binding string, p GrantedPlace) (connectionID, destinationID string) {
-	id := func(s string) string {
-		sum := sha256.Sum256([]byte(d.ID + "\x00" + s))
-		return hex.EncodeToString(sum[:16])
+	if p.Saved {
+		return d.selector(binding), d.selector("channel\x00" + binding + "\x00" + p.Chat)
 	}
-	return id("places\x00" + binding), id("place\x00" + binding + "\x00" + p.Chat + "\x00" + p.Nonce)
+	return d.selector("places\x00" + binding + "\x00" + p.Chat), d.selector("place\x00" + binding + "\x00" + p.Chat + "\x00" + p.Nonce)
+}
+
+// ReceiveSelector is the ID of the entry that shows a saved channel as a
+// default destination: its own entry keeps the ID of the connection.
+func (d Delegation) ReceiveSelector(binding string, p GrantedPlace) string {
+	return d.selector("receive\x00" + binding + "\x00" + p.Chat + "\x00" + p.Nonce)
+}
+
+func (d Delegation) selector(s string) string {
+	sum := sha256.Sum256([]byte(d.ID + "\x00" + s))
+	return hex.EncodeToString(sum[:16])
+}
+
+// PlaceAt is the place that a message names by these IDs. Without a
+// destination ID only the own entry of a place that receives names it, for an
+// add-on that knows connections and no destinations.
+func (d Delegation) PlaceAt(connectionID, destinationID string) (binding string, p GrantedPlace, ok bool) {
+	for _, c := range d.Places() {
+		for _, p := range c.Places {
+			connection, destination := d.PlaceSelectors(c.Binding, p)
+			own := connection
+			if p.Saved {
+				own = d.ReceiveSelector(c.Binding, p)
+			}
+			switch {
+			case destinationID == "" && p.Receives && connectionID == own,
+				destinationID == destination && (connectionID == connection || connectionID == own):
+				return c.Binding, p, true
+			}
+		}
+	}
+	return "", GrantedPlace{}, false
 }
 
 func (c Connection) Automatic() bool { return c.Default == nil || *c.Default }
@@ -487,6 +526,7 @@ func (d *Delegation) choose(list []DelegatedAgent, at time.Time, opts []SetOptio
 // changePlaces replaces the places of d and keeps everything else.
 func (d *Delegation) changePlaces(at time.Time, change func([]Connection) ([]Connection, error)) error {
 	o := d.options()
+	before := d.Places()
 	places, err := change(d.Places())
 	if err != nil {
 		return err
@@ -494,8 +534,22 @@ func (d *Delegation) changePlaces(at time.Time, change func([]Connection) ([]Con
 	for i := range places {
 		places[i].Places = slices.Clone(places[i].Places)
 		for j := range places[i].Places {
-			if places[i].Places[j].Nonce == "" {
-				places[i].Places[j].Nonce = random(10)
+			if p := &places[i].Places[j]; p.Nonce == "" {
+				p.Nonce = random(10)
+				p.Saved = slices.ContainsFunc(o.connections, func(c Connection) bool {
+					return c.Binding == places[i].Binding && slices.Contains(c.Channels, p.Chat)
+				})
+			}
+		}
+	}
+	// A saved channel that is removed as a place is removed as a channel too,
+	// or it would go on receiving what names it.
+	for _, was := range before {
+		for _, p := range was.Places {
+			if p.Saved && !slices.ContainsFunc(places, func(c Connection) bool {
+				return c.Binding == was.Binding && slices.ContainsFunc(c.Places, func(q GrantedPlace) bool { return q.Chat == p.Chat })
+			}) {
+				o.dropChannel(was.Binding, p.Chat)
 			}
 		}
 	}
@@ -508,15 +562,19 @@ func (d *Delegation) changePlaces(at time.Time, change func([]Connection) ([]Con
 // keeps everything else. It reports whether there was one.
 func (d *Delegation) removeChannel(at time.Time, binding, channel string) bool {
 	o := d.options()
-	found := false
+	found := o.dropChannel(binding, channel)
+	if found {
+		d.setAgents(d.Agents(), at, o)
+	}
+	return found
+}
+
+func (o *setOptions) dropChannel(binding, channel string) (found bool) {
 	for i, c := range o.connections {
 		if c.Binding == binding && slices.Contains(c.Channels, channel) {
 			o.connections[i].Channels = slices.DeleteFunc(slices.Clone(c.Channels), func(id string) bool { return id == channel })
 			found = true
 		}
-	}
-	if found {
-		d.setAgents(d.Agents(), at, o)
 	}
 	return found
 }

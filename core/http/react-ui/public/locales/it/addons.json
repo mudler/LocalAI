@@ -2398,7 +2398,7 @@
     },
     "defaults": {
       "title": "Avanzate",
-      "note": "Consegna predefinita: quale connessione riceve un messaggio senza un posto scelto."
+      "note": "Recapito predefinito: le connessioni che ricevono i messaggi quando il componente non indica una destinazione. Anche i posti scelti qui sopra li ricevono."
     },
     "saved": {
       "title": "Canali scelti in precedenza",

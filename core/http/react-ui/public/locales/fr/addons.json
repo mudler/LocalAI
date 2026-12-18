@@ -2414,7 +2414,7 @@
     },
     "defaults": {
       "title": "Avancé",
-      "note": "Envoi par défaut : quelle connexion reçoit un message pour lequel aucun emplacement n’est choisi."
+      "note": "Envoi par défaut : les connexions qui reçoivent ses messages quand il n’indique aucune destination. Les lieux choisis ci-dessus les reçoivent aussi."
     },
     "saved": {
       "title": "Canaux choisis auparavant",

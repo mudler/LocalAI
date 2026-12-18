@@ -1753,7 +1753,9 @@
       "warn": {
         "readers": "Everyone in that chat can read them, also people you have not verified.",
         "any": "{{addon}} may send any of its messages there.",
-        "everyone": "With Everyone, any member can then approve work in your name."
+        "everyone": "With Everyone, any member can then approve work in your name.",
+        "still": "{{addon}}’s own settings may still send there or elsewhere.",
+        "stillDefault": "{{bots}} is a default connection of {{addon}} and still gets its messages. Its own settings may still send there or elsewhere."
       }
     }
   },

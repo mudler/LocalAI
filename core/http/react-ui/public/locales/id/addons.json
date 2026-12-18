@@ -2398,7 +2398,7 @@
     },
     "defaults": {
       "title": "Lanjutan",
-      "note": "Pengiriman bawaan: koneksi mana menerima pesan bila tidak ada tempat yang dipilih."
+      "note": "Pengiriman default: koneksi yang menerima pesannya saat add-on tidak menyebut tujuan. Tempat yang Anda pilih di atas juga menerimanya."
     },
     "saved": {
       "title": "Pilihan kanal sebelumnya",

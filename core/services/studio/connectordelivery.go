@@ -62,6 +62,9 @@ func (c *Connectors) postDeliveryAsk(ctx context.Context, ask deliveryAsk, p con
 		}
 		lines = append(lines, v.T("delivery.answer."+content.Answer))
 	}
+	if content.Op == deliveryRemove {
+		lines = append(lines, content.stillSends(v, ask.shared))
+	}
 	code := ChangeCode(p.ID)
 	lines = append(lines, v.T("delivery.ask", "code", code))
 	text := neutralMentions.ReplaceAllString(strings.Join(lines, "\n"), "${1}\u200b${2}")
@@ -118,6 +121,9 @@ func (c *Connectors) confirmDelivery(ctx context.Context, b connectors.Binding, 
 		return v.T("delivery.test_failed")
 	case done.Place != "" && done.Place == PlaceIDOf(b.ID, m.Chat):
 		return ""
+	}
+	if content, err := parseDeliveryContent(p.Content); err == nil && content.Op == deliveryRemove {
+		return v.T("delivery.done") + " " + content.stillSends(v, !m.Direct)
 	}
 	return v.T("delivery.done")
 }

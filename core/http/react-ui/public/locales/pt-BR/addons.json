@@ -2398,7 +2398,7 @@
     },
     "defaults": {
       "title": "Avançado",
-      "note": "Entrega padrão: qual conexão recebe uma mensagem sem lugar escolhido."
+      "note": "Entrega padrão: conexões que recebem as mensagens quando ele não informa um destino. Os lugares escolhidos acima também as recebem."
     },
     "saved": {
       "title": "Canais escolhidos antes",

@@ -2398,7 +2398,7 @@
     },
     "defaults": {
       "title": "Advanced",
-      "note": "Default delivery: which connection gets a message when no place was chosen for it."
+      "note": "Default delivery: connections that get its messages when it names no destination. Places you choose above get them too."
     },
     "saved": {
       "title": "Earlier channel choices",

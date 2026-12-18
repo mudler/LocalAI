@@ -2398,7 +2398,7 @@
     },
     "defaults": {
       "title": "Gelişmiş",
-      "note": "Varsayılan teslimat: yer seçilmemiş bir iletiyi hangi bağlantının alacağı."
+      "note": "Varsayılan teslim: eklenti bir hedef belirtmediğinde mesajlarını alan bağlantılar. Yukarıda seçtiğiniz yerler de bunları alır."
     },
     "saved": {
       "title": "Önceki kanal seçimleri",

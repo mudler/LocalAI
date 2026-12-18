@@ -112,6 +112,8 @@ function DeliveryPreview({ f, t }) {
     shown && f.item.type !== 'own' && 'readers',
     f.op === 'add' && !f.oldAnswer && 'any',
     f.answer === 'everyone' && 'everyone',
+    // What a removal does not stop.
+    f.op === 'remove' && (f.defaults.length ? 'stillDefault' : 'still'),
   ].filter(Boolean)
   return (<>
     <dl className="cx-plan" data-testid="change-delivery-preview">
@@ -119,7 +121,7 @@ function DeliveryPreview({ f, t }) {
         <div className="cx-plan__row" key={key} data-row={`delivery-${key}`}><dt>{t(`changes.delivery.${key}`)}</dt><dd>{value}</dd></div>
       ))}
     </dl>
-    {warnings.map((w) => <p className="cx-help" key={w}>{t(`changes.delivery.warn.${w}`, { addon: f.addonName })}</p>)}
+    {warnings.map((w) => <p className="cx-help" key={w}>{t(`changes.delivery.warn.${w}`, { addon: f.addonName, bots: f.defaults.join(', ') })}</p>)}
   </>)
 }
 
@@ -406,7 +408,7 @@ export default function ChangeProposalCard({ id, initial, t, tick = 0 }) {
       {picking && delivery && (
         <Suspense fallback={null}>
           {/* The person picks and saves in the host's picker; the proposal is then over. */}
-          <PlacePicker addonId={delivery.addon} addonTitle={delivery.addonName} multiple inbox adding onClose={() => setPicking(false)}
+          <PlacePicker addonId={delivery.addon} addonTitle={delivery.addonName} multiple inbox adding receives onClose={() => setPicking(false)}
             onPicked={(picked) => { setPicking(false); if (picked.length) act('dismiss', () => chatChangesApi.dismiss(p.id), t('changes.announce.dismissed')) }} />
         </Suspense>
       )}

@@ -311,14 +311,16 @@ func (i deliveryItem) words(v hostmsg.Voice) string {
 // granted is one place of an add-on.
 type granted struct {
 	id, binding, answer, destination string
-	item                             deliveryItem
+	// receives says that the place gets what names no destination.
+	receives bool
+	item     deliveryItem
 }
 
 func (v deliveryView) granted(d delegations.Delegation) []granted {
 	var out []granted
 	for _, conn := range d.Places() {
 		for _, p := range conn.Places {
-			g := granted{id: PlaceIDOf(conn.Binding, p.Chat), binding: conn.Binding, answer: p.Answer}
+			g := granted{id: PlaceIDOf(conn.Binding, p.Chat), binding: conn.Binding, answer: p.Answer, receives: p.Receives}
 			if g.answer == "" {
 				g.answer = delegations.AnswerMe
 			}
@@ -371,6 +373,7 @@ func (c *Connectors) listDelivery(ctx context.Context, ask deliveryAsk, addons [
 		if n == 0 {
 			b.WriteString("- no place chosen\n")
 		}
+		b.WriteString("- the add-on's own settings (for one board, for example) may send elsewhere; they are not shown or changed here\n")
 	}
 	return b.String(), nil
 }
@@ -500,11 +503,13 @@ func (c *Connectors) proposeDelivery(ctx context.Context, chat builtins.Chat, as
 		switch {
 		case i < 0:
 			content.After = append(content.After, content.Item)
-		case have[i].answer == content.Answer:
-			return "", errors.New("nothing changes: the add-on already sends there")
-		default:
+		case have[i].answer != content.Answer:
 			content.OldAnswer = have[i].answer
 			content.Before[i].Answer, content.After[i].Answer = content.OldAnswer, content.Answer
+		// The same place that the add-on asked for, added by the person now:
+		// it starts to receive.
+		case have[i].receives:
+			return "", errors.New("nothing changes: the add-on already sends there")
 		}
 	case deliveryRemove:
 		// Only what is granted can be removed, listed or not.
@@ -526,6 +531,12 @@ func (c *Connectors) proposeDelivery(ctx context.Context, chat builtins.Chat, as
 		for j, g := range have {
 			if j != i {
 				content.After = append(content.After, g.item)
+			}
+		}
+		// What the removal does not stop: the default connections.
+		for _, conn := range d.Connections() {
+			if name := view.bots[conn.Binding]; conn.Automatic() && name != "" {
+				content.Defaults = append(content.Defaults, name)
 			}
 		}
 	default:
@@ -561,6 +572,9 @@ func (c *Connectors) proposeDelivery(ctx context.Context, chat builtins.Chat, as
 	// The ID stays out of what the model reads: with authentication off, a
 	// program that knows it could send the confirmation of the web page.
 	head := fmt.Sprintf("Proposal stored: %s. Nothing changes yet, and it expires in 24 hours. Do not say it is done.", p.Summary)
+	if content.Op == deliveryRemove {
+		head += " Tell the person: " + content.stillSends(hostmsg.Voice{}, ask.shared)
+	}
 	if ask.binding == nil {
 		return head + " The person confirms on the card in this chat.", nil
 	}

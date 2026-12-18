@@ -5,6 +5,7 @@ import (
 	"context"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/mudler/LocalAI/addons/slack/slacktest"
 	slack "github.com/mudler/LocalAI/addons/slack/transport"
+	"github.com/mudler/LocalAI/core/http/auth"
 	"github.com/mudler/LocalAI/core/services/addons/delegations"
 	"github.com/mudler/LocalAI/core/services/studio"
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
@@ -38,6 +40,8 @@ var _ = Describe("delivery places from a chat", func() {
 		call *string
 		// hold, when set, keeps a turn running before its call.
 		hold chan struct{}
+		// noConnectors takes the connections feature from the account.
+		noConnectors *atomic.Bool
 	}
 
 	// setup is a Slack bot: U1 is the owner, U2 a verified person, U3 an
@@ -53,12 +57,25 @@ var _ = Describe("delivery places from a chat", func() {
 		DeferCleanup(rt.Close)
 		store, err := delegations.NewFileStore("")
 		Expect(err).NotTo(HaveOccurred())
-		x := &rig{slack: f, store: store, call: new(string)}
+		x := &rig{slack: f, store: store, call: new(string), noConnectors: &atomic.Bool{}}
 		script := func(workspace.Actor, string) []studiotest.ToolStep {
 			return []studiotest.ToolStep{{Block: x.hold}, {Tool: "delivery", Args: *x.call}, {Say: "Done talking."}}
 		}
 		sh := newShared()
-		sh.deps = func(d *studio.Deps) { d.Clock = sh.clock.Now }
+		sh.deps = func(d *studio.Deps) {
+			d.Clock = sh.clock.Now
+			if d.Users == nil {
+				d.Users = func(_ context.Context, id string) (*auth.User, error) { return &auth.User{ID: id}, nil }
+				d.Allowed = nil
+			}
+			allowed := d.Allowed
+			d.Allowed = func(u *auth.User, feature string) bool {
+				if feature == auth.FeatureConnectors && x.noConnectors.Load() {
+					return false
+				}
+				return allowed == nil || allowed(u, feature)
+			}
+		}
 		x.r = newConnRigOpts(sh, connStore(), studiobot.NewTransport(studiobot.Slack(rt)), script, nil, func(o *studio.ConnectorOptions) {
 			o.AddonActions = store
 			o.RatePerMinute = 100
@@ -155,6 +172,77 @@ var _ = Describe("delivery places from a chat", func() {
 		Expect(list[0].Status).To(Equal(contract.ProposalPending))
 		return list[0]
 	}
+
+	confirm := func(x *rig, channel string) {
+		GinkgoHelper()
+		list := proposals(x, alice)
+		p := list[slices.IndexFunc(list, func(p contract.ChangeProposal) bool { return p.Status == contract.ProposalPending })]
+		waitFor("the confirmation", said(x, channel, "confirm "+studio.ChangeCode(p.ID)))
+		word := "confirm " + studio.ChangeCode(p.ID)
+		if strings.HasPrefix(channel, "D") {
+			x.slack.Push(slackApp, slacktest.DM(channel, "U1", word))
+		} else {
+			x.slack.Push(slackApp, slacktest.Mention(channel, "U1", "UBOT", word, threadOfCode(x.r, x.slack, channel, studio.ChangeCode(p.ID))))
+		}
+		waitFor("the change", func() bool {
+			return slices.ContainsFunc(proposals(x, alice), func(q contract.ChangeProposal) bool { return q.ID == p.ID && q.Status == contract.ProposalApplied })
+		})
+	}
+
+	It("receives what the add-on sends without naming a destination, once confirmed in a chat", func() {
+		x := setup()
+		turn(x, "C5", "U1", addHere)
+		confirm(x, "C5")
+		unnamedSend(x.r, x.store, "the weekly report")
+		waitFor("the report in the place", said(x, "C5", "the weekly report"))
+	})
+
+	It("turns receiving on for a place that the add-on asked for", func() {
+		x := setup()
+		_, _, err := x.r.conns.GrantPlace(ctx, alice, "notes", studio.PlaceChoice{PlaceID: studio.PlaceIDOf(x.b.ID, "C2")})
+		Expect(err).NotTo(HaveOccurred())
+		turn(x, "C5", "U1", `{"action":"propose","op":"add","addon":"Notes","place":"#ops"}`)
+		confirm(x, "C5")
+		unnamedSend(x.r, x.store, "the weekly report")
+		waitFor("the report in the place", said(x, "C2", "the weekly report"))
+	})
+
+	It("says at a removal what may still send there or elsewhere", func() {
+		x := setup()
+		_, err := x.store.Put(ctx, alice, "notes", x.b.ID, "", x.r.sh.clock.Now())
+		Expect(err).NotTo(HaveOccurred())
+		turn(x, "C5", "U1", addHere)
+		confirm(x, "C5")
+		Expect(turn(x, "D1", "U1", `{"action":"list","addon":"Notes"}`)).To(ContainSubstring("own settings"))
+		out := turn(x, "D1", "U1", `{"action":"propose","op":"remove","addon":"Notes","place":"#ops","bot":"Bender"}`)
+		Expect(out).To(ContainSubstring("no such place"))
+		out = turn(x, "D1", "U1", `{"action":"propose","op":"remove","addon":"Notes","place":"`+studio.PlaceIDOf(x.b.ID, "C5")+`"}`)
+		Expect(out).To(ContainSubstring("own settings"))
+		waitFor("the confirmation", said(x, "D1", "Bender is a default connection"))
+		Expect(said(x, "D1", "own settings may still send")()).To(BeTrue())
+		before := len(texts(x))
+		confirm(x, "D1")
+		waitFor("the end", func() bool {
+			return slices.ContainsFunc(texts(x)[before:], func(t string) bool { return strings.Contains(t, "Done.") && strings.Contains(t, "own settings") })
+		})
+	})
+
+	It("tells a sender who may be the owner how to be recognised", func() {
+		x := setup()
+		out := turn(x, "C5", "U2", `{"action":"list","addon":"Notes"}`)
+		Expect(out).To(ContainSubstring("This is me"))
+		Expect(out).NotTo(ContainSubstring("Bender"))
+	})
+
+	It("refuses the confirm once the account lost the connections feature", func() {
+		x := setup()
+		turn(x, "C5", "U1", addHere)
+		p := pending(x)
+		x.noConnectors.Store(true)
+		_, err := x.r.svc.Changes().Confirm(studio.WithDeliveryConfirm(ctx), alice, p.ID)
+		Expect(err).To(HaveOccurred())
+		Expect(places(x)).To(BeEmpty())
+	})
 
 	It("proposes here in an unlisted channel, and the confirmed place gets a line", func() {
 		x := setup()

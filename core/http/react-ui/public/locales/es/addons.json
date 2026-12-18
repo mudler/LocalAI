@@ -2398,7 +2398,7 @@
     },
     "defaults": {
       "title": "Avanzado",
-      "note": "Entrega predeterminada: qué conexión recibe un mensaje si no se eligió un lugar."
+      "note": "Entrega predeterminada: las conexiones que reciben sus mensajes cuando no indica un destino. Los lugares que elijas arriba también los reciben."
     },
     "saved": {
       "title": "Canales elegidos antes",

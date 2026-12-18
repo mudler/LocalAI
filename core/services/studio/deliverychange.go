@@ -10,7 +10,9 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 
+	"github.com/mudler/LocalAI/core/http/auth"
 	"github.com/mudler/LocalAI/core/services/addons/delegations"
 	"github.com/mudler/LocalAI/core/services/notify"
 	"github.com/mudler/LocalAI/core/services/studio/hostmsg"
@@ -82,15 +84,30 @@ type deliveryContent struct {
 	Answer string       `json:"answer,omitempty"`
 	// OldAnswer is who may answer there now, when the add-on already sends
 	// there and only that changes.
-	OldAnswer string         `json:"oldAnswer,omitempty"`
-	Before    []deliveryItem `json:"before"`
-	After     []deliveryItem `json:"after"`
+	OldAnswer string `json:"oldAnswer,omitempty"`
+	// Defaults are the bots of the default connections, which go on getting
+	// messages after a removal.
+	Defaults []string       `json:"defaults,omitempty"`
+	Before   []deliveryItem `json:"before"`
+	After    []deliveryItem `json:"after"`
 	// State is what the grants and the connection were at the proposal: a
 	// confirmation after either changed is refused.
 	State string `json:"state"`
 }
 
 const maxDeliveryContent = 32 << 10
+
+// stillSends is the line of a removal: what may still send there or
+// elsewhere. A chat that others read hears of no other connection by name.
+func (c deliveryContent) stillSends(v hostmsg.Voice, shared bool) string {
+	switch {
+	case len(c.Defaults) == 0:
+		return v.T("delivery.still", "addon", c.AddonName)
+	case shared:
+		return v.T("delivery.still_shared", "addon", c.AddonName)
+	}
+	return v.T("delivery.still_default", "bots", strings.Join(c.Defaults, ", "), "addon", c.AddonName)
+}
 
 func parseDeliveryContent(content string) (deliveryContent, error) {
 	var in deliveryContent
@@ -150,7 +167,7 @@ func (c *Connectors) deliveryState(ctx context.Context, owner, addonID, binding,
 			name = b.Name
 		}
 		for _, p := range conn.Places {
-			parts = append(parts, []string{conn.Binding, name, p.Chat, p.Label, p.Answer, p.Nonce})
+			parts = append(parts, []string{conn.Binding, name, p.Chat, p.Label, p.Answer, p.Nonce, strconv.FormatBool(p.Receives)})
 		}
 	}
 	slices.SortFunc(parts, slices.Compare[[]string])
@@ -218,6 +235,14 @@ func (s *Service) checkDeliveryChange(ctx context.Context, in proposals.ApplyInp
 	if conns == nil {
 		return errors.New("connections to messaging apps are off on this server")
 	}
+	// Asked again here: the account may have lost the right since the
+	// proposal.
+	if s.d.Users != nil {
+		u, err := s.d.Users(ctx, in.Owner)
+		if err != nil || (s.d.Allowed != nil && !s.d.Allowed(u, auth.FeatureConnectors)) {
+			return errors.New("connections are not enabled for this account")
+		}
+	}
 	// Taking a place back stays possible after the add-on stopped sending.
 	if content.Op == deliveryAdd {
 		if err := conns.messagingAddon(ctx, in.Owner, content.Addon); err != nil {
@@ -258,7 +283,9 @@ func (s *Service) applyDeliveryChange(ctx context.Context, in proposals.ApplyInp
 		return err
 	}
 	_, _, had := grantedPlace(d, content.Place)
-	if _, _, err := conns.GrantPlace(ctx, in.Owner, content.Addon, PlaceChoice{PlaceID: content.Place, Answer: content.Answer}); err != nil {
+	if _, _, err := conns.GrantPlace(ctx, in.Owner, content.Addon, PlaceChoice{PlaceID: content.Place, Answer: content.Answer,
+		// A change of who may answer alone adds nothing.
+		Receives: content.OldAnswer == ""}); err != nil {
 		return err
 	}
 	if !had {

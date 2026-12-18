@@ -165,6 +165,9 @@ type NotificationDestination struct {
 // DelegationConnection is one connection of a delegation as an add-on may
 // see it.
 type DelegationConnection struct {
+	// A place that the person granted is an entry of its own; it is a default
+	// when the person added it themselves.
+	//
 	// Default says the connection participates in automatic routing. Older
 	// hosts omit it and use every connection.
 	Default *bool `json:"default,omitempty"`
@@ -334,11 +337,15 @@ type NotifyResult struct {
 
 var notifyConnectionID = regexp.MustCompile(`^[a-f0-9]{32}$`)
 
+// MaxDefaultDestinations bounds NotifyRequest.DefaultDestinationIDs: eight
+// connections and the places a person added.
+const MaxDefaultDestinations = 40
+
 // Validate checks a notify request and fills the default expiry.
 func (r *NotifyRequest) Validate() error {
 	if r.DefaultDestinationIDs != nil {
-		if r.ConnectionID != "" || *r.DefaultDestinationIDs == nil || len(*r.DefaultDestinationIDs) > 8 {
-			return errors.New("defaultDestinationIds requires automatic routing and at most eight destinations")
+		if r.ConnectionID != "" || *r.DefaultDestinationIDs == nil || len(*r.DefaultDestinationIDs) > MaxDefaultDestinations {
+			return errors.New("defaultDestinationIds requires automatic routing and at most 40 destinations")
 		}
 		for _, id := range *r.DefaultDestinationIDs {
 			if !notifyConnectionID.MatchString(id) {

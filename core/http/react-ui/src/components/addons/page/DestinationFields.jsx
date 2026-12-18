@@ -16,7 +16,7 @@ export default function DestinationFields({ binding, grant, disabled, onChange, 
   const saved = savedChannels(places?.data, binding.channels, binding.id, grant.channels || [])
   const confirm = async (channel) => {
     setBusy(channel.id); setFailed('')
-    try { await places.write({ op: 'put', place: channel.place }) } catch (e) { setFailed(e.message) } finally { setBusy('') }
+    try { await places.write({ op: 'put', place: channel.place, receives: true }) } catch (e) { setFailed(e.message) } finally { setBusy('') }
   }
   return (
     <fieldset className="ao-choices ao-destinations" disabled={disabled}>
