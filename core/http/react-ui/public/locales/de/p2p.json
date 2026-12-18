@@ -181,7 +181,7 @@
       },
       "openRelay": {
         "title": "Diese Einladung nennt ein offenes Relay.",
-        "body": "{{relay}} kann jeder nutzen, und es kann die Geschwindigkeit jeder Verbindung begrenzen."
+        "body": "Ein offener Relay kann verschlüsselten Datenverkehr transportieren oder beim Aufbau einer Direktverbindung helfen. In beiden Fällen kann er sehen, welche Geräte eine Verbindung herstellen."
       },
       "noPublic": {
         "title": "Dieser Server hat keine öffentliche Adresse.",

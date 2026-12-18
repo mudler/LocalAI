@@ -181,7 +181,7 @@
       },
       "openRelay": {
         "title": "Undangan ini menyebut relay terbuka.",
-        "body": "Siapa pun dapat memakai {{relay}}, dan relay itu mungkin membatasi kecepatan setiap koneksi."
+        "body": "Relay terbuka dapat membawa trafik terenkripsi atau membantu membuat koneksi langsung. Dalam kedua kasus, ia dapat melihat perangkat yang terhubung."
       },
       "noPublic": {
         "title": "Server ini tidak punya alamat publik.",
@@ -412,7 +412,7 @@
       "inFlightNote": "Permintaan berjalan adalah permintaan server ini. Setiap server dalam klaster menghitung miliknya sendiri.",
       "col": {
         "instance": "Instans",
-        "peer": "Peer ID",
+        "peer": "ID Peer",
         "path": "Jalur",
         "inFlight": "Berjalan",
         "models": "Model"

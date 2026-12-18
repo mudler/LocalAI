@@ -58,9 +58,9 @@
   "list": {
     "label": "দক্ষতা",
     "none": "কোনো দক্ষতার মিল নেই।",
-    "countAll_one": "{{count}} skill",
-    "countAll_other": "{{count}} skills",
-    "countOf": "{{shown}} of {{total}} skills",
+    "countAll_one": "{{count}} টি দক্ষতা",
+    "countAll_other": "{{count}} টি দক্ষতা",
+    "countOf": "{{total}}টি দক্ষতার মধ্যে {{shown}}",
     "menu": "{{name}}-এর জন্য পদক্ষেপ"
   },
   "pane": {

@@ -73,7 +73,7 @@
       "llama": "llama.cpp RPC",
       "mlx": "MLX",
       "llamaLong": "llama.cpp RPC",
-      "mlxLong": "MLX（Apple Silicon）"
+      "mlxLong": "MLX (Apple Silicon)"
     },
     "path": {
       "direct": "直连",

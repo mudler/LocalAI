@@ -1010,7 +1010,7 @@
     "resultCount_one": "{{count}} sonuç",
     "resultCount_other": "{{count}} sonuç",
     "downloads": "indirme",
-    "seeds_one": "{{count}} seed",
+    "seeds_one": "{{count}} tohum",
     "seeds_other": "{{count}} seed",
     "gated": "Erişim kısıtlı",
     "ggufOnly": "Yalnızca GGUF",

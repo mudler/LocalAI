@@ -64,10 +64,10 @@
     "failover": "Failover",
     "p2p": "Condivisione",
     "addons": "Componenti aggiuntivi",
-    "voiceLibrary": "Voice Library",
+    "voiceLibrary": "Libreria voci",
     "logs": "Logs",
     "trafficModels": "Models",
-    "gpuHost": "GPU and host",
+    "gpuHost": "GPU e host",
     "prometheus": "Prometheus",
     "chats": "Chats",
     "files": "File",
@@ -88,8 +88,8 @@
   "console": {
     "automation": "Automazione",
     "training": "Addestramento",
-    "expandNavigation": "Expand {{section}} navigation",
-    "collapseNavigation": "Collapse {{section}} navigation"
+    "expandNavigation": "Espandi navigazione {{section}}",
+    "collapseNavigation": "Comprimi navigazione {{section}}"
   },
   "hub": {
     "status": "Stato",

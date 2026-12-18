@@ -3,10 +3,10 @@
     "thought": "চিন্তা",
     "tool": "টুল",
     "result": "ফলাফল",
-    "toolResult": "{{name}} result",
+    "toolResult": "{{name}} ফলাফল",
     "thinking": "ভাবছি...",
     "toolCall": "টুল কল",
-    "toolCalls_one": "{{count}} tool call",
+    "toolCalls_one": "{{count}} টুল কল",
     "toolCalls_other": "{{count}} টুল কল করে"
   },
   "header": {
@@ -29,7 +29,7 @@
     "configured": "সংরচিত",
     "chatTemplate": "চ্যাট টেমপ্লেট",
     "yes": "হ্যাঁ",
-    "gpuLayers": "GPU layers"
+    "gpuLayers": "GPU লেয়ার"
   },
   "settings": {
     "title": "চ্যাট সেটিংস",
@@ -75,7 +75,7 @@
     "saving": "সংরক্ষণ হচ্ছে...",
     "saved": "সংরক্ষিত। পরবর্তী পালায় এই সেটিংস ব্যবহার করা হবে।",
     "saveFailed": "সেটিংস সংরক্ষণ করা যায়নি।",
-    "sliderOf": "{{name}} slider",
+    "sliderOf": "{{name}} স্লাইডার",
     "reset": "{{name}}-এর জন্য মডেলের ডিফল্ট ব্যবহার করুন।",
     "hint": {
       "temperature": "উচ্চ মান আরও বৈচিত্র্যময় উত্তর দেয়। ০ থেকে ২ পর্যন্ত।",
@@ -152,7 +152,7 @@
     "imported": "আমদানি করা \"{{title}}\"।",
     "importFailed": "চ্যাটটি আমদানি করা যায়নি: {{message}}",
     "modelChanged": "পরবর্তী টার্নে {{model}}ব্যবহার করা হয়।",
-    "windowSet": "The context window of {{model}} is now {{window}} tokens."
+    "windowSet": "{{model}} এর কনটেক্সট উইন্ডো এখন {{window}} টোকেন।"
   },
   "menu": {
     "trigger": "চ্যাটস",
@@ -207,12 +207,12 @@
     },
     "find": {
       "searching": "খুঁজছি…",
-      "count_one": "{{count}} result",
-      "count_other": "{{count}} results",
+      "count_one": "{{count}} টি ফলাফল",
+      "count_other": "{{count}} টি ফলাফল",
       "more_one": "{{count}} এই চ্যাটে আরও মিল",
       "more_other": "{{count}} এই চ্যাটে আরও মিল",
       "indexing": "পুরনো চ্যাটগুলো এখনও সূচিবদ্ধ হচ্ছে। ফলাফল অসম্পূর্ণ হতে পারে।",
-      "partial": "Searched the newest {{searched}} of {{total}} chats.",
+      "partial": "সর্বশেষ {{searched}}/{{total}} চ্যাট অনুসন্ধান করা হয়েছে।",
       "failed": "অনুসন্ধান ব্যর্থ হয়েছে।",
       "retry": "আবার চেষ্টা করুন",
       "noMatchFor": "কোনও চ্যাট \"{{query}}\" এর সাথে মেলে না।",
@@ -455,11 +455,11 @@
   },
   "picker": {
     "readyNow": "এখন প্রস্তুত",
-    "fits": "{{amount}} GB free",
-    "spill": "{{amount}} GB runs on the CPU",
+    "fits": "{{amount}} GB ফ্রি",
+    "spill": "{{amount}} GB CPU-তে চলে",
     "over": "এই মেশিনের চেয়ে{{amount}} GB আরও বেশি GB।",
     "memory": "স্মৃতি",
-    "gpuMemory": "GPU memory",
+    "gpuMemory": "GPU মেমরি",
     "memoryUsed": "ব্যবহৃত{{used}}, {{total}}, {{unit}}"
   },
   "find": {
@@ -513,8 +513,8 @@
     "empty": "এই চ্যাটে সুইচ করার কিছুই নেই।",
     "failed": "সঞ্চয় করা যায়নি। সুইচটি আগের মতোই ফিরে এসেছে।",
     "unavailable": "এই চ্যাটে উপলব্ধ নয়",
-    "toolCount_one": "{{count}} tool",
-    "toolCount_other": "{{count}} tools",
+    "toolCount_one": "{{count}} টুল",
+    "toolCount_other": "{{count}} টুল",
     "optionsOf": "{{name}}-এর বিকল্পসমূহ",
     "projectCollections": "প্রকল্পের সংগ্রহসমূহ: {{names}}"
   },
@@ -559,7 +559,7 @@
     "fixed": "এই চ্যাটের এজেন্ট"
   },
   "assistant": {
-    "chatTitle": "{{appName}} assistant"
+    "chatTitle": "{{appName}} অ্যাসিস্ট্যান্ট"
   },
   "browserImport": {
     "found_one": "এই ব্রাউজারে এখনও পুরনো চ্যাট পৃষ্ঠা থেকে {{count}} চ্যাট আছে।",
@@ -570,12 +570,12 @@
     "failed": "পুরনো চ্যাটগুলো আমদানি করা যায়নি: {{message}}"
   },
   "meter": {
-    "usedOf": "{{used}} / {{limit}} tokens ({{pct}}%)",
-    "used": "{{used}} tokens",
+    "usedOf": "{{used}} / {{limit}} টোকেন ({{pct}}%)",
+    "used": "{{used}} টোকেন",
     "speed": "{{speed}} tok/s",
     "title": "প্রসঙ্গ: সর্বশেষ ব্যবহার করা মডেল অনুরোধ",
     "ofLimit": "{{used}} / {{limit}} টোকেন",
-    "left": "{{left}} left"
+    "left": "{{left}} বাকি"
   },
   "files": {
     "title": "এই চ্যাটের ফাইলসমূহ",
@@ -597,7 +597,7 @@
     "changedTitle": "সহকারী এই ফাইলটি পরিবর্তন করেছেন।",
     "download": "ডাউনলোড {{name}}",
     "downloadAll": "সমস্ত ফাইল ZIP হিসেবে ডাউনলোড করুন",
-    "zipName": "চ্যাট-ফাইলসমূহ.জিপ",
+    "zipName": "chat-files.zip",
     "zipError": "ফাইলগুলো ZIP ফরম্যাটে ডাউনলোড করা যায়নি।",
     "error": "এই চ্যাটের ফাইলগুলো পড়া যায়নি।",
     "workingNote": "সহকারী পথে তৈরি করা স্ক্রিপ্ট, ডেটা এবং লগ ফাইলগুলো এই চ্যাটের ওয়ার্ক ফোল্ডারে রাখা আছে।"
@@ -635,18 +635,18 @@
     "showLess": "কম দেখান",
     "running": "দৌড়ানো",
     "failed": "ব্যর্থ",
-    "count_one": "{{count}} step",
-    "count_other": "{{count}} steps",
-    "files_one": "{{count}} file",
-    "files_other": "{{count}} files",
-    "items_one": "{{count}} item",
-    "items_other": "{{count}} items",
-    "matches_one": "{{count}} match",
+    "count_one": "{{count}} ধাপ",
+    "count_other": "{{count}}টি ধাপ",
+    "files_one": "{{count}} ফাইল",
+    "files_other": "{{count}} ফাইল",
+    "items_one": "{{count}} আইটেম",
+    "items_other": "{{count}} আইটেম",
+    "matches_one": "{{count}} ম্যাচ",
     "matches_other": "{{count}} মিলছে",
-    "results_one": "{{count}} result",
-    "results_other": "{{count}} results",
-    "lines_one": "{{count}} line",
-    "lines_other": "{{count}} lines",
+    "results_one": "{{count}} টি ফলাফল",
+    "results_other": "{{count}} টি ফলাফল",
+    "lines_one": "{{count}} লাইন",
+    "lines_other": "{{count}} লাইন",
     "showAll_one": "সব {{count}} লাইন দেখান",
     "showAll_other": "সব {{count}} লাইন দেখান",
     "details": "বিবরণ দেখান",
@@ -756,15 +756,15 @@
     "details": {
       "title": "প্রসঙ্গ এবং গতি",
       "context": "প্রসঙ্গ",
-      "contextUsed": "{{used}} tokens",
+      "contextUsed": "{{used}} টোকেন",
       "nearFull": "এই চ্যাট সীমার কাছাকাছি। সার্ভার পুরনো অংশ সংকুচিত করে যাতে মডেল চালিয়ে যেতে পারে। ট্রান্সক্রিপ্ট প্রতিটি বার্তা সংরক্ষণ করে।",
       "limitUnknown": "সার্ভার বলেনি প্রসঙ্গ উইন্ডোটি কত বড়।",
       "lastRequest": "শেষ অনুরোধ",
       "model": "মডেল",
       "backend": "ব্যাকএন্ড",
       "node": "নোড",
-      "tokensIn": "Tokens in",
-      "tokensOut": "Tokens out",
+      "tokensIn": "ইনপুট টোকেন",
+      "tokensOut": "আউটপুট টোকেন",
       "firstToken": "প্রথম টোকেন পাওয়ার সময়",
       "promptTime": "দ্রুত প্রক্রিয়াকরণ",
       "speed": "গতি",
@@ -810,7 +810,7 @@
     "chip": {
       "created": "সৃষ্ট",
       "changed": "পরিবর্তিত",
-      "label": "{{verb}} {{name}}, open preview",
+      "label": "{{verb}} {{name}}, প্রিভিউ খুলুন",
       "row": "এই উত্তরের ফাইলসমূহ",
       "more": "আরও {{count}}টি",
       "fewer": "কম দেখান",
@@ -860,7 +860,7 @@
     },
     "announce": {
       "set": "লক্ষ্য নির্ধারণ: {{text}}",
-      "paused": "Goal paused. {{why}}",
+      "paused": "লক্ষ্য স্থগিত। {{why}}",
       "resumed": "গোল পুনরায় শুরু",
       "done": "লক্ষ্য অর্জন: {{note}}",
       "blocked": "লক্ষ্যটি তোমার প্রয়োজন: {{note}}",
@@ -869,7 +869,7 @@
     "card": {
       "title": "লক্ষ্য",
       "none": "এই চ্যাটের কোনো লক্ষ্য নেই। /goal টাইপ করুন এবং আপনি যা করাতে চান তা লিখুন, চ্যাট নিজে থেকেই তা করতে থাকবে।",
-      "turns": "Turn {{turn}} of {{max}}",
+      "turns": "{{max}} এর {{turn}} নম্বর",
       "steps": "{{steps}} টি {{max}} ধাপ",
       "clear": "/goal clear এটি সরিয়ে দেয়।",
       "resume": "লক্ষ্য জীবনবৃত্তান্ত এর সাথেই চলে যায়।",
@@ -907,18 +907,18 @@
     "notLoaded": "লোড হয়নি",
     "backend": "ব্যাকএন্ড",
     "tools": "সরঞ্জাম",
-    "toolsOn_one": "{{count}} on",
-    "toolsOn_other": "{{count}} on",
+    "toolsOn_one": "{{count}} চালু",
+    "toolsOn_other": "{{count}} চালু",
     "skills": "দক্ষতা",
-    "skillsOn_one": "{{count}} skill",
-    "skillsOn_other": "{{count}} skills",
+    "skillsOn_one": "{{count}} টি দক্ষতা",
+    "skillsOn_other": "{{count}} টি দক্ষতা",
     "commands": "আদেশসমূহ",
     "isolated": "বিচ্ছিন্নভাবে চালান",
     "host": "এই মেশিনে চালান",
     "noCommands": "চালানো যাচ্ছে না",
     "context": "প্রসঙ্গ",
-    "contextOf": "{{used}} of {{limit}} tokens",
-    "contextUsed": "{{used}} tokens",
+    "contextOf": "{{limit}} এর {{used}} টোকেন",
+    "contextUsed": "{{used}} টোকেন",
     "unknown": "এখনও জানা যায়নি",
     "commandsUnknown": "কমান্ড বিচ্ছিন্নতা অজানা"
   },
@@ -1013,8 +1013,8 @@
     "empty": "এখনও কোনো সেটআপ নেই। আপনি যে মডেল, টুল এবং প্রচেষ্টা ব্যবহার করেন সেগুলো সেটআপ হিসেবে সংরক্ষণ করুন।",
     "active": "ব্যবহারে",
     "noneOff": "ডিফল্ট সরঞ্জামসমূহ",
-    "toolsOff_one": "{{count}} switch off",
-    "toolsOff_other": "{{count}} switches off",
+    "toolsOff_one": "{{count}} বন্ধ",
+    "toolsOff_other": "{{count}} বন্ধ",
     "saveAs": "বর্তমান সেটআপটি সংরক্ষণ করুন…",
     "manage": "সেটআপগুলি পরিচালনা করুন",
     "agentReason": "সংরক্ষিত এজেন্ট এই চ্যাটের মডেল এবং সরঞ্জাম নির্ধারণ করে।",
@@ -1133,8 +1133,8 @@
   },
   "deleteShownDialog": {
     "title": "দেখানো চ্যাটগুলো মুছুন",
-    "message_one": "Delete the {{count}} chat shown in {{project}}? This cannot be undone.",
-    "message_other": "Delete the {{count}} chats shown in {{project}}? This cannot be undone.",
+    "message_one": "{{project}} এ দেখানো {{count}} চ্যাট মুছে ফেলবেন? এটি পূর্বাবস্থায় ফেরানো যাবে না।",
+    "message_other": "{{project}} এ দেখানো {{count}} চ্যাট মুছে ফেলবেন? এটি পূর্বাবস্থায় ফেরানো যাবে না।",
     "confirm": "দেখানো মুছুন"
   },
   "plugins": {
@@ -1240,5 +1240,14 @@
     "closed": "এই অ্যাকশনগুলো শেষ হয়েছে।",
     "gone": "এই অ্যাকশন আর উপলব্ধ নেই।",
     "failed": "পছন্দটি সংরক্ষণ করা যায়নি।"
+  },
+  "wait": {
+    "agent": "<b>অপেক্ষমাণ:</b> {{going}} এবং {{limit}} রান সক্রিয়। একটি শেষ হলে আপনারটি শুরু হবে।",
+    "server": "<b>অপেক্ষমাণ:</b> এই সার্ভারে {{going}} এবং {{limit}} এজেন্ট রান সক্রিয়। একটি শেষ হলে আপনারটি শুরু হবে।",
+    "next": "পরবর্তী সারিতে। {{since}} থেকে অপেক্ষমাণ।",
+    "place": "সারিতে {{place}} নম্বর। {{since}} থেকে অপেক্ষমাণ।",
+    "stop": "অপেক্ষা বন্ধ করুন",
+    "placeholder": "আপনার বার্তাটি সারিতে আছে। আপনি এখনও লিখতে পারেন; এটি পরবর্তীতে পাঠানো হবে।",
+    "lapsed": "শুরু হয়নি: এটি এই এজেন্টের একটি ফাঁকা রানের জন্য {{minutes}} মিনিট অপেক্ষা করে দিয়েছে এবং ছেড়ে দিয়েছে। আপনার বার্তাটি সংরক্ষিত আছে।"
   }
 }

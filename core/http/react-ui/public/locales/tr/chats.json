@@ -1152,7 +1152,7 @@
       "left": "İçe aktarılmayan sunucular bu tarayıcıda kalır."
     },
     "plugin": {
-      "tag": "Plugin: {{name}}",
+      "tag": "Eklenti: {{name}}",
       "switch": "{{name}}, {{plugin}} plugin'iyle birlikte açılır ve kapanır",
       "title": "{{name}} plugin'i tarafından yönetiliyor",
       "body": "Bu bağlayıcıyı plugin oluşturdu ve plugin'i kapattığında kaldırır. Burada değiştiremezsin.",

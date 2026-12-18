@@ -72,8 +72,8 @@
     },
     "label": "লেবেল",
     "labelPlaceholder": {
-      "device": "Alex's laptop",
-      "remote": "Branch office",
+      "device": "Alex-এর ল্যাপটপ",
+      "remote": "ব্রাঞ্চ অফিস",
       "worker": "gpu-box-5"
     },
     "labelHint": "ডিভাইস ও আমন্ত্রণ অংশে দেখানো হয়।",
@@ -140,11 +140,11 @@
       "relayGated": "{{relay}} (আপনার relay, gated)",
       "relayOpen": "{{relay}} (ওপেন relay)",
       "none": "নেই",
-      "pass": "Relay pass",
+      "pass": "রিলে পাস",
       "passOn": "{{relay}}-এ নিবন্ধিত, {{ttl}} বৈধ, একবার ব্যবহারযোগ্য",
       "passUnreachable": "নেই: {{relay}} উত্তর দেয়নি",
       "passNone": "নেই",
-      "hints": "Hole punching",
+      "hints": "হোল পাঞ্চিং",
       "hintsSome_one": "{{count}}টি পাবলিক relay দিয়ে",
       "hintsSome_other": "{{count}}টি পাবলিক relay দিয়ে",
       "hintsNone": "কোনো পাবলিক relay নেই",
@@ -181,7 +181,7 @@
       },
       "openRelay": {
         "title": "এই আমন্ত্রণে একটি ওপেন relay-এর নাম আছে।",
-        "body": "{{relay}} যে কেউ ব্যবহার করতে পারে, এবং এটি প্রতিটি সংযোগের গতি সীমিত করতে পারে।"
+        "body": "একটি খোলা রিলে এনক্রিপ্ট করা ট্রাফিক বহন করতে পারে বা সরাসরি সংযোগ স্থাপনে সাহায্য করে। যেকোনো ক্ষেত্রেই এটি কোন ডিভাইস সংযোগ করছে তা দেখতে পারে।"
       },
       "noPublic": {
         "title": "এই সার্ভারের কোনো পাবলিক ঠিকানা নেই।",
@@ -217,7 +217,7 @@
       "kind": "ধরন",
       "created": "তৈরি",
       "expires": "মেয়াদ শেষ হবে",
-      "pass": "Relay pass",
+      "pass": "রিলে পাস",
       "actions": "কাজ"
     },
     "passOn": "{{relay}}-এ",
@@ -239,7 +239,7 @@
     "col": {
       "label": "লেবেল",
       "kind": "ধরন",
-      "peer": "Peer ID",
+      "peer": "পিয়ার আইডি",
       "seen": "সর্বশেষ দেখা",
       "path": "পথ",
       "status": "অবস্থা",
@@ -253,14 +253,14 @@
     },
     "path": {
       "direct": "সরাসরি",
-      "holePunched": "Hole-punched",
+      "holePunched": "হোল-পাঞ্চ করা হয়েছে",
       "relayed": "{{relay}} দিয়ে",
       "relayedUnknown": "একটি relay দিয়ে",
       "none": "সংযুক্ত নয়",
       "offline": "সংযুক্ত নয়",
       "limited": "সীমিত",
       "limitedHint": "relay প্রতিটি সংযোগের ডেটা বা সময় সীমিত করে। বড় ট্রান্সফারের জন্য সরাসরি পথ লাগে।",
-      "rtt": "{{ms}} ms"
+      "rtt": "{{ms}} মিলিসেকেন্ড"
     },
     "revoke": "বাতিল করুন…",
     "revokeTitle": "{{label}} বাতিল করবেন?",
@@ -293,7 +293,7 @@
     "preview": {
       "server": "সার্ভার",
       "kind": "ধরন",
-      "pass": "Relay pass",
+      "pass": "রিলে পাস",
       "passIncluded": "অন্তর্ভুক্ত · {{relay}}",
       "passNone": "নেই: লিংকটি সরাসরি সংযোগে বা hole punching দিয়ে যুক্ত হয়",
       "path": "পথ",
@@ -352,7 +352,7 @@
         "body": "অনুরোধ সেই ইনস্ট্যান্সে যায় যেটিতে এই সার্ভার থেকে সবচেয়ে কম অনুরোধ চলছে। এটি ব্যর্থ হলে পরের ইনস্ট্যান্স অনুরোধ নেয়।"
       },
       "round_robin": {
-        "title": "Round robin",
+        "title": "রাউন্ড রবিন",
         "body": "অনুরোধ পালা করে প্রতিটি ইনস্ট্যান্সে যায়। একটি ব্যর্থ হলে পরের ইনস্ট্যান্স অনুরোধ নেয়।"
       }
     },
@@ -412,7 +412,7 @@
       "inFlightNote": "চলমান অনুরোধ হলো এই সার্ভারের অনুরোধ। ক্লাস্টারের প্রতিটি সার্ভার নিজেরটা গোনে।",
       "col": {
         "instance": "ইনস্ট্যান্স",
-        "peer": "Peer ID",
+        "peer": "পিয়ার আইডি",
         "path": "পথ",
         "inFlight": "চলমান",
         "models": "মডেল"
@@ -431,7 +431,7 @@
       "down": "সংযুক্ত নয়",
       "waiting": "অনুরোধের অপেক্ষায়",
       "direct": "সরাসরি",
-      "holePunched": "Hole-punched",
+      "holePunched": "হোল-পাঞ্চ করা হয়েছে",
       "relayed": "একটি relay দিয়ে",
       "limited": "সীমিত",
       "limitedHint": "relay প্রতিটি সংযোগের ডেটা বা সময় সীমিত করে।"

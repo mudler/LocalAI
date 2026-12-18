@@ -112,7 +112,7 @@
   },
   "strip": {
     "label": "Resumo da frota",
-    "online": "Workers online",
+    "online": "Workers conectados",
     "ofTotal": "de {{total}}",
     "models": "Modelos carregados",
     "onWorkers_one": "em {{count}} worker",

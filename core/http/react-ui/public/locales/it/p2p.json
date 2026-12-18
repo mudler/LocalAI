@@ -181,7 +181,7 @@
       },
       "openRelay": {
         "title": "Questo invito indica un relay aperto.",
-        "body": "Chiunque può usare {{relay}} e potrebbe limitare la velocità di ogni connessione."
+        "body": "Un relay aperto può trasportare traffico cifrato o aiutare a stabilire una connessione diretta. In entrambi i casi può vedere quali dispositivi si connettono."
       },
       "noPublic": {
         "title": "Questo server non ha un indirizzo pubblico.",
@@ -412,7 +412,7 @@
       "inFlightNote": "Le richieste in corso sono quelle di questo server. Ogni server di un cluster conta le proprie.",
       "col": {
         "instance": "Istanza",
-        "peer": "Peer ID",
+        "peer": "ID peer",
         "path": "Percorso",
         "inFlight": "In corso",
         "models": "Modelli"

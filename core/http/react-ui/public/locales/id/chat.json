@@ -61,7 +61,29 @@
       "topK": "Memilih dari sebanyak ini kata paling mungkin. Bilangan bulat, 0 atau lebih.",
       "contextSize": "Dari 512 sampai 4194304 token.",
       "effort": "Berlaku langsung, mulai giliran berikutnya."
-    }
+    },
+    "answers": "Jawaban",
+    "answersHelp": "Berlaku mulai giliran berikutnya. Kolom kosong menggunakan nilai bawaan model.",
+    "reasoningEffort": "Upaya penalaran",
+    "effort": {
+      "default": "Bawaan",
+      "none": "Tidak ada",
+      "minimal": "Minimal",
+      "low": "Rendah",
+      "medium": "Sedang",
+      "high": "Tinggi"
+    },
+    "invalid": {
+      "temperature": "Gunakan angka 0 sampai 2.",
+      "topP": "Gunakan angka di atas 0 dan paling banyak 1.",
+      "topK": "Gunakan bilangan bulat, 0 atau lebih.",
+      "contextSize": "Gunakan bilangan bulat 512 sampai 4194304.",
+      "effort": "Pilih salah satu nilai yang tercantum."
+    },
+    "save": "Simpan pengaturan",
+    "saving": "Menyimpan...",
+    "saved": "Tersimpan. Giliran berikutnya menggunakan pengaturan ini.",
+    "saveFailed": "Pengaturan tidak dapat disimpan."
   },
   "empty": {
     "manageTitle": "Kelola {{appName}} dengan obrolan",
@@ -101,7 +123,10 @@
     "reuse": "Ubah dan kirim lagi",
     "editMessage": "Edit pesan",
     "editResend": "Kirim ulang",
-    "branch": "Cabangkan dari sini"
+    "branch": "Cabangkan dari sini",
+    "editHelp": "Mengirim edit akan menghapus semua yang ada setelah pesan ini dan menjalankan chat kembali.",
+    "editSend": "Kirim edit",
+    "editCancel": "Batal"
   },
   "streaming": {
     "transferring": "Mentransfer model...",
@@ -129,7 +154,12 @@
     "copyFailed": "Gagal menyalin ke papan klip",
     "newChatForModel": "Obrolan mempertahankan modelnya. Obrolan baru dimulai dengan {{model}}.",
     "chatCopied": "Obrolan disalin ke papan klip",
-    "windowSet": "Jendela konteks {{model}} sekarang {{window}} token."
+    "windowSet": "Jendela konteks {{model}} sekarang {{window}} token.",
+    "branched": "Dipelintir menjadi chat baru.",
+    "notAChat": "Berkas ini bukan ekspor chat.",
+    "imported": "Mengimpor \"{{title}}\".",
+    "importFailed": "Chat tidak dapat diimpor: {{message}}",
+    "modelChanged": "Giliran berikutnya menggunakan {{model}}."
   },
   "menu": {
     "trigger": "Obrolan",
@@ -222,7 +252,9 @@
       "to": "Sampai",
       "reset": "Atur ulang filter"
     },
-    "clearShown": "Kosongkan yang ditampilkan"
+    "clearShown": "Kosongkan yang ditampilkan",
+    "exportJson": "Ekspor sebagai JSON",
+    "importChat": "Impor chat"
   },
   "message": {
     "you": "Anda",
@@ -1207,5 +1239,22 @@
     "closed": "Tindakan ini sudah berakhir.",
     "gone": "Tindakan ini tidak tersedia lagi.",
     "failed": "Pilihan tidak dapat disimpan."
+  },
+  "browserImport": {
+    "found_one": "Browser ini masih memiliki {{count}} chat dari halaman chat lama.",
+    "found_other": "Browser ini masih memiliki {{count}} chat dari halaman chat lama.",
+    "import": "Impor",
+    "dismiss": "Nanti saja",
+    "done": "Mengimpor {{imported}}, melewati {{skipped}}, gagal {{failed}}.",
+    "failed": "Chat lama tidak dapat diimpor: {{message}}"
+  },
+  "wait": {
+    "agent": "<b>Menunggu:</b> {{going}} dari {{limit}} jalannya agen ini sedang aktif. Milik Anda dimulai saat salah satu selesai.",
+    "server": "<b>Menunggu:</b> {{going}} dari {{limit}} jalanan agen di server ini sedang aktif. Milik Anda dimulai saat salah satu selesai.",
+    "next": "Sedang dalam antrean. Menunggu sejak {{since}}.",
+    "place": "Posisi {{place}} dalam antrean. Menunggu sejak {{since}}.",
+    "stop": "Berhenti menunggu",
+    "placeholder": "Pesan Anda sedang dalam antrean. Anda masih dapat menulis; pesan itu dikirim setelah pesan ini.",
+    "lapsed": "Tidak dimulai: telah menunggu {{minutes}} menit untuk jalanan agen yang bebas dan menyerah. Pesan Anda tetap tersimpan."
   }
 }

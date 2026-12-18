@@ -722,7 +722,11 @@
   "tabs": {
     "shared": "Geteilt",
     "trashCount_one": "{{count}} Element im Papierkorb",
-    "trashCount_other": "{{count}} Elemente im Papierkorb"
+    "trashCount_other": "{{count}} Elemente im Papierkorb",
+    "label": "Ansichten",
+    "files": "Dateien",
+    "trash": "Papierkorb",
+    "history": "Verlauf"
   },
   "trash": {
     "loadMore": "Mehr laden",
@@ -989,7 +993,9 @@
     "everywhere": "Alle Dateien nach „{{query}}“ durchsuchen",
     "everywhereShort": "Alle Dateien durchsuchen",
     "noMatch": "Nichts in diesem Ordner passt zu „{{query}}“.",
-    "clear": "Filter löschen"
+    "clear": "Filter löschen",
+    "label": "Durchsuchen Sie Ihre Dateien",
+    "none": "Nichts gefunden."
   },
   "emptyHome": {
     "title": "Hier liegen deine Dateien"
@@ -1326,5 +1332,20 @@
   "projectMark": {
     "open": "Projekt {{name}} öffnen"
   },
-  "extracting": "Wird entpackt …"
+  "extracting": "Wird entpackt …",
+  "title": "Dateien",
+  "home": "Startseite",
+  "breadcrumb": "Ordnernpfad",
+  "upload": "Hochladen",
+  "newFolder": "Neuer Ordner",
+  "folderName": "Ordnername",
+  "download": "Herunterladen",
+  "rename": "Umbenennen",
+  "delete": "In den Papierkorb",
+  "dismiss": "Ausblenden",
+  "history": {
+    "empty": "Noch keine Änderungen.",
+    "undo": "Rückgängig",
+    "agent": "Chat"
+  }
 }

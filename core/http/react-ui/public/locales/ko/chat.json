@@ -4,7 +4,10 @@
     "tool": "도구",
     "result": "결과",
     "toolResult": "{{name}} 결과",
-    "thinking": "생각 중..."
+    "thinking": "생각 중...",
+    "toolCall": "도구 호출",
+    "toolCalls_one": "도구 호출 {{count}}회",
+    "toolCalls_other": "{{count}}회 도구 호출"
   },
   "header": {
     "manageModeTooltip": "이 채팅은 {{appName}}와 대화하여 모델을 설치하고, 구성을 편집하고, 백엔드를 관리할 수 있습니다.",
@@ -12,7 +15,10 @@
     "chatSettings": "채팅 설정",
     "modelInfoTitle": "모델 정보: {{model}}",
     "editConfig": "구성 편집",
-    "close": "닫기"
+    "close": "닫기",
+    "chatName": "채팅 이름",
+    "find": "채팅에서 찾기",
+    "more": "더 보기"
   },
   "modelInfo": {
     "backend": "백엔드",
@@ -44,7 +50,40 @@
       "topK": "가능성이 가장 높은 단어 중 이 개수 안에서 고릅니다. 0 이상의 정수.",
       "contextSize": "512에서 4194304 토큰까지.",
       "effort": "즉시 적용되며 다음 턴부터 반영됩니다."
-    }
+    },
+    "focusMode": "집중 모드",
+    "focusModeDesc": "대화가 활성 상태일 때 사이드바를 접고 헤더를 간소화합니다. Esc를 누르면 일시적으로 복원되며, 이를 해제하면 전체 레이아웃을 유지합니다.",
+    "behaviour": "동작",
+    "conversation": "이 대화",
+    "answers": "응답",
+    "answersHelp": "다음 턴부터 적용됩니다. 빈 필드는 모델의 자체 값을 사용합니다.",
+    "systemPrompt": "시스템 프롬프트",
+    "systemPromptPlaceholder": "이 채팅의 지침에 추가됨",
+    "temperature": "온도",
+    "topP": "Top P",
+    "topK": "Top K",
+    "contextSize": "컨텍스트 크기(토큰)",
+    "reasoningEffort": "추론 노력",
+    "modelDefault": "모델 기본값",
+    "effort": {
+      "default": "최소",
+      "none": "없음",
+      "minimal": "최소",
+      "low": "낮음",
+      "medium": "중간",
+      "high": "높음"
+    },
+    "invalid": {
+      "temperature": "0에서 2 사이의 숫자를 사용하세요.",
+      "topP": "0보다 크고 1 이하의 숫자를 사용하세요.",
+      "topK": "0 이상의 정수를 사용하세요.",
+      "contextSize": "512에서 4194304 사이의 정수를 사용하세요.",
+      "effort": "나열된 값 중 하나를 선택하세요."
+    },
+    "save": "설정 저장",
+    "saving": "저장 중...",
+    "saved": "저장되었습니다. 다음 턴에 이 설정이 적용됩니다.",
+    "saveFailed": "설정을 저장할 수 없습니다."
   },
   "empty": {
     "manageTitle": "채팅으로 {{appName}} 관리",
@@ -67,7 +106,12 @@
     "recent": "최근",
     "hintEnter": "Enter로 전송",
     "hintShiftEnter": "Shift+Enter로 줄바꿈",
-    "hintAttach": "파일 첨부"
+    "hintAttach": "파일 첨부",
+    "title": "무엇을 하고 있나요?",
+    "try": "사용",
+    "warmReady": "{{model}}이(가) 로드되어 준비되었습니다.",
+    "coldReady": "{{model}}이(가) 아직 로드되지 않았습니다. 첫 번째 응답 시 로드됩니다.",
+    "hintKeys": "Enter로 전송, Shift+Enter로 줄 바꿈. Ctrl K를 눌러 모든 채팅 보기."
   },
   "errors": {
     "viewTraces": "자세한 내용은 트레이스를 확인하세요"
@@ -75,18 +119,29 @@
   "actions": {
     "copy": "복사",
     "regenerate": "다시 생성",
-    "jumpToLatest": "Jump to latest",
+    "jumpToLatest": "최신으로 이동",
     "reuse": "편집해서 다시 보내기",
-    "editResend": "다시 보내기"
+    "editResend": "다시 보내기",
+    "editMessage": "메시지 편집",
+    "editHelp": "편집을 전송하면 이 메시지 이후의 모든 내용이 삭제되고 채팅이 다시 실행됩니다.",
+    "editSend": "편집 전송",
+    "editCancel": "취소",
+    "branch": "여기서 분기"
   },
   "streaming": {
     "transferring": "모델 전송 중...",
-    "transferringTo": "{{node}}(으)로 모델 전송 중..."
+    "transferringTo": "{{node}}(으)로 모델 전송 중...",
+    "waiting": "답변을 기다리는 중"
   },
   "input": {
     "stopGenerating": "생성 중지",
     "placeholderQueue": "모델이 작업 중입니다. 지금 보낸 메시지는 다음 단계까지 기다립니다.",
-    "agentPaused": "{{name}}이(가) 일시 중지되어 새 메시지를 받지 않습니다."
+    "agentPaused": "{{name}}이(가) 일시 중지되어 새 메시지를 받지 않습니다.",
+    "send": "메시지 보내기",
+    "placeholderModel": "메시지 {{model}}...",
+    "placeholderNoModel": "채팅을 시작하려면 모델 설치",
+    "selectModelFirst": "먼저 모델을 선택하세요",
+    "placeholderPick": "시작할 모델을 선택하세요"
   },
   "deleteAllDialog": {
     "title": "모든 채팅 삭제",
@@ -98,7 +153,13 @@
     "copied": "클립보드에 복사되었습니다",
     "copyFailed": "클립보드에 복사할 수 없습니다",
     "newChatForModel": "채팅은 모델을 유지합니다. {{model}}로 새 채팅을 시작했습니다.",
-    "windowSet": "{{model}}의 컨텍스트 창이 이제 {{window}}토큰입니다."
+    "windowSet": "{{model}}의 컨텍스트 창이 이제 {{window}}토큰입니다.",
+    "chatCopied": "채팅이 클립보드에 복사됨",
+    "branched": "새 채팅으로 분기됨.",
+    "notAChat": "이 파일은 채팅 내보내기 파일이 아닙니다.",
+    "imported": "\"{{title}}\"을(를) 가져왔습니다.",
+    "importFailed": "채팅을 가져올 수 없습니다: {{message}}",
+    "modelChanged": "다음 턴에서 {{model}}을(를) 사용합니다."
   },
   "menu": {
     "trigger": "채팅",
@@ -131,7 +192,11 @@
       "other": "자동"
     },
     "keys": {
-      "clear": "지우기"
+      "clear": "지우기",
+      "move": "이동",
+      "open": "열기",
+      "rename": "이름 변경",
+      "delete": "삭제"
     },
     "find": {
       "searching": "검색 중…",
@@ -175,11 +240,26 @@
       "to": "종료",
       "reset": "필터 초기화"
     },
-    "clearShown": "표시된 항목 비우기"
+    "clearShown": "표시된 항목 비우기",
+    "copyChat": "채팅 복사",
+    "title": "대화",
+    "noModel": "모델 없음",
+    "group": {
+      "today": "오늘",
+      "yesterday": "어제",
+      "week": "이번 주 이전",
+      "older": "이전"
+    },
+    "deleted": "\"{{title}}\"을(를) 삭제했습니다",
+    "undo": "취소",
+    "dismiss": "닫기",
+    "exportJson": "JSON으로 내보내기",
+    "importChat": "채팅 가져오기"
   },
   "message": {
     "you": "You",
-    "loopRun": "반복 {{run}}번째 실행"
+    "loopRun": "반복 {{run}}번째 실행",
+    "assistant": "어시스턴트"
   },
   "tools": {
     "label": "도구",
@@ -253,17 +333,21 @@
       "desc": "이 대화를 삭제합니다"
     },
     "assistant": {
-      "desc": "{{appName}}를 관리할 수 있는 채팅 시작"
+      "desc": "{{appName}}를 관리할 수 있는 채팅 시작",
+      "label": "관리 모드"
     },
     "settings": {
-      "desc": "집중 모드, 에이전트, 모델 정보"
+      "desc": "집중 모드, 에이전트, 모델 정보",
+      "label": "채팅 설정"
     },
     "group": {
       "context": "컨텍스트",
       "skills": "스킬과 에이전트",
       "help": "도움말",
       "yours": "내 명령어",
-      "plugins": "플러그인"
+      "plugins": "플러그인",
+      "chat": "채팅",
+      "view": "보기"
     },
     "models": {
       "label": "모델",
@@ -348,11 +432,41 @@
       "desc": "모델이 얼마나 깊이 생각할지 선택"
     },
     "userTool": "{{tool}} 도구를 사용하세요.",
-    "unavailable": "도구 사용 불가"
+    "unavailable": "도구 사용 불가",
+    "model": {
+      "label": "모델 전환",
+      "desc": "다른 채팅 모델 선택"
+    },
+    "new": {
+      "label": "새 채팅",
+      "desc": "빈 대화 시작"
+    },
+    "chats": {
+      "label": "대화",
+      "desc": "채팅 목록 열기"
+    },
+    "find": {
+      "label": "채팅에서 찾기",
+      "desc": "이 대화 검색"
+    },
+    "export": {
+      "label": "Markdown으로 내보내기",
+      "desc": "이 대화 다운로드"
+    }
   },
   "shortcuts": {
     "onMessage": "메시지에서: 복사, 편집, 다시 생성",
-    "editLast": "마지막 메시지 편집"
+    "editLast": "마지막 메시지 편집",
+    "title": "키보드 단축키",
+    "conversations": "대화 열기",
+    "find": "이 채팅 검색",
+    "actions": "작업",
+    "send": "보내기",
+    "newline": "줄 바꿈",
+    "inEmptyBox": "빈 상자에서",
+    "stop": "응답 중지",
+    "moveMessages": "메시지 간 이동",
+    "close": "닫기"
   },
   "files": {
     "title": "이 채팅의 파일",
@@ -992,7 +1106,11 @@
       "loadingOn": "{{node}}에서 모델을 불러오는 중",
       "weightsRead": "가중치를 읽었습니다. 백엔드가 아직 시작하는 중입니다.",
       "budget": "{{time}} 동안 진행이 없으면 이 단계는 멈춥니다."
-    }
+    },
+    "title": "불러오는 중",
+    "bytes": "{{total}} 중 {{sent}}",
+    "queued": "메시지가 대기열에 있으며 모델이 준비되면 전송됩니다. 중지로 취소할 수 있습니다.",
+    "cold": "이 모델이 아직 로드되지 않아 첫 번째 응답 시간이 더 오래 걸립니다. 모델이 준비되면 메시지가 전송됩니다."
   },
   "plugins": {
     "toolsGroup": "플러그인",
@@ -1097,5 +1215,46 @@
     "closed": "이 작업은 종료되었습니다.",
     "gone": "이 작업은 더 이상 사용할 수 없습니다.",
     "failed": "선택을 저장하지 못했습니다."
+  },
+  "picker": {
+    "readyNow": "현재 준비됨",
+    "fits": "{{amount}} GB 사용 가능",
+    "spill": "{{amount}} GB CPU에서 실행",
+    "over": "{{amount}} GB가 이 머리에 더 필요함",
+    "memory": "메모리",
+    "gpuMemory": "GPU 메모리",
+    "memoryUsed": "{{total}}의 {{used}} {{unit}} 사용됨"
+  },
+  "find": {
+    "placeholder": "이 채팅 검색",
+    "count": "{{total}} 중 {{current}}",
+    "none": "일치하는 항목 없음",
+    "previous": "이전 일치 항목",
+    "next": "다음 일치 항목",
+    "close": "검색 닫기"
+  },
+  "noModel": {
+    "title": "채팅하려면 언어 모델이 필요합니다",
+    "body": "설치하여 채팅을 시작하세요. 여기에 입력한 내용은 설치 중에도 유지됩니다.",
+    "bodyMember": "이 서버에 아직 채팅 모델이 설치되어 있지 않습니다. 관리자에게 설치를 요청하세요.",
+    "gallery": "갤러리 탐색",
+    "import": "모델 가져오기"
+  },
+  "browserImport": {
+    "found_one": "이 브라우저에 이전 채팅 페이지에서 {{count}}개의 채팅이 남아 있습니다.",
+    "found_other": "이 브라우저에 이전 채팅 페이지에서 {{count}}개의 채팅이 남아 있습니다.",
+    "import": "가져오기",
+    "dismiss": "나중에",
+    "done": "{{imported}}개 가져옴, {{skipped}}개 건너뜀, {{failed}}개 실패함.",
+    "failed": "이전 대화를 가져올 수 없습니다: {{message}}"
+  },
+  "wait": {
+    "agent": "<b>대기 중:</b> 이 에이전트의 실행 {{going}}/{{limit}}개가 활성 상태입니다. 하나가 끝나면 차례가 시작됩니다.",
+    "server": "<b>대기 중:</b> 이 서버에서 에이전트 실행 {{going}}/{{limit}}개가 활성 상태입니다. 하나가 끝나면 차례가 시작됩니다.",
+    "next": "다음 순서입니다. {{since}}부터 대기 중.",
+    "place": "{{place}}번 순서입니다. {{since}}부터 대기 중.",
+    "stop": "대기 중단",
+    "placeholder": "메시지가 대기열에 있습니다. 계속 입력할 수 있으며, 이 메시지 다음에 전송됩니다.",
+    "lapsed": "시작되지 않았습니다: 이 에이전트의 빈 실행을 기다리며 {{minutes}}분 후 포기했습니다. 메시지는 보존됩니다."
   }
 }

@@ -336,7 +336,7 @@
       "shape": "Forme",
       "linear": "Linéaire",
       "radial": "Radial",
-      "grain": "Grain {{n}}%",
+      "grain": "Grain {{n}} %",
       "kinds": {
         "theme": "Thème",
         "none": "Aucun",
@@ -722,7 +722,11 @@
   "tabs": {
     "shared": "Partagé",
     "trashCount_one": "{{count}} élément dans la Corbeille",
-    "trashCount_other": "{{count}} éléments dans la Corbeille"
+    "trashCount_other": "{{count}} éléments dans la Corbeille",
+    "label": "Vues",
+    "files": "Fichiers",
+    "trash": "Corbeille",
+    "history": "Historique"
   },
   "trash": {
     "loadMore": "Charger plus",
@@ -989,7 +993,9 @@
     "everywhere": "Rechercher « {{query}} » dans tous les fichiers",
     "everywhereShort": "Rechercher dans tous les fichiers",
     "noMatch": "Rien dans ce dossier ne correspond à « {{query}} ».",
-    "clear": "Effacer le filtre"
+    "clear": "Effacer le filtre",
+    "label": "Recherchez dans vos fichiers",
+    "none": "Rien trouvé."
   },
   "emptyHome": {
     "title": "Vos fichiers sont ici"
@@ -1326,5 +1332,20 @@
   "projectMark": {
     "open": "Ouvrir le projet {{name}}"
   },
-  "extracting": "Extraction en cours…"
+  "extracting": "Extraction en cours…",
+  "title": "Fichiers",
+  "home": "Accueil",
+  "breadcrumb": "Chemin du dossier",
+  "upload": "Téléverser",
+  "newFolder": "Nouveau dossier",
+  "folderName": "Nom du dossier",
+  "download": "Télécharger",
+  "rename": "Renommer",
+  "delete": "Mettre à la corbeille",
+  "dismiss": "Ignorer",
+  "history": {
+    "empty": "Aucun changement pour l'instant.",
+    "undo": "Annuler",
+    "agent": "chat"
+  }
 }
