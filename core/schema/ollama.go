@@ -167,6 +167,8 @@ type OllamaGenerateRequest struct {
 	Raw     bool           `json:"raw,omitempty"`
 	Format  any            `json:"format,omitempty"`
 	Options *OllamaOptions `json:"options,omitempty"`
+	// Images are base64-encoded images for multimodal models
+	Images []string `json:"images,omitempty"`
 	// Context from a previous generate call for continuation
 	Context []int `json:"context,omitempty"`
 
