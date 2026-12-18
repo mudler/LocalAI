@@ -2342,6 +2342,7 @@
       "everyoneWarn": "Así, cualquier miembro podrá aprobar trabajo en su nombre."
     },
     "answeredBy": "Responden: {{who}}",
+    "noDefault": "No recibe mensajes predeterminados: el complemento solo envía aquí para uno de sus ajustes o elementos.",
     "verify": {
       "none": "Ninguna cuenta de {{bot}} está marcada como suya, así que no se aceptarían sus respuestas.",
       "expired": "Su verificación en {{bot}} terminó. Verifíquese de nuevo para seguir respondiendo.",

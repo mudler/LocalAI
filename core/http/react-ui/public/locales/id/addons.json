@@ -2342,6 +2342,7 @@
       "everyoneWarn": "Anggota mana pun lalu dapat menyetujui pekerjaan atas nama Anda."
     },
     "answeredBy": "Penjawab: {{who}}",
+    "noDefault": "Tidak menerima pesan bawaan: add-on hanya mengirim ke sini untuk salah satu pengaturan atau itemnya.",
     "verify": {
       "none": "Tidak ada akun di {{bot}} yang ditandai sebagai Anda, jadi jawaban Anda tidak akan diterima.",
       "expired": "Verifikasi Anda di {{bot}} sudah berakhir. Verifikasi lagi agar tetap bisa menjawab.",

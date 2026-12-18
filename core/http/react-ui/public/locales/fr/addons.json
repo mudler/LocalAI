@@ -2358,6 +2358,7 @@
       "everyoneWarn": "N’importe quel membre pourra alors approuver des actions en votre nom."
     },
     "answeredBy": "Réponses : {{who}}",
+    "noDefault": "Ne reçoit aucun message par défaut : le module n’envoie ici que pour l’un de ses réglages ou éléments.",
     "verify": {
       "none": "Aucun compte sur {{bot}} n’est marqué comme le vôtre : vos réponses ne seraient pas acceptées.",
       "expired": "Votre vérification sur {{bot}} a pris fin. Vérifiez-vous à nouveau pour continuer à répondre.",

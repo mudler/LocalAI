@@ -2342,6 +2342,7 @@
       "everyoneWarn": "Dann kann jedes Mitglied Arbeiten in Ihrem Namen freigeben."
     },
     "answeredBy": "Antworten: {{who}}",
+    "noDefault": "Erhält keine Standardnachrichten: Das Add-on sendet hierher nur für eine seiner Einstellungen oder eines seiner Elemente.",
     "verify": {
       "none": "Auf {{bot}} ist kein Konto als Ihres markiert, daher würden Ihre Antworten nicht angenommen.",
       "expired": "Ihre Verifizierung auf {{bot}} ist abgelaufen. Verifizieren Sie sich erneut, um weiter antworten zu können.",

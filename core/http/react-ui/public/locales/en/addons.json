@@ -2342,6 +2342,7 @@
       "everyoneWarn": "Any member can then approve work in your name."
     },
     "answeredBy": "Answers: {{who}}",
+    "noDefault": "Gets no default messages: the add-on sends here only for one of its settings or items.",
     "verify": {
       "none": "No account on {{bot}} is marked as you, so your answers would not be accepted.",
       "expired": "Your verification on {{bot}} ended. Verify again to keep answering.",

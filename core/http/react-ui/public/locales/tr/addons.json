@@ -2342,6 +2342,7 @@
       "everyoneWarn": "Böylece her üye sizin adınıza işleri onaylayabilir."
     },
     "answeredBy": "Yanıtlayan: {{who}}",
+    "noDefault": "Varsayılan ileti almaz: eklenti buraya yalnızca ayarlarından veya öğelerinden biri için gönderir.",
     "verify": {
       "none": "{{bot}} üzerinde sizin olarak işaretli hesap yok, bu yüzden yanıtlarınız kabul edilmez.",
       "expired": "{{bot}} üzerindeki doğrulamanız sona erdi. Yanıtlamayı sürdürmek için yeniden doğrulayın.",

@@ -36,6 +36,7 @@ export default function GrantedRow({ grant: g, data, owner, expanded, onExpand, 
             {!bad && need && need !== 'expiring' && <StatusChip tone="warn" label={t('places.state.verify')} />}
           </span>
           {line && <span className="ao-note">{line}</span>}
+          {g.receives !== true && <span className="ao-note" data-testid="granted-no-default">{t('places.noDefault')}</span>}
           {bad && <span className="ao-note ao-warn-text" data-testid="granted-why">{t(`places.why.${WHY[g.reason] || 'addonOff'}`, { bot: bot?.name || '' })}</span>}
           {!bad && need === 'expiring' && <span className="ao-note ao-warn-text">{t('places.state.expiring', { bot: bot?.name })}</span>}
           <span className={`ao-note${g.lastDelivery && !g.lastDelivery.ok ? ' ao-warn-text' : ''}`} data-testid="granted-delivery">{delivery || (place.type === 'inbox' ? '' : t('places.lastNever'))}</span>

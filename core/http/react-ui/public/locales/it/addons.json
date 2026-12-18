@@ -2342,6 +2342,7 @@
       "everyoneWarn": "Qualsiasi membro potrà così approvare lavori a tuo nome."
     },
     "answeredBy": "Risponde: {{who}}",
+    "noDefault": "Non riceve messaggi predefiniti: il componente aggiuntivo invia qui solo per una sua impostazione o un suo elemento.",
     "verify": {
       "none": "Nessun account su {{bot}} è segnato come tuo, quindi le tue risposte non sarebbero accettate.",
       "expired": "La tua verifica su {{bot}} è terminata. Verificati di nuovo per continuare a rispondere.",

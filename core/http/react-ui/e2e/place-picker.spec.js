@@ -217,6 +217,7 @@ test.describe('Place picker', () => {
     await page.goto(`/app/addons/${ADDON}?tab=setup`)
     const line = page.getByTestId('setup-rail').locator('[data-line="places"]')
     await expect(line).toContainText('#ops · Team Bot. Only where its settings name them: #general · Team Bot')
+    await expect(page.locator('[data-testid="granted-place"][data-place="general"]').getByTestId('granted-no-default')).toBeVisible()
   })
 
   test('with no default connection, Advanced is closed and opens on demand', async ({ page }) => {

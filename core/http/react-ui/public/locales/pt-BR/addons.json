@@ -2342,6 +2342,7 @@
       "everyoneWarn": "Qualquer membro poderá então aprovar tarefas em seu nome."
     },
     "answeredBy": "Respostas: {{who}}",
+    "noDefault": "Não recebe mensagens padrão: o complemento só envia para cá por uma de suas configurações ou itens.",
     "verify": {
       "none": "Nenhuma conta em {{bot}} está marcada como sua, então suas respostas não seriam aceitas.",
       "expired": "Sua verificação em {{bot}} terminou. Verifique de novo para continuar respondendo.",
