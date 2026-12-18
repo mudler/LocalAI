@@ -627,13 +627,16 @@ var _ = Describe("delivery places from a chat", func() {
 		Expect(cards()).To(HaveEach(p.ID))
 	})
 
-	It("writes one confirmation in a messaging app for the same request", func() {
+	It("writes the confirmation again in a messaging app for the same request, of one proposal", func() {
 		x := setup()
 		turn(x, "D1", "U1", addHere)
 		waitFor("the confirmation", said(x, "D1", "confirm "))
 		Expect(turn(x, "D1", "U1", addHere)).To(ContainSubstring("Already proposed"))
 		pending(x)
-		Expect(slices.DeleteFunc(texts(x), func(t string) bool { return !strings.Contains(t, `"confirm `) })).To(HaveLen(1))
+		waitFor("the second confirmation", func() bool {
+			return len(slices.DeleteFunc(texts(x), func(t string) bool { return !strings.Contains(t, `"confirm `) })) == 2
+		})
+		Expect(slices.DeleteFunc(texts(x), func(t string) bool { return !strings.Contains(t, `"confirm `) })).To(HaveLen(2))
 	})
 
 	It("says that the places changed when a confirmation is too old", func() {

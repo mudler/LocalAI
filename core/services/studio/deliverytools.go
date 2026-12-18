@@ -381,7 +381,7 @@ func (c *Connectors) listDelivery(ctx context.Context, ask deliveryAsk, addons [
 			if g.receives {
 				b.WriteString(", default place")
 			} else {
-				b.WriteString(", not a default place: it gets only what the add-on sends there itself (for one board, for example)")
+				b.WriteString(", not a default place: it gets only what the add-on sends there itself, for one of its settings or items")
 			}
 			if g.binding != delegations.InboxPlace {
 				fmt.Fprintf(&b, ", may answer: %s", g.answer)
@@ -404,7 +404,7 @@ func (c *Connectors) listDelivery(ctx context.Context, ask deliveryAsk, addons [
 		if n == 0 {
 			b.WriteString("- no place chosen\n")
 		}
-		b.WriteString("- the add-on's own settings (for one board, for example) may send elsewhere; they are not shown or changed here\n")
+		b.WriteString("- the add-on's own settings may send elsewhere (for one of its settings or items); they are not shown or changed here\n")
 	}
 	return b.String(), nil
 }
@@ -601,8 +601,9 @@ func (c *Connectors) proposeDelivery(ctx context.Context, chat builtins.Chat, as
 	if _, shown := carded.LoadOrStore(p.ID, true); !shown {
 		session.SetToolCard(ctx, session.ToolCard{Kind: ChangeProposalCardKind, ID: p.ID})
 	}
-	if repeat {
-		return fmt.Sprintf("Already proposed: %s. It waits for the person's confirmation, and no second proposal was made. Nothing changes yet. Do not say it is done.", p.Summary), nil
+	again := fmt.Sprintf("Already proposed: %s. It waits for the person's confirmation, and no second proposal was made. Nothing changes yet. Do not say it is done.", p.Summary)
+	if repeat && ask.binding == nil {
+		return again, nil
 	}
 	// The ID stays out of what the model reads: with authentication off, a
 	// program that knows it could send the confirmation of the web page.
@@ -613,7 +614,12 @@ func (c *Connectors) proposeDelivery(ctx context.Context, chat builtins.Chat, as
 	if ask.binding == nil {
 		return head + " The person confirms on the card in this chat.", nil
 	}
+	// A messaging app has no card to look back at, so a repeated request
+	// writes the confirmation again.
 	queued, err := c.postDeliveryAsk(ctx, ask, p, content)
+	if repeat {
+		head = again
+	}
 	switch {
 	case err != nil:
 		c.log.Warn("studio: could not write a delivery confirmation to its chat", "proposal", p.ID, "error", err)
