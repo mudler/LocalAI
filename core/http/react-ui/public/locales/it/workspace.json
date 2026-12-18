@@ -77,7 +77,7 @@
         "metric": "Metrica",
         "chats": "Ultime chat",
         "page": "Pagina",
-        "addon": "Add-on"
+        "addon": "Componente aggiuntivo"
       },
       "left": "{{count}} rimanenti",
       "fromChats": "dalle chat",
@@ -722,7 +722,11 @@
   "tabs": {
     "shared": "Condivisi",
     "trashCount_one": "{{count}} elemento nel Cestino",
-    "trashCount_other": "{{count}} elementi nel Cestino"
+    "trashCount_other": "{{count}} elementi nel Cestino",
+    "label": "Visualizzazioni",
+    "files": "File",
+    "trash": "Cestino",
+    "history": "Cronologia"
   },
   "trash": {
     "loadMore": "Carica altri",
@@ -990,7 +994,9 @@
     "everywhere": "Cerca “{{query}}” in tutti i file",
     "everywhereShort": "Cerca in tutti i file",
     "noMatch": "Niente in questa cartella corrisponde a “{{query}}”.",
-    "clear": "Rimuovi il filtro"
+    "clear": "Rimuovi il filtro",
+    "label": "Cerca nei tuoi file",
+    "none": "Nessun risultato."
   },
   "emptyHome": {
     "title": "I tuoi file sono qui"
@@ -1327,5 +1333,20 @@
   "projectMark": {
     "open": "Apri il progetto {{name}}"
   },
-  "extracting": "Estrazione in corso…"
+  "extracting": "Estrazione in corso…",
+  "title": "File",
+  "home": "Home",
+  "breadcrumb": "Percorso della cartella",
+  "upload": "Carica",
+  "newFolder": "Nuova cartella",
+  "folderName": "Nome della cartella",
+  "download": "Scarica",
+  "rename": "Rinomina",
+  "delete": "Sposta nel Cestino",
+  "dismiss": "Ignora",
+  "history": {
+    "empty": "Ancora nessuna modifica.",
+    "undo": "Annulla",
+    "agent": "chat"
+  }
 }

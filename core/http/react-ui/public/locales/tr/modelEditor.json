@@ -80,7 +80,7 @@
             "options_threads_batch": "Batch iş parçacıkları",
             "options_fit": "Boş belleğe sığdır",
             "options_fit_stream": "Diskten akış",
-            "options_no_op_offload": "No op offload",
+            "options_no_op_offload": "Op devre dışı bırakma",
             "parameters_temperature": "Sıcaklık",
             "parameters_top_p": "Top-p",
             "parameters_top_k": "Top-k",

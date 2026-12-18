@@ -407,7 +407,7 @@
       "sortLastUsed": "Último uso",
       "sortName": "Nome",
       "sortUser": "Usuário",
-      "webUI": "Web UI",
+      "webUI": "Interface Web",
       "legacy": "Legado",
       "revoked": "revogada",
       "filteredTo": "Filtrado por: {{name}}",
@@ -1023,5 +1023,10 @@
         }
       }
     }
+  },
+  "tabs": {
+    "users": "Usuários",
+    "invites": "Convites",
+    "keys": "Chaves de API"
   }
 }

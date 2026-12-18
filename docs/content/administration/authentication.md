@@ -10,6 +10,8 @@ devbuild = "install"
 
 LocalAI supports two authentication modes: **legacy API key authentication** (simple shared keys) and a full **user authentication system** with roles, sessions, OAuth, and per-user usage tracking.
 
+The sign-in page uses the server’s default language if configured, otherwise it follows the browser’s language preferences. Regional preferences such as `it-IT` use the available Italian translation. A saved language choice overrides the server default. To open the sign-in page in English for one visit, use `/login?lng=en`.
+
 ## Legacy API Key Authentication
 
 The simplest way to protect your LocalAI instance is with API keys. Set one or more keys via environment variable or CLI flag:

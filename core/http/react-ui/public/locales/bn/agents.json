@@ -25,8 +25,8 @@
   },
   "search": {
     "placeholder": "এজেন্টদের অনুসন্ধান করুন",
-    "summary_one": "{{shown}} of {{total}} agent",
-    "summary_other": "{{shown}} of {{total}} agents"
+    "summary_one": "{{total}} এর মধ্যে {{shown}} টি এজেন্ট",
+    "summary_other": "{{total}} এর মধ্যে {{shown}} টি এজেন্ট"
   },
   "empty": {
     "noConfigured": "এখনও কোনো এজেন্ট নেই",
@@ -76,8 +76,8 @@
     "none": "এই ব্রাউজারে কোনো রান রেকর্ড করা হয়নি"
   },
   "record": {
-    "line_one": "{{pct}}% of {{count}} run finished",
-    "line_other": "{{pct}}% of {{count}} runs finished",
+    "line_one": "{{count}} টি রানের {{pct}}% সমাপ্ত হয়েছে",
+    "line_other": "{{count}} টি রানের {{pct}}% সমাপ্ত হয়েছে",
     "none": "এখনও কোনো রান হয়নি",
     "where": "রান হল এজেন্টের সাথে পরিচালিত একটি চ্যাট, যার মধ্যে রয়েছে সেই চ্যাটগুলো যা এর ট্রিগার এবং কনেক্টরগুলো শুরু করেছে।"
   },
@@ -100,7 +100,7 @@
     "instructions": "নির্দেশাবলী",
     "record": "রেকর্ড",
     "addons": "অতিরিক্ত বৈশিষ্ট্যসমূহ",
-    "connector": "MCP connector",
+    "connector": "MCP কানেক্টর",
     "folder": "ফোল্ডার",
     "toolsNone": "কোনো অ্যাড-অন বা MCP সার্ভার নেই"
   },
@@ -134,8 +134,8 @@
   "agent": {
     "back": "এজেন্টরা",
     "runs": "চলছে",
-    "runsCount_one": "{{count}} run",
-    "runsCount_other": "{{count}} runs",
+    "runsCount_one": "{{count}} টি রান",
+    "runsCount_other": "{{count}} টি রান",
     "noRunsTitle": "এখনও কোনো রান হয়নি",
     "noRunsText": "এই এজেন্টের সাথে কথোপকথন শুরু করতে চ্যাট চাপুন। এর সাথে চালানো চ্যাট এবং এর ট্রিগার দ্বারা শুরু হওয়া চ্যাটগুলো এখানে তালিকাভুক্ত করা হয়েছে।",
     "showOlder": "দেখাও {{count}} পুরনো",
@@ -192,10 +192,10 @@
     "needsName": "একটি নামের প্রয়োজন",
     "noneYet": "এখনও কিছুই নেই",
     "exportSummary": "JSONহিসেবে ডাউনলোড করুন",
-    "countServers_one": "{{count}} server",
-    "countServers_other": "{{count}} servers",
-    "countSkills_one": "{{count}} skill",
-    "countSkills_other": "{{count}} skills",
+    "countServers_one": "{{count}} টি সার্ভার",
+    "countServers_other": "{{count}} টি সার্ভার",
+    "countSkills_one": "{{count}} টি দক্ষতা",
+    "countSkills_other": "{{count}} টি দক্ষতা",
     "changed_one": "{{count}} পরিবর্তিত হয়েছে",
     "changed_other": "{{count}} পরিবর্তিত হয়েছে",
     "sections": {
@@ -205,7 +205,7 @@
       "MemorySettings": "জ্ঞান",
       "Skills": "দক্ষতা",
       "Addons": "অতিরিক্ত বৈশিষ্ট্যসমূহ",
-      "MCP": "MCP servers",
+      "MCP": "MCP সার্ভার",
       "export": "রপ্তানি",
       "Files": "ফাইলসমূহ",
       "Tools": "সরঞ্জাম",
@@ -214,7 +214,8 @@
       "Effective": "কার্যকর দৃশ্য",
       "Uses": "এটি কী ব্যবহার করতে পারে",
       "Plugins": "প্লাগইন",
-      "Ports": "নেয় ও দেয়"
+      "Ports": "নেয় ও দেয়",
+      "Runs": "একবারে কয়টি রান চলবে"
     },
     "grantsNoticeTitle": "কিছু মেসেজিং বৈশিষ্ট্য বন্ধ হয়ে যাবে।",
     "grantsNotice": "এই এজেন্টের কোনো অনুমতি তালিকা ছিল না, তাই এটি এগুলো তার মেসেজিং সংযোগে রেখেছিল: {{grants}}। এগুলো তখনই কাজ করবে যখন আপনি এগুলো এখানে টিক করবেন।",
@@ -237,17 +238,17 @@
     "addonsHelp": "অ্যাড-অনগুলো, যেগুলোর টুলস এই এজেন্টের সাথে চ্যাট করতে ব্যবহার করা যেতে পারে।",
     "noAddons": "কোনও অ্যাড-অন একটি মডেলে সরঞ্জাম যোগ করে না।",
     "mcpHelp": "আপনি যে MCP সংযোগকারীগুলো সংজ্ঞায়িত করেছেন এবং স্থির মডেলের MCP সার্ভারগুলো। এই এজেন্টের সাথে চ্যাট করার সময় যেগুলো ব্যবহার হতে পারে, সেগুলো চালু করুন।",
-    "mcpServers": "MCP servers",
+    "mcpServers": "MCP সার্ভার",
     "mcpHint": "সার্ভারের নাম",
-    "mcpConnectors": "MCP connectors",
+    "mcpConnectors": "MCP কানেক্টর",
     "noConnectors": "এখনও কোনো MCP সংযোগকারী নেই।",
     "manageConnectors": "MCP সংযোগকারীগুলি পরিচালনা করুন",
     "connectorOff": "বন্ধ",
     "gone": "মিলেনি",
-    "countCollections_one": "{{count}} collection",
-    "countCollections_other": "{{count}} collections",
-    "countAddons_one": "{{count}} add-on",
-    "countAddons_other": "{{count}} add-ons",
+    "countCollections_one": "{{count}} টি সংগ্রহ",
+    "countCollections_other": "{{count}} টি সংগ্রহ",
+    "countAddons_one": "{{count}} টি অ্যাড-অন",
+    "countAddons_other": "{{count}} টি অ্যাড-অন",
     "loadFailed": "এজেন্ট লোড করতে ব্যর্থ হয়েছে: {{message}}",
     "saveFailed": "সঞ্চয় ব্যর্থ হয়েছে: {{message}}",
     "created": "এজেন্ট \"{{name}}\" তৈরি করা হয়েছে",
@@ -286,7 +287,8 @@
       "advanced": "উন্নত",
       "connections": "সংযোগসমূহ",
       "effective": "কার্যকর দৃশ্য",
-      "automation": "অটোমেশনে"
+      "automation": "অটোমেশনে",
+      "runs": "রানগুলো"
     },
     "lead": {
       "identity": "এজেন্টটি কে এবং এটি কীভাবে আচরণ করে।",
@@ -295,7 +297,8 @@
       "advanced": "অতিরিক্ত সার্ভার এবং রপ্তানি।",
       "connections": "এই এজেন্ট কোন কোন সংযোগ ব্যবহার করতে পারে।",
       "effective": "এই এজেন্টটি এখনই কী করতে পারে।",
-      "automation": "অটোমেশনের ধাপ হলে এজেন্ট কী নেয় আর কী দেয়।"
+      "automation": "অটোমেশনের ধাপ হলে এজেন্ট কী নেয় আর কী দেয়।",
+      "runs": "এই এজেন্টের কয়টি রান একই সময়ে চলতে পারে।"
     },
     "header": {
       "unnamed": "অনামধন্য এজেন্ট",
@@ -355,8 +358,8 @@
       "groupLabel": "{{name}}-এর সংযোগসমূহ",
       "chosenHelp": "এই এজেন্টের চ্যাটগুলি শুধুমাত্র চিহ্নিত সংযোগগুলো ব্যবহার করতে পারে।",
       "perChat": "কোনওটিই চিহ্নিত নয়: প্রতিটি চ্যাট নিজস্ব নিয়ম বেছে নেয়।",
-      "summary_one": "{{count}} connection",
-      "summary_other": "{{count}} connections"
+      "summary_one": "{{count}} টি সংযোগ",
+      "summary_other": "{{count}} টি সংযোগ"
     },
     "more": "আরও কর্ম",
     "eff": {
@@ -382,14 +385,14 @@
       },
       "tools": {
         "none": "কোনও সরঞ্জাম চালু নেই। এটি শুধুমাত্র যা জানে তা থেকেই উত্তর দিতে পারে।",
-        "some_one": "Can use {{count}} tool: {{names}}.",
-        "some_other": "Can use {{count}} tools: {{names}}.",
+        "some_one": "{{count}} টি টুল ব্যবহার করতে পারে: {{names}}।",
+        "some_other": "{{count}} টি টুল ব্যবহার করতে পারে: {{names}}।",
         "blocked": "{{name}} চালু আছে কিন্তু এখন কাজ করতে পারছে না। {{reason}}"
       },
       "skills": {
-        "some_one": "Can use {{count}} skill: {{names}}.",
-        "some_other": "Can use {{count}} skills: {{names}}.",
-        "withAddons_one": "Can use {{count}} skill that comes with an add-on: {{names}}.",
+        "some_one": "{{count}} টি দক্ষতা ব্যবহার করতে পারে: {{names}}।",
+        "some_other": "{{count}} টি দক্ষতা ব্যবহার করতে পারে: {{names}}।",
+        "withAddons_one": "{{names}} অ্যাড-অনের সাথে আসা {{count}}টি স্কিল ব্যবহার করা যাবে।",
         "withAddons_other": "অ্যাড-অনগুলির সাথে আসা {{count}} দক্ষতা ব্যবহার করা যেতে পারে: {{names}}।",
         "addonOff": "স্কিল {{name}} চালু আছে, কিন্তু এর অ্যাড-অন {{addon}} বন্ধ আছে, তাই এটি কিছুই করে না। অ্যাড-অন চালু করুন।"
       },
@@ -400,10 +403,10 @@
         "none": "আপনার কোনো ফাইলই অ্যাক্সেস করা যাচ্ছে না।"
       },
       "grants": {
-        "parentOff": "{{name}} is allowed, but it cannot work while {{parent}} is off. Turn {{parent}} on.",
+        "parentOff": "{{name}} অনুমোদিত, কিন্তু {{parent}} বন্ধ থাকায় এটি কাজ করতে পারে না। {{parent}} চালু করুন।",
         "connection": "এজেন্টের জন্য{{name}} অনুমোদিত, কিন্তু এই সংযোগে নয়: {{connection}}",
-        "some_one": "Has {{count}} extra right: {{names}}.",
-        "some_other": "Has {{count}} extra rights: {{names}}.",
+        "some_one": "{{count}} টি অতিরিক্ত অধিকার আছে: {{names}}।",
+        "some_other": "{{count}} টি অতিরিক্ত অধিকার আছে: {{names}}।",
         "unattended_one": "যখন কেউ দেখছে না, এটি নিজেই {{count}} ব্যবহার করতে পারে: {{names}}।",
         "unattended_other": "যখন কেউ দেখছে না, এটি নিজেই {{count}} অধিকার ব্যবহার করতে পারে: {{names}}।"
       },
@@ -435,20 +438,20 @@
         "loading": "চেক করা হচ্ছে {{name}}...",
         "error": "{{name}}যাচাই করা যায়নি। এর অনুমতিগুলো দেখতে এটি খুলুন।",
         "summary": "{{name}}: {{allowed}} অনুমোদিত, {{blocked}} অনুমোদিত নয়।",
-        "blocked": "{{name}} cannot use {{capability}}. {{message}}"
+        "blocked": "{{name}} {{capability}} ব্যবহার করতে পারে না। {{message}}"
       },
       "addons": {
         "noConnection": "{{name}} চালু আছে কিন্তু এখন কাজ করা যাবে না: আপনার এর জন্য কোনো অ্যাকাউন্ট নেই। একটি যোগ করুন।",
         "stale": "{{name}} চালু আছে কিন্তু এখন কাজ করতে পারছে না: এর জন্য সংরক্ষিত অ্যাকাউন্টগুলো নেই। একটি অ্যাকাউন্ট বেছে নিন।",
         "pick": "{{name}} চালু আছে কিন্তু এখন কাজ করতে পারে না: কোনো অ্যাকাউন্ট নির্বাচিত নেই। কেউ না থাকলে একটি রান তার কোনো টুলই পায় না।",
-        "resourcesNone": "{{name}} is on but cannot work now: no {{noun}} is ticked.",
-        "account": "{{name}} uses {{names}}.",
-        "resources": "{{name}} may use {{n}} {{plural}} and change {{w}}.",
-        "resourcesRead": "{{name}} may read {{n}} {{plural}} and change none.",
+        "resourcesNone": "{{name}} চালু আছে কিন্তু এখন কাজ করতে পারছে না: কোনো {{noun}} টিক দেওয়া নেই।",
+        "account": "{{name}} {{names}} ব্যবহার করে।",
+        "resources": "{{name}} {{n}} {{plural}} ব্যবহার করতে পারে এবং {{w}} পরিবর্তন করতে পারে।",
+        "resourcesRead": "{{name}} {{n}} {{plural}} পড়তে পারে কিন্তু কোনো পরিবর্তন করে না।",
         "resourcesAll": "{{name}} সব আইটেম ({{plural}}) ব্যবহার করতে পারে।"
       },
       "mcp": {
-        "ignored": "{{name}} is in the agent's MCP servers, but nothing by that name is defined, so it is ignored. Remove it."
+        "ignored": "{{name}} এজেন্টের MCP সার্ভারে আছে, কিন্তু সেই নামে কিছুই সংজ্ঞায়িত করা হয়নি, তাই এটি উপেক্ষা করা হয়েছে। এটি সরান।"
       }
     },
     "try": {
@@ -496,7 +499,7 @@
         "gone": "অনুমোদিত, তবে ইনস্টল করা হয়নি বা আপনার জন্য উপলব্ধ নয়। এটি সরিয়ে ফেলতে এটি বন্ধ করুন।"
       },
       "mcp": {
-        "title": "MCP servers",
+        "title": "MCP সার্ভার",
         "lead": "LocalAI-এর বাইরের সার্ভারগুলো। তাদের সরঞ্জামগুলো হয়তো অর্থ খরচ করে বা অন্য সিস্টেমে প্রবেশাধিকার পেতে পারে।",
         "search": "MCP সার্ভারগুলি অনুসন্ধান করুন",
         "none": "কোনও MCP সংযোগকারী এখনও সংজ্ঞায়িত হয়নি। MCP সংযোগকারী পৃষ্ঠায় একটি যোগ করুন।",
@@ -519,8 +522,8 @@
         "account": "একটি অ্যাকাউন্টের প্রয়োজন",
         "resources": "আপনি যে {{plural}}-গুলো টিক করেন, সেগুলোই সীমাবদ্ধ"
       },
-      "tools_one": "{{count}} tool",
-      "tools_other": "{{count}} tools",
+      "tools_one": "{{count}} টুল",
+      "tools_other": "{{count}} টুল",
       "toolsSplit_one": "{{count}} টুল ({{read}} পড়ুন, {{write}} ডেটা পরিবর্তন করুন)",
       "toolsSplit_other": "{{count}} টুলস ({{read}} পড়ুন, {{write}} ডেটা পরিবর্তন করুন)",
       "writes": "পরিবর্তন ডেটা",
@@ -541,7 +544,7 @@
         "resourcesAll": "চালু। দেওয়া আছে: {{tools}}, সব আইটেমে ({{plural}})। সীমিত করতে কিছু নির্বাচন করুন।"
       },
       "res": {
-        "heading": "Which <n>{{plural}}</n> it may use",
+        "heading": "এটি কোন <n>{{plural}}</n> ব্যবহার করতে পারে",
         "headingPlain": "যা {{plural}} ব্যবহার করতে পারে",
         "loading": "তালিকা লোড হচ্ছে।",
         "error": "তালিকাটি পড়া যায়নি।",
@@ -562,7 +565,7 @@
         "summaryOn": "{{on}} এর {{total}} দক্ষতা"
       },
       "addonOn": {
-        "title": "{{name}} switched on",
+        "title": "{{name}} চালু হয়েছে",
         "body_one": "{{count}} দক্ষতা চালু হয়েছে: {{names}}। আপনি সংরক্ষণ না করা পর্যন্ত কিছুই সংরক্ষিত হবে না।",
         "body_other": "{{count}} এর সাথে চালু হওয়া স্কিলস: {{names}}। আপনি সংরক্ষণ না করা পর্যন্ত কিছুই সংরক্ষিত হয় না।"
       },
@@ -593,7 +596,28 @@
     "pluginsNone": "কোনো প্লাগইন ইনস্টল করা নেই। অতিরিক্ত বৈশিষ্ট্যসমূহ পৃষ্ঠার প্লাগইন ট্যাবে একটি ইনস্টল করুন।",
     "pluginOffForYou": "{{plugin}}, আপনার জন্য বন্ধ",
     "pluginGone": "এই প্লাগইনটি আর ইনস্টল করা নেই।",
-    "pluginsLoadFailed": "প্লাগইনগুলো লোড করা যায়নি।"
+    "pluginsLoadFailed": "প্লাগইনগুলো লোড করা যায়নি।",
+    "runs": {
+      "label": "একবারে কয়টি রান চলবে",
+      "none": "কোনো অতিরিক্ত সীমা নেই",
+      "max": "সর্বোচ্চ",
+      "unit": "একই সময়ে",
+      "fewer": "একটি কমান",
+      "more": "একটি বাড়ান",
+      "help": "এই এজেন্টের কয়টি রান একই সময়ে চলতে পারে। এটি প্রতিটি রান গণনা করে: চ্যাট, ট্রিগার এবং অ্যাড-অন।",
+      "cap_one": "সার্ভার সর্বোচ্চ {{count}} এজেন্ট রান একবারে অনুমোদন করে।",
+      "cap_other": "সার্ভার সর্বোচ্চ {{count}} এজেন্ট রান একবারে অনুমোদন করে।",
+      "noneHelp": "এই এজেন্ট সার্ভার কতটা অনুমোদন করে ততগুলো একবারে চলে: সর্বোচ্চ {{count}}।",
+      "atMax": "{{count}} হলো সার্ভারের সর্বোচ্চ সীমা যা এটি অনুমোদন করে।",
+      "over": "সার্ভার সর্বোচ্চ {{count}} অনুমোদন করে। {{count}} বা তার কম নির্বাচন করুন, অথবা অ্যাডমিনিস্ট্র্যানের কাছে Settings-এ সীমা বাড়াতে অনুরোধ করুন।",
+      "loweredTitle": "সার্ভার এখন {{count}} অনুমোদন করে।",
+      "loweredBody": "এই এজেন্টটি {{saved}}-এ সেট করা আছে, তাই এটি সর্বোচ্চ {{count}} রান একবারে চালায় যতক্ষণ না একজন অ্যাডমিনিস্ট্র্যান সার্ভার সীমা বাড়ান বা আপনি এটি কমান।",
+      "setTo": "{{count}}-এ সেট করা হয়েছে",
+      "waitHelp": "অতিরিক্ত রানগুলো অপেক্ষা করে their turn এবং একটি শেষ হলে শুরু হয়। সর্বোচ্চ {{count}} রান অপেক্ষা করতে পারে; তার বেশি হলে নতুন রান প্রত্যাখ্যাত হয়।",
+      "summaryNone": "কোনো অতিরিক্ত সীমা নেই",
+      "summarySet_one": "সর্বোচ্চ {{count}} একবারে",
+      "summarySet_other": "সর্বোচ্চ {{count}} একবারে"
+    }
   },
   "status": {
     "title": "অবস্থা",
@@ -645,10 +669,10 @@
       "quiet": "গত ৭ দিনে কোনো রান হয়নি।",
       "lead_one": "{{count}} গত ৭ দিনে চলেছে।",
       "lead_other": "{{count}} গত ৭ দিনে চলেছে।",
-      "finished": "{{count}} finished",
-      "failed": "{{count}} failed",
+      "finished": "{{count}}টি সম্পন্ন হয়েছে",
+      "failed": "{{count}}টি ব্যর্থ হয়েছে",
       "stopped": "{{count}} বাদ দেওয়া হয়েছে",
-      "running": "{{count}} still going",
+      "running": "{{count}}টি এখনো চলছে",
       "lastFailed_one": "{{names}}-এর শেষ রানটি ব্যর্থ হয়েছে।",
       "lastFailed_other": "শেষ রান {{names}}-এর জন্য ব্যর্থ হয়েছে।",
       "andMore": "{{names}} এবং {{count}} আরও"
@@ -673,8 +697,8 @@
       "delete": "মুছুন",
       "moreFor": "{{name}}-এর জন্য আরও পদক্ষেপ",
       "toggleLabel": "নিজেই {{name}} চালান",
-      "turnedOn": "{{name}} is on",
-      "turnedOff": "{{name}} is off",
+      "turnedOn": "{{name}} চালু আছে",
+      "turnedOff": "{{name}} বন্ধ আছে",
       "toggleFailed": "ট্রিগার পরিবর্তন করা যায়নি: {{message}}",
       "deleted": "ট্রিগার মুছে ফেলা হয়েছে",
       "noneYet": "আপনার এখনও কোনো ট্রিগার নেই।",
@@ -778,7 +802,7 @@
       "save": "ট্রিগার সংরক্ষণ করুন",
       "create": "ট্রিগার তৈরি করুন",
       "saving": "সঞ্চয়",
-      "changed_one": "{{count}} change",
+      "changed_one": "{{count}} পরিবর্তন",
       "changed_other": "{{count}} পরিবর্তন",
       "nameRequired": "একটি ট্রিগারের একটি নাম প্রয়োজন।",
       "created": "ট্রিগার তৈরি করা হয়েছে",
@@ -834,7 +858,7 @@
       "watchNoFiles": "এই এজেন্টের কোনো ফাইল নেই, তাই যখন এই ট্রিগারটি চলে তখন বলা হয় যে একটি ফাইল এসেছে কিন্তু এটি খুলতে পারছে না। এজেন্টকে তার এডিটরে ফাইল অ্যাক্সেস দিন, অথবা অন্য কোনো এজেন্ট নির্বাচন করুন।",
       "runLimitHint": "একটি রান সর্বোচ্চ যে সময় নিতে পারে, যেমন ৩০ মিনিট বা ২ ঘণ্টা (১ মিনিট থেকে ২৪ ঘণ্টা)। ফাঁকা থাকলে ডিফল্ট ব্যবহার করা হয়। প্রশাসকের সীমা হল সর্বোচ্চ সীমা: দীর্ঘতর মান সেই সীমায় কাটা হবে।",
       "runLimitPlaceholder": "ডিফল্ট",
-      "agentInProject": "{{name}} (project {{project}})",
+      "agentInProject": "{{name}} (প্রকল্প {{project}})",
       "projectAgentHint": "এই এজেন্টটি প্রকল্পের অন্তর্গত। একটি ফাইল ট্রিগার ডিফল্টভাবে প্রকল্প ফাইলগুলো পর্যবেক্ষণ করে।",
       "folder": {
         "choose": "একটি ফোল্ডার নির্বাচন করুন",
@@ -894,6 +918,12 @@
         "on_change": "শুধু উত্তর বদলালে",
         "on_problem": "শুধু কোনো রান ব্যর্থ হলে"
       }
+    },
+    "wait": {
+      "agent": "অপেক্ষমাণ: {{going}} এবং {{limit}} রান সক্রিয়। একটি শেষ হলে আপনারটি শুরু হবে।",
+      "server": "অপেক্ষমাণ: এই সার্ভারে {{going}} এবং {{limit}} এজেন্ট রান সক্রিয়। একটি শেষ হলে আপনারটি শুরু হবে।",
+      "next": "পরবর্তী সারিতে।",
+      "place": "সারিতে {{place}} নম্বর।"
     }
   },
   "run": {
@@ -908,7 +938,7 @@
     "editTitle": "কাজ সম্পাদনা করুন",
     "name": "নাম",
     "description": "বিবরণ",
-    "runner": "Runs with",
+    "runner": "এর সাথে চলে",
     "byModel": "একজন মডেল",
     "byAgent": "আপনার একজন এজেন্ট",
     "model": "মডেল",
@@ -936,8 +966,8 @@
     "rerunStarted": "আবার শুরু করা হয়েছে",
     "stillRunning": "এখনও চলছে।",
     "noResult": "কোনও ফলাফল নেই।",
-    "traces_one": "{{count}} step",
-    "traces_other": "{{count}} steps",
+    "traces_one": "{{count}} ধাপ",
+    "traces_other": "{{count}}টি ধাপ",
     "webhookSent": "ওয়েবহুক কল করা হয়েছিল।",
     "webhookFailed": "ওয়েবহুক ব্যর্থ হয়েছে: {{message}}",
     "actionFailed": "এটি কাজ করেনি: {{message}}",
@@ -960,12 +990,12 @@
     "offLine": "বন্ধ। এটি চালু হবে না যতক্ষণ না আপনি এটি চালু করেন।",
     "onDemand": "আপনি যখন এটি চালু করবেন, এটি চলে।",
     "asksFor": "{{list}}চায়",
-    "webhooks_one": "{{count}} webhook",
-    "webhooks_other": "{{count}} webhooks",
-    "runsCount_one": "{{count}} run",
-    "runsCount_other": "{{count}} runs",
-    "runsOf_one": "{{count}} run of {{name}}",
-    "runsOf_other": "{{count}} runs of {{name}}",
+    "webhooks_one": "{{count}}টি ওয়েবহুক",
+    "webhooks_other": "{{count}}টি ওয়েবহুক",
+    "runsCount_one": "{{count}} টি রান",
+    "runsCount_other": "{{count}} টি রান",
+    "runsOf_one": "{{name}}-এর {{count}} রান",
+    "runsOf_other": "{{name}}-এর {{count}}টি রান",
     "toggleLabel": "{{name}} চালাতে পারে",
     "turnedOn": "\"{{name}}\" চালু আছে",
     "turnedOff": "\"{{name}}\" বন্ধ আছে",
@@ -1114,8 +1144,8 @@
   },
   "meta": {
     "anyModel": "যে কোনো মডেল",
-    "addons_one": "{{count}} add-on",
-    "addons_other": "{{count}} add-ons"
+    "addons_one": "{{count}} টি অ্যাড-অন",
+    "addons_other": "{{count}} টি অ্যাড-অন"
   },
   "folder": {
     "all": "আমার সব ফাইল",
@@ -1137,8 +1167,8 @@
     "missing": "এই ফোল্ডারটি নেই। এই এজেন্ট ব্যবহার করার জন্য অন্য কোনো ফোল্ডার নির্বাচন করুন।",
     "unset": "এখনও কোনো ফোল্ডার নির্বাচন করা হয়নি। এই এজেন্ট ব্যবহার করার জন্য একটি ফোল্ডার নির্বাচন করুন।",
     "needsChoice": "একটি ফোল্ডার নির্বাচন করুন, অথবা 'আমার সব ফাইল' নির্বাচন করুন।",
-    "summaryRead": "{{path}}, can read",
-    "summaryWrite": "{{path}}, can read and change",
+    "summaryRead": "{{path}}, পড়তে পারে",
+    "summaryWrite": "{{path}}, পড়তে ও পরিবর্তন করতে পারে",
     "summaryMissing": "ফোল্ডার অনুপস্থিত",
     "summaryUnset": "কোনও ফোল্ডার নির্বাচন করা হয়নি",
     "dialogTitle": "একটি ফোল্ডার নির্বাচন করুন",
@@ -1156,7 +1186,7 @@
     "remove": "{{path}}সরান",
     "removeRow": "সরান",
     "count": "{{n}} এর {{max}} ফোল্ডার",
-    "summaryMany": "{{n}} folders",
+    "summaryMany": "{{n}}টি ফোল্ডার",
     "effectiveRead": "শুধুমাত্র পড়ার জন্য একটি ফোল্ডারের ভিতরে, তাই এটি শুধুমাত্র পড়া যাবে।",
     "effectiveWrite": "একটি পরিবর্তনযোগ্য ফোল্ডারের ভিতরে, তাই এটিও পরিবর্তন করা যাবে।",
     "notMounted": "{{n}} শেয়ার করা ফোল্ডারগুলো চ্যাটের অ্যাক্সেস সীমার মধ্যে পড়ে না এবং মাউন্ট হয় না।",
@@ -1263,7 +1293,7 @@
       "folder": "ফোল্ডার",
       "connection": "সংযোগ",
       "addon-resource": "অতিরিক্ত সম্পদ",
-      "mcp": "MCP server",
+      "mcp": "MCP সার্ভার",
       "builtin": "অন্তর্নির্মিত অনুদান",
       "network": "নেটওয়ার্ক",
       "tool-group": "টুল গ্রুপ",
@@ -1274,7 +1304,7 @@
     "refsApplied_other": "এছাড়াও {{count}} যেসব জিনিস ব্যবহার করে তা শেয়ার করা হয়েছে।",
     "refsFailed": "শেয়ার করা যায়নি: {{names}}",
     "refsSkipped": "সবাইকে জানানো হয়নি: {{names}}। এগুলো প্রত্যেক ব্যক্তির সাথে শেয়ার করুন।",
-    "failed": "Sharing could not open. {{message}}"
+    "failed": "শেয়ারিং খোলা যায়নি। {{message}}"
   },
   "shared": {
     "readOnly": "আপনি এই এজেন্টের সাথে চ্যাট করতে পারেন। শুধুমাত্র এর মালিকই এটি পরিবর্তন করতে পারে।"
@@ -1362,7 +1392,7 @@
     "label": "প্রকল্প",
     "none": "কোনও প্রকল্প নেই",
     "choose": "একটি প্রকল্প নির্বাচন করুন",
-    "archivedName": "{{name}} (archived)",
+    "archivedName": "{{name}} (আর্কাইভড)",
     "create": "একটি নতুন প্রকল্প তৈরি করুন...",
     "help": "একটি প্রকল্প এজেন্ট শুধুমাত্র তার প্রকল্পের ফাইল এবং মেমরিতে কাজ করে। শুধুমাত্র আপনার সক্রিয় প্রকল্পগুলো তালিকাভুক্ত করা হয়েছে।",
     "helpEdit": "অন্য একটি প্রকল্প নির্বাচন করুন, অথবা কোনো প্রকল্প না থাকলে, তারপর সরান নির্বাচন করুন।",
@@ -1373,8 +1403,8 @@
     "title": "{{name}}-এ যান",
     "leaveTitle": "এজেন্টটিকে তার প্রকল্প থেকে বের করুন।",
     "detachTitle": "প্রকল্প থেকে বিচ্ছিন্ন করুন",
-    "text": "{{agent}} will work only in the files and memory of {{name}}. Check what changes before you confirm.",
-    "leaveText": "{{agent}} leaves {{name}}. Choose the files it keeps, then check what changes.",
+    "text": "{{agent}} কেবল {{name}}-এর ফাইল ও মেমরিতে কাজ করবে। নিশ্চিত করার আগে কী পরিবর্তন হয় তা দেখে নিন।",
+    "leaveText": "{{agent}} {{name}} ছেড়ে চলে যায়। সে Which ফাইল রাখে তা বেছে নিন, তারপর কী পরিবর্তন হয় তা দেখুন।",
     "detachText": "এই এজেন্টের প্রকল্প মুছে ফেলা হয়েছে। এজেন্ট যে ফাইলগুলো রাখে সেগুলো নির্বাচন করুন, তারপর এটি বিচ্ছিন্ন করুন।",
     "cancel": "বাতিল করুন",
     "confirm": "এজেন্ট সরান",
@@ -1392,7 +1422,7 @@
       "chats_other": "এই এজেন্টের{{count}} চ্যাটগুলো পড়া যায়, তবে নতুন কোনো বার্তা গ্রহণ করা হচ্ছে না। চালিয়ে যেতে একটি নতুন চ্যাট শুরু করুন।",
       "loops_one": "সেই চ্যাটগুলোতে{{count}} লুপ শেষ হয়।",
       "loops_other": "{{count}} লুপগুলো সেই চ্যাটগুলোতে শেষ হয়।",
-      "triggers_one": "{{count}} file trigger watches a folder outside the new folders: {{names}}.",
+      "triggers_one": "{{count}}টি ফাইল ট্রিগার নতুন ফোল্ডারের বাইরের একটি ফোল্ডার পর্যবেক্ষণ করে: {{names}}।",
       "triggers_other": "{{count}} ফাইল ট্রিগারগুলি নতুন ফোল্ডারগুলির বাইরে একটি ফোল্ডার দেখুন: {{names}}",
       "shares_one": "এজেন্টটি {{count}} ব্যক্তির সাথে ভাগ করা হয়েছে।",
       "shares_other": "এই এজেন্টটি {{count}} জন মানুষের সাথে ভাগ করা হয়েছে।",
@@ -1406,7 +1436,7 @@
       "foldersOut": "এজেন্ট আর কোনো প্রকল্পের অন্তর্গত নয়।",
       "attachedLost_one": "পুরনো প্রকল্পে সংযুক্ত {{count}} টুলটি আর প্রযোজ্য নয়: {{names}}।",
       "attachedLost_other": "পুরনো প্রকল্পে সংযুক্ত {{count}} টুলগুলো আর প্রযোজ্য নয়: {{names}}।",
-      "attachedGained_one": "The new project attaches {{count}} tool that the agent gets: {{names}}.",
+      "attachedGained_one": "নতুন প্রকল্পে এজেন্ট পায় {{count}}টি টুল: {{names}}।",
       "attachedGained_other": "নতুন প্রকল্পটি এজেন্ট যে {{count}} সরঞ্জামগুলি পায়, সেগুলিকে সংযুক্ত করে: {{names}}।",
       "projectSkills": "পুরনো প্রকল্পের দক্ষতা আর প্রযোজ্য হয় না, এবং নতুন প্রকল্পের দক্ষতা প্রযোজ্য হতে শুরু করে।"
     },
@@ -1721,7 +1751,7 @@
       "remind": "মনে করিয়ে দিন",
       "unknown": "ধাপ",
       "filter": "ফিল্টার",
-      "extractor": "Data extractor",
+      "extractor": "ডেটা এক্সট্র্যাক্টর",
       "decision": "Decision"
     },
     "add": {
@@ -1731,8 +1761,8 @@
       "send": "আপনার অনুমোদিত চ্যানেলে একটি বার্তা",
       "inbox": "আপনার ইনবক্সে একটি সারি",
       "filter": "শর্ত পূরণ হলে তবেই এগোন, অথবা তালিকার মিলে যাওয়া আইটেম রাখুন",
-      "extractor": "Turn text into the fields you define",
-      "decision": "A decision model answers questions about an agent answer or a record"
+      "extractor": "টেক্সটকে আপনি যে ফিল্ডে সংজ্ঞায়িত করেন রূপান্তর করুন",
+      "decision": "একটি ডিসিশন মডেল এজেন্টের উত্তর বা একটি রেকর্ড সম্পর্কে প্রশ্নের উত্তর দেয়"
     },
     "agent": {
       "which": "কোন এজেন্ট",
@@ -1863,32 +1893,32 @@
       "filter_bad_condition": "একটি অবৈধ শর্ত আছে।",
       "filter_bad_items": "তালিকার পথটি বৈধ নয়।",
       "filter_too_many": "২০টির বেশি শর্ত আছে।",
-      "extractor_no_model": "needs a model.",
-      "extractor_no_schema": "needs at least one field.",
-      "extractor_unnamed": "has a field with no name.",
-      "extractor_bad_name": "has a field name with a dot or edge spaces.",
-      "extractor_duplicate": "has two fields with the same name.",
-      "extractor_reserved": "uses “record” as a field name.",
-      "extractor_empty_enum": "has a field with a list of values and no value.",
-      "extractor_no_fields": "has a record with no fields.",
-      "extractor_too_deep": "nests fields too deep.",
-      "extractor_too_big": "has too many fields.",
-      "extractor_bad_type": "has a field of an unknown type.",
-      "extractor_bad_items": "has a list of a type that is not supported.",
-      "extractor_bad_enum": "has a field whose values are blank, repeated or not on a text.",
-      "extractor_bad_fields": "has fields on a field that holds no records.",
-      "decision_no_model": "needs a decision model.",
-      "decision_no_question": "needs at least one question.",
-      "decision_too_many": "has too many questions.",
-      "decision_bad_id": "has a question with no valid id.",
-      "decision_reserved": "uses an id that is a port of the step.",
-      "decision_duplicate": "has two questions with the same id.",
-      "decision_no_instructions": "has a question with no instructions.",
-      "decision_few_options": "has a choice with fewer than two options.",
-      "decision_bad_option": "has options that are blank or repeated.",
-      "decision_few_levels": "has a score with fewer than two levels.",
-      "decision_bad_level": "has a level with no description.",
-      "decision_bad_type": "has a question of an unknown type."
+      "extractor_no_model": "একটি মডেল প্রয়োজন।",
+      "extractor_no_schema": "অন্তত একটি ফিল্ড প্রয়োজন।",
+      "extractor_unnamed": "একটি ফিল্ডের নাম নেই।",
+      "extractor_bad_name": "একটি ফিল্ডের নামে ডট বা প্রান্তের স্পেস আছে।",
+      "extractor_duplicate": "একই নামে দুটি ফিল্ড আছে।",
+      "extractor_reserved": "ফিল্ডের নাম হিসেবে \"record\" ব্যবহার করছে।",
+      "extractor_empty_enum": "একটি ফিল্ডে মানের তালিকা আছে কিন্তু মান নেই।",
+      "extractor_no_fields": "একটি রেকর্ডে কোনো ফিল্ড নেই।",
+      "extractor_too_deep": "ফিল্ডগুলো খুব গভীরভাবে নেস্ট করা।",
+      "extractor_too_big": "অতিরিক্ত অনেক ফিল্ড আছে।",
+      "extractor_bad_type": "অজানা টাইপের একটি ফিল্ড আছে।",
+      "extractor_bad_items": "একটি অসমর্থিত টাইপের তালিকা আছে।",
+      "extractor_bad_enum": "একটি ফিল্ডের মান ফাঁকা, পুনরাবৃত্ত বা টেক্সটে ভিত্তিক নয়।",
+      "extractor_bad_fields": "যে ফিল্ডে কোনো রেকর্ড নেই তার উপর ফিল্ড আছে।",
+      "decision_no_model": "একটি ডিসিশন মডেল প্রয়োজন।",
+      "decision_no_question": "অন্তত একটি প্রশ্ন প্রয়োজন।",
+      "decision_too_many": "অতিরিক্ত অনেক প্রশ্ন আছে।",
+      "decision_bad_id": "একটি প্রশ্নে কোনো বৈধ আইডি নেই।",
+      "decision_reserved": "একটি আইডি ব্যবহার করছে যা ধাপের অংশ।",
+      "decision_duplicate": "একই আইডির দুটি প্রশ্ন আছে।",
+      "decision_no_instructions": "একটি প্রশ্নে কোনো নির্দেশনা নেই।",
+      "decision_few_options": "একটি চয়েসে দুটির কম অপশন আছে।",
+      "decision_bad_option": "অপশন ফাঁকা বা পুনরাবৃত্ত।",
+      "decision_few_levels": "একটি স্কোরে দুটির কম লেভেল আছে।",
+      "decision_bad_level": "একটি লেভেলে কোনো বিবরণ নেই।",
+      "decision_bad_type": "একটি প্রশ্ন অজানা টাইপের।"
     },
     "about": {
       "description": "বিবরণ (ঐচ্ছিক)",
@@ -1997,7 +2027,8 @@
         "done": "সম্পন্ন",
         "failed": "ব্যর্থ",
         "skipped": "বাদ দেওয়া হয়েছে",
-        "stopped": "থামানো হয়েছে"
+        "stopped": "থামানো হয়েছে",
+        "inline": "অপেক্ষমাণ"
       }
     },
     "sender": {
@@ -2114,33 +2145,33 @@
     },
     "extractor": {
       "model": "Model",
-      "instructions": "What to extract (optional)",
-      "instructionsHint": "Say in words what to look for. The text comes from the step before.",
-      "schema": "Fields to extract",
-      "name": "Name",
-      "type": "Type",
+      "instructions": "কী এক্সট্র্যাক্ট করবেন (ঐচ্ছিক)",
+      "instructionsHint": "কী খোঁজবেন তা কথায় বলুন। টেক্সট আগের ধাপ থেকে আসে।",
+      "schema": "এক্সট্র্যাক্ট করার ফিল্ড",
+      "name": "নাম",
+      "type": "ধরন",
       "items": "Items",
-      "required": "Required",
-      "enum": "One of",
-      "enumPlaceholder": "Values to choose from, separated by commas",
-      "addField": "Add field",
+      "required": "আবশ্যক",
+      "enum": "একটির মধ্যে একটি",
+      "enumPlaceholder": "মানের তালিকা, কমা দিয়ে আলাদা করা",
+      "addField": "ফিল্ড যোগ করুন",
       "remove": "Remove",
       "types": {
-        "text": "Text",
-        "number": "Number",
-        "yesno": "Yes/no",
+        "text": "টেক্সট",
+        "number": "সংখ্যা",
+        "yesno": "হ্যাঁ/না",
         "time": "Time",
         "list": "List",
         "record": "Record"
       },
-      "force": "Force the model to give exactly these fields",
-      "repair": "Ask again with the error when the result does not match (up to twice)"
+      "force": "মডেলকে ঠিক এই ফিল্ডগুলো দিতে বাধ্য করুন",
+      "repair": "ফলাফল না মিললে ত্রুটির সাথে আবার জিজ্ঞাসা করুন (সর্বোচ্চ দুইবার)"
     },
     "decision": {
-      "model": "Decision model",
-      "modelHint": "A model that declares the decisions usecase.",
-      "id": "Id (the name of its output)",
-      "type": "Type",
+      "model": "ডিসিশন মডেল",
+      "modelHint": "একটি মডেল যা ডিসিশন ব্যবহারের ঘোষণা দেয়।",
+      "id": "আইডি (এর আউটপুটের নাম)",
+      "type": "ধরন",
       "types": {
         "choice": "Choice",
         "score": "Score",
@@ -2148,13 +2179,13 @@
       },
       "instructions": "Instructions",
       "optionKey": "Option",
-      "optionDescription": "What it means",
-      "addOption": "Add option",
-      "levels": "One level per line, from lowest to highest",
-      "levelsHint": "The score is a number along the levels; 0 is the first.",
-      "required": "Fail the step when nothing is found",
+      "optionDescription": "এর অর্থ",
+      "addOption": "অপশন যোগ করুন",
+      "levels": "প্রতি লাইনে একটি লেভেল, নিচু থেকে উঁচু পর্যন্ত",
+      "levelsHint": "স্কোর লেভেল বরাবর একটি সংখ্যা; 0 প্রথম।",
+      "required": "কিছু না পাওয়া গেলে ধাপটি ব্যর্থ করুন",
       "remove": "Remove",
-      "addQuestion": "Add question"
+      "addQuestion": "প্রশ্ন যোগ করুন"
     }
   },
   "ports": {

@@ -26,7 +26,16 @@
     "sharedWith_other": "Partagée avec {{count}} personnes",
     "sharedEveryone": "Partagée avec tout le monde",
     "someone": "quelqu’un",
-    "othersEdit": "D’autres peuvent modifier"
+    "othersEdit": "D’autres peuvent modifier",
+    "changed": "Modifié {{when}}",
+    "author": {
+      "you": "par vous",
+      "assistant": "par l'assistant"
+    },
+    "open": "Ouvrir",
+    "pinFailed": "L'épingle n'a pas été enregistrée : {{message}}",
+    "ask": "Demandez à l'assistant de modifier ceci",
+    "list": "Vos pages"
   },
   "empty": {
     "text": "Une page est un petit outil, comme un tableau de tâches ou une liste de lecture. Demandez-en une à l’assistant dans un chat, ou partez d’une page prête.",
@@ -36,7 +45,9 @@
     "askPrompt": "Créez-moi une page qui ",
     "starterReading": "Partir d’une liste de lecture",
     "note": "Cette entrée quitte la barre latérale quand vous n’avez aucune page. Elle revient avec la suivante.",
-    "learn": "Comment fonctionnent les pages"
+    "learn": "Comment fonctionnent les pages",
+    "title": "Aucune page pour l'instant",
+    "starter": "Commencez par un tableau de tâches"
   },
   "askNew": "Demander une nouvelle page",
   "yours": "Les vôtres",
@@ -175,7 +186,24 @@
     "startPage": "Page de démarrage",
     "makeStart": "En faire ma première page épinglée",
     "startAlone": "C'est votre seule page épinglée.",
-    "startFailed": "La page de démarrage n'a pas pu être enregistrée : {{message}}"
+    "startFailed": "La page de démarrage n'a pas pu être enregistrée : {{message}}",
+    "runsAsYou": "S'exécute en votre nom",
+    "runsAsYouHint": "La page lit et écrit les fichiers de son dossier avec vos droits. Elle n'a accès ni au réseau ni à vos autres fichiers.",
+    "updated": {
+      "you": "Mis à jour {{when}} par vous",
+      "assistant": "Mis à jour {{when}} par l'assistant"
+    },
+    "reload": "Recharger",
+    "ask": "Demandez à l'assistant de modifier ceci",
+    "askPrompt": "Modifie la page de pages/{{name}}/ pour que ",
+    "sandbox": "Cadre isolé, uniquement votre dossier",
+    "frameTitle": "Page : {{title}}",
+    "loading": "Chargement de la page",
+    "notFound": "Il n'y a pas de page appelée {{name}}.",
+    "failed": "La page n'a pas pu être chargée : {{message}}",
+    "back": "Toutes les pages",
+    "navigated": "La page a tenté d'ouvrir une autre adresse et a été bloquée. Rechargez pour la lancer à nouveau.",
+    "untrusted": "Cette page provient d'un dossier partagé. Elle ne fonctionne pas tant que vous ne l'autorisez pas."
   },
   "dock": {
     "button": "Volet",
@@ -250,5 +278,22 @@
       "textOwn": "D’autres peuvent la modifier. Elle ne s’exécute pas sur l’accueil ni dans un emplacement. Ouvrez-la pour l’exécuter.",
       "dockOwn": "D’autres peuvent modifier cette page. Ouvrez-la depuis Pages pour l’exécuter."
     }
+  },
+  "title": "Pages",
+  "loading": "Chargement de vos pages",
+  "error": "Les pages n'ont pas pu être lues : {{message}}",
+  "retry": "Réessayer",
+  "off": "Les pages ne sont pas disponibles : {{reason}}",
+  "justNow": "à l'instant",
+  "send": {
+    "label": "Cette page souhaite envoyer un message à l'assistant",
+    "to": "Envoyer à",
+    "pageChat": "Le chat de cette page",
+    "send": "Envoyer",
+    "dismiss": "Ignorer",
+    "sending": "Envoi",
+    "sent": "Envoyé à {{title}}",
+    "openChat": "Ouvrir le chat",
+    "failed": "Non envoyé : {{message}}"
   }
 }

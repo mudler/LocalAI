@@ -36,8 +36,8 @@
     "editArchived": "প্রকল্পটি সম্পাদনার জন্য পুনরুদ্ধার করুন"
   },
   "row": {
-    "chats_one": "{{count}} chat",
-    "chats_other": "{{count}} chats"
+    "chats_one": "{{count}}টি চ্যাট",
+    "chats_other": "{{count}}টি চ্যাট"
   },
   "empty": {
     "title": "এখনো কোনো প্রকল্প নেই",
@@ -134,7 +134,7 @@
     "title": "প্রকল্প স্মৃতি",
     "body": "একটি সংক্ষিপ্ত সূচি যা প্রকল্পের প্রতিটি চ্যাট পড়ে এবং প্রয়োজনে টপিক ফাইলগুলি পড়ে।",
     "proposals": "চ্যাটগুলো মেমোরিতে পরিবর্তন প্রস্তাব করে। আপনি প্রতিটি পরিবর্তন লেখার আগে তা নিশ্চিত করেন।",
-    "index": "সূচী.এমডি",
+    "index": "index.md",
     "topics": "টপিক ফাইলসমূহ",
     "noTopics": "এখনও কোনো টপিক ফাইল নেই।",
     "empty": "সূচকটি ফাঁকা।",
@@ -160,7 +160,7 @@
     "skills": "দক্ষতা",
     "addons": "অতিরিক্ত বৈশিষ্ট্যসমূহ",
     "mcp_servers": "একটি মডেলেরMCP সার্ভারসমূহ",
-    "connectors": "MCP connectors",
+    "connectors": "MCP কানেক্টর",
     "collections": "সংগ্রহসমূহ",
     "connectorsHint": "শুধুমাত্র এই MCP সংযোগকারীগুলো (যা আপনি MCP সংযোগকারী পৃষ্ঠায় যোগ করেন) চালু আছে। মেসেজিং অ্যাপগুলো আলাদা: Connections ট্যাব দেখুন।",
     "collectionsHint": "নতুন চ্যাট এবং প্রকল্প এজেন্টদের জন্য শুধুমাত্র এই জ্ঞান সংগ্রহগুলিই উপলব্ধ।",
@@ -217,11 +217,11 @@
     "nameRequired": "একটি নাম লিখুন।",
     "description": "বিবরণ",
     "descriptionHint": "এক বা দুইটি বাক্য। প্রথম {{limit}} অক্ষরগুলো প্রসঙ্গ হিসেবে চ্যাটগুলোতে দেওয়া হয়।",
-    "count_one": "{{count}} set",
-    "count_other": "{{count}} set",
+    "count_one": "{{count}}টি সেট",
+    "count_other": "{{count}}টি সেট",
     "save": "সংরক্ষণ করুন",
     "cancel": "বাতিল করুন",
-    "nameCounter": "{{length}} of {{max}} characters"
+    "nameCounter": "{{length}}/{{max}} অক্ষর"
   },
   "composer": {
     "label": "প্রকল্প",
@@ -254,8 +254,8 @@
     "pulledArchivedTitle": "{{name}} সংরক্ষণাগারে রাখা হয়েছে এবং এই চ্যাটে মাউন্ট করা হয়নি।",
     "pulledUnavailableTitle": "{{name}} এই চ্যাটে অনুপলব্ধ এবং মাউন্ট করা হয়নি।",
     "sharedTitle": "{{name}}, {{owner}}দ্বারা শেয়ার করা হয়েছে: {{access}}",
-    "sharedNoteRead": "{{name}} is shared by {{owner}}: read only for you.",
-    "sharedNoteWrite": "{{name}} is shared by {{owner}}: this chat can change its files, but notes are proposed and {{owner}} confirms them.",
+    "sharedNoteRead": "{{name}} {{owner}} দ্বারা শেয়ার করা হয়েছে: আপনার জন্য শুধুমাত্র পড়ার জন্য।",
+    "sharedNoteWrite": "{{name}} {{owner}} দ্বারা শেয়ার করা হয়েছে: এই চ্যাট তার ফাইল পরিবর্তন করতে পারে, কিন্তু নোট প্রস্তাবিত এবং {{owner}} তা নিশ্চিত করে।",
     "sharedNoteTail": "একই ফোল্ডারটি একটি সাধারণ শেয়ারকৃত ফোল্ডার হিসেবেও অ্যাক্সেসযোগ্য, তাই এটিকে অন্তর্ভুক্ত করা একটি সুবিধা, সুরক্ষা নয়।",
     "unlistedTitle": "একটি ভাগ করা প্রকল্প এখন উপলব্ধ নেই।",
     "unlistedBody": "এই চ্যাটে এটি সংযুক্ত নেই। শেয়ারকৃত প্রকল্পগুলির তালিকা হয়তো এখনই সম্পূর্ণ নয়, তাই আবার পরীক্ষা করুন। অথবা এটি চ্যাট থেকে সরিয়ে দিন।",

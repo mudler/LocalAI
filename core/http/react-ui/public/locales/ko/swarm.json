@@ -128,10 +128,35 @@
   },
   "nodes": {
     "retry": "다시 시도",
-    "title": "워커"
+    "title": "워커",
+    "filter": "표시",
+    "view": "보기",
+    "list": "목록",
+    "map": "매핑",
+    "running": "실행 중인 모델",
+    "filterType": "필터 유형",
+    "anyType": "모든 유형",
+    "group": "노드 그룹화",
+    "noGroup": "그룹화 없음",
+    "groupType": "유형별 그룹화",
+    "groupLabel": "라벨: {{key}}",
+    "stale": "노드 목록을 새로 고칠 수 없습니다. 표시된 내용은 마지막 조회 결과입니다.",
+    "sort": "노드 정렬",
+    "sortDirection": "정렬 순서 반전"
   },
   "add": {
-    "run": {}
+    "run": {
+      "hardware": "하드웨어",
+      "how": "실행:",
+      "docker": "Docker",
+      "cli": "CLI"
+    },
+    "distributed": {
+      "title": "먼저 분산 모드 활성화",
+      "sub": "이 설치는 한 대의 머신에서 실행됩니다. 분산 모드로 시작 그런 다음 워커를 추가하세요.",
+      "docs": "프로덕션 설정은",
+      "docsLink": "분산 모드 문서"
+    }
   },
   "inspector": {
     "peer": "피어 ID"
@@ -182,16 +207,92 @@
     "byPrefix": "정책은 프리픽스 캐시입니다.",
     "byRound": "정책은 라운드 로빈입니다.",
     "kind": {
-      "inactive": "정책만"
+      "inactive": "정책만",
+      "placement": "배치",
+      "autoscale": "자동 스케일링",
+      "spread": "분산"
     },
     "route": {
       "default": "기본 정책",
       "prefix_cache": "프리픽스 캐시 정책",
       "round_robin": "라운드 로빈 정책"
+    },
+    "title": "배치 규칙",
+    "lede": "규칙은 모델이 실행 가능한 위치를 정의합니다. 규칙이 없는 모델은 스케줄러가 여유 공간을 찾 wherever 배치됩니다.",
+    "new": "새 규칙",
+    "heading": "규칙",
+    "emptyTitle": "배치 규칙 없음",
+    "empty": "특정 노드에 모델을 유지하거나, 복제본을 계속 실행하거나, 모든 노드에서 실행하려면 규칙을 추가하세요.",
+    "placedOn": "현재 배치 위치",
+    "notLoaded": "현재 로드되지 않음",
+    "aliasBroken": "별칭이 대상을 가리키지 않음",
+    "thresholds": "일치 {{match}} · 절대값 {{abs}} · 상대값 {{rel}}",
+    "inherit": "상속",
+    "shadowed": "가려짐",
+    "shadowedTitle": "다른 규칙이 이미 같은 모델을 관리하므로 이 규칙은 효과가 없습니다. 배치는 단일 공유 로드 실행 위치를 결정하므로 모델당 하나의 규칙만 적용됩니다.",
+    "unsatisfiable": "{{time}}까지 충족 불가",
+    "unsatisfiableTitle": "리콘실러가 이 규칙을 충족할 수 없습니다(용량 고갈). 노드가 입장하거나 퇴장할 때 더 빨리 재시도하거나 {{when}}에 재시도합니다.",
+    "edit": "규칙 편집",
+    "delete": "규칙 삭제",
+    "saved": "배치 규칙 저장됨",
+    "saveFailed": "규칙 저장 실패: {{message}}",
+    "removed": "배치 규칙 제거됨",
+    "removeFailed": "규칙 제거 실패: {{message}}",
+    "undoMessage": "{{name}}의 규칙을 삭제했습니다.",
+    "undo": "취소",
+    "undoDismiss": "닫기",
+    "sentence": {
+      "placement": "{{model}}이(가 한 개의 복제본으로 {{labels}} 노드에서 실행됩니다.",
+      "inactive": "{{model}}에는 자체 배치가 없습니다. 스케줄러가 결정합니다.",
+      "spreadAll": "{{model}}이(가 모든 정상 노드에서 실행됩니다.",
+      "spreadLabels": "{{model}}이(가 {{labels}}가 있는 모든 노드에서 실행됩니다.",
+      "auto": {
+        "atLeastAny": "{{model}}이(가 모든 정상 노드에서 최소 {{min}}개의 복제본을 유지합니다.",
+        "atLeastLabels": "{{model}}이(가 {{labels}}가 있는 노드에서 최소 {{min}}개의 복제본을 유지합니다.",
+        "exactlyAny": "{{model}}이(가 모든 정상 노드에서 {{min}}개의 복제본을 유지합니다.",
+        "exactlyLabels": "{{model}}이(가 {{labels}}가 있는 노드에서 {{min}}개의 복제본을 유지합니다.",
+        "upToAny": "{{model}}이(가 모든 정상 노드에서 최대 {{max}}개의 복제본으로 실행됩니다.",
+        "upToLabels": "{{model}}이(가 {{labels}}가 있는 노드에서 최대 {{max}}개의 복제본으로 실행됩니다.",
+        "betweenAny": "{{model}}이(가 모든 정상 노드에서 {{min}}~{{max}}개의 복제본을 유지합니다.",
+        "betweenLabels": "{{model}}이(가 {{labels}}가 있는 노드에서 {{min}}~{{max}}개의 복제본을 유지합니다."
+      }
     }
   },
   "failover": {
-    "lostConnection": "연결:"
+    "lostConnection": "연결:",
+    "lede": "페일오버 체인은 대상의 순서 목록에서 하나의 모델 이름을 서빙하고, 요청을 다음 정상 대상으로 이동합니다. 워커의 응답이 중단되면 라우터와 상태 모니터링이 이미 우회 라우팅합니다.",
+    "lost_one": "{{names}}이(가) 응답하지 않습니다.",
+    "lost_other": "{{names}}이(가) 응답하지 않습니다.",
+    "lostSub": "마지막 하트비트 {{when}}. 요청은 응답하지 않는 노드를 건너뜁니다.",
+    "openNode": "노드 열기",
+    "policyTitle": "노드가 응답을 중단할 때",
+    "policy": {
+      "notAnswering": {
+        "title": "응답 중단 선언됨",
+        "text": "기본적으로 하트비트가 없는 5분 후(스테일 노드 임계값). 모델 상태 검사 실패 또는 요청 실패로 더 빨리 손실된 워커를 감지합니다."
+      },
+      "requests": {
+        "title": "해당 모델에 대한 요청",
+        "text": "모델이 로드된 다른 노드로 이동합니다. 해당 모델이 없는 경우 라우터가 적합한 노드에 로드합니다. 종료된 워커로 전송된 요청은 다른 곳에서 재시도됩니다."
+      },
+      "replicas": {
+        "title": "실행 중이던 복제본",
+        "text": "배치 규칙이 요청하는 복제본을 일치하는 노드에 다시 배치합니다. 충족할 수 없는 규칙은 노드가 참여하거나 이탈할 때 재시도됩니다."
+      },
+      "back": {
+        "title": "다시 돌아왔을 때",
+        "text": "다음 새 하트비트 후 요청을 다시 받습니다. 모델은 온디맨드로 다시 로드됩니다."
+      }
+    },
+    "policyNote": "이는 라우터와 상태 모니터링의 동작을 설명합니다. 타이밍은 이 페이지가 읽지 않는 서버 설정입니다.",
+    "tryTitle": "이 노드가 사라진 경우",
+    "tryPick": "노드",
+    "tryLoading": "로드된 복제본 읽는 중…",
+    "single_one": "단일 복제본에서 {{count}}개 모델 실행",
+    "single_other": "단일 복제본에서 {{count}}개 모델 실행",
+    "singleSub": "노드가 사라지면 해당 노드가 돌아오거나 다른 곳에서 로드가 될 때까지 중지가 됩니다.",
+    "addRule": "복제본 2개 실행",
+    "singleMore": "그리고 {{count}}개 더."
   },
   "limits": {
     "title": "제한",
@@ -229,14 +330,80 @@
     "tab": {
       "settings": "설정",
       "history": "기록",
-      "storage": "저장소"
+      "storage": "저장소",
+      "backends": "백엔드",
+      "logs": "로그"
     },
-    "back": "모든 워커"
+    "back": "모든 워커",
+    "notFound": "노드를 찾을 수 없음",
+    "notFoundSub": "클러스터에서 제거되었을 수 있습니다.",
+    "loadFailed": "이 노드를 로드할 수 없음",
+    "loadFailedSub": "클러스터를 일시적으로 사용할 수 없습니다.",
+    "retry": "다시 시도",
+    "kind": "{{type}} 노드",
+    "seen": "{{when}} 확인됨",
+    "never": "확인된 적 없음",
+    "down": "마지막 하트비트 {{when}}.",
+    "downSub": "아래 수치는 마지막 보고 기준입니다. 요청은 이미 이 노드를 건너뜁니다.",
+    "seeFailover": "페일오버 보기",
+    "pending": "승인 대기 중.",
+    "pendingSub": "승인할 때까지 요청을 받지 않습니다.",
+    "draining": "드레인 중.",
+    "drainingSub": "새 모델을 받지 않습니다. 노드의 모델은 다른 노드에서 실행될 때까지 서비스를 유지한 후 이동합니다. 재개를 눌러 서비스에 되돌립니다.",
+    "resources": "노드 리소스",
+    "disk": "모델 디스크 여유 공간",
+    "noData": "데이터 없음",
+    "load": "{{load}} 로드 (1분)",
+    "inFlight": "처리 중",
+    "tabs": "노드 섹션",
+    "runningModels": "실행 중인 모델",
+    "noModels": "로드된 모델 없음. 복제본은 이 노드에 스케줄링되면 여기에 표시됩니다.",
+    "model": "모델",
+    "state": "상태",
+    "actions": "작업",
+    "replicaTitle": "이 노드의 복제본 {{n}}",
+    "viewLogs": "로그 보기",
+    "unload": "모델 언로드…",
+    "placementNote": "모델 배치 위치는 스케줄러와",
+    "placementLink": "배치 규칙",
+    "installedBackends": "설치된 백엔드",
+    "backendsSub": "이 노드에서 사용 가능한 런타임 엔진.",
+    "addBackend": "백엔드 추가",
+    "backendsFailed": "이 노드의 백엔드를 읽을 수 없습니다.",
+    "noBackends": "설치된 항목 없음.",
+    "installOne": "갤러리에서 설치",
+    "name": "이름",
+    "source": "소스",
+    "installed": "설치됨",
+    "system": "시스템",
+    "gallery": "갤러리",
+    "deleteBackend": "백엔드 삭제…",
+    "logsSub": "로그는 복제본별로 열리며 백엔드 프로세스의 출력을 표시합니다.",
+    "noLogs": "여기에 로드된 항목이 없으므로 프로세스 로그가 없습니다.",
+    "replicaShort": "복제본 {{n}}",
+    "config": "노드 설정",
+    "replicaCap": "복제본 용량",
+    "replicaCapSub": "여기에서 실행할 수 있는 단일 모델 복제본 수를 제한합니다.",
+    "labels": "레이블",
+    "labelsSub": "레이블은 이 워커를 설명하고 어떤 배치 규칙에서 이를 사용할지 결정합니다."
   },
   "leave": {
     "reloadDrain": "이 노드가 계속 제공하는 동안 조건에 맞는 다른 정상 노드에 로드된 뒤 이 노드를 떠납니다. 규칙이 없고 유휴 상태이면(고정되지 않았고 최근에 사용되지 않음) 대신 제거됩니다. 여기서는 여유 메모리를 비교하지 않습니다.",
     "reloadNoneDrain": "옮겨 갈 다른 정상 노드가 없어 드레인 기한까지 여기서 계속 제공한 뒤 중지됩니다. 규칙이 없고 유휴 상태이면(고정되지 않았고 최근에 사용되지 않음) 대신 제거됩니다.",
-    "blockedDrain": "드레인 기한까지 여기서 계속 제공한 뒤 중지됩니다: 규칙이 {{selector}}만 허용하며 그 레이블을 가진 다른 정상 노드가 없습니다."
+    "blockedDrain": "드레인 기한까지 여기서 계속 제공한 뒤 중지됩니다: 규칙이 {{selector}}만 허용하며 그 레이블을 가진 다른 정상 노드가 없습니다.",
+    "title": "이 노드를 드레인하면 어떻게 되나요",
+    "titleDraining": "드레인 중에 영향을 받는 항목",
+    "titleLost": "이 노드 손실의 의미",
+    "empty": "여기에 로드된 항목이 없고 실행 중인 요청도 없으므로 드레인을 해도 변화가 없습니다.",
+    "emptyLost": "이 노드에 로드된 항목이 없으므로 중단되는 서비스도 없습니다.",
+    "inflight": "진행 중인 요청 {{count}}개를 먼저 완료합니다. 새 요청은 여기로 보내지 않습니다.",
+    "inflightLost": "이 노드에서 진행 중인 요청 {{count}}개를 완료할 수 없습니다.",
+    "staysOn": "{{nodes}}에서 사용 가능",
+    "blocked": "이 노드가 복구될 때까지 사용 불가: 이 규칙은 {{selector}}만 허용하며 다른 정상 노드에 해당 레이블이 없습니다.",
+    "reload": "다른 정상 노드에서 다음 요청 시 다시 로드됨. 여기서는 사용 가능한 메모리를 비교하지 않습니다.",
+    "reloadNone": "이동할 다른 정상 노드가 없으므로 이 노드가 복구될 때까지 중지가 됩니다.",
+    "unavailable": "클러스터에서 로드된 복제본이나 규칙을 반환하지 않아 현재 확인할 수 없습니다.",
+    "how": "이 브라우저에서 노드 목록, 로드된 복제본, 배치 규칙으로 계산했습니다. 서버에서 계산하지 않으며, 스케줄러는 모델 로드 시 사용 가능한 메모리와 디스크도 고려합니다."
   },
   "eviction": {
     "column": "공간 확보",
@@ -303,13 +470,310 @@
   },
   "attention": {
     "connection": "연결 문제",
-    "connectionFilter": "연결 문제"
+    "connectionFilter": "연결 문제",
+    "pending": "승인 대기 중",
+    "down": "응답 없음",
+    "lowVram": "GPU 메모리 부족",
+    "lowRam": "시스템 메모리 부족",
+    "lowDisk": "모델 디스크 공간 부족",
+    "pendingFilter": "승인 대기 중",
+    "downFilter": "응답 없음",
+    "lowVramFilter": "GPU 메모리 부족",
+    "lowRamFilter": "시스템 메모리 부족",
+    "lowDiskFilter": "모델 디스크 공간 부족"
   },
   "table": {
-    "memoryShort": "메모리"
+    "memoryShort": "메모리",
+    "caption": "상태, 메모리 및 모델이 있는 노드",
+    "node": "노드",
+    "state": "상태",
+    "memory": "GPU 및 메모리",
+    "models": "모델",
+    "lastSeen": "마지막 접속",
+    "version": "버전",
+    "selectPage": "페이지 선택",
+    "selectPageTitle": "이 페이지의 노드 선택",
+    "select": "{{name}} 선택",
+    "selectGroup": "{{name}} 그룹 선택",
+    "noMatch": "현재 보기와 일치하는 노드가 없습니다.",
+    "approve": "{{name}} 승인",
+    "memoryAria": "{{used}} / {{total}} 사용됨, {{percent}}퍼센트"
   },
   "row": {
     "modelCount_one": "모델 {{count}}개",
-    "modelCount_other": "모델 {{count}}개"
+    "modelCount_other": "모델 {{count}}개",
+    "noHeartbeat": "하트비트 없음",
+    "idle": "모델이 로드되지 않음",
+    "agent": "에이전트 워커",
+    "selectAll": "이 페이지의 모든 항목 선택",
+    "groupNodes_one": "노드 {{count}}개",
+    "groupNodes_other": "노드 {{count}}개",
+    "groupAttention_one": "{{count}}개 확인 필요",
+    "groupAttention_other": "{{count}}개 확인 필요",
+    "groupSelected": "{{count}}개 선택됨"
+  },
+  "state": {
+    "healthy": "정상",
+    "draining": "드레인 중",
+    "pending": "승인 대기 중",
+    "down": "응답 없음",
+    "offline": "오프라인",
+    "registering": "등록 중",
+    "unknown": "알 수 없음"
+  },
+  "modelState": {
+    "loaded": "로드됨",
+    "loading": "불러오는 중",
+    "staging": "스테이징 중",
+    "unloading": "언로드 중",
+    "idle": "대기 중"
+  },
+  "actions": {
+    "approve": "승인",
+    "drain": "드레인…",
+    "resume": "이어서하기",
+    "remove": "제거…",
+    "cancel": "취소"
+  },
+  "preview": {
+    "label": "미리보기"
+  },
+  "dialog": {
+    "close": "닫기"
+  },
+  "pager": {
+    "page": "페이지 {{page}} / {{total}}",
+    "previous": "이전",
+    "next": "다음",
+    "previousAria": "이전 페이지",
+    "nextAria": "다음 페이지"
+  },
+  "first": {
+    "title": "등록된 워커가 아직 없습니다",
+    "sub": "컴퓨팅 자원을 추가하려면 해당 컴퓨터에서 명령어 하나를 실행하세요. 이 인스턴스에 자동으로 등록되어 여기에 표시됩니다."
+  },
+  "bulk": {
+    "label": "선택한 노드",
+    "selected": "{{count}}개 선택됨",
+    "drain": "선택한 노드 드레인",
+    "resume": "선택한 노드 재개",
+    "remove": "선택한 노드 제거",
+    "clear": "선택 해제",
+    "removeTitle": "선택한 노드 제거",
+    "removeMessage": "선택한 노드 {{count}}개를 클러스터에서 제거하시겠습니까?",
+    "removeConfirm": "노드 제거",
+    "removing": "제거 중…",
+    "result": "{{label}} 완료: {{succeeded}}개 성공, {{failed}}개 실패, {{skipped}}개 건너뜀",
+    "done": {
+      "drain": "비우기",
+      "resume": "이어서하기",
+      "delete": "제거"
+    },
+    "inView_one": "보기에 노드 {{count}}개",
+    "inView_other": "보기에 노드 {{count}}개"
+  },
+  "update": {
+    "named_one": "노드 {{count}}개에서 {{backend}} 업데이트",
+    "named_other": "노드 {{count}}개에서 {{backend}} 업데이트",
+    "many_one": "노드 {{count}}개에서 백엔드 업데이트",
+    "many_other": "노드 {{count}}개에서 백엔드 업데이트",
+    "started_one": "노드 {{count}}개에서 백엔드 업데이트 중. 진행 상황은 Activity에서 확인할 수 있습니다.",
+    "started_other": "노드 {{count}}개에서 백엔드 업데이트 중. 진행 상황은 Activity에서 확인할 수 있습니다.",
+    "partial": "업데이트 {{failed}} / {{total}}개를 시작할 수 없습니다."
+  },
+  "map": {
+    "instance": "이 인스턴스",
+    "instanceSub": "프론트엔드 · 요청 수신",
+    "bus": "메시지 버스 및 데이터베이스",
+    "cpuOnly": "CPU 전용",
+    "agent": "에이전트 작업 실행",
+    "noModels": "로드된 모델 없음",
+    "more": "노드 {{count}}개 더. 목록에서 전체 노드를 확인할 수 있습니다.",
+    "note": "선으로 표시된 것은 등록된 워커이며, 점선은 트래픽이 해당 노드로 라우팅되지 않음을 의미합니다. 노드를 선택하면 해당 노드가 열립니다."
+  },
+  "models": {
+    "loading": "실행 중인 모델 로드 중…",
+    "loadingSub": "컨트롤러의 현재 복제본을 읽는 중입니다.",
+    "error": "실행 중인 모델을 로드할 수 없음",
+    "retry": "다시 시도",
+    "retryAria": "실행 중인 모델 로드 다시 시도",
+    "none": "실행 중인 모델 없음",
+    "noneSub": "정상 노드의 로드된 복제본이 여기에 표시됩니다.",
+    "search": "모델 또는 백엔드 검색…",
+    "caption": "클러스터 전반의 실행 중인 모델",
+    "model": "모델",
+    "replicas": "복제본",
+    "nodes": "노드",
+    "inFlight": "처리 중",
+    "backends": "백엔드",
+    "lastUsed": "마지막 사용",
+    "actions": "작업",
+    "unknown": "알 수 없음",
+    "never": "사용 안 함",
+    "menu": "{{name}} 작업",
+    "menuTrigger": "{{name}} 작업",
+    "viewLogs": "로그 보기…",
+    "stop": "모델 중지…",
+    "stopping": "중지 중…",
+    "show": "{{name}}의 복제본 표시",
+    "hide": "{{name}}의 복제본 숨기기",
+    "unknownNode": "알 수 없는 노드",
+    "replicaCount_one": "복제본 {{count}}개",
+    "replicaCount_other": "복제본 {{count}}개",
+    "replica": "복제본 {{n}}",
+    "noAddress": "주소 없음",
+    "logs": "로그",
+    "logsFor": "{{node}}의 {{name}} 복제본 {{n}} 로그 보기",
+    "prevPage": "이전 모델 페이지",
+    "nextPage": "다음 모델 페이지",
+    "stopTitle": "{{name}}을(를) 중지할까요?",
+    "stopTitleFallback": "모델을 중지할까요?",
+    "stopMessage": "{{name}}에 {{nodes}}에 걸쳐 {{replicas}}개 로드됨. 이 작업은 해당 노드에 로드된 배치 모두를 중단합니다.",
+    "stopConfirm": "모델 중지",
+    "stopped": "{{name}} 중단됨: {{nodes}}에 걸쳐 {{replicas}}개.",
+    "stopFailed": "{{name}}을(를) 중단할 수 없음: {{message}}. 일부 복제본은 이미 중단되었을 수 있습니다.",
+    "nReplicas_one": "복제본 {{count}}개",
+    "nReplicas_other": "복제본 {{count}}개",
+    "nNodes_one": "노드 {{count}}개",
+    "nNodes_other": "노드 {{count}}개",
+    "inView_one": "{{count}}개 모델 표시",
+    "inView_other": "{{count}}개 모델 표시"
+  },
+  "toast": {
+    "approved": "{{name}} 승인됨",
+    "approvedOne": "노드 승인됨",
+    "resumed": "노드 재개됨",
+    "draining": "노드를 드레인 모드로 설정",
+    "removed": "노드 제거됨",
+    "unloaded": "모델 \"{{name}}\" 언로드됨",
+    "backendDeleted": "백엔드 \"{{name}}\" 삭제됨",
+    "loadFailed": "노드를 로드하지 못함: {{message}}"
+  },
+  "scale": {
+    "title": "분산 모드가 활성화되어 있지 않음",
+    "sub": "분산 모드는 모델을 워커 머신에 분산하고 요청을 라우팅합니다. LocalAI를 활성화한 상태로 시작하고 워커를 등록하세요.",
+    "next": "워커 설정"
+  },
+  "command": {
+    "copy": "복사",
+    "done": "복사됨",
+    "copied": "클립보드에 복사되었습니다",
+    "copyFailed": "복사할 수 없습니다. 텍스트를 선택하여 직접 복사하세요.",
+    "copyAria": "명령 복사"
+  },
+  "drain": {
+    "title": "{{name}}을(를) 드레인할까요?",
+    "desc": "드레인 중인 노드는 새 모델을 받지 않습니다. 노드의 모델은 다른 노드에서 실행될 때까지 서비스를 유지한 후 이동합니다. 마감 시점에 남아 있는 항목은 모두 제거됩니다. 상태가 정상하지 않거나 오프라인인 노드는 즉시 드레인되며, 모델이 지금 제거됩니다.",
+    "confirm": "노드 드레인",
+    "pending": "드레인 중…",
+    "undo": "노드를 언제든지 재개할 수 있습니다."
+  },
+  "remove": {
+    "title": "{{name}}을(를) 제거할까요?",
+    "desc": "노드를 클러스터에서 해제합니다. 계속 실행 중인 워커는 다시 등록되어 승인을 기다립니다.",
+    "impact": "이 노드에서 로드된 복제본 {{count}}개가 서빙을 중단합니다.",
+    "type": "{{name}}을(를 입력하여 확인",
+    "confirm": "노드 제거",
+    "pending": "제거 중…"
+  },
+  "unload": {
+    "title": "모델 언로드",
+    "message": "\"{{name}}\"을(를 {{node}}에서 언로드할까요?",
+    "busy": "\"{{name}}\"에 진행 중인 요청이 {{count}}개 있습니다. 언로드하면 중단됩니다. 계속할까요?",
+    "confirm": "언로드"
+  },
+  "backendDelete": {
+    "title": "백엔드 삭제",
+    "message": "\"{{backend}}\"을(를 {{node}}에서 삭제할까요? 이 노드에서만 백엔드 파일을 삭제합니다.",
+    "confirm": "삭제"
+  },
+  "shrink": {
+    "title": "복제본 용량 축소",
+    "message": "{{name}}에 최소 하나 이상의 모델 복제본 {{loaded}}개가 로드되어 있습니다. 용량을 {{value}}로 줄여도 지금은 퇴출되지 않습니다. 실행 중인 복제본은 계속 실행되고 리콘실러가 다음 유휴 구간에서 정리합니다. 계속할까요?",
+    "confirm": "축소"
+  },
+  "matrix": {
+    "title": "배치 미리보기",
+    "caption": "노드별 규칙의 모델 배치 위치",
+    "model": "모델",
+    "cell": {
+      "loaded": "현재 로드됨",
+      "planned": "계획됨",
+      "eligible": "대상"
+    },
+    "how": "노드 목록, 레이블, 규칙을 기반으로 이 브라우저에서 계산됩니다. \"현재 로드됨\"은 로드된 복제본에서 읽습니다. 스케줄러는 모델 로드 시 여분 메모리와 디스크도 확인합니다.",
+    "more": "{{total}}개 노드 중 {{shown}}개 표시 중."
+  },
+  "sheet": {
+    "newTitle": "새 규칙",
+    "editTitle": "규칙 편집",
+    "desc": "모델, 복제본 수, 위치를 선택하세요.",
+    "close": "닫기",
+    "model": "모델",
+    "modelPlaceholder": "모델 또는 별칭을 검색하려면 입력하거나 이름을 붙여넣으세요…",
+    "aliasNote": "{{name}}은(는 {{target}}의 별칭입니다. 이 규칙은 별칭이 가리키는 모델에 적용되며, 대상을 다시 지정하면 따라갑니다.",
+    "how": "복제본 수",
+    "mode": {
+      "placement": "배치",
+      "autoscaling": "자동 스케일링",
+      "spread": "분산"
+    },
+    "help": {
+      "placement": "특정 노드로 이 모델을 제한합니다. 온디맨드로 로드되며 유휴 상태일 때 퇴출될 수 있습니다.",
+      "spread": "일치하는 모든 노드에서 복제본을 실행합니다. 레이블이 없으면 모든 정상 노드에서 실행됩니다. 노드의 참여 및 퇴장을 자동으로 추적합니다.",
+      "autoscaling": "클러스터 전체에서 목표 복제본 수를 유지합니다. 최소 1개 이상으로 퇴출로부터 보호합니다."
+    },
+    "selector": "해당 레이블이 있는 노드에서만",
+    "selectorOptional": "해당 레이블이 있는 노드에서만(선택 사항)",
+    "selectorKey": "키(예: gpu.vendor)",
+    "selectorValue": "값(예: nvidia)",
+    "selectorHelp": {
+      "placement": "모든 레이블과 일치하는 노드에서만 모델이 로드됩니다.",
+      "some": "복제본은 일치하는 노드에만 배치됩니다.",
+      "empty": "레이블이 없으면 모든 정상 노드를 의미합니다."
+    },
+    "min": "최소 복제본 수",
+    "max": "최대 복제본 수",
+    "minPresets": "일반적인 최소값",
+    "maxPresets": "일반적인 최대값",
+    "noLimit": "무제한",
+    "routing": "라우팅 정책",
+    "routingDefault": "기본값(클러스터 설정)",
+    "routingRound": "차례대로",
+    "routingPrefix": "프릭스 캐시",
+    "routingHelp": "프릭스 캐시는 접두사를 공유하는 요청을 동일한 복제본으로 보내 KV 캐시를 재사용하고, 복제본 간 불균형이 발생하면 라운드 로빈으로 폴백합니다.",
+    "minPrefix": "최소 프릭스 일치",
+    "minPrefixHelp": "어피니티가 적용되려면 캐시된 접두사와 일치해야 하는 프롬프트 비율(0~1)입니다. 0은 기본값을 상속합니다.",
+    "balanceAbs": "밸런스 절대 임계값",
+    "balanceAbsHelp": "라운드 로빈으로 전환하기 전에 허용되는 최대 인플라이트 격차. 0이면 기본값을 따릅니다.",
+    "balanceRel": "밸런스 상대 임계값",
+    "balanceRelHelp": "라운드 로빈으로 전환하기 전에 허용되는 최대 인플라이트 비율(1 이상). 0이면 기본값을 따릅니다.",
+    "save": "규칙 저장",
+    "preview": {
+      "title": "이 규칙이 배치하는 위치",
+      "pickModel": "모델을 선택하면 배치 위치를 확인할 수 있습니다.",
+      "noRoster": "노드 목록을 사용할 수 없어 비교할 항목이 없습니다.",
+      "needLabels": "사용 가능한 노드를 나타내는 레이블을 하나 이상 추가하세요.",
+      "none": "정상 노드가 {{labels}}와(과) 일치하지 않습니다. 일치하는 노드가 생기기 전까지 규칙을 충족할 수 없습니다.",
+      "anyNode": "모든 노드",
+      "spread": "모든 {{count}}개 일치 노드({{nodes}})에서 실행됩니다.",
+      "autoscale": "{{nodes}}에서 {{count}}개 복제본을 유지합니다.",
+      "shortfall": "복제본 한도 내에서 해당 노드가 보관 가능한 복제본 수보다 {{count}}개 더 많습니다.",
+      "placement": "{{count}}개 일치 노드({{nodes}}) 중 하나에서 온디맨드로 로드됩니다.",
+      "how": "노드 목록과 레이블을 기반으로 이 브라우저에서 계산했습니다. 스케줄러는 모델 로드 시 여분 메모리와 디스크도 확인합니다."
+    }
+  },
+  "nodeLogs": {
+    "noneTitle": "노드 또는 모델이 선택되지 않음",
+    "noneBefore": "에서 복제본 로그 열기",
+    "noneLink": "노드 페이지",
+    "backNode": "노드",
+    "replica": "복제본 {{n}}",
+    "merged": "병합됨 · 복제본 {{count}}개",
+    "supporting": "노드 {{node}}의 백엔드 로그",
+    "scope": "복제본 범위",
+    "replicaN": "복제본 {{n}}",
+    "allMerged": "모두 병합",
+    "mergedTitle": "모든 복제본을 교차 배치한 타임라인으로 나란히 비교"
   }
 }

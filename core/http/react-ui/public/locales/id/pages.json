@@ -26,7 +26,16 @@
     "sharedWith_other": "Dibagikan ke {{count}} orang",
     "sharedEveryone": "Dibagikan ke semua orang",
     "someone": "seseorang",
-    "othersEdit": "Orang lain dapat mengubah"
+    "othersEdit": "Orang lain dapat mengubah",
+    "changed": "Diubah {{when}}",
+    "author": {
+      "you": "oleh Anda",
+      "assistant": "oleh asisten"
+    },
+    "open": "Buka",
+    "pinFailed": "Sematan tidak tersimpan: {{message}}",
+    "ask": "Minta asisten mengubah ini",
+    "list": "Halaman Anda"
   },
   "empty": {
     "text": "Halaman adalah alat kecil, seperti papan tugas atau daftar bacaan. Minta satu ke asisten di chat, atau mulai dari halaman siap pakai.",
@@ -36,7 +45,9 @@
     "askPrompt": "Buatkan aku halaman yang ",
     "starterReading": "Mulai dari daftar bacaan",
     "note": "Entri ini hilang dari bilah sisi saat kamu tidak punya halaman. Entri ini muncul lagi dengan halaman berikutnya.",
-    "learn": "Cara kerja halaman"
+    "learn": "Cara kerja halaman",
+    "title": "Belum ada halaman",
+    "starter": "Mulai dari papan tugas"
   },
   "askNew": "Minta halaman baru",
   "yours": "Milikmu",
@@ -175,7 +186,24 @@
     "startPage": "Halaman awal",
     "makeStart": "Jadikan halaman sematan pertama saya",
     "startAlone": "Ini satu-satunya halaman yang Anda sematkan.",
-    "startFailed": "Halaman awal tidak dapat disimpan: {{message}}"
+    "startFailed": "Halaman awal tidak dapat disimpan: {{message}}",
+    "runsAsYou": "Berjalan atas nama Anda",
+    "runsAsYouHint": "Halaman membaca dan menulis berkas di foldernya dengan hak akses Anda. Halaman tidak dapat mengakses jaringan atau berkas Anda yang lain.",
+    "updated": {
+      "you": "diperbarui {{when}} oleh Anda",
+      "assistant": "diperbarui {{when}} oleh asisten"
+    },
+    "reload": "Muat ulang",
+    "ask": "Minta asisten mengubah ini",
+    "askPrompt": "Ubah halaman di pages/{{name}}/ agar ",
+    "sandbox": "Frame terisolasi, hanya folder sendiri",
+    "frameTitle": "Halaman: {{title}}",
+    "loading": "Memuat halaman",
+    "notFound": "Tidak ada halaman bernama {{name}}.",
+    "failed": "Halaman tidak dapat dimuat: {{message}}",
+    "back": "Semua halaman",
+    "navigated": "Halaman mencoba membuka alamat lain dan dihentikan. Muat ulang untuk memulainya lagi.",
+    "untrusted": "Halaman ini berasal dari folder bersama. Halaman ini tidak berjalan sampai Anda mengizinkannya."
   },
   "dock": {
     "button": "Dok",
@@ -250,5 +278,22 @@
       "textOwn": "Orang lain dapat mengubahnya. Halaman ini tidak berjalan di Beranda atau di slot. Buka untuk menjalankannya.",
       "dockOwn": "Orang lain dapat mengubah halaman ini. Buka dari Halaman untuk menjalankannya."
     }
+  },
+  "title": "Halaman",
+  "loading": "Memuat halaman Anda",
+  "error": "Halaman tidak dapat dibaca: {{message}}",
+  "retry": "Coba lagi",
+  "off": "Halaman tidak tersedia: {{reason}}",
+  "justNow": "baru saja",
+  "send": {
+    "label": "Halaman ini ingin mengirim pesan ke asisten",
+    "to": "Kirim ke",
+    "pageChat": "Obrolan halaman ini",
+    "send": "Kirim",
+    "dismiss": "Tutup",
+    "sending": "Mengirim",
+    "sent": "Terkirim ke {{title}}",
+    "openChat": "Buka chat",
+    "failed": "Tidak terkirim: {{message}}"
   }
 }

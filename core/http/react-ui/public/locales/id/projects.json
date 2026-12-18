@@ -438,7 +438,7 @@
     "empty": "Proyek ini belum punya skill.",
     "removed": "Skill {{name}} dihapus.",
     "removeFailed": "Skill tidak dihapus: {{message}}",
-    "edit": "Edit {{name}}",
+    "edit": "Ubah {{name}}",
     "editLabel": "Edit",
     "delete": "Hapus {{name}}",
     "deleteLabel": "Hapus",

@@ -39,7 +39,7 @@
       "quantize": "Réduisez un modèle pour l'exécuter sur du matériel plus modeste.",
       "skills": "Instructions réutilisables que les agents chargent à la demande.",
       "voices": "Identifiez les locuteurs et conservez une bibliothèque de profils vocaux.",
-      "addons": "Install, turn on and open add-ons.",
+      "addons": "Installer, activer et ouvrir les modules.",
       "triggers": "Démarrez un chat automatiquement, selon un calendrier ou à l'arrivée d'un fichier."
     },
     "operateSupporting": "Ce qui tourne sur ce serveur, comment il est utilisé et comment il est configuré.",
@@ -96,7 +96,7 @@
     "p2p": "Partage",
     "prometheus": "Prometheus",
     "trafficModels": "Modèles",
-    "addons": "Add-ons",
+    "addons": "Modules complémentaires",
     "chats": "Chats",
     "files": "Fichiers",
     "triggers": "Déclencheurs",

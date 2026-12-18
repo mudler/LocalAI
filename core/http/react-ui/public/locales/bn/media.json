@@ -48,8 +48,8 @@
       "noModel": "কোনও মডেল ইনস্টল করা নেই",
       "size": "আকার",
       "count": "কতগুলো",
-      "countOption_one": "{{count}} image",
-      "countOption_other": "{{count}} images",
+      "countOption_one": "{{count}} চিত্র",
+      "countOption_other": "{{count}} চিত্রসমূহ",
       "startFrom": "থেকে শুরু করুন",
       "sourceNone": "শূন্য থেকে শুরু করুন",
       "sourceOnPage": "পরবর্তী পৃষ্ঠায় একটি ফাইল যোগ করুন",
@@ -131,10 +131,10 @@
     },
     "work": {
       "title": "আপনার কাজ",
-      "results_one": "{{count}} result",
-      "results_other": "{{count}} results",
-      "nResults_one": "{{count}} result",
-      "nResults_other": "{{count}} results",
+      "results_one": "{{count}} ফলাফল",
+      "results_other": "{{count}} ফলাফল",
+      "nResults_one": "{{count}} ফলাফল",
+      "nResults_other": "{{count}} ফলাফল",
       "group": "গ্রুপ সম্পর্কিত ফলাফল",
       "clear": "ইতিহাস মুছুন",
       "clearTitle": "আপনার কর্ম ইতিহাস মুছে ফেলবেন?",
@@ -164,7 +164,7 @@
     },
     "lineage": {
       "back": "আপনার কাজ",
-      "sub_one": "{{count}} result",
+      "sub_one": "{{count}} ফলাফল",
       "sub_other": "{{count}} একে অপর থেকে প্রাপ্ত ফলাফল",
       "subOne": "একটি ফলাফল",
       "board": "বামে থাকা প্রম্পট থেকে এই ফলাফলগুলো কীভাবে তৈরি করা হয়েছে",
@@ -190,11 +190,11 @@
       "continue": "এই ফলাফল থেকে চালিয়ে যান",
       "download": "ডাউনলোড",
       "took": "নিয়েছে {{seconds}}s",
-      "speakers_one": "{{count}} speaker",
-      "speakers_other": "{{count}} speakers",
+      "speakers_one": "{{count}} বক্তা",
+      "speakers_other": "{{count}} বক্তারা",
       "noInput": "মূল ইনপুট সংরক্ষণ করা হয়নি, তাই এটি যেমন ছিল তেমনভাবে আর চালানো যাবে না।",
       "noBranch": "এখনও কেউ {{type}}-কে শুরু বিন্দু হিসেবে গ্রহণ করে না।",
-      "cannotStart": "The {{page}} page cannot start from a {{what}} yet.",
+      "cannotStart": "{{page}} পৃষ্ঠা এখনও {{what}} থেকে শুরু করতে পারে না।",
       "goneTitle": "সেই ফলাফল আর এই ব্রাউজারে নেই।",
       "goneBody": "এটি হয়তো ইতিহাস থেকে মুছে ফেলা হয়েছে। আপনার কাজে ফিরে যান এবং দেখুন কী বাকি আছে।"
     },
@@ -350,8 +350,8 @@
         "recording": "রেকর্ডিং {{seconds}} s",
         "whyAudio": "প্রথমে একটি অডিও ফাইল যোগ করুন",
         "waiting": "আপনার অডিও রূপান্তরিত হওয়ার অপেক্ষায়",
-        "paramCount_one": "{{count}} parameter",
-        "paramCount_other": "{{count}} parameters"
+        "paramCount_one": "{{count}} প্যারামিটার",
+        "paramCount_other": "{{count}} প্যারামিটারসমূহ"
       },
       "threed": {
         "whyImage": "প্রথমে একটি ছবি যোগ করুন"
@@ -362,8 +362,8 @@
       "diarization": {
         "whyFile": "প্রথমে একটি রেকর্ডিং নির্বাচন করুন",
         "hint": "অডিও বা ভিডিও, অথবা এখানে ড্রপ করুন",
-        "timeline": "Timeline of {{count}} speakers over {{length}}",
-        "segmentCount_one": "{{count}} segment",
+        "timeline": "{{count}}-এ {{length}}-এর বক্তাদের সময়রেখা",
+        "segmentCount_one": "{{count}} সেগমেন্ট",
         "segmentCount_other": "{{count}} সেগমেন্টসমূহ",
         "talk": "কথার{{seconds}} অংশ, {{percent}}%",
         "notKept": "রেকর্ডিং এবং ট্রান্সক্রিপ্ট সংরক্ষণ করা হয় না, তাই শুধুমাত্র এই রানের সারসংক্ষেপ দেখানো হয়েছে। টাইমলাইন দেখতে ফাইলটির সাথে এটি আবার চালান।",

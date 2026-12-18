@@ -90,8 +90,8 @@
     "stop": "বন্ধ করুন",
     "toolsMore_one": "এবং {{count}} আরও",
     "toolsMore_other": "এবং {{count}} আরও",
-    "tools_one": "{{count}} tool",
-    "tools_other": "{{count}} tools",
+    "tools_one": "{{count}} টুল",
+    "tools_other": "{{count}} টুল",
     "version": "সংস্করণ {{version}}",
     "working": "নিশ্চিতকরণের অপেক্ষায়।",
     "noMatchTitle": "কোনও অতিরিক্ত মিল নেই",
@@ -128,7 +128,7 @@
     },
     "installedBackend": "ইনস্টল করা হয়েছে",
     "installedBackendNote": "এই নোডে ব্যাকএন্ড হিসেবে ইনস্টল করা হয়েছে। মডেলগুলো এখন এটি ব্যবহার করতে পারে।",
-    "confirmBackendBody": "Version {{version}} of the backend from the library {{library}} will be downloaded, checked against its digest and signature, and installed on this node. The backend gallery is not changed.",
+    "confirmBackendBody": "লাইব্রেরি {{library}} থেকে ব্যাকএন্ডের সংস্করণ {{version}} ডাউনলোড করা হবে, ডাইজেস্ট ও সিগনেচারের সাথে যাচাই করে এই নোডে ইনস্টল করা হবে। ব্যাকএন্ড গ্যালরি পরিবর্তন হয় না।",
     "confirmBackendNote": "একটি ব্যাকএন্ড LocalAI-এর অধিকারে নেটিভ কোড চালায়। এটি শুধুমাত্র এমন একটি লাইব্রেরি থেকে ইনস্টল করুন যার উপর আপনি বিশ্বাস করেন।",
     "backendFailed": "ব্যাকএন্ড ইনস্টল করা হয়নি।",
     "alias": "অন্য নাম",
@@ -148,8 +148,8 @@
     "allLibraries": "সমস্ত গ্রন্থাগার",
     "cancel": "বাতিল করুন",
     "close": "বন্ধ করুন",
-    "count_one": "{{count}} result",
-    "count_other": "{{count}} results",
+    "count_one": "{{count}} টি ফলাফল",
+    "count_other": "{{count}} টি ফলাফল",
     "emptyBody": "এই তালিকাটি ফাঁকা।",
     "emptyFiltered": "কোনও কিছুই অনুসন্ধানের সাথে মেলে না। শব্দগুলো বা লাইব্রেরিটি পরিবর্তন করুন।",
     "emptyTitle": "দেখানোর মতো কিছুই নেই",
@@ -224,7 +224,7 @@
       "urlCredentials": "ঠিকানায় ব্যবহারকারীর নাম বা পাসওয়ার্ড থাকা উচিত নয়।",
       "urlQuery": "ঠিকানায় কোনো কুয়েরি স্ট্রিং বা ফ্র্যাগমেন্ট থাকা উচিত নয়।",
       "either": "নির্দিষ্ট পরিচয় বা প্যাটার্ন ব্যবহার করুন, উভয়ই নয়।",
-      "sourceRepository": "Enter an https address, such as https://github.com/owner/repo.",
+      "sourceRepository": "https://github.com/owner/repo-এর মতো একটি https ঠিকানা লিখুন।",
       "urlEmpty": "সূচকের ঠিকানা লিখুন।",
       "mirrors": "প্রতিটি মিরর অবশ্যই https://, http://, github:, oci:// বা file:// দিয়ে শুরু হতে হবে, এবং সর্বোচ্চ ৮টি মিরর অনুমোদিত।"
     },
@@ -238,7 +238,7 @@
       "requireSignature": "স্বাক্ষর প্রয়োজন",
       "url": "ক্যাটালগ URL",
       "identityRegex": "স্বাক্ষরকারীর পরিচয় প্যাটার্ন (ঐচ্ছিক)",
-      "sourceRepository": "Source repository (optional)",
+      "sourceRepository": "সোর্স রিপোজিটরি (ঐচ্ছিক)",
       "kind": "দয়ালু",
       "format": "সূচী বিন্যাস",
       "mirrors": "দর্পণ"
@@ -253,7 +253,7 @@
       "reference": "এই সার্ভারে প্রশাসক দ্বারা কনফিগার করা একটি শংসাপত্রের নাম। এখানে কখনই টোকেন বা পাসওয়ার্ড পেস্ট করবেন না।",
       "url": "ক্রেডেনশিয়াল বা কোয়েরি স্ট্রিং ছাড়া একটি HTTPS বা oci:// ঠিকানা।",
       "identityRegex": "একটি নির্দিষ্ট প্যাটার্ন, ^ থেকে $ পর্যন্ত, যা সঠিক পরিচয়ের পরিবর্তে ব্যবহৃত হয়। ব্যাকএন্ড লাইব্রেরিগুলো এটি ব্যবহার করে যাতে মাস্টার এবং ট্যাগ উভয় থেকেই বিল্ড যাচাই হয়।",
-      "sourceRepository": "The https address of the repository the signature must be made for, such as https://github.com/owner/repo. LocalAI compares it exactly with the signing certificate.",
+      "sourceRepository": "যে রিপোজিটরির জন্য সিগনেচার তৈরি হবে তার https ঠিকানা, যেমন https://github.com/owner/repo। LocalAI এটি সাইনিং সার্টিফিকেটের সাথে হুবহু তুলনা করে।",
       "format": "একটি লাইব্রেরি সূচক শেয়ার্ড লাইব্রেরি এন্ট্রি শেপ ব্যবহার করে। একটি গ্যালারি সূচক হল একটি মডেল বা ব্যাকএন্ড গ্যালারি, যেমন গ্যালারি ফ্ল্যাগগুলির নামকরণ করে।",
       "mirrors": "ব্যাকআপ ঠিকানা, প্রতি লাইনে একটি করে, যখন প্রধান ঠিকানা আনা যায় না তখন ক্রমানুসারে চেষ্টা করা হয়।"
     },
@@ -290,8 +290,8 @@
     "restore": "পুনরুদ্ধার করুন",
     "save": "সংরক্ষণ করুন",
     "saved": "সেভ করা হয়েছে {{name}}",
-    "skipped_one": "{{count}} entry skipped: kind {{kinds}} is not read by this version",
-    "skipped_other": "{{count}} entries skipped: kind {{kinds}} is not read by this version",
+    "skipped_one": "{{count}} টি এন্ট্রি বাদ দেওয়া হয়েছে: {{kinds}} এই সংস্করণ পড়ে না",
+    "skipped_other": "{{count}} টি এন্ট্রি বাদ দেওয়া হয়েছে: {{kinds}} এই সংস্করণ পড়ে না",
     "state": {
       "enabled": "অন",
       "disabled": "বন্ধ",
@@ -402,7 +402,7 @@
       "close": "বন্ধ করুন"
     },
     "off": {
-      "title": "{{name}} is off",
+      "title": "{{name}} বন্ধ আছে",
       "body": "এর পৃষ্ঠা ব্যবহার করতে এটি চালু করুন।",
       "reader": "একজন প্রশাসক এটি চালু করতে পারেন।"
     },
@@ -453,7 +453,7 @@
     "platform": "মঞ্চ",
     "selection": "নির্বাচিত হিসেবে",
     "signatureRequired": "স্বাক্ষর প্রয়োজন",
-    "sourceRepository": "Source repository",
+    "sourceRepository": "সোর্স রিপোজিটরি",
     "verification": "যাচাইকরণ",
     "version": "সংস্করণ"
   },
@@ -746,7 +746,7 @@
     "reasons": "এটি কেন খাপ খায় না",
     "upgrade": "আপডেট",
     "confirm": {
-      "title": "Update {{name}} to {{version}}?",
+      "title": "{{name}} কে {{version}} এ আপডেট করবেন?",
       "body": "অ্যাড-অনটি তার ডেটা ব্যাকআপ ও মাইগ্রেট হওয়ার সময় থেমে যায়, তারপর নতুন সংস্করণ শুরু হয়। যদি নতুন সংস্করণ শুরু না হয়, তাহলে বর্তমান সংস্করণ চলতেই থাকে।",
       "data": "কিছুই পরিবর্তনের আগে এর ডেটা ব্যাকআপ করা হয়।",
       "action": "আপডেট",
@@ -855,8 +855,8 @@
     "remove": "সরান",
     "menu": "{{name}}-এর জন্য পদক্ষেপ",
     "addsPage": "একটি পৃষ্ঠা যোগ করে",
-    "chatTools_one": "{{count}} chat tool",
-    "chatTools_other": "{{count}} chat tools",
+    "chatTools_one": "{{count}} টি চ্যাট টুল",
+    "chatTools_other": "{{count}} টি চ্যাট টুল",
     "addsTools_one": "{{count}} টুল যোগ করে",
     "addsTools_other": "{{count}} টুলস যোগ করে",
     "openNamed": "খুলুন {{name}}",
@@ -886,7 +886,7 @@
     "installFailed": "{{name}} ইনস্টল করা হয়নি।",
     "turnOnFailed": "{{name}} ইনস্টল করা হয়েছে কিন্তু চালু হয়নি।",
     "confirmTitle": "{{name}}ইনস্টল করে চালু করুন?",
-    "confirmBody": "Version {{version}} from the source {{library}} is downloaded and verified, installed, and turned on.",
+    "confirmBody": "সোর্স {{library}} থেকে সংস্করণ {{version}} ডাউনলোড ও যাচাই করা হয়েছে, ইনস্টল এবং চালু করা হয়েছে।",
     "step": {
       "install": "ডাউনলোড করুন, যাচাই করুন এবং ইনস্টল করুন",
       "turn-on": "চালু করুন"
@@ -925,7 +925,7 @@
     "toolsOff_one": "এর {{count}} চ্যাট টুল বন্ধ আছে যতক্ষণ না এটি আবার চালু হয়।",
     "toolsOff_other": "এর {{count}} চ্যাট টুলগুলো বন্ধ আছে যতক্ষণ না এটি আবার চালু হয়।",
     "pageOff": "এটি আবার চালু না হওয়া পর্যন্ত এর পৃষ্ঠা উপলব্ধ নয়।",
-    "updateTitle": "{{name}} {{version}} is available.",
+    "updateTitle": "{{name}} {{version}} উপলব্ধ।",
     "updateBody": "আপনার কাছে {{current}}আছে। আপনি দেখুন কী পরিবর্তিত হচ্ছে এবং প্রতিস্থাপনের আগে তা নিশ্চিত করুন।",
     "title_one": "{{count}} অ্যাড-অন সেটআপ প্রয়োজন",
     "title_other": "{{count}} অ্যাড-অনগুলো সেটআপের প্রয়োজন।",
@@ -944,11 +944,11 @@
     "signed": "স্বাক্ষরিত · {{library}}",
     "checked": "চিহ্নিত · {{library}}",
     "devBuild": "বিকাশমূলক বিল্ড",
-    "library": "{{library}} library"
+    "library": "{{library}} লাইব্রেরি"
   },
   "skills": {
-    "title_one": "{{count}} chat skill",
-    "title_other": "{{count}} chat skills",
+    "title_one": "{{count}} টি চ্যাট দক্ষতা",
+    "title_other": "{{count}} টি চ্যাট দক্ষতা",
     "provides": "{{skill}} দক্ষতা প্রদান করে",
     "replaces": "নির্মিত দক্ষতা প্রতিস্থাপন করে",
     "serves": "চ্যাটে সেবা করে",
@@ -973,7 +973,7 @@
     "addonsTitle": "অনুমোদিত",
     "approve": {
       "action": "অনুমোদন করুন এবং হালনাগাদ করুন",
-      "body": "Version {{current}} of {{name}} keeps running. If you approve, the new version can run these actions. New ones are marked.",
+      "body": "{{name}} এর সংস্করণ {{current}} চলমান আছে। আপনি অনুমোদন করলে নতুন সংস্করণ এই কাজগুলো চালাতে পারে। নতুনগুলো চিহ্নিত করা হয়।",
       "done": "{{name}} আপডেট করা হয়েছে।",
       "title": "{{name}}-এর হোস্ট অ্যাক্সেস অনুমোদন করুন {{version}}-এর হোস্ট অ্যাক্সেস অনুমোদন করুন",
       "running": "আপডেটটি ব্যাকগ্রাউন্ডে চলে। আপনি এই উইন্ডো বন্ধ করতে পারেন; বন্ধ করলে এটি থামে না। থামাতে “বাতিল করুন” বেছে নিন।"
@@ -1035,7 +1035,7 @@
       "revokeBody": "{{name}} সবকিছু হারায় যা আপনি বা ব্ল্যাঙ্কট সুইচ অনুমোদন করেছিল। মোতায়েনের অনুদানগুলো বজায় থাকে। যদি এটি প্রয়োজনীয় অ্যাক্সেস হারায়, এটি বন্ধ হয়ে যায়।",
       "revokeTitle": "{{name}}-এর সমস্ত হোস্ট অ্যাক্সেস বাতিল করুন?",
       "stopAction": "বন্ধ করুন এবং থামুন",
-      "stopBody": "{{name}} cannot run without {{op}}. It stops, and it stays stopped until you allow this again.",
+      "stopBody": "{{op}} ছাড়া {{name}} চলতে পারে না। এটি থেমে থাকে এবং আপনি আবার অনুমতি না দেওয়া পর্যন্ত থেমে থাকে।",
       "stopTitle": "{{name}}-কে প্রয়োজনীয় অ্যাক্সেস বন্ধ করুন?"
     },
     "deny": {
@@ -1055,7 +1055,7 @@
       "invalid": "egress.check-এর মতো অপারেশন, egress.-এর মতো গ্রুপ বা * লিখুন।",
       "none": "এখনও কোনো নিয়ম নেই।",
       "remove": "সরান",
-      "removeNamed": "Remove the rule {{entry}} for {{target}}",
+      "removeNamed": "{{target}} এর জন্য নিয়ম {{entry}} মুছে ফেলুন",
       "removed": "নিয়মটি সরানো হয়েছে।",
       "target": "প্রযোজ্য",
       "title": "কখনই অনুমতি দেবেন না",
@@ -1146,7 +1146,7 @@
       "body": "নতুন সংস্করণটি হোস্ট অ্যাক্সেস চায়, যা বর্তমান সংস্করণটির নেই। সংস্করণ {{current}} ততক্ষণ চলতে থাকে যতক্ষণ না আপনি অনুমোদন করেন। এটি যে অপারেশনগুলো যোগ করে: {{count}}।",
       "review": "পর্যালোচনা করুন এবং অনুমোদন করুন",
       "reviewNamed": "{{name}}-এর হোস্ট অ্যাক্সেস পর্যালোচনা করুন এবং অনুমোদন করুন।",
-      "title": "{{name}} {{version}} waits for your approval",
+      "title": "{{name}} {{version}} আপনার অনুমোদনের অপেক্ষায় আছে",
       "updatingTitle": "{{name}} {{version}}-এ আপডেট হচ্ছে",
       "queuedBody": "এটি সারিতে আছে এবং ব্যাকগ্রাউন্ডে চলবে।",
       "cancellingTitle": "{{name}}-এর আপডেট বাতিল করা হচ্ছে",
@@ -1169,7 +1169,7 @@
       "unconfigured": "এখনও অনুমোদিত নয়। কেউ সংযোগ করতে পারছে না।",
       "changed": "এই অ্যাড-অনটির লগইন অনুমোদিত হওয়ার পর থেকে পরিবর্তিত হয়েছে। আপনি আবার অনুমোদন না করা পর্যন্ত কেউই সংযোগ করতে বা লগইন নবায়ন করতে পারবে না।",
       "approved": "{{when}}-এ অনুমোদিত।",
-      "approvedBy": "Approved by {{who}} on {{when}}."
+      "approvedBy": "{{when}} তারিখে {{who}} অনুমোদন করেছেন।"
     },
     "sentTo": "মানুষরা এখানে সই করে",
     "hosts": "অনুমোদিত হোস্টসমূহ",
@@ -1220,10 +1220,10 @@
     "gone": "ফাইলটি চলে গেছে। আপলোডের পর ফাইলটি এক ঘণ্টা অপেক্ষা করে। এটি আবার আপলোড করুন।",
     "installTitle": "ফাইল থেকে {{name}} ইনস্টল করুন?",
     "upgradeTitle": "ফাইল থেকে {{name}} আপডেট?",
-    "confirmBody": "Version {{version}} from the file {{name}} is installed, then turned on.",
-    "confirmBodyUpgrade": "Version {{version}} from the file {{name}} is installed. The add-on stays on or off as it is now.",
+    "confirmBody": "ফাইল {{name}} থেকে সংস্করণ {{version}} ইনস্টল করা হয়েছে, তারপর চালু করা হয়েছে।",
+    "confirmBodyUpgrade": "ফাইল {{name}} থেকে সংস্করণ {{version}} ইনস্টল করা হয়েছে। অ্যাড-অন এখন যেমন আছে তেমন থাকবে।",
     "upgradeAction": "{{version}}-এ আপডেট করুন",
-    "upgraded": "{{name}} now runs version {{version}}.",
+    "upgraded": "{{name}} এখন সংস্করণ {{version}} চালাচ্ছে।",
     "unsignedTitle": "স্থানীয় ফাইল, স্বাক্ষরবিহীন",
     "unsignedNotice": "এই ফাইলে কোনো স্বাক্ষর নেই, তাই LocalAI বলতে পারবে না এটি কে তৈরি করেছে। এটি শুধুমাত্র তখনই ইনস্টল করুন যদি আপনি এর উৎস বিশ্বাস করেন।",
     "unsignedControlAck": "আমি এই ফাইলটিকে বিশ্বাস করি এবং এটিকে এই নিয়ন্ত্রণ দিতে চাই।",

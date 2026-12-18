@@ -107,7 +107,7 @@
     "hoursAgo_one": "{{count}} এক ঘণ্টা আগে",
     "hoursAgo_other": "{{count}} কয়েক ঘণ্টা আগে",
     "daysAgo_one": "{{count}} দিন আগে",
-    "daysAgo_other": "{{count}} days ago"
+    "daysAgo_other": "{{count}} দিন আগে"
   },
   "units": {
     "bytes": "B",
@@ -154,9 +154,9 @@
     "noResults": "কেউ মেলে না।",
     "alreadyShared": "যারা মিলছে, তাদের ইতিমধ্যেই অ্যাক্সেস আছে।",
     "results": "মানুষ পাওয়া গেছে",
-    "addPerson": "Add {{name}} as {{role}}",
+    "addPerson": "{{name}} কে {{role}} হিসেবে যোগ করুন",
     "granted": "{{name}} এখন অ্যাক্সেস পেয়েছে।",
-    "changed": "{{name}} is now {{role}}.",
+    "changed": "{{name}} এখন {{role}}।",
     "everyone": "প্রত্যেকে",
     "everyoneHelp": "এই {{appName}}-এ প্রতিটি অ্যাকাউন্ট, নতুনগুলো সহ।",
     "everyoneAdd": "সবাইকে শেয়ার করুন",

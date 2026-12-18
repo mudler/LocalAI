@@ -151,7 +151,7 @@
       "modelsAll": "Tüm modeller",
       "modelsSome_one": "{{count}} model",
       "modelsSome_other": "{{count}} model",
-      "hints": "Hole punching",
+      "hints": "Delik açma",
       "hintsSome_one": "{{count}} genel relay üzerinden",
       "hintsSome_other": "{{count}} genel relay üzerinden",
       "hintsNone": "Genel relay yok"
@@ -175,7 +175,7 @@
       },
       "openRelay": {
         "title": "Bu davet açık bir relay'i gösteriyor.",
-        "body": "{{relay}} herkes tarafından kullanılabilir ve her bağlantının hızını sınırlayabilir."
+        "body": "Açık bir yönlendirici, şifreli trafiği taşıyabilir veya doğrudan bağlantı kurulmasına yardımcı olabilir. Her iki durumda da hangi cihazların bağlandığını görebilir."
       },
       "noPublic": {
         "title": "Bu sunucunun genel adresi yok.",
@@ -240,7 +240,7 @@
     "col": {
       "label": "Etiket",
       "kind": "Tür",
-      "peer": "Peer ID",
+      "peer": "Eş kimliği",
       "seen": "Son görülme",
       "path": "Yol",
       "status": "Durum",
@@ -413,7 +413,7 @@
       "inFlightNote": "Süren istekler bu sunucunun istekleridir. Bir kümenin her sunucusu kendininkini sayar.",
       "col": {
         "instance": "Örnek",
-        "peer": "Peer ID",
+        "peer": "Eş kimliği",
         "path": "Yol",
         "inFlight": "Süren",
         "models": "Modeller"

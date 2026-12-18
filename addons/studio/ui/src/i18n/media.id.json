@@ -6,7 +6,9 @@
       "tts": "TTS",
       "sound": "Suara",
       "transform": "Transformasi",
-      "overview": "Ikhtisar"
+      "overview": "Ikhtisar",
+      "threed": "3D",
+      "diarization": "Diarisasi"
     },
     "overview": {
       "eyebrow": "{{ready}} dari {{total}} modalitas siap",
@@ -32,6 +34,365 @@
       "create": "Buat",
       "voice": "Suara",
       "transform": "Transformasi"
+    },
+    "tabState": {
+      "on": "(model terpasang)",
+      "off": "(tidak ada model terpasang)"
+    },
+    "composer": {
+      "title": "Apa yang ingin Anda buat?",
+      "lede": "Jelaskan dan Studio menyarankan tipenya. Alt+1 hingga 7 untuk memilih.",
+      "startTyping": "mulai mengetik",
+      "prompt": "Prompt",
+      "placeholder": {
+        "images": "Jelaskan gambar yang Anda inginkan…",
+        "video": "Jelaskan shot: subjek, gerakan kamera, cahaya…",
+        "tts": "Ketik kata-kata yang ingin diucapkan…",
+        "sound": "Jelaskan suara atau musik…"
+      },
+      "fileLead": {
+        "threed": "3D mengubah satu gambar menjadi objek. Mulai dari salah satu gambar Anda di bawah, atau tambahkan file di halaman berikutnya.",
+        "transform": "Transform membersihkan rekaman atau mengubah suara. Mulai dari salah satu rekaman Anda di bawah, atau tambahkan file di halaman berikutnya.",
+        "diarization": "Diarization menemukan siapa yang berbicara dan kapan dalam sebuah rekaman. Mulai dari salah satu rekaman Anda di bawah, atau tambahkan file di halaman berikutnya."
+      },
+      "starters": "Starter",
+      "soundsLike": "Sepertinya {{type}}.",
+      "soundsLikeMissing": "Sepertinya {{type}}, dan model {{type}} belum terpasang.",
+      "switchTo": "Beralih ke {{type}}",
+      "seeNeeds": "Lihat yang dibutuhkan",
+      "model": "Model",
+      "noModel": "Tidak ada model terpasang",
+      "size": "Ukuran",
+      "count": "Berapa banyak",
+      "countOption_one": "{{count}} image",
+      "countOption_other": "{{count}} images",
+      "startFrom": "Mulai dari",
+      "sourceNone": "Mulai dari awal",
+      "sourceOnPage": "Tambahkan file di halaman berikutnya",
+      "fit": {
+        "fits": "Membutuhkan {{need}}, tersedia {{amount}} GB sisanya",
+        "spill": "Membutuhkan {{need}}, {{amount}} GB meluap ke RAM",
+        "over": "Membutuhkan {{need}}, {{amount}} GB lebih banyak dari yang dimiliki mesin ini"
+      },
+      "whyModel": "Instal model {{type}} terlebih dahulu",
+      "whyPrompt": "Tulis prompt terlebih dahulu",
+      "generate": "Hasilkan",
+      "openType": "Buka {{type}}",
+      "firstRun": "Belum ada yang terpasang. Instal yang Anda inginkan terlebih dahulu. Anda dapat menambahkan yang lain nanti, atau tidak pernah."
+    },
+    "starters": {
+      "images": [
+        {
+          "label": "Pelabuhan pada cahaya pertama",
+          "text": "Pelabuhan ikan pada cahaya pertama, rumah-rumah pastel, pantulan panjang, grain film 35 mm"
+        },
+        {
+          "label": "Gunung paper-cut",
+          "text": "Gunung paper-cut dengan lapisan teal dan amber, kabut lembut"
+        },
+        {
+          "label": "Pakis makro",
+          "text": "Foto makro pakis yang tertutup embun, depth of field dangkal"
+        }
+      ],
+      "video": [
+        {
+          "label": "Dolly hutan berkabut",
+          "text": "Dolly lambat melalui hutan pinus berkabut saat matahari terbit"
+        },
+        {
+          "label": "Gelombang di pasir hitam",
+          "text": "Gelombang menyapu ke pasir hitam, shot drone"
+        }
+      ],
+      "tts": [
+        {
+          "label": "Kalimat sambutan",
+          "text": "Selamat datang di tur pelabuhan. Boat pertama berangkat pukul enam, dan toko roti buka pukul lima."
+        },
+        {
+          "label": "Catatan rilis",
+          "text": "Rilis 3.2 sudah tersedia. Ini menambahkan scheduler yang lebih cepat dan memperbaiki bug unload model."
+        }
+      ],
+      "sound": [
+        {
+          "label": "Piano lo-fi",
+          "text": "Piano lo-fi dengan suara hujan di kaca"
+        },
+        {
+          "label": "Angin di pinus",
+          "text": "Angin melalui pinus, tanpa musik"
+        }
+      ],
+      "threed": [],
+      "transform": [],
+      "diarization": []
+    },
+    "install": {
+      "title": "Model {{type}} tidak terpasang",
+      "size": "berukuran {{size}} untuk diunduh.",
+      "sizeUnknown": "tidak memiliki ukuran unduhan yang tercantum.",
+      "need": "Membutuhkan sekitar {{need}} memori saat berjalan.",
+      "needUnknown": "Kebutuhan memorinya tidak tercantum.",
+      "free": "{{free}} tersedia sekarang.",
+      "nothingStarts": "Tidak ada yang berjalan sampai Anda menginstalnya.",
+      "button": "Pasang {{model}}",
+      "installing": "Menginstal {{model}}",
+      "started": "Menginstal {{model}}",
+      "failed": "Instal tidak dimulai: {{message}}",
+      "galleryDown": "Galeri model tidak dapat diakses, jadi tidak ada yang dapat disarankan. Periksa koneksi, atau tambahkan model secara manual.",
+      "noneListed": "Galeri tidak mencantumkan model {{type}}.",
+      "browse": "Jelajahi semua model"
+    },
+    "work": {
+      "title": "Pekerjaan Anda",
+      "results_one": "{{count}} hasil",
+      "results_other": "{{count}} hasil",
+      "nResults_one": "{{count}} hasil",
+      "nResults_other": "{{count}} hasil",
+      "group": "Kelompokkan hasil terkait",
+      "clear": "Hapus riwayat",
+      "clearTitle": "Hapus riwayat pekerjaan Anda?",
+      "clearBody": "Ini menghapus daftar hasil dan favorit dari browser ini. File yang sudah dibuat tetap ada di server.",
+      "clearConfirm": "Hapus riwayat",
+      "filters": "Filter pekerjaan Anda",
+      "all": "Semua",
+      "favourites": "Favorit",
+      "favourite": "Favorit",
+      "open": "Buka {{title}}",
+      "openProject": "Buka {{title}}, {{count}} hasil yang saling terkait",
+      "project": "Proyek",
+      "emptyTitle": "Belum ada apa pun di sini",
+      "emptyBody": "Apa yang Anda buat muncul di sini, sehingga Anda dapat menemukannya lagi dan mengembangkannya.",
+      "emptyFilterTitle": "Belum ada {{filter}}",
+      "emptyFilterBody": "Pilih filter lain, atau buat sesuatu.",
+      "fileGone": "File tidak ada lagi di server",
+      "untitled": {
+        "images": "Gambar",
+        "video": "Klip",
+        "threed": "Objek 3D",
+        "tts": "Suara",
+        "sound": "Suara",
+        "transform": "Audio yang telah ditransformasi",
+        "diarization": "Rekaman"
+      }
+    },
+    "lineage": {
+      "back": "Pekerjaan Anda",
+      "sub_one": "{{count}} hasil",
+      "sub_other": "{{count}} hasil yang saling terkait",
+      "subOne": "Satu hasil",
+      "board": "Cara hasil ini dibuat, dari prompt di sebelah kiri",
+      "prompt": "Prompt",
+      "file": "Berkas",
+      "suggested": "Disarankan",
+      "draft": "Draf",
+      "needsModel": "Membutuhkan model {{type}}",
+      "ready": "Siap",
+      "dock": "Hasil terpilih",
+      "details": "Tampilkan detail",
+      "take": "Jalankan sebagai hasil baru",
+      "branch": "Cabangkan dari sini",
+      "cancel": "Batal",
+      "openIn": "Buka di {{type}}",
+      "newBranch": "Cabang baru: {{step}}",
+      "fromResult": "dari {{title}}",
+      "makeFrom": "Buat dari hasil ini",
+      "targets": "Apa yang akan dibuat berikutnya",
+      "describe": "Jelaskan",
+      "keeps": "Mempertahankan yang asli. Membuka ruang kerja dengan isian ini; tidak ada yang dijalankan sampai Anda menekan Buat di sana.",
+      "promptLabel": "Prompt",
+      "continue": "Lanjutkan dari hasil ini",
+      "download": "Unduh",
+      "took": "memakan {{seconds}} dtk",
+      "speakers_one": "{{count}} pembicara",
+      "speakers_other": "{{count}} pembicara",
+      "noInput": "Input asli tidak disimpan, jadi ini tidak dapat dijalankan kembali seperti semula.",
+      "noBranch": "Belum ada yang menerima {{type}} sebagai titik awal.",
+      "cannotStart": "Halaman {{page}} belum bisa dimulai dari {{what}}.",
+      "goneTitle": "Hasil itu sudah tidak ada di browser ini lagi",
+      "goneBody": "Mungkin telah dihapus dari riwayat. Kembali ke pekerjaan Anda untuk melihat apa yang tersisa."
+    },
+    "edges": {
+      "take": "pengambilan",
+      "animate": "animasi",
+      "to-3d": "ke 3D",
+      "variation": "variasi",
+      "transform": "transformasi",
+      "diarize": "pembicara",
+      "soundtrack": "rekaman suara",
+      "turntable": "turntable",
+      "upscale": "peningkatan resolusi"
+    },
+    "steps": {
+      "animate": {
+        "title": "Animasi",
+        "why": "Ubah gambar ini menjadi klip pendek",
+        "template": "Gerakan dorong-masuk perlahan, gerakan alami yang halus"
+      },
+      "to-3d": {
+        "title": "Jadikan 3D",
+        "why": "Bangun objek yang dapat Anda putar",
+        "plain": "3D dimulai dari gambar ini. Anda memilih model dan opsi di halaman berikutnya."
+      },
+      "variation": {
+        "title": "Variasi",
+        "why": "Hasil baru dengan suntingan"
+      },
+      "transform": {
+        "title": "Transformasi",
+        "why": "Bersihkan audio ini atau ubah suara",
+        "plain": "Transformasi bekerja pada audio ini. Anda memilih model dan opsi di halaman berikutnya."
+      },
+      "diarize": {
+        "title": "Temukan pembicara",
+        "why": "Tandai setiap pembicara pada linimasa",
+        "plain": "Ini membuka rekaman di Diarization. Anda memilih model di halaman berikutnya."
+      },
+      "soundtrack": {
+        "title": "Tambahkan rekaman suara",
+        "why": "Suara yang sesuai dengan rekaman video"
+      },
+      "turntable": {
+        "title": "Klip turntable",
+        "why": "Tampilkan objek dari segala sisi"
+      },
+      "upscale": {
+        "title": "Peningkatan resolusi",
+        "why": "Meningkatkan resolusi gambar ini."
+      }
+    },
+    "kinds": {
+      "video": "video",
+      "mesh": "Objek 3D"
+    },
+    "handoff": {
+      "aResult": "hasil dari Studio",
+      "loading": "Memuat {{name}} sebagai titik awal…",
+      "ready": "Memulai dari {{name}}.",
+      "missing": "Hasil yang menjadi asal pembuatan ini sudah tidak ada dalam riwayat browser ini, jadi tidak ada titik awal. Anda masih dapat menambahkan file di bawah.",
+      "error": "{{name}} tidak dapat dimuat. Server mungkin telah membersihkan file tersebut. Anda dapat menambahkan file di bawah.",
+      "remove": "Hapus"
+    },
+    "error": {
+      "title": "Studio tidak dapat membaca model yang terpasang",
+      "body": "Daftar model tidak termuat, jadi Studio tidak dapat menentukan jenis mana yang siap. Pekerjaan Anda di bawah tidak terpengaruh.",
+      "retry": "Coba lagi"
+    },
+    "workspace": {
+      "sourcesLabel": "Titik awal",
+      "lede": {
+        "images": "Teks ke gambar, gambar ke gambar, gambar referensi",
+        "video": "Teks ke video dan gambar ke video",
+        "threed": "Satu gambar masuk, satu objek 3D keluar",
+        "tts": "Teks ke suara, dengan suara tersimpan saat model mengkloning",
+        "sound": "Musik dan suara dari deskripsi",
+        "transform": "Membersihkan rekaman, atau mengubah suara",
+        "diarization": "Temukan siapa yang berbicara dan kapan"
+      },
+      "sources": {
+        "startImage": "Mulai dari gambar",
+        "endImage": "Gambar akhir",
+        "chosen": "File terpilih",
+        "audio": "audio",
+        "reference": "Referensi"
+      },
+      "fields": {
+        "prompt": "teks",
+        "model": "model",
+        "size": "ukuran",
+        "count": "jumlah",
+        "steps": "langkah",
+        "seed": "seed",
+        "negative": "prompt negatif",
+        "duration": "durasi",
+        "fps": "fps",
+        "frames": "frame",
+        "cfg": "CFG",
+        "quality": "kualitas",
+        "background": "latar belakang",
+        "voice": "suara",
+        "instructions": "pengiriman",
+        "mode": "mode",
+        "caption": "caption",
+        "lyrics": "lirik",
+        "bpm": "Tempo",
+        "key": "nada",
+        "language": "bahasa",
+        "timesignature": "tanda birama",
+        "instrumental": "instrumental",
+        "think": "mode berpikir",
+        "params": "parameter",
+        "speakers": "pembicara",
+        "detail": "rincian"
+      },
+      "changedFrom": "Diubah dari pengambilan ini:",
+      "edited": "diubah",
+      "runAgain": "Jalankan lagi",
+      "useIn": "Gunakan dalam",
+      "rerun": "Jalankan ulang dengan suntingan",
+      "lineage": "Lineage",
+      "download": "Unduh",
+      "tools": "Tindakan hasil",
+      "from": "dari",
+      "fromGone": "dari hasil yang tidak lagi ada di browser ini ({{edge}})",
+      "failed": {
+        "title": "Itu tidak selesai",
+        "note": "Prompt dan pengaturan Anda masih ada di sini.",
+        "retry": "Coba lagi",
+        "traces": "Lihat trace untuk detailnya"
+      },
+      "strip": {
+        "title": "Hasil terbaru",
+        "allWork": "Semua pekerjaan",
+        "noFavourites": "Belum ada favorit. Tandai hasil untuk menyimpannya di sini."
+      },
+      "auto": "Otomatis",
+      "sound": {
+        "more": "Opsi lainnya",
+        "generated": "Suara dihasilkan",
+        "noCaption": "Masukkan caption atau lirik"
+      },
+      "transform": {
+        "noModel": "Silahkan pilih model",
+        "noAudio": "Pilih file audio",
+        "done": "Audio diubah",
+        "inputGone": "Audio yang digunakan untuk menjalankan tidak lagi ada di server. Tambahkan lagi untuk menjalankannya.",
+        "loadReference": "Muat referensi terlebih dahulu",
+        "noMic": "Browser ini tidak mengekspos mikrofon",
+        "recorded": "Merekam mikrofon dengan referensi echo. Tekan Transform untuk menguji peredaman echo.",
+        "echoFailed": "Uji echo gagal: {{message}}",
+        "recording": "merekam {{seconds}} d",
+        "whyAudio": "Tambahkan file audio terlebih dahulu",
+        "waiting": "Audio Anda, menunggu untuk diubah",
+        "paramCount_one": "{{count}} parameter",
+        "paramCount_other": "{{count}} parameter"
+      },
+      "threed": {
+        "whyImage": "Tambahkan gambar terlebih dahulu"
+      },
+      "choose": "Pilih",
+      "replace": "Ganti",
+      "dropHint": "atau letakkan di sini",
+      "diarization": {
+        "whyFile": "Pilih rekaman terlebih dahulu",
+        "hint": "Audio atau video, atau letakkan di sini",
+        "timeline": "Timeline {{count}} pembicara selama {{length}}",
+        "segmentCount_one": "{{count}} segmen",
+        "segmentCount_other": "{{count}} segmen",
+        "talk": "{{seconds}} d bicara, {{percent}}%",
+        "notKept": "Rekaman dan transkrip tidak disimpan, jadi hanya ringkasan run ini yang ditampilkan. Jalankan lagi dengan filenya untuk melihat timeline.",
+        "empty": "Pilih rekaman untuk melihat siapa yang berbicara dan kapan"
+      }
+    },
+    "upscale": {
+      "model": "Model upscaling",
+      "scale": "Skala",
+      "source": "Gambar sumber",
+      "loading": "Upscaling…",
+      "failed": "Upscaling gagal: {{message}}",
+      "noResult": "Tidak ada gambar output yang dikembalikan."
     }
   },
   "image": {
@@ -116,7 +477,17 @@
     "toasts": {
       "noText": "Silahkan masukkan teks",
       "noModel": "Silahkan pilih model",
-      "generateFailed": "Gagal menghasilkan"
+      "generateFailed": "Gagal menghasilkan",
+      "generated": "Suara dibuat"
+    },
+    "voiceLibrary": {
+      "cloningReady": "Kloning suara",
+      "loading": "Memuat kepribadian suara yang tersimpan…",
+      "modelDefault": "Gunakan default model",
+      "empty": "Belum ada kepribadian suara yang tersimpan.",
+      "create": "Buat satu",
+      "manage": "Kelola Pustaka Kepribadian Suara",
+      "namedVoiceHint": "Model ini tidak menerima profil audio referensi. Anda masih dapat memasukkan pembicara bernama yang didukung oleh backend-nya."
     }
   },
   "sound": {
@@ -151,6 +522,16 @@
       "noPrompt": "Silahkan masukkan prompt",
       "noModel": "Silahkan pilih model",
       "generateFailed": "Gagal menghasilkan"
+    },
+    "expansion": {
+      "label": "Model perluasan prompt",
+      "placeholder": "Pilih model atau default backend",
+      "backendDefault": "Default backend",
+      "choose": "Pilih model chat atau Default backend untuk melanjutkan.",
+      "loading": "Memuat model chat terpasang…",
+      "error": "Tidak dapat memuat model chat. Pilih Default backend atau kembali ke tab ini untuk mencoba lagi.",
+      "noChat": "Tidak ada model chat terpasang. Pilih Default backend untuk menggunakan backend audio.",
+      "help": "Model chat memperluas deskripsi Anda menjadi gaya dan lirik. Default backend menggunakan perilaku prompt yang sudah ada dari backend audio."
     }
   },
   "audioTransform": {
@@ -236,7 +617,263 @@
   },
   "request": {
     "heading": "Request",
-    "copyCurl": "Copy as curl",
+    "copyCurl": "Salin sebagai curl",
     "copied": "Copied"
+  },
+  "threed": {
+    "title": "Generasi 3D",
+    "animation": {
+      "skeletonHint": "Menghasilkan kerangka animasi, tanpa mesh atau kulit.",
+      "preview": "Pratinjau kerangka animasi",
+      "pause": "Jeda",
+      "play": "Putar",
+      "reset": "Atur ulang tampilan",
+      "timeline": "Timeline",
+      "zoom": "Zoom",
+      "inputTooLong": "Input melebihi batas byte {{limit}}.",
+      "fileTooLarge": "File yang dipilih terlalu besar.",
+      "readFailed": "Tidak dapat membaca file yang dipilih."
+    },
+    "labels": {
+      "model": "Model",
+      "image": "Gambar input",
+      "quality": "Kualitas",
+      "quality_auto": "Otomatis (terbaik yang tersedia)",
+      "quality_coarse": "Pratinjau kasar (cepat)",
+      "quality_512": "512³ halus",
+      "quality_1024": "Cascade 1024³ (lambat)",
+      "background": "Latar belakang",
+      "background_auto": "Hapus latar belakang solid secara otomatis",
+      "background_keep": "Pertahankan yang asli",
+      "background_black": "Hapus hitam",
+      "background_white": "Hapus putih",
+      "advanced": "Pengaturan Tingkat Lanjutan",
+      "steps": "Langkah bentuk",
+      "textureSteps": "Langkah material",
+      "guidance": "Guidance",
+      "seed": "Seed",
+      "seedPlaceholder": "Acak"
+    },
+    "actions": {
+      "generate": "Hasilkan",
+      "generating": "Menghasilkan...",
+      "remesh": "Terapkan remeshing",
+      "remeshing": "Menerapkan remeshing...",
+      "showOriginal": "Tampilkan yang asli",
+      "download": "Unduh GLB"
+    },
+    "remesh": {
+      "title": "Remesh cetak watertight",
+      "detail": "Rincian remesh",
+      "coarser": "Lebih kasar · lebih cepat",
+      "finer": "Lebih halus · lebih lambat",
+      "hint": "Detail mengatur fitur terkecil yang dipertahankan. Offset yang menyertai mengikutinya secara otomatis.",
+      "ready": "Pratinjau model yang telah di-remesh rapat air. Ini adalah versi yang akan diunduh."
+    },
+    "viewer": {
+      "wireframe": "Wireframe",
+      "autoRotate": "Rotasi otomatis",
+      "noWebgl": "WebGL2 tidak tersedia di browser ini — unduh GLB untuk melihatnya di tempat lain.",
+      "contextLost": "Tampilan 3D kehilangan konteks GPU — muat ulang halaman untuk memulihkannya.",
+      "stats": "{{verts}} vertex · {{tris}} segitiga",
+      "hint": "seret: putar · cubit/roda: zoom · dua jari/seret kanan: geser · klik dua kali: reset"
+    },
+    "empty": "Model 3D yang dihasilkan akan muncul di sini",
+    "toasts": {
+      "noImage": "Harap sertakan gambar input",
+      "noModel": "Silahkan pilih model",
+      "noResults": "Tidak ada model yang dihasilkan"
+    }
+  },
+  "voiceLibrary": {
+    "title": "Suara",
+    "subtitle": "Rekaman dan transkrip persisnya. Model text-to-speech yang menerima audio referensi dapat berbicara dengannya.",
+    "loadFailed": "Suara tidak dapat dimuat",
+    "loading": "Memuat kepribadian suara yang tersimpan…",
+    "listLabel": "Kepribadian suara tersimpan",
+    "status": {
+      "ready": "Siap"
+    },
+    "summary": {
+      "label": "Status pustaka suara",
+      "profiles": "kepribadian suara tersimpan",
+      "modelsReady_one": "{{count}} model kompatibel siap",
+      "modelsReady_other": "{{count}} model kompatibel siap",
+      "noModels": "Tidak ada model kompatibel yang terpasang"
+    },
+    "search": {
+      "label": "Cari profil suara",
+      "placeholder": "Cari suara, bahasa, atau transkrip"
+    },
+    "filters": {
+      "language": "Filter berdasarkan bahasa",
+      "allLanguages": "Semua bahasa"
+    },
+    "empty": {
+      "title": "Belum ada suara",
+      "body": "Rekam atau unggah klip referensi yang disetujui, tambahkan transkripnya secara persis, dan gunakan ulang suara di seluruh model text-to-speech yang kompatibel."
+    },
+    "noResults": {
+      "title": "Tidak ada suara yang cocok dengan filter ini",
+      "body": "Coba pencarian berbeda atau tampilkan semua bahasa."
+    },
+    "detail": {
+      "eyebrow": "Rekaman referensi dan transkrip persisnya",
+      "close": "Tutup",
+      "emptyTitle": "Pilih suara untuk melihat detailnya",
+      "emptyBody": "Audio referensi, transkrip, kompatibilitas, dan detail persetujuan akan muncul di sini.",
+      "referenceAudio": "Audio referensi",
+      "transcript": "Transkrip referensi"
+    },
+    "metadata": {
+      "language": "Bahasa",
+      "languageUnknown": "Tidak ditentukan",
+      "duration": "Durasi",
+      "sampleRate": "Laju sampel",
+      "created": "Dibuat"
+    },
+    "consent": {
+      "label": "Izin",
+      "confirmed": "Persetujuan dikonfirmasi",
+      "confirmedAt": "Dikonfirmasi pada {{date}}"
+    },
+    "modelSetup": {
+      "title": "Instal model kloning suara",
+      "body": "Suara ini siap, tetapi memerlukan model yang menerima audio referensi. Pilih salah satu yang telah diverifikasi oleh server ini.",
+      "loading": "Mencari model yang kompatibel di galeri Anda…",
+      "backendUnknown": "Backend dipilih saat instalasi",
+      "install": "Instal",
+      "installing": "Memasang…",
+      "loadFailed": "Rekomendasi yang kompatibel tidak dapat dimuat.",
+      "noneAvailable": "Tidak ada model kompatibel yang belum terpasang di galeri yang dikonfigurasi.",
+      "capabilityNote": "Rekomendasi berasal dari metadata kapabilitas model, bukan daftar model di sisi browser."
+    },
+    "api": {
+      "title": "Penggunaan API dan model yang kompatibel",
+      "summary": "Gunakan suara ini di luar browser atau periksa dukungan model",
+      "body": "Kirim URI suara stabil dari profil dengan setiap permintaan speech. LocalAI menyelesaikan audio referensi dan transkrip pribadi saat pembuatan; pengaturan model Anda tidak berubah.",
+      "compatibleModels": "Model terpasang yang kompatibel",
+      "noInstalledModels": "Belum ada. Instal salah satu model yang telah diverifikasi server di atas sebelum mengirim permintaan ini.",
+      "curlExample": "Contoh cURL",
+      "copy": "Salin permintaan",
+      "endpointNote": "Field model, input, dan suara yang sama juga berfungsi dengan POST /tts."
+    },
+    "actions": {
+      "create": "Tambahkan suara",
+      "createFirst": "Tambahkan suara pertama Anda",
+      "retry": "Coba lagi",
+      "clearFilters": "Hapus filter",
+      "useInTTS": "Gunakan dalam Text to Speech",
+      "delete": "Hapus suara",
+      "installModel": "Instal model yang kompatibel",
+      "browseModels": "Jelajahi semua model"
+    },
+    "deleteDialog": {
+      "title": "Hapus suara ini?",
+      "message": "“{{name}}” dan audio referensinya akan dihapus secara permanen. Model yang diatur dengan suara ini tidak berubah.",
+      "deleting": "Menghapus…"
+    },
+    "toasts": {
+      "deleted": "Menghapus {{name}}",
+      "installStarted": "Menginstal {{name}}. Progres tersedia di Operasional.",
+      "installFailed": "Tidak dapat memulai instalasi: {{message}}",
+      "apiCopied": "Permintaan API disalin",
+      "copyFailed": "Tidak dapat menyalin permintaan API"
+    }
+  },
+  "voiceCreate": {
+    "title": "Tambahkan suara",
+    "subtitle": "Suara adalah satu atau lebih klip referensi yang bersih dan transkrip persisnya. Model text-to-speech yang menerima audio referensi dapat berbicara dengannya.",
+    "references": {
+      "add": "Tambahkan referensi lain",
+      "additional": "Referensi {{number}}",
+      "remove": "Hapus"
+    },
+    "sections": {
+      "reference": {
+        "title": "Audio referensi",
+        "body": "Rekam di browser atau unggah klip yang sudah ada. Suara harus bersih, natural, dan dari satu pembicara."
+      },
+      "details": {
+        "title": "Identitas dan transkrip",
+        "body": "Beri suara nama yang mudah dikenali dan transkripsikan klip secara persis, termasuk kata pengisi dan tanda baca."
+      },
+      "consent": {
+        "title": "Otorisasi",
+        "body": "Kloning suara dapat bersifat sensitif. Konfirmasi izin sebelum referensi ini disimpan."
+      }
+    },
+    "audio": {
+      "label": "Referensi suara",
+      "normalizing": "Menyiapkan PCM WAV yang aman…",
+      "preview": "Referensi ternormalisasi",
+      "tooLarge": "Berkas ini lebih besar dari 50 MiB.",
+      "durationError": "Audio referensi harus antara 1 detik dan 2 menit.",
+      "decodeError": "Browser ini tidak dapat mendekode berkas audio yang dipilih.",
+      "qualityReady": "Panjang yang disarankan",
+      "qualityHint": "6–30 detik biasanya menghasilkan klon yang lebih kuat"
+    },
+    "fields": {
+      "name": "Nama suara",
+      "namePlaceholder": "mis. Narator dokumenter",
+      "language": "Bahasa (opsional)",
+      "languagePlaceholder": "mis. en-US",
+      "description": "Deskripsi (opsional)",
+      "descriptionPlaceholder": "Nada, sumber, atau tujuan penggunaan",
+      "transcript": "Transkrip lengkap",
+      "transcriptPlaceholder": "Ketik setiap kata yang diucapkan dalam klip referensi…",
+      "transcriptHint": "Cocokkan secara persis dengan rekaman. Jangan mengubah tata bahasa atau menghapus jeda dan kata pengisi."
+    },
+    "consent": {
+      "title": "Saya mengonfirmasi bahwa suara ini boleh dikloning",
+      "body": "Saya memiliki izin pembicara atau dasar hukum lainnya untuk menyimpan dan menggunakan rekaman ini untuk sintesis suara."
+    },
+    "readiness": {
+      "title": "Kesiapan profil",
+      "body": "Suara menjadi tersedia di Text to Speech ketika semua item yang diperlukan telah lengkap.",
+      "audio": "Referensi PCM-WAV yang valid",
+      "quality": "Rentang kualitas 6–30 detik",
+      "name": "Nama suara yang dikenali",
+      "transcript": "Transkrip referensi lengkap",
+      "consent": "Otorisasi dikonfirmasi"
+    },
+    "privacy": {
+      "title": "Privat secara default. ",
+      "body": "Audio referensi disimpan di direktori data LocalAI dengan izin berkas terbatas dan tidak pernah diekspos sebagai path folder model."
+    },
+    "actions": {
+      "back": "Kembali ke pustaka",
+      "cancel": "Batal",
+      "save": "Simpan suara",
+      "saving": "Menyimpan…"
+    },
+    "toasts": {
+      "created": "{{name}} siap digunakan"
+    }
+  },
+  "diarization": {
+    "title": "Diarisasi pembicara",
+    "subtitle": "Unggah rekaman untuk melihat siapa berbicara kapan. Pratinjau ucapan bersih sebelum mengingat suara.",
+    "model": "Model",
+    "recording": "Rekaman",
+    "optIn": "Siapkan pembicara untuk diingat",
+    "warning": "Suara yang diingat dibagikan secara global di server ini dan hilang saat server dimulai ulang. Tidak ada yang diingat secara otomatis.",
+    "manage": "Kelola suara yang diingat",
+    "running": "Mendiarisasi…",
+    "run": "Diarisasi",
+    "unsupported": "Pilih model yang mendukung profil dengan encoder pembicara, atau matikan \"Siapkan pembicara untuk diingat\" untuk menjalankan diarisasi normal.",
+    "previewError": "Tidak dapat memutar rekaman ini. Periksa apakah browser Anda mendukung format audionya.",
+    "speakers": "Pembicara",
+    "segments": "Segmen",
+    "duration": "Ucapan bersih: {{seconds}} detik",
+    "preview": "Pratinjau {{number}}",
+    "insufficient": "Ucapan bersih tidak cukup atau profil tidak tersedia. Coba rekaman dengan ucapan yang lebih panjang dan tidak tumpang tindih.",
+    "nameAndRemember": "Beri nama dan ingat",
+    "name": "Nama",
+    "saving": "Menyimpan…",
+    "remember": "Ingat",
+    "cancel": "Batal",
+    "stop": "Hentikan pratinjau",
+    "missingProfiles": "Backend tidak mengembalikan profil pembicara yang diminta."
   }
 }

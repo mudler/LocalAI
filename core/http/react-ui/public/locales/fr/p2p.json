@@ -181,7 +181,7 @@
       },
       "openRelay": {
         "title": "Cette invitation désigne un relais ouvert.",
-        "body": "N'importe qui peut utiliser {{relay}}, et il peut limiter le débit de chaque connexion."
+        "body": "Un relais ouvert peut transporter du trafic chiffré ou aider à établir une connexion directe. Dans les deux cas, il peut voir quels appareils se connectent."
       },
       "noPublic": {
         "title": "Ce serveur n'a pas d'adresse publique.",
@@ -412,7 +412,7 @@
       "inFlightNote": "Les requêtes en cours sont celles de ce serveur. Chaque serveur d'un cluster compte les siennes.",
       "col": {
         "instance": "Instance",
-        "peer": "Peer ID",
+        "peer": "ID de pair",
         "path": "Chemin",
         "inFlight": "En cours",
         "models": "Modèles"
