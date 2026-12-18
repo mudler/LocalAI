@@ -88,6 +88,7 @@
 #include "load_progress.h"
 #include "message_content.h"
 #include "moe_cache_option.h"
+#include "ban_scripts.h"
 #include "fit_report.h"
 #if LOCALAI_HAS_FIT_REPORT || LOCALAI_HAS_MODEL_DEVICES
 #include "src/llama-ext.h" // llama_model_n_devices, llama_model_get_device
@@ -382,6 +383,36 @@ static std::string get_all_kv_cache_types();
 static void add_rpc_devices(std::string servers);
 static void params_parse(server_context& ctx_server, const backend::ModelOptions* request, common_params & params);
 
+// The `ban_scripts` model option. params_parse collects the code points and
+// LoadModel turns them into one -inf logit bias per token of the vocabulary.
+static std::vector<llama_grpc::codepoint_range> banned_ranges;
+static std::vector<llama_logit_bias> script_ban;
+
+static std::vector<llama_logit_bias> build_script_ban(const llama_vocab * vocab) {
+    std::vector<llama_logit_bias> ban;
+    if (banned_ranges.empty() || vocab == nullptr) {
+        return ban;
+    }
+    const int n_vocab = llama_vocab_n_tokens(vocab);
+    for (llama_token id = 0; id < n_vocab; id++) {
+        // Never ban the tokens that end a turn: a grammar refuses that, and the
+        // model could not stop.
+        if (llama_vocab_is_eog(vocab, id) || llama_vocab_is_control(vocab, id)) {
+            continue;
+        }
+        if (llama_grpc::token_writes_banned_script(common_token_to_piece(vocab, id, false), banned_ranges)) {
+            ban.push_back({id, -INFINITY});
+        }
+    }
+    return ban;
+}
+
+// Call after the task has the sampling of the request: a request that sets
+// logit_bias replaces the list, so the ban is added last and wins.
+static void apply_script_ban(common_params_sampling & sampling) {
+    sampling.logit_bias.insert(sampling.logit_bias.end(), script_ban.begin(), script_ban.end());
+}
+
 static void start_llama_server(server_context& ctx_server) {
 
     LOG_INF("%s: starting llama server\n", __func__);
@@ -597,7 +628,7 @@ json parse_options(bool streaming, const backend::PredictOptions* predict, const
             json logit_bias_json = json::parse(predict->logitbias());
             // Add to data - llama.cpp server expects it as an object (map)
             data["logit_bias"] = logit_bias_json;
-            SRV_INF("Using logit_bias: %s\n", predict->logitbias().c_str());
+            SRV_INF("Using logit_bias: %zu entries\n", logit_bias_json.size());
         } catch (const common_json_error& e) {
             SRV_ERR("Failed to parse logit_bias JSON from proto: %s\n", e.what());
         }
@@ -1102,6 +1133,7 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
     grammar_engine_option = llama_grpc::grammar_engine::automatic;
     backend_sampling_auto_model = llama_grpc::backend_sampling_model{};
     std::string grammar_max_repetition_option;
+    banned_ranges.clear();
 
      // decode options. Options are in form optname:optvale, or if booleans only optname.
     for (int i = 0; i < request->options_size(); i++) {
@@ -2026,6 +2058,10 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
         } else if (!strcmp(optname, "grammar_max_repetition")) {
             // limit of the GBNF repetition check, see grammar_engine.h; applied after the loop
             grammar_max_repetition_option = optval_str;
+        } else if (!strcmp(optname, "ban_scripts")) {
+            for (const auto & name : llama_grpc::add_banned_scripts(optval_str, banned_ranges)) {
+                SRV_WRN("ban_scripts: ignoring unknown script '%s'\n", name.c_str());
+            }
         } else if (!strcmp(optname, "grammar_engine")) {
             // auto | gbnf | llguidance, see grammar_engine.h.
             if (const auto engine = llama_grpc::parse_grammar_engine(optval_str)) {
@@ -3200,6 +3236,7 @@ private:
         if (session_params.seed) {
             s.seed = *session_params.seed;
         }
+        apply_script_ban(s);
         return s;
     }
 
@@ -4188,6 +4225,11 @@ public:
         }
 #endif
 
+        script_ban = build_script_ban(ctx_server.impl->vocab);
+        if (!banned_ranges.empty()) {
+            LOG_INF("ban_scripts: %zu tokens banned\n", script_ban.size());
+        }
+
         // What the memory fit decided travels back in the load result, for the
         // API and the UI (fit_report.h).
         // So do the devices the model is on and what each patch switch does on
@@ -4715,6 +4757,7 @@ public:
                 // The parser now keeps grammar, stops and message spans in the session.
                 task.apply_chat_session(chat_session);
 #endif
+                apply_script_ban(task.params.sampling);
 #if LOCALAI_HAS_BACKEND_SAMPLING
                 apply_backend_sampling(task.params, params_base.n_parallel);
 #endif
@@ -5295,6 +5338,7 @@ public:
                 // The parser now keeps grammar, stops and message spans in the session.
                 task.apply_chat_session(chat_session);
 #endif
+                apply_script_ban(task.params.sampling);
 #if LOCALAI_HAS_BACKEND_SAMPLING
                 apply_backend_sampling(task.params, params_base.n_parallel);
 #endif

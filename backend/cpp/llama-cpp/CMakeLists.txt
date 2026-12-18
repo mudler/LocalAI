@@ -129,6 +129,11 @@ if(LLAMA_GRPC_BUILD_TESTS)
     target_compile_features(passthrough_options_test PRIVATE cxx_std_17)
     add_test(NAME passthrough_options_test COMMAND passthrough_options_test)
 
+    add_executable(ban_scripts_test ban_scripts_test.cpp ban_scripts.h)
+    target_include_directories(ban_scripts_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_compile_features(ban_scripts_test PRIVATE cxx_std_17)
+    add_test(NAME ban_scripts_test COMMAND ban_scripts_test)
+
     add_executable(cached_tokens_test cached_tokens_test.cpp cached_tokens.h)
     target_include_directories(cached_tokens_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     target_link_libraries(cached_tokens_test PRIVATE ${_LLAMA_COMMON_TARGET}) # vendored nlohmann/json
