@@ -2423,6 +2423,13 @@ definitions:
         items:
           $ref: '#/definitions/contract.NotifyPurpose'
         type: array
+      runTools:
+        description: |-
+          RunTools is RunToolsAgent when a person may let the runs have every
+          tool of the agent, also tools it gains later, without those they switch
+          off. Empty: a run has the tools the person ticked. It needs agent.run
+          among the host operations. Feature level 40.
+        type: string
     type: object
   contract.EventField:
     properties:
@@ -3250,6 +3257,12 @@ definitions:
     type: object
   enginesettings.Flag:
     properties:
+      changes_output:
+        description: |-
+          ChangesOutput is true for a setting that can change the text a model
+          writes, even slightly. Only for LocalAI speed switches. Quality is the
+          measured line about the change, set exactly when ChangesOutput is.
+        type: boolean
       cli:
         description: |-
           CLI lists the accepted command-line spellings. The first one is used
@@ -3320,6 +3333,8 @@ definitions:
         description: |-
           Path is the YAML path of the setting, for example "context_size",
           "parameters.temperature" or "options".
+        type: string
+      quality:
         type: string
       repeatable:
         description: Repeatable marks flags that may appear more than once.
@@ -3654,6 +3669,61 @@ definitions:
         items:
           type: string
         type: array
+      speed_rows:
+        description: SpeedRows are the speed rows of the quick setup. Absent without
+          any.
+        items:
+          $ref: '#/definitions/enginesettings.SpeedRow'
+        type: array
+    type: object
+  enginesettings.SpeedRow:
+    properties:
+      id:
+        description: ID is the stable name of the row, such as "prompts".
+        type: string
+      levels:
+        description: |-
+          Levels lists the levels of the row: off, auto and, when a switch has
+          Maximum, max.
+        items:
+          type: string
+        type: array
+      needs:
+        description: |-
+          Needs says what a model must have for the row to be offered. Empty:
+          every model. NeedsDisk: a model that runs partly from disk or has a MoE
+          cache.
+        type: string
+      quality:
+        description: |-
+          Quality is the measured line a client shows for the max level. It is
+          set exactly when a switch of the row has Maximum.
+        type: string
+      switches:
+        description: Switches are the switches of the row, by flag key, in table order.
+        items:
+          $ref: '#/definitions/enginesettings.SpeedSwitch'
+        type: array
+    type: object
+  enginesettings.SpeedSwitch:
+    properties:
+      changes_output:
+        description: |-
+          ChangesOutput is true when the switch can change the text a model
+          writes, even slightly. False only where a measurement shows the same
+          output.
+        type: boolean
+      key:
+        description: Key is the key of the flag the switch writes.
+        type: string
+      maximum:
+        description: Maximum is true when the max level writes true for the switch.
+        type: boolean
+      quality:
+        description: |-
+          Quality is the measured line about the change. It is set exactly when
+          ChangesOutput is true.
+        type: string
     type: object
   enginesettings.Target:
     enum:
@@ -7651,6 +7721,20 @@ definitions:
         description: Status is active or revoked.
         type: string
     type: object
+  p2p.GroupList:
+    properties:
+      groups:
+        items:
+          $ref: '#/definitions/p2pgroups.GroupView'
+        type: array
+    type: object
+  p2p.GroupShares:
+    properties:
+      shares:
+        items:
+          $ref: '#/definitions/p2pgroups.VisibleShare'
+        type: array
+    type: object
   p2p.InviteList:
     properties:
       invites:
@@ -8118,6 +8202,13 @@ definitions:
           per second.
         type: integer
     type: object
+  p2p.SetSharesRequest:
+    properties:
+      shares:
+        items:
+          $ref: '#/definitions/p2pgroups.ShareRef'
+        type: array
+    type: object
   p2p.SetUserPairingRequest:
     properties:
       allow_open_relay:
@@ -8354,6 +8445,157 @@ definitions:
         type: boolean
       relays:
         description: Relays is auto or none.
+        type: string
+    type: object
+  p2pgroups.CreateRequest:
+    properties:
+      members:
+        items:
+          type: string
+        type: array
+      name:
+        type: string
+      people:
+        items:
+          type: string
+        type: array
+      shares:
+        items:
+          $ref: '#/definitions/p2pgroups.ShareRef'
+        type: array
+    type: object
+  p2pgroups.GroupRef:
+    properties:
+      id:
+        type: string
+      name:
+        type: string
+    type: object
+  p2pgroups.GroupView:
+    properties:
+      created_at:
+        type: string
+      id:
+        type: string
+      members:
+        items:
+          $ref: '#/definitions/p2pgroups.MemberView'
+        type: array
+      name:
+        type: string
+      people:
+        items:
+          $ref: '#/definitions/p2pgroups.PersonView'
+        type: array
+      shares:
+        items:
+          $ref: '#/definitions/p2pgroups.Resource'
+        type: array
+      updated_at:
+        type: string
+    type: object
+  p2pgroups.Kind:
+    enum:
+    - remote
+    - federation
+    - folder
+    - agent
+    type: string
+    x-enum-varnames:
+    - KindRemote
+    - KindFederation
+    - KindFolder
+    - KindAgent
+  p2pgroups.Matrix:
+    properties:
+      groups:
+        items:
+          $ref: '#/definitions/p2pgroups.GroupRef'
+        type: array
+      kinds:
+        description: Kinds are the kinds that can be assigned now.
+        items:
+          $ref: '#/definitions/p2pgroups.Kind'
+        type: array
+      rows:
+        items:
+          $ref: '#/definitions/p2pgroups.MatrixRow'
+        type: array
+    type: object
+  p2pgroups.MatrixRow:
+    properties:
+      groups:
+        items:
+          type: string
+        type: array
+      id:
+        type: string
+      kind:
+        $ref: '#/definitions/p2pgroups.Kind'
+      name:
+        type: string
+    type: object
+  p2pgroups.MemberView:
+    properties:
+      label:
+        type: string
+      paired:
+        description: 'Paired is false when the peer is no longer paired: it sees nothing.'
+        type: boolean
+      peer_id:
+        type: string
+    type: object
+  p2pgroups.PersonView:
+    properties:
+      id:
+        type: string
+      name:
+        type: string
+    type: object
+  p2pgroups.Resource:
+    properties:
+      id:
+        type: string
+      kind:
+        $ref: '#/definitions/p2pgroups.Kind'
+      name:
+        type: string
+    type: object
+  p2pgroups.ShareRef:
+    properties:
+      id:
+        type: string
+      kind:
+        $ref: '#/definitions/p2pgroups.Kind'
+    type: object
+  p2pgroups.UpdateRequest:
+    properties:
+      members:
+        items:
+          type: string
+        type: array
+      name:
+        type: string
+      people:
+        items:
+          type: string
+        type: array
+      shares:
+        items:
+          $ref: '#/definitions/p2pgroups.ShareRef'
+        type: array
+    type: object
+  p2pgroups.VisibleShare:
+    properties:
+      groups:
+        items:
+          $ref: '#/definitions/p2pgroups.GroupRef'
+        type: array
+      id:
+        type: string
+      kind:
+        $ref: '#/definitions/p2pgroups.Kind'
+      name:
         type: string
     type: object
   plugins.AgentRef:
@@ -15602,6 +15844,8 @@ definitions:
         items:
           type: string
         type: array
+      client_id:
+        type: string
       command:
         type: string
       created:
@@ -15618,6 +15862,8 @@ definitions:
         type: string
       name:
         type: string
+      oauth:
+        $ref: '#/definitions/schema.ChatsConnectorOAuth'
       plugin_install:
         description: |-
           PluginInstall and PluginServer name the plugin install and the MCP
@@ -15625,6 +15871,8 @@ definitions:
           only: a change answers 403. Absent for a connector you made.
         type: string
       plugin_server:
+        type: string
+      requested_scopes:
         type: string
       transport:
         description: http or stdio
@@ -15698,6 +15946,8 @@ definitions:
         items:
           type: string
         type: array
+      client_id:
+        type: string
       command:
         type: string
       enabled:
@@ -15711,6 +15961,10 @@ definitions:
           type: string
         type: object
       name:
+        type: string
+      oauth:
+        type: boolean
+      requested_scopes:
         type: string
       token:
         type: string
@@ -23937,6 +24191,16 @@ info:
   title: LocalAI API
   version: 2.0.0
 paths:
+  /.well-known/localai-mcp-client.json:
+    get:
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: object
+      summary: OAuth client metadata for remote MCP providers
+      tags:
+      - chats
   /3d/animate:
     post:
       parameters:
@@ -29571,10 +29835,10 @@ paths:
         event means the server cannot give them (the id is of another run, is too
         old, or the server that runs the turn is gone or does not answer): read the
         transcript, and go on from the id of the resync event. Without an id the stream
-        starts from now; read the transcript for what came before. The transcript does
-        not hold a tool call that still runs: such a stream (and one after a resync)
-        first gets the tool_start and the latest tool_progress of each running call,
-        with no id, so a start can arrive twice for one call_id.'
+        starts from now; read the transcript for what came before. The transcript
+        does not hold a tool call that still runs: such a stream (and one after a
+        resync) first gets the tool_start and the latest tool_progress of each running
+        call, with no id, so a start can arrive twice for one call_id.'
       parameters:
       - description: conversation id
         in: path
@@ -32849,13 +33113,13 @@ paths:
       - chats
   /api/chats/connectors/{id}/notify:
     get:
-      description: 'notify_chat is the chat you chose for reminders and notices.
-        Without one, using_chat is the one chat the host takes without a doubt: the
-        only paired private chat, or, when no sender is paired, the person of an allowlist
-        with exactly one entry who wrote to the bot directly. It is never a group,
-        a channel or an @username, and it is not stored. choices lists the chats the
-        host knows for this binding (paired, allowed, places); a person who only wrote
-        to the bot is not listed.'
+      description: 'notify_chat is the chat you chose for reminders and notices. Without
+        one, using_chat is the one chat the host takes without a doubt: the only paired
+        private chat, or, when no sender is paired, the person of an allowlist with
+        exactly one entry who wrote to the bot directly. It is never a group, a channel
+        or an @username, and it is not stored. choices lists the chats the host knows
+        for this binding (paired, allowed, places); a person who only wrote to the
+        bot is not listed.'
       parameters:
       - description: the binding's id
         in: path
@@ -34164,7 +34428,9 @@ paths:
         again when the connection is opened. token, headers and env are sealed at
         rest and never returned. agents_only keeps the connector out of chats without
         an agent; a saved agent that names it still uses it. At most 20 connectors;
-        names are unique per user. OAuth for remote servers is not supported.
+        names are unique per user. Set oauth to true for browser sign-in on HTTPS
+        servers. Optionally supply a public client_id and space-separated requested_scopes.
+        OAuth connectors start disabled.
       parameters:
       - description: the connector
         in: body
@@ -34277,6 +34543,38 @@ paths:
       summary: Switch an MCP connector on.
       tags:
       - chats
+  /api/chats/mcp-connectors/{id}/oauth/disconnect:
+    post:
+      parameters:
+      - description: Connector ID
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/schema.ChatsConnectorOAuthDisconnected'
+      summary: Disconnect an MCP OAuth login
+      tags:
+      - chats
+  /api/chats/mcp-connectors/{id}/oauth/start:
+    post:
+      parameters:
+      - description: Connector ID
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/schema.ChatsConnectorOAuthStarted'
+      summary: Start OAuth for a personal MCP connector
+      tags:
+      - chats
   /api/chats/mcp-connectors/{id}/test:
     post:
       description: Connects with the stored definition, with the same address and
@@ -34297,6 +34595,32 @@ paths:
           schema:
             $ref: '#/definitions/schema.ChatsMCPConnectorTest'
       summary: Test an MCP connector.
+      tags:
+      - chats
+  /api/chats/mcp-connectors/oauth/callback:
+    get:
+      parameters:
+      - description: Single-use state
+        in: query
+        name: state
+        required: true
+        type: string
+      - description: Authorization code
+        in: query
+        name: code
+        type: string
+      - description: Authorization server issuer
+        in: query
+        name: iss
+        type: string
+      - description: Provider error
+        in: query
+        name: error
+        type: string
+      responses:
+        "303":
+          description: Back to MCP servers
+      summary: Complete an MCP OAuth login
       tags:
       - chats
   /api/chats/memory:
@@ -40833,6 +41157,274 @@ paths:
           schema:
             $ref: '#/definitions/schema.ErrorResponse'
       summary: Rename a P2P device
+      tags:
+      - p2p
+  /api/p2p/groups:
+    get:
+      description: 'A sharing group is a named set of paired peers and local accounts
+        to which resources (remotes, federation groups) are shared: every member instance
+        sees the resources of its groups. It is not a federation group. Admin only.'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/p2p.GroupList'
+      summary: List sharing groups
+      tags:
+      - p2p
+    post:
+      consumes:
+      - application/json
+      description: Members are peer IDs of paired devices or remotes over P2P; people
+        are IDs of local accounts; shares are {kind, id} of a remote or a federation
+        group. 400 for an unknown peer, account or resource, 409 when the name is
+        taken.
+      parameters:
+      - description: The group
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/p2pgroups.CreateRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/p2pgroups.GroupView'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+      summary: Create a sharing group
+      tags:
+      - p2p
+  /api/p2p/groups/{id}:
+    delete:
+      description: Its members stop seeing what only this group shared. The resources,
+        peers and accounts stay.
+      parameters:
+      - description: Group ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/p2p.OKResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+      summary: Delete a sharing group
+      tags:
+      - p2p
+    get:
+      parameters:
+      - description: Group ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/p2pgroups.GroupView'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+      summary: Get a sharing group
+      tags:
+      - p2p
+    patch:
+      consumes:
+      - application/json
+      description: A field that is absent is left as it is; members, people and shares
+        are replaced as a whole.
+      parameters:
+      - description: Group ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: The change
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/p2pgroups.UpdateRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/p2pgroups.GroupView'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+      summary: Update a sharing group
+      tags:
+      - p2p
+  /api/p2p/groups/{id}/shares:
+    delete:
+      parameters:
+      - description: Group ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Kind of the resource
+        in: query
+        name: kind
+        required: true
+        type: string
+      - description: ID of the resource
+        in: query
+        name: rid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/p2pgroups.GroupView'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+      summary: Remove a resource from a sharing group
+      tags:
+      - p2p
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Group ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: The resource
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/p2pgroups.ShareRef'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/p2pgroups.GroupView'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+      summary: Assign a resource to a sharing group
+      tags:
+      - p2p
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: Group ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: The resources
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/p2p.SetSharesRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/p2pgroups.GroupView'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+      summary: Set the shares of a sharing group
+      tags:
+      - p2p
+  /api/p2p/groups/matrix:
+    get:
+      description: 'One row per resource that can be shared, one column per group:
+        the table of the Groups page.'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/p2pgroups.Matrix'
+      summary: Resources by sharing groups
+      tags:
+      - p2p
+  /api/p2p/groups/shares:
+    get:
+      description: 'Served only on the P2P protocol /localai/http/1, and only to a
+        paired device; the normal HTTP listener answers 404 and a peer that is not
+        paired gets 403. The answer lists, once each, the resources of every sharing
+        group that has the caller as a member, with the names of the groups. It has
+        no address, key or path: a resource is reached the usual way.'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/p2p.GroupShares'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+      summary: What the groups of this peer share (over P2P only)
       tags:
       - p2p
   /api/p2p/identity/regenerate:

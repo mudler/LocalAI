@@ -19,6 +19,22 @@
     },
     "basePath": "/",
     "paths": {
+        "/.well-known/localai-mcp-client.json": {
+            "get": {
+                "tags": [
+                    "chats"
+                ],
+                "summary": "OAuth client metadata for remote MCP providers",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object"
+                        }
+                    }
+                }
+            }
+        },
         "/3d/animate": {
             "post": {
                 "tags": [
@@ -10451,7 +10467,7 @@
                 }
             },
             "post": {
-                "description": "transport is http (a remote server, streamable HTTP with a fall back to SSE) or stdio (a command run on the host, administrators only and refused in distributed mode). The address of an http connector must be http or https; an address on a private network is refused unless an administrator allows it (the mcp_connectors_allow_private setting), and the check is made again when the connection is opened. token, headers and env are sealed at rest and never returned. agents_only keeps the connector out of chats without an agent; a saved agent that names it still uses it. At most 20 connectors; names are unique per user. OAuth for remote servers is not supported.",
+                "description": "transport is http (a remote server, streamable HTTP with a fall back to SSE) or stdio (a command run on the host, administrators only and refused in distributed mode). The address of an http connector must be http or https; an address on a private network is refused unless an administrator allows it (the mcp_connectors_allow_private setting), and the check is made again when the connection is opened. token, headers and env are sealed at rest and never returned. agents_only keeps the connector out of chats without an agent; a saved agent that names it still uses it. At most 20 connectors; names are unique per user. Set oauth to true for browser sign-in on HTTPS servers. Optionally supply a public client_id and space-separated requested_scopes. OAuth connectors start disabled.",
                 "tags": [
                     "chats"
                 ],
@@ -10479,6 +10495,46 @@
                         "schema": {
                             "$ref": "#/definitions/schema.ErrorResponse"
                         }
+                    }
+                }
+            }
+        },
+        "/api/chats/mcp-connectors/oauth/callback": {
+            "get": {
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Complete an MCP OAuth login",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Single-use state",
+                        "name": "state",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Authorization code",
+                        "name": "code",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Authorization server issuer",
+                        "name": "iss",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Provider error",
+                        "name": "error",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "303": {
+                        "description": "Back to MCP servers"
                     }
                 }
             }
@@ -10614,6 +10670,56 @@
                         "description": "The connector",
                         "schema": {
                             "$ref": "#/definitions/schema.ChatsMCPConnector"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/chats/mcp-connectors/{id}/oauth/disconnect": {
+            "post": {
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Disconnect an MCP OAuth login",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Connector ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsConnectorOAuthDisconnected"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/chats/mcp-connectors/{id}/oauth/start": {
+            "post": {
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Start OAuth for a personal MCP connector",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Connector ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsConnectorOAuthStarted"
                         }
                     }
                 }
@@ -22145,6 +22251,394 @@
                 }
             }
         },
+        "/api/p2p/groups": {
+            "get": {
+                "description": "A sharing group is a named set of paired peers and local accounts to which resources (remotes, federation groups) are shared: every member instance sees the resources of its groups. It is not a federation group. Admin only.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "p2p"
+                ],
+                "summary": "List sharing groups",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/p2p.GroupList"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "Members are peer IDs of paired devices or remotes over P2P; people are IDs of local accounts; shares are {kind, id} of a remote or a federation group. 400 for an unknown peer, account or resource, 409 when the name is taken.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "p2p"
+                ],
+                "summary": "Create a sharing group",
+                "parameters": [
+                    {
+                        "description": "The group",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/p2pgroups.CreateRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/p2pgroups.GroupView"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/p2p/groups/matrix": {
+            "get": {
+                "description": "One row per resource that can be shared, one column per group: the table of the Groups page.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "p2p"
+                ],
+                "summary": "Resources by sharing groups",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/p2pgroups.Matrix"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/p2p/groups/shares": {
+            "get": {
+                "description": "Served only on the P2P protocol /localai/http/1, and only to a paired device; the normal HTTP listener answers 404 and a peer that is not paired gets 403. The answer lists, once each, the resources of every sharing group that has the caller as a member, with the names of the groups. It has no address, key or path: a resource is reached the usual way.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "p2p"
+                ],
+                "summary": "What the groups of this peer share (over P2P only)",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/p2p.GroupShares"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/p2p/groups/{id}": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "p2p"
+                ],
+                "summary": "Get a sharing group",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Group ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/p2pgroups.GroupView"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "description": "Its members stop seeing what only this group shared. The resources, peers and accounts stay.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "p2p"
+                ],
+                "summary": "Delete a sharing group",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Group ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/p2p.OKResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "description": "A field that is absent is left as it is; members, people and shares are replaced as a whole.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "p2p"
+                ],
+                "summary": "Update a sharing group",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Group ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The change",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/p2pgroups.UpdateRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/p2pgroups.GroupView"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/p2p/groups/{id}/shares": {
+            "put": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "p2p"
+                ],
+                "summary": "Set the shares of a sharing group",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Group ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The resources",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/p2p.SetSharesRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/p2pgroups.GroupView"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "p2p"
+                ],
+                "summary": "Assign a resource to a sharing group",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Group ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The resource",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/p2pgroups.ShareRef"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/p2pgroups.GroupView"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "p2p"
+                ],
+                "summary": "Remove a resource from a sharing group",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Group ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Kind of the resource",
+                        "name": "kind",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "ID of the resource",
+                        "name": "rid",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/p2pgroups.GroupView"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/p2p/identity/regenerate": {
             "post": {
                 "description": "Makes a new peer identity for this server and restarts P2P with it. The old key is kept next to the new one as a backup. Every paired device and remote knows the old peer ID, so each must pair again. The body must be {\"confirm\": true}. Needs P2P mode connect or share. Admin only.",
@@ -31917,6 +32411,10 @@
                     "items": {
                         "$ref": "#/definitions/contract.NotifyPurpose"
                     }
+                },
+                "runTools": {
+                    "description": "RunTools is RunToolsAgent when a person may let the runs have every\ntool of the agent, also tools it gains later, without those they switch\noff. Empty: a run has the tools the person ticked. It needs agent.run\namong the host operations. Feature level 40.",
+                    "type": "string"
                 }
             }
         },
@@ -32866,6 +33364,10 @@
         "enginesettings.Flag": {
             "type": "object",
             "properties": {
+                "changes_output": {
+                    "description": "ChangesOutput is true for a setting that can change the text a model\nwrites, even slightly. Only for LocalAI speed switches. Quality is the\nmeasured line about the change, set exactly when ChangesOutput is.",
+                    "type": "boolean"
+                },
                 "cli": {
                     "description": "CLI lists the accepted command-line spellings. The first one is used\nwhen a command is built. Empty for an engine with no command line.",
                     "type": "array",
@@ -32938,6 +33440,9 @@
                 },
                 "path": {
                     "description": "Path is the YAML path of the setting, for example \"context_size\",\n\"parameters.temperature\" or \"options\".",
+                    "type": "string"
+                },
+                "quality": {
                     "type": "string"
                 },
                 "repeatable": {
@@ -33227,7 +33732,7 @@
                     "type": "boolean"
                 },
                 "set": {
-                    "description": "Set groups the profiles into independent choices. Empty is the default\nset; ProfileSetConcurrency is the slot count, ProfileSetDrafting the\ndrafting mode and ProfileSetPlacement where the model is placed. A\nswitch within a set only unsets the keys of that set's\nprofiles. Profiles only.",
+                    "description": "Set groups the profiles into independent choices. Empty is the default\nset; ProfileSetConcurrency is the slot count, ProfileSetDrafting the\ndrafting mode and ProfileSetPlacement where the model is placed. A\nswitch within a set only unsets the keys of that set's profiles.\nProfiles only.",
                     "type": "string"
                 },
                 "settings": {
@@ -33355,6 +33860,65 @@
                     "items": {
                         "type": "string"
                     }
+                },
+                "speed_rows": {
+                    "description": "SpeedRows are the speed rows of the quick setup. Absent without any.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/enginesettings.SpeedRow"
+                    }
+                }
+            }
+        },
+        "enginesettings.SpeedRow": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "description": "ID is the stable name of the row, such as \"prompts\".",
+                    "type": "string"
+                },
+                "levels": {
+                    "description": "Levels lists the levels of the row: off, auto and, when a switch has\nMaximum, max.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "needs": {
+                    "description": "Needs says what a model must have for the row to be offered. Empty:\nevery model. NeedsDisk: a model that runs partly from disk or has a MoE\ncache.",
+                    "type": "string"
+                },
+                "quality": {
+                    "description": "Quality is the measured line a client shows for the max level. It is\nset exactly when a switch of the row has Maximum.",
+                    "type": "string"
+                },
+                "switches": {
+                    "description": "Switches are the switches of the row, by flag key, in table order.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/enginesettings.SpeedSwitch"
+                    }
+                }
+            }
+        },
+        "enginesettings.SpeedSwitch": {
+            "type": "object",
+            "properties": {
+                "changes_output": {
+                    "description": "ChangesOutput is true when the switch can change the text a model\nwrites, even slightly. False only where a measurement shows the same\noutput.",
+                    "type": "boolean"
+                },
+                "key": {
+                    "description": "Key is the key of the flag the switch writes.",
+                    "type": "string"
+                },
+                "maximum": {
+                    "description": "Maximum is true when the max level writes true for the switch.",
+                    "type": "boolean"
+                },
+                "quality": {
+                    "description": "Quality is the measured line about the change. It is set exactly when\nChangesOutput is true.",
+                    "type": "string"
                 }
             }
         },
@@ -38568,6 +39132,28 @@
                 }
             }
         },
+        "p2p.GroupList": {
+            "type": "object",
+            "properties": {
+                "groups": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/p2pgroups.GroupView"
+                    }
+                }
+            }
+        },
+        "p2p.GroupShares": {
+            "type": "object",
+            "properties": {
+                "shares": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/p2pgroups.VisibleShare"
+                    }
+                }
+            }
+        },
         "p2p.InviteList": {
             "type": "object",
             "properties": {
@@ -39184,6 +39770,17 @@
                 }
             }
         },
+        "p2p.SetSharesRequest": {
+            "type": "object",
+            "properties": {
+                "shares": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/p2pgroups.ShareRef"
+                    }
+                }
+            }
+        },
         "p2p.SetUserPairingRequest": {
             "type": "object",
             "properties": {
@@ -39475,6 +40072,234 @@
                 },
                 "relays": {
                     "description": "Relays is auto or none.",
+                    "type": "string"
+                }
+            }
+        },
+        "p2pgroups.CreateRequest": {
+            "type": "object",
+            "properties": {
+                "members": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "name": {
+                    "type": "string"
+                },
+                "people": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "shares": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/p2pgroups.ShareRef"
+                    }
+                }
+            }
+        },
+        "p2pgroups.GroupRef": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "p2pgroups.GroupView": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "members": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/p2pgroups.MemberView"
+                    }
+                },
+                "name": {
+                    "type": "string"
+                },
+                "people": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/p2pgroups.PersonView"
+                    }
+                },
+                "shares": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/p2pgroups.Resource"
+                    }
+                },
+                "updated_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "p2pgroups.Kind": {
+            "type": "string",
+            "enum": [
+                "remote",
+                "federation",
+                "folder",
+                "agent"
+            ],
+            "x-enum-varnames": [
+                "KindRemote",
+                "KindFederation",
+                "KindFolder",
+                "KindAgent"
+            ]
+        },
+        "p2pgroups.Matrix": {
+            "type": "object",
+            "properties": {
+                "groups": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/p2pgroups.GroupRef"
+                    }
+                },
+                "kinds": {
+                    "description": "Kinds are the kinds that can be assigned now.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/p2pgroups.Kind"
+                    }
+                },
+                "rows": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/p2pgroups.MatrixRow"
+                    }
+                }
+            }
+        },
+        "p2pgroups.MatrixRow": {
+            "type": "object",
+            "properties": {
+                "groups": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "id": {
+                    "type": "string"
+                },
+                "kind": {
+                    "$ref": "#/definitions/p2pgroups.Kind"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "p2pgroups.MemberView": {
+            "type": "object",
+            "properties": {
+                "label": {
+                    "type": "string"
+                },
+                "paired": {
+                    "description": "Paired is false when the peer is no longer paired: it sees nothing.",
+                    "type": "boolean"
+                },
+                "peer_id": {
+                    "type": "string"
+                }
+            }
+        },
+        "p2pgroups.PersonView": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "p2pgroups.Resource": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "kind": {
+                    "$ref": "#/definitions/p2pgroups.Kind"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "p2pgroups.ShareRef": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "kind": {
+                    "$ref": "#/definitions/p2pgroups.Kind"
+                }
+            }
+        },
+        "p2pgroups.UpdateRequest": {
+            "type": "object",
+            "properties": {
+                "members": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "name": {
+                    "type": "string"
+                },
+                "people": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "shares": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/p2pgroups.ShareRef"
+                    }
+                }
+            }
+        },
+        "p2pgroups.VisibleShare": {
+            "type": "object",
+            "properties": {
+                "groups": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/p2pgroups.GroupRef"
+                    }
+                },
+                "id": {
+                    "type": "string"
+                },
+                "kind": {
+                    "$ref": "#/definitions/p2pgroups.Kind"
+                },
+                "name": {
                     "type": "string"
                 }
             }
@@ -48548,6 +49373,9 @@
                         "type": "string"
                     }
                 },
+                "client_id": {
+                    "type": "string"
+                },
                 "command": {
                     "type": "string"
                 },
@@ -48572,11 +49400,17 @@
                 "name": {
                     "type": "string"
                 },
+                "oauth": {
+                    "$ref": "#/definitions/schema.ChatsConnectorOAuth"
+                },
                 "plugin_install": {
                     "description": "PluginInstall and PluginServer name the plugin install and the MCP\nserver of a connector that a plugin owns. Such a connector is read\nonly: a change answers 403. Absent for a connector you made.",
                     "type": "string"
                 },
                 "plugin_server": {
+                    "type": "string"
+                },
+                "requested_scopes": {
                     "type": "string"
                 },
                 "transport": {
@@ -48679,6 +49513,9 @@
                         "type": "string"
                     }
                 },
+                "client_id": {
+                    "type": "string"
+                },
                 "command": {
                     "type": "string"
                 },
@@ -48698,6 +49535,12 @@
                     }
                 },
                 "name": {
+                    "type": "string"
+                },
+                "oauth": {
+                    "type": "boolean"
+                },
+                "requested_scopes": {
                     "type": "string"
                 },
                 "token": {
