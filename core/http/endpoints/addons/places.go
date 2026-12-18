@@ -583,7 +583,7 @@ func hostLanguage(accept string) string {
 }
 
 // testInbox puts the test line in the person's notifications and keeps the
-// result when the inbox is granted to the add-on.
+// result for the inbox of the add-on, granted now or later.
 func testInbox(c echo.Context, deps PlaceDeps, owner, id string) (studio.PlaceTest, error) {
 	ctx := c.Request().Context()
 	out := studio.PlaceTest{Delivery: delegations.Delivery{At: time.Now(), OK: true}}
@@ -596,17 +596,8 @@ func testInbox(c echo.Context, deps PlaceDeps, owner, id string) (studio.PlaceTe
 		xlog.Warn("add-on places: the test notification was not added", "error", err)
 		out.OK, out.Reason = false, "failed"
 	}
-	d, _, err := deps.Store.Get(ctx, owner, id)
-	if err != nil {
+	if err := deps.Store.RecordTest(ctx, owner, id, delegations.InboxPlace, delegations.InboxPlace, out.Delivery); err != nil {
 		return out, err
-	}
-	for _, conn := range d.Places() {
-		if conn.Binding == delegations.InboxPlace && len(conn.Places) > 0 {
-			_, destination := d.PlaceSelectors(conn.Binding, conn.Places[0])
-			if err := deps.Store.RecordDelivery(ctx, owner, id, destination, out.Delivery); err != nil {
-				return out, err
-			}
-		}
 	}
 	return out, nil
 }

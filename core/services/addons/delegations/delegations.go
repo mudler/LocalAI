@@ -710,8 +710,14 @@ type Store interface {
 	// RecordDelivery keeps how the last message to a granted place went. It
 	// does nothing for a destination that is not granted now.
 	RecordDelivery(ctx context.Context, userID, addonID, destinationID string, v Delivery) error
+	// RecordTest keeps how a test message to the chat of a binding went. For
+	// a granted place it is its last delivery; for any other it becomes one
+	// when the place is granted. The caller must have checked that the person
+	// can list the place.
+	RecordTest(ctx context.Context, userID, addonID, binding, chat string, v Delivery) error
 	// Deliveries are the last deliveries of the granted places, by
-	// destination ID.
+	// destination ID, and the tests of places not granted yet under keys
+	// that are no destination ID.
 	Deliveries(ctx context.Context, userID, addonID string) (map[string]Delivery, error)
 	// Delete removes it, with its conversations and deliveries. Deleting
 	// nothing is not an error.

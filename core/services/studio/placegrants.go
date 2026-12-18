@@ -165,8 +165,8 @@ type PlaceTest struct {
 }
 
 // TestPlace sends the one test line of the host to a listed place of owner,
-// which need not be granted, and says how it went. It grants nothing. For a granted
-// place the result is also kept as its last delivery. The LocalAI inbox is no
+// which need not be granted, and says how it went. It grants nothing. The result is
+// kept as the last delivery of the place, now or once it is granted. The LocalAI inbox is no
 // chat: it is ErrInvalid here.
 //
 // Like GrantPlace, only a request of the person may lead here.
@@ -194,18 +194,13 @@ func (c *Connectors) sendTest(ctx context.Context, owner, addonID string, in Pla
 	if err != nil {
 		return none, err
 	}
-	// Stored while the place is granted; the store ignores any other.
-	var destination string
-	if binding, p, ok := grantedPlace(d, in.PlaceID); ok {
-		_, destination = d.PlaceSelectors(binding, p)
-	} else if place.State != PlaceOK {
+	// A granted place may be tested while it is unavailable, to say why.
+	if _, _, granted := grantedPlace(d, in.PlaceID); !granted && place.State != PlaceOK {
 		return none, fmt.Errorf("%w: the place is unavailable", connectors.ErrInvalid)
 	}
+	// Kept also before the place is granted: the person often tests first.
 	keep := func(v delegations.Delivery) {
-		if destination == "" {
-			return
-		}
-		if err := store.RecordDelivery(context.WithoutCancel(ctx), owner, addonID, destination, v); err != nil {
+		if err := store.RecordTest(context.WithoutCancel(ctx), owner, addonID, place.Binding, place.Chat, v); err != nil {
 			c.log.Warn("studio: could not keep how a test message went", "addon", addonID, "error", err)
 		}
 	}

@@ -3,9 +3,12 @@ package delegations
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
@@ -27,8 +30,8 @@ type Delivery struct {
 }
 
 // PlaceDelivery is the stored Delivery of one place. There is one row at most
-// for a place that is granted now, so MaxGrantedPlaces bounds the rows of one
-// person for one add-on.
+// for a granted place, and one for a place that was only tested (see testKey),
+// which only a place that the person can list may get.
 type PlaceDelivery struct {
 	UserID        string `gorm:"primaryKey;size:64" json:"userId"`
 	AddonID       string `gorm:"primaryKey;size:64" json:"addonId"`
@@ -68,6 +71,102 @@ func (d Delegation) destinations() []string {
 	return out
 }
 
+// testKey is the DestinationID of the test of a place that is not granted. A
+// grant gets its destination ID only when it is made, so the test waits under
+// the chat until then. No destination ID has a colon.
+func testKey(binding, chat string) string {
+	sum := sha256.Sum256([]byte(binding + "\x00" + chat))
+	return testKeyPrefix + hex.EncodeToString(sum[:15])
+}
+
+const testKeyPrefix = "t:"
+
+// testedAt is where a test of the chat of the binding belongs: the place of d
+// when it is granted, else the key that the grant will take it from.
+func (d Delegation) testedAt(binding, chat string) string {
+	for _, c := range d.Places() {
+		for _, p := range c.Places {
+			if c.Binding == binding && p.Chat == chat {
+				_, id := d.PlaceSelectors(c.Binding, p)
+				return id
+			}
+		}
+	}
+	return testKey(binding, chat)
+}
+
+// testKeys maps the test key of each granted place to its destination ID.
+func (d Delegation) testKeys() map[string]string {
+	out := map[string]string{}
+	for _, c := range d.Places() {
+		for _, p := range c.Places {
+			_, id := d.PlaceSelectors(c.Binding, p)
+			out[testKey(c.Binding, p.Chat)] = id
+		}
+	}
+	return out
+}
+
+// settleDeliveries is the rows of one delegation after its places changed:
+// those of granted places, with the test sent before a place was granted as
+// its last delivery, and the tests of places that are still not granted.
+func (d Delegation) settleDeliveries(rows []PlaceDelivery) []PlaceDelivery {
+	granted, tests := d.destinations(), d.testKeys()
+	var out, moved []PlaceDelivery
+	for _, r := range rows {
+		if to, ok := tests[r.DestinationID]; ok {
+			r.DestinationID = to
+			moved = append(moved, r)
+		} else if slices.Contains(granted, r.DestinationID) || strings.HasPrefix(r.DestinationID, testKeyPrefix) {
+			out = append(out, r)
+		}
+	}
+	for _, m := range moved {
+		if !slices.ContainsFunc(out, func(r PlaceDelivery) bool { return r.DestinationID == m.DestinationID }) {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+func (st *fileState) putDelivery(row PlaceDelivery) {
+	if i := slices.IndexFunc(st.Deliveries, func(p PlaceDelivery) bool {
+		return p.UserID == row.UserID && p.AddonID == row.AddonID && p.DestinationID == row.DestinationID
+	}); i >= 0 {
+		st.Deliveries[i] = row
+	} else {
+		st.Deliveries = append(st.Deliveries, row)
+	}
+}
+
+func (s *FileStore) RecordTest(_ context.Context, userID, addonID, binding, chat string, v Delivery) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.change(func(st *fileState) (bool, error) {
+		var d Delegation
+		if i := slices.IndexFunc(st.Delegations, func(d Delegation) bool { return d.UserID == userID && d.AddonID == addonID }); i >= 0 {
+			d = st.Delegations[i]
+		}
+		st.putDelivery(deliveryRow(userID, addonID, d.testedAt(binding, chat), v))
+		return true, nil
+	})
+}
+
+func (s *GormStore) RecordTest(ctx context.Context, userID, addonID, binding, chat string, v Delivery) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		d, _, err := first[Delegation](locked(tx).Where("user_id = ? AND addon_id = ?", userID, addonID))
+		if err != nil {
+			return err
+		}
+		row := deliveryRow(userID, addonID, d.testedAt(binding, chat), v)
+		return tx.Clauses(clause.OnConflict{UpdateAll: true}).Create(&row).Error
+	})
+	if err != nil && !errors.Is(err, ErrUnavailable) {
+		return fmt.Errorf("%w: %w", ErrUnavailable, err)
+	}
+	return err
+}
+
 func (s *FileStore) RecordDelivery(_ context.Context, userID, addonID, destinationID string, v Delivery) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -77,14 +176,7 @@ func (s *FileStore) RecordDelivery(_ context.Context, userID, addonID, destinati
 		}) {
 			return false, nil
 		}
-		row := deliveryRow(userID, addonID, destinationID, v)
-		if i := slices.IndexFunc(st.Deliveries, func(p PlaceDelivery) bool {
-			return p.UserID == userID && p.AddonID == addonID && p.DestinationID == destinationID
-		}); i >= 0 {
-			st.Deliveries[i] = row
-		} else {
-			st.Deliveries = append(st.Deliveries, row)
-		}
+		st.putDelivery(deliveryRow(userID, addonID, destinationID, v))
 		return true, nil
 	})
 }

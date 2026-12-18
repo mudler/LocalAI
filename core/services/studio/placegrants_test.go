@@ -282,6 +282,19 @@ var _ = Describe("places granted to add-ons", func() {
 		Expect(reports()[20].OK).To(BeTrue())
 	})
 
+	It("shows a test sent before the place was added as its last delivery", func() {
+		x := setup()
+		x.slack.FailOnce("chat.postMessage", "channel_not_found")
+		got, err := x.r.conns.TestPlace(ctx, alice, "notes", studio.PlaceChoice{PlaceID: studio.PlaceIDOf(x.b.ID, "C2")})
+		Expect(err).NotTo(HaveOccurred())
+		d := grant(x, delegations.AnswerMe)
+		_, destination := d.PlaceSelectors(x.b.ID, d.Places()[0].Places[0])
+		kept, err := x.store.Deliveries(ctx, alice, "notes")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(kept).To(HaveKey(destination))
+		Expect(kept[destination].Error).To(Equal(got.Error))
+	})
+
 	DescribeTable("refuses a test of what is not the caller's",
 		func(choice func(*rig) studio.PlaceChoice, owner string) {
 			x := setup()

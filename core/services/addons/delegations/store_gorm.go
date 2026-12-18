@@ -126,17 +126,29 @@ func (s *GormStore) changePlaces(ctx context.Context, userID, addonID string, no
 			created = !ok
 			return fmt.Errorf("%w: %w", ErrUnavailable, err)
 		}
-		q := tx.Where("user_id = ? AND addon_id = ?", userID, addonID)
-		if kept := d.destinations(); len(kept) > 0 {
-			q = q.Where("destination_id NOT IN ?", kept)
-		}
-		if err := q.Delete(&PlaceDelivery{}).Error; err != nil {
+		if err := settleDeliveries(tx, d); err != nil {
 			return fmt.Errorf("%w: %w", ErrUnavailable, err)
 		}
 		out = d
 		return nil
 	})
 	return out, created, err
+}
+
+// settleDeliveries rewrites the delivery rows of d, whose places changed.
+func settleDeliveries(tx *gorm.DB, d Delegation) error {
+	mine := func() *gorm.DB { return tx.Where("user_id = ? AND addon_id = ?", d.UserID, d.AddonID) }
+	var rows []PlaceDelivery
+	if err := mine().Find(&rows).Error; err != nil || len(rows) == 0 {
+		return err
+	}
+	if err := mine().Delete(&PlaceDelivery{}).Error; err != nil {
+		return err
+	}
+	if kept := d.settleDeliveries(rows); len(kept) > 0 {
+		return tx.Create(&kept).Error
+	}
+	return nil
 }
 
 func (s *GormStore) RemoveChannel(ctx context.Context, userID, addonID, binding, channel string, now time.Time) error {

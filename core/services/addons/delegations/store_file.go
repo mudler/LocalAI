@@ -188,10 +188,15 @@ func (s *FileStore) ChangePlaces(_ context.Context, userID, addonID string, now 
 		default:
 			return false, nil
 		}
-		kept := d.destinations()
-		st.Deliveries = slices.DeleteFunc(st.Deliveries, func(p PlaceDelivery) bool {
-			return p.UserID == userID && p.AddonID == addonID && !slices.Contains(kept, p.DestinationID)
-		})
+		var mine, others []PlaceDelivery
+		for _, p := range st.Deliveries {
+			if p.UserID == userID && p.AddonID == addonID {
+				mine = append(mine, p)
+			} else {
+				others = append(others, p)
+			}
+		}
+		st.Deliveries = append(others, d.settleDeliveries(mine)...)
 		out = d
 		return true, nil
 	})
