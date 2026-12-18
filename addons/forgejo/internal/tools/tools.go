@@ -137,7 +137,7 @@ func (r *Runtime) newCall(ctx context.Context, env contract.Envelope) (call, err
 	}
 	base, err := fgapi.ParseBase(env.Request.ResourceKey)
 	if err != nil {
-		return call{}, bad("%s", fgapi.Describe(err))
+		return call{}, bad("%s", fgapi.Explain(err))
 	}
 	return call{r: r, ctx: ctx, token: env.Request.Credential, base: base, key: env.Request.ResourceKey}, nil
 }
@@ -207,9 +207,9 @@ func translateFor(tool string, err error) error {
 	case errors.Is(err, protocol.ErrBadRequest), errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
 		return err
 	case errors.Is(err, fgapi.ErrBadAddress):
-		return bad("%s", fgapi.Describe(err))
+		return bad("%s", fgapi.Explain(err))
 	case errors.Is(err, fgapi.ErrUnauthorized), errors.Is(err, fgapi.ErrForbidden), errors.Is(err, fgapi.ErrNotFound), errors.Is(err, fgapi.ErrInvalid), errors.Is(err, fgapi.ErrTooLarge):
-		cause := bad("%s", fgapi.Describe(err))
+		cause := bad("%s", fgapi.Explain(err))
 		if status := fgapi.StatusOf(err); status != 0 {
 			return protocol.Upstream(status, upstreamHint(tool, status), cause)
 		}

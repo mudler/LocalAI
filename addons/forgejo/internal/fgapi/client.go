@@ -278,8 +278,8 @@ func (c *Client) failure(status int, h http.Header) error {
 	return &StatusError{Status: status, Err: ErrInvalid}
 }
 
-// Describe is a fixed sentence for an error of this package.
-func Describe(err error) string {
+// Explain is a fixed sentence for an error of this package.
+func Explain(err error) string {
 	for _, e := range []error{ErrBadAddress, ErrUnauthorized, ErrForbidden, ErrNotFound, ErrInvalid, ErrTooLarge} {
 		if errors.Is(err, e) {
 			return e.Error()
