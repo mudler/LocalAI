@@ -56,11 +56,11 @@ func GenerateEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, evalu
 				Content:       input.System,
 			})
 		}
-		messages = append(messages, schema.Message{
-			Role:          "user",
-			StringContent: input.Prompt,
-			Content:       input.Prompt,
-		})
+		messages = append(messages, ollamaMessagesToOpenAI([]schema.OllamaMessage{{
+			Role:    "user",
+			Content: input.Prompt,
+			Images:  input.Images,
+		}})...)
 
 		openAIReq := &schema.OpenAIRequest{
 			PredictionOptions: schema.PredictionOptions{
