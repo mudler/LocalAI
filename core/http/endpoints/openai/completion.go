@@ -143,6 +143,7 @@ func CompletionEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, eva
 			}()
 
 			var latestUsage *schema.OpenAIUsage
+			wroteChunk := false
 
 		LOOP:
 			for {
@@ -176,6 +177,7 @@ func CompletionEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, eva
 					if err != nil {
 						return err
 					}
+					wroteChunk = true
 					c.Response().Flush()
 				case err := <-ended:
 					if err == nil {
@@ -183,28 +185,34 @@ func CompletionEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, eva
 					}
 					xlog.Error("Stream ended with error", "error", err)
 
-					stopReason := FinishReasonStop
-					errorResp := schema.OpenAIResponse{
-						ID:      id,
-						Created: created,
-						Model:   input.Model,
-						Choices: []schema.Choice{
-							{
-								Index:        0,
-								FinishReason: &stopReason,
-								Text:         "Internal error: " + err.Error(),
-							},
+					// Same handling as /v1/chat/completions: before the first
+					// chunk the status line is still open, so answer with a
+					// real HTTP error; afterwards end the stream with an
+					// OpenAI error object instead of presenting the failure
+					// as generated text with finish_reason "stop".
+					if !wroteChunk {
+						h := c.Response().Header()
+						h.Del("Content-Type")
+						h.Del("Cache-Control")
+						h.Del("Connection")
+						return backendRequestError(err)
+					}
+
+					errorResp := schema.ErrorResponse{
+						Error: &schema.APIError{
+							Message: err.Error(),
+							Type:    "server_error",
+							Code:    "server_error",
 						},
-						Object: "text_completion",
 					}
 					errorData, marshalErr := json.Marshal(errorResp)
 					if marshalErr != nil {
 						xlog.Error("Failed to marshal error response", "error", marshalErr)
-						// Send a simple error message as fallback
-						fmt.Fprintf(c.Response().Writer, "data: {\"error\":\"Internal error\"}\n\n")
+						fmt.Fprintf(c.Response().Writer, "data: {\"error\":{\"message\":\"Internal error\",\"type\":\"server_error\"}}\n\n")
 					} else {
 						fmt.Fprintf(c.Response().Writer, "data: %s\n\n", string(errorData))
 					}
+					fmt.Fprintf(c.Response().Writer, "data: [DONE]\n\n")
 					c.Response().Flush()
 					return nil
 				}
