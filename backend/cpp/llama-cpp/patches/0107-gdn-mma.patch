@@ -19,10 +19,10 @@ index 3aa937413..66833f0b2 100644
  #else
      // Enable only architectures benchmarked for this schedule. MMA support alone does not imply a speedup.
 -    if (!ampere_mma_available(info.cc) ||
-+    // LocalAI: include the measured SM80 and Jetson devices and honor the explicit off switch.
++    // LocalAI: add the measured SM80 and Jetson devices; 0 is upstream, none turns the kernel off.
 +    const int mode = localai_gdn_mma_mode();
-+    const bool extra = localai_gdn_mma_extra_device(device);
-+    if (mode == 0 || !ampere_mma_available(info.cc) ||
++    const bool extra = mode != 0 && localai_gdn_mma_extra_device(device);
++    if (mode == 2 || !ampere_mma_available(info.cc) ||
          (info.cc != GGML_CUDA_CC_AMPERE_GA10X && info.cc != GGML_CUDA_CC_ADA_LOVELACE &&
 -         info.cc != GGML_CUDA_CC_BLACKWELL && info.cc != GGML_CUDA_CC_GB10)) {
 +         info.cc != GGML_CUDA_CC_BLACKWELL && info.cc != GGML_CUDA_CC_GB10 && !extra)) {
@@ -52,7 +52,7 @@ index 000000000..279cc3894
 +        if (!std::strcmp(s, "1") || !std::strcmp(s, "on")) {
 +            return 1;
 +        }
-+        return !std::strcmp(s, "0") || !std::strcmp(s, "off") ? 0 : -1;
++        return !std::strcmp(s, "none") ? 2 : !std::strcmp(s, "0") || !std::strcmp(s, "off") ? 0 : -1;
 +    }();
 +    return mode;
 +}
@@ -84,7 +84,7 @@ index 29ada2f53..b0ec810e5 100644
 +                const bool standard = cc == GGML_CUDA_CC_AMPERE_GA10X || cc == GGML_CUDA_CC_ADA_LOVELACE ||
 +                                      cc == GGML_CUDA_CC_BLACKWELL || cc == GGML_CUDA_CC_GB10;
 +                const bool extra = localai_gdn_mma_extra_device(id);
-+                const bool enabled = mode != 0 && (standard || extra);
++                const bool enabled = mode != 2 && (standard || (mode != 0 && extra));
 +                localai_report_switch(out, first, "localai_gdn_mma",
 +                    (!standard && !extra) || !ampere_mma_available(cc) ? "not_used" : enabled ? "on" : "off");
 +            }

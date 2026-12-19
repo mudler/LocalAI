@@ -76,7 +76,7 @@ description. `patch` ignores all of it.
 | `0101-checkpoint-fork.patch` | RAM prompt cache, models that restore from context checkpoints (hybrid, recurrent, SWA): a request that leaves a cached conversation before its last checkpoint (another conversation with the same system prompt) saves or keeps that conversation instead of overwriting it. Switch: `LLAMA_LOCALAI_CKPT_FORK=0`. See "Rules for 0101" below. |
 | `0102-mtp-lookup.patch` | Automatic native MTP can propose exact copies from the prompt on one stream. Set `LLAMA_LOCALAI_MTP_LOOKUP=0` or `localai_mtp_lookup:false` to disable. See "Rules for 0102" below. |
 | `0106-mmq-group.patch` | CUDA MoE prompt processing. MMQ uses a narrower tile for the last 24 or fewer rows of an expert. Automatic on SM80 or integrated NVIDIA GPUs with compute capability 11.0 or later for the shapes below. Set `LLAMA_LOCALAI_MMQ_GROUP=0` or `localai_mmq_group:false` to disable. Set `LLAMA_LOCALAI_MMQ_GROUP=1` or `localai_mmq_group:true` to try other NVIDIA GPUs and shapes. |
-| `0107-gdn-mma.patch` | **Can change generated text, including greedy output.** CUDA gated delta net (GDN) prompt processing. The default also permits SM80, Jetson AGX Orin and Thor. Set `LLAMA_LOCALAI_GDN_MMA=1` or `localai_gdn_mma:true` to allow the upstream tensor core kernel on SM80, Jetson AGX Orin and Thor. Set `LLAMA_LOCALAI_GDN_MMA=0` or `localai_gdn_mma:false` to disable it on all NVIDIA GPUs, including those that use it upstream. |
+| `0107-gdn-mma.patch` | **Can change generated text, including greedy output.** CUDA gated delta net (GDN) prompt processing. The default also permits SM80, Jetson AGX Orin and Thor. Set `LLAMA_LOCALAI_GDN_MMA=1` or `localai_gdn_mma:true` to allow the upstream tensor core kernel on SM80, Jetson AGX Orin and Thor. Set `LLAMA_LOCALAI_GDN_MMA=0` or `localai_gdn_mma:false` to run exactly upstream: the kernel runs on the GPUs where upstream runs it (Blackwell, Ada, GA10x) and on no other. `LLAMA_LOCALAI_GDN_MMA=none` (environment only) turns the kernel off on every GPU, upstream's included, for experiments. |
 | `0108-greedy-rows.patch` | On a single SM80 or SM120 CUDA GPU, copy only the winning token IDs for eligible greedy decode batches. Shares the switch for 0021. Set `LLAMA_LOCALAI_FAST_SAMPLE=0` or `localai_fast_sample:false` to disable both. |
 | `0109-cuda-ssm-conv-prefill.patch` | CUDA prompt processing for state space models. Read the input and convolution state in one kernel. Set `LLAMA_LOCALAI_SSM_CONV_PREFILL=0` or `localai_ssm_conv_prefill:false` to use the upstream path. |
 | `0110-resident-experts.patch` | With automatic memory fitting, keep Qwen4 Q8_0 experts in RAM when the mapped embedding table would otherwise trigger disk streaming. See "Rules for 0110" for GPU, memory and context limits. |
@@ -4270,8 +4270,13 @@ tokens, MMA support and shared memory. It leaves HIP and MUSA unchanged.
 
 The default and `LLAMA_LOCALAI_GDN_MMA=1` also admit NVIDIA GPUs with
 compute capability 8.0 and integrated GPUs with compute capability 8.7 or 11.0.
-Set it to `0` to select the autoregressive CUDA path even on GPUs where
-upstream uses the chunked kernel. The CUDA report shows whether the hardware qualifies. It cannot predict which batches a
+Set it to `0` for the upstream choice: the extra devices are not admitted and
+upstream's own devices keep the chunked kernel (a switch that is off must not run
+slower than upstream; on an RTX 5090 a hard off cost 13% to 15% of the prompt
+speed at 4K to 16K tokens). Set it to `none` (environment only, not a model
+option) to select the autoregressive CUDA path even on GPUs where upstream uses
+the chunked kernel, for experiments. Both `0` and `none` also turn off the
+NInfer kernels of 0128, which sit behind this switch. The CUDA report shows whether the hardware qualifies. It cannot predict which batches a
 model will send.
 
 The two kernels accumulate in different orders. Small logit differences
@@ -6794,7 +6799,7 @@ What the three implementations do:
 
 Use rules:
 
-- The path runs when the switch is on, `LLAMA_LOCALAI_GDN_MMA` is not `0`, the
+- The path runs when the switch is on, `LLAMA_LOCALAI_GDN_MMA` is neither `0` nor `none`, the
   device has compute capability 8.0 or higher, there are 16 q/k heads and 32
   value heads of 128 columns, at least 64 tokens per sequence, q, k and v are
   16-byte aligned with strides that are multiples of 4 floats, and the op is not

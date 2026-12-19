@@ -263,7 +263,7 @@ var PatchSwitches = []PatchSwitch{
 		Quality: "Greedy replies to 4K code prompts differed in all three paired runs; perplexity +0.080% on one test.",
 		Option:  "localai_gdn_mma", Env: "LLAMA_LOCALAI_GDN_MMA",
 		Patch: "0107-gdn-mma.patch", Default: PatchAuto, Hardware: "NVIDIA CUDA",
-		Doc: "Auto also permits the tensor core kernel on SM80, Jetson AGX Orin and Thor. Off disables this kernel even where upstream uses it. Results can differ even with greedy decoding.",
+		Doc: "Auto also permits the tensor core kernel on SM80, Jetson AGX Orin and Thor. Off keeps the upstream choice: the kernel runs only where upstream runs it. Results can differ even with greedy decoding.",
 	},
 	{
 		Row:    RowPrompts,
