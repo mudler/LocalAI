@@ -13,7 +13,7 @@
 # Only the CPU and CUDA builds are supported: avatarforcing.cpp patches ggml
 # with a grid_sample operator that has CPU and CUDA kernels only.
 
-AVATARFORCING_VERSION?=f2f4a21dbb5a86ac78a871ab55164fdaa9c268fb
+AVATARFORCING_VERSION?=951f075b5ee3e07dd3e55fcf0bb5a203ed366def
 AVATARFORCING_REPO?=https://github.com/mudler/avatarforcing.cpp
 AVATARFORCING_SRC?=
 
