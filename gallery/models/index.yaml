@@ -99546,3 +99546,55 @@
         top_p: 0.95
       template:
         use_tokenizer_template: true
+- kind: model
+  id: terminus-1
+  name: terminus-1
+  version: 0.0.0-gallery.000000000000
+  description: |
+    Terminus 1 is a 1.57B open-weights model for English plus Hindi, Bengali,
+    Tamil, Telugu, Marathi, Gujarati and Kannada, adapted from Spark-X2.5-1.7B
+    with a rebuilt 65,536-piece vocabulary, continual pretraining, SFT and
+    on-policy distillation. On Belebele, the rebuilt tokenizer uses 41.9% fewer
+    tokens for Telugu and 24.7% fewer for Hindi than the base tokenizer.
+    The Q4_K_M GGUF is 1.30 GB and runs at about 22 tok/s on 4 CPU threads.
+    Thinking can be off, low or high.
+    Requires llama.cpp b10829 or newer (spark2_5 architecture).
+
+    License: Compact Open Model License v1.0, free for research and free
+    commercially below USD 1M annual revenue.
+  license: other
+  urls:
+    - https://huggingface.co/compactintelligence-ai/Terminus-1-GGUF
+    - https://huggingface.co/compactintelligence-ai/Terminus-1
+  tags:
+    - llm
+    - gguf
+    - cpu
+    - chat
+    - multilingual
+    - indic
+    - reasoning
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: llama-cpp/models/Terminus-1-Q4_K_M/Terminus-1-Q4_K_M.gguf
+        sha256: c67ce84464c73090ed1d0feceef1ced5b16b582f335180b304c2581555aa7ca4
+        uri: https://huggingface.co/compactintelligence-ai/Terminus-1-GGUF/resolve/79dce864b5873dc6cbbf8e1187eceedc6027142d/Terminus-1-Q4_K_M.gguf
+    overrides:
+      backend: llama-cpp
+      function:
+        automatic_tool_parsing_fallback: true
+        grammar:
+          disable: true
+      known_usecases:
+        - chat
+      options:
+        - use_jinja:true
+      parameters:
+        model: llama-cpp/models/Terminus-1-Q4_K_M/Terminus-1-Q4_K_M.gguf
+      template:
+        use_tokenizer_template: true
