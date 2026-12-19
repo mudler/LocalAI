@@ -2516,34 +2516,8 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
                 params.cache_disk_max_ckpt      = (int32_t) prompt_cache_policy::max_checkpoints_of(prompt_disk);
                 params.cache_disk_overhead_ms   = (int32_t) (prompt_cache_policy::overhead_seconds(prompt_disk) * 1000.0);
 #endif
-                // What an entry depends on, in clear, next to the entries. The
-                // file names carry hashes of it (directory: pin and model;
-                // compat: model file, KV types and layout, RoPE; namespace;
-                // prompt hash). A tier shared between nodes can read this to
-                // check that another node's entries fit before loading them.
-                {
-                    std::error_code fec;
-                    const auto mf = fs::u8path(params.model.path);
-                    json manifest = {
-                        { "format", 1 },
-                        { "llama_pin", LOCALAI_LLAMA_PIN },
-                        { "state_version", LLAMA_STATE_SEQ_VERSION },
-                        { "model_identity_sha256", llama_grpc::slot_sha256_hex(request->model()) },
-                        { "model_file_size", (uint64_t) fs::file_size(mf, fec) },
-                        { "model_file_mtime", (int64_t) fs::last_write_time(mf, fec).time_since_epoch().count() },
-                        { "cache_type_k", ggml_type_name(params.cache_type_k) },
-                        { "cache_type_v", ggml_type_name(params.cache_type_v) },
-                        { "flash_attn", (int) params.flash_attn_type },
-                        { "swa_full", params.swa_full },
-                        { "compat", server_prompt_cache_disk_compat(params, 0, std::nullopt) }, // informational; the file names carry the real compat hash, which also holds the state ids
-                        { "prefix_block_tokens", (int) prompt_cache_policy::block_tokens },
-                        { "file_name", "<compat>-<namespace>-<prompt hash>.cache" },
-                    };
-                    const auto path = fs::u8path(dir) / "manifest.json";
-                    const auto tmp  = fs::u8path(dir) / "manifest.json.tmp";
-                    { std::ofstream out(tmp, std::ios::trunc); out << manifest.dump(2) << "\n"; }
-                    fs::rename(tmp, path, fec);
-                }
+                // The manifest of what an entry depends on is written after the model
+                // is loaded: the compat hash needs the state ids of the contexts.
                 if (const char * mbps = std::getenv("LOCALAI_PROMPT_CACHE_READ_MBPS")) {
                     try {
                         params.cache_disk_read_mbps = std::max(0.0, std::stod(mbps));
@@ -4192,6 +4166,44 @@ public:
 #endif
         // load the model
         bool load_success = ctx_server.load_model(params);
+#if LOCALAI_HAS_PROMPT_CACHE_DISK
+        if (load_success && !params.cache_disk_path.empty()) {
+            namespace fs = std::filesystem;
+            const std::string dir = params.cache_disk_path;
+            const auto id_tgt = llama_state_seq_compat_id(ctx_server.get_llama_context());
+            const auto id_dft = params.speculative.draft.ctx_dft ? std::optional<uint64_t>(llama_state_seq_compat_id(params.speculative.draft.ctx_dft)) : std::nullopt;
+            {
+                // What an entry depends on, in clear, next to the entries. The
+                // file names carry hashes of it (directory: pin and model;
+                // compat: model file, KV types and layout, RoPE; namespace;
+                // prompt hash). A tier shared between nodes can read this to
+                // check that another node's entries fit before loading them.
+                {
+                    std::error_code fec;
+                    const auto mf = fs::u8path(params.model.path);
+                    json manifest = {
+                        { "format", 1 },
+                        { "llama_pin", LOCALAI_LLAMA_PIN },
+                        { "state_version", LLAMA_STATE_SEQ_VERSION },
+                        { "model_identity_sha256", llama_grpc::slot_sha256_hex(request->model()) },
+                        { "model_file_size", (uint64_t) fs::file_size(mf, fec) },
+                        { "model_file_mtime", (int64_t) fs::last_write_time(mf, fec).time_since_epoch().count() },
+                        { "cache_type_k", ggml_type_name(params.cache_type_k) },
+                        { "cache_type_v", ggml_type_name(params.cache_type_v) },
+                        { "flash_attn", (int) params.flash_attn_type },
+                        { "swa_full", params.swa_full },
+                        { "compat", server_prompt_cache_disk_compat(params, id_tgt, id_dft) },
+                        { "prefix_block_tokens", (int) prompt_cache_policy::block_tokens },
+                        { "file_name", "<compat>-<namespace>-<prompt hash>.cache" },
+                    };
+                    const auto path = fs::u8path(dir) / "manifest.json";
+                    const auto tmp  = fs::u8path(dir) / "manifest.json.tmp";
+                    { std::ofstream out(tmp, std::ios::trunc); out << manifest.dump(2) << "\n"; }
+                    fs::rename(tmp, path, fec);
+                }
+            }
+        }
+#endif
         
         // Restore original log callback
         llama_log_set(error_capture_data.original_callback, error_capture_data.original_user_data);

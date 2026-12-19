@@ -8,7 +8,7 @@ With --moe-cache-host-mib N (requires --moe-cache-mib), routed weights
 placed in host memory for GPU layers are read on demand from GGUF files.
 Device weights keep their placement. Off (0, the default) keeps the
 upstream path. Drop this patch when the pin contains #33248.
-Ported to llama.cpp add4be32f: the copy path, the in-graph lookup, the deduplicated banks and the compute buffer as a cache of upstream skip or exclude the file-backed groups.
+Ported to llama.cpp ce045362e (common_params gained moe_cache_fit): the copy path, the in-graph lookup, the deduplicated banks and the compute buffer as a cache of upstream skip or exclude the file-backed groups.
 
 diff --git a/common/arg.cpp b/common/arg.cpp
 index c08577106..5e0f08b71 100644
@@ -1092,6 +1092,19 @@ index dfa050493..64cddebf9 100644
          }
          buf_host = llama_memory_bufs::alloc_buf(ctx_host.get(), buft_host, no_alloc, "MoE cache slot maps");
          if (!no_alloc) {
+@@ -1603,7 +1857,11 @@ struct llama_moe_cache::impl {
+                 ggml_backend_reg_t reg = ggml_backend_dev_backend_reg(ggml_backend_get_device(devices[g.id].backend));
+                 auto & experts = reg_experts[reg];
+                 for (int32_t il : g.layers) {
+-                    experts.insert(experts.end(), layers[il].experts.begin(), layers[il].experts.end());
++                    for (const ggml_tensor * expert : layers[il].experts) {
++                        if (model.moe_cache_source(expert) == nullptr) {
++                            experts.push_back(expert);
++                        }
++                    }
+                 }
+             }
+             const size_t mem_before = llama_moe_cache_mem_available();
 @@ -1549,7 +1794,8 @@ struct llama_moe_cache::impl {
          for (size_t ig = 0; ig < groups.size(); ++ig) {
              const group & g = groups[ig];
@@ -1122,19 +1135,6 @@ index dfa050493..64cddebf9 100644
                  }
              }
          }
-@@ -1603,7 +1857,11 @@ struct llama_moe_cache::impl {
-                 ggml_backend_reg_t reg = ggml_backend_dev_backend_reg(ggml_backend_get_device(devices[g.id].backend));
-                 auto & experts = reg_experts[reg];
-                 for (int32_t il : g.layers) {
--                    experts.insert(experts.end(), layers[il].experts.begin(), layers[il].experts.end());
-+                    for (const ggml_tensor * expert : layers[il].experts) {
-+                        if (model.moe_cache_source(expert) == nullptr) {
-+                            experts.push_back(expert);
-+                        }
-+                    }
-                 }
-             }
-             const size_t mem_before = llama_moe_cache_mem_available();
 @@ -2394,6 +2652,87 @@ struct llama_moe_cache::impl {
          return b.scales[kind];
      }
