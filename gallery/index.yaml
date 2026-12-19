@@ -82276,3 +82276,57 @@
       top_p: 0.95
     template:
       use_tokenizer_template: true
+- url: github:mudler/LocalAI/gallery/virtual.yaml@master
+  name: gemma-4-31b-persona-voice
+  description: |
+    # Gemma-4-31B-Persona-Voice (BF16 safetensors)
+
+    **Open-source humanlike speech-to-speech, fully local alternative to GPT-Live (beat it 17 to 9 in blind calls).** This repo has the full BF16 weights (62.6 GB) for vLLM (FP8 at load) and transformers. It powers open-cascade.
+
+    Results, the call video, examples and every build are on the main card: Gemma-4-31B-Persona-Voice-GGUF.
+
+    [](https://oc.egoai.com/) [](https://huggingface.co/ego-ai/Gemma-4-31B-Persona-Voice-GGUF) [](https://github.com/egotv/open-cascade) [](https://discord.gg/MTSG8Cw72)
+
+    Calls on the try page are recorded and kept by Ego (audio, words and timing). Connect your own client.
+
+    ## vLLM
+
+    With open-cascade (one command, picks FP8 at load automatically):
+
+    ```bash
+    git clone https://github.com/egotv/open-cascade && cd open-cascade
+    MODEL_WEIGHTS=ego-ai/Gemma-4-31B-Persona-Voice ./up.sh
+    ```
+
+    Or serve the model alone with vLLM 0.31.0 (OpenAI-compatible, model name `call`, temperature 0.9, thinking off):
+
+    ...
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/ego-ai/Gemma-4-31B-Persona-Voice-GGUF
+  tags:
+    - llm
+    - gguf
+  files:
+    - filename: llama-cpp/models/Gemma-4-31B-Persona-Voice-Q4_K_M/Gemma-4-31B-Persona-Voice-Q4_K_M.gguf
+      sha256: ecc91950beaff35d7b3057dfe2b5e5d6a5e0f66bf69228b179b08bd3054619f7
+      uri: https://huggingface.co/ego-ai/Gemma-4-31B-Persona-Voice-GGUF/resolve/main/Gemma-4-31B-Persona-Voice-Q4_K_M.gguf
+  overrides:
+    backend: llama-cpp
+    function:
+      automatic_tool_parsing_fallback: true
+      grammar:
+        disable: true
+    known_usecases:
+      - chat
+    options:
+      - use_jinja:true
+    parameters:
+      min_p: 0
+      model: llama-cpp/models/Gemma-4-31B-Persona-Voice-Q4_K_M/Gemma-4-31B-Persona-Voice-Q4_K_M.gguf
+      repeat_penalty: 1
+      temperature: 1
+      top_k: 64
+      top_p: 0.95
+    template:
+      use_tokenizer_template: true
