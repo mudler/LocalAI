@@ -221,7 +221,7 @@ func toolSearchTools(deferred []session.Tool, groups []string) []session.Tool {
 				limit = min(limit, toolSearchMax)
 				hits := idx.search(in.Query, limit)
 				if len(hits) == 0 {
-					return "No tool matches. Try other words.", nil
+					return "No tool matches. Try different words once; if nothing fits, tell the user.", nil
 				}
 				var b strings.Builder
 				for _, h := range hits {
