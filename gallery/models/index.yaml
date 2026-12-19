@@ -99546,3 +99546,186 @@
         top_p: 0.95
       template:
         use_tokenizer_template: true
+- kind: model
+  id: dust-research-v1-2b
+  name: dust-research-v1-2b
+  version: 0.0.0-gallery.fdc081abf4f2
+  description: |
+    Sandflow Dust Research v1 2B is a 3D-generation model post-trained from
+    the Qwen3.5 family (the 9B from Qwen/Qwen3.5-9B). It keeps the stock
+    Qwen3.5 architecture, so it loads in vLLM and Transformers without remote
+    code. Given up to four images or a
+    text description, it replies with a Sand3D Python program that builds the
+    3D model (https://github.com/Sandflow-ai/sand3d). LocalAI serves the model
+    only; running the Sand3D program (it needs bpy) is up to the client.
+
+    License: the weights are CC BY-NC 4.0, so non-commercial use only. The
+    Qwen3.5 base is Apache 2.0.
+    Hardware: the 9B model needs about 40 GB of GPU memory; the VRAM need of this smaller model has not been measured.
+
+    Prompt scheme (built by the client): the system message is exactly
+    "You are a Sandflow 3D model." The user message is a one-line JSON header
+    (task, lang, version, form, joints, and optionally bbox or
+    largest_dimension), a blank line, then up to four images (image_url
+    content parts) or a text description. This entry sets
+    limit_mm_per_prompt image: 4 for vLLM. See the Sandflow Dust section of
+    the model gallery docs for a curl example. llama.cpp with an mmproj GGUF
+    also works as an alternative backend.
+  license: cc-by-nc-4.0
+  urls:
+    - https://huggingface.co/Sandflow/dust-research-v1-2b
+    - https://github.com/Sandflow-ai/sand3d
+    - https://huggingface.co/Qwen/Qwen3.5-9B
+  tags:
+    - llm
+    - gpu
+    - vllm
+    - vision
+    - multimodal
+    - 3d
+    - 3d-generation
+    - safetensors
+    - non-commercial
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/vllm.yaml@master
+    overrides:
+      backend: vllm
+      context_size: 32768
+      dtype: bfloat16
+      known_usecases:
+        - chat
+        - vision
+      limit_mm_per_prompt:
+        image: 4
+      max_model_len: 32768
+      parameters:
+        max_tokens: 8192
+        model: Sandflow/dust-research-v1-2b
+      template:
+        use_tokenizer_template: true
+- kind: model
+  id: dust-research-v1-4b
+  name: dust-research-v1-4b
+  version: 0.0.0-gallery.d65376d7f2c3
+  description: |
+    Sandflow Dust Research v1 4B is a 3D-generation model post-trained from
+    the Qwen3.5 family (the 9B from Qwen/Qwen3.5-9B). It keeps the stock
+    Qwen3.5 architecture, so it loads in vLLM and Transformers without remote
+    code. Given up to four images or a
+    text description, it replies with a Sand3D Python program that builds the
+    3D model (https://github.com/Sandflow-ai/sand3d). LocalAI serves the model
+    only; running the Sand3D program (it needs bpy) is up to the client.
+
+    License: the weights are CC BY-NC 4.0, so non-commercial use only. The
+    Qwen3.5 base is Apache 2.0.
+    Hardware: the 9B model needs about 40 GB of GPU memory; the VRAM need of this smaller model has not been measured.
+
+    Prompt scheme (built by the client): the system message is exactly
+    "You are a Sandflow 3D model." The user message is a one-line JSON header
+    (task, lang, version, form, joints, and optionally bbox or
+    largest_dimension), a blank line, then up to four images (image_url
+    content parts) or a text description. This entry sets
+    limit_mm_per_prompt image: 4 for vLLM. See the Sandflow Dust section of
+    the model gallery docs for a curl example. llama.cpp with an mmproj GGUF
+    also works as an alternative backend.
+  license: cc-by-nc-4.0
+  urls:
+    - https://huggingface.co/Sandflow/dust-research-v1-4b
+    - https://github.com/Sandflow-ai/sand3d
+    - https://huggingface.co/Qwen/Qwen3.5-9B
+  tags:
+    - llm
+    - gpu
+    - vllm
+    - vision
+    - multimodal
+    - 3d
+    - 3d-generation
+    - safetensors
+    - non-commercial
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/vllm.yaml@master
+    overrides:
+      backend: vllm
+      context_size: 32768
+      dtype: bfloat16
+      known_usecases:
+        - chat
+        - vision
+      limit_mm_per_prompt:
+        image: 4
+      max_model_len: 32768
+      parameters:
+        max_tokens: 8192
+        model: Sandflow/dust-research-v1-4b
+      template:
+        use_tokenizer_template: true
+- kind: model
+  id: dust-research-v1-9b
+  name: dust-research-v1-9b
+  version: 0.0.0-gallery.e257e74b48ca
+  description: |
+    Sandflow Dust Research v1 9B is a 3D-generation model post-trained from
+    the Qwen3.5 family (the 9B from Qwen/Qwen3.5-9B). It keeps the stock
+    Qwen3.5 architecture, so it loads in vLLM and Transformers without remote
+    code. Given up to four images or a
+    text description, it replies with a Sand3D Python program that builds the
+    3D model (https://github.com/Sandflow-ai/sand3d). LocalAI serves the model
+    only; running the Sand3D program (it needs bpy) is up to the client.
+
+    License: the weights are CC BY-NC 4.0, so non-commercial use only. The
+    Qwen3.5 base is Apache 2.0.
+    Hardware: the 9B model needs about 40 GB of GPU memory.
+
+    Prompt scheme (built by the client): the system message is exactly
+    "You are a Sandflow 3D model." The user message is a one-line JSON header
+    (task, lang, version, form, joints, and optionally bbox or
+    largest_dimension), a blank line, then up to four images (image_url
+    content parts) or a text description. This entry sets
+    limit_mm_per_prompt image: 4 for vLLM. See the Sandflow Dust section of
+    the model gallery docs for a curl example. llama.cpp with an mmproj GGUF
+    also works as an alternative backend.
+  license: cc-by-nc-4.0
+  urls:
+    - https://huggingface.co/Sandflow/dust-research-v1-9b
+    - https://github.com/Sandflow-ai/sand3d
+    - https://huggingface.co/Qwen/Qwen3.5-9B
+  tags:
+    - llm
+    - gpu
+    - vllm
+    - vision
+    - multimodal
+    - 3d
+    - 3d-generation
+    - safetensors
+    - non-commercial
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/vllm.yaml@master
+    overrides:
+      backend: vllm
+      context_size: 32768
+      dtype: bfloat16
+      known_usecases:
+        - chat
+        - vision
+      limit_mm_per_prompt:
+        image: 4
+      max_model_len: 32768
+      parameters:
+        max_tokens: 8192
+        model: Sandflow/dust-research-v1-9b
+      template:
+        use_tokenizer_template: true
