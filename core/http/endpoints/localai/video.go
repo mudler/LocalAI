@@ -248,6 +248,27 @@ func stageVideoReferences(ctx context.Context, directory string, input *schema.V
 
 *
 */
+// validateVideoRequestNumbers rejects negative geometry, frame, fps and step
+// values. 0 means "not set" and keeps the backend default, but a negative
+// value used to reach the backend unchanged.
+func validateVideoRequestNumbers(input *schema.VideoRequest) error {
+	for _, field := range []struct {
+		name  string
+		value int32
+	}{
+		{"width", input.Width},
+		{"height", input.Height},
+		{"num_frames", input.NumFrames},
+		{"fps", input.FPS},
+		{"step", input.Step},
+	} {
+		if field.value < 0 {
+			return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("invalid value for '%s'", field.name))
+		}
+	}
+	return nil
+}
+
 // VideoEndpoint
 // @Summary Creates a video from a prompt and optional image or audio conditioning.
 // @Tags video
@@ -266,6 +287,9 @@ func VideoEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, appConfi
 		if !ok || config == nil {
 			xlog.Error("Video Endpoint - Invalid Config")
 			return echo.ErrBadRequest
+		}
+		if err := validateVideoRequestNumbers(input); err != nil {
+			return err
 		}
 
 		stageInput := func(name, ref string) (string, error) {
