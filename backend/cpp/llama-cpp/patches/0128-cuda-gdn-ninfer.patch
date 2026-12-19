@@ -39,18 +39,18 @@ index 66833f0b2..dfd84406a 100644
          a.n_tokens > INT64_MAX - 32 || a.rq3 <= 0 || a.n_seqs <= 0 || a.n_seqs > INT_MAX / (a.H * 4)) {
 @@ -480,6 +483,14 @@ static gdn_path select_gdn_mma_path(int device, const ggml_cuda_gdn_mma_args<T>
      // Enable only architectures benchmarked for this schedule. MMA support alone does not imply a speedup.
-     // LocalAI: include the measured SM80 and Jetson devices and honor the explicit off switch.
+     // LocalAI: add the measured SM80 and Jetson devices; 0 is upstream, none turns the kernel off.
      const int mode = localai_gdn_mma_mode();
 +    // LocalAI: 0128. The NInfer kernels replace the three kernels below when their switch is on.
 +    if constexpr (std::is_same_v<T, float>) { // the kernels read F32 q, k and v
-+        if (allow_ninfer && mode != 0 && localai_gdn_ninfer_enabled(device) && localai_gdn_ninfer_shape_ok(a)) {
++        if (allow_ninfer && mode != 0 && mode != 2 && localai_gdn_ninfer_enabled(device) && localai_gdn_ninfer_shape_ok(a)) {
 +            return gdn_path::ninfer;
 +        }
 +    } else {
 +        GGML_UNUSED(allow_ninfer);
 +    }
-     const bool extra = localai_gdn_mma_extra_device(device);
-     if (mode == 0 || !ampere_mma_available(info.cc) ||
+     const bool extra = mode != 0 && localai_gdn_mma_extra_device(device);
+     if (mode == 2 || !ampere_mma_available(info.cc) ||
          (info.cc != GGML_CUDA_CC_AMPERE_GA10X && info.cc != GGML_CUDA_CC_ADA_LOVELACE &&
 @@ -510,7 +521,16 @@ bool ggml_cuda_gdn_mma_launch(int device, const ggml_cuda_gdn_mma_args<T> & a, c
      if (!a.state_out) {

@@ -706,7 +706,7 @@
       "options_localai_fa_q4_0_rows": "对长上下文中只读取部分单元的模型(Qwen4 的稀疏注意力层),在使用 q4_0 K/V 缓存解码时:只把需要的单元转换为 f16 并运行稀疏 MMA 内核,而此前稠密内核会读取每个单元。这是 llama.cpp 一个未合并拉取请求的回移。在 GB10 上,Qwen3.8 Flash-Next IQ3_XXS 在 32K 上下文中解码快 10%,在 64K 中快 21%;短上下文没有变化。它与稠密内核不是同一个内核,所以较长的贪心回答可能在几十个词之后出现差异。关闭则运行上游路径。",
             "options_localai_mtp_lookup": "使用单个槽位和自动 MTP 时，模型会验证复制的后续词元。若未节省时间，则恢复使用 MTP。",
             "options_localai_mmq_group": "自动模式为 SM80 或计算能力 11.0 及以上的集成 NVIDIA GPU 选择合适的形状。开启后还会尝试其他兼容的形状和 NVIDIA GPU。",
-            "options_localai_gdn_mma": "自动模式还支持 SM80、Jetson AGX Orin 和 Thor。关闭后，所有 NVIDIA GPU 均不使用此内核。",
+            "options_localai_gdn_mma": "自动模式还支持 SM80、Jetson AGX Orin 和 Thor。关闭后沿用上游的选择：仅在上游使用此内核的 GPU 上运行。",
             "options_localai_ssm_conv_prefill": "对于兼容的状态空间模型，一次读取提示词和卷积状态。适用于 SM80、SM120、SM121 和集成式 SM110 GPU 上每条序列含 512 至 2048 个词元的批次。AMD gfx1151 上每条序列需包含 128 至 2048 个词元。关闭后沿用原始实现。",
             "options_localai_direct_pack": "将 SwiGLU 输出直接打包为 Q8_1，供 Q5_K 下投影使用。只允许一块可见的 GB10 或配备 170 或 188 个 SM 的独立 SM120 GPU（如 RTX 5090 或 RTX PRO 6000 Blackwell Server Edition）。使用 SM120 时请勿设置 GGML_CUDA_ENABLE_UNIFIED_MEMORY。门控和上投影使用原生 NVFP4，从 256 个专家中选择 8 个，每个微批次包含 2044 或 2048 个词元。关闭后会单独打包。",
             "options_localai_expert_pf": "混合专家模型的解码：矩阵向量内核的一个块得知所属专家后，会在读取之前先把该专家的全部权重行请求进 L2 缓存，使循环不必在每一步等待。输出逐位相同。自动模式仅在 DGX Spark（GB10）上启用：35B-A3B 模型（30 亿激活参数）单路解码快 2.3%，四路和八路无变化；在 Jetson Thor 上则慢 0.8% 至 2.5%。开启则在所有 NVIDIA GPU 上启用。关闭则运行原始代码。",
