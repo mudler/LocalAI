@@ -37,6 +37,9 @@ func VoiceIdentifyEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, 
 		if !ok || cfg == nil {
 			return echo.ErrBadRequest
 		}
+		if err := validateIdentifyThreshold(input.Threshold); err != nil {
+			return err
+		}
 
 		audio, cleanup, err := decodeAudioInput(input.Audio)
 		if err != nil {
