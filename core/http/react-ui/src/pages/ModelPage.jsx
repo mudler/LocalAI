@@ -13,6 +13,7 @@ import { formatBytes } from '../utils/format'
 import { stripMarkdown } from '../utils/markdown'
 import { useModels } from '../hooks/useModels'
 import { useModelStorage } from '../hooks/useModelStorage'
+import { useLoadedAfterAction } from '../hooks/useLoadedAfterAction'
 import { useModelActions } from '../hooks/useModelActions'
 import { useOperations } from '../hooks/useOperations'
 import { useResources } from '../hooks/useResources'
@@ -112,12 +113,18 @@ export default function ModelPage() {
   const sizeBytes = estimateState.data?.sizeBytes || 0
 
   // --- actions ---------------------------------------------------------------
+  // Remember when an action ran so the loaded list keeps being read afterwards
+  // (see useLoadedAfterAction): a load is queued, not done.
+  const [actedAt, setActedAt] = useState(0)
   const afterAction = useCallback(async () => {
+    setActedAt(Date.now())
     refetchInstalled()
     await refreshLoaded()
   }, [refetchInstalled, refreshLoaded])
   const actions = useModelActions({ addToast, afterAction })
   const pending = actions.pendingActions.has(id)
+
+  useLoadedAfterAction(id, loaded, refreshLoaded, actedAt)
 
   const [starting, setStarting] = useState(false)
   const installOp = operations.find(op => op.name === id && !op.completed && !op.error) || null
