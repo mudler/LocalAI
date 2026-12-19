@@ -22,6 +22,7 @@ func RegisterP2PRoutes(e *echo.Echo, app *application.Application, adminMw echo.
 	registerP2PSplitRoutes(e, app.P2PSplit(), adminMw)
 	groups := app.P2PGroups()
 	registerP2PGroupRoutes(e, groups, adminMw)
+	registerP2PAgentChatRoutes(e, app.P2PAgentChat(), adminMw)
 	app.ServeP2PHTTP(e, P2POnlyHandler(svc, app.P2PUsers(), groups))
 }
 

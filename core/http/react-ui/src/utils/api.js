@@ -1132,6 +1132,16 @@ export const p2pNetApi = {
   setUserPairing: (patch) => fetchJSON(API_CONFIG.endpoints.p2pUserPairing, { method: 'PUT', body: JSON.stringify(patch) }),
 }
 
+// Agents shared over P2P. The shares are the owner's admin side; the remote
+// agents are what paired peers share with this instance (feature p2p_pair).
+// A chat with one goes through the local proxy (utils/remoteAgents.js).
+export const p2pAgentsApi = {
+  shares: () => fetchJSON(API_CONFIG.endpoints.p2pAgentShares),
+  share: (body) => postJSON(API_CONFIG.endpoints.p2pAgentShares, body),
+  unshare: (id) => fetchJSON(API_CONFIG.endpoints.p2pAgentShare(id), { method: 'DELETE' }),
+  remote: () => fetchJSON(API_CONFIG.endpoints.p2pRemoteAgents),
+}
+
 // A signed-in user's own devices (feature p2p_pair). A device paired from
 // here signs in as the user. 409 needs_account without a user account, 429
 // limit_reached at a limit, 400 for a life over the cap.

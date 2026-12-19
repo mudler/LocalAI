@@ -69,6 +69,7 @@ const Agents = page('agents', () => import('./pages/Agents'))
 const Projects = page('projects', () => import('./pages/Projects'))
 const ProjectPage = page('projects', () => import('./pages/ProjectPage'))
 const SharedProjectPage = page('projects', () => import('./pages/SharedProjectPage'))
+const RemoteAgentChat = page(null, () => import('./pages/RemoteAgentChat'))
 const AgentCreate = page(null, () => import('./pages/AgentCreate'))
 const AgentPage = page(null, () => import('./pages/AgentPage'))
 const Skills = page('skills', () => import('./pages/Skills'))
@@ -293,6 +294,7 @@ const appChildren = [
   { path: 'projects/:id', element: <Feature feature="chats"><ProjectPage /></Feature> },
   { path: 'agents', element: <Feature feature="agents"><Agents /></Feature> },
   { path: 'agents/new', element: <Feature feature="agents"><AgentCreate /></Feature> },
+  { path: 'agents/remote/:peer/:share', element: <Feature feature="p2p_pair"><RemoteAgentChat /></Feature> },
   { path: 'agents/:id/edit', element: <Feature feature="agents"><AgentCreate /></Feature> },
   { path: 'agents/:id', element: <Feature feature="agents"><AgentPage /></Feature> },
   { path: 'agents/:id/*', element: <AgentRedirect /> },

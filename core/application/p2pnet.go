@@ -22,6 +22,7 @@ import (
 	p2papi "github.com/mudler/LocalAI/core/http/endpoints/p2p"
 	"github.com/mudler/LocalAI/core/services/advisorylock"
 	"github.com/mudler/LocalAI/core/services/messaging"
+	"github.com/mudler/LocalAI/core/services/p2pagent"
 	"github.com/mudler/LocalAI/core/services/p2pnet"
 	"github.com/mudler/LocalAI/core/services/p2ppair"
 	"github.com/mudler/LocalAI/core/services/p2prelay"
@@ -81,6 +82,9 @@ type p2pNet struct {
 
 	// groups are the sharing groups, built on first use.
 	groups p2pGroups
+
+	// agentShares is the store of the agents shared with paired peers.
+	agentShares agentShareStore
 
 	// relayFactory builds the relay manager; nil when this build has none
 	// (relay operations then answer 503).
@@ -174,6 +178,8 @@ type p2pRuntime struct {
 	// (shared by every peer behind one relay or NAT) would only let one
 	// peer lock the others out of sign-in and redeem.
 	signInLimit p2ppair.Limiter
+	// agentChat serves the chats with the agents shared with paired peers.
+	agentChat *p2pagent.Server
 
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -720,6 +726,7 @@ func (rt *p2pRuntime) startShare() error {
 		}
 	}
 	rt.wg.Go(rt.reloadLoop)
+	rt.startAgentChat()
 	if err := rt.watchReachability(); err != nil {
 		return err
 	}
@@ -1100,6 +1107,7 @@ func (rt *p2pRuntime) reload() {
 	for _, p := range gone {
 		rt.host.Revoke(p)
 	}
+	rt.revokeAgentChats(gone)
 	// A newly allowed peer: its pairing connection was identified before it
 	// was allowed, and a peer known from an earlier run is dialled now.
 	for _, p := range added {

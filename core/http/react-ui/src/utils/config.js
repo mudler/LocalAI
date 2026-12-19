@@ -88,6 +88,10 @@ export const API_CONFIG = {
     p2pInvites: '/api/p2p/invites',
     p2pInvite: (id) => `/api/p2p/invites/${encodeURIComponent(id)}`,
     p2pDevices: '/api/p2p/devices',
+    // Agents shared over P2P: the owner's shares (admin) and the agents of peers
+    p2pAgentShares: '/api/p2p/agent-shares',
+    p2pAgentShare: (id) => `/api/p2p/agent-shares/${encodeURIComponent(id)}`,
+    p2pRemoteAgents: '/api/p2p/remote-agents',
     p2pDevice: (id) => `/api/p2p/devices/${encodeURIComponent(id)}`,
     // A user's own devices (feature p2p_pair) and the admin policy of them
     p2pMe: '/api/p2p/me',
