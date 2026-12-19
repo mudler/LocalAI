@@ -29854,8 +29854,10 @@ const docTemplate = `{
         },
         "/vad": {
             "post": {
+                "description": "JSON body is model and audio (16 kHz mono float32 PCM). multipart/form-data is model and file. The file is removed after the response. The body limit is the server upload limit.",
                 "consumes": [
-                    "application/json"
+                    "application/json",
+                    "multipart/form-data"
                 ],
                 "tags": [
                     "audio"
@@ -29863,13 +29865,24 @@ const docTemplate = `{
                 "summary": "Detect voice fragments in an audio stream",
                 "parameters": [
                     {
-                        "description": "query params",
+                        "description": "JSON body (model, audio). Omit when sending a file.",
                         "name": "request",
                         "in": "body",
-                        "required": true,
                         "schema": {
                             "$ref": "#/definitions/schema.VADRequest"
                         }
+                    },
+                    {
+                        "type": "string",
+                        "description": "model name when uploading a file",
+                        "name": "model",
+                        "in": "formData"
+                    },
+                    {
+                        "type": "file",
+                        "description": "audio file",
+                        "name": "file",
+                        "in": "formData"
                     }
                 ],
                 "responses": {

@@ -198,7 +198,10 @@ func (w *CrispASR) Load(opts *pb.ModelOptions) error {
 }
 
 func (w *CrispASR) VAD(req *pb.VADRequest) (pb.VADResponse, error) {
-	audio := req.Audio
+	audio, err := utils.SamplesFromRequest(req.GetDst(), req.GetAudio())
+	if err != nil {
+		return pb.VADResponse{}, err
+	}
 	// We expect 0xdeadbeef to be overwritten and if we see it in a stack trace we know it wasn't
 	segsPtr, segsLen := uintptr(0xdeadbeef), uintptr(0xdeadbeef)
 	segsPtrPtr, segsLenPtr := unsafe.Pointer(&segsPtr), unsafe.Pointer(&segsLen)

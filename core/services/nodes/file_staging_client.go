@@ -646,6 +646,28 @@ func (f *FileStagingClient) SoundDetection(ctx context.Context, in *pb.SoundDete
 	return f.Backend.SoundDetection(ctx, in, opts...)
 }
 
+// VAD stages an uploaded clip on the worker. The HTTP layer writes the file
+// to a temp path on the frontend, and a remote backend cannot open that path.
+// A request that carries samples in audio has nothing to copy.
+func (f *FileStagingClient) VAD(ctx context.Context, in *pb.VADRequest, opts ...ggrpc.CallOption) (*pb.VADResponse, error) {
+	if in.GetDst() == "" || !isFilePath(in.GetDst()) {
+		return f.Backend.VAD(ctx, in, opts...)
+	}
+	lifecycle := f.newStagedInputLifecycle()
+	defer lifecycle.release()
+	in = proto.Clone(in).(*pb.VADRequest)
+
+	backendPath, err := f.stageInputFile(ctx, lifecycle, in.Dst, "inputs")
+	if err != nil {
+		return nil, fmt.Errorf("staging audio for VAD: %w", err)
+	}
+	in.Dst = backendPath
+	// The file is the input. Drop any samples so the worker does not also
+	// receive the array this request was not meant to carry.
+	in.Audio = nil
+	return f.Backend.VAD(ctx, in, opts...)
+}
+
 func (f *FileStagingClient) Diarize(ctx context.Context, in *pb.DiarizeRequest, opts ...ggrpc.CallOption) (*pb.DiarizeResponse, error) {
 	lifecycle := f.newStagedInputLifecycle()
 	defer lifecycle.release()

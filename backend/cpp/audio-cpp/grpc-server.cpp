@@ -126,8 +126,9 @@ std::shared_ptr<audiocpp_backend::LoadedModel> snapshot_unchecked() {
 // LocalAI VAD backend treats them as 16 kHz mono (backend/go/silero-vad/vad.go
 // and backend/go/sherpa-onnx/backend.go both hardcode 16000) and core/backend
 // feeds them from a 16 kHz pipeline, so the same assumption is made here rather
-// than left implicit. If the proto ever grows a sample rate field, this is the
-// constant to delete.
+// than left implicit. A file upload arrives as dst instead of samples and is
+// read at this same rate. If the proto ever grows a sample rate field, this is
+// the constant to delete.
 constexpr int kVadSampleRate = 16000;
 
 // The rate every file-fed speech route reads its input at, and the rate the
@@ -775,9 +776,18 @@ public:
             model->check_can_serve(audiocpp_backend::Rpc::Vad, shape);
 
             engine::runtime::TaskRequest task;
-            task.audio_input = audiocpp_backend::buffer_from_mono(
-                std::vector<float>(request->audio().begin(), request->audio().end()),
-                kVadSampleRate);
+            // A file upload is dst and nothing else. Read it before the lane:
+            // a missing file should not wait out another run, and the samples
+            // are what the lane then consumes. The sample-array path is the
+            // JSON request, already at kVadSampleRate.
+            if (!request->dst().empty()) {
+                task.audio_input = audiocpp_backend::read_audio_file(
+                    request->dst(), kVadSampleRate);
+            } else {
+                task.audio_input = audiocpp_backend::buffer_from_mono(
+                    std::vector<float>(request->audio().begin(), request->audio().end()),
+                    kVadSampleRate);
+            }
 
             // The lane is taken BEFORE session_for, not after. session_for
             // reads and writes an unsynchronised session cache and prepare()
