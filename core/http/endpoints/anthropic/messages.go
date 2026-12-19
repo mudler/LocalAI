@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -64,7 +65,7 @@ func MessagesEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, evalu
 		}
 
 		// Convert Anthropic messages to OpenAI format for internal processing
-		openAIMessages := convertAnthropicToOpenAIMessages(input)
+		openAIMessages := convertAnthropicMessages(input, cfg.InlineMedia())
 
 		// Convert Anthropic tools to internal Functions format
 		funcs, shouldUseFn := convertAnthropicTools(input, cfg)
@@ -977,10 +978,27 @@ func sendAnthropicError(c echo.Context, statusCode int, errorType, message strin
 // convertAnthropicToOpenAIMessages maps Anthropic messages to OpenAI ones. The
 // tool_result blocks of a user message become "tool" messages, so that the
 // model can tell the output of a tool from what the user says next.
+//
+// Only user messages carry images to the backend, so the ones a tool returns go
+// in the user message that follows its result. The backend gathers the images of
+// the whole conversation in the last user message: each result therefore names
+// its images by their position among all of them, and that message lists where
+// each one comes from.
 func convertAnthropicToOpenAIMessages(input *schema.AnthropicRequest) []schema.Message {
+	return convertAnthropicMessages(input, false)
+}
+
+// convertAnthropicMessages converts the conversation. With inlineImages the
+// images a tool returned stay in its result; otherwise they go in the user
+// message after it, for a backend that only takes images from user messages.
+func convertAnthropicMessages(input *schema.AnthropicRequest, inlineImages bool) []schema.Message {
 	var messages []schema.Message
 	// Tool names by call ID: a tool_result block only carries the ID.
 	toolNames := map[string]string{}
+	toolCallTexts := map[string]string{}
+	// Where each image of the conversation comes from, in order.
+	var imageSources []string
+	hasToolImages := false
 
 	// Add system message if present
 	if input.System != "" {
@@ -1009,6 +1027,7 @@ func convertAnthropicToOpenAIMessages(input *schema.AnthropicRequest) []schema.M
 			var stringImages []string
 			var toolCalls []schema.ToolCall
 			var toolResults []schema.Message
+			toolImages := false
 			toolCallIndex := 0
 
 			for _, block := range content {
@@ -1031,16 +1050,9 @@ func convertAnthropicToOpenAIMessages(input *schema.AnthropicRequest) []schema.M
 							openAIMsg.Reasoning = &combined
 						}
 					case "image":
-						// Handle image content
-						if source, ok := blockMap["source"].(map[string]any); ok {
-							if sourceType, ok := source["type"].(string); ok && sourceType == "base64" {
-								if data, ok := source["data"].(string); ok {
-									mediaType, _ := source["media_type"].(string)
-									// Format as data URI
-									dataURI := fmt.Sprintf("data:%s;base64,%s", mediaType, data)
-									stringImages = append(stringImages, dataURI)
-								}
-							}
+						if dataURI, ok := anthropicImageDataURI(blockMap); ok {
+							stringImages = append(stringImages, dataURI)
+							imageSources = append(imageSources, "sent by the user")
 						}
 					case "tool_use":
 						// Convert tool_use to ToolCall format
@@ -1055,6 +1067,7 @@ func convertAnthropicToOpenAIMessages(input *schema.AnthropicRequest) []schema.M
 							xlog.Warn("Failed to marshal tool input", "error", err)
 							inputJSON = []byte("{}")
 						}
+						toolCallTexts[toolID] = toolName + " " + truncateRunes(string(inputJSON), maxImageSourceRunes)
 
 						toolCalls = append(toolCalls, schema.ToolCall{
 							Index: toolCallIndex,
@@ -1076,6 +1089,7 @@ func convertAnthropicToOpenAIMessages(input *schema.AnthropicRequest) []schema.M
 						}
 
 						var resultText string
+						var resultImages []string
 						if resultContent, ok := blockMap["content"]; ok {
 							switch rc := anthropicContentBlocks(resultContent).(type) {
 							case string:
@@ -1084,9 +1098,14 @@ func convertAnthropicToOpenAIMessages(input *schema.AnthropicRequest) []schema.M
 								// Array of content blocks
 								for _, cb := range rc {
 									if cbMap, ok := cb.(map[string]any); ok {
-										if cbMap["type"] == "text" {
+										switch cbMap["type"] {
+										case "text":
 											if text, ok := cbMap["text"].(string); ok {
 												resultText += text
+											}
+										case "image":
+											if dataURI, ok := anthropicImageDataURI(cbMap); ok {
+												resultImages = append(resultImages, dataURI)
 											}
 										}
 									}
@@ -1098,13 +1117,27 @@ func convertAnthropicToOpenAIMessages(input *schema.AnthropicRequest) []schema.M
 							resultText = "Error: " + resultText
 						}
 						if msg.Role == "user" {
-							toolResults = append(toolResults, schema.Message{
-								Role:          "tool",
-								Name:          toolNames[toolUseID],
-								Content:       resultText,
-								StringContent: resultText,
-								ToolCallID:    toolUseID,
-							})
+							result := schema.Message{
+								Role:       "tool",
+								Name:       toolNames[toolUseID],
+								ToolCallID: toolUseID,
+							}
+							if inlineImages {
+								result.StringImages = resultImages
+								resultImages = nil
+							}
+							for _, image := range resultImages {
+								toolImages = true
+								stringImages = append(stringImages, image)
+								imageSources = append(imageSources, toolCallTexts[toolUseID])
+								if resultText != "" {
+									resultText += "\n"
+								}
+								resultText += fmt.Sprintf("[Image %d of the conversation, attached to a user message below]", len(imageSources))
+							}
+							result.Content = resultText
+							result.StringContent = resultText
+							toolResults = append(toolResults, result)
 						}
 					}
 				}
@@ -1115,6 +1148,11 @@ func convertAnthropicToOpenAIMessages(input *schema.AnthropicRequest) []schema.M
 			messages = append(messages, toolResults...)
 			if len(toolResults) > 0 && textContent == "" && len(stringImages) == 0 {
 				continue
+			}
+
+			hasToolImages = hasToolImages || toolImages
+			if toolImages && textContent == "" {
+				textContent = "[Images returned by the tools]"
 			}
 
 			openAIMsg.StringContent = textContent
@@ -1130,7 +1168,92 @@ func convertAnthropicToOpenAIMessages(input *schema.AnthropicRequest) []schema.M
 		messages = append(messages, openAIMsg)
 	}
 
+	if hasToolImages {
+		listImageSources(messages, imageSources)
+	}
+	if inlineImages {
+		sortToolResults(messages)
+	}
+
 	return messages
+}
+
+// sortToolResults puts each run of tool results in the order of the calls it
+// answers. Chat templates may do it on their own, and then the images, which
+// reach the model in the order of the messages, would change places.
+func sortToolResults(messages []schema.Message) {
+	position := map[string]int{}
+	for i := 0; i < len(messages); i++ {
+		if messages[i].Role != "tool" {
+			if messages[i].Role == "assistant" {
+				position = map[string]int{}
+				for n, call := range messages[i].ToolCalls {
+					position[call.ID] = n
+				}
+			}
+			continue
+		}
+		start, known := i, true
+		for ; i < len(messages) && messages[i].Role == "tool"; i++ {
+			_, ok := position[messages[i].ToolCallID]
+			known = known && ok
+		}
+		if run := messages[start:i]; known {
+			sort.SliceStable(run, func(a, b int) bool {
+				return position[run[a].ToolCallID] < position[run[b].ToolCallID]
+			})
+		}
+		i--
+	}
+}
+
+// maxImageSourceRunes bounds how much of a tool call's input names its images.
+const maxImageSourceRunes = 200
+
+// listImageSources ends the last user message, the one the backend attaches
+// every image to, with where each of them comes from.
+func listImageSources(messages []schema.Message, sources []string) {
+	for i := len(messages) - 1; i >= 0; i-- {
+		if messages[i].Role != "user" {
+			continue
+		}
+		var list strings.Builder
+		list.WriteString("[Images of the conversation, in order:")
+		for n, source := range sources {
+			fmt.Fprintf(&list, "\nImage %d: %s", n+1, source)
+		}
+		list.WriteString("]")
+
+		text := list.String()
+		if messages[i].StringContent != "" {
+			text = messages[i].StringContent + "\n" + text
+		}
+		messages[i].StringContent = text
+		messages[i].Content = text
+		return
+	}
+}
+
+func truncateRunes(text string, limit int) string {
+	runes := []rune(text)
+	if len(runes) <= limit {
+		return text
+	}
+	return string(runes[:limit]) + "…"
+}
+
+// anthropicImageDataURI returns the base64 image of an image block as a data URI.
+func anthropicImageDataURI(block map[string]any) (string, bool) {
+	source, ok := block["source"].(map[string]any)
+	if !ok || source["type"] != "base64" {
+		return "", false
+	}
+	data, ok := source["data"].(string)
+	if !ok {
+		return "", false
+	}
+	mediaType, _ := source["media_type"].(string)
+	return fmt.Sprintf("data:%s;base64,%s", mediaType, data), true
 }
 
 // convertAnthropicTools converts Anthropic tools to internal Functions format

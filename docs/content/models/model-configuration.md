@@ -903,6 +903,7 @@ and arrays are ignored). If a key appears in both, `metadata` wins:
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | `mmproj_use_gpu` / `mmproj_offload` | bool | `true` | Set `false` to keep the multimodal projector on CPU (saves VRAM at cost of speed). |
+| `inline_media` | bool | `false` | Put each image in the message it belongs to, also in a tool result, instead of all of them in the last user message. See [Several images in a conversation]({{%relref "/models/capabilities/vision/gpt-vision#several-images-in-a-conversation" %}}). |
 | `image_min_tokens` | int | `-1` | Minimum vision tokens per image. `-1` keeps the model default. |
 | `image_max_tokens` | int | `-1` | Maximum vision tokens per image. `-1` keeps the model default. |
 
