@@ -132,6 +132,10 @@ type RuntimeSettings struct {
 	// DistributedConfig.DiskHeadroomDisabled for UI clarity.
 	DistributedDiskHeadroomCheck *bool `json:"distributed_disk_headroom_check,omitempty"` // Reject nodes without room to store the model (default: true)
 
+	// Where models run when workers exist: auto, disabled or preferred. Read
+	// on every load, so a change needs no restart.
+	LocalInference *string `json:"local_inference,omitempty"`
+
 	// MCP connectors that users define in the chats. Read at each connection, so
 	// flipping it takes effect without a restart.
 	MCPConnectorsAllowPrivate *bool `json:"mcp_connectors_allow_private,omitempty"` // let them reach private network addresses (default: false)

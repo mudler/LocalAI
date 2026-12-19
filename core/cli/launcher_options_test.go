@@ -106,6 +106,7 @@ var launcherRuntimeFlags = map[string]string{
 	"galleries":                            "galleries",
 	"incognito":                            "incognito",
 	"incognito-max-level":                  "incognito_max_level",
+	"local-inference":                      "local_inference",
 	"lru-eviction-max-retries":             "lru_eviction_max_retries",
 	"lru-eviction-retry-interval":          "lru_eviction_retry_interval",
 	"max-active-backends":                  "max_active_backends",

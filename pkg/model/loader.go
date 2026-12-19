@@ -122,6 +122,8 @@ type ModelLoader struct {
 	loadLifecycleObserver func(BackendLoadEvent) (func(BackendLoadEvent), error)
 	remoteUnloader        RemoteModelUnloader
 	modelRouter           ModelRouter // distributed mode: route to remote node
+	placement             func() Placement
+	localPlacementMu      sync.Mutex
 	backendLogs           *BackendLogStore
 	backendLoggingEnabled atomic.Bool
 	// stoppingProcs marks backend processes that LocalAI is stopping on

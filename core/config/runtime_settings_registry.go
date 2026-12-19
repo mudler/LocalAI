@@ -633,6 +633,20 @@ var runtimeSettingsFields = []fieldSpec{
 		func(o *ApplicationConfig) bool { return !o.Distributed.DiskHeadroomDisabled },
 		func(o *ApplicationConfig, v bool) { o.Distributed.DiskHeadroomDisabled = !v }),
 
+	// Inference placement. Read per load by the fused router: no restart.
+	withApply(field("local_inference",
+		func(s *RuntimeSettings) **string { return &s.LocalInference },
+		func(o *ApplicationConfig) string { return o.EffectiveLocalInference() },
+		func(o *ApplicationConfig, v string) { o.LocalInference = v }),
+		func(o *ApplicationConfig, s *RuntimeSettings) bool {
+			if err := ValidateLocalInference(*s.LocalInference); err != nil {
+				xlog.Warn("invalid local_inference in runtime settings", "error", err)
+				return false
+			}
+			o.LocalInference = strings.ToLower(strings.TrimSpace(*s.LocalInference))
+			return true
+		}),
+
 	// MCP connectors: private network addresses are refused unless this is on.
 	// Read at each connection, so no restart.
 	field("mcp_connectors_allow_private",
