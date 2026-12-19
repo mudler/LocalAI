@@ -72,6 +72,7 @@ var notSwitches = map[string]string{
 	"LLAMA_LOCALAI_INT8_DENSE_FIRST":         "the first block of the int8 dense projections of 0122 (default 8), for tests and tuning",
 	"LLAMA_LOCALAI_IDLE_SAVE":                "backend-only A/B switch of the idle prompt save (0 saves a finished prompt to the RAM prompt cache when the next task takes the slot, as upstream); there is no model option",
 	"LLAMA_LOCALAI_SSM_CONV_HIST":            "backend-only A/B switch of 0140 (the prefill convolution of the rollback history layout that speculative decoding uses; 0 takes the unfused path); the switch of 0109 covers it too",
+	"LLAMA_LOCALAI_CKPT_HUGEPAGES":           "backend-only A/B switch of 0145 (huge pages on the host buffer of a batched state copy from the device, the checkpoint and prompt-cache saves; 0 leaves the pages alone, as upstream); there is no model option",
 	"LLAMA_LOCALAI_PF_TRACE":                 "logs each fire and image read of the prefill framework (0134), for debugging",
 	"LLAMA_LOCALAI_EXT_TRACE":                "prints one line per run of an extension op (localai.hc.pre) and the reason a model graph did not take it, for debugging and tests",
 	"LLAMA_LOCALAI_EXT_IMPL":                 "development selector of the ggml extension, hc.pre:old or hc.pre:new: new also takes the op on files that keep the down and inject weights in one tensor, old keeps the upstream nodes",

@@ -1,0 +1,100 @@
+Upstream-PR: none (LocalAI performance fix)
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+llama: ask for huge pages on the host buffer of a state save.
+A context checkpoint, a prompt-cache save and an idle save fill a host buffer
+that the server has just allocated and never touched. With 4 KiB pages every
+first touch costs a page fault, or the pinning of the page by cudaHostRegister
+when the copy comes from a CUDA device: about 25 ms for the 63 MiB state of a
+Qwen4 prompt checkpoint on a kernel whose transparent huge pages are set to
+madvise, with the GPU idle. madvise with MADV_HUGEPAGE on the buffer before
+the first byte is written lets the kernel back it with 2 MiB pages. The bytes
+of the state do not change. Linux only, and only a hint.
+LLAMA_LOCALAI_CKPT_HUGEPAGES=0 leaves the pages alone, as upstream does, for
+A/B tests.
+
+diff -ruN a/src/llama-context.cpp b/src/llama-context.cpp
+--- a/src/llama-context.cpp
++++ b/src/llama-context.cpp
+@@ -11,6 +11,7 @@
+ #include "llama-model.h"
+ #include "llama-moe-cache.h"
+ #include "localai-moe-stream.h" // LocalAI: MoE streaming engine (patches/0082)
++#include "localai-hugepages.h" // LocalAI: 0145
+ #include "llama-ext.h"
+ #include "llama-sampler.h"
+ #include "llama.h"
+@@ -4533,6 +4534,7 @@
+ }
+ 
+ size_t llama_context::state_get_data(uint8_t * dst, size_t size) {
++    localai_hugepages::hint(dst, size); // LocalAI: 0145
+     llama_io_write_host io(dst, size);
+     try {
+         return state_write_data(io);
+@@ -4573,6 +4575,7 @@
+     if (flags & LLAMA_STATE_SEQ_FLAGS_ON_DEVICE) {
+         io = std::make_unique<llama_io_write_device>(dst, size, mem_storage[seq_id]);
+     } else {
++        localai_hugepages::hint(dst, size); // LocalAI: 0145
+         io = std::make_unique<llama_io_write_host>(dst, size);
+     }
+ 
+diff -ruN a/src/localai-hugepages.h b/src/localai-hugepages.h
+--- a/src/localai-hugepages.h
++++ b/src/localai-hugepages.h
+@@ -0,0 +1,54 @@
++#pragma once
++
++// LocalAI: 0145. Huge pages for the host buffer of a state save.
++//
++// A context checkpoint, a prompt-cache save and an idle save fill a host buffer that the server has just allocated
++// and never touched. With 4 KiB pages every first touch costs a page fault, or the pinning of the page by
++// cudaHostRegister when the copy comes from a CUDA device: about 1.3 microseconds a page, 15 to 25 ms for the 63 MiB
++// state of a Qwen4 prompt checkpoint, with the GPU idle, on a kernel whose transparent huge pages are set to madvise.
++// madvise(MADV_HUGEPAGE) on the buffer before the first byte is written lets the kernel back it with 2 MiB pages. The
++// bytes of the state do not change. The call is Linux only and only a hint: a refusal is ignored.
++// LLAMA_LOCALAI_CKPT_HUGEPAGES=0 leaves the pages alone, as upstream does.
++
++#include <cstdint>
++#include <cstdlib>
++#include <cstring>
++
++#if defined(__linux__)
++#include <sys/mman.h>
++#include <unistd.h>
++#endif
++
++namespace localai_hugepages {
++
++static inline bool enabled() {
++    static const bool on = [] {
++        const char * s = std::getenv("LLAMA_LOCALAI_CKPT_HUGEPAGES");
++        return !s || (std::strcmp(s, "0") != 0 && std::strcmp(s, "off") != 0);
++    }();
++    return on;
++}
++
++// Returns 1 when the hint was given, 0 when the kernel refused it, -1 when it was not tried.
++static inline int hint(void * dst, size_t size) {
++#if defined(__linux__) && defined(MADV_HUGEPAGE)
++    // below this the pages cost less than a millisecond
++    constexpr uintptr_t min_span = 4u << 20;
++    if (dst == nullptr || !enabled()) {
++        return -1;
++    }
++    const uintptr_t pg = (uintptr_t) sysconf(_SC_PAGESIZE);
++    const uintptr_t b  = ((uintptr_t) dst + pg - 1) / pg * pg;
++    const uintptr_t e  = ((uintptr_t) dst + size) / pg * pg;
++    if (e <= b || e - b < min_span) {
++        return -1;
++    }
++    return madvise((void *) b, e - b, MADV_HUGEPAGE) == 0 ? 1 : 0;
++#else
++    (void) dst;
++    (void) size;
++    return -1;
++#endif
++}
++
++} // namespace localai_hugepages

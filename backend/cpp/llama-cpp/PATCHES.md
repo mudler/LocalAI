@@ -102,6 +102,7 @@ description. `patch` ignores all of it.
 | `0137-skip-mixed-cpu-pin.patch` | Decode speed of a model that runs on the GPU with its token table in host memory: ggml-org/llama.cpp#34579 pins the mixed-batch embedding path to the CPU, which adds a CPU split and a copy to every decode step (Qwen4-35B-A3B on Jetson Thor: 7% to 8% of tg128). The patch skips the pin. `LLAMA_LOCALAI_MIXED_CPU_PIN=1` restores the upstream pin, env only. A server that switches between mixed and plain batches rebuilds the graph once at the switch. Drop it when upstream makes the pin free in decode. |
 | `0138-idle-prompt-save.patch` | Server, every backend. When all slots are idle, save the finished prompt of each idle slot to the RAM prompt cache at once, instead of when the next task takes the slot (stock llama.cpp saves in front of that task's first ubatch: 28 ms for the 76 MiB state of Qwen4 on DGX Spark, 12 ms on Jetson Thor). The cache holds the same state, so the output is identical. On when unset. `LLAMA_LOCALAI_IDLE_SAVE=0` keeps the upstream order; it is a backend-only A/B switch with no model option. Rules below. |
 | `0140-cuda-ssm-conv-hist-prefill.patch` | CUDA, NVIDIA SM80, SM120, SM121 and SM110. Fuse the prefill convolution of the rollback layout too. With drafting on (MTP), a recurrent layer keeps the history of its conv columns, and 0109 did not cover that layout: every prompt ubatch of a Qwen4 model ran an unfused concat, a copy, a transpose and the slow long-token convolution (about 4.5% of a 16,384-token prompt). The same tile kernel now reads the window from the history and stores the last columns back in place. Same arithmetic as 0109, so the output is identical. The switch of 0109 covers it; `LLAMA_LOCALAI_SSM_CONV_HIST=0` turns off only this layout, a backend-only A/B switch with no model option. Rules below. |
+| `0145-ckpt-hugepages.patch` | llama.cpp library, all hosts with Linux transparent huge pages set to `madvise`. Ask for huge pages (`madvise` with `MADV_HUGEPAGE`) on the host buffer of a state save before its first byte is written: the context checkpoint taken at the end of every prompt (two per request), the prompt-cache save and the idle save of 0138. The buffer is fresh and never touched, and with 4 KiB pages its first touch costs a page fault, or the pinning by `cudaHostRegister` of the batched copy, about 24 ms for the 63 MiB checkpoint of a Qwen4 prompt on NVIDIA GB10. The bytes of the state do not change, so the output is identical. Linux only and a hint only. `LLAMA_LOCALAI_CKPT_HUGEPAGES=0` turns it off, a backend-only A/B switch with no model option. Rules below. |
 | `ggml-ext/core/localai-ext-switches.h` | The ggml extension (`ggml-ext/`, our own source files, not a patch) and its first operation `localai.hc.pre`, CUDA, prompt processing (32 tokens or more) of qwen4exp (Qwen4) models whose hyper-connection mix has split `hc_*_down` and `hc_*_inject` tensors (the public NVFP4 file). The model builder emits one node for the norm, the down and inject matmuls, the silu, the gate and the stream mix, in place of the upstream nodes. Output equal to the upstream nodes on GB10 and Jetson Thor (the arithmetic of 0097 and 0117 and the matmul of the MMQ path). Automatic when unset: on for NVIDIA GB10 and Jetson Thor. `LLAMA_LOCALAI_EXT_HC_PRE=0` (`localai_ext_hc_pre:false`) builds the upstream nodes, `LLAMA_LOCALAI_EXT_HC_PRE=1` (`localai_ext_hc_pre:true`) runs it on every NVIDIA GPU. Files with the merged `hc_*_down_inject` tensor keep 0097, 0116 and 0117 unless `LLAMA_LOCALAI_EXT_IMPL=hc.pre:new` asks for the new node. Rules below. |
 
 ## Runtime switches
@@ -7003,6 +7004,39 @@ each of the 20 replies is the same with the switch at 0 and 1, in all three roun
 three requests change from run to run, with the switch at 0 as well as at 1, so
 the switch does not cause it.
 
+## Rules for 0145 (huge pages for the host buffer of a state save)
+
+- Scope: `llama_context::state_get_data` and `state_seq_get_data` (host path only; the on-device path is not touched), in `src/llama-context.cpp`, with the helper `src/localai-hugepages.h`. The call is made on the destination of a save before the first write. Spans under 4 MiB are left alone, and the range is cut inward to whole pages, so no byte outside the buffer is touched.
+- It is a hint. A kernel with huge pages set to `never`, a refusal and a non-Linux host (`__linux__` and `MADV_HUGEPAGE` guard it, so MinGW and macOS compile it out) all take the upstream path.
+- Exactness: it changes the memory backing of the destination only. Checkpoint hash, full-state hash, logits hash before and after a restore, and the hash of a second save after the restore are equal with the switch at 0 and 1, at 4,096 and 16,384 tokens on NVIDIA GB10 and Jetson Thor. The replies and the cache token counts of 14 requests in each of 3 rounds do not differ.
+- Switch: `LLAMA_LOCALAI_CKPT_HUGEPAGES=0` or `off` turns it off. On by default, because it is exact and measured faster. There is no model option; the name is in `notSwitches` of `patches_test.go`. Test: `tests/ckpt-hugepages.sh`.
+- Do not add a persistent pinned staging buffer in front of this (measured, below), and do not drop the second save: the two saves of a request are the upstream design (the offsets `4 + n_ubatch` and `4` from the end of the prompt) and hold different states.
+- Interplay: the prompt cache (`--cache-ram`), paged serving and the idle save of 0138 all reach the same two functions, so they gain too; 0140 (rollback layout) is not involved.
+- Numbering: 0145. The pin lane uses 0141 and 0144, and the N1 branch will use 0146 and 0147; gaps are fine. The patch touches `src/llama-context.cpp` only, near the includes and in the two save functions.
+
+### Measured (December 2026, pin `80ca635e1`, public NVFP4 Qwen4-35B-A3B file, LocalAI-like flags: unified KV, `--cache-ram 4096`, idle save, 32 checkpoints of at least 256 tokens)
+
+Upstream makes 2 checkpoint saves per request. On GB10 each one takes 24 ms (63 MiB), the idle save 62 ms (164 MiB) at 4,096 tokens and 154 ms (464 MiB) at 16,384, and a restore 8.3 ms. With the hint: 7.6, 20, 62 and 7.3 ms. A bare process with a fresh buffer: 23.5 ms, 9.55 ms with the hint, 8 ms with a reused buffer. On Jetson Thor (huge pages already `always`) the saves take 7.35 ms with and without the hint (3.3 ms with a reused buffer is the most any buffer trick can give there).
+
+Median server prompt time, `prompt_ms`, three alternated rounds on GB10, upstream then hint, change per round:
+
+| Scenario | Round 1 | Round 2 | Round 3 | Change % |
+|---|---|---|---|---|
+| No reuse, 4,096 | 1201.7 / 1170.6 | 1203.3 / 1183.5 | 1204.2 / 1178.9 | -2.6, -1.6, -2.1 |
+| No reuse, 16,384 | 4437.6 / 4384.4 | 4437.9 / 4441.6 | 4454.4 / 4439.8 | -1.2, +0.1, -0.3 |
+| Reuse 4,096, first request | 1176.1 / 1126.6 | 1166.4 / 1150.1 | 1170.3 / 1145.5 | -4.2, -1.4, -2.1 |
+| Reuse 4,096, second (restore) | 156.1 / 130.9 | 159.8 / 129.1 | 160.9 / 127.8 | -16.1, -19.2, -20.6 |
+| Reuse 4,096, third (restore) | 112.0 / 81.0 | 105.6 / 92.4 | 110.2 / 83.0 | -27.7, -12.5, -24.6 |
+| Reuse 16,384, first request | 4443.9 / 4384.5 | 4435.9 / 4467.7 | 4459.1 / 4441.0 | -1.3, +0.7, -0.4 |
+| Reuse 16,384, second (restore) | 159.3 / 126.0 | 152.2 / 126.3 | 155.6 / 127.1 | -20.9, -17.0, -18.3 |
+| Reuse 16,384, third (restore) | 59.8 / 45.0 | 58.5 / 43.5 | 59.4 / 44.8 | -24.8, -25.6, -24.7 |
+
+Six of the eight cells are faster in every round. In the other two one round is not (no reuse 16,384 round 2 +0.1%, reuse 16,384 first request round 2 +0.7%), both inside the noise of a 4.4 s prompt. The reply text of all 14 labels and the token counts do not differ.
+
+Jetson Thor, same three rounds, 14 labels: neutral. No-reuse prompts change by -0.3 to +0.2%, first requests by -0.5 to +0.3%; the restore requests (140 to 250 ms) swing from -3.1% to +9.1% in both directions, which is the noise of that size on this device (the first run of the arms, before the final build, swung the same way). The replies, token counts and hashes are identical. The hint is not faster on Thor, so on Thor the patch is a no-op that costs one `madvise` call per save.
+
+Not carried: a persistent pinned staging buffer (`cudaHostAlloc`, copy per chunk, then `memcpy` to the checkpoint). On Thor it was exact and 1 to 7% faster on restores, but only 0.15% per request. On GB10 it was slower in the server (checkpoint save 33.5 ms against 24.3 ms, because the `memcpy` takes the page faults the registration had taken; no-reuse +1.8% and +1.3% at 4,096 tokens, +0.9% and +0.3% at 16,384, restore requests +7 to +20%). The same huge-page hint placed inside `batch-copy.cu`, after the save has started to write, did not help on GB10 (23.5 ms against 23.2 ms); so the hint goes before the first byte is written (the cause was not isolated further). This closes the "pinned staging was not tried" line of the previous section.
+
 ## Measured and not carried (host registration of the batched state copy, December 2026)
 
 `ggml_cuda_batch_copy_mapping` (`ggml-cuda/batch-copy.cu`, upstream) registers the
@@ -7036,9 +7070,8 @@ The direct copy is 2 to 17 ms slower in all 12 pairs, with the same reply hashes
 (LocalAI auto drafting on GB10 differs between runs, as without the change). The
 20 ms in the server is not the registration call alone: the same call takes 2.2 ms
 (Thor) and 5 to 8 ms (GB10) in a bare process with a fresh 64 MiB vector. Not
-carried. Pinned staging was not tried: in the standalone test it saves 4 ms on
-GB10 and costs 1 ms on Thor, and the direct copy, which was the fastest there,
-lost in the server.
+carried. Pinned staging was tried later and not carried either, and what removes
+the cost is 0145 (see Rules for 0145).
 
 ## Rules for 0140 (CUDA convolution during prefill, rollback layout)
 
