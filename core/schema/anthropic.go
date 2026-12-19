@@ -122,6 +122,7 @@ type AnthropicImageSource struct {
 	Type      string `json:"type"`
 	MediaType string `json:"media_type"`
 	Data      string `json:"data"`
+	URL       string `json:"url,omitempty"`
 }
 
 // AnthropicResponse represents a response from the Anthropic Messages API

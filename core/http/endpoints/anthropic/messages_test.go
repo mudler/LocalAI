@@ -128,6 +128,16 @@ var _ = Describe("Typed inbound conversion", func() {
 		Expect(msgs[1].StringImages).To(Equal([]string{"data:image/png;base64,AA==", "data:image/jpeg;base64,AQ=="}))
 		Expect(req.Messages[0].Content).To(Equal(blocks))
 	})
+
+	It("preserves a typed image sent by url", func() {
+		blocks := []schema.AnthropicContentBlock{{Type: "text", Text: "first"}, {Type: "image", Source: &schema.AnthropicImageSource{Type: "url", URL: "https://example.com/cat.png"}}, {Type: "text", Text: "second"}}
+		req := &schema.AnthropicRequest{Messages: []schema.AnthropicMessage{{Role: "user", Content: blocks}}}
+		msgs := convertAnthropicToOpenAIMessages(req)
+		Expect(msgs).To(HaveLen(1))
+		Expect(msgs[0].StringContent).To(Equal("firstsecond"))
+		Expect(msgs[0].StringImages).To(Equal([]string{"https://example.com/cat.png"}))
+		Expect(req.Messages[0].Content).To(Equal(blocks))
+	})
 })
 
 var _ = Describe("Anthropic tool results inbound", func() {
@@ -175,6 +185,15 @@ var _ = Describe("Anthropic tool results inbound", func() {
 		Expect(msgs).To(HaveLen(4))
 		Expect(msgs[3].Role).To(Equal("user"))
 		Expect(msgs[3].StringImages).To(Equal([]string{"data:image/png;base64,AA=="}))
+	})
+
+	It("keeps an image sent by url in the user message", func() {
+		msgs := convert(
+			map[string]any{"type": "text", "text": "What is in this picture?"},
+			map[string]any{"type": "image", "source": map[string]any{"type": "url", "url": "https://example.com/cat.png"}})
+		Expect(msgs).To(HaveLen(3))
+		Expect(msgs[2].Role).To(Equal("user"))
+		Expect(msgs[2].StringImages).To(Equal([]string{"https://example.com/cat.png"}))
 	})
 })
 
