@@ -35,6 +35,9 @@ func FaceIdentifyEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, a
 		if !ok || cfg == nil {
 			return echo.ErrBadRequest
 		}
+		if err := validateIdentifyThreshold(input.Threshold); err != nil {
+			return err
+		}
 
 		img, err := decodeImageInput(input.Img)
 		if err != nil {
@@ -77,4 +80,14 @@ func FaceIdentifyEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, a
 		}
 		return c.JSON(http.StatusOK, response)
 	}
+}
+
+// validateIdentifyThreshold rejects a negative distance cutoff. Cosine
+// distances are never negative, so such a threshold can match nothing, and
+// the confidence derived from it is pinned at 100 for every candidate.
+func validateIdentifyThreshold(threshold float32) error {
+	if threshold < 0 {
+		return echo.NewHTTPError(http.StatusBadRequest, "invalid value for 'threshold': must not be negative")
+	}
+	return nil
 }
