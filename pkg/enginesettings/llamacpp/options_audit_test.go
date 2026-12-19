@@ -20,6 +20,8 @@ const grpcServer = "../../../backend/cpp/llama-cpp/grpc-server.cpp"
 var notFields = map[string]string{
 	"localai_auto_mtp": "runtime-only origin of the embedded MTP default",
 	"draft_ctx_size":   "ignored by the backend: the draft uses the context size of the model",
+	"ban_scripts":      "model config text (script names or code point ranges to ban), not a runtime tuning setting",
+	"logit_bias_file":  "model config path to a logit bias file, not a runtime tuning setting",
 }
 
 var _ = Describe("the options the llama.cpp backend reads", func() {
