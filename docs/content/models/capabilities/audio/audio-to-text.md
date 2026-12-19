@@ -174,6 +174,27 @@ data: [DONE]
 
 Backends that do not natively stream tokens fall back to emitting one delta plus a done event with the full text - the SSE contract is identical either way.
 
+## Skipping silence with the whisper backend (`vad_model`)
+
+By default Whisper decodes the whole file, silence included. That costs time, and silence is where Whisper tends to invent text. Name a [Silero VAD](https://github.com/snakers4/silero-vad) model in the `vad_model` option to transcribe the speech only:
+
+```yaml
+name: whisper-1
+backend: whisper
+parameters:
+  model: ggml-large-v3-turbo-q5_0.bin
+options:
+- vad_model:ggml-silero-v6.2.0.bin   # resolved against the models directory
+```
+
+The file must be in whisper.cpp's ggml format: take one from [`ggml-org/whisper-vad`](https://huggingface.co/ggml-org/whisper-vad), or install the gallery entry `silero-vad-ggml` and name its `ggml-silero-v5.1.2.bin`. A path that is wrong fails the load of the model.
+
+- Segment timestamps and `duration` stay relative to the whole file.
+- The language is detected from the speech, not from silence at the start of the file.
+- A file without speech gives an empty text and no `language`.
+
+The option applies to every request to the model, streaming included. To choose per request, define two models with the same `model` file, one with the option and one without.
+
 ## Using the llama-cpp backend with an audio-capable model
 
 Any GGUF model whose `mmproj` contains an audio encoder can be used for transcription via the `llama-cpp` backend. This reuses the model's own audio front-end rather than shelling out to whisper.cpp, which is useful when you want a single backend serving both chat-with-audio and transcription.

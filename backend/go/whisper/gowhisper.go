@@ -19,7 +19,7 @@ import (
 )
 
 var (
-	CppLoadModel                 func(modelPath string) int
+	CppLoadModel                 func(modelPath string, vadModelPath string) int
 	CppLoadModelVAD              func(modelPath string) int
 	CppVAD                       func(pcmf32 []float32, pcmf32Size uintptr, segsOut unsafe.Pointer, segsOutLen unsafe.Pointer) int
 	CppTranscribe                func(threads uint32, lang string, translate bool, diarize bool, pcmf32 []float32, pcmf32Len uintptr, segsOutLen unsafe.Pointer, prompt string) int
@@ -114,10 +114,16 @@ type Whisper struct {
 
 func (w *Whisper) Load(opts *pb.ModelOptions) error {
 	vadOnly := false
+	vadModel := ""
 
 	for _, oo := range opts.Options {
 		if oo == "vad_only" {
 			vadOnly = true
+		} else if path, ok := strings.CutPrefix(oo, "vad_model:"); ok {
+			vadModel = strings.TrimSpace(path)
+			if vadModel != "" && !filepath.IsAbs(vadModel) {
+				vadModel = filepath.Join(opts.ModelPath, vadModel)
+			}
 		} else {
 			fmt.Fprintf(os.Stderr, "Unrecognized option: %v\n", oo)
 		}
@@ -131,11 +137,14 @@ func (w *Whisper) Load(opts *pb.ModelOptions) error {
 		return nil
 	}
 
-	if ret := CppLoadModel(opts.ModelFile); ret != 0 {
+	switch ret := CppLoadModel(opts.ModelFile, vadModel); ret {
+	case 0:
+		return nil
+	case 2:
+		return fmt.Errorf("Failed to load vad_model %q: it must be a Silero VAD model in ggml format", vadModel)
+	default:
 		return fmt.Errorf("Failed to load Whisper transcription model")
 	}
-
-	return nil
 }
 
 func (w *Whisper) VAD(req *pb.VADRequest) (pb.VADResponse, error) {

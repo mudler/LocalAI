@@ -1,11 +1,14 @@
 #include "gowhisper.h"
 #include "ggml-backend.h"
 #include "whisper.h"
+#include <algorithm>
 #include <atomic>
+#include <string>
 #include <vector>
 
 static struct whisper_vad_context *vctx;
 static struct whisper_context *ctx;
+static std::string vad_model;
 static std::vector<float> flat_segs;
 
 static std::atomic<int> g_abort{0};
@@ -73,9 +76,22 @@ static void ggml_log_cb(enum ggml_log_level level, const char *log,
   fflush(stderr);
 }
 
-int load_model(const char *const model_path) {
+int load_model(const char *const model_path, const char *const vad_model_path) {
   whisper_log_set(ggml_log_cb, nullptr);
   ggml_backend_load_all();
+
+  vad_model = vad_model_path;
+  if (!vad_model.empty()) {
+    // whisper_full() opens this file on the first request. Opening it here
+    // makes a wrong path fail the load instead of every transcription.
+    struct whisper_vad_context *probe = whisper_vad_init_from_file_with_params(
+        vad_model_path, whisper_vad_default_context_params());
+    if (probe == nullptr) {
+      fprintf(stderr, "error: Failed to init VAD model: %s\n", vad_model_path);
+      return 2;
+    }
+    whisper_vad_free(probe);
+  }
 
   struct whisper_context_params cparams = whisper_context_default_params();
 
@@ -158,6 +174,8 @@ int transcribe(uint32_t threads, char *lang, bool translate, bool tdrz,
   wparams.print_progress = true;
   wparams.tdrz_enable = tdrz;
   wparams.initial_prompt = prompt;
+  wparams.vad = !vad_model.empty();
+  wparams.vad_model_path = vad_model.c_str();
 
   // Reset stale abort flag from any prior cancelled call, then install the
   // ggml abort hook so a subsequent set_abort(1) from Go aborts the next
@@ -194,9 +212,30 @@ const char *get_segment_text(int i) {
   return whisper_full_get_segment_text(ctx, i);
 }
 
-int64_t get_segment_t0(int i) { return whisper_full_get_segment_t0(ctx, i); }
+// With VAD, whisper.cpp joins the stretches of speech with a 0.1 s pause and
+// maps that pause onto all the silence it cut out. A segment boundary inside
+// the pause then lands anywhere in the silence, so both getters move it to the
+// speech it belongs to.
+int64_t get_segment_t0(int i) {
+  int64_t t0 = whisper_full_get_segment_t0(ctx, i);
+  for (int s = 0; s < whisper_full_n_vad_segments(ctx); s++) {
+    if (t0 < whisper_full_get_vad_segment_t1(ctx, s)) {
+      return std::max(t0, whisper_full_get_vad_segment_t0(ctx, s));
+    }
+  }
+  return t0;
+}
 
-int64_t get_segment_t1(int i) { return whisper_full_get_segment_t1(ctx, i); }
+int64_t get_segment_t1(int i) {
+  int64_t t1 = whisper_full_get_segment_t1(ctx, i);
+  for (int s = whisper_full_n_vad_segments(ctx) - 1; s >= 0; s--) {
+    if (t1 > whisper_full_get_vad_segment_t0(ctx, s)) {
+      t1 = std::min(t1, whisper_full_get_vad_segment_t1(ctx, s));
+      return std::max(t1, get_segment_t0(i));
+    }
+  }
+  return t1;
+}
 
 int n_tokens(int i) { return whisper_full_n_tokens(ctx, i); }
 
@@ -211,6 +250,11 @@ bool get_segment_speaker_turn_next(int i) {
 // Language of the last whisper_full() run. When no language was requested
 // this is the one whisper.cpp auto-detected. Returns "" when no id is known.
 const char *get_detected_language() {
+  // Without any speech whisper_full() returns before the detection, and the id
+  // is still the one of an earlier run.
+  if (!vad_model.empty() && whisper_full_n_vad_segments(ctx) == 0) {
+    return "";
+  }
   int id = whisper_full_lang_id(ctx);
   if (id < 0) {
     return "";
