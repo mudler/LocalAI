@@ -121,14 +121,13 @@ index 087ab16ac..2af5892b1 100644
  
  #include <type_traits>
  
-@@ -1704,7 +1705,9 @@ bool ggml_cuda_should_use_mmq_few(const ggml_tensor * src0, const ggml_tensor *
-     const bool fp4       = !ids && mmq_few_use_fp4(src0->type, prec_requested, cc);
-     const int  min_ncols = localai_mmq_few_start_min_ncols(src0->type, ids != nullptr, cc, // LocalAI: per-GPU start (0015)
-         ggml_cuda_mmq_few_min_ncols(src0->type, cc, src0->ne[0], ids != nullptr, fp4)); // LocalAI
--    if (min_ncols == 0 || ncols < min_ncols || ncols > MMQ_FEW_MAX_NCG*MMQ_FEW_NCOLS) {
-+    // LocalAI 0121: MUL_MAT_ID takes more tokens than the column groups of MUL_MAT
-+    const int max_ncols = ids ? localai_moe_groups_few_max_tokens(cc, MMQ_FEW_MAX_NCG*MMQ_FEW_NCOLS) : MMQ_FEW_MAX_NCG*MMQ_FEW_NCOLS;
-+    if (min_ncols == 0 || ncols < min_ncols || ncols > max_ncols) {
+@@ -1726,7 +1727,8 @@ bool ggml_cuda_should_use_mmq_few(const ggml_tensor * src0, const ggml_tensor *
+             ggml_cuda_mmq_prec_src1_supported(prec_requested) &&
+             ggml_cuda_mmq_get_prec_src1(GGML_TYPE_MXFP4, prec_requested, cc) == GGML_PREC_Q4)
+         ? 2*MMQ_FEW_NCOLS : MMQ_FEW_MAX_NCG*MMQ_FEW_NCOLS;
+-    if (min_ncols == 0 || ncols < min_ncols || ncols > max_ncols) {
++    // LocalAI 0121: MUL_MAT_ID takes more tokens than the column groups of MUL_MAT (max_ncols is that value for ids)
++    if (min_ncols == 0 || ncols < min_ncols || ncols > (ids ? localai_moe_groups_few_max_tokens(cc, max_ncols) : max_ncols)) {
          return false;
      }
      // MUL_MAT: the src1 quantizer launches ne12*ne13 CUDA blocks in z, the limit is 65535

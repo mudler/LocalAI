@@ -1,0 +1,20 @@
+Upstream-PR: none (compile fix)
+Adapted-by: Ettore Di Giacinto <mudler@localai.io>
+
+Build fix for src/models/moshi.cpp at the pin d01252fb5 (and 50e24fd01):
+create_memory() does `new llama_kv_cache(...)`, but the file only includes
+"models.h", which declares llama_kv_cache without its definition. The
+translation unit fails with "expected type-specifier before llama_kv_cache".
+Includes llama-kv-cache.h like the other models that build their own cache
+(deepseek32.cpp, dflash.cpp). Drop this patch when the pin includes the header
+in moshi.cpp.
+
+diff --git a/src/models/moshi.cpp b/src/models/moshi.cpp
+--- a/src/models/moshi.cpp
++++ b/src/models/moshi.cpp
+@@ -1,4 +1,5 @@
+ #include "models.h"
++#include "llama-kv-cache.h"
+ 
+ // backbone of the Moshi family (e.g. Hibiki): one position per audio frame, the input rows (text + audio codes)
+ // are built by mtmd, the head predicts the next text token. Every layer attends to the same sliding window, see create_memory().

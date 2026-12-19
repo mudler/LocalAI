@@ -302,7 +302,7 @@ diff --git a/tools/server/server-queue.cpp b/tools/server/server-queue.cpp
 index ee7f9e733..05b4969b1 100644
 --- a/tools/server/server-queue.cpp
 +++ b/tools/server/server-queue.cpp
-@@ -76,6 +76,7 @@ int server_queue::post(std::vector<server_task> && tasks, bool front) {
+@@ -77,6 +77,7 @@
  void server_queue::defer(server_task && task) {
      std::unique_lock<std::mutex> lock(mutex_tasks);
      QUE_DBG("defer task, id = %d\n", task.id);
@@ -310,29 +310,43 @@ index ee7f9e733..05b4969b1 100644
      queue_tasks_deferred.push_back(std::move(task));
      time_last_task = ggml_time_ms();
      condition_tasks.notify_one();
-@@ -95,6 +96,22 @@ void server_queue::pop_deferred_task(int id_slot) {
-         if (it->id_slot != -1 && it->id_slot != id_slot) {
-             continue;
-         }
-+        if (order_enabled) {
-+            // LocalAI paged serving: class with aging, then fewest uncached tokens, then arrival
-+            const int64_t now = ggml_time_us();
-+            auto key = [&](const server_task & t) {
-+                serving_policy::wait_key k;
-+                k.klass      = t.priority;
-+                k.id         = t.id;
-+                k.t_wait_us  = now - t.t_queued_us;
-+                k.n_uncached = t.n_uncached_hint >= 0 ? t.n_uncached_hint : t.n_tokens();
-+                return k;
-+            };
-+            if (best == queue_tasks_deferred.end() || serving_policy::goes_before(key(*it), key(*best), order)) {
-+                best = it;
+@@ -92,13 +93,29 @@
+     std::unique_lock<std::mutex> lock(mutex_tasks);
+     QUE_DBG("pop %zu deferred tasks, id_slot = %d\n", queue_tasks_deferred.size(), id_slot);
+ 
+-    // highest priority first, then the task that asks for this slot, then the oldest (stable)
+-    std::stable_sort(queue_tasks_deferred.begin(), queue_tasks_deferred.end(), [&](const server_task & a, const server_task & b) {
+-        if (a.priority != b.priority) {
+-            return a.priority > b.priority;
+-        }
+-        return a.id_slot == id_slot && b.id_slot != id_slot;
+-    });
++    if (order_enabled) {
++        // LocalAI paged serving: class with aging, then fewest uncached tokens, then arrival
++        const int64_t now = ggml_time_us();
++        auto key = [&](const server_task & t) {
++            serving_policy::wait_key k;
++            k.klass      = t.priority;
++            k.id         = t.id;
++            k.t_wait_us  = now - t.t_queued_us;
++            k.n_uncached = t.n_uncached_hint >= 0 ? t.n_uncached_hint : t.n_tokens();
++            return k;
++        };
++        std::stable_sort(queue_tasks_deferred.begin(), queue_tasks_deferred.end(), [&](const server_task & a, const server_task & b) {
++            return serving_policy::goes_before(key(a), key(b), order);
++        });
++    } else {
++        // highest priority first, then the task that asks for this slot, then the oldest (stable)
++        std::stable_sort(queue_tasks_deferred.begin(), queue_tasks_deferred.end(), [&](const server_task & a, const server_task & b) {
++            if (a.priority != b.priority) {
++                return a.priority > b.priority;
 +            }
-+            continue;
-+        }
-         if (best == queue_tasks_deferred.end() ||
-                 it->priority > best->priority ||
-                 (it->priority == best->priority && it->id_slot == id_slot && best->id_slot != id_slot)) {
++            return a.id_slot == id_slot && b.id_slot != id_slot;
++        });
++    }
+ 
+     queue_tasks.insert(queue_tasks.begin(),
+             std::make_move_iterator(queue_tasks_deferred.begin()),
 diff --git a/tools/server/server-queue.h b/tools/server/server-queue.h
 index 9a5f5c27e..3de8e6810 100644
 --- a/tools/server/server-queue.h
