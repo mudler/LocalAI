@@ -6,7 +6,7 @@ aliases:
   - "/getting-started/windows/"
 ---
 
-LocalAI runs natively on Windows. It uses pre-built backend images packaged as OCI tarballs, so you do not need WSL, Docker Desktop or MSYS2 to run it. The llama.cpp backend is the first backend with native Windows support. Other backends are not available on Windows yet.
+LocalAI runs natively on Windows. It uses pre-built backend images packaged as OCI tarballs, so you do not need WSL, Docker Desktop or MSYS2 to run it. The llama.cpp backend runs models on this computer. To use models on another server instead, such as OpenAI, Anthropic or another LocalAI, add a [remote]({{% relref "/administration/remotes" %}}): its backends (`cloud-proxy` and `localai-proxy`) have a native Windows build too. Other backends are not available on Windows yet.
 
 To install and run LocalAI with a window and a tray icon instead of PowerShell, use the [desktop app]({{% relref "/start/install/desktop" %}}#install-on-windows). It downloads `local-ai.exe` for you, checks its checksum, starts it and updates it.
 
