@@ -47,7 +47,7 @@ test('a generated tile carries a white line glyph, and a different glyph draws a
   assert.ok(!mail.equals(tileIcon([52, 99, 160], 'hash')))
   assert.ok(tileIcon([1, 2, 3], 'no-such-glyph').equals(tileIcon([1, 2, 3], 'app')), 'an unknown glyph name draws the plain one')
   assert.ok(mail.length < 256 * 1024)
-  for (const name of ['mail', 'memory', 'calendar', 'contacts', 'web', 'hash', 'send', 'chat', 'branch', 'home', 'play', 'screen', 'app']) assert.ok(GLYPHS[name], name)
+  for (const name of ['mail', 'memory', 'calendar', 'contacts', 'web', 'hash', 'send', 'chat', 'branch', 'home', 'play', 'screen', 'document', 'app']) assert.ok(GLYPHS[name], name)
 })
 
 test('a committed icon.png next to src is copied unchanged and no square is generated', async () => {
