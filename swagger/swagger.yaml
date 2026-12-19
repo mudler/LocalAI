@@ -16754,6 +16754,10 @@ definitions:
     type: object
   schema.ChatsProject:
     properties:
+      access:
+        allOf:
+        - $ref: '#/definitions/schema.ChatsProjectAccess'
+        description: Access declares OIDC group access grants for the project.
       agent_count:
         description: AgentCount is the number of saved agents that belong to the project.
         type: integer
@@ -16808,6 +16812,21 @@ definitions:
           is broken.
         type: string
       updated:
+        type: string
+    type: object
+  schema.ChatsProjectAccess:
+    properties:
+      groups:
+        items:
+          $ref: '#/definitions/schema.ChatsProjectAccessGrant'
+        type: array
+    type: object
+  schema.ChatsProjectAccessGrant:
+    properties:
+      mode:
+        description: read or write
+        type: string
+      name:
         type: string
     type: object
   schema.ChatsProjectAgent:
@@ -16991,6 +17010,8 @@ definitions:
     type: object
   schema.ChatsProjectWrite:
     properties:
+      access:
+        $ref: '#/definitions/schema.ChatsProjectAccess'
       attached:
         $ref: '#/definitions/schema.ChatsProjectDefaults'
       defaults:

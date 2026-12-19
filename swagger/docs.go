@@ -50968,6 +50968,14 @@ const docTemplate = `{
         "schema.ChatsProject": {
             "type": "object",
             "properties": {
+                "access": {
+                    "description": "Access declares OIDC group access grants for the project.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/schema.ChatsProjectAccess"
+                        }
+                    ]
+                },
                 "agent_count": {
                     "description": "AgentCount is the number of saved agents that belong to the project.",
                     "type": "integer"
@@ -51020,6 +51028,29 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "updated": {
+                    "type": "string"
+                }
+            }
+        },
+        "schema.ChatsProjectAccess": {
+            "type": "object",
+            "properties": {
+                "groups": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsProjectAccessGrant"
+                    }
+                }
+            }
+        },
+        "schema.ChatsProjectAccessGrant": {
+            "type": "object",
+            "properties": {
+                "mode": {
+                    "description": "read or write",
+                    "type": "string"
+                },
+                "name": {
                     "type": "string"
                 }
             }
@@ -51286,6 +51317,9 @@ const docTemplate = `{
         "schema.ChatsProjectWrite": {
             "type": "object",
             "properties": {
+                "access": {
+                    "$ref": "#/definitions/schema.ChatsProjectAccess"
+                },
                 "attached": {
                     "$ref": "#/definitions/schema.ChatsProjectDefaults"
                 },

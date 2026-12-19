@@ -239,6 +239,7 @@ trigger and the binding stay, and work again when the feature is given back.
 | `LOCALAI_OIDC_ISSUER` | | OIDC issuer URL for auto-discovery (e.g. `https://accounts.google.com`) |
 | `LOCALAI_OIDC_CLIENT_ID` | | OIDC Client ID (auto-enables auth when set) |
 | `LOCALAI_OIDC_CLIENT_SECRET` | | OIDC Client Secret |
+| `LOCALAI_OIDC_GROUPS_CLAIM` | `groups` | Name of the OIDC claim that carries the user's group names (see [OIDC groups and project access](#oidc-groups-and-project-access)) |
 | `LOCALAI_BASE_URL` | | Base URL for OAuth callbacks (e.g. `http://localhost:8080`) |
 | `LOCALAI_ADMIN_EMAIL` | | Verified OAuth/OIDC email address to auto-promote; does not reserve bootstrap admin (the first account is admin) |
 | `LOCALAI_AUTH_LEGACY_OWNER` | | Email address of the account that keeps the root storage area (data created while auth was off) |
@@ -613,6 +614,31 @@ LOCALAI_OIDC_ISSUER=https://your-org.okta.com
 ```
 
 For OIDC, invite codes work the same way as GitHub OAuth - the invite code is passed as a query parameter to the login URL (`/api/auth/oidc/login?invite_code=<code>`) and stored in a cookie during the OAuth flow.
+
+#### OIDC groups and project access
+
+The ID token's groups claim gives users access to projects without sharing them person by person. The claim name is `LOCALAI_OIDC_GROUPS_CLAIM` (default `groups`). It is read from the ID token only, as a list of strings or a single string; anything else is ignored. Group names are stored on the user and **refreshed at every OIDC sign-in** — a sign-in whose token carries no groups claim clears previously stored groups. GitHub OAuth users have no groups.
+
+LocalAI requests the scopes `openid`, `profile` and `email` only. If your provider releases the groups claim only when a `groups` scope is requested, it will not be sent; check the provider's documentation for how it includes group claims in ID tokens.
+
+Group names are canonicalised to lower case, so a claim value of `Admins` and a manifest entry of `admins` name the same group.
+
+A project declares group access in its manifest (`project.json`):
+
+```json
+{
+  "version": 1,
+  "name": "Client work",
+  "access": {
+    "groups": [
+      {"name": "admins", "mode": "write"},
+      {"name": "devs", "mode": "read"}
+    ]
+  }
+}
+```
+
+`mode` is `read` (the default) or `write`. Saving a project reconciles the declared groups to workspace grants on the project folder: members of a named group can read (or write) the project's files, and removing a group from the manifest revokes its grant at the next save. The same field is accepted by the project create/update API as `access.groups`.
 
 ### User API Keys
 

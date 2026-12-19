@@ -14,10 +14,23 @@ import (
 	"github.com/mudler/LocalAI/core/services/studio/workspace/workfiles"
 )
 
+// OIDCGroupPrincipal returns the workspace group principal for an OIDC group
+// name. The name is canonicalised to lower case (matching how groups are
+// stored on the user at sign-in), so a group recorded before that
+// canonicalisation still resolves to the same principal.
+func OIDCGroupPrincipal(name string) string {
+	return "oidc-group:" + strings.ToLower(strings.TrimSpace(name))
+}
+
 // Actor returns the actor that acts for a user. Every user is in the
-// EveryoneGroup, so a grant to that group reaches them all.
+// EveryoneGroup, so a grant to that group reaches them all. External groups
+// (e.g. OIDC groups) are included when a groups resolver is configured.
 func (s *Service) Actor(principal string) workspace.Actor {
-	return UserActor(principal)
+	groups := []string{EveryoneGroup}
+	if s != nil && s.groupsFor != nil {
+		groups = append(groups, s.groupsFor(principal)...)
+	}
+	return workspace.Actor{Principal: principal, Groups: groups}
 }
 
 // UserActor is the actor of a user outside a chat: the principal in the
