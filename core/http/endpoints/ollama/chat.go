@@ -125,13 +125,9 @@ func handleOllamaChatStream(c echo.Context, input *schema.OllamaChatRequest, cfg
 	_, tokenUsage, _, err := openaiEndpoint.ComputeChoices(openAIReq, predInput, cfg, cl, appConfig, ml, func(s string, choices *[]schema.Choice) {}, tokenCallback)
 	if err != nil {
 		xlog.Error("Ollama chat stream inference failed", "error", err)
-		errChunk := schema.OllamaChatResponse{
-			Model:     input.Model,
-			CreatedAt: time.Now().UTC(),
-			Done:      true,
-			DoneReason: "error",
-		}
-		writeNDJSON(c, errChunk)
+		// Ollama ends a failed stream with an {"error": ...} object, which
+		// clients raise; a bare done chunk would look like an empty reply.
+		writeNDJSON(c, map[string]string{"error": fmt.Sprintf("model inference failed: %v", err)})
 		return nil
 	}
 
