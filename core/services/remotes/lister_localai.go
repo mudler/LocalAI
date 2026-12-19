@@ -8,16 +8,44 @@ import (
 )
 
 type modelsList struct {
-	Data []struct {
-		ID string `json:"id"`
-	} `json:"data"`
+	Data []upstreamModelEntry `json:"data"`
+}
+
+type upstreamModelEntry struct {
+	ID            string `json:"id"`
+	ContextLength *int   `json:"context_length"`
+	ContextSize   *int   `json:"context_size"`
+	MaxModelLen   *int   `json:"max_model_len"`
+}
+
+func (m upstreamModelEntry) contextSize() int {
+	return positiveContextSize(m.ContextLength, m.ContextSize, m.MaxModelLen)
 }
 
 type capabilitiesList struct {
-	Data []struct {
-		ID           string   `json:"id"`
-		Capabilities []string `json:"capabilities"`
-	} `json:"data"`
+	Data []capabilitiesEntry `json:"data"`
+}
+
+type capabilitiesEntry struct {
+	ID            string   `json:"id"`
+	Capabilities  []string `json:"capabilities"`
+	ContextLength *int     `json:"context_length"`
+	ContextSize   *int     `json:"context_size"`
+}
+
+func (m capabilitiesEntry) contextSize() int {
+	return positiveContextSize(m.ContextLength, m.ContextSize)
+}
+
+// positiveContextSize returns the first advertised positive context size.
+// Upstreams disagree on the field name; zero means none was usable.
+func positiveContextSize(values ...*int) int {
+	for _, v := range values {
+		if v != nil && *v > 0 {
+			return *v
+		}
+	}
+	return 0
 }
 
 // listLocalAI reads the model ids from /v1/models and what each model can do
@@ -29,10 +57,14 @@ func (f fetcher) listLocalAI(ctx context.Context, t target) ([]UpstreamModel, er
 		return nil, err
 	}
 	usecases := map[string][]string{}
+	contextSizes := map[string]int{}
 	var caps capabilitiesList
 	if err := f.get(ctx, t.endpoint("/v1/models/capabilities", nil), bearer(t.key), &caps); err == nil {
 		for _, m := range caps.Data {
 			usecases[m.ID] = validUsecases(m.Capabilities)
+			if size := m.contextSize(); size > 0 {
+				contextSizes[m.ID] = size
+			}
 		}
 	}
 	seen := map[string]bool{}
@@ -46,7 +78,11 @@ func (f fetcher) listLocalAI(ctx context.Context, t target) ([]UpstreamModel, er
 		if !ok {
 			u = []string{config.UsecaseChat}
 		}
-		models = append(models, UpstreamModel{ID: m.ID, Usecases: u})
+		size := contextSizes[m.ID]
+		if size == 0 {
+			size = m.contextSize()
+		}
+		models = append(models, UpstreamModel{ID: m.ID, Usecases: u, ContextSize: size})
 	}
 	sort.Slice(models, func(i, j int) bool { return models[i].ID < models[j].ID })
 	return models, nil

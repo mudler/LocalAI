@@ -114,6 +114,9 @@ type UpstreamModel struct {
 	// Usecases are valid known_usecases values. For the cloud kinds it is
 	// empty, which means chat.
 	Usecases []string `json:"usecases"`
+	// ContextSize is the context window the remote advertises for the model,
+	// in tokens. Zero means the remote did not advertise one.
+	ContextSize int `json:"context_size,omitempty"`
 }
 
 // Remote is the public view of a remote. The key is never part of it.
@@ -275,8 +278,8 @@ type Service interface {
 	// the key is not copied into them.
 	Delete(ctx context.Context, id string, removeEntries bool) error
 	// Refresh asks the remote for its models and records the answer. It sets
-	// Status, LastError, LastRefresh, New and Unavailable and never writes an
-	// entry file.
+	// Status, LastError, LastRefresh, New and Unavailable, and updates
+	// discovered metadata on entries the service still owns.
 	Refresh(ctx context.Context, id string) (Remote, error)
 	Adopt(ctx context.Context, id string, models []UpstreamModel) (Result, error)
 	// ResolveKey returns the key for a model load and the address the key

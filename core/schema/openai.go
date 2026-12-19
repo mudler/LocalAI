@@ -317,9 +317,10 @@ type ModelCapabilities struct {
 	// OutputModalities is the subset of {text,image,audio,video} the model produces.
 	OutputModalities []string `json:"output_modalities"`
 	// ContextSize is the effective context window in tokens the backend will
-	// run with: the configured context_size, or the default when unset. 0 means
-	// the value is unknown (e.g. a loose file with no config). Clients can use
-	// this to size their context budget for auto-compaction and pruning.
+	// run with: the configured context_size, or the default when unset. For a
+	// remote proxy model it is the configured or advertised size, and 0 means
+	// the value is unknown. Clients can use this to size their context budget
+	// for auto-compaction and pruning.
 	ContextSize int `json:"context_size,omitempty"`
 	// Loaded is true when the model is resident now: a request for it does not
 	// wait for a load. In distributed mode it means loaded on a healthy node.
