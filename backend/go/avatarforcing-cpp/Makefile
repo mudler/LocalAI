@@ -10,10 +10,11 @@
 #
 #   make AVATARFORCING_SRC=/path/to/avatarforcing.cpp
 #
-# Only the CPU and CUDA builds are supported: avatarforcing.cpp patches ggml
-# with a grid_sample operator that has CPU and CUDA kernels only.
+# Only the CPU, CUDA and ROCm (hipblas) builds are supported: avatarforcing.cpp
+# patches ggml with a grid_sample operator that has CPU and CUDA kernels only,
+# and ggml-hip builds the CUDA one.
 
-AVATARFORCING_VERSION?=951f075b5ee3e07dd3e55fcf0bb5a203ed366def
+AVATARFORCING_VERSION?=946aee3d85bed868da5cdc7e570638c3c3137e08
 AVATARFORCING_REPO?=https://github.com/mudler/avatarforcing.cpp
 AVATARFORCING_SRC?=
 
@@ -46,8 +47,17 @@ ifeq ($(BUILD_TYPE),cublas)
 	CMAKE_ARGS+=-DGGML_CUDA=ON
 else ifeq ($(BUILD_TYPE),openblas)
 	CMAKE_ARGS+=-DGGML_BLAS=ON -DGGML_BLAS_VENDOR=OpenBLAS
+else ifeq ($(BUILD_TYPE),hipblas)
+	# Use the ROCm clang and forward the gfx targets explicitly, as the
+	# parakeet-cpp backend does.
+	ROCM_HOME ?= /opt/rocm
+	ROCM_PATH ?= /opt/rocm
+	export CXX=$(ROCM_HOME)/llvm/bin/clang++
+	export CC=$(ROCM_HOME)/llvm/bin/clang
+	AMDGPU_TARGETS ?= gfx908,gfx90a,gfx942,gfx950,gfx1030,gfx1100,gfx1101,gfx1102,gfx1103,gfx1150,gfx1151,gfx1152,gfx1153,gfx1200,gfx1201
+	CMAKE_ARGS+=-DGGML_HIP=ON -DAMDGPU_TARGETS=$(AMDGPU_TARGETS) -DGPU_TARGETS=$(AMDGPU_TARGETS)
 else ifneq ($(BUILD_TYPE),)
-$(error avatarforcing-cpp supports only the CPU and CUDA (cublas) builds, not BUILD_TYPE=$(BUILD_TYPE))
+$(error avatarforcing-cpp supports only the CPU, CUDA (cublas) and ROCm (hipblas) builds, not BUILD_TYPE=$(BUILD_TYPE))
 endif
 
 .PHONY: avatarforcing-cpp-grpc engine package build clean purge test all
