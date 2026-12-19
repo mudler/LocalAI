@@ -64,6 +64,12 @@ func Model3DEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, appCon
 		if !slices.Contains(valid3DBackgrounds, input.Background) {
 			return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("invalid background %q: must be one of auto, keep, black, white", input.Background))
 		}
+		if input.Step < 0 {
+			return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("invalid step %d: must not be negative", input.Step))
+		}
+		if input.TextureSteps < 0 {
+			return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("invalid texture_steps %d: must not be negative", input.TextureSteps))
+		}
 
 		src, err := stageVideoMediaWithLimit(c.Request().Context(), appConfig.GeneratedContentDir, input.Image, max3DInputBytes)
 		if err != nil {
