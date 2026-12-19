@@ -132,6 +132,27 @@ var _ = Describe("Anthropic API E2E test", func() {
 				Expect(stream.Err()).ToNot(HaveOccurred())
 				Expect(message.Content).ToNot(BeEmpty())
 			})
+
+			It("returns usage information in the message_delta event", func() {
+				stream := client.Messages.NewStreaming(context.TODO(), anthropic.MessageNewParams{
+					Model:     "mock-model",
+					MaxTokens: 1024,
+					Messages: []anthropic.MessageParam{
+						anthropic.NewUserMessage(anthropic.NewTextBlock("Hello")),
+					},
+				})
+
+				var usage anthropic.MessageDeltaUsage
+				for stream.Next() {
+					if event, ok := stream.Current().AsAny().(anthropic.MessageDeltaEvent); ok {
+						usage = event.Usage
+					}
+				}
+
+				Expect(stream.Err()).ToNot(HaveOccurred())
+				Expect(usage.InputTokens).To(BeNumerically(">", 0))
+				Expect(usage.OutputTokens).To(BeNumerically(">", 0))
+			})
 		})
 
 		Context("max_tokens stop reason", func() {
