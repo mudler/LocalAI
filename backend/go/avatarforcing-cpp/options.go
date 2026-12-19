@@ -116,17 +116,17 @@ func parseBackend(v string) (string, error) {
 	switch {
 	case b == "auto":
 		return "", nil
-	case b == "cpu", b == "gpu", b == "cuda", b == "rocm":
+	case b == "cpu", b == "gpu", b == "cuda", b == "rocm", b == "vulkan":
 		return b, nil
-	case strings.HasPrefix(b, "cuda:"), strings.HasPrefix(b, "rocm:"):
+	case strings.HasPrefix(b, "cuda:"), strings.HasPrefix(b, "rocm:"), strings.HasPrefix(b, "vulkan:"):
 		_, index, _ := strings.Cut(b, ":")
 		if _, err := strconv.Atoi(index); err != nil {
 			return "", fmt.Errorf("avatarforcing-cpp: option backend %q: the device index is not a number", v)
 		}
 		return b, nil
 	}
-	return "", fmt.Errorf("avatarforcing-cpp: option backend must be auto, cpu, gpu, cuda, rocm, cuda:N or rocm:N, got %q "+
-		"(only the CPU, CUDA and ROCm backends are supported)", v)
+	return "", fmt.Errorf("avatarforcing-cpp: option backend must be auto, cpu, gpu, cuda, rocm, vulkan, cuda:N, rocm:N or vulkan:N, got %q "+
+		"(only the CPU, CUDA, ROCm and Vulkan backends are supported)", v)
 }
 
 // set parses one request option. It returns an error for an unknown key.

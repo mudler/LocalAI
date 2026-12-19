@@ -4348,10 +4348,10 @@ include:
     ubuntu-version: '2404'
   # avatarforcing-cpp
   #
-  # CPU, CUDA and ROCm only: avatarforcing.cpp patches ggml with a grid_sample
-  # operator that has CPU and CUDA kernels only (ggml-hip builds the CUDA one),
-  # so a Vulkan, SYCL or Metal image would be a CPU build under a GPU tag. The
-  # CUDA rows sit with the other CUDA 12 and CUDA 13 rows above.
+  # CPU, CUDA, ROCm and Vulkan only: avatarforcing.cpp patches ggml with a
+  # grid_sample operator that exists for these backends only, so a SYCL or
+  # Metal image would be a CPU build under a GPU tag. The CUDA rows sit with
+  # the other CUDA 12 and CUDA 13 rows above.
   - build-type: ''
     cuda-major-version: ""
     cuda-minor-version: ""
@@ -4401,6 +4401,34 @@ include:
     tag-suffix: '-gpu-rocm-hipblas-avatarforcing-cpp'
     base-image: "rocm/dev-ubuntu-24.04:10.1.0-full"
     runs-on: 'ubuntu-latest'
+    skip-drivers: 'false'
+    backend: "avatarforcing-cpp"
+    dockerfile: "./backend/Dockerfile.golang"
+    context: "./"
+    ubuntu-version: '2404'
+  - build-type: 'vulkan'
+    cuda-major-version: ""
+    cuda-minor-version: ""
+    platforms: 'linux/amd64'
+    platform-tag: 'amd64'
+    tag-latest: 'auto'
+    tag-suffix: '-gpu-vulkan-avatarforcing-cpp'
+    runs-on: 'ubuntu-latest'
+    base-image: "ubuntu:24.04"
+    skip-drivers: 'false'
+    backend: "avatarforcing-cpp"
+    dockerfile: "./backend/Dockerfile.golang"
+    context: "./"
+    ubuntu-version: '2404'
+  - build-type: 'vulkan'
+    cuda-major-version: ""
+    cuda-minor-version: ""
+    platforms: 'linux/arm64'
+    platform-tag: 'arm64'
+    tag-latest: 'auto'
+    tag-suffix: '-gpu-vulkan-avatarforcing-cpp'
+    runs-on: 'ubuntu-24.04-arm'
+    base-image: "ubuntu:24.04"
     skip-drivers: 'false'
     backend: "avatarforcing-cpp"
     dockerfile: "./backend/Dockerfile.golang"
