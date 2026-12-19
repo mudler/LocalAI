@@ -82276,3 +82276,59 @@
       top_p: 0.95
     template:
       use_tokenizer_template: true
+- url: github:mudler/LocalAI/gallery/virtual.yaml@master
+  name: muse-glimmer-1.5-30b
+  description: |
+    > **This repository: `Muse-Glimmer-1.5-30B`.** Full-precision BF16 weights. All variants are in the Muse Glimmer 1.5 collection.
+
+    > **Temporary getting started guide:** Until native Muse Glimmer 1.5 support lands in upstream engines, see the Muse Glimmer 1.5 Getting Started guide to set up and run the model.
+
+    # Muse Glimmer 1.5 Model Card
+
+    **Authors:** Meta Superintelligence Labs
+
+    **Model Release Date:** December 2026
+
+    **License:** Apache 2.0
+
+    Muse Glimmer 1.5  is a 30-billion-parameter causal language model with a dedicated perception encoder, designed for agentic workflows and coding, with an emphasis on efficient local deployment. Built on the Muse Glimmer 1.0 architecture, it delivers stronger agentic and coding capabilities, more efficient reasoning, longer context handling, and faster local inference, without increasing model size.
+
+    ...
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF
+  tags:
+    - llm
+    - gguf
+  files:
+    - filename: llama-cpp/models/Muse-Glimmer-1.5-30B-UD-Q6_K_XL/Muse-Glimmer-1.5-30B-UD-Q6_K_XL.gguf
+      sha256: 0ebdc4f468f57a18a26afb9bb1d62cef9afb8d98d88c2dc669a6632412606bfc
+      uri: https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF/resolve/main/Muse-Glimmer-1.5-30B-UD-Q6_K_XL.gguf
+    - filename: llama-cpp/mmproj/Muse-Glimmer-1.5-30B-UD-Q6_K_XL/mmproj-Muse-Glimmer-1.5-30B-BF16.gguf
+      sha256: 96ae317bb6741636efe642451abe709c223b6d435977b0ba3134e0483ad2f057
+      uri: https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF/resolve/main/mmproj-Muse-Glimmer-1.5-30B-BF16.gguf
+    - filename: llama-cpp/models/Muse-Glimmer-1.5-30B-UD-Q6_K_XL/dflash-Muse-Glimmer-1.5-30B-Q8_0.gguf
+      sha256: 39f9f578c3a57b6280387c65c9f7092ec25d9c72239a3656506bd666c2d2e164
+      uri: https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF/resolve/main/dflash/dflash-Muse-Glimmer-1.5-30B-Q8_0.gguf
+  overrides:
+    backend: llama-cpp
+    draft_model: llama-cpp/models/Muse-Glimmer-1.5-30B-UD-Q6_K_XL/dflash-Muse-Glimmer-1.5-30B-Q8_0.gguf
+    function:
+      automatic_tool_parsing_fallback: true
+      grammar:
+        disable: true
+    known_usecases:
+      - chat
+    mmproj: llama-cpp/mmproj/Muse-Glimmer-1.5-30B-UD-Q6_K_XL/mmproj-Muse-Glimmer-1.5-30B-BF16.gguf
+    options:
+      - use_jinja:true
+      - spec_type:draft-dflash
+    parameters:
+      min_p: 0
+      model: llama-cpp/models/Muse-Glimmer-1.5-30B-UD-Q6_K_XL/Muse-Glimmer-1.5-30B-UD-Q6_K_XL.gguf
+      repeat_penalty: 1
+      temperature: 1
+      top_k: 64
+      top_p: 0.95
+    template:
+      use_tokenizer_template: true
