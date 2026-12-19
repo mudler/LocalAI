@@ -1,5 +1,5 @@
 grpcio==1.85.3
 protobuf
 certifi
-packaging==26.3
+packaging==26.4
 six
