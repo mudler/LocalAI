@@ -30,6 +30,9 @@ func ChatEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, evaluator
 
 		// Apply Ollama options to config
 		applyOllamaOptions(input.Options, cfg)
+		if err := applyOllamaFormat(input.Format, cfg); err != nil {
+			return ollamaError(c, 400, err.Error())
+		}
 
 		// Convert Ollama messages to OpenAI format
 		openAIMessages := ollamaMessagesToOpenAI(input.Messages)

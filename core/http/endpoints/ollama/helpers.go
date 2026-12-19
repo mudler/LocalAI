@@ -2,12 +2,14 @@ package ollama
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 
 	"github.com/labstack/echo/v4"
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/schema"
+	"github.com/mudler/LocalAI/pkg/functions"
 	"github.com/mudler/xlog"
 )
 
@@ -81,6 +83,43 @@ func applyOllamaOptions(opts *schema.OllamaOptions, cfg *config.ModelConfig) {
 		}
 		cfg.ContextSize = &numCtx
 	}
+}
+
+// applyOllamaFormat constrains the reply as Ollama's `format` asks: "json"
+// for any JSON value, or a JSON schema object the reply must follow. It builds
+// the same grammars as response_format on /v1/chat/completions.
+func applyOllamaFormat(format any, cfg *config.ModelConfig) error {
+	switch f := format.(type) {
+	case nil:
+		return nil
+	case string:
+		switch f {
+		case "":
+			return nil
+		case "json":
+			cfg.Grammar = functions.JSONBNF
+			return nil
+		}
+	case map[string]any:
+		data, err := json.Marshal(f)
+		if err != nil {
+			return fmt.Errorf("format: %w", err)
+		}
+		var item functions.Item
+		if err := json.Unmarshal(data, &item); err != nil {
+			return fmt.Errorf("format: %w", err)
+		}
+		grammar, err := cfg.SchemaGrammar(functions.JSONFunctionStructure{
+			AnyOf: []functions.Item{item},
+			Defs:  item.Defs,
+		})
+		if err != nil {
+			return fmt.Errorf("format: cannot build a grammar from the JSON schema: %w", err)
+		}
+		cfg.Grammar = grammar
+		return nil
+	}
+	return errors.New(`format must be "json" or a JSON schema object`)
 }
 
 // ollamaMessagesToOpenAI converts Ollama messages to OpenAI-compatible messages

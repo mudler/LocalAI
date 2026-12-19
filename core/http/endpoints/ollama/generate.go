@@ -46,6 +46,9 @@ func GenerateEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, evalu
 		}
 
 		applyOllamaOptions(input.Options, cfg)
+		if err := applyOllamaFormat(input.Format, cfg); err != nil {
+			return ollamaError(c, 400, err.Error())
+		}
 
 		// Build messages from prompt
 		var messages []schema.Message
