@@ -14,7 +14,7 @@
 # patches ggml with a grid_sample operator that has CPU and CUDA kernels only,
 # and ggml-hip builds the CUDA one.
 
-AVATARFORCING_VERSION?=946aee3d85bed868da5cdc7e570638c3c3137e08
+AVATARFORCING_VERSION?=530e256c821d52a1405ea780893daefef7f9304e
 AVATARFORCING_REPO?=https://github.com/mudler/avatarforcing.cpp
 AVATARFORCING_SRC?=
 
