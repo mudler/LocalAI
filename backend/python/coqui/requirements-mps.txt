@@ -1,4 +1,4 @@
-torch==2.7.1
+torch==2.16.0+xpu
 transformers==5.22.1
 accelerate
 coqui-tts
