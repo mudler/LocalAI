@@ -89,6 +89,7 @@
 #include "message_content.h"
 #include "moe_cache_option.h"
 #include "ban_scripts.h"
+#include "model_bias.h"
 #include "fit_report.h"
 #if LOCALAI_HAS_FIT_REPORT || LOCALAI_HAS_MODEL_DEVICES
 #include "src/llama-ext.h" // llama_model_n_devices, llama_model_get_device
@@ -124,6 +125,8 @@
 #include <map>
 #include <ctime>
 #include <mutex>
+#include <optional>
+#include <unordered_set>
 #include <condition_variable>
 #include <signal.h>
 #include <thread>
@@ -387,6 +390,12 @@ static void params_parse(server_context& ctx_server, const backend::ModelOptions
 // LoadModel turns them into one -inf logit bias per token of the vocabulary.
 static std::vector<llama_grpc::codepoint_range> banned_ranges;
 static std::vector<llama_logit_bias> script_ban;
+static std::unordered_set<int32_t> script_banned_tokens;
+
+// The `logit_bias_file` model option. params_parse keeps its value, LoadModel
+// reads the file once.
+static std::optional<std::string> logit_bias_file_option;
+static std::vector<llama_logit_bias> file_bias;
 
 static std::vector<llama_logit_bias> build_script_ban(const llama_vocab * vocab) {
     std::vector<llama_logit_bias> ban;
@@ -407,10 +416,40 @@ static std::vector<llama_logit_bias> build_script_ban(const llama_vocab * vocab)
     return ban;
 }
 
-// Call after the task has the sampling of the request: a request that sets
-// logit_bias replaces the list, so the ban is added last and wins.
-static void apply_script_ban(common_params_sampling & sampling) {
-    sampling.logit_bias.insert(sampling.logit_bias.end(), script_ban.begin(), script_ban.end());
+// Reads the logit_bias_file of the model. A file that is missing or invalid
+// fails the load: a ban that is silently absent is worse than no model.
+static bool read_logit_bias_file(const backend::ModelOptions * request, std::map<int64_t, float> & out, std::string & err) {
+    if (!logit_bias_file_option) {
+        return true;
+    }
+    std::string models_dir = request->modelpath();
+    if (models_dir.empty()) {
+        models_dir = std::filesystem::u8path(request->modelfile()).parent_path().u8string();
+    }
+    std::string path;
+    if (!llama_grpc::resolve_bias_file(models_dir, *logit_bias_file_option, path, err)) {
+        return false;
+    }
+    std::error_code ec;
+    std::ifstream in;
+    if (std::filesystem::is_regular_file(std::filesystem::u8path(path), ec)) {
+        in.open(std::filesystem::u8path(path), std::ios::binary);
+    }
+    if (!in.is_open()) {
+        err = "logit_bias_file: cannot read " + path;
+        return false;
+    }
+    const std::string text{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+    if (!llama_grpc::parse_bias_file(text, out, err)) {
+        err = "logit_bias_file " + path + ": " + err;
+        return false;
+    }
+    return true;
+}
+
+// Call after the task has the sampling of the request.
+static void apply_configured_bias(common_params_sampling & sampling) {
+    llama_grpc::apply_model_bias(sampling.logit_bias, file_bias, script_ban, script_banned_tokens);
 }
 
 static void start_llama_server(server_context& ctx_server) {
@@ -1134,6 +1173,7 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
     backend_sampling_auto_model = llama_grpc::backend_sampling_model{};
     std::string grammar_max_repetition_option;
     banned_ranges.clear();
+    logit_bias_file_option.reset();
 
      // decode options. Options are in form optname:optvale, or if booleans only optname.
     for (int i = 0; i < request->options_size(); i++) {
@@ -2058,6 +2098,10 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
         } else if (!strcmp(optname, "grammar_max_repetition")) {
             // limit of the GBNF repetition check, see grammar_engine.h; applied after the loop
             grammar_max_repetition_option = optval_str;
+        } else if (!strcmp(optname, "logit_bias_file")) {
+            // the whole rest of the option: a file name can hold a colon
+            const size_t colon = opt.find(':');
+            logit_bias_file_option = colon == std::string::npos ? std::string() : opt.substr(colon + 1);
         } else if (!strcmp(optname, "ban_scripts")) {
             for (const auto & name : llama_grpc::add_banned_scripts(optval_str, banned_ranges)) {
                 SRV_WRN("ban_scripts: ignoring '%s': not a script name or a U+XXXX range\n", name.c_str());
@@ -3236,7 +3280,7 @@ private:
         if (session_params.seed) {
             s.seed = *session_params.seed;
         }
-        apply_script_ban(s);
+        apply_configured_bias(s);
         return s;
     }
 
@@ -3969,6 +4013,16 @@ public:
         // Implement LoadModel RPC
         common_params params;
         params_parse(ctx_server, request, params);
+        std::map<int64_t, float> bias_file_entries;
+        {
+            std::string err;
+            if (!read_logit_bias_file(request, bias_file_entries, err)) {
+                SRV_ERR("%s\n", err.c_str());
+                result->set_message(err);
+                result->set_success(false);
+                return grpc::Status(grpc::StatusCode::INVALID_ARGUMENT, err);
+            }
+        }
         sophon::Models sophon_files;
         try {
             sophon_files = sophon::models(request->options());
@@ -4226,8 +4280,28 @@ public:
 #endif
 
         script_ban = build_script_ban(ctx_server.impl->vocab);
+        script_banned_tokens.clear();
+        for (const auto & b : script_ban) {
+            script_banned_tokens.insert(b.token);
+        }
         if (!banned_ranges.empty()) {
             LOG_INF("ban_scripts: %zu tokens banned\n", script_ban.size());
+        }
+        file_bias.clear();
+        if (logit_bias_file_option) {
+            const int n_vocab = llama_vocab_n_tokens(ctx_server.impl->vocab);
+            size_t outside = 0;
+            for (const auto & [id, value] : bias_file_entries) {
+                if (id < n_vocab) {
+                    file_bias.push_back({static_cast<llama_token>(id), value});
+                } else {
+                    outside++;
+                }
+            }
+            if (outside > 0) {
+                SRV_WRN("logit_bias_file: skipped %zu token ids outside the vocabulary of %d tokens\n", outside, n_vocab);
+            }
+            LOG_INF("logit_bias_file: %zu entries\n", file_bias.size());
         }
 
         // What the memory fit decided travels back in the load result, for the
@@ -4757,7 +4831,7 @@ public:
                 // The parser now keeps grammar, stops and message spans in the session.
                 task.apply_chat_session(chat_session);
 #endif
-                apply_script_ban(task.params.sampling);
+                apply_configured_bias(task.params.sampling);
 #if LOCALAI_HAS_BACKEND_SAMPLING
                 apply_backend_sampling(task.params, params_base.n_parallel);
 #endif
@@ -5338,7 +5412,7 @@ public:
                 // The parser now keeps grammar, stops and message spans in the session.
                 task.apply_chat_session(chat_session);
 #endif
-                apply_script_ban(task.params.sampling);
+                apply_configured_bias(task.params.sampling);
 #if LOCALAI_HAS_BACKEND_SAMPLING
                 apply_backend_sampling(task.params, params_base.n_parallel);
 #endif

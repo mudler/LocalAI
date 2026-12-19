@@ -134,6 +134,12 @@ if(LLAMA_GRPC_BUILD_TESTS)
     target_compile_features(ban_scripts_test PRIVATE cxx_std_17)
     add_test(NAME ban_scripts_test COMMAND ban_scripts_test)
 
+    add_executable(model_bias_test model_bias_test.cpp model_bias.h)
+    target_include_directories(model_bias_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(model_bias_test PRIVATE ${_LLAMA_COMMON_TARGET}) # vendored nlohmann/json
+    target_compile_features(model_bias_test PRIVATE cxx_std_17)
+    add_test(NAME model_bias_test COMMAND model_bias_test)
+
     add_executable(cached_tokens_test cached_tokens_test.cpp cached_tokens.h)
     target_include_directories(cached_tokens_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     target_link_libraries(cached_tokens_test PRIVATE ${_LLAMA_COMMON_TARGET}) # vendored nlohmann/json

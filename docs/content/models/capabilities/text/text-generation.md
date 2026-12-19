@@ -803,6 +803,8 @@ The `llama.cpp` backend supports additional configuration options that can be sp
 | `backend_sampling_min_slots` | integer | With `backend_sampling:auto`, the number of requests that must run at the same time before a request samples on the GPU. Default: `16`. | `backend_sampling_min_slots:8` |
 | `grammar_engine` | string | Engine of the grammars that LocalAI builds from a JSON schema (`response_format` and tool calls): `auto` (default), `gbnf` or `llguidance`. See [Grammar engine](#grammar-engine) below. | `grammar_engine:gbnf` |
 | `grammar_max_repetition` | integer | Limit of the GBNF repetition check. llama.cpp stops at 2000, which the grammar of a large tool set exceeds: the request then fails with "number of rules that are going to be repeated ... exceeds sane defaults". Default: `100000`. The `LLAMA_GRAMMAR_MAX_REPETITION` environment variable sets it for every model when the option is not set. | `grammar_max_repetition:20000` |
+| `ban_scripts` | string | Unicode scripts (`han`, `hiragana`, `katakana`, `hangul`, `cyrillic`) and code point ranges (`U+0E00-U+0E7F`) that the model cannot write, in one comma-separated list. See [Banned scripts]({{%relref "/models/model-configuration#banned-scripts" %}}). | `ban_scripts:han,U+0E00-U+0E7F` |
+| `logit_bias_file` | string | JSON file of token biases (`{"<token id>": bias}`, `false` bans the token) in the models directory, applied to every request. See [Bias file]({{%relref "/models/model-configuration#bias-file" %}}). | `logit_bias_file:my-model-ban.json` |
 
 **Example configuration with options:**
 

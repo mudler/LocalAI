@@ -145,6 +145,10 @@ cp -r moe_cache_option.h llama.cpp/tools/grpc-server/
 # regression test.
 cp -r ban_scripts.h llama.cpp/tools/grpc-server/
 cp -r ban_scripts_test.cpp llama.cpp/tools/grpc-server/
+# logit_bias_file and the order of the model biases (included by
+# grpc-server.cpp), and their standalone regression test.
+cp -r model_bias.h llama.cpp/tools/grpc-server/
+cp -r model_bias_test.cpp llama.cpp/tools/grpc-server/
 # Memory fit report and the gpu_layers mapping (included by grpc-server.cpp),
 # and their standalone regression test.
 cp -r fit_report.h llama.cpp/tools/grpc-server/
