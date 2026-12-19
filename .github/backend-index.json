@@ -63,7 +63,7 @@
     },
     "faster-whisper": {
       "path": "backend/python/faster-whisper/",
-      "os": ["linux", "darwin"]
+      "os": ["linux", "darwin", "windows"]
     },
     "fish-speech": {
       "path": "backend/python/fish-speech/",

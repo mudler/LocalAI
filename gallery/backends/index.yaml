@@ -3182,6 +3182,7 @@
     nvidia-cuda-13: cuda13-faster-whisper
     nvidia-l4t: nvidia-l4t-arm64-faster-whisper
     nvidia-l4t-cuda-12: nvidia-l4t-arm64-faster-whisper
+    windows: windows-faster-whisper
   channel: latest
   description: |
     faster-whisper is a reimplementation of OpenAI's Whisper model using CTranslate2, which is a fast inference engine for Transformer models.
@@ -31464,6 +31465,7 @@
     nvidia: cuda12-faster-whisper-development
     nvidia-cuda-13: cuda13-faster-whisper-development
     nvidia-l4t: nvidia-l4t-arm64-faster-whisper-development
+    windows: windows-faster-whisper-development
   channel: development
   description: |
     faster-whisper is a reimplementation of OpenAI's Whisper model using CTranslate2, which is a fast inference engine for Transformer models.
@@ -41410,4 +41412,54 @@
     - CUDA
   urls:
     - https://github.com/mudler/avatarforcing.cpp
+  version: 0.0.0-development
+- alias: faster-whisper
+  arch: amd64
+  artifact: oci://quay.io/go-skynet/local-ai-backends:latest-windows-amd64-faster-whisper
+  capabilities:
+    default: cpu-faster-whisper
+  channel: latest
+  description: |
+    faster-whisper for Windows
+  icon: https://avatars.githubusercontent.com/u/1520500?s=200&v=4
+  id: windows-faster-whisper
+  kind: backend
+  license: MIT
+  mirrors:
+    - oci://localai/localai-backends:latest-windows-amd64-faster-whisper
+  # Unpinned until backend-jobs-windows pushes the image once; pin it with
+  # backendcatalog --repin afterwards.
+  mutable: true
+  name: windows-faster-whisper
+  os: windows
+  schemaVersion: 1
+  tags:
+    - speech-to-text
+    - Whisper
+  urls:
+    - https://github.com/SYSTRAN/faster-whisper
+  version: 0.0.0-latest
+- alias: faster-whisper
+  arch: amd64
+  artifact: oci://quay.io/go-skynet/local-ai-backends:master-windows-amd64-faster-whisper
+  capabilities:
+    default: cpu-faster-whisper
+  channel: development
+  description: |
+    faster-whisper for Windows
+  icon: https://avatars.githubusercontent.com/u/1520500?s=200&v=4
+  id: windows-faster-whisper-development
+  kind: backend
+  license: MIT
+  mirrors:
+    - oci://localai/localai-backends:master-windows-amd64-faster-whisper
+  mutable: true
+  name: windows-faster-whisper-development
+  os: windows
+  schemaVersion: 1
+  tags:
+    - speech-to-text
+    - Whisper
+  urls:
+    - https://github.com/SYSTRAN/faster-whisper
   version: 0.0.0-development
