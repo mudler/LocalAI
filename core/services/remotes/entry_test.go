@@ -182,6 +182,22 @@ var _ = Describe("entry YAML", func() {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(load("c", body).Proxy.UpstreamURL).To(Equal("https://gw.example.com/v1/messages"))
 	})
+	It("writes the advertised context_size and omits it when unknown", func() {
+		body, err := remotes.BuildEntry(remotes.KindLocalAI, "https://r.example.com", "qwen", "c", remotes.UpstreamModel{
+			ID: "qwen", Usecases: []string{"chat"}, ContextSize: 262144,
+		})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(body)).To(ContainSubstring("context_size: 262144"))
+		cfg := load("qwen", body)
+		Expect(cfg.ContextSize).To(HaveValue(Equal(262144)))
+
+		unknown, err := remotes.BuildEntry(remotes.KindLocalAI, "https://r.example.com", "qwen", "c", remotes.UpstreamModel{
+			ID: "qwen", Usecases: []string{"chat"},
+		})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(unknown)).NotTo(ContainSubstring("context_size"))
+		Expect(load("qwen", unknown).ContextSize).To(BeNil())
+	})
 	It("writes the same bytes for the same input", func() {
 		m := remotes.UpstreamModel{ID: "a", Usecases: []string{"chat"}}
 		a, _ := remotes.BuildEntry(remotes.KindLocalAI, "https://r.example.com", "a", "c", m)
