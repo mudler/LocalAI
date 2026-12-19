@@ -22,6 +22,7 @@ func RegisterP2PRoutes(e *echo.Echo, app *application.Application, adminMw echo.
 	registerP2PSplitRoutes(e, app.P2PSplit(), adminMw)
 	groups := app.P2PGroups()
 	registerP2PGroupRoutes(e, groups, adminMw)
+	registerP2PShareRoutes(e, app.P2PShares(), adminMw)
 	app.ServeP2PHTTP(e, P2POnlyHandler(svc, app.P2PUsers(), groups))
 }
 
@@ -79,6 +80,18 @@ func registerP2PGroupRoutes(e *echo.Echo, svc p2papi.GroupService, adminMw echo.
 	e.PUT("/api/p2p/groups/:id/shares", p2papi.SetGroupSharesEndpoint(svc), adminMw)
 	e.POST("/api/p2p/groups/:id/shares", p2papi.AssignGroupShareEndpoint(svc), adminMw)
 	e.DELETE("/api/p2p/groups/:id/shares", p2papi.UnassignGroupShareEndpoint(svc), adminMw)
+}
+
+// registerP2PShareRoutes registers the read-only folder shares between paired
+// instances: the shares this one offers, and what it is offered. The remote
+// shares are read with the remote parameter of the files routes.
+func registerP2PShareRoutes(e *echo.Echo, svc p2papi.ShareService, adminMw echo.MiddlewareFunc) {
+	e.GET("/api/p2p/shares", p2papi.ListSharesEndpoint(svc), adminMw)
+	e.POST("/api/p2p/shares", p2papi.CreateShareEndpoint(svc), adminMw)
+	e.DELETE("/api/p2p/shares/:id", p2papi.DeleteShareEndpoint(svc), adminMw)
+	e.GET("/api/p2p/shares/remote", p2papi.RemoteSharesEndpoint(svc), adminMw)
+	e.POST("/api/p2p/shares/remote/mounts", p2papi.MountRemoteEndpoint(svc), adminMw)
+	e.DELETE("/api/p2p/shares/remote/mounts/:peer/:share", p2papi.UnmountRemoteEndpoint(svc), adminMw)
 }
 
 // P2POnlyHandler serves POST /api/p2p/redeem, GET /api/p2p/routes and POST

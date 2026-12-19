@@ -447,6 +447,59 @@
       "save": "Enregistrer"
     }
   },
+  "folders": {
+    "title": "Dossiers que vous partagez",
+    "note": "Les instances appairées peuvent lire ces dossiers, en lecture seule. Révoquer un partage coupe l'accès immédiatement.",
+    "add": "Partager un dossier",
+    "loadFailed": "Impossible de charger les dossiers partagés.",
+    "failed": "La requête a échoué : {{message}}",
+    "empty": {
+      "title": "Aucun dossier partagé",
+      "body": "Partagez un dossier du chemin de données avec vos instances appairées. Elles pourront seulement le lire."
+    },
+    "col": {
+      "name": "Nom",
+      "path": "Dossier",
+      "audience": "Partagé avec"
+    },
+    "audience": {
+      "all": "Toutes les instances appairées",
+      "some": "{{count}} sélectionnées"
+    },
+    "form": {
+      "title": "Partager un dossier",
+      "name": "Nom",
+      "namePlaceholder": "Notes de projet",
+      "path": "Dossier",
+      "pathPlaceholder": "docs",
+      "pathHint": "Un dossier dans le chemin de données, par exemple docs. Il est partagé en lecture seule.",
+      "create": "Partager",
+      "created": "Partage de {{name}}"
+    },
+    "revoke": {
+      "action": "Révoquer",
+      "title": "Révoquer {{name}} ?",
+      "body": "Les instances appairées perdent l'accès immédiatement et les transferts en cours s'arrêtent. Les fichiers déjà en cache restent chez elles jusqu'au démontage.",
+      "confirm": "Révoquer le partage",
+      "done": "{{name}} révoqué"
+    },
+    "remote": {
+      "title": "Partagé avec vous",
+      "note": "Dossiers que les instances appairées partagent avec celle-ci. Montez-en un pour le lire, en lecture seule, dans Fichiers. Les fichiers sont récupérés à l'ouverture et gardés dans un cache local.",
+      "empty": {
+        "title": "Rien n'est partagé avec vous",
+        "body": "Les instances appairées listent ici les dossiers qu'elles partagent."
+      },
+      "offline": "Hors ligne",
+      "relayed": "Via un relais : les téléchargements demandent une connexion directe",
+      "mount": "Monter",
+      "unmount": "Démonter",
+      "mounted": "Monté",
+      "noShares": "Ne partage rien avec vous",
+      "mountedToast": "{{name}} monté",
+      "unmountedToast": "{{name}} démonté"
+    }
+  },
   "grant": {
     "all": "Tous les modèles",
     "some_one": "{{count}} modèle",

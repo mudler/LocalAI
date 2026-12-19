@@ -447,6 +447,59 @@
       "save": "保存"
     }
   },
+  "folders": {
+    "title": "你共享的文件夹",
+    "note": "已配对的实例可以只读访问这些文件夹。撤销共享会立即切断访问。",
+    "add": "共享文件夹",
+    "loadFailed": "无法加载共享文件夹。",
+    "failed": "请求失败：{{message}}",
+    "empty": {
+      "title": "没有共享的文件夹",
+      "body": "将数据路径中的文件夹共享给已配对的实例，对方只能读取。"
+    },
+    "col": {
+      "name": "名称",
+      "path": "文件夹",
+      "audience": "共享给"
+    },
+    "audience": {
+      "all": "所有已配对的实例",
+      "some": "已选 {{count}} 个"
+    },
+    "form": {
+      "title": "共享文件夹",
+      "name": "名称",
+      "namePlaceholder": "项目笔记",
+      "path": "文件夹",
+      "pathPlaceholder": "docs",
+      "pathHint": "数据路径内的文件夹，例如 docs。以只读方式共享。",
+      "create": "共享",
+      "created": "正在共享 {{name}}"
+    },
+    "revoke": {
+      "action": "撤销",
+      "title": "撤销 {{name}}？",
+      "body": "已配对的实例会立即失去访问权限，正在进行的传输会停止。它们已缓存的文件会保留在对方一侧，直到取消挂载。",
+      "confirm": "撤销共享",
+      "done": "已撤销 {{name}}"
+    },
+    "remote": {
+      "title": "与你共享",
+      "note": "已配对的实例与此实例共享的文件夹。挂载后可在“文件”中只读访问。文件在打开时拉取，并保存在本地缓存中。",
+      "empty": {
+        "title": "没有与你共享的内容",
+        "body": "已配对的实例会在此列出它们共享的文件夹。"
+      },
+      "offline": "离线",
+      "relayed": "经中继：下载需要直接连接",
+      "mount": "挂载",
+      "unmount": "取消挂载",
+      "mounted": "已挂载",
+      "noShares": "没有向你共享任何内容",
+      "mountedToast": "已挂载 {{name}}",
+      "unmountedToast": "已取消挂载 {{name}}"
+    }
+  },
   "grant": {
     "all": "所有模型",
     "some_one": "{{count}} 个模型",

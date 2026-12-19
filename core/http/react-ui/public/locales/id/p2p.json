@@ -447,6 +447,59 @@
       "save": "Simpan"
     }
   },
+  "folders": {
+    "title": "Folder yang Anda bagikan",
+    "note": "Instans yang dipasangkan dapat membaca folder ini, hanya baca. Mencabut berbagi langsung menutup akses.",
+    "add": "Bagikan folder",
+    "loadFailed": "Folder yang dibagikan tidak dapat dimuat.",
+    "failed": "Permintaan gagal: {{message}}",
+    "empty": {
+      "title": "Tidak ada folder yang dibagikan",
+      "body": "Bagikan folder dari jalur data ke instans yang dipasangkan. Mereka hanya dapat membacanya."
+    },
+    "col": {
+      "name": "Nama",
+      "path": "Folder",
+      "audience": "Dibagikan ke"
+    },
+    "audience": {
+      "all": "Semua instans yang dipasangkan",
+      "some": "{{count}} dipilih"
+    },
+    "form": {
+      "title": "Bagikan folder",
+      "name": "Nama",
+      "namePlaceholder": "Catatan proyek",
+      "path": "Folder",
+      "pathPlaceholder": "docs",
+      "pathHint": "Folder di dalam jalur data, misalnya docs. Dibagikan hanya baca.",
+      "create": "Bagikan",
+      "created": "Membagikan {{name}}"
+    },
+    "revoke": {
+      "action": "Cabut",
+      "title": "Cabut {{name}}?",
+      "body": "Instans yang dipasangkan langsung kehilangan akses dan transfer yang berjalan berhenti. File yang sudah di-cache tetap di sisi mereka sampai di-unmount.",
+      "confirm": "Cabut berbagi",
+      "done": "{{name}} dicabut"
+    },
+    "remote": {
+      "title": "Dibagikan kepada Anda",
+      "note": "Folder yang dibagikan instans terpasang ke instans ini. Mount satu untuk membacanya, hanya baca, di File. File diambil saat dibuka dan disimpan di cache lokal.",
+      "empty": {
+        "title": "Tidak ada yang dibagikan kepada Anda",
+        "body": "Instans yang dipasangkan menampilkan folder yang mereka bagikan di sini."
+      },
+      "offline": "Offline",
+      "relayed": "Lewat relay: unduhan memerlukan koneksi langsung",
+      "mount": "Mount",
+      "unmount": "Unmount",
+      "mounted": "Ter-mount",
+      "noShares": "Tidak membagikan apa pun kepada Anda",
+      "mountedToast": "{{name}} di-mount",
+      "unmountedToast": "{{name}} di-unmount"
+    }
+  },
   "grant": {
     "all": "Semua model",
     "some_one": "{{count}} model",

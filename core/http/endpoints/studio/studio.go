@@ -71,6 +71,8 @@ type Handlers struct {
 	// authOn says whether requests are authenticated; nil means that no
 	// message counts as typed (see WithTypedMessages).
 	authOn func() bool
+	// remote reads the shares of paired instances (see WithRemoteFiles).
+	remote RemoteFiles
 }
 
 // New returns the handlers. A nil models skips the model check.

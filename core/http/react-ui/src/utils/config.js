@@ -103,6 +103,13 @@ export const API_CONFIG = {
     p2pRelayLimits: (id) => `/api/p2p/relays/${encodeURIComponent(id)}/limits`,
     p2pRelayClaim: (id) => `/api/p2p/relays/${encodeURIComponent(id)}/claim`,
     p2pIdentityRegenerate: '/api/p2p/identity/regenerate',
+    // Read-only folder shares between paired instances: what this instance
+    // offers, and what paired instances offer it ("Shared with you")
+    p2pShares: '/api/p2p/shares',
+    p2pShare: (id) => `/api/p2p/shares/${encodeURIComponent(id)}`,
+    p2pSharesRemote: '/api/p2p/shares/remote',
+    p2pSharesMounts: '/api/p2p/shares/remote/mounts',
+    p2pSharesMount: (peer, share) => `/api/p2p/shares/remote/mounts/${encodeURIComponent(peer)}/${encodeURIComponent(share)}`,
     // Federation: groups of instances behind one model name
     p2pGroups: '/api/p2p/groups',
     p2pGroup: (id) => `/api/p2p/groups/${encodeURIComponent(id)}`,
