@@ -137,8 +137,10 @@ var _ = Describe("the answer to what the owner typed into a messaging chat", fun
 			Expect(string(f.Data)).NotTo(ContainSubstring(secret))
 		}
 	}
-	// setup starts the bot and the chat with a first answered message.
-	setup := func(reply string) {
+	// setup starts the bot and the chat with a first answered message. It runs
+	// hooks before that message: the reply reads the test hooks and can outlive
+	// its turn, so a hook set later is a data race.
+	setup := func(reply string, hooks ...func()) {
 		GinkgoHelper()
 		release, held, update = make(chan struct{}), make(chan struct{}), 0
 		next.Store(nil)
@@ -146,6 +148,9 @@ var _ = Describe("the answer to what the owner typed into a messaging chat", fun
 		bot = newScriptedBot()
 		r = newConnRig(sh, connStore(), bot, script, nil)
 		r.bind(studio.ConnectorInput{Allow: []string{"11"}, Reply: reply})
+		for _, h := range hooks {
+			h()
+		}
 		say("hello")
 		read("ok", 1)
 		l, err := r.svc.List(ctx, alice, 10)
@@ -222,24 +227,28 @@ var _ = Describe("the answer to what the owner typed into a messaging chat", fun
 		var next, checks sync.Once
 		gate := make(chan struct{})
 		var armed atomic.Bool
-		setup("")
-		r.svc.HoldNextTurnForTest(func() {
-			if armed.Load() {
-				<-gate
-			}
-		})
-		r.conns.HoldSettleForTest(func() {
-			if !armed.Load() {
-				return
-			}
-			checks.Do(func() {
-				next.Do(func() { close(gate) })
-				waitFor("the message that leaves the queue", func() bool {
-					p, err := r.svc.Pending(ctx, alice, chat)
-					return err == nil && len(p) == 0
+		holdTurn := func() {
+			r.svc.HoldNextTurnForTest(func() {
+				if armed.Load() {
+					<-gate
+				}
+			})
+		}
+		holdSettle := func() {
+			r.conns.HoldSettleForTest(func() {
+				if !armed.Load() {
+					return
+				}
+				checks.Do(func() {
+					next.Do(func() { close(gate) })
+					waitFor("the message that leaves the queue", func() bool {
+						p, err := r.svc.Pending(ctx, alice, chat)
+						return err == nil && len(p) == 0
+					})
 				})
 			})
-		})
+		}
+		setup("", holdTurn, holdSettle)
 		DeferCleanup(func() { next.Do(func() { close(gate) }) })
 		typed(text)
 		waitFor("the typed turn", func() bool {
