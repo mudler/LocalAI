@@ -22,7 +22,7 @@ PATCHES.md for the KL divergence. The patch report of 0090 gets a row
 localai_int8_dense_wide. test-int8-dense gets cases for the new names.
 
 diff --git a/ggml/src/ggml-cuda/localai-int8-dense-policy.cuh b/ggml/src/ggml-cuda/localai-int8-dense-policy.cuh
-index f85245e..43d42a8 100644
+index f85245e..4fc45be 100644
 --- a/ggml/src/ggml-cuda/localai-int8-dense-policy.cuh
 +++ b/ggml/src/ggml-cuda/localai-int8-dense-policy.cuh
 @@ -36,3 +36,29 @@ static int localai_int8_dense_first_layer() {
@@ -56,7 +56,7 @@ index f85245e..43d42a8 100644
 +    return localai_int8_dense_wide_mask() != 0 && localai_int8_dense_mode() != 0 && GGML_CUDA_CC_IS_NVIDIA(cc) && cc >= GGML_CUDA_CC_AMPERE;
 +}
 diff --git a/ggml/src/ggml-cuda/localai-int8-dense.cuh b/ggml/src/ggml-cuda/localai-int8-dense.cuh
-index 0dca765..d962b2e 100644
+index 0dca765..318bc2e 100644
 --- a/ggml/src/ggml-cuda/localai-int8-dense.cuh
 +++ b/ggml/src/ggml-cuda/localai-int8-dense.cuh
 @@ -167,17 +167,29 @@ static void localai_int8_dense_forget(const void * base, const size_t size) {
@@ -110,12 +110,12 @@ index 0dca765..d962b2e 100644
      }
  
 diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
-index 129a7be..6ab563d 100644
+index 20e6be5..13bbea0 100644
 --- a/ggml/src/ggml-cuda/localai-patch-report.cu
 +++ b/ggml/src/ggml-cuda/localai-patch-report.cu
-@@ -166,6 +166,10 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
-             localai_report_switch(out, first, "localai_int8_dense",
-                 !GGML_CUDA_CC_IS_NVIDIA(cc) ? "not_used" : localai_int8_dense_enabled(cc) ? "on" : "off");
+@@ -174,6 +174,10 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
+                 localai_report_switch(out, first, "localai_prefill_fusion", state, detail);
+             }
  
 +            // 0146: the wide group of int8 dense projections; off unless the switch is set.
 +            localai_report_switch(out, first, "localai_int8_dense_wide",
