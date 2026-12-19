@@ -268,6 +268,8 @@ The collections service is the knowledge base that the chats search. The old
 | `--smtp-password` | | Outbound SMTP password | `$LOCALAI_SMTP_PASSWORD` |
 | `--smtp-from` | | Sender email address for outbound auth emails | `$LOCALAI_SMTP_FROM` |
 | `--smtp-tls` | `starttls` | Outbound SMTP TLS mode (`starttls`, `tls`, or `none`) | `$LOCALAI_SMTP_TLS` |
+| `--voice-profiles-per-user` | `20` | Most [voice profiles]({{% relref "/models/capabilities/audio/text-to-audio#voice-library" %}}) one user who is not an administrator may own. `0` means no limit. Administrators have no limit | `$LOCALAI_VOICE_PROFILES_PER_USER` |
+| `--voice-profile-bytes-per-user` | `104857600` (100 MiB) | Most bytes of reference audio the voice profiles of one user who is not an administrator may hold in total. `0` means no limit: with `--auth-registration-mode=open`, any account can then fill the disk. Administrators have no limit | `$LOCALAI_VOICE_PROFILE_BYTES_PER_USER` |
 
 See [Authentication & Authorization]({{%relref "/administration/authentication" %}}) for full documentation.
 

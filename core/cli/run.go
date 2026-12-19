@@ -283,6 +283,10 @@ type RunCMD struct {
 	SMTPFrom             string `env:"LOCALAI_SMTP_FROM" help:"Sender email address for outbound auth emails" group:"auth"`
 	SMTPTLS              string `env:"LOCALAI_SMTP_TLS" default:"starttls" help:"Outbound SMTP TLS mode: starttls, tls, or none" group:"auth"`
 
+	// Voice profile limits for users who are not administrators.
+	VoiceProfilesPerUser     int   `name:"voice-profiles-per-user" env:"LOCALAI_VOICE_PROFILES_PER_USER" default:"20" help:"Most voice profiles one user who is not an administrator may own. 0 means no limit. Administrators have no limit" group:"auth"`
+	VoiceProfileBytesPerUser int64 `name:"voice-profile-bytes-per-user" env:"LOCALAI_VOICE_PROFILE_BYTES_PER_USER" default:"104857600" help:"Most bytes of reference audio the voice profiles of one user who is not an administrator may hold in total. 0 means no limit: with open registration, any account can then fill the disk. Administrators have no limit" group:"auth"`
+
 	// GitHub sign-in limited to members of GitHub orgs.
 	GitHubAllowedOrgs []string `name:"github-allowed-orgs" env:"LOCALAI_GITHUB_ALLOWED_ORGS" help:"Allow GitHub sign-in only to active members of at least one of these GitHub orgs (comma-separated logins, case-insensitive). Checked at every sign-in. Adds the read:org scope. Empty allows every GitHub user" group:"auth"`
 
@@ -1024,6 +1028,10 @@ func (r *RunCMD) Run(ctx *cliContext.Context) (result error) {
 	if r.SMTPTLS != "" {
 		opts = append(opts, config.WithSMTPTLS(r.SMTPTLS))
 	}
+	if r.VoiceProfilesPerUser < 0 || r.VoiceProfileBytesPerUser < 0 {
+		return fmt.Errorf("--voice-profiles-per-user and --voice-profile-bytes-per-user must be 0 (no limit) or more")
+	}
+	opts = append(opts, config.WithVoiceProfileUserLimits(r.VoiceProfilesPerUser, r.VoiceProfileBytesPerUser))
 
 	if idleWatchDog || busyWatchDog {
 		opts = append(opts, config.EnableWatchDog)
