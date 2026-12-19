@@ -56,6 +56,35 @@ var _ = Describe("MCP routing through AgentControl", func() {
 		Expect(exec.IsTool("weather")).To(BeTrue())
 	})
 
+	It("offers only the tools of the enabled servers", func() {
+		reply := mcpRemote.MCPDiscoveryResponse{Tools: []mcpRemote.MCPToolDef{
+			{ServerName: "crm", ToolName: "find", Function: functions.Function{Name: "find"}},
+			{ServerName: "mail", ToolName: "send", Function: functions.Function{Name: "send"}},
+		}}
+		only := func(exec ToolExecutor) []string {
+			fns, err := exec.DiscoverTools(context.Background())
+			Expect(err).ToNot(HaveOccurred())
+			var names []string
+			for _, fn := range fns {
+				names = append(names, fn.Name)
+			}
+			return names
+		}
+
+		exec := NewToolExecutor(context.Background(), &recordingAgentControl{discoveryReply: reply}, "agent-control-enabled", remote, stdio, []string{"crm"})
+		Expect(only(exec)).To(Equal([]string{"find"}))
+		Expect(exec.IsTool("send")).To(BeFalse())
+
+		cache := &DiscoveryCache{}
+		ac := &recordingAgentControl{discoveryReply: reply}
+		exec = cache.NewToolExecutor(context.Background(), ac, "agent-control-enabled", remote, stdio, []string{"crm"})
+		Expect(only(exec)).To(Equal([]string{"find"}))
+		Expect(exec.IsTool("send")).To(BeFalse())
+		exec = cache.NewToolExecutor(context.Background(), ac, "agent-control-enabled", remote, stdio, nil)
+		Expect(only(exec)).To(Equal([]string{"find", "send"}), "the cached answer keeps every tool")
+		Expect(ac.discoveries).To(Equal(1))
+	})
+
 	It("keeps the worker's tool error text and bounds the call by the tool budget", func() {
 		ac := &recordingAgentControl{toolReply: mcpRemote.MCPToolResponse{Error: "tool 'x' not found"}}
 		start := time.Now()
