@@ -95,7 +95,8 @@
     "type": "Tipo",
     "value": "Valore",
     "search": "Cerca...",
-    "selectPlaceholder": "Seleziona un'opzione..."
+    "selectPlaceholder": "Seleziona un'opzione...",
+    "noMatch": "Nessun risultato"
   },
   "time": {
     "now": "ora",

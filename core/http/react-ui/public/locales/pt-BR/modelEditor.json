@@ -51,7 +51,7 @@
     "default": "Padrão",
     "defaultIs": "Padrão ({{value}})",
     "defaultTexts": {
-      "options_no_host": "on while streaming from the SSD"
+      "options_no_host": "Ativado durante o streaming do SSD"
     },
     "on": "Ligado",
     "off": "Desligado",
@@ -72,7 +72,7 @@
       "context_size": "Tamanho do contexto",
       "gpu_layers": "Camadas na GPU",
       "options_parallel": "Slots paralelos",
-      "flash_attention": "Flash attention",
+      "flash_attention": "Atenção flash",
       "cache_type_k": "Tipo de cache KV (K)",
       "cache_type_v": "Tipo de cache KV (V)",
       "parameters_batch": "Tamanho do lote",
@@ -119,7 +119,7 @@
       "options_n_cpu_ffn": "Camadas FFN densas na CPU",
       "options_moe_cache_cpu_share": "Parte da CPU no cache MoE",
       "options_moe_cache_host_mib": "Camada de host do cache MoE (MiB)",
-      "options_no_host": "Pageable host memory",
+      "options_no_host": "Memória do host paginável",
       "options_lazy_mode": "Carregamento sob demanda",
       "options_split_mode": "Divisão entre várias GPUs",
       "options_device": "Dispositivos",

@@ -77,11 +77,11 @@
     },
     "path": {
       "direct": "সরাসরি",
-      "holePunched": "Hole-punched",
+      "holePunched": "হোল-পাঞ্চ করা হয়েছে",
       "relayed": "{{relay}} দিয়ে",
       "relayedUnknown": "একটি relay দিয়ে",
       "none": "কোনো পথ নেই",
-      "rtt": "{{ms}} ms"
+      "rtt": "{{ms}} মিলিসেকেন্ড"
     },
     "state": {
       "online": "অনলাইন",
@@ -202,7 +202,7 @@
     "caption": "নোডসমূহ তাদের অবস্থা, মেমরি এবং মডেলসহ",
     "node": "নোড",
     "state": "রাজ্য",
-    "memory": "GPU and memory",
+    "memory": "GPU এবং মেমরি",
     "models": "মডেলসমূহ",
     "lastSeen": "শেষ দেখা",
     "version": "সংস্করণ",
@@ -236,8 +236,8 @@
     "inView_other": "{{count}} নোডগুলি দৃশ্যমান"
   },
   "update": {
-    "named_one": "Update {{backend}} on {{count}} node",
-    "named_other": "Update {{backend}} on {{count}} nodes",
+    "named_one": "{{count}}টি নোডে {{backend}} আপডেট করুন",
+    "named_other": "{{count}}টি নোডে {{backend}} আপডেট করুন",
     "many_one": "{{count}} নোডে ব্যাকএন্ডগুলো আপডেট করুন",
     "many_other": "{{count}} নোডগুলিতে ব্যাকএন্ড আপডেট করুন",
     "started_one": "{{count}} নোডে ব্যাকএন্ড আপডেট করা হচ্ছে। অগ্রগতি অ্যাক্টিভিটিতে রয়েছে।",
@@ -273,7 +273,7 @@
     "actions": "ক্রিয়া",
     "unknown": "অজানা",
     "never": "কখনই না",
-    "menu": "{{name}} actions",
+    "menu": "{{name}} অ্যাকশন",
     "menuTrigger": "{{name}}-এর জন্য পদক্ষেপ",
     "viewLogs": "লগ দেখুন…",
     "stop": "স্টপ মডেল…",
@@ -281,29 +281,29 @@
     "show": "{{name}}-এর प्रतिकৃতি দেখান",
     "hide": "{{name}}-এর অনুলিপিগুলো লুকান",
     "unknownNode": "অজানা নোড",
-    "replicaCount_one": "{{count}} replica",
-    "replicaCount_other": "{{count}} replicas",
+    "replicaCount_one": "{{count}}টি রেপ্লিকা",
+    "replicaCount_other": "{{count}}টি রেপ্লিকা",
     "replica": "নকল {{n}}",
     "noAddress": "কোনও ঠিকানা নেই",
     "logs": "লগসমূহ",
-    "logsFor": "View logs for {{name}} replica {{n}} on {{node}}",
+    "logsFor": "{{node}}-এ {{name}} রেপ্লিকা {{n}}-এর লগ দেখুন",
     "prevPage": "পূর্ববর্তী মডেল পৃষ্ঠা",
     "nextPage": "পরবর্তী মডেল পৃষ্ঠা",
     "stopTitle": "থামো {{name}}?",
     "stopTitleFallback": "স্টপ মডেল?",
-    "stopMessage": "{{name}} has {{replicas}} loaded across {{nodes}}. This stops all loaded placements on those nodes.",
+    "stopMessage": "{{name}}-এর {{replicas}}টি রেপ্লিকা {{nodes}} জুড়ে লোড করা হয়েছে। এটি সেই নোডগুলোতে সমস্ত লোড করা প্লেসমেন্ট বন্ধ করে দেবে।",
     "stopConfirm": "স্টপ মডেল",
     "stopped": "{{name}}-এ থামল: {{replicas}}, {{nodes}}জুড়ে।",
-    "stopFailed": "Could not stop {{name}}: {{message}}. Some replicas may already have stopped.",
-    "nReplicas_one": "{{count}} replica",
-    "nReplicas_other": "{{count}} replicas",
-    "nNodes_one": "{{count}} node",
-    "nNodes_other": "{{count}} nodes",
+    "stopFailed": "{{name}} বন্ধ করা যায়নি: {{message}}। কিছু রেপ্লিকা সম্ভবত ইতিমধ্যে বন্ধ হয়ে গেছে।",
+    "nReplicas_one": "{{count}}টি রেপ্লিকা",
+    "nReplicas_other": "{{count}}টি রেপ্লিকা",
+    "nNodes_one": "{{count}} নোড",
+    "nNodes_other": "{{count}} নোড",
     "inView_one": "{{count}} মডেল দৃশ্যমান",
     "inView_other": "{{count}} মডেলগুলো দৃশ্যমান"
   },
   "toast": {
-    "approved": "{{name}} approved",
+    "approved": "{{name}} অনুমোদিত",
     "approvedOne": "নোড অনুমোদিত",
     "resumed": "নোড পুনরায় শুরু হয়েছে",
     "draining": "নোড নিষ্কাশন মোডে সেট করা হয়েছে",
@@ -349,7 +349,7 @@
     "loadFailed": "এই নোড লোড করা যায়নি",
     "loadFailedSub": "ক্লাস্টারটি অস্থায়ীভাবে অনুপলব্ধ হতে পারে।",
     "retry": "পুনরায় চেষ্টা করুন",
-    "kind": "{{type}} node",
+    "kind": "{{type}} নোড",
     "seen": "দেখা {{when}}",
     "never": "কখনই না",
     "down": "শেষ হৃদস্পন্দন {{when}}",
@@ -434,7 +434,7 @@
   },
   "shrink": {
     "title": "প্রতিরূপ ক্ষমতা হ্রাস করুন",
-    "message": "{{name}} has {{loaded}} replica(s) of at least one model loaded. Reducing the cap to {{value}} evicts nothing now: running replicas keep going and the reconciler trims them on the next idle window. Continue?",
+    "message": "{{name}}-এ অন্তত একটি মডেলের {{loaded}}টি রেপ্লিকা লোড করা আছে। ক্যাপ {{value}}-তে কমানো এখন কিছুই অপসারণ করে না: চলমান রেপ্লিকা চলতে থাকবে এবং রিকনসাইলার পরবর্তী নিষ্ক্রিয় উইন্ডোতে সেগুলো ছেটবে। চালু করবেন?",
     "confirm": "হ্রাস করুন"
   },
   "rules": {
@@ -476,19 +476,19 @@
     "undo": "বাতিল করুন",
     "undoDismiss": "বাতিল করুন",
     "sentence": {
-      "placement": "{{model}} runs as one replica on a node with {{labels}}.",
+      "placement": "{{model}} একটি নোডে {{labels}} সহ একটি রেপ্লিকা হিসেবে চলে।",
       "inactive": "{{model}}-এর নিজস্ব কোনো অবস্থান নেই: নির্ধারকই তা নির্ধারণ করে।",
       "spreadAll": "{{model}} প্রতিটি সুস্থ নোডে চলে।",
-      "spreadLabels": "{{model}} runs on every node with {{labels}}.",
+      "spreadLabels": "{{model}} {{labels}} সহ প্রতিটি নোডে চলে।",
       "auto": {
-        "atLeastAny": "{{model}} keeps at least {{min}} replicas on any healthy node.",
+        "atLeastAny": "{{model}} যেকোনো স্বাস্থ্যকর নোডে অন্তত {{min}}টি রেপ্লিকা রাখে।",
         "atLeastLabels": "{{model}} নোটগুলিতে {{labels}}সহ অন্তত {{min}}টি অনুলিপি রাখে।",
-        "exactlyAny": "{{model}} keeps {{min}} replicas on any healthy node.",
-        "exactlyLabels": "{{model}} keeps {{min}} replicas on nodes with {{labels}}.",
-        "upToAny": "{{model}} runs up to {{max}} replicas on any healthy node.",
-        "upToLabels": "{{model}} runs up to {{max}} replicas on nodes with {{labels}}.",
-        "betweenAny": "{{model}} keeps {{min}} to {{max}} replicas on any healthy node.",
-        "betweenLabels": "{{model}} keeps {{min}} to {{max}} replicas on nodes with {{labels}}."
+        "exactlyAny": "{{model}} যেকোনো স্বাস্থ্যকর নোডে {{min}}টি রেপ্লিকা রাখে।",
+        "exactlyLabels": "{{model}} {{labels}} সহ নোডে {{min}}টি রেপ্লিকা রাখে।",
+        "upToAny": "{{model}} যেকোনো স্বাস্থ্যকর নোডে সর্বোচ্চ {{max}}টি রেপ্লিকা চলে।",
+        "upToLabels": "{{model}} {{labels}} সহ নোডে সর্বোচ্চ {{max}}টি রেপ্লিকা চলে।",
+        "betweenAny": "{{model}} যেকোনো স্বাস্থ্যকর নোডে {{min}} থেকে {{max}}টি রেপ্লিকা রাখে।",
+        "betweenLabels": "{{model}} {{labels}} সহ নোডে {{min}} থেকে {{max}}টি রেপ্লিকা রাখে।"
       }
     }
   },
@@ -502,7 +502,7 @@
       "eligible": "যোগ্য"
     },
     "how": "নোড তালিকা, লেবেল এবং নিয়মাবলী থেকে এই ব্রাউজারে এটি কার্যকর করা হয়েছে। \"Loaded now\" লোড হওয়া রেপ্লিকা থেকে পড়া হয়। যখন কোনো মডেল লোড করা হয়, তখন শিডিউলার ফ্রি মেমরি এবং ডিস্কও পরীক্ষা করে।",
-    "more": "Showing {{shown}} of {{total}} nodes."
+    "more": "{{total}}টি নোডের মধ্যে {{shown}}টি দেখানো হচ্ছে।"
   },
   "sheet": {
     "newTitle": "নতুন নিয়ম",
@@ -511,7 +511,7 @@
     "close": "বন্ধ করুন",
     "model": "মডেল",
     "modelPlaceholder": "মডেল বা এলিয়াস অনুসন্ধান করতে টাইপ করুন, অথবা একটি নাম পেস্ট করুন…",
-    "aliasNote": "{{name}} is an alias for {{target}}. This rule applies to whichever model the alias points at, and follows it if you repoint it.",
+    "aliasNote": "{{name}} হলো {{target}}-এর একটি উপনাম। এই নিয়মটি সেই মডেলের উপর প্রযোজ্য যা উপনামটি নির্দেশ করে, এবং আপনি সেটি পুনঃনির্দেশ করলে তা অনুসরণ করে।",
     "how": "কতগুলো অনুলিপি",
     "mode": {
       "placement": "স্থান নির্ধারণ",
@@ -557,7 +557,7 @@
       "none": "কোনও সুস্থ নোড {{labels}}-এর সাথে মেলে না। যতক্ষণ না একটি মেলে, নিয়মটি পূরণ করা যাবে না।",
       "anyNode": "যে কোনো নোড",
       "spread": "সব {{count}} মিলিত নোডে চলবে: {{nodes}}।",
-      "autoscale": "would keep {{count}} replicas on {{nodes}}.",
+      "autoscale": "{{nodes}}-এ {{count}}টি রেপ্লিকা রাখবে।",
       "shortfall": "{{count}} এই নোডগুলো তাদের রেপ্লিকা ক্যাপের অধীনে ধারণ করতে পারে তার চেয়ে বেশি রেপ্লিকা।",
       "placement": "চাহিদামতো {{count}}-এর মিলিত নোডগুলির একটিতে লোড হবে: {{nodes}}।",
       "how": "নোড তালিকা এবং লেবেল থেকে এই ব্রাউজারে এটি কাজ করেছে। সcheduler মডেল লোড করার সময় ফ্রি মেমরি এবং ডিস্কও পরীক্ষা করে।"
@@ -631,8 +631,8 @@
     "idle": "কোনও মডেল লোড হয়নি",
     "agent": "এজেন্ট কর্মী",
     "selectAll": "এই পৃষ্ঠায় সবকিছু নির্বাচন করুন",
-    "groupNodes_one": "{{count}} node",
-    "groupNodes_other": "{{count}} nodes",
+    "groupNodes_one": "{{count}} নোড",
+    "groupNodes_other": "{{count}} নোড",
     "groupAttention_one": "{{count}}-এ মনোযোগ প্রয়োজন",
     "groupAttention_other": "{{count}} মনোযোগ প্রয়োজন",
     "groupSelected": "{{count}} নির্বাচিত",
@@ -640,7 +640,7 @@
     "modelCount_other": "{{count}}টি মডেল"
   },
   "inspector": {
-    "peer": "Peer ID"
+    "peer": "পিয়ার আইডি"
   },
   "splitServer": {
     "label": "স্প্লিট সার্ভার",

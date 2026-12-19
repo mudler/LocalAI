@@ -15,7 +15,7 @@
         "default": "Standard",
         "defaultIs": "Standard ({{value}})",
         "defaultTexts": {
-          "options_no_host": "on while streaming from the SSD"
+            "options_no_host": "Ein, während des Streamens von der SSD"
         },
         "on": "An",
         "off": "Aus",
@@ -83,7 +83,7 @@
             "options_n_cpu_ffn": "Dichte FFN-Schichten auf der CPU",
             "options_moe_cache_cpu_share": "CPU-Anteil des MoE-Caches",
             "options_moe_cache_host_mib": "Host-Stufe des MoE-Caches (MiB)",
-            "options_no_host": "Pageable host memory",
+            "options_no_host": "Auslagerbarer Host-Speicher",
             "options_lazy_mode": "Verzögertes Laden",
             "options_split_mode": "Aufteilung auf mehrere GPUs",
             "options_device": "Geräte",
@@ -733,14 +733,14 @@
                 "on": "Für dieses Modell auf An gesetzt."
             },
             "auto": {
-              "plain": "Automatisch",
-              "unused": "Automatisch: hier nicht genutzt",
-              "unusedMmap": "Automatisch: bei mmap nicht genutzt",
-              "onTypes": "Automatisch: an für {{types}}",
-              "offHardware": "Automatisch: aus für diese Hardware",
-              "onHardware": "Automatisch: an für diese Hardware",
-              "offGpu": "Automatisch: aus für diese GPU",
-              "onGpu": "Automatisch: an für diese GPU"
+                "plain": "Automatisch",
+                "unused": "Automatisch: hier nicht genutzt",
+                "unusedMmap": "Automatisch: bei mmap nicht genutzt",
+                "onTypes": "Automatisch: an für {{types}}",
+                "offHardware": "Automatisch: aus für diese Hardware",
+                "onHardware": "Automatisch: an für diese Hardware",
+                "offGpu": "Automatisch: aus für diese GPU",
+                "onGpu": "Automatisch: an für diese GPU"
             },
             "notLoaded": "Laden Sie das Modell, um zu sehen, was für diese GPU gilt.",
             "memory": {
@@ -751,55 +751,91 @@
             "mmapNote": "Nicht genutzt, weil die Modelldatei in den Speicher eingeblendet wird (mmap). Speicher wird nur frei, wenn das Modell in den Speicher gelesen wird."
         },
         "speed": {
-                "title": "Geschwindigkeit",
-                "plain": "Reines Upstream-llama.cpp verwenden",
-                "noReport": "Das geladene Modell hat nicht gemeldet, was seine Hardware nutzt.",
-                "rows": {
-                    "prompts": "Schnellere Prompts",
-                    "replies": "Schnellere Antworten",
-                    "larger_than_memory": "Größer als der Speicher"
-                },
-                "levels": {
-                    "off": "Aus",
-                    "auto": "Automatisch",
-                    "max": "Maximum"
-                },
-                "line": {
-                    "off": "Aus: Jeder Schritt dieser Zeile ist aus, wie in reinem llama.cpp.",
-                    "auto": "Automatisch: {{count}} Schritte sind für diese Hardware an.",
-                    "autoChanges": "Automatisch: {{count}} Schritte sind für diese Hardware an. Einige verändern die Ausgabe leicht.",
-                    "autoNone": "Automatisch: Kein Schritt passt zu dieser Hardware.",
-                    "autoUnknown": "Automatisch: bis zu {{count}} Schritte, je auf der Hardware, auf der sie schneller gemessen wurden.",
-                    "custom": "Eigene: {{count}} Schritte sind einzeln unter Erweitert gesetzt. Wählen Sie eine Stufe, um sie zu ersetzen."
-                },
-                "quality": {
-                    "prompts": "Die Ausgabe weicht leicht ab: mittlere KL 0,006 bis 0,014 gegenüber dem exakten Pfad, gleiches Top-Token an 96 % bis 98 % der Positionen (Qwen4-35B-A3B).",
-                    "replies": "Die Ausgabe kann in den letzten Bits abweichen, und eine Greedy-Antwort kann sich unterscheiden; der Gewinn ist nur auf Jetson Thor und GB10 gemessen."
-                },
-                "qualityOf": {
-                    "localai_mmq_stream_k_order": "Kacheln werden in anderer Reihenfolge summiert, daher unterscheiden sich die letzten Stellen; in einem Qwen4-Test auf einer RTX 5090 stimmten nur 2 von 18 Greedy-Antworten überein.",
-                    "localai_fa_ncols2": "Eine andere Kachelbreite; in einem Test auf einer RTX 5090 ergab ein Prompt mit 63 Tokens dieselbe Antwort, längere Prompts stimmten für die ersten 20 und 61 Tokens überein.",
-                    "localai_mmq_few_start": "Mittlere KL 0,012 gegenüber dem alten Pfad und gleiches Top-Token an etwa 96 % der Positionen, so groß wie eine Änderung der Batch-Form (Qwen4-35B-A3B).",
-                    "localai_moe_group_small": "Ein Vergleich der Ausgabe mit dem Upstream-Kernel ist nicht erfasst.",
-                    "localai_mmvq_geom": "Die Summe einer Zeile wird in anderer Reihenfolge addiert, daher kann normales Decoding in den letzten Bits abweichen; die MTP-Ausgabe war identisch.",
-                    "localai_li_small_tile": "Schlüssel werden für 2 bis 7 Tokens auf halbe Genauigkeit gerundet, daher können Greedy-Ergebnisse abweichen; beobachtet auf GB10 mit MTP bei 8K und 100K.",
-                    "localai_rdna35_q6k_mmq": "Die letzten Bits können abweichen, daher kann ein Greedy-Text nach einigen Dutzend Tokens auseinanderlaufen.",
-                    "localai_rdna35_fa_wmma_nogqa": "Ein Vergleich der Ausgabe mit dem Upstream-Kernel ist nicht erfasst.",
-                    "localai_metal_moe_fewrow": "Ein Vergleich der Ausgabe mit dem Upstream-Kernel ist nicht erfasst.",
-                    "localai_metal_fa_gqa": "Ein Vergleich der Ausgabe mit dem Upstream-Kernel ist nicht erfasst.",
-                    "localai_mmq_fused_iq": "Die letzten Stellen können vom ungefusten Pfad abweichen, so groß wie eine Änderung des Ubatch; es ist keine KL-Zahl erfasst.",
-                    "localai_fa_q4_0_rows": "Ein anderer Kernel als der dichte, daher kann eine lange Greedy-Antwort nach einigen Dutzend Tokens abweichen.",
-                    "localai_gdn_mma": "Greedy-Antworten auf 4K-Code-Prompts unterschieden sich in allen drei Paarläufen; Perplexität +0,080 % in einem Test.",
-                    "localai_moe_groups": "Bei Batches von 25 bis 64 Tokens nicht bitgleich: Die letzten Bits unterscheiden sich.",
-                    "localai_int8_dense": "Mittlere KL 0,012 bis 0,013 gegenüber dem exakten Pfad und gleiches Top-Token an etwa 96 % der Positionen (Qwen4-35B-A3B); 4 von 5 Greedy-Antworten unterschieden sich auf Thor.",
-                    "localai_gdn_ninfer": "Mittlere KL 0,0064 bei 4K und 0,0138 bei 16K Kontext, gleiches Top-Token bei 98,3 % und 96,3 % (Qwen4-35B-A3B)."
-                },
-                "applied": "{{row}}: {{level}}",
-                "changesOutput": "Ändert die Ausgabe",
-                "exact": "Exakte Ausgabe",
-                "advanced": "Erweitert: einzelne Schalter ({{count}})",
-                "advancedLead": "Jeder Schalter ist ein Schritt einer Zeile oben. Wer einen von Hand setzt, macht seine Zeile zu „Eigene“.",
-                "otherHardware": "Für eine bestimmte Hardware"
-            }
+            "title": "Geschwindigkeit",
+            "plain": "Reines Upstream-llama.cpp verwenden",
+            "noReport": "Das geladene Modell hat nicht gemeldet, was seine Hardware nutzt.",
+            "rows": {
+                "prompts": "Schnellere Prompts",
+                "replies": "Schnellere Antworten",
+                "larger_than_memory": "Größer als der Speicher"
+            },
+            "levels": {
+                "off": "Aus",
+                "auto": "Automatisch",
+                "max": "Maximum"
+            },
+            "line": {
+                "off": "Aus: Jeder Schritt dieser Zeile ist aus, wie in reinem llama.cpp.",
+                "auto": "Automatisch: {{count}} Schritte sind für diese Hardware an.",
+                "autoChanges": "Automatisch: {{count}} Schritte sind für diese Hardware an. Einige verändern die Ausgabe leicht.",
+                "autoNone": "Automatisch: Kein Schritt passt zu dieser Hardware.",
+                "autoUnknown": "Automatisch: bis zu {{count}} Schritte, je auf der Hardware, auf der sie schneller gemessen wurden.",
+                "custom": "Eigene: {{count}} Schritte sind einzeln unter Erweitert gesetzt. Wählen Sie eine Stufe, um sie zu ersetzen."
+            },
+            "quality": {
+                "prompts": "Die Ausgabe weicht leicht ab: mittlere KL 0,006 bis 0,014 gegenüber dem exakten Pfad, gleiches Top-Token an 96 % bis 98 % der Positionen (Qwen4-35B-A3B).",
+                "replies": "Die Ausgabe kann in den letzten Bits abweichen, und eine Greedy-Antwort kann sich unterscheiden; der Gewinn ist nur auf Jetson Thor und GB10 gemessen."
+            },
+            "qualityOf": {
+                "localai_mmq_stream_k_order": "Kacheln werden in anderer Reihenfolge summiert, daher unterscheiden sich die letzten Stellen; in einem Qwen4-Test auf einer RTX 5090 stimmten nur 2 von 18 Greedy-Antworten überein.",
+                "localai_fa_ncols2": "Eine andere Kachelbreite; in einem Test auf einer RTX 5090 ergab ein Prompt mit 63 Tokens dieselbe Antwort, längere Prompts stimmten für die ersten 20 und 61 Tokens überein.",
+                "localai_mmq_few_start": "Mittlere KL 0,012 gegenüber dem alten Pfad und gleiches Top-Token an etwa 96 % der Positionen, so groß wie eine Änderung der Batch-Form (Qwen4-35B-A3B).",
+                "localai_moe_group_small": "Ein Vergleich der Ausgabe mit dem Upstream-Kernel ist nicht erfasst.",
+                "localai_mmvq_geom": "Die Summe einer Zeile wird in anderer Reihenfolge addiert, daher kann normales Decoding in den letzten Bits abweichen; die MTP-Ausgabe war identisch.",
+                "localai_li_small_tile": "Schlüssel werden für 2 bis 7 Tokens auf halbe Genauigkeit gerundet, daher können Greedy-Ergebnisse abweichen; beobachtet auf GB10 mit MTP bei 8K und 100K.",
+                "localai_rdna35_q6k_mmq": "Die letzten Bits können abweichen, daher kann ein Greedy-Text nach einigen Dutzend Tokens auseinanderlaufen.",
+                "localai_rdna35_fa_wmma_nogqa": "Ein Vergleich der Ausgabe mit dem Upstream-Kernel ist nicht erfasst.",
+                "localai_metal_moe_fewrow": "Ein Vergleich der Ausgabe mit dem Upstream-Kernel ist nicht erfasst.",
+                "localai_metal_fa_gqa": "Ein Vergleich der Ausgabe mit dem Upstream-Kernel ist nicht erfasst.",
+                "localai_mmq_fused_iq": "Die letzten Stellen können vom ungefusten Pfad abweichen, so groß wie eine Änderung des Ubatch; es ist keine KL-Zahl erfasst.",
+                "localai_fa_q4_0_rows": "Ein anderer Kernel als der dichte, daher kann eine lange Greedy-Antwort nach einigen Dutzend Tokens abweichen.",
+                "localai_gdn_mma": "Greedy-Antworten auf 4K-Code-Prompts unterschieden sich in allen drei Paarläufen; Perplexität +0,080 % in einem Test.",
+                "localai_moe_groups": "Bei Batches von 25 bis 64 Tokens nicht bitgleich: Die letzten Bits unterscheiden sich.",
+                "localai_int8_dense": "Mittlere KL 0,012 bis 0,013 gegenüber dem exakten Pfad und gleiches Top-Token an etwa 96 % der Positionen (Qwen4-35B-A3B); 4 von 5 Greedy-Antworten unterschieden sich auf Thor.",
+                "localai_gdn_ninfer": "Mittlere KL 0,0064 bei 4K und 0,0138 bei 16K Kontext, gleiches Top-Token bei 98,3 % und 96,3 % (Qwen4-35B-A3B)."
+            },
+            "applied": "{{row}}: {{level}}",
+            "changesOutput": "Ändert die Ausgabe",
+            "exact": "Exakte Ausgabe",
+            "advanced": "Erweitert: einzelne Schalter ({{count}})",
+            "advancedLead": "Jeder Schalter ist ein Schritt einer Zeile oben. Wer einen von Hand setzt, macht seine Zeile zu „Eigene“.",
+            "otherHardware": "Für eine bestimmte Hardware"
+        }
+    },
+    "title": {
+        "add": "Modell hinzufügen",
+        "edit": "Modell-Editor"
+    },
+    "subtitle": {
+        "chooseModelType": "Wählen Sie einen Modelltyp, um zu beginnen",
+        "newModel": "Neues Modell"
+    },
+    "actions": {
+        "backTo": "Zurück zu {{page}}",
+        "models": "Modelle",
+        "templates": "Vorlagen",
+        "createModel": "Modell erstellen",
+        "saveChanges": "Änderungen speichern",
+        "saving": "Speichern...",
+        "saved": "Gespeichert",
+        "switchWarning": "Speichern oder verwerfen Sie die Änderungen, bevor Sie die Registerkarten wechseln.",
+        "discardAndSwitch": "Verwerfen & wechseln"
+    },
+    "tabs": {
+        "interactive": "Interaktiv",
+        "yaml": "YAML",
+        "yamlDescription": "Bearbeiten Sie das YAML direkt. Der Modellname muss im YAML gesetzt sein, damit das Erstellen funktioniert."
+    },
+    "forms": {
+        "modelName": {
+            "label": "Modellname",
+            "placeholder": "my-model-name",
+            "hint": "Nur Buchstaben, Zahlen, Bindestriche, Unterstriche und Punkte verwenden."
+        },
+        "empty": {
+            "nav": "Verwenden Sie die Suchleiste oben, um Felder hinzuzufügen",
+            "title": "Keine Felder konfiguriert",
+            "text": "Verwenden Sie die Suchleiste oben, um Konfigurationsfelder zu finden und hinzuzufügen."
+        }
     }
 }

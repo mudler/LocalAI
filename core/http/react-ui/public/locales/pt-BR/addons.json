@@ -75,8 +75,8 @@
       "title": "Ainda não há complementos",
       "lead": "Complementos dão ao LocalAI novas páginas e ferramentas de chat. Eles rodam separados e só pedem o que declaram.",
       "featuredLabel": "Comece com um destes",
-      "featuredFailed": "The list of add-ons could not be read.",
-      "noFeatured": "Your sources do not list an add-on yet. Add a source, then find add-ons.",
+      "featuredFailed": "Não foi possível ler a lista de complementos.",
+      "noFeatured": "Suas fontes ainda não listam nenhum complemento. Adicione uma fonte e depois encontre os complementos.",
       "factChecked": "Verificados nas suas fontes antes de rodar",
       "factRemove": "Desligue ou remova quando quiser"
     },
@@ -94,9 +94,9 @@
     "tools_other": "{{count}} ferramentas",
     "version": "Versão {{version}}",
     "working": "Aguardando a confirmação.",
-    "noMatchTitle": "No add-on matches",
+    "noMatchTitle": "Nenhum complemento corresponde",
     "noMatchBody": "Nada instalado corresponde a \"{{query}}\". Tente outras palavras.",
-    "clearSearch": "Clear search",
+    "clearSearch": "Limpar pesquisa",
     "loadError": {
       "title": "Os complementos não estão disponíveis agora.",
       "paused": "Páginas e ferramentas dos complementos ficam pausadas até ele voltar."
@@ -123,17 +123,17 @@
     "installing": "Instalando",
     "search": "Pesquisar nas bibliotecas",
     "kind": {
-      "addon": "Add-on",
+      "addon": "Complemento",
       "backend": "Backend"
     },
     "installedBackend": "Installed",
-    "installedBackendNote": "Installed as a backend on this node. Models can use it now.",
-    "confirmBackendBody": "Version {{version}} of the backend from the library {{library}} will be downloaded, checked against its digest and signature, and installed on this node. The backend gallery is not changed.",
-    "confirmBackendNote": "A backend runs native code with the rights of LocalAI. Install it only from a library you trust.",
-    "backendFailed": "The backend was not installed.",
+    "installedBackendNote": "Instalado como backend neste nó. Os modelos podem usá-lo agora.",
+    "confirmBackendBody": "A versão {{version}} do backend da biblioteca {{library}} será baixada, verificada quanto ao digest e à assinatura e instalada neste nó. A galeria de backends não é alterada.",
+    "confirmBackendNote": "Um backend executa código nativo com as permissões do LocalAI. Instale-o apenas de uma biblioteca em que você confie.",
+    "backendFailed": "O complemento não foi instalado.",
     "alias": "Alias",
     "kindLabel": "Kind",
-    "installedOn": "{{name}} is installed and on.",
+    "installedOn": "{{name}} está instalado e ativado.",
     "installedChip": "Instalado",
     "category": {
       "label": "Categoria",
@@ -166,13 +166,13 @@
   "drawer": {
     "add": "Add a new add-on",
     "browse": "Browse add-ons",
-    "builtinDetail": "This add-on ships with LocalAI.",
+    "builtinDetail": "Este complemento vem com o LocalAI.",
     "close": "Close",
-    "limitBody": "The sidebar shows at most eight pinned add-ons. Unpin one first.",
-    "limitTitle": "Eight add-ons are pinned",
-    "moveEarlier": "Move {{name}} earlier",
-    "moveLater": "Move {{name}} later",
-    "pin": "Pin {{name}}",
+    "limitBody": "A barra lateral mostra no máximo oito complementos fixados. Desfixe um primeiro.",
+    "limitTitle": "Oito complementos estão fixados",
+    "moveEarlier": "Mover {{name}} para antes",
+    "moveLater": "Mover {{name}} para depois",
+    "pin": "Fixar {{name}}",
     "pinLabel": "Pin",
     "pinned": "Pinned",
     "running": "Em execução",
@@ -182,7 +182,7 @@
       "starting": "starting"
     },
     "stopped": "Desativado",
-    "unpin": "Unpin {{name}}"
+    "unpin": "Desfixar {{name}}"
   },
   "errors": {
     "auth": "Você saiu da conta. Entre novamente.",
@@ -220,10 +220,10 @@
       "url": "Informe um endereço http, https ou oci://.",
       "urlCredentials": "O endereço não deve conter nome de usuário nem senha.",
       "urlQuery": "O endereço não deve conter string de consulta nem fragmento.",
-      "either": "Use the exact identity or the pattern, not both.",
-      "sourceRepository": "Enter an https address, such as https://github.com/owner/repo.",
-      "urlEmpty": "Enter the address of the index.",
-      "mirrors": "Each mirror must start with https://, http://, github:, oci:// or file://, and at most 8 are allowed."
+      "either": "Use a identidade exata ou o padrão, não ambos.",
+      "sourceRepository": "Digite um endereço https, como https://github.com/owner/repo.",
+      "urlEmpty": "Digite o endereço do índice.",
+      "mirrors": "Cada mirror deve começar com https://, http://, github:, oci:// ou file://, e no máximo 8 são permitidos."
     },
     "fields": {
       "enabled": "Habilitada",
@@ -234,10 +234,10 @@
       "reference": "Referência de credencial (opcional)",
       "requireSignature": "Exigir assinatura",
       "url": "URL do catálogo",
-      "identityRegex": "Signer identity pattern (optional)",
-      "sourceRepository": "Source repository (optional)",
+      "identityRegex": "Padrão de identidade do assinante (opcional)",
+      "sourceRepository": "Repositório de origem (opcional)",
       "kind": "Kind",
-      "format": "Index format",
+      "format": "Formato do índice",
       "mirrors": "Mirrors"
     },
     "hints": {
@@ -245,9 +245,9 @@
       "reference": "O nome de uma credencial que um administrador configurou neste servidor. Nunca cole um token ou senha aqui.",
       "url": "Um endereço https ou oci:// sem credenciais nem string de consulta.",
       "identityRegex": "An anchored pattern, from ^ to $, used instead of the exact identity. Backend libraries use it so builds from master and from tags both verify.",
-      "sourceRepository": "The https address of the repository the signature must be made for, such as https://github.com/owner/repo. LocalAI compares it exactly with the signing certificate.",
-      "format": "A library index uses the shared library entry shape. A gallery index is a model or backend gallery, as the gallery flags name it.",
-      "mirrors": "Fallback addresses, one per line, tried in order when the main address cannot be fetched."
+      "sourceRepository": "O endereço https do repositório para o qual a assinatura deve ser feita, como https://github.com/owner/repo. O LocalAI compara exatamente com o certificado de assinatura.",
+      "format": "Um índice de biblioteca usa o formato de entrada da biblioteca compartilhada. Um índice de galeria é uma galeria de modelos ou de backends, conforme nomeiam os marcadores de galeria.",
+      "mirrors": "Endereços alternativos, um por linha, tentados em ordem quando o endereço principal não pode ser obtido."
     },
     "lastGood": "Último carregamento {{when}}",
     "lastRefresh": "Atualizada {{when}}, {{count}} entradas",
@@ -266,47 +266,47 @@
     "removed": "{{name}} removida.",
     "save": "Salvar",
     "saved": "{{name}} salva.",
-    "skipped_one": "{{count}} entry skipped: kind {{kinds}} is not read by this version",
-    "skipped_other": "{{count}} entries skipped: kind {{kinds}} is not read by this version",
+    "skipped_one": "{{count}} entrada ignorada: o tipo {{kinds}} não é lido por esta versão",
+    "skipped_other": "{{count}} entradas ignoradas: o tipo {{kinds}} não é lido por esta versão",
     "default": "Default",
-    "emptyKindBody": "Add a library of this kind, or pick another filter.",
-    "emptyKindTitle": "No libraries of this kind",
+    "emptyKindBody": "Adicione uma biblioteca desse tipo ou escolha outro filtro.",
+    "emptyKindTitle": "Nenhuma biblioteca desse tipo",
     "formats": {
-      "library": "Library index",
-      "gallery": "Gallery index"
+      "library": "Índice de biblioteca",
+      "gallery": "Índice de galeria"
     },
-    "gallery": "Gallery index",
+    "gallery": "Índice de galeria",
     "kind": {
-      "addon": "Add-on",
+      "addon": "Complemento",
       "backend": "Backend",
       "model": "Model"
     },
-    "kindFilter": "Filter by kind",
+    "kindFilter": "Filtrar por tipo",
     "kinds": {
       "all": "All",
-      "addon": "Add-ons",
+      "addon": "Complementos",
       "backend": "Backends",
       "model": "Models"
     },
-    "officialOff": "Official libraries are off in Settings. The default libraries stay listed, shown as off, and are not read. Libraries you added are not affected.",
-    "removeDefaultBody": "This is a default library that comes with LocalAI. It is removed from the list and stays removed at the next start. You can restore it from the list. Installed items are not touched.",
-    "removedDefault": "Removed {{name}}. It stays removed at the next start; restore it to bring it back.",
+    "officialOff": "Bibliotecas oficiais estão desativadas nas Configurações. As bibliotecas padrão permanecem listadas, exibidas como desativadas, e não são lidas. As bibliotecas que você adicionou não são afetadas.",
+    "removeDefaultBody": "Esta é uma biblioteca padrão que vem com o LocalAI. Ela é removida da lista e permanece removida na próxima inicialização. Você pode restaurá-la na lista. Itens instalados não são afetados.",
+    "removedDefault": "{{name}} removido. Ele permanece removido na próxima inicialização; restaure-o para trazê-lo de volta.",
     "restore": "Restore",
     "state": {
       "enabled": "Enabled",
       "disabled": "Disabled",
       "removed": "Removed",
-      "suspended": "Off (official libraries are off)"
+      "suspended": "Desativado (bibliotecas oficiais estão desativadas)"
     },
-    "turnOff": "Turn off",
-    "turnOn": "Turn on",
-    "turnedOff": "Turned off {{name}}.",
-    "turnedOn": "Turned on {{name}}.",
-    "manage": "Manage libraries",
+    "turnOff": "Desativar",
+    "turnOn": "Ativar",
+    "turnedOff": "Desativou {{name}}.",
+    "turnedOn": "Ativou {{name}}.",
+    "manage": "Gerenciar bibliotecas",
     "manageTitle": {
-      "backend": "Backend libraries",
-      "model": "Model libraries",
-      "addon": "Add-on libraries"
+      "backend": "Bibliotecas de backend",
+      "model": "Bibliotecas de modelos",
+      "addon": "Bibliotecas de complementos"
     }
   },
   "manage": {
@@ -402,16 +402,16 @@
       "close": "Fechar"
     },
     "off": {
-      "title": "{{name}} is off",
-      "body": "Turn it on to use its page.",
-      "reader": "An administrator can turn it on."
+      "title": "{{name}} está desativada",
+      "body": "Ative-o para usar sua página.",
+      "reader": "Um administrador pode ativá-lo."
     },
     "notInstalled": {
-      "title": "{{name}} is not installed",
-      "body": "Find it in Find add-ons, then install and turn it on.",
-      "reader": "An administrator can install it."
+      "title": "{{name}} não está instalado",
+      "body": "Encontre-o em Buscar complementos e depois instale e ative-o.",
+      "reader": "Um administrador pode instalá-lo."
     },
-    "failedTitle": "{{name}} failed to start"
+    "failedTitle": "{{name}} falhou ao iniciar"
   },
   "slots": {
     "unavailable": "Indisponível",
@@ -453,7 +453,7 @@
     "platform": "Plataforma",
     "selection": "Selecionado como",
     "signatureRequired": "Assinatura obrigatória",
-    "sourceRepository": "Source repository",
+    "sourceRepository": "Repositório de origem",
     "verification": "Verificação",
     "version": "Versão"
   },
@@ -827,13 +827,13 @@
     "checkNowShort": "Verificar agora"
   },
   "install": {
-    "stepsLabel": "Install steps",
+    "stepsLabel": "Etapas de instalação",
     "step": {
-      "resolving": "Resolve the library entry",
-      "verifying": "Verify the signature",
-      "size": "Check the image size",
-      "fetching": "Fetch the image",
-      "writing": "Write the metadata"
+      "resolving": "Resolver a entrada da biblioteca",
+      "verifying": "Verificar a assinatura",
+      "size": "Verificar o tamanho da imagem",
+      "fetching": "Obter a imagem",
+      "writing": "Gravar os metadados"
     },
     "state": {
       "pending": "Waiting",
@@ -843,25 +843,25 @@
     }
   },
   "settingsView": {
-    "loadFailed": "The library sources could not be read.",
-    "none": "No library sources of this kind.",
-    "listLabel": "Library sources",
+    "loadFailed": "Não foi possível ler as fontes de bibliotecas.",
+    "none": "Nenhuma fonte de biblioteca desse tipo.",
+    "listLabel": "Fontes de bibliotecas",
     "mirrors": "Mirrors: {{list}}"
   },
   "card": {
     "showInSidebar": "Mostrar na barra lateral",
-    "hideFromSidebar": "Remove from sidebar",
+    "hideFromSidebar": "Remover da barra lateral",
     "details": "Detalhes",
     "remove": "Remover",
-    "menu": "Actions for {{name}}",
+    "menu": "Ações para {{name}}",
     "addsPage": "Adiciona uma página",
-    "chatTools_one": "{{count}} chat tool",
-    "chatTools_other": "{{count}} chat tools",
-    "addsTools_one": "Adds {{count}} tool",
-    "addsTools_other": "Adds {{count}} tools",
-    "openNamed": "Open {{name}}",
-    "removeTitle": "Remove {{name}}?",
-    "removeBody": "{{name}} turns off and is removed from this server. Its data is kept, so installing it again picks it up. Nothing is deleted.",
+    "chatTools_one": "{{count}} ferramenta de chat",
+    "chatTools_other": "{{count}} ferramentas de chat",
+    "addsTools_one": "Adiciona {{count}} ferramenta",
+    "addsTools_other": "Adiciona {{count}} ferramentas",
+    "openNamed": "Abra {{name}}",
+    "removeTitle": "Remover {{name}}?",
+    "removeBody": "{{name}} foi desativado e removido deste servidor. Seus dados são mantidos, então instalá-lo novamente os recupera. Nada é excluído.",
     "removeNamed": "Remover {{name}}…",
     "setUp": "Configurar",
     "setUpNamed": "Configurar {{name}}",
@@ -872,24 +872,24 @@
   "preview": {
     "screenshots": "Screenshots",
     "adds": "O que ele pode fazer",
-    "page": "A page of its own in LocalAI",
-    "addsNothing": "Nothing you can see. It works in the background.",
+    "page": "Uma página própria no LocalAI",
+    "addsNothing": "Nada visível. Funciona em segundo plano.",
     "version": "Version",
     "id": "Identifier",
-    "sourceUnknown": "Not known",
+    "sourceUnknown": "Desconhecido",
     "updateTitle": "Atualizar para {{version}}"
   },
   "flow": {
     "installAndTurnOn": "Instalar e ativar",
-    "installing": "Installing {{name}}...",
-    "turningOn": "Turning on {{name}}...",
-    "installFailed": "{{name}} was not installed.",
-    "turnOnFailed": "{{name}} is installed but did not turn on.",
-    "confirmTitle": "Install and turn on {{name}}?",
-    "confirmBody": "Version {{version}} from the source {{library}} is downloaded and verified, installed, and turned on.",
+    "installing": "Instalando {{name}}...",
+    "turningOn": "Ativando {{name}}...",
+    "installFailed": "{{name}} não foi instalado.",
+    "turnOnFailed": "{{name}} está instalado, mas não foi ativado.",
+    "confirmTitle": "Instalar e ativar {{name}}?",
+    "confirmBody": "A versão {{version}} de {{library}} foi baixada e verificada, instalada e ativada.",
     "step": {
-      "install": "Download, verify and install",
-      "turn-on": "Turn on"
+      "install": "Baixar, verificar e instalar",
+      "turn-on": "Ativar"
     },
     "seeInList": "Ver em Instalados",
     "install": "Instalar",
@@ -1344,8 +1344,8 @@
     "queued": "Instalando {{name}}. Estará pronto em instantes.",
     "dismiss": "Fechar",
     "adds": {
-      "skills_one": "{{count}} skill",
-      "skills_other": "{{count}} skills",
+      "skills_one": "{{count}} habilidade",
+      "skills_other": "{{count}} habilidades",
       "commands_one": "{{count}} comando",
       "commands_other": "{{count}} comandos",
       "agents_one": "{{count}} agente",

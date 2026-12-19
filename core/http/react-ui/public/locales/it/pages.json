@@ -26,7 +26,16 @@
     "sharedWith_other": "Condivisa con {{count}} persone",
     "sharedEveryone": "Condivisa con tutti",
     "someone": "qualcuno",
-    "othersEdit": "Altri possono modificare"
+    "othersEdit": "Altri possono modificare",
+    "changed": "Modificato {{when}}",
+    "author": {
+      "you": "da te",
+      "assistant": "dall'assistente"
+    },
+    "open": "Apri",
+    "pinFailed": "Il pin non è stato salvato: {{message}}",
+    "ask": "Chiedi all'assistente di modificarlo",
+    "list": "Le tue pagine"
   },
   "empty": {
     "text": "Una pagina è un piccolo strumento, come una bacheca delle attività o una lista di lettura. Chiedine una all'assistente in una chat, oppure parti da una pagina pronta.",
@@ -36,7 +45,9 @@
     "askPrompt": "Crea una pagina che ",
     "starterReading": "Parti da una lista di lettura",
     "note": "Questa voce esce dalla barra laterale quando non hai pagine. Torna con la prossima.",
-    "learn": "Come funzionano le pagine"
+    "learn": "Come funzionano le pagine",
+    "title": "Ancora nessuna pagina",
+    "starter": "Inizia da una task board"
   },
   "askNew": "Chiedi una nuova pagina",
   "yours": "Tue",
@@ -175,7 +186,24 @@
     "startPage": "Pagina iniziale",
     "makeStart": "Rendi questa la mia prima pagina fissata",
     "startAlone": "È la tua unica pagina fissata.",
-    "startFailed": "Non è stato possibile salvare la pagina iniziale: {{message}}"
+    "startFailed": "Non è stato possibile salvare la pagina iniziale: {{message}}",
+    "runsAsYou": "Eseguito con i tuoi permessi",
+    "runsAsYouHint": "La pagina legge e scrive i file della sua cartella con i tuoi permessi. Non può raggiungere la rete né i tuoi altri file.",
+    "updated": {
+      "you": "Aggiornato {{when}} da te",
+      "assistant": "Aggiornato {{when}} dall'assistente"
+    },
+    "reload": "Ricarica",
+    "ask": "Chiedi all'assistente di modificarlo",
+    "askPrompt": "Modifica la pagina in pages/{{name}}/ in modo che ",
+    "sandbox": "Riquadro isolato, accesso limitato alla propria cartella",
+    "frameTitle": "Pagina: {{title}}",
+    "loading": "Caricamento della pagina",
+    "notFound": "Non esiste una pagina chiamata {{name}}.",
+    "failed": "Impossibile caricare la pagina: {{message}}",
+    "back": "Tutte le pagine",
+    "navigated": "La pagina ha provato ad aprire un altro indirizzo ed è stata bloccata. Ricarica per riavviarla.",
+    "untrusted": "Questa pagina proviene da una cartella condivisa. Non si esegue fino a che non lo consenti."
   },
   "dock": {
     "button": "Pannello",
@@ -250,5 +278,22 @@
       "textOwn": "Altri possono modificarla. Non viene eseguita nella Home né in uno slot. Aprila per eseguirla.",
       "dockOwn": "Altri possono modificare questa pagina. Aprila da Pagine per eseguirla."
     }
+  },
+  "title": "Pagine",
+  "loading": "Caricamento delle pagine",
+  "error": "Impossibile leggere le pagine: {{message}}",
+  "retry": "Riprova",
+  "off": "Pagine non disponibili: {{reason}}",
+  "justNow": "proprio ora",
+  "send": {
+    "label": "Questa pagina vuole inviare un messaggio all'assistente",
+    "to": "Invia a",
+    "pageChat": "La chat di questa pagina",
+    "send": "Invia",
+    "dismiss": "Ignora",
+    "sending": "Invio",
+    "sent": "Inviato a {{title}}",
+    "openChat": "Apri chat",
+    "failed": "Non inviato: {{message}}"
   }
 }

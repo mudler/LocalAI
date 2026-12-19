@@ -128,13 +128,38 @@
   },
   "nodes": {
     "retry": "Riprova",
-    "title": "Worker"
+    "title": "Worker",
+    "filter": "Mostra",
+    "view": "Visualizza",
+    "list": "Elenco",
+    "map": "Mappa",
+    "running": "Modelli in esecuzione",
+    "filterType": "Tipo di filtro",
+    "anyType": "Qualsiasi tipo",
+    "group": "Raggruppa nodi",
+    "noGroup": "Nessun raggruppamento",
+    "groupType": "Raggruppa per tipo",
+    "groupLabel": "Etichetta: {{key}}",
+    "stale": "L'elenco dei nodi non può essere aggiornato. Quello che vedi è l'ultima lettura.",
+    "sort": "Ordina nodi",
+    "sortDirection": "Inverti l'ordine di ordinamento"
   },
   "add": {
-    "run": {}
+    "run": {
+      "hardware": "Hardware",
+      "how": "Esegui con",
+      "docker": "Docker",
+      "cli": "CLI"
+    },
+    "distributed": {
+      "title": "Attiva prima la modalità distribuita",
+      "sub": "Questa installazione funziona su una sola macchina. Avviala in modalità distribuita, poi aggiungi i worker.",
+      "docs": "La configurazione in produzione è nella",
+      "docsLink": "documentazione sulla modalità distribuita"
+    }
   },
   "inspector": {
-    "peer": "Peer ID"
+    "peer": "ID peer"
   },
   "splitServer": {
     "label": "Server di split",
@@ -182,16 +207,92 @@
     "byPrefix": "La sua policy è prefix cache.",
     "byRound": "La sua policy è round robin.",
     "kind": {
-      "inactive": "Solo policy"
+      "inactive": "Solo policy",
+      "placement": "Posizionamento",
+      "autoscale": "Auto-scaling",
+      "spread": "Distribuzione"
     },
     "route": {
       "default": "Policy predefinita",
       "prefix_cache": "Policy prefix cache",
       "round_robin": "Policy round robin"
+    },
+    "title": "Regole di posizionamento",
+    "lede": "Le regole indicano quale modello può funzionare dove. Un modello senza una regola va dove lo scheduler trova spazio.",
+    "new": "Nuova regola",
+    "heading": "Regole",
+    "emptyTitle": "Ancora nessuna regola di posizionamento",
+    "empty": "Aggiungi una regola per mantenere un modello su determinati nodi, tenere attive le repliche o eseguire il modello su tutti i nodi.",
+    "placedOn": "Attualmente posizionato su",
+    "notLoaded": "Non caricato ora",
+    "aliasBroken": "L'alias punta a nulla",
+    "thresholds": "corrispondenza {{match}} · ass. {{abs}} · rel. {{rel}}",
+    "inherit": "ereditato",
+    "shadowed": "Sovrascritto",
+    "shadowedTitle": "Un'altra regola governa già lo stesso modello, quindi questa non ha alcun effetto. Il posizionamento decide dove viene eseguito un singolo carico condiviso, quindi solo una regola per modello può essere applicata.",
+    "unsatisfiable": "Insoddisfacibile fino a {{time}}",
+    "unsatisfiableTitle": "Il reconciler non ha potuto soddisfare questa regola (capacità esaurita). Riprova entro {{when}}, o prima quando un nodo entra o esce.",
+    "edit": "Modifica regola",
+    "delete": "Elimina regola",
+    "saved": "Regola di posizionamento salvata",
+    "saveFailed": "Salvataggio della regola non riuscito: {{message}}",
+    "removed": "Regola di posizionamento rimossa",
+    "removeFailed": "Rimozione della regola non riuscita: {{message}}",
+    "undoMessage": "Regola per {{name}} eliminata.",
+    "undo": "Annulla",
+    "undoDismiss": "Ignora",
+    "sentence": {
+      "placement": "{{model}} viene eseguito come una replica su un nodo con {{labels}}.",
+      "inactive": "{{model}} non ha un posizionamento proprio: lo decide lo scheduler.",
+      "spreadAll": "{{model}} viene eseguito su ogni nodo sano.",
+      "spreadLabels": "{{model}} viene eseguito su ogni nodo con {{labels}}.",
+      "auto": {
+        "atLeastAny": "{{model}} mantiene almeno {{min}} repliche su qualsiasi nodo sano.",
+        "atLeastLabels": "{{model}} mantiene almeno {{min}} repliche sui nodi con {{labels}}.",
+        "exactlyAny": "{{model}} mantiene {{min}} repliche su qualsiasi nodo sano.",
+        "exactlyLabels": "{{model}} mantiene {{min}} repliche sui nodi con {{labels}}.",
+        "upToAny": "{{model}} esegue fino a {{max}} repliche su qualsiasi nodo sano.",
+        "upToLabels": "{{model}} esegue fino a {{max}} repliche sui nodi con {{labels}}.",
+        "betweenAny": "{{model}} mantiene da {{min}} a {{max}} repliche su qualsiasi nodo sano.",
+        "betweenLabels": "{{model}} mantiene da {{min}} a {{max}} repliche sui nodi con {{labels}}."
+      }
     }
   },
   "failover": {
-    "lostConnection": "Connessione:"
+    "lostConnection": "Connessione:",
+    "lede": "Una catena di failover serve un nome di modello da un elenco ordinato di destinazioni e sposta le richieste sulla successiva sana. Quando un worker smette di rispondere, il router e il monitor di salute già lo aggirano.",
+    "lost_one": "{{names}} non risponde.",
+    "lost_other": "{{names}} non rispondono.",
+    "lostSub": "Ultimo heartbeat {{when}}. Le richieste saltano un nodo che non risponde.",
+    "openNode": "Apri nodo",
+    "policyTitle": "Quando un nodo smette di rispondere",
+    "policy": {
+      "notAnswering": {
+        "title": "Dichiarato non rispondente",
+        "text": "Dopo 5 minuti senza heartbeat per impostazione predefinita (soglia di nodo obsoleto). Un controllo di integrità del modello o una richiesta fallita rilevano prima un worker perso."
+      },
+      "requests": {
+        "title": "Richieste per i suoi modelli",
+        "text": "Va su un altro nodo che ha il modello caricato. Se nessuno ce l'ha, il router lo carica su un nodo adatto. Una richiesta inviata a un worker andato perso viene ritentata altrove."
+      },
+      "replicas": {
+        "title": "Repliche che stava eseguendo",
+        "text": "Ricollocate su un nodo corrispondente quando una regola di collocamento le richiede. Le regole che non possono essere soddisfatte vengono ritentate quando un nodo entra o esce."
+      },
+      "back": {
+        "title": "Quando torna",
+        "text": "Riprende a ricevere richieste dopo il suo prossimo heartbeat aggiornato. I suoi modelli si caricano di nuovo su richiesta."
+      }
+    },
+    "policyNote": "Questo descrive il comportamento del router e del monitor di integrità. Le tempistiche sono impostazioni del server che questa pagina non legge.",
+    "tryTitle": "Se questo nodo è andato perso",
+    "tryPick": "Nodo",
+    "tryLoading": "Sto leggendo le repliche caricate…",
+    "single_one": "{{count}} modello in esecuzione su una singola replica.",
+    "single_other": "{{count}} modelli in esecuzione su una singola replica.",
+    "singleSub": "Se il suo nodo va perso, si ferma finché quel nodo non torna o il carico non atterra altrove.",
+    "addRule": "Esegui 2 repliche",
+    "singleMore": "e altre {{count}}."
   },
   "limits": {
     "title": "Limiti",
@@ -229,14 +330,80 @@
     "tab": {
       "settings": "Impostazioni",
       "history": "Cronologia",
-      "storage": "Archiviazione"
+      "storage": "Archiviazione",
+      "backends": "Backend",
+      "logs": "Log"
     },
-    "back": "Tutti i worker"
+    "back": "Tutti i worker",
+    "notFound": "Nodo non trovato",
+    "notFoundSub": "Potrebbe essere stato rimosso dal cluster.",
+    "loadFailed": "Impossibile caricare questo nodo",
+    "loadFailedSub": "Il cluster potrebbe essere temporaneamente non disponibile.",
+    "retry": "Riprova",
+    "kind": "nodo {{type}}",
+    "seen": "visto {{when}}",
+    "never": "mai",
+    "down": "Ultimo heartbeat {{when}}.",
+    "downSub": "I valori seguenti sono gli ultimi riportati. Le richieste già ignorano questo nodo.",
+    "seeFailover": "Vedi failover",
+    "pending": "In attesa di approvazione.",
+    "pendingSub": "Non riceve richieste fino all'approvazione.",
+    "draining": "Svuotamento in corso.",
+    "drainingSub": "Non accetta nuovi modelli. Ogni modello presente continua a servire fino all'esecuzione su un altro nodo, poi lo lascia. Riprendi per riportarlo in servizio.",
+    "resources": "Risorse del nodo",
+    "disk": "Spazio libero sul disco dei modelli",
+    "noData": "Nessun dato",
+    "load": "{{load}} carico (1m)",
+    "inFlight": "In corso",
+    "tabs": "Sezioni del nodo",
+    "runningModels": "Modelli in esecuzione",
+    "noModels": "Nessun modello caricato. Le repliche appariranno qui quando lo scheduler le assegnerà a questo nodo.",
+    "model": "Modello",
+    "state": "Stato",
+    "actions": "Azioni",
+    "replicaTitle": "Replica {{n}} su questo nodo",
+    "viewLogs": "Visualizza log",
+    "unload": "Rimuovi modello dalla memoria…",
+    "placementNote": "La posizione dei modelli dipende dallo scheduler e dalle",
+    "placementLink": "regole di posizionamento",
+    "installedBackends": "Backend installati",
+    "backendsSub": "Motori di runtime disponibili su questo nodo.",
+    "addBackend": "Aggiungi backend",
+    "backendsFailed": "Impossibile leggere i backend su questo nodo.",
+    "noBackends": "Nessuno installato.",
+    "installOne": "Installane uno dalla gallery",
+    "name": "Nome",
+    "source": "Origine",
+    "installed": "Installato",
+    "system": "sistema",
+    "gallery": "galleria",
+    "deleteBackend": "Elimina backend…",
+    "logsSub": "I log sono aperti per replica, con l'output del relativo processo backend.",
+    "noLogs": "Non c'è nulla caricato qui, quindi non ci sono log di processo.",
+    "replicaShort": "replica {{n}}",
+    "config": "Configurazione del nodo",
+    "replicaCap": "Capacità delle repliche",
+    "replicaCapSub": "Limita il numero di repliche di un modello che possono essere eseguite qui.",
+    "labels": "Etichette",
+    "labelsSub": "Le etichette descrivono questo worker e decidono quali regole di posizionamento possono usarlo."
   },
   "leave": {
     "reloadDrain": "viene caricato su un altro nodo sano adatto mentre questo continua a servirlo, poi lascia questo nodo. Se non ha una regola ed è inattivo (non fissato, non usato di recente), viene invece rimosso. La memoria libera qui non viene confrontata.",
     "reloadNoneDrain": "non ha un altro nodo sano su cui spostarsi, quindi continua a servire qui fino alla scadenza dello svuotamento, poi si ferma. Se non ha una regola ed è inattivo (non fissato, non usato di recente), viene invece rimosso.",
-    "blockedDrain": "continua a servire qui fino alla scadenza dello svuotamento, poi si ferma: la sua regola consente solo {{selector}} e nessun altro nodo sano ha quelle etichette."
+    "blockedDrain": "continua a servire qui fino alla scadenza dello svuotamento, poi si ferma: la sua regola consente solo {{selector}} e nessun altro nodo sano ha quelle etichette.",
+    "title": "Cosa succede se svuoto questo nodo",
+    "titleDraining": "Cosa cambia durante lo svuotamento",
+    "titleLost": "Cosa implica la perdita di questo nodo",
+    "empty": "Non ci sono modelli caricati né richieste in corso su questo nodo, quindi lo svuotamento non cambia nulla.",
+    "emptyLost": "Su questo nodo non c'era nulla di caricato, quindi nulla smette di servire.",
+    "inflight": "Prime finiscono le {{count}} richieste in corso. Qui non ne vengono inviate di nuove.",
+    "inflightLost": "Su questo nodo c'erano {{count}} richieste in corso e non possono essere completate.",
+    "staysOn": "rimane disponibile su {{nodes}}.",
+    "blocked": "non è disponibile fino al ritorno di questo nodo: la sua regola consente solo {{selector}} e nessun altro nodo sano ha queste etichette.",
+    "reload": "si carica alla prossima richiesta su un altro nodo sano adatto. La memoria libera non viene confrontata qui.",
+    "reloadNone": "non ha un altro nodo sano a cui spostarsi, quindi si arresta fino al ritorno di questo nodo.",
+    "unavailable": "Il cluster non ha restituito le repliche caricate né le regole, quindi questo non può essere calcolato ora.",
+    "how": "Calcolato in questo browser dall'elenco dei nodi, dalle repliche caricate e dalle regole di placement. Il server non lo calcola, e lo scheduler tiene conto anche della memoria libera e del disco quando carica un modello."
   },
   "eviction": {
     "column": "Fare spazio",
@@ -303,13 +470,310 @@
   },
   "attention": {
     "connection": "Problema di connessione",
-    "connectionFilter": "Problema di connessione"
+    "connectionFilter": "Problema di connessione",
+    "pending": "In attesa di approvazione",
+    "down": "Non risponde",
+    "lowVram": "Memoria GPU insufficiente",
+    "lowRam": "Memoria di sistema insufficiente",
+    "lowDisk": "Poco spazio sul disco dei modelli",
+    "pendingFilter": "In attesa di approvazione",
+    "downFilter": "Non risponde",
+    "lowVramFilter": "Memoria GPU insufficiente",
+    "lowRamFilter": "Memoria di sistema insufficiente",
+    "lowDiskFilter": "Poco spazio sul disco dei modelli"
   },
   "table": {
-    "memoryShort": "Memoria"
+    "memoryShort": "Memoria",
+    "caption": "Nodi con il loro stato, memoria e modelli",
+    "node": "Nodo",
+    "state": "Stato",
+    "memory": "GPU e memoria",
+    "models": "Modelli",
+    "lastSeen": "Ultimo accesso",
+    "version": "Versione",
+    "selectPage": "Seleziona pagina",
+    "selectPageTitle": "Seleziona nodi in questa pagina",
+    "select": "Seleziona {{name}}",
+    "selectGroup": "Seleziona gruppo {{name}}",
+    "noMatch": "Nessun nodo corrisponde alla vista corrente.",
+    "approve": "Approva {{name}}",
+    "memoryAria": "{{used}} di {{total}} usati, {{percent}} percento"
   },
   "row": {
     "modelCount_one": "{{count}} modello",
-    "modelCount_other": "{{count}} modelli"
+    "modelCount_other": "{{count}} modelli",
+    "noHeartbeat": "Nessun heartbeat",
+    "idle": "Nessun modello caricato",
+    "agent": "Agente worker",
+    "selectAll": "Seleziona tutto in questa pagina",
+    "groupNodes_one": "{{count}} nodo",
+    "groupNodes_other": "{{count}} nodi",
+    "groupAttention_one": "{{count}} richiede attenzione",
+    "groupAttention_other": "{{count}} richiedono attenzione",
+    "groupSelected": "{{count}} selezionati"
+  },
+  "state": {
+    "healthy": "Sano",
+    "draining": "Svuotamento in corso",
+    "pending": "In attesa di approvazione",
+    "down": "Non risponde",
+    "offline": "Offline",
+    "registering": "Registrazione",
+    "unknown": "Sconosciuto"
+  },
+  "modelState": {
+    "loaded": "Caricato",
+    "loading": "Caricamento",
+    "staging": "Preparazione",
+    "unloading": "Rimozione dalla memoria",
+    "idle": "Inattivo"
+  },
+  "actions": {
+    "approve": "Approva",
+    "drain": "Svuota…",
+    "resume": "Riprendi",
+    "remove": "Rimuovi…",
+    "cancel": "Annulla"
+  },
+  "preview": {
+    "label": "Anteprima"
+  },
+  "dialog": {
+    "close": "Chiudi"
+  },
+  "pager": {
+    "page": "Pagina {{page}} di {{total}}",
+    "previous": "Precedente",
+    "next": "Avanti",
+    "previousAria": "Pagina precedente",
+    "nextAria": "Pagina successiva"
+  },
+  "first": {
+    "title": "Ancora nessun worker registrato",
+    "sub": "Per aggiungere capacità di calcolo, esegui un comando su un computer. Il computer si registra su questa istanza e compare qui automaticamente."
+  },
+  "bulk": {
+    "label": "Nodi selezionati",
+    "selected": "{{count}} selezionati",
+    "drain": "Svuota i nodi selezionati",
+    "resume": "Riprendi selezionati",
+    "remove": "Rimuovi i nodi selezionati",
+    "clear": "Deseleziona tutto",
+    "removeTitle": "Rimuovi nodi selezionati",
+    "removeMessage": "Rimuovere dal cluster i {{count}} nodi selezionati?",
+    "removeConfirm": "Rimuovi nodi",
+    "removing": "Rimozione…",
+    "result": "{{label}} completato: {{succeeded}} riusciti, {{failed}} falliti, {{skipped}} ignorati",
+    "done": {
+      "drain": "Svuota",
+      "resume": "Riprendi",
+      "delete": "Rimuovi"
+    },
+    "inView_one": "{{count}} nodo visibile",
+    "inView_other": "{{count}} nodi visibili"
+  },
+  "update": {
+    "named_one": "Aggiorna {{backend}} su {{count}} nodo",
+    "named_other": "Aggiorna {{backend}} su {{count}} nodi",
+    "many_one": "Aggiorna backend su {{count}} nodo",
+    "many_other": "Aggiorna backend su {{count}} nodi",
+    "started_one": "Aggiornamento dei backend su {{count}} nodo. Il progresso è in Attività.",
+    "started_other": "Aggiornamento dei backend su {{count}} nodi. Il progresso è in Attività.",
+    "partial": "{{failed}} aggiornamenti su {{total}} non hanno potuto essere avviati."
+  },
+  "map": {
+    "instance": "Questa istanza",
+    "instanceSub": "frontend · riceve richieste",
+    "bus": "bus dei messaggi e database",
+    "cpuOnly": "Solo CPU",
+    "agent": "esegue attività dell'agente",
+    "noModels": "nessun modello caricato",
+    "more": "altri {{count}} nodi. Usa l'elenco per vederli tutti.",
+    "note": "Le linee rappresentano i worker registrati. Una linea tratteggiata indica che al nodo non viene inviato traffico. Seleziona un nodo per aprirlo."
+  },
+  "models": {
+    "loading": "Caricamento modelli in esecuzione…",
+    "loadingSub": "Sto leggendo le repliche correnti del controller.",
+    "error": "Impossibile caricare i modelli in esecuzione",
+    "retry": "Riprova",
+    "retryAria": "Riprova a caricare i modelli in esecuzione",
+    "none": "Nessun modello in esecuzione",
+    "noneSub": "Le repliche caricate sui nodi sani appaiono qui.",
+    "search": "Cerca modello o backend…",
+    "caption": "Modelli in esecuzione nel cluster",
+    "model": "Modello",
+    "replicas": "Repliche",
+    "nodes": "Nodi",
+    "inFlight": "In corso",
+    "backends": "Backend",
+    "lastUsed": "Ultimo uso",
+    "actions": "Azioni",
+    "unknown": "Sconosciuto",
+    "never": "Mai",
+    "menu": "azioni di {{name}}",
+    "menuTrigger": "Azioni per {{name}}",
+    "viewLogs": "Visualizza log…",
+    "stop": "Ferma modello…",
+    "stopping": "Arresto in corso…",
+    "show": "Mostra le repliche di {{name}}",
+    "hide": "Nascondi le repliche di {{name}}",
+    "unknownNode": "Nodo sconosciuto",
+    "replicaCount_one": "{{count}} replica",
+    "replicaCount_other": "{{count}} repliche",
+    "replica": "Replica {{n}}",
+    "noAddress": "Nessun indirizzo",
+    "logs": "Log",
+    "logsFor": "Visualizza i log della replica {{n}} di {{name}} su {{node}}",
+    "prevPage": "Pagina precedente dei modelli",
+    "nextPage": "Pagina successiva dei modelli",
+    "stopTitle": "Arrestare {{name}}?",
+    "stopTitleFallback": "Arrestare il modello?",
+    "stopMessage": "{{name}} ha {{replicas}} caricate su {{nodes}}. Questo arresta tutte le istanze caricate su quei nodi.",
+    "stopConfirm": "Ferma modello",
+    "stopped": "{{name}} arrestato: {{replicas}} su {{nodes}}.",
+    "stopFailed": "Impossibile arrestare {{name}}: {{message}}. Alcune repliche potrebbero essersi già arrestate.",
+    "nReplicas_one": "{{count}} replica",
+    "nReplicas_other": "{{count}} repliche",
+    "nNodes_one": "{{count}} nodo",
+    "nNodes_other": "{{count}} nodi",
+    "inView_one": "{{count}} modello visibile",
+    "inView_other": "{{count}} modelli visibili"
+  },
+  "toast": {
+    "approved": "{{name}} approvato",
+    "approvedOne": "Nodo approvato",
+    "resumed": "Nodo ripreso",
+    "draining": "Svuotamento del nodo avviato",
+    "removed": "Nodo rimosso",
+    "unloaded": "Modello «{{name}}» rimosso dalla memoria",
+    "backendDeleted": "Backend \"{{name}}\" eliminato",
+    "loadFailed": "Impossibile caricare il nodo: {{message}}"
+  },
+  "scale": {
+    "title": "La modalità distribuita non è abilitata",
+    "sub": "La modalità distribuita distribuisce i modelli su macchine worker e instrada le richieste tra loro. Avvia LocalAI con questa modalità attiva, poi registra un worker.",
+    "next": "Configura un worker"
+  },
+  "command": {
+    "copy": "Copia",
+    "done": "Copiato",
+    "copied": "Copiato negli appunti",
+    "copyFailed": "Impossibile copiare. Seleziona il testo e copialo manualmente.",
+    "copyAria": "Copia comando"
+  },
+  "drain": {
+    "title": "Svuotare il nodo {{name}}?",
+    "desc": "Durante lo svuotamento il nodo non accetta nuovi modelli. Quelli presenti continuano a rispondere finché non sono in esecuzione su un altro nodo, poi vengono rimossi. Alla scadenza vengono rimossi anche i modelli rimasti. Se il nodo non funziona correttamente o è offline, tutti i suoi modelli vengono rimossi subito.",
+    "confirm": "Svuota nodo",
+    "pending": "Svuotamento…",
+    "undo": "Puoi riprendere il nodo in qualsiasi momento."
+  },
+  "remove": {
+    "title": "Rimuovere {{name}}?",
+    "desc": "Questo deregistra il nodo dal cluster. Un worker ancora in esecuzione si registra di nuovo e attende l'approvazione.",
+    "impact": "Le {{count}} repliche caricate su questo nodo smetteranno di rispondere.",
+    "type": "Digita {{name}} per confermare",
+    "confirm": "Rimuovi nodo",
+    "pending": "Rimozione…"
+  },
+  "unload": {
+    "title": "Rimuovi modello dalla memoria",
+    "message": "Rimuovere «{{name}}» dalla memoria di {{node}}?",
+    "busy": "Ci sono {{count}} richieste in corso per «{{name}}». La rimozione dalla memoria le interromperà. Continuare?",
+    "confirm": "Rimuovi dalla memoria"
+  },
+  "backendDelete": {
+    "title": "Elimina il backend",
+    "message": "Vuoi eliminare \"{{backend}}\" da {{node}}? Questo rimuove i file del backend solo da questo nodo.",
+    "confirm": "Elimina"
+  },
+  "shrink": {
+    "title": "Riduci la capacità delle repliche",
+    "message": "Su {{name}} sono caricate {{loaded}} repliche di almeno un modello. Riducendo il limite a {{value}} non verrà rimossa subito alcuna replica. Le repliche attive continueranno a funzionare e il sistema ne ridurrà il numero al prossimo periodo di inattività. Continuare?",
+    "confirm": "Riduci"
+  },
+  "matrix": {
+    "title": "Anteprima del posizionamento",
+    "caption": "Dove ogni regola posiziona il suo modello, per nodo",
+    "model": "Modello",
+    "cell": {
+      "loaded": "caricato ora",
+      "planned": "pianificato",
+      "eligible": "idoneo"
+    },
+    "how": "Il browser esegue il calcolo usando l’elenco dei nodi, le etichette e le regole. «Caricato ora» indica le repliche effettivamente caricate. Durante il caricamento di un modello lo scheduler verifica anche la memoria e lo spazio libero su disco.",
+    "more": "{{shown}} nodi visualizzati su {{total}}."
+  },
+  "sheet": {
+    "newTitle": "Nuova regola",
+    "editTitle": "Modifica regola",
+    "desc": "Scegli il modello, il numero di repliche e dove eseguirle.",
+    "close": "Chiudi",
+    "model": "Modello",
+    "modelPlaceholder": "Digita per cercare modelli o alias, o incolla un nome…",
+    "aliasNote": "{{name}} è un alias per {{target}}. Questa regola si applica al modello a cui punta l'alias e lo segue se lo riorienti.",
+    "how": "Numero di repliche",
+    "mode": {
+      "placement": "Posizionamento",
+      "autoscaling": "Auto-scaling",
+      "spread": "Distribuzione"
+    },
+    "help": {
+      "placement": "Limita questo modello a determinati nodi. Si carica su richiesta e può essere scaricato quando inattivo.",
+      "spread": "Esegui una replica su ogni nodo corrispondente. Senza etichette, usa tutti i nodi funzionanti. La regola si adatta ai nodi che entrano ed escono dal cluster.",
+      "autoscaling": "Mantieni un numero target di repliche in tutto il cluster. Un minimo di 1 o superiore lo protegge dall'eviction."
+    },
+    "selector": "Solo su nodi con queste etichette",
+    "selectorOptional": "Solo su nodi con queste etichette (facoltativo)",
+    "selectorKey": "chiave (ad es. gpu.vendor)",
+    "selectorValue": "valore (ad es. nvidia)",
+    "selectorHelp": {
+      "placement": "Il modello si carica solo sui nodi che corrispondono a ogni etichetta.",
+      "some": "Le repliche si collocano solo sui nodi corrispondenti.",
+      "empty": "Nessuna etichetta significa qualsiasi nodo sano."
+    },
+    "min": "Repliche min",
+    "max": "Repliche max",
+    "minPresets": "Minimi comuni",
+    "maxPresets": "Massimi comuni",
+    "noLimit": "nessun limite",
+    "routing": "Policy di routing",
+    "routingDefault": "Predefinita (impostazione del cluster)",
+    "routingRound": "A turno",
+    "routingPrefix": "Cache dei prefissi",
+    "routingHelp": "La cache dei prefissi invia le richieste con un prefisso comune alla stessa replica per riutilizzarne la cache KV. Se il carico tra le repliche è sbilanciato, torna alla distribuzione a rotazione.",
+    "minPrefix": "Lunghezza minima del prefisso comune",
+    "minPrefixHelp": "Percentuale del prompt (da 0 a 1) che deve corrispondere a un prefisso memorizzato prima che si applichi l'affinità. 0 eredita il valore predefinito.",
+    "balanceAbs": "Soglia assoluta di bilanciamento",
+    "balanceAbsHelp": "Massima differenza di richieste in volo consentita prima del ritorno al round robin. 0 eredita il valore predefinito.",
+    "balanceRel": "Soglia relativa di bilanciamento",
+    "balanceRelHelp": "Rapporto massimo di richieste in volo (1 o superiore) consentito prima del ritorno al round robin. 0 eredita il valore predefinito.",
+    "save": "Salva regola",
+    "preview": {
+      "title": "Dove questa regola lo colloca",
+      "pickModel": "Scegli un modello per vedere dove andrebbe.",
+      "noRoster": "L'elenco dei nodi non è disponibile, quindi non c'è nulla da confrontare.",
+      "needLabels": "Aggiungi almeno un'etichetta per indicare i nodi che può usare.",
+      "none": "Nessun nodo sano corrisponde a {{labels}}. La regola non può essere soddisfatta finché non ce n'è uno.",
+      "anyNode": "qualsiasi nodo",
+      "spread": "verrebbe eseguito su tutti i {{count}} nodi corrispondenti: {{nodes}}.",
+      "autoscale": "manterrebbe {{count}} repliche su {{nodes}}.",
+      "shortfall": "{{count}} repliche in più di quelle che questi nodi possono contenere secondo il loro limite di repliche.",
+      "placement": "si caricherebbe su richiesta su uno dei {{count}} nodi corrispondenti: {{nodes}}.",
+      "how": "Calcolato in questo browser dall'elenco dei nodi e dalle etichette. Lo scheduler verifica anche memoria libera e disco quando carica un modello."
+    }
+  },
+  "nodeLogs": {
+    "noneTitle": "Nessun nodo o modello selezionato",
+    "noneBefore": "Apri i log di una replica dalla",
+    "noneLink": "pagina Nodi",
+    "backNode": "Nodo",
+    "replica": "replica {{n}}",
+    "merged": "uniti · {{count}} repliche",
+    "supporting": "Log del backend dal nodo {{node}}",
+    "scope": "Ambito della replica",
+    "replicaN": "Replica {{n}}",
+    "allMerged": "Tutti uniti",
+    "mergedTitle": "Cronologia combinata di tutte le repliche per confrontarne le attività"
   }
 }

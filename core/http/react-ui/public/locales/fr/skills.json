@@ -13,17 +13,18 @@
     "export": "Exporter"
   },
   "search": {
-    "placeholder": "Rechercher des compétences..."
+    "placeholder": "Rechercher des compétences...",
+    "label": "Rechercher des compétences"
   },
   "card": {
     "noDescription": "Aucune description",
     "readOnly": "Lecture seule",
     "editTitle": "Modifier la compétence",
     "deleteTitle": "Supprimer la compétence",
-    "invalid": "Skipped: not a valid skill",
+    "invalid": "Ignoré : compétence non valide",
     "invalidWhy": "Cette compétence a été ignorée : {{reason}}",
-    "shadowed": "Hidden by a {{layer}} skill",
-    "shadowedLong": "Hidden by a {{layer}} skill of the same name",
+    "shadowed": "Masqué par une compétence {{layer}}",
+    "shadowedLong": "Masqué par une compétence {{layer}} du même nom",
     "providedBy": "Fournie par {{name}}",
     "replacedBy": "Remplacée par {{name}}",
     "notActive": "Inactive : la compétence intégrée est utilisée",
@@ -38,9 +39,9 @@
   "empty": {
     "title": "Aucune compétence trouvée",
     "text": "Créez une compétence ou importez-en une pour commencer.",
-    "stepWrite": "Write a skill: a name, a line that says when to use it, and the instructions.",
-    "stepTry": "Check it in the list: it shows who uses it and what it says.",
-    "stepAdd": "Add it to an agent when you want it used."
+    "stepWrite": "Créez une compétence : un nom, une ligne indiquant quand l'utiliser, et les instructions.",
+    "stepTry": "Vérifiez-la dans la liste : elle indique qui l'utilise et son contenu.",
+    "stepAdd": "Ajoutez-la à un agent lorsque vous souhaitez qu'elle soit utilisée."
   },
   "toasts": {
     "loadFailed": "Échec du chargement des compétences",
@@ -52,7 +53,7 @@
     "label": "Layer",
     "personal": "Personal",
     "shared": "Shared",
-    "builtin": "Built-in",
+    "builtin": "intégré",
     "folder": "Workspace",
     "addon": "Module",
     "agent": "Agent",
@@ -60,31 +61,43 @@
   },
   "pane": {
     "loading": "Loading...",
-    "loadFailed": "The skill could not be read.",
-    "tokensExplain": "A chat reads a skill only when a task matches its description, so it adds nothing until then. About {{count}} tokens when read (estimate)."
+    "loadFailed": "La compétence n'a pas pu être lue.",
+    "tokensExplain": "Une conversation ne lit une compétence que lorsqu'une tâche correspond à sa description, elle n'apporte donc rien avant cela. Environ {{count}} tokens lors de la lecture (estimation).",
+    "back": "Toutes les compétences",
+    "pick": "Choisissez une compétence pour voir ce qu'elle dit et qui l'utilise.",
+    "tabs": "Sections de compétence",
+    "tab": {
+      "overview": "Aperçu",
+      "instructions": "Instructions"
+    },
+    "tokens": "Environ {{count}} jetons",
+    "tokensTitle": "Estimation : le nombre de caractères divisé par quatre",
+    "noContent": "Cette compétence n'a aucune instruction.",
+    "startsWith": "Commence par",
+    "showAll": "Afficher toutes les instructions"
   },
   "edit": {
-    "back": "Back to skills",
-    "titleNew": "New skill",
-    "titleEdit": "Edit: {{name}}",
-    "basic": "Basic information",
+    "back": "Retour aux compétences",
+    "titleNew": "Nouvelle compétence",
+    "titleEdit": "Modifier : {{name}}",
+    "basic": "Informations de base",
     "content": "Content",
     "layer": "Layer",
-    "layerHelp": "Personal is yours alone. Shared is read by every user.",
-    "name": "Name (lowercase, hyphens only)",
-    "nameLocked": "Name cannot be changed after creation.",
-    "description": "Description (when to use it)",
-    "descriptionHelp": "A chat reads this line to decide whether the skill fits the task.",
-    "body": "Skill content (markdown)",
-    "cancel": "Cancel",
-    "save": "Save changes",
-    "create": "Create skill",
+    "layerHelp": "Personnel vous appartient seul. Partagé est lu par tous les utilisateurs.",
+    "name": "Nom (minuscules, tirets uniquement)",
+    "nameLocked": "Le nom ne peut pas être modifié après la création.",
+    "description": "Description (quand l'utiliser)",
+    "descriptionHelp": "Une conversation lit cette ligne pour décider si la compétence correspond à la tâche.",
+    "body": "Contenu de la compétence (markdown)",
+    "cancel": "Annuler",
+    "save": "Enregistrer les modifications",
+    "create": "Créer la compétence",
     "saving": "Saving...",
-    "created": "Skill created",
-    "updated": "Skill updated",
-    "required": "A name and a description are required",
-    "saveFailed": "Save failed",
-    "loadFailed": "Failed to load the skill",
+    "created": "Compétence créée",
+    "updated": "Compétence mise à jour",
+    "required": "Un nom et une description sont requis",
+    "saveFailed": "Échec de l'enregistrement",
+    "loadFailed": "Échec du chargement de la compétence",
     "readOnly": "Cette compétence est en lecture seule ici. Une compétence intégrée est fournie avec le serveur, et une compétence de vos fichiers se modifie dans Fichiers.",
     "counter": "{{count}} sur {{max}}",
     "nameInvalid": "Utilisez des minuscules, des chiffres et des tirets simples.",
@@ -117,6 +130,14 @@
     "countAll_one": "{{count}} compétence",
     "countAll_other": "{{count}} compétences",
     "countOf": "{{shown}} compétences sur {{total}}",
-    "menu": "Actions pour {{name}}"
+    "menu": "Actions pour {{name}}",
+    "label": "Compétences",
+    "none": "Aucune compétence ne correspond."
+  },
+  "filters": {
+    "label": "Afficher",
+    "all": "Tout",
+    "used": "Utilisée",
+    "unused": "Pas encore utilisée"
   }
 }

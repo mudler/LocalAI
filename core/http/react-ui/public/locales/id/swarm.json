@@ -117,7 +117,7 @@
     "relayRefusedTitle": "Relay Anda tidak menerima sebuah node.",
     "relayRefusedBody": "Worker hanya menjangkau {{names}} secara langsung atau dengan hole punching: {{reason}}.",
     "nextLoad": "Perubahan worker sebuah node berlaku untuk model berikutnya yang dimuatnya.",
-    "nodeOffline": "Node offline",
+    "nodeOffline": "Node luring daya",
     "relay": {
       "admitted": "Relay: diterima",
       "refused": "Relay: ditolak",
@@ -128,13 +128,38 @@
   },
   "nodes": {
     "retry": "Coba lagi",
-    "title": "Worker"
+    "title": "Worker",
+    "filter": "Tampilkan",
+    "view": "Lihat",
+    "list": "Daftar",
+    "map": "Peta",
+    "running": "Model yang berjalan",
+    "filterType": "Jenis filter",
+    "anyType": "Jenis apa saja",
+    "group": "Kelompokkan node",
+    "noGroup": "Tanpa pengelompokan",
+    "groupType": "Kelompokkan berdasarkan jenis",
+    "groupLabel": "Label: {{key}}",
+    "stale": "Daftar node tidak dapat disegarkan. Yang Anda lihat adalah pembacaan terakhir.",
+    "sort": "Urutkan node",
+    "sortDirection": "Balik urutan penyortiran"
   },
   "add": {
-    "run": {}
+    "run": {
+      "hardware": "Perangkat keras",
+      "how": "Berjalan dengan",
+      "docker": "Docker",
+      "cli": "CLI"
+    },
+    "distributed": {
+      "title": "Aktifkan mode terdistribusi terlebih dahulu",
+      "sub": "Instalasi ini berjalan di satu mesin. Mulai dengan mode terdistribusi, lalu tambahkan worker.",
+      "docs": "Penyiapan produksi ada di",
+      "docsLink": "dokumentasi mode terdistribusi"
+    }
   },
   "inspector": {
-    "peer": "Peer ID"
+    "peer": "ID Peer"
   },
   "splitServer": {
     "label": "Server split",
@@ -182,16 +207,92 @@
     "byPrefix": "Kebijakannya adalah prefix cache.",
     "byRound": "Kebijakannya adalah round robin.",
     "kind": {
-      "inactive": "Hanya kebijakan"
+      "inactive": "Hanya kebijakan",
+      "placement": "Penempatan",
+      "autoscale": "Auto-scaling",
+      "spread": "Penyebaran"
     },
     "route": {
       "default": "Kebijakan default",
       "prefix_cache": "Kebijakan prefix cache",
       "round_robin": "Kebijakan round robin"
+    },
+    "title": "Aturan penempatan",
+    "lede": "Aturan menentukan model mana boleh berjalan di mana. Model tanpa aturan pergi ke mana pun scheduler menemukan ruang.",
+    "new": "Aturan baru",
+    "heading": "Aturan",
+    "emptyTitle": "Belum ada aturan penempatan",
+    "empty": "Tambahkan aturan untuk menahan model di node tertentu, menahan replika tetap berjalan, atau menjalankannya di setiap node.",
+    "placedOn": "Saat ini ditempatkan pada",
+    "notLoaded": "Tidak dimuat saat ini",
+    "aliasBroken": "alias menunjuk ke nowhere",
+    "thresholds": "cocokkan {{match}} · abs {{abs}} · rel {{rel}}",
+    "inherit": "warisi",
+    "shadowed": "Tertutupi",
+    "shadowedTitle": "Aturan lain sudah mengatur model yang sama, jadi aturan ini tidak berpengaruh. Penempatan menentukan di mana beban tunggal bersama berjalan, jadi hanya satu aturan per model yang dapat berlaku.",
+    "unsatisfiable": "Tidak dapat dipenuhi hingga {{time}}",
+    "unsatisfiableTitle": "Reconciler tidak dapat memenuhi aturan ini (kapasitas habis). Ini mencoba lagi pada {{when}}, atau lebih cepat saat node bergabung atau keluar.",
+    "edit": "Edit aturan",
+    "delete": "Hapus aturan",
+    "saved": "Aturan penempatan disimpan",
+    "saveFailed": "Gagal menyimpan aturan: {{message}}",
+    "removed": "Aturan penempatan dihapus",
+    "removeFailed": "Gagal menghapus aturan: {{message}}",
+    "undoMessage": "Aturan untuk {{name}} dihapus.",
+    "undo": "Membatalkan",
+    "undoDismiss": "Tutup",
+    "sentence": {
+      "placement": "{{model}} berjalan sebagai satu replika pada node dengan {{labels}}.",
+      "inactive": "{{model}} tidak memiliki penempatan sendiri: scheduler yang menentukan.",
+      "spreadAll": "{{model}} berjalan di setiap node yang sehat.",
+      "spreadLabels": "{{model}} berjalan di setiap node dengan {{labels}}.",
+      "auto": {
+        "atLeastAny": "{{model}} mempertahankan setidaknya {{min}} replika pada node sehat mana pun.",
+        "atLeastLabels": "{{model}} mempertahankan setidaknya {{min}} replika pada node dengan {{labels}}.",
+        "exactlyAny": "{{model}} mempertahankan {{min}} replika pada node sehat mana pun.",
+        "exactlyLabels": "{{model}} mempertahankan {{min}} replika pada node dengan {{labels}}.",
+        "upToAny": "{{model}} menjalankan hingga {{max}} replika pada node sehat mana pun.",
+        "upToLabels": "{{model}} menjalankan hingga {{max}} replika pada node dengan {{labels}}.",
+        "betweenAny": "{{model}} mempertahankan {{min}} hingga {{max}} replika pada node sehat mana pun.",
+        "betweenLabels": "{{model}} mempertahankan {{min}} hingga {{max}} replika pada node dengan {{labels}}."
+      }
     }
   },
   "failover": {
-    "lostConnection": "Koneksi:"
+    "lostConnection": "Koneksi:",
+    "lede": "Rantai failover menyajikan satu nama model dari daftar target berurutan dan memindahkan permintaan ke node sehat berikutnya. Saat worker berhenti merespons, router dan health monitor sudah mengalihkan rute melaluinya.",
+    "lost_one": "{{names}} tidak menjawab.",
+    "lost_other": "{{names}} tidak menjawab.",
+    "lostSub": "Heartbeat terakhir {{when}}. Permintaan melewati node yang tidak menjawab.",
+    "openNode": "Buka node",
+    "policyTitle": "Ketika node berhenti menjawab",
+    "policy": {
+      "notAnswering": {
+        "title": "Dinyatakan tidak menjawab",
+        "text": "Setelah 5 menit tanpa heartbeat secara default (ambang node basi). Gagalnya health check model atau permintaan gagal mendeteksi worker yang hilang lebih cepat."
+      },
+      "requests": {
+        "title": "Permintaan untuk modelnya",
+        "text": "Pergi ke node lain yang memuat model tersebut. Jika tidak ada yang memuatnya, router memuatnya di node yang sesuai. Permintaan yang dikirim ke worker yang telah hilang akan dicoba ulang di tempat lain."
+      },
+      "replicas": {
+        "title": "Replika yang sedang berjalan",
+        "text": "Ditempatkan kembali pada node yang sesuai saat aturan penempatan memintanya. Aturan yang tidak dapat dipenuhi akan dicoba ulang saat node bergabung atau keluar."
+      },
+      "back": {
+        "title": "Saat node kembali",
+        "text": "Node kembali menerima permintaan setelah heartbeat barunya. Modelnya dimuat kembali sesuai permintaan."
+      }
+    },
+    "policyNote": "Ini menjelaskan perilaku router dan monitor kesehatan. Timings-nya adalah pengaturan server yang tidak dibaca oleh halaman ini.",
+    "tryTitle": "Jika node ini hilang",
+    "tryPick": "Node",
+    "tryLoading": "Membaca replika yang dimuat…",
+    "single_one": "{{count}} model berjalan pada satu replika.",
+    "single_other": "{{count}} model berjalan pada satu replika.",
+    "singleSub": "Jika node-nya hilang, replika berhenti hingga node itu kembali atau muatan dialihkan ke tempat lain.",
+    "addRule": "Jalankan 2 replika",
+    "singleMore": "dan {{count}} lainnya."
   },
   "limits": {
     "title": "Batas",
@@ -229,14 +330,80 @@
     "tab": {
       "settings": "Pengaturan",
       "history": "Riwayat",
-      "storage": "Penyimpanan"
+      "storage": "Penyimpanan",
+      "backends": "Backend",
+      "logs": "Log"
     },
-    "back": "Semua worker"
+    "back": "Semua worker",
+    "notFound": "Node tidak ditemukan",
+    "notFoundSub": "Node mungkin telah dihapus dari cluster.",
+    "loadFailed": "Tidak dapat memuat node ini",
+    "loadFailedSub": "Cluster mungkin tidak tersedia untuk sementara.",
+    "retry": "Coba lagi",
+    "kind": "Node {{type}}",
+    "seen": "dilihat {{when}}",
+    "never": "tidak pernah",
+    "down": "Heartbeat terakhir {{when}}.",
+    "downSub": "Angka di bawah adalah yang terakhir dilaporkan. Permintaan sudah melewati node ini.",
+    "seeFailover": "Lihat failover",
+    "pending": "Menunggu persetujuan.",
+    "pendingSub": "Node tidak menerima permintaan sampai Anda menyetujuinya.",
+    "draining": "Menguras.",
+    "drainingSub": "Node tidak menerima model baru. Model yang ada di sana tetap melayani hingga berjalan di node lain, lalu pergi. Lanjutkan untuk mengembalikan node ke layanan.",
+    "resources": "Sumber daya node",
+    "disk": "Ruang kosong di disk model",
+    "noData": "Tidak ada data",
+    "load": "Beban {{load}} (1m)",
+    "inFlight": "Sedang berjalan",
+    "tabs": "Bagian node",
+    "runningModels": "Model yang berjalan",
+    "noModels": "Belum ada model dimuat. Replika muncul di sini saat dijadwalkan ke node ini.",
+    "model": "Model",
+    "state": "Status",
+    "actions": "Tindakan",
+    "replicaTitle": "Replika {{n}} di node ini",
+    "viewLogs": "Lihat log",
+    "unload": "Bongkar model…",
+    "placementNote": "Tujuan model ditentukan oleh scheduler dan",
+    "placementLink": "aturan penempatan",
+    "installedBackends": "Backend terinstal",
+    "backendsSub": "Engine runtime yang tersedia di node ini.",
+    "addBackend": "Tambah backend",
+    "backendsFailed": "Tidak dapat membaca backend di node ini.",
+    "noBackends": "Belum ada yang terpasang.",
+    "installOne": "Pasang dari galeri",
+    "name": "Nama",
+    "source": "Sumber",
+    "installed": "Terpasang",
+    "system": "sistem",
+    "gallery": "galeri",
+    "deleteBackend": "Hapus backend…",
+    "logsSub": "Log terbuka per replika, berisi output proses backend-nya.",
+    "noLogs": "Tidak ada yang dimuat di sini, jadi tidak ada log proses.",
+    "replicaShort": "replika {{n}}",
+    "config": "Konfigurasi node",
+    "replicaCap": "Kapasitas replika",
+    "replicaCapSub": "Batasi berapa banyak replika satu model boleh berjalan di sini.",
+    "labels": "Label",
+    "labelsSub": "Label mendeskripsikan worker ini dan menentukan aturan penempatan mana yang dapat menggunakannya."
   },
   "leave": {
     "reloadDrain": "dimuat di node sehat lain yang cocok sementara node ini tetap melayaninya, lalu meninggalkan node ini. Jika tidak punya aturan dan sedang tidak dipakai (tidak disematkan, tidak dipakai baru-baru ini), model ini langsung dihapus. Memori bebas tidak dibandingkan di sini.",
     "reloadNoneDrain": "tidak punya node sehat lain untuk berpindah, jadi tetap melayani di sini sampai batas waktu pengosongan, lalu berhenti. Jika tidak punya aturan dan sedang tidak dipakai (tidak disematkan, tidak dipakai baru-baru ini), model ini langsung dihapus.",
-    "blockedDrain": "tetap melayani di sini sampai batas waktu pengosongan, lalu berhenti: aturannya hanya mengizinkan {{selector}} dan tidak ada node sehat lain yang memiliki label tersebut."
+    "blockedDrain": "tetap melayani di sini sampai batas waktu pengosongan, lalu berhenti: aturannya hanya mengizinkan {{selector}} dan tidak ada node sehat lain yang memiliki label tersebut.",
+    "title": "Apa yang terjadi jika saya menguras node ini",
+    "titleDraining": "Apa yang terpengaruh saat pengurasan berlangsung",
+    "titleLost": "Apa arti hilangnya node ini",
+    "empty": "Tidak ada yang dimuat di sini dan tidak ada permintaan yang sedang berjalan, jadi pengurasan tidak mengubah apa pun.",
+    "emptyLost": "Tidak ada yang dimuat di node ini, jadi tidak ada yang berhenti melayani.",
+    "inflight": "{{count}} permintaan yang sedang berjalan akan diselesaikan terlebih dahulu. Tidak ada permintaan baru yang dikirim ke sini.",
+    "inflightLost": "{{count}} permintaan sedang berjalan di node ini dan tidak dapat diselesaikan.",
+    "staysOn": "tetap tersedia di {{nodes}}.",
+    "blocked": "tidak tersedia hingga node ini kembali: aturannya hanya mengizinkan {{selector}} dan tidak ada node sehat lain yang memiliki label tersebut.",
+    "reload": "memuat kembali pada permintaan berikutnya di node sehat lain yang sesuai. Memori bebas tidak dibandingkan di sini.",
+    "reloadNone": "tidak memiliki node sehat lain untuk dipindahkan, jadi berhenti hingga node ini kembali.",
+    "unavailable": "Cluster tidak mengembalikan replika yang dimuat atau aturannya, jadi hal ini tidak dapat dihitung saat ini.",
+    "how": "Dihitung di browser ini dari daftar node, replika yang dimuat, dan aturan penempatan. Server tidak menghitungnya, dan scheduler juga mempertimbangkan memori dan disk bebas saat memuat model."
   },
   "eviction": {
     "column": "Beri ruang",
@@ -303,13 +470,310 @@
   },
   "attention": {
     "connection": "Masalah koneksi",
-    "connectionFilter": "Masalah koneksi"
+    "connectionFilter": "Masalah koneksi",
+    "pending": "Menunggu persetujuan",
+    "down": "Tidak menjawab",
+    "lowVram": "Memori GPU rendah",
+    "lowRam": "Memori sistem rendah",
+    "lowDisk": "Ruang disk model hampir habis",
+    "pendingFilter": "Menunggu persetujuan",
+    "downFilter": "Tidak menjawab",
+    "lowVramFilter": "Memori GPU rendah",
+    "lowRamFilter": "Memori sistem rendah",
+    "lowDiskFilter": "Ruang disk model hampir habis"
   },
   "table": {
-    "memoryShort": "Memori"
+    "memoryShort": "Memori",
+    "caption": "Node dengan status, memori, dan model",
+    "node": "Node",
+    "state": "Status",
+    "memory": "GPU dan memori",
+    "models": "Model",
+    "lastSeen": "Terakhir terlihat",
+    "version": "Versi",
+    "selectPage": "Pilih halaman",
+    "selectPageTitle": "Pilih node di halaman ini",
+    "select": "Pilih {{name}}",
+    "selectGroup": "Pilih grup {{name}}",
+    "noMatch": "Tidak ada node yang cocok dengan tampilan saat ini.",
+    "approve": "Setujui {{name}}",
+    "memoryAria": "{{used}} dari {{total}} digunakan, {{percent}} persen"
   },
   "row": {
     "modelCount_one": "{{count}} model",
-    "modelCount_other": "{{count}} model"
+    "modelCount_other": "{{count}} model",
+    "noHeartbeat": "Tidak ada heartbeat",
+    "idle": "Tidak ada model yang dimuat",
+    "agent": "Worker agen",
+    "selectAll": "Pilih semua di halaman ini",
+    "groupNodes_one": "{{count}} node",
+    "groupNodes_other": "{{count}} node",
+    "groupAttention_one": "{{count}} perlu perhatian",
+    "groupAttention_other": "{{count}} perlu perhatian",
+    "groupSelected": "{{count}} dipilih"
+  },
+  "state": {
+    "healthy": "Sehat",
+    "draining": "Menguras",
+    "pending": "Menunggu persetujuan",
+    "down": "Tidak menjawab",
+    "offline": "Luring",
+    "registering": "Mendaftarkan",
+    "unknown": "Tidak diketahui"
+  },
+  "modelState": {
+    "loaded": "Dimuat",
+    "loading": "Memuat",
+    "staging": "Menyiapkan",
+    "unloading": "Membongkar",
+    "idle": "Menganggur"
+  },
+  "actions": {
+    "approve": "Setujui",
+    "drain": "Menguras…",
+    "resume": "Lanjutkan",
+    "remove": "Menghapus…",
+    "cancel": "Batal"
+  },
+  "preview": {
+    "label": "Pratinjau"
+  },
+  "dialog": {
+    "close": "Tutup"
+  },
+  "pager": {
+    "page": "Halaman {{page}} dari {{total}}",
+    "previous": "Sebelumnya",
+    "next": "Berikutnya",
+    "previousAria": "Halaman sebelumnya",
+    "nextAria": "Halaman berikutnya"
+  },
+  "first": {
+    "title": "Belum ada worker terdaftar",
+    "sub": "Jalankan satu perintah di mesin untuk menambahkan daya komputasi. Perintah itu terdaftar secara otomatis pada instance ini dan muncul di sini."
+  },
+  "bulk": {
+    "label": "Node terpilih",
+    "selected": "{{count}} dipilih",
+    "drain": "Kuras node terpilih",
+    "resume": "Lanjutkan node terpilih",
+    "remove": "Hapus node terpilih",
+    "clear": "Hapus pilihan",
+    "removeTitle": "Hapus node terpilih",
+    "removeMessage": "Hapus {{count}} node terpilih dari cluster?",
+    "removeConfirm": "Hapus node",
+    "removing": "Menghapus…",
+    "result": "{{label}} selesai: {{succeeded}} berhasil, {{failed}} gagal, {{skipped}} dilewati",
+    "done": {
+      "drain": "Kosongkan",
+      "resume": "Lanjutkan",
+      "delete": "Hapus"
+    },
+    "inView_one": "{{count}} node dalam tampilan",
+    "inView_other": "{{count}} node dalam tampilan"
+  },
+  "update": {
+    "named_one": "Perbarui {{backend}} pada {{count}} node",
+    "named_other": "Perbarui {{backend}} pada {{count}} node",
+    "many_one": "Perbarui backend pada {{count}} node",
+    "many_other": "Perbarui backend pada {{count}} node",
+    "started_one": "Memperbarui backend pada {{count}} node. Progres ada di Aktivitas.",
+    "started_other": "Memperbarui backend pada {{count}} node. Progres ada di Aktivitas.",
+    "partial": "{{failed}} dari {{total}} pembaruan tidak dapat dimulai."
+  },
+  "map": {
+    "instance": "Instans ini",
+    "instanceSub": "frontend · menerima permintaan",
+    "bus": "message bus dan database",
+    "cpuOnly": "CPU saja",
+    "agent": "menjalankan tugas agent",
+    "noModels": "tidak ada model dimuat",
+    "more": "{{count}} node lainnya. Gunakan daftar untuk melihat semuanya.",
+    "note": "Garis adalah worker terdaftar. Garis putus-putus berarti tidak ada lalu lintas yang dirutekan ke node tersebut. Pilih node untuk membukanya."
+  },
+  "models": {
+    "loading": "Memuat model yang berjalan…",
+    "loadingSub": "Membaca replika saat ini dari controller.",
+    "error": "Tidak dapat memuat model yang berjalan",
+    "retry": "Coba lagi",
+    "retryAria": "Coba muat ulang model yang berjalan",
+    "none": "Tidak ada model yang berjalan",
+    "noneSub": "Replika yang dimuat pada node sehat muncul di sini.",
+    "search": "Cari model atau backend…",
+    "caption": "Model yang berjalan di seluruh cluster",
+    "model": "Model",
+    "replicas": "Replika",
+    "nodes": "Node",
+    "inFlight": "Sedang berjalan",
+    "backends": "Backend",
+    "lastUsed": "Terakhir digunakan",
+    "actions": "Tindakan",
+    "unknown": "Tidak diketahui",
+    "never": "Tidak pernah",
+    "menu": "Tindakan {{name}}",
+    "menuTrigger": "Tindakan untuk {{name}}",
+    "viewLogs": "Lihat log…",
+    "stop": "Hentikan model…",
+    "stopping": "Menghentikan…",
+    "show": "Tampilkan replika {{name}}",
+    "hide": "Sembunyikan replika {{name}}",
+    "unknownNode": "Node tidak dikenal",
+    "replicaCount_one": "{{count}} replika",
+    "replicaCount_other": "{{count}} replika",
+    "replica": "Replika {{n}}",
+    "noAddress": "Alamat tidak ada",
+    "logs": "Log",
+    "logsFor": "Lihat log untuk replika {{name}} {{n}} di {{node}}",
+    "prevPage": "Halaman model sebelumnya",
+    "nextPage": "Halaman model berikutnya",
+    "stopTitle": "Hentikan {{name}}?",
+    "stopTitleFallback": "Hentikan model?",
+    "stopMessage": "{{name}} memiliki {{replicas}} yang dimuat di {{nodes}}. Ini menghentikan semua pemuatan pada node tersebut.",
+    "stopConfirm": "Hentikan model",
+    "stopped": "Menghentikan {{name}}: {{replicas}} di {{nodes}}.",
+    "stopFailed": "Tidak dapat menghentikan {{name}}: {{message}}. Beberapa replika mungkin sudah berhenti.",
+    "nReplicas_one": "{{count}} replika",
+    "nReplicas_other": "{{count}} replika",
+    "nNodes_one": "{{count}} node",
+    "nNodes_other": "{{count}} node",
+    "inView_one": "{{count}} model dalam tampilan",
+    "inView_other": "{{count}} model dalam tampilan"
+  },
+  "toast": {
+    "approved": "{{name}} disetujui",
+    "approvedOne": "Node disetujui",
+    "resumed": "Node dilanjutkan",
+    "draining": "Node diatur ke pengurasan",
+    "removed": "Node dihapus",
+    "unloaded": "Model \"{{name}}\" dibongkar",
+    "backendDeleted": "Backend \"{{name}}\" dihapus",
+    "loadFailed": "Gagal memuat node: {{message}}"
+  },
+  "scale": {
+    "title": "Mode terdistribusi tidak diaktifkan",
+    "sub": "Mode terdistribusi menyebar model ke seluruh mesin worker dan merutekan permintaan di antaranya. Mulai LocalAI dengan mengaktifkannya, lalu daftarkan worker.",
+    "next": "Menyiapkan worker"
+  },
+  "command": {
+    "copy": "Salin",
+    "done": "Disalin",
+    "copied": "Disalin ke papan klip",
+    "copyFailed": "Tidak dapat menyalin. Pilih teks dan salin secara manual.",
+    "copyAria": "Salin perintah"
+  },
+  "drain": {
+    "title": "Kuras {{name}}?",
+    "desc": "Node yang dikuras tidak menerima model baru. Model di sana tetap melayani hingga berjalan di node lain, lalu pergi. Apa pun yang masih ada di sana hingga batas waktu akan dihapus. Node yang tidak sehat atau offline dikuras seketika: modelnya dihapus sekarang.",
+    "confirm": "Kuras node",
+    "pending": "Menguras…",
+    "undo": "Anda dapat melanjutkan node kapan saja."
+  },
+  "remove": {
+    "title": "Hapus {{name}}?",
+    "desc": "Ini menghapus pendaftaran node dari cluster. Worker yang masih berjalan akan mendaftar kembali dan menunggu persetujuan.",
+    "impact": "{{count}} replika yang dimuat di node ini berhenti melayani.",
+    "type": "Ketik {{name}} untuk mengonfirmasi",
+    "confirm": "Hapus node",
+    "pending": "Menghapus…"
+  },
+  "unload": {
+    "title": "Bongkar model",
+    "message": "Bongkar \"{{name}}\" dari {{node}}?",
+    "busy": "\"{{name}}\" memiliki {{count}} permintaan yang sedang berjalan. Pembongkaran akan menghentikannya. Lanjutkan?",
+    "confirm": "Bongkar"
+  },
+  "backendDelete": {
+    "title": "Hapus backend",
+    "message": "Hapus \"{{backend}}\" dari {{node}}? Ini hanya menghapus file backend dari node ini.",
+    "confirm": "Hapus"
+  },
+  "shrink": {
+    "title": "Kurangi kapasitas replika",
+    "message": "{{name}} memiliki {{loaded}} replika dari setidaknya satu model yang dimuat. Mengurangi batas ke {{value}} tidak menghapus apa pun saat ini: replika yang berjalan tetap berlanjut dan reconciler akan memangkasnya pada jendela idle berikutnya. Lanjutkan?",
+    "confirm": "Kurangi"
+  },
+  "matrix": {
+    "title": "Pratinjau penempatan",
+    "caption": "Tempat setiap aturan menempatkan modelnya, per node",
+    "model": "Model",
+    "cell": {
+      "loaded": "dimuat saat ini",
+      "planned": "direncanakan",
+      "eligible": "memenuhi syarat"
+    },
+    "how": "Dihitung di browser ini dari daftar node, label, dan aturan. \"Dimuat saat ini\" dibaca dari replika yang dimuat. Scheduler juga memeriksa memori dan disk kosong saat memuat model.",
+    "more": "Menampilkan {{shown}} dari {{total}} node."
+  },
+  "sheet": {
+    "newTitle": "Aturan baru",
+    "editTitle": "Edit aturan",
+    "desc": "Pilih model, jumlah replika, dan lokasinya.",
+    "close": "Tutup",
+    "model": "Model",
+    "modelPlaceholder": "Ketik untuk mencari model atau alias, atau tempelkan nama…",
+    "aliasNote": "{{name}} adalah alias untuk {{target}}. Aturan ini berlaku untuk model yang ditunjuk alias, dan mengikutinya jika Anda mengubah arah tunjukkan.",
+    "how": "Berapa banyak replika",
+    "mode": {
+      "placement": "Penempatan",
+      "autoscaling": "Auto-scaling",
+      "spread": "Penyebaran"
+    },
+    "help": {
+      "placement": "Batasi model ini ke node tertentu. Model dimuat sesuai permintaan dan dapat dikeluarkan saat idle.",
+      "spread": "Jalankan satu replika di setiap node yang cocok. Tanpa label, di setiap node yang sehat. Ini mengikuti node yang bergabung dan keluar.",
+      "autoscaling": "Pertahankan jumlah replika target di seluruh cluster. Minimum 1 atau lebih melindungi dari eviction."
+    },
+    "selector": "Hanya pada node dengan label ini",
+    "selectorOptional": "Hanya pada node dengan label ini (opsional)",
+    "selectorKey": "kunci (mis. gpu.vendor)",
+    "selectorValue": "nilai (mis. nvidia)",
+    "selectorHelp": {
+      "placement": "Model hanya dimuat pada node yang cocok dengan semua label.",
+      "some": "Replika hanya ditempatkan pada node yang cocok.",
+      "empty": "Tanpa label berarti node sehat mana pun."
+    },
+    "min": "Replika min",
+    "max": "Replika maks",
+    "minPresets": "Minimum umum",
+    "maxPresets": "Maksimum umum",
+    "noLimit": "tanpa batas",
+    "routing": "Kebijakan routing",
+    "routingDefault": "Default (pengaturan cluster)",
+    "routingRound": "Bergiliran",
+    "routingPrefix": "Cache prefiks",
+    "routingHelp": "Cache prefiks mengirim permintaan yang berbagi prefiks ke replika yang sama untuk menggunakan kembali KV cache-nya, dan beralih ke round robin saat replika tidak seimbang.",
+    "minPrefix": "Minimum kecocokan prefiks",
+    "minPrefixHelp": "Bagian prompt (0 hingga 1) yang harus cocok dengan prefiks yang di-cache sebelum afinitas berlaku. 0 mewarisi default.",
+    "balanceAbs": "Batas ambang abs",
+    "balanceAbsHelp": "Selisih in-flight terbesar yang diizinkan sebelum beralih ke round robin. 0 mewarisi default.",
+    "balanceRel": "Batas ambang rel",
+    "balanceRelHelp": "Rasio in-flight terbesar (1 atau lebih) yang diizinkan sebelum beralih ke round robin. 0 mewarisi default.",
+    "save": "Simpan aturan",
+    "preview": {
+      "title": "Tempat aturan ini menempatkannya",
+      "pickModel": "Pilih model untuk melihat tempat tujuannya.",
+      "noRoster": "Daftar node tidak tersedia, jadi tidak ada yang dapat dibandingkan.",
+      "needLabels": "Tambahkan setidaknya satu label untuk menentukan node yang dapat digunakan.",
+      "none": "Tidak ada node sehat yang cocok dengan {{labels}}. Aturan tidak dapat dipenuhi hingga ada satu node yang cocok.",
+      "anyNode": "node mana pun",
+      "spread": "akan berjalan di semua {{count}} node yang cocok: {{nodes}}.",
+      "autoscale": "akan mempertahankan {{count}} replika pada {{nodes}}.",
+      "shortfall": "{{count}} replika lebih banyak daripada yang dapat ditampung node-node ini berdasarkan batas replika mereka.",
+      "placement": "akan memuat sesuai permintaan di salah satu {{count}} node yang cocok: {{nodes}}.",
+      "how": "Dihitung di browser ini dari daftar node dan label. Scheduler juga memeriksa memori dan disk kosong saat memuat model."
+    }
+  },
+  "nodeLogs": {
+    "noneTitle": "Tidak ada node atau model yang dipilih",
+    "noneBefore": "Buka log replika dari",
+    "noneLink": "halaman Node",
+    "backNode": "Node",
+    "replica": "replika {{n}}",
+    "merged": "digabung · {{count}} replika",
+    "supporting": "Log backend dari node {{node}}",
+    "scope": "Cakupan replika",
+    "replicaN": "Replika {{n}}",
+    "allMerged": "Semua digabung",
+    "mergedTitle": "Timeline berselang-seling dari setiap replika, untuk membandingkannya secara berdampingan"
   }
 }

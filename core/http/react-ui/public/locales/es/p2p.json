@@ -144,7 +144,7 @@
       "passOn": "Registrado en {{relay}}, válido {{ttl}}, un solo uso",
       "passUnreachable": "Ninguno: {{relay}} no respondió",
       "passNone": "Ninguno",
-      "hints": "Hole punching",
+      "hints": "Apertura de puertos mediante hole punching",
       "hintsSome_one": "A través de {{count}} relay público",
       "hintsSome_other": "A través de {{count}} relays públicos",
       "hintsNone": "Ningún relay público",
@@ -181,7 +181,7 @@
       },
       "openRelay": {
         "title": "Esta invitación indica un relay abierto.",
-        "body": "Cualquiera puede usar {{relay}}, y puede limitar la velocidad de cada conexión."
+        "body": "Un relay abierto puede transportar tráfico cifrado o ayudar a establecer una conexión directa. En ambos casos puede ver qué dispositivos se conectan."
       },
       "noPublic": {
         "title": "Este servidor no tiene dirección pública.",
@@ -412,7 +412,7 @@
       "inFlightNote": "Las solicitudes en curso son las de este servidor. Cada servidor de un clúster cuenta las suyas.",
       "col": {
         "instance": "Instancia",
-        "peer": "Peer ID",
+        "peer": "ID de par",
         "path": "Ruta",
         "inFlight": "En curso",
         "models": "Modelos"

@@ -128,10 +128,35 @@
   },
   "nodes": {
     "retry": "Erneut versuchen",
-    "title": "Worker"
+    "title": "Worker",
+    "filter": "Anzeigen",
+    "view": "Ansehen",
+    "list": "Liste",
+    "map": "Zuordnen",
+    "running": "Laufende Modelle",
+    "filterType": "Typ filtern",
+    "anyType": "Beliebiger Typ",
+    "group": "Knoten gruppieren",
+    "noGroup": "Keine Gruppierung",
+    "groupType": "Nach Typ gruppieren",
+    "groupLabel": "Bezeichnung: {{key}}",
+    "stale": "Die Knotenliste konnte nicht aktualisiert werden. Was Sie sehen, ist die letzte Anzeige.",
+    "sort": "Knoten sortieren",
+    "sortDirection": "Sortierreihenfolge umkehren"
   },
   "add": {
-    "run": {}
+    "run": {
+      "hardware": "Hardware",
+      "how": "Ausführen mit",
+      "docker": "Docker",
+      "cli": "CLI"
+    },
+    "distributed": {
+      "title": "Zuerst den verteilten Modus aktivieren",
+      "sub": "Diese Installation läuft auf einem einzelnen Rechner. Starten Sie sie im verteilten Modus und fügen Sie anschließend Worker hinzu.",
+      "docs": "Hinweise zur Einrichtung für den Produktivbetrieb finden Sie in der",
+      "docsLink": "Dokumentation zum verteilten Betrieb"
+    }
   },
   "inspector": {
     "peer": "Peer-ID"
@@ -182,16 +207,92 @@
     "byPrefix": "Die Richtlinie ist Prefix-Cache.",
     "byRound": "Die Richtlinie ist Round Robin.",
     "kind": {
-      "inactive": "Nur Richtlinie"
+      "inactive": "Nur Richtlinie",
+      "placement": "Platzierung",
+      "autoscale": "Auto-scaling",
+      "spread": "Verteilen"
     },
     "route": {
       "default": "Standardrichtlinie",
       "prefix_cache": "Prefix-Cache-Richtlinie",
       "round_robin": "Round-Robin-Richtlinie"
+    },
+    "title": "Placement-Regeln",
+    "lede": "Regeln legen fest, welches Modell wo laufen darf. Ein Modell ohne Regel geht dorthin, wo der Scheduler Platz findet.",
+    "new": "Neue Regel",
+    "heading": "Regeln",
+    "emptyTitle": "Noch keine Placement-Regeln",
+    "empty": "Fügen Sie eine Regel hinzu, um ein Modell auf bestimmten Knoten zu halten, Replikate am Laufen zu halten oder auf jedem Knoten laufen zu lassen.",
+    "placedOn": "Derzeit auf",
+    "notLoaded": "Derzeit nicht geladen",
+    "aliasBroken": "Alias zeigt ins Leere",
+    "thresholds": "Treffer {{match}} · abs. {{abs}} · rel. {{rel}}",
+    "inherit": "übernehmen",
+    "shadowed": "Überlagert",
+    "shadowedTitle": "Eine andere Regel gilt bereits für dasselbe Modell, daher hat diese keine Wirkung. Das Placement entscheidet, wo eine einzelne gemeinsame Last läuft, daher kann pro Modell nur eine Regel gelten.",
+    "unsatisfiable": "Bis {{time}} nicht erfüllbar",
+    "unsatisfiableTitle": "Der Reconciler konnte diese Regel nicht erfüllen (Kapazität erschöpft). Er wiederholt den Versuch bis {{when}}, oder früher, wenn ein Knoten beitritt oder austritt.",
+    "edit": "Regel bearbeiten",
+    "delete": "Regel löschen",
+    "saved": "Placement-Regel gespeichert",
+    "saveFailed": "Speichern der Regel fehlgeschlagen: {{message}}",
+    "removed": "Placement-Regel entfernt",
+    "removeFailed": "Entfernen der Regel fehlgeschlagen: {{message}}",
+    "undoMessage": "Regel für {{name}} gelöscht.",
+    "undo": "Rückgängig",
+    "undoDismiss": "Ausblenden",
+    "sentence": {
+      "placement": "{{model}} läuft als ein Replikat auf einem Knoten mit {{labels}}.",
+      "inactive": "{{model}} hat kein eigenes Placement: Der Scheduler entscheidet.",
+      "spreadAll": "{{model}} läuft auf jedem funktionsfähigen Knoten.",
+      "spreadLabels": "{{model}} läuft auf jedem Knoten mit {{labels}}.",
+      "auto": {
+        "atLeastAny": "Für {{model}} bleiben mindestens {{min}} Replikate aktiv. Dafür kommen alle funktionsfähigen Knoten infrage.",
+        "atLeastLabels": "{{model}} hält auf Knoten mit {{labels}} mindestens {{min}} Replikate.",
+        "exactlyAny": "Für {{model}} bleiben {{min}} Replikate aktiv. Dafür kommen alle funktionsfähigen Knoten infrage.",
+        "exactlyLabels": "{{model}} hält {{min}} Replikate auf Knoten mit {{labels}}.",
+        "upToAny": "Für {{model}} laufen bis zu {{max}} Replikate. Dafür kommen alle funktionsfähigen Knoten infrage.",
+        "upToLabels": "{{model}} läuft mit bis zu {{max}} Replikaten auf Knoten mit {{labels}}.",
+        "betweenAny": "Für {{model}} bleiben {{min}} bis {{max}} Replikate aktiv. Dafür kommen alle funktionsfähigen Knoten infrage.",
+        "betweenLabels": "{{model}} hält {{min}} bis {{max}} Replikate auf Knoten mit {{labels}}."
+      }
     }
   },
   "failover": {
-    "lostConnection": "Verbindung:"
+    "lostConnection": "Verbindung:",
+    "lede": "Eine Failover-Kette ordnet einem Modellnamen eine geordnete Liste von Zielen zu. Fällt ein Ziel aus, übernimmt das nächste verfügbare Ziel. Antwortet ein Worker nicht mehr, leiten Router und Zustandsüberwachung die Anfragen bereits automatisch um.",
+    "lost_one": "{{names}} antwortet nicht.",
+    "lost_other": "{{names}} antworten nicht.",
+    "lostSub": "Letzter Heartbeat {{when}}. Anfragen überspringen einen Knoten, der nicht antwortet.",
+    "openNode": "Offener Knoten",
+    "policyTitle": "Wenn ein Knoten nicht mehr antwortet",
+    "policy": {
+      "notAnswering": {
+        "title": "Als nicht antwortend gemeldet",
+        "text": "Standardmäßig nach 5 Minuten ohne Heartbeat (der Schwellenwert für veraltete Knoten). Ein fehlgeschlagener Modell-Healthcheck oder eine fehlgeschlagene Anfrage erkennt einen verlorenen Worker früher."
+      },
+      "requests": {
+        "title": "Anfragen für seine Modelle",
+        "text": "Weiterleitung zu einem anderen Knoten, der das Modell geladen hat. Wenn keiner es hat, lädt der Router es auf einem geeigneten Knoten. An eine Worker gesendete Anfragen werden anderswo wiederholt."
+      },
+      "replicas": {
+        "title": "Die Replikate, die darauf liefen",
+        "text": "Wenn eine Platzierungsregel es verlangt, werden sie erneut einem passenden Knoten zugewiesen. Sobald ein Knoten dem Cluster beitritt oder ihn verlässt, versucht das System erneut, bisher unerfüllte Regeln umzusetzen."
+      },
+      "back": {
+        "title": "Wenn es zurückkommt",
+        "text": "Es nimmt nach dem nächsten neuen Heartbeat wieder Anfragen an. Seine Modelle werden bei Bedarf wieder geladen."
+      }
+    },
+    "policyNote": "Dies beschreibt das Verhalten von Router und Health-Monitor. Die Zeitpunkte sind Servereinstellungen, die diese Seite nicht ausliest.",
+    "tryTitle": "Bei Ausfall dieses Knotens",
+    "tryPick": "Knoten",
+    "tryLoading": "Die geladenen Replikate werden gelesen…",
+    "single_one": "{{count}} Modelle laufen auf einem einzigen Replikat.",
+    "single_other": "{{count}} Modelle laufen auf einem einzigen Replikat.",
+    "singleSub": "Fällt der Knoten aus, stoppt das Modell, bis der Knoten zurückkehrt oder das Modell auf einem anderen Knoten geladen wird.",
+    "addRule": "2 Replikate ausführen",
+    "singleMore": "und {{count}} weitere."
   },
   "limits": {
     "title": "Limits",
@@ -229,14 +330,80 @@
     "tab": {
       "settings": "Einstellungen",
       "history": "Verlauf",
-      "storage": "Speicher"
+      "storage": "Speicher",
+      "backends": "Backends",
+      "logs": "Protokolle"
     },
-    "back": "Alle Worker"
+    "back": "Alle Worker",
+    "notFound": "Knoten nicht gefunden",
+    "notFoundSub": "Möglicherweise wurde er aus dem Cluster entfernt.",
+    "loadFailed": "Diesen Knoten konnte nicht geladen werden",
+    "loadFailedSub": "Das Cluster ist möglicherweise vorübergehend nicht verfügbar.",
+    "retry": "Erneut versuchen",
+    "kind": "{{type}}-Knoten",
+    "seen": "zuletzt gesehen {{when}}",
+    "never": "nie",
+    "down": "Letzter Heartbeat {{when}}.",
+    "downSub": "Die unten stehenden Zahlen sind die zuletzt gemeldeten. Anfragen überspringen bereits diesen Knoten.",
+    "seeFailover": "Failover ansehen",
+    "pending": "Warten auf Genehmigung.",
+    "pendingSub": "Der Knoten erhält erst Anfragen, wenn Sie ihn genehmigen.",
+    "draining": "Knoten wird geleert.",
+    "drainingSub": "Der Knoten nimmt keine neuen Modelle an. Jedes Modell beantwortet weiter Anfragen, bis es auf einem anderen Knoten läuft, und wird dann entfernt. Wählen Sie „Fortsetzen“, um den Knoten wieder zu aktivieren.",
+    "resources": "Knotenressourcen",
+    "disk": "Freier Platz auf dem Modelllaufwerk",
+    "noData": "Keine Daten",
+    "load": "{{load}} Last (1m)",
+    "inFlight": "In Bearbeitung",
+    "tabs": "Knotenabschnitte",
+    "runningModels": "Laufende Modelle",
+    "noModels": "Noch keine Modelle geladen. Replikate erscheinen hier, sobald sie auf diesem Knoten eingeplant werden.",
+    "model": "Modell",
+    "state": "Status",
+    "actions": "Aktionen",
+    "replicaTitle": "Replikat {{n}} auf diesem Knoten",
+    "viewLogs": "Logs anzeigen",
+    "unload": "Modell entladen…",
+    "placementNote": "Die Platzierung der Modelle bestimmen der Scheduler und",
+    "placementLink": "Placement-Regeln",
+    "installedBackends": "Installierte Backends",
+    "backendsSub": "Auf diesem Knoten verfügbare Runtime-Engines.",
+    "addBackend": "Backend hinzufügen",
+    "backendsFailed": "Die Backends auf diesem Knoten konnten nicht gelesen werden.",
+    "noBackends": "Keine installiert.",
+    "installOne": "Installieren Sie eines aus der Galerie",
+    "name": "Name",
+    "source": "Quelle",
+    "installed": "Installiert",
+    "system": "system",
+    "gallery": "Galerie",
+    "deleteBackend": "Backend löschen…",
+    "logsSub": "Logs werden pro Replikat geöffnet, mit der Ausgabe des Backend-Prozesses.",
+    "noLogs": "Hier ist nichts geladen, daher gibt es keine Prozess-Logs.",
+    "replicaShort": "Replikat {{n}}",
+    "config": "Knoteneinstellung",
+    "replicaCap": "Replikat-Kapazität",
+    "replicaCapSub": "Legen Sie fest, wie viele Replikate eines Modells hier laufen dürfen.",
+    "labels": "Labels",
+    "labelsSub": "Labels beschreiben diesen Worker und entscheiden, welche Placement-Regeln ihn nutzen dürfen."
   },
   "leave": {
     "reloadDrain": "wird auf einem anderen passenden gesunden Knoten geladen, während dieser es weiter bedient, und verlässt dann diesen Knoten. Hat es keine Regel und ist es unbenutzt (nicht angeheftet, nicht kürzlich genutzt), wird es stattdessen entfernt. Freier Speicher wird hier nicht verglichen.",
     "reloadNoneDrain": "hat keinen anderen gesunden Knoten, auf den es wechseln kann, und bedient daher hier weiter bis zur Frist der Entleerung, dann stoppt es. Hat es keine Regel und ist es unbenutzt (nicht angeheftet, nicht kürzlich genutzt), wird es stattdessen entfernt.",
-    "blockedDrain": "bedient hier weiter bis zur Frist der Entleerung, dann stoppt es: seine Regel erlaubt nur {{selector}}, und kein anderer gesunder Knoten hat diese Labels."
+    "blockedDrain": "bedient hier weiter bis zur Frist der Entleerung, dann stoppt es: seine Regel erlaubt nur {{selector}}, und kein anderer gesunder Knoten hat diese Labels.",
+    "title": "Was passiert, wenn ich diesen Knoten leere?",
+    "titleDraining": "Was ist vom Leeren betroffen?",
+    "titleLost": "Was der Verlust dieses Knotens bedeutet",
+    "empty": "Hier ist nichts geladen und es laufen keine Anfragen. Das Leeren hat daher keine Auswirkungen.",
+    "emptyLost": "Auf diesem Knoten war nichts geladen, daher stoppt nichts die Bereitstellung.",
+    "inflight": "{{count}} aktive Anfragen werden zuerst abgeschlossen. Keine neuen Anfragen werden hierher gesendet.",
+    "inflightLost": "{{count}} Anfragen waren auf diesem Knoten aktiv und können nicht abgeschlossen werden.",
+    "staysOn": "bleibt auf {{nodes}} verfügbar.",
+    "blocked": "ist nicht verfügbar, bis dieser Knoten zurückkehrt: Die Regel erlaubt nur {{selector}} und kein anderer gesunder Knoten hat diese Labels.",
+    "reload": "wird bei der nächsten Anfrage auf einem anderen geeigneten, funktionsfähigen Knoten geladen. Der freie Speicher wird hier nicht verglichen.",
+    "reloadNone": "hat keinen anderen gesunden Knoten, zu dem es wechseln kann, daher stoppt es, bis dieser Knoten zurückkehrt.",
+    "unavailable": "Das Cluster hat die geladenen Replikas oder Regeln nicht zurückgegeben, daher kann dies derzeit nicht ermittelt werden.",
+    "how": "Im Browser aus der Knotenliste, den geladenen Replikas und den Platzierungsregeln ermittelt. Der Server berechnet es nicht, und der Scheduler berücksichtigt beim Laden eines Modells auch freien Speicher und Festplatte."
   },
   "eviction": {
     "column": "Platz schaffen",
@@ -303,13 +470,310 @@
   },
   "attention": {
     "connection": "Verbindungsproblem",
-    "connectionFilter": "Verbindungsproblem"
+    "connectionFilter": "Verbindungsproblem",
+    "pending": "Wartet auf Freigabe",
+    "down": "Antwortet nicht",
+    "lowVram": "Niedriger GPU-Speicher",
+    "lowRam": "Niedriger Systemspeicher",
+    "lowDisk": "Wenig Platz auf dem Modelllaufwerk",
+    "pendingFilter": "Wartet auf Freigabe",
+    "downFilter": "Antwortet nicht",
+    "lowVramFilter": "Niedriger GPU-Speicher",
+    "lowRamFilter": "Niedriger Systemspeicher",
+    "lowDiskFilter": "Wenig Platz auf dem Modelllaufwerk"
   },
   "table": {
-    "memoryShort": "Speicher"
+    "memoryShort": "Speicher",
+    "caption": "Knoten mit ihrem Zustand, Speicher und Modellen",
+    "node": "Knoten",
+    "state": "Status",
+    "memory": "GPU und Speicher",
+    "models": "Modelle",
+    "lastSeen": "Zuletzt gesehen",
+    "version": "Version",
+    "selectPage": "Seite auswählen",
+    "selectPageTitle": "Knoten auf dieser Seite auswählen",
+    "select": "{{name}} auswählen",
+    "selectGroup": "{{name}} Gruppe auswählen",
+    "noMatch": "Keine Knoten entsprechen der aktuellen Ansicht.",
+    "approve": "{{name}} genehmigen",
+    "memoryAria": "{{used}} von {{total}} verwendet, {{percent}} Prozent"
   },
   "row": {
     "modelCount_one": "{{count}} Modell",
-    "modelCount_other": "{{count}} Modelle"
+    "modelCount_other": "{{count}} Modelle",
+    "noHeartbeat": "Kein Heartbeat",
+    "idle": "Keine Modelle geladen",
+    "agent": "Agent-Worker",
+    "selectAll": "Alle auf dieser Seite auswählen",
+    "groupNodes_one": "{{count}} Knoten",
+    "groupNodes_other": "{{count}} Knoten",
+    "groupAttention_one": "{{count}} braucht Aufmerksamkeit",
+    "groupAttention_other": "{{count}} brauchen Aufmerksamkeit",
+    "groupSelected": "{{count}} ausgewählt"
+  },
+  "state": {
+    "healthy": "Gesund",
+    "draining": "Wird geleert",
+    "pending": "Wartet auf Freigabe",
+    "down": "Antwortet nicht",
+    "offline": "Offline",
+    "registering": "Registrieren",
+    "unknown": "Unbekannt"
+  },
+  "modelState": {
+    "loaded": "Geladen",
+    "loading": "Wird geladen",
+    "staging": "Vorbereitung",
+    "unloading": "Entladen",
+    "idle": "Inaktiv"
+  },
+  "actions": {
+    "approve": "Genehmigen",
+    "drain": "Leeren…",
+    "resume": "Fortsetzen",
+    "remove": "Entfernen…",
+    "cancel": "Abbrechen"
+  },
+  "preview": {
+    "label": "Vorschau"
+  },
+  "dialog": {
+    "close": "Schließen"
+  },
+  "pager": {
+    "page": "Seite {{page}} von {{total}}",
+    "previous": "Vorherige",
+    "next": "Weiter",
+    "previousAria": "Vorherige Seite",
+    "nextAria": "Nächste Seite"
+  },
+  "first": {
+    "title": "Noch keine Workers registriert",
+    "sub": "Führen Sie einen Befehl auf einem Rechner aus, um Rechenleistung hinzuzufügen. Er registriert sich bei dieser Instanz und erscheint hier automatisch."
+  },
+  "bulk": {
+    "label": "Ausgewählte Knoten",
+    "selected": "{{count}} ausgewählt",
+    "drain": "Ausgewählte Knoten leeren",
+    "resume": "Ausgewählte Knoten fortsetzen",
+    "remove": "Ausgewählte entfernen",
+    "clear": "Auswahl aufheben",
+    "removeTitle": "Ausgewählte Knoten entfernen",
+    "removeMessage": "{{count}} ausgewählte Knoten aus dem Cluster entfernen?",
+    "removeConfirm": "Knoten entfernen",
+    "removing": "Wird entfernt…",
+    "result": "{{label}} abgeschlossen: {{succeeded}} erfolgreich, {{failed}} fehlgeschlagen, {{skipped}} übersprungen",
+    "done": {
+      "drain": "Leeren",
+      "resume": "Fortsetzen",
+      "delete": "Entfernen"
+    },
+    "inView_one": "{{count}} Knoten in der Ansicht",
+    "inView_other": "{{count}} Knoten in der Ansicht"
+  },
+  "update": {
+    "named_one": "{{backend}} auf {{count}} Knoten aktualisieren",
+    "named_other": "Update {{backend}} auf {{count}} Knoten",
+    "many_one": "Backends auf {{count}} Knoten aktualisieren",
+    "many_other": "Backends auf {{count}} Knoten aktualisieren",
+    "started_one": "Die Backends auf {{count}} Knoten werden aktualisiert. Den Fortschritt sehen Sie unter „Aktivität“.",
+    "started_other": "Die Backends auf {{count}} Knoten werden aktualisiert. Den Fortschritt sehen Sie unter „Aktivität“.",
+    "partial": "{{failed}} von {{total}} Updates konnten nicht gestartet werden."
+  },
+  "map": {
+    "instance": "Diese Instanz",
+    "instanceSub": "Frontend · empfängt Anfragen",
+    "bus": "Message Bus und Datenbank",
+    "cpuOnly": "Nur CPU",
+    "agent": "führt Agent-Aufträge aus",
+    "noModels": "keine Modelle geladen",
+    "more": "{{count}} weitere Knoten. Verwenden Sie die Liste, um alle anzuzeigen.",
+    "note": "Linien stellen registrierte Worker dar. Eine gestrichelte Linie bedeutet, dass kein Traffic zu diesem Knoten geroutet wird. Wählen Sie einen Knoten aus, um ihn zu öffnen."
+  },
+  "models": {
+    "loading": "Laufende Modelle werden geladen…",
+    "loadingSub": "Aktuelle Replikas des Controllers werden gelesen.",
+    "error": "Laufende Modelle können nicht geladen werden",
+    "retry": "Erneut versuchen",
+    "retryAria": "Erneutes Laden laufender Modelle",
+    "none": "Keine laufenden Modelle",
+    "noneSub": "Geladene Replikas auf gesunde Knoten erscheinen hier.",
+    "search": "Modell oder Backend suchen…",
+    "caption": "Laufende Modelle im Cluster",
+    "model": "Modell",
+    "replicas": "Replikas",
+    "nodes": "Knoten",
+    "inFlight": "In Bearbeitung",
+    "backends": "Backends",
+    "lastUsed": "Zuletzt verwendet",
+    "actions": "Aktionen",
+    "unknown": "Unbekannt",
+    "never": "Nie",
+    "menu": "{{name}}-Aktionen",
+    "menuTrigger": "Aktionen für {{name}}",
+    "viewLogs": "Logs anzeigen…",
+    "stop": "Modell stoppen…",
+    "stopping": "Wird gestoppt…",
+    "show": "Replikas von {{name}} anzeigen",
+    "hide": "Replikas von {{name}} ausblenden",
+    "unknownNode": "Unbekannter Knoten",
+    "replicaCount_one": "{{count}} Replika",
+    "replicaCount_other": "{{count}} Replikas",
+    "replica": "Replika {{n}}",
+    "noAddress": "Keine Adresse",
+    "logs": "Protokolle",
+    "logsFor": "Logs für {{name}}-Replika {{n}} auf {{node}} anzeigen",
+    "prevPage": "Vorherige Modellseite",
+    "nextPage": "Nächste Modellseite",
+    "stopTitle": "{{name}} stoppen?",
+    "stopTitleFallback": "Modell stoppen?",
+    "stopMessage": "{{name}} hat {{replicas}} Instanzen auf {{nodes}} geladen. Dies stoppt alle geladenen Instanzen auf diesen Knoten.",
+    "stopConfirm": "Modell stoppen",
+    "stopped": "{{name}} gestoppt: {{replicas}} auf {{nodes}}.",
+    "stopFailed": "{{name}} konnte nicht gestoppt werden: {{message}}. Einige Replikas sind möglicherweise bereits gestoppt.",
+    "nReplicas_one": "{{count}} Replika",
+    "nReplicas_other": "{{count}} Replikas",
+    "nNodes_one": "{{count}} Knoten",
+    "nNodes_other": "{{count}} Knoten",
+    "inView_one": "{{count}} Modelle in der Ansicht",
+    "inView_other": "{{count}} Modelle in der Ansicht"
+  },
+  "toast": {
+    "approved": "{{name}} genehmigt",
+    "approvedOne": "Knoten genehmigt",
+    "resumed": "Knoten fortgesetzt",
+    "draining": "Knoten auf Drainage gesetzt",
+    "removed": "Knoten entfernt",
+    "unloaded": "Modell „{{name}}“ entladen",
+    "backendDeleted": "Backend „{{name}}\" gelöscht",
+    "loadFailed": "Fehler beim Laden des Knotens: {{message}}"
+  },
+  "scale": {
+    "title": "Der Verteilungsmodus ist nicht aktiviert",
+    "sub": "Der Verteilungsmodus verteilt Modelle auf Worker-Maschinen und routet Anfragen darüber. Starten Sie LocalAI mit aktiviertem Verteilungsmodus und registrieren Sie dann einen Worker.",
+    "next": "Einen Worker einrichten"
+  },
+  "command": {
+    "copy": "Kopieren",
+    "done": "Kopiert",
+    "copied": "In die Zwischenablage kopiert",
+    "copyFailed": "Konnte nicht kopiert werden. Markieren Sie den Text und kopieren Sie ihn manuell.",
+    "copyAria": "Befehl kopieren"
+  },
+  "drain": {
+    "title": "Knoten „{{name}}“ leeren?",
+    "desc": "Beim Leeren nimmt der Knoten keine neuen Modelle an. Jedes Modell beantwortet weiter Anfragen, bis es auf einem anderen Knoten läuft. Dann wird es entfernt. Nach Ablauf der Frist werden alle verbliebenen Modelle entfernt. Ist der Knoten fehlerhaft oder offline, werden alle Modelle sofort entfernt.",
+    "confirm": "Knoten leeren",
+    "pending": "Knoten wird geleert…",
+    "undo": "Sie können den Knoten jederzeit wieder aktivieren."
+  },
+  "remove": {
+    "title": "{{name}} entfernen?",
+    "desc": "Dies meldet den Knoten aus dem Cluster ab. Ein Worker, der noch läuft, registriert sich erneut und wartet auf die Genehmigung.",
+    "impact": "{{count}} geladene Replikate auf diesem Knoten stellen den Dienst ein.",
+    "type": "Geben Sie {{name}} ein, um zu bestätigen",
+    "confirm": "Knoten entfernen",
+    "pending": "Wird entfernt…"
+  },
+  "unload": {
+    "title": "Modell entladen",
+    "message": "\"{{name}}\" von {{node}} entladen?",
+    "busy": "{{name}} hat {{count}} aktive Anfrage(n). Das Entladen unterbricht diese. Fortfahren?",
+    "confirm": "Entladen"
+  },
+  "backendDelete": {
+    "title": "Backend löschen",
+    "message": "\"{{backend}}\" von {{node}} löschen? Dies entfernt die Backend-Dateien nur von diesem Knoten.",
+    "confirm": "Löschen"
+  },
+  "shrink": {
+    "title": "Replikat-Kapazität reduzieren",
+    "message": "{{name}} hat {{loaded}} Replikat(e) mindestens eines Modells geladen. Die Reduzierung der Kapazität auf {{value}} entfernt nichts: Laufende Replikate laufen weiter, und der Reconciler entfernt sie im nächsten Idle-Fenster. Fortfahren?",
+    "confirm": "Reduzieren"
+  },
+  "matrix": {
+    "title": "Placement-Vorschau",
+    "caption": "Wo jede Regel ihr Modell platziert, nach Knoten",
+    "model": "Modell",
+    "cell": {
+      "loaded": "derzeit geladen",
+      "planned": "geplant",
+      "eligible": "berechtigt"
+    },
+    "how": "Im Browser auf Basis der Knotenliste, Bezeichnungen und Regeln berechnet. „Jetzt geladen\" wird aus den geladenen Replikaten gelesen. Der Scheduler prüft beim Laden eines Modells auch freien Speicher und Festplatte.",
+    "more": "Zeigt {{shown}} von {{total}} Knoten."
+  },
+  "sheet": {
+    "newTitle": "Neue Regel",
+    "editTitle": "Regel bearbeiten",
+    "desc": "Modell, Anzahl der Replikate und Ziel auswählen.",
+    "close": "Schließen",
+    "model": "Modell",
+    "modelPlaceholder": "Zum Suchen von Modellen oder Aliases eingeben oder Namen einfügen…",
+    "aliasNote": "{{name}} ist ein Alias für {{target}}. Diese Regel gilt für das Modell, auf das der Alias zeigt, und folgt ihm, wenn er umgeleitet wird.",
+    "how": "Wie viele Replikate",
+    "mode": {
+      "placement": "Platzierung",
+      "autoscaling": "Auto-scaling",
+      "spread": "Verteilen"
+    },
+    "help": {
+      "placement": "Dieses Modell auf bestimmte Knoten beschränken. Es wird bei Bedarf geladen und kann bei Inaktivität entfernt werden.",
+      "spread": "Auf jedem passenden Knoten läuft ein Replikat. Ohne Labels gilt das für alle funktionsfähigen Knoten. Die Regel berücksichtigt automatisch, wenn Knoten hinzukommen oder wegfallen.",
+      "autoscaling": "Eine Zielanzahl an Replikaten im Cluster halten. Ein Minimum von 1 oder mehr schützt es vor Entfernung."
+    },
+    "selector": "Nur auf Knoten mit diesen Bezeichnungen",
+    "selectorOptional": "Nur auf Knoten mit diesen Bezeichnungen (optional)",
+    "selectorKey": "Schlüssel (z. B. gpu.vendor)",
+    "selectorValue": "Wert (z. B. nvidia)",
+    "selectorHelp": {
+      "placement": "Das Modell wird nur auf Knoten geladen, die alle Bezeichnungen erfüllen.",
+      "some": "Replikate werden nur auf passenden Knoten platziert.",
+      "empty": "Ohne Labels kommen alle funktionsfähigen Knoten infrage."
+    },
+    "min": "Min. Replikate",
+    "max": "Max. Replikate",
+    "minPresets": "Gängige Minima",
+    "maxPresets": "Gängige Maxima",
+    "noLimit": "Kein Limit",
+    "routing": "Routing-Richtlinie",
+    "routingDefault": "Standard (Cluster-Einstellung)",
+    "routingRound": "Reihum",
+    "routingPrefix": "Präfix-Cache",
+    "routingHelp": "Der Präfix-Cache sendet Anfragen mit gemeinsamem Präfix an dasselbe Replikat, um seinen KV-Cache wiederzuverwenden, und wechselt bei Ungleichgewicht der Replikate auf Round Robin.",
+    "minPrefix": "Min. Präfixübereinstimmung",
+    "minPrefixHelp": "Anteil des Prompts (0 bis 1), der mit einem gecachten Präfix übereinstimmen muss, bevor die Bindung greift. 0 übernimmt den Standardwert.",
+    "balanceAbs": "Absoluter Schwellenwert für die Auslastungsbalance",
+    "balanceAbsHelp": "Größte zulässige Differenz bei aktiven Anfragen, bevor auf Round Robin zurückgefallen wird. 0 übernimmt den Standardwert.",
+    "balanceRel": "Relativer Schwellenwert für die Auslastungsbalance",
+    "balanceRelHelp": "Größtes zulässiges Verhältnis aktiver Anfragen (1 oder mehr), bevor auf Round Robin zurückgefallen wird. 0 übernimmt den Standardwert.",
+    "save": "Regel speichern",
+    "preview": {
+      "title": "Wo diese Regel es platziert",
+      "pickModel": "Modell auswählen, um zu sehen, wo es landet.",
+      "noRoster": "Die Knotenliste ist nicht verfügbar, daher gibt es nichts zu vergleichen.",
+      "needLabels": "Mindestens eine Bezeichnung hinzufügen, um anzugeben, welche Knoten genutzt werden dürfen.",
+      "none": "Kein gesunder Knoten erfüllt {{labels}}. Die Regel kann nicht erfüllt werden, bis ein Knoten sie erfüllt.",
+      "anyNode": "Beliebiger Knoten",
+      "spread": "würde auf allen {{count}} passenden Knoten laufen: {{nodes}}.",
+      "autoscale": "würde {{count}} Replikate auf {{nodes}} halten.",
+      "shortfall": "{{count}} Replikate mehr, als diese Knoten nach ihrem Replikatlimit aufnehmen können.",
+      "placement": "würde bei Bedarf auf einem von {{count}} passenden Knoten geladen werden: {{nodes}}.",
+      "how": "Im Browser auf Basis der Knotenliste und Bezeichnungen berechnet. Der Scheduler prüft beim Laden eines Modells auch freien Speicher und Festplatte."
+    }
+  },
+  "nodeLogs": {
+    "noneTitle": "Kein Knoten oder Modell ausgewählt",
+    "noneBefore": "Öffnen Sie die Protokolle eines Replikats auf der",
+    "noneLink": "Knoten-Seite",
+    "backNode": "Knoten",
+    "replica": "Replikat {{n}}",
+    "merged": "zusammengeführt · {{count}} Replikate",
+    "supporting": "Backend-Logs vom Knoten {{node}}",
+    "scope": "Replikat-Umfang",
+    "replicaN": "Replika {{n}}",
+    "allMerged": "Alle zusammengeführt",
+    "mergedTitle": "Eine verschachtelte Zeitleiste aller Replikate, um sie nebeneinander zu vergleichen"
   }
 }

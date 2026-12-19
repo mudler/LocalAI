@@ -722,7 +722,11 @@
   "tabs": {
     "shared": "공유",
     "trashCount_one": "휴지통에 항목 {{count}}개",
-    "trashCount_other": "휴지통에 항목 {{count}}개"
+    "trashCount_other": "휴지통에 항목 {{count}}개",
+    "label": "보기",
+    "files": "파일",
+    "trash": "휴지통",
+    "history": "기록"
   },
   "trash": {
     "loadMore": "더 보기",
@@ -990,7 +994,9 @@
     "everywhere": "모든 파일에서 “{{query}}” 검색",
     "everywhereShort": "모든 파일에서 검색",
     "noMatch": "이 폴더에는 “{{query}}”와(과) 일치하는 항목이 없습니다.",
-    "clear": "필터 지우기"
+    "clear": "필터 지우기",
+    "label": "파일 검색",
+    "none": "찾은 항목 없음."
   },
   "emptyHome": {
     "title": "내 파일이 여기에 있습니다"
@@ -1327,5 +1333,20 @@
   "projectMark": {
     "open": "프로젝트 {{name}} 열기"
   },
-  "extracting": "압축을 푸는 중…"
+  "extracting": "압축을 푸는 중…",
+  "title": "파일",
+  "home": "홈",
+  "breadcrumb": "폴더 경로",
+  "upload": "업로드",
+  "newFolder": "새 폴더",
+  "folderName": "폴더 이름",
+  "download": "다운로드",
+  "rename": "이름 변경",
+  "delete": "휴지통으로 이동",
+  "dismiss": "닫기",
+  "history": {
+    "empty": "아직 변경 사항 없음.",
+    "undo": "취소",
+    "agent": "채팅"
+  }
 }

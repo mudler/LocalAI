@@ -23,7 +23,7 @@
       "apikeys": "Claves API",
       "agents": "Trabajos de agentes",
       "agentpool": "Pool de agentes",
-      "assistant": "LocalAI Assistant",
+      "assistant": "Asistente de LocalAI",
       "distributed": "Distribuido",
       "responses": "Respuestas"
     },
@@ -394,7 +394,30 @@
   },
   "usage": {
     "title": "Uso",
-    "subtitle": "Estadísticas de uso de tokens API"
+    "subtitle": "Estadísticas de uso de tokens API",
+    "sources": {
+      "tab": "Fuentes",
+      "mixTitle": "Distribución por origen",
+      "ribbonAria": "{{apikey}}% claves de API, {{web}}% Web UI, {{legacy}}% Legacy",
+      "topSources": "Origen principal a lo largo del tiempo",
+      "searchPlaceholder": "Buscar por nombre o prefijo",
+      "sortBy": "Ordenar",
+      "sortTokens": "Tokens",
+      "sortRequests": "Solicitudes",
+      "sortLastUsed": "Último uso",
+      "sortName": "Nombre",
+      "sortUser": "Usuario",
+      "webUI": "Interfaz web",
+      "legacy": "Legacy",
+      "revoked": "revocado",
+      "filteredTo": "Filtrado por: {{name}}",
+      "clearFilter": "Borrar filtro",
+      "other": "Otros ({{count}})",
+      "noTrafficShort": "No hay solicitudes en este periodo.",
+      "noKeysYet": "Cuando lleguen solicitudes, las verás desglosadas aquí.",
+      "createKey": "Crea tu primera clave de API",
+      "truncatedWarning": "Se muestran las 200 claves principales. Aplica un filtro para acotar los resultados."
+    }
   },
   "operate": {
     "overview": {
@@ -1000,5 +1023,10 @@
         }
       }
     }
+  },
+  "tabs": {
+    "users": "Usuarios",
+    "invites": "Invitaciones",
+    "keys": "Claves de API"
   }
 }

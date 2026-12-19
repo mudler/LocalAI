@@ -15,7 +15,7 @@
         "default": "Predefinito",
         "defaultIs": "Predefinito ({{value}})",
         "defaultTexts": {
-          "options_no_host": "on while streaming from the SSD"
+            "options_no_host": "attivo durante lo streaming dall'SSD"
         },
         "on": "Attivo",
         "off": "Disattivo",
@@ -83,7 +83,7 @@
             "options_n_cpu_ffn": "Layer FFN densi su CPU",
             "options_moe_cache_cpu_share": "Quota CPU della cache MoE",
             "options_moe_cache_host_mib": "Livello host della cache MoE (MiB)",
-            "options_no_host": "Pageable host memory",
+            "options_no_host": "Memoria host pageable",
             "options_lazy_mode": "Caricamento pigro",
             "options_split_mode": "Divisione su più GPU",
             "options_device": "Dispositivi",
@@ -733,14 +733,14 @@
                 "on": "Attivato per questo modello."
             },
             "auto": {
-              "plain": "Automatico",
-              "unused": "Automatico: non usato qui",
-              "unusedMmap": "Automatico: non usato con mmap",
-              "onTypes": "Automatico: attivo per {{types}}",
-              "offHardware": "Automatico: disattivato su questo hardware",
-              "onHardware": "Automatico: attivo su questo hardware",
-              "offGpu": "Automatico: disattivato su questa GPU",
-              "onGpu": "Automatico: attivo su questa GPU"
+                "plain": "Automatico",
+                "unused": "Automatico: non usato qui",
+                "unusedMmap": "Automatico: non usato con mmap",
+                "onTypes": "Automatico: attivo per {{types}}",
+                "offHardware": "Automatico: disattivato su questo hardware",
+                "onHardware": "Automatico: attivo su questo hardware",
+                "offGpu": "Automatico: disattivato su questa GPU",
+                "onGpu": "Automatico: attivo su questa GPU"
             },
             "notLoaded": "Carica il modello per vedere cosa vale per questa GPU.",
             "memory": {
@@ -751,55 +751,91 @@
             "mmapNote": "Non usato perché il file del modello è mappato in memoria (mmap). Libera memoria solo quando il modello viene letto in memoria."
         },
         "speed": {
-                "title": "Velocità",
-                "plain": "Usa llama.cpp originale senza modifiche",
-                "noReport": "Il modello caricato non ha indicato cosa usa il suo hardware.",
-                "rows": {
-                    "prompts": "Prompt più veloci",
-                    "replies": "Risposte più veloci",
-                    "larger_than_memory": "Più grande della memoria"
-                },
-                "levels": {
-                    "off": "Disattivato",
-                    "auto": "Automatico",
-                    "max": "Massimo"
-                },
-                "line": {
-                    "off": "Disattivato: ogni passo di questa riga è spento, come in llama.cpp originale.",
-                    "auto": "Automatico: {{count}} passi attivi per questo hardware.",
-                    "autoChanges": "Automatico: {{count}} passi attivi per questo hardware. Alcuni cambiano leggermente l’output.",
-                    "autoNone": "Automatico: nessun passo si applica a questo hardware.",
-                    "autoUnknown": "Automatico: fino a {{count}} passi, ciascuno sull’hardware in cui è risultato più veloce.",
-                    "custom": "Personalizzata: {{count}} passi sono impostati uno a uno in Avanzate. Scegli un livello per sostituirli."
-                },
-                "quality": {
-                    "prompts": "L’output differisce leggermente: KL media da 0,006 a 0,014 rispetto al percorso esatto, stesso token principale nel 96 % - 98 % delle posizioni (Qwen4-35B-A3B).",
-                    "replies": "L’output può differire negli ultimi bit, e una risposta greedy può differire; il guadagno è misurato solo su Jetson Thor e GB10."
-                },
-                "qualityOf": {
-                    "localai_mmq_stream_k_order": "I blocchi sono sommati in un altro ordine, quindi le ultime cifre differiscono; in un test Qwen4 su una RTX 5090 solo 2 risposte greedy su 18 coincidevano.",
-                    "localai_fa_ncols2": "Una larghezza di blocco diversa; in un test su una RTX 5090 un prompt di 63 token ha dato la stessa risposta, e i prompt più lunghi coincidevano per i primi 20 e 61 token.",
-                    "localai_mmq_few_start": "KL media di 0,012 rispetto al vecchio percorso e stesso token principale in circa il 96 % delle posizioni, la dimensione di un cambio di forma del batch (Qwen4-35B-A3B).",
-                    "localai_moe_group_small": "Non è registrato alcun confronto del suo output con il kernel originale.",
-                    "localai_mmvq_geom": "La somma di una riga è fatta in un altro ordine, quindi la decodifica normale può differire negli ultimi bit; l’output con MTP era identico.",
-                    "localai_li_small_tile": "Le chiavi sono arrotondate a mezza precisione per 2-7 token, quindi i risultati greedy possono differire; visto su GB10 con MTP a 8K e 100K.",
-                    "localai_rdna35_q6k_mmq": "Gli ultimi bit possono differire, quindi un testo greedy può divergere dopo alcune decine di token.",
-                    "localai_rdna35_fa_wmma_nogqa": "Non è registrato alcun confronto del suo output con il kernel originale.",
-                    "localai_metal_moe_fewrow": "Non è registrato alcun confronto del suo output con il kernel originale.",
-                    "localai_metal_fa_gqa": "Non è registrato alcun confronto del suo output con il kernel originale.",
-                    "localai_mmq_fused_iq": "Le ultime cifre possono differire dal percorso non fuso, la dimensione di un cambio di ubatch; non è registrata alcuna cifra KL.",
-                    "localai_fa_q4_0_rows": "Un kernel diverso da quello denso, quindi una lunga risposta greedy può divergere dopo alcune decine di token.",
-                    "localai_gdn_mma": "Le risposte greedy a prompt di codice da 4K differivano in tutte e tre le esecuzioni appaiate; perplessità +0,080 % in un test.",
-                    "localai_moe_groups": "Non identico bit per bit per batch da 25 a 64 token: gli ultimi bit differiscono.",
-                    "localai_int8_dense": "KL media da 0,012 a 0,013 rispetto al percorso esatto e stesso token principale in circa il 96 % delle posizioni (Qwen4-35B-A3B); 4 risposte greedy su 5 differivano su Thor.",
-                    "localai_gdn_ninfer": "KL media di 0,0064 con contesto 4K e 0,0138 con 16K, stesso token principale al 98,3 % e 96,3 % (Qwen4-35B-A3B)."
-                },
-                "applied": "{{row}}: {{level}}",
-                "changesOutput": "Cambia l’output",
-                "exact": "Output esatto",
-                "advanced": "Avanzate: interruttori singoli ({{count}})",
-                "advancedLead": "Ogni interruttore è un passo di una riga qui sopra. Impostarne uno a mano rende la sua riga Personalizzata.",
-                "otherHardware": "Per un tipo di hardware"
-            }
+            "title": "Velocità",
+            "plain": "Usa llama.cpp originale senza modifiche",
+            "noReport": "Il modello caricato non ha indicato cosa usa il suo hardware.",
+            "rows": {
+                "prompts": "Prompt più veloci",
+                "replies": "Risposte più veloci",
+                "larger_than_memory": "Più grande della memoria"
+            },
+            "levels": {
+                "off": "Disattivato",
+                "auto": "Automatico",
+                "max": "Massimo"
+            },
+            "line": {
+                "off": "Disattivato: ogni passo di questa riga è spento, come in llama.cpp originale.",
+                "auto": "Automatico: {{count}} passi attivi per questo hardware.",
+                "autoChanges": "Automatico: {{count}} passi attivi per questo hardware. Alcuni cambiano leggermente l’output.",
+                "autoNone": "Automatico: nessun passo si applica a questo hardware.",
+                "autoUnknown": "Automatico: fino a {{count}} passi, ciascuno sull’hardware in cui è risultato più veloce.",
+                "custom": "Personalizzata: {{count}} passi sono impostati uno a uno in Avanzate. Scegli un livello per sostituirli."
+            },
+            "quality": {
+                "prompts": "L’output differisce leggermente: KL media da 0,006 a 0,014 rispetto al percorso esatto, stesso token principale nel 96 % - 98 % delle posizioni (Qwen4-35B-A3B).",
+                "replies": "L’output può differire negli ultimi bit, e una risposta greedy può differire; il guadagno è misurato solo su Jetson Thor e GB10."
+            },
+            "qualityOf": {
+                "localai_mmq_stream_k_order": "I blocchi sono sommati in un altro ordine, quindi le ultime cifre differiscono; in un test Qwen4 su una RTX 5090 solo 2 risposte greedy su 18 coincidevano.",
+                "localai_fa_ncols2": "Una larghezza di blocco diversa; in un test su una RTX 5090 un prompt di 63 token ha dato la stessa risposta, e i prompt più lunghi coincidevano per i primi 20 e 61 token.",
+                "localai_mmq_few_start": "KL media di 0,012 rispetto al vecchio percorso e stesso token principale in circa il 96 % delle posizioni, la dimensione di un cambio di forma del batch (Qwen4-35B-A3B).",
+                "localai_moe_group_small": "Non è registrato alcun confronto del suo output con il kernel originale.",
+                "localai_mmvq_geom": "La somma di una riga è fatta in un altro ordine, quindi la decodifica normale può differire negli ultimi bit; l’output con MTP era identico.",
+                "localai_li_small_tile": "Le chiavi sono arrotondate a mezza precisione per 2-7 token, quindi i risultati greedy possono differire; visto su GB10 con MTP a 8K e 100K.",
+                "localai_rdna35_q6k_mmq": "Gli ultimi bit possono differire, quindi un testo greedy può divergere dopo alcune decine di token.",
+                "localai_rdna35_fa_wmma_nogqa": "Non è registrato alcun confronto del suo output con il kernel originale.",
+                "localai_metal_moe_fewrow": "Non è registrato alcun confronto del suo output con il kernel originale.",
+                "localai_metal_fa_gqa": "Non è registrato alcun confronto del suo output con il kernel originale.",
+                "localai_mmq_fused_iq": "Le ultime cifre possono differire dal percorso non fuso, la dimensione di un cambio di ubatch; non è registrata alcuna cifra KL.",
+                "localai_fa_q4_0_rows": "Un kernel diverso da quello denso, quindi una lunga risposta greedy può divergere dopo alcune decine di token.",
+                "localai_gdn_mma": "Le risposte greedy a prompt di codice da 4K differivano in tutte e tre le esecuzioni appaiate; perplessità +0,080 % in un test.",
+                "localai_moe_groups": "Non identico bit per bit per batch da 25 a 64 token: gli ultimi bit differiscono.",
+                "localai_int8_dense": "KL media da 0,012 a 0,013 rispetto al percorso esatto e stesso token principale in circa il 96 % delle posizioni (Qwen4-35B-A3B); 4 risposte greedy su 5 differivano su Thor.",
+                "localai_gdn_ninfer": "KL media di 0,0064 con contesto 4K e 0,0138 con 16K, stesso token principale al 98,3 % e 96,3 % (Qwen4-35B-A3B)."
+            },
+            "applied": "{{row}}: {{level}}",
+            "changesOutput": "Cambia l’output",
+            "exact": "Output esatto",
+            "advanced": "Avanzate: interruttori singoli ({{count}})",
+            "advancedLead": "Ogni interruttore è un passo di una riga qui sopra. Impostarne uno a mano rende la sua riga Personalizzata.",
+            "otherHardware": "Per un tipo di hardware"
+        }
+    },
+    "title": {
+        "add": "Aggiungi modello",
+        "edit": "Editor di modelli"
+    },
+    "subtitle": {
+        "chooseModelType": "Scegli un tipo di modello per iniziare",
+        "newModel": "Nuovo modello"
+    },
+    "actions": {
+        "backTo": "Torna a {{page}}",
+        "models": "Modelli",
+        "templates": "Modelli",
+        "createModel": "Crea modello",
+        "saveChanges": "Salva modifiche",
+        "saving": "Salvataggio...",
+        "saved": "Salvato",
+        "switchWarning": "Salva o elimina le modifiche prima di cambiare scheda.",
+        "discardAndSwitch": "Elimina e cambia"
+    },
+    "tabs": {
+        "interactive": "Interattivo",
+        "yaml": "YAML",
+        "yamlDescription": "Modifica il YAML direttamente. Il nome del modello deve essere impostato nel YAML perché la creazione funzioni."
+    },
+    "forms": {
+        "modelName": {
+            "label": "Nome modello",
+            "placeholder": "my-model-name",
+            "hint": "Usa solo lettere, numeri, trattini, underscore e punti."
+        },
+        "empty": {
+            "nav": "Usa la barra di ricerca sopra per aggiungere campi",
+            "title": "Nessun campo configurato",
+            "text": "Usa la barra di ricerca sopra per trovare e aggiungere campi di configurazione."
+        }
     }
 }

@@ -260,7 +260,7 @@
       "offline": "未连接",
       "limited": "受限",
       "limitedHint": "中继会限制每个连接的数据量或时长。大文件传输需要直连路径。",
-      "rtt": "{{ms}} ms"
+      "rtt": "{{ms}} 毫秒"
     },
     "revoke": "撤销…",
     "revokeTitle": "要撤销 {{label}} 吗？",
@@ -412,7 +412,7 @@
       "inFlightNote": "进行中的请求是本服务器的请求。集群中的每台服务器各自计数。",
       "col": {
         "instance": "实例",
-        "peer": "Peer ID",
+        "peer": "对等端 ID",
         "path": "路径",
         "inFlight": "进行中",
         "models": "模型"

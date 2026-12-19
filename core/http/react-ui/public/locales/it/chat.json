@@ -4,7 +4,10 @@
     "tool": "Strumento",
     "result": "Risultato",
     "toolResult": "Risultato di {{name}}",
-    "thinking": "Sto pensando..."
+    "thinking": "Sto pensando...",
+    "toolCall": "Chiamata a uno strumento",
+    "toolCalls_one": "{{count}} chiamata a uno strumento",
+    "toolCalls_other": "{{count}} chiamate agli strumenti"
   },
   "header": {
     "manageModeTooltip": "Questa chat può installare modelli, modificare configurazioni e gestire i backend parlando con {{appName}}.",
@@ -12,7 +15,10 @@
     "chatSettings": "Impostazioni chat",
     "modelInfoTitle": "Info modello: {{model}}",
     "editConfig": "Modifica configurazione",
-    "close": "Chiudi"
+    "close": "Chiudi",
+    "chatName": "Nome della chat",
+    "find": "Cerca nella chat",
+    "more": "Altro"
   },
   "modelInfo": {
     "backend": "Backend",
@@ -44,7 +50,40 @@
       "topK": "Sceglie tra questo numero di parole più probabili. Un intero, 0 o più.",
       "contextSize": "Da 512 a 4194304 token.",
       "effort": "Si applica subito, dal prossimo turno."
-    }
+    },
+    "focusMode": "Modalità focus",
+    "focusModeDesc": "Riduce la sidebar e accorcia l'header mentre una conversazione è attiva. Esc li ripristina temporaneamente; disattiva questa opzione per mantenere il layout completo.",
+    "behaviour": "Comportamento",
+    "conversation": "Questa conversazione",
+    "answers": "Risposte",
+    "answersHelp": "Questi si applicano dal prossimo turno. I campi vuoti usano i valori del modello.",
+    "systemPrompt": "Prompt di sistema",
+    "systemPromptPlaceholder": "Aggiunto alle istruzioni di questa chat",
+    "temperature": "Temperatura",
+    "topP": "Top P",
+    "topK": "Top K",
+    "contextSize": "Dimensione del contesto (token)",
+    "reasoningEffort": "Sforzo di ragionamento",
+    "modelDefault": "Impostazione predefinita del modello",
+    "effort": {
+      "default": "Predefinito",
+      "none": "Nessuna",
+      "minimal": "Minimo",
+      "low": "Basso",
+      "medium": "Medio",
+      "high": "Alto"
+    },
+    "invalid": {
+      "temperature": "Usa un numero da 0 a 2.",
+      "topP": "Usa un numero superiore a 0 e al massimo 1.",
+      "topK": "Usa un numero intero, 0 o superiore.",
+      "contextSize": "Usa un numero intero da 512 a 4194304.",
+      "effort": "Scegli uno dei valori elencati."
+    },
+    "save": "Salva impostazioni",
+    "saving": "Salvataggio...",
+    "saved": "Salvato. Il prossimo turno usa queste impostazioni.",
+    "saveFailed": "Le impostazioni non possono essere salvate."
   },
   "empty": {
     "manageTitle": "Gestisci {{appName}} chattando",
@@ -67,7 +106,12 @@
     "recent": "Recenti",
     "hintEnter": "Invio per inviare",
     "hintShiftEnter": "Shift+Invio per andare a capo",
-    "hintAttach": "Allega file"
+    "hintAttach": "Allega file",
+    "title": "Su cosa stiamo lavorando?",
+    "try": "Prova",
+    "warmReady": "{{model}} è caricato e pronto.",
+    "coldReady": "{{model}} non è ancora caricato. La prima risposta lo carica.",
+    "hintKeys": "Invio invia, Shift+Invio aggiunge una riga. Premi Ctrl K per tutte le chat."
   },
   "errors": {
     "viewTraces": "Visualizza tracce per i dettagli"
@@ -77,16 +121,27 @@
     "regenerate": "Rigenera",
     "jumpToLatest": "Torna in fondo",
     "reuse": "Modifica e invia di nuovo",
-    "editResend": "Invia di nuovo"
+    "editResend": "Invia di nuovo",
+    "editMessage": "Modifica messaggio",
+    "editHelp": "Inviare la modifica rimuove tutto dopo questo messaggio ed esegue di nuovo la chat.",
+    "editSend": "Invia modifica",
+    "editCancel": "Annulla",
+    "branch": "Ramifica da qui"
   },
   "streaming": {
     "transferring": "Trasferimento del modello...",
-    "transferringTo": "Trasferimento del modello a {{node}}..."
+    "transferringTo": "Trasferimento del modello a {{node}}...",
+    "waiting": "In attesa della risposta"
   },
   "input": {
     "stopGenerating": "Ferma generazione",
     "placeholderQueue": "Il modello sta lavorando. Un messaggio inviato ora aspetta il suo prossimo passo.",
-    "agentPaused": "{{name}} è in pausa e non accetta nuovi messaggi."
+    "agentPaused": "{{name}} è in pausa e non accetta nuovi messaggi.",
+    "send": "Invia messaggio",
+    "placeholderModel": "Messaggio {{model}}...",
+    "placeholderNoModel": "Installa un modello per iniziare a chattare",
+    "selectModelFirst": "Seleziona prima un modello",
+    "placeholderPick": "Scegli un modello per iniziare"
   },
   "deleteAllDialog": {
     "title": "Elimina tutte le chat",
@@ -98,7 +153,13 @@
     "copied": "Copiato negli appunti",
     "copyFailed": "Impossibile copiare negli appunti",
     "newChatForModel": "Una chat mantiene il suo modello. Avviata una nuova chat con {{model}}.",
-    "windowSet": "La finestra di contesto di {{model}} ora è di {{window}} token."
+    "windowSet": "La finestra di contesto di {{model}} ora è di {{window}} token.",
+    "chatCopied": "Chat copiata negli appunti",
+    "branched": "Ramificata in una nuova chat.",
+    "notAChat": "Questo file non è un export di chat.",
+    "imported": "Importato \"{{title}}\".",
+    "importFailed": "La chat non può essere importata: {{message}}",
+    "modelChanged": "Il prossimo turno usa {{model}}."
   },
   "menu": {
     "trigger": "Chat",
@@ -131,7 +192,11 @@
       "other": "Automatico"
     },
     "keys": {
-      "clear": "cancella"
+      "clear": "cancella",
+      "move": "sposta",
+      "open": "apri",
+      "rename": "Rinomina",
+      "delete": "Elimina"
     },
     "find": {
       "searching": "Ricerca in corso…",
@@ -175,11 +240,26 @@
       "to": "Al",
       "reset": "Azzera i filtri"
     },
-    "clearShown": "Svuota le mostrate"
+    "clearShown": "Svuota le mostrate",
+    "copyChat": "Copia chat",
+    "title": "Conversazioni",
+    "noModel": "Nessun modello",
+    "group": {
+      "today": "Oggi",
+      "yesterday": "Ieri",
+      "week": "A inizio settimana",
+      "older": "Più vecchi"
+    },
+    "deleted": "Eliminato \"{{title}}\"",
+    "undo": "Annulla",
+    "dismiss": "Ignora",
+    "exportJson": "Esporta come JSON",
+    "importChat": "Importa una chat"
   },
   "message": {
     "you": "You",
-    "loopRun": "Ciclo, esecuzione {{run}}"
+    "loopRun": "Ciclo, esecuzione {{run}}",
+    "assistant": "Assistente"
   },
   "tools": {
     "label": "Strumenti",
@@ -253,17 +333,21 @@
       "desc": "Elimina questa conversazione"
     },
     "assistant": {
-      "desc": "Avvia una chat che può gestire {{appName}}"
+      "desc": "Avvia una chat che può gestire {{appName}}",
+      "label": "Modalità gestione"
     },
     "settings": {
-      "desc": "Modalità focus, agente e info sul modello"
+      "desc": "Modalità focus, agente e info sul modello",
+      "label": "Impostazioni chat"
     },
     "group": {
       "context": "Contesto",
       "skills": "Skill e agenti",
       "help": "Aiuto",
       "yours": "I tuoi",
-      "plugins": "Plugin"
+      "plugins": "Plugin",
+      "chat": "Chat",
+      "view": "Visualizza"
     },
     "models": {
       "label": "Modelli",
@@ -348,11 +432,41 @@
       "desc": "Scegli quanto ragiona il modello"
     },
     "userTool": "Usa lo strumento {{tool}}.",
-    "unavailable": "strumento non disponibile"
+    "unavailable": "strumento non disponibile",
+    "model": {
+      "label": "Cambia modello",
+      "desc": "Scegli un modello di chat diverso"
+    },
+    "new": {
+      "label": "Nuova chat",
+      "desc": "Inizia una conversazione vuota"
+    },
+    "chats": {
+      "label": "Conversazioni",
+      "desc": "Apri l'elenco delle tue chat"
+    },
+    "find": {
+      "label": "Cerca nella chat",
+      "desc": "Cerca in questa conversazione"
+    },
+    "export": {
+      "label": "Esporta come Markdown",
+      "desc": "Scarica questa conversazione"
+    }
   },
   "shortcuts": {
     "onMessage": "Su un messaggio: copia, modifica, rigenera",
-    "editLast": "Modifica il tuo ultimo messaggio"
+    "editLast": "Modifica il tuo ultimo messaggio",
+    "title": "Scorciatoie da tastiera",
+    "conversations": "Apri le tue conversazioni",
+    "find": "Cerca in questa chat",
+    "actions": "Azioni",
+    "send": "Invia",
+    "newline": "A capo",
+    "inEmptyBox": "in una casella vuota",
+    "stop": "Ferma la risposta",
+    "moveMessages": "Sposta tra i messaggi",
+    "close": "Chiudi"
   },
   "files": {
     "title": "File di questa chat",
@@ -992,7 +1106,11 @@
       "loadingOn": "Caricamento del modello su {{node}}",
       "weightsRead": "I pesi sono stati letti. Il backend si sta ancora avviando.",
       "budget": "Questo passaggio si ferma se non avanza per {{time}}."
-    }
+    },
+    "title": "Caricamento",
+    "bytes": "{{sent}} di {{total}}",
+    "queued": "Il tuo messaggio è in coda e viene inviato quando il modello è pronto. Annulla lo interrompe.",
+    "cold": "Questo modello non è ancora caricato, quindi la prima risposta richiede più tempo. Il tuo messaggio viene inviato appena è pronto."
   },
   "plugins": {
     "toolsGroup": "Plugin",
@@ -1100,5 +1218,46 @@
     "closed": "Queste azioni sono terminate.",
     "gone": "Questa azione non è più disponibile.",
     "failed": "Impossibile salvare la scelta."
+  },
+  "picker": {
+    "readyNow": "pronto ora",
+    "fits": "{{amount}} GB liberi",
+    "spill": "{{amount}} GB gestiti dalla CPU",
+    "over": "{{amount}} GB in più rispetto alla memoria disponibile su questo computer",
+    "memory": "Memoria",
+    "gpuMemory": "Memoria GPU",
+    "memoryUsed": "{{used}} di {{total}} {{unit}} usati"
+  },
+  "find": {
+    "placeholder": "Cerca in questa chat",
+    "count": "{{current}} di {{total}}",
+    "none": "Nessun risultato",
+    "previous": "Risultato precedente",
+    "next": "Risultato successivo",
+    "close": "Chiudi ricerca"
+  },
+  "noModel": {
+    "title": "La chat richiede un modello linguistico",
+    "body": "Installane uno per iniziare a chattare. Ciò che scrivi qui resta durante l'installazione.",
+    "bodyMember": "Nessun modello di chat è installato su questo server. Chiedi a un amministratore di installarne uno.",
+    "gallery": "Sfoglia la galleria",
+    "import": "Importa un modello"
+  },
+  "browserImport": {
+    "found_one": "Questo browser ha ancora {{count}} chat dalla vecchia pagina chat.",
+    "found_other": "Questo browser ha ancora {{count}} chat dalla vecchia pagina chat.",
+    "import": "Importale",
+    "dismiss": "Non ora",
+    "done": "Importati {{imported}}, ignorati {{skipped}}, errori {{failed}}.",
+    "failed": "Le vecchie chat non possono essere importate: {{message}}"
+  },
+  "wait": {
+    "agent": "<b>In attesa:</b> {{going}} di {{limit}} esecuzioni di questo agente sono attive. La tua inizia quando una termina.",
+    "server": "<b>In attesa:</b> {{going}} di {{limit}} esecuzioni di agente su questo server sono attive. La tua inizia quando una termina.",
+    "next": "In coda. In attesa dal {{since}}.",
+    "place": "Posizione {{place}} in coda. In attesa dal {{since}}.",
+    "stop": "Smetti di attendere",
+    "placeholder": "Il tuo messaggio è in coda. Puoi continuare a scrivere; viene inviato dopo questo.",
+    "lapsed": "Non avviata: ha atteso {{minutes}} minuti un'esecuzione libera di questo agente e ha rinunciato. Il tuo messaggio è conservato."
   }
 }
