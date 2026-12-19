@@ -75,11 +75,15 @@ func buildPromptRequest(opts *pb.PredictOptions, marker string, tools, choice an
 		}
 	}
 	req.ReasoningEffort = opts.GetMetadata()["reasoning_effort"]
+	// Only text with images attached can carry image placeholders. A request with no
+	// images (for example a message that quotes the marker, or the error text itself)
+	// must keep the marker as plain text rather than fail the whole request.
+	hasImages := len(opts.GetImages()) > 0
 	next := 0
 	for _, m := range opts.GetMessages() {
 		msg := map[string]any{"role": m.GetRole()}
 		content := m.GetContent()
-		if n := strings.Count(content, marker); n > 0 && marker != "" {
+		if n := strings.Count(content, marker); n > 0 && marker != "" && hasImages {
 			var parts []map[string]any
 			for i, seg := range strings.Split(content, marker) {
 				if i > 0 {
@@ -112,7 +116,7 @@ func buildPromptRequest(opts *pb.PredictOptions, marker string, tools, choice an
 		}
 		req.Messages = append(req.Messages, msg)
 	}
-	if next != len(opts.GetImages()) {
+	if hasImages && next != len(opts.GetImages()) {
 		return req, fmt.Errorf("the messages have %d image markers (%s) for %d images", next, marker, len(opts.GetImages()))
 	}
 	return req, nil

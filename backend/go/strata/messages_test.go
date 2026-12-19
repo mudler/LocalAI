@@ -45,4 +45,15 @@ var _ = Describe("image markers in chat messages", func() {
 		Entry("default marker", defaultMediaMarker),
 		Entry("custom marker", "<image:here>"),
 	)
+
+	It("keeps a literal marker as text when no image is attached", func() {
+		// A message can quote the marker (the error text itself says "image markers (<__media__>)");
+		// with no image in the request it is plain text, not a malformed image reference.
+		content := "strata: the messages have 1 image markers (<__media__>) for 0 images"
+		opts := &pb.PredictOptions{Messages: []*pb.Message{{Role: "user", Content: content}}}
+		req, err := buildPromptRequest(opts, defaultMediaMarker, nil, nil)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(req.Messages).To(HaveLen(1))
+		Expect(req.Messages[0]["content"]).To(Equal(content))
+	})
 })
