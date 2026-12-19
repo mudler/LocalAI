@@ -3,15 +3,20 @@ package main
 import (
 	"context"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/ebitengine/purego"
+	"github.com/go-audio/audio"
+	"github.com/go-audio/wav"
 	pb "github.com/mudler/LocalAI/pkg/grpc/proto"
+	"github.com/mudler/LocalAI/pkg/utils"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"github.com/onsi/gomega/types"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -71,6 +76,47 @@ func fixturesOrSkip() (string, string) {
 		Skip("set WHISPER_MODEL_PATH and WHISPER_AUDIO_PATH to run this spec")
 	}
 	return modelPath, audioPath
+}
+
+// clipSeconds is how much of the WHISPER_AUDIO_PATH clip speechAfterSilence
+// repeats.
+const clipSeconds = 8
+
+// speechAfterSilence writes a 16 kHz WAV that has, for each of the silences
+// (in seconds), that silence and then the start of the clip. Without a clip it
+// is silence only.
+func speechAfterSilence(clipPath string, silences ...int) string {
+	dir := GinkgoT().TempDir()
+	var clip []int
+	if clipPath != "" {
+		converted := filepath.Join(dir, "converted.wav")
+		Expect(utils.AudioToWav(clipPath, converted)).To(Succeed())
+		in, err := os.Open(converted)
+		Expect(err).ToNot(HaveOccurred())
+		defer func() { _ = in.Close() }()
+		buf, err := wav.NewDecoder(in).FullPCMBuffer()
+		Expect(err).ToNot(HaveOccurred())
+		clip = buf.Data[:clipSeconds*16000]
+	}
+
+	var samples []int
+	for _, silence := range silences {
+		samples = append(samples, make([]int, silence*16000)...)
+		samples = append(samples, clip...)
+	}
+
+	path := filepath.Join(dir, "track.wav")
+	out, err := os.Create(path)
+	Expect(err).ToNot(HaveOccurred())
+	defer func() { _ = out.Close() }()
+	enc := wav.NewEncoder(out, 16000, 16, 1, 1)
+	Expect(enc.Write(&audio.IntBuffer{
+		Format:         &audio.Format{NumChannels: 1, SampleRate: 16000},
+		Data:           samples,
+		SourceBitDepth: 16,
+	})).To(Succeed())
+	Expect(enc.Close()).To(Succeed())
+	return path
 }
 
 var _ = Describe("Whisper", func() {
@@ -170,6 +216,124 @@ var _ = Describe("Whisper", func() {
 				"expected final to carry multiple segments")
 			Expect(assembled.String()).To(Equal(finalText),
 				"concat(deltas) must equal final.Text")
+		})
+	})
+})
+
+var _ = Describe("vad_model", func() {
+	Context("Load", func() {
+		var gotVAD string
+		var ret int
+
+		BeforeEach(func() {
+			gotVAD, ret = "unset", 0
+			saved := CppLoadModel
+			CppLoadModel = func(_ string, vadModelPath string) int {
+				gotVAD = vadModelPath
+				return ret
+			}
+			DeferCleanup(func() { CppLoadModel = saved })
+		})
+
+		load := func(options ...string) error {
+			return (&Whisper{}).Load(&pb.ModelOptions{
+				ModelFile: "/models/ggml-base.bin",
+				ModelPath: "/models",
+				Options:   options,
+			})
+		}
+
+		It("leaves VAD off without the option", func() {
+			Expect(load()).To(Succeed())
+			Expect(gotVAD).To(BeEmpty())
+		})
+
+		It("leaves VAD off when the option is empty", func() {
+			Expect(load("vad_model:")).To(Succeed())
+			Expect(gotVAD).To(BeEmpty())
+		})
+
+		It("resolves a relative path against the models directory", func() {
+			Expect(load("vad_model:vad/silero.bin")).To(Succeed())
+			Expect(gotVAD).To(Equal(filepath.Join("/models", "vad", "silero.bin")))
+		})
+
+		It("keeps an absolute path", func() {
+			abs := filepath.Join(GinkgoT().TempDir(), "silero.bin")
+			Expect(load("vad_model:" + abs)).To(Succeed())
+			Expect(gotVAD).To(Equal(abs))
+		})
+
+		It("names the VAD model when that is the one that fails to load", func() {
+			ret = 2
+			Expect(load("vad_model:silero.bin")).To(MatchError(ContainSubstring("silero.bin")))
+		})
+	})
+
+	Context("AudioTranscription", func() {
+		var w *Whisper
+		var audioPath string
+
+		BeforeEach(func() {
+			var modelPath string
+			modelPath, audioPath = fixturesOrSkip()
+			vadPath := os.Getenv("WHISPER_VAD_MODEL_PATH")
+			if vadPath == "" {
+				Skip("set WHISPER_VAD_MODEL_PATH to run this spec")
+			}
+			ensureLibLoaded()
+
+			w = &Whisper{}
+			Expect(w.Load(&pb.ModelOptions{
+				ModelFile: modelPath,
+				Options:   []string{"vad_model:" + vadPath},
+			})).To(Succeed())
+		})
+
+		It("puts every segment where its speech is in the file", func() {
+			res, err := w.AudioTranscription(context.Background(), &pb.TranscriptRequest{
+				Dst:     speechAfterSilence(audioPath, 10, 20, 20, 20),
+				Threads: 4,
+			})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(res.Text).ToNot(BeEmpty())
+			Expect(res.Language).ToNot(BeEmpty())
+			Expect(res.Duration).To(BeNumerically("==", 10+20+20+20+4*clipSeconds))
+
+			near := func(start int) types.GomegaMatcher {
+				return And(BeNumerically(">=", start-1), BeNumerically("<=", start+clipSeconds+1))
+			}
+			inSpeech := Or(near(10), near(38), near(66), near(94))
+			for _, segment := range res.Segments {
+				Expect(time.Duration(segment.Start).Seconds()).To(inSpeech, "start of %q", segment.Text)
+				Expect(time.Duration(segment.End).Seconds()).To(inSpeech, "end of %q", segment.Text)
+			}
+			Expect(time.Duration(res.Segments[0].Start).Seconds()).To(near(10))
+			Expect(time.Duration(res.Segments[len(res.Segments)-1].End).Seconds()).To(near(94))
+		})
+
+		It("returns no text and no language for a file without speech", func() {
+			_, err := w.AudioTranscription(context.Background(), &pb.TranscriptRequest{Dst: audioPath, Threads: 4})
+			Expect(err).ToNot(HaveOccurred())
+
+			res, err := w.AudioTranscription(context.Background(), &pb.TranscriptRequest{
+				Dst:     speechAfterSilence("", 40),
+				Threads: 4,
+			})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(res.Segments).To(BeEmpty())
+			Expect(res.Text).To(BeEmpty())
+			Expect(res.Language).To(BeEmpty(), "the language of the previous file leaked into this one")
+			Expect(res.Duration).To(BeNumerically("==", 40))
+		})
+
+		It("fails the load when the file is not a VAD model", func() {
+			modelPath, _ := fixturesOrSkip()
+			err := (&Whisper{}).Load(&pb.ModelOptions{
+				ModelFile: modelPath,
+				Options:   []string{"vad_model:" + filepath.Join(GinkgoT().TempDir(), "missing.bin")},
+			})
+			Expect(err).To(MatchError(ContainSubstring("vad_model")))
 		})
 	})
 })
