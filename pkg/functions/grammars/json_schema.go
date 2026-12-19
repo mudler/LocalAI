@@ -303,7 +303,7 @@ func (sc *JSONSchemaConverter) visit(schema map[string]any, name string, rootSch
 		}
 		rule := strings.Join(enumRules, " | ")
 		return sc.addRule(ruleName, rule), nil
-	} else if properties, exists := schema["properties"].(map[string]any); schemaType == "object" && exists {
+	} else if properties, exists := schema["properties"].(map[string]any); (schemaType == "object" || schemaType == "") && exists {
 		propOrder := sc.propOrder
 		var propPairs []struct {
 			propName   string
@@ -366,7 +366,7 @@ func (sc *JSONSchemaConverter) visit(schema map[string]any, name string, rootSch
 
 		rule.WriteString(` "}" space`)
 		return sc.addRule(ruleName, rule.String()), nil
-	} else if items, exists := schema["items"].(map[string]any); schemaType == "array" && exists {
+	} else if items, exists := schema["items"].(map[string]any); (schemaType == "array" || schemaType == "") && exists {
 		itemRuleName, err := sc.visit(items, fmt.Sprintf("%s-item", ruleName), rootSchema)
 		if err != nil {
 			return "", err
