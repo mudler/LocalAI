@@ -2,6 +2,7 @@
 package localai
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"github.com/labstack/echo/v4"
@@ -20,6 +21,63 @@ import (
 // All identifiers are adapter-owned; public names never enter the internal namespace.
 func decisionQuestionID(i int) string { return fmt.Sprintf("q%06d", i) }
 func decisionChoiceID(i int) string   { return fmt.Sprintf("c%06d", i) }
+
+// decisionPartText renders evidence and instructions without decoding JSON
+// numbers as float64 or interpreting fields in user data as chat messages.
+func decisionPartText(part schema.DecisionInputPart) (string, error) {
+	switch part.Type {
+	case "input_text":
+		if part.Text == nil {
+			return "", fmt.Errorf("input_text requires text")
+		}
+		return *part.Text, nil
+	case "input_json":
+		data := part.Data
+		if len(data) == 0 || (data[0] != '{' && data[0] != '[') {
+			return "", fmt.Errorf("input_json requires an object or array of objects in data")
+		}
+		if data[0] == '[' {
+			var items []json.RawMessage
+			if err := json.Unmarshal(data, &items); err != nil {
+				return "", err
+			}
+			for _, item := range items {
+				if item[0] != '{' {
+					return "", fmt.Errorf("input_json data must contain only objects")
+				}
+			}
+		}
+		var buf bytes.Buffer
+		if err := json.Compact(&buf, data); err != nil {
+			return "", err
+		}
+		return buf.String(), nil
+	default:
+		return "", fmt.Errorf("unsupported input part %q", part.Type)
+	}
+}
+
+func decisionInstructions(raw json.RawMessage) (json.RawMessage, error) {
+	if len(raw) == 0 || string(raw) == "null" {
+		return nil, fmt.Errorf("question instructions are required")
+	}
+	if raw[0] == '"' {
+		return raw, nil
+	}
+	var parts []schema.DecisionInputPart
+	if err := json.Unmarshal(raw, &parts); err != nil || len(parts) == 0 {
+		return nil, fmt.Errorf("question instructions must be text or a non-empty array of input parts")
+	}
+	lines := make([]string, 0, len(parts))
+	for _, part := range parts {
+		line, err := decisionPartText(part)
+		if err != nil {
+			return nil, fmt.Errorf("question instructions: %w", err)
+		}
+		lines = append(lines, line)
+	}
+	return json.Marshal(strings.Join(lines, "\n"))
+}
 
 func convertDecisionsRequest(req *schema.DecisionsRequest) (*schema.SystemOneRequest, error) {
 	out := &schema.SystemOneRequest{Model: req.Model, Questions: map[string]schema.SystemOneQuestion{}}
@@ -54,20 +112,18 @@ func convertDecisionsRequest(req *schema.DecisionsRequest) (*schema.SystemOneReq
 				return nil, fmt.Errorf("message content must be text or input parts")
 			}
 			for _, part := range parts {
-				switch part.Type {
-				case "input_text":
-					if part.Text == nil {
-						return nil, fmt.Errorf("input_text requires text")
-					}
-					texts = append(texts, *part.Text)
-				case "input_image":
+				if part.Type == "input_image" {
 					if part.Detail != nil && *part.Detail != "auto" {
 						return nil, fmt.Errorf("only auto image detail is supported")
 					}
 					images = append(images, part.ImageURL)
-				default:
-					return nil, fmt.Errorf("unsupported input part %q", part.Type)
+					continue
 				}
+				line, err := decisionPartText(part)
+				if err != nil {
+					return nil, err
+				}
+				texts = append(texts, line)
 			}
 		}
 	}
@@ -87,11 +143,11 @@ func convertDecisionsRequest(req *schema.DecisionsRequest) (*schema.SystemOneReq
 			}
 			names[*q.Name] = true
 		}
-		if q.Instructions == nil {
-			return nil, fmt.Errorf("question instructions are required")
+		instructions, err := decisionInstructions(q.Instructions)
+		if err != nil {
+			return nil, err
 		}
-		internal := schema.SystemOneQuestion{Type: q.Type}
-		internal.Instructions, _ = json.Marshal(*q.Instructions)
+		internal := schema.SystemOneQuestion{Type: q.Type, Instructions: instructions}
 		switch q.Type {
 		case "predicate":
 			if q.Choices != nil || q.Levels != nil {
