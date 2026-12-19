@@ -1,6 +1,6 @@
 //go:build linux
 
-package main
+package sidecar
 
 import (
 	"os"
@@ -10,9 +10,10 @@ import (
 	"syscall"
 )
 
-// setDeathSignal makes the kernel kill coli serve when the thread that
+// setDeathSignal makes the kernel kill the child when the thread that
 // started it dies, so a crashed or SIGKILLed backend does not leave a model
-// loaded. The engine then sees its pipes close and exits too.
+// loaded. A process the child started then sees its pipes close and exits
+// too.
 func setDeathSignal(a *syscall.SysProcAttr) { a.Pdeathsig = syscall.SIGKILL }
 
 // lockThreadForChild pins the supervising goroutine to its thread: PDEATHSIG
@@ -20,7 +21,7 @@ func setDeathSignal(a *syscall.SysProcAttr) { a.Pdeathsig = syscall.SIGKILL }
 func lockThreadForChild() { runtime.LockOSThread() }
 
 // groupRSS is the resident memory of every process in the group of pid
-// (coli serve and its engine), in bytes.
+// (the child and what it started), in bytes.
 func groupRSS(pgid int) uint64 {
 	if pgid <= 0 {
 		return 0

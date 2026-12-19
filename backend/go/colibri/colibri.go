@@ -21,6 +21,8 @@ import (
 	"github.com/mudler/LocalAI/pkg/grpc/base"
 	"github.com/mudler/LocalAI/pkg/grpc/grpcerrors"
 	pb "github.com/mudler/LocalAI/pkg/grpc/proto"
+	"github.com/mudler/LocalAI/pkg/openaicompat"
+	sidecarpkg "github.com/mudler/LocalAI/pkg/sidecar"
 )
 
 const backendName = "colibri"
@@ -60,7 +62,7 @@ type Colibri struct {
 }
 
 func NewColibri() *Colibri {
-	return &Colibri{start: startSidecar, runImport: importGGUF}
+	return &Colibri{start: startColiServe, runImport: importGGUF}
 }
 
 func (b *Colibri) Load(opts *pb.ModelOptions) error {
@@ -79,7 +81,7 @@ func (b *Colibri) Load(opts *pb.ModelOptions) error {
 	b.gen++
 	b.mu.Unlock()
 	if old != nil {
-		old.stop(b.cfg.stopTimeout)
+		old.Stop(b.cfg.stopTimeout)
 	}
 	if oldDir != "" {
 		_ = os.RemoveAll(oldDir)
@@ -125,11 +127,11 @@ func importGGUF(ctx context.Context, c loadConfig) error {
 	cmd.Stdout, cmd.Stderr = &out, &out
 	if err := cmd.Run(); err != nil {
 		_ = os.RemoveAll(partial)
-		return fmt.Errorf("colibri: coli import %s failed: %w\n%s", filepath.Base(c.gguf), err, lastLines(out.String(), tailLines))
+		return fmt.Errorf("colibri: coli import %s failed: %w\n%s", filepath.Base(c.gguf), err, lastLines(out.String(), sidecarpkg.TailLines))
 	}
 	if !fileExists(filepath.Join(partial, "config.json")) {
 		_ = os.RemoveAll(partial)
-		return fmt.Errorf("colibri: coli import %s wrote no config.json\n%s", filepath.Base(c.gguf), lastLines(out.String(), tailLines))
+		return fmt.Errorf("colibri: coli import %s wrote no config.json\n%s", filepath.Base(c.gguf), lastLines(out.String(), sidecarpkg.TailLines))
 	}
 	_ = os.RemoveAll(c.modelDir)
 	if err := os.Rename(partial, c.modelDir); err != nil {
@@ -155,7 +157,7 @@ func (b *Colibri) Free() error {
 	b.gen++
 	b.mu.Unlock()
 	if sc != nil {
-		sc.stop(timeout)
+		sc.Stop(timeout)
 	}
 	if dir != "" {
 		_ = os.RemoveAll(dir)
@@ -176,7 +178,7 @@ func (b *Colibri) ready(ctx context.Context) (*sidecar, loadConfig, error) {
 	if sc == nil {
 		return nil, cfg, grpcerrors.ModelNotLoaded(backendName)
 	}
-	if sc.alive() {
+	if sc.Alive() {
 		return sc, cfg, nil
 	}
 	sc, err := b.restart(ctx, sc)
@@ -198,24 +200,24 @@ func (b *Colibri) restart(ctx context.Context, dead *sidecar) (*sidecar, error) 
 		return nil, broken
 	case cur == nil:
 		return nil, grpcerrors.ModelNotLoaded(backendName)
-	case cur != dead && cur.alive():
+	case cur != dead && cur.Alive():
 		return cur, nil
 	}
-	xlog.Warn("colibri: coli serve is not running, starting it again", "reason", dead.exitReason())
+	xlog.Warn("colibri: coli serve is not running, starting it again", "reason", dead.ExitReason())
 	sc, err := b.start(ctx, cfg, dir)
 
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.gen != gen { // Free or Load ran meanwhile
 		if sc != nil {
-			go sc.stop(cfg.stopTimeout)
+			go sc.Stop(cfg.stopTimeout)
 		}
 		return nil, grpcerrors.ModelNotLoaded(backendName)
 	}
 	if err != nil {
-		b.broken = fmt.Errorf("colibri: coli serve exited and could not be started again: %w\n(first exit: %s)", err, dead.exitReason())
+		b.broken = fmt.Errorf("colibri: coli serve exited and could not be started again: %w\n(first exit: %s)", err, dead.ExitReason())
 		b.sc = nil
-		go dead.stop(cfg.stopTimeout)
+		go dead.Stop(cfg.stopTimeout)
 		return nil, b.broken
 	}
 	b.sc = sc
@@ -232,11 +234,11 @@ func (b *Colibri) Status() (pb.StatusResponse, error) {
 		return pb.StatusResponse{State: pb.StatusResponse_ERROR}, nil
 	case sc == nil:
 		return pb.StatusResponse{State: pb.StatusResponse_UNINITIALIZED}, nil
-	case !sc.alive():
+	case !sc.Alive():
 		return pb.StatusResponse{State: pb.StatusResponse_ERROR}, nil
 	}
 	mem := &pb.MemoryUsageData{Breakdown: map[string]uint64{}}
-	if r := groupRSS(sc.pid); r > 0 {
+	if r := sc.GroupRSS(); r > 0 {
 		mem.Breakdown["coli-serve"] = r
 		mem.Total = r
 	}
@@ -272,7 +274,7 @@ func (b *Colibri) run(ctx context.Context, opts *pb.PredictOptions, stream bool,
 	if err != nil {
 		return err
 	}
-	chat := isChat(opts)
+	chat := openaicompat.IsChat(opts)
 	body, err := buildRequest(opts, cfg.modelID, stream)
 	if err != nil {
 		return err
@@ -293,19 +295,19 @@ func (b *Colibri) run(ctx context.Context, opts *pb.PredictOptions, stream bool,
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode >= 400 {
-		return upstreamError(resp.StatusCode, resp.Body)
+		return openAI.UpstreamError(resp.StatusCode, resp.Body)
 	}
 	if stream {
-		if err := readStream(resp.Body, chat, emit); err != nil {
+		if err := openAI.ReadStream(resp.Body, chat, emit); err != nil {
 			return b.requestError(ctx, sc, err)
 		}
 		return nil
 	}
-	var r response
+	var r openaicompat.Response
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 64<<20)).Decode(&r); err != nil {
 		return b.requestError(ctx, sc, err)
 	}
-	reply, err := replyFromResponse(&r, chat)
+	reply, err := openAI.Reply(&r, chat)
 	if err != nil {
 		return err
 	}
@@ -319,8 +321,8 @@ func (b *Colibri) requestError(ctx context.Context, sc *sidecar, err error) erro
 		return ctx.Err()
 	}
 	select {
-	case <-sc.done:
-		return errors.New("colibri: the request failed because " + sc.exitReason())
+	case <-sc.Done():
+		return errors.New("colibri: the request failed because " + sc.ExitReason())
 	case <-time.After(time.Second):
 	}
 	return fmt.Errorf("colibri: request to coli serve failed: %w", err)

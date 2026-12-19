@@ -509,6 +509,8 @@ test("every enumerated Go-backend pkg subtree triggers a Go rebuild", () => {
     "pkg/audio/convert.go",
     "pkg/grpc/client.go",
     "pkg/httpclient/client.go",
+    "pkg/openaicompat/openaicompat.go",
+    "pkg/sidecar/sidecar.go",
     "pkg/sound/sound.go",
     "pkg/store/client.go",
     "pkg/utils/path.go",

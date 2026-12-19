@@ -242,6 +242,66 @@ var _ = Describe("request translation", func() {
 		Expect(checkRequest(&pb.PredictOptions{Prompt: "x", Images: []string{"aGk="}})).To(MatchError(ContainSubstring("image")))
 		Expect(checkRequest(&pb.PredictOptions{Prompt: "x", Tools: weatherTool})).To(MatchError(ContainSubstring("use_tokenizer_template")))
 	})
+
+	It("refuses more than 32 completion logprobs and malformed JSON in the chat fields", func() {
+		Expect(checkRequest(&pb.PredictOptions{Prompt: "x", Logprobs: 33})).To(MatchError("colibri: logprobs is at most 32, got 33"))
+		Expect(checkRequest(&pb.PredictOptions{Prompt: "x", Logprobs: 32})).To(Succeed())
+
+		bad := chatOpts(&pb.Message{Role: "assistant", ToolCalls: `[{"id":`})
+		_, err := buildRequest(bad, "m", false)
+		Expect(err).To(MatchError("colibri: tool_calls of a assistant message are not valid JSON"))
+
+		o := chatOpts(user("hi"))
+		o.Tools = `[{"type":`
+		_, err = buildRequest(o, "m", false)
+		Expect(err).To(MatchError("colibri: tools is not valid JSON"))
+
+		o = chatOpts(user("hi"))
+		o.ToolChoice = `{"type":`
+		_, err = buildRequest(o, "m", false)
+		Expect(err).To(MatchError("colibri: tool_choice is not valid JSON"))
+
+		o = chatOpts(user("hi"))
+		o.Metadata = map[string]string{"enable_thinking": "maybe"}
+		_, err = buildRequest(o, "m", false)
+		Expect(err).To(MatchError(`colibri: enable_thinking must be true or false, got "maybe"`))
+	})
+
+	It("asks for chat logprobs, quotes a bare tool_choice word and passes an object on", func() {
+		o := chatOpts(user("hi"))
+		o.Logprobs, o.TopLogprobs = 1, 3
+		o.ToolChoice = "required"
+		b, err := buildRequest(o, "m", false)
+		Expect(err).ToNot(HaveOccurred())
+		var got map[string]any
+		Expect(json.Unmarshal(b, &got)).To(Succeed())
+		Expect(got).To(HaveKeyWithValue("logprobs", true))
+		Expect(got).To(HaveKeyWithValue("top_logprobs", BeNumerically("==", 3)))
+		Expect(got).To(HaveKeyWithValue("tool_choice", "required"))
+
+		o = chatOpts(user("hi"))
+		o.ToolChoice = `{"type":"function","function":{"name":"get_weather"}}`
+		b, err = buildRequest(o, "m", false)
+		Expect(err).ToNot(HaveOccurred())
+		got = nil
+		Expect(json.Unmarshal(b, &got)).To(Succeed())
+		Expect(got).To(HaveKeyWithValue("tool_choice", HaveKeyWithValue("type", "function")))
+		Expect(got).ToNot(HaveKey("logprobs"))
+	})
+
+	It("leaves out an empty logit_bias and a top_p outside (0, 1]", func() {
+		for _, lb := range []string{"", "{}", "null", "  "} {
+			o := chatOpts(user("hi"))
+			o.LogitBias, o.TopP = lb, 1.5
+			b, err := buildRequest(o, "m", false)
+			Expect(err).ToNot(HaveOccurred())
+			var got map[string]any
+			Expect(json.Unmarshal(b, &got)).To(Succeed())
+			Expect(got).ToNot(HaveKey("logit_bias"), "logit_bias %q", lb)
+			Expect(got).ToNot(HaveKey("top_p"))
+			Expect(got).To(HaveKeyWithValue("temperature", BeNumerically("~", 0.7, 1e-6)))
+		}
+	})
 })
 
 var _ = Describe("backend against a stub coli serve", func() {
@@ -416,6 +476,76 @@ var _ = Describe("backend against a stub coli serve", func() {
 		Expect(st.State).To(Equal(pb.StatusResponse_UNINITIALIZED))
 		_, err := b.PredictRichContext(context.Background(), chatOpts(user("hi")))
 		Expect(err).To(HaveOccurred())
+	})
+
+	It("maps a completion's logprobs and indexes tool calls a non-streamed answer leaves unnumbered", func() {
+		Expect(b.Load(stubOptions("edge", nil))).To(Succeed())
+		r, err := b.PredictRichContext(context.Background(), &pb.PredictOptions{Prompt: "with logprobs", Logprobs: 1})
+		Expect(err).ToNot(HaveOccurred())
+		Expect(string(r.Message)).To(Equal(" Paris."))
+		Expect(r.ChatDeltas).To(BeEmpty())
+		Expect(string(r.Logprobs)).To(ContainSubstring(`"token_logprobs":[-0.1]`))
+		Expect(r.PromptTokens).To(BeEquivalentTo(6))
+		Expect(r.Tokens).To(BeEquivalentTo(2))
+
+		o := chatOpts(user("two calls"))
+		o.Tools = weatherTool
+		r, err = b.PredictRichContext(context.Background(), o)
+		Expect(err).ToNot(HaveOccurred())
+		calls := r.ChatDeltas[0].ToolCalls
+		Expect(calls).To(HaveLen(2))
+		Expect(calls[0].Index).To(BeEquivalentTo(0))
+		Expect(calls[0].Name).To(Equal("one"))
+		Expect(calls[1].Index).To(BeEquivalentTo(1))
+		Expect(calls[1].Name).To(Equal("two"))
+	})
+
+	It("reports an answer without choices and an error body that is not JSON", func() {
+		Expect(b.Load(stubOptions("edge", nil))).To(Succeed())
+		_, err := b.PredictRichContext(context.Background(), chatOpts(user("no choices")))
+		Expect(err).To(MatchError("colibri: coli serve returned no choices"))
+		_, err = b.PredictRichContext(context.Background(), chatOpts(user("plain error")))
+		Expect(err).To(MatchError("colibri: coli serve answered 500: upstream exploded"))
+	})
+
+	It("fails a stream with a malformed chunk, an error chunk or no [DONE], and skips empty data lines", func() {
+		Expect(b.Load(stubOptions("edge", nil))).To(Succeed())
+		stream := func(msg string) (string, error) {
+			out := make(chan *pb.Reply, 32)
+			err := b.PredictStreamRichContext(context.Background(), chatOpts(user(msg)), out)
+			close(out)
+			var content string
+			for rep := range out {
+				for _, d := range rep.ChatDeltas {
+					content += d.Content
+				}
+			}
+			return content, err
+		}
+		_, err := stream("malformed")
+		Expect(err).To(MatchError(ContainSubstring("colibri: malformed stream chunk")))
+		_, err = stream("error chunk")
+		Expect(err).To(MatchError(ContainSubstring("colibri: coli serve failed while streaming: out of memory")))
+		_, err = stream("no done")
+		Expect(err).To(MatchError(ContainSubstring("colibri: the stream of coli serve ended before it was complete")))
+		content, err := stream("blank data")
+		Expect(err).ToNot(HaveOccurred())
+		Expect(content).To(Equal("Hello"))
+	})
+
+	It("kills a coli serve that ignores SIGTERM once stop_timeout has passed", func() {
+		o := stubOptions("stubborn", nil)
+		for i, opt := range o.Options {
+			if strings.HasPrefix(opt, "stop_timeout:") {
+				o.Options[i] = "stop_timeout:1"
+			}
+		}
+		Expect(b.Load(o)).To(Succeed())
+		pid := b.sc.pid
+		start := time.Now()
+		Expect(b.Free()).To(Succeed())
+		Expect(time.Since(start)).To(BeNumerically(">=", time.Second), "SIGTERM alone must not stop it")
+		Eventually(func() bool { return pidGone(pid) }, 5*time.Second).Should(BeTrue())
 	})
 
 	It("does not implement embeddings or tokenization", func() {
