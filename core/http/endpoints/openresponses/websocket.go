@@ -389,6 +389,10 @@ func handleWSResponseCreate(connCtx context.Context, conn *lockedConn, connectio
 
 	if input.TextFormat != nil {
 		openAIReq.ResponseFormat = convertTextFormatToResponseFormat(input.TextFormat)
+		if err := applyTextFormatGrammar(cfg, openAIReq.ResponseFormat, len(input.Tools) > 0); err != nil {
+			fail("invalid_request", "text_format: "+err.Error(), "text_format")
+			return
+		}
 	}
 
 	// Merge contiguous assistant messages
@@ -416,6 +420,9 @@ func handleWSResponseCreate(connCtx context.Context, conn *lockedConn, connectio
 						served.Model = served.Name
 					}
 					if err := middleware.MergeOpenResponsesConfig(served, input); err != nil {
+						return err
+					}
+					if err := applyTextFormatGrammar(served, openAIReq.ResponseFormat, len(input.Tools) > 0); err != nil {
 						return err
 					}
 					prompt = render(served)
@@ -725,6 +732,7 @@ func addResponseGrammar(cfg *config.ModelConfig, funcs functions.Functions, shou
 		g, err := cfg.SchemaGrammar(jsStruct)
 		if err == nil {
 			cfg.Grammar = g
+			cfg.ResponseFormatGrammar = false
 		} else {
 			xlog.Error("WebSocket Responses: failed generating grammar", "error", err)
 		}
