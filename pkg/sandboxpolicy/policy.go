@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"slices"
 
 	"github.com/mudler/LocalAI/pkg/addons/contract"
@@ -66,14 +67,13 @@ type Policy struct {
 // Normalized returns p with empty values and nil slices and maps made
 // canonical, so two equal policies compare equal.
 func (p Policy) Normalized() Policy {
-	if p.Access == nil {
-		p.Access = map[string]Access{}
-	}
+	access := make(map[string]Access, len(p.Access))
 	for id, a := range p.Access {
-		if a.Open() {
-			delete(p.Access, id)
+		if !a.Open() {
+			access[id] = a
 		}
 	}
+	p.Access = access
 	if p.PinPrevious == nil {
 		p.PinPrevious = []string{}
 	}
@@ -83,6 +83,9 @@ func (p Policy) Normalized() Policy {
 // decode reads a policy and drops the empty lists and maps, so a policy that
 // was written with every key reads back equal to one that was never set.
 func decode(raw []byte) (Policy, error) {
+	if err := checkJSON(raw); err != nil {
+		return Policy{}, fmt.Errorf("%w: %v", ErrInvalid, err)
+	}
 	type plain Policy
 	d := json.NewDecoder(bytes.NewReader(raw))
 	d.DisallowUnknownFields()
@@ -90,10 +93,75 @@ func decode(raw []byte) (Policy, error) {
 	if err := d.Decode(&v); err != nil {
 		return Policy{}, fmt.Errorf("%w: %v", ErrInvalid, err)
 	}
-	if d.More() {
+	if _, err := d.Token(); err != io.EOF {
 		return Policy{}, fmt.Errorf("%w: trailing data", ErrInvalid)
 	}
 	return Policy(v), nil
+}
+
+const maxJSONDepth = 64
+
+func checkJSON(raw []byte) error {
+	d := json.NewDecoder(bytes.NewReader(raw))
+	if err := checkJSONValue(d, 0); err != nil {
+		return err
+	}
+	if _, err := d.Token(); err != io.EOF {
+		return errors.New("trailing data")
+	}
+	return nil
+}
+
+func checkJSONValue(d *json.Decoder, depth int) error {
+	if depth > maxJSONDepth {
+		return errors.New("nesting too deep")
+	}
+	tok, err := d.Token()
+	if err != nil {
+		return err
+	}
+	switch tok {
+	case json.Delim('{'):
+		seen := map[string]bool{}
+		for d.More() {
+			k, err := d.Token()
+			if err != nil {
+				return err
+			}
+			key, ok := k.(string)
+			if !ok {
+				return errors.New("object key must be a string")
+			}
+			if seen[key] {
+				return fmt.Errorf("repeated key %q", key)
+			}
+			seen[key] = true
+			if err := checkJSONValue(d, depth+1); err != nil {
+				return err
+			}
+		}
+		end, err := d.Token()
+		if err != nil {
+			return err
+		}
+		if end != json.Delim('}') {
+			return errors.New("unclosed object")
+		}
+	case json.Delim('['):
+		for d.More() {
+			if err := checkJSONValue(d, depth+1); err != nil {
+				return err
+			}
+		}
+		end, err := d.Token()
+		if err != nil {
+			return err
+		}
+		if end != json.Delim(']') {
+			return errors.New("unclosed array")
+		}
+	}
+	return nil
 }
 
 // canonical drops the empty lists and maps and the open entries of Access.
