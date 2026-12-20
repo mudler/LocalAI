@@ -694,6 +694,8 @@ func (uri URI) DownloadFile(filePath, sha string, fileN, total int, downloadStat
 
 func (uri URI) DownloadFileWithContext(ctx context.Context, filePath, sha string, fileN, total int, downloadStatus func(string, string, string, float64), opts ...DownloadOption) error {
 	dopts := applyDownloadOptions(opts)
+	// Hex digests are case-insensitive; the computed ones below are lower case.
+	sha = strings.ToLower(sha)
 	url := uri.ResolveURL()
 	if uri.LooksLikeOCI() {
 
