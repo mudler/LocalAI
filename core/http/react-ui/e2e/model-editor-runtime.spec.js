@@ -215,7 +215,7 @@ test.describe('Runtime tuning: speed rows', () => {
       await expect(level(page, row, 'auto')).toHaveAttribute('aria-checked', 'true')
     }
     // Nothing is loaded: the lines count the steps of the schema, and one line says how to learn more.
-    await expect(page.getByTestId('rt-speed-prompts-line')).toHaveText('Automatic: up to 13 steps, each on the hardware where it measured faster.')
+    await expect(page.getByTestId('rt-speed-prompts-line')).toHaveText('Automatic: up to 14 steps, each on the hardware where it measured faster.')
     await expect(page.getByTestId('rt-speed-replies-line')).toHaveText('Automatic: up to 15 steps, each on the hardware where it measured faster.')
     await expect(page.getByTestId('rt-not-loaded')).toHaveText('Load the model to see what applies to this GPU.')
     // The row for models that run partly from disk waits for a model that does.
@@ -548,7 +548,7 @@ test.describe('Runtime tuning: what the loaded model detected', () => {
     await ready(page)
     await openSwitches(page)
     await expect(label(page, 'pdl_stage')).toHaveText('Default (On)')
-    await expect(page.getByTestId('rt-speed-prompts-line')).toContainText('up to 13 steps')
+    await expect(page.getByTestId('rt-speed-prompts-line')).toContainText('up to 14 steps')
     await expect(page.getByTestId('rt-detected')).toHaveCount(0)
   })
 })
