@@ -987,19 +987,17 @@ func UsesLlamaSamplerDefaults(backend string) bool {
 // (concurrent slots). These are llama.cpp server flags; LocalAI injects them as
 // defaults, but a backend that strictly validates its options (e.g.
 // longcat-video) rejects an unknown one with "unknown model option(s)" at
-// LoadModel. Only the llama.cpp backend - and the empty/auto-detect case, which
-// resolves to llama.cpp from a GGUF file, mirroring how llamaCppDefaults is
-// registered - should receive them.
+// LoadModel. The whole llama.cpp family should receive them: the meta name,
+// the empty/auto-detect case, and a pinned gallery variant such as
+// "cuda12-llama-cpp" or "llama-cpp-development". Those builds run the same
+// server, so an exact match against "llama-cpp" silently skipped every pinned
+// model. ik-llama.cpp is a different engine and stays excluded.
 //
 // This is an allow-list on purpose (unlike UsesLlamaSamplerDefaults's
 // deny-list): these options are meaningful to no other backend, so a new
 // backend defaults to NOT getting them rather than breaking the same way.
 func UsesLlamaCppServingOptions(backend string) bool {
-	switch NormalizeBackendName(backend) {
-	case "", "llama-cpp":
-		return true
-	}
-	return false
+	return IsLlamaCppBackend(backend)
 }
 
 // GetBackendCapability returns the capability info for a backend, or nil if unknown.
