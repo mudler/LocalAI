@@ -82,7 +82,7 @@ func ConsumeInvite(db *gorm.DB, invite *InviteCode, userID string) {
 // Admins (first user or matching adminEmail) are never gated.
 // Must be called within a transaction that also creates the user.
 func NeedsInviteOrApproval(tx *gorm.DB, email, adminEmail, registrationMode string) bool {
-	// Empty registration mode defaults to "approval"
+	// Empty registration mode falls back to "approval"; the CLI defaults to "open"
 	if registrationMode == "" {
 		registrationMode = "approval"
 	}
