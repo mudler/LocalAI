@@ -18,6 +18,10 @@ package main
 //	native      like ok, but refuses to start the way the engine does for a
 //	            native (IQ) pack unless --native, --spec T (T >= 2) and --prefill
 //	            are on the command line
+//	batch       announces INFO batch_slots=N (STRATA_STUB_BATCH, default 2) and
+//	            serves up to N conversations at once: BGEN answers the first
+//	            token on the main stream (T, DONE, BADM), then streams BT/BDONE
+//	            per slot; BSTOP <slot> cancels one slot
 //
 // GENI is answered like GEN when the embeddings file exists and has a header;
 // STRATA_STUB_NOVISION makes it an ERR. LP lines follow each T only when the
@@ -32,6 +36,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -72,6 +77,9 @@ func runStub(mode string) {
 		say("ERR stub-stdout-reason")
 		fmt.Fprintln(os.Stderr, "stub-stderr-reason")
 		os.Exit(1)
+	case "batch":
+		runBatchStub()
+		return
 	}
 	ready := "READY 4096 stop"
 	if os.Getenv("STRATA_STUB_NOSTOP") != "" {
@@ -190,6 +198,185 @@ func runStub(mode string) {
 		}
 		say("DONE %d 5 1.0 1.0 %s 0 0 0", n, finish)
 	}
+}
+
+// runBatchStub is the --batch stub: it announces INFO batch_slots=N and serves
+// up to N conversations at once. BGEN <slot> <max_new> <id,id,...> answers the
+// first token on the main stream (T, DONE, BADM), then streams the rest as BT
+// frames on the slot's own goroutine and ends with BDONE. BSTOP <slot> cancels
+// one slot; STOP cancels everything; QUIT ends the stub.
+func runBatchStub() {
+	var mu sync.Mutex
+	out := bufio.NewWriter(os.Stdout)
+	say := func(f string, a ...any) {
+		mu.Lock()
+		defer mu.Unlock()
+		_, _ = fmt.Fprintf(out, f+"\n", a...)
+		_ = out.Flush()
+	}
+	n := 2
+	if v, err := strconv.Atoi(os.Getenv("STRATA_STUB_BATCH")); err == nil && v > 0 {
+		n = v
+	}
+	toks := strings.Split(os.Getenv("STRATA_STUB_TOKENS"), ",")
+	tokens := os.Getenv("STRATA_STUB_TOKENS") != ""
+	delay, _ := strconv.Atoi(os.Getenv("STRATA_STUB_DELAY_MS"))
+	exhausted := func(n int) bool { return tokens && n >= len(toks) && delay == 0 }
+	pick := func(i int) string {
+		if tokens {
+			return toks[i%len(toks)]
+		}
+		return "65"
+	}
+	var stopAll atomic.Bool
+	cancel := make([]atomic.Bool, n)
+	cancelAll := func() {
+		for i := range cancel {
+			cancel[i].Store(true)
+		}
+	}
+	var wg sync.WaitGroup
+
+	say("INFO arch=stub")
+	say("INFO batch_slots=%d", n)
+	say("READY 4096 stop")
+
+	sc := bufio.NewScanner(os.Stdin)
+	for sc.Scan() {
+		l := sc.Text()
+		f := strings.Fields(l)
+		if len(f) == 0 {
+			continue
+		}
+		switch f[0] {
+		case "QUIT":
+			stopAll.Store(true)
+			cancelAll()
+			return
+		case "STOP":
+			stopAll.Store(true)
+			cancelAll()
+		case "BSTOP":
+			if len(f) >= 2 {
+				if b, err := strconv.Atoi(f[1]); err == nil && b >= 0 && b < n {
+					cancel[b].Store(true)
+				}
+			}
+		case "BGEN":
+			if len(f) < 3 {
+				say("ERR BGEN: no such free slot (--batch %d) or a bad max_new", n)
+				continue
+			}
+			b, err := strconv.Atoi(f[1])
+			if err != nil || b < 0 || b >= n {
+				say("ERR BGEN: no such free slot (--batch %d) or a bad max_new", n)
+				continue
+			}
+			max, _ := strconv.Atoi(f[2])
+			if max < 1 {
+				say("ERR BGEN: no such free slot (--batch %d) or a bad max_new", n)
+				continue
+			}
+			wg.Add(1)
+			go func(b, max int) {
+				defer wg.Done()
+				cancel[b].Store(false) // the slot is reused; clear any earlier cancel
+				n, finish := 0, "length"
+				// admission: the prompt is read and the first token is answered
+				// on the main stream; BADM always closes it, even if cancelled.
+				for n < max {
+					if stopAll.Load() || cancel[b].Load() {
+						finish = "cancel"
+						break
+					}
+					if delay > 0 {
+						time.Sleep(time.Duration(delay) * time.Millisecond)
+					}
+					if exhausted(n) {
+						finish = "stop"
+						break
+					}
+					say("T %s", pick(n))
+					n++
+					break
+				}
+				say("DONE %d 5 1.0 1.0 %s 0 0 0", n, finish)
+				say("BADM %d 0", b)
+				// the rest of the request streams on the slot
+				for n < max {
+					if stopAll.Load() || cancel[b].Load() {
+						finish = "cancel"
+						break
+					}
+					if delay > 0 {
+						time.Sleep(time.Duration(delay) * time.Millisecond)
+					}
+					if exhausted(n) {
+						finish = "stop"
+						break
+					}
+					say("BT %d %s", b, pick(n))
+					n++
+				}
+				say("BDONE %d %d %s %.1f", b, n, finish, float64(n))
+			}(b, max)
+		default:
+			// GEN / GENI: the exclusive solo path, answered inline. Image and
+			// logprobs requests stay here even in batch mode.
+			if !strings.HasPrefix(l, "GEN ") && !strings.HasPrefix(l, "GENI ") {
+				say("ERR expected: GEN <max_new> <id,id,...> or GENI <max_new> <file> <id,id,...>")
+				continue
+			}
+			lpK := -1
+			geni := f[0] == "GENI"
+			for _, ff := range f[2:] {
+				if v, ok := strings.CutPrefix(ff, "logprobs="); ok {
+					lpK, _ = strconv.Atoi(v)
+				}
+			}
+			if geni {
+				path := ""
+				for _, ff := range f[2:] {
+					if !strings.Contains(ff, "=") {
+						path = ff
+						break
+					}
+				}
+				if st, err := os.Stat(path); err != nil || st.Size() < 20 {
+					say("ERR cannot open %s", path)
+					continue
+				}
+			}
+			max, _ := strconv.Atoi(f[1])
+			n := 0
+			for n < max && !stopAll.Load() {
+				if delay > 0 {
+					time.Sleep(time.Duration(delay) * time.Millisecond)
+				}
+				id := pick(n)
+				say("T %s", id)
+				if lpK >= 0 {
+					base, _ := strconv.Atoi(id)
+					alt := "LP -0.5"
+					for a := 0; a < lpK; a++ {
+						if a == 0 {
+							alt += fmt.Sprintf(" %d:-0.5", base)
+						} else {
+							alt += fmt.Sprintf(" %d:-%d.25", base+a, a+1)
+						}
+					}
+					say("%s", alt)
+				}
+				n++
+			}
+			finish := "length"
+			if stopAll.Load() {
+				finish = "cancel"
+			}
+			say("DONE %d 5 1.0 1.0 %s 0 0 0", n, finish)
+		}
+	}
+	wg.Wait()
 }
 
 // nativeStubCheck is the check the engine makes for a native (IQ) pack. It
