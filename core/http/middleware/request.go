@@ -779,6 +779,10 @@ func mergeOpenAIRequestAndModelConfig(config *config.ModelConfig, input *schema.
 		config.RepeatPenalty = input.RepeatPenalty
 	}
 
+	if input.RepeatLastN != 0 {
+		config.RepeatLastN = input.RepeatLastN
+	}
+
 	if input.FrequencyPenalty != 0 {
 		config.FrequencyPenalty = input.FrequencyPenalty
 	}
