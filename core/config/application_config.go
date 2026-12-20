@@ -747,7 +747,7 @@ type AuthConfig struct {
 	OIDCClientSecret    string
 	AdminEmail          string // auto-promote a verified OAuth/OIDC email on login
 	LegacyOwnerEmail    string // account that keeps the root storage area created while auth was off
-	RegistrationMode    string // "open", "approval" (default when empty), "invite"
+	RegistrationMode    string // "open" (CLI default), "approval" (fallback when empty), "invite"
 	DisableLocalAuth    bool   // disable local email/password registration and login
 	LinkVerifiedEmail   bool   // a first OAuth/OIDC sign-in with a verified email may sign in to the local account of that email (off: refused)
 	APIKeyHMACSecret    string // HMAC secret for API key hashing; auto-generated if empty
