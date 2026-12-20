@@ -311,6 +311,37 @@ var _ = Describe("MaxEntries eviction", func() {
 			Expect(tr.Len()).To(Equal(2))
 		}
 	})
+
+	It("never exceeds MaxEntries when inserting multi-element keys", func() {
+		tr := radixtree.New[string](radixtree.Options{TTL: time.Hour, MaxEntries: 4})
+		tr.Insert([]uint64{1, 2, 3}, "A", t0)
+		Expect(tr.Len()).To(Equal(3))
+
+		tr.Insert([]uint64{4, 5, 6}, "B", t0.Add(time.Second))
+		Expect(tr.Len()).To(BeNumerically("<=", 4))
+
+		// Repeated multi-element inserts must remain bounded by MaxEntries.
+		for i := range 10 {
+			base := uint64((i + 10) * 10)
+			tr.Insert([]uint64{base, base + 1, base + 2}, "C", t0.Add(time.Duration(i+2)*time.Second))
+			Expect(tr.Len()).To(BeNumerically("<=", 4))
+		}
+
+		// The oldest chain A must have been evicted completely.
+		_, _, ok := tr.LongestMatch([]uint64{1, 2, 3}, t0.Add(20*time.Second))
+		Expect(ok).To(BeFalse())
+	})
+
+	It("caps Len at MaxEntries when a single key is longer than MaxEntries", func() {
+		tr := radixtree.New[string](radixtree.Options{TTL: time.Hour, MaxEntries: 3})
+		tr.Insert([]uint64{1, 2, 3, 4, 5}, "A", t0)
+		Expect(tr.Len()).To(Equal(3))
+
+		v, depth, ok := tr.LongestMatch([]uint64{1, 2, 3, 4, 5}, t0)
+		Expect(ok).To(BeTrue())
+		Expect(v).To(Equal("A"))
+		Expect(depth).To(Equal(3))
+	})
 })
 
 var _ = Describe("Empty key", func() {

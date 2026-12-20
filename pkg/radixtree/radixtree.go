@@ -104,30 +104,38 @@ func (t *Tree[V]) Insert(key []uint64, value V, now time.Time) {
 		}
 		cur.value, cur.hasValue, cur.lastSeen = value, true, now
 	}
-	if t.opts.MaxEntries > 0 && t.size > t.opts.MaxEntries {
-		t.evictOldestLocked(now)
+	for t.opts.MaxEntries > 0 && t.size > t.opts.MaxEntries {
+		if !t.evictOldestLocked() {
+			break
+		}
 	}
 }
 
-// evictOldestLocked drops the single least-recently-seen value-bearing node and
-// prunes any empty branches the removal leaves behind. Called with t.mu held.
-func (t *Tree[V]) evictOldestLocked(now time.Time) {
+// evictOldestLocked drops the single least-recently-seen value-bearing node
+// (breaking equal-timestamp ties by deepest node so shared prefixes stay warm
+// and leaves are reclaimed) and prunes any empty branches the removal leaves
+// behind. Called with t.mu held.
+func (t *Tree[V]) evictOldestLocked() bool {
 	var victim *node[V]
-	var walk func(n *node[V])
-	walk = func(n *node[V]) {
-		if n.hasValue && (victim == nil || n.lastSeen.Before(victim.lastSeen)) {
+	victimDepth := -1
+	var walk func(n *node[V], depth int)
+	walk = func(n *node[V], depth int) {
+		if n.hasValue && (victim == nil || n.lastSeen.Before(victim.lastSeen) || (n.lastSeen.Equal(victim.lastSeen) && depth > victimDepth)) {
 			victim = n
+			victimDepth = depth
 		}
 		for _, c := range n.children {
-			walk(c)
+			walk(c, depth+1)
 		}
 	}
-	walk(t.root)
-	if victim != nil {
-		// Clear the victim's value and reclaim it plus any ancestors that are
-		// now both value-less and childless.
-		t.pruneWalk(t.root, func(n *node[V]) bool { return n == victim })
+	walk(t.root, 0)
+	if victim == nil {
+		return false
 	}
+	// Clear the victim's value and reclaim it plus any ancestors that are
+	// now both value-less and childless.
+	t.pruneWalk(t.root, func(n *node[V]) bool { return n == victim })
+	return true
 }
 
 // pruneWalk clears the value of every node for which shouldClear returns true,
