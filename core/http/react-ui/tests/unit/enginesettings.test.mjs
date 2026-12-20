@@ -95,7 +95,7 @@ test('engine settings: blocks follow the schema groups; composite settings are l
 
 test('engine settings: the patch switches carry their variable and hardware, in a group of their own', () => {
   const patches = groupItems(schema).find(g => g.id === 'localai_patches')
-  assert.deepEqual(patches.items.map(i => i.id), ['options.localai_mmq_stream_k_order', 'options.localai_fa_ncols2', 'options.localai_pdl_stage', 'options.localai_mmq_few_start', 'options.localai_moe_group_small', 'options.localai_drop_page_cache', 'options.localai_fast_sample', 'options.localai_graph_arenas', 'options.localai_split_gate', 'options.localai_small_k_inclusive', 'options.localai_mmvq_geom', 'options.localai_li_small_tile', 'options.localai_hc_norm', 'options.localai_rdna35_q6k_mmq', 'options.localai_rdna35_fa_wmma_nogqa', 'options.localai_metal_moe_fewrow', 'options.localai_metal_fa_gqa', 'options.localai_moe_stream', 'options.localai_moe_prefetch', 'options.localai_moe_cache_preload', 'options.localai_mmq_fused_iq', 'options.localai_fa_q4_0_rows', 'options.localai_ngram_auto', 'options.localai_mtp_lookup', 'options.localai_mmq_group', 'options.localai_gdn_mma', 'options.localai_ssm_conv_prefill', 'options.localai_direct_pack', 'options.localai_expert_pf', 'options.localai_moe_groups', 'options.localai_int8_dense', 'options.localai_glue', 'options.localai_gdn_ninfer', 'options.localai_prefill_fusion', 'options.localai_ext_hc_pre', 'options.localai_int8_dense_wide'])
+  assert.deepEqual(patches.items.map(i => i.id), ['options.localai_mmq_stream_k_order', 'options.localai_fa_ncols2', 'options.localai_pdl_stage', 'options.localai_mmq_few_start', 'options.localai_moe_group_small', 'options.localai_drop_page_cache', 'options.localai_fast_sample', 'options.localai_graph_arenas', 'options.localai_split_gate', 'options.localai_small_k_inclusive', 'options.localai_mmvq_geom', 'options.localai_li_small_tile', 'options.localai_hc_norm', 'options.localai_rdna35_q6k_mmq', 'options.localai_rdna35_fa_wmma_nogqa', 'options.localai_metal_moe_fewrow', 'options.localai_metal_fa_gqa', 'options.localai_moe_stream', 'options.localai_moe_prefetch', 'options.localai_moe_cache_preload', 'options.localai_mmq_fused_iq', 'options.localai_fa_q4_0_rows', 'options.localai_ngram_auto', 'options.localai_mtp_lookup', 'options.localai_mmq_group', 'options.localai_gdn_mma', 'options.localai_ssm_conv_prefill', 'options.localai_direct_pack', 'options.localai_expert_pf', 'options.localai_moe_groups', 'options.localai_int8_dense', 'options.localai_glue', 'options.localai_gdn_ninfer', 'options.localai_prefill_fusion', 'options.localai_ext_hc_pre', 'options.localai_int8_dense_wide', 'options.localai_nvfp4_mmvq_geom'])
   // Every switch is a bool of the LocalAI backend with its variable and hardware.
   for (const i of patches.items) {
     assert.equal(i.type, 'bool', i.id)
@@ -143,6 +143,7 @@ test('engine settings: the patch switches carry their variable and hardware, in 
     'options.localai_prefill_fusion': 'NVIDIA CUDA',
     'options.localai_ext_hc_pre': 'NVIDIA CUDA',
     'options.localai_int8_dense_wide': 'NVIDIA CUDA',
+    'options.localai_nvfp4_mmvq_geom': 'NVIDIA CUDA',
   })
   const fewrow = byId['options.localai_metal_moe_fewrow']
   assert.equal(fewrow.type, 'bool')
@@ -185,6 +186,7 @@ test('engine settings: the MoE group switch is Auto when unset, and On or Off wr
   assert.equal(byId['options.localai_gdn_ninfer'].default, 'auto')
   assert.equal(byId['options.localai_ext_hc_pre'].default, 'auto')
   assert.equal(byId['options.localai_int8_dense_wide'].default, 'off')
+  assert.equal(byId['options.localai_nvfp4_mmvq_geom'].default, 'auto')
   const values = { options: ['keep:1'] }
   assert.equal(readItem(values, item), undefined)
   writeItem(values, item, true)

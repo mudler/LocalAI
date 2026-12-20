@@ -2,7 +2,7 @@
 
 The backend pins `LLAMA_VERSION` in `Makefile` to llama.cpp commit
 `80ca635e13fe0baadbb82861e5937b0400ce7ba2`. Before the build, `prepare.sh`
-applies all 78 patches through `0147-cuda-int8-dense-share-quant.patch` in filename order.
+applies all 79 patches through `0149-cuda-nvfp4-mmvq-warp-per-row.patch` in filename order.
 If a patch fails to apply, the build stops.
 
 This file is for the maintainer who bumps llama.cpp and has to keep the
@@ -105,6 +105,7 @@ description. `patch` ignores all of it.
 | `0145-ckpt-hugepages.patch` | llama.cpp library, all hosts with Linux transparent huge pages set to `madvise`. Ask for huge pages (`madvise` with `MADV_HUGEPAGE`) on the host buffer of a state save before its first byte is written: the context checkpoint taken at the end of every prompt (two per request), the prompt-cache save and the idle save of 0138. The buffer is fresh and never touched, and with 4 KiB pages its first touch costs a page fault, or the pinning by `cudaHostRegister` of the batched copy, about 24 ms for the 63 MiB checkpoint of a Qwen4 prompt on NVIDIA GB10. The bytes of the state do not change, so the output is identical. Linux only and a hint only. `LLAMA_LOCALAI_CKPT_HUGEPAGES=0` turns it off, a backend-only A/B switch with no model option. Rules below. |
 | `0146-cuda-int8-dense-wide.patch` | CUDA, dense projections of a prompt batch that 0122 leaves on MMQ: `attn_qkv`, `attn_gate`, `attn_k`, `attn_v`, the indexer `q_proj` and `k_proj`, and the shared expert (`ffn_gate_shexp`, `ffn_up_shexp`, `ffn_down_shexp`), block 8 or later, 128 or more columns. The same int8 W8A8 GEMM as 0122. Off when unset on every GPU. `LLAMA_LOCALAI_INT8_DENSE_WIDE=1` (`localai_int8_dense_wide:true`) turns it on for every NVIDIA GPU from Ampere on; `LLAMA_LOCALAI_INT8_DENSE=0` still wins. **Changes the output (mean KL 0.039 at a 4K and 0.053 at a 16K context against the default output; a change of the batch size alone gives 0.040 and 0.053).** Rules below. |
 | `0147-cuda-int8-dense-share-quant.patch` | CUDA, the int8 dense path of 0122 and 0146: a warp-per-token quantiser, the int8 image of an activation kept for the next matmul of the graph that reads the same tensor, a token tile of 64. The output is bit-identical to the output of 0122 and 0146 without it. `LLAMA_LOCALAI_INT8_DENSE_SHARE=0` quantises for every matmul, `LLAMA_LOCALAI_INT8_DENSE_BN=128` restores the 128 tile from 1024 tokens up, `LLAMA_LOCALAI_INT8_DENSE_QUANT=0` restores the block quantiser (all three for tests, not editor switches). Rules below. |
+| `0149-cuda-nvfp4-mmvq-warp-per-row.patch` | CUDA, NVFP4 expert matmul of one token (`MUL_MAT_ID` with `ncols_dst` 1, fused gate/up included): one warp reads one row of an expert matrix, where the upstream block of two or four warps shares a row group, so the weight reads reach more of the memory bandwidth. The sum of every row is added in the same order, so the output is bit-identical. Rows of 2048 columns or less only. Automatic when unset: on for GB10 and Jetson Thor, upstream geometry on every other GPU, the RTX 5090 included. `LLAMA_LOCALAI_NVFP4_MMVQ_GEOM=1` (`localai_nvfp4_mmvq_geom:true`) forces it on, `LLAMA_LOCALAI_NVFP4_MMVQ_GEOM=0` (`localai_nvfp4_mmvq_geom:false`) restores the upstream geometry. Rules below. |
 | `ggml-ext/core/localai-ext-switches.h` | The ggml extension (`ggml-ext/`, our own source files, not a patch) and its first operation `localai.hc.pre`, CUDA, prompt processing (32 tokens or more) of qwen4exp (Qwen4) models whose hyper-connection mix has split `hc_*_down` and `hc_*_inject` tensors (the public NVFP4 file). The model builder emits one node for the norm, the down and inject matmuls, the silu, the gate and the stream mix, in place of the upstream nodes. Output equal to the upstream nodes on GB10 and Jetson Thor (the arithmetic of 0097 and 0117 and the matmul of the MMQ path). Automatic when unset: on for NVIDIA GB10 and Jetson Thor. `LLAMA_LOCALAI_EXT_HC_PRE=0` (`localai_ext_hc_pre:false`) builds the upstream nodes, `LLAMA_LOCALAI_EXT_HC_PRE=1` (`localai_ext_hc_pre:true`) runs it on every NVIDIA GPU. Files with the merged `hc_*_down_inject` tensor keep 0097, 0116 and 0117 unless `LLAMA_LOCALAI_EXT_IMPL=hc.pre:new` asks for the new node. Rules below. |
 
 ## Runtime switches
@@ -122,7 +123,7 @@ switches table of `docs/content/models/engine-settings.md`.
 
 An option is a bool: `true` writes `1` and `false` writes `0`. Most switches
 are on when unset, so `false` is the only useful value. 0010, 0012, 0016,
-0024, 0025, 0026, 0096, 0097, 0116, 0117, 0120, 0121, 0122, 0125, 0128, 0134 (through its family 0139, on GB10 and Thor) and the extension switch `localai_ext_hc_pre` are automatic when unset. 0146 is off when unset; 0147 is on and has no editor switch. For these
+0024, 0025, 0026, 0096, 0097, 0116, 0117, 0120, 0121, 0122, 0125, 0128, 0134 (through its family 0139, on GB10 and Thor) and the extension switch `localai_ext_hc_pre` are automatic when unset. 0149 is automatic when unset (on for GB10 and Jetson Thor). 0146 is off when unset; 0147 is on and has no editor switch. For these
 switches, `true` requests the kernel and `false` disables it.
 0106 automatically selects eligible shapes on SM80 and integrated SM110 or newer GPUs.
 0107 automatically includes SM80 and integrated SM87 and SM110 GPUs. Set
@@ -7389,3 +7390,78 @@ Micro-benchmark, T=2048, GB10, TOPS with the quantiser included:
 | attn_k | 27.6 | 42.2 | 44.8 |
 
 Tile 64 gives two blocks per SM and removes the wave loss of 128 columns on 48 SMs.
+
+## Rules for 0149 (one warp per row for the NVFP4 experts of one token)
+
+Status: carried, automatic when unset (on for GB10 and Jetson Thor), editor switch
+`localai_nvfp4_mmvq_geom` in the row "Faster replies", no change of the output.
+
+What it does. For one token, the NVFP4 expert matmul (`mul_mat_vec_q` with `ids`, `ncols_dst` 1,
+the fused gate/up path included) ran with a block of 2 or 4 warps per group of rows. On the public
+NVFP4 file of Qwen4-35B-A3B (256 experts, top 8, gate and up 2048 by 512, down 512 by 2048) that
+reached 139 GB/s of a bound near 245 GB/s on Jetson Thor. The new geometry is one warp per row
+(template parameters `localai_nwarps` 1 and `localai_rows` 1 of 0026, header
+`localai-mmvq-nvfp4-geom.cuh`). Lane l of the warp reads block l/2 + 16n in trip n. That is the
+block that lane l of warp n reads in the single trip of the upstream kernel, so the partial sums
+reach the final sum in the same order, ((w0 + w1) + w2) + w3, and the idle warps of the upstream
+kernel only add zeros. This holds only where the upstream kernel covers the row in one trip, so the
+new geometry is used for rows of 2048 columns or less (32 NVFP4 blocks); longer rows, other types,
+the dense matvec and `ncols_dst` above 1 keep the upstream launch. Prefetch, PDL and the fusion
+of gate, up and SwiGLU are the same code.
+
+Where it runs. Unset: GB10 (compute capability 12.1) and integrated Jetson Thor (11.0) only. The
+RTX 5090 (12.0) matches neither, so it keeps the upstream geometry; `=1` forces the new one there
+for a test. Other GPUs were not measured and keep the upstream geometry.
+
+Exactness.
+
+- `test-backend-ops -o MUL_MAT_ID` with the added cases (`patches/tests/0149-nvfp4-mmvq-geom-tests.diff`:
+  NVFP4 with m 512 and k 2048, m 2048 and k 512, m 333 and k 1024, k 4096 for the long-row
+  fallback, and a strided view; with and without skip and the two scale granularities) passes 1716 of 1716 on GB10 and on
+  Thor, with `=0` and with the default.
+- Logits hash of a greedy decode of 3 prompts, 256 tokens each, every step hashed: GB10
+  `f8cb5950449de7d6`, Thor `d9274ebcb4210c7d`, the same with `=0` and with the default, twice each.
+- Greedy text of 5 prompts, 256 tokens, one stream: the same with the switch off and on in every
+  round on Thor, with and without a fixed draft depth of 3 (draft count and accepted count equal).
+  The adaptive MTP controller times itself, so its text differs between two runs of the same
+  geometry; it is not a test.
+
+Speed, real server, 5 prompts of 256 tokens, 1 stream, tok/s, 3 rounds, off and on alternated
+(plain = no drafting):
+
+| Arm | Thor, round 1 / 2 / 3 | GB10, round 1 / 2 / 3 |
+|---|---|---|
+| plain, off | 40.1 / 39.9 / 39.9 | 57.5 / 57.2 / 57.6 |
+| plain, on | 47.8 / 47.8 / 47.8 | 60.0 / 59.6 / 59.6 |
+| plain, change | +19.1% / +19.8% / +19.9% | +4.2% / +4.2% / +3.4% |
+| MTP controller, change | +8.3% / +2.4% / +4.8% | +4.8% / +4.5% / +3.2% |
+| MTP fixed depth 3, change | +0.3% / +0.4% / +0.1% | +0.9% / -10.1% / +9.3% |
+
+Every plain and controller round was faster on both machines. The fixed-depth cell on GB10 is noise: its own off arm moved from 91.3 to 90.7 to 83.5
+between rounds, because the acceptance of a prompt changes with the text the run lands on (the
+logits are exact, the hash test above). On Thor it is flat. Two streams in one
+server (aggregate tok/s) are inside the noise: Thor plain +0.5%, -0.4%, +0.1%, GB10 plain +0.1%,
+-1.3%, -1.1% (the off arm itself moved 91.4 to 93.8). The p99 gap between two tokens of one
+stream, plain: Thor 33.0 to 29.1, 28.7 and 28.3 ms, GB10 23.1 to 24.8, 23.0 to 27.3 and 22.9 to
+23.5 ms (the p50 gap fell 17.2 to 16.5 ms on GB10 and 24.9 to 20.8 ms on Thor).
+
+Kernel time (nsys, 3 prompts, 38,414 launches of the NVFP4 expert kernel, 480 decode steps):
+
+| Device | Old geometry | One warp per row | Saved per launch | Saved per token |
+|---|---|---|---|---|
+| Thor | 119.8 us (4600 ms) | 66.9 us (2570 ms) | 52.8 us | 4.2 ms |
+| GB10 | 50.7 us (1948 ms) | 38.4 us (1475 ms) | 12.3 us | 1.0 ms |
+
+Every other kernel has the same launch count and time in both traces.
+
+Measured and not carried.
+
+- The dense NVFP4 matvec: the dense matvecs of the public file are Q8_0, so there is nothing to
+  measure. The launcher only takes the `ids` path.
+- Rows longer than 2048 columns: the bit-equal argument does not hold (the upstream kernel takes
+  more than one trip), so they keep the upstream launch.
+- Other GPUs (RTX 5090, Jetson Orin, AMD): not measured. They keep the upstream geometry unless the
+  switch is forced on.
+
+Tests: apply `patches/tests/0149-nvfp4-mmvq-geom-tests.diff` and run
+`test-backend-ops -o MUL_MAT_ID` with `LLAMA_LOCALAI_NVFP4_MMVQ_GEOM=1` and `=0`.

@@ -70,6 +70,7 @@ int main() {
         { "localai_prefill_fusion",       "LLAMA_LOCALAI_PREFILL_FUSION",       "0134" },
         { "localai_ext_hc_pre",           "LLAMA_LOCALAI_EXT_HC_PRE",           "ggml-ext" },
         { "localai_int8_dense_wide",      "LLAMA_LOCALAI_INT8_DENSE_WIDE",      "0146" },
+        { "localai_nvfp4_mmvq_geom",      "LLAMA_LOCALAI_NVFP4_MMVQ_GEOM",      "0149" },
     };
     for (const auto & e : expected) {
         const auto * sw = find_patch_switch(e.option);
