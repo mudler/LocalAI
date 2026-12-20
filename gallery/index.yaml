@@ -82435,3 +82435,54 @@
       model: Sandflow/dust-research-v1-9b
     template:
       use_tokenizer_template: true
+- url: github:mudler/LocalAI/gallery/virtual.yaml@master
+  name: muse-glimmer-1.5-30b-uncensored
+  description: |
+    > **This repository: `Muse-Glimmer-1.5-30B`.** Full-precision BF16 weights. All variants are in the Muse Glimmer 1.5 collection.
+
+    > **Temporary getting started guide:** Until native Muse Glimmer 1.5 support lands in upstream engines, see the Muse Glimmer 1.5 Getting Started guide to set up and run the model.
+
+    # Muse Glimmer 1.5 Model Card
+
+    **Authors:** Meta Superintelligence Labs
+
+    **Model Release Date:** December 2026
+
+    **License:** Apache 2.0
+
+    Muse Glimmer 1.5  is a 30-billion-parameter causal language model with a dedicated perception encoder, designed for agentic workflows and coding, with an emphasis on efficient local deployment. Built on the Muse Glimmer 1.0 architecture, it delivers stronger agentic and coding capabilities, more efficient reasoning, longer context handling, and faster local inference, without increasing model size.
+
+    ...
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF
+  tags:
+    - llm
+    - gguf
+  files:
+    - filename: llama-cpp/models/Muse-Glimmer-1.5-30B-Uncensored-Q4_K_M/Muse-Glimmer-1.5-30B-Uncensored-Q4_K_M.gguf
+      sha256: 8550cacbb313e343263de526873a3b2300da712b92e7600be4e3b1301c7381a3
+      uri: https://huggingface.co/AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF/resolve/main/Muse-Glimmer-1.5-30B-Uncensored-Q4_K_M.gguf
+    - filename: llama-cpp/mmproj/Muse-Glimmer-1.5-30B-Uncensored-Q4_K_M/mmproj-Muse-Glimmer-1.5-30B-Uncensored-F16.gguf
+      sha256: c59b3318db3e93dda9c60a651b4fcbff81451540946b5ee46ea1dfe1a8d146c7
+      uri: https://huggingface.co/AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF/resolve/main/mmproj-Muse-Glimmer-1.5-30B-Uncensored-F16.gguf
+  overrides:
+    backend: llama-cpp
+    function:
+      automatic_tool_parsing_fallback: true
+      grammar:
+        disable: true
+    known_usecases:
+      - chat
+    mmproj: llama-cpp/mmproj/Muse-Glimmer-1.5-30B-Uncensored-Q4_K_M/mmproj-Muse-Glimmer-1.5-30B-Uncensored-F16.gguf
+    options:
+      - use_jinja:true
+    parameters:
+      min_p: 0
+      model: llama-cpp/models/Muse-Glimmer-1.5-30B-Uncensored-Q4_K_M/Muse-Glimmer-1.5-30B-Uncensored-Q4_K_M.gguf
+      repeat_penalty: 1
+      temperature: 1
+      top_k: 64
+      top_p: 0.95
+    template:
+      use_tokenizer_template: true
