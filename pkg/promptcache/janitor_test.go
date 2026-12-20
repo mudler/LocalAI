@@ -2,6 +2,7 @@ package promptcache_test
 
 import (
 	"context"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -51,6 +52,18 @@ func put(root, model, ns, hash string, size int, age time.Duration, tmp bool) st
 func exists(p string) bool {
 	_, err := os.Stat(p)
 	return err == nil
+}
+
+type failDeleteStore struct {
+	promptcache.Store
+	blocked string
+}
+
+func (f *failDeleteStore) Delete(ctx context.Context, k promptcache.Key) error {
+	if k.Name == f.blocked {
+		return errors.New("busy")
+	}
+	return f.Store.Delete(ctx, k)
 }
 
 var _ = Describe("the prompt cache janitor", func() {
@@ -118,6 +131,34 @@ var _ = Describe("the prompt cache janitor", func() {
 		Expect(exists(a)).To(BeFalse())
 		Expect(exists(b)).To(BeFalse())
 		Expect(exists(c)).To(BeTrue())
+	})
+
+	It("continues quota and global-cap eviction when deleting an older file fails", func() {
+		x1 := put(root, modelA, nsX, "1", 100, 5*time.Minute, false)
+		x2 := put(root, modelA, nsX, "2", 100, 4*time.Minute, false)
+		x3 := put(root, modelA, nsX, "3", 100, 3*time.Minute, false)
+		store := &failDeleteStore{Store: promptcache.NewDiskStore(root), blocked: filepath.Base(x1)}
+
+		res, err := promptcache.Sweep(ctx, store, promptcache.Policy{QuotaBytes: 200, MaxBytes: 150, Now: clock})
+		Expect(err).ToNot(HaveOccurred())
+		Expect(res).To(Equal(promptcache.Result{Files: 2, Bytes: 200}))
+		Expect(exists(x1)).To(BeTrue(), "blocked file stays on disk")
+		Expect(exists(x2)).To(BeFalse(), "next oldest file must be evicted for quota")
+		Expect(exists(x3)).To(BeFalse(), "remaining file must be evicted so total stays under MaxBytes")
+	})
+
+	It("does not stop namespace quota eviction early when the oldest file fails to delete", func() {
+		x1 := put(root, modelA, nsX, "1", 100, 5*time.Minute, false)
+		x2 := put(root, modelA, nsX, "2", 100, 4*time.Minute, false)
+		x3 := put(root, modelA, nsX, "3", 100, 3*time.Minute, false)
+		store := &failDeleteStore{Store: promptcache.NewDiskStore(root), blocked: filepath.Base(x1)}
+
+		res, err := promptcache.Sweep(ctx, store, promptcache.Policy{QuotaBytes: 200, Now: clock})
+		Expect(err).ToNot(HaveOccurred())
+		Expect(res).To(Equal(promptcache.Result{Files: 1, Bytes: 100}))
+		Expect(exists(x1)).To(BeTrue())
+		Expect(exists(x2)).To(BeFalse())
+		Expect(exists(x3)).To(BeTrue())
 	})
 
 	It("touches only the names of the cache layout, and the metadata only on a whole purge", func() {
