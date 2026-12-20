@@ -46,6 +46,11 @@ func lexTemplate(src string) ([]tplPart, error) {
 		}
 		end, ok := findCloser(src, j+2, closer, kind != 'c')
 		if !ok {
+			tailKind := kind
+			if tailKind == 'c' {
+				tailKind = 't'
+			}
+			parts = append(parts, tplPart{tailKind, src[j+2:]})
 			return parts, fmt.Errorf("unterminated %q block at byte %d", src[j:j+2], j)
 		}
 		body := src[j+2 : end]
@@ -53,6 +58,7 @@ func lexTemplate(src string) ([]tplPart, error) {
 			// {% raw %} ... {% endraw %}: contents are literal text.
 			k := rawEnd(src, end+2)
 			if k == nil {
+				parts = append(parts, tplPart{'t', src[end+2:]})
 				return parts, fmt.Errorf("unterminated raw block at byte %d", j)
 			}
 			parts = append(parts, tplPart{'t', src[end+2 : k.start]})
