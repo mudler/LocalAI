@@ -123,3 +123,18 @@ test('upgrade store: a refused cancel puts the upgrade back as running and cance
   const e = store.getSnapshot().live[0]
   assert.deepEqual([e.state, e.cancellable], ['running', true])
 })
+
+test('upgrade store: an issue belongs to the installation that was upgraded', async () => {
+  const store = createUpgradeStore(instant)
+  const api = { updates: { upgrade: async () => ({ phase: 'failed', failureCode: 'upgrade_failed' }) } }
+  await store.start(api, record)
+  const other = { ...record, id: 'other' }
+  await store.start(api, other)
+  store.reconcileInstalled([{ ...record, enabled: true }, other])
+  assert.equal(store.getSnapshot().live.length, 2)
+  store.reconcileInstalled([{ ...record, generation: 2 }, other])
+  assert.deepEqual(store.getSnapshot().live.map(op => op.addonId), ['other'])
+  assert.deepEqual(store.getSnapshot().records.map(op => [op.addonId, op.outcome]), [['notes', 'failed']])
+  store.reconcileInstalled([])
+  assert.equal(store.getSnapshot().live.length, 0)
+})

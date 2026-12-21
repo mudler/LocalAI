@@ -76,6 +76,8 @@ type Options struct {
 	Starters map[Kind]Starter
 	// Checkers list the items with an update. Each kind is listed by one.
 	Checkers []Checker
+	// Installations reads the add-on owner as the current caller.
+	Installations InstallationReader
 	// Observers are told of every change of a run from the start, also of
 	// the first change of a run that Run takes over at once. AddObserver
 	// adds one later.
@@ -723,12 +725,14 @@ func (s *Service) create(ctx context.Context, actor string, source Source, items
 }
 
 // Get returns a run.
-func (s *Service) Get(_ context.Context, id string) (Run, error) {
+func (s *Service) Get(ctx context.Context, id string) (Run, error) {
 	rec, items, err := s.opts.Store.Get(id)
 	if err != nil {
 		return Run{}, storeError(err, "")
 	}
-	return s.view(rec, items), nil
+	run := s.view(rec, items)
+	s.opts.Installations.resolve(ctx, run)
+	return run, nil
 }
 
 // ListOptions limit List.
@@ -740,7 +744,7 @@ type ListOptions struct {
 }
 
 // List returns the runs, the running one first, then the newest.
-func (s *Service) List(_ context.Context, opts ListOptions) ([]Run, error) {
+func (s *Service) List(ctx context.Context, opts ListOptions) ([]Run, error) {
 	recs, items, err := s.opts.Store.List(opts.Limit, opts.WithDismissed)
 	if err != nil {
 		return nil, err
@@ -749,6 +753,7 @@ func (s *Service) List(_ context.Context, opts ListOptions) ([]Run, error) {
 	for i := range recs {
 		out = append(out, s.view(&recs[i], items[recs[i].ID]))
 	}
+	s.opts.Installations.resolve(ctx, out...)
 	return out, nil
 }
 
@@ -797,7 +802,7 @@ func (s *Service) CancelItem(ctx context.Context, runID, key string) error {
 // automatic update, whose add-on path skips the pins and the policy of a
 // manual run.
 func (s *Service) Retry(ctx context.Context, actor, runID string) (Run, error) {
-	run, err := s.Get(ctx, runID)
+	run, err := s.Get(WithActor(ctx, actor), runID)
 	if err != nil {
 		return Run{}, err
 	}

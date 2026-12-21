@@ -251,6 +251,21 @@ var _ = Describe("designated owner lifecycle", func() {
 		Expect(abandoned).NotTo(BeADirectory())
 		Expect(s.Generations[0].Receipt.Directory).To(BeADirectory())
 	})
+	It("reports each package change once and ignores runtime actions and replay", func() {
+		cfg, c, i := fixture()
+		m := open(cfg, c, i)
+		var changes []string
+		m.SetPackageChanged(func(id string) { changes = append(changes, id) })
+		for n, action := range []string{"install", "disable", "upgrade", "uninstall"} {
+			cmd := command(fmt.Sprint(n), action)
+			_, err := m.Submit(ctx, actor, cmd)
+			Expect(err).NotTo(HaveOccurred())
+			_, err = m.Submit(ctx, actor, cmd)
+			Expect(err).NotTo(HaveOccurred())
+		}
+		Expect(changes).To(Equal([]string{"sample", "sample", "sample"}))
+	})
+
 	It("keeps immutable history on successful upgrade and reinstallation", func() {
 		cfg, c, i := fixture()
 		m := open(cfg, c, i)

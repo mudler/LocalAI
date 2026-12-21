@@ -192,7 +192,8 @@ func modelListing(snap modelupdates.Snapshot) Listing {
 // AddonVersions is what the update check of the add-on owner says about one
 // add-on with an update.
 type AddonVersions struct {
-	ID string
+	Generation uint64
+	ID         string
 	// Title is the name the Add-ons page shows; empty uses ID.
 	Title            string
 	InstalledVersion string
@@ -213,13 +214,17 @@ func AddonCandidate(v AddonVersions) Candidate {
 		}
 		return digest
 	}
+	extra := map[string]string{
+		ExtraExpectedDigest:  v.InstalledDigest,
+		ExtraCandidateDigest: v.CandidateDigest,
+	}
+	if v.Generation != 0 {
+		extra[extraGeneration] = strconv.FormatUint(v.Generation, 10)
+	}
 	return Candidate{
 		Kind: KindAddon, Name: v.ID, Title: v.Title,
 		From: orDigest(v.InstalledVersion, v.InstalledDigest), To: orDigest(v.CandidateVersion, v.CandidateDigest),
 		Pin: v.CandidateDigest, Risks: []string{RiskMigratesData},
-		Extra: map[string]string{
-			ExtraExpectedDigest:  v.InstalledDigest,
-			ExtraCandidateDigest: v.CandidateDigest,
-		},
+		Extra: extra,
 	}
 }
