@@ -21,7 +21,11 @@ package main
 //	stubborn   like ok, but ignores SIGTERM, so only SIGKILL stops it
 //
 // COLIBRI_STUB_START_DELAY, a duration, makes coli serve wait that long
-// before it opens its port, as a gateway loading its model does.
+// before it opens its port, as a gateway loading its model does;
+// COLIBRI_STUB_RESTART_DELAY does so only for a crash mode start that finds
+// COLIBRI_STUB_MARK, and COLIBRI_STUB_IMPORT_DELAY makes coli import wait
+// before it writes. A serve that starts appends "serve <pid>" to
+// COLIBRI_STUB_LOG first, and an import with a delay "importing <pid>".
 //
 // Every request body is appended to COLIBRI_STUB_LOG, one per line.
 // A chat request with tools gets a tool call back; one with
@@ -73,12 +77,17 @@ func stubLog(s string) {
 
 func runStub(mode string, args []string) {
 	if len(args) > 0 && args[0] == "import" {
+		if d, err := time.ParseDuration(os.Getenv("COLIBRI_STUB_IMPORT_DELAY")); err == nil {
+			stubLog(fmt.Sprintf("importing %d", os.Getpid()))
+			time.Sleep(d)
+		}
 		out := stubArg(args, "--out")
 		_ = os.MkdirAll(out, 0o750)
 		_ = os.WriteFile(filepath.Join(out, "config.json"), []byte(`{"model_type":"qwen3"}`), 0o600)
 		stubLog("import " + args[1])
 		os.Exit(0)
 	}
+	stubLog(fmt.Sprintf("serve %d", os.Getpid()))
 	mark := os.Getenv("COLIBRI_STUB_MARK")
 	if mode == "startfail" {
 		fmt.Fprintln(os.Stderr, "loading the model...")
@@ -96,6 +105,11 @@ func runStub(mode string, args []string) {
 	}
 	if d, err := time.ParseDuration(os.Getenv("COLIBRI_STUB_START_DELAY")); err == nil {
 		time.Sleep(d)
+	}
+	if d, err := time.ParseDuration(os.Getenv("COLIBRI_STUB_RESTART_DELAY")); err == nil && mode == "crash" && mark != "" {
+		if _, err := os.Stat(mark); err == nil {
+			time.Sleep(d)
+		}
 	}
 	key := os.Getenv("COLI_API_KEY")
 	auth := func(w http.ResponseWriter, r *http.Request) bool {

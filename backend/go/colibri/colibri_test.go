@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -46,6 +47,28 @@ func user(s string) *pb.Message { return &pb.Message{Role: "user", Content: s} }
 const weatherTool = `[{"type":"function","function":{"name":"get_weather","parameters":{"type":"object","properties":{"city":{"type":"string"}}}}}]`
 
 func pidGone(pid int) bool { return syscall.Kill(pid, 0) != nil }
+
+// stubPids are the pids the stub logged with word ("serve" or "importing"),
+// in order.
+func stubPids(log, word string) []int {
+	s, _ := os.ReadFile(log)
+	var pids []int
+	for _, l := range strings.Split(string(s), "\n") {
+		var pid int
+		if _, err := fmt.Sscanf(l, word+" %d", &pid); err == nil {
+			pids = append(pids, pid)
+		}
+	}
+	return pids
+}
+
+// lastPid waits until the stub has logged n pids with word and returns the
+// last one.
+func lastPid(log, word string, n int) int {
+	Eventually(func() []int { return stubPids(log, word) }, 5*time.Second).Should(HaveLen(n))
+	pids := stubPids(log, word)
+	return pids[len(pids)-1]
+}
 
 var _ = Describe("parseLoad", func() {
 	var self string
@@ -471,6 +494,113 @@ var _ = Describe("backend against a stub coli serve", func() {
 		r, err := b.PredictRichContext(context.Background(), chatOpts(user("hi again")))
 		Expect(err).ToNot(HaveOccurred(), "a caller that went away must not leave the backend broken")
 		Expect(string(r.Message)).To(Equal("Hello there."))
+	})
+
+	It("stops a coli serve that is still loading when Free comes, without waiting for the load", func() {
+		loaded := make(chan error, 1)
+		go func() {
+			loaded <- b.Load(stubOptions("ok", map[string]string{"COLIBRI_STUB_LOG": log, "COLIBRI_STUB_START_DELAY": "10s"}))
+		}()
+		pid := lastPid(log, "serve", 1)
+
+		start := time.Now()
+		Expect(b.Free()).To(Succeed())
+		Expect(time.Since(start)).To(BeNumerically("<", 5*time.Second), "Free waited for the load")
+		Eventually(loaded, 5*time.Second).Should(Receive(MatchError(ContainSubstring("unloaded while it was loading"))))
+		Eventually(func() bool { return pidGone(pid) }, 5*time.Second).Should(BeTrue())
+		st, _ := b.Status()
+		Expect(st.State).To(Equal(pb.StatusResponse_UNINITIALIZED))
+	})
+
+	It("stops a crash restart that is still loading when Free comes, without waiting for it", func() {
+		mark := filepath.Join(GinkgoT().TempDir(), "crashed")
+		Expect(b.Load(stubOptions("crash", map[string]string{"COLIBRI_STUB_MARK": mark, "COLIBRI_STUB_LOG": log, "COLIBRI_STUB_RESTART_DELAY": "10s"}))).To(Succeed())
+		_, err := b.PredictRichContext(context.Background(), chatOpts(user("hi")))
+		Expect(err).To(MatchError(ContainSubstring("Segmentation fault")))
+
+		answered := make(chan error, 1)
+		go func() {
+			_, err := b.PredictRichContext(context.Background(), chatOpts(user("again")))
+			answered <- err
+		}()
+		pid := lastPid(log, "serve", 2)
+
+		start := time.Now()
+		Expect(b.Free()).To(Succeed())
+		Expect(time.Since(start)).To(BeNumerically("<", 5*time.Second), "Free waited for the restart")
+		Eventually(answered, 5*time.Second).Should(Receive(HaveOccurred()))
+		Eventually(func() bool { return pidGone(pid) }, 5*time.Second).Should(BeTrue())
+		st, _ := b.Status()
+		Expect(st.State).To(Equal(pb.StatusResponse_UNINITIALIZED))
+	})
+
+	It("leaves a crashed coli serve to the next request when a Free came while its restart waited", func() {
+		mark := filepath.Join(GinkgoT().TempDir(), "crashed")
+		Expect(b.Load(stubOptions("crash", map[string]string{"COLIBRI_STUB_MARK": mark}))).To(Succeed())
+		_, err := b.PredictRichContext(context.Background(), chatOpts(user("hi")))
+		Expect(err).To(MatchError(ContainSubstring("Segmentation fault")))
+
+		// The request reads the Free count and then waits for lifeMu, which
+		// the test holds; a Free counted meanwhile makes its restart refuse.
+		b.lifeMu.Lock()
+		answered := make(chan error, 1)
+		go func() {
+			_, err := b.PredictRichContext(context.Background(), chatOpts(user("again")))
+			answered <- err
+		}()
+		time.Sleep(300 * time.Millisecond)
+		b.mu.Lock()
+		b.frees++
+		b.mu.Unlock()
+		b.lifeMu.Unlock()
+		Eventually(answered, 5*time.Second).Should(Receive(HaveOccurred()))
+
+		r, err := b.PredictRichContext(context.Background(), chatOpts(user("and again")))
+		Expect(err).ToNot(HaveOccurred(), "the refused restart left the backend broken")
+		Expect(string(r.Message)).To(Equal("Hello there."))
+	})
+
+	It("stops coli import when Free comes, without waiting for it", func() {
+		dir := GinkgoT().TempDir()
+		gguf := filepath.Join(dir, "tiny-Q8_0.gguf")
+		Expect(os.WriteFile(gguf, []byte("GGUF"), 0o600)).To(Succeed())
+		o := stubOptions("ok", map[string]string{"COLIBRI_STUB_LOG": log, "COLIBRI_STUB_IMPORT_DELAY": "10s"})
+		o.ModelFile = gguf
+		loaded := make(chan error, 1)
+		go func() { loaded <- b.Load(o) }()
+		pid := lastPid(log, "importing", 1)
+
+		start := time.Now()
+		Expect(b.Free()).To(Succeed())
+		Expect(time.Since(start)).To(BeNumerically("<", 5*time.Second), "Free waited for the import")
+		Eventually(loaded, 5*time.Second).Should(Receive(MatchError(ContainSubstring("unloaded while it was loading"))))
+		Eventually(func() bool { return pidGone(pid) }, 5*time.Second).Should(BeTrue())
+		Expect(filepath.Join(dir, "tiny-Q8_0.colibri")).ToNot(BeADirectory())
+		Expect(stubPids(log, "serve")).To(BeEmpty(), "coli serve started after the import was stopped")
+	})
+
+	It("does not start the next model when Free comes while Load stops the previous one", func() {
+		o := stubOptions("stubborn", map[string]string{"COLIBRI_STUB_LOG": log})
+		for i, opt := range o.Options {
+			if strings.HasPrefix(opt, "stop_timeout:") {
+				o.Options[i] = "stop_timeout:2"
+			}
+		}
+		Expect(b.Load(o)).To(Succeed())
+
+		loaded := make(chan error, 1)
+		go func() {
+			loaded <- b.Load(stubOptions("ok", map[string]string{"COLIBRI_STUB_LOG": log, "COLIBRI_STUB_START_DELAY": "10s"}))
+		}()
+		// The previous model is out of the backend once Load stops it, which
+		// takes its stop_timeout, since it ignores SIGTERM.
+		Eventually(func() pb.StatusResponse_State { st, _ := b.Status(); return st.State }, 5*time.Second).Should(Equal(pb.StatusResponse_UNINITIALIZED))
+
+		start := time.Now()
+		Expect(b.Free()).To(Succeed())
+		Expect(time.Since(start)).To(BeNumerically("<", 5*time.Second), "Free waited for the next load")
+		Eventually(loaded, 5*time.Second).Should(Receive(MatchError(ContainSubstring("unloaded before it started loading"))))
+		Expect(stubPids(log, "serve")).To(HaveLen(1), "the next model started")
 	})
 
 	It("imports a GGUF once and stops the process group on Free", func() {
