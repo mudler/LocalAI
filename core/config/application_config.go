@@ -664,7 +664,8 @@ type ApplicationConfig struct {
 	// LocalAI tool groups and the deferred add-on tools are replaced by the
 	// three tool-search tools. One of
 	// the ToolSearch* values; empty means auto. Read at each turn.
-	ChatsToolSearch string
+	ChatsToolSearch        string
+	ChatsToolBudgetPercent *int // nil uses the default, zero disables the tool budget
 
 	// DisableChatsWorkFolder stops the steering of the chats' working files:
 	// the prompt no longer names the chat's work folder (Chats/<chat>/work)

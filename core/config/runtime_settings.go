@@ -148,9 +148,10 @@ type RuntimeSettings struct {
 	ChatsWebAllowPrivate    *bool   `json:"chats_web_allow_private,omitempty"` // let web_fetch reach private network addresses (default: false)
 	ChatsWebPorts           *string `json:"chats_web_ports,omitempty"`         // ports web_fetch may use, comma separated (default: 80,443)
 	// The two built-in groups of LocalAI tools of the chats. Read at each turn.
-	ChatsLocalAIClient *bool   `json:"chats_localai_client,omitempty"` // offer the LocalAI client (inference) tools (default: true)
-	ChatsLocalAIAdmin  *bool   `json:"chats_localai_admin,omitempty"`  // offer the LocalAI admin tools to administrators (default: true)
-	ChatsToolSearch    *string `json:"chats_tool_search,omitempty"`    // load the large LocalAI tool groups and the deferred add-on tools on demand: auto, on or off (default: auto)
+	ChatsLocalAIClient     *bool   `json:"chats_localai_client,omitempty"` // offer the LocalAI client (inference) tools (default: true)
+	ChatsLocalAIAdmin      *bool   `json:"chats_localai_admin,omitempty"`  // offer the LocalAI admin tools to administrators (default: true)
+	ChatsToolBudgetPercent *int    `json:"chats_tool_budget_percent,omitempty"`
+	ChatsToolSearch        *string `json:"chats_tool_search,omitempty"` // load the large LocalAI tool groups and the deferred add-on tools on demand: auto, on or off (default: auto)
 	// Incognito conversations of the web UI. Read at each request.
 	Incognito         *string `json:"incognito,omitempty"`           // allow or forbid incognito conversations (default: allow)
 	IncognitoMaxLevel *string `json:"incognito_max_level,omitempty"` // highest incognito level: memory-off or zero-retention (default: zero-retention)

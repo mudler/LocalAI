@@ -1374,7 +1374,9 @@ func (c *Chat) runTurn(text string, refresh bool, media []Media) int {
 
 	ch := c.checkpoint(n, text)
 	end := Entry{Turn: n, Role: RoleCheckpoint, Rev: ch.Rev, Text: strings.Join(ch.Paths, "\n")}
-	if !sent {
+	// A budget refusal is final. Do not prepend that request to a new
+	// message after the user changes tools or the administrator raises the limit.
+	if !sent && (failure == nil || failure.Code != CodeToolBudget) {
 		end.Note = unsentNote
 	}
 	c.appendEntry(context.Background(), end)
