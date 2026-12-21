@@ -20,6 +20,9 @@ package main
 //	           prompt (see serveEdge), and like ok otherwise
 //	stubborn   like ok, but ignores SIGTERM, so only SIGKILL stops it
 //
+// COLIBRI_STUB_START_DELAY, a duration, makes coli serve wait that long
+// before it opens its port, as a gateway loading its model does.
+//
 // Every request body is appended to COLIBRI_STUB_LOG, one per line.
 // A chat request with tools gets a tool call back; one with
 // reasoning_effort gets reasoning too.
@@ -90,6 +93,9 @@ func runStub(mode string, args []string) {
 			fmt.Fprintln(os.Stderr, "error: the engine binary is gone")
 			os.Exit(4)
 		}
+	}
+	if d, err := time.ParseDuration(os.Getenv("COLIBRI_STUB_START_DELAY")); err == nil {
+		time.Sleep(d)
 	}
 	key := os.Getenv("COLI_API_KEY")
 	auth := func(w http.ResponseWriter, r *http.Request) bool {
