@@ -246,7 +246,11 @@ func ListUpgradeRunsEndpoint(d UpgradeRunDeps) echo.HandlerFunc {
 			limit = min(n, 200)
 		}
 		active := c.QueryParam("active") == "1" || c.QueryParam("active") == "true"
-		runs, err := svc.List(c.Request().Context(), upgraderun.ListOptions{Limit: limit})
+		ctx := c.Request().Context()
+		if !active {
+			ctx = upgraderun.WithActor(ctx, d.principal(c))
+		}
+		runs, err := svc.List(ctx, upgraderun.ListOptions{Limit: limit})
 		if err != nil {
 			return runRefusal(c, err)
 		}
@@ -276,7 +280,7 @@ func GetUpgradeRunEndpoint(d UpgradeRunDeps) echo.HandlerFunc {
 		if svc == nil {
 			return runsUnavailable(c)
 		}
-		run, err := svc.Get(c.Request().Context(), c.Param("id"))
+		run, err := svc.Get(upgraderun.WithActor(c.Request().Context(), d.principal(c)), c.Param("id"))
 		if err != nil {
 			return runRefusal(c, err)
 		}

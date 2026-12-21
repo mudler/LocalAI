@@ -1481,6 +1481,11 @@ func (a *Application) startAddons() error {
 	if err != nil {
 		return err
 	}
+	m.SetPackageChanged(func(id string) {
+		if cache := a.operationCache(); cache != nil {
+			cache.ResolveAddonFailure(id)
+		}
+	})
 	if c.RequireVerifiedManualFiles {
 		m.RequireVerifiedFiles()
 	}

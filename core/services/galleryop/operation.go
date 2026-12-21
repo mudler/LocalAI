@@ -762,6 +762,19 @@ func (m *OpCache) Exists(key string) bool {
 	return m.status.Exists(key)
 }
 
+// ResolveAddonFailure retires a previous package failure after a direct
+// install or removal. Queued replacements already share the same cache key.
+// DeleteUUID preserves the failed outcome in history and informs peers.
+func (m *OpCache) ResolveAddonFailure(id string) {
+	job := m.Get(AddonOpKey(id))
+	if job == "" {
+		return
+	}
+	if status := m.galleryService.GetStatus(job); status != nil && status.Processed && status.Error != nil {
+		m.DeleteUUID(job)
+	}
+}
+
 func (m *OpCache) GetStatus() (map[string]string, map[string]string) {
 	taskTypes := map[string]string{}
 	processingModelsData := map[string]string{}
