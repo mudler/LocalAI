@@ -34,7 +34,7 @@ func Definitions() []contract.ToolDefinition {
 	for i, n := range providers.Names {
 		names[i] = n
 	}
-	keyed := []any{providers.Brave, providers.Tavily, providers.Google, providers.Keenable, providers.Sofya, providers.SerpAPI, providers.SearchAPI}
+	keyed := []any{providers.Brave, providers.Tavily, providers.Google, providers.Keenable, providers.Sofya, providers.SerpAPI, providers.SearchAPI, providers.Exa}
 	return []contract.ToolDefinition{
 		{
 			Name: ToolSearch, Kind: contract.ToolKindRead, Shadows: ShadowsSearch,
@@ -82,6 +82,7 @@ func Definitions() []contract.ToolDefinition {
 							providers.Sofya:     obj{"type": "string", "maxLength": 256},
 							providers.SerpAPI:   obj{"type": "string", "maxLength": 256},
 							providers.SearchAPI: obj{"type": "string", "maxLength": 256},
+							providers.Exa:       obj{"type": "string", "maxLength": 256},
 						}},
 					"clear":         obj{"type": "array", "maxItems": len(keyed), "items": obj{"type": "string", "enum": keyed}, "description": "Remove the saved key of these providers."},
 					"googleEngine":  obj{"type": "string", "maxLength": 128, "description": "The Programmable Search Engine ID (cx)."},

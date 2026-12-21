@@ -93,6 +93,28 @@ var _ = Describe("Store", func() {
 		Expect(s.View().Providers[6].Ready).To(BeFalse())
 	})
 
+	It("skips Exa until its key is set, and takes and clears the key", func() {
+		const exaKey = "exa-test-key-0123"
+		s, _ := settings.Open(dir)
+		Expect(s.Apply(settings.Change{Order: []string{"exa", "duckduckgo"}})).To(Succeed())
+		Expect(s.View().Providers[7]).To(Equal(settings.ProviderView{Name: "exa", Keyed: true, Missing: "no key"}))
+		Expect(s.Apply(settings.Change{Keys: map[string]string{"exa": exaKey}})).To(Succeed())
+		Expect(s.View().Providers[7]).To(Equal(settings.ProviderView{Name: "exa", Keyed: true, KeySet: true, Ready: true}))
+		raw, _ := json.Marshal(s.View())
+		Expect(string(raw)).NotTo(ContainSubstring(exaKey))
+
+		again, err := settings.Open(dir)
+		Expect(err).NotTo(HaveOccurred())
+		got, _ := again.Get()
+		Expect(got.Keys["exa"]).To(Equal(exaKey))
+		Expect(got.Order).To(Equal([]string{"exa", "duckduckgo"}))
+
+		Expect(s.Apply(settings.Change{Clear: []string{"exa"}})).To(Succeed())
+		got, _ = s.Get()
+		Expect(got.Keys).To(BeEmpty())
+		Expect(s.View().Providers[7].Ready).To(BeFalse())
+	})
+
 	It("saves a key in a private file and never shows it", func() {
 		s, _ := settings.Open(dir)
 		Expect(s.Apply(settings.Change{Keys: map[string]string{"brave": key}, Order: []string{"brave", "duckduckgo"}})).To(Succeed())

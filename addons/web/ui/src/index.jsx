@@ -9,7 +9,7 @@ export function createAddon(sdk) {
   const h = React.createElement
   sdk.locale.define('en', {
     'web.title': 'Web',
-    'web.intro': 'Your chats search the web and read web pages through this add-on, in place of the built-in web tools. It can search with Brave Search, Tavily, Google Programmable Search, Sofya, SerpApi or SearchApi when an administrator sets a key, or with Keenable, with or without a key, and it reads the text of PDF files.',
+    'web.intro': 'Your chats search the web and read web pages through this add-on, in place of the built-in web tools. It can search with Brave Search, Tavily, Google Programmable Search, Sofya, SerpApi, SearchApi or Exa when an administrator sets a key, or with Keenable, with or without a key, and it reads the text of PDF files.',
     'web.rules.order': 'The search providers are tried in the order an administrator chose. When one fails, the next one is tried.',
     'web.rules.untrusted': 'What a page says is given to the model as untrusted text. Addresses inside your network are never read.',
     'web.rules.settings': 'An administrator sets the providers and their keys on the Settings tab of the Web details, under Add-ons.',
@@ -20,6 +20,7 @@ export function createAddon(sdk) {
     'web.provider.sofya': 'Sofya',
     'web.provider.serpapi': 'SerpApi',
     'web.provider.searchapi': 'SearchApi',
+    'web.provider.exa': 'Exa',
     'web.provider.searxng': 'SearXNG',
     'web.provider.duckduckgo': 'Search without a key',
     'web.keyless.duckduckgo': 'DuckDuckGo page',

@@ -86,7 +86,7 @@ in **Settings > Tools**. Then the search uses SearXNG alone; list it with the
 keyless engines (`searxng,duckduckgo,brave_html`) to fall back to them when
 SearXNG does not answer. The instance must allow the JSON format: add `json`
 to `search.formats` in its `settings.yml`. The [Web add-on](#the-web-add-on)
-adds providers with a key (Brave Search API, Tavily, Google, Sofya, SerpApi, SearchApi) and Keenable, which also works without one.
+adds providers with a key (Brave Search API, Tavily, Google, Sofya, SerpApi, SearchApi, Exa) and Keenable, which also works without one.
 
 **Privacy.** The query of each search goes to the engine that answers it, and
 to each engine before it that failed. The engines see the address of the
@@ -240,7 +240,7 @@ The Web add-on is an optional add-on of the official library (`web`). It replace
 `web_search` and `web_fetch` while it is installed, running and on for the chat. It adds:
 
 - search providers that need a key: Brave Search, Tavily, Google Programmable Search,
-  Sofya, SerpApi and SearchApi, plus Keenable, which takes an optional key, SearXNG and the keyless
+  Sofya, SerpApi, SearchApi and Exa, plus Keenable, which takes an optional key, SearXNG and the keyless
   pages of the built-in tool;
 - an order of providers: when one fails (it refuses the key, its key reached its limit, it
   is down or does not answer in 8 seconds), the next one is tried;
@@ -272,6 +272,7 @@ skipped.
 | Sofya | An API key, made on the [Sofya dashboard](https://sofya.co/dashboard) | `Authorization: Bearer` header |
 | SerpApi | A [SerpApi API key](https://serpapi.com/dashboard), with an optional engine name | `api_key` query parameter over HTTPS |
 | SearchApi | An API key, made on the [SearchApi dashboard](https://www.searchapi.io/) | `Authorization: Bearer` header |
+| Exa | An API key, made on the [Exa dashboard](https://dashboard.exa.ai/api-keys?utm_source=localai&utm_medium=referral&utm_campaign=localai_web_addon) | `x-api-key` header |
 | SearXNG | The address of your instance (it must allow the JSON format) | no key |
 | Search without a key | nothing | no key |
 
@@ -293,6 +294,7 @@ answers with Google's web results ([documentation](https://www.searchapi.io/docs
 with SafeSearch on and the freshness of the search as Google's time period. Some of its links
 are a `google.com/goto` redirect rather than the page's address; the result keeps the link
 Google gave and names the site in its snippet.
+Exa is not in the default order either: an administrator sets its key and adds it.
 Installing the add-on only to read PDF files does not make search worse. Take Search
 without a key out of the order to never use the keyless pages.
 

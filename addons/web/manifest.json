@@ -112,11 +112,12 @@
                   "keenable",
                   "sofya",
                   "serpapi",
-                  "searchapi"
+                  "searchapi",
+                  "exa"
                 ],
                 "type": "string"
               },
-              "maxItems": 7,
+              "maxItems": 8,
               "type": "array"
             },
             "googleEngine": {
@@ -148,6 +149,10 @@
                   "maxLength": 256,
                   "type": "string"
                 },
+                "exa": {
+                  "maxLength": 256,
+                  "type": "string"
+                },
                 "sofya": {
                   "maxLength": 256,
                   "type": "string"
@@ -170,12 +175,13 @@
                   "sofya",
                   "serpapi",
                   "searchapi",
+                  "exa",
                   "searxng",
                   "duckduckgo"
                 ],
                 "type": "string"
               },
-              "maxItems": 9,
+              "maxItems": 10,
               "type": "array"
             },
             "searxngUrl": {
