@@ -54,6 +54,9 @@ type Colibri struct {
 	broken   error // set when a crashed coli serve could not be started again
 	gen      uint64
 
+	cancelStart context.CancelFunc // ends the import or start in progress, for Free
+	frees       uint64             // Free calls; a start one came before does not begin
+
 	active atomic.Int32
 
 	// Seams for tests.
@@ -71,6 +74,9 @@ func (b *Colibri) Load(opts *pb.ModelOptions) error {
 		return err
 	}
 
+	b.mu.RLock()
+	frees := b.frees
+	b.mu.RUnlock()
 	b.lifeMu.Lock()
 	defer b.lifeMu.Unlock()
 
@@ -87,9 +93,15 @@ func (b *Colibri) Load(opts *pb.ModelOptions) error {
 		_ = os.RemoveAll(oldDir)
 	}
 
+	ctx, done, err := b.begin(context.Background(), frees)
+	if err != nil {
+		return err
+	}
+	defer done()
+
 	if c.gguf != "" {
-		if err := b.runImport(context.Background(), c); err != nil {
-			return err
+		if err := b.runImport(ctx, c); err != nil {
+			return stoppedOr(ctx, err)
 		}
 	}
 
@@ -97,10 +109,10 @@ func (b *Colibri) Load(opts *pb.ModelOptions) error {
 	if err != nil {
 		return fmt.Errorf("colibri: state directory: %w", err)
 	}
-	sc, err := b.start(context.Background(), c, stateDir)
+	sc, err := b.start(ctx, c, stateDir)
 	if err != nil {
 		_ = os.RemoveAll(stateDir)
-		return err
+		return stoppedOr(ctx, err)
 	}
 
 	b.mu.Lock()
@@ -148,7 +160,47 @@ func lastLines(s string, n int) string {
 	return string(bytes.Join(lines, []byte("\n")))
 }
 
+// begin gives Load or restart the context of the import and start it is
+// about to run, which Free cancels, so a stop never waits for a load of
+// minutes: LocalAI kills the backend 15 s after it asks it to stop, and
+// outside Linux nothing would then stop coli serve, which runs in its own
+// process group. frees is b.frees as the caller read it before it took
+// lifeMu: a Free since then, which found nothing to cancel, makes begin
+// refuse. done releases the context once the start has returned.
+func (b *Colibri) begin(ctx context.Context, frees uint64) (_ context.Context, done func(), _ error) {
+	ctx, cancel := context.WithCancel(ctx)
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.frees != frees {
+		cancel()
+		return nil, nil, errors.New("colibri: the model was unloaded before it started loading")
+	}
+	b.cancelStart = cancel
+	return ctx, func() {
+		b.mu.Lock()
+		b.cancelStart = nil
+		b.mu.Unlock()
+		cancel()
+	}, nil
+}
+
+// stoppedOr names a Free that ended the import or start as the reason it
+// failed, rather than the signal that ended coli.
+func stoppedOr(ctx context.Context, err error) error {
+	if err != nil && ctx.Err() != nil {
+		return fmt.Errorf("colibri: the model was unloaded while it was loading: %w", err)
+	}
+	return err
+}
+
 func (b *Colibri) Free() error {
+	b.mu.Lock()
+	b.frees++
+	if b.cancelStart != nil {
+		b.cancelStart()
+	}
+	b.mu.Unlock()
+
 	b.lifeMu.Lock()
 	defer b.lifeMu.Unlock()
 	b.mu.Lock()
@@ -189,6 +241,9 @@ func (b *Colibri) ready(ctx context.Context) (*sidecar, loadConfig, error) {
 // second request that finds the same dead process waits for the first and
 // then uses its result.
 func (b *Colibri) restart(ctx context.Context, dead *sidecar) (*sidecar, error) {
+	b.mu.RLock()
+	frees := b.frees
+	b.mu.RUnlock()
 	b.lifeMu.Lock()
 	defer b.lifeMu.Unlock()
 
@@ -207,7 +262,16 @@ func (b *Colibri) restart(ctx context.Context, dead *sidecar) (*sidecar, error) 
 	// The request that finds the dead process may go away during a reload
 	// of minutes; its cancellation would leave the backend broken for every
 	// later request, so the restart is bounded by start_timeout only.
-	sc, err := b.start(context.WithoutCancel(ctx), cfg, dir)
+	sctx, done, err := b.begin(context.WithoutCancel(ctx), frees)
+	if err != nil {
+		// A Free came since this request found the process dead. It clears
+		// the state itself, or has, and a Load may have run since; a broken
+		// state here would outlive both, so the next request decides.
+		return nil, grpcerrors.ModelNotLoaded(backendName)
+	}
+	sc, err := b.start(sctx, cfg, dir)
+	err = stoppedOr(sctx, err)
+	done()
 
 	b.mu.Lock()
 	defer b.mu.Unlock()
