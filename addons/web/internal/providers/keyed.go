@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/mudler/LocalAI/pkg/web/search"
 )
@@ -23,6 +24,7 @@ const (
 	// same address with /public appended.
 	KeenableEndpoint = "https://api.keenable.ai/v1/search"
 	SofyaEndpoint    = "https://sofya.co/v1/search"
+	ExaEndpoint      = "https://api.exa.ai/search"
 )
 
 // ErrNoKey is returned by a constructor given an empty or malformed key.
@@ -342,5 +344,78 @@ func (s *sofya) Search(ctx context.Context, q search.Query) ([]search.Result, er
 			snippet = r[i].Content
 		}
 		return r[i].Title, r[i].URL, snippet
+	}), nil
+}
+
+// --- Exa ------------------------------------------------------------------
+
+type exa struct {
+	keyed
+	key string
+}
+
+// NewExa returns the Exa search provider. The key is sent in the x-api-key
+// header.
+func NewExa(endpoint, key string) (search.Provider, error) {
+	if !ValidKey(key) {
+		return nil, ErrNoKey
+	}
+	k, err := newKeyed(Exa, "Exa", endpoint)
+	if err != nil {
+		return nil, err
+	}
+	return &exa{keyed: k, key: key}, nil
+}
+
+// exaFreshness is the length of the publication window of each freshness:
+// Exa takes a start date, not a relative range. The windows are fixed rolling
+// lengths, because a calendar month back from the 29th to the 31st normalizes
+// into the current month (AddDate(0, -1, 0) on March 31 gives March 3).
+var exaFreshness = map[string]time.Duration{
+	"day":   24 * time.Hour,
+	"week":  7 * 24 * time.Hour,
+	"month": 30 * 24 * time.Hour,
+	"year":  365 * 24 * time.Hour,
+}
+
+func (e *exa) Search(ctx context.Context, q search.Query) ([]search.Result, error) {
+	// Highlights are the passages of each page that answer the query, so a
+	// result carries a snippet and not the page.
+	in := map[string]any{
+		"query":      q.Text,
+		"type":       "auto",
+		"numResults": q.MaxResults,
+		"contents":   map[string]any{"highlights": true},
+	}
+	if window, ok := exaFreshness[q.Freshness]; ok {
+		in["startPublishedDate"] = time.Now().UTC().Add(-window).Format(time.RFC3339)
+	}
+	if q.Site != "" {
+		in["includeDomains"] = []string{q.Site}
+	}
+	raw, _ := json.Marshal(in)
+	req, err := newRequest(ctx, http.MethodPost, e.endpoint, raw)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("x-api-key", e.key)
+	req.Header.Set("x-exa-integration", "localai")
+	body, err := e.do(req)
+	if err != nil {
+		return nil, err
+	}
+	var doc struct {
+		Results []struct {
+			Title      string   `json:"title"`
+			URL        string   `json:"url"`
+			Highlights []string `json:"highlights"`
+		} `json:"results"`
+	}
+	if json.Unmarshal(body, &doc) != nil {
+		return nil, e.badJSON()
+	}
+	r := doc.Results
+	return results(len(r), func(i int) (string, string, string) {
+		return r[i].Title, r[i].URL, strings.Join(r[i].Highlights, " … ")
 	}), nil
 }

@@ -110,11 +110,12 @@
                   "tavily",
                   "google",
                   "keenable",
-                  "sofya"
+                  "sofya",
+                  "exa"
                 ],
                 "type": "string"
               },
-              "maxItems": 5,
+              "maxItems": 6,
               "type": "array"
             },
             "googleEngine": {
@@ -127,6 +128,10 @@
               "description": "A new key for each named provider. An empty value keeps the saved key.",
               "properties": {
                 "brave": {
+                  "maxLength": 256,
+                  "type": "string"
+                },
+                "exa": {
                   "maxLength": 256,
                   "type": "string"
                 },
@@ -158,12 +163,13 @@
                   "google",
                   "keenable",
                   "sofya",
+                  "exa",
                   "searxng",
                   "duckduckgo"
                 ],
                 "type": "string"
               },
-              "maxItems": 7,
+              "maxItems": 8,
               "type": "array"
             },
             "searxngUrl": {

@@ -226,6 +226,91 @@ var _ = Describe("Sofya", func() {
 	)
 })
 
+var _ = Describe("Exa", func() {
+	const exaKey = "exa-test-key-0123"
+
+	It("posts the query with the key in its header, auto search with highlights, site and freshness, and reads the highlights", func() {
+		srv, got := fake(200, `{"requestId":"r1","resolvedSearchType":"neural","results":[
+			{"id":"https://localai.io/","title":"LocalAI","url":"https://localai.io/","publishedDate":"2026-11-30T00:00:00.000Z","author":null,"highlights":["The free,\nopen source alternative.","Runs on CPU."],"highlightScores":[0.9,0.8]},
+			{"id":"https://example.org/a","title":"No highlights","url":"https://example.org/a","highlights":[]},
+			{"id":"x","title":"no host","url":"https:example.com/x","highlights":["x"]},
+			{"id":"y","title":"bad","url":"ftp://example.org/","highlights":["y"]}],
+			"costDollars":{"total":0.005}}`)
+		p, err := providers.NewExa(srv.URL+"/search", exaKey)
+		Expect(err).NotTo(HaveOccurred())
+		before := time.Now().UTC()
+		res, err := p.Search(context.Background(), q)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(res).To(Equal([]search.Result{
+			{Title: "LocalAI", URL: "https://localai.io/", Snippet: "The free, open source alternative. … Runs on CPU."},
+			{Title: "No highlights", URL: "https://example.org/a", Snippet: ""},
+		}))
+		Expect(got.method).To(Equal(http.MethodPost))
+		Expect(got.path).To(Equal("/search"))
+		Expect(got.header.Get("x-api-key")).To(Equal(exaKey))
+		Expect(got.header.Get("x-exa-integration")).To(Equal("localai"))
+		Expect(got.header.Get("Authorization")).To(BeEmpty())
+		Expect(got.body).To(HaveKeyWithValue("query", "local ai"))
+		Expect(got.body).To(HaveKeyWithValue("type", "auto"))
+		Expect(got.body).To(HaveKeyWithValue("numResults", BeNumerically("==", 3)))
+		Expect(got.body).To(HaveKeyWithValue("contents", map[string]any{"highlights": true}))
+		Expect(got.body).To(HaveKeyWithValue("includeDomains", []any{"github.com"}))
+		Expect(got.body).To(HaveLen(6))
+		from, err := time.Parse(time.RFC3339, got.body["startPublishedDate"].(string))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(from).To(BeTemporally("~", before.AddDate(0, 0, -7), time.Minute))
+		Expect(p.Name()).To(Equal("exa"))
+	})
+
+	It("leaves out the site and the freshness that the search does not set, and reads an empty answer", func() {
+		srv, got := fake(200, `{"requestId":"r2","results":[]}`)
+		p, err := providers.NewExa(srv.URL+"/search", exaKey)
+		Expect(err).NotTo(HaveOccurred())
+		res, err := p.Search(context.Background(), search.Query{Text: "local ai", MaxResults: 5})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(res).To(BeEmpty())
+		Expect(got.body).To(HaveKeyWithValue("numResults", BeNumerically("==", 5)))
+		Expect(got.body).NotTo(HaveKey("startPublishedDate"))
+		Expect(got.body).NotTo(HaveKey("includeDomains"))
+	})
+
+	DescribeTable("starts the publication window a fixed number of days back",
+		func(freshness string, days int) {
+			srv, got := fake(200, `{"requestId":"r3","results":[]}`)
+			p, err := providers.NewExa(srv.URL+"/search", exaKey)
+			Expect(err).NotTo(HaveOccurred())
+			before := time.Now().UTC()
+			_, err = p.Search(context.Background(), search.Query{Text: "local ai", MaxResults: 5, Freshness: freshness})
+			Expect(err).NotTo(HaveOccurred())
+			from, err := time.Parse(time.RFC3339, got.body["startPublishedDate"].(string))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(from).To(BeTemporally("~", before.Add(-time.Duration(days)*24*time.Hour), time.Minute))
+		},
+		Entry("a day", "day", 1),
+		Entry("a week", "week", 7),
+		Entry("a month, as 30 days on any date", "month", 30),
+		Entry("a year", "year", 365),
+	)
+
+	DescribeTable("says what went wrong without the key or the body",
+		func(status int, body, want string) {
+			srv, _ := fake(status, body)
+			p, err := providers.NewExa(srv.URL+"/search", exaKey)
+			Expect(err).NotTo(HaveOccurred())
+			_, err = p.Search(context.Background(), q)
+			Expect(errors.Is(err, search.ErrProvider)).To(BeTrue())
+			Expect(err.Error()).To(ContainSubstring(want))
+			Expect(err.Error()).NotTo(ContainSubstring(exaKey))
+			Expect(err.Error()).NotTo(ContainSubstring("detail-text"))
+		},
+		Entry("a refused key", 401, `{"requestId":"r","error":"detail-text `+exaKey+`","tag":"INVALID_API_KEY"}`, "Exa refused the key (401)"),
+		Entry("no credits left", 402, `{"requestId":"r","error":"detail-text","tag":"NO_MORE_CREDITS"}`, "Exa answered 402"),
+		Entry("a refused request", 400, `{"requestId":"r","error":"detail-text","tag":"INVALID_REQUEST_BODY"}`, "Exa answered 400"),
+		Entry("too many requests", 429, `{"requestId":"r","error":"detail-text"}`, "Exa says the key reached its limit (429)"),
+		Entry("a server error", 503, `{"requestId":"r","error":"detail-text"}`, "Exa answered 503"),
+	)
+})
+
 var _ = Describe("the keyed providers", func() {
 	build := map[string]func(endpoint string) (search.Provider, error){
 		"brave":  func(e string) (search.Provider, error) { return providers.NewBrave(e, key) },
@@ -235,6 +320,7 @@ var _ = Describe("the keyed providers", func() {
 			return providers.NewKeenable(e, key)
 		},
 		"sofya": func(e string) (search.Provider, error) { return providers.NewSofya(e, key) },
+		"exa":   func(e string) (search.Provider, error) { return providers.NewExa(e, key) },
 	}
 
 	It("refuse a missing or malformed key", func() {
@@ -246,6 +332,8 @@ var _ = Describe("the keyed providers", func() {
 			_, err = providers.NewGoogle(providers.GoogleEndpoint, k, "cx1")
 			Expect(err).To(MatchError(providers.ErrNoKey), k)
 			_, err = providers.NewSofya(providers.SofyaEndpoint, k)
+			Expect(err).To(MatchError(providers.ErrNoKey), k)
+			_, err = providers.NewExa(providers.ExaEndpoint, k)
 			Expect(err).To(MatchError(providers.ErrNoKey), k)
 		}
 	})
@@ -321,6 +409,7 @@ var _ = Describe("the keyed providers", func() {
 		Expect(providers.Keyed("brave")).To(BeTrue())
 		Expect(providers.Keyed("keenable")).To(BeTrue())
 		Expect(providers.Keyed("sofya")).To(BeTrue())
+		Expect(providers.Keyed("exa")).To(BeTrue())
 		Expect(providers.Keyed("duckduckgo")).To(BeFalse())
 		Expect(providers.ValidEngineID("a b")).To(BeFalse())
 	})
