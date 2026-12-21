@@ -128,6 +128,7 @@ Notes:
 - Names and entries with special characters, such as `:`, must be URL-encoded in the path.
 - A `404` means the collection or the entry does not exist for you.
 - A search for more passages than the collection holds returns all of them. An empty collection returns none.
+- When the collection has a reranker model, a search lets it score the first 4,096 characters of each candidate passage and returns the whole passages. The search waits for the reranker until the caller's deadline, or five minutes when the caller set none.
 - `/readyz` answers `200` only after the collections are ready, so `/api/collections` does not answer `503` once the server is in rotation.
 - An upload can fail with `409` when the embedding model changed and the vectors have a different size. Restart the server to embed the collection again, or reset the collection.
 
