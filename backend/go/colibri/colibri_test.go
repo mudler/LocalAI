@@ -457,6 +457,22 @@ var _ = Describe("backend against a stub coli serve", func() {
 		Expect(err).To(MatchError(ContainSubstring("could not be started again")))
 	})
 
+	It("finishes a crash restart when the request that started it goes away", func() {
+		mark := filepath.Join(GinkgoT().TempDir(), "crashed")
+		Expect(b.Load(stubOptions("crash", map[string]string{"COLIBRI_STUB_MARK": mark, "COLIBRI_STUB_START_DELAY": "1s"}))).To(Succeed())
+		_, err := b.PredictRichContext(context.Background(), chatOpts(user("hi")))
+		Expect(err).To(MatchError(ContainSubstring("Segmentation fault")))
+
+		ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+		defer cancel()
+		_, err = b.PredictRichContext(ctx, chatOpts(user("gone")))
+		Expect(err).To(HaveOccurred())
+
+		r, err := b.PredictRichContext(context.Background(), chatOpts(user("hi again")))
+		Expect(err).ToNot(HaveOccurred(), "a caller that went away must not leave the backend broken")
+		Expect(string(r.Message)).To(Equal("Hello there."))
+	})
+
 	It("imports a GGUF once and stops the process group on Free", func() {
 		dir := GinkgoT().TempDir()
 		gguf := filepath.Join(dir, "tiny-Q8_0.gguf")

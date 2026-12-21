@@ -204,7 +204,10 @@ func (b *Colibri) restart(ctx context.Context, dead *sidecar) (*sidecar, error) 
 		return cur, nil
 	}
 	xlog.Warn("colibri: coli serve is not running, starting it again", "reason", dead.ExitReason())
-	sc, err := b.start(ctx, cfg, dir)
+	// The request that finds the dead process may go away during a reload
+	// of minutes; its cancellation would leave the backend broken for every
+	// later request, so the restart is bounded by start_timeout only.
+	sc, err := b.start(context.WithoutCancel(ctx), cfg, dir)
 
 	b.mu.Lock()
 	defer b.mu.Unlock()
