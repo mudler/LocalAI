@@ -1151,7 +1151,7 @@ include:
     base-image: "nvidia/cuda:13.0.0-devel-ubuntu24.04"
     skip-drivers: 'true'
     backend: "ds4"
-    dockerfile: "./backend/Dockerfile.ds4"
+    dockerfile: "./backend/Dockerfile.golang"
     context: "./"
     ubuntu-version: '2404'
   - build-type: 'cublas'
@@ -1165,7 +1165,7 @@ include:
     runs-on: 'ubuntu-24.04-arm'
     ubuntu-version: '2404'
     backend: "ds4"
-    dockerfile: "./backend/Dockerfile.ds4"
+    dockerfile: "./backend/Dockerfile.golang"
     context: "./"
   - build-type: 'cublas'
     cuda-major-version: "13"
@@ -2868,7 +2868,7 @@ include:
     base-image: "nvidia/cuda:13.0.0-devel-ubuntu24.04"
     skip-drivers: 'true'
     backend: "ds4"
-    dockerfile: "./backend/Dockerfile.ds4"
+    dockerfile: "./backend/Dockerfile.golang"
     context: "./"
     ubuntu-version: '2404'
   - build-type: ''
@@ -2882,7 +2882,7 @@ include:
     base-image: "nvidia/cuda:13.0.0-devel-ubuntu24.04"
     skip-drivers: 'true'
     backend: "ds4"
-    dockerfile: "./backend/Dockerfile.ds4"
+    dockerfile: "./backend/Dockerfile.golang"
     context: "./"
     ubuntu-version: '2404'
   # privacy-filter: PII/NER token classifier (per-arch native -> manifest merge).

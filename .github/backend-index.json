@@ -50,7 +50,7 @@
       "os": ["linux", "darwin"]
     },
     "ds4": {
-      "path": "backend/cpp/ds4/",
+      "path": "backend/go/ds4/",
       "os": ["linux", "darwin"]
     },
     "face-detect": {

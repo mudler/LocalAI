@@ -11,6 +11,7 @@ package sidecar
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -43,6 +44,21 @@ func (t *lineTail) add(l string) {
 	}
 }
 
+// scanLinesKeepCR is bufio.ScanLines without dropping the carriage return
+// before a newline.
+func scanLinesKeepCR(data []byte, atEOF bool) (int, []byte, error) {
+	if atEOF && len(data) == 0 {
+		return 0, nil, nil
+	}
+	if i := bytes.IndexByte(data, '\n'); i >= 0 {
+		return i + 1, data[:i], nil
+	}
+	if atEOF {
+		return len(data), data, nil
+	}
+	return 0, nil, nil
+}
+
 func (t *lineTail) String() string {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -72,6 +88,14 @@ type Config struct {
 	StopTimeout time.Duration
 	// LogFields are added to the log line of a start.
 	LogFields []any
+	// Output, when set, sees each line the child writes, in order, before
+	// the line goes into the tail that errors carry and into the debug log,
+	// and returns what to keep of it; an empty result drops the line. A
+	// backend uses it to learn from the child's output and to keep text it
+	// must not repeat out of errors and logs. A line keeps the carriage
+	// return before its newline, so that a backend that counts the bytes of
+	// the output counts them all.
+	Output func(line string) string
 }
 
 // Process is one running child.
@@ -80,9 +104,10 @@ type Process struct {
 	server  string
 	baseURL string
 
-	cmd  *exec.Cmd
-	pid  int
-	tail lineTail
+	cmd    *exec.Cmd
+	pid    int
+	tail   lineTail
+	output func(string) string
 
 	done    chan struct{} // closed when the process has exited and its output is read
 	exitErr error         // valid after done is closed
@@ -116,6 +141,7 @@ func Start(ctx context.Context, cfg Config) (*Process, error) {
 		server:  cfg.Server,
 		baseURL: "http://127.0.0.1:" + strconv.Itoa(port),
 		done:    make(chan struct{}),
+		output:  cfg.Output,
 	}
 	// #nosec G204 -- the backend chooses prog from its package or an admin's model options; argv is passed without a shell
 	cmd := exec.Command(prog, argv...)
@@ -171,8 +197,15 @@ func (p *Process) supervise(r, w *os.File, started chan<- error) {
 		defer close(pumped)
 		sc := bufio.NewScanner(r)
 		sc.Buffer(make([]byte, 0, 64*1024), 1<<20)
+		sc.Split(scanLinesKeepCR)
 		for sc.Scan() {
 			l := sc.Text()
+			if p.output != nil {
+				if l = p.output(l); l == "" {
+					continue
+				}
+			}
+			l = strings.TrimSuffix(l, "\r")
 			p.tail.add(l)
 			xlog.Debug(p.backend + ": " + l)
 		}

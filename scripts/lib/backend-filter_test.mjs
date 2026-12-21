@@ -26,6 +26,11 @@ test("gemxcpp maps to its native Go wrapper on Linux and Darwin", () => {
   assert.equal(inferBackendPathDarwin({ backend: "gemxcpp", lang: "go" }), "backend/go/gemxcpp/");
 });
 
+test("ds4 maps to its Go backend on Linux and Darwin", () => {
+  assert.equal(inferBackendPath({ backend: "ds4", dockerfile: "./backend/Dockerfile.golang" }), "backend/go/ds4/");
+  assert.equal(inferBackendPathDarwin({ backend: "ds4", lang: "go" }), "backend/go/ds4/");
+});
+
 test("trellis2cpp maps to its Go backend source directory", () => {
   assert.equal(
     inferBackendPath({
@@ -58,6 +63,12 @@ const includes = [
     dockerfile: "./backend/Dockerfile.golang",
     "tag-suffix": "-ced",
     "base-image": "ubuntu:24.04",
+  },
+  {
+    backend: "ds4",
+    dockerfile: "./backend/Dockerfile.golang",
+    "tag-suffix": "-cpu-ds4",
+    "base-image": "nvidia/cuda:13.0.0-devel-ubuntu24.04",
   },
   {
     backend: "kokoros",
@@ -230,7 +241,7 @@ test("Dockerfile.python rebuilds Python images and nothing else", () => {
 test("Dockerfile.golang rebuilds Go images and nothing else", () => {
   const { filtered } = run(["backend/Dockerfile.golang"]);
 
-  assert.deepEqual(names(filtered), ["ced"]);
+  assert.deepEqual(names(filtered), ["ced", "ds4"]);
 });
 
 test("a per-family Dockerfile rebuilds only its own family", () => {
@@ -488,17 +499,19 @@ test("a pkg/ subtree Go backends link rebuilds Go images on both OSes", () => {
   ]);
 
   assert.notEqual(filtered.length, 0, "expected a non-empty Linux matrix");
-  assert.deepEqual(names(filtered), ["ced"]);
-  // Darwin's bespoke builders (llama-cpp, ds4) are C++ and link no Go.
-  assert.deepEqual(names(filteredDarwin), ["whisper"]);
+  assert.deepEqual(names(filtered), ["ced", "ds4"]);
+  // llama-cpp's bespoke Darwin builder is C++ and links no Go; ds4's builds
+  // the Go backend.
+  assert.deepEqual(names(filteredDarwin), ["ds4", "whisper"]);
   assert.ok(changedBackends.has("ced"));
+  assert.ok(changedBackends.has("ds4"));
 });
 
 test("pkg/grpc subpackages rebuild Go images too", () => {
   const { filtered, filteredDarwin } = run(["pkg/grpc/base/base.go"]);
 
-  assert.deepEqual(names(filtered), ["ced"]);
-  assert.deepEqual(names(filteredDarwin), ["whisper"]);
+  assert.deepEqual(names(filtered), ["ced", "ds4"]);
+  assert.deepEqual(names(filteredDarwin), ["ds4", "whisper"]);
 });
 
 test("every enumerated Go-backend pkg subtree triggers a Go rebuild", () => {
@@ -515,8 +528,9 @@ test("every enumerated Go-backend pkg subtree triggers a Go rebuild", () => {
     "pkg/store/client.go",
     "pkg/utils/path.go",
   ]) {
-    const { filtered } = run([file]);
-    assert.deepEqual(names(filtered), ["ced"], `expected ${file} to rebuild Go images`);
+    const { filtered, filteredDarwin } = run([file]);
+    assert.deepEqual(names(filtered), ["ced", "ds4"], `expected ${file} to rebuild Go images`);
+    assert.deepEqual(names(filteredDarwin), ["ds4", "whisper"], `expected ${file} to rebuild Go Darwin builds`);
   }
 });
 

@@ -85,9 +85,11 @@
   alias: ds4
   license: mit
   description: |
-    antirez/ds4 - DeepSeek V4 Flash inference engine. Single-model,
-    optimized for Metal (Darwin) and CUDA (Linux). Requires the GGUFs
-    published at huggingface.co/antirez/deepseek-v4-gguf.
+    antirez/ds4 - runs upstream's ds4-server for DeepSeek V4 and V4.1,
+    Qwen, GLM 5.3 and Mistral 5 models, optimized for Metal (Darwin) and
+    CUDA (Linux). Needs the GGUF files that upstream publishes for these
+    families, such as those at huggingface.co/antirez/deepseek-v4-gguf and
+    huggingface.co/antirez/mistral-5-nano-gguf.
   urls:
     - https://github.com/antirez/ds4
   tags:
@@ -3032,9 +3034,11 @@
   alias: ds4
   license: mit
   description: |
-    antirez/ds4 - DeepSeek V4 Flash inference engine. Single-model,
-    optimized for Metal (Darwin) and CUDA (Linux). Requires the GGUFs
-    published at huggingface.co/antirez/deepseek-v4-gguf.
+    antirez/ds4 - runs upstream's ds4-server for DeepSeek V4 and V4.1,
+    Qwen, GLM 5.3 and Mistral 5 models, optimized for Metal (Darwin) and
+    CUDA (Linux). Needs the GGUF files that upstream publishes for these
+    families, such as those at huggingface.co/antirez/deepseek-v4-gguf and
+    huggingface.co/antirez/mistral-5-nano-gguf.
   urls:
     - https://github.com/antirez/ds4
   tags:
@@ -6616,9 +6620,11 @@
   alias: ds4
   license: mit
   description: |
-    antirez/ds4 - DeepSeek V4 Flash inference engine. Single-model,
-    optimized for Metal (Darwin) and CUDA (Linux). Requires the GGUFs
-    published at huggingface.co/antirez/deepseek-v4-gguf.
+    antirez/ds4 - runs upstream's ds4-server for DeepSeek V4 and V4.1,
+    Qwen, GLM 5.3 and Mistral 5 models, optimized for Metal (Darwin) and
+    CUDA (Linux). Needs the GGUF files that upstream publishes for these
+    families, such as those at huggingface.co/antirez/deepseek-v4-gguf and
+    huggingface.co/antirez/mistral-5-nano-gguf.
   urls:
     - https://github.com/antirez/ds4
   tags:
@@ -6641,9 +6647,11 @@
   alias: ds4
   license: mit
   description: |
-    antirez/ds4 - DeepSeek V4 Flash inference engine. Single-model,
-    optimized for Metal (Darwin) and CUDA (Linux). Requires the GGUFs
-    published at huggingface.co/antirez/deepseek-v4-gguf.
+    antirez/ds4 - runs upstream's ds4-server for DeepSeek V4 and V4.1,
+    Qwen, GLM 5.3 and Mistral 5 models, optimized for Metal (Darwin) and
+    CUDA (Linux). Needs the GGUF files that upstream publishes for these
+    families, such as those at huggingface.co/antirez/deepseek-v4-gguf and
+    huggingface.co/antirez/mistral-5-nano-gguf.
   urls:
     - https://github.com/antirez/ds4
   tags:
@@ -6666,9 +6674,11 @@
   alias: ds4
   license: mit
   description: |
-    antirez/ds4 - DeepSeek V4 Flash inference engine. Single-model,
-    optimized for Metal (Darwin) and CUDA (Linux). Requires the GGUFs
-    published at huggingface.co/antirez/deepseek-v4-gguf.
+    antirez/ds4 - runs upstream's ds4-server for DeepSeek V4 and V4.1,
+    Qwen, GLM 5.3 and Mistral 5 models, optimized for Metal (Darwin) and
+    CUDA (Linux). Needs the GGUF files that upstream publishes for these
+    families, such as those at huggingface.co/antirez/deepseek-v4-gguf and
+    huggingface.co/antirez/mistral-5-nano-gguf.
   urls:
     - https://github.com/antirez/ds4
   tags:
@@ -6691,9 +6701,11 @@
   alias: ds4
   license: mit
   description: |
-    antirez/ds4 - DeepSeek V4 Flash inference engine. Single-model,
-    optimized for Metal (Darwin) and CUDA (Linux). Requires the GGUFs
-    published at huggingface.co/antirez/deepseek-v4-gguf.
+    antirez/ds4 - runs upstream's ds4-server for DeepSeek V4 and V4.1,
+    Qwen, GLM 5.3 and Mistral 5 models, optimized for Metal (Darwin) and
+    CUDA (Linux). Needs the GGUF files that upstream publishes for these
+    families, such as those at huggingface.co/antirez/deepseek-v4-gguf and
+    huggingface.co/antirez/mistral-5-nano-gguf.
   urls:
     - https://github.com/antirez/ds4
   tags:
@@ -6716,9 +6728,11 @@
   alias: ds4
   license: mit
   description: |
-    antirez/ds4 - DeepSeek V4 Flash inference engine. Single-model,
-    optimized for Metal (Darwin) and CUDA (Linux). Requires the GGUFs
-    published at huggingface.co/antirez/deepseek-v4-gguf.
+    antirez/ds4 - runs upstream's ds4-server for DeepSeek V4 and V4.1,
+    Qwen, GLM 5.3 and Mistral 5 models, optimized for Metal (Darwin) and
+    CUDA (Linux). Needs the GGUF files that upstream publishes for these
+    families, such as those at huggingface.co/antirez/deepseek-v4-gguf and
+    huggingface.co/antirez/mistral-5-nano-gguf.
   urls:
     - https://github.com/antirez/ds4
   tags:
@@ -6741,9 +6755,11 @@
   alias: ds4
   license: mit
   description: |
-    antirez/ds4 - DeepSeek V4 Flash inference engine. Single-model,
-    optimized for Metal (Darwin) and CUDA (Linux). Requires the GGUFs
-    published at huggingface.co/antirez/deepseek-v4-gguf.
+    antirez/ds4 - runs upstream's ds4-server for DeepSeek V4 and V4.1,
+    Qwen, GLM 5.3 and Mistral 5 models, optimized for Metal (Darwin) and
+    CUDA (Linux). Needs the GGUF files that upstream publishes for these
+    families, such as those at huggingface.co/antirez/deepseek-v4-gguf and
+    huggingface.co/antirez/mistral-5-nano-gguf.
   urls:
     - https://github.com/antirez/ds4
   tags:
@@ -6766,9 +6782,11 @@
   alias: ds4
   license: mit
   description: |
-    antirez/ds4 - DeepSeek V4 Flash inference engine. Single-model,
-    optimized for Metal (Darwin) and CUDA (Linux). Requires the GGUFs
-    published at huggingface.co/antirez/deepseek-v4-gguf.
+    antirez/ds4 - runs upstream's ds4-server for DeepSeek V4 and V4.1,
+    Qwen, GLM 5.3 and Mistral 5 models, optimized for Metal (Darwin) and
+    CUDA (Linux). Needs the GGUF files that upstream publishes for these
+    families, such as those at huggingface.co/antirez/deepseek-v4-gguf and
+    huggingface.co/antirez/mistral-5-nano-gguf.
   urls:
     - https://github.com/antirez/ds4
   tags:
@@ -6791,9 +6809,11 @@
   alias: ds4
   license: mit
   description: |
-    antirez/ds4 - DeepSeek V4 Flash inference engine. Single-model,
-    optimized for Metal (Darwin) and CUDA (Linux). Requires the GGUFs
-    published at huggingface.co/antirez/deepseek-v4-gguf.
+    antirez/ds4 - runs upstream's ds4-server for DeepSeek V4 and V4.1,
+    Qwen, GLM 5.3 and Mistral 5 models, optimized for Metal (Darwin) and
+    CUDA (Linux). Needs the GGUF files that upstream publishes for these
+    families, such as those at huggingface.co/antirez/deepseek-v4-gguf and
+    huggingface.co/antirez/mistral-5-nano-gguf.
   urls:
     - https://github.com/antirez/ds4
   tags:

@@ -98,6 +98,13 @@ const DARWIN_BESPOKE_BUILDERS = new Set([
 const isDarwinGenericGo = item =>
   !!item.lang && !DARWIN_BESPOKE_BUILDERS.has(item.backend);
 
+// Of the bespoke Darwin builders, those whose script builds a Go backend:
+// scripts/build/ds4-darwin.sh builds backend/go/ds4 next to upstream's
+// programs.
+const DARWIN_BESPOKE_GO = new Set(["ds4"]);
+const isDarwinGo = item =>
+  isDarwinGenericGo(item) || DARWIN_BESPOKE_GO.has(item.backend);
+
 // backend_build_windows.yml builds llama-cpp through
 // `make backends/llama-cpp-windows` -> scripts/build/llama-cpp-windows.sh; every
 // other Windows entry is a pure-Go backend built by
@@ -318,10 +325,9 @@ export const SHARED_BUILD_INPUTS = [
     // `_test.go` files never reach a binary, same carve-out as the
     // `*_test.sh` one on the scripts/build/ catch-all below.
     //
-    // Darwin's bespoke builders (llama-cpp, ds4, privacy-filter) carry
+    // Darwin's bespoke builders (llama-cpp, privacy-filter, audio-cpp) carry
     // lang=go for runner selection only — their sources are C++ and link no
-    // Go, so isDarwinGenericGo is the correct predicate here, exactly as it
-    // is for scripts/build/golang-darwin.sh.
+    // Go. ds4's bespoke script builds the Go backend, so isDarwinGo counts it.
     //
     // Windows: llama-cpp's launcher is the run.ps1 script (no Go, no compile)
     // so a pkg/ change never invalidates its image. The pure-Go entries
@@ -330,7 +336,7 @@ export const SHARED_BUILD_INPUTS = [
       GO_BACKEND_PKG_PREFIXES.some(prefix => file.startsWith(prefix)) &&
       !file.endsWith("_test.go"),
     linux: isLinuxGo,
-    darwin: isDarwinGenericGo,
+    darwin: isDarwinGo,
     windows: isWindowsGenericGo,
   },
   {

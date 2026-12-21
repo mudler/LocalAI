@@ -277,11 +277,10 @@ keep a whole writing system out of the output, use
 [`ban_scripts`](#banned-scripts), which needs no token IDs.
 
 {{% callout style="note" %}}
-The DS4 backend preserves its legacy behavior for omitted or non-positive
-`max_tokens` values by generating at most 256 tokens. Set `max_tokens` to a
-positive value when you need a specific DS4 output limit. After processing the
-prompt, DS4 clamps that limit to the available context space and reserves one
-context slot for safe generation.
+A request to the DS4 backend with an omitted or non-positive `max_tokens`
+generates at most 256 tokens. Set `max_tokens` to a positive value when you
+need a specific DS4 output limit. `ds4-server` clamps the limit to the context
+left after the prompt.
 {{% /callout %}}
 
 ### Language and Translation
