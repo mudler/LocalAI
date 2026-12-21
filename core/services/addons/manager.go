@@ -242,6 +242,7 @@ type Manager struct {
 	candidates map[string]candidateGeneration
 	// credentialSync follows the journal with the managed credentials.
 	credentialSync func(map[string]managedcreds.Installed)
+	packageChanged func(string)
 	// uploads holds the zip files waiting for an install. Nil means the owner
 	// does not install from a file.
 	uploads atomic.Pointer[uploads.Store]
@@ -274,6 +275,14 @@ func (m *Manager) hostAuthority() hostops.Authority {
 		return *f
 	}
 	return hostops.NewStaticAuthority(nil)
+}
+
+// SetPackageChanged registers the observer of committed package changes.
+// Replaying a receipt or changing the runtime state leaves the package alone.
+func (m *Manager) SetPackageChanged(f func(string)) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.packageChanged = f
 }
 
 // SetCredentialSync sets what removes and applies the managed credentials
@@ -1226,6 +1235,9 @@ func (m *Manager) submit(ctx context.Context, actor contract.Actor, cmd Lifecycl
 	switch cmd.Action {
 	case "install", "upgrade", "uninstall":
 		m.syncSkills(ctx, cmd.AddonID)
+		if changed := m.packageChanged; changed != nil {
+			m.outsideState("package-changed", func() { changed(cmd.AddonID) })
+		}
 	}
 	if manual == nil && cmd.SourceID == zipformat.SourceID && (cmd.Action == "install" || cmd.Action == "upgrade") {
 		// The package is installed; the staged file has done its work.

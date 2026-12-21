@@ -27,6 +27,21 @@ var _ = Describe("OpCache.GetStatus eviction", func() {
 		cache = galleryop.NewOpCache(svc)
 	})
 
+	It("archives only the failed job of the replaced add-on", func() {
+		key := galleryop.AddonOpKey("notes")
+		cache.Set(key, "job")
+		svc.UpdateStatus("job", &galleryop.OpStatus{Upgrade: true})
+		cache.ResolveAddonFailure("notes")
+		Expect(cache.Get(key)).To(Equal("job"))
+		svc.UpdateStatus("job", &galleryop.OpStatus{Upgrade: true, Processed: true, Error: errors.New("failed")})
+		cache.ResolveAddonFailure("other")
+		Expect(cache.Get(key)).To(Equal("job"))
+		cache.ResolveAddonFailure("notes")
+		Expect(cache.Exists(key)).To(BeFalse())
+		Expect(cache.History()).To(HaveLen(1))
+		Expect(cache.History()[0].Outcome).To(Equal(galleryop.OutcomeFailed))
+	})
+
 	It("keeps an op that is still processing", func() {
 		cache.SetBackend("llama-cpp", "uuid-1")
 		svc.UpdateStatus("uuid-1", &galleryop.OpStatus{Message: "processing backend: llama-cpp", Progress: 0})

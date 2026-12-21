@@ -183,6 +183,7 @@ func (a *Application) upgradeRunOptions(store *distributed.UpgradeRunStore, bus 
 		upgraderun.BackendChecker{Snapshots: backendSnapshots{a}},
 		upgraderun.ModelChecker{Snapshots: modelSnapshots{a}},
 	}
+	var installations upgraderun.InstallationReader
 	if cfg.Addons.Enabled {
 		// A run of an administrator lists the add-ons through the gateway, as
 		// the actor of the run: the owner answers on its own process and
@@ -193,19 +194,22 @@ func (a *Application) upgradeRunOptions(store *distributed.UpgradeRunStore, bus 
 		if m := a.addonManager; m != nil {
 			owner = m
 		}
+		manual := addonendpoints.GatewayUpdateChecker{Gateway: func() *gateway.Gateway { return a.addonGateway }}
+		installations = manual.Installations
 		checkers = append(checkers, addonCheckerBySource{
-			manual: addonendpoints.GatewayUpdateChecker{Gateway: func() *gateway.Gateway { return a.addonGateway }},
+			manual: manual,
 			auto:   ownerAddonChecker{src: owner, owner: func() bool { return !cfg.Addons.IsFrontend() }},
 			isAuto: isAutoRunCtx,
 		})
 	}
 	opts := upgraderun.Options{
-		Store:    store,
-		Bus:      bus,
-		Instance: cfg.Distributed.InstanceID,
-		Jobs:     gs,
-		Starters: starters,
-		Checkers: checkers,
+		Store:         store,
+		Bus:           bus,
+		Instance:      cfg.Distributed.InstanceID,
+		Jobs:          gs,
+		Starters:      starters,
+		Checkers:      checkers,
+		Installations: installations,
 		Config: func() upgraderun.Config {
 			return upgraderun.Config{BackendLimit: a.ApplicationConfig().BackendOperationLimit(), ModelLimit: 1}
 		},
