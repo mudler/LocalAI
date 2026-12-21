@@ -180,6 +180,7 @@ var launcherNoFlagRuntimeKeys = []string{
 	"chats_localai_client",
 	"chats_localai_admin",
 	"chats_tool_search",
+	"chats_tool_budget_percent",
 	"client_jobs_allow_all_tools",
 	"chats_egress_ceiling",
 	"chats_egress_default",

@@ -58,6 +58,9 @@ type Options struct {
 	// is dropped. An error from the hook does not fail the turn: it runs with
 	// the sandbox tools only. Nil: only the sandbox tools.
 	ChatTools func(ctx context.Context, x Access) (TurnTools, error)
+	// CheckTools can refuse a turn after filtering the tools. Opening a chat
+	// must still work so the user can change switches and retry.
+	CheckTools func(model string, contextSize int, tools []Tool) error
 	// ProductScope optionally attaches request-local product state before any
 	// turn tool construction. Its context is used through the actual turn end;
 	// close releases the state after checkpoint and persistence, not when

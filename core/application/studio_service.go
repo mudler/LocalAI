@@ -234,6 +234,7 @@ func (a *Application) initStudioService() {
 	deps.LocalAIClientOn = func() bool { return !a.applicationConfig.DisableChatsLocalAIClient }
 	deps.LocalAIAdminOn = func() bool { return !a.applicationConfig.DisableChatsLocalAIAdmin }
 	deps.ToolSearchMode = a.applicationConfig.EffectiveChatsToolSearch
+	deps.ToolBudgetPercent = a.applicationConfig.EffectiveChatsToolBudgetPercent
 	deps.ExtractLimits = func() files.ExtractLimits {
 		c := a.applicationConfig
 		return files.ExtractLimits{

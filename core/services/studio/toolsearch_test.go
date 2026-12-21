@@ -39,6 +39,29 @@ func viaBridge(tool, args string) func(workspace.Actor, string) []studiotest.Too
 var _ = Describe("the tool search of the chats", func() {
 	ctx := context.Background()
 
+	It("refuses an over-budget chat before inference and reads a changed limit on retry", func() {
+		cfg := &config.ApplicationConfig{}
+		r := newLocalAIRig(sayOK, withSearch(config.ToolSearchOff, 512), func(d *studio.Deps) {
+			d.ToolBudgetPercent = cfg.EffectiveChatsToolBudgetPercent
+		})
+		id := create(r.svc, bob)
+		sent(r.svc, bob, id, "blocked request")
+		idle(r.svc, bob, id)
+		Expect(r.h.Sent(id)).To(BeEmpty())
+		entries := transcript(r.svc, bob, id)
+		idx := slices.IndexFunc(entries, func(e session.Entry) bool { return e.Role == session.RoleFailure })
+		Expect(idx).To(BeNumerically(">=", 0))
+		failure := session.ParseFailure(entries[idx])
+		Expect(failure.Code).To(Equal(session.CodeToolBudget))
+		Expect(failure.Reason).To(ContainSubstring("60%"))
+		Expect(failure.Reason).To(ContainSubstring("task-specific agents"))
+		off := 0
+		cfg.ApplyRuntimeSettings(&config.RuntimeSettings{ChatsToolBudgetPercent: &off})
+		r.turnNames(bob, id)
+		Expect(r.h.Sent(id)).To(HaveLen(1))
+		Expect(r.h.Sent(id)[0]).NotTo(ContainSubstring("blocked request"))
+	})
+
 	Describe("when the groups are deferred", func() {
 		It("is decided by the setting and the window of the model", func() {
 			cases := []struct {

@@ -76,6 +76,19 @@ var _ = Describe("the chats' web tool settings", func() {
 		Expect(o.ToRuntimeSettings().ChatsLocalAIAdmin).To(HaveValue(BeFalse()))
 	})
 
+	It("applies the chat tool budget live, including an explicit zero", func() {
+		o := &config.ApplicationConfig{}
+		Expect(o.ToRuntimeSettings().ChatsToolBudgetPercent).To(HaveValue(Equal(60)))
+		for _, v := range []int{1, 100, 0} {
+			o.ApplyRuntimeSettings(&config.RuntimeSettings{ChatsToolBudgetPercent: &v})
+			Expect(o.ToRuntimeSettings().ChatsToolBudgetPercent).To(HaveValue(Equal(v)))
+		}
+		for _, v := range []int{-1, 101} {
+			o.ApplyRuntimeSettings(&config.RuntimeSettings{ChatsToolBudgetPercent: &v})
+			Expect(o.EffectiveChatsToolBudgetPercent()).To(BeZero())
+		}
+	})
+
 	It("defers the large LocalAI tool groups of the chats in auto mode until an administrator says on or off", func() {
 		o := &config.ApplicationConfig{}
 		Expect(o.ToRuntimeSettings().ChatsToolSearch).To(HaveValue(Equal("auto")))

@@ -261,6 +261,8 @@ type Deps struct {
 	// own tools. Read
 	// at each turn. Nil: auto.
 	ToolSearchMode func() string
+	// ToolBudgetPercent reads the live server limit. Zero or a nil hook skips the check.
+	ToolBudgetPercent func() int
 	// ExtractLimits gives the limits of the Extract action of the Files page
 	// (the settings chats_extract_max_bytes, chats_extract_max_entries and
 	// chats_extract_7z_rar). Read at each request. Nil: the defaults.
@@ -805,7 +807,8 @@ func New(d Deps) (*Service, error) {
 	s.stopFolderWatch = s.bus.OnControl(folderAccessKey, s.onFolderAccess)
 	// A chat mounts the shared folders of its owner at /workspace/shared-<name>.
 	mgr, err := session.New(session.Options{Store: d.Store, Workspace: d.Files.Store(), Harness: h, StateDir: d.StateDir, Inputs: s.inputs, ChatTools: s.chatTools,
-		Shared: s.shared.Roots, Resolve: s.resolveAccess, ProductScope: s.productScope, Logger: log})
+		CheckTools: s.checkToolBudget,
+		Shared:     s.shared.Roots, Resolve: s.resolveAccess, ProductScope: s.productScope, Logger: log})
 	if err != nil {
 		return nil, err
 	}

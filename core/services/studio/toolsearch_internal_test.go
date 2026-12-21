@@ -239,3 +239,20 @@ var _ = Describe("the tool search bridge", func() {
 		Expect(err).To(MatchError(ContainSubstring("no such tool")))
 	})
 })
+
+var _ = Describe("chat tool budget", func() {
+	It("only rejects above the combined limit, respecting the smaller known window", func() {
+		tools := fixtureTools()
+		n := schemaTokens(tools)
+		model := 2 * n
+		s := &Service{d: Deps{ToolBudgetPercent: func() int { return 50 }, ContextTokens: func(string) int { return model }}}
+		Expect(s.checkToolBudget("m", 0, tools)).To(Succeed())
+		Expect(s.checkToolBudget("m", model-1, tools)).To(HaveOccurred())
+		model--
+		Expect(s.checkToolBudget("m", 4*n, tools)).To(HaveOccurred())
+		Expect(s.checkToolBudget("m", 0, nil)).To(Succeed())
+		model = 0
+		Expect(s.checkToolBudget("m", 0, tools)).To(Succeed())
+		Expect(s.checkToolBudget("m", n, tools)).To(HaveOccurred())
+	})
+})
