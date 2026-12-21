@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -120,6 +121,9 @@ func NewDS4() *DS4 {
 	return &DS4{client: httpclient.New()}
 }
 
+// errFreed is start's refusal after a Free that came first.
+var errFreed = errors.New("ds4: " + serverName + " was stopped before it loaded the model")
+
 // start runs ds4-server for c and waits until it has said it listens on
 // its port and GET /v1/models answers 200: ds4-server opens its port only
 // once the model is loaded, and only its own line tells that the answer
@@ -134,7 +138,7 @@ func (b *DS4) start(ctx context.Context, c loadConfig, frees uint64) (*sidecar.P
 	if b.frees != frees {
 		b.mu.Unlock()
 		cancel()
-		return nil, fmt.Errorf("ds4: %s was stopped before it loaded the model", serverName)
+		return nil, errFreed
 	}
 	b.cancelStart = cancel
 	b.mu.Unlock()
@@ -286,6 +290,12 @@ func (b *DS4) restart(ctx context.Context, dead *sidecar.Process) (*sidecar.Proc
 	// The request that finds the dead process may be cancelled during a
 	// reload of minutes; the restart is bounded by start_timeout only.
 	sc, err := b.start(context.WithoutCancel(ctx), cfg, frees)
+	if errors.Is(err, errFreed) {
+		// A Free came since this request found the process dead. It clears
+		// the state itself, or has, and a Load may have run since; a broken
+		// state here would outlive both, so the next request decides.
+		return nil, grpcerrors.ModelNotLoaded(backendName)
+	}
 
 	b.mu.Lock()
 	defer b.mu.Unlock()

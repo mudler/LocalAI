@@ -441,6 +441,35 @@ var _ = Describe("backend against a stub ds4-server", func() {
 		Expect(st.State).To(Equal(pb.StatusResponse_READY))
 	})
 
+	It("leaves a crashed ds4-server to the next request when a Free came while its restart waited", func() {
+		Expect(b.Load(stubOptions("ok", nil))).To(Succeed())
+		resp, err := http.Post(b.sc.BaseURL()+"/stub/crash", "text/plain", nil)
+		if err == nil {
+			_ = resp.Body.Close()
+		}
+		Eventually(b.sc.Done(), 5*time.Second).Should(BeClosed())
+
+		// The request reads the Free count and then waits for lifeMu, which
+		// the test holds; a Free counted meanwhile makes its restart refuse.
+		b.lifeMu.Lock()
+		refused := make(chan error, 1)
+		go func() {
+			_, _, err := b.ready(context.Background())
+			refused <- err
+		}()
+		time.Sleep(300 * time.Millisecond)
+		b.mu.Lock()
+		b.frees++
+		b.mu.Unlock()
+		b.lifeMu.Unlock()
+		Eventually(refused, 5*time.Second).Should(Receive(HaveOccurred()))
+
+		_, _, err = b.ready(context.Background())
+		Expect(err).ToNot(HaveOccurred(), "the refused restart left the backend broken")
+		st, _ := b.Status()
+		Expect(st.State).To(Equal(pb.StatusResponse_READY))
+	})
+
 	It("stops a ds4-server that is still loading when Free comes, without waiting for the load", func() {
 		loaded := make(chan error, 1)
 		go func() {
