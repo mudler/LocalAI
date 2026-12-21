@@ -1,15 +1,21 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"unsafe"
+
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	pb "github.com/mudler/LocalAI/pkg/grpc/proto"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"time"
 )
 
 func TestStableDiffusionGGML(t *testing.T) {
@@ -158,7 +164,9 @@ func (f *fakeSDLib) install() {
 		f.overlapCalls++
 		f.targetOverlap = o
 	}
-	GenImage = func(uintptr, int, string, float32, string, float32, string, []uintptr, int) int { return 0 }
+	GenImage = func(uintptr, int, string, float32, string, float32, string, []uintptr, int, *int32) int {
+		return 0
+	}
 	LoadModel = func(string, string, []uintptr, int32, int) int { return 0 }
 }
 
@@ -175,7 +183,7 @@ var _ = Describe("GenerateImage VAE tiling", func() {
 	generate := func(options []string) {
 		sd := &SDGGML{}
 		Expect(sd.Load(&pb.ModelOptions{Options: options})).To(Succeed())
-		Expect(sd.GenerateImage(&pb.GenerateImageRequest{Width: 1024, Height: 1024})).To(Succeed())
+		Expect(sd.GenerateImage(context.Background(), &pb.GenerateImageRequest{Width: 1024, Height: 1024})).To(Succeed())
 	}
 
 	It("forwards custom sigmas to image generation", func() {
@@ -223,6 +231,82 @@ var _ = Describe("GenerateImage VAE tiling", func() {
 
 		Expect(fake.tileSizeCalls).To(BeZero())
 		Expect(fake.overlapCalls).To(BeZero())
+	})
+})
+
+var _ = Describe("GenerateImage cancellation", func() {
+	var fake *fakeSDLib
+
+	BeforeEach(func() {
+		fake = &fakeSDLib{}
+		fake.install()
+	})
+
+	It("does not start when the caller is already gone", func() {
+		calls := 0
+		GenImage = func(uintptr, int, string, float32, string, float32, string, []uintptr, int, *int32) int {
+			calls++
+			return 0
+		}
+		sd := &SDGGML{}
+		Expect(sd.Load(&pb.ModelOptions{})).To(Succeed())
+
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+
+		err := sd.GenerateImage(ctx, &pb.GenerateImageRequest{Width: 64, Height: 64, Dst: filepath.Join(GinkgoT().TempDir(), "out.png")})
+		Expect(err).To(MatchError(context.Canceled))
+		Expect(calls).To(BeZero())
+	})
+
+	It("opens the cancel gate when the caller goes away mid-render", func() {
+		entered := make(chan struct{})
+		GenImage = func(_ uintptr, _ int, _ string, _ float32, _ string, _ float32, _ string, _ []uintptr, _ int, gate *int32) int {
+			Expect(gate).NotTo(BeNil())
+			Expect(atomic.LoadInt32(gate)).To(BeZero(), "the gate must stay closed while the render runs")
+			close(entered)
+			// Stand in for the long blocking sampling call: return as soon as
+			// the gate opens, the way the native side does once it is cancelled.
+			for atomic.LoadInt32(gate) == 0 {
+				time.Sleep(time.Millisecond)
+			}
+			return 2
+		}
+		sd := &SDGGML{}
+		Expect(sd.Load(&pb.ModelOptions{})).To(Succeed())
+
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+
+		done := make(chan error, 1)
+		go func() {
+			done <- sd.GenerateImage(ctx, &pb.GenerateImageRequest{Width: 64, Height: 64, Dst: filepath.Join(GinkgoT().TempDir(), "out.png")})
+		}()
+
+		<-entered
+		cancel()
+
+		var err error
+		Eventually(func() error {
+			select {
+			case err = <-done:
+				return err
+			default:
+				return nil
+			}
+		}, 5*time.Second).ShouldNot(BeNil(), "GenerateImage must return once the gate opens")
+		Expect(status.Code(err)).To(Equal(codes.Canceled))
+	})
+
+	It("reports cancellation when the native side stopped the render", func() {
+		GenImage = func(uintptr, int, string, float32, string, float32, string, []uintptr, int, *int32) int {
+			return 2
+		}
+		sd := &SDGGML{}
+		Expect(sd.Load(&pb.ModelOptions{})).To(Succeed())
+
+		err := sd.GenerateImage(context.Background(), &pb.GenerateImageRequest{Width: 64, Height: 64, Dst: filepath.Join(GinkgoT().TempDir(), "out.png")})
+		Expect(status.Code(err)).To(Equal(codes.Canceled))
 	})
 })
 

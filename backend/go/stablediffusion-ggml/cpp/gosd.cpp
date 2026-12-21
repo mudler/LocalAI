@@ -33,10 +33,56 @@
 #include <signal.h>
 #include <unistd.h>
 #include <sys/wait.h>
+#include <condition_variable>
+#include <mutex>
+#include <thread>
 
 
 
 sd_ctx_t* sd_c;
+// Generation cancellation. Sampling is a blocking native call that cannot be
+// interrupted in place, so Go hands gen_image() a gate it opens when the
+// request's context is done. A watcher thread here waits on that gate and asks
+// upstream to stop, which ends the sampling loop at its next checkpoint instead
+// of rendering an image nobody will read. Upstream resets its own cancel flag
+// when the generation returns.
+//
+// The gate is a plain int owned by Go and only read here, so no C++ object
+// layout crosses the cgo boundary.
+static std::mutex cancel_watcher_mu;
+static std::condition_variable cancel_gate_cv;
+static std::thread cancel_watcher;
+
+// cancel_watch arms a watcher for the generation that is about to start. The
+// watcher asks upstream to cancel as soon as Go opens the gate, which happens
+// when the request's context is done.
+static void cancel_watch(int* gate) {
+    std::lock_guard<std::mutex> lock(cancel_watcher_mu);
+    if (cancel_watcher.joinable())
+        cancel_watcher.join();
+    cancel_watcher = std::thread([gate] {
+        std::unique_lock<std::mutex> lock(cancel_watcher_mu);
+        cancel_gate_cv.wait(lock, [gate] { return *gate != 0; });
+        lock.unlock();
+        fprintf(stderr, "gen_image: cancelling generation\n");
+        sd_cancel_generation(sd_c, SD_CANCEL_ALL);
+    });
+}
+
+// cancel_watch_done opens the gate and waits for the watcher, so the thread
+// never outlives the generation it belongs to. A generation that finished in
+// time calls this too: the watcher wakes, asks an idle context to cancel and
+// returns without touching the model.
+static void cancel_watch_done(int* gate) {
+    {
+        std::lock_guard<std::mutex> lock(cancel_watcher_mu);
+        *gate = 1;
+        cancel_gate_cv.notify_all();
+    }
+    std::lock_guard<std::mutex> lock(cancel_watcher_mu);
+    if (cancel_watcher.joinable())
+        cancel_watcher.join();
+}
 // Moved from the context (load time) to generation time options. The sampler
 // and scheduler are kept as the strings the operator gave; upstream parses
 // them when they are set on the generation options. Empty means "auto".
@@ -833,7 +879,12 @@ static std::unique_ptr<uint8_t, decltype(&free)> load_resized(const char* path, 
     return {buf, free};
 }
 
-int gen_image(gosd_img_gen_params_t *p_raw, int steps, char *dst, float cfg_scale, char *src_image, float strength, char *mask_image, char* ref_images[], int ref_images_count) {
+// gen_image renders one image. cancel is the address of a Go-owned semaphore
+// that Go releases when the request's context is done; a watcher thread here
+// then asks upstream to stop the generation, because the sampling loop is a
+// blocking native call that cannot be interrupted in place. A NULL cancel means
+// nobody is watching and the render always runs to completion.
+int gen_image(gosd_img_gen_params_t *p_raw, int steps, char *dst, float cfg_scale, char *src_image, float strength, char *mask_image, char* ref_images[], int ref_images_count, int* cancel) {
     // The Go side hands over ownership of the parameters.
     std::unique_ptr<gosd_img_gen_params_t> p(p_raw);
 
@@ -939,9 +990,23 @@ int gen_image(gosd_img_gen_params_t *p_raw, int steps, char *dst, float cfg_scal
         }
     }
 
+    // Ask upstream to stop as soon as Go reports the caller is gone.
+    if (cancel != NULL)
+        cancel_watch(cancel);
+
     sd_result_t* generated = nullptr;
     sd_status_t status = sd_generate_image(sd_c, o, &generated);
+
+    // Join the watcher before returning: it must not outlive this call.
+    if (cancel != NULL)
+        cancel_watch_done(cancel);
+
     result_ptr output(generated);
+
+    if (status == SD_STATUS_CANCELLED) {
+        fprintf(stderr, "gen_image: generation cancelled\n");
+        return 2;
+    }
 
     if (status != SD_STATUS_OK || !output || sd_result_get_image_count(output.get()) == 0) {
         fprintf (stderr, "NO results: %s\n", sd_get_last_error());

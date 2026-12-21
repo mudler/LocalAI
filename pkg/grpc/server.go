@@ -194,7 +194,7 @@ func (s *server) GenerateImage(ctx context.Context, in *pb.GenerateImageRequest)
 		s.llm.Lock()
 		defer s.llm.Unlock()
 	}
-	err := s.llm.GenerateImage(in)
+	err := s.llm.GenerateImage(ctx, in)
 	if err != nil {
 		return &pb.Result{Message: fmt.Sprintf("Error generating image: %s", err.Error()), Success: false}, err
 	}
