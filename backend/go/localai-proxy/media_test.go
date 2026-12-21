@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"net/http"
@@ -39,7 +40,7 @@ var _ = Describe("media methods", func() {
 			ref := writeInput("ref.png", "ref-bytes")
 			dst := filepath.Join(GinkgoT().TempDir(), "out.png")
 
-			Expect(p.GenerateImage(&pb.GenerateImageRequest{
+			Expect(p.GenerateImage(context.Background(), &pb.GenerateImageRequest{
 				Width: 64, Height: 32, Step: 20, Seed: 7,
 				PositivePrompt: "a cat", NegativePrompt: "blurry",
 				Src: src, RefImages: []string{ref}, Dst: dst,
@@ -70,7 +71,7 @@ var _ = Describe("media methods", func() {
 			up.script("/generated-images/out.png", scriptedResponse{Status: http.StatusOK, ContentType: "image/png", Body: "downloaded-bytes"})
 			dst := filepath.Join(GinkgoT().TempDir(), "out.png")
 
-			Expect(p.GenerateImage(&pb.GenerateImageRequest{PositivePrompt: "a cat", Dst: dst})).To(Succeed())
+			Expect(p.GenerateImage(context.Background(), &pb.GenerateImageRequest{PositivePrompt: "a cat", Dst: dst})).To(Succeed())
 
 			got, err := os.ReadFile(dst)
 			Expect(err).NotTo(HaveOccurred())
@@ -82,7 +83,7 @@ var _ = Describe("media methods", func() {
 			up.script("/v1/images/generations", scriptedResponse{Status: http.StatusInternalServerError, Body: "boom"})
 			dst := filepath.Join(GinkgoT().TempDir(), "out.png")
 
-			err := p.GenerateImage(&pb.GenerateImageRequest{PositivePrompt: "x", Dst: dst})
+			err := p.GenerateImage(context.Background(), &pb.GenerateImageRequest{PositivePrompt: "x", Dst: dst})
 			Expect(codeOf(err)).To(Equal(codes.Unavailable))
 			Expect(dst).NotTo(BeAnExistingFile())
 		})
@@ -100,7 +101,7 @@ var _ = Describe("media methods", func() {
 			up.script("/generated-images/out.png", scriptedResponse{Status: http.StatusOK, ContentType: "image/png", Body: "downloaded-bytes"})
 			dst := filepath.Join(GinkgoT().TempDir(), "out.png")
 
-			Expect(p.GenerateImage(&pb.GenerateImageRequest{PositivePrompt: "a cat", Dst: dst})).To(Succeed())
+			Expect(p.GenerateImage(context.Background(), &pb.GenerateImageRequest{PositivePrompt: "a cat", Dst: dst})).To(Succeed())
 
 			got, err := os.ReadFile(dst)
 			Expect(err).NotTo(HaveOccurred())
@@ -114,7 +115,7 @@ var _ = Describe("media methods", func() {
 			})
 			dst := filepath.Join(GinkgoT().TempDir(), "out.png")
 
-			err := p.GenerateImage(&pb.GenerateImageRequest{PositivePrompt: "a cat", Dst: dst})
+			err := p.GenerateImage(context.Background(), &pb.GenerateImageRequest{PositivePrompt: "a cat", Dst: dst})
 			Expect(codeOf(err)).To(Equal(codes.InvalidArgument))
 			Expect(dst).NotTo(BeAnExistingFile())
 		})
