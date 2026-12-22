@@ -87,9 +87,9 @@ func (l hostPromptLLM) CreateChatCompletion(ctx context.Context, req openai.Chat
 		if choices := reply.ChatCompletionResponse.Choices; err == nil && len(choices) > 0 {
 			msg := choices[0].Message
 			msg.ReasoningContent = cmp.Or(reply.ReasoningContent, msg.ReasoningContent)
-			l.report(req, msg)
+			l.report(req, choices[0].FinishReason == openai.FinishReasonLength, msg)
 		} else {
-			l.report(req)
+			l.report(req, false)
 		}
 	}
 	return reply, usage, err
@@ -108,7 +108,7 @@ func (l hostPromptStreamingLLM) CreateChatCompletionStream(ctx context.Context, 
 		return events, err
 	}
 	if err != nil {
-		l.report(req)
+		l.report(req, false)
 		return events, err
 	}
 	return l.traceStream(ctx, req, events), nil

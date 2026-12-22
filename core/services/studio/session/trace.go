@@ -14,6 +14,9 @@ import (
 type TraceStep struct {
 	Tools    []openai.Tool                  `json:"tools"`
 	Messages []openai.ChatCompletionMessage `json:"messages"` // request messages, then the reply
+	// Incomplete says that the reply, the last message, failed or was cut
+	// short, so the loop may ask again without it.
+	Incomplete bool `json:"incomplete,omitempty"`
 }
 
 // TurnTrace is what one turn sent to the model. A turn has more than one
@@ -25,8 +28,9 @@ type TurnTrace struct {
 }
 
 // Add records a request and its reply. Each request of a turn repeats the
-// ones before it, so a step that extends the last segment replaces it; the
-// schema of a tool the new request no longer has stays in the segment. A step
+// ones before it, so a step that extends the last segment replaces it, as does
+// one that asks again without a reply that was incomplete; the schema of a
+// tool the new request no longer has stays in the segment. A step
 // that would make the JSON of the trace larger than limit bytes is dropped and
 // the trace is marked Truncated; a truncated trace takes no more steps, so it
 // never has a hole. Data URLs are not kept. Add does not change step.
@@ -36,7 +40,7 @@ func (t *TurnTrace) Add(step TraceStep, limit int) {
 	}
 	step = withoutData(step)
 	segments := slices.Clone(t.Segments)
-	if n := len(segments); n > 0 && extends(step.Messages, segments[n-1].Messages) {
+	if n := len(segments); n > 0 && follows(step.Messages, segments[n-1]) {
 		step.Tools = withEarlierTools(step.Tools, segments[n-1].Tools)
 		segments[n-1] = step
 	} else {
@@ -68,17 +72,27 @@ func withEarlierTools(tools, earlier []openai.Tool) []openai.Tool {
 	return tools
 }
 
+// follows reports whether a request with messages carries on from last.
+func follows(messages []openai.ChatCompletionMessage, last TraceStep) bool {
+	if extends(messages, last.Messages) {
+		return true
+	}
+	return last.Incomplete && len(last.Messages) > 0 && extends(messages, last.Messages[:len(last.Messages)-1])
+}
+
 // extends reports whether messages begins with all of prefix.
 func extends(messages, prefix []openai.ChatCompletionMessage) bool {
 	return len(messages) >= len(prefix) && slices.EqualFunc(messages[:len(prefix)], prefix, sameMessage)
 }
 
 // sameMessage compares what a replayed message keeps. A reply comes back
-// without its reasoning and other extras, so those do not count.
+// without its reasoning and other extras, so those do not count. b is the
+// earlier one: its calls may have no id yet, when the model server sent none
+// and the tool loop named them afterwards.
 func sameMessage(a, b openai.ChatCompletionMessage) bool {
 	return a.Role == b.Role && a.Content == b.Content && a.ToolCallID == b.ToolCallID &&
 		slices.EqualFunc(a.MultiContent, b.MultiContent, samePart) &&
-		slices.EqualFunc(a.ToolCalls, b.ToolCalls, func(x, y openai.ToolCall) bool { return x.ID == y.ID })
+		slices.EqualFunc(a.ToolCalls, b.ToolCalls, func(x, y openai.ToolCall) bool { return y.ID == "" || x.ID == y.ID })
 }
 
 func samePart(a, b openai.ChatMessagePart) bool {
@@ -136,5 +150,5 @@ func withoutData(step TraceStep) TraceStep {
 			m.FunctionCall = &f
 		}
 	}
-	return TraceStep{Tools: tools, Messages: messages}
+	return TraceStep{Tools: tools, Messages: messages, Incomplete: step.Incomplete}
 }

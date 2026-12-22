@@ -18,7 +18,9 @@ import (
 type streamingCallingLLM struct {
 	recordingLLM
 	call string
-	n    int
+	// noIDs leaves the calls without an id, as some model servers do.
+	noIDs bool
+	n     int
 }
 
 func (s *streamingCallingLLM) CreateChatCompletionStream(_ context.Context, req openai.ChatCompletionRequest) (<-chan cogito.StreamEvent, error) {
@@ -41,6 +43,11 @@ func (s *streamingCallingLLM) CreateChatCompletionStream(_ context.Context, req 
 			{Type: cogito.StreamEventToolCall, ToolCallIndex: 0, ToolArgs: `"one"}`},
 			{Type: cogito.StreamEventToolCall, ToolCallIndex: 1, ToolArgs: `{"q":"two"}`},
 			{Type: cogito.StreamEventDone, FinishReason: "tool_calls"},
+		}
+	}
+	if s.noIDs {
+		for i := range events {
+			events[i].ToolCallID = ""
 		}
 	}
 	ch := make(chan cogito.StreamEvent, len(events))
@@ -68,6 +75,12 @@ func (t *traceLog) last() session.TraceStep {
 	defer t.mu.Unlock()
 	Expect(t.steps).ToNot(BeEmpty(), "nothing was traced")
 	return t.steps[len(t.steps)-1]
+}
+
+func (t *traceLog) all() []session.TraceStep {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return append([]session.TraceStep(nil), t.steps...)
 }
 
 // lookup is a host tool whose schema is not in alphabetical order.
@@ -132,20 +145,44 @@ var _ = Describe("the model trace", func() {
 		hs := startLLM(llm, session.HarnessEnv{Tools: []session.Tool{lookup()}, Trace: log.add})
 		send(hs, "find both")
 
-		step := log.last()
-		expectSchemaAsSent(step)
-		assistant := byRole(step, "assistant")
-		Expect(assistant).ToNot(BeEmpty())
-		Expect(assistant[0].ReasoningContent).To(Equal("two calls"))
-		Expect(assistant[0].ToolCalls).To(HaveLen(2))
+		// The first step's reply is the trace's own reassembly; later steps
+		// hold the tool loop's copy of it.
+		steps := log.all()
+		Expect(len(steps)).To(BeNumerically(">=", 2))
+		expectSchemaAsSent(steps[0])
+		reply := steps[0].Messages[len(steps[0].Messages)-1]
+		Expect(reply.Role).To(Equal("assistant"))
+		Expect(reply.ReasoningContent).To(Equal("two calls"))
+		Expect(reply.ToolCalls).To(HaveLen(2))
 		for i, want := range []struct{ id, args string }{{"call-a", `{"q":"one"}`}, {"call-b", `{"q":"two"}`}} {
-			call := assistant[0].ToolCalls[i]
+			call := reply.ToolCalls[i]
 			Expect(call.ID).To(Equal(want.id))
 			Expect(call.Type).To(Equal(openai.ToolTypeFunction))
 			Expect(call.Function.Name).To(Equal("lookup"))
 			Expect(call.Function.Arguments).To(Equal(want.args))
 		}
+		step := log.last()
 		Expect(byRole(step, "tool")).To(HaveLen(2))
 		Expect(step.Messages[len(step.Messages)-1].Content).To(Equal("all done"))
 	})
+
+	DescribeTable("keeps a tool turn in one segment",
+		func(llm cogito.LLM) {
+			log := &traceLog{}
+			send(startLLM(llm, session.HarnessEnv{Tools: []session.Tool{lookup()}, Trace: log.add}), "find it")
+
+			steps := log.all()
+			Expect(len(steps)).To(BeNumerically(">=", 2))
+			trace := session.TurnTrace{Turn: 1}
+			for _, s := range steps {
+				trace.Add(s, 4<<20)
+			}
+			Expect(trace.Truncated).To(BeFalse())
+			Expect(trace.Segments).To(HaveLen(1))
+			Expect(byRole(trace.Segments[0], "tool")).ToNot(BeEmpty())
+		},
+		Entry("not streamed", &callingLLM{call: "lookup", args: `{"q":"x"}`}),
+		Entry("streamed", &streamingCallingLLM{call: "lookup"}),
+		Entry("streamed, calls with no id", &streamingCallingLLM{call: "lookup", noIDs: true}),
+	)
 })

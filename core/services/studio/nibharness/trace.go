@@ -6,15 +6,25 @@ import (
 	"strings"
 
 	"github.com/mudler/cogito"
+	"github.com/mudler/xlog"
 	"github.com/sashabaranov/go-openai"
 
 	"github.com/mudler/LocalAI/core/services/studio/session"
 )
 
 // report tells the trace what a request sent and, when the model answered,
-// what it got back.
-func (l hostPromptLLM) report(req openai.ChatCompletionRequest, reply ...openai.ChatCompletionMessage) {
-	l.trace(session.TraceStep{Tools: req.Tools, Messages: append(slices.Clip(req.Messages), reply...)})
+// what it got back. cut says that the reply failed or did not end. A panic of
+// the trace is logged: a record must not fail the model call.
+func (l hostPromptLLM) report(req openai.ChatCompletionRequest, cut bool, reply ...openai.ChatCompletionMessage) {
+	defer func() {
+		if r := recover(); r != nil {
+			xlog.Error("nib: the model trace panicked", "panic", r)
+		}
+	}()
+	step := session.TraceStep{Tools: req.Tools, Messages: append(slices.Clip(req.Messages), reply...)}
+	// The tool loop also asks again after a reply with no text and no call.
+	step.Incomplete = len(reply) > 0 && (cut || reply[0].Content == "" && len(reply[0].ToolCalls) == 0)
+	l.trace(step)
 }
 
 // traceStream forwards events and reports the request once, with the reply
@@ -23,11 +33,11 @@ func (l hostPromptLLM) traceStream(ctx context.Context, req openai.ChatCompletio
 	out := make(chan cogito.StreamEvent, cap(events))
 	go func() {
 		var reply streamedReply
-		reported := false
+		reported, cut := false, true
 		report := func() {
 			if !reported {
 				reported = true
-				l.report(req, reply.messages()...)
+				l.report(req, cut, reply.messages()...)
 			}
 		}
 		// The consumer stops reading when ctx ends. The model's client can be
@@ -54,6 +64,9 @@ func (l hostPromptLLM) traceStream(ctx context.Context, req openai.ChatCompletio
 			}
 			if !reported {
 				reply.add(ev)
+				if ev.Type == cogito.StreamEventDone {
+					cut = ev.FinishReason == string(openai.FinishReasonLength)
+				}
 				// Before the event is forwarded: the turn can end as soon as
 				// the consumer sees it.
 				if ev.Type == cogito.StreamEventDone || ev.Type == cogito.StreamEventError {

@@ -51,6 +51,47 @@ var _ = Describe("TurnTrace.Add", func() {
 		Entry("another role", sys, msg("assistant", "hi"), reply1, tool),
 	)
 
+	It("takes a reply whose calls had no id yet", func() {
+		t := session.TurnTrace{Turn: 1}
+		unnamed := reply1
+		unnamed.ToolCalls = []openai.ToolCall{{Type: openai.ToolTypeFunction, Function: call.Function}}
+		t.Add(step(sys, user, unnamed), limit)
+		t.Add(step(sys, user, reply1, tool, reply2), limit)
+		Expect(t.Segments).To(HaveLen(1))
+		Expect(t.Segments[0].Messages[2].ToolCalls[0].ID).To(Equal("call-1"))
+	})
+
+	It("does not take a call that lost its id", func() {
+		t := session.TurnTrace{Turn: 1}
+		t.Add(step(sys, user, reply1), limit)
+		t.Add(step(sys, user, openai.ChatCompletionMessage{Role: "assistant", ToolCalls: []openai.ToolCall{{}}}, tool), limit)
+		Expect(t.Segments).To(HaveLen(2))
+	})
+
+	incomplete := func(ms ...openai.ChatCompletionMessage) session.TraceStep {
+		return session.TraceStep{Messages: ms, Incomplete: true}
+	}
+
+	DescribeTable("replaces a failed reply when the request is made again",
+		func(retry ...openai.ChatCompletionMessage) {
+			t := session.TurnTrace{Turn: 1}
+			t.Add(incomplete(sys, user, msg("assistant", "par")), limit)
+			t.Add(step(retry...), limit)
+			Expect(t.Segments).To(Equal([]session.TraceStep{step(retry...)}))
+		},
+		Entry("and fails with no reply", sys, user),
+		Entry("and is answered", sys, user, reply2),
+		Entry("with more after it", sys, user, msg("user", "go on"), reply2),
+	)
+
+	It("starts a segment when the history was rewritten after a failed reply", func() {
+		t := session.TurnTrace{Turn: 1}
+		t.Add(incomplete(sys, user, msg("assistant", "par")), limit)
+		t.Add(step(sys, msg("system", "summary"), reply2), limit)
+		Expect(t.Segments).To(HaveLen(2))
+		Expect(t.Segments[0].Incomplete).To(BeTrue())
+	})
+
 	It("stops at the limit", func() {
 		t := session.TurnTrace{Turn: 1}
 		t.Add(step(msg("user", strings.Repeat("x", 300))), 200)
