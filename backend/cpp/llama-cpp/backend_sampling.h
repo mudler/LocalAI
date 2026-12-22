@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
+#include <vector>
 #include <optional>
 #include <string>
 
@@ -66,9 +68,18 @@ struct backend_sampling_chain {
     bool top_n_sigma      = false; // top-n-sigma sampler
     bool mirostat         = false; // mirostat 1 or 2
     bool adaptive_p       = false; // adaptive-p sampler
-    bool logit_bias       = false; // logit bias, ignore_eos included
+    bool logit_bias       = false; // a logit bias that is not a ban (ignore_eos is one)
     bool probabilities    = false; // n_probs above 0
 };
+
+// backend_sampling_bans_only is true when every logit bias of a request bans
+// its token (bias minus infinity). ignore_eos makes such a bias for the
+// end-of-generation tokens. The backend adds the same sparse bias to the
+// logits before the argmax, so a ban gives the token the host gives; any
+// other bias keeps the host path.
+inline bool backend_sampling_bans_only(const std::vector<float> & biases) {
+    return std::all_of(biases.begin(), biases.end(), [](float b) { return std::isinf(b) && b < 0.0f; });
+}
 
 // backend_sampling_greedy_chain is true when the whole chain of the request
 // leaves the maximum of the logits as the token, so the backend argmax equals

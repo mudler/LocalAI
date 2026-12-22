@@ -66,6 +66,11 @@ int main() {
     check(use_backend_sampling(low, plain, 1), "threshold 0 counts as 1");
     check(!use_backend_sampling(low, plain, 0), "no request running");
 
+    check(backend_sampling_bans_only({}), "no bias bans only");
+    check(backend_sampling_bans_only({-INFINITY, -INFINITY}), "bans only");
+    check(!backend_sampling_bans_only({-INFINITY, -5.0f}), "a bias of minus five is no ban");
+    check(!backend_sampling_bans_only({INFINITY}), "a bias of plus infinity is no ban");
+
     // A greedy request with a plain chain takes the backend from one request on.
     backend_sampling_request greedy;
     greedy.greedy_chain = true;

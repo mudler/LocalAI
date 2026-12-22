@@ -374,7 +374,14 @@ static void apply_backend_sampling(TaskParams & p, int n_parallel) {
     chain.top_n_sigma   = s.top_n_sigma >= 0.0f;
     chain.mirostat      = s.mirostat != 0;
     chain.adaptive_p    = s.adaptive_target >= 0.0f;
-    chain.logit_bias    = !s.logit_bias.empty();
+    {
+        // ignore_eos is a ban of the end tokens: the backend gives the same token (backend_sampling.h)
+        std::vector<float> biases;
+        for (const auto & b : s.logit_bias) {
+            biases.push_back(b.bias);
+        }
+        chain.logit_bias = !llama_grpc::backend_sampling_bans_only(biases);
+    }
     chain.probabilities = s.n_probs > 0;
     req.greedy_chain = llama_grpc::backend_sampling_greedy_chain(chain);
 
