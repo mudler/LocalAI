@@ -321,29 +321,30 @@ export function createAddonsCatalogAdapter(api, { pageSize = 24 } = {}) {
     // The built-in skills the add-on replaces (xlsx, say), for the same warning.
     skillShadows: Array.isArray(release.skillShadows) ? release.skillShadows : [],
   })
+  async function search(kind, query, signal) {
+    const offset = ((Number(query?.page) || 1) - 1) * pageSize
+    const payload = await api.dispatch({
+      operationId: newOperationId(),
+      action: 'catalog-search',
+      args: { text: query?.text || '', kind, sourceId: query?.sourceId || '', offset, limit: pageSize },
+    }, signal)
+    const releases = (Array.isArray(payload?.releases) ? payload.releases : []).filter(r =>
+      (r.kind || 'addon') === kind && (kind !== 'backend' || !query?.sourceId || r.sourceId === query.sourceId))
+    // The libraries the owner could not read. The entries of the others are
+    // in the page; each failed one says why, and when it last loaded.
+    const failed = (Array.isArray(payload?.failed) ? payload.failed : []).map(f => ({
+      sourceId: String(f?.sourceId || ''),
+      name: String(f?.name || f?.sourceId || ''),
+      error: String(f?.error || ''),
+      lastSuccess: f?.lastSuccess || '',
+    }))
+    return { entries: releases.map(toEntry), total: Number(payload?.total) || 0, offset, failed }
+  }
   return {
     kind: 'addons',
     pageSize,
-    async search(query, signal) {
-      const offset = ((Number(query?.page) || 1) - 1) * pageSize
-      const payload = await api.dispatch({
-        operationId: newOperationId(),
-        action: 'catalog-search',
-        args: { text: query?.text || '', kind: 'addon', sourceId: query?.sourceId || '', offset, limit: pageSize },
-      }, signal)
-      // Backends belong to the Backends page. The request asks for add-ons
-      // only; an entry that still says it is a backend is dropped here too.
-      const releases = (Array.isArray(payload?.releases) ? payload.releases : []).filter(r => !r.kind || r.kind === 'addon')
-      // The libraries the owner could not read. The entries of the others are
-      // in the page; each failed one says why, and when it last loaded.
-      const failed = (Array.isArray(payload?.failed) ? payload.failed : []).map(f => ({
-        sourceId: String(f?.sourceId || ''),
-        name: String(f?.name || f?.sourceId || ''),
-        error: String(f?.error || ''),
-        lastSuccess: f?.lastSuccess || '',
-      }))
-      return { entries: releases.map(toEntry), total: Number(payload?.total) || 0, offset, failed }
-    },
+    search: (query, signal) => search('addon', query, signal),
+    searchBackends: (query, signal) => search('backend', query, signal),
     async details(key, signal) {
       const [sourceId, addonId, version] = String(key).split('/')
       const payload = await api.dispatch({

@@ -809,3 +809,27 @@ test('addons: every locale words the source warning with the library name and no
     assert.ok(!/[<>]/.test(text), lang)
   }
 })
+
+test('backend searches request only the selected library and keep entries out of add-ons', async () => {
+  const controller = new AbortController()
+  const api = {
+    async dispatch({ action, args }, signal) {
+      assert.equal(action, 'catalog-search')
+      assert.equal(signal, controller.signal)
+      assert.deepEqual(args, { kind: 'backend', sourceId: 'custom', text: 'cpu', offset: 10, limit: 10 })
+      return {
+        total: 11,
+        releases: [
+          { kind: 'backend', sourceId: 'custom', id: 'cpu', version: 'v1' },
+          { kind: 'backend', sourceId: 'another', id: 'cpu', version: 'v1' },
+          { kind: 'addon', sourceId: 'custom', id: 'cpu', version: 'v1' },
+        ],
+      }
+    },
+  }
+  const adapter = createAddonsCatalogAdapter(api, { pageSize: 10 })
+  const page = await adapter.searchBackends({ sourceId: 'custom', text: 'cpu', page: 2 }, controller.signal)
+  assert.deepEqual(page.entries.map(e => e.key), ['custom/cpu/v1'])
+  assert.equal(page.total, 11)
+  assert.equal(page.offset, 10)
+})
