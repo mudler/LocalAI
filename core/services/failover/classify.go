@@ -64,7 +64,7 @@ func IsRetryable(err error, status int) bool {
 	msg := err.Error()
 	if m := upstreamStatusRe.FindStringSubmatch(msg); m != nil {
 		code, _ := strconv.Atoi(m[1])
-		return retryableStatus(code)
+		return retryableStatus(code) || IsUpstreamRefusal(code, msg)
 	}
 	// Anything else is usually a dial or load failure of this target.
 	return !isRequestError(msg)
@@ -85,6 +85,41 @@ func IsCapabilityGap(err error) bool {
 	}
 	st, ok := grpcstatus.FromError(err)
 	return ok && st.Code() == codes.Unimplemented
+}
+
+// IsUpstreamRefusal reports an answer of a remote provider, relayed by a
+// cloud-proxy model, that refuses this target rather than the request: the
+// account has no credit left or reached a spend limit, the key is not valid or
+// lacks the permission, or the provider rate-limits the account. Another target
+// of the chain, another provider or a local model, can serve the same request,
+// so the chain moves on. status is the upstream's HTTP status, body its answer.
+//
+// A 400 is a refusal only when it names a credit or spend limit: providers
+// answer an exhausted spend limit with a 400 (Anthropic), but a 400 usually
+// means a malformed request, which the next target would reject as well.
+func IsUpstreamRefusal(status int, body string) bool {
+	switch status {
+	case http.StatusUnauthorized, http.StatusPaymentRequired, http.StatusForbidden, http.StatusTooManyRequests:
+		return true
+	case http.StatusBadRequest:
+		b := strings.ToLower(body)
+		for _, m := range upstreamLimitMarkers {
+			if strings.Contains(b, m) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// Phrases of a 400 that refuses the account, not the request.
+var upstreamLimitMarkers = []string{
+	"credit balance",
+	"usage limit",
+	"spend limit",
+	"spending limit",
+	"billing",
+	"insufficient_quota",
 }
 
 func retryableStatus(code int) bool {
