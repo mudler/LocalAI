@@ -3559,7 +3559,26 @@
           "gives the model the message of a turn that died before it checkpointed",
           "lets an open of the running chat through, without a second harness",
           "starts the harness at a plain open of an idle chat that was opened deferred",
-          "does not make one chat wait for the open of another"
+          "does not make one chat wait for the open of another",
+          "replaces the last segment when the request extends it",
+          "summarised",
+          "shorter",
+          "another tool call id",
+          "another role",
+          "takes a reply whose calls had no id yet",
+          "does not take a call that lost its id",
+          "and fails with no reply",
+          "and is answered",
+          "with more after it",
+          "starts a segment when the history was rewritten after a failed reply",
+          "stops at the limit",
+          "applies the limit to the whole trace",
+          "omits data URLs",
+          "keeps the schemas of the tools that a later request no longer has",
+          "counts the kept schemas against the limit",
+          "omits data URLs in a refusal and in escaped JSON",
+          "does not take a call of another tool for one that had no id yet",
+          "keeps its own copy of the tools"
         ]
       }
     ]
