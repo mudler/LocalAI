@@ -110,6 +110,7 @@ description. `patch` ignores all of it.
 | `0150-cuda-mxfp4-gb10.patch` | Experimental CUDA single-token MXFP4 expert projections on GB10. Off by default. Enable with `LLAMA_LOCALAI_MXFP4_GB10=1` or `localai_mxfp4_gb10:true`. A different reduction order can change the output. |
 | `0152-cuda-moe-groups-nvfp4-tile.patch` | CUDA, the full-MMQ tile of 0121: NVFP4 experts keep the upstream tile width for every token count. The 16 column tile cost 12% to 15% of the decode speed of MTP drafting with 8 streams (24 to 40 verify tokens a step) of Qwen4-35B-A3B NVFP4 on Jetson Thor, against stock llama.cpp. The tile width changes no bit of the result. No switch: `localai_moe_groups` still turns the rest of 0121 on and off. Rules below. |
 | `0153-cuda-pdl-stage-column-cap.patch` | CUDA, the weight staging of 0014: a matmul stages its weights before the PDL wait only when dst has 4 columns or less (tokens of the step for `MUL_MAT_ID`). With 8 streams of plain decoding on Jetson Thor the staging cost 1.2% against stock llama.cpp; with 4 or fewer streams it gains or is neutral. The sums are unchanged, so the output is bit-identical. `LLAMA_LOCALAI_PDL_STAGE_MAX_COLS=0` removes the limit (backend-only A/B switch, no model option). Rules below. |
+| `0220-cuda-greedy-rows-one-to-eight.patch` | CUDA, plain greedy decode of 1 to 8 rows. Extends 0108: the device picks the token IDs for 1 to 8 rows (0108: 4 to 8) on every NVIDIA card from compute capability 8.0 (0108: 8.0 and 12.0 only), so one stream and the GB10 and Jetson Thor take it too. The reduction kernels are those of 0108. The switch of 0021 and 0108 (`LLAMA_LOCALAI_FAST_SAMPLE`) turns it off. `LLAMA_LOCALAI_GREEDY_ROWS_MIN` raises the lower bound of the row range, for A/B tests only (4 is the range of 0108, 9 turns the device IDs off). Rules below. |
 | `ggml-ext/core/localai-ext-switches.h` | The ggml extension (`ggml-ext/`, our own source files, not a patch) and its first operation `localai.hc.pre`, CUDA, prompt processing (32 tokens or more) of qwen4exp (Qwen4) models whose hyper-connection mix has split `hc_*_down` and `hc_*_inject` tensors (the public NVFP4 file). The model builder emits one node for the norm, the down and inject matmuls, the silu, the gate and the stream mix, in place of the upstream nodes. Output equal to the upstream nodes on GB10 and Jetson Thor (the arithmetic of 0097 and 0117 and the matmul of the MMQ path). Automatic when unset: on for NVIDIA GB10 and Jetson Thor. `LLAMA_LOCALAI_EXT_HC_PRE=0` (`localai_ext_hc_pre:false`) builds the upstream nodes, `LLAMA_LOCALAI_EXT_HC_PRE=1` (`localai_ext_hc_pre:true`) runs it on every NVIDIA GPU. Files with the merged `hc_*_down_inject` tensor keep 0097, 0116 and 0117 unless `LLAMA_LOCALAI_EXT_IMPL=hc.pre:new` asks for the new node. Rules below. |
 | `0144-kv-cache-swa-cache-types.patch` | Carry of ggml-org/llama.cpp#35154 (open, head `e09483ccbf39153b8b8825586cb5d0bf7006d7dc`): `--cache-type-k-swa` and `--cache-type-v-swa` give the sliding-window layers their own K and V cache types (Muse Glimmer 1.5, DeepSeek V4.1). The whole pull request with its tests and docs. **Drop it when the pin contains #35154.** |
 
@@ -7582,3 +7583,21 @@ Scope: the CUDA backend, `localai_pdl_stage_cols` in
   changes it for A/B tests; 0 removes it. There is no model option: the existing
   `localai_pdl_stage` still turns the whole staging off.
 - The arithmetic and the summation order are unchanged: bit-identical.
+## Rules for 0220 (greedy token IDs on the device for 1 to 8 rows)
+
+Scope: `src/llama-ext.h`, `src/llama-context.cpp`, `tools/server/server-context.cpp` and
+`ggml/src/ggml-cuda/ggml-cuda.cu`. Four numbers change from 0108: the lowest row count (4 to 1),
+the compute capability test (8.0 and 12.0 only, to 8.0 and above), and the same bound in the
+server and in the context.
+
+- Every other condition of 0108 holds: a greedy chain that qualifies for 0021, a vocabulary of
+  248,320 tokens, one CUDA GPU, no sampler on the backend, no probabilities, no grammar, no logit
+  bias, no embeddings, and no drafting unless the drafter pauses. A tie for first place, a
+  non-finite winner or a NaN restores the full transfer.
+- The host path stays the fallback. `LLAMA_LOCALAI_FAST_SAMPLE=0` turns 0021, 0108 and 0220 off.
+- A request that runs on the backend sampler (`backend_sampling`) does not use this path. Which of
+  the two is faster at one to three streams has to be measured per device. The server policy in
+  `backend_sampling.h` picks the backend sampler for a greedy request that runs alone.
+- Run `bash tests/greedy-rows.sh llama.cpp sm_121` (or `sm_80`, `sm_110`, `sm_120`) after
+  `prepare.sh`. It now tests 1 to 8 rows against the CPU argmax of 0021.
+

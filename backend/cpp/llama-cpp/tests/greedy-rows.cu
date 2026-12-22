@@ -36,7 +36,7 @@ int main() {
     check(cudaMalloc(&ids, 8*sizeof(int)));
     std::mt19937 gen(37);
 
-    for (int rows = 4; rows <= 8; ++rows) {
+    for (int rows = 1; rows <= 8; ++rows) {
         std::vector<float> batch(rows*vocab);
         int result[8];
         int fallback = 0;

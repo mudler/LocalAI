@@ -49,6 +49,7 @@ func envReads(src string) []string {
 // editor control. Each entry explains why the variable is omitted.
 var notSwitches = map[string]string{
 	"LLAMA_LOCALAI_GLUE_TRACE":               "prints a count of the glue fusions that ran, for debugging and tests",
+	"LLAMA_LOCALAI_GREEDY_ROWS_MIN":          "raises the lowest row count of the greedy token IDs on the device (0220, 1 to 8; 9 turns them off), for A/B tests; the switch of 0021 and 0108 turns the path off",
 	"LLAMA_LOCALAI_CKPT_FORK":                "backend-only A/B switch for checkpoint forks in the RAM prompt cache (0101 has no model option)",
 	"LLAMA_LOCALAI_FIT_STREAM":               "the instance default of the disk streaming mode; the model option fit_stream sets the field, which wins",
 	"LLAMA_LOCALAI_DFLASH_TAP":               "keeps the layer input for a Qwen4 DFlash2 drafter that has no target_feature_tap key (0136), for A/B tests and to go back",
