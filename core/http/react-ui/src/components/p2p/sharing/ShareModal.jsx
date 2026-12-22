@@ -54,20 +54,20 @@ export default function ShareModal({ share = null, initialKind = 'folder', onClo
         : await p2pSharesApi.create(createBody(form))
       onDone(out, editing)
     } catch (err) {
-      setError(t('sharing.modal.failed', { message: err?.message || '' }))
+      setError(t('center.modal.failed', { message: err?.message || '' }))
       setBusy(false)
     }
   }
 
   return (
     <Dialog
-      wide title={editing ? t('sharing.modal.titleEdit', { name: share.name }) : t('sharing.modal.titleNew')}
-      onClose={onClose} pending={busy} closeLabel={t('sharing.modal.close')} labelId={`${uid}-title`} testId="sharing-modal"
+      wide title={editing ? t('center.modal.titleEdit', { name: share.name }) : t('center.modal.titleNew')}
+      onClose={onClose} pending={busy} closeLabel={t('center.modal.close')} labelId={`${uid}-title`} testId="sharing-modal"
       foot={(
         <>
-          <Button onClick={onClose} disabled={busy}>{t('sharing.modal.cancel')}</Button>
+          <Button onClick={onClose} disabled={busy}>{t('center.modal.cancel')}</Button>
           <Button variant="primary" busy={busy} disabled={Boolean(problem)} onClick={save} data-testid="sharing-modal-save">
-            {t(editing ? 'sharing.modal.save' : 'sharing.modal.create')}
+            {t(editing ? 'center.modal.save' : 'center.modal.create')}
           </Button>
         </>
       )}
@@ -75,39 +75,39 @@ export default function ShareModal({ share = null, initialKind = 'folder', onClo
       <div className="sharing-form">
         {!editing && (
           <fieldset className="sharing-field">
-            <legend className="dk-label">{t('sharing.modal.kind')}</legend>
+            <legend className="dk-label">{t('center.modal.kind')}</legend>
             <Segmented
-              mode="radio" label={t('sharing.modal.kind')} value={form.kind} onChange={pickKind} itemTestId="sharing-kind-"
-              options={SHARE_KINDS.map(k => ({ id: k, label: t(`sharing.kind.${k}.title`) }))}
+              mode="radio" label={t('center.modal.kind')} value={form.kind} onChange={pickKind} itemTestId="sharing-kind-"
+              options={SHARE_KINDS.map(k => ({ id: k, label: t(`center.kind.${k}.title`) }))}
             />
-            <p className="dk-hint" data-testid="sharing-kind-body">{t(`sharing.kind.${form.kind}.body`)}</p>
+            <p className="dk-hint" data-testid="sharing-kind-body">{t(`center.kind.${form.kind}.body`)}</p>
           </fieldset>
         )}
 
         {!editing && form.kind === 'folder' && (
           <div className="sharing-field">
-            <label className="dk-label" htmlFor={`${uid}-path`}>{t('sharing.modal.folderPath')}</label>
+            <label className="dk-label" htmlFor={`${uid}-path`}>{t('center.modal.folderPath')}</label>
             <input
               id={`${uid}-path`} className="dk-input dk-mono" autoComplete="off" spellCheck={false} data-autofocus
-              value={form.ref} placeholder={t('sharing.modal.folderPlaceholder')} onChange={e => set({ ref: e.target.value })}
+              value={form.ref} placeholder={t('center.modal.folderPlaceholder')} onChange={e => set({ ref: e.target.value })}
               aria-describedby={`${uid}-path-hint`} data-testid="sharing-modal-path"
             />
-            <p className="dk-hint" id={`${uid}-path-hint`}>{t('sharing.modal.folderHint')}</p>
+            <p className="dk-hint" id={`${uid}-path-hint`}>{t('center.modal.folderHint')}</p>
           </div>
         )}
 
         {!editing && form.kind !== 'folder' && (
           <div className="sharing-field">
-            <label className="dk-label" htmlFor={`${uid}-ref`}>{t('sharing.modal.resource')}</label>
+            <label className="dk-label" htmlFor={`${uid}-ref`}>{t('center.modal.resource')}</label>
             {res.status === 'loading' && <SkeletonRows count={1} />}
-            {res.status === 'error' && <Callout tone="error" role="alert">{t('sharing.loadFailed')}</Callout>}
-            {res.status === 'ready' && options.length === 0 && <p className="dk-hint">{t('sharing.modal.noOptions')}</p>}
+            {res.status === 'error' && <Callout tone="error" role="alert">{t('center.loadFailed')}</Callout>}
+            {res.status === 'ready' && options.length === 0 && <p className="dk-hint">{t('center.modal.noOptions')}</p>}
             {res.status === 'ready' && options.length > 0 && (
               <div className="dk-select-wrap">
                 <select id={`${uid}-ref`} className="dk-select" value={form.ref} onChange={e => set({ ref: e.target.value })} data-testid="sharing-modal-resource">
-                  <option value="">{t('sharing.modal.pick')}</option>
+                  <option value="">{t('center.modal.pick')}</option>
                   {options.map(o => (
-                    <option key={o.ref} value={o.ref}>{o.name}{o.shared ? ` (${t('sharing.modal.alreadyShared')})` : ''}</option>
+                    <option key={o.ref} value={o.ref}>{o.name}{o.shared ? ` (${t('center.modal.alreadyShared')})` : ''}</option>
                   ))}
                 </select>
               </div>
@@ -116,25 +116,25 @@ export default function ShareModal({ share = null, initialKind = 'folder', onClo
         )}
 
         <div className="sharing-field">
-          <label className="dk-label" htmlFor={`${uid}-name`}>{t('sharing.modal.name')}</label>
+          <label className="dk-label" htmlFor={`${uid}-name`}>{t('center.modal.name')}</label>
           <input
             id={`${uid}-name`} className="dk-input" autoComplete="off" maxLength={64}
-            value={form.name} placeholder={chosen?.name || t('sharing.modal.namePlaceholder')} onChange={e => set({ name: e.target.value })}
+            value={form.name} placeholder={chosen?.name || t('center.modal.namePlaceholder')} onChange={e => set({ name: e.target.value })}
             data-testid="sharing-modal-name"
           />
         </div>
 
         <fieldset className="sharing-field">
-          <legend className="dk-label">{t('sharing.modal.audience')}</legend>
+          <legend className="dk-label">{t('center.modal.audience')}</legend>
           <Segmented
-            mode="radio" label={t('sharing.modal.audience')} value={form.audience.mode} itemTestId="sharing-audience-"
+            mode="radio" label={t('center.modal.audience')} value={form.audience.mode} itemTestId="sharing-audience-"
             onChange={mode => set({ audience: { ...form.audience, mode } })}
-            options={AUDIENCES.map(a => ({ id: a, label: t(`sharing.audience.${a}`) }))}
+            options={AUDIENCES.map(a => ({ id: a, label: t(`center.audience.${a}`) }))}
           />
-          <p className="dk-hint">{t('sharing.modal.audienceHint')}</p>
-          {key && res.status === 'ready' && choices.length === 0 && <p className="dk-hint" data-testid="sharing-audience-none">{t('sharing.audience.none')}</p>}
+          <p className="dk-hint">{t('center.modal.audienceHint')}</p>
+          {key && res.status === 'ready' && choices.length === 0 && <p className="dk-hint" data-testid="sharing-audience-none">{t('center.audience.none')}</p>}
           {key && choices.length > 0 && (
-            <ul className="sharing-checks" aria-label={t(`sharing.audience.${form.audience.mode}`)} data-testid="sharing-audience-list">
+            <ul className="sharing-checks" aria-label={t(`center.audience.${form.audience.mode}`)} data-testid="sharing-audience-list">
               {choices.map(c => (
                 <li key={c.id}>
                   <label className="sharing-check">
@@ -146,20 +146,20 @@ export default function ShareModal({ share = null, initialKind = 'folder', onClo
             </ul>
           )}
           {form.audience.mode === 'groups' && (
-            <a className="sharing-link" href="/app/p2p/groups">{t('sharing.audience.editGroups')}</a>
+            <a className="sharing-link" href="/app/p2p/groups">{t('center.audience.editGroups')}</a>
           )}
         </fieldset>
 
         <div className="sharing-field">
-          <span className="dk-label">{t('sharing.modal.access')}</span>
-          <p className="sharing-access" data-testid="sharing-modal-access">{t(`sharing.access.${KIND_ACCESS[form.kind]}`)}</p>
+          <span className="dk-label">{t('center.modal.access')}</span>
+          <p className="sharing-access" data-testid="sharing-modal-access">{t(`center.access.${KIND_ACCESS[form.kind]}`)}</p>
         </div>
 
         {form.kind === 'agent' && (chosen || editing) && (
           <fieldset className="sharing-field">
-            <legend className="dk-label">{t('sharing.modal.tools')}</legend>
-            <p className="dk-hint">{t('sharing.modal.toolsHint')}</p>
-            {((chosen?.tools) || options.find(o => o.ref === form.ref)?.tools || []).length === 0 && <p className="dk-hint">{t('sharing.modal.noAgentTools')}</p>}
+            <legend className="dk-label">{t('center.modal.tools')}</legend>
+            <p className="dk-hint">{t('center.modal.toolsHint')}</p>
+            {((chosen?.tools) || options.find(o => o.ref === form.ref)?.tools || []).length === 0 && <p className="dk-hint">{t('center.modal.noAgentTools')}</p>}
             <ul className="sharing-checks" data-testid="sharing-tools">
               {(chosen?.tools || options.find(o => o.ref === form.ref)?.tools || []).map(tool => (
                 <li key={tool.id}>
@@ -175,28 +175,28 @@ export default function ShareModal({ share = null, initialKind = 'folder', onClo
 
         {form.kind === 'worker' && !editing && (
           <fieldset className="sharing-field">
-            <legend className="dk-label">{t('sharing.modal.caps')}</legend>
+            <legend className="dk-label">{t('center.modal.caps')}</legend>
             <div className="sharing-caps">
               <label className="sharing-cap">
-                <span className="dk-label">{t('sharing.modal.maxVram')}</span>
+                <span className="dk-label">{t('center.modal.maxVram')}</span>
                 <input className="dk-input" type="number" min="0" inputMode="numeric" value={form.caps.max_vram_gb}
                   onChange={e => set({ caps: { ...form.caps, max_vram_gb: e.target.value } })} data-testid="sharing-cap-vram" />
               </label>
               <label className="sharing-cap">
-                <span className="dk-label">{t('sharing.modal.maxParallel')}</span>
+                <span className="dk-label">{t('center.modal.maxParallel')}</span>
                 <input className="dk-input" type="number" min="0" inputMode="numeric" value={form.caps.max_parallel}
                   onChange={e => set({ caps: { ...form.caps, max_parallel: e.target.value } })} data-testid="sharing-cap-parallel" />
               </label>
             </div>
-            <p className="dk-hint">{t('sharing.modal.capsHint')}</p>
+            <p className="dk-hint">{t('center.modal.capsHint')}</p>
             <label className="sharing-check">
               <input className="dk-check" type="checkbox" checked={form.autoApprove} onChange={e => set({ autoApprove: e.target.checked })} />
-              <span>{t('sharing.modal.autoApprove')}</span>
+              <span>{t('center.modal.autoApprove')}</span>
             </label>
           </fieldset>
         )}
 
-        {problem && <p className="dk-hint" data-testid="sharing-modal-problem">{t(`sharing.modal.problem.${problem}`)}</p>}
+        {problem && <p className="dk-hint" data-testid="sharing-modal-problem">{t(`center.modal.problem.${problem}`)}</p>}
         {error && <Callout tone="error" role="alert" testId="sharing-modal-error">{error}</Callout>}
       </div>
     </Dialog>
