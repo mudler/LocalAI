@@ -82608,6 +82608,7 @@
     - llm
     - gguf
     - deepseek
+    - dflash
   files:
     - filename: llama-cpp/models/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00001-of-00009.gguf
       sha256: e2fde950acb6b31e84794cb4430c167704cd87d0205842b1820b52ac3e6026db
@@ -82759,6 +82760,7 @@
     - gguf
     - code
     - reasoning
+    - mtp
   files:
     - filename: llama-cpp/models/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF-Q4_K_M/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF-Q4_K_M.gguf
       sha256: a4190e24de5923275d6521e2587f9408b363cafb4348f3d8f4f2ab4f203cf00d
@@ -82817,6 +82819,7 @@
     - llm
     - gguf
     - reasoning
+    - mtp
   files:
     - filename: llama-cpp/models/Swift-Qwen4-35B-A3B-GSQ-RCO-Q2_K_XL/Swift-Qwen4-35B-A3B-GSQ-RCO-Q2_K_XL-00001-of-00002.gguf
       sha256: 37cf8b02c016857770d81d35972101ca27f08c6a6652ff1df576fdd6610c6ea4
@@ -82936,6 +82939,7 @@
     - llm
     - gguf
     - reasoning
+    - mtp
   files:
     - filename: llama-cpp/models/Swift-Qwen4-35B-A3B-Q4_K_M/Swift-Qwen4-35B-A3B-Q4_K_M-00001-of-00002.gguf
       sha256: 0ff258f1acaa79f95d713c1e2b9fdb20bbe8d149ec5928cb4d30a5882916961a
@@ -83000,6 +83004,7 @@
     - llm
     - gguf
     - mistral
+    - mtp
   files:
     - filename: llama-cpp/models/NemoChonk-Nano-95B-A7B-Preview-UD-Q8_K_XL/NemoChonk-Nano-95B-A7B-Preview-UD-Q8_K_XL-00001-of-00002.gguf
       sha256: 6ec65a7884ab65aa334d30bdfd8f918a779ee9d35745221f1950abf883701392
@@ -83054,6 +83059,7 @@
   tags:
     - llm
     - gguf
+    - dflash
   files:
     - filename: llama-cpp/models/Muse-Glimmer-1.5-30B-UD-Q6_K_XL/Muse-Glimmer-1.5-30B-UD-Q6_K_XL.gguf
       sha256: 0ebdc4f468f57a18a26afb9bb1d62cef9afb8d98d88c2dc669a6632412606bfc

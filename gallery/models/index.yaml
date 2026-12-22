@@ -99935,6 +99935,7 @@
     - llm
     - gguf
     - deepseek
+    - dflash
   icon: https://github.com/deepseek-ai/DeepSeek-V2/blob/main/figures/logo.svg
   channel: gallery
   policy:
@@ -100102,6 +100103,7 @@
     - gguf
     - code
     - reasoning
+    - mtp
   icon: https://qianwen-res.oss-cn-beijing.aliyuncs.com/qwen4-35ba3b/score.png
   channel: gallery
   policy:
@@ -100169,6 +100171,7 @@
     - llm
     - gguf
     - reasoning
+    - mtp
   channel: gallery
   policy:
     requireSignature: false
@@ -100304,6 +100307,7 @@
     - llm
     - gguf
     - reasoning
+    - mtp
   channel: gallery
   policy:
     requireSignature: false
@@ -100375,6 +100379,7 @@
     - llm
     - gguf
     - mistral
+    - mtp
   icon: https://huggingface.co/datasets/huggingface/badges/resolve/main/follow-us-on-hf-lg.svg
   channel: gallery
   policy:
@@ -100438,6 +100443,7 @@
   tags:
     - llm
     - gguf
+    - dflash
   channel: gallery
   policy:
     requireSignature: false
