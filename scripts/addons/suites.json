@@ -2245,7 +2245,8 @@
       "on startup failure and rollback",
       "on failed backup",
       "during startup without recovery",
-      "counts from the first version of the unbroken run up to the installed one"
+      "counts from the first version of the unbroken run up to the installed one",
+      "reports each package change once and ignores runtime actions and replay"
     ],
     "report": ".cache/addons/logs/lifecycle.json"
   },
@@ -5983,7 +5984,8 @@
           "on startup failure and rollback",
           "on failed backup",
           "during startup without recovery",
-          "counts from the first version of the unbroken run up to the installed one"
+          "counts from the first version of the unbroken run up to the installed one",
+          "reports each package change once and ignores runtime actions and replay"
         ]
       },
       {
