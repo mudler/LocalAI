@@ -100,6 +100,10 @@ type chatRow struct {
 	// limit (JoinWaitLine).
 	WaitAgent string `gorm:"index;size:128"`
 	WaitSince time.Time
+
+	// TraceFloor is the highest turn a truncate removed (see PutTrace). The
+	// default fills the rows of chats made before it.
+	TraceFloor int `gorm:"not null;default:0"`
 }
 
 func (chatRow) TableName() string { return "studio_chats" }
@@ -1020,7 +1024,10 @@ func (s *gormStore) TruncateEntries(ctx context.Context, principal, id string, k
 		if err := tx.Model(&chatRow{}).Where("id = ?", id).Updates(map[string]any{"partial_text": "", "partial_turn": 0}).Error; err != nil {
 			return err
 		}
-		// Before the delete: the cut is measured on the entries it removes.
+		// Before the delete: both are measured on the entries it removes.
+		if err := raiseTraceFloor(tx, id, keep); err != nil {
+			return err
+		}
 		if err := cutTraceRows(tx, id, keep); err != nil {
 			return err
 		}

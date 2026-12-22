@@ -986,6 +986,62 @@ func Run(newStore New) {
 			Expect(read(s, "c1")).To(HaveLen(2))
 		})
 
+		It("reads the record of one turn, for the owner only", func() {
+			s := newStore()
+			chat(s, "c1", "alice")
+			chat(s, "c2", "alice")
+			Expect(s.PutTrace(ctx(), "alice", "c1", trace(1, "one"))).To(Succeed())
+			Expect(s.PutTrace(ctx(), "alice", "c1", trace(2, "two"))).To(Succeed())
+			got, ok, err := s.TurnTrace(ctx(), "alice", "c1", 2)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(ok).To(BeTrue())
+			Expect(got).To(Equal(trace(2, "two")))
+			for _, id := range []string{"c1", "c2"} {
+				_, ok, err = s.TurnTrace(ctx(), "alice", id, 3)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(ok).To(BeFalse())
+			}
+			_, _, err = s.TurnTrace(ctx(), "bob", "c1", 1)
+			Expect(err).To(MatchError(session.ErrNotFound))
+			_, _, err = s.TurnTrace(ctx(), "alice", "missing", 1)
+			Expect(err).To(MatchError(session.ErrNotFound))
+		})
+
+		It("never takes a record of a removed turn again", func() {
+			s := newStore()
+			chat(s, "c1", "alice")
+			chat(s, "c2", "alice")
+			for turn := 1; turn <= 3; turn++ {
+				_, err := s.AppendEntry(ctx(), "c1", session.Entry{Turn: turn, Role: session.RoleUser, Text: "x"})
+				Expect(err).NotTo(HaveOccurred())
+			}
+			Expect(s.TruncateEntries(ctx(), "alice", "c1", 1)).To(Succeed())
+			for turn := 1; turn <= 4; turn++ {
+				Expect(s.PutTrace(ctx(), "alice", "c1", trace(turn, "late"))).To(Succeed(), "a refusal is silent")
+			}
+			Expect(read(s, "c1")).To(Equal([]string{"4 late"}))
+			Expect(s.PutTrace(ctx(), "alice", "c2", trace(1, "other chat"))).To(Succeed())
+			Expect(read(s, "c2")).To(HaveLen(1))
+			// A later cut of an earlier turn does not lower the floor.
+			Expect(s.TruncateEntries(ctx(), "alice", "c1", 0)).To(Succeed())
+			Expect(s.PutTrace(ctx(), "alice", "c1", trace(3, "late"))).To(Succeed())
+			Expect(read(s, "c1")).To(BeEmpty())
+		})
+
+		It("does not number a turn as a removed one", func() {
+			// A turn that did not end, or a forked chat, has entries of a turn
+			// past the count of the record. The next turn must not take that
+			// number, or its record would be refused.
+			s := newStore()
+			chat(s, "c1", "alice")
+			_, err := s.AppendEntry(ctx(), "c1", session.Entry{Turn: 2, Role: session.RoleUser, Text: "x"})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(s.TruncateEntries(ctx(), "alice", "c1", 0)).To(Succeed())
+			rec, err := s.GetChat(ctx(), "alice", "c1")
+			Expect(err).NotTo(HaveOccurred())
+			Expect(rec.Turns).To(Equal(2))
+		})
+
 		It("goes with the chat", func() {
 			s := newStore()
 			chat(s, "c1", "alice")

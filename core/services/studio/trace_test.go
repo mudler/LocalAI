@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -29,6 +31,28 @@ type noTraceStore struct {
 func (s noTraceStore) PutTrace(context.Context, string, string, session.TurnTrace) error {
 	s.tries.Add(1)
 	return errors.New("disk full")
+}
+
+// traceReadStore notes how the recorder reads.
+type traceReadStore struct {
+	store.Store
+	all, one *atomic.Int32
+	budget   *atomic.Int64 // the longest deadline of a read, in nanoseconds
+}
+
+func (s traceReadStore) Traces(ctx context.Context, principal, id string) ([]session.TurnTrace, error) {
+	s.all.Add(1)
+	return s.Store.Traces(ctx, principal, id)
+}
+
+func (s traceReadStore) TurnTrace(ctx context.Context, principal, id string, n int) (session.TurnTrace, bool, error) {
+	s.one.Add(1)
+	left := time.Hour
+	if d, ok := ctx.Deadline(); ok {
+		left = time.Until(d)
+	}
+	s.budget.Store(max(s.budget.Load(), int64(left)))
+	return s.Store.TurnTrace(ctx, principal, id, n)
 }
 
 var _ = Describe("the trace recorder", func() {
@@ -191,6 +215,61 @@ var _ = Describe("the trace recorder", func() {
 		}
 		wg.Wait()
 		Expect(traces(svc, id)[0].Segments).To(HaveLen(17))
+	})
+
+	It("drops a late report of a turn that another frontend removed", func() {
+		shared, err := store.NewJSON("")
+		Expect(err).NotTo(HaveOccurred())
+		use := func(d *studio.Deps) { d.Store = shared }
+		first, h := service(use)
+		second, _ := service(use)
+		id := create(first, alice)
+		run(first, id, "one")
+		run(first, id, "two")
+		_, err = second.Regenerate(context.Background(), alice, id)
+		Expect(err).NotTo(HaveOccurred())
+		idle(second, alice, id)
+		h.TraceSinks(id)[1](step("late"))
+		ts := traces(first, id)
+		Expect(turns(ts)).To(Equal([]int{1, 3}))
+		Expect(texts(ts[1])).NotTo(ContainElement("late"))
+	})
+
+	It("reads the one turn it writes, within a few seconds", func() {
+		all, one, budget := &atomic.Int32{}, &atomic.Int32{}, &atomic.Int64{}
+		svc, h := service(func(d *studio.Deps) { d.Store = traceReadStore{Store: d.Store, all: all, one: one, budget: budget} })
+		id := create(svc, alice)
+		run(svc, id, "one")
+		h.TraceSinks(id)[0](step("more"))
+		Expect(all.Load()).To(BeZero())
+		Expect(one.Load()).To(BeEquivalentTo(2))
+		Expect(time.Duration(budget.Load())).To(BeNumerically("<=", 5*time.Second))
+	})
+
+	It("stops reading a turn whose trace is full", func() {
+		all, one, budget := &atomic.Int32{}, &atomic.Int32{}, &atomic.Int64{}
+		svc, h := service(func(d *studio.Deps) { d.Store = traceReadStore{Store: d.Store, all: all, one: one, budget: budget} })
+		id := create(svc, alice)
+		run(svc, id, "one")
+		sink := h.TraceSinks(id)[0]
+		sink(step(strings.Repeat("x", 5<<20)))
+		sink(step("after"))
+		sink(step("after that"))
+		Expect(one.Load()).To(BeEquivalentTo(2), "the first report and the one that filled it")
+		ts := traces(svc, id)
+		Expect(ts[0].Truncated).To(BeTrue())
+		Expect(ts[0].Segments).To(HaveLen(1))
+	})
+
+	It("keeps no lock of a deleted chat", func() {
+		svc, h := service()
+		id := create(svc, alice)
+		run(svc, id, "one")
+		Expect(svc.HasTraceStateForTest(id)).To(BeTrue())
+		Expect(svc.Delete(context.Background(), alice, id)).To(Succeed())
+		Expect(svc.HasTraceStateForTest(id)).To(BeFalse())
+		h.TraceSinks(id)[0](step("late"))
+		Expect(svc.HasTraceStateForTest(id)).To(BeFalse())
 	})
 
 	It("records a turn that a chat worker runs", func() {

@@ -345,6 +345,10 @@ func (s *Incognito) PutTrace(ctx context.Context, principal, chatID string, t se
 	return s.pick(chatID).PutTrace(ctx, principal, chatID, t)
 }
 
+func (s *Incognito) TurnTrace(ctx context.Context, principal, chatID string, turn int) (session.TurnTrace, bool, error) {
+	return s.pick(chatID).TurnTrace(ctx, principal, chatID, turn)
+}
+
 func (s *Incognito) Traces(ctx context.Context, principal, chatID string) ([]session.TurnTrace, error) {
 	return s.pick(chatID).Traces(ctx, principal, chatID)
 }

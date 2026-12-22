@@ -228,6 +228,9 @@ var _ = Describe("the JSON store", func() {
 			Expect(first.PutTrace(c, "alice", "a", session.TurnTrace{Turn: 1, Truncated: true})).To(Succeed())
 			info, err := os.Stat(chatFile(dir, "a", ".trace"))
 			Expect(err).NotTo(HaveOccurred())
+			Expect(info.Mode().Perm()).To(Equal(os.FileMode(0o700)))
+			info, err = os.Stat(filepath.Join(chatFile(dir, "a", ".trace"), "1.json"))
+			Expect(err).NotTo(HaveOccurred())
 			Expect(info.Mode().Perm()).To(Equal(os.FileMode(0o600)))
 
 			second, err := store.NewJSON(dir)

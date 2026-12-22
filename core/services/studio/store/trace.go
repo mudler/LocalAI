@@ -6,7 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"slices"
+	"strconv"
+	"strings"
 
 	"github.com/mudler/LocalAI/core/services/studio/session"
 	"github.com/mudler/LocalAI/pkg/atomicfile"
@@ -32,8 +35,8 @@ func (s *gormStore) PutTrace(ctx context.Context, principal, id string, t sessio
 		return fmt.Errorf("studio store: encode trace: %w", err)
 	}
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		// A no-op UPDATE locks the chat row, so a delete or a truncate cannot
-		// run between the check and the write and leave a record behind.
+		// The lock of the chat row, so a delete or a truncate cannot run
+		// between the checks and the write and leave a record behind.
 		q := tx.Model(&chatRow{}).Where("id = ? AND principal = ?", id, principal).UpdateColumn("next_entry", gorm.Expr("next_entry"))
 		if q.Error != nil {
 			return q.Error
@@ -41,12 +44,57 @@ func (s *gormStore) PutTrace(ctx context.Context, principal, id string, t sessio
 		if q.RowsAffected == 0 {
 			return session.ErrNotFound
 		}
+		var floor int
+		if err := tx.Model(&chatRow{}).Where("id = ?", id).Select("trace_floor").Row().Scan(&floor); err != nil {
+			return err
+		}
+		if t.Turn <= floor {
+			return nil
+		}
 		return tx.Clauses(clause.OnConflict{UpdateAll: true}).Create(&traceRow{ChatID: id, Turn: t.Turn, Body: string(raw)}).Error
 	})
 }
 
+// ownsTraces is ErrNotFound unless the chat is one of principal.
+func (s *gormStore) ownsTraces(ctx context.Context, principal, id string) error {
+	var ids []string
+	if err := s.db.WithContext(ctx).Model(&chatRow{}).Where("id = ? AND principal = ?", id, principal).Pluck("id", &ids).Error; err != nil {
+		return err
+	}
+	if len(ids) == 0 {
+		return session.ErrNotFound
+	}
+	return nil
+}
+
+// decodeTrace reads one stored record. One that cannot be read is left out,
+// so that it does not stop the other turns.
+func decodeTrace(id string, turn int, raw []byte) (session.TurnTrace, bool) {
+	var t session.TurnTrace
+	if err := json.Unmarshal(raw, &t); err != nil {
+		xlog.Warn("studio store: leaving out a damaged trace record", "chat", id, "turn", turn, "error", err)
+		return session.TurnTrace{}, false
+	}
+	return t, true
+}
+
+func (s *gormStore) TurnTrace(ctx context.Context, principal, id string, turn int) (session.TurnTrace, bool, error) {
+	if err := s.ownsTraces(ctx, principal, id); err != nil {
+		return session.TurnTrace{}, false, err
+	}
+	var rows []traceRow
+	if err := s.db.WithContext(ctx).Where("chat_id = ? AND turn = ?", id, turn).Find(&rows).Error; err != nil {
+		return session.TurnTrace{}, false, err
+	}
+	if len(rows) == 0 {
+		return session.TurnTrace{}, false, nil
+	}
+	t, ok := decodeTrace(id, turn, []byte(rows[0].Body))
+	return t, ok, nil
+}
+
 func (s *gormStore) Traces(ctx context.Context, principal, id string) ([]session.TurnTrace, error) {
-	if _, err := s.GetChat(ctx, principal, id); err != nil {
+	if err := s.ownsTraces(ctx, principal, id); err != nil {
 		return nil, err
 	}
 	var rows []traceRow
@@ -55,13 +103,25 @@ func (s *gormStore) Traces(ctx context.Context, principal, id string) ([]session
 	}
 	var out []session.TurnTrace
 	for _, r := range rows {
-		var t session.TurnTrace
-		if err := json.Unmarshal([]byte(r.Body), &t); err != nil {
-			return nil, fmt.Errorf("studio store: decode trace of turn %d: %w", r.Turn, err)
+		if t, ok := decodeTrace(id, r.Turn, []byte(r.Body)); ok {
+			out = append(out, t)
 		}
-		out = append(out, t)
 	}
 	return out, nil
+}
+
+// raiseTraceFloor records the highest turn among the entries that a truncate
+// after seq keep removes. The turn count is raised with it: a turn that did
+// not end is not counted yet, and the next one must not take its number.
+func raiseTraceFloor(tx *gorm.DB, id string, keep int64) error {
+	var last int
+	if err := tx.Model(&entryRow{}).Where("chat_id = ? AND seq > ?", id, keep).Select("COALESCE(MAX(turn), 0)").Row().Scan(&last); err != nil {
+		return err
+	}
+	if err := tx.Model(&chatRow{}).Where("id = ? AND trace_floor < ?", id, last).UpdateColumn("trace_floor", last).Error; err != nil {
+		return err
+	}
+	return tx.Model(&chatRow{}).Where("id = ? AND turns < ?", id, last).UpdateColumn("turns", last).Error
 }
 
 // cutTraceRows deletes the traces that a truncate after seq keep makes wrong:
@@ -86,46 +146,63 @@ func cutTraceRows(tx *gorm.DB, id string, keep int64) error {
 	return q.Delete(&traceRow{}).Error
 }
 
-// The JSON store keeps the traces of a chat ordered by turn, in one file next
-// to the transcript or, with no directory, in the slot of the chat. A trace
-// can be large, so a store with a directory does not hold it in memory.
+// The JSON store keeps the trace of each turn in a file of its own, in a
+// folder next to the transcript, or, with no directory, in the slot of the
+// chat. A trace can be large, so a write touches one turn and a store with a
+// directory does not hold it in memory.
 
-// readTraces returns the traces of c. The caller holds the lock of the chat.
-func (s *jsonStore) readTraces(id string, c *chatSlot) ([]session.TurnTrace, error) {
-	raw := c.traces
-	if s.dir != "" {
-		var err error
-		raw, err = os.ReadFile(s.file(id, ".trace")) // #nosec G304 -- the path is a file of the store directory
+func (s *jsonStore) traceFile(id string, turn int) string {
+	return filepath.Join(s.file(id, ".trace"), strconv.Itoa(turn)+".json")
+}
+
+// traceTurns lists the turns with a record, in order. The caller holds the
+// lock of the chat.
+func (s *jsonStore) traceTurns(id string, c *chatSlot) ([]int, error) {
+	var turns []int
+	if s.dir == "" {
+		for turn := range c.traces {
+			turns = append(turns, turn)
+		}
+	} else {
+		files, err := os.ReadDir(s.file(id, ".trace"))
 		if errors.Is(err, os.ErrNotExist) {
 			return nil, nil
 		}
 		if err != nil {
 			return nil, err
 		}
+		for _, f := range files {
+			// A temporary file of a write that did not end has another name.
+			name, ok := strings.CutSuffix(f.Name(), ".json")
+			if turn, err := strconv.Atoi(name); ok && err == nil {
+				turns = append(turns, turn)
+			}
+		}
 	}
-	if len(raw) == 0 {
-		return nil, nil
-	}
-	var out []session.TurnTrace
-	if err := json.Unmarshal(raw, &out); err != nil {
-		// A damaged record must not stop an edit of the chat, which rewrites it.
-		xlog.Warn("studio store: dropping a damaged trace file", "chat", id, "error", err)
-		return nil, nil
-	}
-	return out, nil
+	slices.Sort(turns)
+	return turns, nil
 }
 
-// writeTraces replaces the traces of c. The caller holds the lock of the chat.
-func (s *jsonStore) writeTraces(id string, c *chatSlot, traces []session.TurnTrace) error {
-	raw, err := json.Marshal(traces)
-	if err != nil {
-		return fmt.Errorf("studio store: encode trace: %w", err)
+// readTrace returns the record of one turn. The caller holds the lock of the
+// chat.
+func (s *jsonStore) readTrace(id string, c *chatSlot, turn int) (session.TurnTrace, bool, error) {
+	raw, ok := c.traces[turn]
+	if s.dir != "" {
+		var err error
+		raw, err = os.ReadFile(s.traceFile(id, turn)) // #nosec G304 -- the path is a file of the store directory
+		if errors.Is(err, os.ErrNotExist) {
+			return session.TurnTrace{}, false, nil
+		}
+		if err != nil {
+			return session.TurnTrace{}, false, err
+		}
+		ok = true
 	}
-	if s.dir == "" {
-		c.traces = raw
-		return nil
+	if !ok {
+		return session.TurnTrace{}, false, nil
 	}
-	return atomicfile.Write(s.file(id, ".trace"), raw, 0o600)
+	t, ok := decodeTrace(id, turn, raw)
+	return t, ok, nil
 }
 
 func (s *jsonStore) PutTrace(_ context.Context, principal, id string, t session.TurnTrace) error {
@@ -134,17 +211,33 @@ func (s *jsonStore) PutTrace(_ context.Context, principal, id string, t session.
 		return err
 	}
 	defer unlock()
-	traces, err := s.readTraces(id, c)
+	if t.Turn <= c.TraceFloor {
+		return nil
+	}
+	raw, err := json.Marshal(t)
 	if err != nil {
+		return fmt.Errorf("studio store: encode trace: %w", err)
+	}
+	if s.dir == "" {
+		if c.traces == nil {
+			c.traces = map[int][]byte{}
+		}
+		c.traces[t.Turn] = raw
+		return nil
+	}
+	if err := os.MkdirAll(s.file(id, ".trace"), 0o700); err != nil {
 		return err
 	}
-	i, found := slices.BinarySearchFunc(traces, t.Turn, func(have session.TurnTrace, turn int) int { return have.Turn - turn })
-	if found {
-		traces[i] = t
-	} else {
-		traces = slices.Insert(traces, i, t)
+	return atomicfile.Write(s.traceFile(id, t.Turn), raw, 0o600)
+}
+
+func (s *jsonStore) TurnTrace(_ context.Context, principal, id string, turn int) (session.TurnTrace, bool, error) {
+	c, unlock, err := s.get(principal, id)
+	if err != nil {
+		return session.TurnTrace{}, false, err
 	}
-	return s.writeTraces(id, c, traces)
+	defer unlock()
+	return s.readTrace(id, c, turn)
 }
 
 func (s *jsonStore) Traces(_ context.Context, principal, id string) ([]session.TurnTrace, error) {
@@ -153,7 +246,43 @@ func (s *jsonStore) Traces(_ context.Context, principal, id string) ([]session.T
 		return nil, err
 	}
 	defer unlock()
-	return s.readTraces(id, c)
+	turns, err := s.traceTurns(id, c)
+	if err != nil {
+		return nil, err
+	}
+	var out []session.TurnTrace
+	for _, turn := range turns {
+		t, ok, err := s.readTrace(id, c, turn)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			out = append(out, t)
+		}
+	}
+	return out, nil
+}
+
+// raiseTraceFloor is the gormStore one for the JSON store: entries is the
+// transcript before the cut. The caller holds the lock of the chat.
+func (s *jsonStore) raiseTraceFloor(c *chatSlot, entries []session.Entry, keep int64) error {
+	last := 0
+	for _, e := range entries {
+		if e.Seq > keep {
+			last = max(last, e.Turn)
+		}
+	}
+	if last <= c.TraceFloor && last <= c.Rec.Turns {
+		return nil
+	}
+	next := c.chatState
+	next.TraceFloor = max(next.TraceFloor, last)
+	next.Rec.Turns = max(next.Rec.Turns, last)
+	if err := s.save(&next); err != nil {
+		return err
+	}
+	c.chatState = next
+	return nil
 }
 
 // cutTraces is cutTraceRows for the JSON store: entries is the transcript
@@ -171,14 +300,20 @@ func (s *jsonStore) cutTraces(id string, c *chatSlot, entries []session.Entry, k
 	if left && first == 0 {
 		return nil
 	}
-	traces, err := s.readTraces(id, c)
+	turns, err := s.traceTurns(id, c)
 	if err != nil {
 		return err
 	}
-	// With no entry left, first does not matter: every trace goes.
-	kept := slices.DeleteFunc(slices.Clone(traces), func(t session.TurnTrace) bool { return !left || t.Turn >= first })
-	if len(kept) == len(traces) {
-		return nil
+	for _, turn := range turns {
+		// With no entry left, first does not matter: every trace goes.
+		if left && turn < first {
+			continue
+		}
+		if s.dir == "" {
+			delete(c.traces, turn)
+		} else if err := os.Remove(s.traceFile(id, turn)); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
 	}
-	return s.writeTraces(id, c, kept)
+	return nil
 }

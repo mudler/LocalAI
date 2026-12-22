@@ -37,3 +37,9 @@ func (h *Triggers) CheckChangedActsForTest(ctx context.Context, t triggers.Trigg
 func (s *Service) TracesForTest(ctx context.Context, user, conv string) ([]session.TurnTrace, error) {
 	return s.d.Store.Traces(ctx, principal(user), conv)
 }
+
+// HasTraceStateForTest says whether the recorder holds state for a chat.
+func (s *Service) HasTraceStateForTest(conv string) bool {
+	_, ok := s.traces.Load(conv)
+	return ok
+}

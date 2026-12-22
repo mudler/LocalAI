@@ -61,6 +61,38 @@ var _ = Describe("the GORM store on SQLite", func() {
 		Expect(err).NotTo(HaveOccurred())
 	})
 
+	It("reads the other turns when the trace row of one is damaged", func() {
+		db := openSQLite(filepath.Join(GinkgoT().TempDir(), "studio.db"))
+		s, err := store.NewGORM(db)
+		Expect(err).NotTo(HaveOccurred())
+		ctx := context.Background()
+		newChat(s, "c1")
+		for turn := 1; turn <= 3; turn++ {
+			Expect(s.PutTrace(ctx, "alice", "c1", session.TurnTrace{Turn: turn})).To(Succeed())
+		}
+		Expect(db.Exec("UPDATE studio_traces SET body = '{' WHERE turn = 2").Error).To(Succeed())
+		Expect(s.Traces(ctx, "alice", "c1")).To(Equal([]session.TurnTrace{{Turn: 1}, {Turn: 3}}))
+		_, ok, err := s.TurnTrace(ctx, "alice", "c1", 2)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(ok).To(BeFalse())
+	})
+
+	// Two frontends on one database: the floor is in the row of the chat.
+	It("refuses the trace of a turn that another store removed", func() {
+		path := filepath.Join(GinkgoT().TempDir(), "studio.db")
+		first, err := store.NewGORM(openSQLite(path))
+		Expect(err).NotTo(HaveOccurred())
+		second, err := store.NewGORM(openSQLite(path))
+		Expect(err).NotTo(HaveOccurred())
+		ctx := context.Background()
+		newChat(first, "c1")
+		_, err = first.AppendEntry(ctx, "c1", session.Entry{Turn: 1, Role: session.RoleUser, Text: "x"})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(second.TruncateEntries(ctx, "alice", "c1", 0)).To(Succeed())
+		Expect(first.PutTrace(ctx, "alice", "c1", session.TurnTrace{Turn: 1})).To(Succeed())
+		Expect(first.Traces(ctx, "alice", "c1")).To(BeEmpty())
+	})
+
 	It("reads a chat stored before the ScopedAgent column as not scoped", func() {
 		path := filepath.Join(GinkgoT().TempDir(), "studio.db")
 		db := openSQLite(path)

@@ -47,7 +47,7 @@ type jsonStore struct {
 // waited for the lock sees that it is gone.
 type chatSlot struct {
 	outputs map[string][]byte // memory-only store
-	traces  []byte            // memory-only store
+	traces  map[int][]byte    // by turn, memory-only store
 	mu      sync.Mutex
 	gone    bool
 	chatState
@@ -75,6 +75,8 @@ type chatState struct {
 	// The text of the assistant message being written (session.PartialStore).
 	PartialText string `json:"partial_text,omitempty"`
 	PartialTurn int    `json:"partial_turn,omitempty"`
+	// TraceFloor is the highest turn a truncate removed (see PutTrace).
+	TraceFloor int `json:"trace_floor,omitempty"`
 	// Owner is the instance that runs the turn (SetTurnOwner). It is kept in
 	// memory only (see SetTurnOwner).
 	Owner string `json:"-"`
@@ -814,7 +816,10 @@ func (s *jsonStore) TruncateEntries(_ context.Context, principal, id string, kee
 		}
 	}
 	// Before the transcript: a failure in between must not leave the trace of
-	// a turn that is gone.
+	// a turn that is gone, or take one of it again.
+	if err := s.raiseTraceFloor(c, c.entries, keep); err != nil {
+		return err
+	}
 	if err := s.cutTraces(id, c, c.entries, keep); err != nil {
 		return err
 	}
@@ -847,7 +852,10 @@ func (s *jsonStore) DeleteChat(_ context.Context, principal, id string) error {
 		if err := os.RemoveAll(s.file(id, ".outputs")); err != nil {
 			return err
 		}
-		files := []string{s.file(id, ".trace"), s.file(id, ".json"), s.file(id, ".entries")}
+		if err := os.RemoveAll(s.file(id, ".trace")); err != nil {
+			return err
+		}
+		files := []string{s.file(id, ".json"), s.file(id, ".entries")}
 		if c.StateGen > 0 {
 			files = append(files, s.stateFile(id, c.StateGen))
 		}

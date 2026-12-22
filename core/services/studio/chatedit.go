@@ -258,7 +258,7 @@ func (s *Service) cut(ctx context.Context, p, conv string, pick func([]session.E
 	if err != nil {
 		return session.Message{}, err
 	}
-	if err := s.truncate(ctx, p, conv, keep); err != nil {
+	if err := s.d.Store.TruncateEntries(ctx, p, conv, keep); err != nil {
 		return session.Message{}, err
 	}
 	// Work that was typed at the web UI is done again for the web UI.

@@ -2587,6 +2587,7 @@ func (s *Service) Delete(ctx context.Context, user, conv string) error {
 		s.loops.forgetChat(ctx, p, conv)
 	}
 	s.access.forget(conv)
+	s.traces.Delete(conv)
 	return nil
 }
 
