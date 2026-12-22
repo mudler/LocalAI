@@ -8,10 +8,10 @@ import SearchField from '../ui/SearchField'
 // eslint-disable-next-line no-unused-vars
 import MoreRows from './MoreRows'
 import { fileIcon, fileSize } from '../../utils/fileInfo'
-import { filesApi } from '../../utils/api'
 import { undrawnImages } from '../../utils/chatMedia'
 import { openViewer } from '../../utils/viewerBus'
 import { fileItem, isMediaName } from '../../utils/viewerModel'
+import useImageSrc from '../viewer/useImageSrc'
 import './fileChips.css'
 
 // A file that a turn created or changed, as a chip under the answer:
@@ -56,6 +56,7 @@ const view = (file, files) => openViewer(fileItem(file), (files || [file]).map(f
 function ImageTile({ file, files }) {
   const { t } = useTranslation('chat')
   const [broken, setBroken] = useState(false)
+  const src = useImageSrc(fileItem(file))
   if (broken) return null
   return (
     <li>
@@ -63,7 +64,7 @@ function ImageTile({ file, files }) {
       type="button" className="cx-fimg" data-testid="chat-file-image" data-path={file.path}
       onClick={() => view(file, files)} aria-label={t('preview.chip.label', { verb: file.kind === 'changed' ? t('preview.chip.changed') : t('preview.chip.created'), name: file.name })}
     >
-      <img src={filesApi.contentUrl(file.path, true)} alt={file.name} loading="lazy" onError={() => setBroken(true)} />
+      <img src={src || undefined} alt={file.name} loading="lazy" onError={() => setBroken(true)} />
     </button>
     </li>
   )

@@ -170,7 +170,7 @@ test.describe('Chat attachments', () => {
     await expect(staged.nth(0).locator('img')).toHaveAttribute('src', /^blob:/)
     await expect(staged.nth(1)).toContainText('notes.txt')
     await expect(staged.nth(1)).toContainText('5 B')
-    await staged.nth(1).getByRole('button', { name: /notes\.txt/ }).click()
+    await staged.nth(1).getByRole('button', { name: 'Remove notes.txt' }).click()
     await expect(staged).toHaveCount(1)
   })
 

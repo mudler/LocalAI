@@ -5,9 +5,9 @@ import Icon from '../Icon'
 import { filesApi } from '../../utils/api'
 import { fileIcon, fileSize } from '../../utils/fileInfo'
 import { attachmentLayout } from '../../utils/chatAttachments'
-import useObjectUrl from '../../hooks/useObjectUrl'
+import useImageSrc from '../viewer/useImageSrc'
 import { openViewer } from '../../utils/viewerBus'
-import { attachmentItem, localItem } from '../../utils/viewerModel'
+import { attachmentItem, fileItem, localItem } from '../../utils/viewerModel'
 import './attachments.css'
 
 // One file as a chip: the type's icon (or a small thumbnail), the name, the
@@ -57,13 +57,14 @@ export function AttachmentChip({
   )
 }
 
+const NO_IMAGE = { key: '', name: '' }
+
 // A file the composer holds before it is sent. An image shows a thumbnail
 // read from the browser, never uploaded first.
 export function StagedAttachment({ file, onRemove, removeLabel, files, index = 0 }) {
   const { t } = useTranslation('chat')
   const image = (file.type || '').startsWith('image/')
-  const local = useObjectUrl(image && !file.base64 && typeof Blob !== 'undefined' && file instanceof Blob ? file : null)
-  const thumb = image ? (file.base64 ? `data:${file.type};base64,${file.base64}` : local) : null
+  const thumb = useImageSrc(image ? localItem(file, index) : NO_IMAGE) || null
   return (
     <AttachmentChip
       name={file.name} size={file.size} mime={file.type} thumb={thumb}
@@ -78,6 +79,9 @@ export function StagedAttachment({ file, onRemove, removeLabel, files, index = 0
 // transcript was read) becomes the muted chip, never a broken image.
 function ImageTile({ a, t, onOpen }) {
   const [broken, setBroken] = useState(false)
+  // A message just sent from Home shows the image the browser holds (a.url)
+  // until it is closed: the server's copy is not loaded again.
+  const src = useImageSrc(a.url ? { key: a.url, name: a.name, src: a.url } : fileItem(a))
   if (broken) {
     return <AttachmentChip name={a.name} mime={a.mime} missing missingLabel={t('attachments.missing')} />
   }
@@ -86,9 +90,7 @@ function ImageTile({ a, t, onOpen }) {
       type="button" className="cx-atts__tile" data-testid="attachment-image"
       onClick={onOpen} aria-label={t('attachments.open', { name: a.name })} title={a.name}
     >
-      {/* A message just sent from Home shows the image the browser holds
-          (a.url) until it is closed: the server's copy is not loaded again. */}
-      <img src={a.url || filesApi.contentUrl(a.path, true)} alt={a.name} loading="lazy" onError={() => setBroken(true)} />
+      <img src={src || undefined} alt={a.name} loading="lazy" onError={() => setBroken(true)} />
     </button>
   )
 }

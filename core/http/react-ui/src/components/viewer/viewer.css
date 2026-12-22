@@ -76,5 +76,7 @@
 @media (max-width: 640px) {
   .fv__title { flex-basis: 100%; }
   .fv__doc { padding: var(--sp-2); }
+  /* The arrows get a row of their own: they would cover a player's controls. */
+  .fv__frame:has(.fv__nav) .fv__stage { padding-bottom: calc(44px + 2 * var(--sp-2) + env(safe-area-inset-bottom)); }
   .fv__nav { top: auto; bottom: max(var(--sp-2), env(safe-area-inset-bottom)); transform: none; }
 }

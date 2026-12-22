@@ -99,9 +99,10 @@ async function stubChat(page, state) {
     const name = path.split('/').pop()
     if (name.endsWith('.pdf')) return route.fulfill({ status: 200, contentType: 'application/pdf', headers: { 'Content-Security-Policy': "sandbox; default-src 'none'" }, body: pdf('Invoice 2026-104') })
     if (name.startsWith('gone')) return route.fulfill({ status: 404, json: { error: { message: 'not found' } } })
-    if (name === 'chart.svg') return route.fulfill({ status: 200, contentType: 'image/svg+xml', body: CHART })
+    // As the server does: SVG is plain bytes, which an <img> does not draw.
+    if (name === 'chart.svg') return route.fulfill({ status: 200, contentType: 'application/octet-stream', body: CHART })
     if (name.endsWith('.png')) return route.fulfill({ status: 200, contentType: 'image/png', body: PNG })
-    if (name.endsWith('.svg')) return route.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="60"><rect width="120" height="60" fill="#3b82f6"/></svg>' })
+    if (name.endsWith('.svg')) return route.fulfill({ status: 200, contentType: 'application/octet-stream', body: '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="60"><rect width="120" height="60" fill="#3b82f6"/></svg>' })
     if (TEXTS[name] !== undefined) return route.fulfill({ status: 200, contentType: 'text/plain', body: TEXTS[name] })
     return route.fulfill({ status: 200, contentType: 'application/octet-stream', body: Buffer.from('bytes') })
   })
@@ -464,8 +465,9 @@ test('an image or a chart of an answer shows in the message, and one that does n
   const prose = page.locator('.cx-prose').filter({ hasText: 'Here is the chart' })
   const imgs = prose.locator('img')
   await expect(imgs).toHaveCount(2)
+  await expect(prose.getByRole('button', { name: 'Sales by quarter' })).toHaveAttribute('src', /^data:image\/svg\+xml/)
+  await expect(prose.getByRole('button', { name: 'Picture' })).toHaveAttribute('src', /\/api\/chats\/files\/content\?path=/)
   for (const img of await imgs.all()) {
-    await expect(img).toHaveAttribute('src', /\/api\/chats\/files\/content\?path=/)
     await expect.poll(() => img.evaluate(el => el.complete && el.naturalWidth > 0)).toBe(true)
   }
   // The missing image is a chip that opens the pane on its file, never a broken icon.

@@ -22,7 +22,7 @@ import './viewer.css'
 // what a caller already read (data for a PDF, code for text). onDownload, when
 // given, replaces the download link.
 export default function FileViewer({ items, index, onIndex, onClose, onDownload }) {
-  const { t } = useTranslation('common')
+  const { t } = useTranslation(['common', 'chat'])
   const item = items[index] || items[0]
   const count = items.length
   const frame = useRef(null)
@@ -30,7 +30,11 @@ export default function FileViewer({ items, index, onIndex, onClose, onDownload 
   const [scale, setScale] = useState(1)
   const [full, setFull] = useState(false)
   const canFullScreen = typeof document !== 'undefined' && !!document.fullscreenEnabled
-  const zooms = item.kind === 'image' || item.kind === 'pdf'
+  // An add-on that previews the extension draws the file of the person's.
+  const ext = extensionOf(item.name)
+  const addon = useSlotContributions('files.preview', !!item.path && !!ext, ext || undefined)
+  const custom = !!item.path && addon.length > 0
+  const zooms = !custom && (item.kind === 'image' || item.kind === 'pdf')
   const go = (delta) => { if (count > 1) onIndex?.(stepIndex(index, delta, count)) }
   const zoomBy = (factor) => {
     if (item.kind === 'image') image.current?.zoomBy(factor)
@@ -58,11 +62,12 @@ export default function FileViewer({ items, index, onIndex, onClose, onDownload 
     // A click on the picture leaves the focus on the dialog, and a step can take
     // the focused element away: both still belong to the viewer.
     const root = frame.current?.closest('.fv')
-    if (e.metaKey || e.ctrlKey || e.altKey || !root || (e.target !== document.body && !root.contains(e.target))) return
-    // A player, a field or a scrolled text keeps its own arrows.
-    const own = e.target.closest?.('video, audio, input, textarea, select, iframe')
+    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || !root || (e.target !== document.body && !root.contains(e.target))) return
+    // A player, a field, an editor or a set of tabs keeps its own keys.
+    const own = e.target.closest?.('video, audio, input, textarea, select, iframe, [contenteditable="true"], [role="slider"], [role="tablist"], [role="grid"]')
+    if (own) return
     const panned = image.current && item.kind === 'image' && image.current.scale() > 1
-    if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !own && !panned) {
+    if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !panned) {
       if (e.target.closest?.('pre, table, .ao-viewer__pdf')) return
       e.preventDefault()
       go(e.key === 'ArrowRight' ? 1 : -1)
@@ -99,6 +104,10 @@ export default function FileViewer({ items, index, onIndex, onClose, onDownload 
                 <Button size="sm" variant="ghost" icon="plus" onClick={() => zoomBy(ZOOM_STEP)} aria-label={t('viewer.zoomIn')} title={t('viewer.zoomIn')} />
               </>
             )}
+            {item.path && (
+              <Button size="sm" variant="ghost" icon="folder" to={`/app/files?path=${encodeURIComponent(item.path.slice(0, item.path.lastIndexOf('/')) || '/')}`}
+                onClick={onClose} data-testid="viewer-open-files" aria-label={t('chat:preview.openInFiles')} title={t('chat:preview.openInFiles')} />
+            )}
             <Download key={item.key} item={item} onDownload={onDownload} label={t('viewer.download', { name: item.name })} />
             {canFullScreen && (
               <Button size="sm" variant="ghost" icon={full ? 'minimize' : 'maximize'} onClick={toggleFull}
@@ -108,7 +117,7 @@ export default function FileViewer({ items, index, onIndex, onClose, onDownload 
           </div>
         </div>
         <div className="fv__stage" data-kind={item.kind} data-testid="viewer-stage">
-          <Stage key={item.key} item={item} scale={scale} imageRef={image} onZoom={setScale} onSwipe={go} />
+          <Stage key={item.key} item={item} custom={custom} scale={scale} imageRef={image} onZoom={setScale} onSwipe={go} />
         </div>
         {count > 1 && (
           <>
@@ -129,16 +138,15 @@ function Download({ item, onDownload, label }) {
   const href = item.path ? filesApi.contentUrl(item.path) : local || item.src
   if (onDownload) return <Button size="sm" variant="ghost" icon="download" onClick={onDownload} aria-label={label} title={label} />
   if (!href) return null
-  return <Button size="sm" variant="ghost" icon="download" href={href} download={item.name} rel="noopener noreferrer" aria-label={label} title={label} />
+  // An address of another site ignores `download`: it must not replace the app.
+  const target = /^(https?:)?\/\//i.test(href) ? '_blank' : undefined
+  return <Button size="sm" variant="ghost" icon="download" href={href} target={target} download={item.name} rel="noopener noreferrer" aria-label={label} title={label} />
 }
 
-function Stage({ item, scale, imageRef, onZoom, onSwipe }) {
+function Stage({ item, custom, scale, imageRef, onZoom, onSwipe }) {
   const { t } = useTranslation('workspace')
-  const ext = extensionOf(item.name)
-  // An add-on that previews the extension draws the file of the person's.
-  const addon = useSlotContributions('files.preview', !!item.path && !!ext, ext || undefined)
   const asFile = { type: 'file', path: item.path, name: item.name, size: item.size, mime: item.mime }
-  if (item.path && addon.length > 0) return <div className="fv__doc"><PreviewBody item={asFile} /></div>
+  if (custom) return <div className="fv__doc"><PreviewBody item={asFile} /></div>
   switch (item.kind) {
     case 'image': return <ImageStage item={item} imageRef={imageRef} onZoom={onZoom} onSwipe={onSwipe} />
     case 'pdf': return <div className="fv__pdf"><PdfFile path={item.path} blob={item.blob} data={item.data} name={item.name} zoom={scale} /></div>

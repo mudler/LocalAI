@@ -5,6 +5,7 @@ import PdfPages from '../../addons/PdfPages'
 import { MAX_PDF } from '../../addons/artifactViewerModel'
 import { filesApi } from '../../utils/api'
 import LoadError from '../ui/LoadError'
+import './viewer.css'
 
 // The bytes of a PDF: of a file of the person's (path), of one not sent yet
 // (blob), or already read (data). The bytes stay bytes, so the file gets no

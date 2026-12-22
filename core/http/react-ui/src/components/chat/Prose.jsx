@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { chatFileTarget } from '../../utils/chatMedia'
 import { filesApi } from '../../utils/api'
+import { readSvg } from '../viewer/useImageSrc'
 import { iconHtml } from '../../utils/iconHtml'
 
 // The files of the chat that an answer's images and links name, made ready for
@@ -16,7 +17,11 @@ function withChatFiles(html, files) {
     img.setAttribute('loading', 'lazy')
     const target = chatFileTarget(img.getAttribute('src'), files)
     if (!target) continue
-    img.setAttribute('src', filesApi.contentUrl(target.path, true))
+    // SVG comes as plain bytes: Prose reads it after the HTML is on the page.
+    if (/\.svg$/i.test(target.path)) {
+      img.removeAttribute('src')
+      img.setAttribute('data-chat-svg', '')
+    } else img.setAttribute('src', filesApi.contentUrl(target.path, true))
     img.setAttribute('data-chat-path', target.path)
     if (!img.getAttribute('alt')) img.setAttribute('alt', target.name)
   }
@@ -80,6 +85,12 @@ function Prose({ html, className = '', files, onOpenFile }) {
     if (!el) return undefined
     const onError = (e) => { if (e.target instanceof HTMLImageElement) imageFallback(e.target, t('preview.open')) }
     el.addEventListener('error', onError, true)
+    let current = true
+    el.querySelectorAll('img[data-chat-svg]').forEach((img) => {
+      readSvg({ path: img.getAttribute('data-chat-path') })
+        .then((src) => { if (current) img.src = src })
+        .catch(() => { if (current) imageFallback(img, t('preview.open')) })
+    })
     // An image that failed before this listener was there.
     // A picture opens in the large viewer, from the keyboard too.
     el.querySelectorAll('img').forEach((img) => {
@@ -88,7 +99,10 @@ function Prose({ html, className = '', files, onOpenFile }) {
       img.setAttribute('role', 'button')
     })
     el.querySelectorAll('img').forEach((img) => { if (img.complete && img.naturalWidth === 0 && img.getAttribute('src')) imageFallback(img, t('preview.open')) })
-    return () => el.removeEventListener('error', onError, true)
+    return () => {
+      current = false
+      el.removeEventListener('error', onError, true)
+    }
   }, [shown, t])
   const viewImage = (img) => {
     const items = [...ref.current.querySelectorAll('img')].filter(x => !x.closest('a')).map(imageOf)
