@@ -277,11 +277,56 @@ func (g *evidenceGate) suffix(answer string) string {
 			suffix += "\n\n" + g.urlsNote(urls)
 		}
 	}
-	if g.evidence != nil && hasUnsupportedNumber(answer, g.evidence, g.toolExecuted) {
+	if g.evidence != nil && !strings.Contains(answer, g.note) && hasUnsupportedNumber(answer, g.evidence, g.toolExecuted) {
 		xlog.Debug("Evidence check: answer has numbers without evidence in the request, appending note")
 		suffix += "\n\n" + g.note
 	}
 	return suffix
+}
+
+// stripEvidenceNotes removes the notes of earlier turns from the assistant
+// messages before the model sees them. A client sends an answer back with the
+// note it received; a model that reads its own turns ending in a note writes
+// the note itself, and the check then appends another one, so a chat gains one
+// more per turn. The source line stays: its links are content.
+func stripEvidenceNotes(check config.EvidenceCheckConfig, messages []schema.Message) {
+	var notes []*regexp.Regexp
+	if check.Numbers {
+		notes = append(notes, regexp.MustCompile(`\n\n`+regexp.QuoteMeta(check.EvidenceNote())))
+	}
+	if check.URLs {
+		const links = "LINKS"
+		pattern := regexp.QuoteMeta(check.UnverifiedURLsNote([]string{links}))
+		notes = append(notes, regexp.MustCompile(`\n\n`+strings.ReplaceAll(pattern, links, `https?://[^\n]*`)))
+	}
+	if len(notes) == 0 {
+		return
+	}
+	strip := func(text string) string {
+		for _, note := range notes {
+			text = note.ReplaceAllLiteralString(text, "")
+		}
+		return text
+	}
+	for i := range messages {
+		m := &messages[i]
+		if m.Role != "assistant" {
+			continue
+		}
+		m.StringContent = strip(m.StringContent)
+		switch content := m.Content.(type) {
+		case string:
+			m.Content = strip(content)
+		case []any:
+			for _, part := range content {
+				if p, ok := part.(map[string]any); ok {
+					if text, ok := p["text"].(string); ok {
+						p["text"] = strip(text)
+					}
+				}
+			}
+		}
+	}
 }
 
 // apply appends the suffix to every final answer choice. Choices that hand tool

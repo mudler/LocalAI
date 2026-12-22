@@ -174,12 +174,12 @@ var _ = Describe("ChatEndpoint evidence check", func() {
 	const withCheck = "profile:\n  evidence_check:\n    numbers: true\n    note: " + note + "\n"
 	const withoutCheck = "profile:\n  system_prompt: plain persona\n"
 
-	run := func(cfg *config.ModelConfig, stream bool, question string) *httptest.ResponseRecorder {
+	runMessages := func(cfg *config.ModelConfig, stream bool, messages []schema.Message) *httptest.ResponseRecorder {
 		ctx, cancel := context.WithCancel(context.Background())
 		DeferCleanup(cancel)
 		input := &schema.OpenAIRequest{
 			PredictionOptions: schema.PredictionOptions{BasicModelRequest: schema.BasicModelRequest{Model: "alias"}},
-			Messages:          userMessages(question),
+			Messages:          messages,
 			Stream:            stream,
 			Context:           ctx,
 			Cancel:            cancel,
@@ -191,6 +191,10 @@ var _ = Describe("ChatEndpoint evidence check", func() {
 		c.Set(middleware.CONTEXT_LOCALS_KEY_MODEL_CONFIG, cfg)
 		Expect(ChatEndpoint(nil, nil, nil, config.NewApplicationConfig(), nil, nil, nil, nil)(c)).To(Succeed())
 		return rec
+	}
+
+	run := func(cfg *config.ModelConfig, stream bool, question string) *httptest.ResponseRecorder {
+		return runMessages(cfg, stream, userMessages(question))
 	}
 
 	answerOf := func(rec *httptest.ResponseRecorder) string {
@@ -416,6 +420,70 @@ var _ = Describe("ChatEndpoint evidence check", func() {
 			stubBackend(backend.LLMResponse{Response: "There are 3 reports, see https://statista.example/x."})
 			Expect(answerOf(run(resolve(withURLs+"    numbers: true\n    note: "+note+"\n", ""), false, "How many reports?"))).
 				To(Equal("There are 3 reports, see https://statista.example/x.\n\nNicht abgerufen: https://statista.example/x\n\n" + note))
+		})
+	})
+
+	Context("notes of earlier turns", func() {
+		const both = withCheck + "    urls: true\n    urls_note: \"_Nicht abgerufen: {urls} (Stand heute)_\"\n"
+		const urlsNote = "\n\n_Nicht abgerufen: https://a.example/1, https://b.example/2 (Stand heute)_"
+
+		// echoStub answers with reply and records the messages the model got.
+		echoStub := func(reply string) *schema.Messages {
+			stubBackend(backend.LLMResponse{Response: reply})
+			stub, seen := backend.ModelInferenceFunc, &schema.Messages{}
+			backend.ModelInferenceFunc = func(
+				ctx context.Context, s string, messages schema.Messages,
+				images, videos, audios []string,
+				loader *model.ModelLoader, c *config.ModelConfig, cl *config.ModelConfigLoader,
+				o *config.ApplicationConfig,
+				tokenCallback func(string, backend.TokenUsage) bool,
+				tools, toolChoice string,
+				logprobs, topLogprobs *int,
+				logitBias map[string]float64,
+				metadata map[string]string,
+			) (func() (backend.LLMResponse, error), error) {
+				*seen = messages
+				return stub(ctx, s, messages, images, videos, audios, loader, c, cl, o, tokenCallback,
+					tools, toolChoice, logprobs, topLogprobs, logitBias, metadata)
+			}
+			return seen
+		}
+		history := func(answer string) []schema.Message {
+			return []schema.Message{
+				userMessages("How many?")[0],
+				{Role: "assistant", Content: answer, StringContent: answer},
+				userMessages("What does \n\n" + note + " mean?")[0],
+			}
+		}
+
+		for _, stream := range []bool{false, true} {
+			It(map[bool]string{false: "hides them from the model", true: "hides them from the model when streaming"}[stream], func() {
+				seen := echoStub("Nothing.")
+				runMessages(resolve(both, ""), stream, history("There are 3."+urlsNote+"\n\n"+note+"\n\n"+note))
+				Expect(*seen).To(HaveLen(3))
+				Expect(messageText((*seen)[1])).To(Equal("There are 3."))
+				Expect((*seen)[1].Content).To(Equal("There are 3."))
+				Expect(messageText((*seen)[2])).To(ContainSubstring(note), "a user message is not touched")
+			})
+		}
+
+		It("leaves the history alone without the check", func() {
+			seen := echoStub("Nothing.")
+			runMessages(resolve(withoutCheck, ""), false, history("There are 3.\n\n"+note))
+			Expect(messageText((*seen)[len(*seen)-2])).To(Equal("There are 3.\n\n" + note))
+		})
+
+		It("strips text parts too", func() {
+			messages := []schema.Message{{Role: "assistant", Content: []any{map[string]any{"type": "text", "text": "There are 3.\n\n" + note}}}}
+			stripEvidenceNotes(config.EvidenceCheckConfig{Numbers: true, Note: note}, messages)
+			Expect(messages[0].Content).To(Equal([]any{map[string]any{"type": "text", "text": "There are 3."}}))
+		})
+
+		It("does not repeat a note the model wrote itself", func() {
+			echoStub("There are 0.\n\n" + note)
+			Expect(answerOf(run(resolve(withCheck, ""), false, "How many?"))).To(Equal("There are 0.\n\n" + note))
+			echoStub("There are 0.\n\n" + note)
+			Expect(streamedAnswer(run(resolve(withCheck, ""), true, "How many?"))).To(Equal("There are 0.\n\n" + note))
 		})
 	})
 
