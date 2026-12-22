@@ -4356,6 +4356,65 @@ definitions:
       version:
         type: string
     type: object
+  gallery.SimulateIssue:
+    properties:
+      level:
+        type: string
+      message:
+        type: string
+    type: object
+  gallery.SimulateReport:
+    properties:
+      entries:
+        items:
+          $ref: '#/definitions/gallery.SimulatedEntry'
+        type: array
+      errors:
+        items:
+          type: string
+        type: array
+      ok:
+        type: boolean
+    type: object
+  gallery.SimulatedEntry:
+    properties:
+      backend:
+        type: string
+      base_config:
+        type: string
+      config_yaml:
+        type: string
+      files:
+        items:
+          $ref: '#/definitions/gallery.SimulatedFile'
+        type: array
+      issues:
+        items:
+          $ref: '#/definitions/gallery.SimulateIssue'
+        type: array
+      name:
+        type: string
+      ok:
+        type: boolean
+    type: object
+  gallery.SimulatedFile:
+    properties:
+      detail:
+        type: string
+      filename:
+        type: string
+      issues:
+        items:
+          $ref: '#/definitions/gallery.SimulateIssue'
+        type: array
+      probe:
+        description: Probe is "reachable", "unreachable", "blocked" or "skipped".
+        type: string
+      sha256:
+        type: string
+      uri:
+        type: string
+    type: object
   gallery.StorageFile:
     properties:
       missing:
@@ -6850,6 +6909,21 @@ definitions:
           and are now attached to no node.
         type: integer
       split_server:
+        type: boolean
+    type: object
+  localai.SimulateGalleryRequest:
+    properties:
+      base_config:
+        description: |-
+          BaseConfig is the content of the shared config the entry's url: points
+          at. It replaces fetching that url.
+        type: string
+      entry:
+        description: Entry is the gallery entry, or a list of entries, as YAML or
+          JSON text.
+        type: string
+      probe:
+        description: Probe asks the server to check that each http(s) file answers.
         type: boolean
     type: object
   localai.SingleUpgradePending:
@@ -45698,6 +45772,23 @@ paths:
           schema:
             $ref: '#/definitions/galleryop.OpStatus'
       summary: Returns the job status
+      tags:
+      - models
+  /models/simulate:
+    post:
+      parameters:
+      - description: The entry to check
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/localai.SimulateGalleryRequest'
+      responses:
+        "200":
+          description: Response
+          schema:
+            $ref: '#/definitions/gallery.SimulateReport'
+      summary: Simulate the install of a gallery entry without installing it.
       tags:
       - models
   /system:

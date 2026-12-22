@@ -28154,6 +28154,33 @@ const docTemplate = `{
                 }
             }
         },
+        "/models/simulate": {
+            "post": {
+                "tags": [
+                    "models"
+                ],
+                "summary": "Simulate the install of a gallery entry without installing it.",
+                "parameters": [
+                    {
+                        "description": "The entry to check",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/localai.SimulateGalleryRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Response",
+                        "schema": {
+                            "$ref": "#/definitions/gallery.SimulateReport"
+                        }
+                    }
+                }
+            }
+        },
         "/system": {
             "get": {
                 "tags": [
@@ -35135,6 +35162,96 @@ const docTemplate = `{
                 }
             }
         },
+        "gallery.SimulateIssue": {
+            "type": "object",
+            "properties": {
+                "level": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                }
+            }
+        },
+        "gallery.SimulateReport": {
+            "type": "object",
+            "properties": {
+                "entries": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/gallery.SimulatedEntry"
+                    }
+                },
+                "errors": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "ok": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "gallery.SimulatedEntry": {
+            "type": "object",
+            "properties": {
+                "backend": {
+                    "type": "string"
+                },
+                "base_config": {
+                    "type": "string"
+                },
+                "config_yaml": {
+                    "type": "string"
+                },
+                "files": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/gallery.SimulatedFile"
+                    }
+                },
+                "issues": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/gallery.SimulateIssue"
+                    }
+                },
+                "name": {
+                    "type": "string"
+                },
+                "ok": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "gallery.SimulatedFile": {
+            "type": "object",
+            "properties": {
+                "detail": {
+                    "type": "string"
+                },
+                "filename": {
+                    "type": "string"
+                },
+                "issues": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/gallery.SimulateIssue"
+                    }
+                },
+                "probe": {
+                    "description": "Probe is \"reachable\", \"unreachable\", \"blocked\" or \"skipped\".",
+                    "type": "string"
+                },
+                "sha256": {
+                    "type": "string"
+                },
+                "uri": {
+                    "type": "string"
+                }
+            }
+        },
         "gallery.StorageFile": {
             "type": "object",
             "properties": {
@@ -38407,6 +38524,23 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "split_server": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "localai.SimulateGalleryRequest": {
+            "type": "object",
+            "properties": {
+                "base_config": {
+                    "description": "BaseConfig is the content of the shared config the entry's url: points\nat. It replaces fetching that url.",
+                    "type": "string"
+                },
+                "entry": {
+                    "description": "Entry is the gallery entry, or a list of entries, as YAML or JSON text.",
+                    "type": "string"
+                },
+                "probe": {
+                    "description": "Probe asks the server to check that each http(s) file answers.",
                     "type": "boolean"
                 }
             }
