@@ -769,7 +769,10 @@ func findGalleryURLFromReferenceURL(url string, basePath string) (string, error)
 	var refFile string
 	uri := downloader.URI(url)
 	err := uri.ReadWithCallback(basePath, func(url string, d []byte) error {
-		refFile = string(d)
+		// Editors and curl commonly leave a trailing newline in .ref files.
+		// Concatenating that byte into the index URL makes the later fetch
+		// fail with "invalid control character in URL".
+		refFile = strings.TrimSpace(string(d))
 		if len(refFile) == 0 {
 			return fmt.Errorf("invalid reference file at url %s: %s", url, d)
 		}
