@@ -448,6 +448,161 @@
       "save": "保存"
     }
   },
+  "grant": {
+    "all": "所有模型",
+    "some_one": "{{count}} 个模型",
+    "some_other": "{{count}} 个模型"
+  },
+  "sharing": {
+    "on": "共享已开启",
+    "address": "你的共享地址",
+    "copy": "复制",
+    "addressCopied": "共享地址已复制",
+    "addressCopyFailed": "无法复制共享地址",
+    "settings": "模式和中继在 P2P 设置中",
+    "workersNote": "通过 P2P 加入的工作节点位于 Workers 页面。",
+    "workersLink": "前往 Workers"
+  },
+  "my": {
+    "lede": "配对后，这台手机将以你的身份登录。如果手机丢失，请在此撤销。",
+    "count_one": "{{count}} / {{max}} 台设备",
+    "count_other": "{{count}} / {{max}} 台设备",
+    "phone": "手机",
+    "revoked": "已撤销 {{label}}。",
+    "renamed": "已重命名为 {{label}}。",
+    "revokeBody": "手机将立即失去其 P2P 密钥，打开的连接会关闭并退出登录。你的其他设备不受影响。如需再次使用，请重新配对。",
+    "pair": {
+      "open": "配对手机",
+      "title": "配对手机",
+      "mint": "创建邀请",
+      "labelPlaceholder": "我的手机",
+      "labelHint": "这台手机在你的列表中的名称。"
+    },
+    "admin": {
+      "title": "这台手机将获得管理员会话。",
+      "body": "你是管理员，因此手机将以你的全部权限登录。请锁好手机，如果丢失，请在此撤销。"
+    },
+    "blocked": {
+      "devices": "你已有 {{max}} 台设备，达到上限。请先撤销一台再配对新的。",
+      "pending": "你有 {{max}} 个等待中的邀请，达到上限。请取消一个或等待其过期。"
+    },
+    "result": {
+      "title": "用 {{label}} 扫描此二维码",
+      "sub": "一次性 · {{ttl}}",
+      "how": "在 LocalAI 应用中：添加服务器，然后扫描此二维码或粘贴链接。配对后手机会立即以你的身份登录。",
+      "waiting": "正在等待手机… 取消邀请会停止此邀请。",
+      "signsIn": "登录身份",
+      "asYou": "你"
+    },
+    "paired": {
+      "title": "{{label}} 已配对",
+      "sub": "手机已以你的身份登录。",
+      "body": "你可以在“我的设备”中找到它，并重命名或撤销。如果这台手机不是你配对的，请立即撤销。",
+      "notMine": "不是我的手机，撤销"
+    },
+    "fail": {
+      "needsAccount": {
+        "title": "需要用户账户。",
+        "body": "配对的手机会以你的账户登录。请使用用户账户登录，而不是服务器的 API 密钥。"
+      },
+      "notShare": {
+        "title": "此服务器已关闭配对。",
+        "body": "服务器当前未通过 P2P 共享。请让管理员开启共享。"
+      },
+      "ttl": {
+        "title": "有效期太长。",
+        "body": "管理员允许的邀请有效期最长为 {{max}}。请选择更短的时间。"
+      },
+      "forbidden": {
+        "title": "你不能配对设备。",
+        "body": "你的账户没有配对自己设备的权限。请联系管理员。"
+      },
+      "limit": {
+        "title": "已达上限。",
+        "devices": "你已有 {{max}} 台设备，达到上限。请先撤销一台。",
+        "pending": "你有 {{pending}} 个等待中的邀请，达到上限。请取消一个或等待其过期。",
+        "rate": "你每小时最多可创建 {{mints}} 个邀请，且服务器限制同时等待的邀请数。请稍后再试。"
+      }
+    },
+    "invites": {
+      "title": "等待中的邀请",
+      "note": "还没有手机使用这些邀请。每个邀请只能使用一次。"
+    },
+    "devices": {
+      "title": "已配对的手机",
+      "seen": "{{when}}在线",
+      "empty": {
+        "title": "还没有已配对的手机",
+        "body": "配对一台手机，即可以你的身份在手机上使用此服务器。"
+      }
+    },
+    "rename": {
+      "open": "重命名",
+      "title": "重命名手机",
+      "save": "保存"
+    }
+  },
+  "groups": {
+    "title": "共享群组",
+    "loadFailed": "无法读取共享群组。",
+    "note": "共享群组是一组已命名的已配对设备和本地账户，例如你的家人。每个成员都能看到共享给该群组的资源。它不是联邦组；联邦组是用多个实例来提供同一个模型名称。",
+    "new": "新建群组",
+    "edit": "编辑",
+    "delete": "删除",
+    "created": "已创建群组 {{name}}。",
+    "saved": "已保存群组 {{name}}。",
+    "deleted": "已删除群组 {{name}}。",
+    "deleteTitle": "删除 {{name}}？",
+    "deleteBody": "其成员将无法再看到仅由该群组共享的内容。设备、账户和资源会保留。",
+    "deleteConfirm": "删除群组",
+    "empty": {
+      "title": "还没有共享群组",
+      "body": "用已配对的设备建立一个群组，然后选择要与它共享的内容。"
+    },
+    "list": {
+      "title": "群组",
+      "caption": "共享群组及其成员",
+      "col": {
+        "name": "名称",
+        "members": "设备",
+        "people": "人员",
+        "shares": "已共享",
+        "actions": "操作"
+      },
+      "noMembers": "没有设备",
+      "noPeople": "无",
+      "unpaired": "已不再配对：看不到任何内容",
+      "unpairedShort": "未配对"
+    },
+    "kind": {
+      "remote": "远程",
+      "federation": "联邦组",
+      "folder": "文件夹",
+      "agent": "智能体"
+    },
+    "matrix": {
+      "title": "与谁共享了什么",
+      "note": "勾选单元格即可将资源共享给该群组。成员会在自己的实例上看到它。",
+      "caption": "按共享群组列出的资源",
+      "resource": "资源",
+      "empty": "还没有可共享的内容。请先添加一个远程或联邦组。",
+      "cell": "将 {{resource}} 共享给 {{group}}",
+      "changeFailed": "无法更改共享设置：{{message}}"
+    },
+    "sheet": {
+      "newTitle": "新建共享群组",
+      "editTitle": "编辑共享群组",
+      "description": "选择谁属于该群组。",
+      "save": "保存",
+      "name": "名称",
+      "namePlaceholder": "家人",
+      "members": "已配对设备（{{count}}）",
+      "membersHint": "这些设备可以看到该群组共享的内容。",
+      "noDevices": "还没有已配对的设备。请先配对一台设备。",
+      "people": "本地账户（{{count}}）",
+      "peopleHint": "本实例中属于该群组的人员。"
+    }
+  },
   "folders": {
     "title": "你共享的文件夹",
     "note": "已配对的实例可以只读访问这些文件夹。撤销共享会立即切断访问。",
@@ -501,12 +656,7 @@
       "unmountedToast": "已取消挂载 {{name}}"
     }
   },
-  "grant": {
-    "all": "所有模型",
-    "some_one": "{{count}} 个模型",
-    "some_other": "{{count}} 个模型"
-  },
-  "sharing": {
+  "center": {
     "title": "Sharing center",
     "supporting": "What this instance shares with the instances it is paired with, and what they share with it.",
     "tabs": {
@@ -687,146 +837,6 @@
       "failed": "Could not decide: {{message}}",
       "active": "In use by {{peer}}",
       "none": "No borrower asks for this worker."
-    }
-  },
-  "my": {
-    "lede": "配对后，这台手机将以你的身份登录。如果手机丢失，请在此撤销。",
-    "count_one": "{{count}} / {{max}} 台设备",
-    "count_other": "{{count}} / {{max}} 台设备",
-    "phone": "手机",
-    "revoked": "已撤销 {{label}}。",
-    "renamed": "已重命名为 {{label}}。",
-    "revokeBody": "手机将立即失去其 P2P 密钥，打开的连接会关闭并退出登录。你的其他设备不受影响。如需再次使用，请重新配对。",
-    "pair": {
-      "open": "配对手机",
-      "title": "配对手机",
-      "mint": "创建邀请",
-      "labelPlaceholder": "我的手机",
-      "labelHint": "这台手机在你的列表中的名称。"
-    },
-    "admin": {
-      "title": "这台手机将获得管理员会话。",
-      "body": "你是管理员，因此手机将以你的全部权限登录。请锁好手机，如果丢失，请在此撤销。"
-    },
-    "blocked": {
-      "devices": "你已有 {{max}} 台设备，达到上限。请先撤销一台再配对新的。",
-      "pending": "你有 {{max}} 个等待中的邀请，达到上限。请取消一个或等待其过期。"
-    },
-    "result": {
-      "title": "用 {{label}} 扫描此二维码",
-      "sub": "一次性 · {{ttl}}",
-      "how": "在 LocalAI 应用中：添加服务器，然后扫描此二维码或粘贴链接。配对后手机会立即以你的身份登录。",
-      "waiting": "正在等待手机… 取消邀请会停止此邀请。",
-      "signsIn": "登录身份",
-      "asYou": "你"
-    },
-    "paired": {
-      "title": "{{label}} 已配对",
-      "sub": "手机已以你的身份登录。",
-      "body": "你可以在“我的设备”中找到它，并重命名或撤销。如果这台手机不是你配对的，请立即撤销。",
-      "notMine": "不是我的手机，撤销"
-    },
-    "fail": {
-      "needsAccount": {
-        "title": "需要用户账户。",
-        "body": "配对的手机会以你的账户登录。请使用用户账户登录，而不是服务器的 API 密钥。"
-      },
-      "notShare": {
-        "title": "此服务器已关闭配对。",
-        "body": "服务器当前未通过 P2P 共享。请让管理员开启共享。"
-      },
-      "ttl": {
-        "title": "有效期太长。",
-        "body": "管理员允许的邀请有效期最长为 {{max}}。请选择更短的时间。"
-      },
-      "forbidden": {
-        "title": "你不能配对设备。",
-        "body": "你的账户没有配对自己设备的权限。请联系管理员。"
-      },
-      "limit": {
-        "title": "已达上限。",
-        "devices": "你已有 {{max}} 台设备，达到上限。请先撤销一台。",
-        "pending": "你有 {{pending}} 个等待中的邀请，达到上限。请取消一个或等待其过期。",
-        "rate": "你每小时最多可创建 {{mints}} 个邀请，且服务器限制同时等待的邀请数。请稍后再试。"
-      }
-    },
-    "invites": {
-      "title": "等待中的邀请",
-      "note": "还没有手机使用这些邀请。每个邀请只能使用一次。"
-    },
-    "devices": {
-      "title": "已配对的手机",
-      "seen": "{{when}}在线",
-      "empty": {
-        "title": "还没有已配对的手机",
-        "body": "配对一台手机，即可以你的身份在手机上使用此服务器。"
-      }
-    },
-    "rename": {
-      "open": "重命名",
-      "title": "重命名手机",
-      "save": "保存"
-    }
-  },
-  "groups": {
-    "title": "共享群组",
-    "loadFailed": "无法读取共享群组。",
-    "note": "共享群组是一组已命名的已配对设备和本地账户，例如你的家人。每个成员都能看到共享给该群组的资源。它不是联邦组；联邦组是用多个实例来提供同一个模型名称。",
-    "new": "新建群组",
-    "edit": "编辑",
-    "delete": "删除",
-    "created": "已创建群组 {{name}}。",
-    "saved": "已保存群组 {{name}}。",
-    "deleted": "已删除群组 {{name}}。",
-    "deleteTitle": "删除 {{name}}？",
-    "deleteBody": "其成员将无法再看到仅由该群组共享的内容。设备、账户和资源会保留。",
-    "deleteConfirm": "删除群组",
-    "empty": {
-      "title": "还没有共享群组",
-      "body": "用已配对的设备建立一个群组，然后选择要与它共享的内容。"
-    },
-    "list": {
-      "title": "群组",
-      "caption": "共享群组及其成员",
-      "col": {
-        "name": "名称",
-        "members": "设备",
-        "people": "人员",
-        "shares": "已共享",
-        "actions": "操作"
-      },
-      "noMembers": "没有设备",
-      "noPeople": "无",
-      "unpaired": "已不再配对：看不到任何内容",
-      "unpairedShort": "未配对"
-    },
-    "kind": {
-      "remote": "远程",
-      "federation": "联邦组",
-      "folder": "文件夹",
-      "agent": "智能体"
-    },
-    "matrix": {
-      "title": "与谁共享了什么",
-      "note": "勾选单元格即可将资源共享给该群组。成员会在自己的实例上看到它。",
-      "caption": "按共享群组列出的资源",
-      "resource": "资源",
-      "empty": "还没有可共享的内容。请先添加一个远程或联邦组。",
-      "cell": "将 {{resource}} 共享给 {{group}}",
-      "changeFailed": "无法更改共享设置：{{message}}"
-    },
-    "sheet": {
-      "newTitle": "新建共享群组",
-      "editTitle": "编辑共享群组",
-      "description": "选择谁属于该群组。",
-      "save": "保存",
-      "name": "名称",
-      "namePlaceholder": "家人",
-      "members": "已配对设备（{{count}}）",
-      "membersHint": "这些设备可以看到该群组共享的内容。",
-      "noDevices": "还没有已配对的设备。请先配对一台设备。",
-      "people": "本地账户（{{count}}）",
-      "peopleHint": "本实例中属于该群组的人员。"
     }
   }
 }

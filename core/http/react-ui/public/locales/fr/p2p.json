@@ -448,6 +448,161 @@
       "save": "Enregistrer"
     }
   },
+  "grant": {
+    "all": "Tous les modèles",
+    "some_one": "{{count}} modèle",
+    "some_other": "{{count}} modèles"
+  },
+  "sharing": {
+    "on": "Le partage est activé",
+    "address": "Votre adresse de partage",
+    "copy": "Copier",
+    "addressCopied": "Adresse de partage copiée",
+    "addressCopyFailed": "Impossible de copier l'adresse de partage",
+    "settings": "Mode et relais dans les paramètres P2P",
+    "workersNote": "Les workers arrivés via P2P sont dans Workers.",
+    "workersLink": "Aller à Workers"
+  },
+  "my": {
+    "lede": "L'appairage connecte ce téléphone avec votre compte. Révoquez-le ici si vous le perdez.",
+    "count_one": "{{count}} appareil sur {{max}}",
+    "count_other": "{{count}} appareils sur {{max}}",
+    "phone": "Téléphone",
+    "revoked": "{{label}} révoqué.",
+    "renamed": "Renommé en {{label}}.",
+    "revokeBody": "Le téléphone perd sa clé P2P immédiatement, ses connexions ouvertes se ferment et il est déconnecté. Vos autres appareils ne sont pas concernés. Pour l'utiliser à nouveau, appairez-le à nouveau.",
+    "pair": {
+      "open": "Appairer un téléphone",
+      "title": "Appairer un téléphone",
+      "mint": "Créer l'invitation",
+      "labelPlaceholder": "Mon téléphone",
+      "labelHint": "Le nom de ce téléphone dans votre liste."
+    },
+    "admin": {
+      "title": "Ce téléphone obtient une session administrateur.",
+      "body": "Vous êtes administrateur, le téléphone se connecte donc avec tous vos droits. Gardez-le verrouillé et révoquez-le ici si vous le perdez."
+    },
+    "blocked": {
+      "devices": "Vous avez {{max}} appareils, le maximum autorisé. Révoquez-en un pour en appairer un autre.",
+      "pending": "Vous avez {{max}} invitations en attente, le maximum autorisé. Annulez-en une ou attendez qu'elle expire."
+    },
+    "result": {
+      "title": "Scannez ce code avec {{label}}",
+      "sub": "Usage unique · {{ttl}}",
+      "how": "Dans l'application LocalAI : Ajouter un serveur, puis scannez ce code ou collez le lien. Le téléphone est connecté avec votre compte dès l'appairage.",
+      "waiting": "En attente du téléphone… Annuler l'invitation arrête cette invitation.",
+      "signsIn": "Se connecte en tant que",
+      "asYou": "Vous"
+    },
+    "paired": {
+      "title": "{{label}} est appairé",
+      "sub": "Le téléphone est connecté avec votre compte.",
+      "body": "Vous le trouvez dans Mes appareils, où vous pouvez le renommer ou le révoquer. Si vous n'avez pas appairé ce téléphone, révoquez-le maintenant.",
+      "notMine": "Pas mon téléphone, révoquer"
+    },
+    "fail": {
+      "needsAccount": {
+        "title": "Un compte utilisateur est nécessaire.",
+        "body": "Un téléphone appairé se connecte avec votre compte. Connectez-vous avec un compte utilisateur, pas avec la clé API du serveur."
+      },
+      "notShare": {
+        "title": "L'appairage est désactivé sur ce serveur.",
+        "body": "Le serveur ne partage pas en P2P pour l'instant. Demandez à votre administrateur d'activer le partage."
+      },
+      "ttl": {
+        "title": "Cette durée est trop longue.",
+        "body": "Votre administrateur autorise des invitations jusqu'à {{max}}. Choisissez une durée plus courte."
+      },
+      "forbidden": {
+        "title": "Vous ne pouvez pas appairer d'appareils.",
+        "body": "Votre compte n'a pas l'autorisation d'appairer ses propres appareils. Demandez à votre administrateur."
+      },
+      "limit": {
+        "title": "Limite atteinte.",
+        "devices": "Vous avez {{max}} appareils, le maximum autorisé. Révoquez-en un d'abord.",
+        "pending": "Vous avez {{pending}} invitations en attente, le maximum autorisé. Annulez-en une ou attendez qu'elle expire.",
+        "rate": "Vous pouvez créer {{mints}} invitations par heure, et le serveur limite les invitations en attente en même temps. Réessayez plus tard."
+      }
+    },
+    "invites": {
+      "title": "Invitations en attente",
+      "note": "Aucun téléphone ne les a encore utilisées. Chacune fonctionne une fois."
+    },
+    "devices": {
+      "title": "Téléphones appairés",
+      "seen": "Vu {{when}}",
+      "empty": {
+        "title": "Aucun téléphone appairé",
+        "body": "Appairez un téléphone pour utiliser ce serveur depuis celui-ci, connecté avec votre compte."
+      }
+    },
+    "rename": {
+      "open": "Renommer",
+      "title": "Renommer le téléphone",
+      "save": "Enregistrer"
+    }
+  },
+  "groups": {
+    "title": "Groupes de partage",
+    "loadFailed": "Impossible de lire les groupes de partage.",
+    "note": "Un groupe de partage est un ensemble nommé d’appareils appairés et de comptes locaux, par exemple votre famille. Chaque membre voit les ressources partagées avec le groupe. Ce n’est pas un groupe de fédération, qui sert un nom de modèle depuis plusieurs instances.",
+    "new": "Nouveau groupe",
+    "edit": "Modifier",
+    "delete": "Supprimer",
+    "created": "Groupe {{name}} créé.",
+    "saved": "Groupe {{name}} enregistré.",
+    "deleted": "Groupe {{name}} supprimé.",
+    "deleteTitle": "Supprimer {{name}} ?",
+    "deleteBody": "Ses membres ne voient plus ce que seul ce groupe partage. Les appareils, les comptes et les ressources sont conservés.",
+    "deleteConfirm": "Supprimer le groupe",
+    "empty": {
+      "title": "Aucun groupe de partage pour l’instant",
+      "body": "Créez un groupe d’appareils appairés, puis choisissez quoi partager avec lui."
+    },
+    "list": {
+      "title": "Groupes",
+      "caption": "Groupes de partage et leurs membres",
+      "col": {
+        "name": "Nom",
+        "members": "Appareils",
+        "people": "Personnes",
+        "shares": "Partagé",
+        "actions": "Actions"
+      },
+      "noMembers": "Aucun appareil",
+      "noPeople": "Aucune",
+      "unpaired": "N’est plus appairé : il ne voit rien",
+      "unpairedShort": "non appairé"
+    },
+    "kind": {
+      "remote": "Serveurs distants",
+      "federation": "Groupes de fédération",
+      "folder": "Dossiers",
+      "agent": "Agents"
+    },
+    "matrix": {
+      "title": "Ce qui est partagé, et avec qui",
+      "note": "Cochez une case pour partager la ressource avec le groupe. Les membres la voient sur leurs instances.",
+      "caption": "Ressources par groupe de partage",
+      "resource": "Ressource",
+      "empty": "Il n’y a encore rien à partager. Ajoutez d’abord un serveur distant ou un groupe de fédération.",
+      "cell": "Partager {{resource}} avec {{group}}",
+      "changeFailed": "Impossible de modifier le partage : {{message}}"
+    },
+    "sheet": {
+      "newTitle": "Nouveau groupe de partage",
+      "editTitle": "Modifier le groupe de partage",
+      "description": "Choisissez qui appartient au groupe.",
+      "save": "Enregistrer",
+      "name": "Nom",
+      "namePlaceholder": "Famille",
+      "members": "Appareils appairés ({{count}})",
+      "membersHint": "Ces appareils voient ce que le groupe partage.",
+      "noDevices": "Aucun appareil appairé pour l’instant. Appairez d’abord un appareil.",
+      "people": "Comptes locaux ({{count}})",
+      "peopleHint": "Les personnes de cette instance qui appartiennent au groupe."
+    }
+  },
   "folders": {
     "title": "Dossiers que vous partagez",
     "note": "Les instances appairées peuvent lire ces dossiers, en lecture seule. Révoquer un partage coupe l'accès immédiatement.",
@@ -501,12 +656,7 @@
       "unmountedToast": "{{name}} démonté"
     }
   },
-  "grant": {
-    "all": "Tous les modèles",
-    "some_one": "{{count}} modèle",
-    "some_other": "{{count}} modèles"
-  },
-  "sharing": {
+  "center": {
     "title": "Sharing center",
     "supporting": "What this instance shares with the instances it is paired with, and what they share with it.",
     "tabs": {
@@ -687,146 +837,6 @@
       "failed": "Could not decide: {{message}}",
       "active": "In use by {{peer}}",
       "none": "No borrower asks for this worker."
-    }
-  },
-  "my": {
-    "lede": "L'appairage connecte ce téléphone avec votre compte. Révoquez-le ici si vous le perdez.",
-    "count_one": "{{count}} appareil sur {{max}}",
-    "count_other": "{{count}} appareils sur {{max}}",
-    "phone": "Téléphone",
-    "revoked": "{{label}} révoqué.",
-    "renamed": "Renommé en {{label}}.",
-    "revokeBody": "Le téléphone perd sa clé P2P immédiatement, ses connexions ouvertes se ferment et il est déconnecté. Vos autres appareils ne sont pas concernés. Pour l'utiliser à nouveau, appairez-le à nouveau.",
-    "pair": {
-      "open": "Appairer un téléphone",
-      "title": "Appairer un téléphone",
-      "mint": "Créer l'invitation",
-      "labelPlaceholder": "Mon téléphone",
-      "labelHint": "Le nom de ce téléphone dans votre liste."
-    },
-    "admin": {
-      "title": "Ce téléphone obtient une session administrateur.",
-      "body": "Vous êtes administrateur, le téléphone se connecte donc avec tous vos droits. Gardez-le verrouillé et révoquez-le ici si vous le perdez."
-    },
-    "blocked": {
-      "devices": "Vous avez {{max}} appareils, le maximum autorisé. Révoquez-en un pour en appairer un autre.",
-      "pending": "Vous avez {{max}} invitations en attente, le maximum autorisé. Annulez-en une ou attendez qu'elle expire."
-    },
-    "result": {
-      "title": "Scannez ce code avec {{label}}",
-      "sub": "Usage unique · {{ttl}}",
-      "how": "Dans l'application LocalAI : Ajouter un serveur, puis scannez ce code ou collez le lien. Le téléphone est connecté avec votre compte dès l'appairage.",
-      "waiting": "En attente du téléphone… Annuler l'invitation arrête cette invitation.",
-      "signsIn": "Se connecte en tant que",
-      "asYou": "Vous"
-    },
-    "paired": {
-      "title": "{{label}} est appairé",
-      "sub": "Le téléphone est connecté avec votre compte.",
-      "body": "Vous le trouvez dans Mes appareils, où vous pouvez le renommer ou le révoquer. Si vous n'avez pas appairé ce téléphone, révoquez-le maintenant.",
-      "notMine": "Pas mon téléphone, révoquer"
-    },
-    "fail": {
-      "needsAccount": {
-        "title": "Un compte utilisateur est nécessaire.",
-        "body": "Un téléphone appairé se connecte avec votre compte. Connectez-vous avec un compte utilisateur, pas avec la clé API du serveur."
-      },
-      "notShare": {
-        "title": "L'appairage est désactivé sur ce serveur.",
-        "body": "Le serveur ne partage pas en P2P pour l'instant. Demandez à votre administrateur d'activer le partage."
-      },
-      "ttl": {
-        "title": "Cette durée est trop longue.",
-        "body": "Votre administrateur autorise des invitations jusqu'à {{max}}. Choisissez une durée plus courte."
-      },
-      "forbidden": {
-        "title": "Vous ne pouvez pas appairer d'appareils.",
-        "body": "Votre compte n'a pas l'autorisation d'appairer ses propres appareils. Demandez à votre administrateur."
-      },
-      "limit": {
-        "title": "Limite atteinte.",
-        "devices": "Vous avez {{max}} appareils, le maximum autorisé. Révoquez-en un d'abord.",
-        "pending": "Vous avez {{pending}} invitations en attente, le maximum autorisé. Annulez-en une ou attendez qu'elle expire.",
-        "rate": "Vous pouvez créer {{mints}} invitations par heure, et le serveur limite les invitations en attente en même temps. Réessayez plus tard."
-      }
-    },
-    "invites": {
-      "title": "Invitations en attente",
-      "note": "Aucun téléphone ne les a encore utilisées. Chacune fonctionne une fois."
-    },
-    "devices": {
-      "title": "Téléphones appairés",
-      "seen": "Vu {{when}}",
-      "empty": {
-        "title": "Aucun téléphone appairé",
-        "body": "Appairez un téléphone pour utiliser ce serveur depuis celui-ci, connecté avec votre compte."
-      }
-    },
-    "rename": {
-      "open": "Renommer",
-      "title": "Renommer le téléphone",
-      "save": "Enregistrer"
-    }
-  },
-  "groups": {
-    "title": "Groupes de partage",
-    "loadFailed": "Impossible de lire les groupes de partage.",
-    "note": "Un groupe de partage est un ensemble nommé d’appareils appairés et de comptes locaux, par exemple votre famille. Chaque membre voit les ressources partagées avec le groupe. Ce n’est pas un groupe de fédération, qui sert un nom de modèle depuis plusieurs instances.",
-    "new": "Nouveau groupe",
-    "edit": "Modifier",
-    "delete": "Supprimer",
-    "created": "Groupe {{name}} créé.",
-    "saved": "Groupe {{name}} enregistré.",
-    "deleted": "Groupe {{name}} supprimé.",
-    "deleteTitle": "Supprimer {{name}} ?",
-    "deleteBody": "Ses membres ne voient plus ce que seul ce groupe partage. Les appareils, les comptes et les ressources sont conservés.",
-    "deleteConfirm": "Supprimer le groupe",
-    "empty": {
-      "title": "Aucun groupe de partage pour l’instant",
-      "body": "Créez un groupe d’appareils appairés, puis choisissez quoi partager avec lui."
-    },
-    "list": {
-      "title": "Groupes",
-      "caption": "Groupes de partage et leurs membres",
-      "col": {
-        "name": "Nom",
-        "members": "Appareils",
-        "people": "Personnes",
-        "shares": "Partagé",
-        "actions": "Actions"
-      },
-      "noMembers": "Aucun appareil",
-      "noPeople": "Aucune",
-      "unpaired": "N’est plus appairé : il ne voit rien",
-      "unpairedShort": "non appairé"
-    },
-    "kind": {
-      "remote": "Serveurs distants",
-      "federation": "Groupes de fédération",
-      "folder": "Dossiers",
-      "agent": "Agents"
-    },
-    "matrix": {
-      "title": "Ce qui est partagé, et avec qui",
-      "note": "Cochez une case pour partager la ressource avec le groupe. Les membres la voient sur leurs instances.",
-      "caption": "Ressources par groupe de partage",
-      "resource": "Ressource",
-      "empty": "Il n’y a encore rien à partager. Ajoutez d’abord un serveur distant ou un groupe de fédération.",
-      "cell": "Partager {{resource}} avec {{group}}",
-      "changeFailed": "Impossible de modifier le partage : {{message}}"
-    },
-    "sheet": {
-      "newTitle": "Nouveau groupe de partage",
-      "editTitle": "Modifier le groupe de partage",
-      "description": "Choisissez qui appartient au groupe.",
-      "save": "Enregistrer",
-      "name": "Nom",
-      "namePlaceholder": "Famille",
-      "members": "Appareils appairés ({{count}})",
-      "membersHint": "Ces appareils voient ce que le groupe partage.",
-      "noDevices": "Aucun appareil appairé pour l’instant. Appairez d’abord un appareil.",
-      "people": "Comptes locaux ({{count}})",
-      "peopleHint": "Les personnes de cette instance qui appartiennent au groupe."
     }
   }
 }

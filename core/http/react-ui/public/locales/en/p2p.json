@@ -507,6 +507,156 @@
     "some_other": "{{count}} models"
   },
   "sharing": {
+    "on": "Sharing is on",
+    "address": "Your share address",
+    "copy": "Copy",
+    "addressCopied": "Share address copied",
+    "addressCopyFailed": "Could not copy the share address",
+    "settings": "Mode and relays in P2P settings",
+    "workersNote": "Workers that joined over P2P are on Workers.",
+    "workersLink": "Go to Workers"
+  },
+  "my": {
+    "lede": "Pairing signs this phone in as you. Revoke it here if you lose it.",
+    "count_one": "{{count}} of {{max}} devices",
+    "count_other": "{{count}} of {{max}} devices",
+    "phone": "Phone",
+    "revoked": "{{label}} revoked.",
+    "renamed": "Renamed to {{label}}.",
+    "revokeBody": "The phone loses its P2P key now, its open connections close and it is signed out. Your other devices are not affected. To use it again, pair it again.",
+    "pair": {
+      "open": "Pair a phone",
+      "title": "Pair a phone",
+      "mint": "Make invite",
+      "labelPlaceholder": "My phone",
+      "labelHint": "The name of this phone in your list."
+    },
+    "admin": {
+      "title": "This phone gets an admin session.",
+      "body": "You are an administrator, so the phone signs in with all your rights. Keep it locked, and revoke it here if you lose it."
+    },
+    "blocked": {
+      "devices": "You have {{max}} devices, the most allowed. Revoke one to pair another.",
+      "pending": "You have {{max}} invites waiting, the most allowed. Cancel one or wait until it expires."
+    },
+    "result": {
+      "title": "Scan this code with {{label}}",
+      "sub": "Single use · {{ttl}}",
+      "how": "In the LocalAI app: Add server, then scan this code or paste the link. The phone signs in as you right after it pairs.",
+      "waiting": "Waiting for the phone… Cancel invite stops this invite.",
+      "signsIn": "Signs in as",
+      "asYou": "You"
+    },
+    "paired": {
+      "title": "{{label}} is paired",
+      "sub": "The phone is signed in as you.",
+      "body": "You find it under My devices, where you can rename or revoke it. If you did not pair this phone, revoke it now.",
+      "notMine": "Not my phone, revoke"
+    },
+    "fail": {
+      "needsAccount": {
+        "title": "This needs a user account.",
+        "body": "A paired phone signs in as your account. Sign in with a user account, not with the API key of the server."
+      },
+      "notShare": {
+        "title": "Pairing is off on this server.",
+        "body": "The server does not share over P2P now. Ask your administrator to turn on sharing."
+      },
+      "ttl": {
+        "title": "This life is too long.",
+        "body": "Your administrator allows invites of up to {{max}}. Choose a shorter one."
+      },
+      "forbidden": {
+        "title": "You cannot pair devices.",
+        "body": "Your account does not have the permission to pair its own devices. Ask your administrator."
+      },
+      "limit": {
+        "title": "Limit reached.",
+        "devices": "You have {{max}} devices, the most allowed. Revoke one first.",
+        "pending": "You have {{pending}} invites waiting, the most allowed. Cancel one or wait until it expires.",
+        "rate": "You can make {{mints}} invites an hour, and the server limits the invites waiting at one time. Try again later."
+      }
+    },
+    "invites": {
+      "title": "Waiting invites",
+      "note": "No phone used these yet. Each one works once."
+    },
+    "devices": {
+      "title": "Paired phones",
+      "seen": "Seen {{when}}",
+      "empty": {
+        "title": "No paired phones yet",
+        "body": "Pair a phone to use this server from it, signed in as you."
+      }
+    },
+    "rename": {
+      "open": "Rename",
+      "title": "Rename the phone",
+      "save": "Save"
+    }
+  },
+  "groups": {
+    "title": "Sharing groups",
+    "loadFailed": "Could not read the sharing groups.",
+    "note": "A sharing group is a named set of paired devices and local accounts, such as your family. Every member sees the resources shared with the group. It is not a federation group, which serves one model name from several instances.",
+    "new": "New group",
+    "edit": "Edit",
+    "delete": "Delete",
+    "created": "Group {{name}} created.",
+    "saved": "Group {{name}} saved.",
+    "deleted": "Group {{name}} deleted.",
+    "deleteTitle": "Delete {{name}}?",
+    "deleteBody": "Its members stop seeing what only this group shares. The devices, accounts and resources stay.",
+    "deleteConfirm": "Delete group",
+    "empty": {
+      "title": "No sharing groups yet",
+      "body": "Make a group of paired devices, then choose what to share with it."
+    },
+    "list": {
+      "title": "Groups",
+      "caption": "Sharing groups with their members",
+      "col": {
+        "name": "Name",
+        "members": "Devices",
+        "people": "People",
+        "shares": "Shared",
+        "actions": "Actions"
+      },
+      "noMembers": "No devices",
+      "noPeople": "None",
+      "unpaired": "No longer paired: it sees nothing",
+      "unpairedShort": "unpaired"
+    },
+    "kind": {
+      "remote": "Remotes",
+      "federation": "Federation groups",
+      "folder": "Folders",
+      "agent": "Agents"
+    },
+    "matrix": {
+      "title": "What is shared with whom",
+      "note": "Tick a cell to share the resource with the group. Members see it on their instances.",
+      "caption": "Resources by sharing groups",
+      "resource": "Resource",
+      "empty": "There is nothing to share yet. Add a remote or a federation group first.",
+      "cell": "Share {{resource}} with {{group}}",
+      "changeFailed": "Could not change the sharing: {{message}}"
+    },
+    "sheet": {
+      "newTitle": "New sharing group",
+      "editTitle": "Edit sharing group",
+      "description": "Choose who belongs to the group.",
+      "save": "Save",
+      "name": "Name",
+      "namePlaceholder": "Family",
+      "members": "Paired devices ({{count}})",
+      "membersHint": "These devices see what the group shares.",
+      "noDevices": "No paired devices yet. Pair a device first.",
+      "people": "Local accounts ({{count}})",
+      "peopleHint": "The people of this instance that belong to the group."
+    }
+  },
+  "center": {
     "title": "Sharing center",
     "supporting": "What this instance shares with the instances it is paired with, and what they share with it.",
     "tabs": {
@@ -687,146 +837,6 @@
       "failed": "Could not decide: {{message}}",
       "active": "In use by {{peer}}",
       "none": "No borrower asks for this worker."
-    }
-  },
-  "my": {
-    "lede": "Pairing signs this phone in as you. Revoke it here if you lose it.",
-    "count_one": "{{count}} of {{max}} devices",
-    "count_other": "{{count}} of {{max}} devices",
-    "phone": "Phone",
-    "revoked": "{{label}} revoked.",
-    "renamed": "Renamed to {{label}}.",
-    "revokeBody": "The phone loses its P2P key now, its open connections close and it is signed out. Your other devices are not affected. To use it again, pair it again.",
-    "pair": {
-      "open": "Pair a phone",
-      "title": "Pair a phone",
-      "mint": "Make invite",
-      "labelPlaceholder": "My phone",
-      "labelHint": "The name of this phone in your list."
-    },
-    "admin": {
-      "title": "This phone gets an admin session.",
-      "body": "You are an administrator, so the phone signs in with all your rights. Keep it locked, and revoke it here if you lose it."
-    },
-    "blocked": {
-      "devices": "You have {{max}} devices, the most allowed. Revoke one to pair another.",
-      "pending": "You have {{max}} invites waiting, the most allowed. Cancel one or wait until it expires."
-    },
-    "result": {
-      "title": "Scan this code with {{label}}",
-      "sub": "Single use · {{ttl}}",
-      "how": "In the LocalAI app: Add server, then scan this code or paste the link. The phone signs in as you right after it pairs.",
-      "waiting": "Waiting for the phone… Cancel invite stops this invite.",
-      "signsIn": "Signs in as",
-      "asYou": "You"
-    },
-    "paired": {
-      "title": "{{label}} is paired",
-      "sub": "The phone is signed in as you.",
-      "body": "You find it under My devices, where you can rename or revoke it. If you did not pair this phone, revoke it now.",
-      "notMine": "Not my phone, revoke"
-    },
-    "fail": {
-      "needsAccount": {
-        "title": "This needs a user account.",
-        "body": "A paired phone signs in as your account. Sign in with a user account, not with the API key of the server."
-      },
-      "notShare": {
-        "title": "Pairing is off on this server.",
-        "body": "The server does not share over P2P now. Ask your administrator to turn on sharing."
-      },
-      "ttl": {
-        "title": "This life is too long.",
-        "body": "Your administrator allows invites of up to {{max}}. Choose a shorter one."
-      },
-      "forbidden": {
-        "title": "You cannot pair devices.",
-        "body": "Your account does not have the permission to pair its own devices. Ask your administrator."
-      },
-      "limit": {
-        "title": "Limit reached.",
-        "devices": "You have {{max}} devices, the most allowed. Revoke one first.",
-        "pending": "You have {{pending}} invites waiting, the most allowed. Cancel one or wait until it expires.",
-        "rate": "You can make {{mints}} invites an hour, and the server limits the invites waiting at one time. Try again later."
-      }
-    },
-    "invites": {
-      "title": "Waiting invites",
-      "note": "No phone used these yet. Each one works once."
-    },
-    "devices": {
-      "title": "Paired phones",
-      "seen": "Seen {{when}}",
-      "empty": {
-        "title": "No paired phones yet",
-        "body": "Pair a phone to use this server from it, signed in as you."
-      }
-    },
-    "rename": {
-      "open": "Rename",
-      "title": "Rename the phone",
-      "save": "Save"
-    }
-  },
-  "groups": {
-    "title": "Sharing groups",
-    "loadFailed": "Could not read the sharing groups.",
-    "note": "A sharing group is a named set of paired devices and local accounts, such as your family. Every member sees the resources shared with the group. It is not a federation group, which serves one model name from several instances.",
-    "new": "New group",
-    "edit": "Edit",
-    "delete": "Delete",
-    "created": "Group {{name}} created.",
-    "saved": "Group {{name}} saved.",
-    "deleted": "Group {{name}} deleted.",
-    "deleteTitle": "Delete {{name}}?",
-    "deleteBody": "Its members stop seeing what only this group shares. The devices, accounts and resources stay.",
-    "deleteConfirm": "Delete group",
-    "empty": {
-      "title": "No sharing groups yet",
-      "body": "Make a group of paired devices, then choose what to share with it."
-    },
-    "list": {
-      "title": "Groups",
-      "caption": "Sharing groups with their members",
-      "col": {
-        "name": "Name",
-        "members": "Devices",
-        "people": "People",
-        "shares": "Shared",
-        "actions": "Actions"
-      },
-      "noMembers": "No devices",
-      "noPeople": "None",
-      "unpaired": "No longer paired: it sees nothing",
-      "unpairedShort": "unpaired"
-    },
-    "kind": {
-      "remote": "Remotes",
-      "federation": "Federation groups",
-      "folder": "Folders",
-      "agent": "Agents"
-    },
-    "matrix": {
-      "title": "What is shared with whom",
-      "note": "Tick a cell to share the resource with the group. Members see it on their instances.",
-      "caption": "Resources by sharing groups",
-      "resource": "Resource",
-      "empty": "There is nothing to share yet. Add a remote or a federation group first.",
-      "cell": "Share {{resource}} with {{group}}",
-      "changeFailed": "Could not change the sharing: {{message}}"
-    },
-    "sheet": {
-      "newTitle": "New sharing group",
-      "editTitle": "Edit sharing group",
-      "description": "Choose who belongs to the group.",
-      "save": "Save",
-      "name": "Name",
-      "namePlaceholder": "Family",
-      "members": "Paired devices ({{count}})",
-      "membersHint": "These devices see what the group shares.",
-      "noDevices": "No paired devices yet. Pair a device first.",
-      "people": "Local accounts ({{count}})",
-      "peopleHint": "The people of this instance that belong to the group."
     }
   }
 }

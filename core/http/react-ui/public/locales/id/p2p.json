@@ -448,6 +448,161 @@
       "save": "Simpan"
     }
   },
+  "grant": {
+    "all": "Semua model",
+    "some_one": "{{count}} model",
+    "some_other": "{{count}} model"
+  },
+  "sharing": {
+    "on": "Berbagi aktif",
+    "address": "Alamat berbagi Anda",
+    "copy": "Salin",
+    "addressCopied": "Alamat berbagi disalin",
+    "addressCopyFailed": "Alamat berbagi tidak dapat disalin",
+    "settings": "Mode dan relay ada di pengaturan P2P",
+    "workersNote": "Worker yang bergabung lewat P2P ada di Workers.",
+    "workersLink": "Buka Workers"
+  },
+  "my": {
+    "lede": "Memasangkan ponsel ini membuatnya masuk dengan akun Anda. Cabut di sini jika ponsel hilang.",
+    "count_one": "{{count}} dari {{max}} perangkat",
+    "count_other": "{{count}} dari {{max}} perangkat",
+    "phone": "Ponsel",
+    "revoked": "{{label}} dicabut.",
+    "renamed": "Diganti nama menjadi {{label}}.",
+    "revokeBody": "Ponsel kehilangan kunci P2P-nya sekarang, koneksinya yang terbuka ditutup dan sesinya berakhir. Perangkat Anda yang lain tidak terpengaruh. Untuk memakainya lagi, pasangkan lagi.",
+    "pair": {
+      "open": "Pasangkan ponsel",
+      "title": "Pasangkan ponsel",
+      "mint": "Buat undangan",
+      "labelPlaceholder": "Ponsel saya",
+      "labelHint": "Nama ponsel ini di daftar Anda."
+    },
+    "admin": {
+      "title": "Ponsel ini mendapat sesi admin.",
+      "body": "Anda administrator, jadi ponsel masuk dengan semua hak Anda. Kunci ponsel, dan cabut di sini jika hilang."
+    },
+    "blocked": {
+      "devices": "Anda punya {{max}} perangkat, jumlah maksimum. Cabut satu untuk memasangkan yang lain.",
+      "pending": "Anda punya {{max}} undangan yang menunggu, jumlah maksimum. Batalkan satu atau tunggu sampai kedaluwarsa."
+    },
+    "result": {
+      "title": "Pindai kode ini dengan {{label}}",
+      "sub": "Sekali pakai · {{ttl}}",
+      "how": "Di aplikasi LocalAI: Tambah server, lalu pindai kode ini atau tempel tautannya. Ponsel langsung masuk dengan akun Anda setelah terpasang.",
+      "waiting": "Menunggu ponsel… Batalkan undangan menghentikan undangan ini.",
+      "signsIn": "Masuk sebagai",
+      "asYou": "Anda"
+    },
+    "paired": {
+      "title": "{{label}} sudah terpasang",
+      "sub": "Ponsel sudah masuk dengan akun Anda.",
+      "body": "Anda bisa menemukannya di Perangkat saya, tempat Anda bisa mengganti nama atau mencabutnya. Jika bukan Anda yang memasangkan ponsel ini, cabut sekarang.",
+      "notMine": "Bukan ponsel saya, cabut"
+    },
+    "fail": {
+      "needsAccount": {
+        "title": "Perlu akun pengguna.",
+        "body": "Ponsel yang terpasang masuk dengan akun Anda. Masuk dengan akun pengguna, bukan dengan kunci API server."
+      },
+      "notShare": {
+        "title": "Pemasangan nonaktif di server ini.",
+        "body": "Server sedang tidak berbagi lewat P2P. Minta administrator Anda menyalakan berbagi."
+      },
+      "ttl": {
+        "title": "Masa berlaku ini terlalu lama.",
+        "body": "Administrator Anda mengizinkan undangan hingga {{max}}. Pilih yang lebih singkat."
+      },
+      "forbidden": {
+        "title": "Anda tidak bisa memasangkan perangkat.",
+        "body": "Akun Anda tidak punya izin memasangkan perangkatnya sendiri. Tanyakan administrator Anda."
+      },
+      "limit": {
+        "title": "Batas tercapai.",
+        "devices": "Anda punya {{max}} perangkat, jumlah maksimum. Cabut satu terlebih dahulu.",
+        "pending": "Anda punya {{pending}} undangan yang menunggu, jumlah maksimum. Batalkan satu atau tunggu sampai kedaluwarsa.",
+        "rate": "Anda bisa membuat {{mints}} undangan per jam, dan server membatasi undangan yang menunggu sekaligus. Coba lagi nanti."
+      }
+    },
+    "invites": {
+      "title": "Undangan menunggu",
+      "note": "Belum ada ponsel yang memakainya. Masing-masing berlaku sekali."
+    },
+    "devices": {
+      "title": "Ponsel terpasang",
+      "seen": "Terlihat {{when}}",
+      "empty": {
+        "title": "Belum ada ponsel terpasang",
+        "body": "Pasangkan ponsel untuk memakai server ini darinya, masuk dengan akun Anda."
+      }
+    },
+    "rename": {
+      "open": "Ganti nama",
+      "title": "Ganti nama ponsel",
+      "save": "Simpan"
+    }
+  },
+  "groups": {
+    "title": "Grup berbagi",
+    "loadFailed": "Tidak dapat membaca grup berbagi.",
+    "note": "Grup berbagi adalah kumpulan bernama berisi perangkat yang dipasangkan dan akun lokal, misalnya keluarga Anda. Setiap anggota melihat sumber daya yang dibagikan ke grup. Ini bukan grup federasi, yang melayani satu nama model dari beberapa instans.",
+    "new": "Grup baru",
+    "edit": "Ubah",
+    "delete": "Hapus",
+    "created": "Grup {{name}} dibuat.",
+    "saved": "Grup {{name}} disimpan.",
+    "deleted": "Grup {{name}} dihapus.",
+    "deleteTitle": "Hapus {{name}}?",
+    "deleteBody": "Anggotanya tidak lagi melihat apa yang hanya dibagikan oleh grup ini. Perangkat, akun, dan sumber daya tetap ada.",
+    "deleteConfirm": "Hapus grup",
+    "empty": {
+      "title": "Belum ada grup berbagi",
+      "body": "Buat grup dari perangkat yang dipasangkan, lalu pilih apa yang dibagikan kepadanya."
+    },
+    "list": {
+      "title": "Grup",
+      "caption": "Grup berbagi beserta anggotanya",
+      "col": {
+        "name": "Nama",
+        "members": "Perangkat",
+        "people": "Orang",
+        "shares": "Dibagikan",
+        "actions": "Tindakan"
+      },
+      "noMembers": "Tidak ada perangkat",
+      "noPeople": "Tidak ada",
+      "unpaired": "Tidak lagi dipasangkan: tidak melihat apa pun",
+      "unpairedShort": "tidak dipasangkan"
+    },
+    "kind": {
+      "remote": "Remote",
+      "federation": "Grup federasi",
+      "folder": "Folder",
+      "agent": "Agen"
+    },
+    "matrix": {
+      "title": "Apa yang dibagikan dan kepada siapa",
+      "note": "Centang sel untuk membagikan sumber daya ke grup. Anggota melihatnya di instans mereka.",
+      "caption": "Sumber daya menurut grup berbagi",
+      "resource": "Sumber daya",
+      "empty": "Belum ada yang bisa dibagikan. Tambahkan remote atau grup federasi terlebih dahulu.",
+      "cell": "Bagikan {{resource}} ke {{group}}",
+      "changeFailed": "Tidak dapat mengubah pembagian: {{message}}"
+    },
+    "sheet": {
+      "newTitle": "Grup berbagi baru",
+      "editTitle": "Ubah grup berbagi",
+      "description": "Pilih siapa yang termasuk dalam grup.",
+      "save": "Simpan",
+      "name": "Nama",
+      "namePlaceholder": "Keluarga",
+      "members": "Perangkat yang dipasangkan ({{count}})",
+      "membersHint": "Perangkat ini melihat apa yang dibagikan grup.",
+      "noDevices": "Belum ada perangkat yang dipasangkan. Pasangkan perangkat terlebih dahulu.",
+      "people": "Akun lokal ({{count}})",
+      "peopleHint": "Orang di instans ini yang termasuk dalam grup."
+    }
+  },
   "folders": {
     "title": "Folder yang Anda bagikan",
     "note": "Instans yang dipasangkan dapat membaca folder ini, hanya baca. Mencabut berbagi langsung menutup akses.",
@@ -501,12 +656,7 @@
       "unmountedToast": "{{name}} di-unmount"
     }
   },
-  "grant": {
-    "all": "Semua model",
-    "some_one": "{{count}} model",
-    "some_other": "{{count}} model"
-  },
-  "sharing": {
+  "center": {
     "title": "Sharing center",
     "supporting": "What this instance shares with the instances it is paired with, and what they share with it.",
     "tabs": {
@@ -687,146 +837,6 @@
       "failed": "Could not decide: {{message}}",
       "active": "In use by {{peer}}",
       "none": "No borrower asks for this worker."
-    }
-  },
-  "my": {
-    "lede": "Memasangkan ponsel ini membuatnya masuk dengan akun Anda. Cabut di sini jika ponsel hilang.",
-    "count_one": "{{count}} dari {{max}} perangkat",
-    "count_other": "{{count}} dari {{max}} perangkat",
-    "phone": "Ponsel",
-    "revoked": "{{label}} dicabut.",
-    "renamed": "Diganti nama menjadi {{label}}.",
-    "revokeBody": "Ponsel kehilangan kunci P2P-nya sekarang, koneksinya yang terbuka ditutup dan sesinya berakhir. Perangkat Anda yang lain tidak terpengaruh. Untuk memakainya lagi, pasangkan lagi.",
-    "pair": {
-      "open": "Pasangkan ponsel",
-      "title": "Pasangkan ponsel",
-      "mint": "Buat undangan",
-      "labelPlaceholder": "Ponsel saya",
-      "labelHint": "Nama ponsel ini di daftar Anda."
-    },
-    "admin": {
-      "title": "Ponsel ini mendapat sesi admin.",
-      "body": "Anda administrator, jadi ponsel masuk dengan semua hak Anda. Kunci ponsel, dan cabut di sini jika hilang."
-    },
-    "blocked": {
-      "devices": "Anda punya {{max}} perangkat, jumlah maksimum. Cabut satu untuk memasangkan yang lain.",
-      "pending": "Anda punya {{max}} undangan yang menunggu, jumlah maksimum. Batalkan satu atau tunggu sampai kedaluwarsa."
-    },
-    "result": {
-      "title": "Pindai kode ini dengan {{label}}",
-      "sub": "Sekali pakai · {{ttl}}",
-      "how": "Di aplikasi LocalAI: Tambah server, lalu pindai kode ini atau tempel tautannya. Ponsel langsung masuk dengan akun Anda setelah terpasang.",
-      "waiting": "Menunggu ponsel… Batalkan undangan menghentikan undangan ini.",
-      "signsIn": "Masuk sebagai",
-      "asYou": "Anda"
-    },
-    "paired": {
-      "title": "{{label}} sudah terpasang",
-      "sub": "Ponsel sudah masuk dengan akun Anda.",
-      "body": "Anda bisa menemukannya di Perangkat saya, tempat Anda bisa mengganti nama atau mencabutnya. Jika bukan Anda yang memasangkan ponsel ini, cabut sekarang.",
-      "notMine": "Bukan ponsel saya, cabut"
-    },
-    "fail": {
-      "needsAccount": {
-        "title": "Perlu akun pengguna.",
-        "body": "Ponsel yang terpasang masuk dengan akun Anda. Masuk dengan akun pengguna, bukan dengan kunci API server."
-      },
-      "notShare": {
-        "title": "Pemasangan nonaktif di server ini.",
-        "body": "Server sedang tidak berbagi lewat P2P. Minta administrator Anda menyalakan berbagi."
-      },
-      "ttl": {
-        "title": "Masa berlaku ini terlalu lama.",
-        "body": "Administrator Anda mengizinkan undangan hingga {{max}}. Pilih yang lebih singkat."
-      },
-      "forbidden": {
-        "title": "Anda tidak bisa memasangkan perangkat.",
-        "body": "Akun Anda tidak punya izin memasangkan perangkatnya sendiri. Tanyakan administrator Anda."
-      },
-      "limit": {
-        "title": "Batas tercapai.",
-        "devices": "Anda punya {{max}} perangkat, jumlah maksimum. Cabut satu terlebih dahulu.",
-        "pending": "Anda punya {{pending}} undangan yang menunggu, jumlah maksimum. Batalkan satu atau tunggu sampai kedaluwarsa.",
-        "rate": "Anda bisa membuat {{mints}} undangan per jam, dan server membatasi undangan yang menunggu sekaligus. Coba lagi nanti."
-      }
-    },
-    "invites": {
-      "title": "Undangan menunggu",
-      "note": "Belum ada ponsel yang memakainya. Masing-masing berlaku sekali."
-    },
-    "devices": {
-      "title": "Ponsel terpasang",
-      "seen": "Terlihat {{when}}",
-      "empty": {
-        "title": "Belum ada ponsel terpasang",
-        "body": "Pasangkan ponsel untuk memakai server ini darinya, masuk dengan akun Anda."
-      }
-    },
-    "rename": {
-      "open": "Ganti nama",
-      "title": "Ganti nama ponsel",
-      "save": "Simpan"
-    }
-  },
-  "groups": {
-    "title": "Grup berbagi",
-    "loadFailed": "Tidak dapat membaca grup berbagi.",
-    "note": "Grup berbagi adalah kumpulan bernama berisi perangkat yang dipasangkan dan akun lokal, misalnya keluarga Anda. Setiap anggota melihat sumber daya yang dibagikan ke grup. Ini bukan grup federasi, yang melayani satu nama model dari beberapa instans.",
-    "new": "Grup baru",
-    "edit": "Ubah",
-    "delete": "Hapus",
-    "created": "Grup {{name}} dibuat.",
-    "saved": "Grup {{name}} disimpan.",
-    "deleted": "Grup {{name}} dihapus.",
-    "deleteTitle": "Hapus {{name}}?",
-    "deleteBody": "Anggotanya tidak lagi melihat apa yang hanya dibagikan oleh grup ini. Perangkat, akun, dan sumber daya tetap ada.",
-    "deleteConfirm": "Hapus grup",
-    "empty": {
-      "title": "Belum ada grup berbagi",
-      "body": "Buat grup dari perangkat yang dipasangkan, lalu pilih apa yang dibagikan kepadanya."
-    },
-    "list": {
-      "title": "Grup",
-      "caption": "Grup berbagi beserta anggotanya",
-      "col": {
-        "name": "Nama",
-        "members": "Perangkat",
-        "people": "Orang",
-        "shares": "Dibagikan",
-        "actions": "Tindakan"
-      },
-      "noMembers": "Tidak ada perangkat",
-      "noPeople": "Tidak ada",
-      "unpaired": "Tidak lagi dipasangkan: tidak melihat apa pun",
-      "unpairedShort": "tidak dipasangkan"
-    },
-    "kind": {
-      "remote": "Remote",
-      "federation": "Grup federasi",
-      "folder": "Folder",
-      "agent": "Agen"
-    },
-    "matrix": {
-      "title": "Apa yang dibagikan dan kepada siapa",
-      "note": "Centang sel untuk membagikan sumber daya ke grup. Anggota melihatnya di instans mereka.",
-      "caption": "Sumber daya menurut grup berbagi",
-      "resource": "Sumber daya",
-      "empty": "Belum ada yang bisa dibagikan. Tambahkan remote atau grup federasi terlebih dahulu.",
-      "cell": "Bagikan {{resource}} ke {{group}}",
-      "changeFailed": "Tidak dapat mengubah pembagian: {{message}}"
-    },
-    "sheet": {
-      "newTitle": "Grup berbagi baru",
-      "editTitle": "Ubah grup berbagi",
-      "description": "Pilih siapa yang termasuk dalam grup.",
-      "save": "Simpan",
-      "name": "Nama",
-      "namePlaceholder": "Keluarga",
-      "members": "Perangkat yang dipasangkan ({{count}})",
-      "membersHint": "Perangkat ini melihat apa yang dibagikan grup.",
-      "noDevices": "Belum ada perangkat yang dipasangkan. Pasangkan perangkat terlebih dahulu.",
-      "people": "Akun lokal ({{count}})",
-      "peopleHint": "Orang di instans ini yang termasuk dalam grup."
     }
   }
 }
