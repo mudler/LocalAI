@@ -129,6 +129,11 @@ The rule is deterministic and applies to each request on its own:
    a blank line. In a streamed response it arrives as one additional content
    chunk before the final chunk.
 
+A client usually sends earlier answers back with the note they received. LocalAI
+removes the notes of `numbers` and `urls` from the assistant messages before the
+model sees them, so the model does not copy them, and an answer never gets the
+`numbers` note twice.
+
 Answers that hand tool calls to the client are not checked. The check is off
 unless `numbers: true` is set, and `note` without `numbers: true` is rejected.
 It marks a suspect answer. It cannot tell whether the answer is right: a number the client happened to mention is

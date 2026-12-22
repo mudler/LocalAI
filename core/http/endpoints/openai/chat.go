@@ -498,6 +498,7 @@ func ChatEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, evaluator
 		}
 		// Before compression, which may summarise away numbers the client sent.
 		evidence := newEvidenceGate(config, input.Messages)
+		stripEvidenceNotes(config.EvidenceCheck(), input.Messages)
 		require := newToolRequirement(config, input, serverTools && !assistantMode, shouldUseFn)
 		if err := middleware.CompressChatRequest(c, compressor); err != nil {
 			return err
