@@ -75,6 +75,16 @@ var _ = Describe("Incognito", func() {
 		Expect(incog.Idle(time.Now().Add(time.Minute))).To(ConsistOf(store.IdleChat{Principal: "alice", ID: "p"}))
 	})
 
+	It("keeps the trace of an incognito chat out of the server's store", func() {
+		Expect(st.CreateChat(privacy.WithLevel(ctx, privacy.MemoryOff), chat("p", ""))).To(Succeed())
+		// The server's store has a chat of the same id: a write that went there
+		// would succeed and be seen.
+		Expect(persistent.CreateChat(ctx, chat("p", ""))).To(Succeed())
+		Expect(st.PutTrace(ctx, "alice", "p", session.TurnTrace{Turn: 1})).To(Succeed())
+		Expect(st.Traces(ctx, "alice", "p")).To(HaveLen(1))
+		Expect(persistent.Traces(ctx, "alice", "p")).To(BeEmpty())
+	})
+
 	It("never resumes an incognito chat by itself", func() {
 		Expect(st.CreateChat(privacy.WithLevel(ctx, privacy.MemoryOff), chat("p", ""))).To(Succeed())
 		Expect(st.ClaimTurn(ctx, "alice", "p", "run1")).To(Succeed())

@@ -327,8 +327,15 @@ type Store interface {
 
 	// TruncateEntries removes the transcript entries after seq keep, so the
 	// next entry gets Seq keep+1. It is for regenerate and edit-and-resend;
-	// the caller holds the turn claim.
+	// the caller holds the turn claim. It also removes the traces of the turns
+	// after the last turn that is left.
 	TruncateEntries(ctx context.Context, principal, chatID string, keep int64) error
+
+	// PutTrace keeps what a turn sent to the model, replacing the record of
+	// that turn.
+	PutTrace(ctx context.Context, principal, chatID string, t session.TurnTrace) error
+	// Traces returns the records of PutTrace, ordered by turn.
+	Traces(ctx context.Context, principal, chatID string) ([]session.TurnTrace, error)
 
 	// ClaimTurn gives runID the right to run a turn on the chat.
 	ClaimTurn(ctx context.Context, principal, chatID, runID string) error

@@ -232,7 +232,7 @@ func NewGORM(db *gorm.DB) (Store, error) {
 	if db == nil {
 		return nil, errors.New("studio store: nil *gorm.DB")
 	}
-	if err := db.AutoMigrate(&chatOutput{}, &chatRow{}, &entryRow{}, &pendingRow{}, &textRow{}, &textStateRow{}); err != nil {
+	if err := db.AutoMigrate(&chatOutput{}, &chatRow{}, &entryRow{}, &pendingRow{}, &textRow{}, &textStateRow{}, &traceRow{}); err != nil {
 		return nil, fmt.Errorf("studio store: migrate: %w", err)
 	}
 	s := &gormStore{db: db}
@@ -1026,6 +1026,13 @@ func (s *gormStore) TruncateEntries(ctx context.Context, principal, id string, k
 		if err := tx.Where("chat_id = ? AND seq > ?", id, keep).Delete(&textRow{}).Error; err != nil {
 			return err
 		}
+		last := -1 // no entry is left: every trace goes
+		if err := tx.Model(&entryRow{}).Where("chat_id = ?", id).Select("COALESCE(MAX(turn), -1)").Row().Scan(&last); err != nil {
+			return err
+		}
+		if err := tx.Where("chat_id = ? AND turn > ?", id, last).Delete(&traceRow{}).Error; err != nil {
+			return err
+		}
 		// lock bumped the counter; the next entry is keep+1.
 		return tx.Model(&chatRow{}).Where("id = ?", id).UpdateColumn("next_entry", keep).Error
 	})
@@ -1041,6 +1048,9 @@ func (s *gormStore) DeleteChat(ctx context.Context, principal, id string) error 
 			return session.ErrNotFound
 		}
 		if err := tx.Where("chat_id = ?", id).Delete(&chatOutput{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("chat_id = ?", id).Delete(&traceRow{}).Error; err != nil {
 			return err
 		}
 		if err := tx.Where("chat_id = ?", id).Delete(&entryRow{}).Error; err != nil {

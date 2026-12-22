@@ -47,6 +47,7 @@ type jsonStore struct {
 // waited for the lock sees that it is gone.
 type chatSlot struct {
 	outputs map[string][]byte // memory-only store
+	traces  []byte            // memory-only store
 	mu      sync.Mutex
 	gone    bool
 	chatState
@@ -807,10 +808,17 @@ func (s *jsonStore) TruncateEntries(_ context.Context, principal, id string, kee
 		c.PartialText, c.PartialTurn = "", 0
 	}
 	var kept []session.Entry
+	last := -1 // no entry is left: every trace goes
 	for _, e := range c.entries {
 		if e.Seq <= keep {
 			kept = append(kept, e)
+			last = max(last, e.Turn)
 		}
+	}
+	// Before the transcript: a failure in between must not leave the trace of
+	// a turn that is gone.
+	if err := s.cutTraces(id, c, last); err != nil {
+		return err
 	}
 	if s.dir != "" {
 		var buf bytes.Buffer
@@ -841,7 +849,7 @@ func (s *jsonStore) DeleteChat(_ context.Context, principal, id string) error {
 		if err := os.RemoveAll(s.file(id, ".outputs")); err != nil {
 			return err
 		}
-		files := []string{s.file(id, ".json"), s.file(id, ".entries")}
+		files := []string{s.file(id, ".trace"), s.file(id, ".json"), s.file(id, ".entries")}
 		if c.StateGen > 0 {
 			files = append(files, s.stateFile(id, c.StateGen))
 		}

@@ -218,6 +218,27 @@ var _ = Describe("the JSON store", func() {
 		Expect(ps[0].Text).To(Equal("m2"))
 	})
 
+	Describe("trace file", func() {
+		It("is private, survives a restart and goes with the chat", func() {
+			dir := GinkgoT().TempDir()
+			c := context.Background()
+			first, err := store.NewJSON(dir)
+			Expect(err).NotTo(HaveOccurred())
+			newChat(first, "a")
+			Expect(first.PutTrace(c, "alice", "a", session.TurnTrace{Turn: 1, Truncated: true})).To(Succeed())
+			info, err := os.Stat(chatFile(dir, "a", ".trace"))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(info.Mode().Perm()).To(Equal(os.FileMode(0o600)))
+
+			second, err := store.NewJSON(dir)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(second.Traces(c, "alice", "a")).To(Equal([]session.TurnTrace{{Turn: 1, Truncated: true}}))
+			Expect(second.DeleteChat(c, "alice", "a")).To(Succeed())
+			_, err = os.Stat(chatFile(dir, "a", ".trace"))
+			Expect(os.IsNotExist(err)).To(BeTrue())
+		})
+	})
+
 	Describe("harness state file", func() {
 		var (
 			ctx = context.Background()
