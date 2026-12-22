@@ -92,7 +92,16 @@ func extends(messages, prefix []openai.ChatCompletionMessage) bool {
 func sameMessage(a, b openai.ChatCompletionMessage) bool {
 	return a.Role == b.Role && a.Content == b.Content && a.ToolCallID == b.ToolCallID &&
 		slices.EqualFunc(a.MultiContent, b.MultiContent, samePart) &&
-		slices.EqualFunc(a.ToolCalls, b.ToolCalls, func(x, y openai.ToolCall) bool { return y.ID == "" || x.ID == y.ID })
+		slices.EqualFunc(a.ToolCalls, b.ToolCalls, sameCall)
+}
+
+// sameCall compares two tool calls as sameMessage does: an earlier call with
+// no id is known by the name of its function.
+func sameCall(x, y openai.ToolCall) bool {
+	if y.ID == "" {
+		return x.Function.Name == y.Function.Name
+	}
+	return x.ID == y.ID
 }
 
 func samePart(a, b openai.ChatMessagePart) bool {

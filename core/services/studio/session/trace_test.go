@@ -173,6 +173,20 @@ var _ = Describe("TurnTrace.Add", func() {
 		Expect(got.ToolCalls[0].Function.Arguments).To(Equal(`{"image":"data:omitted"}`))
 	})
 
+	It("does not take a call of another tool for one that had no id yet", func() {
+		call := func(id, name string) openai.ChatCompletionMessage {
+			return openai.ChatCompletionMessage{Role: "assistant", ToolCalls: []openai.ToolCall{{ID: id, Function: openai.FunctionCall{Name: name}}}}
+		}
+		t := session.TurnTrace{Turn: 1}
+		t.Add(session.TraceStep{Messages: []openai.ChatCompletionMessage{user, call("", "read")}}, limit)
+		t.Add(session.TraceStep{Messages: []openai.ChatCompletionMessage{user, call("c1", "write")}}, limit)
+		Expect(t.Segments).To(HaveLen(2))
+		t = session.TurnTrace{Turn: 1}
+		t.Add(session.TraceStep{Messages: []openai.ChatCompletionMessage{user, call("", "read")}}, limit)
+		t.Add(session.TraceStep{Messages: []openai.ChatCompletionMessage{user, call("c1", "read")}}, limit)
+		Expect(t.Segments).To(HaveLen(1))
+	})
+
 	It("keeps its own copy of the tools", func() {
 		tools := []openai.Tool{{Type: openai.ToolTypeFunction, Function: &openai.FunctionDefinition{Name: "read"}}}
 		t := session.TurnTrace{Turn: 1}
