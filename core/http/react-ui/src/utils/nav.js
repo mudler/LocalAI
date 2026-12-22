@@ -7,6 +7,8 @@
 //   {id}                  a built-in entry (home, files, ...), with label and hidden
 //   {group}               a section title; the items after it belong to it
 //   {type, page|chat|url} a link of the user's own
+//   {addon}               where a pinned add-on goes, with label and hidden. It
+//                         never pins one: without a pin it draws nothing.
 // New chat, Chats, the settings entries and the search are not items: the file
 // has no way to move or hide them.
 
@@ -26,6 +28,7 @@ export const NAV_LIMITS = Object.freeze({ items: 60, groups: 12, links: 30, labe
 export const LINK_TYPES = Object.freeze(['page', 'chat', 'url'])
 
 const PAGE_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/
+const ADDON_ID = /^[a-z][a-z0-9-]{0,63}$/
 const CHAT_ID = /^[A-Za-z0-9_.-]{1,80}$/
 const ICON = /^[a-z0-9-]{1,40}$/
 
@@ -39,14 +42,15 @@ export function navUrlOk(u) {
   return !pageLinkTarget(u).error
 }
 
-// itemKind says what an item is: 'builtin', 'group', 'link', or '' for a value
-// that is none of them.
+// itemKind says what an item is: 'builtin', 'group', 'link', 'addon', or '' for
+// a value that is none of them.
 export function itemKind(it) {
   if (!isObject(it)) return ''
-  const has = ['id', 'group', 'type'].filter(k => it[k] !== undefined)
+  const has = ['id', 'group', 'type', 'addon'].filter(k => it[k] !== undefined)
   if (has.length !== 1) return ''
   if (has[0] === 'id') return typeof it.id === 'string' && it.id ? 'builtin' : ''
   if (has[0] === 'group') return typeof it.group === 'string' && it.group.trim() ? 'group' : ''
+  if (has[0] === 'addon') return typeof it.addon === 'string' && ADDON_ID.test(it.addon) ? 'addon' : ''
   if (!LINK_TYPES.includes(it.type)) return ''
   const target = it[it.type]
   if (typeof target !== 'string') return ''
@@ -57,14 +61,15 @@ export function itemKind(it) {
 
 // rowKind is itemKind for a row of the editor, where a group whose title was
 // just cleared is still a group (it is dropped when the rows are saved).
-export const rowKind = (r) => (isObject(r) && typeof r.group === 'string' && r.id === undefined && r.type === undefined ? 'group' : itemKind(r))
+export const rowKind = (r) => (isObject(r) && typeof r.group === 'string' && r.id === undefined && r.type === undefined && r.addon === undefined ? 'group' : itemKind(r))
 
 // itemKey names an item the way the merge matches them: a built-in by its id,
-// a group by its title, a link by what it opens.
+// a group by its title, a link by what it opens, a pinned add-on by its id.
 export function itemKey(it) {
   switch (itemKind(it)) {
     case 'builtin': return `id:${it.id}`
     case 'group': return `group:${it.group}`
+    case 'addon': return `addon:${it.addon}`
     case 'link': return `link:${it.type}:${it[it.type]}`
     default: return ''
   }
@@ -111,21 +116,35 @@ export function entryLabel(id, navLabel, text = () => '') {
   return (key && text(key)) || ''
 }
 
+// placePins gives every pin in pins (ids, in order) a row: the ones the list
+// does not have follow the place of the Add-ons entry, whether or not that
+// entry is shown.
+export function placePins(list, pins = []) {
+  const listed = new Set(list.filter(i => itemKind(i) === 'addon').map(i => i.addon))
+  const missing = pins.filter(id => !listed.has(id)).map(addon => ({ addon }))
+  const at = list.findIndex(i => i.id === 'addons')
+  if (missing.length === 0 || at < 0) return list
+  return [...list.slice(0, at + 1), ...missing, ...list.slice(at + 1)]
+}
+
 // sections turns the items of the file into what the sidebar draws:
 // [{key, group, entries}], where group is the title (null before the first
 // group) and an entry is {key, kind: 'builtin', id, label} or
-// {key, kind: 'link', item}. A built-in entry the file does not list goes
+// {key, kind: 'link', item} or {key, kind: 'addon', id, label}. A built-in entry the file does not list goes
 // after the last item, in the default order, so a short list never loses one.
 //
 //   available   the built-in ids this viewer may see (features, role)
 //   linkStatus  (item) => 'ok' | 'missing' | 'unknown' for a page or chat link
+//   pins        the ids of the pinned add-ons to draw, in order
 //
 // Hidden entries (except Home), entries the viewer cannot use, links to
 // something that is gone or not known yet, and groups left empty are skipped.
-export function sections(items, { available, linkStatus = () => 'ok' }) {
-  const ordered = items.filter(isKnown)
+export function sections(items, { available, linkStatus = () => 'ok', pins = [] }) {
+  let ordered = items.filter(isKnown)
   const listed = new Set(ordered.filter(i => itemKind(i) === 'builtin').map(i => i.id))
   for (const id of items.length ? APPEND_ORDER : NAV_BUILTIN_IDS) if (!listed.has(id)) ordered.push({ id })
+  ordered = placePins(ordered, pins)
+  const pinned = new Set(pins)
 
   const out = []
   let cur = { key: 'top', group: null, entries: [] }
@@ -141,6 +160,9 @@ export function sections(items, { available, linkStatus = () => 'ok' }) {
     } else if (kind === 'link') {
       if (it.type !== 'url' && linkStatus(it) !== 'ok') continue
       cur.entries.push({ key: itemKey(it), kind: 'link', item: it })
+    } else if (kind === 'addon') {
+      if (!pinned.has(it.addon) || it.hidden) continue
+      cur.entries.push({ key: itemKey(it), kind: 'addon', id: it.addon, label: it.label })
     }
   }
   out.push(cur)
@@ -152,15 +174,16 @@ export function sections(items, { available, linkStatus = () => 'ok' }) {
 // editorRows are the rows of the Navigation editor. With no list they are the
 // default sidebar with its groups. Else every known item of the file in order,
 // then the built-in entries it does not list, so each one can
-// be moved and hidden. extras are the items this version does not know; they
+// be moved and hidden. Every pinned add-on has a row where the sidebar draws
+// it. extras are the items this version does not know; they
 // are kept, after the rows, when the rows are saved.
-export function editorRows(items, titles = GROUP_TITLES) {
-  if (items.length === 0) return { rows: defaultRows(titles), extras: [] }
+export function editorRows(items, titles = GROUP_TITLES, pins = []) {
+  if (items.length === 0) return { rows: placePins(defaultRows(titles), pins), extras: [] }
   const rows = items.filter(isKnown)
   const extras = items.filter(i => !isKnown(i))
   const listed = new Set(rows.filter(i => itemKind(i) === 'builtin').map(i => i.id))
   for (const id of APPEND_ORDER) if (!listed.has(id)) rows.push({ id })
-  return { rows, extras }
+  return { rows: placePins(rows, pins), extras }
 }
 
 // defaultRows is the sidebar without a nav.json: Home, then each group with
@@ -174,7 +197,7 @@ export const defaultRows = (titles = GROUP_TITLES) => [
 // cleanRows shapes the rows for the file: keys that hold nothing are left out.
 // Rows that are the default order with nothing changed save as an empty list,
 // which is the sidebar's default and keeps new built-in entries in place.
-export function cleanRows(rows, extras = [], collapse = true, titles = GROUP_TITLES) {
+export function cleanRows(rows, extras = [], collapse = true, titles = GROUP_TITLES, pins = []) {
   const out = []
   const seen = new Set()
   for (const raw of [...rows, ...extras]) {
@@ -189,12 +212,14 @@ export function cleanRows(rows, extras = [], collapse = true, titles = GROUP_TIT
     if (!it.icon) delete it.icon
     out.push(it)
   }
-  return collapse ? collapseDefault(out, extras, titles) : out
+  return collapse ? collapseDefault(out, extras, titles, pins) : out
 }
 
-// collapseDefault turns the default order, untouched, into an empty list.
-export function collapseDefault(list, extras = [], titles = GROUP_TITLES) {
-  return extras.length === 0 && same(list, defaultRows(titles)) ? [] : list
+// collapseDefault turns the default order, untouched, into an empty list. The
+// rows of the pins at their default place are part of that order.
+export function collapseDefault(list, extras = [], titles = GROUP_TITLES, pins = []) {
+  const plain = defaultRows(titles)
+  return extras.length === 0 && (same(list, plain) || same(list, placePins(plain, pins))) ? [] : list
 }
 
 // counts says how many groups and links a list has, for the limits.
@@ -251,10 +276,11 @@ export function rename(rows, index, value) {
   })
 }
 
-// setHidden hides or shows a built-in entry. Home is never hidden.
+// setHidden hides or shows a built-in entry or a pinned add-on. Home is never
+// hidden.
 export function setHidden(rows, index, hidden) {
   return rows.map((r, i) => {
-    if (i !== index || itemKind(r) !== 'builtin' || NAV_ALWAYS_SHOWN.includes(r.id)) return r
+    if (i !== index || !['builtin', 'addon'].includes(itemKind(r)) || NAV_ALWAYS_SHOWN.includes(r.id)) return r
     const next = { ...r }
     if (hidden) next.hidden = true
     else delete next.hidden
@@ -340,11 +366,11 @@ export function mergeItems(base, mine, theirs) {
 // file (as the editor loaded it, and as it is now), mine the rows and extras
 // being saved. All three are written in full (every built-in entry listed), so
 // an entry the file leaves out does not look like a removal.
-export function mergeNav(baseData, mineRows, mineExtras, theirData, titles = GROUP_TITLES) {
+export function mergeNav(baseData, mineRows, mineExtras, theirData, titles = GROUP_TITLES, pins = []) {
   const full = (items) => {
-    const { rows, extras } = editorRows(items, titles)
+    const { rows, extras } = editorRows(items, titles, pins)
     return cleanRows(rows, extras, false)
   }
   const merged = mergeItems(full(readItems(baseData)), cleanRows(mineRows, mineExtras, false), full(readItems(theirData)))
-  return collapseDefault(merged, merged.filter(i => !isKnown(i)), titles)
+  return collapseDefault(merged, merged.filter(i => !isKnown(i)), titles, pins)
 }

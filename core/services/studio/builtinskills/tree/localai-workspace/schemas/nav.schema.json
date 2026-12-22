@@ -9,7 +9,7 @@
     "items": {
       "type": "array",
       "maxItems": 60,
-      "description": "The sidebar from top to bottom. A built-in entry is {id}, a group is {group}, a link is {type, page|chat|url}. A built-in entry that is not listed is added after the last item in the default order, so a short list never loses an entry. An id the server does not know is ignored.",
+      "description": "The sidebar from top to bottom. A built-in entry is {id}, a group is {group}, a link is {type, page|chat|url}, a pinned add-on is {addon}. A pinned add-on that is not listed follows the Add-ons entry. A built-in entry that is not listed is added after the last item in the default order, so a short list never loses an entry. An id the server does not know is ignored.",
       "items": {
         "type": "object",
         "properties": {
@@ -26,18 +26,25 @@
             "minLength": 1,
             "maxLength": 40
           },
+          "addon": {
+            "type": "string",
+            "title": "Pinned add-on",
+            "description": "The id of a pinned add-on. The row only places, renames or hides an add-on that is already pinned; it cannot pin one.",
+            "pattern": "^[a-z][a-z0-9-]{0,63}$"
+          },
           "type": { "enum": ["page", "chat", "url"], "title": "Link type", "description": "page opens one of your pages, chat opens one conversation, url opens an address in a new tab after the person confirms." },
           "page": { "type": "string", "title": "Page", "description": "For a page link: the name of a page, the folder pages/<name>/ of your home.", "pattern": "^[a-z0-9][a-z0-9-]{0,63}$" },
           "chat": { "type": "string", "title": "Chat", "description": "For a chat link: the id of the chat.", "pattern": "^[A-Za-z0-9_.-]{1,80}$" },
           "url": { "type": "string", "title": "Address", "description": "For a url link: an http or https address without a user name or password.", "maxLength": 2048 },
           "label": { "type": "string", "title": "Label", "description": "The name shown in the sidebar. For a built-in entry it replaces the default name; leave it out to keep the default.", "minLength": 1, "maxLength": 40 },
           "icon": { "type": "string", "title": "Icon", "description": "An icon name such as file-code, chat or globe. Used by links; a built-in entry keeps its own icon.", "maxLength": 40, "pattern": "^[a-z0-9-]+$" },
-          "hidden": { "type": "boolean", "title": "Hidden", "description": "true takes a built-in entry out of the sidebar. Home cannot be hidden." }
+          "hidden": { "type": "boolean", "title": "Hidden", "description": "true takes a built-in entry or a pinned add-on out of the sidebar (a hidden add-on stays pinned). Home cannot be hidden." }
         },
         "oneOf": [
           { "required": ["id"] },
           { "required": ["group"] },
-          { "required": ["type"] }
+          { "required": ["type"] },
+          { "required": ["addon"] }
         ],
         "allOf": [
           { "if": { "properties": { "type": { "const": "page" } }, "required": ["type"] }, "then": { "required": ["page"] } },

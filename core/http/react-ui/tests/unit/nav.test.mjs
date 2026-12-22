@@ -258,3 +258,68 @@ test('nav: the editor never writes Home hidden, which the server refuses', () =>
   const saved = cleanRows([{ id: 'files', hidden: true }, { id: 'home', hidden: true }], [], false)
   assert.deepEqual(saved, [{ id: 'files', hidden: true }, { id: 'home' }])
 })
+
+// ---- Rows of pinned add-ons ----
+
+const withRows = (rows, pins) => flat(sections(readItems({ items: rows }), { available: ALL, pins }))
+
+test('nav addon: an item is exactly one of id, group, type and addon, once each', () => {
+  assert.equal(itemKind({ addon: 'tables' }), 'addon')
+  assert.equal(itemKey({ addon: 'tables' }), 'addon:tables')
+  assert.equal(rowKind({ addon: 'tables' }), 'addon')
+  for (const bad of [{ addon: '' }, { addon: '../x' }, { addon: 1 }, { addon: 'a', id: 'files' }, { addon: 'a', group: 'x' }, { addon: 'a', type: 'url', url: 'https://a.io' }]) {
+    assert.equal(itemKind(bad), '', JSON.stringify(bad))
+  }
+  assert.deepEqual(readItems({ items: [{ addon: 'tables' }, { addon: 'tables', hidden: true }] }), [{ addon: 'tables' }])
+  assert.deepEqual(schema.properties.items.items.oneOf.map(o => o.required[0]).sort(), ['addon', 'group', 'id', 'type'])
+})
+
+test('nav addon: a pin without a row follows the place of Add-ons, in pin order', () => {
+  const got = withRows([{ id: 'addons' }, { id: 'files' }], ['b', 'a'])
+  assert.deepEqual(got.slice(0, 4), ['addons', 'addon:b', 'addon:a', 'files'])
+  // Add-ons hidden or not available: the pins still take its place.
+  assert.deepEqual(withRows([{ id: 'addons', hidden: true }, { id: 'files' }], ['a']).slice(0, 2), ['addon:a', 'files'])
+  const none = sections(readItems({ items: [{ id: 'addons' }, { id: 'files' }] }), { available: new Set(['files']), pins: ['a'] })
+  assert.deepEqual(flat(none), ['addon:a', 'files'])
+})
+
+test('nav addon: a row places, renames and hides its pin; a row without a pin draws nothing', () => {
+  const items = readItems({ items: [{ addon: 'a', label: 'Sheets' }, { id: 'files' }, { addon: 'gone' }, { addon: 'b', hidden: true }, { id: 'addons' }] })
+  const got = sections(items, { available: ALL, pins: ['a', 'b', 'c'] })
+  assert.deepEqual(flat(got).slice(0, 4), ['addon:a', 'files', 'addons', 'addon:c'])
+  assert.equal(got[0].entries[0].label, 'Sheets')
+  assert.ok(!flat(sections(items, { available: ALL })).some(k => String(k).startsWith('addon:')))
+})
+
+test('nav addon: a file without add-on rows draws as before', () => {
+  const items = readItems({ items: [{ id: 'files' }, { group: 'G' }, { id: 'agents' }] })
+  assert.deepEqual(sections(items, { available: ALL, pins: [] }), sections(items, { available: ALL }))
+})
+
+test('nav addon: the editor lists every pin at its place and saves the default untouched as empty', () => {
+  const { rows } = editorRows([], undefined, ['a', 'b'])
+  const at = rows.findIndex(r => r.id === 'addons')
+  assert.deepEqual(rows.slice(at + 1, at + 3), [{ addon: 'a' }, { addon: 'b' }])
+  assert.deepEqual(cleanRows(rows, [], true, undefined, ['a', 'b']), [])
+  // Reset to default drops the rows; the pins are drawn at the default place.
+  assert.deepEqual(cleanRows(defaultRows(), [], true, undefined, ['a', 'b']), [])
+  // Each change is kept: hidden, renamed or moved.
+  const hidden = setHidden(rows, at + 1, true)
+  assert.ok(cleanRows(hidden, [], true, undefined, ['a', 'b']).some(r => r.addon === 'a' && r.hidden))
+  assert.ok(cleanRows(rename(rows, at + 1, 'Mine'), [], true, undefined, ['a', 'b']).some(r => r.label === 'Mine'))
+  assert.notEqual(cleanRows(move(rows, at + 1, 0), [], true, undefined, ['a', 'b']).length, 0)
+  // A row of an add-on that is not pinned now stays in the file.
+  const kept = editorRows(readItems({ items: [{ addon: 'gone', label: 'Old' }] }), undefined, ['a'])
+  assert.ok(cleanRows(kept.rows, kept.extras, true, undefined, ['a']).some(r => r.addon === 'gone' && r.label === 'Old'))
+})
+
+test('nav addon: the merge keeps a moved pin and a change of the other writer', () => {
+  const pins = ['a']
+  const { rows } = editorRows([], undefined, pins)
+  const from = rows.findIndex(r => r.addon === 'a')
+  const mine = move(rows, from, 0)
+  const merged = mergeNav({}, mine, [], { items: [{ id: 'home' }, { addon: 'a', label: 'Theirs' }] }, undefined, pins)
+  assert.equal(merged[0].addon, 'a')
+  assert.equal(merged[0].label, 'Theirs')
+  assert.equal(merged.filter(r => r.addon === 'a').length, 1)
+})
