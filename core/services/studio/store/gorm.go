@@ -1020,17 +1020,14 @@ func (s *gormStore) TruncateEntries(ctx context.Context, principal, id string, k
 		if err := tx.Model(&chatRow{}).Where("id = ?", id).Updates(map[string]any{"partial_text": "", "partial_turn": 0}).Error; err != nil {
 			return err
 		}
+		// Before the delete: the cut is measured on the entries it removes.
+		if err := cutTraceRows(tx, id, keep); err != nil {
+			return err
+		}
 		if err := tx.Where("chat_id = ? AND seq > ?", id, keep).Delete(&entryRow{}).Error; err != nil {
 			return err
 		}
 		if err := tx.Where("chat_id = ? AND seq > ?", id, keep).Delete(&textRow{}).Error; err != nil {
-			return err
-		}
-		last := -1 // no entry is left: every trace goes
-		if err := tx.Model(&entryRow{}).Where("chat_id = ?", id).Select("COALESCE(MAX(turn), -1)").Row().Scan(&last); err != nil {
-			return err
-		}
-		if err := tx.Where("chat_id = ? AND turn > ?", id, last).Delete(&traceRow{}).Error; err != nil {
 			return err
 		}
 		// lock bumped the counter; the next entry is keep+1.

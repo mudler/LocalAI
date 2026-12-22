@@ -808,16 +808,14 @@ func (s *jsonStore) TruncateEntries(_ context.Context, principal, id string, kee
 		c.PartialText, c.PartialTurn = "", 0
 	}
 	var kept []session.Entry
-	last := -1 // no entry is left: every trace goes
 	for _, e := range c.entries {
 		if e.Seq <= keep {
 			kept = append(kept, e)
-			last = max(last, e.Turn)
 		}
 	}
 	// Before the transcript: a failure in between must not leave the trace of
 	// a turn that is gone.
-	if err := s.cutTraces(id, c, last); err != nil {
+	if err := s.cutTraces(id, c, c.entries, keep); err != nil {
 		return err
 	}
 	if s.dir != "" {

@@ -99,6 +99,39 @@ var _ = Describe("TurnTrace.Add", func() {
 		Expect(ms[2].Content).To(ContainSubstring(url))
 	})
 
+	fn := func(name, description string) openai.Tool {
+		return openai.Tool{Type: openai.ToolTypeFunction, Function: &openai.FunctionDefinition{Name: name, Description: description}}
+	}
+
+	It("keeps the schemas of the tools that a later request no longer has", func() {
+		t := session.TurnTrace{Turn: 1}
+		t.Add(session.TraceStep{Tools: []openai.Tool{fn("read", "old"), fn("search", "find")}, Messages: []openai.ChatCompletionMessage{user}}, limit)
+		t.Add(session.TraceStep{Tools: []openai.Tool{fn("read", "new")}, Messages: []openai.ChatCompletionMessage{user, reply2}}, limit)
+		Expect(t.Segments).To(HaveLen(1))
+		Expect(t.Segments[0].Tools).To(Equal([]openai.Tool{fn("read", "new"), fn("search", "find")}))
+		Expect(t.Segments[0].Messages).To(HaveLen(2))
+	})
+
+	It("counts the kept schemas against the limit", func() {
+		t := session.TurnTrace{Turn: 1}
+		t.Add(session.TraceStep{Tools: []openai.Tool{fn("search", strings.Repeat("x", 300))}, Messages: []openai.ChatCompletionMessage{user}}, 600)
+		Expect(t.Truncated).To(BeFalse())
+		// Alone the next step fits; with the schema it replaces it does not.
+		t.Add(session.TraceStep{Messages: []openai.ChatCompletionMessage{user, msg("assistant", strings.Repeat("y", 200))}}, 600)
+		Expect(t.Truncated).To(BeTrue())
+		Expect(t.Segments[0].Messages).To(HaveLen(1))
+	})
+
+	It("omits data URLs in a refusal and in escaped JSON", func() {
+		const escaped = `{"image":"data:image\/png;base64,AA\/BB+C=="}`
+		calls := []openai.ToolCall{{ID: "c", Type: openai.ToolTypeFunction, Function: openai.FunctionCall{Name: "see", Arguments: escaped}}}
+		t := session.TurnTrace{Turn: 1}
+		t.Add(step(openai.ChatCompletionMessage{Role: "assistant", Refusal: "not data:image/png;base64,AAAA", ToolCalls: calls}), limit)
+		got := t.Segments[0].Messages[0]
+		Expect(got.Refusal).To(Equal("not data:omitted"))
+		Expect(got.ToolCalls[0].Function.Arguments).To(Equal(`{"image":"data:omitted"}`))
+	})
+
 	It("keeps its own copy of the tools", func() {
 		tools := []openai.Tool{{Type: openai.ToolTypeFunction, Function: &openai.FunctionDefinition{Name: "read"}}}
 		t := session.TurnTrace{Turn: 1}

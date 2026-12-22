@@ -64,6 +64,28 @@ func (s *gormStore) Traces(ctx context.Context, principal, id string) ([]session
 	return out, nil
 }
 
+// cutTraceRows deletes the traces that a truncate after seq keep makes wrong:
+// those from the first turn that loses an entry (turn 0 is no turn), or all of
+// them when no entry is left.
+func cutTraceRows(tx *gorm.DB, id string, keep int64) error {
+	var left int64
+	if err := tx.Model(&entryRow{}).Where("chat_id = ? AND seq <= ?", id, keep).Count(&left).Error; err != nil {
+		return err
+	}
+	q := tx.Where("chat_id = ?", id)
+	if left > 0 {
+		var first int
+		if err := tx.Model(&entryRow{}).Where("chat_id = ? AND seq > ? AND turn > 0", id, keep).Select("COALESCE(MIN(turn), 0)").Row().Scan(&first); err != nil {
+			return err
+		}
+		if first == 0 {
+			return nil
+		}
+		q = q.Where("turn >= ?", first)
+	}
+	return q.Delete(&traceRow{}).Error
+}
+
 // The JSON store keeps the traces of a chat ordered by turn, in one file next
 // to the transcript or, with no directory, in the slot of the chat. A trace
 // can be large, so a store with a directory does not hold it in memory.
@@ -134,14 +156,27 @@ func (s *jsonStore) Traces(_ context.Context, principal, id string) ([]session.T
 	return s.readTraces(id, c)
 }
 
-// cutTraces removes the traces of the turns after last. The caller holds the
-// lock of the chat.
-func (s *jsonStore) cutTraces(id string, c *chatSlot, last int) error {
+// cutTraces is cutTraceRows for the JSON store: entries is the transcript
+// before the cut. The caller holds the lock of the chat.
+func (s *jsonStore) cutTraces(id string, c *chatSlot, entries []session.Entry, keep int64) error {
+	left, first := false, 0
+	for _, e := range entries {
+		switch {
+		case e.Seq <= keep:
+			left = true
+		case e.Turn > 0 && (first == 0 || e.Turn < first):
+			first = e.Turn
+		}
+	}
+	if left && first == 0 {
+		return nil
+	}
 	traces, err := s.readTraces(id, c)
 	if err != nil {
 		return err
 	}
-	kept := slices.DeleteFunc(slices.Clone(traces), func(t session.TurnTrace) bool { return t.Turn > last })
+	// With no entry left, first does not matter: every trace goes.
+	kept := slices.DeleteFunc(slices.Clone(traces), func(t session.TurnTrace) bool { return !left || t.Turn >= first })
 	if len(kept) == len(traces) {
 		return nil
 	}

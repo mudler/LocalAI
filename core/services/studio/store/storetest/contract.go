@@ -1011,12 +1011,41 @@ func Run(newStore New) {
 			Expect(s.PutTrace(ctx(), "alice", "c2", trace(3, "other chat"))).To(Succeed())
 			Expect(s.TruncateEntries(ctx(), "bob", "c1", 0)).To(MatchError(session.ErrNotFound))
 			Expect(read(s, "c1")).To(HaveLen(3))
-			// The cut is inside turn 2: that turn keeps its record.
+			// The cut is inside turn 2: what it sent is no longer all there.
 			Expect(s.TruncateEntries(ctx(), "alice", "c1", 3)).To(Succeed())
-			Expect(read(s, "c1")).To(Equal([]string{"1 t", "2 t"}))
+			Expect(read(s, "c1")).To(Equal([]string{"1 t"}))
 			Expect(s.TruncateEntries(ctx(), "alice", "c1", 0)).To(Succeed())
 			Expect(read(s, "c1")).To(BeEmpty())
 			Expect(read(s, "c2")).To(HaveLen(1))
+		})
+
+		It("goes with a turn that is cut after its thread entry", func() {
+			s := newStore()
+			chat(s, "c1", "alice")
+			for _, e := range []session.Entry{
+				{Turn: 1, Role: session.RoleUser}, {Turn: 1, Role: session.RoleAssistant},
+				{Turn: 2, Role: session.RoleThread}, {Turn: 2, Role: session.RoleUser}, {Turn: 2, Role: session.RoleAssistant},
+			} {
+				e.Text = "x"
+				_, err := s.AppendEntry(ctx(), "c1", e)
+				Expect(err).NotTo(HaveOccurred())
+			}
+			Expect(s.PutTrace(ctx(), "alice", "c1", trace(1, "t"))).To(Succeed())
+			Expect(s.PutTrace(ctx(), "alice", "c1", trace(2, "t"))).To(Succeed())
+			Expect(s.TruncateEntries(ctx(), "alice", "c1", 3)).To(Succeed())
+			Expect(read(s, "c1")).To(Equal([]string{"1 t"}))
+		})
+
+		It("stays when a truncate removes no entry of a turn", func() {
+			s := newStore()
+			chat(s, "c1", "alice")
+			for _, turn := range []int{1, 0} {
+				_, err := s.AppendEntry(ctx(), "c1", session.Entry{Turn: turn, Role: session.RoleUser, Text: "x"})
+				Expect(err).NotTo(HaveOccurred())
+			}
+			Expect(s.PutTrace(ctx(), "alice", "c1", trace(1, "t"))).To(Succeed())
+			Expect(s.TruncateEntries(ctx(), "alice", "c1", 1)).To(Succeed())
+			Expect(read(s, "c1")).To(Equal([]string{"1 t"}))
 		})
 	})
 

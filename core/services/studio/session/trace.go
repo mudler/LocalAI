@@ -25,7 +25,8 @@ type TurnTrace struct {
 }
 
 // Add records a request and its reply. Each request of a turn repeats the
-// ones before it, so a step that extends the last segment replaces it. A step
+// ones before it, so a step that extends the last segment replaces it; the
+// schema of a tool the new request no longer has stays in the segment. A step
 // that would make the JSON of the trace larger than limit bytes is dropped and
 // the trace is marked Truncated; a truncated trace takes no more steps, so it
 // never has a hole. Data URLs are not kept. Add does not change step.
@@ -36,6 +37,7 @@ func (t *TurnTrace) Add(step TraceStep, limit int) {
 	step = withoutData(step)
 	segments := slices.Clone(t.Segments)
 	if n := len(segments); n > 0 && extends(step.Messages, segments[n-1].Messages) {
+		step.Tools = withEarlierTools(step.Tools, segments[n-1].Tools)
 		segments[n-1] = step
 	} else {
 		segments = append(segments, step)
@@ -47,6 +49,23 @@ func (t *TurnTrace) Add(step TraceStep, limit int) {
 		return
 	}
 	t.Segments = segments
+}
+
+// withEarlierTools appends to tools the schemas of earlier that it does not
+// name: the model was sent them too.
+func withEarlierTools(tools, earlier []openai.Tool) []openai.Tool {
+	have := map[string]bool{}
+	for _, t := range tools {
+		if t.Function != nil {
+			have[t.Function.Name] = true
+		}
+	}
+	for _, t := range earlier {
+		if t.Function != nil && !have[t.Function.Name] {
+			tools = append(tools, t)
+		}
+	}
+	return tools
 }
 
 // extends reports whether messages begins with all of prefix.
@@ -75,7 +94,8 @@ func samePart(a, b openai.ChatMessagePart) bool {
 const omittedData = "data:omitted"
 
 // inlineData is a base64 data URL inside other text, such as tool arguments.
-var inlineData = regexp.MustCompile(`data:[\w.+-]+/[\w.+-]+(?:;[\w.+-]+=[^;,"'\s]*)*;base64,[A-Za-z0-9+/_=-]+`)
+// JSON may write each slash as \/.
+var inlineData = regexp.MustCompile(`data:[\w.+-]+\\?/[\w.+-]+(?:;[\w.+-]+=[^;,"'\s]*)*;base64,(?:[A-Za-z0-9+_=-]|\\?/)+`)
 
 func omitData(s string) string { return inlineData.ReplaceAllLiteralString(s, omittedData) }
 
@@ -92,6 +112,7 @@ func withoutData(step TraceStep) TraceStep {
 	for i := range messages {
 		m := &messages[i]
 		m.Content, m.ReasoningContent = omitData(m.Content), omitData(m.ReasoningContent)
+		m.Refusal = omitData(m.Refusal)
 		m.MultiContent = slices.Clone(m.MultiContent)
 		for j := range m.MultiContent {
 			p := &m.MultiContent[j]
