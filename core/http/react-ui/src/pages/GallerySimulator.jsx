@@ -163,7 +163,7 @@ export default function GallerySimulator() {
 
         <div className="gsim-bar">
           <label className="gsim-bar__grow">
-            <input type="checkbox" checked={probe} onChange={(e) => setProbe(e.target.checked)} data-testid="gsim-probe" /> {t('simulator.probe')}
+            <input type="checkbox" className="dk-check" checked={probe} onChange={(e) => setProbe(e.target.checked)} data-testid="gsim-probe" /> {t('simulator.probe')}
           </label>
           <Button variant="ghost" onClick={() => { setEntry(''); setBase(''); setReport(null); setError('') }}>{t('simulator.clear')}</Button>
           <Button variant="primary" icon="play" busy={busy} disabled={busy || !entry.trim()} onClick={run} data-testid="gsim-run">
