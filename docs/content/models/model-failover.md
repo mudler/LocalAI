@@ -185,6 +185,16 @@ request to the next target. The client does not see the failure.
 - LocalAI does not retry client errors (4xx), such as a prompt that is too
   long, because the next target would reject it too. A 4xx counts neither as
   a success nor as a failure for the target.
+- A remote provider behind a [cloud-proxy]({{% relref "/administration/cloud-proxy" %}})
+  target that refuses the *account* rather than the request is a failed
+  target: LocalAI marks it down and moves to the next target. This covers a
+  `401` (invalid key), `402` (billing), `403` (no permission), `429` (rate
+  limit or spend cap) and a `400` whose message names a credit balance, a
+  usage or spend limit, billing or `insufficient_quota` (Anthropic answers an
+  empty credit balance and a reached spend limit with a `400`). A chain
+  "cloud model, then local model" therefore keeps answering when the cloud
+  account runs out of credit. Any other 4xx of the provider is returned to the
+  client as before.
 - Request bodies larger than 32 MiB are not retried.
 
 When the primary did not serve the request, the response has the header
