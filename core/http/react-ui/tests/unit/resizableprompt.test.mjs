@@ -58,8 +58,8 @@ test('the watcher stores the height the user drags the box to', async () => {
   }
   globalThis.ResizeObserver = FakeResizeObserver
 
-  const el = { height: 120, getBoundingClientRect: null }
-  el.getBoundingClientRect = () => ({ height: el.height })
+  const el = { style: { height: '' }, rect: 120 }
+  el.getBoundingClientRect = () => ({ height: el.rect })
   const ref = { current: el }
 
   function Harness() { usePromptResize(ref); return null }
@@ -67,17 +67,21 @@ test('the watcher stores the height the user drags the box to', async () => {
   await act(async () => root.render(React.createElement(Harness)))
 
   assert.equal(observers.length, 1)
-  // A resize the user starts: the box grows and the watcher stores it.
-  el.height = 300
+  // The layout resizes the box (another min-height, a larger font) and leaves
+  // the inline height alone: nothing is stored.
+  el.rect = 88
+  await act(async () => fire())
+  assert.equal(stored(), null)
+  // A drag of the resize handle writes the inline height.
+  el.style.height = '300px'
   await act(async () => fire())
   assert.equal(stored(), '300px')
-  // The window resizes the box back is not a drag: the watcher follows the
-  // box, and the store keeps the height the user chose.
-  el.height = 180
+  // A later layout change does not replace the choice of the user, even after
+  // the store changed in another composer.
+  rememberPromptHeight('200px')
   await act(async () => fire())
-  assert.equal(stored(), '180px')
-  // A jitter below a pixel is not a resize.
-  el.height = 180.5
+  assert.equal(stored(), '200px')
+  el.style.height = '180px'
   await act(async () => fire())
   assert.equal(stored(), '180px')
 

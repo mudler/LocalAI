@@ -5,8 +5,7 @@ import { readStored, writeStored } from '../utils/storage.js'
 // personal preference (long prompts, system instructions, touch screens), so
 // the chosen height is kept in localStorage like the other small UI choices
 // and restored on the next visit. The composer CSS makes the textarea
-// vertically resizable, and the browsers report every change of the box height
-// (a pointer, touch or keyboard resize) with a ResizeObserver.
+// vertically resizable, and a ResizeObserver reports when the box changes size.
 //
 // The store holds only heights the box can actually show: a drag below the
 // CSS minimum is kept at the minimum, and a drag to the maximum (60vh, set by
@@ -34,23 +33,22 @@ export function promptHeightStyle() {
   return h ? { height: h } : {}
 }
 
-// Watches the height of the box with `ref` and keeps the height the user drags
-// it to. Only a change that comes from a resize (the box differs from what the
-// rows attribute asks for) is stored, so typing never writes to the store.
+// Watches the box with `ref` and keeps the height the user drags it to. The
+// resize handle writes the inline height, so only a change of that is stored.
+// The box also changes size on its own (a different min-height on an empty
+// conversation or in the dock, a larger font on a small screen), and those
+// layout changes are not a choice of the user.
 export function usePromptResize(ref) {
   useEffect(() => {
     const el = ref?.current
     if (!el || typeof ResizeObserver === 'undefined') return undefined
-    // The height the rows attribute asks for: the browser keeps it in step
-    // with the box while nothing is dragged.
-    let auto = el.getBoundingClientRect().height
+    // The restored height, if any, is already set here.
+    let last = el.style.height
     const ro = new ResizeObserver(() => {
-      const h = el.getBoundingClientRect().height
-      if (Math.abs(h - auto) > 1) {
-        // The box moved away from the automatic height: the user is dragging.
-        rememberPromptHeight(`${h}px`)
-        auto = h
-      }
+      const h = el.style.height
+      if (h === last) return
+      last = h
+      rememberPromptHeight(h)
     })
     ro.observe(el)
     return () => ro.disconnect()
