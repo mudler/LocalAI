@@ -7599,7 +7599,7 @@ server and in the context.
 - The host path stays the fallback. `LLAMA_LOCALAI_FAST_SAMPLE=0` turns 0021, 0108 and 0220 off.
 - A request that runs on the backend sampler (`backend_sampling`) does not use this path. Which of
   the two is faster at one to three streams has to be measured per device. The server policy in
-  `backend_sampling.h` picks the backend sampler for a greedy request that runs alone.
+  `backend_sampling.h` picks the backend sampler for a greedy request while at most 8 requests run.
 - Run `bash tests/greedy-rows.sh llama.cpp sm_121` (or `sm_80`, `sm_110`, `sm_120`) after
   `prepare.sh`. It now tests 1 to 8 rows against the CPU argmax of 0021.
 

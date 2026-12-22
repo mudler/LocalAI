@@ -696,7 +696,7 @@
       "option": "backend_sampling_greedy_max_slots",
       "type": "int",
       "min": 0,
-      "default": "1",
+      "default": "8",
       "doc": "With GPU sampling on Default or Auto: the most parallel requests while a greedy request is sampled on the GPU. 0 turns this rule off.",
       "group": "engine_advanced",
       "localai_only": true

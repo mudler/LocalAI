@@ -310,7 +310,7 @@ var flags = []es.Flag{
 	},
 	{
 		Key: "backend_sampling_greedy_max_slots", Target: es.TargetOption, Path: "options", Option: "backend_sampling_greedy_max_slots",
-		Type: es.TypeInt, Min: es.F64(0), Default: "1", Group: GroupAdvanced, LocalAIOnly: true,
+		Type: es.TypeInt, Min: es.F64(0), Default: "8", Group: GroupAdvanced, LocalAIOnly: true,
 		Doc: "With GPU sampling on Default or Auto: the most parallel requests while a greedy request is sampled on the GPU. 0 turns this rule off.",
 	},
 	{

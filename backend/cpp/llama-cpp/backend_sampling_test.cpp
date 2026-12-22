@@ -69,9 +69,11 @@ int main() {
     // A greedy request with a plain chain takes the backend from one request on.
     backend_sampling_request greedy;
     greedy.greedy_chain = true;
-    check(gpu.greedy_max_slots == 1, "default greedy limit is one request");
+    check(gpu.greedy_max_slots == 8, "default greedy limit is eight requests");
     check(use_backend_sampling(gpu, greedy, 1), "greedy request alone");
-    check(!use_backend_sampling(gpu, greedy, 2), "greedy request with another one running, below min slots");
+    check(use_backend_sampling(gpu, greedy, 2), "greedy request with another one running");
+    check(use_backend_sampling(gpu, greedy, 8), "greedy request at the default limit");
+    check(!use_backend_sampling(gpu, greedy, 9), "greedy request above the limit, below min slots");
     check(use_backend_sampling(gpu, greedy, 16), "greedy request at min slots");
     check(!use_backend_sampling(gpu, greedy, 0), "greedy, no request running");
     check(!use_backend_sampling(cpu, greedy, 1), "greedy on a CPU-only model");

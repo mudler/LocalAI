@@ -48,9 +48,10 @@ constexpr int backend_sampling_default_min_slots = 16;
 // The default of backend_sampling_greedy_max_slots: a greedy request with a
 // plain chain is sampled on the backend while at most this many requests run.
 // The gain at few slots is the logits copy and the host argmax of each token,
-// about 2.5% of a plain token on a GB10 with one stream. With more requests
-// the greedy-row shortcut of the series already copies only the ids.
-constexpr int backend_sampling_default_greedy_max_slots = 1;
+// about 2.5% of a plain token on a GB10 with one stream. The host argmax and
+// the stream synchronizations of each slot grow with the number of slots, so
+// the limit covers the 1 to 8 slots that a plain decode step batches.
+constexpr int backend_sampling_default_greedy_max_slots = 8;
 
 // The chain of a request is greedy when the last sampler picks the maximum
 // (temperature 0, or top-k 1) and no probabilities are asked for.
