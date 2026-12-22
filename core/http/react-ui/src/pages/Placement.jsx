@@ -32,7 +32,7 @@ export default function Placement({ view = 'rules' }) {
           </Link>
         ))}
       </nav>
-      {view === 'failover' ? <Failover embedded /> : <Scheduling embedded newRequest={newRule} />}
+      {view === 'failover' ? <Failover embedded /> : <Scheduling newRequest={newRule} />}
     </AdminPage>
   )
 }

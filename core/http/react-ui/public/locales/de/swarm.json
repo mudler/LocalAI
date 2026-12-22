@@ -201,7 +201,13 @@
       "label": "Ansichten der Platzierung",
       "rules": "Regeln",
       "failover": "Failover"
-    }
+    },
+    "loading": "Wird geladen",
+    "retry": "Erneut versuchen",
+    "rosterFailed": "Die Knotenliste konnte nicht gelesen werden",
+    "rosterFailedWhy": "Wo Modelle gerade laufen und die Platzierungsvorschau erscheinen erst, wenn die Knoten geladen sind.",
+    "single": "Dies ist eine Einzelinstallation",
+    "singleWhy": "Es gibt keine weiteren Knoten für Modelle, daher wird die Platzierungsvorschau nicht angezeigt."
   },
   "rules": {
     "byPrefix": "Die Richtlinie ist Prefix-Cache.",
@@ -256,7 +262,10 @@
         "betweenAny": "Für {{model}} bleiben {{min}} bis {{max}} Replikate aktiv. Dafür kommen alle funktionsfähigen Knoten infrage.",
         "betweenLabels": "{{model}} hält {{min}} bis {{max}} Replikate auf Knoten mit {{labels}}."
       }
-    }
+    },
+    "loadFailed": "Die Platzierungsregeln konnten nicht geladen werden.",
+    "editNamed": "{{name}} bearbeiten",
+    "deleteNamed": "{{name}} löschen"
   },
   "failover": {
     "lostConnection": "Verbindung:",
@@ -292,7 +301,8 @@
     "single_other": "{{count}} Modelle laufen auf einem einzigen Replikat.",
     "singleSub": "Fällt der Knoten aus, stoppt das Modell, bis der Knoten zurückkehrt oder das Modell auf einem anderen Knoten geladen wird.",
     "addRule": "2 Replikate ausführen",
-    "singleMore": "und {{count}} weitere."
+    "singleMore": "und {{count}} weitere.",
+    "chainsFailed": "Die Failover-Ketten konnten nicht geladen werden."
   },
   "limits": {
     "title": "Limits",
@@ -761,7 +771,11 @@
       "shortfall": "{{count}} Replikate mehr, als diese Knoten nach ihrem Replikatlimit aufnehmen können.",
       "placement": "würde bei Bedarf auf einem von {{count}} passenden Knoten geladen werden: {{nodes}}.",
       "how": "Im Browser auf Basis der Knotenliste und Bezeichnungen berechnet. Der Scheduler prüft beim Laden eines Modells auch freien Speicher und Festplatte."
-    }
+    },
+    "selectorAria": "Knotenselektor",
+    "selectorKeyAria": "Selektor-Schlüssel",
+    "selectorValueAria": "Selektor-Wert",
+    "selectorAdd": "Selektor hinzufügen"
   },
   "nodeLogs": {
     "noneTitle": "Kein Knoten oder Modell ausgewählt",

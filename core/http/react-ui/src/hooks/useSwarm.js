@@ -86,23 +86,41 @@ export function useReplicas() {
   return { rows, state, error, load, retry }
 }
 
-// The placement rules (GET /api/nodes/scheduling). A failure reads as no rules:
-// a single install has none, and nothing here should block a page on them.
+// The placement rules (GET /api/nodes/scheduling).
+//
+//   status  'loading' | 'ready' | 'error'
+//
+// A single install does not mount the cluster routes, so a 404 or a 503 means
+// "no rules" and is a ready, empty list. Any other failure is `error`, which
+// the page says out loud: "could not load" must never read as "no rules", or a
+// person adds a duplicate. A failed refresh keeps the rules read before.
 export function useRules() {
   const [rules, setRules] = useState([])
-  const [loaded, setLoaded] = useState(false)
+  const [status, setStatus] = useState('loading')
+  const [error, setError] = useState('')
+  const loaded = useRef(false)
   const read = useCallback(async () => {
     try {
       const data = await nodesApi.listScheduling()
       setRules(Array.isArray(data) ? data : [])
-    } catch {
-      setRules([])
-    } finally {
-      setLoaded(true)
+      setError('')
+      loaded.current = true
+      setStatus('ready')
+    } catch (err) {
+      const single = err?.status === 404 || err?.status === 503
+      if (single && !loaded.current) {
+        setRules([])
+        loaded.current = true
+        setStatus('ready')
+      } else if (!loaded.current) {
+        setError(err?.message || '')
+        setStatus('error')
+      }
     }
   }, [])
+  const retry = useCallback(() => { setStatus('loading'); return read() }, [read])
   useEffect(() => { read() }, [read])
-  return { rules, loaded, refresh: read }
+  return { rules, loaded: status === 'ready', status, error, refresh: read, retry }
 }
 
 // True below the width where the map is not drawn and tables become cards.
