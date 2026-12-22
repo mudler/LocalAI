@@ -308,6 +308,20 @@ class BackendServicer(backend_pb2_grpc.BackendServicer):
         # Parse options for parser selection
         opts = self._parse_options(request.Options)
 
+        # skip_special_tokens:false keeps special tokens in the generated text.
+        # Models whose reasoning and tool-call markers are special tokens (Qwen4:
+        # <think>, </think>, <tool_call>) lose them under vLLM's default
+        # (skip_special_tokens=True), so LocalAI's own reasoning extraction and
+        # XML tool-call parsing never see where thinking ends or a call starts.
+        # A per-request SkipSpecialTokens=false cannot express this: false is
+        # the proto default and is filtered out in _build_sampling_params.
+        self.skip_special_tokens = None
+        _sst = opts.get("skip_special_tokens", "").lower()
+        if _sst in ("false", "0", "no"):
+            self.skip_special_tokens = False
+        elif _sst in ("true", "1", "yes"):
+            self.skip_special_tokens = True
+
         # Instantiate tool/reasoning parser classes (they'll be instantiated per-request with tokenizer)
         self.tool_parser_cls = None
         self.reasoning_parser_cls = None
@@ -608,6 +622,9 @@ class BackendServicer(backend_pb2_grpc.BackendServicer):
                     if not isinstance(value, (str, bytes, int, float, bool)):
                         value = list(value)  # protobuf repeated field -> list
                     kwargs[param_field] = value
+
+        if getattr(self, "skip_special_tokens", None) is not None and "skip_special_tokens" not in kwargs:
+            kwargs["skip_special_tokens"] = self.skip_special_tokens
 
         return SamplingParams(**kwargs)
 
