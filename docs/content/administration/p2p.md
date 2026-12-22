@@ -113,33 +113,51 @@ or ownership change ends pending comparisons. Completed pairs remain in
 the shared device store. Set the same startup options on every frontend
 that can run the identity.
 
-## Share folders between paired instances
+## Sharing center
 
-Two paired LocalAI instances can share folders, read-only. The owner publishes
-a **share**: a folder under its data path, with a name. A paired instance sees
-the shares offered to it under **Cluster -> Sharing -> Shared with you**,
-mounts one, and reads it in Files. Nothing syncs: a file is pulled when you
-open it and kept in a local cache. Writing back and two-way sync are not part
-of this release.
+Paired instances can share things with each other from one place, **Cluster ->
+Sharing**. A **share** names a resource, the audience that may use it and what
+they may do with it:
 
-Folder sharing needs mode `share` and a data path, like pairing, and it runs on
-the same P2P connection: no extra port, no extra account. Only a paired device
-or remote may open the stream (`/localai/fileshare/1`); a worker or split node
-may not, and an unpaired machine is refused at the handshake.
+| Kind | What is shared | Access |
+|---|---|---|
+| `folder` | A folder under the data path | read |
+| `collection` | A Files collection of an account | read |
+| `agent` | A saved agent, with the tools you name | invoke (chat) |
+| `worker` | The compute of this machine, lent to a peer | lend |
 
-**On the owner.** Under **Cluster -> Sharing -> Folders you share** choose
-**Share a folder**, give it a name and the folder, for example `docs` or an
-absolute path inside the data path. The server refuses a path that leaves the
-data path (`..`, a symlink that points outside), the data path itself, and the
-folders that hold the P2P identity key or the share list. Symlinks inside a
-shared folder are not followed or listed. A share is offered to every paired
-instance unless the API names the peers (`peers`).
+The audience is every paired instance (`all`), listed instances (`peers`), the
+members of [sharing groups](#sharing-groups) (`groups`), or the devices of
+local accounts (`people`). Pairing stays the root of trust: an instance that is
+not paired is refused at the handshake, whatever a share says. There is no API
+key on the wire: the identity of a call is the paired peer ID.
 
-**On the other instance.** **Shared with you** asks each paired instance what
-it offers, with a few seconds of patience; one that does not answer shows as
-offline. **Mount** adds the share to Files as a read-only folder. Read it with
-the `remote` parameter of the Files routes, where `remote` is
-`<peer ID>:<share ID>` (the `ref` that the list gives):
+Sharing needs mode `share` and a data path, and runs on the P2P connection that
+pairing opened: no extra port. One stream, `/localai/share/1`, carries
+everything: `catalog` (what a peer offers me), `open` (start one call on a
+share: `kind`, the share ID, the operation) and `cancel`. The older streams
+`/localai/fileshare/1` and `/localai/agentchat/1` stay as aliases and ask the
+same checks. One function decides every call (kind, state, audience, access),
+and a revocation ends the running calls at once: deleting or pausing a share,
+changing its audience, editing a sharing group, or revoking a device.
+
+**I share** lists your shares with their audience and state, and **Share
+something** opens the one Share modal: the kind, the resource, the audience and
+the access. Each row can be paused, edited or revoked. **Shared with me** lists
+what the paired instances offer you, and the device cards at the top show what
+flows each way for every paired device.
+
+### Folders and collections
+
+Read-only. The owner shares a folder under the data path (for example `docs`)
+or a collection. The server refuses a path that leaves the data path (`..`, a
+symlink that points outside), the data path itself, and the folders that hold
+the P2P identity key or the share list. Symlinks inside a shared folder are not
+followed or listed. A collection is shown as one flat folder of its documents.
+
+The other instance **mounts** a share in Files and reads it with the `remote`
+parameter of the Files routes, where `remote` is `<peer ID>:<share ID>` (the
+`ref` that the catalog gives):
 
 ```bash
 curl "$LOCALAI/api/chats/files?remote=$REF&path=/"
@@ -147,25 +165,73 @@ curl -O -J "$LOCALAI/api/chats/files/content?remote=$REF&path=/notes/todo.txt"
 ```
 
 Only administrators may read a mounted share, because a mount belongs to the
-instance. Every write route refuses the parameter (`403 read_only`).
+instance. Every write route refuses the parameter (`403 read_only`). Nothing
+syncs: a file is pulled when you open it and kept in a **pull cache**; **Clear
+cache** empties it and keeps the mount.
 
-**Transfers.** A file moves in chunks of up to 8 MiB, each on its own stream,
-and a transfer that stops resumes where it stopped, as long as the file did
-not change; if it changed, the pull starts again. A relayed path is fine for
-listing, but a bulk transfer needs a direct connection or a relay without a
-data limit, as for other transfers (see [What "Limited" means](#what-limited-means)).
-The list answer carries `remote.relayed` and a warning when the only path is a
-relay; a file download over a limited relay answers `409 relayed_path`.
-
-**Revoking.** Deleting a share, or revoking the device, takes effect at once:
-the owner refuses new requests and closes the streams that read the share. The
-other instance drops the mount and its cache when it learns that the share is
-gone. When the owner is only offline, the cache answers: listings and files
-read before are served, marked `remote.stale` (or the `X-Remote-Stale` header),
+A file moves in chunks of up to 8 MiB, each on its own stream, and a transfer
+that stops resumes where it stopped, as long as the file did not change. A
+relayed path is fine for listing, but a bulk transfer needs a direct connection
+or a relay without a data limit (see [What "Limited" means](#what-limited-means)).
+When the owner revokes the share the other instance drops the mount and its
+cache; when the owner is only offline, the cache answers, marked `remote.stale`,
 and a file never read gives `502 owner_offline`.
 
-Shares live in `<data path>/p2p/fileshares.json` on the frontend that runs the
-P2P identity; the cache is in `<data path>/p2p/fileshare-cache`.
+### Agents with tools
+
+An agent share runs the chat on the owner, as the account that owns the agent,
+with the owner's models and instructions. The caller's system messages and
+tools are dropped. A share exposes **no tool** unless the owner names it
+(`params.tools`, from the tools of the agent: `addon:<id>`, `mcp:<name>`,
+`skill:<name>`). With tools named, the turn runs as a chat of the agent on the
+owner (origin `p2p`), the named tools execute there with the owner's
+connections, and every other tool of the agent is off. The caller sees the text
+and the names of the tool calls (`localai_tool` chunks), never their arguments
+or credentials. A tool that needs a consent (a host command, an egress rule)
+ends the turn, since nobody is there to answer for a peer.
+
+```bash
+curl -X POST $LOCALAI/api/p2p/shares -H 'Authorization: Bearer ADMIN_KEY' \
+  -H 'Content-Type: application/json' -d '{
+    "kind": "agent", "ref": "AGENT_ID",
+    "audience": {"mode": "peers", "peers": ["12D3KooW..."]},
+    "params": {"tools": ["addon:notes"]}
+  }'
+```
+
+### Lending a worker
+
+A `worker` share lends the compute of this machine to a paired instance
+without a new invite: the pairing is the trust. The borrower asks for a lease
+(**Use this worker** under Shared with me). On the lender, **Review** opens the
+approval: what the machine offers (GPU memory, CPU, memory) and the caps for
+this borrower; **Approve** activates the lease, **Refuse** ends it. A share
+with `auto_approve` accepts borrowers of its audience. While the lease is open
+the lender sends a heartbeat on its control stream. On approval the borrower
+registers a node in its registry, shown as **Lent by <peer>** and not placed
+on until an administrator approves it. When the lender revokes the lease or
+the share, or the audience drops the borrower, the borrower drains the node and
+deregisters it. The tunnel lanes of the lent worker are those of a worker that
+joined with an invite; this release carries the lease, the approval, the
+heartbeat and the revoke, and registers the node.
+
+### Sharing API
+
+| Route | What |
+|---|---|
+| `GET /api/p2p/shares` | The shares of this instance |
+| `POST /api/p2p/shares` | Make one: `kind`, `ref`, `name`, `audience`, `params` |
+| `PATCH /api/p2p/shares/{id}` | Change name, audience, state (`active`, `paused`) or settings |
+| `DELETE /api/p2p/shares/{id}` | Revoke |
+| `GET /api/p2p/shares/resources?kind=` | What can be shared, and the peers, groups and people to choose |
+| `GET /api/p2p/shared-with-me` | The catalogs of the paired instances |
+| `POST`, `DELETE /api/p2p/shares/remote/mounts[/{peer}/{share}]` | Mount, unmount |
+| `DELETE /api/p2p/shares/remote/mounts/{peer}/{share}/cache` | Empty the pull cache |
+| `GET /api/p2p/leases`, `POST /api/p2p/leases/{id}` | Leases of lent workers; decide `approve`, `deny`, `revoke` |
+| `POST /api/p2p/shared-with-me/borrow` | Ask a peer to lend a worker |
+
+Shares live in `<data path>/p2p/shares.json` on the frontend that runs the P2P
+identity; the pull cache is in `<data path>/p2p/fileshare-cache`.
 
 ## Pair a device or a remote
 
@@ -306,34 +372,21 @@ with each other, once from each side. Agents and accounts must be on.
 
 ### Share an agent (owner)
 
-An administrator shares an agent by its ID. Sharing works only with paired
-peers: a peer that is not paired is refused, and an unpaired peer can never
-open the agent chat stream, whatever a share says.
+Share an agent from **Cluster -> Sharing** (see [Agents with tools](#agents-with-tools)),
+or with the older route, which keeps working and shares with no tool:
 
 ```bash
-# Share with every paired peer
-curl -X POST http://localhost:8080/api/p2p/agent-shares \
-  -H 'Authorization: Bearer ADMIN_KEY' -H 'Content-Type: application/json' \
-  -d '{"agent_id": "AGENT_ID"}'
-
-# Share with one paired peer only
 curl -X POST http://localhost:8080/api/p2p/agent-shares \
   -H 'Authorization: Bearer ADMIN_KEY' -H 'Content-Type: application/json' \
   -d '{"agent_id": "AGENT_ID", "peers": ["12D3KooW..."], "name": "Writer"}'
-
-# List and stop sharing
-curl -H 'Authorization: Bearer ADMIN_KEY' http://localhost:8080/api/p2p/agent-shares
-curl -X DELETE -H 'Authorization: Bearer ADMIN_KEY' http://localhost:8080/api/p2p/agent-shares/SHARE_ID
 ```
 
-Sharing an agent again replaces its peers, name and description. A peer sees
-the name and the description of the share, never the agent ID, the owner
-account or the instructions.
+A peer sees the name and the description of the share, never the agent ID, the
+owner account or the instructions.
 
-**Revocation is immediate.** Stopping a share, narrowing it so that it no
-longer names a peer, or revoking the device of a peer ends the chats that are
-running on it, and the next request is refused. The shares are kept in
-`p2p/agent-shares.json` in the data path.
+**Revocation is immediate.** Stopping a share, narrowing its audience so that it
+no longer names a peer, or revoking the device of a peer ends the chats that are
+running on it, and the next request is refused.
 
 ### Chat with a remote agent (client)
 
@@ -360,8 +413,8 @@ local server, which forwards them over the P2P stream `/localai/agentchat/1`.
   credential, and the same pairing that lets the peer in is the one you revoke.
 - The agent's model and instructions are used. The system messages and the
   tools of the caller are dropped, and the answer always streams.
-- In this version the chat is a plain model chat of the shared agent: the
-  agent's MCP servers, add-ons and other tools are not run for a remote caller.
+- A share that names no tool is a plain model chat. A share that names tools
+  runs them on the owner, as above; the other tools of the agent stay off.
 - The caller's local files are never exposed. A folder is visible to the
   agent only if the owner instance has it mounted.
 - Distributed mode: the agent chat is served by the frontend that runs the P2P

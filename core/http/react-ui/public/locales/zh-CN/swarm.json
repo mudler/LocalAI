@@ -800,5 +800,8 @@
     "openWorkers": "打开工作节点",
     "addWorker": "添加 worker",
     "host": "在 LocalAI 进程内运行，不是 worker。"
+  },
+  "lent": {
+    "by": "Lent by {{name}}"
   }
 }

@@ -800,5 +800,8 @@
     "openWorkers": "Worker'ları aç",
     "addWorker": "Worker ekle",
     "host": "LocalAI sürecinin içinde çalışır. Bir worker değildir."
+  },
+  "lent": {
+    "by": "Lent by {{name}}"
   }
 }

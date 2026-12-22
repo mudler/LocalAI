@@ -800,5 +800,8 @@
     "noneBefore": "Buka log replika dari",
     "noneLink": "halaman Node",
     "supporting": "Log backend dari node {{node}}"
+  },
+  "lent": {
+    "by": "Lent by {{name}}"
   }
 }
