@@ -104,7 +104,8 @@ int main() {
     backend_sampling_model only = gpu;
     only.greedy_only = true;
     check(use_backend_sampling(only, greedy, 1), "greedy-only, one request");
-    check(!use_backend_sampling(only, greedy, 2), "greedy-only, two requests");
+    check(use_backend_sampling(only, greedy, 8), "greedy-only, eight requests");
+    check(!use_backend_sampling(only, greedy, 9), "greedy-only, nine requests");
     check(!use_backend_sampling(only, plain, 16), "greedy-only: another request kind keeps the CPU at 16");
     check(!use_backend_sampling(only, plain, 1), "greedy-only: another request kind keeps the CPU at 1");
 
