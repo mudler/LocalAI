@@ -119,6 +119,12 @@ type ClassifierDeps struct {
 	// a knn classifier is built. Optional; nil skips the load.
 	Corpus CorpusLoader
 
+	// CandidateAccess checks whether the requesting user may use the
+	// model the router picked (per-user allowlist, quotas). The global
+	// auth middlewares only see the router model the client named.
+	// Optional; nil skips the check.
+	CandidateAccess func(c echo.Context, model string) *auth.ModelDenied
+
 	// ModelLookup resolves the classifier_model name to its config so
 	// buildClassifier can reject misconfigurations that would
 	// otherwise crash the llama-cpp backend at request time. Optional
@@ -167,6 +173,9 @@ func NewClassifierDeps(app *application.Application) ClassifierDeps {
 		ModelLookup:         app.ModelConfigLookup(),
 		Registry:            app.RouterClassifierRegistry(),
 		Evaluator:           app.TemplatesEvaluator(),
+		CandidateAccess: func(c echo.Context, model string) *auth.ModelDenied {
+			return auth.CheckModelAccess(c, app.AuthDB(), model)
+		},
 	}
 }
 
@@ -261,6 +270,29 @@ func RouteModel(loader *config.ModelConfigLoader, appConfig *config.ApplicationC
 			if err != nil {
 				xlog.Warn("router: resolve failed", "router_model", cfg.Name, "error", err)
 				return echo.NewHTTPError(500, err.Error())
+			}
+
+			// The allowlist and the quotas apply to the model that will
+			// serve, not only to the router model the client named. A
+			// candidate the user may not use falls back to the router's
+			// fallback when that one is allowed; otherwise the request is
+			// refused as the global middlewares would refuse it.
+			if deps.CandidateAccess != nil {
+				if denied := deps.CandidateAccess(c, result.ChosenModel); denied != nil {
+					fb := cfg.Router.Fallback
+					if denied.Status == http.StatusInternalServerError || fb == "" || fb == result.ChosenModel || deps.CandidateAccess(c, fb) != nil {
+						return modelDeniedResponse(c, denied)
+					}
+					fbCfg, lerr := candidateLoader(fb)
+					if lerr != nil {
+						return echo.NewHTTPError(http.StatusServiceUnavailable, "router fallback "+fb+": "+lerr.Error())
+					}
+					xlog.Info("router: candidate not allowed for the user, serving the fallback",
+						"router_model", cfg.Name, "candidate", result.ChosenModel, "fallback", fb, "reason", denied.Message)
+					result.ChosenModel = fb
+					result.ChosenConfig = fbCfg
+					result.UsedFallback = true
+				}
 			}
 
 			// The router's choice is recorded before a chain resolves to
@@ -985,4 +1017,12 @@ func AnthropicProbe(parsed any) (router.Probe, bool) {
 		err = fmt.Errorf("router state exceeds decision image request budget")
 	}
 	return router.Probe{Prompt: router.JoinTurns(parts), Messages: parts, State: state, InputError: err}, true
+}
+
+// modelDeniedResponse answers like RequireModelAccess / RequireQuota do.
+func modelDeniedResponse(c echo.Context, d *auth.ModelDenied) error {
+	if d.Status == http.StatusTooManyRequests && d.RetryAfter > 0 {
+		c.Response().Header().Set("Retry-After", fmt.Sprintf("%d", d.RetryAfter))
+	}
+	return c.JSON(d.Status, schema.ErrorResponse{Error: &schema.APIError{Message: d.Message, Code: d.Status, Type: d.Type}})
 }
