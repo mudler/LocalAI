@@ -2755,6 +2755,16 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
 #else
                 setenv("LLAMA_LOCALAI_SPEC_MULTI_FIXED", "1", 1);
 #endif
+                // GB10: up to 4 streams draft 3 tokens a step, 2 above (measured 3 rounds, Qwen4-35B-A3B NVFP4,
+                // against the better of stock llama.cpp lengths 2 and 3; draft_policy.h, multi_few_len). A length
+                // the user set stays at every number of streams, and so does the environment of the caller.
+                if (!spec_n_max_set && localai_on_gb10() && std::getenv("LLAMA_LOCALAI_SPEC_MULTI_FEW_LEN") == nullptr) {
+#ifdef _WIN32
+                    _putenv_s("LLAMA_LOCALAI_SPEC_MULTI_FEW_LEN", "3");
+#else
+                    setenv("LLAMA_LOCALAI_SPEC_MULTI_FEW_LEN", "3", 1);
+#endif
+                }
             }
 #endif
 #if LOCALAI_HAS_SERVING_POLICY
@@ -2787,7 +2797,7 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
         if (!drafters.empty()) {
             SRV_INF("spec_mode: %s%s, up to %d tokens\n", serving_policy::spec_mode_name(mode),
                     !by_default ? "" : mtp_fixed_default ? " (LLAMA_LOCALAI_MTP_FIXED=1)"
-                                   : mtp_fixed_many ? " (default for MTP: fixed 2 from two streams; set spec_mode to auto, adaptive, fixed or off, or LLAMA_LOCALAI_MTP_FIXED=0)"
+                                   : mtp_fixed_many ? " (default for MTP: fixed 2 from two streams, 3 up to four streams on the GB10; set spec_mode to auto, adaptive, fixed or off, or LLAMA_LOCALAI_MTP_FIXED=0)"
                                    : device_fixed ? " (default for a draft model on NVIDIA Thor; set spec_mode to auto, adaptive, fixed or off)"
                                                   : " (default; set spec_mode to auto, adaptive, fixed or off)",
                     params.speculative.draft.n_max);

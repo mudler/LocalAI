@@ -919,6 +919,32 @@ static void test_multi_fixed_from_two_streams() {
     EXPECT(lose2.draft_steps < 0.15 * lose2.steps, "without the switch the verdict still stops losing drafts");
 }
 
+static void test_multi_fixed_few_streams_length() {
+    mode_params mp = waking_multi();
+    mp.multi_len = 2;
+    mp.multi_fixed = true;
+    mp.multi_few_len = 3;
+    mp.multi_few_streams = 4;
+    for (int n : { 2, 4 }) {
+        multi_sim sim;
+        sim.n = n;
+        policy pol(params(), true, mp);
+        run_multi(pol, sim, 300);
+        EXPECT(sim.max_len == 3, "up to the few-streams limit the longer fixed length is drafted");
+    }
+    multi_sim many;
+    many.n = 8;
+    policy pm(params(), true, mp);
+    run_multi(pm, many, 300);
+    EXPECT(many.max_len == 2, "above the few-streams limit the usual fixed length is drafted");
+    mp.multi_few_len = 0;
+    multi_sim off;
+    off.n = 2;
+    policy po(params(), true, mp);
+    run_multi(po, off, 300);
+    EXPECT(off.max_len == 2, "no few-streams length: one length at every number of streams");
+}
+
 static void test_short_mtp_group() {
     short_mtp_group group;
     std::vector<slot_in> in;
@@ -999,6 +1025,7 @@ int main() {
     test_multi_recovers();
     test_multi_respects_caps_and_one_stream();
     test_multi_fixed_from_two_streams();
+    test_multi_fixed_few_streams_length();
     test_multi_takes_the_users_length();
     if (failures) {
         std::fprintf(stderr, "%d failure(s)\n", failures);

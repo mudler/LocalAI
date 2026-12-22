@@ -1251,7 +1251,16 @@ number of streams is the number of slots that may draft in the step. The
 `spec_mode:auto` option and the `--spec-auto` flag, or `LLAMA_LOCALAI_MTP_FIXED=0`,
 keep the controller at every number of streams. `LLAMA_LOCALAI_MTP_FIXED=1` makes
 the mode `fixed` (2 tokens, p_min 0) at every number of streams, on any device. An
-explicit `spec_n_max` stays and is the length from two streams. DFlash2 and the
+explicit `spec_n_max` stays and is the length from two streams. On the GB10 the length is 3 up to four
+streams and 2 from five (`mode_params::multi_few_len` and `multi_few_streams`, read from
+`LLAMA_LOCALAI_SPEC_MULTI_FEW_LEN` and `LLAMA_LOCALAI_SPEC_MULTI_FEW_STREAMS`, which `grpc-server.cpp`
+sets only when no `spec_n_max` is set; the variables are for tests, there is no model option). Measured on the
+GB10 (Qwen4-35B-A3B NVFP4, greedy, the real server, 3 rounds, aggregate tok/s) against the better of stock
+llama.cpp with a draft length of 2 or 3: with length 2 everywhere LocalAI was 7.0% below at 2 streams, 9.0%
+below at 4 and 1.7% below at 8; with length 3 up to four streams it is 0.8% above at 2, 1.5% below at 4 and at
+stock at 8 (length 4: 5% above at 4 streams in one round, below at 2 and 8). Length 3 at 8 streams gives
+234.7 against 230.0 tok/s but the p99 gap of a message rises from 99 to 113 ms, so 8 streams keep 2. On Thor
+length 3 was below length 2 at 2 and 8 streams, so Thor keeps 2. DFlash2 and the
 other block drafters, draft models and n-gram keep their defaults, and so does MTP
 chained with another drafter. No patch changes: the files are `serving_policy.h`,
 `draft_policy.h` and `grpc-server.cpp`. Measured with the shipped default on
