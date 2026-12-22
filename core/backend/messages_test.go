@@ -58,7 +58,7 @@ var _ = Describe("tokenizer messages with images", func() {
 		Expect(tokenizerMessages(messages, &config.ModelConfig{Backend: "strata"})).To(Equal(messages.ToProto()))
 	})
 
-	It("strips markers the request text carries on its own", func() {
+	It("breaks markers the request text carries on its own", func() {
 		// An agent client (opencode, mudler/LocalAI#14047) replays its whole
 		// history on every request. When that history quotes the media marker —
 		// source code and logs do — every literal occurrence used to reach the
@@ -73,8 +73,10 @@ var _ = Describe("tokenizer messages with images", func() {
 			{Role: "tool", Content: "the messages have 2 image markers (<__media__>) for 0 images\n\tmarker = \"<__media__>\"", ToolCallID: "call-1"},
 		}
 		converted := tokenizerMessages(messages, &config.ModelConfig{Backend: "strata"})
-		Expect(converted[0].Content).To(Equal("why does strata fail with  in the logs?"))
-		Expect(converted[2].Content).NotTo(ContainSubstring(templates.DefaultMultiMediaMarker))
+		// A zero width space breaks the marker and the user's text stays.
+		Expect(converted[0].Content).To(Equal("why does strata fail with <\u200b__media__> in the logs?"))
+		Expect(converted[2].Content).To(Equal(
+			"the messages have 2 image markers (<\u200b__media__>) for 0 images\n\tmarker = \"<\u200b__media__>\""))
 	})
 
 	It("keeps only the markers it writes itself on a message with images", func() {
@@ -86,7 +88,7 @@ var _ = Describe("tokenizer messages with images", func() {
 			},
 		}
 		Expect(tokenizerMessages(messages, &config.ModelConfig{Backend: "strata"})[0].Content).
-			To(Equal(templates.DefaultMultiMediaMarker + "about  handling"))
+			To(Equal(templates.DefaultMultiMediaMarker + "about <\u200b__media__> handling"))
 	})
 
 	DescribeTable("preserves other tokenizer backends",
