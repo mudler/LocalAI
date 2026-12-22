@@ -130,7 +130,7 @@ export default function AppsView({ api, adapter, onSummary, grants, queue, fileO
   const tilesRef = useRef(tiles)
   tilesRef.current = tiles
   const titleOf = useCallback((tile) => (tile.titleKey ? tn(tile.titleKey) : tile.title), [tn])
-  const pinOrder = useMemo(() => resolvePins(nav.pinIds, tiles).map(x => x.id), [nav.pinIds, tiles])
+  const pinOrder = useMemo(() => resolvePins(nav.effectiveIds, tiles).map(x => x.id), [nav.effectiveIds, tiles])
   const pinnedIds = useMemo(() => new Set(pinOrder), [pinOrder])
   // Pinned apps come first, in pin order; the rest keep the catalog order.
   const shown = useMemo(() => {
@@ -179,9 +179,7 @@ export default function AppsView({ api, adapter, onSummary, grants, queue, fileO
   const setupIds = useMemo(() => new Set(attention.setup.map(x => x.tile.id)), [attention.setup])
 
   const onPin = async (id) => {
-    if (pinnedIds.has(id)) { await nav.unpin(id); return }
-    const result = await nav.pin(id)
-    if (result.needsUnpin) setLimit(true)
+    if ((await nav.toggle(id)).needsUnpin) setLimit(true)
   }
   // A built-in has a page of its own and nothing to manage.
   const openDetail = (id) => {

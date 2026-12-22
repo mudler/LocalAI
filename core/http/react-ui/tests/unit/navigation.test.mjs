@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  PIN_CAP, sidebarPinLinks, tileFromApp, tileFromBuiltin, buildTiles, filterTiles, resolvePins, togglePin, movePin,
+  PIN_CAP, sidebarPinLinks, effectivePins, pinState, pinSteps, moveOwnPin, tileFromApp, tileFromBuiltin, buildTiles, filterTiles, resolvePins, togglePin, movePin,
 } from '../../src/utils/addonTiles.js'
 import { allChatsDestination, primaryActive, primaryDestinations, visiblePrimary } from '../../src/utils/navigationModel.js'
 import { showFirstRun } from '../../src/components/addons/addonState.js'
@@ -264,4 +264,61 @@ test('an item lights up on its own pages: agents own triggers; Connections own b
   for (const p of ['/app/skills', '/app/skills/new', '/app/skills/edit/user/review']) assert.equal(primaryActive(item('/app/skills'), p), true, p)
   assert.equal(primaryActive(item('/app/collections'), '/app/collections/docs'), true)
   assert.equal(primaryActive(item('/app/agents'), '/app/chats/c1'), false)
+})
+
+// ---- Pins for everyone and dismissals ----
+
+const lists = (pinIds = [], globalIds = [], dismissedIds = []) => ({ pinIds, globalIds, dismissedIds })
+
+test('effective pins: admin pins first, then own, once each, without the dismissed admin pins', () => {
+  assert.deepEqual(effectivePins(lists(['mine', 'both'], ['both', 'all', 'no'], ['no'])), ['both', 'all', 'mine'])
+  // A dismissal hides an admin pin only: an own pin of the same add-on stays.
+  assert.deepEqual(effectivePins(lists(['a'], ['a'], ['a'])), ['a'])
+  assert.deepEqual(effectivePins(lists([], ['a'], ['a'])), [])
+  assert.deepEqual(effectivePins(lists()), [])
+})
+
+test('pin state: none, own, admin, dismissed', () => {
+  assert.equal(pinState('a', lists()), 'none')
+  assert.equal(pinState('a', lists(['a'])), 'own')
+  assert.equal(pinState('a', lists([], ['a'])), 'admin')
+  assert.equal(pinState('a', lists(['a'], ['a'])), 'admin')
+  assert.equal(pinState('a', lists([], ['a'], ['a'])), 'dismissed')
+  assert.equal(pinState('a', lists(['a'], ['a'], ['a'])), 'own')
+  // A dismissal left from an admin pin that is gone says nothing.
+  assert.equal(pinState('a', lists([], [], ['a'])), 'none')
+})
+
+test('the Pin button writes what its state says, the dismissal before the own pin', () => {
+  assert.deepEqual(pinSteps('a', lists(['b'])), [['pinIds', ['b', 'a']]])
+  assert.deepEqual(pinSteps('a', lists(['a', 'b'])), [['pinIds', ['b']]])
+  assert.deepEqual(pinSteps('a', lists(['b'], ['a'], ['c'])), [['dismissedIds', ['c', 'a']]])
+  assert.deepEqual(pinSteps('a', lists(['a', 'b'], ['a'])), [['dismissedIds', ['a']], ['pinIds', ['b']]])
+  assert.deepEqual(pinSteps('a', lists([], ['a'], ['a', 'c'])), [['dismissedIds', ['c']]])
+})
+
+test('admin pins do not count against the own cap of eight', () => {
+  const eight = Array.from({ length: PIN_CAP }, (_, i) => `a${i}`)
+  assert.equal(pinSteps('new', lists(eight)), null)
+  assert.deepEqual(pinSteps('new', lists(eight.slice(1), ['x', 'y'])), [['pinIds', [...eight.slice(1), 'new']]])
+})
+
+test('moving an own pin skips the pins for everyone, which the person cannot reorder', () => {
+  assert.deepEqual(moveOwnPin(lists(['a', 'all', 'b'], ['all']), 'b', -1), ['b', 'all', 'a'])
+  assert.deepEqual(moveOwnPin(lists(['a', 'b'], ['all']), 'a', -1), ['a', 'b'])
+  assert.deepEqual(moveOwnPin(lists(['a', 'b']), 'a', 1), ['b', 'a'])
+})
+
+test('the pins client reads and writes the lists for everyone and the dismissals', async () => {
+  const calls = []
+  const fetchImpl = async (url, init) => { calls.push([url, init.method || 'GET', init.body]); return { ok: true, json: async () => ['a', 1] } }
+  const api = createPinsApi({ base: (p) => p, fetchImpl })
+  assert.deepEqual(await api.listGlobal(), ['a'])
+  assert.deepEqual(await api.putGlobal(['a']), ['a'])
+  assert.deepEqual(await api.listDismissed(), ['a'])
+  assert.deepEqual(await api.putDismissed([]), ['a'])
+  assert.deepEqual(calls, [
+    ['/api/addons/pins/global', 'GET', undefined], ['/api/addons/pins/global', 'PUT', '["a"]'],
+    ['/api/addons/pins/dismissed', 'GET', undefined], ['/api/addons/pins/dismissed', 'PUT', '[]'],
+  ])
 })

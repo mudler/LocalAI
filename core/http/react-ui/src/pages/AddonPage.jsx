@@ -17,7 +17,7 @@ import { attentionItems, storedConnections, setupStatus } from '../addons/delega
 import { useAddonRegistry } from '../addons/useAddonRegistry'
 import { validSetupRole } from '../addons/setupEvents'
 import { ADDON_TABS, resolveAddonTab } from '../utils/addonSettings'
-import { buildTiles, resolvePins } from '../utils/addonTiles'
+import { buildTiles, isPinned } from '../utils/addonTiles'
 import { forgetSetupPrompt } from '../utils/setupPrompt'
 import { useAddonConnections } from '../hooks/useAddonConnections'
 import { AppIcon, StateChip, UnknownNotice, UpdateChip, VersionText } from '../components/addons/AddonBits'
@@ -222,10 +222,9 @@ function Found({ app, actor, reloadRef, stale }) {
 
   const nav = useNavigation()
   const [limit, setLimit] = useState(false)
-  const pinned = useMemo(() => resolvePins(nav.pinIds, buildTiles([app], nav.builtin, { language: i18n.language })).some(x => x.id === id), [nav.pinIds, nav.builtin, app, id, i18n.language])
+  const pinned = isPinned(id, nav)
   const onPin = async () => {
-    if (pinned) { await nav.unpin(id); return }
-    if ((await nav.pin(id)).needsUnpin) setLimit(true)
+    if ((await nav.toggle(id)).needsUnpin) setLimit(true)
   }
 
   const [removing, setRemoving] = useState(false)
