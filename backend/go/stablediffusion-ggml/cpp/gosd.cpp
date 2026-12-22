@@ -423,7 +423,8 @@ static void sd_log_cb(enum sd_log_level_t level, const char* log, void* data) {
 int load_model(const char *model, char *model_path, char* options[], int threads, int diff) {
     fprintf (stderr, "Loading model: %p=%s\n", model, model);
 
-    sd_set_log_callback(sd_log_cb, NULL);
+    // true keeps the callbacks on the library's output thread, as before.
+    sd_set_log_callback(sd_log_cb, NULL, true);
 
     const char *stableDiffusionModel = "";
     if (diff == 1 ) {
