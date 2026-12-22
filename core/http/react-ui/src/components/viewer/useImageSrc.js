@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import useObjectUrl from '../../hooks/useObjectUrl'
 import { filesApi } from '../../utils/api'
+import { svgDataUrl } from '../../utils/localUrl'
 
 const isSvg = (item) => item.mime === 'image/svg+xml' || /\.svg$/i.test(item.name || '')
 
@@ -10,7 +11,7 @@ const isSvg = (item) => item.mime === 'image/svg+xml' || /\.svg$/i.test(item.nam
 // origin would run the script of the file.
 export async function readSvg(item) {
   const text = await (item.blob ? item.blob.text() : filesApi.readText(item.path, 8 << 20))
-  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`
+  return svgDataUrl(text)
 }
 
 // The address an <img> draws an image item from.
