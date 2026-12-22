@@ -224,6 +224,14 @@ COPY scripts/build/package-gpu-libs.sh /package-gpu-libs.sh
 ARG FROM_SOURCE=""
 ENV FROM_SOURCE=${FROM_SOURCE}
 
+# Optional vLLM override for the CUDA 13 vllm backend: a pip requirement
+# (version pin or wheel URL) installed instead of the pinned release in
+# requirements-cublas13-after.txt. Empty = the pinned release. Lets a build
+# pick up a vLLM main/commit wheel when a model needs code that is not in a
+# release yet (e.g. a new KV-cache dtype for an attention backend).
+ARG VLLM_CUBLAS13_SPEC=""
+ENV VLLM_CUBLAS13_SPEC=${VLLM_CUBLAS13_SPEC}
+
 # Cache-buster for the per-backend `make` step. Most Python backends list
 # unpinned deps (torch, transformers, vllm, ...), so a warm registry cache
 # would otherwise freeze upstream versions indefinitely. CI passes a value
