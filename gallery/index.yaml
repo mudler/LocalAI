@@ -82967,3 +82967,66 @@
       top_p: 0.95
     template:
       use_tokenizer_template: true
+- url: github:mudler/LocalAI/gallery/virtual.yaml@master
+  name: nemochonk-nano-95b-a7b-preview
+  description: |
+    # Mistral 5 Nano - NemoChonk 95B (Preview)
+
+    Mistral 5 Nano Preview, part of the NemoChonk family, matches the frontier performance of other open-source frontier models in a mixture-of-experts package with 95.2B total parameters and 6.7B active parameters, small enough to serve on a single GPU.
+
+    Key strengths:
+
+      - Frontier-class intelligence with only 6.7B active parameters, which keeps inference cost low at high volume.
+      - Small GPU footprint: runs on one H100 or H200.
+      - 1M-token context window for long documents and extended agentic sessions.
+      - Multimodal input: text and image in, text out.
+      - Tunable reasoning effort (low, high, max) to trade response time for accuracy on a per-request basis.
+
+    Mistral 5 Nano Preview is the first model we jointly pretrained with NVIDIA through the Nemotron Coalition.
+
+    To be aware of our future releases, we encourage you to follow Mistral on Hugging Face:
+    [](https://huggingface.co/mistralai)
+
+    ## Specifications
+
+    ## Intended Use
+
+    ...
+  license: other
+  urls:
+    - https://huggingface.co/unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF
+  icon: https://huggingface.co/datasets/huggingface/badges/resolve/main/follow-us-on-hf-lg.svg
+  tags:
+    - llm
+    - gguf
+    - mistral
+  files:
+    - filename: llama-cpp/models/NemoChonk-Nano-95B-A7B-Preview-UD-Q8_K_XL/NemoChonk-Nano-95B-A7B-Preview-UD-Q8_K_XL-00001-of-00002.gguf
+      sha256: 6ec65a7884ab65aa334d30bdfd8f918a779ee9d35745221f1950abf883701392
+      uri: https://huggingface.co/unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF/resolve/main/UD-Q8_K_XL/NemoChonk-Nano-95B-A7B-Preview-UD-Q8_K_XL-00001-of-00002.gguf
+    - filename: llama-cpp/models/NemoChonk-Nano-95B-A7B-Preview-UD-Q8_K_XL/NemoChonk-Nano-95B-A7B-Preview-UD-Q8_K_XL-00002-of-00002.gguf
+      sha256: 9186494fce5b6b12c1dd8a3dfc8ce05d28cc10bd8b6d5e82c95be21d1b286c26
+      uri: https://huggingface.co/unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF/resolve/main/UD-Q8_K_XL/NemoChonk-Nano-95B-A7B-Preview-UD-Q8_K_XL-00002-of-00002.gguf
+    - filename: llama-cpp/mmproj/NemoChonk-Nano-95B-A7B-Preview-UD-Q8_K_XL/mmproj-F16.gguf
+      sha256: 35d858593cc3a0e5a235e830a02a1aa01956e7f9ffc515475902eef2ae8776c0
+      uri: https://huggingface.co/unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF/resolve/main/mmproj-F16.gguf
+    - filename: llama-cpp/models/NemoChonk-Nano-95B-A7B-Preview-UD-Q8_K_XL/mtp-NemoChonk-Nano-95B-A7B-Preview-Q8_0.gguf
+      sha256: 634a6f417421b99bc16e02e1844e55b352406de3adbbd84e4df6fbb536ba69ce
+      uri: https://huggingface.co/unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF/resolve/main/mtp-NemoChonk-Nano-95B-A7B-Preview-Q8_0.gguf
+  overrides:
+    backend: llama-cpp
+    draft_model: llama-cpp/models/NemoChonk-Nano-95B-A7B-Preview-UD-Q8_K_XL/mtp-NemoChonk-Nano-95B-A7B-Preview-Q8_0.gguf
+    function:
+      automatic_tool_parsing_fallback: true
+      grammar:
+        disable: true
+    known_usecases:
+      - chat
+    mmproj: llama-cpp/mmproj/NemoChonk-Nano-95B-A7B-Preview-UD-Q8_K_XL/mmproj-F16.gguf
+    options:
+      - use_jinja:true
+      - spec_type:draft-mtp
+    parameters:
+      model: llama-cpp/models/NemoChonk-Nano-95B-A7B-Preview-UD-Q8_K_XL/NemoChonk-Nano-95B-A7B-Preview-UD-Q8_K_XL-00001-of-00002.gguf
+    template:
+      use_tokenizer_template: true
