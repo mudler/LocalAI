@@ -207,6 +207,13 @@ The chat page (`/app/chats/<id>`) shows one chat.
   500th are not drawn; download the file for them.
 - **Code blocks** in an answer have **Copy** and **Download**, and a block
   that is a result has **Open preview**.
+- **Math** in an answer is drawn with KaTeX: `$...$` inline and `$$...$$` as
+  a block of its own (for example `$$\begin{pmatrix} a & b \\ c & d \end{pmatrix}$$`).
+  A `$` must touch the formula, and the closing one must be followed by a
+  space, punctuation or the end of the line, so prices such as "$5 and $10"
+  stay text. A formula KaTeX cannot read shows as its source in the error
+  colour. Math inside code stays as written. A formula that is still arriving
+  shows as text until its closing `$` or `$$`.
 - **A trigger the model proposes** shows as a card under its tool line with
   **Create trigger**, **Edit** (name and schedule or folder) and **Dismiss**.
 - **A change of a trigger the model asks for** shows as a card under its tool

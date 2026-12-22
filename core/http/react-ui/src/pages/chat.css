@@ -138,6 +138,8 @@
   color: var(--color-text-secondary);
 }
 .cx-prose hr { border: 0; height: 1px; background: var(--dk-edge); }
+/* A wide equation (a matrix, a long sum) scrolls instead of pushing the column. */
+.cx-prose .katex-display { overflow-x: auto; overflow-y: hidden; }
 .cx-prose img { max-width: 100%; border-radius: var(--dk-radius-2); }
 .cx-prose table {
   display: block;
