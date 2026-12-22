@@ -311,5 +311,8 @@
   "row": {
     "modelCount_one": "{{count}} model",
     "modelCount_other": "{{count}} model"
+  },
+  "lent": {
+    "by": "Lent by {{name}}"
   }
 }

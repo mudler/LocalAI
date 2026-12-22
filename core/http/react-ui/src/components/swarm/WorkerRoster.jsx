@@ -95,6 +95,7 @@ export default function WorkerRoster({
         <span className="wk-c-name" role="cell">
           <span className="wk-name">
             <Link className="wk-row__main dk-mono" to={workerPath(node.id)}>{node.name}</Link>
+            {node.labels?.['localai.io/lent-by'] && <Tag icon="share" testId="row-lent">{t('lent.by', { name: node.labels['localai.io/lent-by'] })}</Tag>}
             {tag && <Tag icon={tag === 'keeps' ? 'lock' : 'swap'} title={t(`eviction.value.${tag === 'keeps' ? 'neverNode' : 'allowedNode'}`)} testId="row-eviction">{tc(`tag.${tag}`)}</Tag>}
           </span>
           <span className="wk-sub">{hardwareOf(node, t)}</span>

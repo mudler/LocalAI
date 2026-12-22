@@ -775,5 +775,8 @@
       "never_other": "{{count}} never do",
       "review": "Review per node"
     }
+  },
+  "lent": {
+    "by": "Lent by {{name}}"
   }
 }

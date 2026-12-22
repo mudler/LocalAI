@@ -775,5 +775,8 @@
       "never_other": "{{count}} 个从不执行",
       "review": "按节点查看"
     }
+  },
+  "lent": {
+    "by": "Lent by {{name}}"
   }
 }

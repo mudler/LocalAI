@@ -1124,16 +1124,25 @@ export const p2pNetApi = {
   setUserPairing: (patch) => fetchJSON(API_CONFIG.endpoints.p2pUserPairing, { method: 'PUT', body: JSON.stringify(patch) }),
 }
 
-// Read-only folder shares between paired instances. The owner side lists,
-// creates and revokes shares; the client side lists what paired instances
-// offer and mounts a share in Files (read it with ?remote=<peer>:<share>).
+// The sharing center: what this instance shares with its paired peers (folders,
+// collections, agents, lent workers) and what they share with it. The owner side
+// lists, creates, changes and revokes shares; the client side reads the catalogs
+// of the peers, mounts folders and collections in Files (read them with
+// ?remote=<peer>:<share>), and borrows lent workers.
 export const p2pSharesApi = {
   list: () => fetchJSON(API_CONFIG.endpoints.p2pShares),
   create: (body) => postJSON(API_CONFIG.endpoints.p2pShares, body),
+  update: (id, patch) => fetchJSON(API_CONFIG.endpoints.p2pShare(id), { method: 'PATCH', body: JSON.stringify(patch) }),
   revoke: (id) => fetchJSON(API_CONFIG.endpoints.p2pShare(id), { method: 'DELETE' }),
-  remote: () => fetchJSON(API_CONFIG.endpoints.p2pSharesRemote, { cache: 'no-store' }),
+  resources: (kind) => fetchJSON(`${API_CONFIG.endpoints.p2pSharesResources}?kind=${encodeURIComponent(kind)}`),
+  sharedWithMe: () => fetchJSON(API_CONFIG.endpoints.p2pSharedWithMe, { cache: 'no-store' }),
   mount: (peer, share) => postJSON(API_CONFIG.endpoints.p2pSharesMounts, { peer, share }),
   unmount: (peer, share) => fetchJSON(API_CONFIG.endpoints.p2pSharesMount(peer, share), { method: 'DELETE' }),
+  clearCache: (peer, share) => fetchJSON(API_CONFIG.endpoints.p2pSharesCache(peer, share), { method: 'DELETE' }),
+  leases: () => fetchJSON(API_CONFIG.endpoints.p2pLeases),
+  decideLease: (id, decision, caps) => postJSON(API_CONFIG.endpoints.p2pLease(id), { decision, ...(caps ? { caps } : {}) }),
+  borrow: (peer, share) => postJSON(API_CONFIG.endpoints.p2pBorrow, { peer, share }),
+  unborrow: (peer, share) => fetchJSON(API_CONFIG.endpoints.p2pUnborrow(peer, share), { method: 'DELETE' }),
 }
 
 // Agents shared over P2P. The shares are the owner's admin side; the remote

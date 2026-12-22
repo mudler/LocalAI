@@ -775,5 +775,8 @@
       "never_other": "{{count}} düğüm hiç yapmıyor",
       "review": "Düğüm başına gözden geçir"
     }
+  },
+  "lent": {
+    "by": "Lent by {{name}}"
   }
 }

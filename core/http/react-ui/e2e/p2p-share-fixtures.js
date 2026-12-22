@@ -122,3 +122,89 @@ export function remoteInviteLink({ kind = 'remote', ttl = 480, pass = true, labe
   const e = Math.floor(Date.now() / 1000) + ttl
   return `localai://pair?v=1&k=${kind}&p=${REMOTE_PEER}&c=R2DX7KQMAB&e=${e}&n=${encodeURIComponent(label)}&r=${encodeURIComponent(RELAY_ADDR)}${pass ? '&x=4MPT8XQC' : ''}`
 }
+
+// ---- The sharing center (Cluster -> Sharing) ------------------------------------
+
+export const LENDER_PEER = '12D3KooWWw2sPqT4vX2mHcR8yLdQe5Gh6iKoPzLn3Mp'
+
+export function shareRows() {
+  return [
+    { id: 'sh-1', kind: 'folder', ref: 'f1', name: 'Reports', owner: 'u1', audience: { mode: 'all' }, direction: 'out', access: 'read', state: 'active', created_at: ago(900_000), updated_at: ago(900_000) },
+    { id: 'sh-2', kind: 'agent', ref: 'ag1', name: 'Writer', owner: 'u1', audience: { mode: 'peers', peers: [DEVICE_PEER] }, direction: 'out', access: 'invoke', state: 'active', params: JSON.stringify({ tools: ['addon:notes'] }), created_at: ago(800_000), updated_at: ago(800_000) },
+    { id: 'sh-3', kind: 'worker', ref: 'this-machine', name: 'Workstation', owner: 'u1', audience: { mode: 'groups', groups: ['g1'] }, direction: 'out', access: 'lend', state: 'active', created_at: ago(700_000), updated_at: ago(700_000) },
+    { id: 'sh-4', kind: 'collection', ref: 'Manuals', name: 'Manuals', owner: 'u1', audience: { mode: 'all' }, direction: 'out', access: 'read', state: 'paused', created_at: ago(600_000), updated_at: ago(600_000) },
+  ]
+}
+
+export function catalogPeers() {
+  return [
+    {
+      peer_id: DEVICE_PEER, name: "Alex's laptop", online: true,
+      shares: [
+        { id: 'r-1', kind: 'folder', name: 'Photos', access: 'read', title: 'Photos', ops: [{ name: 'read', access: 'read' }], ref: `${DEVICE_PEER}:r-1` },
+        { id: 'r-2', kind: 'agent', name: 'Researcher', access: 'invoke', title: 'Researcher', summary: 'Reads papers', ops: [{ name: 'chat', access: 'invoke' }], meta: { tools: [{ id: 'mcp:web', name: 'web' }] }, ref: `${DEVICE_PEER}:r-2` },
+      ],
+    },
+    {
+      peer_id: LENDER_PEER, name: 'Lab GPU box', online: true,
+      shares: [
+        { id: 'r-3', kind: 'worker', name: 'Lab GPU', access: 'lend', title: 'Lab GPU', ops: [{ name: 'lend', access: 'lend' }], meta: { resources: { gpu: true, vram_gb: 24 } }, ref: `${LENDER_PEER}:r-3` },
+      ],
+    },
+    { peer_id: REMOTE_PEER, name: 'Branch LocalAI', online: false, error: 'offline', shares: [] },
+  ]
+}
+
+export function leaseRows() {
+  return [{ id: 'ls-1', share: 'sh-3', borrower: DEVICE_PEER, resources: { gpu: true, vram_gb: 24, cpu_cores: 16, memory_gb: 64 }, caps: { max_vram_gb: 12 }, state: 'pending', since: ago(30_000) }]
+}
+
+// Answers the calls of the sharing center: the shares, the catalogs of the
+// peers, the resources to pick from, the leases. Returns the state with the
+// list of calls, so a spec can check what the page sent.
+export async function mockSharing(page, { shares = shareRows(), peers = catalogPeers(), leases = leaseRows(), mounts = [], lent = [] } = {}) {
+  const state = { shares: shares.map(s => structuredClone(s)), leases: leases.map(l => structuredClone(l)), calls: [] }
+  await page.route('**/api/p2p/status', route => route.fulfill({ json: p2pStatus('share') }))
+  await page.route(/\/api\/p2p\/(shares|shared-with-me|leases)(\/[^?]*)?(\?.*)?$/, async route => {
+    const req = route.request()
+    const path = new URL(req.url()).pathname.replace(/^.*\/api\/p2p/, '')
+    const method = req.method()
+    let body = null
+    try { body = req.postDataJSON() } catch { body = null }
+    state.calls.push({ method, path, body })
+    if (path === '/shares' && method === 'GET') return route.fulfill({ json: { shares: state.shares } })
+    if (path === '/shares' && method === 'POST') {
+      const s = { id: `sh-${state.shares.length + 1}`, owner: 'u1', direction: 'out', state: 'active', created_at: ago(0), updated_at: ago(0), name: body.name || body.ref, access: { folder: 'read', collection: 'read', agent: 'invoke', worker: 'lend' }[body.kind], ...body }
+      state.shares.push(s)
+      return route.fulfill({ status: 201, json: s })
+    }
+    if (path === '/shares/resources') {
+      const kind = new URL(req.url()).searchParams.get('kind')
+      const options = {
+        agent: [{ ref: 'ag1', name: 'Writer', tools: [{ id: 'addon:notes', name: 'notes', description: 'add-on' }, { id: 'mcp:web', name: 'web', description: 'MCP server' }] }],
+        collection: [{ ref: 'Manuals', name: 'Manuals' }],
+        worker: [{ ref: 'this-machine', name: 'This machine', resources: { gpu: true, vram_gb: 24, cpu_cores: 16 } }],
+        folder: [],
+      }[kind] || []
+      return route.fulfill({ json: { kind, options, peers: [{ peer_id: DEVICE_PEER, name: "Alex's laptop" }, { peer_id: LENDER_PEER, name: 'Lab GPU box' }], groups: [{ id: 'g1', name: 'Family', members: 2 }], people: [{ id: 'u2', name: 'Sam' }] } })
+    }
+    const m = path.match(/^\/shares\/([^/]+)$/)
+    if (m && method === 'PATCH') {
+      const s = state.shares.find(x => x.id === m[1])
+      Object.assign(s, body)
+      return route.fulfill({ json: s })
+    }
+    if (m && method === 'DELETE') {
+      state.shares = state.shares.filter(x => x.id !== m[1])
+      return route.fulfill({ status: 204, body: '' })
+    }
+    if (path === '/shared-with-me') return route.fulfill({ json: { peers, mounts, lent } })
+    if (path === '/leases') return route.fulfill({ json: state.leases })
+    if (path.startsWith('/leases/') && method === 'POST') {
+      state.leases = state.leases.filter(l => l.id !== path.split('/')[2])
+      return route.fulfill({ status: 204, body: '' })
+    }
+    return route.fulfill({ status: 204, body: '' })
+  })
+  return state
+}

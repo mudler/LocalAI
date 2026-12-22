@@ -775,5 +775,8 @@
       "never_other": "{{count}}টি কখনো করে না",
       "review": "নোড ধরে পর্যালোচনা"
     }
+  },
+  "lent": {
+    "by": "Lent by {{name}}"
   }
 }

@@ -7,7 +7,8 @@
     "label": "P2P",
     "devices": "Dispositivos e invitaciones",
     "federation": "Federación",
-    "settings": "Ajustes"
+    "settings": "Ajustes",
+    "sharing": "Sharing"
   },
   "mode": {
     "off": {
@@ -505,14 +506,187 @@
     "some_other": "{{count}} modelos"
   },
   "sharing": {
-    "on": "Compartir está activado",
-    "address": "Tu dirección para compartir",
-    "copy": "Copiar",
-    "addressCopied": "Dirección para compartir copiada",
-    "addressCopyFailed": "No se pudo copiar la dirección para compartir",
-    "settings": "Modo y relés en la configuración de P2P",
-    "workersNote": "Los workers que se unieron por P2P están en Workers.",
-    "workersLink": "Ir a Workers"
+    "title": "Sharing center",
+    "supporting": "What this instance shares with the instances it is paired with, and what they share with it.",
+    "tabs": {
+      "label": "Sharing",
+      "mine": "I share",
+      "theirs": "Shared with me",
+      "groups": "Groups"
+    },
+    "loadFailed": "Could not read the shares.",
+    "note": "A share names a resource, who may use it and what they may do with it. Pairing stays the root of trust: only paired instances see a share.",
+    "new": "Share something",
+    "kind": {
+      "folder": {
+        "title": "Folder",
+        "body": "A folder of the data path, read-only. Peers list it and pull files, which they keep in a cache."
+      },
+      "collection": {
+        "title": "Collection",
+        "body": "A Files collection, read-only. Peers list its documents and pull them."
+      },
+      "agent": {
+        "title": "Agent",
+        "body": "A saved agent. Peers chat with it; it runs here, with the tools you choose, and no API key leaves this instance."
+      },
+      "worker": {
+        "title": "Worker",
+        "body": "Lend the compute of this machine to a paired instance. You approve each borrower and set its caps."
+      }
+    },
+    "access": {
+      "read": "Read",
+      "invoke": "Chat",
+      "lend": "Lend"
+    },
+    "state": {
+      "active": "Active",
+      "paused": "Paused",
+      "pending": "Waiting",
+      "revoked": "Revoked"
+    },
+    "audience": {
+      "all": "Every paired instance",
+      "peers": "Chosen instances",
+      "groups": "Sharing groups",
+      "people": "Devices of people",
+      "peers_count_one": "{{count}} instance",
+      "peers_count_other": "{{count}} instances",
+      "groups_count_one": "{{count}} group",
+      "groups_count_other": "{{count}} groups",
+      "people_count_one": "{{count}} person",
+      "people_count_other": "{{count}} people",
+      "none": "Nobody is available to choose from.",
+      "editGroups": "Edit groups"
+    },
+    "mine": {
+      "title": "I share",
+      "count": "{{count}} shares",
+      "empty": {
+        "title": "You share nothing yet",
+        "body": "Share a folder, a collection, an agent or a worker with the instances you paired. You stay in control: change the audience or revoke at any time."
+      },
+      "col": {
+        "name": "Name",
+        "kind": "Kind",
+        "audience": "Audience",
+        "access": "Access",
+        "state": "State",
+        "actions": "Actions"
+      },
+      "pause": "Pause",
+      "resume": "Resume",
+      "edit": "Edit",
+      "revoke": "Revoke",
+      "pausedToast": "{{name}} is paused",
+      "resumedToast": "{{name}} is active again",
+      "pendingLeases_one": "{{count}} worker waits for approval",
+      "pendingLeases_other": "{{count}} workers wait for approval",
+      "review": "Review",
+      "tools_one": "{{count}} tool",
+      "tools_other": "{{count}} tools",
+      "noTools": "No tools: a plain model call"
+    },
+    "revoke": {
+      "title": "Revoke {{name}}?",
+      "confirm": "Revoke",
+      "body": "Running calls end now. Instances that pulled it lose the mount and its cache. A lent worker drains and leaves the node list of the borrower.",
+      "done": "Revoked {{name}}"
+    },
+    "devices": {
+      "title": "Devices",
+      "out": "You share {{count}}",
+      "in": "Shares with you {{count}}",
+      "offline": "Offline",
+      "relayed": "Via relay",
+      "empty": "No paired device yet. Pair one in Devices and invites."
+    },
+    "theirs": {
+      "title": "Shared with me",
+      "empty": {
+        "title": "Nobody shares with you yet",
+        "body": "When a paired instance shares a folder, an agent or a worker with this one, it appears here."
+      },
+      "noShares": "Nothing shared with you.",
+      "offline": "Not reachable",
+      "relayed": "Only a relay reaches this instance",
+      "mount": "Mount in Files",
+      "unmount": "Unmount",
+      "mounted": "Mounted",
+      "clearCache": "Clear cache",
+      "mountedToast": "{{name}} is mounted in Files",
+      "unmountedToast": "{{name}} is unmounted",
+      "cacheToast": "Cache of {{name}} is empty",
+      "chat": "Chat",
+      "useWorker": "Use this worker",
+      "stopWorker": "Stop using",
+      "borrowing": "Asking {{name}}…",
+      "borrowedToast": "Asked {{name}} to lend this worker",
+      "unborrowedToast": "Stopped using {{name}}",
+      "documents_one": "{{count}} document",
+      "documents_other": "{{count}} documents",
+      "lentBy": "Lent by {{name}}",
+      "lentState": {
+        "pending": "Waiting for approval",
+        "active": "Approved",
+        "draining": "Draining",
+        "denied": "Refused"
+      }
+    },
+    "modal": {
+      "titleNew": "Share something",
+      "titleEdit": "Edit {{name}}",
+      "create": "Share",
+      "save": "Save",
+      "cancel": "Cancel",
+      "close": "Close",
+      "kind": "What to share",
+      "resource": "Resource",
+      "name": "Name",
+      "namePlaceholder": "Shown to the other instances",
+      "folderPath": "Folder",
+      "folderPlaceholder": "docs/reports",
+      "folderHint": "A folder under the data path. Server secrets and the data path itself cannot be shared.",
+      "pick": "Choose…",
+      "noOptions": "Nothing of this kind can be shared yet.",
+      "alreadyShared": "already shared",
+      "audience": "Who can use it",
+      "audienceHint": "Only paired instances are ever offered a share.",
+      "access": "What they can do",
+      "tools": "Tools the agent may run for others",
+      "toolsHint": "Nothing runs unless you name it here. A tool that asks for consent ends the turn.",
+      "noAgentTools": "This agent has no add-on, MCP server or skill.",
+      "caps": "Caps",
+      "maxVram": "GPU memory (GB)",
+      "maxParallel": "Parallel requests",
+      "capsHint": "Empty means what the machine offers.",
+      "autoApprove": "Approve borrowers of the audience without asking",
+      "failed": "Could not save the share: {{message}}",
+      "problem": {
+        "ref": "Choose what to share.",
+        "audience": "Choose at least one entry for this audience."
+      }
+    },
+    "join": {
+      "title": "Lend a worker to {{peer}}",
+      "body": "{{peer}} asks to use this machine as a worker. It registers a node on their side, heartbeats while the lease is open, and drains when you revoke.",
+      "resources": "What this machine offers",
+      "vram": "GPU memory {{count}} GB",
+      "cpu": "{{count}} CPU cores",
+      "memory": "{{count}} GB RAM",
+      "caps": "Caps for this borrower",
+      "approve": "Approve",
+      "deny": "Refuse",
+      "revoke": "End the lease",
+      "later": "Decide later",
+      "approved": "Lent to {{peer}}",
+      "denied": "Refused {{peer}}",
+      "revoked": "Ended the lease of {{peer}}",
+      "failed": "Could not decide: {{message}}",
+      "active": "In use by {{peer}}",
+      "none": "No borrower asks for this worker."
+    }
   },
   "my": {
     "lede": "Al vincular este teléfono, inicia sesión con tu cuenta. Revócalo aquí si lo pierdes.",

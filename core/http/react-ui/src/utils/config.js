@@ -111,7 +111,13 @@ export const API_CONFIG = {
     // offers, and what paired instances offer it ("Shared with you")
     p2pShares: '/api/p2p/shares',
     p2pShare: (id) => `/api/p2p/shares/${encodeURIComponent(id)}`,
-    p2pSharesRemote: '/api/p2p/shares/remote',
+    p2pSharesResources: '/api/p2p/shares/resources',
+    p2pSharedWithMe: '/api/p2p/shared-with-me',
+    p2pBorrow: '/api/p2p/shared-with-me/borrow',
+    p2pUnborrow: (peer, share) => `/api/p2p/shared-with-me/borrow/${encodeURIComponent(peer)}/${encodeURIComponent(share)}`,
+    p2pLeases: '/api/p2p/leases',
+    p2pLease: (id) => `/api/p2p/leases/${encodeURIComponent(id)}`,
+    p2pSharesCache: (peer, share) => `/api/p2p/shares/remote/mounts/${encodeURIComponent(peer)}/${encodeURIComponent(share)}/cache`,
     p2pSharesMounts: '/api/p2p/shares/remote/mounts',
     p2pSharesMount: (peer, share) => `/api/p2p/shares/remote/mounts/${encodeURIComponent(peer)}/${encodeURIComponent(share)}`,
     // Federation: groups of instances behind one model name

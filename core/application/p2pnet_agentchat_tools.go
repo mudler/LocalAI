@@ -91,24 +91,27 @@ func sharedTurnText(body []byte) (string, int, string) {
 		}
 		return b.String()
 	}
-	var turns []string
-	last := ""
+	type turn struct{ role, text string }
+	var all []turn
 	for _, m := range req.Messages {
 		if m.Role != "user" && m.Role != "assistant" {
 			continue
 		}
-		t := strings.TrimSpace(content(m.Content))
-		if t == "" {
-			continue
+		if t := strings.TrimSpace(content(m.Content)); t != "" {
+			all = append(all, turn{m.Role, t})
 		}
-		if m.Role == "user" {
-			if last != "" {
-				turns = append(turns, "user: "+last)
-			}
-			last = t
-		} else {
-			turns = append(turns, "assistant: "+t)
+	}
+	// The last user message is the new one; what came before is context.
+	last, cut := "", -1
+	for i := len(all) - 1; i >= 0; i-- {
+		if all[i].role == "user" {
+			last, cut = all[i].text, i
+			break
 		}
+	}
+	var turns []string
+	for _, t := range all[:max(cut, 0)] {
+		turns = append(turns, t.role+": "+t.text)
 	}
 	if last == "" {
 		return "", http.StatusBadRequest, "the request has no user message"
