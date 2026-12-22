@@ -101,7 +101,10 @@ require (
 	oras.land/oras-go/v2 v2.6.2
 )
 
-require golang.org/x/crypto/openpgp v0.1.0-deprecated // indirect
+require (
+	github.com/pion/transport/v5 v5.0.0 // indirect
+	golang.org/x/crypto/openpgp v0.1.0-deprecated // indirect
+)
 
 require (
 	github.com/RoaringBitmap/roaring/v2 v2.16.0 // indirect
