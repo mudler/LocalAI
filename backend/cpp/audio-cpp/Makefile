@@ -8,7 +8,7 @@
 # first auto-bump. The clone recipe is a make target (not a prepare.sh) so
 # 'make purge && make' is a clean rebuild and so the bump bot can see the pin.
 
-AUDIO_CPP_VERSION?=488cdc6f4b2e16ce01f000c5d93e717e70c0ff76
+AUDIO_CPP_VERSION?=52f7215b9dae3f5523a277e66883e8cdb3154e03
 AUDIO_CPP_REPO?=https://github.com/0xShug0/audio.cpp
 
 CURRENT_MAKEFILE_DIR := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
