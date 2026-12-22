@@ -446,6 +446,59 @@
       "save": "Salva"
     }
   },
+  "folders": {
+    "title": "Cartelle che condividi",
+    "note": "Le istanze associate possono leggere queste cartelle, in sola lettura. Revocare una condivisione interrompe subito l'accesso.",
+    "add": "Condividi una cartella",
+    "loadFailed": "Impossibile caricare le cartelle condivise.",
+    "failed": "Richiesta non riuscita: {{message}}",
+    "empty": {
+      "title": "Nessuna cartella condivisa",
+      "body": "Condividi una cartella del percorso dati con le tue istanze associate. Potranno solo leggerla."
+    },
+    "col": {
+      "name": "Nome",
+      "path": "Cartella",
+      "audience": "Condivisa con"
+    },
+    "audience": {
+      "all": "Ogni istanza associata",
+      "some": "{{count}} selezionate"
+    },
+    "form": {
+      "title": "Condividi una cartella",
+      "name": "Nome",
+      "namePlaceholder": "Note del progetto",
+      "path": "Cartella",
+      "pathPlaceholder": "docs",
+      "pathHint": "Una cartella nel percorso dati, per esempio docs. È condivisa in sola lettura.",
+      "create": "Condividi",
+      "created": "Condivisione di {{name}}"
+    },
+    "revoke": {
+      "action": "Revoca",
+      "title": "Revocare {{name}}?",
+      "body": "Le istanze associate perdono subito l'accesso e i trasferimenti aperti si fermano. I file già in cache restano da loro finché non smontano la condivisione.",
+      "confirm": "Revoca condivisione",
+      "done": "{{name}} revocata"
+    },
+    "remote": {
+      "title": "Condivise con te",
+      "note": "Cartelle che le istanze associate condividono con questa. Montane una per leggerla, in sola lettura, in File. I file vengono scaricati all'apertura e tenuti in una cache locale.",
+      "empty": {
+        "title": "Nulla condiviso con te",
+        "body": "Le istanze associate elencano qui le cartelle che condividono."
+      },
+      "offline": "Offline",
+      "relayed": "Via relay: i download richiedono una connessione diretta",
+      "mount": "Monta",
+      "unmount": "Smonta",
+      "mounted": "Montata",
+      "noShares": "Non condivide nulla con te",
+      "mountedToast": "{{name}} montata",
+      "unmountedToast": "{{name}} smontata"
+    }
+  },
   "grant": {
     "all": "Tutti i modelli",
     "some_one": "{{count}} modello",

@@ -127,6 +127,9 @@ func (fc fileCall) abs(rel string, allowHome bool) (string, error) {
 // @Failure 409 {object} schema.ErrorResponse "Files are off on this server"
 // @Router /api/chats/files [get]
 func (h *Handlers) ListFiles(c echo.Context) error {
+	if handled, err := h.serveRemote(c, h.listRemote); handled {
+		return err
+	}
 	fc, ok := h.files(c)
 	if !ok {
 		return nil
@@ -179,6 +182,9 @@ var videoTypes = map[string]string{".mp4": "video/mp4", ".webm": "video/webm", "
 // @Success 200 {file} binary "The file"
 // @Router /api/chats/files/content [get]
 func (h *Handlers) GetFileContent(c echo.Context) error {
+	if handled, err := h.serveRemote(c, h.contentRemote); handled {
+		return err
+	}
 	fc, ok := h.files(c)
 	if !ok {
 		return nil
@@ -254,6 +260,9 @@ func sniffType(r io.ReadSeeker) (string, error) {
 // @Failure 400 {object} schema.ErrorResponse "The request is not valid"
 // @Router /api/chats/files/content [put]
 func (h *Handlers) PutFileContent(c echo.Context) error {
+	if refuseRemoteWrite(c) {
+		return nil
+	}
 	fc, ok := h.files(c)
 	if !ok {
 		return nil
@@ -286,6 +295,9 @@ func (h *Handlers) PutFileContent(c echo.Context) error {
 // @Failure 400 {object} schema.ErrorResponse "The request is not valid"
 // @Router /api/chats/files/folders [post]
 func (h *Handlers) CreateFolder(c echo.Context) error {
+	if refuseRemoteWrite(c) {
+		return nil
+	}
 	fc, ok := h.files(c)
 	if !ok {
 		return nil
@@ -314,6 +326,9 @@ func (h *Handlers) CreateFolder(c echo.Context) error {
 // @Failure 409 {object} schema.ErrorResponse "A shared folder, or a folder with a shared folder in it, would move into another home or into a folder that LocalAI manages (LocalAI, Chats, Memory, pages or a .skills folder). Stop sharing it first."
 // @Router /api/chats/files/move [post]
 func (h *Handlers) MoveFile(c echo.Context) error {
+	if refuseRemoteWrite(c) {
+		return nil
+	}
 	fc, ok := h.files(c)
 	if !ok {
 		return nil
@@ -345,6 +360,9 @@ func (h *Handlers) MoveFile(c echo.Context) error {
 // @Success 200 {object} map[string]bool "deleted"
 // @Router /api/chats/files [delete]
 func (h *Handlers) DeleteFile(c echo.Context) error {
+	if refuseRemoteWrite(c) {
+		return nil
+	}
 	fc, ok := h.files(c)
 	if !ok {
 		return nil
