@@ -30,6 +30,7 @@ func ListCollectionsEndpoint(app *application.Application) echo.HandlerFunc {
 		account := accountID(c)
 		if viewing {
 			account = userID
+			userID = app.CollectionArea(c.Request().Context(), account)
 		}
 		cols, err := svc.ListForUser(userID)
 		if err != nil {
@@ -105,7 +106,11 @@ func collectionSearchMode(engine string) string {
 func CreateCollectionEndpoint(app *application.Application) echo.HandlerFunc {
 	return func(c echo.Context) error {
 		svc := app.CollectionsService()
-		userID, _ := collectionsOwner(c)
+		userID, viewing := collectionsOwner(c)
+		if viewing {
+			// The viewed account may keep its collections in the root area.
+			userID = app.CollectionArea(c.Request().Context(), userID)
+		}
 		var payload struct {
 			Name string `json:"name"`
 		}

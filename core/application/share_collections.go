@@ -19,7 +19,7 @@ import (
 //
 // Two identities stay apart here. The user of every function below is an
 // account: the one that owns and acts in the sharing policy. The storage area
-// is where that account's collections are kept (collectionArea): the account's
+// is where that account's collections are kept (CollectionArea): the account's
 // ID, except for the legacy owner (LOCALAI_AUTH_LEGACY_OWNER), whose area is
 // the root one with the collections made while auth was off. So the legacy
 // owner shares the root collections under its own account, and a person they
@@ -115,7 +115,7 @@ func (a *Application) EnsureCollectionShare(ctx context.Context, user, name stri
 	if svc == nil || p == nil || user == "" {
 		return "", errSharingOff
 	}
-	own, err := svc.ListForUser(a.collectionArea(ctx, user))
+	own, err := svc.ListForUser(a.CollectionArea(ctx, user))
 	if err != nil {
 		return "", err
 	}
@@ -141,7 +141,7 @@ func (a *Application) DeleteCollection(ctx context.Context, user, name string) e
 	if svc == nil {
 		return ErrCollectionNotFound
 	}
-	area := a.collectionArea(ctx, user)
+	area := a.CollectionArea(ctx, user)
 	own, err := svc.ListForUser(area)
 	if err != nil {
 		return err
@@ -168,7 +168,7 @@ var errSharingOff = errors.New("sharing is not available on this server")
 var ErrSharingOff = errSharingOff
 
 // WithCollection runs run on the collection that user names, with the storage
-// area it is kept in (see collectionArea) and its name there. The user's own
+// area it is kept in (see CollectionArea) and its name there. The user's own
 // collection runs as before. A collection shared with the user runs as admitted work of its
 // share: a lowering or a revocation cancels the context of run, and the next
 // call answers as for a collection that does not exist. action is
@@ -179,7 +179,7 @@ func (a *Application) WithCollection(ctx context.Context, user, name string, act
 	if svc == nil {
 		return ErrCollectionNotFound
 	}
-	area := a.collectionArea(ctx, user)
+	area := a.CollectionArea(ctx, user)
 	own, err := svc.ListForUser(area)
 	if err != nil {
 		return err
@@ -203,7 +203,7 @@ func (a *Application) WithCollection(ctx context.Context, user, name string, act
 		return ErrCollectionNotFound
 	}
 	err = p.AdmitRef(ctx, hostActor(user), target.ref, action, func(ctx context.Context) error {
-		return run(ctx, a.collectionArea(ctx, target.owner), target.Name)
+		return run(ctx, a.CollectionArea(ctx, target.owner), target.Name)
 	})
 	if denied(err) {
 		return ErrCollectionNotFound
@@ -229,12 +229,12 @@ func (a *Application) sharedCollection(ctx context.Context, user string, own []s
 	return SharedCollection{}, false
 }
 
-// collectionArea returns the storage area of the collections of account: the
+// CollectionArea returns the storage area of the collections of account: the
 // account's ID, or the root area ("") for the legacy owner, the account that
 // LOCALAI_AUTH_LEGACY_OWNER names and that keeps the collections made while
 // auth was off (see auth.GetStorageUserID). Without an account it is the root
 // area, as on a server with no users.
-func (a *Application) collectionArea(ctx context.Context, account string) string {
+func (a *Application) CollectionArea(ctx context.Context, account string) string {
 	if account == "" || a.authDB == nil || a.applicationConfig == nil || a.applicationConfig.Auth.LegacyOwnerEmail == "" {
 		return account
 	}
