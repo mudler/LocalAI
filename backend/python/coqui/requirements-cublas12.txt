@@ -1,5 +1,5 @@
-torch==2.4.1
+torch==2.12.1+cpu
 torchaudio==2.4.1
-transformers==5.22.1
+transformers==5.25.0
 accelerate
 coqui-tts
