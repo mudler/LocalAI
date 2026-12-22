@@ -44,8 +44,11 @@ var _ = Describe("the trace of one request", func() {
 	req := openai.ChatCompletionRequest{Messages: []openai.ChatCompletionMessage{{Role: "user", Content: "hi"}}}
 
 	BeforeEach(func() {
-		steps = make(chan session.TraceStep, 8)
-		trace = func(s session.TraceStep) { steps <- s }
+		// The sink keeps its own channel: a stream goroutine of an earlier spec
+		// can report late, and must not report into this one.
+		own := make(chan session.TraceStep, 8)
+		steps = own
+		trace = func(s session.TraceStep) { own <- s }
 	})
 
 	stream := func(ctx context.Context, llm scriptedLLM) (<-chan cogito.StreamEvent, error) {
