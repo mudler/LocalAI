@@ -86,6 +86,7 @@
 #include "slot_cache.h"
 #include "prompt_cache_policy.h"
 #include "load_progress.h"
+#include "prompt_chunk.h"
 #include "message_content.h"
 #include "moe_cache_option.h"
 #include "ban_scripts.h"
@@ -2651,6 +2652,24 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
         SRV_WRN("%s", "prompt_cache_disk: this llama.cpp build has no disk prompt cache, ignoring\n");
     }
 #endif
+
+    // Maximum level: a longer prompt chunk (prompt_chunk.h). Decided here, on the
+    // final batch sizes, before the memory fit sizes the compute buffer from them.
+    {
+        llama_grpc::prompt_chunk_in in;
+        in.env           = llama_grpc::prompt_chunk_env();
+        in.batch_managed = request->batchmanaged();
+        in.n_batch       = request->nbatch();
+        in.n_ubatch      = params.n_ubatch;
+        in.n_ctx         = params.n_ctx;
+        in.gpu           = params.n_gpu_layers != 0;
+        in.embedding     = params.embedding;
+        if (const int32_t chunk = llama_grpc::prompt_chunk_target(in)) {
+            SRV_INF("prompt chunk: batch and micro-batch %d -> %d (localai_prompt_chunk)\n", params.n_batch, chunk);
+            params.n_batch  = chunk;
+            params.n_ubatch = chunk;
+        }
+    }
 
     // Paged serving is on unless the model turns it off, and the prefill
     // budget follows it unless the model sets prefill_budget. Decided here,

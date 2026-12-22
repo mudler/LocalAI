@@ -129,6 +129,7 @@ description. `patch` ignores all of it.
 | `ggml-ext/core/localai-ext-switches.h` | The ggml extension (`ggml-ext/`, our own source files, not a patch) and its first operation `localai.hc.pre`, CUDA, prompt processing (32 tokens or more) of qwen4exp (Qwen4) models whose hyper-connection mix has split `hc_*_down` and `hc_*_inject` tensors (the public NVFP4 file). The model builder emits one node for the norm, the down and inject matmuls, the silu, the gate and the stream mix, in place of the upstream nodes. Output equal to the upstream nodes on GB10 and Jetson Thor (the arithmetic of 0097 and 0117 and the matmul of the MMQ path). Automatic when unset: on for NVIDIA GB10 and Jetson Thor. `LLAMA_LOCALAI_EXT_HC_PRE=0` (`localai_ext_hc_pre:false`) builds the upstream nodes, `LLAMA_LOCALAI_EXT_HC_PRE=1` (`localai_ext_hc_pre:true`) runs it on every NVIDIA GPU. Files with the merged `hc_*_down_inject` tensor keep 0097, 0116 and 0117 unless `LLAMA_LOCALAI_EXT_IMPL=hc.pre:new` asks for the new node. A second switch selects the kernel of the gate inside the node: the integer dot products run on the int8 tensor cores (MMA) in place of dp4a, with the same int32 block sums in the same order, so the output has the same bits. Automatic when unset: on for Jetson Thor, for batches of 1,024 tokens or more; GB10 keeps dp4a, which measured faster there. `LLAMA_LOCALAI_EXT_HC_GATE_MMA=0` (`localai_ext_hc_gate_mma:false`) keeps the dp4a kernel, `LLAMA_LOCALAI_EXT_HC_GATE_MMA=1` (`localai_ext_hc_gate_mma:true`) runs the tensor-core kernel for every batch on every NVIDIA GPU from Ampere on where the node runs. A third switch is the second operation, `localai.hc.post`: the update of the hyper-connection streams after a block (`DSV4_HC_POST` with its sigmoid) as one node whose kernel handles four values per thread, with the expression of the upstream kernel, so the output has the same bits. Automatic when unset: on for Jetson Thor. `LLAMA_LOCALAI_EXT_HC_POST=0` (`localai_ext_hc_post:false`) builds the upstream nodes, `LLAMA_LOCALAI_EXT_HC_POST=1` (`localai_ext_hc_post:true`) runs it on every NVIDIA GPU where `localai.hc.pre` runs. A fourth switch changes the numerical output: the residual streams of a prompt batch stay in half precision (16 bits) between the operations of the extension that write and read them (`localai.hc.post` and `localai.hc.pre` for qwen4exp, `localai.sm.read` and `localai.sm.write` for nemochonk). Automatic when unset: on for Jetson Thor and NVIDIA GB10, where the change of the output is measured at the level of the changes already accepted. `LLAMA_LOCALAI_EXT_ROWS16=0` (`localai_ext_rows16:false`) keeps the F32 streams and the bits of the upstream graph, `LLAMA_LOCALAI_EXT_ROWS16=1` (`localai_ext_rows16:true`) is the same as unset; other GPUs keep the F32 streams. The Maximum level of the prompts row lists it. Rules below. |
 | `0144-kv-cache-swa-cache-types.patch` | Carry of ggml-org/llama.cpp#35154 (open, head `e09483ccbf39153b8b8825586cb5d0bf7006d7dc`): `--cache-type-k-swa` and `--cache-type-v-swa` give the sliding-window layers their own K and V cache types (Muse Glimmer 1.5, DeepSeek V4.1). The whole pull request with its tests and docs. **Drop it when the pin contains #35154.** |
 | `0240-cuda-ssm-conv-prefill-long-ubatch.patch` | CUDA, NVIDIA SM80, SM120, SM121 and SM110. The fused prefill convolution of 0109 and 0140 now takes ubatches of up to 16,384 tokens, not 2,048. A longer ubatch ran the unfused copy, the slow long-token convolution and the SiLU (about 300 ms more per 16K prompt). Same arithmetic, so the output is identical; ubatches of 2,048 tokens or fewer run as before. The switches of 0109 and 0140 cover it. Rules below. |
+| `prompt_chunk.h` | The backend (`grpc-server.cpp`, no patch), prompts of a model on a GPU whose batch size LocalAI chose: the batch and the micro-batch grow from 2048 to 8192 tokens, so a prompt is read in fewer chunks and a mixture-of-experts model reads its expert weights fewer times. **Changes the output** (the kernels sum in another order for another batch size). Off when unset on every GPU. `LLAMA_LOCALAI_PROMPT_CHUNK=1` (`localai_prompt_chunk:true`) turns it on, a number of 256 or more sets the chunk (tests); the Maximum level of Faster prompts sets it. A batch or micro-batch the user set, an embedding model and a CPU model keep their sizes. The chunk size and the figures are provisional until the measured rows in "Rules for the prompt chunk" are filled. |
 
 ## Runtime switches
 
@@ -8593,3 +8594,28 @@ GB10 (clocks capped below the stock values during the run, before 0155): a ceili
 Output. Every draft token is verified by the model, and a token is kept only when it is the token the model samples. Greedy replies with drafting on are not bit-equal to replies with drafting off on this model, with or without this patch: in the run above the default differed from plain decoding on 2 of the ten prompts and wide on 3 (a different batch shape changes the last bits, and a near tie flips).
 
 Not measured: a discrete GPU (the backend keeps the ceiling of 6 there; by the code, 6 and 16 rows use the same few-row kernels, and the logits copied per step grow with the rows), Metal, CPU loads, more than one stream (the floor arm is off there and the paused-drafting rules of 0017 are unchanged), sampling with a temperature above 0.
+
+## Rules for the prompt chunk (`localai_prompt_chunk`, `prompt_chunk.h`)
+
+Status: work in progress. The switch and its plumbing are in; the chunk size (8192) is provisional and the
+measurements below are not filled yet.
+
+Why. A prompt is read in micro-batches (`-ub`, 2048 on GB10 and Thor by default). Every micro-batch reads all
+the weights again. On the public NVFP4 file of Qwen4-35B-A3B the 256 experts of one layer are 400 MB, so at 2048
+tokens the experts of the 40 layers are read from memory 8 times for a 16K prompt: about 59 ms of reading per
+micro-batch at the 273 GB/s of GB10, 470 ms for the prompt, against a measured expert block of 690 ms
+(before 0150). At 8192 tokens the reads fall to 2, at 16384 to 1. The expert graph of lane WX in a harness
+(per layer, 16384 tokens, gate/up plus down, ms): ub 2048 34.0, ub 4096 27.8 (24.0 with 0150), ub 8192 23.8 (19.1),
+ub 16384 23.3 (17.4).
+
+What it does. Before the memory fit, `params_parse` raises `n_batch` and `n_ubatch` to the chunk when the switch is
+on, LocalAI chose the batch (`BatchManaged`), the micro-batch equals the batch, the model has GPU layers and is no
+embedding model, and the context is larger than the batch. The chunk is capped by the context. The paged serving
+budget (adaptive) still gives a prompt the whole batch only while at most one stream decodes, so the longer
+chunk does not lengthen the gap between the tokens of streams that decode.
+
+Output. Changing the batch size changes the rounding of the kernels. Reference figure (lane notes of 0146, GB10,
+`llama-perplexity`, 400 kB markdown text): a micro-batch of 1024 instead of 2048 gives mean KL 0.0401 at 4K and
+0.0535 at 16K, top-1 93.0% and 93.3%. The figure for the chunk size of this switch: not measured yet.
+
+Tests: `prompt_chunk_test` (unit test of the decision), `patch_switches_test`, `patch_report_test`.

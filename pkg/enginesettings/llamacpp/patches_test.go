@@ -150,6 +150,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 			"localai_softcap_relu_sqr":     "LLAMA_LOCALAI_SOFTCAP_RELU_SQR",
 			"localai_mmq_few_dense":        "LLAMA_LOCALAI_MMQ_FEW_DENSE",
 			"localai_mmq_few_short":        "LLAMA_LOCALAI_MMQ_FEW_SHORT",
+			"localai_prompt_chunk":         "LLAMA_LOCALAI_PROMPT_CHUNK",
 		}))
 	})
 
@@ -189,6 +190,12 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 			}
 			return nil
 		})).To(Succeed())
+		// A switch that is no patch reads its variable in a plain source file of the backend.
+		for _, name := range []string{"prompt_chunk.h"} {
+			for _, env := range envReads(readBackendFile(name)) {
+				read[env] = name
+			}
+		}
 		listed := map[string]string{}
 		for _, s := range lc.PatchSwitches {
 			listed[s.Env] = s.Patch
@@ -251,7 +258,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 		doc := readBackendFile("PATCHES.md")
 		rows := map[string]string{}
 		for _, line := range strings.Split(doc, "\n") {
-			if strings.HasPrefix(line, "| `0") || strings.HasPrefix(line, "| `ggml-ext/") {
+			if strings.HasPrefix(line, "| `0") || strings.HasPrefix(line, "| `ggml-ext/") || strings.HasPrefix(line, "| `prompt_chunk.h`") {
 				rows[strings.SplitN(line, "`", 3)[1]] = line
 			}
 		}
@@ -261,8 +268,8 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 				continue
 			}
 			path := filepath.Join("patches", s.Patch)
-			if strings.HasPrefix(s.Patch, "ggml-ext/") {
-				path = s.Patch // a source file of the extension, which is not a patch
+			if strings.HasPrefix(s.Patch, "ggml-ext/") || s.Patch == "prompt_chunk.h" {
+				path = s.Patch // a source file of the extension or of the backend, which is not a patch
 			}
 			src := readBackendFile(path)
 			// The patch reads the variable with getenv, or hands its name to a small helper that does.
@@ -352,7 +359,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 			want := map[string][]string{
 				"prompts": {
 					"localai_mmq_stream_k_order", "localai_fa_ncols2", "localai_mmq_fused_iq", "localai_mmq_group", "localai_gdn_mma",
-					"localai_gdn_ninfer", "localai_ssm_conv_prefill", "localai_hc_norm", "localai_direct_pack", "localai_glue", "localai_int8_dense", "localai_int8_dense_wide", "localai_ext_rows16", "localai_prefill_fusion", "localai_ext_hc_pre", "localai_ext_hc_gate_mma", "localai_ext_hc_post", "localai_softcap_relu_sqr",
+					"localai_gdn_ninfer", "localai_ssm_conv_prefill", "localai_hc_norm", "localai_direct_pack", "localai_glue", "localai_int8_dense", "localai_int8_dense_wide", "localai_ext_rows16", "localai_prefill_fusion", "localai_ext_hc_pre", "localai_ext_hc_gate_mma", "localai_ext_hc_post", "localai_softcap_relu_sqr", "localai_prompt_chunk",
 				},
 				"replies": {
 					"localai_pdl_stage", "localai_mmq_few_start", "localai_moe_group_small", "localai_fast_sample", "localai_graph_arenas",

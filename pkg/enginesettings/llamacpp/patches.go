@@ -410,6 +410,13 @@ var PatchSwitches = []PatchSwitch{
 		Patch: "0311-mtp-wide.patch", Default: PatchAuto, Hardware: "Every backend with native MTP",
 		Doc: "Models with a multi-token prediction (MTP) head in Automatic drafting, one request at a time: a draft has up to 16 tokens instead of 6, and text that accepts few draft tokens gets drafts of two tokens instead of a rest of the drafter. The model verifies every draft token. Qwen4-35B-A3B on Jetson Thor replied 12.8% faster over ten prompts (lists 18.5%, code 17.7%, series 16.5%, JSON 13.8%, tables 2.2%, prose equal). On a DGX Spark a draft limit of 16 was not faster, and a model with a separate MTP draft file (NemoChonk) was slower with wide drafts, so Automatic turns this on only on Jetson Thor for an MTP head inside the model file. A draft length the model sets wins.",
 	},
+	{
+		Row: RowPrompts, ChangesOutput: true, Maximum: true,
+		Quality: "A change of the micro-batch alone (2048 to 1024) gives mean KL 0.040 at a 4K and 0.053 at a 16K context against the default output, the same top token at 93.0% and 93.3% (Qwen4-35B-A3B on GB10); the longer chunk is a change of the same kind.",
+		Option:  "localai_prompt_chunk", Env: "LLAMA_LOCALAI_PROMPT_CHUNK",
+		Patch: "prompt_chunk.h", Default: PatchOff, Hardware: "GPU",
+		Doc: "Prompt reading of a model on a GPU, when the batch size is the one LocalAI picked (not one you set): the batch and the micro-batch grow from 2048 to 8192 tokens, so a prompt is read in fewer chunks and a mixture-of-experts model reads its expert weights fewer times. This changes the numerical output: the kernels sum in another order for another batch size, so the last bits differ, as for any change of the batch size. The compute buffer grows with the chunk, and the memory fit counts it. A model with a batch or micro-batch of your own, an embedding model and a model on the CPU keep their sizes. Off by default; On sets the longer chunk.",
+	},
 }
 
 // GroupPatches is the editor section of the patch switches.

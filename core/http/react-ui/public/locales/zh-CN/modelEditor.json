@@ -230,6 +230,7 @@
             "options_localai_softcap_relu_sqr": "更快读取 Nemotron 和 NemoChonk 模型的提示词",
             "options_localai_mmq_few_dense": "在 Jetson Thor 上多序列时回复更快",
             "options_localai_mmq_few_short": "在 Jetson Thor 上多 token 时短行矩阵乘积更快",
+            "options_localai_prompt_chunk": "更长的提示块",
       "options_localai_ngram_auto": "没有草稿模型时从文本本身起草",
       "options_spec_adaptive": "自适应草稿长度（旧选项）",
       "options_spec_mode": "草稿长度"
@@ -756,6 +757,7 @@
             "options_localai_softcap_relu_sqr": "Nemotron 和 NemoChonk 模型的提示词处理,这类模型的专家层使用带截断的平方 ReLU:五个图节点(scale、tanh、scale、relu、square)作为一个内核运行,因此激活值只读写一次,而不是两次。相同的浮点运算按相同的顺序执行,所以输出逐位相同(在 Jetson Thor 上贪婪解码的文本和 logits 都相同)。自动会在 DGX Spark (GB10) 和 Jetson Thor 上运行它;在之前的测试中,NemoChonk Nano 95B-A7B 的 512、4,096 和 16,384 个词元的提示词在 Thor 上分别快了 2.5%、3.4% 和 3.0%,在 GB10 上约快 5%,每一轮都是如此,解码速度不变。开启会在每块 NVIDIA GPU 上运行。关闭时运行之前的两种融合。",
             "options_localai_mmq_few_dense": "在 Jetson Thor 上，一步中有 4 到 16 个序列或验证 token 时的回复速度，适用于以 Q8_0 或 Q6_K 存储的稠密（非专家）权重：少行矩阵乘法先按地址顺序把本块的权重行预取到缓存，上游内核只在 DGX Spark（GB10）上这样做。求和及其顺序不变，因此输出逐位相同。在 Jetson Thor 上，4 到 8 个序列时这些矩阵乘积快 1% 到 16%。它对 6 MiB 及以上的权重生效：Q8_0 最多 16 个序列，Q6_K 最多 8 个序列且行不超过 4096 个值；其他形状测得更慢或相同，保留上游代码。关闭则运行上游内核。其他 GPU（包括 DGX Spark 和 RTX 5090）不会改变。",
             "options_localai_mmq_few_short": "一步中有多个 token（解码中的序列、草稿的验证批次、较小的提示词块）时的回复和提示词速度，适用于以 Q8_0 或 Q6_K 存储且行短于 2048 个值的稠密（非专家）权重，例如内部宽度较窄的注意力块的输出投影，或共享专家的 down 投影：这些行改在少行矩阵乘法上运行，之前由 mat-vec 内核（最多 8 个 token）和批量内核（9 到 24 个 token）处理。Jetson Thor：从 4 个 token 起，这些矩阵乘积快 17% 到 560%，4 到 16 个序列时模型解码最多快 1.9%；自动会在那里运行它。DGX Spark（GB10）：从 9 个 token 起，这些矩阵乘积快 39% 到 135%，但模型速度在噪声范围内没有变化，因此在那里仅当该选项开启时才运行。这些内核的舍入方式不同，因此输出的最后几位可能不同。关闭则运行上游内核。其他 GPU（包括 RTX 5090）不会改变。",
+            "options_localai_prompt_chunk": "GPU 上模型的提示读取,当批大小是 LocalAI 选的(不是您设置的):批和微批从 2048 增加到 8192 个词元,因此提示被分成更少的块读取,混合专家模型读取专家权重的次数更少。这会改变数值输出:换一个批大小,内核的求和顺序不同,所以最后几位不同,和任何批大小的改变一样。计算缓冲区随块增大,内存适配会把它算进去。设置了自己的批或微批的模型、嵌入模型和 CPU 上的模型保持原有大小。默认关闭;开启则设置更长的块。",
       "options_localai_ngram_auto": "没有草稿模型也没有 MTP 时，服务器直接从文本本身提出候选词元：它复制当前词语上一次出现之后的内容，模型会校验每个候选词元，因此输出不变。它会测量起草的代价，并在不划算的地方停止，所以部分从磁盘运行的模型不会受损。在 GB10 上用 Qwen3-8B、1 路并发时，重复输入内容的回答（代码修改、引用）快了 2.7 到 5.4 倍；其他文本与不开启时的速度相差在 1% 以内。设置了 spec_type: none 的模型永远不会得到这种起草，即使此开关打开。关闭则保持 llama.cpp 的行为：没有草稿模型就不起草。"
     },
     "fieldHints": {
@@ -807,6 +809,7 @@
             "options_localai_softcap_relu_sqr": "Nemotron 和 NemoChonk 模型的提示词在 DGX Spark 和 Jetson Thor 上读取略快,输出相同。自动模式只在这两处使用。",
             "options_localai_mmq_few_dense": "多个请求或草稿 token 在一步中运行时，Jetson Thor 上的回复更快。结果不变。",
             "options_localai_mmq_few_short": "含多个 token 的步骤（并行请求、草稿检查、短提示词）在 Jetson Thor 上更快。在 DGX Spark 上仅在开启时运行。结果的最后几位可能不同。",
+            "options_localai_prompt_chunk": "长提示读取更快。输出略有变化,计算缓冲区更大。默认关闭;最大档会开启它。",
       "options_localai_ngram_auto": "重复提示词内容的回答（如代码修改和引用）出得更快；其他回答不会变慢。",
       "options_fit_stream": "模型无法放入系统内存时的处理方式。自动仅在模型无法放入内存时，才从 SSD 读取专家。开始终从 SSD 读取专家。关拒绝加载这样的模型并给出明确的错误，而不是从 SSD 读取。整个实例的默认值是环境变量 LOCALAI_FIT_STREAM，本设置优先于它。流式加载只从 SSD 读取，从不写入。"
     },
@@ -884,7 +887,8 @@
           "localai_gdn_ninfer": "4K 上下文的平均 KL 为 0.0064，16K 为 0.0138，首选词元相同的比例为 98.3% 和 96.3%（Qwen4-35B-A3B）。",
           "localai_int8_dense_wide": "相对默认输出的平均 KL 在 4K 上下文为 0.039，16K 为 0.053，首选词元相同的比例为 93.4% 和 93.4%；仅改变批大小在同一文本上为 0.040 和 0.053（Qwen4-35B-A3B）。",
           "localai_ext_rows16": "相对 32 位流的输出的平均 KL 在 4K 上下文为 0.020，在 16K 上下文为 0.017，首选词元相同的比例为 94.0% 和 94.8%（Qwen4-35B-A3B）；在 NemoChonk Nano 上为 0.0022 和 0.0020，98.0% 和 98.1%。在 NVIDIA GB10 上：0.071 和 0.060，89.2% 和 90.5%（Qwen4-35B-A3B）；0.036 和 0.032，92.4% 和 93.3%（NemoChonk Nano）。",
-            "localai_mmq_few_short": "不是逐位相同：与默认内核相比，矩阵乘积的最大相对差异在 4 到 8 列时为 2.9e-04，在 9 到 24 列时为 3.1e-07；贪心回复可能不同。"
+            "localai_mmq_few_short": "不是逐位相同：与默认内核相比，矩阵乘积的最大相对差异在 4 到 8 列时为 2.9e-04，在 9 到 24 列时为 3.1e-07；贪心回复可能不同。",
+          "localai_prompt_chunk": "只改变微批(2048 到 1024),相对默认输出在 4K 上下文的平均 KL 为 0.040,16K 为 0.053,首选词元在 93.0% 和 93.3% 的位置相同(GB10 上的 Qwen4-35B-A3B);更长的块是同类的改变。"
         },
         "applied": "{{row}}：{{level}}",
         "changesOutput": "改变输出",

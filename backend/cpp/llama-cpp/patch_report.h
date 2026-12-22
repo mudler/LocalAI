@@ -110,9 +110,16 @@ inline bool report_env_on(const env_lookup & env, const char * var) {
     return v != nullptr && std::string(v) == "1";
 }
 
+// A switch that is off unless its variable asks for it (any value but "0" or
+// an empty one).
+inline bool report_env_asked(const env_lookup & env, const char * var) {
+    const char * v = env ? env(var) : nullptr;
+    return v != nullptr && *v != '\0' && std::string(v) != "0";
+}
+
 // Where a switch's patch can run. Every switch of patch_switches.h needs a
 // rule here; patch_report_test checks it.
-enum class report_rule { unknown, cuda, integrated_gpu, every_backend, every_backend_opt_in, metal, any_gpu };
+enum class report_rule { unknown, cuda, integrated_gpu, every_backend, every_backend_opt_in, metal, any_gpu, opt_in_gpu };
 
 inline report_rule report_rule_of(const std::string & option) {
     static const std::map<std::string, report_rule> rules = {
@@ -165,6 +172,7 @@ inline report_rule report_rule_of(const std::string & option) {
         { "localai_mtp_wide",            report_rule::every_backend_opt_in }, // 0311
         { "localai_mmq_few_dense",       report_rule::cuda           }, // 0155
         { "localai_mmq_few_short",       report_rule::cuda           }, // 0156
+        { "localai_prompt_chunk",        report_rule::opt_in_gpu     }, // grpc-server.cpp, off unless asked
     };
     const auto it = rules.find(option);
     return it == rules.end() ? report_rule::unknown : it->second;
@@ -288,6 +296,10 @@ inline nlohmann::json build_engine_defaults(const std::vector<report_device> & d
                 break;
             case report_rule::every_backend_opt_in:
                 state = report_env_on(env, s.env) ? "on" : "off";
+                break;
+            case report_rule::opt_in_gpu:
+                // Off unless the variable asks for it: "1", or a chunk size.
+                state = !any_gpu ? "not_used" : report_env_asked(env, s.env) ? "on" : "off";
                 break;
         }
 

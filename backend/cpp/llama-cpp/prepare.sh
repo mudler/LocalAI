@@ -231,6 +231,8 @@ cp -r slot_cache_test.cpp llama.cpp/tools/grpc-server/
 # and its standalone unit test.
 cp -r load_progress.h llama.cpp/tools/grpc-server/
 cp -r load_progress_test.cpp llama.cpp/tools/grpc-server/
+# The prompt chunk of the Maximum level (included by grpc-server.cpp) and its unit test.
+cp -r prompt_chunk.h prompt_chunk_test.cpp llama.cpp/tools/grpc-server/
 cp -rfv llama.cpp/vendor/nlohmann/json.hpp llama.cpp/tools/grpc-server/
 cp -rfv llama.cpp/vendor/cpp-httplib/httplib.h llama.cpp/tools/grpc-server/
 

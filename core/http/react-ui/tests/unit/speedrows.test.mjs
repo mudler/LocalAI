@@ -41,7 +41,7 @@ test('speed rows: Off writes every switch of the row false, Automatic writes non
   }
   const max = profile(prompts, 'max').settings
   const taking = prompts.switches.filter(s => s.maximum).map(s => s.id).sort()
-  assert.deepEqual(taking, ['options.localai_ext_rows16', 'options.localai_gdn_ninfer', 'options.localai_int8_dense', 'options.localai_int8_dense_wide'])
+  assert.deepEqual(taking, ['options.localai_ext_rows16', 'options.localai_gdn_ninfer', 'options.localai_int8_dense', 'options.localai_int8_dense_wide', 'options.localai_prompt_chunk'])
   assert.deepEqual(Object.entries(max).filter(([, v]) => v === true).map(([k]) => k).sort(), taking)
   assert.ok(Object.entries(max).filter(([, v]) => v !== true).every(([, v]) => v === null))
   // Only a switch that changes the output takes part in Maximum.
@@ -58,7 +58,7 @@ test('speed rows: a level is read back from the options, and a mix reads Custom'
   assert.equal(level({ options: ['keep:1', ...off(prompts)] }), 'off')
   assert.equal(level({ options: optionsOf(prompts).map(o => `${o}:off`) }), 'off')
   // The Maximum switches on and the rest unset: Maximum.
-  assert.equal(level({ options: ['localai_int8_dense:true', 'localai_gdn_ninfer:true', 'localai_int8_dense_wide:true', 'localai_ext_rows16:true'] }), 'max')
+  assert.equal(level({ options: ['localai_int8_dense:true', 'localai_gdn_ninfer:true', 'localai_int8_dense_wide:true', 'localai_ext_rows16:true', 'localai_prompt_chunk:true'] }), 'max')
   // Some switches, or other values: Custom.
   assert.equal(level({ options: ['localai_int8_dense:true'] }), CUSTOM_PROFILE)
   assert.equal(level({ options: ['localai_glue:false'] }), CUSTOM_PROFILE)
@@ -89,7 +89,7 @@ test('speed rows: picking a level writes or removes only the switches of its row
 
   // Maximum writes the true switches; leaving it removes them.
   const max = pick(back, prompts, 'max')
-  assert.deepEqual([...max.options].sort(), ['keep:1', 'localai_ext_rows16:true', 'localai_gdn_ninfer:true', 'localai_int8_dense:true', 'localai_int8_dense_wide:true', 'localai_metal_fa_gqa:false'])
+  assert.deepEqual([...max.options].sort(), ['keep:1', 'localai_ext_rows16:true', 'localai_gdn_ninfer:true', 'localai_int8_dense:true', 'localai_int8_dense_wide:true', 'localai_metal_fa_gqa:false', 'localai_prompt_chunk:true'])
   assert.equal(rowLevel(schema, max, prompts), 'max')
   assert.deepEqual(pick(max, prompts, 'off').options.filter(e => e.startsWith('localai_int8')), ['localai_int8_dense:false', 'localai_int8_dense_wide:false'])
 
@@ -114,7 +114,7 @@ test('speed rows: picking a level writes or removes only the switches of its row
 
 test('speed rows: a saved file keeps its meaning, as the old patch profiles wrote it', () => {
   const all = schema.items.filter(i => i.group === 'localai_patches')
-  assert.equal(all.length, 49)
+  assert.equal(all.length, 50)
   // Upstream llama.cpp wrote every switch false: every row reads Off, and the hardware-only ones are in the Advanced fold.
   const upstream = { options: all.map(i => `${i.option}:false`) }
   for (const r of schema.speedRows) assert.equal(rowLevel(schema, upstream, r), 'off', r.id)
@@ -153,7 +153,7 @@ test('speed rows: the line under a level says what it does on the loaded hardwar
   // Before a model is loaded the line counts the steps of the schema.
   assert.deepEqual(rowLine(schema, {}, prompts, 'auto', null), { key: 'autoUnknown', params: { count: prompts.switches.length } })
   assert.deepEqual(rowLine(schema, {}, prompts, 'off', null), { key: 'off', params: {} })
-  assert.deepEqual(rowLine(schema, {}, prompts, 'max', null), { key: 'max', params: { count: 4 } })
+  assert.deepEqual(rowLine(schema, {}, prompts, 'max', null), { key: 'max', params: { count: 5 } })
   // With a report the line counts the steps that are on, and says when some change the output.
   const line = rowLine(schema, {}, prompts, 'auto', GB10)
   assert.equal(line.params.count, 3)
@@ -192,7 +192,7 @@ test('speed rows: a row is drawn only where it applies to the model', () => {
 test('speed rows: the Advanced fold lists every switch once, grouped by row, the hardware-only ones last', () => {
   const groups = advancedGroups(schema)
   assert.deepEqual(groups.map(g => g.row), ['prompts', 'replies', 'larger_than_memory', null])
-  assert.equal(groups.reduce((n, g) => n + g.items.length, 0), 49)
+  assert.equal(groups.reduce((n, g) => n + g.items.length, 0), 50)
   assert.deepEqual(groups[3].items.map(i => i.option).sort(), [
     'localai_drop_page_cache', 'localai_metal_fa_gqa', 'localai_metal_moe_fewrow', 'localai_mxfp4_gb10', 'localai_rdna35_fa_wmma_nogqa', 'localai_rdna35_q6k_mmq',
   ])
