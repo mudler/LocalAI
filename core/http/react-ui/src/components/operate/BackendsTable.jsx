@@ -91,18 +91,19 @@ export default function BackendsTable({
         </thead>
         <tbody>
           {rows.flatMap((row, index) => {
-            const open = expanded === row.name
+            const rowKey = row.key ?? row.name
+            const open = expanded === rowKey
             const detailId = `${baseId}-d${index}`
             const main = (
               <tr
-                key={row.name}
+                key={rowKey}
                 data-row
                 data-clickable
                 data-entity={row.name}
                 data-testid="backend-row"
                 data-selected={open ? 'true' : 'false'}
                 data-error={row.state.kind === 'failed' ? '' : undefined}
-                onClick={() => onToggle(row.name)}
+                onClick={() => onToggle(rowKey)}
               >
                 <td>
                   <span className="dk-table-name dk-mono">{backendDisplayName(row.name) || row.name}</span>
@@ -129,7 +130,7 @@ export default function BackendsTable({
                       aria-expanded={open}
                       aria-controls={detailId}
                       aria-label={t(open ? 'backends.hideDetails' : 'backends.showDetails', { name: row.name })}
-                      onClick={() => onToggle(row.name)}
+                      onClick={() => onToggle(rowKey)}
                     >
                       <Icon name="chevron-right" />
                     </button>
@@ -138,7 +139,7 @@ export default function BackendsTable({
               </tr>
             )
             const detail = (
-              <tr key={`${row.name}:detail`} className="dk-table-detail" id={detailId} data-testid={open ? 'backend-detail' : undefined}>
+              <tr key={`${rowKey}:detail`} className="dk-table-detail" id={detailId} data-testid={open ? 'backend-detail' : undefined}>
                 <td colSpan={cols}>
                   <div className="dk-collapse" data-open={open ? 'true' : 'false'}>
                     <div>
