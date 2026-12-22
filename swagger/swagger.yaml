@@ -31641,7 +31641,9 @@ paths:
         sent to the model (tool calls with their arguments, tool results) and the
         replies. Only turns that ran while the setting chat_trace_capture was on are
         recorded; incognito chats have none. A sub-agent is a chat of its own, with
-        its own id and trace. Only the owner of the chat can read it.
+        its own id and trace. Only the owner of the chat can read it. The system messages
+        are left out when the chat runs with a saved agent of which the caller is
+        neither the owner nor a viewer, or one that is gone.
       parameters:
       - description: conversation id
         in: path

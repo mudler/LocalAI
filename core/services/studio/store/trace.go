@@ -110,6 +110,17 @@ func (s *gormStore) Traces(ctx context.Context, principal, id string) ([]session
 	return out, nil
 }
 
+func (s *gormStore) TraceTurns(ctx context.Context, principal, id string) ([]int, error) {
+	if err := s.ownsTraces(ctx, principal, id); err != nil {
+		return nil, err
+	}
+	var turns []int
+	if err := s.db.WithContext(ctx).Model(&traceRow{}).Where("chat_id = ?", id).Order("turn").Pluck("turn", &turns).Error; err != nil {
+		return nil, err
+	}
+	return turns, nil
+}
+
 // raiseTraceFloor records the highest turn among the entries that a truncate
 // after seq keep removes. The turn count is raised with it: a turn that did
 // not end is not counted yet, and the next one must not take its number.
@@ -261,6 +272,15 @@ func (s *jsonStore) Traces(_ context.Context, principal, id string) ([]session.T
 		}
 	}
 	return out, nil
+}
+
+func (s *jsonStore) TraceTurns(_ context.Context, principal, id string) ([]int, error) {
+	c, unlock, err := s.get(principal, id)
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
+	return s.traceTurns(id, c)
 }
 
 // raiseTraceFloor is the gormStore one for the JSON store: entries is the

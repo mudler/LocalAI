@@ -353,6 +353,10 @@ func (s *Incognito) Traces(ctx context.Context, principal, chatID string) ([]ses
 	return s.pick(chatID).Traces(ctx, principal, chatID)
 }
 
+func (s *Incognito) TraceTurns(ctx context.Context, principal, chatID string) ([]int, error) {
+	return s.pick(chatID).TraceTurns(ctx, principal, chatID)
+}
+
 func (s *Incognito) ClaimTurn(ctx context.Context, principal, chatID, runID string) error {
 	return s.pick(chatID).ClaimTurn(ctx, principal, chatID, runID)
 }

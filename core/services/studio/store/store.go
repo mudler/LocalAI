@@ -346,6 +346,10 @@ type Store interface {
 	// cannot be read is left out.
 	Traces(ctx context.Context, principal, chatID string) ([]session.TurnTrace, error)
 
+	// TraceTurns lists the turns that have a record, in order, so that a caller
+	// can read a large trace one turn at a time.
+	TraceTurns(ctx context.Context, principal, chatID string) ([]int, error)
+
 	// ClaimTurn gives runID the right to run a turn on the chat.
 	ClaimTurn(ctx context.Context, principal, chatID, runID string) error
 	// ClaimTurnFor is ClaimTurn with the limits of runs at once of an agent. The

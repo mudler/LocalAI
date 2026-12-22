@@ -125,6 +125,29 @@ var _ = Describe("the trace recorder", func() {
 		Expect(turns(traces(svc, id))).To(Equal([]int{2, 3}))
 	})
 
+	It("exports a trace by reading one turn at a time", func() {
+		var all, one atomic.Int32
+		var budget atomic.Int64
+		svc, _ := service(func(d *studio.Deps) { d.Store = traceReadStore{Store: d.Store, all: &all, one: &one, budget: &budget} })
+		id := create(svc, alice)
+		run(svc, id, "one")
+		run(svc, id, "two")
+		one.Store(0)
+
+		head, each, err := svc.Trace(context.Background(), alice, id)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(head.Captured).To(BeTrue())
+		Expect(one.Load()).To(BeEquivalentTo(1), "only the first turn is read before the caller takes them")
+		var got []int
+		Expect(each(func(t session.TurnTrace) error {
+			got = append(got, t.Turn)
+			Expect(one.Load()).To(BeEquivalentTo(len(got)))
+			return nil
+		})).To(Succeed())
+		Expect(got).To(Equal([]int{1, 2}))
+		Expect(all.Load()).To(BeZero())
+	})
+
 	DescribeTable("records nothing of an incognito chat",
 		func(level privacy.Level) {
 			svc, h := service()

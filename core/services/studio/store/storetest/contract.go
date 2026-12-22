@@ -986,6 +986,22 @@ func Run(newStore New) {
 			Expect(read(s, "c1")).To(HaveLen(2))
 		})
 
+		It("lists the turns with a record, in order, for the owner only", func() {
+			s := newStore()
+			chat(s, "c1", "alice")
+			chat(s, "c2", "alice")
+			Expect(s.TraceTurns(ctx(), "alice", "c1")).To(BeEmpty())
+			for _, turn := range []int{10, 2, 2} {
+				Expect(s.PutTrace(ctx(), "alice", "c1", trace(turn, "t"))).To(Succeed())
+			}
+			Expect(s.PutTrace(ctx(), "alice", "c2", trace(5, "other chat"))).To(Succeed())
+			Expect(s.TraceTurns(ctx(), "alice", "c1")).To(Equal([]int{2, 10}))
+			_, err := s.TraceTurns(ctx(), "bob", "c1")
+			Expect(err).To(MatchError(session.ErrNotFound))
+			_, err = s.TraceTurns(ctx(), "alice", "missing")
+			Expect(err).To(MatchError(session.ErrNotFound))
+		})
+
 		It("reads the record of one turn, for the owner only", func() {
 			s := newStore()
 			chat(s, "c1", "alice")

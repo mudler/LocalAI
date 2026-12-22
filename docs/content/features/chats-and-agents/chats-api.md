@@ -487,10 +487,13 @@ curl .../api/chats/3f1c.../trace
 - `truncated: true` on a turn means that the turn was larger than 4 MiB. The later requests of that turn are not in the record.
 - `captured: false` comes with an empty `turns` list, and `reason` says why. A turn that ran while the setting was off is not recorded later. [Incognito chats]({{% relref "/features/chats-and-agents/incognito" %}}) are never recorded.
 - The trace is for one chat id. A sub-agent is a chat of its own: get its id from `GET /api/chats/{id}/agents` and ask for its trace.
-- Images and other data URLs are not kept.
+- Base64 data URLs, such as inline images, are not kept. A link to an image stays as it is.
+- Calls that the loop makes without tools, such as the summary of a compaction, and a compaction between turns are not recorded.
+- When a chat runs with a saved agent of which you are neither the owner nor a viewer, the export leaves out every system message, because the instructions of the agent are in them. The same applies when the agent was deleted or is no longer shared with you, and to the sub-agent chats of such a chat. The check uses your access at the time of the export. The replies of the model are kept, so a reply that repeats an instruction still shows it.
+- The answer is written one turn at a time. If something fails on the way, it ends early and is not valid JSON.
 
 {{% notice warning %}}
-A trace holds prompts, file contents and tool results, so it can hold private data and secrets that a tool read. Only the owner of the chat can read it: an administrator has no route to the traces of other users, and an API key of a paired client is refused. Check a trace before you share it.
+A trace holds prompts, file contents and tool results, so it can hold private data and secrets that a tool read. Only the owner of the chat can read it: an administrator has no API route to the traces of other users, and an API key of a paired client is refused. Check a trace before you share it.
 {{% /notice %}}
 
 ### Search your chats
