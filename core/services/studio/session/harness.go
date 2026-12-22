@@ -34,6 +34,10 @@ type HarnessEnv struct {
 	// with nil once the request succeeded or with its error, so the host can
 	// put the texts back. settle may be nil. Nil Inputs: nothing to add.
 	Inputs func() (texts []string, settle func(error))
+	// Trace, when set, is told what each chat completion request sent and got
+	// back. It can be called from any goroutine and runs on the path of the
+	// model call, so it must not block. It must not change the step. Nil: off.
+	Trace func(TraceStep)
 }
 
 // HarnessSession is one running agent conversation.
