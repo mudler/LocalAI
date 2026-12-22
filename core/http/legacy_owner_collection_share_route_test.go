@@ -34,6 +34,7 @@ func newLegacyOwnerShareServer() (*application.Application, func(user, method, p
 		"owner": {ID: legacyOwnerID, Email: "owner@example.test", Name: "owner", Role: auth.RoleAdmin},
 		"alice": {ID: shareRouteUsers["alice"], Email: "alice@example.test", Name: "alice", Role: auth.RoleUser},
 		"bob":   {ID: shareRouteUsers["bob"], Email: "bob@example.test", Name: "bob", Role: auth.RoleUser},
+		"admin": {ID: "66666666-6666-4666-8666-666666666666", Email: "admin@example.test", Name: "admin", Role: auth.RoleAdmin},
 	}
 	for name, u := range accounts {
 		u.Status, u.Provider = auth.StatusActive, auth.ProviderLocal
@@ -156,5 +157,22 @@ var _ = Describe("Collections of the legacy owner over the real routes", func() 
 		Expect(code).To(Equal(http.StatusNotFound), "the root collection is not alice's")
 		code, _ = call("alice", http.MethodGet, "/api/collections/handbook/entries", "", "")
 		Expect(code).To(Equal(http.StatusNotFound))
+	})
+
+	It("shows an administrator who views the legacy owner the root area", func() {
+		view := "?user_id=" + legacyOwnerID
+		code, body := call("admin", http.MethodPost, "/api/collections"+view, `{"name":"handbook"}`, "")
+		Expect(code).To(Equal(http.StatusCreated), body)
+		root, err := app.CollectionsService().ListForUser("")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(root).To(ContainElement("handbook"), "it is made where the owner keeps its collections")
+
+		code, body = call("admin", http.MethodGet, "/api/collections"+view, "", "")
+		Expect(code).To(Equal(http.StatusOK), body)
+		var l collectionList
+		Expect(json.Unmarshal([]byte(body), &l)).To(Succeed())
+		Expect(l.Collections).To(ContainElement("handbook"))
+		code, body = call("admin", http.MethodGet, "/api/collections/handbook/entries"+view, "", "")
+		Expect(code).To(Equal(http.StatusOK), body)
 	})
 })

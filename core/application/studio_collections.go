@@ -32,7 +32,7 @@ func (c studioCollections) account(user string) string {
 // chats as over /api/collections, so the collections made while auth was off
 // are the ones the owner's chats list and search.
 func (c studioCollections) owner(ctx context.Context, user string) string {
-	return c.a.collectionArea(ctx, c.account(user))
+	return c.a.CollectionArea(ctx, c.account(user))
 }
 
 // Allowed holds when the collections service runs and the user has the collections feature,
