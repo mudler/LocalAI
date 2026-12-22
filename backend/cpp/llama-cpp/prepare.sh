@@ -67,6 +67,10 @@ cp -r draft_policy.h llama.cpp/tools/server/
 ## from tools/server/server-context.cpp.
 cp -r ngram_gate.h llama.cpp/tools/server/
 cp -r mtp_lookup.h llama.cpp/tools/server/
+## Host stage counters (hostprof.h). patches/0230 includes it from tools/server/server-context.cpp
+## and from src/llama-context.cpp.
+cp -r hostprof.h llama.cpp/tools/server/
+cp -r hostprof.h llama.cpp/src/
 ## Draft vocabulary trim policy (draft_vocab_policy.h). patches/0019 includes it
 ## from common/speculative.cpp and tools/server/server-context.cpp (the server
 ## finds it through the include path of common); grpc-server.cpp parses the
