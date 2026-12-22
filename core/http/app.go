@@ -29,6 +29,7 @@ import (
 
 	httpMiddleware "github.com/mudler/LocalAI/core/http/middleware"
 	"github.com/mudler/LocalAI/core/http/routes"
+	"github.com/mudler/LocalAI/core/http/sse"
 
 	"github.com/mudler/LocalAI/core/application"
 	"github.com/mudler/LocalAI/core/schema"
@@ -287,6 +288,8 @@ func setModelLoadingRetryAfter(loadErr *nodes.ModelLoadingError, c echo.Context)
 
 func API(application *application.Application) (*echo.Echo, error) {
 	e := echo.New()
+	sse.DrainOnShutdown(e.Server)
+	sse.DrainOnShutdown(e.TLSServer)
 
 	// One resolver decides the client address for every consumer (access log,
 	// login throttling, traces). Without an IPExtractor echo's RealIP trusts
@@ -440,9 +443,6 @@ func API(application *application.Application) (*echo.Echo, error) {
 	// whichever instance lost the SetMeterProvider race.
 	if metricsService := application.MetricsService(); metricsService != nil {
 		e.Use(localai.LocalAIMetricsAPIMiddleware(metricsService))
-		e.Server.RegisterOnShutdown(func() {
-			_ = metricsService.Shutdown()
-		})
 	}
 
 	// Health Checks should always be exempt from auth, so register these first
