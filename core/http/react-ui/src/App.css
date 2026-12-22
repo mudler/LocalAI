@@ -6627,6 +6627,13 @@ button.collapsible-header:focus-visible {
   color: var(--color-warning);
   background: var(--color-warning-light);
 }
+.me-restore { margin: 0; padding: 0; list-style: none; }
+.me-restore > li { padding: var(--spacing-sm) 0; border-top: 1px solid var(--color-border-divider); }
+.me-restore__values { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0 var(--spacing-md); margin: 0; }
+.me-restore__values dt { color: var(--color-text-muted); }
+.me-restore__values dd { margin: 0; }
+/* A value can be a whole prompt template: it keeps its lines, and scrolls. */
+.me-restore__value { display: block; max-height: 12em; overflow: auto; white-space: pre-wrap; }
 .me-body { flex: 1; padding: 0 var(--spacing-lg) var(--spacing-xl) var(--spacing-md); }
 .me-section-head {
   font-size: var(--text-lg);

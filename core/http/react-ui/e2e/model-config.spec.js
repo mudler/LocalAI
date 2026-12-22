@@ -378,3 +378,103 @@ test.describe('Model Editor - Interactive Tab', () => {
   })
 
 })
+
+// "Restore original": the edit endpoint also gives the config that the install
+// wrote (original_config), or the reason why there is none.
+test.describe('Model Editor - Restore original', () => {
+  // engine_args is drawn by a field that copies its value once, when it mounts.
+  const METADATA = {
+    ...MOCK_METADATA,
+    fields: [...MOCK_METADATA.fields, { path: 'engine_args', yaml_key: 'engine_args', go_type: 'map[string]any', ui_type: 'object', section: 'general', label: 'Engine Args', description: 'Options of the engine', component: 'json-editor', order: 40 }],
+  }
+  const EDITED = 'name: mock-model\nbackend: mock-backend\ncontext_size: 1024\ncuda: true\nengine_args:\n  seed: 1\npinned: true\n'
+  const ORIGINAL = 'name: mock-model\nbackend: mock-backend\ncontext_size: 4096\nengine_args:\n  seed: 7\nparameters:\n  temperature: 0.2\npinned: true\n'
+
+  // A server that keeps what is posted. `fail` makes it refuse a save.
+  async function open(page, first, { fail } = {}) {
+    const server = { answer: { name: 'mock-model', ...first }, posted: [] }
+    await page.route('**/api/models/config-metadata*', route => route.fulfill({ json: METADATA }))
+    await page.route('**/api/models/config-metadata/autocomplete/backends', route => route.fulfill({ json: MOCK_AUTOCOMPLETE_BACKENDS }))
+    await page.route('**/api/models/edit/mock-model', route => route.fulfill({ json: server.answer }))
+    await page.route(/\/models\/edit\/mock-model$/, route => {
+      if (route.request().method() !== 'POST') return route.fallback()
+      server.posted.push(route.request().postData())
+      if (fail) return route.fulfill({ status: 500, json: { success: false, error: fail } })
+      server.answer = { ...server.answer, config: route.request().postData() }
+      return route.fulfill({ json: { success: true } })
+    })
+    await page.goto('/app/model-editor/mock-model')
+    await expect(page.getByTestId('editor-restore')).toBeVisible({ timeout: 10_000 })
+    return server
+  }
+
+  const contextSize = page => page.locator('input[type="number"]').first()
+
+  test('shows every key that changes, saves the original and shows it in both tabs', async ({ page }) => {
+    const server = await open(page, { config: EDITED, original_config: ORIGINAL })
+    await page.getByTestId('editor-restore').click()
+    const dialog = page.getByRole('alertdialog')
+    await expect(dialog.getByRole('listitem')).toHaveText([
+      /^context_size\s*Current\s*1024\s*Original\s*4096$/,
+      /^cuda\s*Current\s*true\s*Original\s*not set$/,
+      /^engine_args\.seed\s*Current\s*1\s*Original\s*7$/,
+      /^parameters\s*Current\s*not set\s*Original\s*temperature: 0.2$/,
+    ])
+    await expect(dialog).not.toContainText('unsaved changes')
+    expect(server.posted).toEqual([])
+
+    await dialog.getByRole('button', { name: 'Restore', exact: true }).click()
+    await expect(page.getByText('Original configuration restored')).toBeVisible()
+    await expect(dialog).toHaveCount(0)
+    expect(server.posted).toEqual([ORIGINAL])
+    await expect(contextSize(page)).toHaveValue('4096')
+    await expect(page.getByText('CUDA', { exact: true })).toHaveCount(0)
+    await expect(page.locator('textarea.cfr-textarea--mono')).toHaveValue('{\n  "seed": 7\n}')
+    await expect(page.getByTestId('editor-restore')).toBeDisabled()
+    await expect(page.getByTestId('restore-reason')).toHaveText('The configuration is the original one.')
+    await expect(page.getByTestId('editor-save')).toBeDisabled()
+
+    await page.getByRole('button', { name: 'YAML', exact: true }).click()
+    await expect(page.locator('.cm-content')).toContainText('context_size: 4096')
+    await expect(page.locator('.cm-content')).not.toContainText('cuda')
+  })
+
+  test('takes the state the model has now, not the one it had when the page loaded', async ({ page }) => {
+    const server = await open(page, { config: EDITED, original_config: ORIGINAL })
+    // Unpinned from another page.
+    const unpinned = ORIGINAL.replace('pinned: true\n', '')
+    server.answer = { ...server.answer, config: EDITED.replace('pinned: true\n', ''), original_config: unpinned }
+    await page.getByTestId('editor-restore').click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Restore', exact: true }).click()
+    await expect(page.getByText('Original configuration restored')).toBeVisible()
+    expect(server.posted).toEqual([unpinned])
+  })
+
+  test('warns about unsaved changes, and a refused save leaves the editor as it was', async ({ page }) => {
+    await open(page, { config: EDITED, original_config: ORIGINAL }, { fail: 'disk is full' })
+    await contextSize(page).fill('2048')
+    await page.getByTestId('editor-restore').click()
+    const dialog = page.getByRole('alertdialog')
+    await expect(dialog).toContainText('Your unsaved changes will be lost.')
+    await dialog.getByRole('button', { name: 'Restore', exact: true }).click()
+    await expect(page.getByText('Restore failed: disk is full')).toBeVisible()
+    await expect(dialog).toHaveCount(0)
+    await expect(contextSize(page)).toHaveValue('2048')
+    await expect(page.getByTestId('editor-save')).toBeEnabled()
+  })
+
+  for (const [name, answer, reason] of [
+    ['the model is not from the gallery', { original_config_missing: 'no-record' }, 'was not installed from the gallery'],
+    ['the record has no copy', { original_config_missing: 'no-original' }, 'has no copy of it'],
+    ['the record cannot be read', { original_config_missing: 'unreadable' }, 'cannot be read'],
+    ['the config is the original', { original_config: EDITED }, 'The configuration is the original one.'],
+  ]) {
+    test(`is off and says why when ${name}`, async ({ page }) => {
+      await open(page, { config: EDITED, ...answer })
+      const button = page.getByTestId('editor-restore')
+      await expect(button).toBeDisabled()
+      await expect(page.getByTestId('restore-reason')).toContainText(reason)
+      await expect(button).toHaveAccessibleDescription(new RegExp(reason.replaceAll('.', '\\.')))
+    })
+  }
+})

@@ -1,4 +1,23 @@
 {
+    "restore": {
+        "button": "Restaurer l’original",
+        "reasons": {
+            "no-record": "Aucun original à restaurer : ce modèle n’a pas été installé depuis la galerie.",
+            "no-original": "Aucun original à restaurer : l’enregistrement de galerie de ce modèle n’en contient pas de copie.",
+            "unreadable": "Aucun original à restaurer : l’enregistrement de galerie ou la configuration de ce modèle est illisible.",
+            "same": "La configuration est celle d’origine."
+        },
+        "title": "Restaurer la configuration d’origine ?",
+        "message": "La configuration revient à celle de la galerie au moment de l’installation ou de la dernière mise à niveau. Toutes vos modifications sont perdues, y compris celles conservées par la mise à niveau. Le nom, l’épinglage et l’état désactivé sont conservés. Ces clés changent :",
+        "unsaved": "Vos modifications non enregistrées seront perdues.",
+        "current": "Actuel",
+        "original": "Original",
+        "absent": "non défini",
+        "confirm": "Restaurer",
+        "restoring": "Restauration...",
+        "done": "Configuration d’origine restaurée",
+        "failed": "Échec de la restauration : {{error}}"
+    },
     "proxyVision": {
         "label": "Ce modèle peut regarder les images",
         "hint": "Activez-le si le modèle en amont accepte les images. LocalAI ne peut pas le vérifier. Les images jointes sont alors envoyées au modèle avec le message."

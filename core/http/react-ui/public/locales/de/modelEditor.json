@@ -1,4 +1,23 @@
 {
+    "restore": {
+        "button": "Original wiederherstellen",
+        "reasons": {
+            "no-record": "Kein Original vorhanden: Dieses Modell wurde nicht aus der Galerie installiert.",
+            "no-original": "Kein Original vorhanden: Der Galerie-Eintrag dieses Modells enthält keine Kopie davon.",
+            "unreadable": "Kein Original vorhanden: Der Galerie-Eintrag oder die Konfiguration dieses Modells ist nicht lesbar.",
+            "same": "Die Konfiguration entspricht dem Original."
+        },
+        "title": "Originalkonfiguration wiederherstellen?",
+        "message": "Die Konfiguration wird auf die der Galerie zum Zeitpunkt der Installation oder des letzten Upgrades zurückgesetzt. Alle Ihre Änderungen gehen verloren, auch die beim Upgrade beibehaltenen. Name, Anheftung und Deaktivierung bleiben erhalten. Diese Schlüssel ändern sich:",
+        "unsaved": "Deine nicht gespeicherten Änderungen gehen verloren.",
+        "current": "Aktuell",
+        "original": "Original",
+        "absent": "nicht gesetzt",
+        "confirm": "Wiederherstellen",
+        "restoring": "Wird wiederhergestellt...",
+        "done": "Originalkonfiguration wiederhergestellt",
+        "failed": "Wiederherstellung fehlgeschlagen: {{error}}"
+    },
     "proxyVision": {
         "label": "Dieses Modell kann Bilder ansehen",
         "hint": "Einschalten, wenn das Upstream-Modell Bilder annimmt. LocalAI kann das nicht prüfen. Angehängte Bilder gehen dann mit der Nachricht an das Modell."

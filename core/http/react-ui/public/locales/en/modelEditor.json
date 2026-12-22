@@ -1,4 +1,23 @@
 {
+    "restore": {
+        "button": "Restore original",
+        "reasons": {
+            "no-record": "No original to restore: this model was not installed from the gallery.",
+            "no-original": "No original to restore: the gallery record of this model has no copy of it.",
+            "unreadable": "No original to restore: the gallery record or the configuration of this model cannot be read.",
+            "same": "The configuration is the original one."
+        },
+        "title": "Restore the original configuration?",
+        "message": "The configuration goes back to the gallery's, as of the installation or the last upgrade. All your edits are lost, including those the upgrade kept. The name, the pin and the disabled state stay. These keys change:",
+        "unsaved": "Your unsaved changes will be lost.",
+        "current": "Current",
+        "original": "Original",
+        "absent": "not set",
+        "confirm": "Restore",
+        "restoring": "Restoring...",
+        "done": "Original configuration restored",
+        "failed": "Restore failed: {{error}}"
+    },
     "title": {
         "add": "Add Model",
         "edit": "Model Editor"

@@ -1,4 +1,23 @@
 {
+    "restore": {
+        "button": "Pulihkan asli",
+        "reasons": {
+            "no-record": "Tidak ada konfigurasi asli untuk dipulihkan: model ini tidak dipasang dari galeri.",
+            "no-original": "Tidak ada konfigurasi asli untuk dipulihkan: catatan galeri model ini tidak memiliki salinannya.",
+            "unreadable": "Tidak ada konfigurasi asli untuk dipulihkan: catatan galeri atau konfigurasi model ini tidak dapat dibaca.",
+            "same": "Konfigurasi ini sudah yang asli."
+        },
+        "title": "Pulihkan konfigurasi asli?",
+        "message": "Konfigurasi kembali ke versi galeri saat pemasangan atau peningkatan terakhir. Semua suntingan Anda hilang, termasuk yang dipertahankan oleh peningkatan. Nama, sematan, dan status nonaktif tetap. Kunci berikut berubah:",
+        "unsaved": "Perubahan yang belum disimpan akan hilang.",
+        "current": "Saat ini",
+        "original": "Asli",
+        "absent": "tidak diatur",
+        "confirm": "Pulihkan",
+        "restoring": "Memulihkan...",
+        "done": "Konfigurasi asli dipulihkan",
+        "failed": "Gagal memulihkan: {{error}}"
+    },
     "title": {
         "add": "Tambah Model",
         "edit": "Editor Model"
