@@ -652,7 +652,8 @@
       "filter": "Dateien filtern",
       "none": "Keine Datei passt.",
       "showMore": "Weitere Dateien anzeigen"
-    }
+    },
+    "expand": "Vollbild"
   },
   "meter": {
     "usedOf": "{{used}} / {{limit}} Tokens ({{pct}} %)",

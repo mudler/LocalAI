@@ -652,7 +652,8 @@
       "filter": "파일 필터",
       "none": "일치하는 파일이 없습니다.",
       "showMore": "파일 더 보기"
-    }
+    },
+    "expand": "전체 화면"
   },
   "meter": {
     "usedOf": "{{used}} / {{limit}} 토큰 ({{pct}}%)",

@@ -99,7 +99,8 @@
     "regenerate": "Hasilkan ulang",
     "jumpToLatest": "Lompat ke terbaru",
     "reuse": "Ubah dan kirim lagi",
-    "editMessage": "Edit pesan",    "editResend": "Kirim ulang",
+    "editMessage": "Edit pesan",
+    "editResend": "Kirim ulang",
     "branch": "Cabangkan dari sini"
   },
   "streaming": {
@@ -733,7 +734,8 @@
       "filter": "Saring berkas",
       "none": "Tidak ada berkas yang cocok.",
       "showMore": "Tampilkan lebih banyak berkas"
-    }
+    },
+    "expand": "Layar penuh"
   },
   "meter": {
     "usedOf": "{{used}} / {{limit}} token ({{pct}}%)",

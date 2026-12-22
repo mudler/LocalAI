@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { MAX_PDF_PAGES } from './artifactViewerModel'
 import { drawPage, openProblem } from './pdfPageDraw'
+import './artifactViewer.css'
 
 // The pages of a PDF, drawn on canvases by pdf.js. The frame of the browser's
 // own viewer is not used: mobile browsers do not draw a PDF in a frame, and a
 // blob document inherits the object-src of this page. Only the drawing and the
 // text are read from the file: no link, form or script of it reaches the page.
-export default function PdfPages({ data, name, onError }) {
+export default function PdfPages({ data, name, onError, zoom = 1 }) {
   const { t } = useTranslation('addons')
   const [doc, setDoc] = useState(null)
   const scroller = useRef(null)
@@ -59,13 +60,15 @@ export default function PdfPages({ data, name, onError }) {
     return () => { clearTimeout(timer); observer.disconnect() }
   }, [ready])
 
+  useEffect(() => { scroller.current?.style.setProperty('--pdf-zoom', zoom) }, [zoom, doc])
+
   if (!doc) return <p className="ao-viewer__note" role="status" data-testid="artifact-viewer-loading">{t('artifact.loading')}</p>
   const total = doc.pdf.numPages
   return (
     <>
       <div className="ao-viewer__pdf" ref={scroller} tabIndex={0} role="group" aria-label={name} data-testid="artifact-viewer-pdf">
         {Array.from({ length: Math.min(total, MAX_PDF_PAGES) }, (_, i) => (
-          <PdfPage key={i} pdf={doc.pdf} number={i + 1} ratio={doc.ratio} scroller={scroller} width={width}
+          <PdfPage key={i} pdf={doc.pdf} number={i + 1} ratio={doc.ratio} scroller={scroller} width={width * zoom}
             label={t('artifactViewer.pdfPage', { page: i + 1, total })} />
         ))}
       </div>

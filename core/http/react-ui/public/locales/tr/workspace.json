@@ -90,8 +90,6 @@
     "noText": "Bu dosyada gösterilecek metin yok.",
     "slide": "Slayt {{n}}",
     "notes": "Konuşmacı notları",
-    "pdfTitle": "PDF {{name}}",
-    "pdfFallback": "PDF burada görünmezse indir.",
     "htmlTitle": "{{name}} önizlemesi",
     "imageFailed": "Görsel gösterilemedi.",
     "zoomIn": "Tam boyutta göster",
@@ -104,7 +102,8 @@
     "officeTooLarge": "Bu dosya {{size}} boyutunun üzerinde, burada çizilemeyecek kadar büyük, bu yüzden metin gösteriliyor.",
     "slideOf": "Slayt {{n}} / {{total}}",
     "prevSlide": "Önceki slayt",
-    "nextSlide": "Sonraki slayt"
+    "nextSlide": "Sonraki slayt",
+    "expand": "Tam ekran"
   },
   "wellKnown": {
     "revert": "Önceki sürüme dön",

@@ -652,7 +652,8 @@
       "filter": "Filtrar archivos",
       "none": "Ningún archivo coincide.",
       "showMore": "Mostrar más archivos"
-    }
+    },
+    "expand": "Pantalla completa"
   },
   "meter": {
     "usedOf": "{{used}} / {{limit}} tokens ({{pct}} %)",

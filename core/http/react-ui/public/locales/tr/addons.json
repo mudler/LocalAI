@@ -483,7 +483,8 @@
     "frameTitle": "{{name}} önizlemesi",
     "retry": "Yeniden dene",
     "pdfPage": "Sayfa {{page}} / {{total}}",
-    "pdfTruncated": "Yalnızca ilk {{pages}} sayfa gösteriliyor."
+    "pdfTruncated": "Yalnızca ilk {{pages}} sayfa gösteriliyor.",
+    "expand": "Daha büyük görünüm"
   },
   "artifact": {
     "title": "Dosya hazır",

@@ -90,8 +90,6 @@
     "noText": "This file has no text to show.",
     "slide": "Slide {{n}}",
     "notes": "Speaker notes",
-    "pdfTitle": "PDF {{name}}",
-    "pdfFallback": "If the PDF does not show here, download it.",
     "htmlTitle": "Preview of {{name}}",
     "imageFailed": "The image could not be shown.",
     "zoomIn": "Show at full size",
@@ -104,7 +102,8 @@
     "officeTooLarge": "This file is over {{size}}, too large to draw here, so the text is shown instead.",
     "slideOf": "Slide {{n}} of {{total}}",
     "prevSlide": "Previous slide",
-    "nextSlide": "Next slide"
+    "nextSlide": "Next slide",
+    "expand": "Full screen"
   },
   "wellKnown": {
     "revert": "Revert to previous version",

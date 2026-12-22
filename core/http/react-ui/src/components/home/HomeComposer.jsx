@@ -246,7 +246,7 @@ export default function HomeComposer({
       {files.length > 0 && (
         <div className="home-file-tags">
           {files.map((f, i) => (
-            <StagedAttachment key={i} file={f} onRemove={() => onRemoveFile(f)} removeLabel={t('input.removeFile', { name: f.name })} />
+            <StagedAttachment key={i} file={f} files={files} index={i} onRemove={() => onRemoveFile(f)} removeLabel={t('input.removeFile', { name: f.name })} />
           ))}
         </div>
       )}

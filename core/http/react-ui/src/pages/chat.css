@@ -1839,6 +1839,10 @@ a.cx-node:hover, a.cx-node:focus-visible { text-decoration: underline; text-unde
   .cx-files__row[data-fresh] { opacity: 0; transform: translateY(-4px); }
 }
 .cx-files__row > * { position: relative; z-index: 1; }
+.cx-files__thumb { flex: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: var(--r-sm); overflow: hidden; background: var(--dk-inset); cursor: zoom-in; }
+.cx-files__thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.cx-prose img[role="button"] { cursor: zoom-in; }
+.cx-prose img[role="button"]:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .cx-files__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .cx-files__name {
   padding: 0;

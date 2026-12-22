@@ -487,7 +487,8 @@
     "frameTitle": "Aperçu de {{name}}",
     "retry": "Réessayer",
     "pdfPage": "Page {{page}} sur {{total}}",
-    "pdfTruncated": "Seules les {{pages}} premières pages sont affichées."
+    "pdfTruncated": "Seules les {{pages}} premières pages sont affichées.",
+    "expand": "Vue agrandie"
   },
   "artifact": {
     "title": "Fichier prêt",

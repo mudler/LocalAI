@@ -829,8 +829,6 @@
     "noText": "File ini tidak berisi teks.",
     "slide": "Slide {{n}}",
     "notes": "Catatan pembicara",
-    "pdfTitle": "PDF {{name}}",
-    "pdfFallback": "Jika PDF tidak tampil di sini, unduh file-nya.",
     "htmlTitle": "Pratinjau {{name}}",
     "imageFailed": "Gambar tidak dapat ditampilkan.",
     "zoomIn": "Tampilkan ukuran penuh",
@@ -843,7 +841,8 @@
     "officeTooLarge": "File ini lebih dari {{size}} dan terlalu besar untuk digambar, jadi teks yang ditampilkan.",
     "slideOf": "Slide {{n}} dari {{total}}",
     "prevSlide": "Slide sebelumnya",
-    "nextSlide": "Slide berikutnya"
+    "nextSlide": "Slide berikutnya",
+    "expand": "Layar penuh"
   },
   "managed": {
     "group": "Dikelola oleh LocalAI",

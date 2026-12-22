@@ -90,8 +90,6 @@
     "noText": "此文件没有可显示的文本。",
     "slide": "幻灯片 {{n}}",
     "notes": "演讲者备注",
-    "pdfTitle": "PDF {{name}}",
-    "pdfFallback": "如果 PDF 没有显示，请下载。",
     "htmlTitle": "{{name}} 的预览",
     "imageFailed": "无法显示图片。",
     "zoomIn": "按原始大小显示",
@@ -104,7 +102,8 @@
     "officeTooLarge": "此文件超过 {{size}}，太大无法绘制，改为显示文本。",
     "slideOf": "第 {{n}} 张，共 {{total}} 张",
     "prevSlide": "上一张幻灯片",
-    "nextSlide": "下一张幻灯片"
+    "nextSlide": "下一张幻灯片",
+    "expand": "全屏"
   },
   "wellKnown": {
     "revert": "恢复到上一个版本",

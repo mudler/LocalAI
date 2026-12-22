@@ -829,8 +829,6 @@
     "noText": "이 파일에는 표시할 텍스트가 없습니다.",
     "slide": "슬라이드 {{n}}",
     "notes": "발표자 노트",
-    "pdfTitle": "PDF {{name}}",
-    "pdfFallback": "PDF가 여기 표시되지 않으면 다운로드하세요.",
     "htmlTitle": "{{name}} 미리보기",
     "imageFailed": "이미지를 표시할 수 없습니다.",
     "zoomIn": "원래 크기로 보기",
@@ -843,7 +841,8 @@
     "officeTooLarge": "이 파일은 {{size}}를 넘어 그리기에는 너무 커서 텍스트를 대신 표시합니다.",
     "slideOf": "슬라이드 {{n}} / {{total}}",
     "prevSlide": "이전 슬라이드",
-    "nextSlide": "다음 슬라이드"
+    "nextSlide": "다음 슬라이드",
+    "expand": "전체 화면"
   },
   "managed": {
     "group": "LocalAI가 관리",

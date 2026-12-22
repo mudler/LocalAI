@@ -483,7 +483,8 @@
     "frameTitle": "Preview of {{name}}",
     "retry": "Try again",
     "pdfPage": "Page {{page}} of {{total}}",
-    "pdfTruncated": "Only the first {{pages}} pages are shown."
+    "pdfTruncated": "Only the first {{pages}} pages are shown.",
+    "expand": "Larger view"
   },
   "artifact": {
     "title": "File ready",

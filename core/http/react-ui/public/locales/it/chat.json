@@ -652,7 +652,8 @@
       "filter": "Filtra i file",
       "none": "Nessun file corrisponde.",
       "showMore": "Mostra altri file"
-    }
+    },
+    "expand": "Schermo intero"
   },
   "meter": {
     "usedOf": "{{used}} / {{limit}} token ({{pct}}%)",

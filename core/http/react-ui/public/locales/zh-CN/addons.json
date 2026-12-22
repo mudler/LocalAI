@@ -483,7 +483,8 @@
     "frameTitle": "{{name}} 的预览",
     "retry": "重试",
     "pdfPage": "第 {{page}} 页，共 {{total}} 页",
-    "pdfTruncated": "仅显示前 {{pages}} 页。"
+    "pdfTruncated": "仅显示前 {{pages}} 页。",
+    "expand": "放大查看"
   },
   "artifact": {
     "title": "文件已就绪",

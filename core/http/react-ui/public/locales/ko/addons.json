@@ -483,7 +483,8 @@
     "frameTitle": "{{name}} 미리보기",
     "retry": "다시 시도",
     "pdfPage": "{{total}}페이지 중 {{page}}페이지",
-    "pdfTruncated": "처음 {{pages}}페이지만 표시됩니다."
+    "pdfTruncated": "처음 {{pages}}페이지만 표시됩니다.",
+    "expand": "크게 보기"
   },
   "artifact": {
     "title": "파일 준비됨",

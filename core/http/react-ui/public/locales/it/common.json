@@ -222,5 +222,26 @@
   },
   "galleryWarnings": {
     "unreadable": "Impossibile leggere: {{source}}"
+  },
+  "viewer": {
+    "label": "File {{name}}",
+    "actions": "Azioni sul file",
+    "position": "{{n}} di {{total}}",
+    "zoomIn": "Ingrandisci",
+    "zoomOut": "Riduci",
+    "fit": "Adatta allo schermo",
+    "download": "Scarica {{name}}",
+    "fullScreen": "Schermo intero",
+    "exitFullScreen": "Esci da schermo intero",
+    "close": "Chiudi",
+    "previous": "File precedente",
+    "next": "File successivo",
+    "loading": "Caricamento di {{name}}",
+    "failed": "Impossibile mostrare {{name}}. Potrebbe essere stato spostato o eliminato.",
+    "pdf": {
+      "gone": "Questo file non è più tra i tuoi file.",
+      "large": "Questo PDF è troppo grande per essere mostrato qui. Scaricalo.",
+      "broken": "Impossibile mostrare questo PDF. Potrebbe essere danneggiato o protetto."
+    }
   }
 }

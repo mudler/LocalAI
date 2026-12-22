@@ -829,8 +829,6 @@
     "noText": "Este arquivo não tem texto para mostrar.",
     "slide": "Slide {{n}}",
     "notes": "Anotações do apresentador",
-    "pdfTitle": "PDF {{name}}",
-    "pdfFallback": "Se o PDF não aparecer aqui, baixe-o.",
     "htmlTitle": "Prévia de {{name}}",
     "imageFailed": "Não foi possível mostrar a imagem.",
     "zoomIn": "Mostrar em tamanho real",
@@ -843,7 +841,8 @@
     "officeTooLarge": "Este arquivo tem mais de {{size}} e é grande demais para ser desenhado, então o texto é mostrado.",
     "slideOf": "Slide {{n}} de {{total}}",
     "prevSlide": "Slide anterior",
-    "nextSlide": "Próximo slide"
+    "nextSlide": "Próximo slide",
+    "expand": "Tela cheia"
   },
   "managed": {
     "group": "Gerenciado pelo LocalAI",

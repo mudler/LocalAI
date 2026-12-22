@@ -483,7 +483,8 @@
     "frameTitle": "Prévia de {{name}}",
     "retry": "Tentar novamente",
     "pdfPage": "Página {{page}} de {{total}}",
-    "pdfTruncated": "Somente as primeiras {{pages}} páginas são exibidas."
+    "pdfTruncated": "Somente as primeiras {{pages}} páginas são exibidas.",
+    "expand": "Ver maior"
   },
   "artifact": {
     "title": "Arquivo pronto",

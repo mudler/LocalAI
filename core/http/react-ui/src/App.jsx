@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { LanPairingProvider } from './components/p2p/LanPairing'
 import Sidebar from './components/Sidebar'
 import { ToastContainer, useToast } from './components/Toast'
+import FileViewerHost from './components/viewer/FileViewerHost'
 import { systemApi } from './utils/api'
 import { useTheme } from './contexts/ThemeContext'
 import { useBranding } from './contexts/BrandingContext'
@@ -241,6 +242,7 @@ export default function App() {
         </main>
         <AddonNotifier addToast={addToast} />
         {/* On a chat page the stack rises above the composer. */}
+        <FileViewerHost />
         <ToastContainer toasts={toasts} removeToast={removeToast} dropToast={dropToast} lift={isChatRoute} />
       </div>
     </OperateSummaryProvider>

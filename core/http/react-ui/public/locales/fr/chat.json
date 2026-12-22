@@ -650,7 +650,8 @@
       "filter": "Filtrer les fichiers",
       "none": "Aucun fichier ne correspond.",
       "showMore": "Afficher plus de fichiers"
-    }
+    },
+    "expand": "Plein écran"
   },
   "meter": {
     "usedOf": "{{used}} / {{limit}} jetons ({{pct}} %)",

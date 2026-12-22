@@ -817,7 +817,8 @@
       "filter": "Dosyaları filtrele",
       "none": "Eşleşen dosya yok.",
       "showMore": "Daha fazla dosya göster"
-    }
+    },
+    "expand": "Tam ekran"
   },
   "goal": {
     "label": "Hedef",

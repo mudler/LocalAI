@@ -483,7 +483,8 @@
     "frameTitle": "Pratinjau {{name}}",
     "retry": "Coba lagi",
     "pdfPage": "Halaman {{page}} dari {{total}}",
-    "pdfTruncated": "Hanya {{pages}} halaman pertama yang ditampilkan."
+    "pdfTruncated": "Hanya {{pages}} halaman pertama yang ditampilkan.",
+    "expand": "Tampilan lebih besar"
   },
   "artifact": {
     "title": "File siap",

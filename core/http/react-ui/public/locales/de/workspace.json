@@ -829,8 +829,6 @@
     "noText": "Diese Datei enthält keinen Text.",
     "slide": "Folie {{n}}",
     "notes": "Sprechernotizen",
-    "pdfTitle": "PDF {{name}}",
-    "pdfFallback": "Wenn das PDF hier nicht erscheint, lade es herunter.",
     "htmlTitle": "Vorschau von {{name}}",
     "imageFailed": "Das Bild konnte nicht angezeigt werden.",
     "zoomIn": "In voller Größe zeigen",
@@ -843,7 +841,8 @@
     "officeTooLarge": "Diese Datei ist größer als {{size}} und zu groß zum Zeichnen, stattdessen wird der Text angezeigt.",
     "slideOf": "Folie {{n}} von {{total}}",
     "prevSlide": "Vorherige Folie",
-    "nextSlide": "Nächste Folie"
+    "nextSlide": "Nächste Folie",
+    "expand": "Vollbild"
   },
   "managed": {
     "group": "Von LocalAI verwaltet",

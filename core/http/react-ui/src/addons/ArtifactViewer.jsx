@@ -1,4 +1,4 @@
-import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Suspense, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { addonsApi } from '../utils/addonsClient'
 import { apiUrl } from '../utils/basePath'
@@ -8,7 +8,13 @@ import ArtifactCard from './ArtifactCard'
 import { artifactDownloadPath, artifactFacts, artifactStatusPath, validArtifactId } from './artifactFacts'
 import { AUTO_VIDEO, MAX_PDF, MAX_TEXT, leftMessage, mockDocument } from './artifactViewerModel'
 import PdfPages from './PdfPages'
+import { viewerKind } from '../utils/viewerModel'
+import { lazyWithReload } from '../utils/chunkReload'
 import './artifactViewer.css'
+
+// The large viewer, drawn here and not by the app's one host: it goes when this
+// file is withdrawn, refused or expired, with the bytes it shows.
+const FileViewer = lazyWithReload(() => import('../components/viewer/FileViewer'))
 
 const REFUSED = new Set([401, 403, 404, 410])
 const BUSY_RETRIES = 3
@@ -146,6 +152,7 @@ function FileView({ record, view, onGone }) {
   const [got, setGot] = useState(0)
   const [problem, setProblem] = useState('')
   const [saving, setSaving] = useState('idle')
+  const [expanded, setExpanded] = useState(false)
   const lifetime = useRef(null)
 
   useEffect(() => {
@@ -268,6 +275,19 @@ function FileView({ record, view, onGone }) {
       )}
       {problem === 'broken' && <p className="ao-viewer__note" role="alert" data-testid="artifact-viewer-broken">{t('artifactViewer.broken')}</p>}
       {problem === 'left' && <p className="ao-viewer__note" role="alert" data-testid="artifact-viewer-left">{t('artifactViewer.left')}</p>}
+      {shown && ['image', 'pdf', 'text'].includes(kind) && (
+        <div className="ao-viewer__tools">
+          <Button variant="ghost" size="sm" icon="maximize" data-testid="artifact-viewer-expand" onClick={() => setExpanded(true)}>{t('artifactViewer.expand')}</Button>
+        </div>
+      )}
+      {expanded && shown && (
+        <Suspense fallback={null}>
+          <FileViewer
+            items={[{ key: record.id, name: record.name, size: record.size || 0, mime: type, kind: kind === 'text' ? 'doc' : viewerKind(record.name, type), src: shown.url, data: shown.data, code: shown.text }]}
+            index={0} onClose={() => setExpanded(false)} onDownload={save}
+          />
+        </Suspense>
+      )}
       {kind === 'image' && shown && (
         <img className="ao-viewer__image" src={shown.url} alt={record.name} data-testid="artifact-viewer-image" onError={() => setProblem('broken')} />
       )}

@@ -829,8 +829,6 @@
     "noText": "Ce fichier ne contient pas de texte à afficher.",
     "slide": "Diapositive {{n}}",
     "notes": "Notes de l’orateur",
-    "pdfTitle": "PDF {{name}}",
-    "pdfFallback": "Si le PDF ne s’affiche pas ici, téléchargez-le.",
     "htmlTitle": "Aperçu de {{name}}",
     "imageFailed": "L’image n’a pas pu être affichée.",
     "zoomIn": "Afficher en taille réelle",
@@ -843,7 +841,8 @@
     "officeTooLarge": "Ce fichier dépasse {{size}} et est trop volumineux pour être dessiné, le texte est affiché à la place.",
     "slideOf": "Diapositive {{n}} sur {{total}}",
     "prevSlide": "Diapositive précédente",
-    "nextSlide": "Diapositive suivante"
+    "nextSlide": "Diapositive suivante",
+    "expand": "Plein écran"
   },
   "managed": {
     "group": "Géré par LocalAI",

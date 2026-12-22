@@ -655,7 +655,8 @@
       "filter": "Filtrar arquivos",
       "none": "Nenhum arquivo corresponde.",
       "showMore": "Mostrar mais arquivos"
-    }
+    },
+    "expand": "Tela cheia"
   },
   "meter": {
     "usedOf": "{{used}} / {{limit}} tokens ({{pct}}%)",
