@@ -99,7 +99,10 @@ func applyOllamaOptions(opts *schema.OllamaOptions, cfg *config.ModelConfig) {
 
 // applyOllamaFormat constrains the reply as Ollama's `format` asks: "json"
 // for any JSON value, or a JSON schema object the reply must follow. It builds
-// the same grammars as response_format on /v1/chat/completions.
+// the same grammars as response_format on /v1/chat/completions, and hands the
+// backend the same response_format, so llama.cpp with jinja lets a thinking
+// model reason before the JSON constraint applies. Ollama tools are not passed
+// to the backend, so there is no tool grammar to conflict with it.
 func applyOllamaFormat(format any, cfg *config.ModelConfig) error {
 	switch f := format.(type) {
 	case nil:
@@ -109,7 +112,7 @@ func applyOllamaFormat(format any, cfg *config.ModelConfig) error {
 		case "":
 			return nil
 		case "json":
-			cfg.Grammar = functions.JSONBNF
+			setOllamaResponseFormat(cfg, functions.JSONBNF, map[string]any{"type": "json_object"})
 			return nil
 		}
 	case map[string]any:
@@ -128,10 +131,21 @@ func applyOllamaFormat(format any, cfg *config.ModelConfig) error {
 		if err != nil {
 			return fmt.Errorf("format: cannot build a grammar from the JSON schema: %w", err)
 		}
-		cfg.Grammar = grammar
+		setOllamaResponseFormat(cfg, grammar, map[string]any{
+			"type":        "json_schema",
+			"json_schema": map[string]any{"schema": f},
+		})
 		return nil
 	}
 	return errors.New(`format must be "json" or a JSON schema object`)
+}
+
+// setOllamaResponseFormat sets the grammar together with the response_format it
+// was built from.
+func setOllamaResponseFormat(cfg *config.ModelConfig, grammar string, responseFormat map[string]any) {
+	cfg.Grammar = grammar
+	cfg.ResponseFormatMap = responseFormat
+	cfg.ResponseFormatGrammar = true
 }
 
 // ollamaMessagesToOpenAI converts Ollama messages to OpenAI-compatible messages

@@ -23,11 +23,14 @@ import (
 var _ = Describe("Ollama format", func() {
 	var gotGrammar string
 	var called bool
+	var gotResponseFormat map[string]any
+	var gotFromResponseFormat bool
 
 	BeforeEach(func() {
 		original := backend.ModelInferenceFunc
 		DeferCleanup(func() { backend.ModelInferenceFunc = original })
 		gotGrammar, called = "", false
+		gotResponseFormat, gotFromResponseFormat = nil, false
 		backend.ModelInferenceFunc = func(
 			ctx context.Context, prompt string, messages schema.Messages,
 			images, videos, audios []string, loader *model.ModelLoader,
@@ -36,6 +39,7 @@ var _ = Describe("Ollama format", func() {
 			logprobs, topLogprobs *int, logitBias map[string]float64, metadata map[string]string,
 		) (func() (backend.LLMResponse, error), error) {
 			gotGrammar, called = cfg.Grammar, true
+			gotResponseFormat, gotFromResponseFormat = cfg.ResponseFormatMap, cfg.ResponseFormatGrammar
 			return func() (backend.LLMResponse, error) {
 				return backend.LLMResponse{Response: "{}"}, nil
 			}, nil
@@ -79,6 +83,8 @@ var _ = Describe("Ollama format", func() {
 		func(path string) {
 			Expect(call(path, "json").Code).To(Equal(200))
 			Expect(gotGrammar).To(Equal(functions.JSONBNF))
+			Expect(gotFromResponseFormat).To(BeTrue())
+			Expect(gotResponseFormat).To(Equal(map[string]any{"type": "json_object"}))
 		},
 		Entry("chat", "/api/chat"),
 		Entry("generate", "/api/generate"),
@@ -94,6 +100,11 @@ var _ = Describe("Ollama format", func() {
 			}
 			Expect(call(path, format).Code).To(Equal(200))
 			Expect(gotGrammar).To(ContainSubstring("capital"))
+			Expect(gotFromResponseFormat).To(BeTrue())
+			Expect(gotResponseFormat).To(Equal(map[string]any{
+				"type":        "json_schema",
+				"json_schema": map[string]any{"schema": format},
+			}))
 		},
 		Entry("chat", "/api/chat"),
 		Entry("generate", "/api/generate"),
@@ -104,6 +115,7 @@ var _ = Describe("Ollama format", func() {
 			Expect(call(path, nil).Code).To(Equal(200))
 			Expect(called).To(BeTrue())
 			Expect(gotGrammar).To(BeEmpty())
+			Expect(gotFromResponseFormat).To(BeFalse())
 		},
 		Entry("chat", "/api/chat"),
 		Entry("generate", "/api/generate"),
