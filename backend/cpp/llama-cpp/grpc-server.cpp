@@ -384,6 +384,15 @@ static void apply_backend_sampling(TaskParams & p, int n_parallel) {
     }
     chain.probabilities = s.n_probs > 0;
     req.greedy_chain = llama_grpc::backend_sampling_greedy_chain(chain);
+    if (std::getenv("LLAMA_LOCALAI_HOSTPROF")) {
+        static std::atomic<int> shown{0};
+        if (shown.fetch_add(1) < 3) {
+            fprintf(stderr, "bs-decision: greedy_pick=%d pen=%d dry=%d xtc=%d typ=%d nsig=%d miro=%d adp=%d bias=%d(n=%zu) probs=%d gram=%d rb=%d preprobs=%d greedy_chain=%d active=%d temp=%g top_k=%d\n",
+                    chain.greedy_pick, chain.penalties, chain.dry, chain.xtc, chain.typical, chain.top_n_sigma, chain.mirostat,
+                    chain.adaptive_p, chain.logit_bias, s.logit_bias.size(), chain.probabilities, req.grammar, req.reasoning_budget,
+                    req.pre_sampling_probs, req.greedy_chain, completions_in_flight.load(), (double) s.temp, (int) s.top_k);
+        }
+    }
 
     int active = completions_in_flight.load();
     if (n_parallel > 0) {

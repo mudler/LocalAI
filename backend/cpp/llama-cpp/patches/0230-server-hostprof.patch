@@ -13,7 +13,7 @@ The counters live in hostprof.h next to the other LocalAI headers. With the
 switch off each hook is one branch on a static flag. No output changes.
 
 diff --git a/src/llama-context.cpp b/src/llama-context.cpp
-index 5fb1b20..fa7dc2d 100644
+index 5fb1b20..af94a77 100644
 --- a/src/llama-context.cpp
 +++ b/src/llama-context.cpp
 @@ -14,6 +14,7 @@
@@ -52,7 +52,7 @@ index 5fb1b20..fa7dc2d 100644
          arena.allocated = false;
          if (on_main) {
              gf_res_prev_active = nullptr;
-@@ -2214,17 +2224,27 @@ llm_graph_result * llama_context::process_ubatch(const llama_ubatch & ubatch, ll
+@@ -2214,6 +2224,10 @@ llm_graph_result * llama_context::process_ubatch(const llama_ubatch & ubatch, ll
          }
      }
  
@@ -63,16 +63,14 @@ index 5fb1b20..fa7dc2d 100644
      // set the input data for the input tensors
      {
          //const auto t_start_us = ggml_time_us();
- 
-         // FIXME this call causes a crash if any model inputs were not used in the graph and were therefore not allocated
-         res->set_inputs(&ubatch);
-+        if (ctxprof::on()) {
-+            ctxprof::mark(ctxprof::CT_INPUTS); // LocalAI: hostprof
-+        }
- 
+@@ -2224,7 +2238,14 @@ llm_graph_result * llama_context::process_ubatch(const llama_ubatch & ubatch, ll
          //LLAMA_LOG_INFO("graph set inputs time: %.3f ms\n", (ggml_time_us() - t_start_us)/1000.0);
      }
  
++    if (ctxprof::on()) {
++        ctxprof::mark(ctxprof::CT_INPUTS); // LocalAI: hostprof
++    }
++
      const auto status = graph_compute(res->get_gf(), ubatch.n_tokens > 1, sched_ub);
 +    if (ctxprof::on()) {
 +        ctxprof::mark(ctxprof::CT_COMPUTE); // LocalAI: hostprof
@@ -80,7 +78,7 @@ index 5fb1b20..fa7dc2d 100644
      if (status != GGML_STATUS_SUCCESS) {
          LLAMA_LOG_ERROR("%s: failed to compute graph, compute status: %d\n", __func__, status);
          ret = status;
-@@ -2532,6 +2552,10 @@ int llama_decode_greedy_rows(llama_context * ctx, const llama_batch_ext & batch,
+@@ -2532,6 +2553,10 @@ int llama_decode_greedy_rows(llama_context * ctx, const llama_batch_ext & batch,
  }
  
  int llama_context::decode(const llama_batch_ext & batch_inp, llama_greedy_rows * greedy) {
@@ -91,7 +89,7 @@ index 5fb1b20..fa7dc2d 100644
      if (!memory) {
          LLAMA_LOG_DEBUG("%s: cannot decode batches with this context (calling encode() instead)\n", __func__);
          return encode(batch_inp);
-@@ -2980,6 +3004,9 @@ int llama_context::decode(const llama_batch_ext & batch_inp, llama_greedy_rows *
+@@ -2980,6 +3005,9 @@ int llama_context::decode(const llama_batch_ext & batch_inp, llama_greedy_rows *
  
          n_outputs_prev += n_outputs;
          n_tokens_prev  += ubatch.n_tokens;
@@ -101,7 +99,7 @@ index 5fb1b20..fa7dc2d 100644
      } while (mctx->next());
  
      if (layer_inp_dev && ev_layer_inp_written) {
-@@ -3059,6 +3086,10 @@ int llama_context::decode(const llama_batch_ext & batch_inp, llama_greedy_rows *
+@@ -3059,6 +3087,10 @@ int llama_context::decode(const llama_batch_ext & batch_inp, llama_greedy_rows *
      // wait for the computation to finish (automatically done when obtaining the model output)
      //synchronize();
  
