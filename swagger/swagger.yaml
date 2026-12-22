@@ -3283,14 +3283,14 @@ definitions:
     type: object
   enginesettings.Capability:
     enum:
-    - drafting
     - command-line
     - tensor-placement
+    - drafting
     type: string
     x-enum-varnames:
-    - CapabilityDrafting
     - CapabilityCommandLine
     - CapabilityTensorPlacement
+    - CapabilityDrafting
   enginesettings.Choice:
     properties:
       doc:
@@ -24053,6 +24053,10 @@ definitions:
       queued_reason:
         description: QueuedReason says why a queued item waits.
         type: string
+      resolved:
+        description: Resolved is derived for the reader. The recorded phase and error
+          remain historical.
+        type: boolean
       retryable:
         type: boolean
       title:

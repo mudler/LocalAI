@@ -33813,14 +33813,14 @@ const docTemplate = `{
         "enginesettings.Capability": {
             "type": "string",
             "enum": [
-                "drafting",
                 "command-line",
-                "tensor-placement"
+                "tensor-placement",
+                "drafting"
             ],
             "x-enum-varnames": [
-                "CapabilityDrafting",
                 "CapabilityCommandLine",
-                "CapabilityTensorPlacement"
+                "CapabilityTensorPlacement",
+                "CapabilityDrafting"
             ]
         },
         "enginesettings.Choice": {
@@ -60607,6 +60607,10 @@ const docTemplate = `{
                 "queued_reason": {
                     "description": "QueuedReason says why a queued item waits.",
                     "type": "string"
+                },
+                "resolved": {
+                    "description": "Resolved is derived for the reader. The recorded phase and error remain historical.",
+                    "type": "boolean"
                 },
                 "retryable": {
                     "type": "boolean"
