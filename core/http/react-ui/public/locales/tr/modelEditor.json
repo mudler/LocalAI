@@ -103,6 +103,7 @@
             "options_cache_ram": "Prompt önbellek belleği (MiB)",
             "options_mmproj_use_gpu": "Görüntü projektörü GPU'da",
             "options_backend_sampling_min_slots": "GPU örnekleme için en az slot",
+            "options_backend_sampling_greedy_max_slots": "GPU örnekleme için en çok slot (greedy istek)",
             "options_context_shift": "Bağlam kaydırma",
             "options_cont_batching": "Sürekli batch",
             "options_kv_unified": "Birleşik KV önbelleği",
@@ -224,6 +225,7 @@
                 "direct_io": "Doğrudan G/Ç"
             },
             "backend_sampling": {
+                "default": "Varsayılan",
                 "off": "Kapalı",
                 "auto": "Otomatik",
                 "on": "Açık"
@@ -642,7 +644,8 @@
         },
         "choiceHints": {
             "backend_sampling": {
-                "off": "Token'ları CPU'da örnekle. Dosyaya hiçbir şey yazılmaz.",
+                "default": "Greedy bir istek tek başına çalışırken token'ları GPU'da, aksi halde CPU'da örnekle. Dosyaya hiçbir şey yazılmaz.",
+                "off": "Token'ları her zaman CPU'da örnekle.",
                 "auto": "Model birkaç paralel istekle bir GPU'da çalıştığında ve istek grammar ya da logprobs gerektirmediğinde GPU örneklemesini kullan.",
                 "on": "Token'ları GPU'da örnekle. Çok sayıda paralel istekte daha hızlıdır. Grammar, akıl yürütme bütçesi ya da logprobs kullanan isteklerde kendiliğinden kapanır."
             },

@@ -126,8 +126,9 @@ with a warning.
 | Keep other chats responsive while long prompts are read | Default (no entry), On or Off: `options: [prefill_budget:auto]` or `prefill_budget:0`. While it is on, the tokens per step box writes `prefill_budget:N` (also read as `max_prefill_tokens`) |
 | KV pool tokens | `options: [kv_pool_tokens:N]` |
 | Output reserve | `options: [kv_output_reserve:N]` (default 256) |
-| GPU sampling | `options: [backend_sampling:auto]` or `options: [backend_sampling:on]` |
+| GPU sampling | no entry (default), `options: [backend_sampling:off]`, `backend_sampling:auto` or `backend_sampling:on` |
 | GPU sampling minimum slots | `options: [backend_sampling_min_slots:N]` (default 16) |
+| GPU sampling, most slots for a greedy request | `options: [backend_sampling_greedy_max_slots:N]` (default 1) |
 | Grammar engine | `options: [grammar_engine:auto]`, `gbnf` or `llguidance` (default auto; `llguidance` also covers the tool-call grammars of the chat template) |
 | Recurrent state snapshots | `options: [n_rs_seq:N]` (also read as `rs_seq`) |
 | Disk streaming | `options: [fit_stream:off]` (`auto`, `on` or `off`; the default is `auto`, and the default of the whole instance is the environment variable `LOCALAI_FIT_STREAM`) |
@@ -142,7 +143,8 @@ This policy uses the existing host reserve (2 GiB), cgroup-v2 headroom where ava
 
 | Choice | Model YAML | What it does |
 |---|---|---|
-| **Off** (default) | no entry | Tokens are sampled on the CPU. |
+| **Default** | no entry | A greedy request (temperature 0, or top-k 1) with no grammar, logit bias, penalty or reasoning budget is sampled on the GPU while it runs alone. Every other request is sampled on the CPU. |
+| **Off** | `backend_sampling:off` | Tokens are always sampled on the CPU. |
 | **Auto** | `backend_sampling:auto` | Use GPU sampling when the model runs on a GPU with several parallel requests and the request does not need grammar or logprobs. |
 | **On** | `backend_sampling:on` | Sample tokens on the GPU. Faster with many parallel requests. Turned off automatically for requests that use a grammar, a reasoning budget or logprobs. |
 

@@ -109,6 +109,7 @@
       "options_prompt_cache_disk_critical_free_mib": "ক্যাশের জন্য সংকটজনক খালি জায়গা (MiB)",
       "options_mmproj_use_gpu": "GPU-তে ভিশন প্রজেক্টর",
       "options_backend_sampling_min_slots": "GPU স্যাম্পলিংয়ের ন্যূনতম স্লট",
+      "options_backend_sampling_greedy_max_slots": "GPU স্যাম্পলিংয়ের সর্বোচ্চ স্লট (গ্রিডি অনুরোধ)",
       "options_grammar_engine": "ব্যাকরণ ইঞ্জিন",
       "options_context_shift": "কনটেক্সট শিফট",
       "options_cont_batching": "অবিরাম ব্যাচিং",
@@ -224,6 +225,7 @@
         "direct_io": "ডিরেক্ট I/O"
       },
       "backend_sampling": {
+        "default": "ডিফল্ট",
         "off": "বন্ধ",
         "auto": "স্বয়ংক্রিয়",
         "on": "চালু"
@@ -500,7 +502,8 @@
     },
     "choiceHints": {
       "backend_sampling": {
-        "off": "CPU-তে টোকেন স্যাম্পল করে। ফাইলে কিছু লেখা হয় না।",
+        "default": "গ্রিডি অনুরোধ একা চললে GPU-তে, অন্যথায় CPU-তে টোকেন স্যাম্পল করে। ফাইলে কিছু লেখা হয় না।",
+        "off": "সবসময় CPU-তে টোকেন স্যাম্পল করে।",
         "auto": "মডেল যখন একাধিক সমান্তরাল অনুরোধসহ GPU-তে চলে এবং অনুরোধে গ্রামার বা logprobs লাগে না, তখন GPU স্যাম্পলিং ব্যবহার করে।",
         "on": "GPU-তে টোকেন স্যাম্পল করে। অনেক সমান্তরাল অনুরোধে দ্রুত। গ্রামার, রিজনিং বাজেট বা logprobs ব্যবহার করা অনুরোধে নিজে থেকে বন্ধ হয়।"
       },

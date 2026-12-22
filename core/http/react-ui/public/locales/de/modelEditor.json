@@ -73,6 +73,7 @@
             "options_prompt_cache_disk_critical_free_mib": "Kritischer freier Speicher für den Cache (MiB)",
             "options_mmproj_use_gpu": "Vision-Projektor auf der GPU",
             "options_backend_sampling_min_slots": "Mindest-Slots für GPU-Sampling",
+            "options_backend_sampling_greedy_max_slots": "Höchstzahl Slots für GPU-Sampling (Greedy-Anfrage)",
             "options_grammar_engine": "Grammatik-Engine",
             "options_context_shift": "Kontextverschiebung",
             "options_cont_batching": "Kontinuierliches Batching",
@@ -188,6 +189,7 @@
                 "direct_io": "Direkte E/A"
             },
             "backend_sampling": {
+                "default": "Standard",
                 "off": "Aus",
                 "auto": "Automatisch",
                 "on": "An"
@@ -464,7 +466,8 @@
         },
         "choiceHints": {
             "backend_sampling": {
-                "off": "Tokens auf der CPU sampeln. In die Datei wird nichts geschrieben.",
+                "default": "Tokens für eine Greedy-Anfrage auf der GPU sampeln, solange sie allein läuft, sonst auf der CPU. In die Datei wird nichts geschrieben.",
+                "off": "Tokens immer auf der CPU sampeln.",
                 "auto": "GPU-Sampling nutzen, wenn das Modell auf einer GPU mit mehreren parallelen Anfragen läuft und die Anfrage keine Grammatik und keine Logprobs braucht.",
                 "on": "Tokens auf der GPU sampeln. Schneller bei vielen parallelen Anfragen. Wird für Anfragen mit Grammatik, Reasoning-Budget oder Logprobs automatisch abgeschaltet."
             },

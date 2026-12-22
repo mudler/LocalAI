@@ -73,6 +73,7 @@
             "options_prompt_cache_disk_critical_free_mib": "Espace libre critique pour le cache (Mio)",
             "options_mmproj_use_gpu": "Projecteur de vision sur GPU",
             "options_backend_sampling_min_slots": "Slots minimum pour l'échantillonnage GPU",
+            "options_backend_sampling_greedy_max_slots": "Slots maximum pour l'échantillonnage GPU (requête greedy)",
             "options_grammar_engine": "Moteur de grammaire",
             "options_context_shift": "Décalage du contexte",
             "options_cont_batching": "Batching continu",
@@ -188,6 +189,7 @@
                 "direct_io": "E/S directes"
             },
             "backend_sampling": {
+                "default": "Par défaut",
                 "off": "Désactivé",
                 "auto": "Auto",
                 "on": "Activé"
@@ -464,7 +466,8 @@
         },
         "choiceHints": {
             "backend_sampling": {
-                "off": "Échantillonne les tokens sur le CPU. Rien n'est écrit dans le fichier.",
+                "default": "Échantillonne les tokens sur le GPU pour une requête greedy tant qu'elle tourne seule, sinon sur le CPU. Rien n'est écrit dans le fichier.",
+                "off": "Échantillonne toujours les tokens sur le CPU.",
                 "auto": "Utilise l'échantillonnage sur GPU quand le modèle tourne sur un GPU avec plusieurs requêtes en parallèle et que la requête n'a besoin ni de grammaire ni de logprobs.",
                 "on": "Échantillonne les tokens sur le GPU. Plus rapide avec de nombreuses requêtes en parallèle. Désactivé automatiquement pour les requêtes avec une grammaire, un budget de raisonnement ou des logprobs."
             },

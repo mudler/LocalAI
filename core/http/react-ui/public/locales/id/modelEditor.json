@@ -109,6 +109,7 @@
             "options_prompt_cache_disk_critical_free_mib": "Ruang kosong kritis untuk cache (MiB)",
             "options_mmproj_use_gpu": "Proyektor visi di GPU",
             "options_backend_sampling_min_slots": "Slot minimum untuk sampling GPU",
+            "options_backend_sampling_greedy_max_slots": "Slot maksimum untuk sampling GPU (permintaan greedy)",
             "options_grammar_engine": "Mesin tata bahasa",
             "options_context_shift": "Pergeseran konteks",
             "options_cont_batching": "Batching berkelanjutan",
@@ -224,6 +225,7 @@
                 "direct_io": "I/O langsung"
             },
             "backend_sampling": {
+                "default": "Bawaan",
                 "off": "Mati",
                 "auto": "Otomatis",
                 "on": "Nyala"
@@ -500,7 +502,8 @@
         },
         "choiceHints": {
             "backend_sampling": {
-                "off": "Sampling token di CPU. Tidak ada yang ditulis ke file.",
+                "default": "Sampling token di GPU untuk permintaan greedy selama berjalan sendiri, selain itu di CPU. Tidak ada yang ditulis ke file.",
+                "off": "Selalu sampling token di CPU.",
                 "auto": "Gunakan sampling GPU saat model berjalan di GPU dengan beberapa permintaan paralel dan permintaan tidak butuh grammar atau logprobs.",
                 "on": "Sampling token di GPU. Lebih cepat dengan banyak permintaan paralel. Dimatikan otomatis untuk permintaan yang memakai grammar, anggaran penalaran, atau logprobs."
             },

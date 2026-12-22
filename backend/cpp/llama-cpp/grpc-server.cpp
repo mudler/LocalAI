@@ -244,6 +244,8 @@ static bool                    loop_exited = false;
 // backend_sampling:auto needs to decide per request. See backend_sampling.h.
 static llama_grpc::backend_sampling_mode backend_sampling_option = llama_grpc::backend_sampling_mode::off;
 static bool backend_sampling_option_set = false;
+// The option is unset: the default policy is automatic, for greedy requests only.
+static bool backend_sampling_implicit = false;
 static llama_grpc::backend_sampling_model backend_sampling_auto_model;
 
 // grammar_engine of the loaded model (one per process). See grammar_engine.h.
@@ -291,6 +293,13 @@ struct completion_in_flight {
 // configure_backend_sampling records, at load, what backend_sampling:auto
 // needs to know about the model.
 static void configure_backend_sampling(const common_params & params) {
+    // No option: a greedy request with a plain chain is sampled on the backend
+    // while few requests run (backend_sampling.h). A raw -bs flag already
+    // asked for it on every request, and backend_sampling:off keeps the CPU.
+    if (backend_sampling_implicit && !params.sampling.backend_sampling) {
+        backend_sampling_option = llama_grpc::backend_sampling_mode::automatic;
+        backend_sampling_auto_model.greedy_only = true;
+    }
     if (backend_sampling_option == llama_grpc::backend_sampling_mode::on) {
         LOG_INF("backend_sampling: on\n");
     }
@@ -319,10 +328,11 @@ static void configure_backend_sampling(const common_params & params) {
     }
     backend_sampling_auto_model.gpu_offload  = has_gpu && params.n_gpu_layers != 0;
     backend_sampling_auto_model.tensor_split = params.split_mode == LLAMA_SPLIT_MODE_TENSOR;
-    LOG_INF("backend_sampling: auto (GPU offload: %s, tensor split: %s, min slots: %d)\n",
+    LOG_INF("backend_sampling: %s (GPU offload: %s, tensor split: %s, min slots: %d, greedy up to %d slots)\n",
+            backend_sampling_auto_model.greedy_only ? "greedy requests" : "auto",
             backend_sampling_auto_model.gpu_offload ? "yes" : "no",
             backend_sampling_auto_model.tensor_split ? "yes" : "no",
-            backend_sampling_auto_model.min_slots);
+            backend_sampling_auto_model.min_slots, backend_sampling_auto_model.greedy_max_slots);
 }
 
 // apply_backend_sampling sets the backend_sampling flag of one task under
@@ -350,6 +360,23 @@ static void apply_backend_sampling(TaskParams & p, int n_parallel) {
     // The server samples on the CPU when it must report probabilities from
     // before sampling.
     req.pre_sampling_probs = s.n_probs > 0 && !p.post_sampling_probs;
+
+    // The chain picks the maximum and nothing before the pick changes it.
+    // The condition for the pick is the one of common_sampler_init.
+    llama_grpc::backend_sampling_chain chain;
+    chain.greedy_pick = !s.samplers.empty() &&
+        ((s.samplers.back() == COMMON_SAMPLER_TYPE_TEMPERATURE && s.temp == 0.0f && s.dynatemp_range == 0.0f) ||
+         (s.samplers.back() == COMMON_SAMPLER_TYPE_TOP_K && s.top_k == 1));
+    chain.penalties     = s.penalty_last_n != 0 && (s.penalty_repeat != 1.0f || s.penalty_freq != 0.0f || s.penalty_present != 0.0f);
+    chain.dry           = s.dry_multiplier != 0.0f;
+    chain.xtc           = s.xtc_probability > 0.0f;
+    chain.typical       = s.typ_p < 1.0f;
+    chain.top_n_sigma   = s.top_n_sigma >= 0.0f;
+    chain.mirostat      = s.mirostat != 0;
+    chain.adaptive_p    = s.adaptive_target >= 0.0f;
+    chain.logit_bias    = !s.logit_bias.empty();
+    chain.probabilities = s.n_probs > 0;
+    req.greedy_chain = llama_grpc::backend_sampling_greedy_chain(chain);
 
     int active = completions_in_flight.load();
     if (n_parallel > 0) {
@@ -1169,6 +1196,7 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
 
     backend_sampling_option = llama_grpc::backend_sampling_mode::off;
     backend_sampling_option_set = false;
+    backend_sampling_implicit = false;
     grammar_engine_option = llama_grpc::grammar_engine::automatic;
     backend_sampling_auto_model = llama_grpc::backend_sampling_model{};
     std::string grammar_max_repetition_option;
@@ -2116,6 +2144,12 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
             } else {
                 fprintf(stderr, "grammar_engine: ignoring invalid value '%s' (expected auto, gbnf or llguidance)\n", optval_str.c_str());
             }
+        } else if (!strcmp(optname, "backend_sampling_greedy_max_slots")) {
+            try {
+                backend_sampling_auto_model.greedy_max_slots = std::max(0, std::stoi(optval_str));
+            } catch (const std::exception &) {
+                fprintf(stderr, "backend_sampling_greedy_max_slots: ignoring invalid value '%s'\n", optval_str.c_str());
+            }
         } else if (!strcmp(optname, "backend_sampling_min_slots")) {
             try {
                 backend_sampling_auto_model.min_slots = std::max(1, std::stoi(optval_str));
@@ -2175,6 +2209,7 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
         }
     }
 
+    backend_sampling_implicit = !backend_sampling_option_set;
     if (backend_sampling_option_set) {
 #if LOCALAI_HAS_BACKEND_SAMPLING
         // on samples every request on the backend. auto starts from off and

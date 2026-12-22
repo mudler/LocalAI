@@ -109,6 +109,7 @@
       "options_prompt_cache_disk_critical_free_mib": "缓存临界可用空间 (MiB)",
       "options_mmproj_use_gpu": "视觉投影器使用 GPU",
       "options_backend_sampling_min_slots": "GPU 采样最少槽位",
+      "options_backend_sampling_greedy_max_slots": "GPU 采样最多槽位（贪心请求）",
       "options_grammar_engine": "语法引擎",
       "options_context_shift": "上下文平移",
       "options_cont_batching": "连续批处理",
@@ -224,6 +225,7 @@
         "direct_io": "直接 I/O"
       },
       "backend_sampling": {
+        "default": "默认",
         "off": "关",
         "auto": "自动",
         "on": "开"
@@ -500,7 +502,8 @@
     },
     "choiceHints": {
       "backend_sampling": {
-        "off": "在 CPU 上采样 token。不向文件写入任何内容。",
+        "default": "贪心请求单独运行时在 GPU 上采样 token，其他情况在 CPU 上采样。不向文件写入任何内容。",
+        "off": "始终在 CPU 上采样 token。",
         "auto": "当模型在 GPU 上运行且有多个并行请求，并且请求不需要语法约束或 logprobs 时，使用 GPU 采样。",
         "on": "在 GPU 上采样 token。并行请求多时更快。对使用语法约束、推理预算或 logprobs 的请求会自动关闭。"
       },

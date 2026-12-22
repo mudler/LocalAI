@@ -73,6 +73,7 @@
             "options_prompt_cache_disk_critical_free_mib": "캐시 위험 여유 공간(MiB)",
             "options_mmproj_use_gpu": "GPU 비전 프로젝터",
             "options_backend_sampling_min_slots": "GPU 샘플링 최소 슬롯",
+            "options_backend_sampling_greedy_max_slots": "GPU 샘플링 최대 슬롯 (탐욕 요청)",
             "options_grammar_engine": "문법 엔진",
             "options_context_shift": "컨텍스트 이동",
             "options_cont_batching": "연속 배칭",
@@ -188,6 +189,7 @@
                 "direct_io": "직접 I/O"
             },
             "backend_sampling": {
+                "default": "기본값",
                 "off": "끔",
                 "auto": "자동",
                 "on": "켬"
@@ -464,7 +466,8 @@
         },
         "choiceHints": {
             "backend_sampling": {
-                "off": "CPU에서 토큰을 샘플링합니다. 파일에는 아무것도 쓰지 않습니다.",
+                "default": "탐욕(greedy) 요청이 혼자 실행되는 동안에는 GPU에서, 그 밖에는 CPU에서 토큰을 샘플링합니다. 파일에는 아무것도 쓰지 않습니다.",
+                "off": "항상 CPU에서 토큰을 샘플링합니다.",
                 "auto": "모델이 여러 병렬 요청과 함께 GPU에서 실행되고 요청에 문법이나 logprobs가 필요 없을 때 GPU 샘플링을 사용합니다.",
                 "on": "GPU에서 토큰을 샘플링합니다. 병렬 요청이 많을 때 더 빠릅니다. 문법, 추론 예산 또는 logprobs를 쓰는 요청에서는 자동으로 꺼집니다."
             },

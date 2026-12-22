@@ -104,12 +104,12 @@ var flags = []es.Flag{
 	},
 	// GPU sampling is read by LocalAI's llama.cpp backend as a plain option.
 	// A backend without it ignores the entry. The editor draws it as the
-	// backendSampling combined control: Off (no entry), Auto, On.
+	// backendSampling combined control: Default (no entry), Off, Auto, On.
 	{
 		Key: "backend_sampling", Target: es.TargetOption, Path: "options", Option: "backend_sampling",
-		Type: es.TypeEnum, Enum: []string{"off", "auto", "on"}, Default: "off", Group: GroupSpeed, LocalAIOnly: true,
+		Type: es.TypeEnum, Enum: []string{"off", "auto", "on"}, Default: "GPU for a greedy request that runs alone", Group: GroupSpeed, LocalAIOnly: true,
 		OptionAliases: []string{"gpu_sampling"},
-		Doc: "Sample tokens on the GPU. off: on the CPU. auto: on the GPU when the model runs on a GPU with several parallel requests " +
+		Doc: "Sample tokens on the GPU. Without the entry: on the GPU for a greedy request that runs alone, on the CPU otherwise. off: always on the CPU. auto: on the GPU when the model runs on a GPU with several parallel requests " +
 			"and the request does not need grammar or logprobs. on: always on the GPU, turned off for a request with a grammar, a reasoning budget or logprobs.",
 	},
 	// Paged serving is a patch of LocalAI's llama.cpp backend, not a
@@ -306,7 +306,12 @@ var flags = []es.Flag{
 	{
 		Key: "backend_sampling_min_slots", Target: es.TargetOption, Path: "options", Option: "backend_sampling_min_slots",
 		Type: es.TypeInt, Min: es.F64(1), Default: "16", Group: GroupAdvanced, LocalAIOnly: true,
-		Doc: "With GPU sampling on Auto: the fewest parallel requests that turn GPU sampling on.",
+		Doc: "With GPU sampling on Auto: the fewest parallel requests that turn GPU sampling on for any request.",
+	},
+	{
+		Key: "backend_sampling_greedy_max_slots", Target: es.TargetOption, Path: "options", Option: "backend_sampling_greedy_max_slots",
+		Type: es.TypeInt, Min: es.F64(0), Default: "1", Group: GroupAdvanced, LocalAIOnly: true,
+		Doc: "With GPU sampling on Default or Auto: the most parallel requests while a greedy request is sampled on the GPU. 0 turns this rule off.",
 	},
 	{
 		Key: "context_shift", Target: es.TargetOption, Path: "options", Option: "context_shift",

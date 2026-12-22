@@ -109,6 +109,7 @@
       "options_prompt_cache_disk_critical_free_mib": "Espaço livre crítico para o cache (MiB)",
       "options_mmproj_use_gpu": "Projetor de visão na GPU",
       "options_backend_sampling_min_slots": "Slots mínimos para amostragem na GPU",
+      "options_backend_sampling_greedy_max_slots": "Slots máximos para amostragem na GPU (requisição greedy)",
       "options_grammar_engine": "Motor de gramática",
       "options_context_shift": "Deslocamento de contexto",
       "options_cont_batching": "Batching contínuo",
@@ -224,6 +225,7 @@
         "direct_io": "E/S direta"
       },
       "backend_sampling": {
+        "default": "Padrão",
         "off": "Desligada",
         "auto": "Automática",
         "on": "Ligada"
@@ -500,7 +502,8 @@
     },
     "choiceHints": {
       "backend_sampling": {
-        "off": "Amostra os tokens na CPU. Nada é escrito no arquivo.",
+        "default": "Amostra os tokens na GPU para uma requisição greedy enquanto ela roda sozinha, e na CPU nos outros casos. Nada é escrito no arquivo.",
+        "off": "Sempre amostra os tokens na CPU.",
         "auto": "Usa a amostragem na GPU quando o modelo roda em uma GPU com várias requisições em paralelo e a requisição não precisa de gramática nem de logprobs.",
         "on": "Amostra os tokens na GPU. Mais rápido com muitas requisições em paralelo. Desligada automaticamente para requisições com gramática, orçamento de raciocínio ou logprobs."
       },

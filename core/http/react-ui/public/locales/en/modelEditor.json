@@ -109,6 +109,7 @@
             "options_prompt_cache_disk_critical_free_mib": "Disk cache critical free space (MiB)",
             "options_mmproj_use_gpu": "Vision projector on GPU",
             "options_backend_sampling_min_slots": "GPU sampling minimum slots",
+            "options_backend_sampling_greedy_max_slots": "GPU sampling maximum slots (greedy request)",
             "options_grammar_engine": "Grammar engine",
             "options_context_shift": "Context shift",
             "options_cont_batching": "Continuous batching",
@@ -224,6 +225,7 @@
                 "direct_io": "Direct I/O"
             },
             "backend_sampling": {
+                "default": "Default",
                 "off": "Off",
                 "auto": "Auto",
                 "on": "On"
@@ -500,7 +502,8 @@
         },
         "choiceHints": {
             "backend_sampling": {
-                "off": "Sample tokens on the CPU. Nothing is written to the file.",
+                "default": "Sample tokens on the GPU for a greedy request that runs alone, on the CPU otherwise. Nothing is written to the file.",
+                "off": "Always sample tokens on the CPU.",
                 "auto": "Use GPU sampling when the model runs on a GPU with several parallel requests and the request does not need grammar or logprobs.",
                 "on": "Sample tokens on the GPU. Faster with many parallel requests. Turned off automatically for requests that use a grammar, a reasoning budget or logprobs."
             },

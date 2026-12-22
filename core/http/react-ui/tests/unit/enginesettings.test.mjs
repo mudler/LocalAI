@@ -70,7 +70,7 @@ test('engine settings: blocks follow the schema groups; composite settings are l
   // The speculative group is the Drafting section, drawn open.
   assert.equal(blocks.find(g => g.id === 'speculative').drafting, true)
   const advanced = blocks.find(g => g.id === 'engine_advanced').items.map(i => i.id)
-  for (const id of ['options.context_shift', 'options.kv_unified', 'options.cont_batching', 'options.backend_sampling_min_slots']) assert.ok(advanced.includes(id), id)
+  for (const id of ['options.context_shift', 'options.kv_unified', 'options.cont_batching', 'options.backend_sampling_min_slots', 'options.backend_sampling_greedy_max_slots']) assert.ok(advanced.includes(id), id)
   const block = (id) => blocks.find(g => g.id === id)
   assert.equal(block('placement').placement, true)
   assert.deepEqual(block('serving').items.map(i => i.id), [
@@ -417,18 +417,19 @@ test('engine settings: the quick setup profiles are apart from the presets', () 
     assert.equal(byId[id].group, 'serving', id)
   }
   assert.equal(byId['options.parallel'].group, 'serving')
-  // GPU sampling: a three-way choice over one plain options entry, Off writing none.
+  // GPU sampling: a four-way choice over one plain options entry, Default writing none.
   const gpu = byId['options.backend_sampling']
   assert.equal(gpu.localAIOnly, true)
   assert.equal(gpu.flag, undefined)
   assert.ok(!groupItems(schema).flatMap(g => g.items).includes(gpu))
   const sampling = schema.combined.find(c => c.id === 'backend_sampling')
   assert.equal(sampling.group, 'speed')
-  assert.deepEqual(sampling.choices.map(c => c.value), ['off', 'auto', 'on'])
-  assert.match(sampling.choices[1].doc, /^Use GPU sampling when the model runs on a GPU/)
-  assert.match(sampling.choices[2].doc, /^Sample tokens on the GPU\. Faster with many parallel requests\./)
-  // Off is the backend default, so a file without the option reads as Off and Off writes nothing.
-  assert.equal(readCombined(schema, {}, sampling), 'off')
+  assert.deepEqual(sampling.choices.map(c => c.value), ['default', 'off', 'auto', 'on'])
+  assert.match(sampling.choices[2].doc, /^Use GPU sampling when the model runs on a GPU/)
+  assert.match(sampling.choices[3].doc, /^Sample tokens on the GPU\. Faster with many parallel requests\./)
+  // Default is the backend default, so a file without the option reads as Default and Default writes nothing.
+  assert.equal(readCombined(schema, {}, sampling), 'default')
+  assert.equal(readCombined(schema, { options: ['backend_sampling:off'] }, sampling), 'off')
   assert.equal(readCombined(schema, { options: ['backend_sampling:auto'] }, sampling), 'auto')
   const draft = { options: ['my_option:true'] }
   writeCombined(schema, draft, sampling, 'on')
@@ -436,6 +437,8 @@ test('engine settings: the quick setup profiles are apart from the presets', () 
   writeCombined(schema, draft, sampling, 'auto')
   assert.deepEqual(draft.options, ['my_option:true', 'backend_sampling:auto'])
   writeCombined(schema, draft, sampling, 'off')
+  assert.deepEqual(draft.options, ['my_option:true', 'backend_sampling:off'])
+  writeCombined(schema, draft, sampling, 'default')
   assert.deepEqual(draft.options, ['my_option:true'])
   // No batch profile touches it; the 16 and 32 stream setups do.
   assert.ok(schema.profiles.every(p => !('options.backend_sampling' in p.settings)))
