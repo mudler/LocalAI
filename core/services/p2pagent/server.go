@@ -37,6 +37,9 @@ type Server struct {
 	// gate: the host already refuses an unpaired peer, and this check is made
 	// again for each request, so a peer revoked in the meantime is refused.
 	Paired func(peer string) bool
+	// Allow decides whether a peer may use a share; nil reads Share.Allows.
+	// The sharing center sets it, so one rule decides for both streams.
+	Allow func(peer string, s Share) bool
 
 	mu     sync.Mutex
 	active map[*call]struct{}
@@ -87,7 +90,7 @@ func (s *Server) list(ctx context.Context, w *answer, peer string) {
 	}
 	infos := []Info{}
 	for _, sh := range all {
-		if sh.Allows(peer) {
+		if s.allows(peer, sh) {
 			infos = append(infos, Info{ID: sh.ID, Name: sh.Name, Description: sh.Description})
 		}
 	}
@@ -97,7 +100,7 @@ func (s *Server) list(ctx context.Context, w *answer, peer string) {
 func (s *Server) chat(ctx context.Context, w *answer, conn net.Conn, peer string, req Request) {
 	sh, err := s.Store.Get(ctx, req.Share)
 	// A share the peer may not use looks like one that does not exist.
-	if err != nil || !sh.Allows(peer) {
+	if err != nil || !s.allows(peer, sh) {
 		w.fail(http.StatusNotFound, "no such shared agent")
 		return
 	}
@@ -121,7 +124,7 @@ func (s *Server) chat(ctx context.Context, w *answer, conn net.Conn, peer string
 	}()
 	// The share may have been removed between the lookup and the registration
 	// of the call: look again, now that Revoke can reach the call.
-	if cur, err := s.Store.Get(ctx, sh.ID); err != nil || !cur.Allows(peer) {
+	if cur, err := s.Store.Get(ctx, sh.ID); err != nil || !s.allows(peer, cur) {
 		w.fail(http.StatusNotFound, "no such shared agent")
 		return
 	}
@@ -164,7 +167,7 @@ func (s *Server) Recheck(ctx context.Context) {
 			return true
 		}
 		sh, err := s.Store.Get(ctx, c.share)
-		return err != nil || !sh.Allows(c.peer)
+		return err != nil || !s.allows(c.peer, sh)
 	})
 }
 
@@ -223,4 +226,11 @@ func (a *answer) Write(p []byte) (int, error) {
 	defer a.mu.Unlock()
 	a.headerLocked(Header{Status: http.StatusOK})
 	return a.conn.Write(p)
+}
+
+func (s *Server) allows(peer string, sh Share) bool {
+	if s.Allow != nil {
+		return s.Allow(peer, sh)
+	}
+	return sh.Allows(peer)
 }

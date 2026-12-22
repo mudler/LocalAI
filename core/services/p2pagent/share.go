@@ -48,6 +48,10 @@ type Share struct {
 	Description string `json:"description,omitempty"`
 	// Peers limits the share to these peer IDs; empty means every paired
 	// peer. A peer that is not paired never has access, whatever this says.
+	// Tools are the tools of the agent that a remote caller may use: IDs of
+	// the kind "addon:<id>", "mcp:<name>", "skill:<name>". Empty exposes
+	// none: the agent answers as a plain model call.
+	Tools     []string  `json:"tools,omitempty"`
 	Peers     []string  `json:"peers,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
 }

@@ -49,23 +49,87 @@ func (m *Manager) Serve(ctx context.Context, conn net.Conn, peer string) {
 		_ = writeFrame(conn, Response{Code: CodeShareGone, Error: "no such share"})
 		return
 	}
-	root, err := os.OpenRoot(filepath.Join(m.rootReal, filepath.FromSlash(share.Path)))
+	tree, err := m.openTree(share)
 	if err != nil {
 		_ = writeFrame(conn, Response{Code: CodeShareGone, Error: "the folder of the share is gone"})
 		return
 	}
-	defer func() { _ = root.Close() }()
+	defer func() { _ = tree.Close() }()
+	serveRequest(conn, tree, req)
+}
+
+// ServeTree answers the one request of a stream from tree: list, stat or
+// read. It is the serving half of a share whose resource is not a folder of
+// the manager (a Files collection). It closes conn and the tree.
+func ServeTree(conn net.Conn, tree Tree) {
+	defer func() { _ = conn.Close() }()
+	defer func() { _ = tree.Close() }()
+	_ = conn.SetDeadline(time.Now().Add(requestTimeout))
+	var req Request
+	if err := readFrame(conn, maxRequest, &req); err != nil {
+		return
+	}
+	serveRequest(conn, tree, req)
+}
+
+func serveRequest(conn net.Conn, tree Tree, req Request) {
 	rel := cleanRel(req.Path)
 	switch req.Op {
 	case OpList:
-		_ = writeFrame(conn, list(root, rel))
+		_ = writeFrame(conn, list(tree, rel))
 	case OpStat:
-		_ = writeFrame(conn, stat(root, rel))
+		_ = writeFrame(conn, stat(tree, rel))
 	case OpRead:
-		serveRead(conn, root, rel, req)
+		serveRead(conn, tree, rel, req)
 	default:
 		_ = writeFrame(conn, Response{Code: CodeInvalid, Error: "unknown operation"})
 	}
+}
+
+// Tree is the read-only view of what a share offers. A path is a slash path
+// below the root of the share: "." is the root itself.
+type Tree interface {
+	Stat(rel string) (fs.FileInfo, error)
+	// ReadDir lists a folder; it is an error for a file.
+	ReadDir(rel string) ([]fs.DirEntry, error)
+	// Open opens a file.
+	Open(rel string) (File, error)
+	Close() error
+}
+
+// File is an open file of a Tree.
+type File interface {
+	io.ReaderAt
+	io.Closer
+	Stat() (fs.FileInfo, error)
+}
+
+// rootTree is a Tree over a folder, confined by os.Root.
+type rootTree struct{ root *os.Root }
+
+func (t rootTree) Stat(rel string) (fs.FileInfo, error) { return t.root.Stat(rel) }
+func (t rootTree) Open(rel string) (File, error)        { return t.root.Open(rel) }
+func (t rootTree) Close() error                         { return t.root.Close() }
+func (t rootTree) ReadDir(rel string) ([]fs.DirEntry, error) {
+	d, err := t.root.Open(rel)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = d.Close() }()
+	if fi, err := d.Stat(); err != nil || !fi.IsDir() {
+		return nil, errNotFolder
+	}
+	return d.ReadDir(-1)
+}
+
+var errNotFolder = errors.New("not a folder")
+
+func (m *Manager) openTree(s Share) (Tree, error) {
+	root, err := os.OpenRoot(filepath.Join(m.rootReal, filepath.FromSlash(s.Path)))
+	if err != nil {
+		return nil, err
+	}
+	return rootTree{root}, nil
 }
 
 func fail(err error) Response {
@@ -91,7 +155,7 @@ func entryOf(name string, fi fs.FileInfo) (Entry, bool) {
 	return e, true
 }
 
-func stat(root *os.Root, rel string) Response {
+func stat(root Tree, rel string) Response {
 	fi, err := root.Stat(rel)
 	if err != nil {
 		return fail(err)
@@ -107,16 +171,11 @@ func stat(root *os.Root, rel string) Response {
 	return Response{OK: true, Entry: &e}
 }
 
-func list(root *os.Root, rel string) Response {
-	d, err := root.Open(rel)
-	if err != nil {
-		return fail(err)
-	}
-	defer func() { _ = d.Close() }()
-	if fi, err := d.Stat(); err != nil || !fi.IsDir() {
+func list(root Tree, rel string) Response {
+	des, err := root.ReadDir(rel)
+	if errors.Is(err, errNotFolder) {
 		return Response{Code: CodeInvalid, Error: "not a folder"}
 	}
-	des, err := d.ReadDir(-1)
 	if err != nil {
 		return fail(err)
 	}
@@ -141,7 +200,7 @@ func list(root *os.Root, rel string) Response {
 	return out
 }
 
-func serveRead(conn net.Conn, root *os.Root, rel string, req Request) {
+func serveRead(conn net.Conn, root Tree, rel string, req Request) {
 	f, err := root.Open(rel)
 	if err != nil {
 		_ = writeFrame(conn, fail(err))

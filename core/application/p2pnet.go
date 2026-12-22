@@ -27,6 +27,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/p2ppair"
 	"github.com/mudler/LocalAI/core/services/p2prelay"
 	"github.com/mudler/LocalAI/core/services/p2pshare"
+	"github.com/mudler/LocalAI/core/services/p2psharing"
 	"github.com/mudler/LocalAI/core/services/p2psplit"
 	"github.com/mudler/LocalAI/core/services/tunnel"
 	"github.com/mudler/LocalAI/internal"
@@ -83,9 +84,6 @@ type p2pNet struct {
 
 	// groups are the sharing groups, built on first use.
 	groups p2pGroups
-
-	// agentShares is the store of the agents shared with paired peers.
-	agentShares agentShareStore
 
 	// relayFactory builds the relay manager; nil when this build has none
 	// (relay operations then answer 503).
@@ -181,6 +179,13 @@ type p2pRuntime struct {
 	signInLimit p2ppair.Limiter
 	// agentChat serves the chats with the agents shared with paired peers.
 	agentChat *p2pagent.Server
+	// center is the sharing center (see p2pnet_sharing.go); nil without a
+	// data path. leases holds the workers this instance lends, borrowed the
+	// ones it uses, shareClient asks the peers what they share.
+	center      atomic.Pointer[p2psharing.Center]
+	leases      *p2psharing.LeaseBook
+	borrowed    *borrowBook
+	shareClient *p2psharing.Client
 
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -738,6 +743,9 @@ func (rt *p2pRuntime) startShare() error {
 	}
 	rt.wg.Go(rt.reloadLoop)
 	rt.startAgentChat()
+	if err := rt.startSharing(); err != nil {
+		xlog.Warn("P2P: the sharing center is off", "error", err)
+	}
 	if err := rt.watchReachability(); err != nil {
 		return err
 	}
@@ -1122,7 +1130,13 @@ func (rt *p2pRuntime) reload() {
 	rt.peersMu.Unlock()
 	for _, p := range gone {
 		rt.revokeFiles(p)
+		if c := rt.centerOf(); c != nil {
+			c.RevokePeer(p.String())
+		}
 		rt.host.Revoke(p)
+	}
+	if c := rt.centerOf(); c != nil {
+		c.AudienceChanged() // a device that changed hands changes an audience of people
 	}
 	// A peer that stays paired but is no longer a device or a remote server
 	// loses its file streams too.

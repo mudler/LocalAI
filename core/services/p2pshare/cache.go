@@ -15,9 +15,11 @@ import (
 
 // Mount is a remote share that this instance pulled into its Files view.
 type Mount struct {
-	Peer      string    `json:"peer"`
-	Share     string    `json:"share"`
-	Name      string    `json:"name"`
+	Peer  string `json:"peer"`
+	Share string `json:"share"`
+	Name  string `json:"name"`
+	// Kind is the kind of the share on the owner: folder or collection.
+	Kind      string    `json:"kind,omitempty"`
 	MountedAt time.Time `json:"mounted_at"`
 }
 

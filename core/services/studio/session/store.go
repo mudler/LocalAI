@@ -246,6 +246,10 @@ const (
 	// tool that acts at once and cannot create triggers: its first message was
 	// written by a page, not typed by the person.
 	OriginPage = "page"
+	// OriginP2P marks a chat that a paired peer opened on a shared agent; OriginID
+	// is the share. Its messages come from outside: it makes no loop and no
+	// trigger, and a consent it needs is refused.
+	OriginP2P = "p2p"
 	// OriginWorkflow marks the chat of an agent step of a workflow run;
 	// OriginID is "<run>/<step>/<item>". Like a trigger run it is unattended:
 	// it acts only within the grants of the workflow and of the agent.

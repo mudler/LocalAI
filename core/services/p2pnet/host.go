@@ -30,6 +30,11 @@ const ProtoHTTP protocol.ID = "/localai/http/1"
 // instances (see package p2pshare). Only paired peers may open it.
 const ProtoFileShare protocol.ID = "/localai/fileshare/1"
 
+// ProtoShare is the protocol of the sharing center: one stream to list what a
+// paired peer shares (catalog), to open a share (open) and to end a call
+// (cancel). ProtoFileShare and ProtoAgentChat stay as aliases of it.
+const ProtoShare protocol.ID = "/localai/share/1"
+
 // ProtoAgentChat is the protocol of the chats with the agents that a paired
 // peer shares (see core/services/p2pagent). Only paired peers may open it.
 const ProtoAgentChat protocol.ID = "/localai/agentchat/1"

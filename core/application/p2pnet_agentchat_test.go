@@ -4,6 +4,7 @@ package application
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -15,7 +16,18 @@ import (
 	p2papi "github.com/mudler/LocalAI/core/http/endpoints/p2p"
 	"github.com/mudler/LocalAI/core/services/p2pagent"
 	"github.com/mudler/LocalAI/core/services/p2pnet"
+	"github.com/mudler/LocalAI/core/services/p2psharing"
 )
+
+// fakeAgents says that agent a1 of account u1 exists.
+type fakeAgents struct{}
+
+func (fakeAgents) Agent(_ context.Context, owner, id string) (p2psharing.AgentInfo, error) {
+	if owner != "u1" || id != "a1" {
+		return p2psharing.AgentInfo{}, errors.New("no such agent")
+	}
+	return p2psharing.AgentInfo{ID: id, Name: "Writer", Tools: []p2psharing.ToolInfo{}}, nil
+}
 
 var _ = Describe("agent chat over P2P", func() {
 	ctx := context.Background()
@@ -30,10 +42,17 @@ var _ = Describe("agent chat over P2P", func() {
 	setup := func() (*Application, *p2pRuntime, *p2pnet.Host, *http.Client, p2pagent.Share) {
 		a, server := shareServer()
 		Expect(server.agentChat).ToNot(BeNil())
-		store, err := a.p2p().agentShareStore()
-		Expect(err).ToNot(HaveOccurred())
-		sh, err := store.Put(ctx, p2pagent.Share{AgentID: "a1", OwnerID: "u1", Name: "Writer"})
-		Expect(err).ToNot(HaveOccurred())
+		// The sharing center holds the share; the agent host is a fake, as
+		// the test app has no agent service.
+		c := server.centerOf()
+		Expect(c).ToNot(BeNil())
+		c.Registry.Register(p2psharing.AgentKind{Host: fakeAgents{}, Srv: server.agentChat})
+		Expect(c.Store.Put(ctx, p2psharing.Share{
+			ID: "share-1", Kind: p2psharing.KindAgent, Ref: "a1", Owner: "u1", Name: "Writer",
+			Audience: p2psharing.Audience{Mode: p2psharing.AudienceAll}, Direction: p2psharing.DirOut,
+			Access: p2psharing.AccessInvoke, State: p2psharing.StateActive,
+		})).To(Succeed())
+		sh := p2pagent.Share{ID: "share-1"}
 		server.agentChat.Runner = func(ctx context.Context, _ p2pagent.Share, _ []byte, w p2pagent.ResponseWriter) error {
 			w.WriteHeader(http.StatusOK)
 			_, _ = io.WriteString(w, "data: hello\n\n")

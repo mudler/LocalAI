@@ -14,6 +14,7 @@ import (
 	p2papi "github.com/mudler/LocalAI/core/http/endpoints/p2p"
 	"github.com/mudler/LocalAI/core/services/p2pnet"
 	"github.com/mudler/LocalAI/core/services/p2pshare"
+	"github.com/mudler/LocalAI/core/services/p2psharing"
 )
 
 var _ = Describe("folder shares between paired instances", func() {
@@ -22,7 +23,7 @@ var _ = Describe("folder shares between paired instances", func() {
 		owner, guest *Application
 		rtO, rtG     *p2pRuntime
 		ownerData    string
-		share        p2pshare.Share
+		share        p2psharing.Share
 	)
 
 	BeforeEach(func() {
@@ -41,23 +42,24 @@ var _ = Describe("folder shares between paired instances", func() {
 		rtG.host.Libp2p().Peerstore().AddAddrs(rtO.host.ID(), rtO.host.Libp2p().Addrs(), peerstore.TempAddrTTL)
 
 		var err error
-		share, err = owner.P2PShares().CreateShare(ctx, "admin", p2pshare.CreateRequest{Name: "Docs", Path: "docs"})
+		share, err = owner.P2PShares().CreateShare(ctx, "admin", p2papi.CreateShareRequest{Kind: p2psharing.KindFolder, Name: "Docs", Ref: "docs"})
 		Expect(err).ToNot(HaveOccurred())
 	})
 
-	It("uses the protocol that the package documents", func() {
+	It("uses the protocols that the packages document", func() {
 		Expect(string(p2pnet.ProtoFileShare)).To(Equal(p2pshare.Protocol))
+		Expect(string(p2pnet.ProtoShare)).To(Equal(p2psharing.Protocol))
 	})
 
 	It("keeps the shares inside the data path and out of the identity folder", func() {
 		svc := owner.P2PShares()
 		for _, p := range []string{"../etc", "p2p", ownerData, "/etc"} {
-			_, err := svc.CreateShare(ctx, "admin", p2pshare.CreateRequest{Name: "bad", Path: p})
+			_, err := svc.CreateShare(ctx, "admin", p2papi.CreateShareRequest{Kind: p2psharing.KindFolder, Name: "bad", Ref: p})
 			Expect(err).To(MatchError(p2papi.ErrInvalid), p)
 		}
-		_, err := svc.CreateShare(ctx, "admin", p2pshare.CreateRequest{Name: "w", Path: "docs", Access: "write"})
+		_, err := svc.CreateShare(ctx, "admin", p2papi.CreateShareRequest{Kind: p2psharing.KindFolder, Name: "w", Ref: "docs", Access: "write"})
 		Expect(err).To(MatchError(p2papi.ErrInvalid))
-		_, err = svc.CreateShare(ctx, "admin", p2pshare.CreateRequest{Name: "p", Path: "docs", Peers: []string{"not-a-peer"}})
+		_, err = svc.CreateShare(ctx, "admin", p2papi.CreateShareRequest{Kind: p2psharing.KindFolder, Name: "p", Ref: "docs", Audience: p2psharing.Audience{Mode: p2psharing.AudiencePeers, Peers: []string{"not-a-peer"}}})
 		Expect(err).To(MatchError(p2papi.ErrInvalid))
 		list, err := svc.ListShares(ctx)
 		Expect(err).ToNot(HaveOccurred())
@@ -73,7 +75,7 @@ var _ = Describe("folder shares between paired instances", func() {
 
 	It("offers the share to the paired peer, which mounts, reads and loses it on revocation", func() {
 		By("listing what the owner offers")
-		got, err := guest.P2PShares().RemoteShares(ctx)
+		got, err := guest.P2PShares().SharedWithMe(ctx)
 		Expect(err).ToNot(HaveOccurred())
 		Expect(got.Peers).To(HaveLen(1))
 		Expect(got.Peers[0].Online).To(BeTrue())
