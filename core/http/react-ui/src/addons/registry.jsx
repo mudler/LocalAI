@@ -432,5 +432,5 @@ function AddonLayer({ layer, labels, closeLabel, onClose }) {
   if (kind === 'panel') {
     return <SideSheet title={spec.title} description={spec.description} wide={spec.wide} closeLabel={closeLabel} onClose={close} labelId={`addon-layer-${layer.id}`}>{body}</SideSheet>
   }
-  return <Dialog title={spec.title} description={spec.description} closeLabel={closeLabel} onClose={close} labelId={`addon-layer-${layer.id}`}>{body}</Dialog>
+  return <Dialog title={spec.title} description={spec.description} wide={spec.wide} closeLabel={closeLabel} onClose={close} labelId={`addon-layer-${layer.id}`}>{body}</Dialog>
 }
