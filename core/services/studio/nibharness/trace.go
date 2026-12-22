@@ -12,38 +12,50 @@ import (
 	"github.com/mudler/LocalAI/core/services/studio/session"
 )
 
+// sink asks the trace for the sink of a request that starts now.
+func (l hostPromptLLM) sink() (sink func(session.TraceStep)) {
+	if l.trace == nil {
+		return nil
+	}
+	defer recoverTrace()
+	return l.trace()
+}
+
+// recoverTrace logs a panic of the trace: a record must not fail the model
+// call. It is deferred.
+func recoverTrace() {
+	if r := recover(); r != nil {
+		xlog.Error("nib: the model trace panicked", "panic", r)
+	}
+}
+
 // report tells the trace what a request sent and, when the model answered,
-// what it got back. cut says that the reply failed or did not end. A panic of
-// the trace is logged: a record must not fail the model call.
-func (l hostPromptLLM) report(req openai.ChatCompletionRequest, cut bool, reply ...openai.ChatCompletionMessage) {
-	defer func() {
-		if r := recover(); r != nil {
-			xlog.Error("nib: the model trace panicked", "panic", r)
-		}
-	}()
+// what it got back. cut says that the reply failed or did not end.
+func report(sink func(session.TraceStep), req openai.ChatCompletionRequest, cut bool, reply ...openai.ChatCompletionMessage) {
+	defer recoverTrace()
 	step := session.TraceStep{Tools: req.Tools, Messages: append(slices.Clip(req.Messages), reply...)}
 	// The tool loop also asks again after a reply with no text and no call.
 	step.Incomplete = len(reply) > 0 && (cut || reply[0].Content == "" && len(reply[0].ToolCalls) == 0)
-	l.trace(step)
+	sink(step)
 }
 
 // traceStream forwards events and reports the request once, with the reply
 // that the events held.
-func (l hostPromptLLM) traceStream(ctx context.Context, req openai.ChatCompletionRequest, events <-chan cogito.StreamEvent) <-chan cogito.StreamEvent {
+func traceStream(ctx context.Context, sink func(session.TraceStep), req openai.ChatCompletionRequest, events <-chan cogito.StreamEvent) <-chan cogito.StreamEvent {
 	out := make(chan cogito.StreamEvent, cap(events))
 	go func() {
 		var reply streamedReply
 		reported, cut := false, true
-		report := func() {
+		tell := func() {
 			if !reported {
 				reported = true
-				l.report(req, cut, reply.messages()...)
+				report(sink, req, cut, reply.messages()...)
 			}
 		}
 		// The consumer stops reading when ctx ends. The model's client can be
 		// blocked sending to events, so they are read to the end.
 		abandon := func() {
-			report()
+			tell()
 			close(out)
 			for range events {
 			}
@@ -58,7 +70,7 @@ func (l hostPromptLLM) traceStream(ctx context.Context, req openai.ChatCompletio
 				return
 			}
 			if !ok {
-				report()
+				tell()
 				close(out)
 				return
 			}
@@ -70,7 +82,7 @@ func (l hostPromptLLM) traceStream(ctx context.Context, req openai.ChatCompletio
 				// Before the event is forwarded: the turn can end as soon as
 				// the consumer sees it.
 				if ev.Type == cogito.StreamEventDone || ev.Type == cogito.StreamEventError {
-					report()
+					tell()
 				}
 			}
 			select {

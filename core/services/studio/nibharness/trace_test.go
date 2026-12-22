@@ -64,6 +64,8 @@ type traceLog struct {
 	steps []session.TraceStep
 }
 
+func (t *traceLog) begin() func(session.TraceStep) { return t.add }
+
 func (t *traceLog) add(s session.TraceStep) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -121,7 +123,7 @@ var _ = Describe("the model trace", func() {
 	It("holds the schemas as sent, the call, its result and the answer of a tool turn", func() {
 		log := &traceLog{}
 		llm := &callingLLM{call: "lookup", args: `{"q":"x"}`}
-		hs := startLLM(llm, session.HarnessEnv{Tools: []session.Tool{lookup()}, Trace: log.add})
+		hs := startLLM(llm, session.HarnessEnv{Tools: []session.Tool{lookup()}, Trace: log.begin})
 		send(hs, "find it")
 
 		step := log.last()
@@ -142,7 +144,7 @@ var _ = Describe("the model trace", func() {
 	It("puts the pieces of streamed tool calls together", func() {
 		log := &traceLog{}
 		llm := &streamingCallingLLM{call: "lookup"}
-		hs := startLLM(llm, session.HarnessEnv{Tools: []session.Tool{lookup()}, Trace: log.add})
+		hs := startLLM(llm, session.HarnessEnv{Tools: []session.Tool{lookup()}, Trace: log.begin})
 		send(hs, "find both")
 
 		// The first step's reply is the trace's own reassembly; later steps
@@ -169,7 +171,7 @@ var _ = Describe("the model trace", func() {
 	DescribeTable("keeps a tool turn in one segment",
 		func(llm cogito.LLM) {
 			log := &traceLog{}
-			send(startLLM(llm, session.HarnessEnv{Tools: []session.Tool{lookup()}, Trace: log.add}), "find it")
+			send(startLLM(llm, session.HarnessEnv{Tools: []session.Tool{lookup()}, Trace: log.begin}), "find it")
 
 			steps := log.all()
 			Expect(len(steps)).To(BeNumerically(">=", 2))

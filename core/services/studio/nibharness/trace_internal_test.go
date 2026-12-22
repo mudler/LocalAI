@@ -40,6 +40,7 @@ func queued(events ...cogito.StreamEvent) chan cogito.StreamEvent {
 var _ = Describe("the trace of one request", func() {
 	var steps chan session.TraceStep
 	var trace func(session.TraceStep)
+	begin := func() func(session.TraceStep) { return trace }
 	req := openai.ChatCompletionRequest{Messages: []openai.ChatCompletionMessage{{Role: "user", Content: "hi"}}}
 
 	BeforeEach(func() {
@@ -48,7 +49,7 @@ var _ = Describe("the trace of one request", func() {
 	})
 
 	stream := func(ctx context.Context, llm scriptedLLM) (<-chan cogito.StreamEvent, error) {
-		return forHost(llm, nil, trace).(cogito.StreamingLLM).CreateChatCompletionStream(ctx, req)
+		return forHost(llm, nil, begin).(cogito.StreamingLLM).CreateChatCompletionStream(ctx, req)
 	}
 	// reportedStep returns the one step of the request.
 	reportedStep := func() session.TraceStep {
@@ -99,7 +100,7 @@ var _ = Describe("the trace of one request", func() {
 			llm := scriptedLLM{reply: cogito.LLMReply{ChatCompletionResponse: openai.ChatCompletionResponse{
 				Choices: []openai.ChatCompletionChoice{{FinishReason: finish, Message: openai.ChatCompletionMessage{Role: "assistant", Content: content}}},
 			}}}
-			_, _, err := forHost(llm, nil, trace).CreateChatCompletion(context.Background(), req)
+			_, _, err := forHost(llm, nil, begin).CreateChatCompletion(context.Background(), req)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(reportedStep().Incomplete).To(Equal(want))
 		},
@@ -107,6 +108,24 @@ var _ = Describe("the trace of one request", func() {
 		Entry("cut at the output limit", true, openai.FinishReasonLength, "x"),
 		Entry("empty", true, openai.FinishReasonStop, ""),
 	)
+
+	It("leaves a request with no sink as it is", func() {
+		events := queued(cogito.StreamEvent{Type: cogito.StreamEventDone})
+		trace = nil
+		out, err := stream(context.Background(), scriptedLLM{events: events})
+		Expect(err).ToNot(HaveOccurred())
+		Expect(out).To(BeIdenticalTo((<-chan cogito.StreamEvent)(events)), "the stream is not wrapped")
+	})
+
+	It("asks for the sink when the request starts", func() {
+		asked := 0
+		_, err := forHost(scriptedLLM{events: queued()}, nil, func() func(session.TraceStep) {
+			asked++
+			return trace
+		}).(cogito.StreamingLLM).CreateChatCompletionStream(context.Background(), req)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(asked).To(Equal(1), "before any event is read")
+	})
 
 	It("survives a trace that panics", func() {
 		events := []cogito.StreamEvent{{Type: cogito.StreamEventContent, Content: "x"}, {Type: cogito.StreamEventDone}}
@@ -118,7 +137,7 @@ var _ = Describe("the trace of one request", func() {
 			got = append(got, e)
 		}
 		Expect(got).To(Equal(events))
-		_, _, err = forHost(scriptedLLM{}, nil, trace).CreateChatCompletion(context.Background(), req)
+		_, _, err = forHost(scriptedLLM{}, nil, begin).CreateChatCompletion(context.Background(), req)
 		Expect(err).ToNot(HaveOccurred())
 	})
 
@@ -126,7 +145,7 @@ var _ = Describe("the trace of one request", func() {
 		llm := scriptedLLM{reply: cogito.LLMReply{ReasoningContent: "why", ChatCompletionResponse: openai.ChatCompletionResponse{
 			Choices: []openai.ChatCompletionChoice{{Message: openai.ChatCompletionMessage{Role: "assistant", Content: "yes"}}},
 		}}}
-		_, _, err := forHost(llm, nil, trace).CreateChatCompletion(context.Background(), req)
+		_, _, err := forHost(llm, nil, begin).CreateChatCompletion(context.Background(), req)
 		Expect(err).ToNot(HaveOccurred())
 		Expect(reported()).To(Equal(append(req.Messages[:1:1],
 			openai.ChatCompletionMessage{Role: "assistant", Content: "yes", ReasoningContent: "why"})))
@@ -134,7 +153,7 @@ var _ = Describe("the trace of one request", func() {
 
 	It("holds the request only when the request fails", func() {
 		boom := errors.New("boom")
-		_, _, err := forHost(scriptedLLM{err: boom}, nil, trace).CreateChatCompletion(context.Background(), req)
+		_, _, err := forHost(scriptedLLM{err: boom}, nil, begin).CreateChatCompletion(context.Background(), req)
 		Expect(err).To(MatchError(boom))
 		Expect(reported()).To(Equal(req.Messages))
 	})

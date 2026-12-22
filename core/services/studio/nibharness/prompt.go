@@ -38,8 +38,8 @@ func withoutNibText(s string) string {
 // also tells the trace what the model was sent.
 type hostPromptLLM struct {
 	cogito.LLM
-	schemas map[string]json.RawMessage // of the host tools, by name
-	trace   func(session.TraceStep)    // nil: off
+	schemas map[string]json.RawMessage     // of the host tools, by name
+	trace   func() func(session.TraceStep) // HarnessEnv.Trace; nil: off
 }
 
 // inOrder returns tools with the keys of each host tool's schema in the order
@@ -82,14 +82,15 @@ func (l hostPromptLLM) Ask(ctx context.Context, f cogito.Fragment) (cogito.Fragm
 
 func (l hostPromptLLM) CreateChatCompletion(ctx context.Context, req openai.ChatCompletionRequest) (cogito.LLMReply, cogito.LLMUsage, error) {
 	req.Messages, req.Tools = clean(req.Messages), l.inOrder(req.Tools)
+	sink := l.sink()
 	reply, usage, err := l.LLM.CreateChatCompletion(ctx, req)
-	if l.trace != nil {
+	if sink != nil {
 		if choices := reply.ChatCompletionResponse.Choices; err == nil && len(choices) > 0 {
 			msg := choices[0].Message
 			msg.ReasoningContent = cmp.Or(reply.ReasoningContent, msg.ReasoningContent)
-			l.report(req, choices[0].FinishReason == openai.FinishReasonLength, msg)
+			report(sink, req, choices[0].FinishReason == openai.FinishReasonLength, msg)
 		} else {
-			l.report(req, false)
+			report(sink, req, false)
 		}
 	}
 	return reply, usage, err
@@ -103,22 +104,23 @@ type hostPromptStreamingLLM struct {
 
 func (l hostPromptStreamingLLM) CreateChatCompletionStream(ctx context.Context, req openai.ChatCompletionRequest) (<-chan cogito.StreamEvent, error) {
 	req.Messages, req.Tools = clean(req.Messages), l.inOrder(req.Tools)
+	sink := l.sink()
 	events, err := l.stream.CreateChatCompletionStream(ctx, req)
-	if l.trace == nil {
+	if sink == nil {
 		return events, err
 	}
 	if err != nil {
-		l.report(req, false)
+		report(sink, req, false)
 		return events, err
 	}
-	return l.traceStream(ctx, req, events), nil
+	return traceStream(ctx, sink, req, events), nil
 }
 
 // forHost wraps llm so that its requests carry the host's prompt only, and the
 // host tools' schemas in the order they were written. trace, when not nil, is
 // told what each chat completion request sent and got back; Ask carries no tools
 // and is not traced.
-func forHost(llm cogito.LLM, tools []session.Tool, trace func(session.TraceStep)) cogito.LLM {
+func forHost(llm cogito.LLM, tools []session.Tool, trace func() func(session.TraceStep)) cogito.LLM {
 	host := hostPromptLLM{LLM: llm, schemas: make(map[string]json.RawMessage, len(tools)), trace: trace}
 	for _, t := range tools {
 		host.schemas[t.Name] = t.Schema
