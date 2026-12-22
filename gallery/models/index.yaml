@@ -99912,3 +99912,89 @@
         model: llama-cpp/models/Terminus-1-Q4_K_M/Terminus-1-Q4_K_M.gguf
       template:
         use_tokenizer_template: true
+- kind: model
+  id: deepseek-v4.1-flash-1214
+  name: deepseek-v4.1-flash-1214
+  version: 0.0.0-gallery.8a075bbf449b
+  description: |
+    # DeepSeek-V4.1-Flash-1214
+
+    ## Introduction
+
+    **DeepSeek-V4.1-Flash-1214** is an upgraded release building on **DeepSeek-V4.1-Flash** and **DeepSeek-V4.1-Flash-1017**, systematically addressing key limitations from earlier versions. Across our benchmarks, DeepSeek-V4.1-Flash-1214 achieves overall performance on par with open-source models several times its size, though it still trails leading proprietary models.
+
+    _Coding-agent benchmarks for DeepSeek-V4.1-Flash-1214 are evaluated using the Claude Code harness. On OSWorld V2.1, scores marked with * are evaluated on the official offline subset (82 tasks without internet access) to prevent models from retrieving answers online; unmarked scores are cited from their respective official reports. THU-ResearchMath is a private benchmark from Tsinghua University comprising 65 research-level mathematics problems._
+
+    Compared with DeepSeek-V4.1-Flash-1017, DeepSeek-V4.1-Flash-1214 keeps total output length comparable while using parallel tool calling to substantially reduce tool-call round trips and wait time, dramatically shortening end-to-end task completion time.
+
+    ...
+  license: mit
+  urls:
+    - https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1214-GGUF
+  tags:
+    - llm
+    - gguf
+    - deepseek
+  icon: https://github.com/deepseek-ai/DeepSeek-V2/blob/main/figures/logo.svg
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: llama-cpp/models/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00001-of-00009.gguf
+        sha256: e2fde950acb6b31e84794cb4430c167704cd87d0205842b1820b52ac3e6026db
+        uri: https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1214-GGUF/resolve/main/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00001-of-00009.gguf
+      - filename: llama-cpp/models/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00002-of-00009.gguf
+        sha256: db76c0559ffb64e00f85c29dac0000fca0e62283665d94b6b4eeff35b8b63c46
+        uri: https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1214-GGUF/resolve/main/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00002-of-00009.gguf
+      - filename: llama-cpp/models/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00003-of-00009.gguf
+        sha256: 6a301995df871af7fe5bac94fe2f1aa6047c6c5f50fa6f5c223d52754bc71117
+        uri: https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1214-GGUF/resolve/main/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00003-of-00009.gguf
+      - filename: llama-cpp/models/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00004-of-00009.gguf
+        sha256: 5e07fbb216cc15bebc37b79e059e7a2bac42160004a37da14aca3aff6db65b70
+        uri: https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1214-GGUF/resolve/main/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00004-of-00009.gguf
+      - filename: llama-cpp/models/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00005-of-00009.gguf
+        sha256: 9017154a203919d46126dbd0b645eff906fd0dedb4d304871fce27bfe50a8ec2
+        uri: https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1214-GGUF/resolve/main/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00005-of-00009.gguf
+      - filename: llama-cpp/models/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00006-of-00009.gguf
+        sha256: 70ae99f7b08c78f4623546198225db72f7e61e4ae1d60b03f87c029c1887a7a6
+        uri: https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1214-GGUF/resolve/main/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00006-of-00009.gguf
+      - filename: llama-cpp/models/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00007-of-00009.gguf
+        sha256: 86e6a11e6e2c291e80328b0a44df098c1c50288a969a92073d5e30bf06c31d78
+        uri: https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1214-GGUF/resolve/main/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00007-of-00009.gguf
+      - filename: llama-cpp/models/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00008-of-00009.gguf
+        sha256: bf9480107e99f7ed867aa116468d6339433b62d9f39d222b05f18d73d6321d97
+        uri: https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1214-GGUF/resolve/main/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00008-of-00009.gguf
+      - filename: llama-cpp/models/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00009-of-00009.gguf
+        sha256: 7c7febad3bab6b3dd16f4e6d50c9811c76ef2524b04040aa827d47af666faa02
+        uri: https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1214-GGUF/resolve/main/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00009-of-00009.gguf
+      - filename: llama-cpp/mmproj/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL/mmproj-F16.gguf
+        sha256: d3db8c80ef06a912622e9560d4a72e68f226a4c08e0c4779d475fbb001d7b24e
+        uri: https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1214-GGUF/resolve/main/mmproj-F16.gguf
+      - filename: llama-cpp/models/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL/dspark-DeepSeek-V4.1-Flash-1214-Q8_0.gguf
+        sha256: adb95a4eaf057dfbf5b7431e6479e56eaa83ca83af2587675de6d2f0d974c887
+        uri: https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1214-GGUF/resolve/main/dspark-DeepSeek-V4.1-Flash-1214-Q8_0.gguf
+    overrides:
+      backend: llama-cpp
+      draft_model: llama-cpp/models/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL/dspark-DeepSeek-V4.1-Flash-1214-Q8_0.gguf
+      function:
+        automatic_tool_parsing_fallback: true
+        grammar:
+          disable: true
+      known_usecases:
+        - chat
+      mmproj: llama-cpp/mmproj/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL/mmproj-F16.gguf
+      options:
+        - use_jinja:true
+        - spec_type:draft-dspark
+        - spec_n_max:3
+      parameters:
+        min_p: 0
+        model: llama-cpp/models/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00001-of-00009.gguf
+        repeat_penalty: 1
+        temperature: 1
+        top_p: 1
+      template:
+        use_tokenizer_template: true
