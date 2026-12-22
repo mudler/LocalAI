@@ -88,40 +88,52 @@ test.describe('Backends lifecycle page', () => {
     await mockBackendLifecycle(page)
   })
 
-  test('a custom library lists its backends and installs by source and version', async ({ page }) => {
-    await page.route('**/api/features', route => route.fulfill({ json: { backend_install: true } }))
-    await page.route('**/api/auth/status', route => route.fulfill({ json: { authEnabled: false, staticApiKeyRequired: false } }))
-    await page.route('**/api/operations', route => route.fulfill({ json: [] }))
-    await page.route('**/api/branding', route => route.fulfill({ json: {} }))
-    const source = { id: 'user-library', name: 'Lab builds', kind: 'backend', enabled: true }
-    const entry = { kind: 'backend', sourceId: source.id, id: 'lab-cpu', version: 'v2', digest: 'sha256:abc' }
-    await page.route('**/api/library/sources', route => route.fulfill({ json: { sources: [source] } }))
-    await page.route('**/api/addons/dispatch', route => {
-      const request = route.request().postDataJSON()
-      if (request.action !== 'catalog-search' || request.arguments.kind !== 'backend') return route.fallback()
-      expect(request.arguments.sourceId).toBe(source.id)
-      return route.fulfill({ json: { payload: { releases: [entry], total: 1 } } })
+  for (const selectLibrary of [true, false]) {
+    const scope = selectLibrary ? 'the selected library' : 'All libraries'
+    test(`a custom library can be searched from ${scope} and installed by source and version`, async ({ page }) => {
+      await page.route('**/api/features', route => route.fulfill({ json: { backend_install: true } }))
+      await page.route('**/api/auth/status', route => route.fulfill({ json: { authEnabled: false, staticApiKeyRequired: false } }))
+      await page.route('**/api/operations', route => route.fulfill({ json: [] }))
+      await page.route('**/api/branding', route => route.fulfill({ json: {} }))
+      const source = { id: 'user-library', name: 'Lab builds', kind: 'backend', enabled: true }
+      const entry = { kind: 'backend', sourceId: source.id, id: 'lab-cpu', version: 'v2', digest: 'sha256:abc' }
+      await page.route('**/api/library/sources', route => route.fulfill({ json: { sources: [source] } }))
+      await page.route('**/api/addons/dispatch', route => {
+        const request = route.request().postDataJSON()
+        if (request.action !== 'catalog-search' || request.arguments.kind !== 'backend') return route.fallback()
+        expect(request.arguments.sourceId).toBe(source.id)
+        return route.fulfill({ json: { payload: { releases: [entry], total: 1 } } })
+      })
+      const installs = []
+      await page.route('**/backends/library/install', route => {
+        installs.push(route.request().postDataJSON())
+        return route.fulfill({ json: { id: 'library-job' } })
+      })
+      await page.route('**/backends/jobs/library-job', route => route.fulfill({ json: { processed: true } }))
+      await page.goto('/app/backends')
+      await expect(backendRow(page, 'llama-cpp')).toBeVisible()
+      if (selectLibrary) {
+        await page.getByTestId('backends-filters').click()
+        await page.getByRole('radio', { name: source.name }).check()
+        await page.keyboard.press('Escape')
+        await expect(backendRow(page, 'llama-cpp')).toHaveCount(0)
+      } else {
+        await page.getByLabel('Search backends', { exact: true }).fill('lab')
+        await expect(backendRow(page, 'llama-cpp')).toBeVisible()
+      }
+      await expect(backendRow(page, entry.id).getByTestId('backend-library')).toBeVisible()
+      expect(installs).toEqual([])
+      await backendRow(page, entry.id).getByRole('button', { name: 'Install lab-cpu' }).click()
+      await expect.poll(() => installs).toEqual([{ sourceId: source.id, name: entry.id, version: entry.version }])
+      if (selectLibrary) {
+        await page.getByRole('button', { name: 'Remove filter: Lab builds' }).click()
+      } else {
+        await page.getByLabel('Search backends', { exact: true }).fill('')
+      }
+      await expect(backendRow(page, entry.id)).toHaveCount(0)
+      await expect(backendRow(page, 'llama-cpp')).toBeVisible()
     })
-    const installs = []
-    await page.route('**/backends/library/install', route => {
-      installs.push(route.request().postDataJSON())
-      return route.fulfill({ json: { id: 'library-job' } })
-    })
-    await page.route('**/backends/jobs/library-job', route => route.fulfill({ json: { processed: true } }))
-    await page.goto('/app/backends')
-    await expect(backendRow(page, 'llama-cpp')).toBeVisible()
-    await page.getByTestId('backends-filters').click()
-    await page.getByRole('radio', { name: source.name }).check()
-    await page.keyboard.press('Escape')
-    await expect(backendRow(page, 'llama-cpp')).toHaveCount(0)
-    await expect(backendRow(page, entry.id).getByTestId('backend-library')).toBeVisible()
-    expect(installs).toEqual([])
-    await backendRow(page, entry.id).getByRole('button', { name: 'Install lab-cpu' }).click()
-    await expect.poll(() => installs).toEqual([{ sourceId: source.id, name: entry.id, version: entry.version }])
-    await page.getByRole('button', { name: 'Remove filter: Lab builds' }).click()
-    await expect(backendRow(page, entry.id)).toHaveCount(0)
-    await expect(backendRow(page, 'llama-cpp')).toBeVisible()
-  })
+  }
 
   test('defaults invalid or absent views to Catalog and switches to Installed', async ({ page }) => {
     await page.goto('/app/backends')

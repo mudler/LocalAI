@@ -665,19 +665,25 @@ export default function Backends() {
   // The host exposes built-in and gallery-format sources through the gallery.
   // User libraries resolve their entries and verify their images separately.
   const customLibrary = activeView === 'catalog' && librarySource && !librarySource.default && canRefresh(librarySource)
-  const library = useBackendLibrary(customLibrary ? librarySource.id : '', search, libReload)
+  const searchedLibraries = useMemo(() => {
+    if (activeView !== 'catalog') return []
+    if (librarySource) return customLibrary ? [librarySource] : []
+    return search ? librarySources.filter(source => !source.default && canRefresh(source)) : []
+  }, [activeView, librarySource, customLibrary, search, librarySources])
+  const library = useBackendLibrary(searchedLibraries, search, libReload)
   const listedBackends = useMemo(() => {
-    if (!customLibrary) return allBackends
-    const rows = (library.entries || []).map(entry => ({
+    if (!searchedLibraries.length) return allBackends
+    const releases = (library.entries || []).map(entry => ({
       name: entry.id, description: entry.description, version: entry.version,
       gallery: 'library:' + entry.sourceId, release: entry,
     }))
+    const rows = customLibrary ? releases : [...allBackends, ...releases]
     const names = new Set(installed.map(item => item.Name))
     return rows.sort((a, b) => {
       const status = sortBy === 'status' ? Number(names.has(b.name)) - Number(names.has(a.name)) : 0
       return (status || a.name.localeCompare(b.name)) * (sortOrder === 'desc' ? -1 : 1)
     })
-  }, [customLibrary, allBackends, library.entries, installed, sortBy, sortOrder])
+  }, [customLibrary, searchedLibraries, allBackends, library.entries, installed, sortBy, sortOrder])
 
   const catalogList = useMemo(() => {
     let result = listedBackends
@@ -736,12 +742,12 @@ export default function Backends() {
 
   const catalogRows = catalogPage.map(b => {
     const name = b.name || b.id
-    if (customLibrary && b.release) {
+    if (b.release) {
       const work = libWork[name]
       const present = installed.some(item => item.Name === name)
       const canInstall = installEnabled && !targetNodeId && !present && !work && !pending.has(name) && !removalPending
       return {
-        name, version: b.version, description: b.description,
+        key: b.release.key, name, version: b.version, description: b.description,
         library: { id: b.release.sourceId, digest: b.release.digest },
         state: work ? { kind: 'installing', progress: Math.round(work.job?.progress || 0) } : backendState({ installed: present }),
         action: canInstall && (
@@ -1014,7 +1020,7 @@ export default function Backends() {
     ...(distributedEnabled && visibleBase.some(offlineFor) ? [{ key: 'offline', label: t('backends.installedFilters.offline'), count: visibleBase.filter(offlineFor).length }] : []),
   ]
 
-  const showCatalogCold = customLibrary ? library.loading : activeView === 'catalog' && loading && !loadedOnce.current
+  const showCatalogCold = library.loading || (!customLibrary && activeView === 'catalog' && loading && !loadedOnce.current)
   const showInstalledCold = activeView === 'installed' && ((installedLoading && !installedOnce.current) || !catalogReady)
 
   // ---- Toolbar ----------------------------------------------------------
@@ -1322,6 +1328,13 @@ export default function Backends() {
         </Callout>
       )}
 
+      {!customLibrary && library.failures?.length > 0 && (
+        <Callout tone="warn" role="status">
+          {library.failures.map(({ source }) => tc('galleryWarnings.unreadable', { source: source.name })).join(' · ')}
+          <Button onClick={library.retry}>{t('backends.retry')}</Button>
+        </Callout>
+      )}
+
       {showCatalogCold || showInstalledCold ? (
         <PageLoading />
       ) : activeView === 'installed' ? (
@@ -1349,8 +1362,8 @@ export default function Backends() {
             caption={t('backends.installedAria')}
           />
         )
-      ) : customLibrary && library.error ? (
-        <LoadError title={t('backends.loadFailedTitle')} error={library.error} onRetry={library.retry} />
+      ) : customLibrary && library.failures?.length > 0 ? (
+        <LoadError title={t('backends.loadFailedTitle')} error={library.failures[0].error} onRetry={library.retry} />
       ) : !customLibrary && activeView === 'catalog' && loadError && allBackends.length === 0 ? (
         <LoadError title={t('backends.loadFailedTitle')} error={loadError} onRetry={fetchBackends} />
       ) : catalogRows.length === 0 ? (
