@@ -465,7 +465,7 @@ type galleryModel struct {
 // in the models directory. ExistsInModelPath answers for a file of exactly that
 // name; a config is the name plus a YAML extension (or a directory holding one).
 func localConfigPresent(modelLoader *model.ModelLoader, name string) bool {
-	if name == "" {
+	if modelLoader == nil || name == "" {
 		return false
 	}
 	for _, candidate := range []string{name, name + ".yaml", name + ".yml", filepath.Join(name, name+".yaml")} {
@@ -492,17 +492,17 @@ func processRequests(systemState *system.SystemState, modelLoader *model.ModelLo
 			if r.Variant != "" {
 				requestOptions = append(slices.Clone(options), gallery.WithVariant(r.Variant))
 			}
-			if r.Variant == "" && modelLoader != nil && localConfigPresent(modelLoader, r.ID) {
-				// PRELOAD_MODELS also names models configured locally (a hand-
-				// written config, a backend that has no gallery entry). Those
-				// have nothing to install: the config is already in the models
-				// directory, and the gallery lookup would fail the whole start
-				// with "no model found with name". Leave it to the loader.
-				xlog.Debug("Preload: config already present, skipping the gallery install", "model", r.ID)
-				continue
-			}
 			err = gallery.InstallModelFromGallery(
 				ctx, galleries, backendGalleries, systemState, modelLoader, r.ID, r.GalleryModel, utils.DisplayDownloadFunction, enforceScan, automaticallyInstallBackend, requireBackendIntegrity, requestOptions...)
+			// PRELOAD_MODELS also names models configured locally (a hand-
+			// written config, a backend that has no gallery entry). The gallery
+			// is asked first, so an installed gallery model still gets missing
+			// files and backends back. Only a name the gallery does not know is
+			// left to the loader.
+			if r.Variant == "" && errors.Is(err, gallery.ErrModelNotFound) && localConfigPresent(modelLoader, r.ID) {
+				xlog.Debug("Preload: not in a gallery and already configured, nothing to install", "model", r.ID)
+				err = nil
+			}
 		}
 	}
 	return err
