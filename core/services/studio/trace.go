@@ -14,6 +14,43 @@ import (
 // setting chat_trace_capture is on. It holds prompts and tool results, so an
 // incognito chat has none.
 
+// turnNumber is the number of the turn that this process runs for a chat, or
+// 0 when it runs none.
+func (s *Service) turnNumber(principal, conv string) int {
+	s.mu.Lock()
+	r := s.runs[key(principal, conv)]
+	s.mu.Unlock()
+	if r == nil {
+		return 0
+	}
+	return r.chat.TurnNumber()
+}
+
+// dropSubAgentTraces deletes the traces of the sub-agents of a chat that pick
+// selects, and of all their own sub-agents. A sub-agent is a chat of its own,
+// so its traces do not go with the parent's. Its transcript stays.
+func (s *Service) dropSubAgentTraces(ctx context.Context, principal, conv string, pick func(session.ChatRecord) bool) error {
+	kids, err := s.d.Store.ListChildren(ctx, principal, conv)
+	if err != nil {
+		return err
+	}
+	for _, k := range kids {
+		if !pick(k) {
+			continue
+		}
+		if err := s.d.Store.DropTraces(ctx, principal, k.ID); err != nil && !errors.Is(err, session.ErrNotFound) {
+			return err
+		}
+		s.traces.Delete(k.ID)
+		if err := s.dropSubAgentTraces(ctx, principal, k.ID, everyChat); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func everyChat(session.ChatRecord) bool { return true }
+
 // traceLimit bounds the JSON of the trace of one turn.
 const traceLimit = 4 << 20
 

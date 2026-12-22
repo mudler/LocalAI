@@ -71,7 +71,7 @@ var _ = Describe("the GORM store on SQLite", func() {
 			Expect(s.PutTrace(ctx, "alice", "c1", session.TurnTrace{Turn: turn})).To(Succeed())
 		}
 		Expect(db.Exec("UPDATE studio_traces SET body = '{' WHERE turn = 2").Error).To(Succeed())
-		Expect(s.Traces(ctx, "alice", "c1")).To(Equal([]session.TurnTrace{{Turn: 1}, {Turn: 3}}))
+		Expect(storetest.Traces(ctx, s, "alice", "c1")).To(Equal([]session.TurnTrace{{Turn: 1}, {Turn: 3}}))
 		_, ok, err := s.TurnTrace(ctx, "alice", "c1", 2)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(ok).To(BeFalse())
@@ -90,7 +90,7 @@ var _ = Describe("the GORM store on SQLite", func() {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(second.TruncateEntries(ctx, "alice", "c1", 0)).To(Succeed())
 		Expect(first.PutTrace(ctx, "alice", "c1", session.TurnTrace{Turn: 1})).To(Succeed())
-		Expect(first.Traces(ctx, "alice", "c1")).To(BeEmpty())
+		Expect(storetest.Traces(ctx, first, "alice", "c1")).To(BeEmpty())
 	})
 
 	It("reads a chat stored before the ScopedAgent column as not scoped", func() {

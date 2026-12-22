@@ -11,6 +11,7 @@ import (
 	"github.com/mudler/LocalAI/core/privacy"
 	"github.com/mudler/LocalAI/core/services/studio/session"
 	"github.com/mudler/LocalAI/core/services/studio/store"
+	"github.com/mudler/LocalAI/core/services/studio/store/storetest"
 )
 
 var _ = Describe("Incognito", func() {
@@ -81,8 +82,8 @@ var _ = Describe("Incognito", func() {
 		// would succeed and be seen.
 		Expect(persistent.CreateChat(ctx, chat("p", ""))).To(Succeed())
 		Expect(st.PutTrace(ctx, "alice", "p", session.TurnTrace{Turn: 1})).To(Succeed())
-		Expect(st.Traces(ctx, "alice", "p")).To(HaveLen(1))
-		Expect(persistent.Traces(ctx, "alice", "p")).To(BeEmpty())
+		Expect(storetest.Traces(ctx, st, "alice", "p")).To(HaveLen(1))
+		Expect(storetest.Traces(ctx, persistent, "alice", "p")).To(BeEmpty())
 	})
 
 	It("never resumes an incognito chat by itself", func() {

@@ -501,7 +501,10 @@ type Service struct {
 	addonViews addonRunViews
 	// incognito holds the incognito chats and their privacy levels.
 	incognito *store.Incognito
-	traces    sync.Map // chat ID to *chatTrace
+	// traces holds one lock per chat for the writes of its trace. Per instance
+	// by design: one process runs a chat's turn and so sends its reports, and
+	// the store itself refuses a report of a removed turn.
+	traces sync.Map // chat ID to *chatTrace
 	// builtins holds the built-in chat tools an add-on may replace.
 	builtins *builtins.Registry
 	// access holds the grants of the running connector turns and the recent
@@ -2578,6 +2581,10 @@ func (s *Service) Delete(ctx context.Context, user, conv string) error {
 	// The jobs end at once, on the nodes the stubs name; the sweep of each
 	// node is the backstop for one that cannot be reached.
 	s.endChatJobs(ctx, rec)
+	// Before the chat goes: a failure leaves it to be deleted again.
+	if err := s.dropSubAgentTraces(ctx, p, conv, everyChat); err != nil {
+		return err
+	}
 	// A delete is the person's action: it needs no access of the chat, so a
 	// chat whose agent folder is missing can still be deleted.
 	if err := s.mgr.Delete(ctx, userChatActor(p, conv), conv); err != nil {

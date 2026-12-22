@@ -235,7 +235,7 @@ var _ = Describe("the JSON store", func() {
 
 			second, err := store.NewJSON(dir)
 			Expect(err).NotTo(HaveOccurred())
-			Expect(second.Traces(c, "alice", "a")).To(Equal([]session.TurnTrace{{Turn: 1, Truncated: true}}))
+			Expect(storetest.Traces(c, second, "alice", "a")).To(Equal([]session.TurnTrace{{Turn: 1, Truncated: true}}))
 			Expect(second.DeleteChat(c, "alice", "a")).To(Succeed())
 			_, err = os.Stat(chatFile(dir, "a", ".trace"))
 			Expect(os.IsNotExist(err)).To(BeTrue())

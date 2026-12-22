@@ -26,6 +26,26 @@ import (
 	"github.com/sashabaranov/go-openai"
 )
 
+// Traces reads all the trace records of a chat, one turn at a time, as the
+// export does.
+func Traces(ctx context.Context, s store.Store, principal, id string) ([]session.TurnTrace, error) {
+	turns, err := s.TraceTurns(ctx, principal, id)
+	if err != nil {
+		return nil, err
+	}
+	var out []session.TurnTrace
+	for _, n := range turns {
+		t, ok, err := s.TurnTrace(ctx, principal, id, n)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			out = append(out, t)
+		}
+	}
+	return out, nil
+}
+
 // New returns an empty store for one spec. Clean up with DeferCleanup.
 type New func() store.Store
 
@@ -609,14 +629,15 @@ func Run(newStore New) {
 	It("kind, parent, model, status and summary round-trip", func() {
 		s := newStore()
 		chat(s, "parent", "alice")
-		rec := session.ChatRecord{ID: "child", Principal: "alice", Title: "Sub", Created: t0, Updated: t0, Kind: session.KindSubAgent, ParentID: "parent", Model: "qwen3"}
+		rec := session.ChatRecord{ID: "child", Principal: "alice", Title: "Sub", Created: t0, Updated: t0, Kind: session.KindSubAgent, ParentID: "parent", ParentTurn: 3, Model: "qwen3"}
 		Expect(s.CreateChat(ctx(), rec)).To(Succeed())
-		rec.Status, rec.Updated = "done", t0.Add(time.Minute)
+		rec.Status, rec.Updated, rec.ParentTurn = "done", t0.Add(time.Minute), 0
 		Expect(s.UpdateChat(ctx(), rec)).To(Succeed())
 		got, err := s.GetChat(ctx(), "alice", "child")
 		Expect(err).NotTo(HaveOccurred())
 		Expect(got.Kind).To(Equal(session.KindSubAgent), "got %+v", got)
 		Expect(got.ParentID).To(Equal("parent"))
+		Expect(got.ParentTurn).To(Equal(3))
 		Expect(got.Model).To(Equal("qwen3"))
 		Expect(got.Status).To(Equal("done"))
 	})
@@ -951,7 +972,7 @@ func Run(newStore New) {
 			}}}
 		}
 		read := func(s store.Store, id string) []string {
-			ts, err := s.Traces(ctx(), "alice", id)
+			ts, err := Traces(ctx(), s, "alice", id)
 			Expect(err).NotTo(HaveOccurred())
 			var out []string
 			for _, t := range ts {
@@ -973,14 +994,14 @@ func Run(newStore New) {
 			full.Truncated = true
 			Expect(s.PutTrace(ctx(), "alice", "c1", full)).To(Succeed())
 			Expect(read(s, "c1")).To(Equal([]string{"2 two again", "10 ten"}))
-			ts, err := s.Traces(ctx(), "alice", "c1")
+			ts, err := Traces(ctx(), s, "alice", "c1")
 			Expect(err).NotTo(HaveOccurred())
 			Expect(ts[0].Truncated).To(BeTrue())
 
 			Expect(s.PutTrace(ctx(), "bob", "c1", trace(2, "x"))).To(MatchError(session.ErrNotFound))
-			_, err = s.Traces(ctx(), "bob", "c1")
+			_, err = s.TraceTurns(ctx(), "bob", "c1")
 			Expect(err).To(MatchError(session.ErrNotFound))
-			_, err = s.Traces(ctx(), "alice", "missing")
+			_, err = s.TraceTurns(ctx(), "alice", "missing")
 			Expect(err).To(MatchError(session.ErrNotFound))
 			Expect(s.PutTrace(ctx(), "alice", "missing", trace(1, "x"))).To(MatchError(session.ErrNotFound))
 			Expect(read(s, "c1")).To(HaveLen(2))
@@ -1058,12 +1079,34 @@ func Run(newStore New) {
 			Expect(rec.Turns).To(Equal(2))
 		})
 
+		It("is dropped for good on request, for the owner only", func() {
+			s := newStore()
+			chat(s, "c1", "alice")
+			chat(s, "c2", "alice")
+			Expect(s.PutTrace(ctx(), "alice", "c1", trace(1, "one"))).To(Succeed())
+			Expect(s.PutTrace(ctx(), "alice", "c2", trace(1, "other chat"))).To(Succeed())
+			Expect(s.DropTraces(ctx(), "bob", "c1")).To(MatchError(session.ErrNotFound))
+			Expect(s.DropTraces(ctx(), "alice", "missing")).To(MatchError(session.ErrNotFound))
+			Expect(read(s, "c1")).To(HaveLen(1))
+			Expect(s.DropTraces(ctx(), "alice", "c1")).To(Succeed())
+			Expect(read(s, "c1")).To(BeEmpty())
+			for _, turn := range []int{1, 2, 1000} {
+				Expect(s.PutTrace(ctx(), "alice", "c1", trace(turn, "late"))).To(Succeed(), "a refusal is silent")
+			}
+			Expect(read(s, "c1")).To(BeEmpty())
+			// A later cut does not lower the floor.
+			Expect(s.TruncateEntries(ctx(), "alice", "c1", 0)).To(Succeed())
+			Expect(s.PutTrace(ctx(), "alice", "c1", trace(1, "late"))).To(Succeed())
+			Expect(read(s, "c1")).To(BeEmpty())
+			Expect(read(s, "c2")).To(HaveLen(1))
+		})
+
 		It("goes with the chat", func() {
 			s := newStore()
 			chat(s, "c1", "alice")
 			Expect(s.PutTrace(ctx(), "alice", "c1", trace(1, "secret"))).To(Succeed())
 			Expect(s.DeleteChat(ctx(), "alice", "c1")).To(Succeed())
-			_, err := s.Traces(ctx(), "alice", "c1")
+			_, err := s.TraceTurns(ctx(), "alice", "c1")
 			Expect(err).To(MatchError(session.ErrNotFound))
 			chat(s, "c1", "alice")
 			Expect(read(s, "c1")).To(BeEmpty())

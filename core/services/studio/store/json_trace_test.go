@@ -12,6 +12,7 @@ import (
 
 	"github.com/mudler/LocalAI/core/services/studio/session"
 	"github.com/mudler/LocalAI/core/services/studio/store"
+	"github.com/mudler/LocalAI/core/services/studio/store/storetest"
 )
 
 var _ = Describe("the traces of the JSON store on disk", func() {
@@ -73,14 +74,14 @@ var _ = Describe("the traces of the JSON store on disk", func() {
 		again, err := store.NewJSON(dir)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(again.PutTrace(ctx, "alice", "c1", turn(3))).To(Succeed())
-		got, err := again.Traces(ctx, "alice", "c1")
+		got, err := storetest.Traces(ctx, again, "alice", "c1")
 		Expect(err).NotTo(HaveOccurred())
 		Expect(got).To(HaveLen(1))
 	})
 
 	It("reads the other turns when the file of one is damaged", func() {
 		Expect(os.WriteFile(filepath.Join(folder(), "2.json"), []byte("{"), 0o600)).To(Succeed())
-		got, err := s.Traces(ctx, "alice", "c1")
+		got, err := storetest.Traces(ctx, s, "alice", "c1")
 		Expect(err).NotTo(HaveOccurred())
 		Expect(got).To(Equal([]session.TurnTrace{turn(1), turn(3)}))
 		_, ok, err := s.TurnTrace(ctx, "alice", "c1", 2)

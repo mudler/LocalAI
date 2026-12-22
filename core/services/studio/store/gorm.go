@@ -104,6 +104,8 @@ type chatRow struct {
 	// TraceFloor is the highest turn a truncate removed (see PutTrace). The
 	// default fills the rows of chats made before it.
 	TraceFloor int `gorm:"not null;default:0"`
+	// ParentTurn is the turn of the parent that started a sub-agent.
+	ParentTurn int `gorm:"not null;default:0"`
 }
 
 func (chatRow) TableName() string { return "studio_chats" }
@@ -293,7 +295,7 @@ func (r chatRow) record() (session.ChatRecord, error) {
 	rec := session.ChatRecord{
 		ID: r.ID, Principal: r.Principal, Title: r.Title, Folder: r.Folder,
 		Created: r.Created, Updated: r.Updated, HarnessState: append([]byte(nil), r.HarnessState...),
-		Turns: r.Turns, Kind: r.Kind, ParentID: r.ParentID, Model: r.Model, Status: r.Status,
+		Turns: r.Turns, Kind: r.Kind, ParentID: r.ParentID, ParentTurn: r.ParentTurn, Model: r.Model, Status: r.Status,
 		AgentID: r.AgentID, Origin: r.Origin, OriginID: r.OriginID, Assistant: r.Assistant,
 		ScopedAgent: r.ScopedAgent, ProjectID: r.ProjectID,
 	}
@@ -414,7 +416,7 @@ func (s *gormStore) CreateChat(ctx context.Context, rec session.ChatRecord) erro
 	row := chatRow{
 		ID: rec.ID, Principal: rec.Principal, Title: rec.Title, Folder: rec.Folder,
 		Created: rec.Created, Updated: rec.Updated, Snapshot: snap, HarnessState: rec.HarnessState,
-		Turns: rec.Turns, Kind: rec.Kind, ParentID: rec.ParentID, Model: rec.Model, Status: rec.Status,
+		Turns: rec.Turns, Kind: rec.Kind, ParentID: rec.ParentID, ParentTurn: rec.ParentTurn, Model: rec.Model, Status: rec.Status,
 		AgentID: rec.AgentID, Origin: rec.Origin, OriginID: rec.OriginID, Assistant: rec.Assistant,
 		ScopedAgent: rec.ScopedAgent, ProjectID: rec.ProjectID,
 	}

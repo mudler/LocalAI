@@ -342,10 +342,10 @@ type Store interface {
 	// TurnTrace returns the record of one turn, and false when there is none
 	// that can be read.
 	TurnTrace(ctx context.Context, principal, chatID string, turn int) (session.TurnTrace, bool, error)
-	// Traces returns the records of PutTrace, ordered by turn. A record that
-	// cannot be read is left out.
-	Traces(ctx context.Context, principal, chatID string) ([]session.TurnTrace, error)
-
+	// DropTraces removes all the records of the chat and keeps none that
+	// PutTrace is given afterwards. It is for a sub-agent whose parent chat,
+	// or the parent's turn that started it, is removed.
+	DropTraces(ctx context.Context, principal, chatID string) error
 	// TraceTurns lists the turns that have a record, in order, so that a caller
 	// can read a large trace one turn at a time.
 	TraceTurns(ctx context.Context, principal, chatID string) ([]int, error)

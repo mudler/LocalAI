@@ -6,6 +6,7 @@ import (
 
 	"github.com/mudler/LocalAI/core/services/studio/mcpconns"
 	"github.com/mudler/LocalAI/core/services/studio/session"
+	"github.com/mudler/LocalAI/core/services/studio/store/storetest"
 	"github.com/mudler/LocalAI/core/services/studio/triggers"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
 )
@@ -35,7 +36,7 @@ func (h *Triggers) CheckChangedActsForTest(ctx context.Context, t triggers.Trigg
 
 // TracesForTest returns the kept traces of a chat.
 func (s *Service) TracesForTest(ctx context.Context, user, conv string) ([]session.TurnTrace, error) {
-	return s.d.Store.Traces(ctx, principal(user), conv)
+	return storetest.Traces(ctx, s.d.Store, principal(user), conv)
 }
 
 // HasTraceStateForTest says whether the recorder holds state for a chat.

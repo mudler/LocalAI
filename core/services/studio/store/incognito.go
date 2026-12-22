@@ -349,8 +349,8 @@ func (s *Incognito) TurnTrace(ctx context.Context, principal, chatID string, tur
 	return s.pick(chatID).TurnTrace(ctx, principal, chatID, turn)
 }
 
-func (s *Incognito) Traces(ctx context.Context, principal, chatID string) ([]session.TurnTrace, error) {
-	return s.pick(chatID).Traces(ctx, principal, chatID)
+func (s *Incognito) DropTraces(ctx context.Context, principal, chatID string) error {
+	return s.pick(chatID).DropTraces(ctx, principal, chatID)
 }
 
 func (s *Incognito) TraceTurns(ctx context.Context, principal, chatID string) ([]int, error) {

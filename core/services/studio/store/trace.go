@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -28,6 +29,9 @@ type traceRow struct {
 }
 
 func (traceRow) TableName() string { return "studio_traces" }
+
+// droppedTraces is the trace floor of a chat that keeps no trace any more.
+const droppedTraces = math.MaxInt32
 
 func (s *gormStore) PutTrace(ctx context.Context, principal, id string, t session.TurnTrace) error {
 	raw, err := json.Marshal(t)
@@ -93,21 +97,18 @@ func (s *gormStore) TurnTrace(ctx context.Context, principal, id string, turn in
 	return t, ok, nil
 }
 
-func (s *gormStore) Traces(ctx context.Context, principal, id string) ([]session.TurnTrace, error) {
-	if err := s.ownsTraces(ctx, principal, id); err != nil {
-		return nil, err
-	}
-	var rows []traceRow
-	if err := s.db.WithContext(ctx).Where("chat_id = ?", id).Order("turn").Find(&rows).Error; err != nil {
-		return nil, err
-	}
-	var out []session.TurnTrace
-	for _, r := range rows {
-		if t, ok := decodeTrace(id, r.Turn, []byte(r.Body)); ok {
-			out = append(out, t)
+func (s *gormStore) DropTraces(ctx context.Context, principal, id string) error {
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// The update takes the lock of the chat row, as in PutTrace.
+		q := tx.Model(&chatRow{}).Where("id = ? AND principal = ?", id, principal).UpdateColumn("trace_floor", droppedTraces)
+		if q.Error != nil {
+			return q.Error
 		}
-	}
-	return out, nil
+		if q.RowsAffected == 0 {
+			return session.ErrNotFound
+		}
+		return tx.Where("chat_id = ?", id).Delete(&traceRow{}).Error
+	})
 }
 
 func (s *gormStore) TraceTurns(ctx context.Context, principal, id string) ([]int, error) {
@@ -251,27 +252,23 @@ func (s *jsonStore) TurnTrace(_ context.Context, principal, id string, turn int)
 	return s.readTrace(id, c, turn)
 }
 
-func (s *jsonStore) Traces(_ context.Context, principal, id string) ([]session.TurnTrace, error) {
+func (s *jsonStore) DropTraces(_ context.Context, principal, id string) error {
 	c, unlock, err := s.get(principal, id)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer unlock()
-	turns, err := s.traceTurns(id, c)
-	if err != nil {
-		return nil, err
+	next := c.chatState
+	next.TraceFloor = droppedTraces
+	if err := s.save(&next); err != nil {
+		return err
 	}
-	var out []session.TurnTrace
-	for _, turn := range turns {
-		t, ok, err := s.readTrace(id, c, turn)
-		if err != nil {
-			return nil, err
-		}
-		if ok {
-			out = append(out, t)
-		}
+	c.chatState = next
+	c.traces = nil
+	if s.dir == "" {
+		return nil
 	}
-	return out, nil
+	return os.RemoveAll(s.file(id, ".trace"))
 }
 
 func (s *jsonStore) TraceTurns(_ context.Context, principal, id string) ([]int, error) {

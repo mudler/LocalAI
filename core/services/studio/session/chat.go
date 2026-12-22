@@ -1237,6 +1237,9 @@ func (c *Chat) Attach(ctx context.Context, files []Upload) ([]Attachment, error)
 	return saved, nil
 }
 
+// TurnNumber is the number of the turn that runs, or of the last one.
+func (c *Chat) TurnNumber() int { return c.turnNow() }
+
 func (c *Chat) turnNow() int {
 	c.mu.Lock()
 	defer c.mu.Unlock()

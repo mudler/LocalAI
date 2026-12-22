@@ -36,13 +36,8 @@ func (s noTraceStore) PutTrace(context.Context, string, string, session.TurnTrac
 // traceReadStore notes how the recorder reads.
 type traceReadStore struct {
 	store.Store
-	all, one *atomic.Int32
-	budget   *atomic.Int64 // the longest deadline of a read, in nanoseconds
-}
-
-func (s traceReadStore) Traces(ctx context.Context, principal, id string) ([]session.TurnTrace, error) {
-	s.all.Add(1)
-	return s.Store.Traces(ctx, principal, id)
+	one    *atomic.Int32
+	budget *atomic.Int64 // the longest deadline of a read, in nanoseconds
 }
 
 func (s traceReadStore) TurnTrace(ctx context.Context, principal, id string, n int) (session.TurnTrace, bool, error) {
@@ -126,9 +121,9 @@ var _ = Describe("the trace recorder", func() {
 	})
 
 	It("exports a trace by reading one turn at a time", func() {
-		var all, one atomic.Int32
+		var one atomic.Int32
 		var budget atomic.Int64
-		svc, _ := service(func(d *studio.Deps) { d.Store = traceReadStore{Store: d.Store, all: &all, one: &one, budget: &budget} })
+		svc, _ := service(func(d *studio.Deps) { d.Store = traceReadStore{Store: d.Store, one: &one, budget: &budget} })
 		id := create(svc, alice)
 		run(svc, id, "one")
 		run(svc, id, "two")
@@ -145,7 +140,6 @@ var _ = Describe("the trace recorder", func() {
 			return nil
 		})).To(Succeed())
 		Expect(got).To(Equal([]int{1, 2}))
-		Expect(all.Load()).To(BeZero())
 	})
 
 	DescribeTable("records nothing of an incognito chat",
@@ -259,19 +253,18 @@ var _ = Describe("the trace recorder", func() {
 	})
 
 	It("reads the one turn it writes, within a few seconds", func() {
-		all, one, budget := &atomic.Int32{}, &atomic.Int32{}, &atomic.Int64{}
-		svc, h := service(func(d *studio.Deps) { d.Store = traceReadStore{Store: d.Store, all: all, one: one, budget: budget} })
+		one, budget := &atomic.Int32{}, &atomic.Int64{}
+		svc, h := service(func(d *studio.Deps) { d.Store = traceReadStore{Store: d.Store, one: one, budget: budget} })
 		id := create(svc, alice)
 		run(svc, id, "one")
 		h.TraceSinks(id)[0](step("more"))
-		Expect(all.Load()).To(BeZero())
 		Expect(one.Load()).To(BeEquivalentTo(2))
 		Expect(time.Duration(budget.Load())).To(BeNumerically("<=", 5*time.Second))
 	})
 
 	It("stops reading a turn whose trace is full", func() {
-		all, one, budget := &atomic.Int32{}, &atomic.Int32{}, &atomic.Int64{}
-		svc, h := service(func(d *studio.Deps) { d.Store = traceReadStore{Store: d.Store, all: all, one: one, budget: budget} })
+		one, budget := &atomic.Int32{}, &atomic.Int64{}
+		svc, h := service(func(d *studio.Deps) { d.Store = traceReadStore{Store: d.Store, one: one, budget: budget} })
 		id := create(svc, alice)
 		run(svc, id, "one")
 		sink := h.TraceSinks(id)[0]
@@ -293,6 +286,65 @@ var _ = Describe("the trace recorder", func() {
 		Expect(svc.HasTraceStateForTest(id)).To(BeFalse())
 		h.TraceSinks(id)[0](step("late"))
 		Expect(svc.HasTraceStateForTest(id)).To(BeFalse())
+	})
+
+	// spawning runs a parent whose second message starts a sub-agent in each
+	// of its turns.
+	spawning := func() (*studio.Service, *studiotest.ToolHarness) {
+		return newToolService(func(a workspace.Actor, text string) []studiotest.ToolStep {
+			for _, n := range []string{"one", "two"} {
+				if strings.HasSuffix(text, "spawn "+n) {
+					return []studiotest.ToolStep{{Tool: "spawn_agent", Args: `{"task":"task ` + n + `","wait":true}`}, {Say: "done"}}
+				}
+			}
+			return []studiotest.ToolStep{{Say: "ok"}}
+		}, func(d *studio.Deps) { d.TraceCapture = on.Load })
+	}
+	kidOf := func(svc *studio.Service, parent, task string) string {
+		GinkgoHelper()
+		for _, k := range childrenOf(svc, alice, parent) {
+			if strings.Contains(k.Title, task) {
+				return k.ID
+			}
+		}
+		Fail("no sub-agent for " + task)
+		return ""
+	}
+
+	It("drops the traces of the sub-agents of a deleted chat", func() {
+		svc, h := spawning()
+		id := create(svc, alice)
+		run(svc, id, "spawn one")
+		kid := kidOf(svc, id, "task one")
+		idle(svc, alice, kid)
+		Expect(traces(svc, kid)).NotTo(BeEmpty())
+		Expect(svc.Delete(context.Background(), alice, id)).To(Succeed())
+		Expect(traces(svc, kid)).To(BeEmpty())
+		h.TraceSinks(kid)[0](step("late"))
+		Expect(traces(svc, kid)).To(BeEmpty())
+		Expect(svc.Messages(context.Background(), alice, kid, 0, 0)).NotTo(BeEmpty(), "the transcript stays")
+	})
+
+	It("drops the traces of the sub-agents spawned in removed turns only", func() {
+		svc, h := spawning()
+		id := create(svc, alice)
+		run(svc, id, "spawn one")
+		first := kidOf(svc, id, "task one")
+		run(svc, id, "spawn two")
+		second := kidOf(svc, id, "task two")
+		idle(svc, alice, first)
+		idle(svc, alice, second)
+		Expect(traces(svc, second)).NotTo(BeEmpty())
+
+		_, err := svc.Regenerate(context.Background(), alice, id)
+		Expect(err).NotTo(HaveOccurred())
+		idle(svc, alice, id)
+
+		Expect(traces(svc, second)).To(BeEmpty())
+		h.TraceSinks(second)[0](step("late"))
+		Expect(traces(svc, second)).To(BeEmpty())
+		Expect(traces(svc, first)).NotTo(BeEmpty())
+		Expect(svc.Messages(context.Background(), alice, second, 0, 0)).NotTo(BeEmpty(), "the transcript stays")
 	})
 
 	It("records a turn that a chat worker runs", func() {

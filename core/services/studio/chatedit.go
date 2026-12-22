@@ -258,6 +258,10 @@ func (s *Service) cut(ctx context.Context, p, conv string, pick func([]session.E
 	if err != nil {
 		return session.Message{}, err
 	}
+	// Before the cut, so that a failure here removes nothing.
+	if err := s.dropSubAgentTraces(ctx, p, conv, spawnedAfter(entries, keep)); err != nil {
+		return session.Message{}, err
+	}
 	if err := s.d.Store.TruncateEntries(ctx, p, conv, keep); err != nil {
 		return session.Message{}, err
 	}
@@ -280,6 +284,23 @@ func (s *Service) cut(ctx context.Context, p, conv string, pick func([]session.E
 		return session.Message{}, err
 	}
 	return msg, nil
+}
+
+// spawnedAfter selects the sub-agents started in the turns that a cut after
+// seq keep removes or cuts into, the turns whose trace the store drops too.
+func spawnedAfter(entries []session.Entry, keep int64) func(session.ChatRecord) bool {
+	left, first := false, 0
+	for _, e := range entries {
+		switch {
+		case e.Seq <= keep:
+			left = true
+		case e.Turn > 0 && (first == 0 || e.Turn < first):
+			first = e.Turn
+		}
+	}
+	return func(k session.ChatRecord) bool {
+		return !left || first > 0 && k.ParentTurn >= first
+	}
 }
 
 // Fork copies the chat up to and including the entry with sequence number
