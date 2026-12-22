@@ -481,7 +481,9 @@
     "broken": "无法在此显示该文件。",
     "left": "该页面试图打开其他页面，因此已关闭。",
     "frameTitle": "{{name}} 的预览",
-    "retry": "重试"
+    "retry": "重试",
+    "pdfPage": "第 {{page}} 页，共 {{total}} 页",
+    "pdfTruncated": "仅显示前 {{pages}} 页。"
   },
   "artifact": {
     "title": "文件已就绪",

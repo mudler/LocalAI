@@ -485,7 +485,9 @@
     "broken": "Ce fichier ne peut pas être affiché ici.",
     "left": "Cette page a tenté d'en ouvrir une autre, elle a donc été fermée.",
     "frameTitle": "Aperçu de {{name}}",
-    "retry": "Réessayer"
+    "retry": "Réessayer",
+    "pdfPage": "Page {{page}} sur {{total}}",
+    "pdfTruncated": "Seules les {{pages}} premières pages sont affichées."
   },
   "artifact": {
     "title": "Fichier prêt",

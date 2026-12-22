@@ -6,7 +6,8 @@ import { AuthContext } from '../context/authState'
 import Button from '../components/ui/Button'
 import ArtifactCard from './ArtifactCard'
 import { artifactDownloadPath, artifactFacts, artifactStatusPath, validArtifactId } from './artifactFacts'
-import { AUTO_VIDEO, MAX_TEXT, leftMessage, mockDocument } from './artifactViewerModel'
+import { AUTO_VIDEO, MAX_PDF, MAX_TEXT, leftMessage, mockDocument } from './artifactViewerModel'
+import PdfPages from './PdfPages'
 import './artifactViewer.css'
 
 const REFUSED = new Set([401, 403, 404, 410])
@@ -182,7 +183,8 @@ function FileView({ record, view, onGone }) {
       const r = await fetchFile(record.id, signal)
       if (REFUSED.has(r.status)) { refusedRef.current(); return }
       if (!r.ok) throw new Error(`status ${r.status}`)
-      const { parts, truncated } = await readUpTo(r, kind === 'text' ? MAX_TEXT : Infinity, (n) => { if (kind === 'video') setGot(n) })
+      const limit = kind === 'text' ? MAX_TEXT : kind === 'pdf' ? MAX_PDF : Infinity
+      const { parts, truncated } = await readUpTo(r, limit, (n) => { if (kind === 'video') setGot(n) })
       if (kind === 'image' || kind === 'video') {
         if (signal.aborted) return
         // The type is the table's: the route serves some of these as plain bytes.
@@ -190,8 +192,12 @@ function FileView({ record, view, onGone }) {
         setShown({ url })
         return
       }
+      // The record gave no size, or a wrong one: half a PDF is no PDF.
+      if (kind === 'pdf' && truncated) { setProblem('broken'); return }
       const bytes = await new Blob(parts).arrayBuffer()
       if (signal.aborted) return
+      // The bytes stay bytes: a PDF gets no address a browser could open.
+      if (kind === 'pdf') { setShown({ data: new Uint8Array(bytes) }); return }
       // `stream` leaves out a character the cut went through.
       const text = new TextDecoder().decode(bytes, { stream: truncated })
       if (kind === 'text') { setShown({ text, truncated }); return }
@@ -274,6 +280,9 @@ function FileView({ record, view, onGone }) {
           <pre className="ao-viewer__text" tabIndex={0} data-testid="artifact-viewer-text">{shown.text}</pre>
           {shown.truncated && <p className="ao-viewer__note" data-testid="artifact-viewer-truncated">{t('artifactViewer.truncated')}</p>}
         </>
+      )}
+      {kind === 'pdf' && shown && (
+        <PdfPages data={shown.data} name={record.name} onError={(why) => { setShown(null); setProblem(why) }} />
       )}
       {kind === 'page' && shown && (
         <MockFrame key={shown.token} srcDoc={shown.srcDoc} token={shown.token} title={t('artifactViewer.frameTitle', { name: record.name })}

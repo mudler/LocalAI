@@ -568,7 +568,8 @@ draw the same thing.
   (`chip` or `field`); `models` and `loading` when the add-on holds the list itself.
   `HomeModelPicker` and `ModelSelector` stay as names for the same picker.
 - `sdk.ui` also has the two views of a private file result: `ArtifactCard` and
-  `ArtifactViewer`, which shows a picture, video, text or HTML file in place. See
+  `ArtifactViewer`, which shows a picture, video, text, HTML or PDF file in place
+  (`sdk.ui.artifactViewerPdf` is `true` on a host that draws PDF files). See
   [Show a file in the page]({{% relref "/addons/contract-reference/apps-and-pages#show-a-file-in-the-page" %}}).
 - `sdk.ui` also has the settings kit, for a settings section or any form: see
   [The settings kit](#the-settings-kit).

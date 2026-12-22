@@ -7,6 +7,10 @@ import { withHead } from '../utils/chatApps.js'
 // loaded without a press of Play.
 export const MAX_TEXT = 1 << 20
 export const AUTO_VIDEO = 8 << 20
+// A PDF is held whole in memory, so a larger one is a download card. The page
+// bound keeps a file of very many empty pages from filling the document.
+export const MAX_PDF = 32 << 20
+export const MAX_PDF_PAGES = 500
 
 // SVG is absent on purpose: a blob URL of an SVG is a document of this origin
 // that runs its scripts.
@@ -15,6 +19,7 @@ const VIEWS = new Map([
     .map(([ext, type]) => [ext, { kind: 'image', type }]),
   ['mp4', { kind: 'video', type: 'video/mp4' }],
   ['webm', { kind: 'video', type: 'video/webm' }],
+  ['pdf', { kind: 'pdf', type: 'application/pdf' }],
   ...['html', 'htm'].map(ext => [ext, { kind: 'page', type: 'text/html' }]),
   ...['txt', 'log', 'md', 'json', 'csv', 'yaml', 'yml', 'diff', 'patch', 'xml'].map(ext => [ext, { kind: 'text', type: 'text/plain' }]),
 ])

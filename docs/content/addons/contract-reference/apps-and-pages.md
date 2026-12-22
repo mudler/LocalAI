@@ -649,13 +649,30 @@ extension of the recorded name:
 | `png` `jpg` `jpeg` `gif` `webp` | Picture |
 | `mp4` `webm` | Video. Over 8 MiB, it loads when the person presses **Play**. |
 | `html` `htm` | A page in a locked frame, see below |
+| `pdf` | The pages, see below. Over 32 MiB, the `ArtifactCard`. |
 | `txt` `log` `md` `json` `csv` `yaml` `yml` `diff` `patch` `xml` | Text, the first 1 MiB |
 | Any other, `svg` included | The `ArtifactCard` |
 
-Under a picture, a video or a text file the viewer draws "Private to you" and
+Under a picture, a video, a text file or a PDF the viewer draws "Private to you" and
 **Download**, except for a [file that opens as a
 page](#files-that-open-as-a-page). A page has no **Download**. A host without the viewer has no
 `sdk.ui.ArtifactViewer`: show the name of the file instead.
+
+#### PDF files
+
+The viewer draws the pages of a PDF itself, with [pdf.js](https://mozilla.github.io/pdf.js/),
+on canvases in a scrolling area. It works the same on desktop and mobile
+browsers. It shows the first 500 pages. Nothing of the file runs: the scripts,
+links and forms of a PDF do nothing. You cannot select or search the text. A file
+with a password, or one that pdf.js cannot read, is not shown, and the person can
+download it.
+
+A host that draws PDF files sets `sdk.ui.artifactViewerPdf` to `true`. An older
+host shows the `ArtifactCard` for a PDF:
+
+```js
+const readable = sdk.ui.artifactViewerPdf === true
+```
 
 #### Files that open as a page
 

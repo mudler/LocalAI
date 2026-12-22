@@ -277,6 +277,9 @@ export function createHostSDK({ addonId, generation, signal, pages = [], binding
   for (const [name, Component] of Object.entries(host.components || {})) {
     ui[name] = wrap(Component, {})
   }
+  // What the viewer of this host can do beyond its first views, so that a page
+  // can tell a host that draws a PDF from one that shows a download card.
+  if (ui.ArtifactViewer) ui.artifactViewerPdf = true
   // Shared hooks of the host, exposed as the host's own functions. They run in
   // the host's React, so a hook of an add-on page and a hook of a core page are
   // the same code.

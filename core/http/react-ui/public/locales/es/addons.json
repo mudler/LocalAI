@@ -481,7 +481,9 @@
     "broken": "Este archivo no se puede mostrar aquí.",
     "left": "Esta página intentó abrir otra página, así que se cerró.",
     "frameTitle": "Vista previa de {{name}}",
-    "retry": "Reintentar"
+    "retry": "Reintentar",
+    "pdfPage": "Página {{page}} de {{total}}",
+    "pdfTruncated": "Solo se muestran las primeras {{pages}} páginas."
   },
   "artifact": {
     "title": "Archivo listo",

@@ -1,3 +1,6 @@
+import { readFileSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import istanbul from 'vite-plugin-istanbul'
@@ -15,9 +18,38 @@ const coverage = process.env.COVERAGE === 'true'
 // source via v8-to-istanbul. Mutually exclusive with COVERAGE.
 const coverageV8 = process.env.COVERAGE_V8 === 'true'
 
+// pdf.js loads its image decoders, fonts and character maps by name from a
+// directory, so they are copied as they are instead of being bundled. The
+// version is in the path because /assets is cached for a year.
+function pdfjsFiles() {
+  const root = fileURLToPath(new URL('./node_modules/pdfjs-dist/', import.meta.url))
+  const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
+  const prefix = `assets/pdfjs-${version}/`
+  // quickjs runs the scripts of a PDF, which the viewer never does.
+  const files = () => ['cmaps', 'iccs', 'standard_fonts', 'wasm'].flatMap(dir =>
+    readdirSync(join(root, dir)).filter(name => !/quickjs/i.test(name)).map(name => `${dir}/${name}`))
+  return {
+    name: 'pdfjs-files',
+    generateBundle() {
+      for (const file of files()) this.emitFile({ type: 'asset', fileName: prefix + file, source: readFileSync(join(root, file)) })
+    },
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const path = req.url.split('?')[0]
+        const file = path.startsWith(`/${prefix}`) && files().find(f => f === path.slice(prefix.length + 1))
+        if (!file) return next()
+        if (file.endsWith('.wasm')) res.setHeader('content-type', 'application/wasm')
+        if (file.endsWith('.js')) res.setHeader('content-type', 'text/javascript')
+        res.end(readFileSync(join(root, file)))
+      })
+    },
+  }
+}
+
 export default defineConfig({
   plugins: [
     react(),
+    pdfjsFiles(),
     ...(coverage
       ? [
           istanbul({

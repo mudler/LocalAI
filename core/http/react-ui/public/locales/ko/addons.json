@@ -481,7 +481,9 @@
     "broken": "이 파일은 여기에서 표시할 수 없습니다.",
     "left": "이 페이지가 다른 페이지를 열려고 해서 닫았습니다.",
     "frameTitle": "{{name}} 미리보기",
-    "retry": "다시 시도"
+    "retry": "다시 시도",
+    "pdfPage": "{{total}}페이지 중 {{page}}페이지",
+    "pdfTruncated": "처음 {{pages}}페이지만 표시됩니다."
   },
   "artifact": {
     "title": "파일 준비됨",

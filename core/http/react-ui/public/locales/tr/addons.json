@@ -481,7 +481,9 @@
     "broken": "Bu dosya burada gösterilemiyor.",
     "left": "Bu sayfa başka bir sayfa açmaya çalıştı, bu yüzden kapatıldı.",
     "frameTitle": "{{name}} önizlemesi",
-    "retry": "Yeniden dene"
+    "retry": "Yeniden dene",
+    "pdfPage": "Sayfa {{page}} / {{total}}",
+    "pdfTruncated": "Yalnızca ilk {{pages}} sayfa gösteriliyor."
   },
   "artifact": {
     "title": "Dosya hazır",

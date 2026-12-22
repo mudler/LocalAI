@@ -481,7 +481,9 @@
     "broken": "This file cannot be shown here.",
     "left": "This page tried to open another page, so it was closed.",
     "frameTitle": "Preview of {{name}}",
-    "retry": "Try again"
+    "retry": "Try again",
+    "pdfPage": "Page {{page}} of {{total}}",
+    "pdfTruncated": "Only the first {{pages}} pages are shown."
   },
   "artifact": {
     "title": "File ready",
