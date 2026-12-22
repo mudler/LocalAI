@@ -1,5 +1,5 @@
 import { scrollBehavior } from '../utils/motion'
-import { useState, useEffect, useRef, useMemo, useCallback } from 'react'
+import { Fragment, useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { useParams, useNavigate, useOutletContext, useSearchParams, useLocation } from 'react-router-dom'
 import YAML from 'yaml'
 import { isUnsetContextSize } from '../utils/contextDefaults'
@@ -23,6 +23,7 @@ import { refreshLoadedModels, useLoadedModel, watchLoadedModel } from '../hooks/
 import { useEngineForBackend, useEngineSchema } from '../hooks/useEngineSettings'
 import { useAuth } from '../context/AuthContext'
 import MODEL_TEMPLATES from '../utils/modelTemplates'
+import { restoreState } from '../utils/originalConfig'
 import { useTranslation } from 'react-i18next'
 import Icon from '../components/Icon'
 import { Button, Callout, EmptyState } from '../components/ui'
@@ -90,6 +91,13 @@ function defaultForType(uiType) {
   }
 }
 
+// A value of the restore confirmation, as YAML writes it.
+function ConfigValue({ change, side, absent }) {
+  if (!(side in change)) return <span className="text-muted">{absent}</span>
+  const value = change[side]
+  return <code className="me-restore__value">{typeof value === 'string' && value !== '' ? value : YAML.stringify(value).trimEnd()}</code>
+}
+
 export default function ModelEditor() {
   const { t } = useTranslation('modelEditor')
   const { t: tModels } = useTranslation('models')
@@ -136,6 +144,15 @@ export default function ModelEditor() {
   // False while a Runtime tuning field holds text that does not validate.
   const [runtimeValid, setRuntimeValid] = useState(true)
 
+  // The last answer of the edit endpoint, for what a restore would change.
+  const [serverConfig, setServerConfig] = useState(null)
+  const restore = useMemo(() => restoreState(serverConfig), [serverConfig])
+  // The restore that waits for a confirmation: { original, changes }.
+  const [pendingRestore, setPendingRestore] = useState(null)
+  const [checkingRestore, setCheckingRestore] = useState(false)
+  // Counts the restores: a new form drops the text a field still holds.
+  const [formVersion, setFormVersion] = useState(0)
+
   const sectionRefs = useRef({})
 
   // Stops the wait for a queued import when the editor unmounts. Created in
@@ -178,6 +195,7 @@ export default function ModelEditor() {
     modelsApi.getEditConfig(name)
       .then(data => {
         const raw = data?.config || ''
+        setServerConfig(data)
         setYamlText(raw)
         setSavedYamlText(raw)
         try {
@@ -414,6 +432,7 @@ export default function ModelEditor() {
         try {
           const data = await modelsApi.getEditConfig(name)
           const refreshedYaml = data?.config || ''
+          setServerConfig(data)
           setYamlText(refreshedYaml)
           setSavedYamlText(refreshedYaml)
         } catch { /* ignore refresh failure */ }
@@ -425,6 +444,74 @@ export default function ModelEditor() {
       addToast(`Save failed: ${err.message}`, 'error')
     } finally {
       setSaving(false)
+    }
+  }
+
+  // Replaces the config file with text and shows it in both tabs.
+  const saveYaml = async (text) => {
+    const response = await fetch(apiUrl(`/models/edit/${encodeURIComponent(name)}`), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-yaml' },
+      body: text,
+    })
+    const data = await response.json()
+    if (!response.ok || data.success === false) {
+      throw new Error(data.error || `HTTP ${response.status}`)
+    }
+    // Refresh interactive state from saved YAML
+    setSavedYamlText(text)
+    let parsedName = null
+    try {
+      const parsed = YAML.parse(text)
+      parsedName = parsed?.name ?? null
+      const flat = flattenConfig(parsed || {}, leafPaths)
+      setValues(flat)
+      setInitialValues(structuredClone(flat))
+      setActiveFieldPaths(new Set(Object.keys(flat)))
+    } catch { /* ignore parse failure */ }
+    watchLoadedModel(parsedName || name)
+    setTabSwitchWarning(false)
+    // When the model was renamed via the YAML `name:` field, the current
+    // editor URL points at a name that no longer exists on the backend.
+    // Redirect so refreshes and subsequent saves hit the new name.
+    if (parsedName && parsedName !== name) {
+      navigate(`/app/model-editor/${encodeURIComponent(parsedName)}`, { replace: true, state: backState })
+      return
+    }
+    try {
+      setServerConfig(await modelsApi.getEditConfig(name))
+    } catch { /* opening the restore reads it again */ }
+  }
+
+  // Reads the config again first: another page may have pinned, disabled or
+  // edited the model since this one loaded it, and a restore keeps the state.
+  const openRestore = async () => {
+    setCheckingRestore(true)
+    try {
+      const data = await modelsApi.getEditConfig(name)
+      setServerConfig(data)
+      const changes = restoreState(data)?.changes
+      if (changes) setPendingRestore({ original: data.original_config, changes })
+    } catch (err) {
+      addToast(t('restore.failed', { error: err.message }), 'error')
+    } finally {
+      setCheckingRestore(false)
+    }
+  }
+
+  const confirmRestore = async () => {
+    setSaving(true)
+    try {
+      await saveYaml(pendingRestore.original)
+      setYamlText(pendingRestore.original)
+      setClearedPaths(new Set())
+      setFormVersion(v => v + 1)
+      addToast(t('restore.done'), 'success')
+    } catch (err) {
+      addToast(t('restore.failed', { error: err.message }), 'error')
+    } finally {
+      setSaving(false)
+      setPendingRestore(null)
     }
   }
 
@@ -443,35 +530,8 @@ export default function ModelEditor() {
           else navigate(backState ? backState.from : '/app/models?view=installed')
         } catch { navigate(backState ? backState.from : '/app/models?view=installed') }
       } else {
-        const response = await fetch(apiUrl(`/models/edit/${encodeURIComponent(name)}`), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/x-yaml' },
-          body: yamlText,
-        })
-        const data = await response.json()
-        if (!response.ok || data.success === false) {
-          throw new Error(data.error || `HTTP ${response.status}`)
-        }
-        // Refresh interactive state from saved YAML
-        setSavedYamlText(yamlText)
-        let parsedName = null
-        try {
-          const parsed = YAML.parse(yamlText)
-          parsedName = parsed?.name ?? null
-          const flat = flattenConfig(parsed || {}, leafPaths)
-          setValues(flat)
-          setInitialValues(structuredClone(flat))
-          setActiveFieldPaths(new Set(Object.keys(flat)))
-        } catch { /* ignore parse failure */ }
-        watchLoadedModel(parsedName || name)
-        setTabSwitchWarning(false)
+        await saveYaml(yamlText)
         addToast('Config saved', 'success')
-        // When the model was renamed via the YAML `name:` field, the current
-        // editor URL points at a name that no longer exists on the backend.
-        // Redirect so refreshes and subsequent saves hit the new name.
-        if (parsedName && parsedName !== name) {
-          navigate(`/app/model-editor/${encodeURIComponent(parsedName)}`, { replace: true, state: backState })
-        }
       }
     } catch (err) {
       if (err?.name === 'AbortError') return
@@ -592,6 +652,11 @@ export default function ModelEditor() {
               ? (showTemplateSelector ? t('subtitle.chooseModelType') : `${t('subtitle.newModel')}${selectedTemplate ? ` — ${selectedTemplate.label}` : ''}`)
               : name}
           </p>
+          {restore?.reason && (
+            <p className="text-note" id="restore-reason" data-testid="restore-reason">
+              {t(`restore.reasons.${restore.reason}`)}
+            </p>
+          )}
         </div>
         <div className="hstack">
           <Button icon="arrow-left" onClick={() => {
@@ -606,6 +671,15 @@ export default function ModelEditor() {
           {showTemplateSelector && (
             <Button icon="upload" data-testid="add-model-import" onClick={() => navigate('/app/import-model')}>
               {tModels('actions.importModel')}
+            </Button>
+          )}
+          {!isCreateMode && restore && (
+            <Button
+              icon="history" busy={checkingRestore} disabled={saving || checkingRestore || Boolean(restore.reason)}
+              aria-describedby={restore.reason ? 'restore-reason' : undefined}
+              onClick={openRestore} data-testid="editor-restore"
+            >
+              {t('restore.button')}
             </Button>
           )}
           {!showTemplateSelector && tab === 'interactive' && (
@@ -642,6 +716,35 @@ export default function ModelEditor() {
           {t('notices.invalidFields', { fields: invalidFields.map(p => fieldsByPath[p]?.label || p).join(', ') })}
         </Callout>
       )}
+
+      <ConfirmDialog
+        open={Boolean(pendingRestore)}
+        title={t('restore.title')}
+        message={pendingRestore && (
+          <div className="stack stack--sm">
+            {isDirty && <Callout tone="warn">{t('restore.unsaved')}</Callout>}
+            <p>{t('restore.message')}</p>
+            <ul className="me-restore">
+              {pendingRestore.changes.map(change => (
+                <li key={change.path}>
+                  <code className="fw-semibold">{change.path}</code>
+                  <dl className="me-restore__values">
+                    <dt>{t('restore.current')}</dt>
+                    <dd><ConfigValue change={change} side="current" absent={t('restore.absent')} /></dd>
+                    <dt>{t('restore.original')}</dt>
+                    <dd><ConfigValue change={change} side="original" absent={t('restore.absent')} /></dd>
+                  </dl>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        confirmLabel={t('restore.confirm')}
+        pendingLabel={t('restore.restoring')}
+        pending={saving}
+        onConfirm={confirmRestore}
+        onCancel={() => setPendingRestore(null)}
+      />
 
       {/* Live failover health; renders only when this model is a chain */}
       {!isCreateMode && <ModelFailoverStatus name={name} addToast={addToast} />}
@@ -713,7 +816,7 @@ export default function ModelEditor() {
 
       {/* Interactive Tab */}
       {!showTemplateSelector && tab === 'interactive' && (
-        <>
+        <Fragment key={formVersion}>
           {/* Model name input (create mode) */}
           {isCreateMode && (
             <div className="me-pad mb-md">
@@ -863,7 +966,7 @@ export default function ModelEditor() {
               })}
             </div>
           </div>
-        </>
+        </Fragment>
       )}
     </div>
     </FormContextProvider>
