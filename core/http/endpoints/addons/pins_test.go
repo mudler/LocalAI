@@ -41,7 +41,11 @@ func pinsApp(withPins bool) *echo.Echo {
 }
 
 func call(e *echo.Echo, method, body string) (int, []string) {
-	req := httptest.NewRequest(method, "/api/addons/pins", strings.NewReader(body))
+	return callPath(e, method, "/api/addons/pins", body)
+}
+
+func callPath(e *echo.Echo, method, path, body string) (int, []string) {
+	req := httptest.NewRequest(method, path, strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
 	e.ServeHTTP(rec, req)
@@ -107,5 +111,49 @@ var _ = Describe("the pins routes", func() {
 		e := pinsApp(false)
 		_, got := call(e, http.MethodPut, `["studio","talk","guide"]`)
 		Expect(got).To(Equal([]string{"guide"}), "studio and talk are not built in, so they are dropped")
+	})
+})
+
+var _ = Describe("the admin pin and dismissal routes", func() {
+	var e *echo.Echo
+
+	BeforeEach(func() {
+		madeUpPages()
+		store, err := pins.NewFileStore("")
+		Expect(err).ToNot(HaveOccurred())
+		svc := &pins.Service{Store: store}
+		e = echo.New()
+		e.GET("/api/addons/pins", GetPins(nil, nil, svc))
+		e.PUT("/api/addons/pins", PutPins(nil, nil, svc))
+		e.GET("/api/addons/pins/global", GetGlobalPins(nil, nil, svc))
+		e.PUT("/api/addons/pins/global", PutGlobalPins(nil, nil, svc))
+		e.GET("/api/addons/pins/dismissed", GetDismissedPins(nil, nil, svc))
+		e.PUT("/api/addons/pins/dismissed", PutDismissedPins(nil, nil, svc))
+	})
+
+	DescribeTable("keeps each list apart from the person's own pins",
+		func(path string) {
+			code, got := callPath(e, http.MethodPut, path, `["help","nope"]`)
+			Expect(code).To(Equal(200))
+			Expect(got).To(Equal([]string{"help"}))
+			_, got = callPath(e, http.MethodGet, path, "")
+			Expect(got).To(Equal([]string{"help"}))
+			_, got = call(e, http.MethodGet, "")
+			Expect(got).To(BeEmpty())
+			_, got = call(e, http.MethodPut, `["guide"]`)
+			Expect(got).To(Equal([]string{"guide"}))
+			_, got = callPath(e, http.MethodGet, path, "")
+			Expect(got).To(Equal([]string{"help"}), "an own save must not touch this list")
+			code, _ = callPath(e, http.MethodPut, path, `{"a":1}`)
+			Expect(code).To(Equal(400))
+		},
+		Entry("admin pins", "/api/addons/pins/global"),
+		Entry("dismissals", "/api/addons/pins/dismissed"),
+	)
+
+	It("refuses more than eight admin pins", func() {
+		items := strings.Repeat(`"guide",`, pins.GlobalLimit) + `"help"`
+		code, _ := callPath(e, http.MethodPut, "/api/addons/pins/global", "["+items+"]")
+		Expect(code).To(Equal(400))
 	})
 })

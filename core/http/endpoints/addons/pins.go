@@ -2,6 +2,7 @@
 package addons
 
 import (
+	"context"
 	"errors"
 
 	"github.com/labstack/echo/v4"
@@ -59,16 +60,9 @@ func visibleIDs(c echo.Context, gw *gateway.Gateway, db *gorm.DB, s settings) (s
 
 var errNoViewer = errors.New("no viewer")
 
-// GetPins returns the caller's pinned add-on IDs.
-// @Summary List the add-ons the caller pinned
-// @Description Returns the ordered add-on IDs the caller pinned to the sidebar. The route never pins anything by itself; Studio and Talk are pinned once, at upgrade, for the accounts that existed then. The list holds only IDs the caller may see right now: a hidden or removed add-on is left out and the route does not reveal whether it exists. Needs an authenticated caller and no administrator role.
-// @Tags AddonNavigation
-// @Produce json
-// @Success 200 {array} string "Ordered add-on IDs"
-// @Failure 401 {object} AddonErrorResponse "Authentication required"
-// @Failure 503 {object} AddonErrorResponse "The pin store is unavailable"
-// @Router /api/addons/pins [get]
-func GetPins(gw *gateway.Gateway, db *gorm.DB, svc *pins.Service, opts ...Option) echo.HandlerFunc {
+// readPins answers one stored list, filtered to what the caller may see. key
+// picks the list from the caller's ID.
+func readPins(gw *gateway.Gateway, db *gorm.DB, svc *pins.Service, key func(string) string, opts []Option) echo.HandlerFunc {
 	s := resolve(opts)
 	return func(c echo.Context) error {
 		privateHeaders(c)
@@ -84,7 +78,7 @@ func GetPins(gw *gateway.Gateway, db *gorm.DB, svc *pins.Service, opts ...Option
 			// answer and let the page keep the pins it has.
 			return ownerNotAnswering(c, cause)
 		}
-		list, err := svc.List(c.Request().Context(), user, visible)
+		list, err := svc.List(c.Request().Context(), key(user), visible)
 		if err != nil {
 			return failure(c, 503, "Pins unavailable")
 		}
@@ -92,19 +86,10 @@ func GetPins(gw *gateway.Gateway, db *gorm.DB, svc *pins.Service, opts ...Option
 	}
 }
 
-// PutPins replaces the caller's pinned add-on IDs.
-// @Summary Replace the add-ons the caller pinned
-// @Description Replaces the caller's pins with the ordered list in the body. IDs the caller may not see are dropped without any hint, and pins that are only hidden for now are kept. At most 32 IDs are accepted. Needs an authenticated caller from a same-origin browser request or a credential header, and no administrator role.
-// @Tags AddonNavigation
-// @Accept json
-// @Produce json
-// @Param pins body []string true "Ordered add-on IDs"
-// @Success 200 {array} string "The saved list the caller can see"
-// @Failure 400 {object} AddonErrorResponse "Not a list of strings, or longer than 32"
-// @Failure 401 {object} AddonErrorResponse "Authentication required"
-// @Failure 503 {object} AddonErrorResponse "The pin store or the add-on owner is unavailable"
-// @Router /api/addons/pins [put]
-func PutPins(gw *gateway.Gateway, db *gorm.DB, svc *pins.Service, opts ...Option) echo.HandlerFunc {
+type savePins func(ctx context.Context, user string, ids []string, visible map[string]bool) ([]string, error)
+
+// writePins replaces one stored list with the body.
+func writePins(gw *gateway.Gateway, db *gorm.DB, save savePins, opts []Option) echo.HandlerFunc {
 	s := resolve(opts)
 	return func(c echo.Context) error {
 		privateHeaders(c)
@@ -121,7 +106,7 @@ func PutPins(gw *gateway.Gateway, db *gorm.DB, svc *pins.Service, opts ...Option
 			// Dropping IDs because the owner did not answer would lose pins.
 			return ownerNotAnswering(c, cause)
 		}
-		saved, err := svc.Put(c.Request().Context(), user, ids, visible)
+		saved, err := save(c.Request().Context(), user, ids, visible)
 		if errors.Is(err, pins.ErrTooMany) {
 			return failure(c, 400, "Too many pins")
 		}
@@ -130,4 +115,98 @@ func PutPins(gw *gateway.Gateway, db *gorm.DB, svc *pins.Service, opts ...Option
 		}
 		return c.JSON(200, saved)
 	}
+}
+
+func ownKey(user string) string { return user }
+
+// GetPins returns the caller's pinned add-on IDs.
+// @Summary List the add-ons the caller pinned
+// @Description Returns the ordered add-on IDs the caller pinned to the sidebar. The route never pins anything by itself; Studio and Talk are pinned once, at upgrade, for the accounts that existed then. The list holds only IDs the caller may see right now: a hidden or removed add-on is left out and the route does not reveal whether it exists. Needs an authenticated caller and no administrator role.
+// @Tags AddonNavigation
+// @Produce json
+// @Success 200 {array} string "Ordered add-on IDs"
+// @Failure 401 {object} AddonErrorResponse "Authentication required"
+// @Failure 503 {object} AddonErrorResponse "The pin store is unavailable"
+// @Router /api/addons/pins [get]
+func GetPins(gw *gateway.Gateway, db *gorm.DB, svc *pins.Service, opts ...Option) echo.HandlerFunc {
+	return readPins(gw, db, svc, ownKey, opts)
+}
+
+// PutPins replaces the caller's pinned add-on IDs.
+// @Summary Replace the add-ons the caller pinned
+// @Description Replaces the caller's pins with the ordered list in the body. IDs the caller may not see are dropped without any hint, and pins that are only hidden for now are kept. At most 32 IDs are accepted. Needs an authenticated caller from a same-origin browser request or a credential header, and no administrator role.
+// @Tags AddonNavigation
+// @Accept json
+// @Produce json
+// @Param pins body []string true "Ordered add-on IDs"
+// @Success 200 {array} string "The saved list the caller can see"
+// @Failure 400 {object} AddonErrorResponse "Not a list of strings, or longer than 32"
+// @Failure 401 {object} AddonErrorResponse "Authentication required"
+// @Failure 503 {object} AddonErrorResponse "The pin store or the add-on owner is unavailable"
+// @Router /api/addons/pins [put]
+func PutPins(gw *gateway.Gateway, db *gorm.DB, svc *pins.Service, opts ...Option) echo.HandlerFunc {
+	return writePins(gw, db, svc.Put, opts)
+}
+
+// GetGlobalPins returns the add-ons pinned for everyone.
+// @Summary List the add-ons pinned for everyone
+// @Description Returns the ordered add-on IDs that an administrator pinned to the sidebar of every account. The list holds only IDs the caller may see right now, so it does not reveal an add-on the caller has no access to. A person removes one of these from their own sidebar with a dismissal. Needs an authenticated caller and no administrator role.
+// @Tags AddonNavigation
+// @Produce json
+// @Success 200 {array} string "Ordered add-on IDs"
+// @Failure 401 {object} AddonErrorResponse "Authentication required"
+// @Failure 503 {object} AddonErrorResponse "The pin store or the add-on owner is unavailable"
+// @Router /api/addons/pins/global [get]
+func GetGlobalPins(gw *gateway.Gateway, db *gorm.DB, svc *pins.Service, opts ...Option) echo.HandlerFunc {
+	return readPins(gw, db, svc, func(string) string { return pins.GlobalKey }, opts)
+}
+
+// PutGlobalPins replaces the add-ons pinned for everyone.
+// @Summary Replace the add-ons pinned for everyone
+// @Description Replaces the pins that every account sees with the ordered list in the body. At most 8 IDs are accepted, and they do not count against a person's own pins. IDs the caller may not see are dropped, and pins that are only hidden for now are kept. Needs an administrator, from a same-origin browser request or a credential header.
+// @Tags AddonNavigation
+// @Accept json
+// @Produce json
+// @Param pins body []string true "Ordered add-on IDs"
+// @Success 200 {array} string "The saved list the caller can see"
+// @Failure 400 {object} AddonErrorResponse "Not a list of strings, or longer than 8"
+// @Failure 401 {object} schema.ErrorResponse "Authentication required"
+// @Failure 403 {object} schema.ErrorResponse "Administrator access required"
+// @Failure 503 {object} AddonErrorResponse "The pin store or the add-on owner is unavailable"
+// @Router /api/addons/pins/global [put]
+func PutGlobalPins(gw *gateway.Gateway, db *gorm.DB, svc *pins.Service, opts ...Option) echo.HandlerFunc {
+	return writePins(gw, db, func(ctx context.Context, _ string, ids []string, visible map[string]bool) ([]string, error) {
+		return svc.PutGlobal(ctx, ids, visible)
+	}, opts)
+}
+
+// GetDismissedPins returns the admin pins the caller removed.
+// @Summary List the admin pins the caller removed from their sidebar
+// @Description Returns the add-on IDs that the caller dismissed: they stay out of the caller's sidebar even while an administrator pins them for everyone. Only IDs the caller may see right now are listed. Needs an authenticated caller and no administrator role.
+// @Tags AddonNavigation
+// @Produce json
+// @Success 200 {array} string "Add-on IDs"
+// @Failure 401 {object} AddonErrorResponse "Authentication required"
+// @Failure 503 {object} AddonErrorResponse "The pin store or the add-on owner is unavailable"
+// @Router /api/addons/pins/dismissed [get]
+func GetDismissedPins(gw *gateway.Gateway, db *gorm.DB, svc *pins.Service, opts ...Option) echo.HandlerFunc {
+	return readPins(gw, db, svc, pins.DismissedKey, opts)
+}
+
+// PutDismissedPins replaces the admin pins the caller removed.
+// @Summary Replace the admin pins the caller removed from their sidebar
+// @Description Replaces the caller's dismissals with the list in the body. A dismissal hides an admin pin for this caller only; leaving an ID out brings the admin pin back. IDs the caller may not see are dropped, and dismissals that are only hidden for now are kept. At most 32 IDs are accepted. Needs an authenticated caller from a same-origin browser request or a credential header, and no administrator role.
+// @Tags AddonNavigation
+// @Accept json
+// @Produce json
+// @Param pins body []string true "Add-on IDs"
+// @Success 200 {array} string "The saved list the caller can see"
+// @Failure 400 {object} AddonErrorResponse "Not a list of strings, or longer than 32"
+// @Failure 401 {object} AddonErrorResponse "Authentication required"
+// @Failure 503 {object} AddonErrorResponse "The pin store or the add-on owner is unavailable"
+// @Router /api/addons/pins/dismissed [put]
+func PutDismissedPins(gw *gateway.Gateway, db *gorm.DB, svc *pins.Service, opts ...Option) echo.HandlerFunc {
+	return writePins(gw, db, func(ctx context.Context, user string, ids []string, visible map[string]bool) ([]string, error) {
+		return svc.Put(ctx, pins.DismissedKey(user), ids, visible)
+	}, opts)
 }

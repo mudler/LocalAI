@@ -15,6 +15,21 @@ import (
 // lower (eight); this bound only stops a runaway client.
 const HardLimit = 32
 
+// GlobalLimit is the longest list of pins an administrator sets for everyone.
+const GlobalLimit = 8
+
+// The store also keeps two lists that are not one person's own pins, under
+// user IDs that no account can have (account IDs never start with "@"). So the
+// database and file stores, and the expiry of removed add-ons, cover them.
+const (
+	// GlobalKey holds the pins an administrator set for everyone.
+	GlobalKey       = "@global"
+	dismissedPrefix = "@dismissed:"
+)
+
+// DismissedKey holds the admin pins that userID removed from their sidebar.
+func DismissedKey(userID string) string { return dismissedPrefix + userID }
+
 // Retention is how long the pin of a removed add-on is kept. It must not be
 // shorter than the time an administrator needs to reinstall after a mistake.
 const Retention = 30 * 24 * time.Hour
