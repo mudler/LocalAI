@@ -55145,7 +55145,8 @@ const docTemplate = `{
                     }
                 },
                 "instructions": {
-                    "type": "string"
+                    "description": "Instructions accepts a string or an array of input_text and input_json parts.",
+                    "type": "object"
                 },
                 "levels": {
                     "type": "array",
