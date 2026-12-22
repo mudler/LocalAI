@@ -41,7 +41,7 @@ Every tool the model is offered is sent to it again on every turn, and the two g
 
 | Tool | What it does |
 |---|---|
-| `tool_search` | Takes a few words (`query`, and `limit`, default 5, at most 20) and returns the best matching tools, each with a one-line description. |
+| `tool_search` | Takes a few words (`query`, and `limit`, default 5, at most 20) and returns the best matching tools, each with a one-line description. With no match it says so and asks the model to try other words once, then tell the user. |
 | `tool_describe` | Takes a tool name and returns its full description and parameters. |
 | `tool_call` | Takes a tool name and its `arguments` and runs the tool. |
 
