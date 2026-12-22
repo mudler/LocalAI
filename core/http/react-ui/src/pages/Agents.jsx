@@ -4,7 +4,8 @@ import { usePolling } from '../hooks/usePolling'
 // eslint-disable-next-line no-unused-vars
 import { Link, useNavigate, useOutletContext } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { chatAgentsApi, chatProjectsApi, chatsApi } from '../utils/api'
+import { chatAgentsApi, chatProjectsApi, chatsApi, p2pAgentsApi } from '../utils/api'
+import { useAuth } from '../context/AuthContext'
 // eslint-disable-next-line no-unused-vars
 import ActionMenu from '../components/ActionMenu'
 import Icon from '../components/Icon'
@@ -27,6 +28,8 @@ import { SharedByBadge } from '../components/share/ShareBadges'
 import { AgentShareDialog } from '../components/agents/AgentShare'
 // eslint-disable-next-line no-unused-vars
 import AgentImportProject from '../components/agents/AgentImportProject'
+// eslint-disable-next-line no-unused-vars
+import { AgentPeerShareDialog, RemoteAgentRow } from '../components/agents/RemoteAgents'
 import './agents.css'
 import '../components/agents/agentparts.css'
 
@@ -44,7 +47,13 @@ export default function Agents() {
   const { addToast } = useOutletContext()
   const navigate = useNavigate()
   const { t } = useTranslation(['agents', 'common'])
+  const { isAdmin, hasFeature } = useAuth()
   const [agents, setAgents] = useState([])
+  // The agents paired instances share with this one, and the agent whose
+  // Share with paired peers dialog is open.
+  const [remotes, setRemotes] = useState([])
+  const [peerSharing, setPeerSharing] = useState(null)
+  const canRemote = hasFeature('p2p_pair')
   const [chats, setChats] = useState([])
   const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState(null)
@@ -78,11 +87,15 @@ export default function Agents() {
   // an empty list. A later poll that fails keeps the rows it already has.
   const load = useCallback(async () => {
     try {
-      const [list, convs] = await Promise.all([
+      const [list, convs, remote] = await Promise.all([
         chatAgentsApi.list(),
         chatsApi.list(200).catch(() => ({ conversations: [] })),
+        canRemote ? p2pAgentsApi.remote().catch(() => null) : null,
       ])
       setAgents(prev => keepIfSame(prev, list.agents || []))
+      // Remote agents are extra: a server with P2P off, or a failed read, just
+      // has none.
+      if (Array.isArray(remote)) setRemotes(prev => keepIfSame(prev, remote))
       // Project agents: the flag says a project folder was replaced, which the
       // list of agents alone does not tell. A failed read leaves the flags.
       const ids = [...new Set((list.agents || []).map(a => a.project_id).filter(Boolean))]
@@ -99,7 +112,7 @@ export default function Agents() {
       if (err?.status === 409 && err.body?.error?.type === 'agents_off') setOff(err.body.error.message)
       else setError(err)
     }
-  }, [])
+  }, [canRemote])
 
   // Pauses while the tab is hidden.
   usePolling(load, 5000)
@@ -193,7 +206,7 @@ export default function Agents() {
     </label>
   )
   const newAgent = <Button variant="primary" icon="plus" onClick={() => navigate('/app/agents/new')}>{t('actions.newAgent')}</Button>
-  const empty = loaded && !error && rows.length === 0 && agents.length === 0
+  const empty = loaded && !error && rows.length === 0 && agents.length === 0 && remotes.length === 0
 
   return (
     <Page className="ag-page">
@@ -295,7 +308,12 @@ export default function Agents() {
               />
             ) : (
               <ul className="ag-list" data-testid="agents-list">
-                {filtered.map(agent => <AgentRow key={agent.id} agent={agent} projects={projectsById} t={t} navigate={navigate} onExport={handleExport} onDelete={handleDelete} onShare={setSharing} onPause={togglePause} />)}
+                {filtered.map(agent => <AgentRow key={agent.id} agent={agent} projects={projectsById} t={t} navigate={navigate} onExport={handleExport} onDelete={handleDelete} onShare={setSharing} onPause={togglePause} onPeerShare={isAdmin ? setPeerSharing : undefined} />)}
+              </ul>
+            )}
+            {remotes.length > 0 && (
+              <ul className="ag-list" data-testid="remote-agents-list" aria-label={t('remote.section')}>
+                {remotes.map(a => <RemoteAgentRow key={a.id} agent={a} navigate={navigate} />)}
               </ul>
             )}
             <p className="ag-note ag-note--gap">{t('record.where')}</p>
@@ -304,6 +322,7 @@ export default function Agents() {
       )}
       {agentDelete.dialog}
       {pendingImport && <AgentImportProject name={pendingImport.name} agent={pendingImport.agent} busy={importing} onImport={chooseProject} onCancel={() => setPendingImport(null)} />}
+      {peerSharing && <AgentPeerShareDialog agent={peerSharing} close={() => setPeerSharing(null)} addToast={addToast} />}
       {sharing && <AgentShareDialog agent={sharing} close={() => setSharing(null)} onChanged={load} addToast={addToast} />}
     </Page>
   )
@@ -311,13 +330,14 @@ export default function Agents() {
 
 // The row menu: the owner may open, edit, share, export and delete; a person
 // the agent is shared with may only open it.
-function rowMenu(agent, { t, navigate, onExport, onDelete, onShare, onPause }) {
+function rowMenu(agent, { t, navigate, onExport, onDelete, onShare, onPause, onPeerShare }) {
   const open = { key: 'open', icon: 'eye', label: t('actions.open'), onClick: () => navigate(agentPath(agent.id)) }
   if (isSharedWithMe(agent)) return [open]
   return [
     open,
     { key: 'edit', icon: 'edit', label: t('actions.edit'), onClick: () => navigate(agentPath(agent.id, '/edit')) },
     ...(canShareAgent(agent) ? [{ key: 'share', icon: 'share', label: t('share.action'), onClick: () => onShare(agent) }] : []),
+    ...(onPeerShare ? [{ key: 'peer-share', icon: 'share', label: t('peerShare.action'), onClick: () => onPeerShare(agent) }] : []),
     { key: 'export', icon: 'download', label: t('actions.export'), onClick: () => onExport(agent) },
     agent.paused
       ? { key: 'resume', icon: 'play', label: t('actions.resume'), onClick: () => onPause(agent) }
@@ -330,7 +350,7 @@ function rowMenu(agent, { t, navigate, onExport, onDelete, onShare, onPause }) {
 // One agent: a tile, its name and line, what it may use, how its runs went,
 // and Chat. The rest is in the menu.
 // eslint-disable-next-line no-unused-vars
-function AgentRow({ agent, projects, t, navigate, onExport, onDelete, onShare, onPause }) {
+function AgentRow({ agent, projects, t, navigate, onExport, onDelete, onShare, onPause, onPeerShare }) {
   const { info, runs } = agent
   const shareEntry = agentShareEntry(agent)
   const running = runs.some(r => recordStatus(r) === 'running')
@@ -377,7 +397,7 @@ function AgentRow({ agent, projects, t, navigate, onExport, onDelete, onShare, o
         </Button>
         <ActionMenu
           ariaLabel={t('actions.moreFor', { name: agent.name })}
-          items={rowMenu(agent, { t, navigate, onExport, onDelete, onShare, onPause })}
+          items={rowMenu(agent, { t, navigate, onExport, onDelete, onShare, onPause, onPeerShare })}
         />
       </div>
     </li>

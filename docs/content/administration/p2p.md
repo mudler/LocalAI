@@ -292,6 +292,81 @@ If both networks block direct connections and the relay does not answer, the
 page says so and lists what helps: run a relay, forward UDP and TCP port 4001, or
 try from another network.
 
+## Chat with an agent on another instance
+
+Two paired instances can share agents. The owner shares a saved agent with the
+peers it paired with, and a paired peer lists it as a **remote** agent and
+chats with it. The chat runs on the **owner**, with the owner's models and
+instructions. Nothing of the other machine is read: only the chat messages and
+the streamed answer cross the connection.
+
+Requirements: both instances run P2P in `share` mode and are
+[paired]({{% relref "/administration/p2p" %}}#pair-two-localai-instances-on-the-same-lan)
+with each other, once from each side. Agents and accounts must be on.
+
+### Share an agent (owner)
+
+An administrator shares an agent by its ID. Sharing works only with paired
+peers: a peer that is not paired is refused, and an unpaired peer can never
+open the agent chat stream, whatever a share says.
+
+```bash
+# Share with every paired peer
+curl -X POST http://localhost:8080/api/p2p/agent-shares \
+  -H 'Authorization: Bearer ADMIN_KEY' -H 'Content-Type: application/json' \
+  -d '{"agent_id": "AGENT_ID"}'
+
+# Share with one paired peer only
+curl -X POST http://localhost:8080/api/p2p/agent-shares \
+  -H 'Authorization: Bearer ADMIN_KEY' -H 'Content-Type: application/json' \
+  -d '{"agent_id": "AGENT_ID", "peers": ["12D3KooW..."], "name": "Writer"}'
+
+# List and stop sharing
+curl -H 'Authorization: Bearer ADMIN_KEY' http://localhost:8080/api/p2p/agent-shares
+curl -X DELETE -H 'Authorization: Bearer ADMIN_KEY' http://localhost:8080/api/p2p/agent-shares/SHARE_ID
+```
+
+Sharing an agent again replaces its peers, name and description. A peer sees
+the name and the description of the share, never the agent ID, the owner
+account or the instructions.
+
+**Revocation is immediate.** Stopping a share, narrowing it so that it no
+longer names a peer, or revoking the device of a peer ends the chats that are
+running on it, and the next request is refused. The shares are kept in
+`p2p/agent-shares.json` in the data path.
+
+### Chat with a remote agent (client)
+
+```bash
+# The agents the paired peers share with this instance
+curl -H 'Authorization: Bearer KEY' http://localhost:8080/api/p2p/remote-agents
+
+# Chat: the body is a normal chat completion request; the answer streams back
+curl -N -X POST http://localhost:8080/api/p2p/remote-agents/PEER_ID/SHARE_ID/chat/completions \
+  -H 'Authorization: Bearer KEY' -H 'Content-Type: application/json' \
+  -d '{"messages": [{"role": "user", "content": "Hello"}]}'
+```
+
+Each remote agent comes with `instance`, the name of the owner instance (the
+name of the paired device), and `remote: true`, for a badge such as *on Home
+Server*. The calls need the `p2p_pair` feature, like the other routes a user has for P2P. They go to the
+local server, which forwards them over the P2P stream `/localai/agentchat/1`.
+
+### How the chat runs
+
+- The owner runs the request as the account that owns the agent, through its
+  own chat route, so that account's feature gates, model allowlist and quota
+  apply. No API key crosses the connection: the paired peer ID is the
+  credential, and the same pairing that lets the peer in is the one you revoke.
+- The agent's model and instructions are used. The system messages and the
+  tools of the caller are dropped, and the answer always streams.
+- In this version the chat is a plain model chat of the shared agent: the
+  agent's MCP servers, add-ons and other tools are not run for a remote caller.
+- The caller's local files are never exposed. A folder is visible to the
+  agent only if the owner instance has it mounted.
+- Distributed mode: the agent chat is served by the frontend that runs the P2P
+  identity only.
+
 ## Users pair their own phones
 
 A user who has the feature **Pair own devices (P2P)** (`p2p_pair`) can pair
@@ -506,6 +581,8 @@ names the mode.
 | `GET /api/p2p/shares/remote` | "Shared with you": for each paired instance, whether it answered, whether the path is relayed, and its shares with `ref` and `mounted`; and the `mounts`. |
 | `POST /api/p2p/shares/remote/mounts` | Mounts a share in Files, read-only: `{peer, share}`. |
 | `DELETE /api/p2p/shares/remote/mounts/{peer}/{share}` | Unmounts it and deletes its cache. |
+| `GET /api/p2p/agent-shares`, `POST /api/p2p/agent-shares`, `DELETE /api/p2p/agent-shares/{id}` | The agents this instance shares with paired peers (administrators). `POST` takes `{agent_id, name, description, peers}`; a peer that is not paired gets `400`. See [Chat with an agent on another instance](#chat-with-an-agent-on-another-instance). |
+| `GET /api/p2p/remote-agents`, `POST /api/p2p/remote-agents/{peer}/{share}/chat/completions` | The agents paired peers share with this instance, and a streamed chat with one of them (users with the `p2p_pair` feature). |
 | `DELETE /api/p2p/devices/{id}` | Revokes a device. |
 | `GET`, `POST /api/p2p/relays` | Lists the relays, or adds one: `{addr, label, claim_code}`. |
 | `DELETE /api/p2p/relays/{id}` | Removes a relay. |
