@@ -89,7 +89,7 @@ var _ = Describe("the file share protocol", func() {
 	})
 
 	It("serves no more than a chunk per request", func() {
-		conn, _, err := d.dial(ctx, "peerA", true)
+		conn, _, err := d.dial(ctx, "peerA", "", true)
 		Expect(err).NotTo(HaveOccurred())
 		defer func() { _ = conn.Close() }()
 		resp := rawRead(conn, p2pshare.Request{Op: p2pshare.OpRead, Share: share.ID, Path: "big.bin", Offset: 10, Length: 100})
@@ -201,7 +201,7 @@ var _ = Describe("the file share protocol", func() {
 		})
 
 		It("closes a stream that is serving a deleted share", func() {
-			conn, _, err := d.dial(ctx, "peerA", true)
+			conn, _, err := d.dial(ctx, "peerA", "", true)
 			Expect(err).NotTo(HaveOccurred())
 			defer func() { _ = conn.Close() }()
 			resp := rawRead(conn, p2pshare.Request{Op: p2pshare.OpRead, Share: share.ID, Path: "big.bin", Length: 1 << 20})
@@ -215,7 +215,7 @@ var _ = Describe("the file share protocol", func() {
 		})
 
 		It("closes the streams of a peer that is unpaired", func() {
-			conn, _, err := d.dial(ctx, "peerA", true)
+			conn, _, err := d.dial(ctx, "peerA", "", true)
 			Expect(err).NotTo(HaveOccurred())
 			defer func() { _ = conn.Close() }()
 			rawRead(conn, p2pshare.Request{Op: p2pshare.OpRead, Share: share.ID, Path: "big.bin", Length: 1 << 20})
@@ -242,12 +242,12 @@ type stopAfter struct {
 	n, seen int
 }
 
-func (s *stopAfter) dial(ctx context.Context, peer string, bulk bool) (net.Conn, bool, error) {
+func (s *stopAfter) dial(ctx context.Context, peer, _ string, bulk bool) (net.Conn, bool, error) {
 	s.seen++
 	if s.seen > s.n {
 		return nil, false, net.ErrClosed
 	}
-	return s.pipeDialer.dial(ctx, peer, bulk)
+	return s.pipeDialer.dial(ctx, peer, "", bulk)
 }
 
 // readCounter counts the bytes of the read requests.
@@ -256,8 +256,8 @@ type readCounter struct {
 	bytes int64
 }
 
-func (r *readCounter) dial(ctx context.Context, peer string, bulk bool) (net.Conn, bool, error) {
-	conn, rel, err := r.pipeDialer.dial(ctx, peer, bulk)
+func (r *readCounter) dial(ctx context.Context, peer, _ string, bulk bool) (net.Conn, bool, error) {
+	conn, rel, err := r.pipeDialer.dial(ctx, peer, "", bulk)
 	if err != nil || !bulk {
 		return conn, rel, err
 	}

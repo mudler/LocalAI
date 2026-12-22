@@ -35,7 +35,7 @@ type pipeDialer struct {
 	dials   int
 }
 
-func (d *pipeDialer) dial(ctx context.Context, peer string, bulk bool) (net.Conn, bool, error) {
+func (d *pipeDialer) dial(ctx context.Context, peer, _ string, bulk bool) (net.Conn, bool, error) {
 	d.dials++
 	if d.offline {
 		return nil, false, net.ErrClosed

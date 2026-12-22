@@ -19,6 +19,9 @@ type Service struct {
 	dir   Directory
 	kinds map[Kind]Resolver
 	now   func() time.Time
+	// OnChange is called after a group was created, changed or deleted. The
+	// sharing center sets it, so a call that lost its audience ends at once.
+	OnChange func()
 }
 
 // New returns a Service over st. dir checks the members and people that a
@@ -253,6 +256,7 @@ func (s *Service) Create(ctx context.Context, r CreateRequest) (GroupView, error
 	if err := s.st.Save(ctx, g); err != nil {
 		return GroupView{}, err
 	}
+	s.changed()
 	return s.view(ctx, g)
 }
 
@@ -315,6 +319,7 @@ func (s *Service) update(ctx context.Context, id string, r UpdateRequest) (Group
 	if err := s.st.Save(ctx, g); err != nil {
 		return GroupView{}, err
 	}
+	s.changed()
 	return s.view(ctx, g)
 }
 
@@ -322,7 +327,17 @@ func (s *Service) update(ctx context.Context, id string, r UpdateRequest) (Group
 func (s *Service) Delete(ctx context.Context, id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.st.Delete(ctx, id)
+	if err := s.st.Delete(ctx, id); err != nil {
+		return err
+	}
+	s.changed()
+	return nil
+}
+
+func (s *Service) changed() {
+	if s.OnChange != nil {
+		s.OnChange()
+	}
 }
 
 // Assign adds a resource to a group; assigning it again changes nothing.

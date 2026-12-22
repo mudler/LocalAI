@@ -4,12 +4,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
-	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
@@ -23,6 +21,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/p2pagent"
 	"github.com/mudler/LocalAI/core/services/p2pnet"
 	"github.com/mudler/LocalAI/core/services/p2ppair"
+	"github.com/mudler/LocalAI/core/services/p2psharing"
 	"github.com/mudler/LocalAI/core/services/studio/agents"
 )
 
@@ -43,40 +42,12 @@ const (
 	agentChatErrorBytes  = 4 << 10
 )
 
-// agentShareStore opens the store of the shares on first use.
-type agentShareStore struct {
-	mu    sync.Mutex
-	store p2pagent.Store
-}
-
-func (n *p2pNet) agentShareStore() (p2pagent.Store, error) {
-	n.agentShares.mu.Lock()
-	defer n.agentShares.mu.Unlock()
-	if n.agentShares.store != nil {
-		return n.agentShares.store, nil
-	}
-	dir := n.app.ApplicationConfig().DataPath
-	if dir == "" {
-		return nil, fmt.Errorf("%w: no data path for the shared agents", p2papi.ErrUnavailable)
-	}
-	st, err := p2pagent.NewStore(filepath.Join(dir, "p2p", "agent-shares.json"))
-	if err != nil {
-		return nil, err
-	}
-	n.agentShares.store = st
-	return st, nil
-}
-
 // startAgentChat serves ProtoAgentChat to the paired peers. A failure is
 // logged and leaves the rest of P2P running.
 func (rt *p2pRuntime) startAgentChat() {
-	store, err := rt.net.agentShareStore()
-	if err != nil {
-		xlog.Warn("P2P: agent chat is off", "error", err)
-		return
-	}
 	srv := &p2pagent.Server{
-		Store:  store,
+		Store:  centerAgentStore{rt},
+		Allow:  rt.agentAudience,
 		Runner: rt.net.app.runSharedAgent,
 		Paired: func(peer string) bool {
 			p, err := p2pnet.DecodePeerID(peer)
@@ -125,7 +96,9 @@ func (rt *p2pRuntime) revokeAgentChats(gone []p2pnet.ID) {
 
 // runSharedAgent runs one chat of a shared agent on this instance: the model
 // and the instructions of the agent, the messages of the caller. The tools
-// the caller sends are dropped; the agent has its own.
+// the caller sends are dropped. A share that names tools of the agent runs
+// the turn as a chat of the agent, so those tools execute here (see
+// runSharedAgentTools); a share that names none is a plain model call.
 func (a *Application) runSharedAgent(ctx context.Context, sh p2pagent.Share, body []byte, w p2pagent.ResponseWriter) error {
 	svc := a.StudioService()
 	if svc == nil || a.studioProvider == nil {
@@ -136,6 +109,9 @@ func (a *Application) runSharedAgent(ctx context.Context, sh p2pagent.Share, bod
 	if err != nil {
 		w.Fail(http.StatusNotFound, "no such shared agent")
 		return nil
+	}
+	if len(sh.Tools) > 0 {
+		return a.runSharedAgentTools(ctx, sh, body, w)
 	}
 	req, status, msg := agentChatRequest(ag, body)
 	if status != 0 {
@@ -243,115 +219,94 @@ type agentChatService struct{ n *p2pNet }
 
 var _ p2papi.AgentChatService = agentChatService{}
 
-func (s agentChatService) view(sh p2pagent.Share) p2papi.AgentShare {
+func (s agentChatService) view(sh p2psharing.Share, desc string) p2papi.AgentShare {
+	peers := []string{}
+	if sh.Audience.Mode == p2psharing.AudiencePeers {
+		peers = slices.Clone(sh.Audience.Peers)
+	}
 	return p2papi.AgentShare{
-		ID: sh.ID, AgentID: sh.AgentID, Name: sh.Name, Description: sh.Description,
-		Peers: slices.Clone(append([]string{}, sh.Peers...)), CreatedAt: sh.CreatedAt,
+		ID: sh.ID, AgentID: sh.Ref, Name: sh.Name, Description: desc, Peers: peers, CreatedAt: sh.CreatedAt,
 	}
 }
 
+func (s agentChatService) center() (*p2pRuntime, *p2psharing.Center, error) {
+	rt, err := (p2pService{n: s.n}).share()
+	if err != nil {
+		return nil, nil, err
+	}
+	c := rt.centerOf()
+	if c == nil {
+		return nil, nil, fmt.Errorf("%w: no data path for the shared agents", p2papi.ErrUnavailable)
+	}
+	return rt, c, nil
+}
+
+func (s agentChatService) desc(ctx context.Context, c *p2psharing.Center, sh p2psharing.Share) string {
+	if k, ok := c.Registry.Get(p2psharing.KindAgent); ok {
+		return k.Describe(ctx, sh).Summary
+	}
+	return ""
+}
+
+// ListAgentShares lists the agent shares of the sharing center.
 func (s agentChatService) ListAgentShares(ctx context.Context) ([]p2papi.AgentShare, error) {
-	if _, err := (p2pService{n: s.n}).share(); err != nil {
-		return nil, err
-	}
-	store, err := s.n.agentShareStore()
+	_, c, err := s.center()
 	if err != nil {
 		return nil, err
 	}
-	list, err := store.List(ctx)
+	all, err := c.List(ctx, p2psharing.DirOut)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]p2papi.AgentShare, 0, len(list))
-	for _, sh := range list {
-		out = append(out, s.view(sh))
+	out := []p2papi.AgentShare{}
+	for _, sh := range all {
+		if sh.Kind == p2psharing.KindAgent && sh.State != p2psharing.StateRevoked {
+			out = append(out, s.view(sh, s.desc(ctx, c, sh)))
+		}
 	}
 	return out, nil
 }
 
+// ShareAgent shares an agent with the peers named, or with every paired peer.
+// Sharing it again replaces its audience. It exposes no tool: tools are chosen
+// in the sharing center.
 func (s agentChatService) ShareAgent(ctx context.Context, req p2papi.ShareAgentRequest) (p2papi.AgentShare, error) {
-	rt, err := (p2pService{n: s.n}).share()
+	rt, c, err := s.center()
 	if err != nil {
 		return p2papi.AgentShare{}, err
 	}
-	store, err := s.n.agentShareStore()
-	if err != nil {
-		return p2papi.AgentShare{}, err
+	aud := p2psharing.Audience{Mode: p2psharing.AudienceAll}
+	if len(req.Peers) > 0 {
+		aud = p2psharing.Audience{Mode: p2psharing.AudiencePeers, Peers: req.Peers}
 	}
-	// Only paired peers: the gate that serves the stream is the same.
-	for _, ps := range req.Peers {
-		p, err := p2pnet.DecodePeerID(ps)
-		if err != nil || !rt.agentPeer(p) {
-			return p2papi.AgentShare{}, fmt.Errorf("%w: peer %q is not paired", p2papi.ErrInvalid, ps)
+	owner := rt.net.app.shareOwner(ctx, p2psharing.KindAgent, req.AgentID, "")
+	all, _ := c.List(ctx, p2psharing.DirOut)
+	for _, sh := range all {
+		if sh.Kind == p2psharing.KindAgent && sh.Ref == req.AgentID && sh.Owner == owner && sh.State != p2psharing.StateRevoked {
+			up, err := c.Update(ctx, sh.ID, p2psharing.Patch{Audience: &aud})
+			if err != nil {
+				return p2papi.AgentShare{}, sharingError(err)
+			}
+			return s.view(up, s.desc(ctx, c, up)), nil
 		}
 	}
-	svc := s.n.app.StudioService()
-	if svc == nil {
-		return p2papi.AgentShare{}, fmt.Errorf("%w: agents are off on this instance", p2papi.ErrUnavailable)
-	}
-	all, err := svc.AdminAgents(ctx)
+	sh, err := c.Create(ctx, owner, p2psharing.Share{Kind: p2psharing.KindAgent, Ref: req.AgentID, Name: req.Name, Audience: aud, Owner: owner})
 	if err != nil {
-		return p2papi.AgentShare{}, fmt.Errorf("%w: %v", p2papi.ErrUnavailable, err)
+		return p2papi.AgentShare{}, sharingError(err)
 	}
-	idx := slices.IndexFunc(all, func(a agents.Agent) bool { return a.ID == req.AgentID })
-	if req.AgentID == "" || idx < 0 {
-		return p2papi.AgentShare{}, fmt.Errorf("%w: no such agent", p2papi.ErrNotFound)
-	}
-	ag := all[idx]
-	name := strings.TrimSpace(req.Name)
-	if name == "" {
-		name = ag.Name
-	}
-	desc := req.Description
-	if desc == "" {
-		desc = ag.Description
-	}
-	sh, err := store.Put(ctx, p2pagent.Share{AgentID: ag.ID, OwnerID: ag.Principal, Name: name, Description: desc, Peers: req.Peers})
-	if err != nil {
-		if errors.Is(err, p2pagent.ErrInvalid) {
-			return p2papi.AgentShare{}, fmt.Errorf("%w: %s", p2papi.ErrInvalid, err.Error())
-		}
-		return p2papi.AgentShare{}, err
-	}
-	// A narrower share ends the chats of the peers it left out.
-	if rt.agentChat != nil {
-		rt.agentChat.Recheck(ctx)
-	}
-	return s.view(sh), nil
+	return s.view(sh, s.desc(ctx, c, sh)), nil
 }
 
+// UnshareAgent revokes an agent share and stops its running chats.
 func (s agentChatService) UnshareAgent(ctx context.Context, id string) error {
-	rt, err := (p2pService{n: s.n}).share()
+	_, c, err := s.center()
 	if err != nil {
 		return err
 	}
-	store, err := s.n.agentShareStore()
-	if err != nil {
-		return err
+	if sh, err := c.Get(ctx, id); err != nil || sh.Kind != p2psharing.KindAgent {
+		return p2papi.ErrNotFound
 	}
-	if err := store.Delete(ctx, id); err != nil {
-		if errors.Is(err, p2pagent.ErrNotFound) {
-			return p2papi.ErrNotFound
-		}
-		return err
-	}
-	if rt.agentChat != nil {
-		rt.agentChat.Revoke(id)
-	}
-	return nil
-}
-
-// dialer opens ProtoAgentChat streams from this host.
-func (rt *p2pRuntime) agentDialer() p2pagent.Dialer {
-	return func(ctx context.Context, peer string) (net.Conn, error) {
-		p, err := p2pnet.DecodePeerID(peer)
-		if err != nil {
-			return nil, err
-		}
-		ctx, cancel := context.WithTimeout(ctx, agentChatDialTimeout)
-		defer cancel()
-		return rt.host.Dial(ctx, p, p2pnet.ProtoAgentChat)
-	}
+	return sharingError(c.Delete(ctx, id))
 }
 
 // pairedInstances returns the paired peers of this instance by peer ID, with
@@ -378,11 +333,13 @@ func (rt *p2pRuntime) pairedInstances(ctx context.Context) (map[string]string, e
 	return out, nil
 }
 
+// RemoteAgents lists the agents that paired peers share, from their catalogs.
 func (s agentChatService) RemoteAgents(ctx context.Context) ([]p2papi.RemoteAgent, error) {
-	rt, err := (p2pService{n: s.n}).share()
+	rt, c, err := s.center()
 	if err != nil {
 		return nil, err
 	}
+	_ = c
 	peers, err := rt.pairedInstances(ctx)
 	if err != nil {
 		return nil, err
@@ -392,22 +349,24 @@ func (s agentChatService) RemoteAgents(ctx context.Context) ([]p2papi.RemoteAgen
 		wg  sync.WaitGroup
 		out = []p2papi.RemoteAgent{}
 	)
-	dial := rt.agentDialer()
 	for peer, name := range peers {
 		wg.Go(func() {
 			lctx, cancel := context.WithTimeout(ctx, agentChatListTimeout)
 			defer cancel()
-			infos, err := p2pagent.List(lctx, dial, peer)
+			cat, err := rt.shareClient.Catalog(lctx, peer)
 			if err != nil {
 				xlog.Debug("P2P: could not list the agents of a peer", "peer", peer, "error", err)
 				return
 			}
 			mu.Lock()
 			defer mu.Unlock()
-			for _, in := range infos {
+			for _, e := range cat {
+				if e.Kind != p2psharing.KindAgent {
+					continue
+				}
 				out = append(out, p2papi.RemoteAgent{
-					ID: peer + ":" + in.ID, PeerID: peer, ShareID: in.ID, Name: in.Name,
-					Description: in.Description, Instance: name, Remote: true,
+					ID: peer + ":" + e.ID, PeerID: peer, ShareID: e.ID, Name: e.Name,
+					Description: e.Summary, Instance: name, Remote: true,
 				})
 			}
 		})
@@ -422,8 +381,10 @@ func (s agentChatService) RemoteAgents(ctx context.Context) ([]p2papi.RemoteAgen
 	return out, nil
 }
 
+// ChatRemoteAgent opens the chat call of a shared agent of a peer and
+// streams the answer.
 func (s agentChatService) ChatRemoteAgent(ctx context.Context, peer, share string, body []byte) (io.ReadCloser, error) {
-	rt, err := (p2pService{n: s.n}).share()
+	rt, _, err := s.center()
 	if err != nil {
 		return nil, err
 	}
@@ -434,5 +395,9 @@ func (s agentChatService) ChatRemoteAgent(ctx context.Context, peer, share strin
 	if _, ok := peers[peer]; !ok {
 		return nil, fmt.Errorf("%w: this peer is not paired", p2papi.ErrForbidden)
 	}
-	return p2pagent.Chat(ctx, rt.agentDialer(), peer, share, body)
+	dial := func(ctx context.Context, peer string) (net.Conn, error) {
+		conn, _, err := rt.shareClient.Open(ctx, peer, p2psharing.KindAgent, share, "chat", nil, false)
+		return conn, err
+	}
+	return p2pagent.Chat(ctx, dial, peer, share, body)
 }

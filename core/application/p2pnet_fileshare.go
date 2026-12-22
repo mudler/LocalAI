@@ -4,10 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net"
 	"path/filepath"
-	"slices"
-	"sync"
 	"time"
 
 	"github.com/mudler/xlog"
@@ -45,7 +42,7 @@ func (rt *p2pRuntime) startFiles() error {
 		deny = append(deny, idPath)
 	}
 	mgr, err := p2pshare.NewManager(p2pshare.Options{
-		Root: data, StatePath: filepath.Join(dir, "fileshares.json"), Deny: deny,
+		Root: data, StatePath: filepath.Join(dir, "fileshares.json"), Deny: deny, Audience: rt.fileAudience,
 	})
 	if err != nil {
 		return fmt.Errorf("p2p: file shares: %w", err)
@@ -83,39 +80,10 @@ func (rt *p2pRuntime) sharer(p p2pnet.ID) bool {
 	return ok
 }
 
-// dialFiles opens a stream to a paired peer. A bulk stream asks for a path
-// without a data limit, as every transfer does.
-func (rt *p2pRuntime) dialFiles(ctx context.Context, peer string, bulk bool) (net.Conn, bool, error) {
-	id, err := p2pnet.DecodePeerID(peer)
-	if err != nil || !rt.paired(id) {
-		return nil, false, errors.New("the peer is not paired")
-	}
-	ctx, cancel := context.WithTimeout(ctx, fileShareDial)
-	defer cancel()
-	var opts []p2pnet.DialOption
-	if bulk {
-		opts = append(opts, p2pnet.WithNeed(p2pnet.NeedBulk))
-	}
-	conn, err := rt.host.Dial(ctx, id, p2pnet.ProtoFileShare, opts...)
-	if err != nil {
-		if errors.Is(err, p2pnet.ErrPathLimited) {
-			return nil, true, p2pshare.ErrRelayed
-		}
-		return nil, false, err
-	}
-	// The dial timeout ends with this function; the stream outlives it.
-	return conn, rt.host.Path(id).Kind == p2pnet.PathRelayed, nil
-}
-
 // p2pFileShares implements the share endpoints and the remote reads of the
 // Files routes. It is never routed to another frontend: shares live with the
 // host that runs the identity.
 type p2pFileShares struct{ n *p2pNet }
-
-// P2PShares returns the folder shares as the HTTP handlers see them.
-func (a *Application) P2PShares() *p2pFileShares { return &p2pFileShares{n: a.p2p()} }
-
-var _ p2papi.ShareService = (*p2pFileShares)(nil)
 
 func (s *p2pFileShares) share() (*p2pRuntime, error) {
 	rt, mode := s.n.runtime()
@@ -143,85 +111,6 @@ func shareError(err error) error {
 	return err
 }
 
-func (s *p2pFileShares) ListShares(context.Context) ([]p2pshare.Share, error) {
-	rt, err := s.share()
-	if err != nil {
-		return nil, err
-	}
-	return rt.files.List(), nil
-}
-
-func (s *p2pFileShares) CreateShare(_ context.Context, by string, req p2pshare.CreateRequest) (p2pshare.Share, error) {
-	rt, err := s.share()
-	if err != nil {
-		return p2pshare.Share{}, err
-	}
-	for _, p := range req.Peers {
-		if id, err := p2pnet.DecodePeerID(p); err != nil || !rt.paired(id) {
-			return p2pshare.Share{}, fmt.Errorf("%w: %q is not a paired peer", p2papi.ErrInvalid, p)
-		}
-	}
-	sh, err := rt.files.Create(req, by)
-	return sh, shareError(err)
-}
-
-func (s *p2pFileShares) DeleteShare(_ context.Context, id string) error {
-	rt, err := s.share()
-	if err != nil {
-		return err
-	}
-	return shareError(rt.files.Delete(id))
-}
-
-func (s *p2pFileShares) RemoteShares(ctx context.Context) (p2papi.RemoteShares, error) {
-	rt, err := s.share()
-	if err != nil {
-		return p2papi.RemoteShares{}, err
-	}
-	labels := map[string]string{}
-	if devs, err := rt.pair.ListDevices(ctx); err == nil {
-		for _, d := range devs {
-			labels[d.PeerID] = d.Label
-		}
-	}
-	mounts := rt.fileClient.Cache().Mounts()
-	peers := rt.sharerStrings()
-	slices.Sort(peers)
-	out := p2papi.RemoteShares{Peers: make([]p2papi.RemotePeer, len(peers)), Mounts: mounts}
-	if out.Mounts == nil {
-		out.Mounts = []p2pshare.Mount{}
-	}
-	var wg sync.WaitGroup
-	for i, peer := range peers {
-		wg.Go(func() {
-			rp := p2papi.RemotePeer{PeerID: peer, Name: labels[peer], Shares: []p2papi.RemoteShare{}}
-			pctx, cancel := context.WithTimeout(ctx, fileShareProbe)
-			defer cancel()
-			offered, err := rt.fileClient.Shares(pctx, peer)
-			if err != nil {
-				rp.Error = "offline"
-				if errors.Is(err, p2pshare.ErrRelayed) {
-					rp.Error = "relayed"
-				}
-				out.Peers[i] = rp
-				return
-			}
-			rp.Online = true
-			if id, err := p2pnet.DecodePeerID(peer); err == nil {
-				rp.Relayed = rt.host.Path(id).Kind == p2pnet.PathRelayed
-			}
-			for _, o := range offered {
-				ref := peer + ":" + o.ID
-				_, mounted := rt.fileClient.Cache().Mounted(ref)
-				rp.Shares = append(rp.Shares, p2papi.RemoteShare{ID: o.ID, Name: o.Name, Access: o.Access, Mounted: mounted, Ref: ref})
-			}
-			out.Peers[i] = rp
-		})
-	}
-	wg.Wait()
-	return out, nil
-}
-
 func (rt *p2pRuntime) sharerStrings() []string {
 	rt.peersMu.Lock()
 	defer rt.peersMu.Unlock()
@@ -230,29 +119,6 @@ func (rt *p2pRuntime) sharerStrings() []string {
 		out = append(out, p.String())
 	}
 	return out
-}
-
-func (s *p2pFileShares) MountRemote(ctx context.Context, peer, share string) (p2pshare.Mount, error) {
-	rt, err := s.share()
-	if err != nil {
-		return p2pshare.Mount{}, err
-	}
-	id, err := p2pnet.DecodePeerID(peer)
-	if err != nil || !rt.paired(id) {
-		return p2pshare.Mount{}, fmt.Errorf("%w: not a paired peer", p2papi.ErrInvalid)
-	}
-	pctx, cancel := context.WithTimeout(ctx, fileShareProbe)
-	defer cancel()
-	offered, err := rt.fileClient.Shares(pctx, peer)
-	if err != nil {
-		return p2pshare.Mount{}, fmt.Errorf("%w: the peer did not answer", p2papi.ErrUnavailable)
-	}
-	i := slices.IndexFunc(offered, func(o p2pshare.Offered) bool { return o.ID == share })
-	if i < 0 {
-		return p2pshare.Mount{}, fmt.Errorf("%w: the peer does not offer this share", p2papi.ErrNotFound)
-	}
-	m, err := rt.fileClient.Cache().Mount(p2pshare.Mount{Peer: peer, Share: share, Name: offered[i].Name})
-	return m, shareError(err)
 }
 
 func (s *p2pFileShares) UnmountRemote(_ context.Context, peer, share string) error {

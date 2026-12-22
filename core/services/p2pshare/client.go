@@ -10,11 +10,12 @@ import (
 	"time"
 )
 
-// DialFunc opens a stream of the protocol to a peer. bulk says that the
+// DialFunc opens a stream to a paired peer for one request on share (empty for
+// the list of shares). bulk says that the
 // stream carries file data, and so needs a direct path: the dialer returns
 // ErrRelayed when only a relayed path with a limit reaches the peer. relayed
 // says that the path is a relay, which the client reports as a warning.
-type DialFunc func(ctx context.Context, peer string, bulk bool) (conn net.Conn, relayed bool, err error)
+type DialFunc func(ctx context.Context, peer, share string, bulk bool) (conn net.Conn, relayed bool, err error)
 
 // Client pulls shares from paired peers, with a local cache.
 type Client struct {
@@ -52,10 +53,13 @@ type Listing struct {
 // do sends one request and returns the response header and the stream, which
 // the caller closes.
 func (c *Client) do(ctx context.Context, peer string, bulk bool, req Request) (Response, net.Conn, bool, error) {
-	conn, relayed, err := c.dial(ctx, peer, bulk)
+	conn, relayed, err := c.dial(ctx, peer, req.Share, bulk)
 	if err != nil {
 		if errors.Is(err, ErrRelayed) {
 			return Response{}, nil, true, err
+		}
+		if errors.Is(err, ErrRevoked) {
+			return Response{}, nil, relayed, c.remoteError(peer, req.Share, Response{Code: CodeShareGone})
 		}
 		return Response{}, nil, relayed, fmt.Errorf("%w: %v", ErrOffline, err)
 	}

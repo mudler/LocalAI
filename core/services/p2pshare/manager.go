@@ -352,3 +352,28 @@ func cleanRel(p string) string {
 	}
 	return c
 }
+
+// Tree opens the folder of a share as a Tree. The caller closes it.
+func (m *Manager) Tree(id string) (Tree, error) {
+	s, ok := m.Get(id)
+	if !ok || s.Kind != KindPath {
+		return nil, ErrNotFound
+	}
+	return m.openTree(s)
+}
+
+// Recheck ends the streams of a peer that the audience no longer offers the
+// share to. The sharing center calls it when an audience changed.
+func (m *Manager) Recheck() {
+	m.mu.Lock()
+	doomed := m.takeLocked(func(st *stream) bool {
+		for _, s := range m.shares {
+			if s.ID == st.share {
+				return !m.offered(st.peer, s)
+			}
+		}
+		return true
+	})
+	m.mu.Unlock()
+	closeAll(doomed)
+}
