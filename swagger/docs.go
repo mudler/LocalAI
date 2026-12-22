@@ -18450,6 +18450,41 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/chats/{id}/trace": {
+            "get": {
+                "description": "Returns, for each recorded turn, the tool schemas and the messages sent to the model (tool calls with their arguments, tool results) and the replies. Only turns that ran while the setting chat_trace_capture was on are recorded; incognito chats have none. A sub-agent is a chat of its own, with its own id and trace. Only the owner of the chat can read it.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Export the trace of a chat.",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "conversation id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The trace; captured is false and turns is empty when nothing was recorded",
+                        "schema": {
+                            "$ref": "#/definitions/studio.ChatTrace"
+                        }
+                    },
+                    "404": {
+                        "description": "No such chat of this user",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/cluster/join-tokens": {
             "get": {
                 "description": "Lists the join tokens with their state (unused, partly_used, used_up, expired, revoked), the uses left, the connections they allow and who minted them. A token stays in the list for a day after it ends. The secret is never in the list. Admin only.",
@@ -60328,6 +60363,45 @@ const docTemplate = `{
                 }
             }
         },
+        "session.TraceStep": {
+            "type": "object",
+            "properties": {
+                "incomplete": {
+                    "description": "Incomplete says that the reply, the last message, failed or was cut\nshort, so the loop may ask again without it.",
+                    "type": "boolean"
+                },
+                "messages": {
+                    "description": "request messages, then the reply",
+                    "type": "array",
+                    "items": {
+                        "type": "object"
+                    }
+                },
+                "tools": {
+                    "type": "array",
+                    "items": {
+                        "type": "object"
+                    }
+                }
+            }
+        },
+        "session.TurnTrace": {
+            "type": "object",
+            "properties": {
+                "segments": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/session.TraceStep"
+                    }
+                },
+                "truncated": {
+                    "type": "boolean"
+                },
+                "turn": {
+                    "type": "integer"
+                }
+            }
+        },
         "store.File": {
             "type": "object",
             "properties": {
@@ -60357,6 +60431,33 @@ const docTemplate = `{
                 },
                 "reason": {
                     "type": "string"
+                }
+            }
+        },
+        "studio.ChatTrace": {
+            "type": "object",
+            "properties": {
+                "captured": {
+                    "type": "boolean"
+                },
+                "chat_id": {
+                    "type": "string"
+                },
+                "model": {
+                    "type": "string"
+                },
+                "reason": {
+                    "description": "Reason says why nothing was captured; empty otherwise.",
+                    "type": "string"
+                },
+                "turns": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/session.TurnTrace"
+                    }
+                },
+                "version": {
+                    "type": "integer"
                 }
             }
         },

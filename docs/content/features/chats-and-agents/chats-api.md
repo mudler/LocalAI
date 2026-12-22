@@ -466,6 +466,33 @@ curl -X POST .../api/chats/import -H 'Content-Type: application/json' -d "{\"cha
   makes a new chat of yours with the model of the file, or the one named in
   `model`, which you must be allowed to use.
 
+### Export the trace of a chat
+
+The export of a chat holds the transcript. The trace holds what each turn sent to the model: the tool schemas, the messages of the request, the tool calls with their arguments, the tool results and the replies. Use it to find out why a model called, or did not call, a tool.
+
+LocalAI records a trace only while the setting `chat_trace_capture` is on. It is off by default. See [Chat trace capture]({{% relref "/administration/runtime-settings" %}}).
+
+```bash
+curl .../api/chats/3f1c.../trace
+```
+
+```json
+{"version":1,"chat_id":"3f1c...","model":"my-model","captured":true,"reason":"",
+ "turns":[{"turn":1,"segments":[{"tools":[],"messages":[]}]}]}
+```
+
+- `tools` and `messages` use the format of the [OpenAI chat API]({{% relref "/models/capabilities/text/text-generation" %}}).
+- A turn has more than one segment only when its history was rewritten during the turn, for example by a summary.
+- `incomplete: true` on a segment means that its last message, the reply, failed or was cut short.
+- `truncated: true` on a turn means that the turn was larger than 4 MiB. The later requests of that turn are not in the record.
+- `captured: false` comes with an empty `turns` list, and `reason` says why. A turn that ran while the setting was off is not recorded later. [Incognito chats]({{% relref "/features/chats-and-agents/incognito" %}}) are never recorded.
+- The trace is for one chat id. A sub-agent is a chat of its own: get its id from `GET /api/chats/{id}/agents` and ask for its trace.
+- Images and other data URLs are not kept.
+
+{{% notice warning %}}
+A trace holds prompts, file contents and tool results, so it can hold private data and secrets that a tool read. Only the owner of the chat can read it: an administrator has no route to the traces of other users, and an API key of a paired client is refused. Check a trace before you share it.
+{{% /notice %}}
+
 ### Search your chats
 
 `GET /api/chats/search?q=...` searches the titles and the messages (yours and the model's) of all your chats. It does not search the runs of sub-agents, and it never returns a chat of another user.

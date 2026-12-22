@@ -38,6 +38,30 @@ type fakeLLM struct {
 	// failing, when set, answers every request with a 502, as a provider
 	// behind a proxy does when it is down.
 	failing bool
+	// callTool, when set, is the name of a tool that the model calls once, with
+	// toolArgs, before it answers.
+	callTool, toolArgs string
+}
+
+// toolCall returns the call this request is answered with, or nil: the request
+// must offer callTool and hold no result yet.
+func (f *fakeLLM) toolCall(req map[string]any) map[string]any {
+	if f.callTool == "" {
+		return nil
+	}
+	for _, m := range req["messages"].([]any) {
+		if m.(map[string]any)["role"] == "tool" {
+			return nil
+		}
+	}
+	tools, _ := req["tools"].([]any)
+	for _, t := range tools {
+		if fn, ok := t.(map[string]any)["function"].(map[string]any); ok && fn["name"] == f.callTool {
+			return map[string]any{"index": 0, "id": "call_1", "type": "function",
+				"function": map[string]any{"name": f.callTool, "arguments": f.toolArgs}}
+		}
+	}
+	return nil
 }
 
 func (f *fakeLLM) setFailing(v bool) {
@@ -124,10 +148,14 @@ func (f *fakeLLM) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if len(texts) > 0 {
 		answer += texts[len(texts)-1]
 	}
+	message, finish := map[string]any{"role": "assistant", "content": answer}, "stop"
+	if call := f.toolCall(req); call != nil {
+		message, finish = map[string]any{"role": "assistant", "tool_calls": []any{call}}, "tool_calls"
+	}
 	if req["stream"] != true {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{
-			"choices": []any{map[string]any{"index": 0, "finish_reason": "stop", "message": map[string]any{"role": "assistant", "content": answer}}},
+			"choices": []any{map[string]any{"index": 0, "finish_reason": finish, "message": message}},
 			"usage":   map[string]any{"prompt_tokens": 100, "completion_tokens": 10, "total_tokens": 110},
 		})
 		return
@@ -137,8 +165,8 @@ func (f *fakeLLM) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		b, _ := json.Marshal(v)
 		_, _ = fmt.Fprintf(w, "data: %s\n\n", b)
 	}
-	chunk(map[string]any{"object": "chat.completion.chunk", "choices": []any{map[string]any{"index": 0, "delta": map[string]any{"role": "assistant", "content": answer}}}})
-	chunk(map[string]any{"object": "chat.completion.chunk", "choices": []any{map[string]any{"index": 0, "delta": map[string]any{}, "finish_reason": "stop"}}})
+	chunk(map[string]any{"object": "chat.completion.chunk", "choices": []any{map[string]any{"index": 0, "delta": message}}})
+	chunk(map[string]any{"object": "chat.completion.chunk", "choices": []any{map[string]any{"index": 0, "delta": map[string]any{}, "finish_reason": finish}}})
 	if so, ok := req["stream_options"].(map[string]any); ok && so["include_usage"] == true {
 		chunk(map[string]any{"object": "chat.completion.chunk", "choices": []any{},
 			"usage": map[string]any{"prompt_tokens": 100, "completion_tokens": 10, "total_tokens": 110, "timing_token_generation": 500.0}})
@@ -522,6 +550,74 @@ var _ = Describe("Chats transcript edits", func() {
 		Expect(s.do("bob", http.MethodPost, "/api/chats/import", noModel).Code).To(Equal(http.StatusBadRequest))
 		unknown := map[string]any{"chat": exported, "model": "nope"}
 		Expect(s.do("bob", http.MethodPost, "/api/chats/import", unknown).Code).To(Equal(http.StatusBadRequest))
+	})
+})
+
+var _ = Describe("Chats trace export", func() {
+	var (
+		llm     *fakeLLM
+		capture bool
+		s       *studioServer
+	)
+	BeforeEach(func() {
+		llm = &fakeLLM{callTool: "lookup_notes", toolArgs: `{"query":"ARGUMENT-SENTINEL"}`}
+		capture = true
+		s = newLLMStudioServerWith(llm, func(d *studio.Deps) {
+			d.TraceCapture = func() bool { return capture }
+			d.HostTools = func(context.Context, workspace.Actor) ([]session.Tool, error) {
+				return []session.Tool{{Name: "lookup_notes", Description: "search the notes",
+					Schema: json.RawMessage(`{"type":"object","properties":{"query":{"type":"string"}}}`),
+					Run:    func(context.Context, json.RawMessage) (string, error) { return "RESULT-SENTINEL", nil }}}, nil
+			}
+		})
+	})
+
+	trace := func(user, id string) map[string]any {
+		GinkgoHelper()
+		rec := s.do(user, http.MethodGet, "/api/chats/"+id+"/trace", nil)
+		Expect(rec.Code).To(Equal(http.StatusOK), rec.Body.String())
+		return decodeJSON(rec)
+	}
+
+	It("gives the owner the tool schemas, calls and results of each turn", func() {
+		id := s.create("alice")
+		s.say("alice", id, "look it up")
+		out := trace("alice", id)
+		Expect(out).To(And(HaveKeyWithValue("version", BeNumerically("==", 1)), HaveKeyWithValue("chat_id", id),
+			HaveKeyWithValue("model", "test-model"), HaveKeyWithValue("captured", true), HaveKeyWithValue("reason", "")))
+		turns := out["turns"].([]any)
+		Expect(turns).To(HaveLen(1))
+		turn := turns[0].(map[string]any)
+		Expect(turn).To(HaveKeyWithValue("turn", BeNumerically("==", 1)))
+		Expect(turn).NotTo(HaveKey("truncated"))
+		segments := turn["segments"].([]any)
+		Expect(segments).To(HaveLen(1))
+		segment := segments[0].(map[string]any)
+		Expect(string(mustJSON(segment["tools"]))).To(ContainSubstring("search the notes"))
+		messages := string(mustJSON(segment["messages"]))
+		Expect(messages).To(And(ContainSubstring("ARGUMENT-SENTINEL"), ContainSubstring("RESULT-SENTINEL"), ContainSubstring("Echo: ")))
+	})
+
+	It("is for the owner only", func() {
+		id := s.create("alice")
+		s.say("alice", id, "look it up")
+		for user, code := range map[string]int{
+			"bob": http.StatusNotFound, "root": http.StatusNotFound, "carol": http.StatusForbidden, "": http.StatusUnauthorized,
+		} {
+			rec := s.do(user, http.MethodGet, "/api/chats/"+id+"/trace", nil)
+			Expect(rec.Code).To(Equal(code), "%q: %s", user, rec.Body.String())
+			Expect(rec.Body.String()).NotTo(ContainSubstring("SENTINEL"))
+		}
+	})
+
+	It("says that nothing was recorded while the setting is off", func() {
+		capture = false
+		id := s.create("alice")
+		s.say("alice", id, "look it up")
+		out := trace("alice", id)
+		Expect(out).To(HaveKeyWithValue("captured", false))
+		Expect(out["turns"]).To(And(Not(BeNil()), BeEmpty()))
+		Expect(out["reason"]).To(ContainSubstring("chat_trace_capture"))
 	})
 })
 

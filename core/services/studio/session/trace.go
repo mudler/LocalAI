@@ -12,8 +12,8 @@ import (
 // TraceStep is one stretch of what a turn sent to the model: the tool schemas
 // and the messages of the request, then the reply.
 type TraceStep struct {
-	Tools    []openai.Tool                  `json:"tools"`
-	Messages []openai.ChatCompletionMessage `json:"messages"` // request messages, then the reply
+	Tools    []openai.Tool                  `json:"tools" swaggertype:"array,object"`
+	Messages []openai.ChatCompletionMessage `json:"messages" swaggertype:"array,object"` // request messages, then the reply
 	// Incomplete says that the reply, the last message, failed or was cut
 	// short, so the loop may ask again without it.
 	Incomplete bool `json:"incomplete,omitempty"`

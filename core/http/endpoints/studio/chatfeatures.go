@@ -313,6 +313,23 @@ func (h *Handlers) Export(c echo.Context) error {
 	return c.Blob(http.StatusOK, "text/markdown; charset=utf-8", []byte(exp.Markdown()))
 }
 
+// Trace returns what the turns of a chat sent to the model.
+// @Summary Export the trace of a chat.
+// @Description Returns, for each recorded turn, the tool schemas and the messages sent to the model (tool calls with their arguments, tool results) and the replies. Only turns that ran while the setting chat_trace_capture was on are recorded; incognito chats have none. A sub-agent is a chat of its own, with its own id and trace. Only the owner of the chat can read it.
+// @Tags chats
+// @Param id path string true "conversation id"
+// @Produce json
+// @Success 200 {object} studiosvc.ChatTrace "The trace; captured is false and turns is empty when nothing was recorded"
+// @Failure 404 {object} schema.ErrorResponse "No such chat of this user"
+// @Router /api/chats/{id}/trace [get]
+func (h *Handlers) Trace(c echo.Context) error {
+	trace, err := h.svc.Trace(c.Request().Context(), userID(c), c.Param("id"))
+	if err != nil {
+		return failFor(c, err)
+	}
+	return c.JSON(http.StatusOK, trace)
+}
+
 // Import stores an exported chat.
 // @Summary Import an exported chat.
 // @Description Creates a new chat from a JSON export. The model of the file is used unless the request names another; it must be one you may use. The chat has no files and no tool state; the next message starts it.
