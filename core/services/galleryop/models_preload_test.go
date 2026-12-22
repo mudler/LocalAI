@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/services/galleryop"
 	"github.com/mudler/LocalAI/pkg/model"
 	"github.com/mudler/LocalAI/pkg/system"
@@ -46,6 +47,22 @@ var _ = Describe("PRELOAD_MODELS with a locally configured model", func() {
 		loader := model.NewModelLoader(state)
 
 		Expect(galleryop.ApplyGalleryFromString(state, loader, false, false, nil, nil, `[{"id":"handwritten"}]`, false)).To(Succeed())
+	})
+
+	// A model installed from a gallery also has <name>.yaml. Its install must
+	// run again, so that missing files and backends come back.
+	It("still installs a gallery model that already has a config", func() {
+		dir := GinkgoT().TempDir()
+		index := filepath.Join(dir, "gallery.yaml")
+		Expect(os.WriteFile(index, []byte("- name: fromgallery\n  config_file:\n    backend: from-the-gallery\n"), 0o600)).To(Succeed())
+		installed := filepath.Join(dir, "fromgallery.yaml")
+		Expect(os.WriteFile(installed, []byte("name: fromgallery\n"), 0o600)).To(Succeed())
+		state := &system.SystemState{Model: system.Model{ModelsPath: dir}}
+		loader := model.NewModelLoader(state)
+		galleries := []config.Gallery{{Name: "test", URL: "file://" + index}}
+
+		Expect(galleryop.ApplyGalleryFromString(state, loader, false, false, galleries, nil, `[{"id":"fromgallery"}]`, false)).To(Succeed())
+		Expect(os.ReadFile(installed)).To(ContainSubstring("from-the-gallery"))
 	})
 
 	// The skip is about a config that exists, not about any name.
