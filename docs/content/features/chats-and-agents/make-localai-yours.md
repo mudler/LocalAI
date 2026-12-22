@@ -654,13 +654,14 @@ follows your order and your groups only.
 }
 ```
 
-An item is exactly one of three kinds:
+An item is exactly one of four kinds:
 
 | Item | Meaning |
 |---|---|
 | `{ "id": "files" }` | A built-in entry. `label` renames it, `hidden: true` takes it out. The ids are `home`, `projects`, `files`, `pages`, `memory`, `agents`, `skills`, `connections`, `addons` and `models`. LocalAI fixes this list: an id it does not know is ignored. |
 | `{ "group": "Create" }` | A section title. The items after it, up to the next group, are listed under it. A group with nothing to show is not drawn. |
 | `{ "type": "page", "page": "task-board" }` | A link of your own. `type` is `page` (a page in `pages/`), `chat` (the id of a chat) or `url` (an `http` or `https` address, with no user name or password). `label` and `icon` are optional. |
+| `{ "addon": "tables" }` | Where a pinned add-on goes. `label` renames it, `hidden: true` takes it out of the sidebar but keeps the pin. It cannot pin an add-on: without a pin the row draws nothing and stays in the file. A pinned add-on with no row follows the **Add-ons** entry, also when that entry is hidden. See [Add-ons in the sidebar]({{% relref "/addons/manage-addons#add-ons-in-the-sidebar" %}}). |
 
 Some things never change. New chat, Chats (the recent chats and All chats), the
 settings entries and the search are not items, so the file cannot move, rename
@@ -673,8 +674,8 @@ that the list does not name is added after the last item (in the order `home`,
 so a short list never loses an entry. An entry that your account or this server
 does not offer (for example Models for a user who is not an administrator, or
 Pages while you have no page) stays out of the sidebar whatever the file says.
-The pinned pages stay under **Pages**, and the pinned apps under **Add-ons**; if
-you hide the entry, they go with it.
+The pinned pages stay under **Pages**; if you hide the entry, they go with it.
+Pinned add-ons are entries of their own and do not depend on **Add-ons**.
 
 A link to a page or a chat that no longer exists shows dimmed with "missing" in
 the editor and is skipped in the sidebar; it comes back if the page or chat does.

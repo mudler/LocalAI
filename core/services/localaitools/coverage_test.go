@@ -158,6 +158,10 @@ func init() {
 // must not be wrapped by a tool too (the spec below checks it); to add a tool
 // for one, move it to toolToHTTPRoute.
 var adminRoutesWithoutTool = map[string]string{
+	// The add-on routes are not assistant tools (the assistant is one
+	// process-wide server with no per-call principal); a person pins for
+	// everyone in the add-on menu.
+	"PUT /api/addons/pins/global": "add-on routes are not assistant tools; an administrator pins for everyone in the add-on menu",
 	// Upgrade runs: the assistant starts, reads and cancels runs of backends
 	// and models. The preview is the Updates page's list (backend_updates and
 	// model_updates give the same facts), and retry and dismiss are clicks on

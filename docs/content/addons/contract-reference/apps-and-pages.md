@@ -104,7 +104,7 @@ sent with `Cache-Control: private, no-store`.
 
 ### Pins
 
-Pinned add-ons are listed in the sidebar under Add-ons, in pin order. The menu of a pinned card in My add-ons has **Move earlier** and **Move later**.
+Pinned add-ons are entries of the sidebar (see [Add-ons in the sidebar]({{% relref "/addons/manage-addons#add-ons-in-the-sidebar" %}})). The sidebar draws the pins for everyone without the ones the caller dismissed, then the caller's own pins, each once. The position, name and hidden state of an entry are rows `{"addon": "<id>"}` of `LocalAI/nav.json`, which never create a pin.
 
 `GET /api/addons/pins` returns the caller's pinned add-on IDs as a JSON array, in order.
 `PUT /api/addons/pins` takes a JSON array of add-on IDs, replaces the caller's pins with it
@@ -112,6 +112,22 @@ and returns the saved list. Both routes need an authenticated caller. They need 
 administrator role and no `addons` feature, like `GET /api/addons/builtin`. A `PUT` from a
 browser must be a same-origin request or carry a credential header. The answer depends on
 the caller and is sent with `Cache-Control: private, no-store`.
+
+Two more pairs of routes hold the pins for everyone and the dismissals. Each takes and
+returns the same kind of list.
+
+| Route | Who | What it holds |
+|---|---|---|
+| `GET /api/addons/pins/global` | any authenticated caller | the pins for everyone that the caller may see |
+| `PUT /api/addons/pins/global` | administrator | the pins for everyone, at most 8 |
+| `GET /api/addons/pins/dismissed` | any authenticated caller | the pins for everyone that the caller removed |
+| `PUT /api/addons/pins/dismissed` | the caller, for their own list | the same, at most 32 |
+
+The writes have the protection of `PUT /api/addons/pins`. `GET` and `PUT /api/addons/pins`
+stay the caller's own pins: they never hold a pin for everyone. The assistant has no tool
+for these routes, like the other add-on routes.
+
+The rules below hold for all three lists.
 
 - **Filtering.** A pin is filtered like a tile. The list holds only IDs the caller may see
   now: the built-in add-ons that pass their gates (none today), plus the installed apps the owner lists
@@ -138,7 +154,8 @@ the caller and is sent with `Cache-Control: private, no-store`.
   and logs the error. It does not fall back to memory, because that would lose every unpin
   at the next restart.
 - **Distributed state: shared.** With an account database, the table `addon_pins` is
-  shared by every frontend. With authentication off there is one local owner, and the pins
+  shared by every frontend. The pins for everyone and the dismissals are rows of the same
+  table, under user IDs that no account can have. With authentication off there is one local owner, and the pins
   are kept in `addon-pins.json` in the data path, per instance.
 
 `builtin` and `pins` are reserved add-on IDs: an add-on cannot use them, because the host
