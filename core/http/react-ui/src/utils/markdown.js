@@ -1,20 +1,28 @@
-import { marked } from 'marked'
+import { marked, Marked } from 'marked'
 import DOMPurify from 'dompurify'
+import 'katex/dist/katex.min.css'
 import hljs from './hljs'
 import { copyToClipboard } from './clipboard'
 import { iconHtml } from './iconHtml'
+import { mathExtension, MATH_SANITIZE } from './markdownMath'
 
 // marked 15 has no `highlight` option: highlighting is done by highlightAll,
 // over the <pre><code> blocks of the rendered answer.
-marked.setOptions({
+const OPTIONS = {
   breaks: true,
   gfm: true,
-})
+}
+marked.setOptions(OPTIONS)
+
+// Math gets its own instance: marked.use() would change the shared global
+// parser, and the shared-project renderer (sharedMarkdown.js) allows no
+// KaTeX markup.
+const withMath = new Marked(OPTIONS, mathExtension())
 
 export function renderMarkdown(text) {
   if (!text) return ''
-  const html = marked.parse(text)
-  return DOMPurify.sanitize(html)
+  const html = withMath.parse(text)
+  return DOMPurify.sanitize(html, MATH_SANITIZE)
 }
 
 // Recursively pull the human-readable text out of a marked token, dropping the
