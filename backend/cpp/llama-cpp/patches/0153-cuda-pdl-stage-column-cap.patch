@@ -1,0 +1,51 @@
+Upstream-PR: none (LocalAI performance fix)
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+CUDA: stage the MMVQ weights before the PDL wait only for steps of up to 4 tokens.
+0014 reads the first weights of a row into registers before the kernel waits
+for the previous kernel (programmatic dependent launch). With 8 streams of
+plain decoding on Jetson Thor the 8 columns of a step read each weight row
+for several tokens already, so the early read adds requests and cost 1.2%
+of the decode speed against stock llama.cpp; with 4 or fewer streams it
+gains or is neutral. The matmul now stages its weights when dst has 4
+columns or less (ids: tokens of the step). The sums are unchanged, so the
+output is bit-identical. LLAMA_LOCALAI_PDL_STAGE_MAX_COLS=0 removes the
+limit, for A/B tests only.
+
+diff --git a/ggml/src/ggml-cuda/localai-pdl-stage.cuh b/ggml/src/ggml-cuda/localai-pdl-stage.cuh
+--- a/ggml/src/ggml-cuda/localai-pdl-stage.cuh
++++ b/ggml/src/ggml-cuda/localai-pdl-stage.cuh
+@@ -29,6 +29,18 @@ static int localai_pdl_stage_mode() {
+     return mode;
+ }
+ 
++// Host: the most columns of dst (tokens of a step) of a matmul that still stages its weights. With more tokens in a
++// step the matmul reads each weight row for several columns, so a prefetch of the row only adds requests: 8 streams
++// of plain decoding on Jetson Thor lost 1.2% with it and 4 streams were unchanged (0153).
++// LLAMA_LOCALAI_PDL_STAGE_MAX_COLS, read once: 4 by default, 0 = no limit.
++static bool localai_pdl_stage_cols(const int64_t ncols_dst) {
++    static const int max_cols = [] {
++        const char * env = getenv("LLAMA_LOCALAI_PDL_STAGE_MAX_COLS");
++        return env ? atoi(env) : 4;
++    }();
++    return max_cols <= 0 || ncols_dst <= max_cols;
++}
++
+ // Host: whether the data of t can be read before the wait for the previous kernel.
+ // Only weights qualify: a kernel of the graph may still write any other buffer, for example a KV cache.
+ static bool localai_pdl_stage_tensor(const ggml_tensor * t) {
+diff --git a/ggml/src/ggml-cuda/mmvq.cu b/ggml/src/ggml-cuda/mmvq.cu
+--- a/ggml/src/ggml-cuda/mmvq.cu
++++ b/ggml/src/ggml-cuda/mmvq.cu
+@@ -1791,8 +1791,9 @@ void ggml_cuda_mul_mat_vec_q(
+     }
+ 
+     // LocalAI: weights the kernel may read before the PDL wait (0014)
+-    fusion_local.localai_pdl_stage = (localai_pdl_stage_tensor(src0) ? LOCALAI_PDL_STAGE_X : 0) |
+-        (fusion && fusion->gate && localai_pdl_stage_tensor(fusion->gate) ? LOCALAI_PDL_STAGE_GATE : 0) |
++    const bool pdl_cols_ok = localai_pdl_stage_cols(ids ? ne2 : ne1); // LocalAI: (0153)
++    fusion_local.localai_pdl_stage = (pdl_cols_ok && localai_pdl_stage_tensor(src0) ? LOCALAI_PDL_STAGE_X : 0) |
++        (pdl_cols_ok && fusion && fusion->gate && localai_pdl_stage_tensor(fusion->gate) ? LOCALAI_PDL_STAGE_GATE : 0) |
+         localai_expert_pf_bits(ids != nullptr, ggml_cuda_get_device()); // LocalAI: with the L2 prefetch of the expert rows (0120)
+ 
+     const int64_t ne10_padded = GGML_PAD(ne10, MATRIX_ROW_PADDING);

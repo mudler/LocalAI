@@ -75,6 +75,7 @@ var notSwitches = map[string]string{
 	"LLAMA_LOCALAI_INT8_DENSE_QUANT":         "backend-only A/B switch of 0147 (0 runs the block quantiser of 0122 for every K instead of the warp quantiser), for tests",
 	"LLAMA_LOCALAI_IDLE_SAVE":                "backend-only A/B switch of the idle prompt save (0 saves a finished prompt to the RAM prompt cache when the next task takes the slot, as upstream); there is no model option",
 	"LLAMA_LOCALAI_SSM_CONV_HIST":            "backend-only A/B switch of 0140 (the prefill convolution of the rollback history layout that speculative decoding uses; 0 takes the unfused path); the switch of 0109 covers it too",
+	"LLAMA_LOCALAI_PDL_STAGE_MAX_COLS":       "the most columns of a MUL_MAT_ID or matmul step that still stage their weights before the PDL wait of 0014 (0153; 4 by default, 0 = no limit), for A/B tests; there is no model option",
 	"LLAMA_LOCALAI_CKPT_HUGEPAGES":           "backend-only A/B switch of 0145 (huge pages on the host buffer of a batched state copy from the device, the checkpoint and prompt-cache saves; 0 leaves the pages alone, as upstream); there is no model option",
 	"LLAMA_LOCALAI_PF_TRACE":                 "logs each fire and image read of the prefill framework (0134), for debugging",
 	"LLAMA_LOCALAI_EXT_TRACE":                "prints one line per run of an extension op (localai.hc.pre) and the reason a model graph did not take it, for debugging and tests",

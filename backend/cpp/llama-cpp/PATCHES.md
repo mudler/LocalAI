@@ -2,7 +2,7 @@
 
 The backend pins `LLAMA_VERSION` in `Makefile` to llama.cpp commit
 `a1798caa4710c4e0a59bdad63f2e8aae69e1b65f`. Before the build, `prepare.sh`
-applies all 82 patches through `0150-cuda-mxfp4-gb10.patch` in filename order.
+applies all 84 patches through `0153-cuda-pdl-stage-column-cap.patch` in filename order.
 If a patch fails to apply, the build stops.
 
 This file is for the maintainer who bumps llama.cpp and has to keep the
@@ -108,6 +108,8 @@ description. `patch` ignores all of it.
 | `0147-cuda-int8-dense-share-quant.patch` | CUDA, the int8 dense path of 0122 and 0146: a warp-per-token quantiser, the int8 image of an activation kept for the next matmul of the graph that reads the same tensor, a token tile of 64. The output is bit-identical to the output of 0122 and 0146 without it. `LLAMA_LOCALAI_INT8_DENSE_SHARE=0` quantises for every matmul, `LLAMA_LOCALAI_INT8_DENSE_BN=128` restores the 128 tile from 1024 tokens up, `LLAMA_LOCALAI_INT8_DENSE_QUANT=0` restores the block quantiser (all three for tests, not editor switches). Rules below. |
 | `0149-cuda-nvfp4-mmvq-warp-per-row.patch` | CUDA, NVFP4 expert matmul of one token (`MUL_MAT_ID` with `ncols_dst` 1, fused gate/up included): one warp reads one row of an expert matrix, where the upstream block of two or four warps shares a row group, so the weight reads reach more of the memory bandwidth. The sum of every row is added in the same order, so the output is bit-identical. Rows of 2048 columns or less only. Automatic when unset: on for GB10 and Jetson Thor, upstream geometry on every other GPU, the RTX 5090 included. `LLAMA_LOCALAI_NVFP4_MMVQ_GEOM=1` (`localai_nvfp4_mmvq_geom:true`) forces it on, `LLAMA_LOCALAI_NVFP4_MMVQ_GEOM=0` (`localai_nvfp4_mmvq_geom:false`) restores the upstream geometry. Rules below. |
 | `0150-cuda-mxfp4-gb10.patch` | Experimental CUDA single-token MXFP4 expert projections on GB10. Off by default. Enable with `LLAMA_LOCALAI_MXFP4_GB10=1` or `localai_mxfp4_gb10:true`. A different reduction order can change the output. |
+| `0152-cuda-moe-groups-nvfp4-tile.patch` | CUDA, the full-MMQ tile of 0121: NVFP4 experts keep the upstream tile width for every token count. The 16 column tile cost 12% to 15% of the decode speed of MTP drafting with 8 streams (24 to 40 verify tokens a step) of Qwen4-35B-A3B NVFP4 on Jetson Thor, against stock llama.cpp. The tile width changes no bit of the result. No switch: `localai_moe_groups` still turns the rest of 0121 on and off. Rules below. |
+| `0153-cuda-pdl-stage-column-cap.patch` | CUDA, the weight staging of 0014: a matmul stages its weights before the PDL wait only when dst has 4 columns or less (tokens of the step for `MUL_MAT_ID`). With 8 streams of plain decoding on Jetson Thor the staging cost 1.2% against stock llama.cpp; with 4 or fewer streams it gains or is neutral. The sums are unchanged, so the output is bit-identical. `LLAMA_LOCALAI_PDL_STAGE_MAX_COLS=0` removes the limit (backend-only A/B switch, no model option). Rules below. |
 | `ggml-ext/core/localai-ext-switches.h` | The ggml extension (`ggml-ext/`, our own source files, not a patch) and its first operation `localai.hc.pre`, CUDA, prompt processing (32 tokens or more) of qwen4exp (Qwen4) models whose hyper-connection mix has split `hc_*_down` and `hc_*_inject` tensors (the public NVFP4 file). The model builder emits one node for the norm, the down and inject matmuls, the silu, the gate and the stream mix, in place of the upstream nodes. Output equal to the upstream nodes on GB10 and Jetson Thor (the arithmetic of 0097 and 0117 and the matmul of the MMQ path). Automatic when unset: on for NVIDIA GB10 and Jetson Thor. `LLAMA_LOCALAI_EXT_HC_PRE=0` (`localai_ext_hc_pre:false`) builds the upstream nodes, `LLAMA_LOCALAI_EXT_HC_PRE=1` (`localai_ext_hc_pre:true`) runs it on every NVIDIA GPU. Files with the merged `hc_*_down_inject` tensor keep 0097, 0116 and 0117 unless `LLAMA_LOCALAI_EXT_IMPL=hc.pre:new` asks for the new node. Rules below. |
 | `0144-kv-cache-swa-cache-types.patch` | Carry of ggml-org/llama.cpp#35154 (open, head `e09483ccbf39153b8b8825586cb5d0bf7006d7dc`): `--cache-type-k-swa` and `--cache-type-v-swa` give the sliding-window layers their own K and V cache types (Muse Glimmer 1.5, DeepSeek V4.1). The whole pull request with its tests and docs. **Drop it when the pin contains #35154.** |
 
@@ -7536,3 +7538,38 @@ Unset `LLAMA_LOCALAI_MXFP4_GB10` before testing model options. To restore
 the generic kernel, set `localai_mxfp4_gb10:false` and reload. An explicit
 environment value takes precedence, so deployments that set it to 1
 must change it to 0 and restart the backend.
+
+## Rules for 0152 (NVFP4 keeps the upstream MMQ tile for MUL_MAT_ID)
+
+Scope: the CUDA backend. `localai_moe_groups_tile` in
+`ggml/src/ggml-cuda/localai-moe-group-range.cuh` takes the type of src0 and
+returns 0 (upstream tile) for NVFP4; the hook in `mmq.cu` passes `src0->type`.
+
+- Why: 0121 sends a `MUL_MAT_ID` of 24 to 128 tokens to a tile of 16 columns.
+  For NVFP4 experts with real routing it lost against the upstream tile:
+  Qwen4-35B-A3B NVFP4 on Jetson Thor, 8 streams of MTP drafting (24 to 40
+  verify tokens a step), 150 tok/s against 177 for stock llama.cpp and 170 for
+  the same build with `localai_moe_groups:false`. With the type excluded it is
+  179 (-1% of stock, one round). Plain decoding with 32 streams (`-np 32`, 32 tokens a step) lost 14% the same way (162.6 ms a step against 140.0 for stock); with the exclusion it is at stock (139.1 ms). Few-row MMQ (up to 64 tokens) is not taken by NVFP4 and is
+  unchanged, so no other path changes.
+- The tile width only changes how the columns of a block are grouped; the sum
+  of each output element is the same, so the output is bit-identical to 0121.
+- The other types keep the 16 column tile where it was measured. A type is
+  added to the exclusion only with a measurement on the real model.
+- Measured and not carried: a larger token range for the NVFP4 exclusion
+  (above 128 tokens the tile is not used at all).
+
+## Rules for 0153 (weight staging of 0014 only for steps of up to 4 columns)
+
+Scope: the CUDA backend, `localai_pdl_stage_cols` in
+`ggml/src/ggml-cuda/localai-pdl-stage.cuh` and its use in `mmvq.cu`, where
+`localai_pdl_stage` is set. The early trigger of 0014 is not changed.
+
+- Why: with 5 to 8 columns every weight row is read for several tokens, so the
+  staged read only adds requests. Plain decoding with 8 streams of Qwen4-35B-A3B
+  NVFP4 on Jetson Thor was 1.2% to 2% below stock llama.cpp with the staging and
+  0.7% below without it; 1 to 4 streams are unchanged with the cap.
+- The limit is 4 columns. `LLAMA_LOCALAI_PDL_STAGE_MAX_COLS` (read once)
+  changes it for A/B tests; 0 removes it. There is no model option: the existing
+  `localai_pdl_stage` still turns the whole staging off.
+- The arithmetic and the summation order are unchanged: bit-identical.

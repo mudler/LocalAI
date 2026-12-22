@@ -1,0 +1,48 @@
+Upstream-PR: none (LocalAI performance fix)
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+CUDA: NVFP4 keeps the upstream MMQ tile for MUL_MAT_ID (0121 fix).
+0121 sends a MUL_MAT_ID of 24 to 128 tokens to full MMQ with a tile of 16
+columns instead of 8. For NVFP4 experts on Jetson Thor, with real routing,
+this made decoding with MTP slower: Qwen4-35B-A3B NVFP4 with 8 streams of
+drafting (24 to 40 tokens a step) lost 12% to 15% against the same build
+with LLAMA_LOCALAI_MOE_GROUPS=0 and against stock llama.cpp. The tile width
+does not change any bit of the result, so NVFP4 now keeps the upstream tile
+for every token count and the output is bit-identical to 0121. Other types
+and the token range of few-row MMQ are unchanged.
+
+diff --git a/ggml/src/ggml-cuda/localai-moe-group-range.cuh b/ggml/src/ggml-cuda/localai-moe-group-range.cuh
+--- a/ggml/src/ggml-cuda/localai-moe-group-range.cuh
++++ b/ggml/src/ggml-cuda/localai-moe-group-range.cuh
+@@ -10,7 +10,7 @@
+ // experts above 96 tokens. With the switch on:
+ //   - few-row MMQ takes MUL_MAT_ID up to 64 tokens instead of 24 (its id quantizer takes up to 128 tokens);
+ //   - full MMQ for MUL_MAT_ID from 24 tokens (the types few-row MMQ does not take, and more than 64 tokens)
+-//     uses a tile of 16 columns instead of 8.
++//     uses a tile of 16 columns instead of 8, except for NVFP4, which keeps the upstream tile (0152).
+ // The tile width does not change any result. Few-row MMQ and full MMQ round differently, so the output of a matmul
+ // with 25 to 64 tokens changes in the last bits (as for 9 to 24 tokens, which upstream already sends to few-row MMQ).
+ //
+@@ -45,6 +45,8 @@ static int localai_moe_groups_few_max_tokens(const int cc, const int upstream_ma
+ }
+ 
+ // Host: the tile width of full MMQ for a MUL_MAT_ID with n_tokens tokens, 0 = keep the width chosen upstream.
+-static int localai_moe_groups_tile(const int cc, const int64_t n_tokens) {
+-    return localai_moe_groups_enabled(cc) && n_tokens >= 24 && n_tokens <= 128 ? 16 : 0;
++// NVFP4 keeps the upstream tile: with real routing a 16 column tile cost 12% to 15% of the decode speed of
++// Qwen4-35B-A3B NVFP4 with 8 streams of MTP drafting (24 to 40 tokens a step) on Thor.
++static int localai_moe_groups_tile(const int cc, const ggml_type type, const int64_t n_tokens) {
++    return localai_moe_groups_enabled(cc) && type != GGML_TYPE_NVFP4 && n_tokens >= 24 && n_tokens <= 128 ? 16 : 0;
+ }
+diff --git a/ggml/src/ggml-cuda/mmq.cu b/ggml/src/ggml-cuda/mmq.cu
+--- a/ggml/src/ggml-cuda/mmq.cu
++++ b/ggml/src/ggml-cuda/mmq.cu
+@@ -383,7 +383,7 @@ bool ggml_cuda_mul_mat_q(
+ 
+         J_best = ggml_cuda_mmq_get_J_best(src0->type, ncols_opt, fallback, cc, smpbo, prec_src1, &nthreads_best);
+         if (ids) { // LocalAI 0121: wider tiles for the hot experts of a skewed routing
+-            const int j_moe = localai_moe_groups_tile(cc, ne12);
++            const int j_moe = localai_moe_groups_tile(cc, src0->type, ne12);
+             if (j_moe > 0) {
+                 const ggml_cuda_mmq_config config = ggml_cuda_mmq_get_config(src0->type, j_moe, fallback, cc, prec_src1);
+                 if (config.type != GGML_TYPE_COUNT && mmq_get_nbytes_shared(config, cc) <= smpbo) {
