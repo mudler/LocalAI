@@ -10,8 +10,10 @@ import { FACE_MODEL, clipFile, faces, match, mockIdentity, people, photoFile } f
 // Studio and Talk are packaged add-ons, not built-in tiles: the specs install
 // the real packages. No page is built in today, so `builtin` is empty unless a
 // spec makes one up to check the built-in rules.
-async function setup(page, { apps = [], pins = ['studio', 'talk'], addons = true, builtin = [], studio = true, user = MEMBER, installed, releases, hostSettings, features = { addon_navigation: true } } = {}) {
+async function setup(page, { apps = [], pins = ['studio', 'talk'], addons = true, builtin = [], studio = true, user = MEMBER, installed, releases, hostSettings, features = { addon_navigation: true }, everyone = [], removed = [] } = {}) {
   let saved = pins
+  let forAll = everyone
+  let dismissed = removed
   await page.route('**/api/auth/status', route => route.fulfill({ json: sessionFor(user, { addons }) }))
   await page.route('**/api/features', route => route.fulfill({ json: features }))
   await page.route('**/api/addons/builtin', route => route.fulfill({ json: { builtin } }))
@@ -24,11 +26,19 @@ async function setup(page, { apps = [], pins = ['studio', 'talk'], addons = true
     if (route.request().method() === 'PUT') saved = route.request().postDataJSON()
     await route.fulfill({ json: saved })
   })
-  return { saved: () => saved, dispatchLog: () => (mocked ? mocked.log.dispatch : []), mocked: () => mocked }
+  await page.route('**/api/addons/pins/global', async route => {
+    if (route.request().method() === 'PUT') forAll = route.request().postDataJSON()
+    await route.fulfill({ json: forAll })
+  })
+  await page.route('**/api/addons/pins/dismissed', async route => {
+    if (route.request().method() === 'PUT') dismissed = route.request().postDataJSON()
+    await route.fulfill({ json: dismissed })
+  })
+  return { saved: () => saved, forAll: () => forAll, dismissed: () => dismissed, dispatchLog: () => (mocked ? mocked.log.dispatch : []), mocked: () => mocked }
 }
 
 test.describe('Add-on navigation', () => {
-  test('the sidebar lists the pinned apps under Add-ons, in pin order, and no Show all link', async ({ page }) => {
+  test('the sidebar lists the pinned apps as entries after Add-ons, in pin order, and no Show all link', async ({ page }) => {
     await setup(page)
     await page.goto('/app')
     const nav = page.getByRole('navigation')
@@ -66,7 +76,7 @@ test.describe('Add-on navigation', () => {
     await expect(nav.getByTestId('apps-pinned-link')).toHaveCount(0)
   })
 
-  test('the icon rail shows Add-ons only, centred, with no pinned app', async ({ page }) => {
+  test('the icon rail and the mobile drawer show the pinned apps, the rail with icons only', async ({ page }) => {
     await setup(page)
     for (const size of [{ width: 1280, height: 800, collapsed: true }, { width: 1000, height: 800, collapsed: false }]) {
       await page.setViewportSize({ width: size.width, height: size.height })
@@ -76,7 +86,8 @@ test.describe('Add-on navigation', () => {
       await page.goto('/app')
       const nav = page.getByRole('navigation')
       await expect(nav.locator('a.nav-item[href="/app/addons"]')).toBeVisible()
-      await expect(nav.getByTestId('apps-pinned-link').filter({ visible: true })).toHaveCount(0)
+      await expect(nav.getByTestId('apps-pinned-link').filter({ visible: true })).toHaveCount(2)
+      await expect(nav.getByTestId('apps-pinned-link').first()).toHaveAttribute('title', 'Studio')
       const rail = await page.locator('.sidebar').boundingBox()
       const icons = await nav.locator('a.nav-item:visible .nav-icon').evaluateAll(els => els.map(e => {
         const r = e.getBoundingClientRect()
@@ -85,6 +96,48 @@ test.describe('Add-on navigation', () => {
       expect(icons.length).toBeGreaterThan(0)
       for (const x of icons) expect(Math.abs(x - (rail.x + rail.width / 2))).toBeLessThan(2)
     }
+    await page.setViewportSize({ width: 390, height: 800 })
+    await page.goto('/app')
+    await page.getByRole('button', { name: 'Open menu' }).click()
+    await expect(page.getByTestId('apps-pinned-link').filter({ visible: true })).toHaveCount(2)
+  })
+
+  test('a pin for everyone comes first, and removing it from the sidebar lasts a reload', async ({ page }) => {
+    const server = await setup(page, { pins: ['studio'], everyone: ['talk'] })
+    await page.goto('/app/addons')
+    const pinned = page.getByRole('navigation').getByTestId('apps-pinned-link')
+    await expect(pinned).toHaveText(['Talk', 'Studio'])
+    const talk = page.locator('[data-testid="addon-tile"][data-app="talk"]')
+    await talk.getByRole('button', { name: /^Actions for / }).click()
+    // A member has no action for everyone.
+    await expect(page.getByRole('menuitem', { name: 'Pin for everyone' })).toHaveCount(0)
+    await expect(page.getByRole('menuitem', { name: 'Unpin for everyone' })).toHaveCount(0)
+    await page.getByRole('menuitem', { name: 'Remove from sidebar' }).click()
+    await expect(pinned).toHaveText(['Studio'])
+    expect(server.dismissed()).toEqual(['talk'])
+    expect(server.forAll()).toEqual(['talk'])
+    await page.reload()
+    await expect(pinned).toHaveText(['Studio'])
+    await talk.getByRole('button', { name: /^Actions for / }).click()
+    await page.getByRole('menuitem', { name: 'Show in sidebar' }).click()
+    await expect(pinned).toHaveText(['Talk', 'Studio'])
+    expect(server.dismissed()).toEqual([])
+    expect(server.saved()).toEqual(['studio'])
+  })
+
+  test('an administrator pins an add-on for everyone', async ({ page }) => {
+    const server = await setup(page, { pins: [], user: ADMIN })
+    await page.goto('/app/addons')
+    const talk = page.locator('[data-testid="addon-tile"][data-app="talk"]')
+    await talk.getByRole('button', { name: /^Actions for / }).click()
+    await page.getByRole('menuitem', { name: 'Pin for everyone' }).click()
+    await expect(page.getByRole('navigation').getByTestId('apps-pinned-link')).toHaveText(['Talk'])
+    expect(server.forAll()).toEqual(['talk'])
+    expect(server.saved()).toEqual([])
+    await talk.getByRole('button', { name: /^Actions for / }).click()
+    await page.getByRole('menuitem', { name: 'Unpin for everyone' }).click()
+    await expect(page.getByRole('navigation').getByTestId('apps-pinned-link')).toHaveCount(0)
+    expect(server.forAll()).toEqual([])
   })
 
   test('the Add-ons entry opens the drawer, where pinned add-ons are shown and their order can be changed', async ({ page }) => {
@@ -113,7 +166,7 @@ test.describe('Add-on navigation', () => {
     const menu = page.getByRole('button', { name: 'Actions for Notes' })
     await menu.focus()
     await page.keyboard.press('Enter')
-    await expect(page.getByRole('menuitem')).toHaveText(['Show in sidebar', 'Details', 'Remove'])
+    await expect(page.getByRole('menuitem')).toHaveText(['Show in sidebar', 'Pin for everyone', 'Details', 'Remove'])
     await page.keyboard.press('Enter')
     await expect.poll(() => server.saved()).toEqual(['notes'])
     await menu.click()
@@ -1071,7 +1124,7 @@ test.describe('Add-on navigation: the addons feature gate', () => {
     const calls = []
     page.on('request', request => {
       const { pathname } = new URL(request.url())
-      if (pathname === '/api/addons/pins' || pathname === '/api/addons/builtin') calls.push(pathname)
+      if (pathname.startsWith('/api/addons/pins') || pathname === '/api/addons/builtin') calls.push(pathname)
     })
     return calls
   }

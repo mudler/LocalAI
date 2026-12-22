@@ -7,7 +7,8 @@ import { addonHref } from '../../utils/addonSettings'
 import { useAppsList } from './useAppsList'
 import SetupPrompt from './SetupPrompt'
 import { useAuth } from '../../context/AuthContext'
-import SideSheet from '../SideSheet'
+import PinLimitSheet from './PinLimitSheet'
+import { useAddonPins } from '../../hooks/useAddonPins'
 import AddonSlot from '../../addons/AddonSlot'
 import { useHubAuth } from '../hub/useHubAuth'
 import AddonRow from './AddonRow'
@@ -112,7 +113,7 @@ export default function AppsView({ api, adapter, onSummary, grants, queue, fileO
   const legacy = useHubAuth().features.addon_navigation === false
   const [query, setQuery] = useState('')
   const [stateFilter, setStateFilter] = useState('all')
-  const [limit, setLimit] = useState(false)
+  const pins = useAddonPins()
   // The list or the table, kept per browser. A phone always gets the list.
   const [layout, setLayout] = useStoredChoice(VIEW_KEY, 'list', VIEWS)
   const narrow = useNarrow()
@@ -178,9 +179,6 @@ export default function AppsView({ api, adapter, onSummary, grants, queue, fileO
   }, [tiles, installedInfo, conns.byAddon])
   const setupIds = useMemo(() => new Set(attention.setup.map(x => x.tile.id)), [attention.setup])
 
-  const onPin = async (id) => {
-    if ((await nav.toggle(id)).needsUnpin) setLimit(true)
-  }
   // A built-in has a page of its own and nothing to manage.
   const openDetail = (id) => {
     const tile = tiles.find(x => x.id === id)
@@ -269,7 +267,7 @@ export default function AppsView({ api, adapter, onSummary, grants, queue, fileO
     const note = isAdmin && tile.app && !op ? upgrade.noteOf(tile.id) : null
     return {
       tile,
-      pinned: pinnedIds.has(tile.id),
+      pinMenu: pins.menuProps(tile.id),
       attention: facts.attention,
       needsSetup: facts.needsSetup,
       updateVersion: facts.updateVersion,
@@ -277,8 +275,6 @@ export default function AppsView({ api, adapter, onSummary, grants, queue, fileO
       upgrading: op && op.state !== 'failed' ? op : null,
       operation: op || note ? <AddonOpStatus op={op} note={note} name={titleOf(tile)} version={tile.app.version} onCancel={upgrade.cancel} onDismiss={fileRow && !upgrade.opOf(tile.id) ? undefined : upgrade.dismiss} onDismissNote={upgrade.closeNote} /> : null,
       sourceId: facts.rec ? facts.rec.sourceId : '',
-      onPin,
-      onMove: nav.move,
       onOpenDetail: openDetail,
       onApprove: (id) => { const a = approvals.find(x => x.id === id); if (a) setApproving(a) },
       approveBusy: Boolean(actions.unknown[tile.id]),
@@ -471,11 +467,7 @@ export default function AppsView({ api, adapter, onSummary, grants, queue, fileO
           onDone={(done) => { setApproving(cur => (cur && cur.id === done.id ? null : cur)); grants?.reload(); reloadRef.current() }}
         />
       )}
-      {limit && (
-        <SideSheet title={t('drawer.limitTitle')} onClose={() => setLimit(false)} closeLabel={t('drawer.close')} testId="pin-limit">
-          <p>{t('drawer.limitBody')}</p>
-        </SideSheet>
-      )}
+      <PinLimitSheet limit={pins.limit} onClose={pins.closeLimit} />
     </div>
   )
 }

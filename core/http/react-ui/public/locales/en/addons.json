@@ -168,7 +168,7 @@
     "browse": "Find add-ons",
     "builtinDetail": "This add-on ships with LocalAI.",
     "close": "Close",
-    "limitBody": "The sidebar shows at most eight pinned add-ons. Unpin one first.",
+    "limitBody": "You can pin at most eight add-ons. Unpin one first.",
     "limitTitle": "Eight add-ons are pinned",
     "moveEarlier": "Move {{name}} earlier",
     "moveLater": "Move {{name}} later",
@@ -182,7 +182,9 @@
       "starting": "starting"
     },
     "stopped": "Off",
-    "unpin": "Unpin {{name}}"
+    "unpin": "Unpin {{name}}",
+    "adminLimitTitle": "Eight add-ons are pinned for everyone",
+    "adminLimitBody": "At most eight add-ons can be pinned for everyone. Unpin one first."
   },
   "errors": {
     "auth": "You are signed out. Sign in again.",
@@ -870,7 +872,9 @@
     "setUpNamed": "Set up {{name}}",
     "review": "Review",
     "reviewNamed": "Review {{name}}",
-    "updateTo": "Update to {{version}}"
+    "updateTo": "Update to {{version}}",
+    "pinForAll": "Pin for everyone",
+    "unpinForAll": "Unpin for everyone"
   },
   "preview": {
     "screenshots": "Screenshots",

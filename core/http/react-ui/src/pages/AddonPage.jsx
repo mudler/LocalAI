@@ -3,12 +3,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import Icon from '../components/Icon'
-import SideSheet from '../components/SideSheet'
 import ConfirmDialog from '../components/ConfirmDialog'
 import UnsavedChangesGuard from '../components/UnsavedChangesGuard'
 import { Button, Callout, EmptyState, LoadError, Notice, Page, PageLoading, StatusChip, Tabs } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
-import { useNavigation } from '../context/NavigationContext'
 import { addonsApi, addonsCatalog } from '../utils/addonsClient'
 import { apiUrl } from '../utils/basePath'
 import { navigationItems } from '../addons/registryState'
@@ -17,11 +15,13 @@ import { attentionItems, storedConnections, setupStatus } from '../addons/delega
 import { useAddonRegistry } from '../addons/useAddonRegistry'
 import { validSetupRole } from '../addons/setupEvents'
 import { ADDON_TABS, resolveAddonTab } from '../utils/addonSettings'
-import { buildTiles, isPinned } from '../utils/addonTiles'
+
 import { forgetSetupPrompt } from '../utils/setupPrompt'
 import { useAddonConnections } from '../hooks/useAddonConnections'
 import { AppIcon, StateChip, UnknownNotice, UpdateChip, VersionText } from '../components/addons/AddonBits'
 import AddonMenu from '../components/addons/AddonMenu'
+import PinLimitSheet from '../components/addons/PinLimitSheet'
+import { useAddonPins } from '../hooks/useAddonPins'
 import AddonSettings from '../components/addons/AddonSettings'
 import ApproveUpgradeDialog, { WaitingBanner } from '../components/addons/ApproveUpgradeDialog'
 import MoveSourceDialog from '../components/addons/MoveSourceDialog'
@@ -220,12 +220,7 @@ function Found({ app, actor, reloadRef, stale }) {
   useEffect(() => { if (tab === 'settings') setSettingsSeen(true) }, [tab])
   const formGuards = settingsSeen && hasSettings && controlsOf(app).length > 0
 
-  const nav = useNavigation()
-  const [limit, setLimit] = useState(false)
-  const pinned = isPinned(id, nav)
-  const onPin = async () => {
-    if ((await nav.toggle(id)).needsUnpin) setLimit(true)
-  }
+  const pins = useAddonPins()
 
   const [removing, setRemoving] = useState(false)
   const [approving, setApproving] = useState(null)
@@ -287,7 +282,7 @@ function Found({ app, actor, reloadRef, stale }) {
           {app.mainPage && <Button variant="primary" icon="external-link" to={app.mainPage} data-testid="addon-open">{t('card.openNamed', { name: title })}</Button>}
           {control.start && <Button variant={app.mainPage ? 'secondary' : 'primary'} icon="toggle-on" busy={working} disabled={locked} onClick={() => startStop('start')}>{t('apps.start')}</Button>}
           {control.stop && <Button icon="pause" busy={working} disabled={locked} onClick={() => startStop('stop')}>{t('apps.stop')}</Button>}
-          <AddonMenu name={title} pinned={pinned} onPin={onPin} onMove={pinned ? (delta) => nav.move(id, delta) : undefined} onRemove={canRemove ? () => setRemoving(true) : undefined} />
+          <AddonMenu name={title} {...pins.menuProps(id)} onRemove={canRemove ? () => setRemoving(true) : undefined} />
         </div>
       </header>
 
@@ -393,11 +388,7 @@ function Found({ app, actor, reloadRef, stale }) {
           onDone={() => { setApproving(null); grants.reload(); reread() }}
         />
       )}
-      {limit && (
-        <SideSheet title={t('drawer.limitTitle')} onClose={() => setLimit(false)} closeLabel={t('drawer.close')} testId="pin-limit">
-          <p>{t('drawer.limitBody')}</p>
-        </SideSheet>
-      )}
+      <PinLimitSheet limit={pins.limit} onClose={pins.closeLimit} />
     </Page>
   )
 }

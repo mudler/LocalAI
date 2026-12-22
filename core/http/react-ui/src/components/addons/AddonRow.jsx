@@ -59,7 +59,7 @@ export function RowAction({ tile, attention = '', needsSetup = false, waitingApp
 // reordering, Details and Remove. The state is one chip: a running operation,
 // a decision waiting for an administrator, an update, a connection that needs
 // setup, else the process state.
-export default function AddonRow({ tile, pinned, attention = '', needsSetup = false, updateVersion = '', waitingApproval = false, sourceId = '', onPin, onMove, onOpenDetail, onApprove, approveBusy = false, onRemove, upgrade, upgradeInline = false, upgrading = null, operation = null }) {
+export default function AddonRow({ tile, pinMenu, attention = '', needsSetup = false, updateVersion = '', waitingApproval = false, sourceId = '', onOpenDetail, onApprove, approveBusy = false, onRemove, upgrade, upgradeInline = false, upgrading = null, operation = null }) {
   const { t } = useTranslation('addons')
   const { t: tn } = useTranslation('nav')
   const title = tile.titleKey ? tn(tile.titleKey) : tile.title
@@ -105,9 +105,7 @@ export default function AddonRow({ tile, pinned, attention = '', needsSetup = fa
         {action}
         <AddonMenu
           name={title}
-          pinned={pinned}
-          onPin={() => onPin(tile.id)}
-          onMove={pinned ? (delta) => onMove(tile.id, delta) : undefined}
+          {...pinMenu}
           onDetails={() => onOpenDetail(tile.id)}
           onRemove={onRemove && app ? () => onRemove(tile) : undefined}
         />

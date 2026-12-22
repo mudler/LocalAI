@@ -400,7 +400,8 @@
         "group": "groupe",
         "page": "page",
         "chat": "chat",
-        "url": "lien"
+        "url": "lien",
+        "addon": "extension"
       },
       "add": {
         "page": "Page",

@@ -506,7 +506,8 @@
         "group": "grup",
         "page": "sayfa",
         "chat": "sohbet",
-        "url": "bağlantı"
+        "url": "bağlantı",
+        "addon": "eklenti"
       },
       "add": {
         "page": "Sayfa",

@@ -168,7 +168,7 @@
     "browse": "Browse add-ons",
     "builtinDetail": "此附加组件随 LocalAI 提供。",
     "close": "关闭",
-    "limitBody": "侧边栏最多显示八个固定的附加组件。请先取消固定一个。",
+    "limitBody": "您最多可以固定八个附加组件。请先取消固定一个。",
     "limitTitle": "已固定八个附加组件",
     "moveEarlier": "将 {{name}} 前移",
     "moveLater": "将 {{name}} 后移",
@@ -182,7 +182,9 @@
       "starting": "正在开始"
     },
     "stopped": "已关闭",
-    "unpin": "取消固定 {{name}}"
+    "unpin": "取消固定 {{name}}",
+    "adminLimitTitle": "已为所有人固定八个附加组件",
+    "adminLimitBody": "最多只能为所有人固定八个附加组件。请先取消固定一个。"
   },
   "errors": {
     "auth": "你已退出登录,请重新登录。",
@@ -870,7 +872,9 @@
     "setUpNamed": "设置 {{name}}",
     "review": "查看",
     "reviewNamed": "查看 {{name}}",
-    "updateTo": "更新到 {{version}}"
+    "updateTo": "更新到 {{version}}",
+    "pinForAll": "为所有人固定",
+    "unpinForAll": "为所有人取消固定"
   },
   "preview": {
     "screenshots": "截图",
