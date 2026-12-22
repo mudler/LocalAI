@@ -3,12 +3,38 @@
 package sse
 
 import (
+	"context"
 	"encoding/json"
+	"net"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/labstack/echo/v4"
 )
+
+type drainKey struct{}
+
+// DrainOnShutdown gives subscriptions a server-local stop signal. Cancelling
+// the base context itself would also interrupt in-flight inference requests.
+func DrainOnShutdown(srv *http.Server) {
+	done := make(chan struct{})
+	srv.RegisterOnShutdown(sync.OnceFunc(func() { close(done) }))
+	base := srv.BaseContext
+	srv.BaseContext = func(l net.Listener) context.Context {
+		ctx := context.Background()
+		if base != nil {
+			ctx = base(l)
+		}
+		return context.WithValue(ctx, drainKey{}, (<-chan struct{})(done))
+	}
+}
+
+// Draining returns nil for handlers served without DrainOnShutdown.
+func Draining(ctx context.Context) <-chan struct{} {
+	done, _ := ctx.Value(drainKey{}).(<-chan struct{})
+	return done
+}
 
 // Events writes the values of events as server-sent events until the client
 // goes away or the channel closes. A closed channel means the subscriber fell
@@ -35,11 +61,15 @@ func Stream[T any](c echo.Context, events <-chan T, every time.Duration, frame f
 	w.WriteHeader(http.StatusOK)
 	w.Flush()
 
+	ctx := c.Request().Context()
+	drain := Draining(ctx)
 	tick := time.NewTicker(every)
 	defer tick.Stop()
 	for {
 		select {
-		case <-c.Request().Context().Done():
+		case <-drain:
+			return nil
+		case <-ctx.Done():
 			return nil
 		case <-tick.C:
 			if _, err := w.Write([]byte(": ping\n\n")); err != nil {
