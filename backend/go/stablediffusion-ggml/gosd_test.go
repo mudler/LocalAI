@@ -164,7 +164,7 @@ func (f *fakeSDLib) install() {
 		f.overlapCalls++
 		f.targetOverlap = o
 	}
-	GenImage = func(uintptr, int, string, float32, string, float32, string, []uintptr, int, *int32) int {
+	GenImage = func(uintptr, int, string, float32, string, float32, string, []uintptr, int) int {
 		return 0
 	}
 	LoadModel = func(string, string, []uintptr, int32, int) int { return 0 }
@@ -244,7 +244,7 @@ var _ = Describe("GenerateImage cancellation", func() {
 
 	It("does not start when the caller is already gone", func() {
 		calls := 0
-		GenImage = func(uintptr, int, string, float32, string, float32, string, []uintptr, int, *int32) int {
+		GenImage = func(uintptr, int, string, float32, string, float32, string, []uintptr, int) int {
 			calls++
 			return 0
 		}
@@ -259,17 +259,22 @@ var _ = Describe("GenerateImage cancellation", func() {
 		Expect(calls).To(BeZero())
 	})
 
-	It("opens the cancel gate when the caller goes away mid-render", func() {
+	It("asks the native side to stop when the caller goes away mid-render", func() {
 		entered := make(chan struct{})
-		GenImage = func(_ uintptr, _ int, _ string, _ float32, _ string, _ float32, _ string, _ []uintptr, _ int, gate *int32) int {
-			Expect(gate).NotTo(BeNil())
-			Expect(atomic.LoadInt32(gate)).To(BeZero(), "the gate must stay closed while the render runs")
-			close(entered)
-			// Stand in for the long blocking sampling call: return as soon as
-			// the gate opens, the way the native side does once it is cancelled.
-			for atomic.LoadInt32(gate) == 0 {
-				time.Sleep(time.Millisecond)
+		stopped := make(chan struct{})
+		var requests atomic.Int32
+		original := CancelGen
+		DeferCleanup(func() { CancelGen = original })
+		CancelGen = func() {
+			// Upstream drops a request that arrives before the generation has
+			// started, so the first one must not be the only one.
+			if requests.Add(1) == 2 {
+				close(stopped)
 			}
+		}
+		GenImage = func(uintptr, int, string, float32, string, float32, string, []uintptr, int) int {
+			close(entered)
+			<-stopped
 			return 2
 		}
 		sd := &SDGGML{}
@@ -284,22 +289,16 @@ var _ = Describe("GenerateImage cancellation", func() {
 		}()
 
 		<-entered
+		Expect(requests.Load()).To(BeZero(), "a live caller must not cancel the render")
 		cancel()
 
 		var err error
-		Eventually(func() error {
-			select {
-			case err = <-done:
-				return err
-			default:
-				return nil
-			}
-		}, 5*time.Second).ShouldNot(BeNil(), "GenerateImage must return once the gate opens")
+		Eventually(done, 5*time.Second).Should(Receive(&err))
 		Expect(status.Code(err)).To(Equal(codes.Canceled))
 	})
 
 	It("reports cancellation when the native side stopped the render", func() {
-		GenImage = func(uintptr, int, string, float32, string, float32, string, []uintptr, int, *int32) int {
+		GenImage = func(uintptr, int, string, float32, string, float32, string, []uintptr, int) int {
 			return 2
 		}
 		sd := &SDGGML{}

@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
+	"time"
 	"unsafe"
 
 	"google.golang.org/grpc/codes"
@@ -24,6 +24,9 @@ import (
 // genImageCancelled is the code gen_image returns when the native side stopped
 // the generation because the caller went away.
 const genImageCancelled = 2
+
+// cancelRetryInterval is how often a cancelled render is asked to stop again.
+const cancelRetryInterval = 50 * time.Millisecond
 
 type SDGGML struct {
 	base.SingleThread
@@ -45,7 +48,8 @@ var (
 	UpscalerRun     func(uintptr, string, string, int32) int32
 	UpscalerDestroy func(uintptr)
 	LoadModel       func(model, model_apth string, options []uintptr, threads int32, diff int) int
-	GenImage        func(params uintptr, steps int, dst string, cfgScale float32, srcImage string, strength float32, maskImage string, refImages []uintptr, refImagesCount int, cancel *int32) int
+	GenImage        func(params uintptr, steps int, dst string, cfgScale float32, srcImage string, strength float32, maskImage string, refImages []uintptr, refImagesCount int) int
+	CancelGen       func()
 	GenVideo        func(params uintptr, steps int, dst string, cfgScale float32, fps int, initImage string, endImage string, refImages string, refVideos string, refAudios string) int
 
 	TilingParamsSetEnabled       func(params uintptr, enabled bool)
@@ -411,12 +415,45 @@ func (sd *SDGGML) Load(opts *pb.ModelOptions) error {
 	return nil
 }
 
+// watchCancel asks upstream to stop the running generation once ctx is done.
+// The returned function ends the watch and waits for it, so no request to stop
+// can reach a later generation.
+func watchCancel(ctx context.Context) func() {
+	stop := make(chan struct{})
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		select {
+		case <-ctx.Done():
+		case <-stop:
+			return
+		}
+		fmt.Fprintln(os.Stderr, "GenerateImage: caller gone, cancelling generation")
+		// Upstream drops a request that arrives before the generation has
+		// started, so repeat it until the native call returns.
+		retry := time.NewTicker(cancelRetryInterval)
+		defer retry.Stop()
+		for {
+			CancelGen()
+			select {
+			case <-stop:
+				return
+			case <-retry.C:
+			}
+		}
+	}()
+	return func() {
+		close(stop)
+		<-done
+	}
+}
+
 // GenerateImage renders an image into opts.Dst.
 //
 // Sampling is one long blocking native call, so the call context is watched on
-// a goroutine that raises the upstream cancel flag when the caller disconnects.
-// Without that, core releases the staged input files as soon as the gRPC call
-// is cancelled and the render keeps going while reading paths that no longer
+// a goroutine that asks upstream to stop when the caller disconnects. Without
+// that, core releases the staged input files as soon as the gRPC call is
+// cancelled and the render keeps going while reading paths that no longer
 // exist, which surfaces as "Failed to load image" on references that were
 // present at request time.
 func (sd *SDGGML) GenerateImage(ctx context.Context, opts *pb.GenerateImageRequest) error {
@@ -455,27 +492,8 @@ func (sd *SDGGML) GenerateImage(ctx context.Context, opts *pb.GenerateImageReque
 	// Default strength for img2img (0.75 is a good default)
 	strength := float32(0.75)
 
-	// cancelGate is the gate the native side watches: it opens when the caller
-	// goes away, which makes the native watcher ask upstream to stop sampling.
-	// It is a plain int32 rather than an atomic.Bool so that nothing but an
-	// address crosses the purego boundary. GenerateImage returns only after the
-	// native side has stopped the watcher, so the gate never outlives the call.
-	var cancelGate int32
-	stopWatch := make(chan struct{})
-	watchDone := make(chan struct{})
-	go func() {
-		defer close(watchDone)
-		select {
-		case <-ctx.Done():
-			fmt.Fprintln(os.Stderr, "GenerateImage: caller gone, cancelling generation")
-			atomic.StoreInt32(&cancelGate, 1)
-		case <-stopWatch:
-		}
-	}()
-	defer func() {
-		close(stopWatch)
-		<-watchDone
-	}()
+	stopWatch := watchCancel(ctx)
+	defer stopWatch()
 
 	// free'd by GenImage
 	p := ImgGenParamsNew()
@@ -502,7 +520,7 @@ func (sd *SDGGML) GenerateImage(ctx context.Context, opts *pb.GenerateImageReque
 		TilingParamsSetTargetOverlap(vaep, sd.vaeTiling.targetOverlap)
 	}
 
-	ret := GenImage(p, int(opts.Step), dst, sd.cfgScale, srcImage, strength, maskImage, refImages, refImagesCount, &cancelGate)
+	ret := GenImage(p, int(opts.Step), dst, sd.cfgScale, srcImage, strength, maskImage, refImages, refImagesCount)
 	runtime.KeepAlive(sd.customSigmas)
 	runtime.KeepAlive(keepAlive)
 	fmt.Fprintf(os.Stderr, "GenImage: %d\n", ret)
