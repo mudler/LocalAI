@@ -82902,3 +82902,68 @@
       top_p: 0.95
     template:
       use_tokenizer_template: true
+- url: github:mudler/LocalAI/gallery/virtual.yaml@master
+  name: swift-qwen4-35b-a3b
+  description: |
+    Website &nbsp;&bull;&nbsp;
+    Learn more &nbsp;&bull;&nbsp;
+    GGUF &nbsp;&bull;&nbsp;
+    GSQ-RCO GGUF &nbsp;&bull;&nbsp;
+    MLX
+
+    # Swift Qwen4-35B-A3B
+
+    Swift Qwen4-35B-A3B is UkisAI's reasoning-efficient derivative of Qwen4-35B-A3B,
+    using **54.2% fewer thinking tokens** (median on Terminal-Bench 2.1; **48.2% fewer mean**) while **beating the base model** across coding, math, instruction following, and agentic benchmarks (**~+7.0pp** on Terminal-Bench 2.1, **+7.1pp** on LiveCodeBench, **+1.3pp** on AIME 2026, **+1.2pp** on DeepSWE v1.1).
+
+    ## Live demo
+
+    Your browser does not support the video tag.
+
+    Head-to-head on an AIME 2026 problem.
+
+    ## Training approach
+
+    We made Swift Qwen4-35B-A3B efficient by **figuring out which high-entropy tokens were linked to pathological overthinking** and penalizing them **without** rewarding shorter reasoning length directly.
+
+    This release combines contextual on-policy distillation with adaptive entropy-sparing for efficient reasoning.
+
+    ...
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GGUF
+  tags:
+    - llm
+    - gguf
+    - reasoning
+  files:
+    - filename: llama-cpp/models/Swift-Qwen4-35B-A3B-Q4_K_M/Swift-Qwen4-35B-A3B-Q4_K_M-00001-of-00002.gguf
+      sha256: 0ff258f1acaa79f95d713c1e2b9fdb20bbe8d149ec5928cb4d30a5882916961a
+      uri: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GGUF/resolve/main/Q4_K_M/Swift-Qwen4-35B-A3B-Q4_K_M-00001-of-00002.gguf
+    - filename: llama-cpp/models/Swift-Qwen4-35B-A3B-Q4_K_M/Swift-Qwen4-35B-A3B-Q4_K_M-00002-of-00002.gguf
+      sha256: 419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4
+      uri: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GGUF/resolve/main/Q4_K_M/Swift-Qwen4-35B-A3B-Q4_K_M-00002-of-00002.gguf
+    - filename: llama-cpp/mmproj/Swift-Qwen4-35B-A3B-Q4_K_M/mmproj-BF16.gguf
+      sha256: 1cc9c43b7d4eaa61d72849cd96ea6c9d3728ddaf4b021ef5cb5a0afe010e013c
+      uri: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GGUF/resolve/main/mmproj-BF16.gguf
+  overrides:
+    backend: llama-cpp
+    function:
+      automatic_tool_parsing_fallback: true
+      grammar:
+        disable: true
+    known_usecases:
+      - chat
+    mmproj: llama-cpp/mmproj/Swift-Qwen4-35B-A3B-Q4_K_M/mmproj-BF16.gguf
+    options:
+      - use_jinja:true
+      - spec_type:draft-mtp
+    parameters:
+      min_p: 0
+      model: llama-cpp/models/Swift-Qwen4-35B-A3B-Q4_K_M/Swift-Qwen4-35B-A3B-Q4_K_M-00001-of-00002.gguf
+      repeat_penalty: 1
+      temperature: 1
+      top_k: 20
+      top_p: 0.95
+    template:
+      use_tokenizer_template: true
