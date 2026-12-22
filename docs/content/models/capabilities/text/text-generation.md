@@ -1177,6 +1177,32 @@ Rules:
 `engine_args:` remains the form to use for anything structured (nested
 configs, maps); `options:` is a convenience for flat flags.
 
+#### Keeping special tokens in the output
+
+vLLM drops special tokens from the generated text by default
+(`skip_special_tokens=True`). Some models write their reasoning and
+tool-call markers as special tokens, for example Qwen4 with `<think>`,
+`</think>` and `<tool_call>`. Without these markers LocalAI's reasoning
+extraction and XML tool-call parsing cannot tell where the reasoning ends
+or a tool call starts: the reasoning stays in `content` and tool calls come
+back without arguments.
+
+Set `skip_special_tokens:false` in `options:` to keep them for every
+request of the model:
+
+```yaml
+options:
+  - skip_special_tokens:false
+```
+
+Rules:
+
+- `false`, `0` or `no` keeps the special tokens; `true`, `1` or `yes` drops
+  them explicitly. Without the option vLLM's default applies.
+- A request that sets `skip_special_tokens: true` itself still wins.
+  A request cannot set it to `false`: `false` is the default of the request
+  field and is not passed on, which is why this is a model option.
+
 #### Multi-node data parallelism
 
 `engine_args.data_parallel_size > 1` combined with the
