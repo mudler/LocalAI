@@ -745,6 +745,7 @@ type AuthConfig struct {
 	OIDCIssuer          string   // OIDC issuer URL for auto-discovery (e.g. https://accounts.google.com)
 	OIDCClientID        string
 	OIDCClientSecret    string
+	OIDCGroupsClaim     string // OIDC claim name containing group names (default: "groups")
 	AdminEmail          string // auto-promote a verified OAuth/OIDC email on login
 	LegacyOwnerEmail    string // account that keeps the root storage area created while auth was off
 	RegistrationMode    string // "open", "approval" (default when empty), "invite"
@@ -1727,6 +1728,12 @@ func WithAuthOIDCClientID(clientID string) AppOption {
 func WithAuthOIDCClientSecret(clientSecret string) AppOption {
 	return func(o *ApplicationConfig) {
 		o.Auth.OIDCClientSecret = clientSecret
+	}
+}
+
+func WithAuthOIDCGroupsClaim(claim string) AppOption {
+	return func(o *ApplicationConfig) {
+		o.Auth.OIDCGroupsClaim = claim
 	}
 }
 

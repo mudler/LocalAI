@@ -636,6 +636,7 @@ func RegisterAuthRoutes(e *echo.Echo, app *application.Application) {
 				OIDCClientSecret:   appConfig.Auth.OIDCClientSecret,
 				LocalAuth:          !appConfig.Auth.DisableLocalAuth,
 				LinkVerifiedEmail:  appConfig.Auth.LinkVerifiedEmail,
+				OIDCGroupsClaim:    appConfig.Auth.OIDCGroupsClaim,
 			},
 		)
 		if err == nil {

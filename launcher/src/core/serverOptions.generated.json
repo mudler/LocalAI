@@ -1914,6 +1914,16 @@
     "secret": true
   },
   {
+    "flag": "oidc-groups-claim",
+    "env": [
+      "LOCALAI_OIDC_GROUPS_CLAIM"
+    ],
+    "type": "string",
+    "default": "groups",
+    "group": "auth",
+    "help": "OIDC claim name containing group names"
+  },
+  {
     "flag": "oidc-issuer",
     "env": [
       "LOCALAI_OIDC_ISSUER"
