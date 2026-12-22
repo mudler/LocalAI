@@ -34,6 +34,7 @@ The chat ends when you leave it: when you open another chat, go back to Home, cl
 - The chat cannot save a note or add text to Knowledge (your collections). Collections stay searchable.
 - The chat itself is kept only in the memory of the server, and is never listed.
 - Traces, logs, usage and the files that the chat or you write stay as usual.
+- [Chat trace capture]({{% relref "/administration/runtime-settings" %}}) records no incognito chat, at either level.
 
 ### Zero retention
 

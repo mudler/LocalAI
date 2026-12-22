@@ -182,6 +182,7 @@ var launcherNoFlagRuntimeKeys = []string{
 	"chats_tool_search",
 	"chats_tool_budget_percent",
 	"client_jobs_allow_all_tools",
+	"chat_trace_capture",
 	"chats_egress_ceiling",
 	"chats_egress_default",
 	"chats_egress_allow_private",

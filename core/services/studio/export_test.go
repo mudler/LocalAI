@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/mudler/LocalAI/core/services/studio/mcpconns"
+	"github.com/mudler/LocalAI/core/services/studio/session"
 	"github.com/mudler/LocalAI/core/services/studio/triggers"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
 )
@@ -30,4 +31,9 @@ func SetMCPBuildBudget(d time.Duration) { mcpBuildBudget = d }
 // app whose change a spec cannot easily drive through a chat.
 func (h *Triggers) CheckChangedActsForTest(ctx context.Context, t triggers.Trigger, names []string) ([]string, error) {
 	return h.checkChangedActs(ctx, t, names)
+}
+
+// TracesForTest returns the kept traces of a chat.
+func (s *Service) TracesForTest(ctx context.Context, user, conv string) ([]session.TurnTrace, error) {
+	return s.d.Store.Traces(ctx, principal(user), conv)
 }

@@ -133,10 +133,12 @@ func (a *Application) initStudioService() {
 		AgentRunsAtOnce:  a.applicationConfig.EffectiveChatsAgentRunsAtOnce,
 		// Read at each turn, so the runtime setting applies at once.
 		SuggestionsDefault: func() bool { return !a.applicationConfig.DisableChatSuggestions },
-		StateDir:           stateDir,
-		MCP:                a.studioMCP,
-		MCPServers:         a.studioModelMCPServers,
-		Agents:             a.studioAgents,
+		// Read at each model request, so the runtime setting applies at once.
+		TraceCapture: func() bool { return a.applicationConfig.ChatTraceCapture },
+		StateDir:     stateDir,
+		MCP:          a.studioMCP,
+		MCPServers:   a.studioModelMCPServers,
+		Agents:       a.studioAgents,
 		// Saved agents are shared through the policy of the add-on owner.
 		// The owner process holds it; a frontend reaches it through the
 		// add-on carrier (addonSharingForward). Without either no agent is

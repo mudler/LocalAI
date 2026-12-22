@@ -158,6 +158,8 @@ type RuntimeSettings struct {
 	// Jobs that an add-on starts for a paired client. Read when a job
 	// runs. By default such a job may only use tools that read.
 	ClientJobsAllowAllTools *bool `json:"client_jobs_allow_all_tools,omitempty"` // let jobs from a paired client use the write and act tools that the task's agent is set up with, no more (default: false)
+	// What chats send to the model. Read at each model request.
+	ChatTraceCapture *bool `json:"chat_trace_capture,omitempty"` // keep the tool schemas and messages that each chat turn sends to the model (default: false)
 	// The approvals of the automations. Read before each step of a run.
 	AutomationsSkipApprovals *bool `json:"automations_skip_approvals,omitempty"` // run the steps whose approval is on without asking; each skip is logged in the run (default: false)
 	// The network of the commands the chats run in the Sandbox. Read at each

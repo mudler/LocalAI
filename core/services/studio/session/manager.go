@@ -77,7 +77,13 @@ type Options struct {
 	// HarnessEnv.Inputs). It runs once per harness start. Nil: no pending
 	// messages.
 	Inputs func(a workspace.Actor) func() ([]string, func(error))
-	Logger *slog.Logger
+	// Trace, when set, keeps what a turn of a chat sent to the model (see
+	// HarnessEnv.Trace). Calls can come at once, and after the turn ended.
+	Trace func(principal, chatID string, turn int, step TraceStep)
+	// Tracing says, as a request of the chat starts, whether Trace gets it.
+	// Nil: every request.
+	Tracing func(chatID string) bool
+	Logger  *slog.Logger
 }
 
 // Manager opens chats and owns their sandboxes.
