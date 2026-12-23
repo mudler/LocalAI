@@ -58,6 +58,7 @@ func ensureLibLoaded() {
 		purego.RegisterLibFunc(&CppGetParakeetWordText, gosd, "get_parakeet_word_text")
 		purego.RegisterLibFunc(&CppGetParakeetWordT0, gosd, "get_parakeet_word_t0")
 		purego.RegisterLibFunc(&CppGetParakeetWordT1, gosd, "get_parakeet_word_t1")
+		purego.RegisterLibFunc(&CppGetSegmentSpeaker, gosd, "get_segment_speaker")
 		purego.RegisterLibFunc(&CppGetBackend, gosd, "get_backend")
 		purego.RegisterLibFunc(&CppSetAbort, gosd, "set_abort")
 		purego.RegisterLibFunc(&CppTTSSynthesize, gosd, "tts_synthesize")
