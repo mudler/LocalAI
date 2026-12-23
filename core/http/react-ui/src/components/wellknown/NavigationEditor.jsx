@@ -16,7 +16,7 @@ import { useAuth } from '../../context/AuthContext'
 import { chatsApi } from '../../utils/api'
 import { SIDEBAR_BOTTOM_IDS, navBuiltins, primaryDestinations, visiblePrimary } from '../../utils/navigationModel'
 import {
-  NAV_ALWAYS_SHOWN, NAV_LIMITS, canAdd, cleanRows, editorRows, defaultRows, itemKey, itemKind, mergeNav, rowKind, navUrlOk,
+  NAV_ALWAYS_SHOWN, NAV_LIMITS, canAdd, cleanRows, editorRows, defaultRows, fileItems, nextListed, pruneAddonRows, itemKey, itemKind, mergeNav, rowKind, navUrlOk,
   placePins, readItems, rename, sections, setHidden, withGroup, withLink,
 } from '../../utils/nav'
 import { move, parseSource, sourceText, wellKnownProblem, WELL_KNOWN_FILES } from '../../utils/wellKnown'
@@ -168,7 +168,9 @@ export default function NavigationEditor() {
   const ctx = useOutletContext() || {}
   const featureMap = ctx.features
   const { isAdmin, hasFeature } = useAuth()
-  const { builtin } = useNavigation()
+  const { builtin, effectiveIds, read } = useNavigation()
+  // Which add-ons are pinned, for what a save may drop; null while unknown.
+  const pinned = read.pinIds && read.globalIds && read.dismissedIds ? effectiveIds : null
   // The pinned add-ons, each with a row. A row of an add-on that is not pinned
   // stays in the file and is not listed.
   const { links: pinLinks, ids: pins } = useAddonPinLinks(featureMap?.addons !== false)
@@ -228,11 +230,7 @@ export default function NavigationEditor() {
 
   const edit = (next) => { setRows(withUids(next)); setDirty(true); setReset(false); setProblem(null); setSavedAt(false) }
   const moveRow = (i, j) => { if (j >= 0 && j < rows.length) edit(move(rows, i, j)) }
-  // The next listed row up (-1) or down (1) from row i, or -1 at the end.
-  const next = (i, delta) => {
-    for (let j = i + delta; j >= 0 && j < rows.length; j += delta) if (listed(rows[j])) return j
-    return -1
-  }
+  const next = (i, delta) => nextListed(rows, i, delta, listed)
 
   const doSave = async () => {
     setBusy(true)
@@ -244,13 +242,13 @@ export default function NavigationEditor() {
         if (parsed.error) { setProblem({ message: t(`wellKnown.source.${parsed.error}`), errors: parsed.detail ? [parsed.detail] : [] }); return }
         d = await wk.save(parsed.value, { replace: true, version: base.current.version })
       } else {
-        const mine = cleanRows(rows, extras, true, titles, pins)
+        const mine = fileItems(rows, extras, titles, pins, pinned)
         let version = base.current.version
         let theirs = null
         for (let i = 0; ; i++) {
           // After a conflict the edit goes on top of the newer file, item by
           // item. A reset is the person's answer for the whole list.
-          const items = theirs && !reset ? mergeNav(base.current.data, rows, extras, theirs.data, titles, pins) : mine
+          const items = theirs && !reset ? pruneAddonRows(mergeNav(base.current.data, rows, extras, theirs.data, titles, pins), pinned) : mine
           try {
             d = await wk.save({ items }, { version })
             break

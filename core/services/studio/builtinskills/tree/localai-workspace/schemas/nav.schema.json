@@ -8,8 +8,8 @@
   "properties": {
     "items": {
       "type": "array",
-      "maxItems": 60,
-      "description": "The sidebar from top to bottom. A built-in entry is {id}, a group is {group}, a link is {type, page|chat|url}, a pinned add-on is {addon}. A pinned add-on that is not listed follows the Add-ons entry. A built-in entry that is not listed is added after the last item in the default order, so a short list never loses an entry. An id the server does not know is ignored.",
+      "maxItems": 92,
+      "description": "The sidebar from top to bottom. A built-in entry is {id}, a group is {group}, a link is {type, page|chat|url}, a pinned add-on is {addon}. A pinned add-on that is not listed follows the Add-ons entry. At most 60 items that are not add-on rows, and 32 add-on rows. A built-in entry that is not listed is added after the last item in the default order, so a short list never loses an entry. An id the server does not know is ignored.",
       "items": {
         "type": "object",
         "properties": {

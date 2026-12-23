@@ -26,7 +26,7 @@ import { usePinnedPages } from '../hooks/usePinnedPages'
 import { useNewLabel } from './wellknown/useNewLabel'
 import SidebarNavLink from './SidebarNavLinks'
 import { useNavConfig, useNavLinks } from '../hooks/useNavConfig'
-import { sections as navSections, entryLabel, placePins } from '../utils/nav'
+import { sections as navSections, drawnPins, entryLabel, placePins } from '../utils/nav'
 import { useUiString } from './wellknown/Identity'
 import WorkspaceSlot from './slots/WorkspaceSlot'
 import { NavMark, NavLegend } from './viewas/parts'
@@ -225,7 +225,8 @@ export default function Sidebar({ isOpen, onClose, features: featuresProp }) {
     ? navSections(navItems, { available: new Set(topEntries.map(i => i.id)), linkStatus: navLinks.status, pins: addonPins.ids })
     : null
   // The page of a pinned add-on lights its own entry, not the Add-ons one too.
-  const exclude = addonPins.links.map(l => l.to)
+  // A pin that nav.json hides has no entry, so its page lights Add-ons.
+  const exclude = (navSectionList ? drawnPins(navSectionList) : addonPins.ids).map(id => pinById.get(id).to)
 
   // One badge, on the always-visible sidebar entry. The Operate tab bar only
   // exists while the user is on an Operate route, so badging a tab instead

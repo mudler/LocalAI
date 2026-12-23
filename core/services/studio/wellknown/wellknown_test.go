@@ -992,6 +992,23 @@ var _ = Describe("the sidebar order of nav.json", func() {
 			many = append(many, item("id", id))
 		}
 		Expect(check(many...)).To(BeEmpty())
+
+		// The rows of pinned add-ons have a bound of their own.
+		many = nil
+		for i := range 12 {
+			many = append(many, item("group", fmt.Sprintf("g%d", i)))
+		}
+		for i := range 30 {
+			many = append(many, item("type", "chat", "chat", fmt.Sprintf("c%d", i)))
+		}
+		for _, id := range wellknown.NavBuiltinIDs {
+			many = append(many, item("id", id))
+		}
+		for i := range 32 {
+			many = append(many, item("addon", fmt.Sprintf("a%d", i)))
+		}
+		Expect(check(many...)).NotTo(ContainElement(Or(ContainSubstring("items"), ContainSubstring("add-on rows"))))
+		Expect(check(append(many, item("addon", "one-more"))...)).To(ContainElement(ContainSubstring("at most 32 add-on rows")))
 	})
 
 	DescribeTable("NavURLOK",

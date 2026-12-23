@@ -24,7 +24,9 @@ const APPEND_ORDER = Object.freeze(navBuiltins.map(b => b.id))
 const GROUP_TITLES = Object.freeze({ workspace: 'Workspace', build: 'Build' })
 // Home is where a chat starts; it can be moved and renamed but not hidden.
 export const NAV_ALWAYS_SHOWN = Object.freeze(['home'])
-export const NAV_LIMITS = Object.freeze({ items: 60, groups: 12, links: 30, label: 40 })
+// items does not count the rows of pinned add-ons, which have a bound of their
+// own, so pinning never makes a full list unsavable.
+export const NAV_LIMITS = Object.freeze({ items: 60, groups: 12, links: 30, addons: 32, label: 40 })
 export const LINK_TYPES = Object.freeze(['page', 'chat', 'url'])
 
 const PAGE_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/
@@ -86,6 +88,7 @@ export function readItems(data) {
   const list = Array.isArray(data?.items) ? data.items : []
   const seen = new Set()
   const out = []
+  let addons = 0
   for (const raw of list) {
     const key = itemKey(raw)
     if (!key || seen.has(key)) continue
@@ -95,8 +98,10 @@ export function readItems(data) {
     else it.label = it.label.trim()
     if (typeof it.icon !== 'string' || !ICON.test(it.icon)) delete it.icon
     if (typeof it.hidden !== 'boolean') delete it.hidden
+    const addon = itemKind(it) === 'addon'
+    if (addon ? addons >= NAV_LIMITS.addons : out.length - addons >= NAV_LIMITS.items) continue
+    if (addon) addons++
     out.push(it)
-    if (out.length === NAV_LIMITS.items) break
   }
   return out
 }
@@ -222,6 +227,36 @@ export function collapseDefault(list, extras = [], titles = GROUP_TITLES, pins =
   return extras.length === 0 && (same(list, plain) || same(list, placePins(plain, pins))) ? [] : list
 }
 
+// pruneAddonRows is what a save keeps of the add-on rows. pinned lists the
+// pinned add-ons: a row of another one stays only if it holds a name or is
+// hidden. pinned is null when the pins were not read, and then nothing is
+// dropped as unpinned. Past the bound, rows of unpinned add-ons go first.
+export function pruneAddonRows(list, pinned) {
+  if (!pinned) return list
+  const set = new Set(pinned)
+  let room = NAV_LIMITS.addons - list.filter(i => itemKind(i) === 'addon' && set.has(i.addon)).length
+  return list.filter(i => {
+    if (itemKind(i) !== 'addon' || set.has(i.addon)) return true
+    if (!i.label && !i.hidden) return false
+    return room-- > 0
+  })
+}
+
+// fileItems are the items a save writes for the rows of the editor.
+export function fileItems(rows, extras, titles = GROUP_TITLES, pins = [], pinned = null) {
+  return collapseDefault(pruneAddonRows(cleanRows(rows, extras, false), pinned), extras, titles, pins)
+}
+
+// nextListed is the index of the next row up (delta -1) or down (1) from row i
+// that the editor lists, or -1 at the end.
+export function nextListed(rows, i, delta, listed) {
+  for (let j = i + delta; j >= 0 && j < rows.length; j += delta) if (listed(rows[j])) return j
+  return -1
+}
+
+// drawnPins are the ids of the pinned add-ons that the sections draw.
+export const drawnPins = (secs) => secs.flatMap(s => s.entries.filter(e => e.kind === 'addon').map(e => e.id))
+
 // counts says how many groups and links a list has, for the limits.
 export function counts(rows) {
   let groups = 0
@@ -231,7 +266,7 @@ export function counts(rows) {
     if (k === 'group') groups++
     else if (k === 'link') links++
   }
-  return { groups, links, items: rows.length }
+  return { groups, links, items: rows.filter(r => itemKind(r) !== 'addon').length }
 }
 
 // canAdd says whether one more item of kind fits.

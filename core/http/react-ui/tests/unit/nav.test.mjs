@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
-  NAV_ALWAYS_SHOWN, NAV_BUILTIN_IDS, NAV_LIMITS, canAdd, cleanRows, defaultRows, editorRows, entryLabel, itemKey, itemKind, mergeItems, navUrlOk,
+  NAV_ALWAYS_SHOWN, NAV_BUILTIN_IDS, NAV_LIMITS, canAdd, cleanRows, drawnPins, fileItems, nextListed, pruneAddonRows, defaultRows, editorRows, entryLabel, itemKey, itemKind, mergeItems, navUrlOk,
   mergeNav, readItems, rename, rowKind, sections, setHidden, withGroup, withLink,
 } from '../../src/utils/nav.js'
 import { move, WELL_KNOWN_FILES } from '../../src/utils/wellKnown.js'
@@ -322,4 +322,49 @@ test('nav addon: the merge keeps a moved pin and a change of the other writer', 
   assert.equal(merged[0].addon, 'a')
   assert.equal(merged[0].label, 'Theirs')
   assert.equal(merged.filter(r => r.addon === 'a').length, 1)
+})
+
+const links = (n) => Array.from({ length: n }, (_, i) => ({ type: 'page', page: `p${i}` }))
+const addonRows = (n) => Array.from({ length: n }, (_, i) => ({ addon: `a${i}` }))
+
+test('add-on rows do not count against the sixty items', () => {
+  const full = [...links(30), ...addonRows(32)]
+  assert.equal(readItems({ items: [...full, { id: 'home' }] }).length, 63)
+  assert.equal(readItems({ items: addonRows(40) }).length, NAV_LIMITS.addons)
+  const others = (n) => Array.from({ length: n }, (_, i) => ({ id: `x${i}` }))
+  assert.equal(canAdd([...addonRows(32), ...others(59)], 'group'), true)
+  assert.equal(canAdd(Array.from({ length: 60 }, (_, i) => ({ id: `x${i}` })), 'group'), false)
+})
+
+test('pruneAddonRows drops the bare row of an add-on that is no longer pinned', () => {
+  const list = [{ id: 'home' }, { addon: 'kept' }, { addon: 'gone' }, { addon: 'named', label: 'N' }, { addon: 'off', hidden: true }]
+  assert.deepEqual(pruneAddonRows(list, ['kept']).map(i => i.addon || i.id), ['home', 'kept', 'named', 'off'])
+  // With the pins unread nothing is known to be unpinned.
+  assert.deepEqual(pruneAddonRows(list, null), list)
+})
+
+test('pruneAddonRows holds the add-on rows to their bound, pinned ones first', () => {
+  const old = Array.from({ length: 40 }, (_, i) => ({ addon: `o${i}`, hidden: true }))
+  const out = pruneAddonRows([...old, { addon: 'mine' }], ['mine'])
+  assert.equal(out.length, NAV_LIMITS.addons)
+  assert.ok(out.some(i => i.addon === 'mine'))
+})
+
+test('a save that only had stale rows is the default list again', () => {
+  const rows = [...defaultRows(), { addon: 'gone' }]
+  assert.deepEqual(fileItems(rows, [], undefined, [], []), [])
+  assert.ok(fileItems(rows, [], undefined, [], null).length > 0)
+})
+
+test('nextListed skips the rows that are not drawn', () => {
+  const rows = [{ id: 'home' }, { addon: 'gone' }, { id: 'files' }]
+  const listed = (r) => r.addon === undefined
+  assert.equal(nextListed(rows, 0, 1, listed), 2)
+  assert.equal(nextListed(rows, 2, -1, listed), 0)
+  assert.equal(nextListed(rows, 2, 1, listed), -1)
+})
+
+test('drawnPins are the pins the sections draw, without the hidden ones', () => {
+  const secs = sections([{ addon: 'a' }, { addon: 'b', hidden: true }], { available: new Set(), pins: ['a', 'b'] })
+  assert.deepEqual(drawnPins(secs), ['a'])
 })

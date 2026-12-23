@@ -661,7 +661,7 @@ An item is exactly one of four kinds:
 | `{ "id": "files" }` | A built-in entry. `label` renames it, `hidden: true` takes it out. The ids are `home`, `projects`, `files`, `pages`, `memory`, `agents`, `skills`, `connections`, `addons` and `models`. LocalAI fixes this list: an id it does not know is ignored. |
 | `{ "group": "Create" }` | A section title. The items after it, up to the next group, are listed under it. A group with nothing to show is not drawn. |
 | `{ "type": "page", "page": "task-board" }` | A link of your own. `type` is `page` (a page in `pages/`), `chat` (the id of a chat) or `url` (an `http` or `https` address, with no user name or password). `label` and `icon` are optional. |
-| `{ "addon": "tables" }` | Where a pinned add-on goes. `label` renames it, `hidden: true` takes it out of the sidebar but keeps the pin. It cannot pin an add-on: without a pin the row draws nothing and stays in the file. A pinned add-on with no row follows the **Add-ons** entry, also when that entry is hidden. See [Add-ons in the sidebar]({{% relref "/addons/manage-addons#add-ons-in-the-sidebar" %}}). |
+| `{ "addon": "tables" }` | Where a pinned add-on goes. `label` renames it, `hidden: true` takes it out of the sidebar but keeps the pin. It cannot pin an add-on: without a pin the row draws nothing. A save from the tab removes such a row, unless it has a `label` or `hidden`. A pinned add-on with no row follows the **Add-ons** entry, also when that entry is hidden. See [Add-ons in the sidebar]({{% relref "/addons/manage-addons#add-ons-in-the-sidebar" %}}). |
 
 Some things never change. New chat, Chats (the recent chats and All chats), the
 settings entries and the search are not items, so the file cannot move, rename
@@ -681,7 +681,7 @@ A link to a page or a chat that no longer exists shows dimmed with "missing" in
 the editor and is skipped in the sidebar; it comes back if the page or chat does.
 A link to a web address asks before it leaves LocalAI, with the same question as
 the links of a page, and opens in a new tab. The list holds at most 60 items, 12
-groups and 30 links. The legacy navigation (`features.addon_navigation` off)
+groups and 30 links. The `addon` rows are not counted in the 60; there can be 32 of them. The legacy navigation (`features.addon_navigation` off)
 ignores this file.
 
 With no `nav.json` the sidebar shows Home, a **Workspace** group (Projects,
