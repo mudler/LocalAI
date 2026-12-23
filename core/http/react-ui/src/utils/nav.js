@@ -227,19 +227,15 @@ export function collapseDefault(list, extras = [], titles = GROUP_TITLES, pins =
   return extras.length === 0 && (same(list, plain) || same(list, placePins(plain, pins))) ? [] : list
 }
 
-// pruneAddonRows is what a save keeps of the add-on rows. pinned lists the
-// pinned add-ons: a row of another one stays only if it holds a name or is
-// hidden. pinned is null when the pins were not read, and then nothing is
-// dropped as unpinned. Past the bound, rows of unpinned add-ons go first.
+// pruneAddonRows is what a save keeps of the add-on rows. A row of an add-on
+// that is not pinned stays: the pin can come back, and the row says where the
+// person had it. Only the bound drops rows, never one of a pinned add-on.
+// pinned is null when the pins were not read, and then nothing is dropped.
 export function pruneAddonRows(list, pinned) {
   if (!pinned) return list
   const set = new Set(pinned)
   let room = NAV_LIMITS.addons - list.filter(i => itemKind(i) === 'addon' && set.has(i.addon)).length
-  return list.filter(i => {
-    if (itemKind(i) !== 'addon' || set.has(i.addon)) return true
-    if (!i.label && !i.hidden) return false
-    return room-- > 0
-  })
+  return list.filter(i => itemKind(i) !== 'addon' || set.has(i.addon) || room-- > 0)
 }
 
 // fileItems are the items a save writes for the rows of the editor.

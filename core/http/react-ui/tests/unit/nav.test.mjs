@@ -336,11 +336,16 @@ test('add-on rows do not count against the sixty items', () => {
   assert.equal(canAdd(Array.from({ length: 60 }, (_, i) => ({ id: `x${i}` })), 'group'), false)
 })
 
-test('pruneAddonRows drops the bare row of an add-on that is no longer pinned', () => {
-  const list = [{ id: 'home' }, { addon: 'kept' }, { addon: 'gone' }, { addon: 'named', label: 'N' }, { addon: 'off', hidden: true }]
-  assert.deepEqual(pruneAddonRows(list, ['kept']).map(i => i.addon || i.id), ['home', 'kept', 'named', 'off'])
-  // With the pins unread nothing is known to be unpinned.
+test('a row of an add-on that is not pinned stays where the person put it', () => {
+  const list = [{ id: 'home' }, { addon: 'gone' }, { addon: 'kept' }, { addon: 'named', label: 'N' }, { addon: 'off', hidden: true }]
+  assert.deepEqual(pruneAddonRows(list, ['kept']), list)
   assert.deepEqual(pruneAddonRows(list, null), list)
+
+  // Another edit saved while "gone" is absent keeps its place for when it returns.
+  const moved = [{ id: 'home' }, { addon: 'gone' }, ...defaultRows().slice(1)]
+  const { rows, extras } = editorRows(readItems({ items: moved }))
+  const saved = fileItems(setHidden(rows, rows.findIndex(r => r.id === 'files'), true), extras, undefined, [], [])
+  assert.deepEqual(saved.slice(0, 2), [{ id: 'home' }, { addon: 'gone' }])
 })
 
 test('pruneAddonRows holds the add-on rows to their bound, pinned ones first', () => {
@@ -348,13 +353,11 @@ test('pruneAddonRows holds the add-on rows to their bound, pinned ones first', (
   const out = pruneAddonRows([...old, { addon: 'mine' }], ['mine'])
   assert.equal(out.length, NAV_LIMITS.addons)
   assert.ok(out.some(i => i.addon === 'mine'))
+  // With every pinned row over the bound, none of them is trimmed.
+  const all = old.map(i => i.addon)
+  assert.equal(pruneAddonRows(old, all).length, old.length)
 })
 
-test('a save that only had stale rows is the default list again', () => {
-  const rows = [...defaultRows(), { addon: 'gone' }]
-  assert.deepEqual(fileItems(rows, [], undefined, [], []), [])
-  assert.ok(fileItems(rows, [], undefined, [], null).length > 0)
-})
 
 test('nextListed skips the rows that are not drawn', () => {
   const rows = [{ id: 'home' }, { addon: 'gone' }, { id: 'files' }]
