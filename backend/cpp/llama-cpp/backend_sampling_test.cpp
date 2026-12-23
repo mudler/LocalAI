@@ -66,6 +66,8 @@ int main() {
     check(use_backend_sampling(low, plain, 1), "threshold 0 counts as 1");
     check(!use_backend_sampling(low, plain, 0), "no request running");
 
+    check(backend_sampling_default_allowed(false), "no drafting: the default policy applies");
+    check(!backend_sampling_default_allowed(true), "drafting: the default policy keeps the host path");
     check(!backend_sampling_typical_active(0.0f), "typical-p 0 is unset");
     check(!backend_sampling_typical_active(1.0f), "typical-p 1 is off");
     check(backend_sampling_typical_active(0.5f), "typical-p 0.5 filters");

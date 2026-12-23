@@ -81,6 +81,16 @@ inline bool backend_sampling_bans_only(const std::vector<float> & biases) {
     return std::all_of(biases.begin(), biases.end(), [](float b) { return std::isinf(b) && b < 0.0f; });
 }
 
+// backend_sampling_default_allowed is false when the model drafts (MTP or a
+// draft model). A verify step puts several rows of one request in a batch, and
+// the backend sampler of the default policy does not handle them: with MTP on,
+// the GB10 and the Thor aborted with an illegal memory access in the second
+// 512-token request. Such a model keeps the host path unless the option says
+// otherwise (backend_sampling:on or auto).
+inline bool backend_sampling_default_allowed(bool speculative) {
+    return !speculative;
+}
+
 // backend_sampling_typical_active is true when a typical-p value filters tokens.
 // PredictOptions.TypicalP is a bare proto float, so a caller that names no value
 // sends 0 rather than 1 (off). 0 is treated as unset, the same as 1.

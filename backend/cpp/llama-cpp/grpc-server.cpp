@@ -296,7 +296,12 @@ static void configure_backend_sampling(const common_params & params) {
     // No option: a greedy request with a plain chain is sampled on the backend
     // while few requests run (backend_sampling.h). A raw -bs flag already
     // asked for it on every request, and backend_sampling:off keeps the CPU.
-    if (backend_sampling_implicit && !params.sampling.backend_sampling) {
+    bool speculative = false;
+    for (const auto t : params.speculative.types) {
+        speculative = speculative || t != COMMON_SPECULATIVE_TYPE_NONE;
+    }
+    if (backend_sampling_implicit && !params.sampling.backend_sampling &&
+            llama_grpc::backend_sampling_default_allowed(speculative)) {
         backend_sampling_option = llama_grpc::backend_sampling_mode::automatic;
         backend_sampling_auto_model.greedy_only = true;
     }
