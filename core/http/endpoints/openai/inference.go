@@ -169,6 +169,13 @@ func ComputeChoices(
 
 			finetunedResponse := backend.Finetune(*config, predInput, prediction.Response)
 			cb(finetunedResponse, &result)
+			// allChatDeltas only keeps the last completion; the choices of
+			// this one carry their own deltas so n > 1 can use each of them.
+			if len(prediction.ChatDeltas) > 0 {
+				for i := choicesBefore; i < len(result); i++ {
+					result[i].ChatDeltas = prediction.ChatDeltas
+				}
+			}
 
 			// Caller-driven retry (tool parsing, reasoning-only, etc.).
 			// When the C++ autoparser is active, it may deliver parsed data
