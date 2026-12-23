@@ -22,7 +22,7 @@
 namespace llama_grpc {
 
 // The chunk size of "1" or "true".
-constexpr int32_t prompt_chunk_default = 8192;
+constexpr int32_t prompt_chunk_default = 4096;
 
 // A value of the variable below this is the default; a larger one is taken as it is (tests).
 constexpr int32_t prompt_chunk_min_explicit = 256;
