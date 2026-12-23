@@ -11,7 +11,7 @@ import unittest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-# git diff --name-only 7a0b646c0b^! and c900eecfa9^!; usable in shallow CI checkouts.
+# Active paths from git diff --name-only 7a0b646c0b^! and c900eecfa9^!; usable in shallow CI checkouts.
 SPECS = ['core/http/react-ui/e2e/' + p for p in ('agents-edit.spec.js', 'ui-quality.spec.js')]
 GUEST = 'addons/sandbox/images/guest/python-requirements.txt'
 PINS = ['backend/python/' + p for p in (
