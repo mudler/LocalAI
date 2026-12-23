@@ -420,6 +420,7 @@ func RegisterStudioRoutes(e *echo.Echo, svc *studiosvc.Service, models studioend
 	e.POST(base+"/:id/messages/:seq/edit", h.EditMessage)
 	e.POST(base+"/:id/fork", h.Fork)
 	e.GET(base+"/:id/export", h.Export)
+	e.GET(base+"/:id/trace", h.Trace)
 	e.GET(base+"/:id/files", h.ChatFiles)
 	e.GET(base+"/:id/output/:file/:name", h.ChatOutput)
 	e.GET(base+"/:id/agents", h.SubAgents)

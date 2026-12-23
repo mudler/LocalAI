@@ -23910,6 +23910,34 @@ definitions:
           which a client sends back (Last-Event-ID or ?after=) to resume.
         type: integer
     type: object
+  session.TraceStep:
+    properties:
+      incomplete:
+        description: |-
+          Incomplete says that the reply, the last message, failed or was cut
+          short, so the loop may ask again without it.
+        type: boolean
+      messages:
+        description: request messages, then the reply
+        items:
+          type: object
+        type: array
+      tools:
+        items:
+          type: object
+        type: array
+    type: object
+  session.TurnTrace:
+    properties:
+      segments:
+        items:
+          $ref: '#/definitions/session.TraceStep'
+        type: array
+      truncated:
+        type: boolean
+      turn:
+        type: integer
+    type: object
   store.File:
     properties:
       mode:
@@ -23930,6 +23958,24 @@ definitions:
         type: string
       reason:
         type: string
+    type: object
+  studio.ChatTrace:
+    properties:
+      captured:
+        type: boolean
+      chat_id:
+        type: string
+      model:
+        type: string
+      reason:
+        description: Reason says why nothing was captured; empty otherwise.
+        type: string
+      turns:
+        items:
+          $ref: '#/definitions/session.TurnTrace'
+        type: array
+      version:
+        type: integer
     type: object
   studio.ContextFile:
     properties:
@@ -31667,6 +31713,36 @@ paths:
           schema:
             $ref: '#/definitions/schema.ErrorResponse'
       summary: List the tools a chat can switch on and off.
+      tags:
+      - chats
+  /api/chats/{id}/trace:
+    get:
+      description: Returns, for each recorded turn, the tool schemas and the messages
+        sent to the model (tool calls with their arguments, tool results) and the
+        replies. Only turns that ran while the setting chat_trace_capture was on are
+        recorded; incognito chats have none. A sub-agent is a chat of its own, with
+        its own id and trace. Only the owner of the chat can read it. The system messages
+        are left out when the chat runs with a saved agent of which the caller is
+        neither the owner nor a viewer, or one that is gone.
+      parameters:
+      - description: conversation id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: The trace; captured is false and turns is empty when nothing
+            was recorded
+          schema:
+            $ref: '#/definitions/studio.ChatTrace'
+        "404":
+          description: No such chat of this user
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+      summary: Export the trace of a chat.
       tags:
       - chats
   /api/chats/admin/agents:

@@ -526,6 +526,11 @@ type ApplicationConfig struct {
 	// and reports only. It is read when a job runs.
 	ClientJobsAllowAllTools bool
 
+	// ChatTraceCapture keeps what each chat turn sent to the model, tool
+	// schemas and messages, with the chat. Off by default. It is read at each
+	// model request. An incognito chat is never recorded.
+	ChatTraceCapture bool
+
 	// The network of the commands that chats run in the Sandbox, through the
 	// host proxy. Each is runtime-toggleable via /api/settings and read at
 	// each check, so no restart. ChatsEgressCeiling is the widest preset
