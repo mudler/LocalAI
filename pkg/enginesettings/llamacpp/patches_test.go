@@ -133,6 +133,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 			"localai_ext_hc_pre":           "LLAMA_LOCALAI_EXT_HC_PRE",
 			"localai_int8_dense_wide":      "LLAMA_LOCALAI_INT8_DENSE_WIDE",
 			"localai_nvfp4_mmvq_geom":      "LLAMA_LOCALAI_NVFP4_MMVQ_GEOM",
+			"localai_mxfp4_gb10":           "LLAMA_LOCALAI_MXFP4_GB10",
 		}))
 	})
 
@@ -311,6 +312,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 
 		It("puts every switch in a row, or names it as one that only the list of single switches shows", func() {
 			advancedOnly := []string{
+				"localai_mxfp4_gb10", // Experimental, opt in only for the measured expert shapes.
 				"localai_drop_page_cache", "localai_rdna35_q6k_mmq", "localai_rdna35_fa_wmma_nogqa",
 				"localai_metal_moe_fewrow", "localai_metal_fa_gqa",
 			}
