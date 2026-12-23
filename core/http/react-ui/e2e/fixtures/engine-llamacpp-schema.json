@@ -2595,7 +2595,7 @@
       "env": "LLAMA_LOCALAI_PROMPT_CHUNK",
       "hardware": "GPU",
       "changes_output": true,
-      "quality": "A change of the micro-batch alone (2048 to 1024) gives mean KL 0.040 at a 4K and 0.053 at a 16K context against the default output, the same top token at 93.0% and 93.3% (Qwen4-35B-A3B on GB10); the longer chunk is a change of the same kind."
+      "quality": "A change of the micro-batch alone (2048 to 1024) gives mean KL 0.040 at a 4K and 0.053 at a 16K context against the default output, the same top token at 93.0% and 93.3% (Qwen4-35B-A3B on GB10); the 4096 chunk gives 0.042 and 0.060, the same top token at 93.2% and 93.1%."
     }
   ],
   "groups": [
@@ -3308,7 +3308,7 @@
         {
           "key": "localai_prompt_chunk",
           "changes_output": true,
-          "quality": "A change of the micro-batch alone (2048 to 1024) gives mean KL 0.040 at a 4K and 0.053 at a 16K context against the default output, the same top token at 93.0% and 93.3% (Qwen4-35B-A3B on GB10); the longer chunk is a change of the same kind.",
+          "quality": "A change of the micro-batch alone (2048 to 1024) gives mean KL 0.040 at a 4K and 0.053 at a 16K context against the default output, the same top token at 93.0% and 93.3% (Qwen4-35B-A3B on GB10); the 4096 chunk gives 0.042 and 0.060, the same top token at 93.2% and 93.1%.",
           "maximum": true
         }
       ],

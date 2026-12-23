@@ -8062,6 +8062,20 @@ rows below are for a longer ubatch.
 | 4,096, with the patch | 3,563 (+5.7%) | 3,561 (+5.8%) | yes |
 | 8,192, with the patch | 3,581 (+6.2%) | 3,326 (−1.2%) | yes |
 
+On Jetson Thor (same method, ubatch 4,096 against 2,048 of the same build; 4K and 16K prompts):
+
+| Build | 4,096 tokens | 16,384 tokens |
+| --- | ---: | ---: |
+| master, ubatch 4,096 | 1,722 (+6.9%) | 1,709 (+7.5%) |
+| with the patch, ubatch 4,096 | 1,771 (+9.9%) | 1,757 (+10.6%) |
+
+(master at 2,048: 1,611 and 1,589; the patch at 2,048: 1,611 and 1,588). Three rounds, every round faster, the text equal.
+
+Exactness. `llama-perplexity` on the public text, the patched build against the unpatched build at ubatch 4,096 and
+8,192, contexts 4,096 and 16,384, on Jetson Thor: mean KL 0, top-1 100%. The largest single KL (5.6e-5 to 6.6e-5) is
+the rounding floor of the stored reference logits: the unpatched build against itself gives the same four values. The
+cases of `test-backend-ops -o SSM_CONV_STATE` pass on Thor with the fused convolution and the history layout on and off.
+
 At 8,192 the 16K prompt loses because two kernels of the Gated Delta Net run their slow fallback when the graph
 is captured (+305 ms), and the int8 dense matmul, the activation quantiser and the expert id sort grow with the
 batch (about 270 ms together). Block table of the 16K and 4K prompts together (nsys, ms): at 2,048 the
@@ -8597,8 +8611,8 @@ Not measured: a discrete GPU (the backend keeps the ceiling of 6 there; by the c
 
 ## Rules for the prompt chunk (`localai_prompt_chunk`, `prompt_chunk.h`)
 
-Status: work in progress. The switch and its plumbing are in; the chunk size (8192) is provisional and the
-measurements below are not filled yet.
+Status: measured on GB10 and Thor. The switch and its plumbing are in; the chunk size is 4096 (8192 is slower on GB10 for a
+16K prompt, see 0240). The discrete-GPU check is a script (`discrete-chunk.sh`) the owner schedules; it has not run.
 
 Why. A prompt is read in micro-batches (`-ub`, 2048 on GB10 and Thor by default). Every micro-batch reads all
 the weights again. On the public NVFP4 file of Qwen4-35B-A3B the 256 experts of one layer are 400 MB, so at 2048
@@ -8614,8 +8628,28 @@ embedding model, and the context is larger than the batch. The chunk is capped b
 budget (adaptive) still gives a prompt the whole batch only while at most one stream decodes, so the longer
 chunk does not lengthen the gap between the tokens of streams that decode.
 
-Output. Changing the batch size changes the rounding of the kernels. Reference figure (lane notes of 0146, GB10,
-`llama-perplexity`, 400 kB markdown text): a micro-batch of 1024 instead of 2048 gives mean KL 0.0401 at 4K and
-0.0535 at 16K, top-1 93.0% and 93.3%. The figure for the chunk size of this switch: not measured yet.
+Output. Changing the batch size changes the rounding of the kernels. `llama-perplexity` on the public text
+(400 kB markdown), GB10, the reference is ubatch 2048 (the reference of 1024 is the floor of a change of the batch size):
+
+| Context | Ubatch | Mean KL | 99% KL | Top-1 |
+| --- | ---: | ---: | ---: | ---: |
+| 4,096 | 1024 | 0.0401 | 0.503 | 93.0% |
+| 4,096 | 4096 | 0.0418 | 0.525 | 93.2% |
+| 4,096 | 8192 | 0.0447 | 0.610 | 92.9% |
+| 16,384 | 1024 | 0.0535 | 0.972 | 93.2% |
+| 16,384 | 4096 | 0.0596 | 1.069 | 93.1% |
+| 16,384 | 8192 | 0.0552 | 0.968 | 92.8% |
+
+The 4096 chunk (mean KL 0.042 at 4K and 0.060 at 16K, rounded) is in the range of a change of 2048 to 1024.
+
+Speed (prompt tokens per second, medians of three rounds, one job per GPU, arms alternated, patch 0240 in the build; GB10
+power- and clock-capped):
+
+| GPU | 4,096 tokens | 16,384 tokens |
+| --- | ---: | ---: |
+| GB10 | +5.7% | +5.8% |
+| Jetson Thor | +9.9% | +10.6% |
+
+The chunk size is 4096. 8192 reads a 16K prompt 1.2% slower than 4096 on GB10 and was not carried.
 
 Tests: `prompt_chunk_test` (unit test of the decision), `patch_switches_test`, `patch_report_test`.
