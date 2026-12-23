@@ -14,6 +14,7 @@ int transcribe(uint32_t threads, char *lang, bool translate, bool diarize,
 const char *get_segment_text(int i);
 int64_t get_segment_t0(int i);
 int64_t get_segment_t1(int i);
+const char *get_segment_speaker(int i);
 const char *get_backend(void);
 void set_abort(int v);
 float *tts_synthesize(const char *text, int *out_n_samples); // 24kHz mono float, malloc'd; NULL on failure

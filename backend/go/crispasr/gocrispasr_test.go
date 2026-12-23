@@ -50,6 +50,7 @@ func ensureLibLoaded() {
 		purego.RegisterLibFunc(&CppGetSegmentText, gosd, "get_segment_text")
 		purego.RegisterLibFunc(&CppGetSegmentStart, gosd, "get_segment_t0")
 		purego.RegisterLibFunc(&CppGetSegmentEnd, gosd, "get_segment_t1")
+		purego.RegisterLibFunc(&CppGetSegmentSpeaker, gosd, "get_segment_speaker")
 		purego.RegisterLibFunc(&CppGetBackend, gosd, "get_backend")
 		purego.RegisterLibFunc(&CppSetAbort, gosd, "set_abort")
 		purego.RegisterLibFunc(&CppTTSSynthesize, gosd, "tts_synthesize")

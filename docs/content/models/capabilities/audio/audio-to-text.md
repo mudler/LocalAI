@@ -146,7 +146,7 @@ In addition to `file` and `model`, the endpoint accepts the following multipart 
 
 If speaker diarization fails after transcription succeeded, the WhisperX backend logs the error and returns the transcript without speaker labels. Other transcription failures return an error instead of an empty transcript. Diarization still requires `HF_TOKEN`.
 
-The response body for `verbose_json` includes `text`, `language`, `duration`, and `segments[]` (with `speaker` populated when diarization is enabled).
+The response body for `verbose_json` includes `text`, `language`, `duration`, and `segments[]` (with `speaker` populated when diarization is enabled). Models that label speakers as part of transcription fill `speaker` without `diarize`, for example VibeVoice-ASR on the `crispasr` backend (`vibevoice-crispasr` in the gallery), which reports `"0"`, `"1"` and so on.
 
 The `language` field holds the requested language. With the `whisper` backend, when the request has no `language` (or has `auto`), it holds the language that whisper detected, for example `it`. The `json` response and the final `transcript.text.done` stream event carry the same value. Backends that do not report a language leave the field out.
 

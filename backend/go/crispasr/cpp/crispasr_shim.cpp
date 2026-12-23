@@ -26,6 +26,8 @@ const char *crispasr_session_result_segment_text(crispasr_session_result *r,
                                                   int i);
 int64_t crispasr_session_result_segment_t0(crispasr_session_result *r, int i);
 int64_t crispasr_session_result_segment_t1(crispasr_session_result *r, int i);
+const char *crispasr_session_result_segment_speaker(crispasr_session_result *r,
+                                                     int i);
 void crispasr_session_result_free(crispasr_session_result *r);
 float *crispasr_session_synthesize(crispasr_session *s, const char *text,
                                    int *out_n_samples);
@@ -286,6 +288,16 @@ int64_t get_segment_t1(int i) {
     return 0;
   }
   return crispasr_session_result_segment_t1(g_result, i);
+}
+
+// Native speaker label of models that diarize while they transcribe (for
+// example VibeVoice-ASR), in CrispASR's "(Speaker N) " form. Empty when the
+// model does not label speakers.
+const char *get_segment_speaker(int i) {
+  if (!g_result) {
+    return "";
+  }
+  return crispasr_session_result_segment_speaker(g_result, i);
 }
 
 const char *get_backend(void) {

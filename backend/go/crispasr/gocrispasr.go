@@ -35,6 +35,9 @@ var (
 	CppTTSSetVoice     func(name string) int
 	CppTTSSetVoiceFile func(path string, refText string) int
 
+	// Speaker label of a segment, empty when the model does not diarize
+	CppGetSegmentSpeaker func(segI int) string
+
 	// Word-level timestamp accessors (session-based, per-segment)
 	CppGetWordCount func(segI int) int
 	CppGetWordText  func(segI int, wordI int) string
@@ -375,7 +378,8 @@ func (w *CrispASR) AudioTranscription(ctx context.Context, opts *pb.TranscriptRe
 			Id:    int32(i),
 			Text:  txt,
 			Start: s, End: t,
-			Words: words,
+			Words:   words,
+			Speaker: speakerLabel(CppGetSegmentSpeaker(i)),
 		}
 
 		segments = append(segments, segment)
@@ -389,6 +393,19 @@ func (w *CrispASR) AudioTranscription(ctx context.Context, opts *pb.TranscriptRe
 		Language: opts.Language,
 		Duration: duration,
 	}, nil
+}
+
+// speakerLabel turns CrispASR's native segment label, "(Speaker N) ", into the
+// bare "N" that the other backends report. A label in another form is only
+// trimmed, and the result is empty when the model does not label speakers.
+func speakerLabel(raw string) string {
+	label := strings.TrimSpace(strings.ToValidUTF8(strings.Clone(raw), "�"))
+	if n, ok := strings.CutPrefix(label, "(Speaker "); ok {
+		if n, ok = strings.CutSuffix(n, ")"); ok {
+			return strings.TrimSpace(n)
+		}
+	}
+	return label
 }
 
 // AudioTranscriptionStream runs the session transcribe to completion and then
@@ -484,6 +501,7 @@ func (w *CrispASR) AudioTranscriptionStream(ctx context.Context, opts *pb.Transc
 			Id:    int32(i),
 			Text:  txt,
 			Start: s, End: t,
+			Speaker: speakerLabel(CppGetSegmentSpeaker(i)),
 		})
 
 		if trimmed == "" {
