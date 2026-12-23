@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  PIN_CAP, sidebarPinLinks, effectivePins, pinState, pinSteps, moveOwnPin, tileFromApp, tileFromBuiltin, buildTiles, filterTiles, resolvePins, togglePin, movePin,
+  PIN_CAP, keepIfSame, sidebarPinLinks, effectivePins, pinState, pinSteps, moveOwnPin, tileFromApp, tileFromBuiltin, buildTiles, filterTiles, resolvePins, togglePin, movePin,
 } from '../../src/utils/addonTiles.js'
 import { allChatsDestination, primaryActive, primaryDestinations, visiblePrimary } from '../../src/utils/navigationModel.js'
 import { showFirstRun } from '../../src/components/addons/addonState.js'
@@ -321,4 +321,12 @@ test('the pins client reads and writes the lists for everyone and the dismissals
     ['/api/addons/pins/global', 'GET', undefined], ['/api/addons/pins/global', 'PUT', '["a"]'],
     ['/api/addons/pins/dismissed', 'GET', undefined], ['/api/addons/pins/dismissed', 'PUT', '[]'],
   ])
+})
+
+test('keepIfSame keeps the identity of a list that did not change', () => {
+  const first = sidebarPinLinks(['notes'], buildTiles([app()], []))
+  const again = sidebarPinLinks(['notes'], buildTiles([app()], []))
+  assert.equal(keepIfSame(first, again), first)
+  const changed = sidebarPinLinks(['notes'], buildTiles([app({ state: 'failed' })], []))
+  assert.equal(keepIfSame(first, changed), changed)
 })

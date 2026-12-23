@@ -76,30 +76,45 @@ test.describe('Add-on navigation', () => {
     await expect(nav.getByTestId('apps-pinned-link')).toHaveCount(0)
   })
 
-  test('the icon rail and the mobile drawer show the pinned apps, the rail with icons only', async ({ page }) => {
+  // Both layouts draw the icon column: the entries are icons, centred, without
+  // their names.
+  async function expectIconRail(page) {
+    const nav = page.getByRole('navigation')
+    await expect(nav.locator('a.nav-item[href="/app/addons"]')).toBeVisible()
+    const pinned = nav.getByTestId('apps-pinned-link').filter({ visible: true })
+    await expect(pinned).toHaveCount(2)
+    await expect(pinned.first().locator('.nav-label')).toBeHidden()
+    const rail = await page.locator('.sidebar').boundingBox()
+    const icons = await nav.locator('a.nav-item:visible .nav-icon').evaluateAll(els => els.map(e => {
+      const r = e.getBoundingClientRect()
+      return (r.left + r.right) / 2
+    }))
+    expect(icons.length).toBeGreaterThan(0)
+    for (const x of icons) expect(Math.abs(x - (rail.x + rail.width / 2))).toBeLessThan(2)
+  }
+
+  test('the collapsed sidebar shows the pinned apps as icons, named in a tooltip', async ({ page }) => {
     await setup(page)
-    for (const size of [{ width: 1280, height: 800, collapsed: true }, { width: 1000, height: 800, collapsed: false }]) {
-      await page.setViewportSize({ width: size.width, height: size.height })
-      await page.addInitScript(collapsed => {
-        try { localStorage.setItem('localai_sidebar_collapsed', String(collapsed)) } catch (_) { /* ignore */ }
-      }, size.collapsed)
-      await page.goto('/app')
-      const nav = page.getByRole('navigation')
-      await expect(nav.locator('a.nav-item[href="/app/addons"]')).toBeVisible()
-      await expect(nav.getByTestId('apps-pinned-link').filter({ visible: true })).toHaveCount(2)
-      await expect(nav.getByTestId('apps-pinned-link').first()).toHaveAttribute('title', 'Studio')
-      const rail = await page.locator('.sidebar').boundingBox()
-      const icons = await nav.locator('a.nav-item:visible .nav-icon').evaluateAll(els => els.map(e => {
-        const r = e.getBoundingClientRect()
-        return (r.left + r.right) / 2
-      }))
-      expect(icons.length).toBeGreaterThan(0)
-      for (const x of icons) expect(Math.abs(x - (rail.x + rail.width / 2))).toBeLessThan(2)
-    }
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.addInitScript(() => { localStorage.setItem('localai_sidebar_collapsed', 'true') })
+    await page.goto('/app')
+    await expectIconRail(page)
+    await expect(page.getByRole('navigation').getByTestId('apps-pinned-link').first()).toHaveAttribute('title', 'Studio')
+  })
+
+  // At a tablet width the rail comes from the style sheet; the person did not
+  // collapse the sidebar, so no entry has a tooltip.
+  test('the tablet rail and the mobile drawer show the pinned apps', async ({ page }) => {
+    await setup(page)
+    await page.setViewportSize({ width: 1000, height: 800 })
+    await page.goto('/app')
+    await expectIconRail(page)
     await page.setViewportSize({ width: 390, height: 800 })
     await page.goto('/app')
     await page.getByRole('button', { name: 'Open menu' }).click()
-    await expect(page.getByTestId('apps-pinned-link').filter({ visible: true })).toHaveCount(2)
+    const drawer = page.getByTestId('apps-pinned-link').filter({ visible: true })
+    await expect(drawer).toHaveCount(2)
+    await expect(drawer.first()).toContainText('Studio')
   })
 
   test('a pin for everyone comes first, and removing it from the sidebar lasts a reload', async ({ page }) => {

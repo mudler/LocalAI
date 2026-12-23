@@ -184,7 +184,8 @@
     "stopped": "已关闭",
     "unpin": "取消固定 {{name}}",
     "adminLimitTitle": "已为所有人固定八个附加组件",
-    "adminLimitBody": "最多只能为所有人固定八个附加组件。请先取消固定一个。"
+    "adminLimitBody": "最多只能为所有人固定八个附加组件。请先取消固定一个。",
+    "pinFailed": "无法更改侧边栏固定项：{{message}}"
   },
   "errors": {
     "auth": "你已退出登录,请重新登录。",

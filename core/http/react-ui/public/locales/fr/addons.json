@@ -187,7 +187,8 @@
     "stopped": "Désactivé",
     "unpin": "Désépingler {{name}}",
     "adminLimitTitle": "Huit extensions sont épinglées pour tous",
-    "adminLimitBody": "Huit extensions au maximum peuvent être épinglées pour tous. Désépinglez-en une d’abord."
+    "adminLimitBody": "Huit extensions au maximum peuvent être épinglées pour tous. Désépinglez-en une d’abord.",
+    "pinFailed": "Impossible de modifier les éléments épinglés : {{message}}"
   },
   "errors": {
     "auth": "Vous êtes déconnecté. Reconnectez-vous.",

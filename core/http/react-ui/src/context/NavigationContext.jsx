@@ -2,12 +2,17 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useAuth } from './AuthContext'
 import { apiUrl } from '../utils/basePath'
 import { pinsApi } from '../utils/pinsClient'
-import { ADMIN_PIN_CAP, effectivePins, moveOwnPin, pinSteps } from '../utils/addonTiles'
+import { effectivePins } from '../utils/addonTiles'
+import { loadPins, planForAll, planMove, planToggle } from '../utils/pinStore'
 
 // What the shell needs to draw the sidebar pins and the drawer: the built-in
 // catalog, the caller's pins, the pins for everyone and the caller's dismissals
 // of those. All come from the server, so a pin follows the user across browsers.
-const NONE = Object.freeze({ status: 'idle', builtin: [], pinIds: [], globalIds: [], dismissedIds: [] })
+// read says which lists came from the server: an unread one is never written.
+const NONE = Object.freeze({
+  status: 'idle', builtin: [], pinIds: [], globalIds: [], dismissedIds: [],
+  read: Object.freeze({ pinIds: false, globalIds: false, dismissedIds: false }),
+})
 const PUT = Object.freeze({ pinIds: 'putPins', globalIds: 'putGlobal', dismissedIds: 'putDismissed' })
 const NavigationContext = createContext(Object.freeze({
   ...NONE, effectiveIds: [],
@@ -24,12 +29,23 @@ export function NavigationProvider({ children }) {
   const [state, setState] = useState(NONE)
   const stateRef = useRef(state)
   stateRef.current = state
+  // The lists a press has read or written since the last load began: that load
+  // answers with what was there before, so it does not replace them.
+  const touched = useRef(new Set())
   const signedIn = !loading && (!authEnabled || Boolean(user))
+
+  // Changes the state now, so the next step of the same press sees it.
+  const patch = useCallback((change) => {
+    stateRef.current = { ...stateRef.current, ...change }
+    setState(s => ({ ...s, ...change }))
+  }, [])
 
   useEffect(() => {
     if (!signedIn) return undefined
     const ctl = new AbortController()
-    setState(s => ({ ...s, status: 'loading' }))
+    touched.current = new Set()
+    // Another account's lists are not shown, and never written.
+    patch({ ...NONE, status: 'loading' })
     // With add-ons off the server answers 503 on these routes, so the shell does
     // not call them. An unreadable /api/features counts as on.
     const addonsOn = fetch(apiUrl('/api/features'), { signal: ctl.signal })
@@ -37,49 +53,66 @@ export function NavigationProvider({ children }) {
       .then(f => f?.addons !== false)
       .catch(() => true)
     addonsOn
-      .then(on => (on
-        // All or nothing: pins for everyone without the dismissals would bring
-        // back what the person removed.
-        ? Promise.all([pinsApi.listBuiltin(ctl.signal), pinsApi.listPins(ctl.signal), pinsApi.listGlobal(ctl.signal), pinsApi.listDismissed(ctl.signal)])
-        : [[], [], [], []]))
-      .then(([builtin, pinIds, globalIds, dismissedIds]) => setState({ status: 'ready', builtin, pinIds, globalIds, dismissedIds }))
-      .catch(() => { if (!ctl.signal.aborted) setState(s => ({ ...s, status: 'error' })) })
+      .then(on => (on ? loadPins(pinsApi, ctl.signal) : NONE))
+      .then(got => {
+        if (ctl.signal.aborted) return
+        const change = { status: 'ready', builtin: got.builtin, read: { ...got.read } }
+        for (const list of Object.keys(PUT)) {
+          if (touched.current.has(list)) change.read[list] = stateRef.current.read[list]
+          else change[list] = got[list]
+        }
+        patch(change)
+      })
+      .catch(() => { if (!ctl.signal.aborted) patch({ status: 'error' }) })
     return () => ctl.abort()
-  }, [signedIn, user?.id])
+  }, [signedIn, user?.id, patch])
+
+  // Takes over lists that a press read from the server.
+  const adopt = useCallback((lists) => {
+    const change = { read: lists.read }
+    for (const list of Object.keys(PUT)) {
+      if (lists.read[list] && !stateRef.current.read[list]) { change[list] = lists[list]; touched.current.add(list) }
+    }
+    patch(change)
+  }, [patch])
 
   // Writes one list at once on screen, and takes it back when the server says no.
   const save = useCallback(async (list, ids) => {
     const previous = stateRef.current[list]
-    setState(s => ({ ...s, [list]: ids }))
+    touched.current.add(list)
+    patch({ [list]: ids })
     try {
       const saved = await pinsApi[PUT[list]](ids)
-      setState(s => ({ ...s, [list]: saved }))
+      patch({ [list]: saved, read: { ...stateRef.current.read, [list]: true } })
     } catch (error) {
-      setState(s => ({ ...s, [list]: previous }))
+      patch({ [list]: previous })
       throw error
     }
-  }, [])
+  }, [patch])
 
   // One press of the Pin button.
   const toggle = useCallback(async (id) => {
-    const steps = pinSteps(id, stateRef.current)
+    const { lists, steps } = await planToggle(pinsApi, stateRef.current, id)
+    adopt(lists)
     if (!steps) return { needsUnpin: true }
     for (const [list, ids] of steps) await save(list, ids)
     return { needsUnpin: false }
-  }, [save])
+  }, [adopt, save])
 
-  // Pin or unpin for everyone. The list is read first, so a pin that another
-  // administrator set meanwhile is not dropped.
   const toggleForAll = useCallback(async (id) => {
-    const now = await pinsApi.listGlobal()
-    const pinned = stateRef.current.globalIds.includes(id)
-    if (!pinned && !now.includes(id) && now.length >= ADMIN_PIN_CAP) return { full: true }
-    const rest = now.filter(x => x !== id)
-    await save('globalIds', pinned ? rest : [...rest, id])
-    return { full: false }
-  }, [save])
+    const { lists, globalIds, write, full } = await planForAll(pinsApi, stateRef.current, id)
+    adopt(lists)
+    touched.current.add('globalIds')
+    patch({ globalIds })
+    if (write) await save('globalIds', write)
+    return { full }
+  }, [adopt, patch, save])
 
-  const move = useCallback((id, delta) => save('pinIds', moveOwnPin(stateRef.current, id, delta)), [save])
+  const move = useCallback(async (id, delta) => {
+    const { lists, ids } = await planMove(pinsApi, stateRef.current, id, delta)
+    adopt(lists)
+    await save('pinIds', ids)
+  }, [adopt, save])
 
   const effectiveIds = useMemo(() => effectivePins(state), [state])
   const value = useMemo(() => ({ ...state, effectiveIds, toggle, toggleForAll, move }), [state, effectiveIds, toggle, toggleForAll, move])

@@ -184,7 +184,8 @@
     "stopped": "Nonaktif",
     "unpin": "Lepas sematan {{name}}",
     "adminLimitTitle": "Delapan add-on disematkan untuk semua orang",
-    "adminLimitBody": "Paling banyak delapan add-on dapat disematkan untuk semua orang. Lepas satu terlebih dahulu."
+    "adminLimitBody": "Paling banyak delapan add-on dapat disematkan untuk semua orang. Lepas satu terlebih dahulu.",
+    "pinFailed": "Tidak dapat mengubah sematan bilah sisi: {{message}}"
   },
   "errors": {
     "auth": "Anda sudah keluar. Masuk lagi.",

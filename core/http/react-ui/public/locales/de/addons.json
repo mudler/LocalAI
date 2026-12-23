@@ -184,7 +184,8 @@
     "stopped": "Aus",
     "unpin": "{{name}} losheften",
     "adminLimitTitle": "Acht Add-ons sind für alle angeheftet",
-    "adminLimitBody": "Für alle lassen sich höchstens acht Add-ons anheften. Löse zuerst eines."
+    "adminLimitBody": "Für alle lassen sich höchstens acht Add-ons anheften. Löse zuerst eines.",
+    "pinFailed": "Die angehefteten Einträge konnten nicht geändert werden: {{message}}"
   },
   "errors": {
     "auth": "Du bist abgemeldet. Melde dich erneut an.",

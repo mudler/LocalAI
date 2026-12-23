@@ -184,7 +184,8 @@
     "stopped": "Desativado",
     "unpin": "Desfixar {{name}}",
     "adminLimitTitle": "Oito complementos estão fixados para todos",
-    "adminLimitBody": "No máximo oito complementos podem ser fixados para todos. Desafixe um primeiro."
+    "adminLimitBody": "No máximo oito complementos podem ser fixados para todos. Desafixe um primeiro.",
+    "pinFailed": "Não foi possível alterar os itens fixados: {{message}}"
   },
   "errors": {
     "auth": "Você saiu da conta. Entre novamente.",

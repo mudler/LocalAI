@@ -168,3 +168,7 @@ export function sidebarPinLinks(ids, tiles) {
     stopped: tile.state === 'stopped',
   }))
 }
+
+// previous when next says the same, so a poll that changed nothing keeps the
+// identity of the list and nothing that depends on it runs again.
+export const keepIfSame = (previous, next) => (JSON.stringify(previous) === JSON.stringify(next) ? previous : next)

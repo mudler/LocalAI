@@ -184,7 +184,8 @@
     "stopped": "Kapalı",
     "unpin": "{{name}} sabitlemesini kaldır",
     "adminLimitTitle": "Herkes için sekiz eklenti sabitlenmiş",
-    "adminLimitBody": "Herkes için en fazla sekiz eklenti sabitlenebilir. Önce birini kaldırın."
+    "adminLimitBody": "Herkes için en fazla sekiz eklenti sabitlenebilir. Önce birini kaldırın.",
+    "pinFailed": "Sabitlenen öğeler değiştirilemedi: {{message}}"
   },
   "errors": {
     "auth": "Oturumun kapalı. Yeniden giriş yap.",

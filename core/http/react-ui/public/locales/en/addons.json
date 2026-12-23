@@ -184,7 +184,8 @@
     "stopped": "Off",
     "unpin": "Unpin {{name}}",
     "adminLimitTitle": "Eight add-ons are pinned for everyone",
-    "adminLimitBody": "At most eight add-ons can be pinned for everyone. Unpin one first."
+    "adminLimitBody": "At most eight add-ons can be pinned for everyone. Unpin one first.",
+    "pinFailed": "Could not change the sidebar pins: {{message}}"
   },
   "errors": {
     "auth": "You are signed out. Sign in again.",

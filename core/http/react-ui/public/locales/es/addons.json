@@ -184,7 +184,8 @@
     "stopped": "Desactivado",
     "unpin": "Quitar {{name}}",
     "adminLimitTitle": "Hay ocho complementos fijados para todos",
-    "adminLimitBody": "Se pueden fijar para todos como máximo ocho complementos. Quita uno primero."
+    "adminLimitBody": "Se pueden fijar para todos como máximo ocho complementos. Quita uno primero.",
+    "pinFailed": "No se pudieron cambiar los elementos fijados: {{message}}"
   },
   "errors": {
     "auth": "Cerraste la sesión. Inicia sesión de nuevo.",

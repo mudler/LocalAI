@@ -1,8 +1,8 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigation } from '../context/NavigationContext'
 import { useAddonRegistry } from '../addons/useAddonRegistry'
-import { buildTiles, sidebarPinLinks } from '../utils/addonTiles'
+import { buildTiles, keepIfSame, sidebarPinLinks } from '../utils/addonTiles'
 
 // The sidebar entries of the pinned add-ons, in pin order. The apps come from
 // the add-on registry, which the drawer feeds on every list read, so the
@@ -16,10 +16,14 @@ export function useAddonPinLinks(enabled = true) {
   // Resolving an app pin needs the apps list once; the registry keeps it current.
   useEffect(() => (needsApps ? acquire() : undefined), [needsApps, acquire])
 
-  const links = useMemo(
-    () => (enabled ? sidebarPinLinks(effectiveIds, buildTiles(apps, builtin, { language: i18n.language })) : []),
-    [enabled, effectiveIds, apps, builtin, i18n.language],
-  )
+  // The registry polls and gives a new apps list each time. The links keep
+  // their identity until what they say changes.
+  const last = useRef([])
+  const links = useMemo(() => {
+    const next = enabled ? sidebarPinLinks(effectiveIds, buildTiles(apps, builtin, { language: i18n.language })) : []
+    last.current = keepIfSame(last.current, next)
+    return last.current
+  }, [enabled, effectiveIds, apps, builtin, i18n.language])
   const ids = useMemo(() => links.map(l => l.id), [links])
   return { links, ids, ready: status === 'ready' && (!needsApps || apps.length > 0) }
 }
