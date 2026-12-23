@@ -3337,7 +3337,10 @@
           "returns the real reason of a failed test",
           "tests the inbox in the person's language and keeps it for a granted inbox",
           "limits the test messages of one person",
-          "answers 503 without a connector service"
+          "answers 503 without a connector service",
+          "admin pins",
+          "dismissals",
+          "refuses more than eight admin pins"
         ]
       },
       {
@@ -4708,7 +4711,10 @@
           "returns the real reason of a failed test",
           "tests the inbox in the person's language and keeps it for a granted inbox",
           "limits the test messages of one person",
-          "answers 503 without a connector service"
+          "answers 503 without a connector service",
+          "admin pins",
+          "dismissals",
+          "refuses more than eight admin pins"
         ]
       },
       {
@@ -5591,7 +5597,10 @@
           "tests the inbox in the person's language and keeps it for a granted inbox",
           "limits the test messages of one person",
           "answers 503 without a connector service",
-          "keeps the granted places through a save that clears everything, until a revoke"
+          "keeps the granted places through a save that clears everything, until a revoke",
+          "admin pins",
+          "dismissals",
+          "refuses more than eight admin pins"
         ]
       }
     ]
@@ -6586,7 +6595,10 @@
           "returns the real reason of a failed test",
           "tests the inbox in the person's language and keeps it for a granted inbox",
           "limits the test messages of one person",
-          "answers 503 without a connector service"
+          "answers 503 without a connector service",
+          "admin pins",
+          "dismissals",
+          "refuses more than eight admin pins"
         ]
       }
     ]
