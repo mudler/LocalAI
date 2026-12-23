@@ -1,4 +1,4 @@
-// The numbers and rules behind the Placement section of the model editor: what
+// The numbers and rules behind the Placement section of the model page: what
 // `gpu_layers`, `tensor_split` and `main_gpu` mean, which devices a host has,
 // how a choice sits in their memory, and how to search for the largest layer
 // count that fits. Pure functions, so the rules can be read and tested without
@@ -101,7 +101,7 @@ export function parseSplit(text) {
 }
 
 // Shares that sum to one, from a split. With no split every device gets the
-// same share, which is what llama.cpp does with its own default.
+// same share as a fallback for estimates.
 export function shares(count, split) {
   const parts = split && split.length === count ? split : new Array(count).fill(1)
   const sum = parts.reduce((a, b) => a + b, 0) || 1

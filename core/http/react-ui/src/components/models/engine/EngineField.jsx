@@ -53,7 +53,7 @@ function automaticLabel(t, patch) {
 //   onValidity  (id, ok) => void
 //   patch       for a speed patch switch: { report, gpu }, where report is
 //               what the loaded model said (utils/engineDefaults switchReport)
-export default function RuntimeField({ item, values, onWrite, onValidity, readOnly, patch = null }) {
+export default function RuntimeField({ item, annotation, values, onWrite, onValidity, readOnly, patch = null }) {
   const { t } = useTranslation('modelEditor')
   const value = readItem(values, item)
   const id = `rt-${item.id.replace(/\./g, '-')}`
@@ -266,6 +266,7 @@ export default function RuntimeField({ item, values, onWrite, onValidity, readOn
           ? <span className="dk-label" id={`${id}-label`}>{label}</span>
           : <label className="dk-label" id={`${id}-label`} htmlFor={id}>{label}</label>}
       {control}
+      {annotation}
       {environment && (
         <p className="rt-override rt-override--note" data-testid={`${id}-environment`}>
           <Icon name="lock" />

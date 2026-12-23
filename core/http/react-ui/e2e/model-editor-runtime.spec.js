@@ -58,9 +58,19 @@ test.describe('Runtime tuning: when it shows', () => {
     await expect(field(page, 'context_size')).toHaveValue('8192')
   })
 
+  test('context size appears once with its VRAM estimate in Runtime tuning', async ({ page }) => {
+    await mockRuntime(page)
+    await page.route('**/api/models/vram-estimate', route => route.fulfill({ json: { vram_display: '4 GB' } }))
+    await page.goto(`/app/model-editor/${MODEL}`)
+    await ready(page)
+    await expect(page.locator('input.cfr-num')).toHaveCount(0)
+    await expect(field(page, 'context_size-field')).toContainText('4 GB VRAM')
+  })
+
   test('a model on another backend has no section', async ({ page }) => {
     await open(page, 'vllm-model')
-    await expect(page.getByTestId('editor-placement')).toBeVisible()
+    await expect(page.getByTestId('editor-save')).toBeVisible()
+    await expect(page.getByTestId('editor-placement')).toHaveCount(0)
     await expect(section(page)).toHaveCount(0)
     await expect(page.getByTestId('rail-runtime')).toHaveCount(0)
   })
@@ -81,6 +91,7 @@ test.describe('Runtime tuning: when it shows', () => {
     const state = await open(page, MODEL, { schema: 'error' })
     const callout = page.getByTestId('runtime-schema-error')
     await expect(callout).toBeVisible()
+    await expect(page.locator('input.cfr-num')).toHaveValue('8192')
     await expect(callout).toContainText('Runtime tuning is not available.')
     await expect(callout).toContainText('settings table unavailable')
     await expect(callout).toContainText('as text in the other tab')
@@ -90,6 +101,7 @@ test.describe('Runtime tuning: when it shows', () => {
     state.schema = 'ok'
     await page.getByTestId('runtime-retry').click()
     await ready(page)
+    await expect(page.locator('input.cfr-num')).toHaveCount(0)
   })
 })
 

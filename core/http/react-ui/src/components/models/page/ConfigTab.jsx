@@ -3,6 +3,7 @@ import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { fromState } from '../../../utils/editorNav'
 import { PLACEMENT_KEYS, usePlacementConfig } from '../../../hooks/usePlacementConfig'
+import { supportsPlacement } from '../../../utils/moePlacement'
 import Icon from '../../Icon'
 // eslint-disable-next-line no-unused-vars
 import PlacementSection from '../placement/PlacementSection'
@@ -64,38 +65,39 @@ export default function ConfigTab({ view }) {
     )
   }
 
+  const editorLink = (
+    <Link
+      className="dk-link"
+      to={`/app/model-editor/${encodeURIComponent(id)}`}
+      state={fromState(location, t('page.config.thisModel'))}
+      data-testid="open-full-editor"
+    >
+      <Icon name="edit" className="icon-before" />{t('page.config.fullEditor')}
+    </Link>
+  )
+  const canPlace = supportsPlacement(config.values.backend)
   return (
     <div className="modelpage-config" data-testid="model-page-config">
-      <PlacementSection
-        model={id}
-        values={config.values}
-        onChange={config.setValue}
-        headerAction={(
-          <Link
-            className="dk-link"
-            to={`/app/model-editor/${encodeURIComponent(id)}`}
-            state={fromState(location, t('page.config.thisModel'))}
-            data-testid="open-full-editor"
-          >
-            <Icon name="edit" className="icon-before" />{t('page.config.fullEditor')}
-          </Link>
-        )}
-      />
+      {canPlace ? (
+        <PlacementSection model={id} values={config.values} onChange={config.setValue} headerAction={editorLink} />
+      ) : editorLink}
       <GeneratedFile text={config.preview} t={t} />
-      <div className="modelpage-config__save">
-        <button
-          type="button"
-          className={`dk-btn ${config.dirty ? 'dk-btn--primary' : 'dk-btn--secondary'}`}
-          disabled={!config.dirty || config.saving}
-          aria-busy={config.saving || undefined}
-          onClick={config.save}
-          data-testid="config-save"
-        >
-          <Icon name={config.saving ? 'spinner' : config.dirty ? 'save' : 'check'} spin={config.saving} />
-          {config.saving ? t('page.config.saving') : config.dirty ? t('page.config.save') : t('page.config.savedLabel')}
-        </button>
-        {running && <span className="dk-hint">{t('page.config.appliesNext')}</span>}
-      </div>
+      {canPlace && (
+        <div className="modelpage-config__save">
+          <button
+            type="button"
+            className={`dk-btn ${config.dirty ? 'dk-btn--primary' : 'dk-btn--secondary'}`}
+            disabled={!config.dirty || config.saving}
+            aria-busy={config.saving || undefined}
+            onClick={config.save}
+            data-testid="config-save"
+          >
+            <Icon name={config.saving ? 'spinner' : config.dirty ? 'save' : 'check'} spin={config.saving} />
+            {config.saving ? t('page.config.saving') : config.dirty ? t('page.config.save') : t('page.config.savedLabel')}
+          </button>
+          {running && <span className="dk-hint">{t('page.config.appliesNext')}</span>}
+        </div>
+      )}
     </div>
   )
 }

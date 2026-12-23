@@ -168,7 +168,7 @@ is installed). The tabs are:
   each model, so the usage tab lists what it cannot show yet instead of an empty
   chart. The same tab lists the files the model uses on disk, with their size,
   the other models that use them, and any file the configuration names that is
-  not on disk (see [Disk and cleanup](#disk-and-cleanup)). Configuration holds the [Placement]({{% relref "/models/model-configuration" %}}#placement)
+  not on disk (see [Disk and cleanup](#disk-and-cleanup)). For llama.cpp and ik-llama-cpp, Configuration includes the [Placement]({{% relref "/models/model-configuration" %}}#placement)
   section. Logs is the backend log viewer of the Admin section.
 
 The page reads the same lists as the table, so it works for a model the gallery

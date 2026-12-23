@@ -212,7 +212,9 @@ options:
 Open a model in the model editor (**Models**, then **Edit** on the model). When
 the model's backend is `llama-cpp` (or a build of it, or no backend at all),
 the **Interactive** tab has a **Runtime tuning** section with the badge
-`llama.cpp`.
+`llama.cpp`. When Runtime tuning provides context size and GPU layers, edit
+them there. The VRAM estimate appears beside context size when available.
+If the engine schema fails to load, the standard fields remain available.
 
 - **Quick setup.** Choices at the top of the section: the **Placement**
   (**Auto (recommended)** or **Custom**), the **Batch** (Balanced, Long prompts

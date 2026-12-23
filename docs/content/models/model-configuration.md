@@ -334,9 +334,12 @@ These settings apply to most LLM backends (llama.cpp, vLLM, etc.):
 
 ### Placement
 
-The model page's **Configuration** tab and the model editor have a **Placement**
-section for the keys above. It edits `gpu_layers`, `tensor_split`, `main_gpu`
-and `context_size` and nothing else.
+For llama.cpp and ik-llama-cpp models, open **Configuration** on the model
+page to adjust **Placement**. It also appears when the backend is unset
+and LocalAI defaults to llama.cpp. The full model editor keeps the individual
+configuration fields, including the context size and its VRAM estimate.
+Other backends, including cloud proxies, keep the configuration preview and
+link to the full editor without local GPU controls.
 
 - **CPU only** writes `gpu_layers: 0`.
 - **Auto** leaves `gpu_layers` unset. LocalAI keeps it unset in the loaded
@@ -359,17 +362,19 @@ and `context_size` and nothing else.
   `llama-cpp`). A slider appears when the memory
   estimate reports the model's layer count (`block_count`); today it does not, so
   you enter a number.
-- With two or more GPUs, **Split across GPUs** writes `tensor_split` as
-  percentages (for example `65,35`; llama.cpp reads them as proportions) and
-  **Main GPU** writes `main_gpu`. **Split by free memory** sets the shares from
-  the memory each card has free now.
+- With two or more GPUs, **Split across GPUs** defaults to **Auto** when
+  `tensor_split` is unset. The backend chooses the split. **Custom** starts
+  from each card's free memory and lets you edit the percentages (for example
+  `65,35`). **Split by free memory** recalculates them. Returning to **Auto**
+  clears `tensor_split` on save. **Main GPU** sets `main_gpu` independently.
 
 The bars show, for each GPU and for system memory, what other programs use, what
 this model needs (weights and working memory, and the KV cache that grows with
 `context_size`) and what is left. They come from the device list in
 `/api/resources` and from `POST /api/models/vram-estimate`, which returns one
 total for the chosen context size and layer count. The per-device split of that
-total follows `tensor_split`, so it is an approximation. The page says what the
+total follows `tensor_split` or, on Auto, estimates shares from free memory.
+The bars do not report the actual allocation. The page says what the
 choice means in words ("Fits in GPU", "Spills to CPU", "Too many layers for the
 GPU") and does not state a speed. A usable limit is 95 percent of the free
 memory.
@@ -426,7 +431,7 @@ This option applies to the main model's expert weights.
 To keep experts from only the first 12 layers on CPU, replace `cpu_moe:true` with `n_cpu_moe:12`.
 Use one of these options at a time.
 
-In the web UI, the Placement section of the model editor and of the model page has an "Experts (MoE)" block that writes these entries for you.
+On the model page, **Configuration → Placement → Experts (MoE)** writes these entries for you.
 It appears for models whose file reports an expert count, on a machine with a GPU.
 It changes only `cpu_moe`, `n_cpu_moe` and `moe_cache_mib` in the `options` list and keeps every other entry.
 The memory bars in that section do not include expert placement.
