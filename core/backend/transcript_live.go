@@ -386,10 +386,11 @@ func liveEventFromProto(r *proto.TranscriptLiveResponse) LiveTranscriptionEvent 
 	}
 	for _, w := range r.GetWords() {
 		ev.Words = append(ev.Words, schema.TranscriptionWord{
-			Start:   time.Duration(w.Start),
-			End:     time.Duration(w.End),
-			Text:    w.Text,
-			Speaker: w.Speaker,
+			Start:      time.Duration(w.Start),
+			End:        time.Duration(w.End),
+			Text:       w.Text,
+			Speaker:    w.Speaker,
+			Confidence: w.Confidence,
 		})
 	}
 	for _, s := range r.GetSpeakers() {

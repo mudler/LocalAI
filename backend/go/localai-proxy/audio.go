@@ -170,9 +170,10 @@ type transcriptionSegment struct {
 	Tokens  []int32 `json:"tokens"`
 	Speaker string  `json:"speaker"`
 	Words   []struct {
-		Start float64 `json:"start"`
-		End   float64 `json:"end"`
-		Text  string  `json:"text"`
+		Start      float64 `json:"start"`
+		End        float64 `json:"end"`
+		Text       string  `json:"text"`
+		Confidence float32 `json:"confidence"`
 	} `json:"words"`
 }
 
@@ -185,7 +186,9 @@ func (r transcriptionResult) toProto() *pb.TranscriptResult {
 			Tokens: s.Tokens, Speaker: s.Speaker,
 		}
 		for _, w := range s.Words {
-			seg.Words = append(seg.Words, &pb.TranscriptWord{Start: nanos(w.Start), End: nanos(w.End), Text: w.Text})
+			seg.Words = append(seg.Words, &pb.TranscriptWord{
+				Start: nanos(w.Start), End: nanos(w.End), Text: w.Text, Confidence: w.Confidence,
+			})
 		}
 		out.Segments = append(out.Segments, seg)
 	}

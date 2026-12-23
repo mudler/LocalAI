@@ -32,6 +32,7 @@ type observedTranscriptionBackend struct {
 	err        error
 	audio      []byte
 	uploadPath string
+	words      []*pb.TranscriptWord
 }
 
 type failedTranscriptionWriter struct {
@@ -58,7 +59,7 @@ func (b *observedTranscriptionBackend) AudioTranscription(_ context.Context, r *
 	if b.err != nil {
 		return nil, b.err
 	}
-	return &pb.TranscriptResult{Text: "hello world", Segments: []*pb.TranscriptSegment{{Text: "hello world"}}}, nil
+	return &pb.TranscriptResult{Text: "hello world", Segments: []*pb.TranscriptSegment{{Text: "hello world", Words: b.words}}}, nil
 }
 func (b *observedTranscriptionBackend) AudioTranscriptionStream(ctx context.Context, r *pb.TranscriptRequest, cb func(*pb.TranscriptStreamResponse), _ ...ggrpc.CallOption) error {
 	result, err := b.AudioTranscription(ctx, r)
@@ -162,6 +163,15 @@ var _ = Describe("transcription observability", func() {
 		Entry("backend error", "/v1/audio/transcriptions", "json", false, true),
 		Entry("SSE error", "/audio/transcriptions", "", true, true),
 	)
+	It("reports word confidence only for words that carry one", func() {
+		fixture.words = []*pb.TranscriptWord{{Text: "hello", Confidence: 0.51}, {Text: "world"}}
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, request("/v1/audio/transcriptions", "verbose_json", false))
+		Expect(rec.Code).To(Equal(http.StatusOK), rec.Body.String())
+		const words = `[{"start":0,"end":0,"text":"hello","confidence":0.51},{"start":0,"end":0,"text":"world"}]`
+		Expect(rec.Body.String()).To(MatchJSON(`{"text":"hello world","words":` + words +
+			`,"segments":[{"id":0,"start":0,"end":0,"text":"hello world","tokens":null,"words":` + words + `}]}`))
+	})
 	DescribeTable("closes the temporary transcription upload", func(fail bool, expectedStatus int) {
 		const fdDir = "/proc/self/fd"
 		if _, err := os.Stat(fdDir); err != nil {

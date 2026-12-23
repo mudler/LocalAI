@@ -230,6 +230,7 @@ var _ = Describe("AudioTranscriptionLive (stubbed C API)", func() {
 		Expect(got[1].Eou).To(BeFalse())
 		Expect(got[1].Words).To(HaveLen(1))
 		Expect(got[1].Words[0].Text).To(Equal("hello"))
+		Expect(got[1].Words[0].Confidence).To(BeNumerically("~", 0.9, 1e-6))
 
 		Expect(got[2].Delta).To(Equal("world"))
 		Expect(got[2].Eou).To(BeTrue())

@@ -235,9 +235,10 @@ func liveWordsToProto(words []transcriptWord) []*pb.TranscriptWord {
 	out := make([]*pb.TranscriptWord, len(words))
 	for i, w := range words {
 		out[i] = &pb.TranscriptWord{
-			Start: secondsToNanos(w.Start),
-			End:   secondsToNanos(w.End),
-			Text:  w.W,
+			Start:      secondsToNanos(w.Start),
+			End:        secondsToNanos(w.End),
+			Text:       w.W,
+			Confidence: float32(w.Conf),
 		}
 	}
 	return out

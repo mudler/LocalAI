@@ -96,6 +96,21 @@ var _ = Describe("transcriptResultFromDoc (multi-segment)", func() {
 		Expect(withWords.Segments[0].Words).To(HaveLen(2))
 	})
 
+	It("carries the engine's word confidence", func() {
+		scored := transcriptJSON{
+			Text: "hello world.",
+			Words: []transcriptWord{
+				{W: "hello", Start: 0.0, End: 0.4, Conf: 0.98},
+				{W: "world.", Start: 0.4, End: 0.8, Conf: 0.41},
+			},
+		}
+		res := transcriptResultFromDoc(scored, &pb.TranscriptRequest{TimestampGranularities: []string{"word"}}, 0)
+		Expect(res.Segments).To(HaveLen(1))
+		Expect(res.Segments[0].Words).To(HaveLen(2))
+		Expect(res.Segments[0].Words[0].Confidence).To(BeNumerically("~", 0.98, 1e-6))
+		Expect(res.Segments[0].Words[1].Confidence).To(BeNumerically("~", 0.41, 1e-6))
+	})
+
 	It("falls back to a single text segment when there are no words", func() {
 		res := transcriptResultFromDoc(transcriptJSON{Text: "hi"}, &pb.TranscriptRequest{}, 0)
 		Expect(res.Segments).To(HaveLen(1))
