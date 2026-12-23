@@ -82,6 +82,13 @@ var notSwitches = map[string]string{
 	"LLAMA_LOCALAI_MOE_CACHE_PRELOAD_TOKENS": "the size of the batch that fills the MoE cache at load (512), for tuning",
 }
 
+// retiredSwitches are options whose kernel went upstream: the patch keeps the
+// name so that existing model files and the patch report still work, but it
+// reads no variable and the switch changes nothing.
+var retiredSwitches = map[string]string{
+	"LLAMA_LOCALAI_SPLIT_GATE": "the gate weight loop of 0024 is in the llama.cpp pin and always on",
+}
+
 var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 	It("lists the switch of each patch that reads a LLAMA_LOCALAI variable", func() {
 		got := map[string]string{}
@@ -174,6 +181,11 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 			Expect(listed).ToNot(HaveKey(env), "%s is in the switch table, so it is not one of notSwitches (%s)", env, why)
 			listed[env] = read[env]
 		}
+		for env, why := range retiredSwitches {
+			Expect(listed).To(HaveKey(env), "retiredSwitches lists %s, which the switch table no longer has", env)
+			Expect(read).ToNot(HaveKey(env), "%s is read again, so it is not retired (%s)", env, why)
+			delete(listed, env)
+		}
 		Expect(listed).To(Equal(read), "a patch reads a variable the table lacks, or the table names the wrong patch file; a variable that is no switch goes in notSwitches with a reason")
 	})
 
@@ -227,6 +239,10 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 			}
 		}
 		for _, s := range lc.PatchSwitches {
+			if _, ok := retiredSwitches[s.Env]; ok {
+				Expect(rows[s.Patch]).To(ContainSubstring("has no effect"), "the row of %s in PATCHES.md", s.Patch)
+				continue
+			}
 			path := filepath.Join("patches", s.Patch)
 			if strings.HasPrefix(s.Patch, "ggml-ext/") {
 				path = s.Patch // a source file of the extension, which is not a patch
