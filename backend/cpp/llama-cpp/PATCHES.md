@@ -46,7 +46,7 @@ description. `patch` ignores all of it.
 | `0022-graph-arenas-per-topology.patch` | Backport of ggml-org/llama.cpp#31156 (open): the context keeps the graphs of up to 16 to 64 ubatch shapes instead of two, and a decode or speculative verify ubatch smaller than `n_ubatch` gets a scheduler of its own that shares the compute buffers of the main one, so its graph, splits and CUDA graph are reused when the number of streams or drafted tokens changes. Test cases of the pull request left out. `LLAMA_LOCALAI_GRAPH_ARENAS=0`, or the model option `localai_graph_arenas:false`, keeps two graphs on the main scheduler. Drop it when the pin contains #31156. Rules below. |
 | `0023-cuda-mmvq-small-k-row-bounds.patch` | Gone: the row-bounds fix of #33019 is in the pin as ggml-org/llama.cpp#32159 (`nrows_dst` argument of the single-token quantized mat-vec kernel). 0024 to 0026 are ported onto it. The number stays free. |
 | `0024-cuda-mmvq-split-gate-weights.patch` | Only the header of the `localai_split_gate` switch. The gate/up read split of ggml-org/llama.cpp#33019 is in the pin and always on, so the switch has no effect and always reports on. Kept so the patch report and the option name keep working. | Drop with the option `localai_split_gate`. |
-| `0025-cuda-mmvq-small-k-inclusive.patch` | Only the header of the `localai_small_k_inclusive` switch. The `<=` cutoff is in the pin through #33019 and always on, so the switch has no effect and always reports on. Kept so the patch report and the option name keep working. | Drop with the option `localai_small_k_inclusive`. |
+| `0025-cuda-mmvq-small-k-inclusive.patch` | CUDA and HIP: the pin takes the small-k mat-vec kernel for a row of exactly the small-k limit on every GPU (ggml-org/llama.cpp#33019). This patch keeps that cutoff on by default only on NVIDIA Thor and uses `<` elsewhere, because `<=` made plain decode slower on GB10. `LLAMA_LOCALAI_SMALL_K_INCLUSIVE=1`, or the model option `localai_small_k_inclusive:true`, uses `<=` on every GPU. Rules below. | Drop when upstream chooses the cutoff per GPU, with the option. |
 | `0026-cuda-mmvq-thor-geometry.patch` | **Changes output: results can differ from upstream in the last bits (the sum of a row is added in another order).** CUDA, NVIDIA Thor: the quantized mat-vec kernel (MMVQ) runs a block of 1 or 2 warps on 4 rows, not 4 warps on one row, for one token of an expert matmul (`MUL_MAT_ID`, rows up to 2048 long) and for 1 to 3 columns of the dense matmuls with at least 2048 rows (Q6_K, Q8_0; 1 warp up to 2048 long, 2 warps up to 4096). Q5_K, Q6_K and Q8_0 only. Runs by default on NVIDIA Thor only (compute capability 11.0, shared memory); `LLAMA_LOCALAI_MMVQ_GEOM=0` or the model option `localai_mmvq_geom:false` turns it off, `LLAMA_LOCALAI_MMVQ_GEOM=1` or `localai_mmvq_geom:true` turns it on for every NVIDIA GPU. Measured on GB10 and not turned on there: forced on, plain decode is 2 to 4% slower. Drop it when upstream takes a geometry of this kind for Thor. Rules below. |
 | `0040-hip-rdna35-q6k-mmq.patch` | HIP on RDNA3.5 (gfx115x): Q6_K matrix multiplications with 257 to 512 columns run on MMQ instead of dequantize + hipBLAS. `LLAMA_LOCALAI_RDNA35_Q6K_MMQ=0`, or the model option `localai_rdna35_q6k_mmq:false`, runs the upstream code. Rules below. |
 | `0041-hip-rdna35-fa-wmma-nogqa.patch` | HIP on RDNA3.5: prompt flash attention for models without GQA runs on the WMMA kernel instead of the tile kernel. `LLAMA_LOCALAI_RDNA35_FA_WMMA_NOGQA=0`, or the model option `localai_rdna35_fa_wmma_nogqa:false`, runs the upstream code. Rules below. |
@@ -2883,9 +2883,22 @@ Scope: the quantized mat-vec kernel for one column with several rows per block
 and do not change results.
 
 The pin now contains ggml-org/llama.cpp#33019, with the split and the `<=`
-cutoff always on for every GPU. 0024 and 0025 carry only their switch
-headers, the switches change nothing and report on, and the hooks G2, G3 and
-L1 below are gone. The text below is the record of the earlier pins.
+cutoff on for every GPU. 0024 carries only its switch header: its switch
+changes nothing and reports on, and the hooks G2 and G3 below are gone. 0025
+keeps hook L1, now on upstream's `<=` line, so that the cutoff is automatic on
+Thor only. The text about the split below is the record of the earlier pins.
+
+At the pin d01252fb5, `llama-bench -ngl 99 -fa 1 -n 128 -r 3`, Q4_K_M, 4
+rotating rounds, median tg128 change against the previous pin:
+
+| Model | GB10, `<=` | GB10, this patch | RTX 5090, `<=` | RTX 5090, this patch |
+|---|---|---|---|---|
+| OLMoE-1B-7B | -2.4% | +0.1% | +2.5% | 0.0% |
+| Qwen2.5-3B | -2.6% | +0.1% | +1.3% | 0.0% |
+| Qwen3-30B-A3B | -1.5% | +0.2% | +0.9% | +0.1% |
+| Qwen3-8B (long rows) | +0.1% | 0.0% | 0.0% | 0.0% |
+
+The RTX 5090 gains with `<=`. An automatic value per GPU is open work.
 
 Source: ggml-org/llama.cpp#33019,
 0024 from head `73728b85d22f5627ddd465d333460f4cefd8aed4`, 0025 from the first
