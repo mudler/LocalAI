@@ -551,7 +551,25 @@
       "tabs": "sections",
       "back": "back to the list"
     },
+    "authorization": {
+      "usage": "ChatGPT usage and access",
+      "title": "OpenAI authorization",
+      "shared": "Everyone with access to this model can use the connected ChatGPT plan. Only connect an account you are authorized to use for this purpose.",
+      "disabled": "OAuth is off. In the model editor, search for “Proxy OAuth” (proxy.oauth), add the field, select OpenAI and save. Return here to sign in.",
+      "instructions": "After signing in, the new tab may show a connection error. Copy the full address starting with http://127.0.0.1:1455/auth/callback from the address bar and paste it here within 10 minutes. Keep it private.",
+      "callback": "Redirect URL",
+      "finish": "Finish sign-in",
+      "cancel": "Cancel",
+      "invalid": "Paste the full redirect URL from this sign-in attempt.",
+      "connect": "Continue with ChatGPT",
+      "connected": "Connected to ChatGPT",
+      "disconnect": "Disconnect",
+      "revokeFailed": "Local access removed. Revoke the connection in ChatGPT settings to confirm sign-out.",
+      "failed": "Authorization failed. Check the model settings and try again.",
+      "retry": "Retry"
+    },
     "tabs": {
+      "authorization": "Authorization",
       "label": "Sections of this model",
       "overview": "Overview",
       "fit": "Fit and memory",

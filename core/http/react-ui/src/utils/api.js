@@ -156,6 +156,8 @@ export const modelsApi = {
   // Companion to estimate: the listing reports only has_variants, so the
   // description is fetched per entry, on demand.
   variants: (id) => fetchJSON(API_CONFIG.endpoints.modelVariants(id)),
+  authorization: (name) => fetchJSON(`/api/models/authorization/${encodeURIComponent(name)}`),
+  authorize: (name, body) => postJSON(`/api/models/authorization/${encodeURIComponent(name)}`, body),
   getConfigJson: (name) => fetchJSON(API_CONFIG.endpoints.modelConfigJson(name)),
   getJob: (uid) => fetchJSON(API_CONFIG.endpoints.modelJob(uid)),
   apply: (body) => postJSON(API_CONFIG.endpoints.modelsApply, body),

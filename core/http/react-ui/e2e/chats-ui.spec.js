@@ -373,6 +373,19 @@ test.describe('Chats page with a stubbed API', () => {
   }
   const failed = (over = {}) => ({ running: false, last_turn: 'failed', pending: [], updated: new Date().toISOString(), ...over })
 
+  test('Cloud authorization links the admin to the failed model', async ({ page }) => {
+    const api = newChatsApi(page, failed())
+    await api.install()
+    await failedTurn(page, {
+      code: 'cloud_authorization', model: 'shared/cloud', fatal: true,
+      text: 'An administrator needs to authorize this model before you can retry.',
+    })
+    await page.goto('/app/chats/c1')
+    const authorize = page.getByTestId('chat-authorize')
+    await expect(authorize).toHaveText('Authorization')
+    await expect(authorize).toHaveAttribute('href', '/app/models/shared%2Fcloud?tab=authorization')
+  })
+
   test('a model without its backend fails with a plain reason, a link to Backends and one banner', async ({ page }) => {
     const api = newChatsApi(page, failed())
     await api.install()

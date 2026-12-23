@@ -1030,7 +1030,25 @@
       "tabs": "secciones",
       "back": "Volver a la lista"
     },
+    "authorization": {
+      "usage": "Uso y acceso a ChatGPT",
+      "title": "Autorización de OpenAI",
+      "shared": "Cualquier persona con acceso a este modelo puede usar el plan de ChatGPT conectado. Conecta solo una cuenta que tengas permiso para usar con este fin.",
+      "disabled": "OAuth está desactivado. En el editor del modelo, busca «Proxy OAuth» (proxy.oauth), añade el campo, selecciona OpenAI y guarda los cambios. Vuelve aquí para iniciar sesión.",
+      "instructions": "Después de iniciar sesión, puede aparecer un error de conexión en la nueva pestaña. Copia de la barra de direcciones la URL completa que empieza por http://127.0.0.1:1455/auth/callback y pégala aquí en los próximos 10 minutos. No la compartas.",
+      "callback": "URL de redirección",
+      "finish": "Completar inicio de sesión",
+      "cancel": "Cancelar",
+      "invalid": "Pega la URL de redirección completa de este intento de inicio de sesión.",
+      "connect": "Continuar con ChatGPT",
+      "connected": "Conexión con ChatGPT activa",
+      "disconnect": "Desconectar",
+      "revokeFailed": "Se ha eliminado el acceso local. Revoca el acceso en los ajustes de ChatGPT para completar la desconexión.",
+      "failed": "Error de autorización. Revisa la configuración del modelo e inténtalo de nuevo.",
+      "retry": "Reintentar"
+    },
     "tabs": {
+      "authorization": "Autorización",
       "label": "Secciones de este modelo",
       "overview": "Resumen",
       "fit": "Compatibilidad y memoria",

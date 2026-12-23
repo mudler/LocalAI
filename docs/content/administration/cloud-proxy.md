@@ -90,6 +90,73 @@ installations, update workers and their proxy backends before frontends; older
 binaries can ignore this additive field and send unauthenticated requests.
 This does not add distributed model-environment propagation.
 
+### OpenAI authorization with ChatGPT
+
+An administrator can connect a ChatGPT account to one cloud model. **Anyone
+who can use the model can spend the connected plan's allowance.** Restrict
+model access before connecting. Use this only for workloads your account and
+workspace permit. For a service offered to other users, check your provider's
+terms and use a project API key when appropriate.
+
+```yaml
+name: my-chatgpt
+backend: cloud-proxy
+known_usecases: [chat]
+proxy:
+  provider: openai
+  oauth: openai
+  upstream_model: replace-with-a-model-available-on-your-plan
+```
+
+Use the model slug available to the account. In the full editor, search for **Proxy OAuth** and add the field. If present, remove
+`api_key`, `api_key_env`, `api_key_file` and `remote` before selecting
+**Proxy OAuth → OpenAI**. Leave the mode at **passthrough**. Omit
+`upstream_url`. LocalAI accepts the official OpenAI chat completions or
+Responses URL from an existing configuration, and always sends this flow to
+`https://api.openai.com/v1/responses`. An OpenAI-compatible wire format
+alone never enables OAuth.
+
+1. Open **Models → your model → Authorization** as an administrator. This
+   replaces **Fit and memory** for installed cloud proxy models.
+2. Choose **Continue with ChatGPT** and complete sign-in in the new tab. If your
+   browser blocks the tab, follow the sign-in link that appears in LocalAI.
+3. After approval, the browser redirects to
+   `http://127.0.0.1:1455/auth/callback`. A connection error is expected
+   because no local listener is running. Copy the **entire address** including
+   the query string from the address bar. Return to the original LocalAI tab,
+   paste it into **Redirect URL** and choose **Finish sign-in** within ten
+   minutes. Keep the address private and clear your clipboard afterwards.
+   Use HTTPS for a remote LocalAI server. This manual flow requires a browser
+   that preserves the redirect URL on connection failure.
+   LocalAI checks the administrator, model, state, PKCE exchange and ID token
+   before saving the connection. The browser never receives the access or
+   refresh token.
+4. Use Chat or `POST /v1/chat/completions`. If authorization is missing or
+   rejected, LocalAI returns HTTP 428 with code `cloud_authorization`.
+   Administrators can open **Authorization** from the failed turn. Retry
+   the message after connecting. LocalAI does not replay it automatically.
+
+The frontend converts chat messages, images and function calls to
+[OpenAI's streamed Responses format](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference)
+with storage disabled. It converts the result back to a streamed or buffered
+chat completion. This path bypasses the cloud-proxy worker. Anthropic Messages,
+audio, hosted tools and other chat parameters such as sampling controls and
+output limits are outside this adapter's scope. See the
+[provider's preview limitations](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations).
+
+The login uses the Chats credential store's sealing key, so keep Chats enabled.
+With an auth database, the `cloud_model_authorizations` table and refresh
+leases are shared by frontends. Without one, a single instance saves sealed
+records in `cloud-authorizations/` under the data directory. Protect the
+store, key and backups together. Disconnect before renaming, removing or
+reusing a model name. **Disconnect** clears the local tokens and attempts
+revocation. Review [ChatGPT usage and access](https://chatgpt.com/settings/usage)
+if revocation cannot be confirmed.
+
+The administrator UI reads `GET /api/models/authorization/{name}` and sends
+`POST` to the same path with action `start`, `complete` or `disconnect`.
+The callback code and state belong only in the interactive login.
+
 ### OpenAI passthrough
 
 ```yaml

@@ -1277,6 +1277,14 @@ func DefaultRegistry() map[string]FieldMetaOverride {
 			Component:   "input",
 			Order:       210,
 		},
+		"proxy.oauth": {
+			Section:     "proxy",
+			Label:       "Proxy OAuth",
+			Description: "Sign in with ChatGPT on the Authorization tab after saving. If configured, remove proxy.api_key, proxy.api_key_env, proxy.api_key_file and proxy.remote first.",
+			Component:   "select",
+			Options:     []FieldOption{{Value: "", Label: "Off"}, {Value: "openai", Label: "OpenAI"}},
+			Order:       211,
+		},
 		"proxy.api_key": {
 			Section:     "proxy",
 			Label:       "Proxy API Key",

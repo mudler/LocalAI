@@ -389,6 +389,9 @@ func ChatEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, evaluator
 			if err := middleware.CompressChatRequest(c, compressor); err != nil {
 				return err
 			}
+			if config.Proxy.OAuth != "" {
+				return cloudproxy.AuthorizedChat(c, config, input)
+			}
 			return forwardCloudProxyOpenAIViaBackend(c, config, input, ml, startupOptions)
 		}
 

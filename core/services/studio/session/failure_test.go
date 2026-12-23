@@ -26,6 +26,7 @@ var _ = ginkgo.Describe("the cause of a failed turn", func() {
 			Expect(f.Reason).NotTo(ContainSubstring("studio.invalid"))
 			Expect(f.Detail).NotTo(ContainSubstring("studio.invalid"))
 		},
+		ginkgo.Entry("Cloud authorization", errors.New(MarkCloudAuthorization+` model "shared-model"`), CodeCloudAuthorization, "shared-model", 0, "administrator"),
 		ginkgo.Entry("backend missing", errors.New(strings.Replace(cooldownText, MarkLoadFailed, MarkBackendMissing, 1)),
 			CodeBackendMissing, "test", 8, `The model "test"`, "backend is not installed"),
 		ginkgo.Entry("backend missing, first failure", errors.New(`the model failed 4 times in a row (last: HTTP 500 failed to load model with internal loader: backend not found: default)`),

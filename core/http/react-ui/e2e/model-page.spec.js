@@ -689,3 +689,71 @@ test.describe('Model page - where it runs', () => {
     await expect(page.getByTestId('model-rule')).toHaveCount(0)
   })
 })
+
+test.describe('Cloud authorization', () => {
+  const installed = [{ id: 'cloud', backend: 'cloud-proxy', capabilities: ['FLAG_CHAT'] }]
+  const url = '/app/models/cloud?tab=authorization'
+
+  test('offers authorization in place of memory estimates and keeps API keys separate', async ({ page }) => {
+    await page.route('**/api/models/authorization/cloud', route => route.fulfill({ json: { connected: false } }))
+    await setup(page, { installed }, url)
+    await expect(tab(page, 'authorization')).toBeVisible()
+    await expect(tab(page, 'fit')).toHaveCount(0)
+    await expect(page.getByTestId('model-authorization')).toContainText('OAuth is off')
+    await expect(page.getByTestId('model-authorization')).toContainText('Proxy OAuth')
+    await expect(page.getByTestId('model-authorization')).not.toContainText('API key')
+    await expect(page.getByRole('link', { name: 'Open full editor' })).toHaveAttribute('href', '/app/model-editor/cloud')
+    await expect(page.getByText('Continue with ChatGPT')).toHaveCount(0)
+  })
+
+  const signIn = 'https://auth.openai.com/api/accounts/authorize?state=state1'
+  async function prepare(page) {
+    const actions = []
+    await page.route('**/api/models/authorization/cloud', route => {
+      const data = route.request().postDataJSON()
+      if (data) actions.push(data)
+      return route.fulfill({ json: { oauth: 'openai', connected: data?.action === 'complete', url: data?.action === 'start' ? signIn : undefined } })
+    })
+    await setup(page, { installed }, url)
+    return actions
+  }
+
+  test('accepts only the current callback, connects once and allows disconnection', async ({ page }) => {
+    await page.context().route('https://auth.openai.com/**', route => route.fulfill({ body: 'Mock sign-in' }))
+    const actions = await prepare(page)
+    const popup = page.waitForEvent('popup')
+    await page.getByText('Continue with ChatGPT').click()
+    await expect(await popup).toHaveURL(signIn)
+    const field = page.getByLabel('Redirect URL')
+    const finish = page.getByRole('button', { name: 'Finish sign-in' })
+    const callback = 'http://127.0.0.1:1455/auth/callback?state=state1&code=code1&client_id=test'
+    for (const invalid of ['code1', callback.replace('state1', 'old'), callback.replace('127.0.0.1', 'example.org'), callback + '&code=two']) {
+      await field.fill(invalid)
+      await finish.click()
+      await expect(page.getByTestId('model-authorization').getByRole('alert')).toContainText('Paste the full redirect URL')
+      await expect(field).toHaveValue('')
+    }
+    expect(actions).toEqual([{ action: 'start' }])
+    await field.fill(callback + '&extra=ignored')
+    await finish.click()
+    await expect(page.getByText('Connected to ChatGPT')).toBeVisible()
+    expect(page.url()).not.toContain('code1')
+    expect(actions).toEqual([{ action: 'start' }, { action: 'complete', state: 'state1', client_id: 'test', iss: null, code: 'code1' }])
+    await page.getByRole('button', { name: 'Disconnect', exact: true }).click()
+    await expect(page.getByText('Continue with ChatGPT')).toBeVisible()
+    expect(actions[2]).toEqual({ action: 'disconnect' })
+  })
+
+  test('offers a direct link when popups are blocked and allows cancellation on mobile', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.addInitScript(() => { window.open = () => null })
+    const actions = await prepare(page)
+    await page.getByText('Continue with ChatGPT').click()
+    await expect(page.getByRole('link', { name: 'Continue with ChatGPT' })).toHaveAttribute('href', signIn)
+    const box = await page.getByLabel('Redirect URL').boundingBox()
+    expect(box.x + box.width).toBeLessThanOrEqual(390)
+    await page.getByTestId('model-authorization').getByRole('button', { name: 'Cancel' }).click()
+    await expect(page.getByLabel('Redirect URL')).toHaveCount(0)
+    expect(actions).toEqual([{ action: 'start' }])
+  })
+})

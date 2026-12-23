@@ -1448,6 +1448,11 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 	// On-disk storage report: per-model sizes, shared files, missing refs
 	app.GET("/api/models/storage", localai.ModelStorageEndpoint(appConfig), adminMiddleware)
 
+	if applicationInstance != nil {
+		app.GET("/api/models/authorization/:name", localai.CloudAuthorizationEndpoint(cl, applicationInstance.CloudAuth()), adminMiddleware)
+		app.POST("/api/models/authorization/:name", localai.UpdateCloudAuthorizationEndpoint(cl, applicationInstance.CloudAuth()), adminMiddleware)
+	}
+
 	// Get installed model YAML config for the React model editor
 	app.GET("/api/models/edit/:name", func(c echo.Context) error {
 		modelName := c.Param("name")

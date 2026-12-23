@@ -179,6 +179,9 @@ type loadFailureState struct {
 // work with the reason instead of waiting for a load that keeps failing.
 const LoadFailedHeader = "X-Localai-Model-Load-Failed"
 
+// CloudAuthorizationHeader identifies a model whose administrator must reconnect it.
+const CloudAuthorizationHeader = "X-LocalAI-Cloud-Authorization-Required"
+
 // UpstreamStatusHeader is set on an HTTP answer that a cloud-proxy model relays
 // from its upstream error. It tells a caller in this process that the status
 // belongs to the upstream, not to LocalAI: a 403 there is a refused key, not a

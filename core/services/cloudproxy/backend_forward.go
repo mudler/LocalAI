@@ -28,6 +28,9 @@ func ForwardViaBackend(
 	loader *model.ModelLoader,
 	appConfig *config.ApplicationConfig,
 ) (resultErr error) {
+	if cfg.Proxy.OAuth != "" {
+		return echo.NewHTTPError(http.StatusBadRequest, "OpenAI OAuth models require the chat completions endpoint")
+	}
 	// Passthrough forwards bypass core/backend/llm.go and therefore its
 	// trace.RecordBackendTrace call — instrument here so passthrough
 	// requests show up in the Traces UI alongside translate-mode ones.

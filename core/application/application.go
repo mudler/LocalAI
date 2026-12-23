@@ -47,6 +47,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/advisorylock"
 	"github.com/mudler/LocalAI/core/services/backendupdates"
 	"github.com/mudler/LocalAI/core/services/cloudproxy/mitm"
+	"github.com/mudler/LocalAI/core/services/cloudproxy/modelauth"
 	"github.com/mudler/LocalAI/core/services/clustersettings"
 	"github.com/mudler/LocalAI/core/services/collections"
 	"github.com/mudler/LocalAI/core/services/facerecognition"
@@ -300,6 +301,7 @@ type Application struct {
 	studioHandoverStore   handover.Store
 	studioHandovers       *studio.Handovers
 	studioHandoversStop   context.CancelFunc // nil on a process that does not drive the jobs
+	cloudAuth             *modelauth.Service
 	studioConnStore       connectors.Store
 	studioMCPStore        mcpconns.Store
 	studioProjectStore    projects.Store
@@ -1815,3 +1817,6 @@ func (l libraryInstallNoProgress) Updates(ctx context.Context) ([]localaitools.B
 	}
 	return out, nil
 }
+
+// CloudAuth manages the shared upstream login of each opted-in model.
+func (a *Application) CloudAuth() *modelauth.Service { return a.cloudAuth }

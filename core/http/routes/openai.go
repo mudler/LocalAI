@@ -11,6 +11,7 @@ import (
 	"github.com/mudler/LocalAI/core/http/endpoints/openai"
 	"github.com/mudler/LocalAI/core/http/middleware"
 	"github.com/mudler/LocalAI/core/schema"
+	"github.com/mudler/LocalAI/core/services/cloudproxy"
 	compressionservice "github.com/mudler/LocalAI/core/services/compression"
 	"github.com/mudler/LocalAI/core/services/routing/pii"
 	"github.com/mudler/LocalAI/core/services/routing/piiadapter"
@@ -58,6 +59,7 @@ func RegisterOpenAIRoutes(app *echo.Echo,
 	)
 	chatHandler := openai.ChatEndpoint(application.ModelConfigLoader(), application.ModelLoader(), application.TemplatesEvaluator(), application.ApplicationConfig(), agentControl, application.LocalAIAssistant(), application.AddonToolProvider(), chatCompressor, application.AuthDB())
 	chatMiddleware := []echo.MiddlewareFunc{
+		cloudproxy.WithAuthorization(application.CloudAuth()),
 		nodeHeaderMiddleware,
 		usageMiddleware,
 		traceMiddleware,

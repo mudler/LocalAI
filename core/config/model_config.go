@@ -335,6 +335,10 @@ type ProxyConfig struct {
 	// wire format there is whatever the client sent.
 	Provider string `yaml:"provider,omitempty" json:"provider,omitempty"`
 
+	// OAuth selects an authorization flow independently of the upstream wire
+	// format. Credentials belong to a login and never enter model configuration.
+	OAuth string `yaml:"oauth,omitempty" json:"oauth,omitempty"`
+
 	// APIKey is a plaintext administrator-managed upstream credential.
 	// Mutually exclusive with APIKeyEnv and APIKeyFile.
 	APIKey string `yaml:"api_key,omitempty" json:"api_key,omitempty"`
@@ -403,11 +407,32 @@ func (p ProxyConfig) LogValue() slog.Value {
 	return slog.GroupValue(slog.String("mode", p.Mode), slog.String("provider", p.Provider))
 }
 
+const OpenAIResponsesURL = "https://api.openai.com/v1/responses"
+
 func (p ProxyConfig) validateCredentialSources() error {
 	sources := 0
 	for _, value := range []string{p.APIKey, p.APIKeyEnv, p.APIKeyFile} {
 		if value != "" {
 			sources++
+		}
+	}
+	if p.OAuth != "" {
+		if p.OAuth != ProxyProviderOpenAI {
+			return errors.New("proxy: unsupported OAuth provider")
+		}
+		if sources != 0 || p.Remote != "" {
+			return errors.New("proxy: OAuth cannot be combined with api_key, api_key_env, api_key_file or remote")
+		}
+		if p.Provider != "" && p.Provider != ProxyProviderOpenAI {
+			return errors.New("proxy: OpenAI OAuth requires the OpenAI provider")
+		}
+		if p.Mode != "" && p.Mode != ProxyModePassthrough {
+			return errors.New("proxy: OpenAI OAuth handles chat requests in passthrough mode")
+		}
+		switch p.UpstreamURL {
+		case "", OpenAIResponsesURL, "https://api.openai.com/v1/chat/completions":
+		default:
+			return errors.New("proxy: OpenAI OAuth requires the official OpenAI endpoint")
 		}
 	}
 	if sources > 1 {
@@ -2409,6 +2434,9 @@ func (c *ModelConfig) Validate() (bool, error) {
 		}
 	}
 
+	if c.Proxy.OAuth != "" && c.Backend != model.CloudProxyBackend {
+		return false, errors.New("proxy: OAuth requires the cloud-proxy backend")
+	}
 	if err := c.Proxy.validateCredentialSources(); err != nil {
 		return false, err
 	}
