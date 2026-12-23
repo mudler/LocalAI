@@ -2407,6 +2407,21 @@
       "localai_only": true,
       "env": "LLAMA_LOCALAI_NVFP4_MMVQ_GEOM",
       "hardware": "NVIDIA CUDA"
+    },
+    {
+      "key": "localai_mxfp4_gb10",
+      "target": "option",
+      "path": "options",
+      "option": "localai_mxfp4_gb10",
+      "type": "bool",
+      "default": "off",
+      "doc": "Experimental single-token MXFP4 expert projections on DGX Spark for NemoChonk Nano 95B-A7B. Off by default. A different summation order can change the generated text.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_MXFP4_GB10",
+      "hardware": "NVIDIA GB10",
+      "changes_output": true,
+      "quality": "The standalone test matched compact and indexed results across 28 layers with synthetic activations. Output differences against the standard kernel are unmeasured."
     }
   ],
   "groups": [
