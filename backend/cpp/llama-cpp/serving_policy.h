@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <cstdlib>
 #include <optional>
 #include <string>
 #include <vector>
@@ -473,7 +474,27 @@ inline int auto_mtp_pause_streams(const std::vector<drafter_kind> & drafters, bo
     return strix_vulkan && mtp ? strix_vulkan_mtp_max_streams : 0;
 }
 
-inline draft_ceiling auto_draft_ceiling(const std::vector<drafter_kind> & drafters) {
+// The MTP ceiling of automatic mode, and the wider one that LLAMA_LOCALAI_MTP_CEILING can ask for.
+// Qwen4-35B-A3B NVFP4 on NVIDIA Thor, greedy, one stream, 3 alternated rounds, 16 against 6: list +34%,
+// series +18%, code +16%, JSON +14%, tables equal, prose 4% slower in every round. On lists and series a
+// draft of 6 is accepted in full (5.9 of 5.9), so 6 binds there; 32 was slower than 16 on every text.
+// On the GB10 (same model and prompts) 16 was equal overall (lists +14%, code -10%, tables -8%) and
+// 8 was 4% slower in every round, so the default stays 6. A discrete GPU is not measured.
+constexpr int mtp_ceiling     = 6;
+constexpr int mtp_ceiling_max = 32;
+
+// The value of LLAMA_LOCALAI_MTP_CEILING: a whole number from 1 to mtp_ceiling_max is the MTP ceiling of
+// automatic mode on any device; anything else, or no value, keeps mtp_ceiling. spec_n_max still wins.
+inline int parse_mtp_ceiling_env(const char * v) {
+    if (v == nullptr || *v == '\0') {
+        return mtp_ceiling;
+    }
+    char * end = nullptr;
+    const long n = std::strtol(v, &end, 10);
+    return *end == '\0' && n >= 1 && n <= mtp_ceiling_max ? (int) n : mtp_ceiling;
+}
+
+inline draft_ceiling auto_draft_ceiling(const std::vector<drafter_kind> & drafters, int mtp_n_max = mtp_ceiling) {
     draft_ceiling c;
     for (const drafter_kind k : drafters) {
         switch (k) {
@@ -483,7 +504,7 @@ inline draft_ceiling auto_draft_ceiling(const std::vector<drafter_kind> & drafte
             case drafter_kind::mtp:
                 // No pause: with several streams the policy drafts a short fixed length
                 // while it pays (draft_policy.h, mode_params::multi_streams)
-                c.n_max = std::max(c.n_max, 6);
+                c.n_max = std::max(c.n_max, mtp_n_max);
                 c.p_min = 0.75f;
                 c.max_streams = 0;
                 break;

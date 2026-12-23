@@ -473,6 +473,13 @@ static void test_spec_mode() {
     EXPECT(!resolve_spec_adaptive(no, no, {k::mtp}) && !resolve_spec_adaptive(no, no, {k::draft_model, k::block}),
            "MTP and block drafters count as not measured for spec_adaptive");
     EXPECT(auto_draft_ceiling({k::mtp}).n_max == 6 && auto_draft_ceiling({k::mtp}).p_min == 0.75f, "MTP ceiling");
+    EXPECT(auto_draft_ceiling({k::mtp}, 16).n_max == 16 && auto_draft_ceiling({k::mtp}, 16).p_min == 0.75f, "wide MTP ceiling");
+    EXPECT(auto_draft_ceiling({k::draft_model}, 4).n_max == 16, "the MTP ceiling does not touch a draft model");
+    EXPECT(parse_mtp_ceiling_env(nullptr) == 6 && parse_mtp_ceiling_env("") == 6, "no MTP ceiling value keeps 6");
+    EXPECT(parse_mtp_ceiling_env("16") == 16 && parse_mtp_ceiling_env("1") == 1 && parse_mtp_ceiling_env("32") == 32,
+           "MTP ceiling values");
+    EXPECT(parse_mtp_ceiling_env("0") == 6 && parse_mtp_ceiling_env("33") == 6 && parse_mtp_ceiling_env("16x") == 6 &&
+           parse_mtp_ceiling_env("wide") == 6, "MTP ceiling rejects other values");
     EXPECT(auto_draft_ceiling({k::mtp}).max_streams == 0, "MTP is not paused: the policy guards many streams itself");
     EXPECT(auto_draft_ceiling({k::draft_model}).max_streams == 0, "a draft model is never paused by default");
     EXPECT(auto_keeps_mtp_pause({k::mtp}, true, 0.75f), "a model p_min above 0 keeps MTP at one stream");

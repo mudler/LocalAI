@@ -425,6 +425,12 @@ of requests, on any device. DFlash2 and the other
 drafters are not changed. Automatic is also what runs `LLAMA_LOCALAI_MTP_LOOKUP`,
 so the lookup is off with `LLAMA_LOCALAI_MTP_FIXED=1`.
 
+In Automatic, an MTP draft has at most 6 tokens. The environment variable
+`LLAMA_LOCALAI_MTP_CEILING` of the backend sets another limit from 1 to 32.
+A limit of 16 was faster on lists, code and JSON and 4% slower on prose
+(Qwen4-35B-A3B on NVIDIA Thor, one request). The lookup follows this limit.
+A `spec_n_max` that the model sets still wins.
+
 After the model loads, the editor shows what llama.cpp reported, for example
 **Automatic: up to 6 tokens**. Before the model loads, it asks you to load it.
 The report is the decision at load time. The choice between drafting and plain

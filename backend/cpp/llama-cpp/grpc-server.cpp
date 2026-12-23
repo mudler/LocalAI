@@ -2846,7 +2846,8 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
         bool p_min_auto = false;
         bool mtp_fixed_many = false;
         if (mode == serving_policy::spec_mode::automatic) {
-            const auto c = serving_policy::auto_draft_ceiling(drafters);
+            const auto c = serving_policy::auto_draft_ceiling(
+                drafters, serving_policy::parse_mtp_ceiling_env(std::getenv("LLAMA_LOCALAI_MTP_CEILING")));
             if (!spec_n_max_set && c.n_max > 0) {
                 params.speculative.draft.n_max = c.n_max;
                 ceiling = true;
