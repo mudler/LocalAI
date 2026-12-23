@@ -5,6 +5,7 @@ import (
 
 	"github.com/labstack/echo/v4"
 	"github.com/mudler/LocalAI/core/services/monitoring"
+	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
 
@@ -15,7 +16,13 @@ import (
 // @Success 200 {string} string "Prometheus metrics"
 // @Router /metrics [get]
 func LocalAIMetricsEndpoint() echo.HandlerFunc {
-	return echo.WrapHandler(promhttp.Handler())
+	// promhttp.Handler() gzips by itself, and the Compression middleware would
+	// gzip that body again. Leave compression to the middleware, so the HTTP
+	// compression setting governs this route too.
+	return echo.WrapHandler(promhttp.InstrumentMetricHandler(
+		prometheus.DefaultRegisterer,
+		promhttp.HandlerFor(prometheus.DefaultGatherer, promhttp.HandlerOpts{DisableCompression: true}),
+	))
 }
 
 type apiMiddlewareConfig struct {
