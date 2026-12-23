@@ -3,7 +3,7 @@ Adapted-by: rebased onto the merged upstream disk prompt cache (ggml-org/llama.c
 minimum token option of the hook is dropped in favour of upstream's.
 
 diff --git a/common/common.h b/common/common.h
-index 0e65d89..dc4a15a 100644
+index 0e65d895c..dc4a15aa1 100644
 --- a/common/common.h
 +++ b/common/common.h
 @@ -701,6 +701,15 @@ struct common_params {
@@ -23,7 +23,7 @@ index 0e65d89..dc4a15a 100644
      // llama-connect params
      bool        server_connect      = false;
 diff --git a/tools/server/server-common.cpp b/tools/server/server-common.cpp
-index 6ccf520..e22752c 100644
+index 6ccf52007..e22752c40 100644
 --- a/tools/server/server-common.cpp
 +++ b/tools/server/server-common.cpp
 @@ -844,6 +844,11 @@ std::string server_tokens::detokenize(const llama_context * ctx, bool special) c
@@ -73,7 +73,7 @@ index 6ccf520..e22752c 100644
          size_t idx = it->first;
          const mtmd::input_chunk_ptr & chunk = it->second;
 diff --git a/tools/server/server-common.h b/tools/server/server-common.h
-index 3fc319a..b2e2732 100644
+index 3fc319a7d..b2e2732d3 100644
 --- a/tools/server/server-common.h
 +++ b/tools/server/server-common.h
 @@ -173,6 +173,13 @@ struct server_tokens {
@@ -131,7 +131,7 @@ index 3fc319a..b2e2732 100644
      uint64_t n_files = 0;
      uint64_t size    = 0; // in bytes
 diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
-index 5fe0d36..3cd0da0 100644
+index 5fe0d36c0..3cd0da0de 100644
 --- a/tools/server/server-context.cpp
 +++ b/tools/server/server-context.cpp
 @@ -1241,6 +1241,16 @@ public:
@@ -268,7 +268,7 @@ index 5fe0d36..3cd0da0 100644
                          if (slot.task->params.stream) {
                              if (slot.task->params.return_progress) {
 diff --git a/tools/server/server-slot-sched.cpp b/tools/server/server-slot-sched.cpp
-index 4c5b980..062596f 100644
+index 4c5b980d8..062596fcf 100644
 --- a/tools/server/server-slot-sched.cpp
 +++ b/tools/server/server-slot-sched.cpp
 @@ -7,6 +7,8 @@
@@ -1037,7 +1037,7 @@ index 4c5b980..062596f 100644
  }
  
 diff --git a/tools/server/server-slot-sched.h b/tools/server/server-slot-sched.h
-index 3b905ac..649e09e 100644
+index 3b905ac67..649e09e38 100644
 --- a/tools/server/server-slot-sched.h
 +++ b/tools/server/server-slot-sched.h
 @@ -3,11 +3,20 @@
@@ -1061,7 +1061,7 @@ index 3b905ac..649e09e 100644
  #include <vector>
  
  // which prompt goes to which slot: slot prompt state, prompt cache and slot selection
-@@ -67,9 +76,25 @@ struct server_prompt {
+@@ -67,9 +76,27 @@ struct server_prompt {
      int32_t get_shareable_prefix(const server_tokens & input, bool exact) const;
  };
  
@@ -1079,6 +1079,8 @@ index 3b905ac..649e09e 100644
 +    size_t size()  const { return buf->size(); }
 +    bool   empty() const { return buf->empty(); }
 +    void   resize(size_t n) { buf->resize(n); }
++    void   assign(size_t n, uint8_t v) { buf->assign(n, v); }
++    bool   operator==(const server_state_buf & o) const { return *buf == *o.buf; }
 +};
 +
  struct server_prompt_data {

@@ -1,7 +1,7 @@
-diff --git a/tests/localai-pf-tests.inc b/tests/localai-pf-tests.inc
+diff --git a/tests/test-backend-ops/localai-pf-tests.inc b/tests/test-backend-ops/localai-pf-tests.inc
 index 1e0a049..6d84cd7 100644
---- a/tests/localai-pf-tests.inc
-+++ b/tests/localai-pf-tests.inc
+--- a/tests/test-backend-ops/localai-pf-tests.inc
++++ b/tests/test-backend-ops/localai-pf-tests.inc
 @@ -102,6 +102,64 @@ struct test_pf_rms_mul_q8 : public test_case {
      }
  };

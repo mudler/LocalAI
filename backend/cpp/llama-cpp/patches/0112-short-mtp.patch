@@ -5,7 +5,7 @@ When the drafter is idle, retain the next-token hidden states and
 use the CUDA greedy path without copying all logits.
 
 diff --git a/common/common.h b/common/common.h
-index 0a42134..3923676 100644
+index 0a4213446..39236767d 100644
 --- a/common/common.h
 +++ b/common/common.h
 @@ -709,6 +709,7 @@ struct common_params {
@@ -17,7 +17,7 @@ index 0a42134..3923676 100644
      bool    spec_auto_p_min     = false; // LocalAI: Automatic chose draft.p_min, so many-stream drafting may set it to 0
      int32_t spec_auto_len       = 0;     // LocalAI: draft.n_max set by the user: the many-stream draft length, 0 = the default
 diff --git a/ggml/src/ggml-cuda/ggml-cuda.cu b/ggml/src/ggml-cuda/ggml-cuda.cu
-index 7fe1d1a..106b5bf 100644
+index 7fe1d1a17..106b5bf19 100644
 --- a/ggml/src/ggml-cuda/ggml-cuda.cu
 +++ b/ggml/src/ggml-cuda/ggml-cuda.cu
 @@ -4275,6 +4275,13 @@ static ggml_backend_feature * ggml_backend_cuda_get_features(ggml_backend_reg_t
@@ -45,7 +45,7 @@ index 7fe1d1a..106b5bf 100644
          return (void *) localai_greedy::pick;
      }
 diff --git a/src/llama-context.cpp b/src/llama-context.cpp
-index 355dfe2..4b614fb 100644
+index 355dfe217..4b614fb3d 100644
 --- a/src/llama-context.cpp
 +++ b/src/llama-context.cpp
 @@ -2516,8 +2516,35 @@ static bool needs_raw_logits(const llama_ubatch & ubatch, const std::map<llama_s
@@ -95,7 +95,7 @@ index 355dfe2..4b614fb 100644
                          model.devices.size() == 1 && model.devices[0].dev == ggml_backend_get_device(backend_res) &&
                          std::none_of(cparams.embeddings_layer_inp.begin(), cparams.embeddings_layer_inp.end(),
 diff --git a/src/llama-ext.h b/src/llama-ext.h
-index 6fa2762..df78d41 100644
+index 6fa276256..df78d4120 100644
 --- a/src/llama-ext.h
 +++ b/src/llama-ext.h
 @@ -40,10 +40,13 @@ LLAMA_API bool llama_arch_supports_save(llm_arch arch);
@@ -113,7 +113,7 @@ index 6fa2762..df78d41 100644
      llama_token ids[8] = {};
  };
 diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
-index 1fdf801..79590fa 100644
+index 1fdf80137..79590fa45 100644
 --- a/tools/server/server-context.cpp
 +++ b/tools/server/server-context.cpp
 @@ -1778,6 +1778,13 @@ private:

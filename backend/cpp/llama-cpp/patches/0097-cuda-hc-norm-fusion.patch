@@ -107,7 +107,7 @@ index 4f1172f75..1cc436045 100644
          if (cgraph->nodes[i]->op != GGML_OP_MUL_MAT_ID) {
 diff --git a/ggml/src/ggml-cuda/localai-hc-norm.cu b/ggml/src/ggml-cuda/localai-hc-norm.cu
 new file mode 100644
-index 000000000..654e02d72
+index 000000000..37fb621e4
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-hc-norm.cu
 @@ -0,0 +1,384 @@
@@ -562,10 +562,10 @@ index 000000000..3bef6773c
 +// per (128 columns, token), column-block major
 +void ggml_cuda_hc_norm_quantize(ggml_backend_cuda_context & ctx, void * q8, cudaStream_t stream);
 diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
-index bfdc884d1..755cc93c4 100644
+index 70599480f..edfe737b9 100644
 --- a/ggml/src/ggml-cuda/localai-patch-report.cu
 +++ b/ggml/src/ggml-cuda/localai-patch-report.cu
-@@ -4,6 +4,7 @@
+@@ -5,6 +5,7 @@
  #include "localai-patch-report.cuh"
  #include "localai-mmq-stream-k-order.cuh" // 0010
  #include "localai-mmvq-geom.cuh"         // 0026
@@ -573,7 +573,7 @@ index bfdc884d1..755cc93c4 100644
  #include "localai-li-small-tile.cuh"     // 0096
  #include "localai-fa-ncols2.cuh"      // 0012
  #include "localai-pdl-stage.cuh"      // 0014
-@@ -143,6 +144,10 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
+@@ -142,6 +143,10 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
              localai_report_switch(out, first, "localai_li_small_tile",
                  localai_li_small_tile_enabled(id) ? "on" : "off");
  
@@ -581,9 +581,9 @@ index bfdc884d1..755cc93c4 100644
 +            localai_report_switch(out, first, "localai_hc_norm",
 +                !GGML_CUDA_CC_IS_NVIDIA(cc) ? "not_used" : localai_hc_norm_enabled(id) ? "on" : "off");
 +
-             // 0024 and 0025: short-row mat-vec, CUDA and HIP except RDNA. The 0024 device report
-             // shows eligibility. The launch also checks the weight shape on GPUs other than Thor.
+             // 0092: NVIDIA with MMA (Turing and newer), the same test as the fused write-back; on unless switched off.
              {
+                 const bool hw = GGML_CUDA_CC_IS_NVIDIA(cc) && cc >= GGML_CUDA_CC_TURING;
 diff --git a/ggml/src/ggml-cuda/mm.cu b/ggml/src/ggml-cuda/mm.cu
 index ab739452d..465d94553 100644
 --- a/ggml/src/ggml-cuda/mm.cu
@@ -609,10 +609,10 @@ index ab739452d..465d94553 100644
          return false;
      }
 diff --git a/ggml/src/ggml-cuda/mm.cuh b/ggml/src/ggml-cuda/mm.cuh
-index b039652c0..7acd7f690 100644
+index 1f78225df..e2efb30e8 100644
 --- a/ggml/src/ggml-cuda/mm.cuh
 +++ b/ggml/src/ggml-cuda/mm.cuh
-@@ -51,9 +51,10 @@ static constexpr __host__ __device__ bool ggml_cuda_mmq_fusion_supported(const g
+@@ -50,9 +50,10 @@ static constexpr __host__ __device__ bool ggml_cuda_mmq_fusion_supported(const g
          type == GGML_TYPE_NVFP4 || localai_mmq_fused_iq_type(type); // LocalAI: IQ2 and IQ3 types, off by a host check in fusion.cu
  }
  
@@ -625,7 +625,7 @@ index b039652c0..7acd7f690 100644
  bool ggml_cuda_should_use_mmq(enum ggml_type type, int cc, int64_t ne11, int64_t n_experts);
  
 diff --git a/ggml/src/ggml-cuda/mmq.cu b/ggml/src/ggml-cuda/mmq.cu
-index 1d372fee8..976bc76b4 100644
+index d7a911cae..2e8d576b7 100644
 --- a/ggml/src/ggml-cuda/mmq.cu
 +++ b/ggml/src/ggml-cuda/mmq.cu
 @@ -1,6 +1,7 @@
@@ -636,7 +636,7 @@ index 1d372fee8..976bc76b4 100644
  #include "localai-rdna35-q6k.cuh" // LocalAI: patch 0040
  #include "quantize.cuh"
  #include "mmid.cuh"
-@@ -172,10 +173,11 @@ static int ggml_cuda_mmq_get_J_best(
+@@ -178,10 +179,11 @@ static int ggml_cuda_mmq_get_J_best(
  
  void ggml_cuda_mul_mat_q(
          ggml_backend_cuda_context & ctx, const ggml_tensor * src0, const ggml_tensor * src1, const ggml_tensor * ids, ggml_tensor * dst,
@@ -649,7 +649,7 @@ index 1d372fee8..976bc76b4 100644
  
      // Fused gate/up/GLU: src0 is the up weight, dst the GLU output.
      // Fused scale (no gate): dst is the MUL_MAT whose attached weight scale is applied.
-@@ -292,7 +294,11 @@ void ggml_cuda_mul_mat_q(
+@@ -298,7 +300,11 @@ void ggml_cuda_mul_mat_q(
              const int64_t s11 = src1->nb[1] / ts_src1;
              const int64_t s12 = src1->nb[2] / ts_src1;
              const int64_t s13 = src1->nb[3] / ts_src1;

@@ -1,17 +1,19 @@
---- a/tests/test-backend-ops.cpp
-+++ b/tests/test-backend-ops.cpp
-@@ -23,6 +23,7 @@
+diff --git a/tests/test-backend-ops/main.cpp b/tests/test-backend-ops/main.cpp
+index 0714198..f030e6f 100644
+--- a/tests/test-backend-ops/main.cpp
++++ b/tests/test-backend-ops/main.cpp
+@@ -3,6 +3,7 @@
+ 
  #include <algorithm>
  #include <atomic>
- #include <array>
 +#include <cmath>
- #include <cfloat>
- #include <cinttypes>
- #include <cstdarg>
-@@ -18261,6 +18262,114 @@
+ #include <cstdio>
+ #include <cstdlib>
+ #include <cstring>
+@@ -683,6 +684,114 @@ static void usage(char ** argv) {
      printf("  %s perf -o 'MUL_MAT.*'\n", argv[0]);
  }
-
+ 
 +// Qwen4 MoE prefill. Keep this explicit because the full shape needs over a GiB
 +// and the reference must use the same CUDA quantization as the candidate.
 +static bool test_direct_pack(ggml_backend_t backend, int tokens) {
@@ -123,10 +125,10 @@
  int main(int argc, char ** argv) {
      test_mode mode = MODE_TEST;
      output_formats output_format = CONSOLE;
-@@ -18359,6 +18468,15 @@
+@@ -783,6 +892,15 @@ int main(int argc, char ** argv) {
          }
      }
-
+ 
 +    if (mode == MODE_TEST && op_names_filter && strcmp(op_names_filter, "LOCALAI_DIRECT_PACK") == 0) {
 +        if (!backend_filter || strncmp(backend_filter, "CUDA", 4) != 0) {
 +            fprintf(stderr, "select a CUDA backend with -b CUDA0\n");

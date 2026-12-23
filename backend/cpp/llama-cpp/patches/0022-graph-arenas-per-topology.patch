@@ -21,7 +21,7 @@ creating a scheduler for it made short prompts slower. 2 runs the pull request
 as it is. Drop this patch when the pin contains #31156.
 
 diff --git a/src/llama-context.cpp b/src/llama-context.cpp
-index 9deaf5b..f0fab70 100644
+index 9deaf5bc7..f0fab7010 100644
 --- a/src/llama-context.cpp
 +++ b/src/llama-context.cpp
 @@ -168,6 +168,16 @@ static const llm_fused_op_probe llm_fused_op_conv_2d_dw_probe = {
@@ -486,7 +486,7 @@ index 9deaf5b..f0fab70 100644
  
              auto * gf = model.build_graph(gparams);
 diff --git a/src/llama-context.h b/src/llama-context.h
-index 58366b9..a908e4f 100644
+index 58366b979..a908e4ffd 100644
 --- a/src/llama-context.h
 +++ b/src/llama-context.h
 @@ -264,7 +264,7 @@ private:
@@ -576,7 +576,7 @@ index 58366b9..a908e4f 100644
      ggml_backend_buffer_ptr buf_output;
  
 diff --git a/src/llama-graph.h b/src/llama-graph.h
-index 2ca94d1..f146927 100644
+index 2ca94d146..f146927e9 100644
 --- a/src/llama-graph.h
 +++ b/src/llama-graph.h
 @@ -1064,6 +1064,10 @@ public:

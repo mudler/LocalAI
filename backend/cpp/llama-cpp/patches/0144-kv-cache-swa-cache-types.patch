@@ -1,0 +1,726 @@
+Upstream-Author: ruanslv (@ruanslv)
+Upstream-PR: https://github.com/ggml-org/llama.cpp/pull/35154
+Upstream-Head: e09483ccbf39153b8b8825586cb5d0bf7006d7dc
+
+kv-cache: add --cache-type-k-swa and --cache-type-v-swa.
+
+Carry of ggml-org/llama.cpp#35154 (open): the sliding-window (SWA) layers of a
+model with SWA and full-attention layers, such as Muse Glimmer 1.5 and
+DeepSeek V4.1, can take their own K and V cache types, set apart from
+--cache-type-k and --cache-type-v. The patch is the whole pull request at the
+head named above, with its tests and docs, made against the new pin. Drop it
+when the pin contains #35154. See backend/cpp/llama-cpp/PATCHES.md.
+
+diff --git a/common/arg.cpp b/common/arg.cpp
+index 7c49358f9..7d7c33f72 100644
+--- a/common/arg.cpp
++++ b/common/arg.cpp
+@@ -2555,6 +2555,30 @@ common_params_context common_params_parser_init(common_params & params, llama_ex
+             params.cache_type_v = kv_cache_type_from_str(value);
+         }
+     ).set_env("LLAMA_ARG_CACHE_TYPE_V"));
++    add_opt(common_arg(
++        {"--cache-type-k-swa"}, "TYPE",
++        string_format(
++            "KV cache data type for K of the SWA layers, ignored by models without a separate SWA cache\n"
++            "allowed values: %s\n"
++            "(default: same as --cache-type-k)",
++            get_all_kv_cache_types().c_str()
++        ),
++        [](common_params & params, const std::string & value) {
++            params.cache_type_k_swa = kv_cache_type_from_str(value);
++        }
++    ).set_env("LLAMA_ARG_CACHE_TYPE_K_SWA"));
++    add_opt(common_arg(
++        {"--cache-type-v-swa"}, "TYPE",
++        string_format(
++            "KV cache data type for V of the SWA layers, ignored by models without a separate SWA cache\n"
++            "allowed values: %s\n"
++            "(default: same as --cache-type-v)",
++            get_all_kv_cache_types().c_str()
++        ),
++        [](common_params & params, const std::string & value) {
++            params.cache_type_v_swa = kv_cache_type_from_str(value);
++        }
++    ).set_env("LLAMA_ARG_CACHE_TYPE_V_SWA"));
+     add_opt(common_arg(
+         {"--hellaswag"},
+         "compute HellaSwag score over random tasks from datafile supplied with -f",
+diff --git a/common/common.cpp b/common/common.cpp
+index f62bfeb3c..c601561bf 100644
+--- a/common/common.cpp
++++ b/common/common.cpp
+@@ -2364,8 +2364,10 @@ struct llama_context_params common_context_params_to_llama(const common_params &
+     cparams.swa_full          = params.swa_full;
+     cparams.kv_unified        = params.kv_unified;
+ 
+-    cparams.type_k = params.cache_type_k;
+-    cparams.type_v = params.cache_type_v;
++    cparams.type_k     = params.cache_type_k;
++    cparams.type_v     = params.cache_type_v;
++    cparams.type_k_swa = params.cache_type_k_swa;
++    cparams.type_v_swa = params.cache_type_v_swa;
+ 
+     cparams.moe_cache_size      = params.moe_cache_size;
+     cparams.moe_cache_cpu_share = params.moe_cache_cpu_share;
+diff --git a/common/common.h b/common/common.h
+index 00e70944b..a1065f270 100644
+--- a/common/common.h
++++ b/common/common.h
+@@ -644,6 +644,9 @@ struct common_params {
+     ggml_type cache_type_k = GGML_TYPE_F16; // KV cache data type for the K
+     ggml_type cache_type_v = GGML_TYPE_F16; // KV cache data type for the V
+ 
++    ggml_type cache_type_k_swa = GGML_TYPE_COUNT; // KV cache data type for the K of the SWA layers, COUNT = same as cache_type_k
++    ggml_type cache_type_v_swa = GGML_TYPE_COUNT; // KV cache data type for the V of the SWA layers, COUNT = same as cache_type_v
++
+     size_t moe_cache_size      = 0;     // GPU cache size in bytes for the MoE experts kept in the CPU, split among the GPUs like the layers
+     size_t moe_cache_host_size = 0;     // host cache size in bytes for routed MoE experts read from the model files
+     float  moe_cache_cpu_share = 0.0f;  // share of the MoE cache misses computed on the CPU instead of uploaded
+diff --git a/common/speculative.cpp b/common/speculative.cpp
+index 84a490e90..ccabe4fd4 100644
+--- a/common/speculative.cpp
++++ b/common/speculative.cpp
+@@ -3289,8 +3289,10 @@ common_params common_base_params_to_speculative(const common_params & params) {
+         }
+     }
+ 
+-    result.cache_type_k  = params_spec.cache_type_k;
+-    result.cache_type_v  = params_spec.cache_type_v;
++    result.cache_type_k     = params_spec.cache_type_k;
++    result.cache_type_v     = params_spec.cache_type_v;
++    result.cache_type_k_swa = GGML_TYPE_COUNT;
++    result.cache_type_v_swa = GGML_TYPE_COUNT;
+     result.n_outputs_max = params.n_parallel;
+     result.n_outputs_max_per_seq = 1;
+ 
+diff --git a/docs/multi-gpu.md b/docs/multi-gpu.md
+index 0d9eea7c2..0d7a15e3e 100644
+--- a/docs/multi-gpu.md
++++ b/docs/multi-gpu.md
+@@ -43,6 +43,8 @@ Set with `--split-mode` / `-sm`.
+ | `-fa` | `--flash-attn` | `on` \| `off` \| `auto` | `auto` | Required when using `--split-mode tensor` and/or quantized V cache. Supported (and therefore enabled by default) for most combinations of models and backends. |
+ | `-ctk` | `--cache-type-k` | `f32` \| `f16` \| `bf16` \| `q8_0` \| `q4_0` \| ... | `f16` | KV cache type for K. |
+ | `-ctv` | `--cache-type-v` | same as `-ctk` | `f16` | KV cache type for V. |
++| | `--cache-type-k-swa` | same as `-ctk` | same as `-ctk` | KV cache type for K of the SWA layers. Ignored by models without a separate SWA cache. |
++| | `--cache-type-v-swa` | same as `-ctk` | same as `-ctv` | KV cache type for V of the SWA layers. Ignored by models without a separate SWA cache. |
+ | `-fit` | `--fit` | `on` \| `off` | `on` | Auto-fit unset args to device memory. **Not supported with `tensor`. You may need to manually set the `--ctx-size` to make the model fit.**  |
+ 
+ As for any CUDA program, the environment variable `CUDA_VISIBLE_DEVICES` can be used to control which GPUs to use for the CUDA backend: if you set it, llama.cpp only sees the specified GPUs. Use `--device` for selecting GPUs from among those visible to llama.cpp, this works for any backend.
+diff --git a/examples/training/finetune.cpp b/examples/training/finetune.cpp
+index 44b284391..fa87f8c01 100644
+--- a/examples/training/finetune.cpp
++++ b/examples/training/finetune.cpp
+@@ -38,6 +38,8 @@ int main(int argc, char ** argv) {
+         LOG_INF("%s: force changing v cache type to f32 due to a lack of f16 support for OUT_PROD\n", __func__);
+         params.cache_type_v = GGML_TYPE_F32;
+     }
++    params.cache_type_k_swa = GGML_TYPE_COUNT;
++    params.cache_type_v_swa = GGML_TYPE_COUNT;
+ 
+     llama_backend_init();
+     llama_numa_init(params.numa);
+diff --git a/include/llama.h b/include/llama.h
+index ee66e12bd..dc8671b85 100644
+--- a/include/llama.h
++++ b/include/llama.h
+@@ -409,6 +409,9 @@ extern "C" {
+         enum ggml_type type_k; // data type for K cache [EXPERIMENTAL]
+         enum ggml_type type_v; // data type for V cache [EXPERIMENTAL]
+ 
++        enum ggml_type type_k_swa; // data type for K cache of the SWA layers, GGML_TYPE_COUNT = same as type_k [EXPERIMENTAL]
++        enum ggml_type type_v_swa; // data type for V cache of the SWA layers, GGML_TYPE_COUNT = same as type_v [EXPERIMENTAL]
++
+         size_t moe_cache_size;      // device cache in bytes for the experts kept in host memory, split among the devices like the layers, 0 = disabled [EXPERIMENTAL]
+         float  moe_cache_cpu_share; // share of the MoE cache misses computed on the CPU instead of uploaded, 0 = all uploaded [EXPERIMENTAL]
+ 
+diff --git a/src/llama-context.cpp b/src/llama-context.cpp
+index 4bf5b613d..01037328e 100644
+--- a/src/llama-context.cpp
++++ b/src/llama-context.cpp
+@@ -590,12 +590,14 @@ llama_context::llama_context(
+     // init the memory module
+     if (!hparams.vocab_only) {
+         params_mem = {
+-            /*.type_k    =*/ params.type_k,
+-            /*.type_v    =*/ params.type_v,
+-            /*.swa_full  =*/ params.swa_full,
+-            /*.ctx_type  =*/ cparams.ctx_type,
+-            /*.mem_other =*/ llama_get_memory(cparams.ctx_other),
+-            /*.no_alloc  =*/ model.no_alloc(),
++            /*.type_k     =*/ params.type_k,
++            /*.type_v     =*/ params.type_v,
++            /*.type_k_swa =*/ params.type_k_swa,
++            /*.type_v_swa =*/ params.type_v_swa,
++            /*.swa_full   =*/ params.swa_full,
++            /*.ctx_type   =*/ cparams.ctx_type,
++            /*.mem_other  =*/ llama_get_memory(cparams.ctx_other),
++            /*.no_alloc   =*/ model.no_alloc(),
+         };
+ 
+         memory.reset(model.create_memory(params_mem, cparams));
+@@ -706,7 +708,7 @@ llama_context::llama_context(
+         sched_reserve();
+ 
+         if (!cparams.flash_attn) {
+-            if (ggml_is_quantized(params.type_v)) {
++            if (ggml_is_quantized(params.type_v) || ggml_is_quantized(params.type_v_swa)) {
+                 throw std::runtime_error("quantized V cache was requested, but this requires Flash Attention");
+             }
+         }
+@@ -5239,6 +5241,8 @@ llama_context_params llama_context_default_params() {
+         /*.cb_eval_user_data           =*/ nullptr,
+         /*.type_k                      =*/ GGML_TYPE_F16,
+         /*.type_v                      =*/ GGML_TYPE_F16,
++        /*.type_k_swa                  =*/ GGML_TYPE_COUNT,
++        /*.type_v_swa                  =*/ GGML_TYPE_COUNT,
+         /*.moe_cache_size              =*/ 0,
+         /*.moe_cache_cpu_share         =*/ 0.0f,
+         /*.kv_offload_dir              =*/ nullptr,
+@@ -5297,12 +5301,32 @@ llama_context * llama_init_from_model(
+         }
+     }
+ 
+-    if ((model->hparams.is_mla() || model->arch == LLM_ARCH_DEEPSEEK4 || model->arch == LLM_ARCH_DEEPSEEK41) && params.type_k != params.type_v) {
+-        LLAMA_LOG_ERROR("%s: model does not support different K (%s) and V (%s) cache types\n", __func__, ggml_type_name(params.type_k), ggml_type_name(params.type_v));
+-        return nullptr;
++    if (!model->hparams.is_swa_any() && (params.type_k_swa != GGML_TYPE_COUNT || params.type_v_swa != GGML_TYPE_COUNT)) {
++        LLAMA_LOG_WARN("%s: the model has no SWA layers - ignoring the SWA cache types\n", __func__);
++        params.type_k_swa = GGML_TYPE_COUNT;
++        params.type_v_swa = GGML_TYPE_COUNT;
++    }
++
++    if (params.type_k_swa == GGML_TYPE_COUNT) {
++        params.type_k_swa = params.type_k;
++    }
++    if (params.type_v_swa == GGML_TYPE_COUNT) {
++        params.type_v_swa = params.type_v;
++    }
++
++    if (model->hparams.is_mla() || model->arch == LLM_ARCH_DEEPSEEK4 || model->arch == LLM_ARCH_DEEPSEEK41) {
++        if (params.type_k != params.type_v) {
++            LLAMA_LOG_ERROR("%s: model does not support different K (%s) and V (%s) cache types\n", __func__, ggml_type_name(params.type_k), ggml_type_name(params.type_v));
++            return nullptr;
++        }
++        if (params.type_k_swa != params.type_v_swa) {
++            LLAMA_LOG_ERROR("%s: model does not support different SWA K (%s) and V (%s) cache types\n", __func__, ggml_type_name(params.type_k_swa), ggml_type_name(params.type_v_swa));
++            return nullptr;
++        }
+     }
+ 
+-    const bool fp8_cache = params.type_k == GGML_TYPE_F8_E4M3 || params.type_v == GGML_TYPE_F8_E4M3;
++    const bool fp8_cache = params.type_k == GGML_TYPE_F8_E4M3 || params.type_v == GGML_TYPE_F8_E4M3 ||
++                           params.type_k_swa == GGML_TYPE_F8_E4M3 || params.type_v_swa == GGML_TYPE_F8_E4M3;
+     // Direct cache consumers do not use the shared attention scaling helpers.
+     if (fp8_cache && (model->hparams.is_mla() ||
+             model->arch == LLM_ARCH_DEEPSEEK32 ||
+@@ -5341,7 +5365,7 @@ llama_context * llama_init_from_model(
+         }
+     }
+ 
+-    if (ggml_is_quantized(params.type_v) && params.flash_attn_type != LLAMA_FLASH_ATTN_TYPE_ENABLED) {
++    if ((ggml_is_quantized(params.type_v) || ggml_is_quantized(params.type_v_swa)) && params.flash_attn_type != LLAMA_FLASH_ATTN_TYPE_ENABLED) {
+         if (params.flash_attn_type == LLAMA_FLASH_ATTN_TYPE_AUTO) {
+             LLAMA_LOG_INFO("%s: enabling flash_attn since it is required for quantized V cache\n", __func__);
+             params.flash_attn_type = LLAMA_FLASH_ATTN_TYPE_ENABLED;
+@@ -5352,23 +5376,21 @@ llama_context * llama_init_from_model(
+         }
+     }
+ 
+-    if (params.flash_attn_type != LLAMA_FLASH_ATTN_TYPE_DISABLED && ggml_is_quantized(params.type_k)) {
+-        const uint32_t blck_size = ggml_blck_size(params.type_k);
++    if (params.flash_attn_type != LLAMA_FLASH_ATTN_TYPE_DISABLED) {
+         for (uint32_t il = 0; il < model->hparams.n_layer(); ++il) {
+-            if (model->hparams.n_embd_head_k(il) % blck_size != 0) {
+-                LLAMA_LOG_ERROR("%s: K cache type %s with block size %u does not divide n_embd_head_k=%u\n",
+-                    __func__, ggml_type_name(params.type_k), blck_size, model->hparams.n_embd_head_k(il));
++            const bool is_swa = model->hparams.is_swa(il);
++
++            const ggml_type type_k = is_swa ? params.type_k_swa : params.type_k;
++            const ggml_type type_v = is_swa ? params.type_v_swa : params.type_v;
++
++            if (model->hparams.n_embd_head_k(il) % ggml_blck_size(type_k) != 0) {
++                LLAMA_LOG_ERROR("%s: K cache type %s with block size %" PRId64 " does not divide n_embd_head_k=%u\n",
++                    __func__, ggml_type_name(type_k), ggml_blck_size(type_k), model->hparams.n_embd_head_k(il));
+                 return nullptr;
+             }
+-        }
+-    }
+-
+-    if (params.flash_attn_type != LLAMA_FLASH_ATTN_TYPE_DISABLED && ggml_is_quantized(params.type_v)) {
+-        const uint32_t blck_size = ggml_blck_size(params.type_v);
+-        for (uint32_t il = 0; il < model->hparams.n_layer(); ++il) {
+-            if (model->hparams.n_embd_head_v(il) % blck_size != 0) {
+-                LLAMA_LOG_ERROR("%s: V cache type %s with block size %u does not divide n_embd_head_v=%u\n",
+-                    __func__, ggml_type_name(params.type_v), blck_size, model->hparams.n_embd_head_v(il));
++            if (model->hparams.n_embd_head_v(il) % ggml_blck_size(type_v) != 0) {
++                LLAMA_LOG_ERROR("%s: V cache type %s with block size %" PRId64 " does not divide n_embd_head_v=%u\n",
++                    __func__, ggml_type_name(type_v), ggml_blck_size(type_v), model->hparams.n_embd_head_v(il));
+                 return nullptr;
+             }
+         }
+diff --git a/src/llama-kv-cache-dsa-iswa.cpp b/src/llama-kv-cache-dsa-iswa.cpp
+index dda6bcb18..e0c0708a5 100644
+--- a/src/llama-kv-cache-dsa-iswa.cpp
++++ b/src/llama-kv-cache-dsa-iswa.cpp
+@@ -16,6 +16,8 @@ llama_kv_cache_dsa_iswa::llama_kv_cache_dsa_iswa(
+                      bool   no_alloc,
+                 ggml_type   type_k,
+                 ggml_type   type_v,
++                ggml_type   type_k_swa,
++                ggml_type   type_v_swa,
+                      bool   v_trans,
+                      bool   offload,
+                      bool   swa_full,
+@@ -72,7 +74,7 @@ llama_kv_cache_dsa_iswa::llama_kv_cache_dsa_iswa(
+     LLAMA_LOG_INFO("%s: creating SWA KV cache, size = %u cells\n", __func__, size_swa);
+ 
+     kv_swa = std::make_unique<llama_kv_cache>(
+-            model, no_alloc, hparams, type_k, type_v,
++            model, no_alloc, hparams, type_k_swa, type_v_swa,
+             v_trans, offload, unified, size_swa, n_seq_max,
+             hparams.n_swa, hparams.swa_type, nullptr, filter_swa, reuse, nullptr);
+ }
+diff --git a/src/llama-kv-cache-dsa-iswa.h b/src/llama-kv-cache-dsa-iswa.h
+index 8a55ecfee..f4acbc548 100644
+--- a/src/llama-kv-cache-dsa-iswa.h
++++ b/src/llama-kv-cache-dsa-iswa.h
+@@ -17,6 +17,8 @@ public:
+                          bool   no_alloc,
+                     ggml_type   type_k,
+                     ggml_type   type_v,
++                    ggml_type   type_k_swa,
++                    ggml_type   type_v_swa,
+                          bool   v_trans,
+                          bool   offload,
+                          bool   swa_full,
+diff --git a/src/llama-kv-cache-dsv4.cpp b/src/llama-kv-cache-dsv4.cpp
+index 466afa65b..86d4a88dc 100644
+--- a/src/llama-kv-cache-dsv4.cpp
++++ b/src/llama-kv-cache-dsv4.cpp
+@@ -1229,6 +1229,8 @@ llama_kv_cache_dsv4::llama_kv_cache_dsv4(
+                      bool   no_alloc,
+                 ggml_type   type_k,
+                 ggml_type   type_v,
++                ggml_type   type_k_swa,
++                ggml_type   type_v_swa,
+                      bool   v_trans,
+                      bool   offload,
+                      bool   swa_full,
+@@ -1271,7 +1273,7 @@ llama_kv_cache_dsv4::llama_kv_cache_dsv4(
+     dsv4_make_k_only(hparams_raw);
+ 
+     kv_raw = std::make_unique<llama_kv_cache_iswa>(
+-            model, no_alloc, hparams_raw, type_k, type_v,
++            model, no_alloc, hparams_raw, type_k, type_v, type_k_swa, type_v_swa,
+             v_trans, offload, swa_full, unified_raw, kv_size, n_seq_max, n_ubatch,
+             nullptr, filter_raw, reuse, nullptr);
+ 
+diff --git a/src/llama-kv-cache-dsv4.h b/src/llama-kv-cache-dsv4.h
+index c22ca1ab6..a41084727 100644
+--- a/src/llama-kv-cache-dsv4.h
++++ b/src/llama-kv-cache-dsv4.h
+@@ -94,6 +94,8 @@ public:
+                          bool   no_alloc,
+                     ggml_type   type_k,
+                     ggml_type   type_v,
++                    ggml_type   type_k_swa,
++                    ggml_type   type_v_swa,
+                          bool   v_trans,
+                          bool   offload,
+                          bool   swa_full,
+diff --git a/src/llama-kv-cache-iswa.cpp b/src/llama-kv-cache-iswa.cpp
+index 8ce8e0165..6ba77536a 100644
+--- a/src/llama-kv-cache-iswa.cpp
++++ b/src/llama-kv-cache-iswa.cpp
+@@ -16,6 +16,8 @@ llama_kv_cache_iswa::llama_kv_cache_iswa(
+                      bool   no_alloc,
+                 ggml_type   type_k,
+                 ggml_type   type_v,
++                ggml_type   type_k_swa,
++                ggml_type   type_v_swa,
+                      bool   v_trans,
+                      bool   offload,
+                      bool   swa_full,
+@@ -27,7 +29,8 @@ llama_kv_cache_iswa::llama_kv_cache_iswa(
+     const layer_filter_cb & filter,
+     const  layer_reuse_cb & reuse,
+     const  layer_share_cb & share) :
+-    llama_kv_cache_iswa(model, no_alloc, model.hparams, type_k, type_v, v_trans, offload, swa_full, unified,
++    llama_kv_cache_iswa(model, no_alloc, model.hparams, type_k, type_v, type_k_swa, type_v_swa,
++            v_trans, offload, swa_full, unified,
+             kv_size, n_seq_max, n_ubatch, mem_other, filter, reuse, share) {
+ }
+ 
+@@ -37,6 +40,8 @@ llama_kv_cache_iswa::llama_kv_cache_iswa(
+       const llama_hparams & hparams,
+                 ggml_type   type_k,
+                 ggml_type   type_v,
++                ggml_type   type_k_swa,
++                ggml_type   type_v_swa,
+                      bool   v_trans,
+                      bool   offload,
+                      bool   swa_full,
+@@ -100,7 +105,7 @@ llama_kv_cache_iswa::llama_kv_cache_iswa(
+     LLAMA_LOG_INFO("%s: creating     SWA KV cache, size = %u cells\n", __func__, size_swa);
+ 
+     kv_swa = std::make_unique<llama_kv_cache>(
+-            model, no_alloc, hparams, type_k, type_v,
++            model, no_alloc, hparams, type_k_swa, type_v_swa,
+             v_trans, offload, unified, size_swa, n_seq_max,
+             hparams.n_swa, hparams.swa_type, mem_other_swa, filter_swa, reuse, share);
+ }
+diff --git a/src/llama-kv-cache-iswa.h b/src/llama-kv-cache-iswa.h
+index 65aba2af7..1bd7b86ce 100644
+--- a/src/llama-kv-cache-iswa.h
++++ b/src/llama-kv-cache-iswa.h
+@@ -18,6 +18,8 @@ public:
+                          bool   no_alloc,
+                     ggml_type   type_k,
+                     ggml_type   type_v,
++                    ggml_type   type_k_swa,
++                    ggml_type   type_v_swa,
+                          bool   v_trans,
+                          bool   offload,
+                          bool   swa_full,
+@@ -36,6 +38,8 @@ public:
+           const llama_hparams & hparams,
+                     ggml_type   type_k,
+                     ggml_type   type_v,
++                    ggml_type   type_k_swa,
++                    ggml_type   type_v_swa,
+                          bool   v_trans,
+                          bool   offload,
+                          bool   swa_full,
+diff --git a/src/llama-memory-hybrid-iswa.cpp b/src/llama-memory-hybrid-iswa.cpp
+index 569a09ee2..f25aedb38 100644
+--- a/src/llama-memory-hybrid-iswa.cpp
++++ b/src/llama-memory-hybrid-iswa.cpp
+@@ -14,6 +14,8 @@ llama_memory_hybrid_iswa::llama_memory_hybrid_iswa(
+                             /* attn */
+                 ggml_type   type_k,
+                 ggml_type   type_v,
++                ggml_type   type_k_swa,
++                ggml_type   type_v_swa,
+                      bool   v_trans,
+                      bool   swa_full,
+                  uint32_t   kv_size,
+@@ -36,6 +38,8 @@ llama_memory_hybrid_iswa::llama_memory_hybrid_iswa(
+         no_alloc,
+         type_k,
+         type_v,
++        type_k_swa,
++        type_v_swa,
+         v_trans,
+         offload,
+         swa_full,
+diff --git a/src/llama-memory-hybrid-iswa.h b/src/llama-memory-hybrid-iswa.h
+index 52c885ac9..83ccc3290 100644
+--- a/src/llama-memory-hybrid-iswa.h
++++ b/src/llama-memory-hybrid-iswa.h
+@@ -24,6 +24,8 @@ public:
+                             /* attn */
+                 ggml_type   type_k,
+                 ggml_type   type_v,
++                ggml_type   type_k_swa,
++                ggml_type   type_v_swa,
+                      bool   v_trans,
+                      bool   swa_full,
+                  uint32_t   kv_size,
+diff --git a/src/llama-memory.h b/src/llama-memory.h
+index 5c886e96a..cf2c16d63 100644
+--- a/src/llama-memory.h
++++ b/src/llama-memory.h
+@@ -19,6 +19,8 @@ struct llama_memory_params {
+     // kv cache
+     ggml_type type_k;
+     ggml_type type_v;
++    ggml_type type_k_swa;
++    ggml_type type_v_swa;
+ 
+     // use full-size SWA cache
+     bool swa_full;
+diff --git a/src/llama-model.cpp b/src/llama-model.cpp
+index 83512bed6..31e99ffcd 100644
+--- a/src/llama-model.cpp
++++ b/src/llama-model.cpp
+@@ -3170,6 +3170,8 @@ llama_memory_i * llama_model::create_memory(const llama_memory_params & params,
+             /* no_alloc          */ params.no_alloc,
+             /* attn_type_k       */ params.type_k,
+             /* attn_type_v       */ params.type_v,
++            /* attn_type_k_swa   */ params.type_k_swa,
++            /* attn_type_v_swa   */ params.type_v_swa,
+             /* attn_v_trans      */ !cparams.flash_attn,
+             /* attn_swa_full     */ params.swa_full,
+             /* attn_kv_size      */ cparams.n_ctx_seq,
+@@ -3264,6 +3266,8 @@ llama_memory_i * llama_model::create_memory_attn(const llama_memory_params & par
+                 params.no_alloc,
+                 params.type_k,
+                 params.type_v,
++                params.type_k_swa,
++                params.type_v_swa,
+                 !cparams.flash_attn,
+                 cparams.offload_kqv,
+                 params.swa_full,
+diff --git a/src/models/deepseek4.cpp b/src/models/deepseek4.cpp
+index 599a02a34..2f036a46d 100644
+--- a/src/models/deepseek4.cpp
++++ b/src/models/deepseek4.cpp
+@@ -188,6 +188,8 @@ llama_memory_i * llama_model_deepseek4::create_memory(const llama_memory_params
+                 params.no_alloc,
+                 params.type_k,
+                 params.type_v,
++                params.type_k_swa,
++                params.type_v_swa,
+                 !cparams.flash_attn,
+                 cparams.offload_kqv,
+                 params.swa_full,
+@@ -201,11 +203,23 @@ llama_memory_i * llama_model_deepseek4::create_memory(const llama_memory_params
+                 nullptr);
+     }
+ 
++    ggml_type type_k_swa = params.type_k_swa;
++    ggml_type type_v_swa = params.type_v_swa;
++
++    // the V4 graph concatenates the raw and the compressed KV as they are, V4.1 casts them to the same type
++    if (arch == LLM_ARCH_DEEPSEEK4 && type_k_swa != params.type_k) {
++        LLAMA_LOG_WARN("%s: ignoring the SWA cache type %s, using %s\n", __func__, ggml_type_name(type_k_swa), ggml_type_name(params.type_k));
++        type_k_swa = params.type_k;
++        type_v_swa = params.type_v;
++    }
++
+     return new llama_kv_cache_dsv4(
+             *this,
+             params.no_alloc,
+             params.type_k,
+             params.type_v,
++            type_k_swa,
++            type_v_swa,
+             !cparams.flash_attn,
+             cparams.offload_kqv,
+             params.swa_full,
+diff --git a/src/models/dflash.cpp b/src/models/dflash.cpp
+index a264f1247..c7b308a5d 100644
+--- a/src/models/dflash.cpp
++++ b/src/models/dflash.cpp
+@@ -160,6 +160,8 @@ llama_memory_i * llama_model_dflash::create_memory(const llama_memory_params & p
+                 params.no_alloc,
+                 params.type_k,
+                 params.type_v,
++                params.type_k_swa,
++                params.type_v_swa,
+                 !cparams.flash_attn,
+                 cparams.offload_kqv,
+                 params.swa_full,
+diff --git a/src/models/dots3note.cpp b/src/models/dots3note.cpp
+index b7de81639..20e872362 100644
+--- a/src/models/dots3note.cpp
++++ b/src/models/dots3note.cpp
+@@ -185,6 +185,8 @@ llama_memory_i * llama_model_dots3note::create_memory(const llama_memory_params
+             params.no_alloc,
+             params.type_k,
+             params.type_v,
++            params.type_k_swa,
++            params.type_v_swa,
+             !cparams.flash_attn,
+             cparams.offload_kqv,
+             params.swa_full,
+diff --git a/src/models/hy-v4-flash.cpp b/src/models/hy-v4-flash.cpp
+index 686b7468a..acafaffc6 100644
+--- a/src/models/hy-v4-flash.cpp
++++ b/src/models/hy-v4-flash.cpp
+@@ -486,6 +486,8 @@ llama_memory_i * llama_model_hy_v4_flash::create_memory(const llama_memory_param
+             params.no_alloc,
+             params.type_k,
+             params.type_v,
++            params.type_k_swa,
++            params.type_v_swa,
+             !cparams.flash_attn,
+             cparams.offload_kqv,
+             params.swa_full,
+diff --git a/tests/llama-context/cases-kv.cpp b/tests/llama-context/cases-kv.cpp
+index c0673ef52..be15ecb33 100644
+--- a/tests/llama-context/cases-kv.cpp
++++ b/tests/llama-context/cases-kv.cpp
+@@ -852,6 +852,58 @@ struct case_comp_padding : ctx_test {
+     }
+ };
+ 
++struct case_swa_type : ctx_test {
++    const char * name() const override { return "swa_type"; }
++
++    const char * description() const override {
++        return "the SWA layers use their own KV cache types, models without a separate SWA cache ignore them";
++    }
++
++    case_result run(model_run & mr) const override {
++        const auto n_ctx_mem = [](llama_context * ctx) {
++            size_t res = 0;
++            for (const auto & [_, data] : llama_get_memory_breakdown(ctx)) {
++                res += data.context;
++            }
++            return res;
++        };
++
++        ctx_opts opts;
++        opts.n_ctx  = 512;
++        opts.type_k = GGML_TYPE_F16;
++        opts.type_v = GGML_TYPE_F16;
++
++        auto ctx_base = mr.ctx(opts);
++        CTX_REQUIRE(ctx_base, "failed to create the context");
++
++        opts.type_k_swa = GGML_TYPE_F32;
++        opts.type_v_swa = GGML_TYPE_F32;
++
++        auto ctx_swa = mr.ctx(opts);
++        CTX_REQUIRE(ctx_swa, "failed to create the context with F32 SWA cache types");
++
++        if (llama_get_memory(ctx_swa.get()) == nullptr) {
++            return case_result::skip("the model has no memory");
++        }
++
++        char arch_name[64] = {};
++        llama_model_meta_val_str(mr.model, "general.architecture", arch_name, sizeof(arch_name));
++        const llm_arch arch = llama_arch_from_string(arch_name);
++
++        const bool has_swa_cache = (llama_model_n_swa(mr.model) > 0 && arch != LLM_ARCH_MOSHI) || arch == LLM_ARCH_DEEPSEEK41;
++
++        const size_t n_base = n_ctx_mem(ctx_base.get());
++        const size_t n_swa  = n_ctx_mem(ctx_swa.get());
++
++        CTX_REQUIRE(has_swa_cache ? n_swa > n_base : n_swa == n_base,
++                "unexpected KV cache size: " + std::to_string(n_base) + " -> " + std::to_string(n_swa) + " bytes");
++
++        CTX_REQUIRE(decode_gen(ctx_swa.get(), llama_vocab_n_tokens(llama_model_get_vocab(mr.model)), 0, 0, 32), "decode failed");
++
++        return case_result::pass();
++    }
++};
++
+ std::vector<ctx_test_ptr> make_kv_cases() {
+     std::vector<ctx_test_ptr> cases;
+ 
+@@ -869,6 +921,7 @@ std::vector<ctx_test_ptr> make_kv_cases() {
+     cases.push_back(std::make_unique<case_state_restore_fragmented>());
+     cases.push_back(std::make_unique<case_noalloc>());
+     cases.push_back(std::make_unique<case_comp_padding>());
++    cases.push_back(std::make_unique<case_swa_type>());
+ 
+     return cases;
+ }
+diff --git a/tests/llama-context/test-util.cpp b/tests/llama-context/test-util.cpp
+index e95ee7feb..a996b7410 100644
+--- a/tests/llama-context/test-util.cpp
++++ b/tests/llama-context/test-util.cpp
+@@ -382,6 +382,12 @@ llama_context_ptr make_ctx(llama_model * model, const common_params & params, co
+     if (opts.type_v != GGML_TYPE_COUNT) {
+         cparams.type_v = opts.type_v;
+     }
++    if (opts.type_k_swa != GGML_TYPE_COUNT) {
++        cparams.type_k_swa = opts.type_k_swa;
++    }
++    if (opts.type_v_swa != GGML_TYPE_COUNT) {
++        cparams.type_v_swa = opts.type_v_swa;
++    }
+ 
+     return init_ctx(model, cparams, opts.fill);
+ }
+diff --git a/tests/llama-context/test-util.h b/tests/llama-context/test-util.h
+index b4fc978d8..22f1ce9dc 100644
+--- a/tests/llama-context/test-util.h
++++ b/tests/llama-context/test-util.h
+@@ -119,6 +119,9 @@ struct ctx_opts {
+     ggml_type type_k = GGML_TYPE_COUNT; // COUNT = from params
+     ggml_type type_v = GGML_TYPE_COUNT; // COUNT = from params
+ 
++    ggml_type type_k_swa = GGML_TYPE_COUNT; // COUNT = from params
++    ggml_type type_v_swa = GGML_TYPE_COUNT; // COUNT = from params
++
+     uint8_t fill = 0; // fill the cache buffers with this byte, 0 = disabled
+ 
+     // a probe that expects the context to be refused should not report it as an error
+diff --git a/tests/test-kv-cache.cpp b/tests/test-kv-cache.cpp
+index f55260cab..12ba14306 100644
+--- a/tests/test-kv-cache.cpp
++++ b/tests/test-kv-cache.cpp
+@@ -71,21 +71,25 @@ int main() {
+                 model->hparams.n_embd_head_v_mla_impl = 4;
+             }
+ 
+-            for (ggml_type type_k : { GGML_TYPE_F16, GGML_TYPE_F8_E4M3 }) {
+-                for (ggml_type type_v : { GGML_TYPE_F16, GGML_TYPE_F8_E4M3 }) {
+-                    if (type_k == GGML_TYPE_F16 && type_v == GGML_TYPE_F16) {
+-                        continue;
+-                    }
+-                    auto params = llama_context_default_params();
+-                    params.type_k = type_k;
+-                    params.type_v = type_v;
+-                    errors.clear();
+-                    llama_context * ctx = llama_init_from_model(model.get(), params);
+-                    GGML_ASSERT(ctx == nullptr);
+-                    if (type_k == type_v || (!model->hparams.is_mla() && arch != LLM_ARCH_DEEPSEEK4 && arch != LLM_ARCH_DEEPSEEK41)) {
+-                        GGML_ASSERT(errors.find("FP8 cache is not supported for architecture") != std::string::npos);
+-                    } else {
+-                        GGML_ASSERT(errors.find("model does not support different K") != std::string::npos);
++            for (bool swa : { false, true }) {
++                model->hparams.is_swa_impl[0] = swa;
++
++                for (ggml_type type_k : { GGML_TYPE_F16, GGML_TYPE_F8_E4M3 }) {
++                    for (ggml_type type_v : { GGML_TYPE_F16, GGML_TYPE_F8_E4M3 }) {
++                        if (type_k == GGML_TYPE_F16 && type_v == GGML_TYPE_F16) {
++                            continue;
++                        }
++                        auto params = llama_context_default_params();
++                        (swa ? params.type_k_swa : params.type_k) = type_k;
++                        (swa ? params.type_v_swa : params.type_v) = type_v;
++                        errors.clear();
++                        llama_context * ctx = llama_init_from_model(model.get(), params);
++                        GGML_ASSERT(ctx == nullptr);
++                        if (type_k == type_v || (!model->hparams.is_mla() && arch != LLM_ARCH_DEEPSEEK4 && arch != LLM_ARCH_DEEPSEEK41)) {
++                            GGML_ASSERT(errors.find("FP8 cache is not supported for architecture") != std::string::npos);
++                        } else {
++                            GGML_ASSERT(errors.find(swa ? "model does not support different SWA K" : "model does not support different K") != std::string::npos);
++                        }
+                     }
+                 }
+             }
+diff --git a/tools/cli/README.md b/tools/cli/README.md
+index 8627ef378..1699f6c8b 100644
+--- a/tools/cli/README.md
++++ b/tools/cli/README.md
+@@ -52,6 +52,8 @@
+ | `--no-host` | bypass host buffer allowing extra buffers to be used<br/>(env: LLAMA_ARG_NO_HOST) |
+ | `-ctk, --cache-type-k TYPE` | KV cache data type for K<br/>allowed values: f32, f16, bf16, f8_e4m3, q8_0, q4_0, q4_1, iq4_nl, q5_0, q5_1<br/>(default: f16)<br/>(env: LLAMA_ARG_CACHE_TYPE_K) |
+ | `-ctv, --cache-type-v TYPE` | KV cache data type for V<br/>allowed values: f32, f16, bf16, f8_e4m3, q8_0, q4_0, q4_1, iq4_nl, q5_0, q5_1<br/>(default: f16)<br/>(env: LLAMA_ARG_CACHE_TYPE_V) |
++| `--cache-type-k-swa TYPE` | KV cache data type for K of the SWA layers, ignored by models without a separate SWA cache<br/>allowed values: f32, f16, bf16, f8_e4m3, q8_0, q4_0, q4_1, iq4_nl, q5_0, q5_1<br/>(default: same as --cache-type-k)<br/>(env: LLAMA_ARG_CACHE_TYPE_K_SWA) |
++| `--cache-type-v-swa TYPE` | KV cache data type for V of the SWA layers, ignored by models without a separate SWA cache<br/>allowed values: f32, f16, bf16, f8_e4m3, q8_0, q4_0, q4_1, iq4_nl, q5_0, q5_1<br/>(default: same as --cache-type-v)<br/>(env: LLAMA_ARG_CACHE_TYPE_V_SWA) |
+ | `-np, --parallel N` | number of parallel sequences to decode (default: 1)<br/>(env: LLAMA_ARG_N_PARALLEL) |
+ | `--rpc SERVERS` | comma-separated list of RPC servers (host:port)<br/>(env: LLAMA_ARG_RPC) |
+ | `-lm, --load-mode MODE` | model loading mode (default: auto)<br/>- auto: mmap, unless a device does not support it<br/>- none: no special loading mode<br/>- mmap: memory-map model (if mmap disabled, slower load but may reduce pageouts if not using mlock)<br/>- mlock: force system to keep model in RAM rather than swapping or compressing<br/>- mmap+mlock: mmap + force system to keep model in RAM rather than swapping or compressing<br/>- dio: use DirectIO if available<br/><br/>(env: LLAMA_ARG_LOAD_MODE) |
+diff --git a/tools/completion/README.md b/tools/completion/README.md
+index 3fc8b9777..7c23846aa 100644
+--- a/tools/completion/README.md
++++ b/tools/completion/README.md
+@@ -135,6 +135,8 @@ llama-completion.exe -m models\gemma-1.1-7b-it.Q4_K_M.gguf --ignore-eos -n -1
+ | `--no-host` | bypass host buffer allowing extra buffers to be used<br/>(env: LLAMA_ARG_NO_HOST) |
+ | `-ctk, --cache-type-k TYPE` | KV cache data type for K<br/>allowed values: f32, f16, bf16, f8_e4m3, q8_0, q4_0, q4_1, iq4_nl, q5_0, q5_1<br/>(default: f16)<br/>(env: LLAMA_ARG_CACHE_TYPE_K) |
+ | `-ctv, --cache-type-v TYPE` | KV cache data type for V<br/>allowed values: f32, f16, bf16, f8_e4m3, q8_0, q4_0, q4_1, iq4_nl, q5_0, q5_1<br/>(default: f16)<br/>(env: LLAMA_ARG_CACHE_TYPE_V) |
++| `--cache-type-k-swa TYPE` | KV cache data type for K of the SWA layers, ignored by models without a separate SWA cache<br/>allowed values: f32, f16, bf16, f8_e4m3, q8_0, q4_0, q4_1, iq4_nl, q5_0, q5_1<br/>(default: same as --cache-type-k)<br/>(env: LLAMA_ARG_CACHE_TYPE_K_SWA) |
++| `--cache-type-v-swa TYPE` | KV cache data type for V of the SWA layers, ignored by models without a separate SWA cache<br/>allowed values: f32, f16, bf16, f8_e4m3, q8_0, q4_0, q4_1, iq4_nl, q5_0, q5_1<br/>(default: same as --cache-type-v)<br/>(env: LLAMA_ARG_CACHE_TYPE_V_SWA) |
+ | `-np, --parallel N` | number of parallel sequences to decode (default: 1)<br/>(env: LLAMA_ARG_N_PARALLEL) |
+ | `--rpc SERVERS` | comma-separated list of RPC servers (host:port)<br/>(env: LLAMA_ARG_RPC) |
+ | `-lm, --load-mode MODE` | model loading mode (default: auto)<br/>- auto: mmap, unless a device does not support it<br/>- none: no special loading mode<br/>- mmap: memory-map model (if mmap disabled, slower load but may reduce pageouts if not using mlock)<br/>- mlock: force system to keep model in RAM rather than swapping or compressing<br/>- mmap+mlock: mmap + force system to keep model in RAM rather than swapping or compressing<br/>- dio: use DirectIO if available<br/><br/>(env: LLAMA_ARG_LOAD_MODE) |
+diff --git a/tools/server/README.md b/tools/server/README.md
+index c83fd24dc..249616518 100644
+--- a/tools/server/README.md
++++ b/tools/server/README.md
+@@ -70,6 +70,8 @@ For the full list of features, please refer to [server's changelog](https://gith
+ | `--no-host` | bypass host buffer allowing extra buffers to be used<br/>(env: LLAMA_ARG_NO_HOST) |
+ | `-ctk, --cache-type-k TYPE` | KV cache data type for K<br/>allowed values: f32, f16, bf16, f8_e4m3, q8_0, q4_0, q4_1, iq4_nl, q5_0, q5_1<br/>(default: f16)<br/>(env: LLAMA_ARG_CACHE_TYPE_K) |
+ | `-ctv, --cache-type-v TYPE` | KV cache data type for V<br/>allowed values: f32, f16, bf16, f8_e4m3, q8_0, q4_0, q4_1, iq4_nl, q5_0, q5_1<br/>(default: f16)<br/>(env: LLAMA_ARG_CACHE_TYPE_V) |
++| `--cache-type-k-swa TYPE` | KV cache data type for K of the SWA layers, ignored by models without a separate SWA cache<br/>allowed values: f32, f16, bf16, f8_e4m3, q8_0, q4_0, q4_1, iq4_nl, q5_0, q5_1<br/>(default: same as --cache-type-k)<br/>(env: LLAMA_ARG_CACHE_TYPE_K_SWA) |
++| `--cache-type-v-swa TYPE` | KV cache data type for V of the SWA layers, ignored by models without a separate SWA cache<br/>allowed values: f32, f16, bf16, f8_e4m3, q8_0, q4_0, q4_1, iq4_nl, q5_0, q5_1<br/>(default: same as --cache-type-v)<br/>(env: LLAMA_ARG_CACHE_TYPE_V_SWA) |
+ | `--rpc SERVERS` | comma-separated list of RPC servers (host:port)<br/>(env: LLAMA_ARG_RPC) |
+ | `-lm, --load-mode MODE` | model loading mode (default: auto)<br/>- auto: mmap, unless a device does not support it<br/>- none: no special loading mode<br/>- mmap: memory-map model (if mmap disabled, slower load but may reduce pageouts if not using mlock)<br/>- mlock: force system to keep model in RAM rather than swapping or compressing<br/>- mmap+mlock: mmap + force system to keep model in RAM rather than swapping or compressing<br/>- dio: use DirectIO if available<br/><br/>(env: LLAMA_ARG_LOAD_MODE) |
+ | `-lzm, --lazy-mode MODE` | on-demand reading of certain tensors, for example per-layer embeddings (default: auto)<br/>- on: read the rows of such tensors from disk on demand instead of keeping them resident (requires mmap)<br/>- auto: on, but only for tensors larger than 4 GiB<br/>- off: always keep them resident<br/>(env: LLAMA_ARG_LAZY_MODE) |

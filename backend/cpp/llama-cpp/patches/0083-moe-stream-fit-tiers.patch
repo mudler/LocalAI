@@ -539,7 +539,7 @@ index 000000000..1d352c55e
 +bool localai_moe_stream_fit(common_params & params, llama_model_params & mparams, llama_context_params & cparams,
 +        int64_t ram_avail, ggml_log_level log_level, localai_fit_report & r);
 diff --git a/src/llama-moe-cache.cpp b/src/llama-moe-cache.cpp
-index c6c9ea8d6..0472ab72b 100644
+index 43d6baa9f..9c9fc4064 100644
 --- a/src/llama-moe-cache.cpp
 +++ b/src/llama-moe-cache.cpp
 @@ -6,6 +6,7 @@
@@ -548,9 +548,9 @@ index c6c9ea8d6..0472ab72b 100644
  #include "llama-model.h"
 +#include "localai-moe-stream.h" // LocalAI: patches/0083
  
+ #include "ggml.h"
  #include "ggml-cpp.h"
- #include "ggml-cpu.h"
-@@ -1409,7 +1410,7 @@ struct llama_moe_cache::impl {
+@@ -1415,7 +1416,7 @@ struct llama_moe_cache::impl {
                  auto & d = devices.emplace_back();
                  d.backend   = backends[i];
                  d.buft      = bufts[i];

@@ -1,7 +1,7 @@
 Author: Ettore Di Giacinto <mudler@localai.io>
 
 diff --git a/common/common.cpp b/common/common.cpp
-index 7fd7cb1..fd78b1a 100644
+index 7fd7cb119..fd78b1a02 100644
 --- a/common/common.cpp
 +++ b/common/common.cpp
 @@ -2208,8 +2208,10 @@ struct llama_context_params common_context_params_to_llama(const common_params &
@@ -18,7 +18,7 @@ index 7fd7cb1..fd78b1a 100644
      cparams.n_outputs_max_per_seq = std::max(params.n_outputs_max_per_seq, 0);
      cparams.n_batch           = params.n_batch;
 diff --git a/common/common.h b/common/common.h
-index 57c1e6f..e6d7778 100644
+index 57c1e6f95..e6d7778bd 100644
 --- a/common/common.h
 +++ b/common/common.h
 @@ -491,6 +491,9 @@ struct common_params {
@@ -32,7 +32,7 @@ index 57c1e6f..e6d7778 100644
      int32_t n_outputs_max         =     0; // max outputs in a batch (0 = n_batch)
      int32_t n_outputs_max_per_seq =     1; // max outputs per sequence
 diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
-index 7907794..66c6073 100644
+index 7907794b1..66c6073a3 100644
 --- a/tools/server/server-context.cpp
 +++ b/tools/server/server-context.cpp
 @@ -64,6 +64,13 @@ static common_speculative_output_limits server_output_limits(const common_params
@@ -499,7 +499,7 @@ index 7907794..66c6073 100644
  
                  // prompt evaluated for next-token prediction
 diff --git a/tools/server/server-task.h b/tools/server/server-task.h
-index 76ef70b..4b3a372 100644
+index 76ef70b69..4b3a3722b 100644
 --- a/tools/server/server-task.h
 +++ b/tools/server/server-task.h
 @@ -13,11 +13,26 @@

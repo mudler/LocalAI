@@ -1,8 +1,8 @@
 # llama.cpp patches
 
 The backend pins `LLAMA_VERSION` in `Makefile` to llama.cpp commit
-`d01252fb5e5a67f1536cf58ee79f45c1c01a7a66`. Before the build, `prepare.sh`
-applies all 80 patches through `0149-cuda-nvfp4-mmvq-warp-per-row.patch` in filename order.
+`a1798caa4710c4e0a59bdad63f2e8aae69e1b65f`. Before the build, `prepare.sh`
+applies all 81 patches through `0149-cuda-nvfp4-mmvq-warp-per-row.patch` in filename order.
 If a patch fails to apply, the build stops.
 
 This file is for the maintainer who bumps llama.cpp and has to keep the
@@ -108,6 +108,7 @@ description. `patch` ignores all of it.
 | `0147-cuda-int8-dense-share-quant.patch` | CUDA, the int8 dense path of 0122 and 0146: a warp-per-token quantiser, the int8 image of an activation kept for the next matmul of the graph that reads the same tensor, a token tile of 64. The output is bit-identical to the output of 0122 and 0146 without it. `LLAMA_LOCALAI_INT8_DENSE_SHARE=0` quantises for every matmul, `LLAMA_LOCALAI_INT8_DENSE_BN=128` restores the 128 tile from 1024 tokens up, `LLAMA_LOCALAI_INT8_DENSE_QUANT=0` restores the block quantiser (all three for tests, not editor switches). Rules below. |
 | `0149-cuda-nvfp4-mmvq-warp-per-row.patch` | CUDA, NVFP4 expert matmul of one token (`MUL_MAT_ID` with `ncols_dst` 1, fused gate/up included): one warp reads one row of an expert matrix, where the upstream block of two or four warps shares a row group, so the weight reads reach more of the memory bandwidth. The sum of every row is added in the same order, so the output is bit-identical. Rows of 2048 columns or less only. Automatic when unset: on for GB10 and Jetson Thor, upstream geometry on every other GPU, the RTX 5090 included. `LLAMA_LOCALAI_NVFP4_MMVQ_GEOM=1` (`localai_nvfp4_mmvq_geom:true`) forces it on, `LLAMA_LOCALAI_NVFP4_MMVQ_GEOM=0` (`localai_nvfp4_mmvq_geom:false`) restores the upstream geometry. Rules below. |
 | `ggml-ext/core/localai-ext-switches.h` | The ggml extension (`ggml-ext/`, our own source files, not a patch) and its first operation `localai.hc.pre`, CUDA, prompt processing (32 tokens or more) of qwen4exp (Qwen4) models whose hyper-connection mix has split `hc_*_down` and `hc_*_inject` tensors (the public NVFP4 file). The model builder emits one node for the norm, the down and inject matmuls, the silu, the gate and the stream mix, in place of the upstream nodes. Output equal to the upstream nodes on GB10 and Jetson Thor (the arithmetic of 0097 and 0117 and the matmul of the MMQ path). Automatic when unset: on for NVIDIA GB10 and Jetson Thor. `LLAMA_LOCALAI_EXT_HC_PRE=0` (`localai_ext_hc_pre:false`) builds the upstream nodes, `LLAMA_LOCALAI_EXT_HC_PRE=1` (`localai_ext_hc_pre:true`) runs it on every NVIDIA GPU. Files with the merged `hc_*_down_inject` tensor keep 0097, 0116 and 0117 unless `LLAMA_LOCALAI_EXT_IMPL=hc.pre:new` asks for the new node. Rules below. |
+| `0144-kv-cache-swa-cache-types.patch` | Carry of ggml-org/llama.cpp#35154 (open, head `e09483ccbf39153b8b8825586cb5d0bf7006d7dc`): `--cache-type-k-swa` and `--cache-type-v-swa` give the sliding-window layers their own K and V cache types (Muse Glimmer 1.5, DeepSeek V4.1). The whole pull request with its tests and docs. **Drop it when the pin contains #35154.** |
 
 ## Runtime switches
 
@@ -511,6 +512,15 @@ build `test-backend-ops` with Metal and run `-o MUL_MAT_ID` and
 `-o FLASH_ATTN_EXT`. 0071 depends on the layout of the vec reduce buffer and
 the pad buffer order: a change there builds fine but gives wrong results, so
 run these tests after every bump that touches `ggml-metal-ops.cpp`.
+
+Since llama.cpp #35075 (pin e922afc6e) `tests/test-backend-ops.cpp` is a
+directory, `tests/test-backend-ops/`, with one file per group of ops
+(`gemm`, `conv`, `attention`, `recurrent`, `fusion`, `other`, plus
+`common.h` and `main.cpp`). The diffs in `patches/tests/` follow that layout:
+each names the group file that holds its cases, and the prefill-framework
+cases are in `tests/test-backend-ops/localai-pf-tests.inc`, included by
+`fusion.cpp`. The diffs build on each other: apply all of them in file name
+order, each with `patch -p1`, on the tree that `prepare.sh` made.
 
 ## MoE streaming backports (0080, 0081)
 
@@ -3531,7 +3541,6 @@ CUDA or HIP switch comes from the patch's own code.
 | 0014 `localai_pdl_stage` | `localai_pdl_stage_mode()`; runs where ggml uses PDL: NVIDIA, Hopper or newer, `GGML_CUDA_USE_PDL` in the build and a Hopper or newer kernel compiled (`ggml_cuda_highest_compiled_arch`) |
 | 0015 `localai_mmq_few_start` | `localai_mmq_few_start_enabled()`, then `localai_mmq_few_start_min_ncols()` asked with the upstream starts 2 and 9 for Q4_K, Q8_0, Q4_0 and Q6_K: on when it changes one of them for this GPU |
 | 0016 `localai_moe_group_small` | On CUDA and HIP, `localai_moe_group_small_types()`, a small accessor at the end of `mmvq.cu` that asks `localai_moe_group_small_enabled()` for every supported type; on Automatic the types go to `detail` |
-| 0024 `localai_split_gate`, 0025 `localai_small_k_inclusive` | their enable functions with the device index, on any GPU but RDNA (which does not take the `small_k` path); Automatic enables both on Thor. It also reports 0024 on for NVIDIA Ampere and newer, subject to the dense Q4_K, Q3_K or IQ4_XS shape test at dispatch |
 | 0026 `localai_mmvq_geom` | `localai_mmvq_geom_enabled()` on devices with a warp size of 32, as required by `localai_mmvq_geom_launch()` |
 | 0040, 0041 | their enable functions and `GGML_CUDA_CC_IS_RDNA3_5(cc)`, the test of their hooks in `mmq.cu` and `fattn.cu` |
 | 0097 `localai_hc_norm` | `localai_hc_norm_enabled()` on NVIDIA GPUs and on AMD RDNA3.5 (0124); other AMD GPUs report `not_used`. The MUSA build disables the matcher. |
@@ -6744,7 +6753,8 @@ symbols and the arithmetic lines of 1 and 3):
    in the adapter mirrors the checks).
 
 Tests: `apply-hooks.sh --tests` puts `tests/localai-ext-test-cases.inc` into
-`test-backend-ops`. It adds `LOCALAI_HC_PRE` (against the CPU reference, NMSE) and
+`tests/test-backend-ops/` and includes it from `other.cpp` (the file layout since
+llama.cpp #35075; run it after the diffs of `patches/tests/`). It adds `LOCALAI_HC_PRE` (against the CPU reference, NMSE) and
 `LOCALAI_HC_PRE_EXACT` (the node and the upstream nodes in one graph, with a second reader
 of the norm output so that 0097 leaves the upstream copy alone; every bit must be equal).
 Cases: merged and split, 32 to 4096 tokens, Q8_0, Q5_0, Q5_K, Q4_K, Q6_K and IQ4_NL

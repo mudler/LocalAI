@@ -195,7 +195,7 @@ index 000000000..ce1ab8e42
 +    return thor || info.cc == GGML_CUDA_CC_GB10;
 +}
 diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
-index c1d01049e..b00685e16 100644
+index 52bcad723..70599480f 100644
 --- a/ggml/src/ggml-cuda/localai-patch-report.cu
 +++ b/ggml/src/ggml-cuda/localai-patch-report.cu
 @@ -5,6 +5,7 @@
@@ -206,7 +206,7 @@ index c1d01049e..b00685e16 100644
  #include "localai-fa-ncols2.cuh"      // 0012
  #include "localai-pdl-stage.cuh"      // 0014
  #include "localai-mmq-few-start.cuh"  // 0015
-@@ -139,6 +140,10 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
+@@ -137,6 +138,10 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
              localai_report_switch(out, first, "localai_mmvq_geom",
                  info.devices[id].warp_size != 32 ? "not_used" : localai_mmvq_geom_enabled(id) ? "on" : "off");
  
@@ -214,6 +214,6 @@ index c1d01049e..b00685e16 100644
 +            localai_report_switch(out, first, "localai_li_small_tile",
 +                localai_li_small_tile_enabled(id) ? "on" : "off");
 +
-             // 0024 and 0025: short-row mat-vec, CUDA and HIP except RDNA. The 0024 device report
-             // shows eligibility. The launch also checks the weight shape on GPUs other than Thor.
+             // 0092: NVIDIA with MMA (Turing and newer), the same test as the fused write-back; on unless switched off.
              {
+                 const bool hw = GGML_CUDA_CC_IS_NVIDIA(cc) && cc >= GGML_CUDA_CC_TURING;

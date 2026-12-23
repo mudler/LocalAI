@@ -9,7 +9,7 @@ common_params::paged_serving is set, or prefill_budget > 0 for the budget.
 See backend/cpp/llama-cpp/PATCHES.md before re-porting this patch.
 
 diff --git a/common/common.h b/common/common.h
-index e6d7778..4eec5cb 100644
+index e6d7778bd..4eec5cbed 100644
 --- a/common/common.h
 +++ b/common/common.h
 @@ -685,6 +685,13 @@ struct common_params {
@@ -27,7 +27,7 @@ index e6d7778..4eec5cb 100644
      int32_t cache_ram_mib       = 8192;  // -1 = no limit, 0 - disable, 1 = 1 MiB, etc.
      bool    cache_ram_explicit  = false; // set by --cache-ram, decision models disable the cache otherwise
 diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
-index 66c6073..ba0a2dd 100644
+index 66c6073a3..ba0a2dd21 100644
 --- a/tools/server/server-context.cpp
 +++ b/tools/server/server-context.cpp
 @@ -1,4 +1,5 @@
