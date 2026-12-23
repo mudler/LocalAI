@@ -572,6 +572,9 @@ type RealtimeSessionOptions struct {
 	// session is fixed to the model of the handshake (the key's model list was
 	// checked for that name only), and it acts for no saved voice profile.
 	Client *RealtimeClient
+	// ModelCheck refuses a model the user may not switch the session to. Nil
+	// means no restriction.
+	ModelCheck func(model string) *auth.ModelDenied
 }
 
 // RealtimeClient is the paired client behind a realtime session.
@@ -632,6 +635,56 @@ func clientUpdateRefusal(session *Session, update *types.SessionUnion) error {
 	return nil
 }
 
+// realtimeModelCheck binds the model rules of the user of the handshake. It
+// keeps no echo.Context, because a WebRTC session outlives its request.
+func realtimeModelCheck(c echo.Context, application *application.Application) func(string) *auth.ModelDenied {
+	user := auth.GetUser(c)
+	if application == nil || application.AuthDB() == nil || user == nil || auth.ClientKey(c) != nil {
+		return nil
+	}
+	db := application.AuthDB()
+	return func(model string) *auth.ModelDenied { return auth.CheckUserModel(db, user, model) }
+}
+
+// userUpdateRefusal checks every model that a session.update switches to
+// against the rules of the user. The models the session already uses passed.
+func userUpdateRefusal(check func(string) *auth.ModelDenied, session *Session, update *types.SessionUnion) error {
+	if check == nil {
+		return nil
+	}
+	var current, named []string
+	if session.InputAudioTranscription != nil {
+		current = append(current, session.InputAudioTranscription.Model)
+	}
+	if session.ModelConfig != nil {
+		current = append(current, session.ModelConfig.Pipeline.Transcription)
+	}
+	if rt := update.Realtime; rt != nil {
+		if rt.Model != session.Model {
+			named = append(named, rt.Model)
+		}
+		if rt.Audio != nil && rt.Audio.Input != nil && rt.Audio.Input.Transcription != nil {
+			if m := rt.Audio.Input.Transcription.Model; !slices.Contains(current, m) {
+				named = append(named, m)
+			}
+		}
+	}
+	if tr := update.Transcription; tr != nil && tr.Audio != nil && tr.Audio.Input != nil && tr.Audio.Input.Transcription != nil {
+		if m := tr.Audio.Input.Transcription.Model; !slices.Contains(current, m) {
+			named = append(named, m)
+		}
+	}
+	for _, m := range named {
+		if m == "" || m == session.Model {
+			continue
+		}
+		if d := check(m); d != nil {
+			return d
+		}
+	}
+	return nil
+}
+
 // realtimeVoiceViewer is the voice profile viewer of a handshake: the
 // authenticated user, or the administrator when the server has no accounts.
 func realtimeVoiceViewer(c echo.Context) voiceprofile.Viewer {
@@ -661,6 +714,11 @@ func Realtime(application *application.Application) echo.HandlerFunc {
 				return auth.ClientModelDenialResponse(c, d)
 			}
 		}
+		// The session serves the model of the query, whatever else the request
+		// carries.
+		if d := auth.AuthorizeServedModel(c, c.QueryParam("model")); d != nil {
+			return auth.ModelDeniedResponse(c, d)
+		}
 		ws, err := upgrader.Upgrade(c.Response(), c.Request(), nil)
 		if err != nil {
 			return err
@@ -679,6 +737,7 @@ func Realtime(application *application.Application) echo.HandlerFunc {
 			VoiceViewer:      realtimeVoiceViewer(c),
 			User:             auth.GetUser(c),
 			Client:           realtimeClient(c),
+			ModelCheck:       realtimeModelCheck(c, application),
 		}
 
 		registerRealtime(application, model, opts)(ws)
@@ -1250,7 +1309,7 @@ func runRealtimeSession(application *application.Application, t Transport, model
 		case types.SessionUpdateEvent:
 			xlog.Debug("recv", "message", string(msg))
 
-			if err := clientUpdateRefusal(session, &e.Session); err != nil {
+			if err := errors.Join(clientUpdateRefusal(session, &e.Session), userUpdateRefusal(opts.ModelCheck, session, &e.Session)); err != nil {
 				sendError(t, "session_update_error", fmt.Sprintf("Failed to update session: %v", err), "", "")
 				continue
 			}

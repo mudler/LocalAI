@@ -21,6 +21,7 @@ import (
 	"github.com/mudler/LocalAI/core/application"
 	"github.com/mudler/LocalAI/core/backend"
 	"github.com/mudler/LocalAI/core/config"
+	"github.com/mudler/LocalAI/core/http/auth"
 	"github.com/mudler/LocalAI/core/http/middleware"
 	"github.com/mudler/LocalAI/core/schema"
 	"github.com/mudler/LocalAI/core/services/failover"
@@ -287,6 +288,12 @@ func AudioTransformStreamEndpoint(app *application.Application) echo.HandlerFunc
 		}
 		if ctrl.Model == "" {
 			sendWSError(ws, "session.update missing model")
+			return nil
+		}
+
+		// The model is named in this message, after the global middlewares.
+		if d := auth.AuthorizeServedModel(c, ctrl.Model); d != nil {
+			sendWSError(ws, d.Message)
 			return nil
 		}
 
