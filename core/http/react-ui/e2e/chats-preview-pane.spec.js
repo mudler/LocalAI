@@ -414,8 +414,8 @@ test('on a phone every view fits the bottom sheet without a sideways scroll of t
     if (/\.(pdf|png)$/.test(name)) {
       const viewer = page.getByTestId('file-viewer')
       await expect(viewer.getByRole('heading', { name })).toBeVisible()
-      const full = await viewer.boundingBox()
-      expect(full.width).toBe(390)
+      // The viewer opens with an animation, so wait for its final width.
+      await expect.poll(async () => (await viewer.boundingBox()).width).toBe(390)
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
       await shot(page, `phone-${name.replace('.', '-')}`)
       await page.keyboard.press('Escape')
