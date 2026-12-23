@@ -3,6 +3,7 @@ import { preloadRoute } from '../router'
 import {
   offerHandoff, peekHandoff, clearHandoff, handoffSeed, withHandoff, whenArrived, markArrived,
 } from '../utils/composerHandoff'
+import { localImageUrl } from '../utils/localUrl'
 
 // The move from Home to the chat a first message opens, as one gesture: the
 // composer glides from its place on Home to the dock of the chat, the text
@@ -66,17 +67,17 @@ const SHAKE = [
 ]
 
 // What the chat shows of the files sent with the message: the name, the
-// size, the type and, for an image, the address of the copy the browser
+// size, the type and, for an image, a local address of the copy the browser
 // holds, so its thumbnail shows before the server has stored it.
 function describeFiles(files) {
-  return (files || []).map((f) => {
+  return Promise.all((files || []).map(async (f) => {
     const image = (f.type || '').startsWith('image/')
     let url
     if (image && typeof Blob !== 'undefined' && f instanceof Blob) {
-      try { url = URL.createObjectURL(f) } catch { url = undefined }
+      try { url = await localImageUrl(f) } catch { url = undefined }
     }
     return { name: f.name, size: f.size || 0, type: f.type || '', url }
-  })
+  }))
 }
 
 // Home's side. rootRef is the box around Home's composer.
@@ -121,9 +122,10 @@ export function useComposerDeparture(rootRef) {
   const handOff = useCallback(async (handoff, go) => {
     const root = rootRef.current
     const mode = motionMode()
+    const files = await describeFiles(handoff.files)
     offerHandoff({
       ...handoff,
-      files: describeFiles(handoff.files),
+      files,
       mode,
       from: { composer: box(root?.querySelector('form.home-cmd')), text: box(root?.querySelector('.home-textarea')) },
     })
