@@ -287,6 +287,11 @@ func RouteModel(loader *config.ModelConfigLoader, appConfig *config.ApplicationC
 					if lerr != nil {
 						return echo.NewHTTPError(http.StatusServiceUnavailable, "router fallback "+fb+": "+lerr.Error())
 					}
+					// router.Resolve checks this only when it picks the
+					// fallback itself.
+					if fbCfg.HasRouter() {
+						return echo.NewHTTPError(http.StatusServiceUnavailable, "router fallback "+fb+" is itself a router (depth-1 invariant)")
+					}
 					xlog.Info("router: candidate not allowed for the user, serving the fallback",
 						"router_model", cfg.Name, "candidate", result.ChosenModel, "fallback", fb, "reason", denied.Message)
 					result.ChosenModel = fb

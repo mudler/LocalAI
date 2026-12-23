@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"os"
+	"path/filepath"
 
 	"github.com/labstack/echo/v4"
 	"github.com/mudler/LocalAI/core/config"
@@ -93,5 +94,19 @@ var _ = Describe("RouteModel candidate access", func() {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(rec.Code).To(Equal(http.StatusTooManyRequests))
 		Expect(rec.Header().Get("Retry-After")).To(Equal("60"))
+	})
+
+	It("does not serve a fallback that is itself a router", func() {
+		cfg := newScoreRouterModel(modelDir, "smart-router")
+		Expect(os.WriteFile(filepath.Join(modelDir, "nested-router.yaml"), []byte(`name: nested-router
+router:
+  candidates:
+    - model: big-model
+      labels: [code-generation]
+`), 0o600)).To(Succeed())
+		cfg.Router.Fallback = "nested-router"
+		_, err := runRouterWithDeps(loader, appConfig, store, cfg, openAIChat("debug my Go null pointer"),
+			ClassifierDeps{Scorer: stubScorerFactory(codeHeavy), CandidateAccess: deny("big-model")})
+		Expect(err).To(MatchError(ContainSubstring("depth-1 invariant")))
 	})
 })
