@@ -29,10 +29,24 @@ func (s *Service) List(ctx context.Context, userID string, visible map[string]bo
 	return out, nil
 }
 
-// PutGlobal replaces the pins for everyone, which have a lower limit.
+// PutGlobal replaces the pins for everyone, which have a lower limit. Pins that
+// were hidden for now can push the stored list over it, so a longer list is
+// accepted when it adds no ID: an administrator can always unpin.
 func (s *Service) PutGlobal(ctx context.Context, ids []string, visible map[string]bool) ([]string, error) {
 	if len(ids) > GlobalLimit {
-		return nil, ErrTooMany
+		stored, err := s.Store.List(ctx, GlobalKey)
+		if err != nil {
+			return nil, err
+		}
+		known := map[string]bool{}
+		for _, p := range stored {
+			known[p.AddonID] = true
+		}
+		for _, id := range ids {
+			if !known[id] {
+				return nil, ErrTooMany
+			}
+		}
 	}
 	return s.Put(ctx, GlobalKey, ids, visible)
 }

@@ -1771,7 +1771,7 @@ const docTemplate = `{
                 }
             },
             "put": {
-                "description": "Replaces the pins that every account sees with the ordered list in the body. At most 8 IDs are accepted, and they do not count against a person's own pins. IDs the caller may not see are dropped, and pins that are only hidden for now are kept. Needs an administrator, from a same-origin browser request or a credential header.",
+                "description": "Replaces the pins that every account sees with the ordered list in the body. At most 8 IDs are accepted (a longer list only when it adds no ID to the stored one), and they do not count against a person's own pins. IDs the caller may not see are dropped, and pins that are only hidden for now are kept. Needs an administrator, from a same-origin browser request or a credential header.",
                 "consumes": [
                     "application/json"
                 ],

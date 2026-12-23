@@ -119,7 +119,7 @@ returns the same kind of list.
 | Route | Who | What it holds |
 |---|---|---|
 | `GET /api/addons/pins/global` | any authenticated caller | the pins for everyone that the caller may see |
-| `PUT /api/addons/pins/global` | administrator | the pins for everyone, at most 8 |
+| `PUT /api/addons/pins/global` | administrator | the pins for everyone, at most 8; a longer list is accepted only when it adds no ID to the stored one, so hidden pins never block an unpin |
 | `GET /api/addons/pins/dismissed` | any authenticated caller | the pins for everyone that the caller removed |
 | `PUT /api/addons/pins/dismissed` | the caller, for their own list | the same, at most 32 |
 

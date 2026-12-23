@@ -140,6 +140,19 @@ var _ = Describe("admin pins and dismissals", func() {
 		Expect(len(DismissedKey(id))).To(BeNumerically("<=", 64))
 	})
 
+	It("lets an administrator unpin when pins that were hidden for now push the list over the limit", func() {
+		ids := []string{"a", "b", "c", "d", "e", "f", "g", "h", "i", "j"}
+		Expect(svc.PutGlobal(ctx, ids[:8], vis(ids...))).To(HaveLen(8))
+		// Two of them are hidden for now, so two more fit and all ten are stored.
+		Expect(svc.PutGlobal(ctx, append(append([]string{}, ids[:6]...), "i", "j"), vis("a", "b", "c", "d", "e", "f", "i", "j"))).To(HaveLen(8))
+		Expect(svc.List(ctx, GlobalKey, vis(ids...))).To(HaveLen(10))
+
+		rest := []string{"a", "b", "c", "d", "e", "f", "g", "h", "i"}
+		Expect(svc.PutGlobal(ctx, rest, vis(ids...))).To(Equal(rest), "nine stored pins, none new")
+		_, err := svc.PutGlobal(ctx, append([]string{"j"}, rest...), vis(ids...))
+		Expect(err).To(MatchError(ErrTooMany), "over the limit and adds one")
+	})
+
 	It("takes at most eight admin pins", func() {
 		ids := []string{"a", "b", "c", "d", "e", "f", "g", "h", "i"}
 		Expect(svc.PutGlobal(ctx, ids[:GlobalLimit], vis(ids...))).To(HaveLen(8))

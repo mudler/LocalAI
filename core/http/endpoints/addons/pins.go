@@ -163,7 +163,7 @@ func GetGlobalPins(gw *gateway.Gateway, db *gorm.DB, svc *pins.Service, opts ...
 
 // PutGlobalPins replaces the add-ons pinned for everyone.
 // @Summary Replace the add-ons pinned for everyone
-// @Description Replaces the pins that every account sees with the ordered list in the body. At most 8 IDs are accepted, and they do not count against a person's own pins. IDs the caller may not see are dropped, and pins that are only hidden for now are kept. Needs an administrator, from a same-origin browser request or a credential header.
+// @Description Replaces the pins that every account sees with the ordered list in the body. At most 8 IDs are accepted (a longer list only when it adds no ID to the stored one), and they do not count against a person's own pins. IDs the caller may not see are dropped, and pins that are only hidden for now are kept. Needs an administrator, from a same-origin browser request or a credential header.
 // @Tags AddonNavigation
 // @Accept json
 // @Produce json
