@@ -335,6 +335,13 @@ var PatchSwitches = []PatchSwitch{
 		Patch: "0149-cuda-nvfp4-mmvq-warp-per-row.patch", Default: PatchAuto, Hardware: "NVIDIA CUDA",
 		Doc: "Reply speed of mixture-of-experts models whose experts are stored as NVFP4 (the public NVFP4 file of Qwen4-35B-A3B), one token at a time: one warp reads one row of an expert matrix, where the upstream kernel lets two or four warps share a block of rows, so the weight reads come closer to the memory bandwidth. The sum of every row is added in the same order, so the output is bit-identical (same logits and same greedy text on DGX Spark and Jetson Thor). Auto runs it on DGX Spark (GB10) and Jetson Thor, where decode with one stream was 3% to 4% faster on GB10 and 19% faster on Thor without a draft model, in every round, and 3% to 5% (GB10) and 2% to 8% (Thor) faster with MTP drafting. Rows longer than 2048 columns keep the upstream kernel. On runs it on every NVIDIA GPU. Off runs the upstream kernel. The RTX 5090 keeps the upstream kernel unless the option is on.",
 	},
+	{
+		Option: "localai_mxfp4_gb10", Env: "LLAMA_LOCALAI_MXFP4_GB10",
+		Patch: "0150-cuda-mxfp4-gb10.patch", Default: PatchOff, Hardware: "NVIDIA GB10",
+		ChangesOutput: true,
+		Quality:       "The standalone test matched compact and indexed results across 28 layers with synthetic activations. Output differences against the standard kernel are unmeasured.",
+		Doc:           "Experimental single-token MXFP4 expert projections on DGX Spark for NemoChonk Nano 95B-A7B. Off by default. A different summation order can change the generated text.",
+	},
 }
 
 // GroupPatches is the editor section of the patch switches.

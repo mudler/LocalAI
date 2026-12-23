@@ -1,0 +1,13 @@
+--- a/tests/test-backend-ops/gemm.cpp
++++ b/tests/test-backend-ops/gemm.cpp
+@@ -1124,4 +1124,10 @@
+     }
+
++    // 0150: shared UP input, per-slot DOWN input, and negative (skipped) IDs.
++    for (bool skip : {false, true}) {
++        test_cases.emplace_back(new test_mul_mat_id(GGML_TYPE_MXFP4, GGML_TYPE_F32, 512, 10, true,  4096, 1, 768,  0, true, skip));
++        test_cases.emplace_back(new test_mul_mat_id(GGML_TYPE_MXFP4, GGML_TYPE_F32, 512, 10, false, 768, 1, 4096, 0, true, skip));
++    }
++
+ #if 0
+     // > 2^31-element dst (8.9 GB), about 45 GB peak memory. Too large to be enabled by default.

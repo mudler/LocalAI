@@ -1,0 +1,146 @@
+LocalAI: opt-in single-token MXFP4 expert projections on GB10.
+The warp reduction changes the order of addition. See PATCHES.md for limits and tests.
+
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-mxfp4-gb10.h
+@@ -0,0 +1,22 @@
++#pragma once
++
++#include <cstdlib>
++#include <cstring>
++
++static inline bool localai_mxfp4_gb10_enabled() {
++    static const bool enabled = [] {
++        const char * value = std::getenv("LLAMA_LOCALAI_MXFP4_GB10");
++        return value && std::strcmp(value, "1") == 0;
++    }();
++    return enabled;
++}
++
++// The UP projection shares one activation across the selected experts.
++// DOWN consumes the ten activations in selection order, independent of the weight IDs.
++static inline bool localai_mxfp4_gb10_shape(int k, int rows, int tokens, int matrices, int inputs, int used,
++                                           int row_stride, int weight_stride, int input_stride, int output_stride) {
++    return tokens == 1 && matrices == 512 && used == 10 &&
++           ((k == 768 && rows == 4096 && inputs == 1) || (k == 4096 && rows == 768 && inputs == used)) &&
++           row_stride == k/32 && weight_stride == rows*row_stride &&
++           input_stride >= k/32 && output_stride == rows;
++}
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-mxfp4-gb10.cuh
+@@ -0,0 +1,57 @@
++#pragma once
++
++#include "localai-mxfp4-gb10.h"
++
++// Each lane takes four packed bytes, covering eight values. The GGML dot
++// helper handles two such groups per lane, which would halve the parallelism.
++template<int K, int Rows, int Warps>
++static __global__ void localai_mxfp4_gb10(const block_mxfp4 * weights, const block_q8_1 * input,
++                                         const int32_t * ids, float * dst, int input_stride) {
++    constexpr int M = K == 768 ? 4096 : 768;
++    constexpr int blocks = K/QK_MXFP4;
++    const int lane = threadIdx.x;
++    const int warp = threadIdx.y;
++    const int row = blockIdx.x*Rows + threadIdx.z;
++    const int slot = blockIdx.y;
++
++    ggml_cuda_pdl_sync();
++    const int id = ids[slot];
++    if (id < 0 || id >= 512) {
++        if (lane == 0 && warp == 0) {
++            dst[slot*M + row] = 0.0f;
++        }
++        return;
++    }
++    const block_mxfp4 * w = weights + (id*M + row)*blocks;
++    const block_q8_1 * a = input + (K == 768 ? 0 : size_t(slot)*input_stride);
++    float sum = 0.0f;
++#pragma unroll
++    for (int j = warp*32 + lane; j < blocks*4; j += Warps*32) {
++        const int b = j/4;
++        const int i = j%4;
++        const int2 v = get_int_from_table_16(get_int_b1(w[b].qs, i), kvalues_mxfp4);
++        const int * q = (const int *) a[b].qs;
++        const int dot = ggml_cuda_dp4a(v.y, q[i+4], ggml_cuda_dp4a(v.x, q[i], 0));
++        const float scale = ggml_cuda_e8m0_to_fp32(w[b].e) * 0.5f * __low2float(a[b].ds);
++        sum = fmaf(float(dot), scale, sum);
++    }
++
++    // Different reduction order from the generic MMVQ kernel.
++#pragma unroll
++    for (int d = 16; d > 0; d >>= 1) {
++        sum += __shfl_down_sync(0xffffffff, sum, d);
++    }
++    __shared__ float partial[Rows][Warps];
++    if (lane == 0) {
++        partial[threadIdx.z][warp] = sum;
++    }
++    __syncthreads();
++    if (warp == 0 && lane == 0) {
++        float total = 0.0f;
++#pragma unroll
++        for (int i = 0; i < Warps; ++i) {
++            total += partial[threadIdx.z][i];
++        }
++        dst[slot*M + row] = total;
++    }
++}
+--- a/ggml/src/ggml-cuda/mmvq.cu
++++ b/ggml/src/ggml-cuda/mmvq.cu
+@@ -1331,6 +1331,10 @@
+ #include "localai-mmvq-geom-launch.cuh" // LocalAI: Thor launch geometry (0026)
+ #include "localai-mmvq-nvfp4-geom.cuh" // LocalAI: one warp per row for NVFP4 experts (0149)
+
++#if !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA)
++#include "localai-mxfp4-gb10.cuh"
++#endif
++
+ template <ggml_type type>
+ static void mul_mat_vec_q_switch_ncols_dst(
+         const void * vx, const void * vy, const int32_t * ids, const ggml_cuda_mm_fusion_args_device fusion, void * dst,
+@@ -1444,6 +1448,24 @@
+         return; // LocalAI
+     }
+
++#if !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA)
++    if constexpr (type == GGML_TYPE_MXFP4) {
++        if (cc == GGML_CUDA_CC_GB10 && localai_mxfp4_gb10_enabled() && ids && type_dst == GGML_TYPE_F32 &&
++            nsamples_x == 1 && nsamples_dst == 1 && nrows_dst == nrows_x &&
++            !fusion.gate && !fusion.x_bias && !fusion.gate_bias && !fusion.x_scale && !fusion.gate_scale && !fusion.shared_up &&
++            localai_mxfp4_gb10_shape(ncols_x, nrows_x, ncols_dst, nchannels_x, nchannels_y, nchannels_dst,
++                                      stride_row_x, stride_channel_x, stride_channel_y, stride_channel_dst)) {
++            const bool up = ncols_x == 768;
++            const dim3 grid(up ? 2048 : 768, nchannels_dst);
++            const dim3 block(32, up ? 3 : 8, up ? 2 : 1);
++            const ggml_cuda_kernel_launch_params params(grid, block, 0, stream);
++            ggml_cuda_kernel_launch(up ? localai_mxfp4_gb10<768, 2, 3> : localai_mxfp4_gb10<4096, 1, 8>,
++                                    params, (const block_mxfp4 *) vx, (const block_q8_1 *) vy, ids, (float *) dst, stride_channel_y);
++            return;
++        }
++    }
++#endif
++
+     if (type_dst == GGML_TYPE_F32 && localai_mmvq_geom_launch<type>(vx, vy, ids, fusion, (float *) dst, ncols_x, nchannels_y_fd, nrows_x, stride_row_x, stride_col_y, // LocalAI: Thor geometry (0026)
+             stride_col_dst, channel_ratio_fd, stride_channel_x, stride_channel_y, stride_channel_dst, sample_ratio_fd, // LocalAI
+             stride_sample_x, stride_sample_y, stride_sample_dst, ids_stride, nchannels_dst, nsamples_dst, ncols_dst, // LocalAI
+--- a/ggml/src/ggml-cuda/localai-patch-report.cu
++++ b/ggml/src/ggml-cuda/localai-patch-report.cu
+@@ -14,6 +14,7 @@
+ #include "localai-li-small-tile.cuh"     // 0096
+ #include "localai-fa-ncols2.cuh"      // 0012
+ #include "localai-pdl-stage.cuh"      // 0014
++#include "localai-mxfp4-gb10.h"
+ #include "localai-expert-prefetch.cuh" // 0120
+ #include "localai-int8-dense-policy.cuh" // 0122
+ #include "localai-moe-group-range.cuh" // 0121
+@@ -153,6 +154,9 @@
+             localai_report_switch(out, first, "localai_mmvq_geom",
+                 info.devices[id].warp_size != 32 ? "not_used" : localai_mmvq_geom_enabled(id) ? "on" : "off");
+
++            localai_report_switch(out, first, "localai_mxfp4_gb10",
++                cc != GGML_CUDA_CC_GB10 ? "not_used" : localai_mxfp4_gb10_enabled() ? "on" : "off");
++
+             // 0120: the prefetch of the expert rows; the automatic choice runs it on GB10 only.
+             localai_report_switch(out, first, "localai_expert_pf",
+                 !GGML_CUDA_CC_IS_NVIDIA(cc) ? "not_used" : localai_expert_pf_enabled(id) ? "on" : "off");

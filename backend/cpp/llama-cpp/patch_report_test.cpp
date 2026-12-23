@@ -103,6 +103,16 @@ int main() {
         EXPECT(find_switch(r, "localai_pdl_stage")->value("set_by", std::string()) == "default");
     }
 
+    // The CUDA report describes device eligibility, even before a matching operation runs.
+    {
+        auto report = gb10_report();
+        for (const char * state : {"off", "on", "not_used"}) {
+            report["devices"][0]["switches"]["localai_mxfp4_gb10"]["state"] = state;
+            const auto r = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GB10", true}}, report, {}, env_of({}));
+            EXPECT(state_of(r, "localai_mxfp4_gb10") == state);
+        }
+    }
+
     // 0020 under mmap: the loader skips it, whatever the switch says.
     {
         const auto mapped = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GB10", true}}, gb10_report(), {}, env_of({}), "mmap");
