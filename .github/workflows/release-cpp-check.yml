@@ -1,0 +1,110 @@
+---
+# Temporary, for CI only: compile the llama.cpp backend of a release branch.
+# It logs in to no registry and pushes no image.
+name: 'release C++ build check'
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runs-on }}
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: cpu-amd64
+            runs-on: ubuntu-latest
+            platforms: linux/amd64
+            cache: -cpu-llama-cpp-amd64
+            builder: quay.io/go-skynet/ci-cache:base-grpc-amd64
+          - name: cpu-arm64
+            runs-on: ubuntu-24.04-arm
+            platforms: linux/arm64
+            cache: -cpu-llama-cpp-arm64
+            builder: quay.io/go-skynet/ci-cache:base-grpc-arm64
+          - name: cuda12-amd64
+            runs-on: bigger-runner
+            platforms: linux/amd64
+            build-type: cublas
+            cuda-major: "12"
+            cuda-minor: "8"
+            cache: -gpu-nvidia-cuda-12-llama-cpp-
+            builder: quay.io/go-skynet/ci-cache:base-grpc-cuda-12-amd64
+          - name: cuda13-amd64
+            runs-on: bigger-runner
+            platforms: linux/amd64
+            build-type: cublas
+            cuda-major: "13"
+            cuda-minor: "0"
+            cache: -gpu-nvidia-cuda-13-llama-cpp-
+            builder: quay.io/go-skynet/ci-cache:base-grpc-cuda-13-amd64
+          - name: cuda13-arm64
+            runs-on: ubuntu-24.04-arm
+            platforms: linux/arm64
+            build-type: cublas
+            cuda-major: "13"
+            cuda-minor: "0"
+            cuda-arch: '75-virtual;80-virtual;86-real;89-real;90-virtual;103-real;110-real;120a-real;121a-real'
+            cache: -nvidia-l4t-cuda-13-arm64-llama-cpp-
+            builder: quay.io/go-skynet/ci-cache:base-grpc-cuda-13-arm64
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          submodules: true
+      - name: Configure apt mirror on runner
+        id: apt_mirror
+        uses: ./.github/actions/configure-apt-mirror
+      - name: Free disk space
+        uses: ./.github/actions/free-disk-space
+        with:
+          mode: ${{ matrix.runs-on == 'ubuntu-latest' && 'hosted' || 'skip' }}
+      - name: Set up build disk
+        uses: ./.github/actions/setup-build-disk
+      - name: Set up Docker Buildx
+        id: buildx
+        uses: docker/setup-buildx-action@master
+      - name: Build without push
+        uses: docker/build-push-action@v7
+        with:
+          builder: ${{ steps.buildx.outputs.name }}
+          context: ./
+          file: ./backend/Dockerfile.llama-cpp
+          platforms: ${{ matrix.platforms }}
+          push: false
+          outputs: type=cacheonly
+          cache-from: type=registry,ref=quay.io/go-skynet/ci-cache:cache${{ matrix.cache }}
+          build-args: |
+            BUILD_TYPE=${{ matrix.build-type }}
+            SKIP_DRIVERS=false
+            CUDA_MAJOR_VERSION=${{ matrix.cuda-major }}
+            CUDA_MINOR_VERSION=${{ matrix.cuda-minor }}
+            CUDA_DOCKER_ARCH=${{ matrix.cuda-arch }}
+            BASE_IMAGE=ubuntu:24.04
+            BACKEND=llama-cpp
+            UBUNTU_VERSION=2404
+            APT_MIRROR=${{ steps.apt_mirror.outputs.effective-mirror }}
+            APT_PORTS_MIRROR=${{ steps.apt_mirror.outputs.effective-ports-mirror }}
+            BUILDER_BASE_IMAGE=${{ matrix.builder }}
+            BUILDER_TARGET=builder-prebuilt
+
+  # The reusable workflow publishes only outside pull requests. Its publish
+  # job is skipped here, but GitHub still wants its permissions granted.
+  windows:
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/backend_build_windows.yml
+    with:
+      backend: llama-cpp
+      lang: go
+      tag-suffix: -windows-amd64-llama-cpp
+    secrets:
+      quayUsername: unused
+      quayPassword: unused
