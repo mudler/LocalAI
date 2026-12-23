@@ -188,13 +188,48 @@ func applyAutoparserOverride(
 	reasoningConfig reason.Config,
 	existing []schema.Choice,
 ) []schema.Choice {
-	if len(chatDeltas) == 0 {
+	// With n > 1 each choice comes from its own completion, and chatDeltas
+	// holds only the last one's. Override every choice with the deltas of
+	// the completion it came from, keeping one choice per completion.
+	if len(existing) > 1 {
+		out := make([]schema.Choice, len(existing))
+		for i, ch := range existing {
+			out[i] = ch
+			if o, ok := autoparserChoice(ch.ChatDeltas, thinkingStartToken, reasoningConfig); ok {
+				o.Index = ch.Index
+				if ch.FinishReason != nil {
+					o.FinishReason = ch.FinishReason
+				}
+				o.Logprobs = ch.Logprobs
+				out[i] = o
+			}
+		}
+		return out
+	}
+	newChoice, ok := autoparserChoice(chatDeltas, thinkingStartToken, reasoningConfig)
+	if !ok {
 		return existing
+	}
+	if len(existing) > 0 && existing[0].Logprobs != nil {
+		newChoice.Logprobs = existing[0].Logprobs
+	}
+	return []schema.Choice{newChoice}
+}
+
+// autoparserChoice builds the choice of one completion from its autoparser
+// deltas. It reports false when the deltas carry no content or reasoning.
+func autoparserChoice(
+	chatDeltas []*pb.ChatDelta,
+	thinkingStartToken string,
+	reasoningConfig reason.Config,
+) (schema.Choice, bool) {
+	if len(chatDeltas) == 0 {
+		return schema.Choice{}, false
 	}
 	deltaContent := functions.ContentFromChatDeltas(chatDeltas)
 	deltaReasoning := functions.ReasoningFromChatDeltas(chatDeltas)
 	if deltaContent == "" && deltaReasoning == "" {
-		return existing
+		return schema.Choice{}, false
 	}
 	// Fallback for non-jinja models (issue #9985): when the C++ autoparser
 	// did not classify reasoning but the raw content still contains a known
@@ -221,11 +256,7 @@ func applyAutoparserOverride(
 	if deltaReasoning != "" {
 		message.Reasoning = &deltaReasoning
 	}
-	newChoice := schema.Choice{FinishReason: &stopReason, Index: 0, Message: message}
-	if len(existing) > 0 && existing[0].Logprobs != nil {
-		newChoice.Logprobs = existing[0].Logprobs
-	}
-	return []schema.Choice{newChoice}
+	return schema.Choice{FinishReason: &stopReason, Index: 0, Message: message}, true
 }
 
 // requestedToolNames names the tools a request already carries, so server-side
