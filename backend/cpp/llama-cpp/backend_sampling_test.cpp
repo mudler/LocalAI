@@ -66,6 +66,17 @@ int main() {
     check(use_backend_sampling(low, plain, 1), "threshold 0 counts as 1");
     check(!use_backend_sampling(low, plain, 0), "no request running");
 
+    check(!backend_sampling_typical_active(0.0f), "typical-p 0 is unset");
+    check(!backend_sampling_typical_active(1.0f), "typical-p 1 is off");
+    check(backend_sampling_typical_active(0.5f), "typical-p 0.5 filters");
+    {
+        backend_sampling_chain unset_typical;
+        unset_typical.greedy_pick = true;
+        unset_typical.typical     = backend_sampling_typical_active(0.0f);
+        check(backend_sampling_greedy_chain(unset_typical), "greedy chain with typical-p unset");
+        unset_typical.typical = backend_sampling_typical_active(0.5f);
+        check(!backend_sampling_greedy_chain(unset_typical), "typical-p 0.5 keeps the host path");
+    }
     check(backend_sampling_bans_only({}), "no bias bans only");
     check(backend_sampling_bans_only({-INFINITY, -INFINITY}), "bans only");
     check(!backend_sampling_bans_only({-INFINITY, -5.0f}), "a bias of minus five is no ban");

@@ -370,7 +370,7 @@ static void apply_backend_sampling(TaskParams & p, int n_parallel) {
     chain.penalties     = s.penalty_last_n != 0 && (s.penalty_repeat != 1.0f || s.penalty_freq != 0.0f || s.penalty_present != 0.0f);
     chain.dry           = s.dry_multiplier != 0.0f;
     chain.xtc           = s.xtc_probability > 0.0f;
-    chain.typical       = s.typ_p < 1.0f;
+    chain.typical       = llama_grpc::backend_sampling_typical_active(s.typ_p);
     chain.top_n_sigma   = s.top_n_sigma >= 0.0f;
     chain.mirostat      = s.mirostat != 0;
     chain.adaptive_p    = s.adaptive_target >= 0.0f;
@@ -582,7 +582,11 @@ json parse_options(bool streaming, const backend::PredictOptions* predict, const
     data["n_predict"] = predict->tokens() == 0 ? -1 : predict->tokens();
     data["top_k"] = predict->topk();
     data["top_p"] = predict->topp();
-    data["typical_p"] = predict->typicalp();
+    // TypicalP is a bare proto float: 0 means "unset", not "keep one token".
+    // Leave llama.cpp's neutral default (1, off) in place, as for the penalty below.
+    if (predict->typicalp() > 0.0f) {
+        data["typical_p"] = predict->typicalp();
+    }
     data["temperature"] = predict->temperature();
     data["repeat_last_n"] = predict->repeat();
     // PredictOptions.Penalty is a bare proto float, so a caller that names no

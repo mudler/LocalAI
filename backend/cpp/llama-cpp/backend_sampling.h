@@ -81,6 +81,13 @@ inline bool backend_sampling_bans_only(const std::vector<float> & biases) {
     return std::all_of(biases.begin(), biases.end(), [](float b) { return std::isinf(b) && b < 0.0f; });
 }
 
+// backend_sampling_typical_active is true when a typical-p value filters tokens.
+// PredictOptions.TypicalP is a bare proto float, so a caller that names no value
+// sends 0 rather than 1 (off). 0 is treated as unset, the same as 1.
+inline bool backend_sampling_typical_active(float typ_p) {
+    return typ_p > 0.0f && typ_p < 1.0f;
+}
+
 // backend_sampling_greedy_chain is true when the whole chain of the request
 // leaves the maximum of the logits as the token, so the backend argmax equals
 // the host argmax: the filters of a plain chain (top-k, top-p, min-p) all keep
