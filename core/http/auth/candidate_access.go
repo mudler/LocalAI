@@ -44,7 +44,7 @@ func CheckModelAccess(c echo.Context, db *gorm.DB, model string) *ModelDenied {
 	if perm.AllowedModels.Enabled && !slices.Contains(perm.AllowedModels.Models, model) {
 		return &ModelDenied{Status: http.StatusForbidden, Type: "authorization_error", Message: "access denied to model: " + model}
 	}
-	if exceeded, retryAfter, msg := QuotaExceeded(db, user.ID, model); exceeded {
+	if exceeded, retryAfter, msg := modelQuotaExceeded(db, user.ID, model); exceeded {
 		return &ModelDenied{Status: http.StatusTooManyRequests, Type: "quota_exceeded", Message: msg, RetryAfter: retryAfter}
 	}
 	return nil
