@@ -1,11 +1,14 @@
 package studio
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"slices"
 	"strings"
+	"time"
 
+	"github.com/mudler/LocalAI/core/http/auth"
 	"github.com/mudler/LocalAI/core/services/addons/delegations"
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
 	"github.com/mudler/LocalAI/core/services/studio/hostmsg"
@@ -68,7 +71,7 @@ func (c *Connectors) addonBinding(ctx context.Context, b connectors.Binding) Add
 		if ch.Approved {
 			ab.Channels = append(ab.Channels, ch)
 			if ch.ID == ab.Notify.Chat && ch.ID != ch.Label {
-				ab.NotifyLabel = ch.Label
+				ab.NotifyLabel = connectors.ChannelName(ch.Label)
 			}
 		}
 	}
@@ -90,18 +93,93 @@ func (c *Connectors) PostAddonMessage(ctx context.Context, bindingID, text strin
 // PostCheckedAddonMessage pins a targeted notification to the chat that
 // the host authorized. The outbox calls check on each delayed copy.
 func (c *Connectors) PostCheckedAddonMessage(ctx context.Context, bindingID, text string, actions []contract.MessageAction, code string, files []connectors.OutboundFile, onFail func(), chat string, check func(context.Context) bool) (bool, []contract.MessageFileResult, error) {
-	return c.postOwner(ctx, Post{Binding: bindingID, Text: text, Actions: actions, Chat: chat, check: check, OnFail: func(err error) {
-		c.log.Warn("studio: could not send a queued add-on message", "binding", bindingID, "error", err)
+	return c.postHostAddon(ctx, Post{Binding: bindingID, Text: text, Actions: actions, Chat: chat, check: check}, code, files, onFail)
+}
+
+func (c *Connectors) postHostAddon(ctx context.Context, p Post, code string, files []connectors.OutboundFile, onFail func()) (bool, []contract.MessageFileResult, error) {
+	also := p.OnFail
+	p.OnFail = func(err error) {
+		if also != nil {
+			also(err)
+		}
+		c.log.Warn("studio: could not send a queued add-on message", "binding", p.Binding, "error", err)
 		if onFail != nil {
 			onFail()
 		}
-	}}, files, func(v hostmsg.Voice) string {
-		words := make([]string, len(actions))
-		for i, a := range actions {
+	}
+	return c.postOwner(ctx, p, files, func(v hostmsg.Voice) string {
+		words := make([]string, len(p.Actions))
+		for i, a := range p.Actions {
 			words[i] = strings.TrimSpace(a.Label + " " + code)
 		}
-		return v.T("addon_action.hint", "words", strings.Join(words, ", "))
+		key := "addon_action.hint"
+		if p.place && c.needsMention(ctx, p.Binding, p.Chat) {
+			key = "addon_action.hint_mention"
+		}
+		return v.T(key, "words", strings.Join(words, ", "))
 	})
+}
+
+// needsMention says whether a reply in the chat counts only when it mentions
+// the bot: the host reads no other message of a chat that is not one-to-one.
+// A kind with buttons shows no hint. A chat that nothing shows to be
+// one-to-one counts as a channel, where a mention does no harm.
+func (c *Connectors) needsMention(ctx context.Context, bindingID, chat string) bool {
+	b, err := c.o.Store.GetBinding(ctx, bindingID)
+	if err != nil {
+		return true
+	}
+	senders, err := c.o.Store.Senders(ctx, b.ID, 0)
+	if err != nil {
+		c.log.Warn("studio: could not read the senders of a connection", "binding", b.ID, "error", err)
+	}
+	direct, _ := directChats(b, senders)
+	return !direct[chat]
+}
+
+// PostPlaceAddonMessage sends a message to a place that the owner granted to
+// an add-on. The chat needs no listing on the connection; check must hold the
+// grant, and is asked again for each file and delayed copy. report, when set,
+// is told once how the text went, also when it waited first.
+func (c *Connectors) PostPlaceAddonMessage(ctx context.Context, bindingID, text string, actions []contract.MessageAction, code string, files []connectors.OutboundFile, onFail func(), chat string, check func(context.Context) bool, report func(delegations.Delivery)) (bool, []contract.MessageFileResult, error) {
+	tell := func(err error) {
+		if report != nil {
+			report(deliveryOf(err, c.o.Clock()))
+		}
+	}
+	if chat == "" || check == nil || !check(ctx) {
+		tell(ErrBindingOff)
+		return false, nil, ErrBindingOff
+	}
+	p := Post{Binding: bindingID, Text: text, Actions: actions, Chat: chat, check: check, place: true,
+		Delivered: func(string) { tell(nil) }, OnFail: tell}
+	queued, results, err := c.postHostAddon(ctx, p, code, files, onFail)
+	if err != nil {
+		tell(err)
+	}
+	return queued, results, err
+}
+
+// deliveryOf is how a message went, from the error of its send. Only the
+// words of the platform are kept: any other error may name internal
+// addresses, and stays in the log.
+func deliveryOf(err error, at time.Time) delegations.Delivery {
+	v := delegations.Delivery{At: at, OK: err == nil}
+	var platform *contract.ConnectorError
+	switch {
+	case err == nil:
+	case errors.As(err, &platform):
+		v.Reason, v.Error = cmp.Or(platform.Code, "failed"), chatName(platform.Message, false)
+	case errors.Is(err, ErrBindingOff):
+		v.Reason = "off"
+	case errors.Is(err, ErrOutboxFull):
+		v.Reason = "queue_full"
+	case errors.Is(err, ErrAddonPlaceChanged):
+		v.Reason = "removed"
+	default:
+		v.Reason = "failed"
+	}
+	return v
 }
 
 // PostReminder is PostAddonMessage for a reminder that the host wrote itself.
@@ -127,7 +205,12 @@ func (c *Connectors) postOwner(ctx context.Context, p Post, files []connectors.O
 		return false, nil, ErrBindingOff
 	}
 	chat := c.notifyTarget(ctx, b).Chat
-	if p.check != nil && p.Chat != chat {
+	if p.place {
+		if !c.canReceiveReports(ctx, b) {
+			return false, nil, ErrBindingOff
+		}
+		chat = p.Chat
+	} else if p.check != nil && p.Chat != chat {
 		// A non-default destination requires both channel approval and a live
 		// grant. Post applies the grant check again to each file and delayed copy.
 		ch, ok := b.FindChannel(p.Chat)
@@ -199,9 +282,95 @@ func (c *Connectors) answerAddonWord(ctx context.Context, b connectors.Binding, 
 	return true
 }
 
+// placeAnswerRefusal says, as a message key, why the sender may not answer a
+// message that went to a granted place, or "". The level is read now, so a
+// change of the owner applies to messages already sent.
+func (c *Connectors) placeAnswerRefusal(b connectors.Binding, m contract.ConnectorMessage, d delegations.Delegation, a delegations.Action) string {
+	binding, p, ok := d.Place(a.Route.DestinationID)
+	if !ok || binding != b.ID || p.Chat != m.Chat {
+		return "addon_action.gone"
+	}
+	now := c.o.Clock()
+	switch {
+	case p.Answer == delegations.AnswerEveryone, b.IsMe(m.SenderID, now):
+		return ""
+	case p.Answer == delegations.AnswerVerified:
+		if b.IsPaired(m.SenderID, now) {
+			return ""
+		}
+		return "addon_action.verified_only"
+	}
+	return "addon_action.owner_only"
+}
+
+// answerPlaceAsOutsider takes the answer of a sender whom the connection does
+// not listen to, to a message that an add-on posted to a granted place. It does
+// nothing for any other message, so that everything else from them stays
+// ignored. Who may answer is decided by consumeAddonAction.
+func (c *Connectors) answerPlaceAsOutsider(ctx context.Context, b connectors.Binding, token string, m contract.ConnectorMessage) {
+	store := c.o.AddonActions
+	if store == nil || !(m.Direct || m.Mention) {
+		return
+	}
+	var (
+		a   delegations.Action
+		ok  bool
+		err error
+		via = viaButton
+	)
+	if id, tap := strings.CutPrefix(m.Action, contract.DelegatedActionsPrefix); tap {
+		a, ok, err = store.ActionByToken(ctx, id)
+	} else {
+		w := contract.ReplyWord(m.Text)
+		if m.Action != "" || len(m.Media) > 0 || w == "" || len(w) > 160 {
+			return
+		}
+		if k := c.kindOf(ctx, b); k != nil && k.Actions {
+			return
+		}
+		via = viaReply
+		a, ok, err = store.LatestByWord(ctx, b.ID, m.Chat, w, c.o.Clock())
+	}
+	if err != nil {
+		c.log.Warn("studio: could not read an add-on action", "binding", b.ID, "error", err)
+		return
+	}
+	if !ok || a.Route == nil || !a.Route.Place || a.Binding != b.ID || a.Chat != m.Chat {
+		return
+	}
+	v := c.voice(ctx, b, m.SenderID, m.Chat)
+	say := func(text string) { c.say(b, token, m.Chat, m.Thread, text) }
+	switch ok, notice := c.allow(c.sender(b.ID, m.SenderID)); {
+	case !ok && notice:
+		say(v.T("rate"))
+		return
+	case !ok:
+		return
+	}
+	if c.svc.d.Users != nil {
+		owner, err := c.svc.d.Users(ctx, b.Owner)
+		if err != nil || (c.svc.d.Allowed != nil && !c.svc.d.Allowed(owner, auth.FeatureConnectors)) {
+			say(v.T("unavailable"))
+			return
+		}
+	}
+	say(c.consumeAddonAction(ctx, b, m, a, via, v))
+}
+
+// answeredByOwner says whether the sender of an answer is the owner of the
+// connection. A message posted into a conversation, or sent to a place, needs
+// the "This is me" mark; see ownerAccount for the other sign.
+func answeredByOwner(b connectors.Binding, m contract.ConnectorMessage, conversation string, place bool, now time.Time) bool {
+	if b.IsMe(m.SenderID, now) {
+		return true
+	}
+	return !place && conversation == "" && ownerAccount(b, m.SenderID, m.Chat, m.Direct, now)
+}
+
 // consumeAddonAction checks an action against the binding it came from and
 // the delegation it was sent under, then consumes its message. The sender was
-// already accepted by the allowlist of the binding.
+// accepted by the allowlist of the binding, or the message went to a granted
+// place, whose answer level is checked here.
 func (c *Connectors) consumeAddonAction(ctx context.Context, b connectors.Binding, m contract.ConnectorMessage, a delegations.Action, via string, v hostmsg.Voice) string {
 	store := c.o.AddonActions
 	// The answer must come from the chat that got the message, on the
@@ -218,6 +387,11 @@ func (c *Connectors) consumeAddonAction(ctx context.Context, b connectors.Bindin
 	// delegation: the answer stands while that connection is still one of
 	// them.
 	allowed := slices.ContainsFunc(d.Connections(), func(cn delegations.Connection) bool { return cn.Binding == b.ID })
+	// A granted place needs no connection of the delegation.
+	place := a.Route != nil && a.Route.Place
+	if place {
+		allowed = true
+	}
 	if a.Route != nil {
 		allowed = allowed && c.o.NotificationAllowed != nil && c.o.NotificationAllowed(ctx, a)
 	}
@@ -235,7 +409,13 @@ func (c *Connectors) consumeAddonAction(ctx context.Context, b connectors.Bindin
 	if err != nil || !ok || !allowed || d.UserID != b.Owner || d.AddonID != a.AddonID {
 		return v.T("addon_action.gone")
 	}
-	won, err := store.Consume(ctx, a.Token, delegations.Sender{ID: m.SenderID, Name: m.SenderName, Username: m.SenderUsername}, via, c.o.Clock())
+	if place {
+		if why := c.placeAnswerRefusal(b, m, d, a); why != "" {
+			return v.T(why)
+		}
+	}
+	won, err := store.Consume(ctx, a.Token, delegations.Sender{ID: m.SenderID, Name: m.SenderName, Username: m.SenderUsername,
+		Owner: answeredByOwner(b, m, a.Conversation, place, c.o.Clock())}, via, c.o.Clock())
 	if err != nil && !errors.Is(err, delegations.ErrNotFound) {
 		c.log.Warn("studio: could not record the answer to an add-on action", "binding", b.ID, "error", err)
 	}

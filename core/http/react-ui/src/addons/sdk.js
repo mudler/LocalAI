@@ -12,6 +12,7 @@ import { remindersRequest } from './remindersCalls.js'
 import { resourceOperationId, resourceRequest } from './resourceCalls.js'
 import { userSettingsRequest } from './userSettingsCalls.js'
 import { addonSetupAddress, subscribeSetup, validSetupRole } from './setupEvents.js'
+import { pickOptions } from '../components/places/placesModel.js'
 import { addonShareClient } from '../components/share/shareClients.js'
 
 export const SDK_VERSION = 2
@@ -276,6 +277,9 @@ export function createHostSDK({ addonId, generation, signal, pages = [], binding
   for (const [name, Component] of Object.entries(host.components || {})) {
     ui[name] = wrap(Component, {})
   }
+  // What the viewer of this host can do beyond its first views, so that a page
+  // can tell a host that draws a PDF from one that shows a download card.
+  if (ui.ArtifactViewer) ui.artifactViewerPdf = true
   // Shared hooks of the host, exposed as the host's own functions. They run in
   // the host's React, so a hook of an add-on page and a hook of a core page are
   // the same code.
@@ -600,6 +604,18 @@ export function createHostSDK({ addonId, generation, signal, pages = [], binding
         if (typeof bindings.navigate !== 'function') return Promise.resolve({ opened: false, via: 'none', reason: 'unavailable' })
         bindings.navigate(addonSetupAddress(addonId, spec.role), { replace: false })
         return Promise.resolve({ opened: true, via: 'page' })
+      },
+      // Opens the host's place picker: "where should this reach you?". The
+      // host draws it and saves what the person confirms; the add-on only
+      // opens it and reads the answer. It resolves to a list of
+      // {connectionId, destinationId, name} for connector.notify, or to null
+      // when the person cancels, which changes nothing. A host without it has
+      // no pickPlace: test for the function and keep the add-on's own UI.
+      pickPlace(options = {}) {
+        alive()
+        const spec = pickOptions(options)
+        if (typeof bindings.pickPlace !== 'function') return Promise.reject(new Error('This page cannot choose places'))
+        return Promise.resolve(bindings.pickPlace(spec))
       },
       onSetupChanged: subscribeGuard((fn) => (bindings.subscribeSetup ? bindings.subscribeSetup(() => fn()) : subscribeSetup(addonId, () => fn()))),
     }),

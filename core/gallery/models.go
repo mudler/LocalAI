@@ -433,7 +433,7 @@ func buildGalleryInstall(ctx context.Context, basePath string, parent, model *Ga
 
 	if len(model.URL) > 0 {
 		var err error
-		config, baseConfigSHA, err = galleryConfigWithHash(ctx, model.URL, basePath)
+		config, baseConfigSHA, err = fetchBaseConfig(ctx, model.URL, basePath)
 		if err != nil {
 			xlog.Error("failed to get gallery config for url", "error", err, "url", model.URL)
 			return nil, err

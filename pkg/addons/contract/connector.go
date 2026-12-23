@@ -24,8 +24,9 @@ import (
 //     the add-on calls the host operation ConnectorInboundOp.
 //   - Outbound. The host calls "/connector" with the ops "send", "edit",
 //     "typing", "send_file" and "me", "media" to read a file a message
-//     carries, "draft" for a kind that declares drafts and "history" for a
-//     kind that declares history. The host passes the token on every call;
+//     carries, "draft" for a kind that declares drafts, "history" for a
+//     kind that declares history and "places" for the channels of the bot.
+//     The host passes the token on every call;
 //     the add-on never stores it.
 
 // Delivery says how messages reach the host.
@@ -65,7 +66,33 @@ const (
 	// host uses it to remove a preview that an answer could not replace. A
 	// kind that cannot delete refuses it; the host then leaves the message.
 	ConnectorOpDelete = "delete"
+	// ConnectorOpPlaces lists the channels that the bot is a member of and
+	// can post in. It is optional: an add-on whose platform cannot list them
+	// answers ConnectorUnsupported, and one that predates the op refuses it.
+	// Level ConnectorPlacesFeatureLevel.
+	ConnectorOpPlaces = "places"
 )
+
+// ConnectorPlacesFeatureLevel is the feature level of the op
+// ConnectorOpPlaces. It is not a manifest field, and an add-on need not
+// declare it: a host asks every kind and takes a refusal as "cannot list".
+const ConnectorPlacesFeatureLevel uint64 = 41
+
+// Bounds of the answer to ConnectorOpPlaces.
+const (
+	MaxConnectorPlaces    = 1000
+	MaxConnectorPlaceID   = 128 // bytes
+	MaxConnectorPlaceName = 200 // bytes
+)
+
+// ConnectorPlace is one channel that the bot is a member of. ID is what a
+// send takes as its chat. Name is what other people wrote: the host treats
+// it as untrusted.
+type ConnectorPlace struct {
+	ID      string `json:"id"`
+	Name    string `json:"name,omitempty"`
+	Private bool   `json:"private,omitempty"`
+}
 
 // Codes of a ConnectorError.
 const (
@@ -82,6 +109,11 @@ const (
 	ConnectorTooLarge = "too_large"
 	// ConnectorFailed is any other failure of the platform or of the network.
 	ConnectorFailed = "failed"
+	// ConnectorUnsupported means the platform of the add-on cannot do the op.
+	ConnectorUnsupported = "unsupported"
+	// ConnectorMissingScope means the app lacks a permission of the
+	// platform; ConnectorError.Scope names it.
+	ConnectorMissingScope = "missing_scope"
 )
 
 // Limits of the connector capability.
@@ -534,6 +566,8 @@ type ConnectorError struct {
 	Code       string `json:"code"`
 	Message    string `json:"message,omitempty"`
 	RetryAfter int    `json:"retryAfter,omitempty"`
+	// Scope names the permission that ConnectorMissingScope asks for.
+	Scope string `json:"scope,omitempty"`
 }
 
 func (e *ConnectorError) Error() string { return "connector " + e.Code + ": " + e.Message }
@@ -563,6 +597,8 @@ type ConnectorResponse struct {
 	// Truncated says that older messages exist that are not returned.
 	Messages  []ConnectorHistoryMessage `json:"messages,omitempty"`
 	Truncated bool                      `json:"truncated,omitempty"`
+	// places: at most MaxConnectorPlaces. Truncated says that there are more.
+	Places []ConnectorPlace `json:"places,omitempty"`
 }
 
 // ConnectorHistoryMessage is one earlier message of a thread. The text is

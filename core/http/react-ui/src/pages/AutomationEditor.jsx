@@ -32,7 +32,7 @@ import FormView from '../components/automations/editor/FormView'
 import { TriggerRuns, WorkflowRuns } from '../components/automations/editor/RunsView'
 import WatchReminders from '../components/WatchReminders'
 import Icon from '../components/Icon'
-import { Button, Callout, LoadError, Page, PaneLayout, SidePane, SkeletonRows } from '../components/ui'
+import { Button, Callout, LoadError, Page, PaneLayout, SidePane, PageLoading } from '../components/ui'
 import './agents.css'
 import './agent-jobs.css'
 import './automations.css'
@@ -205,7 +205,7 @@ export default function AutomationEditor() {
 
   const back = <Link className="ag-back" to="/app/automations"><Icon name="arrow-left" /> {t('automations.title')}</Link>
   if (loadError) return <Page className="ag-page aj-page">{back}<LoadError title={t('automations.editor.loadFailed')} error={loadError} onRetry={reload} /></Page>
-  if (!loaded) return <Page className="ag-page aj-page">{back}<SkeletonRows count={4} /></Page>
+  if (!loaded) return <Page className="ag-page aj-page">{back}<PageLoading /></Page>
   if (loaded.missing) {
     return (
       <Page className="ag-page aj-page" data-testid="au-missing">

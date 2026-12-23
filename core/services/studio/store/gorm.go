@@ -100,6 +100,12 @@ type chatRow struct {
 	// limit (JoinWaitLine).
 	WaitAgent string `gorm:"index;size:128"`
 	WaitSince time.Time
+
+	// TraceFloor is the highest turn a truncate removed (see PutTrace). The
+	// default fills the rows of chats made before it.
+	TraceFloor int `gorm:"not null;default:0"`
+	// ParentTurn is the turn of the parent that started a sub-agent.
+	ParentTurn int `gorm:"not null;default:0"`
 }
 
 func (chatRow) TableName() string { return "studio_chats" }
@@ -232,7 +238,7 @@ func NewGORM(db *gorm.DB) (Store, error) {
 	if db == nil {
 		return nil, errors.New("studio store: nil *gorm.DB")
 	}
-	if err := db.AutoMigrate(&chatOutput{}, &chatRow{}, &entryRow{}, &pendingRow{}, &textRow{}, &textStateRow{}); err != nil {
+	if err := db.AutoMigrate(&chatOutput{}, &chatRow{}, &entryRow{}, &pendingRow{}, &textRow{}, &textStateRow{}, &traceRow{}); err != nil {
 		return nil, fmt.Errorf("studio store: migrate: %w", err)
 	}
 	s := &gormStore{db: db}
@@ -289,7 +295,7 @@ func (r chatRow) record() (session.ChatRecord, error) {
 	rec := session.ChatRecord{
 		ID: r.ID, Principal: r.Principal, Title: r.Title, Folder: r.Folder,
 		Created: r.Created, Updated: r.Updated, HarnessState: append([]byte(nil), r.HarnessState...),
-		Turns: r.Turns, Kind: r.Kind, ParentID: r.ParentID, Model: r.Model, Status: r.Status,
+		Turns: r.Turns, Kind: r.Kind, ParentID: r.ParentID, ParentTurn: r.ParentTurn, Model: r.Model, Status: r.Status,
 		AgentID: r.AgentID, Origin: r.Origin, OriginID: r.OriginID, Assistant: r.Assistant,
 		ScopedAgent: r.ScopedAgent, ProjectID: r.ProjectID,
 	}
@@ -410,7 +416,7 @@ func (s *gormStore) CreateChat(ctx context.Context, rec session.ChatRecord) erro
 	row := chatRow{
 		ID: rec.ID, Principal: rec.Principal, Title: rec.Title, Folder: rec.Folder,
 		Created: rec.Created, Updated: rec.Updated, Snapshot: snap, HarnessState: rec.HarnessState,
-		Turns: rec.Turns, Kind: rec.Kind, ParentID: rec.ParentID, Model: rec.Model, Status: rec.Status,
+		Turns: rec.Turns, Kind: rec.Kind, ParentID: rec.ParentID, ParentTurn: rec.ParentTurn, Model: rec.Model, Status: rec.Status,
 		AgentID: rec.AgentID, Origin: rec.Origin, OriginID: rec.OriginID, Assistant: rec.Assistant,
 		ScopedAgent: rec.ScopedAgent, ProjectID: rec.ProjectID,
 	}
@@ -1020,6 +1026,13 @@ func (s *gormStore) TruncateEntries(ctx context.Context, principal, id string, k
 		if err := tx.Model(&chatRow{}).Where("id = ?", id).Updates(map[string]any{"partial_text": "", "partial_turn": 0}).Error; err != nil {
 			return err
 		}
+		// Before the delete: both are measured on the entries it removes.
+		if err := raiseTraceFloor(tx, id, keep); err != nil {
+			return err
+		}
+		if err := cutTraceRows(tx, id, keep); err != nil {
+			return err
+		}
 		if err := tx.Where("chat_id = ? AND seq > ?", id, keep).Delete(&entryRow{}).Error; err != nil {
 			return err
 		}
@@ -1041,6 +1054,9 @@ func (s *gormStore) DeleteChat(ctx context.Context, principal, id string) error 
 			return session.ErrNotFound
 		}
 		if err := tx.Where("chat_id = ?", id).Delete(&chatOutput{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("chat_id = ?", id).Delete(&traceRow{}).Error; err != nil {
 			return err
 		}
 		if err := tx.Where("chat_id = ?", id).Delete(&entryRow{}).Error; err != nil {

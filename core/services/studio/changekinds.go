@@ -232,7 +232,7 @@ func clipText(s string, n int) string {
 
 // registerChangeKinds adds the kinds that go beyond a file name to the host.
 func (c *Changes) registerChangeKinds() error {
-	for _, k := range []proposals.Kind{skillKind, pageKind, dashboardKind, c.knowledgeKind(), c.voiceProfileKind(), c.pluginKind()} {
+	for _, k := range []proposals.Kind{skillKind, pageKind, dashboardKind, c.knowledgeKind(), c.voiceProfileKind(), c.pluginKind(), c.deliveryKind()} {
 		if err := c.kinds.Register(k); err != nil {
 			return err
 		}

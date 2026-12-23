@@ -17,6 +17,40 @@ if [ -d "patches" ]; then
     done
 fi
 
+## Prefill framework (patches/0134). Each fusion family is a file of its own,
+## ggml-cuda/localai-pf-fam-<name>.cu, with a function localai_pf_family_<name>()
+## that registers it. Nothing else references that file, so a static ggml-cuda
+## library would drop it: list the families for the registry to call. Forks
+## without the patches have no localai-pf.cuh and get nothing.
+PF_DIR=llama.cpp/ggml/src/ggml-cuda
+if [ -f "$PF_DIR/localai-pf.cuh" ]; then
+    : > "$PF_DIR/localai-pf-families.inc"
+    for fam in "$PF_DIR"/localai-pf-fam-*.cu; do
+        [ -e "$fam" ] || continue
+        name=$(basename "$fam" .cu)
+        echo "LOCALAI_PF_FAMILY(${name#localai-pf-fam-})" >> "$PF_DIR/localai-pf-families.inc"
+    done
+    echo "Prefill framework families: $(tr '\n' ' ' < "$PF_DIR/localai-pf-families.inc")"
+fi
+
+## The LocalAI ggml extension (ggml-ext/): fused ops that the model builder
+## emits, as our own source files plus a few hook lines in upstream files. Runs
+## after the patches because its hooks sit next to lines the series adds.
+## A build that carries the series (a patches directory with patches) gets the
+## extension or stops here, loudly: a missing hook site or a moved anchor is an
+## error, never a silent skip. A build without the series is a fork tree, such
+## as the bonsai build, which removes the patches directory: it has none of the
+## hook sites, and the skip is logged. See ggml-ext/README.md.
+if [ -d "ggml-ext" ]; then
+    if ls patches/*.patch > /dev/null 2>&1; then
+        echo "Applying the LocalAI ggml extension"
+        bash ggml-ext/hooks/apply-hooks.sh llama.cpp
+        bash ggml-ext/hooks/check-hooks.sh llama.cpp
+    else
+        echo "Skipping the LocalAI ggml extension: this build has no patch series (a fork tree)"
+    fi
+fi
+
 ## Paged serving policy (serving_policy.h). patches/0002-paged-serving.patch
 ## includes it from tools/server/server-context.cpp, so it goes next to that
 ## file before the copy below. Forks that drop the patches still get the
@@ -125,6 +159,14 @@ cp -r llg_template_grammars_check.cpp llama.cpp/tools/grpc-server/
 cp -r gemma4_thinking_check.cpp llama.cpp/tools/grpc-server/
 # moe_cache_mib option parsing and its standalone regression test.
 cp -r moe_cache_option.h llama.cpp/tools/grpc-server/
+# ban_scripts token test (included by grpc-server.cpp) and its standalone
+# regression test.
+cp -r ban_scripts.h llama.cpp/tools/grpc-server/
+cp -r ban_scripts_test.cpp llama.cpp/tools/grpc-server/
+# logit_bias_file and the order of the model biases (included by
+# grpc-server.cpp), and their standalone regression test.
+cp -r model_bias.h llama.cpp/tools/grpc-server/
+cp -r model_bias_test.cpp llama.cpp/tools/grpc-server/
 # Memory fit report and the gpu_layers mapping (included by grpc-server.cpp),
 # and their standalone regression test.
 cp -r fit_report.h llama.cpp/tools/grpc-server/
@@ -147,6 +189,9 @@ cp -r patch_switches_test.cpp llama.cpp/tools/grpc-server/
 # of the load result) and its standalone regression test.
 cp -r patch_report.h llama.cpp/tools/grpc-server/
 cp -r patch_report_test.cpp llama.cpp/tools/grpc-server/
+# Prefill fusion recipes (included by grpc-server.cpp) and their standalone test.
+cp -r prefill_recipes.h llama.cpp/tools/grpc-server/
+cp -r prefill_recipes_test.cpp llama.cpp/tools/grpc-server/
 cp -r moe_cache_option_test.cpp llama.cpp/tools/grpc-server/
 # Parent-death watcher (included by grpc-server.cpp) and its standalone unit
 # test (run via backend/cpp/run-unit-tests.sh; also buildable under ctest).

@@ -227,12 +227,6 @@ a.modelpage-chip { cursor: pointer; text-decoration: none; color: inherit; }
 
 /* --- States -------------------------------------------------------------------------- */
 
-.modelpage-skeleton { display: grid; gap: var(--dk-space-3); }
-.modelpage-skeleton .dk-skeleton { display: block; }
-.modelpage-skeleton__title { width: 40%; height: 32px; }
-.modelpage-skeleton__chips { width: 28%; height: 20px; }
-.modelpage-skeleton__lede { width: 60%; height: 14px; }
-.modelpage-skeleton__body { height: 220px; margin-top: var(--dk-space-5); border-radius: var(--dk-radius-3); }
 .modelpage-empty { margin-top: var(--dk-space-6); }
 .modelpage-matches { list-style: none; margin: var(--dk-space-3) 0; padding: 0; display: grid; gap: var(--dk-space-1); }
 

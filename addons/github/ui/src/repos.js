@@ -150,5 +150,6 @@ export const PERMISSIONS = [
   { id: 'contents', read: 'read', write: 'read' },
   { id: 'issues', read: 'read', write: 'readwrite' },
   { id: 'pulls', read: 'read', write: 'readwrite' },
+  { id: 'statuses', read: 'read', write: 'read' },
   { id: 'metadata', read: 'auto', write: 'auto' },
 ]

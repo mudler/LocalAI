@@ -1,60 +1,149 @@
 {
   "lifecycle": {
-    "update": {"update": "업데이트 있음", "edited": "업데이트 있음, 선택 필요", "updating": "업그레이드 중", "failed": "업그레이드 실패", "held": "이 버전에 고정됨", "adopt": "갤러리 기록 없음, 등록하세요"},
+    "update": {
+      "update": "업데이트 있음",
+      "edited": "업데이트 있음, 선택 필요",
+      "updating": "업그레이드 중",
+      "failed": "업그레이드 실패",
+      "held": "이 버전에 고정됨",
+      "adopt": "갤러리 기록 없음, 등록하세요"
+    },
     "supporting": "이 컴퓨터에 맞는 모델을 찾아 설치하고, 설치된 모델을 관리합니다.",
     "title": "Models",
-    "navLabel": "Model lifecycle",
-    "views": { "explore": "Explore", "installed": "Installed" },
-    "filters": { "all": "All", "running": "Running", "idle": "Idle", "disabled": "Disabled", "pinned": "Pinned", "distributed": "Distributed" },
+    "navLabel": "모델 수명 주기",
+    "views": {
+      "explore": "Explore",
+      "installed": "Installed"
+    },
+    "filters": {
+      "all": "All",
+      "running": "Running",
+      "idle": "Idle",
+      "disabled": "Disabled",
+      "pinned": "Pinned",
+      "distributed": "Distributed",
+      "motion": "모션 캡처"
+    },
     "installed": {
-      "searchPlaceholder": "Search installed models",
-      "count": "{{shown}} of {{total}}",
-      "backToAll": "All installed models",
-      "eyebrow": "Installed on this host",
-      "summary": "{{count}} models ready to serve.",
-      "summaryHint": "Select a model to inspect its runtime state and controls."
+      "searchPlaceholder": "설치된 모델 검색",
+      "count": "{{total}} 중 {{shown}}",
+      "backToAll": "모든 설치된 모델",
+      "eyebrow": "이 호스트에 설치됨",
+      "summary": "{{count}}개의 모델이 제공 준비 완료.",
+      "summaryHint": "모델을 선택하여 런타임 상태 및 제어를 확인하세요.",
+      "filterLabel": "상태별 필터",
+      "storageSummary": "디스크에 {{total}} · 모델 간 공유 {{shared}}",
+      "storageMissing": "누락된 참조 {{count}}개"
     },
-    "states": { "running": "Running", "idle": "Idle", "disabled": "Disabled", "working": "Working…" },
+    "states": {
+      "running": "Running",
+      "idle": "Idle",
+      "disabled": "Disabled",
+      "working": "Working…"
+    },
     "actions": {
-      "load": "Load", "loading": "Loading…", "stop": "Stop", "reload": "다시 불러오기", "reloading": "다시 불러오는 중…",
-      "enable": "Enable model", "disable": "Disable model", "pin": "Pin (prevent idle unload)",
-      "unpin": "Unpin (allow idle unload)", "edit": "Edit configuration", "logs": "Backend logs",
-      "delete": "Delete model", "forModel": "Actions for {{model}}",
-      "open": "Open {{useCase}}", "manageInstallation": "Manage installation"
+      "load": "Load",
+      "loading": "Loading…",
+      "stop": "Stop",
+      "reload": "다시 불러오기",
+      "reloading": "다시 불러오는 중…",
+      "enable": "모델 활성화",
+      "disable": "모델 비활성화",
+      "pin": "고정 (유휴 언로드 방지)",
+      "unpin": "고정 해제 (유휴 언로드 허용)",
+      "edit": "설정 편집",
+      "logs": "백엔드 로그",
+      "delete": "모델 삭제",
+      "forModel": "{{model}} 작업",
+      "open": "{{useCase}} 열기",
+      "manageInstallation": "설치 관리"
     },
-    "actionNames": { "load": "load", "stop": "stop", "enable": "enable", "disable": "disable", "pin": "pin", "unpin": "unpin", "delete": "delete", "reload": "다시 불러오기" },
+    "actionNames": {
+      "load": "load",
+      "stop": "stop",
+      "enable": "enable",
+      "disable": "disable",
+      "pin": "pin",
+      "unpin": "unpin",
+      "delete": "delete",
+      "reload": "다시 불러오기"
+    },
     "toasts": {
-      "loaded": "Loaded {{model}}", "stopped": "Stopped {{model}}", "enabled": "Enabled {{model}}",
-      "disabled": "Disabled {{model}}", "pinned": "Pinned {{model}}", "unpinned": "Unpinned {{model}}",
-      "deleted": "Deleted {{model}}", "reloaded": "모델 설정을 다시 불러왔습니다",
+      "loaded": "{{model}} 로드됨",
+      "stopped": "{{model}} 중지됨",
+      "enabled": "{{model}} 활성화됨",
+      "disabled": "{{model}} 비활성화됨",
+      "pinned": "{{model}} 고정됨",
+      "unpinned": "{{model}} 고정 해제됨",
+      "deleted": "{{model}} 삭제됨",
+      "reloaded": "모델 설정을 다시 불러왔습니다",
       "deleteQueued": "{{model}} 삭제가 대기열에 있습니다. 현재 실행 중인 모델 작업이 끝나면 시작되며, 그때까지 파일은 디스크에 남아 있습니다. 활동에서 진행 상황을 볼 수 있습니다."
     },
     "confirm": {
-      "stopTitle": "Stop Model", "stopMessage": "Stop model {{model}}?",
-      "deleteTitle": "Delete Model", "deleteMessage": "Delete model {{model}}? This cannot be undone."
+      "stopTitle": "모델 중지",
+      "stopMessage": "모델 {{model}}을(를) 중지할까요?",
+      "deleteTitle": "모델 삭제",
+      "deleteMessage": "모델 {{model}}을(를) 삭제할까요? 되돌릴 수 없습니다."
     },
     "errors": {
-      "action": "Could not {{action}} {{model}}: {{message}}",
-      "loadList": "Could not load installed models: {{message}}"
+      "action": "{{action}}을(를) 하지 못함 {{model}}: {{message}}",
+      "loadList": "설치된 모델을 불러오지 못함: {{message}}"
     },
     "detail": {
-      "title": "Details", "state": "State", "backend": "Backend", "auto": "Auto", "pinned": "Pinned", "yes": "yes",
-      "description": "Description", "noDescription": "No gallery description is available for this model.",
-      "license": "License", "tags": "Tags", "links": "Links", "distributed": "Distributed", "source": "Source",
-      "files": "Files", "fileCount": "{{count}} file", "fileCount_other": "{{count}} files",
-      "adopted": "Adopted", "adoptedHint": "Discovered on a worker but not configured locally. Persist the config to make it permanent.",
-      "alias": "alias → {{target}}", "aliasTitle": "Alias → {{target}}",
-      "chain": "chain → {{target}}", "chainTitle": "Failover chain → {{target}}"
+      "title": "Details",
+      "state": "State",
+      "backend": "Backend",
+      "auto": "Auto",
+      "pinned": "Pinned",
+      "yes": "yes",
+      "description": "Description",
+      "noDescription": "이 모델에 대한 갤러리 설명이 없습니다.",
+      "license": "License",
+      "tags": "Tags",
+      "links": "Links",
+      "distributed": "Distributed",
+      "source": "Source",
+      "files": "Files",
+      "fileCount": "파일 {{count}}개",
+      "fileCount_other": "파일 {{count}}개",
+      "adopted": "Adopted",
+      "adoptedHint": "워커에서 발견되었지만 로컬에서 구성되지 않았습니다. 영구적으로 적용하려면 설정을 저장하세요.",
+      "alias": "별칭 → {{target}}",
+      "aliasTitle": "별칭 → {{target}}",
+      "chain": "체인 → {{target}}",
+      "chainTitle": "페일오버 체인 → {{target}}",
+      "size": "디스크 사용량",
+      "sharesFiles": "파일 공유 대상",
+      "sharedBytes": "다른 모델과 공유된 {{size}}",
+      "storageFiles": "디스크의 파일",
+      "missingFiles": "누락된 파일",
+      "missingCount": "참조된 파일 {{count}}개 누락",
+      "missingCount_other": "참조된 파일 {{count}}개 누락"
     },
     "open": {
-      "title": "Open", "chat": "Chat", "completion": "Completion", "image": "Image", "video": "Video", "tts": "TTS",
-      "transcribe": "Transcribe", "sound": "Sound", "face": "Face", "voice": "Voice", "embeddings": "Embeddings",
-      "rerank": "Rerank", "vad": "VAD", "score": "Score", "decisions": "Decisions"
+      "title": "Open",
+      "chat": "Chat",
+      "completion": "Completion",
+      "image": "Image",
+      "video": "Video",
+      "tts": "TTS",
+      "transcribe": "Transcribe",
+      "sound": "Sound",
+      "face": "Face",
+      "voice": "Voice",
+      "embeddings": "Embeddings",
+      "rerank": "Rerank",
+      "vad": "VAD",
+      "score": "Score",
+      "decisions": "Decisions"
     },
     "empty": {
-      "title": "No models installed yet", "text": "Explore the gallery or import a model to get started.",
-      "explore": "Explore models", "import": "Import model", "noMatches": "No installed models match these filters.",
-      "clear": "Clear filters"
+      "title": "설치된 모델이 없습니다",
+      "text": "갤러리를 explored 하거나 모델을 가져와 시작하세요.",
+      "explore": "모델 탐색",
+      "import": "모델 가져오기",
+      "noMatches": "이 필터와 일치하는 설치된 모델이 없습니다.",
+      "clear": "필터 지우기"
     }
   },
   "title": "Models",
@@ -71,8 +160,10 @@
     "memory": "메모리 약 {{memory}}",
     "dismiss": "추천 닫기",
     "summary": "추천 모델 {{n}}개",
-    "bestFit": "Best fit",
-    "alternative": "Also fits"
+    "bestFit": "최적 적합",
+    "alternative": "적합",
+    "more": "맞춤 항목 {{count}}개 더",
+    "fewer": "적은 수만 표시"
   },
   "stats": {
     "available": "사용 가능",
@@ -114,7 +205,14 @@
     "useCaseLabel": "사용 사례로 필터링",
     "unavailableForBackend": "선택한 백엔드에서 사용할 수 없음",
     "someSelected": "{{count}}개 선택됨",
-    "refineLabel": "세부 조건"
+    "refineLabel": "세부 조건",
+    "motion": "모션 캡처",
+    "forecast": "예측",
+    "threed": "3D",
+    "threedAnimation": "3D 애니메이션",
+    "soundClassification": "사운드 태깅",
+    "ner": "NER",
+    "fitsMemory": "메모리에 맞음"
   },
   "search": {
     "placeholder": "모델 검색...",
@@ -159,13 +257,15 @@
     "backToAll": "모든 모델",
     "vramAt": "{{context}}에서의 VRAM",
     "headroom": "여유 공간",
-    "headroomOn": "{{node}}의 여유 공간"
+    "headroomOn": "{{node}}의 여유 공간",
+    "memoryAt": "{{context}}에서의 메모리"
   },
   "empty": {
     "title": "모델을 찾을 수 없습니다",
     "withFilters": "현재 검색 또는 필터와 일치하는 모델이 없습니다.",
     "collapsedVariantsHint": "다른 항목이 이미 제공하는 대체 빌드는 숨겨져 있습니다. 포함하려면 \"모델당 한 행\"을 끄세요.",
-    "noFilters": "모델 갤러리가 비어 있습니다."
+    "noFilters": "모델 갤러리가 비어 있습니다.",
+    "library": "라이브러리 {{name}}에 이 페이지에 모델이 없습니다."
   },
   "deleteDialog": {
     "title": "모델 삭제",
@@ -201,7 +301,8 @@
     "barTitle": "{{context}} 컨텍스트에 {{vram}} 필요",
     "fitsEverywhere": "이 호스트에서 모든 컨텍스트 길이로 실행됩니다.",
     "fitsNowhere": "이 호스트에서는 어떤 컨텍스트 길이로도 실행할 수 없습니다.",
-    "fitsUpTo": "{{context}} 컨텍스트까지 실행 가능합니다."
+    "fitsUpTo": "{{context}} 컨텍스트까지 실행 가능합니다.",
+    "titleRam": "컨텍스트 길이별 메모리"
   },
   "shelves": {
     "hostLabel": "내 호스트",
@@ -303,29 +404,134 @@
       "slow": "응답이 느려질 수 있습니다."
     },
     "moe": {
-      "title": "Experts (MoE)",
-      "keepOn": "Keep experts on",
+      "title": "전문가 (MoE)",
+      "keepOn": "전문가 유지",
       "modes": {
         "gpu": "GPU",
-        "some": "Some layers on CPU",
-        "all": "All on CPU"
+        "some": "일부 레이어 CPU",
+        "all": "전부 CPU"
       },
-      "autoHint": "Auto-fit may move experts to system memory by itself. An explicit choice here overrides it.",
-      "layers": "Layers with experts on the CPU",
-      "sliderValue": "Experts of the first {{count}} of {{total}} layers on the CPU",
-      "sliderShort": "{{count}} of {{total}}",
-      "noSlider": "The layer count of this model is not reported, so there is no slider. Enter a number of layers.",
-      "cache": "Expert cache",
-      "cacheDefault": "Default (Auto)",
-      "cacheDefaultSize": "Default ({{size}})",
+      "autoHint": "자동 적합은 전문가를 시스템 메모리로 이동할 수 있습니다. 여기에서의 명시적 선택이 이를 재정의합니다.",
+      "layers": "CPU에서 전문가 레이어",
+      "sliderValue": "첫 번째 {{count}} / {{total}} 레이어의 전문가 CPU",
+      "sliderShort": "{{count}} / {{total}}",
+      "noSlider": "이 모델의 레이어 수가 보고되지 않아 슬라이더가 없습니다. 레이어 수를 입력하세요.",
+      "cache": "전문가 캐시",
+      "cacheDefault": "기본값 (자동)",
+      "cacheDefaultSize": "기본값 ({{size}})",
       "cacheOff": "Off",
-      "cacheMib": "Expert cache in MiB",
+      "cacheMib": "전문가 캐시 (MiB)",
       "cachePlaceholder": "MiB",
-      "cacheHint": "Experts that stay in system memory are cached on the GPU. Default sizes the cache for you when the model loads. A fixed size takes GPU memory, and a cache that is too small slows replies.",
-      "cacheOffNote": "With Auto placement, llama.cpp can still reserve a cache when it reads experts from the SSD. Set Disk streaming to Off to prevent that.",
-      "elsewhere": "Expert placement is set by other entries in the options list ({{entries}}). Change them in the full editor. This section leaves them as they are.",
-      "estimateNote": "The estimate does not include expert placement."
-    }
+      "cacheHint": "시스템 메모리에 유지되는 전문가를 GPU에 캐시합니다. 기본값은 모델 로드 시 캐시 크기를 지정합니다. 고정 크기는 GPU 메모리를 차지하며, 캐시가 너무 작으면 응답이 느려집니다.",
+      "cacheOffNote": "자동 배치에서도 llama.cpp는 SSD에서 전문가를 읽을 때 캐시를 예약할 수 있습니다. 디스크 스트리밍을 '없음'으로 설정하면 이를 방지할 수 있습니다.",
+      "elsewhere": "전문가 배치는 옵션 목록의 다른 항목({{entries}})으로 설정됩니다. 전체 편집기에서 변경하세요. 이 섹션에서는 그대로 둡니다.",
+      "estimateNote": "예측에는 전문가 배치가 포함되지 않습니다."
+    },
+    "title": "배치",
+    "runOn": "실행할 모델:",
+    "modes": {
+      "cpu": "CPU 전용",
+      "auto": "자동 (권장)",
+      "custom": "사용자 지정",
+      "autoWrites": "아무것도 쓰지 않음"
+    },
+    "autoHint": "LocalAI는 레이어 수를 llama.cpp에 맡기며, 모든 레이어를 GPU에 배치할 수 있을 때는 배치하고 그렇지 않을 때는 줄입니다. gpu_layers는 설정되지 않은 상태로 남습니다. 다른 엔진은 설정되지 않은 값을 자체 기본값으로 읽습니다.",
+    "noGpu": "GPU를 찾을 수 없어 이 모델은 CPU에서 실행됩니다.",
+    "noMachine": "이 머신의 메모리를 읽을 수 없어 메모리 보기가 없습니다.",
+    "layers": "GPU 레이어",
+    "layersAll": "전체",
+    "allLayers": "모든 레이어",
+    "sliderValue": "GPU의 {{total}}개 레이어 중 {{count}}개",
+    "noSlider": "이 모델의 레이어 수가 보고되지 않아 슬라이더가 없습니다. 숫자를 입력하거나 모든 레이어를 사용하세요. 모든 레이어는 {{all}}을(를) 씁니다.",
+    "context": "컨텍스트 크기",
+    "contextTokens": "토큰 단위 컨텍스트 크기",
+    "contextHint": "아래 바의 KV 캐시에 공급됩니다.",
+    "contextUnset": "설정되지 않음. 추정치는 {{context}}을(를) 사용합니다.",
+    "split": {
+      "title": "GPU 간 분할",
+      "byFree": "여유 메모리로 분할",
+      "share": "GPU {{index}} 공유",
+      "sliderLabel": "첫 번째 GPU에서 공유",
+      "main": "기본 GPU",
+      "gpu": "GPU {{index}}"
+    },
+    "memory": "메모리",
+    "weights": "디스크의 {{size}} 가중치. 표시된 메모리는 {{context}} 컨텍스트 기준입니다.",
+    "noBars": "이 선택에 대한 항목이 없습니다.",
+    "cluster": "이 서버는 모델을 다른 머신에 배치하므로 이 머신의 기기에서는 모델이 실행될 위치를 알 수 없습니다. 기기별 추정치는 표시되지 않습니다.",
+    "estimateLoading": "예측 값 읽는 중",
+    "unavailable": {
+      "title": "추정치를 사용할 수 없음",
+      "text": "LocalAI가 모델 파일을 읽을 수 없어 이 설정에 필요한 메모리를 알 수 없습니다. 파일이 아직 다운로드 중이거나 추정치가 지원하지 않는 형식일 수 있습니다.",
+      "retry": "추정치 다시 시도"
+    },
+    "bar": {
+      "gpu": "GPU, {{name}}",
+      "gpuNamed": "GPU {{index}}, {{name}}",
+      "ram": "시스템 메모리",
+      "freeAfter": "다음 후 {{amount}} 여유",
+      "over": "{{amount}} 초과",
+      "aria": "{{name}}: {{parts}}, {{capacity}} 중"
+    },
+    "legend": {
+      "other": "다른 앱",
+      "model": "이 모델",
+      "weights": "가중치 및 작업 메모리",
+      "kv": "컨텍스트(KV 캐시)"
+    },
+    "fit": {
+      "fits": {
+        "title": "GPU에 적합",
+        "text": "GPU의 {{gpu}}, 사용 가능 {{free}}. 이 설정이 가장 빠릅니다."
+      },
+      "spill": {
+        "title": "일부 CPU 사용",
+        "text": "GPU에 {{gpu}}이(가) 있고 약 {{cpu}}이(가) 시스템 메모리에 남아 있습니다. 모든 레이어를 GPU에 올리느니 느립니다."
+      },
+      "trimmed": {
+        "title": "모두 맞지 않음",
+        "text": "모든 레이어에 {{allNeed}}이(가) 필요하지만 사용 가능한 것은 {{free}}입니다. llama.cpp 엔진이 로드 시 레이어 수를 낮추므로 모델의 일부가 CPU에서 실행되며 이는 더 느립니다."
+      },
+      "toomany": {
+        "title": "GPU에 레이어 수가 너무 많음",
+        "text": "GPU에 {{need}}이(가) 필요하지만 사용 가능한 것은 {{free}}입니다. llama.cpp 엔진은 맞지 않음을 끄지 않는 한 로드 시 이를 낮추며, 다른 엔진은 로드에 실패할 수 있습니다. 레이어 수나 컨텍스트를 낮추세요."
+      },
+      "cpu": {
+        "title": "CPU에서만 실행",
+        "text": "여유 시스템 메모리 {{ramFree}}의 {{need}}을(를) 사용합니다. GPU보다 느립니다."
+      },
+      "cpu-over": {
+        "title": "메모리 부족",
+        "text": "{{need}}이(가) 필요하지만 시스템 메모리 중 여유는 {{ramFree}}뿐입니다."
+      },
+      "nogpu": {
+        "title": "GPU를 찾을 수 없음",
+        "text": "이 모델은 CPU에서 실행되며 여유 시스템 메모리 {{ramFree}}의 {{need}}을(를) 사용합니다. GPU보다 느립니다."
+      },
+      "nogpu-over": {
+        "title": "메모리 부족",
+        "text": "GPU를 찾을 수 없습니다. {{need}}이(가) 필요하지만 시스템 메모리 중 여유는 {{ramFree}}뿐입니다."
+      },
+      "spill-over": {
+        "title": "메모리 부족",
+        "text": "GPU가 {{gpu}}을(를) 유지하며 다른 {{cpu}}은(를) 시스템 메모리에 남습니다. 시스템 메모리 여유는 {{ramFree}}입니다."
+      },
+      "trimmed-over": {
+        "title": "메모리 부족",
+        "text": "모든 레이어에 {{allNeed}}이(가) 필요하지만 GPU 메모리 중 사용 가능한 양은 {{free}}이고, 남은 {{cpu}}이(가) 여유 시스템 메모리 {{ramFree}}보다 많습니다."
+      }
+    },
+    "fitForMe": "자동으로 맞추기",
+    "fitApplied": {
+      "all": "모든 레이어로 설정. 모두 맞습니다.",
+      "layers": "GPU에 {{count}}개 레이어로 설정했습니다."
+    },
+    "fitFailed": {
+      "none": "단 하나의 레이어도 {{free}}에 맞지 않습니다. 컨텍스트 크기를 줄이거나 CPU에서 실행하세요.",
+      "flat": "추정치는 이 모델의 레이어 수와 함께 변경되지 않으며, 사용 가능 {{free}}에 대해 {{need}}이(가) 필요합니다. 컨텍스트 크기를 낮추세요.",
+      "unavailable": "추정치를 읽을 수 없어 레이어 수를 선택할 수 없습니다."
+    },
+    "undo": "취소"
   },
   "remote": {
     "sources": {
@@ -469,8 +675,121 @@
   "cleanup": {
     "toasts": {
       "queued_one": "{{models}} 삭제가 대기열에 있습니다. 현재 실행 중인 모델 작업이 끝나면 시작되며, 그때까지 파일은 디스크에 남아 있습니다. 활동에서 진행 상황을 볼 수 있습니다.",
-      "queued_other": "모델 {{count}}개의 삭제가 대기열에 있습니다: {{models}}. 현재 실행 중인 모델 작업이 끝나면 시작되며, 그때까지 파일은 디스크에 남아 있습니다. 활동에서 진행 상황을 볼 수 있습니다."
-    }
+      "queued_other": "모델 {{count}}개의 삭제가 대기열에 있습니다: {{models}}. 현재 실행 중인 모델 작업이 끝나면 시작되며, 그때까지 파일은 디스크에 남아 있습니다. 활동에서 진행 상황을 볼 수 있습니다.",
+      "undoMessage_one": "{{count}}개 모델 삭제됨. {{seconds}}초 후 취소 가능 시간이 끝나면 {{amount}}이(가) 확보됩니다.",
+      "undoMessage_other": "{{count}}개 모델 삭제됨. {{seconds}}초 후 취소 가능 시간이 끝나면 {{amount}}이(가) 확보됩니다.",
+      "removing_one": "{{count}}개 모델 삭제 중...",
+      "removing_other": "{{count}}개 모델 삭제 중...",
+      "removed_one": "{{count}}개 모델 삭제됨.",
+      "removed_other": "{{count}}개 모델 삭제됨.",
+      "failed": "{{model}}을(를) 삭제할 수 없음: {{message}}",
+      "skipped": "현재 로드된 상태이므로 삭제하지 않음: {{models}}",
+      "abandoned_one": "페이지를 이탈하여 {{count}}개의 모델이 삭제되지 않았습니다.",
+      "abandoned_other": "페이지를 이탈하여 {{count}}개의 모델이 삭제되지 않았습니다."
+    },
+    "title": "디스크 및 정리",
+    "desc": "{{total}} 중 {{free}} 여유. 모델이 {{models}}을(를) 차지합니다.",
+    "close": "닫기",
+    "meterAria": "디스크: 기타 파일 {{other}}, 모델 {{models}}, 여유 {{free}}",
+    "legend": {
+      "other": "기타",
+      "models": "모델",
+      "frees": "확보 용량",
+      "free": "여유"
+    },
+    "noUsage": {
+      "title": "사용 기록이 아직 기록되지 않았습니다.",
+      "text": "LocalAI가 확인할 수 있는 항목을 기준으로 모델이 순위 매겨집니다: 로드됨, 고정됨, 또는 에이전트, 작업, 페일오버 체인, 별칭에서 사용됨, 다른 빌드가 설치되어 있음, 또는 갤러리에서 다시 다운로드 가능 여부."
+    },
+    "sizes": {
+      "disk": "크기는 각 모델이 디스크에서 사용하는 용량입니다. 다른 설치된 모델에서도 사용하는 파일은 제외되며, 한 모델만 삭제하면 해당 파일이 남기 때문입니다.",
+      "estimate": "디스크 크기를 읽을 수 없어 갤러리의 파일 크기로 크기를 추정했습니다. 갤러리에 없는 모델은 크기를 알 수 없습니다."
+    },
+    "sharedWith": "{{models}}와(과) {{size}}을(를) 공유합니다. 해당 모델도 삭제하면 그 파일들은 디스크에 남습니다.",
+    "missing": {
+      "note": "설정이 디스크에 없는 파일을 가리킵니다: {{models}}. 다운로드가 완료되지 않았거나 파일이 수동으로 삭제되었을 수 있습니다.",
+      "item": "설정이 디스크에 없는 {{count}}개 파일을 가리킵니다.",
+      "item_other": "설정이 디스크에 없는 {{count}}개 파일을 가리킵니다."
+    },
+    "unverified": "일부 에이전트 또는 작업을 읽을 수 없어 안전함 표시를 할 수 없습니다. 잠시 후 다시 시도하세요.",
+    "count_one": "모델 {{count}}개",
+    "count_other": "모델 {{count}}개",
+    "selectAll": "모두 선택",
+    "clearGroup": "지우기",
+    "selectModel": "{{model}} 선택",
+    "sizeUnknown": "크기 알 수 없음",
+    "checkingBuilds": "설치된 빌드 확인 중",
+    "tier": {
+      "safe": {
+        "title": "삭제 가능",
+        "hint": "동일한 모델의 다른 빌드가 설치되어 있고, 이 모델은 사용되지 않습니다."
+      },
+      "probably": {
+        "title": "삭제 가능(추정)",
+        "hint": "사용 중이지 않고 비활성화되었습니다. 갤러리에서 다시 다운로드할 수 있습니다."
+      },
+      "call": {
+        "title": "사용자 판단 필요",
+        "hint": "사용되지 않고 로드되지도 않은 상태입니다. LocalAI는 최근 사용 시점을 알 수 없으므로 사용자가 결정하세요."
+      }
+    },
+    "reason": {
+      "duplicate": "다른 빌드가 설치되어 있습니다: {{keep}}. LocalAI는 이 호스트에서 해당 빌드를 선택합니다.",
+      "disabledGallery": "비활성화되고 사용되지 않습니다. 다시 다운로드할 수 있습니다.",
+      "disabledLocal": "비활성화되고 사용되지 않습니다. 갤러리에 없으므로 다시 다운로드할 수 없습니다.",
+      "idleGallery": "로드되지 않고 어떤 곳에서도 사용되지 않습니다. 다시 다운로드할 수 있습니다.",
+      "idleLocal": "로드되지 않고 어떤 곳에서도 사용되지 않습니다. 갤러리에 없으므로 다시 다운로드할 수 없습니다.",
+      "unverified": "에이전트 또는 작업을 확인할 수 없습니다.",
+      "running": "현재 로드됨.",
+      "pinned": "고정됨.",
+      "usedBy": "{{by}}에서 사용됨."
+    },
+    "ref": {
+      "agent": "에이전트 \"{{name}}\"",
+      "task": "작업 \"{{name}}\"",
+      "chain": "페일오버 체인 \"{{name}}\"",
+      "alias": "별칭 \"{{name}}\""
+    },
+    "protected": {
+      "title": "보호됨",
+      "never": "제안된 적 없음"
+    },
+    "empty": {
+      "title": "확보할 공간 없음",
+      "text": "모든 설치된 모델이 로드, 고정, 사용 중이거나, 설치된 모델이 없습니다."
+    },
+    "effect": {
+      "none": "선택된 항목 없음",
+      "couldFree": "{{count}}개 모델을 삭제하면 {{amount}}을(를) 확보할 수 있습니다.",
+      "couldFreeUnknown": "{{count}}개 모델을 삭제할 수 있습니다. 크기를 알 수 없습니다.",
+      "selected_one": "{{count}}개 모델 선택됨",
+      "selected_other": "{{count}}개 모델 선택됨",
+      "frees": "{{freed}} 확보됨. 확보 후 {{after}}남음, 현재 {{now}}에서 증가.",
+      "freesNoDisk": "{{freed}} 확보됨.",
+      "unknown_one": "{{count}}개 크기를 알 수 없어 집계에서 제외했습니다.",
+      "unknown_other": "{{count}}개 크기를 알 수 없어 집계에서 제외했습니다.",
+      "pending": "삭제 대기 중입니다. 취소하거나 먼저 완료되기를 기다리세요."
+    },
+    "clear": "지우기",
+    "pickSafe_one": "안전한 항목 선택",
+    "pickSafe_other": "안전한 {{count}}개 항목 선택",
+    "remove_one": "{{count}}개 모델 삭제",
+    "remove_other": "{{count}}개 모델 삭제",
+    "confirm": {
+      "title_one": "{{count}}개 모델을 삭제할까요?",
+      "title_other": "{{count}}개 모델을 삭제할까요?",
+      "caption": "삭제할 모델, 사유, 크기",
+      "effect": "이 작업으로 {{freed}}을(를) 확보합니다. 현재 {{now}}에서 확보 후 {{after}}남습니다.",
+      "effectNoDisk": "이 작업으로 {{freed}}을(를) 확보합니다.",
+      "unknownSizes_one": "{{count}}개 모델의 크기를 알 수 없어 집계에서 제외했습니다.",
+      "unknownSizes_other": "{{count}}개 모델의 크기를 알 수 없어 집계에서 제외했습니다.",
+      "none": "더 이상 삭제할 항목 없음",
+      "close": "닫기",
+      "dropped": "현재 사용 중이므로 제외됨: {{names}}.",
+      "checked": "방금 확인했습니다. 로드된 모델, 고정된 모델, 에이전트, 작업, 페일오버 체인 또는 별칭에서 이를 사용하지 않습니다.",
+      "hold": "아직 삭제되지 않았습니다. 파일을 되돌릴 수 있도록 {{seconds}}초 동안 보관합니다. 그 후 디스크에서 삭제됩니다. 다시 다운로드하는 데 시간이 걸립니다."
+    },
+    "undo": "취소"
   },
   "reclaim": {
     "filter": "삭제 위험",
@@ -529,6 +848,377 @@
       "over": "삭제할 수 있는 것을 모두 삭제해도 크기 한도 {{limit}}를 {{shortfall}} 초과합니다.",
       "minFree": "디스크에 {{limit}}가 비어 있어야 합니다. 삭제할 수 있는 모델을 모두 삭제해도 {{shortfall}}가 부족합니다.",
       "noSpace": "공간을 회수한 뒤에도 디스크 여유 공간이 부족합니다."
+    }
+  },
+  "simulator": {
+    "title": "갤러리 시뮬레이터",
+    "supporting": "아무것도 설치하지 않고 설치 과정과 같은 방식으로 갤러리 항목을 검사합니다.",
+    "openLink": "갤러리 항목 시뮬레이션",
+    "entryLabel": "갤러리 항목(YAML 또는 JSON, 항목 하나 또는 목록)",
+    "entryPlaceholder": "name: my-model\nurl: github:mudler/LocalAI/gallery/chatml.yaml@master\nfiles:\n  - filename: my-model.gguf\n    uri: https://example.com/my-model.gguf\n    sha256: ...",
+    "baseLabel": "기본 설정(선택 사항, 항목의 url이 가리키는 내용을 대체)",
+    "basePlaceholder": "공유 설정 파일의 내용을 여기에 붙여 넣으세요.",
+    "loadEntryFile": "파일에서 항목 불러오기",
+    "loadBaseFile": "파일에서 기본 설정 불러오기",
+    "loadSample": "예시 불러오기",
+    "clear": "지우기",
+    "probe": "각 파일 주소가 응답하는지 확인",
+    "run": "시뮬레이션 실행",
+    "running": "시뮬레이션 중",
+    "failed": "시뮬레이션을 실행할 수 없습니다: {{message}}",
+    "reportOk": "모든 항목이 통과했습니다",
+    "reportNotOk": "일부 항목에 오류가 있습니다",
+    "entries": "항목",
+    "noName": "(이름 없음)",
+    "ok": "정상",
+    "notOk": "오류 있음",
+    "issues": "문제",
+    "noIssues": "문제 없음",
+    "error": "오류",
+    "warning": "경고",
+    "backend": "백엔드",
+    "files": "파일",
+    "noFiles": "이 항목은 파일을 다운로드하지 않습니다.",
+    "filePicker": "세부 정보를 보려면 파일을 선택하세요",
+    "fileDetail": "파일 세부 정보",
+    "filename": "파일 이름",
+    "uri": "주소",
+    "sha256": "SHA-256",
+    "probeResult": "응답 확인",
+    "config": "생성된 모델 설정",
+    "copy": "복사",
+    "copied": "복사됨",
+    "baseConfig": "사용한 기본 설정"
+  },
+  "models": "모델",
+  "storage": {
+    "searchPlaceholder": "파일 또는 모델별 필터…",
+    "columns": {
+      "file": "파일",
+      "size": "크기",
+      "status": "상태",
+      "models": "사용 중"
+    },
+    "status": {
+      "missing": "없음",
+      "shared": "{{count}}이(가) 공유"
+    },
+    "empty": "참조된 파일이 없습니다."
+  },
+  "selector": {
+    "loading": "모델 로드 중...",
+    "selectModel": "모델 선택...",
+    "searchPlaceholder": "모델 검색...",
+    "noModels": "사용 가능한 모델 없음"
+  },
+  "variants": {
+    "title": "변형",
+    "chooseVariant": "변형 선택",
+    "auto": "자동",
+    "autoSelected": "자동 선택됨",
+    "base": "기본 빌드",
+    "doesNotFit": "맞지 않음",
+    "unknownSize": "알 수 없는 크기",
+    "unknownBackend": "알 수 없는 백엔드",
+    "loading": "변형 로드 중...",
+    "installVariant": "{{variant}} 설치",
+    "quantizationTitle": "가중치 형식",
+    "unknownQuantization": "알 수 없는 형식",
+    "showDetails": "{{variant}}의 전체 세부 정보 표시",
+    "hideDetails": "{{variant}}의 전체 세부 정보 숨기기",
+    "detailsLoading": "세부 정보 로드 중...",
+    "detailsUnavailable": "{{variant}}의 세부 정보를 로드할 수 없습니다.",
+    "features": {
+      "dflash": "더 빠름: DFlash",
+      "mtp": "더 빠름: MTP"
+    }
+  },
+  "ledger": {
+    "caption": "{{context}} 컨텍스트의 크기 및 적합성이 있는 갤러리 모델",
+    "selected": "선택됨",
+    "inspector": "모델 세부 정보",
+    "closeInspector": "세부 정보 닫기",
+    "builds": "여러 빌드",
+    "retry": "다시 시도",
+    "retryNamed": "{{model}} 설치 다시 시도",
+    "installNamed": "{{model}} 설치",
+    "failedInstall": "설치 실패: {{message}}",
+    "sizeUnknownTitle": "갤러리에 이 모델이 목록에 없어 디스크 크기를 알 수 없습니다",
+    "sizeEstimateTitle": "갤러리의 파일 크기로 추산했습니다. 디스크 크기를 읽을 수 없습니다.",
+    "sizeOnDiskTitle": "디스크의 {{exact}}",
+    "sharedSize": "{{size}} 공유",
+    "sharedSizeTitle": "{{size}}은(는) 이 모델의 파일이 {{models}}에서도 사용됩니다. 이 모델을 제거해도 해당 파일은 디스크에 남아 있습니다.",
+    "columns": {
+      "size": "크기",
+      "fit": "컨텍스트 {{context}}에서의 호환성"
+    },
+    "density": {
+      "label": "행 밀도",
+      "comfortable": "편안한 행",
+      "compact": "간결한 행"
+    },
+    "basis": {
+      "gpu": "적합성은 GPU 메모리 {{memory}}을(를) 기준으로 측정됩니다",
+      "ram": "GPU를 찾을 수 없습니다. 적합성은 메모리 {{memory}}을(를) 기준으로 측정됩니다",
+      "cluster": "적합성은 {{node}}의 메모리 {{memory}}을(를) 기준으로 측정됩니다"
+    },
+    "fit": {
+      "free": "여유 공간 {{amount}}",
+      "spill": "CPU에서 +{{amount}}",
+      "over": "{{amount}} 초과",
+      "noEstimate": "추정 불가",
+      "fitsTitle": "{{context}} 컨텍스트에서 {{need}}이(가) 필요합니다. 맞으며, 여유는 {{amount}}입니다.",
+      "spillTitle": "{{context}} 컨텍스트에서 {{need}}이(가) 필요합니다. {{amount}}은(는) CPU에서 실행됩니다.",
+      "overTitle": "{{context}} 컨텍스트에서 {{need}}이(가) 필요합니다. 이 호스트의 메모리보다 {{amount}} 더 많습니다."
+    },
+    "summary": {
+      "title": "이 컴퓨터와의 호환성",
+      "onNode": " 최대 노드에서",
+      "fits": "{{context}} 컨텍스트에서 {{need}}이(가) 필요합니다. 맞으며, 여유는 {{free}}입니다.",
+      "spill": "{{context}} 컨텍스트에서 {{need}}이(가) 필요합니다. {{cpu}}은(는) CPU에서 실행되며, 속도가 느립니다.",
+      "overGpu": "{{context}} 컨텍스트에서 {{need}}이(가) 필요합니다. GPU 메모리와 RAM의 여유 합계보다 {{over}} 더 많습니다.",
+      "overRam": "{{context}} 컨텍스트에서 {{need}}이(가) 필요합니다. 이 호스트보다 {{over}} 더 많습니다.",
+      "gpu": "GPU",
+      "ram": "RAM"
+    },
+    "offline": {
+      "title": "갤러리에 연결할 수 없습니다.",
+      "stale": "마지막 목록을 표시하고 있습니다. 설치하려면 연결이 필요합니다. ({{message}})",
+      "empty": "{{message}}",
+      "emptyTitle": "표시할 목록이 없습니다",
+      "emptyText": "갤러리에 연결할 수 없습니다. 연결을 확인한 후 다시 시도하세요."
+    },
+    "hostOnly": {
+      "gpu": "GPU 메모리 {{memory}}",
+      "ram": "메모리 {{memory}}, GPU 없음",
+      "none": "이 머신"
+    },
+    "emptyGalleryHint": "갤러리에 모델이 없습니다. 설정에서 모델을 추가하거나 위의 버튼으로 가져오세요.",
+    "keys": {
+      "search": "검색",
+      "move": "이동",
+      "install": "설치",
+      "density": "밀도",
+      "close": "닫기"
+    }
+  },
+  "disk": {
+    "free": "여유 공간 {{amount}}",
+    "low": "디스크 공간 부족",
+    "lowShort": "디스크 공간 부족.",
+    "stripAria": "모델 디스크: {{total}} 중 {{free}} 여유. {{low}} 정리 검토를 엽니다.",
+    "leaves": "{{size}} 다운로드, {{amount}} 여유 남음",
+    "notEnough": "{{size}} 다운로드. 디스크에 그보다 {{amount}} 적은 여유가 있습니다.",
+    "freeUp": "공간 확보"
+  },
+  "page": {
+    "back": "모델",
+    "openDetails": "세부 정보 열기",
+    "openFor": "{{model}}의 세부 정보 열기",
+    "loading": "모델을 불러오는 중",
+    "chooseBuild": "빌드 선택",
+    "installBuild": "{{build}} 설치",
+    "walk": {
+      "label": "이 목록의 모델",
+      "previous": "이전 모델",
+      "next": "다음 모델",
+      "position": "{{total}} 중 {{index}}"
+    },
+    "keys": {
+      "walk": "이전 및 다음 모델",
+      "tabs": "섹션",
+      "back": "목록로 돌아가기"
+    },
+    "tabs": {
+      "label": "이 모델의 섹션",
+      "overview": "개요",
+      "fit": "호환성 및 메모리",
+      "variants": "변형과 파일",
+      "usage": "사용 및 기록",
+      "config": "구성",
+      "logs": "로그"
+    },
+    "primary": {
+      "running": "현재 실행 중",
+      "idle": "로드되지 않았습니다. 첫 번째 사용 시 로드됩니다.",
+      "disabled": "전원 꺼짐. 사용하려면 활성화하세요."
+    },
+    "install": {
+      "title": "{{build}} 설치 중",
+      "bytes": "{{total}} 중 {{done}}",
+      "eta": "약 {{time}} 남음",
+      "seconds": "{{count}}초",
+      "minutes": "{{count}}분",
+      "cancel": "취소"
+    },
+    "missing": {
+      "title": "{{id}} 모델 없음",
+      "text": "이 서버 또는 갤러리에 해당 이름의 모델이 없습니다. 삭제 또는 이름이 변경되었을 수 있습니다.",
+      "closest": "가장 가까운 일치 항목",
+      "back": "모델로 돌아가기"
+    },
+    "offline": {
+      "installDisabled": "갤러리 필요",
+      "text": "설치에 연결이 필요합니다. 확인 후 다시 시도하세요.",
+      "installedOnly": "이 서버에 설치된 모델 정보를 표시합니다."
+    },
+    "answer": {
+      "label": "한눈에 보기",
+      "fit": "이 컴퓨터와의 호환성",
+      "does": "하는 일",
+      "install": "설치",
+      "state": "상태",
+      "fitLoading": "예측 값 읽는 중...",
+      "fitNone": "아직 이 모델에 대한 예측 값이 없습니다.",
+      "opensIn": "{{useCases}}에서 열림.",
+      "opensAfter": "설치 후 일치하는 페이지에서 열림.",
+      "installing": "설치 중",
+      "installingPct": "{{percent}}% 설치 중",
+      "installingNote": "이 페이지를 나가도 다운로드가 계속됩니다.",
+      "failed": "설치 실패",
+      "notInstalled": "설치되지 않음",
+      "notInstalledNote": "사용하려면 설치하세요.",
+      "leaves": "모델 디스크에 {{amount}} 여유 공간 남음.",
+      "runningNote": "메모리에 로드되어 준비 완료.",
+      "idleNote": "설치됨. 첫 번째 사용 시 로드되거나 지금 로드할 수 있습니다.",
+      "disabledNote": "전원 꺼짐. 사용하려면 활성화하세요."
+    },
+    "overview": {
+      "about": "정보",
+      "glance": "호환성 요약",
+      "status": "상태 및 사용",
+      "maxContext": "최대 컨텍스트",
+      "tokens": "{{size}} 토큰"
+    },
+    "usedBy": {
+      "title": "사용 중",
+      "loading": "에이전트, 작업, 체인, 별칭 검색 중...",
+      "none": "에이전트, 작업, 페일오버 체인 또는 별칭에서 이 모델을 이름으로 참조하지 않습니다.",
+      "unknown": "검색 결과 없음. 일부 조회를 읽을 수 없어 정보가 불완전할 수 있습니다.",
+      "partial": "일부 조회를 읽을 수 없어 목록이 불완전할 수 있습니다.",
+      "kind": {
+        "agent": "에이전트",
+        "task": "작업",
+        "chain": "체인",
+        "alias": "별칭"
+      }
+    },
+    "fit": {
+      "fitsGpu": "GPU에 적합",
+      "fitsMemory": "메모리에 맞음",
+      "spill": "일부 CPU 사용",
+      "over": "맞지 않음",
+      "fitsText": "{{context}} 컨텍스트에 {{free}} 사용 가능 중 {{need}} 필요. {{spare}} 여유.",
+      "build": "빌드",
+      "context": "컨텍스트",
+      "weights": "가중치 및 작업 메모리",
+      "poolGpu": "GPU, {{memory}}",
+      "poolRam": "시스템 메모리, {{memory}}",
+      "barAria": "{{pool}}: 이 모델에 {{need}} 필요. 눈금은 이 페이지에서 모델이 사용할 수 있는 {{limit}}을(를) 나타냅니다.",
+      "limitNote": "적합은 메모리의 {{percent}} 퍼센트까지 계산되며, 목록과 동일한 한도입니다.",
+      "chartTitle": "컨텍스트 크기({{build}})별 필요 메모리",
+      "chartTitleRam": "컨텍스트 크기({{build}})별 필요 시스템 메모리",
+      "limitLabel": "사용 가능 {{pool}} {{memory}}",
+      "gpuMemory": "GPU 메모리",
+      "systemMemory": "시스템 메모리",
+      "dataTable": "데이터 테이블",
+      "needs": "필요 조건",
+      "verdict": "결과",
+      "tableFits": "적합",
+      "tableOver": "맞지 않음",
+      "flat": "이 모델의 메모리는 컨텍스트 크기에 따라 증가하지 않으므로 차트가 없습니다.",
+      "footnote": "예측 값은 모델 파일과 이 머신의 메모리에서 가져옵니다. 다른 빌드나 컨텍스트 크기는 막대 그래프를 변경합니다.",
+      "loading": "예측 값 읽는 중",
+      "noMachine": "이 머신의 메모리를 읽을 수 없어 판정 결과가 없습니다.",
+      "unavailableTitle": "추정 불가",
+      "unavailableText": "예측 값은 모델 파일을 필요로 하며, 갤러리에 이 빌드의 파일이 목록되어 있지 않습니다.",
+      "unavailableInstalled": "서버가 이 모델의 파일을 읽을 수 없습니다. 없거나, 아직 다운로드 중이거나, 예측 값에서 지원하지 않는 형식일 수 있습니다."
+    },
+    "variants": {
+      "caption": "크기 및 적합이 있는 이 모델의 빌드",
+      "build": "빌드",
+      "chosen": "선택한 빌드",
+      "choose": "{{build}} 빌드 사용",
+      "fit": "맞춤",
+      "fitAt": "적합은 {{context}} 컨텍스트에서 표시됨",
+      "fitsGpu": "GPU에 적합",
+      "fitsMemory": "메모리에 맞음",
+      "fitsServer": "적합",
+      "spill": "CPU에 +{{amount}} GB",
+      "over": "{{amount}} GB 초과",
+      "single": "이 모델에는 빌드가 하나 있습니다.",
+      "error": "빌드 목록을 읽을 수 없습니다.",
+      "noFiles": "갤러리에 이 빌드의 파일이 목록되어 있지 않습니다.",
+      "filesCaption": "{{build}}의 파일",
+      "source": "소스",
+      "status": "상태",
+      "notDownloaded": "다운로드되지 않음",
+      "onDisk": "디스크에 있음",
+      "downloading": "{{percent}}% 다운로드 중"
+    },
+    "files": {
+      "title": "디스크의 파일",
+      "view": "파일 확인",
+      "caption": "{{model}}이(가) 디스크에서 사용하는 파일과 크기 및 상태",
+      "total": "{{count}}개 파일에 {{size}}",
+      "total_other": "{{count}}개 파일에 {{size}}",
+      "sharedWith": "다른 설치 모델에서도 사용",
+      "sharedNote": "다른 설치 모델에서 사용하는 파일은 이 모델을 삭제해도 디스크에 남아 있습니다.",
+      "missing": "설정이 디스크에 없는 파일을 가리킵니다. 다운로드가 완료되지 않았거나 파일이 수동으로 삭제되었을 수 있습니다.",
+      "unavailable": "디스크 크기는 관리자만 확인할 수 있거나 서버가 읽을 수 없습니다."
+    },
+    "usage": {
+      "title": "사용량, 최근 30일",
+      "emptyTitle": "사용 기록이 아직 기록되지 않았습니다",
+      "emptyText": "LocalAI는 모델별 요청 수, 시간 또는 변경 사항을 저장하지 않으므로 차트가 없습니다. 서버에서 기록하면 여기에 표시됩니다.",
+      "missingLabel": "여기에 표시될 내용",
+      "notRecorded": "기록되지 않음",
+      "missing": {
+        "requests": {
+          "name": "일일 요청 수",
+          "why": "서버는 모델별 요청 수를 저장하지 않습니다."
+        },
+        "ttft": {
+          "name": "첫 토큰까지 걸린 시간",
+          "why": "서버는 모델별 시간을 저장하지 않습니다."
+        },
+        "loads": {
+          "name": "로드 및 중지",
+          "why": "서버는 모델 로드 시점을 기록하지 않습니다."
+        },
+        "changes": {
+          "name": "구성 변경",
+          "why": "서버는 모델 파일 편집 로그를 저장하지 않습니다."
+        }
+      },
+      "known": "현재 서버가 알고 있는 정보",
+      "count": {
+        "agent_one": "에이전트 {{count}}개",
+        "agent_other": "에이전트 {{count}}개",
+        "task_one": "{{count}} 작업",
+        "task_other": "{{count}} 작업",
+        "chain_one": "{{count}} 페일오버 체인",
+        "chain_other": "{{count}} 페일오버 체인",
+        "alias_one": "{{count}} 별칭",
+        "alias_other": "{{count}} 별칭"
+      }
+    },
+    "config": {
+      "fullEditor": "전체 편집기 열기",
+      "thisModel": "이 모델",
+      "generated": "저장 후 설정 파일",
+      "save": "변경 사항 저장",
+      "saving": "저장 중...",
+      "savedLabel": "저장됨",
+      "saved": "배치가 저장됨",
+      "saveFailed": "저장 실패: {{message}}",
+      "loading": "설정 읽는 중",
+      "loadFailed": "설정을 읽을 수 없음: {{message}}",
+      "appliesNext": "이 모델이 로드됨. 변경 사항은 다음 로드 시 적용됨."
+    },
+    "logs": {
+      "note": "백엔드 프로세스 출력",
+      "fullPage": "이 모델을 호스팅하는 노드에서 로그 열기"
     }
   }
 }

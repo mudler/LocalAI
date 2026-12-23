@@ -60,7 +60,7 @@ func EditEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, evaluator
 			}
 
 			r, tokenUsage, _, err := ComputeChoices(input, i, config, cl, appConfig, ml, func(s string, c *[]schema.Choice) {
-				*c = append(*c, schema.Choice{Text: s})
+				*c = append(*c, schema.Choice{Text: s, Index: len(result) + len(*c)})
 			}, nil)
 			if err != nil {
 				return err

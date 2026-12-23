@@ -154,6 +154,7 @@ export default function Talk() {
   const audioCtxRef = useRef(null)
   const analyserRef = useRef(null)
   const diagFrameRef = useRef(null)
+  const diagData = useRef(null)
   const statsIntervalRef = useRef(null)
   const waveCanvasRef = useRef(null)
   const specCanvasRef = useRef(null)
@@ -573,10 +574,16 @@ export default function Talk() {
       source.connect(analyser)
       audioCtxRef.current = ctx
       analyserRef.current = analyser
+      diagData.current = {
+        timeData: new Float32Array(analyser.fftSize),
+        freqData: new Float32Array(analyser.frequencyBinCount),
+        lastDraw: -Infinity,
+        lastStats: -Infinity,
+      }
       setDiagStats(prev => ({ ...prev, sampleRate: ctx.sampleRate + ' Hz' }))
     }
 
-    if (!diagFrameRef.current) drawDiagnostics()
+    if (!diagFrameRef.current) diagFrameRef.current = requestAnimationFrame(drawDiagnostics)
     if (!statsIntervalRef.current) {
       pollWebRTCStats()
       statsIntervalRef.current = setInterval(pollWebRTCStats, 1000)
@@ -584,23 +591,29 @@ export default function Talk() {
   }
 
   function stopDiagnostics() {
+    diagData.current = null
     if (diagFrameRef.current) { cancelAnimationFrame(diagFrameRef.current); diagFrameRef.current = null }
     if (statsIntervalRef.current) { clearInterval(statsIntervalRef.current); statsIntervalRef.current = null }
     if (audioCtxRef.current) { audioCtxRef.current.close(); audioCtxRef.current = null; analyserRef.current = null }
   }
 
-  function drawDiagnostics() {
+  function drawDiagnostics(now) {
     const analyser = analyserRef.current
     if (!analyser) { diagFrameRef.current = null; return }
-    const colors = diagColors()
-
     diagFrameRef.current = requestAnimationFrame(drawDiagnostics)
+    // The scopes can refresh faster than the numbers a person can read.
+    const data = diagData.current
+    if (now - data.lastDraw < 33) return
+    data.lastDraw = now
+    const refreshStats = now - data.lastStats >= 250
+    if (refreshStats) data.lastStats = now
+    const { timeData, freqData } = data
+    const colors = diagColors()
 
     // Waveform
     const waveCanvas = waveCanvasRef.current
     if (waveCanvas) {
       const wCtx = waveCanvas.getContext('2d')
-      const timeData = new Float32Array(analyser.fftSize)
       analyser.getFloatTimeDomainData(timeData)
       const w = waveCanvas.width, h = waveCanvas.height
       wCtx.fillStyle = colors.bg; wCtx.fillRect(0, 0, w, h)
@@ -614,18 +627,19 @@ export default function Talk() {
       }
       wCtx.stroke()
 
-      let sumSq = 0
-      for (let i = 0; i < timeData.length; i++) sumSq += timeData[i] * timeData[i]
-      const rms = Math.sqrt(sumSq / timeData.length)
-      const rmsDb = rms > 0 ? (20 * Math.log10(rms)).toFixed(1) : '-Inf'
-      setDiagStats(prev => ({ ...prev, rms: rmsDb + ' dBFS' }))
+      if (refreshStats) {
+        let sumSq = 0
+        for (let i = 0; i < timeData.length; i++) sumSq += timeData[i] * timeData[i]
+        const rms = Math.sqrt(sumSq / timeData.length)
+        const rmsDb = rms > 0 ? (20 * Math.log10(rms)).toFixed(1) : '-Inf'
+        setDiagStats(prev => ({ ...prev, rms: rmsDb + ' dBFS' }))
+      }
     }
 
     // Spectrum
     const specCanvas = specCanvasRef.current
     if (specCanvas && audioCtxRef.current) {
       const sCtx = specCanvas.getContext('2d')
-      const freqData = new Float32Array(analyser.frequencyBinCount)
       analyser.getFloatFrequencyData(freqData)
       const sw = specCanvas.width, sh = specCanvas.height
       sCtx.fillStyle = colors.bg; sCtx.fillRect(0, 0, sw, sh)
@@ -658,6 +672,7 @@ export default function Talk() {
       sCtx.beginPath(); sCtx.moveTo(x440, 0); sCtx.lineTo(x440, sh); sCtx.stroke()
       sCtx.fillStyle = colors.error; sCtx.fillText('440', x440 + 2, 10)
 
+      if (!refreshStats) return
       const peakFreq = peakBin * binHz
       const fundamentalBin = Math.round(440 / binHz)
       const fundamentalPower = Math.pow(10, freqData[fundamentalBin] / 10)

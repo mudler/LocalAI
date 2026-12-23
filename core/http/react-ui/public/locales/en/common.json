@@ -1,4 +1,8 @@
 {
+  "pageLoad": {
+    "connecting": "Connecting to LocalAI",
+    "waiting": "Waiting for LocalAI"
+  },
   "unsaved": {
     "title": "Discard unsaved changes?",
     "message": "You have unsaved changes that will be lost if you leave this page.",
@@ -219,5 +223,26 @@
   },
   "galleryWarnings": {
     "unreadable": "Could not read: {{source}}"
+  },
+  "viewer": {
+    "label": "File {{name}}",
+    "actions": "File actions",
+    "position": "{{n}} of {{total}}",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "fit": "Fit to screen",
+    "download": "Download {{name}}",
+    "fullScreen": "Full screen",
+    "exitFullScreen": "Leave full screen",
+    "close": "Close",
+    "previous": "Previous file",
+    "next": "Next file",
+    "loading": "Loading {{name}}",
+    "failed": "{{name}} cannot be shown. It may have been moved or deleted.",
+    "pdf": {
+      "gone": "This file is no longer in your files.",
+      "large": "This PDF is too large to show here. Download it.",
+      "broken": "This PDF cannot be shown. It may be damaged or protected."
+    }
   }
 }

@@ -107,7 +107,7 @@
       "notApplied": "Not applied",
       "previewStart": "The first part of the file.",
       "pageNoDownload": "A web page is not offered for download.",
-"pageSealed": "This file cannot be downloaded or previewed.",
+      "pageSealed": "This file cannot be downloaded or previewed.",
       "downloadButton": "Download",
       "downloadFile": "Download {{name}}",
       "review": "Review and confirm",
@@ -1071,6 +1071,9 @@
       "args": "Arguments",
       "argsHelp": "One argument per line.",
       "signIn": "Sign-in",
+      "oauthScopes": "OAuth scopes",
+      "oauthHint": "Leave both fields blank for automatic setup. Connect saves this server and opens the provider’s sign-in page.",
+      "oauthReplace": "Saving with OAuth replaces the saved token and headers.",
       "signInHelp": "Only if the server asks for a key.",
       "envIntro": "Variables the command gets, for example an API key.",
       "token": "Bearer token",
@@ -1600,7 +1603,8 @@
       "dashboard": "Dashboard",
       "knowledge": "Knowledge",
       "voice_profile": "Voice profile",
-      "plugin": "Plugin"
+      "plugin": "Plugin",
+      "delivery": "Delivery place"
     },
     "scope": {
       "user": "All your chats",
@@ -1657,10 +1661,12 @@
     },
     "why": {
       "expired": "It waited more than a day. Nothing was saved.",
-      "stale": "The file changed after this was proposed, so nothing was saved."
+      "stale": "The file changed after this was proposed, so nothing was saved.",
+      "staleDelivery": "The places changed after this was proposed, so nothing was saved."
     },
     "askAgain": "Ask again",
     "askAgainText": "Please propose this change again, the file has changed since: {{summary}} ({{target}})",
+    "askAgainDeliveryText": "Please propose this change again: {{summary}}",
     "announce": {
       "applied": "Change applied.",
       "dismissed": "Change dismissed.",
@@ -1714,6 +1720,45 @@
       "source": "Source",
       "ref": "Branch or tag",
       "marketplace": "Marketplace ID"
+    },
+    "delivery": {
+      "help": "Nothing changes until you confirm.",
+      "title": {
+        "add": "Send {{addon}} messages to {{place}}?",
+        "remove": "Stop sending {{addon}} messages to {{place}}?",
+        "answer": "Change who may answer {{addon}} in {{place}}: from {{old}} to {{new}}?"
+      },
+      "addon": "Add-on",
+      "place": "Place",
+      "before": "Now",
+      "after": "After",
+      "answer": "Who may answer",
+      "none": "No place",
+      "another": "Choose another",
+      "cancel": "Cancel",
+      "answers": {
+        "me": "Only you",
+        "verified": "Verified people",
+        "everyone": "Everyone in the chat"
+      },
+      "type": {
+        "own": "Your chat",
+        "direct": "A direct chat",
+        "chat": "A channel",
+        "inbox": "LocalAI notifications"
+      },
+      "who": {
+        "me": "only you",
+        "verified": "verified people",
+        "everyone": "everyone in the chat"
+      },
+      "warn": {
+        "readers": "Everyone in that chat can read them, also people you have not verified.",
+        "any": "{{addon}} may send any of its messages there.",
+        "everyone": "With Everyone, any member can then approve work in your name.",
+        "still": "{{addon}}’s own settings may still send there or elsewhere.",
+        "stillDefault": "{{bots}} is a default connection of {{addon}} and still gets its messages. Its own settings may still send there or elsewhere."
+      }
     }
   },
   "proposalsPage": {

@@ -85,9 +85,11 @@
   alias: ds4
   license: mit
   description: |
-    antirez/ds4 - DeepSeek V4 Flash inference engine. Single-model,
-    optimized for Metal (Darwin) and CUDA (Linux). Requires the GGUFs
-    published at huggingface.co/antirez/deepseek-v4-gguf.
+    antirez/ds4 - runs upstream's ds4-server for DeepSeek V4 and V4.1,
+    Qwen, GLM 5.3 and Mistral 5 models, optimized for Metal (Darwin) and
+    CUDA (Linux). Needs the GGUF files that upstream publishes for these
+    families, such as those at huggingface.co/antirez/deepseek-v4-gguf and
+    huggingface.co/antirez/mistral-5-nano-gguf.
   urls:
     - https://github.com/antirez/ds4
   tags:
@@ -2859,6 +2861,7 @@
   capabilities:
     default: cpu-cloud-proxy
     metal: metal-cloud-proxy
+    windows: windows-cloud-proxy
 - name: localai-proxy
   alias: localai-proxy
   license: MIT
@@ -3032,9 +3035,11 @@
   alias: ds4
   license: mit
   description: |
-    antirez/ds4 - DeepSeek V4 Flash inference engine. Single-model,
-    optimized for Metal (Darwin) and CUDA (Linux). Requires the GGUFs
-    published at huggingface.co/antirez/deepseek-v4-gguf.
+    antirez/ds4 - runs upstream's ds4-server for DeepSeek V4 and V4.1,
+    Qwen, GLM 5.3 and Mistral 5 models, optimized for Metal (Darwin) and
+    CUDA (Linux). Needs the GGUF files that upstream publishes for these
+    families, such as those at huggingface.co/antirez/deepseek-v4-gguf and
+    huggingface.co/antirez/mistral-5-nano-gguf.
   urls:
     - https://github.com/antirez/ds4
   tags:
@@ -4636,6 +4641,7 @@
   capabilities:
     default: cpu-cloud-proxy-development
     metal: metal-cloud-proxy-development
+    windows: windows-cloud-proxy-development
 - name: metal-cloud-proxy
   alias: cloud-proxy
   license: MIT
@@ -4672,6 +4678,40 @@
   uri: quay.io/go-skynet/local-ai-backends:master-metal-darwin-arm64-cloud-proxy
   mirrors:
     - localai/localai-backends:master-metal-darwin-arm64-cloud-proxy
+- name: windows-cloud-proxy
+  alias: cloud-proxy
+  license: MIT
+  description: |
+    Forward OpenAI-compatible and Anthropic chat requests to external providers.
+  urls:
+    - https://github.com/mudler/LocalAI/tree/master/backend/go/cloud-proxy
+  tags:
+    - text-to-text
+    - cloud
+    - proxy
+    - CPU
+  capabilities:
+    default: cpu-cloud-proxy
+  uri: quay.io/go-skynet/local-ai-backends:latest-windows-amd64-cloud-proxy
+  mirrors:
+    - localai/localai-backends:latest-windows-amd64-cloud-proxy
+- name: windows-cloud-proxy-development
+  alias: cloud-proxy
+  license: MIT
+  description: |
+    Forward OpenAI-compatible and Anthropic chat requests to external providers.
+  urls:
+    - https://github.com/mudler/LocalAI/tree/master/backend/go/cloud-proxy
+  tags:
+    - text-to-text
+    - cloud
+    - proxy
+    - CPU
+  capabilities:
+    default: cpu-cloud-proxy
+  uri: quay.io/go-skynet/local-ai-backends:master-windows-amd64-cloud-proxy
+  mirrors:
+    - localai/localai-backends:master-windows-amd64-cloud-proxy
 - name: cpu-localai-proxy
   alias: localai-proxy
   license: MIT
@@ -6616,9 +6656,11 @@
   alias: ds4
   license: mit
   description: |
-    antirez/ds4 - DeepSeek V4 Flash inference engine. Single-model,
-    optimized for Metal (Darwin) and CUDA (Linux). Requires the GGUFs
-    published at huggingface.co/antirez/deepseek-v4-gguf.
+    antirez/ds4 - runs upstream's ds4-server for DeepSeek V4 and V4.1,
+    Qwen, GLM 5.3 and Mistral 5 models, optimized for Metal (Darwin) and
+    CUDA (Linux). Needs the GGUF files that upstream publishes for these
+    families, such as those at huggingface.co/antirez/deepseek-v4-gguf and
+    huggingface.co/antirez/mistral-5-nano-gguf.
   urls:
     - https://github.com/antirez/ds4
   tags:
@@ -6641,9 +6683,11 @@
   alias: ds4
   license: mit
   description: |
-    antirez/ds4 - DeepSeek V4 Flash inference engine. Single-model,
-    optimized for Metal (Darwin) and CUDA (Linux). Requires the GGUFs
-    published at huggingface.co/antirez/deepseek-v4-gguf.
+    antirez/ds4 - runs upstream's ds4-server for DeepSeek V4 and V4.1,
+    Qwen, GLM 5.3 and Mistral 5 models, optimized for Metal (Darwin) and
+    CUDA (Linux). Needs the GGUF files that upstream publishes for these
+    families, such as those at huggingface.co/antirez/deepseek-v4-gguf and
+    huggingface.co/antirez/mistral-5-nano-gguf.
   urls:
     - https://github.com/antirez/ds4
   tags:
@@ -6666,9 +6710,11 @@
   alias: ds4
   license: mit
   description: |
-    antirez/ds4 - DeepSeek V4 Flash inference engine. Single-model,
-    optimized for Metal (Darwin) and CUDA (Linux). Requires the GGUFs
-    published at huggingface.co/antirez/deepseek-v4-gguf.
+    antirez/ds4 - runs upstream's ds4-server for DeepSeek V4 and V4.1,
+    Qwen, GLM 5.3 and Mistral 5 models, optimized for Metal (Darwin) and
+    CUDA (Linux). Needs the GGUF files that upstream publishes for these
+    families, such as those at huggingface.co/antirez/deepseek-v4-gguf and
+    huggingface.co/antirez/mistral-5-nano-gguf.
   urls:
     - https://github.com/antirez/ds4
   tags:
@@ -6691,9 +6737,11 @@
   alias: ds4
   license: mit
   description: |
-    antirez/ds4 - DeepSeek V4 Flash inference engine. Single-model,
-    optimized for Metal (Darwin) and CUDA (Linux). Requires the GGUFs
-    published at huggingface.co/antirez/deepseek-v4-gguf.
+    antirez/ds4 - runs upstream's ds4-server for DeepSeek V4 and V4.1,
+    Qwen, GLM 5.3 and Mistral 5 models, optimized for Metal (Darwin) and
+    CUDA (Linux). Needs the GGUF files that upstream publishes for these
+    families, such as those at huggingface.co/antirez/deepseek-v4-gguf and
+    huggingface.co/antirez/mistral-5-nano-gguf.
   urls:
     - https://github.com/antirez/ds4
   tags:
@@ -6716,9 +6764,11 @@
   alias: ds4
   license: mit
   description: |
-    antirez/ds4 - DeepSeek V4 Flash inference engine. Single-model,
-    optimized for Metal (Darwin) and CUDA (Linux). Requires the GGUFs
-    published at huggingface.co/antirez/deepseek-v4-gguf.
+    antirez/ds4 - runs upstream's ds4-server for DeepSeek V4 and V4.1,
+    Qwen, GLM 5.3 and Mistral 5 models, optimized for Metal (Darwin) and
+    CUDA (Linux). Needs the GGUF files that upstream publishes for these
+    families, such as those at huggingface.co/antirez/deepseek-v4-gguf and
+    huggingface.co/antirez/mistral-5-nano-gguf.
   urls:
     - https://github.com/antirez/ds4
   tags:
@@ -6741,9 +6791,11 @@
   alias: ds4
   license: mit
   description: |
-    antirez/ds4 - DeepSeek V4 Flash inference engine. Single-model,
-    optimized for Metal (Darwin) and CUDA (Linux). Requires the GGUFs
-    published at huggingface.co/antirez/deepseek-v4-gguf.
+    antirez/ds4 - runs upstream's ds4-server for DeepSeek V4 and V4.1,
+    Qwen, GLM 5.3 and Mistral 5 models, optimized for Metal (Darwin) and
+    CUDA (Linux). Needs the GGUF files that upstream publishes for these
+    families, such as those at huggingface.co/antirez/deepseek-v4-gguf and
+    huggingface.co/antirez/mistral-5-nano-gguf.
   urls:
     - https://github.com/antirez/ds4
   tags:
@@ -6766,9 +6818,11 @@
   alias: ds4
   license: mit
   description: |
-    antirez/ds4 - DeepSeek V4 Flash inference engine. Single-model,
-    optimized for Metal (Darwin) and CUDA (Linux). Requires the GGUFs
-    published at huggingface.co/antirez/deepseek-v4-gguf.
+    antirez/ds4 - runs upstream's ds4-server for DeepSeek V4 and V4.1,
+    Qwen, GLM 5.3 and Mistral 5 models, optimized for Metal (Darwin) and
+    CUDA (Linux). Needs the GGUF files that upstream publishes for these
+    families, such as those at huggingface.co/antirez/deepseek-v4-gguf and
+    huggingface.co/antirez/mistral-5-nano-gguf.
   urls:
     - https://github.com/antirez/ds4
   tags:
@@ -6791,9 +6845,11 @@
   alias: ds4
   license: mit
   description: |
-    antirez/ds4 - DeepSeek V4 Flash inference engine. Single-model,
-    optimized for Metal (Darwin) and CUDA (Linux). Requires the GGUFs
-    published at huggingface.co/antirez/deepseek-v4-gguf.
+    antirez/ds4 - runs upstream's ds4-server for DeepSeek V4 and V4.1,
+    Qwen, GLM 5.3 and Mistral 5 models, optimized for Metal (Darwin) and
+    CUDA (Linux). Needs the GGUF files that upstream publishes for these
+    families, such as those at huggingface.co/antirez/deepseek-v4-gguf and
+    huggingface.co/antirez/mistral-5-nano-gguf.
   urls:
     - https://github.com/antirez/ds4
   tags:
@@ -28066,7 +28122,7 @@
   description: |
     avatarforcing.cpp is a C++/ggml port of the AvatarForcing talking-head model. It turns a portrait image and
     speech audio into a lip-synced 512x512 video at 25 fps, served through the /video endpoint as an mp4 with the
-    speech as its audio track. It runs on CPU, NVIDIA CUDA and NVIDIA Jetson (L4T) targets. It needs ffmpeg on PATH.
+    speech as its audio track. It runs on CPU, NVIDIA CUDA, AMD ROCm, Vulkan and NVIDIA Jetson (L4T) targets. It needs ffmpeg on PATH.
   urls:
     - https://github.com/mudler/avatarforcing.cpp
   tags:
@@ -28075,7 +28131,10 @@
     - CPU
     - GPU
     - CUDA
+    - HIP
+    - Vulkan
   capabilities:
+    amd: rocm-avatarforcing-cpp
     default: cpu-avatarforcing-cpp
     nvidia: cuda12-avatarforcing-cpp
     nvidia-cuda-12: cuda12-avatarforcing-cpp
@@ -28083,6 +28142,7 @@
     nvidia-l4t: nvidia-l4t-arm64-avatarforcing-cpp
     nvidia-l4t-cuda-12: nvidia-l4t-arm64-avatarforcing-cpp
     nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-avatarforcing-cpp
+    vulkan: vulkan-avatarforcing-cpp
 - name: avatarforcing-cpp-development
   alias: avatarforcing-cpp
   license: mit
@@ -28090,7 +28150,7 @@
   description: |
     avatarforcing.cpp is a C++/ggml port of the AvatarForcing talking-head model. It turns a portrait image and
     speech audio into a lip-synced 512x512 video at 25 fps, served through the /video endpoint as an mp4 with the
-    speech as its audio track. It runs on CPU, NVIDIA CUDA and NVIDIA Jetson (L4T) targets. It needs ffmpeg on PATH.
+    speech as its audio track. It runs on CPU, NVIDIA CUDA, AMD ROCm, Vulkan and NVIDIA Jetson (L4T) targets. It needs ffmpeg on PATH.
   urls:
     - https://github.com/mudler/avatarforcing.cpp
   tags:
@@ -28099,7 +28159,10 @@
     - CPU
     - GPU
     - CUDA
+    - HIP
+    - Vulkan
   capabilities:
+    amd: rocm-avatarforcing-cpp-development
     default: cpu-avatarforcing-cpp-development
     nvidia: cuda12-avatarforcing-cpp-development
     nvidia-cuda-12: cuda12-avatarforcing-cpp-development
@@ -28107,6 +28170,7 @@
     nvidia-l4t: nvidia-l4t-arm64-avatarforcing-cpp-development
     nvidia-l4t-cuda-12: nvidia-l4t-arm64-avatarforcing-cpp-development
     nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-avatarforcing-cpp-development
+    vulkan: vulkan-avatarforcing-cpp-development
 - name: cpu-avatarforcing-cpp
   alias: avatarforcing-cpp
   license: mit
@@ -28114,7 +28178,7 @@
   description: |
     avatarforcing.cpp is a C++/ggml port of the AvatarForcing talking-head model. It turns a portrait image and
     speech audio into a lip-synced 512x512 video at 25 fps, served through the /video endpoint as an mp4 with the
-    speech as its audio track. It runs on CPU, NVIDIA CUDA and NVIDIA Jetson (L4T) targets. It needs ffmpeg on PATH.
+    speech as its audio track. It runs on CPU, NVIDIA CUDA, AMD ROCm, Vulkan and NVIDIA Jetson (L4T) targets. It needs ffmpeg on PATH.
   urls:
     - https://github.com/mudler/avatarforcing.cpp
   tags:
@@ -28123,7 +28187,10 @@
     - CPU
     - GPU
     - CUDA
+    - HIP
+    - Vulkan
   capabilities:
+    amd: rocm-avatarforcing-cpp
     default: cpu-avatarforcing-cpp
     nvidia: cuda12-avatarforcing-cpp
     nvidia-cuda-12: cuda12-avatarforcing-cpp
@@ -28131,6 +28198,7 @@
     nvidia-l4t: nvidia-l4t-arm64-avatarforcing-cpp
     nvidia-l4t-cuda-12: nvidia-l4t-arm64-avatarforcing-cpp
     nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-avatarforcing-cpp
+    vulkan: vulkan-avatarforcing-cpp
   uri: quay.io/go-skynet/local-ai-backends:latest-cpu-avatarforcing-cpp
   mirrors:
     - localai/localai-backends:latest-cpu-avatarforcing-cpp
@@ -28141,7 +28209,7 @@
   description: |
     avatarforcing.cpp is a C++/ggml port of the AvatarForcing talking-head model. It turns a portrait image and
     speech audio into a lip-synced 512x512 video at 25 fps, served through the /video endpoint as an mp4 with the
-    speech as its audio track. It runs on CPU, NVIDIA CUDA and NVIDIA Jetson (L4T) targets. It needs ffmpeg on PATH.
+    speech as its audio track. It runs on CPU, NVIDIA CUDA, AMD ROCm, Vulkan and NVIDIA Jetson (L4T) targets. It needs ffmpeg on PATH.
   urls:
     - https://github.com/mudler/avatarforcing.cpp
   tags:
@@ -28150,7 +28218,10 @@
     - CPU
     - GPU
     - CUDA
+    - HIP
+    - Vulkan
   capabilities:
+    amd: rocm-avatarforcing-cpp-development
     default: cpu-avatarforcing-cpp-development
     nvidia: cuda12-avatarforcing-cpp-development
     nvidia-cuda-12: cuda12-avatarforcing-cpp-development
@@ -28158,6 +28229,7 @@
     nvidia-l4t: nvidia-l4t-arm64-avatarforcing-cpp-development
     nvidia-l4t-cuda-12: nvidia-l4t-arm64-avatarforcing-cpp-development
     nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-avatarforcing-cpp-development
+    vulkan: vulkan-avatarforcing-cpp-development
   uri: quay.io/go-skynet/local-ai-backends:master-cpu-avatarforcing-cpp
   mirrors:
     - localai/localai-backends:master-cpu-avatarforcing-cpp
@@ -28168,7 +28240,7 @@
   description: |
     avatarforcing.cpp is a C++/ggml port of the AvatarForcing talking-head model. It turns a portrait image and
     speech audio into a lip-synced 512x512 video at 25 fps, served through the /video endpoint as an mp4 with the
-    speech as its audio track. It runs on CPU, NVIDIA CUDA and NVIDIA Jetson (L4T) targets. It needs ffmpeg on PATH.
+    speech as its audio track. It runs on CPU, NVIDIA CUDA, AMD ROCm, Vulkan and NVIDIA Jetson (L4T) targets. It needs ffmpeg on PATH.
   urls:
     - https://github.com/mudler/avatarforcing.cpp
   tags:
@@ -28177,7 +28249,10 @@
     - CPU
     - GPU
     - CUDA
+    - HIP
+    - Vulkan
   capabilities:
+    amd: rocm-avatarforcing-cpp
     default: cpu-avatarforcing-cpp
     nvidia: cuda12-avatarforcing-cpp
     nvidia-cuda-12: cuda12-avatarforcing-cpp
@@ -28185,6 +28260,7 @@
     nvidia-l4t: nvidia-l4t-arm64-avatarforcing-cpp
     nvidia-l4t-cuda-12: nvidia-l4t-arm64-avatarforcing-cpp
     nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-avatarforcing-cpp
+    vulkan: vulkan-avatarforcing-cpp
   uri: quay.io/go-skynet/local-ai-backends:latest-gpu-nvidia-cuda-12-avatarforcing-cpp
   mirrors:
     - localai/localai-backends:latest-gpu-nvidia-cuda-12-avatarforcing-cpp
@@ -28195,7 +28271,7 @@
   description: |
     avatarforcing.cpp is a C++/ggml port of the AvatarForcing talking-head model. It turns a portrait image and
     speech audio into a lip-synced 512x512 video at 25 fps, served through the /video endpoint as an mp4 with the
-    speech as its audio track. It runs on CPU, NVIDIA CUDA and NVIDIA Jetson (L4T) targets. It needs ffmpeg on PATH.
+    speech as its audio track. It runs on CPU, NVIDIA CUDA, AMD ROCm, Vulkan and NVIDIA Jetson (L4T) targets. It needs ffmpeg on PATH.
   urls:
     - https://github.com/mudler/avatarforcing.cpp
   tags:
@@ -28204,7 +28280,10 @@
     - CPU
     - GPU
     - CUDA
+    - HIP
+    - Vulkan
   capabilities:
+    amd: rocm-avatarforcing-cpp-development
     default: cpu-avatarforcing-cpp-development
     nvidia: cuda12-avatarforcing-cpp-development
     nvidia-cuda-12: cuda12-avatarforcing-cpp-development
@@ -28212,6 +28291,7 @@
     nvidia-l4t: nvidia-l4t-arm64-avatarforcing-cpp-development
     nvidia-l4t-cuda-12: nvidia-l4t-arm64-avatarforcing-cpp-development
     nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-avatarforcing-cpp-development
+    vulkan: vulkan-avatarforcing-cpp-development
   uri: quay.io/go-skynet/local-ai-backends:master-gpu-nvidia-cuda-12-avatarforcing-cpp
   mirrors:
     - localai/localai-backends:master-gpu-nvidia-cuda-12-avatarforcing-cpp
@@ -28222,7 +28302,7 @@
   description: |
     avatarforcing.cpp is a C++/ggml port of the AvatarForcing talking-head model. It turns a portrait image and
     speech audio into a lip-synced 512x512 video at 25 fps, served through the /video endpoint as an mp4 with the
-    speech as its audio track. It runs on CPU, NVIDIA CUDA and NVIDIA Jetson (L4T) targets. It needs ffmpeg on PATH.
+    speech as its audio track. It runs on CPU, NVIDIA CUDA, AMD ROCm, Vulkan and NVIDIA Jetson (L4T) targets. It needs ffmpeg on PATH.
   urls:
     - https://github.com/mudler/avatarforcing.cpp
   tags:
@@ -28231,7 +28311,10 @@
     - CPU
     - GPU
     - CUDA
+    - HIP
+    - Vulkan
   capabilities:
+    amd: rocm-avatarforcing-cpp
     default: cpu-avatarforcing-cpp
     nvidia: cuda12-avatarforcing-cpp
     nvidia-cuda-12: cuda12-avatarforcing-cpp
@@ -28239,6 +28322,7 @@
     nvidia-l4t: nvidia-l4t-arm64-avatarforcing-cpp
     nvidia-l4t-cuda-12: nvidia-l4t-arm64-avatarforcing-cpp
     nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-avatarforcing-cpp
+    vulkan: vulkan-avatarforcing-cpp
   uri: quay.io/go-skynet/local-ai-backends:latest-gpu-nvidia-cuda-13-avatarforcing-cpp
   mirrors:
     - localai/localai-backends:latest-gpu-nvidia-cuda-13-avatarforcing-cpp
@@ -28249,7 +28333,7 @@
   description: |
     avatarforcing.cpp is a C++/ggml port of the AvatarForcing talking-head model. It turns a portrait image and
     speech audio into a lip-synced 512x512 video at 25 fps, served through the /video endpoint as an mp4 with the
-    speech as its audio track. It runs on CPU, NVIDIA CUDA and NVIDIA Jetson (L4T) targets. It needs ffmpeg on PATH.
+    speech as its audio track. It runs on CPU, NVIDIA CUDA, AMD ROCm, Vulkan and NVIDIA Jetson (L4T) targets. It needs ffmpeg on PATH.
   urls:
     - https://github.com/mudler/avatarforcing.cpp
   tags:
@@ -28258,7 +28342,10 @@
     - CPU
     - GPU
     - CUDA
+    - HIP
+    - Vulkan
   capabilities:
+    amd: rocm-avatarforcing-cpp-development
     default: cpu-avatarforcing-cpp-development
     nvidia: cuda12-avatarforcing-cpp-development
     nvidia-cuda-12: cuda12-avatarforcing-cpp-development
@@ -28266,6 +28353,7 @@
     nvidia-l4t: nvidia-l4t-arm64-avatarforcing-cpp-development
     nvidia-l4t-cuda-12: nvidia-l4t-arm64-avatarforcing-cpp-development
     nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-avatarforcing-cpp-development
+    vulkan: vulkan-avatarforcing-cpp-development
   uri: quay.io/go-skynet/local-ai-backends:master-gpu-nvidia-cuda-13-avatarforcing-cpp
   mirrors:
     - localai/localai-backends:master-gpu-nvidia-cuda-13-avatarforcing-cpp
@@ -28276,7 +28364,7 @@
   description: |
     avatarforcing.cpp is a C++/ggml port of the AvatarForcing talking-head model. It turns a portrait image and
     speech audio into a lip-synced 512x512 video at 25 fps, served through the /video endpoint as an mp4 with the
-    speech as its audio track. It runs on CPU, NVIDIA CUDA and NVIDIA Jetson (L4T) targets. It needs ffmpeg on PATH.
+    speech as its audio track. It runs on CPU, NVIDIA CUDA, AMD ROCm, Vulkan and NVIDIA Jetson (L4T) targets. It needs ffmpeg on PATH.
   urls:
     - https://github.com/mudler/avatarforcing.cpp
   tags:
@@ -28285,7 +28373,10 @@
     - CPU
     - GPU
     - CUDA
+    - HIP
+    - Vulkan
   capabilities:
+    amd: rocm-avatarforcing-cpp
     default: cpu-avatarforcing-cpp
     nvidia: cuda12-avatarforcing-cpp
     nvidia-cuda-12: cuda12-avatarforcing-cpp
@@ -28293,6 +28384,7 @@
     nvidia-l4t: nvidia-l4t-arm64-avatarforcing-cpp
     nvidia-l4t-cuda-12: nvidia-l4t-arm64-avatarforcing-cpp
     nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-avatarforcing-cpp
+    vulkan: vulkan-avatarforcing-cpp
   uri: quay.io/go-skynet/local-ai-backends:latest-nvidia-l4t-arm64-avatarforcing-cpp
   mirrors:
     - localai/localai-backends:latest-nvidia-l4t-arm64-avatarforcing-cpp
@@ -28303,7 +28395,7 @@
   description: |
     avatarforcing.cpp is a C++/ggml port of the AvatarForcing talking-head model. It turns a portrait image and
     speech audio into a lip-synced 512x512 video at 25 fps, served through the /video endpoint as an mp4 with the
-    speech as its audio track. It runs on CPU, NVIDIA CUDA and NVIDIA Jetson (L4T) targets. It needs ffmpeg on PATH.
+    speech as its audio track. It runs on CPU, NVIDIA CUDA, AMD ROCm, Vulkan and NVIDIA Jetson (L4T) targets. It needs ffmpeg on PATH.
   urls:
     - https://github.com/mudler/avatarforcing.cpp
   tags:
@@ -28312,7 +28404,10 @@
     - CPU
     - GPU
     - CUDA
+    - HIP
+    - Vulkan
   capabilities:
+    amd: rocm-avatarforcing-cpp-development
     default: cpu-avatarforcing-cpp-development
     nvidia: cuda12-avatarforcing-cpp-development
     nvidia-cuda-12: cuda12-avatarforcing-cpp-development
@@ -28320,6 +28415,7 @@
     nvidia-l4t: nvidia-l4t-arm64-avatarforcing-cpp-development
     nvidia-l4t-cuda-12: nvidia-l4t-arm64-avatarforcing-cpp-development
     nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-avatarforcing-cpp-development
+    vulkan: vulkan-avatarforcing-cpp-development
   uri: quay.io/go-skynet/local-ai-backends:master-nvidia-l4t-arm64-avatarforcing-cpp
   mirrors:
     - localai/localai-backends:master-nvidia-l4t-arm64-avatarforcing-cpp
@@ -28330,7 +28426,7 @@
   description: |
     avatarforcing.cpp is a C++/ggml port of the AvatarForcing talking-head model. It turns a portrait image and
     speech audio into a lip-synced 512x512 video at 25 fps, served through the /video endpoint as an mp4 with the
-    speech as its audio track. It runs on CPU, NVIDIA CUDA and NVIDIA Jetson (L4T) targets. It needs ffmpeg on PATH.
+    speech as its audio track. It runs on CPU, NVIDIA CUDA, AMD ROCm, Vulkan and NVIDIA Jetson (L4T) targets. It needs ffmpeg on PATH.
   urls:
     - https://github.com/mudler/avatarforcing.cpp
   tags:
@@ -28339,7 +28435,10 @@
     - CPU
     - GPU
     - CUDA
+    - HIP
+    - Vulkan
   capabilities:
+    amd: rocm-avatarforcing-cpp
     default: cpu-avatarforcing-cpp
     nvidia: cuda12-avatarforcing-cpp
     nvidia-cuda-12: cuda12-avatarforcing-cpp
@@ -28347,6 +28446,7 @@
     nvidia-l4t: nvidia-l4t-arm64-avatarforcing-cpp
     nvidia-l4t-cuda-12: nvidia-l4t-arm64-avatarforcing-cpp
     nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-avatarforcing-cpp
+    vulkan: vulkan-avatarforcing-cpp
   uri: quay.io/go-skynet/local-ai-backends:latest-nvidia-l4t-cuda-13-arm64-avatarforcing-cpp
   mirrors:
     - localai/localai-backends:latest-nvidia-l4t-cuda-13-arm64-avatarforcing-cpp
@@ -28357,7 +28457,7 @@
   description: |
     avatarforcing.cpp is a C++/ggml port of the AvatarForcing talking-head model. It turns a portrait image and
     speech audio into a lip-synced 512x512 video at 25 fps, served through the /video endpoint as an mp4 with the
-    speech as its audio track. It runs on CPU, NVIDIA CUDA and NVIDIA Jetson (L4T) targets. It needs ffmpeg on PATH.
+    speech as its audio track. It runs on CPU, NVIDIA CUDA, AMD ROCm, Vulkan and NVIDIA Jetson (L4T) targets. It needs ffmpeg on PATH.
   urls:
     - https://github.com/mudler/avatarforcing.cpp
   tags:
@@ -28366,7 +28466,10 @@
     - CPU
     - GPU
     - CUDA
+    - HIP
+    - Vulkan
   capabilities:
+    amd: rocm-avatarforcing-cpp-development
     default: cpu-avatarforcing-cpp-development
     nvidia: cuda12-avatarforcing-cpp-development
     nvidia-cuda-12: cuda12-avatarforcing-cpp-development
@@ -28374,6 +28477,131 @@
     nvidia-l4t: nvidia-l4t-arm64-avatarforcing-cpp-development
     nvidia-l4t-cuda-12: nvidia-l4t-arm64-avatarforcing-cpp-development
     nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-avatarforcing-cpp-development
+    vulkan: vulkan-avatarforcing-cpp-development
   uri: quay.io/go-skynet/local-ai-backends:master-nvidia-l4t-cuda-13-arm64-avatarforcing-cpp
   mirrors:
     - localai/localai-backends:master-nvidia-l4t-cuda-13-arm64-avatarforcing-cpp
+- name: rocm-avatarforcing-cpp
+  alias: avatarforcing-cpp
+  license: mit
+  icon: https://avatars.githubusercontent.com/u/95302084
+  description: |
+    avatarforcing.cpp is a C++/ggml port of the AvatarForcing talking-head model. It turns a portrait image and
+    speech audio into a lip-synced 512x512 video at 25 fps, served through the /video endpoint as an mp4 with the
+    speech as its audio track. It runs on CPU, NVIDIA CUDA, AMD ROCm, Vulkan and NVIDIA Jetson (L4T) targets. It needs ffmpeg on PATH.
+  urls:
+    - https://github.com/mudler/avatarforcing.cpp
+  tags:
+    - video-generation
+    - talking-head
+    - CPU
+    - GPU
+    - CUDA
+    - HIP
+    - Vulkan
+  capabilities:
+    amd: rocm-avatarforcing-cpp
+    default: cpu-avatarforcing-cpp
+    nvidia: cuda12-avatarforcing-cpp
+    nvidia-cuda-12: cuda12-avatarforcing-cpp
+    nvidia-cuda-13: cuda13-avatarforcing-cpp
+    nvidia-l4t: nvidia-l4t-arm64-avatarforcing-cpp
+    nvidia-l4t-cuda-12: nvidia-l4t-arm64-avatarforcing-cpp
+    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-avatarforcing-cpp
+    vulkan: vulkan-avatarforcing-cpp
+  uri: quay.io/go-skynet/local-ai-backends:latest-gpu-rocm-hipblas-avatarforcing-cpp
+  mirrors:
+    - localai/localai-backends:latest-gpu-rocm-hipblas-avatarforcing-cpp
+- name: rocm-avatarforcing-cpp-development
+  alias: avatarforcing-cpp
+  license: mit
+  icon: https://avatars.githubusercontent.com/u/95302084
+  description: |
+    avatarforcing.cpp is a C++/ggml port of the AvatarForcing talking-head model. It turns a portrait image and
+    speech audio into a lip-synced 512x512 video at 25 fps, served through the /video endpoint as an mp4 with the
+    speech as its audio track. It runs on CPU, NVIDIA CUDA, AMD ROCm, Vulkan and NVIDIA Jetson (L4T) targets. It needs ffmpeg on PATH.
+  urls:
+    - https://github.com/mudler/avatarforcing.cpp
+  tags:
+    - video-generation
+    - talking-head
+    - CPU
+    - GPU
+    - CUDA
+    - HIP
+    - Vulkan
+  capabilities:
+    amd: rocm-avatarforcing-cpp-development
+    default: cpu-avatarforcing-cpp-development
+    nvidia: cuda12-avatarforcing-cpp-development
+    nvidia-cuda-12: cuda12-avatarforcing-cpp-development
+    nvidia-cuda-13: cuda13-avatarforcing-cpp-development
+    nvidia-l4t: nvidia-l4t-arm64-avatarforcing-cpp-development
+    nvidia-l4t-cuda-12: nvidia-l4t-arm64-avatarforcing-cpp-development
+    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-avatarforcing-cpp-development
+    vulkan: vulkan-avatarforcing-cpp-development
+  uri: quay.io/go-skynet/local-ai-backends:master-gpu-rocm-hipblas-avatarforcing-cpp
+  mirrors:
+    - localai/localai-backends:master-gpu-rocm-hipblas-avatarforcing-cpp
+- name: vulkan-avatarforcing-cpp
+  alias: avatarforcing-cpp
+  license: mit
+  icon: https://avatars.githubusercontent.com/u/95302084
+  description: |
+    avatarforcing.cpp is a C++/ggml port of the AvatarForcing talking-head model. It turns a portrait image and
+    speech audio into a lip-synced 512x512 video at 25 fps, served through the /video endpoint as an mp4 with the
+    speech as its audio track. It runs on CPU, NVIDIA CUDA, AMD ROCm, Vulkan and NVIDIA Jetson (L4T) targets. It needs ffmpeg on PATH.
+  urls:
+    - https://github.com/mudler/avatarforcing.cpp
+  tags:
+    - video-generation
+    - talking-head
+    - CPU
+    - GPU
+    - CUDA
+    - HIP
+    - Vulkan
+  capabilities:
+    amd: rocm-avatarforcing-cpp
+    default: cpu-avatarforcing-cpp
+    nvidia: cuda12-avatarforcing-cpp
+    nvidia-cuda-12: cuda12-avatarforcing-cpp
+    nvidia-cuda-13: cuda13-avatarforcing-cpp
+    nvidia-l4t: nvidia-l4t-arm64-avatarforcing-cpp
+    nvidia-l4t-cuda-12: nvidia-l4t-arm64-avatarforcing-cpp
+    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-avatarforcing-cpp
+    vulkan: vulkan-avatarforcing-cpp
+  uri: quay.io/go-skynet/local-ai-backends:latest-gpu-vulkan-avatarforcing-cpp
+  mirrors:
+    - localai/localai-backends:latest-gpu-vulkan-avatarforcing-cpp
+- name: vulkan-avatarforcing-cpp-development
+  alias: avatarforcing-cpp
+  license: mit
+  icon: https://avatars.githubusercontent.com/u/95302084
+  description: |
+    avatarforcing.cpp is a C++/ggml port of the AvatarForcing talking-head model. It turns a portrait image and
+    speech audio into a lip-synced 512x512 video at 25 fps, served through the /video endpoint as an mp4 with the
+    speech as its audio track. It runs on CPU, NVIDIA CUDA, AMD ROCm, Vulkan and NVIDIA Jetson (L4T) targets. It needs ffmpeg on PATH.
+  urls:
+    - https://github.com/mudler/avatarforcing.cpp
+  tags:
+    - video-generation
+    - talking-head
+    - CPU
+    - GPU
+    - CUDA
+    - HIP
+    - Vulkan
+  capabilities:
+    amd: rocm-avatarforcing-cpp-development
+    default: cpu-avatarforcing-cpp-development
+    nvidia: cuda12-avatarforcing-cpp-development
+    nvidia-cuda-12: cuda12-avatarforcing-cpp-development
+    nvidia-cuda-13: cuda13-avatarforcing-cpp-development
+    nvidia-l4t: nvidia-l4t-arm64-avatarforcing-cpp-development
+    nvidia-l4t-cuda-12: nvidia-l4t-arm64-avatarforcing-cpp-development
+    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-avatarforcing-cpp-development
+    vulkan: vulkan-avatarforcing-cpp-development
+  uri: quay.io/go-skynet/local-ai-backends:master-gpu-vulkan-avatarforcing-cpp
+  mirrors:
+    - localai/localai-backends:master-gpu-vulkan-avatarforcing-cpp

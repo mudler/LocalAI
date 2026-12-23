@@ -208,6 +208,9 @@
       "args": "Arguments",
       "argsHelp": "Un argument par ligne.",
       "signIn": "Connexion",
+      "oauthScopes": "Autorisations OAuth",
+      "oauthHint": "Laissez les deux champs vides pour la configuration automatique. La connexion enregistre le serveur et ouvre la page de connexion du fournisseur.",
+      "oauthReplace": "Enregistrer avec OAuth remplace le jeton et les en-têtes enregistrés.",
       "signInHelp": "Seulement si le serveur demande une clé.",
       "envIntro": "Les variables que reçoit la commande, par exemple une clé d'API.",
       "token": "Jeton bearer",
@@ -398,7 +401,25 @@
     "noAddonAccounts": "Aucun module de comptes n’est installé.",
     "noAddonAccountsHint": "Un module de comptes relie un service à vos chats et à vos agents. Installez-en un depuis la galerie de modules pour ajouter une connexion.",
     "noAddonMessaging": "Aucun module de messagerie n’est installé.",
-    "noAddonMessagingHint": "Un module de messagerie transporte les messages d’une plateforme de discussion. Installez-en un depuis la galerie de modules pour ajouter une liaison."
+    "noAddonMessagingHint": "Un module de messagerie transporte les messages d’une plateforme de discussion. Installez-en un depuis la galerie de modules pour ajouter une liaison.",
+    "empty": "Pas encore de connecteurs.",
+    "agentOf": "Agent : {{name}}",
+    "accepts": "Accepte : {{who}}",
+    "modes": {
+      "anyone": "tout le monde",
+      "nobody": "personne encore",
+      "listed_one": "1 expéditeur listé",
+      "listed_other": "{{count}} expéditeurs listés"
+    },
+    "on": "Activé",
+    "onFor": "{{name}} sur",
+    "intro": "Un connecteur relie une plateforme de messagerie à vos discussions, afin que les gens puissent parler à l'un de vos agents depuis celle-ci. Chaque plateforme provient d'un module de connecteur.",
+    "manage": "Ajouter ou modifier les liaisons",
+    "noAddon": "Aucun module de connecteur n'est installé.",
+    "noAddonHint": "Un module de connecteur transporte les messages d'une plateforme telle que Telegram. Installez-en un depuis la galerie de modules pour ajouter une liaison.",
+    "gallery": "Ouvrir la galerie de modules",
+    "inactive": "Non actif : {{reason}}.",
+    "bindingsOf": "Liaisons de {{name}}"
   },
   "tools": {
     "commands": {
@@ -623,7 +644,13 @@
       }
     },
     "fromProject": "Du projet",
-    "fromProjectTitle": "Le projet associe cet outil, il est donc toujours actif ici. Pour le désactiver, dissociez-le dans le projet."
+    "fromProjectTitle": "Le projet associe cet outil, il est donc toujours actif ici. Pour le désactiver, dissociez-le dans le projet.",
+    "summary": "Outils ({{on}} sur {{total}} activés)",
+    "addons": "Modules complémentaires",
+    "servers": "Serveurs MCP du modèle",
+    "connectors": "Vos connecteurs",
+    "manage": "Gérer les connecteurs",
+    "tools": "{{count}} outils"
   },
   "vision": {
     "describedBy": "Ce modèle ne peut pas regarder les images. Choisissez un autre modèle, sinon l'image sera décrite par {{model}}.",
@@ -1224,7 +1251,8 @@
       "dashboard": "Tableau de bord",
       "knowledge": "Connaissance",
       "voice_profile": "Profil vocal",
-      "plugin": "Plugin"
+      "plugin": "Plugin",
+      "delivery": "Destination"
     },
     "scope": {
       "user": "Toutes vos conversations",
@@ -1281,10 +1309,12 @@
     },
     "why": {
       "expired": "Elle a attendu plus d'un jour. Rien n'a été enregistré.",
-      "stale": "Le fichier a changé après la proposition : rien n'a été enregistré."
+      "stale": "Le fichier a changé après la proposition : rien n'a été enregistré.",
+      "staleDelivery": "Les destinations ont changé depuis cette proposition, rien n’a donc été enregistré."
     },
     "askAgain": "Redemander",
     "askAgainText": "Merci de proposer à nouveau cette modification, le fichier a changé entre-temps : {{summary}} ({{target}})",
+    "askAgainDeliveryText": "Propose à nouveau ce changement : {{summary}}",
     "announce": {
       "applied": "Modification appliquée.",
       "dismissed": "Modification refusée.",
@@ -1338,6 +1368,45 @@
       "source": "Source",
       "ref": "Branche ou tag",
       "marketplace": "ID du marketplace"
+    },
+    "delivery": {
+      "help": "Rien ne change tant que vous n'avez pas confirmé.",
+      "title": {
+        "add": "Envoyer les messages de {{addon}} à {{place}} ?",
+        "remove": "Ne plus envoyer les messages de {{addon}} à {{place}} ?",
+        "answer": "Changer qui peut répondre à {{addon}} dans {{place}} : de {{old}} à {{new}} ?"
+      },
+      "addon": "Module",
+      "place": "Destination",
+      "before": "Actuellement",
+      "after": "Ensuite",
+      "answer": "Qui peut répondre",
+      "none": "Aucune destination",
+      "another": "En choisir une autre",
+      "cancel": "Annuler",
+      "answers": {
+        "me": "Vous seulement",
+        "verified": "Personnes vérifiées",
+        "everyone": "Tout le monde dans la conversation"
+      },
+      "type": {
+        "own": "Votre conversation",
+        "direct": "Une conversation directe",
+        "chat": "Un canal",
+        "inbox": "Notifications LocalAI"
+      },
+      "who": {
+        "me": "vous seulement",
+        "verified": "les personnes vérifiées",
+        "everyone": "tout le monde dans la conversation"
+      },
+      "warn": {
+        "readers": "Tout le monde dans cette conversation peut les lire, y compris des personnes que vous n'avez pas vérifiées.",
+        "any": "{{addon}} peut y envoyer n'importe lequel de ses messages.",
+        "everyone": "Avec « Tout le monde », tout membre pourra approuver un travail en votre nom.",
+        "still": "Les réglages propres à {{addon}} peuvent encore envoyer là ou ailleurs.",
+        "stillDefault": "{{bots}} est une connexion par défaut de {{addon}} et reçoit toujours ses messages. Ses réglages propres peuvent encore envoyer là ou ailleurs."
+      }
     }
   },
   "proposalsPage": {
@@ -1646,7 +1715,19 @@
       "stopped": "Arrêté",
       "failed": "Échec",
       "expired": "Expiré"
-    }
+    },
+    "label": "Sous-agents",
+    "title": "Les sous-agents de cette conversation",
+    "heading": "{{running}} en cours d'exécution, au maximum {{limit}} en arrière-plan",
+    "running": "En cours",
+    "untitled": "Sous-agent",
+    "show": "Afficher",
+    "hide": "Masquer",
+    "stop": "Arrêter",
+    "loading": "Lecture en cours…",
+    "empty": "Rien pour l'instant.",
+    "task": "Tâche",
+    "answer": "Réponse"
   },
   "connectionsTabs": {
     "label": "Sections des connexions",
@@ -1657,7 +1738,68 @@
   "triggersPage": {
     "runLimit": "Durée maximale d'une exécution",
     "presets": {
-      "event": "Quand un événement arrive"
+      "event": "Quand un événement arrive",
+      "daily": "Tous les jours",
+      "weekdays": "Tous les jours ouvrables",
+      "weekly": "Certains jours de la semaine",
+      "monthly": "Une fois par mois",
+      "hourly": "Toutes les heures",
+      "everyHours": "Toutes les quelques heures",
+      "everyMinutes": "Toutes les quelques minutes",
+      "once": "Une fois",
+      "cron": "Avancé (cron)",
+      "file": "Quand un fichier arrive"
+    },
+    "title": "Déclencheurs",
+    "new": "Nouveau déclencheur",
+    "edit": "Modifier le déclencheur",
+    "intro": "Un déclencheur démarre une discussion en votre nom, par lui-même : à une heure, ou quand un fichier arrive dans un dossier. Chaque exécution est une discussion ordinaire que vous pouvez ouvrir et annuler.",
+    "name": "Nom",
+    "when": "Quand",
+    "time": "Heure",
+    "dayOfMonth": "Jour du mois",
+    "date": "Date",
+    "minute": "Minute passée",
+    "everyHours": "Toutes les (heures)",
+    "everyMinutes": "Toutes les (minutes)",
+    "cron": "Cron (cinq champs)",
+    "zone": "Fuseau horaire",
+    "days": "Jours",
+    "folder": "Dossier dans vos fichiers",
+    "quiet": "Période d'inactivité (secondes)",
+    "prompt": "Que faire",
+    "agent": "Agent",
+    "dailyCap": "Exécutions par jour",
+    "on": "Activé",
+    "onFor": "{{name}} sur",
+    "runNow": "Exécuter maintenant",
+    "runs": "Exécutions",
+    "noRuns": "Pas encore d'exécutions.",
+    "neverRan": "Jamais exécuté",
+    "openChat": "Ouvrir le chat",
+    "next": "prochain {{time}}",
+    "nextRuns": "Prochain : {{times}}",
+    "empty": "Pas encore de déclencheurs.",
+    "noAgentNote": "Sans agent, une exécution utilise le modèle et les outils de la discussion qui l'a créée, et aucun outil qui agit en même temps. Choisissez un agent pour lui en donner plus.",
+    "proposals": "Proposé par une discussion",
+    "proposalsNote": "Une proposition ne fait rien tant que vous ne la confirmez pas.",
+    "confirm": "Confirmer",
+    "dismiss": "Ignorer",
+    "status": {
+      "queued": "En attente",
+      "running": "En cours",
+      "done": "Terminé",
+      "failed": "Échoué",
+      "skipped": "Ignoré"
+    },
+    "day": {
+      "mon": "Lun",
+      "tue": "Mar",
+      "wed": "Mer",
+      "thu": "Jeu",
+      "fri": "Ven",
+      "sat": "Sam",
+      "sun": "Dim"
     }
   },
   "sandboxProfile": {
@@ -1980,16 +2122,225 @@
       "notApplied": "Non appliquée",
       "previewStart": "Le début du fichier.",
       "pageNoDownload": "Une page web n’est pas proposée au téléchargement.",
-"pageSealed": "Ce fichier ne peut être ni téléchargé ni prévisualisé.",
+      "pageSealed": "Ce fichier ne peut être ni téléchargé ni prévisualisé.",
       "downloadButton": "Télécharger",
       "downloadFile": "Télécharger {{name}}",
       "review": "Vérifier et confirmer",
       "reviewUnavailable": "Le module est désactivé ou ne peut pas afficher son approbation ici : cette modification ne peut donc pas être ouverte depuis la discussion.",
       "held_one": "1 modification attend votre confirmation",
       "held_other": "{{count}} modifications attendent votre confirmation"
+    },
+    "running": "En cours",
+    "failed": "Échoué",
+    "undo": "Annuler",
+    "undoing": "Annulation.",
+    "undoDone": "Annulé.",
+    "undoAlready": "Déjà annulé.",
+    "undoStale": "Non annulé. Les données ont changé après cette modification, son annulation écraserait un travail plus récent. {{detail}}",
+    "undoNotFound": "Non annulé. Le registre de cette modification a disparu.",
+    "undoExpired": "Non annulé. Cette modification est trop ancienne pour être annulée.",
+    "undoCannot": "Non annulé. {{detail}}",
+    "undoDenied": "Non annulé. Votre rôle sur ces données ne le permet pas.",
+    "undoUnknown": "Pas sûr que l'annulation ait abouti. Appuyez sur Annuler pour vérifier ; elle ne s'exécutera pas deux fois.",
+    "undoUnavailable": "Non annulé. Le module n'a pas pu être atteint.",
+    "refused": {
+      "anAddon": "le module",
+      "not_permitted": "Vous n'avez pas l'autorisation dont {{addon}} a besoin pour cela. Rien n'a été modifié. Un administrateur peut l'accorder.",
+      "resource_unreachable": "{{addon}} n'a pas trouvé cette ressource, ou vous n'y avez pas accès. Rien n'a été modifié.",
+      "not_running": "{{addon}} démarre ou est arrêté, rien n'a été envoyé. Réessayez dans un instant.",
+      "invalid_request": "{{addon}} a refusé la demande :",
+      "said": "Il a dit : {{message}}"
     }
   },
   "confirmDelete": {
-    "workflow": "Le workflow, ses exécutions et son départ sont supprimés."
+    "workflow": "Le workflow, ses exécutions et son départ sont supprimés.",
+    "title": "Supprimer {{name}} ?",
+    "chat": "Le chat et ses messages sont définitivement supprimés.",
+    "agent": "Les chats qui utilisent cet agent sont conservés. Les déclencheurs qui l'utilisent cessent de fonctionner.",
+    "trigger": "Le déclencheur s'arrête et son historique d'exécutions est supprimé.",
+    "skill": "La compétence est définitivement supprimée.",
+    "confirm": "Supprimer",
+    "pending": "Suppression",
+    "mcp": "Le connecteur est supprimé avec son token, ses en-têtes et son environnement sauvegardés. Un agent enregistré qui le nomme ne peut plus l'utiliser.",
+    "task": "La tâche est supprimée. Ses travaux restent jusqu'à l'expiration de leur rétention.",
+    "connector": "Le connecteur s'arrête et ses paramètres sont supprimés."
+  },
+  "title": "Chats",
+  "list": {
+    "new": "Nouvelle conversation",
+    "label": "Vos chats",
+    "empty": "Aucun chat pour l'instant.",
+    "untitled": "Nouvelle conversation",
+    "delete": "Supprimer le chat",
+    "deleteNamed": "Supprimer le chat {{title}}",
+    "toggle": "Chats",
+    "working": "En cours",
+    "agentPicker": "Agent",
+    "noAgent": "Aucun agent",
+    "agents": "Agents",
+    "triggers": "Déclencheurs",
+    "library": "Bibliothèque",
+    "automation": "Automatisation",
+    "files": "Fichiers",
+    "inbox": "Boîte de réception",
+    "automatic": "Lancé par un déclencheur",
+    "unread": "Non lues",
+    "connectors": "Connecteurs"
+  },
+  "empty": {
+    "title": "Commencer une conversation",
+    "body": "Choisissez un modèle et posez n'importe quelle question. Vous pouvez continuer à écrire pendant qu'il travaille."
+  },
+  "model": "Modèle",
+  "transcript": "Conversation",
+  "composer": {
+    "label": "Message",
+    "placeholder": "Message. Entrée envoie, Maj+Entrée ajoute une ligne.",
+    "send": "Envoyer",
+    "stop": "Arrêter",
+    "sendNow": "Envoyer maintenant"
+  },
+  "pending": {
+    "header_one": "1 message en attente",
+    "header_other": "{{count}} messages en attente",
+    "note": "Ils atteignent le modèle ensemble, dans l'ordre, à son étape suivante.",
+    "afterStop": "Vous avez arrêté le tour. Ces messages vous attendent.",
+    "afterFailure": "Le tour s'est terminé plus tôt. Ces messages vous attendent.",
+    "edit": "Modifier",
+    "cancel": "Annuler",
+    "save": "Enregistrer",
+    "discard": "Abandonner"
+  },
+  "status": {
+    "working": "En cours…",
+    "stopped": "Arrêté",
+    "failed": "Le dernier tour a échoué.",
+    "interrupted": "Le dernier tour a été interrompu.",
+    "done": "Terminé"
+  },
+  "app": {
+    "title": "Vue interactive de {{tool}}",
+    "loading": "Chargement de la vue",
+    "unavailable": "La vue n'a pas pu être chargée ({{reason}}). Voici le résultat sous forme de texte.",
+    "notRead": "le résultat n'a pas pu être lu maintenant ; la page est réessayée quand le tour se termine",
+    "suggests": "L'application suggère ce message",
+    "send": "Envoyer",
+    "dismiss": "Ignorer",
+    "wantsLink": "L'application veut ouvrir {{host}}",
+    "open": "Ouvrir"
+  },
+  "reasoning": "Réflexion",
+  "notes": {
+    "compacted": "La conversation a été compactée pour faire de la place ({{before}} à {{after}} tokens).",
+    "subAgentDone": "Sous-agent terminé : {{title}}"
+  },
+  "errors": {
+    "send": "Le message n'a pas pu être envoyé.",
+    "delete": "Le chat n'a pas pu être supprimé.",
+    "dismiss": "Ignorer"
+  },
+  "memoryNotice": "Les chats sont conservés en mémoire uniquement. Ils sont perdus quand le serveur redémarre.",
+  "attach": {
+    "button": "Joindre un fichier",
+    "busy": "Les fichiers accompagnent un message qui démarre un tour. Attendez la fin de celui-ci ou arrêtez-le.",
+    "list": "Fichiers joints",
+    "remove": "Retirer {{name}}",
+    "off": "Les fichiers sont désactivés sur ce serveur.",
+    "queued": "Un fichier envoyé maintenant attend avec son message jusqu'à ce que le modèle le prenne à son étape suivante."
+  },
+  "skills": {
+    "summary": "Compétences ({{on}} sur {{total}} activées)",
+    "none": "Aucune compétence pour l'instant.",
+    "manage": "Gérer les compétences",
+    "off": "désactivé pour ce chat"
+  },
+  "addons": {
+    "summary": "Modules ({{on}} sur {{total}} activés)",
+    "tools": "{{count}} outils"
+  },
+  "skillsPage": {
+    "title": "Compétences",
+    "intro": "Une compétence indique au modèle comment effectuer un type de tâche. Les chats listent les compétences qu'ils peuvent utiliser, et le modèle en lit une quand une tâche correspond. Quand deux compétences portent le même nom, la plus proche l'emporte.",
+    "new": "Nouvelle compétence",
+    "edit": "Modifier la compétence",
+    "editButton": "Modifier",
+    "delete": "Supprimer",
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "layer": "Où",
+    "name": "Nom",
+    "description": "Description",
+    "body": "Instructions",
+    "groups": {
+      "personal": "Personnelle",
+      "folder": "Dans vos dossiers",
+      "shared": "Partagé",
+      "builtin": "intégré"
+    },
+    "shadowed": "outrepassé par {{layer}}",
+    "invalid": "Ignoré : {{reason}}",
+    "empty": "Vous n'avez pas encore de compétences.",
+    "back": "Retour aux discussions"
+  },
+  "agentsPage": {
+    "title": "Agents",
+    "new": "Nouvel agent",
+    "edit": "Modifier l'agent",
+    "intro": "Un agent est un ensemble d'instructions et d'outils enregistré. Une discussion avec un agent reçoit uniquement ce que ses listes nomment, et uniquement ce que vous pouvez utiliser à ce moment.",
+    "name": "Nom",
+    "description": "Description",
+    "instructions": "Instructions",
+    "model": "Modèle",
+    "grants": "Ce qu'une discussion avec cet agent peut utiliser. Une liste vide ne donne rien.",
+    "addons": "Modules complémentaires",
+    "addonsHint": "ID du module",
+    "mcp": "Serveurs MCP du modèle",
+    "mcpHint": "Nom du serveur depuis la configuration MCP du modèle",
+    "collections": "Collections",
+    "collectionsHint": "Nom de la collection",
+    "skills": "Compétences",
+    "skillsHint": "Nom de la compétence",
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "editButton": "Modifier",
+    "delete": "Supprimer",
+    "chat": "Discuter",
+    "empty": "Pas encore d'agents.",
+    "noGrants": "Ne donne aucun outil",
+    "fixModel": "Utilise toujours un modèle (sinon vous choisissez le modèle pour chaque discussion)",
+    "mcpConnectors": "Vos connecteurs MCP",
+    "connectorOff": "désactivée",
+    "connectorGone": "{{id}} (supprimé)",
+    "noConnectors": "Vous n'avez pas encore de connecteurs MCP.",
+    "manageConnectors": "Gérer les connecteurs"
+  },
+  "title_agent": "Agent : {{name}}",
+  "conversionPage": {
+    "title": "Converti depuis l'ancienne discussion",
+    "intro": "Les anciennes discussions, agents, tâches et compétences ont été convertis au démarrage de ce serveur. Les déclencheurs sont désactivés jusqu'à ce que vous les activiez. Les connecteurs ne sont pas convertis : ajoutez le bot à nouveau dans la page Connecteurs. Une discussion conserve ce qui a été dit, pas ce que le modèle a mémorisé.",
+    "notRun": "Aucune conversion n'a été effectuée sur ce serveur.",
+    "nothing": "Rien des vôtres n'avait besoin d'être converti.",
+    "allUsers": "Tous les utilisateurs :",
+    "count": {
+      "converted": "{{count}} convertis",
+      "skipped": "{{count}} ignorés",
+      "failed": "{{count}} échoué",
+      "dropped": "{{count}} ignorés"
+    },
+    "kind": {
+      "agent": "Agent",
+      "trigger": "Déclencheur",
+      "skill": "Compétence",
+      "chat": "Discuter",
+      "connector": "Connecteur"
+    },
+    "status": {
+      "converted": "Converti",
+      "skipped": "Ignoré",
+      "failed": "Échoué",
+      "dropped": "Ignoré"
+    },
+    "openTriggers": "Déclencheurs",
+    "openConnectors": "Connecteurs"
   }
 }

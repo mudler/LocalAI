@@ -1,4 +1,8 @@
 {
+  "pageLoad": {
+    "connecting": "LocalAI-এর সঙ্গে সংযোগ করা হচ্ছে",
+    "waiting": "LocalAI-এর জন্য অপেক্ষা করা হচ্ছে"
+  },
   "unsaved": {
     "title": "সংরক্ষণ না করা পরিবর্তনগুলো বাতিল করবেন?",
     "message": "আপনার অসঞ্চিত পরিবর্তন রয়েছে যা আপনি এই পৃষ্ঠা ত্যাগ করলে হারিয়ে যাবে।",
@@ -103,7 +107,7 @@
     "hoursAgo_one": "{{count}} এক ঘণ্টা আগে",
     "hoursAgo_other": "{{count}} কয়েক ঘণ্টা আগে",
     "daysAgo_one": "{{count}} দিন আগে",
-    "daysAgo_other": "{{count}} days ago"
+    "daysAgo_other": "{{count}} দিন আগে"
   },
   "units": {
     "bytes": "B",
@@ -150,9 +154,9 @@
     "noResults": "কেউ মেলে না।",
     "alreadyShared": "যারা মিলছে, তাদের ইতিমধ্যেই অ্যাক্সেস আছে।",
     "results": "মানুষ পাওয়া গেছে",
-    "addPerson": "Add {{name}} as {{role}}",
+    "addPerson": "{{name}} কে {{role}} হিসেবে যোগ করুন",
     "granted": "{{name}} এখন অ্যাক্সেস পেয়েছে।",
-    "changed": "{{name}} is now {{role}}.",
+    "changed": "{{name}} এখন {{role}}।",
     "everyone": "প্রত্যেকে",
     "everyoneHelp": "এই {{appName}}-এ প্রতিটি অ্যাকাউন্ট, নতুনগুলো সহ।",
     "everyoneAdd": "সবাইকে শেয়ার করুন",
@@ -219,5 +223,26 @@
   },
   "galleryWarnings": {
     "unreadable": "পড়া যায়নি: {{source}}"
+  },
+  "viewer": {
+    "label": "ফাইল {{name}}",
+    "actions": "ফাইলের কাজ",
+    "position": "{{total}}টির মধ্যে {{n}}",
+    "zoomIn": "বড় করুন",
+    "zoomOut": "ছোট করুন",
+    "fit": "স্ক্রিনে মানান",
+    "download": "{{name}} ডাউনলোড করুন",
+    "fullScreen": "পূর্ণ স্ক্রিন",
+    "exitFullScreen": "পূর্ণ স্ক্রিন থেকে বের হন",
+    "close": "বন্ধ করুন",
+    "previous": "আগের ফাইল",
+    "next": "পরের ফাইল",
+    "loading": "{{name}} লোড হচ্ছে",
+    "failed": "{{name}} দেখানো যাচ্ছে না। এটি সরানো বা মুছে ফেলা হয়ে থাকতে পারে।",
+    "pdf": {
+      "gone": "এই ফাইলটি আর আপনার ফাইলে নেই।",
+      "large": "এই PDF এখানে দেখানোর জন্য খুব বড়। এটি ডাউনলোড করুন।",
+      "broken": "এই PDF দেখানো যাচ্ছে না। এটি ক্ষতিগ্রস্ত বা সুরক্ষিত হতে পারে।"
+    }
   }
 }

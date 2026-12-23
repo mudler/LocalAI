@@ -79,7 +79,7 @@
       "deleteMessage": "মডেল {{model}}মুছুন? এটি আর পূর্বাবস্থায় ফেরানো যাবে না।"
     },
     "errors": {
-      "action": "Could not {{action}} {{model}}: {{message}}",
+      "action": "{{action}} করা যায়নি {{model}}: {{message}}",
       "loadList": "ইনস্টল করা মডেলগুলো লোড করা যায়নি: {{message}}"
     },
     "detail": {
@@ -97,8 +97,8 @@
       "distributed": "বিতরণকৃত",
       "source": "উৎস",
       "files": "ফাইলসমূহ",
-      "fileCount": "{{count}} file",
-      "fileCount_other": "{{count}} files",
+      "fileCount": "{{count}} ফাইল",
+      "fileCount_other": "{{count}} ফাইল",
       "size": "ডিস্কে আকার",
       "sharesFiles": "সাথে শেয়ার করে",
       "sharedBytes": "{{size}} অন্যান্য মডেলগুলির সাথে শেয়ার করা হয়েছে",
@@ -257,8 +257,8 @@
     "fitsGpu": "GPU-এ ফিট করে",
     "mayNotFitGpu": "GPU-এ ফিট নাও হতে পারে",
     "requiresTrustRemoteCode": "ট্রাস্ট রিমোট কোডের প্রয়োজন",
-    "fileCount_one": "{{count}} file",
-    "fileCount_other": "{{count}} files",
+    "fileCount_one": "{{count}} ফাইল",
+    "fileCount_other": "{{count}} ফাইল",
     "filename": "ফাইলের নাম",
     "uri": "ইউআরআই",
     "sha256": "এসএইচএ২৫৬",
@@ -318,7 +318,7 @@
     "sortLabel": "মডেলগুলো সাজান",
     "downloadingPct": "ডাউনলোড হচ্ছে {{percent}}%",
     "tooLarge": "{{size}} · খুব বড়",
-    "fitsSize": "{{size}} · fits",
+    "fitsSize": "{{size}} · ফিট করে",
     "previousPage": "পূর্ববর্তী পৃষ্ঠা",
     "nextPage": "পরবর্তী পৃষ্ঠা",
     "showingCount": "{{shown}} এর {{total}}",
@@ -335,7 +335,7 @@
     "title": "প্রসঙ্গের দৈর্ঘ্য অনুযায়ীVRAM",
     "titleRam": "প্রসঙ্গ দৈর্ঘ্য অনুযায়ী মেমোরি",
     "available": "{{vram}} উপলব্ধ",
-    "barTitle": "{{context}} context needs {{vram}}",
+    "barTitle": "{{context}} কনটেক্সটে {{vram}} প্রয়োজন",
     "fitsEverywhere": "এই হোস্টে প্রতিটি প্রসঙ্গ দৈর্ঘ্যে চলে।",
     "fitsNowhere": "এই হোস্টে কোনো প্রসঙ্গ দৈর্ঘ্যে ফিট হবে না।",
     "fitsUpTo": "{{context}} প্রসঙ্গ পর্যন্ত মানায়।"
@@ -347,8 +347,8 @@
     "heroHint": "বামে যেকোনো কিছু নির্বাচন করুন, এর আকার, বিভিন্ন ভেরিয়েন্ট এবং এখানে চলবে কিনা দেখতে।",
     "browsing": "ব্রাউজিং",
     "pickHint": "মডেলের বিবরণ দেখতে একটি মডেল নির্বাচন করুন।",
-    "heroWithRam": "{{ram}} of system memory, {{count}} models in the gallery.",
-    "heroWithCluster": "{{vram}} on {{node}}, the largest of {{nodes}} nodes, {{count}} models in the gallery.",
+    "heroWithRam": "সিস্টেম মেমরিতে {{ram}}, গ্যালারিতে {{count}}টি মডেল।",
+    "heroWithCluster": "{{node}}-এ {{vram}}, {{nodes}}টি নোডের মধ্যে বৃহত্তম, গ্যালারিতে {{count}}টি মডেল।",
     "heroWithNode": "গ্যালারিতে{{vram}}, {{node}}এবং {{count}} মডেলগুলো।",
     "byUseCase": "অথবা একটি ব্যবহারের ক্ষেত্রে শুরু করুন",
     "pickText": "চ্যাট, যুক্তি, এমবেডিং",
@@ -393,7 +393,7 @@
     },
     "confirm": {
       "pinTitle": "পিন {{target}}?",
-      "pinMessage": "Only {{target}} serves {{chain}} until you unpin it. Automatic failover stops for this chain.",
+      "pinMessage": "আনপিন না করা পর্যন্ত কেবল {{target}} {{chain}} সার্ভ করবে। এই চেইনের জন্য স্বয়ংক্রিয় ফেইলওভার বন্ধ হবে।",
       "unpinTitle": "আনপিন {{chain}}?",
       "unpinMessage": "{{chain}} স্বয়ংক্রিয় ফেইলওভারে ফিরে যায়।"
     },
@@ -431,7 +431,7 @@
     "sizeUnknownTitle": "গ্যালারি এই মডেলটি তালিকাভুক্ত করে না, তাই ডিস্কে এর আকার জানা নেই।",
     "sizeEstimateTitle": "গ্যালারির ফাইলের আকার থেকে অনুমান করা হয়েছে। ডিস্কে থাকা আকার পড়া যায়নি।",
     "sizeOnDiskTitle": "ডিস্কে{{exact}}",
-    "sharedSize": "{{size}} shared",
+    "sharedSize": "{{size}} শেয়ার করা",
     "sharedSizeTitle": "এই মডেলের ফাইলগুলির{{size}} অংশটি {{models}}-তেও ব্যবহৃত হয়। এই মডেলটি সরিয়ে ফেললে সেগুলি ডিস্কে থেকে যায়।",
     "columns": {
       "size": "আকার",
@@ -448,21 +448,21 @@
       "cluster": "ফিট {{memory}}-এর বিরুদ্ধে {{node}}-এ পরিমাপ করা হয়।"
     },
     "fit": {
-      "free": "{{amount}} free",
-      "spill": "+{{amount}} on CPU",
-      "over": "{{amount}} over",
+      "free": "{{amount}} ফ্রি",
+      "spill": "CPU-তে +{{amount}}",
+      "over": "{{amount}} বেশি",
       "noEstimate": "কোনও অনুমান নেই",
-      "fitsTitle": "Needs {{need}} at {{context}} context. Fits, with {{amount}} to spare.",
-      "spillTitle": "Needs {{need}} at {{context}} context. {{amount}} would run on the CPU.",
-      "overTitle": "Needs {{need}} at {{context}} context. It is {{amount}} more than this host has."
+      "fitsTitle": "{{context}} কনটেক্সটে {{need}} প্রয়োজন। ফিট করে, {{amount}} অতিরিক্ত আছে।",
+      "spillTitle": "{{context}} কনটেক্সটে {{need}} প্রয়োজন। {{amount}} CPU-তে চলবে।",
+      "overTitle": "{{context}} কনটেক্সটে {{need}} প্রয়োজন। এটি এই হোস্টের কাছে {{amount}} বেশি।"
     },
     "summary": {
       "title": "এই মেশিনে ফিট করুন",
       "onNode": " সবচেয়ে বড় নোডে",
-      "fits": "Needs {{need}} at {{context}} context. It fits, with {{free}} to spare.",
-      "spill": "Needs {{need}} at {{context}} context. {{cpu}} would run on the CPU, which is slower.",
-      "overGpu": "Needs {{need}} at {{context}} context. That is {{over}} more than GPU memory and RAM have free together.",
-      "overRam": "Needs {{need}} at {{context}} context. That is {{over}} more than this host has.",
+      "fits": "{{context}} কনটেক্সটে {{need}} প্রয়োজন। এটি ফিট করে, {{free}} অতিরিক্ত আছে।",
+      "spill": "{{context}} কনটেক্সটে {{need}} প্রয়োজন। {{cpu}} CPU-তে চলবে, যা ধীর।",
+      "overGpu": "{{context}} কনটেক্সটে {{need}} প্রয়োজন। এটি GPU মেমরি ও RAM-এর মোট ফ্রি থাকা পরিমাণের চেয়ে {{over}} বেশি।",
+      "overRam": "{{context}} কনটেক্সটে {{need}} প্রয়োজন। এটি এই হোস্টের কাছে {{over}} বেশি।",
       "gpu": "GPU",
       "ram": "RAM"
     },
@@ -488,17 +488,17 @@
     }
   },
   "disk": {
-    "free": "{{amount}} free",
+    "free": "{{amount}} ফ্রি",
     "low": "ডিস্ক কম",
     "lowShort": "ডিস্ক কম",
     "stripAria": "মডেল ডিস্ক: {{free}}, {{total}}থেকে মুক্ত। {{low}}, ক্লিনআপ পর্যালোচনা খুলুন।",
     "leaves": "{{size}} ডাউনলোড, {{amount}} ফ্রি রেখে যায়",
-    "notEnough": "{{size}} download. The disk has {{amount}} less than that free.",
+    "notEnough": "{{size}} ডাউনলোড। ডিস্কে তার চেয়ে {{amount}} কম ফ্রি আছে।",
     "freeUp": "স্থান খালি করুন"
   },
   "cleanup": {
     "title": "ডিস্ক এবং পরিষ্কার-পরিচ্ছন্নতা",
-    "desc": "{{free}} free of {{total}}. Models take {{models}}.",
+    "desc": "{{total}}-এর মধ্যে {{free}} ফ্রি। মডেলগুলো {{models}} নেয়।",
     "close": "বন্ধ করুন",
     "meterAria": "ডিস্ক: {{other}} অন্যান্য ফাইল, {{models}} মডেল, {{free}} ফ্রি",
     "legend": {
@@ -515,15 +515,15 @@
       "disk": "আকারগুলো হল প্রতিটি মডেল ডিস্কে যে পরিমাণ স্থান ব্যবহার করে। অন্য কোনো ইনস্টলকৃত মডেলও যে ফাইলটি ব্যবহার করে, সেটি বাদ দেওয়া হয়, কারণ একটি মডেল সরানোর সময় সেটি রেখে যায়।",
       "estimate": "ডিস্কের সাইজ পড়া যায়নি, তাই গ্যালারির ফাইলগুলোর সাইজ থেকে অনুমান করা হয়েছে। গ্যালারিতে তালিকাভুক্ত নয় এমন কোনো মডেলের সাইজ নেই।"
     },
-    "sharedWith": "Shares {{size}} with {{models}}. Those files stay on disk unless that model goes too.",
+    "sharedWith": "{{models}}-এর সাথে {{size}} শেয়ার করে। মডেলটিও সরা না পর্যন্ত সেই ফাইলগুলো ডিস্কে থাকবে।",
     "missing": {
       "note": "কনফিগারেশন পয়েন্টগুলো ডিস্কে নেই এমন ফাইলগুলোর দিকে নির্দেশ করছে: {{models}}। ডাউনলোড হয়তো শেষ হয়নি, অথবা ফাইলগুলো ম্যানুয়ালি মুছে ফেলা হয়েছে।",
       "item": "কনফিগ পয়েন্টটি ডিস্কে নেই এমন {{count}} ফাইলের দিকে নির্দেশ করছে।",
       "item_other": "কনফিগ পয়েন্টগুলি ডিস্কে নেই এমন {{count}} ফাইলগুলির দিকে নির্দেশ করে।"
     },
     "unverified": "কিছু এজেন্ট বা টাস্ক পড়া যায়নি, তাই কিছুই নিরাপদ হিসেবে চিহ্নিত করা হয়নি। পরে আবার চেষ্টা করুন।",
-    "count_one": "{{count}} model",
-    "count_other": "{{count}} models",
+    "count_one": "{{count}}টি মডেল",
+    "count_other": "{{count}}টি মডেল",
     "selectAll": "সব নির্বাচন করুন",
     "clearGroup": "স্বচ্ছ",
     "selectModel": "{{model}}নির্বাচন করুন",
@@ -570,12 +570,12 @@
     },
     "effect": {
       "none": "কিছুই নির্বাচিত নয়",
-      "couldFree": "{{count}} models could free up to {{amount}}.",
+      "couldFree": "{{count}}টি মডেল {{amount}} পর্যন্ত ফ্রি করতে পারে।",
       "couldFreeUnknown": "{{count}} মডেলগুলো সরানো হতে পারে। তাদের আকার জানা নেই।",
       "selected_one": "{{count}} মডেল নির্বাচিত",
       "selected_other": "{{count}} মডেলগুলি নির্বাচিত",
       "frees": "ফ্রিএস {{freed}}। {{after}} ফ্রি পর, {{now}}থেকে উপরে।",
-      "freesNoDisk": "Frees {{freed}}.",
+      "freesNoDisk": "{{freed}} ফ্রি করে।",
       "unknown_one": "{{count}} এর আকার অজানা এবং এটি গণনা করা হয় না।",
       "unknown_other": "{{count}} আকার অজানা এবং গণনা করা হয় না।",
       "pending": "একটি অপসারণ অপেক্ষায় রয়েছে। এটি বাতিল করুন অথবা শেষ হওয়া পর্যন্ত অপেক্ষা করুন।"
@@ -652,7 +652,7 @@
       "bytes": "{{done}} এর {{total}}",
       "eta": "প্রায় {{time}} বামে",
       "seconds": "{{count}} s",
-      "minutes": "{{count}} min",
+      "minutes": "{{count}} মিনিট",
       "cancel": "বাতিল করুন"
     },
     "missing": {
@@ -692,7 +692,7 @@
       "glance": "এক নজরে ফিট",
       "status": "অবস্থা এবং ব্যবহার",
       "maxContext": "সর্বোচ্চ প্রসঙ্গ",
-      "tokens": "{{size}} tokens"
+      "tokens": "{{size}} টোকেন"
     },
     "usedBy": {
       "title": "ব্যবহৃত দ্বারা",
@@ -712,18 +712,18 @@
       "fitsMemory": "মেমোরিতে ফিট করে",
       "spill": "ঝরন CPU-এ",
       "over": "ফিট করে না",
-      "fitsText": "{{need}} needed of {{free}} usable at {{context}} context. {{spare}} to spare.",
+      "fitsText": "{{context}} কনটেক্সটে {{free}} ব্যবহারযোগ্যের মধ্যে {{need}} প্রয়োজন। {{spare}} অতিরিক্ত আছে।",
       "build": "নির্মাণ করুন",
       "context": "প্রসঙ্গ",
       "weights": "ওজন এবং কর্ম মেমরি",
       "poolGpu": "GPU, {{memory}}",
-      "poolRam": "System memory, {{memory}}",
-      "barAria": "{{pool}}: this model needs {{need}}. The tick marks the {{limit}} this page lets a model use.",
+      "poolRam": "সিস্টেম মেমরি, {{memory}}",
+      "barAria": "{{pool}}: এই মডেলের {{need}} প্রয়োজন। টিক চিহ্নটি সেই {{limit}} নির্দেশ করে যা এই পেজ মডেল ব্যবহার করতে দেয়।",
       "limitNote": "ফিট মেমোরির {{percent}} শতাংশ পর্যন্ত গ্রহণ করে, যা তালিকার একই সীমা।",
       "chartTitle": "প্রসঙ্গের আকার অনুযায়ী প্রয়োজনীয় মেমরি ({{build}})",
       "chartTitleRam": "প্রসঙ্গের আকার অনুযায়ী প্রয়োজনীয় সিস্টেম মেমরি ({{build}})",
       "limitLabel": "{{memory}} ব্যবহারযোগ্য {{pool}}",
-      "gpuMemory": "GPU memory",
+      "gpuMemory": "GPU মেমরি",
       "systemMemory": "সিস্টেম মেমোরি",
       "dataTable": "তথ্য সারণি",
       "needs": "প্রয়োজন",
@@ -748,8 +748,8 @@
       "fitsGpu": "GPU-এ ফিট করে",
       "fitsMemory": "মেমোরিতে ফিট করে",
       "fitsServer": "ফিট করে",
-      "spill": "+{{amount}} GB on CPU",
-      "over": "{{amount}} GB over",
+      "spill": "CPU-তে +{{amount}} GB",
+      "over": "{{amount}} GB বেশি",
       "single": "এই মডেলের একটি বিল্ড আছে।",
       "error": "বিল্ড তালিকা পড়া যায়নি।",
       "noFiles": "গ্যালারি এই বিল্ডের জন্য কোনো ফাইল তালিকাভুক্ত করে না।",
@@ -765,7 +765,7 @@
       "view": "ফাইলগুলো দেখুন",
       "caption": "{{model}} ডিস্কে যে ফাইলগুলো ব্যবহার করে, সেগুলোর আকার ও অবস্থা সহ",
       "total": "{{size}} ফাইলে {{count}}",
-      "total_other": "{{size}} in {{count}} files",
+      "total_other": "{{count}}টি ফাইলে {{size}}",
       "sharedWith": "এছাড়াও ব্যবহৃত হয়",
       "sharedNote": "অন্য একটি ইনস্টল করা মডেল যে ফাইলটি ব্যবহার করে, তা এই মডেলটি সরানোর পরও ডিস্কে থেকে যায়।",
       "missing": "কনফিগারেশন এমন ফাইলগুলোকে নির্দেশ করছে যা ডিস্কে নেই। ডাউনলোড হয়তো শেষ হয়নি, অথবা ফাইলগুলো ম্যানুয়ালি মুছে ফেলা হয়েছে।",
@@ -797,13 +797,13 @@
       },
       "known": "সার্ভার এখন কী জানে",
       "count": {
-        "agent_one": "{{count}} agent",
-        "agent_other": "{{count}} agents",
-        "task_one": "{{count}} task",
-        "task_other": "{{count}} tasks",
+        "agent_one": "{{count}}টি এজেন্ট",
+        "agent_other": "{{count}}টি এজেন্ট",
+        "task_one": "{{count}}টি কাজ",
+        "task_other": "{{count}}টি কাজ",
         "chain_one": "{{count}} ফেইলওভার চেইন",
         "chain_other": "{{count}} ফেইলওভার চেইনসমূহ",
-        "alias_one": "{{count}} alias",
+        "alias_one": "{{count}}টি অ্যালিয়াস",
         "alias_other": "{{count}} ছদ্মনামসমূহ"
       }
     },
@@ -857,7 +857,7 @@
     "autoHint": "LocalAI লেয়ার সংখ্যা llama.cpp-এর হাতে ছেড়ে দেয়: জায়গা হলে সব লেয়ার, নইলে কম লেয়ার GPU-তে রাখে। gpu_layers অনির্ধারিত থাকে। অন্য ইঞ্জিন অনির্ধারিত মানকে নিজের ডিফল্ট হিসেবে পড়ে।",
     "noGpu": "কোনও GPU পাওয়া যায়নি, তাই এই মডেলটি CPU-এ চলে।",
     "noMachine": "এই যন্ত্রের মেমোরি পড়া যায়নি, তাই মেমোরি ভিউ নেই।",
-    "layers": "GPU layers",
+    "layers": "GPU লেয়ার",
     "layersAll": "সব",
     "allLayers": "সমস্ত স্তর",
     "sliderValue": "{{count}} এর {{total}} স্তরসমূহ GPU এর উপর",
@@ -869,7 +869,7 @@
     "split": {
       "title": "জিপিইউ জুড়ে বিভক্ত",
       "byFree": "মুক্ত মেমোরির ভিত্তিতে ভাগ করুন",
-      "share": "GPU {{index}} share",
+      "share": "GPU {{index}} শেয়ার",
       "sliderLabel": "প্রথম GPU-এ শেয়ার করুন",
       "main": "মূল GPU",
       "gpu": "GPU {{index}}"
@@ -889,7 +889,7 @@
       "gpuNamed": "GPU {{index}}, {{name}}",
       "ram": "সিস্টেম মেমোরি",
       "freeAfter": "{{amount}} মুক্ত হওয়ার পর",
-      "over": "{{amount}} over",
+      "over": "{{amount}} বেশি",
       "aria": "{{name}}: {{parts}}, {{capacity}}থেকে"
     },
     "legend": {
@@ -901,11 +901,11 @@
     "fit": {
       "fits": {
         "title": "GPU-এ ফিট করে",
-        "text": "{{gpu}} on the GPU, of {{free}} usable. This is the fastest setting."
+        "text": "GPU-তে {{gpu}}, {{free}} ব্যবহারযোগ্য। এটি দ্রুততম সেটিং।"
       },
       "spill": {
         "title": "ঝরন CPU-এ",
-        "text": "The GPU holds {{gpu}} and about {{cpu}} stays in system memory. Slower than all layers on the GPU."
+        "text": "GPU-তে {{gpu}} থাকে এবং প্রায় {{cpu}} সিস্টেম মেমরিতে থাকে। সব লেয়ার GPU-তে থাকার চেয়ে ধীর।"
       },
       "trimmed": {
         "title": "সবগুলোই ফিট হবে না",
@@ -917,7 +917,7 @@
       },
       "cpu": {
         "title": "শুধুমাত্র CPU-এ চলে",
-        "text": "Uses {{need}} of {{ramFree}} free system memory. Slower than on a GPU."
+        "text": "{{ramFree}} মুক্ত সিস্টেম মেমরির {{need}} ব্যবহার করে। GPU-র তুলনায় ধীর।"
       },
       "cpu-over": {
         "title": "পর্যাপ্ত মেমোরি নেই",
@@ -943,10 +943,10 @@
     "fitForMe": "আমার জন্য এটা ফিট করো",
     "fitApplied": {
       "all": "সব স্তরে সেট করুন। সবকিছু মানানসই হবে।",
-      "layers": "Set to {{count}} layers on the GPU."
+      "layers": "GPU-তে {{count}}টি লেয়ার সেট করা হয়েছে।"
     },
     "fitFailed": {
-      "none": "Not even one layer fits in {{free}}. Lower the context size, or run on the CPU.",
+      "none": "একটিও লেয়ার {{free}}-তে ফিট করে না। কনটেক্সট সাইট কমান, অথবা CPU-তে চালান।",
       "flat": "এই মডেলের লেয়ার সংখ্যা পরিবর্তন হলেও অনুমান অপরিবর্তিত থাকে, এবং এটি {{need}}-এর বিরুদ্ধে {{free}} ব্যবহারযোগ্য। প্রসঙ্গের আকার কমান।",
       "unavailable": "অनुমানটি পড়া যায়নি, তাই কোনো স্তরের সংখ্যা নির্বাচন করা যায়নি।"
     },
@@ -961,17 +961,17 @@
       },
       "autoHint": "অটো-ফিট স্বয়ংক্রিয়ভাবে বিশেষজ্ঞদের সিস্টেম মেমরিতে স্থানান্তর করতে পারে। এখানে স্পষ্টভাবে একটি পছন্দ এটিকে অগ্রাহ্য করে।",
       "layers": "CPU-এ বিশেষজ্ঞদের স্তরসমূহ",
-      "sliderValue": "Experts of the first {{count}} of {{total}} layers on the CPU",
+      "sliderValue": "প্রথম {{count}}টি / {{total}} লেয়ারের বিশেষজ্ঞগুলো CPU-তে",
       "sliderShort": "{{count}} এর {{total}}",
       "noSlider": "এই মডেলের স্তরের সংখ্যা রিপোর্ট করা হয়নি, তাই কোনো স্লাইডার নেই। স্তরের সংখ্যা লিখুন।",
       "cache": "বিশেষজ্ঞ ক্যাশ",
-      "cacheDefault": "Default (Auto)",
-      "cacheDefaultSize": "Default ({{size}})",
+      "cacheDefault": "ডিফল্ট (স্বয়ংক্রিয়)",
+      "cacheDefaultSize": "ডিফল্ট ({{size}})",
       "cacheOff": "বন্ধ",
       "cacheMib": "MiB-এ বিশেষজ্ঞ ক্যাশে",
       "cachePlaceholder": "মাইন্ড দ্য বগস",
-      "cacheHint": "Experts that stay in system memory are cached on the GPU. Default sizes the cache for you when the model loads. A fixed size takes GPU memory, and a cache that is too small slows replies.",
-      "cacheOffNote": "With Auto placement, llama.cpp can still reserve a cache when it reads experts from the SSD. Set Disk streaming to Off to prevent that.",
+      "cacheHint": "সিস্টেম মেমরিতে থাকা বিশেষজ্ঞগুলো GPU-তে ক্যাশ হয়। ডিফল্ট মডেল লোডের সময় ক্যাশের সাইট নিজেই নির্ধারণ করে। নির্দিষ্ট সাইট GPU মেমরি দখল করে, আর খুব ছোট ক্যাশ উত্তর ধীর করে দেয়।",
+      "cacheOffNote": "অটো প্লেসমেন্টে llama.cpp SSD থেকে বিশেষজ্ঞ পড়ার সময় ক্যাশ সংরক্ষণ করতে পারে। এটি আটকাতে Disk streaming কে Off করুন।",
       "elsewhere": "বিশেষ অবস্থান অপশন তালিকার ({{entries}}) অন্যান্য এন্ট্রি দ্বারা নির্ধারিত হয়। এগুলো সম্পূর্ণ এডিটরে পরিবর্তন করুন। এই বিভাগ এগুলো যেমন আছে তেমনই রেখে দেয়।",
       "estimateNote": "এই অনুমানে বিশেষজ্ঞের প্লেসমেন্ট অন্তর্ভুক্ত নেই।"
     }
@@ -979,7 +979,7 @@
   "remote": {
     "sources": {
       "huggingface": "Hugging Face",
-      "pirateface": "ডাকাত মুখ"
+      "pirateface": "Pirate Face"
     },
     "p2p": "p2p",
     "sourcesButton": "সূত্রসমূহ",
@@ -998,11 +998,11 @@
     "heading": "{{source}}থেকে",
     "latestHeading": "{{source}}-এ সর্বশেষ তথ্য",
     "placeholder": "খুঁজুন {{source}}",
-    "resultCount_one": "{{count}} result",
-    "resultCount_other": "{{count}} results",
+    "resultCount_one": "{{count}} টি ফলাফল",
+    "resultCount_other": "{{count}} টি ফলাফল",
     "downloads": "ডাউনলোড",
-    "seeds_one": "{{count}} seed",
-    "seeds_other": "{{count}} seeds",
+    "seeds_one": "{{count}}টি সিড",
+    "seeds_other": "{{count}}টি সিড",
     "gated": "নিয়ন্ত্রিত",
     "ggufOnly": "শুধুমাত্রGGUF",
     "hint": {
@@ -1017,7 +1017,7 @@
     "none": {
       "title": "{{source}}-এ কিছুই পাওয়া যায়নি।",
       "text": "অন্য কোনো নাম চেষ্টা করুন।",
-      "gguf": "Nothing found in GGUF format. Turn off GGUF only to widen the search.",
+      "gguf": "GGUF ফরম্যাটে কিছু পাওয়া যায়নি। অনুসন্ধানের পরিসর বাড়াতে GGUF only বন্ধ করুন।",
       "fits": "প্রতিটি ফলাফল এই মেশিনের জন্য খুব বড়। সেগুলো দেখতে fits ফিল্টার বন্ধ করুন।"
     },
     "loadMore": "আরো লোড করুন",
@@ -1173,5 +1173,45 @@
       "minFree": "ডিস্কে {{limit}} খালি রাখতে হবে। সরানোর যোগ্য সব মডেল সরালেও {{shortfall}} কম পড়বে।",
       "noSpace": "জায়গা পুনরুদ্ধারের পরেও ডিস্কে যথেষ্ট খালি জায়গা নেই।"
     }
+  },
+  "simulator": {
+    "title": "গ্যালারি সিমুলেটর",
+    "supporting": "কিছু ইনস্টল না করেই, ইনস্টলের মতো করে একটি গ্যালারি এন্ট্রি যাচাই করুন।",
+    "openLink": "একটি গ্যালারি এন্ট্রি সিমুলেট করুন",
+    "entryLabel": "গ্যালারি এন্ট্রি (YAML বা JSON, একটি এন্ট্রি বা একটি তালিকা)",
+    "entryPlaceholder": "name: my-model\nurl: github:mudler/LocalAI/gallery/chatml.yaml@master\nfiles:\n  - filename: my-model.gguf\n    uri: https://example.com/my-model.gguf\n    sha256: ...",
+    "baseLabel": "বেস কনফিগ (ঐচ্ছিক, এন্ট্রির url যা নির্দেশ করে তার বদলে ব্যবহৃত হয়)",
+    "basePlaceholder": "শেয়ার করা কনফিগ ফাইলের বিষয়বস্তু এখানে পেস্ট করুন।",
+    "loadEntryFile": "ফাইল থেকে এন্ট্রি লোড করুন",
+    "loadBaseFile": "ফাইল থেকে বেস কনফিগ লোড করুন",
+    "loadSample": "একটি উদাহরণ লোড করুন",
+    "clear": "মুছুন",
+    "probe": "প্রতিটি ফাইলের ঠিকানা সাড়া দেয় কিনা যাচাই করুন",
+    "run": "সিমুলেশন চালান",
+    "running": "সিমুলেট করা হচ্ছে",
+    "failed": "সিমুলেশন চালানো যায়নি: {{message}}",
+    "reportOk": "সব এন্ট্রি উত্তীর্ণ হয়েছে",
+    "reportNotOk": "কিছু এন্ট্রিতে ত্রুটি আছে",
+    "entries": "এন্ট্রি",
+    "noName": "(নাম নেই)",
+    "ok": "ঠিক আছে",
+    "notOk": "ত্রুটি আছে",
+    "issues": "সমস্যা",
+    "noIssues": "কোনো সমস্যা নেই",
+    "error": "ত্রুটি",
+    "warning": "সতর্কতা",
+    "backend": "ব্যাকএন্ড",
+    "files": "ফাইল",
+    "noFiles": "এই এন্ট্রি কোনো ফাইল ডাউনলোড করে না।",
+    "filePicker": "বিস্তারিত দেখতে একটি ফাইল বেছে নিন",
+    "fileDetail": "ফাইলের বিস্তারিত",
+    "filename": "ফাইলের নাম",
+    "uri": "ঠিকানা",
+    "sha256": "SHA-256",
+    "probeResult": "যাচাইয়ের ফল",
+    "config": "তৈরি হওয়া মডেল কনফিগ",
+    "copy": "কপি করুন",
+    "copied": "কপি হয়েছে",
+    "baseConfig": "ব্যবহৃত বেস কনফিগ"
   }
 }

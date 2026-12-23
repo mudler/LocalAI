@@ -7,7 +7,7 @@ import Callout from '../components/ui/Callout'
 import EmptyState from '../components/ui/EmptyState'
 import LoadError from '../components/ui/LoadError'
 import { Button, SearchField, TabPanel, Tabs } from '../components/ui'
-import { SkeletonRows } from '../components/Skeleton'
+import PageLoading from '../components/PageLoading'
 import ActionMenu from '../components/ActionMenu'
 import ConfirmDialog from '../components/ConfirmDialog'
 import { useAuth } from '../context/AuthContext'
@@ -908,7 +908,7 @@ function WorkspaceSession() {
             ) : ws.loadError ? (
               <LoadError title={t('loadFailed', { folder: folderName })} error={ws.loadError} onRetry={() => ws.refresh()} testId="ws-load-error" />
             ) : firstLoad ? (
-              <SkeletonRows count={6} label={t('loading')} testId="ws-skeleton" className="ws-skeleton" />
+              <PageLoading label={t('loading')} testId="ws-skeleton" className="ws-skeleton" />
             ) : empty ? (
               <EmptyState
                 icon="cloud-upload" testId="ws-empty" className="ws-empty-state"

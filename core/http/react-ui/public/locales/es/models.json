@@ -1,60 +1,149 @@
 {
   "lifecycle": {
-    "update": {"update": "Actualización disponible", "edited": "Actualización disponible, necesita tus elecciones", "updating": "Actualizando", "failed": "La actualización falló", "held": "Retenido en esta versión", "adopt": "Sin galería registrada, adóptalo"},
+    "update": {
+      "update": "Actualización disponible",
+      "edited": "Actualización disponible, necesita tus elecciones",
+      "updating": "Actualizando",
+      "failed": "La actualización falló",
+      "held": "Retenido en esta versión",
+      "adopt": "Sin galería registrada, adóptalo"
+    },
     "supporting": "Encuentra un modelo que quepa en esta máquina, instálalo y cuida los que ya tienes.",
     "title": "Models",
-    "navLabel": "Model lifecycle",
-    "views": { "explore": "Explore", "installed": "Installed" },
-    "filters": { "all": "All", "running": "Running", "idle": "Idle", "disabled": "Disabled", "pinned": "Pinned", "distributed": "Distributed" },
+    "navLabel": "Ciclo de vida del modelo",
+    "views": {
+      "explore": "Explore",
+      "installed": "Installed"
+    },
+    "filters": {
+      "all": "All",
+      "running": "Running",
+      "idle": "Idle",
+      "disabled": "Disabled",
+      "pinned": "Pinned",
+      "distributed": "Distributed",
+      "motion": "Captura de movimiento"
+    },
     "installed": {
-      "searchPlaceholder": "Search installed models",
-      "count": "{{shown}} of {{total}}",
-      "backToAll": "All installed models",
-      "eyebrow": "Installed on this host",
-      "summary": "{{count}} models ready to serve.",
-      "summaryHint": "Select a model to inspect its runtime state and controls."
+      "searchPlaceholder": "Buscar modelos instalados",
+      "count": "{{shown}} de {{total}}",
+      "backToAll": "Todos los modelos instalados",
+      "eyebrow": "Instalado en este host",
+      "summary": "{{count}} modelos listos para servir.",
+      "summaryHint": "Selecciona un modelo para inspeccionar su estado y sus controles en tiempo de ejecución.",
+      "filterLabel": "Filtrar por estado",
+      "storageSummary": "{{total}} en disco · {{shared}} compartido entre modelos",
+      "storageMissing": "{{count}} referencias faltantes"
     },
-    "states": { "running": "Running", "idle": "Idle", "disabled": "Disabled", "working": "Working…" },
+    "states": {
+      "running": "Running",
+      "idle": "Idle",
+      "disabled": "Disabled",
+      "working": "Working…"
+    },
     "actions": {
-      "load": "Load", "loading": "Loading…", "stop": "Stop", "reload": "Recargar", "reloading": "Recargando…",
-      "enable": "Enable model", "disable": "Disable model", "pin": "Pin (prevent idle unload)",
-      "unpin": "Unpin (allow idle unload)", "edit": "Edit configuration", "logs": "Backend logs",
-      "delete": "Delete model", "forModel": "Actions for {{model}}",
-      "open": "Open {{useCase}}", "manageInstallation": "Manage installation"
+      "load": "Load",
+      "loading": "Loading…",
+      "stop": "Stop",
+      "reload": "Recargar",
+      "reloading": "Recargando…",
+      "enable": "Habilitar modelo",
+      "disable": "Deshabilitar modelo",
+      "pin": "Fijar en memoria incluso durante los periodos de inactividad",
+      "unpin": "Permitir que el modelo se retire de la memoria por inactividad",
+      "edit": "Editar configuración",
+      "logs": "Registros del backend",
+      "delete": "Eliminar modelo",
+      "forModel": "Acciones para {{model}}",
+      "open": "Abrir {{useCase}}",
+      "manageInstallation": "Gestionar instalación"
     },
-    "actionNames": { "load": "load", "stop": "stop", "enable": "enable", "disable": "disable", "pin": "pin", "unpin": "unpin", "delete": "delete", "reload": "recargar" },
+    "actionNames": {
+      "load": "load",
+      "stop": "stop",
+      "enable": "enable",
+      "disable": "disable",
+      "pin": "pin",
+      "unpin": "unpin",
+      "delete": "delete",
+      "reload": "recargar"
+    },
     "toasts": {
-      "loaded": "Loaded {{model}}", "stopped": "Stopped {{model}}", "enabled": "Enabled {{model}}",
-      "disabled": "Disabled {{model}}", "pinned": "Pinned {{model}}", "unpinned": "Unpinned {{model}}",
-      "deleted": "Deleted {{model}}", "reloaded": "Configuraciones de modelos recargadas",
+      "loaded": "Se ha cargado {{model}}",
+      "stopped": "Se ha detenido {{model}}",
+      "enabled": "Se ha habilitado {{model}}",
+      "disabled": "Se ha deshabilitado {{model}}",
+      "pinned": "Se ha fijado {{model}}",
+      "unpinned": "Se ha liberado {{model}}",
+      "deleted": "Se ha eliminado {{model}}",
+      "reloaded": "Configuraciones de modelos recargadas",
       "deleteQueued": "La eliminación de {{model}} está en cola. Empieza cuando terminen las operaciones de modelos en curso y, hasta entonces, los archivos siguen en el disco. Actividad muestra su progreso."
     },
     "confirm": {
-      "stopTitle": "Stop Model", "stopMessage": "Stop model {{model}}?",
-      "deleteTitle": "Delete Model", "deleteMessage": "Delete model {{model}}? This cannot be undone."
+      "stopTitle": "Detener modelo",
+      "stopMessage": "¿Detener el modelo {{model}}?",
+      "deleteTitle": "Eliminar modelo",
+      "deleteMessage": "¿Eliminar el modelo {{model}}? Esta acción no se puede deshacer."
     },
     "errors": {
-      "action": "Could not {{action}} {{model}}: {{message}}",
-      "loadList": "Could not load installed models: {{message}}"
+      "action": "No se pudo {{action}} {{model}}: {{message}}",
+      "loadList": "No se pudieron cargar los modelos instalados: {{message}}"
     },
     "detail": {
-      "title": "Details", "state": "State", "backend": "Backend", "auto": "Auto", "pinned": "Pinned", "yes": "yes",
-      "description": "Description", "noDescription": "No gallery description is available for this model.",
-      "license": "License", "tags": "Tags", "links": "Links", "distributed": "Distributed", "source": "Source",
-      "files": "Files", "fileCount": "{{count}} file", "fileCount_other": "{{count}} files",
-      "adopted": "Adopted", "adoptedHint": "Discovered on a worker but not configured locally. Persist the config to make it permanent.",
-      "alias": "alias → {{target}}", "aliasTitle": "Alias → {{target}}",
-      "chain": "chain → {{target}}", "chainTitle": "Failover chain → {{target}}"
+      "title": "Details",
+      "state": "State",
+      "backend": "Backend",
+      "auto": "Auto",
+      "pinned": "Pinned",
+      "yes": "yes",
+      "description": "Description",
+      "noDescription": "No hay descripción de galería disponible para este modelo.",
+      "license": "License",
+      "tags": "Tags",
+      "links": "Links",
+      "distributed": "Distributed",
+      "source": "Source",
+      "files": "Files",
+      "fileCount": "{{count}} archivo",
+      "fileCount_other": "{{count}} archivos",
+      "adopted": "Adopted",
+      "adoptedHint": "Descubierto en un worker pero no configurado localmente. Persiste la configuración para que sea permanente.",
+      "alias": "alias → {{target}}",
+      "aliasTitle": "Alias → {{target}}",
+      "chain": "cadena → {{target}}",
+      "chainTitle": "Cadena de conmutación por error → {{target}}",
+      "size": "Tamaño en disco",
+      "sharesFiles": "Comparte archivos con",
+      "sharedBytes": "{{size}} compartido con otros modelos",
+      "storageFiles": "Archivos en disco",
+      "missingFiles": "Archivos faltantes",
+      "missingCount": "Falta {{count}} archivo referenciado",
+      "missingCount_other": "Faltan {{count}} archivos referenciados"
     },
     "open": {
-      "title": "Open", "chat": "Chat", "completion": "Completion", "image": "Image", "video": "Video", "tts": "TTS",
-      "transcribe": "Transcribe", "sound": "Sound", "face": "Face", "voice": "Voice", "embeddings": "Embeddings",
-      "rerank": "Rerank", "vad": "VAD", "score": "Score", "decisions": "Decisions"
+      "title": "Open",
+      "chat": "Chat",
+      "completion": "Completion",
+      "image": "Image",
+      "video": "Video",
+      "tts": "TTS",
+      "transcribe": "Transcribe",
+      "sound": "Sound",
+      "face": "Face",
+      "voice": "Voice",
+      "embeddings": "Embeddings",
+      "rerank": "Rerank",
+      "vad": "VAD",
+      "score": "Score",
+      "decisions": "Decisions"
     },
     "empty": {
-      "title": "No models installed yet", "text": "Explore the gallery or import a model to get started.",
-      "explore": "Explore models", "import": "Import model", "noMatches": "No installed models match these filters.",
-      "clear": "Clear filters"
+      "title": "Aún no hay modelos instalados",
+      "text": "Explora la galería o importa un modelo para empezar.",
+      "explore": "Explorar modelos",
+      "import": "Importar modelo",
+      "noMatches": "Ningún modelo instalado coincide con estos filtros.",
+      "clear": "Borrar filtros"
     }
   },
   "title": "Models",
@@ -71,8 +160,10 @@
     "memory": "unos {{memory}} de memoria",
     "dismiss": "Descartar recomendaciones",
     "summary": "{{n}} modelos sugeridos",
-    "bestFit": "Best fit",
-    "alternative": "Also fits"
+    "bestFit": "Mejor opción",
+    "alternative": "También compatible",
+    "more": "{{count}} más caben",
+    "fewer": "Mostrar menos"
   },
   "stats": {
     "available": "Disponibles",
@@ -108,7 +199,20 @@
     "useCaseLabel": "Filtrar por caso de uso",
     "unavailableForBackend": "No disponible para el backend seleccionado",
     "someSelected": "{{count}} seleccionados",
-    "refineLabel": "Refinar"
+    "refineLabel": "Refinar",
+    "motion": "Captura de movimiento",
+    "forecast": "Predicción",
+    "video": "Vídeo",
+    "threed": "3D",
+    "threedAnimation": "Animación 3D",
+    "soundClassification": "Etiquetado de sonido",
+    "soundGen": "Sonido",
+    "audioTransform": "Efectos de audio",
+    "realtimeAudio": "Audio en tiempo real",
+    "detection": "Detección",
+    "vad": "VAD",
+    "ner": "NER",
+    "fitsMemory": "Cabe en memoria"
   },
   "search": {
     "placeholder": "Buscar modelos...",
@@ -125,7 +229,7 @@
     "vram": "VRAM: {{vram}}",
     "fits": "Cabe",
     "mayNotFit": "Puede no caber",
-    "trustRemoteCode": "Trust Remote Code",
+    "trustRemoteCode": "Confiar en código remoto",
     "installing": "Instalando",
     "installingPct": "Instalando · {{percent}}%",
     "installed": "Instalado",
@@ -153,13 +257,15 @@
     "backToAll": "Todos los modelos",
     "vramAt": "VRAM a {{context}}",
     "headroom": "Margen",
-    "headroomOn": "Margen en {{node}}"
+    "headroomOn": "Margen en {{node}}",
+    "memoryAt": "Memoria en {{context}}"
   },
   "empty": {
     "title": "No se encontraron modelos",
     "withFilters": "Ningún modelo coincide con la búsqueda o filtros actuales.",
     "collapsedVariantsHint": "Las compilaciones alternativas que otra entrada ya ofrece están ocultas. Desactiva \"Una fila por modelo\" para incluirlas.",
-    "noFilters": "La galería de modelos está vacía."
+    "noFilters": "La galería de modelos está vacía.",
+    "library": "La biblioteca {{name}} no tiene modelos en esta página."
   },
   "deleteDialog": {
     "title": "Eliminar modelo",
@@ -174,15 +280,15 @@
   },
   "variants": {
     "title": "Variants",
-    "chooseVariant": "Choose a variant",
+    "chooseVariant": "Elige una variante",
     "auto": "Auto",
-    "autoSelected": "Auto-selected",
-    "base": "Base build",
+    "autoSelected": "Seleccionado automáticamente",
+    "base": "Compilación base",
     "fits": "Fits",
-    "doesNotFit": "Does not fit",
-    "unknownSize": "Unknown size",
-    "unknownBackend": "Unknown backend",
-    "loading": "Loading variants...",
+    "doesNotFit": "No cabe",
+    "unknownSize": "Tamaño desconocido",
+    "unknownBackend": "Backend desconocido",
+    "loading": "Cargando variantes...",
     "quantizationTitle": "Formato de pesos",
     "unknownQuantization": "Formato desconocido",
     "showDetails": "Mostrar todos los detalles de {{variant}}",
@@ -192,7 +298,8 @@
     "features": {
       "dflash": "Más rápido: DFlash",
       "mtp": "Más rápido: MTP"
-    }
+    },
+    "installVariant": "Instalar {{variant}}"
   },
   "rail": {
     "sortLabel": "Ordenar modelos",
@@ -217,7 +324,8 @@
     "barTitle": "Un contexto de {{context}} necesita {{vram}}",
     "fitsEverywhere": "Funciona con cualquier longitud de contexto en este host.",
     "fitsNowhere": "No cabe en este host con ninguna longitud de contexto.",
-    "fitsUpTo": "Cabe hasta un contexto de {{context}}."
+    "fitsUpTo": "Cabe hasta un contexto de {{context}}.",
+    "titleRam": "Memoria según longitud de contexto"
   },
   "shelves": {
     "hostLabel": "Tu host",
@@ -319,29 +427,134 @@
       "slow": "Espera respuestas más lentas."
     },
     "moe": {
-      "title": "Experts (MoE)",
-      "keepOn": "Keep experts on",
+      "title": "Expertos (MoE)",
+      "keepOn": "Ubicación de los expertos",
       "modes": {
         "gpu": "GPU",
-        "some": "Some layers on CPU",
-        "all": "All on CPU"
+        "some": "Algunas capas en CPU",
+        "all": "Todo en CPU"
       },
-      "autoHint": "Auto-fit may move experts to system memory by itself. An explicit choice here overrides it.",
-      "layers": "Layers with experts on the CPU",
-      "sliderValue": "Experts of the first {{count}} of {{total}} layers on the CPU",
-      "sliderShort": "{{count}} of {{total}}",
-      "noSlider": "The layer count of this model is not reported, so there is no slider. Enter a number of layers.",
-      "cache": "Expert cache",
-      "cacheDefault": "Default (Auto)",
-      "cacheDefaultSize": "Default ({{size}})",
+      "autoHint": "Auto-fit puede mover los expertos a memoria del sistema por sí solo. Una elección explícita aquí lo anula.",
+      "layers": "Capas con expertos en la CPU",
+      "sliderValue": "Expertos de los primeros {{count}} de {{total}} capas en la CPU",
+      "sliderShort": "{{count}} de {{total}}",
+      "noSlider": "El número de capas de este modelo no está informado, así que no hay control deslizante. Introduce un número de capas.",
+      "cache": "Caché de expertos",
+      "cacheDefault": "Predeterminado (Automático)",
+      "cacheDefaultSize": "Predeterminado ({{size}})",
       "cacheOff": "Off",
-      "cacheMib": "Expert cache in MiB",
+      "cacheMib": "Caché de expertos en MiB",
       "cachePlaceholder": "MiB",
-      "cacheHint": "Experts that stay in system memory are cached on the GPU. Default sizes the cache for you when the model loads. A fixed size takes GPU memory, and a cache that is too small slows replies.",
-      "cacheOffNote": "With Auto placement, llama.cpp can still reserve a cache when it reads experts from the SSD. Set Disk streaming to Off to prevent that.",
-      "elsewhere": "Expert placement is set by other entries in the options list ({{entries}}). Change them in the full editor. This section leaves them as they are.",
-      "estimateNote": "The estimate does not include expert placement."
-    }
+      "cacheHint": "Los expertos que permanecen en la memoria del sistema se almacenan en caché en la GPU. La opción Predeterminado configura la caché automáticamente al cargar el modelo. Una tamaño fijo consume memoria de GPU y una caché demasiado pequeña ralentiza las respuestas.",
+      "cacheOffNote": "Con la colocación automática, llama.cpp puede reservar una caché al leer expertos desde el SSD. Establece la transmisión en disco en Desactivado para evitarlo.",
+      "elsewhere": "La colocación de expertos se define en otras entradas de la lista de opciones ({{entries}}). Cambia esas entradas en el editor completo. Esta sección las deja tal como están.",
+      "estimateNote": "La estimación no incluye la colocación de expertos."
+    },
+    "title": "Ubicación",
+    "runOn": "Ejecuta este modelo en",
+    "modes": {
+      "cpu": "Solo CPU",
+      "auto": "Auto (recomendado)",
+      "custom": "Personalizado",
+      "autoWrites": "no escribe nada"
+    },
+    "autoHint": "LocalAI deja el número de capas a llama.cpp, que coloca todas las capas en la GPU cuando caben y menos cuando no caben. gpu_layers permanece sin definir. Otros motores interpretan un valor sin definir como su propio valor predeterminado.",
+    "noGpu": "No se encontró ninguna GPU, así que este modelo se ejecuta en la CPU.",
+    "noMachine": "No se pudo leer la memoria de este equipo, así que no hay vista de memoria.",
+    "layers": "Capas de GPU",
+    "layersAll": "Todo",
+    "allLayers": "Todas las capas",
+    "sliderValue": "{{count}} de {{total}} capas en la GPU",
+    "noSlider": "El número de capas de este modelo no se informa, así que no hay control deslizante. Introduce un número o usa Todas las capas, que escribe {{all}}.",
+    "context": "Tamaño del contexto",
+    "contextTokens": "Tamaño de contexto en tokens",
+    "contextHint": "Determina el tamaño de la caché KV en las barras de abajo.",
+    "contextUnset": "Sin definir. La estimación usa {{context}}.",
+    "split": {
+      "title": "Repartir entre GPUs",
+      "byFree": "Repartir por memoria libre",
+      "share": "Cuota de GPU {{index}}",
+      "sliderLabel": "Cuota en la GPU principal",
+      "main": "GPU principal",
+      "gpu": "GPU {{index}}"
+    },
+    "memory": "Memoria",
+    "weights": "{{size}} de pesos en disco. Memoria mostrada para un contexto de {{context}}.",
+    "noBars": "No hay nada que representar para esta opción.",
+    "cluster": "Este servidor asigna modelos a otros equipos, así que los dispositivos de este equipo no indican dónde se ejecutará el modelo. La estimación no se muestra por dispositivo.",
+    "estimateLoading": "Leyendo la estimación",
+    "unavailable": {
+      "title": "Estimación no disponible",
+      "text": "LocalAI no pudo leer el archivo del modelo, así que no puede indicar cuánta memoria necesita este ajuste. Es posible que el archivo aún se esté descargando o que esté en un formato que la estimación no cubre.",
+      "retry": "Reintentar estimación"
+    },
+    "bar": {
+      "gpu": "GPU, {{name}}",
+      "gpuNamed": "GPU {{index}}, {{name}}",
+      "ram": "Memoria del sistema",
+      "freeAfter": "{{amount}} disponibles después de la carga",
+      "over": "{{amount}} de más",
+      "aria": "{{name}}: {{parts}}, de un total de {{capacity}}"
+    },
+    "legend": {
+      "other": "Otras apps",
+      "model": "Este modelo",
+      "weights": "Pesos y memoria de trabajo",
+      "kv": "Contexto (caché KV)"
+    },
+    "fit": {
+      "fits": {
+        "title": "Cabe en la GPU",
+        "text": "{{gpu}} en la GPU, de {{free}} disponibles. Esta es la opción más rápida."
+      },
+      "spill": {
+        "title": "Pasa parte a la CPU",
+        "text": "La GPU retiene {{gpu}} y aproximadamente {{cpu}} permanece en la memoria del sistema. Más lento que todas las capas en la GPU."
+      },
+      "trimmed": {
+        "title": "No caben todas",
+        "text": "Todas las capas necesitan {{allNeed}} pero {{free}} está disponible. El motor llama.cpp reduce el número de capas al cargar, así que parte del modelo se ejecuta en la CPU, que es más lento."
+      },
+      "toomany": {
+        "title": "Demasiadas capas para la GPU",
+        "text": "Esto necesita {{need}} en la GPU, que tiene {{free}} disponibles. El motor llama.cpp lo reduce al cargar, a menos que fit esté desactivado, y otros motores pueden fallar al cargar. Reduce las capas o el contexto."
+      },
+      "cpu": {
+        "title": "Se ejecuta solo en CPU",
+        "text": "Usa {{need}} de {{ramFree}} de memoria del sistema libre. Más lento que en una GPU."
+      },
+      "cpu-over": {
+        "title": "Memoria insuficiente",
+        "text": "Necesita {{need}} pero solo hay {{ramFree}} de memoria del sistema libre."
+      },
+      "nogpu": {
+        "title": "No se encontró ninguna GPU",
+        "text": "Este modelo se ejecuta en la CPU y usa {{need}} de {{ramFree}} de memoria del sistema libre. Más lento que en una GPU."
+      },
+      "nogpu-over": {
+        "title": "Memoria insuficiente",
+        "text": "No se encontró ninguna GPU. Necesita {{need}} pero solo hay {{ramFree}} de memoria del sistema libre."
+      },
+      "spill-over": {
+        "title": "Memoria insuficiente",
+        "text": "La GPU retiene {{gpu}}, y los otros {{cpu}} permanecerían en la memoria del sistema, que tiene {{ramFree}} libres."
+      },
+      "trimmed-over": {
+        "title": "Memoria insuficiente",
+        "text": "Todas las capas necesitan {{allNeed}} pero {{free}} de memoria de GPU está disponible, y los {{cpu}} restantes superan los {{ramFree}} de memoria del sistema libres."
+      }
+    },
+    "fitForMe": "Ajustar automáticamente",
+    "fitApplied": {
+      "all": "Ajustar a todas las capas. Todo cabe.",
+      "layers": "Ajustar a {{count}} capas en la GPU."
+    },
+    "fitFailed": {
+      "none": "Ni siquiera una capa cabe en {{free}}. Reduce el tamaño del contexto o ejecútalo en la CPU.",
+      "flat": "La estimación no cambia con el número de capas para este modelo, y necesita {{need}} frente a {{free}} disponibles. Reduce el tamaño del contexto.",
+      "unavailable": "No se pudo leer la estimación, así que no se pudo elegir un número de capas."
+    },
+    "undo": "Deshacer"
   },
   "remote": {
     "sources": {
@@ -485,8 +698,121 @@
   "cleanup": {
     "toasts": {
       "queued_one": "La eliminación de {{models}} está en cola. Empieza cuando terminen las operaciones de modelos en curso y, hasta entonces, los archivos siguen en el disco. Actividad muestra su progreso.",
-      "queued_other": "La eliminación de {{count}} modelos está en cola: {{models}}. Empieza cuando terminen las operaciones de modelos en curso y, hasta entonces, los archivos siguen en el disco. Actividad muestra su progreso."
-    }
+      "queued_other": "La eliminación de {{count}} modelos está en cola: {{models}}. Empieza cuando terminen las operaciones de modelos en curso y, hasta entonces, los archivos siguen en el disco. Actividad muestra su progreso.",
+      "undoMessage_one": "Se ha eliminado {{count}} modelo. {{amount}} se libera cuando termine el tiempo de deshacer en {{seconds}} s.",
+      "undoMessage_other": "Se han eliminado {{count}} modelos. {{amount}} se libera cuando termine el tiempo de deshacer en {{seconds}} s.",
+      "removing_one": "Eliminando {{count}} modelo...",
+      "removing_other": "Eliminando {{count}} modelos...",
+      "removed_one": "Se ha eliminado {{count}} modelo.",
+      "removed_other": "Se han eliminado {{count}} modelos.",
+      "failed": "No se pudo eliminar {{model}}: {{message}}",
+      "skipped": "No se eliminaron porque se cargaron mientras tanto: {{models}}",
+      "abandoned_one": "Has salido de la página, así que no se ha eliminado {{count}} modelo.",
+      "abandoned_other": "Has salido de la página, por lo que no se han eliminado {{count}} modelos."
+    },
+    "title": "Disco y limpieza",
+    "desc": "{{free}} libres de {{total}}. Los modelos ocupan {{models}}.",
+    "close": "Cerrar",
+    "meterAria": "Disco: {{other}} otros archivos, {{models}} modelos, {{free}} libres",
+    "legend": {
+      "other": "Otros",
+      "models": "Modelos",
+      "frees": "Libera",
+      "free": "Libre"
+    },
+    "noUsage": {
+      "title": "El historial de uso aún no está registrado.",
+      "text": "Los modelos se clasifican según lo que LocalAI puede ver: si uno está cargado, fijado o usado por un agente, tarea, cadena de conmutación por error o alias, si hay otra versión instalada, y si la galería puede descargarlo de nuevo."
+    },
+    "sizes": {
+      "disk": "Los tamaños son lo que cada modelo ocupa en disco. Se excluye un archivo que otro modelo instalado también usa, porque eliminar un modelo lo deja atrás.",
+      "estimate": "No se pudo leer el tamaño en disco, así que los tamaños se estiman a partir de los tamaños de archivos de la galería. Un modelo que la galería no lista no tiene ninguno."
+    },
+    "sharedWith": "Comparte {{size}} con {{models}}. Esos archivos permanecen en disco a menos que también se elimine ese modelo.",
+    "missing": {
+      "note": "La configuración apunta a archivos que no están en disco: {{models}}. Puede que una descarga no haya terminado o que los archivos se hayan eliminado manualmente.",
+      "item": "La configuración apunta a {{count}} archivo que no está en disco.",
+      "item_other": "La configuración apunta a {{count}} archivos que no están en disco."
+    },
+    "unverified": "No se pudieron leer algunos agentes o tareas, así que no se marca nada como seguro. Inténtalo de nuevo más tarde.",
+    "count_one": "{{count}} modelo",
+    "count_other": "{{count}} modelos",
+    "selectAll": "Seleccionar todo",
+    "clearGroup": "Borrar",
+    "selectModel": "Seleccionar {{model}}",
+    "sizeUnknown": "tamaño desconocido",
+    "checkingBuilds": "Comprobando versiones instaladas",
+    "tier": {
+      "safe": {
+        "title": "Seguro de eliminar",
+        "hint": "Hay otra versión del mismo modelo instalada y nada usa esta."
+      },
+      "probably": {
+        "title": "Probablemente seguro",
+        "hint": "Desactivado y sin uso. La galería puede descargarlos de nuevo."
+      },
+      "call": {
+        "title": "Tu decisión",
+        "hint": "Nada los usa y ninguno está cargado. LocalAI no puede saber cuándo los usaste por última vez, así que tú decides."
+      }
+    },
+    "reason": {
+      "duplicate": "Hay otra versión instalada: {{keep}}. LocalAI elegiría esa en este host.",
+      "disabledGallery": "Desactivado y sin uso. Se puede descargar de nuevo.",
+      "disabledLocal": "Desactivado y sin uso. No está en la galería, así que no se puede descargar de nuevo.",
+      "idleGallery": "No está cargado ni usado por nada. Se puede descargar de nuevo.",
+      "idleLocal": "No está cargado ni usado por nada. No está en la galería, así que no se puede descargar de nuevo.",
+      "unverified": "No se pudieron comprobar los agentes o tareas.",
+      "running": "Cargado ahora.",
+      "pinned": "Fijado.",
+      "usedBy": "Usado por {{by}}."
+    },
+    "ref": {
+      "agent": "agente \"{{name}}\"",
+      "task": "tarea \"{{name}}\"",
+      "chain": "cadena de conmutación por error \"{{name}}\"",
+      "alias": "alias \"{{name}}\""
+    },
+    "protected": {
+      "title": "Protegido",
+      "never": "nunca sugerido"
+    },
+    "empty": {
+      "title": "No hay nada que liberar",
+      "text": "Todos los modelos instalados están cargados, fijados o en uso, o no hay ninguno instalado."
+    },
+    "effect": {
+      "none": "Nada seleccionado",
+      "couldFree": "{{count}} modelos podrían liberar {{amount}}.",
+      "couldFreeUnknown": "Se podrían eliminar {{count}} modelos. Sus tamaños se desconocen.",
+      "selected_one": "{{count}} modelo seleccionado",
+      "selected_other": "{{count}} modelos seleccionados",
+      "frees": "Libera {{freed}}. El espacio libre pasará de {{now}} a {{after}}.",
+      "freesNoDisk": "Libera {{freed}}.",
+      "unknown_one": "El tamaño de {{count}} se desconoce y no se cuenta.",
+      "unknown_other": "Los tamaños de {{count}} se desconocen y no se cuentan.",
+      "pending": "Hay una eliminación pendiente. Deshazla o espera a que termine primero."
+    },
+    "clear": "Borrar",
+    "pickSafe_one": "Selecciona el seguro",
+    "pickSafe_other": "Selecciona los {{count}} seguros",
+    "remove_one": "Eliminar {{count}} modelo",
+    "remove_other": "Eliminar {{count}} modelos",
+    "confirm": {
+      "title_one": "¿Eliminar {{count}} modelo?",
+      "title_other": "¿Eliminar {{count}} modelos?",
+      "caption": "Modelos a eliminar, motivo y tamaño",
+      "effect": "Esta operación libera {{freed}}. El espacio disponible pasará de {{now}} a {{after}}.",
+      "effectNoDisk": "Esto libera {{freed}}.",
+      "unknownSizes_one": "El tamaño de {{count}} modelo se desconoce y no se cuenta.",
+      "unknownSizes_other": "El tamaño de {{count}} modelos se desconoce y no se cuenta.",
+      "none": "No queda nada que eliminar",
+      "close": "Cerrar",
+      "dropped": "Excluidos, porque ahora están en uso: {{names}}.",
+      "checked": "Comprobado ahora mismo. Ningún modelo cargado, modelo fijado, agente, tarea, cadena de conmutación por error o alias usa estos.",
+      "hold": "No se ha eliminado nada todavía. Los archivos se conservan durante {{seconds}} segundos para que puedas deshacer. Después se eliminan del disco. Volver a descargarlos lleva tiempo."
+    },
+    "undo": "Deshacer"
   },
   "reclaim": {
     "filter": "En riesgo",
@@ -545,6 +871,355 @@
       "over": "Incluso eliminando todo lo posible, el límite de tamaño de {{limit}} se superaría en {{shortfall}}.",
       "minFree": "Deben quedar libres {{limit}} en el disco. Incluso eliminando todos los modelos que se pueden eliminar, seguirían faltando {{shortfall}}.",
       "noSpace": "El disco no tiene suficiente espacio libre, ni siquiera tras recuperar espacio."
+    }
+  },
+  "simulator": {
+    "title": "Simulador de galería",
+    "supporting": "Comprueba una entrada de la galería como lo haría una instalación, sin instalar nada.",
+    "openLink": "Simular una entrada de la galería",
+    "entryLabel": "Entrada de la galería (YAML o JSON, una entrada o una lista)",
+    "entryPlaceholder": "name: my-model\nurl: github:mudler/LocalAI/gallery/chatml.yaml@master\nfiles:\n  - filename: my-model.gguf\n    uri: https://example.com/my-model.gguf\n    sha256: ...",
+    "baseLabel": "Configuración base (opcional, sustituye a la que indica la url de la entrada)",
+    "basePlaceholder": "Pegue aquí el contenido del archivo de configuración compartido.",
+    "loadEntryFile": "Cargar la entrada desde un archivo",
+    "loadBaseFile": "Cargar la configuración base desde un archivo",
+    "loadSample": "Cargar un ejemplo",
+    "clear": "Borrar",
+    "probe": "Comprobar que responde la dirección de cada archivo",
+    "run": "Ejecutar la simulación",
+    "running": "Simulando",
+    "failed": "No se pudo ejecutar la simulación: {{message}}",
+    "reportOk": "Todas las entradas son correctas",
+    "reportNotOk": "Algunas entradas tienen errores",
+    "entries": "Entradas",
+    "noName": "(sin nombre)",
+    "ok": "Correcta",
+    "notOk": "Con errores",
+    "issues": "Problemas",
+    "noIssues": "Sin problemas",
+    "error": "Error",
+    "warning": "Advertencia",
+    "backend": "Backend",
+    "files": "Archivos",
+    "noFiles": "Esta entrada no descarga ningún archivo.",
+    "filePicker": "Elija un archivo para ver sus detalles",
+    "fileDetail": "Detalles del archivo",
+    "filename": "Nombre del archivo",
+    "uri": "Dirección",
+    "sha256": "SHA-256",
+    "probeResult": "Comprobación",
+    "config": "Configuración de modelo resultante",
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "baseConfig": "Configuración base utilizada"
+  },
+  "models": "Modelos",
+  "storage": {
+    "searchPlaceholder": "Filtrar por archivo o modelo…",
+    "columns": {
+      "file": "Archivo",
+      "size": "Tamaño",
+      "status": "Estado",
+      "models": "Usado por"
+    },
+    "status": {
+      "missing": "no existe",
+      "shared": "compartido por {{count}}"
+    },
+    "empty": "Sin archivos referenciados."
+  },
+  "selector": {
+    "loading": "Cargando modelos...",
+    "selectModel": "Seleccionar modelo...",
+    "searchPlaceholder": "Buscar modelos...",
+    "noModels": "No hay modelos disponibles"
+  },
+  "ledger": {
+    "caption": "Modelos de la galería con tamaño y ajuste en contexto {{context}}",
+    "selected": "Seleccionado",
+    "inspector": "Detalles del modelo",
+    "closeInspector": "Cerrar detalles",
+    "builds": "Varias compilaciones",
+    "retry": "Reintentar",
+    "retryNamed": "Reintentar instalar {{model}}",
+    "installNamed": "Instalar {{model}}",
+    "failedInstall": "Error de instalación: {{message}}",
+    "sizeUnknownTitle": "La galería no lista este modelo, por lo que su tamaño en disco se desconoce",
+    "sizeEstimateTitle": "Estimado a partir de los tamaños de archivo de la galería. No se pudo leer el tamaño en disco.",
+    "sizeOnDiskTitle": "{{exact}} en disco",
+    "sharedSize": "{{size}} compartido",
+    "sharedSizeTitle": "{{size}} de los archivos de este modelo también se usan en {{models}}. Al eliminar este modelo quedan en disco.",
+    "columns": {
+      "size": "Tamaño",
+      "fit": "Compatibilidad con contexto de {{context}}"
+    },
+    "density": {
+      "label": "Densidad de filas",
+      "comfortable": "Filas cómodas",
+      "compact": "Filas compactas"
+    },
+    "basis": {
+      "gpu": "El ajuste se mide frente a {{memory}} de memoria de GPU",
+      "ram": "No se encontró GPU. El ajuste se mide frente a {{memory}} de memoria",
+      "cluster": "El ajuste se mide frente a {{memory}} en {{node}}"
+    },
+    "fit": {
+      "free": "{{amount}} disponible",
+      "spill": "+{{amount}} en CPU",
+      "over": "{{amount}} de más",
+      "noEstimate": "Sin estimación",
+      "fitsTitle": "Necesita {{need}} en contexto {{context}}. Cabe, con {{amount}} de margen.",
+      "spillTitle": "Necesita {{need}} en contexto {{context}}. {{amount}} se ejecutaría en la CPU.",
+      "overTitle": "Necesita {{need}} en contexto {{context}}. Es {{amount}} más de lo que tiene este host."
+    },
+    "summary": {
+      "title": "Compatibilidad con este equipo",
+      "onNode": " en el nodo más grande",
+      "fits": "Necesita {{need}} en contexto {{context}}. Cabe, con {{free}} de margen.",
+      "spill": "Necesita {{need}} en contexto {{context}}. {{cpu}} se ejecutaría en la CPU, que es más lenta.",
+      "overGpu": "Necesita {{need}} en contexto {{context}}. Eso es {{over}} más de lo que tienen juntos la memoria de GPU y la RAM.",
+      "overRam": "Necesita {{need}} en contexto {{context}}. Eso es {{over}} más de lo que tiene este host.",
+      "gpu": "GPU",
+      "ram": "RAM"
+    },
+    "offline": {
+      "title": "No se puede acceder a la galería.",
+      "stale": "Mostrando la última lista. La instalación requiere una conexión. ({{message}})",
+      "empty": "{{message}}",
+      "emptyTitle": "No hay ninguna lista disponible",
+      "emptyText": "No se pudo acceder a la galería. Comprueba la conexión y vuelve a intentarlo."
+    },
+    "hostOnly": {
+      "gpu": "{{memory}} de memoria de GPU",
+      "ram": "{{memory}} de memoria, sin GPU",
+      "none": "Esta máquina"
+    },
+    "emptyGalleryHint": "La galería no tiene modelos. Añade un modelo desde su configuración o importa uno con los botones de arriba.",
+    "keys": {
+      "search": "buscar",
+      "move": "mover",
+      "install": "instalar",
+      "density": "densidad",
+      "close": "Cerrar"
+    }
+  },
+  "disk": {
+    "free": "{{amount}} disponible",
+    "low": "Poco espacio en disco",
+    "lowShort": "Poco espacio en disco.",
+    "stripAria": "Disco de modelos: {{free}} libres de {{total}}. {{low}} Abre la revisión de limpieza.",
+    "leaves": "descarga de {{size}}, deja {{amount}} libres",
+    "notEnough": "descarga de {{size}}. El disco tiene {{amount}} menos libres de lo que se necesita.",
+    "freeUp": "Liberar espacio"
+  },
+  "page": {
+    "back": "Modelos",
+    "openDetails": "Abrir detalles",
+    "openFor": "Abrir los detalles de {{model}}",
+    "loading": "Cargando el modelo",
+    "chooseBuild": "Elige una compilación",
+    "installBuild": "Instalar {{build}}",
+    "walk": {
+      "label": "Modelos en esta lista",
+      "previous": "Modelo anterior",
+      "next": "Modelo siguiente",
+      "position": "{{index}} de {{total}}"
+    },
+    "keys": {
+      "walk": "modelo anterior y siguiente",
+      "tabs": "secciones",
+      "back": "Volver a la lista"
+    },
+    "tabs": {
+      "label": "Secciones de este modelo",
+      "overview": "Resumen",
+      "fit": "Compatibilidad y memoria",
+      "variants": "Variantes y archivos",
+      "usage": "Uso e historial",
+      "config": "Configuración",
+      "logs": "Registros"
+    },
+    "primary": {
+      "running": "En ejecución",
+      "idle": "No está cargado. Se carga en el primer uso.",
+      "disabled": "Desactivado. Actívalo para usarlo."
+    },
+    "install": {
+      "title": "Instalando {{build}}",
+      "bytes": "{{done}} de {{total}}",
+      "eta": "faltan unos {{time}}",
+      "seconds": "{{count}} s",
+      "minutes": "{{count}} min",
+      "cancel": "Cancelar"
+    },
+    "missing": {
+      "title": "Ningún modelo llamado {{id}}",
+      "text": "Ni este servidor ni la galería tienen un modelo con ese nombre. Puede que se haya eliminado o renombrado.",
+      "closest": "Coincidencias más cercanas",
+      "back": "Volver a los modelos"
+    },
+    "offline": {
+      "installDisabled": "Necesita la galería",
+      "text": "La instalación necesita una conexión. Compruébala y vuelve a intentarlo.",
+      "installedOnly": "Mostrando lo que este servidor sabe sobre el modelo instalado."
+    },
+    "answer": {
+      "label": "De un vistazo",
+      "fit": "Compatibilidad con este equipo",
+      "does": "Qué hace",
+      "install": "Instalar",
+      "state": "Estado",
+      "fitLoading": "Leyendo la estimación...",
+      "fitNone": "Aún no hay ninguna estimación para este modelo.",
+      "opensIn": "Se abre en {{useCases}}.",
+      "opensAfter": "Se abre en la página correspondiente tras instalarlo.",
+      "installing": "Instalando",
+      "installingPct": "Instalando {{percent}}%",
+      "installingNote": "La descarga continúa si sales de esta página.",
+      "failed": "La instalación ha fallado",
+      "notInstalled": "No instalado",
+      "notInstalledNote": "Instálalo para usarlo.",
+      "leaves": "Deja {{amount}} GB libres en el disco de modelos.",
+      "runningNote": "Cargado en memoria y listo.",
+      "idleNote": "Instalado. Se carga en el primer uso, o cárgalo ahora.",
+      "disabledNote": "Desactivado. Actívalo para usarlo."
+    },
+    "overview": {
+      "about": "Acerca de",
+      "glance": "Resumen de compatibilidad",
+      "status": "Estado y uso",
+      "maxContext": "Contexto máximo",
+      "tokens": "{{size}} tokens"
+    },
+    "usedBy": {
+      "title": "Usado por",
+      "loading": "Buscando agentes, tareas, cadenas y alias...",
+      "none": "Ningún agente, tarea, cadena de conmutación por error ni alias nombra este modelo.",
+      "unknown": "No se ha encontrado nada, pero no se han podido leer todas las búsquedas, por lo que esto puede estar incompleto.",
+      "partial": "No se han podido leer todas las búsquedas, por lo que esta lista puede estar incompleta.",
+      "kind": {
+        "agent": "Agente",
+        "task": "Tarea",
+        "chain": "Cadena",
+        "alias": "Alias"
+      }
+    },
+    "fit": {
+      "fitsGpu": "Cabe en la GPU",
+      "fitsMemory": "Cabe en memoria",
+      "spill": "Pasa parte a la CPU",
+      "over": "No cabe",
+      "fitsText": "{{need}} necesarios de {{free}} disponibles en un contexto de {{context}}. {{spare}} de margen.",
+      "build": "Compilación",
+      "context": "Contexto",
+      "weights": "Pesos y memoria de trabajo",
+      "poolGpu": "GPU, {{memory}}",
+      "poolRam": "Memoria del sistema, {{memory}}",
+      "barAria": "{{pool}}: este modelo necesita {{need}}. La marca señala el {{limit}} que esta página permite que use un modelo.",
+      "limitNote": "El ajuste se calcula hasta el {{percent}} por ciento de la memoria, el mismo límite que la lista.",
+      "chartTitle": "Memoria necesaria según el tamaño de contexto ({{build}})",
+      "chartTitleRam": "Memoria del sistema necesaria según el tamaño de contexto ({{build}})",
+      "limitLabel": "{{memory}} de {{pool}} disponibles",
+      "gpuMemory": "Memoria de GPU",
+      "systemMemory": "memoria del sistema",
+      "dataTable": "Tabla de datos",
+      "needs": "Requisitos",
+      "verdict": "Resultado",
+      "tableFits": "Cabe",
+      "tableOver": "No cabe",
+      "flat": "La memoria no crece con el tamaño del contexto en este modelo, así que no hay gráfico.",
+      "footnote": "Las estimaciones se obtienen del archivo del modelo y de la memoria de esta máquina. Otra compilación o tamaño de contexto cambia las barras.",
+      "loading": "Leyendo la estimación",
+      "noMachine": "No se ha podido leer la memoria de esta máquina, así que no hay veredicto.",
+      "unavailableTitle": "Sin estimación",
+      "unavailableText": "La estimación necesita los archivos del modelo, y la galería no lista ninguno para esta compilación.",
+      "unavailableInstalled": "El servidor no ha podido leer los archivos de este modelo. Puede que falten, que estén descargándose todavía, o que estén en un formato que la estimación no cubre."
+    },
+    "variants": {
+      "caption": "Compilaciones de este modelo con tamaño y ajuste",
+      "build": "Compilación",
+      "chosen": "Compilación elegida",
+      "choose": "Usar la compilación {{build}}",
+      "fit": "Ajuste",
+      "fitAt": "La compatibilidad se calcula para un contexto de {{context}}",
+      "fitsGpu": "Cabe en la GPU",
+      "fitsMemory": "Cabe en memoria",
+      "fitsServer": "Cabe",
+      "spill": "+{{amount}} GB en CPU",
+      "over": "{{amount}} GB de más",
+      "single": "Este modelo tiene una sola compilación.",
+      "error": "No se ha podido leer la lista de compilaciones.",
+      "noFiles": "La galería no lista ningún archivo para esta compilación.",
+      "filesCaption": "Archivos de {{build}}",
+      "source": "Origen",
+      "status": "Estado",
+      "notDownloaded": "No descargado",
+      "onDisk": "En disco",
+      "downloading": "Descargando {{percent}}%"
+    },
+    "files": {
+      "title": "Archivos en disco",
+      "view": "Ver los archivos",
+      "caption": "Archivos que {{model}} usa en disco, con su tamaño y estado",
+      "total": "{{size}} en {{count}} archivo",
+      "total_other": "{{size}} en {{count}} archivos",
+      "sharedWith": "También usado por",
+      "sharedNote": "Un archivo que utiliza otro modelo instalado permanece en disco al eliminar este.",
+      "missing": "La configuración apunta a archivos que no están en disco. Es posible que una descarga no haya finalizado o que los archivos se hayan eliminado manualmente.",
+      "unavailable": "El tamaño en disco solo se muestra a los administradores, o el servidor no pudo leerlo."
+    },
+    "usage": {
+      "title": "Uso, últimos 30 días",
+      "emptyTitle": "El historial de uso aún no está registrado",
+      "emptyText": "LocalAI no lleva un recuento de solicitudes, tiempos ni cambios por modelo, así que no hay nada que representar. Cuando el servidor los registre, aparecerán aquí.",
+      "missingLabel": "Lo que aparecerá aquí",
+      "notRecorded": "No registrado",
+      "missing": {
+        "requests": {
+          "name": "Solicitudes por día",
+          "why": "El servidor no guarda ningún recuento de solicitudes por modelo."
+        },
+        "ttft": {
+          "name": "Tiempo hasta el primer token",
+          "why": "El servidor no guarda ningún tiempo por modelo."
+        },
+        "loads": {
+          "name": "Cargas y paradas",
+          "why": "El servidor no guarda ningún historial de cuándo se cargó un modelo."
+        },
+        "changes": {
+          "name": "Cambios de configuración",
+          "why": "El servidor no guarda ningún registro de ediciones en el archivo de un modelo."
+        }
+      },
+      "known": "Lo que sabe el servidor ahora",
+      "count": {
+        "agent_one": "{{count}} agente",
+        "agent_other": "{{count}} agentes",
+        "task_one": "{{count}} tarea",
+        "task_other": "{{count}} tareas",
+        "chain_one": "{{count}} cadena de failover",
+        "chain_other": "{{count}} cadenas de failover",
+        "alias_one": "{{count}} alias",
+        "alias_other": "{{count}} alias"
+      }
+    },
+    "config": {
+      "fullEditor": "Abrir editor completo",
+      "thisModel": "este modelo",
+      "generated": "Archivo de configuración tras guardar",
+      "save": "Guardar cambios",
+      "saving": "Guardando...",
+      "savedLabel": "Guardado",
+      "saved": "Ubicación guardada",
+      "saveFailed": "Error al guardar: {{message}}",
+      "loading": "Leyendo la configuración",
+      "loadFailed": "No se pudo leer la configuración: {{message}}",
+      "appliesNext": "Este modelo está cargado. Los cambios se aplican la próxima vez que se cargue."
+    },
+    "logs": {
+      "note": "Salida del proceso del backend",
+      "fullPage": "Abre los registros en el nodo que aloja este modelo"
     }
   }
 }

@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"regexp"
 	"strings"
 	"unicode"
@@ -209,7 +210,7 @@ func (t Tools) WebFetch(ctx context.Context, raw json.RawMessage) (string, error
 	}
 	resp, err := t.Fetch.Get(ctx, a.URL, extract.Accept)
 	if err != nil {
-		return "", fmt.Errorf("could not read %s: %s", Sanitize(shortURL(a.URL)), Sanitize(err.Error()))
+		return "", fmt.Errorf("could not read %s: %s%s", Sanitize(shortURL(a.URL)), Sanitize(err.Error()), refusalReason(err))
 	}
 	text, err := extract.FromResponse(resp.ContentType, resp.Charset, resp.Body, resp.FinalURL, extract.Options{MaxChars: a.MaxChars, Format: a.Format, PDF: t.PDF})
 	if err != nil {
@@ -231,6 +232,63 @@ func (t Tools) WebFetch(ctx context.Context, raw json.RawMessage) (string, error
 	}
 	host := resp.FinalURL.Hostname()
 	return Wrap("Content from "+host, host, b.String()), nil
+}
+
+// Bounds, in characters, of what an error answer adds to the error.
+const (
+	maxReasonChars = 400
+	maxHeaderChars = 64
+)
+
+// refusalReason says why a server refused: its rate limit headers and the
+// start of its answer. Without it a rate limit and a missing permission are
+// both a plain "403 Forbidden". All of it is remote text, so it is cut, kept
+// on one line per item and labelled as untrusted.
+func refusalReason(err error) string {
+	var se *safehttp.StatusError
+	if !errors.As(err, &se) {
+		return ""
+	}
+	var lines []string
+	for _, name := range safehttp.RateLimitHeaders {
+		if v := oneLine(se.Header.Get(name), maxHeaderChars); v != "" {
+			lines = append(lines, name+": "+v)
+		}
+	}
+	if len(se.Body) > 0 {
+		u := &url.URL{Scheme: "https", Host: se.Host}
+		// An answer that cannot be read as text is left out: the status
+		// still says what happened.
+		text, err := extract.FromResponse(se.ContentType, "", se.Body, u, extract.Options{MaxChars: HardMaxChars, Format: extract.FormatText})
+		if err == nil {
+			if v := oneLine(text.Body, maxReasonChars); v != "" {
+				lines = append(lines, v)
+			}
+		}
+	}
+	if len(lines) == 0 {
+		return ""
+	}
+	return "\n" + Wrap("Error response from "+se.Host, se.Host, strings.Join(lines, "\n"))
+}
+
+// oneLine drops control and format characters, joins the words of s with
+// single spaces and cuts the result at limit characters.
+func oneLine(s string, limit int) string {
+	s = strings.Map(func(r rune) rune {
+		if unicode.IsSpace(r) {
+			return ' '
+		}
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
+			return -1
+		}
+		return r
+	}, strings.ToValidUTF8(s, ""))
+	s = strings.Join(strings.Fields(s), " ")
+	if r := []rune(s); len(r) > limit {
+		s = string(r[:limit]) + "…"
+	}
+	return s
 }
 
 func maxMiB(r *safehttp.Response) int {

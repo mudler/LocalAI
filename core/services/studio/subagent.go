@@ -535,7 +535,8 @@ func (s *Service) spawn(ctx context.Context, x session.Access, raw json.RawMessa
 		return "", err
 	}
 	rec := session.ChatRecord{ID: childID, Principal: a.Principal, Title: title, Created: now, Updated: now,
-		Kind: session.KindSubAgent, ParentID: a.ChatID, Model: model, AgentID: agent.ID,
+		Kind: session.KindSubAgent, ParentID: a.ChatID, ParentTurn: s.turnNumber(a.Principal, a.ChatID),
+		Model: model, AgentID: agent.ID,
 		// The connections the parent chose are the child's: its tools run with
 		// the same credentials, and it chooses none of its own.
 		Connections: connsets.Clone(parent.Connections),

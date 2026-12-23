@@ -1,0 +1,1075 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+CUDA: a framework for fused prompt kernels (the prefill framework, API version 1).
+
+A registry of fusion families and providers in new files (localai-pf-*.cu), reached
+from small hooks in upstream files, so a new fusion is a new file and no upstream edit:
+ - a family matches a run of graph nodes that starts with its anchor op, checks shapes,
+   types and the device, and runs one kernel for the run. Families register from their
+   own file (localai-pf-fam-<name>.cu); prepare.sh lists the files in
+   localai-pf-families.inc so the registry calls each one (a static library would drop a
+   file that nothing references).
+ - an activation image: a family can write the input of the next quantized matmul in
+   the layout the matmul reads (q8_1 MMQ tiles; the format is a value, so FP4 or int8
+   images can follow) next to its float output. graph_optimize reserves the image
+   through the scheduler (add_scratch, as upstream's convert scratch of #34122), from
+   the producer to the last reader. The dense MMQ path takes the image instead of
+   quantizing src1; the MUL_MAT_ID path gathers its rows. Images are valid only in the
+   graph_compute call that wrote them. A graph computed without the scheduler
+   (test-backend-ops) gets the image from the CUDA pool, freed at the end of the call.
+ - a provider computes a whole MUL_MAT, MUL_MAT_ID or GATED_DELTA_NET with its own
+   kernel.
+ - each family has an exactness class: EXACT (bit-identical to the unfused path,
+   PF_*_EXACT test cases), SHAPE or NUMERICS.
+This patch registers no family; with none registered the hooks only test a pointer.
+The image format values follow upstream #34719 (open), so the lookup can move onto
+upstream's ggml_cuda_convert_lookup once the pin contains it.
+
+Hooks (marked "LocalAI 0134"): ggml_cuda_try_fuse (one call at the top), graph_optimize
+(one call), ggml_cuda_mul_mat_q (dense image lookup, MUL_MAT_ID gather), ggml_cuda_mul_mat,
+ggml_cuda_mul_mat_id and the GATED_DELTA_NET op (providers), the end of graph_compute
+and the context destructor, one pointer in ggml_backend_cuda_context, and the proc
+address ggml_backend_localai_pf_report. The 0090 patch report gets a row.
+
+Switch: LLAMA_LOCALAI_PREFILL_FUSION, read once, for the EXACT families: 0 = off,
+1 = on, unset = the families marked for auto, on NVIDIA GB10 and Thor. The model option
+localai_prefill_fusion sets it. LLAMA_LOCALAI_PF_<NAME>=0/1 turns one family off or on
+for A/B runs. A NUMERICS family has its own variable and model option.
+LLAMA_LOCALAI_PF_TRACE=1 logs each fire and each image read. See
+backend/cpp/llama-cpp/PATCHES.md.
+
+diff --git a/ggml/src/ggml-cuda/common-context.cuh b/ggml/src/ggml-cuda/common-context.cuh
+index 8031afd..486bb7e 100644
+--- a/ggml/src/ggml-cuda/common-context.cuh
++++ b/ggml/src/ggml-cuda/common-context.cuh
+@@ -216,9 +216,12 @@ struct ggml_cuda_q8_keep {
+     size_t              size  = 0;
+ };
+ 
++struct localai_pf_state; // LocalAI 0134: prefill framework, localai-pf.cuh
++
+ struct ggml_backend_cuda_context {
+     int device;
+     std::string name;
++    localai_pf_state * localai_pf = nullptr; // LocalAI 0134
+     ggml_cuda_hc_norm_state hc_norm;
+     // LocalAI 0125: the q8_1 image of glue_src1 was written by a producer kernel, the MMQ matmul that reads it does not quantise
+     ggml_cuda_q8_keep q8_keep; // LocalAI 0125
+diff --git a/ggml/src/ggml-cuda/fusion.cu b/ggml/src/ggml-cuda/fusion.cu
+index e6639b4..c1b1356 100644
+--- a/ggml/src/ggml-cuda/fusion.cu
++++ b/ggml/src/ggml-cuda/fusion.cu
+@@ -9,6 +9,7 @@
+ #include "fp8.cuh"
+ #include "gated_delta_net.cuh"
+ #include "inkling2.cuh"
++#include "localai-pf.cuh" // LocalAI 0134
+ #include "localai-direct-pack.cuh" // 0114
+ #include "mm.cuh"
+ #include "mmq-few.cuh"
+@@ -2071,6 +2072,9 @@ static ggml_tensor * localai_direct_down(const ggml_cgraph * graph, int i, const
+ }
+ 
+ int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgraph, int i) {
++    if (int n = localai_pf_try_fuse(cuda_ctx, cgraph, i)) { // LocalAI 0134: prefill framework families
++        return n;
++    }
+     if (int n = ggml_cuda_try_fuse_inkling2(cuda_ctx, cgraph, i)) {
+         return n;
+     }
+diff --git a/ggml/src/ggml-cuda/ggml-cuda.cu b/ggml/src/ggml-cuda/ggml-cuda.cu
+index 91ca6b8..34d0aef 100644
+--- a/ggml/src/ggml-cuda/ggml-cuda.cu
++++ b/ggml/src/ggml-cuda/ggml-cuda.cu
+@@ -59,6 +59,7 @@
+ #include "ggml-cuda/unary.cuh"
+ #include "ggml-cuda/upscale.cuh"
+ #include "ggml-cuda/localai-patch-report.cuh" // LocalAI: patch report
++#include "ggml-cuda/localai-pf.cuh" // LocalAI 0134: prefill framework
+ #include "ggml-cuda/wkv.cuh"
+ #include "ggml-cuda/gla.cuh"
+ #include "ggml-cuda/gated_delta_net.cuh"
+@@ -1028,6 +1029,7 @@ ggml_backend_cuda_context::~ggml_backend_cuda_context() {
+         ggml_cuda_set_device(device);
+         CUDA_CHECK(cudaFree(q8_keep.buf));
+     }
++    localai_pf_free(localai_pf); // LocalAI 0134
+     // LocalAI 0116: buffers of the fused hc_post and norm
+     if (hc_post_q8 != nullptr || hc_post_scales != nullptr || hc_gate_q8 != nullptr) {
+         ggml_cuda_set_device(device);
+@@ -2283,7 +2285,7 @@ static bool ggml_cuda_compute_forward(ggml_backend_cuda_context & ctx, struct gg
+             ggml_cuda_op_gated_linear_attn(ctx, dst);
+             break;
+         case GGML_OP_GATED_DELTA_NET:
+-            ggml_cuda_op_gated_delta_net(ctx, dst);
++            if (localai_pf_provide(ctx, dst) < 0) { ggml_cuda_op_gated_delta_net(ctx, dst); } // LocalAI 0134: providers
+             break;
+         case GGML_OP_DSV4_HC_COMB:
+             ggml_cuda_op_dsv4_hc_comb(ctx, dst);
+@@ -2991,6 +2993,7 @@ static enum ggml_status ggml_backend_cuda_graph_compute(ggml_backend_t backend,
+ 
+     // [TAG_CONVERT_SCRATCH]
+     cuda_ctx->convert_scratch_clear();
++    localai_pf_end_compute(cuda_ctx); // LocalAI 0134
+ 
+     return GGML_STATUS_SUCCESS;
+ }
+@@ -3032,6 +3035,7 @@ static void ggml_backend_cuda_graph_optimize(ggml_backend_t backend, ggml_cgraph
+         // add alloc deps for performance positive fusions. This may increase the overall compute buffer size.
+         // TODO: consolidate fusion paths in graph_optimize and graph_compute
+         ggml_cuda_fusion_add_alloc_deps(cuda_ctx, cgraph, params);
++        localai_pf_optimize(cuda_ctx, cgraph, params, !enable_graph_optimization); // LocalAI 0134: image scratch
+ 
+         // the concurrent-stream reordering can move the matmuls past the end of the scratch lifetime
+         if (!enable_graph_optimization) {
+@@ -4411,6 +4415,9 @@ static void * ggml_backend_cuda_reg_get_proc_address(ggml_backend_reg_t reg, con
+     if (strcmp(name, "ggml_backend_get_features") == 0) {
+         return (void *)ggml_backend_cuda_get_features;
+     }
++    if (strcmp(name, "ggml_backend_localai_pf_report") == 0) { // LocalAI 0134: prefill framework families
++        return (void *) ggml_backend_localai_pf_report;
++    }
+     if (strcmp(name, "ggml_backend_localai_patch_report") == 0) { // LocalAI: what the patches do per device
+         return (void *)ggml_backend_cuda_localai_patch_report;   // LocalAI
+     }                                                             // LocalAI
+diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
+index 129a7be..d6f6b12 100644
+--- a/ggml/src/ggml-cuda/localai-patch-report.cu
++++ b/ggml/src/ggml-cuda/localai-patch-report.cu
+@@ -17,6 +17,7 @@
+ #include "localai-expert-prefetch.cuh" // 0120
+ #include "localai-int8-dense-policy.cuh" // 0122
+ #include "localai-moe-group-range.cuh" // 0121
++#include "localai-pf.cuh"             // 0134
+ #include "localai-mmq-few-start.cuh"  // 0015
+ #include "localai-mmvq-split-gate.cuh"   // 0024
+ #include "localai-mmvq-small-k-limit.cuh" // 0025
+@@ -166,6 +167,13 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
+             localai_report_switch(out, first, "localai_int8_dense",
+                 !GGML_CUDA_CC_IS_NVIDIA(cc) ? "not_used" : localai_int8_dense_enabled(cc) ? "on" : "off");
+ 
++            // 0134: the prefill framework; the exact fusions it runs on this GPU (planned/fired counts once a graph ran)
++            {
++                std::string detail;
++                const char * state = localai_pf_report_state(id, detail);
++                localai_report_switch(out, first, "localai_prefill_fusion", state, detail);
++            }
++
+             // 0109: device policy. Each prefill also has to match the graph and layout.
+             localai_report_switch(out, first, "localai_direct_pack",
+                 !localai_direct_pack::supported(id) ? "not_used" : localai_direct_pack::enabled(id) ? "on" : "off");
+diff --git a/ggml/src/ggml-cuda/localai-pf-image.cu b/ggml/src/ggml-cuda/localai-pf-image.cu
+new file mode 100644
+index 0000000..bd9e50a
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-pf-image.cu
+@@ -0,0 +1,210 @@
++// LocalAI: the activation-image service of the prefill framework (patch 0134), see localai-pf.cuh.
++//
++// An image is the src1 of a quantized matmul in the layout the matmul's kernel reads, written by the node that
++// produces src1. Format now: q8_1 MMQ tiles (block_q8_1_mmq, 128 values per tile), the layout quantize_mmq_q8_1 writes
++// for a dense matmul with one channel: tile ib = k_block*nrows + row, ds layout from the weight type.
++
++#include "localai-pf.cuh"
++#include "localai-pf-state.cuh"
++
++#include "fwht.cuh"
++#include "mm.cuh"
++#include "quantize.cuh"
++#include "mmf.cuh"
++#include "mmq-few.cuh"
++#include "mmq.cuh"
++#include "mmvf.cuh"
++#include "mmvq.cuh"
++
++const ggml_tensor * localai_pf_view_source(const ggml_tensor * t) {
++    if ((t->op == GGML_OP_VIEW || t->op == GGML_OP_RESHAPE) && t->view_src != nullptr && t->view_offs == 0) {
++        return t->view_src;
++    }
++    return t;
++}
++
++int localai_pf_mmq_ds_layout(const ggml_type type_src0) {
++    return (int) mmq_get_q8_1_ds_layout(type_src0);
++}
++
++size_t localai_pf_mmq_q8_1_nbytes(const int64_t ncols, const int64_t nrows) {
++    GGML_ASSERT(ncols % MATRIX_ROW_PADDING == 0);
++    // a tile of up to 256 columns may read past the last row, as the padding of ggml_cuda_mul_mat_q allows
++    const size_t pad = 256*sizeof(block_q8_1_mmq) + 1024;
++    return (size_t) nrows*(ncols/QK8_1_MMQ)*sizeof(block_q8_1_mmq) + pad;
++}
++
++// the conditions of ggml_cuda_mul_mat that send a MUL_MAT to ggml_cuda_mul_mat_q with q8_1 src1, in its order
++bool localai_pf_mmq_dense_reads_q8_1(const ggml_tensor * mm, const int cc) {
++    const ggml_tensor * src0 = mm->src[0];
++    const ggml_tensor * src1 = mm->src[1];
++    if (mm->op != GGML_OP_MUL_MAT || !ggml_is_quantized(src0->type) || src1->type != GGML_TYPE_F32 || mm->type != GGML_TYPE_F32 ||
++            src1->ne[2] != 1 || src1->ne[3] != 1 || !ggml_is_contiguous(src1) || src0->extra != nullptr) {
++        return false;
++    }
++    // ggml_cuda_mul_mat_q clears the padding of a temporary weight; a weight that is a view of one goes to cuBLAS
++    if (src0->buffer && ggml_backend_buffer_get_usage(src0->buffer) == GGML_BACKEND_BUFFER_USAGE_COMPUTE) {
++        return false;
++    }
++    const int     warp_size = ggml_cuda_info().devices[ggml_cuda_get_device()].warp_size;
++    const int64_t ne11      = src1->ne[1];
++    if (!GGML_CUDA_CC_IS_NVIDIA(cc) || ggml_cuda_op_mul_mat_use_fwht(mm) ||
++            ggml_cuda_should_use_mmq_few(src0, src1, nullptr, mm, cc) ||
++            ggml_cuda_should_use_mmvf(src0, src1->type, mm->type, cc, warp_size, ne11, false) ||
++            ggml_cuda_should_use_mmf(src0->type, cc, warp_size, src0->ne, src0->nb, ne11, false) ||
++            ggml_cuda_should_use_mmvq(src0->type, cc, ne11) ||
++            !ggml_cuda_should_use_mmq(src0->type, cc, ne11, 0) ||
++            ggml_cuda_mmq_get_prec_src1(src0->type, ggml_prec_get_src(mm, 1), cc) == GGML_PREC_Q4) {
++        return false;
++    }
++    return true;
++}
++
++// the conditions of ggml_cuda_mul_mat_id that send a MUL_MAT_ID to ggml_cuda_mul_mat_q with q8_1 src1, in its order
++bool localai_pf_mmq_id_reads_q8_1(const ggml_tensor * mm, const int cc) {
++    const ggml_tensor * src0 = mm->src[0];
++    const ggml_tensor * src1 = mm->src[1];
++    const ggml_tensor * ids  = mm->src[2];
++    if (mm->op != GGML_OP_MUL_MAT_ID || !ggml_is_quantized(src0->type) || src1->type != GGML_TYPE_F32 || mm->type != GGML_TYPE_F32 ||
++            src1->ne[3] != 1 || !ggml_is_contiguous(src1) || src0->extra != nullptr || ids == nullptr) {
++        return false;
++    }
++    if (!GGML_CUDA_CC_IS_NVIDIA(cc) || ggml_cuda_should_use_mmq_few(src0, src1, ids, mm, cc) ||
++            mm->ne[2] <= MMVQ_MAX_BATCH_SIZE ||
++            !ggml_cuda_should_use_mmq(src0->type, cc, src1->ne[2], src0->ne[2]) ||
++            ggml_cuda_mmq_get_prec_src1(src0->type, ggml_prec_get_src(mm, 1), cc) == GGML_PREC_Q4) {
++        return false;
++    }
++    return true;
++}
++
++// as ggml_cuda_convert_chain_end (fusion.cu): a fused kernel at node j can write the dst of later nodes while it
++// reads src1, so the image stays reserved over the nodes that depend on j
++int localai_pf_reader_chain_end(const ggml_cgraph * cgraph, const int j) {
++    constexpr int horizon = 8;
++
++    const ggml_tensor * chain[horizon + 1] = { cgraph->nodes[j] };
++    int n_chain = 1;
++    int end     = j;
++
++    for (int k = j + 1; k < cgraph->n_nodes && k <= j + horizon; ++k) {
++        const ggml_tensor * node = cgraph->nodes[k];
++        bool depends = false;
++        for (int s = 0; s < GGML_MAX_SRC && !depends; ++s) {
++            for (int c = 0; c < n_chain && !depends; ++c) {
++                depends = node->src[s] != nullptr && (node->src[s] == chain[c] || node->src[s]->view_src == chain[c]);
++            }
++        }
++        if (depends) {
++            chain[n_chain++] = node;
++            end = k;
++        }
++    }
++    return end;
++}
++
++void * localai_pf_image_pool_alloc(ggml_backend_cuda_context & ctx, localai_pf_state * st, const size_t nbytes) {
++    ggml_cuda_pool & pool = ctx.pool();
++    size_t actual = 0;
++    void * ptr = pool.alloc(nbytes, &actual);
++    st->pool.push_back({ &pool, ptr, actual });
++    return ptr;
++}
++
++void localai_pf_image_pool_release_last(localai_pf_state * st) {
++    GGML_ASSERT(!st->pool.empty());
++    const localai_pf_state::pooled p = st->pool.back();
++    st->pool.pop_back();
++    p.pool->free(p.ptr, p.size);
++}
++
++void localai_pf_image_written(localai_pf_state * st, const ggml_tensor * src, const void * data, const int32_t format, const int family) {
++    st->written[src] = { data, format, ggml_nrows(src), src->ne[0], family };
++}
++
++void localai_pf_image_clear(localai_pf_state * st) {
++    st->written.clear();
++    // the pool frees in the reverse order of the allocations
++    while (!st->pool.empty()) {
++        localai_pf_image_pool_release_last(st);
++    }
++}
++
++static const localai_pf_state::image * localai_pf_find(ggml_backend_cuda_context & ctx, const ggml_tensor * src1, const int32_t format) {
++    localai_pf_state * st = ctx.localai_pf;
++    if (st == nullptr || st->written.empty() || ctx.curr_stream_no != 0 || !ggml_is_contiguous(src1) || src1->ne[0] % MATRIX_ROW_PADDING != 0) {
++        return nullptr;
++    }
++    const ggml_tensor * src = localai_pf_view_source(src1);
++    const auto it = st->written.find(src);
++    if (it == st->written.end()) {
++        return nullptr;
++    }
++    const localai_pf_state::image & img = it->second;
++    if (img.format != format || src->data != src1->data || src->type != src1->type || img.ne0 != src1->ne[0] ||
++            ggml_nelements(src) != ggml_nelements(src1) || img.nrows != ggml_nrows(src1)) {
++        return nullptr;
++    }
++    return &img;
++}
++
++const void * localai_pf_image_lookup(ggml_backend_cuda_context & ctx, const ggml_tensor * src1, const int32_t format) {
++    if (src1->ne[2] != 1 || src1->ne[3] != 1) {
++        return nullptr;
++    }
++    const localai_pf_state::image * img = localai_pf_find(ctx, src1, format);
++    if (img == nullptr) {
++        return nullptr;
++    }
++    localai_pf_note_image_read(ctx.localai_pf, img->family, src1);
++    return img->data;
++}
++
++// one CUDA block per (output column j or token, k block group): copies block_q8_1_mmq tiles as int4
++// rows:   ids_src1[j] is the image row of output column j (ids != nullptr, !inverse)
++// tokens: ids_src1[t*n_used + s] is the output column of image row t, slot s (inverse)
++template <bool inverse>
++static __global__ void localai_pf_gather_q8_1_mmq(
++        const int4 * __restrict__ img, const int32_t * __restrict__ ids_src1, int4 * __restrict__ dst,
++        const int64_t nrows_img, const int64_t ncols_out, const int nkb, const int n_used) {
++    constexpr int I4 = sizeof(block_q8_1_mmq) / sizeof(int4);
++    static_assert(sizeof(block_q8_1_mmq) % sizeof(int4) == 0, "tile size");
++
++    const int64_t r = blockIdx.x;
++    for (int t = threadIdx.x; t < nkb*I4; t += blockDim.x) {
++        const int kb = t / I4;
++        const int q  = t % I4;
++        if constexpr (inverse) {
++            const int4 v = img[((int64_t) kb*nrows_img + r)*I4 + q];
++            for (int s = 0; s < n_used; ++s) {
++                const int64_t j = ids_src1[r*n_used + s];
++                dst[((int64_t) kb*ncols_out + j)*I4 + q] = v;
++            }
++        } else {
++            const int64_t src_row = ids_src1[r];
++            dst[((int64_t) kb*ncols_out + r)*I4 + q] = img[((int64_t) kb*nrows_img + src_row)*I4 + q];
++        }
++    }
++}
++
++bool localai_pf_image_gather(ggml_backend_cuda_context & ctx, const ggml_tensor * src1, const int32_t format, const int32_t * ids_src1,
++                             const bool inverse, const int64_t n_expert_used, void * dst, const int64_t ne11_flat, const int64_t ne10_padded,
++                             cudaStream_t stream) {
++    const localai_pf_state::image * img = localai_pf_find(ctx, src1, format);
++    if (img == nullptr || ne10_padded != src1->ne[0]) {
++        return false;
++    }
++    const int nkb = (int) (ne10_padded / QK8_1_MMQ);
++    if (inverse) {
++        // one image row per token, written to each of its slots
++        GGML_ASSERT(src1->ne[1] == 1 && img->nrows == src1->ne[2]);
++        localai_pf_gather_q8_1_mmq<true><<<(unsigned) img->nrows, 256, 0, stream>>>(
++            (const int4 *) img->data, ids_src1, (int4 *) dst, img->nrows, ne11_flat, nkb, (int) n_expert_used);
++    } else {
++        localai_pf_gather_q8_1_mmq<false><<<(unsigned) ne11_flat, 256, 0, stream>>>(
++            (const int4 *) img->data, ids_src1, (int4 *) dst, img->nrows, ne11_flat, nkb, (int) n_expert_used);
++    }
++    CUDA_CHECK(cudaGetLastError());
++    localai_pf_note_image_read(ctx.localai_pf, img->family, src1);
++    return true;
++}
+diff --git a/ggml/src/ggml-cuda/localai-pf-registry.cu b/ggml/src/ggml-cuda/localai-pf-registry.cu
+new file mode 100644
+index 0000000..ab7fbc6
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-pf-registry.cu
+@@ -0,0 +1,401 @@
++// LocalAI: the registry, switches, dispatcher and report of the prefill framework (patch 0134), see localai-pf.cuh.
++
++#include "localai-pf.cuh"
++#include "localai-pf-state.cuh"
++
++#include <algorithm>
++#include <atomic>
++#include <cctype>
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++#include <mutex>
++#include <string>
++#include <vector>
++
++// The family files of the patch series. prepare.sh writes localai-pf-families.inc, one LOCALAI_PF_FAMILY(name) line per
++// localai-pf-fam-<name>.cu file; without it (a build that did not run prepare.sh) no family is registered.
++#if __has_include("localai-pf-families.inc")
++#define LOCALAI_PF_FAMILY(name) void localai_pf_family_##name(void);
++#include "localai-pf-families.inc"
++#undef LOCALAI_PF_FAMILY
++#define LOCALAI_PF_HAS_FAMILY_LIST 1
++#endif
++
++bool localai_pf_has_providers = false;
++
++namespace {
++
++struct family_entry {
++    localai_pf_family     f;
++    std::atomic<int64_t>  planned{0};
++    std::atomic<int64_t>  fired{0};
++    std::atomic<int64_t>  image_reads{0};
++    family_entry(const localai_pf_family & f) : f(f) {}
++};
++
++struct provider_entry {
++    localai_pf_provider  p;
++    std::atomic<int64_t> fired{0};
++    provider_entry(const localai_pf_provider & p) : p(p) {}
++};
++
++std::vector<family_entry *> & families() {
++    static std::vector<family_entry *> v;
++    return v;
++}
++
++std::vector<provider_entry *> & providers() {
++    static std::vector<provider_entry *> v;
++    return v;
++}
++
++std::once_flag g_init;
++bool           g_registering = false;
++int            g_report_device = -1; // the first device that ran a graph with the framework
++
++void init() {
++    std::call_once(g_init, [] {
++        g_registering = true;
++#ifdef LOCALAI_PF_HAS_FAMILY_LIST
++#define LOCALAI_PF_FAMILY(name) localai_pf_family_##name();
++#include "localai-pf-families.inc"
++#undef LOCALAI_PF_FAMILY
++#endif
++        g_registering = false;
++        std::stable_sort(families().begin(), families().end(),
++            [](const family_entry * a, const family_entry * b) { return a->f.priority > b->f.priority; });
++        std::stable_sort(providers().begin(), providers().end(),
++            [](const provider_entry * a, const provider_entry * b) { return a->p.priority > b->p.priority; });
++        localai_pf_has_providers = !providers().empty();
++    });
++}
++
++// -1 auto, 0 off, 1 on
++int parse_mode(const char * v) {
++    if (v == nullptr || *v == '\0' || strcmp(v, "auto") == 0 || strcmp(v, "-1") == 0) {
++        return -1;
++    }
++    if (strcmp(v, "0") == 0 || strcmp(v, "off") == 0 || strcmp(v, "false") == 0) {
++        return 0;
++    }
++    return 1;
++}
++
++int framework_mode() {
++    static const int mode = parse_mode(getenv("LLAMA_LOCALAI_PREFILL_FUSION"));
++    return mode;
++}
++
++bool trace_on() {
++    static const bool on = [] {
++        const char * v = getenv("LLAMA_LOCALAI_PF_TRACE");
++        return v != nullptr && atoi(v) != 0;
++    }();
++    return on;
++}
++
++// the devices the framework was measured on: NVIDIA GB10 (sm_121) and Thor (sm_110)
++bool auto_device(const int cc) {
++    return GGML_CUDA_CC_IS_NVIDIA(cc) && (cc == GGML_CUDA_CC_GB10 || cc == 1100);
++}
++
++// the A/B variable of a family: LLAMA_LOCALAI_PF_<NAME>, or the family's own variable when it names one
++int own_mode(const localai_pf_switch & sw, const char * name) {
++    if (sw.env != nullptr) {
++        return parse_mode(getenv(sw.env));
++    }
++    std::string var = "LLAMA_LOCALAI_PF_";
++    for (const char * c = name; *c; ++c) {
++        var += (char) toupper((unsigned char) *c);
++    }
++    return parse_mode(getenv(var.c_str()));
++}
++
++bool switch_enabled(const localai_pf_class cls, const localai_pf_switch & sw, const char * name, bool (*device_ok)(int), const int cc) {
++    if (!GGML_CUDA_CC_IS_NVIDIA(cc) || (device_ok != nullptr && !device_ok(cc))) {
++        return false;
++    }
++    const int own = own_mode(sw, name);
++    if (own >= 0) {
++        return own == 1;
++    }
++    if (cls == LOCALAI_PF_EXACT) {
++        const int mode = framework_mode();
++        if (mode >= 0) {
++            return mode == 1;
++        }
++    }
++    // auto: only the families marked for it, on the measured devices
++    return sw.auto_on && auto_device(cc);
++}
++
++localai_pf_state * state_of(ggml_backend_cuda_context * ctx) {
++    if (ctx->localai_pf != nullptr) {
++        return ctx->localai_pf->active ? ctx->localai_pf : nullptr;
++    }
++    init();
++    localai_pf_state * st = new localai_pf_state();
++    st->device = ctx->device;
++    st->cc     = ggml_cuda_info().devices[ctx->device].cc;
++    st->family_on.resize(families().size());
++    for (size_t k = 0; k < families().size(); ++k) {
++        const localai_pf_family & f = families()[k]->f;
++        st->family_on[k] = switch_enabled(f.cls, f.sw, f.name, f.device_ok, st->cc);
++        st->active = st->active || st->family_on[k];
++    }
++    st->provider_on.resize(providers().size());
++    for (size_t k = 0; k < providers().size(); ++k) {
++        const localai_pf_provider & p = providers()[k]->p;
++        st->provider_on[k] = switch_enabled(p.cls, p.sw, p.name, p.device_ok, st->cc);
++        st->active = st->active || st->provider_on[k];
++    }
++    ctx->localai_pf = st;
++    if (st->active && g_report_device < 0) {
++        g_report_device = st->device;
++    }
++    return st->active ? st : nullptr;
++}
++
++// the magic in the op params of an image scratch, next to the format
++constexpr int32_t PF_SCRATCH_MAGIC = 0x4c504631; // "LPF1"
++enum { PF_PARAM_MAGIC = 0, PF_PARAM_FORMAT = 1, PF_PARAM_FAMILY = 2 };
++
++// the image scratch graph_optimize linked to the anchor node, or nullptr
++ggml_tensor * linked_scratch(const ggml_tensor * anchor) {
++    ggml_tensor * s = (ggml_tensor *) anchor->extra;
++    if (s == nullptr || s->op != GGML_OP_NONE || s->type != GGML_TYPE_I8 || s->extra != anchor ||
++            ggml_get_op_params_i32(s, PF_PARAM_MAGIC) != PF_SCRATCH_MAGIC) {
++        return nullptr;
++    }
++    return s;
++}
++
++} // namespace
++
++void localai_pf_register(const localai_pf_family & family) {
++    GGML_ASSERT(g_registering && "localai_pf_register: call it from a localai_pf_family_<name>() listed in localai-pf-families.inc");
++    // MUL and GLU nodes carry upstream's convert scratch in extra; the framework links its scratch to the anchor's extra
++    GGML_ASSERT(family.anchor != GGML_OP_MUL && family.anchor != GGML_OP_GLU && family.anchor != GGML_OP_NONE);
++    GGML_ASSERT(family.match != nullptr && family.launch != nullptr && family.name != nullptr);
++    families().push_back(new family_entry(family));
++}
++
++void localai_pf_register_provider(const localai_pf_provider & provider) {
++    GGML_ASSERT(g_registering && "localai_pf_register_provider: call it from a localai_pf_family_<name>() listed in localai-pf-families.inc");
++    GGML_ASSERT(provider.run != nullptr && provider.name != nullptr);
++    providers().push_back(new provider_entry(provider));
++}
++
++int localai_pf_try_fuse(ggml_backend_cuda_context * ctx, ggml_cgraph * cgraph, const int i) {
++    localai_pf_state * st = state_of(ctx);
++    if (st == nullptr || ctx->curr_stream_no != 0) {
++        return 0;
++    }
++    ggml_tensor * node = cgraph->nodes[i];
++    for (size_t k = 0; k < families().size(); ++k) {
++        family_entry & e = *families()[k];
++        if (!st->family_on[k] || e.f.anchor != node->op) {
++            continue;
++        }
++        localai_pf_plan plan;
++        if (!e.f.match(cgraph, i, st->cc, &plan) || plan.nodes < 2) {
++            continue;
++        }
++
++        void * image = nullptr;
++        bool   pooled = false;
++        if (plan.nbytes > 0) {
++            if (const ggml_tensor * s = linked_scratch(node)) {
++                if (ggml_get_op_params_i32(s, PF_PARAM_FORMAT) == plan.format && ggml_nbytes(s) >= plan.nbytes) {
++                    image = s->data;
++                }
++            } else if (st->optimize_calls == 0) {
++                // a graph computed without the scheduler: the image comes from the pool until the end of graph_compute
++                image  = localai_pf_image_pool_alloc(*ctx, st, plan.nbytes);
++                pooled = true;
++            }
++        }
++
++        const int n = e.f.launch(*ctx, cgraph, i, plan, image);
++        if (n < 1) {
++            if (pooled) {
++                localai_pf_image_pool_release_last(st);
++            }
++            continue;
++        }
++        GGML_ASSERT(n == plan.nodes - 1);
++        if (image != nullptr) {
++            localai_pf_image_written(st, plan.image_src, image, plan.format, (int) k);
++        }
++        e.fired.fetch_add(1, std::memory_order_relaxed);
++        if (trace_on()) {
++            GGML_LOG_INFO("localai-pf: fired %s at %s (%s), %d nodes, image %s %zu bytes\n", e.f.name, node->name, ggml_op_name(node->op),
++                n + 1, image == nullptr ? "none" : pooled ? "pool" : "scratch", image == nullptr ? (size_t) 0 : plan.nbytes);
++        }
++        return n;
++    }
++    return 0;
++}
++
++void localai_pf_optimize(ggml_backend_cuda_context * ctx, ggml_cgraph * cgraph, ggml_backend_graph_optimize_params * params, const bool images) {
++    localai_pf_state * st = state_of(ctx);
++    if (st == nullptr) {
++        return;
++    }
++    st->optimize_calls++;
++
++    // links left from an earlier split of the same graph
++    for (int i = 0; i < cgraph->n_nodes; ++i) {
++        ggml_tensor * node = cgraph->nodes[i];
++        for (size_t k = 0; k < families().size(); ++k) {
++            if (st->family_on[k] && families()[k]->f.anchor == node->op) {
++                node->extra = nullptr;
++                break;
++            }
++        }
++    }
++    if (!images || params == nullptr || params->add_scratch == nullptr) {
++        return;
++    }
++
++    for (int i = 0; i < cgraph->n_nodes; ++i) {
++        ggml_tensor * node = cgraph->nodes[i];
++        for (size_t k = 0; k < families().size(); ++k) {
++            family_entry & e = *families()[k];
++            if (!st->family_on[k] || e.f.anchor != node->op) {
++                continue;
++            }
++            localai_pf_plan plan;
++            if (!e.f.match(cgraph, i, st->cc, &plan) || plan.nodes < 2) {
++                continue;
++            }
++            e.planned.fetch_add(1, std::memory_order_relaxed);
++            if (plan.nbytes > 0 && plan.last > i && plan.last < cgraph->n_nodes) {
++                ggml_tensor * s = params->add_scratch(params->user_data, plan.nbytes, node, cgraph->nodes[plan.last]);
++                ggml_set_op_params_i32(s, PF_PARAM_MAGIC,  PF_SCRATCH_MAGIC);
++                ggml_set_op_params_i32(s, PF_PARAM_FORMAT, plan.format);
++                ggml_set_op_params_i32(s, PF_PARAM_FAMILY, (int32_t) k);
++                s->extra    = node;
++                node->extra = s;
++            }
++            break;
++        }
++    }
++}
++
++int localai_pf_provide_impl(ggml_backend_cuda_context & ctx, ggml_tensor * dst) {
++    localai_pf_state * st = state_of(&ctx);
++    if (st == nullptr || ctx.curr_stream_no != 0) {
++        return -1;
++    }
++    for (size_t k = 0; k < providers().size(); ++k) {
++        provider_entry & e = *providers()[k];
++        if (!st->provider_on[k] || e.p.op != dst->op) {
++            continue;
++        }
++        const int r = e.p.run(ctx, dst);
++        if (r >= 0) {
++            e.fired.fetch_add(1, std::memory_order_relaxed);
++            if (trace_on()) {
++                GGML_LOG_INFO("localai-pf: provider %s ran %s (%s)\n", e.p.name, dst->name, ggml_op_name(dst->op));
++            }
++            return r;
++        }
++    }
++    return -1;
++}
++
++void localai_pf_note_image_read(localai_pf_state * st, const int family, const ggml_tensor * reader) {
++    if (family >= 0 && family < (int) families().size()) {
++        families()[family]->image_reads.fetch_add(1, std::memory_order_relaxed);
++    }
++    if (trace_on()) {
++        GGML_LOG_INFO("localai-pf: image read by %s (%s)\n", reader->name, ggml_op_name(reader->op));
++    }
++    GGML_UNUSED(st);
++}
++
++void localai_pf_end_compute(ggml_backend_cuda_context * ctx) {
++    if (ctx->localai_pf != nullptr) {
++        localai_pf_image_clear(ctx->localai_pf);
++    }
++}
++
++void localai_pf_free(localai_pf_state * state) {
++    if (state != nullptr) {
++        localai_pf_image_clear(state);
++    }
++    delete state;
++}
++
++static const char * class_name(const localai_pf_class cls) {
++    switch (cls) {
++        case LOCALAI_PF_EXACT:    return "exact";
++        case LOCALAI_PF_SHAPE:    return "shape";
++        case LOCALAI_PF_NUMERICS: return "numerics";
++    }
++    return "unknown";
++}
++
++const char * ggml_backend_localai_pf_report(void) {
++    init();
++    static std::mutex  mu;
++    static std::string out;
++    std::lock_guard<std::mutex> lock(mu);
++
++    const int dev = g_report_device >= 0 ? g_report_device : (ggml_cuda_info().device_count > 0 ? 0 : -1);
++    const int cc  = dev >= 0 ? ggml_cuda_info().devices[dev].cc : 0;
++    const int mode = framework_mode();
++
++    out  = "{\"api\":" + std::to_string(LOCALAI_PF_API);
++    out += ",\"mode\":\"";
++    out += mode < 0 ? "auto" : mode == 1 ? "on" : "off";
++    out += "\",\"device\":" + std::to_string(dev);
++    out += ",\"families\":[";
++    for (size_t k = 0; k < families().size(); ++k) {
++        const family_entry & e = *families()[k];
++        const bool on = dev >= 0 && switch_enabled(e.f.cls, e.f.sw, e.f.name, e.f.device_ok, cc);
++        out += k ? "," : "";
++        out += "{\"name\":\"" + std::string(e.f.name) + "\",\"kind\":\"family\",\"class\":\"" + class_name(e.f.cls) + "\"";
++        out += ",\"enabled\":" + std::string(on ? "true" : "false");
++        out += ",\"planned\":" + std::to_string(e.planned.load());
++        out += ",\"fired\":" + std::to_string(e.fired.load());
++        out += ",\"image_reads\":" + std::to_string(e.image_reads.load()) + "}";
++    }
++    for (size_t k = 0; k < providers().size(); ++k) {
++        const provider_entry & e = *providers()[k];
++        const bool on = dev >= 0 && switch_enabled(e.p.cls, e.p.sw, e.p.name, e.p.device_ok, cc);
++        out += families().empty() && k == 0 ? "" : ",";
++        out += "{\"name\":\"" + std::string(e.p.name) + "\",\"kind\":\"provider\",\"class\":\"" + class_name(e.p.cls) + "\"";
++        out += ",\"enabled\":" + std::string(on ? "true" : "false");
++        out += ",\"fired\":" + std::to_string(e.fired.load()) + "}";
++    }
++    out += "]}";
++    return out.c_str();
++}
++
++const char * localai_pf_report_state(const int device, std::string & detail) {
++    init();
++    const int cc = ggml_cuda_info().devices[device].cc;
++    bool usable = false;
++    std::string on, off;
++    for (const family_entry * e : families()) {
++        if (e->f.cls != LOCALAI_PF_EXACT || !GGML_CUDA_CC_IS_NVIDIA(cc) || (e->f.device_ok && !e->f.device_ok(cc))) {
++            continue;
++        }
++        usable = true;
++        std::string & list = switch_enabled(e->f.cls, e->f.sw, e->f.name, e->f.device_ok, cc) ? on : off;
++        list += list.empty() ? "" : ", ";
++        list += e->f.name;
++        if (e->planned.load() > 0 || e->fired.load() > 0) {
++            list += " (planned " + std::to_string(e->planned.load()) + ", fired " + std::to_string(e->fired.load()) + ")";
++        }
++    }
++    if (!usable) {
++        detail = "no exact fusion for this GPU";
++        return "not_used";
++    }
++    detail = "on: " + (on.empty() ? std::string("none") : on) + "; off: " + (off.empty() ? std::string("none") : off);
++    return on.empty() ? "off" : "on";
++}
+diff --git a/ggml/src/ggml-cuda/localai-pf-state.cuh b/ggml/src/ggml-cuda/localai-pf-state.cuh
+new file mode 100644
+index 0000000..59c82fb
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-pf-state.cuh
+@@ -0,0 +1,45 @@
++#pragma once
++
++// LocalAI 0134: the per-context state of the prefill framework, private to localai-pf-*.cu (see localai-pf.cuh).
++
++#include "localai-pf.cuh"
++
++#include <cstdint>
++#include <unordered_map>
++#include <vector>
++
++struct localai_pf_state {
++    int  device = 0;
++    int  cc     = 0;
++    bool active = false;               // a family or provider is on for this device
++    std::vector<bool> family_on;       // by registry index
++    std::vector<bool> provider_on;
++    int64_t optimize_calls = 0;        // 0: the graphs of this context are computed without the scheduler
++
++    // images written in the current graph_compute call, by the tensor they are an image of
++    struct image {
++        const void * data;
++        int32_t      format;
++        int64_t      nrows;
++        int64_t      ne0;
++        int          family;
++    };
++    std::unordered_map<const ggml_tensor *, image> written;
++
++    // images taken from the CUDA pool (graphs computed without the scheduler), freed at the end of graph_compute
++    struct pooled {
++        ggml_cuda_pool * pool;
++        void *           ptr;
++        size_t           size;
++    };
++    std::vector<pooled> pool;
++};
++
++// localai-pf-image.cu
++void * localai_pf_image_pool_alloc(ggml_backend_cuda_context & ctx, localai_pf_state * st, size_t nbytes);
++void   localai_pf_image_pool_release_last(localai_pf_state * st);
++void   localai_pf_image_written(localai_pf_state * st, const ggml_tensor * src, const void * data, int32_t format, int family);
++void   localai_pf_image_clear(localai_pf_state * st);
++
++// localai-pf-registry.cu
++void   localai_pf_note_image_read(localai_pf_state * st, int family, const ggml_tensor * reader);
+diff --git a/ggml/src/ggml-cuda/localai-pf.cuh b/ggml/src/ggml-cuda/localai-pf.cuh
+new file mode 100644
+index 0000000..e8c503c
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-pf.cuh
+@@ -0,0 +1,159 @@
++#pragma once
++
++// LocalAI: the prefill framework of the CUDA backend (patch 0134), API version 1.
++//
++// A registry of fusion families. A family matches a short run of graph nodes (its first node has the family's
++// anchor op), checks the shapes, types and device, and launches one kernel for the whole run. A family can also
++// write an "activation image": the input of the next quantized matmul in the layout that matmul reads (now the
++// q8_1 MMQ tiles), next to its float output, so the matmul skips its own quantize kernel.
++//
++// Where it hooks into upstream ggml-cuda (all hooks are one or two lines marked "LocalAI 0134"):
++//   H1 fusion.cu     top of ggml_cuda_try_fuse():     localai_pf_try_fuse()
++//   H2 ggml-cuda.cu  graph_optimize:                  localai_pf_optimize() reserves the image scratch
++//   H3 mmq.cu        dense quantize of src1:          localai_pf_image_lookup()
++//   H4 mmq.cu        MUL_MAT_ID quantize of src1:     localai_pf_image_gather()
++//   H5 ggml-cuda.cu  MUL_MAT, MUL_MAT_ID, GDN:        localai_pf_provide() (providers: whole-op kernels)
++//   H6 common.cuh    ggml_backend_cuda_context:       one opaque pointer, localai_pf
++//   H7 ggml-cuda.cu  end of graph_compute, destructor: localai_pf_end_compute(), localai_pf_free()
++//   H8 ggml-cuda.cu  get_proc_address:                ggml_backend_localai_pf_report (and a row in the 0090 report)
++//
++// Images live in a scratch that graph_optimize reserves through the scheduler (add_scratch), from the producer to
++// the last reader, the mechanism of upstream's convert scratch (#34122, [TAG_CONVERT_SCRATCH]). They are valid only
++// in the graph_compute call that wrote them. A graph computed without the scheduler (test-backend-ops) has no
++// graph_optimize: then the image comes from the CUDA pool and is freed at the end of graph_compute.
++//
++// Switches:
++//   LLAMA_LOCALAI_PREFILL_FUSION   auto (unset), 1/on, 0/off. The model option localai_prefill_fusion sets it.
++//                                  It covers the EXACT families only. auto runs the EXACT families that are marked
++//                                  auto_on, on the devices where the framework was measured (GB10, Thor).
++//   LLAMA_LOCALAI_PF_<NAME>        0/1 per family, for A/B runs only (no model option). Wins over the above.
++//   A NUMERICS family (it changes the output bits) does not follow LLAMA_LOCALAI_PREFILL_FUSION: it names its own
++//   env variable and model option in its switch, and the change that adds the family adds that option (Go table, C++ table,
++//   locales, docs, e2e), as for any other patch switch.
++//   LLAMA_LOCALAI_PF_TRACE=1       log each fire and each image read (stderr), for checks.
++//
++// A family file (localai-pf-fam-<name>.cu) defines one function `void localai_pf_family_<name>(void)` that calls
++// localai_pf_register(). prepare.sh lists the family files in localai-pf-families.inc, so the registry calls each
++// one; a static library would drop a file that nothing references. Families must assert LOCALAI_PF_API.
++
++#include "common.cuh"
++#include "common-context.cuh"
++#include "ggml-backend-impl.h"
++
++#include <cstdint>
++#include <string>
++
++#define LOCALAI_PF_API 1
++
++// exactness class
++enum localai_pf_class {
++    LOCALAI_PF_EXACT    = 0, // bit-identical to the unfused path in the same binary (PF_*_EXACT test cases)
++    LOCALAI_PF_SHAPE    = 1, // changes the batch shape only, like a different ubatch
++    LOCALAI_PF_NUMERICS = 2, // changes the rounding: its own switch and model option, KLD gate
++};
++
++// image formats. The q8_1 MMQ values follow upstream #34719 (GGML_CUDA_CONVERT_FORMAT_MMQ_Q8_1 + mmq_q8_1_ds_layout),
++// so the lookup can move onto upstream's ggml_cuda_convert_lookup once the pin carries it.
++enum localai_pf_format : int32_t {
++    LOCALAI_PF_FMT_NONE      = 0,
++    LOCALAI_PF_FMT_MMQ_Q8_1  = 1 << 16,                   // + mmq_q8_1_ds_layout: block_q8_1_mmq tiles of 128 values
++    LOCALAI_PF_FMT_MMQ_NVFP4 = LOCALAI_PF_FMT_MMQ_Q8_1 + 16, // reserved: FP4 MMQ tiles and column scales
++    LOCALAI_PF_FMT_I8_ROW    = LOCALAI_PF_FMT_MMQ_Q8_1 + 32, // reserved: int8 rows with a float scale per row
++};
++
++static inline int32_t localai_pf_fmt_mmq_q8_1(const int ds_layout) {
++    return LOCALAI_PF_FMT_MMQ_Q8_1 + ds_layout;
++}
++
++struct localai_pf_switch {
++    const char * env;     // LLAMA_LOCALAI_PF_<NAME> (EXACT: A/B only) or the family's own variable (NUMERICS)
++    const char * option;  // NUMERICS: its model option; EXACT: nullptr (they follow localai_prefill_fusion)
++    bool         auto_on; // on when the switch is auto, on the auto devices
++};
++
++// what a family's match found for the run of nodes at `first`
++struct localai_pf_plan {
++    int                 nodes     = 0;       // nodes the fused launch covers: first .. first + nodes - 1
++    const ggml_tensor * image_src = nullptr; // the tensor whose image the family writes (its readers' src1, or a view of it)
++    int32_t             format    = LOCALAI_PF_FMT_NONE;
++    size_t              nbytes    = 0;       // image size, 0: no image
++    int                 last      = -1;      // the last node that may read the image
++};
++
++struct localai_pf_family {
++    const char *      name;     // lower case, [a-z0-9_]; the A/B variable is LLAMA_LOCALAI_PF_<NAME upper case>
++    ggml_op           anchor;   // op of the first node: the dispatcher calls match() only there
++    localai_pf_class  cls;
++    localai_pf_switch sw;
++    int               priority; // higher first, among the families of one anchor
++    // the device can run the kernels (compute capability, from ggml_cuda_info())
++    bool (*device_ok)(int cc);
++    // the run at node i matches; fills the plan. Called by graph_optimize (to reserve the image) and before each launch.
++    bool (*match)(const ggml_cgraph * cgraph, int i, int cc, localai_pf_plan * plan);
++    // launches the fused kernel; image: where to write the image (plan.nbytes bytes), or nullptr. Returns the number
++    // of nodes after i it consumed (plan.nodes - 1), or -1 to decline (then the upstream path runs).
++    int (*launch)(ggml_backend_cuda_context & ctx, ggml_cgraph * cgraph, int i, const localai_pf_plan & plan, void * image);
++};
++
++// a provider computes one whole op (MUL_MAT, MUL_MAT_ID, GATED_DELTA_NET) with its own kernel
++struct localai_pf_provider {
++    const char *      name;
++    ggml_op           op;
++    localai_pf_class  cls;
++    localai_pf_switch sw;
++    int               priority;
++    bool (*device_ok)(int cc);
++    // returns -1: not taken, 0: computed dst, 1: computed dst and applied the weight scale (src scale 0)
++    int (*run)(ggml_backend_cuda_context & ctx, ggml_tensor * dst);
++};
++
++// registration, from a family file's localai_pf_family_<name>() (see above)
++void localai_pf_register(const localai_pf_family & family);
++void localai_pf_register_provider(const localai_pf_provider & provider);
++
++// ---- for family kernels: helpers over upstream internals, kept here so families compile across pin bumps ----
++
++// the tensor whose data a matmul's src1 reads: src1, or the source of a view/reshape of all of it
++const ggml_tensor * localai_pf_view_source(const ggml_tensor * t);
++
++// the dense full-MMQ path of ggml_cuda_mul_mat will run this MUL_MAT and quantize its src1 to q8_1 MMQ tiles
++bool localai_pf_mmq_dense_reads_q8_1(const ggml_tensor * mm, int cc);
++// the MMQ path of ggml_cuda_mul_mat_id will run this MUL_MAT_ID and quantize its src1 to q8_1 MMQ tiles
++bool localai_pf_mmq_id_reads_q8_1(const ggml_tensor * mm, int cc);
++// the mmq_q8_1_ds_layout the MMQ kernels of a weight type read
++int localai_pf_mmq_ds_layout(ggml_type type_src0);
++
++// bytes of a q8_1 MMQ image of nrows rows of ncols values (ncols % 512 == 0), with the padding a tile may read past the end
++size_t localai_pf_mmq_q8_1_nbytes(int64_t ncols, int64_t nrows);
++
++// the last node a fused reader at node j may still read its src1 from (it can write the dst of later nodes)
++int localai_pf_reader_chain_end(const ggml_cgraph * cgraph, int j);
++
++// ---- hooks, called from upstream files (see the list above) ----
++
++struct localai_pf_state;
++
++// H1: returns the number of nodes after i that a family consumed, 0 if none fired
++int  localai_pf_try_fuse(ggml_backend_cuda_context * ctx, ggml_cgraph * cgraph, int i);
++// H2: images allowed: graph_optimize does not reorder the nodes onto concurrent streams
++void localai_pf_optimize(ggml_backend_cuda_context * ctx, ggml_cgraph * cgraph, ggml_backend_graph_optimize_params * params, bool images);
++// H3: the image of src1 in a format, written in this graph_compute call, or nullptr
++const void * localai_pf_image_lookup(ggml_backend_cuda_context & ctx, const ggml_tensor * src1, int32_t format);
++// H4: MUL_MAT_ID: copy the image rows of src1 into the gathered MMQ src1 (the layout quantize_mmq_q8_1 writes with ids,
++// or with the token-to-slot scatter when inverse is set). Returns false if there is no image (then quantize as usual).
++bool localai_pf_image_gather(ggml_backend_cuda_context & ctx, const ggml_tensor * src1, int32_t format, const int32_t * ids_src1,
++                             bool inverse, int64_t n_expert_used, void * dst, int64_t ne11_flat, int64_t ne10_padded, cudaStream_t stream);
++// H5
++extern bool localai_pf_has_providers; // set once a provider registered
++int  localai_pf_provide_impl(ggml_backend_cuda_context & ctx, ggml_tensor * dst);
++static inline int localai_pf_provide(ggml_backend_cuda_context & ctx, ggml_tensor * dst) {
++    return localai_pf_has_providers ? localai_pf_provide_impl(ctx, dst) : -1;
++}
++// H7
++void localai_pf_end_compute(ggml_backend_cuda_context * ctx);
++void localai_pf_free(localai_pf_state * state);
++// H8: JSON {"api":1,"mode":"auto"|"on"|"off","families":[{"name","class","enabled","planned","fired","image_reads"}...]},
++// fresh on each call; for one device the name of the first CUDA device that ran a graph
++const char * ggml_backend_localai_pf_report(void);
++// the row of the 0090 patch report: state on/off/not_used and a detail line
++const char * localai_pf_report_state(int device, std::string & detail);
+diff --git a/ggml/src/ggml-cuda/mm.cu b/ggml/src/ggml-cuda/mm.cu
+index 8221824..a15e742 100644
+--- a/ggml/src/ggml-cuda/mm.cu
++++ b/ggml/src/ggml-cuda/mm.cu
+@@ -2,6 +2,7 @@
+ #include "common-context.cuh"
+ #include "mm.cuh"
+ #include "localai-hc-norm.cuh"
++#include "localai-pf.cuh" // LocalAI 0134
+ #include "localai-int8-dense.cuh" // LocalAI: int8 dense projections (0122)
+ #include "convert.cuh"
+ #include "fp8.cuh"
+@@ -437,6 +438,7 @@ static bool ggml_cuda_mul_mat_cublas(ggml_backend_cuda_context & ctx, const ggml
+ // so the caller can skip the separate ggml_cuda_op_mul_mat_scale pass
+ static bool ggml_cuda_mul_mat(ggml_backend_cuda_context & ctx, const ggml_tensor * src0, const ggml_tensor * src1, ggml_tensor * dst) {
+     GGML_TENSOR_BINARY_OP_LOCALS
++    if (const int pf = localai_pf_provide(ctx, dst); pf >= 0) { return pf == 1; } // LocalAI 0134: providers
+ 
+     // LocalAI 0097: src1 is the norm output of a hyper-connection mix that was never written
+     if (ctx.hc_norm.pending && ggml_cuda_hc_norm_mul_mat(ctx, src0, src1, dst)) {
+@@ -573,6 +575,7 @@ bool ggml_cuda_mul_mat_id_needs_sync(const ggml_tensor * dst, const int cc) {
+ 
+ // returns true if a scaled matmul applied its weight scale in-kernel (mmvq/mmq epilogue fold)
+ static bool ggml_cuda_mul_mat_id(ggml_backend_cuda_context & ctx, ggml_tensor * dst) {
++    if (const int pf = localai_pf_provide(ctx, dst); pf >= 0) { return pf == 1; } // LocalAI 0134: providers
+     const ggml_tensor * src0 = dst->src[0];
+     const ggml_tensor * src1 = dst->src[1];
+     const ggml_tensor * ids  = dst->src[2];
+diff --git a/ggml/src/ggml-cuda/mmq.cu b/ggml/src/ggml-cuda/mmq.cu
+index 00b47dd..6ee2164 100644
+--- a/ggml/src/ggml-cuda/mmq.cu
++++ b/ggml/src/ggml-cuda/mmq.cu
+@@ -5,6 +5,7 @@
+ #include "localai-glue.cuh" // LocalAI 0125
+ #include "localai-rdna35-q6k.cuh" // LocalAI: patch 0040
+ #include "localai-moe-group-range.cuh" // LocalAI: patch 0121
++#include "localai-pf.cuh" // LocalAI 0134
+ #include "quantize.cuh"
+ #include "mmid.cuh"
+ 
+@@ -411,11 +412,14 @@ bool ggml_cuda_mul_mat_q(
+             src1_scale.alloc(ne13*ne12*ne11 + J_best-1); // Needs to be padded for unconditional memory access.
+         }
+ 
++        // LocalAI 0134: the producer of src1 may have written its q8_1 MMQ image (prefill framework)
++        const void * pf_img = hc_norm || use_native_fp4 ? nullptr : localai_pf_image_lookup(ctx, src1, localai_pf_fmt_mmq_q8_1(mmq_get_q8_1_ds_layout(src0->type)));
+         {
+             const int64_t s11 = src1->nb[1] / ts_src1;
+             const int64_t s12 = src1->nb[2] / ts_src1;
+             const int64_t s13 = src1->nb[3] / ts_src1;
+-            if (hc_norm && hc_norm->q8_ready) {
++            if (pf_img) {
++            } else if (hc_norm && hc_norm->q8_ready) {
+                 // LocalAI 0116: the hc_post kernel before the norm quantised the stream already
+                 GGML_ASSERT(!use_native_fp4 && ne12 == 1 && ne13 == 1 && ne10 == ne10_padded);
+             } else if (glue_q8 != nullptr) {
+@@ -469,7 +473,7 @@ bool ggml_cuda_mul_mat_q(
+         const int64_t s13 = ne12*s12;
+ 
+         const mmq_args args = {
+-            src0_d, src0->type, (const int *) (hc_norm && hc_norm->q8_ready ? hc_norm->q8 : glue_q8 ? glue_q8 : keep_q8 ? keep_q8 : (const void *) src1_q8_1.ptr), nullptr, nullptr, dst_d, dst->type,
++            src0_d, src0->type, (const int *) (pf_img ? pf_img : hc_norm && hc_norm->q8_ready ? hc_norm->q8 : glue_q8 ? glue_q8 : keep_q8 ? keep_q8 : (const void *) src1_q8_1.ptr), nullptr, nullptr, dst_d, dst->type,
+             src0->type == GGML_TYPE_NVFP4 && use_native_fp4 ? src1_scale.ptr : nullptr,
+             ne00, ne01, ne1, s01, ne11, s1,
+             ne02, ne12, s02, s12, s2,
+@@ -534,7 +538,9 @@ bool ggml_cuda_mul_mat_q(
+     const int64_t ne12_flat = 1;
+     const int64_t ne13_flat = 1;
+ 
+-    {
++    // LocalAI 0134: the producer of src1 may have written its q8_1 MMQ image (prefill framework): gather its rows
++    if (use_native_fp4 || !localai_pf_image_gather(ctx, src1, localai_pf_fmt_mmq_q8_1(mmq_get_q8_1_ds_layout(src0->type)), ids_src1.get(),
++                                                   dedup_bcast, n_expert_used, src1_q8_1.get(), ne11_flat, ne10_padded, stream)) {
+         const int64_t s11 = src1->nb[1] / ts_src1;
+         const int64_t s12 = src1->nb[2] / ts_src1;
+         const int64_t s13 = src1->nb[3] / ts_src1;

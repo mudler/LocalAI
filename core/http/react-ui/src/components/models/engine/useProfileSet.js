@@ -13,7 +13,7 @@ export const NOW = '__now'
 // is the drafting mode the values show, for profiles that pick one.
 export function useProfileSet({
   t, set, schema, values, kind, profiles, onPick, readOnly, estimates, hasEstimate,
-  customInChoice = false, memory = 0, fraction = 1, noMemory = false, mode, showNote = null,
+  customInChoice = false, customWords = '', memory = 0, fraction = 1, noMemory = false, mode, showNote = null,
 }) {
   const [customPicked, setCustomPicked] = useState(false)
   const held = readProfile(schema, values, { set, kind, mode })
@@ -39,7 +39,7 @@ export function useProfileSet({
   const rows = profiles.map(p => ({ id: p.id, name: name(p), short: short(p), text: text(p), line: line(p), profile: p }))
   if (customInChoice || current === CUSTOM_PROFILE) {
     const custom = t('engineSettings.quick.custom')
-    const customText = t('engineSettings.quick.customText')
+    const customText = customWords || t('engineSettings.quick.customText')
     rows.push({ id: CUSTOM_PROFILE, name: custom, short: custom, text: customText, line: customText })
   }
 

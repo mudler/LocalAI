@@ -107,7 +107,7 @@
       "notApplied": "Uygulanmadı",
       "previewStart": "Dosyanın ilk kısmı.",
       "pageNoDownload": "İnternet sayfaları indirmeye sunulmaz.",
-"pageSealed": "Bu dosya indirilemez ve önizlenemez.",
+      "pageSealed": "Bu dosya indirilemez ve önizlenemez.",
       "downloadButton": "İndir",
       "downloadFile": "{{name}} dosyasını indir",
       "review": "İncele ve onayla",
@@ -1071,6 +1071,9 @@
       "args": "Argümanlar",
       "argsHelp": "Satır başına bir argüman.",
       "signIn": "Giriş",
+      "oauthScopes": "OAuth kapsamları",
+      "oauthHint": "Otomatik kurulum için iki alanı da boş bırakın. Bağlan seçeneği sunucuyu kaydeder ve sağlayıcının giriş sayfasını açar.",
+      "oauthReplace": "OAuth ile kaydetmek mevcut belirteci ve başlıkları değiştirir.",
       "signInHelp": "Yalnızca sunucu bir anahtar istiyorsa.",
       "envIntro": "Komutun alacağı değişkenler, örneğin bir API anahtarı.",
       "token": "Bearer token",
@@ -1149,7 +1152,7 @@
       "left": "İçe aktarılmayan sunucular bu tarayıcıda kalır."
     },
     "plugin": {
-      "tag": "Plugin: {{name}}",
+      "tag": "Eklenti: {{name}}",
       "switch": "{{name}}, {{plugin}} plugin'iyle birlikte açılır ve kapanır",
       "title": "{{name}} plugin'i tarafından yönetiliyor",
       "body": "Bu bağlayıcıyı plugin oluşturdu ve plugin'i kapattığında kaldırır. Burada değiştiremezsin.",
@@ -1600,7 +1603,8 @@
       "dashboard": "Pano",
       "knowledge": "Bilgi",
       "voice_profile": "Ses profili",
-      "plugin": "Plugin"
+      "plugin": "Plugin",
+      "delivery": "Teslim yeri"
     },
     "scope": {
       "user": "Tüm sohbetlerin",
@@ -1657,10 +1661,12 @@
     },
     "why": {
       "expired": "Bir günden fazla bekledi. Hiçbir şey kaydedilmedi.",
-      "stale": "Dosya bu önerildikten sonra değişti, bu yüzden hiçbir şey kaydedilmedi."
+      "stale": "Dosya bu önerildikten sonra değişti, bu yüzden hiçbir şey kaydedilmedi.",
+      "staleDelivery": "Bu öneriden sonra hedefler değişti, bu yüzden hiçbir şey kaydedilmedi."
     },
     "askAgain": "Yeniden iste",
     "askAgainText": "Lütfen bu değişikliği yeniden öner, dosya o zamandan beri değişti: {{summary}} ({{target}})",
+    "askAgainDeliveryText": "Lütfen bu değişikliği yeniden önerin: {{summary}}",
     "announce": {
       "applied": "Değişiklik uygulandı.",
       "dismissed": "Değişiklik reddedildi.",
@@ -1714,6 +1720,45 @@
       "source": "Kaynak",
       "ref": "Dal veya etiket",
       "marketplace": "Pazar yeri kimliği"
+    },
+    "delivery": {
+      "help": "Onaylayana kadar hiçbir şey değişmez.",
+      "title": {
+        "add": "{{addon}} mesajları {{place}} yerine gönderilsin mi?",
+        "remove": "{{addon}} mesajlarının {{place}} yerine gönderilmesi durdurulsun mu?",
+        "answer": "{{place}} yerinde {{addon}} mesajlarını kimin yanıtlayabileceği {{old}} yerine {{new}} olsun mu?"
+      },
+      "addon": "Eklenti",
+      "place": "Yer",
+      "before": "Şimdi",
+      "after": "Sonra",
+      "answer": "Kim yanıtlayabilir",
+      "none": "Yer yok",
+      "another": "Başka bir yer seç",
+      "cancel": "İptal",
+      "answers": {
+        "me": "Yalnızca siz",
+        "verified": "Doğrulanmış kişiler",
+        "everyone": "Sohbetteki herkes"
+      },
+      "type": {
+        "own": "Sohbetiniz",
+        "direct": "Doğrudan sohbet",
+        "chat": "Bir kanal",
+        "inbox": "LocalAI bildirimleri"
+      },
+      "who": {
+        "me": "yalnızca siz",
+        "verified": "doğrulanmış kişiler",
+        "everyone": "sohbetteki herkes"
+      },
+      "warn": {
+        "readers": "Doğrulamadığınız kişiler dahil o sohbetteki herkes bunları okuyabilir.",
+        "any": "{{addon}} oraya her türlü mesajını gönderebilir.",
+        "everyone": "Herkes seçilirse her üye sizin adınıza iş onaylayabilir.",
+        "still": "{{addon}} ayarları yine de oraya veya başka bir yere gönderebilir.",
+        "stillDefault": "{{bots}}, {{addon}} için varsayılan bağlantıdır ve mesajlarını almaya devam eder. Eklentinin kendi ayarları yine de oraya veya başka bir yere gönderebilir."
+      }
     }
   },
   "proposalsPage": {

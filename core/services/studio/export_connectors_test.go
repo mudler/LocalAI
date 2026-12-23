@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
+	"github.com/mudler/LocalAI/core/services/studio/session"
 	"github.com/mudler/LocalAI/core/services/studio/store"
 	"github.com/mudler/LocalAI/core/services/workerctl"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
@@ -85,4 +86,23 @@ func (s *Service) WaitingGrantsForTest(chat string) int {
 	s.access.mu.Lock()
 	defer s.access.mu.Unlock()
 	return len(s.access.waiting[chat])
+}
+
+// SealTokenForTest seals a token as a stored binding holds it.
+func (c *Connectors) SealTokenForTest(ctx context.Context, b connectors.Binding, token string) ([]byte, error) {
+	s, err := c.sealerFor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return s.Seal(connectors.AAD(b.ID, b.Owner), []byte(token))
+}
+
+// PlacesKeyForTest is placesKey for the specs.
+func (c *Connectors) PlacesKeyForTest(ctx context.Context, b connectors.Binding) (string, bool) {
+	return c.placesKey(ctx, b)
+}
+
+// ReportToParentForTest brings the result of a sub-agent to a chat.
+func (s *Service) ReportToParentForTest(ctx context.Context, user, conv, title, result string) error {
+	return s.reportToParent(ctx, principal(user), conv, session.Message{Text: subAgentFinished(title, result)})
 }

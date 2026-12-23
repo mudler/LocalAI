@@ -97,13 +97,14 @@ var _ = Describe("Route auth coverage", func() {
 		// importing the production registry, so drift in either direction fails.
 		expectedPublicRoutes := map[routePattern]struct{}{
 			// Discovery used before clients have credentials.
-			{method: http.MethodGet, path: "/.well-known/localai.json"}: {},
-			{method: http.MethodGet, path: "/api/instructions"}:         {},
-			{method: http.MethodGet, path: "/api/instructions/:name"}:   {},
-			{method: http.MethodGet, path: "/swagger"}:                  {},
-			{method: http.MethodGet, path: "/swagger/"}:                 {},
-			{method: http.MethodGet, path: "/swagger/index.html"}:       {},
-			{method: http.MethodGet, path: "/swagger/*"}:                {},
+			{method: http.MethodGet, path: "/.well-known/localai.json"}:            {},
+			{method: http.MethodGet, path: "/.well-known/localai-mcp-client.json"}: {},
+			{method: http.MethodGet, path: "/api/instructions"}:                    {},
+			{method: http.MethodGet, path: "/api/instructions/:name"}:              {},
+			{method: http.MethodGet, path: "/swagger"}:                             {},
+			{method: http.MethodGet, path: "/swagger/"}:                            {},
+			{method: http.MethodGet, path: "/swagger/index.html"}:                  {},
+			{method: http.MethodGet, path: "/swagger/*"}:                           {},
 
 			// Orchestrator health probes.
 			{method: http.MethodGet, path: "/healthz"}: {},

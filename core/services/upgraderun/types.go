@@ -185,12 +185,14 @@ type Item struct {
 	// run was requested (for an add-on the digest of its candidate). A later
 	// change of the target fails the item as stale instead of installing
 	// something nobody looked at.
-	ExpectedTo  string      `json:"expected_to,omitempty"`
-	Phase       Phase       `json:"phase"`
-	Progress    int         `json:"progress"`
-	Message     string      `json:"message,omitempty"`
-	ErrorKey    string      `json:"error_key,omitempty"`
-	Error       string      `json:"error,omitempty"`
+	ExpectedTo string `json:"expected_to,omitempty"`
+	Phase      Phase  `json:"phase"`
+	Progress   int    `json:"progress"`
+	Message    string `json:"message,omitempty"`
+	ErrorKey   string `json:"error_key,omitempty"`
+	Error      string `json:"error,omitempty"`
+	// Resolved is derived for the reader. The recorded phase and error remain historical.
+	Resolved    bool        `json:"resolved,omitempty"`
 	Retryable   bool        `json:"retryable"`
 	Cancellable bool        `json:"cancellable"`
 	JobID       string      `json:"job_id,omitempty"`

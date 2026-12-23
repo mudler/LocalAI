@@ -77,7 +77,7 @@
         "metric": "Metrica",
         "chats": "Ultime chat",
         "page": "Pagina",
-        "addon": "Add-on"
+        "addon": "Componente aggiuntivo"
       },
       "left": "{{count}} rimanenti",
       "fromChats": "dalle chat",
@@ -307,6 +307,10 @@
           "label": "Sfondo delle chat",
           "help": "Un colore, un gradiente o un'immagine dei tuoi file dietro le tue chat. Le altre pagine restano come sono."
         },
+        "pageBackground": {
+          "label": "Altre pagine",
+          "help": "Ovunque tranne nella Home e nella chat."
+        },
         "look": {
           "label": "Aspetto",
           "help": "Carattere, angoli, messaggi e codice, da elenchi fissi."
@@ -329,7 +333,12 @@
     "details": "Dettagli",
     "bg": {
       "kind": "Tipo di sfondo",
+      "shape": "Forma",
+      "linear": "Lineare",
+      "radial": "Radiale",
+      "grain": "Grana {{n}}%",
       "kinds": {
+        "theme": "Tema",
         "none": "Nessuno",
         "color": "Colore",
         "gradient": "Gradiente",
@@ -391,7 +400,8 @@
         "group": "gruppo",
         "page": "pagina",
         "chat": "chat",
-        "url": "collegamento"
+        "url": "collegamento",
+        "addon": "add-on"
       },
       "add": {
         "page": "Pagina",
@@ -713,7 +723,11 @@
   "tabs": {
     "shared": "Condivisi",
     "trashCount_one": "{{count}} elemento nel Cestino",
-    "trashCount_other": "{{count}} elementi nel Cestino"
+    "trashCount_other": "{{count}} elementi nel Cestino",
+    "label": "Visualizzazioni",
+    "files": "File",
+    "trash": "Cestino",
+    "history": "Cronologia"
   },
   "trash": {
     "loadMore": "Carica altri",
@@ -820,8 +834,6 @@
     "noText": "Questo file non ha testo da mostrare.",
     "slide": "Diapositiva {{n}}",
     "notes": "Note del relatore",
-    "pdfTitle": "PDF {{name}}",
-    "pdfFallback": "Se il PDF non si vede qui, scaricalo.",
     "htmlTitle": "Anteprima di {{name}}",
     "imageFailed": "Impossibile mostrare l’immagine.",
     "zoomIn": "Mostra a grandezza reale",
@@ -834,7 +846,8 @@
     "officeTooLarge": "Questo file supera {{size}} ed è troppo grande per essere disegnato, quindi viene mostrato il testo.",
     "slideOf": "Diapositiva {{n}} di {{total}}",
     "prevSlide": "Diapositiva precedente",
-    "nextSlide": "Diapositiva successiva"
+    "nextSlide": "Diapositiva successiva",
+    "expand": "Schermo intero"
   },
   "managed": {
     "group": "Gestite da LocalAI",
@@ -981,7 +994,9 @@
     "everywhere": "Cerca “{{query}}” in tutti i file",
     "everywhereShort": "Cerca in tutti i file",
     "noMatch": "Niente in questa cartella corrisponde a “{{query}}”.",
-    "clear": "Rimuovi il filtro"
+    "clear": "Rimuovi il filtro",
+    "label": "Cerca nei tuoi file",
+    "none": "Nessun risultato."
   },
   "emptyHome": {
     "title": "I tuoi file sono qui"
@@ -1318,5 +1333,20 @@
   "projectMark": {
     "open": "Apri il progetto {{name}}"
   },
-  "extracting": "Estrazione in corso…"
+  "extracting": "Estrazione in corso…",
+  "title": "File",
+  "home": "Home",
+  "breadcrumb": "Percorso della cartella",
+  "upload": "Carica",
+  "newFolder": "Nuova cartella",
+  "folderName": "Nome della cartella",
+  "download": "Scarica",
+  "rename": "Rinomina",
+  "delete": "Sposta nel Cestino",
+  "dismiss": "Ignora",
+  "history": {
+    "empty": "Ancora nessuna modifica.",
+    "undo": "Annulla",
+    "agent": "chat"
+  }
 }

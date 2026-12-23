@@ -89,7 +89,31 @@ or image token breakdowns.
 
 `input` accepts a text string or an array of user messages. Each message has
 `role: "user"`, optional `type: "message"`, and `content`. Content accepts a
-string or an array of `input_text` and `input_image` parts:
+string or an array of `input_text`, `input_json`, and `input_image` parts.
+Question `instructions` accept a string or a nonempty array of `input_text`
+and `input_json` parts. Images are supported only in message content.
+
+For example, this request asks about a structured order record.
+
+```json
+{
+  "model": "julia-1-llama-cpp",
+  "input": [{
+    "role": "user",
+    "content": [{"type": "input_json", "data": [{"status": "refunded"}]}]
+  }],
+  "questions": [{
+    "type": "predicate",
+    "instructions": [{"type": "input_text", "text": "The order was refunded."}]
+  }]
+}
+```
+
+An `input_json` part requires a `data` object or an array of objects.
+LocalAI renders each payload as compact JSON and joins it with neighboring
+text parts in order, separated by newlines.
+
+An image request can combine text and an inline image.
 
 ```json
 {

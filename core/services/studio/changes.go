@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -64,6 +65,7 @@ type Changes struct {
 	store proposals.Store
 	gate  proposals.Gate
 	kinds *proposals.Kinds
+	once  sync.Mutex
 }
 
 func newChanges(s *Service) (*Changes, error) {
@@ -172,6 +174,27 @@ func cleanSummary(s string) string {
 		s = string([]rune(s)[:maxSummaryRunes])
 	}
 	return s
+}
+
+// proposeOnce is Propose, except that a change that already waits, asked for
+// in the same place with the same content, is returned instead of stored
+// again, and repeat is true. It does not count against the hourly limit.
+func (c *Changes) proposeOnce(ctx context.Context, in ProposeInput) (p contract.ChangeProposal, repeat bool, err error) {
+	// Two calls of one answer may run at once.
+	c.once.Lock()
+	defer c.once.Unlock()
+	waiting, err := c.store.List(ctx, principal(in.User), contract.ProposalPending)
+	if err != nil {
+		return p, false, err
+	}
+	now := c.s.now()
+	for _, w := range waiting {
+		if string(w.Kind) == in.Kind && w.Content == in.Content && w.Source == in.Source && w.Proposer == "" && now.Before(w.Expires) {
+			return w, true, nil
+		}
+	}
+	p, err = c.Propose(ctx, in)
+	return p, false, err
 }
 
 // Propose stores a proposal. It changes no file.
@@ -351,6 +374,9 @@ func (c *Changes) prepare(ctx context.Context, kind proposals.Kind, p contract.C
 		return nil
 	}
 	if err := kind.Dest.Prepare(ctx, proposals.ApplyInput{Owner: p.Owner, Proposal: p}); err != nil {
+		if errors.Is(err, ErrTargetChanged) {
+			return err
+		}
 		return fmt.Errorf("%w: %s", ErrBadChange, err)
 	}
 	return nil
@@ -549,6 +575,9 @@ func (c *Changes) confirm(ctx context.Context, user, id string, edited *string) 
 		return contract.ChangeProposal{}, fmt.Errorf("%w: this server no longer offers %s changes", ErrBadChange, p.Kind)
 	}
 	orig := p.Content
+	if edited != nil && kind.Name == contract.ChangeDelivery {
+		return contract.ChangeProposal{}, fmt.Errorf("%w: a delivery change cannot be edited; ask for another place", ErrBadChange)
+	}
 	if edited != nil {
 		switch {
 		case len(*edited) > kind.Limit():
@@ -658,6 +687,11 @@ func (c *Changes) confirmExternal(ctx context.Context, owner string, p contract.
 		return contract.ChangeProposal{}, err
 	}
 	if err := c.prepare(ctx, kind, p); err != nil {
+		if errors.Is(err, ErrTargetChanged) {
+			if won, _ := c.store.Settle(ctx, owner, p.ID, contract.ProposalPending, contract.ProposalStale, c.s.now().UTC(), 0); won {
+				c.audit(ctx, proposals.ActionStale, p, 0, "")
+			}
+		}
 		return contract.ChangeProposal{}, err
 	}
 	won, err := c.store.Settle(ctx, owner, p.ID, contract.ProposalPending, contract.ProposalApplied, c.s.now().UTC(), 0)

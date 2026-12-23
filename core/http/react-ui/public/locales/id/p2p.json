@@ -8,6 +8,7 @@
     "devices": "Perangkat dan undangan",
     "federation": "Federasi",
     "settings": "Pengaturan",
+    "groups": "Grup",
     "sharing": "Sharing"
   },
   "mode": {
@@ -181,7 +182,7 @@
       },
       "openRelay": {
         "title": "Undangan ini menyebut relay terbuka.",
-        "body": "Siapa pun dapat memakai {{relay}}, dan relay itu mungkin membatasi kecepatan setiap koneksi."
+        "body": "Relay terbuka dapat membawa trafik terenkripsi atau membantu membuat koneksi langsung. Dalam kedua kasus, ia dapat melihat perangkat yang terhubung."
       },
       "noPublic": {
         "title": "Server ini tidak punya alamat publik.",
@@ -412,7 +413,7 @@
       "inFlightNote": "Permintaan berjalan adalah permintaan server ini. Setiap server dalam klaster menghitung miliknya sendiri.",
       "col": {
         "instance": "Instans",
-        "peer": "Peer ID",
+        "peer": "ID Peer",
         "path": "Jalur",
         "inFlight": "Berjalan",
         "models": "Model"
@@ -445,59 +446,6 @@
       "membersHint": "Pilih model yang sama di dua instans atau lebih.",
       "noModels": "Belum ada instans yang punya model. Tambahkan remote dulu di Model, Remote.",
       "save": "Simpan"
-    }
-  },
-  "folders": {
-    "title": "Folder yang Anda bagikan",
-    "note": "Instans yang dipasangkan dapat membaca folder ini, hanya baca. Mencabut berbagi langsung menutup akses.",
-    "add": "Bagikan folder",
-    "loadFailed": "Folder yang dibagikan tidak dapat dimuat.",
-    "failed": "Permintaan gagal: {{message}}",
-    "empty": {
-      "title": "Tidak ada folder yang dibagikan",
-      "body": "Bagikan folder dari jalur data ke instans yang dipasangkan. Mereka hanya dapat membacanya."
-    },
-    "col": {
-      "name": "Nama",
-      "path": "Folder",
-      "audience": "Dibagikan ke"
-    },
-    "audience": {
-      "all": "Semua instans yang dipasangkan",
-      "some": "{{count}} dipilih"
-    },
-    "form": {
-      "title": "Bagikan folder",
-      "name": "Nama",
-      "namePlaceholder": "Catatan proyek",
-      "path": "Folder",
-      "pathPlaceholder": "docs",
-      "pathHint": "Folder di dalam jalur data, misalnya docs. Dibagikan hanya baca.",
-      "create": "Bagikan",
-      "created": "Membagikan {{name}}"
-    },
-    "revoke": {
-      "action": "Cabut",
-      "title": "Cabut {{name}}?",
-      "body": "Instans yang dipasangkan langsung kehilangan akses dan transfer yang berjalan berhenti. File yang sudah di-cache tetap di sisi mereka sampai di-unmount.",
-      "confirm": "Cabut berbagi",
-      "done": "{{name}} dicabut"
-    },
-    "remote": {
-      "title": "Dibagikan kepada Anda",
-      "note": "Folder yang dibagikan instans terpasang ke instans ini. Mount satu untuk membacanya, hanya baca, di File. File diambil saat dibuka dan disimpan di cache lokal.",
-      "empty": {
-        "title": "Tidak ada yang dibagikan kepada Anda",
-        "body": "Instans yang dipasangkan menampilkan folder yang mereka bagikan di sini."
-      },
-      "offline": "Offline",
-      "relayed": "Lewat relay: unduhan memerlukan koneksi langsung",
-      "mount": "Mount",
-      "unmount": "Unmount",
-      "mounted": "Ter-mount",
-      "noShares": "Tidak membagikan apa pun kepada Anda",
-      "mountedToast": "{{name}} di-mount",
-      "unmountedToast": "{{name}} di-unmount"
     }
   },
   "grant": {
@@ -592,6 +540,120 @@
       "open": "Ganti nama",
       "title": "Ganti nama ponsel",
       "save": "Simpan"
+    }
+  },
+  "groups": {
+    "title": "Grup berbagi",
+    "loadFailed": "Tidak dapat membaca grup berbagi.",
+    "note": "Grup berbagi adalah kumpulan bernama berisi perangkat yang dipasangkan dan akun lokal, misalnya keluarga Anda. Setiap anggota melihat sumber daya yang dibagikan ke grup. Ini bukan grup federasi, yang melayani satu nama model dari beberapa instans.",
+    "new": "Grup baru",
+    "edit": "Ubah",
+    "delete": "Hapus",
+    "created": "Grup {{name}} dibuat.",
+    "saved": "Grup {{name}} disimpan.",
+    "deleted": "Grup {{name}} dihapus.",
+    "deleteTitle": "Hapus {{name}}?",
+    "deleteBody": "Anggotanya tidak lagi melihat apa yang hanya dibagikan oleh grup ini. Perangkat, akun, dan sumber daya tetap ada.",
+    "deleteConfirm": "Hapus grup",
+    "empty": {
+      "title": "Belum ada grup berbagi",
+      "body": "Buat grup dari perangkat yang dipasangkan, lalu pilih apa yang dibagikan kepadanya."
+    },
+    "list": {
+      "title": "Grup",
+      "caption": "Grup berbagi beserta anggotanya",
+      "col": {
+        "name": "Nama",
+        "members": "Perangkat",
+        "people": "Orang",
+        "shares": "Dibagikan",
+        "actions": "Tindakan"
+      },
+      "noMembers": "Tidak ada perangkat",
+      "noPeople": "Tidak ada",
+      "unpaired": "Tidak lagi dipasangkan: tidak melihat apa pun",
+      "unpairedShort": "tidak dipasangkan"
+    },
+    "kind": {
+      "remote": "Remote",
+      "federation": "Grup federasi",
+      "folder": "Folder",
+      "agent": "Agen"
+    },
+    "matrix": {
+      "title": "Apa yang dibagikan dan kepada siapa",
+      "note": "Centang sel untuk membagikan sumber daya ke grup. Anggota melihatnya di instans mereka.",
+      "caption": "Sumber daya menurut grup berbagi",
+      "resource": "Sumber daya",
+      "empty": "Belum ada yang bisa dibagikan. Tambahkan remote atau grup federasi terlebih dahulu.",
+      "cell": "Bagikan {{resource}} ke {{group}}",
+      "changeFailed": "Tidak dapat mengubah pembagian: {{message}}"
+    },
+    "sheet": {
+      "newTitle": "Grup berbagi baru",
+      "editTitle": "Ubah grup berbagi",
+      "description": "Pilih siapa yang termasuk dalam grup.",
+      "save": "Simpan",
+      "name": "Nama",
+      "namePlaceholder": "Keluarga",
+      "members": "Perangkat yang dipasangkan ({{count}})",
+      "membersHint": "Perangkat ini melihat apa yang dibagikan grup.",
+      "noDevices": "Belum ada perangkat yang dipasangkan. Pasangkan perangkat terlebih dahulu.",
+      "people": "Akun lokal ({{count}})",
+      "peopleHint": "Orang di instans ini yang termasuk dalam grup."
+    }
+  },
+  "folders": {
+    "title": "Folder yang Anda bagikan",
+    "note": "Instans yang dipasangkan dapat membaca folder ini, hanya baca. Mencabut berbagi langsung menutup akses.",
+    "add": "Bagikan folder",
+    "loadFailed": "Folder yang dibagikan tidak dapat dimuat.",
+    "failed": "Permintaan gagal: {{message}}",
+    "empty": {
+      "title": "Tidak ada folder yang dibagikan",
+      "body": "Bagikan folder dari jalur data ke instans yang dipasangkan. Mereka hanya dapat membacanya."
+    },
+    "col": {
+      "name": "Nama",
+      "path": "Folder",
+      "audience": "Dibagikan ke"
+    },
+    "audience": {
+      "all": "Semua instans yang dipasangkan",
+      "some": "{{count}} dipilih"
+    },
+    "form": {
+      "title": "Bagikan folder",
+      "name": "Nama",
+      "namePlaceholder": "Catatan proyek",
+      "path": "Folder",
+      "pathPlaceholder": "docs",
+      "pathHint": "Folder di dalam jalur data, misalnya docs. Dibagikan hanya baca.",
+      "create": "Bagikan",
+      "created": "Membagikan {{name}}"
+    },
+    "revoke": {
+      "action": "Cabut",
+      "title": "Cabut {{name}}?",
+      "body": "Instans yang dipasangkan langsung kehilangan akses dan transfer yang berjalan berhenti. File yang sudah di-cache tetap di sisi mereka sampai di-unmount.",
+      "confirm": "Cabut berbagi",
+      "done": "{{name}} dicabut"
+    },
+    "remote": {
+      "title": "Dibagikan kepada Anda",
+      "note": "Folder yang dibagikan instans terpasang ke instans ini. Mount satu untuk membacanya, hanya baca, di File. File diambil saat dibuka dan disimpan di cache lokal.",
+      "empty": {
+        "title": "Tidak ada yang dibagikan kepada Anda",
+        "body": "Instans yang dipasangkan menampilkan folder yang mereka bagikan di sini."
+      },
+      "offline": "Offline",
+      "relayed": "Lewat relay: unduhan memerlukan koneksi langsung",
+      "mount": "Mount",
+      "unmount": "Unmount",
+      "mounted": "Ter-mount",
+      "noShares": "Tidak membagikan apa pun kepada Anda",
+      "mountedToast": "{{name}} di-mount",
+      "unmountedToast": "{{name}} di-unmount"
     }
   },
   "center": {

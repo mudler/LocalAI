@@ -36,6 +36,12 @@ function agentChoice(call) {
   // An agent given without roles keeps the stored ones; an empty list takes
   // them away, so a list that was given is sent as it is.
   const out = { agent, agentTools, agentToolHashes, agentActs }
+  // toolMode says whether the runs follow the agent's tools. Left out, the
+  // server keeps the stored mode and every unavailable tool.
+  if (agent && call.toolMode) {
+    out.toolMode = call.toolMode
+    if (call.toolMode === 'inherit') out.excludedTools = [...new Set((call.excludedTools || []).map(name))].sort()
+  }
   if (Array.isArray(call.roles)) out.roles = keys(call.roles, 'The roles are not valid')
   if (call.keepChanged) out.keepChanged = true
   return out
@@ -185,7 +191,7 @@ export function toolOptions(choices) {
     // tool, shown as plain text; sourceKind is builtin, addon or mcp.
     const tool = typeof c === 'string'
       ? { name: c, writes: true, private: false, defaultOn: false, hash: '', title: c, description: '', source: '', sourceKind: '' }
-      : { name: name(c?.name), writes: c?.writes !== false, private: c?.private === true, defaultOn: c?.defaultOn === true, hash: name(c?.hash), title: name(c?.title) || name(c?.name), description: name(c?.description), source: name(c?.source), sourceKind: ['builtin', 'addon', 'mcp'].includes(c?.sourceKind) ? c.sourceKind : '' }
+      : { name: name(c?.name), writes: c?.writes !== false, private: c?.private === true, defaultOn: c?.defaultOn === true, hash: name(c?.hash), title: name(c?.title) || name(c?.name), description: name(c?.description), source: name(c?.source), sourceKind: ['builtin', 'addon', 'mcp'].includes(c?.sourceKind) ? c.sourceKind : '', ...(c?.unavailable === true ? { unavailable: true } : {}), ...(c?.standIn === true ? { standIn: true } : {}) }
     if (!tool.name || seen.has(tool.name)) continue
     seen.add(tool.name)
     out.push(tool)

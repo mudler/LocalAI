@@ -155,6 +155,10 @@ export function normalizeSchema(raw) {
       // hardware the setting changes (it does nothing elsewhere).
       env: f.env ? String(f.env) : undefined,
       hardware: f.hardware ? String(f.hardware) : undefined,
+      // A speed switch that can change the text a model writes, and the
+      // measured line about it.
+      changesOutput: Boolean(f.changes_output),
+      quality: f.quality ? String(f.quality) : '',
     }
     item.type = item.enum ? 'enum' : (TYPE_ALIASES[String(f.type || '').toLowerCase()] || 'string')
     item.id = itemId(item)
@@ -229,6 +233,8 @@ export function normalizeSchema(raw) {
     }])),
   }))
 
+  const speedRows = normalizeSpeedRows(raw?.speed_rows, byName)
+
   const drafting = capabilities.includes(CAPABILITY_DRAFTING) ? normalizeDrafting(raw?.drafting, byName, aliases, items) : null
 
   const groups = Array.isArray(raw?.groups) ? raw.groups.map(groupId).filter(Boolean) : []
@@ -253,9 +259,8 @@ export function normalizeSchema(raw) {
     draftProfiles: drafting ? presets.filter(p => p.profile && p.set === DRAFTING_SET) : [],
     // Who places the model: llama.cpp's fitting (Auto) or the fields.
     placementProfiles: presets.filter(p => p.profile && p.set === PLACEMENT_SET),
-    // The LocalAI speed patches: Recommended (every switch unset) or Upstream
-    // (every switch off). Any other values of the switches read as Custom.
-    patchProfiles: presets.filter(p => p.profile && p.set === PATCHES_SET),
+    // The speed rows of the quick setup, each with one profile per level.
+    speedRows,
     memory: normalizeMemory(raw?.memory),
     // The groups drawn closed: rarely used or risky settings.
     collapsed: new Set(Array.isArray(raw?.collapsed_groups) ? raw.collapsed_groups.map(groupId) : []),
@@ -274,11 +279,50 @@ export const CONCURRENCY_SET = 'concurrency'
 export const DRAFTING_SET = 'drafting'
 // The set of the placement profiles.
 export const PLACEMENT_SET = 'placement'
-// The set of the patch profiles: the LocalAI speed patches as they decide
-// (every switch unset) or all of them off.
-export const PATCHES_SET = 'patches'
-// The group of the patch switches, which draws the patch profiles on top.
+// The group of the LocalAI speed switches. The editor draws them in the
+// Advanced fold of the quick setup, not as a group of fields.
 export const PATCHES_GROUP = 'localai_patches'
+// The set of the profiles of one speed row: "speed:" and the row id.
+export const speedSet = (rowId) => `speed:${rowId}`
+
+const SPEED_LEVELS = ['off', 'auto', 'max']
+
+// The speed rows of the schema (speed_rows), each with a profile per level.
+// A level is a profile of its own set, so a row reads and writes like the
+// other rows of the quick setup:
+//   off   every switch of the row false
+//   auto  every switch unset: each does what its own default says
+//   max   the switches that take part in it true, the others unset
+// The switches carry what the server says about them: whether they change
+// the output and the measured line. An item gets the same, for the list of
+// single switches.
+function normalizeSpeedRows(raw, byName) {
+  const rows = []
+  for (const r of Array.isArray(raw) ? raw : []) {
+    if (!r?.id || !Array.isArray(r.switches)) continue
+    const switches = r.switches.filter(s => byName.get(s?.key)).map(s => {
+      const item = byName.get(s.key)
+      const sw = {
+        id: item.id, key: String(s.key), option: item.option,
+        changesOutput: Boolean(s.changes_output), quality: s.quality ? String(s.quality) : '', maximum: Boolean(s.maximum),
+      }
+      item.speedRow = String(r.id)
+      return sw
+    })
+    if (!switches.length) continue
+    const levels = SPEED_LEVELS.filter(l => (Array.isArray(r.levels) ? r.levels : ['off', 'auto']).includes(l))
+    const settings = (level) => Object.fromEntries(switches.map(s => [s.id, level === 'off' ? false : level === 'max' && s.maximum ? true : null]))
+    const set = speedSet(r.id)
+    rows.push({
+      id: String(r.id), set, levels, switches, quality: r.quality ? String(r.quality) : '', needs: r.needs ? String(r.needs) : '',
+      profiles: levels.map(level => ({
+        id: level, level, row: String(r.id), name: level, description: '', settings: settings(level),
+        profile: true, set, streams: 0, bestFor: '', draftMode: '', clears: [], memory: {}, placement: undefined,
+      })),
+    })
+  }
+  return rows
+}
 
 // The memory kinds, in the order the editor offers them.
 export const MEMORY_KINDS = ['unified', 'discrete', 'system']
@@ -741,7 +785,7 @@ export function resolveProfile(profile, kind, tight = false) {
 function profilesIn(schema, set = '') {
   if (set === DRAFTING_SET) return schema?.draftProfiles || []
   if (set === PLACEMENT_SET) return schema?.placementProfiles || []
-  if (set === PATCHES_SET) return schema?.patchProfiles || []
+  if (set.startsWith('speed:')) return schema?.speedRows?.find(r => r.set === set)?.profiles || []
   return set ? schema?.concurrency || [] : schema?.profiles || []
 }
 
@@ -775,6 +819,47 @@ export function heldProfile(schema, values, { set = '', kind, mode } = {}) {
   return null
 }
 
+// The most slots the Custom choice takes. The engine has no limit of its own,
+// so this one keeps a typing slip from asking for thousands of slots.
+export const MAX_SLOTS = 256
+
+/**
+ * The number of slots a text names: { ok: true, value } for a whole number
+ * from 1 to MAX_SLOTS, else { ok: false, error } with error integer, min or
+ * max (the key of the plain-words message). Nothing is clamped.
+ */
+export function validateSlots(text) {
+  const s = String(text ?? '').trim()
+  if (!/^\d+$/.test(s)) return { ok: false, error: 'integer' }
+  const n = Number(s)
+  if (n < 1) return { ok: false, error: 'min' }
+  if (n > MAX_SLOTS) return { ok: false, error: 'max' }
+  return { ok: true, value: n }
+}
+
+/** The slot count a value map holds in `parallel` (a whole number of at least 1), or undefined. */
+export function readSlots(schema, values) {
+  const item = schema.items.find(i => i.name === 'parallel')
+  const v = item ? readItem(values, item) : undefined
+  return Number.isInteger(v) && v >= 1 ? v : undefined
+}
+
+/**
+ * The profile that writes N slots (the Custom choice of the concurrency set):
+ * the profile with the most streams not above N, with its slots set to N, so
+ * the values that depend on the load (paged serving, GPU sampling and no
+ * drafting from 16, the 8-bit cache from 32) are the ones a built-in choice
+ * of that size writes. Below the smallest profile, Default's unset values and
+ * the one slot. Null when the engine has no slot setting or no profile.
+ */
+export function slotsProfile(schema, n) {
+  const item = schema.items.find(i => i.name === 'parallel')
+  const sized = schema.concurrency.filter(p => p.streams > 0 && p.streams <= n).sort((a, b) => b.streams - a.streams)
+  const base = sized[0] || schema.concurrency.find(p => p.streams === 0)
+  if (!item || !base) return null
+  return { ...base, id: 'streamsCustom', name: 'Custom', streams: n, settings: { ...base.settings, [item.id]: n } }
+}
+
 /** The id of the profile a value map holds, else CUSTOM_PROFILE. */
 export function readProfile(schema, values, opts = {}) {
   return heldProfile(schema, values, opts)?.id || CUSTOM_PROFILE
@@ -790,7 +875,20 @@ export function readProfile(schema, values, opts = {}) {
  * drafting profiles (utils/drafting.js applyDraftProfile writes their mode).
  */
 export function applyProfile(schema, draft, profile, { mode } = {}) {
-  const from = heldProfile(schema, draft, { set: profile.set || '', kind: profile.kind, mode })
+  let from = heldProfile(schema, draft, { set: profile.set || '', kind: profile.kind, mode })
+  // A slot count typed in the Custom choice wrote the values of a built-in
+  // choice with its own slots: the keys that still hold those values go too.
+  if (!from && profile.set === CONCURRENCY_SET) {
+    const n = readSlots(schema, draft)
+    const typed = n ? slotsProfile(schema, n) : null
+    if (typed) {
+      const mine = resolveProfile(typed, profile.kind)
+      from = { ...mine, id: `${typed.id}:held`, settings: Object.fromEntries(Object.entries(mine.settings).filter(([id, want]) => {
+        const item = itemById(schema, id)
+        return item && want !== null && want !== undefined && String(readItem(draft, item)) === String(want)
+      })) }
+    }
+  }
   if (from && from.id !== profile.id) {
     for (const [id, v] of Object.entries(from.settings)) {
       if (v === null || v === undefined || id in profile.settings) continue

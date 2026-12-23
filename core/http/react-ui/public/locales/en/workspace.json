@@ -90,8 +90,6 @@
     "noText": "This file has no text to show.",
     "slide": "Slide {{n}}",
     "notes": "Speaker notes",
-    "pdfTitle": "PDF {{name}}",
-    "pdfFallback": "If the PDF does not show here, download it.",
     "htmlTitle": "Preview of {{name}}",
     "imageFailed": "The image could not be shown.",
     "zoomIn": "Show at full size",
@@ -104,7 +102,8 @@
     "officeTooLarge": "This file is over {{size}}, too large to draw here, so the text is shown instead.",
     "slideOf": "Slide {{n}} of {{total}}",
     "prevSlide": "Previous slide",
-    "nextSlide": "Next slide"
+    "nextSlide": "Next slide",
+    "expand": "Full screen"
   },
   "wellKnown": {
     "revert": "Revert to previous version",
@@ -414,6 +413,10 @@
           "label": "Chat background",
           "help": "A colour, a gradient or a picture from your files behind your chats. Other pages stay as they are."
         },
+        "pageBackground": {
+          "label": "Other pages",
+          "help": "Applies everywhere except Home and chat."
+        },
         "look": {
           "label": "Look",
           "help": "Font, corners, messages and code, from fixed lists."
@@ -436,7 +439,12 @@
     "details": "Details",
     "bg": {
       "kind": "Background type",
+      "shape": "Shape",
+      "linear": "Linear",
+      "radial": "Radial",
+      "grain": "Grain {{n}}%",
       "kinds": {
+        "theme": "Theme",
         "none": "None",
         "color": "Colour",
         "gradient": "Gradient",
@@ -498,7 +506,8 @@
         "group": "group",
         "page": "page",
         "chat": "chat",
-        "url": "link"
+        "url": "link",
+        "addon": "add-on"
       },
       "add": {
         "page": "Page",

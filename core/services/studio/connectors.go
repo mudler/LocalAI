@@ -108,6 +108,9 @@ type ConnectorOptions struct {
 	// for a connection whose reply language is auto and that holds no language
 	// of its own (Binding.UILanguage). Nil: not known.
 	OwnerLanguage func(ctx context.Context, owner string) string
+	// PlacesTimeout bounds how long Places waits for the platform of one
+	// connection to list its channels; zero means 3 seconds.
+	PlacesTimeout time.Duration
 	// OutboxPoll is how often a queued message looks again for room under
 	// the limit of its binding; zero means one second.
 	OutboxPoll time.Duration
@@ -134,6 +137,9 @@ type ConnectorOptions struct {
 	AddonActions delegations.Store
 	// NotificationAllowed rechecks the grant of a stored notification action.
 	NotificationAllowed func(context.Context, delegations.Action) bool
+	// MessagingAddons lists the add-ons that owner may use and that can send
+	// them messages. Nil: the chats offer no delivery tool.
+	MessagingAddons func(ctx context.Context, owner string) ([]MessagingAddon, error)
 	// Reminders keeps the reminders of the things that add-ons report; the
 	// buttons of their messages are answered from it. Nil: they are answered
 	// as gone.
@@ -156,7 +162,8 @@ type ConnectorOptions struct {
 // sender are in the store; the polling loops run on one frontend at a time, the
 // leader, and a new leader continues from the stored offset. The add-on runs on
 // the process that owns the add-ons, so the loops run only where the add-on
-// answers.
+// answers. The channels that platforms report are cached for a short time in
+// each frontend: a stale or missing entry only costs one more call.
 type Connectors struct {
 	svc *Service
 	o   ConnectorOptions
@@ -184,6 +191,8 @@ type Connectors struct {
 	instance     string
 	defaultToken *oauthtoken.Client
 	wmu          sync.Mutex // serialises writes of bindings
+	placesMu     sync.Mutex // guards placesCache
+	placesCache  map[string]cachedPlaces
 	// logins counts the login starts of each person in this process (see
 	// allowLoginStart).
 	loginMu sync.Mutex
@@ -899,7 +908,16 @@ func (c *Connectors) handle(ctx context.Context, b connectors.Binding, token str
 			c.log.Warn("studio: could not note a sender", "binding", b.ID, "error", err)
 		}
 	}
+	if !m.Direct && m.Chat != "" {
+		k := connectors.KnownChat{Binding: b.ID, Chat: m.Chat, Name: m.ChatName, LastSeen: c.o.Clock(),
+			Accepted: letsIn(b, senderID, m.SenderUsername, m.Chat, false) || b.IsPaired(senderID, c.o.Clock())}
+		if err := c.o.Store.NoteChat(ctx, k); err != nil {
+			c.log.Warn("studio: could not note a chat", "binding", b.ID, "error", err)
+		}
+	}
 	if !allowed {
+		// Save for an answer that a granted place takes from anyone it names.
+		c.answerPlaceAsOutsider(ctx, b, token, m)
 		return // ignored: not answered, and in the sender log for the owner
 	}
 	c.noteLanguage(b, m)

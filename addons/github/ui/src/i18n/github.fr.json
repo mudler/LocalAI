@@ -67,6 +67,7 @@
       "contents": "Contents",
       "issues": "Issues",
       "pulls": "Pull requests",
+      "statuses": "Commit statuses",
       "metadata": "Metadata",
       "levels": {
         "read": "Lecture",

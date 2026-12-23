@@ -36,6 +36,12 @@
   scrollbar-width: thin;
   scrollbar-color: var(--dk-control-edge) transparent;
 }
+/* Leave the final line and its actions above the fade at the end of a thread. */
+.cx-conv:not([data-empty]) .cx-body {
+  mask-image: linear-gradient(to bottom, currentColor calc(100% - 20px), transparent);
+  padding-bottom: var(--sp-8);
+  scroll-padding-bottom: var(--sp-8);
+}
 .cx-thread {
   max-width: var(--cx-width, 760px);
   margin: 0 auto;
@@ -770,10 +776,10 @@ button.cx-step__head:hover,
 }
 
 /* ---- The dock: the Home command bar under the thread ------------------------ */
-.cx-dock { flex: none; padding: 6px 24px 10px; }
+.cx-dock { flex: none; padding: 12px 24px 10px; }
 .cx-dock__in { max-width: var(--cx-width, 760px); margin: 0 auto; position: relative; }
 .cx-dock .home-cmd__top { flex-wrap: wrap; }
-.cx-dock .home-textarea { min-height: 52px; max-height: 220px; }
+.cx-dock .home-textarea { min-height: 52px; max-height: 60vh; }
 /* The dock sits at the bottom of the page, so its menus open upward. */
 .cx-dock .home-menu { top: auto; bottom: calc(100% + 8px); }
 .cx-dock .dk-cmdlist.home-slash { top: auto; bottom: calc(100% + 6px); }
@@ -1129,6 +1135,7 @@ a.cx-node:hover, a.cx-node:focus-visible { text-decoration: underline; text-unde
 /* ChatsList inside a frame: the dialog above, or the All chats page. */
 .cx-menu__body { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .cx-menu--inline {
+  background: var(--dk-card);
   position: static;
   z-index: auto;
   transform: none;
@@ -1413,7 +1420,7 @@ a.cx-node:hover, a.cx-node:focus-visible { text-decoration: underline; text-unde
   .cx-prose { font-size: 15.5px; }
   .cx-acts { opacity: 1; }
   .cx-msg:not([data-last]):not(:focus-within) .cx-acts .cx-icobtn:nth-child(n+3) { display: none; }
-  .cx-dock { padding: 4px 12px 8px; }
+  .cx-dock { padding: 8px 12px 8px; }
   .cx-dock .home-slash-hint, .cx-dock .home-input-hint { display: none; }
   /* The chips wrap, as on Home. On one line the model, Tools, Skills and
      effort chips are wider than a phone: the model chip shrank to nothing and
@@ -1832,6 +1839,10 @@ a.cx-node:hover, a.cx-node:focus-visible { text-decoration: underline; text-unde
   .cx-files__row[data-fresh] { opacity: 0; transform: translateY(-4px); }
 }
 .cx-files__row > * { position: relative; z-index: 1; }
+.cx-files__thumb { flex: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: var(--r-sm); overflow: hidden; background: var(--dk-inset); cursor: zoom-in; }
+.cx-files__thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.cx-prose img[role="button"] { cursor: zoom-in; }
+.cx-prose img[role="button"]:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .cx-files__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .cx-files__name {
   padding: 0;
@@ -2103,6 +2114,8 @@ html[data-handoff='fade']::view-transition-new(root) {
   min-height: 0;
 }
 .ac-page > .cx-menu--inline { flex: none; }
+.ac-page .cx-menu__search:only-child { box-shadow: none; }
+.ac-browse { margin-top: var(--sp-4); }
 .ac-page > .cx-menu--inline:has(.cx-menu__list),
 .ac-browse > .cx-menu--inline,
 .ac-automated-panel {
@@ -2291,7 +2304,7 @@ html[data-handoff='fade']::view-transition-new(root) {
    the plain page, in the light and the dark theme. The veil of the layer
    (overlay) sets how much of the picture shows around and through it. */
 .cx-conv:has(> .bg-layer) { isolation: isolate; }
-.cx-conv:has(> .bg-layer) .cx-thread {
+.cx-conv:has(> .bg-layer--custom) .cx-thread {
   padding: var(--sp-4) var(--sp-5);
   border-radius: var(--r-xl);
   background: color-mix(in srgb, var(--dk-canvas) 72%, transparent);
@@ -2300,7 +2313,7 @@ html[data-handoff='fade']::view-transition-new(root) {
 }
 /* The shortcuts, the message box and the status line under the thread get the
    same panel, so their text reads over a picture too. */
-.cx-conv:has(> .bg-layer) .cx-dock__in {
+.cx-conv:has(> .bg-layer--custom) .cx-dock__in {
   padding: var(--sp-2) var(--sp-3);
   border-radius: var(--r-xl);
   background: color-mix(in srgb, var(--dk-canvas) 72%, transparent);

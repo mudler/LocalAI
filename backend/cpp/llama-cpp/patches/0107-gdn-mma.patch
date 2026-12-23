@@ -3,25 +3,26 @@ Author: Ettore Di Giacinto <mudler@localai.io>
 CUDA: permit chunked GDN on SM80 and integrated SM87 and SM110 devices.
 
 diff --git a/ggml/src/ggml-cuda/gated-delta-net-mma.cu b/ggml/src/ggml-cuda/gated-delta-net-mma.cu
-index 8fdb1edd4..10313849d 100644
+index 3aa937413..66833f0b2 100644
 --- a/ggml/src/ggml-cuda/gated-delta-net-mma.cu
 +++ b/ggml/src/ggml-cuda/gated-delta-net-mma.cu
-@@ -1,5 +1,6 @@
+@@ -5,6 +5,7 @@
  #include "gated-delta-net-mma.cuh"
+ #include "convert.cuh"
  #include "mma.cuh"
 +#include "localai-gdn-mma.cuh" // LocalAI: 0107
-
+ 
  #include <climits>
  #include <mutex>
-@@ -466,9 +467,12 @@ static gdn_path select_gdn_mma_path(int device, const ggml_cuda_gdn_mma_args & a
+@@ -477,9 +478,12 @@ static gdn_path select_gdn_mma_path(int device, const ggml_cuda_gdn_mma_args<T>
      return gdn_path::ar;
  #else
      // Enable only architectures benchmarked for this schedule. MMA support alone does not imply a speedup.
 -    if (!ampere_mma_available(info.cc) ||
-+    // LocalAI: include the measured SM80 and Jetson devices and honor the explicit off switch.
++    // LocalAI: add the measured SM80 and Jetson devices; 0 is upstream, none turns the kernel off.
 +    const int mode = localai_gdn_mma_mode();
-+    const bool extra = localai_gdn_mma_extra_device(device);
-+    if (mode == 0 || !ampere_mma_available(info.cc) ||
++    const bool extra = mode != 0 && localai_gdn_mma_extra_device(device);
++    if (mode == 2 || !ampere_mma_available(info.cc) ||
          (info.cc != GGML_CUDA_CC_AMPERE_GA10X && info.cc != GGML_CUDA_CC_ADA_LOVELACE &&
 -         info.cc != GGML_CUDA_CC_BLACKWELL && info.cc != GGML_CUDA_CC_GB10)) {
 +         info.cc != GGML_CUDA_CC_BLACKWELL && info.cc != GGML_CUDA_CC_GB10 && !extra)) {
@@ -51,7 +52,7 @@ index 000000000..279cc3894
 +        if (!std::strcmp(s, "1") || !std::strcmp(s, "on")) {
 +            return 1;
 +        }
-+        return !std::strcmp(s, "0") || !std::strcmp(s, "off") ? 0 : -1;
++        return !std::strcmp(s, "none") ? 2 : !std::strcmp(s, "0") || !std::strcmp(s, "off") ? 0 : -1;
 +    }();
 +    return mode;
 +}
@@ -62,10 +63,10 @@ index 000000000..279cc3894
 +           ((info.cc == 1100 || info.cc == 870) && info.type == GGML_BACKEND_DEVICE_TYPE_IGPU);
 +}
 diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
-index 5769ddc1f..5444d65da 100644
+index 29ada2f53..b0ec810e5 100644
 --- a/ggml/src/ggml-cuda/localai-patch-report.cu
 +++ b/ggml/src/ggml-cuda/localai-patch-report.cu
-@@ -4,6 +4,7 @@
+@@ -5,6 +5,7 @@
  #include "localai-patch-report.cuh"
  #include "localai-mmq-stream-k-order.cuh" // 0010
  #include "localai-mmvq-geom.cuh"         // 0026
@@ -73,17 +74,17 @@ index 5769ddc1f..5444d65da 100644
  #include "localai-hc-norm.cuh"           // 0097
  #include "localai-li-small-tile.cuh"     // 0096
  #include "localai-fa-ncols2.cuh"      // 0012
-@@ -145,6 +146,17 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
+@@ -146,6 +147,17 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
              localai_report_switch(out, first, "localai_mmvq_geom",
                  info.devices[id].warp_size != 32 ? "not_used" : localai_mmvq_geom_enabled(id) ? "on" : "off");
-
+ 
 +            // 0107: report the architecture gate. Only eligible prompt shapes use the kernel.
 +            {
 +                const int mode = localai_gdn_mma_mode();
 +                const bool standard = cc == GGML_CUDA_CC_AMPERE_GA10X || cc == GGML_CUDA_CC_ADA_LOVELACE ||
 +                                      cc == GGML_CUDA_CC_BLACKWELL || cc == GGML_CUDA_CC_GB10;
 +                const bool extra = localai_gdn_mma_extra_device(id);
-+                const bool enabled = mode != 0 && (standard || extra);
++                const bool enabled = mode != 2 && (standard || (mode != 0 && extra));
 +                localai_report_switch(out, first, "localai_gdn_mma",
 +                    (!standard && !extra) || !ampere_mma_available(cc) ? "not_used" : enabled ? "on" : "off");
 +            }

@@ -173,7 +173,7 @@ func (h *harness) Start(ctx context.Context, env session.HarnessEnv) (session.Ha
 	// load_skill tool that reads them) do not apply to a chat.
 	cfg.Skills = nil
 	if llm != nil {
-		llm = forHost(llm, hostTools)
+		llm = forHost(llm, hostTools, env.Trace)
 	}
 	cfg.LLM = llm
 	cfg.InputSource = env.Inputs

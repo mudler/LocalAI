@@ -546,14 +546,35 @@ Home can be renamed in two places: `nav.home` here, and a `label` on the
 `home` item of `nav.json` (see "Navigation"). The more specific one wins: a
 `nav.json` label beats `nav.home`, which beats the built-in label.
 
-### Home and chat backgrounds
+### Motion
 
-`homeBackground` puts a colour, a gradient, a picture or a video behind the Home page.
-`chatBackground` does the same behind the chat view: the messages and the
-message box. Each changes only its own page; every other page keeps its look,
-and you can set one, both or none. Pick them in **Account > Appearance**, or
-ask the assistant ("put the picture Pictures/sky.jpg behind my chats"). Both
-write the same file, and a change shows at once.
+LocalAI follows your device’s reduced motion setting. Turn it on to fold the
+sidebar and move between sections without sliding, and to keep background
+videos still. You can change the setting while LocalAI is open.
+
+When a page takes more than 200 ms to load, a soft ripple spreads from the centre
+of the screen to the corners. The background grain stays still as the wave
+passes over it. The ripple uses a pale highlight in light mode and your
+theme’s accent colour in dark mode. With reduced motion
+enabled, two faint rings stay still until the page loads.
+
+Admins can preview the ripple at `/app/ui-catalog/loading`. The preview
+keeps the main view loading until you navigate away. Use the sidebar to
+switch themes or leave the preview.
+
+### Page backgrounds
+
+In **Account > Appearance**, set **Home background**, **Chat background**
+and **Other pages** independently. The last setting applies to the rest of
+the app, including Account and add-on setup. Each starts with a subtle radial
+gradient that follows your theme and accent. Drag **Grain** to adjust the
+texture, or set it to zero for a smooth background. Choose **None** for a
+plain canvas and **Theme** to restore the default.
+
+For your own colours, choose **Gradient** and pick **Linear** or **Radial**
+under **Shape**. Linear gradients have an angle. Radial gradients run from
+the centre to the edges. You can also choose a solid colour, picture or video.
+Preview the result before saving, or ask the assistant to edit `LocalAI/ui.json`.
 
 ```json
 {
@@ -567,22 +588,28 @@ write the same file, and a change shows at once.
   },
   "chatBackground": {
     "gradient": { "from": "#0f172a", "to": "#3b82f6", "angle": 135 }
+  },
+  "pageBackground": {
+    "gradient": { "type": "radial", "from": "#334155", "to": "#0f172a" },
+    "grain": 0.15
   }
 }
 ```
 
-Both keys take the same values:
+All three keys take the same values.
 
 | Key | Meaning |
 |---|---|
 | `color` | A solid colour, `#rrggbb`. |
-| `gradient` | `{ "from": "#rrggbb", "to": "#rrggbb", "angle": 135 }`. The angle is 0 to 360 degrees; 180 runs from top to bottom. |
+| `gradient` | `{ "from": "#rrggbb", "to": "#rrggbb", "angle": 135 }`. The optional `type` is `linear` (default) or `radial`. Only linear gradients use the angle (0 to 360 degrees). |
+| `grain` | Texture strength from 0 to 1. Defaults to 0.12 on the theme gradient and 0 on custom backgrounds. |
+| `plain` | Set to `true` to turn off the default theme gradient. |
 | `image` | The path of a picture in your files, such as `Pictures/sky.jpg`. Write it without a leading slash. Allowed types: png, jpg, jpeg, webp, gif, avif. |
 | `video` | The path of a video in your files, such as `Videos/loop.mp4`. Same path rules as `image`. Allowed types: mp4, webm, mov. It plays muted and in a loop. If `image` is also set, the picture is shown before the video plays and while the system asks for reduced motion. |
 | `fit` | `cover` fills the page (default). `contain` shows the whole picture or video. |
 | `opacity` | 0 to 1. How strong the background is. Default 1. |
 | `blur` | 0 to 40 pixels. Default 0. |
-| `overlay` | 0 to 1. A veil in the colour of the theme, so text stays readable in the light and the dark theme. Default for Home: 0.55 for a picture or a video, 0.35 for a gradient, 0 for a plain colour. Default for the chat: 0.8 for a picture or a video, 0.6 for a gradient and 0 for a colour, because a chat is long text. |
+| `overlay` | 0 to 1. A veil in the colour of the theme, so text stays readable in the light and the dark theme. Default for Home: 0.55 for a picture or a video, 0.35 for a gradient, 0 for a plain colour. Default for chat and other pages: 0.8 for a picture or a video, 0.6 for a gradient and 0 for a colour, because a chat is long text. |
 
 The picture or video is read from your own files with your own rights. A path
 that starts with `/`, contains `..`, is a web address or does not end in an
@@ -594,8 +621,7 @@ Appearance tab. A video background stops while the browser tab is hidden. When t
 for reduced motion, it does not play: the page shows the `image` you set, or
 the first frame of the video. A short, small clip works best, because the
 browser loads it from your files like any other file.
-To remove a background, press **Remove the background** or
-delete its key.
+To restore the theme background, press **Remove the background** or delete its key.
 
 ## Navigation
 
@@ -628,13 +654,14 @@ follows your order and your groups only.
 }
 ```
 
-An item is exactly one of three kinds:
+An item is exactly one of four kinds:
 
 | Item | Meaning |
 |---|---|
 | `{ "id": "files" }` | A built-in entry. `label` renames it, `hidden: true` takes it out. The ids are `home`, `projects`, `files`, `pages`, `memory`, `agents`, `skills`, `connections`, `addons` and `models`. LocalAI fixes this list: an id it does not know is ignored. |
 | `{ "group": "Create" }` | A section title. The items after it, up to the next group, are listed under it. A group with nothing to show is not drawn. |
 | `{ "type": "page", "page": "task-board" }` | A link of your own. `type` is `page` (a page in `pages/`), `chat` (the id of a chat) or `url` (an `http` or `https` address, with no user name or password). `label` and `icon` are optional. |
+| `{ "addon": "tables" }` | Where a pinned add-on goes. `label` renames it, `hidden: true` takes it out of the sidebar but keeps the pin. It cannot pin an add-on: without a pin the row draws nothing. A save from the tab keeps such a row, so the entry returns to its place when the add-on is pinned again. **Reset to default** removes it. A pinned add-on with no row follows the **Add-ons** entry, also when that entry is hidden. See [Add-ons in the sidebar]({{% relref "/addons/manage-addons#add-ons-in-the-sidebar" %}}). |
 
 Some things never change. New chat, Chats (the recent chats and All chats), the
 settings entries and the search are not items, so the file cannot move, rename
@@ -647,14 +674,14 @@ that the list does not name is added after the last item (in the order `home`,
 so a short list never loses an entry. An entry that your account or this server
 does not offer (for example Models for a user who is not an administrator, or
 Pages while you have no page) stays out of the sidebar whatever the file says.
-The pinned pages stay under **Pages**, and the pinned apps under **Add-ons**; if
-you hide the entry, they go with it.
+The pinned pages stay under **Pages**; if you hide the entry, they go with it.
+Pinned add-ons are entries of their own and do not depend on **Add-ons**.
 
 A link to a page or a chat that no longer exists shows dimmed with "missing" in
 the editor and is skipped in the sidebar; it comes back if the page or chat does.
 A link to a web address asks before it leaves LocalAI, with the same question as
 the links of a page, and opens in a new tab. The list holds at most 60 items, 12
-groups and 30 links. The legacy navigation (`features.addon_navigation` off)
+groups and 30 links. The `addon` rows are not counted in the 60; there can be 32 of them. The legacy navigation (`features.addon_navigation` off)
 ignores this file.
 
 With no `nav.json` the sidebar shows Home, a **Workspace** group (Projects,

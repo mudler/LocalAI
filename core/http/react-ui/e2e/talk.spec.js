@@ -417,3 +417,32 @@ test.describe('Talk with reduced motion', () => {
     expect(name).toBe('none')
   })
 })
+
+test('the idle orb stops drawing and reduced motion stops an active orb', async ({ page }) => {
+  await fakeRealtime(page)
+  await page.addInitScript(() => {
+    const clear = CanvasRenderingContext2D.prototype.clearRect
+    window.orbDraws = 0
+    CanvasRenderingContext2D.prototype.clearRect = function (...args) {
+      if (this.canvas.classList.contains('talk-orb__canvas')) window.orbDraws++
+      return clear.apply(this, args)
+    }
+  })
+  await page.goto('/app/addons/talk/talk')
+  const draws = () => page.evaluate(() => window.orbDraws)
+  const still = async () => {
+    // Allow the resize and visibility observers to deliver their initial state.
+    await page.waitForTimeout(150)
+    const count = await draws()
+    await page.waitForTimeout(200)
+    expect(await draws()).toBe(count)
+  }
+  await expect.poll(draws).toBeGreaterThan(0)
+  await still()
+  await page.getByTestId('talk-start').click()
+  await connected(page)
+  await emit(page, { type: 'session.created' })
+  await expect.poll(draws).toBeGreaterThan(await draws() + 3)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await still()
+})

@@ -1,7 +1,11 @@
 {
+  "pageLoad": {
+    "connecting": "LocalAI에 연결 중",
+    "waiting": "LocalAI 응답 대기 중"
+  },
   "unsaved": {
-    "title": "Discard unsaved changes?",
-    "message": "You have unsaved changes that will be lost if you leave this page.",
+    "title": "저장되지 않은 변경 사항을 버릴까요?",
+    "message": "이 페이지를 떠나면 저장하지 않은 변경 사항이 사라집니다.",
     "leave": "Leave"
   },
   "actions": {
@@ -91,7 +95,8 @@
     "type": "유형",
     "value": "값",
     "search": "검색...",
-    "selectPlaceholder": "옵션을 선택하세요..."
+    "selectPlaceholder": "옵션을 선택하세요...",
+    "noMatch": "일치하는 항목 없음"
   },
   "time": {
     "now": "방금",
@@ -218,5 +223,26 @@
   },
   "galleryWarnings": {
     "unreadable": "읽을 수 없음: {{source}}"
+  },
+  "viewer": {
+    "label": "파일 {{name}}",
+    "actions": "파일 작업",
+    "position": "{{total}}개 중 {{n}}번째",
+    "zoomIn": "확대",
+    "zoomOut": "축소",
+    "fit": "화면에 맞춤",
+    "download": "{{name}} 다운로드",
+    "fullScreen": "전체 화면",
+    "exitFullScreen": "전체 화면 종료",
+    "close": "닫기",
+    "previous": "이전 파일",
+    "next": "다음 파일",
+    "loading": "{{name}} 불러오는 중",
+    "failed": "{{name}}을(를) 표시할 수 없습니다. 이동되었거나 삭제되었을 수 있습니다.",
+    "pdf": {
+      "gone": "이 파일은 더 이상 내 파일에 없습니다.",
+      "large": "이 PDF는 너무 커서 여기에 표시할 수 없습니다. 다운로드하세요.",
+      "broken": "이 PDF를 표시할 수 없습니다. 손상되었거나 보호되어 있을 수 있습니다."
+    }
   }
 }

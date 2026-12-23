@@ -2,6 +2,8 @@ package openai
 
 import (
 	"encoding/base64"
+	"fmt"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -92,6 +94,44 @@ var _ = Describe("ImageEndpoint size handling", func() {
 			httpErr, ok := err.(*echo.HTTPError)
 			Expect(ok).To(BeTrue(), size)
 			Expect(httpErr.Code).To(Equal(http.StatusBadRequest), size)
+		}
+	})
+})
+
+var _ = Describe("ImageEndpoint n and step handling", func() {
+	newContext := func(n, step int) echo.Context {
+		e := echo.New()
+		req := httptest.NewRequest(http.MethodPost, "/v1/images/generations", nil)
+		c := e.NewContext(req, httptest.NewRecorder())
+		input := &schema.OpenAIRequest{}
+		input.Model = "m"
+		input.N = n
+		input.Step = step
+		c.Set(middleware.CONTEXT_LOCALS_KEY_LOCALAI_REQUEST, input)
+		c.Set(middleware.CONTEXT_LOCALS_KEY_MODEL_CONFIG, &config.ModelConfig{})
+		return c
+	}
+
+	expectBadRequest := func(err error, desc string) {
+		Expect(err).To(HaveOccurred(), desc)
+		httpErr, ok := err.(*echo.HTTPError)
+		Expect(ok).To(BeTrue(), desc)
+		Expect(httpErr.Code).To(Equal(http.StatusBadRequest), desc)
+	}
+
+	It("accepts omitted or positive n and step", func() {
+		for _, v := range [][2]int{{0, 0}, {1, 1}, {4, 30}} {
+			Expect(ImageEndpoint(nil, nil, config.NewApplicationConfig())(newContext(v[0], v[1]))).To(Succeed())
+		}
+	})
+
+	It("rejects a negative n with 400", func() {
+		expectBadRequest(ImageEndpoint(nil, nil, config.NewApplicationConfig())(newContext(-1, 0)), "n=-1")
+	})
+
+	It("rejects a negative or oversized step with 400", func() {
+		for _, step := range []int{-1, math.MaxInt32 + 1} {
+			expectBadRequest(ImageEndpoint(nil, nil, config.NewApplicationConfig())(newContext(0, step)), fmt.Sprint(step))
 		}
 	})
 })

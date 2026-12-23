@@ -26,7 +26,7 @@ import AdvancedSettings from '../components/automations/AdvancedSettings'
 import { Choices, CopyRow, Section } from '../components/automations/WizardBits'
 import { CallerSetup, Reach } from '../components/automations/WebhookHelp'
 import Icon from '../components/Icon'
-import { Button, Callout, LoadError, Page, PageHeader, SkeletonRows, Switch } from '../components/ui'
+import { Button, Callout, LoadError, Page, PageHeader, PageLoading, Switch } from '../components/ui'
 import { templateDraft } from '../utils/automationTemplates'
 import './agents.css'
 import './agent-jobs.css'
@@ -197,7 +197,7 @@ export default function AutomationNew() {
         <PageHeader title={t('automations.new')} />
         <p className="au-sentence" data-testid="au-sentence">{sentence}</p>
         {catalogError && <LoadError title={t('automations.catalogFailed')} error={catalogError} onRetry={() => setAttempt((n) => n + 1)} />}
-        {!catalog && !catalogError && <SkeletonRows count={3} />}
+        {!catalog && !catalogError && <PageLoading />}
 
         <StartFields d={d} set={set} starts={catalog} sources={sources} folders={folders} allowed={allowed} folderIssue={folderIssue} fields={fields} noFiles={!!picked && filesOff(picked)} describe={describe} />
 

@@ -51,6 +51,21 @@ var _ = Describe("backend compatibility on a Windows host", func() {
 		Expect(best.Name).To(Equal("windows-localai-proxy"))
 	})
 
+	It("shows the cloud-proxy meta backend and resolves it to its Windows build", func() {
+		meta := &gallery.GalleryBackend{Metadata: gallery.Metadata{Name: "cloud-proxy"}, CapabilitiesMap: map[string]string{
+			"default": "cpu-cloud-proxy", "metal": "metal-cloud-proxy", "windows": "windows-cloud-proxy",
+		}}
+		all := gallery.GalleryElements[*gallery.GalleryBackend]{
+			&gallery.GalleryBackend{Metadata: gallery.Metadata{Name: "cpu-cloud-proxy"}, URI: "quay.io/x:latest-cpu-cloud-proxy"},
+			&gallery.GalleryBackend{Metadata: gallery.Metadata{Name: "windows-cloud-proxy"}, URI: "quay.io/x:latest-windows-amd64-cloud-proxy"},
+		}
+		state := &system.SystemState{}
+		Expect(meta.IsCompatibleWith(state)).To(BeTrue())
+		best := meta.FindBestBackendFromMeta(state, all)
+		Expect(best).NotTo(BeNil())
+		Expect(best.Name).To(Equal("windows-cloud-proxy"))
+	})
+
 	It("does not resolve a meta backend without a Windows target to a Linux build", func() {
 		meta := &gallery.GalleryBackend{Metadata: gallery.Metadata{Name: "whisper"}, CapabilitiesMap: map[string]string{
 			"default": "cpu-whisper",

@@ -10,7 +10,7 @@ import { useAuth } from '../context/AuthContext'
 import ActionMenu from '../components/ActionMenu'
 import Icon from '../components/Icon'
 // eslint-disable-next-line no-unused-vars
-import { Button, Callout, EmptyState, LoadError, Page, PageHeader, SearchField, SkeletonRows, StatusChip } from '../components/ui'
+import { Button, Callout, EmptyState, LoadError, Page, PageHeader, SearchField, PageLoading, StatusChip } from '../components/ui'
 // eslint-disable-next-line no-unused-vars
 import { AgentViews, Chip, FolderChip, RunStrip, RecordLine, agentPath } from '../components/agents/AgentBits'
 import { usePendingAgentDeletes } from '../components/agents/agentUndo'
@@ -229,7 +229,7 @@ export default function Agents() {
       ) : error && !loaded ? (
         <LoadError title={t('load.agents')} error={error} onRetry={load} />
       ) : !loaded ? (
-        <SkeletonRows count={3} />
+        <PageLoading />
       ) : empty ? (
         <div className="ag-launch" data-testid="agents-empty">
           <EmptyState

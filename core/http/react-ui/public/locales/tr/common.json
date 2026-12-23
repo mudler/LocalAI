@@ -1,4 +1,8 @@
 {
+  "pageLoad": {
+    "connecting": "LocalAI bağlantısı kuruluyor",
+    "waiting": "LocalAI bekleniyor"
+  },
   "unsaved": {
     "title": "Kaydedilmemiş değişiklikler silinsin mi?",
     "message": "Kaydedilmemiş değişikliklerin var; bu sayfadan ayrılırsan kaybolacaklar.",
@@ -219,5 +223,26 @@
   },
   "galleryWarnings": {
     "unreadable": "Okunamadı: {{source}}"
+  },
+  "viewer": {
+    "label": "{{name}} dosyası",
+    "actions": "Dosya işlemleri",
+    "position": "{{n}} / {{total}}",
+    "zoomIn": "Yakınlaştır",
+    "zoomOut": "Uzaklaştır",
+    "fit": "Ekrana sığdır",
+    "download": "{{name}} dosyasını indir",
+    "fullScreen": "Tam ekran",
+    "exitFullScreen": "Tam ekrandan çık",
+    "close": "Kapat",
+    "previous": "Önceki dosya",
+    "next": "Sonraki dosya",
+    "loading": "{{name}} yükleniyor",
+    "failed": "{{name}} gösterilemiyor. Taşınmış veya silinmiş olabilir.",
+    "pdf": {
+      "gone": "Bu dosya artık dosyalarınız arasında değil.",
+      "large": "Bu PDF burada gösterilemeyecek kadar büyük. İndirin.",
+      "broken": "Bu PDF gösterilemiyor. Bozuk veya korumalı olabilir."
+    }
   }
 }

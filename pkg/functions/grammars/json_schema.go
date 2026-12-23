@@ -303,7 +303,7 @@ func (sc *JSONSchemaConverter) visit(schema map[string]any, name string, rootSch
 		}
 		rule := strings.Join(enumRules, " | ")
 		return sc.addRule(ruleName, rule), nil
-	} else if properties, exists := schema["properties"].(map[string]any); schemaType == "object" && exists {
+	} else if properties, exists := schema["properties"].(map[string]any); (schemaType == "object" || schemaType == "") && exists {
 		propOrder := sc.propOrder
 		var propPairs []struct {
 			propName   string
@@ -366,7 +366,7 @@ func (sc *JSONSchemaConverter) visit(schema map[string]any, name string, rootSch
 
 		rule.WriteString(` "}" space`)
 		return sc.addRule(ruleName, rule.String()), nil
-	} else if items, exists := schema["items"].(map[string]any); schemaType == "array" && exists {
+	} else if items, exists := schema["items"].(map[string]any); (schemaType == "array" || schemaType == "") && exists {
 		itemRuleName, err := sc.visit(items, fmt.Sprintf("%s-item", ruleName), rootSchema)
 		if err != nil {
 			return "", err
@@ -398,11 +398,26 @@ func (sc *JSONSchemaConverter) visit(schema map[string]any, name string, rootSch
 				return sc.addRule(ruleName, rule), nil
 			}
 		}
+		if schemaType == "array" && len(schemaTypes) <= 1 {
+			rule, err := sc.anyArrayRule(schema)
+			if err != nil {
+				return "", err
+			}
+			return sc.addRule(ruleName, rule), nil
+		}
 		// Handle primitive types, including multi-type arrays like ["string", "null"]
 		if len(schemaTypes) > 1 {
 			// Generate a union of multiple primitive types
 			var typeRules []string
 			for _, t := range schemaTypes {
+				if t == "array" {
+					rule, err := sc.anyArrayRule(schema)
+					if err != nil {
+						return "", err
+					}
+					typeRules = append(typeRules, sc.addRule(ruleName+"-array", rule))
+					continue
+				}
 				primitiveRule, exists := PRIMITIVE_RULES[t]
 				if !exists {
 					return "", fmt.Errorf("unrecognized type in multi-type schema: %s (schema: %v)", t, schema)
@@ -423,6 +438,36 @@ func (sc *JSONSchemaConverter) visit(schema map[string]any, name string, rootSch
 			return sc.addRule(schemaType, primitiveRule), nil
 		}
 	}
+}
+
+// anyArrayRule returns the rule of an array schema that gives no item schema
+// object ("items" left out, or a list of schemas): any JSON value is an item,
+// within minItems and maxItems.
+func (sc *JSONSchemaConverter) anyArrayRule(schema map[string]any) (string, error) {
+	minItems, maxItems, _, err := schemaBounds(schema, "minItems", "maxItems")
+	if err != nil {
+		return "", err
+	}
+	value := sc.addAnyValueRules()
+	rule := `"[" space`
+	if items := buildRepetition(value, minItems, maxItems, `"," space`); items != "" {
+		rule += " " + items
+	}
+	return rule + ` "]" space`, nil
+}
+
+// addAnyValueRules adds the rules of a JSON value of any type and returns the
+// name of the value rule.
+func (sc *JSONSchemaConverter) addAnyValueRules() string {
+	str := sc.addRule("string", PRIMITIVE_RULES["string"])
+	value := "any-value"
+	object := sc.addRule("any-object", fmt.Sprintf(`"{" space (%s ":" space %s ("," space %s ":" space %s)*)? "}" space`, str, value, str, value))
+	array := sc.addRule("any-array", fmt.Sprintf(`"[" space (%s ("," space %s)*)? "]" space`, value, value))
+	primitives := []string{str}
+	for _, t := range []string{"number", "boolean", "null"} {
+		primitives = append(primitives, sc.addRule(t, PRIMITIVE_RULES[t]))
+	}
+	return sc.addRule(value, strings.Join(append([]string{object, array}, primitives...), " | "))
 }
 
 // hasTypedKeyword reports whether schema has a keyword that applies to one

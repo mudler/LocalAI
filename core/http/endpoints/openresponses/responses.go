@@ -183,6 +183,9 @@ func ResponsesEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, eval
 		// Handle text_format -> response_format conversion
 		if input.TextFormat != nil {
 			openAIReq.ResponseFormat = convertTextFormatToResponseFormat(input.TextFormat)
+			if err := applyTextFormatGrammar(cfg, openAIReq.ResponseFormat, len(input.Tools) > 0); err != nil {
+				return sendOpenResponsesError(c, 400, "invalid_request", "text_format: "+err.Error(), "text_format")
+			}
 		}
 
 		// Generate grammar for function calling (similar to OpenAI chat endpoint)
@@ -229,6 +232,7 @@ func ResponsesEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, eval
 			g, err := cfg.SchemaGrammar(jsStruct)
 			if err == nil {
 				cfg.Grammar = g
+				cfg.ResponseFormatGrammar = false
 				xlog.Debug("Open Responses - Generated grammar for function calling")
 			} else {
 				xlog.Error("Open Responses - Failed generating grammar for function calling", "error", err)
@@ -937,6 +941,47 @@ func convertORToolsToFunctions(input *schema.OpenResponsesRequest, cfg *config.M
 	}
 
 	return funcs, len(funcs) > 0 && cfg.ShouldUseFunctions()
+}
+
+// applyTextFormatGrammar constrains cfg's generation to the JSON a json_object
+// or json_schema text_format asks for, as /v1/chat/completions does for
+// response_format. Without a grammar the model answers with free text, which
+// the client takes for JSON that follows its schema. responseFormat is the
+// output of convertTextFormatToResponseFormat. A tool grammar set later
+// replaces this one.
+func applyTextFormatGrammar(cfg *config.ModelConfig, responseFormat any, hasTools bool) error {
+	rf, ok := responseFormat.(map[string]any)
+	if !ok {
+		return nil
+	}
+	switch rf["type"] {
+	case "json_object":
+		cfg.Grammar = functions.JSONBNF
+	case "json_schema":
+		d := schema.JsonSchemaRequest{}
+		dat, err := json.Marshal(rf)
+		if err != nil {
+			return err
+		}
+		if err := json.Unmarshal(dat, &d); err != nil {
+			return fmt.Errorf("invalid json_schema: %w", err)
+		}
+		g, err := cfg.SchemaGrammar(functions.JSONFunctionStructure{
+			AnyOf: []functions.Item{d.JsonSchema.Schema},
+			Defs:  d.JsonSchema.Schema.Defs,
+		})
+		if err != nil {
+			return fmt.Errorf("cannot build a grammar from the json_schema: %w", err)
+		}
+		cfg.Grammar = g
+	default:
+		return nil
+	}
+	cfg.ResponseFormatMap = rf
+	// llama.cpp rejects response_format together with tools, so it only gets
+	// the response_format when the request sends no tools.
+	cfg.ResponseFormatGrammar = !hasTools
+	return nil
 }
 
 // convertTextFormatToResponseFormat converts Open Responses text_format to OpenAI response_format

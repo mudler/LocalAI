@@ -1,10 +1,13 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useOutletContext, useSearchParams } from 'react-router-dom'
+import { useLocation, useOutletContext, useSearchParams } from 'react-router-dom'
+import { useOAuthConnections } from '../hooks/useOAuthConnections'
+import OAuthNotices from '../components/connectors/OAuthNotices'
+import './connectors.css'
 import ConfirmDialog from '../components/ConfirmDialog'
 import ConnectionsTabs from '../components/connectors/ConnectionsTabs'
-import { Button, Callout, EmptyState, LoadError, PageHeader, PaneLayout, SearchField, Segmented, SkeletonRows } from '../components/ui'
+import { Button, Callout, EmptyState, LoadError, PageHeader, PaneLayout, SearchField, Segmented, PageLoading } from '../components/ui'
 import ConnectorRow from '../components/mcp/ConnectorRow'
 import ConnectorDetails from '../components/mcp/ConnectorDetails'
 import ConnectorSheet from '../components/mcp/ConnectorSheet'
@@ -134,9 +137,20 @@ export default function ChatMCPConnectors() {
       record = checkRecord(c, { ok: false, error: e?.message || t('errors.send') })
     }
     remember(c, record)
+    if (c.oauth && !record.ok) await load()
     setTesting(x => ({ ...x, [c.id]: false }))
     return record
-  }, [fail, remember, t])
+  }, [fail, load, remember, t])
+
+  const location = useLocation()
+  const oauth = useOAuthConnections({ t, location, setParams, setError, fail, load, api: chatMCPConnectorsApi })
+  const checkAfterLogin = useRef(oauth.returned?.outcome === 'ok' ? params.get('detail') : '')
+  useEffect(() => {
+    const c = items?.find(x => x.id === checkAfterLogin.current)
+    if (!c || c.oauth?.state !== 'connected') return
+    checkAfterLogin.current = ''
+    test(c)
+  }, [items, test])
 
   const testAll = async () => {
     setTestingAll(true)
@@ -211,7 +225,7 @@ export default function ChatMCPConnectors() {
   const openSheet = (form, focus) => { setError(''); setNote(''); setSheet({ form, focus, key: Date.now() }) }
   const openAdd = () => openSheet(emptyMCP())
   const openEdit = (c) => openSheet(formOf(c))
-  const openReauth = (c) => openSheet(formOf(c), 'token')
+  const openReauth = (c) => c.oauth ? oauth.connect(c) : openSheet(formOf(c), 'token')
   const closeSheet = () => { setSheet(null); load() }
 
   const detailId = params.get('detail') || ''
@@ -280,6 +294,7 @@ export default function ChatMCPConnectors() {
     <section className="mcp-body" data-testid="mcp-connectors">
       {header}
 
+      <OAuthNotices {...oauth} />
       {error && (
         <Callout tone="error" role="alert" testId="mcp-error"
           actions={<Button variant="ghost" size="sm" onClick={() => setError('')}>{t('errors.dismiss')}</Button>}>
@@ -289,7 +304,7 @@ export default function ChatMCPConnectors() {
       {note && <Callout tone="ok" role="status">{note}</Callout>}
       {browser.length > 0 && <ImportBanner servers={browser} busy={importing} onImport={importAll} t={t} />}
 
-      {loading && <SkeletonRows count={3} label={t('mcpPage.loading')} />}
+      {loading && <PageLoading label={t('mcpPage.loading')} />}
       {loadError && <LoadError title={t('mcpPage.loadFailed')} error={loadError} onRetry={load} testId="mcp-load-error" />}
 
       {empty && (
@@ -364,6 +379,7 @@ export default function ChatMCPConnectors() {
             <ConnectorDetails
               key={detail.id}
               c={detail}
+              oauth={oauth}
               state={connectorState(detail, currentCheck(detail, checks))}
               check={currentCheck(detail, checks)}
               testing={Boolean(testing[detail.id])}
@@ -388,11 +404,27 @@ export default function ChatMCPConnectors() {
           isAdmin={isAdmin}
           items={items || []}
           onSave={save}
+          onConnect={(c) => {
+            setSheet(null)
+            openDetail(c.id)
+            oauth.connect(c)
+          }}
           onTest={async (c) => (await test(c)) || checkRecord(c, { ok: false, error: t('errors.send') })}
           onTurnOn={turnOn}
           onClose={closeSheet}
         />
       )}
+      <ConfirmDialog
+        open={Boolean(oauth.leaving)}
+        danger
+        pending={oauth.disconnecting}
+        title={oauth.leaving ? t('connectorsPage.oauth.disconnectTitle', { name: oauth.leaving.name }) : ''}
+        message={t('connectorsPage.oauth.disconnectText')}
+        confirmLabel={t('connectorsPage.oauth.disconnect')}
+        pendingLabel={t('connectorsPage.oauth.disconnecting')}
+        onConfirm={oauth.disconnect}
+        onCancel={() => oauth.setLeaving(null)}
+      />
       <ConfirmDialog
         open={Boolean(toRemove)}
         danger

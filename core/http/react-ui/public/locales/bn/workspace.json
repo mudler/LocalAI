@@ -27,10 +27,10 @@
     "emptyAll": "ট্র্যাশ খালি করুন",
     "purge": "স্থায়ীভাবে মুছুন",
     "purgeNamed": "{{name}} স্থায়ীভাবে মুছুন",
-    "files_one": "{{count}} file",
-    "files_other": "{{count}} files",
-    "folders_one": "{{count}} folder",
-    "folders_other": "{{count}} folders",
+    "files_one": "{{count}} ফাইল",
+    "files_other": "{{count}} ফাইল",
+    "folders_one": "{{count}} ফোল্ডার",
+    "folders_other": "{{count}} ফোল্ডার",
     "listJoin": ", ",
     "summary": "ট্র্যাশে: {{what}}",
     "removed": "স্থায়ীভাবে মুছে ফেলা হয়েছে: {{what}}",
@@ -40,7 +40,7 @@
     },
     "confirmOne": {
       "title": "স্থায়ীভাবে মুছে ফেলবেন?",
-      "message": "{{path}}: this permanently deletes {{what}}, with earlier versions. It cannot be undone."
+      "message": "{{path}}: এটি স্থায়ীভাবে {{what}} মুছে ফেলবে, আগের সংস্করণ সহ। এটি ফিরিয়ে আনা যাবে না।"
     },
     "restoring": "পুনরুদ্ধার হচ্ছে…"
   },
@@ -76,13 +76,13 @@
     "failedTitle": "{{name}}দেখাতে পারল না।",
     "tooLarge": "এই ফাইলটি এখানে প্রিভিউ করার জন্য খুব বড়। এটি খুলতে ডাউনলোড করুন।",
     "none": "এই ধরনের ফাইলের কোনো পূর্বরূপ নেই।",
-    "typeFile": "{{ext}} file",
+    "typeFile": "{{ext}} ফাইল",
     "typeUnknown": "ফাইল",
     "sheets": "শিটস",
     "sheetLabel": "শিট {{name}}",
     "sheetEmpty": "এই শীটটি ফাঁকা।",
     "row": "সারি",
-    "showingRows": "Showing {{rows}} of {{total}} rows",
+    "showingRows": "মোট {{total}} সারির {{rows}} দেখানো হচ্ছে",
     "showingCols": "এবং {{cols}}-এর {{total}} কলাম।",
     "downloadRest": "বাকি অংশের জন্য ফাইলটি ডাউনলোড করুন।",
     "textOnly": "টেক্সট পূর্বরূপ, ফরম্যাটিং দেখানো হয়নি।",
@@ -90,21 +90,20 @@
     "noText": "এই ফাইলে দেখানোর মতো কোনো টেক্সট নেই।",
     "slide": "স্লাইড {{n}}",
     "notes": "স্পিকার নোটস",
-    "pdfTitle": "PDF {{name}}",
-    "pdfFallback": "যদি এখানে PDF দেখা না যায়, তাহলে এটি ডাউনলোড করুন।",
     "htmlTitle": "{{name}}-এর পূর্বরূপ",
     "imageFailed": "ছবিটি দেখানো যায়নি।",
     "zoomIn": "পূর্ণ আকারে দেখুন",
     "zoomOut": "প্যানের সাথে মানানসই",
-    "items_one": "{{count}} item",
-    "items_other": "{{count}} items",
+    "items_one": "{{count}} আইটেম",
+    "items_other": "{{count}} আইটেম",
     "textCut": "প্রথম {{size}}দেখাচ্ছে।",
     "actions": "ফাইল অ্যাকশনসমূহ",
     "officeFailed": "ফরম্যাটকৃত ভিউ আঁকা যায়নি, তাই এর পরিবর্তে টেক্সট দেখানো হয়েছে।",
     "officeTooLarge": "এই ফাইলটি {{size}}-এর উপরে, এখানে আঁকার জন্য খুব বড়, তাই এর পরিবর্তে টেক্সট দেখানো হয়েছে।",
     "slideOf": "স্লাইড {{n}} এর {{total}}",
     "prevSlide": "পূর্ববর্তী স্লাইড",
-    "nextSlide": "পরবর্তী স্লাইড"
+    "nextSlide": "পরবর্তী স্লাইড",
+    "expand": "পূর্ণ স্ক্রিন"
   },
   "wellKnown": {
     "revert": "পূর্ববর্তী সংস্করণে ফিরে যান",
@@ -186,7 +185,7 @@
         "page": "পৃষ্ঠা",
         "addon": "অ্যাড-অন"
       },
-      "left": "{{count}} left",
+      "left": "{{count}} বাকি",
       "fromChats": "চ্যাট থেকে",
       "noChats": "এখনও কোনো চ্যাট হয়নি।",
       "noData": "এখনও কোনো তথ্য নেই। সহকারী লিখতে পারে।",
@@ -217,7 +216,7 @@
         "firstRun": "প্রথম দৌড় {{when}}",
         "firstRunFile": "ফাইল এলে চলে",
         "runNow": "এখনই দাও",
-        "fresh": "{{schedule}} · updated {{time}}",
+        "fresh": "{{schedule}} · আপডেট {{time}}",
         "pause": "বিরতি",
         "fromPage": "পৃষ্ঠা {{title}}থেকে",
         "fromFile": "আপনার ফাইলসমূহ থেকে",
@@ -254,14 +253,14 @@
         "notAllowed": "আপনি এখনও এই পৃষ্ঠাটি অনুমোদন করেননি।",
         "allowHint": "এটি একটি শেয়ার করা ফোল্ডার থেকে এসেছে। এটি আপনার নামে চালানোর আগে পর্যালোচনা করুন।",
         "allow": "এই পৃষ্ঠাটিকে অনুমতি দিন",
-        "frameTitle": "{{title}} (page on Home)",
+        "frameTitle": "{{title}} (হোম পেজে)",
         "refresh": "তাজা করুন",
         "open": "পৃষ্ঠা খুলুন",
         "add": "একটি পৃষ্ঠা যোগ করুন",
         "limit": "হোম শো-গুলো সর্বোচ্চ {{max}} পৃষ্ঠা দেখায়; একটি পৃষ্ঠা সরিয়ে অন্য একটি যোগ করুন।",
         "noneEligible": "কোনও পৃষ্ঠাতেই এখনও হোমের জন্য কম্প্যাক্ট ভিউ নেই। কোনও পৃষ্ঠায় একটি কম্প্যাক্ট ভিউ যোগ করতে সহকারীকে বলুন।",
         "pick": "পৃষ্ঠা",
-        "unavailable": "{{name}} (not available)",
+        "unavailable": "{{name}} (অনুল্লেখ)",
         "sharedLabel": "ভাগ করা হয়েছে"
       },
       "size": "আকার",
@@ -285,7 +284,7 @@
         "runsAsYouHint": "এই পৃষ্ঠাটি আপনার অধিকারে আপনার ফোল্ডারের ফাইলগুলো পড়ে এবং লেখে। এটি নেটওয়ার্ক বা আপনার অন্যান্য ফাইলে পৌঁছাতে পারে না।",
         "askPrompt": "pages/{{name}}/-এ পৃষ্ঠাটি পরিবর্তন করুন যাতে ",
         "askTitle": "এই পৃষ্ঠাটি পরিবর্তন করতে সহকারীকে বলুন।",
-        "frameTitle": "{{title}} (page area on Home)",
+        "frameTitle": "{{title}} (হোম পেজের এলাকায়)",
         "failedTitle": "এই পৃষ্ঠা লোড হয়নি।",
         "why": {
           "script": "এর স্ক্রিপ্টে একটি ত্রুটি দেখা দিয়েছে এবং পৃষ্ঠায় কিছুই আঁকা হয়নি।",
@@ -414,6 +413,10 @@
           "label": "চ্যাটের পটভূমি",
           "help": "আপনার চ্যাটের পটভূমিতে একটি রঙ, একটি গ্রেডিয়েন্ট বা আপনার ফাইল থেকে একটি ছবি। অন্যান্য পৃষ্ঠাগুলো যেমন আছে তেমনই থাকবে।"
         },
+        "pageBackground": {
+          "label": "অন্যান্য পৃষ্ঠা",
+          "help": "হোম ও চ্যাট ছাড়া সব পৃষ্ঠায় প্রযোজ্য।"
+        },
         "look": {
           "label": "দেখো",
           "help": "ফন্ট, কোণ, বার্তা এবং কোড, স্থির তালিকা থেকে।"
@@ -436,7 +439,12 @@
     "details": "বিবরণ",
     "bg": {
       "kind": "পটভূমি প্রকার",
+      "shape": "আকৃতি",
+      "linear": "রৈখিক",
+      "radial": "বৃত্তাকার",
+      "grain": "দানাদার ভাব {{n}}%",
       "kinds": {
+        "theme": "থিম",
         "none": "কোনও নেই",
         "color": "রঙ",
         "gradient": "গ্র্যাডিয়েন্ট",
@@ -498,7 +506,8 @@
         "group": "দল",
         "page": "পৃষ্ঠা",
         "chat": "চ্যাট",
-        "url": "লিঙ্ক"
+        "url": "লিঙ্ক",
+        "addon": "অ্যাড-অন"
       },
       "add": {
         "page": "পৃষ্ঠা",
@@ -527,8 +536,8 @@
     "placeholders": {
       "unknown_one": "{{names}} এই পাঠ্যের প্লেসহোল্ডার নয়।",
       "unknown_other": "{{names}} এই পাঠ্যের প্লেসহোল্ডার নয়।",
-      "unknownUse_one": "{{names}} is not a placeholder of this text. Use {{use}}.",
-      "unknownUse_other": "{{names}} are not placeholders of this text. Use {{use}}.",
+      "unknownUse_one": "{{names}} এই টেক্সটের প্লেসহোল্ডার নয়। {{use}} ব্যবহার করুন।",
+      "unknownUse_other": "{{names}} এই টেক্সটের প্লেসহোল্ডার নয়। {{use}} ব্যবহার করুন।",
       "none_one": "{{names}} কোনো প্লেসহোল্ডার নয়। এই টেক্সট কোনো প্লেসহোল্ডার গ্রহণ করে না।",
       "none_other": "{{names}} প্লেসহোল্ডার নয়। এই টেক্সট কোনো প্লেসহোল্ডার গ্রহণ করে না।",
       "brace": "একটি ব্র্যাসের কোনো জোড়া নেই। প্লেসহোল্ডারটি {name}হিসেবে লিখুন।",
@@ -680,7 +689,7 @@
       },
       "tool": {
         "title": "আপনি অনুমোদনের পর {{tool}} টুলটি চলে।",
-        "confirmTitle": "Run {{label}}?",
+        "confirmTitle": "{{label}} চালাবেন?",
         "confirmChat": "এটি এই চ্যাটে একটি বার্তা পাঠায় যা সহকারীকে এই টুলটি চালাতে বলে:",
         "confirmDraft": "এটি একটি নতুন চ্যাট খুলে একটি বার্তা দেখায় যা সহকারীকে এই টুলটি চালানোর জন্য অনুরোধ করে। আপনি এটি পাঠান।",
         "tool": "টুল",
@@ -832,11 +841,11 @@
     "remove": "সরান",
     "manage": "সদস্যরা",
     "menu": "{{name}}-এর জন্য আরও পদক্ষেপ",
-    "pages_one": "{{count}} page",
-    "pages_other": "{{count}} pages",
+    "pages_one": "{{count}} পৃষ্ঠা",
+    "pages_other": "{{count}} পৃষ্ঠা",
     "pagesNone": "কোনও পৃষ্ঠা নেই",
-    "people_one": "{{count}} person",
-    "people_other": "{{count}} people",
+    "people_one": "{{count}} ব্যক্তি",
+    "people_other": "{{count}} ব্যক্তি",
     "membersNone": "কোনও সদস্য নেই",
     "everyone": "প্রত্যেকে",
     "everyoneOption": "সবাই (সকল ব্যবহারকারী)",
@@ -992,12 +1001,12 @@
     "restored": "পুনরুদ্ধার করা হয়েছে।",
     "renamed": "{{name}}এ পুনঃনামকরণ করা হয়েছে।",
     "renameUndone": "নাম আবার পরিবর্তন করা হয়েছে।",
-    "movedOne": "{{name}} moved to {{folder}}.",
-    "moved_one": "{{count}} item moved to {{folder}}.",
-    "moved_other": "{{count}} items moved to {{folder}}.",
+    "movedOne": "{{name}} {{folder}} এ সরানো হয়েছে।",
+    "moved_one": "{{count}} আইটেম {{folder}} এ সরানো হয়েছে।",
+    "moved_other": "{{count}} আইটেম {{folder}} এ সরানো হয়েছে।",
     "moveUndone": "পিছনে সরানো হয়েছে।",
     "extracted_one": "{{count}} ফাইলটি {{folder}}-এ এক্সট্র্যাক্ট করা হয়েছে।",
-    "extracted_other": "Extracted {{count}} files into {{folder}}.",
+    "extracted_other": "{{folder}} এ {{count}} ফাইল এক্সট্র্যাক্ট করা হয়েছে।",
     "extractSkipped_one": "{{count}} এন্ট্রি বাদ দেওয়া হয়েছে (লিংক, ডিভাইস বা খারাপ নাম)।",
     "extractSkipped_other": "{{count}} এন্ট্রিগুলো বাদ দেওয়া হয়েছে (লিংক, ডিভাইস বা খারাপ নাম)।",
     "extractConflicts_one": "{{count}} নাম নেওয়া হয়েছে: নতুন ফাইলটি একটি অনুলিপি হিসেবে সংরক্ষণ করা হয়েছে।",
@@ -1036,8 +1045,8 @@
   "move": {
     "title_one": "{{count}} আইটেম সরান",
     "title_other": "{{count}} আইটেমগুলো সরান",
-    "items_one": "{{count}} item",
-    "items_other": "{{count}} items",
+    "items_one": "{{count}} আইটেম",
+    "items_other": "{{count}} আইটেম",
     "cancel": "বাতিল করুন",
     "here": "{{folder}}-এ যান",
     "failed": "এই ফোল্ডারটি পড়তে পারল না।",
@@ -1047,7 +1056,7 @@
     "waiting": "অপেক্ষা",
     "progress": "{{loaded}} এর {{total}}",
     "rate": "{{rate}}/s",
-    "left": "{{time}} left",
+    "left": "{{time}} বাকি",
     "renamed": "{{name}}নামে সংরক্ষিত",
     "done": "আপলোড করা হয়েছে",
     "canceled": "বাতিল করা হয়েছে",
@@ -1098,9 +1107,9 @@
   },
   "agentMark": {
     "usedBy": "{{agents}}দ্বারা ব্যবহৃত",
-    "read": "{{name}} (can read)",
-    "write": "{{name}} (can read and change)",
-    "many": "{{count}} agents"
+    "read": "{{name}} (পড়তে পারে)",
+    "write": "{{name}} (পড়তে ও পরিবর্তন করতে পারে)",
+    "many": "{{count}}টি এজেন্ট"
   },
   "share": {
     "intro": "আপনি যাঁদের যোগ করবেন, তাঁরা তাঁদের 'Shared' ট্যাবে এই ফোল্ডারটি খুঁজে পাবেন, এবং তাঁদের চ্যাটগুলো এর ফাইলগুলো ব্যবহার করতে পারবে।",
@@ -1163,7 +1172,7 @@
       "body": "যখন আপনি \"একটি শিয়াল আঁকুন\" বা \"এটি জোরে পড়ুন\" বলেন, সহকারী প্রথমে আপনার ডিফল্ট সেটিংস পরীক্ষা করে এবং সেই ধরনের কাজের জন্য তালিকাভুক্ত মডেলটি ব্যবহার করে।",
       "example": "তুষারে একটি শিয়াল আঁকুন",
       "tool": "আপনার ডিফল্টগুলো পরীক্ষা করেছেন › চিত্র",
-      "used": "Using <code>{{model}}</code>, your default for images.",
+      "used": "ছবির জন্য আপনার ডিফল্ট হিসেবে <code>{{model}}</code> ব্যবহার করা হচ্ছে।",
       "exampleModel": "আপনার ইমেজ মডেল"
     },
     "preview": "কি সংরক্ষিত হয়েছে"

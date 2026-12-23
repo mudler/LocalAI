@@ -30,7 +30,7 @@ tiers.
 See backend/cpp/llama-cpp/PATCHES.md in LocalAI.
 
 diff --git a/common/CMakeLists.txt b/common/CMakeLists.txt
-index 51474c01e..70f93364f 100644
+index 91825e8b7..2c99b41a4 100644
 --- a/common/CMakeLists.txt
 +++ b/common/CMakeLists.txt
 @@ -72,6 +72,7 @@ add_library(${TARGET}
@@ -539,18 +539,18 @@ index 000000000..1d352c55e
 +bool localai_moe_stream_fit(common_params & params, llama_model_params & mparams, llama_context_params & cparams,
 +        int64_t ram_avail, ggml_log_level log_level, localai_fit_report & r);
 diff --git a/src/llama-moe-cache.cpp b/src/llama-moe-cache.cpp
-index f8d45dd64..7e5a3ef73 100644
+index c6c9ea8d6..0472ab72b 100644
 --- a/src/llama-moe-cache.cpp
 +++ b/src/llama-moe-cache.cpp
-@@ -5,6 +5,7 @@
+@@ -6,6 +6,7 @@
  #include "llama-memory.h"
  #include "llama-mmap.h"
  #include "llama-model.h"
 +#include "localai-moe-stream.h" // LocalAI: patches/0083
  
  #include "ggml-cpp.h"
- 
-@@ -1112,7 +1113,7 @@ struct llama_moe_cache::impl {
+ #include "ggml-cpu.h"
+@@ -1409,7 +1410,7 @@ struct llama_moe_cache::impl {
                  auto & d = devices.emplace_back();
                  d.backend   = backends[i];
                  d.buft      = bufts[i];

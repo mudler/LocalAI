@@ -25,7 +25,7 @@ cp -avf "$CURDIR/libavatarforcing.so" "$CURDIR/package/lib/"
 # matching dynamic loader as lib/ld.so.
 source "$REPO_ROOT/scripts/build/package-system-libs.sh" "$CURDIR/package/lib" ""
 
-# The CUDA runtime for a cublas build, so the backend reaches the GPU without
+# The CUDA, ROCm or Vulkan runtime (loader and drivers) of the BUILD_TYPE, so the backend reaches the GPU without
 # the runtime base image shipping it.
 GPU_LIB_SCRIPT="${REPO_ROOT}/scripts/build/package-gpu-libs.sh"
 if [ -f "$GPU_LIB_SCRIPT" ]; then

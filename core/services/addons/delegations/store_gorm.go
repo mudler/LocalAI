@@ -18,7 +18,7 @@ type GormStore struct{ db *gorm.DB }
 
 func NewGormStore(db *gorm.DB) (*GormStore, error) {
 	if err := advisorylock.WithLockCtx(context.Background(), db, advisorylock.KeySchemaMigrate, func() error {
-		return db.AutoMigrate(&Delegation{}, &Action{}, &Conversation{})
+		return db.AutoMigrate(&Delegation{}, &Action{}, &Conversation{}, &PlaceDelivery{})
 	}); err != nil {
 		return nil, fmt.Errorf("migrating add-on delegation tables: %w", err)
 	}
@@ -48,7 +48,7 @@ func (s *GormStore) ByID(ctx context.Context, id string) (Delegation, bool, erro
 func (s *GormStore) Put(ctx context.Context, userID, addonID, binding, model string, now time.Time) (Delegation, error) {
 	var out Delegation
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		d, ok, err := first[Delegation](tx.Where("user_id = ? AND addon_id = ?", userID, addonID))
+		d, ok, err := first[Delegation](locked(tx).Where("user_id = ? AND addon_id = ?", userID, addonID))
 		if err != nil {
 			return err
 		}
@@ -73,7 +73,7 @@ func (s *GormStore) SetAgent(ctx context.Context, userID, addonID, agent string,
 func (s *GormStore) SetAgents(ctx context.Context, userID, addonID string, agents []DelegatedAgent, now time.Time, opts ...SetOption) (Delegation, error) {
 	var out Delegation
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		d, ok, err := first[Delegation](tx.Where("user_id = ? AND addon_id = ?", userID, addonID))
+		d, ok, err := first[Delegation](locked(tx).Where("user_id = ? AND addon_id = ?", userID, addonID))
 		if err != nil {
 			return err
 		}
@@ -90,9 +90,83 @@ func (s *GormStore) SetAgents(ctx context.Context, userID, addonID string, agent
 	return out, err
 }
 
+// locked holds the row until the transaction ends, so that two writes of one
+// delegation do not undo each other: a removed place must not come back.
+// SQLite has one writer and ignores it.
+func locked(tx *gorm.DB) *gorm.DB { return tx.Clauses(clause.Locking{Strength: "UPDATE"}) }
+
+func (s *GormStore) ChangePlaces(ctx context.Context, userID, addonID string, now time.Time, change func([]Connection) ([]Connection, error)) (Delegation, error) {
+	out, created, err := s.changePlaces(ctx, userID, addonID, now, change)
+	if err != nil && created {
+		// No row could be locked, so another write may have made it first.
+		// It can be locked now.
+		out, _, err = s.changePlaces(ctx, userID, addonID, now, change)
+	}
+	return out, err
+}
+
+// changePlaces is one try of ChangePlaces. created says that it failed to
+// write a row that it did not find.
+func (s *GormStore) changePlaces(ctx context.Context, userID, addonID string, now time.Time, change func([]Connection) ([]Connection, error)) (out Delegation, created bool, err error) {
+	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		d, ok, err := first[Delegation](locked(tx).Where("user_id = ? AND addon_id = ?", userID, addonID))
+		if err != nil {
+			return err
+		}
+		if !ok {
+			d = Delegation{ID: NewID(), UserID: userID, AddonID: addonID}
+		}
+		if err := d.changePlaces(stamp(now), change); err != nil {
+			return err
+		}
+		if !ok && len(d.Places()) == 0 {
+			return nil
+		}
+		if err := tx.Save(&d).Error; err != nil {
+			created = !ok
+			return fmt.Errorf("%w: %w", ErrUnavailable, err)
+		}
+		if err := settleDeliveries(tx, d); err != nil {
+			return fmt.Errorf("%w: %w", ErrUnavailable, err)
+		}
+		out = d
+		return nil
+	})
+	return out, created, err
+}
+
+// settleDeliveries rewrites the delivery rows of d, whose places changed.
+func settleDeliveries(tx *gorm.DB, d Delegation) error {
+	mine := func() *gorm.DB { return tx.Where("user_id = ? AND addon_id = ?", d.UserID, d.AddonID) }
+	var rows []PlaceDelivery
+	if err := mine().Find(&rows).Error; err != nil || len(rows) == 0 {
+		return err
+	}
+	if err := mine().Delete(&PlaceDelivery{}).Error; err != nil {
+		return err
+	}
+	if kept := d.settleDeliveries(rows); len(kept) > 0 {
+		return tx.Create(&kept).Error
+	}
+	return nil
+}
+
+func (s *GormStore) RemoveChannel(ctx context.Context, userID, addonID, binding, channel string, now time.Time) error {
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		d, ok, err := first[Delegation](locked(tx).Where("user_id = ? AND addon_id = ?", userID, addonID))
+		if err != nil || !ok || !d.removeChannel(stamp(now), binding, channel) {
+			return err
+		}
+		if err := tx.Save(&d).Error; err != nil {
+			return fmt.Errorf("%w: %w", ErrUnavailable, err)
+		}
+		return nil
+	})
+}
+
 func (s *GormStore) Delete(ctx context.Context, userID, addonID string) error {
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		for _, m := range []any{&Delegation{}, &Conversation{}} {
+		for _, m := range []any{&Delegation{}, &Conversation{}, &PlaceDelivery{}} {
 			if err := tx.Where("user_id = ? AND addon_id = ?", userID, addonID).Delete(m).Error; err != nil {
 				return err
 			}
@@ -175,7 +249,7 @@ func (s *GormStore) Consume(ctx context.Context, token string, who Sender, via s
 			return nil
 		}
 		if err := tx.Model(&Action{}).Where("token = ?", token).Updates(map[string]any{
-			"via": via, "sender_id": who.ID, "sender_name": who.Name, "sender_username": who.Username,
+			"via": via, "sender_id": who.ID, "sender_name": who.Name, "sender_username": who.Username, "sender_owner": who.Owner,
 		}).Error; err != nil {
 			return fmt.Errorf("%w: %w", ErrUnavailable, err)
 		}
@@ -239,6 +313,9 @@ func (s *GormStore) DeleteAddon(ctx context.Context, addonID string) error {
 			return err
 		}
 		if err := tx.Where("addon_id = ?", addonID).Delete(&Conversation{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("addon_id = ?", addonID).Delete(&PlaceDelivery{}).Error; err != nil {
 			return err
 		}
 		return tx.Where("addon_id = ?", addonID).Delete(&Action{}).Error

@@ -1,0 +1,141 @@
+diff --git a/tests/localai-pf-tests.inc b/tests/localai-pf-tests.inc
+new file mode 100644
+--- /dev/null
++++ b/tests/localai-pf-tests.inc
+@@ -0,0 +1,120 @@
++// LocalAI 0134/0135: test cases of the prefill framework (included by test-backend-ops.cpp).
++//
++// PF_RMS_MUL_Q8: RMS_NORM -> MUL read by quantized matmuls (dense and MUL_MAT_ID), against the CPU.
++// PF_RMS_MUL_Q8_EXACT: one graph with two copies; the second has a SCALE by 1 between the MUL and the matmuls, so the
++// family cannot fire there. The output holds both copies and must match bit by bit (the norm output and every matmul).
++// The family runs only with LLAMA_LOCALAI_PREFILL_FUSION=1 (or LLAMA_LOCALAI_PF_RMS_MUL_Q8=1); set
++// LLAMA_LOCALAI_PF_TRACE=1 to see it fire. With the switch off both copies take the upstream path.
++
++struct test_pf_rms_mul_q8 : public test_case {
++    const int64_t   n_embd;
++    const int64_t   n_tokens;
++    const ggml_type type_q;    // dense reader 1 (its ds layout decides the image format)
++    const ggml_type type_k;    // dense reader 2
++    const ggml_type type_e;    // MUL_MAT_ID reader
++    const bool      per_slot;  // x is [n_embd, n_used, n_tokens]: only the MUL_MAT_ID reads it, one row per slot
++    const bool      exact;
++
++    static constexpr int64_t n_out = 256;
++    static constexpr int64_t n_ff  = 128;
++    static constexpr int     n_exp = 16;
++    static constexpr int     n_use = 4;
++
++    std::string op_desc(ggml_tensor * t) override {
++        GGML_UNUSED(t);
++        return exact ? "PF_RMS_MUL_Q8_EXACT" : "PF_RMS_MUL_Q8";
++    }
++
++    std::string vars() override {
++        return VARS_TO_STR6(n_embd, n_tokens, type_q, type_k, type_e, per_slot);
++    }
++
++    double max_nmse_err(ggml_backend_t backend) override {
++        GGML_UNUSED(backend);
++        return exact ? 0.0 : 1e-3; // EXACT: no element may differ; otherwise the CPU quantizes src1 differently
++    }
++
++    bool run_whole_graph() override { return true; }
++
++    double err(const float * a, const float * b, size_t n) override {
++        if (!exact) {
++            return test_case::err(a, b, n);
++        }
++        const size_t half = n / 2; // a: the CUDA output, both copies
++        size_t bad = 0;
++        for (size_t i = 0; i < half; i++) {
++            bad += memcmp(&a[i], &a[half + i], sizeof(float)) != 0;
++        }
++        return (double) bad / (double) half;
++    }
++
++    test_pf_rms_mul_q8(int64_t n_embd = 2048, int64_t n_tokens = 64, ggml_type type_q = GGML_TYPE_Q8_0, ggml_type type_k = GGML_TYPE_Q4_K,
++            ggml_type type_e = GGML_TYPE_Q8_0, bool per_slot = false, bool exact = false)
++        : n_embd(n_embd), n_tokens(n_tokens), type_q(type_q), type_k(type_k), type_e(type_e), per_slot(per_slot), exact(exact) {}
++
++    ggml_tensor * flat(ggml_context * ctx, ggml_tensor * t) {
++        return ggml_reshape_1d(ctx, ggml_cont(ctx, t), ggml_nelements(t));
++    }
++
++    // one copy: the concatenated, flattened outputs
++    ggml_tensor * block(ggml_context * ctx, ggml_tensor * x, ggml_tensor * w, ggml_tensor * wq, ggml_tensor * wk, ggml_tensor * we,
++            ggml_tensor * ids, bool plain) {
++        ggml_tensor * xn = ggml_mul(ctx, ggml_rms_norm(ctx, x, 1e-6f), w);
++        ggml_tensor * in = plain ? ggml_scale(ctx, xn, 1.0f) : xn;
++        ggml_tensor * out;
++        if (per_slot) {
++            ggml_tensor * e = ggml_mul_mat_id(ctx, we, in, ids);
++            out = flat(ctx, e);
++        } else {
++            ggml_tensor * q = ggml_mul_mat(ctx, wq, in);
++            ggml_tensor * k = ggml_mul_mat(ctx, wk, in);
++            ggml_tensor * e = ggml_mul_mat_id(ctx, we, ggml_reshape_3d(ctx, in, n_embd, 1, n_tokens), ids);
++            out = ggml_concat(ctx, ggml_concat(ctx, flat(ctx, q), flat(ctx, k), 0), flat(ctx, e), 0);
++        }
++        return ggml_concat(ctx, out, flat(ctx, xn), 0);
++    }
++
++    ggml_tensor * build_graph(ggml_context * ctx) override {
++        ggml_tensor * x = per_slot ? ggml_new_tensor_3d(ctx, GGML_TYPE_F32, n_embd, n_use, n_tokens)
++                                   : ggml_new_tensor_2d(ctx, GGML_TYPE_F32, n_embd, n_tokens);
++        ggml_set_name(x, "x");
++        ggml_tensor * w = ggml_new_tensor_1d(ctx, GGML_TYPE_F32, n_embd);
++        ggml_set_name(w, "w");
++        ggml_tensor * wq = ggml_new_tensor_2d(ctx, type_q, n_embd, n_out);
++        ggml_set_name(wq, "wq");
++        ggml_tensor * wk = ggml_new_tensor_2d(ctx, type_k, n_embd, n_out);
++        ggml_set_name(wk, "wk");
++        ggml_tensor * we = ggml_new_tensor_3d(ctx, type_e, n_embd, n_ff, n_exp);
++        ggml_set_name(we, "we");
++        ggml_tensor * ids = ggml_new_tensor_2d(ctx, GGML_TYPE_I32, n_use, n_tokens);
++        ggml_set_name(ids, "ids");
++
++        ggml_tensor * out = block(ctx, x, w, wq, wk, we, ids, false);
++        if (exact) {
++            out = ggml_concat(ctx, out, block(ctx, x, w, wq, wk, we, ids, true), 0);
++        }
++        ggml_set_name(out, "out");
++        return out;
++    }
++
++    void initialize_tensors(ggml_context * ctx) override {
++        init_mul_mat_id_tensors(ctx, n_exp);
++    }
++};
++
++static void localai_pf_add_test_cases(std::vector<std::unique_ptr<test_case>> & test_cases) {
++    for (bool exact : { false, true }) {
++        for (int64_t n_tokens : { 32, 257, 2048 }) {
++            // a D4 image: Q8_0 reads it, Q4_K (DS4) quantizes its own src1, the Q8_0 experts gather from it
++            test_cases.emplace_back(new test_pf_rms_mul_q8(2048, n_tokens, GGML_TYPE_Q8_0, GGML_TYPE_Q4_K, GGML_TYPE_Q8_0, false, exact));
++        }
++        // a DS4 image for all three readers; a D2S6 image; the widest row the float4 kernel takes (vpt 4)
++        test_cases.emplace_back(new test_pf_rms_mul_q8(2048, 257, GGML_TYPE_Q4_K, GGML_TYPE_Q5_K, GGML_TYPE_Q4_K, false, exact));
++        test_cases.emplace_back(new test_pf_rms_mul_q8(1024, 64, GGML_TYPE_Q2_K, GGML_TYPE_Q2_K, GGML_TYPE_Q2_K, false, exact));
++        test_cases.emplace_back(new test_pf_rms_mul_q8(8192, 64, GGML_TYPE_Q6_K, GGML_TYPE_Q8_0, GGML_TYPE_Q6_K, false, exact));
++        // MUL_MAT_ID that reads one row per slot (the gather without the token-to-slot scatter)
++        test_cases.emplace_back(new test_pf_rms_mul_q8(1024, 64, GGML_TYPE_Q8_0, GGML_TYPE_Q8_0, GGML_TYPE_Q4_K, true, exact));
++        // too few rows: the family must not fire, the result is upstream's
++        test_cases.emplace_back(new test_pf_rms_mul_q8(2048, 8, GGML_TYPE_Q8_0, GGML_TYPE_Q8_0, GGML_TYPE_Q8_0, false, exact));
++    }
++}
+diff --git a/tests/test-backend-ops.cpp b/tests/test-backend-ops.cpp
+--- a/tests/test-backend-ops.cpp
++++ b/tests/test-backend-ops.cpp
+@@ -12948,9 +12948,12 @@ static const ggml_type other_types[] = {
+ #endif
+ 
+ // Test cases for evaluation: should try to cover edge cases while using small input sizes to keep the runtime low
++#include "localai-pf-tests.inc" // LocalAI 0134: prefill framework cases (PF_*)
++
+ static std::vector<std::unique_ptr<test_case>> make_test_cases_eval() {
+     std::vector<std::unique_ptr<test_case>> test_cases;
+     std::default_random_engine rng(0);
++    localai_pf_add_test_cases(test_cases); // LocalAI 0134
+ 
+     // unary ops
+     test_cases.emplace_back(new test_unary_softplus_neg());

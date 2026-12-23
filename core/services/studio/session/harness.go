@@ -34,6 +34,13 @@ type HarnessEnv struct {
 	// with nil once the request succeeded or with its error, so the host can
 	// put the texts back. settle may be nil. Nil Inputs: nothing to add.
 	Inputs func() (texts []string, settle func(error))
+	// Trace, when set, is asked as each chat completion request starts for
+	// the sink of that request; a nil sink means it is not recorded. The sink
+	// is told what the request sent and got back. It can be called from any
+	// goroutine, also after Send returned, and runs on the path of the model
+	// call, so it must not block for long. It must not change the step. Nil:
+	// off.
+	Trace func() func(TraceStep)
 }
 
 // HarnessSession is one running agent conversation.
@@ -99,11 +106,18 @@ type Tool struct {
 	// Execution is what the add-on that serves a command tool declares about
 	// itself, or nil. The harness does not read it.
 	Execution *contract.ExecutionDescriptor
+	// Identity is the name of a tool that an add-on serves under another
+	// one (the built-in name it replaces), so a choice about the tool holds
+	// when the name changes. The harness does not read it.
+	Identity string
 	// StandInFor is set on the stand-in tool of an add-on that cannot work
 	// now: the built-in tools that add-on replaces (bash, say), so the chat
 	// can tell that the built-in serves in its place. The harness does not
 	// read it.
 	StandInFor []string
+	// StandIn is set on the stand-in tool of an add-on that cannot work now.
+	// It is not a tool of the agent: the harness does not read it.
+	StandIn bool
 	// Deferrable is set on a tool of an add-on that the add-on marked deferred:
 	// the chat may serve it through the tool search (see
 	// studio.deferrableAddonTools). The harness does not read it.

@@ -1090,6 +1090,7 @@ type UpgradeRunItem struct {
 	QueuedReason string `json:"queued_reason,omitempty"`
 	Cancellable  bool   `json:"cancellable"`
 	Retryable    bool   `json:"retryable"`
+	Resolved     bool   `json:"resolved,omitempty"`
 }
 
 // UpgradeRun is an upgrade run (REST upgraderun.Run).

@@ -21,3 +21,11 @@ test('tool search setting: auto is the default, any other mode counts as changed
   assert.equal(isChanged(FIELD, { chats_tool_search: 'on' }), true)
   assert.deepEqual(payloadFor([{ field: FIELD }], { chats_tool_search: 'off' }), { chats_tool_search: 'off' })
 })
+
+test('tool context limit applies live, defaults to 60% of the window and preserves an explicit zero', () => {
+  const field = FIELD_BY_KEY.chats_tool_budget_percent
+  assert.deepEqual([field.group, field.kind, field.min, field.max, field.default, field.apply], ['tools', 'int', 0, 100, 60, 'live'])
+  assert.equal(getValue(field, {}), 60)
+  assert.equal(isChanged(field, { chats_tool_budget_percent: 0 }), true)
+  assert.deepEqual(payloadFor([{ field }], { chats_tool_budget_percent: 0 }), { chats_tool_budget_percent: 0 })
+})

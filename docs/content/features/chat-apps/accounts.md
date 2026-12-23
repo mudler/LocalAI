@@ -11,10 +11,10 @@ Connect the accounts that your agents use as tools: GitHub, Google Drive, Gmail,
 
 ## GitHub
 
-The GitHub add-on lets your [saved agents]({{% relref "/features/chats-and-agents/chats-agents" %}}) read repositories: search code, read files and folders, and read issues, pull requests and their diffs. If you allow it, they can also write: comment on issues and pull requests, open issues, change a title or close an issue, add labels, and comment on a line of a pull request diff. It cannot merge, delete, push code, approve or request changes on a review.
+The GitHub add-on lets your [saved agents]({{% relref "/features/chats-and-agents/chats-agents" %}}) read repositories: search code, read files and folders, read issues, pull requests and their diffs, and read the CI state of a pull request or commit. If you allow it, they can also write: comment on issues and pull requests, open issues, change a title or close an issue, add labels, and comment on a line of a pull request diff. It cannot merge, delete, push code, approve or request changes on a review.
 
 1. Install the **GitHub** add-on from the add-on gallery.
-2. On GitHub, make a **fine-grained personal access token** for only the repositories you want to share. The add-on page has a **Create a token on GitHub** button, and the steps and a table of the permissions are open there until you have a first connection. Give the token read access to Contents, Issues and Pull requests. To let the agent write, also give read and write access to Issues and Pull requests. Classic tokens (`ghp_`) are refused unless you allow them on the connection; see [Classic tokens](#classic-tokens).
+2. On GitHub, make a **fine-grained personal access token** for only the repositories you want to share. The add-on page has a **Create a token on GitHub** button, and the steps and a table of the permissions are open there until you have a first connection. Give the token read access to Contents, Issues and Pull requests, and to Commit statuses for the CI state. To let the agent write, also give read and write access to Issues and Pull requests. Classic tokens (`ghp_`) are refused unless you allow them on the connection; see [Classic tokens](#classic-tokens).
 3. On the add-on page, choose **New GitHub connection**. Paste the token and list the repositories, one `owner/name` per line or separated by commas (at most 50). `owner/*` and `*` are also accepted; see [Any repository](#any-repository). The name of the connection defaults to the first repository; a line that is not `owner/name` is named under the list. Press **Test**: the row shows, for each listed repository, whether the token reaches it and whether it can write.
 
 This connection does not listen for `@mentions` on GitHub yet. An agent works on GitHub only when you ask it in a chat.
@@ -49,6 +49,10 @@ A classic token (`ghp_`) has scopes for the whole account, not for the repositor
 The repository list and the write mode still apply, and LocalAI still enforces them before the add-on runs. But GitHub would let a leaked classic token do more than the list, so prefer a fine-grained token. Switching the option off stops the stored classic token from being used at once; the token is not deleted. Fine-grained tokens work as they did and need none of this. This is the manifest key `tokenGuards` of the connector kind, which holds back any token that starts with a prefix until the connection chooses an option.
 
 What GitHub returns (issue text, comments, file content) is written by other people. Every result is marked as untrusted data for the model. Long files are cut at 96 KiB and long patches at 64 KiB; the result says what was cut and how to ask for the rest. When GitHub limits the rate of calls, the agent is told how long to wait.
+
+The `get-pr-checks` tool takes a repository and either a pull request number or a commit SHA. It returns the check runs and the commit statuses with name, state and link, failures first, at most 100 entries, and an overall state: `pass`, `fail`, `pending` or `unknown`. A commit with no report is `pending`. `unknown` means that part of the CI could not be read, so do not treat it as passed. When GitHub limits this call, the answer also names the limit (primary or secondary).
+
+The tool needs **Commit statuses: read**, and **Pull requests: read** to find the head commit of a number. GitHub has no Checks permission for fine-grained tokens. On a private repository, GitHub can therefore refuse the check runs; the result then says so, and its state is `fail`, `pending` or `unknown`. To read check runs there, use a [classic token](#classic-tokens) with the `repo` scope.
 
 ### Writing to GitHub
 

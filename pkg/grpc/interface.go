@@ -23,7 +23,12 @@ type AIModel interface {
 	Load(*pb.ModelOptions) error
 	Free() error
 	Embeddings(*pb.PredictOptions) ([]float32, error)
-	GenerateImage(*pb.GenerateImageRequest) error
+	// GenerateImage renders an image and writes it to the request's dst path.
+	// ctx is the gRPC call context. Backends that hold a long-running native
+	// call should watch it and give up when the caller disconnects: the caller
+	// releases its staged input files as soon as this call returns, so work
+	// that keeps running afterwards reads inputs that no longer exist.
+	GenerateImage(context.Context, *pb.GenerateImageRequest) error
 	UpscaleImage(*pb.UpscaleImageRequest) error
 	GenerateVideo(*pb.GenerateVideoRequest) error
 	Generate3D(*pb.Generate3DRequest) error

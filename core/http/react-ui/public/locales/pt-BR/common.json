@@ -1,4 +1,8 @@
 {
+  "pageLoad": {
+    "connecting": "Conectando ao LocalAI",
+    "waiting": "Aguardando o LocalAI"
+  },
   "unsaved": {
     "title": "Descartar alterações não salvas?",
     "message": "Você tem alterações não salvas que serão perdidas se você sair desta página.",
@@ -219,5 +223,26 @@
   },
   "galleryWarnings": {
     "unreadable": "Não foi possível ler: {{source}}"
+  },
+  "viewer": {
+    "label": "Arquivo {{name}}",
+    "actions": "Ações do arquivo",
+    "position": "{{n}} de {{total}}",
+    "zoomIn": "Ampliar",
+    "zoomOut": "Reduzir",
+    "fit": "Ajustar à tela",
+    "download": "Baixar {{name}}",
+    "fullScreen": "Tela cheia",
+    "exitFullScreen": "Sair da tela cheia",
+    "close": "Fechar",
+    "previous": "Arquivo anterior",
+    "next": "Próximo arquivo",
+    "loading": "Carregando {{name}}",
+    "failed": "Não é possível mostrar {{name}}. Ele pode ter sido movido ou excluído.",
+    "pdf": {
+      "gone": "Este arquivo não está mais nos seus arquivos.",
+      "large": "Este PDF é grande demais para ser mostrado aqui. Baixe-o.",
+      "broken": "Não é possível mostrar este PDF. Ele pode estar danificado ou protegido."
+    }
   }
 }

@@ -576,6 +576,7 @@ func (s *Service) addonToolsHeld(ctx context.Context, a workspace.Actor, rec ses
 func unavailableTool(addonID, reason string) session.Tool {
 	msg := "The " + addonID + " add-on cannot be used in this chat: " + reason + ". Tell the user this instead of trying."
 	return session.Tool{
+		StandIn:     true,
 		Name:        unavailableToolName(addonID),
 		Description: msg,
 		Schema:      json.RawMessage(`{"type":"object","properties":{},"additionalProperties":false}`),

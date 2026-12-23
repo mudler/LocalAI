@@ -73,6 +73,12 @@ type Request struct {
 	// sets it alone, and only for an add-on that declares
 	// ActionsFeatureLevel or higher. Empty: the call has no key.
 	IdempotencyKey string `json:"idempotencyKey,omitempty" swaggerignore:"true"`
+	// Requester says who asked, for a call of a turn in which messages of a
+	// chat platform take part. The host sets it alone, and only for an add-on
+	// that declares RequesterFeatureLevel or higher; it is dropped from any
+	// request a caller sends. Absent means the owner, or nobody (a run that
+	// started by itself).
+	Requester *Requester `json:"requester,omitempty" swaggerignore:"true"`
 }
 type Authority struct {
 	Actor     Actor     `json:"actor"`

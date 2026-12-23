@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext'
 import { myP2PApi, profileApi, usageApi, promptCacheApi } from '../utils/api'
 import { totalsOf, groupUsage, compactCount } from '../utils/traffic'
 import { timeUntil, initialOf } from '../utils/access'
-import { Button, Callout, EmptyState, LoadError, Page, PageHeader, SkeletonRows, Tabs, useLoad } from '../components/ui'
+import { Button, Callout, EmptyState, LoadError, Page, PageHeader, PageLoading, Tabs, useLoad } from '../components/ui'
 import ConfirmDialog from '../components/ConfirmDialog'
 import ApiKeysPanel from '../components/users/ApiKeysPanel'
 import { AboutYouTab, AppearanceTab, NavigationTab, SlotsTab, StringsTab } from '../components/wellknown/SettingsTabs'
@@ -232,7 +232,7 @@ function UsageTab() {
     usageApi.getMyQuotas().catch(() => ({ quotas: [] })),
   ]).then(([usage, q]) => ({ usage, quotas: q?.quotas || [] })), [])
 
-  if (load.status === 'loading') return <SkeletonRows count={3} />
+  if (load.status === 'loading') return <PageLoading />
   if (load.status === 'error') {
     return <LoadError title={t('account.usage.loadFailedTitle')} error={load.error} onRetry={load.retry} />
   }

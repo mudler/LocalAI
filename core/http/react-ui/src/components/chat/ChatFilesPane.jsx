@@ -5,8 +5,10 @@ import Icon from '../Icon'
 import Button from '../ui/Button'
 import MoreRows from './MoreRows'
 import PreviewBody, { TEXT_LIMIT } from '../files/PreviewBody'
+import { openViewer } from '../../utils/viewerBus'
+import { conversationItems, fileItem } from '../../utils/viewerModel'
 import { filesApi } from '../../utils/api'
-import { fileIcon, fileSize } from '../../utils/fileInfo'
+import { IMAGE_EXT, fileIcon, fileSize } from '../../utils/fileInfo'
 import { groupChatFiles } from '../../hooks/useChatFiles'
 import { wellKnownTag } from '../../utils/changeNotes'
 import { DOCS_MAKE_YOURS } from '../../utils/discovery'
@@ -18,6 +20,17 @@ import { findChatFile } from '../../utils/chatMedia'
 // The rows of the list are the Files page's rows.
 import '../../pages/workspace.css'
 
+// A picture shows itself in the list; any other file, its type.
+function RowThumb({ file }) {
+  const [broken, setBroken] = useState(false)
+  if (broken || !IMAGE_EXT.test(file.name)) return <Icon name={fileIcon(file.name, file.mime)} className="ws-row__icon" />
+  return (
+    <button type="button" className="cx-files__thumb" tabIndex={-1} aria-hidden="true" data-testid="chat-file-thumb" onClick={() => openViewer(fileItem(file))}>
+      <img src={filesApi.contentUrl(file.path, true)} alt="" loading="lazy" decoding="async" onError={() => setBroken(true)} />
+    </button>
+  )
+}
+
 // fresh: the file arrived while the pane was open ('on', then 'fade': an
 // accent wash that fades). recent: the assistant wrote it in the last turn (a 2 px accent edge).
 function FileRow({ file, selected, fresh, recent, onSelect, t, tw }) {
@@ -28,7 +41,7 @@ function FileRow({ file, selected, fresh, recent, onSelect, t, tw }) {
       data-testid="chat-file-row" data-origin={file.origin} data-path={file.path} data-kind={file.kind || undefined}
       data-fresh={fresh} data-recent={recent || undefined}
     >
-      <Icon name={fileIcon(file.name, file.mime)} className="ws-row__icon" />
+      <RowThumb file={file} />
       <div className="cx-files__main">
         <button
           type="button" className="cx-files__name" onClick={() => onSelect(selected ? null : file)}
@@ -117,6 +130,9 @@ function SelectedPreview({ item, file, focusToken, t }) {
           <Button size="sm" variant="ghost" icon={copied ? 'check' : 'copy'} onClick={copy} data-testid="chat-preview-copy" aria-live="polite">
             {copied ? t('preview.copied') : t('preview.copy')}
           </Button>
+        )}
+        {isFile && (
+          <Button size="sm" variant="ghost" icon="maximize" onClick={() => openViewer(fileItem(item))} data-testid="chat-preview-expand">{t('preview.expand')}</Button>
         )}
         {isFile && (
           <Button size="sm" variant="ghost" icon="folder" to={`/app/files?path=${encodeURIComponent(folderOf(item.path))}`} data-testid="chat-preview-files">{t('preview.openInFiles')}</Button>

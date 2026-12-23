@@ -8,6 +8,7 @@
     "devices": "Geräte und Einladungen",
     "federation": "Föderation",
     "settings": "Einstellungen",
+    "groups": "Gruppen",
     "sharing": "Sharing"
   },
   "mode": {
@@ -181,7 +182,7 @@
       },
       "openRelay": {
         "title": "Diese Einladung nennt ein offenes Relay.",
-        "body": "{{relay}} kann jeder nutzen, und es kann die Geschwindigkeit jeder Verbindung begrenzen."
+        "body": "Ein offener Relay kann verschlüsselten Datenverkehr transportieren oder beim Aufbau einer Direktverbindung helfen. In beiden Fällen kann er sehen, welche Geräte eine Verbindung herstellen."
       },
       "noPublic": {
         "title": "Dieser Server hat keine öffentliche Adresse.",
@@ -447,59 +448,6 @@
       "save": "Speichern"
     }
   },
-  "folders": {
-    "title": "Ordner, die du teilst",
-    "note": "Gekoppelte Instanzen können diese Ordner nur lesen. Wird eine Freigabe widerrufen, endet der Zugriff sofort.",
-    "add": "Ordner teilen",
-    "loadFailed": "Die geteilten Ordner konnten nicht geladen werden.",
-    "failed": "Die Anfrage ist fehlgeschlagen: {{message}}",
-    "empty": {
-      "title": "Keine Ordner geteilt",
-      "body": "Teile einen Ordner aus dem Datenpfad mit deinen gekoppelten Instanzen. Sie können ihn nur lesen."
-    },
-    "col": {
-      "name": "Name",
-      "path": "Ordner",
-      "audience": "Geteilt mit"
-    },
-    "audience": {
-      "all": "Jede gekoppelte Instanz",
-      "some": "{{count}} ausgewählt"
-    },
-    "form": {
-      "title": "Ordner teilen",
-      "name": "Name",
-      "namePlaceholder": "Projektnotizen",
-      "path": "Ordner",
-      "pathPlaceholder": "docs",
-      "pathHint": "Ein Ordner im Datenpfad, zum Beispiel docs. Er wird schreibgeschützt geteilt.",
-      "create": "Teilen",
-      "created": "{{name}} wird geteilt"
-    },
-    "revoke": {
-      "action": "Widerrufen",
-      "title": "{{name}} widerrufen?",
-      "body": "Gekoppelte Instanzen verlieren sofort den Zugriff und offene Übertragungen enden. Bereits zwischengespeicherte Dateien bleiben bei ihnen, bis sie die Freigabe trennen.",
-      "confirm": "Freigabe widerrufen",
-      "done": "{{name}} widerrufen"
-    },
-    "remote": {
-      "title": "Mit dir geteilt",
-      "note": "Ordner, die gekoppelte Instanzen mit dieser teilen. Binde einen ein, um ihn in Dateien schreibgeschützt zu lesen. Dateien werden beim Öffnen geladen und lokal zwischengespeichert.",
-      "empty": {
-        "title": "Nichts mit dir geteilt",
-        "body": "Gekoppelte Instanzen zeigen hier die Ordner, die sie teilen."
-      },
-      "offline": "Offline",
-      "relayed": "Über Relay: Downloads brauchen eine direkte Verbindung",
-      "mount": "Einbinden",
-      "unmount": "Trennen",
-      "mounted": "Eingebunden",
-      "noShares": "Teilt nichts mit dir",
-      "mountedToast": "{{name}} eingebunden",
-      "unmountedToast": "{{name}} getrennt"
-    }
-  },
   "grant": {
     "all": "Alle Modelle",
     "some_one": "{{count}} Modell",
@@ -592,6 +540,120 @@
       "open": "Umbenennen",
       "title": "Telefon umbenennen",
       "save": "Speichern"
+    }
+  },
+  "groups": {
+    "title": "Freigabegruppen",
+    "loadFailed": "Die Freigabegruppen konnten nicht gelesen werden.",
+    "note": "Eine Freigabegruppe ist eine benannte Menge gekoppelter Geräte und lokaler Konten, zum Beispiel deine Familie. Jedes Mitglied sieht die Ressourcen, die für die Gruppe freigegeben sind. Sie ist keine Föderationsgruppe, die einen Modellnamen aus mehreren Instanzen bedient.",
+    "new": "Neue Gruppe",
+    "edit": "Bearbeiten",
+    "delete": "Löschen",
+    "created": "Gruppe {{name}} erstellt.",
+    "saved": "Gruppe {{name}} gespeichert.",
+    "deleted": "Gruppe {{name}} gelöscht.",
+    "deleteTitle": "{{name}} löschen?",
+    "deleteBody": "Die Mitglieder sehen dann nicht mehr, was nur diese Gruppe freigibt. Geräte, Konten und Ressourcen bleiben erhalten.",
+    "deleteConfirm": "Gruppe löschen",
+    "empty": {
+      "title": "Noch keine Freigabegruppen",
+      "body": "Bilde eine Gruppe aus gekoppelten Geräten und wähle dann, was du für sie freigibst."
+    },
+    "list": {
+      "title": "Gruppen",
+      "caption": "Freigabegruppen mit ihren Mitgliedern",
+      "col": {
+        "name": "Name",
+        "members": "Geräte",
+        "people": "Personen",
+        "shares": "Freigegeben",
+        "actions": "Aktionen"
+      },
+      "noMembers": "Keine Geräte",
+      "noPeople": "Keine",
+      "unpaired": "Nicht mehr gekoppelt: sieht nichts",
+      "unpairedShort": "entkoppelt"
+    },
+    "kind": {
+      "remote": "Gegenstellen",
+      "federation": "Föderationsgruppen",
+      "folder": "Ordner",
+      "agent": "Agenten"
+    },
+    "matrix": {
+      "title": "Was mit wem geteilt ist",
+      "note": "Markiere eine Zelle, um die Ressource für die Gruppe freizugeben. Mitglieder sehen sie auf ihren Instanzen.",
+      "caption": "Ressourcen nach Freigabegruppen",
+      "resource": "Ressource",
+      "empty": "Es gibt noch nichts freizugeben. Füge zuerst eine Gegenstelle oder eine Föderationsgruppe hinzu.",
+      "cell": "{{resource}} für {{group}} freigeben",
+      "changeFailed": "Die Freigabe konnte nicht geändert werden: {{message}}"
+    },
+    "sheet": {
+      "newTitle": "Neue Freigabegruppe",
+      "editTitle": "Freigabegruppe bearbeiten",
+      "description": "Wähle, wer zur Gruppe gehört.",
+      "save": "Speichern",
+      "name": "Name",
+      "namePlaceholder": "Familie",
+      "members": "Gekoppelte Geräte ({{count}})",
+      "membersHint": "Diese Geräte sehen, was die Gruppe freigibt.",
+      "noDevices": "Noch keine gekoppelten Geräte. Kopple zuerst ein Gerät.",
+      "people": "Lokale Konten ({{count}})",
+      "peopleHint": "Die Personen dieser Instanz, die zur Gruppe gehören."
+    }
+  },
+  "folders": {
+    "title": "Ordner, die du teilst",
+    "note": "Gekoppelte Instanzen können diese Ordner nur lesen. Wird eine Freigabe widerrufen, endet der Zugriff sofort.",
+    "add": "Ordner teilen",
+    "loadFailed": "Die geteilten Ordner konnten nicht geladen werden.",
+    "failed": "Die Anfrage ist fehlgeschlagen: {{message}}",
+    "empty": {
+      "title": "Keine Ordner geteilt",
+      "body": "Teile einen Ordner aus dem Datenpfad mit deinen gekoppelten Instanzen. Sie können ihn nur lesen."
+    },
+    "col": {
+      "name": "Name",
+      "path": "Ordner",
+      "audience": "Geteilt mit"
+    },
+    "audience": {
+      "all": "Jede gekoppelte Instanz",
+      "some": "{{count}} ausgewählt"
+    },
+    "form": {
+      "title": "Ordner teilen",
+      "name": "Name",
+      "namePlaceholder": "Projektnotizen",
+      "path": "Ordner",
+      "pathPlaceholder": "docs",
+      "pathHint": "Ein Ordner im Datenpfad, zum Beispiel docs. Er wird schreibgeschützt geteilt.",
+      "create": "Teilen",
+      "created": "{{name}} wird geteilt"
+    },
+    "revoke": {
+      "action": "Widerrufen",
+      "title": "{{name}} widerrufen?",
+      "body": "Gekoppelte Instanzen verlieren sofort den Zugriff und offene Übertragungen enden. Bereits zwischengespeicherte Dateien bleiben bei ihnen, bis sie die Freigabe trennen.",
+      "confirm": "Freigabe widerrufen",
+      "done": "{{name}} widerrufen"
+    },
+    "remote": {
+      "title": "Mit dir geteilt",
+      "note": "Ordner, die gekoppelte Instanzen mit dieser teilen. Binde einen ein, um ihn in Dateien schreibgeschützt zu lesen. Dateien werden beim Öffnen geladen und lokal zwischengespeichert.",
+      "empty": {
+        "title": "Nichts mit dir geteilt",
+        "body": "Gekoppelte Instanzen zeigen hier die Ordner, die sie teilen."
+      },
+      "offline": "Offline",
+      "relayed": "Über Relay: Downloads brauchen eine direkte Verbindung",
+      "mount": "Einbinden",
+      "unmount": "Trennen",
+      "mounted": "Eingebunden",
+      "noShares": "Teilt nichts mit dir",
+      "mountedToast": "{{name}} eingebunden",
+      "unmountedToast": "{{name}} getrennt"
     }
   },
   "center": {

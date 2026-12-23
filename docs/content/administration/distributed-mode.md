@@ -848,7 +848,7 @@ closely; on discrete-GPU nodes they can change independently.
 
 ### Windows workers
 
-A worker can run natively on Windows (amd64). It serves the llama.cpp backend, the only backend with a Windows build. A model that the scheduler places on a Windows worker and that needs another backend fails on that node with "this backend has no Windows build", so use node labels to keep such models on Linux or macOS workers. The worker reports the GPU and VRAM through `nvidia-smi` for NVIDIA GPUs and through DirectX (DXGI) and the "GPU Adapter Memory" performance counters for other GPUs. The frontend and the workers can run on different operating systems. To run the worker as a Windows service and for the other limits, see [Distributed mode and workers on Windows]({{% relref "/start/install/windows#distributed-mode-and-workers-on-windows" %}}).
+A worker can run natively on Windows (amd64). It serves the llama.cpp backend, the only backend with a Windows build that runs models itself. A model that the scheduler places on a Windows worker and that needs another backend fails on that node with "this backend has no Windows build", so use node labels to keep such models on Linux or macOS workers. The worker reports the GPU and VRAM through `nvidia-smi` for NVIDIA GPUs and through DirectX (DXGI) and the "GPU Adapter Memory" performance counters for other GPUs. The frontend and the workers can run on different operating systems. To run the worker as a Windows service and for the other limits, see [Distributed mode and workers on Windows]({{% relref "/start/install/windows#distributed-mode-and-workers-on-windows" %}}).
 
 ### CPU telemetry
 
@@ -1457,7 +1457,7 @@ Some settings stay with each frontend, in its own `runtime_settings.json`, becau
   - When the file of the frontend holds a stricter value than the store, the stricter value is stored, so an upgrade never loosens a frontend.
   - The API keys are not tightened this way: a stored list can lack a key because an administrator removed it, so a file never adds keys to a stored list. Two different API key lists are not merged; the stored list wins and the log names `api_keys`. Check the API keys after the upgrade.
 
-  The security settings and their strict values are `api_keys` (a list over no list), `cors` on (only the origins of `cors_allow_origins`), `chats_host_exec` (`off`, then empty, then `ask`, then `on`: empty is `off` with accounts and `ask` without), `chats_egress_ceiling` and `chats_egress_default` (`off` or empty, then `registries`, then `all`), `csrf` `false` (the field holds "disable CSRF", so `false` keeps the protection on), `p2p_mode` (`off`, then `connect`, then `share`), `p2p_public_dht` off, and off for `chats_egress_allow_private`, `chats_web_allow_private`, `mcp_connectors_allow_private`, `chats_localai_admin`, `client_jobs_allow_all_tools`, `automations_skip_approvals`, `plugins_user_installs`, `shared_pages_enabled` and `user_page_shares_enabled`.
+  The security settings and their strict values are `api_keys` (a list over no list), `cors` on (only the origins of `cors_allow_origins`), `chats_host_exec` (`off`, then empty, then `ask`, then `on`: empty is `off` with accounts and `ask` without), `chats_egress_ceiling` and `chats_egress_default` (`off` or empty, then `registries`, then `all`), `csrf` `false` (the field holds "disable CSRF", so `false` keeps the protection on), `p2p_mode` (`off`, then `connect`, then `share`), `p2p_public_dht` off, and off for `chats_egress_allow_private`, `chats_web_allow_private`, `mcp_connectors_allow_private`, `chats_localai_admin`, `client_jobs_allow_all_tools`, `chat_trace_capture`, `automations_skip_approvals`, `plugins_user_installs`, `shared_pages_enabled` and `user_page_shares_enabled`.
 
   Some other settings guard the instance too but have no order: `cors_allow_origins`, `galleries`, `backend_galleries`, `official_libraries`, `chats_web_ports`, `chats_egress_ports`, `chats_egress_extra_registries`, `chats_egress_allowed_hosts`, `chats_tool_providers`, `plugins_model_tiers`, `incognito` and `incognito_max_level`. For these the stored value wins at the upgrade, like for any other setting, and the log names the keys where a frontend's file differs. Check them after the upgrade.
 - **Precedence.** In standalone mode the environment and the flags win over `runtime_settings.json`. In distributed mode they do not win over the cluster settings: the environment of a frontend adds the keys that the store does not hold yet, when the frontend starts, and for a key the store holds the stored value applies. A key that the store does not hold takes the value of the environment, of a flag or the default, never the value of `runtime_settings.json`. One exception keeps a frontend from being loosened: a security setting that the environment or a flag sets to a stricter value keeps that value on that frontend, whatever the cluster says. This also holds for a value equal to the default, for example `LOCALAI_P2P_MODE=off` or `LOCALAI_DISABLE_CSRF=false`. The flags and variables that count are `--cors`, `--disable-csrf`, `--p2p-mode`, `--chats-host-exec`, `--automations-skip-approvals`, `--disable-shared-pages`, `--disable-user-page-shares` and `--disable-local-ai-assistant`, and their variables. Edits of the cluster keys in `runtime_settings.json` are ignored in distributed mode. Single mode is unchanged.
@@ -2009,7 +2009,9 @@ engine_args:
 
 ## ds4 Layer-Split Distributed Inference
 
-The ds4 backend (DeepSeek V4 Flash) supports **layer-parallel** distributed inference: a single model that is too large for one machine is split by transformer layer across several machines. Each machine must have the GGUF present locally, but loads **only its own slice** of the layers. This lets you run a model whose weights exceed any single host's memory.
+The ds4 backend (see [the ds4 backend]({{%relref "/models/engines/ds4" %}}) for the model families) supports **layer-parallel** distributed inference: a single model that is too large for one machine is split by transformer layer across several machines. Each machine must have the GGUF present locally, but loads **only its own slice** of the layers. This lets you run a model whose weights exceed any single host's memory.
+
+Layer split is not available for DeepSeek V4.1 (upstream has not implemented pipeline execution for it). Every machine must run the same ds4 backend version: upstream asks for the same commit on every peer, and the coordinator and each worker are separate backend installs.
 
 This is **not** routed through the SmartRouter: it is a model-internal split, configured manually (Phase 1). It is unrelated to the NATS/PostgreSQL distributed mode described above.
 
@@ -2019,7 +2021,7 @@ This is **not** routed through the SmartRouter: it is a model-internal split, co
 
 ds4 uses a **coordinator/worker** split:
 
-- The **coordinator** owns tokenization, sampling, the prompt, and a low layer range (e.g. `0:19`). It is LocalAI's ds4 backend and **listens** on a host/port. Workers dial into it.
+- The **coordinator** owns tokenization, sampling, the prompt, and a low layer range (e.g. `0:19`). It is the `ds4-server` that LocalAI's ds4 backend runs, and it **listens** on a host/port. Workers dial into it.
 - One or more **workers** own higher layer ranges (e.g. `20:output`). Each worker loads only its slice and **dials the coordinator** to register the range it can serve. The last worker normally owns the output head.
 - Activations flow through the connected slices and back to the coordinator. The route is "ready" only once the coordinator plus all connected workers cover every layer.
 
@@ -2041,8 +2043,8 @@ options:
 | Option | Meaning |
 |--------|---------|
 | `ds4_role:coordinator` | Enables distributed coordinator mode. Without `ds4_role`, the backend behaves as a normal single-node ds4 model. |
-| `ds4_layers:0:19` | The coordinator's own layer slice (inclusive). |
-| `ds4_listen:0.0.0.0:1234` | Address that workers dial into. |
+| `ds4_layers:0:19` | The coordinator's own layer slice (inclusive). Required with `ds4_role:coordinator`. |
+| `ds4_listen:0.0.0.0:1234` | Address that workers dial into. Required with `ds4_role:coordinator`. |
 | `ds4_route_timeout:60` | Optional. Seconds the coordinator waits for the worker route to form before returning an error on a request. Defaults to 60. |
 
 {{% callout style="warning" %}}
@@ -2063,7 +2065,7 @@ local-ai worker ds4-distributed -- \
   --coordinator <coordinator-host> 1234
 ```
 
-`local-ai worker ds4-distributed` resolves the ds4 backend and execs the packaged `ds4-worker` binary, passing everything after `--` straight through.
+`local-ai worker ds4-distributed` resolves the ds4 backend and execs the packaged `ds4-worker`, a link to upstream's `ds4` command line tool, passing everything after `--` straight through.
 
 ### Layer-range semantics
 

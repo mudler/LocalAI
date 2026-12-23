@@ -56,16 +56,20 @@ func Parse(s string) (Budget, error) {
 		if strings.HasSuffix(upper, sfx.suffix) {
 			num := strings.TrimSpace(strings.TrimSuffix(upper, sfx.suffix))
 			v, err := strconv.ParseFloat(num, 64)
-			if err != nil || v < 0 {
+			if err != nil || math.IsNaN(v) || math.IsInf(v, 0) || v < 0 {
 				return Budget{}, fmt.Errorf("invalid vram budget %q", s)
 			}
-			return Budget{absolute: uint64(v * float64(sfx.mult))}, nil
+			bytes := v * float64(sfx.mult)
+			if math.IsNaN(bytes) || math.IsInf(bytes, 0) || bytes >= math.Exp2(64) {
+				return Budget{}, fmt.Errorf("invalid vram budget %q: out of range", s)
+			}
+			return Budget{absolute: uint64(bytes)}, nil
 		}
 	}
 
 	// Bare number: (0,1] is a fraction, anything else is absolute bytes.
 	v, err := strconv.ParseFloat(s, 64)
-	if err != nil {
+	if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
 		return Budget{}, fmt.Errorf("invalid vram budget %q", s)
 	}
 	if v < 0 {
@@ -76,7 +80,7 @@ func Parse(s string) (Budget, error) {
 	}
 	// A bare value above 1 is a byte count and must be whole: a fractional
 	// value >1 is neither a valid fraction (>100%) nor a sensible byte amount.
-	if v != math.Trunc(v) {
+	if v != math.Trunc(v) || v >= math.Exp2(64) {
 		return Budget{}, fmt.Errorf("invalid vram budget %q: out of range", s)
 	}
 	return Budget{absolute: uint64(v)}, nil
@@ -105,7 +109,13 @@ func ParseSize(s string) (uint64, error) {
 }
 
 func fromFraction(f float64, orig string) (Budget, error) {
-	if f <= 0 {
+	if math.IsNaN(f) || math.IsInf(f, 0) {
+		return Budget{}, fmt.Errorf("invalid vram budget %q", orig)
+	}
+	if f < 0 {
+		return Budget{}, fmt.Errorf("invalid vram budget %q: negative", orig)
+	}
+	if f == 0 {
 		return Budget{}, nil // 0% == no cap
 	}
 	if f > 1 {

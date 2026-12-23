@@ -793,6 +793,16 @@
     "runtimeKey": "collections_max_chunking_size"
   },
   {
+    "flag": "collections-reranker-model",
+    "env": [
+      "LOCALAI_COLLECTIONS_RERANKER_MODEL"
+    ],
+    "type": "string",
+    "group": "collections",
+    "help": "Reranker model that reorders the results of a collection search (default none)",
+    "runtimeKey": "collections_reranker_model"
+  },
+  {
     "flag": "collections-state-dir",
     "env": [
       "LOCALAI_COLLECTIONS_STATE_DIR"
@@ -2847,6 +2857,26 @@
     "flag": "version",
     "type": "bool",
     "help": ""
+  },
+  {
+    "flag": "voice-profile-bytes-per-user",
+    "env": [
+      "LOCALAI_VOICE_PROFILE_BYTES_PER_USER"
+    ],
+    "type": "int",
+    "default": "104857600",
+    "group": "auth",
+    "help": "Most bytes of reference audio the voice profiles of one user who is not an administrator may hold in total. 0 means no limit: with open registration, any account can then fill the disk. Administrators have no limit"
+  },
+  {
+    "flag": "voice-profiles-per-user",
+    "env": [
+      "LOCALAI_VOICE_PROFILES_PER_USER"
+    ],
+    "type": "int",
+    "default": "20",
+    "group": "auth",
+    "help": "Most voice profiles one user who is not an administrator may own. 0 means no limit. Administrators have no limit"
   },
   {
     "flag": "vram-budget",

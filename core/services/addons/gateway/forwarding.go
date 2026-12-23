@@ -76,7 +76,11 @@ type ForwardedRequest struct {
 	// restores it, so its client writes it in the request as it would for a
 	// call made on the owner itself. Omitted when there is none.
 	AgentLimit *contract.AgentLimit `json:"agentLimit,omitempty"`
-	Signature  []byte               `json:"signature"`
+	// Requester is who asked for the call (see contract.WithRequester). It is
+	// covered by the signature, and the owner restores it. Omitted when there
+	// is none.
+	Requester *contract.Requester `json:"requester,omitempty"`
+	Signature []byte              `json:"signature"`
 }
 
 // Binding returns the chat binding of the request. Call it only on a request
@@ -144,6 +148,9 @@ func (v *ForwardVerifier) verify(ctx context.Context, peer PeerIdentity, message
 		return denied()
 	}
 	if !contract.ValidAgentLimit(message.AgentLimit) {
+		return denied()
+	}
+	if !contract.ValidRequester(message.Requester) {
 		return denied()
 	}
 	a := message.Actor

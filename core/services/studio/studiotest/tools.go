@@ -5,12 +5,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 
 	"github.com/mudler/LocalAI/core/services/studio/session"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
 	"github.com/mudler/LocalAI/core/services/studio/workspace/workfiles"
+	"github.com/sashabaranov/go-openai"
 )
 
 // ToolStep is one action of a scripted turn. Set one field.
@@ -56,6 +58,24 @@ type ToolHarness struct {
 	prompts   map[string]string
 	systems   map[string]string
 	resumes   map[string][]byte
+	tracers   map[string]func() func(session.TraceStep)
+	sinks     map[string][]func(session.TraceStep)
+}
+
+// Tracer returns the HarnessEnv.Trace the chat's session was last started
+// with, or nil.
+func (h *ToolHarness) Tracer(chat string) func() func(session.TraceStep) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.tracers[chat]
+}
+
+// TraceSinks returns the sinks the chat's turns were given, one per turn that
+// was traced. A spec calls one to report late.
+func (h *ToolHarness) TraceSinks(chat string) []func(session.TraceStep) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return slices.Clone(h.sinks[chat])
 }
 
 // SystemPrompt returns the system prompt the chat's session was last started
@@ -184,6 +204,10 @@ func (h *ToolHarness) Start(_ context.Context, env session.HarnessEnv) (session.
 	}
 	h.systems[env.Actor.ChatID] = env.SystemPrompt
 	h.resumes[env.Actor.ChatID] = append([]byte(nil), env.Resume...)
+	if h.tracers == nil {
+		h.tracers, h.sinks = map[string]func() func(session.TraceStep){}, map[string][]func(session.TraceStep){}
+	}
+	h.tracers[env.Actor.ChatID] = env.Trace
 	h.mu.Unlock()
 	if h.Compact != nil {
 		// A session started from a compacted state is compacted too.
@@ -235,6 +259,15 @@ func (s *toolSession) Send(ctx context.Context, text string) error {
 	}
 	s.h.raw[chat] = append(s.h.raw[chat], text)
 	s.h.mu.Unlock()
+	// As a harness that traces: one request per turn, with the message.
+	if s.env.Trace != nil {
+		if sink := s.env.Trace(); sink != nil {
+			s.h.mu.Lock()
+			s.h.sinks[chat] = append(s.h.sinks[chat], sink)
+			s.h.mu.Unlock()
+			sink(session.TraceStep{Messages: []openai.ChatCompletionMessage{{Role: openai.ChatMessageRoleUser, Content: withoutHostNotes(text)}}})
+		}
+	}
 	for _, step := range s.h.Script(s.env.Actor, withoutHostNotes(text)) {
 		switch {
 		case step.Say != "":

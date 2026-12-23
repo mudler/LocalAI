@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/mudler/localrecall/rag"
 	. "github.com/onsi/ginkgo/v2"
@@ -132,6 +133,33 @@ var _ = Describe("Per-collection model settings", func() {
 		Expect(b.Reset("agent")).To(Succeed())
 		Expect(storeText(b, "agent", "fresh document")).To(Succeed())
 		Expect(fake.lastModel()).To(Equal("changed"))
+	})
+
+	It("reranks with the server-wide reranker when the collection names none", func() {
+		selected := CollectionModelSettings{}
+		b, _, fake := newModelBackend(&selected)
+		b.cfg.RerankerModel = "server-ranker"
+		Expect(storeText(b, "notes", "a source document")).To(Succeed())
+
+		_, err := b.Search(context.Background(), "notes", "query", 1)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(fake.wasReranked()).To(BeTrue(), "the server-wide reranker was not called")
+		Expect(fake.rerankModel).To(Equal("server-ranker"))
+
+		selected.RerankerModel = "own-ranker"
+		_, err = b.Search(context.Background(), "notes", "query", 1)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(fake.rerankModel).To(Equal("own-ranker"), "the reranker of the collection must win")
+	})
+
+	It("does not rerank when neither the server nor the collection names a reranker", func() {
+		selected := CollectionModelSettings{}
+		b, _, fake := newModelBackend(&selected)
+		Expect(storeText(b, "notes", "a source document")).To(Succeed())
+
+		_, err := b.Search(context.Background(), "notes", "query", 1)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(fake.wasReranked()).To(BeFalse())
 	})
 
 	It("keeps the identity file inside its directory", func() {
@@ -416,6 +444,50 @@ var _ = Describe("Reranking", func() {
 		Entry("missing results", `{}`),
 		Entry("empty results", `{"results":[]}`),
 	)
+
+	It("sends the reranker the opening of each candidate and returns the whole chunk", func() {
+		sent := make(chan []string, 1)
+		b := serve(func(w http.ResponseWriter, r *http.Request) {
+			var req struct{ Documents []string }
+			_ = json.NewDecoder(r.Body).Decode(&req)
+			sent <- req.Documents
+			_, _ = w.Write([]byte(`{"results":[{"index":0,"relevance_score":0.5},{"index":1,"relevance_score":0.4}]}`))
+		})
+		long := strings.Repeat("ä", rerankDocumentRunes+500)
+		out, err := b.rerank(context.Background(), "ranker", "query", []SearchResult{{ID: "long", Content: long}, {ID: "short", Content: "short"}}, 2)
+		Expect(err).ToNot(HaveOccurred())
+		docs := <-sent
+		Expect(utf8.ValidString(docs[0])).To(BeTrue())
+		Expect(utf8.RuneCountInString(docs[0])).To(Equal(rerankDocumentRunes))
+		Expect(docs[1]).To(Equal("short"))
+		Expect(out[0].Content).To(Equal(long))
+	})
+
+	Describe("deadline", func() {
+		BeforeEach(func() {
+			previous := rerankFallbackTimeout
+			rerankFallbackTimeout = 100 * time.Millisecond
+			DeferCleanup(func() { rerankFallbackTimeout = previous })
+		})
+		slow := func(w http.ResponseWriter, r *http.Request) {
+			time.Sleep(300 * time.Millisecond)
+			_, _ = w.Write([]byte(`{"results":[{"index":0,"relevance_score":0.5}]}`))
+		}
+
+		It("waits for a busy reranker as long as the caller allows", func() {
+			b := serve(slow)
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			_, err := b.rerank(ctx, "ranker", "query", []SearchResult{{Content: "one"}}, 1)
+			Expect(err).ToNot(HaveOccurred())
+		})
+
+		It("still gives up when the caller set no deadline", func() {
+			b := serve(slow)
+			_, err := b.rerank(context.Background(), "ranker", "query", []SearchResult{{Content: "one"}}, 1)
+			Expect(err).To(MatchError(context.DeadlineExceeded))
+		})
+	})
 
 	It("orders results by score and keeps metadata", func() {
 		b := serve(func(w http.ResponseWriter, r *http.Request) {

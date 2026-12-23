@@ -105,6 +105,29 @@ async function sample(page, kind) {
 
 const blobType = (page, locator) => locator.evaluate(async (el) => (await (await fetch(el.src)).blob()).type)
 
+// A small PDF with a script of its own, which must never run.
+function samplePdf(text, count) {
+  const objects = ['<< /Type /Catalog /Pages 2 0 R /OpenAction << /S /JavaScript /JS (window.__ran=1; app.alert\\(1\\)) >> >>', '',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>']
+  const kids = []
+  for (let n = 1; n <= count; n++) {
+    const content = `BT /F1 24 Tf 72 720 Td (${text} ${n}) Tj ET`
+    kids.push(`${objects.length + 1} 0 R`)
+    objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents ${objects.length + 2} 0 R >>`)
+    objects.push(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`)
+  }
+  objects[1] = `<< /Type /Pages /Kids [${kids.join(' ')}] /Count ${count} >>`
+  let out = '%PDF-1.7\n'
+  const offsets = objects.map((body, i) => {
+    const at = out.length
+    out += `${i + 1} 0 obj\n${body}\nendobj\n`
+    return at
+  })
+  const xref = out.length
+  out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.map(o => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}`
+  return `${out}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`
+}
+
 async function expectDownloadFooter(page) {
   await expect(footer(page)).toContainText('Private to you')
   await expect(footer(page).getByRole('button', { name: 'Download' })).toBeVisible()
@@ -184,6 +207,39 @@ test.describe('The file viewer of an add-on page', () => {
     await open(page, { name: 'big.txt', body: 'x'.repeat((1 << 20) + 100) })
     await expect(page.getByTestId('artifact-viewer-truncated')).toBeVisible()
     expect(await page.getByTestId('artifact-viewer-text').evaluate(el => el.textContent.length)).toBe(1 << 20)
+  })
+
+  test('a PDF is drawn on canvases, with no frame and nothing of it run', async ({ page }) => {
+    const errors = []
+    page.on('console', m => { if (/Content Security Policy/i.test(m.text())) errors.push(m.text()) })
+    await open(page, { name: 'report.pdf', body: samplePdf('Quarterly report', 3) })
+    const pages = page.getByTestId('artifact-viewer-page')
+    await expect(pages).toHaveCount(3)
+    await expect(pages.first().locator('canvas')).toBeVisible()
+    await expect(pages.first()).toContainText('Quarterly report 1')
+    // Dark pixels: the words were painted, with a font the file does not carry.
+    expect(await pages.first().locator('canvas').evaluate(c => c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some((v, i) => i % 4 === 0 && v < 100))).toBe(true)
+    await expect(viewer(page).locator('iframe, embed, object, a')).toHaveCount(0)
+    expect(await page.evaluate(() => window.__ran)).toBeUndefined()
+    expect(errors).toEqual([])
+    await expectDownloadFooter(page)
+    await shoot(page, 'pdf')
+    await page.getByRole('button', { name: 'Hide the file' }).click()
+    await expect(viewer(page)).toHaveCount(0)
+  })
+
+  test('a file that is no PDF says so', async ({ page }) => {
+    await open(page, { name: 'bad.pdf', body: 'not a pdf' })
+    await expect(page.getByTestId('artifact-viewer-broken')).toBeVisible()
+    await expect(page.getByTestId('artifact-viewer-pdf')).toHaveCount(0)
+    await expectDownloadFooter(page)
+  })
+
+  test('a PDF over the bound is a download card and is not fetched', async ({ page }) => {
+    const seen = await open(page, { name: 'huge.pdf', size: (32 << 20) + 1 })
+    await expect(page.getByTestId('artifact-card')).toBeVisible()
+    await expect(footer(page)).toHaveCount(0)
+    expect(seen.download).toBe(0)
   })
 
   test('an SVG is a download card, never drawn', async ({ page }) => {

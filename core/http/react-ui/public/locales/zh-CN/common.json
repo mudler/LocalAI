@@ -1,4 +1,8 @@
 {
+  "pageLoad": {
+    "connecting": "正在连接 LocalAI",
+    "waiting": "正在等待 LocalAI 响应"
+  },
   "unsaved": {
     "title": "放弃未保存的更改？",
     "message": "你有未保存的更改，离开此页面将丢失这些更改。",
@@ -219,5 +223,26 @@
   },
   "galleryWarnings": {
     "unreadable": "无法读取：{{source}}"
+  },
+  "viewer": {
+    "label": "文件 {{name}}",
+    "actions": "文件操作",
+    "position": "第 {{n}} 个，共 {{total}} 个",
+    "zoomIn": "放大",
+    "zoomOut": "缩小",
+    "fit": "适应屏幕",
+    "download": "下载 {{name}}",
+    "fullScreen": "全屏",
+    "exitFullScreen": "退出全屏",
+    "close": "关闭",
+    "previous": "上一个文件",
+    "next": "下一个文件",
+    "loading": "正在加载 {{name}}",
+    "failed": "无法显示 {{name}}。它可能已被移动或删除。",
+    "pdf": {
+      "gone": "该文件已不在你的文件中。",
+      "large": "此 PDF 过大，无法在此显示。请下载查看。",
+      "broken": "无法显示此 PDF。它可能已损坏或受保护。"
+    }
   }
 }

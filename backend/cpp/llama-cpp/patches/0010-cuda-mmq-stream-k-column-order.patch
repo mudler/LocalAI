@@ -42,18 +42,18 @@ index 000000000..6c6aa83fe
 +    return mode >= 0 ? mode != 0 : cc == GGML_CUDA_CC_GB10;
 +}
 diff --git a/ggml/src/ggml-cuda/mmq.cuh b/ggml/src/ggml-cuda/mmq.cuh
-index 009ac6790..f3df11ab4 100644
+index 7324320ca..e84387e30 100644
 --- a/ggml/src/ggml-cuda/mmq.cuh
 +++ b/ggml/src/ggml-cuda/mmq.cuh
-@@ -3,6 +3,7 @@
- #include "common.cuh"
- #include "mmid.cuh"
+@@ -7,6 +7,7 @@
+ #include "convert.cuh"
+ #include "mmq-config.cuh"
  #include "unary.cuh"
 +#include "localai-mmq-stream-k-order.cuh" // LocalAI: switch of the stream-k column tile order (0010)
  
  #include <climits>
  #include <cstdint>
-@@ -1068,17 +1069,10 @@ static __global__ void mul_mat_q(
+@@ -606,17 +607,10 @@ static __global__ void mul_mat_q(
      constexpr bool native_fp4_available = false;
  #endif // BLACKWELL_MMA_AVAILABLE
  
@@ -74,7 +74,7 @@ index 009ac6790..f3df11ab4 100644
          NO_DEVICE_CODE;
          return;
      }
-@@ -1409,15 +1403,9 @@ static __global__ void mul_mat_q_stream_k_fixup(
+@@ -948,15 +942,9 @@ static __global__ void mul_mat_q_stream_k_fixup(
          return;
      }
  
@@ -92,7 +92,7 @@ index 009ac6790..f3df11ab4 100644
          mmq_get_tile_indices<MMQ_ITER_ORDER_JIWZ>(fastdiv(kbc0, blocks_per_ne00), ntj, nchannels_y, nsamples_y, ntizw, it, wt, zt, jt);
      } else {
          mmq_get_tile_indices<MMQ_ITER_ORDER_IWZJ>(fastdiv(kbc0, blocks_per_ne00), ntj, nchannels_y, nsamples_y, ntizw, it, wt, zt, jt);
-@@ -1594,8 +1582,9 @@ static void launch_mul_mat_q(ggml_backend_cuda_context & ctx, const mmq_args & a
+@@ -1120,8 +1108,9 @@ static void launch_mul_mat_q_impl(ggml_backend_cuda_context & ctx, const mmq_arg
  
      // If a block works on several tiles, the column tiles go outermost.
      // Then the blocks that work on the same rows of x run at the same time and share x in L2.

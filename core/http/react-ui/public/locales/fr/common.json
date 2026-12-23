@@ -1,4 +1,8 @@
 {
+  "pageLoad": {
+    "connecting": "Connexion à LocalAI",
+    "waiting": "En attente de LocalAI"
+  },
   "unsaved": {
     "title": "Abandonner les modifications ?",
     "message": "Des modifications non enregistrées seront perdues si vous quittez cette page.",
@@ -219,5 +223,26 @@
   },
   "galleryWarnings": {
     "unreadable": "Lecture impossible : {{source}}"
+  },
+  "viewer": {
+    "label": "Fichier {{name}}",
+    "actions": "Actions sur le fichier",
+    "position": "{{n}} sur {{total}}",
+    "zoomIn": "Agrandir",
+    "zoomOut": "Réduire",
+    "fit": "Ajuster à l’écran",
+    "download": "Télécharger {{name}}",
+    "fullScreen": "Plein écran",
+    "exitFullScreen": "Quitter le plein écran",
+    "close": "Fermer",
+    "previous": "Fichier précédent",
+    "next": "Fichier suivant",
+    "loading": "Chargement de {{name}}",
+    "failed": "Impossible d’afficher {{name}}. Il a peut-être été déplacé ou supprimé.",
+    "pdf": {
+      "gone": "Ce fichier n’est plus dans vos fichiers.",
+      "large": "Ce PDF est trop volumineux pour être affiché ici. Téléchargez-le.",
+      "broken": "Impossible d’afficher ce PDF. Il est peut-être endommagé ou protégé."
+    }
   }
 }

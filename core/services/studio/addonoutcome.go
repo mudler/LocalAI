@@ -11,6 +11,7 @@ import (
 	addontools "github.com/mudler/LocalAI/core/services/addons/tools"
 	"github.com/mudler/LocalAI/core/services/studio/session"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
+	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
 
 // The outcome of a tool call of an add-on is written to the log of the host
@@ -76,6 +77,9 @@ func (s *Service) outcomeRun(rec session.ChatRecord, a workspace.Actor, d AddonT
 		ctx, out := addontools.WithOutcome(ctx)
 		if rec.Origin == session.OriginConnector {
 			ctx = addontools.WithSurface(ctx, addontools.SurfaceMessaging)
+		}
+		if r, ok := s.requesterOf(ctx, rec); ok {
+			ctx = contract.WithRequester(ctx, r)
 		}
 		start := s.now()
 		text, err := run(ctx, args)

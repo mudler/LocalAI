@@ -307,6 +307,10 @@
           "label": "Latar belakang obrolan",
           "help": "Warna, gradasi, atau gambar dari berkas Anda di belakang obrolan Anda. Halaman lain tidak berubah."
         },
+        "pageBackground": {
+          "label": "Halaman lain",
+          "help": "Berlaku di semua halaman kecuali Beranda dan obrolan."
+        },
         "look": {
           "label": "Tampilan",
           "help": "Font, sudut, pesan, dan kode, dari daftar tetap."
@@ -329,7 +333,12 @@
     "details": "Detail",
     "bg": {
       "kind": "Jenis latar belakang",
+      "shape": "Bentuk",
+      "linear": "Linear",
+      "radial": "Radial",
+      "grain": "Bintik {{n}}%",
       "kinds": {
+        "theme": "Tema",
         "none": "Tidak ada",
         "color": "Warna",
         "gradient": "Gradasi",
@@ -354,7 +363,7 @@
         "contain": "Tampilkan seluruh gambar"
       },
       "opacity": "Kekuatan: {{n}}%",
-      "blur": "Blur: {{n}} px",
+      "blur": "Keburaman: {{n}} px",
       "overlay": "Selubung untuk teks: {{n}}%",
       "clear": "Hapus latar belakang",
       "pickFailed": "Folder tidak dapat dibaca.",
@@ -391,7 +400,8 @@
         "group": "grup",
         "page": "halaman",
         "chat": "chat",
-        "url": "tautan"
+        "url": "tautan",
+        "addon": "add-on"
       },
       "add": {
         "page": "Halaman",
@@ -713,7 +723,11 @@
   "tabs": {
     "shared": "Dibagikan",
     "trashCount_one": "{{count}} item di Sampah",
-    "trashCount_other": "{{count}} item di Sampah"
+    "trashCount_other": "{{count}} item di Sampah",
+    "label": "Tampilan",
+    "files": "Berkas",
+    "trash": "Tempat Sampah",
+    "history": "Riwayat"
   },
   "trash": {
     "loadMore": "Muat lebih banyak",
@@ -820,8 +834,6 @@
     "noText": "File ini tidak berisi teks.",
     "slide": "Slide {{n}}",
     "notes": "Catatan pembicara",
-    "pdfTitle": "PDF {{name}}",
-    "pdfFallback": "Jika PDF tidak tampil di sini, unduh file-nya.",
     "htmlTitle": "Pratinjau {{name}}",
     "imageFailed": "Gambar tidak dapat ditampilkan.",
     "zoomIn": "Tampilkan ukuran penuh",
@@ -834,7 +846,8 @@
     "officeTooLarge": "File ini lebih dari {{size}} dan terlalu besar untuk digambar, jadi teks yang ditampilkan.",
     "slideOf": "Slide {{n}} dari {{total}}",
     "prevSlide": "Slide sebelumnya",
-    "nextSlide": "Slide berikutnya"
+    "nextSlide": "Slide berikutnya",
+    "expand": "Layar penuh"
   },
   "managed": {
     "group": "Dikelola oleh LocalAI",
@@ -981,7 +994,9 @@
     "everywhere": "Cari “{{query}}” di semua file",
     "everywhereShort": "Cari di semua file",
     "noMatch": "Tidak ada yang cocok dengan “{{query}}” di folder ini.",
-    "clear": "Hapus saringan"
+    "clear": "Hapus saringan",
+    "label": "Cari file Anda",
+    "none": "Tidak ada apa pun yang ditemukan."
   },
   "emptyHome": {
     "title": "File Anda ada di sini"
@@ -1318,5 +1333,20 @@
   "projectMark": {
     "open": "Buka proyek {{name}}"
   },
-  "extracting": "Mengekstrak…"
+  "extracting": "Mengekstrak…",
+  "title": "Berkas",
+  "home": "Beranda",
+  "breadcrumb": "Path folder",
+  "upload": "Unggah",
+  "newFolder": "Folder baru",
+  "folderName": "Nama folder",
+  "download": "Unduh",
+  "rename": "Ubah nama",
+  "delete": "Pindahkan ke Tempat Sampah",
+  "dismiss": "Tutup",
+  "history": {
+    "empty": "Belum ada perubahan.",
+    "undo": "Membatalkan",
+    "agent": "chat"
+  }
 }

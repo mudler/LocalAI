@@ -381,6 +381,20 @@ export function createUpgradeStore({ now = Date.now, waits, sleep, book = create
       return store.start(api, fresh, { current })
     },
 
+    // Browser-only operations are scoped to the installation they started
+    // against. A replacement or removal retires that observer, even if the
+    // replacement has the same version. Never detach an operation in flight.
+    reconcileInstalled(installed) {
+      for (const op of snapshot.live) {
+        if (op.state !== 'failed' || !op.baseGeneration) continue
+        const record = installed.find(rec => rec.id === op.addonId)
+        if (!record || record.generation > op.baseGeneration) {
+          book.resolve(op.addonId, op.key)
+          store.dismiss(op.jobID)
+        }
+      }
+    },
+
     dismiss(jobID) {
       const op = snapshot.live.find(o => o.jobID === jobID)
       if (!op || op.state !== 'failed') return

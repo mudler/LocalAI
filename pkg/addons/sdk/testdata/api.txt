@@ -332,6 +332,7 @@ contract: field NotifyResult.Queued bool "json:\"queued\""
 contract: field NotifyResult.Buttons bool "json:\"buttons\""
 contract: field NotifyResult.Connections int "json:\"connections,omitempty\""
 contract: field NotifyResult.Inbox bool "json:\"inbox,omitempty\""
+contract: field NotifyResult.ActionsDropped bool "json:\"actionsDropped,omitempty\""
 contract: field NotifyResult.Files []contract.MessageFileResult "json:\"files,omitempty\""
 contract: type PreparationHint struct
 contract: field PreparationHint.Kind string "json:\"kind\""
@@ -423,9 +424,11 @@ contract: type DelegationCapability struct
 contract: field DelegationCapability.AgentSetup *contract.AgentSetup "json:\"agentSetup,omitempty\""
 contract: field DelegationCapability.AgentRoles []contract.AgentRole "json:\"agentRoles,omitempty\""
 contract: field DelegationCapability.NotifyPurposes []contract.NotifyPurpose "json:\"notifyPurposes,omitempty\""
+contract: field DelegationCapability.RunTools string "json:\"runTools,omitempty\""
 contract: method (*DelegationCapability) Clone() *contract.DelegationCapability
 contract: method (*DelegationCapability) PurposeIDs() []string
 contract: method (*DelegationCapability) RoleIDs() []string
+contract: method (*DelegationCapability) RunsFollowAgent() bool
 contract: type DelegationConnection struct
 contract: field DelegationConnection.Default *bool "json:\"default,omitempty\""
 contract: field DelegationConnection.DefaultDestinationID string "json:\"defaultDestinationId,omitempty\""
@@ -559,6 +562,7 @@ contract: field Request.GrantedScopes []string "json:\"grantedScopes,omitempty\"
 contract: field Request.Privacy string "json:\"privacy,omitempty\" swaggerignore:\"true\""
 contract: field Request.AgentLimit *contract.AgentLimit "json:\"agentLimit,omitempty\" swaggerignore:\"true\""
 contract: field Request.IdempotencyKey string "json:\"idempotencyKey,omitempty\" swaggerignore:\"true\""
+contract: field Request.Requester *contract.Requester "json:\"requester,omitempty\" swaggerignore:\"true\""
 contract: method (Request) KeepsContent() bool
 contract: type ResourceTools struct
 contract: field ResourceTools.Noun string "json:\"noun,omitempty\""
@@ -762,6 +766,9 @@ contract: type Renderer struct
 contract: field Renderer.Kind string "json:\"kind\""
 contract: field Renderer.Tool string "json:\"tool\""
 contract: field Renderer.Component string "json:\"component\""
+contract: type Requester struct
+contract: field Requester.Owner bool "json:\"owner\""
+contract: field Requester.Name string "json:\"name,omitempty\""
 contract: type ResourceList struct
 contract: field ResourceList.Tool string "json:\"tool\""
 contract: field ResourceList.Items string "json:\"items,omitempty\""

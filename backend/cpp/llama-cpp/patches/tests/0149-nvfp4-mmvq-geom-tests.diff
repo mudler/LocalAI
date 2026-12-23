@@ -1,0 +1,22 @@
+--- a/tests/test-backend-ops.cpp
++++ b/tests/test-backend-ops.cpp
+@@ -15407,6 +15407,19 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_eval() {
+         test_cases.emplace_back(new test_mul_mat_id(GGML_TYPE_NVFP4, GGML_TYPE_F32, 4, 2, false, 32, n, 256, 0, false, false, 0, true));
+     }
+ 
++    // LocalAI 0149: the NVFP4 experts of one decoding token (8 of 64 experts, F32 result) on one warp per row. The rows of
++    // the gate and up matrices have 2048 values, those of the down matrix 512; 4096 keeps the upstream geometry. Per-expert
++    // scales, skipped experts and a view of the experts too.
++    for (bool skip : {false, true}) {
++        for (int scale_gran : {0, 1}) {
++            test_cases.emplace_back(new test_mul_mat_id(GGML_TYPE_NVFP4, GGML_TYPE_F32, 64, 8, true,  512,  1, 2048, 0, false, skip, scale_gran));
++            test_cases.emplace_back(new test_mul_mat_id(GGML_TYPE_NVFP4, GGML_TYPE_F32, 64, 8, false, 2048, 1,  512, 0, false, skip, scale_gran));
++            test_cases.emplace_back(new test_mul_mat_id(GGML_TYPE_NVFP4, GGML_TYPE_F32, 64, 8, true,  333,  1, 1024, 0, false, skip, scale_gran));
++            test_cases.emplace_back(new test_mul_mat_id(GGML_TYPE_NVFP4, GGML_TYPE_F32, 64, 8, true,  512,  1, 4096, 0, false, skip, scale_gran));
++        }
++    }
++    test_cases.emplace_back(new test_mul_mat_id(GGML_TYPE_NVFP4, GGML_TYPE_F32, 64, 8, true, 512, 1, 2048, 640, false, false, 1));
++
+ #if 0
+     // > 2^31-element dst (8.9 GB), about 45 GB peak memory. Too large to be enabled by default.
+     // kernel_mul_mm dst offset of the last batch is past INT32_MAX: rows 0-31 use full tiles, rows 32-39 use edge tiles.

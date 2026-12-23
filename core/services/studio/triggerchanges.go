@@ -191,6 +191,7 @@ func deliveryKey(t triggers.Trigger) string {
 func withDefinition(dst, src triggers.Trigger) triggers.Trigger {
 	dst.Name, dst.Prompt, dst.Kind, dst.Schedule, dst.TZ = src.Name, src.Prompt, src.Kind, src.Schedule, src.TZ
 	dst.Folder, dst.Quiet, dst.DailyCap, dst.AgentID, dst.Model = src.Folder, src.Quiet, src.DailyCap, src.AgentID, src.Model
+	dst.ByOther, dst.ByName = src.ByOther, src.ByName
 	dst.RunLimit = src.RunLimit
 	dst.MinGap, dst.Reads, dst.Writes, dst.Widget, dst.EstTokens = src.MinGap, src.Reads, src.Writes, src.Widget, src.EstTokens
 	dst.Acts = src.Acts
@@ -244,7 +245,7 @@ func changedFields(a, b triggers.Trigger) []string {
 // owner's home.
 func (h *Triggers) inputOf(t triggers.Trigger) TriggerInput {
 	return TriggerInput{Name: t.Name, Prompt: t.Prompt, Kind: t.Kind, Schedule: t.Schedule, TZ: t.TZ, Folder: h.RelFolder(t),
-		Quiet: t.Quiet, DailyCap: t.DailyCap, RunLimit: t.RunLimit, AgentID: t.AgentID, Model: t.Model, SourceChatID: t.SourceChatID, Enabled: t.Enabled,
+		Quiet: t.Quiet, DailyCap: t.DailyCap, RunLimit: t.RunLimit, by: author{t.ByOther, t.ByName}, AgentID: t.AgentID, Model: t.Model, SourceChatID: t.SourceChatID, Enabled: t.Enabled,
 		MinGap: t.MinGap, Reads: t.Reads, Writes: t.Writes, Widget: t.Widget, EstTokens: t.EstTokens, Acts: t.Acts, Route: t.Route,
 		Source: t.Source, EventType: t.EventType, Matches: t.Matches, Watch: t.Watch,
 		Conditions: t.Conditions, Fields: t.Fields}
@@ -375,6 +376,10 @@ func (h *Triggers) proposeChange(ctx context.Context, user, chatID string, targe
 	in := p.apply(h.inputOf(target), target.Kind)
 	// Pausing a watch stays possible without its add-on.
 	in.keepSource = p.Enabled != nil && !*p.Enabled && reflect.DeepEqual(p, TriggerPatch{Enabled: p.Enabled})
+	// Whoever writes a new prompt is who the runs are for from then on.
+	if p.Prompt != nil && *p.Prompt != target.Prompt {
+		in.by = h.authorOf(ctx, owner, chatID)
+	}
 	after, err := h.build(ctx, owner, in)
 	if err != nil {
 		return triggers.Trigger{}, false, err

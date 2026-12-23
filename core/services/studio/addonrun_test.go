@@ -3,6 +3,7 @@ package studio_test
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -11,6 +12,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
+	"github.com/mudler/LocalAI/core/services/addons/delegations"
 	"github.com/mudler/LocalAI/core/services/studio"
 	"github.com/mudler/LocalAI/core/services/studio/agents"
 	"github.com/mudler/LocalAI/core/services/studio/session"
@@ -30,16 +32,18 @@ var _ = Describe("an agent run that an add-on started", func() {
 		mu     sync.Mutex
 		policy studio.AddonRunPolicy
 		gone   bool
+		// down is why an add-on cannot work now, by add-on ID.
+		down map[string]string
 	}
 	var other *fakeAddons
 	newRig := func(script func(workspace.Actor, string) []studiotest.ToolStep, limit time.Duration) *addonRig {
-		x := &addonRig{}
+		x := &addonRig{down: map[string]string{}}
 		read := addonTool("crm", "find")
 		write := addonTool("crm", "update")
 		write.Action = true
 		other = &fakeAddons{tools: map[string][]studio.AddonTool{alice: {read, write}}}
 		x.mcpConnRig = newMCPConnRigWith(script, newFakeMCPConnectors(), func(d *studio.Deps) {
-			d.AddonTools = other
+			d.AddonTools = gatedAddons{other, x.down}
 			d.AddonRunPolicy = func(_ context.Context, owner, id, _ string) (studio.AddonRunPolicy, bool, error) {
 				x.mu.Lock()
 				defer x.mu.Unlock()
@@ -439,6 +443,109 @@ var _ = Describe("an agent run that an add-on started", func() {
 		finished(x, id)
 		Expect(x.h.ToolNames(id)).To(BeEmpty())
 		Expect(x.fc.calls).To(BeEmpty())
+	})
+
+	Describe("an agent whose runs follow its tools", func() {
+		// inherit stores the choice "same as the agent", with tools switched
+		// off and an explicit list for tool.call.
+		inherit := func(x *addonRig, agentID string, excluded []string, explicit ...string) {
+			allow(x, agentID, explicit...)
+			x.mu.Lock()
+			defer x.mu.Unlock()
+			x.policy.Inherit, x.policy.Excluded = true, nil
+			for _, n := range excluded {
+				x.policy.Excluded = append(x.policy.Excluded, delegations.ExcludedTool{Name: n})
+			}
+		}
+		withCRM := func(x *addonRig) agents.Agent {
+			ag, err := x.svc.SaveAgent(ctx, alice, agents.Agent{Name: "Worker", Model: "m",
+				MCPServers: []string{"connector:c1"}, Addons: []string{"crm"}, Builtins: []string{"act.spend", "act.addons"}})
+			Expect(err).NotTo(HaveOccurred())
+			return ag
+		}
+
+		It("has every tool of the agent but the excluded ones, also one gained after the choice", func() {
+			x := newRig(every, 0)
+			ag, err := x.svc.SaveAgent(ctx, alice, agents.Agent{Name: "Small", Model: "m", MCPServers: []string{"connector:c1"}, Builtins: []string{"act.spend"}})
+			Expect(err).NotTo(HaveOccurred())
+			inherit(x, ag.ID, []string{"mail_send"})
+			ag.MCPServers = []string{"connector:c1", "crm"}
+			_, err = x.svc.SaveAgent(ctx, alice, ag)
+			Expect(err).NotTo(HaveOccurred())
+			id := start(x, ag.ID)
+			finished(x, id)
+			Expect(x.h.ToolNames(id)).To(ContainElements("doc_search", "crm_lookup"))
+			Expect(x.h.ToolNames(id)).NotTo(ContainElements("mail_send"))
+			Expect(x.h.ToolNames(id)).NotTo(ContainElements("spawn_agent", "tool_call"))
+			got, err := x.svc.AddonRunEffectiveTools(ctx, alice, dlg, ag.ID)
+			Expect(err).NotTo(HaveOccurred())
+			var effective []string
+			for _, t := range got {
+				effective = append(effective, t.Name)
+			}
+			Expect(effective).To(ContainElements("doc_search", "crm_lookup"))
+			Expect(effective).NotTo(ContainElement("mail_send"))
+		})
+
+		It("refuses a tool that is switched off while a run is going", func() {
+			release := make(chan struct{})
+			x := newRig(func(workspace.Actor, string) []studiotest.ToolStep {
+				return []studiotest.ToolStep{{Block: release}, {Tool: "doc_search", Args: `{}`}, {Say: "done"}}
+			}, 0)
+			ag := agent(x)
+			inherit(x, ag.ID, nil)
+			id := start(x, ag.ID)
+			Eventually(func() []string { return x.h.ToolNames(id) }, 5*time.Second, 10*time.Millisecond).Should(ContainElement("doc_search"))
+			inherit(x, ag.ID, []string{"doc_search"})
+			close(release)
+			finished(x, id)
+			Expect(x.fc.calls).To(BeEmpty())
+		})
+
+		It("keeps the grant ceiling: a grant gained later is not held", func() {
+			x := newRig(every, 0)
+			ag, err := x.svc.SaveAgent(ctx, alice, agents.Agent{Name: "Reader", Model: "m", MCPServers: []string{"connector:c1"}})
+			Expect(err).NotTo(HaveOccurred())
+			inherit(x, ag.ID, nil)
+			ag.Builtins = []string{"act.spend"}
+			_, err = x.svc.SaveAgent(ctx, alice, ag)
+			Expect(err).NotTo(HaveOccurred())
+			finished(x, start(x, ag.ID))
+			Expect(x.fc.calls).To(BeEmpty())
+		})
+
+		It("lets tool.call run the explicit list only, never an excluded tool", func() {
+			x := newRig(sayOK, 0)
+			ag := withCRM(x)
+			const find = "addon__crm__find"
+			inherit(x, ag.ID, nil)
+			_, _, err := x.svc.CallAddonTool(ctx, alice, dlg, ag.ID, find, json.RawMessage(`{}`))
+			Expect(err).To(MatchError(studio.ErrAddonToolNotAllowed), "inherited, but not on the list")
+			inherit(x, ag.ID, []string{find}, find)
+			_, _, err = x.svc.CallAddonTool(ctx, alice, dlg, ag.ID, find, json.RawMessage(`{}`))
+			Expect(err).To(MatchError(studio.ErrAddonToolNotAllowed))
+			inherit(x, ag.ID, nil, find)
+			out, _, err := x.svc.CallAddonTool(ctx, alice, dlg, ag.ID, find, json.RawMessage(`{}`))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(out).To(Equal("result of " + find))
+		})
+
+		It("marks the stand-in of an add-on that cannot work, and does not count it as a tool of a run", func() {
+			x := newRig(sayOK, 0)
+			ag := withCRM(x)
+			x.down["crm"] = "it is starting"
+			choices, err := x.svc.AddonRunTools(ctx, alice, ag.ID)
+			Expect(err).NotTo(HaveOccurred())
+			i := slices.IndexFunc(choices.Tools, func(t studio.AddonRunTool) bool { return t.Name == "addon__crm__unavailable" })
+			Expect(i).To(BeNumerically(">=", 0))
+			Expect(choices.Tools[i].StandIn).To(BeTrue())
+			inherit(x, ag.ID, nil)
+			got, err := x.svc.AddonRunEffectiveTools(ctx, alice, dlg, ag.ID)
+			Expect(err).NotTo(HaveOccurred())
+			for _, t := range got {
+				Expect(t.Name).NotTo(Equal("addon__crm__unavailable"))
+			}
+		})
 	})
 
 	It("gives the add-on's input to the agent as data, not as the person's instructions", func() {

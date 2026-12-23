@@ -74,6 +74,9 @@ type ChatRecord struct {
 	// chat that started a sub-agent run. Neither changes after CreateChat.
 	Kind     string
 	ParentID string
+	// ParentTurn is the turn of the parent that started the sub-agent run; 0
+	// when it is not known. It does not change after CreateChat either.
+	ParentTurn int `json:",omitempty"`
 	// Model is the model the chat talks to. It does not change after CreateChat.
 	Model string
 	// Status is the last turn outcome ("", "done", "stopped", "failed",

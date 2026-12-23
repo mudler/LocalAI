@@ -158,7 +158,7 @@
       "relayedUnknown": "经由中继",
       "none": "无路径"
     },
-    "rtt": "{{ms}} ms",
+    "rtt": "{{ms}} 毫秒",
     "limited": "受限",
     "limitedHint": "中继会限制此连接的数据量或时长。模型文件不会经过中继。"
   },

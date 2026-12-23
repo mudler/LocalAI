@@ -101,6 +101,19 @@ var _ = Describe("RedactValues", func() {
 		got := stderrtail.RedactValues("token=abcdef and x=1", map[string]string{"K": "abcdef", "S": "1"})
 		Expect(got).To(Equal("token=*** and x=1"))
 	})
+
+	It("deterministically redacts longer secrets that contain shorter env values", func() {
+		secrets := map[string]string{
+			"USER":    "bot",
+			"ENV":     "prod",
+			"API_KEY": "bot_prod_secret_98765",
+		}
+		for range 100 {
+			got := stderrtail.RedactValues("auth failed for bot_prod_secret_98765", secrets)
+			Expect(got).To(Equal("auth failed for ***"))
+			Expect(got).NotTo(ContainSubstring("secret_98765"))
+		}
+	})
 })
 
 var _ = Describe("Error", func() {
@@ -118,6 +131,11 @@ var _ = Describe("Error", func() {
 		Expect(stderrtail.Wrap(base, "")).To(BeIdenticalTo(base))
 		msg, out := stderrtail.Split(base)
 		Expect(msg).To(Equal("boom"))
+		Expect(out).To(BeEmpty())
+	})
+	It("handles a nil error in Split without panicking", func() {
+		msg, out := stderrtail.Split(nil)
+		Expect(msg).To(BeEmpty())
 		Expect(out).To(BeEmpty())
 	})
 })

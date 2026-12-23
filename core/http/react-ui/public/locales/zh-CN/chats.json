@@ -107,7 +107,7 @@
       "notApplied": "未应用",
       "previewStart": "文件的开头部分。",
       "pageNoDownload": "网页不提供下载。",
-"pageSealed": "此文件无法下载或预览。",
+      "pageSealed": "此文件无法下载或预览。",
       "downloadButton": "下载",
       "downloadFile": "下载 {{name}}",
       "review": "检查并确认",
@@ -248,7 +248,7 @@
     "agent": "智能体",
     "dailyCap": "每日最多运行次数",
     "on": "已打开",
-    "onFor": "{{name}} on",
+    "onFor": "{{name}} 开启",
     "runNow": "立即运行",
     "runs": "运行记录",
     "noRuns": "尚无运行记录。",
@@ -568,7 +568,7 @@
       "listed_other": "{{count}} 个列出的发送者"
     },
     "on": "已打开",
-    "onFor": "{{name}} on",
+    "onFor": "{{name}} 开启",
     "intro": "连接器将消息平台连接到你的聊天，让人们可以在该平台与你的智能体对话。每个平台由相应的连接器附加组件提供。",
     "manage": "添加或更改绑定",
     "noAddon": "尚未安装连接器附加组件。",
@@ -1071,6 +1071,9 @@
       "args": "参数",
       "argsHelp": "每行一个参数。",
       "signIn": "登录",
+      "oauthScopes": "OAuth 权限范围",
+      "oauthHint": "留空这两个字段即可自动配置。点击连接会保存服务器并打开提供商的登录页面。",
+      "oauthReplace": "使用 OAuth 保存将替换已保存的令牌和请求头。",
       "signInHelp": "仅在服务器要求密钥时填写。",
       "envIntro": "命令获得的变量，例如 API 密钥。",
       "token": "Bearer 令牌",
@@ -1600,7 +1603,8 @@
       "dashboard": "仪表板",
       "knowledge": "知识库",
       "voice_profile": "语音档案",
-      "plugin": "插件"
+      "plugin": "插件",
+      "delivery": "投递位置"
     },
     "scope": {
       "user": "你的所有聊天",
@@ -1657,10 +1661,12 @@
     },
     "why": {
       "expired": "已等待超过一天，未保存任何内容。",
-      "stale": "文件在提议之后发生了变化，因此未保存任何内容。"
+      "stale": "文件在提议之后发生了变化，因此未保存任何内容。",
+      "staleDelivery": "提出此更改后位置已变化，因此没有保存任何内容。"
     },
     "askAgain": "重新请求",
     "askAgainText": "请重新提议这项更改，文件此后已变化：{{summary}}（{{target}}）",
+    "askAgainDeliveryText": "请重新提出此项更改：{{summary}}",
     "announce": {
       "applied": "更改已应用。",
       "dismissed": "更改已拒绝。",
@@ -1714,6 +1720,45 @@
       "source": "来源",
       "ref": "分支或标签",
       "marketplace": "市场 ID"
+    },
+    "delivery": {
+      "help": "在您确认之前不会有任何更改。",
+      "title": {
+        "add": "将 {{addon}} 的消息发送到 {{place}}？",
+        "remove": "停止将 {{addon}} 的消息发送到 {{place}}？",
+        "answer": "将 {{place}} 中可以回复 {{addon}} 的人从{{old}}改为{{new}}？"
+      },
+      "addon": "插件",
+      "place": "位置",
+      "before": "当前",
+      "after": "更改后",
+      "answer": "谁可以回复",
+      "none": "没有位置",
+      "another": "选择其他位置",
+      "cancel": "取消",
+      "answers": {
+        "me": "仅您本人",
+        "verified": "已验证的人员",
+        "everyone": "聊天中的所有人"
+      },
+      "type": {
+        "own": "您的聊天",
+        "direct": "私聊",
+        "chat": "频道",
+        "inbox": "LocalAI 通知"
+      },
+      "who": {
+        "me": "仅您本人",
+        "verified": "已验证的人员",
+        "everyone": "聊天中的所有人"
+      },
+      "warn": {
+        "readers": "该聊天中的所有人都能看到这些消息，包括您未验证的人。",
+        "any": "{{addon}} 可以向那里发送它的任何消息。",
+        "everyone": "选择“所有人”后，任何成员都可以以您的名义批准工作。",
+        "still": "{{addon}} 自身的设置仍可能发送到那里或其他地方。",
+        "stillDefault": "{{bots}} 是 {{addon}} 的默认连接，仍会收到其消息。它自身的设置仍可能发送到那里或其他地方。"
+      }
     }
   },
   "proposalsPage": {

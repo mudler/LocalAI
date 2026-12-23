@@ -539,7 +539,7 @@
     "noLimit": "sınır yok",
     "routing": "Yönlendirme politikası",
     "routingDefault": "Varsayılan (küme ayarı)",
-    "routingRound": "Round robin",
+    "routingRound": "Dönüşümlü",
     "routingPrefix": "Önek önbelleği",
     "routingHelp": "Önek önbelleği, aynı öneği paylaşan istekleri KV önbelleğini yeniden kullanmak için aynı replikaya gönderir ve replikalar dengesizleştiğinde round robin'e geri döner.",
     "minPrefix": "En az önek eşleşmesi",

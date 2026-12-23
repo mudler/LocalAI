@@ -40,9 +40,9 @@ test.describe('Models Explore - searching keeps the view', () => {
     await expect(search).toHaveValue('alpha')
   })
 
-  test('the first load still shows a skeleton, not an empty shell', async ({ page }) => {
-    // Nothing to keep on a cold start, so the skeleton is still right there.
-    // The answer waits until the skeleton has been seen: a fixed delay is a
+  test('the first load shows a loading ripple', async ({ page }) => {
+    // Nothing to keep on a cold start, so the ripple takes its place.
+    // The answer waits until the ripple has been seen: a fixed delay is a
     // window the polling of the assertion can step over on a slow machine.
     let answer
     const answered = new Promise((resolve) => { answer = resolve })
@@ -51,7 +51,7 @@ test.describe('Models Explore - searching keeps the view', () => {
       await route.fulfill({ contentType: 'application/json', body: JSON.stringify(MOCK) })
     })
     await page.goto('/app/models')
-    await expect(page.getByTestId('gallery-loader')).toBeVisible({ timeout: 10_000 })
+    await expect(page.getByTestId('gallery-loader').locator('.page-loading__ripple')).toBeVisible({ timeout: 10_000 })
     answer()
     await expect(page.getByTestId('gallery-loader')).toHaveCount(0)
     await expect(page.getByTestId('models-search')).toBeVisible()

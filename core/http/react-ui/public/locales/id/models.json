@@ -1,60 +1,149 @@
 {
   "lifecycle": {
-    "update": {"update": "Pembaruan tersedia", "edited": "Pembaruan tersedia, perlu pilihan Anda", "updating": "Sedang diperbarui", "failed": "Pembaruan gagal", "held": "Ditahan di versi ini", "adopt": "Galeri tidak tercatat, adopsi"},
+    "update": {
+      "update": "Pembaruan tersedia",
+      "edited": "Pembaruan tersedia, perlu pilihan Anda",
+      "updating": "Sedang diperbarui",
+      "failed": "Pembaruan gagal",
+      "held": "Ditahan di versi ini",
+      "adopt": "Galeri tidak tercatat, adopsi"
+    },
     "supporting": "Temukan model yang muat di mesin ini, pasang, dan kelola model yang sudah ada.",
     "title": "Models",
-    "navLabel": "Model lifecycle",
-    "views": { "explore": "Explore", "installed": "Installed" },
-    "filters": { "all": "All", "running": "Running", "idle": "Idle", "disabled": "Disabled", "pinned": "Pinned", "distributed": "Distributed" },
+    "navLabel": "Siklus hidup model",
+    "views": {
+      "explore": "Explore",
+      "installed": "Installed"
+    },
+    "filters": {
+      "all": "All",
+      "running": "Running",
+      "idle": "Idle",
+      "disabled": "Disabled",
+      "pinned": "Pinned",
+      "distributed": "Distributed",
+      "motion": "Penangkapan gerak"
+    },
     "installed": {
-      "searchPlaceholder": "Search installed models",
-      "count": "{{shown}} of {{total}}",
-      "backToAll": "All installed models",
-      "eyebrow": "Installed on this host",
-      "summary": "{{count}} models ready to serve.",
-      "summaryHint": "Select a model to inspect its runtime state and controls."
+      "searchPlaceholder": "Cari model terpasang",
+      "count": "{{shown}} dari {{total}}",
+      "backToAll": "Semua model terpasang",
+      "eyebrow": "Terpasang di host ini",
+      "summary": "{{count}} model siap dilayani.",
+      "summaryHint": "Pilih model untuk memeriksa status runtime dan kontrolnya.",
+      "filterLabel": "Filter berdasarkan status",
+      "storageSummary": "{{total}} di disk · {{shared}} digunakan bersama antar model",
+      "storageMissing": "{{count}} referensi hilang"
     },
-    "states": { "running": "Running", "idle": "Idle", "disabled": "Disabled", "working": "Working…" },
+    "states": {
+      "running": "Running",
+      "idle": "Idle",
+      "disabled": "Disabled",
+      "working": "Working…"
+    },
     "actions": {
-      "load": "Load", "loading": "Loading…", "stop": "Stop", "reload": "Muat ulang", "reloading": "Memuat ulang…",
-      "enable": "Enable model", "disable": "Disable model", "pin": "Pin (prevent idle unload)",
-      "unpin": "Unpin (allow idle unload)", "edit": "Edit configuration", "logs": "Backend logs",
-      "delete": "Delete model", "forModel": "Actions for {{model}}",
-      "open": "Open {{useCase}}", "manageInstallation": "Manage installation"
+      "load": "Load",
+      "loading": "Loading…",
+      "stop": "Stop",
+      "reload": "Muat ulang",
+      "reloading": "Memuat ulang…",
+      "enable": "Aktifkan model",
+      "disable": "Nonaktifkan model",
+      "pin": "Pin (mencegah pelepasan saat idle)",
+      "unpin": "Unpin (mengizinkan pelepasan saat idle)",
+      "edit": "Edit konfigurasi",
+      "logs": "Log backend",
+      "delete": "Hapus model",
+      "forModel": "Tindakan untuk {{model}}",
+      "open": "Buka {{useCase}}",
+      "manageInstallation": "Kelola instalasi"
     },
-    "actionNames": { "load": "load", "stop": "stop", "enable": "enable", "disable": "disable", "pin": "pin", "unpin": "unpin", "delete": "delete", "reload": "memuat ulang" },
+    "actionNames": {
+      "load": "load",
+      "stop": "stop",
+      "enable": "enable",
+      "disable": "disable",
+      "pin": "pin",
+      "unpin": "unpin",
+      "delete": "delete",
+      "reload": "memuat ulang"
+    },
     "toasts": {
-      "loaded": "Loaded {{model}}", "stopped": "Stopped {{model}}", "enabled": "Enabled {{model}}",
-      "disabled": "Disabled {{model}}", "pinned": "Pinned {{model}}", "unpinned": "Unpinned {{model}}",
-      "deleted": "Deleted {{model}}", "reloaded": "Konfigurasi model dimuat ulang",
+      "loaded": "Memuat {{model}}",
+      "stopped": "Menghentikan {{model}}",
+      "enabled": "Mengaktifkan {{model}}",
+      "disabled": "Menonaktifkan {{model}}",
+      "pinned": "Mem-pin {{model}}",
+      "unpinned": "Menghapus pin {{model}}",
+      "deleted": "Menghapus {{model}}",
+      "reloaded": "Konfigurasi model dimuat ulang",
       "deleteQueued": "Penghapusan {{model}} sedang dalam antrean. Penghapusan dimulai saat operasi model yang sedang berjalan selesai, dan berkas tetap ada di disk sampai saat itu. Aktivitas menampilkan progresnya."
     },
     "confirm": {
-      "stopTitle": "Stop Model", "stopMessage": "Stop model {{model}}?",
-      "deleteTitle": "Delete Model", "deleteMessage": "Delete model {{model}}? This cannot be undone."
+      "stopTitle": "Hentikan Model",
+      "stopMessage": "Hentikan model {{model}}?",
+      "deleteTitle": "Hapus Model",
+      "deleteMessage": "Hapus model {{model}}? Tindakan ini tidak dapat dibatalkan."
     },
     "errors": {
-      "action": "Could not {{action}} {{model}}: {{message}}",
-      "loadList": "Could not load installed models: {{message}}"
+      "action": "Tidak dapat {{action}} {{model}}: {{message}}",
+      "loadList": "Tidak dapat memuat model terpasang: {{message}}"
     },
     "detail": {
-      "title": "Details", "state": "State", "backend": "Backend", "auto": "Auto", "pinned": "Pinned", "yes": "yes",
-      "description": "Description", "noDescription": "No gallery description is available for this model.",
-      "license": "License", "tags": "Tags", "links": "Links", "distributed": "Distributed", "source": "Source",
-      "files": "Files", "fileCount": "{{count}} file", "fileCount_other": "{{count}} files",
-      "adopted": "Adopted", "adoptedHint": "Discovered on a worker but not configured locally. Persist the config to make it permanent.",
-      "alias": "alias → {{target}}", "aliasTitle": "Alias → {{target}}",
-      "chain": "chain → {{target}}", "chainTitle": "Failover chain → {{target}}"
+      "title": "Details",
+      "state": "State",
+      "backend": "Backend",
+      "auto": "Auto",
+      "pinned": "Pinned",
+      "yes": "yes",
+      "description": "Description",
+      "noDescription": "Tidak ada deskripsi galeri yang tersedia untuk model ini.",
+      "license": "License",
+      "tags": "Tags",
+      "links": "Links",
+      "distributed": "Distributed",
+      "source": "Source",
+      "files": "Files",
+      "fileCount": "{{count}} file",
+      "fileCount_other": "{{count}} file",
+      "adopted": "Adopted",
+      "adoptedHint": "Ditemukan di worker tetapi tidak dikonfigurasi secara lokal. Simpan konfigurasi agar bersifat permanen.",
+      "alias": "alias → {{target}}",
+      "aliasTitle": "Alias → {{target}}",
+      "chain": "chain → {{target}}",
+      "chainTitle": "Urutan pengalihan → {{target}}",
+      "size": "Ukuran di disk",
+      "sharesFiles": "Berbagi berkas dengan",
+      "sharedBytes": "{{size}} digunakan bersama dengan model lain",
+      "storageFiles": "Berkas di disk",
+      "missingFiles": "Berkas hilang",
+      "missingCount": "Berkas yang dirujuk {{count}} hilang",
+      "missingCount_other": "Berkas yang dirujuk {{count}} hilang"
     },
     "open": {
-      "title": "Open", "chat": "Chat", "completion": "Completion", "image": "Image", "video": "Video", "tts": "TTS",
-      "transcribe": "Transcribe", "sound": "Sound", "face": "Face", "voice": "Voice", "embeddings": "Embeddings",
-      "rerank": "Rerank", "vad": "VAD", "score": "Score", "decisions": "Decisions"
+      "title": "Open",
+      "chat": "Chat",
+      "completion": "Completion",
+      "image": "Image",
+      "video": "Video",
+      "tts": "TTS",
+      "transcribe": "Transcribe",
+      "sound": "Sound",
+      "face": "Face",
+      "voice": "Voice",
+      "embeddings": "Embeddings",
+      "rerank": "Rerank",
+      "vad": "VAD",
+      "score": "Score",
+      "decisions": "Decisions"
     },
     "empty": {
-      "title": "No models installed yet", "text": "Explore the gallery or import a model to get started.",
-      "explore": "Explore models", "import": "Import model", "noMatches": "No installed models match these filters.",
-      "clear": "Clear filters"
+      "title": "Belum ada model terpasang",
+      "text": "Jelajahi galeri atau impor model untuk memulai.",
+      "explore": "Jelajahi model",
+      "import": "Impor Model",
+      "noMatches": "Tidak ada model terpasang yang cocok dengan filter ini.",
+      "clear": "Hapus filter"
     }
   },
   "title": "Models",
@@ -72,8 +161,10 @@
     "memory": "sekitar {{memory}} memori",
     "dismiss": "Tutup rekomendasi",
     "summary": "{{n}} model disarankan",
-    "bestFit": "Best fit",
-    "alternative": "Also fits"
+    "bestFit": "Paling sesuai",
+    "alternative": "Juga sesuai",
+    "more": "{{count}} lagi yang sesuai",
+    "fewer": "Tampilkan lebih sedikit"
   },
   "stats": {
     "available": "Tersedia",
@@ -115,7 +206,14 @@
     "useCaseLabel": "Filter berdasarkan kasus penggunaan",
     "unavailableForBackend": "Tidak tersedia untuk backend yang dipilih",
     "someSelected": "{{count}} dipilih",
-    "refineLabel": "Persempit"
+    "refineLabel": "Persempit",
+    "motion": "Penangkapan gerak",
+    "forecast": "Forecasting",
+    "threed": "3D",
+    "threedAnimation": "Animasi 3D",
+    "soundClassification": "Penandaan suara",
+    "ner": "NER",
+    "fitsMemory": "Muat di memori"
   },
   "search": {
     "placeholder": "Cari model...",
@@ -132,7 +230,7 @@
     "vram": "VRAM: {{vram}}",
     "fits": "Muat",
     "mayNotFit": "Mungkin tidak muat",
-    "trustRemoteCode": "Trust Remote Code",
+    "trustRemoteCode": "Percaya Kode Jarak Jauh",
     "installing": "Menginstal",
     "installingPct": "Menginstal · {{percent}}%",
     "installed": "Terinstal",
@@ -160,13 +258,15 @@
     "backToAll": "Semua model",
     "vramAt": "VRAM pada {{context}}",
     "headroom": "Sisa ruang",
-    "headroomOn": "Sisa ruang di {{node}}"
+    "headroomOn": "Sisa ruang di {{node}}",
+    "memoryAt": "Memori pada {{context}}"
   },
   "empty": {
     "title": "Model tidak ditemukan",
     "withFilters": "Tidak ada model yang cocok dengan pencarian atau filter Anda.",
     "collapsedVariantsHint": "Build alternatif yang sudah ditawarkan entri lain disembunyikan. Matikan \"Satu baris per model\" untuk menyertakannya.",
-    "noFilters": "Galeri model kosong."
+    "noFilters": "Galeri model kosong.",
+    "library": "Pustaka {{name}} tidak memiliki model di halaman ini."
   },
   "deleteDialog": {
     "title": "Hapus Model",
@@ -187,15 +287,15 @@
   },
   "variants": {
     "title": "Variants",
-    "chooseVariant": "Choose a variant",
+    "chooseVariant": "Pilih varian",
     "auto": "Auto",
-    "autoSelected": "Auto-selected",
-    "base": "Base build",
+    "autoSelected": "Terpilih otomatis",
+    "base": "Build dasar",
     "fits": "Fits",
-    "doesNotFit": "Does not fit",
-    "unknownSize": "Unknown size",
-    "unknownBackend": "Unknown backend",
-    "loading": "Loading variants...",
+    "doesNotFit": "Tidak muat",
+    "unknownSize": "Ukuran tidak diketahui",
+    "unknownBackend": "Backend tidak diketahui",
+    "loading": "Memuat varian...",
     "quantizationTitle": "Format bobot",
     "unknownQuantization": "Format tidak diketahui",
     "showDetails": "Tampilkan detail lengkap {{variant}}",
@@ -205,7 +305,8 @@
     "features": {
       "dflash": "Lebih cepat: DFlash",
       "mtp": "Lebih cepat: MTP"
-    }
+    },
+    "installVariant": "Pasang {{variant}}"
   },
   "rail": {
     "sortLabel": "Urutkan model",
@@ -230,7 +331,8 @@
     "barTitle": "Konteks {{context}} membutuhkan {{vram}}",
     "fitsEverywhere": "Berjalan pada setiap panjang konteks di host ini.",
     "fitsNowhere": "Tidak muat di host ini pada panjang konteks mana pun.",
-    "fitsUpTo": "Muat hingga konteks {{context}}."
+    "fitsUpTo": "Muat hingga konteks {{context}}.",
+    "titleRam": "Memori berdasarkan panjang konteks"
   },
   "shelves": {
     "hostLabel": "Host Anda",
@@ -333,28 +435,133 @@
     },
     "moe": {
       "title": "Experts (MoE)",
-      "keepOn": "Keep experts on",
+      "keepOn": "Tetap pertahankan experts aktif",
       "modes": {
         "gpu": "GPU",
-        "some": "Some layers on CPU",
-        "all": "All on CPU"
+        "some": "Sebagian layer di CPU",
+        "all": "Semua di CPU"
       },
-      "autoHint": "Auto-fit may move experts to system memory by itself. An explicit choice here overrides it.",
-      "layers": "Layers with experts on the CPU",
-      "sliderValue": "Experts of the first {{count}} of {{total}} layers on the CPU",
-      "sliderShort": "{{count}} of {{total}}",
-      "noSlider": "The layer count of this model is not reported, so there is no slider. Enter a number of layers.",
-      "cache": "Expert cache",
-      "cacheDefault": "Default (Auto)",
+      "autoHint": "Auto-fit dapat memindahkan experts ke memori sistem secara otomatis. Pilihan eksplisit di sini akan menggantikannya.",
+      "layers": "Layer dengan experts di CPU",
+      "sliderValue": "Experts pada {{count}} dari {{total}} layer pertama di CPU",
+      "sliderShort": "{{count}} dari {{total}}",
+      "noSlider": "Jumlah layer model ini tidak dilaporkan, jadi tidak ada slider. Masukkan jumlah layer.",
+      "cache": "Cache ahli",
+      "cacheDefault": "Default (Otomatis)",
       "cacheDefaultSize": "Default ({{size}})",
       "cacheOff": "Off",
-      "cacheMib": "Expert cache in MiB",
+      "cacheMib": "Cache ahli dalam MiB",
       "cachePlaceholder": "MiB",
-      "cacheHint": "Experts that stay in system memory are cached on the GPU. Default sizes the cache for you when the model loads. A fixed size takes GPU memory, and a cache that is too small slows replies.",
-      "cacheOffNote": "With Auto placement, llama.cpp can still reserve a cache when it reads experts from the SSD. Set Disk streaming to Off to prevent that.",
-      "elsewhere": "Expert placement is set by other entries in the options list ({{entries}}). Change them in the full editor. This section leaves them as they are.",
-      "estimateNote": "The estimate does not include expert placement."
-    }
+      "cacheHint": "Ahli yang tetap berada di memori sistem di-cache pada GPU. Default mengatur ukuran cache untuk Anda saat model dimuat. Ukuran tetap menggunakan memori GPU, dan cache yang terlalu kecil memperlambat respons.",
+      "cacheOffNote": "Dengan penempatan Otomatis, llama.cpp masih dapat mencadangkan cache saat membaca ahli dari SSD. Matikan streaming disk untuk mencegah hal itu.",
+      "elsewhere": "Penempatan ahli diatur oleh entri lain dalam daftar opsi ({{entries}}). Ubah di editor lengkap. Bagian ini membiarkan apa adanya.",
+      "estimateNote": "Estimasi tidak menyertakan penempatan ahli."
+    },
+    "title": "Penempatan",
+    "runOn": "Jalankan model ini pada",
+    "modes": {
+      "cpu": "CPU saja",
+      "auto": "Otomatis (disarankan)",
+      "custom": "Kustom",
+      "autoWrites": "tidak menulis apa pun"
+    },
+    "autoHint": "LocalAI menyerahkan jumlah layer ke llama.cpp, yang menempatkan semua layer di GPU saat muat dan lebih sedikit saat tidak muat. gpu_layers tetap tidak diatur. Engine lain membaca nilai yang tidak diatur sebagai default mereka sendiri.",
+    "noGpu": "GPU tidak ditemukan, jadi model ini berjalan pada CPU.",
+    "noMachine": "Memori mesin ini tidak dapat dibaca, jadi tidak ada tampilan memori.",
+    "layers": "Layer GPU",
+    "layersAll": "Semua",
+    "allLayers": "Semua layer",
+    "sliderValue": "{{count}} dari {{total}} layer pada GPU",
+    "noSlider": "Jumlah layer model ini tidak dilaporkan, jadi tidak ada slider. Masukkan angka, atau gunakan Semua layer, yang menulis {{all}}.",
+    "context": "Ukuran konteks",
+    "contextTokens": "Ukuran konteks dalam token",
+    "contextHint": "Mengisi KV cache pada grafik di bawah.",
+    "contextUnset": "Tidak diatur. Estimasi menggunakan {{context}}.",
+    "split": {
+      "title": "Terbagi di beberapa GPU",
+      "byFree": "Terbagi berdasarkan memori tersedia",
+      "share": "Bagian GPU {{index}}",
+      "sliderLabel": "Bagian pada GPU pertama",
+      "main": "GPU Utama",
+      "gpu": "GPU {{index}}"
+    },
+    "memory": "Memori",
+    "weights": "{{size}} bobot di disk. Memori ditampilkan untuk konteks {{context}}.",
+    "noBars": "Tidak ada yang dapat digambar untuk pilihan ini.",
+    "cluster": "Server ini menjadwalkan model ke mesin lain, sehingga perangkat di mesin ini tidak menentukan tempat model akan berjalan. Estimasi tidak ditampilkan per perangkat.",
+    "estimateLoading": "Membaca estimasi",
+    "unavailable": {
+      "title": "Estimasi tidak tersedia",
+      "text": "LocalAI tidak dapat membaca file model, sehingga tidak dapat menentukan berapa banyak memori yang dibutuhkan pengaturan ini. File mungkin masih sedang diunduh, atau mungkin dalam format yang tidak tercakup oleh estimasi.",
+      "retry": "Coba ulang estimasi"
+    },
+    "bar": {
+      "gpu": "GPU, {{name}}",
+      "gpuNamed": "GPU {{index}}, {{name}}",
+      "ram": "Memori sistem",
+      "freeAfter": "{{amount}} tersedia setelah",
+      "over": "{{amount}} berlebih",
+      "aria": "{{name}}: {{parts}}, dari {{capacity}}"
+    },
+    "legend": {
+      "other": "Aplikasi lain",
+      "model": "Model ini",
+      "weights": "Bobot dan memori kerja",
+      "kv": "Konteks (cache KV)"
+    },
+    "fit": {
+      "fits": {
+        "title": "Muat di GPU",
+        "text": "{{gpu}} di GPU, dari {{free}} yang tersedia. Ini adalah pengaturan tercepat."
+      },
+      "spill": {
+        "title": "Sebagian di CPU",
+        "text": "GPU menampung {{gpu}} dan sekitar {{cpu}} tetap berada di memori sistem. Lebih lambat daripada semua layer di GPU."
+      },
+      "trimmed": {
+        "title": "Tidak semuanya muat",
+        "text": "Semua layer membutuhkan {{allNeed}} tetapi {{free}} tersedia. Engine llama.cpp menurunkan jumlah layer saat pemuatan, jadi sebagian model berjalan di CPU, yang lebih lambat."
+      },
+      "toomany": {
+        "title": "Terlalu banyak layer untuk GPU",
+        "text": "Ini membutuhkan {{need}} di GPU, yang memiliki {{free}} tersedia. Engine llama.cpp menurunkannya saat pemuatan kecuali fit dinonaktifkan, dan engine lain dapat gagal memuat. Kurangi layer atau konteks."
+      },
+      "cpu": {
+        "title": "Berjalan hanya di CPU",
+        "text": "Menggunakan {{need}} dari memori sistem kosong {{ramFree}}. Lebih lambat daripada di GPU."
+      },
+      "cpu-over": {
+        "title": "Memori tidak cukup",
+        "text": "Membutuhkan {{need}} tetapi hanya {{ramFree}} memori sistem yang tersedia."
+      },
+      "nogpu": {
+        "title": "GPU tidak ditemukan",
+        "text": "Model ini berjalan di CPU dan menggunakan {{need}} dari memori sistem kosong {{ramFree}}. Lebih lambat daripada di GPU."
+      },
+      "nogpu-over": {
+        "title": "Memori tidak cukup",
+        "text": "GPU tidak ditemukan. Membutuhkan {{need}} tetapi hanya {{ramFree}} memori sistem yang tersedia."
+      },
+      "spill-over": {
+        "title": "Memori tidak cukup",
+        "text": "GPU menampung {{gpu}}, dan {{cpu}} lainnya akan tetap berada di memori sistem, yang memiliki {{ramFree}} tersedia."
+      },
+      "trimmed-over": {
+        "title": "Memori tidak cukup",
+        "text": "Semua layer membutuhkan {{allNeed}} tetapi {{free}} memori GPU tersedia, dan {{cpu}} yang tersisa lebih banyak dari {{ramFree}} memori sistem yang tersedia."
+      }
+    },
+    "fitForMe": "Sesuaikan otomatis",
+    "fitApplied": {
+      "all": "Diatur ke semua layer. Semuanya muat.",
+      "layers": "Diatur ke {{count}} layer di GPU."
+    },
+    "fitFailed": {
+      "none": "Bahkan satu layer pun tidak muat di {{free}}. Kurangi ukuran konteks, atau jalankan di CPU.",
+      "flat": "Estimasi tidak berubah dengan jumlah layer untuk model ini, dan membutuhkan {{need}} terhadap {{free}} yang tersedia. Kurangi ukuran konteks.",
+      "unavailable": "Estimasi tidak dapat dibaca, sehingga jumlah layer tidak dapat dipilih."
+    },
+    "undo": "Membatalkan"
   },
   "remote": {
     "sources": {
@@ -498,8 +705,121 @@
   "cleanup": {
     "toasts": {
       "queued_one": "Penghapusan {{models}} sedang dalam antrean. Penghapusan dimulai saat operasi model yang sedang berjalan selesai, dan berkas tetap ada di disk sampai saat itu. Aktivitas menampilkan progresnya.",
-      "queued_other": "Penghapusan {{count}} model sedang dalam antrean: {{models}}. Penghapusan dimulai saat operasi model yang sedang berjalan selesai, dan berkas tetap ada di disk sampai saat itu. Aktivitas menampilkan progresnya."
-    }
+      "queued_other": "Penghapusan {{count}} model sedang dalam antrean: {{models}}. Penghapusan dimulai saat operasi model yang sedang berjalan selesai, dan berkas tetap ada di disk sampai saat itu. Aktivitas menampilkan progresnya.",
+      "undoMessage_one": "Menghapus {{count}} model. {{amount}} dibebaskan saat waktu pembatalan berakhir dalam {{seconds}} dtk.",
+      "undoMessage_other": "Menghapus {{count}} model. {{amount}} dibebaskan saat waktu pembatalan berakhir dalam {{seconds}} dtk.",
+      "removing_one": "Menghapus {{count}} model...",
+      "removing_other": "Menghapus {{count}} model...",
+      "removed_one": "Menghapus {{count}} model.",
+      "removed_other": "Menghapus {{count}} model.",
+      "failed": "Tidak dapat menghapus {{model}}: {{message}}",
+      "skipped": "Tidak dihapus, karena sedang dimuat di antaranya: {{models}}",
+      "abandoned_one": "Anda meninggalkan halaman, jadi {{count}} model tidak dihapus.",
+      "abandoned_other": "Anda meninggalkan halaman, jadi {{count}} model tidak dihapus."
+    },
+    "title": "Disk dan pembersihan",
+    "desc": "{{free}} tersedia dari {{total}}. Model menggunakan {{models}}.",
+    "close": "Tutup",
+    "meterAria": "Disk: {{other}} file lain, {{models}} model, {{free}} tersedia",
+    "legend": {
+      "other": "Lainnya",
+      "models": "Model",
+      "frees": "Membebaskan",
+      "free": "Bebas"
+    },
+    "noUsage": {
+      "title": "Riwayat penggunaan belum dicatat.",
+      "text": "Model diperingkat berdasarkan yang dapat dilihat LocalAI: apakah model dimuat, disematkan, atau digunakan oleh agen, tugas, rantai failover, atau alias; apakah build lain dari model itu terinstal; dan apakah galeri dapat mengunduhnya kembali."
+    },
+    "sizes": {
+      "disk": "Ukuran adalah yang digunakan setiap model di disk. File yang juga digunakan model lain yang terinstal tidak dihitung, karena menghapus satu model akan menyisakan file tersebut.",
+      "estimate": "Ukuran di disk tidak dapat dibaca, jadi ukuran diperkirakan dari ukuran file di galeri. Model yang tidak tercantum di galeri tidak memiliki ukuran."
+    },
+    "sharedWith": "Berbagi {{size}} dengan {{models}}. File tersebut tetap ada di disk kecuali model itu juga dihapus.",
+    "missing": {
+      "note": "Konfigurasi menunjuk ke file yang tidak ada di disk: {{models}}. Unduhan mungkin belum selesai, atau file-nya telah dihapus secara manual.",
+      "item": "Konfigurasi menunjuk ke {{count}} file yang tidak ada di disk.",
+      "item_other": "Konfigurasi menunjuk ke {{count}} file yang tidak ada di disk."
+    },
+    "unverified": "Beberapa agen atau tugas tidak dapat dibaca, sehingga tidak ada yang ditandai aman. Coba lagi nanti.",
+    "count_one": "{{count}} model",
+    "count_other": "{{count}} model",
+    "selectAll": "Pilih semua",
+    "clearGroup": "Hapus",
+    "selectModel": "Pilih {{model}}",
+    "sizeUnknown": "ukuran tidak diketahui",
+    "checkingBuilds": "Memeriksa build yang terinstal",
+    "tier": {
+      "safe": {
+        "title": "Aman untuk dihapus",
+        "hint": "Build lain dari model yang sama terinstal, dan tidak ada yang menggunakan build ini."
+      },
+      "probably": {
+        "title": "Kemungkinan aman",
+        "hint": "Dinonaktifkan dan tidak digunakan. Galeri dapat mengunduhnya kembali."
+      },
+      "call": {
+        "title": "Keputusan Anda",
+        "hint": "Tidak ada yang menggunakan ini dan tidak ada yang dimuat. LocalAI tidak dapat mengetahui kapan terakhir Anda menggunakannya, jadi Anda yang memutuskan."
+      }
+    },
+    "reason": {
+      "duplicate": "Build lain terinstal: {{keep}}. LocalAI akan memilih build itu di host ini.",
+      "disabledGallery": "Dinonaktifkan dan tidak digunakan. Dapat diunduh kembali.",
+      "disabledLocal": "Dinonaktifkan dan tidak digunakan. Tidak ada di galeri, jadi tidak dapat diunduh kembali.",
+      "idleGallery": "Tidak dimuat dan tidak digunakan. Dapat diunduh kembali.",
+      "idleLocal": "Tidak dimuat dan tidak digunakan. Tidak ada di galeri, jadi tidak dapat diunduh kembali.",
+      "unverified": "Agen atau tugas tidak dapat diperiksa.",
+      "running": "Saat ini dimuat.",
+      "pinned": "Disematkan.",
+      "usedBy": "Digunakan oleh {{by}}."
+    },
+    "ref": {
+      "agent": "agen \"{{name}}\"",
+      "task": "tugas \"{{name}}\"",
+      "chain": "rantai failover \"{{name}}\"",
+      "alias": "alias \"{{name}}\""
+    },
+    "protected": {
+      "title": "Terlindung",
+      "never": "tidak pernah disarankan"
+    },
+    "empty": {
+      "title": "Tidak ada yang perlu dibersihkan",
+      "text": "Setiap model yang terinstal sedang dimuat, disematkan, atau digunakan, atau tidak ada yang terinstal."
+    },
+    "effect": {
+      "none": "Tidak ada yang dipilih",
+      "couldFree": "{{count}} model dapat membebaskan hingga {{amount}}.",
+      "couldFreeUnknown": "{{count}} model dapat dihapus. Ukurannya tidak diketahui.",
+      "selected_one": "{{count}} model dipilih",
+      "selected_other": "{{count}} model dipilih",
+      "frees": "Membebaskan {{freed}}. {{after}} tersedia setelahnya, naik dari {{now}}.",
+      "freesNoDisk": "Membebaskan {{freed}}.",
+      "unknown_one": "Ukuran {{count}} tidak diketahui dan tidak dihitung.",
+      "unknown_other": "Ukuran {{count}} tidak diketahui dan tidak dihitung.",
+      "pending": "Sebuah penghapusan sedang menunggu. Batalkan atau tunggu hingga selesai terlebih dahulu."
+    },
+    "clear": "Hapus",
+    "pickSafe_one": "Pilih yang aman",
+    "pickSafe_other": "Pilih {{count}} yang aman",
+    "remove_one": "Hapus {{count}} model",
+    "remove_other": "Hapus {{count}} model",
+    "confirm": {
+      "title_one": "Hapus {{count}} model?",
+      "title_other": "Hapus {{count}} model?",
+      "caption": "Model yang akan dihapus, alasannya, dan ukurannya",
+      "effect": "Ini membebaskan {{freed}}. Anda akan memiliki {{after}} tersedia, naik dari {{now}}.",
+      "effectNoDisk": "Ini membebaskan {{freed}}.",
+      "unknownSizes_one": "{{count}} model tidak memiliki ukuran yang diketahui dan tidak dihitung.",
+      "unknownSizes_other": "{{count}} model tidak memiliki ukuran yang diketahui dan tidak dihitung.",
+      "none": "Tidak ada yang tersisa untuk dihapus",
+      "close": "Tutup",
+      "dropped": "Dilewati, karena sedang digunakan: {{names}}.",
+      "checked": "Baru saja diperiksa. Tidak ada model yang dimuat, model yang disematkan, agen, tugas, rantai failover, atau alias yang menggunakan ini.",
+      "hold": "Belum ada yang dihapus. Filanya disimpan selama {{seconds}} detik agar Anda dapat membatalkan. Setelah itu, filanya dihapus dari disk. Mengunduhnya kembali akan memakan waktu."
+    },
+    "undo": "Membatalkan"
   },
   "reclaim": {
     "filter": "Berisiko",
@@ -558,6 +878,348 @@
       "over": "Bahkan setelah menghapus semua yang boleh dihapus, batas ukuran {{limit}} akan terlampaui sebesar {{shortfall}}.",
       "minFree": "{{limit}} pada disk harus tetap kosong. Bahkan setelah menghapus semua model yang boleh dihapus, masih kurang {{shortfall}}.",
       "noSpace": "Ruang kosong disk tidak cukup, bahkan setelah pembersihan."
+    }
+  },
+  "simulator": {
+    "title": "Simulator galeri",
+    "supporting": "Periksa entri galeri seperti yang dilakukan saat instalasi, tanpa memasang apa pun.",
+    "openLink": "Simulasikan entri galeri",
+    "entryLabel": "Entri galeri (YAML atau JSON, satu entri atau sebuah daftar)",
+    "entryPlaceholder": "name: my-model\nurl: github:mudler/LocalAI/gallery/chatml.yaml@master\nfiles:\n  - filename: my-model.gguf\n    uri: https://example.com/my-model.gguf\n    sha256: ...",
+    "baseLabel": "Konfigurasi dasar (opsional, menggantikan yang ditunjuk oleh url entri)",
+    "basePlaceholder": "Tempel isi file konfigurasi bersama di sini.",
+    "loadEntryFile": "Muat entri dari file",
+    "loadBaseFile": "Muat konfigurasi dasar dari file",
+    "loadSample": "Muat contoh",
+    "clear": "Bersihkan",
+    "probe": "Periksa apakah setiap alamat file merespons",
+    "run": "Jalankan simulasi",
+    "running": "Menyimulasikan",
+    "failed": "Simulasi tidak dapat dijalankan: {{message}}",
+    "reportOk": "Semua entri lolos",
+    "reportNotOk": "Beberapa entri memiliki kesalahan",
+    "entries": "Entri",
+    "noName": "(tanpa nama)",
+    "ok": "OK",
+    "notOk": "Ada kesalahan",
+    "issues": "Masalah",
+    "noIssues": "Tidak ada masalah",
+    "error": "Kesalahan",
+    "warning": "Peringatan",
+    "backend": "Backend",
+    "files": "File",
+    "noFiles": "Entri ini tidak mengunduh file apa pun.",
+    "filePicker": "Pilih file untuk melihat detailnya",
+    "fileDetail": "Detail file",
+    "filename": "Nama file",
+    "uri": "Alamat",
+    "sha256": "SHA-256",
+    "probeResult": "Hasil pemeriksaan",
+    "config": "Konfigurasi model yang dihasilkan",
+    "copy": "Salin",
+    "copied": "Disalin",
+    "baseConfig": "Konfigurasi dasar yang digunakan"
+  },
+  "storage": {
+    "searchPlaceholder": "Filter berdasarkan berkas atau model…",
+    "columns": {
+      "file": "Berkas",
+      "size": "Ukuran",
+      "status": "Status",
+      "models": "Digunakan oleh"
+    },
+    "status": {
+      "missing": "hilang",
+      "shared": "digunakan bersama oleh {{count}}"
+    },
+    "empty": "Tidak ada berkas yang dirujuk."
+  },
+  "ledger": {
+    "caption": "Model galeri dengan ukuran dan kecocokan pada konteks {{context}}",
+    "selected": "Terpilih",
+    "inspector": "Rincian model",
+    "closeInspector": "Tutup rincian",
+    "builds": "Beberapa build",
+    "retry": "Coba lagi",
+    "retryNamed": "Coba instal ulang {{model}}",
+    "installNamed": "Pasang {{model}}",
+    "failedInstall": "Instalasi gagal: {{message}}",
+    "sizeUnknownTitle": "Galeri tidak mencantumkan model ini, jadi ukuran di disk-nya tidak diketahui",
+    "sizeEstimateTitle": "Diperkirakan dari ukuran file di galeri. Ukuran di disk-nya tidak dapat dibaca.",
+    "sizeOnDiskTitle": "{{exact}} di disk",
+    "sharedSize": "{{size}} digunakan bersama",
+    "sharedSizeTitle": "{{size}} file model ini juga digunakan oleh {{models}}. Menghapus model ini akan menyisakan file tersebut di disk.",
+    "columns": {
+      "size": "Ukuran",
+      "fit": "Kompatibilitas pada konteks {{context}}"
+    },
+    "density": {
+      "label": "Kepadatan baris",
+      "comfortable": "Baris nyaman",
+      "compact": "Baris ringkas"
+    },
+    "basis": {
+      "gpu": "Kecukupan diukur terhadap {{memory}} memori GPU",
+      "ram": "GPU tidak ditemukan. Kecukupan diukur terhadap {{memory}} memori",
+      "cluster": "Kecukupan diukur terhadap {{memory}} di {{node}}"
+    },
+    "fit": {
+      "free": "{{amount}} tersedia",
+      "spill": "+{{amount}} di CPU",
+      "over": "{{amount}} berlebih",
+      "noEstimate": "Tidak ada perkiraan",
+      "fitsTitle": "Membutuhkan {{need}} pada konteks {{context}}. Cukup, dengan sisa {{amount}}.",
+      "spillTitle": "Membutuhkan {{need}} pada konteks {{context}}. {{amount}} akan berjalan di CPU.",
+      "overTitle": "Membutuhkan {{need}} pada konteks {{context}}. Nilainya {{amount}} lebih besar dari yang dimiliki host ini."
+    },
+    "summary": {
+      "title": "Kompatibilitas dengan komputer ini",
+      "onNode": " pada node terbesar",
+      "fits": "Membutuhkan {{need}} pada konteks {{context}}. Cukup, dengan sisa {{free}}.",
+      "spill": "Membutuhkan {{need}} pada konteks {{context}}. {{cpu}} akan berjalan di CPU, yang lebih lambat.",
+      "overGpu": "Membutuhkan {{need}} pada konteks {{context}}. Nilainya {{over}} lebih besar dari total memori GPU dan RAM yang tersedia.",
+      "overRam": "Membutuhkan {{need}} pada konteks {{context}}. Nilainya {{over}} lebih besar dari yang dimiliki host ini.",
+      "gpu": "GPU",
+      "ram": "RAM"
+    },
+    "offline": {
+      "title": "Tidak dapat mengakses galeri.",
+      "stale": "Menampilkan daftar terakhir. Instalasi memerlukan koneksi. ({{message}})",
+      "empty": "{{message}}",
+      "emptyTitle": "Tidak ada daftar untuk ditampilkan",
+      "emptyText": "Galeri tidak dapat diakses. Periksa koneksi, lalu coba lagi."
+    },
+    "hostOnly": {
+      "gpu": "{{memory}} memori GPU",
+      "ram": "{{memory}} memori, tanpa GPU",
+      "none": "Mesin ini"
+    },
+    "emptyGalleryHint": "Galeri tidak memiliki model. Tambahkan model dari konfigurasinya atau impor dengan tombol di atas.",
+    "keys": {
+      "search": "cari",
+      "move": "pindah",
+      "install": "instal",
+      "density": "kepadatan",
+      "close": "tutup"
+    }
+  },
+  "disk": {
+    "free": "{{amount}} tersedia",
+    "low": "Ruang disk hampir habis",
+    "lowShort": "Ruang disk hampir habis.",
+    "stripAria": "Model disk: {{free}} free of {{total}}. {{low}} Open the cleanup review.",
+    "leaves": "Unduhan {{size}}, menyisakan {{amount}} tersedia",
+    "notEnough": "Unduhan {{size}}. Disk-nya kekurangan {{amount}}.",
+    "freeUp": "Bersihkan ruang"
+  },
+  "page": {
+    "back": "Model",
+    "openDetails": "Buka detail",
+    "openFor": "Buka detail untuk {{model}}",
+    "loading": "Memuat model",
+    "chooseBuild": "Pilih build",
+    "installBuild": "Instal {{build}}",
+    "walk": {
+      "label": "Model dalam daftar ini",
+      "previous": "Model sebelumnya",
+      "next": "Model berikutnya",
+      "position": "{{index}} dari {{total}}"
+    },
+    "keys": {
+      "walk": "model sebelumnya dan berikutnya",
+      "tabs": "bagian",
+      "back": "kembali ke daftar"
+    },
+    "tabs": {
+      "label": "Bagian model ini",
+      "overview": "Ikhtisar",
+      "fit": "Kompatibilitas dan memori",
+      "variants": "Varian dan berkas",
+      "usage": "Penggunaan dan riwayat",
+      "config": "Konfigurasi",
+      "logs": "Log"
+    },
+    "primary": {
+      "running": "Sedang berjalan",
+      "idle": "Tidak dimuat. Memuat pada penggunaan pertama.",
+      "disabled": "Dimatikan. Aktifkan untuk menggunakannya."
+    },
+    "install": {
+      "title": "Menginstal {{build}}",
+      "bytes": "{{done}} dari {{total}}",
+      "eta": "sekitar {{time}} lagi",
+      "seconds": "{{count}} dtk",
+      "minutes": "{{count}} mnt",
+      "cancel": "Batal"
+    },
+    "missing": {
+      "title": "Tidak ada model bernama {{id}}",
+      "text": "Baik server ini maupun galeri tidak memiliki model dengan nama itu. Mungkin telah dihapus atau diganti namanya.",
+      "closest": "Kecocokan terdekat",
+      "back": "Kembali ke model"
+    },
+    "offline": {
+      "installDisabled": "Membutuhkan galeri",
+      "text": "Instal memerlukan koneksi. Periksa, lalu coba lagi.",
+      "installedOnly": "Menampilkan yang diketahui server ini tentang model yang terinstal."
+    },
+    "answer": {
+      "label": "Sekilas",
+      "fit": "Kompatibilitas dengan komputer ini",
+      "does": "Fungsinya",
+      "install": "Instal",
+      "state": "Status",
+      "fitLoading": "Membaca estimasi...",
+      "fitNone": "Belum ada estimasi untuk model ini.",
+      "opensIn": "Terbuka di {{useCases}}.",
+      "opensAfter": "Terbuka di halaman yang sesuai setelah instal.",
+      "installing": "Menginstal",
+      "installingPct": "Menginstal {{percent}}%",
+      "installingNote": "Unduhan berlanjut jika Anda meninggalkan halaman ini.",
+      "failed": "Instal gagal",
+      "notInstalled": "Tidak terinstal",
+      "notInstalledNote": "Instal untuk menggunakannya.",
+      "leaves": "Menyisakan {{amount}} di disk model.",
+      "runningNote": "Dimuat di memori dan siap.",
+      "idleNote": "Terinstal. Memuat pada penggunaan pertama, atau muat sekarang.",
+      "disabledNote": "Dimatikan. Aktifkan untuk menggunakannya."
+    },
+    "overview": {
+      "about": "Tentang",
+      "glance": "Ringkasan kompatibilitas",
+      "status": "Status dan penggunaan",
+      "maxContext": "Konteks maksimum",
+      "tokens": "{{size}} token"
+    },
+    "usedBy": {
+      "title": "Digunakan oleh",
+      "loading": "Mencari agen, tugas, rantai, dan alias...",
+      "none": "Tidak ada agen, tugas, rantai failover, atau alias yang menyebut model ini.",
+      "unknown": "Tidak ditemukan, tetapi tidak semua pencarian dapat dibaca, jadi hasil ini mungkin tidak lengkap.",
+      "partial": "Tidak semua pencarian dapat dibaca, jadi daftar ini mungkin tidak lengkap.",
+      "kind": {
+        "agent": "Agen",
+        "task": "Tugas",
+        "chain": "Rantai",
+        "alias": "Alias"
+      }
+    },
+    "fit": {
+      "fitsGpu": "Muat di GPU",
+      "fitsMemory": "Muat di memori",
+      "spill": "Sebagian di CPU",
+      "over": "Tidak muat",
+      "fitsText": "{{need}} diperlukan dari {{free}} yang tersedia pada konteks {{context}}. {{spare}} tersisa.",
+      "build": "Bangun",
+      "context": "Konteks",
+      "weights": "Bobot dan memori kerja",
+      "poolGpu": "GPU, {{memory}}",
+      "poolRam": "Memori sistem, {{memory}}",
+      "barAria": "{{pool}}: model ini memerlukan {{need}}. Penanda menunjukkan batas {{limit}} yang digunakan model pada halaman ini.",
+      "limitNote": "Fit menghitung hingga {{percent}} persen memori, batas yang sama seperti daftar.",
+      "chartTitle": "Memori yang diperlukan oleh ukuran konteks ({{build}})",
+      "chartTitleRam": "Memori sistem yang diperlukan oleh ukuran konteks ({{build}})",
+      "limitLabel": "{{memory}} tersedia {{pool}}",
+      "gpuMemory": "Memori GPU",
+      "systemMemory": "memori sistem",
+      "dataTable": "Tabel data",
+      "needs": "Membutuhkan",
+      "verdict": "Hasil",
+      "tableFits": "Muat",
+      "tableOver": "Tidak muat",
+      "flat": "Memori tidak bertambah mengikuti ukuran konteks untuk model ini, jadi tidak ada grafik.",
+      "footnote": "Estimasi berasal dari file model dan memori mesin ini. Build atau ukuran konteks yang berbeda mengubah grafiknya.",
+      "loading": "Membaca estimasi",
+      "noMachine": "Memori mesin ini tidak dapat dibaca, jadi tidak ada penilaian.",
+      "unavailableTitle": "Tidak ada perkiraan",
+      "unavailableText": "Estimasi memerlukan file model, dan galeri tidak mencantumkan file apa pun untuk build ini.",
+      "unavailableInstalled": "Server tidak dapat membaca file model ini. File tersebut mungkin hilang, masih diunduh, atau dalam format yang tidak tercakup oleh estimasi."
+    },
+    "variants": {
+      "caption": "Build model ini dengan ukuran dan fit",
+      "build": "Bangun",
+      "chosen": "Build yang dipilih",
+      "choose": "Gunakan build {{build}}",
+      "fit": "Penyesuaian",
+      "fitAt": "Fit ditampilkan pada konteks {{context}}",
+      "fitsGpu": "Muat di GPU",
+      "fitsMemory": "Muat di memori",
+      "fitsServer": "Muat",
+      "spill": "+{{amount}} GB pada CPU",
+      "over": "{{amount}} GB berlebih",
+      "single": "Model ini memiliki satu build.",
+      "error": "Daftar build tidak dapat dibaca.",
+      "noFiles": "Galeri tidak mencantumkan file untuk build ini.",
+      "filesCaption": "File dari {{build}}",
+      "source": "Sumber",
+      "status": "Status",
+      "notDownloaded": "Tidak diunduh",
+      "onDisk": "Di disk",
+      "downloading": "Mengunduh {{percent}}%"
+    },
+    "files": {
+      "title": "Berkas di disk",
+      "view": "Lihat file",
+      "caption": "File yang digunakan {{model}} di disk, dengan ukuran dan statusnya",
+      "total": "{{size}} dalam {{count}} file",
+      "total_other": "{{size}} dalam {{count}} file",
+      "sharedWith": "Juga digunakan oleh",
+      "sharedNote": "File yang digunakan oleh model lain yang terpasang tetap berada di disk saat model ini dihapus.",
+      "missing": "Konfigurasi menunjuk ke file yang tidak ada di disk. Unduhan mungkin belum selesai, atau file telah dihapus secara manual.",
+      "unavailable": "Ukuran di disk hanya ditampilkan kepada admin, atau server tidak dapat membacanya."
+    },
+    "usage": {
+      "title": "Penggunaan, 30 hari terakhir",
+      "emptyTitle": "Riwayat penggunaan belum direkam",
+      "emptyText": "LocalAI tidak menyimpan hitungan permintaan, waktu, atau perubahan untuk setiap model, jadi tidak ada yang dapat digrafikkan. Saat server merekamnya, data tersebut akan muncul di sini.",
+      "missingLabel": "Yang akan muncul di sini",
+      "notRecorded": "Tidak direkam",
+      "missing": {
+        "requests": {
+          "name": "Permintaan per hari",
+          "why": "Server tidak menyimpan hitungan permintaan per model."
+        },
+        "ttft": {
+          "name": "Waktu hingga token pertama",
+          "why": "Server tidak menyimpan waktu per model."
+        },
+        "loads": {
+          "name": "Pemuatan dan penghentian",
+          "why": "Server tidak menyimpan riwayat kapan model dimuat."
+        },
+        "changes": {
+          "name": "Perubahan konfigurasi",
+          "why": "Server tidak menyimpan log pengeditan pada file model."
+        }
+      },
+      "known": "Yang diketahui server saat ini",
+      "count": {
+        "agent_one": "{{count}} agen",
+        "agent_other": "{{count}} agen",
+        "task_one": "{{count}} tugas",
+        "task_other": "{{count}} tugas",
+        "chain_one": "{{count}} rantai failover",
+        "chain_other": "{{count}} rantai failover",
+        "alias_one": "{{count}} alias",
+        "alias_other": "{{count}} alias"
+      }
+    },
+    "config": {
+      "fullEditor": "Buka editor lengkap",
+      "thisModel": "model ini",
+      "generated": "File konfigurasi setelah menyimpan",
+      "save": "Simpan perubahan",
+      "saving": "Menyimpan...",
+      "savedLabel": "Tersimpan",
+      "saved": "Penempatan tersimpan",
+      "saveFailed": "Gagal menyimpan: {{message}}",
+      "loading": "Membaca konfigurasi",
+      "loadFailed": "Tidak dapat membaca konfigurasi: {{message}}",
+      "appliesNext": "Model ini sedang dimuat. Perubahan diterapkan pada saat berikutnya model dimuat."
+    },
+    "logs": {
+      "note": "Output proses backend",
+      "fullPage": "Buka log pada node yang menghosting model ini"
     }
   }
 }

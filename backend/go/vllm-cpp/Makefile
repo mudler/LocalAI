@@ -11,7 +11,7 @@ JOBS?=$(shell nproc --ignore=1 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || e
 
 # vllm.cpp version
 VLLM_CPP_REPO?=https://github.com/mudler/vllm.cpp
-VLLM_CPP_VERSION?=7b5a69dd4566677698f2a5158b7c9c4696668a47
+VLLM_CPP_VERSION?=5f1e4477e29aa908b1d3d1f112bff50bfd30f0b7
 
 # MLX GEMM provider (darwin/metal only; see the metal branch below for why).
 # Consumed as the prebuilt pip wheel: building MLX from source needs `xcrun
@@ -126,7 +126,10 @@ ifeq ($(UNAME_S),Darwin)
 	# C++ because vllm.cpp appends target-local -Werror after these global flags.
 	# Apple Clang also flags a lambda that captures 'this' only to call a static
 	# member (olala_ops.cpp), which GCC does not diagnose.
-	CMAKE_ARGS+="-DCMAKE_CXX_FLAGS=-Wno-gnu-folding-constant -Wno-unused-lambda-capture"
+	# Apple Clang does not know the GCC optimize pragmas in inkling2_ggml_dots.h.
+	# Keep that warning non-fatal: -Wno-unknown-pragmas would not work, because
+	# the target's own -Wall comes later and turns the warning on again.
+	CMAKE_ARGS+="-DCMAKE_CXX_FLAGS=-Wno-gnu-folding-constant -Wno-unused-lambda-capture -Wno-error=unknown-pragmas"
 	CMAKE_ARGS+=-DCMAKE_OBJC_FLAGS=-Wno-gnu-folding-constant
 	CMAKE_ARGS+=-DCMAKE_OBJCXX_FLAGS=-Wno-gnu-folding-constant
 else

@@ -343,11 +343,16 @@
   .wk-bg__tune { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* The backgrounds of ui.json (homeBackground, chatBackground): a layer under
+/* The backgrounds of ui.json: a layer under
    the content of the page, and the preview in the Appearance tab. The scrim is
    the page colour, so the text keeps its contrast in the light and the dark
    theme. */
 .bg-layer { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.main-content > .bg-layer { position: fixed; }
+.bg-layer--theme {
+  background-image: radial-gradient(ellipse at 78% 8%, color-mix(in srgb, var(--dk-accent) 12%, transparent), transparent 72%);
+}
+.bg-layer__grain { position: absolute; inset: 0; background: url('../../theme/grain.svg'); }
 .bg-layer__view { position: absolute; inset: 0; }
 .bg-layer__art { position: absolute; }
 .bg-layer__video { display: block; width: 100%; height: 100%; object-fit: cover; }

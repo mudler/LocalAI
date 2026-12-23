@@ -183,7 +183,21 @@ it does not know becomes `unknown`.
   who started the old run. The retry of an automatic run is a `manual` run too,
   so its add-on items go through the path of an administrator, with the
   digests pinned, and not through the automatic upgrade.
+- A failed add-on upgrade belongs to the installation it tried to replace.
+  Removing, reinstalling or successfully upgrading that add-on clears the
+  old failure from **Updates** and from retries, even for a reinstall of the
+  same version. Starting or enabling it leaves the failure in place.
+  Other failures in the run stay visible. Notifications keep their original
+  outcome.
 - Dismiss hides a finished run from the default list.
+
+For finished runs, the list and detail APIs mark superseded failures with
+`resolved: true` and `retryable: false`. The original phase and error remain
+available. Each frontend compares the recorded installation generation with
+the add-on owner's current list using the caller's identity. If that list is
+unavailable, the failure stays visible. For runs saved before generation
+tracking, a change from the original package digest or a reinstall after
+the run finished also establishes replacement.
 
 An item is `retryable` when a new try can fix its failure without a person
 doing something first. The error key decides:

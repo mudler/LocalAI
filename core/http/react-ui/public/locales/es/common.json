@@ -1,7 +1,11 @@
 {
+  "pageLoad": {
+    "connecting": "Conectando con LocalAI",
+    "waiting": "Esperando a LocalAI"
+  },
   "unsaved": {
-    "title": "Discard unsaved changes?",
-    "message": "You have unsaved changes that will be lost if you leave this page.",
+    "title": "¿Descartar los cambios sin guardar?",
+    "message": "Tienes cambios sin guardar que se perderán si abandonas esta página.",
     "leave": "Leave"
   },
   "actions": {
@@ -91,7 +95,8 @@
     "type": "Tipo",
     "value": "Valor",
     "search": "Buscar...",
-    "selectPlaceholder": "Selecciona una opción..."
+    "selectPlaceholder": "Selecciona una opción...",
+    "noMatch": "Sin coincidencias"
   },
   "time": {
     "now": "ahora",
@@ -218,5 +223,26 @@
   },
   "galleryWarnings": {
     "unreadable": "No se pudo leer: {{source}}"
+  },
+  "viewer": {
+    "label": "Archivo {{name}}",
+    "actions": "Acciones del archivo",
+    "position": "{{n}} de {{total}}",
+    "zoomIn": "Acercar",
+    "zoomOut": "Alejar",
+    "fit": "Ajustar a la pantalla",
+    "download": "Descargar {{name}}",
+    "fullScreen": "Pantalla completa",
+    "exitFullScreen": "Salir de pantalla completa",
+    "close": "Cerrar",
+    "previous": "Archivo anterior",
+    "next": "Archivo siguiente",
+    "loading": "Cargando {{name}}",
+    "failed": "No se puede mostrar {{name}}. Puede que se haya movido o eliminado.",
+    "pdf": {
+      "gone": "Este archivo ya no está en tus archivos.",
+      "large": "Este PDF es demasiado grande para mostrarlo aquí. Descárgalo.",
+      "broken": "No se puede mostrar este PDF. Puede estar dañado o protegido."
+    }
   }
 }

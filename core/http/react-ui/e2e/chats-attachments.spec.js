@@ -117,7 +117,7 @@ test.describe('Chat attachments', () => {
     await expect(more).toHaveCount(0)
   })
 
-  test('the keyboard opens an image in the files pane', async ({ page }) => {
+  test('the keyboard opens an image in the viewer', async ({ page }) => {
     const a = photo('photo_1_y.jpg')
     await chatWith(page, [user(1, 'whats in this photo', [a])], {
       files: [{ name: a.name, path: a.path, guest_path: `/workspace/home${a.path}`, size: a.size, mime: a.mime, origin: 'user', turn: 1, at: '2026-10-30T10:00:00Z' }],
@@ -127,12 +127,15 @@ test.describe('Chat attachments', () => {
     const tile = page.getByRole('button', { name: 'Open photo_1_y.jpg' })
     await tile.focus()
     await page.keyboard.press('Enter')
-    const pane = page.getByTestId('chat-files-pane')
-    await expect(pane).toBeVisible()
-    await expect(pane.getByTestId('file-preview')).toContainText('photo_1_y.jpg')
+    const viewer = page.getByTestId('file-viewer')
+    await expect(viewer.getByRole('heading', { name: 'photo_1_y.jpg' })).toBeVisible()
+    await expect(viewer.getByTestId('viewer-image-stage').locator('img')).toHaveAttribute('src', /photo_1_y\.jpg&inline=1$/)
+    await page.keyboard.press('Escape')
+    await expect(viewer).toHaveCount(0)
+    await expect(tile).toBeFocused()
   })
 
-  test('a file chip opens the files pane at its file', async ({ page }) => {
+  test('a file chip opens its file in the viewer', async ({ page }) => {
     const a = { path: `${FOLDER}/q1.csv`, name: 'q1.csv', size: 2048, mime: 'text/csv' }
     await chatWith(page, [user(1, 'sum it', [a])], {
       files: [{ ...a, guest_path: `/workspace/home${a.path}`, origin: 'user', turn: 1, at: '2026-10-30T10:00:00Z' }],
@@ -140,7 +143,7 @@ test.describe('Chat attachments', () => {
     await page.goto('/app/chats/c1')
 
     await page.getByRole('button', { name: 'Open q1.csv' }).click()
-    await expect(page.getByTestId('chat-files-pane').getByTestId('file-preview')).toContainText('q1.csv')
+    await expect(page.getByTestId('file-viewer').getByRole('heading', { name: 'q1.csv' })).toBeVisible()
   })
 
   test('copy and edit take the words only', async ({ page }) => {
@@ -167,7 +170,7 @@ test.describe('Chat attachments', () => {
     await expect(staged.nth(0).locator('img')).toHaveAttribute('src', /^blob:/)
     await expect(staged.nth(1)).toContainText('notes.txt')
     await expect(staged.nth(1)).toContainText('5 B')
-    await staged.nth(1).getByRole('button', { name: /notes\.txt/ }).click()
+    await staged.nth(1).getByRole('button', { name: 'Remove notes.txt' }).click()
     await expect(staged).toHaveCount(1)
   })
 

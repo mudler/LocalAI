@@ -9,6 +9,7 @@
 #include "log.h"
 #include "speculative.h"
 #include <cstdlib>
+#include <limits>
 #include <cstring>
 #include <regex>
 
@@ -97,9 +98,6 @@ inline bool resident_engram_enabled() {
     return !v || std::strcmp(v, "0") != 0;
 }
 
-// Free host memory that must remain after a resident table, on top of the fit margin.
-static constexpr uint64_t resident_headroom = uint64_t(2) << 30;
-
 // Called before the general fit changes context, offload or streaming policy.
 // Return true only if the requested configuration needs no further fitting.
 inline bool place(const metadata & m, common_params & p, llama_model_params & mp, const llama_context_params & cp,
@@ -135,9 +133,13 @@ inline bool place(const metadata & m, common_params & p, llama_model_params & mp
             // use: about 1 ms per prompt token while the rows are not in the page cache, so a
             // prompt is read at about 1,000 tokens/s whatever the GPU. When the whole table fits in
             // RAM next to everything else on a discrete GPU, load it into memory instead.
+            // The resident table is pinned and cannot be reclaimed: leave room for the RAM prompt
+            // cache and the checkpoints too, not only 2 GiB (issue 14058, OOM after hours on 32 GiB).
+            const auto headroom = resident_headroom(p.cache_ram_mib, p.n_ctx_checkpoints, p.n_parallel);
             size_t headroom_bytes = 0;
             if (auto_bytes == m.bytes && resident_engram_enabled() && discrete_gpus_only() &&
-                measure(p, mp, cp, available, reserve + resident_headroom, headroom_bytes, extra) == outcome::fits) {
+                headroom <= std::numeric_limits<uint64_t>::max() - reserve &&
+                measure(p, mp, cp, available, reserve + headroom, headroom_bytes, extra) == outcome::fits) {
                 mp.lazy_mode = LLAMA_LAZY_MODE_OFF;
                 mp.load_mode = LLAMA_LOAD_MODE_NONE;
                 p.localai_fit.reasons.push_back(

@@ -247,17 +247,40 @@ These settings will be used as defaults for all the API calls to the model.
 | `n` | int | `1` | Number of completions to generate |
 | `logprobs` | bool/int | `false` | Return log probabilities of tokens |
 | `top_logprobs` | int | `0` | Number of top logprobs to return per token (0-20) |
-| `logit_bias` | map | `{}` | Map of token IDs to bias values (-100 to 100) |
+| `logit_bias` | map | `{}` | Map of token IDs to bias values (-100 to 100), applied to every request. See [Logit bias](#logit-bias) |
 | `typical_p` | float | `1.0` | Typical sampling parameter |
 | `tfz` | float | `1.0` | Tail free z parameter |
 | `keep` | int | `0` | Number of tokens to keep from the prompt |
 
+#### Logit bias
+
+`logit_bias` changes the score of single tokens before the backend picks the next
+one. `-100` removes a token in practice, and a positive value makes it more likely.
+
+```yaml
+parameters:
+  model: my-model.gguf
+  logit_bias:
+    1234: -100
+    5678: 2.5
+```
+
+LocalAI sends the value of the model config with every request for the model, on
+all APIs. A request can set its own `logit_bias`. LocalAI merges the two, and for
+a token ID that both name, the value of the request wins.
+
+Token IDs belong to the vocabulary of one model. The backend must support
+`logit_bias`: a backend that does not can ignore it or reject the request.
+
+With the `llama-cpp` backend, put a long list in a [bias file](#bias-file). To
+keep a whole writing system out of the output, use
+[`ban_scripts`](#banned-scripts), which needs no token IDs.
+
 {{% callout style="note" %}}
-The DS4 backend preserves its legacy behavior for omitted or non-positive
-`max_tokens` values by generating at most 256 tokens. Set `max_tokens` to a
-positive value when you need a specific DS4 output limit. After processing the
-prompt, DS4 clamps that limit to the available context space and reserves one
-context slot for safe generation.
+A request to the DS4 backend with an omitted or non-positive `max_tokens`
+generates at most 256 tokens. Set `max_tokens` to a positive value when you
+need a specific DS4 output limit. `ds4-server` clamps the limit to the context
+left after the prompt.
 {{% /callout %}}
 
 ### Language and Translation
@@ -911,7 +934,145 @@ These llama.cpp options are passed through the `options:` array.
 | `prefill_long` | int | `1024` | The prefill budget applies only to prompts longer than this; `0` applies it to every prompt. No effect while the budget is off. |
 | `kv_output_reserve` | int | `256` | With paged serving: free cells a request needs beyond its prompt to start, capped at its max tokens. |
 | `paged_preempt` | bool | `true` | With paged serving: preempt and later resume a request when the pool runs out. Keep it on: with `false`, an overflow fails every in-flight stream with HTTP 500. |
+| `logit_bias_file` | string | "" | JSON file of token biases in the models directory, applied to every request. See [Bias file](#bias-file). |
 | `yarn_orig_ctx` | int | 0 (model value) | Original context size of the model for YaRN scaling (upstream `--yarn-orig-ctx`). |
+| `ban_scripts` | string | "" | Comma-separated Unicode scripts (`han`, `hiragana`, `katakana`, `hangul`, `cyrillic`) and code point ranges (`U+0E00-U+0E7F`) that the model cannot write. See [Banned scripts](#banned-scripts). |
+
+#### Banned scripts
+
+`ban_scripts` stops a model from writing in a Unicode script, without a list of
+token IDs. Use it for a model that switches to another language in the middle of
+an answer.
+
+```yaml
+name: my-model
+backend: llama-cpp
+parameters:
+  model: my-model.gguf
+options:
+  - "ban_scripts:han"                  # one script
+  # - "ban_scripts:hiragana,katakana"  # or a list
+  # - "ban_scripts:han,U+0E00-U+0E7F,U+3002"  # with code point ranges
+```
+
+An entry is a script name, a range `U+XXXX-U+YYYY` with both ends included, or
+one code point `U+XXXX`. Use a range for a script without a name here, for
+example `U+0E00-U+0E7F` for Thai.
+
+At model load, the backend reads the vocabulary and finds each token that writes
+a banned character. It gives these tokens a logit bias of minus infinity in
+every request. The log shows the number of banned tokens. An unknown script name
+or an invalid range (for example a reversed one) gives a warning and is ignored.
+
+{{% callout style="warning" %}}
+The model cannot produce a banned script, even when the user asks for it. A
+request to translate into Chinese, to quote a Chinese name or to repeat Chinese
+input gives an answer without Han characters, and that answer can be wrong or
+make no sense. The ban applies to all generated text, which includes reasoning
+and tool call arguments. A request cannot turn it off.
+{{% /callout %}}
+
+Limits:
+
+- The script names cover letters and ideographs. Punctuation that languages
+  share, such as `。` and `，`, stays allowed unless you add it as a code point.
+  `han` also covers the Han characters in Japanese and Korean text.
+- A tokenizer can split one character into two or more tokens. The backend also
+  bans a partial token when every character that it can become is banned. Some
+  first bytes are shared with characters that are not banned, so a rare
+  character can still get through, for example kana or a CJK Extension A
+  ideograph that the model builds byte by byte.
+- A grammar or JSON schema that requires a character of a banned script cannot
+  be completed.
+- Input is not changed. The model can read banned scripts.
+- While a ban, a bias file or a `logit_bias` is active, the backend does not use
+  its shortcuts for faster sampling. It samples from the full vocabulary as upstream llama.cpp
+  does.
+- The option works with the `llama-cpp` backend.
+
+#### Bias file
+
+`logit_bias_file` reads token biases from a file, for a list that is too long
+for the model YAML. It works with the `llama-cpp` backend.
+
+```yaml
+name: my-model
+backend: llama-cpp
+parameters:
+  model: my-model.gguf
+options:
+  - "logit_bias_file:my-model-ban.json"
+```
+
+The file is a JSON object in the same shape as the `logit_bias` of the API: each
+key is a token ID and each value is a number. `false` removes the token.
+
+```json
+{
+  "1234": false,
+  "5678": -100,
+  "9012": 2.5
+}
+```
+
+**Make a file.** Ask the loaded model for the token IDs of the text, then write
+them to a `.json` file in the models directory:
+
+```bash
+curl http://localhost:8080/v1/tokenize \
+  -H "Content-Type: application/json" \
+  -d '{"model": "my-model", "content": " Paris"}'
+# {"tokens":[12095]}
+```
+
+The same word has other token IDs at the start of a text, after a space and with
+a capital letter. Tokenize each form that you want to affect. A word of several
+tokens gives several IDs, and a bias on one of them also changes other words
+that use it.
+
+**The path** is relative to the models directory. An absolute path and `..` are
+not allowed.
+
+**Load.** The backend reads the file once, when it loads the model. To apply a
+change, stop the model or restart LocalAI. The model does not load when the file
+is missing, is not valid JSON, has a key that is not a token ID, or has a value
+that is not a number or `false`. IDs outside the vocabulary are skipped, and one
+warning gives their number. The log shows the number of entries, never the
+entries.
+
+**Order.** For a token ID that more than one source names, one value applies, in
+this order:
+
+1. [`ban_scripts`](#banned-scripts): a banned token stays banned.
+2. The `logit_bias` of the request.
+3. `parameters.logit_bias` of the model config.
+4. The bias file.
+
+A request can therefore change a value of the file, a `false` also. Do not ban
+the end-of-turn token in the file: requests with a grammar or a JSON schema then
+fail.
+
+**Ship it with a gallery entry.** A [model gallery]({{%relref "/models" %}})
+entry can download the file with the model and set the option:
+
+```yaml
+- name: my-model
+  url: "github:mudler/LocalAI/gallery/virtual.yaml@master"
+  overrides:
+    backend: llama-cpp
+    parameters:
+      model: my-model.gguf
+    options:
+      - "logit_bias_file:my-model-ban.json"
+  files:
+    - filename: my-model.gguf
+      uri: https://example.com/my-model.gguf
+    - filename: my-model-ban.json
+      uri: https://example.com/my-model-ban.json
+```
+
+In [distributed mode]({{%relref "/administration/distributed-mode" %}}), LocalAI
+copies the file to the worker with the model.
 
 #### Generic option passthrough
 

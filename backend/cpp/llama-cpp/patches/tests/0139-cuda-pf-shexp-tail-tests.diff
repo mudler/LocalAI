@@ -1,0 +1,81 @@
+diff --git a/tests/localai-pf-tests.inc b/tests/localai-pf-tests.inc
+index 1e0a049..6d84cd7 100644
+--- a/tests/localai-pf-tests.inc
++++ b/tests/localai-pf-tests.inc
+@@ -102,6 +102,64 @@ struct test_pf_rms_mul_q8 : public test_case {
+     }
+ };
+ 
++// PF_SHEXP_TAIL: out = moe + shexp*sigmoid(g), the shared-expert tail (SIGMOID, MUL by the broadcast gate, ADD), against the CPU.
++// PF_SHEXP_TAIL_EXACT: one graph with two copies; the second has a SCALE by 1 between the MUL and the ADD, so the family cannot
++// fire there. The output holds both copies and must match bit by bit. Needs LLAMA_LOCALAI_PREFILL_FUSION=1 (or
++// LLAMA_LOCALAI_PF_SHEXP_TAIL=1) to fire when the family is not marked auto.
++
++struct test_pf_shexp_tail : public test_case {
++    const int64_t n_embd;
++    const int64_t n_tokens;
++    const bool    exact;
++
++    std::string op_desc(ggml_tensor * t) override {
++        GGML_UNUSED(t);
++        return exact ? "PF_SHEXP_TAIL_EXACT" : "PF_SHEXP_TAIL";
++    }
++
++    std::string vars() override {
++        return VARS_TO_STR2(n_embd, n_tokens);
++    }
++
++    double max_nmse_err(ggml_backend_t backend) override {
++        GGML_UNUSED(backend);
++        return exact ? 0.0 : 1e-7;
++    }
++
++    bool run_whole_graph() override { return true; }
++
++    double err(const float * a, const float * b, size_t n) override {
++        if (!exact) {
++            return test_case::err(a, b, n);
++        }
++        const size_t half = n / 2; // a: the CUDA output, both copies
++        size_t bad = 0;
++        for (size_t i = 0; i < half; i++) {
++            bad += memcmp(&a[i], &a[half + i], sizeof(float)) != 0;
++        }
++        return (double) bad / (double) half;
++    }
++
++    test_pf_shexp_tail(int64_t n_embd = 2048, int64_t n_tokens = 64, bool exact = false)
++        : n_embd(n_embd), n_tokens(n_tokens), exact(exact) {}
++
++    ggml_tensor * build_graph(ggml_context * ctx) override {
++        ggml_tensor * moe   = ggml_new_tensor_2d(ctx, GGML_TYPE_F32, n_embd, n_tokens);
++        ggml_set_name(moe, "moe");
++        ggml_tensor * shexp = ggml_new_tensor_2d(ctx, GGML_TYPE_F32, n_embd, n_tokens);
++        ggml_set_name(shexp, "shexp");
++        ggml_tensor * g     = ggml_new_tensor_2d(ctx, GGML_TYPE_F32, 1, n_tokens);
++        ggml_set_name(g, "g");
++        ggml_tensor * out = ggml_add(ctx, moe, ggml_mul(ctx, shexp, ggml_sigmoid(ctx, g)));
++        if (exact) {
++            ggml_tensor * out2 = ggml_add(ctx, moe, ggml_scale(ctx, ggml_mul(ctx, shexp, ggml_sigmoid(ctx, g)), 1.0f));
++            out = ggml_concat(ctx, ggml_reshape_1d(ctx, out, ggml_nelements(out)), ggml_reshape_1d(ctx, out2, ggml_nelements(out2)), 0);
++        }
++        ggml_set_name(out, "out");
++        return out;
++    }
++};
++
+ static void localai_pf_add_test_cases(std::vector<std::unique_ptr<test_case>> & test_cases) {
+     for (bool exact : { false, true }) {
+         for (int64_t n_tokens : { 32, 257, 2048 }) {
+@@ -117,4 +175,11 @@ static void localai_pf_add_test_cases(std::vector<std::unique_ptr<test_case>> &
+         // too few rows: the family must not fire, the result is upstream's
+         test_cases.emplace_back(new test_pf_rms_mul_q8(2048, 8, GGML_TYPE_Q8_0, GGML_TYPE_Q8_0, GGML_TYPE_Q8_0, false, exact));
+     }
++    for (bool exact : { false, true }) {
++        for (int64_t n_tokens : { 32, 257, 2048 }) {
++            test_cases.emplace_back(new test_pf_shexp_tail(2048, n_tokens, exact));
++        }
++        test_cases.emplace_back(new test_pf_shexp_tail(512, 100, exact));
++        test_cases.emplace_back(new test_pf_shexp_tail(2048, 8, exact)); // too few rows: upstream's path
++    }
+ }

@@ -16,6 +16,7 @@ package main
 //     dimensions, depth stats and the camera extrinsics (3x4) / intrinsics (3x3).
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -206,8 +207,9 @@ func (r *DepthAnythingCpp) Predict(opts *pb.PredictOptions) (string, error) {
 }
 
 // GenerateImage runs depth on req.Src and writes a normalised grayscale depth
-// PNG to req.Dst.
-func (r *DepthAnythingCpp) GenerateImage(req *pb.GenerateImageRequest) error {
+// PNG to req.Dst. The call context is accepted for interface conformance; the
+// native depth pass has no cancellation hook, so it runs to completion.
+func (r *DepthAnythingCpp) GenerateImage(_ context.Context, req *pb.GenerateImageRequest) error {
 	if req.GetSrc() == "" {
 		return fmt.Errorf("depth-anything-cpp: GenerateImage requires src")
 	}

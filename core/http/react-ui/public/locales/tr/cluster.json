@@ -107,7 +107,7 @@
     "more": "Diğer işlemler"
   },
   "pill": {
-    "frontends_one": "{{count}} frontend",
+    "frontends_one": "{{count}} ön uç",
     "frontends_other": "{{count}} frontend"
   },
   "strip": {

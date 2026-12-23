@@ -2,12 +2,12 @@ import { Navigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../context/AuthContext'
 import AuthUnreachable from './AuthUnreachable'
-import { Callout } from './ui'
+import { Callout, ShellFallback } from './ui'
 
 export default function RequireAuth({ children }) {
   const { authEnabled, staticApiKeyRequired, user, loading, unreachable, stale } = useAuth()
   const { t } = useTranslation('auth')
-  if (loading) return null
+  if (loading) return <ShellFallback />
   // The server did not answer: say so. Do not guess that sign-in is off.
   if (unreachable) return <AuthUnreachable />
   if ((authEnabled || staticApiKeyRequired) && !user) return <Navigate to="/login" replace />

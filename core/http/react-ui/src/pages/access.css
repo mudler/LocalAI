@@ -13,7 +13,7 @@
 /* Account: the page frame (PageHeader) gives the 24 px under the header. */
 .ac-page { gap: 0; }
 /* The Connections pages leave the same 24 px under their tab strip. */
-.ac-page > .dk-tabs { margin-bottom: var(--sp-6); }
+.ac-page > .dk-tabs { flex-wrap: wrap; margin-bottom: var(--sp-6); }
 .ac-page > .dk-tabpanel { padding-top: 0; }
 
 /* ---- Heads ---------------------------------------------------------------- */

@@ -41,6 +41,7 @@ func main() {
 		{&UpscalerDestroy, "gosd_upscaler_destroy"},
 		{&LoadModel, "load_model"},
 		{&GenImage, "gen_image"},
+		{&CancelGen, "cancel_gen"},
 		{&GenVideo, "gen_video"},
 		{&TilingParamsSetEnabled, "sd_tiling_params_set_enabled"},
 		{&TilingParamsSetTileSizes, "sd_tiling_params_set_tile_sizes"},

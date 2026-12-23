@@ -19,7 +19,7 @@ Turn on user authentication to get accounts. See [Authentication]({{% relref "/a
 - **Admin**: manages models, backends, settings, users and add-ons. The first user who signs in is an admin.
 - **User**: uses the inference endpoints and the web interface. A user cannot change server settings.
 
-New people join in one of three ways, set by the registration mode: `open` (anyone), `approval` (an admin approves, and this is the default) or `invite` (an admin gives a single-use invite link, `/invite/<code>`). An admin creates invite links in **Administration > Access > Users** with **Invite someone**.
+New people join in one of three ways, set by the registration mode: `open` (anyone, and this is the default), `approval` (an admin approves) or `invite` (an admin gives a single-use invite link, `/invite/<code>`). An admin creates invite links in **Administration > Access > Users** with **Invite someone**.
 
 ## Features per user
 

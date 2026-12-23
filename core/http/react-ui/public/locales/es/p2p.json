@@ -8,6 +8,7 @@
     "devices": "Dispositivos e invitaciones",
     "federation": "Federación",
     "settings": "Ajustes",
+    "groups": "Grupos",
     "sharing": "Sharing"
   },
   "mode": {
@@ -144,7 +145,7 @@
       "passOn": "Registrado en {{relay}}, válido {{ttl}}, un solo uso",
       "passUnreachable": "Ninguno: {{relay}} no respondió",
       "passNone": "Ninguno",
-      "hints": "Hole punching",
+      "hints": "Apertura de puertos mediante hole punching",
       "hintsSome_one": "A través de {{count}} relay público",
       "hintsSome_other": "A través de {{count}} relays públicos",
       "hintsNone": "Ningún relay público",
@@ -181,7 +182,7 @@
       },
       "openRelay": {
         "title": "Esta invitación indica un relay abierto.",
-        "body": "Cualquiera puede usar {{relay}}, y puede limitar la velocidad de cada conexión."
+        "body": "Un relay abierto puede transportar tráfico cifrado o ayudar a establecer una conexión directa. En ambos casos puede ver qué dispositivos se conectan."
       },
       "noPublic": {
         "title": "Este servidor no tiene dirección pública.",
@@ -412,7 +413,7 @@
       "inFlightNote": "Las solicitudes en curso son las de este servidor. Cada servidor de un clúster cuenta las suyas.",
       "col": {
         "instance": "Instancia",
-        "peer": "Peer ID",
+        "peer": "ID de par",
         "path": "Ruta",
         "inFlight": "En curso",
         "models": "Modelos"
@@ -445,59 +446,6 @@
       "membersHint": "Elige el mismo modelo en dos o más instancias.",
       "noModels": "Ninguna instancia tiene aún un modelo. Añade primero un remoto en Modelos, Remotos.",
       "save": "Guardar"
-    }
-  },
-  "folders": {
-    "title": "Carpetas que compartes",
-    "note": "Las instancias emparejadas pueden leer estas carpetas, solo lectura. Al revocar un recurso se corta el acceso al instante.",
-    "add": "Compartir una carpeta",
-    "loadFailed": "No se pudieron cargar las carpetas compartidas.",
-    "failed": "La solicitud falló: {{message}}",
-    "empty": {
-      "title": "No hay carpetas compartidas",
-      "body": "Comparte una carpeta de la ruta de datos con tus instancias emparejadas. Solo podrán leerla."
-    },
-    "col": {
-      "name": "Nombre",
-      "path": "Carpeta",
-      "audience": "Compartida con"
-    },
-    "audience": {
-      "all": "Todas las instancias emparejadas",
-      "some": "{{count}} seleccionadas"
-    },
-    "form": {
-      "title": "Compartir una carpeta",
-      "name": "Nombre",
-      "namePlaceholder": "Notas del proyecto",
-      "path": "Carpeta",
-      "pathPlaceholder": "docs",
-      "pathHint": "Una carpeta dentro de la ruta de datos, por ejemplo docs. Se comparte en solo lectura.",
-      "create": "Compartir",
-      "created": "Compartiendo {{name}}"
-    },
-    "revoke": {
-      "action": "Revocar",
-      "title": "¿Revocar {{name}}?",
-      "body": "Las instancias emparejadas pierden el acceso al instante y las transferencias abiertas se detienen. Los archivos ya en caché siguen en su lado hasta que la desmonten.",
-      "confirm": "Revocar recurso",
-      "done": "{{name}} revocado"
-    },
-    "remote": {
-      "title": "Compartido contigo",
-      "note": "Carpetas que las instancias emparejadas comparten con esta. Móntalas para leerlas, solo lectura, en Archivos. Los archivos se descargan al abrirlos y se guardan en una caché local.",
-      "empty": {
-        "title": "Nada compartido contigo",
-        "body": "Las instancias emparejadas muestran aquí las carpetas que comparten."
-      },
-      "offline": "Sin conexión",
-      "relayed": "Por relay: las descargas necesitan una conexión directa",
-      "mount": "Montar",
-      "unmount": "Desmontar",
-      "mounted": "Montada",
-      "noShares": "No comparte nada contigo",
-      "mountedToast": "{{name}} montada",
-      "unmountedToast": "{{name}} desmontada"
     }
   },
   "grant": {
@@ -592,6 +540,120 @@
       "open": "Renombrar",
       "title": "Renombrar el teléfono",
       "save": "Guardar"
+    }
+  },
+  "groups": {
+    "title": "Grupos para compartir",
+    "loadFailed": "No se pudieron leer los grupos para compartir.",
+    "note": "Un grupo para compartir es un conjunto con nombre de dispositivos emparejados y cuentas locales, como tu familia. Cada miembro ve los recursos compartidos con el grupo. No es un grupo de federación, que sirve un nombre de modelo desde varias instancias.",
+    "new": "Nuevo grupo",
+    "edit": "Editar",
+    "delete": "Eliminar",
+    "created": "Grupo {{name}} creado.",
+    "saved": "Grupo {{name}} guardado.",
+    "deleted": "Grupo {{name}} eliminado.",
+    "deleteTitle": "¿Eliminar {{name}}?",
+    "deleteBody": "Sus miembros dejan de ver lo que solo comparte este grupo. Los dispositivos, las cuentas y los recursos se conservan.",
+    "deleteConfirm": "Eliminar grupo",
+    "empty": {
+      "title": "Todavía no hay grupos para compartir",
+      "body": "Crea un grupo de dispositivos emparejados y luego elige qué compartir con él."
+    },
+    "list": {
+      "title": "Grupos",
+      "caption": "Grupos para compartir y sus miembros",
+      "col": {
+        "name": "Nombre",
+        "members": "Dispositivos",
+        "people": "Personas",
+        "shares": "Compartido",
+        "actions": "Acciones"
+      },
+      "noMembers": "Sin dispositivos",
+      "noPeople": "Ninguna",
+      "unpaired": "Ya no está emparejado: no ve nada",
+      "unpairedShort": "sin emparejar"
+    },
+    "kind": {
+      "remote": "Remotos",
+      "federation": "Grupos de federación",
+      "folder": "Carpetas",
+      "agent": "Agentes"
+    },
+    "matrix": {
+      "title": "Qué se comparte y con quién",
+      "note": "Marca una casilla para compartir el recurso con el grupo. Los miembros lo ven en sus instancias.",
+      "caption": "Recursos por grupo para compartir",
+      "resource": "Recurso",
+      "empty": "Todavía no hay nada que compartir. Añade primero un remoto o un grupo de federación.",
+      "cell": "Compartir {{resource}} con {{group}}",
+      "changeFailed": "No se pudo cambiar lo compartido: {{message}}"
+    },
+    "sheet": {
+      "newTitle": "Nuevo grupo para compartir",
+      "editTitle": "Editar grupo para compartir",
+      "description": "Elige quién pertenece al grupo.",
+      "save": "Guardar",
+      "name": "Nombre",
+      "namePlaceholder": "Familia",
+      "members": "Dispositivos emparejados ({{count}})",
+      "membersHint": "Estos dispositivos ven lo que comparte el grupo.",
+      "noDevices": "Todavía no hay dispositivos emparejados. Empareja primero un dispositivo.",
+      "people": "Cuentas locales ({{count}})",
+      "peopleHint": "Las personas de esta instancia que pertenecen al grupo."
+    }
+  },
+  "folders": {
+    "title": "Carpetas que compartes",
+    "note": "Las instancias emparejadas pueden leer estas carpetas, solo lectura. Al revocar un recurso se corta el acceso al instante.",
+    "add": "Compartir una carpeta",
+    "loadFailed": "No se pudieron cargar las carpetas compartidas.",
+    "failed": "La solicitud falló: {{message}}",
+    "empty": {
+      "title": "No hay carpetas compartidas",
+      "body": "Comparte una carpeta de la ruta de datos con tus instancias emparejadas. Solo podrán leerla."
+    },
+    "col": {
+      "name": "Nombre",
+      "path": "Carpeta",
+      "audience": "Compartida con"
+    },
+    "audience": {
+      "all": "Todas las instancias emparejadas",
+      "some": "{{count}} seleccionadas"
+    },
+    "form": {
+      "title": "Compartir una carpeta",
+      "name": "Nombre",
+      "namePlaceholder": "Notas del proyecto",
+      "path": "Carpeta",
+      "pathPlaceholder": "docs",
+      "pathHint": "Una carpeta dentro de la ruta de datos, por ejemplo docs. Se comparte en solo lectura.",
+      "create": "Compartir",
+      "created": "Compartiendo {{name}}"
+    },
+    "revoke": {
+      "action": "Revocar",
+      "title": "¿Revocar {{name}}?",
+      "body": "Las instancias emparejadas pierden el acceso al instante y las transferencias abiertas se detienen. Los archivos ya en caché siguen en su lado hasta que la desmonten.",
+      "confirm": "Revocar recurso",
+      "done": "{{name}} revocado"
+    },
+    "remote": {
+      "title": "Compartido contigo",
+      "note": "Carpetas que las instancias emparejadas comparten con esta. Móntalas para leerlas, solo lectura, en Archivos. Los archivos se descargan al abrirlos y se guardan en una caché local.",
+      "empty": {
+        "title": "Nada compartido contigo",
+        "body": "Las instancias emparejadas muestran aquí las carpetas que comparten."
+      },
+      "offline": "Sin conexión",
+      "relayed": "Por relay: las descargas necesitan una conexión directa",
+      "mount": "Montar",
+      "unmount": "Desmontar",
+      "mounted": "Montada",
+      "noShares": "No comparte nada contigo",
+      "mountedToast": "{{name}} montada",
+      "unmountedToast": "{{name}} desmontada"
     }
   },
   "center": {

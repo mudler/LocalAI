@@ -101,6 +101,9 @@ export const engineSettingsApi = {
 
 // Models API
 export const modelsApi = {
+  // Dry-run the install of a gallery entry (admin only). Nothing is installed.
+  // body: { entry, base_config?, probe? }; the answer is a SimulateReport.
+  simulate: (body, options) => postJSON('/models/simulate', body, options),
   list: (params) => fetchJSON(buildUrl(API_CONFIG.endpoints.models, params)),
   // Remote sources (Hugging Face and the sources that add-ons provide). params
   // come from remoteSearchParams().
@@ -661,6 +664,8 @@ export const modelMCPServersApi = {
 // MCP connectors: the MCP servers a user defines for their chats. Tokens,
 // headers and environments only go in; the server never returns them.
 export const chatMCPConnectorsApi = {
+  oauthStart: (id) => postJSON(`/api/chats/mcp-connectors/${enc2(id)}/oauth/start`, {}),
+  oauthDisconnect: (id) => postJSON(`/api/chats/mcp-connectors/${enc2(id)}/oauth/disconnect`, {}),
   list: () => fetchJSON('/api/chats/mcp-connectors'),
   create: (body) => postJSON('/api/chats/mcp-connectors', body),
   update: (id, body) => fetchJSON(`/api/chats/mcp-connectors/${enc2(id)}`, { method: 'PUT', body: JSON.stringify(body) }),
@@ -809,6 +814,10 @@ export const chatConnectorsApi = {
   // setNotify chooses one of those chats (the person's own session; an add-on cannot).
   notify: (id) => fetchJSON(`/api/chats/connectors/${enc2(id)}/notify`),
   setNotify: (id, chat) => fetchJSON(`/api/chats/connectors/${enc2(id)}/notify`, { method: 'PUT', body: JSON.stringify({ chat }) }),
+  // Verifying a person: a code that they send to the bot from their account,
+  // then "This is me" on the verified account.
+  pair: (id) => postJSON(`/api/chats/connectors/${enc2(id)}/pairing`, {}),
+  setMe: (id, sender, me) => fetchJSON(`/api/chats/connectors/${enc2(id)}/paired/${enc2(sender)}`, { method: 'PUT', body: JSON.stringify({ me }) }),
   // Makes a binding of the caller shareable: { resource_id, shared_with }, the
   // ID of the binding in /api/shares/connection (sharesApi).
   share: (id) => postJSON(`/api/chats/connectors/${enc2(id)}/share`, {}),
@@ -918,6 +927,8 @@ export const chatChangesApi = {
   list: (status) => fetchJSON(`/api/chats/changes${q({ status })}`),
   get: (id) => fetchJSON(`/api/chats/changes/${enc2(id)}`),
   confirm: (id, content) => postJSON(`/api/chats/changes/${enc2(id)}/confirm`, content === undefined ? {} : { content }),
+  // A delivery change is confirmed by the person's own tab only: it names the proposal.
+  confirmDelivery: (id) => fetchJSON(`/api/chats/changes/${enc2(id)}/confirm`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-LocalAI-Confirm': id }, body: '{}' }),
   dismiss: (id) => postJSON(`/api/chats/changes/${enc2(id)}/dismiss`, {}),
   undo: (id) => postJSON(`/api/chats/changes/${enc2(id)}/undo`, {}),
   contextFiles: () => fetchJSON('/api/chats/context-files'),

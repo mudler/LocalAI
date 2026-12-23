@@ -99,9 +99,10 @@ async function stubChat(page, state) {
     const name = path.split('/').pop()
     if (name.endsWith('.pdf')) return route.fulfill({ status: 200, contentType: 'application/pdf', headers: { 'Content-Security-Policy': "sandbox; default-src 'none'" }, body: pdf('Invoice 2026-104') })
     if (name.startsWith('gone')) return route.fulfill({ status: 404, json: { error: { message: 'not found' } } })
-    if (name === 'chart.svg') return route.fulfill({ status: 200, contentType: 'image/svg+xml', body: CHART })
+    // As the server does: SVG is plain bytes, which an <img> does not draw.
+    if (name === 'chart.svg') return route.fulfill({ status: 200, contentType: 'application/octet-stream', body: CHART })
     if (name.endsWith('.png')) return route.fulfill({ status: 200, contentType: 'image/png', body: PNG })
-    if (name.endsWith('.svg')) return route.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="60"><rect width="120" height="60" fill="#3b82f6"/></svg>' })
+    if (name.endsWith('.svg')) return route.fulfill({ status: 200, contentType: 'application/octet-stream', body: '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="60"><rect width="120" height="60" fill="#3b82f6"/></svg>' })
     if (TEXTS[name] !== undefined) return route.fulfill({ status: 200, contentType: 'text/plain', body: TEXTS[name] })
     return route.fulfill({ status: 200, contentType: 'application/octet-stream', body: Buffer.from('bytes') })
   })
@@ -269,9 +270,9 @@ test('an old chat opens nothing, and every type of file has its view', async ({ 
   await expect(p.getByText('Mention the dates.')).toBeVisible()
 
   p = await pick('invoice.pdf')
-  const frame = p.getByTestId('preview-pdf').locator('iframe')
-  await expect(frame).toHaveAttribute('src', /files\/content\?path=.*invoice\.pdf&inline=1/)
-  await expect(frame).not.toHaveAttribute('sandbox', /.*/)
+  // Drawn by pdf.js, never in a frame.
+  await expect(p.getByTestId('preview-pdf').locator('canvas')).toHaveCount(1)
+  await expect(p.getByTestId('preview-pdf').locator('iframe')).toHaveCount(0)
   await shot(page, 'pane-pdf')
 
   p = await pick('page.html')
@@ -289,7 +290,8 @@ test('an old chat opens nothing, and every type of file has its view', async ({ 
   await expect(img.getByRole('button')).toHaveAttribute('aria-pressed', 'true')
 
   p = await pick('logo.svg')
-  await expect(p.getByTestId('preview-image').locator('img')).toHaveAttribute('src', /logo\.svg&inline=1/)
+  // The server hands out SVG as plain bytes: it is read and drawn as data.
+  await expect(p.getByTestId('preview-image').locator('img')).toHaveAttribute('src', /^data:image\/svg\+xml/)
   await shot(page, 'pane-image')
 
   p = await pick('notes.md')
@@ -408,6 +410,18 @@ test('on a phone every view fits the bottom sheet without a sideways scroll of t
   await open(page, state)
   for (const name of names) {
     await page.getByTestId('chat-file-chip').filter({ hasText: name }).click()
+    // A picture or a PDF opens in the large viewer, which fills the phone.
+    if (/\.(pdf|png)$/.test(name)) {
+      const viewer = page.getByTestId('file-viewer')
+      await expect(viewer.getByRole('heading', { name })).toBeVisible()
+      const full = await viewer.boundingBox()
+      expect(full.width).toBe(390)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+      await shot(page, `phone-${name.replace('.', '-')}`)
+      await page.keyboard.press('Escape')
+      await expect(viewer).toHaveCount(0)
+      continue
+    }
     const sheet = pane(page)
     await expect(sheet.getByRole('heading', { name })).toBeVisible()
     await expect(sheet.getByTestId('preview-body')).toBeVisible()
@@ -451,8 +465,9 @@ test('an image or a chart of an answer shows in the message, and one that does n
   const prose = page.locator('.cx-prose').filter({ hasText: 'Here is the chart' })
   const imgs = prose.locator('img')
   await expect(imgs).toHaveCount(2)
+  await expect(prose.getByRole('button', { name: 'Sales by quarter' })).toHaveAttribute('src', /^data:image\/svg\+xml/)
+  await expect(prose.getByRole('button', { name: 'Picture' })).toHaveAttribute('src', /\/api\/chats\/files\/content\?path=/)
   for (const img of await imgs.all()) {
-    await expect(img).toHaveAttribute('src', /\/api\/chats\/files\/content\?path=/)
     await expect.poll(() => img.evaluate(el => el.complete && el.naturalWidth > 0)).toBe(true)
   }
   // The missing image is a chip that opens the pane on its file, never a broken icon.
@@ -469,7 +484,7 @@ test('an image or a chart of an answer shows in the message, and one that does n
   await expect(pane(page).getByTestId('file-preview').getByRole('heading', { name: 'page.html' })).toBeVisible()
 })
 
-test('an image the answer does not draw shows under it as a thumbnail that opens the pane', async ({ page }) => {
+test('an image the answer does not draw shows under it as a thumbnail that opens the viewer', async ({ page }) => {
   const state = newState({ chats: [CHAT], messages: firstTurn(), chatFiles: [] })
   const endTurn = await open(page, state)
   state.messages = [...state.messages, user(3, 2, 'Chart the quarters'), answer(4, 2, 'Done.')]
@@ -484,5 +499,14 @@ test('an image the answer does not draw shows under it as a thumbnail that opens
   await shot(page, 'image-tile')
   await pane(page).getByTestId('chat-files-close').click()
   await tile.click()
-  await expect(pane(page).getByTestId('file-preview').getByRole('heading', { name: 'chart.svg' })).toBeVisible()
+  const viewer = page.getByTestId('file-viewer')
+  await expect(viewer.getByRole('heading', { name: 'chart.svg' })).toBeVisible()
+  await viewer.getByRole('button', { name: 'Zoom in' }).click()
+  await expect(viewer.getByTestId('viewer-zoom')).toHaveText('150%')
+  // The other picture of the chat is one arrow away, and Escape closes.
+  await viewer.getByRole('button', { name: 'Next file' }).click()
+  await expect(viewer.getByRole('heading', { name: 'gone.png' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(viewer).toHaveCount(0)
+  await expect(tile).toBeFocused()
 })

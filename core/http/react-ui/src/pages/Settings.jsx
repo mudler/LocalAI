@@ -4,7 +4,7 @@ import { Link, Navigate, useLocation, useOutletContext, useSearchParams } from '
 import { useTranslation } from 'react-i18next'
 import { settingsApi, resourcesApi, brandingApi } from '../utils/api'
 import { useBranding } from '../contexts/BrandingContext'
-import { Button, Callout, EmptyState, LoadError, SearchField, SkeletonRows } from '../components/ui'
+import { Button, Callout, EmptyState, LoadError, SearchField, PageLoading } from '../components/ui'
 import { HubHeader } from '../components/hub/HubHeader'
 import UnsavedChangesGuard from '../components/UnsavedChangesGuard'
 import HomeUndoToast from '../components/home/HomeUndoToast'
@@ -352,16 +352,16 @@ export default function Settings() {
   const toolLinks = new Set(addonSettings.filter(x => x.usable && hasControl(x.app, TOOL_PROVIDERS)).map(x => x.app.id))
   if (location.hash === LEGACY_NETWORK_HASH) {
     // The network block moved to the page of the add-on that runs commands.
-    if (!addonsSettled) return <div className="page page--medium st-page"><SkeletonRows /></div>
+    if (!addonsSettled) return <div className="page page--medium st-page"><PageLoading /></div>
     if (networkApps.length > 0) return <Navigate to={addonSettingsAddress(networkApps[0].id)} replace />
   }
   if (legacy) {
     // Wait for the list, so an add-on id with a dash is found whole.
-    if (!addonsSettled) return <div className="page page--medium st-page"><SkeletonRows /></div>
+    if (!addonsSettled) return <div className="page page--medium st-page"><PageLoading /></div>
     return <Navigate to={addonSettingsAddress(legacy)} replace />
   }
 
-  if (loading) return <div className="page page--medium st-page"><SkeletonRows /></div>
+  if (loading) return <div className="page page--medium st-page"><PageLoading /></div>
   if (!settings) {
     return (
       <div className="page page--medium st-page">

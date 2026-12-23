@@ -108,9 +108,13 @@ A profile has an owner: the user who created it. These rules apply to the endpoi
 - An instance-wide profile has no owner. Profiles an administrator creates are instance-wide, and so are profiles stored before ownership existed. Every user can use them; only an administrator can delete them (other users get `403`).
 - You can delete your own profiles. An administrator can list, use and delete all profiles.
 - The profile of another user answers `404`, never `403`, in every endpoint and in speech requests, so nobody can learn that it exists.
-- A user who is not an administrator may own at most 20 profiles. A request over the limit answers `409`. The limit is a constant, not a setting. Each clip is limited to 50 MiB, as before. The reference audio of one such user is also limited to 100 MiB in total; a request over it answers `409`. Administrators have neither limit. A profile that an administrator creates is visible to all users.
+- A user who is not an administrator may own at most 20 profiles by default. A request over the limit answers `409`. Each clip is limited to 50 MiB, as before. The reference audio of one such user is also limited to 100 MiB in total by default; a request over it answers `409`. An administrator sets both limits for the server with `--voice-profiles-per-user` (`LOCALAI_VOICE_PROFILES_PER_USER`) and `--voice-profile-bytes-per-user` (`LOCALAI_VOICE_PROFILE_BYTES_PER_USER`, in bytes); `0` means no limit. The limits apply to each user, and are the same for all users. Administrators have neither limit. A profile that an administrator creates is visible to all users.
 - A user who is not an administrator cannot set `voice` to a file path (a value with `/`, `\` or `..`): the request answers `400`. They use a voice of the model or a `localai://voice-profiles/<id>` voice. Administrators, and servers without accounts, may still give a path.
 - A server without accounts (authentication off) has no owners: every profile is instance-wide, as before.
+
+{{% callout style="warning" %}}
+The byte limit is what keeps one account from filling the disk. If you raise only `--voice-profiles-per-user`, the audio of each user stays at 100 MiB. If you set `--voice-profile-bytes-per-user=0` and the registration mode is `open`, anyone who can create an account can fill the disk below the data path. Set a byte limit, or use the `approval` or `invite` registration mode.
+{{% /callout %}}
 
 The profiles are files below the data path of the instance (`voice-profiles/`, one folder per profile; `owner_id` in its `profile.json`). They follow the data path: frontends that share a data path share the profiles, and frontends with separate data paths each have their own library, as before. The profile limit is counted on the files under a lock of one process, so two frontends that create profiles for the same user at the same moment can exceed it by a few.
 

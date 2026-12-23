@@ -32,23 +32,6 @@ concurrency:
 
 jobs:
   golangci-lint:
-    # Self-hosted for PUSH only, and only in the canonical repo.
-    #
-    # This workflow also runs on pull_request, which for a fork PR means
-    # executing untrusted contributor code. That must never land on a
-    # self-hosted runner, so anything that is not a push to mudler/LocalAI stays
-    # on the ephemeral hosted pool. Pushes to master are trusted code that has
-    # already been reviewed and merged.
-    #
-    # Why at all: the hosted pool is shared account-wide and starved for 35
-    # straight minutes on 2026-07-31 while arc-runner-set kept completing jobs.
-    # Lint is small and runs on every commit, so it is a good candidate to move
-    # off the contended pool.
-    # REVERTED to hosted: the arc-runner-set image has git, curl, unzip, tar,
-    # ldd and python3, but NOT make (nor gcc). Measured on run 30637392862,
-    # where the preflight below named both. Re-route here once the runner image
-    # ships a C toolchain and make; the preflight stays so the next attempt
-    # fails by name in one second instead of opaquely mid-build.
     runs-on: ubuntu-latest
     steps:
       - name: Preflight - required host tools
@@ -104,14 +87,6 @@ jobs:
     # container build (a missing transitive dep, a partial cuDNN family). Their
     # shell tests need nothing but bash + gcc + ldd, so run them on every PR
     # rather than waiting on a multi-GB cross-arch backend image build.
-    #
-    # Push-only self-hosted routing, same fork-safety reasoning as
-    # golangci-lint above.
-    # REVERTED to hosted: the arc-runner-set image has git, curl, unzip, tar,
-    # ldd and python3, but NOT make (nor gcc). Measured on run 30637392862,
-    # where the preflight below named both. Re-route here once the runner image
-    # ships a C toolchain and make; the preflight stays so the next attempt
-    # fails by name in one second instead of opaquely mid-build.
     runs-on: ubuntu-latest
     steps:
       - name: Preflight - required host tools

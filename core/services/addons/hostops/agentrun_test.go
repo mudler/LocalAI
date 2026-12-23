@@ -214,6 +214,23 @@ var _ = Describe("agent.run and agent.result", func() {
 			Expect(agents[0]).To(HaveLen(3), "id, name and tools only")
 		})
 
+		It("counts the tools a run has for an agent that follows its tools, not the stored list", func() {
+			was := f.host.Addon
+			f.host.Addon = func(context.Context, string) (AddonFacts, bool, error) {
+				return AddonFacts{Name: "Notes", RunTools: true}, true, nil
+			}
+			DeferCleanup(func() { f.host.Addon = was })
+			_, err := f.store.SetAgents(context.Background(), "ann", "notes",
+				[]delegations.DelegatedAgent{{Agent: "ag1", Mode: delegations.ModeInherit}}, time.Now(), delegations.ShowToolNames())
+			Expect(err).NotTo(HaveOccurred())
+			f.live("notes", "counted", "ann")
+			code, out := f.call("notes", "counted", contract.DelegationGetOp, map[string]any{})
+			Expect(code).To(Equal(http.StatusOK), "%+v", out)
+			var v contract.DelegationView
+			Expect(json.Unmarshal(out.Result, &v)).To(Succeed())
+			Expect(v.Agent.Tools).To(Equal(2))
+		})
+
 		It("runs the one that is named, and names it in the result", func() {
 			code, out := start("a", map[string]any{"agentId": "ag2"})
 			Expect(code).To(Equal(http.StatusOK), "%+v", out)

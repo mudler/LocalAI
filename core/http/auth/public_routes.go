@@ -22,6 +22,7 @@ var publicRouteRegistry = []publicRouteRule{
 	{Method: http.MethodGet, Path: "/swagger"},
 	{Method: http.MethodGet, Path: "/swagger/", Prefix: true},
 	{Method: http.MethodGet, Path: "/.well-known/localai.json"},
+	{Method: http.MethodGet, Path: "/.well-known/localai-mcp-client.json"},
 
 	// Health.
 	{Method: http.MethodGet, Path: "/healthz"},

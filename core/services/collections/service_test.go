@@ -2,6 +2,7 @@ package collections
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"net"
 	"net/http"
@@ -122,6 +123,38 @@ var _ = Describe("the per-user service", func() {
 		Expect(err).ToNot(HaveOccurred(), "upload")
 		Expect(credential.Load()).To(BeNil(), "the in-process call carries a credential")
 		Expect(calls.Load()).ToNot(BeZero(), "the embedding call did not use the client of the host")
+	})
+
+	It("reranks searches with the configured reranker model", func() {
+		cfg := config.NewApplicationConfig()
+		cfg.DataPath = GinkgoT().TempDir()
+		cfg.APIAddress = "127.0.0.1:1"
+		cfg.Collections.VectorEngine = "chromem"
+		cfg.Collections.EmbeddingModel = "embed"
+		cfg.Collections.RerankerModel = "ranker"
+
+		var reranker atomic.Value
+		client := &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			body := `{"data":[{"embedding":[1,0,0],"index":0}],"model":"embed","usage":{}}`
+			if strings.HasSuffix(r.URL.Path, "/rerank") {
+				var req struct {
+					Model string `json:"model"`
+				}
+				_ = json.NewDecoder(r.Body).Decode(&req)
+				reranker.Store(req.Model)
+				body = `{"results":[{"index":0,"relevance_score":0.9}]}`
+			}
+			return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {"application/json"}},
+				Body: io.NopCloser(strings.NewReader(body)), Request: r}, nil
+		})}
+		s, err := New(cfg, nil, WithHTTPClient(client))
+		Expect(err).ToNot(HaveOccurred())
+		Expect(s.CreateForUser(userA, "notes")).To(Succeed())
+		_, err = s.UploadForUser(context.Background(), userA, "notes", "a.txt", strings.NewReader("hello there"))
+		Expect(err).ToNot(HaveOccurred())
+		_, err = s.SearchForUser(context.Background(), userA, "notes", "hello", 1)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(reranker.Load()).To(Equal("ranker"), "the search did not ask the configured reranker")
 	})
 
 	It("keeps the network path when a collections key is configured", func() {

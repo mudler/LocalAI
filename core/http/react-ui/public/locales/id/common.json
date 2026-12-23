@@ -1,4 +1,8 @@
 {
+  "pageLoad": {
+    "connecting": "Menghubungkan ke LocalAI",
+    "waiting": "Menunggu LocalAI"
+  },
   "unsaved": {
     "title": "Buang perubahan yang belum disimpan?",
     "message": "Anda memiliki perubahan yang belum disimpan. Perubahan tersebut akan hilang jika Anda meninggalkan halaman ini.",
@@ -219,5 +223,26 @@
   },
   "galleryWarnings": {
     "unreadable": "Tidak dapat dibaca: {{source}}"
+  },
+  "viewer": {
+    "label": "Berkas {{name}}",
+    "actions": "Tindakan berkas",
+    "position": "{{n}} dari {{total}}",
+    "zoomIn": "Perbesar",
+    "zoomOut": "Perkecil",
+    "fit": "Paskan ke layar",
+    "download": "Unduh {{name}}",
+    "fullScreen": "Layar penuh",
+    "exitFullScreen": "Keluar dari layar penuh",
+    "close": "Tutup",
+    "previous": "Berkas sebelumnya",
+    "next": "Berkas berikutnya",
+    "loading": "Memuat {{name}}",
+    "failed": "{{name}} tidak dapat ditampilkan. Mungkin sudah dipindahkan atau dihapus.",
+    "pdf": {
+      "gone": "Berkas ini sudah tidak ada di berkas Anda.",
+      "large": "PDF ini terlalu besar untuk ditampilkan di sini. Unduh saja.",
+      "broken": "PDF ini tidak dapat ditampilkan. Mungkin rusak atau dilindungi."
+    }
   }
 }

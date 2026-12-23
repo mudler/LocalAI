@@ -3179,6 +3179,10 @@ type ChatsBrowserImport struct {
 // agents_only keeps it out of chats without an agent: only a saved agent that
 // names it uses its tools.
 type ChatsMCPConnector struct {
+	OAuth           *ChatsConnectorOAuth `json:"oauth,omitempty"`
+	ClientID        string               `json:"client_id,omitempty"`
+	RequestedScopes string               `json:"requested_scopes,omitempty"`
+
 	ID         string    `json:"id"`
 	Name       string    `json:"name"`
 	Transport  string    `json:"transport"` // http or stdio
@@ -3204,6 +3208,10 @@ type ChatsMCPConnector struct {
 // clears it. enabled and agents_only are replaced by every write: left out, they
 // are false.
 type ChatsMCPConnectorWrite struct {
+	OAuth           *bool  `json:"oauth,omitempty"`
+	ClientID        string `json:"client_id,omitempty"`
+	RequestedScopes string `json:"requested_scopes,omitempty"`
+
 	Name       string             `json:"name"`
 	Transport  string             `json:"transport"`
 	URL        string             `json:"url,omitempty"`

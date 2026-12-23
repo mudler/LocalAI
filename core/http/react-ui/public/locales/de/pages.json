@@ -26,7 +26,16 @@
     "sharedWith_other": "Mit {{count}} Personen geteilt",
     "sharedEveryone": "Mit allen geteilt",
     "someone": "jemand",
-    "othersEdit": "Andere können bearbeiten"
+    "othersEdit": "Andere können bearbeiten",
+    "changed": "Geändert {{when}}",
+    "author": {
+      "you": "von Ihnen",
+      "assistant": "vom Assistenten"
+    },
+    "open": "Öffnen",
+    "pinFailed": "Die Fixierung wurde nicht gespeichert. {{message}}",
+    "ask": "Bitten Sie den Assistenten, dies zu ändern",
+    "list": "Ihre Seiten"
   },
   "empty": {
     "text": "Eine Seite ist ein kleines Werkzeug, etwa ein Aufgabenboard oder eine Leseliste. Bitte den Assistenten im Chat um eine oder starte mit einer fertigen Seite.",
@@ -36,7 +45,9 @@
     "askPrompt": "Erstelle mir eine Seite, die ",
     "starterReading": "Mit einer Leseliste starten",
     "note": "Dieser Eintrag verschwindet aus der Seitenleiste, wenn du keine Seiten hast. Mit der nächsten kommt er zurück.",
-    "learn": "So funktionieren Seiten"
+    "learn": "So funktionieren Seiten",
+    "title": "Noch keine Seiten",
+    "starter": "Starten Sie mit einem Aufgabenboard"
   },
   "askNew": "Neue Seite anfragen",
   "yours": "Deine",
@@ -175,7 +186,24 @@
     "startPage": "Startseite",
     "makeStart": "Als meine erste angeheftete Seite festlegen",
     "startAlone": "Es ist deine einzige angeheftete Seite.",
-    "startFailed": "Die Startseite konnte nicht gespeichert werden: {{message}}"
+    "startFailed": "Die Startseite konnte nicht gespeichert werden: {{message}}",
+    "runsAsYou": "Wird mit Ihren Berechtigungen ausgeführt",
+    "runsAsYouHint": "Die Seite liest und schreibt Dateien in ihrem Ordner mit Ihren Berechtigungen. Sie kann weder auf das Netzwerk noch auf Ihre anderen Dateien zugreifen.",
+    "updated": {
+      "you": "aktualisiert {{when}} von Ihnen",
+      "assistant": "aktualisiert {{when}} vom Assistenten"
+    },
+    "reload": "Neu laden",
+    "ask": "Bitten Sie den Assistenten, dies zu ändern",
+    "askPrompt": "Ändere die Seite in pages/{{name}}/ so, dass ",
+    "sandbox": "Gesandboxter Rahmen, nur eigener Ordner",
+    "frameTitle": "Seite: {{title}}",
+    "loading": "Seite wird geladen",
+    "notFound": "Es gibt keine Seite namens {{name}}.",
+    "failed": "Die Seite konnte nicht geladen werden: {{message}}",
+    "back": "Alle Seiten",
+    "navigated": "Die Seite hat versucht, eine andere Adresse zu öffnen, und wurde gestoppt. Laden Sie neu, um sie erneut zu starten.",
+    "untrusted": "Diese Seite stammt aus einem freigegebenen Ordner. Sie läuft nicht, bis Sie es erlauben."
   },
   "dock": {
     "button": "Dock",
@@ -250,5 +278,22 @@
       "textOwn": "Andere können sie bearbeiten. Sie läuft nicht auf der Startseite oder in einem Slot. Öffne sie, um sie auszuführen.",
       "dockOwn": "Andere können diese Seite bearbeiten. Öffne sie unter Seiten, um sie auszuführen."
     }
+  },
+  "title": "Seiten",
+  "loading": "Ihre Seiten werden geladen",
+  "error": "Die Seiten konnten nicht gelesen werden: {{message}}",
+  "retry": "Erneut versuchen",
+  "off": "Seiten sind nicht verfügbar: {{reason}}",
+  "justNow": "gerade eben",
+  "send": {
+    "label": "Diese Seite möchte dem Assistenten eine Nachricht senden",
+    "to": "Senden an",
+    "pageChat": "Der Chat dieser Seite",
+    "send": "Senden",
+    "dismiss": "Ausblenden",
+    "sending": "Wird gesendet",
+    "sent": "Gesendet an {{title}}",
+    "openChat": "Chat öffnen",
+    "failed": "Nicht gesendet: {{message}}"
   }
 }

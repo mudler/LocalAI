@@ -8,6 +8,7 @@
     "devices": "Cihazlar ve davetler",
     "federation": "Federasyon",
     "settings": "Ayarlar",
+    "groups": "Gruplar",
     "sharing": "Sharing"
   },
   "mode": {
@@ -151,7 +152,7 @@
       "modelsAll": "Tüm modeller",
       "modelsSome_one": "{{count}} model",
       "modelsSome_other": "{{count}} model",
-      "hints": "Hole punching",
+      "hints": "Delik açma",
       "hintsSome_one": "{{count}} genel relay üzerinden",
       "hintsSome_other": "{{count}} genel relay üzerinden",
       "hintsNone": "Genel relay yok"
@@ -175,7 +176,7 @@
       },
       "openRelay": {
         "title": "Bu davet açık bir relay'i gösteriyor.",
-        "body": "{{relay}} herkes tarafından kullanılabilir ve her bağlantının hızını sınırlayabilir."
+        "body": "Açık bir yönlendirici, şifreli trafiği taşıyabilir veya doğrudan bağlantı kurulmasına yardımcı olabilir. Her iki durumda da hangi cihazların bağlandığını görebilir."
       },
       "noPublic": {
         "title": "Bu sunucunun genel adresi yok.",
@@ -240,7 +241,7 @@
     "col": {
       "label": "Etiket",
       "kind": "Tür",
-      "peer": "Peer ID",
+      "peer": "Eş kimliği",
       "seen": "Son görülme",
       "path": "Yol",
       "status": "Durum",
@@ -413,7 +414,7 @@
       "inFlightNote": "Süren istekler bu sunucunun istekleridir. Bir kümenin her sunucusu kendininkini sayar.",
       "col": {
         "instance": "Örnek",
-        "peer": "Peer ID",
+        "peer": "Eş kimliği",
         "path": "Yol",
         "inFlight": "Süren",
         "models": "Modeller"
@@ -446,59 +447,6 @@
       "membersHint": "İki veya daha fazla örnekte aynı modeli seç.",
       "noModels": "Hiçbir örnekte henüz model yok. Önce Modeller, Uzak örnekler altında bir uzak örnek ekle.",
       "save": "Kaydet"
-    }
-  },
-  "folders": {
-    "title": "Paylaştığınız klasörler",
-    "note": "Eşleşmiş örnekler bu klasörleri yalnızca okuyabilir. Bir paylaşımı iptal etmek erişimi hemen keser.",
-    "add": "Klasör paylaş",
-    "loadFailed": "Paylaşılan klasörler yüklenemedi.",
-    "failed": "İstek başarısız oldu: {{message}}",
-    "empty": {
-      "title": "Paylaşılan klasör yok",
-      "body": "Veri yolundan bir klasörü eşleşmiş örneklerinizle paylaşın. Yalnızca okuyabilirler."
-    },
-    "col": {
-      "name": "Ad",
-      "path": "Klasör",
-      "audience": "Paylaşılan kişiler"
-    },
-    "audience": {
-      "all": "Eşleşmiş her örnek",
-      "some": "{{count}} seçili"
-    },
-    "form": {
-      "title": "Klasör paylaş",
-      "name": "Ad",
-      "namePlaceholder": "Proje notları",
-      "path": "Klasör",
-      "pathPlaceholder": "docs",
-      "pathHint": "Veri yolu içinde bir klasör, örneğin docs. Salt okunur paylaşılır.",
-      "create": "Paylaş",
-      "created": "{{name}} paylaşılıyor"
-    },
-    "revoke": {
-      "action": "İptal et",
-      "title": "{{name}} iptal edilsin mi?",
-      "body": "Eşleşmiş örnekler erişimi hemen kaybeder ve açık aktarımlar durur. Önbelleğe aldıkları dosyalar, bağlantıyı kesene kadar onlarda kalır.",
-      "confirm": "Paylaşımı iptal et",
-      "done": "{{name}} iptal edildi"
-    },
-    "remote": {
-      "title": "Sizinle paylaşılanlar",
-      "note": "Eşleşmiş örneklerin bu örnekle paylaştığı klasörler. Dosyalar'da salt okunur okumak için birini bağlayın. Dosyalar açıldığında çekilir ve yerel önbellekte tutulur.",
-      "empty": {
-        "title": "Sizinle paylaşılan bir şey yok",
-        "body": "Eşleşmiş örnekler paylaştıkları klasörleri burada listeler."
-      },
-      "offline": "Çevrimdışı",
-      "relayed": "Röle üzerinden: indirmeler doğrudan bağlantı gerektirir",
-      "mount": "Bağla",
-      "unmount": "Bağlantıyı kes",
-      "mounted": "Bağlı",
-      "noShares": "Sizinle bir şey paylaşmıyor",
-      "mountedToast": "{{name}} bağlandı",
-      "unmountedToast": "{{name}} bağlantısı kesildi"
     }
   },
   "grant": {
@@ -593,6 +541,120 @@
       "open": "Yeniden adlandır",
       "title": "Telefonu yeniden adlandır",
       "save": "Kaydet"
+    }
+  },
+  "groups": {
+    "title": "Paylaşım grupları",
+    "loadFailed": "Paylaşım grupları okunamadı.",
+    "note": "Paylaşım grubu, aileniz gibi eşleştirilmiş cihazlardan ve yerel hesaplardan oluşan adlandırılmış bir kümedir. Her üye, grupla paylaşılan kaynakları görür. Bir model adını birkaç örnekten sunan federasyon grubu değildir.",
+    "new": "Yeni grup",
+    "edit": "Düzenle",
+    "delete": "Sil",
+    "created": "{{name}} grubu oluşturuldu.",
+    "saved": "{{name}} grubu kaydedildi.",
+    "deleted": "{{name}} grubu silindi.",
+    "deleteTitle": "{{name}} silinsin mi?",
+    "deleteBody": "Üyeleri yalnızca bu grubun paylaştıklarını artık görmez. Cihazlar, hesaplar ve kaynaklar kalır.",
+    "deleteConfirm": "Grubu sil",
+    "empty": {
+      "title": "Henüz paylaşım grubu yok",
+      "body": "Eşleştirilmiş cihazlardan bir grup oluşturun, sonra onunla neyin paylaşılacağını seçin."
+    },
+    "list": {
+      "title": "Gruplar",
+      "caption": "Üyeleriyle birlikte paylaşım grupları",
+      "col": {
+        "name": "Ad",
+        "members": "Cihazlar",
+        "people": "Kişiler",
+        "shares": "Paylaşılan",
+        "actions": "İşlemler"
+      },
+      "noMembers": "Cihaz yok",
+      "noPeople": "Yok",
+      "unpaired": "Artık eşleştirilmiş değil: hiçbir şey görmüyor",
+      "unpairedShort": "eşleştirilmemiş"
+    },
+    "kind": {
+      "remote": "Uzak sunucular",
+      "federation": "Federasyon grupları",
+      "folder": "Klasörler",
+      "agent": "Ajanlar"
+    },
+    "matrix": {
+      "title": "Neyin kiminle paylaşıldığı",
+      "note": "Kaynağı grupla paylaşmak için bir hücreyi işaretleyin. Üyeler onu kendi örneklerinde görür.",
+      "caption": "Paylaşım gruplarına göre kaynaklar",
+      "resource": "Kaynak",
+      "empty": "Henüz paylaşılacak bir şey yok. Önce bir uzak sunucu veya federasyon grubu ekleyin.",
+      "cell": "{{resource}} kaynağını {{group}} grubuyla paylaş",
+      "changeFailed": "Paylaşım değiştirilemedi: {{message}}"
+    },
+    "sheet": {
+      "newTitle": "Yeni paylaşım grubu",
+      "editTitle": "Paylaşım grubunu düzenle",
+      "description": "Gruba kimlerin ait olduğunu seçin.",
+      "save": "Kaydet",
+      "name": "Ad",
+      "namePlaceholder": "Aile",
+      "members": "Eşleştirilmiş cihazlar ({{count}})",
+      "membersHint": "Bu cihazlar grubun paylaştıklarını görür.",
+      "noDevices": "Henüz eşleştirilmiş cihaz yok. Önce bir cihaz eşleştirin.",
+      "people": "Yerel hesaplar ({{count}})",
+      "peopleHint": "Bu örneğin gruba ait kişileri."
+    }
+  },
+  "folders": {
+    "title": "Paylaştığınız klasörler",
+    "note": "Eşleşmiş örnekler bu klasörleri yalnızca okuyabilir. Bir paylaşımı iptal etmek erişimi hemen keser.",
+    "add": "Klasör paylaş",
+    "loadFailed": "Paylaşılan klasörler yüklenemedi.",
+    "failed": "İstek başarısız oldu: {{message}}",
+    "empty": {
+      "title": "Paylaşılan klasör yok",
+      "body": "Veri yolundan bir klasörü eşleşmiş örneklerinizle paylaşın. Yalnızca okuyabilirler."
+    },
+    "col": {
+      "name": "Ad",
+      "path": "Klasör",
+      "audience": "Paylaşılan kişiler"
+    },
+    "audience": {
+      "all": "Eşleşmiş her örnek",
+      "some": "{{count}} seçili"
+    },
+    "form": {
+      "title": "Klasör paylaş",
+      "name": "Ad",
+      "namePlaceholder": "Proje notları",
+      "path": "Klasör",
+      "pathPlaceholder": "docs",
+      "pathHint": "Veri yolu içinde bir klasör, örneğin docs. Salt okunur paylaşılır.",
+      "create": "Paylaş",
+      "created": "{{name}} paylaşılıyor"
+    },
+    "revoke": {
+      "action": "İptal et",
+      "title": "{{name}} iptal edilsin mi?",
+      "body": "Eşleşmiş örnekler erişimi hemen kaybeder ve açık aktarımlar durur. Önbelleğe aldıkları dosyalar, bağlantıyı kesene kadar onlarda kalır.",
+      "confirm": "Paylaşımı iptal et",
+      "done": "{{name}} iptal edildi"
+    },
+    "remote": {
+      "title": "Sizinle paylaşılanlar",
+      "note": "Eşleşmiş örneklerin bu örnekle paylaştığı klasörler. Dosyalar'da salt okunur okumak için birini bağlayın. Dosyalar açıldığında çekilir ve yerel önbellekte tutulur.",
+      "empty": {
+        "title": "Sizinle paylaşılan bir şey yok",
+        "body": "Eşleşmiş örnekler paylaştıkları klasörleri burada listeler."
+      },
+      "offline": "Çevrimdışı",
+      "relayed": "Röle üzerinden: indirmeler doğrudan bağlantı gerektirir",
+      "mount": "Bağla",
+      "unmount": "Bağlantıyı kes",
+      "mounted": "Bağlı",
+      "noShares": "Sizinle bir şey paylaşmıyor",
+      "mountedToast": "{{name}} bağlandı",
+      "unmountedToast": "{{name}} bağlantısı kesildi"
     }
   },
   "center": {
