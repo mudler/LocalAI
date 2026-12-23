@@ -236,6 +236,10 @@ func (re *RequestExtractor) setModelAndConfig(initializer func() schema.LocalAIR
 					return auth.ClientModelDenialResponse(c, d)
 				}
 			}
+			// The same for a user with a model allowlist or quotas.
+			if d := auth.AuthorizeServedModel(c, rawModelName, modelName); d != nil {
+				return auth.ModelDeniedResponse(c, d)
+			}
 			ctx := c.Request().Context()
 			endConfig := diagnostics.Begin(ctx, diagnostics.PhaseConfigLoadDefaults)
 			cfg, err := re.modelConfigLoader.LoadModelConfigFileByNameDefaultOptions(modelName, re.applicationConfig)

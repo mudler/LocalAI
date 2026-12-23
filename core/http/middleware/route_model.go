@@ -281,7 +281,7 @@ func RouteModel(loader *config.ModelConfigLoader, appConfig *config.ApplicationC
 				if denied := deps.CandidateAccess(c, result.ChosenModel); denied != nil {
 					fb := cfg.Router.Fallback
 					if denied.Status == http.StatusInternalServerError || fb == "" || fb == result.ChosenModel || deps.CandidateAccess(c, fb) != nil {
-						return modelDeniedResponse(c, denied)
+						return auth.ModelDeniedResponse(c, denied)
 					}
 					fbCfg, lerr := candidateLoader(fb)
 					if lerr != nil {
@@ -1022,12 +1022,4 @@ func AnthropicProbe(parsed any) (router.Probe, bool) {
 		err = fmt.Errorf("router state exceeds decision image request budget")
 	}
 	return router.Probe{Prompt: router.JoinTurns(parts), Messages: parts, State: state, InputError: err}, true
-}
-
-// modelDeniedResponse answers like RequireModelAccess / RequireQuota do.
-func modelDeniedResponse(c echo.Context, d *auth.ModelDenied) error {
-	if d.Status == http.StatusTooManyRequests && d.RetryAfter > 0 {
-		c.Response().Header().Set("Retry-After", fmt.Sprintf("%d", d.RetryAfter))
-	}
-	return c.JSON(d.Status, schema.ErrorResponse{Error: &schema.APIError{Message: d.Message, Code: d.Status, Type: d.Type}})
 }

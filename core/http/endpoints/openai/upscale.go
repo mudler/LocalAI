@@ -41,7 +41,7 @@ const maxUpscaleScale = 16
 // @Router       /v1/images/upscale [post]
 func UpscaleEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, appConfig *config.ApplicationConfig) echo.HandlerFunc {
 	return func(c echo.Context) error {
-		modelName := c.FormValue("model")
+		modelName := servedModelName(c)
 		scaleStr := c.FormValue("scale")
 
 		if modelName == "" {
