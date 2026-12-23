@@ -214,10 +214,11 @@ func transcriptResultFromProto(r *proto.TranscriptResult) *schema.TranscriptionR
 		var words []schema.TranscriptionWord
 		for _, w := range s.Words {
 			var word = schema.TranscriptionWord{
-				Start:   time.Duration(w.Start),
-				End:     time.Duration(w.End),
-				Text:    w.Text,
-				Speaker: w.Speaker,
+				Start:      time.Duration(w.Start),
+				End:        time.Duration(w.End),
+				Text:       w.Text,
+				Speaker:    w.Speaker,
+				Confidence: w.Confidence,
 			}
 			words = append(words, word)
 			tr.Words = append(tr.Words, word)

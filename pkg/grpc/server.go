@@ -456,9 +456,10 @@ func (s *server) AudioTranscription(ctx context.Context, in *pb.TranscriptReques
 		words := make([]*pb.TranscriptWord, 0, len(s.Words))
 		for _, w := range s.Words {
 			words = append(words, &pb.TranscriptWord{
-				Start: int64(w.Start),
-				End:   int64(w.End),
-				Text:  w.Text,
+				Start:      int64(w.Start),
+				End:        int64(w.End),
+				Text:       w.Text,
+				Confidence: w.Confidence,
 			})
 		}
 		tresult.Segments = append(tresult.Segments,

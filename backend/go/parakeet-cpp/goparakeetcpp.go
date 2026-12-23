@@ -806,7 +806,7 @@ func transcriptResultWithSpeakers(doc transcriptJSON, opts *pb.TranscriptRequest
 			ws := make([]*pb.TranscriptWord, len(group))
 			for i, gw := range group {
 				ws[i] = &pb.TranscriptWord{Start: secondsToNanos(gw.Start), End: secondsToNanos(gw.End), Text: gw.W,
-					Speaker: seg.Speaker}
+					Speaker: seg.Speaker, Confidence: float32(gw.Conf)}
 			}
 			seg.Words = ws
 		}

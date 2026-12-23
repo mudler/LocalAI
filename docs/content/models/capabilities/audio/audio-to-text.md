@@ -148,6 +148,8 @@ If speaker diarization fails after transcription succeeded, the WhisperX backend
 
 The response body for `verbose_json` includes `text`, `language`, `duration`, and `segments[]` (with `speaker` populated when diarization is enabled).
 
+When the backend returns words, they are in `words[]` and in `segments[].words[]`. Each word has `start`, `end` and `text`, plus `confidence` (a number above 0 and up to 1) when the backend reports how sure it is of the word. A word without `confidence` was not scored; it does not mean low confidence. Today the `parakeet-cpp` backend reports it. The scale depends on the model, so choose a threshold on your own audio.
+
 The `language` field holds the requested language. With the `whisper` backend, when the request has no `language` (or has `auto`), it holds the language that whisper detected, for example `it`. The `json` response and the final `transcript.text.done` stream event carry the same value. Backends that do not report a language leave the field out.
 
 ## Streaming transcriptions
@@ -226,6 +228,12 @@ curl http://localhost:8080/v1/audio/transcriptions \
   -F file="@jfk.wav" \
   -F model="parakeet-110m" \
   -F "timestamp_granularities[]=word"
+```
+
+Each word also carries the model's `confidence`, so a client can find the words that need a second look:
+
+```json
+{"start": 0.32, "end": 0.64, "text": "fellow", "confidence": 0.97}
 ```
 
 For real-time use, load a cache-aware streaming model (e.g. `realtime_eou_120m-v1-*.gguf`) and pass `-F stream=true`. Deltas are emitted as the audio is decoded, with end-of-utterance events closing each segment.
