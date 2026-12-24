@@ -14,7 +14,10 @@
       "needs_other": "有 {{count}} 项需要处理。",
       "looking_one": "正在运行，有 {{count}} 项可查看。",
       "looking_other": "正在运行，有 {{count}} 项可查看。",
-      "firstRun": "尚无运行中的任务。"
+      "firstRun": "尚无运行中的任务。",
+      "unknown": "状态未知。LocalAI 无法读取{{sources}}。",
+      "partial_one": "有 {{count}} 项需要你处理。部分内容无法读取。",
+      "partial_other": "有 {{count}} 项需要你处理。部分内容无法读取。"
     },
     "firstRunBody": "加载模型后，管理页面将显示健康状态。请先安装用于运行模型的后端程序。",
     "firstRunBackend": "安装后端",
@@ -556,6 +559,18 @@
     "users": "用户",
     "waiting": "等待中",
     "admins": "管理员",
-    "openUsers": "打开用户"
+    "openUsers": "打开用户",
+    "needsUnknown": "无法判断哪些事项需要你处理。",
+    "needsUnread": "无法读取{{sources}}：{{message}}。可能存在未在此列出的问题。",
+    "workersFailed": "无法加载工作节点。",
+    "machineFailed": "无法加载本机信息。",
+    "trafficFailed": "无法加载流量数据。",
+    "usersFailed": "无法加载用户。",
+    "sources": {
+      "nodes": "工作节点",
+      "operations": "操作",
+      "updates": "更新",
+      "users": "注册申请"
+    }
   }
 }

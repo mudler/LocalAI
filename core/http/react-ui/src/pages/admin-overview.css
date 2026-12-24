@@ -12,6 +12,9 @@
 .ov-count { padding: 0 var(--sp-2); border-radius: var(--r-sm); background: var(--color-warning-light); color: var(--dk-warn-text); font-size: var(--fs-meta); line-height: var(--lh-meta); font-variant-numeric: tabular-nums; }
 .ov-empty { margin: 0; padding: 0 var(--sp-5) var(--sp-5); color: var(--dk-muted); font-size: var(--fs-small); }
 
+/* the failed state of a card sits where its content would */
+.ov-load-error { margin: 0 var(--sp-4) var(--sp-4); }
+
 .ov-rows { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--dk-edge); }
 .ov-row { display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-4) var(--sp-5); }
 .ov-row + .ov-row { border-top: 1px solid var(--dk-edge); }
