@@ -2,8 +2,8 @@ package monitoring
 
 import (
 	"context"
+	"time"
 
-	"github.com/mudler/xlog"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/exporters/prometheus"
@@ -54,11 +54,11 @@ func NewLocalAIMetricsService() (*LocalAIMetricsService, error) {
 	}, nil
 }
 
-func (lams LocalAIMetricsService) Shutdown() error {
-	// TODO: Not sure how to actually do this:
-	//// NewLocalAIMetricsService bootstraps the OpenTelemetry metrics pipeline.
-	//// If it does not return an error, make sure to call shutdown for proper cleanup.
-
-	xlog.Warn("LocalAIMetricsService Shutdown called, but OTelSDK proper shutdown not yet implemented?")
-	return nil
+func (m *LocalAIMetricsService) Shutdown() error {
+	if m.Provider == nil {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	return m.Provider.Shutdown(ctx)
 }

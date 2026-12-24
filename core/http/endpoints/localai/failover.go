@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/labstack/echo/v4"
+	"github.com/mudler/LocalAI/core/http/sse"
 	"github.com/mudler/LocalAI/core/schema"
 	"github.com/mudler/LocalAI/core/services/failover"
 )
@@ -145,10 +146,13 @@ func FailoverEventsEndpoint(fm *failover.Manager) echo.HandlerFunc {
 		if err := send("snapshot", FailoverChainsResponse{Chains: fm.Status()}); err != nil {
 			return nil
 		}
+		drain := sse.Draining(c.Request().Context())
 		keepalive := time.NewTicker(15 * time.Second)
 		defer keepalive.Stop()
 		for {
 			select {
+			case <-drain:
+				return nil
 			case <-c.Request().Context().Done():
 				return nil
 			case <-keepalive.C:

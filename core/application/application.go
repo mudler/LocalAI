@@ -1126,6 +1126,10 @@ func (a *Application) Shutdown() error {
 			trace.ReleaseBackendTracePersistence(a.applicationConfig.DataPath)
 			tracepersist.CloseUnder(a.applicationConfig.DataPath)
 		}
+		// Keep recording until the server has drained its last request.
+		if a.metricsService != nil {
+			err = errors.Join(err, a.metricsService.Shutdown())
+		}
 		// Last: give the trace exporter a bounded window to flush the spans
 		// buffered during this shutdown, without holding the process open.
 		if a.telemetryService != nil {
