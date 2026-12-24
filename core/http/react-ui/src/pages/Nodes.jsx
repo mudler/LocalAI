@@ -1,6 +1,6 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useOutletContext } from 'react-router-dom'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useOutletContext, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { nodesApi, settingsApi } from '../utils/api'
 import { DRAINABLE_STATUSES, paginateNodes, runBounded, sortNodes } from '../utils/nodeFleet'
@@ -59,7 +59,15 @@ export default function Nodes() {
   const m = useSplitManagement({ addToast, nodes: loadStatus === 'ready' ? nodes : undefined, enabled: loadStatus === 'ready' })
   const phone = usePhone()
 
-  const [view, setView] = useState('list')
+  // The view is in the address, so Back from a model's page returns to it.
+  const [params, setParams] = useSearchParams()
+  const view = ['map', 'models', 'history'].includes(params.get('view')) ? params.get('view') : 'list'
+  const setView = useCallback(next => setParams(current => {
+    const query = new URLSearchParams(current)
+    if (next === 'list') query.delete('view')
+    else query.set('view', next)
+    return query
+  }, { replace: true }), [setParams])
   const [query, setQuery] = useState('')
   const [chip, setChip] = useState('all')
   const [type, setType] = useState('')

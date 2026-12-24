@@ -244,5 +244,17 @@
       "large": "Diese PDF ist zu groß, um sie hier anzuzeigen. Lade sie herunter.",
       "broken": "Diese PDF kann nicht angezeigt werden. Vielleicht ist sie beschädigt oder geschützt."
     }
+  },
+  "entity": {
+    "openModel": "Modellseite öffnen",
+    "editConfig": "Konfiguration bearbeiten",
+    "viewLogs": "Protokolle anzeigen",
+    "stopModel": "Modell stoppen…",
+    "unloadWorker": "Von diesem Worker entladen…",
+    "stopEverywhere": "Modell überall stoppen…",
+    "menu": "Aktionen für {{name}}",
+    "menuTrigger": "Aktionen für {{name}}",
+    "replicaMenu": "Aktionen für {{name}}, Replik {{n}}",
+    "replicaMenuTrigger": "Aktionen für {{name}}, Replik {{n}}"
   }
 }

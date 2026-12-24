@@ -244,5 +244,17 @@
       "large": "Questo PDF è troppo grande per essere mostrato qui. Scaricalo.",
       "broken": "Impossibile mostrare questo PDF. Potrebbe essere danneggiato o protetto."
     }
+  },
+  "entity": {
+    "openModel": "Apri la pagina del modello",
+    "editConfig": "Modifica configurazione",
+    "viewLogs": "Vedi i log",
+    "stopModel": "Ferma il modello…",
+    "unloadWorker": "Scarica da questo worker…",
+    "stopEverywhere": "Ferma il modello ovunque…",
+    "menu": "Azioni di {{name}}",
+    "menuTrigger": "Azioni per {{name}}",
+    "replicaMenu": "Azioni della replica {{n}} di {{name}}",
+    "replicaMenuTrigger": "Azioni per la replica {{n}} di {{name}}"
   }
 }

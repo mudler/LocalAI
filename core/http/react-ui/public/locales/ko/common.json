@@ -244,5 +244,17 @@
       "large": "이 PDF는 너무 커서 여기에 표시할 수 없습니다. 다운로드하세요.",
       "broken": "이 PDF를 표시할 수 없습니다. 손상되었거나 보호되어 있을 수 있습니다."
     }
+  },
+  "entity": {
+    "openModel": "모델 페이지 열기",
+    "editConfig": "구성 편집",
+    "viewLogs": "로그 보기",
+    "stopModel": "모델 중지…",
+    "unloadWorker": "이 워커에서 언로드…",
+    "stopEverywhere": "모든 곳에서 모델 중지…",
+    "menu": "{{name}} 작업",
+    "menuTrigger": "{{name}} 작업",
+    "replicaMenu": "{{name}} 복제본 {{n}} 작업",
+    "replicaMenuTrigger": "{{name}} 복제본 {{n}} 작업"
   }
 }

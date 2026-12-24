@@ -1,6 +1,8 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
 import { useTranslation } from 'react-i18next'
 import ActionMenu from '../ActionMenu'
+import ModelRef from '../entity/ModelRef'
+import { useModelMenu } from '../entity/useModelMenu'
 import Icon from '../Icon'
 import { formatBytes } from './nodeStatus'
 import { uptime } from '../../utils/localHost'
@@ -50,6 +52,9 @@ function Usage({ percent, label, title, emptyLabel }) {
 export default function LocalModelTable({ models, onViewLogs, onStop, stoppingName, sort, onSortChange, now = Date.now(), untimed = false }) {
   const { t } = useTranslation('operate')
   const { t: tc } = useTranslation('cluster')
+  const words = useTranslation('common').t
+  const from = useTranslation('nav').t('items.thisMachine')
+  const menu = useModelMenu(from)
   const absent = untimed ? NO_VALUE : <span className="op-usage__none">{tc('reading.idleWord')}</span>
   return (
     <div className="dk-table-wrap op-modeltable">
@@ -75,7 +80,7 @@ export default function LocalModelTable({ models, onViewLogs, onStop, stoppingNa
             return (
               <tr key={model.model_name} data-row data-testid="local-model-row" data-busy={stopping ? 'true' : undefined}>
                 <td>
-                  <span className="dk-table-name dk-mono">{model.model_name}</span>
+                  <ModelRef name={model.model_name} from={from} className="dk-table-name dk-mono" />
                   {model.pid != null && <span className="dk-table-sub">PID {model.pid}</span>}
                 </td>
                 <td className="dk-hide-phone">{model.backend || <span className="op-usage__none">{t('machine.unknown')}</span>}</td>
@@ -112,23 +117,21 @@ export default function LocalModelTable({ models, onViewLogs, onStop, stoppingNa
                 <td className="dk-table-actions">
                   <ActionMenu
                     compact
-                    ariaLabel={`${model.model_name} actions`}
-                    triggerLabel={`Actions for ${model.model_name}`}
-                    items={[{
-                      key: 'logs',
-                      icon: 'terminal',
-                      label: t('machine.viewLogs'),
-                      onClick: () => onViewLogs(model),
-                    }, {
-                      divider: true,
-                    }, {
-                      key: 'stop',
-                      icon: 'stop',
-                      label: stopping ? t('machine.stopping') : t('machine.stopModel'),
-                      danger: true,
-                      disabled: !!stoppingName,
-                      onClick: invoker => onStop(model, invoker),
-                    }]}
+                    ariaLabel={words('entity.menu', { name: model.model_name })}
+                    triggerLabel={words('entity.menuTrigger', { name: model.model_name })}
+                    items={menu({
+                      name: model.model_name,
+                      onLogs: () => onViewLogs(model),
+                      logsLabel: t('machine.viewLogs'),
+                      stops: [{
+                        key: 'stop',
+                        icon: 'stop',
+                        label: stopping ? t('machine.stopping') : t('machine.stopModel'),
+                        danger: true,
+                        disabled: !!stoppingName,
+                        onClick: invoker => onStop(model, invoker),
+                      }],
+                    })}
                   />
                 </td>
               </tr>

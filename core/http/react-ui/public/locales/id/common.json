@@ -244,5 +244,17 @@
       "large": "PDF ini terlalu besar untuk ditampilkan di sini. Unduh saja.",
       "broken": "PDF ini tidak dapat ditampilkan. Mungkin rusak atau dilindungi."
     }
+  },
+  "entity": {
+    "openModel": "Buka halaman model",
+    "editConfig": "Edit konfigurasi",
+    "viewLogs": "Lihat log",
+    "stopModel": "Hentikan model…",
+    "unloadWorker": "Bongkar dari worker ini…",
+    "stopEverywhere": "Hentikan model di semua worker…",
+    "menu": "Tindakan {{name}}",
+    "menuTrigger": "Tindakan untuk {{name}}",
+    "replicaMenu": "Tindakan replika {{n}} {{name}}",
+    "replicaMenuTrigger": "Tindakan untuk replika {{n}} {{name}}"
   }
 }

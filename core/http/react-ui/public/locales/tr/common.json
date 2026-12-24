@@ -244,5 +244,17 @@
       "large": "Bu PDF burada gösterilemeyecek kadar büyük. İndirin.",
       "broken": "Bu PDF gösterilemiyor. Bozuk veya korumalı olabilir."
     }
+  },
+  "entity": {
+    "openModel": "Model sayfasını aç",
+    "editConfig": "Yapılandırmayı düzenle",
+    "viewLogs": "Günlükleri görüntüle",
+    "stopModel": "Modeli durdur…",
+    "unloadWorker": "Bu worker'dan kaldır…",
+    "stopEverywhere": "Modeli her yerde durdur…",
+    "menu": "{{name}} eylemleri",
+    "menuTrigger": "{{name}} için eylemler",
+    "replicaMenu": "{{name}} kopya {{n}} eylemleri",
+    "replicaMenuTrigger": "{{name}} kopya {{n}} için eylemler"
   }
 }

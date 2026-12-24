@@ -47,7 +47,7 @@ export function useUnloadModel({ addToast, onDone }) {
     <ConfirmDialog
       open={!!target}
       title={target ? t('unload.title', { name: target.id }) : t('unload.titleFallback')}
-      message={target ? t('unload.message', { backend: target.backend || t('unload.backendFallback'), name: target.id }) : ''}
+      message={target ? t(target.everywhere ? 'unload.messageEverywhere' : 'unload.message', { backend: target.backend || t('unload.backendFallback'), name: target.id }) : ''}
       confirmLabel={t('unload.confirm')}
       pendingLabel={t('unload.pending')}
       pending={busy}

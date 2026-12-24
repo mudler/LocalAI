@@ -465,7 +465,8 @@
     "confirm": "Hentikan model",
     "pending": "Menghentikan…",
     "done": "{{name}} dihentikan",
-    "failed": "Tidak dapat menghentikan {{name}}: {{message}}"
+    "failed": "Tidak dapat menghentikan {{name}}: {{message}}",
+    "messageEverywhere": "Ini menghentikan {{name}} di setiap worker yang memuatnya dan membebaskan memorinya. Permintaan berikutnya yang memakainya akan memuatnya lagi."
   },
   "machine": {
     "title": "Mesin ini",

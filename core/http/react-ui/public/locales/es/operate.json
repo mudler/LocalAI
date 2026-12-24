@@ -465,7 +465,8 @@
     "confirm": "Detener modelo",
     "pending": "Deteniendo…",
     "done": "{{name}} detenido",
-    "failed": "No se pudo detener {{name}}: {{message}}"
+    "failed": "No se pudo detener {{name}}: {{message}}",
+    "messageEverywhere": "Esto detiene {{name}} en todos los workers que lo tienen y libera su memoria. La próxima petición que lo use lo volverá a cargar."
   },
   "machine": {
     "title": "Esta máquina",

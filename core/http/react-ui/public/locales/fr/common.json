@@ -244,5 +244,17 @@
       "large": "Ce PDF est trop volumineux pour être affiché ici. Téléchargez-le.",
       "broken": "Impossible d’afficher ce PDF. Il est peut-être endommagé ou protégé."
     }
+  },
+  "entity": {
+    "openModel": "Ouvrir la page du modèle",
+    "editConfig": "Modifier la configuration",
+    "viewLogs": "Voir les journaux",
+    "stopModel": "Arrêter le modèle…",
+    "unloadWorker": "Décharger de ce worker…",
+    "stopEverywhere": "Arrêter le modèle partout…",
+    "menu": "Actions de {{name}}",
+    "menuTrigger": "Actions pour {{name}}",
+    "replicaMenu": "Actions du réplica {{n}} de {{name}}",
+    "replicaMenuTrigger": "Actions pour le réplica {{n}} de {{name}}"
   }
 }

@@ -69,7 +69,7 @@ test.describe('Node detail page', () => {
     await expect(page.getByRole('region', { name: 'Installed backends' })).toContainText('llama-cpp')
 
     await page.getByRole('tab', { name: 'Logs' }).click()
-    await expect(page.getByRole('link', { name: 'llama-3.3' })).toHaveAttribute('href', /node-backend-logs\/n1\/llama-3\.3%230$/)
+    await expect(page.getByRole('tabpanel').getByRole('link', { name: 'llama-3.3' })).toHaveAttribute('href', /node-backend-logs\/n1\/llama-3\.3%230$/)
 
     await page.getByRole('tab', { name: 'Settings' }).click()
     await expect(page).toHaveURL(/tab=settings$/)
@@ -86,6 +86,17 @@ test.describe('Node detail page', () => {
     await expect(page.getByRole('tab', { name: /Backends/ })).toHaveAttribute('aria-selected', 'true')
     await expect(page.getByRole('tab', { name: /Backends/ })).toBeFocused()
     await expect(page).not.toHaveURL(/tab=/)
+  })
+
+  test('opens the model page and the editor from a running model', async ({ page }) => {
+    await mockNode(page)
+    await page.goto(`/app/nodes/${ID}`)
+    const models = page.getByRole('region', { name: 'Running models' })
+    await expect(models.getByRole('link', { name: 'llama-3.3' })).toHaveAttribute('href', '/app/models/llama-3.3', { timeout: 15_000 })
+    await page.getByRole('button', { name: 'Actions for llama-3.3 replica 1' }).click()
+    await expect(page.getByRole('menuitem', { name: 'Stop model everywhere…' })).toBeVisible()
+    await page.getByRole('menuitem', { name: 'Edit configuration' }).click()
+    await expect(page).toHaveURL(/\/app\/model-editor\/llama-3\.3$/)
   })
 
   test('opens the logs of a replica from its row menu', async ({ page }) => {
@@ -333,7 +344,7 @@ test.describe('Node detail: drain, resume and remove', () => {
     })
     await page.goto('/app/nodes/n-gpu1')
     await page.getByRole('button', { name: 'Actions for qwen3-8b-instruct replica 1' }).click()
-    await page.getByRole('menuitem', { name: 'Unload model…' }).click()
+    await page.getByRole('menuitem', { name: 'Unload from this worker…' }).click()
     const dialog = page.getByRole('alertdialog')
     await expect(dialog).toContainText('2 request(s) in flight. Unloading interrupts them.')
     await dialog.getByRole('button', { name: 'Unload' }).click()

@@ -244,5 +244,17 @@
       "large": "Este PDF es demasiado grande para mostrarlo aquí. Descárgalo.",
       "broken": "No se puede mostrar este PDF. Puede estar dañado o protegido."
     }
+  },
+  "entity": {
+    "openModel": "Abrir la página del modelo",
+    "editConfig": "Editar configuración",
+    "viewLogs": "Ver registros",
+    "stopModel": "Detener modelo…",
+    "unloadWorker": "Descargar de este worker…",
+    "stopEverywhere": "Detener modelo en todas partes…",
+    "menu": "Acciones de {{name}}",
+    "menuTrigger": "Acciones para {{name}}",
+    "replicaMenu": "Acciones de la réplica {{n}} de {{name}}",
+    "replicaMenuTrigger": "Acciones para la réplica {{n}} de {{name}}"
   }
 }

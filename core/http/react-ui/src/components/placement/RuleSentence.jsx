@@ -1,6 +1,7 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
 import { Fragment } from 'react'
 import { ruleKind, selectorOf } from '../../utils/swarm'
+import ModelRef from '../entity/ModelRef'
 
 // "{{model}} keeps ..." with the model and the labels drawn as real elements.
 function fill(template, parts) {
@@ -11,10 +12,14 @@ function fill(template, parts) {
 }
 
 // A rule as one readable sentence, with its routing policy as a second one.
-export default function RuleSentence({ rule, t }) {
+// `from` names the page, for Back from the model's page. Without it the model's
+// name is not a link: the sentence is on that model's own page.
+export default function RuleSentence({ rule, t, from }) {
   const kind = ruleKind(rule)
   const pairs = Object.entries(selectorOf(rule))
-  const model = <strong className="dk-mono">{rule.model_name}</strong>
+  const model = from
+    ? <ModelRef name={rule.model_name} from={from} className="dk-mono entity-ref--strong" />
+    : <strong className="dk-mono">{rule.model_name}</strong>
   const labels = pairs.length > 0
     ? <span className="sw-sels">{pairs.map(([k, v]) => <code key={k} className="sw-sel dk-mono">{k}={v}</code>)}</span>
     : null

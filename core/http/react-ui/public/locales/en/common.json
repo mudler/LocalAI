@@ -244,5 +244,17 @@
       "large": "This PDF is too large to show here. Download it.",
       "broken": "This PDF cannot be shown. It may be damaged or protected."
     }
+  },
+  "entity": {
+    "openModel": "Open model page",
+    "editConfig": "Edit configuration",
+    "viewLogs": "View logs",
+    "stopModel": "Stop model…",
+    "unloadWorker": "Unload from this worker…",
+    "stopEverywhere": "Stop model everywhere…",
+    "menu": "{{name}} actions",
+    "menuTrigger": "Actions for {{name}}",
+    "replicaMenu": "{{name}} replica {{n}} actions",
+    "replicaMenuTrigger": "Actions for {{name}} replica {{n}}"
   }
 }

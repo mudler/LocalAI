@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useOutletContext, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { modelsApi, nodesApi } from '../../utils/api'
@@ -7,8 +7,8 @@ import { PlacementContext } from './placementContext'
 
 // Owns what both views of the Placement page need: the node roster, the loaded
 // replicas, the rules, and the rule sheet (which the header's "New rule", a
-// rule row and the /app/scheduling?new=<model>&min=2 shortcut all open). The
-// views read it through usePlacement().
+// rule row and the addresses /app/scheduling?new=<model>&min=2 and
+// ?rule=<model> all open). The views read it through usePlacement().
 export default function PlacementProvider({ children }) {
   const { t } = useTranslation('swarm')
   const addToast = useOutletContext()?.addToast
@@ -34,7 +34,24 @@ export default function PlacementProvider({ children }) {
 
   const openNewRule = useCallback((initial) => setSheet({ editing: false, initial }), [])
   const openRule = useCallback((rule) => setSheet({ editing: true, initial: rule }), [])
-  const closeSheet = useCallback(() => setSheet(null), [])
+  // ?rule=<model> is the address of one rule: its sheet, or a new rule for a
+  // model that has none. It stays in the address while the sheet is open, so a
+  // reload opens it again. It waits for the rules to be read: to take a model
+  // for unruled would let a save replace the rule it has.
+  const linked = params.get('rule')
+  const opened = useRef(null)
+  useEffect(() => {
+    if (!linked) { opened.current = null; return }
+    if (!rules.loaded || opened.current === linked) return
+    opened.current = linked
+    const found = rules.rules.find(rule => rule.model_name === linked)
+    setSheet(found ? { editing: true, initial: found } : { editing: false, initial: { model_name: linked } })
+  }, [linked, rules.loaded, rules.rules])
+  const dropLink = useCallback(() => {
+    if (!linked) return
+    setParams(current => { const next = new URLSearchParams(current); next.delete('rule'); return next }, { replace: true })
+  }, [linked, setParams])
+  const closeSheet = useCallback(() => { setSheet(null); dropLink() }, [dropLink])
 
   // The shortcut from Failover: /app/scheduling?new=<model>&min=2 opens the
   // sheet on a rule that asks for that many replicas. The address keeps working
@@ -52,13 +69,13 @@ export default function PlacementProvider({ children }) {
     try {
       await nodesApi.setScheduling(config)
       addToast?.(t('rules.saved'), 'success')
-      setSheet(null)
+      closeSheet()
       refreshRules()
       loadReplicas(true)
     } catch (err) {
       addToast?.(t('rules.saveFailed', { message: err.message }), 'error')
     }
-  }, [addToast, loadReplicas, refreshRules, t])
+  }, [addToast, closeSheet, loadReplicas, refreshRules, t])
 
   const value = useMemo(() => ({
     nodes: nodeList.nodes,
