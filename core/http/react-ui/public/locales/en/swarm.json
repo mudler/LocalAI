@@ -493,7 +493,17 @@
     },
     "loadFailed": "Could not load the placement rules.",
     "editNamed": "Edit {{name}}",
-    "deleteNamed": "Delete {{name}}"
+    "deleteNamed": "Delete {{name}}",
+    "filter": {
+      "all": "All",
+      "search": "Search rules by model",
+      "kind": "Filter rules by kind",
+      "attention": "Needs attention ({{n}})",
+      "showing": "Showing {{shown}} of {{total}}",
+      "noneTitle": "No rules match",
+      "none": "No rule matches this search and these filters.",
+      "clear": "Clear filters"
+    }
   },
   "matrix": {
     "title": "Placement preview",

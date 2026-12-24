@@ -1,23 +1,13 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
-import { useMemo, useState } from 'react'
+import { useMemo, useReducer, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import ModelPicker from '../ModelPicker'
 import KeyValueChips from '../nodes/KeyValueChips'
-import { rulePlan, selectorOf } from '../../utils/swarm'
+import { rulePlan } from '../../utils/swarm'
+import { draftFromRule, draftReducer, draftToConfig, isDraftValid, MODES } from '../../utils/ruleDraft'
 import Icon from '../Icon'
 import SideSheet from '../SideSheet'
 import { Button, Segmented } from '../ui'
-
-function selectorObject(value) {
-  return selectorOf({ node_selector: value })
-}
-
-function configMode(config) {
-  if (!config) return 'placement'
-  if (config.spread_all) return 'spread'
-  if (config.min_replicas > 0 || config.max_replicas > 0) return 'autoscaling'
-  return 'placement'
-}
 
 function Presets({ value, onChange, presets, label }) {
   return (
@@ -69,39 +59,14 @@ export function RulePreview({ draft, nodes }) {
 //   editing   true when `initial` is a saved rule (its model is then fixed)
 export default function RuleSheet({ initial, editing, labels, aliases, nodes, onSave, onClose }) {
   const { t } = useTranslation('swarm')
-  const [mode, setMode] = useState(() => configMode(initial))
-  const [modelName, setModelName] = useState(initial?.model_name || '')
-  const [selector, setSelector] = useState(() => selectorObject(initial?.node_selector))
-  const [minReplicas, setMinReplicas] = useState(initial?.min_replicas ?? 1)
-  const [maxReplicas, setMaxReplicas] = useState(initial?.max_replicas ?? 0)
-  // An empty routing policy means "inherit the cluster default", and a
-  // threshold of 0 inherits too, so they stay out of effect until set.
-  const [routePolicy, setRoutePolicy] = useState(initial?.route_policy || '')
-  const [balanceAbs, setBalanceAbs] = useState(initial?.balance_abs_threshold ?? 0)
-  const [balanceRel, setBalanceRel] = useState(initial?.balance_rel_threshold ?? 0)
-  const [minPrefix, setMinPrefix] = useState(initial?.min_prefix_match ?? 0)
+  const [draft, dispatch] = useReducer(draftReducer, initial, draftFromRule)
   const [saving, setSaving] = useState(false)
+  const set = field => value => dispatch({ type: 'set', field, value })
+  const { mode, modelName, selector, minReplicas, maxReplicas, routePolicy, balanceAbs, balanceRel, minPrefix } = draft
   const hasSelector = Object.keys(selector).length > 0
   const aliasTarget = (aliases || {})[modelName]
-
-  const valid = () => {
-    if (!modelName) return false
-    if (mode === 'placement') return hasSelector
-    if (mode === 'spread') return true
-    return minReplicas > 0 || maxReplicas > 0
-  }
-
-  const config = {
-    model_name: modelName,
-    node_selector: hasSelector ? selector : undefined,
-    min_replicas: mode === 'autoscaling' ? minReplicas : 0,
-    max_replicas: mode === 'autoscaling' ? maxReplicas : 0,
-    spread_all: mode === 'spread',
-    route_policy: routePolicy,
-    balance_abs_threshold: balanceAbs,
-    balance_rel_threshold: balanceRel,
-    min_prefix_match: minPrefix,
-  }
+  // One config, read by the preview and sent by Save.
+  const config = draftToConfig(draft)
 
   const submit = async () => {
     setSaving(true)
@@ -123,7 +88,7 @@ export default function RuleSheet({ initial, editing, labels, aliases, nodes, on
       footer={(
         <>
           <Button onClick={onClose}>{t('actions.cancel')}</Button>
-          <Button variant="primary" disabled={!valid()} busy={saving} onClick={submit}>{t('sheet.save')}</Button>
+          <Button variant="primary" disabled={!isDraftValid(draft)} busy={saving} onClick={submit}>{t('sheet.save')}</Button>
         </>
       )}
     >
@@ -132,7 +97,7 @@ export default function RuleSheet({ initial, editing, labels, aliases, nodes, on
         {editing ? (
           <input id="sched-model" className="dk-input dk-input--mono" value={modelName} readOnly />
         ) : (
-          <ModelPicker id="sched-model" variant="field" allowCustom searchable autoSelect={false} rememberSelection={false} value={modelName} onChange={setModelName} placeholder={t('sheet.modelPlaceholder')} />
+          <ModelPicker id="sched-model" variant="field" allowCustom searchable autoSelect={false} rememberSelection={false} value={modelName} onChange={set('modelName')} placeholder={t('sheet.modelPlaceholder')} />
         )}
         {/* An alias is a stable name for whichever model serves it, so a rule
             on one is a rule on a slot. Say so where it is chosen. */}
@@ -147,8 +112,8 @@ export default function RuleSheet({ initial, editing, labels, aliases, nodes, on
           mode="radio"
           labelledBy="sw-mode-label"
           value={mode}
-          onChange={setMode}
-          options={['placement', 'autoscaling', 'spread'].map(key => ({ id: key, label: t(`sheet.mode.${key}`) }))}
+          onChange={set('mode')}
+          options={MODES.map(key => ({ id: key, label: t(`sheet.mode.${key}`) }))}
         />
         <span className="sw-hint">{modeHelp}</span>
       </div>
@@ -157,8 +122,8 @@ export default function RuleSheet({ initial, editing, labels, aliases, nodes, on
         <span className="dk-label">{mode === 'placement' ? t('sheet.selector') : t('sheet.selectorOptional')}</span>
         <KeyValueChips
           pairs={selector}
-          onAdd={(k, v) => setSelector(prev => ({ ...prev, [k]: v }))}
-          onRemove={k => setSelector(prev => { const next = { ...prev }; delete next[k]; return next })}
+          onAdd={(key, value) => dispatch({ type: 'selector/add', key, value })}
+          onRemove={key => dispatch({ type: 'selector/remove', key })}
           placeholderKey={t('sheet.selectorKey')}
           placeholderValue={t('sheet.selectorValue')}
           ariaLabel={t('sheet.selectorAria')}
@@ -176,13 +141,13 @@ export default function RuleSheet({ initial, editing, labels, aliases, nodes, on
         <div className="sw-two">
           <div className="dk-field">
             <label className="dk-label" htmlFor="sched-min">{t('sheet.min')}</label>
-            <input id="sched-min" className="dk-input" type="number" min={0} value={minReplicas} onChange={e => setMinReplicas(parseInt(e.target.value) || 0)} />
-            <Presets label={t('sheet.minPresets')} value={minReplicas} onChange={setMinReplicas} presets={[{ v: 1 }, { v: 2 }, { v: 3 }, { v: 4 }]} />
+            <input id="sched-min" className="dk-input" type="number" min={0} value={minReplicas} onChange={e => set('minReplicas')(parseInt(e.target.value) || 0)} />
+            <Presets label={t('sheet.minPresets')} value={minReplicas} onChange={set('minReplicas')} presets={[{ v: 1 }, { v: 2 }, { v: 3 }, { v: 4 }]} />
           </div>
           <div className="dk-field">
             <label className="dk-label" htmlFor="sched-max">{t('sheet.max')}</label>
-            <input id="sched-max" className="dk-input" type="number" min={0} value={maxReplicas} onChange={e => setMaxReplicas(parseInt(e.target.value) || 0)} />
-            <Presets label={t('sheet.maxPresets')} value={maxReplicas} onChange={setMaxReplicas} presets={[{ v: 0, l: t('sheet.noLimit') }, { v: 2 }, { v: 4 }, { v: 8 }]} />
+            <input id="sched-max" className="dk-input" type="number" min={0} value={maxReplicas} onChange={e => set('maxReplicas')(parseInt(e.target.value) || 0)} />
+            <Presets label={t('sheet.maxPresets')} value={maxReplicas} onChange={set('maxReplicas')} presets={[{ v: 0, l: t('sheet.noLimit') }, { v: 2 }, { v: 4 }, { v: 8 }]} />
           </div>
         </div>
       )}
@@ -191,7 +156,7 @@ export default function RuleSheet({ initial, editing, labels, aliases, nodes, on
 
       <div className="dk-field">
         <label className="dk-label" htmlFor="sched-route-policy">{t('sheet.routing')}</label>
-        <select id="sched-route-policy" className="dk-select" value={routePolicy} onChange={e => setRoutePolicy(e.target.value)}>
+        <select id="sched-route-policy" className="dk-select" value={routePolicy} onChange={e => set('routePolicy')(e.target.value)}>
           <option value="">{t('sheet.routingDefault')}</option>
           <option value="round_robin">{t('sheet.routingRound')}</option>
           <option value="prefix_cache">{t('sheet.routingPrefix')}</option>
@@ -203,17 +168,17 @@ export default function RuleSheet({ initial, editing, labels, aliases, nodes, on
         <div className="sw-three">
           <div className="dk-field">
             <label className="dk-label" htmlFor="sched-min-prefix-match">{t('sheet.minPrefix')}</label>
-            <input id="sched-min-prefix-match" className="dk-input" type="number" step="0.05" min="0" max="1" value={minPrefix} onChange={e => setMinPrefix(parseFloat(e.target.value) || 0)} />
+            <input id="sched-min-prefix-match" className="dk-input" type="number" step="0.05" min="0" max="1" value={minPrefix} onChange={e => set('minPrefix')(parseFloat(e.target.value) || 0)} />
             <span className="sw-hint">{t('sheet.minPrefixHelp')}</span>
           </div>
           <div className="dk-field">
             <label className="dk-label" htmlFor="sched-balance-abs">{t('sheet.balanceAbs')}</label>
-            <input id="sched-balance-abs" className="dk-input" type="number" min="0" value={balanceAbs} onChange={e => setBalanceAbs(parseInt(e.target.value) || 0)} />
+            <input id="sched-balance-abs" className="dk-input" type="number" min="0" value={balanceAbs} onChange={e => set('balanceAbs')(parseInt(e.target.value) || 0)} />
             <span className="sw-hint">{t('sheet.balanceAbsHelp')}</span>
           </div>
           <div className="dk-field">
             <label className="dk-label" htmlFor="sched-balance-rel">{t('sheet.balanceRel')}</label>
-            <input id="sched-balance-rel" className="dk-input" type="number" step="0.1" min="0" value={balanceRel} onChange={e => setBalanceRel(parseFloat(e.target.value) || 0)} />
+            <input id="sched-balance-rel" className="dk-input" type="number" step="0.1" min="0" value={balanceRel} onChange={e => set('balanceRel')(parseFloat(e.target.value) || 0)} />
             <span className="sw-hint">{t('sheet.balanceRelHelp')}</span>
           </div>
         </div>

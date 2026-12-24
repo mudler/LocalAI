@@ -265,7 +265,17 @@
     },
     "loadFailed": "Aturan penempatan tidak dapat dimuat.",
     "editNamed": "Edit {{name}}",
-    "deleteNamed": "Hapus {{name}}"
+    "deleteNamed": "Hapus {{name}}",
+    "filter": {
+      "all": "Semua",
+      "search": "Cari aturan berdasarkan model",
+      "kind": "Saring aturan menurut jenis",
+      "attention": "Perlu perhatian ({{n}})",
+      "showing": "Menampilkan {{shown}} dari {{total}}",
+      "noneTitle": "Tidak ada aturan yang cocok",
+      "none": "Tidak ada aturan yang cocok dengan pencarian dan filter ini.",
+      "clear": "Hapus filter"
+    }
   },
   "failover": {
     "lostConnection": "Koneksi:",

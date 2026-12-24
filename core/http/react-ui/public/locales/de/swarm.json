@@ -265,7 +265,17 @@
     },
     "loadFailed": "Die Platzierungsregeln konnten nicht geladen werden.",
     "editNamed": "{{name}} bearbeiten",
-    "deleteNamed": "{{name}} löschen"
+    "deleteNamed": "{{name}} löschen",
+    "filter": {
+      "all": "Alle",
+      "search": "Regeln nach Modell durchsuchen",
+      "kind": "Regeln nach Art filtern",
+      "attention": "Braucht Aufmerksamkeit ({{n}})",
+      "showing": "{{shown}} von {{total}} angezeigt",
+      "noneTitle": "Keine passenden Regeln",
+      "none": "Keine Regel passt zu dieser Suche und diesen Filtern.",
+      "clear": "Filter zurücksetzen"
+    }
   },
   "failover": {
     "lostConnection": "Verbindung:",

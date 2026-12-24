@@ -265,7 +265,17 @@
     },
     "loadFailed": "Impossible de charger les règles de placement.",
     "editNamed": "Modifier {{name}}",
-    "deleteNamed": "Supprimer {{name}}"
+    "deleteNamed": "Supprimer {{name}}",
+    "filter": {
+      "all": "Toutes",
+      "search": "Rechercher des règles par modèle",
+      "kind": "Filtrer les règles par type",
+      "attention": "À examiner ({{n}})",
+      "showing": "{{shown}} sur {{total}} affichées",
+      "noneTitle": "Aucune règle ne correspond",
+      "none": "Aucune règle ne correspond à cette recherche et à ces filtres.",
+      "clear": "Effacer les filtres"
+    }
   },
   "failover": {
     "lostConnection": "Connexion :",
