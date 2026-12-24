@@ -2,7 +2,20 @@
 import { useState } from 'react'
 import { promptCacheApi } from '../../utils/api'
 import { formatBytes } from '../../utils/format'
-import { promptCacheMessage, promptCacheOffLabel, promptCacheOffMessage, promptCacheState, promptCacheTotal } from '../../utils/promptCache'
+import {
+  promptCacheBannerTitle,
+  promptCacheMessage,
+  promptCacheNeedsSpace,
+  promptCacheNumbers,
+  promptCacheOffLabel,
+  promptCacheOffMessage,
+  promptCacheReclaimedLine,
+  promptCacheState,
+  promptCacheTotal,
+  reclaimErrorMessage,
+  reclaimPlanLines,
+  reclaimPlanOutcome,
+} from '../../utils/promptCache'
 import { Button, Callout, StatusChip, useLoad } from '../ui'
 import ConfirmDialog from '../ConfirmDialog'
 import Icon from '../Icon'
@@ -11,10 +24,19 @@ import Icon from '../Icon'
 // state, with the Clear button. Admin only (GET /api/prompt-cache). In
 // distributed mode each worker is a node, with a total line; a worker that did
 // not answer shows why.
+//
+// A node whose cache is paused or off for lack of disk space gets a banner that
+// stays until the disk recovers. It gives the numbers and, where the server can
+// do it (can_reclaim), a "Free space now" button: a dry run first, then a
+// confirmation that lists what would be deleted, then the real run.
 export default function PromptCacheStatus({ addToast }) {
   const load = useLoad(() => promptCacheApi.status(), [])
   const [confirm, setConfirm] = useState(false)
   const [clearing, setClearing] = useState(false)
+  // The dry run that the confirm dialog shows: null when closed.
+  const [plan, setPlan] = useState(null)
+  const [planning, setPlanning] = useState(false)
+  const [reclaiming, setReclaiming] = useState(false)
 
   if (load.status !== 'ready') return null
   const data = load.data || {}
@@ -33,6 +55,39 @@ export default function PromptCacheStatus({ addToast }) {
     } finally {
       setClearing(false)
       setConfirm(false)
+    }
+  }
+
+  // "Free space now": ask for a dry run, and open the confirmation with its
+  // list. Nothing is deleted before the person confirms.
+  const planReclaim = async () => {
+    setPlanning(true)
+    try {
+      const report = await promptCacheApi.reclaim(true)
+      if (!report.items?.length) {
+        addToast?.('LocalAI has nothing of its own to free here. Free disk space on the node, or lower "Low free space" in the settings below.', 'info')
+      } else {
+        setPlan(report)
+      }
+    } catch (err) {
+      addToast?.(reclaimErrorMessage(err), 'error')
+    } finally {
+      setPlanning(false)
+    }
+  }
+
+  const reclaim = async () => {
+    setReclaiming(true)
+    try {
+      const report = await promptCacheApi.reclaim(false)
+      const done = (report.items || []).filter(i => i.deleted)
+      addToast?.(`Freed ${formatBytes(report.freed || 0)} in ${done.length} ${done.length === 1 ? 'file' : 'files'}.`, 'success')
+      load.retry()
+    } catch (err) {
+      addToast?.(reclaimErrorMessage(err), 'error')
+    } finally {
+      setReclaiming(false)
+      setPlan(null)
     }
   }
 
@@ -74,6 +129,9 @@ export default function PromptCacheStatus({ addToast }) {
                 {st.effective_cap_bytes > 0 && <>The cache may grow to {formatBytes(st.effective_cap_bytes)}.</>}
                 {st.shares_models_disk && <> It shares the disk with the models, so it never takes the room a download needs.</>}
               </p>
+              {!off && promptCacheNeedsSpace(st) && (
+                <SpaceBanner node={n} st={st} several={several} planning={planning} onFree={planReclaim} />
+              )}
               {msg && <Callout tone={!off && st.state === 'disabled_disk_full' ? 'error' : 'warn'} testId="prompt-cache-message">{msg}</Callout>}
             </div>
           )
@@ -94,6 +152,64 @@ export default function PromptCacheStatus({ addToast }) {
         onConfirm={clear}
         onCancel={() => setConfirm(false)}
       />
+      <ConfirmDialog
+        open={!!plan}
+        danger
+        title="Free space now?"
+        message={plan && <ReclaimPlan report={plan} />}
+        confirmLabel="Delete and free space"
+        pendingLabel="Freeing space"
+        pending={reclaiming}
+        onConfirm={reclaim}
+        onCancel={() => setPlan(null)}
+      />
+    </div>
+  )
+}
+
+// The persistent banner of a node that needs disk space: the numbers, what the
+// last reclaim did, what to do, and the button when the server can run the
+// reclaimer itself.
+function SpaceBanner({ node, st, several, planning, onFree }) {
+  const num = promptCacheNumbers(st)
+  const last = promptCacheReclaimedLine(st)
+  return (
+    <Callout tone={st.state === 'disabled_disk_full' ? 'error' : 'warn'} testId="prompt-cache-banner">
+      <strong>{promptCacheBannerTitle(st)}</strong>
+      {several && <> ({node.node})</>}
+      <ul data-testid="prompt-cache-banner-numbers">
+        <li>Free: {formatBytes(num.free)}{num.total > 0 && <> of {formatBytes(num.total)}</>}</li>
+        <li>Low mark: {formatBytes(num.low)} (critical: {formatBytes(num.critical)}), short by {formatBytes(num.short)}</li>
+        {last && <li>{last}</li>}
+      </ul>
+      <p>
+        Free disk space on the node, or change the marks under Advanced disk cache limits below.
+        LocalAI also frees its own leftovers by itself while the reclaimer is on.
+      </p>
+      {node.can_reclaim && (
+        <Button size="sm" disabled={planning} onClick={onFree} data-testid="prompt-cache-free-space">
+          {planning ? 'Checking' : 'Free space now'}
+        </Button>
+      )}
+    </Callout>
+  )
+}
+
+// What a dry run would delete, by tier, for the confirmation.
+function ReclaimPlan({ report }) {
+  const lines = reclaimPlanLines(report)
+  return (
+    <div data-testid="prompt-cache-reclaim-plan">
+      <p>LocalAI deletes only its own files, from the cheapest to lose to the dearest, and stops once the disk is above the low mark. This is what it would delete:</p>
+      <ul>
+        {lines.map(l => (
+          <li key={l.id} data-testid={`prompt-cache-reclaim-${l.id}`}>
+            <strong>{l.label}</strong>: {l.files} {l.files === 1 ? 'item' : 'items'}, {formatBytes(l.bytes)}
+            {l.names.length > 0 && <> ({l.names.join(', ')}{l.files > l.names.length ? ', ...' : ''})</>}
+          </li>
+        ))}
+      </ul>
+      <p>{reclaimPlanOutcome(report)}</p>
     </div>
   )
 }

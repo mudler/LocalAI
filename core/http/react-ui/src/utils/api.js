@@ -1032,6 +1032,8 @@ export const promptCacheApi = {
   status: () => fetchJSON(API_CONFIG.endpoints.promptCache),
   clear: (model) => postJSON(API_CONFIG.endpoints.promptCacheClear, model ? { model } : {}),
   clearMine: () => fetchJSON(API_CONFIG.endpoints.promptCacheMine, { method: 'DELETE' }),
+  // One run of the disk space reclaimer. A dry run lists what it would delete.
+  reclaim: (dryRun = true) => postJSON(API_CONFIG.endpoints.promptCacheReclaim, { dry_run: dryRun }),
 }
 
 // P2P relays and identity (the P2P settings page). Status, invites and devices

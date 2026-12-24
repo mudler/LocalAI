@@ -7,12 +7,13 @@ import { mockAccess } from './access-fixtures.js'
 
 const GIB = 1024 ** 3
 
-function statusFixture(state = 'on') {
+function statusFixture(state = 'on', { canReclaim = true } = {}) {
   return {
     enabled: true,
     shared: false,
     nodes: [{
       node: 'local',
+      can_reclaim: canReclaim,
       bytes: 3 * GIB,
       files: 4,
       namespaces: 2,
@@ -27,14 +28,32 @@ function statusFixture(state = 'on') {
         max_bytes: 20 * GIB,
         effective_cap_bytes: 20 * GIB,
         shares_models_disk: true,
+        reclaimed: state === 'on' ? undefined : { at: 1, files: 2, bytes: GIB },
       },
     }],
   }
 }
 
-async function mockPromptCache(page, state) {
+// What the reclaimer reports for a dry run and for a real run.
+function reclaimReport(dryRun) {
+  return {
+    dry_run: dryRun, free_before: 4 * GIB, free_after: 36 * GIB, low: 30 * GIB, target: 33 * GIB, freed: 32 * GIB, met: true,
+    tiers: [],
+    items: [
+      { tier: 'staging', id: 'localai-oci-abc', size: 20 * GIB, reason: 'abandoned download staging', deleted: !dryRun },
+      { tier: 'prompt_cache', id: 'llama-cpp/aaaa-bbbb/x.cache', size: 12 * GIB, reason: 'least_recently_used', deleted: !dryRun },
+    ],
+  }
+}
+
+async function mockPromptCache(page, state, opts) {
   const calls = []
-  await page.route('**/api/prompt-cache', route => route.fulfill({ json: statusFixture(state) }))
+  await page.route('**/api/prompt-cache', route => route.fulfill({ json: statusFixture(state, opts) }))
+  await page.route('**/api/prompt-cache/reclaim', route => {
+    const body = route.request().postDataJSON()
+    calls.push({ method: route.request().method(), path: '/api/prompt-cache/reclaim', dry_run: body.dry_run })
+    return route.fulfill({ json: reclaimReport(body.dry_run) })
+  })
   await page.route('**/api/prompt-cache/clear', route => {
     calls.push({ method: route.request().method(), path: '/api/prompt-cache/clear' })
     return route.fulfill({ json: { files: 4, bytes: 3 * GIB } })
@@ -69,6 +88,46 @@ test.describe('Disk prompt cache', () => {
     const panel = page.getByTestId('settings-prompt-cache')
     await expect(panel.getByTestId('prompt-cache-state')).toHaveText('Paused: low disk')
     await expect(panel.getByTestId('prompt-cache-message')).toContainText('under the low mark')
+  })
+
+  test('a paused cache shows a banner with the numbers, and frees space after a dry run and a confirmation', async ({ page }) => {
+    const calls = await mockPromptCache(page, 'paused_low_disk')
+    await page.goto('/app/settings?group=memory')
+    const banner = page.getByTestId('prompt-cache-banner')
+    await expect(banner).toBeVisible()
+    await expect(banner).toContainText('The disk prompt cache is paused')
+    const numbers = banner.getByTestId('prompt-cache-banner-numbers')
+    await expect(numbers).toContainText('Free: 4 GB of 200 GB')
+    await expect(numbers).toContainText('Low mark: 30 GB (critical: 10 GB), short by 26 GB')
+    await expect(numbers).toContainText('The last reclaim freed 1 GB in 2 files.')
+
+    await banner.getByTestId('prompt-cache-free-space').click()
+    const plan = page.getByTestId('prompt-cache-reclaim-plan')
+    await expect(plan).toBeVisible()
+    await expect(plan.getByTestId('prompt-cache-reclaim-staging')).toContainText('Download leftovers: 1 item, 20 GB')
+    await expect(plan.getByTestId('prompt-cache-reclaim-prompt_cache')).toContainText('Cached prompts: 1 item, 12 GB')
+    await expect(plan).toContainText('brings the disk above the low mark')
+    // The dry run deleted nothing yet.
+    expect(calls).toEqual([{ method: 'POST', path: '/api/prompt-cache/reclaim', dry_run: true }])
+
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Delete and free space' }).click()
+    await expect(page.getByText('Freed 32 GB in 2 files.')).toBeVisible()
+    expect(calls.at(-1)).toEqual({ method: 'POST', path: '/api/prompt-cache/reclaim', dry_run: false })
+  })
+
+  test('the banner of a paused cache has no button where the server cannot run the reclaimer', async ({ page }) => {
+    await mockPromptCache(page, 'disabled_disk_full', { canReclaim: false })
+    await page.goto('/app/settings?group=memory')
+    const banner = page.getByTestId('prompt-cache-banner')
+    await expect(banner).toContainText('The disk prompt cache is off')
+    await expect(banner.getByTestId('prompt-cache-free-space')).toHaveCount(0)
+  })
+
+  test('a running cache has no banner', async ({ page }) => {
+    await mockPromptCache(page, 'on')
+    await page.goto('/app/settings?group=memory')
+    await expect(page.getByTestId('settings-prompt-cache')).toBeVisible()
+    await expect(page.getByTestId('prompt-cache-banner')).toHaveCount(0)
   })
 
   test('the settings of the cache are in their own block', async ({ page }) => {

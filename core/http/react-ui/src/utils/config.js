@@ -65,6 +65,7 @@ export const API_CONFIG = {
     // Disk prompt cache
     promptCache: '/api/prompt-cache',
     promptCacheClear: '/api/prompt-cache/clear',
+    promptCacheReclaim: '/api/prompt-cache/reclaim',
     promptCacheMine: '/api/prompt-cache/mine',
 
     // Traces

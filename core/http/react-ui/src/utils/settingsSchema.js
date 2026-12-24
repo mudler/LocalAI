@@ -144,6 +144,15 @@ export const FIELDS = [
   { key: 'prompt_cache_disk_critical_free_mib', group: 'memory', block: 'promptCache', advanced: true, kind: 'int', label: 'Critical free space (MiB)',
     desc: 'Under this free disk the cache turns off until the free space is above the low mark again. 0 is automatic: 5% of the disk, at most 10 GiB.',
     placeholder: '0', default: 0, min: 0, ...PROMPT_CACHE_LIVE },
+  { key: 'prompt_cache_disk_reclaim', group: 'memory', block: 'promptCache', advanced: true, kind: 'bool', label: 'Free space before pausing',
+    desc: 'When the free disk falls under the low mark, delete LocalAI\'s own leftovers first (download leftovers, cached prompts, previous backend builds), so the cache does not have to pause. Never deletes a loaded or pinned model.',
+    default: true, ...PROMPT_CACHE_LIVE, needs: 'prompt_cache_disk' },
+  { key: 'prompt_cache_disk_reclaim_dry_run', group: 'memory', block: 'promptCache', advanced: true, kind: 'bool', label: 'Only log what it would delete',
+    desc: 'The automatic reclaim writes what it would delete to the log and deletes nothing.',
+    default: false, ...PROMPT_CACHE_LIVE, needs: 'prompt_cache_disk_reclaim' },
+  { key: 'prompt_cache_disk_reclaim_models', group: 'memory', block: 'promptCache', advanced: true, kind: 'bool', label: 'Also delete idle models',
+    desc: 'As the last step, delete the least recently used models that are not loaded, pinned or busy. A model is expensive to download again. A frontend of a cluster never does this.',
+    default: false, ...PROMPT_CACHE_LIVE, needs: 'prompt_cache_disk_reclaim' },
 
   // ---- Storage --------------------------------------------------------------
   // Storage reclaim (core/config/reclaim.go, docs/content/administration/

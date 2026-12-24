@@ -202,6 +202,7 @@ export const MEMORY_SETTING_KEYS = new Set([
   'prompt_cache_disk', 'prompt_cache_disk_max_size_mib', 'prompt_cache_disk_ttl',
   'prompt_cache_disk_user_quota_mib', 'prompt_cache_disk_min_tokens', 'prompt_cache_disk_shared',
   'prompt_cache_disk_low_free_mib', 'prompt_cache_disk_critical_free_mib',
+  'prompt_cache_disk_reclaim', 'prompt_cache_disk_reclaim_dry_run', 'prompt_cache_disk_reclaim_models',
 ])
 
 // isMemoryConflict reports whether a failed save was refused because the
