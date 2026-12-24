@@ -173,7 +173,7 @@ COVERAGE_E2E_LABELS?=!real-models
 COVERAGE_EXCLUDE_RE?=grpc/proto/.*[.]pb[.]go
 
 
-.PHONY: all test test-coverage test-coverage-baseline test-coverage-check test-backend-cpp test-build-scripts test-ui test-ui-stale-chunk test-ui-unit test-i18n test-postgres test-registry-sqlite test-distributed-fakebus test-p2p test-e2e-p2p test-e2e-distributed-p2p-worker test-e2e-distributed-join-token test-e2e-distributed-worker-shutdown test-addons-suites addons-inventory addons-inventory-write test-ui-coverage-baseline test-ui-coverage-check build vendor lint lint-all
+.PHONY: all test test-coverage test-coverage-baseline test-coverage-check test-backend-cpp test-build-scripts test-ui test-ui-stale-chunk test-ui-unit test-i18n test-postgres test-registry-sqlite test-distributed-fakebus test-p2p test-e2e-p2p test-e2e-distributed-p2p-worker test-e2e-distributed-join-token test-e2e-worker-pool test-e2e-distributed-worker-shutdown test-addons-suites addons-inventory addons-inventory-write test-ui-coverage-baseline test-ui-coverage-check build vendor lint lint-all
 
 all: help
 
@@ -429,6 +429,14 @@ test-e2e-distributed-join-token: protogen-go build-mock-backend
 	@echo 'Running the join token worker e2e (label JoinTokenWorker)'
 	LOCALAI_E2E_MOCK_BACKEND=$(abspath tests/e2e/mock-backend/mock-backend) \
 	$(GOCMD) run github.com/onsi/ginkgo/v2/ginkgo --label-filter='JoinTokenWorker' --flake-attempts $(TEST_FLAKES) -v -r ./tests/e2e/distributed
+
+## A single-machine instance that accepts workers (--accept-workers), with real
+## processes and no container: a frontend on SQLite and one worker. The spec
+## carries the WorkerPool label.
+test-e2e-worker-pool: protogen-go build-mock-backend
+	@echo 'Running the worker pool e2e (label WorkerPool)'
+	LOCALAI_E2E_MOCK_BACKEND=$(abspath tests/e2e/mock-backend/mock-backend) \
+	$(GOCMD) run github.com/onsi/ginkgo/v2/ginkgo --label-filter='WorkerPool' --flake-attempts $(TEST_FLAKES) -v -r ./tests/e2e/distributed
 
 ## A worker that gets SIGTERM while it loads a model, with real processes:
 ## PostgreSQL and NATS in containers, a frontend and two workers. The spec

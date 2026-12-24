@@ -753,6 +753,46 @@ replica). A replica that has not seen the node for more than three check
 intervals starts the grace again, so a route that came back meanwhile is not
 missed; this only delays a demotion.
 
+## The worker pool: workers beside a single-machine application
+
+`--accept-workers` builds a `WorkerPool` (`core/application/worker_pool.go`),
+not `DistributedServices`. `Application.Distributed()` stays nil, so every
+feature that asks "is this distributed mode" keeps its single-machine form.
+Code that must serve workers in both forms asks for the piece
+(`Application.WorkerRegistry()`, `WorkerControl()`), never for the mode.
+
+What the pool holds, and what stands in for a distributed piece:
+
+| Distributed mode | Worker pool |
+|---|---|
+| PostgreSQL | `workers.db`, a SQLite file in the data path (`auth.OpenSQLiteFile`) |
+| `cluster.Registry` (instances, tunnel ownership, presence) | `cluster.LocalOwnership`, in memory, behind `tunnel.Ownership` (`tunnel.NewRegistryOn`) |
+| Broadcast buses (PostgreSQL, NATS) | `carrier.LocalBus`, in the process, as the floor of the `Broadcaster` holder |
+| Routes NATS, tunnel, P2P | The tunnel route only, pinned in the route table; the dialer has no relay |
+| Peer link | None: one frontend holds every tunnel |
+| Registration token set by the operator | A secret made at the first start (`worker-pool-secret`), unless the operator set one |
+
+Rules:
+
+- One frontend. `LocalOwnership` and `LocalBus` are per-process on purpose, and
+  the pool refuses `--distributed`. Do not add a second process to a pool: use
+  distributed mode.
+- A registration always needs a secret (`localai.WithRegistrationSecret`), with
+  or without accounts, and the data plane token is never empty.
+- With authentication off, the route that mints a join token takes
+  `middleware.RequireLocalOperator` (`ClusterAdmin.MintGuard`). The check reads
+  the peer address of the connection and only refuses on headers. Do not add a
+  header that can grant it.
+- The join token routes and the cluster settings routes register apart
+  (`RegisterClusterAdminRoutes`): a pool has the first and answers 503 on the
+  second.
+- The loader gets the same fused router as a distributed frontend
+  (`nodes.NewFusedRouter`), with `local_inference` reporting `auto` unless the
+  operator chose otherwise, so a pool with no worker loads on this machine.
+- The node registry specs run on SQLite with `make test-registry-sqlite`; the
+  pool with real processes runs with `make test-e2e-worker-pool` (no
+  container).
+
 ## Open items
 
 - A worker that registers an address and holds a tunnel (a worker that holds

@@ -14,6 +14,8 @@ Distributed mode scales LocalAI across several machines. **PostgreSQL** holds th
 Distributed mode needs authentication and a **PostgreSQL** database. SQLite is not supported, because the node registry, the job store, and the other distributed state are PostgreSQL tables.
 {{% /callout %}}
 
+For one LocalAI that only needs the GPU of another machine, there is a smaller option with no PostgreSQL, no NATS and no required authentication: see [Workers on a single machine]({{% relref "/administration/worker-pool" %}}).
+
 ## Architecture Overview
 
 {{< diagram "distributed-mode-arch" "Distributed mode: clients reach a load balancer, then stateless frontends with a SmartRouter, then generic workers that each run one gRPC process per loaded model. The frontends and the workers share PostgreSQL, a broadcast bus (NATS or PostgreSQL) and optional S3. Workers attach over NATS, WebSocket or P2P and never connect to PostgreSQL." >}}
@@ -712,7 +714,7 @@ The scripts use the installer at `https://localai.io/install.sh` and `https://lo
 
 #### The join token API
 
-All routes are for an admin only and answer `503` when distributed mode is off. The schema is in the swagger UI.
+All routes are for an admin only and answer `503` when distributed mode and the [worker pool]({{% relref "/administration/worker-pool" %}}) are off. On a worker pool with authentication off, only a request made on the machine that runs LocalAI can mint a token. The schema is in the swagger UI.
 
 | Route | Purpose |
 |-------|---------|
