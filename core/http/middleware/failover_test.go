@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing/iotest"
@@ -289,6 +290,35 @@ var _ = Describe("failover chains in the request pipeline", func() {
 		Expect(calls).To(Equal([]string{"a"}))
 		st, _ := fm.ChainStatus("chain")
 		Expect(st.Targets[0].State).To(Equal(failover.StateHealthy))
+	})
+
+	DescribeTable("serves from the next target when the remote provider refuses the account",
+		func(status int, body string) {
+			behavior["a"] = func(c echo.Context) error {
+				c.Response().Header().Set(model.UpstreamStatusHeader, strconv.Itoa(status))
+				return c.Blob(status, "application/json", []byte(body))
+			}
+			rec := chat("chain")
+			Expect(rec.Code).To(Equal(http.StatusOK))
+			Expect(rec.Body.String()).To(ContainSubstring(`"served":"b"`))
+			Expect(rec.Result().Header.Get(model.UpstreamStatusHeader)).To(BeEmpty())
+			Expect(calls).To(Equal([]string{"a", "b"}))
+		},
+		Entry("no credit", http.StatusBadRequest, `{"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low to access the Anthropic API."}}`),
+		Entry("billing", http.StatusPaymentRequired, `{"type":"error","error":{"type":"billing_error","message":"billing"}}`),
+		Entry("spend cap", http.StatusTooManyRequests, `{"type":"error","error":{"type":"rate_limit_error","details":{"error_code":"enforced_spend_limit_reached"}}}`),
+		Entry("invalid key", http.StatusUnauthorized, `{"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"}}`),
+	)
+
+	It("relays a remote provider's refusal of the request without retrying", func() {
+		behavior["a"] = func(c echo.Context) error {
+			c.Response().Header().Set(model.UpstreamStatusHeader, "400")
+			return c.Blob(http.StatusBadRequest, "application/json", []byte(`{"error":{"message":"max_tokens: field required"}}`))
+		}
+		rec := chat("chain")
+		Expect(rec.Code).To(Equal(http.StatusBadRequest))
+		Expect(rec.Body.String()).To(ContainSubstring("max_tokens: field required"))
+		Expect(calls).To(Equal([]string{"a"}))
 	})
 
 	It("sends a handler's own 429 as is, without retrying or tripping", func() {

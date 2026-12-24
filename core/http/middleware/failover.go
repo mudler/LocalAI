@@ -15,6 +15,7 @@ import (
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/services/failover"
 	"github.com/mudler/LocalAI/pkg/distributedhdr"
+	"github.com/mudler/LocalAI/pkg/model"
 )
 
 const (
@@ -173,7 +174,11 @@ func (re *RequestExtractor) failoverRetry(h echo.HandlerFunc) echo.HandlerFunc {
 				}
 			} else {
 				cause := attemptError(err, status, w.body.Bytes())
-				retryable := req.Context().Err() == nil && failover.IsRetryable(err, status)
+				// A remote provider that refuses the account (no credit, spend
+				// limit, invalid key, rate limit) is a failed target too: the
+				// next one can serve the request.
+				refused := w.upstream && failover.IsUpstreamRefusal(status, w.body.String())
+				retryable := req.Context().Err() == nil && (failover.IsRetryable(err, status) || refused)
 				if !retryable || w.committed || !rec.replayable() {
 					if retryable {
 						att.Report(cause)
@@ -237,13 +242,19 @@ func resetResponse(resp *echo.Response, base http.Header) {
 // failoverWriter holds back an error response of a chain request until the
 // handler returns, so the retry can drop it. It holds every 5xx, and 429 too
 // because admission control rejects with 429 and that must spill to the next
-// target; any other 429 is not retryable and is released unchanged.
+// target; any other 429 is not retryable and is released unchanged. It also
+// holds a 4xx that a cloud-proxy model relays from its upstream (marked with
+// model.UpstreamStatusHeader), so that a provider refusing the account can be
+// dropped for the next target; a 4xx that refuses the request is released
+// unchanged.
 type failoverWriter struct {
 	http.ResponseWriter
 	active    func() bool
 	held      int
 	body      bytes.Buffer
 	committed bool
+	// upstream is set when the held answer is a remote provider's.
+	upstream bool
 	// status is the code sent to the client, 0 until one is sent.
 	status int
 }
@@ -252,8 +263,10 @@ func (w *failoverWriter) WriteHeader(code int) {
 	if w.held != 0 {
 		return
 	}
-	if !w.committed && (code >= 500 || code == http.StatusTooManyRequests) && w.active() {
+	upstream := code >= 400 && code < 500 && w.ResponseWriter.Header().Get(model.UpstreamStatusHeader) != ""
+	if !w.committed && (code >= 500 || code == http.StatusTooManyRequests || upstream) && w.active() {
 		w.held = code
+		w.upstream = upstream
 		return
 	}
 	w.committed = true
