@@ -1423,6 +1423,8 @@
     "emptyTitle": "아직 메모가 없습니다",
     "emptyBody": "어시스턴트에게 무언가를 기억하도록 요청하고 확인하면 메모가 여기에 나타납니다.",
     "loadError": "메모를 불러오지 못했습니다.",
+    "readError": "이 파일을 읽을 수 없습니다.",
+    "tooLarge": "이 파일은 너무 커서 여기서 편집할 수 없습니다. 앞부분만 표시됩니다.",
     "use": "{{size}} / {{max}} · {{lines}} / {{maxLines}}줄",
     "useBytes": "{{size}} / {{max}}",
     "useLabel": "색인 크기와 한도",

@@ -1775,6 +1775,8 @@
     "emptyTitle": "No notes yet",
     "emptyBody": "When you ask an assistant to remember something and you confirm it, the notes appear here.",
     "loadError": "Could not load your notes.",
+    "readError": "Could not read this file.",
+    "tooLarge": "This file is too large to edit here. Only its first part is shown.",
     "use": "{{size}} of {{max}} · {{lines}} of {{maxLines}} lines",
     "useBytes": "{{size}} of {{max}}",
     "useLabel": "Size of the index against its cap",

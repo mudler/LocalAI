@@ -1423,6 +1423,8 @@
     "emptyTitle": "Belum ada catatan",
     "emptyBody": "Saat Anda meminta asisten mengingat sesuatu dan mengonfirmasinya, catatan muncul di sini.",
     "loadError": "Catatan Anda tidak dapat dimuat.",
+    "readError": "Berkas ini tidak dapat dibaca.",
+    "tooLarge": "Berkas ini terlalu besar untuk diedit di sini. Hanya bagian awalnya yang ditampilkan.",
     "use": "{{size}} dari {{max}} · {{lines}} dari {{maxLines}} baris",
     "useBytes": "{{size}} dari {{max}}",
     "useLabel": "Ukuran indeks terhadap batasnya",
