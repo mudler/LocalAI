@@ -140,8 +140,8 @@ For more information on VRAM management, see [VRAM and Memory Management]({{%rel
 | `--prompt-cache-disk-user-quota-mib` | `0` | Most MiB one user may keep. `0` is an equal share of the cap when there is more than one user, `-1` is no quota | `$LOCALAI_PROMPT_CACHE_DISK_USER_QUOTA_MIB` |
 | `--prompt-cache-disk-min-tokens` | `1024` | Shortest prompt that is written to disk | `$LOCALAI_PROMPT_CACHE_DISK_MIN_TOKENS` |
 | `--prompt-cache-disk-shared` | `false` | One disk prompt cache for all users | `$LOCALAI_PROMPT_CACHE_DISK_SHARED` |
-| `--prompt-cache-disk-low-free-mib` | `0` | Free disk under which the cache pauses and shrinks. `0` is the larger of 15% of the disk and 10 GiB | `$LOCALAI_PROMPT_CACHE_DISK_LOW_FREE_MIB` |
-| `--prompt-cache-disk-critical-free-mib` | `0` | Free disk under which the cache is disabled. `0` is 5% of the disk | `$LOCALAI_PROMPT_CACHE_DISK_CRITICAL_FREE_MIB` |
+| `--prompt-cache-disk-low-free-mib` | `0` | Free disk under which the cache pauses and shrinks. `0` is 15% of the disk, between 10 GiB and 50 GiB | `$LOCALAI_PROMPT_CACHE_DISK_LOW_FREE_MIB` |
+| `--prompt-cache-disk-critical-free-mib` | `0` | Free disk under which the cache is disabled. `0` is 5% of the disk, at most 10 GiB | `$LOCALAI_PROMPT_CACHE_DISK_CRITICAL_FREE_MIB` |
 | `--reclaim-interval` | `10m` | Time between storage reclaim checks. At least `10s`. See [Storage Reclaim]({{%relref "/administration/storage-reclaim" %}}) | `$LOCALAI_RECLAIM_INTERVAL` |
 | `--reclaim-models-enabled` | `false` | Delete the least recently used models when a limit is passed | `$LOCALAI_RECLAIM_MODELS_ENABLED` |
 | `--reclaim-models-max-size` | *(empty)* | Most space the models may use, such as `200GB`. Empty is no cap | `$LOCALAI_RECLAIM_MODELS_MAX_SIZE` |

@@ -37,8 +37,8 @@ The llama.cpp backend is the reference implementation.
 | `LOCALAI_PROMPT_CACHE_MIN_REUSE` | Write a prefix only after this many requests shared it | 2 |
 | `LOCALAI_PROMPT_CACHE_QUOTA_MIB` | Most one namespace may keep in your directory, 0 = none | 0 |
 | `LOCALAI_PROMPT_CACHE_MAX_SIZE_MIB` | Cap of your model directory, 0 = none | 0 |
-| `LOCALAI_PROMPT_CACHE_LOW_FREE_MIB` | Low free-space watermark, 0 = max(15% of the filesystem, 10 GiB) | 0 |
-| `LOCALAI_PROMPT_CACHE_CRITICAL_FREE_MIB` | Critical free-space watermark, 0 = 5% | 0 |
+| `LOCALAI_PROMPT_CACHE_LOW_FREE_MIB` | Low free-space watermark, 0 = 15% of the filesystem clamped between 10 GiB and 50 GiB | 0 |
+| `LOCALAI_PROMPT_CACHE_CRITICAL_FREE_MIB` | Critical free-space watermark, 0 = 5% of the filesystem, at most 10 GiB | 0 |
 | `LOCALAI_PROMPT_CACHE_MAX_CHECKPOINTS` | Most recurrent checkpoints per entry (hybrid models) | 3 |
 | `LOCALAI_PROMPT_CACHE_LOAD_OVERHEAD_MS` | Fixed cost of one load in the read-or-recompute gate | 50 |
 

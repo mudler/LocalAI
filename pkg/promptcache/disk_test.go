@@ -34,10 +34,22 @@ func (f *fakeStats) Stat(path string) (promptcache.FSStats, error) {
 }
 
 var _ = Describe("the free-space watermarks", func() {
-	It("uses max(15% of the disk, 10 GiB) and 5% of the disk", func() {
-		Expect(promptcache.LowWatermark(1000 * gib)).To(Equal(150 * gib))
+	It("clamps 15% of the disk between 10 GiB and 50 GiB, and 5% of the disk to at most 10 GiB", func() {
+		Expect(promptcache.LowWatermark(1000 * gib)).To(Equal(50 * gib))
+		Expect(promptcache.LowWatermark(1900*gib)).To(Equal(50*gib), "a 1.9 TB disk no longer asks for 285 GiB")
+		Expect(promptcache.LowWatermark(200 * gib)).To(Equal(30 * gib))
 		Expect(promptcache.LowWatermark(20 * gib)).To(Equal(10 * gib))
-		Expect(promptcache.CriticalWatermark(1000 * gib)).To(Equal(50 * gib))
+		Expect(promptcache.CriticalWatermark(1000 * gib)).To(Equal(10 * gib))
+		Expect(promptcache.CriticalWatermark(100 * gib)).To(Equal(5 * gib))
+		Expect(promptcache.CriticalWatermark(20 * gib)).To(Equal(20 * gib / 100 * 5))
+	})
+
+	It("keeps the critical watermark under the low one whatever the disk", func() {
+		for _, total := range []uint64{gib, 10 * gib, 40 * gib, 200 * gib, 5000 * gib} {
+			low, critical := promptcache.Watermarks(total, 0, 0)
+			Expect(critical).To(BeNumerically("<=", low), "disk of %d GiB", total/gib)
+			Expect(low).To(BeNumerically("<=", 50*gib))
+		}
 	})
 
 	It("takes overrides of the watermarks, the critical one never above the low one", func() {
@@ -45,7 +57,7 @@ var _ = Describe("the free-space watermarks", func() {
 		Expect(low).To(Equal(2 * gib))
 		Expect(critical).To(Equal(2*gib), "5% of 1000 GiB is clamped to the low watermark")
 		low, critical = promptcache.Watermarks(1000*gib, 0, gib)
-		Expect(low).To(Equal(150 * gib))
+		Expect(low).To(Equal(50 * gib))
 		Expect(critical).To(Equal(gib))
 	})
 
@@ -111,7 +123,7 @@ var _ = Describe("the free-space watermarks", func() {
 		a := put(root, modelA, nsX, "2", 100, 5*time.Minute, false)
 		b := put(root, modelB, nsY, "3", 100, 4*time.Minute, false)
 		c := put(root, modelA, nsY, "4", 100, 3*time.Minute, false)
-		st, err := j.Sweep(ctx, promptcache.Policy{TTL: 24 * time.Hour, Now: clock})
+		st, err := j.Sweep(ctx, promptcache.Policy{TTL: 24 * time.Hour, Now: func() time.Time { return now }})
 		Expect(err).ToNot(HaveOccurred())
 		Expect(exists(expired)).To(BeFalse())
 		Expect(exists(a)).To(BeFalse())
@@ -119,6 +131,53 @@ var _ = Describe("the free-space watermarks", func() {
 		Expect(exists(c)).To(BeTrue())
 		Expect(st.Removed.Files).To(Equal(2))
 		Expect(st.FreeBytes).To(Equal(15*gib + 50))
+	})
+
+	It("stays on for a node with more than the ceiling free, on a very large disk", func() {
+		fs.total = 1900 * gib
+		fs.baseFree = 195 * gib // 15% of the disk would be 285 GiB
+		st, err := j.Sweep(ctx, promptcache.Policy{Now: clock})
+		Expect(err).ToNot(HaveOccurred())
+		Expect(st.State).To(Equal(promptcache.StateOn))
+		Expect(st.LowWatermarkBytes).To(Equal(50 * gib))
+		Expect(st.CriticalWatermarkBytes).To(Equal(10 * gib))
+		Expect(st.EffectiveCapBytes).To(BeNumerically(">", 100*gib), "the cap shrinks only by what is needed over the low watermark")
+	})
+
+	It("dates a change of state and says how long the bad period lasted", func() {
+		t := time.Unix(1_000_000, 0)
+		j.Now = func() time.Time { return t }
+		fs.baseFree = 50 * gib
+		st, _ := j.Sweep(ctx, promptcache.Policy{Now: clock})
+		Expect(st.Since).To(BeZero(), "a node that starts on has no change to report")
+
+		t = t.Add(time.Minute)
+		fs.baseFree = 10 * gib
+		st, _ = j.Sweep(ctx, promptcache.Policy{Now: clock})
+		Expect(st.State).To(Equal(promptcache.StatePaused))
+		Expect(st.Since).To(Equal(t.Unix()))
+		paused := t
+
+		t = t.Add(10 * time.Minute)
+		fs.baseFree = 3 * gib
+		st, _ = j.Sweep(ctx, promptcache.Policy{Now: clock})
+		Expect(st.State).To(Equal(promptcache.StateDisabled))
+		Expect(st.Since).To(Equal(t.Unix()), "paused to disabled is a change")
+
+		t = t.Add(10 * time.Minute)
+		fs.baseFree = 50 * gib
+		st, _ = j.Sweep(ctx, promptcache.Policy{Now: clock})
+		Expect(st.State).To(Equal(promptcache.StateOn))
+		Expect(st.Since).To(Equal(t.Unix()))
+		Expect(st.PreviousBadSeconds).To(Equal(int64(t.Sub(paused) / time.Second)))
+	})
+
+	It("reports what the reclaimer freed", func() {
+		fs.baseFree = 50 * gib
+		j.NoteReclaim(promptcache.Reclaimed{At: 5, Files: 3, Bytes: 42})
+		st, _ := j.Sweep(ctx, promptcache.Policy{Now: clock})
+		Expect(st.Reclaimed).ToNot(BeNil())
+		Expect(st.Reclaimed.Bytes).To(Equal(int64(42)))
 	})
 
 	It("empties the cache when even an empty cache leaves too little free space", func() {
@@ -208,5 +267,25 @@ var _ = Describe("the free-space watermarks", func() {
 		if s.FSType != "fuse" && s.FSType != "nfs" {
 			Expect(s.Network).To(BeFalse())
 		}
+	})
+})
+
+var _ = Describe("the eviction order", func() {
+	It("lists stale partial writes, then expired entries, then the others by last use, and never a write in progress", func() {
+		root := filepath.Join(GinkgoT().TempDir(), "prompt-cache")
+		Expect(os.MkdirAll(root, 0o700)).To(Succeed())
+		put(root, modelA, nsX, "1", 10, 2*time.Hour, false)     // live, older
+		put(root, modelA, nsX, "2", 10, time.Minute, false)     // live, newer
+		put(root, modelA, nsX, "3", 10, 30*24*time.Hour, false) // expired
+		put(root, modelA, nsX, "4", 10, 3*time.Hour, true)      // stale partial
+		put(root, modelA, nsX, "5", 10, time.Minute, true)      // write in progress
+		order, err := promptcache.EvictionOrder(ctx, promptcache.NewDiskStore(root), promptcache.Policy{TTL: 24 * time.Hour, Now: func() time.Time { return now }})
+		Expect(err).ToNot(HaveOccurred())
+		var reasons []string
+		for _, e := range order {
+			reasons = append(reasons, e.Reason)
+		}
+		Expect(reasons).To(Equal([]string{promptcache.EvictStalePartial, promptcache.EvictExpired, promptcache.EvictLRU, promptcache.EvictLRU}))
+		Expect(order[2].LastUse.Before(order[3].LastUse)).To(BeTrue())
 	})
 })

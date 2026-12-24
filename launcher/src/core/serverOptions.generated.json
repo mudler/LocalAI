@@ -2203,7 +2203,7 @@
     "type": "int",
     "default": "0",
     "group": "models",
-    "help": "Free disk space, in MiB, under which the disk prompt cache is disabled until the free space is above the low mark again. 0 is automatic: 5% of the disk",
+    "help": "Free disk space, in MiB, under which the disk prompt cache is disabled until the free space is above the low mark again. 0 is automatic: 5% of the disk, at most 10 GiB",
     "runtimeKey": "prompt_cache_disk_critical_free_mib"
   },
   {
@@ -2214,7 +2214,7 @@
     "type": "int",
     "default": "0",
     "group": "models",
-    "help": "Free disk space, in MiB, under which the disk prompt cache stops writing and shrinks. 0 is automatic: the larger of 15% of the disk and 10 GiB",
+    "help": "Free disk space, in MiB, under which the disk prompt cache stops writing and shrinks. 0 is automatic: 15% of the disk, between 10 GiB and 50 GiB",
     "runtimeKey": "prompt_cache_disk_low_free_mib"
   },
   {

@@ -119,10 +119,10 @@ type PromptCacheConfig struct {
 	// Shared puts every user in one namespace, so users share entries.
 	Shared bool
 	// LowFreeMiB is the free space under which the tier pauses and shrinks.
-	// 0 is the default rule: max(15% of the filesystem, 10 GiB).
+	// 0 is the default rule: 15% of the filesystem clamped between 10 GiB and 50 GiB.
 	LowFreeMiB int
 	// CriticalFreeMiB is the free space under which the tier is disabled.
-	// 0 is the default rule: 5% of the filesystem. Never above the low one.
+	// 0 is the default rule: 5% of the filesystem, at most 10 GiB. Never above the low one.
 	CriticalFreeMiB int
 }
 

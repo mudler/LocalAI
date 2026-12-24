@@ -290,12 +290,12 @@ var flags = []es.Flag{
 	{
 		Key: "prompt_cache_disk_low_free_mib", Target: es.TargetOption, Path: "options", Option: "prompt_cache_disk_low_free_mib",
 		Type: es.TypeInt, Min: es.F64(0), Default: "the server setting (0)", Group: GroupMemory, LocalAIOnly: true,
-		Doc: "Free disk, in MiB, under which the disk prompt cache stops writing and shrinks. 0: the larger of 15% of the disk and 10 GiB.",
+		Doc: "Free disk, in MiB, under which the disk prompt cache stops writing and shrinks. 0: 15% of the disk, between 10 GiB and 50 GiB.",
 	},
 	{
 		Key: "prompt_cache_disk_critical_free_mib", Target: es.TargetOption, Path: "options", Option: "prompt_cache_disk_critical_free_mib",
 		Type: es.TypeInt, Min: es.F64(0), Default: "the server setting (0)", Group: GroupMemory, LocalAIOnly: true,
-		Doc: "Free disk, in MiB, under which the disk prompt cache turns off until the free space is back above the low mark. 0: 5% of the disk.",
+		Doc: "Free disk, in MiB, under which the disk prompt cache turns off until the free space is back above the low mark. 0: 5% of the disk, at most 10 GiB.",
 	},
 	{
 		Key: "mmproj_use_gpu", Target: es.TargetOption, Path: "options", Option: "mmproj_use_gpu",

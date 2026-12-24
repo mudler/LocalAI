@@ -257,10 +257,13 @@ enum class disk_level {
     critical, // below the critical watermark: the disk tier is off
 };
 
-constexpr uint64_t low_watermark_min = 10ull << 30; // 10 GiB
+constexpr uint64_t low_watermark_min = 10ull << 30; // 10 GiB, floor of the low watermark
+constexpr uint64_t low_watermark_max = 50ull << 30; // 50 GiB, ceiling of the low watermark
+constexpr uint64_t critical_watermark_max = 10ull << 30; // 10 GiB, ceiling of the critical watermark
 
-// Free-space thresholds in bytes. 0 keeps the default rule: low = the larger
-// of 15% of the filesystem and 10 GiB, critical = 5%.
+// Free-space thresholds in bytes. 0 keeps the default rule (the same as
+// pkg/promptcache): low = 15% of the filesystem clamped between 10 GiB and
+// 50 GiB, critical = 5% of the filesystem, at most 10 GiB.
 struct watermarks {
     uint64_t low      = 0;
     uint64_t critical = 0;
@@ -270,11 +273,11 @@ inline uint64_t low_watermark(uint64_t total, const watermarks & w = {}) {
     if (w.low > 0) {
         return w.low;
     }
-    return std::max<uint64_t>(total / 100 * 15, low_watermark_min);
+    return std::min<uint64_t>(std::max<uint64_t>(total / 100 * 15, low_watermark_min), low_watermark_max);
 }
 
 inline uint64_t critical_watermark(uint64_t total, const watermarks & w = {}) {
-    const uint64_t c = w.critical > 0 ? w.critical : total / 100 * 5;
+    const uint64_t c = w.critical > 0 ? w.critical : std::min<uint64_t>(total / 100 * 5, critical_watermark_max);
     return std::min(c, low_watermark(total, w)); // never above low
 }
 

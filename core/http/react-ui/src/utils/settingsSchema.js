@@ -139,10 +139,10 @@ export const FIELDS = [
     desc: 'A shorter prompt is never written to disk: it is faster to compute it again.',
     placeholder: '1024', default: 1024, min: 1, ...PROMPT_CACHE_LIVE },
   { key: 'prompt_cache_disk_low_free_mib', group: 'memory', block: 'promptCache', advanced: true, kind: 'int', label: 'Low free space (MiB)',
-    desc: 'Under this free disk the cache stops writing and deletes its oldest entries. 0 is automatic: the larger of 15% of the disk and 10 GiB.',
+    desc: 'Under this free disk the cache stops writing and deletes its oldest entries. 0 is automatic: 15% of the disk, between 10 GiB and 50 GiB.',
     placeholder: '0', default: 0, min: 0, ...PROMPT_CACHE_LIVE },
   { key: 'prompt_cache_disk_critical_free_mib', group: 'memory', block: 'promptCache', advanced: true, kind: 'int', label: 'Critical free space (MiB)',
-    desc: 'Under this free disk the cache turns off until the free space is above the low mark again. 0 is automatic: 5% of the disk.',
+    desc: 'Under this free disk the cache turns off until the free space is above the low mark again. 0 is automatic: 5% of the disk, at most 10 GiB.',
     placeholder: '0', default: 0, min: 0, ...PROMPT_CACHE_LIVE },
 
   // ---- Storage --------------------------------------------------------------

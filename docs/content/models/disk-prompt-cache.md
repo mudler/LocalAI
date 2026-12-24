@@ -100,8 +100,8 @@ The server settings are in Settings > Models in memory > Disk prompt cache, and 
 | `prompt_cache_disk_user_quota_mib` | `prompt_cache_disk_quota_mib` | `0`: automatic | Most disk one user may use. |
 | `prompt_cache_disk_min_tokens` | `prompt_cache_disk_min_tokens` | `1024` | Shortest prompt that is written. |
 | `prompt_cache_disk_shared` | `prompt_cache_disk_shared` | `false` | One cache for all users. |
-| `prompt_cache_disk_low_free_mib` | `prompt_cache_disk_low_free_mib` | `0`: max(15% of the disk, 10 GiB) | Low free-space mark. |
-| `prompt_cache_disk_critical_free_mib` | `prompt_cache_disk_critical_free_mib` | `0`: 5% of the disk | Critical free-space mark. Never above the low mark. |
+| `prompt_cache_disk_low_free_mib` | `prompt_cache_disk_low_free_mib` | `0`: 15% of the disk, between 10 GiB and 50 GiB | Low free-space mark. |
+| `prompt_cache_disk_critical_free_mib` | `prompt_cache_disk_critical_free_mib` | `0`: 5% of the disk, at most 10 GiB | Critical free-space mark. Never above the low mark. |
 
 The automatic size cap is the smaller of 20 GiB and a tenth of the free disk, measured at start. The automatic quota is an equal share of the cap when authentication is on and has more than one user; otherwise there is no quota. Set the quota to `-1` for no quota.
 
@@ -114,8 +114,8 @@ The cache never fills the disk. Every few minutes, and before each write, the ca
 | Free space | State | What happens |
 |---|---|---|
 | Above the low mark | On | The cache works. It may grow up to its cap, and never past the free space over the low mark. |
-| Under the low mark: max(15% of the disk, 10 GiB) | Paused, low disk | Nothing new is written. The oldest entries are deleted until the disk has the low mark free again, or the cache is empty. Not more is deleted than needed. |
-| Under the critical mark: 5% of the disk | Disabled, disk almost full | Nothing is written. The oldest entries are deleted as in the paused state. The server logs one warning. The cache comes back only when the free space is above the low mark again. |
+| Under the low mark: 15% of the disk, between 10 GiB and 50 GiB (so at most 50 GiB) | Paused, low disk | Nothing new is written. The oldest entries are deleted until the disk has the low mark free again, or the cache is empty. Not more is deleted than needed. |
+| Under the critical mark: 5% of the disk, at most 10 GiB | Disabled, disk almost full | Nothing is written. The oldest entries are deleted as in the paused state. The server logs one warning. The cache comes back only when the free space is above the low mark again. |
 
 When the cache and the models are on the same disk, the cache uses the numbers of that disk. So the cache never takes the room that a model download needs.
 
