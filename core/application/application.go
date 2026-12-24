@@ -359,6 +359,11 @@ type Application struct {
 	// Distributed mode services (nil when not in distributed mode)
 	distributed *DistributedServices
 
+	// workers is the worker pool of a single-machine instance
+	// (--accept-workers), nil without it. It is never set together with
+	// distributed.
+	workers *WorkerPool
+
 	// failoverSync shares failover state between frontends; nil in
 	// standalone mode or when it could not start.
 	failoverSync *distsync.Sync
@@ -970,6 +975,41 @@ func (a *Application) Distributed() *DistributedServices {
 	return a.distributed
 }
 
+// Workers returns the worker pool of a single-machine instance that accepts
+// workers (--accept-workers), or nil. It is nil in distributed mode too: there
+// the workers belong to Distributed().
+//
+// Code that must work with workers in both forms asks for the piece it needs
+// (WorkerRegistry, WorkerControl), not for the mode.
+func (a *Application) Workers() *WorkerPool {
+	return a.workers
+}
+
+// WorkerRegistry returns the registry of the workers, of distributed mode or
+// of the worker pool, or nil on an instance with no workers.
+func (a *Application) WorkerRegistry() *nodes.NodeRegistry {
+	switch {
+	case a.distributed != nil:
+		return a.distributed.Registry
+	case a.workers != nil:
+		return a.workers.Registry
+	}
+	return nil
+}
+
+// WorkerControl returns what sends the control verbs to the workers, of
+// distributed mode or of the worker pool, or nil on an instance with no
+// workers.
+func (a *Application) WorkerControl() nodes.NodeControl {
+	switch {
+	case a.distributed != nil:
+		return a.distributed.Unloader
+	case a.workers != nil:
+		return a.workers.Unloader
+	}
+	return nil
+}
+
 // IsDistributed returns true if the application is running in distributed mode.
 func (a *Application) IsDistributed() bool {
 	return a.distributed != nil
@@ -1108,6 +1148,7 @@ func (a *Application) Shutdown() error {
 		// Before the database of a cluster closes: it writes what is left.
 		a.stopWorkerHistory()
 		a.distributed.Shutdown()
+		a.workers.Shutdown()
 		if a.modelLoader != nil {
 			err = errors.Join(err, a.modelLoader.StopAllGRPC())
 		}

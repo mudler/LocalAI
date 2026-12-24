@@ -401,6 +401,13 @@ type ApplicationConfig struct {
 	// Distributed / Horizontal Scaling
 	Distributed DistributedConfig
 
+	// AcceptWorkers turns on the worker pool of a single-machine instance
+	// (--accept-workers): workers join with a join token and take model
+	// loads, with a SQLite registry and no PostgreSQL or NATS. The
+	// application stays single-machine for everything else. Off by default;
+	// read it with WorkerPoolEnabled.
+	AcceptWorkers bool
+
 	// LocalInference is the local_inference setting: disabled or auto. Empty
 	// means not chosen; read it with EffectiveLocalInference.
 	LocalInference string

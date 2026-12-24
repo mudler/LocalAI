@@ -214,6 +214,7 @@ export const SERVER_SETTINGS_CATALOG: readonly ServerSettingEntry[] = [
 
 /** Options without a setting, each with the id of the reason (strings.ts, settingExcluded). */
 export const SERVER_SETTINGS_EXCLUDED: Readonly<Record<string, string>> = {
+  'accept-workers': 'cluster',
   'addons-migrate-host-settings': 'addons-migrate-host-settings',
   'auto-approve-nodes': 'cluster',
   'backend-dev-suffix': 'backend-dev-suffix',
