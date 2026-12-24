@@ -49,6 +49,24 @@ func (s *LocalModelRevisionLifecycle) ApplyConfigRevisions(_ context.Context, tr
 type DistributedModelRevisionLifecycle struct {
 	registry revisionRegistry
 	cleanup  revisionCleanup
+	local    localCopyStopper
+}
+
+// localCopyStopper stops the process that this frontend runs for a model, if
+// it runs one, and nothing else. *model.ModelLoader is one.
+type localCopyStopper interface {
+	StopLocalCopy(modelName string) error
+}
+
+// WithLocalCopies makes a config change also stop the copy of the model that
+// this frontend runs itself (local_inference: auto). The registry knows only
+// worker replicas, so without it that copy keeps serving the old config until
+// something else stops it. Each frontend stops its own copy only.
+func (s *DistributedModelRevisionLifecycle) WithLocalCopies(local localCopyStopper) *DistributedModelRevisionLifecycle {
+	if s != nil {
+		s.local = local
+	}
+	return s
 }
 
 func NewDistributedModelRevisionLifecycle(registry revisionRegistry, cleanup revisionCleanup) *DistributedModelRevisionLifecycle {
@@ -69,5 +87,19 @@ func (s *DistributedModelRevisionLifecycle) ApplyConfigRevisions(ctx context.Con
 	if err != nil {
 		return 0, fmt.Errorf("advance model config revisions: %w", err)
 	}
-	return s.cleanup.Cleanup(ctx, quarantined, false), nil
+	pending := s.cleanup.Cleanup(ctx, quarantined, false)
+	if s.local == nil {
+		return pending, nil
+	}
+	seen := make(map[string]struct{}, len(transitions))
+	for _, transition := range transitions {
+		if _, exists := seen[transition.ModelName]; exists {
+			continue
+		}
+		seen[transition.ModelName] = struct{}{}
+		if err := s.local.StopLocalCopy(transition.ModelName); err != nil {
+			pending++
+		}
+	}
+	return pending, nil
 }

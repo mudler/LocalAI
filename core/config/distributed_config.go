@@ -327,6 +327,18 @@ var EnableDistributedRequireAuth = func(o *ApplicationConfig) {
 	o.Distributed.RequireAuth = true
 }
 
+// WorkerRegistrationNeedsSecret reports whether a worker must prove who it is
+// to register: with a join token, the registration token or its own
+// credential. It is true whenever authentication is off. No account protects
+// such a frontend, so a registration with no proof would let anyone who
+// reaches the port join as a worker.
+//
+// A frontend with authentication keeps what it always did: it is open when
+// it has no registration token, and says so in its log.
+func (o *ApplicationConfig) WorkerRegistrationNeedsSecret() bool {
+	return !o.Auth.Enabled
+}
+
 // RegistrationAuthRequired reports whether an empty registration token must be
 // treated as a fatal misconfiguration — the granular flag or the umbrella.
 func (c DistributedConfig) RegistrationAuthRequired() bool {

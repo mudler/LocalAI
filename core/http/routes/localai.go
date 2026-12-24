@@ -421,13 +421,13 @@ func RegisterLocalAIRoutes(router *echo.Echo,
 	router.GET("/api/backend-traces", localai.GetBackendTracesEndpoint(), adminMiddleware)
 	router.GET("/api/backend-traces/:id", localai.GetBackendTraceEndpoint(), adminMiddleware)
 	router.POST("/api/backend-traces/clear", localai.ClearBackendTracesEndpoint(), adminMiddleware)
-	// Backend logs — standalone only (distributed mode uses node-proxied routes)
-	if !appConfig.Distributed.Enabled {
-		router.GET("/api/backend-logs", localai.ListBackendLogsEndpoint(ml), adminMiddleware)
-		router.GET("/api/backend-logs/:modelId", localai.GetBackendLogsEndpoint(ml), adminMiddleware)
-		router.POST("/api/backend-logs/:modelId/clear", localai.ClearBackendLogsEndpoint(ml), adminMiddleware)
-		router.GET("/ws/backend-logs/:modelId", localai.BackendLogsWebSocketEndpoint(ml), adminMiddleware)
-	}
+	// The logs of the backends that this process started. A distributed
+	// frontend serves them too: with local_inference set to auto it can run a
+	// model itself. The logs of a worker are on the node routes.
+	router.GET("/api/backend-logs", localai.ListBackendLogsEndpoint(ml), adminMiddleware)
+	router.GET("/api/backend-logs/:modelId", localai.GetBackendLogsEndpoint(ml), adminMiddleware)
+	router.POST("/api/backend-logs/:modelId/clear", localai.ClearBackendLogsEndpoint(ml), adminMiddleware)
+	router.GET("/ws/backend-logs/:modelId", localai.BackendLogsWebSocketEndpoint(ml), adminMiddleware)
 
 	// Score (logprob over candidate continuations) — admin-only smoke-test
 	// surface for the gRPC Score primitive. Production consumers should
@@ -442,31 +442,7 @@ func RegisterLocalAIRoutes(router *echo.Echo,
 
 	// Agent discovery endpoint
 	router.GET("/.well-known/localai.json", func(c echo.Context) error {
-		monitoringRoutes := map[string]string{
-			"metrics":              "/metrics",
-			"backend_monitor":      "/backend/monitor",
-			"backend_shutdown":     "/backend/shutdown",
-			"backend_load":         "/backend/load",
-			"system":               "/system",
-			"version":              "/version",
-			"traces":               "/api/traces",
-			"traces_summary":       "/api/traces/summary",
-			"trace":                "/api/traces/:id",
-			"traces_clear":         "/api/traces/clear",
-			"backend_traces":       "/api/backend-traces",
-			"backend_trace":        "/api/backend-traces/:id",
-			"backend_traces_clear": "/api/backend-traces/clear",
-		}
-		if !appConfig.Distributed.Enabled {
-			monitoringRoutes["backend_logs"] = "/api/backend-logs"
-			monitoringRoutes["backend_logs_model"] = "/api/backend-logs/:modelId"
-			monitoringRoutes["backend_logs_clear"] = "/api/backend-logs/:modelId/clear"
-			monitoringRoutes["backend_logs_ws"] = "/ws/backend-logs/:modelId"
-		} else {
-			monitoringRoutes["node_backend_logs"] = "/api/nodes/:id/backend-logs"
-			monitoringRoutes["node_backend_logs_model"] = "/api/nodes/:id/backend-logs/:modelId"
-			monitoringRoutes["node_backend_logs_ws"] = "/ws/nodes/:id/backend-logs/:modelId"
-		}
+		monitoringRoutes := discoveryMonitoringRoutes(appConfig.Distributed.Enabled)
 		return c.JSON(200, map[string]any{
 			"version": internal.PrintableVersion(),
 			// Flat endpoint list for backwards compatibility
@@ -725,4 +701,35 @@ func UpgradeRunDepsFor(app *application.Application) localai.UpgradeRunDeps {
 			return addonendpoints.RunPrincipal(c, app.AuthDB(), app.AddonOwnershipMode())
 		},
 	}
+}
+
+// discoveryMonitoringRoutes lists the monitoring routes of the discovery
+// document. The logs of the backends of this process are on every instance.
+// A distributed frontend also has the logs of its workers.
+func discoveryMonitoringRoutes(distributed bool) map[string]string {
+	routes := map[string]string{
+		"metrics":              "/metrics",
+		"backend_monitor":      "/backend/monitor",
+		"backend_shutdown":     "/backend/shutdown",
+		"backend_load":         "/backend/load",
+		"system":               "/system",
+		"version":              "/version",
+		"traces":               "/api/traces",
+		"traces_summary":       "/api/traces/summary",
+		"trace":                "/api/traces/:id",
+		"traces_clear":         "/api/traces/clear",
+		"backend_traces":       "/api/backend-traces",
+		"backend_trace":        "/api/backend-traces/:id",
+		"backend_traces_clear": "/api/backend-traces/clear",
+		"backend_logs":         "/api/backend-logs",
+		"backend_logs_model":   "/api/backend-logs/:modelId",
+		"backend_logs_clear":   "/api/backend-logs/:modelId/clear",
+		"backend_logs_ws":      "/ws/backend-logs/:modelId",
+	}
+	if distributed {
+		routes["node_backend_logs"] = "/api/nodes/:id/backend-logs"
+		routes["node_backend_logs_model"] = "/api/nodes/:id/backend-logs/:modelId"
+		routes["node_backend_logs_ws"] = "/ws/nodes/:id/backend-logs/:modelId"
+	}
+	return routes
 }

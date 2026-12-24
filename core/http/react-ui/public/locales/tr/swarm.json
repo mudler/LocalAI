@@ -800,5 +800,16 @@
       "never_other": "{{count}} düğüm hiç yapmıyor",
       "review": "Düğüm başına gözden geçir"
     }
+  },
+  "localMachine": {
+    "name": "Bu makine",
+    "running_one": "şu anda {{count}} model çalıştırıyor.",
+    "running_other": "şu anda {{count}} model çalıştırıyor.",
+    "idle": "şu anda model çalıştırmıyor.",
+    "rule": "Bir modeli yalnızca hiçbir worker ona hizmet veremediğinde yükler.",
+    "workers_one": "{{count}} worker içinden {{healthy}} tanesi sağlıklı",
+    "workers_other": "{{count}} worker içinden {{healthy}} tanesi sağlıklı",
+    "noWorkers": "Bağlı worker yok",
+    "openWorkers": "Worker'ları aç"
   }
 }

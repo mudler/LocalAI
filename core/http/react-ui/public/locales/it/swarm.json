@@ -486,6 +486,17 @@
       "review": "Rivedi nodo per nodo"
     }
   },
+  "localMachine": {
+    "name": "Questa macchina",
+    "running_one": "esegue ora {{count}} modello.",
+    "running_other": "esegue ora {{count}} modelli.",
+    "idle": "non esegue alcun modello ora.",
+    "rule": "Carica un modello solo quando nessun worker può servirlo.",
+    "workers_one": "{{healthy}} di {{count}} worker in salute",
+    "workers_other": "{{healthy}} di {{count}} worker in salute",
+    "noWorkers": "Nessun worker collegato",
+    "openWorkers": "Apri i worker"
+  },
   "attention": {
     "connection": "Problema di connessione",
     "connectionFilter": "Problema di connessione",

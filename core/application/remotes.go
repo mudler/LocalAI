@@ -39,7 +39,8 @@ func (a *Application) limitedP2PRemote(cfg config.ModelConfig) bool {
 }
 
 // ModelRevisionLifecycle returns the lifecycle that applies a model config
-// change: local shutdown in standalone mode, the node registry in a cluster.
+// change: local shutdown in standalone mode, the node registry in a cluster,
+// plus the copy that a distributed frontend runs itself.
 // The model routes, the startup wiring and the remotes service share it.
 func (a *Application) ModelRevisionLifecycle() modeladmin.ModelRevisionLifecycle {
 	if a == nil {
@@ -48,7 +49,11 @@ func (a *Application) ModelRevisionLifecycle() modeladmin.ModelRevisionLifecycle
 	if a.distributed == nil {
 		return modeladmin.NewLocalModelRevisionLifecycle(a.ModelLoader())
 	}
-	return modeladmin.NewDistributedModelRevisionLifecycle(a.distributed.Registry, a.distributed.ModelCleanup)
+	// The registry knows only worker replicas. With local_inference set to
+	// auto this frontend can run a model itself, and that copy must restart
+	// on a config change too.
+	return modeladmin.NewDistributedModelRevisionLifecycle(a.distributed.Registry, a.distributed.ModelCleanup).
+		WithLocalCopies(a.ModelLoader())
 }
 
 // startRemotes builds the remotes service, installs it as the source

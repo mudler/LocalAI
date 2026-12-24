@@ -1495,6 +1495,16 @@
     "help": "A list of models to load into memory at startup"
   },
   {
+    "flag": "local-inference",
+    "env": [
+      "LOCALAI_LOCAL_INFERENCE"
+    ],
+    "type": "string",
+    "group": "distributed",
+    "help": "Distributed mode: whether this frontend may run a model itself. disabled (the default): never, a request that no worker can serve gets 503. auto: workers first; this frontend loads a model only when no worker node is healthy and no scheduling rule governs the model, and only if the backend is installed on it. Can also be changed at runtime with the local_inference setting.",
+    "runtimeKey": "local_inference"
+  },
+  {
     "flag": "localai-config-dir",
     "env": [
       "LOCALAI_CONFIG_DIR"

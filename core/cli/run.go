@@ -293,6 +293,7 @@ type RunCMD struct {
 
 	// Distributed / Horizontal Scaling
 	Distributed                  bool   `env:"LOCALAI_DISTRIBUTED" default:"false" help:"Enable distributed mode (requires PostgreSQL; NATS is optional)" group:"distributed"`
+	LocalInference               string `env:"LOCALAI_LOCAL_INFERENCE" help:"Distributed mode: whether this frontend may run a model itself. disabled (the default): never, a request that no worker can serve gets 503. auto: workers first; this frontend loads a model only when no worker node is healthy and no scheduling rule governs the model, and only if the backend is installed on it. Can also be changed at runtime with the local_inference setting." group:"distributed"`
 	InstanceID                   string `env:"LOCALAI_INSTANCE_ID" help:"Unique instance ID for distributed mode (auto-generated UUID if empty)" group:"distributed"`
 	PeerAddress                  string `env:"LOCALAI_PEER_ADDRESS" help:"host:port at which the other frontends dial this one to reach a worker tunnel it holds (found from the route to the database if empty)" group:"distributed"`
 	PeerTLS                      bool   `env:"LOCALAI_PEER_TLS" default:"false" help:"dial the other frontends over wss; they must sit behind TLS at the address they publish. On when this frontend serves the API over TLS (--tls-cert, --tls-self-signed). Without either, the peer link, which carries the credential of this replica and relayed requests, is clear text" group:"distributed"`
@@ -780,6 +781,12 @@ func (r *RunCMD) Run(ctx *cliContext.Context) (result error) {
 	}
 	if !r.DistributedPrefixCache {
 		opts = append(opts, config.DisablePrefixCache)
+	}
+	if r.LocalInference != "" {
+		if err := config.ValidateLocalInference(r.LocalInference); err != nil {
+			return err
+		}
+		opts = append(opts, config.WithLocalInference(r.LocalInference))
 	}
 	if !r.DistributedDiskHeadroomCheck {
 		opts = append(opts, config.DisableDiskHeadroomCheck)

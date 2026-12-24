@@ -408,6 +408,10 @@ type ApplicationConfig struct {
 	// Distributed / Horizontal Scaling
 	Distributed DistributedConfig
 
+	// LocalInference is the local_inference setting: disabled or auto. Empty
+	// means not chosen; read it with EffectiveLocalInference.
+	LocalInference string
+
 	// ExposeNodeHeader, when true, activates middleware.ExposeNodeHeader on
 	// the inference routes (OpenAI chat/completions/embeddings, Anthropic
 	// /v1/messages, Ollama /api/chat,/api/generate,/api/embed). The

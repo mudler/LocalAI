@@ -32,6 +32,7 @@ import RunningModels from '../components/swarm/RunningModels'
 import DaysHistory from '../components/swarm/DaysHistory'
 import WorkerRoster from '../components/swarm/WorkerRoster'
 import SplitWorkers from '../components/swarm/SplitWorkers'
+import ThisMachineLine from '../components/swarm/ThisMachineLine'
 import { SplitCallout, SplitDialogs } from '../components/swarm/SplitParts'
 import Icon from '../components/Icon'
 import './swarm.css'
@@ -357,6 +358,7 @@ export default function Nodes() {
             </div>
           )}
 
+          <ThisMachineLine settings={clusterSettings} />
           <div className="wk-roster">
             <WorkerRoster
               rows={pagination.items}

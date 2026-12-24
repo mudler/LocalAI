@@ -800,5 +800,16 @@
       "never_other": "{{count}} 个从不执行",
       "review": "按节点查看"
     }
+  },
+  "localMachine": {
+    "name": "本机",
+    "running_one": "当前运行 {{count}} 个模型。",
+    "running_other": "当前运行 {{count}} 个模型。",
+    "idle": "当前未运行模型。",
+    "rule": "仅当没有工作节点能够提供模型时，本机才加载模型。",
+    "workers_one": "{{count}} 个工作节点中 {{healthy}} 个健康",
+    "workers_other": "{{count}} 个工作节点中 {{healthy}} 个健康",
+    "noWorkers": "没有已连接的工作节点",
+    "openWorkers": "打开工作节点"
   }
 }

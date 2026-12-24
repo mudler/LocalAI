@@ -67,6 +67,18 @@ func unloadRemote(ctx context.Context, u RemoteModelUnloader, s string, force bo
 // Callers serialize this operation per model, never with the global loader
 // mutex, so a faulty backend cannot stall unrelated model lifecycle work.
 func (ml *ModelLoader) deleteProcess(ctx context.Context, s string, force bool) error {
+	return ml.deleteProcessScoped(ctx, s, force, false)
+}
+
+// deleteLocalProcess is the graceful deleteProcess for the copy of a model
+// that this frontend runs while workers serve the model too. It stops the
+// process of this frontend and nothing else: no worker replica is unloaded,
+// and the unload hooks do not run, because the model stays in service.
+func (ml *ModelLoader) deleteLocalProcess(ctx context.Context, s string) error {
+	return ml.deleteProcessScoped(ctx, s, false, true)
+}
+
+func (ml *ModelLoader) deleteProcessScoped(ctx context.Context, s string, force, localOnly bool) error {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -81,8 +93,15 @@ func (ml *ModelLoader) deleteProcess(ctx context.Context, s string, force bool) 
 	hooks := append([]ModelUnloadHook(nil), ml.onUnloadHooks...)
 	remoteUnloader := ml.remoteUnloader
 	ml.mu.Unlock()
+	if localOnly {
+		hooks = nil
+		remoteUnloader = nil
+	}
 
 	model, ok := store.Get(s)
+	if localOnly && (!ok || model.Process() == nil) {
+		return nil
+	}
 	if !ok {
 		// A local-store miss is not proof the model is unloaded. In
 		// distributed mode the model runs on a worker and the authoritative

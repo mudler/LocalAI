@@ -87,7 +87,9 @@ func (ml *ModelLoader) grpcModel(backend string, o *Options) func(string, string
 		ml.mu.Lock()
 		router := ml.modelRouter
 		ml.mu.Unlock()
-		if router != nil {
+		// A load marked local skips the router: Load already asked it, and it
+		// answered that no worker can serve the model (ErrFallbackLocal).
+		if router != nil && !o.localPlacement {
 			xlog.Info("Routing model to remote node via ModelRouter", "modelID", modelID, "backend", backend)
 			// This measures the callback, not transport or worker execution.
 			end := diagnostics.Begin(o.context, diagnostics.PhaseModelRouterCallback)
@@ -380,7 +382,7 @@ func (ml *ModelLoader) backendLoader(opts ...Option) (client grpc.Backend, err e
 	if modelFileName == "" {
 		modelFileName = o.model
 	}
-	model, err := ml.loadModelWithFileContext(o.context, o.modelID, o.model, modelFileName, ml.grpcModel(backend, o))
+	model, err := ml.loadModelWithFileContext(o.context, o.modelID, o.model, modelFileName, ml.grpcModel(backend, o), o.localPlacement)
 	if err != nil {
 		var waitCanceled *loadWaitCanceledError
 		if errors.As(err, &waitCanceled) {
@@ -529,6 +531,36 @@ func (ml *ModelLoader) updateModelLastUsed(m *Model) {
 	ml.wd.UpdateLastUsed(m.address)
 }
 
+// backendRunsHere reports whether this machine can start the backend that o
+// names: it is installed as a file. A backend with no name, or one that is
+// only an address, never counts. A distributed frontend installs backends on
+// its workers, so most frontends have none.
+func (ml *ModelLoader) backendRunsHere(o *Options) bool {
+	if o.backendString == "" {
+		return false
+	}
+	uri := ml.GetAllExternalBackends(o)[CanonicalBackend(o.backendString)]
+	if uri == "" {
+		return false
+	}
+	fi, err := os.Stat(uri)
+	return err == nil && !fi.IsDir()
+}
+
+// checkLoaded is CheckIsLoaded for Load. For a local load on a distributed
+// frontend only a model with a process of this frontend counts: the stub of
+// a worker replica is not a model that this machine serves.
+func (ml *ModelLoader) checkLoaded(modelID string, local bool) *Model {
+	if local && !ml.hasLocalProcess(modelID) {
+		return nil
+	}
+	m := ml.CheckIsLoaded(modelID)
+	if local && (m == nil || m.Process() == nil) {
+		return nil
+	}
+	return m
+}
+
 func (ml *ModelLoader) Load(opts ...Option) (grpc.Backend, error) {
 	o := NewOptions(opts...)
 	diagnostics.Mark(o.context, diagnostics.PhaseModelInit)
@@ -553,22 +585,36 @@ func (ml *ModelLoader) Load(opts ...Option) (grpc.Backend, error) {
 	// TODO(distributed-cache): see LoadModel for the rotating-replica-cache
 	// integration point that would let hot paths skip the per-request DB
 	// round-trip without giving up the shared PickBestReplica policy.
+	// local is true for a load that the router sent back to this machine.
+	local := false
 	if distributed {
 		client, err := ml.backendLoader(opts...)
-		if err != nil {
+		if err == nil {
+			if m := ml.CheckIsLoaded(o.modelID); m != nil && m.Process() == nil {
+				client = newConnectionEvictingClient(client, o.modelID, func() {
+					ml.evictRemoteStub(o.modelID)
+				})
+			}
+			return client, nil
+		}
+		// The router decides alone whether this machine may serve the model
+		// (ErrFallbackLocal). A frontend that has no runnable backend for it
+		// returns the router error as is, so the client still gets the answer
+		// of the cluster (503 and Retry-After) and not "backend not found".
+		if !errors.Is(err, ErrFallbackLocal) || !ml.backendRunsHere(o) {
 			return nil, err
 		}
-		if m := ml.CheckIsLoaded(o.modelID); m != nil && m.Process() == nil {
-			client = newConnectionEvictingClient(client, o.modelID, func() {
-				ml.evictRemoteStub(o.modelID)
-			})
-		}
-		return client, nil
+		// From here the load is a single-node load: the limits, the group
+		// exclusivity, the wait for room, the failure cooldown and the
+		// per-model coalescing below all apply to it.
+		xlog.Info("No worker can serve the model, loading it on this machine", "modelID", o.modelID)
+		opts = append(opts, withLocalPlacement())
+		local = true
 	}
 
 	// Return earlier if we have a model already loaded
 	// (avoid looping through all the backends)
-	if m := ml.CheckIsLoaded(o.modelID); m != nil {
+	if m := ml.checkLoaded(o.modelID, local); m != nil {
 		xlog.Debug("Model already loaded", "model", o.modelID)
 		// Update last used time for LRU tracking
 		ml.updateModelLastUsed(m)

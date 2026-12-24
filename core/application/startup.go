@@ -386,7 +386,18 @@ func New(opts ...config.AppOption) (*Application, error) {
 		// Uses NATS to tell serve-backend nodes to Free + kill their backend process
 		application.modelLoader.SetRemoteUnloader(distSvc.Unloader)
 		// Wire ModelRouter so grpcModel() delegates to SmartRouter in distributed mode
-		application.modelLoader.SetModelRouter(distSvc.ModelAdapter.AsModelRouter())
+		// The placement is read on every load from the live config, so the
+		// local_inference setting needs no restart. The default is disabled:
+		// the frontend never runs a model itself.
+		placement := func() model.Placement {
+			p, err := model.ParsePlacement(application.ApplicationConfig().EffectiveLocalInference())
+			if err != nil {
+				return model.PlacementDisabled
+			}
+			return p
+		}
+		application.modelLoader.SetModelRouter(nodes.NewFusedRouter(
+			distSvc.ModelAdapter.AsModelRouter(), placement, nodes.NoWorkerCanServe(distSvc.Registry)))
 		// Wire DistributedModelStore so shutdown/list/watchdog can find remote models
 		distStore := nodes.NewDistributedModelStore(
 			model.NewInMemoryModelStore(),

@@ -242,6 +242,7 @@ export const SERVER_SETTINGS_EXCLUDED: Readonly<Record<string, string>> = {
   'expose-node-header': 'cluster',
   'instance-id': 'cluster',
   'legacy-navigation': 'legacy-navigation',
+  'local-inference': 'cluster',
   'localai-config-dir': 'localai-config-dir',
   'log-dedup-logs': 'log-dedup-logs',
   'model-config-resync-interval': 'cluster',

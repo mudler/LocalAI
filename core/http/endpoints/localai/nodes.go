@@ -231,6 +231,21 @@ type registerOptions struct {
 	// registration, so that a worker that joined with a join token does not need
 	// the registration token.
 	workerToken string
+	// secretRequired refuses a registration that proves nothing.
+	secretRequired bool
+}
+
+// WithRegistrationSecret makes a registration prove who the worker is: a join
+// token, the registration token of the frontend, the own credential of a node
+// that registers again, or a P2P pairing. Without it a frontend that has no
+// registration token accepts any caller, as it always did.
+//
+// The application sets it when authentication is off. No account protects
+// such a frontend, so an open registration there would let anyone who reaches
+// the port join as a worker and receive the requests that are sent to
+// workers.
+func WithRegistrationSecret() RegisterOption {
+	return func(o *registerOptions) { o.secretRequired = true }
 }
 
 // WithJoinTokens lets a worker register with a join token. The limiter may be
@@ -351,8 +366,9 @@ func RegisterNodeEndpoint(registry *nodes.NodeRegistry, expectedToken string, au
 		// uses its peer ID. A worker that registers again uses the own credential
 		// that its first registration gave it. A new worker uses a join token, or
 		// the shared registration token when the frontend has one. A frontend with
-		// neither is open, as it always was. The registration token is for this
-		// step only: no other node route accepts it.
+		// neither is open, as it always was, unless a secret is required
+		// (WithRegistrationSecret). The registration token is for this step only:
+		// no other node route accepts it.
 		var (
 			via      registerVia
 			joinRow  *cluster.JoinToken
@@ -386,6 +402,9 @@ func RegisterNodeEndpoint(registry *nodes.NodeRegistry, expectedToken string, au
 					return c.JSON(http.StatusUnauthorized, nodeError(http.StatusUnauthorized, "invalid registration token"))
 				}
 				via = viaSharedToken
+			case opts.secretRequired:
+				return c.JSON(http.StatusUnauthorized, nodeError(http.StatusUnauthorized,
+					"a join token is required: make one on the Add worker page, or with POST /api/cluster/join-tokens"))
 			default:
 				via = viaOpen
 			}

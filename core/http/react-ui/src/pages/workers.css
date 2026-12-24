@@ -130,6 +130,9 @@
 
 .wk-evict-line { display: flex; align-items: baseline; gap: var(--dk-space-2); margin: var(--dk-space-3) 0 0; font-size: var(--fs-small); color: var(--dk-muted); }
 .wk-evict-line strong { color: var(--dk-text); font-weight: 600; }
+/* The frontend itself, above the roster: one line, since it is not a worker. */
+.wk-machine-line { display: flex; align-items: baseline; gap: var(--dk-space-2); margin: 0 0 var(--dk-space-3); font-size: var(--fs-small); color: var(--dk-muted); }
+.wk-machine-line strong { color: var(--dk-text); font-weight: 600; }
 /* The split workers of a single install keep their card without padding. */
 .sw-roster.dk-card { padding: 0; }
 .sw-roster { overflow: hidden; }
