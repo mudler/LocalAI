@@ -518,6 +518,9 @@
     "more": "Showing {{shown}} of {{total}} nodes."
   },
   "sheet": {
+    "replace": "Replace rule",
+    "editExisting": "Edit that rule",
+    "exists": "{{name}} already has a rule. Saving replaces its labels, replica counts and routing.",
     "newTitle": "New rule",
     "editTitle": "Edit rule",
     "desc": "Choose the model, how many replicas, and where.",

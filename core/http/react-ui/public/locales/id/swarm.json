@@ -725,6 +725,9 @@
     "more": "Menampilkan {{shown}} dari {{total}} node."
   },
   "sheet": {
+    "replace": "Ganti aturan",
+    "editExisting": "Ubah aturan itu",
+    "exists": "{{name}} sudah punya aturan. Menyimpan akan mengganti label, jumlah replika, dan perutean aturan itu.",
     "newTitle": "Aturan baru",
     "editTitle": "Edit aturan",
     "desc": "Pilih model, jumlah replika, dan lokasinya.",

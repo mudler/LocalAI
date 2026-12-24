@@ -7,7 +7,7 @@ import { rulePlan } from '../../utils/swarm'
 import { draftFromRule, draftReducer, draftToConfig, isDraftValid, MODES } from '../../utils/ruleDraft'
 import Icon from '../Icon'
 import SideSheet from '../SideSheet'
-import { Button, Segmented } from '../ui'
+import { Button, Callout, Segmented } from '../ui'
 
 function Presets({ value, onChange, presets, label }) {
   return (
@@ -57,7 +57,10 @@ export function RulePreview({ draft, nodes }) {
 //
 //   initial   the rule being edited, or a starting draft for a new one
 //   editing   true when `initial` is a saved rule (its model is then fixed)
-export default function RuleSheet({ initial, editing, labels, aliases, nodes, onSave, onClose }) {
+//   rules     the saved rules: a model has one, so a new rule for such a model
+//             replaces it, which the sheet says
+//   onEdit    opens a saved rule in place of the new one
+export default function RuleSheet({ initial, editing, labels, aliases, nodes, rules, onEdit, onSave, onClose }) {
   const { t } = useTranslation('swarm')
   const [draft, dispatch] = useReducer(draftReducer, initial, draftFromRule)
   const [saving, setSaving] = useState(false)
@@ -65,6 +68,7 @@ export default function RuleSheet({ initial, editing, labels, aliases, nodes, on
   const { mode, modelName, selector, minReplicas, maxReplicas, routePolicy, balanceAbs, balanceRel, minPrefix } = draft
   const hasSelector = Object.keys(selector).length > 0
   const aliasTarget = (aliases || {})[modelName]
+  const existing = editing ? null : (rules || []).find(rule => rule.model_name === modelName)
   // One config, read by the preview and sent by Save.
   const config = draftToConfig(draft)
 
@@ -88,7 +92,7 @@ export default function RuleSheet({ initial, editing, labels, aliases, nodes, on
       footer={(
         <>
           <Button onClick={onClose}>{t('actions.cancel')}</Button>
-          <Button variant="primary" disabled={!isDraftValid(draft)} busy={saving} onClick={submit}>{t('sheet.save')}</Button>
+          <Button variant="primary" disabled={!isDraftValid(draft)} busy={saving} onClick={submit}>{existing ? t('sheet.replace') : t('sheet.save')}</Button>
         </>
       )}
     >
@@ -105,6 +109,15 @@ export default function RuleSheet({ initial, editing, labels, aliases, nodes, on
           <span className="sw-hint"><Icon name="link" /> {t('sheet.aliasNote', { name: modelName, target: aliasTarget })}</span>
         )}
       </div>
+
+      {existing && (
+        <Callout
+          tone="warn" role="alert" testId="rule-exists"
+          actions={<Button size="sm" onClick={() => onEdit(existing)}>{t('sheet.editExisting')}</Button>}
+        >
+          {t('sheet.exists', { name: modelName })}
+        </Callout>
+      )}
 
       <div className="dk-field">
         <span className="dk-label" id="sw-mode-label">{t('sheet.how')}</span>

@@ -7,7 +7,9 @@ export const UNDO_WINDOW_MS = 10000
 // server until the window ends, so Undo is not a second call: the first was
 // never made.
 //
-//   run       the real call, given the key it was scheduled under
+//   run       the real call, given the key it was scheduled under. When the
+//             page itself goes away it also gets { keepalive: true }, which a
+//             request needs to outlive the document.
 //
 // Several actions can wait at once, each under its own key. Leaving the page
 // runs the ones still waiting, because the person asked for them.
@@ -36,9 +38,20 @@ export function useDelayedAction(run, ms = UNDO_WINDOW_MS) {
   const cancel = useCallback((key) => settle(key, false), [settle])
   const flush = useCallback((key) => settle(key, true), [settle])
 
+  // A reload or a closed tab does not unmount, so it has its own event.
   useEffect(() => {
     const live = timers.current
+    const onPageHide = () => {
+      for (const [key, entry] of [...live]) {
+        clearTimeout(entry.timer)
+        live.delete(key)
+        setWaiting(prev => { const next = { ...prev }; delete next[key]; return next })
+        runRef.current(key, entry.payload, { keepalive: true })
+      }
+    }
+    window.addEventListener('pagehide', onPageHide)
     return () => {
+      window.removeEventListener('pagehide', onPageHide)
       for (const [key, entry] of live) {
         clearTimeout(entry.timer)
         runRef.current(key, entry.payload)

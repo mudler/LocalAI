@@ -725,6 +725,9 @@
     "more": "Affichage de {{shown}} nœuds sur {{total}}."
   },
   "sheet": {
+    "replace": "Remplacer la règle",
+    "editExisting": "Modifier cette règle",
+    "exists": "{{name}} a déjà une règle. L’enregistrement remplace ses labels, ses nombres de répliques et son routage.",
     "newTitle": "Nouvelle règle",
     "editTitle": "Modifier la règle",
     "desc": "Choisissez le modèle, le nombre de réplicas et le lieu.",

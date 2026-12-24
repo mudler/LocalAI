@@ -725,6 +725,9 @@
     "more": "{{shown}} nodi visualizzati su {{total}}."
   },
   "sheet": {
+    "replace": "Sostituisci regola",
+    "editExisting": "Modifica quella regola",
+    "exists": "{{name}} ha già una regola. Il salvataggio sostituisce etichette, numero di repliche e instradamento.",
     "newTitle": "Nuova regola",
     "editTitle": "Modifica regola",
     "desc": "Scegli il modello, il numero di repliche e dove eseguirle.",

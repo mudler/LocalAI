@@ -725,6 +725,9 @@
     "more": "Mostrando {{shown}} de {{total}} nodos."
   },
   "sheet": {
+    "replace": "Sustituir regla",
+    "editExisting": "Editar esa regla",
+    "exists": "{{name}} ya tiene una regla. Al guardar se sustituyen sus etiquetas, número de réplicas y enrutamiento.",
     "newTitle": "Nueva regla",
     "editTitle": "Editar regla",
     "desc": "Elige el modelo, cuántas réplicas y dónde.",

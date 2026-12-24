@@ -518,6 +518,9 @@
     "more": "{{total}} düğümden {{shown}} tanesi gösteriliyor."
   },
   "sheet": {
+    "replace": "Kuralı değiştir",
+    "editExisting": "O kuralı düzenle",
+    "exists": "{{name}} için zaten bir kural var. Kaydetmek etiketlerini, kopya sayılarını ve yönlendirmesini değiştirir.",
     "newTitle": "Yeni kural",
     "editTitle": "Kuralı düzenle",
     "desc": "Modeli, kaç replika olacağını ve nerede çalışacağını seç.",
