@@ -59,7 +59,7 @@ const releaseTimeout = 5 * time.Second
 // is the session that the worker must have. The bulk lane is an addition to it
 // and is held only on the replica that holds the inference lane.
 type Registry struct {
-	reg    *cluster.Registry
+	reg    Ownership
 	selfID string
 
 	mu      sync.Mutex
@@ -95,6 +95,31 @@ type heldTunnel struct {
 // the one that this replica registers in the instances table, because Owner
 // joins a claim against that table to decide if the owner is alive.
 func NewRegistry(reg *cluster.Registry, selfID string) *Registry {
+	return NewRegistryOn(reg, selfID)
+}
+
+// Ownership records which replica holds the tunnel of each worker. A
+// deployment with several frontends keeps it in the node_connections table
+// (*cluster.Registry), where every replica reads it. A single frontend keeps
+// it in memory (*cluster.LocalOwnership): no other process can hold a tunnel,
+// so there is nobody to share the record with.
+//
+// The contract is the one of cluster.Registry: an epoch is unique and is
+// compared for equality only, Release matches the owner and the epoch, and a
+// claim that is not the live one is cluster.ErrNoConnection.
+type Ownership interface {
+	Claim(ctx context.Context, nodeID, ownerID string) (int64, error)
+	Release(ctx context.Context, nodeID, ownerID string, epoch int64) error
+	Owner(ctx context.Context, nodeID string) (string, int64, error)
+}
+
+var (
+	_ Ownership = (*cluster.Registry)(nil)
+	_ Ownership = (*cluster.LocalOwnership)(nil)
+)
+
+// NewRegistryOn is NewRegistry on any record of ownership.
+func NewRegistryOn(reg Ownership, selfID string) *Registry {
 	return &Registry{
 		reg:      reg,
 		selfID:   selfID,
