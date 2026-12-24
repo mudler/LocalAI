@@ -1,0 +1,18 @@
+# Keeps /var/lib/local-ai (models, backends, chats, settings) across reboots
+# and upgrades. Kairos keeps only the paths in PERSISTENT_STATE_PATHS, and
+# /var/lib is not one of them. The path is added after Kairos has merged its
+# own list and the user's bind_mounts (00_rootfs.yaml, rootfs.after), so both
+# stay as they are.
+name: "LocalAI persistent data"
+stages:
+  rootfs.after:
+    - if: '[ -r /run/cos/cos-layout.env ] && [ ! -e /run/cos/live_mode ] && [ ! -e /run/cos/recovery_mode ] && [ ! -e /run/cos/autoreset_mode ] && [ ! -e /run/cos/uki_install_mode ]'
+      name: "Persist /var/lib/local-ai"
+      commands:
+        - |
+          . /run/cos/cos-layout.env
+          case " ${PERSISTENT_STATE_PATHS} " in
+            *" /var/lib/local-ai "*) exit 0 ;;
+          esac
+          sed -i "/^PERSISTENT_STATE_PATHS=/d" /run/cos/cos-layout.env
+          echo "PERSISTENT_STATE_PATHS=\"${PERSISTENT_STATE_PATHS} /var/lib/local-ai\"" >> /run/cos/cos-layout.env

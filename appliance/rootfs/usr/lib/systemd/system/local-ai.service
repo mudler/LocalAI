@@ -1,0 +1,28 @@
+[Unit]
+Description=LocalAI
+Documentation=https://localai.io/docs/
+Wants=network-online.target
+After=network-online.target
+# The live ISO and recovery run from RAM, so they would download models into
+# memory and lose them at the next boot.
+ConditionPathExists=!/run/cos/live_mode
+ConditionPathExists=!/run/cos/recovery_mode
+
+[Service]
+Type=simple
+User=localai
+Group=localai
+SupplementaryGroups=video render
+# /var/lib/local-ai survives reboots and upgrades (/system/oem/90_local-ai.yaml).
+# LocalAI keeps models, backends and its data under the working directory.
+StateDirectory=local-ai
+WorkingDirectory=/var/lib/local-ai
+# LocalAI listens on every address, and refuses to do that without sign-in.
+# The first account to register becomes the administrator.
+Environment=LOCALAI_AUTH=true
+ExecStart=/usr/bin/local-ai run
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

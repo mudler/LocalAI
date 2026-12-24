@@ -1,0 +1,122 @@
+---
+title: "Appliance (ISO)"
+description: "Install LocalAI as the operating system of a machine, from an ISO"
+weight: 75
+keywords: ["appliance", "iso", "kairos", "hadron", "bare metal", "install"]
+---
+
+The appliance turns a whole machine into a LocalAI server. It is an ISO of
+[Kairos](https://kairos.io), an immutable Linux system, on its
+[Hadron](https://github.com/kairos-io/hadron) base, with LocalAI installed and
+started at every boot. Install it on a computer you dedicate to LocalAI: the
+installer erases the disk you choose.
+
+The appliance is for x86-64 (amd64) computers. It boots with Secure Boot turned
+off. The ISO has no GPU drivers yet.
+
+## Download
+
+| Build | Where |
+|---|---|
+| A release | `kairos-hadron-<Hadron version>-core-amd64-generic-<LocalAI version>.iso` and its `.sha256`, assets of the [release](https://github.com/mudler/LocalAI/releases) |
+| The latest master | The **appliance ISO** workflow run of the master commit, in the Actions tab. The ISO is in the run's artifact `local-ai-appliance-<version>-amd64.iso` (you must be signed in to GitHub to download it) |
+| A pull request | The **appliance ISO** run of the pull request, if it changes the appliance |
+
+Check the download. The `.sha256` file names the ISO as `artifacts/<file>`,
+so drop that folder before checking:
+
+```bash
+sed 's| artifacts/| |' kairos-hadron-*.iso.sha256 | sha256sum --check
+```
+
+## Install
+
+1. Write the ISO to a USB stick (for example with `dd` or balenaEtcher), and
+   boot the machine from it with Secure Boot off.
+2. The ISO starts the Kairos installer. Pick the disk and create the user you
+   will log in with on the console or over SSH. See
+   [Kairos installation](https://kairos.io/docs/installation/) for the
+   installer and its options.
+3. When the install ends, remove the stick and boot from the disk.
+
+LocalAI does not run on the live system of the ISO, only on the installed one.
+
+### Unattended install
+
+Kairos reads a cloud-config. This one installs to the first disk without
+asking, and adds a user that logs in with an SSH key:
+
+```yaml
+#cloud-config
+install:
+  auto: true
+  device: /dev/sda
+  poweroff: true
+users:
+  - name: kairos
+    groups: [admin]
+    ssh_authorized_keys:
+      - ssh-ed25519 AAAA... you@example.com
+```
+
+Pass it to the ISO as described in
+[Kairos automated installation](https://kairos.io/docs/installation/automated/),
+or bake it into an ISO you build yourself (see [Build the ISO](#build-the-iso)).
+
+## First start
+
+After the installed system boots, LocalAI listens on port 8080. Open
+`http://<address of the machine>:8080`.
+
+Sign-in is on. **The first account you register becomes the administrator**,
+so create it right after the first boot: until then, anyone who can reach port
+8080 can register it. Later accounts are ordinary users. See
+[Authentication]({{% relref "/administration/authentication" %}}) to change
+registration or to add GitHub or OIDC sign-in.
+
+## The system
+
+| What | Where |
+|---|---|
+| LocalAI | `/usr/bin/local-ai`, run by `local-ai.service` as the user `localai` (in the `video` and `render` groups) |
+| Models, backends, chats, settings | `/var/lib/local-ai`, kept across reboots |
+| Logs | `journalctl -u local-ai.service` |
+| Settings | Environment of `local-ai.service`. Add your own with `sudo systemctl edit local-ai.service`, for example `Environment=LOCALAI_THREADS=8` |
+
+The rest of the system is read-only and comes from the image. To get a newer
+LocalAI, install the newer ISO. Upgrading an installed appliance in place is not
+supported yet.
+
+Audio conversion needs `ffmpeg`, which the appliance does not have yet, so
+non-WAV audio uploads fail.
+
+## Build the ISO
+
+The ISO is built by `.github/workflows/appliance.yml` with Kairos's reusable
+factory workflow. To build it on your machine you need Docker with buildx and
+the static LocalAI binary (`CGO_ENABLED=0`, as the release builds it: Hadron is
+a musl system and has no glibc). A release binary works:
+
+```bash
+mkdir -p /tmp/localai-binary
+curl -fL -o /tmp/localai-binary/local-ai \
+  https://github.com/mudler/LocalAI/releases/download/<version>/local-ai-<version>-linux-amd64
+chmod +x /tmp/localai-binary/local-ai
+
+docker buildx build --load -t local-ai-appliance \
+  --build-context localai-binary=/tmp/localai-binary \
+  -f appliance/Dockerfile .
+```
+
+The build ends with `appliance/check-image.sh`, which fails the build if
+LocalAI, its service or its persistent storage is missing. Then make the ISO
+with [AuroraBoot](https://kairos.io/docs/reference/auroraboot/):
+
+```bash
+mkdir -p build
+docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/build:/output" \
+  quay.io/kairos/auroraboot:latest build-iso --output /output/ docker:local-ai-appliance
+```
+
+Add `-v "$PWD/cloud-config.yaml:/cloud-config.yaml:ro"` and
+`--cloud-config /cloud-config.yaml` to bake a cloud-config into the ISO.
