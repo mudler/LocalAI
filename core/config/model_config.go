@@ -2903,6 +2903,11 @@ func (c *ModelConfig) GuessUsecases(u ModelConfigUsecase) bool {
 			return false
 		}
 	}
+	// An operator may pin a concrete gallery build ("rocm-diffusers",
+	// "cuda12-whisper-development"). It runs the same engine as the meta
+	// backend, so the name checks below compare the meta name.
+	backend := stripBackendVariant(NormalizeBackendName(c.Backend))
+
 	// Backends that are clearly not text-generation
 	nonTextGenBackends := []string{
 		"whisper", "piper", "kokoro",
@@ -2920,7 +2925,7 @@ func (c *ModelConfig) GuessUsecases(u ModelConfigUsecase) bool {
 			if c.TemplateConfig.Chat == "" && c.TemplateConfig.ChatMessage == "" && !c.TemplateConfig.UseTokenizerTemplate {
 				return false
 			}
-			if slices.Contains(nonTextGenBackends, c.Backend) {
+			if slices.Contains(nonTextGenBackends, backend) {
 				return false
 			}
 			if c.Embeddings != nil && *c.Embeddings {
@@ -2932,7 +2937,7 @@ func (c *ModelConfig) GuessUsecases(u ModelConfigUsecase) bool {
 		if c.TemplateConfig.Completion == "" {
 			return false
 		}
-		if slices.Contains(nonTextGenBackends, c.Backend) {
+		if slices.Contains(nonTextGenBackends, backend) {
 			return false
 		}
 	}
@@ -2948,33 +2953,33 @@ func (c *ModelConfig) GuessUsecases(u ModelConfigUsecase) bool {
 	}
 	if (u & FLAG_IMAGE) == FLAG_IMAGE {
 		imageBackends := []string{"diffusers", "stablediffusion", "stablediffusion-ggml"}
-		if !slices.Contains(imageBackends, c.Backend) {
+		if !slices.Contains(imageBackends, backend) {
 			return false
 		}
 
-		if c.Backend == "diffusers" && c.Diffusers.PipelineType == "" {
+		if backend == "diffusers" && c.Diffusers.PipelineType == "" {
 			return false
 		}
 
 	}
 	if (u & FLAG_VIDEO) == FLAG_VIDEO {
 		videoBackends := []string{"diffusers", "stablediffusion", "vllm-omni"}
-		if !slices.Contains(videoBackends, c.Backend) {
+		if !slices.Contains(videoBackends, backend) {
 			return false
 		}
 
-		if c.Backend == "diffusers" && c.Diffusers.PipelineType == "" {
+		if backend == "diffusers" && c.Diffusers.PipelineType == "" {
 			return false
 		}
 
 	}
 	if (u & FLAG_RERANK) == FLAG_RERANK {
-		if c.Backend != "rerankers" && (c.Reranking == nil || !*c.Reranking) {
+		if backend != "rerankers" && (c.Reranking == nil || !*c.Reranking) {
 			return false
 		}
 	}
 	if (u & FLAG_TRANSCRIPT) == FLAG_TRANSCRIPT {
-		if c.Backend != "whisper" {
+		if backend != "whisper" {
 			return false
 		}
 		// whisper models with vad_only option are VAD, not transcription
@@ -2984,7 +2989,7 @@ func (c *ModelConfig) GuessUsecases(u ModelConfigUsecase) bool {
 	}
 	if (u & FLAG_TTS) == FLAG_TTS {
 		ttsBackends := []string{"piper", "transformers-musicgen", "kokoro"}
-		if !slices.Contains(ttsBackends, c.Backend) {
+		if !slices.Contains(ttsBackends, backend) {
 			return false
 		}
 	}
@@ -3005,72 +3010,74 @@ func (c *ModelConfig) GuessUsecases(u ModelConfigUsecase) bool {
 
 	if (u & FLAG_DETECTION) == FLAG_DETECTION {
 		detectionBackends := []string{"rfdetr", "sam3-cpp", "insightface"}
-		if !slices.Contains(detectionBackends, c.Backend) {
+		if !slices.Contains(detectionBackends, backend) {
 			return false
 		}
 	}
 
 	if (u & FLAG_DEPTH) == FLAG_DEPTH {
 		depthBackends := []string{"depth-anything"}
-		if !slices.Contains(depthBackends, c.Backend) {
+		if !slices.Contains(depthBackends, backend) {
 			return false
 		}
 	}
 
 	if (u & FLAG_FORECAST) == FLAG_FORECAST {
 		forecastBackends := []string{"timestral-cpp"}
-		if !slices.Contains(forecastBackends, c.Backend) {
+		if !slices.Contains(forecastBackends, backend) {
 			return false
 		}
 	}
 
 	if (u & FLAG_3D) == FLAG_3D {
 		threeDBackends := []string{"trellis2cpp"}
-		if !slices.Contains(threeDBackends, c.Backend) {
+		if !slices.Contains(threeDBackends, backend) {
 			return false
 		}
 	}
-	if (u&FLAG_3D_ANIMATION) == FLAG_3D_ANIMATION && c.Backend != "kimodocpp" {
+	if (u&FLAG_3D_ANIMATION) == FLAG_3D_ANIMATION && backend != "kimodocpp" {
 		return false
 	}
 
 	if (u & FLAG_FACE_RECOGNITION) == FLAG_FACE_RECOGNITION {
 		faceBackends := []string{"insightface"}
-		if !slices.Contains(faceBackends, c.Backend) {
+		if !slices.Contains(faceBackends, backend) {
 			return false
 		}
 	}
 
 	if (u & FLAG_SPEAKER_RECOGNITION) == FLAG_SPEAKER_RECOGNITION {
 		speakerBackends := []string{"speaker-recognition"}
-		if !slices.Contains(speakerBackends, c.Backend) {
+		if !slices.Contains(speakerBackends, backend) {
 			return false
 		}
 	}
 
 	if (u & FLAG_AUDIO_TRANSFORM) == FLAG_AUDIO_TRANSFORM {
 		audioTransformBackends := []string{"localvqe"}
-		if !slices.Contains(audioTransformBackends, c.Backend) {
+		if !slices.Contains(audioTransformBackends, backend) {
 			return false
 		}
 	}
 
 	if (u & FLAG_SOUND_GENERATION) == FLAG_SOUND_GENERATION {
 		soundGenBackends := []string{"transformers-musicgen", "acestep-cpp", "mock-backend"}
-		if !slices.Contains(soundGenBackends, c.Backend) {
+		if !slices.Contains(soundGenBackends, backend) {
 			return false
 		}
 	}
 
 	if (u & FLAG_TOKENIZE) == FLAG_TOKENIZE {
 		tokenizeCapableBackends := []string{"llama.cpp", "rwkv"}
-		if !slices.Contains(tokenizeCapableBackends, c.Backend) {
+		// Not the normalised name: that would also match "llama-cpp", which
+		// this heuristic does not report as tokenize capable.
+		if !slices.Contains(tokenizeCapableBackends, stripBackendVariant(c.Backend)) {
 			return false
 		}
 	}
 
 	if (u & FLAG_VAD) == FLAG_VAD {
-		if c.Backend != "silero-vad" && c.Backend != "sherpa-onnx" && !(c.Backend == "whisper" && slices.Contains(c.Options, "vad_only")) {
+		if backend != "silero-vad" && backend != "sherpa-onnx" && !(backend == "whisper" && slices.Contains(c.Options, "vad_only")) {
 			return false
 		}
 	}
@@ -3080,7 +3087,7 @@ func (c *ModelConfig) GuessUsecases(u ModelConfigUsecase) bool {
 		// ASR pass; sherpa-onnx pipes pyannote segmentation + speaker
 		// embeddings + clustering. Both surface as a Diarize gRPC.
 		diarizationBackends := []string{"vibevoice-cpp", "sherpa-onnx"}
-		if !slices.Contains(diarizationBackends, c.Backend) {
+		if !slices.Contains(diarizationBackends, backend) {
 			return false
 		}
 	}
@@ -3090,7 +3097,7 @@ func (c *ModelConfig) GuessUsecases(u ModelConfigUsecase) bool {
 		// SoundDetection gRPC. Models without an explicit known_usecases
 		// still surface when they run on one of these backends.
 		soundClassificationBackends := []string{"ced"}
-		if !slices.Contains(soundClassificationBackends, c.Backend) {
+		if !slices.Contains(soundClassificationBackends, backend) {
 			return false
 		}
 	}

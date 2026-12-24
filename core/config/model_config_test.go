@@ -1066,3 +1066,80 @@ var _ = Describe("realtime_audio and pipeline.any_to_any on llama-cpp", func() {
 		Expect(cfg.Pipeline.AnyToAny).To(BeNil())
 	})
 })
+
+var _ = Describe("GuessUsecases with pinned gallery backend variants", func() {
+	template := TemplateConfig{Chat: "chat", ChatMessage: "chat", Completion: "completion"}
+
+	DescribeTable("reports image capability",
+		func(backend string) {
+			c := &ModelConfig{Backend: backend}
+			c.Diffusers.PipelineType = "StableDiffusionPipeline"
+			Expect(c.GuessUsecases(FLAG_IMAGE)).To(BeTrue())
+		},
+		Entry("rocm stablediffusion-ggml", "rocm-stablediffusion-ggml"),
+		Entry("vulkan stablediffusion-ggml development", "vulkan-stablediffusion-ggml-development"),
+		Entry("cuda12 diffusers", "cuda12-diffusers"),
+		Entry("diffusers development", "diffusers-development"),
+		Entry("l4t arm64 diffusers", "cuda13-nvidia-l4t-arm64-diffusers"),
+	)
+
+	DescribeTable("reports video capability",
+		func(backend string) {
+			c := &ModelConfig{Backend: backend}
+			c.Diffusers.PipelineType = "WanPipeline"
+			Expect(c.GuessUsecases(FLAG_VIDEO)).To(BeTrue())
+		},
+		Entry("rocm diffusers", "rocm-diffusers"),
+		Entry("cuda12 diffusers development", "cuda12-diffusers-development"),
+		Entry("cuda13 vllm-omni", "cuda13-vllm-omni"),
+	)
+
+	It("still requires a pipeline type on a diffusers variant", func() {
+		c := &ModelConfig{Backend: "cuda12-diffusers-development"}
+		Expect(c.GuessUsecases(FLAG_IMAGE)).To(BeFalse())
+		Expect(c.GuessUsecases(FLAG_VIDEO)).To(BeFalse())
+	})
+
+	DescribeTable("keeps a non-text-generation variant out of chat and completion",
+		func(backend string) {
+			c := &ModelConfig{Backend: backend, TemplateConfig: template}
+			Expect(c.GuessUsecases(FLAG_CHAT)).To(BeFalse())
+			Expect(c.GuessUsecases(FLAG_COMPLETION)).To(BeFalse())
+		},
+		Entry("rocm stablediffusion-ggml", "rocm-stablediffusion-ggml"),
+		Entry("cuda12 whisper", "cuda12-whisper"),
+		Entry("cpu kokoro development", "cpu-kokoro-development"),
+	)
+
+	DescribeTable("matches the other backend-name checks",
+		func(backend string, usecase ModelConfigUsecase) {
+			c := &ModelConfig{Backend: backend}
+			Expect(c.GuessUsecases(usecase)).To(BeTrue())
+		},
+		Entry("rerank", "cuda12-rerankers", FLAG_RERANK),
+		Entry("transcript", "vulkan-whisper", FLAG_TRANSCRIPT),
+		Entry("TTS", "metal-piper", FLAG_TTS),
+		Entry("VAD", "cpu-silero-vad-development", FLAG_VAD),
+		Entry("diarization", "cuda12-sherpa-onnx", FLAG_DIARIZATION),
+		Entry("3D animation", "cpu-kimodocpp", FLAG_3D_ANIMATION),
+		Entry("audio transform", "vulkan-localvqe", FLAG_AUDIO_TRANSFORM),
+		Entry("tokenize", "rwkv-development", FLAG_TOKENIZE),
+		Entry("tokenize, dotted name", "llama.cpp", FLAG_TOKENIZE),
+	)
+
+	It("matches the vad_only option on a whisper variant", func() {
+		c := &ModelConfig{Backend: "cuda12-whisper", Options: []string{"vad_only"}}
+		Expect(c.GuessUsecases(FLAG_VAD)).To(BeTrue())
+		Expect(c.GuessUsecases(FLAG_TRANSCRIPT)).To(BeFalse())
+	})
+
+	DescribeTable("reports the same tokenize capability for llama-cpp builds as for llama-cpp",
+		func(backend string) {
+			c := &ModelConfig{Backend: backend}
+			Expect(c.GuessUsecases(FLAG_TOKENIZE)).To(BeFalse())
+		},
+		Entry("meta name", "llama-cpp"),
+		Entry("pinned build", "cuda12-llama-cpp"),
+		Entry("separate engine", "cpu-ik-llama-cpp"),
+	)
+})
