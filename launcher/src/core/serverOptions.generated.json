@@ -1491,7 +1491,7 @@
     ],
     "type": "string",
     "group": "distributed",
-    "help": "Where models run when worker nodes exist: auto (workers first, this machine only when no worker is eligible; the default), disabled (never on this machine) or preferred (this machine first, workers take the overflow). Can also be changed at runtime.",
+    "help": "Distributed mode: whether this frontend may run a model itself. disabled (the default): never, a request that no worker can serve gets 503. auto: workers first; this frontend loads a model only when no worker node is healthy and no scheduling rule governs the model, and only if the backend is installed on it. Can also be changed at runtime with the local_inference setting.",
     "runtimeKey": "local_inference"
   },
   {

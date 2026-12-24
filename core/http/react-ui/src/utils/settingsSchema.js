@@ -22,6 +22,8 @@
 //                      runtime-settings.md, the page's own hint)
 //             none      the code does not say, so the page says nothing
 //   note     what applying does, only where the handler says it
+//   cluster  true for a setting that acts only on a distributed frontend. The
+//            page leaves it out on a single install, where it would do nothing.
 
 export const GROUPS = [
   { id: 'memory', label: 'Models in memory', hint: 'When models stop, what gets evicted, GPU budget', icon: 'memory' },
@@ -490,9 +492,9 @@ export const FIELDS = [
     desc: 'Reject worker nodes that lack free space for the model, at scheduling time instead of partway through staging. Free space is measured on each worker and compared with the model size plus a small margin. Off restores selection that ignores free disk; the check still runs and warns when it would have rejected every node.',
     default: true, fallback: true, apply: 'live' },
 
-  { key: 'local_inference', group: 'swarm', was: 'distributed', kind: 'select', options: ['auto', 'disabled', 'preferred'], label: 'Inference placement',
-    desc: 'Where models run when worker nodes are registered. auto: on workers first, on this machine only when no worker is eligible (with no workers, models run here). disabled: never on this machine; a request that no worker can serve fails with 503. preferred: on this machine first, workers take the overflow. Takes effect on the next model load. Instances started with --distributed stay on disabled until you change this.',
-    default: 'auto', fallback: 'auto', emptyIsDefault: true, apply: 'live' },
+  { key: 'local_inference', group: 'swarm', was: 'distributed', kind: 'select', options: ['disabled', 'auto'], label: 'Local fallback', cluster: true,
+    desc: 'Whether this frontend may run a model itself. disabled: never; a request that no worker can serve fails with 503. auto: workers first; the frontend loads a model only when no worker node is healthy and no scheduling rule governs the model, and only if the backend is installed on the frontend. Its own model limits apply. Takes effect on the next model load.',
+    default: 'disabled', fallback: 'disabled', emptyIsDefault: true, apply: 'live' },
 
   // ---- Look and feel -------------------------------------------------------
   { key: 'instance_name', group: 'look', was: 'branding', kind: 'text', label: 'Instance Name',
