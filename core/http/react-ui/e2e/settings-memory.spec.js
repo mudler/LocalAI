@@ -218,7 +218,7 @@ test('a note that was not read cannot be edited, and a retry reads it', async ({
     if (fail && route.request().method() === 'GET') return route.fulfill({ status: 500, json: { error: { message: 'disk is busy' } } })
     return route.fallback()
   })
-  await group(page, 'notes-user').getByRole('button', { name: 'home.md', exact: true }).click()
+  await group(page, 'notes-user:').getByRole('button', { name: 'home.md', exact: true }).click()
   await expect(page.getByTestId('memory-read-error')).toContainText('disk is busy')
   await expect(page.getByTestId('memory-text')).toHaveCount(0)
   await expect(page.getByTestId('memory-edit')).toHaveCount(0)
@@ -234,7 +234,7 @@ test('a note that was read only in part is shown with a notice and no editor', a
   await page.route('**/api/chats/files/content*', route => route.fulfill({
     status: 206, contentType: 'text/plain', headers: { 'Content-Range': 'bytes 0-4/2000000' }, body: 'Rome,',
   }))
-  await group(page, 'notes-user').getByRole('button', { name: 'home.md', exact: true }).click()
+  await group(page, 'notes-user:').getByRole('button', { name: 'home.md', exact: true }).click()
   await expect(page.getByTestId('memory-too-large')).toBeVisible()
   await expect(page.getByTestId('memory-edit')).toHaveCount(0)
 })
