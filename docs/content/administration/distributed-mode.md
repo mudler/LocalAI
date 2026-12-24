@@ -190,6 +190,18 @@ The scheduler is still asked first on every request. When a worker can serve the
 
 If you change the setting back to `disabled`, a copy that already runs on the frontend is no longer used. It stays loaded until a worker serves the model, the watchdog or the model limit stops it, or you stop the model.
 
+What applies to a copy that the frontend runs:
+
+- A change of the model configuration stops the copy, so that the next request loads it with the new configuration. Each frontend stops its own copy.
+- Its output is on `GET /api/backend-logs` and `GET /api/backend-logs/:modelId` of that frontend. The logs of a worker stay on `/api/nodes/:id/backend-logs`.
+- The **Workers** page shows a line "This machine" above the workers, with the number of models that the frontend runs now. The frontend is not a node: it has no row, and you cannot drain, label or remove it.
+
+Limits to know:
+
+- Backend install, upgrade and delete go to the workers, never to the frontend. A backend must already be on the disk of the frontend, for example in its image.
+- When the watchdog or the model limit stops a copy on the frontend, the replicas of that model on the workers are unloaded too.
+- A frontend does not see the copy that another frontend runs. `POST /backend/shutdown` stops the copy of the frontend that answers, and the worker replicas.
+
 ### Add-ons
 
 Every `local-ai run` process is its own add-on owner by default. With several
