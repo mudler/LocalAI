@@ -1,4 +1,7 @@
-# llama.cpp patches
+# oh-my-llama.cpp
+
+LocalAI's pimped llama.cpp backend: upstream llama.cpp with our patches, kept close to upstream.
+Credit goes to llama.cpp and to the authors of the upstream pull requests we carry.
 
 The backend pins `LLAMA_VERSION` in `Makefile` to llama.cpp commit
 `a1798caa4710c4e0a59bdad63f2e8aae69e1b65f`. Before the build, `prepare.sh`
