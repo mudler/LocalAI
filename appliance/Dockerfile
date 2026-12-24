@@ -6,12 +6,13 @@
 # The LocalAI binary comes from the named build context `localai-binary`, an
 # image or directory with the static binary at /local-ai. CI passes the binary
 # it built from the same commit.
-ARG BASE_IMAGE=ghcr.io/kairos-io/hadron:v0.8.2@sha256:c69536f0d7b07f73a35746c4de870757aa30aee1015d784da65cb58f5fa4a0d9
-ARG KAIROS_INIT_IMAGE=quay.io/kairos/kairos-init:v4.9.3@sha256:0fee48fe520f6ed5db04717765f72410830e331a3c0d83f79db8240dd75e0e21
+#
+# Both images are written out in FROM so Dependabot keeps their tags and digests
+# current (.github/dependabot.yml). appliance.yml reads the Hadron image from
+# the FROM line below and passes the same one to the factory as base_image.
+FROM quay.io/kairos/kairos-init:v4.9.3@sha256:0fee48fe520f6ed5db04717765f72410830e331a3c0d83f79db8240dd75e0e21 AS kairos-init
 
-FROM ${KAIROS_INIT_IMAGE} AS kairos-init
-
-FROM ${BASE_IMAGE}
+FROM ghcr.io/kairos-io/hadron:v0.9.1@sha256:e5f878f052130153b3a6b5f80491025822c36210d11a62cec22003519fb7e0f3
 ARG MODEL=generic
 ARG TRUSTED_BOOT=false
 ARG VERSION=v0.0.0-dev

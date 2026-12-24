@@ -52,6 +52,7 @@ jobs:
       contents: read
     outputs:
       version: ${{ steps.version.outputs.version }}
+      base_image: ${{ steps.base.outputs.image }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -60,11 +61,16 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-      # Same source cutover as release.yaml and master-dev-binary.yml.
-      - name: Read the model and backend libraries by default
+      # The Hadron image is written once, in the FROM line of
+      # appliance/Dockerfile, where Dependabot updates it. The factory gets the
+      # same one as base_image.
+      - name: Read the base image
+        id: base
         run: |
-          echo "LOCALAI_MODEL_SOURCE=library" >> "$GITHUB_ENV"
-          echo "LOCALAI_BACKEND_SOURCE=library" >> "$GITHUB_ENV"
+          set -euo pipefail
+          image="$(sed -n -E 's/^FROM (ghcr\.io\/kairos-io\/hadron:[^ ]+)$/\1/p' appliance/Dockerfile)"
+          [ -n "$image" ] || { echo "::error::appliance/Dockerfile has no 'FROM ghcr.io/kairos-io/hadron:...' line"; exit 1; }
+          echo "image=$image" >> "$GITHUB_OUTPUT"
       # A tag build is named after its tag. Anything else is named like
       # `git describe` in the Makefile, matching only release tags so the
       # moving dev-master tag never names it.
@@ -77,28 +83,26 @@ jobs:
           set -euo pipefail
           if [ "$REF_TYPE" = tag ]; then version="$REF_NAME"; else version="$(git describe --tags --match 'v*' --always)"; fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "GORELEASER_CURRENT_TAG=$version" >> "$GITHUB_ENV"
-      - name: Build the server binary
+      - name: Install goreleaser
         uses: goreleaser/goreleaser-action@v7
-        env:
-          GOOS: linux
-          GOARCH: amd64
         with:
           version: v2.11.0
-          args: build --snapshot --clean --id local-ai --single-target
-      - name: Wrap the binary in an OCI layout
+          install-only: true
+      # The same target a local `make appliance` runs, so CI and local builds
+      # make the binary the same way.
+      - name: Build the server binary
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: make appliance-binary GORELEASER=goreleaser APPLIANCE_VERSION="$VERSION"
+      - name: Check the binary is static
         run: |
-          set -euo pipefail
-          path="$(jq -r '.[] | select(.type == "Binary" and .extra.ID == "local-ai" and .goos == "linux" and .goarch == "amd64") | .path' release/artifacts.json)"
-          mkdir -p "$RUNNER_TEMP/binary"
-          cp "$path" "$RUNNER_TEMP/binary/local-ai"
-          file "$RUNNER_TEMP/binary/local-ai" | grep -q 'statically linked' ||
+          file build/appliance/binary/local-ai | grep -q 'statically linked' ||
             { echo "::error::local-ai is not statically linked, and Hadron has no glibc"; exit 1; }
       - uses: docker/setup-buildx-action@master
       - name: Build the OCI layout
         run: |
           docker buildx build --output "type=oci,dest=$RUNNER_TEMP/localai-binary.tar" \
-            -f appliance/binary.Dockerfile "$RUNNER_TEMP/binary"
+            -f appliance/binary.Dockerfile build/appliance/binary
       - uses: actions/upload-artifact@v7
         with:
           name: appliance-localai-binary
@@ -123,8 +127,9 @@ jobs:
     uses: kairos-io/kairos/.github/workflows/reusable-factory.yaml@403c196f8160b329041a396ceefef427372e6832
     with:
       dockerfile_path: appliance/Dockerfile
-      # The same base image as the default of BASE_IMAGE in appliance/Dockerfile.
-      base_image: ghcr.io/kairos-io/hadron:v0.8.2@sha256:c69536f0d7b07f73a35746c4de870757aa30aee1015d784da65cb58f5fa4a0d9
+      # The Dockerfile builds FROM this image itself; the factory reads it to
+      # name and label what it builds.
+      base_image: ${{ needs.binary.outputs.base_image }}
       model: generic
       arch: amd64
       version: ${{ needs.binary.outputs.version }}

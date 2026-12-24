@@ -93,30 +93,35 @@ non-WAV audio uploads fail.
 ## Build the ISO
 
 The ISO is built by `.github/workflows/appliance.yml` with Kairos's reusable
-factory workflow. To build it on your machine you need Docker with buildx and
-the static LocalAI binary (`CGO_ENABLED=0`, as the release builds it: Hadron is
-a musl system and has no glibc). A release binary works:
+factory workflow. To build it on your machine you need Docker with buildx:
 
 ```bash
-mkdir -p /tmp/localai-binary
-curl -fL -o /tmp/localai-binary/local-ai \
+make appliance
+```
+
+The ISO lands in `build/appliance/`. The target first builds LocalAI from your
+checkout with goreleaser and `.goreleaser.yaml`, as the release and the
+appliance workflow do (`make appliance-binary`). The binary is static, because
+Hadron is a musl system with no glibc. If goreleaser is not installed, the
+Makefile downloads it. To skip that build, pass a static binary, for example a
+release one:
+
+```bash
+curl -fL -o local-ai-linux-amd64 \
   https://github.com/mudler/LocalAI/releases/download/<version>/local-ai-<version>-linux-amd64
-chmod +x /tmp/localai-binary/local-ai
-
-docker buildx build --load -t local-ai-appliance \
-  --build-context localai-binary=/tmp/localai-binary \
-  -f appliance/Dockerfile .
+chmod +x local-ai-linux-amd64
+make appliance APPLIANCE_BINARY=$PWD/local-ai-linux-amd64
 ```
 
-The build ends with `appliance/check-image.sh`, which fails the build if
-LocalAI, its service or its persistent storage is missing. Then make the ISO
-with [AuroraBoot](https://kairos.io/docs/reference/auroraboot/):
+| Variable | Default | What it does |
+|---|---|---|
+| `APPLIANCE_BINARY` | empty: build from the checkout | The static `local-ai` binary to put in the appliance |
+| `APPLIANCE_VERSION` | `git describe --tags --match 'v*'` | The version the built binary reports |
+| `APPLIANCE_CLOUD_CONFIG` | empty | A cloud-config to bake into the ISO, such as the [unattended install](#unattended-install) |
+| `APPLIANCE_DIR` | `build/appliance` | Where the ISO is written |
+| `APPLIANCE_IMAGE` | `local-ai-appliance` | The name of the OS image in your Docker |
+| `AURORABOOT_IMAGE` | `quay.io/kairos/auroraboot:latest` | The [AuroraBoot](https://kairos.io/docs/reference/auroraboot/) image that makes the ISO |
 
-```bash
-mkdir -p build
-docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/build:/output" \
-  quay.io/kairos/auroraboot:latest build-iso --output /output/ docker:local-ai-appliance
-```
-
-Add `-v "$PWD/cloud-config.yaml:/cloud-config.yaml:ro"` and
-`--cloud-config /cloud-config.yaml` to bake a cloud-config into the ISO.
+`make appliance-image` builds only the OS image. Its build ends with
+`appliance/check-image.sh`, which fails the build if LocalAI, its service or its
+persistent storage is missing.
