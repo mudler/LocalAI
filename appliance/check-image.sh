@@ -32,4 +32,17 @@ grep -qx 'Environment=LOCALAI_AUTH=true' "$unit" || fail "local-ai.service does 
 grep -q '/var/lib/local-ai' /system/oem/90_local-ai.yaml 2>/dev/null ||
   fail "/var/lib/local-ai is not made persistent"
 
+# The appliance is presented as LocalAI. Kairos names the installed boot menu
+# and the firmware boot entry after GRUB_ENTRY_NAME, and shows the motd and the
+# branding texts on the console.
+grep -qx 'GRUB_ENTRY_NAME="LocalAI"' /etc/kairos-release ||
+  fail "the boot menu is not named LocalAI (GRUB_ENTRY_NAME in /etc/kairos-release)"
+for f in /etc/motd /etc/kairos/branding/install_text /etc/kairos/branding/interactive_install_text \
+  /etc/kairos/branding/recovery_text /etc/kairos/branding/reset_text; do
+  [ -s "$f" ] || fail "$f is missing"
+  if grep -qi 'welcome to kairos' "$f"; then fail "$f welcomes the user to Kairos"; fi
+done
+grep -q 'local-ai-{{ trunc 4 .MachineID }}' /system/oem/90_local-ai.yaml 2>/dev/null ||
+  fail "the generated hostname is not local-ai-<id>"
+
 echo "appliance checks passed"

@@ -31,4 +31,7 @@ RUN useradd --system --home-dir /var/lib/local-ai --no-create-home \
 RUN --mount=type=bind,from=kairos-init,src=/kairos-init,dst=/kairos-init \
     /kairos-init -l debug -s init -m "${MODEL}" -t "${TRUSTED_BOOT}" --version "${VERSION}"
 
+# The installer names the boot menu entries and the firmware boot entry after
+# GRUB_ENTRY_NAME. Written after kairos-init, which writes kairos-release.
+RUN echo 'GRUB_ENTRY_NAME="LocalAI"' >> /etc/kairos-release
 RUN /usr/libexec/local-ai/check-image.sh

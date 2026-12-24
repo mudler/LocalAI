@@ -81,6 +81,7 @@ registration or to add GitHub or OIDC sign-in.
 | Models, backends, chats, settings | `/var/lib/local-ai`, kept across reboots |
 | Logs | `journalctl -u local-ai.service` |
 | Settings | Environment of `local-ai.service`. Add your own with `sudo systemctl edit local-ai.service`, for example `Environment=LOCALAI_THREADS=8` |
+| Hostname | `local-ai-` and the first 4 characters of `/etc/machine-id`, unless your cloud-config sets one |
 
 The rest of the system is read-only and comes from the image. To get a newer
 LocalAI, install the newer ISO. Upgrading an installed appliance in place is not
