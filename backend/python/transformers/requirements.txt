@@ -1,5 +1,5 @@
 grpcio==1.86.1
-protobuf==7.37.0
+protobuf==7.37.1
 certifi
 setuptools
 scipy==1.18.1
