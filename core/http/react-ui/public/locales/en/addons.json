@@ -168,7 +168,7 @@
     "browse": "Find add-ons",
     "builtinDetail": "This add-on ships with LocalAI.",
     "close": "Close",
-    "limitBody": "The sidebar shows at most eight pinned add-ons. Unpin one first.",
+    "limitBody": "You can pin at most eight add-ons. Unpin one first.",
     "limitTitle": "Eight add-ons are pinned",
     "moveEarlier": "Move {{name}} earlier",
     "moveLater": "Move {{name}} later",
@@ -182,7 +182,10 @@
       "starting": "starting"
     },
     "stopped": "Off",
-    "unpin": "Unpin {{name}}"
+    "unpin": "Unpin {{name}}",
+    "adminLimitTitle": "Eight add-ons are pinned for everyone",
+    "adminLimitBody": "At most eight add-ons can be pinned for everyone. Unpin one first.",
+    "pinFailed": "Could not change the sidebar pins: {{message}}"
   },
   "errors": {
     "auth": "You are signed out. Sign in again.",
@@ -481,7 +484,10 @@
     "broken": "This file cannot be shown here.",
     "left": "This page tried to open another page, so it was closed.",
     "frameTitle": "Preview of {{name}}",
-    "retry": "Try again"
+    "retry": "Try again",
+    "pdfPage": "Page {{page}} of {{total}}",
+    "pdfTruncated": "Only the first {{pages}} pages are shown.",
+    "expand": "Larger view"
   },
   "artifact": {
     "title": "File ready",
@@ -867,7 +873,9 @@
     "setUpNamed": "Set up {{name}}",
     "review": "Review",
     "reviewNamed": "Review {{name}}",
-    "updateTo": "Update to {{version}}"
+    "updateTo": "Update to {{version}}",
+    "pinForAll": "Pin for everyone",
+    "unpinForAll": "Unpin for everyone"
   },
   "preview": {
     "screenshots": "Screenshots",
@@ -1664,7 +1672,10 @@
       "off": "This connection is off. Messages wait until you turn it on.",
       "unavailable": "This connection cannot receive messages.",
       "noChat": "This connection has no notification chat for default delivery."
-    }
+    },
+    "introAgentFollows": "This add-on asks to use some of your things when you are not using it. Choose what it may use. It sees the names of what you choose, and the names of the tools its runs may use and where each comes from. You can stop it at any time.",
+    "agentToolsNoteFollows": "Its runs get the agent's tools: every tool it has now and every tool it gets later, from you, an add-on update or a connected server, without asking you again. That includes tools that change, send or spend, as far as the agent's permissions allow. Switch off what runs must not have.",
+    "toolCallsNoteFollows": "The add-on can look things up by itself, even when you are not using it and without asking your agent. It sees the results. It only uses tools that read: those that start allowed or that you ticked before, never one you switched off and never one that can change something, send a message or spend money."
   },
   "blocked": {
     "label": "Shared with you in add-ons you cannot use",
@@ -1802,7 +1813,9 @@
       "inboxOff": "notifications turned off",
       "roleGiven": "{{name}} for {{role}}",
       "roleTaken": "{{name}} no longer for {{role}}",
-      "purposes": "{{purposes}} on {{name}}"
+      "purposes": "{{purposes}} on {{name}}",
+      "followsAgent": "{{name}} follows the agent's tools",
+      "followsList": "{{name}} uses a fixed list of tools"
     },
     "needs": {
       "chip_one": "{{count}} needs you",
@@ -1826,7 +1839,7 @@
       },
       "noGrant": {
         "title": "{{name}} cannot use add-on actions unwatched",
-        "text": "A run stops at the first ticked tool that changes something. Allow this on the agent, or untick those tools."
+        "text": "A run stops at the first allowed tool that changes something. Allow this on the agent, or turn those tools off."
       },
       "agentGone": {
         "title": "An agent you chose no longer exists",
@@ -1850,7 +1863,7 @@
       },
       "channelGone": {
         "title": "A channel on {{name}} is unavailable",
-        "text": "Remove the channel or approve it again in Messaging."
+        "text": "Nothing is sent there. Review the connection."
       },
       "bindingNoChat": {
         "title": "{{name}} has no chat for notifications",
@@ -1863,6 +1876,10 @@
       "bindingRetired": {
         "title": "{{name}} no longer gets anything from the add-on",
         "text": "The add-on no longer sends what you chose this connection for. Edit the connection and choose again, or remove it."
+      },
+      "channelPaused": {
+        "title": "A channel on {{name}} is paused",
+        "text": "Nothing is sent there. Review it under Where it reaches you."
       }
     },
     "agentFor": "Agent for {{role}}",
@@ -1890,7 +1907,11 @@
     },
     "defaultChip": "Default",
     "sendsTo": "This add-on will send messages to {{chat}} on {{connection}} unless something inside it chooses another connection. Anyone in that chat can read them.",
-    "sendsToNoun": "Every {{noun}} without its own choice will send messages to {{chat}} on {{connection}}. Anyone in that chat can read them."
+    "sendsToNoun": "Every {{noun}} without its own choice will send messages to {{chat}} on {{connection}}. Anyone in that chat can read them.",
+    "toolCountFollows_one": "{{ticked}} of {{count}} tool on",
+    "toolCountFollows_other": "{{ticked}} of {{count}} tools on",
+    "toolsAway_one": "{{count}} unavailable now",
+    "toolsAway_other": "{{count}} unavailable now"
   },
   "rail": {
     "title": "What it can do for you",
@@ -1917,7 +1938,10 @@
     "seesTools": "It sees the names of what you choose and of the tools you tick.",
     "stop": "Stop everything",
     "route": "{{purposes}} on {{name}}",
-    "remindersOnly": "Chosen for reminders only. Save your setup again to let the add-on use it."
+    "remindersOnly": "Chosen for reminders only. Save your setup again to let the add-on use it.",
+    "toolsFollows": "Uses the tools of your agent, except those you switch off",
+    "toolCallsFollows": "Uses reading tools you allowed, also when you are away",
+    "seesToolsFollows": "It sees the names of what you choose and of the tools its runs may use."
   },
   "picker": {
     "title": "Tools for {{name}}",
@@ -1956,7 +1980,12 @@
     "noneInFilter": "No tool of this kind",
     "noMatchBody": "Only the tools of the agent are listed. Add a tool to the agent to see it here.",
     "private": "It reads your own files, documents or collections, so it starts off. If you tick it, a run of the agent may use it. An add-on never runs it by itself.",
-    "readsYours": "Reads your own data"
+    "readsYours": "Reads your own data",
+    "on": "On: {{ticked}} of {{total}}",
+    "groupOn": "{{ticked}} of {{count}} on",
+    "unavailableNow": "Unavailable now",
+    "standInFollows": "Unavailable now: {{names}}. Some of its tools may be missing from this list. Its tools stay allowed, listed or not, unless you switched them off.",
+    "standInList": "Unavailable now: {{names}}. Some of its tools may be missing from this list. The ones you ticked stay allowed, listed or not."
   },
   "permissions": {
     "plain": "What is off here, the add-on cannot do.",
@@ -1994,12 +2023,11 @@
     "useDefault": "Use by default",
     "defaultHelp": "Send all selected message types to the notification chat wherever this add-on uses your defaults.",
     "defaultChat": "Notification chat · {{chat}}",
-    "noDefault": "Default delivery needs a notification chat. You can still allow individual channels below.",
+    "noDefault": "Default delivery needs a notification chat. A place does not need one.",
     "explicitOnly": "Only when selected",
-    "channels": "Channels this add-on can use",
-    "channelsHelp": "Allow the add-on to send the selected message types to these channels without changing the notification chat.",
-    "noChannels": "Approve channels in Messaging to make them available here.",
-    "stale": "{{channel}} (unavailable)",
+    "stale": "{{channel}} (paused)",
+    "stalePaused_one": "{{count}} paused channel",
+    "stalePaused_other": "{{count}} paused channels",
     "noteReminders": "Reminders go to the connections you choose here.",
     "everything": "Everything",
     "note": "Choose one or more of your connections, and what each is for. It cannot read your chats there.",
@@ -2131,7 +2159,7 @@
     "onItsOwn": "On its own, {{name}} may: {{grants}}.",
     "stopsTitle": "A run will stop at the first tool that changes something",
     "allow": "Allow it",
-    "stopsText": "You ticked a tool of an add-on that changes things, and the agent may not do this: {{grant}}.",
+    "stopsText": "A tool of an add-on that changes things is allowed, and the agent may not do this: {{grant}}.",
     "reviewTools": "Tools the add-on may use",
     "toolsRead_one": "{{count}} tool that only reads",
     "toolsRead_other": "{{count}} tools that only read",
@@ -2247,5 +2275,152 @@
       "older": "The library offers an older version than the one that wrote the data. Nothing was changed.",
       "publisher": "Another publisher signed an earlier version of this add-on, so its data cannot move. Nothing was changed."
     }
+  },
+  "follow": {
+    "title": "Follow the agent's tools",
+    "text": "Runs get every tool of the agent, also the ones it gets later, except those you switch off. You no longer tick them here.",
+    "switch": "Follow the agent",
+    "adds_one": "Adds {{count}} tool: {{names}}",
+    "adds_other": "Adds {{count}} tools: {{names}}",
+    "addsNone": "Adds no tool now."
+  },
+  "places": {
+    "title": "Choose a place",
+    "titleMany": "Choose places",
+    "intro": "Where should {{addon}} reach you? Nothing changes until you confirm.",
+    "loading": "Looking for places",
+    "search": "Search places",
+    "noMatch": "No place matches “{{query}}”.",
+    "none": "There is no place to choose yet.",
+    "group": {
+      "suggested": "Suggested",
+      "other": "Other places",
+      "unavailable": "Unavailable",
+      "added": "Already added"
+    },
+    "inbox": "LocalAI notifications",
+    "own": "Your chat",
+    "nameless": {
+      "channel": "Unnamed channel",
+      "group": "Unnamed group",
+      "direct": "Direct chat"
+    },
+    "added": "Added",
+    "mark": {
+      "direct": "Direct chat",
+      "strangers": "Only strangers wrote here",
+      "unverified": "Unverified people can read"
+    },
+    "why": {
+      "off": "The connection {{bot}} is off.",
+      "addonOff": "The add-on that runs {{bot}} is off.",
+      "removed": "Its connection was removed.",
+      "noAccess": "You may not use connections now. Ask an administrator."
+    },
+    "fix": {
+      "turnOn": "Turn on",
+      "addon": "Turn on the add-on"
+    },
+    "issue": {
+      "scope": "{{bot}} cannot list all its channels. Add the {{scope}} scope to the app, then check again.",
+      "partial": "Some channels of {{bot}} could not be read in time and are missing."
+    },
+    "checkAgain": "Check again",
+    "empty": {
+      "title": "No connection yet",
+      "body": "Choose LocalAI notifications, or add a connection to use a chat.",
+      "add": "Add a connection"
+    },
+    "consent": {
+      "post": "{{addon}} will be able to post in {{places}}.",
+      "inbox": "{{addon}} will be able to add to your LocalAI notifications.",
+      "unverified": "People you have not verified can read {{places}}."
+    },
+    "useOne": "Add place",
+    "useMany": "Add {{count}} places",
+    "partlySaved": "Places already added: {{count}}.",
+    "answer": {
+      "title": "Who can answer",
+      "me": "Only me",
+      "verified": "Verified people",
+      "everyone": "Everyone here",
+      "meHelp": "A verified account that you marked “This is me”.",
+      "verifiedHelp": "Any person verified on this connection.",
+      "everyoneHelp": "Every member of the channel.",
+      "everyoneWarn": "Any member can then approve work in your name."
+    },
+    "answeredBy": "Answers: {{who}}",
+    "noDefault": "Gets no default messages: the add-on sends here only for one of its settings or items.",
+    "verify": {
+      "none": "No account on {{bot}} is marked as you, so your answers would not be accepted.",
+      "expired": "Your verification on {{bot}} ended. Verify again to keep answering.",
+      "expiring": "Your verification on {{bot}} ends {{time}}. Verify again to keep answering.",
+      "ok": "You are verified on {{bot}}.",
+      "me": "This is me",
+      "meHelp": "Can hand work to your other agents from this chat.",
+      "start": "Verify a person",
+      "codeTitle": "Your verification code",
+      "codeHelp": "Send this code to the bot as a direct message from the account to verify. It is shown only now, works once and expires at {{time}}.",
+      "codeGone": "The code expired. Make a new one if the person is not verified yet.",
+      "done": "Verified: {{sender}}.",
+      "hide": "Hide the code",
+      "full": "Three people are verified. Remove one to verify another.",
+      "nobody": "Nobody is verified on {{bot}}, so no answer would be accepted."
+    },
+    "test": {
+      "send": "Send test",
+      "named": "Send a test to {{place}}",
+      "sent": "Test sent.",
+      "queued": "The test is waiting in the send queue. Its result shows as the last delivery.",
+      "failed": "The test failed: {{reason}}"
+    },
+    "problem": {
+      "off": "the connection is off",
+      "queue_full": "the send queue is full",
+      "removed": "it was removed",
+      "unavailable": "the place is unavailable",
+      "failed": "it could not be sent"
+    },
+    "lastOk": "Last sent {{time}}",
+    "lastFailed": "Failed {{time}}: {{reason}}",
+    "lastNever": "Nothing sent here yet",
+    "remove": {
+      "action": "Remove",
+      "named": "Remove {{place}}",
+      "title": "Remove this place?",
+      "message": "{{addon}} stops sending there, for everything in it that uses this place. Queued messages are not sent.",
+      "confirm": "Remove place"
+    },
+    "manage": "Options",
+    "manageNamed": "Options for {{place}}",
+    "state": {
+      "unavailable": "Unavailable",
+      "verify": "Verify to answer",
+      "expiring": "Your verification on {{bot}} ends soon."
+    },
+    "granted": {
+      "title": "Where it reaches you",
+      "note": "Choosing a place lets it send there. The bot does not start listening or answering there. Changes apply at once.",
+      "choose": "Choose places",
+      "emptyTitle": "No place chosen yet",
+      "emptyBody": "Choose a channel, your own chat or LocalAI notifications."
+    },
+    "defaults": {
+      "title": "Advanced",
+      "note": "Default delivery: connections that get its messages when it names no destination. Places you choose above get them too."
+    },
+    "saved": {
+      "title": "Earlier channel choices",
+      "paused": "Paused, confirm again",
+      "pausedHelp": "The connection no longer allows this channel. Confirm it to keep sending there.",
+      "unknownHelp": "LocalAI no longer knows this channel. List it on the connection to confirm it, or remove it.",
+      "confirm": "Confirm again",
+      "confirmNow": "“Confirm again” saves at once.",
+      "confirmNamed": "Confirm {{place}} again"
+    },
+    "rail": "Sends to",
+    "summary": "Sends to {{places}}",
+    "only": "Only where its settings name them: {{places}}",
+    "stale": "The list could not be refreshed: {{reason}}"
   }
 }

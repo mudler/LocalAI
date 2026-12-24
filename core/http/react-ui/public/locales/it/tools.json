@@ -202,7 +202,7 @@
       }
     },
     "epochs": "Epoche",
-    "batch": "Batch size",
+    "batch": "Dimensione del batch",
     "lr": "Tasso di apprendimento",
     "backend": "Backend",
     "method": "Metodo di addestramento",
@@ -219,7 +219,7 @@
     "saveSteps": "Passi di salvataggio",
     "saveLimit": "Limite totale di salvataggi",
     "saveLimitHint": "0 mantiene ogni checkpoint.",
-    "weightDecay": "Weight decay",
+    "weightDecay": "Decadenza dei pesi",
     "seed": "Seed",
     "seedHint": "0 sceglie un seed casuale.",
     "precision": "Precisione mista",

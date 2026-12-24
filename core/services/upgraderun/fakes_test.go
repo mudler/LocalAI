@@ -271,6 +271,8 @@ func openSQLite() *gorm.DB {
 }
 
 type harnessOpts struct {
+	installations InstallationReader
+
 	db       *gorm.DB
 	jobs     *fakeJobs
 	bus      messaging.Broadcaster
@@ -319,7 +321,8 @@ func newHarness(o harnessOpts) *harness {
 	}
 	limit := o.limit
 	opts := Options{
-		Store: store, Bus: o.bus, Instance: o.instance, Jobs: o.jobs,
+		Installations: o.installations,
+		Store:         store, Bus: o.bus, Instance: o.instance, Jobs: o.jobs,
 		Starters: map[Kind]Starter{KindGallery: o.starter, KindLibrary: o.starter, KindModel: o.starter, KindAddon: o.starter},
 		Checkers: []Checker{o.backends, o.models, o.addons},
 		Toucher:  o.toucher,

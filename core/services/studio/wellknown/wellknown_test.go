@@ -780,11 +780,19 @@ var _ = Describe("the chat background of ui.json", func() {
 		Entry("an SVG document", map[string]any{"image": "Pictures/a.svg"}),
 	)
 
-	It("checks both backgrounds in one file and names each bad one", func() {
-		data := []byte(`{"homeBackground":{"image":"../a.png"},"chatBackground":{"image":"/b.png"}}`)
+	It("checks all backgrounds in one file and names each bad one", func() {
+		data := []byte(`{"homeBackground":{"image":"../a.png"},"chatBackground":{"image":"/b.png"},"pageBackground":{"video":"../c.mp4"}}`)
 		_, errs := wellknown.Validate(wellknown.UI, data)
 		Expect(errs).To(ContainElement(ContainSubstring("homeBackground.image")))
 		Expect(errs).To(ContainElement(ContainSubstring("chatBackground.image")))
+		Expect(errs).To(ContainElement(ContainSubstring("pageBackground.video")))
+	})
+
+	It("validates radial gradients and grain on other pages", func() {
+		_, errs := wellknown.Validate(wellknown.UI, []byte(`{"pageBackground":{"gradient":{"type":"radial","from":"#123456","to":"#abcdef"},"grain":0.2}}`))
+		Expect(errs).To(BeEmpty())
+		_, errs = wellknown.Validate(wellknown.UI, []byte(`{"pageBackground":{"grain":1.1}}`))
+		Expect(errs).NotTo(BeEmpty())
 	})
 
 	It("describes the chat background with the same keys as the Home one", func() {
@@ -918,12 +926,25 @@ var _ = Describe("the sidebar order of nav.json", func() {
 		Expect(check(item("id", "files", "hidden", true))).To(BeEmpty())
 	})
 
+	It("accepts a row for a pinned add-on, with a name or hidden", func() {
+		Expect(check(
+			item("addon", "tables"),
+			item("addon", "notes", "label", "Scratch", "hidden", true),
+			item("id", "addons"),
+		)).To(BeEmpty())
+	})
+
 	DescribeTable("refuses a bad list",
 		func(items []any, want string) {
 			Expect(check(items...)).To(ContainElement(ContainSubstring(want)))
 		},
 		Entry("an item with nothing in it", []any{item("label", "x")}, "exactly one of id"),
 		Entry("an item that is a built-in entry and a group", []any{item("id", "home", "group", "x")}, "exactly one of id"),
+		Entry("an item that is a built-in entry and an add-on", []any{item("id", "files", "addon", "tables")}, "exactly one of id"),
+		Entry("an item that is a group and an add-on", []any{item("group", "x", "addon", "tables")}, "exactly one of id"),
+		Entry("an add-on that is not an add-on id", []any{item("addon", "../x")}, "items"),
+		Entry("an empty add-on", []any{item("addon", "")}, "items"),
+		Entry("the same add-on twice", []any{item("addon", "tables"), item("addon", "tables", "hidden", true)}, "same entry as items[0]"),
 		Entry("a page link without a page", []any{item("type", "page")}, "needs \"page\""),
 		Entry("a url link without an address", []any{item("type", "url")}, "needs \"url\""),
 		Entry("a page that is not a page name", []any{item("type", "page", "page", "../x")}, "is not a page name"),
@@ -971,6 +992,23 @@ var _ = Describe("the sidebar order of nav.json", func() {
 			many = append(many, item("id", id))
 		}
 		Expect(check(many...)).To(BeEmpty())
+
+		// The rows of pinned add-ons have a bound of their own.
+		many = nil
+		for i := range 12 {
+			many = append(many, item("group", fmt.Sprintf("g%d", i)))
+		}
+		for i := range 30 {
+			many = append(many, item("type", "chat", "chat", fmt.Sprintf("c%d", i)))
+		}
+		for _, id := range wellknown.NavBuiltinIDs {
+			many = append(many, item("id", id))
+		}
+		for i := range 32 {
+			many = append(many, item("addon", fmt.Sprintf("a%d", i)))
+		}
+		Expect(check(many...)).NotTo(ContainElement(Or(ContainSubstring("items"), ContainSubstring("add-on rows"))))
+		Expect(check(append(many, item("addon", "one-more"))...)).To(ContainElement(ContainSubstring("at most 32 add-on rows")))
 	})
 
 	DescribeTable("NavURLOK",

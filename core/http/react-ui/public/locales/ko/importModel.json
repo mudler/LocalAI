@@ -70,7 +70,9 @@
     "manualPickTooltip": "자동 감지는 이 백엔드로 라우팅하지 않습니다. 원하는 것이 무엇인지 안다면 여기서 직접 선택하세요.",
     "optionsSummary": "백엔드, 이름, 설명, 양자화…",
     "modalityAny": "전체",
-    "modalityFilter": "모달리티로 백엔드 필터링"
+    "modalityFilter": "모달리티로 백엔드 필터링",
+    "backendInstallDisabled": "이 백엔드가 설치되어 있지 않으며 이 서버에서 백엔드를 설치하지도 않습니다. LocalAI 외부에서 백엔드가 설치되기 전까지 가져오기가 거부됩니다.",
+    "yamlHint": "그대로 모델 폴더에 기록됩니다. 아무것도 감지하거나 다운로드하지 않습니다."
   },
   "modality": {
     "text": "텍스트 LLM",
@@ -82,11 +84,20 @@
     "reranker": "리랭커",
     "detection": "객체 감지",
     "vad": "음성 활동 감지",
-    "other": "기타"
+    "other": "기타",
+    "3d": "3D 메시 생성",
+    "3d_animation": "3D 애니메이션",
+    "motion": "모션 캡처"
   },
   "estimate": {
     "downloadLabel": "다운로드",
-    "vramLabel": "로드 시 VRAM"
+    "vramLabel": "로드 시 VRAM",
+    "fit": {
+      "fits": "여유 공간 {{free}}에 맞습니다.",
+      "tight": "여유 공간 {{free}}에 근접합니다.",
+      "over": "여유 공간 {{free}}보다 많습니다."
+    },
+    "diskShort": "모델 디스크 여유 공간 {{free}}보다 많습니다."
   },
   "progress": {
     "label": "가져오기 진행률",
@@ -124,11 +135,78 @@
   "found": {
     "kind": {
       "magnet": "마그넷 링크",
-      "pirateface": "Pirate Face 모델"
+      "pirateface": "Pirate Face 모델",
+      "huggingface": "Hugging Face 리포지터리",
+      "url": "직접 URL",
+      "config": "설정 파일",
+      "oci": "OCI 이미지",
+      "ollama": "Ollama 모델",
+      "local": "이 호스트의 파일",
+      "unknown": "인식되지 않음"
     },
     "ref": {
       "magnet": "인포 해시",
-      "pirateface": "모델"
-    }
+      "pirateface": "모델",
+      "huggingface": "리포지터리",
+      "url": "주소",
+      "config": "파일",
+      "oci": "이미지",
+      "ollama": "모델",
+      "local": "경로",
+      "unknown": "소스"
+    },
+    "title": "LocalAI가 알 수 있는 정보",
+    "untouched": "여기서는 소스 형식만 인식됩니다. 소스에 접속하거나 모델로 검증하지 않았습니다. 가져오기 시 LocalAI가 이를 해결합니다.",
+    "examples": "또는 예제에서 시작",
+    "file": "파일",
+    "backend": "백엔드",
+    "backendAuto": "가져오기 시작 시 소스에 있는 것에서 선택합니다.",
+    "backendChosen": "사용자 선택",
+    "backendDownload": "사용자 선택, 먼저 다운로드됨",
+    "adjust": "이름, 백엔드, 양자화 조정"
+  },
+  "steps": {
+    "label": "진행률",
+    "source": "소스",
+    "review": "검토",
+    "import": "가져오기",
+    "done": "완료"
+  },
+  "preview": {
+    "title": "요청 미리보기",
+    "note": "양식은 이렇게 전송됩니다. LocalAI는 모델 설정 미리보기를 제공하지 않습니다. 설정은 가져오기 시작 후 기록됩니다. YAML 작성으로 설정을 직접 작성할 수 있습니다."
+  },
+  "checks": {
+    "heading": "확인 사항",
+    "note": "가져오기 시작 전에 알 수 있는 것만 표시됩니다."
+  },
+  "done": {
+    "title": "모델을 가져왔습니다",
+    "titleNamed": "{{name}}을(를) 가져왔습니다",
+    "text": "LocalAI에 등록되었습니다. 모델에서 열거나 채트를 시작하십시오.",
+    "chat": "{{name}}과(와) 채팅",
+    "models": "모델에서 열기",
+    "another": "다른 모델 가져오기"
+  },
+  "bar": {
+    "empty": "계속하려면 소스를 입력하십시오.",
+    "ready": "{{ref}}을(를) 가져오고 모델 설정을 기록합니다. 크기는 시작 후 알 수 있습니다.",
+    "working": "가져오는 중입니다. 진행률이 위에 표시됩니다."
+  },
+  "ambiguity": {
+    "title": "여러 백엔드 중 하나를 선택하십시오",
+    "tts": "텍스트-음성 모델로 보입니다. 계속하려면 아래 백엔드 중 하나를 선택하십시오.",
+    "asr": "음성 인식 모델로 보입니다. 계속하려면 아래 백엔드 중 하나를 선택하십시오.",
+    "embeddings": "임베딩 모델로 보입니다. 계속하려면 아래 백엔드 중 하나를 선택하십시오.",
+    "image": "이미지 생성 모델로 보입니다. 계속하려면 아래 백엔드 중 하나를 선택하십시오.",
+    "reranker": "리랭커 또는 분류 모델로 보입니다. 계속하려면 아래 백엔드 중 하나를 선택하십시오.",
+    "detection": "객체 감지 모델로 보입니다. 계속하려면 아래 백엔드 중 하나를 선택하십시오.",
+    "other": "{{modality}} 모델로 보이지만 LocalAI가 자동으로 백엔드를 선택할 수 없습니다. 계속하려면 아래 백엔드 중 하나를 선택하십시오.",
+    "installed": "설치됨.",
+    "notInstalled": "설치되지 않음. LocalAI가 먼저 다운로드합니다.",
+    "use": "{{name}} 사용",
+    "useTitle": "이 가져오기에 {{name}} 사용",
+    "useInstallTitle": "{{name}} 사용. LocalAI가 먼저 설치합니다.",
+    "dismiss": "닫기"
   }
 }

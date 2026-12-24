@@ -446,6 +446,25 @@ static void test_spec_mode() {
     EXPECT(!device_fixed_draft(true, true, {k::mtp}), "Thor, MTP: automatic");
     EXPECT(!device_fixed_draft(true, true, {k::draft_model, k::ngram}), "Thor, a draft model and n-gram: automatic");
     EXPECT(!device_fixed_draft(true, true, {}), "Thor, no drafter: automatic");
+    // The fixed MTP default: a load whose drafters are all the MTP head, on GB10 or when the variable says so
+    using d = mtp_draft;
+    EXPECT(mtp_draft_default(no, true, {k::mtp}) == d::fixed_many, "GB10 or Thor, MTP: fixed from two streams, controller at one");
+    EXPECT(mtp_draft_default(no, false, {k::mtp}) == d::controller, "another device, MTP: automatic");
+    EXPECT(mtp_draft_default(true, false, {k::mtp}) == d::fixed, "LLAMA_LOCALAI_MTP_FIXED=1 forces fixed at every stream count on any device");
+    EXPECT(mtp_draft_default(false, true, {k::mtp}) == d::controller, "LLAMA_LOCALAI_MTP_FIXED=0 keeps the controller on GB10");
+    EXPECT(mtp_draft_default(true, true, {k::block}) == d::controller && mtp_draft_default(true, true, {k::draft_model}) == d::controller &&
+           mtp_draft_default(true, true, {k::ngram}) == d::controller && mtp_draft_default(true, true, {k::other}) == d::controller, "only MTP");
+    EXPECT(mtp_draft_default(true, true, {k::mtp, k::ngram}) == d::controller && mtp_draft_default(true, true, {k::mtp, k::block}) == d::controller,
+           "MTP chained with another drafter keeps automatic mode");
+    EXPECT(mtp_draft_default(true, true, {}) == d::controller, "no drafter, nothing to fix");
+    EXPECT(mtp_fixed_n_max == 2, "the fixed MTP length");
+    EXPECT(parse_mtp_fixed_env("1") == true && parse_mtp_fixed_env("on") == true && parse_mtp_fixed_env("true") == true, "env on");
+    EXPECT(parse_mtp_fixed_env("0") == false && parse_mtp_fixed_env("off") == false && parse_mtp_fixed_env("false") == false, "env off");
+    EXPECT(!parse_mtp_fixed_env(nullptr) && !parse_mtp_fixed_env("") && !parse_mtp_fixed_env("auto"), "env unset or unknown: the device decides");
+    EXPECT(resolve_spec_mode(no, no, no, true, {k::mtp}, true) == m::fixed, "the forced fixed MTP policy resolves to fixed");
+    EXPECT(resolve_spec_mode(no, no, no, true, {k::mtp}, false) == m::automatic, "the default (fixed from two streams) stays in automatic mode");
+    EXPECT(resolve_spec_mode(m::automatic, no, no, true, {k::mtp}, true) == m::automatic, "spec_mode:auto restores the controller");
+    EXPECT(resolve_spec_mode(no, no, m::automatic, true, {k::mtp}, true) == m::automatic, "--spec-auto restores the controller");
     EXPECT(parse_spec_mode("auto") == m::automatic && parse_spec_mode("automatic") == m::automatic, "parse auto");
     EXPECT(parse_spec_mode("off") == m::off && parse_spec_mode("none") == m::off, "parse off");
     EXPECT(parse_spec_mode("fixed") == m::fixed && parse_spec_mode("adaptive") == m::adaptive, "parse fixed, adaptive");

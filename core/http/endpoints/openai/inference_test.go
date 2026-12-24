@@ -391,6 +391,59 @@ var _ = Describe("ComputeChoices", func() {
 			Expect(choices[1].Text).To(Equal("second"))
 			Expect(choices[2].Text).To(Equal("third"))
 		})
+
+		It("adds up the completion tokens of the n completions", func() {
+			mockInference([]backend.LLMResponse{
+				{Response: "first", Usage: backend.TokenUsage{Prompt: 10, Completion: 4}},
+				{Response: "second", Usage: backend.TokenUsage{Prompt: 10, Completion: 7}},
+				{Response: "third", Usage: backend.TokenUsage{Prompt: 10, Completion: 2}},
+			})
+
+			req := makeReq()
+			req.N = 3
+			choices, usage, _, err := ComputeChoices(
+				req, "test", cfg, nil, appCfg, nil,
+				func(s string, c *[]schema.Choice) {
+					*c = append(*c, schema.Choice{Text: s})
+				},
+				nil,
+			)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(choices).To(HaveLen(3))
+			// The prompt counts once, the generated tokens of every choice add up.
+			Expect(usage.Prompt).To(Equal(10))
+			Expect(usage.Completion).To(Equal(13))
+		})
+
+		It("keeps the earlier choices when a later completion is retried", func() {
+			mockInference([]backend.LLMResponse{
+				{Response: "first", Usage: backend.TokenUsage{Prompt: 10, Completion: 4}},
+				{Response: "retry-me", Usage: backend.TokenUsage{Prompt: 10, Completion: 50}},
+				{Response: "second", Usage: backend.TokenUsage{Prompt: 10, Completion: 6}},
+			})
+
+			req := makeReq()
+			req.N = 2
+			calls := 0
+			choices, usage, _, err := ComputeChoices(
+				req, "test", cfg, nil, appCfg, nil,
+				func(s string, c *[]schema.Choice) {
+					*c = append(*c, schema.Choice{Text: s})
+				},
+				nil,
+				func(attempt int) bool {
+					calls++
+					// Retry only the first attempt of the second completion.
+					return calls == 2
+				},
+			)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(choices).To(HaveLen(2))
+			Expect(choices[0].Text).To(Equal("first"))
+			Expect(choices[1].Text).To(Equal("second"))
+			// The retried attempt does not count.
+			Expect(usage.Completion).To(Equal(10))
+		})
 	})
 
 	Context("reachedTokenBudget", func() {

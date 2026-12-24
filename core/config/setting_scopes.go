@@ -70,7 +70,7 @@ var clusterSettingKeys = []string{
 	// The history of the workers is one for the cluster, and so is its cleanup.
 	"worker_history_retention_days", "worker_history_daily_retention_days",
 	// Collections.
-	"collections_enabled", "collections_default_model", "collections_embedding_model",
+	"collections_enabled", "collections_default_model", "collections_embedding_model", "collections_reranker_model",
 	"collections_max_chunking_size", "collections_chunk_overlap",
 	"collections_vector_engine", "collections_database_url",
 	// Chats: models, tools, network, limits and sharing.
@@ -78,8 +78,8 @@ var clusterSettingKeys = []string{
 	"mcp_connectors_allow_private",
 	"chats_web_search", "chats_web_fetch", "chats_web_searxng_url", "chats_web_search_providers",
 	"chats_web_allow_private", "chats_web_ports",
-	"chats_localai_client", "chats_localai_admin", "chats_tool_search",
-	"incognito", "incognito_max_level", "client_jobs_allow_all_tools", "automations_skip_approvals",
+	"chats_localai_client", "chats_localai_admin", "chats_tool_search", "chats_tool_budget_percent",
+	"incognito", "incognito_max_level", "client_jobs_allow_all_tools", "chat_trace_capture", "automations_skip_approvals",
 	"chats_egress_ceiling", "chats_egress_default", "chats_egress_allow_private", "chats_egress_ports",
 	"chats_egress_extra_registries", "chats_egress_allowed_hosts", "chats_egress_audit_days",
 	"chats_max_iterations", "chats_addon_tool_limit", "chats_goal_max_turns", "chats_goal_max_steps",
@@ -271,6 +271,7 @@ var securityRank = map[string]func(RuntimeSettings) int{
 	"mcp_connectors_allow_private": func(s RuntimeSettings) int { return boolRank(!*s.MCPConnectorsAllowPrivate) },
 	"chats_localai_admin":          func(s RuntimeSettings) int { return boolRank(!*s.ChatsLocalAIAdmin) },
 	"client_jobs_allow_all_tools":  func(s RuntimeSettings) int { return boolRank(!*s.ClientJobsAllowAllTools) },
+	"chat_trace_capture":           func(s RuntimeSettings) int { return boolRank(!*s.ChatTraceCapture) },
 	"automations_skip_approvals":   func(s RuntimeSettings) int { return boolRank(!*s.AutomationsSkipApprovals) },
 	"plugins_user_installs":        func(s RuntimeSettings) int { return boolRank(!*s.PluginsUserInstalls) },
 	"shared_pages_enabled":         func(s RuntimeSettings) int { return boolRank(!*s.SharedPagesEnabled) },

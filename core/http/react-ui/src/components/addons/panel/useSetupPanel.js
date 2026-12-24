@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { apiUrl } from '../../../utils/basePath'
 import { chatAgentsApi, modelsApi } from '../../../utils/api'
 import { agentSetupRequest, asksFor, unchangedTools } from '../../../addons/delegationCalls'
-import { agentName, choiceSignature, chosenSignature, draftCall, draftChanges, draftOf, keptAgents, lacksPurpose, needsConfirm, undoCall } from '../../../addons/delegationModel'
+import { agentName, choiceSignature, chosenSignature, draftCall, draftChanges, draftOf, keptAgents, lacksPurpose, needsConfirm, undoAllowed, undoCall } from '../../../addons/delegationModel'
 import { agentChanges, agentDifference, changeOptions, confirmsOthers, initialTicks, panelDraft, previewChanges, stepsFor, toolTicks, undoChanges } from '../../../addons/setupFlow'
 import { emitSetupChanged } from '../../../addons/setupEvents'
 import { isSharedWithMe } from '../../../utils/agentShare'
@@ -160,7 +160,11 @@ export function useSetupPanel(app, { role: askedRole = '', language, onApplied }
           // A ticked tool that is no longer the same is off, and marked.
           const same = was ? unchangedTools(was.read.tools, got.tools) : null
           const changed = was ? was.ticked.filter(n => !same.has(n)) : stored?.toolsChanged || []
-          return { agent, read: got, ticked, changed, seen: [...new Set([...(was?.seen || []), ...got.tools.map(x => x.name)])], loading: false, error: '' }
+          // A new choice follows the agent when the add-on takes that; a
+          // stored one stays as it is until the person switches.
+          const kept = was ? { toolMode: t.toolMode, excluded: t.excluded }
+            : view.inheritTools ? { toolMode: stored ? stored.toolMode || 'list' : 'inherit', excluded: stored?.excludedTools || [] } : {}
+          return { agent, read: got, ticked, ...kept, changed, seen: [...new Set([...(was?.seen || []), ...got.tools.map(x => x.name)])], loading: false, error: '' }
         })
       })
       .catch(e => { if (current) setTools({ agent, loading: false, error: e.message }) })
@@ -171,7 +175,7 @@ export function useSetupPanel(app, { role: askedRole = '', language, onApplied }
   const toolsReady = Boolean(tools && tools.agent === agent && tools.read && !tools.loading && !tools.error && !tools.read.unavailable)
 
   const planned = view && reach && (!asks.agent || toolsReady)
-    ? panelDraft(view, data.choices, { agent: asks.agent ? agent : '', role, tools: tools?.ticked || [], ...reach })
+    ? panelDraft(view, data.choices, { agent: asks.agent ? agent : '', role, tools: tools?.ticked || [], toolMode: tools?.toolMode, excluded: tools?.excluded, ...reach })
     : null
   const choices = planned && asks.agent ? { ...data.choices, [agent]: tools.read } : data?.choices || {}
   const delegationChanges = planned ? draftChanges(view, planned.draft, data.choices) : []
@@ -291,9 +295,10 @@ export function useSetupPanel(app, { role: askedRole = '', language, onApplied }
       // Whether the setup is still the one Apply saved is asked before the
       // agents are touched: taking a tool from an agent changes how it reads.
       let restore = !done.partial
+      let now = null
       if (restore) {
         try {
-          const now = await sendDelegation({ op: 'get', addonId })
+          now = await sendDelegation({ op: 'get', addonId })
           if (choiceSignature(now) !== done.signature) { restore = false; left.push('setupChanged') }
         } catch {
           restore = false; left.push('setup')
@@ -311,7 +316,7 @@ export function useSetupPanel(app, { role: askedRole = '', language, onApplied }
       if (restore) {
         try {
           const call = undoCall(addonId, done.before, done.beforeChoices, done.after)
-          if (!call) left.push('setup')
+          if (!call || !undoAllowed(call, now)) left.push('setup')
           else await sendDelegation(call)
         } catch {
           left.push('setup')
@@ -367,11 +372,26 @@ export function useSetupPanel(app, { role: askedRole = '', language, onApplied }
     }
   }
 
+  // A first place makes the delegation: the page's copy learns its ID, so a
+  // later save does not take it for a change made elsewhere.
+  // A saved channel was removed at once: the panel's read and ticks lose it too.
+  const dropChannel = useCallback((binding, channel) => {
+    const without = (list) => (list || []).map(c => (c.binding === binding ? { ...c, channels: (c.channels || []).filter(x => x !== channel) } : c))
+    setData(d => d && { ...d, view: { ...d.view, connections: without(d.view.connections) } })
+    setReach(r => r && { ...r, connections: without(r.connections) })
+  }, [])
+
+  const noteDelegation = useCallback((id) => {
+    if (id) setData(d => (d && !d.view.delegation ? { ...d, view: { ...d.view, delegation: id } } : d))
+  }, [])
+
   return {
-    addonId, asks, view, data, loadError, retry: () => setAttempt(n => n + 1), models,
+    noteDelegation, dropChannel, addonId, asks, view, data, loadError, retry: () => setAttempt(n => n + 1), models,
     steps, step, setStep, role, chooseRole, agent, choose, create, agents, state, stored,
     options, ticks, text, setTicks, setText, changes,
-    tools, toolsReady, setTicked: (ticked) => { setProblem(null); setTools(t => ({ ...t, ticked })) }, retryTools: () => setToolsAttempt(n => n + 1),
+    tools, toolsReady,
+    toolRow: tools ? { toolMode: tools.toolMode, agentTools: tools.ticked || [], excluded: tools.excluded || [] } : null,
+    setTools: (patch) => { setProblem(null); setTools(t => ({ ...t, ...patch, ...(patch.agentTools ? { ticked: patch.agentTools } : {}) })) }, retryTools: () => setToolsAttempt(n => n + 1),
     reach, setReach: (patch) => { setProblem(null); setReach(r => ({ ...r, ...patch })) },
     planned, delegationChanges, others, confirmed, setConfirmed, count, confirmOnly, missingPurpose, canApply,
     busy, problem, done, undone, apply, undo, stop, again, reloadConnections,

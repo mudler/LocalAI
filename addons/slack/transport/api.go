@@ -96,6 +96,8 @@ func (a *API) call(ctx context.Context, token, method string, form url.Values, o
 	var env struct {
 		OK    bool   `json:"ok"`
 		Error string `json:"error"`
+		// Needed is the scope that missing_scope asks for.
+		Needed string `json:"needed"`
 	}
 	if err := json.Unmarshal(raw, &env); err != nil {
 		return fmt.Errorf("slack: %s answered %d with something that is not JSON", method, resp.StatusCode)
@@ -107,6 +109,9 @@ func (a *API) call(ctx context.Context, token, method string, form url.Values, o
 		case env.Error == "ratelimited":
 			return &connector.RetryAfter{Seconds: retryAfter(resp.Header.Get("Retry-After"))}
 		}
+		if env.Error == "missing_scope" {
+			return &scopeError{method: method, needed: env.Needed}
+		}
 		// The error of Slack is a fixed code, such as channel_not_found.
 		return fmt.Errorf("slack: %s: %s", method, strings.ReplaceAll(env.Error, token, "<token>"))
 	}
@@ -117,6 +122,11 @@ func (a *API) call(ctx context.Context, token, method string, form url.Values, o
 	}
 	return nil
 }
+
+// scopeError is the answer of a method that the app has no scope for.
+type scopeError struct{ method, needed string }
+
+func (e *scopeError) Error() string { return "slack: " + e.method + ": missing_scope" }
 
 func retryAfter(h string) int {
 	n, err := strconv.Atoi(strings.TrimSpace(h))
@@ -250,6 +260,49 @@ func (a *API) Replies(ctx context.Context, bot, channel, thread, latest, cursor 
 	}
 	err := a.call(ctx, bot, "conversations.replies", form, &r)
 	return r.Messages, r.Meta.Next, err
+}
+
+// Conversations returns one page of the public and private channels that the
+// bot is a member of, or with publicOnly the public ones alone. It needs the
+// scopes channels:read and groups:read (publicOnly: the first); a missing one
+// is a *connector.MissingScope. The cursor is empty for the first
+// page; the next one is empty on the last.
+func (a *API) Conversations(ctx context.Context, bot, cursor string, publicOnly bool) ([]contract.ConnectorPlace, string, error) {
+	types := "public_channel,private_channel"
+	if publicOnly {
+		types = "public_channel"
+	}
+	form := url.Values{"types": {types}, "exclude_archived": {"true"}, "limit": {"200"}}
+	if cursor != "" {
+		form.Set("cursor", cursor)
+	}
+	var r struct {
+		Channels []struct {
+			ID      string `json:"id"`
+			Name    string `json:"name"`
+			Private bool   `json:"is_private"`
+		} `json:"channels"`
+		Meta struct {
+			Next string `json:"next_cursor"`
+		} `json:"response_metadata"`
+	}
+	err := a.call(ctx, bot, "users.conversations", form, &r)
+	var se *scopeError
+	if errors.As(err, &se) {
+		need := se.needed
+		if need == "" {
+			need = "channels:read,groups:read"
+		}
+		return nil, "", &connector.MissingScope{Scope: need}
+	}
+	if err != nil {
+		return nil, "", err
+	}
+	out := make([]contract.ConnectorPlace, len(r.Channels))
+	for i, c := range r.Channels {
+		out[i] = contract.ConnectorPlace{ID: c.ID, Name: c.Name, Private: c.Private}
+	}
+	return out, r.Meta.Next, nil
 }
 
 // File is a file that a message carries.

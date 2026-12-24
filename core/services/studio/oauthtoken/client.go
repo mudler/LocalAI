@@ -123,13 +123,18 @@ func (c *Client) Revoke(ctx context.Context, d contract.OAuthDescriptor, cred Cr
 	if d.RevokeURL == "" {
 		return ErrNoRevocation
 	}
+	return c.RevokeAt(ctx, d.RevokeURL, d.ClientAuth, cred, token, hint)
+}
+
+// RevokeAt revokes at an endpoint already validated by the caller.
+func (c *Client) RevokeAt(ctx context.Context, endpoint, method string, cred Credentials, token, hint string) error {
 	ctx, cancel := context.WithTimeout(ctx, revokeTimeout)
 	defer cancel()
 	form := url.Values{"token": {token}}
 	if hint != "" {
 		form.Set("token_type_hint", hint)
 	}
-	resp, err := c.post(ctx, d.RevokeURL, d.ClientAuth, cred, form)
+	resp, err := c.post(ctx, endpoint, method, cred, form)
 	if err != nil {
 		return err
 	}
@@ -194,9 +199,15 @@ func (c *Client) token(ctx context.Context, d contract.OAuthDescriptor, cred Cre
 	if d.Validate() != nil {
 		return Tokens{}, ErrDescriptor
 	}
+	return c.TokenAt(ctx, d.TokenURL, d.ClientAuth, cred, form)
+}
+
+// TokenAt sends a grant to a validated endpoint. MCP supplies a resource
+// indicator on both exchange and refresh, independent of add-on descriptors.
+func (c *Client) TokenAt(ctx context.Context, endpoint, method string, cred Credentials, form url.Values) (Tokens, error) {
 	ctx, cancel := context.WithTimeout(ctx, Timeout)
 	defer cancel()
-	resp, err := c.post(ctx, d.TokenURL, d.ClientAuth, cred, form)
+	resp, err := c.post(ctx, endpoint, method, cred, form)
 	if err != nil {
 		return Tokens{}, err
 	}
@@ -242,6 +253,14 @@ func (c *Client) token(ctx context.Context, d contract.OAuthDescriptor, cred Cre
 			return Tokens{}, ErrBadResponse
 		}
 		out.ExpiresIn = clampExpiry(secs)
+		// A short-lived MCP token must never be used beyond its actual
+		// lifetime. Keep the existing scheduling bounds for add-on logins.
+		if form.Has("resource") && secs < int64(minExpiry/time.Second) {
+			if secs <= 0 {
+				return Tokens{}, ErrBadResponse
+			}
+			out.ExpiresIn = time.Duration(secs) * time.Second
+		}
 	}
 	if a.Scope != nil {
 		out.ScopeSet = true

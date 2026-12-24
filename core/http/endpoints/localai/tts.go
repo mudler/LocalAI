@@ -49,7 +49,7 @@ func TTSEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, appConfig 
 		xlog.Debug("LocalAI TTS Request received", "model", input.Model)
 
 		if cfg.Backend == "" && input.Backend != "" {
-			cfg.Backend = input.Backend
+			cfg.Backend = model.ResolveBrandName(input.Backend)
 		}
 
 		if input.Language != "" {

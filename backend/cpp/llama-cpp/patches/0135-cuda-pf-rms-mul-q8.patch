@@ -1,0 +1,294 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+CUDA: the self-test family of the prefill framework (0134), rms_mul_q8.
+
+RMS_NORM -> MUL with an F32 norm weight, 32 rows or more, whose output is read by
+quantized matmuls that run in full MMQ (MUL_MAT and MUL_MAT_ID). One kernel writes the
+F32 output and its q8_1 MMQ image in the ds layout of the first reader; the readers with
+that layout take the image instead of quantizing their src1. The kernel repeats the
+arithmetic of rms_norm_f32 (the float4 path, same block size) and of quantize_mmq_q8_1,
+so the output is bit-identical (test cases PF_RMS_MUL_Q8 and PF_RMS_MUL_Q8_EXACT).
+
+It proves the framework end to end; it is not tuned and does not change any model's
+graph by default: it runs only with LLAMA_LOCALAI_PREFILL_FUSION=1 (model option
+localai_prefill_fusion:true) or LLAMA_LOCALAI_PF_RMS_MUL_Q8=1.
+
+diff --git a/ggml/src/ggml-cuda/localai-pf-fam-rms_mul_q8.cu b/ggml/src/ggml-cuda/localai-pf-fam-rms_mul_q8.cu
+new file mode 100644
+index 0000000..0c8357b
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-pf-fam-rms_mul_q8.cu
+@@ -0,0 +1,273 @@
++// LocalAI: the self-test family of the prefill framework (patch 0135), see localai-pf.cuh.
++//
++// RMS_NORM -> MUL (an F32 norm weight) of a prompt batch, whose output is read by quantized matmuls that run in full
++// MMQ (MUL_MAT, MUL_MAT_ID). One kernel writes the F32 output and its q8_1 MMQ image; the matmuls take the image
++// instead of quantizing their src1 again. The kernel repeats the arithmetic of rms_norm_f32 (norm.cu, the float4 path
++// that rms_norm_f32_dispatch picks for the row length) and of quantize_mmq_q8_1 (quantize.cu), expression by
++// expression, so the output and the matmul results are bit-identical to the unfused path (PF_RMS_MUL_Q8_EXACT).
++//
++// It proves the framework end to end and is not a tuned kernel: it is off unless LLAMA_LOCALAI_PREFILL_FUSION=1 or
++// LLAMA_LOCALAI_PF_RMS_MUL_Q8=1 (auto_on is false).
++
++#include "localai-pf.cuh"
++
++#include "common-launch.cuh"
++#include "mmq.cuh"
++
++#include <algorithm>
++#include <cstring>
++
++static_assert(LOCALAI_PF_API == 1, "localai-pf-fam-rms_mul_q8 is written for API 1 of localai-pf.cuh");
++
++static constexpr int64_t PF_RMS_MUL_Q8_MIN_ROWS = 32; // prompt batches; smaller ones go to MMVQ or few-row MMQ
++
++template <int block_size, int vpt, mmq_q8_1_ds_layout ds_layout>
++static __global__ void localai_pf_rms_mul_q8(
++        const float * x, const float * w, float * dst, block_q8_1_mmq * img,
++        const int ncols, const int64_t stride_row, const int64_t nrows, const float eps) {
++    ggml_cuda_pdl_lc();
++    const int64_t row = blockIdx.x;
++    const int     tid = threadIdx.x;
++
++    __shared__ float s_sum[32];
++
++    ggml_cuda_pdl_sync();
++
++    const float4 * xc4    = (const float4 *) (x + row*stride_row);
++    const float4 * w4     = (const float4 *) w;
++    float4       * d4     = (float4 *) (dst + row*ncols);
++    const int      ncols4 = ncols / 4;
++
++    // rms_norm_f32, do_vec, do_multiply
++    float4 xs[vpt];
++    float  tmp = 0.0f;
++#pragma unroll
++    for (int k = 0; k < vpt; k++) {
++        const int i = tid + k*block_size;
++        if (i < ncols4) {
++            xs[k] = xc4[i];
++            tmp += xs[k].x*xs[k].x + xs[k].y*xs[k].y + xs[k].z*xs[k].z + xs[k].w*xs[k].w;
++        }
++    }
++    tmp = block_reduce<block_reduce_method::SUM, block_size>(tmp, s_sum);
++    const float scale = rsqrtf(tmp / ncols + eps);
++
++    constexpr int vals_per_scale = ds_layout == MMQ_Q8_1_DS_LAYOUT_D2S6 ? 64 : 32;
++    constexpr int vals_per_sum   = ds_layout == MMQ_Q8_1_DS_LAYOUT_D2S6 ? 16 : 32;
++
++#pragma unroll
++    for (int k = 0; k < vpt; k++) {
++        const int  i     = tid + k*block_size;
++        const bool valid = i < ncols4; // ncols4 % 128 == 0: the lanes of a scale group agree
++
++        float4 r = make_float4(0.0f, 0.0f, 0.0f, 0.0f);
++        if (valid) {
++            r = make_float4(scale*xs[k].x, scale*xs[k].y, scale*xs[k].z, scale*xs[k].w);
++            const float4 m = w4[i];
++            r.x *= m.x;
++            r.y *= m.y;
++            r.z *= m.z;
++            r.w *= m.w;
++            d4[i] = r;
++        }
++
++        // quantize_mmq_q8_1: 4 values per thread, the amax over vals_per_scale values
++        float amax = fabsf(r.x);
++        amax = fmaxf(amax, fabsf(r.y));
++        amax = fmaxf(amax, fabsf(r.z));
++        amax = fmaxf(amax, fabsf(r.w));
++#pragma unroll
++        for (int offset = vals_per_scale/8; offset > 0; offset >>= 1) {
++            amax = fmaxf(amax, ggml_cuda_shfl_xor(amax, offset, WARP_SIZE));
++        }
++
++        const float d_inv = 127.0f / amax;
++        char4 q;
++        q.x = roundf(r.x*d_inv);
++        q.y = roundf(r.y*d_inv);
++        q.z = roundf(r.z*d_inv);
++        q.w = roundf(r.w*d_inv);
++        const float d = 1.0f / d_inv;
++
++        float sum = 0.0f;
++        if (ds_layout != MMQ_Q8_1_DS_LAYOUT_D4) {
++            int sum_q = int(q.x) + int(q.y) + int(q.z) + int(q.w);
++#pragma unroll
++            for (int offset = vals_per_sum/8; offset > 0; offset >>= 1) {
++                sum_q += ggml_cuda_shfl_xor(sum_q, offset, WARP_SIZE);
++            }
++            sum = d * float(sum_q);
++        }
++
++        if (valid) {
++            const int64_t i0  = 4*(int64_t) i;
++            const int64_t ib  = (i0 / QK8_1_MMQ)*nrows + row;
++            const int     iqs = i0 % QK8_1_MMQ;
++
++            ((char4 *) img[ib].qs)[iqs/4] = q;
++            if (ds_layout == MMQ_Q8_1_DS_LAYOUT_D2S6) {
++                if (iqs % 16 == 0 && iqs < 96) {
++                    img[ib].d2s6[2 + iqs/16] = sum;
++                    if (iqs % 64 == 0) {
++                        img[ib].d2s6[iqs/64] = d;
++                    }
++                }
++            } else if (iqs % 32 == 0) {
++                if (ds_layout == MMQ_Q8_1_DS_LAYOUT_DS4) {
++                    img[ib].ds4[iqs/32] = make_half2(d, sum);
++                } else {
++                    img[ib].d4[iqs/32] = d;
++                }
++            }
++        }
++    }
++}
++
++struct pf_rms_mul_q8_args {
++    const ggml_tensor * norm;
++    const ggml_tensor * mul;
++    const ggml_tensor * x;
++    const ggml_tensor * w;
++};
++
++// the RMS_NORM -> MUL at i, in the shapes this kernel takes and in which the unfused path takes the float4 kernel
++static bool pf_rms_mul_q8_shape(const ggml_cgraph * cgraph, const int i, pf_rms_mul_q8_args & a) {
++    if (i + 1 >= cgraph->n_nodes) {
++        return false;
++    }
++    const ggml_tensor * norm = cgraph->nodes[i];
++    const ggml_tensor * mul  = cgraph->nodes[i + 1];
++    if (norm->op != GGML_OP_RMS_NORM || mul->op != GGML_OP_MUL || (mul->src[0] != norm && mul->src[1] != norm) ||
++            !ggml_can_fuse(cgraph, i, { GGML_OP_RMS_NORM, GGML_OP_MUL })) {
++        return false;
++    }
++    const ggml_tensor * x = norm->src[0];
++    const ggml_tensor * w = mul->src[0] == norm ? mul->src[1] : mul->src[0];
++    const int64_t ncols = x->ne[0];
++    if (x->type != GGML_TYPE_F32 || norm->type != GGML_TYPE_F32 || mul->type != GGML_TYPE_F32 || w->type != GGML_TYPE_F32 ||
++            ncols % MATRIX_ROW_PADDING != 0 || ncols/4 > 4096 || ggml_nelements(w) != ncols || w->ne[0] != ncols ||
++            !ggml_is_contiguous(w) || !ggml_is_contiguous(mul) || !ggml_are_same_shape(mul, x) ||
++            x->nb[0] != sizeof(float) || (x->ne[2]*x->ne[3] != 1 && !ggml_is_contiguous(x)) ||
++            ggml_nrows(mul) < PF_RMS_MUL_Q8_MIN_ROWS || ggml_nrows(mul) > INT32_MAX) {
++        return false;
++    }
++    // the float4 path of rms_norm_f32_dispatch: aligned x, w and dst
++    if ((uintptr_t) x->data % 16 != 0 || (uintptr_t) w->data % 16 != 0 || (uintptr_t) mul->data % 16 != 0 || x->nb[1] % 16 != 0) {
++        return false;
++    }
++    a = { norm, mul, x, w };
++    return true;
++}
++
++static bool pf_rms_mul_q8_device_ok(const int cc) {
++    return GGML_CUDA_CC_IS_NVIDIA(cc);
++}
++
++static bool pf_rms_mul_q8_match(const ggml_cgraph * cgraph, const int i, const int cc, localai_pf_plan * plan) {
++    pf_rms_mul_q8_args a;
++    if (!pf_rms_mul_q8_shape(cgraph, i, a)) {
++        return false;
++    }
++    // the readers: quantized matmuls in full MMQ whose src1 is all of the MUL output; the first one decides the ds layout
++    int     last   = -1;
++    int32_t format = LOCALAI_PF_FMT_NONE;
++    for (int j = i + 2; j < cgraph->n_nodes; ++j) {
++        const ggml_tensor * mm = cgraph->nodes[j];
++        if (mm->op != GGML_OP_MUL_MAT && mm->op != GGML_OP_MUL_MAT_ID) {
++            continue;
++        }
++        const ggml_tensor * src1 = mm->src[1];
++        if (localai_pf_view_source(src1) != a.mul || src1->ne[0] != a.mul->ne[0] || src1->data != a.mul->data ||
++                ggml_nelements(src1) != ggml_nelements(a.mul)) {
++            continue;
++        }
++        const bool reads = mm->op == GGML_OP_MUL_MAT ? localai_pf_mmq_dense_reads_q8_1(mm, cc) : localai_pf_mmq_id_reads_q8_1(mm, cc);
++        if (!reads) {
++            continue;
++        }
++        const int32_t f = localai_pf_fmt_mmq_q8_1(localai_pf_mmq_ds_layout(mm->src[0]->type));
++        if (format == LOCALAI_PF_FMT_NONE) {
++            format = f;
++        }
++        if (f == format) {
++            last = std::max(last, localai_pf_reader_chain_end(cgraph, j));
++        }
++    }
++    if (last < 0) {
++        return false;
++    }
++    plan->nodes     = 2;
++    plan->image_src = a.mul;
++    plan->format    = format;
++    plan->nbytes    = localai_pf_mmq_q8_1_nbytes(a.mul->ne[0], ggml_nrows(a.mul));
++    plan->last      = last;
++    return true;
++}
++
++template <int block_size, int vpt>
++static void pf_rms_mul_q8_launch_bs(const pf_rms_mul_q8_args & a, const int ds_layout, void * image, const float eps, cudaStream_t stream) {
++    const int64_t nrows = ggml_nrows(a.mul);
++    const int64_t s_row = a.x->nb[1] / sizeof(float);
++    const ggml_cuda_kernel_launch_params params(dim3((unsigned) nrows, 1, 1), dim3(block_size, 1, 1), 0, stream);
++    switch (ds_layout) {
++        case MMQ_Q8_1_DS_LAYOUT_D4:
++            ggml_cuda_kernel_launch(localai_pf_rms_mul_q8<block_size, vpt, MMQ_Q8_1_DS_LAYOUT_D4>, params,
++                (const float *) a.x->data, (const float *) a.w->data, (float *) a.mul->data, (block_q8_1_mmq *) image,
++                (int) a.x->ne[0], s_row, nrows, eps);
++            break;
++        case MMQ_Q8_1_DS_LAYOUT_DS4:
++            ggml_cuda_kernel_launch(localai_pf_rms_mul_q8<block_size, vpt, MMQ_Q8_1_DS_LAYOUT_DS4>, params,
++                (const float *) a.x->data, (const float *) a.w->data, (float *) a.mul->data, (block_q8_1_mmq *) image,
++                (int) a.x->ne[0], s_row, nrows, eps);
++            break;
++        case MMQ_Q8_1_DS_LAYOUT_D2S6:
++            ggml_cuda_kernel_launch(localai_pf_rms_mul_q8<block_size, vpt, MMQ_Q8_1_DS_LAYOUT_D2S6>, params,
++                (const float *) a.x->data, (const float *) a.w->data, (float *) a.mul->data, (block_q8_1_mmq *) image,
++                (int) a.x->ne[0], s_row, nrows, eps);
++            break;
++        default:
++            GGML_ABORT("localai-pf rms_mul_q8: unknown ds layout");
++    }
++}
++
++static int pf_rms_mul_q8_launch(ggml_backend_cuda_context & ctx, ggml_cgraph * cgraph, const int i, const localai_pf_plan & plan, void * image) {
++    pf_rms_mul_q8_args a;
++    if (image == nullptr || !pf_rms_mul_q8_shape(cgraph, i, a)) {
++        return -1;
++    }
++    float eps = 0.0f;
++    memcpy(&eps, a.norm->op_params, sizeof(float));
++    const int ds_layout = plan.format - LOCALAI_PF_FMT_MMQ_Q8_1;
++
++    // the block size and the float4 count per thread that rms_norm_f32_dispatch picks for the row length
++    const int n4 = (int) (a.x->ne[0] / 4);
++    cudaStream_t stream = ctx.stream();
++    if (n4 <= 32) {
++        pf_rms_mul_q8_launch_bs<32, 1>(a, ds_layout, image, eps, stream);
++    } else if (n4 <= 128) {
++        pf_rms_mul_q8_launch_bs<128, 1>(a, ds_layout, image, eps, stream);
++    } else if (n4 <= 256) {
++        pf_rms_mul_q8_launch_bs<256, 1>(a, ds_layout, image, eps, stream);
++    } else if (n4 <= 512) {
++        pf_rms_mul_q8_launch_bs<512, 1>(a, ds_layout, image, eps, stream);
++    } else if (n4 <= 1024) {
++        pf_rms_mul_q8_launch_bs<1024, 1>(a, ds_layout, image, eps, stream);
++    } else {
++        pf_rms_mul_q8_launch_bs<1024, 4>(a, ds_layout, image, eps, stream);
++    }
++    CUDA_CHECK(cudaGetLastError());
++    return 1;
++}
++
++void localai_pf_family_rms_mul_q8(void) {
++    localai_pf_family f = {};
++    f.name      = "rms_mul_q8";
++    f.anchor    = GGML_OP_RMS_NORM;
++    f.cls       = LOCALAI_PF_EXACT;
++    f.sw        = { nullptr, nullptr, /*auto_on =*/ false };
++    f.priority  = 0;
++    f.device_ok = pf_rms_mul_q8_device_ok;
++    f.match     = pf_rms_mul_q8_match;
++    f.launch    = pf_rms_mul_q8_launch;
++    localai_pf_register(f);
++}

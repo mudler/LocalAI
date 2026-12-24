@@ -6,7 +6,7 @@ import (
 	"errors"
 )
 
-// ErrTooMany means the list is longer than HardLimit.
+// ErrTooMany means the list is longer than its limit.
 var ErrTooMany = errors.New("too many pins")
 
 // Service applies the visibility rules over a Store. `visible` is the set of
@@ -27,6 +27,28 @@ func (s *Service) List(ctx context.Context, userID string, visible map[string]bo
 		}
 	}
 	return out, nil
+}
+
+// PutGlobal replaces the pins for everyone, which have a lower limit. Pins that
+// were hidden for now can push the stored list over it, so a longer list is
+// accepted when it adds no ID: an administrator can always unpin.
+func (s *Service) PutGlobal(ctx context.Context, ids []string, visible map[string]bool) ([]string, error) {
+	if len(ids) > GlobalLimit {
+		stored, err := s.Store.List(ctx, GlobalKey)
+		if err != nil {
+			return nil, err
+		}
+		known := map[string]bool{}
+		for _, p := range stored {
+			known[p.AddonID] = true
+		}
+		for _, id := range ids {
+			if !known[id] {
+				return nil, ErrTooMany
+			}
+		}
+	}
+	return s.Put(ctx, GlobalKey, ids, visible)
 }
 
 // Put replaces the caller's visible pins with ids. Stored pins the caller

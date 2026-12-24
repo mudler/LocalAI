@@ -1,0 +1,79 @@
+/* The place picker and the list of added places. Colours and sizes are roles of
+   the theme; the controls themselves are the kit's. */
+.pp { display: flex; flex-direction: column; gap: var(--dk-space-4); }
+.pp > * { flex: none; }
+.pp-hint { margin: 0; color: var(--dk-muted); font-size: var(--fs-small); }
+.pp-group__title { margin: 0 0 var(--dk-space-2); font-size: var(--fs-small); font-weight: var(--font-weight-semibold); color: var(--dk-muted); }
+.pp-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--dk-edge); }
+.pp-row + .pp-row { border-top: 1px solid var(--dk-edge); }
+.pp-row[data-selected] { background: color-mix(in srgb, var(--dk-accent) 8%, transparent); }
+.pp-row__head { display: flex; flex-wrap: wrap; align-items: center; }
+.pp-row__head > .dk-btn { margin-right: var(--dk-space-3); }
+.pp-row__pick { display: flex; flex: 1 1 200px; align-items: center; gap: var(--dk-space-3); min-width: 0; padding: var(--dk-space-3); }
+label.pp-row__pick { cursor: pointer; }
+/* A selected row has one tint over all of it, the test button included. */
+.pp-row:not([data-selected]) label.pp-row__pick:hover { background: color-mix(in srgb, var(--dk-text) 5%, transparent); }
+.pp-row__pick > input { flex: none; }
+.pp-row__icon { display: inline-flex; flex: none; width: 18px; justify-content: center; color: var(--dk-muted); }
+.pp-row__text { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+.pp-row__name { font-weight: var(--font-weight-medium); overflow-wrap: anywhere; }
+.pp-row__meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--dk-space-1) var(--dk-space-2); color: var(--dk-muted); font-size: var(--fs-small); }
+.pp-row__kind { text-transform: capitalize; }
+/* What sits under a row starts where its text does: the control, the icon and
+   the gaps before it. */
+.pp-row__options, .pp-row__result { padding-left: calc(var(--dk-space-3) * 3 + 36px); padding-right: var(--dk-space-3); }
+.pp-row__options { padding-top: var(--dk-space-1); padding-bottom: var(--dk-space-3); }
+.pp-row__result > .pp-result:not(:empty) { padding-bottom: var(--dk-space-2); }
+.pp-row__why { display: flex; flex-direction: column; align-items: flex-start; gap: var(--dk-space-2); color: var(--dk-muted); font-size: var(--fs-small); }
+.pp-row__why { padding-top: 0; }
+/* Without a control, the text starts one control further left. */
+.pp-row__why[data-bare] { padding-left: calc(var(--dk-space-3) * 2 + 18px); }
+.pp-row__why p { margin: 0; }
+.pp-row--off .pp-row__name { color: var(--dk-muted); }
+.pp-bad { color: var(--dk-text); }
+.pp-bad::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 6px; vertical-align: middle; background: var(--color-error); border-radius: 50%; }
+.pp-options { display: flex; flex-direction: column; gap: var(--dk-space-3); }
+.pp-options__actions { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--dk-space-2); }
+.pp-answer { display: flex; flex-direction: column; gap: var(--dk-space-2); margin: 0; padding: 0; border: 0; min-width: 0; }
+.pp-answer legend { margin-bottom: var(--dk-space-2); padding: 0; font-size: var(--fs-small); font-weight: var(--font-weight-semibold); }
+.pp-choice { display: flex; align-items: flex-start; gap: var(--dk-space-2); }
+.pp-choice__text { display: flex; flex-direction: column; }
+.pp-verify { display: flex; flex-direction: column; gap: var(--dk-space-2); }
+.pp-people { list-style: none; margin: 0; padding: 0; }
+.pp-people li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--dk-space-2); padding: var(--dk-space-1) 0; }
+.pp-people__name { font-family: var(--font-mono, monospace); font-size: var(--fs-small); overflow-wrap: anywhere; }
+.pp-people__me { display: inline-flex; align-items: center; gap: var(--dk-space-2); font-size: var(--fs-small); }
+.pp-code { padding: var(--dk-space-3); border: 1px dashed var(--dk-edge); }
+.pp-code__title { margin: 0; font-weight: var(--font-weight-semibold); }
+.pp-code__value { margin: var(--dk-space-1) 0; font-family: var(--font-mono, monospace); font-size: var(--fs-title); letter-spacing: 0.08em; user-select: all; }
+.pp-result { display: inline-flex; align-items: flex-start; gap: var(--dk-space-1); font-size: var(--fs-small); overflow-wrap: anywhere; }
+.pp-result--ok svg { color: var(--color-success); }
+.pp-result--error svg { color: var(--color-error); }
+.pp-foot { flex-direction: column; align-items: stretch; gap: var(--dk-space-3); }
+.pp-consent p { margin: 0; font-size: var(--fs-small); }
+.pp-consent__warn { display: flex; align-items: flex-start; gap: var(--dk-space-2); margin-top: var(--dk-space-1); color: var(--dk-text); }
+.pp-consent__warn svg { flex: none; color: var(--color-warning); }
+.pp-actions { display: flex; justify-content: flex-end; gap: var(--dk-space-2); }
+/* Half opacity on the accent is unreadable on a dark surface: a disabled
+   confirm is drawn as an outline instead. */
+.pp-actions .dk-btn--primary:disabled { opacity: 1; background: transparent; border: 1px solid var(--dk-edge); color: var(--dk-muted); }
+
+.pp-granted { display: flex; flex-direction: column; gap: var(--dk-space-3); min-width: 0; }
+.pp-granted__head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--dk-space-3); }
+.pp-granted__head > div { flex: 1 1 220px; }
+.pp-granted__title { margin: 0; font-size: var(--fs-body); font-weight: var(--font-weight-semibold); }
+.ao-row.ao-row--place { display: block; }
+.pp-grant { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--dk-space-3); }
+.pp-grant .ao-row__text { flex: 1 1 180px; }
+.pp-grant__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--dk-space-2); margin-left: auto; }
+/* A paused row has no short second line to sit beside: on a phone its actions
+   go under the text. */
+@media (max-width: 640px) {
+  .pp-grant--paused .pp-grant__actions { flex-basis: 100%; }
+}
+.pp-grant__fix { display: flex; margin-top: var(--dk-space-1); }
+/* Under a row of the page, the options start where its text does. */
+.pp-grant__options { padding: var(--dk-space-2) 0 0 calc(var(--dk-space-3) + 36px); }
+.ao-advanced > summary { cursor: pointer; }
+.ao-advanced > summary h3 { display: inline; }
+.ao-advanced > summary + * { margin-top: var(--dk-space-3); }

@@ -45,6 +45,15 @@ for p in $(jq -r '.capabilities.toolDefinitions[] | select(.name=="bash") | .exe
   [ "$n" = 0 ] || { echo "FAIL: profile $p has $n tools without a check" >&2; exit 1; }
 done
 ok 'every tool of every profile of the real manifest has a check'
+# The base profile lists node and npm: a UI built with npm must be buildable
+# and screenshottable in the sandbox. The image and the manifest must agree.
+for t in node npm; do
+  jq -e --arg t "$t" '.capabilities.toolDefinitions[] | select(.name=="bash") | .execution.profiles[].tools[] | select(.name == $t)' "$manifest" >/dev/null \
+    || { echo "FAIL: the manifest does not list $t in a profile" >&2; exit 1; }
+done
+grep -q ' nodejs npm ' "$here/Dockerfile" \
+  || { echo "FAIL: the Dockerfile does not install nodejs and npm" >&2; exit 1; }
+ok 'node and npm are in the manifest and installed by the Dockerfile'
 # The office profile checks name four scripts that the Dockerfile copies to
 # /usr/local/bin. They must exist here, and they must fail when the programs
 # they test are missing (an empty PATH has no soffice and no fc-match).

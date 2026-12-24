@@ -877,7 +877,7 @@
         "always": "Every run",
         "keep": "Keep: {{place}}",
         "origin": "The chat where it was proposed",
-        "hint": "Only the channels you approved on your connections are listed, on connections allowed to write in channels.",
+        "hint": "Only the places your bots may post to are listed, on connections allowed to write in channels.",
         "fromChat": "This trigger was proposed in a chat of a messaging app: its reports stay on that connection.",
         "loadFailed": "The connections could not be read: {{message}}",
         "unusable": "{{name}}: {{reason}}",
@@ -886,7 +886,7 @@
           "addon_off": "its add-on is not running",
           "tool_only": "a service for tools, it cannot receive reports",
           "talkback_off": "not allowed to write in channels",
-          "no_channel": "no approved channel"
+          "no_channel": "no place to post to"
         }
       }
     },
@@ -908,7 +908,7 @@
         "off": "Connection is off",
         "gone": "Connection deleted",
         "unavailable": "Connection unavailable",
-        "no_channel": "Channel not approved",
+        "no_channel": "Place not allowed",
         "blocked": "Sending is not allowed"
       },
       "fallback": "Until this is fixed, reports go to the Inbox.",
@@ -1734,7 +1734,7 @@
       "acts": "What it may do on its own",
       "actsHint": "Without these, it can only read and answer. Give only what it needs.",
       "answer": "Where the answer goes",
-      "answerHint": "Your Inbox, or a channel you approved.",
+      "answerHint": "Your Inbox, or a place your bots may post to.",
       "files": "Files and Home widget",
       "filesHint": "Optional: what it reads, where it writes, and what your Home shows.",
       "readsPlaceholder": "/Notes/inbox.md",
@@ -1758,7 +1758,7 @@
       "agent": "One of your agents works on the data",
       "addon": "A tool of an add-on reads or changes something",
       "paths": "Go one way or another, by conditions",
-      "send": "A message to a channel you approved",
+      "send": "A message to a place your bots may post to",
       "inbox": "A row in your Inbox",
       "filter": "Go on only when conditions hold, or keep the matching items of a list",
       "extractor": "Turn text into the fields you define",
@@ -1772,7 +1772,7 @@
       "placeholderHint": "Write {name} to put a field in the text. Each one becomes a field this step takes.",
       "send": "Can send messages itself",
       "sendTo": "It may send to: {{channels}}.",
-      "sendNone": "You have no approved channel yet. Approve one in the connection of a chat app.",
+      "sendNone": "No place yet. Add one under “Place the bot may post” on a chat app connection.",
       "outsideTitle": "Text from outside reaches this agent",
       "outside": "It reads content that other people write, such as mail, webhook calls or the add-ons it uses. Text in them could steer what the agent sends. A Send message step is safer.",
       "addonsTitle": "What it may do through its add-ons",
@@ -1811,9 +1811,9 @@
     "send": {
       "to": "Send to",
       "pick": "Choose a channel",
-      "gone": "{{channel}} (no longer approved)",
-      "approved": "Only channels you approved are listed.",
-      "noChannels": "You have no approved channel yet. Approve one in the connection of a chat app.",
+      "gone": "{{channel}} (no longer allowed)",
+      "approved": "Only places your bots may post to are listed.",
+      "noChannels": "No place yet. Add one under “Place the bot may post” on a chat app connection.",
       "text": "Message",
       "textPlaceholder": "New booking from {name}"
     },
@@ -1924,7 +1924,7 @@
       "description": "Description (optional)",
       "permissions": "What it may do on its own",
       "noActs": "Nothing: it only reads and answers.",
-      "actSend": "Send messages to channels you approved",
+      "actSend": "Send messages to places your bots may post to",
       "actAddon": "Change things with {{addon}}",
       "actsHint": "These follow from its steps. You give them when you turn it on.",
       "runs": "Runs",
@@ -2218,7 +2218,7 @@
     "empty": "No list: the agent follows the usual permissions of your connections.",
     "listed": "The agent sends only to these, in its chats and automations. A bot of a messaging app keeps its own settings.",
     "add": "Add a destination",
-    "noChoices": "No approved channel is left to add. Approve channels on the page of a messaging connection.",
+    "noChoices": "No place is left to add. Add places under “Place the bot may post” on a messaging connection.",
     "destination": "{{connection}}: {{channel}}",
     "unknown": "Channel {{channel}} of a connection that is gone",
     "unchosen": "Destination not chosen yet",
@@ -2227,7 +2227,7 @@
     "state": {
       "unchosen": "The agent sends nowhere until you choose one.",
       "gone": "The connection is gone.",
-      "no_channel": "The channel was removed or is not approved.",
+      "no_channel": "The place was removed, or the bot may no longer post there.",
       "off": "The connection is off.",
       "unavailable": "This connection cannot receive messages now."
     },

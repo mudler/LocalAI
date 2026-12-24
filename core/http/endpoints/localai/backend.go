@@ -15,6 +15,7 @@ import (
 	"github.com/mudler/LocalAI/core/http/middleware"
 	"github.com/mudler/LocalAI/core/schema"
 	"github.com/mudler/LocalAI/core/services/galleryop"
+	"github.com/mudler/LocalAI/pkg/model"
 	"github.com/mudler/LocalAI/pkg/system"
 	"github.com/mudler/xlog"
 )
@@ -25,8 +26,8 @@ import (
 // backends that should appear in the import form dropdown.
 var knownPrefOnlyBackends = []schema.KnownBackend{
 	// Text LLM
-	// ds4: antirez/ds4 - single-model DeepSeek V4 Flash engine; auto-detected via DS4Importer
-	{Name: "ds4", Modality: "text", AutoDetect: false, Description: "antirez/ds4 DeepSeek V4 Flash engine (auto-detected; pref-only fallback)"},
+	// ds4: antirez/ds4 - runs ds4-server for DeepSeek V4, Qwen, GLM 5.3 and Mistral 5; auto-detected via DS4Importer
+	{Name: "ds4", Modality: "text", AutoDetect: false, Description: "antirez/ds4 ds4-server: DeepSeek V4, Qwen, GLM 5.3, Mistral 5 (auto-detected; pref-only fallback)"},
 	// privacy-filter is now auto-detected via PrivacyFilterImporter (see
 	// core/gallery/importers/privacy-filter.go); the importer registry entry
 	// supersedes any pref-only line here, which the /backends/known merge would
@@ -157,6 +158,8 @@ func (mgs *BackendEndpointService) ApplyBackendEndpoint(systemState *system.Syst
 			return err
 		}
 
+		input.ID = model.ResolveBrandName(input.ID)
+
 		// In distributed mode, refuse to fan out a hardware-specific build to
 		// every node — a CPU build landing on a GPU cluster is almost always
 		// wrong, and the silent footgun is exactly what this guard exists for.
@@ -252,7 +255,7 @@ func concreteFanOutGuard(c echo.Context, galleries []config.Gallery, systemState
 // @Router /backends/delete/{name} [post]
 func (mgs *BackendEndpointService) DeleteBackendEndpoint() echo.HandlerFunc {
 	return func(c echo.Context) error {
-		backendName := c.Param("name")
+		backendName := model.ResolveBrandName(c.Param("name"))
 
 		uuid, err := uuid.NewUUID()
 		if err != nil {
@@ -355,7 +358,7 @@ func (mgs *BackendEndpointService) UpgradeGuard() *BackendUpgradeGuard {
 // @Router /backends/upgrade/{name} [post]
 func (mgs *BackendEndpointService) UpgradeBackendEndpoint() echo.HandlerFunc {
 	return func(c echo.Context) error {
-		backendName := c.Param("name")
+		backendName := model.ResolveBrandName(c.Param("name"))
 
 		expectedTo, err := ExpectedToOf(c)
 		if err != nil {

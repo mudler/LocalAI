@@ -142,7 +142,23 @@ func GetQuotaStatuses(db *gorm.DB, userID string) ([]QuotaStatus, error) {
 // QuotaExceeded checks whether the user has exceeded any applicable quota rule.
 // Returns (exceeded bool, retryAfterSeconds int64, message string).
 func QuotaExceeded(db *gorm.DB, userID, model string) (bool, int64, string) {
-	rules := quotaCache.getRules(db, userID)
+	return checkQuotaRules(db, userID, model, quotaCache.getRules(db, userID))
+}
+
+// modelQuotaExceeded checks only the rules that name model. It is for a model
+// chosen after RequireQuota ran: the rules for all models were checked and
+// counted there, and a second pass would count the request twice.
+func modelQuotaExceeded(db *gorm.DB, userID, model string) (bool, int64, string) {
+	var rules []QuotaRule
+	for _, r := range quotaCache.getRules(db, userID) {
+		if r.Model == model {
+			rules = append(rules, r)
+		}
+	}
+	return checkQuotaRules(db, userID, model, rules)
+}
+
+func checkQuotaRules(db *gorm.DB, userID, model string, rules []QuotaRule) (bool, int64, string) {
 	if len(rules) == 0 {
 		return false, 0, ""
 	}

@@ -46,6 +46,9 @@ func GenerateEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, evalu
 		}
 
 		applyOllamaOptions(input.Options, cfg)
+		if err := applyOllamaFormat(input.Format, cfg); err != nil {
+			return ollamaError(c, 400, err.Error())
+		}
 
 		// Build messages from prompt
 		var messages []schema.Message
@@ -56,11 +59,11 @@ func GenerateEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, evalu
 				Content:       input.System,
 			})
 		}
-		messages = append(messages, schema.Message{
-			Role:          "user",
-			StringContent: input.Prompt,
-			Content:       input.Prompt,
-		})
+		messages = append(messages, ollamaMessagesToOpenAI([]schema.OllamaMessage{{
+			Role:    "user",
+			Content: input.Prompt,
+			Images:  input.Images,
+		}})...)
 
 		openAIReq := &schema.OpenAIRequest{
 			PredictionOptions: schema.PredictionOptions{
@@ -155,13 +158,9 @@ func handleOllamaGenerateStream(c echo.Context, input *schema.OllamaGenerateRequ
 	_, tokenUsage, _, err := openaiEndpoint.ComputeChoices(openAIReq, predInput, cfg, cl, appConfig, ml, func(s string, choices *[]schema.Choice) {}, tokenCallback)
 	if err != nil {
 		xlog.Error("Ollama generate stream inference failed", "error", err)
-		errChunk := schema.OllamaGenerateResponse{
-			Model:      input.Model,
-			CreatedAt:  time.Now().UTC(),
-			Done:       true,
-			DoneReason: "error",
-		}
-		writeNDJSON(c, errChunk)
+		// Ollama ends a failed stream with an {"error": ...} object, which
+		// clients raise; a bare done chunk would look like an empty reply.
+		writeNDJSON(c, map[string]string{"error": fmt.Sprintf("model inference failed: %v", err)})
 		return nil
 	}
 

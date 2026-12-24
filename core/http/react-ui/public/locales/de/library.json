@@ -69,7 +69,7 @@
     "removeExtra": "{{name}} aus diesem Test entfernen",
     "tryAlso": "Etwas testen, das noch nicht hinzugefügt ist",
     "tryAlsoPick": "Wählen Sie einen Skill oder eine Sammlung",
-    "extraSkill": "Skill {{name}}",
+    "extraSkill": "Fähigkeit {{name}}",
     "extraCollection": "Sammlung {{name}}",
     "budgetTitle": "Was dieser Kontext hinzufügt",
     "budgetTotal": "Etwa {{count}} Token um Ihre Nachricht herum",

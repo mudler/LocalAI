@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next'
 import Icon from '../../Icon'
 import { Button, StatusChip } from '../../ui'
 import { allowedLines } from './words'
+import { sendsTo, sentToPlaces } from '../../places/placesModel'
+import { placeWords } from '../../places/words'
 
 const CHIP = { ready: { tone: 'ok', key: 'setup.state.ready' }, attention: { tone: 'warn', key: 'setup.state.attention' }, unset: { tone: 'idle', key: 'setup.state.unset' } }
 
@@ -13,10 +15,15 @@ export function SetupChip({ state }) {
 
 // What the add-on may do for this person now, as stored, and the way to take
 // all of it back.
-export default function SummaryRail({ app, setup, state }) {
+export default function SummaryRail({ app, setup, state, places }) {
   const { t, i18n } = useTranslation('addons')
   if (setup.status !== 'ready') return null
-  const lines = allowedLines(setup, app, t, i18n.language)
+  const all = allowedLines(setup, app, t, i18n.language, places?.data)
+  const sent = sendsTo(places?.data, placeWords(t), t, (names) => new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(names))
+  // Reminders keep their own line: they say what the connections are used for.
+  const lines = setup.asks.reminderConnection && sent
+    ? [{ id: 'places', icon: 'send', title: t('places.rail'), text: sent }, ...all]
+    : sentToPlaces(all, t('places.rail'), sent)
   return (
     <section className="ao-box ao-rail" aria-labelledby="ao-rail-title" data-testid="setup-rail">
       <header className="ao-box__head">
@@ -35,7 +42,7 @@ export default function SummaryRail({ app, setup, state }) {
             ))}
           </ul>
         )}
-      <p className="ao-note ao-rail__sees">{t(setup.asks.agent ? 'rail.seesTools' : 'rail.sees')}</p>
+      <p className="ao-note ao-rail__sees">{t(setup.asks.agent ? (setup.view?.inheritTools ? 'rail.seesToolsFollows' : 'rail.seesTools') : 'rail.sees')}</p>
       {setup.view.delegation && (
         <div><Button size="sm" variant="danger-ghost" icon="close" disabled={setup.busy} onClick={setup.stop} data-testid="delegation-stop">{t('rail.stop')}</Button></div>
       )}

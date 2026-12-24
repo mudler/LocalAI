@@ -22,7 +22,7 @@ test.describe('Can send to', () => {
     const s = await installAgents(page, { agents: [{ ...AGENT, send_to: [{ connection: 'k1', channel: 'C3' }, { connection: 'gone', channel: 'C9' }] }], bindings: BINDINGS })
     await page.goto('/app/agents/a2/edit')
     const box = page.getByTestId('agent-send-to')
-    await expect(box.getByTestId('agent-send-to-problem')).toHaveText(['The channel was removed or is not approved.', 'The connection is gone.'])
+    await expect(box.getByTestId('agent-send-to-problem')).toHaveText(['The place was removed, or the bot may no longer post there.', 'The connection is gone.'])
     await box.getByTestId('agent-send-to-add').selectOption(JSON.stringify(['k1', 'C1']))
     await expect(box.getByTestId('agent-send-to-row')).toHaveCount(3)
     await expect(box.getByRole('switch', { name: 'May send during automations' })).not.toBeChecked()

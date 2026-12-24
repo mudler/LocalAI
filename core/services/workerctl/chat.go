@@ -56,6 +56,11 @@ type ChatGrant struct {
 	Roles   []string `json:"roles,omitempty"`
 	// Caps are the capabilities every sender of the turn holds.
 	Caps []string `json:"caps,omitempty"`
+	// Owner says every sender of the turn is the owner of the connection and
+	// Other names the first who is not. A grant from an older frontend has
+	// neither, which reads as somebody else.
+	Owner bool   `json:"owner,omitempty"`
+	Other string `json:"other,omitempty"`
 	// Denied says why a capability in the ceiling is not held, by name.
 	Denied map[string]string `json:"denied,omitempty"`
 	// Direct says the chat is one-to-one and Paired that the sender is paired

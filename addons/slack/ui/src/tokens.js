@@ -48,7 +48,9 @@ oauth_config:
     bot:
       - app_mentions:read
       - channels:history
+      - channels:read
       - groups:history
+      - groups:read
       - im:history
       - mpim:history
       - chat:write

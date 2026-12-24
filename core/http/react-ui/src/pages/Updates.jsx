@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useOutletContext, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Button, Callout, EmptyState, LoadError, Segmented, SkeletonRows } from '../components/ui'
+import { Button, Callout, EmptyState, LoadError, Segmented, PageLoading } from '../components/ui'
 import PageHeader from '../components/PageHeader'
 import UpdateRow from '../components/updates/UpdateRow'
 import UpdateStrip, { RunStrip, UpdateSources } from '../components/updates/UpdateStrip'
@@ -17,7 +17,7 @@ import { useUpdates, CHECK_COOLDOWN_MS } from '../contexts/UpdatesContext'
 import { useUpdateActions } from '../hooks/useUpdateActions'
 import { useUpgradeRun } from '../hooks/useUpgradeRun'
 import { backendsApi } from '../utils/api'
-import { isRunning, runKeys } from '../utils/upgradeRun'
+import { currentRun, isRunning, runKeys } from '../utils/upgradeRun'
 import { upgradeFailureWords } from '../components/addons/updateReview'
 import {
   breakdownOf, currentBackendRows, filterCountsWithRun, filterRows, filterRunItems, groupRows, headlineOf, isPending, normalizeFilter,
@@ -79,9 +79,9 @@ function UpdatesPage({ updates }) {
   })
   const { refresh } = updates
   // The run is the server's. When it ends the lists change: read them again.
-  const upgrade = useUpgradeRun({ runId: runParam, onEnded: () => refresh() })
+  const upgrade = useUpgradeRun({ runId: runParam, installed: updates.addons.installed, onEnded: () => refresh() })
   runRefresh.current = upgrade.refresh
-  const shownRun = upgrade.run
+  const shownRun = useMemo(() => currentRun(upgrade.run), [upgrade.run])
   const runActive = isRunning(shownRun)
 
   // The installed backends, for the ones that are known to be current. Read
@@ -254,7 +254,7 @@ function UpdatesPage({ updates }) {
   const shownRunItems = useMemo(() => filterRunItems(runItems, filter, runActive), [runItems, filter, runActive])
 
   const body = () => {
-    if (updates.loading) return <SkeletonRows count={4} label={t('loading')} testId="updates-loading" />
+    if (updates.loading) return <PageLoading label={t('loading')} testId="updates-loading" />
     if (updates.loadError) {
       return (
         <LoadError

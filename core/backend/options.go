@@ -265,7 +265,7 @@ func ModelOptions(c config.ModelConfig, so *config.ApplicationConfig, opts ...mo
 	}
 
 	for k, v := range so.ExternalGRPCBackends {
-		defOpts = append(defOpts, model.WithExternalBackend(k, v))
+		defOpts = append(defOpts, model.WithExternalBackend(model.ResolveBrandName(k), v))
 	}
 
 	// The estimate reads the model files and is needed only for a load, so

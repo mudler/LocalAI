@@ -1,0 +1,24 @@
+/* Gallery simulator: two inputs, one run button, then one card per entry. */
+.gsim-form { display: grid; gap: var(--dk-space-4); }
+.gsim-field { display: grid; gap: var(--dk-space-2); }
+.gsim-field label { font-weight: 600; }
+.gsim-text { width: 100%; min-height: 12rem; font-family: var(--dk-font-mono, monospace); font-size: var(--text-sm); resize: vertical; }
+.gsim-text--base { min-height: 6rem; }
+.gsim-bar { display: flex; flex-wrap: wrap; gap: var(--dk-space-2); align-items: center; }
+.gsim-bar__grow { flex: 1 1 auto; }
+.gsim-file-input { display: none; }
+.gsim-results { display: grid; gap: var(--dk-space-4); margin-top: var(--dk-space-6); }
+.gsim-entry { border: 1px solid var(--dk-border, currentColor); border-radius: var(--radius-md); padding: var(--dk-space-4); display: grid; gap: var(--dk-space-3); }
+.gsim-entry__head { display: flex; flex-wrap: wrap; gap: var(--dk-space-2); align-items: center; }
+.gsim-entry__name { font-weight: 600; font-size: var(--fs-lead); margin-right: auto; }
+.gsim-issues { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--dk-space-2); }
+.gsim-issues li { display: flex; gap: var(--dk-space-2); align-items: baseline; }
+.gsim-files { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: var(--dk-space-4); }
+.gsim-filelist { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--dk-space-1); align-content: start; }
+.gsim-filebtn { width: 100%; text-align: left; display: flex; gap: var(--dk-space-2); align-items: center; justify-content: space-between; background: none; border: 1px solid transparent; border-radius: var(--radius-sm); padding: var(--dk-space-2); cursor: pointer; color: inherit; }
+.gsim-filebtn[aria-pressed="true"] { border-color: var(--dk-border, currentColor); }
+.gsim-kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--dk-space-1) var(--dk-space-3); margin: 0; }
+.gsim-kv dt { opacity: 0.7; }
+.gsim-kv dd { margin: 0; overflow-wrap: anywhere; }
+.gsim-yaml { margin: 0; padding: var(--dk-space-3); overflow: auto; max-height: 28rem; font-family: var(--dk-font-mono, monospace); font-size: var(--text-sm); }
+@media (max-width: 720px) { .gsim-files { grid-template-columns: minmax(0, 1fr); } }

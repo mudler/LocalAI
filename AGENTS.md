@@ -27,7 +27,7 @@ LocalAI follows the Linux kernel project's [guidelines for AI coding assistants]
 | [.agents/prompt-cache-backends.md](.agents/prompt-cache-backends.md) | Adding the disk prompt cache to a backend: the request fields, the environment the node sets, the file layout the janitor needs, the gates, `Free()` and the reference implementation in llama.cpp |
 | [.agents/vllm-backend.md](.agents/vllm-backend.md) | Working on the vLLM / vLLM-omni backends — native parsers, ChatDelta, CPU build, libnuma packaging, backend hooks |
 | [.agents/sglang-backend.md](.agents/sglang-backend.md) | Working on the SGLang backend — `engine_args` validation against ServerArgs, speculative-decoding (EAGLE/EAGLE3/DFLASH/MTP) recipes, parser handling |
-| [.agents/ds4-backend.md](.agents/ds4-backend.md) | Working on the ds4 backend - DSML state machine, thinking modes, KV cache, Metal+CUDA matrix |
+| [.agents/ds4-backend.md](.agents/ds4-backend.md) | Working on the ds4 backend - the `ds4-server` child process, shared `pkg/sidecar` and `pkg/openaicompat`, option table, build from upstream's Makefile, CUDA architectures, tokenization, Metal+CUDA matrix |
 | [.agents/testing-mcp-apps.md](.agents/testing-mcp-apps.md) | Testing MCP Apps (interactive tool UIs) in the React UI |
 | [.agents/api-endpoints-and-auth.md](.agents/api-endpoints-and-auth.md) | Adding API endpoints, auth middleware, feature permissions, user access control |
 | [.agents/debugging-backends.md](.agents/debugging-backends.md) | Debugging runtime backend failures, dependency conflicts, rebuilding backends |

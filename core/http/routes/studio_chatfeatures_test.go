@@ -18,14 +18,18 @@ import (
 	"time"
 
 	"github.com/mudler/LocalAI/core/http/auth"
+	"github.com/mudler/LocalAI/core/privacy"
 	"github.com/mudler/LocalAI/core/services/studio"
+	"github.com/mudler/LocalAI/core/services/studio/agents"
 	"github.com/mudler/LocalAI/core/services/studio/provider"
 	"github.com/mudler/LocalAI/core/services/studio/session"
+	"github.com/mudler/LocalAI/core/services/studio/store"
 	"github.com/mudler/LocalAI/core/services/studio/studiotest"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
 	"github.com/mudler/LocalAI/core/services/studio/workspace/workfiles"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"github.com/sashabaranov/go-openai"
 )
 
 // fakeLLM is the model behind the chat route: an OpenAI-compatible handler
@@ -38,6 +42,30 @@ type fakeLLM struct {
 	// failing, when set, answers every request with a 502, as a provider
 	// behind a proxy does when it is down.
 	failing bool
+	// callTool, when set, is the name of a tool that the model calls once, with
+	// toolArgs, before it answers.
+	callTool, toolArgs string
+}
+
+// toolCall returns the call this request is answered with, or nil: the request
+// must offer callTool and hold no result yet.
+func (f *fakeLLM) toolCall(req map[string]any) map[string]any {
+	if f.callTool == "" {
+		return nil
+	}
+	for _, m := range req["messages"].([]any) {
+		if m.(map[string]any)["role"] == "tool" {
+			return nil
+		}
+	}
+	tools, _ := req["tools"].([]any)
+	for _, t := range tools {
+		if fn, ok := t.(map[string]any)["function"].(map[string]any); ok && fn["name"] == f.callTool {
+			return map[string]any{"index": 0, "id": "call_1", "type": "function",
+				"function": map[string]any{"name": f.callTool, "arguments": f.toolArgs}}
+		}
+	}
+	return nil
 }
 
 func (f *fakeLLM) setFailing(v bool) {
@@ -124,10 +152,14 @@ func (f *fakeLLM) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if len(texts) > 0 {
 		answer += texts[len(texts)-1]
 	}
+	message, finish := map[string]any{"role": "assistant", "content": answer}, "stop"
+	if call := f.toolCall(req); call != nil {
+		message, finish = map[string]any{"role": "assistant", "tool_calls": []any{call}}, "tool_calls"
+	}
 	if req["stream"] != true {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{
-			"choices": []any{map[string]any{"index": 0, "finish_reason": "stop", "message": map[string]any{"role": "assistant", "content": answer}}},
+			"choices": []any{map[string]any{"index": 0, "finish_reason": finish, "message": message}},
 			"usage":   map[string]any{"prompt_tokens": 100, "completion_tokens": 10, "total_tokens": 110},
 		})
 		return
@@ -137,8 +169,8 @@ func (f *fakeLLM) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		b, _ := json.Marshal(v)
 		_, _ = fmt.Fprintf(w, "data: %s\n\n", b)
 	}
-	chunk(map[string]any{"object": "chat.completion.chunk", "choices": []any{map[string]any{"index": 0, "delta": map[string]any{"role": "assistant", "content": answer}}}})
-	chunk(map[string]any{"object": "chat.completion.chunk", "choices": []any{map[string]any{"index": 0, "delta": map[string]any{}, "finish_reason": "stop"}}})
+	chunk(map[string]any{"object": "chat.completion.chunk", "choices": []any{map[string]any{"index": 0, "delta": message}}})
+	chunk(map[string]any{"object": "chat.completion.chunk", "choices": []any{map[string]any{"index": 0, "delta": map[string]any{}, "finish_reason": finish}}})
 	if so, ok := req["stream_options"].(map[string]any); ok && so["include_usage"] == true {
 		chunk(map[string]any{"object": "chat.completion.chunk", "choices": []any{},
 			"usage": map[string]any{"prompt_tokens": 100, "completion_tokens": 10, "total_tokens": 110, "timing_token_generation": 500.0}})
@@ -522,6 +554,230 @@ var _ = Describe("Chats transcript edits", func() {
 		Expect(s.do("bob", http.MethodPost, "/api/chats/import", noModel).Code).To(Equal(http.StatusBadRequest))
 		unknown := map[string]any{"chat": exported, "model": "nope"}
 		Expect(s.do("bob", http.MethodPost, "/api/chats/import", unknown).Code).To(Equal(http.StatusBadRequest))
+	})
+})
+
+var _ = Describe("Chats trace export", func() {
+	var (
+		llm     *fakeLLM
+		capture bool
+		s       *studioServer
+	)
+	BeforeEach(func() {
+		llm = &fakeLLM{callTool: "lookup_notes", toolArgs: `{"query":"ARGUMENT-SENTINEL"}`}
+		capture = true
+		s = newLLMStudioServerWith(llm, func(d *studio.Deps) {
+			d.TraceCapture = func() bool { return capture }
+			d.HostTools = func(context.Context, workspace.Actor) ([]session.Tool, error) {
+				return []session.Tool{{Name: "lookup_notes", Description: "search the notes",
+					Schema: json.RawMessage(`{"type":"object","properties":{"query":{"type":"string"}}}`),
+					Run:    func(context.Context, json.RawMessage) (string, error) { return "RESULT-SENTINEL", nil }}}, nil
+			}
+		})
+	})
+
+	trace := func(user, id string) map[string]any {
+		GinkgoHelper()
+		rec := s.do(user, http.MethodGet, "/api/chats/"+id+"/trace", nil)
+		Expect(rec.Code).To(Equal(http.StatusOK), rec.Body.String())
+		return decodeJSON(rec)
+	}
+
+	It("gives the owner the tool schemas, calls and results of each turn", func() {
+		id := s.create("alice")
+		s.say("alice", id, "look it up")
+		out := trace("alice", id)
+		Expect(out).To(And(HaveKeyWithValue("version", BeNumerically("==", 1)), HaveKeyWithValue("chat_id", id),
+			HaveKeyWithValue("model", "test-model"), HaveKeyWithValue("captured", true), HaveKeyWithValue("reason", "")))
+		turns := out["turns"].([]any)
+		Expect(turns).To(HaveLen(1))
+		turn := turns[0].(map[string]any)
+		Expect(turn).To(HaveKeyWithValue("turn", BeNumerically("==", 1)))
+		Expect(turn).NotTo(HaveKey("truncated"))
+		segments := turn["segments"].([]any)
+		Expect(segments).To(HaveLen(1))
+		segment := segments[0].(map[string]any)
+		Expect(string(mustJSON(segment["tools"]))).To(ContainSubstring("search the notes"))
+		messages := string(mustJSON(segment["messages"]))
+		Expect(messages).To(And(ContainSubstring("ARGUMENT-SENTINEL"), ContainSubstring("RESULT-SENTINEL"), ContainSubstring("Echo: ")))
+	})
+
+	It("is for the owner only", func() {
+		id := s.create("alice")
+		s.say("alice", id, "look it up")
+		for user, code := range map[string]int{
+			"bob": http.StatusNotFound, "root": http.StatusNotFound, "carol": http.StatusForbidden, "": http.StatusUnauthorized,
+		} {
+			rec := s.do(user, http.MethodGet, "/api/chats/"+id+"/trace", nil)
+			Expect(rec.Code).To(Equal(code), "%q: %s", user, rec.Body.String())
+			Expect(rec.Body.String()).NotTo(ContainSubstring("SENTINEL"))
+		}
+	})
+
+	It("is not cached", func() {
+		id := s.create("alice")
+		rec := s.do("alice", http.MethodGet, "/api/chats/"+id+"/trace", nil)
+		Expect(rec.Header().Get("Cache-Control")).To(Equal("no-store"))
+	})
+
+	It("does not give another user the trace of a sub-agent chat", func() {
+		id := s.create("alice")
+		now := time.Now().UTC()
+		Expect(s.store.CreateChat(context.Background(), session.ChatRecord{ID: "childchat", Principal: "alice", Title: "child",
+			Kind: session.KindSubAgent, ParentID: id, Model: "test-model", Created: now, Updated: now})).To(Succeed())
+		Expect(s.store.(store.Store).PutTrace(context.Background(), "alice", "childchat", session.TurnTrace{Turn: 1,
+			Segments: []session.TraceStep{{Messages: []openai.ChatCompletionMessage{{Role: "user", Content: "ARGUMENT-SENTINEL"}}}}})).To(Succeed())
+		Expect(trace("alice", "childchat")).To(HaveKeyWithValue("captured", true))
+		rec := s.do("bob", http.MethodGet, "/api/chats/childchat/trace", nil)
+		Expect(rec.Code).To(Equal(http.StatusNotFound))
+		Expect(rec.Body.String()).NotTo(ContainSubstring("SENTINEL"))
+	})
+
+	It("has nothing of an incognito chat", func() {
+		chat, err := s.svc.CreateAs(privacy.WithLevel(context.Background(), privacy.MemoryOff), "alice",
+			studio.CreateInput{Model: "test-model"}, studio.Origin{})
+		Expect(err).NotTo(HaveOccurred())
+		s.say("alice", chat.ID, "look it up")
+		out := trace("alice", chat.ID)
+		Expect(out).To(HaveKeyWithValue("captured", false))
+		Expect(string(mustJSON(out))).NotTo(ContainSubstring("SENTINEL"))
+	})
+
+	It("says that nothing was recorded while the setting is off", func() {
+		capture = false
+		id := s.create("alice")
+		s.say("alice", id, "look it up")
+		out := trace("alice", id)
+		Expect(out).To(HaveKeyWithValue("captured", false))
+		Expect(out["turns"]).To(And(Not(BeNil()), BeEmpty()))
+		Expect(out["reason"]).To(ContainSubstring("chat_trace_capture"))
+	})
+})
+
+// agentGrants is the sharing policy of the specs: one record per owner's agent,
+// and the role each other user has on it.
+type agentGrants struct {
+	mu    sync.Mutex
+	roles map[string]string // user -> role
+}
+
+func (g *agentGrants) set(user, role string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.roles[user] = role
+}
+
+func (g *agentGrants) Available() bool                                 { return true }
+func (g *agentGrants) Create(context.Context, string) (string, error)  { return "ref1", nil }
+func (g *agentGrants) RevokeAll(context.Context, string, string) error { return nil }
+func (g *agentGrants) Listing(context.Context, string) ([]studio.AgentShareView, error) {
+	return nil, nil
+}
+
+func (g *agentGrants) Role(_ context.Context, user, ref string) (studio.AgentShareView, error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.roles[user] == "" {
+		return studio.AgentShareView{}, agents.ErrNotFound
+	}
+	return studio.AgentShareView{Ref: ref, Role: g.roles[user], OwnerID: "alice"}, nil
+}
+
+func (g *agentGrants) Admit(ctx context.Context, user, ref string, run func(context.Context) error) error {
+	if _, err := g.Role(ctx, user, ref); err != nil {
+		return err
+	}
+	return run(ctx)
+}
+
+func (g *agentGrants) AddonResourceReadable(context.Context, string, string, string) bool {
+	return false
+}
+
+var _ = Describe("Chats trace export of a shared agent", func() {
+	const hidden = "INSTRUCTION-SENTINEL"
+	var (
+		grants  *agentGrants
+		s       *studioServer
+		agentID string
+	)
+	BeforeEach(func() {
+		grants = &agentGrants{roles: map[string]string{}}
+		s = newLLMStudioServerWith(&fakeLLM{}, func(d *studio.Deps) {
+			d.TraceCapture = func() bool { return true }
+			d.AgentShares = grants
+		})
+		ag, err := s.svc.SaveAgent(context.Background(), "alice", agents.Agent{Name: "Helper", Instructions: hidden, Model: "test-model"})
+		Expect(err).NotTo(HaveOccurred())
+		agentID = ag.ID
+		_, err = s.svc.AgentShareRef(context.Background(), "alice", agentID)
+		Expect(err).NotTo(HaveOccurred())
+	})
+
+	start := func(user string) string {
+		GinkgoHelper()
+		rec := s.do(user, http.MethodPost, "/api/chats", map[string]any{"model": "test-model", "agent_id": agentID})
+		Expect(rec.Code).To(Equal(http.StatusCreated), rec.Body.String())
+		id := decodeJSON(rec)["id"].(string)
+		s.say(user, id, "USER-WORDS")
+		return id
+	}
+	body := func(user, id string) string {
+		GinkgoHelper()
+		rec := s.do(user, http.MethodGet, "/api/chats/"+id+"/trace", nil)
+		Expect(rec.Code).To(Equal(http.StatusOK), rec.Body.String())
+		Expect(json.Valid(rec.Body.Bytes())).To(BeTrue(), rec.Body.String())
+		Expect(rec.Body.String()).To(ContainSubstring("USER-WORDS"))
+		return rec.Body.String()
+	}
+	withheld := func(out string) {
+		GinkgoHelper()
+		Expect(out).NotTo(ContainSubstring(hidden))
+		Expect(out).NotTo(ContainSubstring(`"role":"system"`))
+	}
+	full := func(out string) {
+		GinkgoHelper()
+		Expect(out).To(And(ContainSubstring(hidden), ContainSubstring(`"role":"system"`)))
+	}
+
+	It("gives the owner the system messages", func() {
+		full(body("alice", start("alice")))
+	})
+
+	It("withholds the system messages from a user who may only run the agent", func() {
+		grants.set("bob", studio.AgentRoleUse)
+		withheld(body("bob", start("bob")))
+	})
+
+	It("follows the role the caller has now", func() {
+		grants.set("bob", studio.AgentRoleView)
+		id := start("bob")
+		full(body("bob", id))
+		grants.set("bob", studio.AgentRoleUse)
+		withheld(body("bob", id))
+		grants.set("bob", "")
+		withheld(body("bob", id))
+	})
+
+	It("withholds them once the agent is deleted", func() {
+		grants.set("bob", studio.AgentRoleView)
+		mine, theirs := start("alice"), start("bob")
+		Expect(s.svc.DeleteAgent(context.Background(), "alice", agentID)).To(Succeed())
+		withheld(body("alice", mine))
+		withheld(body("bob", theirs))
+	})
+
+	It("withholds them from the sub-agent chats of such a chat", func() {
+		grants.set("bob", studio.AgentRoleUse)
+		parent := start("bob")
+		now := time.Now().UTC()
+		for id, own := range map[string]string{"inherits": "", "runsit": agentID} {
+			Expect(s.store.CreateChat(context.Background(), session.ChatRecord{ID: id, Principal: "bob", Title: "child",
+				Kind: session.KindSubAgent, ParentID: parent, AgentID: own, Model: "test-model", Created: now, Updated: now})).To(Succeed())
+			Expect(s.store.(store.Store).PutTrace(context.Background(), "bob", id, session.TurnTrace{Turn: 1, Segments: []session.TraceStep{{
+				Messages: []openai.ChatCompletionMessage{{Role: "system", Content: hidden}, {Role: "user", Content: "USER-WORDS"}}}}})).To(Succeed())
+			withheld(body("bob", id))
+		}
 	})
 })
 

@@ -116,6 +116,12 @@ func RealtimeCalls(application *application.Application) echo.HandlerFunc {
 			}
 		}
 
+		// The model comes from the query, the body or the session form field,
+		// by content type: authorise the one that is used.
+		if d := auth.AuthorizeServedModel(c, req.Model); d != nil {
+			return auth.ModelDeniedResponse(c, d)
+		}
+
 		// Create a MediaEngine with Opus support
 		m := &webrtc.MediaEngine{}
 		if err := m.RegisterDefaultCodecs(); err != nil {
@@ -253,6 +259,7 @@ func RealtimeCalls(application *application.Application) echo.HandlerFunc {
 			VoiceViewer:      realtimeVoiceViewer(c),
 			User:             auth.GetUser(c),
 			Client:           realtimeClient(c),
+			ModelCheck:       realtimeModelCheck(c, application),
 		}
 		go func() {
 			defer transport.Close()

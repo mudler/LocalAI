@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
 	"os"
@@ -136,6 +137,14 @@ func ImageEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, appConfi
 		width, height, ok := parseImageSize(input.Size)
 		if !ok {
 			return echo.NewHTTPError(http.StatusBadRequest, "invalid value for 'size'")
+		}
+		// n and step are optional, so 0 keeps the default; a negative n would
+		// generate nothing and a negative step would reach the backend as-is.
+		if input.N < 0 {
+			return echo.NewHTTPError(http.StatusBadRequest, "invalid value for 'n'")
+		}
+		if input.Step < 0 || input.Step > math.MaxInt32 {
+			return echo.NewHTTPError(http.StatusBadRequest, "invalid value for 'step'")
 		}
 
 		// A URL answer keeps the image in the generated-content directory; an

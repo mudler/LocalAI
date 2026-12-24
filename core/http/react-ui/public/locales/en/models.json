@@ -603,7 +603,8 @@
       "leaves": "Leaves {{amount}} free on the models disk.",
       "runningNote": "Loaded in memory and ready.",
       "idleNote": "Installed. It loads on first use, or load it now.",
-      "disabledNote": "Turned off. Enable it to use it."
+      "disabledNote": "Turned off. Enable it to use it.",
+      "loadedOn": "Loaded on {{workers}}."
     },
     "overview": {
       "about": "About",
@@ -736,11 +737,27 @@
       "saveFailed": "Save failed: {{message}}",
       "loading": "Reading the configuration",
       "loadFailed": "Could not read the configuration: {{message}}",
-      "appliesNext": "This model is loaded. Changes apply the next time it loads."
+      "appliesNext": "This model is loaded. Saving stops it. Changes apply the next time it loads."
     },
     "logs": {
       "note": "Output of the backend process",
       "fullPage": "Open the logs on the node that hosts this model"
+    },
+    "where": {
+      "title": "Where it runs",
+      "worker": "Worker",
+      "none": "Not loaded on any worker.",
+      "failed": "Could not read where this model runs.",
+      "loading": "Reading the workers",
+      "notAnswering": "not answering",
+      "unknown": "Unknown"
+    },
+    "rule": {
+      "title": "Placement rule",
+      "none": "No rule. The scheduler decides where it runs.",
+      "add": "Add rule",
+      "all": "All placement rules",
+      "loading": "Reading the placement rule"
     }
   },
   "placement": {
@@ -1091,5 +1108,45 @@
       "minFree": "{{limit}} of the disk must stay free. Even after removing every model that may be removed, {{shortfall}} would still be missing.",
       "noSpace": "The disk does not have enough free space, even after reclaim."
     }
+  },
+  "simulator": {
+    "title": "Gallery simulator",
+    "supporting": "Check a gallery entry the way an install would, without installing anything.",
+    "openLink": "Simulate a gallery entry",
+    "entryLabel": "Gallery entry (YAML or JSON, one entry or a list)",
+    "entryPlaceholder": "name: my-model\nurl: github:mudler/LocalAI/gallery/chatml.yaml@master\nfiles:\n  - filename: my-model.gguf\n    uri: https://example.com/my-model.gguf\n    sha256: ...",
+    "baseLabel": "Base config (optional, replaces what the entry's url points at)",
+    "basePlaceholder": "Paste the content of the shared config file here.",
+    "loadEntryFile": "Load entry from a file",
+    "loadBaseFile": "Load base config from a file",
+    "loadSample": "Load an example",
+    "clear": "Clear",
+    "probe": "Check that each file address answers",
+    "run": "Run the simulation",
+    "running": "Simulating",
+    "failed": "The simulation could not run: {{message}}",
+    "reportOk": "Every entry passes",
+    "reportNotOk": "Some entries have errors",
+    "entries": "Entries",
+    "noName": "(no name)",
+    "ok": "OK",
+    "notOk": "Has errors",
+    "issues": "Issues",
+    "noIssues": "No issues",
+    "error": "Error",
+    "warning": "Warning",
+    "backend": "Backend",
+    "files": "Files",
+    "noFiles": "This entry downloads no files.",
+    "filePicker": "Pick a file to see its details",
+    "fileDetail": "File details",
+    "filename": "File name",
+    "uri": "Address",
+    "sha256": "SHA-256",
+    "probeResult": "Probe",
+    "config": "Resulting model config",
+    "copy": "Copy",
+    "copied": "Copied",
+    "baseConfig": "Base config used"
   }
 }

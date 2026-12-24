@@ -17,7 +17,7 @@ import (
 
 // ListCollectionsEndpoint handles /api/collections (GET).
 // @Summary List your collections.
-// @Description The knowledge-base collections of the caller. shared lists the collections other people shared with the caller: name is the name to use in the other calls (the collection's own name, or shared:<id> when the caller has a collection of that name or two people share one under it), title its own name, owner the display name of the person who shared it and role viewer (search and read) or editor (also add and remove entries). shares gives, for each of the caller's own collections that was made shareable, its resource_id in /api/shares/collection and shared_with, the number of grants. sharing is false when this server cannot share collections (no named accounts). An administrator can add all_users=true to also get the other users' collections in user_groups, or user_id=<id> to list that user's collections instead (all_users is then ignored). embedding_model names the model that indexes and searches the collections (collections_embedding_model), and embedding_model_installed says whether this server has it: without it, adding files and searching fail. search_mode says how a search finds passages: semantic (by meaning only) or hybrid (by meaning and by keyword). max_chunk_size and chunk_overlap are the chunking of a text in characters: a text of N characters becomes about N / (max_chunk_size - chunk_overlap) passages, and each passage is embedded once. Needs the collections feature.
+// @Description The knowledge-base collections of the caller. shared lists the collections other people shared with the caller: name is the name to use in the other calls (the collection's own name, or shared:<id> when the caller has a collection of that name or two people share one under it), title its own name, owner the display name of the person who shared it and role viewer (search and read) or editor (also add and remove entries). shares gives, for each of the caller's own collections that was made shareable, its resource_id in /api/shares/collection and shared_with, the number of grants. sharing is false when this server cannot share collections (no named accounts); the legacy owner (LOCALAI_AUTH_LEGACY_OWNER) shares the collections of the root storage area. An administrator can add all_users=true to also get the other users' collections in user_groups, or user_id=<id> to list that user's collections instead (all_users is then ignored). embedding_model names the model that indexes and searches the collections (collections_embedding_model), and embedding_model_installed says whether this server has it: without it, adding files and searching fail. search_mode says how a search finds passages: semantic (by meaning only) or hybrid (by meaning and by keyword). max_chunk_size and chunk_overlap are the chunking of a text in characters: a text of N characters becomes about N / (max_chunk_size - chunk_overlap) passages, and each passage is embedded once. Needs the collections feature.
 // @Tags collections
 // @Success 200 {object} schema.CollectionList "The collections"
 // @Router /api/collections [get]
@@ -25,6 +25,13 @@ func ListCollectionsEndpoint(app *application.Application) echo.HandlerFunc {
 	return func(c echo.Context) error {
 		svc := app.CollectionsService()
 		userID, viewing := collectionsOwner(c)
+		// The storage area lists the collections; the account shares them. The
+		// two differ for the legacy owner, whose area is the root one.
+		account := accountID(c)
+		if viewing {
+			account = userID
+			userID = app.CollectionArea(c.Request().Context(), account)
+		}
 		cols, err := svc.ListForUser(userID)
 		if err != nil {
 			return c.JSON(http.StatusInternalServerError, map[string]string{"error": err.Error()})
@@ -33,11 +40,11 @@ func ListCollectionsEndpoint(app *application.Application) echo.HandlerFunc {
 		model := app.ApplicationConfig().Collections.EmbeddingModel
 		ctx := c.Request().Context()
 		shared := []schema.SharedCollection{}
-		for _, s := range app.SharedCollections(ctx, userID, cols) {
+		for _, s := range app.SharedCollections(ctx, account, cols) {
 			shared = append(shared, schema.SharedCollection{Name: s.Address, Title: s.Name, Owner: s.OwnerName, Role: s.Role, Everyone: s.Everyone})
 		}
 		shares := map[string]schema.CollectionShare{}
-		for name, s := range app.CollectionShares(ctx, userID, cols) {
+		for name, s := range app.CollectionShares(ctx, account, cols) {
 			shares[name] = schema.CollectionShare{ResourceID: s.ID, SharedWith: s.SharedWith}
 		}
 		resp := map[string]any{
@@ -45,7 +52,7 @@ func ListCollectionsEndpoint(app *application.Application) echo.HandlerFunc {
 			"count":                     len(cols),
 			"shared":                    shared,
 			"shares":                    shares,
-			"sharing":                   userID != "" && app.CollectionSharing(),
+			"sharing":                   account != "" && app.CollectionSharing(),
 			"embedding_model":           model,
 			"embedding_model_installed": embeddingModelInstalled(app, model),
 			"search_mode":               collectionSearchMode(app.ApplicationConfig().Collections.VectorEngine),
@@ -99,7 +106,11 @@ func collectionSearchMode(engine string) string {
 func CreateCollectionEndpoint(app *application.Application) echo.HandlerFunc {
 	return func(c echo.Context) error {
 		svc := app.CollectionsService()
-		userID, _ := collectionsOwner(c)
+		userID, viewing := collectionsOwner(c)
+		if viewing {
+			// The viewed account may keep its collections in the root area.
+			userID = app.CollectionArea(c.Request().Context(), userID)
+		}
 		var payload struct {
 			Name string `json:"name"`
 		}
@@ -566,9 +577,9 @@ func collectionDenied(c echo.Context, err error) (bool, error) {
 // @Router /api/collections/{name}/share [post]
 func ShareCollectionEndpoint(app *application.Application) echo.HandlerFunc {
 	return func(c echo.Context) error {
-		userID := getUserID(c)
+		account := accountID(c)
 		name := decodedParam(c, "name")
-		id, err := app.EnsureCollectionShare(c.Request().Context(), userID, name)
+		id, err := app.EnsureCollectionShare(c.Request().Context(), account, name)
 		switch {
 		case errors.Is(err, application.ErrSharingOff):
 			return c.JSON(http.StatusConflict, map[string]string{"error": err.Error(), "type": "sharing_disabled"})
@@ -579,7 +590,7 @@ func ShareCollectionEndpoint(app *application.Application) echo.HandlerFunc {
 			return c.JSON(http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		}
 		n := 0
-		if s, ok := app.CollectionShares(c.Request().Context(), userID, []string{name})[name]; ok {
+		if s, ok := app.CollectionShares(c.Request().Context(), account, []string{name})[name]; ok {
 			n = s.SharedWith
 		}
 		return c.JSON(http.StatusOK, schema.CollectionShare{ResourceID: id, SharedWith: n})

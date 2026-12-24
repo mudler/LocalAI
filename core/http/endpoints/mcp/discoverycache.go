@@ -126,7 +126,7 @@ func (c *DiscoveryCache) NewToolExecutor(ctx context.Context, control AgentContr
 	if err != nil {
 		xlog.Error("Failed to discover MCP tools (distributed)", "error", err)
 	} else if resp != nil {
-		e.toolDefs = resp.Tools
+		e.toolDefs = enabledToolDefs(resp.Tools, enabledServers)
 	}
 	return e
 }

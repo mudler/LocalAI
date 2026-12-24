@@ -5,7 +5,7 @@ import { useState, useCallback, useEffect, useLayoutEffect, useRef, Suspense, us
 import { Link, Outlet, useMatch, useNavigate, useOutletContext, useLocation, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { fromState } from '../utils/editorNav'
-import { modelPath } from '../utils/modelWalk'
+import { modelPath } from '../utils/entityLinks'
 import { modelsApi, systemApi } from '../utils/api'
 import { deleteModel as deleteAndWatch } from '../utils/modelDelete'
 import { safeHref } from '../utils/url'

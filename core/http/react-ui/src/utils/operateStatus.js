@@ -145,9 +145,12 @@ export function chartGeometry(samples, { width = 640, height = 190, left = 40, r
 // failed operations, backend updates, unhealthy nodes. `looking` is for a page
 // where nothing needs an action but another row (memory, failed requests) has
 // something to read.
-export function statusHeadline({ needs = 0, looking = 0, firstRun = false } = {}) {
+// `unread` means a source of that list could not be read: nothing may then be
+// called fine.
+export function statusHeadline({ needs = 0, looking = 0, firstRun = false, unread = false } = {}) {
   if (firstRun) return { kind: 'firstRun', count: 0 }
-  if (needs > 0) return { kind: 'needs', count: needs }
+  if (needs > 0) return { kind: unread ? 'partial' : 'needs', count: needs }
+  if (unread) return { kind: 'unknown', count: 0 }
   if (looking > 0) return { kind: 'looking', count: looking }
   return { kind: 'ok', count: 0 }
 }

@@ -56,16 +56,17 @@ var (
 	ErrForbidden       = errors.New("only an administrator can delete an instance-wide voice profile")
 )
 
-// MaxProfilesPerUser is how many profiles one non-administrator may own. It
-// is a constant, not a runtime setting: the limit only has to keep a single
-// account from filling the disk (each profile is capped by MaxAudioBytes per
-// clip), and an administrator who needs more owns the profiles instance-wide.
-const MaxProfilesPerUser = 20
+// DefaultMaxProfilesPerUser is how many profiles one non-administrator may own
+// when the administrator sets no other limit (see WithUserLimits). The limit
+// keeps a single account from filling the disk (each profile is capped by
+// MaxAudioBytes per clip).
+const DefaultMaxProfilesPerUser = 20
 
-// MaxBytesPerUser is the total size of the reference audio one non-administrator
-// may keep. The count limit alone allows 20 profiles of 10 clips of 50 MiB each,
-// so this caps the disk one account can fill.
-const MaxBytesPerUser int64 = 100 * 1024 * 1024
+// DefaultMaxBytesPerUser is the total size of the reference audio one
+// non-administrator may keep when the administrator sets no other limit. The
+// count limit alone allows 20 profiles of 10 clips of 50 MiB each, so this caps
+// the disk one account can fill.
+const DefaultMaxBytesPerUser int64 = 100 * 1024 * 1024
 
 // AudioMetadata describes the validated reference clip without exposing its
 // filesystem location.
@@ -141,16 +142,43 @@ type Store struct {
 	initErr  error
 	now      func() time.Time
 
+	// maxProfilesPerUser and maxBytesPerUser limit what one non-administrator
+	// may own. Zero means no limit.
+	maxProfilesPerUser int
+	maxBytesPerUser    int64
+
 	initOnce sync.Once
 	mu       sync.RWMutex
 }
 
+// StoreOption changes a Store that NewStore creates.
+type StoreOption func(*Store)
+
+// WithUserLimits sets how many profiles, and how many bytes of reference
+// audio, one user who is not an administrator may own. Zero removes that
+// limit; a negative value keeps the default. Administrators have no limit.
+func WithUserLimits(maxProfiles int, maxBytes int64) StoreOption {
+	return func(s *Store) {
+		if maxProfiles >= 0 {
+			s.maxProfilesPerUser = maxProfiles
+		}
+		if maxBytes >= 0 {
+			s.maxBytesPerUser = maxBytes
+		}
+	}
+}
+
 // NewStore creates a profile store rooted at <dataPath>/voice-profiles. It
 // performs no filesystem I/O; errors are reported by the first operation.
-func NewStore(dataPath string) *Store {
+func NewStore(dataPath string, opts ...StoreOption) *Store {
 	s := &Store{
-		leaseDir: filepath.Join(".leases", uuid.NewString()),
-		now:      time.Now,
+		leaseDir:           filepath.Join(".leases", uuid.NewString()),
+		now:                time.Now,
+		maxProfilesPerUser: DefaultMaxProfilesPerUser,
+		maxBytesPerUser:    DefaultMaxBytesPerUser,
+	}
+	for _, opt := range opts {
+		opt(s)
 	}
 	if strings.TrimSpace(dataPath) == "" {
 		s.initErr = errors.New("voiceprofile: data path is empty")

@@ -7,7 +7,8 @@
     "label": "P2P",
     "devices": "Cihazlar ve davetler",
     "federation": "Federasyon",
-    "settings": "Ayarlar"
+    "settings": "Ayarlar",
+    "groups": "Gruplar"
   },
   "mode": {
     "off": {
@@ -150,7 +151,7 @@
       "modelsAll": "Tüm modeller",
       "modelsSome_one": "{{count}} model",
       "modelsSome_other": "{{count}} model",
-      "hints": "Hole punching",
+      "hints": "Delik açma",
       "hintsSome_one": "{{count}} genel relay üzerinden",
       "hintsSome_other": "{{count}} genel relay üzerinden",
       "hintsNone": "Genel relay yok"
@@ -174,7 +175,7 @@
       },
       "openRelay": {
         "title": "Bu davet açık bir relay'i gösteriyor.",
-        "body": "{{relay}} herkes tarafından kullanılabilir ve her bağlantının hızını sınırlayabilir."
+        "body": "Açık bir yönlendirici, şifreli trafiği taşıyabilir veya doğrudan bağlantı kurulmasına yardımcı olabilir. Her iki durumda da hangi cihazların bağlandığını görebilir."
       },
       "noPublic": {
         "title": "Bu sunucunun genel adresi yok.",
@@ -239,7 +240,7 @@
     "col": {
       "label": "Etiket",
       "kind": "Tür",
-      "peer": "Peer ID",
+      "peer": "Eş kimliği",
       "seen": "Son görülme",
       "path": "Yol",
       "status": "Durum",
@@ -412,7 +413,7 @@
       "inFlightNote": "Süren istekler bu sunucunun istekleridir. Bir kümenin her sunucusu kendininkini sayar.",
       "col": {
         "instance": "Örnek",
-        "peer": "Peer ID",
+        "peer": "Eş kimliği",
         "path": "Yol",
         "inFlight": "Süren",
         "models": "Modeller"
@@ -539,6 +540,67 @@
       "open": "Yeniden adlandır",
       "title": "Telefonu yeniden adlandır",
       "save": "Kaydet"
+    }
+  },
+  "groups": {
+    "title": "Paylaşım grupları",
+    "loadFailed": "Paylaşım grupları okunamadı.",
+    "note": "Paylaşım grubu, aileniz gibi eşleştirilmiş cihazlardan ve yerel hesaplardan oluşan adlandırılmış bir kümedir. Her üye, grupla paylaşılan kaynakları görür. Bir model adını birkaç örnekten sunan federasyon grubu değildir.",
+    "new": "Yeni grup",
+    "edit": "Düzenle",
+    "delete": "Sil",
+    "created": "{{name}} grubu oluşturuldu.",
+    "saved": "{{name}} grubu kaydedildi.",
+    "deleted": "{{name}} grubu silindi.",
+    "deleteTitle": "{{name}} silinsin mi?",
+    "deleteBody": "Üyeleri yalnızca bu grubun paylaştıklarını artık görmez. Cihazlar, hesaplar ve kaynaklar kalır.",
+    "deleteConfirm": "Grubu sil",
+    "empty": {
+      "title": "Henüz paylaşım grubu yok",
+      "body": "Eşleştirilmiş cihazlardan bir grup oluşturun, sonra onunla neyin paylaşılacağını seçin."
+    },
+    "list": {
+      "title": "Gruplar",
+      "caption": "Üyeleriyle birlikte paylaşım grupları",
+      "col": {
+        "name": "Ad",
+        "members": "Cihazlar",
+        "people": "Kişiler",
+        "shares": "Paylaşılan",
+        "actions": "İşlemler"
+      },
+      "noMembers": "Cihaz yok",
+      "noPeople": "Yok",
+      "unpaired": "Artık eşleştirilmiş değil: hiçbir şey görmüyor",
+      "unpairedShort": "eşleştirilmemiş"
+    },
+    "kind": {
+      "remote": "Uzak sunucular",
+      "federation": "Federasyon grupları",
+      "folder": "Klasörler",
+      "agent": "Ajanlar"
+    },
+    "matrix": {
+      "title": "Neyin kiminle paylaşıldığı",
+      "note": "Kaynağı grupla paylaşmak için bir hücreyi işaretleyin. Üyeler onu kendi örneklerinde görür.",
+      "caption": "Paylaşım gruplarına göre kaynaklar",
+      "resource": "Kaynak",
+      "empty": "Henüz paylaşılacak bir şey yok. Önce bir uzak sunucu veya federasyon grubu ekleyin.",
+      "cell": "{{resource}} kaynağını {{group}} grubuyla paylaş",
+      "changeFailed": "Paylaşım değiştirilemedi: {{message}}"
+    },
+    "sheet": {
+      "newTitle": "Yeni paylaşım grubu",
+      "editTitle": "Paylaşım grubunu düzenle",
+      "description": "Gruba kimlerin ait olduğunu seçin.",
+      "save": "Kaydet",
+      "name": "Ad",
+      "namePlaceholder": "Aile",
+      "members": "Eşleştirilmiş cihazlar ({{count}})",
+      "membersHint": "Bu cihazlar grubun paylaştıklarını görür.",
+      "noDevices": "Henüz eşleştirilmiş cihaz yok. Önce bir cihaz eşleştirin.",
+      "people": "Yerel hesaplar ({{count}})",
+      "peopleHint": "Bu örneğin gruba ait kişileri."
     }
   }
 }

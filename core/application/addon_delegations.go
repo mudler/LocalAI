@@ -8,7 +8,10 @@ import (
 	"io"
 	"path/filepath"
 	"strings"
+	"time"
 
+	"github.com/mudler/LocalAI/core/http/auth"
+	"github.com/mudler/LocalAI/core/services/addons"
 	"github.com/mudler/LocalAI/core/services/addons/apps"
 	"github.com/mudler/LocalAI/core/services/addons/delegations"
 	"github.com/mudler/LocalAI/core/services/addons/hostops"
@@ -75,6 +78,15 @@ func (a *Application) AddonDelegationOwner(user string) string {
 		return studio.AnonymousPrincipal
 	}
 	return user
+}
+
+// AddonOwnerMayConnect says whether the owner of a delegation may use
+// connections now.
+func (a *Application) AddonOwnerMayConnect(owner string) bool {
+	if a.authDB == nil {
+		return owner == studio.AnonymousPrincipal
+	}
+	return addonFeatureCheck(a.authDB)(owner, auth.FeatureConnectors)
 }
 
 // errNoChatHere is the answer of model.chat on a process that runs no models.
@@ -176,11 +188,57 @@ func (a *Application) addonRunPolicy(ctx context.Context, owner, delegationID, a
 	if !found {
 		return pol, true, nil
 	}
-	pol.AgentID, pol.Acts = ag.Agent, ag.Acts
+	follows := false
+	if ag.Inherits() {
+		facts, ok, err := a.addonRunFacts(ctx, owner, d.AddonID)
+		if err != nil {
+			return studio.AddonRunPolicy{}, false, err
+		}
+		follows = ok && followsAgent(facts, ag)
+	}
+	return agentRunPolicy(d.AddonID, ag, follows), true, nil
+}
+
+// addonRunFacts is addonFacts for the runs of owner, which a frontend that
+// does not own the add-ons has too: it reads the owner's list as that person.
+func (a *Application) addonRunFacts(ctx context.Context, owner, addonID string) (hostops.AddonFacts, bool, error) {
+	facts, ok, err := a.addonFacts(ctx, addonID)
+	if !errors.Is(err, addons.ErrNotOwner) || a.addonGateway == nil {
+		return facts, ok, err
+	}
+	actor, err := (&studioAddons{mode: a.AddonOwnershipMode()}).actor(owner)
+	if err != nil {
+		return hostops.AddonFacts{}, false, err
+	}
+	list, err := a.addonGateway.Apps(ctx, actor)
+	if err != nil {
+		return hostops.AddonFacts{}, false, err
+	}
+	facts, ok = factsOf(list.Apps, addonID)
+	return facts, ok, nil
+}
+
+// followsAgent says whether the installed version of the add-on takes the
+// inherit mode as the person chose it: a version without the mode since then
+// asks them again.
+func followsAgent(facts hostops.AddonFacts, ag delegations.DelegatedAgent) bool {
+	return facts.RunTools && ag.RunToolsSince == facts.RunToolsSince
+}
+
+// agentRunPolicy is the choice for one agent as its runs take it. follows says
+// that the installed version of the add-on takes the inherit mode: without it
+// the runs have the listed tools, as before the mode.
+func agentRunPolicy(addonID string, ag delegations.DelegatedAgent, follows bool) studio.AddonRunPolicy {
+	pol := studio.AddonRunPolicy{AddonID: addonID, AgentID: ag.Agent, Acts: ag.Acts}
+	if ag.Inherits() {
+		// The excluded tools are not on the list, so they stay off also
+		// without the mode.
+		pol.Inherit, pol.Excluded = follows, ag.Excluded
+	}
 	for _, t := range ag.Tools {
 		pol.Tools = append(pol.Tools, studio.AddonRunTool{Name: t.Name, Source: t.Source, Hash: t.Hash})
 	}
-	return pol, true, nil
+	return pol
 }
 
 // Tools lists the tools that a run of the agent would have now.
@@ -375,10 +433,13 @@ func (a *Application) RegisterAddonDelegated() error {
 		Post: func(ctx context.Context, p hostops.NotifyPost) (bool, []contract.MessageFileResult, error) {
 			c := a.studioConnectors
 			if c == nil {
+				if p.Report != nil {
+					p.Report(delegations.Delivery{At: time.Now(), Reason: "unavailable", Error: "connectors are off on this server"})
+				}
 				return false, nil, hostops.Refusal("connectors are off on this server")
 			}
 			onFail := func() {
-				if len(p.Actions) == 0 {
+				if len(p.Actions) == 0 || p.Shared {
 					return
 				}
 				// Only this copy: the same message on another connection
@@ -387,7 +448,13 @@ func (a *Application) RegisterAddonDelegated() error {
 					xlog.Warn("Could not remove the actions of an add-on message that was not sent", "error", err)
 				}
 			}
-			queued, outcomes, err := c.PostCheckedAddonMessage(ctx, p.Binding.ID, p.Text, p.Actions, p.Code, p.Files, onFail, p.Binding.NotifyChat, p.Check)
+			post := c.PostCheckedAddonMessage
+			if p.Binding.Place {
+				post = func(ctx context.Context, bindingID, text string, actions []contract.MessageAction, code string, files []connectors.OutboundFile, onFail func(), chat string, check func(context.Context) bool) (bool, []contract.MessageFileResult, error) {
+					return c.PostPlaceAddonMessage(ctx, bindingID, text, actions, code, files, onFail, chat, check, p.Report)
+				}
+			}
+			queued, outcomes, err := post(ctx, p.Binding.ID, p.Text, p.Actions, p.Code, p.Files, onFail, p.Binding.NotifyChat, p.Check)
 			switch {
 			case errors.Is(err, studio.ErrBindingOff):
 				return false, nil, hostops.Refusal("the chosen connection is turned off")
@@ -464,7 +531,7 @@ func factsOf(list []apps.App, addonID string) (hostops.AddonFacts, bool) {
 		if app.ID != addonID || !app.Enabled {
 			continue
 		}
-		facts := hostops.AddonFacts{Name: app.Title, Purposes: app.Delegation.PurposeIDs(), Roles: app.Delegation.RoleIDs(), FeatureLevel: app.FeatureLevel}
+		facts := hostops.AddonFacts{Name: app.Title, Purposes: app.Delegation.PurposeIDs(), Roles: app.Delegation.RoleIDs(), FeatureLevel: app.FeatureLevel, RunTools: app.Delegation.RunsFollowAgent(), RunToolsSince: app.RunToolsSince}
 		if app.UI != nil {
 			facts.Pages = app.UI.Pages
 		}

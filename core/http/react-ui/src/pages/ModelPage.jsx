@@ -1,3 +1,4 @@
+import PageLoading from '../components/PageLoading'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 // eslint-disable-next-line no-unused-vars
 import { Link, useLocation, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router-dom'
@@ -7,7 +8,8 @@ import { groupForEntity } from '../utils/entityGroups'
 import { modelBudget } from '../utils/modelBudget'
 import { DEFAULT_ESTIMATE_CONTEXT_SIZE } from '../utils/contextDefaults'
 import { cssVars, diskState, fitFor, gbLabel, leavesFree } from '../utils/modelLedger'
-import { modelPath, walkFor } from '../utils/modelWalk'
+import { walkFor } from '../utils/modelWalk'
+import { modelPath } from '../utils/entityLinks'
 import { formatBytes } from '../utils/format'
 import { stripMarkdown } from '../utils/markdown'
 import { useModels } from '../hooks/useModels'
@@ -247,12 +249,7 @@ export default function ModelPage() {
     return (
       <div className="page page--wide page--app modelpage" data-testid="model-page" data-state="loading" aria-busy="true">
         <div className="modelpage-top">{backButton}</div>
-        <div className="modelpage-skeleton" role="status" aria-label={t('page.loading')}>
-          <span className="dk-skeleton dk-skeleton--title modelpage-skeleton__title" />
-          <span className="dk-skeleton dk-skeleton--line modelpage-skeleton__chips" />
-          <span className="dk-skeleton dk-skeleton--line modelpage-skeleton__lede" />
-          <span className="dk-skeleton dk-skeleton--block modelpage-skeleton__body" />
-        </div>
+        <PageLoading label={t('page.loading')} />
       </div>
     )
   }

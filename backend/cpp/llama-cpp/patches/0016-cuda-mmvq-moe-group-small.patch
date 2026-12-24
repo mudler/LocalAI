@@ -274,10 +274,10 @@ index 000000000..59c384add
 +    }
 +}
 diff --git a/ggml/src/ggml-cuda/mmvq.cu b/ggml/src/ggml-cuda/mmvq.cu
-index 412c2f4dd..25db4c20c 100644
+index 7afaedec1..e61c76117 100644
 --- a/ggml/src/ggml-cuda/mmvq.cu
 +++ b/ggml/src/ggml-cuda/mmvq.cu
-@@ -1239,6 +1239,8 @@ static void mul_mat_vec_q_moe_launch(
+@@ -1326,6 +1326,8 @@ static void mul_mat_vec_q_moe_launch(
      }
  }
  
@@ -285,8 +285,8 @@ index 412c2f4dd..25db4c20c 100644
 +
  template <ggml_type type>
  static void mul_mat_vec_q_switch_ncols_dst(
-         const void * vx, const void * vy, const int32_t * ids, const ggml_cuda_mm_fusion_args_device fusion, float * dst,
-@@ -1329,6 +1331,11 @@ static void mul_mat_vec_q_switch_ncols_dst(
+         const void * vx, const void * vy, const int32_t * ids, const ggml_cuda_mm_fusion_args_device fusion, void * dst,
+@@ -1416,6 +1418,11 @@ static void mul_mat_vec_q_switch_ncols_dst(
          return idle * 8 <= iters_wide * 2;
      };
  

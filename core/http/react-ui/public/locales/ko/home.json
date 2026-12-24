@@ -7,17 +7,17 @@
   "resourceGpu": "GPU",
   "resourceRam": "RAM",
   "greeting": {
-    "morning": "Good morning",
-    "afternoon": "Good afternoon",
-    "evening": "Good evening",
-    "night": "Working late"
+    "morning": "좋은 아침입니다",
+    "afternoon": "좋은 오후입니다",
+    "evening": "좋은 저녁입니다",
+    "night": "야근 중"
   },
   "statusLine": {
-    "modelsLoaded_one": "{{count}} model loaded",
-    "modelsLoaded_other": "{{count}} models loaded",
-    "noModelsLoaded": "No models loaded",
-    "nodes_one": "{{count}} node",
-    "nodes_other": "{{count}} nodes",
+    "modelsLoaded_one": "모델 {{count}}개 로드됨",
+    "modelsLoaded_other": "모델 {{count}}개 로드됨",
+    "noModelsLoaded": "모델이 로드되지 않음",
+    "nodes_one": "노드 {{count}}개",
+    "nodes_other": "노드 {{count}}개",
     "loadedLabel": "Loaded",
     "nodesLabel": "Nodes"
   },
@@ -28,7 +28,8 @@
     "tooltip": "채팅으로 {{appName}} 관리",
     "noModel": "먼저 채팅 모델을 선택하세요.",
     "startFailed": "어시스턴트 채팅을 시작할 수 없습니다: {{message}}",
-    "chatTitle": "{{appName}} 어시스턴트"
+    "chatTitle": "{{appName}} 어시스턴트",
+    "dismiss": "닫기"
   },
   "input": {
     "placeholder": "메시지...",
@@ -45,7 +46,15 @@
     "dictateEmpty": "인식된 음성이 없습니다.",
     "dictateFailed": "변환 실패: {{error}}",
     "dictateNoMic": "마이크를 사용할 수 없습니다: {{error}}",
-    "pdfScannedAsImages": "{{name}}에 텍스트 레이어가 없습니다(스캔). 비전 모델용으로 {{total}}페이지 중 {{count}}페이지를 이미지로 첨부했습니다."
+    "pdfScannedAsImages": "{{name}}에 텍스트 레이어가 없습니다(스캔). 비전 모델용으로 {{total}}페이지 중 {{count}}페이지를 이미지로 첨부했습니다.",
+    "pdfReadFailed": "{{name}}에서 텍스트를 읽을 수 없습니다. 스캔본, 암호화 또는 손상된 파일일 수 있습니다.",
+    "placeholderFirstRun": "채팅을 시작하려면 모델 설치",
+    "label": "메시지",
+    "slashHint": "<kbd>/</kbd> 입력하여 작업 실행",
+    "enterHint": "Enter로 전송, Shift+Enter로 줄 바꿈",
+    "send": "보내기",
+    "removeFile": "{{name}} 제거",
+    "stop": "중지"
   },
   "quickLinks": {
     "manageByChat": "채팅으로 관리",
@@ -90,7 +99,7 @@
       "step4Title": "에이전트 연결하기",
       "step4Body": "API 키를 만든 뒤 코딩 에이전트를 연결하세요: {{agents}}. 가이드가 주소와 키를 채워 줍니다.",
       "step5Title": "애드온으로 {{appName}} 확장",
-      "step5Body": "애드온은 새 기능을 추가합니다. 라이브러리에서 설치하세요."
+      "step5Body": "애드온으로 {{appName}}에 새로운 기능을 추가하세요. 라이브러리에서 설치하세요."
     },
     "browseGallery": "모델 갤러리 둘러보기",
     "importModel": "모델 가져오기",
@@ -98,7 +107,8 @@
     "noModelsTitle": "사용 가능한 모델 없음",
     "noModelsBody": "아직 설치된 모델이 없습니다. 채팅을 시작할 수 있도록 관리자에게 모델 설정을 요청하세요.",
     "connectAgents": "코딩 에이전트 연결",
-    "browseAddons": "애드온 둘러보기"
+    "browseAddons": "애드온 둘러보기",
+    "guideLabel": "시작하기"
   },
   "connect": {
     "title": "하나의 엔드포인트, 모든 API",
@@ -108,20 +118,43 @@
     "apiReference": "전체 API 레퍼런스",
     "copy": "복사",
     "copied": "복사됨",
-    "browse": "Browse the API",
-    "hide": "Hide endpoints",
+    "browse": "API 탐색",
+    "hide": "엔드포인트 숨기기",
     "dismiss": "Dismiss",
-    "agentsLink": "코딩 에이전트 연결: API 키를 만들고 설정 복사"
+    "agentsLink": "코딩 에이전트 연결: API 키를 만들고 설정 복사",
+    "hideSection": "이 섹션 숨기기"
   },
   "jump": {
-    "heading": "Jump back in",
+    "heading": "이어하기",
     "models": "Models",
     "modelsSummary": "Explore, install, and manage models",
     "create": "Create",
     "createSummary": "Open a chat, image or voice session",
     "operate": "관리",
     "operateSummary": "{{models}} models configured · nodes, activity and traces",
-    "allChats": "모든 채팅"
+    "allChats": "모든 채팅",
+    "move": "이동",
+    "resume": "이어서하기",
+    "group": {
+      "today": "오늘",
+      "yesterday": "어제",
+      "week": "이번 주 이전",
+      "older": "이전"
+    },
+    "messages_one": "{{count}}개 메시지",
+    "messages_other": "{{count}}개 메시지",
+    "delete": "대화 삭제",
+    "deleteNamed": "대화 삭제: {{title}}",
+    "deleted": "\"{{title}}\"을(를) 삭제했습니다",
+    "undo": "취소",
+    "dismissToast": "닫기",
+    "showMore_one": "이전 대화 {{count}}개 표시",
+    "showMore_other": "이전 대화 {{count}}개 표시",
+    "emptyTitle": "대화가 여기에 보관됩니다.",
+    "emptyBody": "날짜별로 그룹화되며 답변한 모델이 표시됩니다. j와 k로 이동하고 Enter로 이어서 하세요.",
+    "hasImage": "이미지 포함",
+    "noModel": "모델 없음",
+    "examples": "슬래시 작업"
   },
   "slash": {
     "commandDiagnostics": "앱 명령 진단",
@@ -130,7 +163,10 @@
       "desc": "설치된 앱 찾아보기"
     },
     "group": {
-      "addons": "앱"
+      "addons": "앱",
+      "chat": "채팅",
+      "models": "모델",
+      "go": "이동"
     },
     "agents": {
       "label": "에이전트",
@@ -144,7 +180,50 @@
       "label": "지식",
       "desc": "채팅이 검색할 수 있는 지식"
     },
-    "complete": "완성"
+    "complete": "완성",
+    "label": "작업",
+    "move": "이동",
+    "close": "닫기",
+    "model": {
+      "label": "모델 전환",
+      "desc": "다른 채팅 모델 선택"
+    },
+    "new": {
+      "label": "새 채팅",
+      "desc": "빈 대화 시작"
+    },
+    "chat": {
+      "label": "모든 채팅",
+      "desc": "채팅 검색, 이름 변경 및 삭제"
+    },
+    "assistant": {
+      "label": "채팅으로 관리",
+      "desc": "대화형으로 모델 설치 및 설정"
+    },
+    "gallery": {
+      "label": "갤러리 탐색",
+      "desc": "모델 검색 및 설치"
+    },
+    "installed": {
+      "label": "설치된 모델",
+      "desc": "설치된 항목 확인 및 관리"
+    },
+    "import": {
+      "label": "모델 가져오기",
+      "desc": "사용자 모델 파일 추가"
+    },
+    "stop": {
+      "label": "모델 중지",
+      "desc": "모델 언로드로 메모리 해제"
+    },
+    "settings": {
+      "label": "설정",
+      "desc": "{{appName}}의 실행 방식 변경"
+    },
+    "docs": {
+      "label": "문서",
+      "desc": "새 탭에서 localai.io 열기"
+    }
   },
   "notice": {
     "appUnavailable": "앱을 더 이상 사용할 수 없습니다.",
@@ -158,7 +237,21 @@
     "setupRetry": "다시 시도",
     "setupAddons": "애드온 열기",
     "setupContinue": "설정 계속하기",
-    "setupSkip": "지금은 건너뛰기"
+    "setupSkip": "지금은 건너뛰기",
+    "loadFailedTitle": "{{appName}}에서 모델을 불러오지 못했습니다",
+    "loadFailedBody": "서버 응답이 없습니다. 실행 중인지 확인한 후 다시 시도하십시오.",
+    "retry": "다시 시도",
+    "stagingFailedTitle": "{{name}}을(를) 스테이징할 수 없습니다",
+    "stagingFailedBody": "모델을 노드로 보낼 수 없습니다. 다른 것은 변경되지 않았습니다.",
+    "stagingFailedBodyNode": "모델을 {{node}}(으)로 보낼 수 없습니다. 다른 것은 변경되지 않았습니다.",
+    "openActivity": "활동 보기",
+    "details": "세부 정보",
+    "addonsOffTitle": "이 서버에서 추가 기능 꺼짐",
+    "addonsOffAdmin": "{{name}}은(는) 추가 기능입니다. 추가 기능이 켜진 상태로 {{appName}}을(를) 시작oen 다음 추가 기능에서 설치하십시오.",
+    "addonsOffReader": "{{name}}은(는) 추가 기능입니다. 관리자에게 추가 기능을 켜달라고 요청하십시오.",
+    "thisPage": "해당 페이지",
+    "addonsDocs": "추가 기능을 켜는 방법",
+    "dismiss": "닫기"
   },
   "picker": {
     "aliasOf": "{{target}}의 별칭",
@@ -170,7 +263,20 @@
     "defaultMissing": "기본 모델 {{model}}이(가) 설치되어 있지 않습니다. 모델을 선택하세요.",
     "empty": "사용 가능한 모델 없음",
     "add": "모델 추가",
-    "clear": "지우기"
+    "clear": "지우기",
+    "loading": "모델 로딩 중",
+    "none": "채팅 모델 없음",
+    "noneSelected": "모델이 선택되지 않음",
+    "title": "이 메시지의 모델 선택",
+    "filter": "모델 필터",
+    "label": "모델",
+    "heading": "채팅 모델",
+    "noMatch": "일치하는 모델이 없습니다.",
+    "warm": "warm",
+    "cold": "로드되지 않음",
+    "loadedNow": "현재 로드됨",
+    "installed": "설치됨",
+    "vision": "이미지 이해"
   },
   "starters": {
     "checkingFit": "하드웨어에 맞는 모델을 확인하는 중…",
@@ -230,9 +336,28 @@
   },
   "strip": {
     "allNodes": "모든 노드",
-    "nodeDown": "비정상"
+    "nodeDown": "비정상",
+    "label": "메모리",
+    "noneLoaded": "모델이 로드되지 않음",
+    "modelsLoaded_one": "모델 로드됨",
+    "modelsLoaded_other": "모델 로드됨",
+    "modelsOn_one": "모델 켜짐",
+    "modelsOn_other": "모델 켜짐",
+    "nodes_one": "노드",
+    "nodes_other": "노드",
+    "gpus_one": "{{count}} GPU",
+    "gpus_other": "{{count}} GPU",
+    "memoryLabel": "사용 중인 메모리",
+    "ramLabel": "사용 중인 시스템 RAM",
+    "nodesLabel": "노드",
+    "progress": "{{name}} 진행률",
+    "staging": "{{name}} 전송 중",
+    "stagingTo": "{{node}}(으)로",
+    "failed": "스테이징할 수 없습니다",
+    "firstRun": "실행 중인 모델이 없습니다. 모델이 로드되면 메모리 사용량이 여기에 표시됩니다."
   },
   "library": {
-    "connect": "앱 연결"
+    "connect": "앱 연결",
+    "label": "라이브러리"
   }
 }

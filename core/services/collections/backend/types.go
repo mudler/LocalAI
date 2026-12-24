@@ -46,7 +46,8 @@ type Backend interface {
 }
 
 // CollectionModelSettings overrides models for one collection. Empty values use
-// the default embedding model and disable reranking, respectively.
+// the defaults of Config: its embedding model, and its reranker model (none
+// when that is empty too, which disables reranking).
 type CollectionModelSettings struct {
 	EmbeddingModel string
 	RerankerModel  string
@@ -66,7 +67,10 @@ type Config struct {
 	FileAssets       string
 	VectorEngine     string
 	EmbeddingModel   string
-	MaxChunkingSize  int
-	ChunkOverlap     int
-	DatabaseURL      string
+	// RerankerModel reorders the candidates of a search when a collection
+	// names no reranker of its own. Empty: no reranking.
+	RerankerModel   string
+	MaxChunkingSize int
+	ChunkOverlap    int
+	DatabaseURL     string
 }

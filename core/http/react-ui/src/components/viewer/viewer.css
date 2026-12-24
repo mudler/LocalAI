@@ -1,0 +1,82 @@
+/* The large file viewer: the kit dialog stretched over the window, above the
+   panes and bars it is opened from. */
+.dk-veil:has(> .fv) { padding: 0; z-index: 1150; }
+.dk-dialog.fv {
+  width: 100vw;
+  max-width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+}
+.dk-dialog.fv > .dk-dialog-body.dk-dialog-body { flex: 1; min-height: 0; max-height: none; padding: 0; overflow: hidden; }
+.fv__frame { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.fv__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  padding-top: max(var(--sp-2), env(safe-area-inset-top));
+  border-bottom: 1px solid var(--dk-edge);
+}
+.fv__title { flex: 1 1 160px; min-width: 0; }
+.fv__name { margin: 0; overflow: hidden; font-size: var(--fs-body); text-overflow: ellipsis; white-space: nowrap; }
+.fv__meta { margin: 0; color: var(--dk-muted); font-size: var(--fs-meta); }
+.fv__acts { display: flex; align-items: center; gap: var(--sp-1); margin-left: auto; }
+.fv__stage {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  background: var(--dk-inset);
+}
+.fv-zoom {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  cursor: zoom-in;
+  touch-action: none;
+  user-select: none;
+}
+.fv-zoom[data-zoomed='true'] { cursor: grab; }
+.fv-zoom__img { max-width: 100%; max-height: 100%; will-change: transform; }
+.fv__pdf { display: flex; flex-direction: column; width: 100%; height: 100%; min-height: 0; justify-content: center; }
+.fv__pdf .ao-viewer__pdf { flex: 1; height: auto; min-height: 0; }
+.fv__pdf .ao-viewer__page { max-width: calc(52rem * var(--pdf-zoom, 1)); margin-inline: auto; }
+.fv__doc { width: 100%; max-width: 68rem; height: 100%; overflow: auto; padding: var(--sp-4); background: var(--dk-card); }
+.fv__video { max-width: 100%; max-height: 100%; }
+.fv__audio { width: min(32rem, 90%); }
+.fv-note { margin: 0; padding: var(--sp-4); color: var(--dk-muted); text-align: center; }
+.fv__nav {
+  position: absolute;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--dk-edge);
+  border-radius: var(--r-md);
+  background: var(--dk-card);
+  color: var(--dk-text);
+  cursor: pointer;
+  opacity: 0.85;
+  transform: translateY(-50%);
+}
+.fv__nav:hover, .fv__nav:focus-visible { opacity: 1; }
+.fv__nav:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.fv__nav--prev { left: var(--sp-2); }
+.fv__nav--next { right: var(--sp-2); }
+
+@media (max-width: 640px) {
+  .fv__title { flex-basis: 100%; }
+  .fv__doc { padding: var(--sp-2); }
+  /* The arrows get a row of their own: they would cover a player's controls. */
+  .fv__frame:has(.fv__nav) .fv__stage { padding-bottom: calc(44px + 2 * var(--sp-2) + env(safe-area-inset-bottom)); }
+  .fv__nav { top: auto; bottom: max(var(--sp-2), env(safe-area-inset-bottom)); transform: none; }
+}

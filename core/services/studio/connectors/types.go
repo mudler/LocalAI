@@ -91,6 +91,7 @@ const (
 	MaxAllowRunes    = 64
 	MaxPerUser       = 50
 	MaxSendersKept   = 200
+	MaxChatsKept     = 200
 	MaxOptions       = 8
 	MaxOptionRunes   = 32
 	// MaxPaired is how many paired senders a binding holds.
@@ -356,6 +357,15 @@ type SenderNote struct {
 	Direct bool
 }
 
+// KnownChat is a chat that is not one-to-one, a group or a channel, where the
+// bot of a binding received a message.
+type KnownChat struct {
+	Binding, Chat, Name string
+	LastSeen            time.Time
+	// Accepted says that a sender the binding accepts wrote there at least once.
+	Accepted bool
+}
+
 // SenderNoter is implemented by the stores that keep where a sender wrote and
 // why a message was ignored. The manager calls it after RecordSender, and a
 // store without it just keeps the log as it was.
@@ -386,6 +396,13 @@ type Store interface {
 	RecordSender(ctx context.Context, binding, senderID, name string, allowed bool, at time.Time) error
 	// Senders returns the most recent senders first.
 	Senders(ctx context.Context, binding string, limit int) ([]Sender, error)
+
+	// NoteChat records a message in a chat of a binding. Accepted stays once
+	// set, and a name stays until another one comes. At most MaxChatsKept are
+	// kept: the oldest chats that no accepted sender wrote in go first.
+	NoteChat(ctx context.Context, k KnownChat) error
+	// KnownChats returns the chats of a binding, the most recent first.
+	KnownChats(ctx context.Context, binding string) ([]KnownChat, error)
 
 	// ChatOf is the chat of a sender of a binding.
 	ChatOf(ctx context.Context, binding, senderID string) (string, bool, error)

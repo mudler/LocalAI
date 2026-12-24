@@ -7,12 +7,13 @@ import { MAX_AGENTS } from '../../../addons/delegationCalls'
 import { agentName, canAddOther, emptyRoles, keyWords, remindersOnly } from '../../../addons/delegationModel'
 import AgentCard from './AgentCard'
 import ConnectionsSection from './ConnectionsSection'
+import GrantedPlaces from '../../places/GrantedPlaces'
 import ResourceNote from './ResourceNote'
 import Attention from './SetupNotices'
 
 // "Your setup": what the person lets the add-on use for them. Only what it
 // asks for is drawn. Nothing changes until they press Save.
-export default function SetupTab({ app, title, setup, items, onTools, onSection, onNavigate, onPanel }) {
+export default function SetupTab({ app, title, setup, items, onTools, onSection, onNavigate, onPanel, places }) {
   const { t, i18n } = useTranslation('addons')
   const { asks, view, draft, busy, status } = setup
 
@@ -79,7 +80,7 @@ export default function SetupTab({ app, title, setup, items, onTools, onSection,
   return (
     <div className="ao-setup" data-testid="app-delegation">
       <Attention app={app} setup={setup} items={items} onTools={onTools} onSection={onSection} />
-      <p className="ao-note" data-testid="delegation-intro">{t(asks.agent ? 'delegation.introAgent' : 'delegation.intro')}</p>
+      <p className="ao-note" data-testid="delegation-intro">{t(asks.agent ? (view.inheritTools ? 'delegation.introAgentFollows' : 'delegation.introAgent') : 'delegation.intro')}</p>
       {setup.stale && (
         <Callout
           tone="error" role="alert" testId="delegation-stale"
@@ -119,8 +120,15 @@ export default function SetupTab({ app, title, setup, items, onTools, onSection,
         </section>
       )}
 
+      {places && (
+        <section className="ao-box" id="ao-section-places">
+          <GrantedPlaces places={places} addonId={app.id} addonTitle={title} disabled={busy} bindings={view.bindings} onDropChannel={setup.dropChannel} onChanged={(next) => setup.noteDelegation(next.delegation)} />
+        </section>
+      )}
+
       {asks.connection && (
         <ConnectionsSection
+          places={places}
           setup={setup}
           inbox={(asks.inbox || asks.notifyInbox) && <ul className="ao-rows"><InboxChoice setup={setup} /></ul>}
         />
@@ -134,7 +142,7 @@ export default function SetupTab({ app, title, setup, items, onTools, onSection,
           <ul className="ao-rows">
             {asks.conversations && <Choice checked={draft.conversations} disabled={busy} onChange={(on) => setup.edit({ conversations: on })} label={t('delegation.conversations')} note={t('delegation.conversationsNote')} testId="delegation-conversations" />}
             {asks.inbox && !asks.connection && <InboxChoice setup={setup} />}
-            {asks.toolCalls && <Choice checked={draft.toolCalls && setup.picks.length > 0} disabled={busy || setup.picks.length === 0} onChange={(on) => setup.edit({ toolCalls: on })} label={t('delegation.toolCalls')} note={t('delegation.toolCallsNote')} testId="delegation-tool-calls" widens />}
+            {asks.toolCalls && <Choice checked={draft.toolCalls && setup.picks.length > 0} disabled={busy || setup.picks.length === 0} onChange={(on) => setup.edit({ toolCalls: on })} label={t('delegation.toolCalls')} note={t(setup.picks.some(r => r.toolMode === 'inherit') ? 'delegation.toolCallsNoteFollows' : 'delegation.toolCallsNote')} testId="delegation-tool-calls" widens />}
           </ul>
         </section>
       )}

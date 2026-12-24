@@ -6,7 +6,7 @@ import { apiUrl } from '../utils/basePath'
 import { fromState } from '../utils/editorNav'
 import { settingsApi, modelsApi } from '../utils/api'
 import { cssVars } from '../utils/modelLedger'
-import LoadingSpinner from '../components/LoadingSpinner'
+import PageLoading from '../components/PageLoading'
 import Icon from '../components/Icon'
 import { readStored, writeStored } from '../utils/storage'
 import './traffic.css'
@@ -139,7 +139,7 @@ export default function Middleware() {
       <p className="tf-note-line">{t('middleware.orderNote')}</p>
 
       {loading && !status ? (
-        <div className="tf-loading"><LoadingSpinner size="lg" /></div>
+        <div className="tf-loading"><PageLoading /></div>
       ) : (
         <>
           {step === 'filtering' && <FilteringStep status={status} addToast={addToast} onChanged={fetchAll} />}

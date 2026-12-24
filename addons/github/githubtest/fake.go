@@ -64,6 +64,19 @@ type Repo struct {
 	PRs           []*PR
 	// Hits answers code search: query text -> paths.
 	Hits map[string][]string
+	// CheckRuns and Statuses are the CI reports of a commit, by SHA.
+	CheckRuns map[string][]CheckRun
+	Statuses  map[string][]Status
+}
+
+// CheckRun is a check run of a commit.
+type CheckRun struct {
+	Name, Status, Conclusion, URL string
+}
+
+// Status is a legacy commit status, the latest of its context.
+type Status struct {
+	Context, State, URL string
 }
 
 // Issue is an issue of the fake. A pull request is also one.
@@ -272,6 +285,8 @@ func (s *Server) repoRoute(w http.ResponseWriter, r *http.Request, rest string) 
 	}
 	sub := parts[2]
 	switch {
+	case strings.HasPrefix(sub, "commits/"):
+		s.commit(w, r, repo, strings.TrimPrefix(sub, "commits/"))
 	case strings.HasPrefix(sub, "contents"):
 		s.contents(w, r, repo, strings.TrimPrefix(strings.TrimPrefix(sub, "contents"), "/"))
 	case strings.HasPrefix(sub, "git/trees/"):
@@ -284,6 +299,44 @@ func (s *Server) repoRoute(w http.ResponseWriter, r *http.Request, rest string) 
 		s.issue(w, r, repo, strings.TrimPrefix(sub, "issues/"))
 	case strings.HasPrefix(sub, "pulls/"):
 		s.pull(w, r, repo, strings.TrimPrefix(sub, "pulls/"))
+	default:
+		jsonError(w, http.StatusNotFound, "Not Found")
+	}
+}
+
+// commit answers the check runs and the combined status of a commit, one page
+// at a time.
+func (s *Server) commit(w http.ResponseWriter, r *http.Request, repo *Repo, rest string) {
+	sha, what, _ := strings.Cut(rest, "/")
+	page, per := pageOf(r)
+	window := func(total int) (int, int) {
+		lo, hi := min((page-1)*per, total), min(page*per, total)
+		if hi < total {
+			w.Header().Set("Link", `<https://api.github.com/x?page=`+strconv.Itoa(page+1)+`>; rel="next"`)
+		}
+		return lo, hi
+	}
+	switch what {
+	case "check-runs":
+		all := repo.CheckRuns[sha]
+		lo, hi := window(len(all))
+		out := []map[string]any{}
+		for _, c := range all[lo:hi] {
+			var conclusion any
+			if c.Conclusion != "" {
+				conclusion = c.Conclusion
+			}
+			out = append(out, map[string]any{"name": c.Name, "status": c.Status, "conclusion": conclusion, "html_url": c.URL})
+		}
+		writeJSON(w, map[string]any{"total_count": len(all), "check_runs": out})
+	case "status":
+		all := repo.Statuses[sha]
+		lo, hi := window(len(all))
+		out := []map[string]any{}
+		for _, c := range all[lo:hi] {
+			out = append(out, map[string]any{"context": c.Context, "state": c.State, "target_url": c.URL})
+		}
+		writeJSON(w, map[string]any{"sha": sha, "total_count": len(all), "statuses": out})
 	default:
 		jsonError(w, http.StatusNotFound, "Not Found")
 	}

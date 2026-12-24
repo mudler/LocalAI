@@ -58,7 +58,7 @@
     "pipelineType": "Tipe pipeline",
     "pipelineTypeHint": "Tipe pipeline untuk backend diffusers.",
     "schedulerType": "Tipe scheduler",
-    "schedulerTypePlaceholder": "k_dpmpp_2m (optional)",
+    "schedulerTypePlaceholder": "k_dpmpp_2m (opsional)",
     "schedulerTypeHint": "Tipe scheduler untuk backend diffusers. Contoh: k_dpmpp_2m, euler_a, ddim.",
     "enableParameters": "Parameter yang diaktifkan",
     "enableParametersPlaceholder": "negative_prompt,num_inference_steps (dipisahkan koma)",
@@ -70,23 +70,34 @@
     "manualPickTooltip": "Deteksi otomatis tidak akan merutekan ke backend ini. Pilih di sini jika Anda tahu bahwa ini yang Anda inginkan.",
     "optionsSummary": "backend, nama, deskripsi, kuantisasi…",
     "modalityAny": "Semua",
-    "modalityFilter": "Saring backend menurut modalitas"
+    "modalityFilter": "Saring backend menurut modalitas",
+    "backendInstallDisabled": "Backend ini tidak terpasang, dan server ini tidak memasang backend. Impor akan ditolak sampai backend terpasang di luar LocalAI.",
+    "yamlHint": "Ditulis ke folder model apa adanya. Tidak ada yang dideteksi atau diunduh."
   },
   "modality": {
     "text": "LLM Teks",
     "asr": "Pengenalan suara",
-    "tts": "Text-to-speech",
+    "tts": "Teks ke ucapan",
     "image": "Gambar / Video",
     "video": "Pembuatan video",
     "embeddings": "Embedding",
     "reranker": "Reranker",
     "detection": "Deteksi object",
     "vad": "Deteksi aktivitas suara",
-    "other": "Lainnya"
+    "other": "Lainnya",
+    "3d": "Pembuatan mesh 3D",
+    "3d_animation": "Animasi 3D",
+    "motion": "Penangkapan gerak"
   },
   "estimate": {
     "downloadLabel": "Unduhan",
-    "vramLabel": "VRAM saat dimuat"
+    "vramLabel": "VRAM saat dimuat",
+    "fit": {
+      "fits": "Muat dalam {{free}} yang tersedia.",
+      "tight": "Hampir muat dalam {{free}} yang tersedia.",
+      "over": "Tidak muat dalam {{free}} yang tersedia."
+    },
+    "diskShort": "Melebihi {{free}} yang tersedia di disk model."
   },
   "progress": {
     "label": "Kemajuan impor",
@@ -124,11 +135,78 @@
   "found": {
     "kind": {
       "magnet": "Tautan magnet",
-      "pirateface": "Model Pirate Face"
+      "pirateface": "Model Pirate Face",
+      "huggingface": "Repositori Hugging Face",
+      "url": "URL langsung",
+      "config": "Berkas konfigurasi",
+      "oci": "Image OCI",
+      "ollama": "Model Ollama",
+      "local": "Berkas di host ini",
+      "unknown": "Tidak dikenali"
     },
     "ref": {
       "magnet": "Info hash",
-      "pirateface": "Model"
-    }
+      "pirateface": "Model",
+      "huggingface": "Repositori",
+      "url": "Alamat",
+      "config": "Berkas",
+      "oci": "Gambar",
+      "ollama": "Model",
+      "local": "Jalur",
+      "unknown": "Sumber"
+    },
+    "title": "Yang dapat diketahui LocalAI",
+    "untouched": "Hanya format sumber yang dikenali di sini. Sumber tidak dihubungi atau divalidasi sebagai model. LocalAI memprosesnya saat Anda mengimpor.",
+    "examples": "Atau mulai dari contoh",
+    "file": "Berkas",
+    "backend": "Backend",
+    "backendAuto": "Dipilih saat impor dimulai, berdasarkan apa yang ada di sumber.",
+    "backendChosen": "dipilih oleh Anda",
+    "backendDownload": "dipilih oleh Anda, diunduh terlebih dahulu",
+    "adjust": "Sesuaikan nama, backend, dan kuantisasi"
+  },
+  "steps": {
+    "label": "Progres",
+    "source": "Sumber",
+    "review": "Tinjau",
+    "import": "Impor",
+    "done": "Selesai"
+  },
+  "preview": {
+    "title": "Pratinjau permintaan",
+    "note": "Ini yang dikirim oleh formulir. LocalAI tidak mengembalikan pratinjau konfigurasi model: konfigurasi ditulis setelah impor dimulai. Write YAML memungkinkan Anda menulis konfigurasi sendiri."
+  },
+  "checks": {
+    "heading": "Pemeriksaan",
+    "note": "Hanya yang dapat diketahui sebelum impor dimulai."
+  },
+  "done": {
+    "title": "Model diimpor",
+    "titleNamed": "{{name}} diimpor",
+    "text": "Terdaftar di LocalAI. Buka di Model, atau mulai obrolan dengannya.",
+    "chat": "Chat dengan {{name}}",
+    "models": "Buka di Model",
+    "another": "Impor lainnya"
+  },
+  "bar": {
+    "empty": "Masukkan sumber untuk melanjutkan.",
+    "ready": "Mengimpor {{ref}} dan menulis konfigurasi modelnya. Ukurannya diketahui setelah impor dimulai.",
+    "working": "Mengimpor. Kemajuan ditampilkan di atas."
+  },
+  "ambiguity": {
+    "title": "Lebih dari satu backend dapat menjalankan ini",
+    "tts": "Ini terlihat seperti model text-to-speech. Pilih salah satu backend di bawah untuk melanjutkan.",
+    "asr": "Ini terlihat seperti model speech-recognition. Pilih salah satu backend di bawah untuk melanjutkan.",
+    "embeddings": "Ini terlihat seperti model embeddings. Pilih salah satu backend di bawah untuk melanjutkan.",
+    "image": "Ini terlihat seperti model image-generation. Pilih salah satu backend di bawah untuk melanjutkan.",
+    "reranker": "Ini terlihat seperti model reranker atau classifier. Pilih salah satu backend di bawah untuk melanjutkan.",
+    "detection": "Ini terlihat seperti model object-detection. Pilih salah satu backend di bawah untuk melanjutkan.",
+    "other": "Ini terlihat seperti model {{modality}}, tetapi LocalAI tidak dapat memilih backend sendiri. Pilih salah satu backend di bawah untuk melanjutkan.",
+    "installed": "Terpasang.",
+    "notInstalled": "Tidak terpasang. LocalAI akan mengunduhnya terlebih dahulu.",
+    "use": "Gunakan {{name}}",
+    "useTitle": "Gunakan {{name}} untuk impor ini",
+    "useInstallTitle": "Gunakan {{name}}. LocalAI akan menginstalnya terlebih dahulu.",
+    "dismiss": "Tutup"
   }
 }

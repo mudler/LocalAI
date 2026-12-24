@@ -53,6 +53,23 @@ inline bool can_intervene(bool auto_load, bool cpu_mapping, bool matching_overri
     return auto_load && cpu_mapping && !matching_override;
 }
 
+// Host memory that the server can still take after a resident table. A resident table sits in a
+// pinned host buffer that the kernel cannot reclaim (it counts as RssShmem), unlike the pages of a
+// lazy file mapping. The RAM prompt cache, the context checkpoints of every slot and the rest of the
+// process then have to fit in what is left, or the OOM killer ends the server (issue 14058).
+// cache_ram_mib follows --cache-ram: below 0 is no limit, 0 is off. A checkpoint is assumed to hold
+// at most 128 MiB (the recurrent state of Qwen4-35B is 63 to 76 MiB).
+constexpr uint64_t resident_floor = uint64_t(2) << 30;
+constexpr uint64_t checkpoint_cap = uint64_t(128) << 20;
+inline uint64_t resident_headroom(int64_t cache_ram_mib, int64_t n_checkpoints, int64_t n_slots) {
+    if (cache_ram_mib < 0) {
+        return std::numeric_limits<uint64_t>::max(); // an unlimited cache can use all the RAM: never resident
+    }
+    const uint64_t slots = uint64_t(std::max<int64_t>(n_slots, 1));
+    const uint64_t ckpts = uint64_t(std::max<int64_t>(n_checkpoints, 0));
+    return resident_floor + (uint64_t(cache_ram_mib) << 20) + slots * ckpts * checkpoint_cap;
+}
+
 enum class policy { normal, file_backed, defer };
 inline policy decide(outcome normal, outcome mapped) {
     if (normal == outcome::fits) {

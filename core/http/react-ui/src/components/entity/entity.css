@@ -1,0 +1,22 @@
+/* "Where it runs" and the placement rule of one model. */
+.entity-h { margin: 0 0 var(--dk-space-3); font: var(--dk-weight-semibold) var(--dk-text-17) / 1.3 var(--dk-font-body); }
+
+/* The side pane stacks its blocks with no gap of its own. */
+.dk-kv + .entity-rule-section { margin-top: var(--dk-space-4); }
+
+.wk-mtable.entity-where th:nth-child(2) { width: 130px; }
+.wk-mtable.entity-where th:nth-child(3) { width: 110px; }
+.wk-mtable.entity-where th:nth-child(4) { width: 52px; }
+
+.entity-rule {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--dk-space-3);
+  padding: var(--dk-space-3) 0;
+  border-block: 1px solid var(--dk-edge);
+}
+.entity-rule__main { min-width: 0; }
+.entity-rule__main p { margin: 0; overflow-wrap: anywhere; }
+.entity-rule__meta { display: flex; flex-wrap: wrap; gap: var(--dk-space-1) var(--dk-space-3); margin-top: var(--dk-space-1) !important; font-size: var(--dk-text-12); }

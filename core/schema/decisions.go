@@ -13,9 +13,10 @@ type DecisionsRequest struct {
 }
 
 type DecisionQuestion struct {
-	Type         string           `json:"type"`
-	Name         *string          `json:"name,omitempty"`
-	Instructions *string          `json:"instructions"`
+	Type string  `json:"type"`
+	Name *string `json:"name,omitempty"`
+	// Instructions accepts a string or an array of input_text and input_json parts.
+	Instructions json.RawMessage  `json:"instructions" swaggertype:"object"`
 	Choices      []DecisionChoice `json:"choices,omitempty"`
 	Levels       []DecisionLevel  `json:"levels,omitempty"`
 }
@@ -31,14 +32,15 @@ type DecisionLevel struct {
 type DecisionInputMessage struct {
 	Type string `json:"type,omitempty"`
 	Role string `json:"role"`
-	// Content is a text string or an array of input_text/input_image parts. Swagger 2 uses a loose object placeholder for this union.
+	// Content is a text string or an array of input_text/input_json/input_image parts. Swagger 2 uses a loose object placeholder for this union.
 	Content json.RawMessage `json:"content" swaggertype:"object"`
 }
 type DecisionInputPart struct {
-	Type     string  `json:"type"`
-	Text     *string `json:"text,omitempty"`
-	ImageURL string  `json:"image_url,omitempty"`
-	Detail   *string `json:"detail,omitempty"`
+	Type     string          `json:"type"`
+	Text     *string         `json:"text,omitempty"`
+	Data     json.RawMessage `json:"data,omitempty" swaggertype:"object"`
+	ImageURL string          `json:"image_url,omitempty"`
+	Detail   *string         `json:"detail,omitempty"`
 }
 type DecisionsResponse struct {
 	Model   string           `json:"model"`

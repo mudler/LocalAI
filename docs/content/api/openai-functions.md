@@ -387,6 +387,8 @@ On the llama.cpp backend, a grammar that LocalAI builds from a JSON schema (tool
 
 On the llama.cpp backend with `use_jinja:true`, a request that sets `response_format` (`json_object` or `json_schema`) and sends no tools hands `response_format` to llama.cpp instead of the grammar that LocalAI builds. llama.cpp then applies the JSON constraint after the thinking block, so a thinking model returns the JSON in `content`. A request that also sends tools keeps the grammar that LocalAI builds.
 
+The Ollama `/api/chat` and `/api/generate` endpoints apply the same rule to their `format` field, which is `"json"` or a JSON schema object. LocalAI answers `400` to any other value. These endpoints ignore `tools`, so `format` always takes the `response_format` path.
+
 Grammars and function tools can be used as well in conjunction with vision APIs:
 
 ```bash

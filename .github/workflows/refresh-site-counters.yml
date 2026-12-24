@@ -59,4 +59,5 @@ jobs:
             This PR was created automatically by the `refresh-site-counters` workflow.
           branch: update/site-counters
           delete-branch: true
+          signoff: true
           labels: automated

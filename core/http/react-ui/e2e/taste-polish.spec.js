@@ -9,13 +9,19 @@ import { makeInbox, stubInbox } from './inbox-fixtures.js'
 const leftBorder = (locator) => locator.evaluate(el => parseFloat(getComputedStyle(el).borderLeftWidth))
 
 test.describe('Model editor', () => {
+  // Exercise the generic fields independently of the server's installed engines.
+  test.beforeEach(async ({ page }) => {
+    await page.route(url => url.pathname === '/api/engines', route => route.fulfill({ json: { engines: [] } }))
+  })
+
   test('opens on the real config shapes with no error toast, and the current section is not marked by a rail', async ({ page }) => {
     await mockLedger(page)
     await mockPlacement(page)
     await page.goto('/app/model-editor/qwen3-8b-instruct')
     const current = page.locator('.set-rail__item--on')
     await expect(current).toBeVisible({ timeout: 15_000 })
-    await expect(page.getByTestId('editor-placement')).toBeVisible()
+    await expect(page.getByTestId('editor-save')).toBeVisible()
+    await expect(page.getByTestId('editor-placement')).toHaveCount(0)
     expect(await leftBorder(current)).toBe(0)
     // Every section icon is the same quiet colour, whatever the section.
     const colours = await page.locator('.me-section-icon').evaluateAll(els => els.map(el => getComputedStyle(el).color))

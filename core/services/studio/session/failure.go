@@ -32,6 +32,7 @@ const (
 	CodeQuota           = "quota"
 	CodeContext         = "context_too_small"
 	CodeUnknownTool     = "unknown_tool"
+	CodeToolBudget      = "tool_budget"
 	CodeToolSchema      = "tool_schema" // the model refused the definition of a tool
 	CodeAgent           = "agent"       // anything else
 )
@@ -53,6 +54,15 @@ const (
 	// had waited as long as it may.
 	MarkStillLoading = "[studio:still-loading]"
 )
+
+// ToolBudgetError contains counts only. Tool definitions can contain private data.
+type ToolBudgetError struct {
+	Tokens, Window, Percent int
+}
+
+func (e *ToolBudgetError) Error() string {
+	return fmt.Sprintf("Tool definitions need an estimated %d tokens, above the %d%% limit for this %d-token context. Disable unused tools in the Tools menu or create task-specific agents with only the tools each needs.", e.Tokens, e.Percent, e.Window)
+}
 
 // Failure is why a turn ended, in a form that is safe to show to the user.
 type Failure struct {
@@ -114,6 +124,10 @@ var (
 // error in Reason: an internal address or a stack would not belong in a chat.
 // Detail carries the error, cleaned.
 func Classify(err error) Failure {
+	var budget *ToolBudgetError
+	if errors.As(err, &budget) {
+		return Failure{Code: CodeToolBudget, Reason: budget.Error()}
+	}
 	if err == nil {
 		return Failure{Code: CodeAgent, Reason: reasonAgent}
 	}

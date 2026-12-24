@@ -242,6 +242,7 @@ type Manager struct {
 	candidates map[string]candidateGeneration
 	// credentialSync follows the journal with the managed credentials.
 	credentialSync func(map[string]managedcreds.Installed)
+	packageChanged func(string)
 	// uploads holds the zip files waiting for an install. Nil means the owner
 	// does not install from a file.
 	uploads atomic.Pointer[uploads.Store]
@@ -274,6 +275,14 @@ func (m *Manager) hostAuthority() hostops.Authority {
 		return *f
 	}
 	return hostops.NewStaticAuthority(nil)
+}
+
+// SetPackageChanged registers the observer of committed package changes.
+// Replaying a receipt or changing the runtime state leaves the package alone.
+func (m *Manager) SetPackageChanged(f func(string)) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.packageChanged = f
 }
 
 // SetCredentialSync sets what removes and applies the managed credentials
@@ -1226,6 +1235,9 @@ func (m *Manager) submit(ctx context.Context, actor contract.Actor, cmd Lifecycl
 	switch cmd.Action {
 	case "install", "upgrade", "uninstall":
 		m.syncSkills(ctx, cmd.AddonID)
+		if changed := m.packageChanged; changed != nil {
+			m.outsideState("package-changed", func() { changed(cmd.AddonID) })
+		}
 	}
 	if manual == nil && cmd.SourceID == zipformat.SourceID && (cmd.Action == "install" || cmd.Action == "upgrade") {
 		// The package is installed; the staged file has done its work.
@@ -2067,7 +2079,7 @@ func (m *Manager) Apps(ctx context.Context, actor contract.Actor) ([]apps.App, e
 		} else if e != nil {
 			return nil, e
 		}
-		snap := apps.Snapshot{AddonID: id, InstalledAt: st.InstalledAt, Installed: st.Installed, Enabled: st.DesiredEnabled, Generation: st.Generation, State: addonruntime.StateStopped, Receipt: receipt, HostOps: held(m.hostAuthority(), id), Required: m.protects(st)}
+		snap := apps.Snapshot{AddonID: id, RunToolsSince: runToolsSince(st), InstalledAt: st.InstalledAt, Installed: st.Installed, Enabled: st.DesiredEnabled, Generation: st.Generation, State: addonruntime.StateStopped, Receipt: receipt, HostOps: held(m.hostAuthority(), id), Required: m.protects(st)}
 		if st.DesiredEnabled && m.runtime != nil {
 			snap.State = m.runtime.State(id, st.Generation)
 		}
@@ -2139,7 +2151,7 @@ func (m *Manager) EnabledApps(ctx context.Context) ([]apps.App, error) {
 	snaps := make([]apps.Snapshot, 0, len(v.addons))
 	for id, st := range v.addons {
 		if receipt, ok := currentReceipt(st); ok && st.Installed {
-			snaps = append(snaps, apps.Snapshot{AddonID: id, Installed: true, Enabled: st.DesiredEnabled, Generation: st.Generation, State: addonruntime.StateStopped, Receipt: receipt})
+			snaps = append(snaps, apps.Snapshot{AddonID: id, RunToolsSince: runToolsSince(st), Installed: true, Enabled: st.DesiredEnabled, Generation: st.Generation, State: addonruntime.StateStopped, Receipt: receipt})
 		}
 	}
 	return apps.Build(snaps, false), nil
@@ -2157,10 +2169,27 @@ func (m *Manager) InstalledSummaries(ctx context.Context) ([]apps.Installed, err
 	snaps := make([]apps.Snapshot, 0, len(v.addons))
 	for id, st := range v.addons {
 		if receipt, ok := currentReceipt(st); ok && st.Installed {
-			snaps = append(snaps, apps.Snapshot{AddonID: id, Installed: true, Receipt: receipt})
+			snaps = append(snaps, apps.Snapshot{AddonID: id, RunToolsSince: runToolsSince(st), Installed: true, Receipt: receipt})
 		}
 	}
 	return apps.BuildInstalled(snaps), nil
+}
+
+// runToolsSince is apps.App.RunToolsSince of the installed generation of st.
+func runToolsSince(st Status) uint64 {
+	var since uint64
+	for _, g := range st.Generations {
+		if g.Number > st.Generation {
+			continue
+		}
+		switch d := g.Receipt.Manifest.Capabilities.Delegation; {
+		case !d.RunsFollowAgent():
+			since = 0
+		case since == 0:
+			since = g.Number
+		}
+	}
+	return since
 }
 
 func currentReceipt(st Status) (packages.PackageReceipt, bool) {

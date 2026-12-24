@@ -350,6 +350,84 @@ var _ = Describe("Backend hooks and parser defaults", func() {
 			Expect(cfg.ContextSize).NotTo(BeNil())
 			Expect(*cfg.ContextSize).To(Equal(DefaultContextSize))
 		})
+
+		DescribeTable("runs the same GGUF defaults for a pinned llama.cpp variant",
+			func(backend string) {
+				dir := GinkgoT().TempDir()
+				modelFile := "repro.gguf"
+				Expect(writeTestGGUF(filepath.Join(dir, modelFile), chatTemplate, 100, 4096)).To(Succeed())
+
+				ctxSize := 4096
+				cfg := &ModelConfig{
+					Backend:   backend,
+					LLMConfig: LLMConfig{ContextSize: &ctxSize},
+					PredictionOptions: schema.PredictionOptions{
+						BasicModelRequest: schema.BasicModelRequest{Model: modelFile},
+					},
+				}
+				cfg.SetDefaults(ModelPath(dir))
+
+				Expect(cfg.GetModelTemplate()).To(Equal(chatTemplate))
+				Expect(cfg.TemplateConfig.UseTokenizerTemplate).To(BeTrue())
+				Expect(cfg.KnownUsecaseStrings).To(ContainElement("FLAG_CHAT"))
+				Expect(cfg.Options).To(ContainElement("cache_reuse:256"))
+			},
+			Entry("cuda 12", "cuda12-llama-cpp"),
+			Entry("metal", "metal-llama-cpp"),
+			Entry("development channel", "llama-cpp-development"),
+		)
+
+		It("falls back to the default context size for a pinned llama.cpp variant", func() {
+			dir := GinkgoT().TempDir()
+			Expect(os.WriteFile(filepath.Join(dir, "bad.gguf"), []byte("not a gguf"), 0o644)).To(Succeed())
+
+			cfg := &ModelConfig{
+				Backend: "cuda12-llama-cpp",
+				PredictionOptions: schema.PredictionOptions{
+					BasicModelRequest: schema.BasicModelRequest{Model: "bad.gguf"},
+				},
+			}
+			cfg.SetDefaults(ModelPath(dir))
+
+			Expect(cfg.ContextSize).NotTo(BeNil())
+			Expect(*cfg.ContextSize).To(Equal(DefaultContextSize))
+		})
+
+		It("does not run llama.cpp GGUF defaults for ik-llama-cpp", func() {
+			dir := GinkgoT().TempDir()
+			modelFile := "repro.gguf"
+			Expect(writeTestGGUF(filepath.Join(dir, modelFile), chatTemplate, 100, 4096)).To(Succeed())
+
+			cfg := &ModelConfig{
+				Backend: "cuda12-ik-llama-cpp",
+				PredictionOptions: schema.PredictionOptions{
+					BasicModelRequest: schema.BasicModelRequest{Model: modelFile},
+				},
+			}
+			cfg.SetDefaults(ModelPath(dir))
+
+			Expect(cfg.TemplateConfig.UseTokenizerTemplate).To(BeFalse())
+			Expect(cfg.Options).ToNot(ContainElement(ContainSubstring("cache_reuse")))
+		})
+	})
+
+	Context("pinned vLLM gallery variants", func() {
+		It("seeds parser and engine_args defaults for a pinned vLLM variant", func() {
+			cfg := &ModelConfig{
+				Backend: "cuda12-vllm",
+				PredictionOptions: schema.PredictionOptions{
+					BasicModelRequest: schema.BasicModelRequest{
+						Model: "Qwen/Qwen3-8B",
+					},
+				},
+			}
+			cfg.SetDefaults()
+
+			Expect(cfg.EngineArgs["enable_prefix_caching"]).To(Equal(true))
+			Expect(cfg.EngineArgs["enable_chunked_prefill"]).To(Equal(true))
+			Expect(cfg.Options).To(ContainElement("tool_parser:hermes"))
+			Expect(cfg.Options).To(ContainElement("reasoning_parser:qwen3"))
+		})
 	})
 
 	Context("PromptCacheAll default", func() {

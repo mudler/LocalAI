@@ -168,7 +168,7 @@
     "browse": "Browse add-ons",
     "builtinDetail": "此附加组件随 LocalAI 提供。",
     "close": "关闭",
-    "limitBody": "侧边栏最多显示八个固定的附加组件。请先取消固定一个。",
+    "limitBody": "您最多可以固定八个附加组件。请先取消固定一个。",
     "limitTitle": "已固定八个附加组件",
     "moveEarlier": "将 {{name}} 前移",
     "moveLater": "将 {{name}} 后移",
@@ -182,7 +182,10 @@
       "starting": "正在开始"
     },
     "stopped": "已关闭",
-    "unpin": "取消固定 {{name}}"
+    "unpin": "取消固定 {{name}}",
+    "adminLimitTitle": "已为所有人固定八个附加组件",
+    "adminLimitBody": "最多只能为所有人固定八个附加组件。请先取消固定一个。",
+    "pinFailed": "无法更改侧边栏固定项：{{message}}"
   },
   "errors": {
     "auth": "你已退出登录,请重新登录。",
@@ -224,7 +227,7 @@
       "urlCredentials": "地址不能包含用户名或密码。",
       "urlQuery": "地址不能包含查询字符串或片段。",
       "either": "精确身份和匹配模式只能选择其一。",
-      "sourceRepository": "Enter an https address, such as https://github.com/owner/repo.",
+      "sourceRepository": "输入 HTTPS 地址，例如 https://github.com/owner/repo。",
       "urlEmpty": "输入索引地址。",
       "mirrors": "每个镜像地址必须以 https://、http://、github:、oci:// 或 file:// 开头，最多允许 8 个。"
     },
@@ -238,7 +241,7 @@
       "requireSignature": "要求签名",
       "url": "目录 URL",
       "identityRegex": "签名者身份匹配模式（可选）",
-      "sourceRepository": "Source repository (optional)",
+      "sourceRepository": "源仓库（可选）",
       "kind": "类型",
       "format": "索引格式",
       "mirrors": "镜像地址"
@@ -253,7 +256,7 @@
       "reference": "管理员在此服务器上配置的凭据名称。切勿在此粘贴令牌或密码。",
       "url": "不含凭据和查询字符串的 https 或 oci:// 地址。",
       "identityRegex": "An anchored pattern, from ^ to $, used instead of the exact identity. Backend libraries use it so builds from master and from tags both verify.",
-      "sourceRepository": "The https address of the repository the signature must be made for, such as https://github.com/owner/repo. LocalAI compares it exactly with the signing certificate.",
+      "sourceRepository": "签名所针对的仓库 HTTPS 地址，例如 https://github.com/owner/repo。LocalAI 将其与签名证书进行精确比对。",
       "format": "资源库索引使用共享的条目结构。模型库索引对应配置参数所指的模型或后端模型库。",
       "mirrors": "备用地址，每行一个。无法获取主地址时依次尝试。"
     },
@@ -453,7 +456,7 @@
     "platform": "平台",
     "selection": "选定为",
     "signatureRequired": "需要签名",
-    "sourceRepository": "Source repository",
+    "sourceRepository": "源仓库",
     "verification": "验证",
     "version": "版本"
   },
@@ -481,7 +484,10 @@
     "broken": "无法在此显示该文件。",
     "left": "该页面试图打开其他页面，因此已关闭。",
     "frameTitle": "{{name}} 的预览",
-    "retry": "重试"
+    "retry": "重试",
+    "pdfPage": "第 {{page}} 页，共 {{total}} 页",
+    "pdfTruncated": "仅显示前 {{pages}} 页。",
+    "expand": "放大查看"
   },
   "artifact": {
     "title": "文件已就绪",
@@ -867,7 +873,9 @@
     "setUpNamed": "设置 {{name}}",
     "review": "查看",
     "reviewNamed": "查看 {{name}}",
-    "updateTo": "更新到 {{version}}"
+    "updateTo": "更新到 {{version}}",
+    "pinForAll": "为所有人固定",
+    "unpinForAll": "为所有人取消固定"
   },
   "preview": {
     "screenshots": "截图",
@@ -1664,7 +1672,10 @@
       "off": "此连接已关闭：消息会等到你开启它。",
       "unavailable": "此连接无法接收消息。",
       "noChat": "此连接没有用于默认发送的通知聊天。"
-    }
+    },
+    "introAgentFollows": "此插件请求在你不使用它时使用你的一些内容。选择它可以使用什么。它能看到你所选内容的名称，以及其运行可使用的工具名称和来源。你可以随时停止它。",
+    "agentToolsNoteFollows": "它的运行会获得智能体的工具：现有的所有工具，以及以后由你、插件更新或已连接服务器新增的所有工具，且不会再次询问你。其中包括在智能体权限允许范围内会更改、发送或花费的工具。请关闭运行不应拥有的工具。",
+    "toolCallsNoteFollows": "即使你没有使用插件，它也可以不询问你的智能体而自行查询信息，并能看到结果。它只使用读取类工具：默认允许的或你之前勾选过的工具，绝不使用你关闭的工具，也绝不使用能更改内容、发送消息或花钱的工具。"
   },
   "blocked": {
     "label": "在你无法使用的附加组件中与你共享的内容",
@@ -1802,7 +1813,9 @@
       "inboxOff": "关闭通知",
       "roleGiven": "{{name}} 用于{{role}}",
       "roleTaken": "{{name}} 不再用于{{role}}",
-      "purposes": "{{name}} 上的{{purposes}}"
+      "purposes": "{{name}} 上的{{purposes}}",
+      "followsAgent": "{{name}} 跟随智能体的工具",
+      "followsList": "{{name}} 使用固定的工具列表"
     },
     "needs": {
       "chip_one": "{{count}} 项待处理",
@@ -1826,7 +1839,7 @@
       },
       "noGrant": {
         "title": "{{name}} 不可自行使用附加组件操作",
-        "text": "运行会在第一个会更改内容的已勾选工具处停止。请在代理上允许，或取消勾选这些工具。"
+        "text": "运行会在第一个会更改内容的已允许工具处停止。请在智能体上允许，或关闭这些工具。"
       },
       "agentGone": {
         "title": "你选择的某个代理已不存在",
@@ -1850,7 +1863,7 @@
       },
       "channelGone": {
         "title": "{{name}} 上的一个频道不可用",
-        "text": "请移除此频道或在消息设置中重新批准。"
+        "text": "不会向那里发送任何内容。请检查该连接。"
       },
       "bindingNoChat": {
         "title": "{{name}} 没有用于通知的聊天",
@@ -1863,6 +1876,10 @@
       "bindingRetired": {
         "title": "{{name}} 不再接收任何内容",
         "text": "插件已不再发送你为它选择的内容。请编辑该连接并重新选择，或将其移除。"
+      },
+      "channelPaused": {
+        "title": "{{name}} 上的一个频道已暂停",
+        "text": "不会向那里发送任何内容。请在“联系你的位置”中检查。"
       }
     },
     "agentFor": "用于{{role}}的代理",
@@ -1890,7 +1907,11 @@
     },
     "defaultChip": "默认",
     "sendsTo": "除非在插件内另选连接，否则此插件会将消息发送到 {{connection}} 上的 {{chat}}。该聊天中的任何人都能看到这些消息。",
-    "sendsToNoun": "凡未自行选择的{{noun}}，都会将消息发送到 {{connection}} 上的 {{chat}}。该聊天中的任何人都能看到这些消息。"
+    "sendsToNoun": "凡未自行选择的{{noun}}，都会将消息发送到 {{connection}} 上的 {{chat}}。该聊天中的任何人都能看到这些消息。",
+    "toolCountFollows_one": "已开启 {{ticked}}/{{count}} 个工具",
+    "toolCountFollows_other": "已开启 {{ticked}}/{{count}} 个工具",
+    "toolsAway_one": "{{count}} 个当前不可用",
+    "toolsAway_other": "{{count}} 个当前不可用"
   },
   "rail": {
     "title": "它可以为你做什么",
@@ -1917,7 +1938,10 @@
     "seesTools": "它能看到你所选内容和已勾选工具的名称。",
     "stop": "全部停止",
     "route": "{{name}} 上的{{purposes}}",
-    "remindersOnly": "仅为提醒而选择。请再次保存你的设置，插件才能使用它。"
+    "remindersOnly": "仅为提醒而选择。请再次保存你的设置，插件才能使用它。",
+    "toolsFollows": "使用智能体的工具，你关闭的除外",
+    "toolCallsFollows": "即使你不在，也会使用你允许的读取工具",
+    "seesToolsFollows": "它能看到你所选内容和其运行可使用工具的名称。"
   },
   "picker": {
     "title": "{{name}} 的工具",
@@ -1956,7 +1980,12 @@
     "noneInFilter": "没有此类工具",
     "noMatchBody": "这里只列出代理的工具。给代理添加工具后即可在此看到。",
     "private": "它会读取你自己的文件、文档或集合，因此默认关闭。如果你勾选它，代理的运行可以使用它。插件绝不会自行运行它。",
-    "readsYours": "读取你自己的数据"
+    "readsYours": "读取你自己的数据",
+    "on": "已开启：{{ticked}}/{{total}}",
+    "groupOn": "已开启 {{ticked}}/{{count}}",
+    "unavailableNow": "当前不可用",
+    "standInFollows": "当前不可用：{{names}}。其部分工具可能不在此列表中。无论是否列出，除非你关闭过，其工具仍然允许。",
+    "standInList": "当前不可用：{{names}}。其部分工具可能不在此列表中。无论是否列出，你勾选过的工具仍然允许。"
   },
   "permissions": {
     "plain": "此处关闭的操作，附加组件无法执行。",
@@ -1994,12 +2023,11 @@
     "useDefault": "默认使用",
     "defaultHelp": "当插件使用默认设置时，将所有选中的消息类型发送到通知聊天。",
     "defaultChat": "通知聊天 · {{chat}}",
-    "noDefault": "默认发送需要通知聊天。你仍然可以在下方授权各个频道。",
+    "noDefault": "默认投递需要通知聊天。位置则不需要。",
     "explicitOnly": "仅在选中时使用",
-    "channels": "此插件可使用的频道",
-    "channelsHelp": "允许插件将选中的消息类型发送到这些频道，通知聊天保持不变。",
-    "noChannels": "在消息设置中批准频道后，即可在此处选择。",
-    "stale": "{{channel}}（不可用）",
+    "stale": "{{channel}}（已暂停）",
+    "stalePaused_one": "{{count}} 个已暂停的频道",
+    "stalePaused_other": "{{count}} 个已暂停的频道",
     "noteReminders": "提醒会发送到你在这里选择的连接。",
     "everything": "全部",
     "note": "选择你的一个或多个连接，以及每个连接的用途。它无法读取你在那里的聊天。",
@@ -2131,7 +2159,7 @@
     "onItsOwn": "{{name}} 可自行：{{grants}}。",
     "stopsTitle": "运行会在第一个会改动内容的工具处停止",
     "allow": "允许",
-    "stopsText": "你勾选了插件的一个会改动内容的工具，而代理不可以执行此项：{{grant}}。",
+    "stopsText": "已允许一个会更改内容的插件工具，而智能体不可以执行此项：{{grant}}。",
     "reviewTools": "插件可以使用的工具",
     "toolsRead_one": "{{count}} 个只读工具",
     "toolsRead_other": "{{count}} 个只读工具",
@@ -2247,5 +2275,152 @@
       "older": "库提供的版本比写入数据的版本旧。未做任何更改。",
       "publisher": "此插件的早期版本由另一个发布者签名，因此其数据无法迁移。未做任何更改。"
     }
+  },
+  "follow": {
+    "title": "跟随智能体的工具",
+    "text": "运行会获得智能体的所有工具（包括以后新增的），你关闭的除外。无需再在此勾选。",
+    "switch": "跟随智能体",
+    "adds_one": "新增 {{count}} 个工具：{{names}}",
+    "adds_other": "新增 {{count}} 个工具：{{names}}",
+    "addsNone": "现在不新增工具。"
+  },
+  "places": {
+    "title": "选择位置",
+    "titleMany": "选择位置",
+    "intro": "{{addon}} 应该在哪里联系你？确认之前不会有任何改动。",
+    "loading": "正在查找位置",
+    "search": "搜索位置",
+    "noMatch": "没有与“{{query}}”匹配的位置。",
+    "none": "还没有可选的位置。",
+    "group": {
+      "suggested": "推荐",
+      "other": "其他位置",
+      "unavailable": "不可用",
+      "added": "已添加"
+    },
+    "inbox": "LocalAI 通知",
+    "own": "你的聊天",
+    "nameless": {
+      "channel": "未命名频道",
+      "group": "未命名群组",
+      "direct": "私聊"
+    },
+    "added": "已添加",
+    "mark": {
+      "direct": "私聊",
+      "strangers": "只有陌生人在此发过言",
+      "unverified": "未验证的人可以阅读"
+    },
+    "why": {
+      "off": "连接 {{bot}} 已关闭。",
+      "addonOff": "运行 {{bot}} 的附加组件已关闭。",
+      "removed": "它的连接已被移除。",
+      "noAccess": "你目前无法使用连接。请联系管理员。"
+    },
+    "fix": {
+      "turnOn": "开启",
+      "addon": "开启附加组件"
+    },
+    "issue": {
+      "scope": "{{bot}} 无法列出全部频道。请为应用添加 {{scope}} 权限范围，然后重新检查。",
+      "partial": "{{bot}} 的部分频道未能及时读取，因此缺失。"
+    },
+    "checkAgain": "重新检查",
+    "empty": {
+      "title": "还没有连接",
+      "body": "选择 LocalAI 通知，或添加连接以使用聊天。",
+      "add": "添加连接"
+    },
+    "consent": {
+      "post": "{{addon}} 将可以在 {{places}} 中发消息。",
+      "inbox": "{{addon}} 将可以向你的 LocalAI 通知添加内容。",
+      "unverified": "你未验证的人可以阅读 {{places}}。"
+    },
+    "useOne": "添加位置",
+    "useMany": "添加 {{count}} 个位置",
+    "partlySaved": "已添加的位置：{{count}}。",
+    "answer": {
+      "title": "谁可以回复",
+      "me": "仅我自己",
+      "verified": "已验证的人",
+      "everyone": "这里的所有人",
+      "meHelp": "你标记为“这是我本人”的已验证账户。",
+      "verifiedHelp": "在此连接上验证过的任何人。",
+      "everyoneHelp": "频道中的每个成员。",
+      "everyoneWarn": "这样任何成员都能以你的名义批准操作。"
+    },
+    "answeredBy": "回复者：{{who}}",
+    "noDefault": "不接收默认消息：附加组件仅针对其某项设置或某个条目向此处发送。",
+    "verify": {
+      "none": "{{bot}} 上没有标记为你本人的账户，因此你的回复不会被接受。",
+      "expired": "你在 {{bot}} 上的验证已结束。请重新验证以继续回复。",
+      "expiring": "你在 {{bot}} 上的验证将于 {{time}} 结束。请重新验证以继续回复。",
+      "ok": "你已在 {{bot}} 上通过验证。",
+      "me": "这是我本人",
+      "meHelp": "可以在此聊天中把工作交给你的其他智能体。",
+      "start": "验证某人",
+      "codeTitle": "你的验证码",
+      "codeHelp": "请用要验证的账户把此代码私信发给机器人。它只显示这一次，只能使用一次，并在 {{time}} 过期。",
+      "codeGone": "代码已过期。如果此人尚未验证，请重新生成。",
+      "done": "已验证：{{sender}}。",
+      "hide": "隐藏代码",
+      "full": "已验证三个人。请先移除一个，再验证其他人。",
+      "nobody": "{{bot}} 上没有任何已验证的人，因此不会接受任何回复。"
+    },
+    "test": {
+      "send": "发送测试",
+      "named": "向 {{place}} 发送测试",
+      "sent": "测试已发送。",
+      "queued": "测试正在发送队列中等待。结果会显示为最近一次投递。",
+      "failed": "测试失败：{{reason}}"
+    },
+    "problem": {
+      "off": "连接已关闭",
+      "queue_full": "发送队列已满",
+      "removed": "已被移除",
+      "unavailable": "位置不可用",
+      "failed": "无法发送"
+    },
+    "lastOk": "最近发送 {{time}}",
+    "lastFailed": "失败 {{time}}：{{reason}}",
+    "lastNever": "尚未向这里发送任何内容",
+    "remove": {
+      "action": "移除",
+      "named": "移除 {{place}}",
+      "title": "移除此位置？",
+      "message": "{{addon}} 将不再向那里发送，使用此位置的所有内容都受影响。排队中的消息不会发送。",
+      "confirm": "移除位置"
+    },
+    "manage": "选项",
+    "manageNamed": "{{place}} 的选项",
+    "state": {
+      "unavailable": "不可用",
+      "verify": "需验证后回复",
+      "expiring": "你在 {{bot}} 上的验证即将结束。"
+    },
+    "granted": {
+      "title": "联系你的位置",
+      "note": "选择位置即允许向那里发送。机器人不会因此在那里监听或回复。改动立即生效。",
+      "choose": "选择位置",
+      "emptyTitle": "尚未选择位置",
+      "emptyBody": "选择一个频道、你自己的聊天或 LocalAI 通知。"
+    },
+    "defaults": {
+      "title": "高级",
+      "note": "默认送达：当附加组件未指定目标时接收其消息的连接。你在上方选择的位置也会收到。"
+    },
+    "saved": {
+      "title": "之前选择的频道",
+      "paused": "已暂停，请重新确认",
+      "pausedHelp": "该连接不再允许此频道。确认后继续向那里发送。",
+      "unknownHelp": "LocalAI 已无法识别此频道。请在连接中列出它后确认，或将其移除。",
+      "confirm": "重新确认",
+      "confirmNow": "“重新确认”会立即保存。",
+      "confirmNamed": "重新确认 {{place}}"
+    },
+    "rail": "发送到",
+    "summary": "发送到 {{places}}",
+    "only": "仅在其设置指定时：{{places}}",
+    "stale": "无法刷新列表：{{reason}}"
   }
 }

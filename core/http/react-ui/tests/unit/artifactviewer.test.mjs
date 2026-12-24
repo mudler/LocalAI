@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
-import { viewKind, opensAsPage, MOCK_CSP, MAX_TEXT, mockDocument } from '../../src/addons/artifactViewerModel.js'
+import { viewKind, opensAsPage, MOCK_CSP, MAX_PDF, MAX_TEXT, mockDocument } from '../../src/addons/artifactViewerModel.js'
 import { artifactFacts } from '../../src/addons/artifactFacts.js'
 
 test('artifactviewer: the extension picks the view and the type', () => {
@@ -12,6 +12,7 @@ test('artifactviewer: the extension picks the view and the type', () => {
   assert.deepEqual(viewKind('a.webp'), { kind: 'image', type: 'image/webp' })
   assert.deepEqual(viewKind('a.mp4'), { kind: 'video', type: 'video/mp4' })
   assert.deepEqual(viewKind('a.webm'), { kind: 'video', type: 'video/webm' })
+  assert.deepEqual(viewKind('a.PDF'), { kind: 'pdf', type: 'application/pdf' })
   assert.equal(viewKind('a.htm').kind, 'page')
   assert.equal(viewKind('a.HTML').kind, 'page')
   for (const ext of ['txt', 'log', 'md', 'json', 'csv', 'yaml', 'yml', 'diff', 'patch', 'xml']) {
@@ -120,4 +121,14 @@ test('artifactviewer: a document that never settles is refused', () => {
     parseFromString() { return new DOMParser().parseFromString('<link>', 'text/html') }
   }
   assert.equal(mockDocument('x', 'ab12', Unsettled), null)
+})
+
+test('artifactviewer: a PDF over the bound is a download card', () => {
+  const facts = (size, name = 'a.pdf') => artifactFacts({ id: 'a' + '1'.repeat(32), name, size, state: 'complete' })
+  assert.equal(facts(MAX_PDF).view.kind, 'pdf')
+  assert.equal(facts(MAX_PDF + 1).view.kind, 'none')
+  assert.equal(facts(MAX_PDF + 1).downloadable, true)
+  // A record with no size is bounded while it is read.
+  assert.equal(facts(undefined).view.kind, 'pdf')
+  assert.equal(facts(MAX_PDF + 1, 'a.txt').view.kind, 'text')
 })

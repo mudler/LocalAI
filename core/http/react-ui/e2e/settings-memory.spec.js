@@ -128,6 +128,24 @@ test('a file opens to read, and the owner edits it directly; the index is held t
   expect(s.texts['Memory/index.md']).toBe('- home: Milan -> home.md\n')
 })
 
+for (const [name, reopen] of [['reopened', true], ['left open', false]]) {
+  test(`Edit starts from the stored text when the note changed while its row was ${name}`, async ({ page }) => {
+    const s = await open(page)
+    const f = group(page, 'notes-user:').getByTestId('memory-file').nth(1)
+    const toggle = f.locator('.mt-file__name')
+    await toggle.click()
+    await expect(f.getByTestId('memory-text')).toContainText('Rome')
+    if (reopen) await toggle.click()
+    s.texts['Memory/home.md'] = 'Milan, since 2026.\n'
+    if (reopen) {
+      await toggle.click()
+      await expect(f.getByTestId('memory-text')).toContainText('Milan')
+    }
+    await f.getByTestId('memory-edit').click()
+    await expect(f.getByTestId('memory-edit-text')).toHaveValue('Milan, since 2026.\n')
+  })
+}
+
 test('Escape leaves the editor without saving', async ({ page }) => {
   const s = await open(page)
   const f = group(page, 'notes-user:').getByTestId('memory-file').nth(1)
@@ -209,4 +227,32 @@ test('the Conversations tab lists the notes saved from messaging chats, to read 
   await g.getByTestId('memory-delete').click()
   await g.getByTestId('memory-delete-yes').click()
   await expect.poll(() => s.removed).toEqual(['Memory/channels/chat-1/index.md'])
+})
+
+test('a note that was not read cannot be edited, and a retry reads it', async ({ page }) => {
+  const s = await open(page)
+  let fail = true
+  await page.route('**/api/chats/files/content*', (route) => {
+    if (fail && route.request().method() === 'GET') return route.fulfill({ status: 500, json: { error: { message: 'disk is busy' } } })
+    return route.fallback()
+  })
+  await group(page, 'notes-user:').getByRole('button', { name: 'home.md', exact: true }).click()
+  await expect(page.getByTestId('memory-read-error')).toContainText('disk is busy')
+  await expect(page.getByTestId('memory-text')).toHaveCount(0)
+  await expect(page.getByTestId('memory-edit')).toHaveCount(0)
+  fail = false
+  await page.getByTestId('memory-read-error').getByRole('button').click()
+  await expect(page.getByTestId('memory-text')).toHaveText('Rome, since 2020.\n')
+  await expect(page.getByTestId('memory-edit')).toBeVisible()
+  expect(s.writes).toEqual([])
+})
+
+test('a note that was read only in part is shown with a notice and no editor', async ({ page }) => {
+  await open(page)
+  await page.route('**/api/chats/files/content*', route => route.fulfill({
+    status: 206, contentType: 'text/plain', headers: { 'Content-Range': 'bytes 0-4/2000000' }, body: 'Rome,',
+  }))
+  await group(page, 'notes-user:').getByRole('button', { name: 'home.md', exact: true }).click()
+  await expect(page.getByTestId('memory-too-large')).toBeVisible()
+  await expect(page.getByTestId('memory-edit')).toHaveCount(0)
 })

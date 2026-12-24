@@ -1,17 +1,17 @@
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 021e0128c..b91103ebb 100644
+index 835a01f..c4c73b0 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
 @@ -1,3 +1,6 @@
 +add_executable(test-int8-dense EXCLUDE_FROM_ALL test-int8-dense.cpp)
 +target_link_libraries(test-int8-dense PRIVATE ggml)
 +
- find_package(Threads REQUIRED)
+ add_executable(test-moe-groups EXCLUDE_FROM_ALL test-moe-groups.cpp)
+ target_link_libraries(test-moe-groups PRIVATE ggml)
  
- llama_add_compile_flags()
 diff --git a/tests/test-int8-dense.cpp b/tests/test-int8-dense.cpp
 new file mode 100644
-index 000000000..d5b4aaa20
+index 0000000..d5b4aaa
 --- /dev/null
 +++ b/tests/test-int8-dense.cpp
 @@ -0,0 +1,82 @@

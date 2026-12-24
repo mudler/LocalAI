@@ -26,7 +26,10 @@ func (b *modalityBackend) Load(opts *pb.ModelOptions) error {
 	return nil
 }
 
-func (b *modalityBackend) GenerateImage(*pb.GenerateImageRequest) error { b.served++; return nil }
+func (b *modalityBackend) GenerateImage(context.Context, *pb.GenerateImageRequest) error {
+	b.served++
+	return nil
+}
 func (b *modalityBackend) GenerateVideo(*pb.GenerateVideoRequest) error { b.served++; return nil }
 func (b *modalityBackend) Animate3D(*pb.Animate3DRequest) error         { b.served++; return nil }
 func (b *modalityBackend) TTS(*pb.TTSRequest) error                     { b.served++; return nil }

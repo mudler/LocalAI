@@ -6,7 +6,7 @@ weight = 40
 keywords = ["github", "repository", "issues", "add-on"]
 +++
 
-Agents can read the repositories you choose: code, files, issues, pull requests and their diffs.
+Agents can read the repositories you choose: code, files, issues, pull requests, their diffs and their CI state.
 
 ## At a glance
 

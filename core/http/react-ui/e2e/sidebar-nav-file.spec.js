@@ -1,5 +1,6 @@
 import { test, expect } from './coverage-fixtures.js'
 import { holdHomeFiles, unlockHomeFiles } from './home-files-lock.js'
+import { stubAddonRoutes } from './addons-fixtures.js'
 
 // The order of the sidebar, kept in nav.json: written by the assistant (a plain
 // file write) or by the Navigation tab of Account, validated by the server, live
@@ -287,4 +288,33 @@ test('nav.json: a file written with the earlier default order draws that order',
   const order = ['Home', 'Files', 'Projects', 'Agents', 'Connections', 'Knowledge', 'Skills', 'Models']
   expect(labels.filter(l => order.includes(l))).toEqual(order)
   await expect(rail(page).locator('.sidebar-section-title', { hasText: /^(Workspace|Build)$/ })).toHaveCount(0)
+})
+
+// A pinned add-on is a row of its own. No page is built in, so the spec makes
+// one up and pins it: the nav.json write and its validation are the server's.
+test('nav.json: a pinned add-on is moved, renamed and hidden in the editor, and stays so after a reload', async ({ page, request }) => {
+  await stubAddonRoutes(page)
+  await page.route('**/api/addons/builtin', route => route.fulfill({ json: { builtin: [{ id: 'guide', kind: 'page', titleKey: '', icon: 'chat', mainPath: '/app/chat' }] } }))
+  await page.route('**/api/addons/pins', route => route.fulfill({ json: ['guide'] }))
+  await page.goto('/app/account?tab=navigation')
+  const row = page.getByTestId('nav-row').and(page.locator('[data-key="addon:guide"]'))
+  await expect(row).toBeVisible()
+  await expect(rail(page).getByTestId('apps-pinned-link')).toHaveText('guide')
+
+  await row.getByTestId('nav-row-name').fill('Manual')
+  await row.getByTestId('nav-row-up').click()
+  await page.getByTestId('wk-save-nav').click()
+  await expect(rail(page).getByTestId('apps-pinned-link')).toHaveText('Manual')
+  await page.reload()
+  await expect(rail(page).getByTestId('apps-pinned-link')).toHaveText('Manual')
+  const keys = await page.getByTestId('nav-row').evaluateAll(els => els.map(e => e.dataset.key))
+  expect(keys.indexOf('addon:guide')).toBeLessThan(keys.indexOf('id:addons'))
+
+  await row.getByTestId('nav-row-hide').click()
+  await page.getByTestId('wk-save-nav').click()
+  await expect(rail(page).getByTestId('apps-pinned-link')).toHaveCount(0)
+  await page.reload()
+  await expect(row).toBeVisible()
+  await expect(rail(page).getByTestId('apps-pinned-link')).toHaveCount(0)
+  expect((await read(request)).data.items).toContainEqual({ addon: 'guide', label: 'Manual', hidden: true })
 })

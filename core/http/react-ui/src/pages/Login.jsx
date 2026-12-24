@@ -343,7 +343,7 @@ export default function Login() {
       <main className="lg-main">
         <div className="lg-form">
           {stepsOn && (
-            <div className="lg-steps" role="img" aria-label={`Step ${step} of 2`}>
+            <div className="lg-steps" role="img" aria-label={t('login.step', { step })}>
               <span data-on /><span data-on={step === 2 || undefined} />
             </div>
           )}

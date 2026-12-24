@@ -183,7 +183,7 @@ func (c *Client) Get(ctx context.Context, raw string, accept []string) (*Respons
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		return nil, &StatusError{Code: resp.StatusCode, Status: resp.Status}
+		return nil, statusError(resp)
 	}
 	ct := resp.Header.Get("Content-Type")
 	media, charset := "application/octet-stream", ""
@@ -208,9 +208,46 @@ func (c *Client) Get(ctx context.Context, raw string, accept []string) (*Respons
 
 // StatusError is an answer outside 2xx. It is ErrStatus for errors.Is, and
 // keeps the code so a caller can tell a refusal (403, 429) from a failure.
+// The other fields say why the server refused. They are remote content: a
+// caller that shows them must bound and clean them, and Error leaves them out.
 type StatusError struct {
 	Code   int
 	Status string
+	// Host is the host that answered, after redirects.
+	Host string
+	// ContentType is the media type of Body.
+	ContentType string
+	// Body is the start of a text answer, at most MaxErrorBodyBytes.
+	Body []byte
+	// Header holds only the headers of RateLimitHeaders that were sent.
+	Header http.Header
+}
+
+// MaxErrorBodyBytes is how much of an error answer a StatusError keeps.
+const MaxErrorBodyBytes = 16 << 10
+
+// RateLimitHeaders are the headers that say when a refused request can be
+// tried again.
+var RateLimitHeaders = []string{
+	"Retry-After",
+	"X-RateLimit-Limit", "X-RateLimit-Remaining", "X-RateLimit-Reset",
+	"RateLimit-Limit", "RateLimit-Remaining", "RateLimit-Reset",
+}
+
+func statusError(resp *http.Response) *StatusError {
+	e := &StatusError{Code: resp.StatusCode, Status: resp.Status, Host: resp.Request.URL.Hostname(), Header: http.Header{}}
+	for _, name := range RateLimitHeaders {
+		if v := resp.Header.Get(name); v != "" {
+			e.Header.Set(name, v)
+		}
+	}
+	media, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
+	if err == nil && Accepts([]string{"text/*", "application/json", "application/xml", "application/*+json", "application/*+xml"}, media) {
+		e.ContentType = media
+		// A body that fails to read must not hide the status.
+		e.Body, _ = io.ReadAll(io.LimitReader(resp.Body, MaxErrorBodyBytes))
+	}
+	return e
 }
 
 func (e *StatusError) Error() string { return ErrStatus.Error() + ": " + e.Status }

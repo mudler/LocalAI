@@ -125,15 +125,23 @@ func (h *WorkspaceHost) access(ctx context.Context, c Call) (session.Access, err
 }
 
 // target maps a path the add-on names to a workspace path of the access, and
-// says whether the access may write there. The add-on's "/" is the primary
-// folder of the access: the user's home, or the agent's folder of a scoped
-// chat. A scoped chat's add-on may also name the other places of the chat's
-// layout, such as /workspace/chat/x for the chat folder. A parent reference,
-// NUL or a control character is refused; an encoded or look-alike separator is
-// part of a name.
+// says whether the access may write there.
+//
+// A chat's call takes the path forms of the chat's file tools
+// (session.Place.Resolve), because the model that names the path was told
+// those: "/workspace/home/x", "/x" and "x" are x in the primary folder (the
+// user's home, or the agent's folder), and "/workspace/<name>/x" is x in
+// another place of the chat. A real folder "workspace" of the primary folder
+// is therefore /workspace/home/workspace.
+//
+// A call that no chat made comes from a page, which names files as the Files
+// page lists them, so every path is a path of the home as it is written.
+//
+// In both, a parent reference, NUL or a control character is refused; an
+// encoded or look-alike separator is part of a name.
 func target(x session.Access, p string) (abs string, write bool, err error) {
 	pl := x.Place()
-	if x.Scoped() {
+	if guestPaths(x) {
 		t, err := pl.Resolve(p)
 		if err != nil {
 			return "", false, err
@@ -154,11 +162,14 @@ func target(x session.Access, p string) (abs string, write bool, err error) {
 	return primary + strings.TrimSuffix(workspace.JoinPath(segs), "/"), pl.PrimaryWritable(), nil
 }
 
-// addonPath turns a workspace path back into the add-on's terms: a path of the
-// primary folder ("/" is the folder), or the guest path of another place of
-// the chat (/workspace/chat/x). It never names the user's home or another
-// folder by its workspace path.
-func addonPath(x session.Access, abs string) string {
+// guestPaths reports whether the paths of the access are those of a chat.
+func guestPaths(x session.Access) bool { return x.Scoped() || x.Actor().ChatID != "" }
+
+// mountPath turns a workspace path back into the terms of the add-on's mounts:
+// a path of the primary folder ("/" is the folder), or the guest path of
+// another place of the chat (/workspace/chat/x). It never names the user's
+// home or another folder by its workspace path.
+func mountPath(x session.Access, abs string) string {
 	if r := x.Place().Rel(abs); r != "" {
 		return r
 	}
@@ -166,6 +177,17 @@ func addonPath(x session.Access, abs string) string {
 		return g
 	}
 	return ""
+}
+
+// addonPath is the path of abs that target takes back. It is mountPath, but
+// for a real folder "workspace" of the primary folder in a chat: target reads
+// /workspace/... as a place of the chat, so that folder is spelled in full.
+func addonPath(x session.Access, abs string) string {
+	r := mountPath(x, abs)
+	if guestPaths(x) && x.Place().Rel(abs) != "" && (r == session.GuestRoot || strings.HasPrefix(r, session.GuestRoot+"/")) {
+		return session.GuestRoot + "/" + session.GuestHome + r
+	}
+	return r
 }
 
 type mountArg struct {
@@ -402,10 +424,10 @@ func (h *WorkspaceHost) commit(ctx context.Context, c Call) (json.RawMessage, er
 		Revision  int64      `json:"revision"`
 		Conflicts []conflict `json:"conflicts"`
 	}{Revision: cs.Rev, Conflicts: []conflict{}}
-	// The paths go back in the add-on's terms, as its mounts are, so it can
-	// name them to the model. A path outside every mount is already a path of
-	// the view.
-	rel := func(p string) string { return addonPath(x, p) }
+	// The paths go back in the terms of the add-on's mounts, so it can join
+	// them to its own view and name them to the model. A path outside every
+	// mount is already a path of the view.
+	rel := func(p string) string { return mountPath(x, p) }
 	for _, k := range conflicts {
 		x := conflict{Path: k.Path, Reason: k.Reason}
 		if k.Reason != workspace.ReasonOutsideView {
@@ -635,6 +657,9 @@ func (h *WorkspaceHost) chatTarget(ctx context.Context, x session.Access, name s
 	if act.ChatID == "" || h.ChatFolder == nil {
 		return "", errNoChat
 	}
+	// target trims a path as the file tools do; a name with outer spaces must
+	// not read as a path that leaves the chat folder.
+	name = strings.TrimSpace(name)
 	bad := fmt.Errorf("%w: with chatFolder, path is a file name", ErrBadRequest)
 	if name == "" || strings.ContainsAny(name, "/\\") || session.CheckGuestPath(name) != nil {
 		return "", bad

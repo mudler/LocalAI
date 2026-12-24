@@ -108,8 +108,8 @@ func (a *AvatarForcing) Load(opts *pb.ModelOptions) error {
 }
 
 // loadContext calls avatarforcing_load. With no backend option it tries the
-// GPU first and falls back to the CPU, so one model config works with the CPU
-// and the CUDA images.
+// GPU first and falls back to the CPU, so one model config works with the CPU,
+// the CUDA, the ROCm and the Vulkan images.
 func loadContext(gguf string, co contextOptions) (uintptr, error) {
 	if co.backend != "" {
 		return callLoad(gguf, co.loadJSON(co.backend))

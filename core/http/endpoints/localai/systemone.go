@@ -19,6 +19,7 @@ import (
 	"github.com/mudler/LocalAI/core/application"
 	"github.com/mudler/LocalAI/core/backend"
 	"github.com/mudler/LocalAI/core/config"
+	"github.com/mudler/LocalAI/core/http/auth"
 	"github.com/mudler/LocalAI/core/http/middleware"
 	"github.com/mudler/LocalAI/core/schema"
 	"github.com/mudler/LocalAI/core/services/failover"
@@ -677,6 +678,9 @@ func executeSystemOne(c echo.Context, app *application.Application, req *schema.
 	if req.Model == "" {
 		return systemOneError(c, http.StatusBadRequest, "model is required")
 	}
+	if d := auth.AuthorizeServedModel(c, req.Model); d != nil {
+		return auth.ModelDeniedResponse(c, d)
+	}
 	if err := checkSystemOneModel(app, req.Model); err != nil {
 		return systemOneError(c, http.StatusBadRequest, err.Error())
 	}
@@ -777,6 +781,9 @@ func SystemOnePermuteEndpoint(app *application.Application) echo.HandlerFunc {
 		}
 		if req.Request.Model == "" {
 			return systemOneError(c, http.StatusBadRequest, "model is required")
+		}
+		if d := auth.AuthorizeServedModel(c, req.Request.Model); d != nil {
+			return auth.ModelDeniedResponse(c, d)
 		}
 		if err := checkSystemOneModel(app, req.Request.Model); err != nil {
 			return systemOneError(c, http.StatusBadRequest, err.Error())
@@ -928,6 +935,9 @@ func SystemOneSeparateEndpoint(app *application.Application) echo.HandlerFunc {
 		}
 		if req.Model == "" {
 			return systemOneError(c, http.StatusBadRequest, "model is required")
+		}
+		if d := auth.AuthorizeServedModel(c, req.Model); d != nil {
+			return auth.ModelDeniedResponse(c, d)
 		}
 		if err := checkSystemOneModel(app, req.Model); err != nil {
 			return systemOneError(c, http.StatusBadRequest, err.Error())

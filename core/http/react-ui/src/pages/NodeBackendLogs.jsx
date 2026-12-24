@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { nodesApi } from '../utils/api'
 import { formatTimestamp } from '../utils/format'
 import { apiUrl } from '../utils/basePath'
-import LoadingSpinner from '../components/LoadingSpinner'
+import PageLoading from '../components/PageLoading'
 import PageHeader from '../components/PageHeader'
 import Icon from '../components/Icon'
 import './operate.css'
@@ -252,7 +252,7 @@ export default function NodeBackendLogs() {
 
       {loading ? (
         <div className="loading-center">
-          <LoadingSpinner size="lg" />
+          <PageLoading />
         </div>
       ) : filteredLines.length === 0 ? (
         <EmptyState

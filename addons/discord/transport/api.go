@@ -55,6 +55,8 @@ type API struct {
 	// Client sends the requests. Nil: a client of pkg/httpclient with a
 	// timeout, which refuses redirects.
 	Client *http.Client
+	// PlacesBudget bounds one listing of channels. Zero: defaultPlacesBudget.
+	PlacesBudget time.Duration
 }
 
 func (a *API) client() *http.Client {

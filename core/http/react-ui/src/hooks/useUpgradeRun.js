@@ -19,7 +19,7 @@ const IDLE_MS = 15000
 //
 // onEnded() is called once when a run this hook watched stops running, so the
 // page can read the lists again.
-export function useUpgradeRun({ runId = '', onEnded, pollMs = POLL_MS, idleMs = IDLE_MS } = {}) {
+export function useUpgradeRun({ runId = '', installed = [], onEnded, pollMs = POLL_MS, idleMs = IDLE_MS } = {}) {
   const [state, dispatch] = useReducer(upgradeRunReducer, initialRunState)
   const stateRef = useRef(state)
   stateRef.current = state
@@ -51,7 +51,10 @@ export function useUpgradeRun({ runId = '', onEnded, pollMs = POLL_MS, idleMs = 
       send({ type: 'loadFailed', unavailable: runsUnavailable(e) })
     }
   }, [runId, send, nextSeq])
-  useEffect(() => { load() }, [load])
+  // A finished run can acquire resolved items when another page or user
+  // replaces an installation. Ordinary status polls leave this key stable.
+  const generations = JSON.stringify(installed.map(({ id, generation }) => [id, generation]))
+  useEffect(() => { load() }, [load, generations])
 
   const run = state.run
   const running = isRunning(run)

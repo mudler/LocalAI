@@ -1,0 +1,18 @@
+id: "{{addon}}"
+name: Forgejo
+description: "Let your agents read the code, issues and pull requests of your own Forgejo instance, and open pull requests or comment if you allow it."
+version: "{{version}}"
+channel: "{{channel}}"
+artifact: "oci://{{repository}}:{{tag}}"
+digest: "{{digest}}"
+os: "{{os}}"
+arch: "{{arch}}"
+policy:
+  requireSignature: true
+  issuer: "{{issuer}}"
+  identity: "{{identity}}"
+ui:
+  title: "Forgejo"
+  description: "Let your agents read the code, issues and pull requests of your own Forgejo instance, and open pull requests or comment if you allow it."
+  mainPage: "{{main_page}}"
+  icon: "{{icon}}"

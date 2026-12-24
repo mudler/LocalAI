@@ -1,0 +1,16 @@
+diff --git a/tests/test-backend-ops/fusion.cpp b/tests/test-backend-ops/fusion.cpp
+index 6f2116c..f409795 100644
+--- a/tests/test-backend-ops/fusion.cpp
++++ b/tests/test-backend-ops/fusion.cpp
+@@ -4816,6 +4816,11 @@ void add_eval_cases_fusion(std::vector<std::unique_ptr<test_case>> & test_cases)
+     test_cases.emplace_back(new test_ssm_conv_state(8192, 2044, 1, false, false, 12288));
+     test_cases.emplace_back(new test_ssm_conv_state(8192,  512, 4, false, false));
+     test_cases.emplace_back(new test_ssm_conv_state(8192,  513, 3, false, false, 12288));
++    // CUDA prefill fusion with rollback history: tile, tail, lower bound and several seqs, the history keeps the last window.
++    test_cases.emplace_back(new test_ssm_conv_state(8192, 2048, 1, true, false));
++    test_cases.emplace_back(new test_ssm_conv_state(8192, 2044, 1, true, false, 12288));
++    test_cases.emplace_back(new test_ssm_conv_state(8192,  512, 4, true, false));
++    test_cases.emplace_back(new test_ssm_conv_state(8192,  513, 3, true, false, 12288));
+     // HIP gfx1151. Match the state-only shape and exercise partial tiles.
+     test_cases.emplace_back(new test_ssm_conv_state(6144,  128, 1, false, false));
+     test_cases.emplace_back(new test_ssm_conv_state(6144,  130, 2, false, false));

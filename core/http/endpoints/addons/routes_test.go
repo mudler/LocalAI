@@ -58,6 +58,7 @@ var _ = Describe("registered addon routes with real authentication", func() {
 		routes.RegisterAddonRoutes(e, app, nil)
 		// The reminder routes have registry rows as well as their own gate.
 		routes.RegisterAddonReminderRoutes(e, endpoints.ReminderDeps{}, gdb, auth.AddonModeNamedUser)
+		routes.RegisterAddonPlaceRoutes(e, endpoints.PlaceDeps{}, gdb, auth.AddonModeNamedUser)
 	})
 	call := func(path, action string, mutate func(*http.Request)) *httptest.ResponseRecorder {
 		body := `{"addonId":"sample","operationId":"op","generation":1,"action":"` + action + `","arguments":{}}`
@@ -139,6 +140,8 @@ var _ = Describe("registered addon routes with real authentication", func() {
 			"POST /api/addons/apps/:id/stop":           true,
 			// A test message to the caller: a browser session only.
 			"POST /api/addons/:id/reminders/:resource/test": true,
+			// The same for a place of the person.
+			"POST /api/addons/:id/places/test": true,
 			// The UI-only resource management: creation, rename and deletion.
 			"POST /api/addons/resources":                    true,
 			"POST /api/addons/resources/:resourceId/rename": true,
@@ -190,10 +193,13 @@ var _ = Describe("registered addon routes with real authentication", func() {
 			// Host access: the edit, the blanket switch and the deny rules.
 			"PUT /api/addons/host-grants/blanket": true,
 			// A person's own reminders of a resource: a browser session only.
-			"PUT /api/addons/:id/reminders/:resource": true,
-			"PUT /api/addons/host-grants/deny":        true,
-			"PUT /api/addons/host-grants/:addonId":    true,
-			"DELETE /api/addons/host-grants/:addonId": true,
+			"PUT /api/addons/:id/reminders/:resource":    true,
+			"PUT /api/addons/:id/places":                 true,
+			"DELETE /api/addons/:id/places/:destination": true,
+			"DELETE /api/addons/:id/places/channels":     true,
+			"PUT /api/addons/host-grants/deny":           true,
+			"PUT /api/addons/host-grants/:addonId":       true,
+			"DELETE /api/addons/host-grants/:addonId":    true,
 			// Install from a file: a staged file can be removed.
 			"DELETE /api/addons/trusted-publishers/:id": true,
 			"DELETE /api/addons/files/:fileId":          true,
@@ -207,7 +213,7 @@ var _ = Describe("registered addon routes with real authentication", func() {
 				reads[r.Path] = true
 			}
 		}
-		Expect(reads).To(Equal(map[string]bool{"/api/addons/proposals": true, "/api/addons/proposals/:id": true, "/api/addons/resources/:resourceId/proposals": true, "/api/addons/artifacts/:id": true, "/api/addons/artifacts/:id/download": true, "/api/addons/apps": true, "/api/addons/apps/:id/icon": true, "/api/addons/apps/:id/glyph": true, "/api/addons/:id/assets/:digest/*": true,
+		Expect(reads).To(Equal(map[string]bool{"/api/addons/:id/places": true, "/api/addons/proposals": true, "/api/addons/proposals/:id": true, "/api/addons/resources/:resourceId/proposals": true, "/api/addons/artifacts/:id": true, "/api/addons/artifacts/:id/download": true, "/api/addons/apps": true, "/api/addons/apps/:id/icon": true, "/api/addons/apps/:id/glyph": true, "/api/addons/:id/assets/:digest/*": true,
 			"/api/addons/trusted-publishers":      true,
 			"/api/addons/:id/recovery":            true,
 			"/api/addons/:id/update":              true,

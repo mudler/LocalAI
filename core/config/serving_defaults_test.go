@@ -41,5 +41,21 @@ var _ = Describe("Serving-policy config defaults", func() {
 			ApplyServingDefaults(cfg)
 			Expect(cfg.Options).To(ContainElement("cache_reuse:256"))
 		})
+		DescribeTable("enables cache_reuse for a pinned llama.cpp gallery variant",
+			func(backend string) {
+				cfg := &ModelConfig{Backend: backend}
+				ApplyServingDefaults(cfg)
+				Expect(cfg.Options).To(ContainElement("cache_reuse:256"))
+			},
+			Entry("cuda 12", "cuda12-llama-cpp"),
+			Entry("metal", "metal-llama-cpp"),
+			Entry("development channel", "llama-cpp-development"),
+			Entry("hardware plus channel", "vulkan-llama-cpp-development"),
+		)
+		It("does not enable cache_reuse for ik-llama-cpp", func() {
+			cfg := &ModelConfig{Backend: "ik-llama-cpp"}
+			ApplyServingDefaults(cfg)
+			Expect(cfg.Options).ToNot(ContainElement(ContainSubstring("cache_reuse")))
+		})
 	})
 })

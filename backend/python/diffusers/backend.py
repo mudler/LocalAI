@@ -89,6 +89,12 @@ SD_EMBED = os.environ.get("SD_EMBED", "0") == "1"
 if SD_EMBED and not SD_EMBED_AVAILABLE:
     print("WARNING: SD_EMBED is enabled but sd_embed module is not available. Falling back to standard prompt processing.", file=sys.stderr)
 XPU = os.environ.get("XPU", "0") == "1"
+xpu_available = XPU and hasattr(torch, "xpu") and torch.xpu.is_available()
+if XPU and not xpu_available:
+    print(
+        "WARNING: XPU acceleration was requested via environment variable XPU=1, but torch.xpu is not available. Falling back to CPU/autodetect.",
+        file=sys.stderr,
+    )
 CLIPSKIP = os.environ.get("CLIPSKIP", "1") == "1"
 SAFETENSORS = os.environ.get("SAFETENSORS", "1") == "1"
 CHUNK_SIZE = os.environ.get("CHUNK_SIZE", "8")
@@ -96,8 +102,11 @@ FPS = os.environ.get("FPS", "7")
 DISABLE_CPU_OFFLOAD = os.environ.get("DISABLE_CPU_OFFLOAD", "0") == "1"
 FRAMES = os.environ.get("FRAMES", "64")
 
-if XPU:
-    print(torch.xpu.get_device_name(0))
+if xpu_available:
+    try:
+        print(torch.xpu.get_device_name(0))
+    except Exception as e:
+        print(f"WARNING: Unable to get XPU device name: {e}", file=sys.stderr)
 
 # If MAX_WORKERS are specified in the environment use it, otherwise default to 1
 MAX_WORKERS = int(os.environ.get('PYTHON_GRPC_MAX_WORKERS', '1'))
@@ -651,7 +660,7 @@ class BackendServicer(backend_pb2_grpc.BackendServicer):
                 request.CUDA,
                 self.options.pop("device", None),
                 torch.cuda.is_available(),
-                XPU,
+                xpu_available,
                 hasattr(torch.backends, "mps") and torch.backends.mps.is_available(),
             )
             self.device = device

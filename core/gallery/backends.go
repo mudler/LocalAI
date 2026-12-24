@@ -217,6 +217,7 @@ func newGalleryVerifier(p *config.GalleryVerification) (*cosignverify.Verifier, 
 //
 // opts change how an installed build is replaced (see WithStartCheck).
 func InstallBackendFromGallery(ctx context.Context, galleries []config.Gallery, systemState *system.SystemState, modelLoader *model.ModelLoader, name string, downloadStatus func(string, string, string, float64), force, requireIntegrity bool, opts ...BackendInstallOption) error {
+	name = model.ResolveBrandName(name)
 	if !force {
 		// check if we already have the backend installed
 		backends, err := ListSystemBackends(systemState)
@@ -587,6 +588,7 @@ func InstallBackend(ctx context.Context, systemState *system.SystemState, modelL
 }
 
 func DeleteBackendFromSystem(systemState *system.SystemState, name string) error {
+	name = model.ResolveBrandName(name)
 	backends, err := ListSystemBackends(systemState)
 	if err != nil {
 		return err

@@ -1,7 +1,11 @@
 {
+  "pageLoad": {
+    "connecting": "LocalAI에 연결 중",
+    "waiting": "LocalAI 응답 대기 중"
+  },
   "unsaved": {
-    "title": "Discard unsaved changes?",
-    "message": "You have unsaved changes that will be lost if you leave this page.",
+    "title": "저장되지 않은 변경 사항을 버릴까요?",
+    "message": "이 페이지를 떠나면 저장하지 않은 변경 사항이 사라집니다.",
     "leave": "Leave"
   },
   "actions": {
@@ -91,7 +95,8 @@
     "type": "유형",
     "value": "값",
     "search": "검색...",
-    "selectPlaceholder": "옵션을 선택하세요..."
+    "selectPlaceholder": "옵션을 선택하세요...",
+    "noMatch": "일치하는 항목 없음"
   },
   "time": {
     "now": "방금",
@@ -218,5 +223,54 @@
   },
   "galleryWarnings": {
     "unreadable": "읽을 수 없음: {{source}}"
+  },
+  "viewer": {
+    "label": "파일 {{name}}",
+    "actions": "파일 작업",
+    "position": "{{total}}개 중 {{n}}번째",
+    "zoomIn": "확대",
+    "zoomOut": "축소",
+    "fit": "화면에 맞춤",
+    "download": "{{name}} 다운로드",
+    "fullScreen": "전체 화면",
+    "exitFullScreen": "전체 화면 종료",
+    "close": "닫기",
+    "previous": "이전 파일",
+    "next": "다음 파일",
+    "loading": "{{name}} 불러오는 중",
+    "failed": "{{name}}을(를) 표시할 수 없습니다. 이동되었거나 삭제되었을 수 있습니다.",
+    "pdf": {
+      "gone": "이 파일은 더 이상 내 파일에 없습니다.",
+      "large": "이 PDF는 너무 커서 여기에 표시할 수 없습니다. 다운로드하세요.",
+      "broken": "이 PDF를 표시할 수 없습니다. 손상되었거나 보호되어 있을 수 있습니다."
+    }
+  },
+  "entity": {
+    "openModel": "모델 페이지 열기",
+    "editConfig": "구성 편집",
+    "viewLogs": "로그 보기",
+    "stopModel": "모델 중지…",
+    "unloadWorker": "이 워커에서 언로드…",
+    "stopEverywhere": "모든 곳에서 모델 중지…",
+    "menu": "{{name}} 작업",
+    "menuTrigger": "{{name}} 작업",
+    "replicaMenu": "{{name}} 복제본 {{n}} 작업",
+    "replicaMenuTrigger": "{{name}} 복제본 {{n}} 작업",
+    "openWorker": "워커 열기"
+  },
+  "distribution": {
+    "on_one": "노드 {{count}}개",
+    "on_other": "노드 {{count}}개",
+    "installedOn_one": "노드 {{count}}개에 설치됨",
+    "installedOn_other": "노드 {{count}}개에 설치됨",
+    "offline": "{{count}}개 오프라인",
+    "drift": "{{count}}개 불일치",
+    "modelLabel": "모델 분포",
+    "backendLabel": "백엔드 분포",
+    "node": "노드",
+    "status": "상태",
+    "state": "동작 상태",
+    "version": "버전",
+    "digest": "다이제스트"
   }
 }

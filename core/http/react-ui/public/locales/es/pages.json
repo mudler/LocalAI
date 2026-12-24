@@ -26,7 +26,16 @@
     "sharedWith_other": "Compartida con {{count}} personas",
     "sharedEveryone": "Compartida con todos",
     "someone": "alguien",
-    "othersEdit": "Otros pueden editar"
+    "othersEdit": "Otros pueden editar",
+    "changed": "Cambiado {{when}}",
+    "author": {
+      "you": "por ti",
+      "assistant": "por el asistente"
+    },
+    "open": "Abrir",
+    "pinFailed": "El pin no se guardó: {{message}}",
+    "ask": "Pídele al asistente que lo cambie",
+    "list": "Tus páginas"
   },
   "empty": {
     "text": "Una página es una herramienta pequeña, como un tablero de tareas o una lista de lectura. Pídele una al asistente en un chat o empieza con una página lista.",
@@ -36,7 +45,9 @@
     "askPrompt": "Hazme una página que ",
     "starterReading": "Empezar con una lista de lectura",
     "note": "Esta entrada sale de la barra lateral cuando no tienes páginas. Vuelve con la siguiente.",
-    "learn": "Cómo funcionan las páginas"
+    "learn": "Cómo funcionan las páginas",
+    "title": "Aún no hay páginas",
+    "starter": "Empieza desde un tablero de tareas"
   },
   "askNew": "Pedir una página nueva",
   "yours": "Tuyas",
@@ -175,7 +186,24 @@
     "startPage": "Página de inicio",
     "makeStart": "Hacer de esta mi primera página fijada",
     "startAlone": "Es tu única página fijada.",
-    "startFailed": "No se pudo guardar la página de inicio: {{message}}"
+    "startFailed": "No se pudo guardar la página de inicio: {{message}}",
+    "runsAsYou": "Se ejecuta como tú",
+    "runsAsYouHint": "La página lee y escribe los archivos de su carpeta con tus permisos. No puede acceder a la red ni a tus otros archivos.",
+    "updated": {
+      "you": "actualizado {{when}} por ti",
+      "assistant": "actualizado {{when}} por el asistente"
+    },
+    "reload": "Recargar",
+    "ask": "Pídele al asistente que lo cambie",
+    "askPrompt": "Cambia la página de pages/{{name}}/ para que ",
+    "sandbox": "Marco aislado, solo su propia carpeta",
+    "frameTitle": "Página: {{title}}",
+    "loading": "Cargando la página",
+    "notFound": "No hay ninguna página llamada {{name}}.",
+    "failed": "No se pudo cargar la página: {{message}}",
+    "back": "Todas las páginas",
+    "navigated": "La página intentó abrir otra dirección y se detuvo. Recarga para iniciarla de nuevo.",
+    "untrusted": "Esta página proviene de una carpeta compartida. No se ejecuta hasta que lo permitas."
   },
   "dock": {
     "button": "Panel",
@@ -250,5 +278,22 @@
       "textOwn": "Otros pueden editarla. No se ejecuta en Inicio ni en un slot. Ábrela para ejecutarla.",
       "dockOwn": "Otros pueden editar esta página. Ábrela desde Páginas para ejecutarla."
     }
+  },
+  "title": "Páginas",
+  "loading": "Cargando tus páginas",
+  "error": "No se pudieron leer las páginas: {{message}}",
+  "retry": "Vuelve a intentarlo",
+  "off": "Las páginas no están disponibles: {{reason}}",
+  "justNow": "ahora mismo",
+  "send": {
+    "label": "Esta página quiere enviar un mensaje al asistente",
+    "to": "Enviar a",
+    "pageChat": "El chat de esta página",
+    "send": "Enviar",
+    "dismiss": "Descartar",
+    "sending": "Enviando",
+    "sent": "Enviado a {{title}}",
+    "openChat": "Abrir chat",
+    "failed": "No enviado: {{message}}"
   }
 }

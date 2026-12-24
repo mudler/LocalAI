@@ -1,9 +1,22 @@
---- a/tests/test-backend-ops.cpp
-+++ b/tests/test-backend-ops.cpp
-@@ -15068,6 +15068,15 @@
-     test_cases.emplace_back(new test_mul_mat_id(GGML_TYPE_BF16,     GGML_TYPE_BF16, 8, 2, false, 256,  4, 1024));
-     test_cases.emplace_back(new test_mul_mat_id(GGML_TYPE_F16,      GGML_TYPE_BF16, 8, 2, false, 256, 32, 1024));
-
+diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
+index 3c61e1c..22392b1 100644
+--- a/tests/CMakeLists.txt
++++ b/tests/CMakeLists.txt
+@@ -1,3 +1,6 @@
++add_executable(test-mmq-group EXCLUDE_FROM_ALL test-mmq-group.cpp)
++target_link_libraries(test-mmq-group PRIVATE ggml)
++
+ find_package(Threads REQUIRED)
+ 
+ llama_add_compile_flags()
+diff --git a/tests/test-backend-ops/gemm.cpp b/tests/test-backend-ops/gemm.cpp
+index bcb4387..43fe997 100644
+--- a/tests/test-backend-ops/gemm.cpp
++++ b/tests/test-backend-ops/gemm.cpp
+@@ -1556,6 +1556,15 @@ void add_eval_cases_gemm(std::vector<std::unique_ptr<test_case>> & test_cases) {
+     test_cases.emplace_back(new test_mul_mat_compute_type(GGML_TYPE_BF16, GGML_TYPE_Q6_K, GGML_TYPE_BF16, 256, 8, 1024, {1, 1}, {1, 1}, 0, GGML_TYPE_F32));
+     test_cases.emplace_back(new test_mul_mat_id_compute_type(GGML_TYPE_F32, GGML_TYPE_Q4_K, GGML_TYPE_F32, 8, 2, false, 256, 32, 1024, 0, GGML_TYPE_BF16));
+ 
 +    // LocalAI: exercise narrow and wide MoE prefill tiles at a mean of 64 rows per expert.
 +    for (ggml_type type_a : {GGML_TYPE_IQ2_XXS, GGML_TYPE_IQ2_XS, GGML_TYPE_IQ2_S, GGML_TYPE_IQ3_S,
 +                             GGML_TYPE_Q4_K, GGML_TYPE_Q8_0}) {
@@ -16,6 +29,9 @@
      // token-tile boundary coverage. With n_used == n_mats every token routes to every expert, so
      // each expert receives exactly n rows, with no dependence on the random draw. mul_mm_id is used
      // from 32 tokens up: n = 32, 33, 47, 48, 49 reach it, leaving a last tile of 32, 1, 15, 16 and
+diff --git a/tests/test-mmq-group.cpp b/tests/test-mmq-group.cpp
+new file mode 100644
+index 0000000..efb28fb
 --- /dev/null
 +++ b/tests/test-mmq-group.cpp
 @@ -0,0 +1,68 @@
@@ -87,12 +103,3 @@
 +    }
 +    ggml_backend_free(backend);
 +}
---- a/tests/CMakeLists.txt
-+++ b/tests/CMakeLists.txt
-@@ -1,3 +1,6 @@
-+add_executable(test-mmq-group EXCLUDE_FROM_ALL test-mmq-group.cpp)
-+target_link_libraries(test-mmq-group PRIVATE ggml)
-+
- find_package(Threads REQUIRED)
-
- llama_add_compile_flags()

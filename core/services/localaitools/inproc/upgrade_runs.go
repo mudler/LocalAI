@@ -46,7 +46,7 @@ func upgradeRunOf(r upgraderun.Run) localaitools.UpgradeRun {
 			Key: it.Key, Kind: string(it.Kind), Name: it.Name, Title: it.Title, From: it.From, To: it.To,
 			Phase: string(it.Phase), Progress: it.Progress, Message: it.Message,
 			ErrorKey: it.ErrorKey, Error: it.Error, JobID: it.JobID, QueuedReason: it.QueuedReason,
-			Cancellable: it.Cancellable, Retryable: it.Retryable,
+			Cancellable: it.Cancellable, Retryable: it.Retryable, Resolved: it.Resolved,
 		})
 	}
 	return out
@@ -77,6 +77,7 @@ func (c *Client) UpgradeRuns(ctx context.Context, id string) ([]localaitools.Upg
 	if svc == nil {
 		return nil, errUpgradeRunsOff
 	}
+	ctx = upgraderun.WithActor(ctx, upgraderun.EncodeRunActor(c.adminActor(ctx), false))
 	if id != "" {
 		run, err := svc.Get(ctx, id)
 		if err != nil {

@@ -157,6 +157,9 @@ is installed). The tabs are:
 - **Overview**: the description, backend, licence, largest context, tags, links
   and a memory bar. For an installed model it also shows its state, the pages it
   opens in, and which agents, agent tasks, failover chains and aliases name it.
+  In a cluster it also lists the workers that run the model, with a link to each,
+  and the model's placement rule with **Edit rule**, or **Add rule** when it has
+  none. A single-node install shows neither.
 - **Fit and memory**: the verdict in words, a context size selector, the memory
   bar split into weights and the part that grows with context, and a chart of the
   memory needed at each context size against the memory this machine offers.
@@ -168,7 +171,7 @@ is installed). The tabs are:
   each model, so the usage tab lists what it cannot show yet instead of an empty
   chart. The same tab lists the files the model uses on disk, with their size,
   the other models that use them, and any file the configuration names that is
-  not on disk (see [Disk and cleanup](#disk-and-cleanup)). Configuration holds the [Placement]({{% relref "/models/model-configuration" %}}#placement)
+  not on disk (see [Disk and cleanup](#disk-and-cleanup)). For llama.cpp and ik-llama-cpp, Configuration includes the [Placement]({{% relref "/models/model-configuration" %}}#placement)
   section. Logs is the backend log viewer of the Admin section.
 
 The page reads the same lists as the table, so it works for a model the gallery
@@ -375,6 +378,48 @@ Install `hemmingway-1` for English text generation with llama.cpp. The gallery g
 To select a specific build, use `local-ai models install hemmingway-1 --variant hemmingway-1-q8` for Q8_0.
 The configurations default to 32,768 context tokens. Increase the context size only if available memory permits.
 The [model license](https://huggingface.co/Altworld/Hemmingway-1) is CC BY-NC 4.0; commercial use requires a separate agreement.
+
+## Sandflow Dust 3D generation
+
+Install `dust-research-v1-9b` (or `dust-research-v1-2b` / `dust-research-v1-4b`) to generate 3D models from images or text with vLLM.
+The Dust models are post-trained from Qwen3.5 with the stock architecture, so they load without remote code.
+The reply is a [Sand3D](https://github.com/Sandflow-ai/sand3d) Python program.
+LocalAI only serves the model: running the Sand3D program (it needs Blender's `bpy`) is up to the client, for example Sandflow's ComfyUI node.
+
+```bash
+local-ai models install dust-research-v1-9b
+```
+
+The weights are licensed [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/), which excludes commercial use. The Qwen3.5 base is Apache 2.0.
+The 9B model needs about 40 GB of GPU memory. The entries set `limit_mm_per_prompt: {image: 4}`, since Dust takes up to four images per prompt, and a 32,768-token context.
+The client builds the prompt:
+
+- The system message is exactly `You are a Sandflow 3D model.`
+- The user message is a one-line JSON header (`task`, `lang`, `version`, `form`, `joints`, and optionally `bbox` or `largest_dimension`), a blank line, then up to four images or a text description.
+
+The field values are defined by the [Sand3D](https://github.com/Sandflow-ai/sand3d) project and the model card; the values below are placeholders.
+
+```bash
+curl http://localhost:8080/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "dust-research-v1-9b",
+    "messages": [
+      {"role": "system", "content": "You are a Sandflow 3D model."},
+      {"role": "user", "content": [
+        {"type": "text", "text": "{\"task\": \"image_to_3d\", \"lang\": \"sand3d\", \"version\": \"1\", \"form\": \"mesh\", \"joints\": false}\n\n"},
+        {"type": "image_url", "image_url": {"url": "https://example.com/front.png"}},
+        {"type": "image_url", "image_url": {"url": "https://example.com/side.png"}}
+      ]}
+    ]
+  }'
+```
+
+Image position: the position of the images relative to the text differs between backends. vLLM places the images before the text, and llama.cpp places them after it.
+Which order Dust expects has not been verified on a GPU with 40 GB or more, so treat it as an open point and compare outputs if the result looks wrong.
+
+llama.cpp also works as an alternative backend with an mmproj GGUF: set `backend: llama-cpp` and `mmproj` in a custom model configuration.
+The gallery entries use vLLM.
 
 ## Qwen-Image 2.1
 
@@ -1137,6 +1182,8 @@ YAML:
 You can find already some open licensed models in the [LocalAI gallery](https://github.com/mudler/LocalAI/tree/master/gallery).
 
 If the model is not in the gallery, write a model configuration file and install it with the `config_url` or `url` parameter. See [Model configuration]({{% relref "/models/model-configuration" %}}).
+
+The preload also accepts an `id` that no gallery has, if the models directory already holds a configuration of that name (a hand-written configuration, for example). It installs nothing for that `id`, and the start continues. A gallery model is installed again as before, also when its configuration exists.
 
 {{% /callout %}}
 

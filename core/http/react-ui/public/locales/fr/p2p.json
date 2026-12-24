@@ -7,7 +7,8 @@
     "label": "P2P",
     "devices": "Appareils et invitations",
     "federation": "Fédération",
-    "settings": "Paramètres"
+    "settings": "Paramètres",
+    "groups": "Groupes"
   },
   "mode": {
     "off": {
@@ -180,7 +181,7 @@
       },
       "openRelay": {
         "title": "Cette invitation désigne un relais ouvert.",
-        "body": "N'importe qui peut utiliser {{relay}}, et il peut limiter le débit de chaque connexion."
+        "body": "Un relais ouvert peut transporter du trafic chiffré ou aider à établir une connexion directe. Dans les deux cas, il peut voir quels appareils se connectent."
       },
       "noPublic": {
         "title": "Ce serveur n'a pas d'adresse publique.",
@@ -411,7 +412,7 @@
       "inFlightNote": "Les requêtes en cours sont celles de ce serveur. Chaque serveur d'un cluster compte les siennes.",
       "col": {
         "instance": "Instance",
-        "peer": "Peer ID",
+        "peer": "ID de pair",
         "path": "Chemin",
         "inFlight": "En cours",
         "models": "Modèles"
@@ -538,6 +539,67 @@
       "open": "Renommer",
       "title": "Renommer le téléphone",
       "save": "Enregistrer"
+    }
+  },
+  "groups": {
+    "title": "Groupes de partage",
+    "loadFailed": "Impossible de lire les groupes de partage.",
+    "note": "Un groupe de partage est un ensemble nommé d’appareils appairés et de comptes locaux, par exemple votre famille. Chaque membre voit les ressources partagées avec le groupe. Ce n’est pas un groupe de fédération, qui sert un nom de modèle depuis plusieurs instances.",
+    "new": "Nouveau groupe",
+    "edit": "Modifier",
+    "delete": "Supprimer",
+    "created": "Groupe {{name}} créé.",
+    "saved": "Groupe {{name}} enregistré.",
+    "deleted": "Groupe {{name}} supprimé.",
+    "deleteTitle": "Supprimer {{name}} ?",
+    "deleteBody": "Ses membres ne voient plus ce que seul ce groupe partage. Les appareils, les comptes et les ressources sont conservés.",
+    "deleteConfirm": "Supprimer le groupe",
+    "empty": {
+      "title": "Aucun groupe de partage pour l’instant",
+      "body": "Créez un groupe d’appareils appairés, puis choisissez quoi partager avec lui."
+    },
+    "list": {
+      "title": "Groupes",
+      "caption": "Groupes de partage et leurs membres",
+      "col": {
+        "name": "Nom",
+        "members": "Appareils",
+        "people": "Personnes",
+        "shares": "Partagé",
+        "actions": "Actions"
+      },
+      "noMembers": "Aucun appareil",
+      "noPeople": "Aucune",
+      "unpaired": "N’est plus appairé : il ne voit rien",
+      "unpairedShort": "non appairé"
+    },
+    "kind": {
+      "remote": "Serveurs distants",
+      "federation": "Groupes de fédération",
+      "folder": "Dossiers",
+      "agent": "Agents"
+    },
+    "matrix": {
+      "title": "Ce qui est partagé, et avec qui",
+      "note": "Cochez une case pour partager la ressource avec le groupe. Les membres la voient sur leurs instances.",
+      "caption": "Ressources par groupe de partage",
+      "resource": "Ressource",
+      "empty": "Il n’y a encore rien à partager. Ajoutez d’abord un serveur distant ou un groupe de fédération.",
+      "cell": "Partager {{resource}} avec {{group}}",
+      "changeFailed": "Impossible de modifier le partage : {{message}}"
+    },
+    "sheet": {
+      "newTitle": "Nouveau groupe de partage",
+      "editTitle": "Modifier le groupe de partage",
+      "description": "Choisissez qui appartient au groupe.",
+      "save": "Enregistrer",
+      "name": "Nom",
+      "namePlaceholder": "Famille",
+      "members": "Appareils appairés ({{count}})",
+      "membersHint": "Ces appareils voient ce que le groupe partage.",
+      "noDevices": "Aucun appareil appairé pour l’instant. Appairez d’abord un appareil.",
+      "people": "Comptes locaux ({{count}})",
+      "peopleHint": "Les personnes de cette instance qui appartiennent au groupe."
     }
   }
 }

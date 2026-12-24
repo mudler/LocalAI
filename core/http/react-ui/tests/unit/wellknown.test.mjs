@@ -4,7 +4,7 @@ import {
   createWellKnownApi, WellKnownError, fieldsFromSchema, checkField, changedValues, parseSource,
   shortcutList, cleanShortcuts, move, widgetList, cleanWidgets, widgetId, widgetData, sparkPath, formatMetric,
   createWellKnownStore, wellKnownPath, editMeetsChange, wellKnownProblem,
-  backgroundImagePath, backgroundVideoPath, homeBackground, chatBackground, background, backgroundStyle, backgroundVeil, BACKGROUND_KEYS,
+  backgroundImagePath, backgroundVideoPath, homeBackground, chatBackground, background, backgroundStyle, pageBackgroundStyle, backgroundVeil, BACKGROUND_KEYS,
 } from '../../src/utils/wellKnown.js'
 
 const reply = (status, body) => ({ ok: status >= 200 && status < 300, status, json: async () => body })
@@ -279,7 +279,7 @@ test('home background: the schema field is an editable object and a save sends i
 })
 
 test('chat background: same shape as Home, read from its own key, with stronger veil defaults for a long read', () => {
-  assert.deepEqual(BACKGROUND_KEYS, ['homeBackground', 'chatBackground'])
+  assert.deepEqual(BACKGROUND_KEYS, ['homeBackground', 'chatBackground', 'pageBackground'])
   assert.equal(chatBackground(null), null)
   assert.equal(chatBackground({ homeBackground: { color: '#112233' } }), null, 'the Home key is not the chat key')
   assert.equal(homeBackground({ chatBackground: { color: '#112233' } }), null, 'the chat key is not the Home key')
@@ -345,4 +345,21 @@ test('video background: the video is served by the files API and the picture bec
   const noPoster = backgroundStyle(homeBackground({ homeBackground: { video: 'a.mp4' } }), url)
   assert.equal(noPoster.video.poster, undefined)
   assert.equal(backgroundStyle(homeBackground({ homeBackground: { image: 'a.png' } }), url).video, undefined)
+})
+
+test('theme grain is optional and custom backgrounds retain their original appearance', () => {
+  for (const key of BACKGROUND_KEYS) {
+    const style = value => pageBackgroundStyle(value, key)
+    assert.equal(style().theme, true)
+    assert.equal(style().grain, 0.12)
+    assert.equal(style({ grain: 0 }).texture, null)
+    assert.equal(style({ plain: true }).theme, false)
+    assert.equal(style({ plain: true }).texture, null)
+    assert.equal(style({ color: '#112233' }).grain, 0)
+    const gradient = { type: 'radial', from: '#112233', to: '#445566' }
+    const radial = style({ gradient, grain: 2 })
+    assert.equal(radial.grain, 1)
+    assert.equal(radial.art.backgroundImage, 'radial-gradient(ellipse at center, #112233, #445566)')
+    assert.equal(style({ gradient: { ...gradient, type: 'unexpected' } }).art.backgroundImage, 'linear-gradient(180deg, #112233, #445566)')
+  }
 })

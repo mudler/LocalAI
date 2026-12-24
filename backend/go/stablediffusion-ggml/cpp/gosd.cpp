@@ -37,6 +37,14 @@
 
 
 sd_ctx_t* sd_c;
+// cancel_gen asks upstream to stop the running generation at its next
+// checkpoint. Go calls it from another thread while gen_image() is blocked.
+// Upstream ignores the request when no generation is running, and clears it
+// when a generation ends.
+void cancel_gen() {
+    sd_cancel_generation(sd_c, SD_CANCEL_ALL);
+}
+
 // Moved from the context (load time) to generation time options. The sampler
 // and scheduler are kept as the strings the operator gave; upstream parses
 // them when they are set on the generation options. Empty means "auto".
@@ -415,7 +423,8 @@ static void sd_log_cb(enum sd_log_level_t level, const char* log, void* data) {
 int load_model(const char *model, char *model_path, char* options[], int threads, int diff) {
     fprintf (stderr, "Loading model: %p=%s\n", model, model);
 
-    sd_set_log_callback(sd_log_cb, NULL);
+    // true keeps the callbacks on the library's output thread, as before.
+    sd_set_log_callback(sd_log_cb, NULL, true);
 
     const char *stableDiffusionModel = "";
     if (diff == 1 ) {
@@ -941,7 +950,13 @@ int gen_image(gosd_img_gen_params_t *p_raw, int steps, char *dst, float cfg_scal
 
     sd_result_t* generated = nullptr;
     sd_status_t status = sd_generate_image(sd_c, o, &generated);
+
     result_ptr output(generated);
+
+    if (status == SD_STATUS_CANCELLED) {
+        fprintf(stderr, "gen_image: generation cancelled\n");
+        return 2;
+    }
 
     if (status != SD_STATUS_OK || !output || sd_result_get_image_count(output.get()) == 0) {
         fprintf (stderr, "NO results: %s\n", sd_get_last_error());

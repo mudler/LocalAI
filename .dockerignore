@@ -63,6 +63,9 @@ backend/rust/*/target
 backend-images
 local-backends
 local-ai
+.cache
+coverage
+dist
 .claude
 .crush
 .tools
@@ -71,6 +74,14 @@ tests
 
 # Installed via npm inside the build stage; no need to ship the host copy.
 **/node_modules
+
+# The UI builder produces its own dist. Host bundles can leave stale hashed
+# assets in the Go embed directory because COPY merges directories.
+core/http/react-ui/dist
+core/http/react-ui/coverage
+core/http/react-ui/.nyc_output
+core/http/react-ui/playwright-report
+core/http/react-ui/test-results
 
 # The Android client app builds in its own workflow, never in the image.
 android/

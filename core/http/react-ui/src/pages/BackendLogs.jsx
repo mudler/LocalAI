@@ -1,11 +1,12 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
+import { scrollBehavior } from '../utils/motion'
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { useParams, useSearchParams, useOutletContext, useNavigate, Link, Navigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { backendLogsApi, nodesApi } from '../utils/api'
 import { formatTimestamp } from '../utils/format'
 import { apiUrl } from '../utils/basePath'
-import LoadingSpinner from '../components/LoadingSpinner'
+import PageLoading from '../components/PageLoading'
 import PageHeader from '../components/PageHeader'
 import HomeUndoToast from '../components/home/HomeUndoToast'
 import { useDistributedMode } from '../hooks/useDistributedMode'
@@ -151,7 +152,7 @@ function BackendLogsDetail({ modelId, embedded = false }) {
     for (const el of lineElements) {
       const lineTime = new Date(el.dataset.timestamp).getTime()
       if (lineTime >= fromDate) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        el.scrollIntoView({ behavior: scrollBehavior(), block: 'start' })
         el.dataset.mark = 'true'
         setTimeout(() => { delete el.dataset.mark }, 3000)
         scrolledToTimestampRef.current = true
@@ -259,7 +260,7 @@ function BackendLogsDetail({ modelId, embedded = false }) {
       {/* Log output */}
       {loading ? (
         <div className="loading-center">
-          <LoadingSpinner size="lg" />
+          <PageLoading />
         </div>
       ) : nothingToShow ? (
         <EmptyState
@@ -365,7 +366,7 @@ function DistributedBackendLogsResolver({ modelId, fromTimestamp }) {
   if (hits === null) {
     return (
       <div className="loading-center">
-        <LoadingSpinner size="lg" />
+        <PageLoading />
       </div>
     )
   }
@@ -435,7 +436,7 @@ function BackendLogsRouter({ modelId }) {
   if (loading) {
     return (
       <div className="loading-center">
-        <LoadingSpinner size="lg" />
+        <PageLoading />
       </div>
     )
   }
@@ -475,7 +476,7 @@ function LogProcessList() {
       <Link className="lg-back dk-link" to="/app/backends?view=installed"><Icon name="arrow-left" /> {t('logs.back')}</Link>
       <PageHeader title={t('logs.title')} supporting={t('logs.listSupporting')} />
       {processes === null ? (
-        <div className="loading-center"><LoadingSpinner size="lg" /></div>
+        <div className="loading-center"><PageLoading /></div>
       ) : error ? (
         <div className="op-error" role="alert"><Icon name="alert-circle" /> <span>{t('logs.listFailed', { message: error })}</span></div>
       ) : processes.length === 0 ? (
@@ -516,7 +517,7 @@ export default function BackendLogs() {
 // at the full page, which resolves the node that hosts the model.
 export function BackendLogsPanel({ modelId, fullPageLabel }) {
   const { enabled: distributedMode, loading } = useDistributedMode()
-  if (loading) return <div className="loading-center"><LoadingSpinner size="lg" /></div>
+  if (loading) return <div className="loading-center"><PageLoading /></div>
   if (distributedMode) {
     return (
       <p className="logs-embedded__note">

@@ -1,9 +1,9 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
-import { useCallback, useContext, useEffect, useId, useMemo, useState } from 'react'
+import { Suspense, useCallback, useContext, useEffect, useId, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { agentCollectionsApi, chatChangesApi, filesApi } from '../../utils/api'
 import {
-  appliedReceiptKey, byteText, CHANGES_EVENT, changeProposalView, estimatePassages, KNOWLEDGE_MAX_BYTES, knowledgeEntryText, isPluginAction, isVoiceProfile, KNOWN_KINDS, KNOWN_SCOPES, previewLines, proposalProject, proposalProposer, scopeOfProposal, sourceOfProposal,
+  appliedReceiptKey, askAgainKey, byteText, changeWhyKey, CHANGES_EVENT, changeProposalView, estimatePassages, KNOWLEDGE_MAX_BYTES, knowledgeEntryText, isDelivery, deliveryFields, deliveryPlace, isPluginAction, isVoiceProfile, KNOWN_KINDS, KNOWN_SCOPES, previewLines, proposalProject, proposalProposer, scopeOfProposal, sourceOfProposal,
   pluginActionFields, targetPath, timeLeft, voiceProfileFields, writesElsewhere,
 } from '../../utils/changeProposal'
 import { diffLines, diffStats, withContext } from '../../utils/lineDiff'
@@ -11,6 +11,7 @@ import Icon from '../Icon'
 import { Button } from '../ui'
 import { useAuth } from '../../context/AuthContext'
 import { ChatSendContext } from './chatSendContext'
+import PlacePicker from '../places/LazyPlacePicker'
 import './changeproposal.css'
 
 
@@ -98,6 +99,32 @@ function PluginActionPreview({ p, t }) {
   )
 }
 
+// Where an add-on would reach the person: the add-on, the place, and its
+// places before and after. The host wrote the values; the model wrote none.
+function DeliveryPreview({ f, t }) {
+  const list = (items) => (items.length ? items.map((i) => deliveryPlace(i, t)).join(', ') : t('changes.delivery.none'))
+  const rows = [['addon', f.addonName], ['place', deliveryPlace(f.item, t)], ['before', list(f.before)], ['after', list(f.after)],
+    ['answer', f.answer && t(`changes.delivery.answers.${f.answer}`)]].filter(([, v]) => v)
+  // What the person agrees to beyond the names: who reads there, that the
+  // add-on is not held to one kind of message, and who may approve work.
+  const shown = f.op === 'add' && f.item.type !== 'inbox'
+  const warnings = [
+    shown && f.item.type !== 'own' && 'readers',
+    f.op === 'add' && !f.oldAnswer && 'any',
+    f.answer === 'everyone' && 'everyone',
+    // What a removal does not stop.
+    f.op === 'remove' && (f.defaults.length ? 'stillDefault' : 'still'),
+  ].filter(Boolean)
+  return (<>
+    <dl className="cx-plan" data-testid="change-delivery-preview">
+      {rows.map(([key, value]) => (
+        <div className="cx-plan__row" key={key} data-row={`delivery-${key}`}><dt>{t(`changes.delivery.${key}`)}</dt><dd>{value}</dd></div>
+      ))}
+    </dl>
+    {warnings.map((w) => <p className="cx-help" key={w}>{t(`changes.delivery.warn.${w}`, { addon: f.addonName, bots: f.defaults.join(', ') })}</p>)}
+  </>)
+}
+
 // The text a knowledge change would add to a collection: its first lines, how
 // big it is against the cap, and what happens when it is confirmed. There is no
 // file to compare it with, so no diff is drawn.
@@ -158,6 +185,7 @@ export default function ChangeProposalCard({ id, initial, t, tick = 0 }) {
   // it could not be read.
   const [current, setCurrent] = useState(undefined)
   const [edit, setEdit] = useState(null)
+  const [picking, setPicking] = useState(false)
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const [said, setSaid] = useState('')
@@ -245,7 +273,12 @@ export default function ChangeProposalCard({ id, initial, t, tick = 0 }) {
   const voice = isVoiceProfile(p)
   const action = isPluginAction(p)
   // A voice profile and a plugin action name no file and have nothing to edit.
-  const special = voice || action
+  const delivery = isDelivery(p) ? deliveryFields(p) : null
+  const special = voice || action || isDelivery(p)
+  const summary = delivery ? t(`changes.delivery.title.${delivery.oldAnswer ? 'answer' : delivery.op}`, {
+    addon: delivery.addonName, place: deliveryPlace(delivery.item, t),
+    ...(delivery.oldAnswer && { old: t(`changes.delivery.who.${delivery.oldAnswer}`), new: t(`changes.delivery.who.${delivery.answer}`) }),
+  }) : p.summary
   const knowledge = writesElsewhere(p) && !special
   // A knowledge change belongs to the person and names a collection, not a file.
   const meta = special ? [
@@ -270,7 +303,7 @@ export default function ChangeProposalCard({ id, initial, t, tick = 0 }) {
       <div className="cx-receipt" data-testid={tid} data-state="applied" data-kind={p.kind} data-auto={p.auto ? 'true' : undefined}>
         <Icon name="check-circle" className="cx-receipt__icon" />
         <div className="cx-receipt__main">
-          <p className="cx-receipt__line"><b>{t(appliedReceiptKey(p))}</b> <span data-testid="change-summary">{p.summary}</span></p>
+          <p className="cx-receipt__line"><b>{t(appliedReceiptKey(p))}</b> <span data-testid="change-summary">{summary}</span></p>
           <p className="cx-receipt__sub"><span>{knowledge || special ? kindName(p, t) : `${kindName(p, t)} · ${scopeName(p, t)}`}</span>{!special && <code>{target}</code>}</p>
           {alert}
         </div>
@@ -298,15 +331,15 @@ export default function ChangeProposalCard({ id, initial, t, tick = 0 }) {
           <p className="cx-receipt__line">
             <b>{t(`changes.receipt.${view.kind}`)}</b>{' '}
             {voided && <span data-testid="change-voided">{t('changes.fromOther.voided', { name: proposer })}{' '}</span>}
-            <span data-testid="change-summary">{voided ? t('changes.fromOther.noteFor', { project: projectName || t('changes.fromOther.thisProject') }) : p.summary}</span>
+            <span data-testid="change-summary">{voided ? t('changes.fromOther.noteFor', { project: projectName || t('changes.fromOther.thisProject') }) : summary}</span>
           </p>
-          {(view.kind === 'expired' || view.kind === 'stale') && <p className="cx-help" data-testid="change-why">{t(voided ? 'changes.fromOther.why' : `changes.why.${view.kind}`)}</p>}
+          {(view.kind === 'expired' || view.kind === 'stale') && <p className="cx-help" data-testid="change-why">{t(voided ? 'changes.fromOther.why' : changeWhyKey(view.kind, p))}</p>}
           {alert}
         </div>
         {again && (
           <span className="cx-receipt__acts">
             <Button size="sm" variant="secondary" busy={busy === 'again'} disabled={!!busy}
-              onClick={() => act('again', async () => { await sendToChat(t('changes.askAgainText', { summary: p.summary, target })) }, t('changes.announce.asked'))}
+              onClick={() => act('again', async () => { await sendToChat(t(askAgainKey(p), { summary: p.summary, target })) }, t('changes.announce.asked'))}
             >{t('changes.askAgain')}</Button>
           </span>
         )}
@@ -319,9 +352,9 @@ export default function ChangeProposalCard({ id, initial, t, tick = 0 }) {
   return wrap(
     <div className="cx-proposal cp-card" data-testid={tid} data-state="pending" data-kind={p.kind} aria-labelledby={`${uid}-h`}>
       <div className="cx-proposal__head">
-        <b id={`${uid}-h`} data-testid="change-summary" title={proposer && !p.project ? t('changes.fromOther.nameHint') : undefined}>{proposer ? t(projectName ? 'changes.fromOther.title' : 'changes.fromOther.titleNoProject', { name: proposer, project: projectName }) : p.summary}</b>
+        <b id={`${uid}-h`} data-testid="change-summary" title={proposer && !p.project ? t('changes.fromOther.nameHint') : undefined}>{proposer ? t(projectName ? 'changes.fromOther.title' : 'changes.fromOther.titleNoProject', { name: proposer, project: projectName }) : summary}</b>
       </div>
-      <p className="cx-help">{proposer ? t('changes.fromOther.help', { name: proposer }) : t('changes.help')}</p>
+      <p className="cx-help">{proposer ? t('changes.fromOther.help', { name: proposer }) : t(delivery ? 'changes.delivery.help' : 'changes.help')}</p>
       <dl className="cx-plan" data-testid="change-rows">
         {proposer && p.summary && <div className="cx-plan__row" data-row="note"><dt>{t('changes.row.note')}</dt><dd data-testid="change-note">{p.summary}</dd></div>}
         {meta.map(([key, label, value]) => (
@@ -338,6 +371,7 @@ export default function ChangeProposalCard({ id, initial, t, tick = 0 }) {
       {knowledge && edit === null && <KnowledgePreview p={p} t={t} chunking={chunking} />}
       {voice && <VoiceProfilePreview p={p} t={t} admin={isAdmin} />}
       {action && <PluginActionPreview p={p} t={t} />}
+      {delivery && <DeliveryPreview f={delivery} t={t} />}
       {!knowledge && !special && current !== undefined && edit === null && <Diff before={current ?? ''} after={p.content || ''} target={target} t={t} />}
       {!knowledge && !special && current === null && <p className="cx-help">{t('changes.unreadFile')}</p>}
       {edit !== null ? (
@@ -362,13 +396,21 @@ export default function ChangeProposalCard({ id, initial, t, tick = 0 }) {
       ) : (
         <span className="cx-pending__acts">
           <button type="button" className="cx-btn cx-btn--primary" disabled={!!busy}
-            onClick={() => act('confirm', () => chatChangesApi.confirm(p.id), t('changes.announce.applied'))}
+            onClick={() => act('confirm', () => (isDelivery(p) ? chatChangesApi.confirmDelivery(p.id) : chatChangesApi.confirm(p.id)), t('changes.announce.applied'))}
           >{t(voice ? 'changes.voice.confirm' : 'changes.confirm')}</button>
+          {delivery?.op === 'add' && <button type="button" className="cx-btn" disabled={!!busy} onClick={() => setPicking(true)} data-testid="change-choose-another">{t('changes.delivery.another')}</button>}
           {!special && <button type="button" className="cx-btn" disabled={!!busy} onClick={() => setEdit(p.content || '')}>{t('changes.edit')}</button>}
           <button type="button" className="cx-btn" disabled={!!busy}
             onClick={() => act('dismiss', () => chatChangesApi.dismiss(p.id), t('changes.announce.dismissed'))}
-          >{t('proposal.notNow')}</button>
+          >{t(delivery ? 'changes.delivery.cancel' : 'proposal.notNow')}</button>
         </span>
+      )}
+      {picking && delivery && (
+        <Suspense fallback={null}>
+          {/* The person picks and saves in the host's picker; the proposal is then over. */}
+          <PlacePicker addonId={delivery.addon} addonTitle={delivery.addonName} multiple inbox adding receives onClose={() => setPicking(false)}
+            onPicked={(picked) => { setPicking(false); if (picked.length) act('dismiss', () => chatChangesApi.dismiss(p.id), t('changes.announce.dismissed')) }} />
+        </Suspense>
       )}
       {alert}
     </div>

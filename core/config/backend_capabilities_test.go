@@ -438,6 +438,24 @@ var _ = Describe("IsLlamaCppBackend", func() {
 	)
 })
 
+var _ = Describe("UsesLlamaCppServingOptions", func() {
+	DescribeTable("accepts the same llama.cpp family as IsLlamaCppBackend",
+		func(backend string, expected bool) {
+			Expect(UsesLlamaCppServingOptions(backend)).To(Equal(expected))
+			Expect(UsesLlamaCppServingOptions(backend)).To(Equal(IsLlamaCppBackend(backend)))
+		},
+		Entry("meta name", "llama-cpp", true),
+		Entry("auto-detect (empty)", "", true),
+		Entry("cuda 12 variant", "cuda12-llama-cpp", true),
+		Entry("metal variant", "metal-llama-cpp", true),
+		Entry("development channel", "llama-cpp-development", true),
+		Entry("ik-llama-cpp", "ik-llama-cpp", false),
+		Entry("cpu ik-llama-cpp", "cpu-ik-llama-cpp", false),
+		Entry("vllm", "vllm", false),
+		Entry("longcat-video", "longcat-video", false),
+	)
+})
+
 var _ = Describe("AllBackendNames", func() {
 	It("returns 30+ backends in sorted order", func() {
 		names := AllBackendNames()

@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { chatSkillsApi } from '../utils/api'
 import { useAuth } from '../context/AuthContext'
 // eslint-disable-next-line no-unused-vars
-import { Button, Callout, LoadError, Page, PageHeader, SkeletonRows } from '../components/ui'
+import { Button, Callout, LoadError, Page, PageHeader, PageLoading } from '../components/ui'
 import { estimateTokens } from '../utils/library'
 import Icon from '../components/Icon'
 import './library.css'
@@ -88,7 +88,7 @@ export default function SkillEdit() {
           {back}
           {loadError
             ? <LoadError title={t('edit.loadFailed')} error={loadError} onRetry={() => { setLoadError(null); setLoading(true); setAttempt(n => n + 1) }} />
-            : <SkeletonRows count={3} />}
+            : <PageLoading />}
         </div>
       </Page>
     )

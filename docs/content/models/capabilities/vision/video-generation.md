@@ -318,7 +318,7 @@ The `avatarforcing-cpp` backend runs [avatarforcing.cpp](https://github.com/mudl
 The `avatarforcing` weights are licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Use them for non-commercial purposes only. The backend code is MIT.
 {{% /callout %}}
 
-LocalAI publishes this backend for the CPU (x86_64 and ARM64) and for NVIDIA CUDA 12 and CUDA 13, including NVIDIA Jetson (L4T). There are no Metal, Vulkan, ROCm or Intel SYCL images: the engine has CPU and CUDA kernels only. The backend needs `ffmpeg` on `PATH`. The LocalAI container images include it.
+LocalAI publishes this backend for the CPU (x86_64 and ARM64) and for NVIDIA CUDA 12 and CUDA 13, including NVIDIA Jetson (L4T), for AMD ROCm (x86_64), and for Vulkan (x86_64 and ARM64). An AMD host gets the ROCm image by default; install `vulkan-avatarforcing-cpp` to use Vulkan instead. There are no Metal or Intel SYCL images: the engine has CPU, CUDA, ROCm and Vulkan kernels only. The backend needs `ffmpeg` on `PATH`. The LocalAI container images include it.
 
 ### Install
 
@@ -399,7 +399,7 @@ parameters:
 
 | Option | Default | Meaning |
 |--------|---------|---------|
-| `backend` | `auto` | `auto` tries the GPU, then falls back to the CPU. `cpu`, `gpu`, `cuda` or `cuda:N` select one device |
+| `backend` | `auto` | `auto` tries the GPU, then falls back to the CPU. `cpu`, `gpu`, `cuda`, `rocm`, `vulkan`, `cuda:N`, `rocm:N` or `vulkan:N` select one device |
 | `threads` | the `threads` setting of the model config | CPU threads. `0`: all cores |
 | `decode_batch` | 1 on the CPU, 10 on a GPU | Frames per decoder graph. `0`: a whole block |
 | `overlap` | `true` on a GPU, `false` on the CPU | Decode one block while the sampler computes the next |

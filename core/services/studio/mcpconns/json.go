@@ -1,6 +1,7 @@
 package mcpconns
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -57,6 +58,20 @@ func (s *jsonStore) save() error {
 func (s *jsonStore) Put(_ context.Context, c Connector) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.put(c)
+}
+
+func (s *jsonStore) Replace(_ context.Context, old, next Connector) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	c, ok := s.all[old.ID]
+	if !ok || !old.Updated.Equal(c.Updated) || !bytes.Equal(old.Secrets, c.Secrets) {
+		return ErrChanged
+	}
+	return s.put(next)
+}
+
+func (s *jsonStore) put(c Connector) error {
 	for _, o := range s.all {
 		if o.ID != c.ID && o.Owner == c.Owner && o.Name == c.Name {
 			return ErrNameTaken

@@ -35,3 +35,23 @@ func (o *ApplicationConfig) EffectiveChatsToolSearch() string {
 	}
 	return ToolSearchAuto
 }
+
+const DefaultChatsToolBudgetPercent = 60
+
+func ValidToolBudgetPercent(v int) bool { return v >= 0 && v <= 100 }
+
+func (o *ApplicationConfig) setChatsToolBudgetPercent(v int) {
+	o.chatsLimitsMu.Lock()
+	o.ChatsToolBudgetPercent = &v
+	o.chatsLimitsMu.Unlock()
+}
+
+// EffectiveChatsToolBudgetPercent distinguishes an unset limit from an explicit opt-out.
+func (o *ApplicationConfig) EffectiveChatsToolBudgetPercent() int {
+	o.chatsLimitsMu.RLock()
+	defer o.chatsLimitsMu.RUnlock()
+	if v := o.ChatsToolBudgetPercent; v != nil && ValidToolBudgetPercent(*v) {
+		return *v
+	}
+	return DefaultChatsToolBudgetPercent
+}

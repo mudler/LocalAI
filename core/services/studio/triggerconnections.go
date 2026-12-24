@@ -145,6 +145,12 @@ const (
 	DestinationTalkbackOff = "talkback_off"
 	// DestinationNoChannel: the owner approved no channel for the connection.
 	DestinationNoChannel = "no_channel"
+	// DestinationMissingScope is a connection whose app lacks a permission to
+	// list its channels (see PlaceIssue).
+	DestinationMissingScope = "missing_scope"
+	// DestinationPartialList is a connection whose platform listed only a
+	// part of its channels (see PlaceIssue).
+	DestinationPartialList = "partial_list"
 )
 
 // connectionRows lists the connections of owner as destinations of a report of

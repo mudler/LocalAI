@@ -15,6 +15,8 @@ import { SERVER_VIEWS, TEXT_VIEWS, languageOf, viewOf } from '../../utils/previe
 import { OFFICE_SIZE_CAP, officePlan, officeState } from '../../utils/officePreview'
 import hljs from '../../utils/hljs'
 import TableView from './TableView'
+import PdfFile from '../viewer/PdfFile'
+import useImageSrc from '../viewer/useImageSrc'
 import './preview.css'
 import { Button } from '../ui'
 import { lazyWithReload } from '../../utils/chunkReload'
@@ -115,7 +117,7 @@ export default function PreviewBody({ item }) {
       case 'table': return <TableView data={data.data} item={item} t={t} />
       case 'document': return <DocumentView data={data.data} t={t} />
       case 'slides': return <SlidesView data={data.data} t={t} />
-      case 'pdf': return <PdfView item={item} t={t} />
+      case 'pdf': return <PdfView item={item} />
       case 'html': return <HtmlView html={text} name={item.name} t={t} />
       case 'image': return <ImageView item={item} t={t} />
       case 'audio': return <audio className="pv__audio" controls src={filesApi.contentUrl(item.path, true)} data-testid="preview-audio" />
@@ -239,17 +241,12 @@ function SlidesView({ data, t }) {
   )
 }
 
-// A PDF in the browser's own viewer. The content address answers with a
-// sandboxing policy of its own, which the viewer works under; a browser that
-// cannot show it still has the line below and Download.
-function PdfView({ item, t }) {
+// A PDF drawn by pdf.js: a frame of the browser's own viewer draws nothing on
+// phones.
+function PdfView({ item }) {
   return (
     <div className="pv-pdf" data-testid="preview-pdf">
-      <iframe className="pv-frame" src={filesApi.contentUrl(item.path, true)} title={t('preview.pdfTitle', { name: item.name })} referrerPolicy="no-referrer" />
-      <p className="pv__note">
-        {t('preview.pdfFallback')}{' '}
-        <a href={filesApi.contentUrl(item.path)} download={item.name}>{t('download')}</a>
-      </p>
+      <PdfFile path={item.path} name={item.name} />
     </div>
   )
 }
@@ -270,14 +267,13 @@ function HtmlView({ html, name, t }) {
 // An image, fitted to the pane; a click shows it at full size.
 function ImageView({ item, t }) {
   const [zoom, setZoom] = useState(false)
-  const src = useMemo(() => {
-    if (item.type === 'file') return filesApi.contentUrl(item.path, true)
-    // A block's SVG as an image: an <img> never runs the SVG's script.
-    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(item.code || '')}`
-  }, [item.type, item.path, item.code])
+  const fileSrc = useImageSrc(item.type === 'file' ? { key: item.path, path: item.path, name: item.name, mime: item.mime } : { key: '', name: '', src: 'data:,' })
+  // A block's SVG as an image: an <img> never runs the SVG's script.
+  const src = item.type === 'file' ? fileSrc : `data:image/svg+xml;charset=utf-8,${encodeURIComponent(item.code || '')}`
   const [broken, setBroken] = useState(false)
   useEffect(() => { setBroken(false); setZoom(false) }, [src])
   if (broken) return <UnknownCard item={item} t={t} note={t('preview.imageFailed')} />
+  if (!src) return <PreviewSkeleton view="image" label={t('preview.loading', { name: item.name })} />
   return (
     <div className={`pv-image${zoom ? ' pv-image--zoom' : ''}`} data-testid="preview-image">
       <button type="button" className="pv-image__btn" onClick={() => setZoom(z => !z)} aria-pressed={zoom} aria-label={zoom ? t('preview.zoomOut') : t('preview.zoomIn')}>

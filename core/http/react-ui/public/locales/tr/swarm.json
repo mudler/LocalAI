@@ -379,8 +379,6 @@
     "state": "Durum",
     "actions": "İşlemler",
     "replicaTitle": "Bu düğümde replika {{n}}",
-    "viewLogs": "Günlükleri görüntüle",
-    "unload": "Modeli kaldır…",
     "placementNote": "Modellerin nereye gideceğine zamanlayıcı ve şunlar karar verir:",
     "placementLink": "yerleşim kuralları",
     "installedBackends": "Kurulu backend'ler",
@@ -467,7 +465,7 @@
     "unsatisfiable": "{{time}} zamanına kadar karşılanamaz",
     "unsatisfiableTitle": "Uzlaştırıcı bu kuralı karşılayamadı (kapasite tükendi). {{when}} zamanına kadar veya bir düğüm katıldığında ya da ayrıldığında daha erken yeniden dener.",
     "edit": "Kuralı düzenle",
-    "delete": "Kuralı sil",
+    "delete": "Kuralı sil…",
     "saved": "Yerleşim kuralı kaydedildi",
     "saveFailed": "Kural kaydedilemedi: {{message}}",
     "removed": "Yerleşim kuralı kaldırıldı",
@@ -490,6 +488,19 @@
         "betweenAny": "{{model}}, herhangi bir sağlıklı düğümde {{min}} ile {{max}} arasında replika tutar.",
         "betweenLabels": "{{model}}, {{labels}} etiketli düğümlerde {{min}} ile {{max}} arasında replika tutar."
       }
+    },
+    "loadFailed": "Yerleşim kuralları yüklenemedi.",
+    "editNamed": "{{name}} düzenle",
+    "deleteNamed": "{{name}} sil",
+    "filter": {
+      "all": "Tümü",
+      "search": "Kuralları modele göre ara",
+      "kind": "Kuralları türe göre süz",
+      "attention": "Dikkat gerektirenler ({{n}})",
+      "showing": "{{total}} kuraldan {{shown}} tanesi gösteriliyor",
+      "noneTitle": "Eşleşen kural yok",
+      "none": "Bu arama ve filtrelerle eşleşen kural yok.",
+      "clear": "Filtreleri temizle"
     }
   },
   "matrix": {
@@ -505,6 +516,9 @@
     "more": "{{total}} düğümden {{shown}} tanesi gösteriliyor."
   },
   "sheet": {
+    "replace": "Kuralı değiştir",
+    "editExisting": "O kuralı düzenle",
+    "exists": "{{name}} için zaten bir kural var. Kaydetmek etiketlerini, kopya sayılarını ve yönlendirmesini değiştirir.",
     "newTitle": "Yeni kural",
     "editTitle": "Kuralı düzenle",
     "desc": "Modeli, kaç replika olacağını ve nerede çalışacağını seç.",
@@ -539,7 +553,7 @@
     "noLimit": "sınır yok",
     "routing": "Yönlendirme politikası",
     "routingDefault": "Varsayılan (küme ayarı)",
-    "routingRound": "Round robin",
+    "routingRound": "Dönüşümlü",
     "routingPrefix": "Önek önbelleği",
     "routingHelp": "Önek önbelleği, aynı öneği paylaşan istekleri KV önbelleğini yeniden kullanmak için aynı replikaya gönderir ve replikalar dengesizleştiğinde round robin'e geri döner.",
     "minPrefix": "En az önek eşleşmesi",
@@ -561,7 +575,11 @@
       "shortfall": "Bu düğümlerin replika sınırı altında taşıyabileceğinden {{count}} replika fazla.",
       "placement": "eşleşen {{count}} düğümden birinde istek geldiğinde yüklenir: {{nodes}}.",
       "how": "Düğüm listesinden ve etiketlerden bu tarayıcıda hesaplandı. Zamanlayıcı ayrıca bir modeli yüklerken boş belleği ve diski kontrol eder."
-    }
+    },
+    "selectorAria": "Düğüm seçici",
+    "selectorKeyAria": "Seçici anahtarı",
+    "selectorValueAria": "Seçici değeri",
+    "selectorAdd": "Seçici ekle"
   },
   "failover": {
     "lede": "Yük devretme zinciri, tek bir model adını sıralı bir hedef listesinden sunar ve istekleri bir sonraki sağlıklı hedefe taşır. Bir worker yanıt vermeyi bıraktığında yönlendirici ve sağlık izleyici zaten onun çevresinden yönlendirme yapar.",
@@ -597,7 +615,8 @@
     "singleSub": "Düğümü giderse, o düğüm dönene veya bir yükleme başka yere düşene kadar durur.",
     "addRule": "2 replika çalıştır",
     "singleMore": "ve {{count}} tane daha.",
-    "lostConnection": "Bağlantı:"
+    "lostConnection": "Bağlantı:",
+    "chainsFailed": "Failover zincirleri yüklenemedi."
   },
   "add": {
     "distributed": {
@@ -682,7 +701,13 @@
       "label": "Yerleşim görünümleri",
       "rules": "Kurallar",
       "failover": "Yük devretme"
-    }
+    },
+    "loading": "Yükleniyor",
+    "retry": "Yeniden dene",
+    "rosterFailed": "Düğüm listesi okunamadı",
+    "rosterFailedWhy": "Modellerin şu an nerede çalıştığı ve yerleşim önizlemesi, düğümler yüklenene kadar gösterilmez.",
+    "single": "Bu tek bir kurulumdur",
+    "singleWhy": "Modelleri yerleştirecek başka düğüm yok, bu yüzden yerleşim önizlemesi gösterilmiyor."
   },
   "limits": {
     "title": "Sınırlar",

@@ -63,6 +63,9 @@ type Message struct {
 	// Typed says the owner of a messaging chat typed the message at the web UI.
 	// A message the server sends by itself never has it.
 	Typed bool
+	// Report marks the result of a sub-agent that the server brings to its
+	// parent chat.
+	Report bool
 	// SetBy is set on a message that a loop, a wait or a sub-agent of a
 	// messaging chat sends by itself (see SetBy). Only the server sets it.
 	SetBy *SetBy
@@ -507,6 +510,9 @@ func (c *Chat) startHarnessWith(ctx context.Context, prime bool) error {
 		Emit:         c.onHarnessEvent,
 		Actor:        actor,
 	}
+	if c.m.o.Trace != nil {
+		env.Trace = c.traceSink
+	}
 	if c.m.o.Inputs != nil {
 		env.Inputs = c.m.o.Inputs(actor)
 	}
@@ -533,6 +539,20 @@ func (c *Chat) startHarnessWith(ctx context.Context, prime bool) error {
 	c.hs, c.summarized = hs, summarized
 	c.mu.Unlock()
 	return nil
+}
+
+// traceSink is HarnessEnv.Trace. The sink holds the turn that runs now: its
+// report can arrive when a later turn runs. A request that no turn makes,
+// such as a compaction between turns, is not recorded.
+func (c *Chat) traceSink() func(TraceStep) {
+	c.mu.Lock()
+	turn, running := c.turn, c.turnCtx != nil
+	c.mu.Unlock()
+	if !running || c.m.o.Tracing != nil && !c.m.o.Tracing(c.id) {
+		return nil
+	}
+	principal := c.principal()
+	return func(step TraceStep) { c.m.o.Trace(principal, c.id, turn, step) }
 }
 
 // summary renders the end of the transcript as plain text, at most 8 KiB.
@@ -1217,6 +1237,9 @@ func (c *Chat) Attach(ctx context.Context, files []Upload) ([]Attachment, error)
 	return saved, nil
 }
 
+// TurnNumber is the number of the turn that runs, or of the last one.
+func (c *Chat) TurnNumber() int { return c.turnNow() }
+
 func (c *Chat) turnNow() int {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -1371,7 +1394,9 @@ func (c *Chat) runTurn(text string, refresh bool, media []Media) int {
 
 	ch := c.checkpoint(n, text)
 	end := Entry{Turn: n, Role: RoleCheckpoint, Rev: ch.Rev, Text: strings.Join(ch.Paths, "\n")}
-	if !sent {
+	// A budget refusal is final. Do not prepend that request to a new
+	// message after the user changes tools or the administrator raises the limit.
+	if !sent && (failure == nil || failure.Code != CodeToolBudget) {
 		end.Note = unsentNote
 	}
 	c.appendEntry(context.Background(), end)

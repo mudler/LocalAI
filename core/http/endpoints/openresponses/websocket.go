@@ -15,6 +15,7 @@ import (
 	"github.com/mudler/LocalAI/core/application"
 	"github.com/mudler/LocalAI/core/backend"
 	"github.com/mudler/LocalAI/core/config"
+	"github.com/mudler/LocalAI/core/http/auth"
 	"github.com/mudler/LocalAI/core/http/middleware"
 	"github.com/mudler/LocalAI/core/schema"
 	"github.com/mudler/LocalAI/core/services/failover"
@@ -103,13 +104,17 @@ func WebSocketEndpoint(application *application.Application) echo.HandlerFunc {
 
 		xlog.Debug("WebSocket Responses connection established", "address", ws.RemoteAddr().String())
 
-		handleWebSocketConnection(connCtx, conn, owner, cl, ml, evaluator, appConfig, piiPolicy, chains)
+		// Each message names its model, after the global middlewares ran.
+		authorize := func(model string) *auth.ModelDenied {
+			return auth.CheckModelAccess(c, application.AuthDB(), model)
+		}
+		handleWebSocketConnection(connCtx, conn, owner, cl, ml, evaluator, appConfig, piiPolicy, chains, authorize)
 		return nil
 	}
 }
 
 // handleWebSocketConnection runs the read loop for a single WebSocket connection.
-func handleWebSocketConnection(connCtx context.Context, conn *lockedConn, owner string, cl *config.ModelConfigLoader, ml *model.ModelLoader, evaluator *templates.Evaluator, appConfig *config.ApplicationConfig, piiPolicy pii.PolicyResolver, chains *failover.Manager) {
+func handleWebSocketConnection(connCtx context.Context, conn *lockedConn, owner string, cl *config.ModelConfigLoader, ml *model.ModelLoader, evaluator *templates.Evaluator, appConfig *config.ApplicationConfig, piiPolicy pii.PolicyResolver, chains *failover.Manager, authorize func(string) *auth.ModelDenied) {
 	// Responses created with store=false remain available only to this WebSocket
 	// connection, matching the Responses WebSocket continuation contract without
 	// leaking zero-data-retention state into the process-wide response store.
@@ -159,6 +164,13 @@ func handleWebSocketConnection(connCtx context.Context, conn *lockedConn, owner 
 		if err := json.Unmarshal(msgBytes, &wsMsg); err != nil {
 			sendWSError(conn, "invalid_request", fmt.Sprintf("failed to parse request: %v", err), "")
 			continue
+		}
+
+		if authorize != nil && wsMsg.Model != "" {
+			if d := authorize(wsMsg.Model); d != nil {
+				sendWSError(conn, d.Type, d.Message, "model")
+				continue
+			}
 		}
 
 		// Enforce one in-flight response at a time (non-blocking check)
@@ -389,6 +401,10 @@ func handleWSResponseCreate(connCtx context.Context, conn *lockedConn, connectio
 
 	if input.TextFormat != nil {
 		openAIReq.ResponseFormat = convertTextFormatToResponseFormat(input.TextFormat)
+		if err := applyTextFormatGrammar(cfg, openAIReq.ResponseFormat, len(input.Tools) > 0); err != nil {
+			fail("invalid_request", "text_format: "+err.Error(), "text_format")
+			return
+		}
 	}
 
 	// Merge contiguous assistant messages
@@ -416,6 +432,9 @@ func handleWSResponseCreate(connCtx context.Context, conn *lockedConn, connectio
 						served.Model = served.Name
 					}
 					if err := middleware.MergeOpenResponsesConfig(served, input); err != nil {
+						return err
+					}
+					if err := applyTextFormatGrammar(served, openAIReq.ResponseFormat, len(input.Tools) > 0); err != nil {
 						return err
 					}
 					prompt = render(served)
@@ -725,6 +744,7 @@ func addResponseGrammar(cfg *config.ModelConfig, funcs functions.Functions, shou
 		g, err := cfg.SchemaGrammar(jsStruct)
 		if err == nil {
 			cfg.Grammar = g
+			cfg.ResponseFormatGrammar = false
 		} else {
 			xlog.Error("WebSocket Responses: failed generating grammar", "error", err)
 		}

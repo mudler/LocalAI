@@ -1,10 +1,10 @@
 import { useRef, useEffect } from 'react'
 
-// The Talk page's orb. A calm outline that breathes while idle, follows the
+// The Talk page's orb. A calm outline that rests while idle, follows the
 // microphone while it listens and the reply's audio while it speaks. It owns
 // its own AudioContext and analysers (built from the output <audio> stream and
 // the mic stream), so it does not touch the WebRTC or diagnostics graph. The
-// levels are the real ones; nothing is simulated except the idle breathing.
+// levels follow the audio streams when available.
 //
 // `status` is what the page is doing (connecting, listening, thinking,
 // speaking, error and so on) and `interrupted` marks a reply that was cut off.
@@ -26,13 +26,16 @@ function readColors(canvas) {
 
 export default function VoiceVisualizer({ audioRef, micStreamRef, status, active, interrupted = false }) {
   const canvasRef = useRef(null)
-  const rafRef = useRef(null)
+  const invalidate = useRef(null)
   const acRef = useRef(null)
   const outRef = useRef(null)
   const micRef = useRef(null)
   // Keep the latest state without restarting the animation loop.
   const stateRef = useRef({ status, interrupted })
-  stateRef.current = { status, interrupted }
+  useEffect(() => {
+    stateRef.current = { status, interrupted }
+    invalidate.current?.()
+  }, [status, interrupted])
 
   useEffect(() => {
     let setupTimer
@@ -54,25 +57,38 @@ export default function VoiceVisualizer({ audioRef, micStreamRef, status, active
           ac.createMediaStreamSource(micStreamRef.current).connect(a)
           micRef.current = a
         }
-      } catch { /* analyser unavailable; the idle breathing still draws */ }
+      } catch { /* analyser unavailable; the outline still draws */ }
     }
-    // The draw loop always runs; analysers attach once connected, and the
-    // streams can arrive a beat after connect.
+    // Streams can arrive a beat after connect.
     if (active) {
       setup()
       setupTimer = setInterval(() => { if (outRef.current && micRef.current) clearInterval(setupTimer); else setup() }, 400)
     }
 
-    const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+    const motion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')
+    const canvas = canvasRef.current
+    let frame = null
+    let visible = true
+    let samples
+    let colors
+    const schedule = () => {
+      if (visible && frame === null) frame = requestAnimationFrame(draw)
+    }
     let level = 0
     let t = 0
     let spin = 0
     let last = 0
 
     const draw = (now) => {
-      rafRef.current = requestAnimationFrame(draw)
-      const canvas = canvasRef.current
-      if (!canvas) return
+      frame = null
+      if (!visible) return
+      const { status: st, interrupted: cut } = stateRef.current
+      const failed = st === 'error' || st === 'lost' || st === 'blocked'
+      const reduce = motion?.matches
+      if (!reduce && !failed && (active || st === 'connecting')) {
+        schedule()
+        if (now - last < 33) return
+      }
       const dt = Math.min(0.05, ((now - last) / 1000) || 0.016)
       last = now
       if (!reduce) { t += dt; spin += dt * (stateRef.current.status === 'connecting' ? 3.2 : 2.0) }
@@ -80,16 +96,17 @@ export default function VoiceVisualizer({ audioRef, micStreamRef, status, active
       const dpr = Math.min(2, window.devicePixelRatio || 1)
       const w = canvas.clientWidth || 1
       const h = canvas.clientHeight || 1
-      if (canvas.width !== Math.round(w * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr) }
+      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr) }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       ctx.clearRect(0, 0, w, h)
-      const c = readColors(canvas)
+      colors ??= readColors(canvas)
+      const c = colors
 
-      const { status: st, interrupted: cut } = stateRef.current
-      const an = st === 'listening' ? micRef.current : st === 'speaking' ? outRef.current : null
+      const an = reduce ? null : st === 'listening' ? micRef.current : st === 'speaking' ? outRef.current : null
       let target = 0.02
       if (an) {
-        const data = new Uint8Array(an.frequencyBinCount)
+        if (samples?.length !== an.frequencyBinCount) samples = new Uint8Array(an.frequencyBinCount)
+        const data = samples
         an.getByteFrequencyData(data)
         let sum = 0
         const n = Math.max(1, Math.floor(data.length * 0.4))
@@ -98,12 +115,11 @@ export default function VoiceVisualizer({ audioRef, micStreamRef, status, active
       } else if (st === 'speaking') {
         target = 0.3
       }
-      level += (target - level) * (cut ? 0.3 : 0.14)
+      level = reduce ? target : level + (target - level) * (1 - Math.pow(cut ? 0.7 : 0.86, dt * 60))
 
       const cx = w / 2
       const cy = h / 2
       const R = Math.min(w, h) * 0.3
-      const failed = st === 'error' || st === 'lost' || st === 'blocked'
       const still = st === 'disconnected' || st === 'connecting' || failed
       const amp = still ? 0.012 : 0.02 + 0.16 * level
 
@@ -167,11 +183,28 @@ export default function VoiceVisualizer({ audioRef, micStreamRef, status, active
         }
       }
     }
-    rafRef.current = requestAnimationFrame(draw)
+    // A still orb only needs a redraw on state, size or palette changes.
+    invalidate.current = schedule
+    const resize = new ResizeObserver(schedule)
+    resize.observe(canvas)
+    const palette = new MutationObserver(() => { colors = null; schedule() })
+    palette.observe(document.documentElement, { attributeFilter: ['data-theme', 'data-palette', 'style'] })
+    const viewport = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting
+      schedule()
+    })
+    viewport.observe(canvas)
+    motion?.addEventListener?.('change', schedule)
+    schedule()
 
     return () => {
+      invalidate.current = null
+      motion?.removeEventListener?.('change', schedule)
+      resize.disconnect()
+      palette.disconnect()
+      viewport.disconnect()
       clearInterval(setupTimer)
-      cancelAnimationFrame(rafRef.current)
+      if (frame !== null) cancelAnimationFrame(frame)
     }
   }, [active, audioRef, micStreamRef])
 

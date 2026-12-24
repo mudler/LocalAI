@@ -48,7 +48,7 @@ $ToolchainPackages = @(
   'mingw-w64-ucrt-x86_64-gcc', 'mingw-w64-ucrt-x86_64-gcc-libs',
   'mingw-w64-ucrt-x86_64-binutils', 'mingw-w64-ucrt-x86_64-ccache',
   'mingw-w64-ucrt-x86_64-vulkan-headers', 'mingw-w64-ucrt-x86_64-vulkan-loader',
-  'mingw-w64-ucrt-x86_64-spirv-headers', 'mingw-w64-x86_64-shaderc'
+  'mingw-w64-ucrt-x86_64-spirv-headers', 'mingw-w64-ucrt-x86_64-python', 'mingw-w64-x86_64-shaderc'
 )
 
 function ConvertTo-WindowsPath {
