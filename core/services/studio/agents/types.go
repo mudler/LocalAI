@@ -223,6 +223,12 @@ func ValidMemory(v string) bool {
 // client that does not know it cannot drop it. A store never keeps it.
 const KeepRunsAtOnce = -1
 
+// KeepSetting is the value of Agent.Network and Agent.SandboxProfile that a
+// write carries when it did not name the field: the service keeps what is
+// stored. Empty is a choice of its own for both, so it cannot mean "not said".
+// It is never stored.
+const KeepSetting = "\x00keep"
+
 // MaxRunsAtOnce is the highest value of Agent.RunsAtOnce that a store takes:
 // the highest value the server limit can have. The server's own limit is
 // checked by the service.

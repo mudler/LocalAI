@@ -7,6 +7,10 @@ import { mockSwarm, clusterNodes, clusterRules } from './swarm-fixtures.js'
 // the node list, the labels and the loaded replicas, and says so.
 
 const rule = page => page.getByTestId('rule-row')
+const deleteRule = async (page, name) => {
+  await rule(page).getByRole('button', { name: `Actions for ${name}` }).click()
+  await page.getByRole('menuitem', { name: 'Delete rule…' }).click()
+}
 
 test.describe('Placement rules: the list', () => {
   test('writes each kind of rule as a sentence', async ({ page }) => {
@@ -223,7 +227,7 @@ test.describe('Placement rules: delete with undo', () => {
   test('takes a rule back with Undo and sends nothing', async ({ page }) => {
     const log = await mockSwarm(page)
     await page.goto('/app/scheduling')
-    await page.getByRole('button', { name: 'Delete kokoro-82m' }).click()
+    await deleteRule(page, 'kokoro-82m')
     await expect(rule(page)).toHaveCount(4)
     await expect(page.getByTestId('rule-undo-toast')).toContainText('Rule for kokoro-82m deleted.')
     await page.getByTestId('rule-undo-toast').getByRole('button', { name: 'Undo' }).click()
@@ -235,7 +239,7 @@ test.describe('Placement rules: delete with undo', () => {
   test('deletes when the toast is dismissed', async ({ page }) => {
     const log = await mockSwarm(page)
     await page.goto('/app/scheduling')
-    await page.getByRole('button', { name: 'Delete kokoro-82m' }).click()
+    await deleteRule(page, 'kokoro-82m')
     await page.getByTestId('rule-undo-toast').getByRole('button', { name: 'Dismiss' }).click()
     await expect.poll(() => log.filter(entry => entry.method === 'DELETE').map(entry => entry.path)).toEqual(['/api/nodes/scheduling/kokoro-82m'])
     await expect(page.getByText('Placement rule removed')).toBeVisible()
@@ -244,8 +248,8 @@ test.describe('Placement rules: delete with undo', () => {
   test('finishes a waiting delete when another is asked for', async ({ page }) => {
     const log = await mockSwarm(page)
     await page.goto('/app/scheduling')
-    await page.getByRole('button', { name: 'Delete kokoro-82m' }).click()
-    await page.getByRole('button', { name: 'Delete bge-m3' }).click()
+    await deleteRule(page, 'kokoro-82m')
+    await deleteRule(page, 'bge-m3')
     await expect.poll(() => log.filter(entry => entry.method === 'DELETE').map(entry => entry.path)).toEqual(['/api/nodes/scheduling/kokoro-82m'])
     await expect(rule(page)).toHaveCount(3)
   })
@@ -253,7 +257,7 @@ test.describe('Placement rules: delete with undo', () => {
   test('finishes a waiting delete when the page is left', async ({ page }) => {
     const log = await mockSwarm(page)
     await page.goto('/app/scheduling')
-    await page.getByRole('button', { name: 'Delete kokoro-82m' }).click()
+    await deleteRule(page, 'kokoro-82m')
     await page.getByRole('link', { name: /^Workers/ }).click()
     await expect.poll(() => log.filter(entry => entry.method === 'DELETE').length).toBe(1)
   })
@@ -264,9 +268,115 @@ test.describe('Placement rules: delete with undo', () => {
       ? route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"database unavailable"}' })
       : route.fallback()))
     await page.goto('/app/scheduling')
-    await page.getByRole('button', { name: 'Delete kokoro-82m' }).click()
+    await deleteRule(page, 'kokoro-82m')
     await page.getByTestId('rule-undo-toast').getByRole('button', { name: 'Dismiss' }).click()
     await expect(page.getByText(/Failed to remove rule/)).toBeVisible()
     await expect(rule(page)).toHaveCount(clusterRules().length)
+  })
+})
+
+test.describe('Placement rules: search, filters and the whole-row action', () => {
+  const until = () => new Date(Date.now() + 10 * 60_000).toISOString()
+  const withProblems = () => [
+    ...clusterRules(),
+    { id: 'p1', model_name: 'shadow-model', node_selector: { gpu: 'x' }, min_replicas: 1, shadowed: true },
+    { id: 'p2', model_name: 'unmet-model', node_selector: { gpu: 'x' }, min_replicas: 5, unsatisfiable_until: until() },
+  ]
+
+  test('searches the rules by model name and says what is shown', async ({ page }) => {
+    await mockSwarm(page)
+    await page.goto('/app/scheduling')
+    await expect(rule(page)).toHaveCount(5, { timeout: 15_000 })
+    await expect(page.getByTestId('rules-showing')).toHaveText('Showing 5 of 5')
+    await page.getByRole('searchbox', { name: 'Search rules by model' }).fill('BGE')
+    await expect(rule(page)).toHaveCount(1)
+    await expect(rule(page).first()).toContainText('bge-m3')
+    await expect(page.getByTestId('rules-showing')).toHaveText('Showing 1 of 5')
+    // The matrix follows the list.
+    await expect(page.getByTestId('placement-preview').getByRole('row', { name: /qwen3-8b-instruct/ })).toHaveCount(0)
+  })
+
+  test('filters by kind and clears from the empty result', async ({ page }) => {
+    await mockSwarm(page)
+    await page.goto('/app/scheduling')
+    await expect(rule(page)).toHaveCount(5, { timeout: 15_000 })
+    await page.getByTestId('rules-kind-spread').click()
+    await expect(rule(page)).toHaveCount(1)
+    await expect(page.getByTestId('rules-kind-spread')).toHaveAttribute('aria-pressed', 'true')
+    await page.getByRole('searchbox', { name: 'Search rules by model' }).fill('no-such-model')
+    await expect(page.getByTestId('rules-no-match')).toContainText('No rules match')
+    await page.getByTestId('rules-no-match').getByRole('button', { name: 'Clear filters' }).click()
+    await expect(rule(page)).toHaveCount(5)
+  })
+
+  test('keeps only the rules that need attention', async ({ page }) => {
+    await mockSwarm(page, { rules: withProblems() })
+    await page.goto('/app/scheduling')
+    await expect(rule(page)).toHaveCount(7, { timeout: 15_000 })
+    const toggle = page.getByRole('switch', { name: 'Needs attention (2)' })
+    await expect(toggle).toHaveAttribute('aria-checked', 'false')
+    await toggle.click()
+    await expect(rule(page)).toHaveCount(2)
+    await expect(rule(page).nth(0)).toHaveAttribute('data-attention', 'shadowed')
+    await expect(rule(page).nth(1)).toHaveAttribute('data-attention', 'unsatisfiable')
+  })
+
+  test('opens the rule in the sheet when its row is pressed', async ({ page }) => {
+    await mockSwarm(page)
+    await page.goto('/app/scheduling')
+    await expect(rule(page)).toHaveCount(5, { timeout: 15_000 })
+    await rule(page).nth(3).locator('.sw-rule__sentence').click()
+    await expect(page.getByTestId('rule-sheet')).toBeVisible()
+    await expect(page.getByRole('radio', { name: 'Spread' })).toHaveAttribute('aria-checked', 'true')
+  })
+
+  test('a model name opens the model page and leaves the sheet shut', async ({ page }) => {
+    await mockSwarm(page)
+    await page.goto('/app/scheduling')
+    await rule(page).getByRole('link', { name: 'bge-m3' }).click()
+    await expect(page).toHaveURL(/\/app\/models\/bge-m3$/)
+    await expect(page.getByTestId('rule-sheet')).toHaveCount(0)
+  })
+
+  test('the address of a rule opens it, and again after a reload', async ({ page }) => {
+    await mockSwarm(page)
+    await page.goto('/app/scheduling?rule=flux-dev')
+    await expect(page.getByTestId('rule-preview')).toContainText('zone=b', { timeout: 15_000 })
+    await page.reload()
+    await expect(page.getByTestId('rule-preview')).toContainText('zone=b', { timeout: 15_000 })
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('rule-sheet')).toHaveCount(0)
+    await expect(page).toHaveURL(/\/app\/scheduling$/)
+  })
+
+  test('opens the sheet once when Edit is pressed', async ({ page }) => {
+    await mockSwarm(page)
+    await page.goto('/app/scheduling')
+    await page.getByRole('button', { name: 'Edit bge-m3' }).click()
+    await expect(page.getByTestId('rule-sheet')).toHaveCount(1)
+  })
+
+  test('does not read the rules again when the view changes and comes back', async ({ page }) => {
+    await mockSwarm(page)
+    let reads = 0
+    page.on('request', request => { if (new URL(request.url()).pathname === '/api/nodes/scheduling' && request.method() === 'GET') reads += 1 })
+    await page.goto('/app/scheduling')
+    await expect(rule(page)).toHaveCount(5, { timeout: 15_000 })
+    await page.getByTestId('placement-view-failover').click()
+    await expect(page.getByTestId('failover-overview')).toBeVisible()
+    await page.getByTestId('placement-view-rules').click()
+    await expect(rule(page)).toHaveCount(5)
+    expect(reads).toBe(1)
+  })
+
+  test('the header action opens a new rule from the Rules view', async ({ page }) => {
+    await mockSwarm(page)
+    await page.goto('/app/scheduling')
+    await page.getByTestId('placement-new-rule').click()
+    await expect(page.getByTestId('rule-sheet')).toBeVisible()
+    await page.getByRole('button', { name: 'Cancel' }).click()
+    await expect(page.getByTestId('rule-sheet')).toHaveCount(0)
+    await page.getByTestId('placement-new-rule').click()
+    await expect(page.getByTestId('rule-sheet')).toBeVisible()
   })
 })

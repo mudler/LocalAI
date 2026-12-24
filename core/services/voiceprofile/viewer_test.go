@@ -137,13 +137,13 @@ var _ = Describe("Viewer", func() {
 	})
 
 	It("limits the profiles of a user, not of an administrator", func() {
-		for i := 0; i < MaxProfilesPerUser; i++ {
+		for i := 0; i < DefaultMaxProfilesPerUser; i++ {
 			create(alice)
 		}
 		_, err := store.CreateFor(ctx, alice, inputForAnyone, []ReferenceInput{{Transcript: "words", Audio: bytes.NewReader(pcmWAV(2e9))}})
 		Expect(err).To(MatchError(ErrQuotaExceeded))
 		create(bob)
-		for i := 0; i < MaxProfilesPerUser+1; i++ {
+		for i := 0; i < DefaultMaxProfilesPerUser+1; i++ {
 			create(admin)
 		}
 		// Deleting one makes room again.
@@ -180,6 +180,31 @@ var _ = Describe("Viewer", func() {
 		Expect(err).NotTo(HaveOccurred())
 		for i := 0; i < 3; i++ {
 			_, err = big(admin)
+			Expect(err).NotTo(HaveOccurred())
+		}
+	})
+
+	It("uses the user limits an administrator sets", func() {
+		Expect(store.Close()).To(Succeed())
+		store = NewStore(dir, WithUserLimits(2, DefaultMaxBytesPerUser))
+		create(alice)
+		create(alice)
+		_, err := store.CreateFor(ctx, alice, inputForAnyone, []ReferenceInput{{Transcript: "words", Audio: bytes.NewReader(pcmWAV(2e9))}})
+		Expect(err).To(MatchError(ContainSubstring("at most 2 profiles per user")))
+	})
+
+	It("removes a user limit that is set to zero", func() {
+		Expect(store.Close()).To(Succeed())
+		store = NewStore(dir, WithUserLimits(0, 0))
+		for i := 0; i < DefaultMaxProfilesPerUser+1; i++ {
+			create(alice)
+		}
+		for i := 0; i < 3; i++ {
+			refs := make([]ReferenceInput, MaxReferences)
+			for j := range refs {
+				refs[j] = ReferenceInput{Transcript: "words", Audio: bytes.NewReader(pcmWAV(110 * time.Second))}
+			}
+			_, err := store.CreateFor(ctx, alice, inputForAnyone, refs)
 			Expect(err).NotTo(HaveOccurred())
 		}
 	})

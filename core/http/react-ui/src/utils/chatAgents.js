@@ -122,6 +122,16 @@ export function removeEntry(list, name) {
   return list.filter(x => x !== name)
 }
 
+// The body of a change to a saved agent as it was read: the fields a replace
+// would clear are repeated, the rest are left out so the server keeps them.
+const REPLACED_KEYS = ['name', 'description', 'instructions', 'model', 'mcp_servers', 'addons', 'collections', 'skills', 'plugins', 'network', 'sandbox_profile']
+
+export function replaceBody(agent) {
+  const body = {}
+  for (const k of REPLACED_KEYS) if (agent[k] !== undefined) body[k] = agent[k]
+  return body
+}
+
 // The body of a create or replace request. The server refuses a bad one with the
 // reason, so this only trims and drops what cannot be meant. With
 // { initialFolders } (the folder rows as read) the body carries `folders`

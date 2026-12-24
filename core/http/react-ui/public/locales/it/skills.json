@@ -13,17 +13,18 @@
     "export": "Esporta"
   },
   "search": {
-    "placeholder": "Cerca competenze..."
+    "placeholder": "Cerca competenze...",
+    "label": "Cerca skill"
   },
   "card": {
     "noDescription": "Nessuna descrizione",
     "readOnly": "Sola lettura",
     "editTitle": "Modifica competenza",
     "deleteTitle": "Elimina competenza",
-    "invalid": "Skipped: not a valid skill",
+    "invalid": "Ignorato: non è una skill valida",
     "invalidWhy": "Questa competenza è stata saltata: {{reason}}",
-    "shadowed": "Hidden by a {{layer}} skill",
-    "shadowedLong": "Hidden by a {{layer}} skill of the same name",
+    "shadowed": "Nascosto da una skill {{layer}}",
+    "shadowedLong": "Nascosto da una skill {{layer}} con lo stesso nome",
     "providedBy": "Fornita da {{name}}",
     "replacedBy": "Sostituita da {{name}}",
     "notActive": "Non attiva: si usa la skill integrata",
@@ -38,9 +39,9 @@
   "empty": {
     "title": "Nessuna competenza trovata",
     "text": "Crea una competenza o importane una per iniziare.",
-    "stepWrite": "Write a skill: a name, a line that says when to use it, and the instructions.",
-    "stepTry": "Check it in the list: it shows who uses it and what it says.",
-    "stepAdd": "Add it to an agent when you want it used."
+    "stepWrite": "Crea una skill: un nome, una riga che indica quando usarla e le istruzioni.",
+    "stepTry": "Controllala nell'elenco: mostra chi la usa e cosa dice.",
+    "stepAdd": "Aggiungila a un agente quando vuoi che venga usata."
   },
   "toasts": {
     "loadFailed": "Caricamento competenze fallito",
@@ -52,7 +53,7 @@
     "label": "Layer",
     "personal": "Personal",
     "shared": "Shared",
-    "builtin": "Built-in",
+    "builtin": "Integrata",
     "folder": "Workspace",
     "addon": "Componente",
     "agent": "Agente",
@@ -60,31 +61,43 @@
   },
   "pane": {
     "loading": "Loading...",
-    "loadFailed": "The skill could not be read.",
-    "tokensExplain": "A chat reads a skill only when a task matches its description, so it adds nothing until then. About {{count}} tokens when read (estimate)."
+    "loadFailed": "Impossibile leggere la skill.",
+    "tokensExplain": "La chat legge una skill solo quando un’attività corrisponde alla sua descrizione. Fino ad allora la skill non occupa spazio nel contesto. La lettura richiede circa {{count}} token.",
+    "back": "Tutte le skill",
+    "pick": "Scegli una skill per leggerne il contenuto e vedere chi la usa.",
+    "tabs": "Sezioni della skill",
+    "tab": {
+      "overview": "Panoramica",
+      "instructions": "Istruzioni"
+    },
+    "tokens": "Circa {{count}} token",
+    "tokensTitle": "Stima: caratteri diviso quattro",
+    "noContent": "Questa skill non contiene istruzioni.",
+    "startsWith": "Inizia con",
+    "showAll": "Mostra tutte le istruzioni"
   },
   "edit": {
-    "back": "Back to skills",
-    "titleNew": "New skill",
-    "titleEdit": "Edit: {{name}}",
-    "basic": "Basic information",
+    "back": "Torna alle skill",
+    "titleNew": "Nuova skill",
+    "titleEdit": "Modifica: {{name}}",
+    "basic": "Informazioni di base",
     "content": "Content",
     "layer": "Layer",
-    "layerHelp": "Personal is yours alone. Shared is read by every user.",
-    "name": "Name (lowercase, hyphens only)",
-    "nameLocked": "Name cannot be changed after creation.",
-    "description": "Description (when to use it)",
-    "descriptionHelp": "A chat reads this line to decide whether the skill fits the task.",
-    "body": "Skill content (markdown)",
+    "layerHelp": "Le skill personali sono visibili solo a te. Tutti gli utenti possono leggere quelle condivise.",
+    "name": "Nome (minuscole, solo trattini)",
+    "nameLocked": "Il nome non può essere modificato dopo la creazione.",
+    "description": "Descrizione (quando usarla)",
+    "descriptionHelp": "Una chat legge questa riga per decidere se la skill è adatta all'attività.",
+    "body": "Contenuto della skill (markdown)",
     "cancel": "Cancel",
-    "save": "Save changes",
-    "create": "Create skill",
+    "save": "Salva modifiche",
+    "create": "Crea skill",
     "saving": "Saving...",
-    "created": "Skill created",
-    "updated": "Skill updated",
-    "required": "A name and a description are required",
-    "saveFailed": "Save failed",
-    "loadFailed": "Failed to load the skill",
+    "created": "Skill creata",
+    "updated": "Skill aggiornata",
+    "required": "Sono necessari un nome e una descrizione",
+    "saveFailed": "Salvataggio non riuscito",
+    "loadFailed": "Impossibile caricare la skill",
     "readOnly": "Questa competenza qui è di sola lettura. Una competenza integrata viene con il server, e una competenza dei tuoi file si modifica in File.",
     "counter": "{{count}} di {{max}}",
     "nameInvalid": "Usa lettere minuscole, cifre e trattini singoli.",
@@ -117,6 +130,14 @@
     "countAll_one": "{{count}} skill",
     "countAll_other": "{{count}} skill",
     "countOf": "{{shown}} di {{total}} skill",
-    "menu": "Azioni per {{name}}"
+    "menu": "Azioni per {{name}}",
+    "label": "Skill",
+    "none": "Nessuna skill corrispondente."
+  },
+  "filters": {
+    "label": "Mostra",
+    "all": "Tutti",
+    "used": "Usato",
+    "unused": "Non ancora usate"
   }
 }

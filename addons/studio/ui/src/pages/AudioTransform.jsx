@@ -195,6 +195,7 @@ export default function AudioTransform() {
       // Acquire the mic first so the recording covers the entire ref playback.
       await echoCap.start()
       const recPromise = echoCap.startRecording()
+      if (!recPromise) return
       const audio = echoAudioRef.current
       if (audio) {
         audio.currentTime = 0
@@ -214,6 +215,7 @@ export default function AudioTransform() {
       addToast(t('studio.workspace.transform.recorded'), 'success')
     } catch (err) {
       detachEchoEndedListener()
+      echoCap.stop()
       addToast(t('studio.workspace.transform.echoFailed', { message: err?.message || String(err) }), 'error')
     }
   }
@@ -439,15 +441,18 @@ function AudioInput({ label, help, file, onChange }) {
   const startRecord = async () => {
     await cap.start()
     if (cap.error) return
+    // No recording without a stream: the start was given up meanwhile.
+    const promise = cap.startRecording()
+    if (!promise) return
     setRecordPending(true)
     try {
-      const promise = cap.startRecording()
-      if (!promise) return
       const result = await promise
       const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
       onChange(new File([result.blob], `recording-${stamp}.wav`, { type: 'audio/wav' }))
     } finally {
       setRecordPending(false)
+      // Stopping the recorder leaves the microphone open.
+      cap.stop()
     }
   }
 
@@ -465,7 +470,7 @@ function AudioInput({ label, help, file, onChange }) {
             role="tab"
             aria-selected={tab === 'upload'}
             className={`audio-transform-input__tab${tab === 'upload' ? ' active' : ''}`}
-            onClick={() => setTab('upload')}
+            onClick={() => { setTab('upload'); cap.stop() }}
           >
             <Icon name="upload" /> {t('audioTransform.input.upload')}
           </button>

@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 	"time"
 
 	"github.com/mudler/LocalAI/pkg/addons/contract"
@@ -35,6 +36,12 @@ type RetryAfter struct{ Seconds int }
 func (r *RetryAfter) Error() string {
 	return fmt.Sprintf("the platform asks to wait %d s", r.Seconds)
 }
+
+// MissingScope means the app lacks a permission of the platform, named in
+// Scope.
+type MissingScope struct{ Scope string }
+
+func (m *MissingScope) Error() string { return "the app lacks the scope " + m.Scope }
 
 // Bot is the identity of the bot of a token.
 type Bot struct {
@@ -99,6 +106,15 @@ type HistoryReader interface {
 // the preview that an answer could not replace. req.MessageID is not empty.
 type Deleter interface {
 	Delete(ctx context.Context, req contract.ConnectorRequest) error
+}
+
+// PlaceLister is a Platform that lists, for the op places, the channels that
+// the bot is a member of and can post in. It may stop at
+// contract.MaxConnectorPlaces, or leave a part out, and then says that there
+// are more. With a *MissingScope it may still return the part it could list.
+// Serve checks and bounds the answer.
+type PlaceLister interface {
+	Places(ctx context.Context, token string) ([]contract.ConnectorPlace, bool, error)
 }
 
 // Splitter is a Platform that cuts its texts itself; others use Split.
@@ -198,6 +214,23 @@ func ServeWith(ctx context.Context, p Platform, host Host, req contract.Connecto
 			}
 			out.Messages, out.Truncated = msgs, more
 		}
+	case contract.ConnectorOpPlaces:
+		l, ok := p.(PlaceLister)
+		if !ok {
+			return contract.ConnectorResponse{Error: &contract.ConnectorError{Code: contract.ConnectorUnsupported, Message: "this platform cannot list the channels of a bot"}}, nil
+		}
+		// Not retried after a wait: a person waits for the list.
+		var found []contract.ConnectorPlace
+		var more bool
+		found, more, err = l.Places(ctx, req.Token)
+		// A missing scope may leave a part of the list: both go back.
+		var ms *MissingScope
+		if errors.As(err, &ms) {
+			out.Places, out.Truncated = boundPlaces(found, more)
+			out.Error, err = Typed(err), nil
+		} else if err == nil {
+			out.Places, out.Truncated = boundPlaces(found, more)
+		}
 	default:
 		return contract.ConnectorResponse{}, fmt.Errorf("%w: unknown op", contract.ErrRefused)
 	}
@@ -208,6 +241,26 @@ func ServeWith(ctx context.Context, p Platform, host Host, req contract.Connecto
 		return contract.ConnectorResponse{Error: Typed(err)}, nil
 	}
 	return out, nil
+}
+
+// boundPlaces drops the entries with no usable ID and cuts the list and its
+// names to the bounds of the contract.
+func boundPlaces(in []contract.ConnectorPlace, more bool) ([]contract.ConnectorPlace, bool) {
+	out := make([]contract.ConnectorPlace, 0, min(len(in), contract.MaxConnectorPlaces))
+	for _, p := range in {
+		if p.ID == "" || len(p.ID) > contract.MaxConnectorPlaceID {
+			continue
+		}
+		if len(out) == contract.MaxConnectorPlaces {
+			return out, true
+		}
+		if len(p.Name) > contract.MaxConnectorPlaceName {
+			// A cut inside a character leaves bytes that are dropped.
+			p.Name = strings.ToValidUTF8(p.Name[:contract.MaxConnectorPlaceName], "")
+		}
+		out = append(out, p)
+	}
+	return out, more
 }
 
 // receive streams the file of a reference to the host by the handle.
@@ -381,7 +434,10 @@ func retryN(ctx context.Context, attempts int, maxWait time.Duration, call func(
 // Typed maps an error of a Platform to the typed error of the contract.
 func Typed(err error) *contract.ConnectorError {
 	var ra *RetryAfter
+	var ms *MissingScope
 	switch {
+	case errors.As(err, &ms):
+		return &contract.ConnectorError{Code: contract.ConnectorMissingScope, Message: err.Error(), Scope: ms.Scope}
 	case errors.Is(err, ErrUnauthorized):
 		return &contract.ConnectorError{Code: contract.ConnectorUnauthorized, Message: err.Error()}
 	case errors.Is(err, ErrConflict):

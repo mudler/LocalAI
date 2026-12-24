@@ -355,6 +355,7 @@ func (c ownerAddonChecker) List(ctx context.Context, fresh bool) (upgraderun.Lis
 			continue
 		}
 		l.Candidates = append(l.Candidates, upgraderun.AddonCandidate(upgraderun.AddonVersions{
+			Generation:       st.Generation,
 			ID:               st.AddonID,
 			InstalledVersion: st.InstalledVersion, InstalledDigest: st.InstalledDigest,
 			CandidateVersion: st.CandidateVersion, CandidateDigest: st.CandidateDigest,

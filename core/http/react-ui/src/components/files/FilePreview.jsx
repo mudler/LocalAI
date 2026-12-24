@@ -4,6 +4,8 @@ import PreviewBody from './PreviewBody'
 import SidePane from '../ui/SidePane'
 import Button from '../ui/Button'
 import { filesApi } from '../../utils/api'
+import { openViewer } from '../../utils/viewerBus'
+import { fileItem } from '../../utils/viewerModel'
 import { fileSize } from '../../utils/fileInfo'
 import { kindOf, relativeDate } from '../../utils/fileBrowser'
 
@@ -25,6 +27,7 @@ export default function FilePreview({ entry, onClose, onRename, onMove, onDelete
       footer={(
         <div className="ws-preview__acts" role="group" aria-label={t('preview.actions')}>
           <Button size="sm" variant="primary" icon="download" href={filesApi.contentUrl(entry.path)} download={entry.name}>{t('download')}</Button>
+          {entry.kind === 'file' && <Button size="sm" icon="maximize" onClick={() => openViewer(fileItem(entry))} data-testid="ws-preview-expand">{t('preview.expand')}</Button>}
           {onRename && <Button size="sm" variant="ghost" icon="pencil" onClick={() => onRename(entry)}>{t('rename')}</Button>}
           {onMove && <Button size="sm" variant="ghost" icon="arrow-right" onClick={() => onMove(entry)}>{t('moveTo')}</Button>}
           {onDelete && <Button size="sm" variant="danger-ghost" icon="trash" onClick={() => onDelete(entry)} className="ws-preview__delete" aria-label={t('delete')} title={t('delete')} />}

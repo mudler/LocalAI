@@ -42,6 +42,7 @@ var securitySettingsWithoutFlag = map[string]string{
 	"chats_web_allow_private":      "set in Settings only",
 	"mcp_connectors_allow_private": "set in Settings only",
 	"client_jobs_allow_all_tools":  "set in Settings only",
+	"chat_trace_capture":           "set in Settings only",
 	"plugins_user_installs":        "set in Settings only",
 	"p2p_public_dht":               "set in Settings only",
 }

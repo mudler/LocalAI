@@ -7,7 +7,8 @@
     "label": "P2P",
     "devices": "Perangkat dan undangan",
     "federation": "Federasi",
-    "settings": "Pengaturan"
+    "settings": "Pengaturan",
+    "groups": "Grup"
   },
   "mode": {
     "off": {
@@ -180,7 +181,7 @@
       },
       "openRelay": {
         "title": "Undangan ini menyebut relay terbuka.",
-        "body": "Siapa pun dapat memakai {{relay}}, dan relay itu mungkin membatasi kecepatan setiap koneksi."
+        "body": "Relay terbuka dapat membawa trafik terenkripsi atau membantu membuat koneksi langsung. Dalam kedua kasus, ia dapat melihat perangkat yang terhubung."
       },
       "noPublic": {
         "title": "Server ini tidak punya alamat publik.",
@@ -411,7 +412,7 @@
       "inFlightNote": "Permintaan berjalan adalah permintaan server ini. Setiap server dalam klaster menghitung miliknya sendiri.",
       "col": {
         "instance": "Instans",
-        "peer": "Peer ID",
+        "peer": "ID Peer",
         "path": "Jalur",
         "inFlight": "Berjalan",
         "models": "Model"
@@ -538,6 +539,67 @@
       "open": "Ganti nama",
       "title": "Ganti nama ponsel",
       "save": "Simpan"
+    }
+  },
+  "groups": {
+    "title": "Grup berbagi",
+    "loadFailed": "Tidak dapat membaca grup berbagi.",
+    "note": "Grup berbagi adalah kumpulan bernama berisi perangkat yang dipasangkan dan akun lokal, misalnya keluarga Anda. Setiap anggota melihat sumber daya yang dibagikan ke grup. Ini bukan grup federasi, yang melayani satu nama model dari beberapa instans.",
+    "new": "Grup baru",
+    "edit": "Ubah",
+    "delete": "Hapus",
+    "created": "Grup {{name}} dibuat.",
+    "saved": "Grup {{name}} disimpan.",
+    "deleted": "Grup {{name}} dihapus.",
+    "deleteTitle": "Hapus {{name}}?",
+    "deleteBody": "Anggotanya tidak lagi melihat apa yang hanya dibagikan oleh grup ini. Perangkat, akun, dan sumber daya tetap ada.",
+    "deleteConfirm": "Hapus grup",
+    "empty": {
+      "title": "Belum ada grup berbagi",
+      "body": "Buat grup dari perangkat yang dipasangkan, lalu pilih apa yang dibagikan kepadanya."
+    },
+    "list": {
+      "title": "Grup",
+      "caption": "Grup berbagi beserta anggotanya",
+      "col": {
+        "name": "Nama",
+        "members": "Perangkat",
+        "people": "Orang",
+        "shares": "Dibagikan",
+        "actions": "Tindakan"
+      },
+      "noMembers": "Tidak ada perangkat",
+      "noPeople": "Tidak ada",
+      "unpaired": "Tidak lagi dipasangkan: tidak melihat apa pun",
+      "unpairedShort": "tidak dipasangkan"
+    },
+    "kind": {
+      "remote": "Remote",
+      "federation": "Grup federasi",
+      "folder": "Folder",
+      "agent": "Agen"
+    },
+    "matrix": {
+      "title": "Apa yang dibagikan dan kepada siapa",
+      "note": "Centang sel untuk membagikan sumber daya ke grup. Anggota melihatnya di instans mereka.",
+      "caption": "Sumber daya menurut grup berbagi",
+      "resource": "Sumber daya",
+      "empty": "Belum ada yang bisa dibagikan. Tambahkan remote atau grup federasi terlebih dahulu.",
+      "cell": "Bagikan {{resource}} ke {{group}}",
+      "changeFailed": "Tidak dapat mengubah pembagian: {{message}}"
+    },
+    "sheet": {
+      "newTitle": "Grup berbagi baru",
+      "editTitle": "Ubah grup berbagi",
+      "description": "Pilih siapa yang termasuk dalam grup.",
+      "save": "Simpan",
+      "name": "Nama",
+      "namePlaceholder": "Keluarga",
+      "members": "Perangkat yang dipasangkan ({{count}})",
+      "membersHint": "Perangkat ini melihat apa yang dibagikan grup.",
+      "noDevices": "Belum ada perangkat yang dipasangkan. Pasangkan perangkat terlebih dahulu.",
+      "people": "Akun lokal ({{count}})",
+      "peopleHint": "Orang di instans ini yang termasuk dalam grup."
     }
   }
 }

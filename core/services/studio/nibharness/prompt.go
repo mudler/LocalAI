@@ -1,6 +1,7 @@
 package nibharness
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"regexp"
@@ -33,10 +34,12 @@ func withoutNibText(s string) string {
 }
 
 // hostPromptLLM prepares each request for the host: it cuts nib's own text from
-// the system messages and gives the host tools their property order back.
+// the system messages and gives the host tools their property order back. It
+// also tells the trace what the model was sent.
 type hostPromptLLM struct {
 	cogito.LLM
-	schemas map[string]json.RawMessage // of the host tools, by name
+	schemas map[string]json.RawMessage     // of the host tools, by name
+	trace   func() func(session.TraceStep) // HarnessEnv.Trace; nil: off
 }
 
 // inOrder returns tools with the keys of each host tool's schema in the order
@@ -79,7 +82,18 @@ func (l hostPromptLLM) Ask(ctx context.Context, f cogito.Fragment) (cogito.Fragm
 
 func (l hostPromptLLM) CreateChatCompletion(ctx context.Context, req openai.ChatCompletionRequest) (cogito.LLMReply, cogito.LLMUsage, error) {
 	req.Messages, req.Tools = clean(req.Messages), l.inOrder(req.Tools)
-	return l.LLM.CreateChatCompletion(ctx, req)
+	sink := l.sink()
+	reply, usage, err := l.LLM.CreateChatCompletion(ctx, req)
+	if sink != nil {
+		if choices := reply.ChatCompletionResponse.Choices; err == nil && len(choices) > 0 {
+			msg := choices[0].Message
+			msg.ReasoningContent = cmp.Or(reply.ReasoningContent, msg.ReasoningContent)
+			report(sink, req, choices[0].FinishReason == openai.FinishReasonLength, msg)
+		} else {
+			report(sink, req, false)
+		}
+	}
+	return reply, usage, err
 }
 
 // hostPromptStreamingLLM is the same for a model that streams.
@@ -90,13 +104,24 @@ type hostPromptStreamingLLM struct {
 
 func (l hostPromptStreamingLLM) CreateChatCompletionStream(ctx context.Context, req openai.ChatCompletionRequest) (<-chan cogito.StreamEvent, error) {
 	req.Messages, req.Tools = clean(req.Messages), l.inOrder(req.Tools)
-	return l.stream.CreateChatCompletionStream(ctx, req)
+	sink := l.sink()
+	events, err := l.stream.CreateChatCompletionStream(ctx, req)
+	if sink == nil {
+		return events, err
+	}
+	if err != nil {
+		report(sink, req, false)
+		return events, err
+	}
+	return traceStream(ctx, sink, req, events), nil
 }
 
 // forHost wraps llm so that its requests carry the host's prompt only, and the
-// host tools' schemas in the order they were written.
-func forHost(llm cogito.LLM, tools []session.Tool) cogito.LLM {
-	host := hostPromptLLM{LLM: llm, schemas: make(map[string]json.RawMessage, len(tools))}
+// host tools' schemas in the order they were written. trace, when not nil, is
+// told what each chat completion request sent and got back; Ask carries no tools
+// and is not traced.
+func forHost(llm cogito.LLM, tools []session.Tool, trace func() func(session.TraceStep)) cogito.LLM {
+	host := hostPromptLLM{LLM: llm, schemas: make(map[string]json.RawMessage, len(tools)), trace: trace}
 	for _, t := range tools {
 		host.schemas[t.Name] = t.Schema
 	}

@@ -91,9 +91,7 @@ export default function AddonTable({ rows, titleOf, describe, selected, onToggle
                     <RowAction tile={tile} attention={props.attention} needsSetup={props.needsSetup} waitingApproval={props.waitingApproval} upgrade={props.upgrade} upgradeInline={props.upgradeInline} onOpenDetail={onOpenDetail} onApprove={props.onApprove} busy={props.approveBusy} />
                     <AddonMenu
                       name={title}
-                      pinned={props.pinned}
-                      onPin={() => props.onPin(tile.id)}
-                      onMove={props.pinned ? (delta) => props.onMove(tile.id, delta) : undefined}
+                      {...props.pinMenu}
                       onDetails={() => onOpenDetail(tile.id)}
                       onRemove={props.onRemove && app ? () => props.onRemove(tile) : undefined}
                     />

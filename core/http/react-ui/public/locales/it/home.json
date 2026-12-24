@@ -28,7 +28,8 @@
     "tooltip": "Gestisci {{appName}} chattando",
     "noModel": "Scegli prima un modello di chat.",
     "startFailed": "Impossibile avviare la chat dell'assistente: {{message}}",
-    "chatTitle": "Assistente {{appName}}"
+    "chatTitle": "Assistente {{appName}}",
+    "dismiss": "Ignora"
   },
   "input": {
     "placeholder": "Messaggio...",
@@ -45,7 +46,15 @@
     "dictateEmpty": "Nessun parlato riconosciuto.",
     "dictateFailed": "Trascrizione non riuscita: {{error}}",
     "dictateNoMic": "Microfono non disponibile: {{error}}",
-    "pdfScannedAsImages": "{{name}} non ha un livello di testo (scansione). Allegate {{count}} di {{total}} pagine come immagini per un modello di visione."
+    "pdfScannedAsImages": "{{name}} non ha un livello di testo (scansione). Allegate {{count}} di {{total}} pagine come immagini per un modello di visione.",
+    "pdfReadFailed": "Impossibile leggere il testo da {{name}}. Potrebbe essere scansionato, cifrato o danneggiato.",
+    "placeholderFirstRun": "Installa un modello per iniziare a chattare",
+    "label": "Messaggio",
+    "slashHint": "Digita <kbd>/</kbd> per le azioni",
+    "enterHint": "Invio per inviare, Shift+Invio per una nuova riga",
+    "send": "Invia",
+    "removeFile": "Rimuovi {{name}}",
+    "stop": "Interrompi"
   },
   "quickLinks": {
     "manageByChat": "Gestisci via chat",
@@ -90,7 +99,7 @@
       "step4Title": "Collega i tuoi agenti",
       "step4Body": "Crea una chiave API, poi collega un agente di programmazione: {{agents}}. La guida compila per te indirizzo e chiave.",
       "step5Title": "Estendi {{appName}} con un add-on",
-      "step5Body": "Gli add-on aggiungono nuove funzioni. Installali dalla libreria."
+      "step5Body": "Gli add-on portano nuove capacità in {{appName}}. Installali dalla libreria."
     },
     "browseGallery": "Sfoglia galleria modelli",
     "importModel": "Importa modello",
@@ -98,7 +107,8 @@
     "noModelsTitle": "Nessun modello disponibile",
     "noModelsBody": "Non ci sono ancora modelli installati. Chiedi al tuo amministratore di configurare i modelli per iniziare a chattare.",
     "connectAgents": "Collega un agente di programmazione",
-    "browseAddons": "Sfoglia gli add-on"
+    "browseAddons": "Sfoglia gli add-on",
+    "guideLabel": "Per iniziare"
   },
   "connect": {
     "title": "Un endpoint, ogni API",
@@ -111,17 +121,40 @@
     "browse": "Esplora le API",
     "hide": "Nascondi gli endpoint",
     "dismiss": "Ignora",
-    "agentsLink": "Collega un agente di programmazione: crea una chiave API e copia la sua configurazione"
+    "agentsLink": "Collega un agente di programmazione: crea una chiave API e copia la sua configurazione",
+    "hideSection": "Nascondi questa sezione"
   },
   "jump": {
-    "heading": "Jump back in",
+    "heading": "Riprendi dove eri",
     "models": "Models",
     "modelsSummary": "Explore, install, and manage models",
     "create": "Create",
     "createSummary": "Open a chat, image or voice session",
     "operate": "Amministrazione",
     "operateSummary": "{{models}} models configured · nodes, activity and traces",
-    "allChats": "Tutte le chat"
+    "allChats": "Tutte le chat",
+    "move": "sposta",
+    "resume": "Riprendi",
+    "group": {
+      "today": "Oggi",
+      "yesterday": "Ieri",
+      "week": "A inizio settimana",
+      "older": "Più vecchi"
+    },
+    "messages_one": "{{count}} messaggio",
+    "messages_other": "{{count}} messaggi",
+    "delete": "Elimina conversazione",
+    "deleteNamed": "Elimina conversazione: {{title}}",
+    "deleted": "Eliminato \"{{title}}\"",
+    "undo": "Annulla",
+    "dismissToast": "Ignora",
+    "showMore_one": "Mostra {{count}} conversazione precedente",
+    "showMore_other": "Mostra {{count}} conversazioni precedenti",
+    "emptyTitle": "Le tue conversazioni ti aspettano qui.",
+    "emptyBody": "Sono raggruppate per giorno, con il modello che ha risposto. Muoviti con j e k, riprendi con Invio.",
+    "hasImage": "Include un'immagine",
+    "noModel": "Nessun modello",
+    "examples": "Azioni con slash"
   },
   "slash": {
     "commandDiagnostics": "Diagnostica dei comandi delle app",
@@ -130,7 +163,10 @@
       "desc": "Sfoglia le app installate"
     },
     "group": {
-      "addons": "App"
+      "addons": "App",
+      "chat": "Chat",
+      "models": "Modelli",
+      "go": "Vai a"
     },
     "agents": {
       "label": "Agenti",
@@ -144,7 +180,50 @@
       "label": "Conoscenza",
       "desc": "Conoscenza in cui le tue chat possono cercare"
     },
-    "complete": "completa"
+    "complete": "completa",
+    "label": "Azioni",
+    "move": "sposta",
+    "close": "Chiudi",
+    "model": {
+      "label": "Cambia modello",
+      "desc": "Scegli un modello di chat diverso"
+    },
+    "new": {
+      "label": "Nuova chat",
+      "desc": "Inizia una conversazione vuota"
+    },
+    "chat": {
+      "label": "Tutte le chat",
+      "desc": "Trova, rinomina ed elimina le tue chat"
+    },
+    "assistant": {
+      "label": "Gestisci via chat",
+      "desc": "Installa e configura i modelli parlando"
+    },
+    "gallery": {
+      "label": "Sfoglia la galleria",
+      "desc": "Trova e installa modelli"
+    },
+    "installed": {
+      "label": "Modelli installati",
+      "desc": "Vedi e gestisci ciò che è installato"
+    },
+    "import": {
+      "label": "Importa modello",
+      "desc": "Aggiungi i tuoi file di modello"
+    },
+    "stop": {
+      "label": "Ferma un modello",
+      "desc": "Libera spazio in memoria arrestando un modello"
+    },
+    "settings": {
+      "label": "Impostazioni",
+      "desc": "Cambia il modo in cui {{appName}} funziona"
+    },
+    "docs": {
+      "label": "Documentazione",
+      "desc": "Apri localai.io in una nuova scheda"
+    }
   },
   "notice": {
     "appUnavailable": "L’app non è più disponibile.",
@@ -158,7 +237,21 @@
     "setupRetry": "Riprova",
     "setupAddons": "Apri i componenti aggiuntivi",
     "setupContinue": "Continua la configurazione",
-    "setupSkip": "Salta per ora"
+    "setupSkip": "Salta per ora",
+    "loadFailedTitle": "{{appName}} non è riuscito a caricare i tuoi modelli",
+    "loadFailedBody": "Il server non ha risposto. Verifica che sia in esecuzione, poi riprova.",
+    "retry": "Riprova",
+    "stagingFailedTitle": "Impossibile preparare {{name}}",
+    "stagingFailedBody": "Impossibile inviare il modello a un nodo. Non sono state apportate altre modifiche.",
+    "stagingFailedBodyNode": "Impossibile inviare il modello a {{node}}. Non sono state apportate altre modifiche.",
+    "openActivity": "Apri Attività",
+    "details": "Dettagli",
+    "addonsOffTitle": "Gli add-on sono disattivati su questo server",
+    "addonsOffAdmin": "{{name}} è un add-on. Avvia {{appName}} con gli add-on attivi, poi installalo da Add-on.",
+    "addonsOffReader": "{{name}} è un add-on. Chiedi a un amministratore di attivare gli add-on.",
+    "thisPage": "Quella pagina",
+    "addonsDocs": "Come attivare gli add-on",
+    "dismiss": "Ignora"
   },
   "picker": {
     "aliasOf": "alias di {{target}}",
@@ -170,7 +263,20 @@
     "defaultMissing": "Il tuo modello predefinito {{model}} non è installato. Scegli un modello.",
     "empty": "Nessun modello disponibile",
     "add": "Aggiungi un modello",
-    "clear": "Cancella"
+    "clear": "Cancella",
+    "loading": "Caricamento modelli",
+    "none": "Nessun modello di chat",
+    "noneSelected": "Nessun modello selezionato",
+    "title": "Scegli il modello per questo messaggio",
+    "filter": "Filtra i modelli",
+    "label": "Modello",
+    "heading": "Modelli di chat",
+    "noMatch": "Nessun modello corrisponde.",
+    "warm": "già in memoria",
+    "cold": "non caricato",
+    "loadedNow": "Caricato ora",
+    "installed": "Installato",
+    "vision": "Comprende immagini"
   },
   "starters": {
     "checkingFit": "Verifica dei modelli adatti al tuo hardware…",
@@ -230,9 +336,28 @@
   },
   "strip": {
     "allNodes": "Tutti i nodi",
-    "nodeDown": "Non integro"
+    "nodeDown": "Non integro",
+    "label": "Memoria",
+    "noneLoaded": "Nessun modello caricato",
+    "modelsLoaded_one": "modello caricato",
+    "modelsLoaded_other": "modelli caricati",
+    "modelsOn_one": "modello attivo",
+    "modelsOn_other": "modelli attivi",
+    "nodes_one": "nodo",
+    "nodes_other": "nodi",
+    "gpus_one": "{{count}} GPU",
+    "gpus_other": "{{count}} GPU",
+    "memoryLabel": "Memoria in uso",
+    "ramLabel": "RAM di sistema in uso",
+    "nodesLabel": "Nodi",
+    "progress": "Avanzamento di {{name}}",
+    "staging": "Trasferimento di {{name}}",
+    "stagingTo": "su {{node}}",
+    "failed": "non è stato possibile preparare",
+    "firstRun": "Nessun modello in esecuzione. L'uso della memoria è mostrato qui quando ne viene caricato uno."
   },
   "library": {
-    "connect": "Collega app"
+    "connect": "Collega app",
+    "label": "Libreria"
   }
 }

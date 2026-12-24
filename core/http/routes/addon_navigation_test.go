@@ -148,6 +148,52 @@ var _ = Describe("Add-on navigation routes with real authentication", func() {
 		Expect(do(http.MethodGet, token, "")).To(Equal([]string{"talk"}))
 		Expect(do(http.MethodGet, tokenB, "")).To(Equal([]string{"studio"}))
 	})
+	It("lets only an administrator change the admin pins", func() {
+		Expect(gdbOf(app).Create(&auth.User{ID: "boss", Email: "boss@example.test", Name: "boss", Provider: auth.ProviderLocal, Role: auth.RoleAdmin, Status: auth.StatusActive}).Error).To(Succeed())
+		boss, _, err := auth.CreateAPIKey(gdbOf(app), "boss", "test", auth.RoleAdmin, navSecret, nil)
+		Expect(err).NotTo(HaveOccurred())
+		do := func(method, path, tok, body string, header ...string) *httptest.ResponseRecorder {
+			r := httptest.NewRequest(method, path, strings.NewReader(body))
+			if tok != "" {
+				r.Header.Set("Authorization", "Bearer "+tok)
+			}
+			r.Header.Set("Content-Type", "application/json")
+			for i := 0; i+1 < len(header); i += 2 {
+				r.Header.Set(header[i], header[i+1])
+			}
+			w := httptest.NewRecorder()
+			e.ServeHTTP(w, r)
+			return w
+		}
+		const global = "/api/addons/pins/global"
+		Expect(do(http.MethodPut, global, token, `["talk"]`).Code).To(Equal(http.StatusForbidden))
+		Expect(do(http.MethodPut, global, "", `["talk"]`).Code).To(Equal(http.StatusUnauthorized))
+		Expect(do(http.MethodGet, global, "", "").Code).To(Equal(http.StatusUnauthorized))
+		Expect(do(http.MethodGet, global, token, "").Body.String()).To(MatchJSON(`[]`), "a refused write stores nothing")
+		w := do(http.MethodPut, global, boss, `["talk"]`)
+		Expect(w.Code).To(Equal(http.StatusOK), w.Body.String())
+		Expect(do(http.MethodGet, global, token, "").Body.String()).To(MatchJSON(`["talk"]`))
+		Expect(do(http.MethodGet, "/api/addons/pins", token, "").Body.String()).To(MatchJSON(`[]`))
+
+		// A dismissal belongs to the person who makes it.
+		const dismissed = "/api/addons/pins/dismissed"
+		Expect(do(http.MethodPut, dismissed, token, `["talk"]`).Code).To(Equal(http.StatusOK))
+		Expect(do(http.MethodGet, dismissed, token, "").Body.String()).To(MatchJSON(`["talk"]`))
+		Expect(do(http.MethodGet, dismissed, boss, "").Body.String()).To(MatchJSON(`[]`))
+		Expect(do(http.MethodGet, dismissed, "", "").Code).To(Equal(http.StatusUnauthorized))
+	})
+	It("protects the new writes from another origin like the own pins", func() {
+		for _, path := range []string{"/api/addons/pins/dismissed", "/api/addons/pins/global"} {
+			r := httptest.NewRequest(http.MethodPut, path, strings.NewReader(`[]`))
+			r.Header.Set("Content-Type", "application/json")
+			r.AddCookie(&http.Cookie{Name: "session", Value: "x"})
+			r.Header.Set("Sec-Fetch-Site", "cross-site")
+			r.Header.Set("Authorization", "Bearer "+token)
+			w := httptest.NewRecorder()
+			e.ServeHTTP(w, r)
+			Expect(w.Code).To(Equal(http.StatusForbidden), path)
+		}
+	})
 	It("refuses an anonymous pins request", func() {
 		Expect(get("/api/addons/pins", false).Code).To(Equal(http.StatusUnauthorized))
 	})

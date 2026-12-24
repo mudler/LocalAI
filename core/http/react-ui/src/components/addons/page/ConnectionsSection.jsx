@@ -5,7 +5,7 @@ import Dialog from '../../Dialog'
 import Icon from '../../Icon'
 import { Button, EmptyState, StatusChip, Tag } from '../../ui'
 import { MAX_CONNECTIONS, bindingNote } from '../../../addons/delegationCalls'
-import { bindingName, destinationFields, hasDestinations, keyWords, missingDefaults, sendsByDefault } from '../../../addons/delegationModel'
+import { bindingName, destinationFields, hasDestinations, keyWords, missingDefaults, sendsByDefault, storedConnections } from '../../../addons/delegationModel'
 import { CONNECTIONS_PATH } from '../../../utils/connectionsTabs'
 import DestinationFields from './DestinationFields'
 import ResourceNote from './ResourceNote'
@@ -19,7 +19,7 @@ const DEFAULT_NOTE = 'ao-setup-default-connections'
 // it is for when the add-on says what its messages are for. An add-on that
 // does not has one connection. What no connection takes goes to LocalAI
 // notifications, when the person agrees.
-export default function ConnectionsSection({ setup, inbox }) {
+export default function ConnectionsSection({ setup, inbox, places }) {
   const { t, i18n } = useTranslation('addons')
   // The connection being edited, '' for a new one, null while closed.
   const [editing, setEditing] = useState(null)
@@ -32,6 +32,12 @@ export default function ConnectionsSection({ setup, inbox }) {
   const free = bindings.filter(b => !b.unavailable && !chosen.some(c => c.binding === b.id))
   const canAdd = several ? free.length > 0 && chosen.length < MAX_CONNECTIONS : bindings.length > 0
   const set = (connections) => setup.edit({ connections })
+  // With places, default delivery is an advanced matter. It starts open only for
+  // a person who already has a default connection that delivers.
+  const [advanced, setAdvanced] = useState(() => storedConnections(view).some(c => c.default !== false))
+  // With a place picker, the connections are about default delivery; channels
+  // are places. A person with places but no connection row is reachable.
+  const hasPlaces = Boolean(places?.data?.grants.length)
   const apply = (previous, next) => {
     if (!several) set([next])
     else if (previous) set(chosen.map(c => (c.binding === previous ? next : c)))
@@ -39,21 +45,33 @@ export default function ConnectionsSection({ setup, inbox }) {
     setEditing(null)
   }
 
-  return (
-    <section className="ao-box" aria-labelledby="ao-setup-connections" id="ao-section-connections">
-      <header className="ao-box__head">
-        <div>
-          <h3 id="ao-setup-connections" className="ao-box__title">{t('setup.connection.title')}</h3>
-          <p className="ao-note">{t(setup.asks.reminderConnection ? 'connections.noteReminders' : several ? 'connections.note' : 'connections.noteOne')}</p>
-          {view.asks?.includes('connector.notify') && <ResourceNote resource={view.resource} plain="connections.sharedDefault" named="connections.sharedDefaultNoun" id={DEFAULT_NOTE} testId="delegation-connections-default" />}
-        </div>
-        {canAdd && (
-          <Button size="sm" icon={!several && chosen.length ? 'swap' : 'plus'} disabled={busy} onClick={() => setEditing('')} data-testid="delegation-binding">
-            {t(!several && chosen.length ? 'setup.connection.change' : 'connections.add')}
-          </Button>
+  const shared = view.asks?.includes('connector.notify') && <ResourceNote resource={view.resource} plain="connections.sharedDefault" named="connections.sharedDefaultNoun" id={DEFAULT_NOTE} testId="delegation-connections-default" />
+  const add = canAdd && (
+    <Button size="sm" icon={!several && chosen.length ? 'swap' : 'plus'} disabled={busy} onClick={() => setEditing('')} data-testid="delegation-binding">
+      {t(!several && chosen.length ? 'setup.connection.change' : 'connections.add')}
+    </Button>
+  )
+
+  const body = (
+    <>
+      {places
+        ? (
+          <header className="ao-box__head">
+            <div>{shared}</div>
+            {add}
+          </header>
+        )
+        : (
+          <header className="ao-box__head">
+            <div>
+              <h3 id="ao-setup-connections" className="ao-box__title">{t('setup.connection.title')}</h3>
+              <p className="ao-note">{t(setup.asks.reminderConnection ? 'connections.noteReminders' : several ? 'connections.note' : 'connections.noteOne')}</p>
+              {shared}
+            </div>
+            {add}
+          </header>
         )}
-      </header>
-      {bindings.length === 0 && chosen.length === 0 && (
+      {!places && bindings.length === 0 && chosen.length === 0 && (
         <EmptyState
           variant="unavailable"
           title={t('setup.connection.noneTitle')}
@@ -61,7 +79,7 @@ export default function ConnectionsSection({ setup, inbox }) {
           actions={<Button size="sm" icon="plus" to={NEW_CONNECTION}>{t('setup.connection.new')}</Button>}
         />
       )}
-      {bindings.length > 0 && chosen.length === 0 && <p className="ao-note">{t(setup.asks.reminderConnection ? 'setup.connection.notChosenReminders' : 'setup.connection.notChosen')}</p>}
+      {bindings.length > 0 && chosen.length === 0 && !hasPlaces && <p className="ao-note">{t(setup.asks.reminderConnection ? 'setup.connection.notChosenReminders' : 'setup.connection.notChosen')}</p>}
       <ul className="ao-rows">
         {chosen.map(c => {
           const b = bindingOf(view, c.binding)
@@ -111,15 +129,26 @@ export default function ConnectionsSection({ setup, inbox }) {
           taken={several ? chosen.map(c => c.binding).filter(id => id !== editing) : []}
           onClose={() => setEditing(null)}
           onApply={(next) => apply(editing, next)}
+          places={places}
         />
       )}
-    </section>
+    </>
+  )
+  if (!places) return <section className="ao-box" aria-labelledby="ao-setup-connections" id="ao-section-connections">{body}</section>
+  return (
+    <details className="ao-box ao-advanced" id="ao-section-connections" data-testid="advanced" open={advanced} onToggle={(e) => setAdvanced(e.currentTarget.open)}>
+      <summary>
+        <h3 className="ao-box__title">{t('places.defaults.title')}</h3>
+        <span className="ao-note ao-block">{t('places.defaults.note')}</span>
+      </summary>
+      <div>{body}</div>
+    </details>
   )
 }
 
 // Which connection, and what it is for. For a new one nothing is ticked: the
 // person says what goes there.
-function ConnectionDialog({ view, current, taken, onApply, onClose }) {
+function ConnectionDialog({ view, current, taken, onApply, onClose, places }) {
   const { t, i18n } = useTranslation('addons')
   const purposes = view.purposes || []
   const [binding, setBinding] = useState(current?.binding || '')
@@ -179,7 +208,7 @@ function ConnectionDialog({ view, current, taken, onApply, onClose }) {
         </fieldset>
       )}
       {hasDestinations(view) && selected && !selected.unavailable && (
-        <DestinationFields binding={selected} grant={grant} onChange={patch => setGrant({ ...grant, ...patch })} />
+        <DestinationFields binding={selected} grant={grant} places={places} onChange={patch => setGrant({ ...grant, ...patch })} />
       )}
     </Dialog>
   )

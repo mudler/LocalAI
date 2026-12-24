@@ -46,7 +46,7 @@
     "agents": "Agen",
     "skills": "Skill",
     "memory": "Pengetahuan",
-    "mcpJobs": "MCP CI Jobs",
+    "mcpJobs": "Job MCP CI",
     "usage": "Penggunaan",
     "users": "Pengguna",
     "middleware": "Middleware",
@@ -67,7 +67,7 @@
     "addons": "Add-on",
     "logs": "Logs",
     "trafficModels": "Models",
-    "gpuHost": "GPU and host",
+    "gpuHost": "GPU dan host",
     "prometheus": "Prometheus",
     "chats": "Chats",
     "files": "Berkas",
@@ -88,8 +88,8 @@
   "console": {
     "automation": "Automasi",
     "training": "Pelatihan",
-    "expandNavigation": "Expand {{section}} navigation",
-    "collapseNavigation": "Collapse {{section}} navigation"
+    "expandNavigation": "Perluas navigasi {{section}}",
+    "collapseNavigation": "Ciutkan navigasi {{section}}"
   },
   "hub": {
     "status": "Status",

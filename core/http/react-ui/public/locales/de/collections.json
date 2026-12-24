@@ -11,7 +11,8 @@
     "resetCollection": "Sammlung zurücksetzen",
     "deleteCollection": "Sammlung löschen",
     "cancel": "Abbrechen",
-    "save": "Speichern"
+    "save": "Speichern",
+    "newCollection": "Neue Sammlung"
   },
   "sections": {
     "yourCollections": "Ihre Sammlungen",
@@ -22,7 +23,10 @@
     "title": "Noch keine Sammlungen",
     "text": "Mit Sammlungen organisieren Sie Dokumente in Wissensdatenbanken, die Agenten mit RAG (Retrieval-Augmented Generation) durchsuchen können. Erstellen Sie oben eine Sammlung, um zu beginnen.",
     "noPersonal": "Sie haben noch keine Sammlungen.",
-    "learn": "So funktioniert der Bereich Wissen"
+    "learn": "So funktioniert der Bereich Wissen",
+    "stepCreate": "Erstellen Sie eine Sammlung.",
+    "stepFill": "Fügen Sie Dateien oder eine Webseite hinzu.",
+    "stepAsk": "Stellen Sie eine Frage, um zu sehen, was zurückkommt, und geben Sie sie dann an einen Agenten."
   },
   "deleteDialog": {
     "title": "Sammlung löschen",
@@ -40,12 +44,28 @@
     "deleted": "Sammlung \"{{name}}\" gelöscht",
     "deleteFailed": "Löschen der Sammlung fehlgeschlagen: {{message}}",
     "reset": "Sammlung \"{{name}}\" zurückgesetzt",
-    "resetFailed": "Zurücksetzen der Sammlung fehlgeschlagen: {{message}}"
+    "resetFailed": "Zurücksetzen der Sammlung fehlgeschlagen: {{message}}",
+    "uploaded": "{{file}} hinzugefügt",
+    "sourceAdded": "Quelle hinzugefügt",
+    "sourceFailed": "Quelle konnte nicht hinzugefügt werden: {{message}}",
+    "sourceRemoved": "Quelle entfernt",
+    "sourceRemoveFailed": "Quelle konnte nicht entfernt werden: {{message}}",
+    "contentFailed": "Eintrag konnte nicht geladen werden: {{message}}",
+    "entryDeleted": "Eintrag gelöscht",
+    "entryDeleteFailed": "Eintrag konnte nicht gelöscht werden: {{message}}"
   },
   "loadFailed": "Ihre Sammlungen konnten nicht geladen werden.",
   "sources": {
     "loadFailed": "Die Webquellen konnten nicht geladen werden.",
-    "noneShared": "Keine Webquellen."
+    "noneShared": "Keine Webquellen.",
+    "title": "Web-Quellen",
+    "none": "Keine Webquellen. Fügen Sie eine URL hinzu, um eine Seite oder einen Feed in dieser Sammlung zu speichern.",
+    "every": "Aktualisiert alle {{count}} Min.",
+    "manual": "Nicht automatisch aktualisiert",
+    "updated": "Zuletzt aktualisiert {{when}}",
+    "never": "Noch nicht abgerufen",
+    "remove": "{{url}} entfernen",
+    "removeTitle": "Quelle entfernen"
   },
   "entries": {
     "loadFailed": "Die Dateien konnten nicht geladen werden.",
@@ -53,7 +73,22 @@
     "countAll_one": "{{count}} Datei",
     "countAll_other": "{{count}} Dateien",
     "countOf": "{{shown}} von {{total}} Dateien",
-    "noMatch": "Keine Datei passt."
+    "noMatch": "Keine Datei passt.",
+    "title": "Dateien",
+    "none": "Noch keine Dateien. Fügen Sie der Sammlung eine Datei oder eine Webseite hinzu.",
+    "indexing": "Indexierung...",
+    "uploadFailed": "Upload fehlgeschlagen",
+    "retry": "Erneut versuchen",
+    "dismiss": "Ausblenden",
+    "view": "{{name}} anzeigen",
+    "viewTitle": "Inhalt anzeigen",
+    "delete": "{{name}} löschen",
+    "deleteTitle": "Eintrag löschen",
+    "chunks": "{{count}} Abschnitte",
+    "close": "Schließen",
+    "empty": "(leer)",
+    "noContent": "Kein Inhalt verfügbar.",
+    "adding": "Dateien hinzufügen"
   },
   "starting": {
     "title": "Wissen startet.",
@@ -74,7 +109,12 @@
     "hybridHint": "Sie findet Textstellen nach Bedeutung und nach genauen Wörtern."
   },
   "pane": {
-    "addFile": "Datei hinzufügen"
+    "addFile": "Datei hinzufügen",
+    "back": "Alle Sammlungen",
+    "pick": "Wählen Sie eine Sammlung aus, um sie zu durchsuchen, Inhalte hinzuzufügen oder zu sehen, wer sie verwendet.",
+    "counts": "{{files}} Dateien, {{sources}} Web-Quellen",
+    "failed": "{{count}} fehlgeschlagen",
+    "addSource": "Quelle hinzufügen"
   },
   "share": {
     "label": "Teilen",
@@ -105,9 +145,54 @@
     "countAll_one": "{{count}} Sammlung",
     "countAll_other": "{{count}} Sammlungen",
     "countOf": "{{shown}} von {{total}} Sammlungen",
-    "menu": "Aktionen für {{name}}"
+    "menu": "Aktionen für {{name}}",
+    "label": "Sammlungen"
   },
   "menu": {
     "try": "Eine Frage ausprobieren"
+  },
+  "newLabel": "Neuer Name der Sammlung",
+  "filter": {
+    "label": "Sammlungen filtern",
+    "placeholder": "Sammlungen filtern",
+    "show": "Anzeigen",
+    "all": "Alle",
+    "used": "Verwendet",
+    "unused": "Noch nicht verwendet",
+    "none": "Keine passende Sammlung."
+  },
+  "add": {
+    "file": "Eine Datei",
+    "upload": "Hochladen",
+    "url": "Eine Webseite oder einen Feed",
+    "interval": "Aktualisierung alle",
+    "intervalPlaceholder": "Minuten",
+    "addUrl": "URL hinzufügen"
+  },
+  "ask": {
+    "title": "Eine Frage ausprobieren",
+    "label": "Frage an diese Sammlung stellen",
+    "placeholder": "Frage stellen",
+    "search": "Suchen",
+    "alone": "Wird ausschließlich für diese Sammlung ausgeführt. Dabei kommen weder Chat noch Modell oder Agent zum Einsatz.",
+    "tune": "Suche anpassen",
+    "max": "Zurückzugebende Passagen",
+    "none": "Es kam nichts zurück für diese Frage.",
+    "ranked": "{{count}} Passagen, nach Ähnlichkeit sortiert"
+  },
+  "removeSource": {
+    "title": "Quelle entfernen",
+    "message": "Diese Quelle entfernen? Was sie hinzugefügt hat, bleibt erhalten, bis Sie den Eintrag löschen.",
+    "confirm": "Entfernen"
+  },
+  "deleteEntry": {
+    "title": "Eintrag löschen",
+    "message": "Möchten Sie diesen Eintrag wirklich löschen?",
+    "confirm": "Löschen"
+  },
+  "api": {
+    "title": "Index, API und Datenschutz",
+    "index": "Dateien werden beim Hinzufügen in Passagen aufgeteilt und indexiert. Eine Frage wird nach Ähnlichkeit mit Passagen abgeglichen, und jede Passage wird mit einem Wert zurückgegeben.",
+    "privacy": "Hochgeladene Dateien verbleiben auf diesem Server. Eine Web-Quelle wird von der angegebenen Adresse im eingestellten Intervall abgerufen."
   }
 }

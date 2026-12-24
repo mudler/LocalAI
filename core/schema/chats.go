@@ -344,9 +344,12 @@ type ChatsAgentWrite struct {
 	Addons       []string `json:"addons,omitempty"`
 	Collections  []string `json:"collections,omitempty"`
 	Skills       []string `json:"skills,omitempty"`
-	// Plugins are the install IDs of the plugins the agent may use.
+	// Plugins are the install IDs of the plugins the agent may use. A write
+	// without them keeps the stored ones; an empty list clears them.
 	Plugins []string `json:"plugins,omitempty"`
-	Network string   `json:"network,omitempty"`
+	// Network is the network preset (see ChatsAgent). A write without it keeps
+	// the stored one; "off" or an empty string turns the network off.
+	Network string `json:"network,omitempty"`
 	// ProjectID makes the agent a project agent. It is read on create only: it
 	// must be one of your own active projects (404 for an unknown or foreign
 	// one, 400 for an archived one). A write to an existing agent may leave it
@@ -360,7 +363,7 @@ type ChatsAgentWrite struct {
 	Gives []ChatsAgentPort `json:"gives,omitempty"`
 	// SandboxProfile is the sandbox profile of the agent (see ChatsAgent).
 	// A profile ID, or empty for the default; a value that is not a profile ID
-	// is 400.
+	// is 400. A write without it keeps the stored one.
 	SandboxProfile string `json:"sandbox_profile,omitempty"`
 	// RunsAtOnce is the limit of runs at once (see ChatsAgent). A write
 	// without it keeps the stored limit; 0 removes the limit; a number from 1
@@ -3179,6 +3182,10 @@ type ChatsBrowserImport struct {
 // agents_only keeps it out of chats without an agent: only a saved agent that
 // names it uses its tools.
 type ChatsMCPConnector struct {
+	OAuth           *ChatsConnectorOAuth `json:"oauth,omitempty"`
+	ClientID        string               `json:"client_id,omitempty"`
+	RequestedScopes string               `json:"requested_scopes,omitempty"`
+
 	ID         string    `json:"id"`
 	Name       string    `json:"name"`
 	Transport  string    `json:"transport"` // http or stdio
@@ -3204,6 +3211,10 @@ type ChatsMCPConnector struct {
 // clears it. enabled and agents_only are replaced by every write: left out, they
 // are false.
 type ChatsMCPConnectorWrite struct {
+	OAuth           *bool  `json:"oauth,omitempty"`
+	ClientID        string `json:"client_id,omitempty"`
+	RequestedScopes string `json:"requested_scopes,omitempty"`
+
 	Name       string             `json:"name"`
 	Transport  string             `json:"transport"`
 	URL        string             `json:"url,omitempty"`

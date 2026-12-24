@@ -14,6 +14,7 @@ test.describe('Server unreachable', () => {
     const box = page.getByTestId('auth-unreachable')
     await expect(box).toBeVisible()
     await expect(box.getByText('Cannot reach the server')).toBeVisible()
+    await expect(page.locator('.page-loading__ripple')).toHaveCount(0)
     // Not read as "auth is off": no navigation and no admin pages.
     await expect(page.locator('.sidebar-nav')).toHaveCount(0)
     await expect(page.getByTestId('backends')).toHaveCount(0)

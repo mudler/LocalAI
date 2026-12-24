@@ -211,3 +211,14 @@ test('tools counts: an add-on that waits for a connection is not counted as on',
   const addons = [{ id: 'tracker', off: false, needs_connection: true }, { id: 'office', off: false }]
   assert.deepEqual(toolsCounts({ addons }), { on: 1, total: 2, mcp: 0 })
 })
+
+test('OAuth replaces static credentials and invalidates old checks on disconnect', () => {
+  const c = { name: 'Mail', url: 'https://mail.example/mcp', transport: 'http', has_token: true, has_headers: true }
+  const form = formOf(c)
+  const oauth = { ...form, oauth: true, client_id: ' mail ', requested_scopes: ' read ', token: 'hidden' }
+  assert.notEqual(formFingerprint(form), formFingerprint(oauth))
+  assert.deepEqual(mcpPayload(oauth), { name: 'Mail', url: c.url, transport: 'http', oauth: true, client_id: 'mail', requested_scopes: 'read', enabled: false, agents_only: false, token: '', headers: {} })
+  const linked = { ...c, oauth: { state: 'connected' } }
+  assert.equal(mcpPayload({ ...formOf(linked), oauth: false }).oauth, false)
+  assert.notEqual(connectorSig(linked), connectorSig({ ...linked, oauth: { state: 'not_connected' } }))
+})

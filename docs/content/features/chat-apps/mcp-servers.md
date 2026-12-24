@@ -32,7 +32,8 @@ A side sheet opens:
 2. Give it a name (unique among your connectors) and an address. The sheet
    checks the address as you type: it must start with `http://` or `https://`
    and must not hold a user name or password.
-3. Under **Sign-in**, add a bearer token or other headers if the server asks for
+3. Under **Sign-in**, choose [OAuth 2.0](#oauth-sign-in) to sign in at the provider,
+   or add a bearer token or other headers if the server asks for
    a key. Secret fields are masked; the eye button shows what you typed. They
    are stored encrypted on the server and never shown again.
 4. **Save and test** saves the connector switched off, then connects with what
@@ -91,8 +92,52 @@ reason.
 | `http` | A remote server. Streamable HTTP is tried first and the legacy SSE transport is the fall back. The address must be `http` or `https`, with no user name or password in it. |
 | `stdio` | A command run on the host of the frontend, with `command`, `args` and `env`. Administrators only, and refused in distributed mode. |
 
-OAuth sign-in for remote servers is not supported: use a token or a header.
 A tool of a connector can have an interactive page; see [MCP Apps](#mcp-apps).
+
+### OAuth sign-in
+
+For a personal Streamable HTTP server, enter its HTTPS address without a query
+or fragment. Select **OAuth 2.0**. Leave the client ID and scopes blank for
+automatic setup. If the provider gave you a public client ID, enter it here.
+To request specific permissions, enter the provider's scope names separated
+by spaces. Saving with OAuth replaces any bearer token and custom headers.
+
+1. Choose **Connect**. LocalAI saves the connector switched off, discovers the
+   provider and opens its sign-in page in the same tab.
+2. Check the provider's address and requested permissions before you approve.
+   Sign in there. The provider sends your browser back to LocalAI.
+3. LocalAI lists the tools and shows the granted permissions in the details
+   pane. Turn the connector on when you want chats or agents to use it.
+
+LocalAI uses the authorization code flow with PKCE (S256). It prefers a
+supplied public client ID, then an HTTPS client metadata document at
+`/.well-known/localai-mcp-client.json`, then dynamic registration. A provider
+that fetches the document needs to reach that URL. If you register a client
+manually, select a public client without a secret and register the exact
+callback address, including any proxy path prefix. For example,
+`https://localai.example/api/chats/mcp-connectors/oauth/callback`.
+Set `LOCALAI_BASE_URL` to the public HTTPS origin or configure a trusted
+reverse proxy. HTTP is accepted for loopback development. The private address
+policy also applies to discovery and token requests.
+
+LocalAI encrypts the login and refresh tokens in the connector store. It
+refreshes access on demand and asks you to reconnect if the grant expires
+without a usable refresh token. If a tool needs additional permissions, edit
+the scopes and connect again. LocalAI never automatically repeats a tool call
+after an authorization failure. **Disconnect** switches the connector off,
+removes the local login and requests revocation when supported. Switching
+the connector off alone keeps the login.
+
+For an API integration, create the connector with `"oauth": true` and optional
+`client_id` and `requested_scopes` strings. Send
+`POST /api/chats/mcp-connectors/{id}/oauth/start` from the signed-in browser,
+retain its HttpOnly cookie and navigate to the returned `authorize_url`.
+The callback needs the same user and browser. A new start replaces a pending
+login, which expires after ten minutes. Read the connector's `oauth.state`
+and `oauth.scopes` after the redirect. Use
+`POST /api/chats/mcp-connectors/{id}/oauth/disconnect` to disconnect.
+The response's `revoked` flag indicates whether the provider confirmed
+revocation.
 
 ### Secrets
 

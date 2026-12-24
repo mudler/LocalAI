@@ -307,6 +307,10 @@
           "label": "Plano de fundo do chat",
           "help": "Uma cor, um gradiente ou uma imagem dos seus arquivos atrás dos seus chats. As outras páginas não mudam."
         },
+        "pageBackground": {
+          "label": "Outras páginas",
+          "help": "Em todas as páginas, exceto no início e no chat."
+        },
         "look": {
           "label": "Visual",
           "help": "Fonte, cantos, mensagens e código, de listas fixas."
@@ -329,7 +333,12 @@
     "details": "Detalhes",
     "bg": {
       "kind": "Tipo de plano de fundo",
+      "shape": "Forma",
+      "linear": "Linear",
+      "radial": "Radial",
+      "grain": "Granulação {{n}}%",
       "kinds": {
+        "theme": "Tema",
         "none": "Nenhum",
         "color": "Cor",
         "gradient": "Gradiente",
@@ -391,7 +400,8 @@
         "group": "grupo",
         "page": "página",
         "chat": "chat",
-        "url": "link"
+        "url": "link",
+        "addon": "complemento"
       },
       "add": {
         "page": "Página",
@@ -713,7 +723,11 @@
   "tabs": {
     "shared": "Compartilhado",
     "trashCount_one": "{{count}} item na Lixeira",
-    "trashCount_other": "{{count}} itens na Lixeira"
+    "trashCount_other": "{{count}} itens na Lixeira",
+    "label": "Visualizações",
+    "files": "Arquivos",
+    "trash": "Lixeira",
+    "history": "Histórico"
   },
   "trash": {
     "loadMore": "Carregar mais",
@@ -818,10 +832,8 @@
     "textOnly": "Prévia do texto, sem formatação.",
     "truncated": "O texto foi cortado.",
     "noText": "Este arquivo não tem texto para mostrar.",
-    "slide": "Slide {{n}}",
+    "slide": "slide {{n}}",
     "notes": "Anotações do apresentador",
-    "pdfTitle": "PDF {{name}}",
-    "pdfFallback": "Se o PDF não aparecer aqui, baixe-o.",
     "htmlTitle": "Prévia de {{name}}",
     "imageFailed": "Não foi possível mostrar a imagem.",
     "zoomIn": "Mostrar em tamanho real",
@@ -834,7 +846,8 @@
     "officeTooLarge": "Este arquivo tem mais de {{size}} e é grande demais para ser desenhado, então o texto é mostrado.",
     "slideOf": "Slide {{n}} de {{total}}",
     "prevSlide": "Slide anterior",
-    "nextSlide": "Próximo slide"
+    "nextSlide": "Próximo slide",
+    "expand": "Tela cheia"
   },
   "managed": {
     "group": "Gerenciado pelo LocalAI",
@@ -981,7 +994,9 @@
     "everywhere": "Pesquisar “{{query}}” em todos os arquivos",
     "everywhereShort": "Pesquisar em todos os arquivos",
     "noMatch": "Nada nesta pasta corresponde a “{{query}}”.",
-    "clear": "Limpar o filtro"
+    "clear": "Limpar o filtro",
+    "label": "Pesquise seus arquivos",
+    "none": "Nada encontrado."
   },
   "emptyHome": {
     "title": "Seus arquivos ficam aqui"
@@ -1318,5 +1333,20 @@
   "projectMark": {
     "open": "Abrir o projeto {{name}}"
   },
-  "extracting": "Extraindo…"
+  "extracting": "Extraindo…",
+  "title": "Arquivos",
+  "home": "Início",
+  "breadcrumb": "Caminho da pasta",
+  "upload": "Enviar",
+  "newFolder": "Nova pasta",
+  "folderName": "Nome da pasta",
+  "download": "Baixar",
+  "rename": "Renomear",
+  "delete": "Mover para a Lixeira",
+  "dismiss": "Dispensar",
+  "history": {
+    "empty": "Nenhuma alteração ainda.",
+    "undo": "Desfazer",
+    "agent": "chat"
+  }
 }

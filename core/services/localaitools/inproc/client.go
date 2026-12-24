@@ -677,6 +677,7 @@ func (c *Client) InstallBackend(ctx context.Context, req localaitools.InstallBac
 	if req.BackendName == "" {
 		return "", errors.New("backend_name is required")
 	}
+	req.BackendName = model.ResolveBrandName(req.BackendName)
 	if c.AppConfig.DisableBackendInstall {
 		return "", fmt.Errorf("%w: %s", gallery.ErrBackendInstallDisabled, req.BackendName)
 	}
@@ -770,6 +771,7 @@ func (c *Client) InstallLibraryBackend(ctx context.Context, req localaitools.Ins
 }
 
 func (c *Client) UpgradeBackend(ctx context.Context, name string) (string, error) {
+	name = model.ResolveBrandName(name)
 	if name == "" {
 		return "", errors.New("name is required")
 	}

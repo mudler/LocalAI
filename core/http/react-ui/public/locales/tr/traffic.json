@@ -310,7 +310,7 @@
     "id": "İz kimliği",
     "user": "Kullanıcı",
     "clientIp": "İstemci IP'si",
-    "userAgent": "User Agent",
+    "userAgent": "Kullanıcı Aracı",
     "model": "Model",
     "logs": "Backend günlüklerini gör",
     "moreModel": "{{model}} için daha fazlası"

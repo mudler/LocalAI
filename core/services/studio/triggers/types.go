@@ -132,6 +132,12 @@ type Trigger struct {
 	// package only stores them.
 	SourceChatID string
 	Model        string
+	// ByOther says that somebody other than the owner set the trigger up, or
+	// wrote its prompt, from a chat of a messaging app, and ByName is what the
+	// platform calls them. The runs are theirs. The host sets both; the
+	// package only stores them.
+	ByOther bool
+	ByName  string
 	// Proposed marks a trigger that a model proposed in a chat and its owner has
 	// not confirmed. It is never enabled, so it never runs; confirming it clears
 	// the mark and switches it on. The package only stores the mark.

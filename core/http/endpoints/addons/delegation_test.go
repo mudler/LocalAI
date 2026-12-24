@@ -188,6 +188,24 @@ var _ = Describe("the delegation routes", func() {
 		Expect(found).To(BeFalse())
 	})
 
+	It("keeps the granted places through a save that clears everything, until a revoke", func() {
+		_, err := store.ChangePlaces(context.Background(), owner, "notes", time.Now(), func([]delegations.Connection) ([]delegations.Connection, error) {
+			return []delegations.Connection{{Binding: "mine", Places: []delegations.GrantedPlace{{Chat: "C9"}}}}, nil
+		})
+		Expect(err).NotTo(HaveOccurred())
+		code, out, body := req(http.MethodPut, "notes", `{}`)
+		Expect(code).To(Equal(200), body)
+		Expect(out.Delegation).NotTo(BeEmpty())
+		d, _, err := store.Get(context.Background(), owner, "notes")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(d.Places()).To(HaveLen(1))
+
+		code, _, body = req(http.MethodDelete, "notes", "")
+		Expect(code).To(Equal(200), body)
+		_, found, _ := store.Get(context.Background(), owner, "notes")
+		Expect(found).To(BeFalse())
+	})
+
 	DescribeTable("refuses a choice that is not the caller's to give, and stores nothing",
 		func(id, body string) {
 			code, _, b := req(http.MethodPut, id, body)

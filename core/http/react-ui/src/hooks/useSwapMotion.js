@@ -1,11 +1,5 @@
+import { reducedMotion } from '../utils/motion'
 import { useLayoutEffect, useRef } from 'react'
-
-const EASE = 'cubic-bezier(0.65, 0, 0.35, 1)' // --ease-in-out
-
-function tokenMs(name, fallback) {
-  const v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name))
-  return Number.isFinite(v) ? v : fallback
-}
 
 // useSwapMotion moves two rows of a list to their new places when "Move up"
 // or "Move down" swaps them: each row starts where the other was and slides
@@ -38,13 +32,14 @@ export function useSwapMotion(deps) {
       if (target && !target.disabled) target.focus({ preventScroll: true })
       else rows[p.to].querySelector('button:not(:disabled)')?.focus({ preventScroll: true })
     }
-    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    if (reduce || typeof rows[p.to].animate !== 'function') return
-    const duration = tokenMs('--dur-base', 200)
+    if (reducedMotion() || typeof rows[p.to].animate !== 'function') return
+    const tokens = getComputedStyle(document.documentElement)
+    const easing = tokens.getPropertyValue('--ease-in-out').trim() || 'ease-in-out'
+    const duration = parseFloat(tokens.getPropertyValue('--dur-base')) || 200
     // The moved item is lifted a little (scale 1.02) and settles as it lands.
     const slide = (el, dy, lift) => el.animate(
       [{ transform: `translateY(${dy}px) scale(${lift})` }, { transform: 'translateY(0) scale(1)' }],
-      { duration, easing: EASE },
+      { duration, easing },
     )
     slide(rows[p.to], p.a - p.b, 1.02)
     slide(rows[p.from], p.b - p.a, 1)

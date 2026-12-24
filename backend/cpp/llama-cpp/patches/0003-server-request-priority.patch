@@ -4,7 +4,7 @@ Adapted-by: Ettore Di Giacinto <mudler@localai.io> (the server sources only, on 
 
 Backport of ggml-org/llama.cpp#32219 ("server: add request priority"),
 server sources only. server_task::priority (higher is served first) and the
-deferred-queue pick by priority. LocalAI sets the priority from
+deferred-queue order by priority (stable sort in pop_deferred_tasks). LocalAI sets the priority from
 PredictOptions.Priority. Drop this patch when the pin contains #32219.
 
 diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
@@ -20,63 +20,41 @@ index 49fa90858..a06ac5cab 100644
  
              // OAI-compat
 diff --git a/tools/server/server-queue.cpp b/tools/server/server-queue.cpp
-index d5975c815..ee7f9e733 100644
+index 1275b8b..3494920 100644
 --- a/tools/server/server-queue.cpp
 +++ b/tools/server/server-queue.cpp
-@@ -89,25 +89,23 @@ int server_queue::get_new_id() {
- 
- void server_queue::pop_deferred_task(int id_slot) {
+@@ -92,12 +92,13 @@ void server_queue::pop_deferred_tasks(int id_slot) {
      std::unique_lock<std::mutex> lock(mutex_tasks);
--    if (!queue_tasks_deferred.empty()) {
--        // try to find a task that uses the specified slot
--        bool found = false;
--        for (auto it = queue_tasks_deferred.begin(); it != queue_tasks_deferred.end(); ++it) {
--            if (it->id_slot == id_slot) {
--                QUE_DBG("pop deferred task (use slot %d), id_task = %d\n", id_slot, it->id);
--                queue_tasks.emplace_front(std::move(*it));
--                queue_tasks_deferred.erase(it);
--                found = true;
--                break;
--            }
-+    // pick the highest priority task that can use this slot, then prefer the one pinned to it, then the oldest
-+    auto best = queue_tasks_deferred.end();
-+    for (auto it = queue_tasks_deferred.begin(); it != queue_tasks_deferred.end(); ++it) {
-+        if (it->id_slot != -1 && it->id_slot != id_slot) {
-+            continue;
-         }
--        // if not tasks found using the slot, just pop the first deferred task (default behavior)
--        if (!found) {
--            QUE_DBG("pop deferred task, id_task = %d\n", queue_tasks_deferred.front().id);
--            queue_tasks.emplace_front(std::move(queue_tasks_deferred.front()));
--            queue_tasks_deferred.pop_front();
-+        if (best == queue_tasks_deferred.end() ||
-+                it->priority > best->priority ||
-+                (it->priority == best->priority && it->id_slot == id_slot && best->id_slot != id_slot)) {
-+            best = it;
-         }
-     }
-+    if (best != queue_tasks_deferred.end()) {
-+        QUE_DBG("pop deferred task (slot %d), id_task = %d, priority = %d\n", id_slot, best->id, best->priority);
-+        queue_tasks.emplace_front(std::move(*best));
-+        queue_tasks_deferred.erase(best);
-+    }
-     time_last_task = ggml_time_ms();
-     condition_tasks.notify_one();
- }
+     QUE_DBG("pop %zu deferred tasks, id_slot = %d\n", queue_tasks_deferred.size(), id_slot);
+ 
+-    const auto it = std::find_if(queue_tasks_deferred.begin(), queue_tasks_deferred.end(), [&](const server_task & task) {
+-        return task.id_slot == id_slot;
++    // highest priority first, then the task that asks for this slot, then the oldest (stable)
++    std::stable_sort(queue_tasks_deferred.begin(), queue_tasks_deferred.end(), [&](const server_task & a, const server_task & b) {
++        if (a.priority != b.priority) {
++            return a.priority > b.priority;
++        }
++        return a.id_slot == id_slot && b.id_slot != id_slot;
+     });
+-    if (it != queue_tasks_deferred.end()) {
+-        std::rotate(queue_tasks_deferred.begin(), it, std::next(it));
+-    }
+ 
+     queue_tasks.insert(queue_tasks.begin(),
+             std::make_move_iterator(queue_tasks_deferred.begin()),
 diff --git a/tools/server/server-queue.h b/tools/server/server-queue.h
-index c788b8045..9a5f5c27e 100644
+index 2e3f628..1ca9e22 100644
 --- a/tools/server/server-queue.h
 +++ b/tools/server/server-queue.h
-@@ -63,7 +63,8 @@ public:
+@@ -63,7 +63,7 @@ public:
      int get_new_id();
  
-     // Call when the state of one slot is changed, it will move one task from deferred to main queue
--    // prioritize tasks that use the specified slot (otherwise, pop the first deferred task)
-+    // pick the highest priority task that can run on the specified slot (not pinned to another slot),
-+    // then prefer one pinned to this slot, then the oldest
-     void pop_deferred_task(int id_slot);
+     // Call when the state of one slot is changed, it will move all the deferred tasks to the front of the main queue
+-    // the first task that asks for the specified slot goes first, the others keep their order
++    // the highest priority task goes first, then the one that asks for the specified slot, the others keep their order
+     // the tasks that still cannot start are deferred again in the same order
+     void pop_deferred_tasks(int id_slot);
  
-     // if sleeping, request exiting sleep state and wait until it is done
 diff --git a/tools/server/server-task.h b/tools/server/server-task.h
 index 430ec445c..14bd28fe3 100644
 --- a/tools/server/server-task.h

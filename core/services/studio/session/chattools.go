@@ -312,7 +312,17 @@ func (c *Chat) applyChatTools(ctx context.Context, message string) (note string,
 		return "", false, nil
 	}
 	note = oneLine(tt.Note)
+	var tools []Tool
 	if err == nil {
+		tools = acceptHostTools(tt.Tools, c.m.log, c.id, c.m.o.Sandbox != nil)
+		if check := c.m.o.CheckTools; check != nil {
+			c.mu.Lock()
+			model, size := c.rec.Model, c.rec.Settings.ContextSize
+			c.mu.Unlock()
+			if err := check(model, size, tools); err != nil {
+				return "", false, err
+			}
+		}
 		c.hostMu.Lock()
 		c.turnBlock = capContext(tt.Context)
 		if tt.Files != c.filesSeen {
@@ -325,7 +335,6 @@ func (c *Chat) applyChatTools(ctx context.Context, message string) (note string,
 		}
 		c.hostMu.Unlock()
 	}
-	var tools []Tool
 	prompt := ""
 	if err != nil {
 		if mandatoryChatToolsError(err) {
@@ -334,7 +343,6 @@ func (c *Chat) applyChatTools(ctx context.Context, message string) (note string,
 		c.m.log.Warn("session: ChatTools failed; the turn runs with the sandbox tools", "chat", c.id, "error", err)
 		note = noteChatToolsFailed
 	} else {
-		tools = acceptHostTools(tt.Tools, c.m.log, c.id, c.m.o.Sandbox != nil)
 		var workNote string
 		prompt, workNote = c.turnPrompt(ctx, tt, true)
 		if workNote != "" {

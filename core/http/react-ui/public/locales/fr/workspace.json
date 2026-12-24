@@ -307,6 +307,10 @@
           "label": "Arrière-plan des conversations",
           "help": "Une couleur, un dégradé ou une image de vos fichiers derrière vos conversations. Les autres pages ne changent pas."
         },
+        "pageBackground": {
+          "label": "Autres pages",
+          "help": "Partout sauf sur l’accueil et dans les discussions."
+        },
         "look": {
           "label": "Style",
           "help": "Police, coins, messages et code, à partir de listes fixes."
@@ -329,7 +333,12 @@
     "details": "Détails",
     "bg": {
       "kind": "Type d'arrière-plan",
+      "shape": "Forme",
+      "linear": "Linéaire",
+      "radial": "Radial",
+      "grain": "Grain {{n}} %",
       "kinds": {
+        "theme": "Thème",
         "none": "Aucun",
         "color": "Couleur",
         "gradient": "Dégradé",
@@ -391,7 +400,8 @@
         "group": "groupe",
         "page": "page",
         "chat": "chat",
-        "url": "lien"
+        "url": "lien",
+        "addon": "extension"
       },
       "add": {
         "page": "Page",
@@ -713,7 +723,11 @@
   "tabs": {
     "shared": "Partagé",
     "trashCount_one": "{{count}} élément dans la Corbeille",
-    "trashCount_other": "{{count}} éléments dans la Corbeille"
+    "trashCount_other": "{{count}} éléments dans la Corbeille",
+    "label": "Vues",
+    "files": "Fichiers",
+    "trash": "Corbeille",
+    "history": "Historique"
   },
   "trash": {
     "loadMore": "Charger plus",
@@ -820,8 +834,6 @@
     "noText": "Ce fichier ne contient pas de texte à afficher.",
     "slide": "Diapositive {{n}}",
     "notes": "Notes de l’orateur",
-    "pdfTitle": "PDF {{name}}",
-    "pdfFallback": "Si le PDF ne s’affiche pas ici, téléchargez-le.",
     "htmlTitle": "Aperçu de {{name}}",
     "imageFailed": "L’image n’a pas pu être affichée.",
     "zoomIn": "Afficher en taille réelle",
@@ -834,7 +846,8 @@
     "officeTooLarge": "Ce fichier dépasse {{size}} et est trop volumineux pour être dessiné, le texte est affiché à la place.",
     "slideOf": "Diapositive {{n}} sur {{total}}",
     "prevSlide": "Diapositive précédente",
-    "nextSlide": "Diapositive suivante"
+    "nextSlide": "Diapositive suivante",
+    "expand": "Plein écran"
   },
   "managed": {
     "group": "Géré par LocalAI",
@@ -981,7 +994,9 @@
     "everywhere": "Rechercher « {{query}} » dans tous les fichiers",
     "everywhereShort": "Rechercher dans tous les fichiers",
     "noMatch": "Rien dans ce dossier ne correspond à « {{query}} ».",
-    "clear": "Effacer le filtre"
+    "clear": "Effacer le filtre",
+    "label": "Recherchez dans vos fichiers",
+    "none": "Rien trouvé."
   },
   "emptyHome": {
     "title": "Vos fichiers sont ici"
@@ -1318,5 +1333,20 @@
   "projectMark": {
     "open": "Ouvrir le projet {{name}}"
   },
-  "extracting": "Extraction en cours…"
+  "extracting": "Extraction en cours…",
+  "title": "Fichiers",
+  "home": "Accueil",
+  "breadcrumb": "Chemin du dossier",
+  "upload": "Téléverser",
+  "newFolder": "Nouveau dossier",
+  "folderName": "Nom du dossier",
+  "download": "Télécharger",
+  "rename": "Renommer",
+  "delete": "Mettre à la corbeille",
+  "dismiss": "Ignorer",
+  "history": {
+    "empty": "Aucun changement pour l'instant.",
+    "undo": "Annuler",
+    "agent": "chat"
+  }
 }

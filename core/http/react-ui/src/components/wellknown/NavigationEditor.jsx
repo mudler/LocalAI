@@ -10,12 +10,14 @@ import { useNavLinks } from '../../hooks/useNavConfig'
 import { usePages } from '../../hooks/usePages'
 import { useSharedPages } from '../../hooks/useSharedPages'
 import { useNavigation } from '../../context/NavigationContext'
+import { useAddonPinLinks } from '../../hooks/useAddonPinLinks'
+import { AddonPinIcon } from '../AddonPinLink'
 import { useAuth } from '../../context/AuthContext'
 import { chatsApi } from '../../utils/api'
 import { SIDEBAR_BOTTOM_IDS, navBuiltins, primaryDestinations, visiblePrimary } from '../../utils/navigationModel'
 import {
-  NAV_ALWAYS_SHOWN, NAV_LIMITS, canAdd, cleanRows, editorRows, defaultRows, itemKey, itemKind, mergeNav, rowKind, navUrlOk,
-  readItems, rename, sections, setHidden, withGroup, withLink,
+  NAV_ALWAYS_SHOWN, NAV_LIMITS, canAdd, cleanRows, editorRows, defaultRows, fileItems, nextListed, pruneAddonRows, itemKey, itemKind, mergeNav, rowKind, navUrlOk,
+  placePins, readItems, rename, sections, setHidden, withGroup, withLink,
 } from '../../utils/nav'
 import { move, parseSource, sourceText, wellKnownProblem, WELL_KNOWN_FILES } from '../../utils/wellKnown'
 import './wellKnown.css'
@@ -29,14 +31,17 @@ const withUids = (rows) => rows.map(r => (r._uid ? r : { ...r, _uid: ++uid }))
 const BUILTIN = new Map(navBuiltins.map(b => [b.id, b]))
 const MAX_TRIES = 3
 
+// The name of a pinned add-on without one of its own.
+const addonTitle = (link, t) => (link.titleKey ? t(link.titleKey) : link.title)
+
 // The sidebar as the Navigation editor draws it: the same sections the real
 // sidebar draws, with the fixed entries around them.
-function Preview({ rows, untouched, available, links }) {
+function Preview({ rows, untouched, available, links, pins, pinById }) {
   const { t } = useTranslation('nav')
   // Without a list of its own the sidebar keeps Models at the bottom.
   const bottom = untouched ? SIDEBAR_BOTTOM_IDS.filter(id => available.has(id)) : []
   const shown = rows.filter(r => itemKind(r) !== '' && !(untouched && SIDEBAR_BOTTOM_IDS.includes(r.id)))
-  const secs = sections(shown, { available: new Set([...available].filter(id => !bottom.includes(id))), linkStatus: links.status })
+  const secs = sections(shown, { available: new Set([...available].filter(id => !bottom.includes(id))), linkStatus: links.status, pins })
   const name = (e) => e.label || t(BUILTIN.get(e.id).labelKey)
   return (
     <aside className="nv-prev" aria-label={t('wellKnown.nav.preview', { ns: 'workspace' })} data-testid="nav-preview">
@@ -45,13 +50,18 @@ function Preview({ rows, untouched, available, links }) {
         {secs.map(sec => (
           <div key={sec.key} className="nv-prev__sec">
             {sec.group && <div className="nv-prev__group" data-testid="nav-preview-group">{sec.group}</div>}
-            {sec.entries.map(e => (
+            {sec.entries.map(e => (e.kind === 'addon' ? (
+              <div key={e.key} className="nv-prev__item" data-testid="nav-preview-item">
+                <AddonPinIcon link={pinById.get(e.id)} className="nv-row__icon" />
+                <span>{e.label || addonTitle(pinById.get(e.id), t)}</span>
+              </div>
+            ) : (
               <div key={e.key} className="nv-prev__item" data-testid="nav-preview-item">
                 <Icon name={e.kind === 'builtin' ? BUILTIN.get(e.id).icon : links.icon(e.item)} />
                 <span>{e.kind === 'builtin' ? name(e) : (links.title(e.item) || t('untitledChat'))}</span>
                 {e.kind === 'link' && e.item.type === 'url' && <Icon name="external-link" className="nv-prev__ext" />}
               </div>
-            ))}
+            )))}
           </div>
         ))}
         <div className="nv-prev__sec nv-prev__fixed">
@@ -158,7 +168,14 @@ export default function NavigationEditor() {
   const ctx = useOutletContext() || {}
   const featureMap = ctx.features
   const { isAdmin, hasFeature } = useAuth()
-  const { builtin } = useNavigation()
+  const { builtin, effectiveIds, read } = useNavigation()
+  // Which add-ons are pinned, for what a save may drop; null while unknown.
+  const pinned = read.pinIds && read.globalIds && read.dismissedIds ? effectiveIds : null
+  // The pinned add-ons, each with a row. A row of an add-on that is not pinned
+  // stays in the file and is not listed.
+  const { links: pinLinks, ids: pins } = useAddonPinLinks(featureMap?.addons !== false)
+  const pinById = useMemo(() => new Map(pinLinks.map(l => [l.id, l])), [pinLinks])
+  const listed = (r) => r.addon === undefined || pinById.has(r.addon)
   const wk = useWellKnown('nav')
   const { doc } = wk
   const [rows, setRows] = useState(null)
@@ -181,11 +198,17 @@ export default function NavigationEditor() {
   useEffect(() => {
     if (!doc || dirty) return
     base.current = { data: doc.data || {}, version: doc.version ?? 0 }
-    const e = editorRows(readItems(doc.data), titles)
+    const e = editorRows(readItems(doc.data), titles, pins)
     setRows(withUids(e.rows))
     setExtras(e.extras)
     setSource(sourceText(doc.data))
-  }, [doc, dirty, titles])
+  }, [doc, dirty, titles, pins])
+
+  // A pin read while the person is editing gets its row too.
+  useEffect(() => {
+    if (!dirty) return
+    setRows(r => (r ? withUids(placePins(r, pins)) : r))
+  }, [pins]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (focusRow.current === null) return
@@ -207,6 +230,7 @@ export default function NavigationEditor() {
 
   const edit = (next) => { setRows(withUids(next)); setDirty(true); setReset(false); setProblem(null); setSavedAt(false) }
   const moveRow = (i, j) => { if (j >= 0 && j < rows.length) edit(move(rows, i, j)) }
+  const next = (i, delta) => nextListed(rows, i, delta, listed)
 
   const doSave = async () => {
     setBusy(true)
@@ -218,13 +242,13 @@ export default function NavigationEditor() {
         if (parsed.error) { setProblem({ message: t(`wellKnown.source.${parsed.error}`), errors: parsed.detail ? [parsed.detail] : [] }); return }
         d = await wk.save(parsed.value, { replace: true, version: base.current.version })
       } else {
-        const mine = cleanRows(rows, extras, true, titles)
+        const mine = fileItems(rows, extras, titles, pins, pinned)
         let version = base.current.version
         let theirs = null
         for (let i = 0; ; i++) {
           // After a conflict the edit goes on top of the newer file, item by
           // item. A reset is the person's answer for the whole list.
-          const items = theirs && !reset ? mergeNav(base.current.data, rows, extras, theirs.data, titles) : mine
+          const items = theirs && !reset ? pruneAddonRows(mergeNav(base.current.data, rows, extras, theirs.data, titles, pins), pinned) : mine
           try {
             d = await wk.save({ items }, { version })
             break
@@ -240,7 +264,7 @@ export default function NavigationEditor() {
       setSavedAt(true)
       // The next read takes the file as saved.
       base.current = { data: d.data || {}, version: d.version ?? 0 }
-      const e = editorRows(readItems(d.data), titles)
+      const e = editorRows(readItems(d.data), titles, pins)
       setRows(withUids(e.rows))
       setExtras(e.extras)
       setSource(sourceText(d.data))
@@ -250,7 +274,7 @@ export default function NavigationEditor() {
   }
 
   const discard = () => { setDirty(false); setReset(false); setProblem(null); wk.reload() }
-  const resetToDefault = () => { setRows(withUids(defaultRows(titles))); setExtras([]); setDirty(true); setReset(true); setProblem(null); setSavedAt(false) }
+  const resetToDefault = () => { setRows(withUids(placePins(defaultRows(titles), pins))); setExtras([]); setDirty(true); setReset(true); setProblem(null); setSavedAt(false) }
   const revert = async () => {
     setBusy(true)
     try {
@@ -273,6 +297,7 @@ export default function NavigationEditor() {
     switch (rowKind(r)) {
       case 'group': return r.group
       case 'builtin': return r.label || tn(BUILTIN.get(r.id).labelKey)
+      case 'addon': return r.label || (pinById.has(r.addon) ? addonTitle(pinById.get(r.addon), tn) : r.addon)
       default: return links.title(r) || tn('untitledChat')
     }
   }
@@ -305,14 +330,18 @@ export default function NavigationEditor() {
             <>
               <ol className="nv__rows" ref={listRef} data-testid="nav-rows">
                 {rows.map((r, i) => {
+                  if (!listed(r)) return null
                   const kind = rowKind(r)
+                  const up = next(i, -1)
+                  const down = next(i, 1)
                   const name = nameOf(r)
                   const missing = kind === 'link' && r.type !== 'url' && links.status(r) === 'missing'
                   const info = kind === 'builtin' ? BUILTIN.get(r.id) : null
                   const unavailable = kind === 'builtin' && !available.has(r.id)
                   const fixed = kind === 'builtin' && NAV_ALWAYS_SHOWN.includes(r.id)
-                  const hidden = kind === 'builtin' && r.hidden && !fixed
-                  const original = kind === 'builtin' ? tn(info.labelKey) : ''
+                  const hideable = kind === 'builtin' || kind === 'addon'
+                  const hidden = hideable && r.hidden && !fixed
+                  const original = kind === 'builtin' ? tn(info.labelKey) : kind === 'addon' ? addonTitle(pinById.get(r.addon), tn) : ''
                   return (
                     <li
                       key={r._uid}
@@ -320,7 +349,7 @@ export default function NavigationEditor() {
                       draggable={false}
                       onDragOver={e => { if (dragging !== null) { e.preventDefault(); setOver(i) } }}
                       onDrop={e => { e.preventDefault(); onDrop(i) }}
-                      data-testid="nav-row" data-key={itemKey(r)} data-kind={kind}
+                      data-testid="nav-row" data-key={itemKey(r)} data-kind={kind} data-uid={r._uid}
                     >
                       <span
                         className="nv-row__grip" role="button" tabIndex={0} draggable
@@ -328,12 +357,20 @@ export default function NavigationEditor() {
                         onDragStart={e => { setDragging(i); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', itemKey(r)) }}
                         onDragEnd={() => { setDragging(null); setOver(null) }}
                         onKeyDown={e => {
-                          if (e.key === 'ArrowUp') { e.preventDefault(); moveRow(i, i - 1); focusRow.current = null; requestAnimationFrame(() => listRef.current?.children[i - 1]?.querySelector('.nv-row__grip')?.focus()) }
-                          else if (e.key === 'ArrowDown') { e.preventDefault(); moveRow(i, i + 1); requestAnimationFrame(() => listRef.current?.children[i + 1]?.querySelector('.nv-row__grip')?.focus()) }
+                          const to = e.key === 'ArrowUp' ? up : e.key === 'ArrowDown' ? down : null
+                          if (to === null) return
+                          e.preventDefault()
+                          if (to < 0) return
+                          moveRow(i, to)
+                          // The row keeps its id, so its grip is found wherever it lands.
+                          const uidOf = r._uid
+                          requestAnimationFrame(() => listRef.current?.querySelector(`[data-uid="${uidOf}"] .nv-row__grip`)?.focus())
                         }}
                         data-testid="nav-row-grip"
                       />
-                      <Icon name={kind === 'group' ? 'chevron-down' : kind === 'builtin' ? info.icon : links.icon(r)} className="nv-row__icon" />
+                      {kind === 'addon'
+                        ? <AddonPinIcon link={pinById.get(r.addon)} className="nv-row__icon" />
+                        : <Icon name={kind === 'group' ? 'chevron-down' : kind === 'builtin' ? info.icon : links.icon(r)} className="nv-row__icon" />}
                       <input
                         className="nv-row__name" value={kind === 'group' ? r.group : (r.label ?? name)} maxLength={NAV_LIMITS.label}
                         aria-label={t('wellKnown.nav.name', { name: kind === 'group' ? r.group : name })}
@@ -341,16 +378,17 @@ export default function NavigationEditor() {
                         onBlur={e => { if (kind !== 'group' && !e.target.value.trim() && r.label !== undefined) edit(rename(rows, i, '')) }}
                         data-testid="nav-row-name"
                       />
-                      {kind === 'builtin' && r.label && <span className="nv-row__was">{t('wellKnown.nav.was', { name: original })}</span>}
+                      {hideable && r.label && <span className="nv-row__was">{t('wellKnown.nav.was', { name: original })}</span>}
                       <span className="nv-row__tag">
                         {kind === 'builtin' && t('wellKnown.nav.tag.builtin')}
+                        {kind === 'addon' && t('wellKnown.nav.tag.addon')}
                         {kind === 'group' && t('wellKnown.nav.tag.group')}
                         {kind === 'link' && t(`wellKnown.nav.tag.${r.type}`)}
                       </span>
                       {missing && <span className="nv-row__badge" data-testid="nav-row-missing" title={t('wellKnown.nav.missingHint', { kind: t(`wellKnown.nav.tag.${r.type}`) })}>{t('wellKnown.nav.missing')}</span>}
                       {unavailable && <span className="nv-row__badge" title={t('wellKnown.nav.unavailableHint')}>{t('wellKnown.nav.unavailable')}</span>}
                       <span className="nv-row__tools">
-                        {kind === 'builtin' && (fixed
+                        {hideable && (fixed
                           ? <span className="nv-row__lock" title={t('wellKnown.nav.homeFixed')} role="img" aria-label={t('wellKnown.nav.homeFixed')}><Icon name="lock" /></span>
                           : (
                             <button
@@ -359,9 +397,9 @@ export default function NavigationEditor() {
                               onClick={() => edit(setHidden(rows, i, !r.hidden))}
                             ><Icon name={r.hidden ? 'eye-off' : 'eye'} /></button>
                           ))}
-                        <button type="button" className="dk-btn dk-btn--ghost dk-btn--sm dk-btn--icon" aria-label={t('wellKnown.nav.moveUp', { name })} disabled={i === 0} onClick={() => moveRow(i, i - 1)} data-testid="nav-row-up"><Icon name="arrow-up" /></button>
-                        <button type="button" className="dk-btn dk-btn--ghost dk-btn--sm dk-btn--icon" aria-label={t('wellKnown.nav.moveDown', { name })} disabled={i === rows.length - 1} onClick={() => moveRow(i, i + 1)} data-testid="nav-row-down"><Icon name="arrow-down" /></button>
-                        {kind !== 'builtin' && (
+                        <button type="button" className="dk-btn dk-btn--ghost dk-btn--sm dk-btn--icon" aria-label={t('wellKnown.nav.moveUp', { name })} disabled={up < 0} onClick={() => moveRow(i, up)} data-testid="nav-row-up"><Icon name="arrow-up" /></button>
+                        <button type="button" className="dk-btn dk-btn--ghost dk-btn--sm dk-btn--icon" aria-label={t('wellKnown.nav.moveDown', { name })} disabled={down < 0} onClick={() => moveRow(i, down)} data-testid="nav-row-down"><Icon name="arrow-down" /></button>
+                        {!hideable && (
                           <button type="button" className="dk-btn dk-btn--ghost dk-btn--sm dk-btn--icon" aria-label={t('wellKnown.nav.remove', { name })} title={t('wellKnown.nav.remove', { name })} onClick={() => edit(rows.filter((_, j) => j !== i))} data-testid="nav-row-remove"><Icon name="trash" /></button>
                         )}
                       </span>
@@ -376,7 +414,7 @@ export default function NavigationEditor() {
                 </button>
                 <button
                   type="button" className="dk-btn dk-btn--secondary dk-btn--sm" disabled={!canAdd(rows, 'group')} data-testid="nav-add-group"
-                  onClick={() => { const next = withGroup(rows, t('wellKnown.nav.newGroup')); focusRow.current = next.length - 1; edit(next) }}
+                  onClick={() => { const added = withGroup(rows, t('wellKnown.nav.newGroup')); focusRow.current = added.filter(listed).length - 1; edit(added) }}
                 ><Icon name="plus" /> {t('wellKnown.nav.addGroup')}</button>
                 <span className="nv__fixed"><Icon name="lock" /> {t('wellKnown.nav.fixed')}</span>
               </div>
@@ -416,14 +454,14 @@ export default function NavigationEditor() {
 
         <div className="nv__side">
           <div className="nv__side-title"><Icon name="eye" /> {t('wellKnown.nav.preview')}</div>
-          <Preview rows={rows} untouched={cleanRows(rows, extras, true, titles).length === 0} available={available} links={links} />
+          <Preview rows={rows} untouched={cleanRows(rows, extras, true, titles, pins).length === 0} available={available} links={links} pins={pins} pinById={pinById} />
         </div>
       </div>
 
       <FileFooter
         name="nav" file={WELL_KNOWN_FILES.nav} onRevert={revert} canRevert={!busy && !!doc?.exists}
         sourceLabel={mode === 'form' ? t('wellKnown.source.label') : t('wellKnown.form')}
-        onSource={() => { if (mode === 'form') { setSource(dirty ? sourceText({ ...base.current.data, items: cleanRows(rows, extras, true, titles) }) : sourceText(base.current.data)); setMode('source') } else setMode('form') }}
+        onSource={() => { if (mode === 'form') { setSource(dirty ? sourceText({ ...base.current.data, items: cleanRows(rows, extras, true, titles, pins) }) : sourceText(base.current.data)); setMode('source') } else setMode('form') }}
         extra={<button type="button" className="wk-linkbtn" onClick={resetToDefault} disabled={busy} data-testid="nav-reset">{t('wellKnown.nav.reset')}</button>}
       />
     </section>

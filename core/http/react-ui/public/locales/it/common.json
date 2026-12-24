@@ -1,4 +1,8 @@
 {
+  "pageLoad": {
+    "connecting": "Connessione a LocalAI",
+    "waiting": "In attesa di LocalAI"
+  },
   "unsaved": {
     "title": "Scartare le modifiche non salvate?",
     "message": "Hai modifiche non salvate che andranno perse se esci da questa pagina.",
@@ -91,7 +95,8 @@
     "type": "Tipo",
     "value": "Valore",
     "search": "Cerca...",
-    "selectPlaceholder": "Seleziona un'opzione..."
+    "selectPlaceholder": "Seleziona un'opzione...",
+    "noMatch": "Nessun risultato"
   },
   "time": {
     "now": "ora",
@@ -218,5 +223,54 @@
   },
   "galleryWarnings": {
     "unreadable": "Impossibile leggere: {{source}}"
+  },
+  "viewer": {
+    "label": "File {{name}}",
+    "actions": "Azioni sul file",
+    "position": "{{n}} di {{total}}",
+    "zoomIn": "Ingrandisci",
+    "zoomOut": "Riduci",
+    "fit": "Adatta allo schermo",
+    "download": "Scarica {{name}}",
+    "fullScreen": "Schermo intero",
+    "exitFullScreen": "Esci da schermo intero",
+    "close": "Chiudi",
+    "previous": "File precedente",
+    "next": "File successivo",
+    "loading": "Caricamento di {{name}}",
+    "failed": "Impossibile mostrare {{name}}. Potrebbe essere stato spostato o eliminato.",
+    "pdf": {
+      "gone": "Questo file non è più tra i tuoi file.",
+      "large": "Questo PDF è troppo grande per essere mostrato qui. Scaricalo.",
+      "broken": "Impossibile mostrare questo PDF. Potrebbe essere danneggiato o protetto."
+    }
+  },
+  "entity": {
+    "openModel": "Apri la pagina del modello",
+    "editConfig": "Modifica configurazione",
+    "viewLogs": "Vedi i log",
+    "stopModel": "Ferma il modello…",
+    "unloadWorker": "Scarica da questo worker…",
+    "stopEverywhere": "Ferma il modello ovunque…",
+    "menu": "Azioni di {{name}}",
+    "menuTrigger": "Azioni per {{name}}",
+    "replicaMenu": "Azioni della replica {{n}} di {{name}}",
+    "replicaMenuTrigger": "Azioni per la replica {{n}} di {{name}}",
+    "openWorker": "Apri worker"
+  },
+  "distribution": {
+    "on_one": "su {{count}} nodo",
+    "on_other": "su {{count}} nodi",
+    "installedOn_one": "Installato su {{count}} nodo",
+    "installedOn_other": "Installato su {{count}} nodi",
+    "offline": "{{count}} offline",
+    "drift": "{{count}} non allineati",
+    "modelLabel": "Distribuzione del modello",
+    "backendLabel": "Distribuzione del backend",
+    "node": "Nodo",
+    "status": "Stato",
+    "state": "Condizione",
+    "version": "Versione",
+    "digest": "Digest"
   }
 }

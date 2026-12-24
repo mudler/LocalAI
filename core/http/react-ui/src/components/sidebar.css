@@ -16,6 +16,8 @@
   .nav-pin[data-fresh] { grid-template-rows: 0fr; opacity: 0; }
 }
 .nav-pin > .nav-item { position: relative; isolation: isolate; }
+/* A pinned add-on that is stopped. */
+.nav-item--muted { opacity: 0.55; }
 .nav-pin > .nav-item::before {
   content: "";
   position: absolute;

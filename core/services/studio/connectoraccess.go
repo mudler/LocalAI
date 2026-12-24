@@ -1,6 +1,7 @@
 package studio
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log/slog"
@@ -10,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mudler/LocalAI/core/services/addons/gateway"
 	"github.com/mudler/LocalAI/core/services/studio/agents"
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
 	"github.com/mudler/LocalAI/core/services/studio/session"
@@ -333,15 +335,22 @@ func (c *Connectors) offReason(ctx context.Context, b connectors.Binding, capabi
 
 // kindOf finds the running kind that serves a binding.
 func (c *Connectors) kindOf(ctx context.Context, b connectors.Binding) *contract.ConnectorKind {
+	kind, _ := c.servingKind(ctx, b)
+	return kind
+}
+
+// servingKind is kindOf for a caller that must not take a failure to ask as
+// "no kind runs".
+func (c *Connectors) servingKind(ctx context.Context, b connectors.Binding) (*contract.ConnectorKind, error) {
 	kinds, err := c.o.Transport.Kinds(ctx)
 	if err != nil {
-		return nil
+		return nil, fmt.Errorf("studio: list the connector kinds: %w: %w", gateway.ErrUnavailable, err)
 	}
 	if k, ok := kindFor(kinds, b); ok {
 		kind := k.ConnectorKind
-		return &kind
+		return &kind, nil
 	}
-	return nil
+	return nil, nil
 }
 
 // subjectOf describes the sender of a message that Ingest let in. Listed is
@@ -415,6 +424,14 @@ type turnGrant struct {
 	// once (see effectiveSaveLevel). With several senders they hold only when
 	// they hold for each.
 	Direct, Paired bool
+	// Others says that a sender of the turn is not the owner of the
+	// connection, or that who wrote is unknown, and Other is the name of the
+	// first such sender (see ownerAccount).
+	Others bool
+	Other  string
+	// ByOwner says that what joined a typed turn was work of the owner: the
+	// turn holds none of the typed rights then, and it is still the owner's.
+	ByOwner bool
 	// ImpliedWrite says tools.write is held by this sender for the write tools
 	// of an add-on the agent is connected to, although the ceiling does not
 	// list it (see impliedWrite). The tool builder still checks the connection.
@@ -456,9 +473,10 @@ func (g turnGrant) merge(o turnGrant) turnGrant {
 	if g.Typed || o.Typed {
 		// Typed words and a sender never share a turn. Should they, the turn
 		// holds nothing.
-		return turnGrant{Typed: g.Typed && o.Typed}
+		return turnGrant{Typed: g.Typed && o.Typed, ByOwner: (g.Typed || g.ByOwner) && (o.Typed || o.ByOwner), Others: g.Others || o.Others, Other: cmp.Or(g.Other, o.Other)}
 	}
-	out := turnGrant{Binding: g.Binding, Kind: g.Kind, Direct: g.Direct && o.Direct, Paired: g.Paired && o.Paired, ImpliedWrite: g.ImpliedWrite && o.ImpliedWrite, EveryoneWrite: g.EveryoneWrite && o.EveryoneWrite, Sender: g.Sender, Where: g.Where}
+	out := turnGrant{Binding: g.Binding, Kind: g.Kind, Direct: g.Direct && o.Direct, Paired: g.Paired && o.Paired, ImpliedWrite: g.ImpliedWrite && o.ImpliedWrite, EveryoneWrite: g.EveryoneWrite && o.EveryoneWrite, Sender: g.Sender, Where: g.Where,
+		ByOwner: (g.Typed || g.ByOwner) && (o.Typed || o.ByOwner), Others: g.Others || o.Others, Other: cmp.Or(g.Other, o.Other)}
 	if g.Sender != o.Sender {
 		out.Sender = senderMixed
 	}
@@ -512,7 +530,7 @@ func unionOf(a, b []string) []string {
 
 func grantOf(w *workerctl.ChatGrant) turnGrant {
 	g := turnGrant{Binding: w.Binding, Kind: w.Kind, Senders: w.Senders, Roles: w.Roles, Caps: w.Caps, Denied: w.Denied, Direct: w.Direct, Paired: w.Paired, ImpliedWrite: w.ImpliedWrite, EveryoneWrite: w.EveryoneWrite,
-		Sender: w.Sender, DeniedCodes: w.DeniedCodes}
+		Sender: w.Sender, DeniedCodes: w.DeniedCodes, Others: !w.Owner, Other: w.Other}
 	for _, s := range w.Who {
 		g.Who = append(g.Who, session.SetBySender(s))
 	}
@@ -521,7 +539,7 @@ func grantOf(w *workerctl.ChatGrant) turnGrant {
 
 func (g turnGrant) wire() *workerctl.ChatGrant {
 	w := &workerctl.ChatGrant{Binding: g.Binding, Kind: g.Kind, Senders: g.Senders, Roles: g.Roles, Caps: g.Caps, Denied: g.Denied, Direct: g.Direct, Paired: g.Paired, ImpliedWrite: g.ImpliedWrite, EveryoneWrite: g.EveryoneWrite,
-		Sender: g.Sender, DeniedCodes: g.DeniedCodes}
+		Sender: g.Sender, DeniedCodes: g.DeniedCodes, Owner: !g.Others, Other: g.Other}
 	for _, s := range g.Who {
 		w.Who = append(w.Who, workerctl.GrantSender(s))
 	}
@@ -557,6 +575,9 @@ func (c *Connectors) grantFor(ctx context.Context, b connectors.Binding, m contr
 		Direct: m.Direct, Roles: slices.Clone(m.Roles)}}
 	g.Direct, g.Where = m.Direct, whereOf(m)
 	g.Sender = grantSenderKind(b, s, g.Paired, kind)
+	if !ownerAccount(b, m.SenderID, m.Chat, m.Direct, c.o.Clock()) {
+		g.Others, g.Other = true, requesterName(m.SenderName, m.SenderUsername)
+	}
 	return g
 }
 
@@ -690,6 +711,8 @@ type accessState struct {
 	// the MCP tools and the LocalAI client tools and no other permission. It
 	// is per instance: each turn takes it from the stored record at its start.
 	standing map[string]*session.SetBy
+	// byItself marks the chats whose running turn no person's message started.
+	byItself map[string]bool
 	// turns is the last number given to a heldGrant.
 	turns uint64
 	log   []AccessEvent
@@ -909,9 +932,10 @@ func (a *accessState) carried(chat string, own bool, ownGrant *turnGrant, ownSen
 		return turnGrant{}, false
 	}
 	if unknown || len(gs) == 0 {
-		out := turnGrant{}
-		if len(gs) > 0 {
-			out.Binding, out.Kind = gs[0].Binding, gs[0].Kind
+		out := turnGrant{Others: true}
+		for _, g := range gs {
+			out.Binding, out.Kind = cmp.Or(out.Binding, g.Binding), cmp.Or(out.Kind, g.Kind)
+			out.Other = cmp.Or(out.Other, g.Other)
 		}
 		return out, true
 	}
@@ -966,6 +990,27 @@ func (a *accessState) setStanding(chat string, by *session.SetBy) {
 		a.standing = map[string]*session.SetBy{}
 	}
 	a.standing[chat] = by.Clone()
+}
+
+// setSelfStarted records whether the turn of chat that starts was started by
+// no message of a person: a loop, a wait, a goal, a report or the host.
+func (a *accessState) setSelfStarted(chat string, by bool) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if !by {
+		delete(a.byItself, chat)
+		return
+	}
+	if a.byItself == nil {
+		a.byItself = map[string]bool{}
+	}
+	a.byItself[chat] = true
+}
+
+func (a *accessState) selfStarted(chat string) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.byItself[chat]
 }
 
 // standingOf is the record of the running turn of chat, or nil.

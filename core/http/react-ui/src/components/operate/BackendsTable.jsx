@@ -2,7 +2,7 @@
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cssVars } from '../../utils/modelLedger'
-import { versionLabel } from '../../utils/backendRows'
+import { backendDisplayName, versionLabel } from '../../utils/backendRows'
 import Icon from '../Icon'
 import { Tag } from '../ui'
 
@@ -105,7 +105,8 @@ export default function BackendsTable({
                 onClick={() => onToggle(row.name)}
               >
                 <td>
-                  <span className="dk-table-name dk-mono">{row.name}</span>
+                  <span className="dk-table-name dk-mono">{backendDisplayName(row.name) || row.name}</span>
+                  {backendDisplayName(row.name) && <Tag className="bk-library" testId="backend-id">{row.name}</Tag>}
                   {row.library && (
                     <Tag icon="book" className="bk-library" testId="backend-library" title={row.library.digest ? t('backends.library.pinned', { digest: row.library.digest }) : undefined}>
                       {t('backends.library.from', { library: row.library.id })}

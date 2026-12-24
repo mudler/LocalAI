@@ -37,6 +37,8 @@ const (
 	ToolGetPR      = "get-pr"
 	ToolGetPRDiff  = "get-pr-diff"
 	ToolCheck      = "check"
+	// ToolGetPRChecks reads the CI of a pull request head or of a commit.
+	ToolGetPRChecks = "get-pr-checks"
 	// ToolListRepos lists what the token reaches. It names no repository, so
 	// the host runs it only for a connection whose list is *.
 	ToolListRepos = "list-repos"
@@ -44,7 +46,7 @@ const (
 
 // Declared is everything the manifest lists under capabilities.tools.
 func Declared() []string {
-	return append([]string{ToolSearchCode, ToolReadFile, ToolListTree, ToolListIssues, ToolGetIssue, ToolGetPR, ToolGetPRDiff, ToolCheck, ToolListRepos}, WriteTools()...)
+	return append([]string{ToolSearchCode, ToolReadFile, ToolListTree, ToolListIssues, ToolGetIssue, ToolGetPR, ToolGetPRDiff, ToolGetPRChecks, ToolCheck, ToolListRepos}, WriteTools()...)
 }
 
 // Limits of what one result carries. The host refuses a read result above
@@ -154,6 +156,8 @@ func (r *Runtime) Read(ctx context.Context, env contract.Envelope) (contract.Res
 		data, err = call.getPR(args)
 	case ToolGetPRDiff:
 		data, err = call.getPRDiff(args)
+	case ToolGetPRChecks:
+		data, err = call.getPRChecks(args)
 	case ToolCheck:
 		data, err = call.check(args)
 	case ToolListRepos:
@@ -175,7 +179,10 @@ func translate(err error) error { return translateFor("", err) }
 // carries its status and a sentence that names the fix for that tool.
 func translateFor(tool string, err error) error {
 	var limited *contract.ErrRateLimited
+	var reason *ghapi.LimitError
 	switch {
+	case tool == ToolGetPRChecks && errors.As(err, &reason):
+		return limitRefusal(reason)
 	case errors.As(err, &limited):
 		return limited
 	case errors.Is(err, protocol.ErrBadRequest), errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
@@ -194,6 +201,8 @@ func translateFor(tool string, err error) error {
 // a fine-grained token names it, and the phrase for what the tool does.
 func permissionOf(tool string) (action, permission string) {
 	switch tool {
+	case ToolGetPRChecks:
+		return "read the CI", "Commit statuses: read (and Pull requests: read to name a pull request)"
 	case ToolCreateIssue:
 		return "create issues", "Issues: write"
 	case ToolEditIssue:

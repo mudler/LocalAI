@@ -49,6 +49,7 @@ function api(page, initial = [], { refuse = [], tests = {} } = {}) {
           rec('POST', req.url(), b)
           if (refuse.includes(b.name)) return r.fulfill({ status: 400, json: { error: { message: 'the address is on a private network' } } })
           const c = { id: `m${s.items.length + 1}`, args: [], has_token: Boolean(b.token), has_headers: Boolean(b.headers), has_env: false, ...b }
+          if (b.oauth) c.oauth = { state: 'not_connected' }
           delete c.token; delete c.headers
           s.items.push(c)
           return r.fulfill({ status: 201, json: c })
@@ -93,6 +94,38 @@ test.describe('Chat MCP connectors', () => {
     await expect(page.getByRole('tablist')).toHaveCount(0)
     await page.goto('/app/chats/connectors?kind=mcp')
     await expect(page).toHaveURL(/\/app\/mcp-connectors$/)
+  })
+
+  test('OAuth opens the provider and tests the connector when the browser returns', async ({ page }) => {
+    const a = api(page)
+    await a.install()
+    await page.route('**/api/chats/mcp-connectors/m1/oauth/start', r => r.fulfill({ json: { authorize_url: 'https://provider.example/consent' } }))
+    await page.route('https://provider.example/consent', r => r.fulfill({ contentType: 'text/html', body: '<button>Allow read access</button>' }))
+    await page.goto('/app/mcp-connectors')
+    const origin = new URL(page.url()).origin
+    await page.getByTestId('mcp-add').click()
+    const sheet = page.getByTestId('mcp-sheet')
+    await sheet.getByLabel('Name', { exact: true }).fill('Mail')
+    await sheet.getByLabel('Address').fill('https://mail.example/mcp')
+    await sheet.getByTestId('mcp-oauth').check()
+    await expect(sheet.getByLabel('Bearer token')).toHaveCount(0)
+    await sheet.getByTestId('mcp-save').click()
+    await expect(page).toHaveURL('https://provider.example/consent')
+    expect(a.s.items[0].enabled).toBe(false)
+    expect(a.s.calls.some(c => c.url.endsWith('/test'))).toBe(false)
+    await page.getByText('Allow read access').click()
+    a.s.items[0].oauth = { state: 'connected', scopes: ['read'] }
+    await page.goto(origin + '/app/mcp-connectors?detail=m1&oauth=ok')
+    await expect(page.getByTestId('oauth-granted')).toContainText('read')
+    await expect(page.getByTestId('mcp-details')).toContainText('Search the docs.')
+    await expect(page).toHaveURL(origin + '/app/mcp-connectors?detail=m1')
+    await page.route('**/api/chats/mcp-connectors/m1/oauth/disconnect', r => {
+      a.s.items[0].oauth = { state: 'not_connected' }
+      return r.fulfill({ json: { revoked: true } })
+    })
+    await page.getByTestId('oauth-disconnect').click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Disconnect', exact: true }).click()
+    await expect(page.getByTestId('oauth-connect')).toBeVisible()
   })
 
   test('adds a server in the sheet: the secrets only go in, the test shows the tools, and Turn on switches it on', async ({ page }) => {

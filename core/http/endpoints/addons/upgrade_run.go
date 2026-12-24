@@ -50,31 +50,14 @@ const (
 	RunErrUnavailable     = upgraderun.ErrKeyUnavailable
 )
 
-// runActor is the actor of a run as it is stored in the run (Run.Actor).
-type runActor struct {
-	User       string `json:"user"`
-	Credential string `json:"credential,omitempty"`
-	Mode       string `json:"mode,omitempty"`
-	// Human is set when the request came from the administrator's own
-	// browser session with the confirmation header.
-	Human bool `json:"human,omitempty"`
-}
-
-// EncodeRunActor writes the actor of a run. The credential is the reference
-// the add-on owner checks (a session or key id, never a secret).
+// EncodeRunActor and DecodeRunActor share the run identity format with the
+// in-process client.
 func EncodeRunActor(a contract.Actor, human bool) string {
-	b, _ := json.Marshal(runActor{User: a.UserID, Credential: a.CredentialID, Mode: a.Mode, Human: human})
-	return string(b)
+	return upgraderun.EncodeRunActor(a, human)
 }
 
-// DecodeRunActor reads an actor written by EncodeRunActor. ok is false for an
-// actor that carries no add-on identity (a plain user id).
-func DecodeRunActor(s string) (a contract.Actor, human bool, ok bool) {
-	var r runActor
-	if s == "" || s[0] != '{' || json.Unmarshal([]byte(s), &r) != nil || r.User == "" || r.Mode == "" {
-		return contract.Actor{}, false, false
-	}
-	return contract.Actor{UserID: r.User, CredentialID: r.Credential, Mode: r.Mode}, r.Human, true
+func DecodeRunActor(s string) (contract.Actor, bool, bool) {
+	return upgraderun.DecodeRunActor(s)
 }
 
 // RunActorUser is the user an actor of a run names, for display: the
@@ -362,38 +345,48 @@ func (GatewayUpdateChecker) dispatch(ctx context.Context, g *gateway.Gateway, a 
 	return out.Payload, nil
 }
 
-func (c GatewayUpdateChecker) List(ctx context.Context, fresh bool) (upgraderun.Listing, error) {
+func (c GatewayUpdateChecker) installed(ctx context.Context) (*gateway.Gateway, contract.Actor, []upgraderun.AddonInstallation, error) {
 	a, ok := runActorOf(ctx)
 	if !ok {
-		return upgraderun.Listing{}, errors.New("the run has no add-on identity")
+		return nil, a, nil, errors.New("the run has no add-on identity")
 	}
 	var g *gateway.Gateway
 	if c.Gateway != nil {
 		g = c.Gateway()
 	}
 	if g == nil {
-		return upgraderun.Listing{}, errors.New("add-ons are not available on this server")
+		return nil, a, nil, errors.New("add-ons are not available on this server")
 	}
 	raw, err := c.dispatch(ctx, g, a, "", "addons-installed")
 	if err != nil {
-		return upgraderun.Listing{}, err
+		return nil, a, nil, err
 	}
 	var installed struct {
-		Addons []struct {
-			ID       string `json:"id"`
-			Title    string `json:"title"`
-			SourceID string `json:"sourceId"`
-		} `json:"addons"`
+		Addons []upgraderun.AddonInstallation `json:"addons"`
 	}
-	if json.Unmarshal(raw, &installed) != nil {
-		return upgraderun.Listing{}, errors.New("unreadable list of installed add-ons")
+	if json.Unmarshal(raw, &installed) != nil || installed.Addons == nil {
+		return nil, a, nil, errors.New("unreadable list of installed add-ons")
+	}
+	return g, a, installed.Addons, nil
+}
+
+// Installations reads only the owner's installed list, without checking any gallery.
+func (c GatewayUpdateChecker) Installations(ctx context.Context) ([]upgraderun.AddonInstallation, error) {
+	_, _, list, err := c.installed(ctx)
+	return list, err
+}
+
+func (c GatewayUpdateChecker) List(ctx context.Context, fresh bool) (upgraderun.Listing, error) {
+	g, a, installed, err := c.installed(ctx)
+	if err != nil {
+		return upgraderun.Listing{}, err
 	}
 	action := gateway.ActionUpdateStatus
 	if fresh {
 		action = gateway.ActionUpdateCheck
 	}
 	l := upgraderun.Listing{Complete: true}
-	for _, in := range installed.Addons {
+	for _, in := range installed {
 		if in.SourceID == zipformat.SourceID {
 			// An add-on installed from a file has no library to update from.
 			continue
@@ -416,7 +409,8 @@ func (c GatewayUpdateChecker) List(ctx context.Context, fresh bool) (upgraderun.
 			continue
 		}
 		l.Candidates = append(l.Candidates, upgraderun.AddonCandidate(upgraderun.AddonVersions{
-			ID: in.ID, Title: in.Title,
+			Generation: st.Generation,
+			ID:         in.ID, Title: in.Title,
 			InstalledVersion: st.InstalledVersion, InstalledDigest: st.InstalledDigest,
 			CandidateVersion: st.CandidateVersion, CandidateDigest: st.CandidateDigest,
 		}))

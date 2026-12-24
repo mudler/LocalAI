@@ -2,6 +2,8 @@ package localai
 
 import (
 	"encoding/base64"
+	"fmt"
+	"net/http"
 
 	"github.com/labstack/echo/v4"
 	"github.com/mudler/LocalAI/core/backend"
@@ -32,6 +34,10 @@ func DetectionEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, appC
 		}
 
 		xlog.Debug("Detection", "image", input.Image, "modelFile", "modelFile", "backend", cfg.Backend)
+
+		if err := validateDetectionPrompts(input); err != nil {
+			return err
+		}
 
 		image, err := decodeImageInput(input.Image)
 		if err != nil {
@@ -64,4 +70,19 @@ func DetectionEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, appC
 
 		return c.JSON(200, response)
 	}
+}
+
+// validateDetectionPrompts rejects point and box prompts that do not come in
+// whole [x, y, label] triples and [x1, y1, x2, y2] quads. The backend reads
+// only whole groups, so a partial group would otherwise be dropped silently.
+func validateDetectionPrompts(input *schema.DetectionRequest) error {
+	if len(input.Points)%3 != 0 {
+		return echo.NewHTTPError(http.StatusBadRequest,
+			fmt.Sprintf("invalid value for 'points': expected [x, y, label] triples, got %d numbers", len(input.Points)))
+	}
+	if len(input.Boxes)%4 != 0 {
+		return echo.NewHTTPError(http.StatusBadRequest,
+			fmt.Sprintf("invalid value for 'boxes': expected [x1, y1, x2, y2] quads, got %d numbers", len(input.Boxes)))
+	}
+	return nil
 }

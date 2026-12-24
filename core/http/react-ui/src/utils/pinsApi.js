@@ -13,16 +13,17 @@ const onlyStrings = (v) => (Array.isArray(v) ? v.filter(x => typeof x === 'strin
 
 export function createPinsApi({ base, fetchImpl = (...a) => fetch(...a) }) {
   const init = (extra = {}) => ({ credentials: 'same-origin', ...extra })
+  const read = async (path, signal) => onlyStrings(await readJson(await fetchImpl(base(path), init({ signal }))))
+  const write = async (path, ids, signal) => onlyStrings(await readJson(await fetchImpl(base(path), init({
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(ids), signal,
+  }))))
   return {
-    async listPins(signal) {
-      return onlyStrings(await readJson(await fetchImpl(base('/api/addons/pins'), init({ signal }))))
-    },
-    async putPins(ids, signal) {
-      const response = await fetchImpl(base('/api/addons/pins'), init({
-        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(ids), signal,
-      }))
-      return onlyStrings(await readJson(response))
-    },
+    listPins: (signal) => read('/api/addons/pins', signal),
+    putPins: (ids, signal) => write('/api/addons/pins', ids, signal),
+    listGlobal: (signal) => read('/api/addons/pins/global', signal),
+    putGlobal: (ids, signal) => write('/api/addons/pins/global', ids, signal),
+    listDismissed: (signal) => read('/api/addons/pins/dismissed', signal),
+    putDismissed: (ids, signal) => write('/api/addons/pins/dismissed', ids, signal),
     async listBuiltin(signal) {
       const body = await readJson(await fetchImpl(base('/api/addons/builtin'), init({ signal })))
       return Array.isArray(body?.builtin) ? body.builtin : []

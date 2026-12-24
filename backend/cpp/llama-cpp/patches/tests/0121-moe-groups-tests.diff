@@ -1,14 +1,14 @@
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 021e012..13a0900 100644
+index 22392b1..835a01f 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
 @@ -1,3 +1,6 @@
 +add_executable(test-moe-groups EXCLUDE_FROM_ALL test-moe-groups.cpp)
 +target_link_libraries(test-moe-groups PRIVATE ggml)
 +
- find_package(Threads REQUIRED)
+ add_executable(test-mmq-group EXCLUDE_FROM_ALL test-mmq-group.cpp)
+ target_link_libraries(test-mmq-group PRIVATE ggml)
  
- llama_add_compile_flags()
 diff --git a/tests/test-moe-groups.cpp b/tests/test-moe-groups.cpp
 new file mode 100644
 index 0000000..cbe51e8

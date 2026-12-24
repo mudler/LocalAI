@@ -1,10 +1,12 @@
 import { useState, useEffect, useRef, useContext, Suspense } from 'react'
 import { RegistryContext } from './addons/registryContext'
+import BackgroundLayer from './components/wellknown/BackgroundLayer'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { LanPairingProvider } from './components/p2p/LanPairing'
 import Sidebar from './components/Sidebar'
 import { ToastContainer, useToast } from './components/Toast'
+import FileViewerHost from './components/viewer/FileViewerHost'
 import { systemApi } from './utils/api'
 import { useTheme } from './contexts/ThemeContext'
 import { useBranding } from './contexts/BrandingContext'
@@ -24,7 +26,7 @@ import { InboxProvider } from './contexts/InboxContext'
 import { UpdatesProvider } from './contexts/UpdatesContext'
 import { OperateSummaryProvider } from './contexts/OperateSummaryContext'
 import { MobileInboxButton } from './components/inbox/InboxTriggers'
-import { readSidebarCollapsed } from './utils/sidebarState'
+import useSidebarMotion from './hooks/useSidebarMotion'
 import { ViewAsProvider } from './contexts/ViewAsContext'
 import ViewAsBar from './components/viewas/ViewAsBar'
 import { ViewAsNotice } from './components/viewas/parts'
@@ -67,7 +69,7 @@ function AddonNotifier({ addToast }) {
 export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   // Read once; the Sidebar owns the stored value and announces changes.
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed)
+  const sidebarCollapsed = useSidebarMotion()
   const { toasts, addToast, removeToast, dropToast } = useToast()
   const [version, setVersion] = useState('')
   // The server's feature switches, read once for the sidebar and the inbox.
@@ -81,6 +83,8 @@ export default function App() {
   const { t } = useTranslation('nav')
   const hamburgerRef = useRef(null)
   const isChatRoute = CHAT_PAGE.test(location.pathname)
+  // All chats shares the transcript's scrolling layout but uses the regular page background.
+  const isTranscript = isChatRoute && !/\/chats\/all\/?$/.test(location.pathname)
 
   useEffect(() => {
     systemApi.version()
@@ -90,12 +94,6 @@ export default function App() {
 
   useEffect(() => {
     fetch(apiUrl('/api/features')).then(r => r.json()).then(f => setFeatures(f || {})).catch(() => setFeatures({}))
-  }, [])
-
-  useEffect(() => {
-    const handler = (e) => setSidebarCollapsed(e.detail.collapsed)
-    window.addEventListener('sidebar-collapse', handler)
-    return () => window.removeEventListener('sidebar-collapse', handler)
   }, [])
 
   // Scroll to top on route change
@@ -157,6 +155,7 @@ export default function App() {
         <SetupAfterApproval enabled={isAdmin && Boolean(features) && features.addons !== false} />
         <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} features={features} />
         <main className="main-content" {...(sidebarOpen ? { 'aria-hidden': 'true', inert: '' } : {})}>
+          {!isTranscript && !/^\/app\/?$/.test(location.pathname) && <BackgroundLayer bgKey="pageBackground" testId="page-bg" />}
           {/* Mobile header — primary actions reachable without opening the
               drawer. Hamburger is the only way to expand the nav on phones;
               theme toggle and account avatar are mirrored from the sidebar
@@ -243,6 +242,7 @@ export default function App() {
         </main>
         <AddonNotifier addToast={addToast} />
         {/* On a chat page the stack rises above the composer. */}
+        <FileViewerHost />
         <ToastContainer toasts={toasts} removeToast={removeToast} dropToast={dropToast} lift={isChatRoute} />
       </div>
     </OperateSummaryProvider>

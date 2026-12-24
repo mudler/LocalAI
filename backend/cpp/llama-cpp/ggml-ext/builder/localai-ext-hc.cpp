@@ -1,0 +1,126 @@
+// SPDX-License-Identifier: MIT
+// Author: Ettore Di Giacinto <mudler@localai.io>
+//
+// The model builder side of localai.hc.pre: when the node is emitted, and the node itself. The decision is one function
+// with the preconditions in a fixed order (see README.md): the switch, the batch, the weights, the device. The device
+// answers through the backend (the proc address ggml_backend_localai_ext_allowed), the same function that tells the
+// scheduler whether the node can run there, so the scheduler never moves the node to the CPU behind our back.
+
+#include "models.h"
+#include "llama-impl.h"
+
+#include "localai-ext-builder.h"
+#include "../../ggml/src/localai-ext/localai-ext.h"
+#include "../../ggml/src/localai-ext/localai-ext-switches.h"
+
+#include <atomic>
+
+typedef bool (*localai_ext_allowed_fn)(ggml_backend_dev_t dev, const ggml_tensor * op);
+
+// the first reason a node was not emitted is logged once, so that "why did it not fire" has an answer in the log;
+// with LLAMA_LOCALAI_EXT_TRACE=1 every layer says why (the reason of layer 12 is not the reason of layer 0)
+static bool localai_ext_refuse(const char * why, int il) {
+    static std::atomic<bool> logged{false};
+    if (!logged.exchange(true)) {
+        LLAMA_LOG_INFO("%s: localai.hc.pre not used: %s (layer %d)\n", __func__, why, il);
+    } else if (localai_ext::trace()) {
+        LLAMA_LOG_INFO("%s: localai.hc.pre not used in layer %d: %s\n", __func__, il, why);
+    }
+    return false;
+}
+
+bool localai_ext_build_hc_pre(const llm_graph_context & g, ggml_tensor * x, ggml_tensor * w_norm,
+        ggml_tensor * w_down, ggml_tensor * w_up, ggml_tensor * w_inject, ggml_tensor * w_down_inject,
+        float eps, int il, ggml_tensor ** mixed, ggml_tensor ** inject) {
+    // 1. the switch: LLAMA_LOCALAI_EXT_HC_PRE (0 off, 1 on for every device, unset Automatic) and the development
+    // selector LLAMA_LOCALAI_EXT_IMPL=hc.pre:old|new
+    const int mode = localai_ext::hc_pre_mode();
+    static const int impl = localai_ext::impl_of("hc.pre");
+    if (mode == 0 || impl == 0 || il < 0) {
+        return false;
+    }
+
+    // 2. the layout: both weights of the inject rows in one tensor (merged) or two (split). Merged files keep the path of
+    // patches 0097, 0116 and 0117 until the selector asks for this node.
+    const bool split = w_down_inject == nullptr;
+    ggml_tensor * wd = split ? w_down : w_down_inject;
+    if (wd == nullptr || w_up == nullptr || (split && w_inject == nullptr) || x == nullptr || w_norm == nullptr) {
+        return false;
+    }
+    if (!split && impl != 1) {
+        return false;
+    }
+
+    // 3. the batch: prompt processing (decode and verify graphs stay upstream)
+    if (x->ne[3] != 1 || x->ne[2] < 32) {
+        return false;
+    }
+
+    // 3b. the generic path takes the fused sigmoid-gate op only when the context allows it (cparams.fused_dsv4_hc_pre), and
+    // rounds differently when it does not: this node stands for the fused arithmetic, so it needs the same flag
+    if (!g.cparams.fused_dsv4_hc_pre) {
+        return localai_ext_refuse("the fused hyper-connection op is off in this context", il);
+    }
+
+    // 4. plain weights: the node reads them as stored. No adapter, no Hadamard fold, no scale, no precision hint.
+    if (g.hdmd != nullptr || (g.loras != nullptr && !g.loras->empty())) {
+        return localai_ext_refuse("an adapter or a Hadamard fold is active", il);
+    }
+    for (ggml_tensor * w : { wd, w_up, split ? w_inject : (ggml_tensor *) nullptr }) {
+        if (w == nullptr) {
+            continue;
+        }
+        if (g.get_weight_scale(w) != nullptr || g.get_input_scale(w) != nullptr || w->type == GGML_TYPE_NVFP4 ||
+                g.prec_policy.prec_acc.count(w) != 0 || g.prec_policy.prec_src1.count(w) != 0) {
+            return localai_ext_refuse("a weight has a scale or a precision hint", il);
+        }
+    }
+
+    // 5. the device of the layer, through the backend
+    ggml_backend_dev_t dev = g.model.dev_layer(il);
+    if (dev == nullptr || ggml_backend_dev_type(dev) == GGML_BACKEND_DEVICE_TYPE_CPU) {
+        return localai_ext_refuse("the layer runs on the CPU", il);
+    }
+    ggml_backend_reg_t reg = ggml_backend_dev_backend_reg(dev);
+    const localai_ext_allowed_fn allowed = reg ? (localai_ext_allowed_fn) ggml_backend_reg_get_proc_address(reg, "ggml_backend_localai_ext_allowed") : nullptr;
+    if (allowed == nullptr) {
+        return localai_ext_refuse("the backend does not provide the op", il);
+    }
+    for (ggml_tensor * w : { wd, w_up, split ? w_inject : (ggml_tensor *) nullptr, w_norm }) {
+        if (w != nullptr && (w->buffer == nullptr || !ggml_backend_dev_supports_buft(dev, ggml_backend_buffer_get_type(w->buffer)))) {
+            return localai_ext_refuse("a weight is not in a buffer of the device of the layer", il);
+        }
+    }
+
+    const int flags = (mode == 1 || impl == 1) ? LOCALAI_EXT_HC_PRE_FORCE : 0;
+
+    // a prototype node of the real shapes in a scratch context, no data: may the backend run it on this device
+    {
+        ggml_init_params ip = {};
+        ip.mem_size   = 8*ggml_tensor_overhead() + 1024;
+        ip.no_alloc   = true;
+        ggml_context * sctx = ggml_init(ip);
+        if (sctx == nullptr) {
+            return false;
+        }
+        ggml_tensor * proto = localai_ext_hc_pre_new(sctx, x, w_norm, wd, w_up, split ? w_inject : nullptr, eps, flags);
+        const bool ok = allowed(dev, proto);
+        ggml_free(sctx);
+        if (!ok) {
+            return localai_ext_refuse("the device does not take these shapes and types, or it is not one where the switch is on", il);
+        }
+    }
+
+    ggml_tensor * out = localai_ext_hc_pre_new(g.ctx0, x, w_norm, wd, w_up, split ? w_inject : nullptr, eps, flags);
+    g.cb(out, "norm", il); // the first op of the layer, as the upstream norm: the callback keeps it on the device of the layer
+    *mixed  = localai_ext_hc_pre_mixed(g.ctx0, out, x);
+    *inject = localai_ext_hc_pre_inject(g.ctx0, out, x);
+    g.cb(*mixed,  "hc_mixed",  il);
+    g.cb(*inject, "hc_inject", il);
+
+    static std::atomic<bool> logged{false};
+    if (!logged.exchange(true)) {
+        LLAMA_LOG_INFO("%s: localai.hc.pre used (%s layout, %d tokens in the first batch)\n", __func__, split ? "split" : "merged", (int) x->ne[2]);
+    }
+    return true;
+}

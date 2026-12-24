@@ -1,4 +1,4 @@
-import { agentName, bindingName, destinationChoices, keyWords, storedConnections, toolFacts, resourceNoun } from '../../../addons/delegationModel'
+import { agentName, bindingName, destinationChoices, keyWords, storedConnections, toolFacts, resourceNoun, runTools } from '../../../addons/delegationModel'
 
 // Words that several parts of "Your setup" say about the same facts.
 
@@ -18,22 +18,33 @@ export const purposeWords = (view, ids, t, language) => (ids?.length
 // The words of what a connection takes.
 export const connectionWords = (view, c, t, language) => (c.every || c.purposes?.length ? purposeWords(view, c.purposes, t, language) : t('connections.nothing'))
 
-export function routeWords(view, c, t, language) {
+export function routeWords(view, c, t, language, placed) {
   const b = bindingOf(view, c.binding)
   const name = bindingName(b) || t('setup.connection.gone')
   if (!view.purposes?.length) return name
   const route = t('rail.route', { purposes: connectionWords(view, c, t, language), name })
-  return [route, destinationWords(b, c, t, language)].filter(Boolean).join(' · ')
+  return [route, destinationWords(b, c, t, language, placed)].filter(Boolean).join(' · ')
 }
 
-export function destinationWords(binding, grant, t, language) {
+// placed is the places of the add-on: a saved channel that was confirmed as one
+// is named with them and not here.
+export function destinationWords(binding, grant, t, language, placed) {
   if (grant.default === undefined) return ''
   const chat = binding?.notifyLabel || binding?.notifyUsing?.chat
   const mode = grant.default
     ? (chat ? t('connections.defaultChat', { chat }) : t('connections.useDefault'))
     : t('connections.explicitOnly')
-  const channels = destinationChoices(binding, grant).filter(c => c.selected)
-    .map(c => c.unavailable ? t('connections.stale', { channel: c.label }) : c.label)
+  const isPlace = (id) => (placed?.channels || []).some(r => r.binding === grant.binding && r.channel === id
+    && (placed.grants || []).some(g => g.place === r.place))
+  const saved = destinationChoices(binding, grant).filter(c => c.selected)
+  const paused = saved.filter(c => c.unavailable && !isPlace(c.id))
+  // A paused channel is said by its name; without one, only how many there are.
+  const names = paused.map(c => binding?.channelNames?.[c.id] || (c.label !== c.id ? c.label : '')).filter(Boolean)
+  const channels = [
+    ...saved.filter(c => !c.unavailable).map(c => c.label),
+    ...names.map(channel => t('connections.stale', { channel })),
+    ...(paused.length > names.length ? [t('connections.stalePaused', { count: paused.length - names.length })] : []),
+  ]
   return [mode, list(channels, language)].filter(Boolean).join(' · ')
 }
 
@@ -55,6 +66,8 @@ export function changeWords(change, view, t, language) {
   switch (change.kind) {
     case 'agentAdded': return t('setup.change.agentAdded', { name })
     case 'agentRemoved': return t('setup.change.agentRemoved', { name })
+    case 'followsAgent': return t('setup.change.followsAgent', { name })
+    case 'followsList': return t('setup.change.followsList', { name })
     case 'toolsMore': return t('setup.change.toolsMore', { name, count: change.count })
     case 'toolsFewer': return t('setup.change.toolsFewer', { name, count: change.count })
     case 'roleGiven': return t('setup.change.roleGiven', { name, role: titleOf(view?.roles, change.role, language) })
@@ -81,7 +94,7 @@ export const toolTitle = (read, name, app) => {
 export const reminderChoice = (only, waits) => (only ? 'only' : waits ? 'resave' : '')
 
 // What an add-on may do for the person now, as stored: one line each.
-export function allowedLines({ view, choices, asks }, app, t, language) {
+export function allowedLines({ view, choices, asks }, app, t, language, placed) {
   if (!view?.delegation) return []
   const out = []
   const kept = (view.delegatedAgents || []).filter(a => !a.agentGone)
@@ -91,25 +104,26 @@ export function allowedLines({ view, choices, asks }, app, t, language) {
       title: t(asks.run ? 'rail.runs' : 'rail.readsFrom', { count: kept.length }),
       text: list(kept.map(a => agentName(view, a.agent)), language),
     })
-    const writes = kept.flatMap(a => (choices[a.agent]?.tools || []).filter(x => x.writes && a.agentTools.includes(x.name)).map(x => toolTitle(choices[a.agent], x.name, app)))
-    const counts = kept.map(a => t('rail.toolsFor', { count: a.agentTools.length, name: agentName(view, a.agent) }))
+    const on = (a) => runTools(choices[a.agent], a)
+    const writes = kept.flatMap(a => (choices[a.agent]?.tools || []).filter(x => x.writes && on(a).includes(x.name)).map(x => toolTitle(choices[a.agent], x.name, app)))
+    const counts = kept.map(a => t('rail.toolsFor', { count: on(a).length, name: agentName(view, a.agent) }))
     const unique = [...new Set(writes)]
     out.push({
-      id: 'tools', icon: 'wrench', title: t('rail.tools'),
+      id: 'tools', icon: 'wrench', title: t(kept.some(a => a.toolMode === 'inherit') ? 'rail.toolsFollows' : 'rail.tools'),
       text: [list(counts, language), unique.length ? t('rail.writes', { count: unique.length, names: list(unique.slice(0, 4), language) }) : ''].filter(Boolean).join('. '),
     })
   }
   const connections = storedConnections(view)
   if (connections.length) {
     const reminds = reminderChoice(asks.reminderConnection, view.connectionsRemindersOnly)
-    const where = connections.map(c => routeWords(view, c, t, language)).join('; ')
+    const where = connections.map(c => routeWords(view, c, t, language, placed)).join('; ')
     out.push({
       id: 'binding', icon: 'send', title: t(reminds ? 'rail.reminders' : 'rail.messages'),
       text: reminds === 'resave' ? `${where}. ${t('rail.remindersOnly')}` : where,
     })
   }
   if (view.model) out.push({ id: 'model', icon: 'cpu', title: t('rail.model'), text: view.model })
-  if (view.toolCalls) out.push({ id: 'toolCalls', icon: 'book', title: t('setup.toolCalls'), text: t('rail.toolCalls') })
+  if (view.toolCalls) out.push({ id: 'toolCalls', icon: 'book', title: t('setup.toolCalls'), text: t(kept.some(a => a.toolMode === 'inherit') ? 'rail.toolCallsFollows' : 'rail.toolCalls') })
   if (view.conversations) out.push({ id: 'conversations', icon: 'chat', title: t('rail.conversations'), text: t('rail.conversationsNote') })
   if (view.inbox) {
     const reminds = reminderChoice(asks.reminderInbox, view.inboxRemindersOnly)

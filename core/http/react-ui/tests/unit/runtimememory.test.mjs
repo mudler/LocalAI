@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { normalizeSchema, resolveProfile, withProfile } from '../../src/utils/engineSettings.js'
+import { normalizeSchema, resolveProfile, slotsProfile, withProfile } from '../../src/utils/engineSettings.js'
 import { estimateBody, memoryChange, memoryKind, memoryNow, profileFit, runtimeBytes, SAME_BYTES, tokensPerStream } from '../../src/utils/runtimeMemory.js'
 // The answer of the real handler (pkg/enginesettings), saved for the specs.
 import SCHEMA from '../../e2e/fixtures/engine-llamacpp-schema.json' with { type: 'json' }
@@ -81,4 +81,19 @@ test('runtime memory: the context tokens per stream', () => {
   assert.equal(tokensPerStream(8192, 32), 256)
   assert.equal(tokensPerStream(undefined, 8), null)
   assert.equal(tokensPerStream(8192, 0), null)
+})
+
+test('runtime memory: 2 and 4 streams, and a typed slot count, ask for the same body as 8 streams and fit like it', () => {
+  const body = (p, kind = 'discrete') => estimateBody(schema, 'm', withProfile(schema, {}, resolveProfile(p, kind)))
+  const eight = body(schema.concurrency.find(p => p.id === 'streams8'))
+  for (const id of ['streams2', 'streams4']) {
+    const p = schema.concurrency.find(x => x.id === id)
+    assert.deepEqual(body(p), eight, id)
+    assert.deepEqual(body(p, 'unified'), body(schema.concurrency.find(x => x.id === 'streams8'), 'unified'), id)
+    assert.equal(profileFit(p, 'discrete', 16 * GIB, 0.9, {}).state, 'ok')
+    assert.equal(profileFit(p, 'discrete', 6 * GIB, 0.9, {}).state, 'small')
+    assert.equal(profileFit(p, 'system', 32 * GIB, 0.9, {}).state, 'ok')
+  }
+  // A typed number between choices asks for the body of the choice below it.
+  assert.deepEqual(body(slotsProfile(schema, 12)), eight)
 })

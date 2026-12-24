@@ -56,6 +56,26 @@ var _ = Describe("parseModelOptions", func() {
 		Expect(co.threads).To(Equal(2))
 	})
 
+	DescribeTable("accepts the ROCm devices",
+		func(v string) {
+			co, err := parseModelOptions([]string{"backend:" + v}, 0)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(co.backend).To(Equal(v))
+		},
+		Entry("the first device", "rocm"),
+		Entry("a device by index", "rocm:1"),
+	)
+
+	DescribeTable("accepts the Vulkan devices",
+		func(v string) {
+			co, err := parseModelOptions([]string{"backend:" + v}, 0)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(co.backend).To(Equal(v))
+		},
+		Entry("the first device", "vulkan"),
+		Entry("a device by index", "vulkan:1"),
+	)
+
 	It("treats backend auto as no backend", func() {
 		co, err := parseModelOptions([]string{"backend:auto"}, 0)
 		Expect(err).ToNot(HaveOccurred())
@@ -69,7 +89,7 @@ var _ = Describe("parseModelOptions", func() {
 		},
 		Entry("unknown key", "steps:4", `unknown option "steps"`),
 		Entry("no value separator", "nfe", "key:value"),
-		Entry("unsupported backend", "backend:vulkan", "only the CPU and CUDA"),
+		Entry("unsupported backend", "backend:sycl", "only the CPU, CUDA, ROCm and Vulkan"),
 		Entry("bad device index", "backend:cuda:x", "device index"),
 		Entry("nfe too small", "nfe:2", "nfe must be 3 or more"),
 		Entry("negative threads", "threads:-1", "threads must be 0 or more"),

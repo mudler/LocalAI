@@ -69,6 +69,22 @@ var _ = Describe("capabilities.delegation", func() {
 		Entry("a purpose with markup in the title", allOps, `{"notifyPurposes":[{"id":"q","title":"<b>Q</b>"}]}`, "title"),
 	)
 
+	It("takes runTools for agent runs, and needs feature level 40", func() {
+		m, err := ParseManifest(manifest(40, allOps, `{"runTools":"agent"}`))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(m.Capabilities.Delegation.RunsFollowAgent()).To(BeTrue())
+		Expect(m.Capabilities.Delegation.Clone().RunsFollowAgent()).To(BeTrue())
+		Expect(m.usedFeatureLevel()).To(Equal(RunToolsFeatureLevel))
+		Expect(HostFeatureLevel).To(BeNumerically(">=", RunToolsFeatureLevel))
+		Expect((*DelegationCapability)(nil).RunsFollowAgent()).To(BeFalse())
+		_, err = ParseManifest(manifest(39, allOps, `{"runTools":"agent"}`))
+		Expect(err).To(MatchError(ContainSubstring("feature level 40")))
+		_, err = ParseManifest(manifest(40, allOps, `{"runTools":"all"}`))
+		Expect(err).To(MatchError(ContainSubstring("runTools")))
+		_, err = ParseManifest(manifest(40, `"connector.notify"`, `{"runTools":"agent"}`))
+		Expect(err).To(MatchError(ContainSubstring("agent.run")))
+	})
+
 	It("validates the purpose of a message and the role of a run", func() {
 		n := NotifyRequest{Text: "hi", Purpose: "questions"}
 		Expect(n.Validate()).To(Succeed())

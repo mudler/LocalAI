@@ -1090,7 +1090,7 @@ func ChatEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, evaluator
 						if reasoning != "" {
 							message.Reasoning = &reasoning
 						}
-						*c = append(*c, schema.Choice{FinishReason: &stopReason, Index: 0, Message: message})
+						*c = append(*c, schema.Choice{FinishReason: &stopReason, Index: len(*c), Message: message})
 						return
 					}
 

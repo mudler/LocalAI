@@ -21,10 +21,10 @@
       "api": "API & CORS",
       "p2p": "P2P",
       "galleries": "গ্যালারিগুলো",
-      "apikeys": "API Keys",
+      "apikeys": "API কী",
       "agents": "এজেন্টের চাকরি",
       "agentpool": "এজেন্ট পুল",
-      "assistant": "LocalAI Assistant",
+      "assistant": "LocalAI সহকারী",
       "distributed": "বিতরণকৃত",
       "responses": "প্রতিক্রিয়া"
     },
@@ -325,7 +325,7 @@
     "sources": {
       "tab": "সূত্রসমূহ",
       "mixTitle": "উৎস মিশ্রণ",
-      "ribbonAria": "{{apikey}}% API keys, {{web}}% Web UI, {{legacy}}% Legacy",
+      "ribbonAria": "{{apikey}}% API কী, {{web}}% Web UI, {{legacy}}% ল্যাসি",
       "topSources": "সময়ের সাথে শীর্ষ উৎসসমূহ",
       "searchPlaceholder": "নাম বা উপসর্গ অনুসারে অনুসন্ধান করুন",
       "sortBy": "বিন্যাস",
@@ -353,7 +353,7 @@
   "tabs": {
     "users": "ব্যবহারকারীরা",
     "invites": "আমন্ত্রণপত্র",
-    "keys": "API keys"
+    "keys": "API কী"
   },
   "settingsTools": {
     "intro": "চ্যাটগুলোতে কিছু বিল্ট-ইন টুল আছে যেগুলো একটি অ্যাড-অন প্রতিস্থাপন করতে পারে। যখন অ্যাড-অন ইনস্টল করা থাকে, চালু থাকে এবং কোনো চ্যাটে সক্রিয় থাকে, তখন সেই চ্যাট একই নামে অ্যাড-অন-এর টুল ব্যবহার করে।",
@@ -367,15 +367,15 @@
     "replaceExplain": "এই অ্যাড-অনগুলো {{tool}}-কে প্রতিস্থাপন করে: যেটি আপনি বেছে নেবেন, সেটিই চালু থাকা প্রতিটি চ্যাটে কাজ করবে এবং বিল্ট-ইনটি লুকিয়ে থাকবে। একবারে কেবল একটিই সক্রিয় থাকতে পারে। আপনি বেছে নেওয়া পর্যন্ত প্রথমে ইনস্টল করাটি কার্যকর থাকবে।",
     "defaultInstalledFirst": "ডিফল্ট: প্রথমে ইনস্টল করা",
     "installedOn": "ইনস্টল করা হয়েছে {{when}}",
-    "choose_one": "{{count}} add-on replaces {{tool}}: choose which one to use.",
-    "choose_other": "{{count}} add-ons replace {{tool}}: choose which one to use.",
+    "choose_one": "{{count}} টি অ্যাড-অন {{tool}} কে প্রতিস্থাপন করে: কোনটি ব্যবহার করবেন তা বেছে নিন।",
+    "choose_other": "{{count}} টি অ্যাড-অন {{tool}} কে প্রতিস্থাপন করে: কোনটি ব্যবহার করবেন তা বেছে নিন।",
     "labels": {
       "bash": "কমান্ডসমূহ (ব্যাশ)",
       "web_search": "ওয়েব অনুসন্ধান",
       "web_fetch": "ওয়েব পৃষ্ঠাগুলো পড়ুন",
       "list_agents": "সঞ্চিত এজেন্টরা",
-      "localai_client": "LocalAI client tools",
-      "localai_admin": "LocalAI admin tools"
+      "localai_client": "LocalAI ক্লায়েন্ট টুল",
+      "localai_admin": "LocalAI অ্যাডমিন টুল"
     },
     "descriptions": {
       "bash": "যখন কোনো অ্যাড-অন bash পরিবেশন করে না, তখন এটি সরাসরি এই মেশিনে চ্যাটগুলির জন্য কমান্ড ও কোড চালায়। একটি অ্যাড-অন যা কমান্ডগুলোকে বিচ্ছিন্নভাবে চালায়, তা এটিকে প্রতিস্থাপন করে।",
@@ -393,7 +393,7 @@
       "on": "সবাইকে অনুমতি দিন।",
       "onHint": "প্রতিটি ব্যবহারকারীর চ্যাট এখানে কোনো অনুমতি ছাড়াই কমান্ড চালায়, তেমনি নির্ধারিত রান এবং সাব-এজেন্টরাও।",
       "default": "সেট করা হয়নি: ডিফল্ট প্রযোজ্য ({{mode}})।",
-      "warning": "Commands run as the user LocalAI runs as, with no isolation and with this machine's network: they can read what LocalAI can read and reach the internet, your network and the LocalAI API. Every command is logged. Install an add-on that isolates commands."
+      "warning": "কমান্ডগুলো LocalAI যে ব্যবহারকারী হিসেবে চলে, সেই ব্যবহারকারী হিসেবে চলে, কোনো বিচ্ছিন্নতা ছাড়া এবং এই মেশিনের নেটওয়ার্ক দিয়ে: তারা LocalAI যা পড়তে পারে তা পড়তে পারে এবং ইন্টারনেট, আপনার নেটওয়ার্ক ও LocalAI API তে পৌঁছাতে পারে। প্রতিটি কমান্ড লগ করা হয়। কমান্ডকে বিচ্ছিন্ন করে এমন একটি অ্যাড-অন ইনস্টল করুন।"
     },
     "modes": {
       "off": "বন্ধ",
@@ -414,8 +414,8 @@
       "answered": "চ্যাটগুলো {{host}}-এর ফলাফল পায়।",
       "noneAnswered": "কোনো প্রদানকারী উত্তর দেনি।",
       "failed": "পরীক্ষাটি চালানো যায়নি: {{error}}",
-      "results_one": "{{count}} result",
-      "results_other": "{{count}} results",
+      "results_one": "{{count}} টি ফলাফল",
+      "results_other": "{{count}} টি ফলাফল",
       "outcomes": {
         "ok": "কর্ম",
         "no_results": "কোনও ফলাফল নেই",

@@ -256,6 +256,11 @@ func (c *Connectors) hereChanges(ctx context.Context, b connectors.Binding, m co
 // proposal. A kind that changes what the agent may do is sensitive: only a
 // paired sender passes.
 func (c *Connectors) mayAnswerChange(ctx context.Context, b connectors.Binding, m contract.ConnectorMessage, p contract.ChangeProposal) bool {
+	// Where add-ons reach the owner is the owner's alone to say, whatever the
+	// connection lets senders do.
+	if p.Kind == contract.ChangeDelivery {
+		return b.IsMe(m.SenderID, c.o.Clock())
+	}
 	if c.svc.changes.pairedAnswerOnly(ctx, p) && !b.IsPaired(m.SenderID, c.o.Clock()) {
 		return false
 	}
@@ -270,6 +275,9 @@ func (c *Connectors) answerChange(ctx context.Context, b connectors.Binding, m c
 	detail := byTextFrom(m.SenderID)
 	if !c.mayAnswerChange(ctx, b, m, p) {
 		ch.audit(ctx, proposals.ActionRefuse, p, 0, "not allowed; "+detail)
+		if p.Kind == contract.ChangeDelivery {
+			return v.T("delivery.owner_only"), true
+		}
 		if bare && p.Source.Sender == m.SenderID {
 			// The sender who asked cannot confirm, and the host wrote nothing
 			// to answer: an ordinary "ok" is just a message.
@@ -297,6 +305,9 @@ func (c *Connectors) answerChange(ctx context.Context, b connectors.Binding, m c
 		}
 		return v.T("proposal.cancelled"), true
 	}
+	if p.Kind == contract.ChangeDelivery {
+		return c.confirmDelivery(ctx, b, m, p, v), true
+	}
 	done, err := ch.Confirm(ctx, b.Owner, p.ID)
 	if err != nil {
 		ch.audit(ctx, proposals.ActionRefuse, p, 0, "confirm failed; "+detail)
@@ -319,7 +330,7 @@ func (c *Connectors) undoChange(ctx context.Context, b connectors.Binding, m con
 	now := c.o.Clock()
 	var last *contract.ChangeProposal
 	for i, p := range here {
-		if p.Status == contract.ProposalApplied && !p.Auto && now.Sub(p.Answered) < cancelWindow &&
+		if p.Status == contract.ProposalApplied && !p.Auto && p.Kind != contract.ChangeDelivery && now.Sub(p.Answered) < cancelWindow &&
 			(last == nil || p.Answered.After(last.Answered)) {
 			last = &here[i]
 		}
@@ -346,10 +357,15 @@ func (c *Connectors) undoChange(ctx context.Context, b connectors.Binding, m con
 // trigger path and then to the agent.
 func (c *Connectors) answerChanges(ctx context.Context, b connectors.Binding, m contract.ConnectorMessage, verb, code string, isUndo bool, v hostmsg.Voice) (string, bool) {
 	here := c.hereChanges(ctx, b, m)
+	now := c.o.Clock()
+	// To anyone but the owner, a word that names no code says nothing about a
+	// change of delivery that waits.
+	if code == "" && !b.IsMe(m.SenderID, now) {
+		here = slices.DeleteFunc(here, func(p contract.ChangeProposal) bool { return p.Kind == contract.ChangeDelivery })
+	}
 	if len(here) == 0 {
 		return "", false
 	}
-	now := c.o.Clock()
 	var waiting, lapsed []contract.ChangeProposal
 	for _, p := range here {
 		switch {
@@ -389,6 +405,10 @@ func (c *Connectors) answerChanges(ctx context.Context, b connectors.Binding, m 
 	// exactly one does.
 	others := c.svc.triggers.waitingHere(ctx, PhraseFrom{Binding: b.ID, Owner: b.Owner, Chat: m.Chat, Thread: m.Thread})
 	if len(waiting) == 1 && len(others) == 0 {
+		// A bare "yes" is too easy to say for a change of delivery.
+		if waiting[0].Kind == contract.ChangeDelivery {
+			return v.T("delivery.ask", "code", ChangeCode(waiting[0].ID)), true
+		}
 		return c.answerChange(ctx, b, m, waiting[0], verb, true, v)
 	}
 	if !c.mayAnswerChange(ctx, b, m, waiting[0]) {

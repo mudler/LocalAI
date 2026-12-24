@@ -23,7 +23,28 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	. "github.com/onsi/gomega/gstruct"
+	"github.com/sashabaranov/go-openai"
 )
+
+// Traces reads all the trace records of a chat, one turn at a time, as the
+// export does.
+func Traces(ctx context.Context, s store.Store, principal, id string) ([]session.TurnTrace, error) {
+	turns, err := s.TraceTurns(ctx, principal, id)
+	if err != nil {
+		return nil, err
+	}
+	var out []session.TurnTrace
+	for _, n := range turns {
+		t, ok, err := s.TurnTrace(ctx, principal, id, n)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			out = append(out, t)
+		}
+	}
+	return out, nil
+}
 
 // New returns an empty store for one spec. Clean up with DeferCleanup.
 type New func() store.Store
@@ -608,14 +629,15 @@ func Run(newStore New) {
 	It("kind, parent, model, status and summary round-trip", func() {
 		s := newStore()
 		chat(s, "parent", "alice")
-		rec := session.ChatRecord{ID: "child", Principal: "alice", Title: "Sub", Created: t0, Updated: t0, Kind: session.KindSubAgent, ParentID: "parent", Model: "qwen3"}
+		rec := session.ChatRecord{ID: "child", Principal: "alice", Title: "Sub", Created: t0, Updated: t0, Kind: session.KindSubAgent, ParentID: "parent", ParentTurn: 3, Model: "qwen3"}
 		Expect(s.CreateChat(ctx(), rec)).To(Succeed())
-		rec.Status, rec.Updated = "done", t0.Add(time.Minute)
+		rec.Status, rec.Updated, rec.ParentTurn = "done", t0.Add(time.Minute), 0
 		Expect(s.UpdateChat(ctx(), rec)).To(Succeed())
 		got, err := s.GetChat(ctx(), "alice", "child")
 		Expect(err).NotTo(HaveOccurred())
 		Expect(got.Kind).To(Equal(session.KindSubAgent), "got %+v", got)
 		Expect(got.ParentID).To(Equal("parent"))
+		Expect(got.ParentTurn).To(Equal(3))
 		Expect(got.Model).To(Equal("qwen3"))
 		Expect(got.Status).To(Equal("done"))
 	})
@@ -941,6 +963,205 @@ func Run(newStore New) {
 		Expect(s.RestorePending(ctx(), "alice", "c1", ids)).To(Succeed())
 		got, _ := s.TakePending(ctx(), "alice", "c1")
 		Expect(texts(got)).To(Equal([]string{"one", "two", "three"}), "after restore")
+	})
+
+	Describe("the traces of the turns", func() {
+		trace := func(turn int, text string) session.TurnTrace {
+			return session.TurnTrace{Turn: turn, Segments: []session.TraceStep{{
+				Messages: []openai.ChatCompletionMessage{{Role: "user", Content: text}},
+			}}}
+		}
+		read := func(s store.Store, id string) []string {
+			ts, err := Traces(ctx(), s, "alice", id)
+			Expect(err).NotTo(HaveOccurred())
+			var out []string
+			for _, t := range ts {
+				out = append(out, fmt.Sprintf("%d %s", t.Turn, t.Segments[0].Messages[0].Content))
+			}
+			return out
+		}
+
+		It("keeps one record per turn, ordered by turn, for the owner only", func() {
+			s := newStore()
+			chat(s, "c1", "alice")
+			chat(s, "c2", "alice")
+			Expect(read(s, "c1")).To(BeEmpty())
+			Expect(s.PutTrace(ctx(), "alice", "c1", trace(10, "ten"))).To(Succeed())
+			Expect(s.PutTrace(ctx(), "alice", "c1", trace(2, "two"))).To(Succeed())
+			Expect(s.PutTrace(ctx(), "alice", "c2", trace(2, "other chat"))).To(Succeed())
+			Expect(read(s, "c1")).To(Equal([]string{"2 two", "10 ten"}))
+			full := trace(2, "two again")
+			full.Truncated = true
+			Expect(s.PutTrace(ctx(), "alice", "c1", full)).To(Succeed())
+			Expect(read(s, "c1")).To(Equal([]string{"2 two again", "10 ten"}))
+			ts, err := Traces(ctx(), s, "alice", "c1")
+			Expect(err).NotTo(HaveOccurred())
+			Expect(ts[0].Truncated).To(BeTrue())
+
+			Expect(s.PutTrace(ctx(), "bob", "c1", trace(2, "x"))).To(MatchError(session.ErrNotFound))
+			_, err = s.TraceTurns(ctx(), "bob", "c1")
+			Expect(err).To(MatchError(session.ErrNotFound))
+			_, err = s.TraceTurns(ctx(), "alice", "missing")
+			Expect(err).To(MatchError(session.ErrNotFound))
+			Expect(s.PutTrace(ctx(), "alice", "missing", trace(1, "x"))).To(MatchError(session.ErrNotFound))
+			Expect(read(s, "c1")).To(HaveLen(2))
+		})
+
+		It("lists the turns with a record, in order, for the owner only", func() {
+			s := newStore()
+			chat(s, "c1", "alice")
+			chat(s, "c2", "alice")
+			Expect(s.TraceTurns(ctx(), "alice", "c1")).To(BeEmpty())
+			for _, turn := range []int{10, 2, 2} {
+				Expect(s.PutTrace(ctx(), "alice", "c1", trace(turn, "t"))).To(Succeed())
+			}
+			Expect(s.PutTrace(ctx(), "alice", "c2", trace(5, "other chat"))).To(Succeed())
+			Expect(s.TraceTurns(ctx(), "alice", "c1")).To(Equal([]int{2, 10}))
+			_, err := s.TraceTurns(ctx(), "bob", "c1")
+			Expect(err).To(MatchError(session.ErrNotFound))
+			_, err = s.TraceTurns(ctx(), "alice", "missing")
+			Expect(err).To(MatchError(session.ErrNotFound))
+		})
+
+		It("reads the record of one turn, for the owner only", func() {
+			s := newStore()
+			chat(s, "c1", "alice")
+			chat(s, "c2", "alice")
+			Expect(s.PutTrace(ctx(), "alice", "c1", trace(1, "one"))).To(Succeed())
+			Expect(s.PutTrace(ctx(), "alice", "c1", trace(2, "two"))).To(Succeed())
+			got, ok, err := s.TurnTrace(ctx(), "alice", "c1", 2)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(ok).To(BeTrue())
+			Expect(got).To(Equal(trace(2, "two")))
+			for _, id := range []string{"c1", "c2"} {
+				_, ok, err = s.TurnTrace(ctx(), "alice", id, 3)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(ok).To(BeFalse())
+			}
+			_, _, err = s.TurnTrace(ctx(), "bob", "c1", 1)
+			Expect(err).To(MatchError(session.ErrNotFound))
+			_, _, err = s.TurnTrace(ctx(), "alice", "missing", 1)
+			Expect(err).To(MatchError(session.ErrNotFound))
+		})
+
+		It("never takes a record of a removed turn again", func() {
+			s := newStore()
+			chat(s, "c1", "alice")
+			chat(s, "c2", "alice")
+			for turn := 1; turn <= 3; turn++ {
+				_, err := s.AppendEntry(ctx(), "c1", session.Entry{Turn: turn, Role: session.RoleUser, Text: "x"})
+				Expect(err).NotTo(HaveOccurred())
+			}
+			Expect(s.TruncateEntries(ctx(), "alice", "c1", 1)).To(Succeed())
+			for turn := 1; turn <= 4; turn++ {
+				Expect(s.PutTrace(ctx(), "alice", "c1", trace(turn, "late"))).To(Succeed(), "a refusal is silent")
+			}
+			Expect(read(s, "c1")).To(Equal([]string{"4 late"}))
+			Expect(s.PutTrace(ctx(), "alice", "c2", trace(1, "other chat"))).To(Succeed())
+			Expect(read(s, "c2")).To(HaveLen(1))
+			// A later cut of an earlier turn does not lower the floor.
+			Expect(s.TruncateEntries(ctx(), "alice", "c1", 0)).To(Succeed())
+			Expect(s.PutTrace(ctx(), "alice", "c1", trace(3, "late"))).To(Succeed())
+			Expect(read(s, "c1")).To(BeEmpty())
+		})
+
+		It("does not number a turn as a removed one", func() {
+			// A turn that did not end, or a forked chat, has entries of a turn
+			// past the count of the record. The next turn must not take that
+			// number, or its record would be refused.
+			s := newStore()
+			chat(s, "c1", "alice")
+			_, err := s.AppendEntry(ctx(), "c1", session.Entry{Turn: 2, Role: session.RoleUser, Text: "x"})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(s.TruncateEntries(ctx(), "alice", "c1", 0)).To(Succeed())
+			rec, err := s.GetChat(ctx(), "alice", "c1")
+			Expect(err).NotTo(HaveOccurred())
+			Expect(rec.Turns).To(Equal(2))
+		})
+
+		It("is dropped for good on request, for the owner only", func() {
+			s := newStore()
+			chat(s, "c1", "alice")
+			chat(s, "c2", "alice")
+			Expect(s.PutTrace(ctx(), "alice", "c1", trace(1, "one"))).To(Succeed())
+			Expect(s.PutTrace(ctx(), "alice", "c2", trace(1, "other chat"))).To(Succeed())
+			Expect(s.DropTraces(ctx(), "bob", "c1")).To(MatchError(session.ErrNotFound))
+			Expect(s.DropTraces(ctx(), "alice", "missing")).To(MatchError(session.ErrNotFound))
+			Expect(read(s, "c1")).To(HaveLen(1))
+			Expect(s.DropTraces(ctx(), "alice", "c1")).To(Succeed())
+			Expect(read(s, "c1")).To(BeEmpty())
+			for _, turn := range []int{1, 2, 1000} {
+				Expect(s.PutTrace(ctx(), "alice", "c1", trace(turn, "late"))).To(Succeed(), "a refusal is silent")
+			}
+			Expect(read(s, "c1")).To(BeEmpty())
+			// A later cut does not lower the floor.
+			Expect(s.TruncateEntries(ctx(), "alice", "c1", 0)).To(Succeed())
+			Expect(s.PutTrace(ctx(), "alice", "c1", trace(1, "late"))).To(Succeed())
+			Expect(read(s, "c1")).To(BeEmpty())
+			Expect(read(s, "c2")).To(HaveLen(1))
+		})
+
+		It("goes with the chat", func() {
+			s := newStore()
+			chat(s, "c1", "alice")
+			Expect(s.PutTrace(ctx(), "alice", "c1", trace(1, "secret"))).To(Succeed())
+			Expect(s.DeleteChat(ctx(), "alice", "c1")).To(Succeed())
+			_, err := s.TraceTurns(ctx(), "alice", "c1")
+			Expect(err).To(MatchError(session.ErrNotFound))
+			chat(s, "c1", "alice")
+			Expect(read(s, "c1")).To(BeEmpty())
+		})
+
+		It("goes with the turns that a truncate removes", func() {
+			s := newStore()
+			chat(s, "c1", "alice")
+			chat(s, "c2", "alice")
+			for turn := 1; turn <= 3; turn++ {
+				for _, role := range []string{session.RoleUser, session.RoleAssistant} {
+					_, err := s.AppendEntry(ctx(), "c1", session.Entry{Turn: turn, Role: role, Text: "x"})
+					Expect(err).NotTo(HaveOccurred())
+				}
+				Expect(s.PutTrace(ctx(), "alice", "c1", trace(turn, "t"))).To(Succeed())
+			}
+			Expect(s.PutTrace(ctx(), "alice", "c2", trace(3, "other chat"))).To(Succeed())
+			Expect(s.TruncateEntries(ctx(), "bob", "c1", 0)).To(MatchError(session.ErrNotFound))
+			Expect(read(s, "c1")).To(HaveLen(3))
+			// The cut is inside turn 2: what it sent is no longer all there.
+			Expect(s.TruncateEntries(ctx(), "alice", "c1", 3)).To(Succeed())
+			Expect(read(s, "c1")).To(Equal([]string{"1 t"}))
+			Expect(s.TruncateEntries(ctx(), "alice", "c1", 0)).To(Succeed())
+			Expect(read(s, "c1")).To(BeEmpty())
+			Expect(read(s, "c2")).To(HaveLen(1))
+		})
+
+		It("goes with a turn that is cut after its thread entry", func() {
+			s := newStore()
+			chat(s, "c1", "alice")
+			for _, e := range []session.Entry{
+				{Turn: 1, Role: session.RoleUser}, {Turn: 1, Role: session.RoleAssistant},
+				{Turn: 2, Role: session.RoleThread}, {Turn: 2, Role: session.RoleUser}, {Turn: 2, Role: session.RoleAssistant},
+			} {
+				e.Text = "x"
+				_, err := s.AppendEntry(ctx(), "c1", e)
+				Expect(err).NotTo(HaveOccurred())
+			}
+			Expect(s.PutTrace(ctx(), "alice", "c1", trace(1, "t"))).To(Succeed())
+			Expect(s.PutTrace(ctx(), "alice", "c1", trace(2, "t"))).To(Succeed())
+			Expect(s.TruncateEntries(ctx(), "alice", "c1", 3)).To(Succeed())
+			Expect(read(s, "c1")).To(Equal([]string{"1 t"}))
+		})
+
+		It("stays when a truncate removes no entry of a turn", func() {
+			s := newStore()
+			chat(s, "c1", "alice")
+			for _, turn := range []int{1, 0} {
+				_, err := s.AppendEntry(ctx(), "c1", session.Entry{Turn: turn, Role: session.RoleUser, Text: "x"})
+				Expect(err).NotTo(HaveOccurred())
+			}
+			Expect(s.PutTrace(ctx(), "alice", "c1", trace(1, "t"))).To(Succeed())
+			Expect(s.TruncateEntries(ctx(), "alice", "c1", 1)).To(Succeed())
+			Expect(read(s, "c1")).To(Equal([]string{"1 t"}))
+		})
 	})
 
 	It("another principal sees ErrNotFound for every call", func() {

@@ -13,7 +13,7 @@ import { AppIcon } from '../components/addons/AddonBits'
 import ShareDialog from '../components/share/ShareDialog'
 import { SharedByBadge } from '../components/share/ShareBadges'
 import { kindShareClient } from '../components/share/shareClients'
-import { Button, Callout, EmptyState, LoadError, Page, PageHeader, SkeletonRows, StatusChip, Switch } from '../components/ui'
+import { Button, Callout, EmptyState, LoadError, Page, PageHeader, PageLoading, StatusChip, Switch } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
 import { useListedAddons } from '../addons/useAddonRegistry'
 import { chatAgentsApi, chatConnectorsApi, sharesApi } from '../utils/api'
@@ -204,7 +204,7 @@ export default function ChatConnectors() {
 
       <OAuthNotices returned={returned} setReturned={setReturned} notice={notice} setNotice={setNotice} />
 
-      {loading && <SkeletonRows count={3} />}
+      {loading && <PageLoading />}
       {loadError && <LoadError title={t('connectorsPage.loadFailed')} error={loadError} onRetry={load} />}
       {off && <EmptyState variant="unavailable" title={off} testId="connectors-off" />}
 

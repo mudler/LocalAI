@@ -9,6 +9,8 @@
   "importModel:toasts.noYaml": "admin: the model configuration tab",
   "importModel:preview.note": "admin: the model configuration tab",
   "media:voiceLibrary.api.endpointNote": "not shown by the host UI: the voice add-on carries its own copy; developer API note",
+  "modelEditor:fieldErrors.json": "admin: the person types this format into the field and has to fix it",
+  "modelEditor:fieldErrors.yaml": "admin: the person types this format into the field and has to fix it",
   "modelEditor:tabs.yaml": "admin: the model editor edits the model configuration file",
   "modelEditor:tabs.yamlDescription": "admin: the model editor edits the model configuration file",
   "modelEditor:engineSettings.fieldHints.options_fit_stream": "admin: the engine settings of the model editor name the environment variable that sets the default of the whole instance, which the admin sets where LocalAI starts",
@@ -46,5 +48,7 @@
   "p2p:share.needsAccount.body": "admin: the key that cannot share a remote is the one set with this variable when the server started, and the admin must know which key it is",
   "addons:plugins.marketplaces.addDescription": "admin: a plugin marketplace is defined by this file, and the source field takes its address",
   "addons:plugins.marketplaces.sourceHelp": "admin: a plugin marketplace is defined by this file, and the source field takes its address",
-  "addons:plugins.marketplaces.idHelp": "admin: a plugin marketplace is defined by this file, and the source field takes its address"
+  "addons:plugins.marketplaces.idHelp": "admin: a plugin marketplace is defined by this file, and the source field takes its address",
+  "models:simulator.entryLabel": "admin: the gallery author pastes an entry in one of these two formats",
+  "models:simulator.entryPlaceholder": "admin: an example of the gallery entry the author pastes"
 }

@@ -365,6 +365,34 @@ var _ = Describe("Get", func() {
 		Expect(err.Error()).To(ContainSubstring("404"))
 	})
 
+	It("keeps a bounded piece of a text error body and only the rate limit headers", func() {
+		mux.HandleFunc("/limited", func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json; charset=utf-8")
+			w.Header().Set("Retry-After", "30")
+			w.Header().Set("X-RateLimit-Remaining", "0")
+			w.Header().Set("X-Secret", "no")
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = w.Write([]byte(strings.Repeat("x", 100000)))
+		})
+		mux.HandleFunc("/binary", func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/octet-stream")
+			w.WriteHeader(http.StatusBadGateway)
+			_, _ = w.Write([]byte("abc"))
+		})
+		var se *safehttp.StatusError
+		_, err := client.Get(context.Background(), at("/limited"), nil)
+		Expect(errors.As(err, &se)).To(BeTrue())
+		Expect(se.Host).To(Equal("public.test"))
+		Expect(se.ContentType).To(Equal("application/json"))
+		Expect(se.Body).To(HaveLen(safehttp.MaxErrorBodyBytes))
+		Expect(se.Header).To(Equal(http.Header{"Retry-After": {"30"}, "X-Ratelimit-Remaining": {"0"}}))
+		Expect(err.Error()).To(Equal("the server answered with an error: 403 Forbidden"))
+
+		_, err = client.Get(context.Background(), at("/binary"), nil)
+		Expect(errors.As(err, &se)).To(BeTrue())
+		Expect(se.Body).To(BeEmpty())
+	})
+
 	It("reaches the loopback server without the test hook only when private addresses are allowed", func() {
 		mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte("ok")) })
 		plain := safehttp.New(policy, resolver)

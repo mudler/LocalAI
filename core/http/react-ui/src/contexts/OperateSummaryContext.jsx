@@ -29,16 +29,21 @@ const OperateSummaryContext = createContext(null)
 // are ambient rather than awaited.
 const POLL_INTERVAL_MS = 15_000
 
-// A failed summary is not an event. Nobody asked for this data; it decorates a
-// rail and fills a panel. Each source degrades to "no signal" on its own so one
-// dead endpoint cannot blank the other three.
-async function settle(promise, fallback) {
+// A failed summary is not an event, so no toast: nobody asked for this data.
+// Each source fails on its own, so one dead endpoint cannot blank the others,
+// but its error is kept: an empty answer and no answer must not look alike.
+async function settle(source, promise, fallback, errors) {
   try {
     return await promise
-  } catch {
+  } catch (err) {
+    errors[source] = err?.message || String(err)
     return fallback
   }
 }
+
+// The sources of "Needs you". When one of them is unread, the list is not
+// known to be complete.
+const NEEDS_SOURCES = ['nodes', 'operations', 'updates', 'users']
 
 export function OperateSummaryProvider({ children, pollInterval = POLL_INTERVAL_MS, enabled = true }) {
   const [nodes, setNodes] = useState([])
@@ -60,7 +65,9 @@ export function OperateSummaryProvider({ children, pollInterval = POLL_INTERVAL_
   // API keeps no history, so this is all the chart can honestly draw.
   const [samples, setSamples] = useState([])
   const [ready, setReady] = useState(false)
-  const { operations } = useOperations()
+  // Why each source of the last poll could not be read; absent when it could.
+  const [errors, setErrors] = useState({})
+  const { operations, error: operationsError, loading: operationsLoading, refetch: refetchOperations } = useOperations()
   // The updates come from the shell-level provider (UpdatesContext), which
   // reads the cached read model once a minute for the whole app. This provider
   // used to poll /api/backends/upgrades itself every 15 s for the same fact.
@@ -72,19 +79,30 @@ export function OperateSummaryProvider({ children, pollInterval = POLL_INTERVAL_
   // The cluster API answers 503 when distributed mode is off, so asking for it
   // on a single-node install is a guaranteed miss on every tick. The rail gates
   // the Nodes entry the same way.
-  const { enabled: distributed, loading: distributedLoading } = useDistributedMode({ enabled })
+  const { enabled: distributed, loading: distributedLoading, error: modeError, refetch: probeMode } = useDistributedMode({ enabled })
+  const modeUnknown = Boolean(modeError)
 
   const fetchSummary = useCallback(async () => {
+    const failed = {}
+    // An unknown mode is asked again each time, and the answer is used at once.
+    let cluster = distributed
+    let unknown = false
+    if (modeUnknown) {
+      const answer = await probeMode()
+      cluster = answer.cluster
+      unknown = Boolean(answer.error)
+      if (unknown) failed.nodes = answer.error.message
+    }
     const [n, r, tr, bi, mi, sys, us] = await Promise.all([
-      distributed ? settle(nodesApi.list(), []) : Promise.resolve([]),
-      settle(resourcesApi.get(), null),
-      settle(tracesApi.summary(), null),
-      settle(backendsApi.listInstalled?.() ?? Promise.resolve(null), null),
-      settle(modelsApi.listCapabilities(), null),
+      cluster ? settle('nodes', nodesApi.list(), [], failed) : Promise.resolve([]),
+      settle('resources', resourcesApi.get(), null, failed),
+      settle('traces', tracesApi.summary(), null, failed),
+      settle('installed', backendsApi.listInstalled?.() ?? Promise.resolve(null), null, failed),
+      settle('models', modelsApi.listCapabilities(), null, failed),
       // Only this process's loader: on a distributed controller the models
       // live on workers, and the Nodes entry carries the cluster signal.
-      distributed ? Promise.resolve(null) : settle(systemApi.info(), null),
-      authEnabled && isAdmin ? settle(adminUsersApi.list(), null) : Promise.resolve(null),
+      cluster || unknown ? Promise.resolve(null) : settle('system', systemApi.info(), null, failed),
+      authEnabled && isAdmin ? settle('users', adminUsersApi.list(), null, failed) : Promise.resolve(null),
     ])
     const userList = Array.isArray(us) ? us : (us?.users || [])
     setPendingUsers(userList.filter(u => u.status === 'pending'))
@@ -100,13 +118,23 @@ export function OperateSummaryProvider({ children, pollInterval = POLL_INTERVAL_
     setRunning(Array.isArray(sys?.loaded_models) ? sys.loaded_models.length : null)
     setLoadedModels(Array.isArray(sys?.loaded_models) ? sys.loaded_models : null)
     const nodeList = Array.isArray(n) ? n : (n?.nodes || [])
-    setSamples(current => appendSample(current, capacityOf({ resources: r, nodes: nodeList, distributed }), Date.now()))
+    // Without the workers, a cluster's reading would be the controller's own.
+    if (!failed.nodes) setSamples(current => appendSample(current, capacityOf({ resources: r, nodes: nodeList, distributed: cluster }), Date.now()))
+    setErrors(failed)
     setReady(true)
-  }, [distributed, authEnabled, isAdmin])
+  }, [distributed, modeUnknown, probeMode, authEnabled, isAdmin])
 
   // Wait for the cluster probe: several sources depend on the mode, and a
   // first tick taken before it answers would ask a cluster for local state.
   const { refetch } = usePolling(fetchSummary, pollInterval, { enabled: enabled && !distributedLoading })
+
+  const updatesError = updates && (updates.backend?.error?.message || updates.models?.error?.message
+    || (updates.addons?.on && updates.addons.status === 'error' ? updates.addons.error : null))
+  const refreshUpdates = updates?.refresh
+  const retry = useCallback(
+    () => Promise.all([refetch(), refetchOperations?.(), refreshUpdates?.()]),
+    [refetch, refetchOperations, refreshUpdates],
+  )
 
   const value = useMemo(() => {
     // Backends and add-ons, the rows the Updates tab counts: this item's number
@@ -148,7 +176,16 @@ export function OperateSummaryProvider({ children, pollInterval = POLL_INTERVAL_
       })),
     ]
 
+    const readErrors = {
+      ...errors,
+      ...(operationsError ? { operations: operationsError } : null),
+      ...(updatesError ? { updates: updatesError } : null),
+    }
+
     return {
+      errors: readErrors,
+      unread: NEEDS_SOURCES.filter(source => readErrors[source]),
+      retry,
       upgrades,
       nodes,
       resources,
@@ -159,11 +196,11 @@ export function OperateSummaryProvider({ children, pollInterval = POLL_INTERVAL_
       installed,
       loadedModels,
       samples,
-      ready,
+      ready: ready && !operationsLoading,
       refresh: refetch,
       // null until the cluster probe answers, so a consumer can wait rather
       // than render the single-node view on a cluster for one frame.
-      distributed: distributedLoading ? null : distributed,
+      distributed: distributedLoading || modeUnknown ? null : distributed,
       attention,
       pendingUsers,
       userCounts,
@@ -180,7 +217,7 @@ export function OperateSummaryProvider({ children, pollInterval = POLL_INTERVAL_
         pendingUsers: pendingUsers.length || null,
       },
     }
-  }, [upgrades, updateRows, updates, nodes, resources, resourcesLoaded, operations, traces, installed, running, loadedModels, samples, ready, refetch, distributed, distributedLoading, pendingUsers, userCounts])
+  }, [upgrades, updateRows, updates, nodes, resources, resourcesLoaded, operations, operationsError, operationsLoading, updatesError, errors, retry, traces, installed, running, loadedModels, samples, ready, refetch, distributed, distributedLoading, modeUnknown, pendingUsers, userCounts])
 
   return (
     <OperateSummaryContext.Provider value={value}>

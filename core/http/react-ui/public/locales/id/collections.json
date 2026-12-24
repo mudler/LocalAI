@@ -11,7 +11,8 @@
     "resetCollection": "Reset koleksi",
     "deleteCollection": "Hapus koleksi",
     "cancel": "Batal",
-    "save": "Simpan"
+    "save": "Simpan",
+    "newCollection": "Koleksi baru"
   },
   "sections": {
     "yourCollections": "Koleksi Anda",
@@ -22,7 +23,10 @@
     "title": "Belum ada koleksi",
     "text": "Koleksi memungkinkan Anda mengatur dokumen ke dalam basis pengetahuan yang dapat dicari oleh agen menggunakan RAG (Retrieval-Augmented Generation). Buat koleksi di atas untuk memulai.",
     "noPersonal": "Anda belum memiliki koleksi.",
-    "learn": "Cara kerja pengetahuan"
+    "learn": "Cara kerja pengetahuan",
+    "stepCreate": "Buat koleksi.",
+    "stepFill": "Tambahkan file atau halaman web ke dalamnya.",
+    "stepAsk": "Ajukan pertanyaan untuk melihat hasilnya, lalu berikan ke agen."
   },
   "deleteDialog": {
     "title": "Hapus koleksi",
@@ -40,12 +44,28 @@
     "deleted": "Koleksi \"{{name}}\" berhasil dihapus",
     "deleteFailed": "Gagal menghapus koleksi: {{message}}",
     "reset": "Koleksi \"{{name}}\" berhasil direset",
-    "resetFailed": "Gagal mereset koleksi: {{message}}"
+    "resetFailed": "Gagal mereset koleksi: {{message}}",
+    "uploaded": "{{file}} ditambahkan",
+    "sourceAdded": "Sumber ditambahkan",
+    "sourceFailed": "Gagal menambahkan sumber: {{message}}",
+    "sourceRemoved": "Sumber dihapus",
+    "sourceRemoveFailed": "Gagal menghapus sumber: {{message}}",
+    "contentFailed": "Gagal memuat konten entri: {{message}}",
+    "entryDeleted": "Entri dihapus",
+    "entryDeleteFailed": "Gagal menghapus entri: {{message}}"
   },
   "loadFailed": "Koleksi Anda tidak dapat dimuat.",
   "sources": {
     "loadFailed": "Sumber web tidak dapat dimuat.",
-    "noneShared": "Tidak ada sumber web."
+    "noneShared": "Tidak ada sumber web.",
+    "title": "Sumber web",
+    "none": "Tidak ada sumber web. Tambahkan URL untuk menyimpan halaman atau feed di koleksi ini.",
+    "every": "menyegarkan setiap {{count}} menit",
+    "manual": "tidak disegarkan secara otomatis",
+    "updated": "terakhir diperbarui {{when}}",
+    "never": "belum diambil",
+    "remove": "Hapus {{url}}",
+    "removeTitle": "Hapus sumber"
   },
   "entries": {
     "loadFailed": "File tidak dapat dimuat.",
@@ -53,7 +73,22 @@
     "countAll_one": "{{count}} berkas",
     "countAll_other": "{{count}} berkas",
     "countOf": "{{shown}} dari {{total}} berkas",
-    "noMatch": "Tidak ada berkas yang cocok."
+    "noMatch": "Tidak ada berkas yang cocok.",
+    "title": "Berkas",
+    "none": "Belum ada file. Tambahkan file atau halaman web untuk mengisi koleksi ini.",
+    "indexing": "Mengindeks...",
+    "uploadFailed": "Unggah gagal",
+    "retry": "Coba lagi",
+    "dismiss": "Tutup",
+    "view": "Lihat {{name}}",
+    "viewTitle": "Lihat konten",
+    "delete": "Hapus {{name}}",
+    "deleteTitle": "Hapus entri",
+    "chunks": "{{count}} potongan",
+    "close": "Tutup",
+    "empty": "(kosong)",
+    "noContent": "Konten tidak tersedia.",
+    "adding": "Menambahkan file"
   },
   "starting": {
     "title": "Pengetahuan sedang dimulai.",
@@ -74,7 +109,12 @@
     "hybridHint": "Pencarian menemukan bagian teks berdasarkan makna dan kata yang persis."
   },
   "pane": {
-    "addFile": "Tambah file"
+    "addFile": "Tambah file",
+    "back": "Semua koleksi",
+    "pick": "Pilih koleksi untuk mencari, menambahkan, atau melihat siapa yang menggunakannya.",
+    "counts": "{{files}} file, {{sources}} sumber web",
+    "failed": "{{count}} gagal",
+    "addSource": "Tambahkan sumber"
   },
   "share": {
     "label": "Bagikan",
@@ -105,9 +145,54 @@
     "countAll_one": "{{count}} koleksi",
     "countAll_other": "{{count}} koleksi",
     "countOf": "{{shown}} dari {{total}} koleksi",
-    "menu": "Tindakan untuk {{name}}"
+    "menu": "Tindakan untuk {{name}}",
+    "label": "Koleksi"
   },
   "menu": {
     "try": "Coba pertanyaan"
+  },
+  "newLabel": "Nama koleksi baru",
+  "filter": {
+    "label": "Filter koleksi",
+    "placeholder": "Filter koleksi",
+    "show": "Tampilkan",
+    "all": "Semua",
+    "used": "Terpakai",
+    "unused": "Belum terpakai",
+    "none": "Tidak ada koleksi yang cocok."
+  },
+  "add": {
+    "file": "Sebuah file",
+    "upload": "Unggah",
+    "url": "Halaman web atau feed",
+    "interval": "Segarkan setiap",
+    "intervalPlaceholder": "menit",
+    "addUrl": "Tambahkan URL"
+  },
+  "ask": {
+    "title": "Coba pertanyaan",
+    "label": "Ajukan pertanyaan pada koleksi ini",
+    "placeholder": "Ajukan pertanyaan",
+    "search": "Cari",
+    "alone": "Berjalan pada koleksi ini saja. Tidak ada obrolan, model atau agen yang terlibat.",
+    "tune": "Atur pencarian",
+    "max": "Kutipan yang ditampilkan",
+    "none": "Tidak ada hasil untuk pertanyaan itu.",
+    "ranked": "{{count}} passage, diurutkan berdasarkan kemiripan"
+  },
+  "removeSource": {
+    "title": "Hapus Sumber",
+    "message": "Hapus sumber ini? Yang ditambahkan akan tetap ada hingga Anda menghapus entri.",
+    "confirm": "Hapus"
+  },
+  "deleteEntry": {
+    "title": "Hapus Entri",
+    "message": "Yakin ingin menghapus entri ini?",
+    "confirm": "Hapus"
+  },
+  "api": {
+    "title": "Indeks, API dan privasi",
+    "index": "File dipecah menjadi kutipan dan diindeks saat ditambahkan. Pertanyaan dicocokkan dengan kutipan berdasarkan kemiripan, dan setiap kutipan dikembalikan dengan skor.",
+    "privacy": "File yang Anda unggah tetap di server ini. Sumber web diambil dari alamat yang Anda berikan, pada interval yang Anda atur."
   }
 }

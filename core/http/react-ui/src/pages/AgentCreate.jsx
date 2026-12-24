@@ -1,3 +1,4 @@
+import { scrollBehavior } from '../utils/motion'
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 // eslint-disable-next-line no-unused-vars
 import { Link, useParams, useNavigate, useLocation, useOutletContext, useSearchParams } from 'react-router-dom'
@@ -29,7 +30,7 @@ import UnsavedChangesGuard from '../components/UnsavedChangesGuard'
 import { CAP_CHAT } from '../utils/capabilities'
 import Icon from '../components/Icon'
 // eslint-disable-next-line no-unused-vars
-import { Button, Callout, LoadError, Page, Segmented, SkeletonRows, Tabs, Tag } from '../components/ui'
+import { Button, Callout, LoadError, Page, Segmented, PageLoading, Tabs, Tag } from '../components/ui'
 // eslint-disable-next-line no-unused-vars
 import AgentFolderDialog from '../components/agents/AgentFolderDialog'
 // eslint-disable-next-line no-unused-vars
@@ -390,7 +391,7 @@ function AgentEditor() {
           <button type="button" className="ag-back" onClick={() => navigate('/app/agents')}><Icon name="arrow-left" /> {t('agent.back')}</button>
           {loadError
             ? <LoadError title={t('load.agentForm')} error={loadError} onRetry={() => { setLoading(true); setAttempt(n => n + 1) }} />
-            : <SkeletonRows count={4} />}
+            : <PageLoading />}
         </div>
       </Page>
     )
@@ -709,8 +710,7 @@ function AgentEditor() {
     const el = document.getElementById(secDomId(gid))
     if (!el) return
     if (collapsed.has(gid)) setCollapsed(prev => { const n = new Set(prev); n.delete(gid); return n })
-    const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    el.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' })
+    el.scrollIntoView({ behavior: scrollBehavior(), block: 'start' })
     setActiveSec(gid)
   }
 
@@ -720,8 +720,7 @@ function AgentEditor() {
   const goToFiles = () => {
     const el = document.querySelector('[data-section="Files"]')
     if (!el) return
-    const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    el.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' })
+    el.scrollIntoView({ behavior: scrollBehavior(), block: 'start' })
     setActiveSec('capabilities')
   }
 

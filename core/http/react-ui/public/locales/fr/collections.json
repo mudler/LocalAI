@@ -11,7 +11,8 @@
     "resetCollection": "Réinitialiser la collection",
     "deleteCollection": "Supprimer la collection",
     "cancel": "Annuler",
-    "save": "Enregistrer"
+    "save": "Enregistrer",
+    "newCollection": "Nouvelle collection"
   },
   "sections": {
     "yourCollections": "Vos collections",
@@ -22,7 +23,10 @@
     "title": "Aucune collection pour l'instant",
     "text": "Les collections permettent d'organiser des documents en bases de connaissances que les agents peuvent interroger via RAG (génération augmentée par recherche). Créez une collection ci-dessus pour commencer.",
     "noPersonal": "Vous n'avez encore aucune collection.",
-    "learn": "Fonctionnement des connaissances"
+    "learn": "Fonctionnement des connaissances",
+    "stepCreate": "Créez une collection.",
+    "stepFill": "Ajoutez-y des fichiers ou une page web.",
+    "stepAsk": "Posez-lui une question pour voir ce qui revient, puis confiez-la à un agent."
   },
   "deleteDialog": {
     "title": "Supprimer la collection",
@@ -40,12 +44,28 @@
     "deleted": "Collection « {{name}} » supprimée",
     "deleteFailed": "Échec de la suppression de la collection : {{message}}",
     "reset": "Collection « {{name}} » réinitialisée",
-    "resetFailed": "Échec de la réinitialisation de la collection : {{message}}"
+    "resetFailed": "Échec de la réinitialisation de la collection : {{message}}",
+    "uploaded": "{{file}} ajouté",
+    "sourceAdded": "Source ajoutée",
+    "sourceFailed": "Échec de l'ajout de la source : {{message}}",
+    "sourceRemoved": "Source supprimée",
+    "sourceRemoveFailed": "Échec de la suppression de la source : {{message}}",
+    "contentFailed": "Échec du chargement du contenu de l'entrée : {{message}}",
+    "entryDeleted": "Entrée supprimée",
+    "entryDeleteFailed": "Échec de la suppression de l'entrée : {{message}}"
   },
   "loadFailed": "Impossible de charger vos collections.",
   "sources": {
     "loadFailed": "Impossible de charger les sources web.",
-    "noneShared": "Aucune source web."
+    "noneShared": "Aucune source web.",
+    "title": "Sources web",
+    "none": "Aucune source web. Ajoutez une URL pour conserver une page ou un flux dans cette collection.",
+    "every": "actualisation toutes les {{count}} min",
+    "manual": "pas d'actualisation automatique",
+    "updated": "dernière mise à jour {{when}}",
+    "never": "pas encore récupéré",
+    "remove": "Supprimer {{url}}",
+    "removeTitle": "Supprimer la source"
   },
   "entries": {
     "loadFailed": "Impossible de charger les fichiers.",
@@ -53,7 +73,22 @@
     "countAll_one": "{{count}} fichier",
     "countAll_other": "{{count}} fichiers",
     "countOf": "{{shown}} fichiers sur {{total}}",
-    "noMatch": "Aucun fichier ne correspond."
+    "noMatch": "Aucun fichier ne correspond.",
+    "title": "Fichiers",
+    "none": "Aucun fichier pour l'instant. Ajoutez un fichier ou une page web pour remplir cette collection.",
+    "indexing": "Indexation en cours…",
+    "uploadFailed": "Échec du téléversement",
+    "retry": "Réessayer",
+    "dismiss": "Ignorer",
+    "view": "Afficher {{name}}",
+    "viewTitle": "Afficher le contenu",
+    "delete": "Supprimer {{name}}",
+    "deleteTitle": "Supprimer l'entrée",
+    "chunks": "{{count}} fragments",
+    "close": "Fermer",
+    "empty": "(vide)",
+    "noContent": "Aucun contenu disponible.",
+    "adding": "Ajout de fichiers"
   },
   "starting": {
     "title": "Les connaissances démarrent.",
@@ -74,7 +109,12 @@
     "hybridHint": "Elle trouve des passages par le sens et par des mots exacts."
   },
   "pane": {
-    "addFile": "Ajouter un fichier"
+    "addFile": "Ajouter un fichier",
+    "back": "Toutes les collections",
+    "pick": "Choisissez une collection pour la rechercher, y ajouter des éléments ou voir qui l'utilise.",
+    "counts": "{{files}} fichiers, {{sources}} sources web",
+    "failed": "{{count}} échoué",
+    "addSource": "Ajouter une source"
   },
   "share": {
     "label": "Partager",
@@ -105,9 +145,54 @@
     "countAll_one": "{{count}} collection",
     "countAll_other": "{{count}} collections",
     "countOf": "{{shown}} collections sur {{total}}",
-    "menu": "Actions pour {{name}}"
+    "menu": "Actions pour {{name}}",
+    "label": "Collections"
   },
   "menu": {
     "try": "Essayer une question"
+  },
+  "newLabel": "Nom de la nouvelle collection",
+  "filter": {
+    "label": "Filtrer les collections",
+    "placeholder": "Filtrer les collections",
+    "show": "Afficher",
+    "all": "Tout",
+    "used": "Utilisée",
+    "unused": "Pas encore utilisée",
+    "none": "Aucune collection ne correspond."
+  },
+  "add": {
+    "file": "Un fichier",
+    "upload": "Téléverser",
+    "url": "Une page web ou un flux",
+    "interval": "Actualiser toutes les",
+    "intervalPlaceholder": "minutes",
+    "addUrl": "Ajouter une URL"
+  },
+  "ask": {
+    "title": "Essayer une question",
+    "label": "Poser une question à cette collection",
+    "placeholder": "Poser une question",
+    "search": "Rechercher",
+    "alone": "Fonctionne sur cette collection seule. Aucun chat, modèle ou agent n'est impliqué.",
+    "tune": "Affiner la recherche",
+    "max": "Passages à retourner",
+    "none": "Rien n'a été trouvé pour cette question.",
+    "ranked": "{{count}} passages, classés par similarité"
+  },
+  "removeSource": {
+    "title": "Supprimer la source",
+    "message": "Supprimer cette source ? Ce qu'elle a ajouté reste jusqu'à la suppression de l'entrée.",
+    "confirm": "Supprimer"
+  },
+  "deleteEntry": {
+    "title": "Supprimer l'entrée",
+    "message": "Voulez-vous vraiment supprimer cette entrée ?",
+    "confirm": "Supprimer"
+  },
+  "api": {
+    "title": "Index, API et confidentialité",
+    "index": "Les fichiers sont découpés en passages et indexés lors de leur ajout. Une question est associée aux passages par similarité, et chaque passage est accompagné d'un score.",
+    "privacy": "Les fichiers que vous téléversez restent sur ce serveur. Une source web est récupérée depuis l'adresse que vous indiquez, à l'intervalle que vous définissez."
   }
 }

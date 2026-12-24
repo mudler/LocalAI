@@ -24,7 +24,7 @@ async function setup(page, { configs = CONFIGS, expertCount = 128, layerCount = 
   await mockLedger(page, ledger)
   const handle = await mockPlacement(page, { configs, expertCount, layerCount })
   await page.goto(`/app/models/${NAME}?tab=config`)
-  await expect(page.getByTestId('placement')).toBeVisible({ timeout: 15_000 })
+  await expect(file(page)).toBeVisible({ timeout: 15_000 })
   return handle
 }
 
@@ -63,7 +63,7 @@ test.describe('Placement - experts: visibility', () => {
 
   test('only the llama.cpp backend gets the block', async ({ page }) => {
     await setup(page, { configs: withBackend('vllm') })
-    await expect(page.getByTestId('placement-memory')).toBeVisible()
+    await expect(page.getByTestId('placement')).toHaveCount(0)
     await expect(block(page)).toHaveCount(0)
   })
 
@@ -83,7 +83,7 @@ test.describe('Placement - experts: visibility', () => {
 
   test('expert entries on another backend do not bring the block back', async ({ page }) => {
     await setup(page, { configs: withBackend('vllm', 'options:\n  - cpu_moe:true\n') })
-    await expect(page.getByTestId('placement-memory')).toBeVisible()
+    await expect(page.getByTestId('placement')).toHaveCount(0)
     await expect(block(page)).toHaveCount(0)
   })
 
@@ -224,30 +224,5 @@ test.describe('Placement - experts: the options list', () => {
     await expect(page.getByTestId('placement-moe-elsewhere')).toContainText('--cpu-moe')
     await expect(moe(page, 'all')).toHaveCount(0)
     await expect(save(page)).toBeDisabled()
-  })
-})
-
-test.describe('Placement - experts: in the model editor', () => {
-  test('the choice goes through the editor save with the other options kept', async ({ page }) => {
-    await mockLedger(page, {})
-    const { patches } = await mockPlacement(page, { configs: withOptions(...['parallel:2']), expertCount: 64 })
-    await page.goto(`/app/model-editor/${NAME}`)
-    await expect(page.getByTestId('editor-placement')).toBeVisible({ timeout: 15_000 })
-    await moe(page, 'all').click()
-    await page.getByRole('button', { name: 'Save Changes' }).click()
-    await expect.poll(() => patches.length).toBe(1)
-    expect(patches[0].patch.options).toEqual(['parallel:2', 'cpu_moe:true'])
-  })
-
-  test('the editor hides the block for another backend and shows it for llama.cpp', async ({ page }) => {
-    await mockLedger(page, {})
-    await mockPlacement(page, { configs: withBackend('vllm'), expertCount: 64 })
-    await page.goto(`/app/model-editor/${NAME}`)
-    await expect(page.getByTestId('editor-placement')).toBeVisible({ timeout: 15_000 })
-    await expect(page.getByTestId('placement-memory')).toBeVisible()
-    await expect(block(page)).toHaveCount(0)
-    await mockPlacement(page, { configs: CONFIGS, expertCount: 64 })
-    await page.reload()
-    await expect(block(page)).toBeVisible({ timeout: 15_000 })
   })
 })

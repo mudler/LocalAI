@@ -168,7 +168,7 @@
     "browse": "Eklenti bul",
     "builtinDetail": "Bu eklenti LocalAI ile birlikte gelir.",
     "close": "Kapat",
-    "limitBody": "Kenar çubuğu en fazla sekiz sabitlenmiş eklenti gösterir. Önce birinin sabitlemesini kaldır.",
+    "limitBody": "En fazla sekiz eklenti sabitleyebilirsiniz. Önce birini kaldırın.",
     "limitTitle": "Sekiz eklenti sabitlenmiş",
     "moveEarlier": "{{name}} öne taşı",
     "moveLater": "{{name}} arkaya taşı",
@@ -182,7 +182,10 @@
       "starting": "başlıyor"
     },
     "stopped": "Kapalı",
-    "unpin": "{{name}} sabitlemesini kaldır"
+    "unpin": "{{name}} sabitlemesini kaldır",
+    "adminLimitTitle": "Herkes için sekiz eklenti sabitlenmiş",
+    "adminLimitBody": "Herkes için en fazla sekiz eklenti sabitlenebilir. Önce birini kaldırın.",
+    "pinFailed": "Sabitlenen öğeler değiştirilemedi: {{message}}"
   },
   "errors": {
     "auth": "Oturumun kapalı. Yeniden giriş yap.",
@@ -481,7 +484,10 @@
     "broken": "Bu dosya burada gösterilemiyor.",
     "left": "Bu sayfa başka bir sayfa açmaya çalıştı, bu yüzden kapatıldı.",
     "frameTitle": "{{name}} önizlemesi",
-    "retry": "Yeniden dene"
+    "retry": "Yeniden dene",
+    "pdfPage": "Sayfa {{page}} / {{total}}",
+    "pdfTruncated": "Yalnızca ilk {{pages}} sayfa gösteriliyor.",
+    "expand": "Daha büyük görünüm"
   },
   "artifact": {
     "title": "Dosya hazır",
@@ -867,7 +873,9 @@
     "setUpNamed": "{{name}} kur",
     "review": "İncele",
     "reviewNamed": "{{name}} incele",
-    "updateTo": "{{version}} sürümüne güncelle"
+    "updateTo": "{{version}} sürümüne güncelle",
+    "pinForAll": "Herkes için sabitle",
+    "unpinForAll": "Herkes için sabitlemeyi kaldır"
   },
   "preview": {
     "screenshots": "Ekran görüntüleri",
@@ -1350,7 +1358,7 @@
       "commands_other": "{{count}} komut",
       "agents_one": "{{count}} ajan",
       "agents_other": "{{count}} ajan",
-      "hooks_one": "{{count}} hook",
+      "hooks_one": "{{count}} kancası",
       "hooks_other": "{{count}} hook",
       "connects": "{{host}} adresine bağlanır",
       "connectsTitle": "Bu plugin'in uzak bir MCP sunucusu {{host}} adresine bağlanır.",
@@ -1664,7 +1672,10 @@
       "off": "Bu bağlantı kapalı: mesajlar siz açana kadar bekler.",
       "unavailable": "Bu bağlantı ileti alamıyor.",
       "noChat": "Bu bağlantının varsayılan gönderim için bildirim sohbeti yok."
-    }
+    },
+    "introAgentFollows": "Bu eklenti, siz kullanmazken bazı şeylerinizi kullanmak istiyor. Neyi kullanabileceğini seçin. Seçtiklerinizin adlarını, çalıştırmalarının kullanabileceği araçların adlarını ve her birinin nereden geldiğini görür. İstediğiniz zaman durdurabilirsiniz.",
+    "agentToolsNoteFollows": "Çalıştırmaları ajanın araçlarını alır: şu an sahip olduğu her aracı ve sonradan sizden, bir eklenti güncellemesinden veya bağlı bir sunucudan kazandığı her aracı, size tekrar sormadan. Buna, ajanın izinleri elverdiği ölçüde değiştiren, gönderen veya harcayan araçlar da dahildir. Çalıştırmalarda olmaması gerekenleri kapatın.",
+    "toolCallsNoteFollows": "Eklenti, siz kullanmazken de ajanınıza sormadan kendi başına bilgi arayabilir. Sonuçları görür. Yalnızca okuyan araçları kullanır: baştan izinli olanları veya daha önce işaretlediklerinizi; kapattığınız bir aracı ve bir şeyi değiştirebilen, mesaj gönderebilen veya para harcayabilen bir aracı asla kullanmaz."
   },
   "blocked": {
     "label": "Kullanamadığınız eklentilerde sizinle paylaşılanlar",
@@ -1802,7 +1813,9 @@
       "inboxOff": "bildirimler kapatılacak",
       "roleGiven": "{{role}} için {{name}}",
       "roleTaken": "{{name}} artık {{role}} için değil",
-      "purposes": "{{name}} üzerinde {{purposes}}"
+      "purposes": "{{name}} üzerinde {{purposes}}",
+      "followsAgent": "{{name}} ajanın araçlarını izliyor",
+      "followsList": "{{name}} sabit bir araç listesi kullanıyor"
     },
     "needs": {
       "chip_one": "{{count}} konu sizi bekliyor",
@@ -1826,7 +1839,7 @@
       },
       "noGrant": {
         "title": "{{name}} eklenti eylemlerini kendi başına kullanamaz",
-        "text": "Bir çalıştırma, bir şeyi değiştiren ilk işaretli araçta durur. Ajanda izin verin veya işaretleri kaldırın."
+        "text": "Bir çalıştırma, bir şeyi değiştiren ilk izinli araçta durur. Ajanda izin verin veya bu araçları kapatın."
       },
       "agentGone": {
         "title": "Seçtiğiniz bir ajan artık yok",
@@ -1850,7 +1863,7 @@
       },
       "channelGone": {
         "title": "{{name}} bağlantısındaki bir kanal kullanılamıyor",
-        "text": "Kanalı kaldırın veya Mesajlaşma bölümünde yeniden onaylayın."
+        "text": "Oraya hiçbir şey gönderilmez. Bağlantıyı kontrol edin."
       },
       "bindingNoChat": {
         "title": "{{name}} için bildirim sohbeti yok",
@@ -1863,6 +1876,10 @@
       "bindingRetired": {
         "title": "{{name}} artık hiçbir şey almıyor",
         "text": "Eklenti, bu bağlantıyı seçtiğiniz şeyleri artık göndermiyor. Bağlantıyı düzenleyip yeniden seçin ya da kaldırın."
+      },
+      "channelPaused": {
+        "title": "{{name}} üzerindeki bir kanal duraklatıldı",
+        "text": "Oraya hiçbir şey gönderilmez. “Size ulaştığı yerler” altında kontrol edin."
       }
     },
     "agentFor": "{{role}} için ajan",
@@ -1890,7 +1907,11 @@
     },
     "defaultChip": "Varsayılan",
     "sendsTo": "İçinde başka bir bağlantı seçilmedikçe bu eklenti {{connection}} üzerinde {{chat}} sohbetine mesaj gönderir. O sohbetteki herkes bunları okuyabilir.",
-    "sendsToNoun": "Kendi seçimi olmayan her {{noun}}, {{connection}} üzerinde {{chat}} sohbetine mesaj gönderir. O sohbetteki herkes bunları okuyabilir."
+    "sendsToNoun": "Kendi seçimi olmayan her {{noun}}, {{connection}} üzerinde {{chat}} sohbetine mesaj gönderir. O sohbetteki herkes bunları okuyabilir.",
+    "toolCountFollows_one": "{{ticked}} / {{count}} araç açık",
+    "toolCountFollows_other": "{{ticked}} / {{count}} araç açık",
+    "toolsAway_one": "{{count}} tanesi şu an kullanılamıyor",
+    "toolsAway_other": "{{count}} tanesi şu an kullanılamıyor"
   },
   "rail": {
     "title": "Sizin için neler yapabilir",
@@ -1917,7 +1938,10 @@
     "seesTools": "Seçtiklerinizin ve işaretlediğiniz araçların adlarını görür.",
     "stop": "Her şeyi durdur",
     "route": "{{name}} üzerinde {{purposes}}",
-    "remindersOnly": "Yalnızca hatırlatmalar için seçildi. Eklentinin kullanabilmesi için kurulumunuzu yeniden kaydedin."
+    "remindersOnly": "Yalnızca hatırlatmalar için seçildi. Eklentinin kullanabilmesi için kurulumunuzu yeniden kaydedin.",
+    "toolsFollows": "Kapattıklarınız dışında ajanınızın araçlarını kullanır",
+    "toolCallsFollows": "İzin verdiğiniz okuma araçlarını siz yokken de kullanır",
+    "seesToolsFollows": "Seçtiklerinizin ve çalıştırmalarının kullanabileceği araçların adlarını görür."
   },
   "picker": {
     "title": "{{name}} için araçlar",
@@ -1956,7 +1980,12 @@
     "noneInFilter": "Bu türde araç yok",
     "noMatchBody": "Yalnızca ajanın araçları listelenir. Burada görmek için ajana araç ekleyin.",
     "private": "Kendi dosyalarınızı, belgelerinizi veya koleksiyonlarınızı okur, bu yüzden kapalı başlar. İşaretlerseniz ajanın bir çalıştırması onu kullanabilir. Bir eklenti onu asla kendi kendine çalıştırmaz.",
-    "readsYours": "Kendi verilerinizi okur"
+    "readsYours": "Kendi verilerinizi okur",
+    "on": "Açık: {{ticked}} / {{total}}",
+    "groupOn": "{{ticked}} / {{count}} açık",
+    "unavailableNow": "Şu an kullanılamıyor",
+    "standInFollows": "Şu an kullanılamıyor: {{names}}. Bazı araçları bu listede olmayabilir. Kapatmadıysanız araçları, listelensin ya da listelenmesin, izinli kalır.",
+    "standInList": "Şu an kullanılamıyor: {{names}}. Bazı araçları bu listede olmayabilir. İşaretledikleriniz, listelensin ya da listelenmesin, izinli kalır."
   },
   "permissions": {
     "plain": "Burada kapalı olanı eklenti yapamaz.",
@@ -1993,12 +2022,11 @@
     "useDefault": "Varsayılan olarak kullan",
     "defaultHelp": "Eklenti varsayılan ayarlarınızı kullandığında seçilen tüm ileti türlerini bildirim sohbetine gönderir.",
     "defaultChat": "Bildirim sohbeti · {{chat}}",
-    "noDefault": "Varsayılan gönderim için bildirim sohbeti gerekir. Yine de aşağıdaki kanallara tek tek izin verebilirsiniz.",
+    "noDefault": "Varsayılan teslimat için bildirim sohbeti gerekir. Bir yer için gerekmez.",
     "explicitOnly": "Yalnızca seçildiğinde",
-    "channels": "Eklentinin kullanabileceği kanallar",
-    "channelsHelp": "Eklentinin bildirim sohbetini değiştirmeden seçilen ileti türlerini bu kanallara göndermesine izin verin.",
-    "noChannels": "Kanalları burada görmek için Mesajlaşma bölümünde onaylayın.",
-    "stale": "{{channel}} (kullanılamıyor)",
+    "stale": "{{channel}} (duraklatıldı)",
+    "stalePaused_one": "{{count}} duraklatılmış kanal",
+    "stalePaused_other": "{{count}} duraklatılmış kanal",
     "missing": "Hiçbir varsayılan bağlantı {{purposes}} alamıyor. LocalAI bildirimleri kapalı.",
     "noteReminders": "Hatırlatmalar burada seçtiğiniz bağlantılara gider.",
     "everything": "Her şey",
@@ -2131,7 +2159,7 @@
     "onItsOwn": "{{name}} kendi başına şunları yapabilir: {{grants}}.",
     "stopsTitle": "Bir çalıştırma, bir şeyi değiştiren ilk araçta duracak",
     "allow": "İzin ver",
-    "stopsText": "Bir eklentinin bir şeyleri değiştiren aracını işaretlediniz ve ajanın şunu yapmasına izin yok: {{grant}}.",
+    "stopsText": "Bir eklentinin bir şeyleri değiştiren aracına izin verildi ve ajanın şunu yapmasına izin yok: {{grant}}.",
     "reviewTools": "Eklentinin kullanabileceği araçlar",
     "toolsRead_one": "Yalnızca okuyan {{count}} araç",
     "toolsRead_other": "Yalnızca okuyan {{count}} araç",
@@ -2247,5 +2275,152 @@
       "older": "Kitaplık, verileri yazan sürümden daha eski bir sürüm sunuyor. Hiçbir şey değişmedi.",
       "publisher": "Bu eklentinin önceki bir sürümünü başka bir yayıncı imzaladı, bu yüzden verileri taşınamaz. Hiçbir şey değişmedi."
     }
+  },
+  "follow": {
+    "title": "Ajanın araçlarını izle",
+    "text": "Çalıştırmalar, kapattıklarınız dışında ajanın tüm araçlarını, sonradan kazandıklarını da alır. Artık burada işaretlemezsiniz.",
+    "switch": "Ajanı izle",
+    "adds_one": "{{count}} araç ekler: {{names}}",
+    "adds_other": "{{count}} araç ekler: {{names}}",
+    "addsNone": "Şu an araç eklemez."
+  },
+  "places": {
+    "title": "Bir yer seçin",
+    "titleMany": "Yerleri seçin",
+    "intro": "{{addon}} size nereden ulaşsın? Onaylayana kadar hiçbir şey değişmez.",
+    "loading": "Yerler aranıyor",
+    "search": "Yerlerde ara",
+    "noMatch": "“{{query}}” ile eşleşen yer yok.",
+    "none": "Henüz seçilecek bir yer yok.",
+    "group": {
+      "suggested": "Önerilen",
+      "other": "Diğer yerler",
+      "unavailable": "Kullanılamayan",
+      "added": "Zaten eklenenler"
+    },
+    "inbox": "LocalAI bildirimleri",
+    "own": "Sohbetiniz",
+    "nameless": {
+      "channel": "Adsız kanal",
+      "group": "Adsız grup",
+      "direct": "Doğrudan sohbet"
+    },
+    "added": "Eklendi",
+    "mark": {
+      "direct": "Doğrudan sohbet",
+      "strangers": "Buraya yalnızca yabancılar yazdı",
+      "unverified": "Doğrulanmamış kişiler okuyabilir"
+    },
+    "why": {
+      "off": "{{bot}} bağlantısı kapalı.",
+      "addonOff": "{{bot}} botunu çalıştıran eklenti kapalı.",
+      "removed": "Bağlantısı kaldırıldı.",
+      "noAccess": "Şu anda bağlantıları kullanamazsınız. Bir yöneticiye danışın."
+    },
+    "fix": {
+      "turnOn": "Aç",
+      "addon": "Eklentiyi aç"
+    },
+    "issue": {
+      "scope": "{{bot}} tüm kanallarını listeleyemiyor. Uygulamaya {{scope}} kapsamını ekleyin ve yeniden denetleyin.",
+      "partial": "{{bot}} botunun bazı kanalları zamanında okunamadı ve eksik."
+    },
+    "checkAgain": "Yeniden denetle",
+    "empty": {
+      "title": "Henüz bağlantı yok",
+      "body": "LocalAI bildirimlerini seçin veya bir sohbet kullanmak için bağlantı ekleyin.",
+      "add": "Bağlantı ekle"
+    },
+    "consent": {
+      "post": "{{addon}}, {{places}} içinde paylaşım yapabilecek.",
+      "inbox": "{{addon}}, LocalAI bildirimlerinize ekleme yapabilecek.",
+      "unverified": "Doğrulamadığınız kişiler {{places}} içeriğini okuyabilir."
+    },
+    "useOne": "Yer ekle",
+    "useMany": "{{count}} yer ekle",
+    "partlySaved": "Eklenmiş olan yerler: {{count}}.",
+    "answer": {
+      "title": "Kimler yanıtlayabilir",
+      "me": "Yalnızca ben",
+      "verified": "Doğrulanmış kişiler",
+      "everyone": "Buradaki herkes",
+      "meHelp": "“Bu benim” olarak işaretlediğiniz doğrulanmış hesap.",
+      "verifiedHelp": "Bu bağlantıda doğrulanmış herkes.",
+      "everyoneHelp": "Kanalın her üyesi.",
+      "everyoneWarn": "Böylece her üye sizin adınıza işleri onaylayabilir."
+    },
+    "answeredBy": "Yanıtlayan: {{who}}",
+    "noDefault": "Varsayılan ileti almaz: eklenti buraya yalnızca ayarlarından veya öğelerinden biri için gönderir.",
+    "verify": {
+      "none": "{{bot}} üzerinde sizin olarak işaretli hesap yok, bu yüzden yanıtlarınız kabul edilmez.",
+      "expired": "{{bot}} üzerindeki doğrulamanız sona erdi. Yanıtlamayı sürdürmek için yeniden doğrulayın.",
+      "expiring": "{{bot}} üzerindeki doğrulamanız {{time}} sona erecek. Yanıtlamayı sürdürmek için yeniden doğrulayın.",
+      "ok": "{{bot}} üzerinde doğrulandınız.",
+      "me": "Bu benim",
+      "meHelp": "Bu sohbetten diğer ajanlarınıza iş devredebilir.",
+      "start": "Bir kişiyi doğrula",
+      "codeTitle": "Doğrulama kodun",
+      "codeHelp": "Bu kodu, doğrulanacak hesaptan bota doğrudan mesajla gönder. Yalnızca şimdi gösterilir, bir kez çalışır ve {{time}} zamanında sona erer.",
+      "codeGone": "Kodun süresi doldu. Kişi henüz doğrulanmadıysa yeni bir tane oluştur.",
+      "done": "Doğrulandı: {{sender}}.",
+      "hide": "Kodu gizle",
+      "full": "Üç kişi doğrulanmış. Başka birini doğrulamak için birini kaldır.",
+      "nobody": "{{bot}} üzerinde doğrulanmış kimse yok, bu yüzden hiçbir yanıt kabul edilmez."
+    },
+    "test": {
+      "send": "Test gönder",
+      "named": "{{place}} için test gönder",
+      "sent": "Test gönderildi.",
+      "queued": "Test gönderim sırasında bekliyor. Sonucu son teslimat olarak görünür.",
+      "failed": "Test başarısız: {{reason}}"
+    },
+    "problem": {
+      "off": "bağlantı kapalı",
+      "queue_full": "gönderim sırası dolu",
+      "removed": "kaldırıldı",
+      "unavailable": "yer kullanılamıyor",
+      "failed": "gönderilemedi"
+    },
+    "lastOk": "Son gönderim {{time}}",
+    "lastFailed": "Başarısız {{time}}: {{reason}}",
+    "lastNever": "Buraya henüz bir şey gönderilmedi",
+    "remove": {
+      "action": "Kaldır",
+      "named": "{{place}} yerini kaldır",
+      "title": "Bu yer kaldırılsın mı?",
+      "message": "{{addon}}, bu yeri kullanan hiçbir şey için oraya göndermez. Sıradaki iletiler gönderilmez.",
+      "confirm": "Yeri kaldır"
+    },
+    "manage": "Seçenekler",
+    "manageNamed": "{{place}} seçenekleri",
+    "state": {
+      "unavailable": "Kullanılamıyor",
+      "verify": "Yanıtlamak için doğrulayın",
+      "expiring": "{{bot}} üzerindeki doğrulamanız yakında sona erecek."
+    },
+    "granted": {
+      "title": "Size ulaştığı yerler",
+      "note": "Bir yer seçmek oraya göndermesine izin verir. Bot orada dinlemeye veya yanıtlamaya başlamaz. Değişiklikler hemen uygulanır.",
+      "choose": "Yerleri seçin",
+      "emptyTitle": "Henüz yer seçilmedi",
+      "emptyBody": "Bir kanal, kendi sohbetiniz veya LocalAI bildirimlerini seçin."
+    },
+    "defaults": {
+      "title": "Gelişmiş",
+      "note": "Varsayılan teslim: eklenti bir hedef belirtmediğinde mesajlarını alan bağlantılar. Yukarıda seçtiğiniz yerler de bunları alır."
+    },
+    "saved": {
+      "title": "Önceki kanal seçimleri",
+      "paused": "Duraklatıldı, yeniden onaylayın",
+      "pausedHelp": "Bağlantı artık bu kanala izin vermiyor. Göndermeyi sürdürmek için onaylayın.",
+      "unknownHelp": "LocalAI bu kanalı artık tanımıyor. Onaylamak için bağlantıda listeleyin veya kaldırın.",
+      "confirm": "Yeniden onayla",
+      "confirmNow": "“Yeniden onayla” hemen kaydeder.",
+      "confirmNamed": "{{place}} yerini yeniden onayla"
+    },
+    "rail": "Gönderdiği yerler",
+    "summary": "{{places}} yerlerine gönderir",
+    "only": "Yalnızca ayarlarında belirtildiğinde: {{places}}",
+    "stale": "Liste yenilenemedi: {{reason}}"
   }
 }

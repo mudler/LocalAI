@@ -16,6 +16,7 @@ import (
 	"github.com/mudler/LocalAI/core/gallery"
 	"github.com/mudler/LocalAI/pkg/downloader"
 	hfapi "github.com/mudler/LocalAI/pkg/huggingface-api"
+	"github.com/mudler/LocalAI/pkg/model"
 	"github.com/mudler/LocalAI/pkg/oci"
 )
 
@@ -250,7 +251,27 @@ func hasYAMLExtension(uri string) bool {
 	return strings.HasSuffix(uri, ".yaml") || strings.HasSuffix(uri, ".yml")
 }
 
+// resolvePreferredBackend rewrites a brand name in the "backend" preference,
+// which the importers compare with backend ids.
+func resolvePreferredBackend(preferences json.RawMessage) json.RawMessage {
+	var m map[string]any
+	if json.Unmarshal(preferences, &m) != nil {
+		return preferences
+	}
+	backend, ok := m["backend"].(string)
+	if !ok || model.ResolveBrandName(backend) == backend {
+		return preferences
+	}
+	m["backend"] = model.ResolveBrandName(backend)
+	out, err := json.Marshal(m)
+	if err != nil {
+		return preferences
+	}
+	return out
+}
+
 func DiscoverModelConfig(uri string, preferences json.RawMessage) (gallery.ModelConfig, error) {
+	preferences = resolvePreferredBackend(preferences)
 	var err error
 	var modelConfig gallery.ModelConfig
 

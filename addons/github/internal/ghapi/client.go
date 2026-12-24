@@ -72,6 +72,28 @@ type StatusError struct {
 func (e *StatusError) Error() string { return e.Err.Error() }
 func (e *StatusError) Unwrap() error { return e.Err }
 
+// LimitError is a rate limit with the status GitHub answered and which limit
+// it is. It wraps a *contract.ErrRateLimited and holds no text of the answer.
+type LimitError struct {
+	Status int
+	Reason string
+	Limit  *contract.ErrRateLimited
+}
+
+func (e *LimitError) Error() string { return e.Limit.Error() }
+func (e *LimitError) Unwrap() error { return e.Limit }
+
+// limitReason names the limit of a refusal that limitWait took as one.
+func limitReason(h http.Header, body []byte) string {
+	switch {
+	case h.Get("X-RateLimit-Remaining") == "0":
+		return "primary rate limit (no requests left)"
+	case h.Get("Retry-After") != "", strings.Contains(strings.ToLower(string(body)), "secondary rate limit"), strings.Contains(strings.ToLower(string(body)), "abuse detection"):
+		return "secondary rate limit"
+	}
+	return "rate limit"
+}
+
 // StatusOf returns the HTTP status that GitHub answered for err, or 0 when err
 // is not a refusal of GitHub (a transport failure, a limit).
 func StatusOf(err error) int {
@@ -230,7 +252,7 @@ func (c *Client) failure(status int, h http.Header, body []byte) error {
 		return &StatusError{Status: status, Err: ErrUnauthorized}
 	case http.StatusForbidden, http.StatusTooManyRequests:
 		if wait, limited := c.limitWait(status, h, body); limited {
-			return &contract.ErrRateLimited{RetryAfter: wait}
+			return &LimitError{Status: status, Reason: limitReason(h, body), Limit: &contract.ErrRateLimited{RetryAfter: wait}}
 		}
 		return &StatusError{Status: status, Err: ErrForbidden}
 	case http.StatusNotFound, http.StatusGone:

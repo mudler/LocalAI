@@ -87,18 +87,18 @@ index 000000000..f856ad44f
 +    return localai_moe_groups_enabled(cc) && n_tokens >= 24 && n_tokens <= 128 ? 16 : 0;
 +}
 diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
-index 94748dc11..9e4176cbe 100644
+index 6173b3bf2..fe33d52a3 100644
 --- a/ggml/src/ggml-cuda/localai-patch-report.cu
 +++ b/ggml/src/ggml-cuda/localai-patch-report.cu
-@@ -12,6 +12,7 @@
+@@ -13,6 +13,7 @@
  #include "localai-fa-ncols2.cuh"      // 0012
  #include "localai-pdl-stage.cuh"      // 0014
  #include "localai-expert-prefetch.cuh" // 0120
 +#include "localai-moe-group-range.cuh" // 0121
  #include "localai-mmq-few-start.cuh"  // 0015
- #include "localai-mmvq-split-gate.cuh"   // 0024
- #include "localai-mmvq-small-k-limit.cuh" // 0025
-@@ -153,6 +154,10 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
+ #include "localai-mmq-group-policy.cuh" // 0106
+ #include "localai-mmq-fused-iq.cuh"   // 0092
+@@ -152,6 +153,10 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
              localai_report_switch(out, first, "localai_expert_pf",
                  !GGML_CUDA_CC_IS_NVIDIA(cc) ? "not_used" : localai_expert_pf_enabled(id) ? "on" : "off");
  
@@ -110,7 +110,7 @@ index 94748dc11..9e4176cbe 100644
              localai_report_switch(out, first, "localai_direct_pack",
                  !localai_direct_pack::supported(id) ? "not_used" : localai_direct_pack::enabled(id) ? "on" : "off");
 diff --git a/ggml/src/ggml-cuda/mmq-few.cu b/ggml/src/ggml-cuda/mmq-few.cu
-index 087ab16ac..2af5892b1 100644
+index f882c689a..08fed29e3 100644
 --- a/ggml/src/ggml-cuda/mmq-few.cu
 +++ b/ggml/src/ggml-cuda/mmq-few.cu
 @@ -11,6 +11,7 @@
@@ -121,19 +121,22 @@ index 087ab16ac..2af5892b1 100644
  
  #include <type_traits>
  
-@@ -1704,7 +1705,9 @@ bool ggml_cuda_should_use_mmq_few(const ggml_tensor * src0, const ggml_tensor *
-     const bool fp4       = !ids && mmq_few_use_fp4(src0->type, prec_requested, cc);
+@@ -1721,10 +1722,12 @@ bool ggml_cuda_should_use_mmq_few(const ggml_tensor * src0, const ggml_tensor *
      const int  min_ncols = localai_mmq_few_start_min_ncols(src0->type, ids != nullptr, cc, // LocalAI: per-GPU start (0015)
          ggml_cuda_mmq_few_min_ncols(src0->type, cc, src0->ne[0], ids != nullptr, fp4)); // LocalAI
--    if (min_ncols == 0 || ncols < min_ncols || ncols > MMQ_FEW_MAX_NCG*MMQ_FEW_NCOLS) {
+     // MXFP4: on Blackwell with 4-bit MMQ src1, native W4A4 MMQ is faster than 3 column groups (17-24 columns) of W4A8 few-row MMQ
+-    const int  max_ncols = (!ids && src0->type == GGML_TYPE_MXFP4 && blackwell_mma_available(cc) &&
++    const int  max_ncols_mm = (!ids && src0->type == GGML_TYPE_MXFP4 && blackwell_mma_available(cc) &&
+             ggml_cuda_mmq_prec_src1_supported(prec_requested) &&
+             ggml_cuda_mmq_get_prec_src1(GGML_TYPE_MXFP4, prec_requested, cc) == GGML_PREC_Q4)
+         ? 2*MMQ_FEW_NCOLS : MMQ_FEW_MAX_NCG*MMQ_FEW_NCOLS;
 +    // LocalAI 0121: MUL_MAT_ID takes more tokens than the column groups of MUL_MAT
-+    const int max_ncols = ids ? localai_moe_groups_few_max_tokens(cc, MMQ_FEW_MAX_NCG*MMQ_FEW_NCOLS) : MMQ_FEW_MAX_NCG*MMQ_FEW_NCOLS;
-+    if (min_ncols == 0 || ncols < min_ncols || ncols > max_ncols) {
++    const int max_ncols = ids ? localai_moe_groups_few_max_tokens(cc, MMQ_FEW_MAX_NCG*MMQ_FEW_NCOLS) : max_ncols_mm;
+     if (min_ncols == 0 || ncols < min_ncols || ncols > max_ncols) {
          return false;
      }
-     // MUL_MAT: the src1 quantizer launches ne12*ne13 CUDA blocks in z, the limit is 65535
 diff --git a/ggml/src/ggml-cuda/mmq.cu b/ggml/src/ggml-cuda/mmq.cu
-index 79357a809..fe41dec39 100644
+index cd4b26601..c3b319023 100644
 --- a/ggml/src/ggml-cuda/mmq.cu
 +++ b/ggml/src/ggml-cuda/mmq.cu
 @@ -3,6 +3,7 @@
@@ -144,7 +147,7 @@ index 79357a809..fe41dec39 100644
  #include "quantize.cuh"
  #include "mmid.cuh"
  
-@@ -374,6 +375,16 @@ bool ggml_cuda_mul_mat_q(
+@@ -382,6 +383,16 @@ bool ggml_cuda_mul_mat_q(
          }
  
          J_best = ggml_cuda_mmq_get_J_best(src0->type, ncols_opt, fallback, cc, smpbo, prec_src1, &nthreads_best);

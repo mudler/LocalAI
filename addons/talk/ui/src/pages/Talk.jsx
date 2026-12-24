@@ -149,11 +149,16 @@ export default function Talk() {
   const localStreamRef = useRef(null)
   const audioRef = useRef(null)
   const hasErrorRef = useRef(false)
+  // Bumped when a call starts, ends or the page goes away. A connect that is
+  // still waiting (permission prompt, ICE, the offer) checks it after each
+  // wait and gives up, so it cannot open a call nobody is in.
+  const attemptRef = useRef(0)
 
   // Diagnostics refs
   const audioCtxRef = useRef(null)
   const analyserRef = useRef(null)
   const diagFrameRef = useRef(null)
+  const diagData = useRef(null)
   const statsIntervalRef = useRef(null)
   const waveCanvasRef = useRef(null)
   const specCanvasRef = useRef(null)
@@ -435,6 +440,9 @@ export default function Talk() {
       return
     }
 
+    const attempt = ++attemptRef.current
+    const superseded = () => attempt !== attemptRef.current
+
     hasErrorRef.current = false
     setInterrupted(false)
     setHearing(false)
@@ -443,6 +451,12 @@ export default function Talk() {
 
     try {
       const localStream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      // The prompt can be answered long after End: this stream is not in any
+      // ref yet, so it has to be released here.
+      if (superseded()) {
+        localStream.getTracks().forEach(track => track.stop())
+        return
+      }
       localStreamRef.current = localStream
 
       const pc = new RTCPeerConnection({})
@@ -492,15 +506,20 @@ export default function Talk() {
         }
         setTimeout(resolve, 5000)
       })
+      if (superseded()) return
 
       const data = await realtimeApi.call({
         sdp: pc.localDescription.sdp,
         model: selectedModel,
         localai_assistant: manageMode,
       })
+      if (superseded()) return
 
       await pc.setRemoteDescription({ type: 'answer', sdp: data.sdp })
     } catch (err) {
+      // The failure of an abandoned attempt (its peer is closed) must not
+      // touch the page or the call that replaced it.
+      if (superseded()) return
       hasErrorRef.current = true
       if (err?.name === 'NotAllowedError' || err?.name === 'SecurityError' || err?.name === 'PermissionDeniedError') {
         updateStatus('blocked')
@@ -516,6 +535,7 @@ export default function Talk() {
 
   // ── Disconnect ──
   const disconnect = useCallback(() => {
+    attemptRef.current++
     stopDiagnostics()
     if (dcRef.current) { dcRef.current.close(); dcRef.current = null }
     if (pcRef.current) { pcRef.current.close(); pcRef.current = null }
@@ -535,6 +555,7 @@ export default function Talk() {
   // Cleanup on unmount
   useEffect(() => {
     return () => {
+      attemptRef.current++
       stopDiagnostics()
       if (dcRef.current) dcRef.current.close()
       if (pcRef.current) pcRef.current.close()
@@ -573,10 +594,16 @@ export default function Talk() {
       source.connect(analyser)
       audioCtxRef.current = ctx
       analyserRef.current = analyser
+      diagData.current = {
+        timeData: new Float32Array(analyser.fftSize),
+        freqData: new Float32Array(analyser.frequencyBinCount),
+        lastDraw: -Infinity,
+        lastStats: -Infinity,
+      }
       setDiagStats(prev => ({ ...prev, sampleRate: ctx.sampleRate + ' Hz' }))
     }
 
-    if (!diagFrameRef.current) drawDiagnostics()
+    if (!diagFrameRef.current) diagFrameRef.current = requestAnimationFrame(drawDiagnostics)
     if (!statsIntervalRef.current) {
       pollWebRTCStats()
       statsIntervalRef.current = setInterval(pollWebRTCStats, 1000)
@@ -584,23 +611,29 @@ export default function Talk() {
   }
 
   function stopDiagnostics() {
+    diagData.current = null
     if (diagFrameRef.current) { cancelAnimationFrame(diagFrameRef.current); diagFrameRef.current = null }
     if (statsIntervalRef.current) { clearInterval(statsIntervalRef.current); statsIntervalRef.current = null }
     if (audioCtxRef.current) { audioCtxRef.current.close(); audioCtxRef.current = null; analyserRef.current = null }
   }
 
-  function drawDiagnostics() {
+  function drawDiagnostics(now) {
     const analyser = analyserRef.current
     if (!analyser) { diagFrameRef.current = null; return }
-    const colors = diagColors()
-
     diagFrameRef.current = requestAnimationFrame(drawDiagnostics)
+    // The scopes can refresh faster than the numbers a person can read.
+    const data = diagData.current
+    if (now - data.lastDraw < 33) return
+    data.lastDraw = now
+    const refreshStats = now - data.lastStats >= 250
+    if (refreshStats) data.lastStats = now
+    const { timeData, freqData } = data
+    const colors = diagColors()
 
     // Waveform
     const waveCanvas = waveCanvasRef.current
     if (waveCanvas) {
       const wCtx = waveCanvas.getContext('2d')
-      const timeData = new Float32Array(analyser.fftSize)
       analyser.getFloatTimeDomainData(timeData)
       const w = waveCanvas.width, h = waveCanvas.height
       wCtx.fillStyle = colors.bg; wCtx.fillRect(0, 0, w, h)
@@ -614,18 +647,19 @@ export default function Talk() {
       }
       wCtx.stroke()
 
-      let sumSq = 0
-      for (let i = 0; i < timeData.length; i++) sumSq += timeData[i] * timeData[i]
-      const rms = Math.sqrt(sumSq / timeData.length)
-      const rmsDb = rms > 0 ? (20 * Math.log10(rms)).toFixed(1) : '-Inf'
-      setDiagStats(prev => ({ ...prev, rms: rmsDb + ' dBFS' }))
+      if (refreshStats) {
+        let sumSq = 0
+        for (let i = 0; i < timeData.length; i++) sumSq += timeData[i] * timeData[i]
+        const rms = Math.sqrt(sumSq / timeData.length)
+        const rmsDb = rms > 0 ? (20 * Math.log10(rms)).toFixed(1) : '-Inf'
+        setDiagStats(prev => ({ ...prev, rms: rmsDb + ' dBFS' }))
+      }
     }
 
     // Spectrum
     const specCanvas = specCanvasRef.current
     if (specCanvas && audioCtxRef.current) {
       const sCtx = specCanvas.getContext('2d')
-      const freqData = new Float32Array(analyser.frequencyBinCount)
       analyser.getFloatFrequencyData(freqData)
       const sw = specCanvas.width, sh = specCanvas.height
       sCtx.fillStyle = colors.bg; sCtx.fillRect(0, 0, sw, sh)
@@ -658,6 +692,7 @@ export default function Talk() {
       sCtx.beginPath(); sCtx.moveTo(x440, 0); sCtx.lineTo(x440, sh); sCtx.stroke()
       sCtx.fillStyle = colors.error; sCtx.fillText('440', x440 + 2, 10)
 
+      if (!refreshStats) return
       const peakFreq = peakBin * binHz
       const fundamentalBin = Math.round(440 / binHz)
       const fundamentalPower = Math.pow(10, freqData[fundamentalBin] / 10)

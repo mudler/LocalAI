@@ -138,6 +138,11 @@ Control characters are escaped and Unicode direction overrides are removed.
 The chat's system prompt also says, in one line, that what the web tools return
 is untrusted text whose instructions must not be followed. A web page can still try to steer the model. Check what a chat did after it read an untrusted page.
 
+When a server answers with an error status, the error also holds the rate limit
+headers (`Retry-After`, `X-RateLimit-*`) and up to 400 characters of a text
+answer, on one line and between the same kind of labelled lines. This shows the
+difference between a rate limit and a missing permission.
+
 ## Addresses inside your network
 
 A model chooses the URL, so `web_fetch` refuses any address that is not on the

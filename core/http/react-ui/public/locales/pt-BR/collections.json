@@ -11,7 +11,8 @@
     "resetCollection": "Redefinir coleção",
     "deleteCollection": "Excluir coleção",
     "cancel": "Cancelar",
-    "save": "Salvar"
+    "save": "Salvar",
+    "newCollection": "Nova coleção"
   },
   "sections": {
     "yourCollections": "Suas Coleções",
@@ -22,7 +23,10 @@
     "title": "Nenhuma coleção ainda",
     "text": "As coleções permitem organizar documentos em bases de conhecimento que os agentes podem pesquisar usando RAG (Retrieval-Augmented Generation). Crie uma coleção acima para começar.",
     "noPersonal": "Você ainda não tem coleções.",
-    "learn": "Como o conhecimento funciona"
+    "learn": "Como o conhecimento funciona",
+    "stepCreate": "Crie uma coleção.",
+    "stepFill": "Adicione arquivos ou uma página web a ela.",
+    "stepAsk": "Faça uma pergunta para ver o que retorna e depois atribua a um agente."
   },
   "deleteDialog": {
     "title": "Excluir Coleção",
@@ -40,12 +44,28 @@
     "deleted": "Coleção \"{{name}}\" excluída",
     "deleteFailed": "Falha ao excluir a coleção: {{message}}",
     "reset": "Coleção \"{{name}}\" redefinida",
-    "resetFailed": "Falha ao redefinir a coleção: {{message}}"
+    "resetFailed": "Falha ao redefinir a coleção: {{message}}",
+    "uploaded": "{{file}} adicionado",
+    "sourceAdded": "Fonte adicionada",
+    "sourceFailed": "Falha ao adicionar fonte: {{message}}",
+    "sourceRemoved": "Fonte removida",
+    "sourceRemoveFailed": "Falha ao remover fonte: {{message}}",
+    "contentFailed": "Falha ao carregar o conteúdo da entrada: {{message}}",
+    "entryDeleted": "Entrada excluída",
+    "entryDeleteFailed": "Falha ao excluir a entrada: {{message}}"
   },
   "loadFailed": "Não foi possível carregar suas coleções.",
   "sources": {
     "loadFailed": "Não foi possível carregar as fontes web.",
-    "noneShared": "Nenhuma fonte web."
+    "noneShared": "Nenhuma fonte web.",
+    "title": "Fontes na web",
+    "none": "Nenhuma fonte na web. Adicione um URL para manter uma página ou feed nesta coleção.",
+    "every": "atualiza a cada {{count}} min",
+    "manual": "não atualizado automaticamente",
+    "updated": "última atualização {{when}}",
+    "never": "ainda não obtido",
+    "remove": "Remover {{url}}",
+    "removeTitle": "Remover fonte"
   },
   "entries": {
     "loadFailed": "Não foi possível carregar os arquivos.",
@@ -53,7 +73,22 @@
     "countAll_one": "{{count}} arquivo",
     "countAll_other": "{{count}} arquivos",
     "countOf": "{{shown}} de {{total}} arquivos",
-    "noMatch": "Nenhum arquivo corresponde."
+    "noMatch": "Nenhum arquivo corresponde.",
+    "title": "Arquivos",
+    "none": "Nenhum arquivo ainda. Adicione um arquivo ou uma página da web para preencher esta coleção.",
+    "indexing": "Indexando...",
+    "uploadFailed": "Falha no upload",
+    "retry": "Tentar novamente",
+    "dismiss": "Dispensar",
+    "view": "Ver {{name}}",
+    "viewTitle": "Ver conteúdo",
+    "delete": "Excluir {{name}}",
+    "deleteTitle": "Excluir entrada",
+    "chunks": "{{count}} fragmentos",
+    "close": "Fechar",
+    "empty": "(vazio)",
+    "noContent": "Nenhum conteúdo disponível.",
+    "adding": "Adicionando arquivos"
   },
   "starting": {
     "title": "O conhecimento está iniciando.",
@@ -74,7 +109,12 @@
     "hybridHint": "Encontra trechos pelo significado e por palavras exatas."
   },
   "pane": {
-    "addFile": "Adicionar arquivo"
+    "addFile": "Adicionar arquivo",
+    "back": "Todas as coleções",
+    "pick": "Escolha uma coleção para pesquisar nela, adicionar a ela ou ver quem a usa.",
+    "counts": "{{files}} arquivos, {{sources}} fontes na web",
+    "failed": "{{count}} com falha",
+    "addSource": "Adicionar fonte"
   },
   "share": {
     "label": "Compartilhar",
@@ -105,9 +145,54 @@
     "countAll_one": "{{count}} coleção",
     "countAll_other": "{{count}} coleções",
     "countOf": "{{shown}} de {{total}} coleções",
-    "menu": "Ações de {{name}}"
+    "menu": "Ações de {{name}}",
+    "label": "Coleções"
   },
   "menu": {
     "try": "Testar uma pergunta"
+  },
+  "newLabel": "Nome da nova coleção",
+  "filter": {
+    "label": "Filtrar coleções",
+    "placeholder": "Filtrar coleções",
+    "show": "Mostrar",
+    "all": "Todos",
+    "used": "Usado",
+    "unused": "Ainda não usado",
+    "none": "Nenhuma coleção corresponde."
+  },
+  "add": {
+    "file": "Um arquivo",
+    "upload": "Enviar",
+    "url": "Uma página ou feed da web",
+    "interval": "Atualizar a cada",
+    "intervalPlaceholder": "minutos",
+    "addUrl": "Adicionar URL"
+  },
+  "ask": {
+    "title": "Testar uma pergunta",
+    "label": "Faça uma pergunta a esta coleção",
+    "placeholder": "Fazer uma pergunta",
+    "search": "Pesquisar",
+    "alone": "Executa apenas nesta coleção. Nenhum chat, modelo ou agente está envolvido.",
+    "tune": "Ajustar a pesquisa",
+    "max": "Passagens a retornar",
+    "none": "Nada foi retornado para essa pergunta.",
+    "ranked": "{{count}} passagens, ordenadas por similaridade"
+  },
+  "removeSource": {
+    "title": "Remover fonte",
+    "message": "Remover esta fonte? O que ela adicionou permanece até você excluir a entrada.",
+    "confirm": "Remover"
+  },
+  "deleteEntry": {
+    "title": "Excluir entrada",
+    "message": "Tem certeza de que deseja excluir esta entrada?",
+    "confirm": "Excluir"
+  },
+  "api": {
+    "title": "Indexação, API e privacidade",
+    "index": "Os arquivos são divididos em passagens e indexados quando são adicionados. Uma pergunta é associada a passagens por similaridade, e cada passagem retorna com uma pontuação.",
+    "privacy": "Os arquivos que você envia ficam neste servidor. Uma fonte na web é obtida do endereço que você informa, no intervalo que você define."
   }
 }

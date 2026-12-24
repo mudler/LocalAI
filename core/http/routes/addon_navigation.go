@@ -13,6 +13,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/addons/gateway"
 	"github.com/mudler/LocalAI/core/services/addons/pins"
 	"github.com/mudler/LocalAI/core/services/addons/usersettings"
+	"github.com/mudler/LocalAI/core/services/notify"
 	"github.com/mudler/LocalAI/core/services/studio"
 	"github.com/mudler/LocalAI/core/services/studio/agents"
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
@@ -69,12 +70,24 @@ func RegisterAddonUserSettingsRoutes(e *echo.Echo, gw *gateway.Gateway, db *gorm
 	e.PUT("/api/addons/:id/user-settings", endpoints.PutUserSetting(decl, store, db, mode), write...)
 }
 
-// RegisterAddonPinRoutes registers the two user-scoped pin routes. The caller
-// is filtered like the Apps list.
+// RegisterAddonPinRoutes registers the user-scoped pin routes: the caller's
+// own pins, the pins for everyone and the caller's dismissals of those. The
+// caller is filtered like the Apps list. Only an administrator changes the
+// pins for everyone; no MCP tool maps to them, like the other add-on routes.
 func RegisterAddonPinRoutes(e *echo.Echo, gw *gateway.Gateway, db *gorm.DB, ownership string, svc *pins.Service, gate ...echo.MiddlewareFunc) {
 	mode := endpoints.WithOwnership(ownership)
+	admin := auth.NoopMiddleware()
+	if db != nil {
+		admin = auth.RequireAdmin()
+	}
+	write := append(append([]echo.MiddlewareFunc{}, gate...), auth.CSRFMiddleware(), endpoints.BrowserProtection())
+	adminWrite := append(append([]echo.MiddlewareFunc{}, gate...), admin, auth.CSRFMiddleware(), endpoints.BrowserProtection())
 	e.GET("/api/addons/pins", endpoints.GetPins(gw, db, svc, mode), gate...)
-	e.PUT("/api/addons/pins", endpoints.PutPins(gw, db, svc, mode), append(gate, auth.CSRFMiddleware(), endpoints.BrowserProtection())...)
+	e.PUT("/api/addons/pins", endpoints.PutPins(gw, db, svc, mode), write...)
+	e.GET("/api/addons/pins/global", endpoints.GetGlobalPins(gw, db, svc, mode), gate...)
+	e.PUT("/api/addons/pins/global", endpoints.PutGlobalPins(gw, db, svc, mode), adminWrite...)
+	e.GET("/api/addons/pins/dismissed", endpoints.GetDismissedPins(gw, db, svc, mode), gate...)
+	e.PUT("/api/addons/pins/dismissed", endpoints.PutDismissedPins(gw, db, svc, mode), write...)
 }
 
 // RegisterAddonDelegationRoutesFor registers the routes with which a person
@@ -159,7 +172,7 @@ func RegisterAddonDelegationRoutesFor(e *echo.Echo, a *application.Application, 
 			out := endpoints.AgentToolChoices{Acts: got.Acts, Tools: make([]endpoints.DelegationToolOption, 0, len(got.Tools))}
 			for _, t := range got.Tools {
 				out.Tools = append(out.Tools, endpoints.DelegationToolOption{Name: t.Name, Writes: t.Writes, Private: t.Private, Personal: t.Personal, Addon: t.Addon, Origin: t.Source, Hash: t.Hash,
-					Title: t.Title, Description: t.Description, Source: t.SourceTitle, SourceKind: t.SourceKind})
+					Title: t.Title, Description: t.Description, Source: t.SourceTitle, SourceKind: t.SourceKind, StandIn: t.StandIn, ID: t.ID, Aliases: t.Aliases})
 			}
 			return out, nil
 		}
@@ -174,9 +187,48 @@ func RegisterAddonDelegationRoutesFor(e *echo.Echo, a *application.Application, 
 		}
 	}
 	RegisterAddonDelegationRoutes(e, deps, db, a.AddonOwnershipMode(), gate...)
+	RegisterAddonPlaceRoutes(e, placeDeps(a, deps), db, a.AddonOwnershipMode(), gate...)
 	RegisterAgentSetupRoutes(e, agentSetupDeps(a, deps), db, a.AddonOwnershipMode(), gate...)
 	RegisterAddonReminderRoutes(e, reminderDeps(a, deps), db, a.AddonOwnershipMode(), gate...)
 	return nil
+}
+
+// placeDeps wires the place routes. Every frontend answers them itself: the
+// grants and the last deliveries are in the shared store, and a test message
+// goes out through this process's connectors.
+func placeDeps(a *application.Application, d endpoints.DelegationDeps) endpoints.PlaceDeps {
+	deps := endpoints.PlaceDeps{Asks: d.Asks, Store: d.Store, Owner: d.Owner,
+		MayConnect: func(_ context.Context, owner string) bool { return a.AddonOwnerMayConnect(owner) },
+		Places: func() endpoints.PlaceService {
+			if c := a.StudioConnectors(); c != nil {
+				return c
+			}
+			return nil
+		}}
+	if n := a.Notifier(); n != nil {
+		deps.Inbox = func(ctx context.Context, owner, addonID, title string) error {
+			_, err := n.Add(ctx, notify.Notification{Principal: owner, Origin: addonID, Source: notify.SourceAddon,
+				Kind: notify.KindNeedsAttention, Status: notify.StatusOK, Title: title,
+				Code: "addon.notice", Params: map[string]any{"addon": addonID, "name": addonID}})
+			return err
+		}
+	}
+	return deps
+}
+
+// RegisterAddonPlaceRoutes registers the routes of the place picker. A read
+// needs the addons feature; a change or a test also needs the person's own
+// browser session, which the handler checks. No MCP tool maps to them: a model
+// or an add-on must not choose where a person is reached.
+func RegisterAddonPlaceRoutes(e *echo.Echo, deps endpoints.PlaceDeps, db *gorm.DB, ownership string, gate ...echo.MiddlewareFunc) {
+	mode := endpoints.WithOwnership(ownership)
+	read := append(append([]echo.MiddlewareFunc{}, gate...), auth.RequireFeature(db, auth.FeatureAddons))
+	write := append(append([]echo.MiddlewareFunc{}, read...), auth.CSRFMiddleware(), endpoints.BrowserProtection())
+	e.GET("/api/addons/:id/places", endpoints.GetPlaces(deps, db, mode), read...)
+	e.PUT("/api/addons/:id/places", endpoints.PutPlace(deps, db, mode), write...)
+	e.DELETE("/api/addons/:id/places/channels", endpoints.DeleteSavedChannel(deps, db, mode), write...)
+	e.DELETE("/api/addons/:id/places/:destination", endpoints.DeletePlace(deps, db, mode), write...)
+	e.POST("/api/addons/:id/places/test", endpoints.TestPlace(deps, db, mode), write...)
 }
 
 // reminderDeps wires the reminder routes. The records and the inbox are shared

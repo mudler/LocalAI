@@ -13,17 +13,18 @@
     "export": "Exportieren"
   },
   "search": {
-    "placeholder": "Fähigkeiten suchen..."
+    "placeholder": "Fähigkeiten suchen...",
+    "label": "Skills durchsuchen"
   },
   "card": {
     "noDescription": "Keine Beschreibung",
     "readOnly": "Nur lesen",
     "editTitle": "Fähigkeit bearbeiten",
     "deleteTitle": "Fähigkeit löschen",
-    "invalid": "Skipped: not a valid skill",
+    "invalid": "Übersprungen: kein gültiger Skill",
     "invalidWhy": "Diese Fähigkeit wurde übersprungen: {{reason}}",
-    "shadowed": "Hidden by a {{layer}} skill",
-    "shadowedLong": "Hidden by a {{layer}} skill of the same name",
+    "shadowed": "Ausgeblendet durch einen {{layer}}-Skill",
+    "shadowedLong": "Ausgeblendet durch einen {{layer}}-Skill mit demselben Namen",
     "providedBy": "Bereitgestellt von {{name}}",
     "replacedBy": "Ersetzt durch {{name}}",
     "notActive": "Nicht aktiv: der integrierte Skill wird verwendet",
@@ -38,9 +39,9 @@
   "empty": {
     "title": "Keine Fähigkeiten gefunden",
     "text": "Erstellen oder importieren Sie eine Fähigkeit, um loszulegen.",
-    "stepWrite": "Write a skill: a name, a line that says when to use it, and the instructions.",
-    "stepTry": "Check it in the list: it shows who uses it and what it says.",
-    "stepAdd": "Add it to an agent when you want it used."
+    "stepWrite": "Schreiben Sie einen Skill: einen Namen, eine Zeile, die beschreibt, wann er verwendet wird, und die Anweisungen.",
+    "stepTry": "Prüfen Sie ihn in der Liste: Er zeigt, wer ihn verwendet und was er sagt.",
+    "stepAdd": "Fügen Sie ihn zu einem Agenten hinzu, wenn Sie ihn verwendet haben möchten."
   },
   "toasts": {
     "loadFailed": "Laden der Fähigkeiten fehlgeschlagen",
@@ -52,7 +53,7 @@
     "label": "Layer",
     "personal": "Personal",
     "shared": "Shared",
-    "builtin": "Built-in",
+    "builtin": "Integriert",
     "folder": "Workspace",
     "addon": "Add-on",
     "agent": "Agent",
@@ -60,31 +61,43 @@
   },
   "pane": {
     "loading": "Loading...",
-    "loadFailed": "The skill could not be read.",
-    "tokensExplain": "A chat reads a skill only when a task matches its description, so it adds nothing until then. About {{count}} tokens when read (estimate)."
+    "loadFailed": "Der Skill konnte nicht gelesen werden.",
+    "tokensExplain": "Ein Chat liest einen Skill nur, wenn eine Aufgabe zu seiner Beschreibung passt; bis dahin fügt er nichts bei. Etwa {{count}} Tokens beim Lesen (Schätzung).",
+    "back": "Alle Skills",
+    "pick": "Wählen Sie einen Skill aus, um zu sehen, was er sagt und wer ihn nutzt.",
+    "tabs": "Skill-Abschnitte",
+    "tab": {
+      "overview": "Übersicht",
+      "instructions": "Anweisungen"
+    },
+    "tokens": "Etwa {{count}} Tokens",
+    "tokensTitle": "Schätzung: Zeichen geteilt durch vier",
+    "noContent": "Dieser Skill hat keine Anweisungen.",
+    "startsWith": "Beginnt mit",
+    "showAll": "Alle Anweisungen anzeigen"
   },
   "edit": {
-    "back": "Back to skills",
-    "titleNew": "New skill",
-    "titleEdit": "Edit: {{name}}",
-    "basic": "Basic information",
+    "back": "Zurück zu Skills",
+    "titleNew": "Neue Fähigkeit",
+    "titleEdit": "Bearbeiten: {{name}}",
+    "basic": "Grundlegende Angaben",
     "content": "Content",
     "layer": "Layer",
-    "layerHelp": "Personal is yours alone. Shared is read by every user.",
-    "name": "Name (lowercase, hyphens only)",
-    "nameLocked": "Name cannot be changed after creation.",
-    "description": "Description (when to use it)",
-    "descriptionHelp": "A chat reads this line to decide whether the skill fits the task.",
-    "body": "Skill content (markdown)",
+    "layerHelp": "Persönlich ist nur für Sie. Geteilte wird von jedem Benutzer gelesen.",
+    "name": "Name (Kleinbuchstaben, nur Bindestriche)",
+    "nameLocked": "Name kann nach der Erstellung nicht geändert werden.",
+    "description": "Beschreibung (wann er verwendet wird)",
+    "descriptionHelp": "Ein Chat liest diese Zeile, um zu entscheiden, ob der Skill zur Aufgabe passt.",
+    "body": "Skill-Inhalt (Markdown)",
     "cancel": "Cancel",
-    "save": "Save changes",
-    "create": "Create skill",
+    "save": "Änderungen speichern",
+    "create": "Skill erstellen",
     "saving": "Saving...",
-    "created": "Skill created",
-    "updated": "Skill updated",
-    "required": "A name and a description are required",
-    "saveFailed": "Save failed",
-    "loadFailed": "Failed to load the skill",
+    "created": "Skill erstellt",
+    "updated": "Skill aktualisiert",
+    "required": "Ein Name und eine Beschreibung sind erforderlich",
+    "saveFailed": "Speichern fehlgeschlagen",
+    "loadFailed": "Der Skill konnte nicht geladen werden",
     "readOnly": "Diese Fähigkeit ist hier schreibgeschützt. Eine eingebaute Fähigkeit gehört zum Server, und eine Fähigkeit aus deinen Dateien änderst du unter Dateien.",
     "counter": "{{count}} von {{max}}",
     "nameInvalid": "Verwende Kleinbuchstaben, Ziffern und einzelne Bindestriche.",
@@ -117,6 +130,14 @@
     "countAll_one": "{{count}} Fähigkeit",
     "countAll_other": "{{count}} Fähigkeiten",
     "countOf": "{{shown}} von {{total}} Fähigkeiten",
-    "menu": "Aktionen für {{name}}"
+    "menu": "Aktionen für {{name}}",
+    "label": "Fähigkeiten",
+    "none": "Kein Skill passt."
+  },
+  "filters": {
+    "label": "Anzeigen",
+    "all": "Alle",
+    "used": "Verwendet",
+    "unused": "Noch nicht verwendet"
   }
 }

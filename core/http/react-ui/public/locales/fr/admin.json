@@ -894,5 +894,10 @@
         }
       }
     }
+  },
+  "tabs": {
+    "users": "Utilisateurs",
+    "invites": "Invitations",
+    "keys": "Clés API"
   }
 }

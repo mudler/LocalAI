@@ -644,6 +644,31 @@ functions.search:0<|tool_call_argument_begin|>{"query": "test", "limit": 10}<|to
 			Expect(results[0].Name).To(Equal("test_function"))
 		})
 
+		It("keeps nested arguments whole in the Apriel-1.5 format", func() {
+			input := `<tool_calls>[{"name": "search", "arguments": {"limit": 2, "filter": {"city": "Rome"}}}, {"name": "noop", "arguments": {}}]</tool_calls>`
+
+			results, err := ParseXML(input, GetXMLFormatPreset("apriel-1.5"))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(results).To(HaveLen(2))
+			Expect(results[0].Name).To(Equal("search"))
+			Expect(results[0].Arguments).To(MatchJSON(`{"limit": 2, "filter": {"city": "Rome"}}`))
+			Expect(results[1].Name).To(Equal("noop"))
+			Expect(results[1].Arguments).To(MatchJSON(`{}`))
+		})
+
+		It("parses the Xiaomi-MiMo format", func() {
+			input := "<tool_call>\n{\"name\": \"get_weather\", \"arguments\": {\"city\": \"Rome\"}}\n</tool_call>\n" +
+				"<tool_call>\n{\"name\": \"search\", \"arguments\": {\"filter\": {\"city\": \"Rome\"}}}\n</tool_call>"
+
+			results, err := ParseXML(input, GetXMLFormatPreset("xiaomi-mimo"))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(results).To(HaveLen(2))
+			Expect(results[0].Name).To(Equal("get_weather"))
+			Expect(results[0].Arguments).To(MatchJSON(`{"city": "Rome"}`))
+			Expect(results[1].Name).To(Equal("search"))
+			Expect(results[1].Arguments).To(MatchJSON(`{"filter": {"city": "Rome"}}`))
+		})
+
 		It("should validate scope_start has only whitespace before it", func() {
 			// This should NOT match because there's non-whitespace before scope_start
 			input := `text<minimax:tool_call>

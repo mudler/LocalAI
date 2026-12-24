@@ -462,6 +462,14 @@ An empty `fallback` causes the dispatch to fail with HTTP 500 rather
 than silently routing somewhere unintended - fail-fast, not
 silent-bypass.
 
+With authentication enabled, the model allowlist and the quota rules of a
+user also apply to the candidate the router picks, on the chat completions
+and Anthropic messages endpoints. A user needs access to the router model
+and to the candidate. When the user may not use the candidate, the router
+serves `fallback` if the user may use it. If not, the request fails with
+HTTP 403 (allowlist) or 429 (quota). Administrators are not restricted.
+Realtime pipelines do not apply this check to the models of a router.
+
 ### Available classifiers
 
 LocalAI ships four classifier implementations. Pick one with `classifier:`

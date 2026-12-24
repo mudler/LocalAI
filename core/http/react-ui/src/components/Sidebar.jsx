@@ -15,7 +15,9 @@ import Icon from './Icon'
 import AdminSidebar from './admin/AdminSidebar'
 import './sidebar.css'
 import { NavInboxEntry } from './inbox/InboxTriggers'
-import AppsPinnedLinks from './AppsPinnedLinks'
+import AddonPinLink from './AddonPinLink'
+import { useAddonPinLinks } from '../hooks/useAddonPinLinks'
+import { useArrivals } from '../hooks/useArrivals'
 import PagesPinnedLinks from './PagesPinnedLinks'
 import SidebarChats from './SidebarChats'
 import { usePages } from '../hooks/usePages'
@@ -24,7 +26,7 @@ import { usePinnedPages } from '../hooks/usePinnedPages'
 import { useNewLabel } from './wellknown/useNewLabel'
 import SidebarNavLink from './SidebarNavLinks'
 import { useNavConfig, useNavLinks } from '../hooks/useNavConfig'
-import { sections as navSections, entryLabel } from '../utils/nav'
+import { sections as navSections, drawnPins, entryLabel, placePins } from '../utils/nav'
 import { useUiString } from './wellknown/Identity'
 import WorkspaceSlot from './slots/WorkspaceSlot'
 import { NavMark, NavLegend } from './viewas/parts'
@@ -37,8 +39,8 @@ import { readSidebarCollapsed, writeSidebarCollapsed, readSidebarSections, write
 // then the Workspace and Build groups and the recent chats (SidebarChats), with
 // Models, Notifications and Administration (the Operate hub) pinned at the
 // bottom, above the footer row. Chats is not an entry: Home is where a chat
-// starts. Pinned apps are listed under Add-ons. A nav.json replaces the groups
-// with the user's own order.
+// starts. Pinned add-ons are entries of their own, after Add-ons. A nav.json
+// replaces the groups with the user's own order.
 // With the legacy switch on (features.addon_navigation === false) it shows the
 // legacy entries of destinations.js, and Workspace. Operate is a single entry
 // that opens a hub whose tab bar lives in hub/hubConfig.js (shared with
@@ -213,9 +215,18 @@ export default function Sidebar({ isOpen, onClose, features: featuresProp }) {
   const customNav = !legacy && navItems.length > 0
   const navLinks = useNavLinks(navItems, { pagesOn, enabled: customNav })
   const topEntries = [...visibleTopItems.filter(i => i.path === '/app'), ...primary]
+  // The pinned add-ons: entries of their own. The server already left out the
+  // ones this person may not see.
+  const addonPins = useAddonPinLinks(!legacy && features.addons !== false)
+  const pinById = new Map(addonPins.links.map(l => [l.id, l]))
+  // An app pinned while the sidebar is on screen opens into its slot.
+  const freshPins = useArrivals(addonPins.ids, { ready: addonPins.ready })
   const navSectionList = customNav
-    ? navSections(navItems, { available: new Set(topEntries.map(i => i.id)), linkStatus: navLinks.status })
+    ? navSections(navItems, { available: new Set(topEntries.map(i => i.id)), linkStatus: navLinks.status, pins: addonPins.ids })
     : null
+  // The page of a pinned add-on lights its own entry, not the Add-ons one too.
+  // A pin that nav.json hides has no entry, so its page lights Add-ons.
+  const exclude = (navSectionList ? drawnPins(navSectionList) : addonPins.ids).map(id => pinById.get(id).to)
 
   // One badge, on the always-visible sidebar entry. The Operate tab bar only
   // exists while the user is on an Operate route, so badging a tab instead
@@ -264,16 +275,18 @@ export default function Sidebar({ isOpen, onClose, features: featuresProp }) {
   ) : null
 
   // One entry of the primary layout, as the default order and nav.json draw it.
+  const renderPin = (id, label) => (
+    <AddonPinLink key={`addon:${id}`} link={pinById.get(id)} label={label} fresh={freshPins.get(id)} collapsed={collapsed} onClose={onClose} />
+  )
   const renderTop = (item, label) => (
     <Fragment key={item.path}>
       <NavItem
         item={item} onClose={onClose} collapsed={collapsed}
         label={entryLabel(item.path === '/app' ? 'home' : item.id, label, key => uiString(key, ''))}
-        active={legacy || item.path === '/app' ? undefined : item.pagesEntry ? pagesActive(location.pathname) : primaryActive(item, location.pathname)}
+        active={legacy || item.path === '/app' ? undefined : item.pagesEntry ? pagesActive(location.pathname)
+          : primaryActive(item.addonsEntry ? { ...item, exclude } : item, location.pathname)}
         badge={item.pagesEntry && pagesNew && !collapsed ? <span className="nav-new" data-testid="nav-pages-new">{t('new')}</span> : undefined}
       />
-      {/* The Apps group: the pinned apps in pin order, under the Apps entry. */}
-      {!legacy && item.addonsEntry && features.addons !== false && !collapsed && <AppsPinnedLinks onClose={onClose} />}
       {/* Pinned pages, in pin order, under the Pages entry. */}
       {item.pagesEntry && !collapsed && <PagesPinnedLinks pages={pages} onClose={onClose} />}
     </Fragment>
@@ -321,12 +334,15 @@ export default function Sidebar({ isOpen, onClose, features: featuresProp }) {
                     {topEntries.filter(i => !grouped.has(i.id)).map(item => renderTop(item))}
                   </div>
                   {sidebarGroups.map(group => {
-                    const entries = group.ids.map(id => topEntries.find(i => i.id === id)).filter(Boolean)
+                    // Pins take the place after Add-ons, also when the person
+                    // has no Add-ons entry.
+                    const entries = placePins(group.ids.map(id => ({ id })), addonPins.ids)
+                      .map(row => (row.addon ? row : topEntries.find(i => i.id === row.id))).filter(Boolean)
                     if (entries.length === 0) return null
                     return (
                       <div key={group.id} className="sidebar-section" role="group" aria-label={t(group.labelKey)}>
                         <div className="sidebar-section-title" aria-hidden="true">{t(group.labelKey)}</div>
-                        {entries.map(item => renderTop(item))}
+                        {entries.map(item => (item.addon ? renderPin(item.addon) : renderTop(item)))}
                       </div>
                     )
                   })}
@@ -342,7 +358,7 @@ export default function Sidebar({ isOpen, onClose, features: featuresProp }) {
                 {sec.group && <div className="sidebar-section-title" data-testid="nav-group">{sec.group}</div>}
                 {sec.entries.map(e => e.kind === 'builtin'
                   ? renderTop(byId.get(e.id), e.label)
-                  : (
+                  : e.kind === 'addon' ? renderPin(e.id, e.label) : (
                     <SidebarNavLink
                       key={e.key} item={e.item} collapsed={collapsed} onClose={onClose}
                       label={navLinks.title(e.item)} icon={navLinks.icon(e.item)}

@@ -19,6 +19,7 @@ type connectorRow struct {
 	Command    string
 	Args       string
 	Secrets    []byte
+	OAuth      bool
 	HasToken   bool
 	HasHeaders bool
 	HasEnv     bool
@@ -51,7 +52,7 @@ func NewGORM(db *gorm.DB) (Store, error) {
 
 func (r connectorRow) connector() (Connector, error) {
 	c := Connector{ID: r.ID, Owner: r.Owner, Name: r.Name, Transport: r.Transport, URL: r.URL, Command: r.Command,
-		Secrets: append([]byte(nil), r.Secrets...), HasToken: r.HasToken, HasHeaders: r.HasHeaders, HasEnv: r.HasEnv,
+		OAuth: r.OAuth, Secrets: append([]byte(nil), r.Secrets...), HasToken: r.HasToken, HasHeaders: r.HasHeaders, HasEnv: r.HasEnv,
 		Enabled: r.Enabled, AgentsOnly: r.AgentsOnly, Created: r.Created.UTC(), Updated: r.Updated.UTC(),
 		PluginInstallID: r.PluginInstallID, PluginServer: r.PluginServer, PluginDigest: r.PluginDigest,
 		PluginRevision: r.PluginRevision}
@@ -64,6 +65,14 @@ func (r connectorRow) connector() (Connector, error) {
 }
 
 func (s *gormStore) Put(ctx context.Context, c Connector) error {
+	return s.put(ctx, nil, c)
+}
+
+func (s *gormStore) Replace(ctx context.Context, old, next Connector) error {
+	return s.put(ctx, &old, next)
+}
+
+func (s *gormStore) put(ctx context.Context, old *Connector, c Connector) error {
 	args := ""
 	if len(c.Args) > 0 {
 		raw, _ := json.Marshal(c.Args)
@@ -77,11 +86,29 @@ func (s *gormStore) Put(ctx context.Context, c Connector) error {
 		if n > 0 {
 			return ErrNameTaken
 		}
-		return tx.Save(&connectorRow{ID: c.ID, Owner: c.Owner, Name: c.Name, Transport: c.Transport, URL: c.URL, Command: c.Command,
+		row := &connectorRow{OAuth: c.OAuth, ID: c.ID, Owner: c.Owner, Name: c.Name, Transport: c.Transport, URL: c.URL, Command: c.Command,
 			Args: args, Secrets: c.Secrets, HasToken: c.HasToken, HasHeaders: c.HasHeaders, HasEnv: c.HasEnv, Enabled: c.Enabled,
 			AgentsOnly: c.AgentsOnly, Created: c.Created, Updated: c.Updated,
 			PluginInstallID: c.PluginInstallID, PluginServer: c.PluginServer, PluginDigest: c.PluginDigest,
-			PluginRevision: c.PluginRevision}).Error
+			PluginRevision: c.PluginRevision}
+		if old == nil {
+			return tx.Save(row).Error
+		}
+		// Save would insert again after a concurrent deletion.
+		q := tx.Model(&connectorRow{}).Where("id = ? AND updated = ?", old.ID, old.Updated)
+		if old.Secrets == nil {
+			q = q.Where("secrets IS NULL")
+		} else {
+			q = q.Where("secrets = ?", old.Secrets)
+		}
+		result := q.Select("*").Updates(row)
+		if result.Error != nil {
+			return result.Error
+		}
+		if result.RowsAffected != 1 {
+			return ErrChanged
+		}
+		return nil
 	})
 }
 

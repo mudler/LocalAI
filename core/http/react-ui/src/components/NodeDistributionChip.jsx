@@ -1,5 +1,7 @@
 import { useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import Popover from './Popover'
+import WorkerRef from './entity/WorkerRef'
 import { StatusChip, Tag } from './ui'
 
 // NodeDistributionChip shows where something is installed/loaded across a
@@ -25,6 +27,7 @@ export default function NodeDistributionChip({
   context = 'backends',
   emptyLabel = '—',
 }) {
+  const { t } = useTranslation('common')
   const triggerRef = useRef(null)
   const [open, setOpen] = useState(false)
 
@@ -38,6 +41,9 @@ export default function NodeDistributionChip({
   const getState = n => n.state ?? n.State ?? ''
   const getVersion = n => n.version ?? n.Version ?? ''
   const getDigest = n => n.digest ?? n.Digest ?? ''
+  const getId = n => n.node_id ?? n.NodeID ?? ''
+  // Where a model is loaded, a worker's name opens its page.
+  const nameOf = n => (context === 'models' && getId(n) ? <WorkerRef id={getId(n)} name={getName(n)} /> : getName(n))
 
   // Inline mode: render every node as its own chip. Good for small clusters
   // where seeing the names directly is more useful than a summary.
@@ -54,7 +60,7 @@ export default function NodeDistributionChip({
             : `${getName(n)} — ${status}${getVersion(n) ? ` · v${getVersion(n)}` : ''}`
           return (
             <Tag key={n.node_id ?? n.NodeID ?? getName(n)} tone={tone} icon="server" title={title}>
-              {getName(n)}
+              {nameOf(n)}
             </Tag>
           )
         })}
@@ -85,37 +91,37 @@ export default function NodeDistributionChip({
         aria-haspopup="dialog"
         onClick={e => { e.stopPropagation(); setOpen(v => !v) }}
       >
-        on {total} node{total === 1 ? '' : 's'}
-        {offline > 0 ? ` · ${offline} offline` : ''}
-        {drift > 0 ? ` · ${drift} drift` : ''}
+        {t('distribution.on', { count: total })}
+        {offline > 0 ? ` · ${t('distribution.offline', { count: offline })}` : ''}
+        {drift > 0 ? ` · ${t('distribution.drift', { count: drift })}` : ''}
       </Tag>
       <Popover
         anchor={triggerRef}
         open={open}
         onClose={() => setOpen(false)}
-        ariaLabel={context === 'models' ? 'Model distribution' : 'Backend distribution'}
+        ariaLabel={t(context === 'models' ? 'distribution.modelLabel' : 'distribution.backendLabel')}
       >
         <div className="popover__header">
-          <strong>Installed on {total} node{total === 1 ? '' : 's'}</strong>
-          {offline > 0 && <StatusChip tone="warn" label={`${offline} offline`} />}
-          {drift > 0 && <StatusChip tone="warn" label={`${drift} drift`} />}
+          <strong>{t('distribution.installedOn', { count: total })}</strong>
+          {offline > 0 && <StatusChip tone="warn" label={t('distribution.offline', { count: offline })} />}
+          {drift > 0 && <StatusChip tone="warn" label={t('distribution.drift', { count: drift })} />}
         </div>
         <div className="popover__scroll">
           <table className="table popover__table">
             <thead>
               <tr>
-                <th>Node</th>
-                <th>Status</th>
-                {context === 'models' ? <th>State</th> : <>
-                  <th>Version</th>
-                  <th>Digest</th>
+                <th>{t('distribution.node')}</th>
+                <th>{t('distribution.status')}</th>
+                {context === 'models' ? <th>{t('distribution.state')}</th> : <>
+                  <th>{t('distribution.version')}</th>
+                  <th>{t('distribution.digest')}</th>
                 </>}
               </tr>
             </thead>
             <tbody>
               {list.map(n => (
                 <tr key={n.node_id ?? n.NodeID ?? getName(n)}>
-                  <td className="cell-mono">{getName(n)}</td>
+                  <td className="cell-mono">{nameOf(n)}</td>
                   <td>
                     <StatusChip tone={getStatus(n) === 'healthy' ? 'ok' : 'warn'} label={getStatus(n)} dot />
                   </td>

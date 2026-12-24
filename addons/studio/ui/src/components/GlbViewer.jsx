@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { motionPreference, observePreview } from '../utils/previewMotion'
 import { useTranslation } from 'react-i18next'
 import { parseGlb } from '../utils/glb'
 import Icon from './Icon'
@@ -214,7 +215,7 @@ export function createGlbViewer(canvas, { onContextLost } = {}) {
   let center = [0, 0, 0], fitScale = 1
 
   let rot = QBASE.slice(), dist = 1.8, panX = 0, panY = 0
-  let wire = false, spin = true
+  let wire = false, spin = !motionPreference()?.matches
   let disposed = false
 
   function makeTexture(bitmap) {
@@ -446,19 +447,20 @@ export function createGlbViewer(canvas, { onContextLost } = {}) {
   gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
   gl.clearColor(0.063, 0.078, 0.094, 1)
 
+  let visible = true
   let rafId = 0
   let lastDraw = 0
   let dirty = true
   function requestRender() {
     dirty = true
-    if (!disposed && !rafId) rafId = requestAnimationFrame(frame)
+    if (!disposed && visible && !rafId) rafId = requestAnimationFrame(frame)
   }
   function frame(now) {
     rafId = 0
-    if (disposed) return
+    if (disposed || !visible) return
     // requestAnimationFrame follows the display refresh rate, which can be
     // 120-240 Hz. Skip expensive mesh draws until the 30 FPS budget is due.
-    if (spin && lastDraw && now - lastDraw < FRAME_INTERVAL_MS) {
+    if (spin && lastDraw && now - lastDraw < FRAME_INTERVAL_MS - 0.5) {
       rafId = requestAnimationFrame(frame)
       return
     }
@@ -471,8 +473,11 @@ export function createGlbViewer(canvas, { onContextLost } = {}) {
     if (spin) rot = Q.norm(Q.mul(Q.axisAngle(0, 1, 0, dt * 0.4), rot))
 
     const w = canvas.clientWidth, h = canvas.clientHeight
-    if (w > 0 && h > 0 && (canvas.width !== w * devicePixelRatio || canvas.height !== h * devicePixelRatio)) {
-      canvas.width = w * devicePixelRatio; canvas.height = h * devicePixelRatio
+    // Fractional display scales would otherwise reallocate the buffer every frame.
+    const width = Math.round(w * devicePixelRatio), height = Math.round(h * devicePixelRatio)
+    if (width && height && (canvas.width !== width || canvas.height !== height)) {
+      canvas.width = width
+      canvas.height = height
     }
     gl.viewport(0, 0, canvas.width, canvas.height)
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
@@ -529,17 +534,23 @@ export function createGlbViewer(canvas, { onContextLost } = {}) {
     }
     // A still model is complete until input, resize, or a control invalidates
     // it. Spinning models keep scheduling frames, subject to the cap above.
-    if (spin) rafId = requestAnimationFrame(frame)
+    if (spin && nIndices) rafId = requestAnimationFrame(frame)
   }
   const resizeObserver = typeof ResizeObserver === 'undefined'
     ? null
     : new ResizeObserver(requestRender)
+  const stopObserving = observePreview(canvas, inView => {
+    visible = inView
+    lastDraw = 0
+    if (visible) requestRender()
+  }, stopSpin)
   resizeObserver?.observe(canvas)
   requestRender()
 
   function dispose() {
     disposed = true
     cancelAnimationFrame(rafId)
+    stopObserving()
     resizeObserver?.disconnect()
     canvas.removeEventListener('pointerdown', onPointerDown)
     canvas.removeEventListener('pointerup', onPointerUp)
@@ -555,7 +566,8 @@ export function createGlbViewer(canvas, { onContextLost } = {}) {
     gl.deleteBuffer(wireIbo)
     gl.deleteVertexArray(vao)
     gl.deleteProgram(prog)
-    gl.getExtension('WEBGL_lose_context')?.loseContext()
+    // Strict Mode remounts effects on the same canvas. Losing a live context breaks the next viewer.
+    if (!canvas.isConnected) gl.getExtension('WEBGL_lose_context')?.loseContext()
   }
 
   return {
@@ -576,7 +588,7 @@ export default function GlbViewer({ blob }) {
   const [glError, setGlError] = useState(null) // 'no-webgl2' | 'context-lost' | parse error text
   const [stats, setStats] = useState(null)
   const [wire, setWire] = useState(false)
-  const [spin, setSpin] = useState(true)
+  const [spin, setSpin] = useState(() => !motionPreference()?.matches)
 
   useEffect(() => {   // GL lifecycle — once per mount
     let viewer = null

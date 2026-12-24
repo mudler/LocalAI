@@ -170,7 +170,6 @@ th[aria-sort="descending"] { color: var(--dk-text); }
 .ao-tile__upgrade { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: 0 0 var(--sp-3) calc(var(--sp-3) + 40px + var(--sp-3)); }
 .ao-tile__upgrade:empty { display: none; }
 .ao-nav-slot { margin-top: var(--sp-4); }
-.nav-item--muted { opacity: 0.55; }
 .nav-item--sub { padding-inline-start: 2.25rem; }
 
 /* The state chip of an add-on wraps the shared StatusChip so the chip can be

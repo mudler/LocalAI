@@ -41,6 +41,27 @@ var _ = Describe("DS4Importer", func() {
 			Expect(importer.Match(details)).To(BeTrue())
 		})
 
+		It("matches antirez's Mistral 5 repositories", func() {
+			for _, uri := range []string{
+				"huggingface://antirez/mistral-5-nano-gguf",
+				"https://huggingface.co/antirez/mistral-5-flash-gguf",
+			} {
+				Expect(importer.Match(Details{URI: uri})).To(BeTrue(), uri)
+			}
+		})
+
+		It("matches a NemoChonk file by URI base name or in a repository file list", func() {
+			Expect(importer.Match(Details{
+				URI: "https://example.com/mirror/NemoChonk-Nano-95B-A7B-Preview-Q8_0-MXFP4.gguf",
+			})).To(BeTrue())
+			Expect(importer.Match(Details{
+				URI: "https://example.com/some-repo",
+				HuggingFace: &hfapi.ModelDetails{Files: []hfapi.ModelFile{
+					{Path: "NemoChonk-Flash-422B-A24B-Preview-Q8_0-MXFP4.gguf"},
+				}},
+			})).To(BeTrue())
+		})
+
 		It("does not match arbitrary GGUFs (must fall through to llama-cpp)", func() {
 			details := Details{URI: "huggingface://TheBloke/Llama-2-7B-GGUF/llama-2-7b.Q4_K_M.gguf"}
 			Expect(importer.Match(details)).To(BeFalse())
@@ -65,6 +86,49 @@ var _ = Describe("DS4Importer", func() {
 			Expect(strings.Contains(cfg.ConfigFile, "backend: ds4")).To(BeTrue(),
 				"ConfigFile must specify backend: ds4, got: %s", cfg.ConfigFile)
 			Expect(strings.Contains(cfg.ConfigFile, "use_tokenizer_template: true")).To(BeTrue())
+		})
+
+		It("keeps the file name of a Mistral 5 model", func() {
+			details := Details{
+				URI: "huggingface://antirez/mistral-5-nano-gguf/NemoChonk-Nano-95B-A7B-Preview-Q8_0-MXFP4.gguf",
+			}
+			cfg, err := importer.Import(details)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(cfg.Files).To(HaveLen(1))
+			Expect(cfg.Files[0].Filename).To(Equal("NemoChonk-Nano-95B-A7B-Preview-Q8_0-MXFP4.gguf"))
+			Expect(cfg.ConfigFile).To(ContainSubstring("model: NemoChonk-Nano-95B-A7B-Preview-Q8_0-MXFP4.gguf"))
+			Expect(cfg.ConfigFile).To(ContainSubstring("backend: ds4"))
+			Expect(cfg.ConfigFile).NotTo(ContainSubstring("ds4flash.gguf"))
+		})
+
+		It("selects the MXFP4 file of a Mistral 5 repository by default, and the first file of a DeepSeek one", func() {
+			base := "https://huggingface.co/antirez/mistral-5-nano-gguf/resolve/main/"
+			details := Details{
+				URI: "huggingface://antirez/mistral-5-nano-gguf",
+				HuggingFace: &hfapi.ModelDetails{Files: []hfapi.ModelFile{
+					{Path: "NemoChonk-Nano-95B-A7B-Preview-Q8_0-IQ2_XXS-Q2_K.gguf", URL: base + "NemoChonk-Nano-95B-A7B-Preview-Q8_0-IQ2_XXS-Q2_K.gguf"},
+					{Path: "NemoChonk-Nano-95B-A7B-Preview-Q8_0-MXFP4.gguf", URL: base + "NemoChonk-Nano-95B-A7B-Preview-Q8_0-MXFP4.gguf"},
+					{Path: "README.md", URL: base + "README.md"},
+				}},
+			}
+			cfg, err := importer.Import(details)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(cfg.Files).To(HaveLen(1))
+			Expect(cfg.Files[0].URI).To(Equal(base + "NemoChonk-Nano-95B-A7B-Preview-Q8_0-MXFP4.gguf"))
+			Expect(cfg.Files[0].Filename).To(Equal("NemoChonk-Nano-95B-A7B-Preview-Q8_0-MXFP4.gguf"))
+
+			base = "https://huggingface.co/ggml-org/DeepSeek-V4-Flash-0731-GGUF/resolve/main/"
+			cfg, err = importer.Import(Details{
+				URI: "huggingface://ggml-org/DeepSeek-V4-Flash-0731-GGUF",
+				HuggingFace: &hfapi.ModelDetails{Files: []hfapi.ModelFile{
+					{Path: "DeepSeek-V4-Flash-0731-Q2_K.gguf", URL: base + "DeepSeek-V4-Flash-0731-Q2_K.gguf"},
+					{Path: "DeepSeek-V4-Flash-0731-MXFP4.gguf", URL: base + "DeepSeek-V4-Flash-0731-MXFP4.gguf"},
+				}},
+			})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(cfg.Files).To(HaveLen(1))
+			Expect(cfg.Files[0].URI).To(Equal(base + "DeepSeek-V4-Flash-0731-Q2_K.gguf"))
+			Expect(cfg.Files[0].Filename).To(Equal("ds4flash.gguf"))
 		})
 
 		It("preserves an explicit GGUF URI with a query string", func() {

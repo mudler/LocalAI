@@ -103,11 +103,12 @@ func (s *Service) Prompts(ctx context.Context, user, id string) ([]Prompt, error
 	if err != nil {
 		return nil, s.fail(ctx, c, "list its prompts", err)
 	}
+	hidden := se.conn.secrets(se.hidden)
 	out := make([]Prompt, 0, len(prompts))
 	for _, p := range prompts {
-		pr := Prompt{Name: p.Name, Title: scrub(p.Title, se.hidden), Description: scrub(p.Description, se.hidden)}
+		pr := Prompt{Name: p.Name, Title: scrub(p.Title, hidden), Description: scrub(p.Description, hidden)}
 		for _, a := range p.Arguments {
-			pr.Arguments = append(pr.Arguments, PromptArg{Name: a.Name, Description: scrub(a.Description, se.hidden), Required: a.Required})
+			pr.Arguments = append(pr.Arguments, PromptArg{Name: a.Name, Description: scrub(a.Description, hidden), Required: a.Required})
 		}
 		out = append(out, pr)
 	}
@@ -137,7 +138,7 @@ func (s *Service) GetPrompt(ctx context.Context, user, id, name string, args map
 		}
 	}
 	// Scrubbed before the cut, which could leave the start of a value.
-	return capText(scrub(b.String(), se.hidden)), nil
+	return capText(scrub(b.String(), se.conn.secrets(se.hidden))), nil
 }
 
 // Resources lists the resources of the user's connector.
@@ -158,9 +159,10 @@ func (s *Service) Resources(ctx context.Context, user, id string) ([]Resource, e
 	if err != nil {
 		return nil, s.fail(ctx, c, "list its resources", err)
 	}
+	hidden := se.conn.secrets(se.hidden)
 	out := make([]Resource, 0, len(resources))
 	for _, r := range resources {
-		out = append(out, Resource{URI: r.URI, Name: scrub(r.Name, se.hidden), Description: scrub(r.Description, se.hidden), MIMEType: r.MIMEType})
+		out = append(out, Resource{URI: r.URI, Name: scrub(r.Name, hidden), Description: scrub(r.Description, hidden), MIMEType: r.MIMEType})
 	}
 	return out, nil
 }
@@ -184,7 +186,7 @@ func (s *Service) ReadText(ctx context.Context, user, id, uri string) (string, e
 			parts = append(parts, ct.Text)
 		}
 	}
-	return capText(scrub(strings.Join(parts, "\n"), se.hidden)), nil
+	return capText(scrub(strings.Join(parts, "\n"), se.conn.secrets(se.hidden))), nil
 }
 
 func capText(s string) string {

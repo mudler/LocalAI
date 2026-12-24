@@ -38,7 +38,7 @@ The build matrix is data-only YAML at `.github/backend-matrix.yml` (not inside `
 
 If your backend consumes a *shared* build input that lives outside its own directory (a new script under `scripts/build/`, a new file copied into every image), add a rule to `SHARED_BUILD_INPUTS` in the same file — the per-backend prefix match cannot see those, and a miss ships your change to no image at all. See `scripts/lib/backend-filter_test.mjs` for the pattern; `make test-ci-scripts` runs it.
 
-**`bump_deps.yaml` registration — REQUIRED for any backend pinning an upstream commit.** If your backend's Makefile has a `*_VERSION?=<sha>` pin to a third-party repo, the daily auto-bump bot at `.github/workflows/bump_deps.yaml` won't notice it unless you register the backend in its matrix. The bot runs `.github/bump_deps.sh` which `grep`s for `^$VAR?=` in the Makefile you list — so the pin MUST live in the Makefile (not in a separate shell script). The bump for ds4 (#9761) had to walk this back because the original landed the pin in `prepare.sh`, which the bot can't see. Pattern (for `antirez/ds4`):
+**`bump_deps.yaml` registration — REQUIRED for any backend pinning an upstream commit.** If your backend's Makefile has a `*_VERSION?=<sha>` pin to a third-party repo, the daily auto-bump bot at `.github/workflows/bump_deps.yaml` won't notice it unless you register the backend in its matrix. The bot runs `.github/bump_deps.sh` which `grep`s for `^$VAR?=` in the Makefile you list — so the pin MUST live in the Makefile (not in a separate shell script). Pattern (for `antirez/ds4`):
 
 ```yaml
 # .github/workflows/bump_deps.yaml
@@ -47,21 +47,22 @@ matrix:
     - repository: "antirez/ds4"
       variable: "DS4_VERSION"
       branch: "main"
-      file: "backend/cpp/ds4/Makefile"
+      file: "backend/go/ds4/Makefile"
 ```
 
 And the corresponding Makefile shape (mirror `backend/cpp/llama-cpp/Makefile`):
 
 ```makefile
-DS4_VERSION?=ae302c2fa18cc6d9aefc021d0f27ae03c9ad2fc0
+DS4_VERSION?=e87db232f5a69b99e62ae00e659d3d18ff6b69d3
 DS4_REPO?=https://github.com/antirez/ds4
+DS4_SRC=sources/ds4
 ...
-ds4:
-	mkdir -p ds4
-	cd ds4 && git init -q && \
-	git remote add origin $(DS4_REPO) && \
-	git fetch --depth 1 origin $(DS4_VERSION) && \
-	git checkout FETCH_HEAD
+engine:
+	mkdir -p $(DS4_SRC)
+	git -C $(DS4_SRC) init -q
+	git -C $(DS4_SRC) remote add origin $(DS4_REPO)
+	git -C $(DS4_SRC) fetch -q --depth 1 origin $(DS4_VERSION)
+	git -C $(DS4_SRC) checkout -q FETCH_HEAD
 ```
 
 If you have a `prepare.sh` doing the clone, delete it — the recipe belongs in the Makefile target so `make purge && make` works as a clean-and-rebuild and so the bump bot finds the pin.
@@ -95,9 +96,9 @@ Entries whose `dockerfile` is `./backend/Dockerfile.{llama-cpp,ik-llama-cpp,bons
 
 Wiring a backend into `includeDarwin:` is more than the matrix entry:
 
-1. **`includeDarwin:` entry** — `tag-suffix: "-metal-darwin-arm64-<backend>"`, `build-type: "metal"`, `lang: "go"` for go+ggml backends; omit `build-type` for the bespoke C++ ones (llama-cpp / ds4 / privacy-filter). Match an existing entry of the same shape.
+1. **`includeDarwin:` entry** — `tag-suffix: "-metal-darwin-arm64-<backend>"`, `build-type: "metal"`, `lang: "go"` for go+ggml backends; omit `build-type` for the bespoke C++ ones (llama-cpp / privacy-filter). Match an existing entry of the same shape.
 2. **The backend library** (step 3) — add `metal:` to the backend's `capabilities` map (main and `-development`) and concrete `metal-<backend>` / `metal-<backend>-development` image entries pointing at the `-metal-darwin-arm64-<backend>` images.
-3. **C/C++ backends only** — add an `inferBackendPathDarwin` case in `scripts/lib/backend-filter.mjs` returning `backend/cpp/<backend>/` (the generic fallthrough assumes `backend/<lang>/`, which is wrong for a C++ source tree driven with `lang: go`), and give `run.sh` a Darwin branch that exports `DYLD_LIBRARY_PATH` instead of `LD_LIBRARY_PATH`. If the build is bespoke (single `grpc-server` + dylib bundling), model it on `scripts/build/ds4-darwin.sh` and add a `backends/<backend>-darwin` make target plus a gated step in `.github/workflows/backend_build_darwin.yml`.
+3. **Path and `run.sh`** — the path a change must touch comes from the backend index (`pathFromIndex` in `scripts/lib/backend-filter.mjs`), so there is no per-backend case to add. A C/C++ backend whose `run.sh` runs on macOS needs a Darwin branch that exports `DYLD_LIBRARY_PATH` instead of `LD_LIBRARY_PATH`. If the build is bespoke (a script of its own that bundles dylibs), add a `backends/<backend>-darwin` make target plus a gated step in `.github/workflows/backend_build_darwin.yml`, and list the backend in `DARWIN_BESPOKE_BUILDERS` of `backend-filter.mjs`. A *Go* backend with a bespoke Darwin script goes in `DARWIN_BESPOKE_GO` as well, or a change under `pkg/` rebuilds no image for it. `ds4` is the example: `scripts/build/ds4-darwin.sh` builds `backend/go/ds4` and upstream's `ds4-server` and `ds4` for Metal, then bundles the dylibs they link.
 4. **C++ proto gotcha** — if the backend compiles the generated gRPC/protobuf in a separate CMake target (e.g. `hw_grpc_proto`), that target must link `protobuf::libprotobuf` + `gRPC::grpc++` so the Homebrew include dirs propagate; otherwise macOS fails with `google/protobuf/runtime_version.h not found` (Linux hides this because apt headers sit in `/usr/include`).
 
 The CI path filter only builds a backend on a PR when a file under its directory changes, so a darwin-only YAML edit builds nothing — touch a file under `backend/<lang>/<backend>/` (a one-line comment is enough) in the same PR.

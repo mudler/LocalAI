@@ -307,6 +307,10 @@
           "label": "Hintergrund der Chats",
           "help": "Eine Farbe, ein Verlauf oder ein Bild aus deinen Dateien hinter deinen Chats. Andere Seiten bleiben unverändert."
         },
+        "pageBackground": {
+          "label": "Andere Seiten",
+          "help": "Gilt überall außer auf der Startseite und im Chat."
+        },
         "look": {
           "label": "Aussehen",
           "help": "Schrift, Ecken, Nachrichten und Code aus festen Listen."
@@ -329,7 +333,12 @@
     "details": "Details",
     "bg": {
       "kind": "Hintergrundtyp",
+      "shape": "Form",
+      "linear": "Linear",
+      "radial": "Radial",
+      "grain": "Körnung {{n}}%",
       "kinds": {
+        "theme": "Design",
         "none": "Keiner",
         "color": "Farbe",
         "gradient": "Verlauf",
@@ -391,7 +400,8 @@
         "group": "Gruppe",
         "page": "Seite",
         "chat": "Chat",
-        "url": "Link"
+        "url": "Link",
+        "addon": "Add-on"
       },
       "add": {
         "page": "Seite",
@@ -713,7 +723,11 @@
   "tabs": {
     "shared": "Geteilt",
     "trashCount_one": "{{count}} Element im Papierkorb",
-    "trashCount_other": "{{count}} Elemente im Papierkorb"
+    "trashCount_other": "{{count}} Elemente im Papierkorb",
+    "label": "Ansichten",
+    "files": "Dateien",
+    "trash": "Papierkorb",
+    "history": "Verlauf"
   },
   "trash": {
     "loadMore": "Mehr laden",
@@ -820,8 +834,6 @@
     "noText": "Diese Datei enthält keinen Text.",
     "slide": "Folie {{n}}",
     "notes": "Sprechernotizen",
-    "pdfTitle": "PDF {{name}}",
-    "pdfFallback": "Wenn das PDF hier nicht erscheint, lade es herunter.",
     "htmlTitle": "Vorschau von {{name}}",
     "imageFailed": "Das Bild konnte nicht angezeigt werden.",
     "zoomIn": "In voller Größe zeigen",
@@ -834,7 +846,8 @@
     "officeTooLarge": "Diese Datei ist größer als {{size}} und zu groß zum Zeichnen, stattdessen wird der Text angezeigt.",
     "slideOf": "Folie {{n}} von {{total}}",
     "prevSlide": "Vorherige Folie",
-    "nextSlide": "Nächste Folie"
+    "nextSlide": "Nächste Folie",
+    "expand": "Vollbild"
   },
   "managed": {
     "group": "Von LocalAI verwaltet",
@@ -981,7 +994,9 @@
     "everywhere": "Alle Dateien nach „{{query}}“ durchsuchen",
     "everywhereShort": "Alle Dateien durchsuchen",
     "noMatch": "Nichts in diesem Ordner passt zu „{{query}}“.",
-    "clear": "Filter löschen"
+    "clear": "Filter löschen",
+    "label": "Durchsuchen Sie Ihre Dateien",
+    "none": "Nichts gefunden."
   },
   "emptyHome": {
     "title": "Hier liegen deine Dateien"
@@ -1318,5 +1333,20 @@
   "projectMark": {
     "open": "Projekt {{name}} öffnen"
   },
-  "extracting": "Wird entpackt …"
+  "extracting": "Wird entpackt …",
+  "title": "Dateien",
+  "home": "Startseite",
+  "breadcrumb": "Ordnernpfad",
+  "upload": "Hochladen",
+  "newFolder": "Neuer Ordner",
+  "folderName": "Ordnername",
+  "download": "Herunterladen",
+  "rename": "Umbenennen",
+  "delete": "In den Papierkorb",
+  "dismiss": "Ausblenden",
+  "history": {
+    "empty": "Noch keine Änderungen.",
+    "undo": "Rückgängig",
+    "agent": "Chat"
+  }
 }

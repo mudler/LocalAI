@@ -20,10 +20,10 @@
   --dur-slow: 280ms;
   --duration-normal: var(--dur-base);
   --ease-default: var(--ease-out);
-  --ease-in: cubic-bezier(0.5, 0, 0.75, 0);
-  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
-  --ease-out: cubic-bezier(0.25, 1, 0.5, 1);
-  --ease-out-strong: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.4, 0, 0.8, 0.5);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-out: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --ease-out-strong: cubic-bezier(0.2, 0.7, 0.3, 1);
   --focus-ring: 0 0 0 2px var(--dk-canvas), 0 0 0 4px var(--focus-ring-color);
   --focus-ring-color: color-mix(in srgb, var(--dk-accent) 70%, transparent);
   --font-sans: "Geist Variable", "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", ui-sans-serif, system-ui, sans-serif;

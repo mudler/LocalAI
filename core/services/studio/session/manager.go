@@ -58,6 +58,9 @@ type Options struct {
 	// is dropped. An error from the hook does not fail the turn: it runs with
 	// the sandbox tools only. Nil: only the sandbox tools.
 	ChatTools func(ctx context.Context, x Access) (TurnTools, error)
+	// CheckTools can refuse a turn after filtering the tools. Opening a chat
+	// must still work so the user can change switches and retry.
+	CheckTools func(model string, contextSize int, tools []Tool) error
 	// ProductScope optionally attaches request-local product state before any
 	// turn tool construction. Its context is used through the actual turn end;
 	// close releases the state after checkpoint and persistence, not when
@@ -74,7 +77,13 @@ type Options struct {
 	// HarnessEnv.Inputs). It runs once per harness start. Nil: no pending
 	// messages.
 	Inputs func(a workspace.Actor) func() ([]string, func(error))
-	Logger *slog.Logger
+	// Trace, when set, keeps what a turn of a chat sent to the model (see
+	// HarnessEnv.Trace). Calls can come at once, and after the turn ended.
+	Trace func(principal, chatID string, turn int, step TraceStep)
+	// Tracing says, as a request of the chat starts, whether Trace gets it.
+	// Nil: every request.
+	Tracing func(chatID string) bool
+	Logger  *slog.Logger
 }
 
 // Manager opens chats and owns their sandboxes.

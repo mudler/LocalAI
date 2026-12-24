@@ -307,6 +307,10 @@
           "label": "Fondo del chat",
           "help": "Un color, un degradado o una imagen de tus archivos detrás de tus chats. Las demás páginas no cambian."
         },
+        "pageBackground": {
+          "label": "Otras páginas",
+          "help": "En todas las páginas salvo Inicio y el chat."
+        },
         "look": {
           "label": "Aspecto",
           "help": "Fuente, esquinas, mensajes y código, de listas fijas."
@@ -329,7 +333,12 @@
     "details": "Detalles",
     "bg": {
       "kind": "Tipo de fondo",
+      "shape": "Forma",
+      "linear": "Lineal",
+      "radial": "Radial",
+      "grain": "Grano {{n}}%",
       "kinds": {
+        "theme": "Tema",
         "none": "Ninguno",
         "color": "Color",
         "gradient": "Degradado",
@@ -391,7 +400,8 @@
         "group": "grupo",
         "page": "página",
         "chat": "chat",
-        "url": "enlace"
+        "url": "enlace",
+        "addon": "complemento"
       },
       "add": {
         "page": "Página",
@@ -713,7 +723,11 @@
   "tabs": {
     "shared": "Compartido",
     "trashCount_one": "{{count}} elemento en la papelera",
-    "trashCount_other": "{{count}} elementos en la papelera"
+    "trashCount_other": "{{count}} elementos en la papelera",
+    "label": "Vistas",
+    "files": "Archivos",
+    "trash": "Papelera",
+    "history": "Historial"
   },
   "trash": {
     "loadMore": "Cargar más",
@@ -820,8 +834,6 @@
     "noText": "Este archivo no tiene texto para mostrar.",
     "slide": "Diapositiva {{n}}",
     "notes": "Notas del orador",
-    "pdfTitle": "PDF {{name}}",
-    "pdfFallback": "Si el PDF no se muestra aquí, descárgalo.",
     "htmlTitle": "Vista previa de {{name}}",
     "imageFailed": "No se pudo mostrar la imagen.",
     "zoomIn": "Ver a tamaño completo",
@@ -834,7 +846,8 @@
     "officeTooLarge": "Este archivo supera {{size}} y es demasiado grande para dibujarlo, así que se muestra el texto.",
     "slideOf": "Diapositiva {{n}} de {{total}}",
     "prevSlide": "Diapositiva anterior",
-    "nextSlide": "Diapositiva siguiente"
+    "nextSlide": "Diapositiva siguiente",
+    "expand": "Pantalla completa"
   },
   "managed": {
     "group": "Gestionado por LocalAI",
@@ -981,7 +994,9 @@
     "everywhere": "Buscar “{{query}}” en todos los archivos",
     "everywhereShort": "Buscar en todos los archivos",
     "noMatch": "Nada en esta carpeta coincide con “{{query}}”.",
-    "clear": "Borrar el filtro"
+    "clear": "Borrar el filtro",
+    "label": "Buscar en tus archivos",
+    "none": "No se ha encontrado nada."
   },
   "emptyHome": {
     "title": "Tus archivos están aquí"
@@ -1318,5 +1333,20 @@
   "projectMark": {
     "open": "Abrir el proyecto {{name}}"
   },
-  "extracting": "Extrayendo…"
+  "extracting": "Extrayendo…",
+  "title": "Archivos",
+  "home": "Inicio",
+  "breadcrumb": "Ruta de la carpeta",
+  "upload": "Subir",
+  "newFolder": "Carpeta nueva",
+  "folderName": "Nombre de la carpeta",
+  "download": "Descargar",
+  "rename": "Cambiar nombre",
+  "delete": "Mover a la Papelera",
+  "dismiss": "Descartar",
+  "history": {
+    "empty": "Aún no hay cambios.",
+    "undo": "Deshacer",
+    "agent": "chat"
+  }
 }

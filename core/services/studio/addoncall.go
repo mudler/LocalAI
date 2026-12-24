@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/mudler/LocalAI/core/privacy"
+	"github.com/mudler/LocalAI/core/services/addons/delegations"
 	"github.com/mudler/LocalAI/core/services/studio/agents"
 	"github.com/mudler/LocalAI/core/services/studio/session"
 )
@@ -66,6 +67,9 @@ func (s *Service) CallAddonTool(ctx context.Context, owner, delegationID, agentI
 	// The first of a name, as in the list the person chose from.
 	j := slices.IndexFunc(tools, func(t session.Tool) bool { return t.Name == name })
 	if j < 0 || !ticked.Same(addonRunToolOf(tools[j])) {
+		return "", false, ErrAddonToolNotAllowed
+	}
+	if delegations.Excludes(pol.Excluded, addonRunToolOf(tools[j]).Ref(), presentTools(tools)) {
 		return "", false, ErrAddonToolNotAllowed
 	}
 	if !addonCallable(tools[j]) {

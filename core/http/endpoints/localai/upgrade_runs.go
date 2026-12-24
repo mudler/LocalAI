@@ -16,6 +16,7 @@ import (
 	addonendpoints "github.com/mudler/LocalAI/core/http/endpoints/addons"
 	"github.com/mudler/LocalAI/core/http/middleware"
 	"github.com/mudler/LocalAI/core/services/upgraderun"
+	"github.com/mudler/LocalAI/pkg/model"
 )
 
 // UpgradeRunDeps are what the upgrade run routes use.
@@ -246,7 +247,11 @@ func ListUpgradeRunsEndpoint(d UpgradeRunDeps) echo.HandlerFunc {
 			limit = min(n, 200)
 		}
 		active := c.QueryParam("active") == "1" || c.QueryParam("active") == "true"
-		runs, err := svc.List(c.Request().Context(), upgraderun.ListOptions{Limit: limit})
+		ctx := c.Request().Context()
+		if !active {
+			ctx = upgraderun.WithActor(ctx, d.principal(c))
+		}
+		runs, err := svc.List(ctx, upgraderun.ListOptions{Limit: limit})
 		if err != nil {
 			return runRefusal(c, err)
 		}
@@ -276,7 +281,7 @@ func GetUpgradeRunEndpoint(d UpgradeRunDeps) echo.HandlerFunc {
 		if svc == nil {
 			return runsUnavailable(c)
 		}
-		run, err := svc.Get(c.Request().Context(), c.Param("id"))
+		run, err := svc.Get(upgraderun.WithActor(c.Request().Context(), d.principal(c)), c.Param("id"))
 		if err != nil {
 			return runRefusal(c, err)
 		}
@@ -468,6 +473,7 @@ func BackendUpgradeViaRun(d UpgradeRunDeps, guard *BackendUpgradeGuard, legacy e
 		if err != nil || name == "" {
 			return legacy(c)
 		}
+		name = model.ResolveBrandName(name)
 		expected, err := ExpectedToOf(c)
 		if err != nil {
 			return c.JSON(http.StatusBadRequest, map[string]any{"error": err.Error()})

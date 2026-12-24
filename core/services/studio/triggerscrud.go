@@ -56,7 +56,10 @@ type TriggerInput struct {
 	// AgentID is optional. Model is needed unless the agent or the source chat
 	// names one. SourceChatID is the chat the trigger was made from.
 	AgentID, Model, SourceChatID string
-	Enabled                      bool
+	// by is who set the trigger up when that is not the owner. Only the host
+	// fills it, from the chat that asks.
+	by      author
+	Enabled bool
 	// MinGap is the shortest time between two runs of a file or event trigger; zero
 	// is the default of one minute.
 	MinGap time.Duration
@@ -278,7 +281,7 @@ func countLive(ts []triggers.Trigger) int {
 // be checked now. It does not set Since.
 func (h *Triggers) build(ctx context.Context, owner string, in TriggerInput) (triggers.Trigger, error) {
 	t := triggers.Trigger{Owner: owner, Name: strings.TrimSpace(in.Name), Prompt: in.Prompt, Enabled: in.Enabled, Kind: in.Kind,
-		TZ: in.TZ, Quiet: in.Quiet, DailyCap: in.DailyCap, RunLimit: in.RunLimit, AgentID: in.AgentID, Model: in.Model, SourceChatID: in.SourceChatID,
+		TZ: in.TZ, Quiet: in.Quiet, DailyCap: in.DailyCap, RunLimit: in.RunLimit, AgentID: in.AgentID, Model: in.Model, SourceChatID: in.SourceChatID, ByOther: in.by.other, ByName: in.by.name,
 		MinGap: in.MinGap, Reads: strings.TrimSpace(in.Reads), Widget: in.Widget, EstTokens: in.EstTokens, Route: in.Route,
 		Source: strings.TrimSpace(in.Source), EventType: strings.TrimSpace(in.EventType), Matches: in.Matches,
 		Conditions: in.Conditions, Fields: in.Fields}
@@ -479,6 +482,7 @@ func (h *Triggers) UpdateTrigger(ctx context.Context, user, id string, in Trigge
 		}
 	}
 	t.ID, t.Route = old.ID, old.Route
+	keepAuthor(old, &t)
 	if d := in.Delivery; d != nil {
 		if err := h.changeDelivery(ctx, old, &t, *d); err != nil {
 			return triggers.Trigger{}, err
@@ -883,6 +887,7 @@ func (h *Triggers) EditProposal(ctx context.Context, user, id string, in Trigger
 		return triggers.Trigger{}, err
 	}
 	t.ID, t.Proposed, t.Route = old.ID, true, old.Route
+	keepAuthor(old, &t)
 	if t.SourceChatID == "" {
 		t.SourceChatID = old.SourceChatID
 	}

@@ -1,6 +1,8 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
 import { useTranslation } from 'react-i18next'
 import ActionMenu from '../ActionMenu'
+import ModelRef from '../entity/ModelRef'
+import { useModelMenu } from '../entity/useModelMenu'
 import { NO_VALUE, formatDecimal, formatRate, readLive, readModelTps, readModelTtft } from '../../utils/nodeTelemetry'
 import { ageText } from '../../utils/readings'
 import Figure from './Figure'
@@ -40,10 +42,13 @@ function ttftOf(model, { untimed, down, t }) {
 }
 
 // The model replicas on a worker.
-export default function ReplicaTable({ models, replicaCounts, untimed, down, now, onLogs, onUnload }) {
+export default function ReplicaTable({ models, replicaCounts, untimed, down, now, onLogs, onUnload, onStop }) {
   const { t } = useTranslation('swarm')
   const { t: tc } = useTranslation('cluster')
   const context = { untimed, down, t: tc, now }
+  const words = useTranslation('common').t
+  const from = useTranslation('nav').t('items.nodes')
+  const menu = useModelMenu(from)
   return (
     <table className="wk-mtable">
       <caption className="dk-sr-only">{t('detail.runningModels')}</caption>
@@ -64,7 +69,7 @@ export default function ReplicaTable({ models, replicaCounts, untimed, down, now
           return (
             <tr key={model.id || processKey} data-row>
               <td className="wk-mtable__name">
-                <span className="dk-mono">{model.model_name}{replicaCounts[model.model_name] > 1 && <span className="dk-chip dk-chip--sm sw-rep" aria-label={`replica ${n}`} title={t('detail.replicaTitle', { n })}>rep {n}</span>}</span>
+                <span className="dk-mono"><ModelRef name={model.model_name} from={from} />{replicaCounts[model.model_name] > 1 && <span className="dk-chip dk-chip--sm sw-rep" aria-label={`replica ${n}`} title={t('detail.replicaTitle', { n })}>rep {n}</span>}</span>
                 <span className="wk-sub">{model.backend_type || ' '}</span>
               </td>
               <td data-label={t('detail.state')}><span className="sw-state" data-level={stateLevel(model.state)}>{t(`modelState.${model.state}`, model.state)}</span></td>
@@ -72,11 +77,19 @@ export default function ReplicaTable({ models, replicaCounts, untimed, down, now
               <td data-label={tc('figure.firstToken')} data-testid="model-ttft"><Figure {...ttftOf(model, context)} /></td>
               <td data-label={t('detail.inFlight')} className="dk-mono">{model.in_flight ?? 0}</td>
               <td className="wk-mtable__acts">
-                <ActionMenu compact ariaLabel={`${model.model_name} replica ${n} actions`} triggerLabel={`Actions for ${model.model_name} replica ${n}`} items={[
-                  { key: 'logs', icon: 'terminal', label: t('detail.viewLogs'), onClick: () => onLogs(model) },
-                  { divider: true },
-                  { key: 'unload', icon: 'stop', label: t('detail.unload'), danger: true, onClick: () => onUnload(model) },
-                ]} />
+                <ActionMenu
+                  compact
+                  ariaLabel={words('entity.replicaMenu', { name: model.model_name, n })}
+                  triggerLabel={words('entity.replicaMenuTrigger', { name: model.model_name, n })}
+                  items={menu({
+                    name: model.model_name,
+                    onLogs: () => onLogs(model),
+                    stops: [
+                      { key: 'unload', icon: 'stop', label: words('entity.unloadWorker'), onClick: () => onUnload(model) },
+                      { key: 'stop', icon: 'stop', label: words('entity.stopEverywhere'), danger: true, onClick: invoker => onStop(model, invoker) },
+                    ],
+                  })}
+                />
               </td>
             </tr>
           )

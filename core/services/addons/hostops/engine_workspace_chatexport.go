@@ -116,9 +116,8 @@ func (h *WorkspaceHost) openChatOutput(ctx context.Context, act workspace.Actor,
 }
 
 // openChatFile opens a file of the chat folder dir. It maps the path as the
-// chat's file tools do (target does not know /workspace/home/... in a chat
-// without an agent folder), then keeps it to dir. The workspace store holds
-// files and folders only, so no link can lead out of dir.
+// chat's file tools do, then keeps it to dir. The workspace store holds files
+// and folders only, so no link can lead out of dir.
 func (h *WorkspaceHost) openChatFile(ctx context.Context, x session.Access, dir, guest string) (io.ReadCloser, contract.ChatExportResult, error) {
 	none := contract.ChatExportResult{}
 	t, err := x.Place().Resolve(guest)

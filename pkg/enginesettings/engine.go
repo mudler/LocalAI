@@ -68,6 +68,10 @@ type Engine struct {
 	// Memory describes the memory kinds the profiles have values for, and
 	// the advice for controls per kind. Optional.
 	Memory *Memory
+	// SpeedRows groups bool switches into the speed rows of the quick setup.
+	// A switch in no row is drawn only in the list of single switches.
+	// Optional.
+	SpeedRows []SpeedRow
 }
 
 // CommandLine describes how the engine's command line maps to a model config.
@@ -161,9 +165,9 @@ type Preset struct {
 	Profile bool `json:"profile,omitempty"`
 	// Set groups the profiles into independent choices. Empty is the default
 	// set; ProfileSetConcurrency is the slot count, ProfileSetDrafting the
-	// drafting mode, ProfileSetPlacement where the model is placed and
-	// ProfileSetPatches the LocalAI speed patches. A switch within a set only unsets the keys of that set's
-	// profiles. Profiles only.
+	// drafting mode and ProfileSetPlacement where the model is placed. A
+	// switch within a set only unsets the keys of that set's profiles.
+	// Profiles only.
 	Set string `json:"set,omitempty"`
 	// Clears lists options entries, by name, that a profile removes and that
 	// must be absent for it to be current: entries another part of LocalAI
@@ -428,6 +432,9 @@ func (e *Engine) Validate() error {
 		errs = append(errs, err)
 	}
 	if err := e.validateMemory(keys); err != nil {
+		errs = append(errs, err)
+	}
+	if err := e.validateSpeedRows(keys); err != nil {
 		errs = append(errs, err)
 	}
 	return errors.Join(errs...)

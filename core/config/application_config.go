@@ -209,6 +209,13 @@ type ApplicationConfig struct {
 	UploadDir string
 	DataPath  string // Persistent data directory for collectiondb, agents, etc.
 
+	// VoiceProfilesPerUser and VoiceProfileBytesPerUser limit the voice
+	// profiles, and the bytes of their reference audio, that one user who is
+	// not an administrator may own. Zero means no limit; a negative value
+	// keeps the default of the voice profile store (20 profiles, 100 MiB).
+	VoiceProfilesPerUser     int
+	VoiceProfileBytesPerUser int64
+
 	DynamicConfigsDir             string
 	DynamicConfigsDirPollInterval time.Duration
 	CORS                          bool
@@ -523,6 +530,11 @@ type ApplicationConfig struct {
 	// and reports only. It is read when a job runs.
 	ClientJobsAllowAllTools bool
 
+	// ChatTraceCapture keeps what each chat turn sent to the model, tool
+	// schemas and messages, with the chat. Off by default. It is read at each
+	// model request. An incognito chat is never recorded.
+	ChatTraceCapture bool
+
 	// The network of the commands that chats run in the Sandbox, through the
 	// host proxy. Each is runtime-toggleable via /api/settings and read at
 	// each check, so no restart. ChatsEgressCeiling is the widest preset
@@ -668,7 +680,8 @@ type ApplicationConfig struct {
 	// LocalAI tool groups and the deferred add-on tools are replaced by the
 	// three tool-search tools. One of
 	// the ToolSearch* values; empty means auto. Read at each turn.
-	ChatsToolSearch string
+	ChatsToolSearch        string
+	ChatsToolBudgetPercent *int // nil uses the default, zero disables the tool budget
 
 	// DisableChatsWorkFolder stops the steering of the chats' working files:
 	// the prompt no longer names the chat's work folder (Chats/<chat>/work)
@@ -750,7 +763,7 @@ type AuthConfig struct {
 	OIDCClientSecret    string
 	AdminEmail          string // auto-promote a verified OAuth/OIDC email on login
 	LegacyOwnerEmail    string // account that keeps the root storage area created while auth was off
-	RegistrationMode    string // "open", "approval" (default when empty), "invite"
+	RegistrationMode    string // "open" (CLI default), "approval" (fallback when empty), "invite"
 	DisableLocalAuth    bool   // disable local email/password registration and login
 	LinkVerifiedEmail   bool   // a first OAuth/OIDC sign-in with a verified email may sign in to the local account of that email (off: refused)
 	APIKeyHMACSecret    string // HMAC secret for API key hashing; auto-generated if empty
@@ -781,6 +794,7 @@ type CollectionsConfig struct {
 	CollectionDBPath string
 	VectorEngine     string // default: "chromem"
 	EmbeddingModel   string // default: "granite-embedding-107m-multilingual"
+	RerankerModel    string // default: "" (searches are not reranked)
 	MaxChunkingSize  int    // default: 400
 	ChunkOverlap     int    // default: 0
 	DatabaseURL      string
@@ -809,6 +823,10 @@ func NewApplicationConfig(o ...AppOption) *ApplicationConfig {
 		VRAMPersistentCache:         true,
 		PromptCache:                 DefaultPromptCacheConfig(),
 		ArtifactDownloadConcurrency: modelartifacts.DefaultDownloadConcurrency,
+		// Negative: the voice profile store keeps its own defaults, so a
+		// config built without the CLI flags does not lose the limits.
+		VoiceProfilesPerUser:     -1,
+		VoiceProfileBytesPerUser: -1,
 
 		MaxConcurrentBackendOperations: 2,
 		MaxConcurrentModelOperations:   DefaultMaxConcurrentModelOperations,
@@ -1619,6 +1637,12 @@ func WithCollectionsEmbeddingModel(model string) AppOption {
 	}
 }
 
+func WithCollectionsRerankerModel(model string) AppOption {
+	return func(o *ApplicationConfig) {
+		o.Collections.RerankerModel = model
+	}
+}
+
 func WithCollectionsDatabaseURL(url string) AppOption {
 	return func(o *ApplicationConfig) {
 		o.Collections.DatabaseURL = url
@@ -2362,6 +2386,16 @@ func (o *ApplicationConfig) BrandingAssetURL(kind, file, defaultURL string) stri
 func WithDefaultLanguage(lang string) AppOption {
 	return func(o *ApplicationConfig) {
 		o.Branding.DefaultLanguage = lang
+	}
+}
+
+// WithVoiceProfileUserLimits sets how many voice profiles, and how many bytes
+// of reference audio, one user who is not an administrator may own. Zero means
+// no limit. CLI: --voice-profiles-per-user, --voice-profile-bytes-per-user.
+func WithVoiceProfileUserLimits(profiles int, bytes int64) AppOption {
+	return func(o *ApplicationConfig) {
+		o.VoiceProfilesPerUser = profiles
+		o.VoiceProfileBytesPerUser = bytes
 	}
 }
 
