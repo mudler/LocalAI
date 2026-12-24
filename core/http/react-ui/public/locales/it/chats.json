@@ -1423,6 +1423,8 @@
     "emptyTitle": "Ancora nessuna nota",
     "emptyBody": "Quando chiedi a un assistente di ricordare qualcosa e confermi, le note appaiono qui.",
     "loadError": "Impossibile caricare le tue note.",
+    "readError": "Impossibile leggere questo file.",
+    "tooLarge": "Questo file è troppo grande per essere modificato qui. È mostrata solo la prima parte.",
     "use": "{{size}} di {{max}} · {{lines}} di {{maxLines}} righe",
     "useBytes": "{{size}} di {{max}}",
     "useLabel": "Dimensione dell'indice rispetto al limite",

@@ -1423,6 +1423,8 @@
     "emptyTitle": "Noch keine Notizen",
     "emptyBody": "Wenn du einen Assistenten bittest, sich etwas zu merken, und das bestätigst, erscheinen die Notizen hier.",
     "loadError": "Deine Notizen konnten nicht geladen werden.",
+    "readError": "Diese Datei konnte nicht gelesen werden.",
+    "tooLarge": "Diese Datei ist zu groß, um sie hier zu bearbeiten. Nur der erste Teil wird angezeigt.",
     "use": "{{size}} von {{max}} · {{lines}} von {{maxLines}} Zeilen",
     "useBytes": "{{size}} von {{max}}",
     "useLabel": "Größe des Index im Verhältnis zur Grenze",

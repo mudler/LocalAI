@@ -6,11 +6,11 @@ import { chatChangesApi, chatMemoryApi, filesApi } from '../utils/api'
 import { downloadFrom } from '../utils/chatThread'
 import { byteText } from '../utils/changeProposal'
 import { allFiles, groupId, groupKind, indexFits, indexUse, noteTabs } from '../utils/memoryFiles'
+import { MEMORY_EDIT_LIMIT } from '../utils/partialRead'
 import Icon from './Icon'
 import { Button, Callout, EmptyState, LoadError, SkeletonRows, Tabs } from './ui'
 import './memorytab.css'
 
-const READ_LIMIT = 64 * 1024
 const path = (p) => (p.startsWith('/') ? p : `/${p}`)
 
 // The size of an index against its caps, as a bar and words. The bar is a
@@ -34,17 +34,21 @@ function Use({ group, t }) {
 function FileRow({ file, group, t, busy, onDelete, onSaved, setError }) {
   const uid = useId()
   const [open, setOpen] = useState(false)
-  const [text, setText] = useState(null)
+  // null until read, then { text, partial } or { error }. Only a whole text
+  // that was read may be edited: Save replaces the file with it.
+  const [read, setRead] = useState(null)
   const [edit, setEdit] = useState(null)
   const [saving, setSaving] = useState(false)
   const [ask, setAsk] = useState(false)
 
-  const toggle = async () => {
+  const load = async () => {
+    setRead(null)
+    try { setRead(await filesApi.readTextPart(path(file.path), MEMORY_EDIT_LIMIT)) } catch (e) { setRead({ error: e }) }
+  }
+  const toggle = () => {
     if (open) { setOpen(false); setEdit(null); return }
     setOpen(true)
-    if (text === null) {
-      try { setText(await filesApi.readText(path(file.path), READ_LIMIT)) } catch (e) { setText(''); setError(e.message) }
-    }
+    if (read === null || read.error) load()
   }
   const fit = file.index && edit !== null ? indexFits(group, edit) : null
   const save = async () => {
@@ -52,7 +56,7 @@ function FileRow({ file, group, t, busy, onDelete, onSaved, setError }) {
     setError('')
     try {
       await filesApi.uploadWithProgress(path(file.path), new Blob([edit], { type: 'text/markdown' }), { replace: true })
-      setText(edit)
+      setRead({ text: edit, partial: false })
       setEdit(null)
       onSaved(file)
     } catch (e) {
@@ -84,10 +88,13 @@ function FileRow({ file, group, t, busy, onDelete, onSaved, setError }) {
       </div>
       {open && (
         <div className="mt-panel" id={`${uid}-panel`}>
-          {text === null ? <SkeletonRows count={2} /> : edit === null ? (
+          {read === null ? <SkeletonRows count={2} /> : read.error ? (
+            <LoadError title={t('memoryPage.readError')} error={read.error} onRetry={load} testId="memory-read-error" />
+          ) : edit === null ? (
             <>
-              <pre className="mt-text" tabIndex={0} aria-label={file.name} data-testid="memory-text">{text || t('memoryPage.emptyFile')}</pre>
-              <Button size="sm" icon="edit" data-testid="memory-edit" onClick={() => setEdit(text)}>{t('memoryPage.edit')}</Button>
+              {read.partial && <Callout tone="warn" testId="memory-too-large">{t('memoryPage.tooLarge')}</Callout>}
+              <pre className="mt-text" tabIndex={0} aria-label={file.name} data-testid="memory-text">{read.text || t('memoryPage.emptyFile')}</pre>
+              {!read.partial && <Button size="sm" icon="edit" data-testid="memory-edit" onClick={() => setEdit(read.text)}>{t('memoryPage.edit')}</Button>}
             </>
           ) : (
             <form onSubmit={(e) => { e.preventDefault(); if (!fit || fit.fits) save() }} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setEdit(null) } }}>

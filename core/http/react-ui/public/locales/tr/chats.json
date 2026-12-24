@@ -1775,6 +1775,8 @@
     "emptyTitle": "Henüz not yok",
     "emptyBody": "Bir asistandan bir şeyi hatırlamasını isteyip onayladığında, notlar burada görünür.",
     "loadError": "Notların yüklenemedi.",
+    "readError": "Bu dosya okunamadı.",
+    "tooLarge": "Bu dosya burada düzenlenemeyecek kadar büyük. Yalnızca ilk kısmı gösteriliyor.",
     "use": "{{max}} içinden {{size}} · {{maxLines}} satırdan {{lines}}",
     "useBytes": "{{max}} içinden {{size}}",
     "useLabel": "Dizinin boyutu ve sınırı",

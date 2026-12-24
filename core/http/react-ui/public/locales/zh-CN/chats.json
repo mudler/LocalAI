@@ -1775,6 +1775,8 @@
     "emptyTitle": "还没有笔记",
     "emptyBody": "当你让助手记住某事并确认后，笔记会显示在这里。",
     "loadError": "无法加载你的笔记。",
+    "readError": "无法读取此文件。",
+    "tooLarge": "此文件过大，无法在此编辑。仅显示开头部分。",
     "use": "{{size}} / {{max}} · {{lines}} / {{maxLines}} 行",
     "useBytes": "{{size}} / {{max}}",
     "useLabel": "索引大小与上限",

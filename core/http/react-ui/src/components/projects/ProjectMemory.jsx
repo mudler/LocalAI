@@ -45,10 +45,11 @@ function MemorySheet({ project, memory, onClose, onSaved }) {
     setText('')
     setState('loading')
     try {
-      const body = await filesApi.readText(memoryPath(project, name), EDIT_LIMIT)
+      const body = await filesApi.readTextPart(memoryPath(project, name), EDIT_LIMIT)
       if (readToken.current !== token) return
-      setText(body)
-      setState('ready')
+      // The listed size may be old: the read itself says when it was cut.
+      setText(body.partial ? '' : body.text)
+      setState(body.partial ? 'large' : 'ready')
     } catch {
       if (readToken.current !== token) return
       setText('')
@@ -147,6 +148,14 @@ export default function ProjectMemory({ project, memory, onChanged, addToast, di
   const { t, i18n } = useTranslation(['projects', 'common'])
   const [editing, setEditing] = useState(false)
   const html = useMemo(() => renderSharedMarkdown(memory.index || ''), [memory.index])
+  // Nothing to show and nothing to edit when the memory was not read.
+  if (memory.error) {
+    return (
+      <div className="pj-stack" data-testid="project-memory">
+        <LoadError title={t('load.memory')} error={memory.error} onRetry={onChanged} testId="project-memory-load-error" />
+      </div>
+    )
+  }
   return (
     <div className="pj-stack" data-testid="project-memory">
       <section className="pj-section">

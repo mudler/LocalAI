@@ -81,6 +81,16 @@ func (s *Service) SaveAgentWithFolders(ctx context.Context, user string, a agent
 	if keepRuns {
 		a.RunsAtOnce = 0
 	}
+	// Plugins, the network and the sandbox profile likewise: a short write,
+	// such as one that only adds a skill, must not reset them.
+	keepPlugins := a.Plugins == nil
+	keepNetwork, keepProfile := a.Network == agents.KeepSetting, a.SandboxProfile == agents.KeepSetting
+	if keepNetwork {
+		a.Network = ""
+	}
+	if keepProfile {
+		a.SandboxProfile = ""
+	}
 	grants, err := cleanGrants(a.Builtins, false)
 	if err != nil {
 		return agents.Agent{}, fmt.Errorf("%w: %w", agents.ErrInvalid, err)
@@ -180,6 +190,15 @@ func (s *Service) SaveAgentWithFolders(ctx context.Context, user string, a agent
 		}
 		if keepRuns {
 			a.RunsAtOnce = old.RunsAtOnce
+		}
+		if keepPlugins {
+			a.Plugins = old.Plugins
+		}
+		if keepNetwork {
+			a.Network = old.Network
+		}
+		if keepProfile {
+			a.SandboxProfile = old.SandboxProfile
 		}
 	}
 	if err := s.checkSendTo(ctx, p, a.SendTo, stored); err != nil {

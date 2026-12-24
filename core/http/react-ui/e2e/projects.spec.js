@@ -220,6 +220,24 @@ test.describe('Projects', () => {
     expect(writes(s, 'PUT', '/memory/launch-plan.md')).toHaveLength(1)
   })
 
+  test('a failed memory read is an error with a retry, not an empty memory to save over', async ({ page }) => {
+    const s = await mockProjects(page)
+    let fail = true
+    await page.route('**/api/chats/projects/p1/memory', (route) => {
+      if (fail) return route.fulfill({ status: 500, json: { error: { message: 'disk is busy' } } })
+      return route.fallback()
+    })
+    await page.goto('/app/projects/p1')
+    await expect(page.getByTestId('project-overview-memory')).toHaveText('Could not load the memory of this project.')
+    await page.goto('/app/projects/p1?tab=memory')
+    await expect(page.getByTestId('project-memory-load-error')).toContainText('disk is busy')
+    await expect(page.getByTestId('project-memory-edit')).toHaveCount(0)
+    fail = false
+    await page.getByTestId('project-memory-load-error').getByRole('button').click()
+    await expect(page.getByTestId('project-memory-edit')).toBeVisible()
+    expect(writes(s, 'PUT', '/memory/index.md')).toHaveLength(0)
+  })
+
   test('Edit changes the name and the tool defaults with a PATCH', async ({ page }) => {
     const s = await mockProjects(page)
     await page.goto('/app/projects/p1')
