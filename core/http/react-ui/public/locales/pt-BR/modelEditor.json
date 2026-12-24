@@ -1,4 +1,23 @@
 {
+  "restore": {
+    "button": "Restaurar original",
+    "reasons": {
+      "no-record": "Não há original para restaurar: este modelo não foi instalado pela galeria.",
+      "no-original": "Não há original para restaurar: o registro da galeria deste modelo não tem uma cópia.",
+      "unreadable": "Não há original para restaurar: não é possível ler o registro da galeria ou a configuração deste modelo.",
+      "same": "A configuração é a original."
+    },
+    "title": "Restaurar a configuração original?",
+    "message": "A configuração volta à da galeria no momento da instalação ou da última atualização. Todas as suas edições são perdidas, inclusive as que a atualização manteve. O nome, a fixação e o estado desativado são mantidos. Estas chaves mudam:",
+    "unsaved": "Suas alterações não salvas serão perdidas.",
+    "current": "Atual",
+    "original": "Original",
+    "absent": "não definida",
+    "confirm": "Restaurar",
+    "restoring": "Restaurando...",
+    "done": "Configuração original restaurada",
+    "failed": "Falha ao restaurar: {{error}}"
+  },
   "title": {
     "add": "Adicionar Modelo",
     "edit": "Editor de Modelo"

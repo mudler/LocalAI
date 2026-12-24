@@ -1,4 +1,23 @@
 {
+    "restore": {
+        "button": "Ripristina originale",
+        "reasons": {
+            "no-record": "Nessun originale da ripristinare: questo modello non è stato installato dalla galleria.",
+            "no-original": "Nessun originale da ripristinare: il file della galleria di questo modello non ne ha una copia.",
+            "unreadable": "Nessun originale da ripristinare: il file della galleria o la configurazione di questo modello non si può leggere.",
+            "same": "La configurazione è quella originale."
+        },
+        "title": "Ripristinare la configurazione originale?",
+        "message": "La configurazione torna a quella della gallery al momento dell'installazione o dell'ultimo aggiornamento. Tutte le tue modifiche vanno perse, comprese quelle mantenute dall'aggiornamento. Il nome, il fissaggio e lo stato disattivato restano. Queste chiavi cambiano:",
+        "unsaved": "Le modifiche non salvate andranno perse.",
+        "current": "Attuale",
+        "original": "Originale",
+        "absent": "non impostata",
+        "confirm": "Ripristina",
+        "restoring": "Ripristino in corso...",
+        "done": "Configurazione originale ripristinata",
+        "failed": "Ripristino non riuscito: {{error}}"
+    },
     "proxyVision": {
         "label": "Questo modello può guardare le immagini",
         "hint": "Attivalo se il modello remoto accetta immagini. LocalAI non può verificarlo. Le immagini allegate vanno al modello insieme al messaggio."

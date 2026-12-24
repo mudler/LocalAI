@@ -28,6 +28,7 @@ import (
 	"github.com/mudler/LocalAI/core/schema"
 	"github.com/mudler/LocalAI/core/services/galleryop"
 	"github.com/mudler/LocalAI/core/services/hosttelemetry"
+	"github.com/mudler/LocalAI/core/services/modeladmin"
 	"github.com/mudler/LocalAI/core/services/nodes"
 	"github.com/mudler/LocalAI/pkg/enginesettings/builtin"
 	"github.com/mudler/LocalAI/pkg/model"
@@ -1452,10 +1453,19 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 			})
 		}
 
-		return c.JSON(http.StatusOK, map[string]any{
+		response := map[string]any{
 			"config": string(configData),
 			"name":   modelName,
-		})
+		}
+		// What the editor saves to restore the config of the install, or why
+		// it cannot.
+		original, missing := modeladmin.OriginalConfig(appConfig.SystemState.Model.ModelsPath, modelName, configData)
+		if missing != "" {
+			response["original_config_missing"] = missing
+		} else {
+			response["original_config"] = string(original)
+		}
+		return c.JSON(http.StatusOK, response)
 	}, adminMiddleware)
 
 	app.GET("/api/models/job/:uid", func(c echo.Context) error {

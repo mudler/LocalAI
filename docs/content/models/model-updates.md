@@ -239,6 +239,33 @@ deleted.
 The old configuration is not kept after the load check passes. The old
 *files* are.
 
+## Restoring the original configuration
+
+**Restore original** in the model editor puts back the gallery's configuration
+as of the installation or the last upgrade, with the overrides of the install
+request, such as a context size chosen at installation. Your later edits are
+lost, including those an upgrade kept. Before you confirm, it lists each key
+that changes, with the current and the original value. The model keeps its
+current name, and `pinned` and `disabled` keep their values. Only the YAML file
+of the model changes; the prompt template files and the model files stay as
+they are.
+
+After a restore, the next check finds no edited key, except `name` on a model
+that you renamed.
+
+For a model that you [adopted](#adopting-a-model-installed-by-an-earlier-release),
+the original is what the gallery would have written when you adopted it.
+
+The button is off, and the editor says why, when the configuration is already
+the original one and when there is no original to restore:
+
+- the model was not installed from a gallery,
+- the record of the model has no copy of the configuration, for example because
+  an earlier release installed it (adopt it to record one; installing it again
+  also records one, but replaces your configuration with the gallery's current
+  one),
+- the record or the configuration on disk cannot be read.
+
 ## Hold this version
 
 **Hold this version** (the row menu, or the Updates card on the model's own
@@ -388,6 +415,17 @@ when the model already records its origin, or while an upgrade of it runs, and
 entry (with the `candidates` of other galleries, when there are some). A
 refusal that naming the gallery and the entry can settle has the code
 `adopt_needs_input`.
+
+Restore the original configuration. The first call returns it in
+`original_config`, or gives in `original_config_missing` why there is none
+(`no-record`, `no-original` or `unreadable`). The second, without `/api`, saves
+the YAML it gets as the body:
+
+```bash
+curl http://localhost:8080/api/models/edit/qwen3-4b | jq -r .original_config > original.yaml
+curl -X POST http://localhost:8080/models/edit/qwen3-4b \
+  -H "Content-Type: application/x-yaml" --data-binary @original.yaml
+```
 
 Leave models untracked, or track them again. The list is kept in the models
 directory (`._model_updates_dismissed.json`). A dismissed model has

@@ -1,4 +1,23 @@
 {
+    "restore": {
+        "button": "Orijinali geri yükle",
+        "reasons": {
+            "no-record": "Geri yüklenecek orijinal yok: bu model galeriden kurulmadı.",
+            "no-original": "Geri yüklenecek orijinal yok: bu modelin galeri kaydında bir kopyası bulunmuyor.",
+            "unreadable": "Geri yüklenecek orijinal yok: bu modelin galeri kaydı veya yapılandırması okunamıyor.",
+            "same": "Yapılandırma zaten orijinal."
+        },
+        "title": "Orijinal yapılandırma geri yüklensin mi?",
+        "message": "Yapılandırma, kurulum veya son yükseltme sırasındaki galeri hâline döner. Yükseltmenin koruduğu değişiklikler dahil tüm değişiklikleriniz kaybolur. Ad, sabitleme ve devre dışı durumu korunur. Şu anahtarlar değişir:",
+        "unsaved": "Kaydedilmemiş değişiklikleriniz kaybolacak.",
+        "current": "Geçerli",
+        "original": "Orijinal",
+        "absent": "ayarlanmamış",
+        "confirm": "Geri yükle",
+        "restoring": "Geri yükleniyor...",
+        "done": "Orijinal yapılandırma geri yüklendi",
+        "failed": "Geri yükleme başarısız: {{error}}"
+    },
     "title": {
         "add": "Model Ekle",
         "edit": "Model Düzenleyici"
