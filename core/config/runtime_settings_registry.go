@@ -51,6 +51,12 @@ func withApply(f fieldSpec, apply func(o *ApplicationConfig, s *RuntimeSettings)
 	return f
 }
 
+// withEnvSet replaces the test that says whether env or a flag set the field.
+func withEnvSet(f fieldSpec, envSet func(cur, base *ApplicationConfig) bool) fieldSpec {
+	f.envSet = envSet
+	return f
+}
+
 func restartRequired() fieldOpt { return func(f *fieldSpec) { f.requiresRestart = true } }
 func fromFileAlways() fieldOpt  { return func(f *fieldSpec) { f.fileAuthoritative = true } }
 
@@ -634,10 +640,15 @@ var runtimeSettingsFields = []fieldSpec{
 		func(o *ApplicationConfig, v bool) { o.Distributed.DiskHeadroomDisabled = !v }),
 
 	// Inference placement. Read per load by the fused router: no restart.
-	withApply(field("local_inference",
+	// The value shown is the effective one, which depends on --distributed.
+	// Only a value that was chosen counts as set by env or flag: otherwise
+	// every distributed frontend would differ from the baseline and write
+	// its default into the cluster settings.
+	withApply(withEnvSet(field("local_inference",
 		func(s *RuntimeSettings) **string { return &s.LocalInference },
 		func(o *ApplicationConfig) string { return o.EffectiveLocalInference() },
 		func(o *ApplicationConfig, v string) { o.LocalInference = v }),
+		func(cur, base *ApplicationConfig) bool { return cur.LocalInference != base.LocalInference }),
 		func(o *ApplicationConfig, s *RuntimeSettings) bool {
 			if err := ValidateLocalInference(*s.LocalInference); err != nil {
 				xlog.Warn("invalid local_inference in runtime settings", "error", err)

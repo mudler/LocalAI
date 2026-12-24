@@ -72,6 +72,19 @@ var _ = Describe("Setting scopes", func() {
 		Expect(EnvClusterSettings(NewApplicationConfig()).SetKeys()).ToNot(ContainElement("csrf"))
 	})
 
+	It("does not count the default local_inference of a distributed frontend as set by the environment", func() {
+		// The effective value depends on --distributed, so it differs from
+		// the baseline on every distributed frontend. That alone must not
+		// write the key into the cluster settings.
+		o := NewApplicationConfig()
+		o.Distributed.Enabled = true
+		Expect(EnvClusterSettings(o).SetKeys()).ToNot(ContainElement("local_inference"))
+
+		chosen := NewApplicationConfig(WithLocalInference("auto"))
+		chosen.Distributed.Enabled = true
+		Expect(EnvClusterSettings(chosen).SetKeys()).To(ContainElement("local_inference"))
+	})
+
 	It("finds the security values that are not stricter than the default", func() {
 		s := RuntimeSettings{ChatsHostExec: new("on"), ApiKeys: &[]string{}, CSRF: new(false), ClientJobsAllowAllTools: new(true), InstanceName: new("x"), AutomationsSkipApprovals: new(false)}
 		Expect(UnsafeSeeds(s).SetKeys()).To(ConsistOf("chats_host_exec", "api_keys", "csrf", "client_jobs_allow_all_tools", "automations_skip_approvals"))
