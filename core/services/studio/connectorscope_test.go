@@ -34,6 +34,12 @@ var _ = Describe("the authorization of a connector call", func() {
 		Expect(got).To(Equal(want))
 	})
 
+	It("lists the channels of the bot with the stored token", func() {
+		got, err := r.conns.AuthorizeConnector(ctx, studio.BindingConnectorScope(b), contract.ConnectorRequest{Op: contract.ConnectorOpPlaces, Kind: b.Kind})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got.Token).To(Equal(botToken))
+	})
+
 	It("ignores a token that the caller puts in a history request", func() {
 		req := history()
 		req.Token = "not-the-token"

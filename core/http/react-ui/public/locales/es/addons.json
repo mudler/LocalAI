@@ -75,8 +75,8 @@
       "title": "Aún no hay complementos",
       "lead": "Los complementos dan a LocalAI nuevas páginas y herramientas de chat. Se ejecutan por separado y solo piden lo que declaran.",
       "featuredLabel": "Empieza con uno de estos",
-      "featuredFailed": "The list of add-ons could not be read.",
-      "noFeatured": "Your sources do not list an add-on yet. Add a source, then find add-ons.",
+      "featuredFailed": "No se pudo leer la lista de complementos.",
+      "noFeatured": "Tus fuentes aún no listan ningún complemento. Añade una fuente y luego busca complementos.",
       "factChecked": "Se comprueban con tus fuentes antes de ejecutarse",
       "factRemove": "Apágalos o quítalos cuando quieras"
     },
@@ -94,9 +94,9 @@
     "tools_other": "{{count}} herramientas",
     "version": "Versión {{version}}",
     "working": "Esperando la confirmación.",
-    "noMatchTitle": "No add-on matches",
+    "noMatchTitle": "Ningún complemento coincide",
     "noMatchBody": "Nada instalado coincide con «{{query}}». Prueba con otras palabras.",
-    "clearSearch": "Clear search",
+    "clearSearch": "Borrar búsqueda",
     "loadError": {
       "title": "Los complementos no están disponibles ahora.",
       "paused": "Las páginas y herramientas de los complementos quedan en pausa hasta que vuelva."
@@ -123,17 +123,17 @@
     "installing": "Instalando",
     "search": "Buscar en las bibliotecas",
     "kind": {
-      "addon": "Add-on",
+      "addon": "Complemento",
       "backend": "Backend"
     },
     "installedBackend": "Installed",
-    "installedBackendNote": "Installed as a backend on this node. Models can use it now.",
-    "confirmBackendBody": "Version {{version}} of the backend from the library {{library}} will be downloaded, checked against its digest and signature, and installed on this node. The backend gallery is not changed.",
-    "confirmBackendNote": "A backend runs native code with the rights of LocalAI. Install it only from a library you trust.",
-    "backendFailed": "The backend was not installed.",
+    "installedBackendNote": "Instalado como backend en este nodo. Los modelos pueden usarlo ahora.",
+    "confirmBackendBody": "La versión {{version}} del backend de la biblioteca {{library}} se descargará, se verificará con su digest y firma, y se instalará en este nodo. La galería de backends no se modifica.",
+    "confirmBackendNote": "Un backend ejecuta código nativo con los permisos de LocalAI. Instálalo solo desde una biblioteca en la que confíes.",
+    "backendFailed": "No se instaló el backend.",
     "alias": "Alias",
     "kindLabel": "Kind",
-    "installedOn": "{{name}} is installed and on.",
+    "installedOn": "{{name}} está instalado y activado.",
     "installedChip": "Instalado",
     "category": {
       "label": "Categoría",
@@ -166,13 +166,13 @@
   "drawer": {
     "add": "Add a new add-on",
     "browse": "Browse add-ons",
-    "builtinDetail": "This add-on ships with LocalAI.",
+    "builtinDetail": "Este complemento se incluye con LocalAI.",
     "close": "Close",
-    "limitBody": "The sidebar shows at most eight pinned add-ons. Unpin one first.",
-    "limitTitle": "Eight add-ons are pinned",
-    "moveEarlier": "Move {{name}} earlier",
-    "moveLater": "Move {{name}} later",
-    "pin": "Pin {{name}}",
+    "limitBody": "Puedes fijar como máximo ocho complementos. Quita uno primero.",
+    "limitTitle": "Hay ocho complementos fijados",
+    "moveEarlier": "Mover {{name}} antes",
+    "moveLater": "Mover {{name}} después",
+    "pin": "Fijar {{name}}",
     "pinLabel": "Pin",
     "pinned": "Pinned",
     "running": "En ejecución",
@@ -182,7 +182,10 @@
       "starting": "starting"
     },
     "stopped": "Desactivado",
-    "unpin": "Unpin {{name}}"
+    "unpin": "Quitar {{name}}",
+    "adminLimitTitle": "Hay ocho complementos fijados para todos",
+    "adminLimitBody": "Se pueden fijar para todos como máximo ocho complementos. Quita uno primero.",
+    "pinFailed": "No se pudieron cambiar los elementos fijados: {{message}}"
   },
   "errors": {
     "auth": "Cerraste la sesión. Inicia sesión de nuevo.",
@@ -220,10 +223,10 @@
       "url": "Escribe una dirección http, https u oci://.",
       "urlCredentials": "La dirección no debe contener usuario ni contraseña.",
       "urlQuery": "La dirección no debe contener cadena de consulta ni fragmento.",
-      "either": "Use the exact identity or the pattern, not both.",
-      "sourceRepository": "Enter an https address, such as https://github.com/owner/repo.",
-      "urlEmpty": "Enter the address of the index.",
-      "mirrors": "Each mirror must start with https://, http://, github:, oci:// or file://, and at most 8 are allowed."
+      "either": "Usa la identidad exacta o el patrón, no ambos.",
+      "sourceRepository": "Introduce una dirección https, como https://github.com/owner/repo.",
+      "urlEmpty": "Introduce la dirección del índice.",
+      "mirrors": "Cada espejo debe empezar por https://, http://, github:, oci:// o file://, y se permiten como máximo 8."
     },
     "fields": {
       "enabled": "Habilitada",
@@ -234,10 +237,10 @@
       "reference": "Referencia de credencial (opcional)",
       "requireSignature": "Exigir una firma",
       "url": "URL del catálogo",
-      "identityRegex": "Signer identity pattern (optional)",
-      "sourceRepository": "Source repository (optional)",
+      "identityRegex": "Patrón de identidad del firmante (opcional)",
+      "sourceRepository": "Repositorio de origen (opcional)",
       "kind": "Kind",
-      "format": "Index format",
+      "format": "Formato del índice",
       "mirrors": "Mirrors"
     },
     "hints": {
@@ -245,9 +248,9 @@
       "reference": "El nombre de una credencial que un administrador configuró en este servidor. Nunca pegues aquí un token ni una contraseña.",
       "url": "Una dirección https u oci:// sin credenciales ni cadena de consulta.",
       "identityRegex": "An anchored pattern, from ^ to $, used instead of the exact identity. Backend libraries use it so builds from master and from tags both verify.",
-      "sourceRepository": "The https address of the repository the signature must be made for, such as https://github.com/owner/repo. LocalAI compares it exactly with the signing certificate.",
-      "format": "A library index uses the shared library entry shape. A gallery index is a model or backend gallery, as the gallery flags name it.",
-      "mirrors": "Fallback addresses, one per line, tried in order when the main address cannot be fetched."
+      "sourceRepository": "La dirección https del repositorio para el que debe hacerse la firma, como https://github.com/owner/repo. LocalAI la compara exactamente con el certificado de firma.",
+      "format": "Un índice de biblioteca usa el formato de entrada de biblioteca compartida. Un índice de galería es una galería de modelos o de backends, como lo indican los marcadores de galería.",
+      "mirrors": "Direcciones alternativas, una por línea, que se prueban en orden cuando no se puede obtener la dirección principal."
     },
     "lastGood": "Última carga {{when}}",
     "lastRefresh": "Actualizada {{when}}, {{count}} entradas",
@@ -266,47 +269,47 @@
     "removed": "{{name}} quitada.",
     "save": "Guardar",
     "saved": "{{name}} guardada.",
-    "skipped_one": "{{count}} entry skipped: kind {{kinds}} is not read by this version",
-    "skipped_other": "{{count}} entries skipped: kind {{kinds}} is not read by this version",
+    "skipped_one": "{{count}} entrada omitida: el tipo {{kinds}} no se lee en esta versión",
+    "skipped_other": "{{count}} entradas omitidas: el tipo {{kinds}} no se lee en esta versión",
     "default": "Default",
-    "emptyKindBody": "Add a library of this kind, or pick another filter.",
-    "emptyKindTitle": "No libraries of this kind",
+    "emptyKindBody": "Añade una biblioteca de este tipo o elige otro filtro.",
+    "emptyKindTitle": "No hay bibliotecas de este tipo",
     "formats": {
-      "library": "Library index",
-      "gallery": "Gallery index"
+      "library": "Índice de biblioteca",
+      "gallery": "Índice de galería"
     },
-    "gallery": "Gallery index",
+    "gallery": "Índice de galería",
     "kind": {
-      "addon": "Add-on",
+      "addon": "Complemento",
       "backend": "Backend",
       "model": "Model"
     },
-    "kindFilter": "Filter by kind",
+    "kindFilter": "Filtrar por tipo",
     "kinds": {
       "all": "All",
-      "addon": "Add-ons",
+      "addon": "Complementos",
       "backend": "Backends",
       "model": "Models"
     },
-    "officialOff": "Official libraries are off in Settings. The default libraries stay listed, shown as off, and are not read. Libraries you added are not affected.",
-    "removeDefaultBody": "This is a default library that comes with LocalAI. It is removed from the list and stays removed at the next start. You can restore it from the list. Installed items are not touched.",
-    "removedDefault": "Removed {{name}}. It stays removed at the next start; restore it to bring it back.",
+    "officialOff": "Las bibliotecas oficiales están desactivadas en Ajustes. Las bibliotecas predeterminadas siguen listadas, se muestran como desactivadas y no se leen. Las bibliotecas que has añadido no se ven afectadas.",
+    "removeDefaultBody": "Esta es una biblioteca predeterminada que viene con LocalAI. Se elimina de la lista y permanece eliminada en el próximo inicio. Puedes restaurarla desde la lista. Los elementos instalados no se tocan.",
+    "removedDefault": "Se ha eliminado {{name}}. Permanece eliminado en el próximo inicio; restáuralo para recuperarlo.",
     "restore": "Restore",
     "state": {
       "enabled": "Enabled",
       "disabled": "Disabled",
       "removed": "Removed",
-      "suspended": "Off (official libraries are off)"
+      "suspended": "Desactivado (las bibliotecas oficiales están desactivadas)"
     },
-    "turnOff": "Turn off",
-    "turnOn": "Turn on",
-    "turnedOff": "Turned off {{name}}.",
-    "turnedOn": "Turned on {{name}}.",
-    "manage": "Manage libraries",
+    "turnOff": "Desactivar",
+    "turnOn": "Activar",
+    "turnedOff": "Se ha desactivado {{name}}.",
+    "turnedOn": "Se ha activado {{name}}.",
+    "manage": "Gestionar bibliotecas",
     "manageTitle": {
-      "backend": "Backend libraries",
-      "model": "Model libraries",
-      "addon": "Add-on libraries"
+      "backend": "Bibliotecas de backends",
+      "model": "Bibliotecas de modelos",
+      "addon": "Bibliotecas de complementos"
     }
   },
   "manage": {
@@ -402,16 +405,16 @@
       "close": "Cerrar"
     },
     "off": {
-      "title": "{{name}} is off",
-      "body": "Turn it on to use its page.",
-      "reader": "An administrator can turn it on."
+      "title": "{{name}} está desactivada",
+      "body": "Actívalo para usar su página.",
+      "reader": "Un administrador puede activarlo."
     },
     "notInstalled": {
-      "title": "{{name}} is not installed",
-      "body": "Find it in Find add-ons, then install and turn it on.",
-      "reader": "An administrator can install it."
+      "title": "{{name}} no está instalado",
+      "body": "Búscalo en Buscar complementos y luego instálalo y actívalo.",
+      "reader": "Un administrador puede instalarlo."
     },
-    "failedTitle": "{{name}} failed to start"
+    "failedTitle": "{{name}} no se pudo iniciar"
   },
   "slots": {
     "unavailable": "No disponible",
@@ -453,7 +456,7 @@
     "platform": "Plataforma",
     "selection": "Seleccionado como",
     "signatureRequired": "Firma obligatoria",
-    "sourceRepository": "Source repository",
+    "sourceRepository": "Repositorio de origen",
     "verification": "Verificación",
     "version": "Versión"
   },
@@ -481,7 +484,10 @@
     "broken": "Este archivo no se puede mostrar aquí.",
     "left": "Esta página intentó abrir otra página, así que se cerró.",
     "frameTitle": "Vista previa de {{name}}",
-    "retry": "Reintentar"
+    "retry": "Reintentar",
+    "pdfPage": "Página {{page}} de {{total}}",
+    "pdfTruncated": "Solo se muestran las primeras {{pages}} páginas.",
+    "expand": "Vista ampliada"
   },
   "artifact": {
     "title": "Archivo listo",
@@ -827,13 +833,13 @@
     "checkNowShort": "Comprobar ahora"
   },
   "install": {
-    "stepsLabel": "Install steps",
+    "stepsLabel": "Pasos de instalación",
     "step": {
-      "resolving": "Resolve the library entry",
-      "verifying": "Verify the signature",
-      "size": "Check the image size",
-      "fetching": "Fetch the image",
-      "writing": "Write the metadata"
+      "resolving": "Resolver la entrada de la biblioteca",
+      "verifying": "Verificar la firma",
+      "size": "Comprobar el tamaño de la imagen",
+      "fetching": "Obtener la imagen",
+      "writing": "Escribir los metadatos"
     },
     "state": {
       "pending": "Waiting",
@@ -843,53 +849,55 @@
     }
   },
   "settingsView": {
-    "loadFailed": "The library sources could not be read.",
-    "none": "No library sources of this kind.",
-    "listLabel": "Library sources",
-    "mirrors": "Mirrors: {{list}}"
+    "loadFailed": "No se pudieron leer las fuentes de bibliotecas.",
+    "none": "No hay fuentes de bibliotecas de este tipo.",
+    "listLabel": "Fuentes de bibliotecas",
+    "mirrors": "Espejos: {{list}}"
   },
   "card": {
     "showInSidebar": "Mostrar en la barra lateral",
-    "hideFromSidebar": "Remove from sidebar",
+    "hideFromSidebar": "Quitar de la barra lateral",
     "details": "Detalles",
     "remove": "Quitar",
-    "menu": "Actions for {{name}}",
+    "menu": "Acciones para {{name}}",
     "addsPage": "Añade una página",
-    "chatTools_one": "{{count}} chat tool",
-    "chatTools_other": "{{count}} chat tools",
-    "addsTools_one": "Adds {{count}} tool",
-    "addsTools_other": "Adds {{count}} tools",
-    "openNamed": "Open {{name}}",
-    "removeTitle": "Remove {{name}}?",
-    "removeBody": "{{name}} turns off and is removed from this server. Its data is kept, so installing it again picks it up. Nothing is deleted.",
+    "chatTools_one": "{{count}} herramienta de chat",
+    "chatTools_other": "{{count}} herramientas de chat",
+    "addsTools_one": "Añade {{count}} herramienta",
+    "addsTools_other": "Añade {{count}} herramientas",
+    "openNamed": "Abre {{name}}",
+    "removeTitle": "¿Eliminar {{name}}?",
+    "removeBody": "{{name}} se desactiva y se elimina de este servidor. Sus datos se conservan, así que al instalarlo de nuevo se recuperan. No se elimina nada.",
     "removeNamed": "Quitar {{name}}…",
     "setUp": "Configurar",
     "setUpNamed": "Configurar {{name}}",
     "review": "Revisar",
     "reviewNamed": "Revisar {{name}}",
-    "updateTo": "Actualizar a {{version}}"
+    "updateTo": "Actualizar a {{version}}",
+    "pinForAll": "Fijar para todos",
+    "unpinForAll": "Quitar la fijación para todos"
   },
   "preview": {
     "screenshots": "Screenshots",
     "adds": "Qué puede hacer",
-    "page": "A page of its own in LocalAI",
-    "addsNothing": "Nothing you can see. It works in the background.",
+    "page": "Una página propia en LocalAI",
+    "addsNothing": "Nada que puedas ver. Funciona en segundo plano.",
     "version": "Version",
     "id": "Identifier",
-    "sourceUnknown": "Not known",
+    "sourceUnknown": "Desconocido",
     "updateTitle": "Actualizar a {{version}}"
   },
   "flow": {
     "installAndTurnOn": "Instalar y activar",
-    "installing": "Installing {{name}}...",
-    "turningOn": "Turning on {{name}}...",
-    "installFailed": "{{name}} was not installed.",
-    "turnOnFailed": "{{name}} is installed but did not turn on.",
-    "confirmTitle": "Install and turn on {{name}}?",
-    "confirmBody": "Version {{version}} from the source {{library}} is downloaded and verified, installed, and turned on.",
+    "installing": "Instalando {{name}}...",
+    "turningOn": "Activando {{name}}...",
+    "installFailed": "{{name}} no se instaló.",
+    "turnOnFailed": "{{name}} está instalado pero no se activó.",
+    "confirmTitle": "¿Instalar y activar {{name}}?",
+    "confirmBody": "La versión {{version}} de {{library}} se descarga, se verifica, se instala y se activa.",
     "step": {
-      "install": "Download, verify and install",
-      "turn-on": "Turn on"
+      "install": "Descargar, verificar e instalar",
+      "turn-on": "Activar"
     },
     "seeInList": "Verlo en Instalados",
     "install": "Instalar",
@@ -1344,8 +1352,8 @@
     "queued": "Instalando {{name}}. Estará listo en un momento.",
     "dismiss": "Cerrar",
     "adds": {
-      "skills_one": "{{count}} skill",
-      "skills_other": "{{count}} skills",
+      "skills_one": "{{count}} habilidad",
+      "skills_other": "{{count}} habilidades",
       "commands_one": "{{count}} comando",
       "commands_other": "{{count}} comandos",
       "agents_one": "{{count}} agente",
@@ -1664,7 +1672,10 @@
       "off": "Esta conexión está apagada: los mensajes esperan hasta que la enciendas.",
       "unavailable": "Esta conexión no puede recibir mensajes.",
       "noChat": "Esta conexión no tiene un chat de notificaciones para el envío predeterminado."
-    }
+    },
+    "introAgentFollows": "Este complemento pide usar algunas de tus cosas cuando no lo estás usando. Elige lo que puede usar. Ve los nombres de lo que eliges, y los nombres de las herramientas que sus ejecuciones pueden usar y de dónde viene cada una. Puedes detenerlo en cualquier momento.",
+    "agentToolsNoteFollows": "Sus ejecuciones reciben las herramientas del agente: todas las que tiene ahora y todas las que obtenga después, de ti, de una actualización de un complemento o de un servidor conectado, sin volver a preguntarte. Esto incluye herramientas que cambian, envían o gastan, hasta donde permitan los permisos del agente. Desactiva lo que las ejecuciones no deban tener.",
+    "toolCallsNoteFollows": "El complemento puede consultar cosas por sí mismo, también cuando no lo estás usando y sin preguntar a tu agente. Ve los resultados. Solo usa herramientas que leen: las que empiezan permitidas o que marcaste antes, nunca una que hayas desactivado ni una que pueda cambiar algo, enviar un mensaje o gastar dinero."
   },
   "blocked": {
     "label": "Compartido contigo en complementos que no puedes usar",
@@ -1802,7 +1813,9 @@
       "inboxOff": "notificaciones desactivadas",
       "roleGiven": "{{name}} para {{role}}",
       "roleTaken": "{{name}} ya no para {{role}}",
-      "purposes": "{{purposes}} en {{name}}"
+      "purposes": "{{purposes}} en {{name}}",
+      "followsAgent": "{{name}} sigue las herramientas del agente",
+      "followsList": "{{name}} usa una lista fija de herramientas"
     },
     "needs": {
       "chip_one": "{{count}} te necesita",
@@ -1826,7 +1839,7 @@
       },
       "noGrant": {
         "title": "{{name}} no puede usar acciones de complementos por sí solo",
-        "text": "Una ejecución se detiene en la primera herramienta marcada que cambia algo. Permítelo en el agente o desmárcalas."
+        "text": "Una ejecución se detiene en la primera herramienta permitida que cambia algo. Permítelo en el agente o desactiva esas herramientas."
       },
       "agentGone": {
         "title": "Un agente que elegiste ya no existe",
@@ -1850,7 +1863,7 @@
       },
       "channelGone": {
         "title": "Un canal de {{name}} no está disponible",
-        "text": "Elimina el canal o vuelve a aprobarlo en Mensajería."
+        "text": "No se envía nada allí. Revise la conexión."
       },
       "bindingNoChat": {
         "title": "{{name}} no tiene un chat para notificaciones",
@@ -1863,6 +1876,10 @@
       "bindingRetired": {
         "title": "{{name}} ya no recibe nada",
         "text": "El complemento ya no envía aquello para lo que la elegiste. Edita la conexión y elige de nuevo, o quítala."
+      },
+      "channelPaused": {
+        "title": "Un canal de {{name}} está en pausa",
+        "text": "No se envía nada allí. Revíselo en «Dónde le avisa»."
       }
     },
     "agentFor": "Agente para {{role}}",
@@ -1890,7 +1907,11 @@
     },
     "defaultChip": "Predeterminado",
     "sendsTo": "Este complemento enviará mensajes a {{chat}} en {{connection}}, salvo que dentro de él se elija otra conexión. Cualquiera en ese chat puede leerlos.",
-    "sendsToNoun": "Cada {{noun}} sin elección propia enviará mensajes a {{chat}} en {{connection}}. Cualquiera en ese chat puede leerlos."
+    "sendsToNoun": "Cada {{noun}} sin elección propia enviará mensajes a {{chat}} en {{connection}}. Cualquiera en ese chat puede leerlos.",
+    "toolCountFollows_one": "{{ticked}} de {{count}} herramienta activa",
+    "toolCountFollows_other": "{{ticked}} de {{count}} herramientas activas",
+    "toolsAway_one": "{{count}} no disponible ahora",
+    "toolsAway_other": "{{count}} no disponibles ahora"
   },
   "rail": {
     "title": "Lo que puede hacer por ti",
@@ -1917,7 +1938,10 @@
     "seesTools": "Ve los nombres de lo que eliges y de las herramientas que marcas.",
     "stop": "Detener todo",
     "route": "{{purposes}} en {{name}}",
-    "remindersOnly": "Elegido solo para recordatorios. Vuelve a guardar tu configuración para que el complemento pueda usarlo."
+    "remindersOnly": "Elegido solo para recordatorios. Vuelve a guardar tu configuración para que el complemento pueda usarlo.",
+    "toolsFollows": "Usa las herramientas de tu agente, salvo las que desactives",
+    "toolCallsFollows": "Usa herramientas de lectura que permitiste, también cuando no estás",
+    "seesToolsFollows": "Ve los nombres de lo que eliges y de las herramientas que sus ejecuciones pueden usar."
   },
   "picker": {
     "title": "Herramientas de {{name}}",
@@ -1956,7 +1980,12 @@
     "noneInFilter": "No hay herramientas de este tipo",
     "noMatchBody": "Solo se listan las herramientas del agente. Añade una al agente para verla aquí.",
     "private": "Lee tus propios archivos, documentos o colecciones, así que empieza desactivada. Si la marcas, una ejecución del agente puede usarla. Un complemento nunca la ejecuta por sí mismo.",
-    "readsYours": "Lee tus propios datos"
+    "readsYours": "Lee tus propios datos",
+    "on": "Activas: {{ticked}} de {{total}}",
+    "groupOn": "{{ticked}} de {{count}} activas",
+    "unavailableNow": "No disponible ahora",
+    "standInFollows": "No disponible ahora: {{names}}. Puede que algunas de sus herramientas falten en esta lista. Siguen permitidas, aparezcan o no, salvo que las hayas desactivado.",
+    "standInList": "No disponible ahora: {{names}}. Puede que algunas de sus herramientas falten en esta lista. Las que marcaste siguen permitidas, aparezcan o no."
   },
   "permissions": {
     "plain": "Lo que está desactivado aquí, el complemento no puede hacerlo.",
@@ -1993,12 +2022,11 @@
     "useDefault": "Usar de forma predeterminada",
     "defaultHelp": "Cuando el complemento use la configuración predeterminada, enviará todos los tipos de mensaje seleccionados al chat de notificaciones.",
     "defaultChat": "Chat de notificaciones · {{chat}}",
-    "noDefault": "El envío predeterminado requiere un chat de notificaciones. Puedes autorizar canales individuales de todos modos.",
+    "noDefault": "La entrega predeterminada necesita un chat de notificaciones. Un lugar no.",
     "explicitOnly": "Solo al seleccionar",
-    "channels": "Canales que puede usar este complemento",
-    "channelsHelp": "Permite que el complemento envíe los tipos de mensaje seleccionados a estos canales sin cambiar el chat de notificaciones.",
-    "noChannels": "Aprueba canales en Mensajería para que aparezcan aquí.",
-    "stale": "{{channel}} (no disponible)",
+    "stale": "{{channel}} (en pausa)",
+    "stalePaused_one": "{{count}} canal en pausa",
+    "stalePaused_other": "{{count}} canales en pausa",
     "missing": "Ninguna conexión predeterminada puede recibir {{purposes}}. Las notificaciones de LocalAI están desactivadas.",
     "noteReminders": "Los recordatorios van a las conexiones que elijas aquí.",
     "everything": "Todo",
@@ -2131,7 +2159,7 @@
     "onItsOwn": "Por sí solo, {{name}} puede: {{grants}}.",
     "stopsTitle": "Una ejecución se detendrá en la primera herramienta que cambie algo",
     "allow": "Permitirlo",
-    "stopsText": "Marcaste una herramienta de un complemento que cambia cosas, y el agente no puede hacer esto: {{grant}}.",
+    "stopsText": "Está permitida una herramienta de un complemento que cambia cosas, y el agente no puede hacer esto: {{grant}}.",
     "reviewTools": "Herramientas que puede usar el complemento",
     "toolsRead_one": "{{count}} herramienta que solo lee",
     "toolsRead_other": "{{count}} herramientas que solo leen",
@@ -2247,5 +2275,152 @@
       "older": "La biblioteca ofrece una versión anterior a la que escribió los datos. No se cambió nada.",
       "publisher": "Otro editor firmó una versión anterior de este complemento, así que sus datos no pueden moverse. No se cambió nada."
     }
+  },
+  "follow": {
+    "title": "Seguir las herramientas del agente",
+    "text": "Las ejecuciones reciben todas las herramientas del agente, también las que obtenga después, salvo las que desactives. Ya no las marcas aquí.",
+    "switch": "Seguir al agente",
+    "adds_one": "Añade {{count}} herramienta: {{names}}",
+    "adds_other": "Añade {{count}} herramientas: {{names}}",
+    "addsNone": "No añade ninguna herramienta ahora."
+  },
+  "places": {
+    "title": "Elegir un lugar",
+    "titleMany": "Elegir lugares",
+    "intro": "¿Dónde debe avisarle {{addon}}? Nada cambia hasta que confirme.",
+    "loading": "Buscando lugares",
+    "search": "Buscar lugares",
+    "noMatch": "Ningún lugar coincide con «{{query}}».",
+    "none": "Todavía no hay ningún lugar para elegir.",
+    "group": {
+      "suggested": "Sugeridos",
+      "other": "Otros lugares",
+      "unavailable": "No disponibles",
+      "added": "Ya añadidos"
+    },
+    "inbox": "Notificaciones de LocalAI",
+    "own": "Su chat",
+    "nameless": {
+      "channel": "Canal sin nombre",
+      "group": "Grupo sin nombre",
+      "direct": "Chat directo"
+    },
+    "added": "Añadido",
+    "mark": {
+      "direct": "Chat directo",
+      "strangers": "Solo han escrito desconocidos",
+      "unverified": "Personas no verificadas pueden leerlo"
+    },
+    "why": {
+      "off": "La conexión {{bot}} está desactivada.",
+      "addonOff": "El complemento de {{bot}} está desactivado.",
+      "removed": "Su conexión se eliminó.",
+      "noAccess": "Ahora no puede usar conexiones. Pídalo a un administrador."
+    },
+    "fix": {
+      "turnOn": "Activar",
+      "addon": "Activar el complemento"
+    },
+    "issue": {
+      "scope": "{{bot}} no puede listar todos sus canales. Añada el permiso {{scope}} a la aplicación y compruebe de nuevo.",
+      "partial": "Algunos canales de {{bot}} no se leyeron a tiempo y faltan."
+    },
+    "checkAgain": "Comprobar de nuevo",
+    "empty": {
+      "title": "Todavía no hay conexiones",
+      "body": "Elija las notificaciones de LocalAI o añada una conexión para usar un chat.",
+      "add": "Añadir una conexión"
+    },
+    "consent": {
+      "post": "{{addon}} podrá publicar en {{places}}.",
+      "inbox": "{{addon}} podrá añadir avisos a sus notificaciones de LocalAI.",
+      "unverified": "Personas que no ha verificado pueden leer {{places}}."
+    },
+    "useOne": "Añadir lugar",
+    "useMany": "Añadir {{count}} lugares",
+    "partlySaved": "Lugares ya añadidos: {{count}}.",
+    "answer": {
+      "title": "Quién puede responder",
+      "me": "Solo yo",
+      "verified": "Personas verificadas",
+      "everyone": "Todos aquí",
+      "meHelp": "Una cuenta verificada que marcó como «Soy yo».",
+      "verifiedHelp": "Cualquier persona verificada en esta conexión.",
+      "everyoneHelp": "Todos los miembros del canal.",
+      "everyoneWarn": "Así, cualquier miembro podrá aprobar trabajo en su nombre."
+    },
+    "answeredBy": "Responden: {{who}}",
+    "noDefault": "No recibe mensajes predeterminados: el complemento solo envía aquí para uno de sus ajustes o elementos.",
+    "verify": {
+      "none": "Ninguna cuenta de {{bot}} está marcada como suya, así que no se aceptarían sus respuestas.",
+      "expired": "Su verificación en {{bot}} terminó. Verifíquese de nuevo para seguir respondiendo.",
+      "expiring": "Su verificación en {{bot}} termina {{time}}. Verifíquese de nuevo para seguir respondiendo.",
+      "ok": "Está verificado en {{bot}}.",
+      "me": "Soy yo",
+      "meHelp": "Puede encargar trabajo a tus otros agentes desde este chat.",
+      "start": "Verificar a una persona",
+      "codeTitle": "Tu código de verificación",
+      "codeHelp": "Envía este código al bot como mensaje directo desde la cuenta que quieres verificar. Solo se muestra ahora, sirve una vez y caduca a las {{time}}.",
+      "codeGone": "El código caducó. Genera uno nuevo si la persona aún no está verificada.",
+      "done": "Verificado: {{sender}}.",
+      "hide": "Ocultar el código",
+      "full": "Ya hay tres personas verificadas. Quita una para verificar otra.",
+      "nobody": "Nadie está verificado en {{bot}}, así que no se aceptaría ninguna respuesta."
+    },
+    "test": {
+      "send": "Enviar prueba",
+      "named": "Enviar una prueba a {{place}}",
+      "sent": "Prueba enviada.",
+      "queued": "La prueba espera en la cola de envío. El resultado aparecerá como último envío.",
+      "failed": "La prueba falló: {{reason}}"
+    },
+    "problem": {
+      "off": "la conexión está desactivada",
+      "queue_full": "la cola de envío está llena",
+      "removed": "se eliminó",
+      "unavailable": "el lugar no está disponible",
+      "failed": "no se pudo enviar"
+    },
+    "lastOk": "Último envío {{time}}",
+    "lastFailed": "Falló {{time}}: {{reason}}",
+    "lastNever": "Aún no se ha enviado nada aquí",
+    "remove": {
+      "action": "Quitar",
+      "named": "Quitar {{place}}",
+      "title": "¿Quitar este lugar?",
+      "message": "{{addon}} dejará de enviar allí, para todo lo que use este lugar. Los mensajes en cola no se envían.",
+      "confirm": "Quitar lugar"
+    },
+    "manage": "Opciones",
+    "manageNamed": "Opciones de {{place}}",
+    "state": {
+      "unavailable": "No disponible",
+      "verify": "Verifíquese para responder",
+      "expiring": "Su verificación en {{bot}} termina pronto."
+    },
+    "granted": {
+      "title": "Dónde le avisa",
+      "note": "Elegir un lugar permite enviar allí. El bot no empieza a escuchar ni a responder allí. Los cambios se aplican al momento.",
+      "choose": "Elegir lugares",
+      "emptyTitle": "Aún no hay lugares elegidos",
+      "emptyBody": "Elija un canal, su propio chat o las notificaciones de LocalAI."
+    },
+    "defaults": {
+      "title": "Avanzado",
+      "note": "Entrega predeterminada: las conexiones que reciben sus mensajes cuando no indica un destino. Los lugares que elijas arriba también los reciben."
+    },
+    "saved": {
+      "title": "Canales elegidos antes",
+      "paused": "En pausa, confirme de nuevo",
+      "pausedHelp": "La conexión ya no permite este canal. Confírmelo para seguir enviando allí.",
+      "unknownHelp": "LocalAI ya no conoce este canal. Añádalo en la conexión para confirmarlo, o quítelo.",
+      "confirm": "Confirmar de nuevo",
+      "confirmNow": "«Confirmar de nuevo» guarda al momento.",
+      "confirmNamed": "Confirmar de nuevo {{place}}"
+    },
+    "rail": "Envía a",
+    "summary": "Envía a {{places}}",
+    "only": "Solo donde sus ajustes los nombran: {{places}}",
+    "stale": "No se pudo actualizar la lista: {{reason}}"
   }
 }

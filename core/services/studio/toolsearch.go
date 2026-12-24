@@ -97,6 +97,31 @@ func (s *Service) windowOf(rec session.ChatRecord) int {
 	return 0
 }
 
+// checkToolBudget counts the combined schemas left after search and chat
+// switches. A chat can use less context than the backend, never more.
+func (s *Service) checkToolBudget(model string, window int, tools []session.Tool) error {
+	if s.d.ToolBudgetPercent == nil || len(tools) == 0 {
+		return nil
+	}
+	percent := s.d.ToolBudgetPercent()
+	if percent <= 0 {
+		return nil
+	}
+	if s.d.ContextTokens != nil {
+		if n := s.d.ContextTokens(model); n > 0 && (window <= 0 || n < window) {
+			window = n
+		}
+	}
+	if window <= 0 {
+		return nil
+	}
+	tokens := schemaTokens(tools)
+	if int64(tokens)*100 > int64(window)*int64(percent) {
+		return &session.ToolBudgetError{Tokens: tokens, Window: window, Percent: percent}
+	}
+	return nil
+}
+
 // schemaTokens estimates the tokens that the schemas of tools cost: the bytes
 // of the tool JSON a model API receives, divided by four.
 func schemaTokens(tools []session.Tool) int {

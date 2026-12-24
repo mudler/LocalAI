@@ -158,6 +158,19 @@ var _ = Describe("the delegated host operations of the application", func() {
 	})
 })
 
+var _ = Describe("the choice of an agent as its runs take it", func() {
+	ag := delegations.DelegatedAgent{Agent: "ag1", Mode: delegations.ModeInherit, Excluded: []delegations.ExcludedTool{{Name: "bash"}},
+		Tools: []delegations.AgentTool{{Name: "web_search", Source: "host", Hash: "s"}}}
+
+	It("follows the agent's tools only for an add-on that takes the mode", func() {
+		Expect(agentRunPolicy("notes", ag, true).Inherit).To(BeTrue())
+		pol := agentRunPolicy("notes", ag, false)
+		Expect(pol.Inherit).To(BeFalse())
+		Expect(pol.Excluded).To(Equal([]delegations.ExcludedTool{{Name: "bash"}}))
+		Expect(pol.Tools).To(HaveLen(1))
+	})
+})
+
 var _ = Describe("the limits of the agent runs of add-ons", func() {
 	It("gives the host operations the runtime settings as they are now, with the same defaults", func() {
 		a := &Application{applicationConfig: &config.ApplicationConfig{}}
@@ -167,5 +180,14 @@ var _ = Describe("the limits of the agent runs of add-ons", func() {
 		a.applicationConfig.ApplyRuntimeSettings(&config.RuntimeSettings{ChatsAddonRunsPerHour: &n, ChatsAddonRunsAtOnce: &c})
 		perHour, atOnce = a.addonRunLimits()
 		Expect([]int{perHour, atOnce}).To(Equal([]int{7, 3}))
+	})
+})
+
+var _ = Describe("an inherit choice and the versions of the add-on", func() {
+	It("waits for the person after a version dropped the mode", func() {
+		ag := delegations.DelegatedAgent{Agent: "ag1", Mode: delegations.ModeInherit, RunToolsSince: 1}
+		Expect(followsAgent(hostops.AddonFacts{RunTools: true, RunToolsSince: 1}, ag)).To(BeTrue())
+		Expect(followsAgent(hostops.AddonFacts{}, ag)).To(BeFalse())
+		Expect(followsAgent(hostops.AddonFacts{RunTools: true, RunToolsSince: 3}, ag)).To(BeFalse())
 	})
 })

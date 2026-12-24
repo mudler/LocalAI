@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { adminUsersApi } from '../../utils/api'
-import { featureState, followDefault, initialOf, permissionPayload, setFeature, settledQuotas, storedPermissions } from '../../utils/access'
+import { featureState, followDefault, initialOf, movedQuotaIds, permissionPayload, setFeature, settledQuotas, storedPermissions } from '../../utils/access'
 import { relativeTime } from '../../utils/p2p'
 import SideSheet from '../SideSheet'
 import Icon from '../Icon'
@@ -106,6 +106,8 @@ export default function AccessSheet({ user, featureMeta, availableModels, onClos
   const [warning, setWarning] = useState('')
   const [quotas, setQuotas] = useState((user.quotas || []).map(q => ({ ...q, _dirty: false })))
   const [deletedQuotaIds, setDeletedQuotaIds] = useState([])
+  // The rules as the server holds them, to tell which were moved to another model.
+  const [savedQuotas, setSavedQuotas] = useState(user.quotas || [])
   const [saving, setSaving] = useState(false)
   const [savingDefault, setSavingDefault] = useState('')
   // What a save that failed half way did write: names of its steps.
@@ -155,15 +157,16 @@ export default function AccessSheet({ user, featureMeta, availableModels, onClos
   // less what still waits to be deleted, with the changes that were not written
   // still to be saved. The server keeps one rule per model, so a change takes
   // the place (and the id) of the rule of its model.
-  const settleQuotas = async (written) => {
+  const settleQuotas = async (written, toDelete) => {
     // First, and whatever the read below does: a rule that is gone answers 404
     // to a second delete, which would fail every later save.
-    const pending = deletedQuotaIds.filter(id => !written.includes(id))
+    const pending = toDelete.filter(id => !written.includes(id))
     setDeletedQuotaIds(pending)
     const data = await adminUsersApi.getQuotas(user.id)
     const fresh = Array.isArray(data) ? data : data.quotas || []
     setQuotas(settledQuotas(quotas, written, fresh, pending))
     setDeletedQuotaIds(pending.filter(id => fresh.some(f => f.id === id)))
+    setSavedQuotas(fresh)
     onSave(user.id, { quotas: fresh })
   }
 
@@ -176,6 +179,7 @@ export default function AccessSheet({ user, featureMeta, availableModels, onClos
     // answer, so the limits are read again even when nothing was written.
     let inQuotas = false
     let warned = ''
+    const toDelete = [...new Set([...deletedQuotaIds, ...movedQuotaIds(quotas, savedQuotas)])]
     try {
       const explicit = permissionPayload(stored, edits)
       await adminUsersApi.setPermissions(user.id, explicit)
@@ -192,9 +196,10 @@ export default function AccessSheet({ user, featureMeta, availableModels, onClos
       onSave(user.id, { allowed_addons: addons })
       done.push('addons')
       inQuotas = true
-      for (const qid of deletedQuotaIds) {
+      for (const qid of toDelete) {
         await adminUsersApi.deleteQuota(user.id, qid)
         written.push(qid)
+        setSavedQuotas(prev => prev.filter(rule => rule.id !== qid))
       }
       for (const q of quotas) {
         if (q._dirty || q._new) {
@@ -220,6 +225,7 @@ export default function AccessSheet({ user, featureMeta, availableModels, onClos
         // The sheet stays, so it must hold what the server now holds.
         setQuotas(freshQuotas.map(q => ({ ...q, _dirty: false, _new: false })))
         setDeletedQuotaIds([])
+        setSavedQuotas(freshQuotas)
         if (!warned) addToast(t('users.sheet.savedStillWarned'), 'success')
         return
       }
@@ -229,7 +235,7 @@ export default function AccessSheet({ user, featureMeta, availableModels, onClos
       addToast(`Failed to update permissions: ${err.message}`, 'error')
       if (written.length) done.push('someLimits')
       setPartial(done)
-      if (inQuotas) await settleQuotas(written).catch(() => {})
+      if (inQuotas) await settleQuotas(written, toDelete).catch(() => {})
       // A write can land and still fail to answer: read the list again.
       onFailed?.()
     } finally {

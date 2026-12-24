@@ -12,6 +12,7 @@ import DictateButton from './DictateButton'
 // eslint-disable-next-line no-unused-vars
 import { StagedAttachment } from '../chat/Attachments'
 import { useFileDrop } from '../../hooks/useFileDrop'
+import { promptHeightStyle, usePromptResize } from '../../hooks/useResizablePrompt'
 import { Tag } from '../ui'
 
 // The Enter glyph is not in the kit sprite. A return arrow in a darker cell
@@ -83,6 +84,9 @@ export default function HomeComposer({
   const { t } = useTranslation('home')
   const attachDisabled = noAttach || Boolean(blockedReason)
   const fileRef = useRef(null)
+  // The user can drag the box to a height they keep for the next visit.
+  usePromptResize(textareaRef)
+  const promptStyle = useMemo(() => promptHeightStyle(), [])
   const [active, setActive] = useState(null)
   const [dismissed, setDismissed] = useState(false)
   const [dictation, setDictation] = useState('idle')
@@ -246,7 +250,7 @@ export default function HomeComposer({
       {files.length > 0 && (
         <div className="home-file-tags">
           {files.map((f, i) => (
-            <StagedAttachment key={i} file={f} onRemove={() => onRemoveFile(f)} removeLabel={t('input.removeFile', { name: f.name })} />
+            <StagedAttachment key={i} file={f} files={files} index={i} onRemove={() => onRemoveFile(f)} removeLabel={t('input.removeFile', { name: f.name })} />
           ))}
         </div>
       )}
@@ -257,6 +261,7 @@ export default function HomeComposer({
           ref={textareaRef}
           className={`home-textarea${textareaClass ? ` ${textareaClass}` : ''}`}
           data-testid={textareaTestId}
+          style={promptStyle}
           value={message}
           onChange={(e) => onMessage(e.target.value)}
           placeholder={placeholder || t('input.placeholder')}

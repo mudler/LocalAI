@@ -30,7 +30,7 @@
 #
 # Windows builds: llama-cpp builds via a bespoke make target + MSYS2 build script
 # (see scripts/build/llama-cpp-windows.sh); pure-Go backends (CGO_ENABLED=0, e.g.
-# localai-proxy) build via scripts/build/golang-windows.sh and need only a
+# localai-proxy, cloud-proxy) build via scripts/build/golang-windows.sh and need only a
 # run.ps1 launcher next to run.sh. Every entry also needs the
 # index.yaml `windows:` capability + `windows-<backend>` image entries, a
 # run-windows launcher next to run.sh, and the "windows" entry in os of
@@ -1151,7 +1151,7 @@ include:
     base-image: "nvidia/cuda:13.0.0-devel-ubuntu24.04"
     skip-drivers: 'true'
     backend: "ds4"
-    dockerfile: "./backend/Dockerfile.ds4"
+    dockerfile: "./backend/Dockerfile.golang"
     context: "./"
     ubuntu-version: '2404'
   - build-type: 'cublas'
@@ -1165,7 +1165,7 @@ include:
     runs-on: 'ubuntu-24.04-arm'
     ubuntu-version: '2404'
     backend: "ds4"
-    dockerfile: "./backend/Dockerfile.ds4"
+    dockerfile: "./backend/Dockerfile.golang"
     context: "./"
   - build-type: 'cublas'
     cuda-major-version: "13"
@@ -2868,7 +2868,7 @@ include:
     base-image: "nvidia/cuda:13.0.0-devel-ubuntu24.04"
     skip-drivers: 'true'
     backend: "ds4"
-    dockerfile: "./backend/Dockerfile.ds4"
+    dockerfile: "./backend/Dockerfile.golang"
     context: "./"
     ubuntu-version: '2404'
   - build-type: ''
@@ -2882,7 +2882,7 @@ include:
     base-image: "nvidia/cuda:13.0.0-devel-ubuntu24.04"
     skip-drivers: 'true'
     backend: "ds4"
-    dockerfile: "./backend/Dockerfile.ds4"
+    dockerfile: "./backend/Dockerfile.golang"
     context: "./"
     ubuntu-version: '2404'
   # privacy-filter: PII/NER token classifier (per-arch native -> manifest merge).
@@ -4348,8 +4348,8 @@ include:
     ubuntu-version: '2404'
   # avatarforcing-cpp
   #
-  # CPU and CUDA only: avatarforcing.cpp patches ggml with a grid_sample
-  # operator that has CPU and CUDA kernels only, so a Vulkan, SYCL, ROCm or
+  # CPU, CUDA, ROCm and Vulkan only: avatarforcing.cpp patches ggml with a
+  # grid_sample operator that exists for these backends only, so a SYCL or
   # Metal image would be a CPU build under a GPU tag. The CUDA rows sit with
   # the other CUDA 12 and CUDA 13 rows above.
   - build-type: ''
@@ -4393,6 +4393,47 @@ include:
     dockerfile: "./backend/Dockerfile.golang"
     context: "./"
     ubuntu-version: '2204'
+  - build-type: 'hipblas'
+    cuda-major-version: ""
+    cuda-minor-version: ""
+    platforms: 'linux/amd64'
+    tag-latest: 'auto'
+    tag-suffix: '-gpu-rocm-hipblas-avatarforcing-cpp'
+    base-image: "rocm/dev-ubuntu-24.04:10.1.0-full"
+    runs-on: 'ubuntu-latest'
+    skip-drivers: 'false'
+    backend: "avatarforcing-cpp"
+    dockerfile: "./backend/Dockerfile.golang"
+    context: "./"
+    ubuntu-version: '2404'
+  - build-type: 'vulkan'
+    cuda-major-version: ""
+    cuda-minor-version: ""
+    platforms: 'linux/amd64'
+    platform-tag: 'amd64'
+    tag-latest: 'auto'
+    tag-suffix: '-gpu-vulkan-avatarforcing-cpp'
+    runs-on: 'ubuntu-latest'
+    base-image: "ubuntu:24.04"
+    skip-drivers: 'false'
+    backend: "avatarforcing-cpp"
+    dockerfile: "./backend/Dockerfile.golang"
+    context: "./"
+    ubuntu-version: '2404'
+  - build-type: 'vulkan'
+    cuda-major-version: ""
+    cuda-minor-version: ""
+    platforms: 'linux/arm64'
+    platform-tag: 'arm64'
+    tag-latest: 'auto'
+    tag-suffix: '-gpu-vulkan-avatarforcing-cpp'
+    runs-on: 'ubuntu-24.04-arm'
+    base-image: "ubuntu:24.04"
+    skip-drivers: 'false'
+    backend: "avatarforcing-cpp"
+    dockerfile: "./backend/Dockerfile.golang"
+    context: "./"
+    ubuntu-version: '2404'
   # ced
   - build-type: 'cublas'
     cuda-major-version: "12"
@@ -6689,4 +6730,7 @@ includeWindows:
     lang: "go"
   - backend: "localai-proxy"
     tag-suffix: "-windows-amd64-localai-proxy"
+    lang: "go"
+  - backend: "cloud-proxy"
+    tag-suffix: "-windows-amd64-cloud-proxy"
     lang: "go"

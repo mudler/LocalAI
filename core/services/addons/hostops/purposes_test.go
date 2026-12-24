@@ -229,7 +229,7 @@ var _ = Describe("connections by purpose and agents by role", func() {
 			conns := read("relay-list")
 			Expect(conns[0].Default).To(HaveValue(BeFalse()))
 			Expect(conns[0].Destinations).To(HaveLen(2))
-			Expect(conns[0].Destinations[0].Name).To(Equal("Stock"))
+			Expect(conns[0].Destinations[0].Name).To(Equal("#Stock"))
 			raw, _ := json.Marshal(conns)
 			Expect(string(raw)).NotTo(ContainSubstring("secret-"))
 			req := contract.NotifyRequest{Delegation: id, Text: "Restock?", Purpose: "inventory", ConnectionID: conns[0].ConnectionID, Actions: []contract.MessageAction{{ID: "ok", Label: "OK"}}}

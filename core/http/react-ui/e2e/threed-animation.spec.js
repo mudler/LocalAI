@@ -187,3 +187,21 @@ test('reports unsupported skeleton transforms without displaying a stale pose', 
   await expect(page.getByRole('alert')).toContainText('Invalid skeleton transform')
   await expect(page.getByLabel('Timeline', { exact: true })).toHaveCount(0)
 })
+
+test('reduced motion starts a preview paused and still allows manual playback', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.route('**/3d/animate', route => route.fulfill({ json: { data: [{ url: '/generated-3d/animation.glb' }] } }))
+  await page.goto('/app/addons/studio/studio/threed')
+  await page.getByRole('button', { name: 'trellis-test', exact: true }).click()
+  await page.getByRole('option', { name: /^kimodo-test/ }).click()
+  await page.getByLabel('Motion prompt').fill('Walk.')
+  await page.getByRole('button', { name: /Generate$/ }).click()
+  const viewer = page.getByTestId('animation-viewer')
+  await viewer.getByRole('button', { name: 'Play', exact: true }).click()
+  await expect(viewer.getByTestId('animation-time')).not.toHaveText(/^0\.00 /)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  // Deliver the first media-query change before Chromium can coalesce the two.
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect(viewer.getByRole('button', { name: 'Play', exact: true })).toBeVisible()
+})

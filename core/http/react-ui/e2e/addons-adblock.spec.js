@@ -23,6 +23,8 @@ test.describe('Add-ons page under an ad blocker', () => {
     await page.route('**/api/features', route => route.fulfill({ json: { addon_navigation: true } }))
     await page.route('**/api/addons/builtin', route => route.fulfill({ json: { builtin: [] } }))
     await page.route('**/api/addons/pins', route => route.fulfill({ json: [] }))
+    await page.route('**/api/addons/pins/global', route => route.fulfill({ json: [] }))
+    await page.route('**/api/addons/pins/dismissed', route => route.fulfill({ json: [] }))
     await mockAddons(page, { apps: [app({ id: 'notes', title: 'Notes', description: 'Keep notes.', state: 'running', mainPage: '/app/addons/notes/home', tools: ['add'], toolCount: 1 })] })
   })
 

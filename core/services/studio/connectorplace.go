@@ -88,6 +88,10 @@ func (c *Connectors) askedAt(ctx context.Context, bindingID string, m contract.C
 	v, found, err := c.o.Store.ChatOf(ctx, bindingID, promptKey(p.ID))
 	chat, thread, ok := decodePlace(v)
 	if err != nil || !found || !ok {
+		// A change of delivery is answered only where its question was sent.
+		if p.Kind == contract.ChangeDelivery {
+			return false
+		}
 		chat, thread, ok = c.PlaceOf(ctx, bindingID, p.Source.Chat)
 	}
 	return ok && chat == m.Chat && thread == m.Thread

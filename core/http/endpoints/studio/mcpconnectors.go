@@ -29,14 +29,20 @@ func mcpOut(m mcpconns.Connector) schema.ChatsMCPConnector {
 	if args == nil {
 		args = []string{}
 	}
-	return schema.ChatsMCPConnector{ID: m.ID, Name: m.Name, Transport: m.Transport, URL: m.URL, Command: m.Command, Args: args,
+	out := schema.ChatsMCPConnector{ID: m.ID, Name: m.Name, Transport: m.Transport, URL: m.URL, Command: m.Command, Args: args,
 		HasToken: m.HasToken, HasHeaders: m.HasHeaders, HasEnv: m.HasEnv, Enabled: m.Enabled, AgentsOnly: m.AgentsOnly,
 		Created: m.Created, Updated: m.Updated,
 		PluginInstall: m.PluginInstallID, PluginServer: m.PluginServer}
+	if status := m.OAuthStatus; status != nil {
+		out.ClientID = status.ClientID
+		out.RequestedScopes = status.Requested
+		out.OAuth = &schema.ChatsConnectorOAuth{State: status.State, Reason: status.Reason, Scopes: status.Scopes, ExpiresAt: status.Expires}
+	}
+	return out
 }
 
 func mcpIn(r schema.ChatsMCPConnectorWrite) mcpconns.Input {
-	return mcpconns.Input{Name: r.Name, Transport: r.Transport, URL: r.URL, Command: r.Command, Args: r.Args,
+	return mcpconns.Input{OAuth: r.OAuth, ClientID: r.ClientID, Scopes: r.RequestedScopes, Name: r.Name, Transport: r.Transport, URL: r.URL, Command: r.Command, Args: r.Args,
 		Token: r.Token, Headers: r.Headers, Env: r.Env, Enabled: r.Enabled, AgentsOnly: r.AgentsOnly}
 }
 
@@ -64,7 +70,7 @@ func (h *Handlers) ListMCPConnectors(c echo.Context) error {
 
 // CreateMCPConnector creates an MCP connector.
 // @Summary Create an MCP connector.
-// @Description transport is http (a remote server, streamable HTTP with a fall back to SSE) or stdio (a command run on the host, administrators only and refused in distributed mode). The address of an http connector must be http or https; an address on a private network is refused unless an administrator allows it (the mcp_connectors_allow_private setting), and the check is made again when the connection is opened. token, headers and env are sealed at rest and never returned. agents_only keeps the connector out of chats without an agent; a saved agent that names it still uses it. At most 20 connectors; names are unique per user. OAuth for remote servers is not supported.
+// @Description transport is http (a remote server, streamable HTTP with a fall back to SSE) or stdio (a command run on the host, administrators only and refused in distributed mode). The address of an http connector must be http or https; an address on a private network is refused unless an administrator allows it (the mcp_connectors_allow_private setting), and the check is made again when the connection is opened. token, headers and env are sealed at rest and never returned. agents_only keeps the connector out of chats without an agent; a saved agent that names it still uses it. At most 20 connectors; names are unique per user. Set oauth to true for browser sign-in on HTTPS servers. Optionally supply a public client_id and space-separated requested_scopes. OAuth connectors start disabled.
 // @Tags chats
 // @Param request body schema.ChatsMCPConnectorWrite true "the connector"
 // @Success 201 {object} schema.ChatsMCPConnector "The connector"

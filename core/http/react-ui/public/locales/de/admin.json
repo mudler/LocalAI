@@ -23,7 +23,7 @@
       "apikeys": "API-Schlüssel",
       "agents": "Agentenaufgaben",
       "agentpool": "Agenten-Pool",
-      "assistant": "LocalAI Assistant",
+      "assistant": "LocalAI-Assistent",
       "distributed": "Verteilt",
       "responses": "Antworten"
     },
@@ -394,7 +394,30 @@
   },
   "usage": {
     "title": "Nutzung",
-    "subtitle": "API-Token-Nutzungsstatistiken"
+    "subtitle": "API-Token-Nutzungsstatistiken",
+    "sources": {
+      "tab": "Quellen",
+      "mixTitle": "Verteilung nach Quelle",
+      "ribbonAria": "{{apikey}}% API-Schlüssel, {{web}}% Web-Benutzeroberfläche, {{legacy}}% Legacy",
+      "topSources": "Top-Quellen im Zeitverlauf",
+      "searchPlaceholder": "Suche nach Name oder Präfix",
+      "sortBy": "Sortieren",
+      "sortTokens": "Tokens",
+      "sortRequests": "Anfragen",
+      "sortLastUsed": "Zuletzt verwendet",
+      "sortName": "Name",
+      "sortUser": "Benutzer",
+      "webUI": "Web-Benutzeroberfläche",
+      "legacy": "Legacy",
+      "revoked": "Widerrufen",
+      "filteredTo": "Filtert auf: {{name}}",
+      "clearFilter": "Filter aufheben",
+      "other": "Andere ({{count}})",
+      "noTrafficShort": "Keine Anfragen in diesem Zeitraum.",
+      "noKeysYet": "Sobald Anfragen eintreffen, werden sie hier aufgeschlüsselt angezeigt.",
+      "createKey": "Ersten API-Schlüssel erstellen",
+      "truncatedWarning": "Zeigt die Top-200-Schlüssel. Wenden Sie einen Filter an, um weiter einzugrenzen."
+    }
   },
   "operate": {
     "overview": {
@@ -1000,5 +1023,10 @@
         }
       }
     }
+  },
+  "tabs": {
+    "users": "Benutzer",
+    "invites": "Einladungen",
+    "keys": "API-Schlüssel"
   }
 }

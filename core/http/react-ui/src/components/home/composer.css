@@ -85,7 +85,14 @@
   padding: var(--sp-3) var(--sp-1) var(--sp-2);
   border: 0;
   outline: 0;
-  resize: none;
+  /* The box takes the room a long prompt needs: the user drags the corner to
+     grow it (up to 60vh) or shrinks it back to the minimum. The handle works
+     with a pointer and with a touch. The height the user chose is kept in
+     localStorage (hooks/useResizablePrompt.js). */
+  resize: vertical;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  max-height: 60vh;
   background: none;
   color: var(--dk-text);
   font: inherit;
@@ -176,7 +183,7 @@
   border-radius: 50%;
   border: 2px solid currentColor;
   border-right-color: transparent;
-  animation: dk-spin 700ms linear infinite;
+  animation: dk-spin 900ms linear infinite;
 }
 
 @media (max-width: 640px) {

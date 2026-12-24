@@ -8,7 +8,7 @@ import { formatBytes } from '../components/nodes/nodeStatus'
 import ConnectionChips from '../components/swarm/ConnectionChips'
 import { NodePicker, NodeRelay, PathChip, SplitDialogs } from '../components/swarm/SplitParts'
 import { limitsRelay, slowAction, stateOf } from '../components/swarm/splitWorkersModel'
-import LoadingSpinner from '../components/LoadingSpinner'
+import PageLoading from '../components/PageLoading'
 import { Button, StatusChip } from '../components/ui'
 import Icon from '../components/Icon'
 import './swarm.css'
@@ -32,7 +32,7 @@ export default function SplitWorkerDetail() {
       <div className="page sw-page wk-detail" data-testid="split-detail-missing">
         {back}
         {m.split.status === 'loading'
-          ? <LoadingSpinner size="lg" />
+          ? <PageLoading />
           : <h1 className="sw-title">{t('detail.notFound')}</h1>}
       </div>
     )

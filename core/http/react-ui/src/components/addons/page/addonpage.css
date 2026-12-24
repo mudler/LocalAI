@@ -23,7 +23,8 @@
 /* A card of the page, its head and the small print under it. */
 .ao-box { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; margin: 0; padding: var(--sp-4); border: 1px solid var(--dk-edge); border-radius: var(--r-lg); background: var(--dk-card); }
 .ao-box__head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--sp-2) var(--sp-3); min-width: 0; }
-.ao-box__head > div { min-width: 0; }
+.ao-box__head > div { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+.ao-setup .ao-field { gap: var(--sp-2); }
 .ao-box__title { margin: 0; font-size: var(--fs-body); line-height: var(--lh-body); font-weight: var(--font-weight-semibold); color: var(--dk-text); }
 .ao-note { margin: 0; font-size: var(--fs-small); line-height: var(--lh-small); color: var(--dk-muted); overflow-wrap: anywhere; }
 .ao-note.ao-warn-text { color: var(--dk-warn-text, var(--dk-warn)); }
@@ -43,7 +44,7 @@
 .ao-row + .ao-row { border-top: 1px solid var(--dk-edge); }
 .ao-row__text { display: flex; flex: 1 1 auto; flex-direction: column; gap: var(--sp-1); min-width: 0; }
 .ao-row__name { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); font-size: var(--fs-small); line-height: var(--lh-small); font-weight: var(--font-weight-semibold); overflow-wrap: anywhere; }
-.ao-row--choice { display: grid; grid-template-columns: minmax(0, 1fr) auto; row-gap: 0; }
+.ao-row--choice { display: grid; grid-template-columns: minmax(0, 1fr) auto; row-gap: var(--sp-1); }
 .ao-choice { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; font-size: var(--fs-small); }
 .ao-choice__note { grid-column: 1 / -1; padding-inline-end: calc(44px + var(--sp-3)); }
 .ao-choices { display: flex; flex-direction: column; gap: var(--sp-2); margin: 0 0 var(--sp-3); padding: 0; border: 0; }
@@ -63,9 +64,9 @@
 .ao-agent--empty { border-style: dashed; align-items: flex-start; }
 .ao-agent--empty .ao-field { align-self: stretch; max-width: 420px; }
 .ao-agent__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); min-width: 0; }
-.ao-agent__who { display: flex; flex: 1 1 160px; flex-direction: column; min-width: 0; }
+.ao-agent__who { display: flex; flex: 1 1 160px; flex-direction: column; gap: var(--sp-1); min-width: 0; }
 .ao-agent__name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin: 0; font-size: var(--fs-body); line-height: var(--lh-body); overflow-wrap: anywhere; }
-.ao-agent__acts { display: flex; align-items: center; gap: var(--sp-1); }
+.ao-agent__acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
 .ao-agent__chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
 .ao-agent__chips:empty { display: none; }
 .ao-avatar { display: inline-grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: var(--radius-full); background: var(--dk-accent-wash); color: var(--dk-accent-text); font-size: var(--fs-small); font-weight: var(--font-weight-semibold); }
@@ -128,3 +129,6 @@
 /* The limit of runs at once of an agent, read only; it is changed on the agent. */
 .ao-agent__limit { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin: 0; padding: var(--sp-2) var(--sp-3); border-radius: var(--radius-md); background: var(--dk-inset, transparent); font-size: var(--fs-small); color: var(--dk-text); }
 .ao-agent__limit > span { flex: 0 1 auto; }
+/* The title of what needs the person is a line of its own, not the first words
+   of the text. */
+.ao-attention .ui-callout__title { display: block; }

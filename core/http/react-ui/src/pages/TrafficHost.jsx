@@ -13,7 +13,7 @@ import { nodeState, isDown } from '../utils/swarm'
 import CapacityChart from '../components/operate/CapacityChart'
 import PercentChart from '../components/traffic/PercentChart'
 import Icon from '../components/Icon'
-import { LoadError, SkeletonRows } from '../components/ui'
+import { LoadError, PageLoading } from '../components/ui'
 import './traffic.css'
 
 function Meter({ label, used, total, tail }) {
@@ -86,7 +86,7 @@ export default function TrafficHost() {
       <p className="tf-source">{t('host.sources')}</p>
 
       {loading && !resources ? (
-        <SkeletonRows />
+        <PageLoading />
       ) : !resources ? (
         <LoadError testId="host-error" title={t('host.errorTitle')} error={error} />
       ) : (

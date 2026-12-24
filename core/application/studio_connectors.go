@@ -1,9 +1,11 @@
 package application
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/mudler/xlog"
@@ -192,6 +194,7 @@ func (a *Application) startStudioConnectors(svc *studio.Service) {
 	} else {
 		xlog.Warn("Connectors: the buttons of add-on reminders are unavailable", "error", err)
 	}
+	opts.MessagingAddons = a.messagingAddons
 	chatWorker := a.applicationConfig.Distributed.ChatWorker
 	opts.TurnsOnly = chatWorker
 	if a.Distributed() != nil && a.authDB != nil && !chatWorker {
@@ -312,4 +315,30 @@ func (a *Application) migrateBindingCaps(ctx context.Context, tr studio.Connecto
 		case <-time.After(bindingCapsRetryEvery):
 		}
 	}
+}
+
+// messagingAddons lists the add-ons that owner may use and that can send them
+// messages, from the Apps list, so a frontend of a cluster reads the same
+// manifests as the add-on owner.
+func (a *Application) messagingAddons(ctx context.Context, owner string) ([]studio.MessagingAddon, error) {
+	gw := a.AddonGateway()
+	if gw == nil {
+		return nil, nil
+	}
+	actor, err := (&studioAddons{mode: a.AddonOwnershipMode()}).actor(owner)
+	if err != nil {
+		return nil, nil // nobody who can have add-ons
+	}
+	list, err := gw.Apps(ctx, actor)
+	if err != nil {
+		return nil, err
+	}
+	var out []studio.MessagingAddon
+	for _, app := range list.Apps {
+		if !slices.Contains(app.Delegable, contract.ConnectorNotifyOp) {
+			continue
+		}
+		out = append(out, studio.MessagingAddon{ID: app.ID, Name: cmp.Or(app.Title, app.ID)})
+	}
+	return out, nil
 }

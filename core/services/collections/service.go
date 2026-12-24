@@ -128,7 +128,7 @@ func (s *Service) config(collectionDBPath, fileAssets string) *lagi.Config {
 	return &lagi.Config{
 		LLMAPIURL: s.apiURL, LLMAPIKey: s.apiKey, HTTPClient: s.httpClient,
 		CollectionDBPath: collectionDBPath, FileAssets: fileAssets,
-		VectorEngine: cfg.VectorEngine, EmbeddingModel: cfg.EmbeddingModel,
+		VectorEngine: cfg.VectorEngine, EmbeddingModel: cfg.EmbeddingModel, RerankerModel: cfg.RerankerModel,
 		MaxChunkingSize: cfg.MaxChunkingSize, ChunkOverlap: cfg.ChunkOverlap, DatabaseURL: cfg.DatabaseURL,
 	}
 }

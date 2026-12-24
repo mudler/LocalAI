@@ -7,7 +7,8 @@
       "sound": "Som",
       "transform": "Transformar",
       "threed": "3D",
-      "overview": "Visão geral"
+      "overview": "Visão geral",
+      "diarization": "Diarização"
     },
     "overview": {
       "eyebrow": "{{ready}} de {{total}} modalidades prontas",
@@ -33,6 +34,365 @@
       "create": "Criar",
       "voice": "Voz",
       "transform": "Transformar"
+    },
+    "tabState": {
+      "on": "(modelo instalado)",
+      "off": "(nenhum modelo instalado)"
+    },
+    "composer": {
+      "title": "O que você quer criar?",
+      "lede": "Descreva e o Studio sugere o tipo. Alt+1 a 7 escolhe um.",
+      "startTyping": "Comece a digitar",
+      "prompt": "Prompt",
+      "placeholder": {
+        "images": "Descreva a imagem que você quer…",
+        "video": "Descreva a cena: sujeito, movimento de câmera, luz…",
+        "tts": "Digite as palavras a falar…",
+        "sound": "Descreva o som ou a música…"
+      },
+      "fileLead": {
+        "threed": "3D transforma uma imagem em um objeto. Comece com uma das suas imagens abaixo ou adicione um arquivo na próxima página.",
+        "transform": "Transform limpa uma gravação ou altera uma voz. Comece com uma das suas gravações abaixo ou adicione um arquivo na próxima página.",
+        "diarization": "A diarização identifica quem falou e quando em uma gravação. Comece com uma das suas gravações abaixo ou adicione um arquivo na próxima página."
+      },
+      "starters": "Sugestões iniciais",
+      "soundsLike": "Parece um {{type}}.",
+      "soundsLikeMissing": "Parece um {{type}}, e nenhum modelo {{type}} está instalado ainda.",
+      "switchTo": "Mudar para {{type}}",
+      "seeNeeds": "Ver do que ele precisa",
+      "model": "Modelo",
+      "noModel": "Nenhum modelo instalado",
+      "size": "Tamanho",
+      "count": "Quantos",
+      "countOption_one": "{{count}} imagem",
+      "countOption_other": "{{count}} imagens",
+      "startFrom": "Comece com",
+      "sourceNone": "Começar do zero",
+      "sourceOnPage": "Adicione um arquivo na próxima página",
+      "fit": {
+        "fits": "Precisa de {{need}}, cabe com {{amount}} GB de sobra",
+        "spill": "Precisa de {{need}}, {{amount}} GB transbordam para a RAM",
+        "over": "Precisa de {{need}}, {{amount}} GB mais do que esta máquina tem"
+      },
+      "whyModel": "Instale o modelo {{type}} primeiro",
+      "whyPrompt": "Escreva um prompt primeiro",
+      "generate": "Gerar",
+      "openType": "Abra {{type}}",
+      "firstRun": "Nada está instalado ainda. Instale o que você quiser primeiro. Você pode adicionar os outros depois, ou nunca."
+    },
+    "starters": {
+      "images": [
+        {
+          "label": "Um porto ao amanhecer",
+          "text": "Um porto de pesca ao amanhecer, casas em tons pastéis, reflexos longos, granulação de filme 35 mm"
+        },
+        {
+          "label": "Montanhas em recorte de papel",
+          "text": "Montanhas em recorte de papel em camadas de verde-azulado e âmbar, névoa suave"
+        },
+        {
+          "label": "Samambaia macro",
+          "text": "Foto macro de uma samambaia coberta de orvalho, profundidade de campo rasa"
+        }
+      ],
+      "video": [
+        {
+          "label": "Floresta enevoada em travelling",
+          "text": "Travelling lento por uma floresta de pinheiros enevoada ao nascer do sol"
+        },
+        {
+          "label": "Ondas em areia preta",
+          "text": "Ondas batendo na areia preta, filmagem com drone"
+        }
+      ],
+      "tts": [
+        {
+          "label": "Linha de boas-vindas",
+          "text": "Bem-vindo ao passeio pelo porto. Os primeiros barcos saem às seis, e a padaria abre às cinco."
+        },
+        {
+          "label": "Nota de versão",
+          "text": "O Release 3.2 foi lançado. Ele adiciona um agendador mais rápido e corrige o bug de descarregamento de modelo."
+        }
+      ],
+      "sound": [
+        {
+          "label": "Piano lo-fi",
+          "text": "Piano lo-fi com chuva na vidraça"
+        },
+        {
+          "label": "Vento nos pinheiros",
+          "text": "Vento entre os pinheiros, sem música"
+        }
+      ],
+      "threed": [],
+      "transform": [],
+      "diarization": []
+    },
+    "install": {
+      "title": "Nenhum modelo {{type}} instalado",
+      "size": "tem {{size}} para download.",
+      "sizeUnknown": "não tem tamanho de download informado.",
+      "need": "Ele precisa de cerca de {{need}} de memória enquanto está em execução.",
+      "needUnknown": "A necessidade de memória não está informada.",
+      "free": "{{free}} livres agora.",
+      "nothingStarts": "Nada inicia até você instalar.",
+      "button": "Instalar {{model}}",
+      "installing": "Instalando {{model}}",
+      "started": "Instalando {{model}}",
+      "failed": "A instalação não iniciou: {{message}}",
+      "galleryDown": "A galeria de modelos não pôde ser acessada, então não há nada a sugerir. Verifique a conexão ou adicione um modelo manualmente.",
+      "noneListed": "A galeria não lista nenhum modelo {{type}}.",
+      "browse": "Explorar todos os modelos"
+    },
+    "work": {
+      "title": "Seu trabalho",
+      "results_one": "{{count}} resultado",
+      "results_other": "{{count}} resultados",
+      "nResults_one": "{{count}} resultado",
+      "nResults_other": "{{count}} resultados",
+      "group": "Agrupar resultados relacionados",
+      "clear": "Limpar histórico",
+      "clearTitle": "Limpar seu histórico de trabalho?",
+      "clearBody": "Isso remove a lista de resultados e favoritos deste navegador. Os arquivos já criados permanecem no servidor.",
+      "clearConfirm": "Limpar histórico",
+      "filters": "Filtre seu trabalho",
+      "all": "Todos",
+      "favourites": "Favoritos",
+      "favourite": "Favorito",
+      "open": "Abrir {{title}}",
+      "openProject": "Abra {{title}}, {{count}} resultados que vieram uns dos outros",
+      "project": "Projeto",
+      "emptyTitle": "Nada aqui ainda",
+      "emptyBody": "O que você cria aparece aqui, para você encontrar de novo e construir a partir disso.",
+      "emptyFilterTitle": "Nenhum {{filter}} ainda",
+      "emptyFilterBody": "Escolha outro filtro ou crie algo.",
+      "fileGone": "O arquivo não está mais no servidor",
+      "untitled": {
+        "images": "Imagem",
+        "video": "Clipe",
+        "threed": "Objeto 3D",
+        "tts": "Voz",
+        "sound": "Som",
+        "transform": "Áudio transformado",
+        "diarization": "Gravação"
+      }
+    },
+    "lineage": {
+      "back": "Seu trabalho",
+      "sub_one": "{{count}} resultado",
+      "sub_other": "{{count}} resultados que vieram uns dos outros",
+      "subOne": "Um resultado",
+      "board": "Como esses resultados foram criados, a partir do prompt à esquerda",
+      "prompt": "Prompt",
+      "file": "Arquivo",
+      "suggested": "Sugerido",
+      "draft": "Rascunho",
+      "needsModel": "Precisa de um modelo {{type}}",
+      "ready": "Pronto",
+      "dock": "Resultado selecionado",
+      "details": "Mostrar detalhes",
+      "take": "Executar como uma nova geração",
+      "branch": "Ramificar a partir daqui",
+      "cancel": "Cancelar",
+      "openIn": "Abrir em {{type}}",
+      "newBranch": "Nova ramificação: {{step}}",
+      "fromResult": "de {{title}}",
+      "makeFrom": "Criar a partir deste resultado",
+      "targets": "O que criar em seguida",
+      "describe": "Descreva",
+      "keeps": "Mantém o original. Abre o espaço de trabalho com isso preenchido; nada executa até você pressionar Generate lá.",
+      "promptLabel": "Prompt",
+      "continue": "Continuar a partir deste resultado",
+      "download": "Baixar",
+      "took": "levou {{seconds}} s",
+      "speakers_one": "{{count}} locutor",
+      "speakers_other": "{{count}} locutores",
+      "noInput": "A entrada original não foi mantida, então não dá para executar de novo como ela era.",
+      "noBranch": "Nada aceita um {{type}} como ponto de partida ainda.",
+      "cannotStart": "A página {{page}} ainda não pode começar a partir de {{what}}.",
+      "goneTitle": "Esse resultado não está mais neste navegador",
+      "goneBody": "Pode ter sido removido do histórico. Volte ao seu trabalho para ver o que resta."
+    },
+    "edges": {
+      "take": "take",
+      "animate": "animar",
+      "to-3d": "para 3D",
+      "variation": "variação",
+      "transform": "transformar",
+      "diarize": "quem falou",
+      "soundtrack": "trilha sonora",
+      "turntable": "turntable",
+      "upscale": "aumentar resolução"
+    },
+    "steps": {
+      "animate": {
+        "title": "Animar",
+        "why": "Transforme esta imagem em um clipe curto",
+        "template": "Push-in lento, movimento natural sutil"
+      },
+      "to-3d": {
+        "title": "Torne 3D",
+        "why": "Crie um objeto que você pode girar",
+        "plain": "O 3D começa a partir desta imagem. Você escolhe o modelo e as opções na próxima página."
+      },
+      "variation": {
+        "title": "Variação",
+        "why": "Outra versão com edições"
+      },
+      "transform": {
+        "title": "Transformar",
+        "why": "Limpe este áudio ou mude a voz",
+        "plain": "Transformar funciona neste áudio. Você escolhe o modelo e as opções na próxima página."
+      },
+      "diarize": {
+        "title": "Descobrir quem falou",
+        "why": "Marque cada locutor em uma linha do tempo",
+        "plain": "Isso abre a gravação na Diarização. Você escolhe o modelo na próxima página."
+      },
+      "soundtrack": {
+        "title": "Adicionar uma trilha sonora",
+        "why": "Som que combina com a cena"
+      },
+      "turntable": {
+        "title": "Clipe turntable",
+        "why": "Mostre o objeto de todos os lados"
+      },
+      "upscale": {
+        "title": "Ampliação",
+        "why": "Aumente a resolução desta imagem."
+      }
+    },
+    "kinds": {
+      "video": "vídeo",
+      "mesh": "Objeto 3D"
+    },
+    "handoff": {
+      "aResult": "um resultado do Studio",
+      "loading": "Carregando {{name}} como ponto de partida…",
+      "ready": "Começando a partir de {{name}}.",
+      "missing": "O resultado a partir do qual isso foi criado não está mais no histórico deste navegador, então não há ponto de partida. Você ainda pode adicionar um arquivo abaixo.",
+      "error": "Não foi possível carregar {{name}}. O servidor pode ter limpo o arquivo. Você pode adicionar um arquivo abaixo.",
+      "remove": "Remover"
+    },
+    "error": {
+      "title": "O Studio não conseguiu ler os modelos instalados",
+      "body": "A lista de modelos não carregou, então o Studio não consegue dizer quais tipos estão prontos. Seu trabalho abaixo não é afetado.",
+      "retry": "Tentar novamente"
+    },
+    "workspace": {
+      "sourcesLabel": "Pontos de partida",
+      "lede": {
+        "images": "Texto para imagem, imagem para imagem, imagens de referência",
+        "video": "Texto para vídeo e imagem para vídeo",
+        "threed": "Uma imagem de entrada, um objeto 3D de saída",
+        "tts": "Texto para fala, com uma voz salva quando o modelo clona",
+        "sound": "Música e som a partir de uma descrição",
+        "transform": "Limpar uma gravação ou mudar uma voz",
+        "diarization": "Descobrir quem falou e quando"
+      },
+      "sources": {
+        "startImage": "Começar a partir de uma imagem",
+        "endImage": "Imagem final",
+        "chosen": "Arquivo escolhido",
+        "audio": "Áudio",
+        "reference": "Referência"
+      },
+      "fields": {
+        "prompt": "texto",
+        "model": "modelo",
+        "size": "tamanho",
+        "count": "quantidade",
+        "steps": "passos",
+        "seed": "seed",
+        "negative": "prompt negativo",
+        "duration": "duração",
+        "fps": "fps",
+        "frames": "frames",
+        "cfg": "CFG",
+        "quality": "qualidade",
+        "background": "fundo",
+        "voice": "voz",
+        "instructions": "entrega",
+        "mode": "modo",
+        "caption": "legenda",
+        "lyrics": "letras",
+        "bpm": "BPM",
+        "key": "tom",
+        "language": "idioma",
+        "timesignature": "compass",
+        "instrumental": "instrumental",
+        "think": "modo de raciocínio",
+        "params": "parâmetros",
+        "speakers": "locutores",
+        "detail": "detalhe"
+      },
+      "changedFrom": "Alterado a partir deste take:",
+      "edited": "editado",
+      "runAgain": "Executar novamente",
+      "useIn": "Usar em",
+      "rerun": "Executar novamente com edições",
+      "lineage": "Linhagem",
+      "download": "Baixar",
+      "tools": "Ações de resultado",
+      "from": "de",
+      "fromGone": "de um resultado que não está mais neste navegador ({{edge}})",
+      "failed": {
+        "title": "Isso não foi concluído",
+        "note": "Seu prompt e suas configurações continuam aqui.",
+        "retry": "Tentar novamente",
+        "traces": "Ver rastreamentos para detalhes"
+      },
+      "strip": {
+        "title": "Resultados recentes",
+        "allWork": "Todo o trabalho",
+        "noFavourites": "Ainda sem favoritos. Adicione um resultado aos favoritos para mantê-lo aqui."
+      },
+      "auto": "Automático",
+      "sound": {
+        "more": "Mais opções",
+        "generated": "Áudio gerado",
+        "noCaption": "Insira a legenda ou a letra"
+      },
+      "transform": {
+        "noModel": "Selecione um modelo",
+        "noAudio": "Escolha um arquivo de áudio",
+        "done": "Áudio transformado",
+        "inputGone": "O áudio usado na execução não está mais no servidor. Adicione-o novamente para executá-lo.",
+        "loadReference": "Primeiro carregue uma referência",
+        "noMic": "Este navegador não expõe o microfone",
+        "recorded": "Gravou o microfone com o eco da referência. Toque em Transformar para testar o cancelamento de eco.",
+        "echoFailed": "Teste de eco falhou: {{message}}",
+        "recording": "gravando {{seconds}} s",
+        "whyAudio": "Adicione um arquivo de áudio primeiro",
+        "waiting": "Seu áudio, aguardando transformação",
+        "paramCount_one": "{{count}} parâmetro",
+        "paramCount_other": "{{count}} parâmetros"
+      },
+      "threed": {
+        "whyImage": "Adicione uma imagem primeiro"
+      },
+      "choose": "Escolher",
+      "replace": "Substituir",
+      "dropHint": "ou solte-a aqui",
+      "diarization": {
+        "whyFile": "Escolha uma gravação primeiro",
+        "hint": "Áudio ou vídeo, ou solte-o aqui",
+        "timeline": "Linha do tempo de {{count}} falantes em {{length}}",
+        "segmentCount_one": "{{count}} segmento",
+        "segmentCount_other": "{{count}} segmentos",
+        "talk": "{{seconds}} s de fala, {{percent}}%",
+        "notKept": "A gravação e a transcrição não são mantidas, então apenas o resumo desta execução é exibido. Execute novamente com o arquivo para ver a linha do tempo.",
+        "empty": "Escolha uma gravação para ver quem falou e quando"
+      }
+    },
+    "upscale": {
+      "model": "Modelo de ampliação",
+      "scale": "Escala",
+      "source": "Imagem de origem",
+      "loading": "Ampliando…",
+      "failed": "Falha na ampliação: {{message}}",
+      "noResult": "Nenhuma imagem de saída foi retornada."
     }
   },
   "image": {
@@ -148,6 +508,18 @@
       "noImage": "Forneça uma imagem de entrada",
       "noModel": "Selecione um modelo",
       "noResults": "Nenhum modelo gerado"
+    },
+    "animation": {
+      "skeletonHint": "Gera um esqueleto animado, sem malha ou skin.",
+      "preview": "Visualização do esqueleto animado",
+      "pause": "Pausar",
+      "play": "Reproduzir",
+      "reset": "Redefinir visualização",
+      "timeline": "Linha do tempo",
+      "zoom": "Zoom",
+      "inputTooLong": "A entrada excede o limite de {{limit}} bytes.",
+      "fileTooLarge": "O arquivo selecionado é muito grande.",
+      "readFailed": "Não foi possível ler o arquivo selecionado."
     }
   },
   "tts": {
@@ -219,7 +591,8 @@
       "emptyTitle": "Selecione uma voz para inspecioná-la",
       "emptyBody": "Áudio de referência, transcrição, compatibilidade e detalhes de consentimento aparecerão aqui.",
       "referenceAudio": "Áudio de referência",
-      "transcript": "Transcrição de referência"
+      "transcript": "Transcrição de referência",
+      "close": "Fechar"
     },
     "metadata": {
       "language": "Idioma",
@@ -230,7 +603,8 @@
     },
     "consent": {
       "confirmed": "Consentimento confirmado",
-      "confirmedAt": "Confirmado em {{date}}"
+      "confirmedAt": "Confirmado em {{date}}",
+      "label": "Permissão"
     },
     "modelSetup": {
       "title": "Instalar um modelo de clonagem de voz",
@@ -274,7 +648,8 @@
       "installFailed": "Não foi possível iniciar a instalação: {{message}}",
       "apiCopied": "Requisição de API copiada",
       "copyFailed": "Não foi possível copiar a requisição de API"
-    }
+    },
+    "loadFailed": "As vozes dos falantes não puderam ser carregadas"
   },
   "voiceCreate": {
     "eyebrow": "Biblioteca de Vozes",
@@ -301,7 +676,8 @@
       "durationError": "O áudio de referência deve ter entre 1 segundo e 2 minutos.",
       "decodeError": "Este navegador não conseguiu decodificar o arquivo de áudio selecionado.",
       "qualityReady": "Duração recomendada",
-      "qualityHint": "6–30 segundos geralmente produzem um clone mais forte"
+      "qualityHint": "6–30 segundos geralmente produzem um clone mais forte",
+      "tooLarge": "Este arquivo é maior que 50 MiB."
     },
     "fields": {
       "name": "Nome da voz",
@@ -339,6 +715,11 @@
     },
     "toasts": {
       "created": "{{name}} está pronta para uso"
+    },
+    "references": {
+      "add": "Adicionar outra referência",
+      "additional": "Referência {{number}}",
+      "remove": "Remover"
     }
   },
   "sound": {
@@ -373,6 +754,16 @@
       "noPrompt": "Digite um prompt",
       "noModel": "Selecione um modelo",
       "generateFailed": "Falha na geração"
+    },
+    "expansion": {
+      "label": "Modelo de expansão de prompt",
+      "placeholder": "Escolha um modelo ou o padrão do backend",
+      "backendDefault": "Padrão do backend",
+      "choose": "Escolha um modelo de chat ou o padrão do backend para continuar.",
+      "loading": "Carregando modelos de chat instalados…",
+      "error": "Não é possível carregar os modelos de chat. Escolha o padrão do backend ou volte a esta aba para tentar novamente.",
+      "noChat": "Nenhum modelo de chat instalado. Escolha o padrão do backend para usar o backend de áudio.",
+      "help": "Um modelo de chat expande sua descrição em estilo e letra. O padrão do backend usa o comportamento de prompt existente do backend de áudio."
     }
   },
   "audioTransform": {
@@ -460,5 +851,30 @@
     "heading": "Requisição",
     "copyCurl": "Copiar como curl",
     "copied": "Copiado"
+  },
+  "diarization": {
+    "title": "Diariação de falantes",
+    "subtitle": "Envie uma gravação para ver quem falou quando. Visualize a fala limpa antes de memorizar uma voz.",
+    "model": "Modelo",
+    "recording": "Gravação",
+    "optIn": "Preparar falantes para memorizar",
+    "warning": "As vozes memorizadas são compartilhadas globalmente neste servidor e são perdidas quando ele reinicia. Nada é memorizado automaticamente.",
+    "manage": "Gerenciar vozes memorizadas",
+    "running": "Diariazando…",
+    "run": "Diariazdar",
+    "unsupported": "Escolha um modelo compatível com perfis com um codificador de falantes, ou desative \"Preparar falantes para memorizar\" para executar a diariação normal.",
+    "previewError": "Não foi possível reproduzir esta gravação. Verifique se seu navegador dá suporte ao formato de áudio.",
+    "speakers": "Falantes",
+    "segments": "Segmentos",
+    "duration": "Fala limpa: {{seconds}} segundos",
+    "preview": "Visualização {{number}}",
+    "insufficient": "Não há fala limpa suficiente ou nenhum perfil utilizável. Experimente uma gravação com falas mais longas e sem sobreposição.",
+    "nameAndRemember": "Nomear e memorizar",
+    "name": "Nome",
+    "saving": "Salvando…",
+    "remember": "Memorizar",
+    "cancel": "Cancelar",
+    "stop": "Parar visualização",
+    "missingProfiles": "O backend não retornou os perfis de falantes solicitados."
   }
 }

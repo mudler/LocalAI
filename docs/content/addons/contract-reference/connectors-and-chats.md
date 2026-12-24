@@ -68,7 +68,23 @@ is, for the token check on save and the Test button), `media` (`media`: one
 reference of a message's `media`, and a `transfer` handle; the answer is
 `{"received": {"name", "mime"}}`), `delete` (`chat`, `messageId`: remove a message of
 the bot) and, for a kind that declares `drafts`, `draft` (`chat`, `thread`, `draftId`,
-`text`).
+`text`). The op `places` is optional (feature level 41, below).
+
+- **The op `places`.** The host calls `{"op": "places"}` to list the channels that
+  the bot is a member of and can post in, when a person chooses where messages go.
+  The answer is `{"places": [{"id", "name", "private"}], "truncated": bool}`, at most
+  1,000 entries. Set `truncated` when a part is left out, for any reason: the host
+  says that the list is partial and asks again soon. `id` is what `send` takes as `chat`. The host treats `name` as
+  untrusted and caches the list for a short time. The host waits a few seconds for
+  one connection; a platform that does not answer only leaves its channels out. A
+  platform that cannot list its channels answers
+  `{"error": {"code": "unsupported"}}`, and an add-on that predates the op may
+  refuse it: both are fine. When the app lacks a permission, answer
+  `{"error": {"code": "missing_scope", "scope": "channels:read"}}`, and the host
+  tells the person which scope to add. `places` beside that error holds what could
+  still be listed. The add-on need not declare a
+  `featureLevel` for this op. With the shared route, implement
+  `connector.PlaceLister`.
 
 - **One message per answer.** A `send` with `messageId` replaces that message (the
   preview) with the first part of the text. The shared route tries the edit again after

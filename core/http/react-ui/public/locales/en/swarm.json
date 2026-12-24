@@ -379,8 +379,6 @@
     "state": "State",
     "actions": "Actions",
     "replicaTitle": "Replica {{n}} on this node",
-    "viewLogs": "View logs",
-    "unload": "Unload model…",
     "placementNote": "Where models go is decided by the scheduler and by",
     "placementLink": "placement rules",
     "installedBackends": "Installed backends",
@@ -467,7 +465,7 @@
     "unsatisfiable": "Unsatisfiable until {{time}}",
     "unsatisfiableTitle": "The reconciler could not satisfy this rule (capacity exhausted). It retries by {{when}}, or sooner when a node joins or leaves.",
     "edit": "Edit rule",
-    "delete": "Delete rule",
+    "delete": "Delete rule…",
     "saved": "Placement rule saved",
     "saveFailed": "Failed to save rule: {{message}}",
     "removed": "Placement rule removed",
@@ -490,6 +488,19 @@
         "betweenAny": "{{model}} keeps {{min}} to {{max}} replicas on any healthy node.",
         "betweenLabels": "{{model}} keeps {{min}} to {{max}} replicas on nodes with {{labels}}."
       }
+    },
+    "loadFailed": "Could not load the placement rules.",
+    "editNamed": "Edit {{name}}",
+    "deleteNamed": "Delete {{name}}",
+    "filter": {
+      "all": "All",
+      "search": "Search rules by model",
+      "kind": "Filter rules by kind",
+      "attention": "Needs attention ({{n}})",
+      "showing": "Showing {{shown}} of {{total}}",
+      "noneTitle": "No rules match",
+      "none": "No rule matches this search and these filters.",
+      "clear": "Clear filters"
     }
   },
   "matrix": {
@@ -505,6 +516,9 @@
     "more": "Showing {{shown}} of {{total}} nodes."
   },
   "sheet": {
+    "replace": "Replace rule",
+    "editExisting": "Edit that rule",
+    "exists": "{{name}} already has a rule. Saving replaces its labels, replica counts and routing.",
     "newTitle": "New rule",
     "editTitle": "Edit rule",
     "desc": "Choose the model, how many replicas, and where.",
@@ -561,7 +575,11 @@
       "shortfall": "{{count}} more replicas than these nodes can hold under their replica cap.",
       "placement": "would load on demand on one of {{count}} matching nodes: {{nodes}}.",
       "how": "Worked out in this browser from the node list and labels. The scheduler also checks free memory and disk when it loads a model."
-    }
+    },
+    "selectorAria": "Node selector",
+    "selectorKeyAria": "Selector key",
+    "selectorValueAria": "Selector value",
+    "selectorAdd": "Add selector"
   },
   "failover": {
     "lede": "A failover chain serves one model name from an ordered list of targets and moves requests to the next healthy one. When a worker stops answering, the router and the health monitor already reroute around it.",
@@ -597,7 +615,8 @@
     "singleSub": "If its node goes away, it stops until that node returns or a load lands elsewhere.",
     "addRule": "Run 2 replicas",
     "singleMore": "and {{count}} more.",
-    "lostConnection": "Connection:"
+    "lostConnection": "Connection:",
+    "chainsFailed": "Could not load the failover chains."
   },
   "add": {
     "distributed": {
@@ -682,7 +701,13 @@
       "label": "Placement views",
       "rules": "Rules",
       "failover": "Failover"
-    }
+    },
+    "loading": "Loading",
+    "retry": "Try again",
+    "rosterFailed": "Could not read the node list",
+    "rosterFailedWhy": "Where models run now and the placement preview are not shown until the nodes load.",
+    "single": "This is a single install",
+    "singleWhy": "There are no other nodes to place models on, so the placement preview is not shown."
   },
   "limits": {
     "title": "Limits",

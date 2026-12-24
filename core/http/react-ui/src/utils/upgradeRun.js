@@ -49,6 +49,14 @@ export function requestItemOf(row) {
 
 const itemsOf = (run) => (run && Array.isArray(run.items) ? run.items : [])
 
+// Notifications and run history retain every item. All current rows, counts
+// and actions use the same projection of the server's result.
+export function currentRun(run) {
+  const items = itemsOf(run).filter(item => !item.resolved)
+  if (items.length === itemsOf(run).length) return run
+  return items.length ? { ...run, items, counts: undefined } : null
+}
+
 // The counts of a run, from its items (a server that sends counts wins).
 export function countsOf(run) {
   const out = { total: 0 }

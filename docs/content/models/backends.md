@@ -16,6 +16,12 @@ LocalAI ships **more than 80 backends** covering text generation, speech-to-text
 
 For the complete list of backends, the model families they support, and their acceleration targets, see the [Backend & Model Compatibility Table]({{%relref "/models/compatibility-table" %}}). The source of the list is the backend library, [`gallery/backends/index.yaml`](https://github.com/mudler/LocalAI/blob/master/gallery/backends/index.yaml). The default gallery that a server reads is generated from it (see [The backend library and the generated gallery](#the-backend-library-and-the-generated-gallery)). You can browse the same catalog in **Admin → Runtime → Backends**.
 
+## oh-my-llama.cpp
+
+The llama.cpp backend of LocalAI is named **oh-my-llama.cpp**: upstream llama.cpp with LocalAI patches, kept close to upstream. Its backend id stays `llama-cpp`. The UI and `local-ai backends list` show the name next to the id.
+
+You can write `oh-my-llama.cpp` or `oh-my-llama-cpp`, in any case, where a backend name is expected, for example `backend: oh-my-llama.cpp` in a model configuration or `local-ai backends install oh-my-llama.cpp`. LocalAI reads both as `llama-cpp`. Hardware builds keep their names, such as `cuda12-llama-cpp`. A release without these names does not accept them: use `llama-cpp` in a file that such a release also reads.
+
 ## Managing Backends in the UI
 
 Manage backends in **Admin → Runtime → Backends**. It is one list with two views, **Installed** and
@@ -760,14 +766,9 @@ LocalAI supports various types of backends:
 
 See the [Backend & Model Compatibility Table]({{%relref "/models/compatibility-table" %}}) for the full catalog.
 
-### DS4 request cancellation
+### ds4 backend
 
-The DS4 backend stops inference when a client cancels or disconnects, including
-when a streaming response can no longer be written. Already-streamed chunks
-cannot be retracted; DS4 does not flush incomplete buffered parser state or
-persist an abandoned request to the disk KV cache. Cancellation is cooperative:
-DS4 checks it at safe prompt-prefill and decode-loop boundaries, so a GPU kernel
-already in flight may finish before the request stops.
+The `ds4` backend runs upstream's `ds4-server`; see [the ds4 backend]({{%relref "/models/engines/ds4" %}}).
 
 ### llama.cpp request cancellation
 

@@ -62,11 +62,11 @@
 }
 .nx-op__fill {
   display: block;
-  width: var(--op-w, 0%);
+  transform: translateX(calc(var(--op-w, 0%) - 100%));
   height: 100%;
   border-radius: var(--radius-full);
   background: var(--dk-accent);
-  transition: width var(--dur-slow) var(--ease-out);
+  transition: transform var(--dur-slow) var(--ease-out);
 }
 .nx-op__act { margin-right: calc(var(--sp-2) * -1); color: var(--color-text-secondary); }
 

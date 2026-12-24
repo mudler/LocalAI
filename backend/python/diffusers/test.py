@@ -3,6 +3,7 @@ A test script to test the gRPC service and dynamic loader
 """
 import unittest
 import subprocess
+import sys
 import time
 import os
 import tempfile
@@ -448,6 +449,31 @@ class TestDeviceSelection(unittest.TestCase):
 
     def test_mps_overrides(self):
         self.assertEqual(backend.select_device(False, None, True, False, True), "mps")
+
+
+class TestXpuDetection(unittest.TestCase):
+    """XPU=1 is a request. The backend must load on a host without a usable XPU."""
+
+    def test_import_without_usable_xpu(self):
+        # The check runs at import time, so import in a fresh interpreter.
+        script = """
+from unittest.mock import MagicMock
+import torch
+torch.xpu = MagicMock()
+torch.xpu.is_available.return_value = False
+torch.xpu.get_device_name.side_effect = RuntimeError("no XPU device")
+import backend
+assert backend.xpu_available is False
+assert backend.select_device(False, None, False, backend.xpu_available, False) == "cpu"
+"""
+        result = subprocess.run(
+            [sys.executable, "-c", script],
+            cwd=os.path.dirname(os.path.abspath(__file__)),
+            env={**os.environ, "XPU": "1"},
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
 
 
 class TestWritePcmWav(unittest.TestCase):

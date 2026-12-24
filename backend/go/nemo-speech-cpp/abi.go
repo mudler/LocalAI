@@ -179,6 +179,7 @@ type cASRRecognitionOptions struct {
 	_                          [3]byte
 	MaxSpeakerCount            int32
 	_                          [4]byte
+	TargetLanguage             uintptr // NULL = transcribe in the source language
 }
 
 // cDiarModelConfig mirrors nemo_speech_diar_model_config (diar.h). This is the
@@ -287,6 +288,8 @@ type cTTSSynthesizerConfig struct {
 	Runtime             uintptr
 	DefaultLanguageCode uintptr
 	DefaultVoiceName    uintptr
+	MaxBatchSize        int32 // 0 = one request at a time
+	_                   [4]byte
 }
 
 type cTTSSynthesisOptions struct {

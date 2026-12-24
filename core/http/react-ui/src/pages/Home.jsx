@@ -1,3 +1,4 @@
+import { scrollBehavior } from '../utils/motion'
 import { useState, useEffect, useRef, useCallback, useMemo, Suspense } from 'react'
 import { useLocation, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -101,10 +102,6 @@ function isTyping(el) {
 // The key the draft of Home is kept under (useChatDrafts): its text survives
 // a reload. Chat ids are hex, so it is never one.
 const HOME_DRAFT = 'home'
-
-function reducedMotion() {
-  try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches } catch { return false }
-}
 
 export default function Home() {
   const navigate = useNavigate()
@@ -780,7 +777,7 @@ export default function Home() {
       case 'installed': navigate('/app/models?view=installed'); break
       case 'import': navigate('/app/import-model'); break
       case 'stop':
-        stripRef.current?.scrollIntoView?.({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' })
+        stripRef.current?.scrollIntoView?.({ block: 'nearest', behavior: scrollBehavior() })
         stripRef.current?.querySelector('[data-stop]')?.focus({ preventScroll: true })
         break
       case 'agents': navigate('/app/agents'); break
@@ -879,7 +876,7 @@ export default function Home() {
 
   return (
     <div className="home-page" data-depart={depart || undefined}>
-      {chatsOn && <BackgroundLayer bgKey="homeBackground" testId="home-bg" />}
+      <BackgroundLayer bgKey="homeBackground" testId="home-bg" />
       <div className="page page--medium">
         <div className="home-col">
           <header className="home-header">

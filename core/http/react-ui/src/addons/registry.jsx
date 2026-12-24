@@ -24,6 +24,8 @@ import { dispatchHomeCommand } from './homeCommands'
 import { dispatchModelAction } from './modelActions'
 import { asksForSomething } from './delegationCalls'
 import SetupPanel from '../components/addons/panel/LazySetupPanel'
+import PlacePicker from '../components/places/LazyPlacePicker'
+import { localizedText } from '../components/addons/addonState'
 import './shell.css'
 
 // The add-on registry of the shell. It polls the apps list while something
@@ -106,6 +108,29 @@ export function AddonRegistryProvider({ children, api = addonsApi }) {
   const openSetupRef = useRef(openSetup)
   openSetupRef.current = openSetup
 
+  // The place picker that an add-on opened. The promise of the add-on settles
+  // with what the person confirmed, or null.
+  const [placePick, setPlacePick] = useState(null)
+  const placePickRef = useRef(null)
+  const endPlacePick = useCallback((result) => {
+    const open = placePickRef.current
+    if (!open) return
+    placePickRef.current = null
+    setPlacePick(null)
+    // A confirm that failed or was left partway still saved some places: the
+    // add-on hears of those.
+    open.resolve(result || (open.saved.length ? [...open.saved] : null))
+  }, [])
+  const pickPlaceRef = useRef(null)
+  pickPlaceRef.current = (app, spec, signal) => new Promise((resolve, reject) => {
+    if (!app?.delegable?.includes('connector.notify')) { reject(new Error('This add-on does not send messages')); return }
+    if (placePickRef.current || signal.aborted) { resolve(null); return }
+    const open = { app, spec, path: pathRef.current, resolve, saved: [] }
+    placePickRef.current = open
+    signal.addEventListener('abort', () => { if (placePickRef.current === open) endPlacePick(null) }, { once: true })
+    setPlacePick(open)
+  })
+
   // One stack of host-owned layers. Every layer is tied to an add-on and a
   // generation and closes with it (see the effect below).
   const pushLayer = useCallback((addonId, generation, kind, spec) => {
@@ -138,6 +163,9 @@ export function AddonRegistryProvider({ children, api = addonsApi }) {
           // The add-on names only a role. The panel takes everything else from
           // the server, and the person.
           openSetup: (spec) => openSetupRef.current(stateRef.current.apps.find(a => a.id === app.id), spec.role),
+          // One picker at a time: a second ask while it is open is answered
+          // as a cancel. A withdrawn add-on closes its picker.
+          pickPlace: (spec) => pickPlaceRef.current(stateRef.current.apps.find(a => a.id === app.id), spec, own),
         },
       }),
     })
@@ -204,9 +232,10 @@ export function AddonRegistryProvider({ children, api = addonsApi }) {
     manager.disposeAll()
     setLayers([])
     setSetupPanel(null)
+    endPlacePick(null)
     authority.current.list = EMPTY
     setList(EMPTY)
-  }, [manager, actor])
+  }, [manager, actor, endPlacePick])
 
   // Layers of a withdrawn add-on close with it.
   useEffect(() => {
@@ -222,6 +251,7 @@ export function AddonRegistryProvider({ children, api = addonsApi }) {
   // The panel closes when the person leaves the page it was opened over, and
   // when its add-on is removed or replaced by another version.
   useEffect(() => { setSetupPanel(prev => (prev && prev.path !== location.pathname ? null : prev)) }, [location.pathname])
+  useEffect(() => { if (placePickRef.current && placePickRef.current.path !== location.pathname) endPlacePick(null) }, [location.pathname, endPlacePick])
   useEffect(() => {
     if (list.status !== 'ready') return
     setSetupPanel(prev => {
@@ -351,6 +381,16 @@ export function AddonRegistryProvider({ children, api = addonsApi }) {
         <AddonLayer key={layer.id} layer={layer} labels={boundaryLabels} closeLabel={t('shell.layer.close')}
           onClose={() => setLayers(prev => prev.filter(l => l.id !== layer.id))} />
       ))}
+      {placePick && (
+        <Suspense fallback={null}>
+          <PlacePicker
+            addonId={placePick.app.id} addonTitle={localizedText(placePick.app, 'title', i18n.language) || placePick.app.id}
+            resourceId={placePick.spec.resourceId} purposes={placePick.spec.purposes} current={placePick.spec.current}
+            multiple={placePick.spec.multiple} inbox={placePick.spec.inbox} saved={placePick.saved}
+            onClose={() => endPlacePick(null)} onPicked={endPlacePick}
+          />
+        </Suspense>
+      )}
       {setupPanel && (
         <Suspense fallback={null}>
           <SetupPanel app={setupPanel.app} role={setupPanel.role} onClose={() => setSetupPanel(null)} onApplied={() => setSetupRevision(n => n + 1)} />
@@ -392,5 +432,5 @@ function AddonLayer({ layer, labels, closeLabel, onClose }) {
   if (kind === 'panel') {
     return <SideSheet title={spec.title} description={spec.description} wide={spec.wide} closeLabel={closeLabel} onClose={close} labelId={`addon-layer-${layer.id}`}>{body}</SideSheet>
   }
-  return <Dialog title={spec.title} description={spec.description} closeLabel={closeLabel} onClose={close} labelId={`addon-layer-${layer.id}`}>{body}</Dialog>
+  return <Dialog title={spec.title} description={spec.description} wide={spec.wide} closeLabel={closeLabel} onClose={close} labelId={`addon-layer-${layer.id}`}>{body}</Dialog>
 }

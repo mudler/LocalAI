@@ -22,6 +22,9 @@ import (
 func (g *GalleryService) backendHandler(op *ManagementOp[gallery.GalleryBackend, any], systemState *system.SystemState) error {
 	utils.ResetDownloadTimers()
 
+	// Some callers send on the channel without EnqueueBackendOp.
+	resolveBrandNames(op)
+
 	// Dedup check in distributed mode — skip if another instance is already processing this element
 	if g.galleryStore != nil && op.GalleryElementName != "" {
 		dup, err := g.galleryStore.FindDuplicate(op.GalleryElementName)
@@ -192,6 +195,7 @@ func (g *GalleryService) backendHandler(op *ManagementOp[gallery.GalleryBackend,
 //
 // opts change how an installed build is replaced (gallery.WithStartCheck).
 func InstallExternalBackend(ctx context.Context, galleries []config.Gallery, systemState *system.SystemState, modelLoader *model.ModelLoader, downloadStatus func(string, string, string, float64), backend, name, alias string, force, requireIntegrity bool, opts ...gallery.BackendInstallOption) error {
+	name, alias = model.ResolveBrandName(name), model.ResolveBrandName(alias)
 	uri := downloader.URI(backend)
 	switch {
 	case uri.LooksLikeDir():

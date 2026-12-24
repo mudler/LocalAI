@@ -35,6 +35,9 @@ type Post struct {
 	Binding, Chat, Thread, Text string
 	// check revalidates access to the original destination before delivery.
 	check func(context.Context) bool
+	// place marks a Chat that the owner granted to an add-on: it needs no
+	// listing on the connection, and check decides alone.
+	place bool
 	// Actions are the buttons of the message. A kind that does not show
 	// buttons gets Hint as one more line instead.
 	Actions []contract.MessageAction

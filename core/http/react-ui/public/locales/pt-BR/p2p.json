@@ -7,7 +7,8 @@
     "label": "P2P",
     "devices": "Dispositivos e convites",
     "federation": "Federação",
-    "settings": "Configurações"
+    "settings": "Configurações",
+    "groups": "Grupos"
   },
   "mode": {
     "off": {
@@ -143,7 +144,7 @@
       "passOn": "Registrado em {{relay}}, válido por {{ttl}}, uso único",
       "passUnreachable": "Nenhum: {{relay}} não respondeu",
       "passNone": "Nenhum",
-      "hints": "Hole punching",
+      "hints": "Perfuração de buraco",
       "hintsSome_one": "Por {{count}} relay público",
       "hintsSome_other": "Por {{count}} relays públicos",
       "hintsNone": "Nenhum relay público",
@@ -180,7 +181,7 @@
       },
       "openRelay": {
         "title": "Este convite indica um relay aberto.",
-        "body": "Qualquer pessoa pode usar {{relay}}, e ele pode limitar a velocidade de cada conexão."
+        "body": "Um relay aberto pode transportar tráfego criptografado ou ajudar a estabelecer uma conexão direta. Em ambos os casos, ele pode ver quais dispositivos estão conectados."
       },
       "noPublic": {
         "title": "Este servidor não tem endereço público.",
@@ -411,7 +412,7 @@
       "inFlightNote": "As solicitações em andamento são as deste servidor. Cada servidor de um cluster conta as suas.",
       "col": {
         "instance": "Instância",
-        "peer": "Peer ID",
+        "peer": "ID do par",
         "path": "Caminho",
         "inFlight": "Em andamento",
         "models": "Modelos"
@@ -538,6 +539,67 @@
       "open": "Renomear",
       "title": "Renomear o celular",
       "save": "Salvar"
+    }
+  },
+  "groups": {
+    "title": "Grupos de compartilhamento",
+    "loadFailed": "Não foi possível ler os grupos de compartilhamento.",
+    "note": "Um grupo de compartilhamento é um conjunto nomeado de dispositivos pareados e contas locais, como a sua família. Cada membro vê os recursos compartilhados com o grupo. Não é um grupo de federação, que atende um nome de modelo a partir de várias instâncias.",
+    "new": "Novo grupo",
+    "edit": "Editar",
+    "delete": "Excluir",
+    "created": "Grupo {{name}} criado.",
+    "saved": "Grupo {{name}} salvo.",
+    "deleted": "Grupo {{name}} excluído.",
+    "deleteTitle": "Excluir {{name}}?",
+    "deleteBody": "Os membros deixam de ver o que só este grupo compartilha. Os dispositivos, as contas e os recursos permanecem.",
+    "deleteConfirm": "Excluir grupo",
+    "empty": {
+      "title": "Ainda não há grupos de compartilhamento",
+      "body": "Crie um grupo de dispositivos pareados e depois escolha o que compartilhar com ele."
+    },
+    "list": {
+      "title": "Grupos",
+      "caption": "Grupos de compartilhamento e seus membros",
+      "col": {
+        "name": "Nome",
+        "members": "Dispositivos",
+        "people": "Pessoas",
+        "shares": "Compartilhado",
+        "actions": "Ações"
+      },
+      "noMembers": "Nenhum dispositivo",
+      "noPeople": "Nenhuma",
+      "unpaired": "Não está mais pareado: não vê nada",
+      "unpairedShort": "não pareado"
+    },
+    "kind": {
+      "remote": "Remotos",
+      "federation": "Grupos de federação",
+      "folder": "Pastas",
+      "agent": "Agentes"
+    },
+    "matrix": {
+      "title": "O que é compartilhado e com quem",
+      "note": "Marque uma célula para compartilhar o recurso com o grupo. Os membros o veem nas instâncias deles.",
+      "caption": "Recursos por grupo de compartilhamento",
+      "resource": "Recurso",
+      "empty": "Ainda não há nada para compartilhar. Adicione primeiro um remoto ou um grupo de federação.",
+      "cell": "Compartilhar {{resource}} com {{group}}",
+      "changeFailed": "Não foi possível alterar o compartilhamento: {{message}}"
+    },
+    "sheet": {
+      "newTitle": "Novo grupo de compartilhamento",
+      "editTitle": "Editar grupo de compartilhamento",
+      "description": "Escolha quem pertence ao grupo.",
+      "save": "Salvar",
+      "name": "Nome",
+      "namePlaceholder": "Família",
+      "members": "Dispositivos pareados ({{count}})",
+      "membersHint": "Esses dispositivos veem o que o grupo compartilha.",
+      "noDevices": "Ainda não há dispositivos pareados. Pareie um dispositivo primeiro.",
+      "people": "Contas locais ({{count}})",
+      "peopleHint": "As pessoas desta instância que pertencem ao grupo."
     }
   }
 }

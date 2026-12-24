@@ -817,7 +817,8 @@
       "filter": "Filter files",
       "none": "No file matches.",
       "showMore": "Show more files"
-    }
+    },
+    "expand": "Full screen"
   },
   "goal": {
     "label": "Goal",

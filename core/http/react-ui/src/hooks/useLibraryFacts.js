@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { chatAgentsApi } from '../utils/api'
+import { replaceBody } from '../utils/chatAgents'
 
 // Which saved agents exist and what each may use, from the agents of the chats.
 // The Library pages use it to say who uses a collection, and to grant one.
@@ -26,13 +27,9 @@ export function useLibraryFacts() {
 
   useEffect(() => { refresh() }, [refresh])
 
-  // Save a changed agent, then show it at once. The update replaces every field.
+  // Save a changed agent, then show it at once.
   const saveConfig = useCallback(async (name, config) => {
-    const body = {
-      name: config.name, description: config.description || '', instructions: config.instructions || '', model: config.model || '',
-      mcp_servers: config.mcp_servers || [], addons: config.addons || [], collections: config.collections || [], skills: config.skills || [],
-    }
-    const saved = await chatAgentsApi.update(config.id, body)
+    const saved = await chatAgentsApi.update(config.id, replaceBody(config))
     setState(prev => ({
       ...prev,
       agents: prev.agents.map(a => (a.name === name ? { ...a, config: { ...config, ...saved } } : a)),

@@ -14,7 +14,10 @@
       "needs_other": "{{count}} şey senin ilgini bekliyor.",
       "looking_one": "Çalışıyor, bakılması gereken {{count}} şey var.",
       "looking_other": "Çalışıyor, bakılması gereken {{count}} şey var.",
-      "firstRun": "Henüz çalışan bir şey yok."
+      "firstRun": "Henüz çalışan bir şey yok.",
+      "unknown": "Durum bilinmiyor. LocalAI şunları okuyamadı: {{sources}}.",
+      "partial_one": "{{count}} konu ilginizi bekliyor. Bazı bölümler okunamadı.",
+      "partial_other": "{{count}} konu ilginizi bekliyor. Bazı bölümler okunamadı."
     },
     "firstRunBody": "Yönetim paneli, bir model yüklendiğinde sağlık durumunu gösterir. Bir backend ile başla: modelleri çalıştıran program odur.",
     "firstRunBackend": "Backend kur",
@@ -118,7 +121,8 @@
     "confirm": "Modeli durdur",
     "pending": "Durduruluyor…",
     "done": "Durduruldu: {{name}}",
-    "failed": "{{name}} durdurulamadı: {{message}}"
+    "failed": "{{name}} durdurulamadı: {{message}}",
+    "messageEverywhere": "{{name}} onu tutan her worker'da durdurulur ve belleği boşaltılır. Onu kullanan sonraki istek yeniden yükler."
   },
   "machine": {
     "title": "Bu makine",
@@ -556,6 +560,18 @@
     "users": "Kullanıcılar",
     "waiting": "Bekleyen",
     "admins": "Yöneticiler",
-    "openUsers": "Kullanıcıları aç"
+    "openUsers": "Kullanıcıları aç",
+    "needsUnknown": "Neyin ilginizi beklediği bilinemiyor.",
+    "needsUnread": "Okunamayanlar: {{sources}}. {{message}}. Burada listelenmeyen sorunlar olabilir.",
+    "workersFailed": "Worker'lar yüklenemedi.",
+    "machineFailed": "Bu makine yüklenemedi.",
+    "trafficFailed": "Trafik yüklenemedi.",
+    "usersFailed": "Kullanıcılar yüklenemedi.",
+    "sources": {
+      "nodes": "worker'lar",
+      "operations": "işlemler",
+      "updates": "güncellemeler",
+      "users": "kayıtlar"
+    }
   }
 }

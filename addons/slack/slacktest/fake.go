@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -66,9 +67,19 @@ type Server struct {
 	thread   map[string][]map[string]any // by channel and thread: the messages conversations.replies returns
 	failing  map[string]string           // method -> error code, once
 	failN    map[string]failure          // method -> error code, a number of times
+	channels map[string][]Channel        // by bot token: what users.conversations returns
+	needs    map[string]string           // method -> scope that is missing
+	stall    map[string]time.Duration    // method -> wait before the answer
+	pageSize int
 	seq      int
 	links    int
 	upgrader websocket.Upgrader
+}
+
+// Channel is a conversation that a bot is a member of.
+type Channel struct {
+	ID, Name string
+	Private  bool
 }
 
 // Upload is a file that a bot uploaded with files.getUploadURLExternal and
@@ -101,7 +112,8 @@ func (c *conn) send(v any) error {
 // New starts a fake Slack. Close it when the test ends.
 func New() *Server {
 	s := &Server{apps: map[string]*App{}, tickets: map[string]string{}, conns: map[string][]*conn{}, pending: map[string][]any{},
-		users: map[string]map[string]any{}, files: map[string]file{}, uploads: map[string]*Upload{}, refuse: map[string]string{}, limit: map[string]int{}, calls: map[string]int{}, thread: map[string][]map[string]any{}, failing: map[string]string{}, failN: map[string]failure{}}
+		users: map[string]map[string]any{}, files: map[string]file{}, uploads: map[string]*Upload{}, refuse: map[string]string{}, limit: map[string]int{}, calls: map[string]int{}, thread: map[string][]map[string]any{}, failing: map[string]string{}, failN: map[string]failure{},
+		channels: map[string][]Channel{}, needs: map[string]string{}, stall: map[string]time.Duration{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/", s.api)
 	mux.HandleFunc("/link", s.link)
@@ -211,6 +223,65 @@ func (s *Server) RateLimitOnce(method string, seconds int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.limit[method] = seconds
+}
+
+// AddChannel makes the bot of a token a member of a channel.
+func (s *Server) AddChannel(token string, c Channel) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.channels[token] = append(s.channels[token], c)
+}
+
+// PageSize bounds one page of users.conversations. Zero: the limit asked for.
+func (s *Server) PageSize(n int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.pageSize = n
+}
+
+// MissingScope makes a method answer missing_scope, naming the scope it needs.
+func (s *Server) MissingScope(method, scope string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.needs[method] = scope
+}
+
+// Stall makes each call of a method wait d, or until the caller gives up.
+func (s *Server) Stall(method string, d time.Duration) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.stall[method] = d
+}
+
+// conversations pages the channels of the bot. The cursor is the index of the
+// first channel of the page.
+func (s *Server) conversations(w http.ResponseWriter, r *http.Request, token string) {
+	types := r.Form.Get("types")
+	if types != "public_channel,private_channel" && types != "public_channel" {
+		s.reply(w, map[string]any{"ok": false, "error": "invalid_types"})
+		return
+	}
+	s.mu.Lock()
+	all, size := s.channels[token], s.pageSize
+	s.mu.Unlock()
+	if types == "public_channel" {
+		all = slices.DeleteFunc(slices.Clone(all), func(c Channel) bool { return c.Private })
+	}
+	if limit, err := strconv.Atoi(r.Form.Get("limit")); err == nil && (size == 0 || limit < size) {
+		size = limit
+	}
+	from, _ := strconv.Atoi(r.Form.Get("cursor"))
+	from = min(max(from, 0), len(all))
+	to, next := len(all), ""
+	if size > 0 && from+size < len(all) {
+		to = from + size
+		next = strconv.Itoa(to)
+	}
+	out := []map[string]any{}
+	for _, c := range all[from:to] {
+		out = append(out, map[string]any{"id": c.ID, "name": c.Name, "is_private": c.Private})
+	}
+	s.reply(w, map[string]any{"ok": true, "channels": out, "response_metadata": map[string]any{"next_cursor": next}})
 }
 
 // Calls is how many times a method was called.
@@ -364,7 +435,15 @@ func (s *Server) api(w http.ResponseWriter, r *http.Request) {
 		code = f.code
 	}
 	app := s.apps[token]
+	need, wait := s.needs[method], s.stall[method]
 	s.mu.Unlock()
+	if wait > 0 {
+		select {
+		case <-r.Context().Done():
+			return
+		case <-time.After(wait):
+		}
+	}
 	switch {
 	case code != "":
 		s.reply(w, map[string]any{"ok": false, "error": code})
@@ -381,7 +460,14 @@ func (s *Server) api(w http.ResponseWriter, r *http.Request) {
 		s.reply(w, map[string]any{"ok": false, "error": "not_allowed_token_type"})
 		return
 	}
+	// Without groups:read, Slack still lists the public channels alone.
+	if need != "" && !(method == "users.conversations" && need == "groups:read" && r.Form.Get("types") == "public_channel") {
+		s.reply(w, map[string]any{"ok": false, "error": "missing_scope", "needed": need, "provided": "chat:write"})
+		return
+	}
 	switch method {
+	case "users.conversations":
+		s.conversations(w, r, token)
 	case "auth.test":
 		s.reply(w, map[string]any{"ok": true, "user_id": app.UserID, "user": app.User, "bot_id": app.BotID, "team_id": app.TeamID, "team": app.Team, "url": app.URL})
 	case "apps.connections.open":

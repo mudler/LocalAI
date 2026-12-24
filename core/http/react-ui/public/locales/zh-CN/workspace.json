@@ -90,8 +90,6 @@
     "noText": "此文件没有可显示的文本。",
     "slide": "幻灯片 {{n}}",
     "notes": "演讲者备注",
-    "pdfTitle": "PDF {{name}}",
-    "pdfFallback": "如果 PDF 没有显示，请下载。",
     "htmlTitle": "{{name}} 的预览",
     "imageFailed": "无法显示图片。",
     "zoomIn": "按原始大小显示",
@@ -104,7 +102,8 @@
     "officeTooLarge": "此文件超过 {{size}}，太大无法绘制，改为显示文本。",
     "slideOf": "第 {{n}} 张，共 {{total}} 张",
     "prevSlide": "上一张幻灯片",
-    "nextSlide": "下一张幻灯片"
+    "nextSlide": "下一张幻灯片",
+    "expand": "全屏"
   },
   "wellKnown": {
     "revert": "恢复到上一个版本",
@@ -414,6 +413,10 @@
           "label": "聊天背景",
           "help": "在聊天后面显示一种颜色、渐变或你文件中的图片。其他页面保持不变。"
         },
+        "pageBackground": {
+          "label": "其他页面",
+          "help": "适用于首页和聊天以外的所有页面。"
+        },
         "look": {
           "label": "外观",
           "help": "字体、圆角、消息和代码，均来自固定列表。"
@@ -436,7 +439,12 @@
     "details": "详细信息",
     "bg": {
       "kind": "背景类型",
+      "shape": "形状",
+      "linear": "线性",
+      "radial": "径向",
+      "grain": "颗粒感 {{n}}%",
       "kinds": {
+        "theme": "主题",
         "none": "无",
         "color": "颜色",
         "gradient": "渐变",
@@ -498,7 +506,8 @@
         "group": "分组",
         "page": "页面",
         "chat": "聊天",
-        "url": "链接"
+        "url": "链接",
+        "addon": "附加组件"
       },
       "add": {
         "page": "页面",

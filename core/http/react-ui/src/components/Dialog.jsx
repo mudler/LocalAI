@@ -54,7 +54,7 @@ export default function Dialog({ title, description, foot, onClose, role = 'dial
         return
       }
       if (e.key !== 'Tab' || !dialog) return
-      const focusable = Array.from(dialog.querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'))
+      const focusable = Array.from(dialog.querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], audio[controls], video[controls], summary, [tabindex]:not([tabindex="-1"])'))
       if (focusable.length === 0) return
       const head = focusable[0]
       const last = focusable[focusable.length - 1]

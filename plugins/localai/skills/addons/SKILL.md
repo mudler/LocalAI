@@ -60,7 +60,7 @@ The Sandbox add-on gives a chat a `bash` tool that runs commands and code in an 
 
 | Profile | Has |
 |---|---|
-| `base` | Python with pandas, matplotlib, openpyxl, python-docx, python-pptx, pypdf, Pillow; pip, jq, ripgrep, sqlite3, zip, git, curl, poppler |
+| `base` | Python with pandas, matplotlib, openpyxl, python-docx, python-pptx, pypdf, Pillow; pip, jq, ripgrep, sqlite3, zip, git, curl, poppler, node and npm |
 | `media` | `base` plus ffmpeg, sox, ImageMagick |
 | `office` | `base` plus LibreOffice Impress, Writer and Calc, and fonts |
 

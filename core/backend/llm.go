@@ -3,6 +3,7 @@ package backend
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -159,6 +160,16 @@ func modelListed(cl *config.ModelConfigLoader, loader *model.ModelLoader, modelN
 	return slices.Contains(modelNames, modelName), nil
 }
 
+// mergeLogitBias combines the logit_bias of the model config with the one of the
+// request. The request wins for a token id that both name. It returns a new map,
+// because the config map is shared between requests.
+func mergeLogitBias(model, request map[string]float64) map[string]float64 {
+	merged := make(map[string]float64, len(model)+len(request))
+	maps.Copy(merged, model)
+	maps.Copy(merged, request)
+	return merged
+}
+
 // ModelInferenceFunc is a test-friendly indirection to call model inference logic.
 // Tests can override this variable to provide a stub implementation.
 var ModelInferenceFunc = ModelInference
@@ -295,9 +306,9 @@ func ModelInference(ctx context.Context, s string, messages schema.Messages, ima
 		if topLogprobs != nil {
 			opts.TopLogprobs = int32(*topLogprobs)
 		}
-		if len(logitBias) > 0 {
+		if bias := mergeLogitBias(c.LogitBias, logitBias); len(bias) > 0 {
 			// Serialize logit_bias map to JSON string for proto
-			logitBiasJSON, err := json.Marshal(logitBias)
+			logitBiasJSON, err := json.Marshal(bias)
 			if err == nil {
 				opts.LogitBias = string(logitBiasJSON)
 			}

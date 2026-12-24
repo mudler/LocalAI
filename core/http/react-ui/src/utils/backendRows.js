@@ -67,3 +67,9 @@ export function versionLabel(version) {
   if (!v) return ''
   return /^v/i.test(v) ? v : `v${v}`
 }
+
+// The name shown next to a backend id, empty for a backend that is shown by its
+// id alone. The id stays the value of every link and request.
+export function backendDisplayName(id) {
+  return id === 'llama-cpp' || id === 'llama-cpp-development' ? 'oh-my-llama.cpp' : ''
+}

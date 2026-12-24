@@ -879,7 +879,7 @@ closely; on discrete-GPU nodes they can change independently.
 
 ### Windows workers
 
-A worker can run natively on Windows (amd64). It serves the llama.cpp backend, the only backend with a Windows build. A model that the scheduler places on a Windows worker and that needs another backend fails on that node with "this backend has no Windows build", so use node labels to keep such models on Linux or macOS workers. The worker reports the GPU and VRAM through `nvidia-smi` for NVIDIA GPUs and through DirectX (DXGI) and the "GPU Adapter Memory" performance counters for other GPUs. The frontend and the workers can run on different operating systems. To run the worker as a Windows service and for the other limits, see [Distributed mode and workers on Windows]({{% relref "/start/install/windows#distributed-mode-and-workers-on-windows" %}}).
+A worker can run natively on Windows (amd64). It serves the llama.cpp backend, the only backend with a Windows build that runs models itself. A model that the scheduler places on a Windows worker and that needs another backend fails on that node with "this backend has no Windows build", so use node labels to keep such models on Linux or macOS workers. The worker reports the GPU and VRAM through `nvidia-smi` for NVIDIA GPUs and through DirectX (DXGI) and the "GPU Adapter Memory" performance counters for other GPUs. The frontend and the workers can run on different operating systems. To run the worker as a Windows service and for the other limits, see [Distributed mode and workers on Windows]({{% relref "/start/install/windows#distributed-mode-and-workers-on-windows" %}}).
 
 ### CPU telemetry
 
@@ -1251,7 +1251,7 @@ The **Running models** view groups replicas by model. Its **View logs…** actio
 
 **Add a node** (`/app/nodes/add`) explains how a machine joins: a registered worker (by the server address or with a P2P invite) or a [model-split worker]({{% relref "/administration/p2p-model-split" %}}). Another LocalAI instance is not a node: add it as a remote and group it under [Federation]({{% relref "/administration/federation" %}}). It prints the command to run on the new machine with a **Copy** button, and updates the page when the machine appears. On a single-node install it starts with the command that turns distributed mode on.
 
-Open a worker for node-scoped work. The **Backends** tab has update and delete, the **Logs** tab and the menu of a running model open the logs of a replica, the menu also unloads it, and the **Settings** tab holds the replica capacity and the labels. **Drain** shows what the drain would change before it does anything; **Remove** asks for the name of the node. **Update** in the **Backends** tab is offered only for a backend that has a newer version on this node, and asks first like the bulk button. A node that stopped answering says so, shows what its loss changes and dims the last figures it reported.
+Open a worker for node-scoped work. The **Backends** tab has update and delete, the **Logs** tab and the menu of a running model open the logs of a replica, the menu also unloads it from this worker or stops it on every worker, and the **Settings** tab holds the replica capacity and the labels. **Drain** shows what the drain would change before it does anything; **Remove** asks for the name of the node. **Update** in the **Backends** tab is offered only for a backend that has a newer version on this node, and asks first like the bulk button. A node that stopped answering says so, shows what its loss changes and dims the last figures it reported.
 
 The "what happens if I drain this node" list is a preview worked out in the browser from the node list, the loaded replicas and the placement rules. The server does not compute it, and the scheduler also weighs free memory and disk when it loads a model, so the preview never claims a model will fit.
 
@@ -1315,6 +1315,8 @@ Used by the WebUI and admin API consumers. Requires admin authentication.
 The **Nodes** page reads `GET /api/nodes` every five seconds and renders 50 workers at a time. Bulk drain, resume and remove run with bounded concurrency, so the page stays usable for fleets with thousands of registrations. Selecting the visible page or a group does not discard selections elsewhere; selections are removed only when a later poll confirms the worker no longer exists.
 
 The list never fetches backend inventory, and the **Running models** and **Map** views stay lazy: the first use of either makes one controller database request that is kept until the page is left. A node's backends are read only when its page opens.
+
+On the Workers pages, on **Placement** and on **This machine**, a model name opens the model's page and a worker name opens the worker's page. The menu of a model row also opens its configuration editor.
 
 Use a model row's actions menu in **Running models** to stop that model across the fleet. LocalAI sends one controller shutdown request for the model, which stops all loaded placements; the browser does not contact workers individually. The view refreshes the running-model inventory after both successful and failed shutdown attempts because a failed request can still have stopped some replicas.
 
@@ -1488,7 +1490,7 @@ Some settings stay with each frontend, in its own `runtime_settings.json`, becau
   - When the file of the frontend holds a stricter value than the store, the stricter value is stored, so an upgrade never loosens a frontend.
   - The API keys are not tightened this way: a stored list can lack a key because an administrator removed it, so a file never adds keys to a stored list. Two different API key lists are not merged; the stored list wins and the log names `api_keys`. Check the API keys after the upgrade.
 
-  The security settings and their strict values are `api_keys` (a list over no list), `cors` on (only the origins of `cors_allow_origins`), `chats_host_exec` (`off`, then empty, then `ask`, then `on`: empty is `off` with accounts and `ask` without), `chats_egress_ceiling` and `chats_egress_default` (`off` or empty, then `registries`, then `all`), `csrf` `false` (the field holds "disable CSRF", so `false` keeps the protection on), `p2p_mode` (`off`, then `connect`, then `share`), `p2p_public_dht` off, and off for `chats_egress_allow_private`, `chats_web_allow_private`, `mcp_connectors_allow_private`, `chats_localai_admin`, `client_jobs_allow_all_tools`, `automations_skip_approvals`, `plugins_user_installs`, `shared_pages_enabled` and `user_page_shares_enabled`.
+  The security settings and their strict values are `api_keys` (a list over no list), `cors` on (only the origins of `cors_allow_origins`), `chats_host_exec` (`off`, then empty, then `ask`, then `on`: empty is `off` with accounts and `ask` without), `chats_egress_ceiling` and `chats_egress_default` (`off` or empty, then `registries`, then `all`), `csrf` `false` (the field holds "disable CSRF", so `false` keeps the protection on), `p2p_mode` (`off`, then `connect`, then `share`), `p2p_public_dht` off, and off for `chats_egress_allow_private`, `chats_web_allow_private`, `mcp_connectors_allow_private`, `chats_localai_admin`, `client_jobs_allow_all_tools`, `chat_trace_capture`, `automations_skip_approvals`, `plugins_user_installs`, `shared_pages_enabled` and `user_page_shares_enabled`.
 
   Some other settings guard the instance too but have no order: `cors_allow_origins`, `galleries`, `backend_galleries`, `official_libraries`, `chats_web_ports`, `chats_egress_ports`, `chats_egress_extra_registries`, `chats_egress_allowed_hosts`, `chats_tool_providers`, `plugins_model_tiers`, `incognito` and `incognito_max_level`. For these the stored value wins at the upgrade, like for any other setting, and the log names the keys where a frontend's file differs. Check them after the upgrade.
 - **Precedence.** In standalone mode the environment and the flags win over `runtime_settings.json`. In distributed mode they do not win over the cluster settings: the environment of a frontend adds the keys that the store does not hold yet, when the frontend starts, and for a key the store holds the stored value applies. A key that the store does not hold takes the value of the environment, of a flag or the default, never the value of `runtime_settings.json`. One exception keeps a frontend from being loosened: a security setting that the environment or a flag sets to a stricter value keeps that value on that frontend, whatever the cluster says. This also holds for a value equal to the default, for example `LOCALAI_P2P_MODE=off` or `LOCALAI_DISABLE_CSRF=false`. The flags and variables that count are `--cors`, `--disable-csrf`, `--p2p-mode`, `--chats-host-exec`, `--automations-skip-approvals`, `--disable-shared-pages`, `--disable-user-page-shares` and `--disable-local-ai-assistant`, and their variables. Edits of the cluster keys in `runtime_settings.json` are ignored in distributed mode. Single mode is unchanged.
@@ -2040,7 +2042,9 @@ engine_args:
 
 ## ds4 Layer-Split Distributed Inference
 
-The ds4 backend (DeepSeek V4 Flash) supports **layer-parallel** distributed inference: a single model that is too large for one machine is split by transformer layer across several machines. Each machine must have the GGUF present locally, but loads **only its own slice** of the layers. This lets you run a model whose weights exceed any single host's memory.
+The ds4 backend (see [the ds4 backend]({{%relref "/models/engines/ds4" %}}) for the model families) supports **layer-parallel** distributed inference: a single model that is too large for one machine is split by transformer layer across several machines. Each machine must have the GGUF present locally, but loads **only its own slice** of the layers. This lets you run a model whose weights exceed any single host's memory.
+
+Layer split is not available for DeepSeek V4.1 (upstream has not implemented pipeline execution for it). Every machine must run the same ds4 backend version: upstream asks for the same commit on every peer, and the coordinator and each worker are separate backend installs.
 
 This is **not** routed through the SmartRouter: it is a model-internal split, configured manually (Phase 1). It is unrelated to the NATS/PostgreSQL distributed mode described above.
 
@@ -2050,7 +2054,7 @@ This is **not** routed through the SmartRouter: it is a model-internal split, co
 
 ds4 uses a **coordinator/worker** split:
 
-- The **coordinator** owns tokenization, sampling, the prompt, and a low layer range (e.g. `0:19`). It is LocalAI's ds4 backend and **listens** on a host/port. Workers dial into it.
+- The **coordinator** owns tokenization, sampling, the prompt, and a low layer range (e.g. `0:19`). It is the `ds4-server` that LocalAI's ds4 backend runs, and it **listens** on a host/port. Workers dial into it.
 - One or more **workers** own higher layer ranges (e.g. `20:output`). Each worker loads only its slice and **dials the coordinator** to register the range it can serve. The last worker normally owns the output head.
 - Activations flow through the connected slices and back to the coordinator. The route is "ready" only once the coordinator plus all connected workers cover every layer.
 
@@ -2072,8 +2076,8 @@ options:
 | Option | Meaning |
 |--------|---------|
 | `ds4_role:coordinator` | Enables distributed coordinator mode. Without `ds4_role`, the backend behaves as a normal single-node ds4 model. |
-| `ds4_layers:0:19` | The coordinator's own layer slice (inclusive). |
-| `ds4_listen:0.0.0.0:1234` | Address that workers dial into. |
+| `ds4_layers:0:19` | The coordinator's own layer slice (inclusive). Required with `ds4_role:coordinator`. |
+| `ds4_listen:0.0.0.0:1234` | Address that workers dial into. Required with `ds4_role:coordinator`. |
 | `ds4_route_timeout:60` | Optional. Seconds the coordinator waits for the worker route to form before returning an error on a request. Defaults to 60. |
 
 {{% callout style="warning" %}}
@@ -2094,7 +2098,7 @@ local-ai worker ds4-distributed -- \
   --coordinator <coordinator-host> 1234
 ```
 
-`local-ai worker ds4-distributed` resolves the ds4 backend and execs the packaged `ds4-worker` binary, passing everything after `--` straight through.
+`local-ai worker ds4-distributed` resolves the ds4 backend and execs the packaged `ds4-worker`, a link to upstream's `ds4` command line tool, passing everything after `--` straight through.
 
 ### Layer-range semantics
 
@@ -2129,7 +2133,7 @@ local-ai worker \
 
 ## Model Scheduling
 
-Model scheduling controls where models are placed and how many replicas are maintained. In the React WebUI it has its own page, **Placement** (**Admin → Cluster → Placement**, the **Rules** view, at `/app/scheduling`). Each rule is written as a sentence, shows the nodes the model is loaded on now, and opens in a side sheet that previews which nodes the draft rule could use. The preview is worked out in the browser from the node list and labels; the scheduler also checks free memory and disk when it loads a model. A deleted rule can be taken back for a few seconds. A rule combines two optional features:
+Model scheduling controls where models are placed and how many replicas are maintained. In the React WebUI it has its own page, **Placement** (**Admin → Cluster → Placement**, the **Rules** view, at `/app/scheduling`). Each rule is written as a sentence, shows the nodes the model is loaded on now, and opens in a side sheet that previews which nodes the draft rule could use. The preview is worked out in the browser from the node list and labels; the scheduler also checks free memory and disk when it loads a model. The menu of a rule opens the model's page or its configuration editor, shows the logs, stops the model and deletes the rule. A deleted rule can be taken back for a few seconds. The address `/app/scheduling?rule=<model>` opens the rule of a model, or a new rule for a model that has none. A rule combines two optional features:
 
 ### Node Selectors
 

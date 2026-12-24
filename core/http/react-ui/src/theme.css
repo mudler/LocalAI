@@ -106,7 +106,7 @@
   --shadow-md: var(--dk-shadow-float);
   --shadow-lg: var(--dk-shadow-float);
   --shadow-glow: var(--dk-shadow-float);
-  --shadow-sidebar: none;
+  --shadow-sidebar: 4px 0 18px rgb(var(--dk-shadow-tint) / calc(.09 * var(--dk-shadow-k, 1)));
 
   --shadow-inset-top: inset 0 0 0 0 transparent;
   --shadow-inset-hi: inset 0 0 0 0 transparent;
@@ -124,10 +124,10 @@
   --dur-slow: 280ms;     /* side panes, sheets, sidebar collapse */
   --dur-page: 180ms;     /* route cross-fade */
   --dur-glide: 360ms;    /* a part that travels to its place on the next page */
-  --ease-out: cubic-bezier(0.25, 1, 0.5, 1);         /* default enter */
-  --ease-out-strong: cubic-bezier(0.16, 1, 0.3, 1);  /* panes, sheets */
-  --ease-in: cubic-bezier(0.5, 0, 0.75, 0);          /* exits */
-  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);     /* progress, reorder */
+  --ease-out: cubic-bezier(0.22, 0.61, 0.36, 1);         /* default enter */
+  --ease-out-strong: cubic-bezier(0.2, 0.7, 0.3, 1);  /* panes, sheets */
+  --ease-in: cubic-bezier(0.4, 0, 0.8, 0.5);          /* exits */
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);     /* sidebar, progress, reorder */
 
   --duration-fast: var(--dur-fast);
   --duration-normal: var(--dur-base);

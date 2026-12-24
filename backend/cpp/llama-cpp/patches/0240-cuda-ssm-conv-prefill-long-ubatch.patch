@@ -1,0 +1,37 @@
+Upstream-PR: none (LocalAI performance fix, extends 0109 and 0140)
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+CUDA: fuse the prefill convolution for ubatches of up to 16,384 tokens.
+
+The fused prefill convolution of 0109 and 0140 took 512 to 2,048 tokens per
+sequence, the size of the default ubatch. A longer ubatch ran the unfused
+graph: a copy that joins the history and the projection, the slow long-token
+convolution and the SiLU. On a 16,384-token prompt that was 300 ms more per
+prompt than the fused kernel, and it cancelled most of the gain a longer
+ubatch gives to the expert matmuls. The tile kernel does not depend on the
+length of the batch: every tile reads its three window columns from the
+projection, and only tile 0 touches the state or the history. The limit is
+now 16,384 tokens. The arithmetic is unchanged, so the output is identical.
+Ubatches of 2,048 tokens or fewer run as before.
+
+diff -ruN a/ggml/src/ggml-cuda/localai-ssm-conv-prefill.cuh b/ggml/src/ggml-cuda/localai-ssm-conv-prefill.cuh
+--- a/ggml/src/ggml-cuda/localai-ssm-conv-prefill.cuh
++++ b/ggml/src/ggml-cuda/localai-ssm-conv-prefill.cuh
+@@ -23,7 +23,7 @@
+     return tokens >= 128 && tokens <= 2048 && seqs >= 1 && seqs <= 2 && x->ne[0] == channels && x->ne[3] == 1 &&
+            x->nb[1] == channels*sizeof(float) &&
+ #else
+-    return tokens >= 512 && tokens <= 2048 && seqs >= 1 && seqs <= 4 && x->ne[0] == channels && x->ne[3] == 1 &&
++    return tokens >= 512 && tokens <= 16384 && seqs >= 1 && seqs <= 4 && x->ne[0] == channels && x->ne[3] == 1 &&
+            (x->nb[1] == channels*sizeof(float) || x->nb[1] == 12288*sizeof(float)) &&
+ #endif
+            (seqs == 1 || x->nb[2] == x->nb[1]*tokens) && store->nb[1] == 3*channels*sizeof(float) &&
+@@ -48,7 +48,7 @@
+     return tokens >= 128 && tokens <= 2048 && seqs >= 1 && seqs <= 2 && x->ne[0] == channels && x->ne[3] == 1 &&
+            x->nb[1] == channels*sizeof(float) &&
+ #else
+-    return tokens >= 512 && tokens <= 2048 && seqs >= 1 && seqs <= 4 && x->ne[0] == channels && x->ne[3] == 1 &&
++    return tokens >= 512 && tokens <= 16384 && seqs >= 1 && seqs <= 4 && x->ne[0] == channels && x->ne[3] == 1 &&
+            (x->nb[1] == channels*sizeof(float) || x->nb[1] == 12288*sizeof(float)) &&
+ #endif
+            hist_enabled() && n_dst >= 1 && n_dst <= tokens && hist->ne[0] == channels &&

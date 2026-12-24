@@ -130,7 +130,7 @@ export function useWorkspace({ type, entries }) {
   // state; `changes` is computed from what the form holds now.
   const begin = useCallback((values) => {
     setBase(values)
-    composeRef.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' })
+    composeRef.current?.scrollIntoView?.({ block: 'start', behavior: globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
   }, [])
   const end = useCallback(() => setBase(null), [])
   const changes = useCallback((current, labels) => {

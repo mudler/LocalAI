@@ -16,8 +16,8 @@
     "modelsLoaded_one": "{{count}} মডেল লোড হয়েছে",
     "modelsLoaded_other": "{{count}} মডেলগুলো লোড হয়েছে",
     "noModelsLoaded": "কোনও মডেল লোড হয়নি",
-    "nodes_one": "{{count}} node",
-    "nodes_other": "{{count}} nodes",
+    "nodes_one": "{{count}} নোড",
+    "nodes_other": "{{count}} নোড",
     "loadedLabel": "লোড হয়েছে",
     "nodesLabel": "নোডসমূহ"
   },
@@ -29,7 +29,7 @@
     "dismiss": "বাতিল করুন",
     "noModel": "প্রথমে একটি চ্যাট মডেল নির্বাচন করুন।",
     "startFailed": "অ্যাসিস্ট্যান্ট চ্যাট শুরু করা যায়নি: {{message}}",
-    "chatTitle": "{{appName}} Assistant"
+    "chatTitle": "{{appName}} অ্যাসিস্ট্যান্ট"
   },
   "input": {
     "placeholder": "বার্তা...",
@@ -54,7 +54,7 @@
     "dictateEmpty": "কোনও বক্তৃতা স্বীকৃত হয়নি।",
     "dictateFailed": "ট্রান্সক্রিপশন ব্যর্থ হয়েছে: {{error}}",
     "dictateNoMic": "মাইক্রোফোন উপলব্ধ নেই: {{error}}",
-    "pdfScannedAsImages": "{{name}} has no text layer (scan). Attached {{count}} of {{total}} pages as images for a vision model."
+    "pdfScannedAsImages": "{{name}} এর কোনো টেক্সট লেয়ার নেই (স্ক্যান)। ভিশন মডেলের জন্য {{total}} পৃষ্ঠার মধ্যে {{count}} পৃষ্ঠা ইমেজ হিসেবে সংযুক্ত।"
   },
   "quickLinks": {
     "manageByChat": "চ্যাটের মাধ্যমে পরিচালনা করুন",
@@ -129,7 +129,7 @@
     "cluster": "আপনার ক্লাস্টারের সেরা মেশিনের জন্য মাপকৃত।",
     "nothingFits": "সুপারিশকৃত কোনো মডেলই এই মেশিনের সাথে খাপ খায় না। এটি সবচেয়ে ছোট; এটি ধীরে চলতে পারে বা লোড করতে ব্যর্থ হতে পারে।",
     "facts": {
-      "size": "{{size}} download",
+      "size": "{{size}} ডাউনলোড",
       "window": "{{window}} প্রসঙ্গ",
       "memory": "প্রায় {{memory}} ব্যবহারে"
     },
@@ -151,7 +151,7 @@
   },
   "connect": {
     "title": "একটি এন্ডপয়েন্ট, প্রতিটি API",
-    "subtitle": "{{appName}} serves its own full API — image & video generation, depth, object detection, reranking, audio, face & voice recognition, and realtime voice over WebRTC and WebSocket. On top of that, a drop-in compatibility layer lets any app built for OpenAI, Anthropic, Ollama or OpenAI Responses talk to it unchanged.",
+    "subtitle": "{{appName}} তার নিজস্ব সম্পূর্ণ API সরবরাহ করে — ইমেজ ও ভিডিও জেনারেশন, ডেপথ, অবজেক্ট ডিটেকশন, রির্যাঙ্কিং, অডিও, ফেস ও ভয়েস রিকগনিশন, এবং WebRTC ও WebSocket দিয়ে রিয়েলটাইম ভয়েস। এছাড়াও, একটি ড্রপ-ইন কম্প্যাটিবিলিটি লেয়ার যেকোনো OpenAI, Anthropic, Ollama বা OpenAI Responses এর জন্য তৈরি অ্যাপের সাথে পরিবর্তন না করেই কথা বলতে দেয়।",
     "nativeTitle": "স্থানীয় API",
     "compatTitle": "ড্রপ-ইন সামঞ্জস্যতা",
     "apiReference": "পূর্ণ API রেফারেন্স",
@@ -173,8 +173,8 @@
       "week": "এই সপ্তাহের শুরুতে",
       "older": "বয়স্ক"
     },
-    "messages_one": "{{count}} message",
-    "messages_other": "{{count}} messages",
+    "messages_one": "{{count}} বার্তা",
+    "messages_other": "{{count}} বার্তা",
     "delete": "আলোচনা মুছুন",
     "deleteNamed": "আলোচনা মুছুন: {{title}}",
     "deleted": "মুছে ফেলা \"{{title}}\"",
@@ -274,7 +274,7 @@
       "desc": "আপনার সংরক্ষিত এজেন্ট, ট্রিগার এবং দক্ষতা"
     },
     "mcp": {
-      "label": "MCP connectors",
+      "label": "MCP কানেক্টর",
       "desc": "MCP সার্ভারগুলো আপনার চ্যাটের জন্য ব্যবহার করতে পারে"
     },
     "memory": {
@@ -299,7 +299,7 @@
     "nodesLabel": "নোডসমূহ",
     "progress": "{{name}}-এর অগ্রগতি",
     "staging": "স্টেজিং {{name}}",
-    "stagingTo": "to {{node}}",
+    "stagingTo": "{{node}} এ",
     "failed": "মঞ্চস্থ করা যায়নি",
     "firstRun": "কোনও মডেল চলছে না। একবার লোড হলে এখানে মেমোরির ব্যবহার দেখানো হবে।",
     "allNodes": "সব নোড",

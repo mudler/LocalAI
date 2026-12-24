@@ -197,7 +197,7 @@ In the chat:
   that is not a working file. A working file never opens it by itself.
 - **The chips under the answer** name only what the chat made for you. An
   image the answer does not show itself also appears above the chips as a
-  thumbnail that opens the pane.
+  thumbnail that opens the file viewer.
 - **Images and links in an answer** that name a file of the chat, by its path in
   the sandbox, by its path in your files (a folder name with spaces is fine) or
   by its name, show the file in the message. A link to a file opens it in the

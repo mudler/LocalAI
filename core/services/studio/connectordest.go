@@ -358,6 +358,12 @@ func reportsApart(taken []store.Pending, bySender bool) (keep []store.Pending, w
 	return keep, wait
 }
 
+// isReport says that a waiting message is the report of a sub-agent. No person
+// wrote it, so a turn that reads it counts as one that started by itself.
+func isReport(t store.Pending) bool {
+	return t.Sender == nil && !t.Typed && strings.HasPrefix(t.Text, subAgentFinishedPrefix)
+}
+
 // fromPerson says that a waiting message was written by a person of a messaging
 // app, or typed by the owner.
 func fromPerson(t store.Pending) bool { return t.Sender != nil || t.Typed }

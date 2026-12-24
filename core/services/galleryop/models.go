@@ -461,6 +461,21 @@ type galleryModel struct {
 	Variant string `json:"variant,omitempty" yaml:"variant,omitempty"`
 }
 
+// localConfigPresent reports whether a model of that name is already configured
+// in the models directory. ExistsInModelPath answers for a file of exactly that
+// name; a config is the name plus a YAML extension (or a directory holding one).
+func localConfigPresent(modelLoader *model.ModelLoader, name string) bool {
+	if modelLoader == nil || name == "" {
+		return false
+	}
+	for _, candidate := range []string{name, name + ".yaml", name + ".yml", filepath.Join(name, name+".yaml")} {
+		if modelLoader.ExistsInModelPath(candidate) {
+			return true
+		}
+	}
+	return false
+}
+
 func processRequests(systemState *system.SystemState, modelLoader *model.ModelLoader, enforceScan, automaticallyInstallBackend bool, galleries []config.Gallery, backendGalleries []config.Gallery, requests []galleryModel, requireBackendIntegrity bool, options ...gallery.InstallOption) error {
 	ctx := context.Background()
 	var err error
@@ -479,6 +494,15 @@ func processRequests(systemState *system.SystemState, modelLoader *model.ModelLo
 			}
 			err = gallery.InstallModelFromGallery(
 				ctx, galleries, backendGalleries, systemState, modelLoader, r.ID, r.GalleryModel, utils.DisplayDownloadFunction, enforceScan, automaticallyInstallBackend, requireBackendIntegrity, requestOptions...)
+			// PRELOAD_MODELS also names models configured locally (a hand-
+			// written config, a backend that has no gallery entry). The gallery
+			// is asked first, so an installed gallery model still gets missing
+			// files and backends back. Only a name the gallery does not know is
+			// left to the loader.
+			if r.Variant == "" && errors.Is(err, gallery.ErrModelNotFound) && localConfigPresent(modelLoader, r.ID) {
+				xlog.Debug("Preload: not in a gallery and already configured, nothing to install", "model", r.ID)
+				err = nil
+			}
 		}
 	}
 	return err

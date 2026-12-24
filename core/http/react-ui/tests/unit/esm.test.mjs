@@ -213,6 +213,9 @@ test('sdk: layers are host wrappers with a bounded spec', () => {
   assert.equal(events.layers[0][1].title.length, 200)
   assert.equal(typeof handle.close, 'function')
   assert.throws(() => sdk.layers.openDialog({ title: 'x' }), /render/)
+  sdk.layers.openDialog({ render: () => null, wide: true })
+  sdk.layers.openDialog({ render: () => null, wide: 'yes' })
+  assert.deepEqual(events.layers.slice(1).map(([kind, spec]) => [kind, spec.wide]), [['dialog', true], ['dialog', false]])
 })
 
 // ---- CSS ----------------------------------------------------------------

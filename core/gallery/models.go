@@ -433,7 +433,7 @@ func buildGalleryInstall(ctx context.Context, basePath string, parent, model *Ga
 
 	if len(model.URL) > 0 {
 		var err error
-		config, baseConfigSHA, err = galleryConfigWithHash(ctx, model.URL, basePath)
+		config, baseConfigSHA, err = fetchBaseConfig(ctx, model.URL, basePath)
 		if err != nil {
 			xlog.Error("failed to get gallery config for url", "error", err, "url", model.URL)
 			return nil, err
@@ -714,6 +714,12 @@ func planInstall(ctx context.Context, systemState *system.SystemState, nameOverr
 			if err := mergo.Merge(&configMap, configOverrides, mergo.WithOverride); err != nil {
 				return nil, err
 			}
+		}
+
+		// A config that LocalAI writes holds the backend id, so that an older
+		// release can read it.
+		if backend, ok := configMap["backend"].(string); ok {
+			configMap["backend"] = model.ResolveBrandName(backend)
 		}
 
 		// Marshal the merged map for typed validation and default application.

@@ -19,7 +19,7 @@ device. See backend/cpp/llama-cpp/PATCHES.md.
 
 diff --git a/ggml/src/ggml-cuda/localai-expert-prefetch.cuh b/ggml/src/ggml-cuda/localai-expert-prefetch.cuh
 new file mode 100644
-index 000000000..7adb369f7
+index 000000000..222016d26
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-expert-prefetch.cuh
 @@ -0,0 +1,77 @@
@@ -117,18 +117,18 @@ index 59c384add..ea1a99ae6 100644
      float tmp_gate[max_cols][rows_per_block] = {{0.0f}};
  
 diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
-index 43640365f..94748dc11 100644
+index 28bf6f404..6173b3bf2 100644
 --- a/ggml/src/ggml-cuda/localai-patch-report.cu
 +++ b/ggml/src/ggml-cuda/localai-patch-report.cu
-@@ -11,6 +11,7 @@
+@@ -12,6 +12,7 @@
  #include "localai-li-small-tile.cuh"     // 0096
  #include "localai-fa-ncols2.cuh"      // 0012
  #include "localai-pdl-stage.cuh"      // 0014
 +#include "localai-expert-prefetch.cuh" // 0120
  #include "localai-mmq-few-start.cuh"  // 0015
- #include "localai-mmvq-split-gate.cuh"   // 0024
- #include "localai-mmvq-small-k-limit.cuh" // 0025
-@@ -148,6 +149,10 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
+ #include "localai-mmq-group-policy.cuh" // 0106
+ #include "localai-mmq-fused-iq.cuh"   // 0092
+@@ -147,6 +148,10 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
              localai_report_switch(out, first, "localai_mmvq_geom",
                  info.devices[id].warp_size != 32 ? "not_used" : localai_mmvq_geom_enabled(id) ? "on" : "off");
  
@@ -140,10 +140,10 @@ index 43640365f..94748dc11 100644
              localai_report_switch(out, first, "localai_direct_pack",
                  !localai_direct_pack::supported(id) ? "not_used" : localai_direct_pack::enabled(id) ? "on" : "off");
 diff --git a/ggml/src/ggml-cuda/localai-pdl-stage.cuh b/ggml/src/ggml-cuda/localai-pdl-stage.cuh
-index aef4ea575..9b9001913 100644
+index 2c8946765..670a8dc23 100644
 --- a/ggml/src/ggml-cuda/localai-pdl-stage.cuh
 +++ b/ggml/src/ggml-cuda/localai-pdl-stage.cuh
-@@ -90,7 +90,7 @@ static __device__ __forceinline__ void localai_pdl_stage_mmvq(
+@@ -92,7 +92,7 @@ static __device__ __forceinline__ void localai_pdl_stage_mmvq(
  // the next kernel could write; the next kernel still waits for the completion of this one before it reads dst.
  static __device__ __forceinline__ void localai_pdl_stage_trigger(const int stage) {
  #if defined(GGML_CUDA_USE_PDL) && defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= GGML_CUDA_CC_HOPPER
@@ -153,18 +153,18 @@ index aef4ea575..9b9001913 100644
      }
  #else
 diff --git a/ggml/src/ggml-cuda/mmvq.cu b/ggml/src/ggml-cuda/mmvq.cu
-index 4d9ae470a..a0a62e9c7 100644
+index b08777e99..86bd8da98 100644
 --- a/ggml/src/ggml-cuda/mmvq.cu
 +++ b/ggml/src/ggml-cuda/mmvq.cu
-@@ -6,6 +6,7 @@
+@@ -13,6 +13,7 @@
  #include "localai-mmvq-small-k-limit.cuh" // LocalAI: inclusive small-k limit (0025)
  #include "localai-mmvq-split-gate.cuh" // LocalAI: separate gate loop for small k (0024)
  #include "localai-pdl-stage.cuh" // LocalAI: PDL weight staging (0014)
 +#include "localai-expert-prefetch.cuh" // LocalAI: L2 prefetch of the expert rows (0120)
  
+ #include <algorithm>
  #include <cstdint>
- #include <type_traits>
-@@ -872,6 +873,11 @@ static __global__ void mul_mat_vec_q(
+@@ -930,6 +931,11 @@ static __global__ void mul_mat_vec_q(
      const block_q8_1 * y = ((const block_q8_1 *) vy) + sample_y*stride_sample_y + channel_y*stride_channel_y;
      const int kbx_offset = sample_x*stride_sample_x + channel_x*stride_channel_x + row0*stride_row_x;
  
@@ -176,7 +176,7 @@ index 4d9ae470a..a0a62e9c7 100644
      for (int kbx = tid / (qi/vdr); kbx < blocks_per_row_x; kbx += blocks_per_iter) {
          const int kby = kbx * (qk/QK8_1); // y block index that aligns with kbx
  
-@@ -1105,6 +1111,11 @@ static __global__ void mul_mat_vec_q_moe(
+@@ -1181,6 +1187,11 @@ static __global__ void mul_mat_vec_q_moe(
      const block_q8_1 * y = ((const block_q8_1 *) vy) + channel_y*stride_channel_y + token_idx*stride_col_y;
      const int kbx_offset  = channel_x*stride_channel_x + row0*stride_row_x;
  
@@ -188,7 +188,7 @@ index 4d9ae470a..a0a62e9c7 100644
      // partial sum for each thread
      float tmp[c_rows_per_block] = {0.0f};
      float tmp_gate[c_rows_per_block] = {0.0f};
-@@ -1726,7 +1737,8 @@ void ggml_cuda_mul_mat_vec_q(
+@@ -1751,7 +1762,8 @@ void ggml_cuda_mul_mat_vec_q(
  
      // LocalAI: weights the kernel may read before the PDL wait (0014)
      fusion_local.localai_pdl_stage = (localai_pdl_stage_tensor(src0) ? LOCALAI_PDL_STAGE_X : 0) |

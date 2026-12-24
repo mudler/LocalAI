@@ -1,0 +1,150 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+CUDA: a prefill framework family for the shared-expert tail of a mixture-of-experts layer.
+
+SIGMOID of the per-token gate, MUL of the shared-expert output by it (a broadcast over the
+row), ADD of the routed-expert sum: out = moe + shexp*sigmoid(g). Qwen3.5-MoE, Qwen4 and
+the Qwen3-Next family end every MoE layer with it. Upstream fuses SIGMOID with MUL only
+when both have the same shape, so here it ran as three kernels with two intermediate
+tensors of the size of the batch. The family runs one kernel for the three nodes, 32 rows
+or more. Each element repeats the operations of op_sigmoid and of the two binary kernels
+with rounded multiply and add (no FMA contraction), so the result is bit-identical
+(test cases PF_SHEXP_TAIL and PF_SHEXP_TAIL_EXACT).
+
+Switch: LLAMA_LOCALAI_PREFILL_FUSION (model option localai_prefill_fusion), or
+LLAMA_LOCALAI_PF_SHEXP_TAIL=0/1 for one A/B run. See backend/cpp/llama-cpp/PATCHES.md.
+
+diff --git a/ggml/src/ggml-cuda/localai-pf-fam-shexp_tail.cu b/ggml/src/ggml-cuda/localai-pf-fam-shexp_tail.cu
+new file mode 100644
+index 0000000..c45b5bd
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-pf-fam-shexp_tail.cu
+@@ -0,0 +1,128 @@
++// LocalAI: the shared-expert tail of a mixture-of-experts layer (patch 0139), a family of the prefill framework.
++//
++// SIGMOID of the per-token gate [1, n_tokens], MUL of the shared-expert output [n_embd, n_tokens] by that gate (a
++// broadcast), ADD of the routed-expert sum [n_embd, n_tokens]: out = moe + shexp*sigmoid(g). Three launches and two
++// intermediate tensors become one kernel and no intermediate (Qwen3.5-MoE, Qwen4 and the Qwen3-Next family).
++//
++// EXACT: each element runs the same single-precision operations as the three upstream kernels, in the same order:
++// op_sigmoid (unary.cu), a rounded multiply, a rounded add. __fmul_rn and __fadd_rn stop the compiler from
++// contracting the multiply and the add into one FMA, which would change the last bit.
++
++#include "localai-pf.cuh"
++
++#include "common-launch.cuh"
++
++static_assert(LOCALAI_PF_API == 1, "localai-pf-fam-shexp_tail is written for API 1 of localai-pf.cuh");
++
++static constexpr int64_t PF_SHEXP_TAIL_MIN_ROWS = 32; // prompt batches; a decode batch is launch bound either way
++
++static __global__ void localai_pf_shexp_tail(const float4 * moe, const float4 * shexp, const float * gate, float4 * dst,
++        const int64_t n4, const int64_t n4_row) {
++    ggml_cuda_pdl_lc();
++    const int64_t i = (int64_t) blockIdx.x*blockDim.x + threadIdx.x;
++    ggml_cuda_pdl_sync();
++    if (i >= n4) {
++        return;
++    }
++    const float g = gate[i / n4_row];
++    const float s = 1.0f / (1.0f + expf(-g)); // op_sigmoid
++    const float4 a = moe[i];
++    const float4 b = shexp[i];
++    float4 r;
++    r.x = __fadd_rn(a.x, __fmul_rn(b.x, s));
++    r.y = __fadd_rn(a.y, __fmul_rn(b.y, s));
++    r.z = __fadd_rn(a.z, __fmul_rn(b.z, s));
++    r.w = __fadd_rn(a.w, __fmul_rn(b.w, s));
++    dst[i] = r;
++}
++
++struct pf_shexp_tail_args {
++    const ggml_tensor * sig;
++    const ggml_tensor * mul;
++    const ggml_tensor * add;
++    const ggml_tensor * moe;
++    const ggml_tensor * shexp;
++};
++
++static bool pf_shexp_tail_shape(const ggml_cgraph * cgraph, const int i, pf_shexp_tail_args & a) {
++    if (i + 2 >= cgraph->n_nodes) {
++        return false;
++    }
++    const ggml_tensor * sig = cgraph->nodes[i];
++    const ggml_tensor * mul = cgraph->nodes[i + 1];
++    const ggml_tensor * add = cgraph->nodes[i + 2];
++    if (sig->op != GGML_OP_UNARY || ggml_get_unary_op(sig) != GGML_UNARY_OP_SIGMOID || mul->op != GGML_OP_MUL || add->op != GGML_OP_ADD ||
++            (mul->src[0] != sig && mul->src[1] != sig) || (add->src[0] != mul && add->src[1] != mul)) {
++        return false;
++    }
++    // ggml_can_fuse wants one shape for the whole run; here the gate is [1, n_tokens], so test what it tests by hand:
++    // the nodes are computed, and the sigmoid and the product have no other reader and are not outputs or views
++    if ((sig->flags & GGML_TENSOR_FLAG_COMPUTE) == 0 || (mul->flags & GGML_TENSOR_FLAG_COMPUTE) == 0 || (add->flags & GGML_TENSOR_FLAG_COMPUTE) == 0 ||
++            !ggml_node_has_n_uses(cgraph, i, 1) || !ggml_node_has_n_uses(cgraph, i + 1, 1)) {
++        return false;
++    }
++    const ggml_tensor * shexp = mul->src[0] == sig ? mul->src[1] : mul->src[0];
++    const ggml_tensor * moe   = add->src[0] == mul ? add->src[1] : add->src[0];
++    const ggml_tensor * g     = sig->src[0];
++    const int64_t n_embd = shexp->ne[0];
++    const int64_t n_rows = shexp->ne[1];
++    if (sig->type != GGML_TYPE_F32 || g->type != GGML_TYPE_F32 || shexp->type != GGML_TYPE_F32 || moe->type != GGML_TYPE_F32 ||
++            mul->type != GGML_TYPE_F32 || add->type != GGML_TYPE_F32 ||
++            shexp->ne[2] != 1 || shexp->ne[3] != 1 || n_embd % 4 != 0 || n_rows < PF_SHEXP_TAIL_MIN_ROWS ||
++            g->ne[0] != 1 || g->ne[1] != n_rows || g->ne[2] != 1 || g->ne[3] != 1 || !ggml_is_contiguous(g) || g->nb[1] != sizeof(float) ||
++            !ggml_is_contiguous(shexp) || !ggml_is_contiguous(moe) || !ggml_is_contiguous(add) ||
++            !ggml_are_same_shape(moe, shexp) || !ggml_are_same_shape(add, shexp) ||
++            (uintptr_t) moe->data % 16 != 0 || (uintptr_t) shexp->data % 16 != 0 || (uintptr_t) add->data % 16 != 0) {
++        return false;
++    }
++    // the outputs of the three nodes and the inputs of the run must not share memory the fused kernel would write before it reads
++    if (add->data == shexp->data || add->data == g->data) {
++        return false;
++    }
++    a = { sig, mul, add, moe, shexp };
++    return true;
++}
++
++static bool pf_shexp_tail_device_ok(const int cc) {
++    return GGML_CUDA_CC_IS_NVIDIA(cc);
++}
++
++static bool pf_shexp_tail_match(const ggml_cgraph * cgraph, const int i, const int cc, localai_pf_plan * plan) {
++    GGML_UNUSED(cc);
++    pf_shexp_tail_args a;
++    if (!pf_shexp_tail_shape(cgraph, i, a)) {
++        return false;
++    }
++    plan->nodes = 3;
++    return true;
++}
++
++static int pf_shexp_tail_launch(ggml_backend_cuda_context & ctx, ggml_cgraph * cgraph, const int i, const localai_pf_plan & plan, void * image) {
++    GGML_UNUSED(plan);
++    GGML_UNUSED(image);
++    pf_shexp_tail_args a;
++    if (!pf_shexp_tail_shape(cgraph, i, a)) {
++        return -1;
++    }
++    const int64_t n4_row = a.shexp->ne[0] / 4;
++    const int64_t n4     = n4_row * a.shexp->ne[1];
++    const int     block  = 256;
++    const ggml_cuda_kernel_launch_params params(dim3((unsigned) ((n4 + block - 1) / block), 1, 1), dim3(block, 1, 1), 0, ctx.stream());
++    ggml_cuda_kernel_launch(localai_pf_shexp_tail, params, (const float4 *) a.moe->data, (const float4 *) a.shexp->data,
++        (const float *) a.sig->src[0]->data, (float4 *) a.add->data, n4, n4_row);
++    CUDA_CHECK(cudaGetLastError());
++    return 2;
++}
++
++void localai_pf_family_shexp_tail(void) {
++    localai_pf_family f = {};
++    f.name      = "shexp_tail";
++    f.anchor    = GGML_OP_UNARY;
++    f.cls       = LOCALAI_PF_EXACT;
++    f.sw        = { nullptr, nullptr, /*auto_on =*/ true };
++    f.priority  = 0;
++    f.device_ok = pf_shexp_tail_device_ok;
++    f.match     = pf_shexp_tail_match;
++    f.launch    = pf_shexp_tail_launch;
++    localai_pf_register(f);
++}

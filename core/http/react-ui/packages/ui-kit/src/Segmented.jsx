@@ -19,7 +19,8 @@ import { radioKeyTarget, radioTabStop } from './segmentedModel.js'
 //   fit         keep one row on a narrow screen: the first label wraps inside
 //               its own button, the others keep one line. For a long first
 //               choice beside short ones ("Automatic: on for this GPU", On,
-//               Off). Where the row fits, it looks the same as without.
+//               Off). Where the row fits, it looks the same as without. A row
+//               that cannot fit even so moves buttons to a second line.
 //
 // Each button carries its id in data-filter, so a spec can press it.
 export default function Segmented({ options, value, onChange, label, labelledBy, mode = 'filter', fit = false, className = '', testId, itemTestId }) {

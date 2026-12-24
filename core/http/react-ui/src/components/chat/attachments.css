@@ -95,6 +95,10 @@ button.cx-att__open:hover .cx-att__name { color: var(--dk-text); text-decoration
 .cx-att__act:hover { background: var(--dk-hover); color: var(--dk-text); }
 .cx-att__act .lai-icon { width: 14px; height: 14px; }
 
+/* A picture about to be sent, or already sent, is shown, not only named. */
+.cx-att--image .cx-att__thumb { width: 40px; height: 40px; border-radius: var(--r-sm); }
+.cx-att--image .cx-att__open { padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-1); }
+
 /* A file that is gone: muted, dashed, no link. */
 .cx-msg .cx-att--missing,
 .cx-att--missing {

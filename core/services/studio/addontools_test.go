@@ -28,7 +28,9 @@ type fakeAddons struct {
 	// bindings holds, for each call, the binding the host named in the
 	// context of the call ("" when it named none).
 	bindings []string
-	err      error
+	// requesters is who the host said asked, for each call that said.
+	requesters []contract.Requester
+	err        error
 	// userSettings are the per-person settings the add-ons declare.
 	userSettings []studio.AddonUserSettingSet
 	settingsErr  error
@@ -151,6 +153,9 @@ func (f *fakeAddons) Call(ctx context.Context, user, conv, name string, args jso
 	defer f.mu.Unlock()
 	f.calls = append(f.calls, fmt.Sprintf("%s|%s|%s|%s", user, conv, name, args))
 	f.bindings = append(f.bindings, gateway.ConnectionOverride(ctx))
+	if r, ok := contract.RequesterFrom(ctx); ok {
+		f.requesters = append(f.requesters, r)
+	}
 	if f.held != nil && name == f.heldTool {
 		h := *f.held
 		if f.heldSeq {

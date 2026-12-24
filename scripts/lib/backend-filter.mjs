@@ -98,6 +98,13 @@ const DARWIN_BESPOKE_BUILDERS = new Set([
 const isDarwinGenericGo = item =>
   !!item.lang && !DARWIN_BESPOKE_BUILDERS.has(item.backend);
 
+// Of the bespoke Darwin builders, those whose script builds a Go backend:
+// scripts/build/ds4-darwin.sh builds backend/go/ds4 next to upstream's
+// programs.
+const DARWIN_BESPOKE_GO = new Set(["ds4"]);
+const isDarwinGo = item =>
+  isDarwinGenericGo(item) || DARWIN_BESPOKE_GO.has(item.backend);
+
 // backend_build_windows.yml builds llama-cpp through
 // `make backends/llama-cpp-windows` -> scripts/build/llama-cpp-windows.sh; every
 // other Windows entry is a pure-Go backend built by
@@ -122,14 +129,15 @@ const always = () => true;
 //   go list -deps ./backend/go/... | grep LocalAI/pkg
 //
 // returns exactly pkg/audio, pkg/grpc (+ base, grpcerrors, proto), pkg/httpclient,
-// pkg/sound, pkg/store and pkg/utils — identical for GOOS/GOARCH in
-// {linux,darwin} x {amd64,arm64}, so one list covers both matrices. Notably
+// pkg/openaicompat, pkg/sidecar, pkg/sound, pkg/store and pkg/utils — identical
+// for GOOS/GOARCH in {linux,darwin} x {amd64,arm64}, so one list covers both
+// matrices. Notably
 // absent: pkg/model, pkg/downloader, pkg/functions and the other ~21 pkg
 // subtrees, which are core-server-only.
 //
 // Enumerating rather than taking all of pkg/ is the whole point. All of pkg/
 // changes in ~8.6% of commits and would fire a 199-entry Go matrix that often;
-// these six subtrees change in 2.0%, which is the same order as the already
+// these subtrees change in about 2%, which is the same order as the already
 // accepted scripts/build/ rule (1.9%). If the enumeration ever drifts from the
 // `go list` output the tests pin both directions — a listed subtree must
 // trigger, an unlisted one must not.
@@ -137,6 +145,8 @@ const GO_BACKEND_PKG_PREFIXES = [
   "pkg/audio/",
   "pkg/grpc/", // covers base/, grpcerrors/ and the generated proto/
   "pkg/httpclient/",
+  "pkg/openaicompat/",
+  "pkg/sidecar/",
   "pkg/sound/",
   "pkg/store/",
   "pkg/utils/",
@@ -315,19 +325,18 @@ export const SHARED_BUILD_INPUTS = [
     // `_test.go` files never reach a binary, same carve-out as the
     // `*_test.sh` one on the scripts/build/ catch-all below.
     //
-    // Darwin's bespoke builders (llama-cpp, ds4, privacy-filter) carry
+    // Darwin's bespoke builders (llama-cpp, privacy-filter, audio-cpp) carry
     // lang=go for runner selection only — their sources are C++ and link no
-    // Go, so isDarwinGenericGo is the correct predicate here, exactly as it
-    // is for scripts/build/golang-darwin.sh.
+    // Go. ds4's bespoke script builds the Go backend, so isDarwinGo counts it.
     //
     // Windows: llama-cpp's launcher is the run.ps1 script (no Go, no compile)
     // so a pkg/ change never invalidates its image. The pure-Go entries
-    // (localai-proxy) compile pkg/ into their .exe, hence isWindowsGenericGo.
+    // (localai-proxy, cloud-proxy) compile pkg/ into their .exe, hence isWindowsGenericGo.
     matches: file =>
       GO_BACKEND_PKG_PREFIXES.some(prefix => file.startsWith(prefix)) &&
       !file.endsWith("_test.go"),
     linux: isLinuxGo,
-    darwin: isDarwinGenericGo,
+    darwin: isDarwinGo,
     windows: isWindowsGenericGo,
   },
   {
@@ -478,7 +487,7 @@ export const BACKEND_MATRIX_FILE = ".github/backend-matrix.yml";
 
 // Identity of a matrix entry across revisions. tag-suffix names the image;
 // per-arch legs of the same image are distinguished by platform-tag. Verified
-// unique across all 432 Linux, 57 Darwin and 2 Windows entries.
+// unique across all 432 Linux, 57 Darwin and 3 Windows entries.
 export function matrixEntryKey(item) {
   return JSON.stringify([item["tag-suffix"] || "", item["platform-tag"] || ""]);
 }

@@ -77,7 +77,11 @@ func RegisterOllamaRoutes(app *echo.Echo,
 		pii.RequestMiddleware(application.PIIRedactor(), application.PIIEvents(), piiadapter.OllamaEmbed(), application.FallbackUser(), pii.WithNERResolver(application.PIINERResolver()), pii.WithPolicyResolver(application.PIIPolicyResolver())),
 	}
 	app.POST("/api/embed", embedHandler, embedMiddleware...)
-	app.POST("/api/embeddings", embedHandler, embedMiddleware...)
+	app.POST("/api/embeddings", ollama.EmbeddingsEndpoint(
+		application.ModelConfigLoader(),
+		application.ModelLoader(),
+		application.ApplicationConfig(),
+	), embedMiddleware...)
 
 	// Model management endpoints (no model-specific middleware needed)
 	app.GET("/api/tags", ollama.ListModelsEndpoint(application.ModelConfigLoader(), application.ModelLoader()))

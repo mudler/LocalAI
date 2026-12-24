@@ -67,6 +67,7 @@
       "contents": "সূচীপত্র",
       "issues": "সমস্যা",
       "pulls": "পুল রিকোয়েস্টসমূহ",
+      "statuses": "Commit statuses",
       "metadata": "মেটাডেটা",
       "levels": {
         "read": "পড়ুন",

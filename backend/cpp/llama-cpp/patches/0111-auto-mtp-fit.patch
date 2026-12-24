@@ -5,12 +5,12 @@ MTP head. Keep manual draft settings and failed probes on the existing
 path. Reuse the measured placement without fitting the model twice.
 
 diff --git a/common/common.cpp b/common/common.cpp
-index 26961c1ec..a90d86c20 100644
+index e25c091c2..0ab6020f2 100644
 --- a/common/common.cpp
 +++ b/common/common.cpp
-@@ -1242,6 +1242,8 @@ common_gguf_info common_get_gguf_info(const std::string & fname) {
+@@ -1698,6 +1698,8 @@ void common_moe_cache_fit(common_params & params) {
  }
-
+ 
  void common_fit_apply(common_params & params, llama_model_params & mparams, llama_context_params & cparams) {
 +    // A prepared copy already has the measured overrides, cache and load mode.
 +    if (params.mtp_fit == localai_mtp_fit::prepared) return;
@@ -18,13 +18,13 @@ index 26961c1ec..a90d86c20 100644
      if (!params.fit_params) {
          return;
 diff --git a/common/common.h b/common/common.h
-index 285195f02..760d773a5 100644
+index 231e959f1..57c056193 100644
 --- a/common/common.h
 +++ b/common/common.h
-@@ -485,7 +485,12 @@ struct lr_opt {
-
+@@ -489,7 +489,12 @@ struct lr_opt {
+ 
  struct ggml_opt_optimizer_params common_opt_lr_pars(void * userdata);
-
+ 
 +// Patch 0111: a probe owns a temporary copy. Only a complete 0110 plan
 +// can become the placement used by common_init_from_params.
 +enum class localai_mtp_fit { normal, probe, prepared };
@@ -34,15 +34,15 @@ index 285195f02..760d773a5 100644
      int32_t n_predict             =    -1; // max. number of new tokens to predict, -1 == no limit
      int32_t n_ctx                 =     0; // context size, 0 == context the model was trained with
      int32_t n_batch               =  2048; // logical batch size for prompt processing (must be >=32 to use BLAS)
-@@ -1093,6 +1098,8 @@ common_init_result_ptr common_init_from_params(common_params & params, bool mode
- struct llama_model_params   common_model_params_to_llama  (      common_params & params);
- struct llama_context_params common_context_params_to_llama(const common_params & params);
-
+@@ -1115,6 +1120,8 @@ struct llama_context_params common_context_params_to_llama(const common_params &
+ // from the free memory and the CPUs, no-op if params.moe_cache_fit is false
+ void common_moe_cache_fit(common_params & params);
+ 
 +bool localai_probe_resident_experts(common_params & trial);
 +
  // apply --fit to mparams and cparams, no-op if params.fit_params is false
  void common_fit_apply(common_params & params, struct llama_model_params & mparams, struct llama_context_params & cparams);
-
+ 
 diff --git a/common/localai-fit-auto.cpp b/common/localai-fit-auto.cpp
 index 6ced4ca8e..38acb7ceb 100644
 --- a/common/localai-fit-auto.cpp
@@ -56,7 +56,7 @@ index 6ced4ca8e..38acb7ceb 100644
      localai_moe_stream_fit_reset();
      p.localai_fit.fit_stream = "auto";
 @@ -293,8 +294,10 @@ static bool localai_resident_device(const common_memory_breakdown_row & row) try
-
+ 
  void localai_fit_auto_apply(common_params & params, llama_model_params & mparams, llama_context_params & cparams, int mode) {
      auto & r = params.localai_fit;
 -    localai_stream_set_active(false);
@@ -65,7 +65,7 @@ index 6ced4ca8e..38acb7ceb 100644
 +        localai_stream_set_active(false);
 +        localai_moe_stream_fit_reset(); // LocalAI: patches/0083
 +    }
-
+ 
      auto record = [&]() {
          r.fit_stream    = localai_fit_stream_name(mode);
 @@ -497,6 +500,7 @@ void localai_fit_auto_apply(common_params & params, llama_model_params & mparams
@@ -78,7 +78,7 @@ index 6ced4ca8e..38acb7ceb 100644
                      r.reasons.push_back("lazy embedding table: " + std::to_string(mapped / LOCALAI_MIB) +
 @@ -513,6 +517,8 @@ void localai_fit_auto_apply(common_params & params, llama_model_params & mparams
      r.ram_avail_mib    = avail >= 0 ? avail / LOCALAI_MIB : -1;
-
+ 
      const bool over = avail >= 0 && host_need > avail - LOCALAI_FIT_RAM_MARGIN;
 +    // A rejected probe must not select a disk tier or change read-ahead.
 +    if (params.mtp_fit == localai_mtp_fit::probe) return;

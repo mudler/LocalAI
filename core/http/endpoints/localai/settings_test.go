@@ -168,6 +168,15 @@ var _ = Describe("Settings endpoints", func() {
 		Expect(cfg.DisableChatsLocalAIAdmin).To(BeFalse())
 	})
 
+	It("accepts zero to disable the chat tool budget and rejects invalid percentages", func() {
+		cfg := app.ApplicationConfig()
+		Expect(post(`{"chats_tool_budget_percent":0}`).Code).To(Equal(http.StatusOK))
+		Expect(post(`{"chats_tool_budget_percent":101}`).Code).To(Equal(http.StatusBadRequest))
+		Expect(post(`{"chats_tool_budget_percent":-1}`).Code).To(Equal(http.StatusBadRequest))
+		Expect(cfg.EffectiveChatsToolBudgetPercent()).To(BeZero())
+		Expect(post(`{"chats_tool_budget_percent":60}`).Code).To(Equal(http.StatusOK))
+	})
+
 	It("takes auto, on and off for the tool search of the chats and rejects another value", func() {
 		cfg := app.ApplicationConfig()
 		rec := post(`{"chats_tool_search":"on"}`)

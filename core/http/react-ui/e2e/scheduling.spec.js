@@ -256,7 +256,7 @@ test.describe('Placement rules page', () => {
 
     const actions = page.locator('.scheduling-rule-actions')
     await expect(actions.getByRole('button', { name: 'Edit llama-3.3' })).toBeVisible()
-    await expect(actions.getByRole('button', { name: 'Delete llama-3.3' })).toBeVisible()
+    await expect(actions.getByRole('button', { name: 'Actions for llama-3.3' })).toBeVisible()
     const box = await actions.boundingBox()
     expect(box.x).toBeGreaterThanOrEqual(0)
     expect(box.x + box.width).toBeLessThanOrEqual(390)

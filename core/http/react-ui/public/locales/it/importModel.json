@@ -70,7 +70,9 @@
     "manualPickTooltip": "L'auto-detect non instraderà a questo backend. Selezionalo qui se sai che è quello che vuoi.",
     "optionsSummary": "backend, nome, descrizione, quantizzazioni…",
     "modalityAny": "Tutte",
-    "modalityFilter": "Filtra i backend per modalità"
+    "modalityFilter": "Filtra i backend per modalità",
+    "backendInstallDisabled": "Questo backend non è installato e questo server non installa backend. L'importazione verrà rifiutata finché il backend non viene installato all'esterno di LocalAI.",
+    "yamlHint": "Scritto nella cartella dei modelli così com'è. Non viene rilevato né scaricato nulla."
   },
   "modality": {
     "text": "LLM testuale",
@@ -82,11 +84,20 @@
     "reranker": "Reranker",
     "detection": "Rilevamento oggetti",
     "vad": "Rilevamento attività vocale",
-    "other": "Altro"
+    "other": "Altro",
+    "3d": "Generazione di mesh 3D",
+    "3d_animation": "Animazione 3D",
+    "motion": "Cattura del movimento"
   },
   "estimate": {
     "downloadLabel": "Download",
-    "vramLabel": "VRAM al caricamento"
+    "vramLabel": "VRAM al caricamento",
+    "fit": {
+      "fits": "Si adatta ai {{free}} disponibili.",
+      "tight": "Vicino ai {{free}} disponibili.",
+      "over": "Più dei {{free}} disponibili."
+    },
+    "diskShort": "Più dei {{free}} liberi sul disco dei modelli."
   },
   "progress": {
     "label": "Avanzamento dell'importazione",
@@ -124,11 +135,78 @@
   "found": {
     "kind": {
       "magnet": "Link magnet",
-      "pirateface": "Modello Pirate Face"
+      "pirateface": "Modello Pirate Face",
+      "huggingface": "Repository Hugging Face",
+      "url": "URL diretto",
+      "config": "File di configurazione",
+      "oci": "Immagine OCI",
+      "ollama": "Modello Ollama",
+      "local": "File su questo host",
+      "unknown": "Non riconosciuto"
     },
     "ref": {
       "magnet": "Info hash",
-      "pirateface": "Modello"
-    }
+      "pirateface": "Modello",
+      "huggingface": "Repository",
+      "url": "Indirizzo",
+      "config": "File",
+      "oci": "Immagine",
+      "ollama": "Modello",
+      "local": "Percorso",
+      "unknown": "Origine"
+    },
+    "title": "Che cosa LocalAI può rilevare",
+    "untouched": "Solo il formato di origine viene riconosciuto qui. L'origine non è stata contattata né convalidata come modello. LocalAI lo risolve quando importi.",
+    "examples": "Oppure inizia da un esempio",
+    "file": "File",
+    "backend": "Backend",
+    "backendAuto": "Scelto all'avvio dell'importazione, da ciò che contiene l'origine.",
+    "backendChosen": "scelto da te",
+    "backendDownload": "scelto da te, scaricato prima",
+    "adjust": "Aggiusta nome, backend e quantizzazioni"
+  },
+  "steps": {
+    "label": "Avanzamento",
+    "source": "Origine",
+    "review": "Revisione",
+    "import": "Importa",
+    "done": "Completato"
+  },
+  "preview": {
+    "title": "Anteprima della richiesta",
+    "note": "Questi sono i dati inviati dal modulo. LocalAI scrive la configurazione del modello dopo l’avvio dell’importazione e non ne mostra un’anteprima. Seleziona «Scrivi YAML» per definire la configurazione manualmente."
+  },
+  "checks": {
+    "heading": "Verifiche",
+    "note": "Solo ciò che può essere noto prima che l'importazione inizi."
+  },
+  "done": {
+    "title": "Il modello è importato",
+    "titleNamed": "{{name}} è importato",
+    "text": "È registrato con LocalAI. Aprilo in Modelli, o inizia una chat con esso.",
+    "chat": "Chatta con {{name}}",
+    "models": "Apri in Modelli",
+    "another": "Importa un altro"
+  },
+  "bar": {
+    "empty": "Inserisci un'origine per continuare.",
+    "ready": "Importa {{ref}} e scrive la sua configurazione di modello. La dimensione è nota una volta che inizia.",
+    "working": "Importazione in corso. Il progresso è mostrato sopra."
+  },
+  "ambiguity": {
+    "title": "Più di un backend potrebbe eseguire questo",
+    "tts": "Questo sembra un modello text-to-speech. Scegli uno dei backend qui sotto per continuare.",
+    "asr": "Questo sembra un modello di riconoscimento vocale. Scegli uno dei backend qui sotto per continuare.",
+    "embeddings": "Questo sembra un modello di embeddings. Scegli uno dei backend qui sotto per continuare.",
+    "image": "Questo sembra un modello di generazione di immagini. Scegli uno dei backend qui sotto per continuare.",
+    "reranker": "Questo sembra un modello reranker o classificatore. Scegli uno dei backend qui sotto per continuare.",
+    "detection": "Questo sembra un modello di object-detection. Scegli uno dei backend qui sotto per continuare.",
+    "other": "Questo sembra un modello {{modality}}, ma LocalAI non può scegliere un backend da solo. Scegli uno dei backend qui sotto per continuare.",
+    "installed": "Installato.",
+    "notInstalled": "Non installato. LocalAI lo scarica per primo.",
+    "use": "Usa {{name}}",
+    "useTitle": "Usa {{name}} per questa importazione",
+    "useInstallTitle": "Usa {{name}}. LocalAI lo installerà per primo.",
+    "dismiss": "Ignora"
   }
 }

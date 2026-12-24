@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"net/http"
 	"sort"
 	"strings"
 	"sync"
@@ -812,32 +811,6 @@ func init() {
 	signals.RegisterGracefulTerminationHandler(func() {
 		CloseAllMCPSessions()
 	})
-}
-
-// bearerTokenRoundTripper is a custom roundtripper that injects a bearer token
-// into HTTP requests
-type bearerTokenRoundTripper struct {
-	token string
-	base  http.RoundTripper
-}
-
-// RoundTrip implements the http.RoundTripper interface
-func (rt *bearerTokenRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
-	if rt.token != "" {
-		req.Header.Set("Authorization", "Bearer "+rt.token)
-	}
-	return rt.base.RoundTrip(req)
-}
-
-// newBearerTokenRoundTripper creates a new roundtripper that injects the given token
-func newBearerTokenRoundTripper(token string, base http.RoundTripper) http.RoundTripper {
-	if base == nil {
-		base = http.DefaultTransport
-	}
-	return &bearerTokenRoundTripper{
-		token: token,
-		base:  base,
-	}
 }
 
 // MCPContextResult holds the results of MCP prompt and resource discovery

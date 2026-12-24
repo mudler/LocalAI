@@ -1,0 +1,75 @@
+.page-loading {
+  width: 100%;
+  min-height: min(44dvh, 24rem);
+  min-width: 0;
+}
+.route-fallback { flex: 1; }
+.app-shell-fallback__main .page-loading { min-height: 0; }
+
+/* The boot shell appears before the normal page background is available. */
+.app-shell-fallback::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url('../theme/grain.svg');
+  opacity: .04;
+  pointer-events: none;
+}
+
+/* Anchor the wave to the viewport even when the loading region is a table
+   row. The catalog's miniature shell keeps its own preview inside the frame. */
+.page-loading__ripple {
+  position: fixed;
+  inset: 0;
+  container-type: size;
+  display: grid;
+  place-content: center;
+  overflow: clip;
+  pointer-events: none;
+  color: var(--dk-accent);
+  --ripple-peak: .15;
+}
+[data-theme="light"] .page-loading__ripple {
+  /* A pale canvas needs a stronger highlight to stay visible. */
+  color: color-mix(in srgb, var(--dk-card) 20%, white);
+  --ripple-peak: .48;
+}
+.app-shell-fallback.is-embedded .page-loading__ripple { position: absolute; }
+.page-loading__ripple::before,
+.page-loading__ripple::after {
+  content: "";
+  grid-area: 1 / 1;
+  /* One diameter spans the frame diagonal, including in the embedded shell.
+     At 1.5x scale the crest (two thirds of the radius) reaches each corner. */
+  width: hypot(100cqw, 100cqh);
+  aspect-ratio: 1;
+  /* Let the page's grain show through. Scaling an SVG luminance mask with
+     each wave can stall Firefox on large displays. */
+  background: radial-gradient(circle closest-side,
+    transparent 6%,
+    color-mix(in srgb, currentColor 12%, transparent) 25%,
+    color-mix(in srgb, currentColor 55%, transparent) 45%,
+    color-mix(in srgb, currentColor 93%, transparent) 58%,
+    currentColor 66.67%,
+    color-mix(in srgb, currentColor 91%, transparent) 75%,
+    color-mix(in srgb, currentColor 42%, transparent) 87%,
+    color-mix(in srgb, currentColor 8%, transparent) 95%,
+    transparent 100%);
+  transform: scale(.15);
+  opacity: var(--ripple-peak);
+}
+.page-loading__ripple::after { transform: scale(.3); opacity: calc(var(--ripple-peak) * .5); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .page-loading__ripple::before,
+  .page-loading__ripple::after {
+    animation: page-ripple 4.6s linear infinite backwards;
+  }
+  .page-loading__ripple::after { animation-delay: 2.3s; }
+}
+@keyframes page-ripple {
+  0%   { transform: scale(.02); opacity: 0; }
+  12%  { opacity: var(--ripple-peak); }
+  70%  { transform: scale(1.5); opacity: calc(var(--ripple-peak) * .78); }
+  100% { transform: scale(2.14); opacity: 0; }
+}

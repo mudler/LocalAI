@@ -10,7 +10,7 @@ import {
 import TrafficChart from '../components/traffic/TrafficChart'
 import WindowSwitch from '../components/traffic/WindowSwitch'
 import Icon from '../components/Icon'
-import { Button, EmptyState, LoadError, SkeletonRows } from '../components/ui'
+import { Button, EmptyState, LoadError, PageLoading } from '../components/ui'
 import './traffic.css'
 
 // The hour or the day a trace column starts at, in the viewer's locale.
@@ -85,7 +85,7 @@ export default function TrafficOverview() {
       )}
 
       {loading ? (
-        <SkeletonRows testId="traffic-loading" />
+        <PageLoading testId="traffic-loading" />
       ) : firstRun ? (
         <EmptyState
           testId="traffic-empty"

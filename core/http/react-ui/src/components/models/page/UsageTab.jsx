@@ -2,7 +2,7 @@
 import { Link } from 'react-router-dom'
 import { useCleanupFacts } from '../../../hooks/useCleanupFacts'
 import { formatBytes } from '../../../utils/format'
-import { modelPath } from '../../../utils/modelWalk'
+import { modelPath } from '../../../utils/entityLinks'
 import { diskEntry, filesOf } from '../../../utils/modelStorage'
 // eslint-disable-next-line no-unused-vars
 import NodeDistributionChip from '../../NodeDistributionChip'

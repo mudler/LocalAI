@@ -14,6 +14,7 @@ import PageHeader from '../components/PageHeader'
 import { Tabs, Tag } from '../components/ui'
 import CodeEditor from '../components/CodeEditor'
 import SearchableSelect from '../components/SearchableSelect'
+import { backendDisplayName } from '../utils/backendRows'
 import AmbiguityAlert from '../components/AmbiguityAlert'
 import ModalityChips from '../components/ModalityChips'
 import { classifyImportJob } from '../utils/importJob'
@@ -59,7 +60,8 @@ function buildBackendOptions(list, modalityFilter, t) {
     out.push({ value: `__header_${key}`, label, isHeader: true })
     const sorted = groups.get(key).slice().sort((a, b) => a.name.localeCompare(b.name))
     for (const b of sorted) {
-      const opt = { value: b.name, label: b.name }
+      const display = backendDisplayName(b.name)
+      const opt = { value: b.name, label: display ? `${display} (${b.name})` : b.name }
       if (b.auto_detect === false) {
         opt.badge = t('form.manualPick')
         opt.badgeTooltip = t('form.manualPickTooltip')
@@ -735,6 +737,8 @@ export default function ImportModel() {
           />
         }
       />
+
+      <p><Link to="/app/gallery-simulator" data-testid="import-simulator-link">{t('models:simulator.openLink')}</Link></p>
 
       {!isYaml && <ToolSteps steps={steps} current={current} label={t('steps.label')} />}
 

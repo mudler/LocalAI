@@ -206,7 +206,12 @@ func (r VersionRange) isHostAPI() bool {
 // Level 37: explicit group destinations on connector messages and actions.
 // Level 38: opt-in notification defaults and scoped destinations.
 // Level 39: portable data dependencies and reference selectors.
-const HostFeatureLevel uint64 = 39
+// Level 40: capabilities.delegation.runTools, see RunToolsFeatureLevel.
+// Level 41: the connector op places. Not a manifest field, see
+// ConnectorPlacesFeatureLevel.
+// Level 42: Request.Requester. Not a manifest field, see
+// RequesterFeatureLevel.
+const HostFeatureLevel uint64 = 42
 
 // NotificationDestinationsFeatureLevel lets an add-on target an approved
 // destination within one delegated connection.
@@ -261,6 +266,9 @@ func (m Manifest) RequiredFeatureLevel() uint64 {
 // usedFeatureLevel is the lowest level that holds every optional field the
 // manifest uses.
 func (m Manifest) usedFeatureLevel() uint64 {
+	if d := m.Capabilities.Delegation; d != nil && d.RunTools != "" {
+		return RunToolsFeatureLevel
+	}
 	if m.Data != nil && m.Data.Portable != nil {
 		return PortableFeatureLevel
 	}

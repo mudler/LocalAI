@@ -41,4 +41,11 @@ int main() {
     assert(load(G, 0) == outcome::over);           // with it, the table pushes the container over the limit
     assert(decide(load(G, 0), load(G, table)) == policy::file_backed);
     assert(decide(load(0, 0), load(0, table)) == policy::normal);
+
+    // The resident table cannot be reclaimed: the RAM prompt cache and the checkpoints need room too.
+    assert(resident_headroom(2048, 32, 1) == 2 * G + 2 * G + 4 * G);
+    assert(resident_headroom(8192, 32, 1) == 14 * G); // the defaults of llama-server
+    assert(resident_headroom(0, 0, 1) == resident_floor);
+    assert(resident_headroom(2048, 32, 4) == 2 * G + 2 * G + 16 * G);
+    assert(resident_headroom(-1, 32, 1) == std::numeric_limits<uint64_t>::max());
 }

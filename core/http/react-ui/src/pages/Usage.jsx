@@ -11,7 +11,7 @@ import TrafficChart from '../components/traffic/TrafficChart'
 import WindowSwitch from '../components/traffic/WindowSwitch'
 import { cssVars } from '../utils/modelLedger'
 import Icon from '../components/Icon'
-import LoadingSpinner from '../components/LoadingSpinner'
+import PageLoading from '../components/PageLoading'
 import AdminPage from '../components/admin/AdminPage'
 import AdminFilterBar from '../components/admin/AdminFilterBar'
 import { Button, EmptyState } from '../components/ui'
@@ -197,7 +197,7 @@ export default function Usage() {
       )}
 
       {usage.loading && usage.rows.length === 0 ? (
-        <div className="tf-loading" data-testid="usage-loading"><LoadingSpinner size="lg" /></div>
+        <div className="tf-loading" data-testid="usage-loading"><PageLoading /></div>
       ) : (
         <>
           <AdminFilterBar

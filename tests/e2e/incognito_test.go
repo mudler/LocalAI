@@ -45,6 +45,10 @@ var _ = Describe("Incognito chats keep nothing", Label("Chats", "Incognito"), fu
 		was := cfg.EnableTracing
 		cfg.EnableTracing = true
 		DeferCleanup(func() { cfg.EnableTracing = was })
+		// The chats keep what they send to the model, so the scan covers it.
+		capture := cfg.ChatTraceCapture
+		cfg.ChatTraceCapture = true
+		DeferCleanup(func() { cfg.ChatTraceCapture = capture })
 		logs = captureLogs()
 		DeferCleanup(logs.stop)
 	})
@@ -54,7 +58,8 @@ var _ = Describe("Incognito chats keep nothing", Label("Chats", "Incognito"), fu
 		id := chatsCreate()
 		chatsSend(id, "Repeat exactly: "+sentinel)
 		Eventually(func() bool { return chatsIdle(id) }, 60*time.Second, 200*time.Millisecond).Should(BeTrue())
-		Expect(sentinelPlaces(sentinel, logs)).NotTo(BeEmpty())
+		places := sentinelPlaces(sentinel, logs)
+		Expect(places).To(ContainElement(ContainSubstring(".trace")), "the trace of the chat is kept and scanned")
 	})
 
 	DescribeTable("a zero-retention chat leaves the sentinel nowhere and keeps the usage counter",

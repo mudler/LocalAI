@@ -64,10 +64,10 @@
     "failover": "페일오버",
     "p2p": "공유",
     "addons": "애드온",
-    "voiceLibrary": "Voice Library",
+    "voiceLibrary": "음성 라이브러리",
     "logs": "Logs",
     "trafficModels": "Models",
-    "gpuHost": "GPU and host",
+    "gpuHost": "GPU 및 호스트",
     "prometheus": "Prometheus",
     "chats": "채팅 세션",
     "files": "파일",
@@ -88,8 +88,8 @@
   "console": {
     "automation": "자동화",
     "training": "학습",
-    "expandNavigation": "Expand {{section}} navigation",
-    "collapseNavigation": "Collapse {{section}} navigation"
+    "expandNavigation": "{{section}} 탐색 확장",
+    "collapseNavigation": "{{section}} 탐색 축소"
   },
   "hub": {
     "status": "상태",

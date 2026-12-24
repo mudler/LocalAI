@@ -8,6 +8,8 @@ import { emptyRoles, keptAgents, keyWords, tickCounts, toolFacts, remindersOnly 
 import { localizedText } from '../addonState'
 import { grantTitle, list } from '../page/words'
 import { useSetupPanel } from './useSetupPanel'
+import { usePlaces } from '../../places/usePlaces'
+import { canPlace } from '../../places/canPlace'
 import { AgentStep, ChangesStep, ReachStep, ReviewStep, ToolsStep, agentChangeWords } from './steps'
 import '../addons.css'
 import '../page/addonpage.css'
@@ -21,6 +23,8 @@ export default function SetupPanel({ app, role = '', onClose, onApplied }) {
   const { t, i18n } = useTranslation('addons')
   const title = localizedText(app, 'title', i18n.language) || app.id
   const panel = useSetupPanel(app, { role, language: i18n.language, onApplied })
+  const placing = canPlace(panel.view)
+  const places = usePlaces(app.id, { enabled: placing })
   const { steps, step, done, view } = panel
   const index = Math.max(0, steps.indexOf(step))
   const agentName = panel.state?.name || ''
@@ -83,8 +87,8 @@ export default function SetupPanel({ app, role = '', onClose, onApplied }) {
         {step === 'agent' && <AgentStep panel={panel} title={title} />}
         {step === 'changes' && <ChangesStep panel={panel} title={title} />}
         {step === 'tools' && <ToolsStep panel={panel} app={app} title={title} />}
-        {step === 'reach' && <ReachStep panel={panel} />}
-        {step === 'review' && <ReviewStep panel={panel} app={app} title={title} />}
+        {step === 'reach' && <ReachStep panel={panel} title={title} places={placing ? places : null} />}
+        {step === 'review' && <ReviewStep panel={panel} app={app} title={title} places={placing ? places : null} />}
       </>
     )
   }

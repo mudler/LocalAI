@@ -7,7 +7,8 @@
     "label": "P2P",
     "devices": "设备和邀请",
     "federation": "联邦",
-    "settings": "设置"
+    "settings": "设置",
+    "groups": "群组"
   },
   "mode": {
     "off": {
@@ -259,7 +260,7 @@
       "offline": "未连接",
       "limited": "受限",
       "limitedHint": "中继会限制每个连接的数据量或时长。大文件传输需要直连路径。",
-      "rtt": "{{ms}} ms"
+      "rtt": "{{ms}} 毫秒"
     },
     "revoke": "撤销…",
     "revokeTitle": "要撤销 {{label}} 吗？",
@@ -411,7 +412,7 @@
       "inFlightNote": "进行中的请求是本服务器的请求。集群中的每台服务器各自计数。",
       "col": {
         "instance": "实例",
-        "peer": "Peer ID",
+        "peer": "对等端 ID",
         "path": "路径",
         "inFlight": "进行中",
         "models": "模型"
@@ -538,6 +539,67 @@
       "open": "重命名",
       "title": "重命名手机",
       "save": "保存"
+    }
+  },
+  "groups": {
+    "title": "共享群组",
+    "loadFailed": "无法读取共享群组。",
+    "note": "共享群组是一组已命名的已配对设备和本地账户，例如你的家人。每个成员都能看到共享给该群组的资源。它不是联邦组；联邦组是用多个实例来提供同一个模型名称。",
+    "new": "新建群组",
+    "edit": "编辑",
+    "delete": "删除",
+    "created": "已创建群组 {{name}}。",
+    "saved": "已保存群组 {{name}}。",
+    "deleted": "已删除群组 {{name}}。",
+    "deleteTitle": "删除 {{name}}？",
+    "deleteBody": "其成员将无法再看到仅由该群组共享的内容。设备、账户和资源会保留。",
+    "deleteConfirm": "删除群组",
+    "empty": {
+      "title": "还没有共享群组",
+      "body": "用已配对的设备建立一个群组，然后选择要与它共享的内容。"
+    },
+    "list": {
+      "title": "群组",
+      "caption": "共享群组及其成员",
+      "col": {
+        "name": "名称",
+        "members": "设备",
+        "people": "人员",
+        "shares": "已共享",
+        "actions": "操作"
+      },
+      "noMembers": "没有设备",
+      "noPeople": "无",
+      "unpaired": "已不再配对：看不到任何内容",
+      "unpairedShort": "未配对"
+    },
+    "kind": {
+      "remote": "远程",
+      "federation": "联邦组",
+      "folder": "文件夹",
+      "agent": "智能体"
+    },
+    "matrix": {
+      "title": "与谁共享了什么",
+      "note": "勾选单元格即可将资源共享给该群组。成员会在自己的实例上看到它。",
+      "caption": "按共享群组列出的资源",
+      "resource": "资源",
+      "empty": "还没有可共享的内容。请先添加一个远程或联邦组。",
+      "cell": "将 {{resource}} 共享给 {{group}}",
+      "changeFailed": "无法更改共享设置：{{message}}"
+    },
+    "sheet": {
+      "newTitle": "新建共享群组",
+      "editTitle": "编辑共享群组",
+      "description": "选择谁属于该群组。",
+      "save": "保存",
+      "name": "名称",
+      "namePlaceholder": "家人",
+      "members": "已配对设备（{{count}}）",
+      "membersHint": "这些设备可以看到该群组共享的内容。",
+      "noDevices": "还没有已配对的设备。请先配对一台设备。",
+      "people": "本地账户（{{count}}）",
+      "peopleHint": "本实例中属于该群组的人员。"
     }
   }
 }

@@ -1,0 +1,69 @@
+Upstream-PR: none (LocalAI server)
+Adapted-by: Ettore Di Giacinto <mudler@localai.io>
+
+Server: save a finished prompt to the RAM prompt cache while the server is idle.
+Before this patch the server saved the state of an idle slot (76 MiB for a
+512-token prompt on Qwen4) when the next task took the slot, in front of that
+task's first token: 28 ms on a DGX Spark, 12 ms on a Jetson Thor. Now the save
+runs when all slots are idle, right after a request ends, and the save at task
+start finds the prompt in the cache and skips it. The cache holds the same
+state, so the output is identical. Switch: LLAMA_LOCALAI_IDLE_SAVE (unset or 1
+on, 0 keeps the upstream order).
+
+diff -ruN a/tools/server/server-context.cpp b/tools/server/server-context.cpp
+--- a/tools/server/server-context.cpp
++++ b/tools/server/server-context.cpp
+@@ -5,6 +5,7 @@
+ #include "ngram_gate.h"   // LocalAI: n-gram drafting by default, with a self-off rule (ngram_auto)
+ #include "draft_vocab_policy.h" // LocalAI: draft vocabulary trim guard (spec_vocab_trim auto)
+ #include <atomic>
++#include <cstdlib>
+ #include <thread>
+ #include "base64.hpp"
+ #include "server-chat.h"
+@@ -280,6 +281,15 @@
+     }
+ };
+ 
++// LocalAI: idle_save. LLAMA_LOCALAI_IDLE_SAVE=0 keeps the upstream order (a slot is saved when the next task takes it).
++static bool localai_idle_save_on() {
++    static const bool on = [] {
++        const char * v = std::getenv("LLAMA_LOCALAI_IDLE_SAVE");
++        return !(v && v[0] == '0' && v[1] == '\0');
++    }();
++    return on;
++}
++
+ struct server_slot {
+     int id;
+ 
+@@ -334,6 +344,7 @@
+ 
+     // used to determine the slot that has been used the longest
+     int64_t t_last_used = -1;
++    int64_t idle_saved_at = -2; // LocalAI: idle_save, the t_last_used the prompt was last offered to the cache at
+ 
+     // generation props
+     int32_t n_ctx   = 0;  // context size per slot
+@@ -4664,6 +4675,21 @@
+ 
+                 metrics_flush_idle();
+ 
++                // LocalAI: idle_save. Offer the finished prompts of the idle slots to the RAM prompt cache now,
++                // while nothing waits for the server. The save otherwise runs in front of the next request,
++                // before its first token (28 ms on GB10 for 76 MiB). A prompt that is already cached is skipped.
++                // Same tokens: the cache only holds what the slot held at the end of the request.
++                if (prompt_cache && localai_idle_save_on()) {
++                    for (auto & slot : slots) {
++                        if (!slot.is_processing() && slot.prompt.n_tokens() > 0 && slot.idle_saved_at != slot.t_last_used) {
++                            slot.idle_saved_at = slot.t_last_used;
++                            if (slot.prompt_save(*prompt_cache)) {
++                                prompt_cache->update();
++                            }
++                        }
++                    }
++                }
++
+                 // LocalAI: write the prompts worth keeping now, in the background, so an unload has
+                 // little left to save; the idle slots go to the RAM cache first (no-op if already there)
+                 if (prompt_cache && prompt_cache->disk) {

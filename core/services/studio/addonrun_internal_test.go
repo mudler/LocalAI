@@ -1,10 +1,12 @@
 package studio
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"io"
 	"log/slog"
+	"strings"
 	"sync/atomic"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -68,6 +70,34 @@ var _ = Describe("the tools of an agent run of an add-on", func() {
 		plain := rec
 		plain.Origin = ""
 		Expect(s.limitAddonRunTools(ctx, plain, all)).To(HaveLen(4))
+	})
+
+	It("says once per run which tools it left out and which allowed ones are not there", func() {
+		var out bytes.Buffer
+		s.log = slog.New(slog.NewTextHandler(&out, nil))
+		allowed.Store([]AddonRunTool{addonRunToolOf(tool("web_search")), addonRunToolOf(tool("crm_lookup")), addonRunToolOf(tool("web_fetch"))})
+		sandbox := tool("bash")
+		sandbox.Provider = "sandbox"
+		changed := tool("crm_lookup")
+		changed.Description = "Changed."
+		turn := []session.Tool{tool("web_search"), sandbox, tool("addon__crm__add"), tool("spawn_agent"), changed}
+		s.limitAddonRunTools(ctx, rec, turn)
+		s.limitAddonRunTools(ctx, rec, turn)
+		Expect(strings.Count(out.String(), "\n")).To(Equal(1))
+		Expect(out.String()).To(ContainSubstring("not_chosen=bash,addon__crm__add"))
+		Expect(out.String()).To(ContainSubstring("changed_since_chosen=crm_lookup"))
+		Expect(out.String()).To(ContainSubstring("never_in_runs=spawn_agent"))
+		Expect(out.String()).To(ContainSubstring("allowed_but_unavailable=web_fetch"))
+	})
+
+	It("says nothing when the run has exactly the allowed tools, and speaks up if that changes", func() {
+		var out bytes.Buffer
+		s.log = slog.New(slog.NewTextHandler(&out, nil))
+		allowed.Store([]AddonRunTool{addonRunToolOf(tool("web_search"))})
+		s.limitAddonRunTools(ctx, rec, []session.Tool{tool("web_search")})
+		Expect(out.String()).To(BeEmpty())
+		s.limitAddonRunTools(ctx, rec, nil)
+		Expect(out.String()).To(ContainSubstring("allowed_but_unavailable=web_search"))
 	})
 
 	It("checks the delegation at each call, so a tool taken away mid-turn does not run", func() {

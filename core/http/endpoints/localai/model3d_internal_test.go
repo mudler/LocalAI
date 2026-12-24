@@ -60,6 +60,28 @@ var _ = Describe("3D endpoint request validation", func() {
 		expectBadRequest(err, "invalid background")
 	})
 
+	It("rejects negative sampling steps", func() {
+		err := call(&schema.Model3DRequest{
+			BasicModelRequest: schema.BasicModelRequest{Model: "m"},
+			Image:             "aGk=",
+			Quality:           "512",
+			Background:        "auto",
+			Step:              -1,
+		})
+		expectBadRequest(err, "invalid step")
+	})
+
+	It("rejects negative texture sampling steps", func() {
+		err := call(&schema.Model3DRequest{
+			BasicModelRequest: schema.BasicModelRequest{Model: "m"},
+			Image:             "aGk=",
+			Quality:           "512",
+			Background:        "auto",
+			TextureSteps:      -4,
+		})
+		expectBadRequest(err, "invalid texture_steps")
+	})
+
 	It("rejects undecodable image payloads", func() {
 		err := call(&schema.Model3DRequest{
 			BasicModelRequest: schema.BasicModelRequest{Model: "m"},

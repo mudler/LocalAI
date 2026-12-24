@@ -46,7 +46,7 @@ func CheckUpgradeRunItems(items []UpgradeRunItemRef) error {
 func registerUpgradeRunTools(s *mcp.Server, client LocalAIClient, opts Options) {
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        ToolUpgradeRunStatus,
-		Description: "Read an upgrade run by id, or with no id the running run and the recent ones: each item with phase, progress, error and job id.",
+		Description: "Read an upgrade run by id, or with no id the running run and the recent ones: each item with phase, progress, error and job id. A resolved failure is historical.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, args struct {
 		ID string `json:"id,omitempty" jsonschema:"Run id; omit for the running and recent runs."`
 	}) (*mcp.CallToolResult, any, error) {

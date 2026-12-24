@@ -3,7 +3,7 @@ import { apiUrl } from '../../../utils/basePath'
 import { modelsApi } from '../../../utils/api'
 import { emitSetupChanged } from '../../../addons/setupEvents'
 import { allowedTools, asksFor, defaultTools, delegationRequest, toolOptions, unchangedTools } from '../../../addons/delegationCalls'
-import { addOtherAgent, agentName, assignRole, choiceSignature, chosenSignature, draftCall, draftChanges, draftOf, keptAgents, lacksPurpose, needsConfirm, takeRole as withoutRole, undoCall, unreviewedAgents } from '../../../addons/delegationModel'
+import { addOtherAgent, agentName, assignRole, choiceSignature, chosenSignature, draftCall, draftChanges, draftOf, keptAgents, lacksPurpose, needsConfirm, takeRole as withoutRole, undoAllowed, undoCall, unreviewedAgents } from '../../../addons/delegationModel'
 
 export async function sendDelegation(call) {
   const r = delegationRequest(call)
@@ -34,7 +34,7 @@ const keptAsStored = (a) => ({ tools: toolOptions(a.agentTools), acts: [], unava
 let lastKey = 0
 const row = (agent = '', agentTools = [], roles = [], extra = false) => ({ key: ++lastKey, agent, agentTools, roles, ...(extra ? { extra } : {}) })
 // There is always at least one row, empty while no agent is chosen.
-const withRows = (draft) => ({ ...draft, agents: draft.agents.length ? draft.agents.map(a => row(a.agent, a.agentTools, a.roles, a.extra)) : [row()] })
+const withRows = (draft) => ({ ...draft, agents: draft.agents.length ? draft.agents.map(a => ({ ...row(a.agent, a.agentTools, a.roles, a.extra), ...(a.toolMode ? { toolMode: a.toolMode, excluded: a.excluded } : {}) })) : [row()] })
 
 const EMPTY = { connections: [], model: '', agents: [], toolCalls: false, conversations: false, inbox: false }
 
@@ -123,14 +123,15 @@ export function useDelegation(app, { onSaved, onUndone, revision = 0 } = {}) {
     picked.current[key] = agent
     // The role stays with the card: it is the part, not the agent, that the
     // person is filling.
-    setRow(key, () => ({ agent, agentTools: [] }))
+    // A new choice follows the agent when the add-on takes that.
+    setRow(key, () => ({ agent, agentTools: [], toolMode: view.inheritTools ? 'inherit' : undefined, excluded: [] }))
     setStale(null)
     setError(null)
     if (!agent) return
     // An agent that is stored comes back as stored, not with new defaults.
     const stored = keptAgents(view).find(a => a.agent === agent)
     if (stored && choices[agent]) {
-      setRow(key, () => ({ agentTools: allowedTools(choices[agent].tools, stored.agentTools) }))
+      setRow(key, () => ({ agentTools: allowedTools(choices[agent].tools, stored.agentTools), ...(view.inheritTools ? { toolMode: stored.toolMode || 'list', excluded: stored.excludedTools || [] } : {}) }))
       return
     }
     setChoices(c => { const next = { ...c }; delete next[agent]; return next })
@@ -144,7 +145,7 @@ export function useDelegation(app, { onSaved, onUndone, revision = 0 } = {}) {
       setError({ kind: 'load', message: e.message })
     }
   }
-  const setTools = (key, agentTools) => { setError(null); setRow(key, () => ({ agentTools })) }
+  const setTools = (key, patch) => { setError(null); setRow(key, () => patch) }
   const addAgent = () => setDraft(d => ({ ...d, agents: [...d.agents, row()] }))
   const addOther = () => { const made = row(); setDraft(d => ({ ...d, agents: addOtherAgent(d.agents, () => made) })) }
   // Gives a role to an agent, adding the agent when it is not chosen yet.
@@ -233,7 +234,8 @@ export function useDelegation(app, { onSaved, onUndone, revision = 0 } = {}) {
     if (writes.current !== mine) { setError({ kind: 'undoGone' }); return }
     setBusy(true); setError(null)
     try {
-      if (choiceSignature(await sendDelegation({ op: 'get', addonId })) !== signature) { setError({ kind: 'undoGone' }); return }
+      const now = await sendDelegation({ op: 'get', addonId })
+      if (choiceSignature(now) !== signature || !undoAllowed(call, now)) { setError({ kind: 'undoGone' }); return }
       writes.current += 1
       await take(await sendDelegation(call))
       callbacks.current.onUndone?.()
@@ -268,8 +270,21 @@ export function useDelegation(app, { onSaved, onUndone, revision = 0 } = {}) {
   const changes = draftChanges(view, draft, choices)
   const confirm = Boolean(view) && (needsConfirm(view, asks, keep) || stale !== null)
 
+  // A first place makes the delegation: the page's copy learns its ID, so a
+  // later save does not take it for a change made elsewhere.
+  const noteDelegation = useCallback((id) => {
+    if (id) setView(v => (v && !v.delegation ? { ...v, delegation: id } : v))
+  }, [])
+
+  // A saved channel was removed at once: the page and the draft lose it too.
+  const dropChannel = useCallback((binding, channel) => {
+    const without = (list) => (list || []).map(c => (c.binding === binding ? { ...c, channels: (c.channels || []).filter(x => x !== channel) } : c))
+    setView(v => v && { ...v, connections: without(v.connections) })
+    setDraft(d => ({ ...d, connections: without(d.connections) }))
+  }, [])
+
   return {
-    addonId, asks, anyAsk, view, status, loadError, reading, models, draft, choices, stale, busy, error,
+    dropChannel, noteDelegation, addonId, asks, anyAsk, view, status, loadError, reading, models, draft, choices, stale, busy, error,
     retry: () => setAttempt(n => n + 1),
     edit, pickAgent, setTools, markReviewed, addAgent, addOther, removeAgent, giveRole, takeRole, discard, save, stop,
     stored, picks, severalAllowed, tooMany, blocked, changes, confirm, keep,

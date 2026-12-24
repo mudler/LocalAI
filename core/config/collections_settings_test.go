@@ -11,7 +11,8 @@ import (
 var _ = Describe("collections runtime settings", func() {
 	It("reads the collections_* keys", func() {
 		var s config.RuntimeSettings
-		Expect(json.Unmarshal([]byte(`{"collections_enabled": false, "collections_vector_engine": "postgres", "collections_max_chunking_size": 800}`), &s)).To(Succeed())
+		Expect(json.Unmarshal([]byte(`{"collections_enabled": false, "collections_vector_engine": "postgres", "collections_max_chunking_size": 800, "collections_reranker_model": "ranker"}`), &s)).To(Succeed())
+		Expect(*s.CollectionsRerankerModel).To(Equal("ranker"))
 		Expect(*s.CollectionsEnabled).To(BeFalse())
 		Expect(*s.CollectionsVectorEngine).To(Equal("postgres"))
 		Expect(*s.CollectionsMaxChunkingSize).To(Equal(800))

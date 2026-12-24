@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/mudler/LocalAI/core/gallery"
+	"github.com/mudler/LocalAI/pkg/model"
 	"github.com/mudler/xlog"
 )
 
@@ -62,6 +63,7 @@ func (g *GalleryService) EnqueueModelOp(op ManagementOp[gallery.GalleryModel, ga
 // EnqueueBackendOp is the BackendGalleryChannel sibling of EnqueueModelOp.
 // Same rationale — see that comment.
 func (g *GalleryService) EnqueueBackendOp(op ManagementOp[gallery.GalleryBackend, any]) {
+	resolveBrandNames(&op)
 	g.markQueued(op.ID, op.GalleryElementName, op.Delete, op.Upgrade)
 	go func() {
 		select {
@@ -188,4 +190,12 @@ func (g *GalleryService) ForgetInstallRequest(jobID string) {
 	g.Lock()
 	delete(g.installRequests, jobID)
 	g.Unlock()
+}
+
+// resolveBrandNames makes a queued backend operation name the backend id: the
+// name is kept in the operation status and sent to workers.
+func resolveBrandNames(op *ManagementOp[gallery.GalleryBackend, any]) {
+	op.GalleryElementName = model.ResolveBrandName(op.GalleryElementName)
+	op.ExternalName = model.ResolveBrandName(op.ExternalName)
+	op.ExternalAlias = model.ResolveBrandName(op.ExternalAlias)
 }

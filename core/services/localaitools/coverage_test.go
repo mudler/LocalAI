@@ -158,6 +158,10 @@ func init() {
 // must not be wrapped by a tool too (the spec below checks it); to add a tool
 // for one, move it to toolToHTTPRoute.
 var adminRoutesWithoutTool = map[string]string{
+	// The add-on routes are not assistant tools (the assistant is one
+	// process-wide server with no per-call principal); a person pins for
+	// everyone in the add-on menu.
+	"PUT /api/addons/pins/global": "add-on routes are not assistant tools; an administrator pins for everyone in the add-on menu",
 	// Upgrade runs: the assistant starts, reads and cancels runs of backends
 	// and models. The preview is the Updates page's list (backend_updates and
 	// model_updates give the same facts), and retry and dismiss are clicks on
@@ -264,6 +268,7 @@ var adminRoutesWithoutTool = map[string]string{
 	// Settings of every user's chats. A chat about the instance has no need
 	// to change them, and the first one is a limit a model must not raise
 	// for itself. A person sets them in Settings.
+	"POST /api/settings (chats_tool_budget_percent)":  "a model must not raise its own tool budget; set in Settings > Tools",
 	"POST /api/settings (chats_addon_tool_limit)":     "the most add-on tools every chat is offered, which costs model context: a model must not raise its own limit; set in Settings > Tools",
 	"POST /api/settings (chats_max_iterations)":       "the step limit of every chat turn: a model must not raise its own limit; set in Settings > Tools",
 	"POST /api/settings (chats_loop_*)":               "the limits of the loops and waits of every chat (interval, runs, counts, daily runs and daily script checks): a model must not raise the limits of its own loops; set in Settings > Tools",

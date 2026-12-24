@@ -39,13 +39,14 @@ export default function AgentTools({ app, title, setup, agent, onBack }) {
         <span className="ao-avatar" aria-hidden="true">{monogram(name)}</span>
         <div className="ao-picker__who">
           <h3 className="ao-box__title">{t('picker.title', { name })}</h3>
-          <p className="ao-note">{t('delegation.agentToolsNote')}</p>
+          <p className="ao-note">{t(row.toolMode === 'inherit' ? 'delegation.agentToolsNoteFollows' : 'delegation.agentToolsNote')}</p>
         </div>
       </header>
       <ToolPicker
-        app={app} title={title} agent={agent} read={read} ticked={row.agentTools} busy={setup.busy} others={others}
+        app={app} title={title} agent={agent} read={read} row={row} busy={setup.busy} others={others}
+        offer={Boolean(setup.view.inheritTools)} listed={setup.stored(agent)?.agentTools || []}
         changed={new Set([...(setup.stale?.[agent] || []), ...(setup.stored(agent)?.toolsChanged || [])])}
-        onChange={(next) => setup.setTools(row.key, next)}
+        onChange={(patch) => setup.setTools(row.key, patch)}
       />
     </div>
   )

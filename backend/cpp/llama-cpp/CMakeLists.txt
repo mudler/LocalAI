@@ -129,6 +129,17 @@ if(LLAMA_GRPC_BUILD_TESTS)
     target_compile_features(passthrough_options_test PRIVATE cxx_std_17)
     add_test(NAME passthrough_options_test COMMAND passthrough_options_test)
 
+    add_executable(ban_scripts_test ban_scripts_test.cpp ban_scripts.h)
+    target_include_directories(ban_scripts_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_compile_features(ban_scripts_test PRIVATE cxx_std_17)
+    add_test(NAME ban_scripts_test COMMAND ban_scripts_test)
+
+    add_executable(model_bias_test model_bias_test.cpp model_bias.h)
+    target_include_directories(model_bias_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(model_bias_test PRIVATE ${_LLAMA_COMMON_TARGET}) # vendored nlohmann/json
+    target_compile_features(model_bias_test PRIVATE cxx_std_17)
+    add_test(NAME model_bias_test COMMAND model_bias_test)
+
     add_executable(cached_tokens_test cached_tokens_test.cpp cached_tokens.h)
     target_include_directories(cached_tokens_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     target_link_libraries(cached_tokens_test PRIVATE ${_LLAMA_COMMON_TARGET}) # vendored nlohmann/json
@@ -181,6 +192,12 @@ if(LLAMA_GRPC_BUILD_TESTS)
     target_link_libraries(patch_report_test PRIVATE ${_LLAMA_COMMON_TARGET}) # vendored nlohmann/json
     target_compile_features(patch_report_test PRIVATE cxx_std_17)
     add_test(NAME patch_report_test COMMAND patch_report_test)
+
+    # 0134: the fusion families each architecture should fire.
+    add_executable(prefill_recipes_test prefill_recipes_test.cpp prefill_recipes.h)
+    target_include_directories(prefill_recipes_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_compile_features(prefill_recipes_test PRIVATE cxx_std_17)
+    add_test(NAME prefill_recipes_test COMMAND prefill_recipes_test)
 
     add_executable(parallel_params_test parallel_params_test.cpp parallel_params.h)
     target_include_directories(parallel_params_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

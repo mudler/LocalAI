@@ -1,7 +1,7 @@
 {
   "kinds": {
     "localai": "LocalAI",
-    "openai": "OpenAI-compatible",
+    "openai": "OpenAI-সামঞ্জস্যপূর্ণ",
     "anthropic": "মানবীয়"
   },
   "presets": {
@@ -16,7 +16,7 @@
     "address": "ঠিকানা",
     "addressHintLocalai": "অন্য LocalAI সার্ভারের ঠিকানা।",
     "addressHintOpenai": "সেবার বেস অ্যাড্রেস। এটি সাধারণত /v1 এ শেষ হয়।",
-    "key": "API key",
+    "key": "API কী",
     "optional": "ঐচ্ছিক",
     "keyHint": "কীটি এই সার্ভারেই থাকে এবং আর দেখানো হয় না।",
     "pii": "হোস্টেড সার্ভিসগুলিতে অনুরোধগুলি LocalAI-এর PII ফিল্টারের মধ্য দিয়ে যায়, যা ডিফল্টভাবে চালু থাকে।",

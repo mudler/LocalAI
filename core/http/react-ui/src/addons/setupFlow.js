@@ -91,11 +91,11 @@ export function toolTicks({ before, ticked, after, stored, seen }) {
 // The draft of the delegation after the panel: the stored choice with the
 // chosen agent (and role), its ticked tools, and the choices of the reach
 // step. `dropped` are the agents that stop working for the add-on.
-export function panelDraft(view, choices, { agent, role, tools, connections, model, inbox, conversations, toolCalls }) {
+export function panelDraft(view, choices, { agent, role, tools, toolMode, excluded, connections, model, inbox, conversations, toolCalls }) {
   const draft = draftOf(view, choices)
   let rows = draft.agents
   if (agent) {
-    const mine = { agent, agentTools: tools, roles: rows.find(r => r.agent === agent)?.roles || [] }
+    const mine = { agent, agentTools: tools, roles: rows.find(r => r.agent === agent)?.roles || [], ...(toolMode ? { toolMode, excluded: excluded || [] } : {}) }
     rows = rows.some(r => r.agent === agent) ? rows.map(r => (r.agent === agent ? mine : r)) : [...rows, mine]
     if (role) rows = assignRole(rows, role, agent, () => mine)
     // An add-on of an earlier level works with one agent.
