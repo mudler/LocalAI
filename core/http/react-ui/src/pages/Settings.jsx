@@ -374,10 +374,12 @@ export default function Settings() {
   const searching = query.trim().length > 0
   // A setting that a host control draws is on the add-on's page, not here. In
   // distributed mode a frontend never reclaims models, so it has no settings
-  // for it.
+  // for it. A setting that acts only on a distributed frontend is left out on
+  // a single install.
   const onPage = f => !ownedByControl(f.key)
     && !(settings.addon_host_settings_authority && f.key === 'auto_upgrade_addons')
     && !(clusterOn && f.category === 'models')
+    && !(f.cluster && !clusterOn)
   const results = searching ? searchFields(query, settings, localize).filter(onPage) : []
   const withDefaults = FIELDS.filter(f => hasDefault(f) && onPage(f))
   const changedFromDefault = withDefaults.filter(f => isChanged(f, settings)).length

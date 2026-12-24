@@ -44,7 +44,9 @@ test.describe('Settings: groups and search', () => {
     // A field a tab draws with its own controls (Settings > Tools) is found by
     // search, not as a row of its group. A field a host control draws is on
     // the page of the add-on that has it, not here.
-    const page_ = FIELDS.filter(f => !ownedByControl(f.key))
+    // A field that acts only on a distributed frontend is not on the page of
+    // a single install, which is what this fixture is.
+    const page_ = FIELDS.filter(f => !ownedByControl(f.key) && !f.cluster)
     const expected = page_.filter(f => !f.custom).map(f => f.key)
     expect([...seen].filter(k => !expected.includes(k)), 'shown but not in the schema').toEqual([])
     expect(expected.filter(k => !seen.has(k)), 'in the schema but in no group').toEqual([])
