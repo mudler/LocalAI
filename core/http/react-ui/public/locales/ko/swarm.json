@@ -265,7 +265,17 @@
     },
     "loadFailed": "배치 규칙을 불러올 수 없습니다.",
     "editNamed": "{{name}} 편집",
-    "deleteNamed": "{{name}} 삭제"
+    "deleteNamed": "{{name}} 삭제",
+    "filter": {
+      "all": "전체",
+      "search": "모델로 규칙 검색",
+      "kind": "종류별로 규칙 필터링",
+      "attention": "확인 필요 ({{n}})",
+      "showing": "{{total}}개 중 {{shown}}개 표시",
+      "noneTitle": "일치하는 규칙 없음",
+      "none": "이 검색어와 필터에 맞는 규칙이 없습니다.",
+      "clear": "필터 지우기"
+    }
   },
   "failover": {
     "lostConnection": "연결:",

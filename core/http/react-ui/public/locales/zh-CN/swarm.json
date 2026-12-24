@@ -493,7 +493,17 @@
     },
     "loadFailed": "无法加载放置规则。",
     "editNamed": "编辑 {{name}}",
-    "deleteNamed": "删除 {{name}}"
+    "deleteNamed": "删除 {{name}}",
+    "filter": {
+      "all": "全部",
+      "search": "按模型搜索规则",
+      "kind": "按类型筛选规则",
+      "attention": "需要关注（{{n}}）",
+      "showing": "显示 {{shown}} / {{total}}",
+      "noneTitle": "没有匹配的规则",
+      "none": "没有规则符合此搜索和筛选条件。",
+      "clear": "清除筛选"
+    }
   },
   "matrix": {
     "title": "部署预览",

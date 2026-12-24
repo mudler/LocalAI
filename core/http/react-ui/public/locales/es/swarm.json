@@ -265,7 +265,17 @@
     },
     "loadFailed": "No se pudieron cargar las reglas de ubicación.",
     "editNamed": "Editar {{name}}",
-    "deleteNamed": "Eliminar {{name}}"
+    "deleteNamed": "Eliminar {{name}}",
+    "filter": {
+      "all": "Todas",
+      "search": "Buscar reglas por modelo",
+      "kind": "Filtrar reglas por tipo",
+      "attention": "Requieren atención ({{n}})",
+      "showing": "Mostrando {{shown}} de {{total}}",
+      "noneTitle": "Ninguna regla coincide",
+      "none": "Ninguna regla coincide con esta búsqueda y estos filtros.",
+      "clear": "Borrar filtros"
+    }
   },
   "failover": {
     "lostConnection": "Conexión:",

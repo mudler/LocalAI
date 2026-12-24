@@ -5,7 +5,8 @@ import { useTranslation } from 'react-i18next'
 import StatusPill from '../components/StatusPill'
 import useFailoverChains from '../hooks/useFailoverChains'
 import { relative } from '../components/FailoverChainStatus'
-import { useNodeList, useReplicas, useRules } from '../hooks/useSwarm'
+import PlacementProvider from '../components/placement/PlacementProvider'
+import { usePlacement } from '../components/placement/usePlacement'
 import { isDown, isPlaceable, leavePreview, singleReplicaModels } from '../utils/swarm'
 import { nodeConnections } from '../utils/workerRoster'
 import { timeAgo } from '../components/nodes/nodeStatus'
@@ -27,12 +28,17 @@ const POLICY = ['notAnswering', 'requests', 'replicas', 'back']
 // `embedded` is the Failover view of the Placement page, which draws the title;
 // without it this is the standalone page of a single install.
 export default function Failover({ embedded = false }) {
+  // Inside Placement the data is shared with the Rules view; on its own page
+  // (a single install) the view brings its own provider.
+  const body = <FailoverView embedded={embedded} />
+  return embedded ? body : <PlacementProvider>{body}</PlacementProvider>
+}
+
+function FailoverView({ embedded }) {
   const { t, i18n } = useTranslation('models')
   const { t: ts } = useTranslation('swarm')
   const { chains, loading, error, refresh: refreshChains } = useFailoverChains()
-  const { nodes, status } = useNodeList({ interval: 10000 })
-  const replicas = useReplicas()
-  const { rules } = useRules()
+  const { nodes, nodeStatus: status, replicas, rules: { rules } } = usePlacement()
   const [picked, setPicked] = useState(null)
   const cluster = status === 'ready' && nodes.length > 0
 

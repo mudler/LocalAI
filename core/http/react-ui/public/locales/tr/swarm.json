@@ -493,7 +493,17 @@
     },
     "loadFailed": "Yerleşim kuralları yüklenemedi.",
     "editNamed": "{{name}} düzenle",
-    "deleteNamed": "{{name}} sil"
+    "deleteNamed": "{{name}} sil",
+    "filter": {
+      "all": "Tümü",
+      "search": "Kuralları modele göre ara",
+      "kind": "Kuralları türe göre süz",
+      "attention": "Dikkat gerektirenler ({{n}})",
+      "showing": "{{total}} kuraldan {{shown}} tanesi gösteriliyor",
+      "noneTitle": "Eşleşen kural yok",
+      "none": "Bu arama ve filtrelerle eşleşen kural yok.",
+      "clear": "Filtreleri temizle"
+    }
   },
   "matrix": {
     "title": "Yerleşim önizlemesi",

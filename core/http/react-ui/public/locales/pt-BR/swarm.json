@@ -265,7 +265,17 @@
     },
     "loadFailed": "Não foi possível carregar as regras de posicionamento.",
     "editNamed": "Editar {{name}}",
-    "deleteNamed": "Excluir {{name}}"
+    "deleteNamed": "Excluir {{name}}",
+    "filter": {
+      "all": "Todas",
+      "search": "Buscar regras por modelo",
+      "kind": "Filtrar regras por tipo",
+      "attention": "Precisam de atenção ({{n}})",
+      "showing": "Mostrando {{shown}} de {{total}}",
+      "noneTitle": "Nenhuma regra corresponde",
+      "none": "Nenhuma regra corresponde a esta busca e a estes filtros.",
+      "clear": "Limpar filtros"
+    }
   },
   "failover": {
     "lostConnection": "Conexão:",

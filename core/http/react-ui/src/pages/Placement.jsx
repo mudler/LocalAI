@@ -1,10 +1,12 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
-import { useState } from 'react'
 import { Link, Navigate, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import AdminPage from '../components/admin/AdminPage'
 import Scheduling from './Scheduling'
 import Failover from './Failover'
+import PlacementProvider from '../components/placement/PlacementProvider'
+import PlacementSheet from '../components/placement/PlacementSheet'
+import { usePlacement } from '../components/placement/usePlacement'
 import { useHubAuth } from '../components/hub/useHubAuth'
 import { Button } from '../components/ui'
 
@@ -15,13 +17,22 @@ const VIEWS = [
 
 // Placement: where models run. Two views of one page, the rules that say which
 // model may run where and the failover chains that say what happens when a
-// target stops answering. The view is the route, so a link opens it.
+// target stops answering. The view is the route, so a link opens it. One
+// provider holds the data and the rule sheet for both views.
 export default function Placement({ view = 'rules' }) {
+  return (
+    <PlacementProvider>
+      <PlacementPage view={view} />
+    </PlacementProvider>
+  )
+}
+
+function PlacementPage({ view }) {
   const { t } = useTranslation('swarm')
+  const { openNewRule } = usePlacement()
   // "New rule" is the page's one primary action and belongs to the Rules view.
-  const [newRule, setNewRule] = useState(0)
   const action = view === 'rules'
-    ? <Button variant="primary" icon="plus" onClick={() => setNewRule(n => n + 1)} data-testid="placement-new-rule">{t('rules.new')}</Button>
+    ? <Button variant="primary" icon="plus" onClick={() => openNewRule()} data-testid="placement-new-rule">{t('rules.new')}</Button>
     : null
   return (
     <AdminPage title={t('placement.title')} supporting={t('placement.supporting')} action={action} data-testid="placement-page">
@@ -32,7 +43,8 @@ export default function Placement({ view = 'rules' }) {
           </Link>
         ))}
       </nav>
-      {view === 'failover' ? <Failover embedded /> : <Scheduling newRequest={newRule} />}
+      {view === 'failover' ? <Failover embedded /> : <Scheduling />}
+      <PlacementSheet />
     </AdminPage>
   )
 }
