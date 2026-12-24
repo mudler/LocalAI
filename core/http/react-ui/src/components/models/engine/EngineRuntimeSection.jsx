@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next'
 // eslint-disable-next-line no-unused-vars
 import { Button, Callout, Switch, Tag } from '../../ui'
 import Icon from '../../Icon'
-import { useEngineSchema } from '../../../hooks/useEngineSettings'
 import { engineSettingsApi } from '../../../utils/api'
 import { useStoredChoice } from '../../../hooks/useStoredChoice'
 import { applyDraftProfile } from '../../../utils/drafting'
@@ -78,9 +77,8 @@ function changeLabel(t, change) {
 //   onOpenYaml      switches the editor to the YAML tab (the fallback when the
 //                   schema cannot be read)
 //   onValidity      (ok) => void; false while a field holds text that does not validate
-export default function EngineRuntimeSection({ engine, model, values, onChange, readOnly = false, onOpenYaml, onValidity }) {
+export default function EngineRuntimeSection({ engine, state, contextAnnotation, model, values, onChange, readOnly = false, onOpenYaml, onValidity }) {
   const { t } = useTranslation('modelEditor')
-  const state = useEngineSchema(engine.id)
   const schema = state.schema
   // The speed switches are drawn in the Advanced fold of the quick setup, so
   // the group of fields is left out when the quick setup is there.
@@ -235,7 +233,10 @@ export default function EngineRuntimeSection({ engine, model, values, onChange, 
     <div className="rt-group__grid">
       {g.items.map(item => (item.id === PREFILL_BUDGET_ID
         ? <PrefillBudgetField key={item.id} item={item} schema={schema} model={model} values={values} onWrite={write} onValidity={onFieldValidity} readOnly={readOnly} />
-        : <EngineField key={item.id} item={item} values={values} onWrite={write} onValidity={onFieldValidity} readOnly={readOnly} />
+        : <EngineField
+            key={item.id} item={item} values={values} onWrite={write} onValidity={onFieldValidity}
+            readOnly={readOnly} annotation={item.key === 'context_size' ? contextAnnotation : undefined}
+          />
       ))}
       {g.combined.map(c => {
         const id = testIdOf(c.id)
