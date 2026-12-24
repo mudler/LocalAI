@@ -387,7 +387,8 @@ func New(opts ...config.AppOption) (*Application, error) {
 		application.modelLoader.SetRemoteUnloader(distSvc.Unloader)
 		// Wire ModelRouter so grpcModel() delegates to SmartRouter in distributed mode
 		// The placement is read on every load from the live config, so the
-		// local_inference setting needs no restart.
+		// local_inference setting needs no restart. The default is disabled:
+		// the frontend never runs a model itself.
 		placement := func() model.Placement {
 			p, err := model.ParsePlacement(application.ApplicationConfig().EffectiveLocalInference())
 			if err != nil {
@@ -395,8 +396,8 @@ func New(opts ...config.AppOption) (*Application, error) {
 			}
 			return p
 		}
-		application.modelLoader.SetPlacementResolver(placement)
-		application.modelLoader.SetModelRouter(nodes.NewFusedRouter(distSvc.ModelAdapter.AsModelRouter(), placement))
+		application.modelLoader.SetModelRouter(nodes.NewFusedRouter(
+			distSvc.ModelAdapter.AsModelRouter(), placement, nodes.NoWorkerCanServe(distSvc.Registry)))
 		// Wire DistributedModelStore so shutdown/list/watchdog can find remote models
 		distStore := nodes.NewDistributedModelStore(
 			model.NewInMemoryModelStore(),
