@@ -370,7 +370,19 @@
     "users": "Usuários",
     "waiting": "Aguardando",
     "admins": "Administradores",
-    "openUsers": "Abrir usuários"
+    "openUsers": "Abrir usuários",
+    "needsUnknown": "Não é possível saber o que precisa de você.",
+    "needsUnread": "Não foi possível ler: {{sources}}. {{message}}. Pode haver problemas que não aparecem aqui.",
+    "workersFailed": "Não foi possível carregar os workers.",
+    "machineFailed": "Não foi possível carregar esta máquina.",
+    "trafficFailed": "Não foi possível carregar o tráfego.",
+    "usersFailed": "Não foi possível carregar os usuários.",
+    "sources": {
+      "nodes": "workers",
+      "operations": "operações",
+      "updates": "atualizações",
+      "users": "cadastros"
+    }
   },
   "status": {
     "ledger": "Status desta instalação",
@@ -387,7 +399,10 @@
       "needs_other": "{{count}} coisas precisam de você.",
       "looking_one": "Em execução, com {{count}} coisa para ver.",
       "looking_other": "Em execução, com {{count}} coisas para ver.",
-      "firstRun": "Nada está funcionando ainda."
+      "firstRun": "Nada está funcionando ainda.",
+      "unknown": "Status desconhecido. O LocalAI não conseguiu ler: {{sources}}.",
+      "partial_one": "{{count}} item precisa de você. Parte dos dados não pôde ser lida.",
+      "partial_other": "{{count}} itens precisam de você. Parte dos dados não pôde ser lida."
     },
     "firstRunBody": "A administração mostra a integridade assim que um modelo é carregado. Comece com um backend: é o programa que executa modelos.",
     "firstRunBackend": "Instalar um backend",

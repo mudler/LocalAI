@@ -16,6 +16,9 @@ export function useRecorder({ minMs = 300 } = {}) {
   // A release that comes while the microphone is still opening stops the
   // recording as soon as it starts.
   const pendingStopRef = useRef(false)
+  // Bumped by every start and on leaving; a permission prompt answered after
+  // that must not leave the microphone open.
+  const requestRef = useRef(0)
 
   const supported = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== 'undefined'
 
@@ -28,6 +31,7 @@ export function useRecorder({ minMs = 300 } = {}) {
   }, [])
 
   useEffect(() => () => {
+    requestRef.current++
     const r = recorderRef.current
     if (r && r.state !== 'inactive') { r.onstop = null; r.stop() }
     release()
@@ -49,14 +53,20 @@ export function useRecorder({ minMs = 300 } = {}) {
     if (recorderRef.current) return true
     pendingStopRef.current = false
     setState('starting')
+    const request = ++requestRef.current
     let stream
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
     } catch (err) {
+      if (request !== requestRef.current) return false
       const name = err?.name || ''
       setState(name === 'NotAllowedError' || name === 'SecurityError' ? 'blocked' : name === 'NotFoundError' ? 'missing' : 'error')
       stopWaiterRef.current?.(null)
       stopWaiterRef.current = null
+      return false
+    }
+    if (request !== requestRef.current) {
+      stream.getTracks().forEach((t) => t.stop())
       return false
     }
     const recorder = new MediaRecorder(stream)

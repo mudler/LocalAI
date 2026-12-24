@@ -149,6 +149,10 @@ export default function Talk() {
   const localStreamRef = useRef(null)
   const audioRef = useRef(null)
   const hasErrorRef = useRef(false)
+  // Bumped when a call starts, ends or the page goes away. A connect that is
+  // still waiting (permission prompt, ICE, the offer) checks it after each
+  // wait and gives up, so it cannot open a call nobody is in.
+  const attemptRef = useRef(0)
 
   // Diagnostics refs
   const audioCtxRef = useRef(null)
@@ -436,6 +440,9 @@ export default function Talk() {
       return
     }
 
+    const attempt = ++attemptRef.current
+    const superseded = () => attempt !== attemptRef.current
+
     hasErrorRef.current = false
     setInterrupted(false)
     setHearing(false)
@@ -444,6 +451,12 @@ export default function Talk() {
 
     try {
       const localStream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      // The prompt can be answered long after End: this stream is not in any
+      // ref yet, so it has to be released here.
+      if (superseded()) {
+        localStream.getTracks().forEach(track => track.stop())
+        return
+      }
       localStreamRef.current = localStream
 
       const pc = new RTCPeerConnection({})
@@ -493,15 +506,20 @@ export default function Talk() {
         }
         setTimeout(resolve, 5000)
       })
+      if (superseded()) return
 
       const data = await realtimeApi.call({
         sdp: pc.localDescription.sdp,
         model: selectedModel,
         localai_assistant: manageMode,
       })
+      if (superseded()) return
 
       await pc.setRemoteDescription({ type: 'answer', sdp: data.sdp })
     } catch (err) {
+      // The failure of an abandoned attempt (its peer is closed) must not
+      // touch the page or the call that replaced it.
+      if (superseded()) return
       hasErrorRef.current = true
       if (err?.name === 'NotAllowedError' || err?.name === 'SecurityError' || err?.name === 'PermissionDeniedError') {
         updateStatus('blocked')
@@ -517,6 +535,7 @@ export default function Talk() {
 
   // ── Disconnect ──
   const disconnect = useCallback(() => {
+    attemptRef.current++
     stopDiagnostics()
     if (dcRef.current) { dcRef.current.close(); dcRef.current = null }
     if (pcRef.current) { pcRef.current.close(); pcRef.current = null }
@@ -536,6 +555,7 @@ export default function Talk() {
   // Cleanup on unmount
   useEffect(() => {
     return () => {
+      attemptRef.current++
       stopDiagnostics()
       if (dcRef.current) dcRef.current.close()
       if (pcRef.current) pcRef.current.close()

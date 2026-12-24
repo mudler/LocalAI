@@ -1,0 +1,166 @@
+// The Overview must not report good news it could not read: a failed request
+// is an unknown status, and a failed cluster probe is not a single node.
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import React, { act } from 'react'
+import { JSDOM } from 'jsdom'
+import { MemoryRouter } from 'react-router-dom'
+
+import { jsxServer } from './ssrjsx.mjs'
+
+const dom = new JSDOM('<div></div>', { url: 'http://localhost/' })
+for (const [name, value] of Object.entries({ window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true })) {
+  Object.defineProperty(globalThis, name, { value, configurable: true, writable: true })
+}
+const { createRoot } = await import('react-dom/client')
+
+const fail = (status, message) => () => Promise.reject(Object.assign(new Error(message), { status }))
+const give = (value) => () => Promise.resolve(value)
+const NODE = { id: 'n1', name: 'atlas', status: 'healthy', healthy: true, total_ram: 100, available_ram: 50 }
+const healthy = () => ({
+  nodes: give([NODE]),
+  resources: give({ type: 'ram', ram: { total: 100, used: 10 } }),
+  traces: give({ total: 3, errors: 0, p95_ms: 5, buckets: [] }),
+  installed: give([{}]),
+  models: give({ data: [{}] }),
+  system: give({ loaded_models: [] }),
+  users: give([{ id: 'a', role: 'admin', status: 'active' }]),
+  operations: { operations: [], error: null, loading: false, refetch() {} },
+  updates: { rows: [], backend: {}, models: {}, addons: {}, refresh() {} },
+})
+globalThis.fake = healthy()
+
+const server = await jsxServer({
+  '../utils/api': `
+    const call = (name) => () => globalThis.fake[name]()
+    export const nodesApi = { list: call('nodes') }
+    export const resourcesApi = { get: call('resources') }
+    export const tracesApi = { summary: call('traces') }
+    export const backendsApi = { listInstalled: call('installed') }
+    export const modelsApi = { listCapabilities: call('models') }
+    export const systemApi = { info: call('system') }
+    export const adminUsersApi = { list: call('users') }`,
+  '../context/AuthContext': 'export const useAuth = () => ({ authEnabled: true, isAdmin: true })',
+  '../hooks/useOperations': 'export const useOperations = () => globalThis.fake.operations',
+  './UpdatesContext': 'export const useUpdates = () => globalThis.fake.updates',
+  '../hooks/useOperationActions': 'export const useOperationActions = () => ({}); export const isRetryable = () => false',
+  '../components/admin/AdminPage': `
+    import React from 'react'
+    export default ({ supporting, children }) => React.createElement('div', null, supporting, children)`,
+  '../components/Icon': 'export default () => null',
+  '../components/ui': `
+    import React from 'react'
+    export const Button = ({ children, onClick }) => React.createElement('button', { onClick }, children)
+    export const StatusChip = ({ children }) => React.createElement('span', null, children)
+    export const LoadError = ({ title, testId, onRetry, children }) => React.createElement('div', { 'data-testid': testId },
+      title, children, React.createElement('button', { onClick: onRetry }, 'retry'))`,
+})
+test.after(() => server.close())
+const { OperateSummaryProvider, useOperateSummary } = await server.ssrLoadModule('/src/contexts/OperateSummaryContext.jsx')
+const { default: AdminOverview } = await server.ssrLoadModule('/src/pages/AdminOverview.jsx')
+
+const run = (fn) => act(async () => { await fn(); await new Promise((r) => setTimeout(r, 5)) })
+
+async function mount(changes = {}) {
+  globalThis.fake = { ...healthy(), ...changes }
+  const el = document.createElement('div')
+  const root = createRoot(el)
+  let summary
+  const Probe = () => { summary = useOperateSummary(); return null }
+  await run(() => root.render(React.createElement(MemoryRouter, null,
+    React.createElement(OperateSummaryProvider, null,
+      React.createElement(Probe), React.createElement(AdminOverview)))))
+  const find = (id) => el.querySelector(`[data-testid="${id}"]`)
+  return {
+    find,
+    text: () => el.textContent,
+    headline: () => find('operate-headline'),
+    refresh: () => run(() => summary.refresh()),
+    retry: (id) => run(() => find(id).querySelector('button').click()),
+    unmount: () => run(() => root.unmount()),
+  }
+}
+
+const everything = {
+  nodes: fail(500, 'database is unavailable'),
+  resources: fail(500, 'x'), traces: fail(500, 'x'), installed: fail(500, 'x'),
+  models: fail(500, 'x'), system: fail(500, 'x'), users: fail(500, 'x'),
+}
+
+test('overview: with every request failing the status is unknown, and Try again recovers', async () => {
+  const page = await mount(everything)
+  assert.equal(page.headline().dataset.kind, 'unknown')
+  assert.doesNotMatch(page.text(), /scopeSingle|headline\.ok/)
+  assert.equal(page.find('operate-attention-clear'), null)
+  for (const id of ['overview-needs-error', 'overview-cluster-error', 'overview-traffic-error', 'overview-access-error']) {
+    assert.ok(page.find(id), id)
+  }
+  Object.assign(globalThis.fake, healthy())
+  await page.retry('overview-needs-error')
+  assert.equal(page.headline().dataset.kind, 'ok')
+  assert.match(page.headline().textContent, /scopeCluster/)
+  assert.equal(page.find('overview-cluster-error'), null)
+  assert.match(page.text(), /atlas/, 'the workers are read in the same try, not one poll later')
+  await page.unmount()
+})
+
+test('overview: a server without distributed mode is a single node', async () => {
+  for (const [status, message] of [[503, 'distributed mode not enabled'], [404, 'Not Found']]) {
+    const page = await mount({ nodes: fail(status, message) })
+    assert.equal(page.headline().dataset.kind, 'ok', message)
+    assert.match(page.headline().textContent, /scopeSingle/)
+    await page.unmount()
+  }
+})
+
+test('overview: a probe that fails some other way does not make a single node', async () => {
+  for (const [status, message] of [[500, 'failed to list nodes'], [503, 'HTTP 503'], [undefined, 'Failed to fetch']]) {
+    const page = await mount({ nodes: fail(status, message) })
+    assert.equal(page.headline().dataset.kind, 'unknown', message)
+    assert.doesNotMatch(page.headline().textContent, /scopeSingle/)
+    assert.ok(page.find('overview-cluster-error'))
+    await page.unmount()
+  }
+})
+
+test('overview: a cluster whose later reads fail is not shown as before', async () => {
+  const page = await mount()
+  assert.equal(page.headline().dataset.kind, 'ok')
+  globalThis.fake.nodes = fail(503, 'HTTP 503')
+  await page.refresh()
+  assert.equal(page.headline().dataset.kind, 'unknown')
+  assert.ok(page.find('overview-cluster-error'))
+  assert.match(page.text(), /overview\.cluster/)
+  await page.unmount()
+})
+
+test('overview: unread operations, updates or sign-ups leave the status unknown', async () => {
+  const cases = {
+    operations: { operations: [], error: 'boom', loading: false, refetch() {} },
+    updates: { rows: [], backend: { error: new Error('boom') }, models: {}, addons: {}, refresh() {} },
+    users: fail(500, 'boom'),
+  }
+  for (const [source, value] of Object.entries(cases)) {
+    const page = await mount({ [source]: value })
+    assert.equal(page.headline().dataset.kind, 'unknown', source)
+    assert.ok(page.find('overview-needs-error'), source)
+    assert.equal(page.find('operate-attention-clear'), null, source)
+    await page.unmount()
+  }
+})
+
+test('overview: a failed traffic read is said on its card only', async () => {
+  const page = await mount({ traces: fail(500, 'boom') })
+  assert.ok(page.find('overview-traffic-error'))
+  assert.doesNotMatch(page.text(), /failures\.none/)
+  assert.equal(page.headline().dataset.kind, 'ok')
+  await page.unmount()
+})
+
+test('overview: what is known to need a person is still listed beside the unread part', async () => {
+  const page = await mount({ nodes: give([{ ...NODE, status: 'unhealthy', healthy: false }]), users: fail(500, 'boom') })
+  assert.ok(page.find('operate-attention-item'))
+  assert.ok(page.find('overview-needs-error'))
+  assert.equal(page.headline().dataset.kind, 'partial')
+  await page.unmount()
+})

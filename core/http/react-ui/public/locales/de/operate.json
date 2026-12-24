@@ -370,7 +370,19 @@
     "users": "Benutzer",
     "waiting": "Wartend",
     "admins": "Admins",
-    "openUsers": "Benutzer öffnen"
+    "openUsers": "Benutzer öffnen",
+    "needsUnknown": "Es lässt sich nicht sagen, was dich braucht.",
+    "needsUnread": "Nicht lesbar: {{sources}}. {{message}}. Es kann Probleme geben, die hier nicht aufgeführt sind.",
+    "workersFailed": "Worker konnten nicht geladen werden.",
+    "machineFailed": "Dieser Rechner konnte nicht geladen werden.",
+    "trafficFailed": "Der Traffic konnte nicht geladen werden.",
+    "usersFailed": "Benutzer konnten nicht geladen werden.",
+    "sources": {
+      "nodes": "Worker",
+      "operations": "Vorgänge",
+      "updates": "Updates",
+      "users": "Registrierungen"
+    }
   },
   "status": {
     "ledger": "Status dieser Installation",
@@ -387,7 +399,10 @@
       "needs_other": "{{count}} Einträge erfordern Ihre Aufmerksamkeit.",
       "looking_one": "In Betrieb. {{count}} Eintrag ist zu prüfen.",
       "looking_other": "In Betrieb. {{count}} Einträge sind zu prüfen.",
-      "firstRun": "Noch läuft nichts."
+      "firstRun": "Noch läuft nichts.",
+      "unknown": "Status unbekannt. LocalAI konnte Folgendes nicht lesen: {{sources}}.",
+      "partial_one": "{{count}} Sache braucht dich. Einiges konnte nicht gelesen werden.",
+      "partial_other": "{{count}} Sachen brauchen dich. Einiges konnte nicht gelesen werden."
     },
     "firstRunBody": "Administration zeigt den Zustand, sobald ein Modell geladen ist. Beginnen Sie mit einem Backend: Es ist das Programm, das Modelle ausführt.",
     "firstRunBackend": "Backend installieren",

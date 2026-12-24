@@ -370,7 +370,19 @@
     "users": "Utilisateurs",
     "waiting": "En attente",
     "admins": "Admins",
-    "openUsers": "Ouvrir les utilisateurs"
+    "openUsers": "Ouvrir les utilisateurs",
+    "needsUnknown": "Impossible de savoir ce qui requiert votre attention.",
+    "needsUnread": "Lecture impossible : {{sources}}. {{message}}. Des problèmes non listés ici peuvent exister.",
+    "workersFailed": "Impossible de charger les workers.",
+    "machineFailed": "Impossible de charger cette machine.",
+    "trafficFailed": "Impossible de charger le trafic.",
+    "usersFailed": "Impossible de charger les utilisateurs.",
+    "sources": {
+      "nodes": "workers",
+      "operations": "opérations",
+      "updates": "mises à jour",
+      "users": "inscriptions"
+    }
   },
   "status": {
     "ledger": "État de cette installation",
@@ -387,7 +399,10 @@
       "needs_other": "{{count}} choses nécessitent votre attention.",
       "looking_one": "En cours d’exécution, avec {{count}} chose à examiner.",
       "looking_other": "En cours d’exécution, avec {{count}} choses à examiner.",
-      "firstRun": "Rien ne fonctionne encore."
+      "firstRun": "Rien ne fonctionne encore.",
+      "unknown": "État inconnu. LocalAI n'a pas pu lire : {{sources}}.",
+      "partial_one": "{{count}} élément requiert votre attention. Certaines données n'ont pas pu être lues.",
+      "partial_other": "{{count}} éléments requièrent votre attention. Certaines données n'ont pas pu être lues."
     },
     "firstRunBody": "L’administration affiche l’état de santé une fois qu’un modèle est chargé. Commencez par un backend : il s’agit du programme qui exécute les modèles.",
     "firstRunBackend": "Installer un backend",

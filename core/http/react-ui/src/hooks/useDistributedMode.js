@@ -2,35 +2,50 @@ import { useState, useEffect, useCallback } from 'react'
 import { nodesApi } from '../utils/api'
 
 // useDistributedMode probes /api/nodes to decide whether the running LocalAI
-// is in distributed mode. The endpoint returns 503 when distributed mode is
-// disabled — we treat any failure as standalone, mirroring the detection
-// pattern in pages/Nodes.jsx so UI behaviour matches the Nodes page.
+// is in distributed mode. Only the server saying so makes it standalone: 503
+// naming distributed mode, or no such route. Any other failure (the registry
+// database, a proxy, the network) says nothing about the mode, so a cluster
+// must not turn into a single node because of it.
 //
 // Returns:
-//   enabled  — true when the cluster API answered OK at least once
+//   enabled  — true when the cluster API answered OK and has not since said
+//              that distributed mode is off
 //   nodes    — the most recent /api/nodes response (array; possibly empty)
 //   loading  — true until the first probe completes
-//   refetch  — manual trigger; the picker calls this after install/delete
+//   error    — why the mode is still unknown, or null once it is known
+//   refetch  — manual trigger; the picker calls this after install/delete.
+//              Resolves to { cluster, error } of this probe, for a caller that
+//              cannot wait for the next render
 //
 // Components that need a live nodes list (e.g. install picker) re-call
 // refetch after operations complete. The hook does not poll on its own —
 // the Nodes page handles its own 5s polling and the Backends gallery only
 // needs a one-shot read on mount.
+const saysStandalone = (err) => err?.status === 404 || (err?.status === 503 && /distributed/i.test(err.message))
+
 export function useDistributedMode({ enabled: active = true } = {}) {
-  const [enabled, setEnabled] = useState(false)
+  // null until the server has said which it is
+  const [mode, setMode] = useState(null)
   const [nodes, setNodes] = useState([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
 
   const probe = useCallback(async () => {
     try {
       const data = await nodesApi.list()
       setNodes(Array.isArray(data) ? data : [])
-      setEnabled(true)
-      return true
-    } catch {
-      setEnabled(false)
-      setNodes([])
-      return false
+      setMode('cluster')
+      setError(null)
+      return { cluster: true, error: null }
+    } catch (err) {
+      if (saysStandalone(err)) {
+        setNodes([])
+        setMode('single')
+        setError(null)
+        return { cluster: false, error: null }
+      }
+      setError(err)
+      return { cluster: false, error: err }
     } finally {
       setLoading(false)
     }
@@ -38,5 +53,5 @@ export function useDistributedMode({ enabled: active = true } = {}) {
 
   useEffect(() => { if (active) probe() }, [probe, active])
 
-  return { enabled, nodes, loading, refetch: probe }
+  return { enabled: mode === 'cluster', nodes, loading, error: mode === null ? error : null, refetch: probe }
 }
