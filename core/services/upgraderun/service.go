@@ -16,6 +16,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/advisorylock"
 	"github.com/mudler/LocalAI/core/services/distributed"
 	"github.com/mudler/LocalAI/core/services/messaging"
+	"github.com/mudler/LocalAI/pkg/model"
 )
 
 // SubjectChanged is the broadcast that a run changed. Every frontend
@@ -651,6 +652,11 @@ func (s *Service) Start(ctx context.Context, actor string, req StartRequest) (Ru
 	}
 	if err := s.RefuseIfActive(); err != nil {
 		return Run{}, err
+	}
+	for i := range req.Items {
+		if req.Items[i].Kind == KindGallery {
+			req.Items[i].Name = model.ResolveBrandName(req.Items[i].Name)
+		}
 	}
 	cands, unchecked := s.candidates(WithActor(ctx, actor))
 	items, err := planStart(cands, unchecked, req)

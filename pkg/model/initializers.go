@@ -26,6 +26,8 @@ const (
 var Aliases = map[string]string{
 	"go-llama":               LLamaCPP,
 	"llama":                  LLamaCPP,
+	OhMyLlamaCPP:             LLamaCPP,
+	ohMyLlamaCPP:             LLamaCPP,
 	"ik_llama":               IKLLamaCPP,
 	"ik-llama":               IKLLamaCPP,
 	"embedded-store":         LocalStoreBackend,

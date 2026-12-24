@@ -9,7 +9,7 @@
   license: mit
   icon: https://user-images.githubusercontent.com/1991296/230134379-7181e485-c521-4d23-a0d6-f7b3b61ba524.png
   description: |
-    LLM inference in C/C++
+    oh-my-llama.cpp: LocalAI's pimped llama.cpp backend. LLM inference in C/C++
   urls:
     - https://github.com/ggerganov/llama.cpp
   tags:
@@ -2959,7 +2959,7 @@
   license: mit
   icon: https://user-images.githubusercontent.com/1991296/230134379-7181e485-c521-4d23-a0d6-f7b3b61ba524.png
   description: |
-    LLM inference in C/C++
+    oh-my-llama.cpp: LocalAI's pimped llama.cpp backend. LLM inference in C/C++
   urls:
     - https://github.com/ggerganov/llama.cpp
   tags:

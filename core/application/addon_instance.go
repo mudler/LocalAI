@@ -23,6 +23,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/galleryop"
 	"github.com/mudler/LocalAI/core/services/upgraderun"
 	"github.com/mudler/LocalAI/internal"
+	"github.com/mudler/LocalAI/pkg/model"
 	"github.com/mudler/LocalAI/pkg/sanitize"
 	"github.com/mudler/LocalAI/pkg/xsysinfo"
 )
@@ -268,6 +269,7 @@ func (h addonInstance) refuseWhileRun() error {
 
 // InstallBackend queues the install of a backend of the configured galleries.
 func (h addonInstance) InstallBackend(_ context.Context, name string) (string, error) {
+	name = model.ResolveBrandName(name)
 	gs, err := h.gallery()
 	if err != nil {
 		return "", err
@@ -325,6 +327,7 @@ func (h addonInstance) runs() addonRuns {
 // UpgradeBackend upgrades as the assistant does: the same early refusal, then
 // a run of one, or a direct operation when the run's check does not list it.
 func (h addonInstance) UpgradeBackend(ctx context.Context, addonID, name string) (string, error) {
+	name = model.ResolveBrandName(name)
 	gs, err := h.gallery()
 	if err != nil {
 		return "", err

@@ -867,9 +867,10 @@ var BackendCapabilities = map[string]BackendCapability{
 }
 
 // NormalizeBackendName converts backend names to the canonical hyphenated form
-// used in gallery entries (e.g., "llama.cpp" → "llama-cpp").
+// used in gallery entries (e.g., "llama.cpp" → "llama-cpp"). Brand names
+// (oh-my-llama.cpp) resolve to the backend id first.
 func NormalizeBackendName(backend string) string {
-	return strings.ReplaceAll(backend, ".", "-")
+	return strings.ReplaceAll(model.ResolveBrandName(backend), ".", "-")
 }
 
 // galleryChannelSuffixes are the release-channel suffixes appended to a backend

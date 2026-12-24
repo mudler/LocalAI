@@ -16,6 +16,7 @@ import (
 	addonendpoints "github.com/mudler/LocalAI/core/http/endpoints/addons"
 	"github.com/mudler/LocalAI/core/http/middleware"
 	"github.com/mudler/LocalAI/core/services/upgraderun"
+	"github.com/mudler/LocalAI/pkg/model"
 )
 
 // UpgradeRunDeps are what the upgrade run routes use.
@@ -472,6 +473,7 @@ func BackendUpgradeViaRun(d UpgradeRunDeps, guard *BackendUpgradeGuard, legacy e
 		if err != nil || name == "" {
 			return legacy(c)
 		}
+		name = model.ResolveBrandName(name)
 		expected, err := ExpectedToOf(c)
 		if err != nil {
 			return c.JSON(http.StatusBadRequest, map[string]any{"error": err.Error()})

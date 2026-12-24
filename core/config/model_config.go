@@ -2041,6 +2041,7 @@ func (c *ModelConfig) UnmarshalYAML(value *yaml.Node) error {
 
 	mc := ModelConfig(aux)
 	*c = mc
+	c.Backend = model.ResolveBrandName(c.Backend)
 	c.syncKnownUsecasesFromString()
 	return nil
 }
@@ -2136,6 +2137,10 @@ func (cfg *ModelConfig) SetDefaults(opts ...ConfigLoaderOption) {
 	threads := lo.threads
 	f16 := lo.f16
 	debug := lo.debug
+
+	// Before anything reads the name. A config built in code or decoded from
+	// JSON does not pass through UnmarshalYAML.
+	cfg.Backend = model.ResolveBrandName(cfg.Backend)
 
 	// Cloud-proxy: normalise empty Mode so downstream consumers
 	// switch on two concrete values only. Validate accepts empty too,
@@ -2271,6 +2276,8 @@ func (c *ModelConfig) directModelURLError() error {
 }
 
 func (c *ModelConfig) Validate() (bool, error) {
+	// A brand name has a dot, which the backend name check below refuses.
+	c.Backend = model.ResolveBrandName(c.Backend)
 	if c.LoadTimeout != "" {
 		if d, err := time.ParseDuration(c.LoadTimeout); err != nil || d <= 0 {
 			return false, fmt.Errorf("load_timeout: %q is not a positive duration such as \"40m\"", c.LoadTimeout)

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { backendState, opForBackend, sortInstalled, versionLabel } from './backendRows.js'
+import { backendDisplayName, backendState, opForBackend, sortInstalled, versionLabel } from './backendRows.js'
 
 test('finds the operation by bare name or gallery id', () => {
   const ops = [{ name: 'vllm', id: 'localai@vllm' }, { name: 'whisper', id: 'whisper' }]
@@ -45,4 +45,11 @@ test('writes a version once with its v', () => {
   assert.equal(versionLabel('v1.2.0'), 'v1.2.0')
   assert.equal(versionLabel(''), '')
   assert.equal(versionLabel(null), '')
+})
+
+test('only llama.cpp has a display name next to its id', () => {
+  assert.equal(backendDisplayName('llama-cpp'), 'oh-my-llama.cpp')
+  assert.equal(backendDisplayName('llama-cpp-development'), 'oh-my-llama.cpp')
+  assert.equal(backendDisplayName('cuda12-llama-cpp'), '')
+  assert.equal(backendDisplayName(undefined), '')
 })
