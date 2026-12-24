@@ -1131,7 +1131,7 @@
     "type": "bool",
     "default": "false",
     "group": "distributed",
-    "help": "Deprecated: same as --local-inference=disabled plus the PostgreSQL-backed worker registry (requires PostgreSQL; NATS is optional)"
+    "help": "Enable distributed mode (requires PostgreSQL; NATS is optional)"
   },
   {
     "flag": "distributed-chat-workers",
