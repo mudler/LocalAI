@@ -52,13 +52,11 @@ var _ = Describe("Load job lease and reclaim", func() {
 
 	// shift sets a deadline column to the database's now() plus secs.
 	shift := func(key, column string, secs int) {
-		Expect(db.Exec("UPDATE model_load_jobs SET "+column+" = now() + make_interval(secs => ?) WHERE tracking_key = ?", secs, key).Error).To(Succeed())
+		Expect(db.Exec("UPDATE model_load_jobs SET "+column+" = ? WHERE tracking_key = ?", testutil.DBTime(db, time.Duration(secs)*time.Second), key).Error).To(Succeed())
 	}
 	// dbSecondsUntil reads how far a deadline is ahead of the database clock.
 	dbSecondsUntil := func(key, column string) float64 {
-		var secs float64
-		Expect(db.Raw("SELECT EXTRACT(EPOCH FROM ("+column+" - now())) FROM model_load_jobs WHERE tracking_key = ?", key).Scan(&secs).Error).To(Succeed())
-		return secs
+		return testutil.SecondsUntil(db, "model_load_jobs", column, "tracking_key = ?", key)
 	}
 	loadJob := func(key string) *ModelLoadJob {
 		job, err := registry.GetLoadJob(ctx, key)
@@ -145,7 +143,7 @@ var _ = Describe("Load job lease and reclaim", func() {
 			Expect(err).ToNot(HaveOccurred())
 			alive, _, err := registry.ClaimLoadJobOn(ctx, "model-x", "node-b", "frontend-b")
 			Expect(err).ToNot(HaveOccurred())
-			Expect(db.Exec("UPDATE model_load_jobs SET lease_until = now() - interval '1 second' WHERE generation = ?", dead.Generation).Error).To(Succeed())
+			Expect(db.Exec("UPDATE model_load_jobs SET lease_until = ? WHERE generation = ?", testutil.DBTime(db, -time.Second), dead.Generation).Error).To(Succeed())
 
 			sweep, err := registry.SweepLoadJobs(ctx)
 			Expect(err).ToNot(HaveOccurred())
@@ -315,7 +313,7 @@ var _ = Describe("Load job lease and reclaim", func() {
 				total_bytes bigint, file_index bigint, total_files bigint, last_error text,
 				started_at timestamptz, created_at timestamptz, updated_at timestamptz, last_progress timestamptz)`).Error).To(Succeed())
 			Expect(legacyDB.Exec(`INSERT INTO model_load_jobs (tracking_key, state, owner_replica, last_progress, created_at, updated_at)
-				VALUES ('old-load', 'staging', 'old-frontend', now(), now(), now())`).Error).To(Succeed())
+				VALUES ('old-load', 'staging', 'old-frontend', ?, ?, ?)`, time.Now(), time.Now(), time.Now()).Error).To(Succeed())
 
 			migrated, err := NewNodeRegistry(legacyDB)
 			Expect(err).ToNot(HaveOccurred())
@@ -325,7 +323,7 @@ var _ = Describe("Load job lease and reclaim", func() {
 			Expect(claimed).To(BeFalse())
 			Expect(held.State).To(Equal(LoadJobStateFailed), "an old binary never renews a lease, so its row is expired")
 
-			Expect(legacyDB.Exec("UPDATE model_load_jobs SET stop_deadline = now() - interval '1 second'").Error).To(Succeed())
+			Expect(legacyDB.Exec("UPDATE model_load_jobs SET stop_deadline = ?", testutil.DBTime(legacyDB, -time.Second)).Error).To(Succeed())
 			next, claimed, err := migrated.ClaimLoadJob(ctx, "old-load", "new-frontend")
 			Expect(err).ToNot(HaveOccurred())
 			Expect(claimed).To(BeTrue())
@@ -334,7 +332,7 @@ var _ = Describe("Load job lease and reclaim", func() {
 
 		It("gives a failed row from an old binary a stop window instead of releasing it at once", func() {
 			Expect(db.Exec(`INSERT INTO model_load_jobs (tracking_key, state, owner_replica, last_error, last_progress, created_at, updated_at)
-				VALUES ('old-failed', 'failed', 'old-frontend', 'boom', now(), now(), now())`).Error).To(Succeed())
+				VALUES ('old-failed', 'failed', 'old-frontend', 'boom', ?, ?, ?)`, time.Now(), time.Now(), time.Now()).Error).To(Succeed())
 			held, claimed, err := registry.ClaimLoadJob(ctx, "old-failed", "new-frontend")
 			Expect(err).ToNot(HaveOccurred())
 			Expect(claimed).To(BeFalse())

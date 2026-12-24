@@ -46,7 +46,7 @@ var _ = Describe("ConnectedAmong", func() {
 
 	BeforeEach(func() {
 		ctx = context.Background()
-		db = testutil.SetupTestDB()
+		db = testutil.SetupPostgresTestDB()
 		Expect(cluster.Migrate(ctx, db)).To(Succeed())
 		reg = cluster.NewRegistry(db)
 	})

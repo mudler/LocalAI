@@ -44,7 +44,7 @@ var _ = Describe("Load job generation fencing", func() {
 	// release moves a failed job's stop deadline into the past, on the
 	// database clock.
 	release := func(trackingKey string) {
-		Expect(db.Exec("UPDATE model_load_jobs SET stop_deadline = now() - interval '1 second' WHERE tracking_key = ?", trackingKey).Error).To(Succeed())
+		Expect(db.Exec("UPDATE model_load_jobs SET stop_deadline = ? WHERE tracking_key = ?", testutil.DBTime(db, -time.Second), trackingKey).Error).To(Succeed())
 	}
 
 	loadJobCount := func(trackingKey string) int64 {
@@ -182,7 +182,7 @@ var _ = Describe("Load job generation fencing", func() {
 		}
 		insertLegacy := func(legacyDB *gorm.DB, key string, age time.Duration) {
 			Expect(legacyDB.Exec(`INSERT INTO model_load_jobs (tracking_key, state, owner_replica, last_progress, created_at, updated_at)
-				VALUES (?, 'staging', 'old-frontend', ?, now(), now())`, key, time.Now().Add(-age)).Error).To(Succeed())
+				VALUES (?, 'staging', 'old-frontend', ?, ?, ?)`, key, time.Now().Add(-age), time.Now(), time.Now()).Error).To(Succeed())
 		}
 
 		It("gives a pre-existing row a generation and an expired lease", func() {
@@ -208,7 +208,7 @@ var _ = Describe("Load job generation fencing", func() {
 				Expect(claimed).To(BeFalse())
 				Expect(held.State).To(Equal(LoadJobStateFailed))
 			}
-			Expect(legacyDB.Exec("UPDATE model_load_jobs SET stop_deadline = now() - interval '1 second'").Error).To(Succeed())
+			Expect(legacyDB.Exec("UPDATE model_load_jobs SET stop_deadline = ?", testutil.DBTime(legacyDB, -time.Second)).Error).To(Succeed())
 			dead, claimed, err := migrated.ClaimLoadJob(ctx, "legacy-dead", "new-frontend")
 			Expect(err).ToNot(HaveOccurred())
 			Expect(claimed).To(BeTrue())
@@ -234,7 +234,7 @@ var _ = Describe("Load job generation fencing", func() {
 			Expect(err).ToNot(HaveOccurred())
 			Expect(claimed).To(BeFalse())
 			Expect(held.State).To(Equal(LoadJobStateFailed))
-			Expect(legacyDB.Exec("UPDATE model_load_jobs SET stop_deadline = now() - interval '1 second'").Error).To(Succeed())
+			Expect(legacyDB.Exec("UPDATE model_load_jobs SET stop_deadline = ?", testutil.DBTime(legacyDB, -time.Second)).Error).To(Succeed())
 			job, claimed, err := migrated.ClaimLoadJob(ctx, "late-legacy", "new-frontend")
 			Expect(err).ToNot(HaveOccurred())
 			Expect(claimed).To(BeTrue())

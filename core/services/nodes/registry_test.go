@@ -2117,6 +2117,11 @@ var _ = Describe("NodeRegistry carrier attachment", func() {
 	})
 
 	It("drops the attached_epoch column of the old change of carrier and keeps the rows", func() {
+		if testutil.OnSQLite() {
+			// The column is from a release that kept the registry on PostgreSQL
+			// only, so no SQLite file has it.
+			Skip("no SQLite registry ever had the attached_epoch column")
+		}
 		Expect(db.Exec(`ALTER TABLE backend_nodes ADD COLUMN attached_epoch bigint DEFAULT 0`).Error).To(Succeed())
 		Expect(db.Migrator().HasColumn(&BackendNode{}, "attached_epoch")).To(BeTrue())
 		node := &BackendNode{Name: "old", NodeType: NodeTypeBackend, Address: "10.0.0.5:50051", Attached: "nats"}

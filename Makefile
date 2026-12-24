@@ -173,7 +173,7 @@ COVERAGE_E2E_LABELS?=!real-models
 COVERAGE_EXCLUDE_RE?=grpc/proto/.*[.]pb[.]go
 
 
-.PHONY: all test test-coverage test-coverage-baseline test-coverage-check test-backend-cpp test-build-scripts test-ui test-ui-stale-chunk test-ui-unit test-i18n test-postgres test-distributed-fakebus test-p2p test-e2e-p2p test-e2e-distributed-p2p-worker test-e2e-distributed-join-token test-e2e-distributed-worker-shutdown test-addons-suites addons-inventory addons-inventory-write test-ui-coverage-baseline test-ui-coverage-check build vendor lint lint-all
+.PHONY: all test test-coverage test-coverage-baseline test-coverage-check test-backend-cpp test-build-scripts test-ui test-ui-stale-chunk test-ui-unit test-i18n test-postgres test-registry-sqlite test-distributed-fakebus test-p2p test-e2e-p2p test-e2e-distributed-p2p-worker test-e2e-distributed-join-token test-e2e-distributed-worker-shutdown test-addons-suites addons-inventory addons-inventory-write test-ui-coverage-baseline test-ui-coverage-check build vendor lint lint-all
 
 all: help
 
@@ -1898,6 +1898,16 @@ test-postgres:
 	printf '%s\n' "$$out" | grep -E '^(Ran [0-9]+ of|ok |FAIL|\s*\[SKIPPED\])' ; \
 	if printf '%s\n' "$$out" | grep -q -- '\[SKIPPED\]'; then echo 'a PostgreSQL test skipped' >&2; exit 1; fi; \
 	test "$$(printf '%s\n' "$$out" | grep -c -- '^Ran [1-9]')" -ge 12 || { echo 'fewer PostgreSQL stores ran than expected' >&2; exit 1; }
+
+## The node registry, the join tokens and the cluster settings also run on a
+## SQLite file: a single-machine install that accepts workers keeps them there.
+## LOCALAI_TEST_DB=sqlite makes testutil.SetupTestDB hand out a SQLite file in
+## place of a PostgreSQL container, so the same specs run on both databases.
+## Specs about a piece that only PostgreSQL has (the instances table and the
+## connection fence) skip.
+REGISTRY_SQLITE_PKGS = ./core/services/nodes ./core/services/cluster
+test-registry-sqlite:
+	LOCALAI_TEST_DB=sqlite $(GOCMD) test -count=1 -tags "$(COVERAGE_TAGS)" -timeout 30m $(REGISTRY_SQLITE_PKGS)
 
 ## The multi-frontend paths run against the in-process bus (testutil.FakeBus)
 ## under the race detector: two frontends, a worker and the cluster state, with

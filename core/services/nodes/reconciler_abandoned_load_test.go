@@ -68,9 +68,9 @@ var _ = Describe("ReplicaReconciler — abandoned load sweeper", func() {
 			CreatedAt:    time.Now(),
 			UpdatedAt:    time.Now(),
 		}).Error).To(Succeed())
-		Expect(db.Exec("UPDATE model_load_jobs SET lease_until = now() + make_interval(secs => ?) WHERE tracking_key = ?", leaseSecs, model).Error).To(Succeed())
+		Expect(db.Exec("UPDATE model_load_jobs SET lease_until = ? WHERE tracking_key = ?", testutil.DBTime(db, time.Duration(leaseSecs)*time.Second), model).Error).To(Succeed())
 		if stopSecs != nil {
-			Expect(db.Exec("UPDATE model_load_jobs SET stop_deadline = now() + make_interval(secs => ?) WHERE tracking_key = ?", *stopSecs, model).Error).To(Succeed())
+			Expect(db.Exec("UPDATE model_load_jobs SET stop_deadline = ? WHERE tracking_key = ?", testutil.DBTime(db, time.Duration(*stopSecs)*time.Second), model).Error).To(Succeed())
 		}
 	}
 	tag := func(model, generation string) {
