@@ -244,6 +244,7 @@ static bool                    loop_exited = false;
 // backend_sampling:auto needs to decide per request. See backend_sampling.h.
 static llama_grpc::backend_sampling_mode backend_sampling_option = llama_grpc::backend_sampling_mode::off;
 static bool backend_sampling_option_set = false;
+static bool localai_gpu_unified_memory(); // defined below, with the other hardware tests
 // The option is unset: the default policy is automatic, for greedy requests only.
 static bool backend_sampling_implicit = false;
 static llama_grpc::backend_sampling_model backend_sampling_auto_model;
@@ -296,11 +297,12 @@ static void configure_backend_sampling(const common_params & params) {
     // No option: a greedy request with a plain chain is sampled on the backend
     // while few requests run (backend_sampling.h). A raw -bs flag already
     // asked for it on every request, and backend_sampling:off keeps the CPU.
+    // Only on unified-memory GPUs (GB10, Thor): not measured on a discrete card yet.
     bool speculative = false;
     for (const auto t : params.speculative.types) {
         speculative = speculative || t != COMMON_SPECULATIVE_TYPE_NONE;
     }
-    if (backend_sampling_implicit && !params.sampling.backend_sampling &&
+    if (backend_sampling_implicit && !params.sampling.backend_sampling && localai_gpu_unified_memory() &&
             llama_grpc::backend_sampling_default_allowed(speculative)) {
         backend_sampling_option = llama_grpc::backend_sampling_mode::automatic;
         backend_sampling_auto_model.greedy_only = true;
@@ -952,6 +954,41 @@ static bool localai_on_gb10() {
     return gb10;
 }
 
+// Whether the GPUs of this load share the memory of the CPU: the NVIDIA GB10, or only integrated GPU
+// devices (Thor and the other Jetson boards). False for a discrete card (RTX, A100, H100) and for a CPU load.
+static bool localai_gpu_unified_memory() {
+    static const bool unified = [] {
+        if (localai_on_gb10()) {
+            return true;
+        }
+        if (!ggml_backend_reg_count()) {
+            ggml_backend_load_all();
+        }
+        bool igpu = false;
+        for (size_t i = 0; i < ggml_backend_dev_count(); i++) {
+            const auto type = ggml_backend_dev_type(ggml_backend_dev_get(i));
+            if (type == GGML_BACKEND_DEVICE_TYPE_GPU) {
+                return false;
+            }
+            igpu = igpu || type == GGML_BACKEND_DEVICE_TYPE_IGPU;
+        }
+        return igpu;
+    }();
+    return unified;
+}
+
+// Set a variable the caller did not set. MinGW and MSVC have no setenv.
+static void localai_default_env(const char * name, const char * value) {
+    if (std::getenv(name) != nullptr) {
+        return;
+    }
+#ifdef _WIN32
+    _putenv_s(name, value);
+#else
+    setenv(name, value, 1);
+#endif
+}
+
 // Whether every GPU of this load is an AMD Strix Halo (gfx1151) on the Vulkan backend
 // (serving_policy::auto_mtp_pause_streams). A GGML_BACKEND_DL build registers no backend before model load.
 // False without GPUs.
@@ -1024,6 +1061,17 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
         } else {
             SRV_INF("%s: %s is set in the environment (%s), keeping it\n", sw->option, sw->env, env);
         }
+    }
+
+    // Defaults that were measured on unified-memory GPUs only (GB10, Thor). A discrete card keeps the
+    // behaviour of the stock library until they are measured there: the greedy token IDs on the device
+    // for 4 to 8 rows only (0108), a wait on the device in every output getter (0231), no cap on the
+    // weight staging of 0014 (0153), and no implicit GPU sampling (below). The variables stay
+    // available to set; one set by the caller is kept.
+    if (!localai_gpu_unified_memory()) {
+        localai_default_env("LLAMA_LOCALAI_GREEDY_ROWS_MIN", "4");
+        localai_default_env("LLAMA_LOCALAI_SYNC_ONCE", "0");
+        localai_default_env("LLAMA_LOCALAI_PDL_STAGE_MAX_COLS", "0");
     }
 
     // this is comparable to: https://github.com/ggerganov/llama.cpp/blob/d9b33fe95bd257b36c84ee5769cc048230067d6f/examples/server/server.cpp#L1809

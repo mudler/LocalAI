@@ -117,8 +117,6 @@ description. `patch` ignores all of it.
 | `ggml-ext/core/localai-ext-switches.h` | The ggml extension (`ggml-ext/`, our own source files, not a patch) and its first operation `localai.hc.pre`, CUDA, prompt processing (32 tokens or more) of qwen4exp (Qwen4) models whose hyper-connection mix has split `hc_*_down` and `hc_*_inject` tensors (the public NVFP4 file). The model builder emits one node for the norm, the down and inject matmuls, the silu, the gate and the stream mix, in place of the upstream nodes. Output equal to the upstream nodes on GB10 and Jetson Thor (the arithmetic of 0097 and 0117 and the matmul of the MMQ path). Automatic when unset: on for NVIDIA GB10 and Jetson Thor. `LLAMA_LOCALAI_EXT_HC_PRE=0` (`localai_ext_hc_pre:false`) builds the upstream nodes, `LLAMA_LOCALAI_EXT_HC_PRE=1` (`localai_ext_hc_pre:true`) runs it on every NVIDIA GPU. Files with the merged `hc_*_down_inject` tensor keep 0097, 0116 and 0117 unless `LLAMA_LOCALAI_EXT_IMPL=hc.pre:new` asks for the new node. Rules below. |
 | `0144-kv-cache-swa-cache-types.patch` | Carry of ggml-org/llama.cpp#35154 (open, head `e09483ccbf39153b8b8825586cb5d0bf7006d7dc`): `--cache-type-k-swa` and `--cache-type-v-swa` give the sliding-window layers their own K and V cache types (Muse Glimmer 1.5, DeepSeek V4.1). The whole pull request with its tests and docs. **Drop it when the pin contains #35154.** |
 | `0240-cuda-ssm-conv-prefill-long-ubatch.patch` | CUDA, NVIDIA SM80, SM120, SM121 and SM110. The fused prefill convolution of 0109 and 0140 now takes ubatches of up to 16,384 tokens, not 2,048. A longer ubatch ran the unfused copy, the slow long-token convolution and the SiLU (about 300 ms more per 16K prompt). Same arithmetic, so the output is identical; ubatches of 2,048 tokens or fewer run as before. The switches of 0109 and 0140 cover it. Rules below. |
-| `ggml-ext/core/localai-ext-switches.h` | The ggml extension (`ggml-ext/`, our own source files, not a patch) and its first operation `localai.hc.pre`, CUDA, prompt processing (32 tokens or more) of qwen4exp (Qwen4) models whose hyper-connection mix has split `hc_*_down` and `hc_*_inject` tensors (the public NVFP4 file). The model builder emits one node for the norm, the down and inject matmuls, the silu, the gate and the stream mix, in place of the upstream nodes. Output equal to the upstream nodes on GB10 and Jetson Thor (the arithmetic of 0097 and 0117 and the matmul of the MMQ path). Automatic when unset: on for NVIDIA GB10 and Jetson Thor. `LLAMA_LOCALAI_EXT_HC_PRE=0` (`localai_ext_hc_pre:false`) builds the upstream nodes, `LLAMA_LOCALAI_EXT_HC_PRE=1` (`localai_ext_hc_pre:true`) runs it on every NVIDIA GPU. Files with the merged `hc_*_down_inject` tensor keep 0097, 0116 and 0117 unless `LLAMA_LOCALAI_EXT_IMPL=hc.pre:new` asks for the new node. Rules below. |
-| `prompt_chunk.h` | The backend (`grpc-server.cpp`, no patch), prompts of a model on a GPU whose batch size LocalAI chose: the batch and the micro-batch grow from 2048 to 4096 tokens, so a prompt is read in fewer chunks and a mixture-of-experts model reads its expert weights fewer times. **Changes the output** (the kernels sum in another order for another batch size). Off when unset on every GPU. `LLAMA_LOCALAI_PROMPT_CHUNK=1` (`localai_prompt_chunk:true`) turns it on, a number of 256 or more sets the chunk (tests); the Maximum level of Faster prompts sets it. A batch or micro-batch the user set, an embedding model and a CPU model keep their sizes. The chunk size and the figures are provisional until the measured rows in "Rules for the prompt chunk" are filled. |
 
 ## Runtime switches
 
@@ -7531,10 +7529,34 @@ One lane reads four bytes of packed weights. Recheck the Q8_1 stride,
 negative IDs, PDL wait and fusion guards when updating llama.cpp.
 This path bypasses the generic kernel's expert prefetch. Different
 floating-point reductions can change logits and greedy output.
+
+Compile `patches/tests/0150-mxfp4-gb10.cpp` with C++17 and
+`-Illama.cpp/ggml/src/ggml-cuda` after preparation. Run the binary
+without arguments with the variable unset and at 0, and with one
+argument at 1. Apply `patches/tests/0150-mxfp4-gb10.diff` with
+`patch -p1` in the patched source tree before building
+`test-backend-ops`. On GB10 run `test-backend-ops -b CUDA0 -o MUL_MAT_ID`
+in separate processes with the variable at 0 and 1. Confirm the
+`localai_mxfp4_gb10` kernels in a CUDA Graph node trace. The device
+report indicates eligibility, not a count of launches.
+
+For an A/B run, reload NemoChonk Nano I-Quality between settings. Use
+one stream, disabled drafting and expert prefetch, the same prompt and
+sampling settings, and 256 generated tokens. Alternate settings and
+compare median decode rates outside the profiler after warmup. Compare
+logits and greedy outputs as well. The standalone benchmark matched
+compact and indexed results on 28 layers with synthetic activations.
+Logit differences against the standard kernel remain unmeasured.
+
+Unset `LLAMA_LOCALAI_MXFP4_GB10` before testing model options. To restore
+the generic kernel, set `localai_mxfp4_gb10:false` and reload. An explicit
+environment value takes precedence, so deployments that set it to 1
+must change it to 0 and restart the backend.
+
 ## Rules for 0240 (CUDA convolution during prefill, long ubatches)
 
 0109 and 0140 took 512 to 2,048 tokens per sequence, the size of the default ubatch. A longer ubatch (the
-prompt chunk below) ran the unfused graph. The tile kernel does not depend on the batch length: every tile
+larger ubatch of a user) ran the unfused graph. The tile kernel does not depend on the batch length: every tile
 reads its three window columns from the projection, only tile 0 touches the state or the history, and the grid
 is one block row per 16 tokens. Patch 0240 raises the upper limit of `eligible` and `eligible_hist` to 16,384
 tokens for CUDA. The HIP limit (gfx1151, 2,048) is not changed: it was not measured. The tap order and the sum
@@ -7574,34 +7596,6 @@ At 8,192 the 16K prompt loses because two kernels of the Gated Delta Net run the
 is captured (+305 ms), and the int8 dense matmul, the activation quantiser and the expert id sort grow with the
 batch (about 270 ms together). Block table of the 16K and 4K prompts together (nsys, ms): at 2,048 the
 convolution and its copy take 187, at 4,096 without the patch 515, with the patch 189.
-
-## Rules for the prompt chunk (`localai_prompt_chunk`, `prompt_chunk.h`)
-
-Status: work in progress. The switch and its plumbing are in; the chunk size is 4096 (8192 is slower on GB10 for a
-16K prompt, see 0240); the Thor figures and the KL figure below are not filled yet.
-
-Compile `patches/tests/0150-mxfp4-gb10.cpp` with C++17 and
-`-Illama.cpp/ggml/src/ggml-cuda` after preparation. Run the binary
-without arguments with the variable unset and at 0, and with one
-argument at 1. Apply `patches/tests/0150-mxfp4-gb10.diff` with
-`patch -p1` in the patched source tree before building
-`test-backend-ops`. On GB10 run `test-backend-ops -b CUDA0 -o MUL_MAT_ID`
-in separate processes with the variable at 0 and 1. Confirm the
-`localai_mxfp4_gb10` kernels in a CUDA Graph node trace. The device
-report indicates eligibility, not a count of launches.
-
-For an A/B run, reload NemoChonk Nano I-Quality between settings. Use
-one stream, disabled drafting and expert prefetch, the same prompt and
-sampling settings, and 256 generated tokens. Alternate settings and
-compare median decode rates outside the profiler after warmup. Compare
-logits and greedy outputs as well. The standalone benchmark matched
-compact and indexed results on 28 layers with synthetic activations.
-Logit differences against the standard kernel remain unmeasured.
-
-Unset `LLAMA_LOCALAI_MXFP4_GB10` before testing model options. To restore
-the generic kernel, set `localai_mxfp4_gb10:false` and reload. An explicit
-environment value takes precedence, so deployments that set it to 1
-must change it to 0 and restart the backend.
 
 ## Rules for 0152 (NVFP4 keeps the upstream MMQ tile for MUL_MAT_ID)
 
@@ -7654,6 +7648,27 @@ server and in the context.
   `backend_sampling.h` picks the backend sampler for a greedy request while at most 8 requests run.
 - Run `bash tests/greedy-rows.sh llama.cpp sm_121` (or `sm_80`, `sm_110`, `sm_120`) after
   `prepare.sh`. It now tests 1 to 8 rows against the CPU argmax of 0021.
+
+## Defaults that apply on unified-memory GPUs only
+
+The defaults of this series were measured on the GB10 and Thor. A discrete card (RTX 5090, RTX PRO 6000, A100,
+H100) has no measurement yet, so `params_parse` in `grpc-server.cpp` keeps the stock behaviour there. It sets a
+variable only when the caller did not set it, and `localai_gpu_unified_memory()` is true for the GB10 and for a
+load of integrated GPU devices only (Thor, Jetson).
+
+- Implicit GPU sampling of a greedy request (`backend_sampling` unset): off on a discrete card. The option
+  values `auto` and `on` still turn it on.
+- 0220: `LLAMA_LOCALAI_GREEDY_ROWS_MIN=4`, the range of 0108 (the device token IDs for 4 to 8 rows). Note that 0220
+  also widened the compute capability test from 8.0 and 12.0 to 8.0 and above; a discrete card of 8.6, 8.9 or 9.0
+  now takes the 4 to 8 row path of 0108 (same kernels, `greedy-rows.sh` checks them against the CPU argmax).
+- 0231: `LLAMA_LOCALAI_SYNC_ONCE=0`, a wait in every output getter as upstream.
+- 0153: `LLAMA_LOCALAI_PDL_STAGE_MAX_COLS=0`, no cap on the staging.
+- Unchanged on a discrete card, because they are correctness fixes or move toward stock: 0152 (NVFP4 keeps the
+  upstream tile), 0232 (argmax lowest index on a tie), the typical-p of 0 fix, the host sampler for a model that
+  drafts, 0119 (ternary q8_1 loads under PDL), 0240 (fused convolution for ubatches above 2,048: only a larger
+  ubatch than the default reaches it) and the GB10-only MTP length 3.
+- To lift the gate for a card, measure it against stock and move that card into `localai_gpu_unified_memory()`
+  or set the variables.
 
 ## Rules for 0230 (host stage counters)
 

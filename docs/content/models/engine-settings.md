@@ -143,7 +143,7 @@ This policy uses the existing host reserve (2 GiB), cgroup-v2 headroom where ava
 
 | Choice | Model YAML | What it does |
 |---|---|---|
-| **Default** | no entry | A greedy request (temperature 0, or top-k 1) with no grammar, logit bias, penalty or reasoning budget is sampled on the GPU while at most 8 requests run. Every other request is sampled on the CPU. |
+| **Default** | no entry | A greedy request (temperature 0, or top-k 1) with no grammar, logit bias, penalty or reasoning budget is sampled on the GPU while at most 8 requests run, on a unified-memory GPU (GB10, Thor). Every other request, and every request on a discrete GPU, is sampled on the CPU. |
 | **Off** | `backend_sampling:off` | Tokens are always sampled on the CPU. |
 | **Auto** | `backend_sampling:auto` | Use GPU sampling when the model runs on a GPU with several parallel requests and the request does not need grammar or logprobs. |
 | **On** | `backend_sampling:on` | Sample tokens on the GPU. Faster with many parallel requests. Turned off automatically for requests that use a grammar, a reasoning budget or logprobs. |

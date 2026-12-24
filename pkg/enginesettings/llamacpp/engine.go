@@ -149,8 +149,8 @@ var loadMode = es.Combined{
 }
 
 // backendSampling is the GPU sampling choice of the editor. Default writes no
-// entry, so the backend picks: a greedy request that runs alone is sampled on
-// the GPU. Off writes the entry that keeps every request on the CPU.
+// entry, so the backend picks: on a unified-memory GPU a greedy request that runs
+// with few others is sampled on the GPU. Off writes the entry that keeps every request on the CPU.
 var backendSampling = es.Combined{
 	ID: "backend_sampling", Group: GroupSpeed,
 	Doc:   "Where the next token is picked: on the CPU or on the GPU.",
