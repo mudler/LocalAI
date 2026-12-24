@@ -95,8 +95,15 @@ func (f Functions) ToJSONStructure(name, args string) JSONFunctionStructure {
 		if err != nil {
 			xlog.Error("error unmarshalling dat2", "error", err)
 		}
-		if js.Defs == nil {
-			js.Defs = defsD
+		// Each function may bring its own $defs. Keep all of them, the first
+		// definition of a name winning, so a $ref in any function resolves.
+		for k, v := range defsD {
+			if js.Defs == nil {
+				js.Defs = map[string]any{}
+			}
+			if _, exists := js.Defs[k]; !exists {
+				js.Defs[k] = v
+			}
 		}
 
 		property := map[string]any{}
