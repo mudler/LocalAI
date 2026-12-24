@@ -17,6 +17,10 @@
 // from the upstream matmul, then applies the sigmoid, the weights of the streams and their mean. Every expression
 // is the one of the upstream kernel it replaces, in the same order, so the output has the same bits.
 //
+// The integer dot products of the gate run on dp4a (localai_ext_hc_gate_pre) or on the int8 tensor cores
+// (localai_ext_hc_gate_pre_mma, LLAMA_LOCALAI_EXT_HC_GATE_MMA). Both add the same int32 block sums in the same order, so
+// both give the same bits.
+//
 // Exactness class: EXACT (variant 0). Prompt batches of 32 tokens or more, NVIDIA GPUs.
 
 #include "localai-ext-adapter.cuh"
@@ -276,6 +280,143 @@ static __global__ void __launch_bounds__(256) localai_ext_hc_gate_pre(
     }
 }
 
+// The same gate and mix as localai_ext_hc_gate_pre, with the integer dot products on the int8 tensor cores. One MMA
+// (16 weight rows, 8 tokens, 32 values) is one Q8_0 block of 16 rows against one q8_1 block of 8 tokens, from zero: its int32
+// results are the block dot products of the dp4a kernel, and the float sum over the 8 blocks is the same expression in the
+// same order. So the gate has the same bits; the mix that follows is the same code.
+// One block: 32 values of the row (128 weight rows, read once) and up to 256 tokens in steps of 32. A warp: one group of 16
+// values of the row and one group of 8 tokens; a thread: 2 values of the row, 2 tokens, 4 streams.
+// The rows in shared memory are 68 ints apart (64 + 4), so that the 8 rows one tile load reads fall on 32 different banks.
+static constexpr int EXT_HCM_TI  = 32;
+static constexpr int EXT_HCM_TT  = 32;
+static constexpr int EXT_HCM_SEG = 256;
+static constexpr int EXT_HCM_WS  = EXT_HCG_K/4 + 4;
+
+static __global__ void __launch_bounds__(256) localai_ext_hc_gate_pre_mma(
+        const float * x, const float * w, const float * scales, const char * wq, const int64_t wq_nb1,
+        const block_q8_1_mmq * y, float * dst,
+        const int n_embd, const int64_t n_tokens, const int64_t sd0, const int64_t sd1, const float scale) {
+#if defined(AMPERE_MMA_AVAILABLE)
+    using namespace ggml_cuda_mma;
+    typedef tile<16, 8, int> tile_A;
+    typedef tile< 8, 8, int> tile_B;
+    typedef tile<16, 8, int> tile_C;
+
+    ggml_cuda_pdl_lc();
+    constexpr int hc = 4;
+    // one int4 array, declared first, for the weights and the input: the tile loads need rows that start on 16 bytes
+    __shared__ int4  s_q4[(hc*EXT_HCM_TI + EXT_HCM_TT)*EXT_HCM_WS/4];
+    __shared__ float s_wd[hc*EXT_HCM_TI*8];
+    __shared__ float s_ad[EXT_HCM_TT*8];
+    int * s_w = (int *) s_q4;
+    int * s_a = s_w + hc*EXT_HCM_TI*EXT_HCM_WS;
+
+    // the block is 32 x 8 threads: the tile helpers take the lane from threadIdx.x
+    const int     lane   = threadIdx.x;
+    const int     wp     = threadIdx.y;
+    const int     tid    = wp*32 + lane;
+    const int     i0base = blockIdx.y*EXT_HCM_TI;
+    const int64_t tseg   = (int64_t) blockIdx.x*EXT_HCM_SEG;
+    const int64_t tend   = tseg + EXT_HCM_SEG < n_tokens ? tseg + EXT_HCM_SEG : n_tokens;
+
+    ggml_cuda_pdl_sync();
+
+    // the weight rows h*n_embd + i0base + l of the 4 streams, 8 blocks of Q8_0 (2 byte scale, 32 values) each
+    for (int p = tid; p < hc*EXT_HCM_TI*8; p += 256) {
+        const int row = p >> 3;
+        const int b   = p & 7;
+        const int h   = row / EXT_HCM_TI;
+        const int l   = row % EXT_HCM_TI;
+        const char * src = wq + (int64_t) (h*n_embd + i0base + l)*wq_nb1 + b*34;
+        s_wd[row*8 + b] = __half2float(*(const half *) src);
+        const unsigned short * q = (const unsigned short *) (src + 2);
+        int * d = &s_w[row*EXT_HCM_WS + b*8];
+#pragma unroll
+        for (int k = 0; k < 8; ++k) {
+            d[k] = (int) q[2*k] | ((int) q[2*k + 1] << 16);
+        }
+    }
+
+    const int ig = wp & 1;  // the group of 16 values of the row
+    const int tg = wp >> 1; // the group of 8 tokens of a step
+
+#pragma unroll 1
+    for (int64_t t0 = tseg; t0 < tend; t0 += EXT_HCM_TT) {
+        __syncthreads(); // the step before has read its input
+        // the quantised input: block kb of token t is y[kb*n_tokens + t]
+        for (int p = tid; p < EXT_HCM_TT*2*32; p += 256) {
+            const int j  = p & 31;
+            const int kb = (p >> 5) & 1;
+            const int tk = p >> 6;
+            const int64_t t = t0 + tk;
+            s_a[tk*EXT_HCM_WS + kb*32 + j] = t < n_tokens ? ((const int *) y[kb*n_tokens + t].qs)[j] : 0;
+        }
+        {
+            const int tk = tid >> 3;
+            const int b  = tid & 7;
+            const int64_t t = t0 + tk;
+            s_ad[tk*8 + b] = t < n_tokens ? y[(b >> 2)*n_tokens + t].d4[b & 3] : 0.0f;
+        }
+        __syncthreads();
+
+        float sum[hc][tile_C::ne];
+#pragma unroll
+        for (int h = 0; h < hc; ++h) {
+#pragma unroll
+            for (int l = 0; l < tile_C::ne; ++l) {
+                sum[h][l] = 0.0f;
+            }
+        }
+
+#pragma unroll
+        for (int b = 0; b < 8; ++b) {
+            tile_B B;
+            load_generic(B, s_a + tg*8*EXT_HCM_WS + b*8, EXT_HCM_WS);
+            float dB[2];
+#pragma unroll
+            for (int l = 0; l < 2; ++l) {
+                dB[l] = s_ad[(tg*8 + tile_C::get_j(l))*8 + b];
+            }
+#pragma unroll
+            for (int h = 0; h < hc; ++h) {
+                const int row0 = h*EXT_HCM_TI + ig*16;
+                tile_A A;
+                load_ldmatrix(A, s_w + row0*EXT_HCM_WS + b*8, EXT_HCM_WS);
+                tile_C C;
+                mma(C, A, B);
+#pragma unroll
+                for (int l = 0; l < tile_C::ne; ++l) {
+                    const float dA = s_wd[(row0 + tile_C::get_i(l))*8 + b];
+                    sum[h][l] += C.x[l]*dA*dB[l % 2];
+                }
+            }
+        }
+
+#pragma unroll
+        for (int l = 0; l < tile_C::ne; ++l) {
+            const int     i0 = i0base + ig*16 + tile_C::get_i(l);
+            const int64_t it = t0 + tg*8 + tile_C::get_j(l);
+            if (it >= n_tokens) {
+                continue;
+            }
+            // localai_ext_hc_norm_pre
+            float s = 0.0f;
+#pragma unroll
+            for (int ih = 0; ih < hc; ++ih) {
+                float xv = scales[ih + hc*it] * x[(it*hc + ih)*n_embd + i0];
+                xv *= w[ih*n_embd + i0];
+                const float wv = 1.0f / (1.0f + expf(-sum[ih][l]));
+                s += xv * wv;
+            }
+            dst[i0*sd0 + it*sd1] = scale * s;
+        }
+    }
+#else
+    GGML_UNUSED_VARS(x, w, scales, wq, wq_nb1, y, dst, n_embd, n_tokens, sd0, sd1, scale);
+    NO_DEVICE_CODE;
+#endif // defined(AMPERE_MMA_AVAILABLE)
+}
+
 // ggml_scale (scale.cu: scale*x + bias, the bias an argument, so the compiler cannot drop it) and ggml_silu (unary.cu) of
 // the low-rank rows, in one pass. Merged layout: row r < n_lo of a token is a low-rank row, the next hc rows are the
 // inject rows. Split layout: the inject rows are in their own buffer, already written, and scaled in place.
@@ -339,6 +480,22 @@ static void localai_ext_hc_quantize_run(const float * x, const float * w, void *
 static bool localai_ext_hc_gate_is_kernel(const ggml_tensor * wu, const int64_t n_lo, const int64_t hc, const int64_t n_embd) {
     return wu->type == GGML_TYPE_Q8_0 && n_lo == EXT_HCG_K && hc == 4 && wu->nb[1] == (EXT_HCG_K/32)*sizeof(block_q8_0) &&
         (n_embd % EXT_HCG_TI) == 0 && (wu->view_offs % 2) == 0;
+}
+
+// Does the integer gate kernel of this device run its dot products on the int8 tensor cores? The switch off: no. A build
+// that has no arch with the int8 MMA for this device: no (the dp4a kernel stays). The switch on: yes. Unset: on Jetson
+// Thor, where it measured faster, and there only for a batch of EXT_HCM_AUTO_MIN_T tokens or more: the prompts that
+// measured faster ran batches of 2048 tokens, and a prompt of 512 tokens did not gain in the mean, so a smaller batch
+// keeps the dp4a kernel. On GB10 the dp4a kernel measured faster, so GB10 keeps it. The two kernels give the same bits,
+// so the choice per device and per batch is free.
+static constexpr int64_t EXT_HCM_AUTO_MIN_T = 1024;
+
+static bool localai_ext_hc_gate_use_mma(const int device, const int64_t n_tokens) {
+    const int mode = localai_ext::hc_gate_mma_mode();
+    if (mode == 0 || !localai_ext_adapter::has_int8_mma(device)) {
+        return false;
+    }
+    return mode == 1 || (localai_ext_adapter::is_thor(device) && n_tokens >= EXT_HCM_AUTO_MIN_T);
 }
 
 // what the node needs of its shapes and types. device < 0: the shapes and types only
@@ -478,6 +635,14 @@ const char * localai_ext_cuda_switch_state(const int device) {
     return mode == 1 || localai_ext_adapter::is_auto_device(device) ? "on" : "off";
 }
 
+const char * localai_ext_cuda_gate_mma_switch_state(const int device) {
+    if (!localai_ext_adapter::is_nvidia(device) || !localai_ext_adapter::has_int8_mma(device)) {
+        return "not_used";
+    }
+    // the state of the device: the largest batch decides, a batch below the automatic limit still runs dp4a
+    return localai_ext_hc_gate_use_mma(device, EXT_HCM_AUTO_MIN_T) ? "on" : "off";
+}
+
 void localai_ext_cuda_hc_pre(ggml_backend_cuda_context & ctx, ggml_tensor * dst) {
     const ggml_tensor * x  = dst->src[0];
     const ggml_tensor * wn = dst->src[1];
@@ -502,8 +667,10 @@ void localai_ext_cuda_hc_pre(ggml_backend_cuda_context & ctx, ggml_tensor * dst)
     float * inject = mixed + (int64_t) n_embd*T;
 
     if (localai_ext::trace()) {
-        fprintf(stderr, "localai-ext: hc.pre fired %s T=%lld n_embd=%d hc=%d n_lo=%d gate=%s\n", split ? "split" : "merged",
-            (long long) T, n_embd, hc, n_lo, localai_ext_hc_gate_is_kernel(wu, n_lo, hc, n_embd) ? "kernel" : "matmul");
+        const bool kernel = localai_ext_hc_gate_is_kernel(wu, n_lo, hc, n_embd);
+        fprintf(stderr, "localai-ext: hc.pre fired %s T=%lld n_embd=%d hc=%d n_lo=%d gate=%s%s\n", split ? "split" : "merged",
+            (long long) T, n_embd, hc, n_lo, kernel ? "kernel" : "matmul",
+            kernel && localai_ext_hc_gate_use_mma(ctx.device, T) ? " mma" : "");
     }
     localai_ext_hc_pre_fired[split ? 0 : 1].fetch_add(1);
 
@@ -537,12 +704,21 @@ void localai_ext_cuda_hc_pre(ggml_backend_cuda_context & ctx, ggml_tensor * dst)
         ggml_cuda_pool_alloc<char> gq(ctx.pool(), gq_bytes);
         localai_ext_adapter::quantize_image(ctx, lo.get(), gq.get(), wu->type, n_lo, T);
 
-        const dim3 grid((unsigned) ((T + EXT_HCG_TT - 1)/EXT_HCG_TT), (unsigned) (n_embd/EXT_HCG_TI), 1);
-        const ggml_cuda_kernel_launch_params gate_params(grid, dim3(256, 1, 1), 0, stream);
-        ggml_cuda_kernel_launch(localai_ext_hc_gate_pre, gate_params,
-            (const float *) x->data, (const float *) wn->data, (const float *) scales.get(),
-            (const char *) wu->data, (int64_t) wu->nb[1], (const block_q8_1_mmq *) gq.get(), mixed,
-            n_embd, T, (int64_t) 1, (int64_t) n_embd, p.scale);
+        if (localai_ext_hc_gate_use_mma(ctx.device, T)) {
+            const dim3 grid((unsigned) ((T + EXT_HCM_SEG - 1)/EXT_HCM_SEG), (unsigned) (n_embd/EXT_HCM_TI), 1);
+            const ggml_cuda_kernel_launch_params gate_params(grid, dim3(32, 8, 1), 0, stream);
+            ggml_cuda_kernel_launch(localai_ext_hc_gate_pre_mma, gate_params,
+                (const float *) x->data, (const float *) wn->data, (const float *) scales.get(),
+                (const char *) wu->data, (int64_t) wu->nb[1], (const block_q8_1_mmq *) gq.get(), mixed,
+                n_embd, T, (int64_t) 1, (int64_t) n_embd, p.scale);
+        } else {
+            const dim3 grid((unsigned) ((T + EXT_HCG_TT - 1)/EXT_HCG_TT), (unsigned) (n_embd/EXT_HCG_TI), 1);
+            const ggml_cuda_kernel_launch_params gate_params(grid, dim3(256, 1, 1), 0, stream);
+            ggml_cuda_kernel_launch(localai_ext_hc_gate_pre, gate_params,
+                (const float *) x->data, (const float *) wn->data, (const float *) scales.get(),
+                (const char *) wu->data, (int64_t) wu->nb[1], (const block_q8_1_mmq *) gq.get(), mixed,
+                n_embd, T, (int64_t) 1, (int64_t) n_embd, p.scale);
+        }
         CUDA_CHECK(cudaGetLastError());
     } else {
         ggml_cuda_pool_alloc<float> gate(ctx.pool(), (size_t) hc*n_embd*T);
@@ -578,6 +754,11 @@ bool localai_ext_cuda_allowed(const int device, const ggml_tensor * op) {
 }
 
 const char * localai_ext_cuda_switch_state(const int device) {
+    GGML_UNUSED(device);
+    return "not_used";
+}
+
+const char * localai_ext_cuda_gate_mma_switch_state(const int device) {
     GGML_UNUSED(device);
     return "not_used";
 }

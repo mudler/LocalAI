@@ -53,7 +53,7 @@ localai_ext_hooks() {
         '#include "../localai-ext/localai-ext.h" // LocalAI ext:'
     hook ggml/src/ggml-cuda/localai-patch-report.cu before \
         '            // 0097: the norm of the hyper-connection mix without the normalised stream; the automatic choice runs it on GB10 and Thor.' \
-        '            localai_report_switch(out, first, "localai_ext_hc_pre", localai_ext_cuda_switch_state(id)); // LocalAI ext:'
+        '            localai_report_switch(out, first, "localai_ext_hc_pre", localai_ext_cuda_switch_state(id)); localai_report_switch(out, first, "localai_ext_hc_gate_mma", localai_ext_cuda_gate_mma_switch_state(id)); // LocalAI ext:'
 }
 
 # the hooks of the test cases: not applied by prepare.sh, like the test diffs of the patches (apply-hooks.sh --tests)

@@ -118,7 +118,7 @@ description. `patch` ignores all of it.
 | `0251-server-yield-park.patch` | Server loop, all hosts. A decode runs inside `yield_to_queue()`, where a worker thread answers metrics and slot queries. At the end of the yield upstream wakes the worker and waits until it says it is done, also when the worker holds no task, which is nearly every step: two thread wake-ups in the gap between two steps. With the switch on, the loop thread waits only for a worker that holds a task; a worker that holds none leaves on its own under the queue lock, or serves the next yield when that one starts first. The tasks a yield serves and declines do not change. Off in the library: `LLAMA_LOCALAI_YIELD_PARK=1` turns it on and any other value keeps the upstream hand-over. The backend turns it on for a load whose GPUs share the memory of the CPU (GB10, Thor), where it is measured; `localai_yield_park:false` or `LLAMA_LOCALAI_YIELD_PARK=0` turns it off there, and `localai_yield_park:true` turns it on anywhere. A discrete card, Metal and a CPU load keep the upstream hand-over until they are measured. Measured with Qwen4-35B-A3B NVFP4 (stage counters of 0230): the part of the gap between two steps that no other stage owns (`other`) goes from 312-385 us to 12-56 us on GB10 at one, four and eight streams (three alternated rounds), and from 82-127 us to 50-75 us on Thor (two rounds). Rules below. |
 | `0252-hostprof-context-marks.patch` | llama.cpp library, all hosts. Finer marks for the stage counters of 0230: with `LLAMA_LOCALAI_HOSTPROF=1` a `ctxsub` line follows each `ctxprof` line and splits the host stages of a decode call (argument checks, batch allocator, memory update, split into ubatches, prepare of the recurrent state and of the attention cache, output reserve, cells of the ubatch, the indexer cache with its pool layout and pool state, graph arena, reuse check, and the build and the launch of a call that rebuilt the graph). `LLAMA_LOCALAI_HOSTPROF_STEPS` sets the calls per printed line (128). It changes no output; off, each mark is one branch on a static flag. |
 | `0253-memory-kpool-state-reuse.patch` | llama.cpp library, all backends; it acts on a model with a pooled indexer (the indexed hybrid memory of Qwen4). The pool state of a ubatch (which pools to compute again) lives in the batch context, which is new for every decode, so every decode allocated two work vectors, one of them with one entry per cell of the indexer cache, and cleared them: 384 KiB for a context of 98304 tokens, whatever the number of streams. An entry counts only when it equals the generation of the current ubatch, so the memory object keeps the vectors and the generation of the last batch context and the next one goes on from them. The pools a ubatch marks do not change. On by default: `localai_kpool_reuse:false` or `LLAMA_LOCALAI_KPOOL_REUSE=0` makes new vectors for every decode. Measured on Thor with Qwen4-35B-A3B NVFP4 at a context of 98304 tokens (stage counters of 0230 and 0252, two alternated rounds): the pool state mark goes from 102-109 us to 2-3 us per decode, and the `apply` stage with it from 117 us to 16 us with one stream and from 154 us to 48-53 us with eight. Rules below. |
-| `ggml-ext/core/localai-ext-switches.h` | The ggml extension (`ggml-ext/`, our own source files, not a patch) and its first operation `localai.hc.pre`, CUDA, prompt processing (32 tokens or more) of qwen4exp (Qwen4) models whose hyper-connection mix has split `hc_*_down` and `hc_*_inject` tensors (the public NVFP4 file). The model builder emits one node for the norm, the down and inject matmuls, the silu, the gate and the stream mix, in place of the upstream nodes. Output equal to the upstream nodes on GB10 and Jetson Thor (the arithmetic of 0097 and 0117 and the matmul of the MMQ path). Automatic when unset: on for NVIDIA GB10 and Jetson Thor. `LLAMA_LOCALAI_EXT_HC_PRE=0` (`localai_ext_hc_pre:false`) builds the upstream nodes, `LLAMA_LOCALAI_EXT_HC_PRE=1` (`localai_ext_hc_pre:true`) runs it on every NVIDIA GPU. Files with the merged `hc_*_down_inject` tensor keep 0097, 0116 and 0117 unless `LLAMA_LOCALAI_EXT_IMPL=hc.pre:new` asks for the new node. Rules below. |
+| `ggml-ext/core/localai-ext-switches.h` | The ggml extension (`ggml-ext/`, our own source files, not a patch) and its first operation `localai.hc.pre`, CUDA, prompt processing (32 tokens or more) of qwen4exp (Qwen4) models whose hyper-connection mix has split `hc_*_down` and `hc_*_inject` tensors (the public NVFP4 file). The model builder emits one node for the norm, the down and inject matmuls, the silu, the gate and the stream mix, in place of the upstream nodes. Output equal to the upstream nodes on GB10 and Jetson Thor (the arithmetic of 0097 and 0117 and the matmul of the MMQ path). Automatic when unset: on for NVIDIA GB10 and Jetson Thor. `LLAMA_LOCALAI_EXT_HC_PRE=0` (`localai_ext_hc_pre:false`) builds the upstream nodes, `LLAMA_LOCALAI_EXT_HC_PRE=1` (`localai_ext_hc_pre:true`) runs it on every NVIDIA GPU. Files with the merged `hc_*_down_inject` tensor keep 0097, 0116 and 0117 unless `LLAMA_LOCALAI_EXT_IMPL=hc.pre:new` asks for the new node. A second switch selects the kernel of the gate inside the node: the integer dot products run on the int8 tensor cores (MMA) in place of dp4a, with the same int32 block sums in the same order, so the output has the same bits. Automatic when unset: on for Jetson Thor, for batches of 1,024 tokens or more; GB10 keeps dp4a, which measured faster there. `LLAMA_LOCALAI_EXT_HC_GATE_MMA=0` (`localai_ext_hc_gate_mma:false`) keeps the dp4a kernel, `LLAMA_LOCALAI_EXT_HC_GATE_MMA=1` (`localai_ext_hc_gate_mma:true`) runs the tensor-core kernel for every batch on every NVIDIA GPU from Ampere on where the node runs. Rules below. |
 | `0144-kv-cache-swa-cache-types.patch` | Carry of ggml-org/llama.cpp#35154 (open, head `e09483ccbf39153b8b8825586cb5d0bf7006d7dc`): `--cache-type-k-swa` and `--cache-type-v-swa` give the sliding-window layers their own K and V cache types (Muse Glimmer 1.5, DeepSeek V4.1). The whole pull request with its tests and docs. **Drop it when the pin contains #35154.** |
 | `0240-cuda-ssm-conv-prefill-long-ubatch.patch` | CUDA, NVIDIA SM80, SM120, SM121 and SM110. The fused prefill convolution of 0109 and 0140 now takes ubatches of up to 16,384 tokens, not 2,048. A longer ubatch ran the unfused copy, the slow long-token convolution and the SiLU (about 300 ms more per 16K prompt). Same arithmetic, so the output is identical; ubatches of 2,048 tokens or fewer run as before. The switches of 0109 and 0140 cover it. Rules below. |
 
@@ -137,7 +137,7 @@ switches table of `docs/content/models/engine-settings.md`.
 
 An option is a bool: `true` writes `1` and `false` writes `0`. Most switches
 are on when unset, so `false` is the only useful value. 0010, 0012, 0016,
-0024, 0025, 0026, 0096, 0097, 0116, 0117, 0120, 0121, 0122, 0125, 0128, 0134 (through its family 0139, on GB10 and Thor) and the extension switch `localai_ext_hc_pre` are automatic when unset. 0149 is automatic when unset (on for GB10 and Jetson Thor). 0146 is off when unset; 0147 is on and has no editor switch. For these
+0024, 0025, 0026, 0096, 0097, 0116, 0117, 0120, 0121, 0122, 0125, 0128, 0134 (through its family 0139, on GB10 and Thor) and the extension switches `localai_ext_hc_pre` and `localai_ext_hc_gate_mma` are automatic when unset. 0149 is automatic when unset (on for GB10 and Jetson Thor). 0146 is off when unset; 0147 is on and has no editor switch. For these
 switches, `true` requests the kernel and `false` disables it.
 0106 automatically selects eligible shapes on SM80 and integrated SM110 or newer GPUs.
 0107 automatically includes SM80 and integrated SM87 and SM110 GPUs. Set
@@ -6749,7 +6749,7 @@ first reason only).
 | H1 | `LOCALAI_EXT_CUDA_OP_ENTRIES` in `internal-ops.cu` | The CUDA table of internal ops gets the entry. |
 | H2 | `LOCALAI_EXT_CPU_OP_ENTRIES` in `ggml-cpu/ops.cpp` | The CPU table gets the reference. |
 | H3 | `localai_ext_build_hc_pre` in `build_hc_mix` (`models/qwen4exp.cpp`) | The builder asks for the node. |
-| H5 | `ggml_backend_localai_ext_allowed` and `localai_ext_cuda_buffer_device` in `ggml-cuda.cu`; `localai_ext_hc_pre` in `localai-patch-report.cu` | The answer of the backend (the device of the node is the device of its weight buffer, in the scheduler's `supports_op` as in the builder's question), and the row of the patch report. |
+| H5 | `ggml_backend_localai_ext_allowed` and `localai_ext_cuda_buffer_device` in `ggml-cuda.cu`; `localai_ext_hc_pre` and `localai_ext_hc_gate_mma` (one hook line) in `localai-patch-report.cu` | The answer of the backend (the device of the node is the device of its weight buffer, in the scheduler's `supports_op` as in the builder's question), and the row of the patch report. |
 | H6 | `localai_ext_register_tests` in `tests/test-backend-ops.cpp` | The test cases (test builds only). |
 
 `ggml-ext/hooks/apply-hooks.sh` inserts the lines and `check-hooks.sh` checks that each is present once, next to
@@ -6834,6 +6834,115 @@ The node takes its working buffers (the q8_1 image, the raw and low-rank rows, a
 the kernel one an F32 buffer of `hc * n_embd * tokens`) from the CUDA pool at run time. They are not part of
 the compute buffer that the memory fit estimates; they replace the norm output of the upstream graph,
 which is of the same size or larger.
+
+### The gate on the int8 tensor cores (`localai_ext_hc_gate_mma`)
+
+Scope: `ggml-ext/cuda/localai-ext-hc.cu` (the kernel `localai_ext_hc_gate_pre_mma` and its choice), one
+line in the adapter (`mma.cuh`, `has_int8_mma`), the switch in `ggml-ext/core/localai-ext-switches.h`, and
+the second report row in the hook line of `localai-patch-report.cu`. No patch of the series changes.
+
+What it does. The gate of the node is `MUL_MAT(w_up, silu(lo))` for a Q8_0 `w_up` of 256 columns: 8 blocks
+of 32 values for each of the `4 * n_embd` weight rows, against the q8_1 image of the 256 low-rank values of
+each token. The kernel of 0117 (`localai_ext_hc_gate_pre`) computes each block dot product with 8 `dp4a`
+instructions per (row, token) and loads its 128 weight rows again for every 32 tokens. The tensor-core
+kernel does one `mma.sync` m16n8k32 (s8, s8, s32) per block for 16 rows and 8 tokens, from a zero
+accumulator, and keeps the 128 weight rows of a block of the grid in shared memory for up to 256 tokens
+(8 steps of 32 tokens). A warp holds one group of 16 values of the row and one group of 8 tokens; a thread
+holds 2 values, 2 tokens and the 4 streams, which is what the mix after the gate needs.
+
+Why the bits are equal. An MMA of one Q8_0 block against one q8_1 block, from zero, is the int32 dot
+product of the block, the same value as the 8 `dp4a` of the other kernel and as the MMA of the upstream MMQ
+kernel (`ggml_cuda_mmq_vec_dot_q8_0_q8_1_mma`). The float part is the same expression in both kernels, in
+the same block order: `sum += dot * d_w * d_y` for block 0 to 7, then the sigmoid, the stream
+(`scale * x * w`) and the sum over the streams, copied from `localai_ext_hc_gate_pre`. Keep the two kernels
+equal when one changes.
+
+`LLAMA_LOCALAI_EXT_HC_GATE_MMA`, read once: `0` the dp4a kernel, `1` the tensor-core kernel on every NVIDIA
+GPU whose build has an arch from Ampere (sm_80) on, unset the tensor-core kernel on Jetson Thor for a
+batch of 1,024 tokens or more (`EXT_HCM_AUTO_MIN_T`) and the dp4a kernel for a smaller batch and on every
+other GPU, GB10 included (the dp4a kernel measured faster on GB10, see below). The two kernels give the
+same bits, so the choice for each device and batch changes no output. The report row gives the state of
+the device (`on` on Thor, `off` on GB10), not of a batch. The model option `localai_ext_hc_gate_mma` writes it. A build for an older arch only (sm_75 and
+below) compiles the kernel to no code and always takes the dp4a kernel; the report row says `not_used`
+there. The switch does nothing when the node does not run (`localai_ext_hc_pre` off, a discrete GPU with the
+switches unset, a gate weight that is not Q8_0 of 256 columns, the merged layout without `hc.pre:new`).
+The gate kernel of 0117 for the merged layout (`localai-hc-norm.cu`) is not changed and stays on dp4a.
+`LLAMA_LOCALAI_EXT_TRACE=1` prints `gate=kernel mma` for a run of the tensor-core kernel.
+
+The kernel uses 48,640 bytes of static shared memory (the limit without an opt-in is 48 KiB): the weight
+and input rows are 68 ints apart (64 + 4) so that the 8 rows of one tile load fall on 32 different banks,
+and they are one `int4` array so that every row starts on 16 bytes (`ldmatrix`). It is launched with a
+block of 32 x 8 threads because the tile helpers of `mma.cuh` take the lane from `threadIdx.x`.
+`check-hooks.sh` tests the lines of `mma.cuh` it relies on (the A, B and C tile layouts, the two loads and
+the instruction).
+
+Tests: `LOCALAI_HC_PRE` and `LOCALAI_HC_PRE_EXACT` with `LLAMA_LOCALAI_EXT_HC_GATE_MMA=0` and `=1`
+(test-backend-ops reads the switch once per process, so run it twice). The exact cases compare the node
+with the upstream nodes, so each kernel is checked against the upstream matmul, not against the other
+kernel. Added token counts around the step of 32 and the block of 256 tokens (63 to 289, 511, 513, 2047)
+and 8192.
+
+Measured on a Jetson Thor (sm_110a, CUDA 13.0), Qwen4 experimental Q8_0, one slot, prompts of 512, 4,096
+and 16,384 tokens, 16 greedy tokens, 6 server starts for each side in turn, 2 requests for each cell and
+start. Prompt time of the server, mean of 12 requests:
+
+| prompt | dp4a gate | tensor-core gate | change |
+|---|---|---|---|
+| 512 | 519.2 ms | 523.0 ms | -0.7% |
+| 4,096 | 2,536.0 ms (1,615 tok/s) | 2,469.9 ms (1,658 tok/s) | +2.7% |
+| 16,384 | 10,274.5 ms (1,595 tok/s) | 10,003.3 ms (1,638 tok/s) | +2.7% |
+
+At 4,096 and 16,384 tokens every request of the tensor-core side is faster than every request of the dp4a
+side (the two ranges do not touch; the spread inside a side is 0.5% or less). At 512 tokens the result is
+mixed: the second request of each start is 1.8% faster (509 against 518 ms), the first request is 3.2%
+slower (537 against 521 ms), in all 6 starts. The kernel is not slower at that size (see the op times
+below), so the cause of the slow first request is not known. For this reason the automatic mode keeps the
+dp4a kernel below 1,024 tokens in a batch; the prompts of 4,096 and 16,384 tokens run batches of 2,048
+tokens. The table compares `=0` with the tensor-core kernel for every batch (`=1`). Examine the 512-token
+result before the limit is lowered.
+
+The gate kernel with a sync around it, 4,096-token prompt on the Thor: 200 ms with dp4a and 133 ms with the
+tensor cores, of a prompt time near 2,537 ms. Thus the gate kernel is about 8% of the prompt time and the
+tensor cores remove one third of it. A run with the products removed (the output is then wrong) is 18%
+faster than dp4a; that number is an upper limit for all work on this kernel and not a goal, because it also
+removes the loads of the weights and of the input. The tensor-core kernel is now bound by those loads and
+by the float part, not by the products.
+
+Gate op alone on a Jetson AGX Orin (sm_87), minimum of 6 runs, in ms:
+
+| tokens | dp4a | tensor cores | no products |
+|---|---|---|---|
+| 64 | 0.28 | 0.21 | 0.09 |
+| 511 | 1.71 | 1.04 | 0.39 |
+| 2,048 | 6.63 | 3.84 | 1.43 |
+| 4,096 | 13.30 | 7.67 | 2.81 |
+
+Exact results: on the Orin, `LOCALAI_HC_PRE` 8 of 8 and `LOCALAI_HC_PRE_EXACT` 68 of 68 with the switch
+`0` and `1` (the tensor-core kernel ran in 56 of the exact cases); on the Thor, before the cases at 1,023,
+1,024 and 1,025 tokens were added, 8 of 8 and 62 of 62 with the switch `0` and `1`. On the Thor the logits
+file that `llama-perplexity --kl-divergence-base` writes (2 chunks of 4,096 tokens) has the same SHA-256
+with the switch `0` and `1`, and the 16 greedy tokens of each request are the same text for the two sides
+in all cells. The trace of one server run shows the tensor-core kernel in all 237 runs of the node.
+
+Measured on a GB10 (sm_121a, GPU clock capped at 2,418 MHz, so the absolute times are above those of a
+stock machine), same model and prompts, 3 server starts for each side in turn, 2 requests for each cell
+and start. Prompt time of the server, mean of 6 requests:
+
+| prompt | dp4a gate | tensor-core gate | change |
+|---|---|---|---|
+| 512 | 247.2 ms | 246.7 ms | +0.2% |
+| 4,096 | 1,212.8 ms | 1,235.8 ms | -1.9% |
+| 16,384 | 4,867.4 ms | 4,950.5 ms | -1.7% |
+
+At 4,096 and 16,384 tokens every request of the dp4a side is faster than every request of the tensor-core
+side. The gate kernel with a sync around it, summed over one run: 801 ms with dp4a, 995 ms with the tensor
+cores. So on GB10 the dp4a kernel is the faster one and the automatic mode keeps it; the reason for the
+difference from Thor is not known (the kernel was tuned on sm_87 and sm_110a only). `LOCALAI_HC_PRE` 8 of 8
+and `LOCALAI_HC_PRE_EXACT` 68 of 68 on GB10 with the switch `0`, `1` and unset, and the greedy text of
+each request is the same for the two sides.
+
+Not measured: a discrete GPU. There the node `localai_ext_hc_pre` is off when the switches are unset, so
+this kernel does not run and the path of today is kept. `=1` there is for measurement only.
 
 ## Rules for 0128 (NInfer chunked GDN kernels for prompts)
 

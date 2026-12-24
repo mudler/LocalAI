@@ -8,6 +8,8 @@
 //   LOCALAI_HC_PRE_EXACT   the op and the upstream nodes it replaces in one graph, on the same backend: every value must
 //                          have the same bits. The upstream copy has a second reader of the norm output, so that the older
 //                          fusion patches (0097, 0116, 0117) leave it alone.
+//                          Run it with LLAMA_LOCALAI_EXT_HC_GATE_MMA=0 and =1: the two integer gate kernels must both
+//                          give the bits of the upstream nodes.
 
 #include "../../ggml/src/localai-ext/localai-ext-ops.h"
 
@@ -158,6 +160,12 @@ static void localai_ext_register_tests(std::vector<std::unique_ptr<test_case>> &
         // other widths, other numbers of rows and of streams
         for (int64_t n_embd : { 512, 1024, 4096, 8192 }) {
             test_cases.emplace_back(new test_localai_hc_pre(n_embd, 4, 256, 257, GGML_TYPE_Q8_0, GGML_TYPE_Q8_0, GGML_TYPE_Q8_0, split, true));
+        }
+        // the integer gate kernels (dp4a and tensor cores, LLAMA_LOCALAI_EXT_HC_GATE_MMA): token counts around the step of 32
+        // tokens and the block of 256 tokens of the tensor-core kernel, the two sides of the automatic limit of 1024 tokens,
+        // and a ubatch of 8192
+        for (int64_t n_tokens : { 63, 64, 65, 255, 256, 287, 288, 289, 511, 513, 1023, 1024, 1025, 2047, 8192 }) {
+            test_cases.emplace_back(new test_localai_hc_pre(2048, 4, 256, n_tokens, GGML_TYPE_Q8_0, GGML_TYPE_Q8_0, GGML_TYPE_Q8_0, split, true));
         }
         test_cases.emplace_back(new test_localai_hc_pre(2048, 4, 512, 257, GGML_TYPE_Q8_0, GGML_TYPE_Q8_0, GGML_TYPE_Q8_0, split, true));
         test_cases.emplace_back(new test_localai_hc_pre(2048, 2, 256, 257, GGML_TYPE_Q8_0, GGML_TYPE_Q8_0, GGML_TYPE_Q8_0, split, true));

@@ -91,6 +91,17 @@ need ggml/src/ggml-cuda/quantize.cuh 'mmq_q8_1_ds_layout mmq_get_q8_1_ds_layout(
 need ggml/src/ggml-cuda/dsv4-hc.cu 'wv = 1.0f / (1.0f + expf(-ggml_cuda_cast<float>(weights[i0*sw0 + ih*sw1 + it*sw2])));'
 need ggml/src/ggml-cuda/unary.cuh 'return x / (1.0f + expf(-x));'
 need ggml/src/ggml-cuda/scale.cu 'dst[i_dst] = ggml_cuda_cast<T>(scale * ggml_cuda_cast<float>(x[i_src]) + bias);'
+# the int8 tensor-core tiles of the gate kernel (localai_ext_hc_gate_pre_mma): the layout of the A, B and C tiles and the
+# loads it uses. The kernel relies on the lane being threadIdx.x and on one MMA of 16 x 8 x 32 that starts from zero.
+need ggml/src/ggml-cuda/mma.cuh 'tile<16, 8, int> & D, const tile<16, 8, int> & A, const tile<8, 8, int> & B) {'
+need ggml/src/ggml-cuda/mma.cuh 'asm("mma.sync.aligned.m16n8k32.row.col.s32.s8.s8.s32 {%0, %1, %2, %3}, {%4, %5, %6, %7}, {%8, %9}, {%0, %1, %2, %3};"'
+need ggml/src/ggml-cuda/mma.cuh 'const int * xs = (const int *) xs0 + (threadIdx.x % t.I) * stride + (threadIdx.x / t.I) * (t.J / 2);'
+need ggml/src/ggml-cuda/mma.cuh 't.x[l] = xs0[t.get_i(l)*stride + t.get_j(l)];'
+need ggml/src/ggml-cuda/mma.cuh 'return ((l / 2) * 8) + (threadIdx.x / 4);'
+need ggml/src/ggml-cuda/mma.cuh 'return ((threadIdx.x % 4) * 2) + (l % 2);'
+need ggml/src/ggml-cuda/mma.cuh 'return (l * 4) + (threadIdx.x % 4);'
+need ggml/src/ggml-cuda/common.cuh '#define AMPERE_MMA_AVAILABLE'
+need ggml/src/ggml-cuda/common-arch.cuh 'constexpr int ggml_cuda_highest_compiled_arch(const int arch) {'
 need ggml/src/ggml-cuda/ggml-cuda.cu 'case GGML_OP_CUSTOM:'
 need ggml/src/ggml-cuda/ggml-cuda.cu 'struct ggml_backend_cuda_buffer_type_context {'
 need ggml/src/ggml-cuda/ggml-cuda.cu 'static bool ggml_backend_buft_is_cuda(ggml_backend_buffer_type_t buft) {'

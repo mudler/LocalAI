@@ -29,3 +29,6 @@ bool localai_ext_cuda_allowed(int device, const ggml_tensor * op);
 
 // "on", "off" or "not_used": what the switch of the op does on this device, for the patch report
 const char * localai_ext_cuda_switch_state(int device);
+
+// the same for the switch of the tensor-core gate product of localai.hc.pre (LLAMA_LOCALAI_EXT_HC_GATE_MMA)
+const char * localai_ext_cuda_gate_mma_switch_state(int device);
