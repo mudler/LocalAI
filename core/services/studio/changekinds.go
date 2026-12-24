@@ -130,6 +130,139 @@ var pageKind = proposals.Kind{
 	Files: pageFiles,
 }
 
+// bundleKind is a page and the skills that use it, as one card. It writes the
+// files of a page proposal and of skill proposals together, in one change set,
+// so a refused or failed item writes nothing and one undo removes the lot. It
+// adds no kind of file: a page is text run in the sandboxed page frame, a skill
+// is text. Nothing in a bundle is code the host runs.
+var bundleKind = proposals.Kind{
+	Name:       contract.ChangeBundle,
+	Grant:      contract.CapPagesWrite,
+	AlsoGrants: []string{contract.CapSkillsWrite},
+	Sensitive:  true,
+	MaxBytes:   contract.MaxPageChangeBytes,
+	HomeFiles:  true,
+	Path: func(a proposals.Aim) (string, error) {
+		switch {
+		case a.Scope != contract.ScopeUser:
+			return "", fmt.Errorf("%w: a bundle is for the user's home: use scope user", proposals.ErrBadTarget)
+		case !pages.ValidName(a.Target):
+			return "", fmt.Errorf("%w: a bundle target is the name of its page: lowercase letters, digits and dashes, at most 64", proposals.ErrBadTarget)
+		}
+		return pageFolderTop + "/" + a.Target, nil
+	},
+	Check: func(in proposals.CheckInput) error {
+		b, err := parseBundle(in.Content)
+		if err != nil {
+			return err
+		}
+		if b.Page != in.Aim.Target {
+			return fmt.Errorf("the page in the bundle is %q but the target is %q", b.Page, in.Aim.Target)
+		}
+		for _, name := range sortedKeys(b.Skills) {
+			if reservedSkillName(name) {
+				return fmt.Errorf("%q is a built-in skill or a document slot that an add-on serves: a bundle skill cannot take its name", name)
+			}
+			if in.Read == nil {
+				continue
+			}
+			cur, ok, err := in.Read(skillRel(name))
+			if err != nil {
+				return fmt.Errorf("cannot read the skill %q: %v", name, err)
+			}
+			if ok && skills.Locked([]byte(cur)) {
+				return fmt.Errorf("the skill %q is locked by its owner: ask them to unlock it", name)
+			}
+		}
+		return nil
+	},
+	Files: bundleFiles,
+}
+
+type bundleDoc struct {
+	Page   string            `json:"page"`
+	Files  map[string]string `json:"files"`
+	Skills map[string]string `json:"skills"`
+}
+
+func sortedKeys(m map[string]string) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// parseBundle reads the content of a bundle proposal and checks its parts
+// except the neighbours on disk: the page name, the page files against the
+// rules of a page, and each skill as a SKILL.md whose frontmatter name is its
+// key.
+func parseBundle(content string) (bundleDoc, error) {
+	var b bundleDoc
+	dec := json.NewDecoder(strings.NewReader(content))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&b); err != nil {
+		return b, errors.New(`the content of a bundle is JSON like {"page": "name", "files": {"index.html": "<html>..."}, "skills": {"skill-name": "---\nname: skill-name\ndescription: ...\n---\n..."}}`)
+	}
+	if dec.More() {
+		return b, errors.New("the content of a bundle is one JSON object")
+	}
+	if !pages.ValidName(b.Page) {
+		return b, errors.New("a bundle names its page: lowercase letters, digits and dashes, at most 64")
+	}
+	if n := len(b.Skills); n == 0 || n > contract.MaxBundleSkills {
+		return b, fmt.Errorf("a bundle has 1 to %d skills (a page alone is a page proposal)", contract.MaxBundleSkills)
+	}
+	pageJSON, err := json.Marshal(map[string]any{"files": b.Files})
+	if err != nil {
+		return b, err
+	}
+	if _, err := pageFiles(string(pageJSON)); err != nil {
+		return b, err
+	}
+	for name, text := range b.Skills {
+		if !skills.ValidName(name) {
+			return b, fmt.Errorf("%q is not a skill name: lowercase letters, digits and dashes, at most 64", clipText(name, 60))
+		}
+		if len(text) > contract.MaxChangeBytes {
+			return b, fmt.Errorf("the skill %q is larger than %d bytes", name, contract.MaxChangeBytes)
+		}
+		if !utf8.ValidString(text) || strings.ContainsRune(text, 0) {
+			return b, fmt.Errorf("the skill %q must be text", name)
+		}
+		got, _, err := skills.Parse([]byte(text))
+		switch {
+		case err != nil:
+			return b, fmt.Errorf("the skill %q is not a valid SKILL.md (%v): it starts with --- lines that hold name and description", name, err)
+		case got != name:
+			return b, fmt.Errorf("the name in the frontmatter of the skill %q is %q", name, got)
+		}
+	}
+	return b, nil
+}
+
+// bundleFiles turns a bundle into the files to write, as paths of the home:
+// the page folder and the SKILL.md of each skill.
+func bundleFiles(content string) ([]proposals.FileWrite, error) {
+	b, err := parseBundle(content)
+	if err != nil {
+		return nil, err
+	}
+	pageJSON, _ := json.Marshal(map[string]any{"files": b.Files})
+	out, err := pageFiles(string(pageJSON))
+	if err != nil {
+		return nil, err
+	}
+	for i := range out {
+		out[i].Path = pageFolderTop + "/" + b.Page + "/" + out[i].Path
+	}
+	for _, name := range sortedKeys(b.Skills) {
+		out = append(out, proposals.FileWrite{Path: skillRel(name), Content: b.Skills[name]})
+	}
+	return out, nil
+}
+
 // pageFiles reads the content of a page proposal, {"files": {path: text}}, and
 // checks every file against the rules of the Pages feature: the paths stay
 // inside the page folder, index.html is there, each file is text and fits, and
@@ -232,7 +365,7 @@ func clipText(s string, n int) string {
 
 // registerChangeKinds adds the kinds that go beyond a file name to the host.
 func (c *Changes) registerChangeKinds() error {
-	for _, k := range []proposals.Kind{skillKind, pageKind, dashboardKind, c.knowledgeKind(), c.voiceProfileKind(), c.pluginKind(), c.deliveryKind()} {
+	for _, k := range []proposals.Kind{skillKind, pageKind, bundleKind, dashboardKind, c.knowledgeKind(), c.voiceProfileKind(), c.pluginKind(), c.deliveryKind()} {
 		if err := c.kinds.Register(k); err != nil {
 			return err
 		}

@@ -1,4 +1,4 @@
-// Package builtinskills holds writing-skills, localai-workspace, localai-apps,
+// Package builtinskills holds writing-skills, localai-workspace, localai-apps, localai-addons,
 // localai, the memory skills and the media skills (assemble-media,
 // media-prompting). The admin recipes (localai-admin-*) are added
 // by package adminskills from the prompts of localaitools.

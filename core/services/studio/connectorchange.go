@@ -52,6 +52,8 @@ func kindWords(v hostmsg.Voice, k contract.ChangeKind) string {
 		return v.T("change.kind.skill")
 	case contract.ChangePage:
 		return v.T("change.kind.page")
+	case contract.ChangeBundle:
+		return v.T("change.kind.bundle")
 	case contract.ChangeDashboard:
 		return v.T("change.kind.dashboard")
 	case contract.ChangeKnowledge:
@@ -114,6 +116,8 @@ func (h *Changes) proposalChatText(ctx context.Context, v hostmsg.Voice, p contr
 		switch p.Kind {
 		case contract.ChangePage:
 			shown = v.T("change.page_files")
+		case contract.ChangeBundle:
+			shown = v.T("change.bundle_files")
 		case contract.ChangeKnowledge:
 			// The text is new to the collection: show its first lines.
 			if lines := addedLines("", p.Content); len(lines) > 0 {
