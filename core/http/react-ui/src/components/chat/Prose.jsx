@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { chatFileTarget } from '../../utils/chatMedia'
 import { filesApi } from '../../utils/api'
 import { readSvg } from '../viewer/useImageSrc'
+import { openViewer } from '../../utils/viewerBus'
+import { fileItem, imageItem } from '../../utils/viewerModel'
 import { iconHtml } from '../../utils/iconHtml'
 
 // The files of the chat that an answer's images and links name, made ready for
