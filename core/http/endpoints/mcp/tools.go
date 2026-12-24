@@ -384,8 +384,15 @@ func callMCPTool(ctx context.Context, tools []MCPToolInfo, server, toolName stri
 func resultText(result *mcp.CallToolResult) string {
 	var texts []string
 	for _, content := range result.Content {
-		if tc, ok := content.(*mcp.TextContent); ok {
-			texts = append(texts, tc.Text)
+		switch c := content.(type) {
+		case *mcp.TextContent:
+			texts = append(texts, c.Text)
+		case *mcp.EmbeddedResource:
+			// Servers such as github-mcp-server send the payload (a file's
+			// contents) as an embedded resource next to a short status text.
+			if c.Resource != nil && c.Resource.Text != "" {
+				texts = append(texts, c.Resource.Text)
+			}
 		}
 	}
 	if len(texts) == 0 {
