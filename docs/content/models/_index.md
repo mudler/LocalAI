@@ -157,6 +157,9 @@ is installed). The tabs are:
 - **Overview**: the description, backend, licence, largest context, tags, links
   and a memory bar. For an installed model it also shows its state, the pages it
   opens in, and which agents, agent tasks, failover chains and aliases name it.
+  In a cluster it also lists the workers that run the model, with a link to each,
+  and the model's placement rule with **Edit rule**, or **Add rule** when it has
+  none. A single-node install shows neither.
 - **Fit and memory**: the verdict in words, a context size selector, the memory
   bar split into weights and the part that grows with context, and a chart of the
   memory needed at each context size against the memory this machine offers.

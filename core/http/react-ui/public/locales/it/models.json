@@ -1082,7 +1082,8 @@
       "leaves": "Lascia {{amount}} GB liberi sul disco dei modelli.",
       "runningNote": "Caricato in memoria e pronto.",
       "idleNote": "Installato. Si carica al primo utilizzo, o caricalo ora.",
-      "disabledNote": "Disattivato. Attivalo per usarlo."
+      "disabledNote": "Disattivato. Attivalo per usarlo.",
+      "loadedOn": "Caricato su {{workers}}."
     },
     "overview": {
       "about": "Informazioni",
@@ -1220,6 +1221,22 @@
     "logs": {
       "note": "Output del processo backend",
       "fullPage": "Apri i log sul nodo che ospita questo modello"
+    },
+    "where": {
+      "title": "Dove è in esecuzione",
+      "worker": "Worker",
+      "none": "Non è caricato su nessun worker.",
+      "failed": "Impossibile leggere dove è in esecuzione questo modello.",
+      "loading": "Lettura dei worker",
+      "notAnswering": "non risponde",
+      "unknown": "Sconosciuto"
+    },
+    "rule": {
+      "title": "Regola di posizionamento",
+      "none": "Nessuna regola. Lo scheduler decide dove eseguirlo.",
+      "add": "Aggiungi regola",
+      "all": "Tutte le regole di posizionamento",
+      "loading": "Lettura della regola di posizionamento"
     }
   }
 }

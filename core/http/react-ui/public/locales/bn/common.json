@@ -255,6 +255,22 @@
     "menu": "{{name}} এর কাজ",
     "menuTrigger": "{{name}} এর জন্য কাজ",
     "replicaMenu": "{{name}} রেপ্লিকা {{n}} এর কাজ",
-    "replicaMenuTrigger": "{{name}} রেপ্লিকা {{n}} এর জন্য কাজ"
+    "replicaMenuTrigger": "{{name}} রেপ্লিকা {{n}} এর জন্য কাজ",
+    "openWorker": "ওয়ার্কার খুলুন"
+  },
+  "distribution": {
+    "on_one": "{{count}}টি নোডে",
+    "on_other": "{{count}}টি নোডে",
+    "installedOn_one": "{{count}}টি নোডে ইনস্টল করা",
+    "installedOn_other": "{{count}}টি নোডে ইনস্টল করা",
+    "offline": "{{count}}টি অফলাইন",
+    "drift": "{{count}}টি অমিল",
+    "modelLabel": "মডেল বণ্টন",
+    "backendLabel": "ব্যাকএন্ড বণ্টন",
+    "node": "নোড",
+    "status": "অবস্থা",
+    "state": "স্টেট",
+    "version": "সংস্করণ",
+    "digest": "ডাইজেস্ট"
   }
 }

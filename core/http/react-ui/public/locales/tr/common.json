@@ -255,6 +255,22 @@
     "menu": "{{name}} eylemleri",
     "menuTrigger": "{{name}} için eylemler",
     "replicaMenu": "{{name}} kopya {{n}} eylemleri",
-    "replicaMenuTrigger": "{{name}} kopya {{n}} için eylemler"
+    "replicaMenuTrigger": "{{name}} kopya {{n}} için eylemler",
+    "openWorker": "Worker'ı aç"
+  },
+  "distribution": {
+    "on_one": "{{count}} düğümde",
+    "on_other": "{{count}} düğümde",
+    "installedOn_one": "{{count}} düğümde kurulu",
+    "installedOn_other": "{{count}} düğümde kurulu",
+    "offline": "{{count}} çevrimdışı",
+    "drift": "{{count}} sapma",
+    "modelLabel": "Model dağılımı",
+    "backendLabel": "Arka uç dağılımı",
+    "node": "Düğüm",
+    "status": "Durum",
+    "state": "Hal",
+    "version": "Sürüm",
+    "digest": "Özet"
   }
 }

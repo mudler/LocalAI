@@ -255,6 +255,22 @@
     "menu": "Actions de {{name}}",
     "menuTrigger": "Actions pour {{name}}",
     "replicaMenu": "Actions du réplica {{n}} de {{name}}",
-    "replicaMenuTrigger": "Actions pour le réplica {{n}} de {{name}}"
+    "replicaMenuTrigger": "Actions pour le réplica {{n}} de {{name}}",
+    "openWorker": "Ouvrir le worker"
+  },
+  "distribution": {
+    "on_one": "sur {{count}} nœud",
+    "on_other": "sur {{count}} nœuds",
+    "installedOn_one": "Installé sur {{count}} nœud",
+    "installedOn_other": "Installé sur {{count}} nœuds",
+    "offline": "{{count}} hors ligne",
+    "drift": "{{count}} divergents",
+    "modelLabel": "Répartition du modèle",
+    "backendLabel": "Répartition du backend",
+    "node": "Nœud",
+    "status": "Statut",
+    "state": "État",
+    "version": "Version",
+    "digest": "Digest"
   }
 }

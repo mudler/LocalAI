@@ -692,7 +692,8 @@
       "leaves": "模型磁盘将剩余 {{amount}}。",
       "runningNote": "已加载到内存并就绪。",
       "idleNote": "已安装，首次使用时加载，也可立即加载。",
-      "disabledNote": "已关闭，启用后可使用。"
+      "disabledNote": "已关闭，启用后可使用。",
+      "loadedOn": "已加载到 {{workers}}。"
     },
     "overview": {
       "about": "关于",
@@ -830,6 +831,22 @@
     "logs": {
       "note": "后端进程的输出",
       "fullPage": "打开运行此模型的节点上的日志"
+    },
+    "where": {
+      "title": "运行位置",
+      "worker": "Worker",
+      "none": "未加载到任何 worker。",
+      "failed": "无法读取此模型的运行位置。",
+      "loading": "正在读取 worker",
+      "notAnswering": "无响应",
+      "unknown": "未知"
+    },
+    "rule": {
+      "title": "放置规则",
+      "none": "没有规则。由调度器决定在哪里运行。",
+      "add": "添加规则",
+      "all": "所有放置规则",
+      "loading": "正在读取放置规则"
     }
   },
   "placement": {
