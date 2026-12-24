@@ -175,7 +175,7 @@ The frontend is a standard LocalAI instance with distributed mode enabled. These
 
 By default a distributed frontend never runs a model itself. When no worker can serve a request, the client gets `503` with a `Retry-After` header.
 
-`--local-inference=auto` (or the `local_inference` setting, **Settings → Swarm and sharing → Local fallback**) lets the frontend load a model itself in one case only. All of these must hold:
+`--local-inference=auto` (or the `local_inference` setting, **Settings → Swarm and sharing → Inference placement**, option "Workers, then this machine") lets the frontend load a model itself in one case only. All of these must hold:
 
 - The scheduler found no node for the model.
 - No backend node is `healthy` or `draining`.

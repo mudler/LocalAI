@@ -775,5 +775,11 @@
       "never_other": "{{count}} never do",
       "review": "Review per node"
     }
+  },
+  "localMachine": {
+    "workers_one": "{{healthy}} of {{count}} worker healthy",
+    "workers_other": "{{healthy}} of {{count}} workers healthy",
+    "noWorkers": "No worker is connected",
+    "openWorkers": "Open workers"
   }
 }

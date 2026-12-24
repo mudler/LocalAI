@@ -775,5 +775,11 @@
       "never_other": "{{count}} düğüm hiç yapmıyor",
       "review": "Düğüm başına gözden geçir"
     }
+  },
+  "localMachine": {
+    "workers_one": "{{count}} worker içinden {{healthy}} tanesi sağlıklı",
+    "workers_other": "{{count}} worker içinden {{healthy}} tanesi sağlıklı",
+    "noWorkers": "Bağlı worker yok",
+    "openWorkers": "Worker'ları aç"
   }
 }

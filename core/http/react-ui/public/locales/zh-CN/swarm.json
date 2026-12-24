@@ -775,5 +775,11 @@
       "never_other": "{{count}} 个从不执行",
       "review": "按节点查看"
     }
+  },
+  "localMachine": {
+    "workers_one": "{{count}} 个工作节点中 {{healthy}} 个健康",
+    "workers_other": "{{count}} 个工作节点中 {{healthy}} 个健康",
+    "noWorkers": "没有已连接的工作节点",
+    "openWorkers": "打开工作节点"
   }
 }

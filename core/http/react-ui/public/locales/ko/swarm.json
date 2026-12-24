@@ -311,5 +311,11 @@
   "row": {
     "modelCount_one": "모델 {{count}}개",
     "modelCount_other": "모델 {{count}}개"
+  },
+  "localMachine": {
+    "workers_one": "워커 {{count}}개 중 {{healthy}}개 정상",
+    "workers_other": "워커 {{count}}개 중 {{healthy}}개 정상",
+    "noWorkers": "연결된 워커가 없습니다",
+    "openWorkers": "워커 열기"
   }
 }

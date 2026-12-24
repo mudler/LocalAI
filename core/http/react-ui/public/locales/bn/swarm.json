@@ -775,5 +775,11 @@
       "never_other": "{{count}}টি কখনো করে না",
       "review": "নোড ধরে পর্যালোচনা"
     }
+  },
+  "localMachine": {
+    "workers_one": "{{count}}টি ওয়ার্কারের মধ্যে {{healthy}}টি সুস্থ",
+    "workers_other": "{{count}}টি ওয়ার্কারের মধ্যে {{healthy}}টি সুস্থ",
+    "noWorkers": "কোনো ওয়ার্কার সংযুক্ত নেই",
+    "openWorkers": "ওয়ার্কার খুলুন"
   }
 }

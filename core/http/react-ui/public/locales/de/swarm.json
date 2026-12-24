@@ -311,5 +311,11 @@
   "row": {
     "modelCount_one": "{{count}} Modell",
     "modelCount_other": "{{count}} Modelle"
+  },
+  "localMachine": {
+    "workers_one": "{{healthy}} von {{count}} Worker fehlerfrei",
+    "workers_other": "{{healthy}} von {{count}} Workern fehlerfrei",
+    "noWorkers": "Kein Worker ist verbunden",
+    "openWorkers": "Worker öffnen"
   }
 }

@@ -311,5 +311,11 @@
   "row": {
     "modelCount_one": "{{count}} model",
     "modelCount_other": "{{count}} model"
+  },
+  "localMachine": {
+    "workers_one": "{{healthy}} dari {{count}} worker sehat",
+    "workers_other": "{{healthy}} dari {{count}} worker sehat",
+    "noWorkers": "Tidak ada worker yang terhubung",
+    "openWorkers": "Buka worker"
   }
 }
