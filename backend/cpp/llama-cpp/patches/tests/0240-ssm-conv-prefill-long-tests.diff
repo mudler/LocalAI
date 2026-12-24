@@ -1,6 +1,7 @@
---- a/tests/test-backend-ops.cpp
-+++ b/tests/test-backend-ops.cpp
-@@ -17886,6 +17886,13 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_eval() {
+diff --git a/tests/test-backend-ops/fusion.cpp b/tests/test-backend-ops/fusion.cpp
+--- a/tests/test-backend-ops/fusion.cpp
++++ b/tests/test-backend-ops/fusion.cpp
+@@ -4820,6 +4820,13 @@ void add_eval_cases_fusion(std::vector<std::unique_ptr<test_case>> & test_cases)
      test_cases.emplace_back(new test_ssm_conv_state(8192, 2044, 1, true, false, 12288));
      test_cases.emplace_back(new test_ssm_conv_state(8192,  512, 4, true, false));
      test_cases.emplace_back(new test_ssm_conv_state(8192,  513, 3, true, false, 12288));
