@@ -28,3 +28,18 @@ var _ = Describe("EffectiveLocalInference", func() {
 		Expect(ValidateLocalInference("disabled")).To(Succeed())
 	})
 })
+
+var _ = Describe("WorkerRegistrationNeedsSecret", func() {
+	It("asks for a secret when authentication is off", func() {
+		o := &ApplicationConfig{}
+		Expect(o.WorkerRegistrationNeedsSecret()).To(BeTrue())
+		o.Distributed.RegistrationToken = "set"
+		Expect(o.WorkerRegistrationNeedsSecret()).To(BeTrue(), "the token is one of the secrets, the floor stays")
+	})
+
+	It("leaves a frontend with authentication as it was", func() {
+		o := &ApplicationConfig{}
+		o.Auth.Enabled = true
+		Expect(o.WorkerRegistrationNeedsSecret()).To(BeFalse())
+	})
+})
