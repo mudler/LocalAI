@@ -1,5 +1,5 @@
 import { test, expect } from './coverage-fixtures.js'
-import { installAgents } from './agents-fixtures.js'
+import { AGENTS, installAgents } from './agents-fixtures.js'
 
 // The skills page and the skill editor, with the skills API stubbed.
 
@@ -81,6 +81,16 @@ test.describe('Skills', () => {
     await page.getByRole('button', { name: 'Remove from code-reviewer' }).click()
     await expect(page.getByTestId('library-undo-toast')).toBeVisible()
     await expect.poll(() => s.calls.filter(c => c.method === 'PUT' && c.url === '/api/chats/agents/a2').at(-1)?.body.skills).toEqual([])
+  })
+
+  test('adding a skill to an agent keeps its plugins, network and sandbox profile', async ({ page }) => {
+    const kept = { plugins: ['in-1'], network: 'registries', sandbox_profile: 'media' }
+    const s = await installAgents(page, { agents: AGENTS.map(a => (a.id === 'a2' ? { ...a, ...kept } : a)) })
+    await page.goto('/app/skills')
+    await page.getByTestId('skill-row-pdf').click()
+    await page.getByTestId('add-to-button').click()
+    await page.getByTestId('add-to-code-reviewer').getByRole('button', { name: 'Add to code-reviewer' }).click()
+    await expect.poll(() => s.calls.find(c => c.method === 'PUT' && c.url === '/api/chats/agents/a2')?.body).toMatchObject({ skills: ['pdf'], ...kept })
   })
 
   test('deletes a skill after asking', async ({ page }) => {
