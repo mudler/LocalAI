@@ -100541,3 +100541,67 @@
         top_p: 0.95
       template:
         use_tokenizer_template: true
+- kind: model
+  id: muse-glimmer-1.5-30b-gsq-rco
+  name: muse-glimmer-1.5-30b-gsq-rco
+  version: 0.0.0-gallery.46f7d6e9145f
+  description: |
+    > **This repository: `Muse-Glimmer-1.5-30B`.** Full-precision BF16 weights. All variants are in the Muse Glimmer 1.5 collection.
+
+    > **Temporary getting started guide:** Until native Muse Glimmer 1.5 support lands in upstream engines, see the Muse Glimmer 1.5 Getting Started guide to set up and run the model.
+
+    # Muse Glimmer 1.5 Model Card
+
+    **Authors:** Meta Superintelligence Labs
+
+    **Model Release Date:** December 2026
+
+    **License:** Apache 2.0
+
+    Muse Glimmer 1.5  is a 30-billion-parameter causal language model with a dedicated perception encoder, designed for agentic workflows and coding, with an emphasis on efficient local deployment. Built on the Muse Glimmer 1.0 architecture, it delivers stronger agentic and coding capabilities, more efficient reasoning, longer context handling, and faster local inference, without increasing model size.
+
+    ...
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF
+  tags:
+    - llm
+    - gguf
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: llama-cpp/models/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS.gguf
+        sha256: 744d7b43e7b256047920671588dc3e6ad6fb23b99f5cc68e512cfc856c620762
+        uri: https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF/resolve/main/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS.gguf
+      - filename: llama-cpp/mmproj/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS/mmproj-Muse-Glimmer-1.5-30B-BF16.gguf
+        sha256: e2d4f01783e217eae84af452d05ffbaf069dedd753752cdf75d47b3f607867a1
+        uri: https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF/resolve/main/mmproj-Muse-Glimmer-1.5-30B-BF16.gguf
+      - filename: llama-cpp/models/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS/dflash-Muse-Glimmer-1.5-30B-Q4_K.gguf
+        sha256: 0293c28e24edb27727b0609e0bcf26a19dc1b9b3d19bdf5f34274e08a0be1745
+        uri: https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF/resolve/main/dflash-Muse-Glimmer-1.5-30B-Q4_K.gguf
+    overrides:
+      backend: llama-cpp
+      draft_model: llama-cpp/models/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS/dflash-Muse-Glimmer-1.5-30B-Q4_K.gguf
+      function:
+        automatic_tool_parsing_fallback: true
+        grammar:
+          disable: true
+      known_usecases:
+        - chat
+      mmproj: llama-cpp/mmproj/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS/mmproj-Muse-Glimmer-1.5-30B-BF16.gguf
+      options:
+        - use_jinja:true
+        - spec_type:draft-dflash
+      parameters:
+        min_p: 0
+        model: llama-cpp/models/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS.gguf
+        repeat_penalty: 1
+        temperature: 1
+        top_k: 64
+        top_p: 0.95
+      template:
+        use_tokenizer_template: true
