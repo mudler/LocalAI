@@ -4577,6 +4577,9 @@ public:
                 json body_json;
                 json messages_json = json::array();
 
+                const std::string media_marker = get_media_marker();
+                const auto placed_images = llama_grpc::place_images(request->messages(), request->images(), media_marker);
+
                 // Find the last user message index to attach images/audio to
                 int last_user_msg_idx = -1;
                 for (int i = request->messages_size() - 1; i >= 0; i--) {
@@ -4595,9 +4598,11 @@ public:
                     rin.tool_call_id = msg.tool_call_id();
                     rin.reasoning_content = msg.reasoning_content();
                     rin.tool_calls = msg.tool_calls();
+                    rin.media_marker = media_marker;
+                    rin.inline_images = placed_images.by_message[i];
                     rin.is_last_user_msg = (i == last_user_msg_idx);
                     if (rin.is_last_user_msg) {
-                        for (int j = 0; j < request->images_size(); j++) rin.images.push_back(request->images(j));
+                        rin.images = placed_images.unplaced;
                         for (int j = 0; j < request->audios_size(); j++) rin.audios.push_back(request->audios(j));
                         for (int j = 0; j < request->videos_size(); j++) rin.videos.push_back(request->videos(j));
                     }
@@ -5154,6 +5159,9 @@ public:
                 json body_json;
                 json messages_json = json::array();
 
+                const std::string media_marker = get_media_marker();
+                const auto placed_images = llama_grpc::place_images(request->messages(), request->images(), media_marker);
+
                 // Find the last user message index to attach images/audio to
                 int last_user_msg_idx = -1;
                 for (int i = request->messages_size() - 1; i >= 0; i--) {
@@ -5173,9 +5181,11 @@ public:
                     rin.tool_call_id = msg.tool_call_id();
                     rin.reasoning_content = msg.reasoning_content();
                     rin.tool_calls = msg.tool_calls();
+                    rin.media_marker = media_marker;
+                    rin.inline_images = placed_images.by_message[i];
                     rin.is_last_user_msg = (i == last_user_msg_idx);
                     if (rin.is_last_user_msg) {
-                        for (int j = 0; j < request->images_size(); j++) rin.images.push_back(request->images(j));
+                        rin.images = placed_images.unplaced;
                         for (int j = 0; j < request->audios_size(); j++) rin.audios.push_back(request->audios(j));
                         for (int j = 0; j < request->videos_size(); j++) rin.videos.push_back(request->videos(j));
                     }

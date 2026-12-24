@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <nlohmann/json.hpp>
@@ -45,13 +46,22 @@ inline nlohmann::ordered_json normalize_message_content(const std::string& role,
     return content_val;
 }
 
+template <typename Json>
+inline bool has_image_part(const Json& parts) {
+    for (const auto& part : parts) {
+        if (part.is_object() && part.contains("type") && part["type"] == "image_url") return true;
+    }
+    return false;
+}
+
 // Final safety pass applied to each reconstructed OpenAI message right before it
 // is handed to oaicompat_chat_params_parse (jinja templating). Jinja templates
 // assume content is a string: a literal null breaks slicing such as
 // message.content[:N] (#7324), and a tool message with array content is rejected
-// (#7528). A multimodal user message legitimately carries a typed-part array
-// ({type:text}, {type:image_url}, ...), which must be left intact. Shared by the
-// streaming and non-streaming paths so this invariant cannot drift between them.
+// (#7528). A multimodal message (the user's, or a tool result with an image)
+// legitimately carries a typed-part array ({type:text}, {type:image_url}, ...),
+// which must be left intact. Shared by the streaming and non-streaming paths so
+// this invariant cannot drift between them.
 template <typename Json>
 inline void normalize_template_message(Json& msg) {
     if (!msg.contains("content")) {
@@ -64,7 +74,7 @@ inline void normalize_template_message(Json& msg) {
                                  : std::string();
     if (content.is_null()) {
         content = ""; // #7324: null would crash content[:N] slicing
-    } else if (role == "tool" && content.is_array()) {
+    } else if (role == "tool" && content.is_array() && !has_image_part(content)) {
         content = content.dump(); // #7528: tool messages must have string content
     } else if (!content.is_string() && !content.is_array()) {
         if (content.is_object()) {
@@ -73,7 +83,7 @@ inline void normalize_template_message(Json& msg) {
             content = ""; // other scalar (number/bool) -> empty
         }
     }
-    // string, or a non-tool (multimodal) typed-part array: leave untouched
+    // string, or a multimodal typed-part array: leave untouched
 }
 
 // One proto message's data, flattened to plain types so the reconstruction logic
@@ -90,7 +100,44 @@ struct ReconstructedMessageInput {
     std::vector<std::string> images; // base64 (jpeg)
     std::vector<std::string> audios; // base64 (wav)
     std::vector<std::string> videos; // base64
+    // When set, each occurrence in content is the place of one of inline_images.
+    std::string media_marker;
+    std::vector<std::string> inline_images;
 };
+
+// How many times marker occurs in content.
+inline size_t count_media_markers(const std::string& content, const std::string& marker) {
+    size_t count = 0;
+    if (marker.empty()) return count;
+    for (size_t pos = content.find(marker); pos != std::string::npos; pos = content.find(marker, pos + marker.size())) {
+        count++;
+    }
+    return count;
+}
+
+// The images of a request, split between the message each belongs to and the rest.
+struct PlacedImages {
+    std::vector<std::vector<std::string>> by_message;
+    std::vector<std::string> unplaced;
+};
+
+// Gives the request's images, in order, to the markers in the contents of its
+// messages. Without markers every image stays unplaced, and the caller attaches
+// those to the last user message. Takes the proto fields, or any lists alike.
+template <typename Messages, typename Images>
+inline PlacedImages place_images(const Messages& messages, const Images& images, const std::string& marker) {
+    PlacedImages placed;
+    auto next = images.begin();
+    for (const auto& msg : messages) {
+        std::vector<std::string> own;
+        for (size_t n = count_media_markers(msg.content(), marker); n > 0 && next != images.end(); n--) {
+            own.push_back(*next++);
+        }
+        placed.by_message.push_back(std::move(own));
+    }
+    placed.unplaced.assign(next, images.end());
+    return placed;
+}
 
 // Appends the request's media as OpenAI typed content parts. Imperative (not
 // brace-init) to avoid nlohmann's object-vs-array initializer-list ambiguity.
@@ -129,6 +176,29 @@ inline void append_media_parts(nlohmann::ordered_json& content_array,
     }
 }
 
+// Splits content at each marker into typed text parts, with one image in the
+// place of each marker. Markers left without an image are dropped.
+inline nlohmann::ordered_json split_inline_media(const std::string& content,
+                                                 const std::string& marker,
+                                                 const std::vector<std::string>& images) {
+    nlohmann::ordered_json parts = nlohmann::ordered_json::array();
+    const auto add_text = [&parts](const std::string& text) {
+        if (text.empty()) return;
+        nlohmann::ordered_json part;
+        part["type"] = "text";
+        part["text"] = text;
+        parts.push_back(part);
+    };
+    size_t start = 0, next = 0;
+    for (size_t pos = content.find(marker); pos != std::string::npos; pos = content.find(marker, start)) {
+        add_text(content.substr(start, pos - start));
+        if (next < images.size()) append_media_parts(parts, {images[next++]}, {}, {});
+        start = pos + marker.size();
+    }
+    add_text(content.substr(start));
+    return parts;
+}
+
 // Reconstructs a single OpenAI-format message (the object fed to
 // oaicompat_chat_params_parse) from a proto message. Shared by PredictStream and
 // Predict so the content/multimodal/tool_calls handling cannot drift between the
@@ -140,7 +210,12 @@ inline nlohmann::ordered_json build_reconstructed_message(const ReconstructedMes
     msg_json["role"] = in.role;
     const bool has_media = !in.images.empty() || !in.audios.empty() || !in.videos.empty();
 
-    if (!in.content.empty()) {
+    if (count_media_markers(in.content, in.media_marker) > 0) {
+        // Media in the message it belongs to, whatever its role.
+        nlohmann::ordered_json parts = split_inline_media(in.content, in.media_marker, in.inline_images);
+        if (in.is_last_user_msg) append_media_parts(parts, in.images, in.audios, in.videos);
+        msg_json["content"] = parts;
+    } else if (!in.content.empty()) {
         nlohmann::ordered_json content_val = normalize_message_content(in.role, in.content);
         if (content_val.is_string() && in.is_last_user_msg && has_media) {
             // Last user message + media: build a typed-part array (text first).
