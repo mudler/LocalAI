@@ -176,6 +176,19 @@
                   "check": [
                     "curl --version"
                   ]
+                },
+                {
+                  "name": "node",
+                  "detail": "runs JavaScript, builds npm packages",
+                  "check": [
+                    "node --version"
+                  ]
+                },
+                {
+                  "name": "npm",
+                  "check": [
+                    "npm --version"
+                  ]
                 }
               ]
             },
@@ -261,6 +274,19 @@
                   "name": "curl",
                   "check": [
                     "curl --version"
+                  ]
+                },
+                {
+                  "name": "node",
+                  "detail": "runs JavaScript, builds npm packages",
+                  "check": [
+                    "node --version"
+                  ]
+                },
+                {
+                  "name": "npm",
+                  "check": [
+                    "npm --version"
                   ]
                 },
                 {
@@ -376,6 +402,19 @@
                   "name": "curl",
                   "check": [
                     "curl --version"
+                  ]
+                },
+                {
+                  "name": "node",
+                  "detail": "runs JavaScript, builds npm packages",
+                  "check": [
+                    "node --version"
+                  ]
+                },
+                {
+                  "name": "npm",
+                  "check": [
+                    "npm --version"
                   ]
                 },
                 {
