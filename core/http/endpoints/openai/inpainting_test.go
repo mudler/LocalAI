@@ -257,6 +257,60 @@ var _ = Describe("Inpainting", func() {
 		}
 		Expect(called).To(BeFalse())
 	})
+
+	It("rejects a malformed, non-positive or oversized steps without calling the backend", func() {
+		tmpDir, err := os.MkdirTemp("", "gencontent")
+		Expect(err).ToNot(HaveOccurred())
+		DeferCleanup(func() { os.RemoveAll(tmpDir) })
+		appConf := config.NewApplicationConfig(config.WithGeneratedContentDir(tmpDir))
+
+		called := false
+		orig := backend.ImageGenerationFunc
+		backend.ImageGenerationFunc = func(ctx context.Context, height, width, step, seed int, positive_prompt, negative_prompt, src, dst string, loader *model.ModelLoader, modelConfig config.ModelConfig, appConfig *config.ApplicationConfig, refImages []string) (func() error, error) {
+			called = true
+			return func() error { return os.WriteFile(dst, []byte("PNGDATA"), 0644) }, nil
+		}
+		DeferCleanup(func() { backend.ImageGenerationFunc = orig })
+
+		for _, steps := range []string{"abc", "2.5", "0", "-5", "2147483648"} {
+			reqBuf, _ := makeMultipartRequest(map[string]string{"model": "m", "prompt": "A test", "steps": steps},
+				map[string][]byte{"image": []byte("IMAGEDATA"), "mask": []byte("MASKDATA")})
+			c := echo.New().NewContext(reqBuf, httptest.NewRecorder())
+			c.Set(middleware.CONTEXT_LOCALS_KEY_MODEL_CONFIG, &config.ModelConfig{Backend: "diffusers"})
+
+			err := InpaintingEndpoint(nil, nil, appConf)(c)
+			Expect(err).To(HaveOccurred(), steps)
+			httpErr, ok := err.(*echo.HTTPError)
+			Expect(ok).To(BeTrue(), steps)
+			Expect(httpErr.Code).To(Equal(http.StatusBadRequest), steps)
+		}
+		Expect(called).To(BeFalse())
+	})
+
+	It("passes the default or an explicit steps to the backend", func() {
+		tmpDir, err := os.MkdirTemp("", "gencontent")
+		Expect(err).ToNot(HaveOccurred())
+		DeferCleanup(func() { os.RemoveAll(tmpDir) })
+		appConf := config.NewApplicationConfig(config.WithGeneratedContentDir(tmpDir))
+
+		var gotStep int
+		orig := backend.ImageGenerationFunc
+		backend.ImageGenerationFunc = func(ctx context.Context, height, width, step, seed int, positive_prompt, negative_prompt, src, dst string, loader *model.ModelLoader, modelConfig config.ModelConfig, appConfig *config.ApplicationConfig, refImages []string) (func() error, error) {
+			gotStep = step
+			return func() error { return os.WriteFile(dst, []byte("PNGDATA"), 0644) }, nil
+		}
+		DeferCleanup(func() { backend.ImageGenerationFunc = orig })
+
+		for steps, want := range map[string]int{"": 25, "30": 30, " 12 ": 12} {
+			reqBuf, _ := makeMultipartRequest(map[string]string{"model": "m", "prompt": "A test", "steps": steps},
+				map[string][]byte{"image": []byte("IMAGEDATA"), "mask": []byte("MASKDATA")})
+			c := echo.New().NewContext(reqBuf, httptest.NewRecorder())
+			c.Set(middleware.CONTEXT_LOCALS_KEY_MODEL_CONFIG, &config.ModelConfig{Backend: "diffusers"})
+
+			Expect(InpaintingEndpoint(nil, nil, appConf)(c)).To(Succeed(), steps)
+			Expect(gotStep).To(Equal(want), steps)
+		}
+	})
 })
 
 var _ = Describe("parseImageSize", func() {
