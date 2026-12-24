@@ -1271,6 +1271,18 @@
     "describedBy": "এই মডেলটি ছবি দেখতে পারে না। অন্য কোনো মডেল নির্বাচন করুন, না হলে ছবিটি {{model}}দ্বারা বর্ণনা করা হবে।",
     "none": "এই মডেলটি ছবি দেখতে পারে না, এবং এখানে কোনো মডেলই সেগুলো বর্ণনা করতে পারে না। এমন একটি মডেল নির্বাচন করুন যা ছবি দেখতে পারে।"
   },
+  "actRequest": {
+    "title": "Approve this action?",
+    "once": "Allow once",
+    "run": "For this chat",
+    "permanent": "Always",
+    "deny": "Deny",
+    "permanentHint": "Always saves the permission on this agent, and is recorded like a settings change.",
+    "endedTitle": "A run that ended needs your permission",
+    "endedHint": "This run started by itself and has ended. Allow it for good and run it again, or deny it.",
+    "rerun": "Re-run with this grant",
+    "rerunHint": "Permission saved. Run it again to do what was refused; it starts once."
+  },
   "egress": {
     "label": "নেটওয়ার্ক",
     "preset": {

@@ -8,6 +8,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/mudler/LocalAI/core/services/studio/acts"
 	"github.com/mudler/LocalAI/core/services/studio/connsets"
 	"github.com/mudler/LocalAI/core/services/studio/egress"
 	"github.com/mudler/LocalAI/core/services/studio/sandbox"
@@ -72,6 +73,10 @@ type chatRow struct {
 	Jobs      string `gorm:"type:text;not null;default:''"` // JSON list of session.JobStub
 	JobsRev   int64  `gorm:"not null;default:0"`            // bumped by UpdateJobs; its row lock
 	EgressRev int64  // bumped by UpdateEgress and UpdateHostConsent; their row lock
+	// Acts and ActsRev came after the table existed: the defaults fill the
+	// rows of chats made before, so AutoMigrate is their migration.
+	Acts    string `gorm:"type:text;not null;default:''"` // JSON of acts.ChatState
+	ActsRev int64  `gorm:"not null;default:0"`            // bumped by UpdateActs; its row lock
 	// Goal and GoalRev came after the table existed: the defaults fill the
 	// rows of chats made before, so AutoMigrate is their migration.
 	Goal    string `gorm:"type:text;not null;default:''"` // JSON of session.Goal; empty: no goal
@@ -364,6 +369,11 @@ func (r chatRow) record() (session.ChatRecord, error) {
 			return rec, err
 		}
 	}
+	if r.Acts != "" {
+		if err := json.Unmarshal([]byte(r.Acts), &rec.Acts); err != nil {
+			return rec, err
+		}
+	}
 	if r.Goal != "" {
 		var g session.Goal
 		if err := json.Unmarshal([]byte(r.Goal), &g); err != nil {
@@ -483,6 +493,13 @@ func (s *gormStore) CreateChat(ctx context.Context, rec session.ChatRecord) erro
 			return err
 		}
 		row.Egress = string(raw)
+	}
+	if !rec.Acts.Empty() {
+		raw, err := json.Marshal(rec.Acts)
+		if err != nil {
+			return err
+		}
+		row.Acts = string(raw)
 	}
 	if rec.Goal != nil {
 		raw, err := json.Marshal(rec.Goal)
@@ -888,6 +905,38 @@ func (s *gormStore) UpdateEgress(ctx context.Context, principal, id string, chan
 			out = string(b)
 		}
 		return tx.Model(&chatRow{}).Where("id = ?", id).UpdateColumn("egress", out).Error
+	})
+}
+
+func (s *gormStore) UpdateActs(ctx context.Context, principal, id string, change func(*acts.ChatState) error) error {
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// As in UpdateEgress: the bump takes the row lock, so a second
+		// frontend's change waits and then reads what this one wrote.
+		if _, err := lock(tx, principal, id, "acts_rev"); err != nil {
+			return err
+		}
+		var raw string
+		if err := tx.Model(&chatRow{}).Where("id = ?", id).Select("acts").Row().Scan(&raw); err != nil {
+			return err
+		}
+		var st acts.ChatState
+		if raw != "" {
+			if err := json.Unmarshal([]byte(raw), &st); err != nil {
+				return err
+			}
+		}
+		if err := change(&st); err != nil {
+			return err
+		}
+		out := ""
+		if !st.Empty() {
+			b, err := json.Marshal(st)
+			if err != nil {
+				return err
+			}
+			out = string(b)
+		}
+		return tx.Model(&chatRow{}).Where("id = ?", id).UpdateColumn("acts", out).Error
 	})
 }
 

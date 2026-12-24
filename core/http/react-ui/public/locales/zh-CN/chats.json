@@ -1271,6 +1271,18 @@
     "describedBy": "此模型无法查看图片。请选择其他模型，否则图片将由 {{model}} 描述。",
     "none": "此模型无法查看图片，这里也没有模型可以描述图片。请选择一个可以查看图片的模型。"
   },
+  "actRequest": {
+    "title": "Approve this action?",
+    "once": "Allow once",
+    "run": "For this chat",
+    "permanent": "Always",
+    "deny": "Deny",
+    "permanentHint": "Always saves the permission on this agent, and is recorded like a settings change.",
+    "endedTitle": "A run that ended needs your permission",
+    "endedHint": "This run started by itself and has ended. Allow it for good and run it again, or deny it.",
+    "rerun": "Re-run with this grant",
+    "rerunHint": "Permission saved. Run it again to do what was refused; it starts once."
+  },
   "egress": {
     "label": "网络",
     "preset": {

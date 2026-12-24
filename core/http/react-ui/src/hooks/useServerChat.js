@@ -16,7 +16,7 @@ import { PROPOSAL_SETTLED } from '../utils/proposalSettled'
 const EVENT_KINDS = [
   'turn_start', 'text', 'reasoning', 'tool_start', 'tool_progress', 'tool_end', 'checkpoint',
   'turn_end', 'error', 'pending_delivered', 'sub_agent_started', 'sub_agent_done', 'compacted',
-  'usage', 'trigger_proposed', 'files', 'host_exec_consent', 'egress_consent', 'egress_card',
+  'usage', 'trigger_proposed', 'files', 'host_exec_consent', 'egress_consent', 'egress_card', 'act_consent', 'act_card',
   'inference_started', 'inference_routed', 'inference_finished',
   'paused', 'loops', 'cleared', 'goal', 'dock', 'posted', 'resync', 'handover',
 ]
@@ -82,7 +82,7 @@ export function useServerChat({ seed = null } = {}) {
   // Counts the sub-agent starts and ends, the trigger proposals and the
   // changes to the chat's files, so the panels that list them read the server
   // again.
-  const [ticks, setTicks] = useState({ subAgents: 0, proposals: 0, files: 0, egress: 0 })
+  const [ticks, setTicks] = useState({ subAgents: 0, proposals: 0, files: 0, egress: 0, acts: 0 })
   const [error, setErrorText] = useState('')
   // Why the last turn failed ({ code, model, retry, detail, text }), when the
   // server said. It lives and dies with the error text.
@@ -383,6 +383,10 @@ export function useServerChat({ seed = null } = {}) {
       // the cards read the chat's network again.
       egress_consent: () => setTicks(t => ({ ...t, egress: t.egress + 1 })),
       egress_card: () => setTicks(t => ({ ...t, egress: t.egress + 1 })),
+      // An action the agent's policy refused asks the person (act_consent), or
+      // a request was answered or expired (act_card): read the requests again.
+      act_consent: () => { setTicks(t => ({ ...t, acts: t.acts + 1 })); emitSound('approval') },
+      act_card: () => setTicks(t => ({ ...t, acts: t.acts + 1 })),
       // A command of the built-in bash waits for a yes (chats_host_exec ask).
       host_exec_consent: (e) => { if (e.ids?.[0]) { buffer.flush(); setLive(l => consentAsk(l, id, e.ids[0], e.text)); emitSound('approval') } },
       error: (e) => {

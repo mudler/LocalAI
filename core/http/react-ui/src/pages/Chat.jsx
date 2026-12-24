@@ -8,6 +8,8 @@ import { useAutoReadAloud } from '../hooks/useAutoReadAloud'
 import { useChatComposer } from '../hooks/useChatComposer'
 import { useComposerArrival } from '../hooks/useComposerTransition'
 import { useChatEgress } from '../hooks/useChatEgress'
+import { useChatActRequests } from '../hooks/useChatActRequests'
+import ActRequestCard from '../components/chat/ActRequestCard'
 import { useChatReach, useDraftReach } from '../hooks/useChatReach'
 import { reachKey } from '../utils/chatReach'
 import { useChatSandboxProfile } from '../hooks/useChatSandboxProfile'
@@ -421,6 +423,7 @@ function ChatPage() {
   // Switching an add-on or a tool group on or off changes who runs the commands
   // and whether the network controls apply, so the network view is read again.
   const { refresh: refreshEgress } = egress
+  const actRequests = useChatActRequests(activeId, chat.ticks.acts)
   const commandsRev = switches.commandsRev
   useEffect(() => { if (commandsRev) refreshEgress() }, [commandsRev, refreshEgress])
   // Where the data of the chat can go: the shield in the footer. It is read
@@ -1658,6 +1661,7 @@ function ChatPage() {
               {chat.hostConsent && !streaming.tools.some(tc => tc.consent?.id === chat.hostConsent.id) && (
                 <CommandsConsentCard consent={chat.hostConsent} />
               )}
+              {actRequests.requests.filter(r => r.state === 'pending' || (r.unattended && r.state === 'permanent' && !r.reproposed)).map(r => <ActRequestCard key={r.id} request={r} chatId={activeId} onChange={actRequests.refresh} />)}
               {waitingCards.map(c => <NetworkConsentCard key={c.id} card={c} chatId={activeId} egress={egress} />)}
 
               {(showFailure || showInterrupted) && (

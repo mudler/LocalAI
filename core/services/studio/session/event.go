@@ -66,6 +66,13 @@ const (
 	// Sandbox may reach a host: IDs holds the card ID, Text the host:port. The
 	// card is kept with the chat (ChatRecord.Egress), so a reload shows it.
 	KindEgressConsent EventKind = "egress_consent"
+	// KindActConsent asks the person whether the chat may take an action its
+	// policy refused: IDs holds the request ID, Text the tool. The request is
+	// kept with the chat (ChatRecord.Acts), so a reload shows it.
+	KindActConsent EventKind = "act_consent"
+	// KindActCard says that a request was answered or expired (IDs holds its
+	// ID). Read the chat's act requests again.
+	KindActCard EventKind = "act_card"
 	// KindEgressCard says that the network of the chat changed: a card was
 	// answered or expired (IDs holds its ID), or the preset or a rule changed
 	// (no ID). Read GET /api/chats/{id}/egress again.

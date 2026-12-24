@@ -60,6 +60,20 @@ type ActTool struct {
 	// External is true for an acting tool that reaches outside LocalAI with a
 	// credential or the network; it needs act.spend as well as its class.
 	External bool
+	// ArgsHash is the hash of the call's arguments (acts.Hash). A one-use
+	// grant serves only the call whose hash it carries.
+	ArgsHash string
+}
+
+// OnceGrant is the one-use permission a person gave for one call: the tool,
+// the hash of its arguments and the grants it stands in for. The policy only
+// reads it; whoever holds the store uses it up (acts.ChatState.Take).
+type OnceGrant struct {
+	// ID names the grant (the request that made it).
+	ID       string
+	Tool     string
+	ArgsHash string
+	Missing  []string
 }
 
 // ActPolicy is the rights of one unattended run.
@@ -71,6 +85,15 @@ type ActPolicy struct {
 	// Held are the act.* grants the run holds: what the owner gave the
 	// trigger, within what the agent's grants allow.
 	Held []string
+	// Attended says that a person watches the run, so a refused call may ask
+	// them (ActVerdict.Ask) instead of ending the run.
+	Attended bool
+	// Ceiling is what the person may grant to the run at all: the act.*
+	// grants the server offers and the account has. A grant outside it is
+	// never given, whatever the person clicked. Used only when Attended.
+	Ceiling []string
+	// Once are the live one-use grants of the chat.
+	Once []OnceGrant
 }
 
 // ActVerdict is the answer of the policy.
@@ -85,6 +108,14 @@ type ActVerdict struct {
 	// Sentence is what the model is told when the call is refused. It is a
 	// plain sentence the model can pass on to the person.
 	Sentence string
+	// Missing lists every grant the call lacked (Missing is the first).
+	MissingAll []string
+	// Ask is true when a person watches and may grant what is missing: the
+	// caller stores a request and waits for the answer.
+	Ask bool
+	// GrantID names the one-use grant that allowed the call (Reason once). The
+	// caller must use it up before the call runs.
+	GrantID string
 }
 
 // holds says whether the run holds need. act.addons:<id> is satisfied by
@@ -102,6 +133,11 @@ func (p ActPolicy) holds(need string) bool {
 // Decide checks one tool call. A tool that reads is always allowed. Any other
 // is refused unless the run is not read only and holds every grant the tool
 // needs; a tool with no class is refused, never assumed harmless.
+//
+// A call that lacks grants is still allowed by a live one-use grant for this
+// tool and these arguments, when the ceiling admits every grant it stands in
+// for. A read only run never takes one. In an attended run a refusal that the
+// ceiling would admit asks the person (Ask).
 func (p ActPolicy) Decide(t ActTool) ActVerdict {
 	if t.Read {
 		return ActVerdict{Allowed: true, Reason: "read"}
@@ -110,14 +146,69 @@ func (p ActPolicy) Decide(t ActTool) ActVerdict {
 		return ActVerdict{Reason: "read_only", Sentence: "I did not run " + t.Name + ": this run was set up to read and report only, so it cannot " +
 			"change anything. Say in your answer what you wanted to do, and leave it to the owner."}
 	}
-	needs := t.needs()
-	for _, n := range needs {
+	var missing []string
+	for _, n := range t.needs() {
 		if !p.holds(n) {
-			return ActVerdict{Missing: n, Reason: "not_granted", Sentence: "I did not run " + t.Name + ": nobody is here to approve it and this run " +
-				"has no permission for " + n + ". Say in your answer what you wanted to do; the owner can allow " + n + " for this run."}
+			missing = append(missing, n)
 		}
 	}
-	return ActVerdict{Allowed: true, Reason: "granted"}
+	if len(missing) == 0 {
+		return ActVerdict{Allowed: true, Reason: "granted"}
+	}
+	if p.Attended {
+		return p.decideAttended(t, missing)
+	}
+	n := missing[0]
+	return ActVerdict{Missing: n, MissingAll: missing, Reason: "not_granted", Sentence: "I did not run " + t.Name + ": nobody is here to approve it and this run " +
+		"has no permission for " + n + ". Say in your answer what you wanted to do; the owner can allow " + n + " for this run."}
+}
+
+func (p ActPolicy) decideAttended(t ActTool, missing []string) ActVerdict {
+	above := slices.ContainsFunc(missing, func(n string) bool { return !p.admits(n) })
+	if !above {
+		for _, g := range p.Once {
+			if g.matches(t, missing) {
+				return ActVerdict{Allowed: true, Reason: "once", GrantID: g.ID, MissingAll: missing}
+			}
+		}
+	}
+	v := ActVerdict{Missing: missing[0], MissingAll: missing}
+	if above {
+		v.Reason = "above_ceiling"
+		v.Sentence = "I did not run " + t.Name + ": it needs permission for " + strings.Join(missing, ", ") + ", which this account or server " +
+			"does not offer to this agent. Say in your answer what you wanted to do, and leave it to the owner."
+		return v
+	}
+	v.Reason, v.Ask = "not_granted", true
+	v.Sentence = "I did not run " + t.Name + ": it needs permission for " + strings.Join(missing, ", ") + ". I asked the owner; " +
+		"they can approve it in the card in the chat. Say in your answer what you wanted to do."
+	return v
+}
+
+// admits says whether the ceiling covers a grant: the name itself, or
+// act.addons for act.addons:<id>.
+func (p ActPolicy) admits(need string) bool {
+	if slices.Contains(p.Ceiling, need) {
+		return true
+	}
+	if id, ok := strings.CutPrefix(need, ClassAddons+":"); ok && id != "" {
+		return slices.Contains(p.Ceiling, ClassAddons)
+	}
+	return false
+}
+
+// matches says whether the grant serves this call: the same tool and
+// arguments, and every grant the call lacks is one the grant stands in for.
+func (g OnceGrant) matches(t ActTool, missing []string) bool {
+	if g.ID == "" || t.ArgsHash == "" || g.Tool != t.Name || g.ArgsHash != t.ArgsHash {
+		return false
+	}
+	for _, n := range missing {
+		if !slices.Contains(g.Missing, n) {
+			return false
+		}
+	}
+	return true
 }
 
 // needs lists the grants a tool call requires. A tool with an unknown class

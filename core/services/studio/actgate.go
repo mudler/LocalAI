@@ -28,6 +28,10 @@ import (
 // wanted to do. The refusal is a result, not an error: an error would make
 // the model retry.
 
+// actRefusal is the first refusal of an unattended run: the grant it lacked and
+// the request that holds it ("" when none could be kept).
+type actRefusal struct{ Missing, Request string }
+
 // unattended says whether a chat started by itself: no person watches it and
 // nobody can approve a step.
 func unattended(origin string) bool {
@@ -47,6 +51,9 @@ func unattended(origin string) bool {
 //   - Job run: jobs have no list of their own, so the run holds the act.*
 //     grants of its agent, and nothing without one.
 func (s *Service) actPolicy(ctx context.Context, rec session.ChatRecord) (builtins.ActPolicy, bool) {
+	if pol, ok := s.attendedPolicy(ctx, rec); ok {
+		return pol, true
+	}
 	if !unattended(rec.Origin) {
 		return builtins.ActPolicy{}, false
 	}
@@ -191,13 +198,19 @@ func heldInWorkflow(rec session.ChatRecord, req builtins.ActTool) bool {
 }
 
 // gateActNoHold is gateAct without the approval of an agent step's call.
-func (s *Service) gateActNoHold(rec session.ChatRecord, pol builtins.ActPolicy, t session.Tool, req builtins.ActTool) session.Tool {
+func (s *Service) gateActNoHold(rec session.ChatRecord, pol builtins.ActPolicy, tool session.Tool, req builtins.ActTool) session.Tool {
 	if req.Name == "" {
-		req.Name = t.Name
+		req.Name = tool.Name
 	}
-	t.ActRefused = t.ActRefused || !pol.Decide(req).Allowed
-	run := t.Run
-	t.Run = func(ctx context.Context, args json.RawMessage) (string, error) {
+	run := tool.Run
+	if pol.Attended {
+		// A person watches: a refused call asks them, at each call, with the
+		// rights read again then (gateAttendedAct).
+		tool.Run = s.gateAttendedAct(rec, req, run)
+		return tool
+	}
+	tool.ActRefused = tool.ActRefused || !pol.Decide(req).Allowed
+	tool.Run = func(ctx context.Context, args json.RawMessage) (string, error) {
 		v := pol.Decide(req)
 		if !req.Read {
 			s.log.Info("studio: unattended action", "chat", rec.ID, "origin", rec.Origin, "origin_id", rec.OriginID,
@@ -205,14 +218,17 @@ func (s *Service) gateActNoHold(rec session.ChatRecord, pol builtins.ActPolicy, 
 		}
 		if !v.Allowed {
 			if v.Reason == "not_granted" {
-				s.refusedActs.LoadOrStore(rec.ID, v.Missing)
+				// The run ends as before; the request stays with the chat for
+				// the host to propose again, and the run's result names it.
+				id := s.recordUnattendedAct(ctx, rec, req, v, args)
+				s.refusedActs.LoadOrStore(rec.ID, actRefusal{Missing: v.Missing, Request: id})
 			}
 			addontools.OutcomeFrom(ctx).Deny("act_" + v.Reason)
 			return v.Sentence, nil
 		}
 		return run(ctx, args)
 	}
-	return t
+	return tool
 }
 
 // gateAddonAct applies the policy to the tool of an add-on. The kind that the
@@ -259,6 +275,10 @@ func (s *Service) gateVoiceProfile(rec session.ChatRecord, pol builtins.ActPolic
 		case localaitools.ActionList:
 			return run(ctx, args)
 		case localaitools.ActionDelete:
+			if pol.Attended {
+				// A person watches: the policy decides, and may ask them.
+				return gated(ctx, args)
+			}
 			s.log.Info("studio: unattended action", "chat", rec.ID, "origin", rec.Origin, "origin_id", rec.OriginID,
 				"tool", t.Name, "allowed", false, "reason", "voice_delete_unattended")
 			addontools.OutcomeFrom(ctx).Deny("act_voice_delete_unattended")

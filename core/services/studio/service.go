@@ -25,6 +25,7 @@ import (
 	addontools "github.com/mudler/LocalAI/core/services/addons/tools"
 	"github.com/mudler/LocalAI/core/services/notify"
 	"github.com/mudler/LocalAI/core/services/plugins"
+	"github.com/mudler/LocalAI/core/services/studio/acts"
 	"github.com/mudler/LocalAI/core/services/studio/agents"
 	"github.com/mudler/LocalAI/core/services/studio/bgjob"
 	"github.com/mudler/LocalAI/core/services/studio/builtins"
@@ -344,6 +345,14 @@ type Deps struct {
 	// EgressCardWait is how long a connection waits for the answer of a
 	// network card. Zero: 60 seconds. Tests set it shorter.
 	EgressCardWait time.Duration
+	// AttendedActCards turns on the action policy for chats that a person
+	// watches (a chat of a saved agent): an action the agent does not hold
+	// asks the person in a card instead of running. Off: such chats run every
+	// tool as before.
+	AttendedActCards bool
+	// ActCardWait is how long a call waits for the answer of an action card.
+	// Zero: 60 seconds. Tests set it shorter.
+	ActCardWait time.Duration
 	// GoalLimits returns chats_goal_max_turns and chats_goal_max_steps: the
 	// most turns the server starts by itself for one goal, and the most model
 	// requests the goal's turns make, before the goal pauses. Read when a turn
@@ -602,6 +611,9 @@ type Service struct {
 	// refusedActs holds, for each chat of an unattended run, the first grant a
 	// refused action lacked, until the run ends and its status is set.
 	refusedActs sync.Map
+	// proposeRun starts a run again for an action request (ActRepropose). Nil:
+	// the trigger of the request starts it. Tests replace it.
+	proposeRun func(ctx context.Context, principal string, r acts.Request) error
 	// addonRunLeftOut holds the chats of add-on runs whose left-out tools were
 	// logged, so a run says it once and not at every turn.
 	addonRunLeftOut sync.Map
@@ -2216,6 +2228,7 @@ func (s *Service) finishTurn(chat *session.Chat, p, conv string, ring *eventRing
 	// back.
 	standing := s.access.standingOf(conv)
 	held := s.access.end(conv)
+	s.settleActCards(ctx, p, conv)
 	status = store.TurnDone
 	switch {
 	case r.stopped:
