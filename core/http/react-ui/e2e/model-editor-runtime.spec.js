@@ -224,7 +224,7 @@ test.describe('Runtime tuning: speed rows', () => {
     for (const row of ['prompts', 'replies']) await expect(page.getByTestId(`rt-speed-${row}-set`)).not.toContainText(/patch|kernel|fusion/i)
     // The 37 switches are in one fold, closed, and the old group is gone.
     await expect(page.getByTestId('rt-group-localai_patches')).toHaveCount(0)
-    await expect(page.getByTestId('rt-switches-toggle')).toHaveText('Advanced: individual switches (37)')
+    await expect(page.getByTestId('rt-switches-toggle')).toHaveText('Advanced: individual switches (38)')
     await expect(field(page, 'options-localai_pdl_stage-field')).toBeHidden()
   })
 
@@ -308,7 +308,7 @@ test.describe('Runtime tuning: speed rows', () => {
     for (const [row, title] of [['prompts', 'Faster prompts'], ['replies', 'Faster replies'], ['larger_than_memory', 'Larger than memory'], ['other', 'For one kind of hardware']]) {
       await expect(page.getByTestId(`rt-switches-${row}`)).toContainText(title)
     }
-    await expect(page.getByTestId('rt-switches-other').locator('[data-testid$="-field"]')).toHaveCount(5)
+    await expect(page.getByTestId('rt-switches-other').locator('[data-testid$="-field"]')).toHaveCount(6)
     // Exact or changes output, with the measured line.
     await expect(field(page, 'options-localai_pdl_stage-exactness')).toHaveText('Exact output')
     await expect(field(page, 'options-localai_pdl_stage-quality')).toHaveCount(0)
