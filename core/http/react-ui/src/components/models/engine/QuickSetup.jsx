@@ -40,6 +40,7 @@ const KIND_KEY = 'localai.runtime.memoryKind'
 // discrete or no GPU): the server detects it, the person can override it, and
 // the decision table in the schema gives the values of each kind.
 //
+//   lead       drawn first, above the profiles (the context size)
 //   schema     the normalized schema (profiles, concurrency, memory, estimate)
 //   model      the model name, for the estimate
 //   values     the editor's flat values
@@ -48,7 +49,7 @@ const KIND_KEY = 'localai.runtime.memoryKind'
 //   draftPending  the drafting mode picked and waiting for its draft model file
 //   onWrite    (item, value) => void; writes one setting (the single switches)
 //   onValidity (id, ok) => void
-export default function QuickSetup({ schema, model, values, onPick, onWrite, onValidity, readOnly = false, draftPending = null }) {
+export default function QuickSetup({ lead, schema, model, values, onPick, onWrite, onValidity, readOnly = false, draftPending = null }) {
   const { t } = useTranslation('modelEditor')
   const host = useHostMemory()
   const [override, setOverride] = useStoredChoice(KIND_KEY, '', ['', ...MEMORY_KINDS])
@@ -132,6 +133,7 @@ export default function QuickSetup({ schema, model, values, onPick, onWrite, onV
         )}
       </div>
 
+      {lead}
       {schema.placementProfiles?.length > 0 && (
         <ProfileChoice t={t} testId="rt-place" title={t('engineSettings.quick.placement')} state={placement} />
       )}

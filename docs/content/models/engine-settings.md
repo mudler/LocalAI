@@ -218,6 +218,10 @@ the **Interactive** tab has a **Runtime tuning** section with the badge
 them there. The VRAM estimate appears beside context size when available.
 If the engine schema fails to load, the standard fields remain available.
 
+- **Context size.** The first control of the section. Press a preset (**2K** to
+  **1M**) or type a number of tokens in the box. **Default** removes
+  `context_size` from the file, so LocalAI chooses the size.
+
 - **Quick setup.** Choices at the top of the section: the **Placement**
   (**Auto (recommended)** or **Custom**), the **Batch** (Balanced, Long prompts
   or **Custom**), the **Concurrency** (Default, 2, 4, 8, 16, 32+ streams or

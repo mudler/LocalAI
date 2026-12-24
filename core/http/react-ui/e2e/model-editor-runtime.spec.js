@@ -105,6 +105,42 @@ test.describe('Runtime tuning: when it shows', () => {
   })
 })
 
+test.describe('Runtime tuning: context size', () => {
+  const preset = (page, id) => page.getByTestId(`rt-context_size-preset-${id}`)
+
+  test('the presets and the box are one value at the top of the quick setup', async ({ page }) => {
+    const state = await open(page)
+    await ready(page)
+    await expect(page.getByTestId('rt-quick').getByTestId('rt-context_size-field')).toBeVisible()
+    await expect(page.getByTestId('rt-group-memory').getByTestId('rt-context_size')).toHaveCount(0)
+    await expect(page.getByTestId('rt-context_size')).toHaveCount(1)
+    await expect(preset(page, '8192')).toHaveAttribute('aria-checked', 'true')
+
+    await preset(page, '32768').click()
+    await expect(field(page, 'context_size')).toHaveValue('32768')
+    // A typed value that is no preset checks none of them.
+    await field(page, 'context_size').fill('20000')
+    await expect(page.getByTestId('rt-context_size-presets').locator('[aria-checked="true"]')).toHaveCount(0)
+    await preset(page, '16384').click()
+    await save(page).click()
+    await expect.poll(() => state.patches.length).toBe(1)
+    expect(lastPatch(state).context_size).toBe(16384)
+  })
+
+  test('Default unsets the key and replaces text that does not validate', async ({ page }) => {
+    const state = await open(page)
+    await ready(page)
+    await field(page, 'context_size').fill('12.5')
+    await expect(save(page)).toBeDisabled()
+    await preset(page, 'default').click()
+    await expect(field(page, 'context_size')).toHaveValue('')
+    await expect(page.getByTestId('rt-context_size-error')).toHaveCount(0)
+    await save(page).click()
+    await expect.poll(() => state.patches.length).toBe(1)
+    expect(lastPatch(state).context_size).toBeNull()
+  })
+})
+
 test.describe('Runtime tuning: segmented switchers with long labels', () => {
   for (const width of [390, 900, 1280]) {
     test(`no label is drawn outside its button in Italian at ${width}px`, async ({ page }) => {

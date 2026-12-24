@@ -28,7 +28,10 @@ test.describe('Runtime tuning: another engine', () => {
     // Its own groups, in its own order, and its own settings.
     await expect(page.getByTestId('rt-group-limits')).toBeVisible()
     await expect(page.getByTestId('rt-group-runtime')).toBeVisible()
-    await expect(page.getByTestId('rt-group-limits')).toContainText('Longest sequence in tokens.')
+    // The setting that writes context_size is drawn once, above the groups.
+    await expect(page.getByTestId('rt-context_size-field')).toContainText('Longest sequence in tokens.')
+    await expect(page.getByTestId('rt-context_size-preset-8192')).toBeVisible()
+    await expect(page.getByTestId('rt-group-limits').getByTestId('rt-context_size')).toHaveCount(0)
     await expect(field(page, 'options-gpu_memory_utilization')).toBeVisible()
     await expect(field(page, 'options-enforce_eager-true')).toHaveAttribute('aria-checked', 'true')
 
