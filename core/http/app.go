@@ -752,6 +752,25 @@ func API(application *application.Application) (*echo.Echo, error) {
 		if d.Router != nil {
 			remoteUnloader = d.Router.Unloader()
 		}
+	} else if p := application.Workers(); p != nil {
+		// The worker pool of a single-machine instance. Its workers hold a
+		// tunnel, so there is no NATS handover, and P2P workers are not wired
+		// to it.
+		registry = p.Registry
+		workerHTTPDial = p.WorkerHTTPDial
+		tunnels = p.Tunnels
+		remoteUnloader = p.Router.Unloader()
+		registerOpts = append(registerOpts,
+			localai.WithTunnelDisconnector(p),
+			localai.WithJoinTokens(p.JoinTokens, p.JoinLimiter),
+			localai.WithWorkerToken(distCfg.WorkerAuthToken()),
+			// On a pool a registration always proves who the worker is, with
+			// or without accounts: there is no open registration to keep.
+			localai.WithRegistrationSecret(),
+			localai.WithStagedModels(application),
+			localai.WithNodeStorage(application.NodeStorage()),
+			localai.WithRouteStates(p.Health.RouteJudge()),
+		)
 	}
 	natsCfg := distCfg.NatsAuthConfig()
 	routes.RegisterNodeSelfServiceRoutes(e, registry, distCfg.RegistrationToken, distCfg.AutoApproveNodes, application.AuthDB(), application.ApplicationConfig().Auth.APIKeyHMACSecret, natsCfg, registerOpts...)
@@ -767,10 +786,19 @@ func API(application *application.Application) (*echo.Echo, error) {
 	var clusterAdmin routes.ClusterAdmin
 	if d := application.Distributed(); d != nil {
 		clusterAdmin = routes.ClusterAdmin{Settings: d.Settings, NATS: d.NATS, State: d.NATS, JoinTokens: d.JoinTokens}
+	} else if p := application.Workers(); p != nil {
+		clusterAdmin = routes.ClusterAdmin{Settings: p.Settings, JoinTokens: p.JoinTokens}
+		// Without accounts every caller is an administrator, so only a caller
+		// on this machine may make a join token.
+		if application.ApplicationConfig().JoinTokenNeedsLocalOperator() {
+			clusterAdmin.MintGuard = httpMiddleware.RequireLocalOperator(routes.LocalOperatorJoinTokenMessage(application.ApplicationConfig().APIAddress))
+		}
 	}
 	routes.RegisterClusterAdminRoutes(e, adminMiddleware, clusterAdmin)
 	if d := application.Distributed(); d != nil {
 		routes.RegisterJoinScriptRoutes(e, d.JoinTokens, d.JoinLimiter)
+	} else if p := application.Workers(); p != nil {
+		routes.RegisterJoinScriptRoutes(e, p.JoinTokens, p.JoinLimiter)
 	} else {
 		routes.RegisterJoinScriptRoutes(e, nil, nil)
 	}
