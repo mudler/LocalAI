@@ -1,4 +1,12 @@
 {
+  "fieldErrors": {
+    "yaml": "YAML inválido",
+    "json": "JSON inválido"
+  },
+  "notices": {
+    "invalidFields": "Corrija o texto que não pode ser analisado antes de salvar: {{fields}}",
+    "stopsModel": "Salvar interrompe {{name}}, que está em execução. Ele é carregado novamente na próxima solicitação."
+  },
   "title": {
     "add": "Adicionar Modelo",
     "edit": "Editor de Modelo"

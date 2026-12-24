@@ -1214,7 +1214,7 @@
       "saveFailed": "Falha ao salvar: {{message}}",
       "loading": "Lendo a configuração",
       "loadFailed": "Não foi possível ler a configuração: {{message}}",
-      "appliesNext": "Este modelo está carregado. As alterações se aplicam na próxima vez que ele carregar."
+      "appliesNext": "Este modelo está carregado. Salvar o interrompe. As alterações se aplicam na próxima vez que ele carregar."
     },
     "logs": {
       "note": "Saída do processo de backend",

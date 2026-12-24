@@ -1215,7 +1215,7 @@
       "saveFailed": "Speichern fehlgeschlagen: {{message}}",
       "loading": "Konfiguration wird gelesen",
       "loadFailed": "Konfiguration konnte nicht gelesen werden: {{message}}",
-      "appliesNext": "Dieses Modell ist geladen. Änderungen werden beim nächsten Laden wirksam."
+      "appliesNext": "Dieses Modell ist geladen. Speichern stoppt es. Änderungen werden beim nächsten Laden wirksam."
     },
     "logs": {
       "note": "Ausgabe des Backend-Prozesses",

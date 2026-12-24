@@ -1,4 +1,12 @@
 {
+  "fieldErrors": {
+    "yaml": "YAML 无效",
+    "json": "JSON 无效"
+  },
+  "notices": {
+    "invalidFields": "保存前请修正无法解析的文本：{{fields}}",
+    "stopsModel": "保存会停止正在运行的 {{name}}。下次请求时会重新加载。"
+  },
   "title": {
     "add": "添加模型",
     "edit": "模型编辑器"

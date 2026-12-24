@@ -1215,7 +1215,7 @@
       "saveFailed": "Error al guardar: {{message}}",
       "loading": "Leyendo la configuración",
       "loadFailed": "No se pudo leer la configuración: {{message}}",
-      "appliesNext": "Este modelo está cargado. Los cambios se aplican la próxima vez que se cargue."
+      "appliesNext": "Este modelo está cargado. Al guardar se detiene. Los cambios se aplican la próxima vez que se cargue."
     },
     "logs": {
       "note": "Salida del proceso del backend",

@@ -518,6 +518,9 @@
     "more": "显示 {{shown}} / {{total}} 个节点。"
   },
   "sheet": {
+    "replace": "替换规则",
+    "editExisting": "编辑该规则",
+    "exists": "{{name}} 已有规则。保存将替换其标签、副本数和路由设置。",
     "newTitle": "新建规则",
     "editTitle": "编辑规则",
     "desc": "选择模型、副本数及部署位置。",

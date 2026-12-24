@@ -725,6 +725,9 @@
     "more": "Exibindo {{shown}} de {{total}} nós."
   },
   "sheet": {
+    "replace": "Substituir regra",
+    "editExisting": "Editar essa regra",
+    "exists": "{{name}} já tem uma regra. Salvar substitui os rótulos, o número de réplicas e o roteamento dela.",
     "newTitle": "Nova regra",
     "editTitle": "Editar regra",
     "desc": "Escolha o modelo, quantas réplicas e onde.",

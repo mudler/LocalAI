@@ -1,4 +1,12 @@
 {
+    "fieldErrors": {
+        "yaml": "Ungültiges YAML",
+        "json": "Ungültiges JSON"
+    },
+    "notices": {
+        "invalidFields": "Korrigieren Sie vor dem Speichern den Text, der sich nicht parsen lässt: {{fields}}",
+        "stopsModel": "Speichern stoppt {{name}}, das gerade läuft. Bei der nächsten Anfrage wird es wieder geladen."
+    },
     "proxyVision": {
         "label": "Dieses Modell kann Bilder ansehen",
         "hint": "Einschalten, wenn das Upstream-Modell Bilder annimmt. LocalAI kann das nicht prüfen. Angehängte Bilder gehen dann mit der Nachricht an das Modell."

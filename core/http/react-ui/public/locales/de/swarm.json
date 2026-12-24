@@ -725,6 +725,9 @@
     "more": "Zeigt {{shown}} von {{total}} Knoten."
   },
   "sheet": {
+    "replace": "Regel ersetzen",
+    "editExisting": "Diese Regel bearbeiten",
+    "exists": "{{name}} hat bereits eine Regel. Speichern ersetzt ihre Labels, Replikatzahlen und das Routing.",
     "newTitle": "Neue Regel",
     "editTitle": "Regel bearbeiten",
     "desc": "Modell, Anzahl der Replikate und Ziel auswählen.",

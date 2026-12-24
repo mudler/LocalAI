@@ -8,17 +8,20 @@ import { usePlacement } from './usePlacement'
 // rule row, or a deep link. It lives in the shell so either view can open it
 // and it survives a switch of view.
 export default function PlacementSheet() {
-  const { sheet, nodes, nodeStatus, aliases, saveRule, closeSheet } = usePlacement()
+  const { sheet, nodes, nodeStatus, aliases, rules, openRule, saveRule, closeSheet } = usePlacement()
   const labels = useMemo(() => labelIndex(nodes), [nodes])
   if (!sheet) return null
   return (
     <RuleSheet
-      key={sheet.initial?.model_name || 'new'}
+      // Editing the existing rule in place of a new one starts the draft over.
+      key={`${sheet.editing ? 'edit' : 'new'}:${sheet.initial?.model_name || ''}`}
       initial={sheet.initial}
       editing={sheet.editing}
       labels={labels}
       aliases={aliases}
       nodes={nodeStatus === 'ready' ? nodes : null}
+      rules={rules.rules}
+      onEdit={openRule}
       onSave={saveRule}
       onClose={closeSheet}
     />

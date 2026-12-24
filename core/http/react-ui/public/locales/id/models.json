@@ -1215,7 +1215,7 @@
       "saveFailed": "Gagal menyimpan: {{message}}",
       "loading": "Membaca konfigurasi",
       "loadFailed": "Tidak dapat membaca konfigurasi: {{message}}",
-      "appliesNext": "Model ini sedang dimuat. Perubahan diterapkan pada saat berikutnya model dimuat."
+      "appliesNext": "Model ini sedang dimuat. Menyimpan akan menghentikannya. Perubahan diterapkan pada saat berikutnya model dimuat."
     },
     "logs": {
       "note": "Output proses backend",

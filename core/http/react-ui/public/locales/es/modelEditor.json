@@ -1,4 +1,12 @@
 {
+    "fieldErrors": {
+        "yaml": "YAML no válido",
+        "json": "JSON no válido"
+    },
+    "notices": {
+        "invalidFields": "Corrige el texto que no se puede analizar antes de guardar: {{fields}}",
+        "stopsModel": "Al guardar se detiene {{name}}, que está en ejecución. Se volverá a cargar con la siguiente petición."
+    },
     "proxyVision": {
         "label": "Este modelo puede ver imágenes",
         "hint": "Actívalo si el modelo remoto acepta imágenes. LocalAI no puede comprobarlo. Las imágenes adjuntas se envían al modelo con el mensaje."

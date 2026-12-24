@@ -1,4 +1,12 @@
 {
+    "fieldErrors": {
+        "yaml": "Invalid YAML",
+        "json": "Invalid JSON"
+    },
+    "notices": {
+        "invalidFields": "Fix the text that does not parse before you save: {{fields}}",
+        "stopsModel": "Saving stops {{name}}, which is running now. It loads again on the next request."
+    },
     "title": {
         "add": "Add Model",
         "edit": "Model Editor"

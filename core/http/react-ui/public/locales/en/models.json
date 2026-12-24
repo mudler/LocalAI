@@ -736,7 +736,7 @@
       "saveFailed": "Save failed: {{message}}",
       "loading": "Reading the configuration",
       "loadFailed": "Could not read the configuration: {{message}}",
-      "appliesNext": "This model is loaded. Changes apply the next time it loads."
+      "appliesNext": "This model is loaded. Saving stops it. Changes apply the next time it loads."
     },
     "logs": {
       "note": "Output of the backend process",

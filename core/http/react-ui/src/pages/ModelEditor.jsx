@@ -19,13 +19,15 @@ import { ModelFailoverStatus } from '../components/FailoverChainStatus'
 import { isRemoteModel } from '../utils/sound'
 // eslint-disable-next-line no-unused-vars
 import EngineRuntimeSection from '../components/models/engine/EngineRuntimeSection'
-import { watchLoadedModel } from '../hooks/useLoadedModel'
+import { refreshLoadedModels, useLoadedModel, watchLoadedModel } from '../hooks/useLoadedModel'
 import { useEngineForBackend, useEngineSchema } from '../hooks/useEngineSettings'
 import { useAuth } from '../context/AuthContext'
 import MODEL_TEMPLATES from '../utils/modelTemplates'
 import { useTranslation } from 'react-i18next'
 import Icon from '../components/Icon'
-import { Button, EmptyState } from '../components/ui'
+import { Button, Callout, EmptyState } from '../components/ui'
+import ConfirmDialog from '../components/ConfirmDialog'
+import UnsavedChangesGuard from '../components/UnsavedChangesGuard'
 
 const SECTION_ICONS = {
   general: 'settings', llm: 'cpu', parameters: 'sliders',
@@ -44,11 +46,14 @@ const SECTION_ICONS = {
 // was scattered into `pii_detection.entity_actions.SSN` etc. — paths that
 // match no registered field — so the editor rendered neither the field nor
 // its values, hiding per-entity policy like SSN→block from the operator.
+// A key that holds null is unset (that is how a removed field is stored), so it
+// does not come back as a field.
 function flattenConfig(obj, leafPaths, prefix = '') {
   const result = {}
   if (!obj || typeof obj !== 'object') return result
   for (const [key, val] of Object.entries(obj)) {
     const path = prefix ? `${prefix}.${key}` : key
+    if (val === null) continue
     if (leafPaths && leafPaths.has(path)) {
       result[path] = val
     } else if (val !== null && typeof val === 'object' && !Array.isArray(val)) {
@@ -88,6 +93,7 @@ function defaultForType(uiType) {
 export default function ModelEditor() {
   const { t } = useTranslation('modelEditor')
   const { t: tModels } = useTranslation('models')
+  const { t: tCommon } = useTranslation('common')
   const { name } = useParams()
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
@@ -123,9 +129,10 @@ export default function ModelEditor() {
   const [saving, setSaving] = useState(false)
   const [activeSection, setActiveSection] = useState(null)
   const [tabSwitchWarning, setTabSwitchWarning] = useState(false)
-  // Keys cleared by Runtime tuning. A patch only merges what it is given, so
-  // an unset key has to be sent as null for the file to lose it.
-  const [clearedPaths, setClearedPaths] = useState(new Set())
+  // Fields whose text does not parse. The form still holds the last value that
+  // did, so a save would write that one.
+  const [invalidPaths, setInvalidPaths] = useState(new Set())
+  const [confirmDiscard, setConfirmDiscard] = useState(false)
   // False while a Runtime tuning field holds text that does not validate.
   const [runtimeValid, setRuntimeValid] = useState(true)
 
@@ -191,11 +198,6 @@ export default function ModelEditor() {
   useEffect(() => {
     if (loadedConfig === null) return
     const flat = flattenConfig(loadedConfig, leafPaths)
-    // A key the Placement section set back to Auto is stored as null, which
-    // means unset. It must not come back as a field with a value.
-    for (const key of ['gpu_layers', 'tensor_split', 'main_gpu', 'options']) {
-      if (flat[key] === null) delete flat[key]
-    }
     setValues(flat)
     setInitialValues(structuredClone(flat))
     setActiveFieldPaths(new Set(Object.keys(flat)))
@@ -285,11 +287,18 @@ export default function ModelEditor() {
     sectionRefs.current[id]?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' })
   }
 
+  // Saved keys that are no longer in the form. A patch only merges what it is
+  // given, so each has to be sent as null for the file to lose it.
+  const removedPaths = useMemo(
+    () => Object.keys(initialValues).filter(p => !activeFieldPaths.has(p)),
+    [initialValues, activeFieldPaths])
+
   const interactiveDirty = useMemo(() => {
     if (isCreateMode) return activeFieldPaths.size > 0
-    return JSON.stringify(values) !== JSON.stringify(initialValues) ||
+    return invalidPaths.size > 0 || removedPaths.length > 0 ||
+      JSON.stringify(values) !== JSON.stringify(initialValues) ||
       [...activeFieldPaths].some(p => !(p in initialValues))
-  }, [isCreateMode, values, initialValues, activeFieldPaths])
+  }, [isCreateMode, values, initialValues, activeFieldPaths, removedPaths, invalidPaths])
 
   const yamlDirty = useMemo(() => {
     if (isCreateMode) return yamlText.trim().length > 0
@@ -298,6 +307,33 @@ export default function ModelEditor() {
 
   const isDirty = tab === 'interactive' ? interactiveDirty : yamlDirty
   const blockedByRuntime = tab === 'interactive' && showRuntime && !runtimeValid
+  const invalidFields = tab === 'interactive' ? [...invalidPaths] : []
+
+  // Choosing a template fills the form, which is nothing to lose yet.
+  const createDirty = useMemo(() => {
+    if (!isCreateMode) return false
+    if (tab === 'yaml' && yamlText.trim()) return true
+    const start = selectedTemplate?.fields || {}
+    const same = p => JSON.stringify(values[p]) === JSON.stringify(start[p])
+    return invalidPaths.size > 0 || !same('name') ||
+      activeFieldPaths.size !== Object.keys(start).length || ![...activeFieldPaths].every(same)
+  }, [isCreateMode, tab, yamlText, selectedTemplate, values, activeFieldPaths, invalidPaths])
+
+  // Saving a model's configuration unloads it, so say that while it runs.
+  const running = useLoadedModel(isCreateMode ? undefined : name).status === 'loaded'
+  useEffect(() => {
+    if (!isCreateMode && isDirty) refreshLoadedModels()
+  }, [isCreateMode, isDirty])
+
+  const reportInvalid = useCallback((path, invalid) => {
+    setInvalidPaths(prev => {
+      if (prev.has(path) === invalid) return prev
+      const next = new Set(prev)
+      if (invalid) next.add(path)
+      else next.delete(path)
+      return next
+    })
+  }, [])
 
   const vramAnnotation = useMemo(() => {
     if (isCreateMode) return null
@@ -349,8 +385,7 @@ export default function ModelEditor() {
         patchFlat[path] = values[path]
       }
       if (!isCreateMode) {
-        // Only a key the file had needs removing; one that was never there does not.
-        for (const path of clearedPaths) if (path in initialValues && !(path in patchFlat)) patchFlat[path] = null
+        for (const path of removedPaths) patchFlat[path] = null
       }
       if (patchFlat['router.classifier'] === 'decisions') {
         const available = await modelsApi.listNativeCapabilities()
@@ -373,8 +408,9 @@ export default function ModelEditor() {
       } else {
         await modelsApi.patchConfig(name, config)
         watchLoadedModel(name)
-        setInitialValues(structuredClone(values))
-        setClearedPaths(new Set())
+        const kept = Object.fromEntries(Object.entries(values).filter(([path]) => activeFieldPaths.has(path)))
+        setValues(kept)
+        setInitialValues(structuredClone(kept))
         try {
           const data = await modelsApi.getEditConfig(name)
           const refreshedYaml = data?.config || ''
@@ -506,12 +542,17 @@ export default function ModelEditor() {
     if (val === undefined) {
       setActiveFieldPaths(prev => { const next = new Set(prev); next.delete(path); return next })
       setValues(prev => { const next = { ...prev }; delete next[path]; return next })
-      setClearedPaths(prev => new Set(prev).add(path))
       return
     }
     setActiveFieldPaths(prev => new Set(prev).add(path))
-    setClearedPaths(prev => { if (!prev.has(path)) return prev; const next = new Set(prev); next.delete(path); return next })
     handleFieldChange(path, val)
+  }
+
+  const discardTemplate = () => {
+    setConfirmDiscard(false)
+    setSelectedTemplate(null)
+    setValues({})
+    setActiveFieldPaths(new Set())
   }
 
   const toggleSection = (id) => {
@@ -554,7 +595,7 @@ export default function ModelEditor() {
         </div>
         <div className="hstack">
           <Button icon="arrow-left" onClick={() => {
-            if (isCreateMode && selectedTemplate) { setSelectedTemplate(null); setValues({}); setActiveFieldPaths(new Set()) }
+            if (isCreateMode && selectedTemplate) { if (createDirty) setConfirmDiscard(true); else discardTemplate() }
             else if (backState) navigate(backState.from)
             else navigate(isCreateMode ? '/app/models' : '/app/models?view=installed')
           }}>
@@ -568,7 +609,7 @@ export default function ModelEditor() {
             </Button>
           )}
           {!showTemplateSelector && tab === 'interactive' && (
-            <Button variant={isDirty ? 'primary' : 'secondary'} icon="save" busy={saving} onClick={handleInteractiveSave} disabled={saving || !isDirty || blockedByRuntime} data-testid="editor-save">
+            <Button variant={isDirty ? 'primary' : 'secondary'} icon="save" busy={saving} onClick={handleInteractiveSave} disabled={saving || !isDirty || blockedByRuntime || invalidFields.length > 0} data-testid="editor-save">
               {saving ? t('actions.saving') : (isCreateMode ? t('actions.createModel') : (isDirty ? t('actions.saveChanges') : t('actions.saved')))}
             </Button>
           )}
@@ -579,6 +620,28 @@ export default function ModelEditor() {
           )}
         </div>
       </div>
+
+      <UnsavedChangesGuard when={!saving && (isCreateMode ? createDirty : isDirty)} />
+      <ConfirmDialog
+        open={confirmDiscard}
+        title={tCommon('unsaved.title')}
+        message={tCommon('unsaved.message')}
+        confirmLabel={tCommon('unsaved.leave')}
+        danger
+        onConfirm={discardTemplate}
+        onCancel={() => setConfirmDiscard(false)}
+      />
+
+      {running && isDirty && (
+        <Callout tone="warn" role="status" className="mb-md" testId="editor-stops-model">
+          {t('notices.stopsModel', { name })}
+        </Callout>
+      )}
+      {invalidFields.length > 0 && (
+        <Callout tone="error" role="status" className="mb-md" testId="editor-invalid">
+          {t('notices.invalidFields', { fields: invalidFields.map(p => fieldsByPath[p]?.label || p).join(', ') })}
+        </Callout>
+      )}
 
       {/* Live failover health; renders only when this model is a chain */}
       {!isCreateMode && <ModelFailoverStatus name={name} addToast={addToast} />}
@@ -620,7 +683,6 @@ export default function ModelEditor() {
                   } else {
                     setValues(structuredClone(initialValues))
                     setActiveFieldPaths(new Set(Object.keys(initialValues)))
-                    setClearedPaths(new Set())
                   }
                   setTabSwitchWarning(false)
                   setTab(tab === 'yaml' ? 'interactive' : 'yaml')
@@ -774,7 +836,10 @@ export default function ModelEditor() {
                         ({sectionFields.length})
                       </span>
                     </h3>
-                    {!isCollapsed && (
+                    {/* A folded section stays mounted while it holds text that
+                        does not parse: unmounting would drop what was typed. */}
+                    {(!isCollapsed || sectionFields.some(f => invalidPaths.has(f.path))) && (
+                      <div hidden={isCollapsed}>
                       <div className="card">
                         {sectionFields.map(field => (
                           <ConfigFieldRenderer
@@ -782,13 +847,15 @@ export default function ModelEditor() {
                             field={field}
                             value={values[field.path]}
                             onChange={val => handleFieldChange(field.path, val)}
-                            onRemove={handleRemoveField}
+                            onRemove={field.path === 'name' ? undefined : handleRemoveField}
+                            onInvalid={reportInvalid}
                             annotation={field.path === 'context_size' ? vramAnnotation : undefined}
                           />
                         ))}
                         {s.id === 'proxy' && values.backend === 'cloud-proxy' && values['proxy.mode'] !== 'translate' && (
                           <ProxyVisionSwitch usecases={values.known_usecases} onChange={v => handleAddedFieldChange('known_usecases', v)} />
                         )}
+                      </div>
                       </div>
                     )}
                   </div>
