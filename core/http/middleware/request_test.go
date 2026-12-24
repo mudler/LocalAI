@@ -1039,3 +1039,25 @@ var _ = Describe("SetModelAndConfig per-request pooling override (embeddings)", 
 		Expect(rec.Code).To(Equal(http.StatusBadRequest), rec.Body.String())
 	})
 })
+
+var _ = Describe("MergeOpenResponsesConfig sampling penalties", func() {
+	It("applies presence_penalty and frequency_penalty from the request", func() {
+		cfg := &config.ModelConfig{}
+		presence, frequency := 0.6, 0.4
+		req := &schema.OpenResponsesRequest{PresencePenalty: &presence, FrequencyPenalty: &frequency}
+		Expect(MergeOpenResponsesConfig(cfg, req)).To(Succeed())
+
+		Expect(cfg.PresencePenalty).To(Equal(0.6))
+		Expect(cfg.FrequencyPenalty).To(Equal(0.4))
+	})
+
+	It("keeps the model config penalties when the request sets none", func() {
+		cfg := &config.ModelConfig{}
+		cfg.PresencePenalty = 0.3
+		cfg.FrequencyPenalty = 0.2
+		Expect(MergeOpenResponsesConfig(cfg, &schema.OpenResponsesRequest{})).To(Succeed())
+
+		Expect(cfg.PresencePenalty).To(Equal(0.3))
+		Expect(cfg.FrequencyPenalty).To(Equal(0.2))
+	})
+})
