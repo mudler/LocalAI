@@ -7776,6 +7776,10 @@ load of integrated GPU devices only (Thor, Jetson).
   now takes the 4 to 8 row path of 0108 (same kernels, `greedy-rows.sh` checks them against the CPU argmax).
 - 0231: `LLAMA_LOCALAI_SYNC_ONCE=0`, a wait in every output getter as upstream.
 - 0153: `LLAMA_LOCALAI_PDL_STAGE_MAX_COLS=0`, no cap on the staging.
+- 0250: `LLAMA_LOCALAI_RESULT_BATCH=0`, each result is sent at once. 0253: `LLAMA_LOCALAI_KPOOL_REUSE=0`, new pool
+  state vectors for every batch. Both are host-only and on in the library; they are measured on GB10 and Thor.
+- 0251 (yield park) is off in the library and set on for unified-memory loads only. 0252 is a counter, off by default.
+  The hc gate kernel (`localai_ext_hc_gate_mma`) is automatic on Thor only for batches of 1024 tokens or more.
 - Unchanged on a discrete card, because they are correctness fixes or move toward stock: 0152 (NVFP4 keeps the
   upstream tile), 0232 (argmax lowest index on a tie), the typical-p of 0 fix, the host sampler for a model that
   drafts, 0119 (ternary q8_1 loads under PDL), 0240 (fused convolution for ubatches above 2,048: only a larger
