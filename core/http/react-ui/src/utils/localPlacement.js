@@ -10,3 +10,16 @@ export function workerCounts(nodes) {
   const workers = (Array.isArray(nodes) ? nodes : []).filter(node => (node?.node_type || 'backend') === 'backend')
   return { total: workers.length, healthy: workers.filter(node => node.status === 'healthy').length }
 }
+
+// Whether the frontend may run a model itself. The server answers `disabled`
+// for a frontend that never chose a value.
+export function runsLocally(settings) {
+  return settings?.local_inference === PLACEMENT_AUTO
+}
+
+// The models that this process runs itself, out of the rows of GET /system
+// (utils/localHost.js). On a distributed frontend that list also holds the
+// models of the workers; only a model with a process of this host has a pid.
+export function ownModels(rows) {
+  return (Array.isArray(rows) ? rows : []).filter(row => row?.pid != null)
+}

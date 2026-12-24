@@ -313,6 +313,11 @@
     "modelCount_other": "{{count}} model"
   },
   "localMachine": {
+    "name": "Mesin ini",
+    "running_one": "menjalankan {{count}} model sekarang.",
+    "running_other": "menjalankan {{count}} model sekarang.",
+    "idle": "tidak menjalankan model sekarang.",
+    "rule": "Mesin ini memuat model hanya saat tidak ada worker yang dapat melayaninya.",
     "workers_one": "{{healthy}} dari {{count}} worker sehat",
     "workers_other": "{{healthy}} dari {{count}} worker sehat",
     "noWorkers": "Tidak ada worker yang terhubung",

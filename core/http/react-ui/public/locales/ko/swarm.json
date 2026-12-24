@@ -313,6 +313,11 @@
     "modelCount_other": "모델 {{count}}개"
   },
   "localMachine": {
+    "name": "이 머신",
+    "running_one": "현재 모델 {{count}}개를 실행 중입니다.",
+    "running_other": "현재 모델 {{count}}개를 실행 중입니다.",
+    "idle": "현재 실행 중인 모델이 없습니다.",
+    "rule": "어떤 워커도 모델을 제공할 수 없을 때만 모델을 로드합니다.",
     "workers_one": "워커 {{count}}개 중 {{healthy}}개 정상",
     "workers_other": "워커 {{count}}개 중 {{healthy}}개 정상",
     "noWorkers": "연결된 워커가 없습니다",

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { FIELD_BY_KEY, isChanged } from '../../src/utils/settingsSchema.js'
-import { workerCounts } from '../../src/utils/localPlacement.js'
+import { ownModels, runsLocally, workerCounts } from '../../src/utils/localPlacement.js'
 
 // local_inference acts only on a distributed frontend. Settings.jsx leaves a
 // `cluster` field out on a single install, where the server ignores the value.
@@ -38,4 +38,21 @@ test('the worker count leaves out agent workers and workers that take no load', 
   assert.deepEqual(workerCounts(nodes), { total: 5, healthy: 2 })
   assert.deepEqual(workerCounts([]), { total: 0, healthy: 0 })
   assert.deepEqual(workerCounts(undefined), { total: 0, healthy: 0 })
+})
+
+test('this machine runs models only with the auto placement', () => {
+  assert.equal(runsLocally({ local_inference: 'auto' }), true)
+  assert.equal(runsLocally({ local_inference: 'disabled' }), false)
+  assert.equal(runsLocally({}), false)
+  assert.equal(runsLocally(null), false)
+})
+
+test('the models of this machine are those with a process here', () => {
+  const rows = [
+    { model_name: 'here', pid: 4242 },
+    { model_name: 'on-a-worker', pid: null },
+    { model_name: 'also-on-a-worker' },
+  ]
+  assert.deepEqual(ownModels(rows).map(r => r.model_name), ['here'])
+  assert.deepEqual(ownModels(null), [])
 })

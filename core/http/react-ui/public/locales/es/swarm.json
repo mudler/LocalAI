@@ -313,6 +313,11 @@
     "modelCount_other": "{{count}} modelos"
   },
   "localMachine": {
+    "name": "Esta máquina",
+    "running_one": "ejecuta {{count}} modelo ahora.",
+    "running_other": "ejecuta {{count}} modelos ahora.",
+    "idle": "no ejecuta ningún modelo ahora.",
+    "rule": "Carga un modelo solo cuando ningún worker puede servirlo.",
     "workers_one": "{{healthy}} de {{count}} worker en buen estado",
     "workers_other": "{{healthy}} de {{count}} workers en buen estado",
     "noWorkers": "No hay ningún worker conectado",
