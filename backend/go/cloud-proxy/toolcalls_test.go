@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mudler/LocalAI/pkg/functions"
 	pb "github.com/mudler/LocalAI/pkg/grpc/proto"
 	. "github.com/onsi/gomega"
 )
@@ -49,6 +50,14 @@ func TestPredictRich_OpenAI_ToolCalls(t *testing.T) {
 	g.Expect(tcs[0].GetArguments()).To(ContainSubstring(`"location":"SF"`))
 	g.Expect(tcs[1].GetId()).To(Equal("call_def"))
 	g.Expect(tcs[1].GetName()).To(Equal("get_time"))
+	g.Expect(tcs[0].GetIndex()).To(Equal(int32(0)))
+	g.Expect(tcs[1].GetIndex()).To(Equal(int32(1)))
+
+	// What the core does with the reply: the two calls must stay two.
+	calls := functions.ToolCallsFromChatDeltas(reply.GetChatDeltas())
+	g.Expect(calls).To(HaveLen(2))
+	g.Expect(calls[0].Arguments).To(Equal(`{"location":"SF"}`))
+	g.Expect(calls[1].Arguments).To(Equal(`{"tz":"PT"}`))
 }
 
 // OpenAI: streaming tool call. Arguments arrive as a sequence of

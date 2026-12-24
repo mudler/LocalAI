@@ -373,9 +373,12 @@ func (c *CloudProxy) predictOpenAIRich(ctx context.Context, cfg *proxyConfig, op
 		// answer from it rather than from Message, so the text goes in
 		// as well.
 		delta := &pb.ChatDelta{Content: content.Text, ReasoningContent: content.Reasoning}
-		for _, tc := range choice.Message.ToolCalls {
+		// A non-streaming response has no "index" on its tool calls: the
+		// position in the array is the identity. Without it every call gets
+		// index 0 and ToolCallsFromChatDeltas glues their arguments together.
+		for i, tc := range choice.Message.ToolCalls {
 			delta.ToolCalls = append(delta.ToolCalls,
-				newToolCallDelta(tc.Index, tc.ID, tc.Function.Name, tc.Function.Arguments))
+				newToolCallDelta(i, tc.ID, tc.Function.Name, tc.Function.Arguments))
 		}
 		reply.ChatDeltas = []*pb.ChatDelta{delta}
 	}
