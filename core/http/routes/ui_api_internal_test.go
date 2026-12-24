@@ -29,3 +29,19 @@ func TestBackendUsecasesReportsTTSForLlamaCpp(t *testing.T) {
 	g.Expect(keys).To(gomega.ContainElement(config.UsecaseTTS))
 	g.Expect(keys).To(gomega.ContainElement(config.UsecaseChat))
 }
+
+// With local_inference set to auto a distributed frontend can run a model
+// itself, so the logs of its own backends are listed beside those of the
+// workers.
+func TestDiscoveryListsLocalBackendLogsOnACluster(t *testing.T) {
+	g := gomega.NewWithT(t)
+
+	single := discoveryMonitoringRoutes(false)
+	g.Expect(single).To(gomega.HaveKeyWithValue("backend_logs", "/api/backend-logs"))
+	g.Expect(single).ToNot(gomega.HaveKey("node_backend_logs"))
+
+	cluster := discoveryMonitoringRoutes(true)
+	g.Expect(cluster).To(gomega.HaveKeyWithValue("backend_logs", "/api/backend-logs"))
+	g.Expect(cluster).To(gomega.HaveKeyWithValue("backend_logs_ws", "/ws/backend-logs/:modelId"))
+	g.Expect(cluster).To(gomega.HaveKeyWithValue("node_backend_logs", "/api/nodes/:id/backend-logs"))
+}
