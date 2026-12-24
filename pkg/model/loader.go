@@ -1035,6 +1035,28 @@ func (ml *ModelLoader) shutdownModel(ctx context.Context, modelName string, forc
 	return ml.deleteProcess(ctx, modelName, force)
 }
 
+// StopLocalCopy stops the process that this frontend runs for modelName, if
+// it runs one. It waits for the running calls of the process, like a graceful
+// shutdown. It does not unload worker replicas and does not touch the stub of
+// one: on a distributed frontend those belong to the cluster. A config change
+// uses it, so that the copy on this machine does not keep serving the old
+// config.
+func (ml *ModelLoader) StopLocalCopy(modelName string) error {
+	// The usual case on a distributed frontend: nothing runs here, and the
+	// change must not wait behind a load that a worker is doing.
+	if !ml.hasLocalProcess(modelName) {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), gracefulShutdownTimeout)
+	defer cancel()
+	release, err := ml.operations.acquireContext(ctx, modelName, true)
+	if err != nil {
+		return fmt.Errorf("waiting to stop the local copy of model %q: %w", modelName, err)
+	}
+	defer release()
+	return ml.deleteLocalProcess(ctx, modelName)
+}
+
 // isRemoteStub reports whether m is the local stub of a replica that runs on
 // a worker node: distributed mode, and no process of this frontend.
 func (ml *ModelLoader) isRemoteStub(m *Model) bool {

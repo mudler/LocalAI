@@ -297,6 +297,36 @@ var _ = Describe("Local fallback on a distributed frontend", func() {
 		})
 	})
 
+	Describe("StopLocalCopy", func() {
+		It("stops the process of this frontend and unloads no worker replica", func() {
+			proc := localProcess()
+			resident("m", "127.0.0.1:65026", proc)
+
+			Expect(ml.StopLocalCopy("m")).To(Succeed())
+
+			Expect(proc.IsAlive()).To(BeFalse())
+			Expect(stored("m")).To(BeNil())
+			Expect(unloader.calls).To(BeEmpty(), "the worker replicas belong to the cluster")
+		})
+
+		It("leaves the stub of a worker replica alone", func() {
+			stub := NewModel("m", "10.0.0.5:50051", nil)
+			ml.mu.Lock()
+			ml.store.Set("m", stub)
+			ml.mu.Unlock()
+
+			Expect(ml.StopLocalCopy("m")).To(Succeed())
+
+			Expect(stored("m")).To(BeIdenticalTo(stub))
+			Expect(unloader.calls).To(BeEmpty())
+		})
+
+		It("does nothing for a model that is not loaded", func() {
+			Expect(ml.StopLocalCopy("absent")).To(Succeed())
+			Expect(unloader.calls).To(BeEmpty())
+		})
+	})
+
 	It("keeps a local entry when a late stub eviction fires", func() {
 		proc := localProcess()
 		local := resident("m", "127.0.0.1:65025", proc)
