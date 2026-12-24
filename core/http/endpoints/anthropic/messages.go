@@ -396,6 +396,13 @@ func handleAnthropicStream(c echo.Context, id string, input *schema.AnthropicReq
 	if cfg.Agent.MaxIterations > 0 {
 		mcpMaxIterations = cfg.Agent.MaxIterations
 	}
+
+	// Tool calls without an id of their own get one made up here. All MCP
+	// rounds stream into the same message, so the numbering goes on from one
+	// round to the next instead of starting at 0 again.
+	toolIDBase := 0
+	toolUseID := func(i int) string { return fmt.Sprintf("toolu_%s_%d", id, toolIDBase+i) }
+
 	hasMCPTools := mcpExecutor != nil && mcpExecutor.HasTools()
 
 	// Reasoning streams as a thinking block only when the client opted in.
@@ -494,7 +501,7 @@ func handleAnthropicStream(c echo.Context, id string, input *schema.AnthropicReq
 					inToolCall = true
 					for i := toolCallsEmitted; i < len(toolCalls); i++ {
 						tc := toolCalls[i]
-						blocks.toolUse(fmt.Sprintf("toolu_%s_%d", id, i), tc.Name, tc.Arguments)
+						blocks.toolUse(toolUseID(i), tc.Name, tc.Arguments)
 					}
 					collectedToolCalls = toolCalls
 					toolCallsEmitted = len(toolCalls)
@@ -565,7 +572,7 @@ func handleAnthropicStream(c echo.Context, id string, input *schema.AnthropicReq
 				for i, tc := range deltaToolCalls {
 					toolCallID := tc.ID
 					if toolCallID == "" {
-						toolCallID = fmt.Sprintf("toolu_%s_%d", id, i)
+						toolCallID = toolUseID(i)
 					}
 					blocks.toolUse(toolCallID, tc.Name, tc.Arguments)
 				}
@@ -591,7 +598,7 @@ func handleAnthropicStream(c echo.Context, id string, input *schema.AnthropicReq
 				for i, tc := range collectedToolCalls {
 					toolCallID := tc.ID
 					if toolCallID == "" {
-						toolCallID = fmt.Sprintf("toolu_%s_%d", id, i)
+						toolCallID = toolUseID(i)
 					}
 					assistantMsg.ToolCalls = append(assistantMsg.ToolCalls, schema.ToolCall{
 						Index: i,
@@ -627,6 +634,7 @@ func handleAnthropicStream(c echo.Context, id string, input *schema.AnthropicReq
 					})
 				}
 
+				toolIDBase += len(assistantMsg.ToolCalls)
 				xlog.Debug("Anthropic MCP streaming tools executed, re-running inference", "iteration", mcpIteration)
 				continue // next MCP iteration
 			}
@@ -640,7 +648,7 @@ func handleAnthropicStream(c echo.Context, id string, input *schema.AnthropicReq
 				for i, fc := range parsed {
 					toolCallID := fc.ID
 					if toolCallID == "" {
-						toolCallID = fmt.Sprintf("toolu_%s_%d", id, i)
+						toolCallID = toolUseID(i)
 					}
 					blocks.toolUse(toolCallID, fc.Name, fc.Arguments)
 					toolCallsEmitted++
