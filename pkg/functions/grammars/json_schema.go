@@ -270,6 +270,12 @@ func (sc *JSONSchemaConverter) visit(schema map[string]any, name string, rootSch
 
 		rule := strings.Join(alternatives, " | ")
 		return sc.addRule(ruleName, rule), nil
+	} else if allOf, exists := schema["allOf"].([]any); exists {
+		merged, err := sc.mergeAllOf(schema, allOf, rootSchema)
+		if err != nil {
+			return "", err
+		}
+		return sc.visit(merged, name, rootSchema)
 	} else if ref, exists := schema["$ref"].(string); exists {
 		// A client-supplied schema may contain a cyclic $ref (e.g. a $def that
 		// references itself directly or through a chain). Without this guard the
@@ -509,6 +515,66 @@ func (sc *JSONSchemaConverter) visitTypeUnion(schema map[string]any, types []str
 		alternatives = append(alternatives, alt)
 	}
 	return sc.addRule(ruleName, "("+strings.Join(alternatives, " | ")+")"), nil
+}
+
+// mergeAllOf returns schema with its allOf parts folded in, so visit can
+// build one rule for it. Generators wrap a $ref in allOf when the property has
+// other keywords such as a description (Pydantic v1 and older v2 releases
+// do this for a nested model or enum field), and split a model into parts
+// with allOf. The properties of every part are joined; any other
+// keyword is taken from the first schema that has it, the outer one first.
+func (sc *JSONSchemaConverter) mergeAllOf(schema map[string]any, allOf []any, rootSchema map[string]any) (map[string]any, error) {
+	merged := make(map[string]any, len(schema))
+	for k, v := range schema {
+		if k != "allOf" {
+			merged[k] = v
+		}
+	}
+	properties := map[string]any{}
+	if outer, ok := schema["properties"].(map[string]any); ok {
+		for k, v := range outer {
+			properties[k] = v
+		}
+	}
+	for i, rawPart := range allOf {
+		part, err := subschema(rawPart, fmt.Sprintf("allOf[%d]", i))
+		if err != nil {
+			return nil, err
+		}
+		seen := map[string]bool{}
+		for {
+			ref, ok := part["$ref"].(string)
+			if !ok {
+				break
+			}
+			if seen[ref] || sc.refsInProgress[ref] {
+				return nil, fmt.Errorf("cyclic $ref detected while building grammar: %s", ref)
+			}
+			seen[ref] = true
+			if part, err = sc.resolveReference(ref, rootSchema); err != nil {
+				return nil, err
+			}
+		}
+		for k, v := range part {
+			if k == "properties" {
+				if props, ok := v.(map[string]any); ok {
+					for name, prop := range props {
+						if _, exists := properties[name]; !exists {
+							properties[name] = prop
+						}
+					}
+				}
+				continue
+			}
+			if _, exists := merged[k]; !exists {
+				merged[k] = v
+			}
+		}
+	}
+	if len(properties) > 0 {
+		merged["properties"] = properties
+	}
+	return merged, nil
 }
 
 func (sc *JSONSchemaConverter) resolveReference(ref string, rootSchema map[string]any) (map[string]any, error) {
