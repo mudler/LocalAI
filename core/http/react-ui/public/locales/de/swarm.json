@@ -301,17 +301,6 @@
       "review": "Pro Knoten prüfen"
     }
   },
-  "attention": {
-    "connection": "Verbindungsproblem",
-    "connectionFilter": "Verbindungsproblem"
-  },
-  "table": {
-    "memoryShort": "Speicher"
-  },
-  "row": {
-    "modelCount_one": "{{count}} Modell",
-    "modelCount_other": "{{count}} Modelle"
-  },
   "localMachine": {
     "name": "Diese Maschine",
     "running_one": "führt jetzt {{count}} Modell aus.",
@@ -322,5 +311,16 @@
     "workers_other": "{{healthy}} von {{count}} Workern fehlerfrei",
     "noWorkers": "Kein Worker ist verbunden",
     "openWorkers": "Worker öffnen"
+  },
+  "attention": {
+    "connection": "Verbindungsproblem",
+    "connectionFilter": "Verbindungsproblem"
+  },
+  "table": {
+    "memoryShort": "Speicher"
+  },
+  "row": {
+    "modelCount_one": "{{count}} Modell",
+    "modelCount_other": "{{count}} Modelle"
   }
 }

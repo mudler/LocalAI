@@ -301,17 +301,6 @@
       "review": "노드별로 검토"
     }
   },
-  "attention": {
-    "connection": "연결 문제",
-    "connectionFilter": "연결 문제"
-  },
-  "table": {
-    "memoryShort": "메모리"
-  },
-  "row": {
-    "modelCount_one": "모델 {{count}}개",
-    "modelCount_other": "모델 {{count}}개"
-  },
   "localMachine": {
     "name": "이 머신",
     "running_one": "현재 모델 {{count}}개를 실행 중입니다.",
@@ -322,5 +311,16 @@
     "workers_other": "워커 {{count}}개 중 {{healthy}}개 정상",
     "noWorkers": "연결된 워커가 없습니다",
     "openWorkers": "워커 열기"
+  },
+  "attention": {
+    "connection": "연결 문제",
+    "connectionFilter": "연결 문제"
+  },
+  "table": {
+    "memoryShort": "메모리"
+  },
+  "row": {
+    "modelCount_one": "모델 {{count}}개",
+    "modelCount_other": "모델 {{count}}개"
   }
 }

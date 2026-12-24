@@ -301,17 +301,6 @@
       "review": "Tinjau per node"
     }
   },
-  "attention": {
-    "connection": "Masalah koneksi",
-    "connectionFilter": "Masalah koneksi"
-  },
-  "table": {
-    "memoryShort": "Memori"
-  },
-  "row": {
-    "modelCount_one": "{{count}} model",
-    "modelCount_other": "{{count}} model"
-  },
   "localMachine": {
     "name": "Mesin ini",
     "running_one": "menjalankan {{count}} model sekarang.",
@@ -322,5 +311,16 @@
     "workers_other": "{{healthy}} dari {{count}} worker sehat",
     "noWorkers": "Tidak ada worker yang terhubung",
     "openWorkers": "Buka worker"
+  },
+  "attention": {
+    "connection": "Masalah koneksi",
+    "connectionFilter": "Masalah koneksi"
+  },
+  "table": {
+    "memoryShort": "Memori"
+  },
+  "row": {
+    "modelCount_one": "{{count}} model",
+    "modelCount_other": "{{count}} model"
   }
 }

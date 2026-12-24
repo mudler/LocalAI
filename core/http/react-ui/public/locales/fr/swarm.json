@@ -301,17 +301,6 @@
       "review": "Vérifier nœud par nœud"
     }
   },
-  "attention": {
-    "connection": "Problème de connexion",
-    "connectionFilter": "Problème de connexion"
-  },
-  "table": {
-    "memoryShort": "Mémoire"
-  },
-  "row": {
-    "modelCount_one": "{{count}} modèle",
-    "modelCount_other": "{{count}} modèles"
-  },
   "localMachine": {
     "name": "Cette machine",
     "running_one": "exécute {{count}} modèle en ce moment.",
@@ -322,5 +311,16 @@
     "workers_other": "{{healthy}} workers sur {{count}} en bon état",
     "noWorkers": "Aucun worker n'est connecté",
     "openWorkers": "Ouvrir les workers"
+  },
+  "attention": {
+    "connection": "Problème de connexion",
+    "connectionFilter": "Problème de connexion"
+  },
+  "table": {
+    "memoryShort": "Mémoire"
+  },
+  "row": {
+    "modelCount_one": "{{count}} modèle",
+    "modelCount_other": "{{count}} modèles"
   }
 }

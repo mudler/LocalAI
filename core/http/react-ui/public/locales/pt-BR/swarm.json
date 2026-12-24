@@ -301,17 +301,6 @@
       "review": "Revisar por nó"
     }
   },
-  "attention": {
-    "connection": "Problema de conexão",
-    "connectionFilter": "Problema de conexão"
-  },
-  "table": {
-    "memoryShort": "Memória"
-  },
-  "row": {
-    "modelCount_one": "{{count}} modelo",
-    "modelCount_other": "{{count}} modelos"
-  },
   "localMachine": {
     "name": "Esta máquina",
     "running_one": "executa {{count}} modelo agora.",
@@ -322,5 +311,16 @@
     "workers_other": "{{healthy}} de {{count}} workers saudáveis",
     "noWorkers": "Nenhum worker conectado",
     "openWorkers": "Abrir workers"
+  },
+  "attention": {
+    "connection": "Problema de conexão",
+    "connectionFilter": "Problema de conexão"
+  },
+  "table": {
+    "memoryShort": "Memória"
+  },
+  "row": {
+    "modelCount_one": "{{count}} modelo",
+    "modelCount_other": "{{count}} modelos"
   }
 }
