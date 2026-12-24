@@ -22,6 +22,8 @@
 //   0251 yield_park       every backend (server loop); off unless its variable is 1, which
 //                         grpc-server.cpp sets for a unified-memory load
 //   0253 kpool_reuse      every backend (it acts only on a model with a pooled indexer)
+//   0310 kv_pad           every backend (pads for several decoding sequences; grpc-server.cpp sets 0 for a load
+//                         that is not unified-memory)
 //   0070, 0071 (Metal)    a Metal device
 //   0082 moe_stream       any GPU (it acts only on a MoE model streamed from disk)
 // A switch this file does not know, or a CUDA switch without the CUDA report
@@ -154,6 +156,7 @@ inline report_rule report_rule_of(const std::string & option) {
         { "localai_result_batch",        report_rule::every_backend  }, // 0250
         { "localai_yield_park",          report_rule::every_backend_opt_in }, // 0251
         { "localai_kpool_reuse",         report_rule::every_backend  }, // 0253
+        { "localai_kv_pad",              report_rule::every_backend  }, // 0310
     };
     const auto it = rules.find(option);
     return it == rules.end() ? report_rule::unknown : it->second;

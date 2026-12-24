@@ -85,6 +85,7 @@ int main() {
         EXPECT(state_of(r, "localai_result_batch") == "on");
         EXPECT(state_of(r, "localai_yield_park") == "off"); // off by default
         EXPECT(state_of(r, "localai_kpool_reuse") == "on");
+        EXPECT(state_of(r, "localai_kv_pad") == "on");
         EXPECT(state_of(r, "localai_metal_fa_gqa") == "not_used");
         EXPECT(state_of(r, "localai_mmq_stream_k_order") == "on");
         EXPECT(state_of(r, "localai_fa_ncols2") == "off");

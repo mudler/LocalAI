@@ -365,7 +365,13 @@ var PatchSwitches = []PatchSwitch{
 		Option: "localai_kpool_reuse", Env: "LLAMA_LOCALAI_KPOOL_REUSE",
 		Patch: "0253-memory-kpool-state-reuse.patch", Default: PatchOn, Hardware: "Every backend",
 		Doc: "Models with a pooled indexer (Qwen4): each decode step built its list of the pools to compute again in new vectors with one entry for every cell of the context, and cleared them. The server now keeps these vectors from one step to the next. The pools that a step computes are the same, so the output is the same. Off allocates and clears the vectors in every step, as before.",
+	},	{
+		Row:    RowReplies,
+		Option: "localai_kv_pad", Env: "LLAMA_LOCALAI_KV_PAD",
+		Patch: "0310-kv-pad-per-sequence.patch", Default: PatchOn, Hardware: "Every backend",
+		Doc: "With several parallel requests, the window that each step attends over is rounded up to a multiple of 256 cells, and the pool list of a Qwen4 indexer to 64 pools. Eight requests cross one of these roundings every 32 steps, and the server then builds the step again and runs it once without its captured graph: a step of +40 ms on a 55 ms step. The roundings now grow with the number of parallel requests (up to 2048 cells), so this happens about every 128 steps. The padded cells are masked, so the output is the same. One request keeps the upstream rounding. On by default on a GPU that shares its memory with the CPU (DGX Spark, Jetson Thor), where it was measured; every other load keeps the upstream rounding until it is measured there. Off uses the upstream rounding.",
 	},
+
 }
 
 // GroupPatches is the editor section of the patch switches.

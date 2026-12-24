@@ -70,6 +70,7 @@ inline constexpr patch_switch patch_switches[] = {
     { "localai_result_batch",         "LLAMA_LOCALAI_RESULT_BATCH"         }, // patches/0250
     { "localai_yield_park",           "LLAMA_LOCALAI_YIELD_PARK"           }, // patches/0251
     { "localai_kpool_reuse",          "LLAMA_LOCALAI_KPOOL_REUSE"          }, // patches/0253
+    { "localai_kv_pad",               "LLAMA_LOCALAI_KV_PAD"               }, // patches/0310
 };
 
 // find_patch_switch returns the switch of a model option name, or nullptr.

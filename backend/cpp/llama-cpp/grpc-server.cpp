@@ -1067,7 +1067,7 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
     // behaviour of the stock library until they are measured there: the greedy token IDs on the device
     // for 4 to 8 rows only (0108), a wait on the device in every output getter (0231), no cap on the
     // weight staging of 0014 (0153), results sent one by one (0250), new pool state vectors for every batch (0253),
-    // and no implicit GPU sampling (below). The variables stay
+    // the upstream pads of n_kv and of the indexer pools (0310), and no implicit GPU sampling (below). The variables stay
     // available to set; one set by the caller is kept.
     if (!localai_gpu_unified_memory()) {
         localai_default_env("LLAMA_LOCALAI_GREEDY_ROWS_MIN", "4");
@@ -1075,6 +1075,7 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
         localai_default_env("LLAMA_LOCALAI_PDL_STAGE_MAX_COLS", "0");
         localai_default_env("LLAMA_LOCALAI_RESULT_BATCH", "0");   // 0250: each result is sent at once, as upstream
         localai_default_env("LLAMA_LOCALAI_KPOOL_REUSE", "0");    // 0253: new pool state vectors for every batch, as before
+        localai_default_env("LLAMA_LOCALAI_KV_PAD", "0");         // 0310: the upstream pads of n_kv and of the indexer pools
     }
     // 0251 (no wait for an idle queue worker between two decode steps) is off in the library. It was
     // measured faster on unified-memory GPUs (GB10, Thor), so it is on there. localai_yield_park and a

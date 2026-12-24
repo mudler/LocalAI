@@ -67,7 +67,7 @@ export const sw = (option, state, set_by = 'default', detail) => ({ option: `loc
 // These reports assume a Linux build with PDL and a model loaded without mmap.
 const switches = (state, ...options) => options.map(option => sw(option, state))
 const common = [
-  ...switches('on', 'fast_sample', 'graph_arenas', 'moe_stream', 'moe_prefetch', 'moe_cache_preload', 'ngram_auto', 'mtp_lookup', 'result_batch', 'kpool_reuse'),
+  ...switches('on', 'fast_sample', 'graph_arenas', 'moe_stream', 'moe_prefetch', 'moe_cache_preload', 'ngram_auto', 'mtp_lookup', 'result_batch', 'kpool_reuse', 'kv_pad'),
   ...switches('not_used', 'rdna35_q6k_mmq', 'rdna35_fa_wmma_nogqa', 'metal_moe_fewrow', 'metal_fa_gqa'),
 ]
 const nvidia = [

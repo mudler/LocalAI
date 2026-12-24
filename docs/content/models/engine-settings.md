@@ -489,7 +489,7 @@ the model is loaded, the line counts the steps that are on for its GPU.
 | Row | Switches (`localai_` options) |
 |---|---|
 | **Faster prompts** | `mmq_stream_k_order`, `fa_ncols2`, `mmq_fused_iq`, `gdn_mma`, `gdn_ninfer`, `int8_dense`, `int8_dense_wide`, `mmq_group`, `ssm_conv_prefill`, `hc_norm`, `direct_pack`, `glue` |
-| **Faster replies** | `mmq_few_start`, `moe_group_small`, `mmvq_geom`, `li_small_tile`, `moe_groups`, `fa_q4_0_rows`, `pdl_stage`, `fast_sample`, `graph_arenas`, `split_gate`, `small_k_inclusive`, `ngram_auto`, `mtp_lookup`, `expert_pf`, `nvfp4_mmvq_geom`, `result_batch`, `yield_park`, `kpool_reuse` |
+| **Faster replies** | `mmq_few_start`, `moe_group_small`, `mmvq_geom`, `li_small_tile`, `moe_groups`, `fa_q4_0_rows`, `pdl_stage`, `fast_sample`, `graph_arenas`, `split_gate`, `small_k_inclusive`, `ngram_auto`, `mtp_lookup`, `expert_pf`, `nvfp4_mmvq_geom`, `result_batch`, `yield_park`, `kpool_reuse`, `kv_pad` |
 | **Larger than memory** (only for a model that streams from disk) | `moe_stream`, `moe_prefetch`, `moe_cache_preload` |
 
 **Maximum** turns on `gdn_ninfer`, `int8_dense` and `int8_dense_wide` for prompts, and
@@ -598,6 +598,7 @@ the settings the row changed, with **Undo**.
 | Hand the words of one step to all requests together | `localai_result_batch` | `LLAMA_LOCALAI_RESULT_BATCH` | on | Every backend | The tokens that one decode step makes for the running requests reach the response streams together: one lock and one wake-up per step, where upstream takes the lock and wakes every waiting stream once for each request. The tokens and their order are the same. Off sends each token at once, as upstream does. |
 | No wait for an idle helper thread between words | `localai_yield_park` | `LLAMA_LOCALAI_YIELD_PARK` | auto | GPU that shares memory with the CPU | A decode step runs while a helper thread answers metrics and slot queries. When the step ends and the helper holds no task, the server starts the next step without waking the helper and waiting for its answer. The queries are answered as before and the output is the same. On by default on a GPU that shares its memory with the CPU (DGX Spark, Jetson Thor), where it was measured; off elsewhere, which keeps the upstream hand-over. |
 | No per-step work list for the whole context on Qwen4 models | `localai_kpool_reuse` | `LLAMA_LOCALAI_KPOOL_REUSE` | on | Every backend | Models with a pooled indexer (Qwen4): each decode step built its list of the pools to compute again in new vectors with one entry for every cell of the context, and cleared them. The server now keeps these vectors from one step to the next. The pools that a step computes are the same, so the output is the same. Off allocates and clears the vectors in every step, as before. |
+| Fewer slow steps with several parallel requests | `localai_kv_pad` | `LLAMA_LOCALAI_KV_PAD` | on | Every backend | With several parallel requests, the window that each step attends over is rounded up to a multiple of 256 cells, and the pool list of a Qwen4 indexer to 64 pools. Eight requests cross one of these roundings every 32 steps, and the server then builds the step again and runs it once without its captured graph: a step of +40 ms on a 55 ms step. The roundings now grow with the number of parallel requests (up to 2048 cells), so this happens about every 128 steps. The padded cells are masked, so the output is the same. One request keeps the upstream rounding. On by default on a GPU that shares its memory with the CPU (DGX Spark, Jetson Thor), where it was measured; every other load keeps the upstream rounding until it is measured there. Off uses the upstream rounding. |
 
 The backend reads each patch's variable once per process, so it sets the
 variable from the option before it loads the model. A change applies the next
@@ -699,6 +700,7 @@ options:
   - localai_result_batch:false
   - localai_yield_park:false
   - localai_kpool_reuse:false
+  - localai_kv_pad:false
 ```
 
 A model with none of these options has every row on **Automatic**.

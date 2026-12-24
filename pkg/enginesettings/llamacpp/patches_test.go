@@ -141,6 +141,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 			"localai_result_batch":         "LLAMA_LOCALAI_RESULT_BATCH",
 			"localai_yield_park":           "LLAMA_LOCALAI_YIELD_PARK",
 			"localai_kpool_reuse":          "LLAMA_LOCALAI_KPOOL_REUSE",
+			"localai_kv_pad":               "LLAMA_LOCALAI_KV_PAD",
 		}))
 	})
 
@@ -349,7 +350,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 					"localai_pdl_stage", "localai_mmq_few_start", "localai_moe_group_small", "localai_fast_sample", "localai_graph_arenas",
 					"localai_split_gate", "localai_small_k_inclusive", "localai_mmvq_geom", "localai_li_small_tile", "localai_fa_q4_0_rows",
 					"localai_ngram_auto", "localai_mtp_lookup", "localai_expert_pf", "localai_moe_groups", "localai_nvfp4_mmvq_geom",
-					"localai_result_batch", "localai_yield_park", "localai_kpool_reuse",
+					"localai_result_batch", "localai_yield_park", "localai_kpool_reuse", "localai_kv_pad",
 				},
 				"larger_than_memory": {"localai_moe_stream", "localai_moe_prefetch", "localai_moe_cache_preload"},
 			}
@@ -386,7 +387,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 				"localai_pdl_stage", "localai_fast_sample", "localai_graph_arenas", "localai_split_gate", "localai_small_k_inclusive",
 				"localai_hc_norm", "localai_glue", "localai_expert_pf", "localai_moe_stream", "localai_moe_prefetch", "localai_moe_cache_preload",
 				"localai_ngram_auto", "localai_mtp_lookup", "localai_mmq_group", "localai_ssm_conv_prefill", "localai_direct_pack", "localai_ext_hc_pre", "localai_ext_hc_gate_mma", "localai_nvfp4_mmvq_geom",
-				"localai_result_batch", "localai_yield_park", "localai_kpool_reuse",
+				"localai_result_batch", "localai_yield_park", "localai_kpool_reuse", "localai_kv_pad",
 			} {
 				Expect(sw[option].ChangesOutput).To(BeFalse(), option)
 			}
