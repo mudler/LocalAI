@@ -60,7 +60,7 @@ fi
 
 missing=
 for m in $serve_imports; do
-	[ -f "$pkg/serve/$m.py" ] || missing="$missing serve/$m.py"
+	[ -f "$pkg/serve/$m.py" ] || [ -f "$pkg/serve/$m/__init__.py" ] || missing="$missing serve/$m.py"
 done
 # shellcheck disable=SC2086 # ditto
 for m in $(sed -n -E 's/^[[:space:]]*(from|import)[[:space:]]+([A-Za-z0-9_]+).*/\2/p' $all_files | sort -u); do
