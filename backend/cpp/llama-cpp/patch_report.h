@@ -153,6 +153,7 @@ inline report_rule report_rule_of(const std::string & option) {
         { "localai_int8_dense_wide",     report_rule::cuda           }, // 0146
         { "localai_nvfp4_mmvq_geom",     report_rule::cuda           }, // 0149
         { "localai_mxfp4_gb10",          report_rule::cuda           }, // 0150
+        { "localai_softcap_relu_sqr",    report_rule::cuda           }, // 0154
         { "localai_result_batch",        report_rule::every_backend  }, // 0250
         { "localai_yield_park",          report_rule::every_backend_opt_in }, // 0251
         { "localai_kpool_reuse",         report_rule::every_backend  }, // 0253

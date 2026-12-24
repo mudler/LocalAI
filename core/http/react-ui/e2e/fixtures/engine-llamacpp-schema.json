@@ -2499,6 +2499,19 @@
       "localai_only": true,
       "env": "LLAMA_LOCALAI_KV_PAD",
       "hardware": "Every backend"
+    },
+    {
+      "key": "localai_softcap_relu_sqr",
+      "target": "option",
+      "path": "options",
+      "option": "localai_softcap_relu_sqr",
+      "type": "bool",
+      "default": "auto",
+      "doc": "Prompt processing of Nemotron and NemoChonk models, whose expert layers use a clamped squared ReLU: the five graph nodes (scale, tanh, scale, relu, square) run as one kernel, so the activation is read and written once instead of twice. The same float operations run in the same order, so the output is bit-identical (the same greedy text and the same logits on Jetson Thor). Auto runs it on DGX Spark (GB10) and Jetson Thor, where prompts of 512, 4,096 and 16,384 tokens of NemoChonk Nano 95B-A7B were 5.4% to 6.3% faster on GB10 and 2.5% to 3.4% faster on Thor, in every round, and decode was unchanged. On runs it on every NVIDIA GPU. Off runs the two older fusions.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_SOFTCAP_RELU_SQR",
+      "hardware": "NVIDIA CUDA"
     }
   ],
   "groups": [
@@ -3195,6 +3208,9 @@
         },
         {
           "key": "localai_ext_hc_gate_mma"
+        },
+        {
+          "key": "localai_softcap_relu_sqr"
         }
       ],
       "quality": "Output differs slightly: mean KL 0.006 to 0.014 against the exact path, same top token at 96% to 98% of positions; the wider int8 matrix multiplication adds a change about the size of a change of the batch size (Qwen4-35B-A3B)."

@@ -5,7 +5,7 @@ Credit goes to llama.cpp and to the authors of the upstream pull requests we car
 
 The backend pins `LLAMA_VERSION` in `Makefile` to llama.cpp commit
 `a1798caa4710c4e0a59bdad63f2e8aae69e1b65f`. Before the build, `prepare.sh`
-applies all 94 patches through `0310-kv-pad-per-sequence.patch` in filename order.
+applies all 95 patches through `0310-kv-pad-per-sequence.patch` in filename order.
 If a patch fails to apply, the build stops.
 
 This file is for the maintainer who bumps llama.cpp and has to keep the
@@ -113,6 +113,7 @@ description. `patch` ignores all of it.
 | `0150-cuda-mxfp4-gb10.patch` | Experimental CUDA single-token MXFP4 expert projections on GB10. Off by default. Enable with `LLAMA_LOCALAI_MXFP4_GB10=1` or `localai_mxfp4_gb10:true`. A different reduction order can change the output. |
 | `0152-cuda-moe-groups-nvfp4-tile.patch` | CUDA, the full-MMQ tile of 0121: NVFP4 experts keep the upstream tile width for every token count. The 16 column tile cost 12% to 15% of the decode speed of MTP drafting with 8 streams (24 to 40 verify tokens a step) of Qwen4-35B-A3B NVFP4 on Jetson Thor, against stock llama.cpp. The tile width changes no bit of the result. No switch: `localai_moe_groups` still turns the rest of 0121 on and off. Rules below. |
 | `0153-cuda-pdl-stage-column-cap.patch` | CUDA, the weight staging of 0014: a matmul stages its weights before the PDL wait only when dst has 4 columns or less (tokens of the step for `MUL_MAT_ID`). With 8 streams of plain decoding on Jetson Thor the staging cost 1.2% against stock llama.cpp; with 4 or fewer streams it gains or is neutral. The sums are unchanged, so the output is bit-identical. `LLAMA_LOCALAI_PDL_STAGE_MAX_COLS=0` removes the limit (backend-only A/B switch, no model option). Rules below. |
+| `0154-cuda-softcap-relu-sqr-fusion.patch` | CUDA, the clamped squared ReLU of the Nemotron and NemoChonk expert layers, `relu(tanh(x/c)*c)^2`: the five graph nodes (`SCALE`, `TANH`, `SCALE`, `RELU`, `SQR`) run as one kernel with the same float operations in the same order, so the activation is read and written once, where the two older fusions (softcap, relu_sqr) did it twice. F32, contiguous, no reader of an inner value; otherwise the two older fusions run. The output is bit-identical. Automatic when unset: on for GB10 and Jetson Thor, the two older fusions on every other GPU. `LLAMA_LOCALAI_SOFTCAP_RELU_SQR=1` (`localai_softcap_relu_sqr:true`) runs it on every NVIDIA GPU, `LLAMA_LOCALAI_SOFTCAP_RELU_SQR=0` (`localai_softcap_relu_sqr:false`) runs the two older fusions; `LLAMA_LOCALAI_SOFTCAP_RELU_SQR_TRACE=1` prints one line per fused node (tests only). Rules below. |
 | `0220-cuda-greedy-rows-one-to-eight.patch` | CUDA, plain greedy decode of 1 to 8 rows. Extends 0108: the device picks the token IDs for 1 to 8 rows (0108: 4 to 8) on every NVIDIA card from compute capability 8.0 (0108: 8.0 and 12.0 only), so one stream and the GB10 and Jetson Thor take it too. The reduction kernels are those of 0108. The switch of 0021 and 0108 (`LLAMA_LOCALAI_FAST_SAMPLE`) turns it off. `LLAMA_LOCALAI_GREEDY_ROWS_MIN` raises the lower bound of the row range, for A/B tests only (4 is the range of 0108, 9 turns the device IDs off). Rules below. |
 | `0230-server-hostprof.patch` | Server loop and context, all hosts. Stage counters, off by default: `LLAMA_LOCALAI_HOSTPROF=1` prints, to stderr and for every 128 steps of the same row count, the average microseconds of the part of a decode step that the GPU waits for (the gap between the end of one step and the launch of the next, split into `pre_decode`, `post_decode`, the sampling, the token text, `process_token`, the partial result and the rest), the time of the launch and of the wait, the parts of `decode()` (batch and memory set-up, memory apply, graph reuse or rebuild, inputs, compute, tail), the number of steps that took the device token IDs or a backend sampler, and why the device IDs were refused. The counters live in `hostprof.h`. It changes no output; off, each hook is one branch on a static flag. Rules below. |
 | `0231-context-sync-once.patch` | llama.cpp library, all backends. The getters of the outputs (`llama_get_logits_ith`, the sampled token, logits and probabilities, the embeddings) wait for the device once per decode instead of once per call. Each call used to synchronize every backend; a host sampler makes four or five calls per slot, so eight streams made about forty stream synchronizations per step. The context remembers that it is synchronized: `synchronize()` sets the flag and every graph compute clears it. The returned values do not change. `LLAMA_LOCALAI_SYNC_ONCE=0` restores the call on every getter (backend-only A/B switch, no model option). Rules below. |
@@ -7967,3 +7968,79 @@ Measured with the final patch, same binary, `LLAMA_LOCALAI_KV_PAD=0` against the
 (upstream pads / this patch.) On the GB10 the 4-stream steady step is 1% slower and the rate 0.6% lower with the patch, inside the spread of the runs (26.8-27.7 ms); the p99 gap is lower. Graph captures in an 8-stream run of 542 calls on Thor: 25 with the upstream pads, 10 with the patch. Output: one stream gives the same text and the same top-5 log-probabilities with the patch as with the upstream pads (two prompts, both devices). At 8 streams the text differs from run to run even with the same switch (batch timing), so equality at 8 streams is not shown. The GB10 clocks were not recorded during the runs (idle snapshots only), so its absolute numbers are not comparable with earlier runs.
 
 Not measured: a discrete GPU, Metal, CPU loads (the backend keeps the upstream pads there), NemoChonk (the model download failed on the test device, so whether it rebuilds every 32 steps is not checked), other sparse-attention models, more than 8 streams, sampling with a temperature above 0. A model with no indexer gets the `n_kv` pad only.
+
+## Rules for 0154 (the clamped squared ReLU in one kernel)
+
+Status: carried, automatic when unset (on for GB10 and Jetson Thor), editor switch `localai_softcap_relu_sqr` in the
+row "Faster prompts", no change of the output.
+
+What it does. The expert layers of the Nemotron and NemoChonk families run `relu(tanh(x/c)*c)^2`
+as five graph nodes: `SCALE`, `TANH`, `SCALE`, `RELU`, `SQR`. The CUDA backend fused the first three
+into the softcap kernel and the last two into the relu_sqr kernel, so the activation of every
+MoE layer was read and written twice. `ggml_cuda_can_fuse` in `fusion.cu` now matches all five
+nodes, and `softcap_relu_sqr_f32` in `softcap.cu` runs `tanhf(scale*x)*cap`, `fmaxf(v, 0)` and
+`r*r` in one pass. These are the float operations of the two older kernels in the same order, and
+no multiply-add can be contracted across them, so the result is bit-identical. The match needs F32
+nodes, contiguous tensors, a bias of 0 on both scale nodes and no reader of an inner value
+(`ggml_can_fuse_subgraph`); any other graph runs the two older fusions as before. The kernel
+follows the PDL order of the older softcap kernel (launch the next grid, then wait for the
+previous one before the first read).
+
+Where it runs. Unset: GB10 (compute capability 12.1) and integrated Jetson Thor (11.0) only, the
+two machines where it was measured. `=1` runs it on every NVIDIA GPU, `=0` runs the two older
+fusions. The RTX 5090 and RTX PRO 6000 were not measured, so they keep the older fusions unless
+the switch is on; the fusion removes one read, one write and one launch per layer, so it should
+not lose there, and a measurement on a discrete card can move the default to every NVIDIA GPU.
+`LLAMA_LOCALAI_SOFTCAP_RELU_SQR_TRACE=1` prints one line per fused node when a graph is built
+(tests only; it is not an editor switch).
+
+Exactness.
+
+- `test-backend-ops -o SOFTCAP_RELU_SQR` (7 cases from `patches/tests/0154-softcap-relu-sqr-tests.diff`:
+  five F32 shapes, F16 and a second reader of the capped value, which keep the older fusions) passes
+  7 of 7 on Jetson Thor with the switch at 0 and at 1; `-o SOFTCAP` 1 of 1 and `-o RELU_SQR` 4 of 4.
+- The bit harness (`patches/tests/0154-softcap-relu-sqr-bits.cpp`: the fused graph against the same
+  five operations run one per graph, 7 shapes, 4 caps, 4 kinds of values with -0, 1e-30 and 1e30)
+  reports 0 differences in 112 cases on Thor, with the node traced (160 fused nodes) and with the switch at 0.
+- NemoChonk Nano 95B-A7B, greedy text of 5 prompts (192 tokens), switch off and on: identical (the fusion
+  traced 720 times in the server of the on arm). Mean KLD of two logit runs (2 chunks of 4096): 0.000000,
+  top token the same at 100%, the same figures as two runs with the switch off (the 0.000039 p99 is
+  noise of the reference run itself).
+
+Speed (`llama-bench -fa 1 -b 2048 -ub 2048`, NemoChonk Nano 95B-A7B I-Quality file, switch off and
+on alternated, tok/s):
+
+Jetson Thor, `llama-bench -fa 1 -b 2048 -ub 2048 -r 2`, 3 rounds, switch off and on alternated, tok/s per round:
+
+| Cell | off | on | change |
+|---|---|---|---|
+| pp512 | 560.1 / 560.7 / 559.5 | 574.2 / 573.3 / 574.6 | +2.5% |
+| pp4096 | 754.4 / 754.0 / 754.1 | 780.1 / 779.9 / 779.4 | +3.4% |
+| pp16384 | 723.7 / 722.8 / 724.3 | 745.5 / 745.5 / 745.6 | +3.0% |
+| tg128 | 35.9 / 35.8 / 35.9 | 36.0 / 35.7 / 35.8 | -0.3% (noise) |
+
+DGX Spark (GB10, clocks capped, so absolute numbers are below a stock machine), same command, 3 rounds:
+
+| Cell | off | on | change |
+|---|---|---|---|
+| pp512 | 1180.5 / 1177.7 / 1181.1 | 1243.7 / 1240.3 / 1243.8 | +5.4% |
+| pp4096 | 1402.4 / 1398.7 / 1401.1 | 1492.6 / 1488.5 / 1489.8 | +6.3% |
+| pp16384 | 1351.1 / 1347.4 / 1347.5 | 1435.3 / 1431.0 / 1432.2 | +6.3% |
+| tg128 | 40.9 / 41.1 / 40.9 | 41.2 / 41.1 / 41.2 | +0.7% |
+
+Every prompt round is faster on both machines.
+
+Measured and not carried.
+
+- Quantising in the same kernel (the relu_sqr output goes straight into the q8_1 image of the
+  down projection): about 3% more by the layer profile, needs one layout per weight type. Not
+  built.
+- Other GPUs (RTX 5090, RTX PRO 6000, AMD): not measured. The fusion removes memory traffic and
+  one launch per layer, so it should be neutral or faster; the switch is the way to compare.
+
+Tests: apply `patches/tests/0154-softcap-relu-sqr-tests.diff` and run
+`test-backend-ops test -b CUDA0 -o SOFTCAP_RELU_SQR` (the case compares the GPU with the CPU
+backend, within the usual error). Build `patches/tests/0154-softcap-relu-sqr-bits.cpp` against the
+built libraries (the first lines give the command) and run it with `LLAMA_LOCALAI_SOFTCAP_RELU_SQR_TRACE=1`;
+it compares the fused graph with the same operations run one per graph, bit for bit, and prints
+"0 differ".

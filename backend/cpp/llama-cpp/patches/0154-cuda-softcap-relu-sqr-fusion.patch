@@ -1,0 +1,155 @@
+Upstream-PR: none (LocalAI performance fix)
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+CUDA: fuse the clamped squared ReLU into one kernel.
+The clamped squared ReLU of the Nemotron and NemoChonk families is
+relu(tanh(x/c)*c)^2. The graph has five nodes (SCALE, TANH, SCALE, RELU, SQR).
+The CUDA backend fused the first three into the softcap kernel and the last
+two into the relu_sqr kernel, so the activation of every MoE layer read and
+wrote the whole tensor twice. One kernel now does all five steps with the same
+float operations in the same order (tanhf of the scaled value, the multiply,
+fmaxf, the square), so the output is bit-equal to the two kernels. On a
+NemoChonk-Nano prompt batch the two passes were about 10% of the GPU time.
+The fusion needs F32, contiguous nodes and no use of the intermediate values
+outside the chain; otherwise the two older fusions run as before.
+The output is bit-identical: a test-backend-ops case builds the five nodes and compares
+the fused kernel with the unfused chain. Rules in PATCHES.md.
+Unset, it runs on GB10 and Jetson Thor only; =1 runs it on every NVIDIA GPU, =0 never
+(localai_softcap_relu_sqr:true or false).
+LLAMA_LOCALAI_SOFTCAP_RELU_SQR_TRACE=1 prints one line per fused node.
+
+diff --git a/ggml/src/ggml-cuda/fusion.cu b/ggml/src/ggml-cuda/fusion.cu
+index 315f9c328..4f78c2b98 100644
+--- a/ggml/src/ggml-cuda/fusion.cu
++++ b/ggml/src/ggml-cuda/fusion.cu
+@@ -1083,6 +1083,23 @@ static bool ggml_cuda_match_moe_weighted_reduction(
+ }
+ 
+ 
++// LocalAI 0154: LLAMA_LOCALAI_SOFTCAP_RELU_SQR, read once. Unset = on for NVIDIA GB10 (compute capability 12.1) and
++// Jetson Thor (11.0, a GPU that shares the memory of the CPU), 0 = the two older fusions, 1 = on for every NVIDIA GPU.
++static bool localai_softcap_relu_sqr_enabled() {
++    static const int mode = [] {
++        const char * env = getenv("LLAMA_LOCALAI_SOFTCAP_RELU_SQR");
++        return env != nullptr ? (atoi(env) != 0 ? 1 : 0) : -1;
++    }();
++    if (mode >= 0) {
++        return mode == 1;
++    }
++    const auto & info = ggml_cuda_info().devices[ggml_cuda_get_device()];
++    if (info.cc == GGML_CUDA_CC_GB10) {
++        return true;
++    }
++    return info.cc == 1100 && info.type == GGML_BACKEND_DEVICE_TYPE_IGPU;
++}
++
+ static bool ggml_cuda_can_fuse(const struct ggml_cgraph *                cgraph,
+                                int                                       node_idx,
+                                std::initializer_list<enum ggml_op>       ops,
+@@ -1423,6 +1440,34 @@ static bool ggml_cuda_can_fuse(const struct ggml_cgraph *                cgraph,
+         return true;
+     }
+ 
++    if (ops.size() == 5 && ops.begin()[0] == GGML_OP_SCALE && ops.begin()[1] == GGML_OP_UNARY && ops.begin()[2] == GGML_OP_SCALE
++     && ops.begin()[3] == GGML_OP_UNARY && ops.begin()[4] == GGML_OP_SQR
++     && unary_ops.size() == 2 && unary_ops.begin()[0] == GGML_UNARY_OP_TANH && unary_ops.begin()[1] == GGML_UNARY_OP_RELU) {
++        // LocalAI 0142: the clamped squared ReLU, softcap then relu then sqr. The same checks as the softcap, on the
++        // nodes of the whole chain; only the last node may be read by others.
++        if (!localai_softcap_relu_sqr_enabled() || !ggml_can_fuse_subgraph(cgraph, node_idx, ops, { node_idx + 4 })) {
++            return false;
++        }
++        const ggml_tensor * scale  = cgraph->nodes[node_idx];
++        const ggml_tensor * tanh   = cgraph->nodes[node_idx+1];
++        const ggml_tensor * scale2 = cgraph->nodes[node_idx+2];
++        const ggml_tensor * relu   = cgraph->nodes[node_idx+3];
++        const ggml_tensor * sqr    = cgraph->nodes[node_idx+4];
++        if (scale->src[0]->type != GGML_TYPE_F32 || scale->type != GGML_TYPE_F32 || sqr->type != GGML_TYPE_F32) {
++            return false;
++        }
++        if (!ggml_is_contiguous(scale->src[0]) || !ggml_is_contiguous(scale2) || !ggml_is_contiguous(sqr)) {
++            return false;
++        }
++        if (ggml_get_unary_op(tanh) != GGML_UNARY_OP_TANH || ggml_get_unary_op(relu) != GGML_UNARY_OP_RELU) {
++            return false;
++        }
++        if (ggml_get_op_params_f32(scale, 1) != 0.0f || ggml_get_op_params_f32(scale2, 1) != 0.0f) {
++            return false;
++        }
++        return true;
++    }
++
+     if (ops.size() == 3 && ops.begin()[0] == GGML_OP_SCALE && ops.begin()[1] == GGML_OP_UNARY && ops.begin()[2] == GGML_OP_SCALE
+      && unary_ops.size() == 1 && unary_ops.begin()[0] == GGML_UNARY_OP_TANH) {
+         const ggml_tensor *scale  = cgraph->nodes[node_idx];
+@@ -2675,6 +2720,13 @@ int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgrap
+         return 2;
+     }
+ 
++    if (ggml_cuda_can_fuse(cgraph, i, { GGML_OP_SCALE, GGML_OP_UNARY, GGML_OP_SCALE, GGML_OP_UNARY, GGML_OP_SQR }, { GGML_UNARY_OP_TANH, GGML_UNARY_OP_RELU })) {
++        static const bool trace = getenv("LLAMA_LOCALAI_SOFTCAP_RELU_SQR_TRACE") != nullptr;
++        if (trace) { fprintf(stderr, "localai softcap+relu_sqr fused (%d elements)\n", (int) ggml_nelements(node)); }
++        ggml_cuda_op_softcap_relu_sqr(*cuda_ctx, cgraph->nodes[i + 4], node, cgraph->nodes[i + 2]);
++        return 4;
++    }
++
+     if (ggml_cuda_can_fuse(cgraph, i, { GGML_OP_SCALE, GGML_OP_UNARY, GGML_OP_SCALE }, { GGML_UNARY_OP_TANH })) {
+         ggml_cuda_op_softcap(*cuda_ctx, cgraph->nodes[i + 2], node);
+         return 2;
+diff --git a/ggml/src/ggml-cuda/softcap.cu b/ggml/src/ggml-cuda/softcap.cu
+index c1cdd02ba..043b50427 100644
+--- a/ggml/src/ggml-cuda/softcap.cu
++++ b/ggml/src/ggml-cuda/softcap.cu
+@@ -14,6 +14,21 @@ static __global__ void softcap_f32(const float * x, float * dst, const float sca
+     dst[i] = tanhf(scale * x[i]) * softcap;
+ }
+ 
++// softcap, then relu, then sqr in one pass: the same float operations in the same order as the three kernels
++static __global__ void softcap_relu_sqr_f32(const float * x, float * dst, const float scale, const float softcap, const int k) {
++    ggml_cuda_pdl_lc();
++    const int i = blockDim.x*blockIdx.x + threadIdx.x;
++
++    if (i >= k) {
++        return;
++    }
++
++    ggml_cuda_pdl_sync();
++    const float v = tanhf(scale * x[i]) * softcap;
++    const float r = fmaxf(v, 0.0f);
++    dst[i] = r * r;
++}
++
+ static void softcap_f32_cuda(const float * x, float * dst, const float scale, const float softcap, const int k, cudaStream_t stream) {
+     const int num_blocks = (k + CUDA_SOFTCAP_BLOCK_SIZE - 1) / CUDA_SOFTCAP_BLOCK_SIZE;
+     const ggml_cuda_kernel_launch_params launch_params = ggml_cuda_kernel_launch_params(num_blocks, CUDA_SOFTCAP_BLOCK_SIZE, 0, stream);
+@@ -37,3 +52,22 @@ void ggml_cuda_op_softcap(ggml_backend_cuda_context & ctx, ggml_tensor * dst, gg
+ 
+     softcap_f32_cuda(src0_d, dst_d, scale, softcap, ggml_nelements(src0), stream);
+ }
++
++// fused GGML_OP_SCALE + GGML_UNARY_OP_TANH + GGML_OP_SCALE + GGML_UNARY_OP_RELU + GGML_OP_SQR (LocalAI 0142)
++void ggml_cuda_op_softcap_relu_sqr(ggml_backend_cuda_context & ctx, ggml_tensor * sqr_node, ggml_tensor * scale_node, ggml_tensor * scale2_node) {
++    const ggml_tensor * src0 = scale_node->src[0];
++    cudaStream_t stream = ctx.stream();
++
++    GGML_ASSERT(src0->type == GGML_TYPE_F32);
++    GGML_ASSERT(sqr_node->type == GGML_TYPE_F32);
++
++    float scale;
++    float softcap;
++    memcpy(&scale,   (float *) scale_node->op_params + 0, sizeof(float));
++    memcpy(&softcap, (float *) scale2_node->op_params + 0, sizeof(float));
++
++    const int k = ggml_nelements(src0);
++    const int num_blocks = (k + CUDA_SOFTCAP_BLOCK_SIZE - 1) / CUDA_SOFTCAP_BLOCK_SIZE;
++    const ggml_cuda_kernel_launch_params launch_params = ggml_cuda_kernel_launch_params(num_blocks, CUDA_SOFTCAP_BLOCK_SIZE, 0, stream);
++    ggml_cuda_kernel_launch(softcap_relu_sqr_f32, launch_params, (const float *) src0->data, (float *) sqr_node->data, scale, softcap, k);
++}
+diff --git a/ggml/src/ggml-cuda/softcap.cuh b/ggml/src/ggml-cuda/softcap.cuh
+index 6df14fae3..8e977f8bf 100644
+--- a/ggml/src/ggml-cuda/softcap.cuh
++++ b/ggml/src/ggml-cuda/softcap.cuh
+@@ -3,3 +3,4 @@
+ #define CUDA_SOFTCAP_BLOCK_SIZE 256
+ 
+ void ggml_cuda_op_softcap(ggml_backend_cuda_context & ctx, ggml_tensor * dst, ggml_tensor * src);
++void ggml_cuda_op_softcap_relu_sqr(ggml_backend_cuda_context & ctx, ggml_tensor * sqr_node, ggml_tensor * scale_node, ggml_tensor * scale2_node);

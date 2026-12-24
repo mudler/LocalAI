@@ -224,6 +224,7 @@
             "options_localai_kpool_reuse": "Qwen4 模型不再每步为整个上下文建立工作列表",
             "options_localai_kv_pad": "多个并行请求时减少慢步",
             "options_localai_nvfp4_mmvq_geom": "在 DGX Spark 和 Jetson Thor 上更快回复 NVFP4 专家模型",
+            "options_localai_softcap_relu_sqr": "更快读取 Nemotron 和 NemoChonk 模型的提示词",
       "options_localai_ngram_auto": "没有草稿模型时从文本本身起草",
       "options_spec_adaptive": "自适应草稿长度（旧选项）",
       "options_spec_mode": "草稿长度"
@@ -744,6 +745,7 @@
             "options_localai_kpool_reuse": "带池化索引器的模型（Qwen4）：每个解码步骤都在新的向量里建立需要重新计算的池的列表，向量为上下文的每个单元各留一项，然后再清零。现在服务器会把这些向量从一步保留到下一步。每一步计算的池不变，因此输出不变。关闭后与之前一样，每步都分配并清零这些向量。",
             "options_localai_kv_pad": "有多个并行请求时，每一步所看的窗口会向上取整到 256 个单元的倍数，Qwen4 索引器的池列表会向上取整到 64 个池。八个请求每 32 步就会越过一次这样的取整边界，服务器随后重建该步，并在没有已捕获图的情况下运行一次：55 ms 的步骤变成 +40 ms。现在取整随并行请求数增长（最多 2048 个单元），因此大约每 128 步才发生一次。补齐的单元被屏蔽，输出不变。单个请求保持原来的取整。在与 CPU 共享内存的 GPU（DGX Spark、Jetson Thor）上默认开启，这是测量过的；其他负载在那里测量之前保持原来的取整。关闭则使用原来的取整。",
             "options_localai_nvfp4_mmvq_geom": "专家以 NVFP4 存储的混合专家模型（Qwen4-35B-A3B 的公开 NVFP4 文件）逐个 token 的回复速度：一个 warp 读取专家矩阵的一行，而上游内核让两个或四个 warp 共享一个行块，因此权重读取更接近内存带宽。每一行的求和顺序保持不变，所以输出逐位相同（在 DGX Spark 和 Jetson Thor 上 logits 和贪心文本都相同）。自动模式在 DGX Spark (GB10) 和 Jetson Thor 上启用；在没有草稿模型的单流解码中，GB10 每轮快 3% 到 4%，Thor 每轮快 19%；使用 MTP 草稿时，GB10 快 3% 到 5%，Thor 快 2% 到 8%。超过 2048 列的行仍使用上游内核。开启会在所有 NVIDIA GPU 上运行。关闭则运行上游内核。除非开启此选项，RTX 5090 保持使用上游内核。",
+            "options_localai_softcap_relu_sqr": "Nemotron 和 NemoChonk 模型的提示词处理,这类模型的专家层使用带截断的平方 ReLU:五个图节点(scale、tanh、scale、relu、square)作为一个内核运行,因此激活值只读写一次,而不是两次。相同的浮点运算按相同的顺序执行,所以输出逐位相同(在 Jetson Thor 上贪婪解码的文本和 logits 都相同)。自动会在 DGX Spark (GB10) 和 Jetson Thor 上运行它;在之前的测试中,NemoChonk Nano 95B-A7B 的 512、4,096 和 16,384 个词元的提示词在 Thor 上分别快了 2.5%、3.4% 和 3.0%,在 GB10 上约快 5%,每一轮都是如此,解码速度不变。开启会在每块 NVIDIA GPU 上运行。关闭时运行之前的两种融合。",
       "options_localai_ngram_auto": "没有草稿模型也没有 MTP 时，服务器直接从文本本身提出候选词元：它复制当前词语上一次出现之后的内容，模型会校验每个候选词元，因此输出不变。它会测量起草的代价，并在不划算的地方停止，所以部分从磁盘运行的模型不会受损。在 GB10 上用 Qwen3-8B、1 路并发时，重复输入内容的回答（代码修改、引用）快了 2.7 到 5.4 倍；其他文本与不开启时的速度相差在 1% 以内。设置了 spec_type: none 的模型永远不会得到这种起草，即使此开关打开。关闭则保持 llama.cpp 的行为：没有草稿模型就不起草。"
     },
     "fieldHints": {
@@ -789,6 +791,7 @@
             "options_localai_kpool_reuse": "Qwen4 的回复会稍快一些。结果不变。",
             "options_localai_kv_pad": "多个并行请求的回复慢步更少。结果不变。",
             "options_localai_nvfp4_mmvq_geom": "使用 NVFP4 专家的 Qwen4 模型在 DGX Spark 和 Jetson Thor 上回复更快。结果不变。自动模式只在这些设备上使用。",
+            "options_localai_softcap_relu_sqr": "Nemotron 和 NemoChonk 模型的提示词在 DGX Spark 和 Jetson Thor 上读取略快,输出相同。自动模式只在这两处使用。",
       "options_localai_ngram_auto": "重复提示词内容的回答（如代码修改和引用）出得更快；其他回答不会变慢。",
       "options_fit_stream": "模型无法放入系统内存时的处理方式。自动仅在模型无法放入内存时，才从 SSD 读取专家。开始终从 SSD 读取专家。关拒绝加载这样的模型并给出明确的错误，而不是从 SSD 读取。整个实例的默认值是环境变量 LOCALAI_FIT_STREAM，本设置优先于它。流式加载只从 SSD 读取，从不写入。"
     },
