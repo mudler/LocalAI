@@ -52,6 +52,22 @@ var _ = Describe("renderRTTM", func() {
 		out := renderRTTM(r, "")
 		Expect(out).To(HavePrefix("SPEAKER audio 1 "))
 	})
+
+	It("keeps the file ID one field when the file name has spaces", func() {
+		// RTTM fields are separated by white space, so a file ID with a
+		// space in it shifts every column after it and the row no longer
+		// parses (pyannote refuses such URIs outright).
+		r := &schema.DiarizationResult{
+			Segments: []schema.DiarizationSegment{{Id: 0, Speaker: "SPEAKER_00", Start: 0, End: 1.5}},
+		}
+		out := renderRTTM(r, "/tmp/uploads/team meeting 2024.wav")
+		fields := strings.Fields(strings.TrimSpace(out))
+		Expect(fields).To(HaveLen(10))
+		Expect(fields[1]).To(Equal("team_meeting_2024"))
+		Expect(fields[3]).To(Equal("0.000"))
+		Expect(fields[4]).To(Equal("1.500"))
+		Expect(fields[7]).To(Equal("SPEAKER_00"))
+	})
 })
 
 type fakeVoiceRegistry struct {
