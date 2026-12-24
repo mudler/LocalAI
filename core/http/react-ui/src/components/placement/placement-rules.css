@@ -1,0 +1,18 @@
+/* The Rules view of the Placement page: its toolbar, and the rows that open
+   the rule sheet. Shared swarm styles stay in pages/swarm.css. */
+
+.pl-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--dk-space-3); }
+.pl-toolbar__search { flex: 1 1 14rem; max-width: 22rem; }
+.pl-toolbar__attention { display: inline-flex; align-items: center; gap: var(--dk-space-2); font-size: var(--dk-text-13); cursor: pointer; }
+.pl-toolbar__count { margin-left: auto; font-size: var(--dk-text-12); color: var(--dk-muted); }
+
+/* A rule row is clickable as a whole; Edit does the same for the keyboard. */
+.sw-rule[data-testid="rule-row"] { cursor: pointer; }
+.sw-rule[data-testid="rule-row"]:hover { background: var(--dk-inset); }
+.sw-rule[data-attention] { box-shadow: inset 3px 0 0 var(--dk-warn); }
+.sw-rule[data-attention="alias"] { box-shadow: inset 3px 0 0 var(--dk-error); }
+
+@media (max-width: 640px) {
+  .pl-toolbar__search { max-width: none; }
+  .pl-toolbar__count { margin-left: 0; }
+}

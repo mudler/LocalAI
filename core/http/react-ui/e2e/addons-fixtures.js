@@ -65,6 +65,8 @@ export async function stubAddonRoutes(page) {
   })
   await page.context().route('**/api/addons/builtin', route => route.fulfill({ json: { builtin: [] } }))
   await page.context().route('**/api/addons/pins', route => route.fulfill({ json: [] }))
+  await page.context().route('**/api/addons/pins/global', route => route.fulfill({ json: [] }))
+  await page.context().route('**/api/addons/pins/dismissed', route => route.fulfill({ json: [] }))
   // The inbox reads the person's waiting add-on changes on every page; none
   // waits unless a spec answers the route itself.
   await page.context().route(/\/api\/addons\/proposals\?state=pending$/, route => route.fulfill({ json: { proposals: [] } }))

@@ -510,6 +510,9 @@ func (c *Chat) startHarnessWith(ctx context.Context, prime bool) error {
 		Emit:         c.onHarnessEvent,
 		Actor:        actor,
 	}
+	if c.m.o.Trace != nil {
+		env.Trace = c.traceSink
+	}
 	if c.m.o.Inputs != nil {
 		env.Inputs = c.m.o.Inputs(actor)
 	}
@@ -536,6 +539,20 @@ func (c *Chat) startHarnessWith(ctx context.Context, prime bool) error {
 	c.hs, c.summarized = hs, summarized
 	c.mu.Unlock()
 	return nil
+}
+
+// traceSink is HarnessEnv.Trace. The sink holds the turn that runs now: its
+// report can arrive when a later turn runs. A request that no turn makes,
+// such as a compaction between turns, is not recorded.
+func (c *Chat) traceSink() func(TraceStep) {
+	c.mu.Lock()
+	turn, running := c.turn, c.turnCtx != nil
+	c.mu.Unlock()
+	if !running || c.m.o.Tracing != nil && !c.m.o.Tracing(c.id) {
+		return nil
+	}
+	principal := c.principal()
+	return func(step TraceStep) { c.m.o.Trace(principal, c.id, turn, step) }
 }
 
 // summary renders the end of the transcript as plain text, at most 8 KiB.
@@ -1219,6 +1236,9 @@ func (c *Chat) Attach(ctx context.Context, files []Upload) ([]Attachment, error)
 	}
 	return saved, nil
 }
+
+// TurnNumber is the number of the turn that runs, or of the last one.
+func (c *Chat) TurnNumber() int { return c.turnNow() }
 
 func (c *Chat) turnNow() int {
 	c.mu.Lock()

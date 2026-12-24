@@ -1,8 +1,8 @@
-diff --git a/tests/test-backend-ops.cpp b/tests/test-backend-ops.cpp
-index 5b051bc..7363670 100644
---- a/tests/test-backend-ops.cpp
-+++ b/tests/test-backend-ops.cpp
-@@ -5477,10 +5477,11 @@ struct test_hc_norm_mix : public test_case {
+diff --git a/tests/test-backend-ops/other.cpp b/tests/test-backend-ops/other.cpp
+index 4827628..24df8ac 100644
+--- a/tests/test-backend-ops/other.cpp
++++ b/tests/test-backend-ops/other.cpp
+@@ -1802,10 +1802,11 @@ struct test_hc_norm_mix : public test_case {
      const int64_t   n_tokens;
      const ggml_type type_w;
      const bool      exact; // two copies of the mix, one with an extra reader of the norm so it cannot be fused
@@ -15,7 +15,7 @@ index 5b051bc..7363670 100644
      }
  
      std::string vars() override {
-@@ -5509,8 +5510,8 @@ struct test_hc_norm_mix : public test_case {
+@@ -1834,8 +1835,8 @@ struct test_hc_norm_mix : public test_case {
      }
  
      test_hc_norm_mix(int64_t n_embd = 2048, int64_t n_hc = 4, int64_t n_lr = 256, int64_t n_tokens = 64,
@@ -26,7 +26,7 @@ index 5b051bc..7363670 100644
  
      // one mix: returns mixed and inject; with spy the norm output has a second reader (its sum, scaled to 0)
      void mix(ggml_context * ctx, ggml_tensor * x, ggml_tensor * w_norm, ggml_tensor * w_down_inject, ggml_tensor * w_up,
-@@ -5537,11 +5538,25 @@ struct test_hc_norm_mix : public test_case {
+@@ -1862,11 +1863,25 @@ struct test_hc_norm_mix : public test_case {
          }
      }
  
@@ -52,7 +52,7 @@ index 5b051bc..7363670 100644
          ggml_tensor * w_norm = ggml_new_tensor_2d(ctx, GGML_TYPE_F32, n_embd, n_hc);
          ggml_set_name(w_norm, "w_norm");
          ggml_tensor * w_down_inject = ggml_new_tensor_2d(ctx, type_w, hc_dim, n_lr + n_hc);
-@@ -5549,20 +5564,27 @@ struct test_hc_norm_mix : public test_case {
+@@ -1874,20 +1889,27 @@ struct test_hc_norm_mix : public test_case {
          ggml_tensor * w_up = ggml_new_tensor_2d(ctx, type_w, n_lr, hc_dim);
          ggml_set_name(w_up, "w_up");
  
@@ -84,7 +84,7 @@ index 5b051bc..7363670 100644
          }
          ggml_set_name(out, "out");
          return out;
-@@ -13260,6 +13282,23 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_eval() {
+@@ -4101,6 +4123,23 @@ void add_eval_cases_other(std::vector<std::unique_ptr<test_case>> & test_cases)
      for (int n_tokens : {32, 257, 2048}) {
          test_cases.emplace_back(new test_hc_norm_mix(2048, 4, 256, n_tokens, GGML_TYPE_Q8_0, true));
      }
@@ -108,7 +108,7 @@ index 5b051bc..7363670 100644
      test_cases.emplace_back(new test_dsv4_hc_pre(1, 4, 1));
      test_cases.emplace_back(new test_dsv4_hc_pre(31, 4, 17));
      test_cases.emplace_back(new test_dsv4_hc_pre(128, 4, 257));
-@@ -17135,6 +17174,9 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_perf() {
+@@ -5130,6 +5169,9 @@ void add_perf_cases_other(std::vector<std::unique_ptr<test_case>> & test_cases)
      for (int n_tokens : {512, 2048}) {
          test_cases.emplace_back(new test_hc_norm_mix(2048, 4, 256, n_tokens));
      }

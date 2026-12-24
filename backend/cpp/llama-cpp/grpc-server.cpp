@@ -244,6 +244,9 @@ static bool                    loop_exited = false;
 // backend_sampling:auto needs to decide per request. See backend_sampling.h.
 static llama_grpc::backend_sampling_mode backend_sampling_option = llama_grpc::backend_sampling_mode::off;
 static bool backend_sampling_option_set = false;
+static bool localai_gpu_unified_memory(); // defined below, with the other hardware tests
+// The option is unset: the default policy is automatic, for greedy requests only.
+static bool backend_sampling_implicit = false;
 static llama_grpc::backend_sampling_model backend_sampling_auto_model;
 
 // grammar_engine of the loaded model (one per process). See grammar_engine.h.
@@ -291,6 +294,19 @@ struct completion_in_flight {
 // configure_backend_sampling records, at load, what backend_sampling:auto
 // needs to know about the model.
 static void configure_backend_sampling(const common_params & params) {
+    // No option: a greedy request with a plain chain is sampled on the backend
+    // while few requests run (backend_sampling.h). A raw -bs flag already
+    // asked for it on every request, and backend_sampling:off keeps the CPU.
+    // Only on unified-memory GPUs (GB10, Thor): not measured on a discrete card yet.
+    bool speculative = false;
+    for (const auto t : params.speculative.types) {
+        speculative = speculative || t != COMMON_SPECULATIVE_TYPE_NONE;
+    }
+    if (backend_sampling_implicit && !params.sampling.backend_sampling && localai_gpu_unified_memory() &&
+            llama_grpc::backend_sampling_default_allowed(speculative)) {
+        backend_sampling_option = llama_grpc::backend_sampling_mode::automatic;
+        backend_sampling_auto_model.greedy_only = true;
+    }
     if (backend_sampling_option == llama_grpc::backend_sampling_mode::on) {
         LOG_INF("backend_sampling: on\n");
     }
@@ -319,10 +335,11 @@ static void configure_backend_sampling(const common_params & params) {
     }
     backend_sampling_auto_model.gpu_offload  = has_gpu && params.n_gpu_layers != 0;
     backend_sampling_auto_model.tensor_split = params.split_mode == LLAMA_SPLIT_MODE_TENSOR;
-    LOG_INF("backend_sampling: auto (GPU offload: %s, tensor split: %s, min slots: %d)\n",
+    LOG_INF("backend_sampling: %s (GPU offload: %s, tensor split: %s, min slots: %d, greedy up to %d slots)\n",
+            backend_sampling_auto_model.greedy_only ? "greedy requests" : "auto",
             backend_sampling_auto_model.gpu_offload ? "yes" : "no",
             backend_sampling_auto_model.tensor_split ? "yes" : "no",
-            backend_sampling_auto_model.min_slots);
+            backend_sampling_auto_model.min_slots, backend_sampling_auto_model.greedy_max_slots);
 }
 
 // apply_backend_sampling sets the backend_sampling flag of one task under
@@ -350,6 +367,39 @@ static void apply_backend_sampling(TaskParams & p, int n_parallel) {
     // The server samples on the CPU when it must report probabilities from
     // before sampling.
     req.pre_sampling_probs = s.n_probs > 0 && !p.post_sampling_probs;
+
+    // The chain picks the maximum and nothing before the pick changes it.
+    // The condition for the pick is the one of common_sampler_init.
+    llama_grpc::backend_sampling_chain chain;
+    chain.greedy_pick = !s.samplers.empty() &&
+        ((s.samplers.back() == COMMON_SAMPLER_TYPE_TEMPERATURE && s.temp == 0.0f && s.dynatemp_range == 0.0f) ||
+         (s.samplers.back() == COMMON_SAMPLER_TYPE_TOP_K && s.top_k == 1));
+    chain.penalties     = s.penalty_last_n != 0 && (s.penalty_repeat != 1.0f || s.penalty_freq != 0.0f || s.penalty_present != 0.0f);
+    chain.dry           = s.dry_multiplier != 0.0f;
+    chain.xtc           = s.xtc_probability > 0.0f;
+    chain.typical       = llama_grpc::backend_sampling_typical_active(s.typ_p);
+    chain.top_n_sigma   = s.top_n_sigma >= 0.0f;
+    chain.mirostat      = s.mirostat != 0;
+    chain.adaptive_p    = s.adaptive_target >= 0.0f;
+    {
+        // ignore_eos is a ban of the end tokens: the backend gives the same token (backend_sampling.h)
+        std::vector<float> biases;
+        for (const auto & b : s.logit_bias) {
+            biases.push_back(b.bias);
+        }
+        chain.logit_bias = !llama_grpc::backend_sampling_bans_only(biases);
+    }
+    chain.probabilities = s.n_probs > 0;
+    req.greedy_chain = llama_grpc::backend_sampling_greedy_chain(chain);
+    if (std::getenv("LLAMA_LOCALAI_HOSTPROF")) {
+        static std::atomic<int> shown{0};
+        if (shown.fetch_add(1) < 3) {
+            fprintf(stderr, "bs-decision: greedy_pick=%d pen=%d dry=%d xtc=%d typ=%d nsig=%d miro=%d adp=%d bias=%d(n=%zu) probs=%d gram=%d rb=%d preprobs=%d greedy_chain=%d active=%d temp=%g top_k=%d\n",
+                    chain.greedy_pick, chain.penalties, chain.dry, chain.xtc, chain.typical, chain.top_n_sigma, chain.mirostat,
+                    chain.adaptive_p, chain.logit_bias, s.logit_bias.size(), chain.probabilities, req.grammar, req.reasoning_budget,
+                    req.pre_sampling_probs, req.greedy_chain, completions_in_flight.load(), (double) s.temp, (int) s.top_k);
+        }
+    }
 
     int active = completions_in_flight.load();
     if (n_parallel > 0) {
@@ -539,7 +589,11 @@ json parse_options(bool streaming, const backend::PredictOptions* predict, const
     data["n_predict"] = predict->tokens() == 0 ? -1 : predict->tokens();
     data["top_k"] = predict->topk();
     data["top_p"] = predict->topp();
-    data["typical_p"] = predict->typicalp();
+    // TypicalP is a bare proto float: 0 means "unset", not "keep one token".
+    // Leave llama.cpp's neutral default (1, off) in place, as for the penalty below.
+    if (predict->typicalp() > 0.0f) {
+        data["typical_p"] = predict->typicalp();
+    }
     data["temperature"] = predict->temperature();
     data["repeat_last_n"] = predict->repeat();
     // PredictOptions.Penalty is a bare proto float, so a caller that names no
@@ -900,6 +954,41 @@ static bool localai_on_gb10() {
     return gb10;
 }
 
+// Whether the GPUs of this load share the memory of the CPU: the NVIDIA GB10, or only integrated GPU
+// devices (Thor and the other Jetson boards). False for a discrete card (RTX, A100, H100) and for a CPU load.
+static bool localai_gpu_unified_memory() {
+    static const bool unified = [] {
+        if (localai_on_gb10()) {
+            return true;
+        }
+        if (!ggml_backend_reg_count()) {
+            ggml_backend_load_all();
+        }
+        bool igpu = false;
+        for (size_t i = 0; i < ggml_backend_dev_count(); i++) {
+            const auto type = ggml_backend_dev_type(ggml_backend_dev_get(i));
+            if (type == GGML_BACKEND_DEVICE_TYPE_GPU) {
+                return false;
+            }
+            igpu = igpu || type == GGML_BACKEND_DEVICE_TYPE_IGPU;
+        }
+        return igpu;
+    }();
+    return unified;
+}
+
+// Set a variable the caller did not set. MinGW and MSVC have no setenv.
+static void localai_default_env(const char * name, const char * value) {
+    if (std::getenv(name) != nullptr) {
+        return;
+    }
+#ifdef _WIN32
+    _putenv_s(name, value);
+#else
+    setenv(name, value, 1);
+#endif
+}
+
 // Whether every GPU of this load is an AMD Strix Halo (gfx1151) on the Vulkan backend
 // (serving_policy::auto_mtp_pause_streams). A GGML_BACKEND_DL build registers no backend before model load.
 // False without GPUs.
@@ -972,6 +1061,17 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
         } else {
             SRV_INF("%s: %s is set in the environment (%s), keeping it\n", sw->option, sw->env, env);
         }
+    }
+
+    // Defaults that were measured on unified-memory GPUs only (GB10, Thor). A discrete card keeps the
+    // behaviour of the stock library until they are measured there: the greedy token IDs on the device
+    // for 4 to 8 rows only (0108), a wait on the device in every output getter (0231), no cap on the
+    // weight staging of 0014 (0153), and no implicit GPU sampling (below). The variables stay
+    // available to set; one set by the caller is kept.
+    if (!localai_gpu_unified_memory()) {
+        localai_default_env("LLAMA_LOCALAI_GREEDY_ROWS_MIN", "4");
+        localai_default_env("LLAMA_LOCALAI_SYNC_ONCE", "0");
+        localai_default_env("LLAMA_LOCALAI_PDL_STAGE_MAX_COLS", "0");
     }
 
     // this is comparable to: https://github.com/ggerganov/llama.cpp/blob/d9b33fe95bd257b36c84ee5769cc048230067d6f/examples/server/server.cpp#L1809
@@ -1169,6 +1269,7 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
 
     backend_sampling_option = llama_grpc::backend_sampling_mode::off;
     backend_sampling_option_set = false;
+    backend_sampling_implicit = false;
     grammar_engine_option = llama_grpc::grammar_engine::automatic;
     backend_sampling_auto_model = llama_grpc::backend_sampling_model{};
     std::string grammar_max_repetition_option;
@@ -2116,6 +2217,12 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
             } else {
                 fprintf(stderr, "grammar_engine: ignoring invalid value '%s' (expected auto, gbnf or llguidance)\n", optval_str.c_str());
             }
+        } else if (!strcmp(optname, "backend_sampling_greedy_max_slots")) {
+            try {
+                backend_sampling_auto_model.greedy_max_slots = std::max(0, std::stoi(optval_str));
+            } catch (const std::exception &) {
+                fprintf(stderr, "backend_sampling_greedy_max_slots: ignoring invalid value '%s'\n", optval_str.c_str());
+            }
         } else if (!strcmp(optname, "backend_sampling_min_slots")) {
             try {
                 backend_sampling_auto_model.min_slots = std::max(1, std::stoi(optval_str));
@@ -2175,6 +2282,7 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
         }
     }
 
+    backend_sampling_implicit = !backend_sampling_option_set;
     if (backend_sampling_option_set) {
 #if LOCALAI_HAS_BACKEND_SAMPLING
         // on samples every request on the backend. auto starts from off and
@@ -2516,34 +2624,8 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
                 params.cache_disk_max_ckpt      = (int32_t) prompt_cache_policy::max_checkpoints_of(prompt_disk);
                 params.cache_disk_overhead_ms   = (int32_t) (prompt_cache_policy::overhead_seconds(prompt_disk) * 1000.0);
 #endif
-                // What an entry depends on, in clear, next to the entries. The
-                // file names carry hashes of it (directory: pin and model;
-                // compat: model file, KV types and layout, RoPE; namespace;
-                // prompt hash). A tier shared between nodes can read this to
-                // check that another node's entries fit before loading them.
-                {
-                    std::error_code fec;
-                    const auto mf = fs::u8path(params.model.path);
-                    json manifest = {
-                        { "format", 1 },
-                        { "llama_pin", LOCALAI_LLAMA_PIN },
-                        { "state_version", LLAMA_STATE_SEQ_VERSION },
-                        { "model_identity_sha256", llama_grpc::slot_sha256_hex(request->model()) },
-                        { "model_file_size", (uint64_t) fs::file_size(mf, fec) },
-                        { "model_file_mtime", (int64_t) fs::last_write_time(mf, fec).time_since_epoch().count() },
-                        { "cache_type_k", ggml_type_name(params.cache_type_k) },
-                        { "cache_type_v", ggml_type_name(params.cache_type_v) },
-                        { "flash_attn", (int) params.flash_attn_type },
-                        { "swa_full", params.swa_full },
-                        { "compat", server_prompt_cache_disk_compat(params, 0, std::nullopt) }, // informational; the file names carry the real compat hash, which also holds the state ids
-                        { "prefix_block_tokens", (int) prompt_cache_policy::block_tokens },
-                        { "file_name", "<compat>-<namespace>-<prompt hash>.cache" },
-                    };
-                    const auto path = fs::u8path(dir) / "manifest.json";
-                    const auto tmp  = fs::u8path(dir) / "manifest.json.tmp";
-                    { std::ofstream out(tmp, std::ios::trunc); out << manifest.dump(2) << "\n"; }
-                    fs::rename(tmp, path, fec);
-                }
+                // The manifest of what an entry depends on is written after the model
+                // is loaded: the compat hash needs the state ids of the contexts.
                 if (const char * mbps = std::getenv("LOCALAI_PROMPT_CACHE_READ_MBPS")) {
                     try {
                         params.cache_disk_read_mbps = std::max(0.0, std::stod(mbps));
@@ -2781,6 +2863,16 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
 #else
                 setenv("LLAMA_LOCALAI_SPEC_MULTI_FIXED", "1", 1);
 #endif
+                // GB10: up to 4 streams draft 3 tokens a step, 2 above (measured 3 rounds, Qwen4-35B-A3B NVFP4,
+                // against the better of stock llama.cpp lengths 2 and 3; draft_policy.h, multi_few_len). A length
+                // the user set stays at every number of streams, and so does the environment of the caller.
+                if (!spec_n_max_set && localai_on_gb10() && std::getenv("LLAMA_LOCALAI_SPEC_MULTI_FEW_LEN") == nullptr) {
+#ifdef _WIN32
+                    _putenv_s("LLAMA_LOCALAI_SPEC_MULTI_FEW_LEN", "3");
+#else
+                    setenv("LLAMA_LOCALAI_SPEC_MULTI_FEW_LEN", "3", 1);
+#endif
+                }
             }
 #endif
 #if LOCALAI_HAS_SERVING_POLICY
@@ -2813,7 +2905,7 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
         if (!drafters.empty()) {
             SRV_INF("spec_mode: %s%s, up to %d tokens\n", serving_policy::spec_mode_name(mode),
                     !by_default ? "" : mtp_fixed_default ? " (LLAMA_LOCALAI_MTP_FIXED=1)"
-                                   : mtp_fixed_many ? " (default for MTP: fixed 2 from two streams; set spec_mode to auto, adaptive, fixed or off, or LLAMA_LOCALAI_MTP_FIXED=0)"
+                                   : mtp_fixed_many ? " (default for MTP: fixed 2 from two streams, 3 up to four streams on the GB10; set spec_mode to auto, adaptive, fixed or off, or LLAMA_LOCALAI_MTP_FIXED=0)"
                                    : device_fixed ? " (default for a draft model on NVIDIA Thor; set spec_mode to auto, adaptive, fixed or off)"
                                                   : " (default; set spec_mode to auto, adaptive, fixed or off)",
                     params.speculative.draft.n_max);
@@ -4192,6 +4284,44 @@ public:
 #endif
         // load the model
         bool load_success = ctx_server.load_model(params);
+#if LOCALAI_HAS_PROMPT_CACHE_DISK
+        if (load_success && !params.cache_disk_path.empty()) {
+            namespace fs = std::filesystem;
+            const std::string dir = params.cache_disk_path;
+            const auto id_tgt = llama_state_seq_compat_id(ctx_server.get_llama_context());
+            const auto id_dft = params.speculative.draft.ctx_dft ? std::optional<uint64_t>(llama_state_seq_compat_id(params.speculative.draft.ctx_dft)) : std::nullopt;
+            {
+                // What an entry depends on, in clear, next to the entries. The
+                // file names carry hashes of it (directory: pin and model;
+                // compat: model file, KV types and layout, RoPE; namespace;
+                // prompt hash). A tier shared between nodes can read this to
+                // check that another node's entries fit before loading them.
+                {
+                    std::error_code fec;
+                    const auto mf = fs::u8path(params.model.path);
+                    json manifest = {
+                        { "format", 1 },
+                        { "llama_pin", LOCALAI_LLAMA_PIN },
+                        { "state_version", LLAMA_STATE_SEQ_VERSION },
+                        { "model_identity_sha256", llama_grpc::slot_sha256_hex(request->model()) },
+                        { "model_file_size", (uint64_t) fs::file_size(mf, fec) },
+                        { "model_file_mtime", (int64_t) fs::last_write_time(mf, fec).time_since_epoch().count() },
+                        { "cache_type_k", ggml_type_name(params.cache_type_k) },
+                        { "cache_type_v", ggml_type_name(params.cache_type_v) },
+                        { "flash_attn", (int) params.flash_attn_type },
+                        { "swa_full", params.swa_full },
+                        { "compat", server_prompt_cache_disk_compat(params, id_tgt, id_dft) },
+                        { "prefix_block_tokens", (int) prompt_cache_policy::block_tokens },
+                        { "file_name", "<compat>-<namespace>-<prompt hash>.cache" },
+                    };
+                    const auto path = fs::u8path(dir) / "manifest.json";
+                    const auto tmp  = fs::u8path(dir) / "manifest.json.tmp";
+                    { std::ofstream out(tmp, std::ios::trunc); out << manifest.dump(2) << "\n"; }
+                    fs::rename(tmp, path, fec);
+                }
+            }
+        }
+#endif
         
         // Restore original log callback
         llama_log_set(error_capture_data.original_callback, error_capture_data.original_user_data);

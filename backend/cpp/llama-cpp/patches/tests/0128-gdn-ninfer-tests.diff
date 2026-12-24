@@ -1,10 +1,12 @@
---- a/tests/test-backend-ops.cpp
-+++ b/tests/test-backend-ops.cpp
-@@ -6241,6 +6241,12 @@
+diff --git a/tests/test-backend-ops/recurrent.cpp b/tests/test-backend-ops/recurrent.cpp
+index 5bee902..aa1cd1d 100644
+--- a/tests/test-backend-ops/recurrent.cpp
++++ b/tests/test-backend-ops/recurrent.cpp
+@@ -231,6 +231,12 @@ struct test_gated_delta_net : public test_case {
          if (is_htp_backend(backend) && !kda && (head_size == 64 || head_size == 128) && n_seq_tokens >= 8) {
              return 5e-3;
          }
-+        // LocalAI 0128: the NInfer kernels round q, k and the value tile to BF16 (unless the switch is off).
++        // LocalAI 0128: the replay case takes the same NInfer path as the plain case above.
 +        const char * ninfer = std::getenv("LLAMA_LOCALAI_GDN_NINFER");
 +        if (!(ninfer && (!strcmp(ninfer, "0") || !strcmp(ninfer, "off"))) && !kda && head_count == 16 && head_size == 128 &&
 +            v_repeat == 2 && n_seq_tokens >= 64) {
@@ -13,11 +15,11 @@
          return test_case::max_nmse_err(backend);
      }
  
-@@ -6345,6 +6351,12 @@
+@@ -348,6 +354,12 @@ struct test_gated_delta_net_replay : public test_case {
          if (is_htp_backend(backend) && !kda && (head_size == 64 || head_size == 128) && n_seq_tokens >= 8) {
              return 5e-3;
          }
-+        // LocalAI 0128: the replay case takes the same NInfer path as the plain case above.
++        // LocalAI 0128: the NInfer kernels round q, k and the value tile to BF16 (unless the switch is off).
 +        const char * ninfer = std::getenv("LLAMA_LOCALAI_GDN_NINFER");
 +        if (!(ninfer && (!strcmp(ninfer, "0") || !strcmp(ninfer, "off"))) && !kda && head_count == 16 && head_size == 128 &&
 +            v_repeat == 2 && n_seq_tokens >= 64) {

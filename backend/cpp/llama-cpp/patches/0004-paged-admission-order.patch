@@ -12,10 +12,10 @@ Every hook runs only when common_params::paged_serving (and paged_order or
 prefill_cap) is set. See backend/cpp/llama-cpp/PATCHES.md.
 
 diff --git a/common/common.h b/common/common.h
-index b46caaf3e..a7845a2b2 100644
+index 4eec5cb..0e65d89 100644
 --- a/common/common.h
 +++ b/common/common.h
-@@ -671,6 +671,9 @@ struct common_params {
+@@ -692,6 +692,9 @@ struct common_params {
      int32_t prefill_long        = 0;     // LocalAI: the prefill budget applies to prompts longer than this, 0 = to every prompt
      bool    paged_attach        = false; // LocalAI: start a prompt from another slot's prefix cells (paged serving)
      int32_t spec_max_streams    = 0;     // LocalAI: pause speculative drafting above this many decoding streams, 0 = never
@@ -26,10 +26,10 @@ index b46caaf3e..a7845a2b2 100644
      int32_t cache_ram_mib       = 8192;  // -1 = no limit, 0 - disable, 1 = 1 MiB, etc.
      bool    cache_ram_explicit  = false; // set by --cache-ram, decision models disable the cache otherwise
 diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
-index a06ac5cab..e4c99705e 100644
+index 8cdc3cb..5fe0d36 100644
 --- a/tools/server/server-context.cpp
 +++ b/tools/server/server-context.cpp
-@@ -387,6 +387,9 @@ struct server_slot {
+@@ -396,6 +396,9 @@ struct server_slot {
      int          paged_src   = -1;            // slot this one copied its prompt from
      int          paged_src_task = -1;         // task of that slot at the copy (-2: idle)
      int64_t      paged_src_n = 0;             // cells copied from it
@@ -39,7 +39,7 @@ index a06ac5cab..e4c99705e 100644
      int          paged_n_preempted = 0;       // times this request was preempted
      int64_t      paged_t_preempted = 0;       // when it was last preempted (us)
      // RAM stash of a preempted slot that cannot be recomputed (multimodal, aLoRA): its sequence
-@@ -550,6 +553,9 @@ struct server_slot {
+@@ -587,6 +590,9 @@ struct server_slot {
          paged_src_task   = -1;
          paged_n_preempted = 0;
          paged_t_preempted = 0;
@@ -49,7 +49,7 @@ index a06ac5cab..e4c99705e 100644
      }
  
      void init_sampler() const {
-@@ -1598,6 +1604,8 @@ private:
+@@ -1694,6 +1700,8 @@ private:
          }
  
          // setup slots
@@ -58,7 +58,7 @@ index a06ac5cab..e4c99705e 100644
          SRV_INF("initializing, n_slots = %d, n_ctx_slot = %d, kv_unified = '%s'\n",
                  params_base.n_parallel, n_ctx_slot(), params_base.kv_unified ? "true" : "false");
  
-@@ -2125,8 +2133,8 @@ private:
+@@ -2383,8 +2391,8 @@ private:
      }
  
      // drop the cached cells of one idle or waiting slot, other than id_keep
@@ -69,7 +69,7 @@ index a06ac5cab..e4c99705e 100644
              return true;
          }
          for (auto & slot : slots) {
-@@ -2139,6 +2147,98 @@ private:
+@@ -2397,6 +2405,98 @@ private:
          return false;
      }
  
@@ -168,7 +168,7 @@ index a06ac5cab..e4c99705e 100644
      // true when the slot may start (or resume) filling n_tokens cells now
      bool paged_admit(server_slot & slot, int64_t n_tokens) {
          while (true) {
-@@ -2153,8 +2253,10 @@ private:
+@@ -2411,8 +2511,10 @@ private:
                  if (paged_running(other)) {
                      v.n_active++;
                      v.n_pending += serving_policy::slot_claim(paged_prompt_left(other), paged_reserve(other), other.stats.n_gen);
@@ -181,7 +181,7 @@ index a06ac5cab..e4c99705e 100644
                  }
              }
              // a preempted request waits for extra room, so it is not preempted again right away
-@@ -2162,6 +2264,13 @@ private:
+@@ -2420,6 +2522,13 @@ private:
                                                                : serving_policy::slot_claim(n_tokens, paged_reserve(slot), slot.stats.n_gen);
              const auto res = serving_policy::admit(v, n_need);
              if (res == serving_policy::admit_result::ADMIT) {
@@ -195,7 +195,7 @@ index a06ac5cab..e4c99705e 100644
                  if (slot.paged_t_preempted > 0) {
                      SLT_INF(slot, "paged: resuming after waiting %.1f s\n", (ggml_time_us() - slot.paged_t_preempted) / 1e6);
                      slot.paged_t_preempted = 0;
-@@ -2177,11 +2286,12 @@ private:
+@@ -2435,11 +2544,12 @@ private:
                  slot.paged_wait = false;
                  return true;
              }
@@ -209,7 +209,7 @@ index a06ac5cab..e4c99705e 100644
                  SLT_INF(slot, "paged: waiting for %" PRId64 " free cells (used = %" PRId64 ", pending = %" PRId64 ", pool = %" PRId64 ", waits = %" PRId64 ")\n",
                          n_need, v.n_used, v.n_pending, v.n_pool, ++n_paged_wait);
              }
-@@ -2212,7 +2322,7 @@ private:
+@@ -2470,7 +2580,7 @@ private:
              if (!serving_policy::pool_short(llama_n_ctx(ctx_tgt), n_used, n_demand)) {
                  return;
              }
@@ -218,7 +218,7 @@ index a06ac5cab..e4c99705e 100644
                  continue;
              }
              if (!params_base.paged_preempt) {
-@@ -3692,6 +3802,11 @@ private:
+@@ -3971,6 +4081,11 @@ private:
  
                      server_slot * slot = plan.id_slot == -1 ? nullptr : get_slot_by_id(plan.id_slot);
  
@@ -230,7 +230,7 @@ index a06ac5cab..e4c99705e 100644
                      //
                      // slot scheduling logic
                      //
-@@ -3726,7 +3841,9 @@ private:
+@@ -4005,7 +4120,9 @@ private:
                      if (plan.update_cache && prompt_cache) {
                          if (params_base.paged_serving) {
                              // LocalAI paged serving: save the slot's prompt now, load the cache at admission
@@ -241,8 +241,8 @@ index a06ac5cab..e4c99705e 100644
                              slot->prompt_clear();
                              prompt_cache->update();
                              slot->paged_cache_load = true;
-@@ -3745,7 +3862,10 @@ private:
-                         break; // drop the task
+@@ -4039,7 +4156,10 @@ private:
+                         slot->state = SLOT_STATE_WAIT_OTHER;
                      }
  
 -                    cache_idle_slots();
@@ -253,7 +253,7 @@ index a06ac5cab..e4c99705e 100644
                  } break;
              case SERVER_TASK_TYPE_CANCEL:
                  {
-@@ -4696,7 +4816,13 @@ private:
+@@ -5012,7 +5132,13 @@ private:
          if (params_base.cont_batching || batch.size() == 0) {
              bool add_ok = true; // false means the batch is full, skip remaining slots
  
@@ -268,7 +268,7 @@ index a06ac5cab..e4c99705e 100644
                  if (!add_ok || batch.size() >= n_batch) {
                      return; // batch is full, skip remaining slots
                  }
-@@ -5201,7 +5327,12 @@ private:
+@@ -5547,7 +5673,12 @@ private:
                      const int32_t n_decision_first = slot.task->type == SERVER_TASK_TYPE_DECISION ? slot.task->decision.pos_first() : -1;
  
                      // add prompt tokens for processing in the current batch
@@ -282,7 +282,7 @@ index a06ac5cab..e4c99705e 100644
                      while (slot.prompt.n_tokens() < slot.task->n_tokens() && batch.size() < n_fill_slot) {
                          // get next token to process
                          llama_token cur_tok = input_tokens[slot.prompt.n_tokens()];
-@@ -5390,7 +5521,14 @@ private:
+@@ -5741,7 +5872,14 @@ private:
                  if (!slot_batched) {
                      slot_batched = &slot;
                  }
@@ -299,42 +299,60 @@ index a06ac5cab..e4c99705e 100644
      }
  
 diff --git a/tools/server/server-queue.cpp b/tools/server/server-queue.cpp
-index ee7f9e733..05b4969b1 100644
+index 3494920..e79581e 100644
 --- a/tools/server/server-queue.cpp
 +++ b/tools/server/server-queue.cpp
-@@ -76,6 +76,7 @@ int server_queue::post(std::vector<server_task> && tasks, bool front) {
+@@ -77,6 +77,11 @@ int server_queue::post(std::vector<server_task> && tasks, bool front) {
  void server_queue::defer(server_task && task) {
      std::unique_lock<std::mutex> lock(mutex_tasks);
      QUE_DBG("defer task, id = %d\n", task.id);
-+    task.t_queued_us = ggml_time_us();
++    // keep the first stamp: pop_deferred_tasks() sends every waiting task through here again,
++    // and a new stamp each time would stop the aging and the longest-wait rule
++    if (task.t_queued_us == 0) {
++        task.t_queued_us = ggml_time_us();
++    }
      queue_tasks_deferred.push_back(std::move(task));
      time_last_task = ggml_time_ms();
      condition_tasks.notify_one();
-@@ -95,6 +96,22 @@ void server_queue::pop_deferred_task(int id_slot) {
-         if (it->id_slot != -1 && it->id_slot != id_slot) {
-             continue;
-         }
-+        if (order_enabled) {
-+            // LocalAI paged serving: class with aging, then fewest uncached tokens, then arrival
-+            const int64_t now = ggml_time_us();
-+            auto key = [&](const server_task & t) {
-+                serving_policy::wait_key k;
-+                k.klass      = t.priority;
-+                k.id         = t.id;
-+                k.t_wait_us  = now - t.t_queued_us;
-+                k.n_uncached = t.n_uncached_hint >= 0 ? t.n_uncached_hint : t.n_tokens();
-+                return k;
-+            };
-+            if (best == queue_tasks_deferred.end() || serving_policy::goes_before(key(*it), key(*best), order)) {
-+                best = it;
+@@ -92,13 +97,29 @@ void server_queue::pop_deferred_tasks(int id_slot) {
+     std::unique_lock<std::mutex> lock(mutex_tasks);
+     QUE_DBG("pop %zu deferred tasks, id_slot = %d\n", queue_tasks_deferred.size(), id_slot);
+ 
+-    // highest priority first, then the task that asks for this slot, then the oldest (stable)
+-    std::stable_sort(queue_tasks_deferred.begin(), queue_tasks_deferred.end(), [&](const server_task & a, const server_task & b) {
+-        if (a.priority != b.priority) {
+-            return a.priority > b.priority;
+-        }
+-        return a.id_slot == id_slot && b.id_slot != id_slot;
+-    });
++    if (order_enabled) {
++        // LocalAI paged serving: class with aging, then fewest uncached tokens, then arrival
++        const int64_t now = ggml_time_us();
++        auto key = [&](const server_task & t) {
++            serving_policy::wait_key k;
++            k.klass      = t.priority;
++            k.id         = t.id;
++            k.t_wait_us  = now - t.t_queued_us;
++            k.n_uncached = t.n_uncached_hint >= 0 ? t.n_uncached_hint : t.n_tokens();
++            return k;
++        };
++        std::stable_sort(queue_tasks_deferred.begin(), queue_tasks_deferred.end(), [&](const server_task & a, const server_task & b) {
++            return serving_policy::goes_before(key(a), key(b), order);
++        });
++    } else {
++        // highest priority first, then the task that asks for this slot, then the oldest (stable)
++        std::stable_sort(queue_tasks_deferred.begin(), queue_tasks_deferred.end(), [&](const server_task & a, const server_task & b) {
++            if (a.priority != b.priority) {
++                return a.priority > b.priority;
 +            }
-+            continue;
-+        }
-         if (best == queue_tasks_deferred.end() ||
-                 it->priority > best->priority ||
-                 (it->priority == best->priority && it->id_slot == id_slot && best->id_slot != id_slot)) {
++            return a.id_slot == id_slot && b.id_slot != id_slot;
++        });
++    }
+ 
+     queue_tasks.insert(queue_tasks.begin(),
+             std::make_move_iterator(queue_tasks_deferred.begin()),
 diff --git a/tools/server/server-queue.h b/tools/server/server-queue.h
-index 9a5f5c27e..3de8e6810 100644
+index 1ca9e22..6944ac7 100644
 --- a/tools/server/server-queue.h
 +++ b/tools/server/server-queue.h
 @@ -1,5 +1,7 @@
@@ -358,10 +376,10 @@ index 9a5f5c27e..3de8e6810 100644
      // note: kept as a member so that cleanup_pending_task() can also reach them
      std::deque<server_task> queue_tasks_unhandled;
 diff --git a/tools/server/server-task.h b/tools/server/server-task.h
-index 14bd28fe3..0b67d38d7 100644
+index 68598f3..8e3c5de 100644
 --- a/tools/server/server-task.h
 +++ b/tools/server/server-task.h
-@@ -191,6 +191,10 @@ struct server_task {
+@@ -197,6 +197,10 @@ struct server_task {
      // higher value is served first when picking from the deferred queue
      int priority  = 0;
  

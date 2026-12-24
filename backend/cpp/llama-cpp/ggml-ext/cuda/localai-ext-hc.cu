@@ -416,11 +416,11 @@ static bool localai_ext_hc_pre_check(const ggml_tensor * op, const int device) {
         return false;
     }
     if (wd->ne[0] != hc*n_embd || wd->ne[1] != (split ? n_lo : n_lo + hc) ||
-            !ggml_is_quantized(wd->type) || !localai_ext_adapter::image_layout_is_d4(wd->type)) {
+            !ggml_is_quantized(wd->type) || !localai_ext_adapter::image_layout_is_d4(wd->type, device)) {
         return false;
     }
     if (wi && (wi->ne[0] != hc*n_embd || wi->ne[1] != hc ||
-            !ggml_is_quantized(wi->type) || !localai_ext_adapter::image_layout_is_d4(wi->type))) {
+            !ggml_is_quantized(wi->type) || !localai_ext_adapter::image_layout_is_d4(wi->type, device))) {
         return false;
     }
     if (wu->ne[0] != n_lo || wu->ne[1] != hc*n_embd) {

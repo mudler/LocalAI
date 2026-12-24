@@ -2,19 +2,18 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import LoadingSpinner from '../components/LoadingSpinner'
 import StatusPill from '../components/StatusPill'
 import useFailoverChains from '../hooks/useFailoverChains'
 import { relative } from '../components/FailoverChainStatus'
-import { useNodeList, useReplicas, useRules } from '../hooks/useSwarm'
+import PlacementProvider from '../components/placement/PlacementProvider'
+import { usePlacement } from '../components/placement/usePlacement'
 import { isDown, isPlaceable, leavePreview, singleReplicaModels } from '../utils/swarm'
 import { nodeConnections } from '../utils/workerRoster'
 import { timeAgo } from '../components/nodes/nodeStatus'
 import LeaveList from '../components/swarm/LeaveList'
 import ConnectionChips from '../components/swarm/ConnectionChips'
-import Icon from '../components/Icon'
 import './swarm.css'
-import { Button, EmptyState } from '../components/ui'
+import { Button, EmptyState, LoadError, Notice, Segmented, SkeletonRows } from '../components/ui'
 
 const POLICY = ['notAnswering', 'requests', 'replicas', 'back']
 
@@ -26,14 +25,20 @@ const POLICY = ['notAnswering', 'requests', 'replicas', 'back']
 // replicas and the rules what would stop if it went, labelled as a preview.
 //
 // A single install has chains and no nodes, so it shows only the chains.
-// `embedded` is the Failover view of the Placement page, which draws the title.
+// `embedded` is the Failover view of the Placement page, which draws the title;
+// without it this is the standalone page of a single install.
 export default function Failover({ embedded = false }) {
+  // Inside Placement the data is shared with the Rules view; on its own page
+  // (a single install) the view brings its own provider.
+  const body = <FailoverView embedded={embedded} />
+  return embedded ? body : <PlacementProvider>{body}</PlacementProvider>
+}
+
+function FailoverView({ embedded }) {
   const { t, i18n } = useTranslation('models')
   const { t: ts } = useTranslation('swarm')
-  const { chains, loading, error } = useFailoverChains()
-  const { nodes, status } = useNodeList({ interval: 10000 })
-  const replicas = useReplicas()
-  const { rules } = useRules()
+  const { chains, loading, error, refresh: refreshChains } = useFailoverChains()
+  const { nodes, nodeStatus: status, replicas, rules: { rules } } = usePlacement()
   const [picked, setPicked] = useState(null)
   const cluster = status === 'ready' && nodes.length > 0
 
@@ -57,6 +62,10 @@ export default function Failover({ embedded = false }) {
     <div className={embedded ? 'sw-page' : 'page page--wide sw-page'} data-testid="failover-overview">
       {!embedded && <h1 className="dk-sr-only">{t('failover.overview.title')}</h1>}
       <p className="sw-note">{ts('failover.lede')}</p>
+
+      {status === 'error' && (
+        <Notice severity="warn" title={ts('placement.rosterFailed')} reason={ts('placement.rosterFailedWhy')} testId="placement-roster-error" />
+      )}
 
       {cluster && lost.length > 0 && (
         <section className="sw-banner" data-level="error" role="status" data-testid="failover-lost">
@@ -98,12 +107,11 @@ export default function Failover({ embedded = false }) {
         <h2 className="sw-h2" id="sw-fo-chains">{t('failover.overview.title')} <span className="sw-count dk-mono">{chains.length}</span></h2>
         <p className="sw-note sw-note--quiet">{t('failover.overview.subtitle')}</p>
 
-        {error && (
-          <div className="sw-error" role="alert"><Icon name="alert-circle" /><span>{error}</span></div>
-        )}
-
         {loading ? (
-          <div className="sw-loading"><LoadingSpinner /></div>
+          <SkeletonRows count={3} label={ts('placement.loading')} testId="chains-loading" />
+        ) : error && chains.length === 0 ? (
+          // A failed read is not "no chains": say so and offer the retry.
+          <LoadError title={ts('failover.chainsFailed')} error={error} onRetry={refreshChains} testId="chains-error" />
         ) : chains.length === 0 ? (
           <EmptyState
             variant="first-run"
@@ -160,13 +168,17 @@ export default function Failover({ embedded = false }) {
       {cluster && candidates.length > 0 && (
         <section className="sw-section" aria-labelledby="sw-fo-try" data-testid="failover-try">
           <h2 className="sw-h2" id="sw-fo-try">{ts('failover.tryTitle')} <span className="sw-badge-preview">{ts('preview.label')}</span></h2>
-          <div className="dk-segmented" role="radiogroup" aria-label={ts('failover.tryPick')}>
-            {candidates.slice(0, 8).map(node => (
-              <button key={node.id} type="button" role="radio" aria-checked={subject?.id === node.id} className="dk-seg dk-mono" onClick={() => setPicked(node.id)}>{node.name}</button>
-            ))}
-          </div>
+          <Segmented
+            mode="radio"
+            label={ts('failover.tryPick')}
+            value={subject?.id}
+            onChange={setPicked}
+            options={candidates.slice(0, 8).map(node => ({ id: node.id, label: node.name }))}
+          />
           {preview === null
-            ? <p className="sw-note">{replicas.state === 'error' ? ts('leave.unavailable') : ts('failover.tryLoading')}</p>
+            ? (replicas.state === 'error'
+              ? <Notice severity="warn" title={ts('leave.unavailable')} fix={{ label: ts('placement.retry'), onClick: replicas.retry }} testId="failover-try-error" />
+              : <p className="sw-note">{ts('failover.tryLoading')}</p>)
             : <LeaveList items={preview} lost />}
           <p className="sw-note sw-note--quiet">{ts('leave.how')}</p>
 

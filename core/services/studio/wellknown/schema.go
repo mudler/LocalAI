@@ -414,7 +414,10 @@ var NavBuiltinIDs = []string{"home", "projects", "files", "pages", "memory", "ag
 var NavAlwaysShown = []string{"home"}
 
 // The bounds of nav.json: the whole list, the groups in it and the custom links.
+// The rows of pinned add-ons are not counted in MaxNavItems: they have a bound
+// of their own, so pinning never makes a full list unsavable.
 const (
+	MaxNavAddons = 32
 	MaxNavItems  = 60
 	MaxNavGroups = 12
 	MaxNavLinks  = 30
@@ -447,14 +450,17 @@ func NavURLOK(u string) bool {
 }
 
 // navKey names an item of nav.json the way the editor merges lists: a built-in
-// by its id, a group by its title, a link by what it points at. "" is an item
-// that is none of these.
+// by its id, a group by its title, a pinned add-on by its id, a link by what it
+// points at. "" is an item that is none of these.
 func navKey(m map[string]any) string {
 	if id, ok := m["id"].(string); ok && id != "" {
 		return "id:" + id
 	}
 	if g, ok := m["group"].(string); ok && g != "" {
 		return "group:" + g
+	}
+	if a, ok := m["addon"].(string); ok && a != "" {
+		return "addon:" + a
 	}
 	if t, ok := m["type"].(string); ok {
 		if target, ok := m[t].(string); ok && target != "" {
@@ -465,27 +471,30 @@ func navKey(m map[string]any) string {
 }
 
 // navErrors says, in words, what the schema cannot: an item must be exactly one
-// of a built-in entry, a group or a link; a link needs the field of its type;
+// of a built-in entry, a group, a link or a pinned add-on; a link needs the field of its type;
 // no item may appear twice; the list has bounds.
 func navErrors(obj map[string]any) []string {
 	list, _ := obj["items"].([]any)
 	seen := make(map[string]int, len(list))
 	var out []string
-	groups, links := 0, 0
+	groups, links, addons := 0, 0, 0
 	for i, it := range list {
 		m, ok := it.(map[string]any)
 		if !ok {
 			continue
 		}
 		kinds := 0
-		for _, k := range []string{"id", "group", "type"} {
+		for _, k := range []string{"id", "group", "type", "addon"} {
 			if _, has := m[k]; has {
 				kinds++
 			}
 		}
 		if kinds != 1 {
-			out = append(out, fmt.Sprintf("items[%d]: an item has exactly one of id (a built-in entry), group (a section title) or type (a link to a page, a chat or an address)", i))
+			out = append(out, fmt.Sprintf("items[%d]: an item has exactly one of id (a built-in entry), group (a section title), type (a link to a page, a chat or an address) or addon (where a pinned add-on goes)", i))
 			continue
+		}
+		if _, has := m["addon"]; has {
+			addons++
 		}
 		if g, has := m["group"]; has && g != "" {
 			groups++
@@ -520,8 +529,11 @@ func navErrors(obj map[string]any) []string {
 		}
 		seen[key] = i
 	}
-	if len(list) > MaxNavItems {
-		out = append(out, fmt.Sprintf("items: the sidebar takes at most %d items; this list has %d", MaxNavItems, len(list)))
+	if others := len(list) - addons; others > MaxNavItems {
+		out = append(out, fmt.Sprintf("items: the sidebar takes at most %d items; this list has %d", MaxNavItems, others))
+	}
+	if addons > MaxNavAddons {
+		out = append(out, fmt.Sprintf("items: at most %d add-on rows; this list has %d", MaxNavAddons, addons))
 	}
 	if groups > MaxNavGroups {
 		out = append(out, fmt.Sprintf("items: at most %d groups; this list has %d", MaxNavGroups, groups))

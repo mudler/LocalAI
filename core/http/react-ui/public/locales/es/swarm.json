@@ -201,7 +201,13 @@
       "label": "Vistas de ubicación",
       "rules": "Reglas",
       "failover": "Conmutación por error"
-    }
+    },
+    "loading": "Cargando",
+    "retry": "Reintentar",
+    "rosterFailed": "No se pudo leer la lista de nodos",
+    "rosterFailedWhy": "Dónde se ejecutan ahora los modelos y la vista previa de ubicación no se muestran hasta que carguen los nodos.",
+    "single": "Esta es una instalación individual",
+    "singleWhy": "No hay otros nodos donde ubicar modelos, así que no se muestra la vista previa de ubicación."
   },
   "rules": {
     "byPrefix": "Su política es prefix cache.",
@@ -256,6 +262,19 @@
         "betweenAny": "{{model}} mantiene entre {{min}} y {{max}} réplicas en cualquier nodo saludable.",
         "betweenLabels": "{{model}} mantiene entre {{min}} y {{max}} réplicas en nodos con {{labels}}."
       }
+    },
+    "loadFailed": "No se pudieron cargar las reglas de ubicación.",
+    "editNamed": "Editar {{name}}",
+    "deleteNamed": "Eliminar {{name}}",
+    "filter": {
+      "all": "Todas",
+      "search": "Buscar reglas por modelo",
+      "kind": "Filtrar reglas por tipo",
+      "attention": "Requieren atención ({{n}})",
+      "showing": "Mostrando {{shown}} de {{total}}",
+      "noneTitle": "Ninguna regla coincide",
+      "none": "Ninguna regla coincide con esta búsqueda y estos filtros.",
+      "clear": "Borrar filtros"
     }
   },
   "failover": {
@@ -292,7 +311,8 @@
     "single_other": "{{count}} modelos se ejecutan en una sola réplica.",
     "singleSub": "Si el nodo deja de estar disponible, el modelo se detiene hasta que el nodo vuelva o el modelo se cargue en otro.",
     "addRule": "Ejecuta 2 réplicas",
-    "singleMore": "y {{count}} más."
+    "singleMore": "y {{count}} más.",
+    "chainsFailed": "No se pudieron cargar las cadenas de conmutación por error."
   },
   "limits": {
     "title": "Límites",
@@ -761,7 +781,11 @@
       "shortfall": "{{count}} réplicas más de las que estos nodos pueden admitir según su límite de réplicas.",
       "placement": "se cargaría a demanda en uno de los {{count}} nodos coincidentes: {{nodes}}.",
       "how": "Calculado en este navegador a partir de la lista de nodos y las etiquetas. El planificador también comprueba la memoria y el disco libres al cargar un modelo."
-    }
+    },
+    "selectorAria": "Selector de nodo",
+    "selectorKeyAria": "Clave del selector",
+    "selectorValueAria": "Valor del selector",
+    "selectorAdd": "Añadir selector"
   },
   "nodeLogs": {
     "noneTitle": "Ningún nodo ni modelo seleccionado",

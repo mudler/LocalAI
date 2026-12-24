@@ -168,7 +168,7 @@
     "browse": "Eklenti bul",
     "builtinDetail": "Bu eklenti LocalAI ile birlikte gelir.",
     "close": "Kapat",
-    "limitBody": "Kenar çubuğu en fazla sekiz sabitlenmiş eklenti gösterir. Önce birinin sabitlemesini kaldır.",
+    "limitBody": "En fazla sekiz eklenti sabitleyebilirsiniz. Önce birini kaldırın.",
     "limitTitle": "Sekiz eklenti sabitlenmiş",
     "moveEarlier": "{{name}} öne taşı",
     "moveLater": "{{name}} arkaya taşı",
@@ -182,7 +182,10 @@
       "starting": "başlıyor"
     },
     "stopped": "Kapalı",
-    "unpin": "{{name}} sabitlemesini kaldır"
+    "unpin": "{{name}} sabitlemesini kaldır",
+    "adminLimitTitle": "Herkes için sekiz eklenti sabitlenmiş",
+    "adminLimitBody": "Herkes için en fazla sekiz eklenti sabitlenebilir. Önce birini kaldırın.",
+    "pinFailed": "Sabitlenen öğeler değiştirilemedi: {{message}}"
   },
   "errors": {
     "auth": "Oturumun kapalı. Yeniden giriş yap.",
@@ -870,7 +873,9 @@
     "setUpNamed": "{{name}} kur",
     "review": "İncele",
     "reviewNamed": "{{name}} incele",
-    "updateTo": "{{version}} sürümüne güncelle"
+    "updateTo": "{{version}} sürümüne güncelle",
+    "pinForAll": "Herkes için sabitle",
+    "unpinForAll": "Herkes için sabitlemeyi kaldır"
   },
   "preview": {
     "screenshots": "Ekran görüntüleri",

@@ -1,8 +1,8 @@
-diff --git a/tests/test-backend-ops.cpp b/tests/test-backend-ops.cpp
-index 2e2e17d15..6d1df1aae 100644
---- a/tests/test-backend-ops.cpp
-+++ b/tests/test-backend-ops.cpp
-@@ -5468,6 +5468,107 @@ struct test_dsv4_hc_pre : public test_dsv4_hc {
+diff --git a/tests/test-backend-ops/other.cpp b/tests/test-backend-ops/other.cpp
+index 2c355c1..4827628 100644
+--- a/tests/test-backend-ops/other.cpp
++++ b/tests/test-backend-ops/other.cpp
+@@ -1793,6 +1793,108 @@ struct test_dsv4_hc_pre : public test_dsv4_hc {
      }
  };
  
@@ -32,6 +32,7 @@ index 2e2e17d15..6d1df1aae 100644
 +    }
 +
 +    bool run_whole_graph() override { return true; } // the fusion only runs on a whole graph
++    test_group group(ggml_tensor *) override { return TEST_GROUP_OTHER; } // registered from other.cpp, next to the DSV4 hc tests
 +
 +    // exact: the output holds both copies, the fused one first. The test fails when one value differs in its bits.
 +    double err(const float * a, const float * b, size_t n) override {
@@ -108,9 +109,9 @@ index 2e2e17d15..6d1df1aae 100644
 +};
 +
  struct test_dsv4_hc_post : public test_dsv4_hc {
-     const int64_t n_embd;
-     const int64_t n_tokens;
-@@ -13061,6 +13162,14 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_eval() {
+     // lives in other.cpp, its fused cases too
+     test_group group(ggml_tensor *) override { return TEST_GROUP_OTHER; }
+@@ -3992,6 +4093,14 @@ void add_eval_cases_other(std::vector<std::unique_ptr<test_case>> & test_cases)
          test_cases.emplace_back(new test_dsv4_hc_comb(n_tokens, 20));
      }
  
@@ -125,9 +126,9 @@ index 2e2e17d15..6d1df1aae 100644
      test_cases.emplace_back(new test_dsv4_hc_pre(1, 4, 1));
      test_cases.emplace_back(new test_dsv4_hc_pre(31, 4, 17));
      test_cases.emplace_back(new test_dsv4_hc_pre(128, 4, 257));
-@@ -16872,6 +16981,9 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_eval() {
- static std::vector<std::unique_ptr<test_case>> make_test_cases_perf() {
-     std::vector<std::unique_ptr<test_case>> test_cases;
+@@ -5018,6 +5127,9 @@ void add_eval_cases_other(std::vector<std::unique_ptr<test_case>> & test_cases)
+ 
+ void add_perf_cases_other(std::vector<std::unique_ptr<test_case>> & test_cases) {
  
 +    for (int n_tokens : {512, 2048}) {
 +        test_cases.emplace_back(new test_hc_norm_mix(2048, 4, 256, n_tokens));

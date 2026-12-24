@@ -328,6 +328,19 @@ inline bool multi_fixed_from_env() {
     return v != nullptr && v[0] == '1' && v[1] == '\0';
 }
 
+// LLAMA_LOCALAI_SPEC_MULTI_FEW_LEN=N (set by the LocalAI server for its MTP default on the NVIDIA GB10): with
+// multi_fixed, up to multi_few_streams decoding streams (LLAMA_LOCALAI_SPEC_MULTI_FEW_STREAMS, 4 when unset)
+// draft N tokens a step instead of multi_len. 0 or unset: one length at every number of streams.
+inline int32_t env_int_or(const char * name, int32_t def) {
+    const char * v = std::getenv(name);
+    if (v == nullptr || v[0] == '\0') {
+        return def;
+    }
+    char * end = nullptr;
+    const long n = std::strtol(v, &end, 10);
+    return (end != v && *end == '\0' && n >= 0 && n <= 64) ? (int32_t) n : def;
+}
+
 // Automatic mode (spec_mode auto): the arms and how they are measured.
 struct mode_params {
     int32_t window       = 16;    // decode steps of one timing window
@@ -362,6 +375,8 @@ struct mode_params {
     bool    multi_fixed   = multi_fixed_from_env(); // draft multi_len at every step from multi_streams streams:
                                   // no probes and no verdicts (the stream count is the number of slots that may
                                   // draft in the step). Measured on the GB10 and Thor with length 2.
+    int32_t multi_few_len = env_int_or("LLAMA_LOCALAI_SPEC_MULTI_FEW_LEN", 0);      // multi_fixed, few streams: this length (0 = multi_len)
+    int32_t multi_few_streams = env_int_or("LLAMA_LOCALAI_SPEC_MULTI_FEW_STREAMS", 4); // "few" is up to this many streams
     int32_t multi_window  = 16;   // steps with drafts measured before the verdict
     int32_t multi_probe   = 8;    // steps without drafts measured for the plain step time
     int32_t multi_backoff_min = 32;   // plain steps after a lost verdict, doubled each time
@@ -1047,7 +1062,9 @@ public:
             last.multi_kind = 2; // the plain step time is measured before the first verdict
             return out;
         }
-        const int32_t len = std::max<int32_t>(1, std::min(mode_par.multi_len, ceiling_seen));
+        const int32_t want = mode_par.multi_fixed && mode_par.multi_few_len > 0 && (int32_t) in.size() <= mode_par.multi_few_streams
+                                 ? mode_par.multi_few_len : mode_par.multi_len;
+        const int32_t len = std::max<int32_t>(1, std::min(want, ceiling_seen));
         if (mode_par.multi_fixed && !m.fixed_noted && multi_events < 16) {
             char nb[160];
             m.fixed_noted = true;

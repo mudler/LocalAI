@@ -506,7 +506,8 @@
         "group": "group",
         "page": "page",
         "chat": "chat",
-        "url": "link"
+        "url": "link",
+        "addon": "add-on"
       },
       "add": {
         "page": "Page",

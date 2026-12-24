@@ -1,0 +1,33 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+Make the CUDA argmax pick the lowest index when the largest values are equal.
+The kernel merged the partial results of its lanes and warps with a strict
+greater-than, so on a tie the winner depended on which lane held which part
+of the row. The CPU sampler returns the lowest index. A test with 2 to 6
+equal maxima in a row gave a different index than the CPU in more than half
+of the cases. The merge now also takes the lower column when the values are
+equal, and an empty lane (column -1) never wins. A row without ties gives
+the same index as before.
+
+diff --git a/ggml/src/ggml-cuda/argmax.cu b/ggml/src/ggml-cuda/argmax.cu
+index 65cd7b8..dd35c55 100644
+--- a/ggml/src/ggml-cuda/argmax.cu
++++ b/ggml/src/ggml-cuda/argmax.cu
+@@ -27,7 +27,7 @@ static __global__ void argmax_f32(
+     for (int offset = WARP_SIZE/2; offset > 0; offset >>= 1) {
+         const float val = ggml_cuda_shfl_xor(maxval, offset, WARP_SIZE);
+         const int   col = ggml_cuda_shfl_xor(argmax, offset, WARP_SIZE);
+-        if (val > maxval) {
++        if (val > maxval || (val == maxval && col >= 0 && (argmax < 0 || col < argmax))) { // LocalAI: lowest index on a tie
+             maxval = val;
+             argmax = col;
+         }
+@@ -56,7 +56,7 @@ static __global__ void argmax_f32(
+             for (int offset = WARP_SIZE/2; offset > 0; offset >>= 1) {
+                 const float val = ggml_cuda_shfl_xor(maxval, offset, WARP_SIZE);
+                 const int   col = ggml_cuda_shfl_xor(argmax, offset, WARP_SIZE);
+-                if (val > maxval) {
++                if (val > maxval || (val == maxval && col >= 0 && (argmax < 0 || col < argmax))) { // LocalAI: lowest index on a tie
+                     maxval = val;
+                     argmax = col;
+                 }

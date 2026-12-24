@@ -168,7 +168,7 @@
     "browse": "Browse add-ons",
     "builtinDetail": "Este complemento vem com o LocalAI.",
     "close": "Close",
-    "limitBody": "A barra lateral mostra no máximo oito complementos fixados. Desfixe um primeiro.",
+    "limitBody": "Você pode fixar no máximo oito complementos. Desafixe um primeiro.",
     "limitTitle": "Oito complementos estão fixados",
     "moveEarlier": "Mover {{name}} para antes",
     "moveLater": "Mover {{name}} para depois",
@@ -182,7 +182,10 @@
       "starting": "starting"
     },
     "stopped": "Desativado",
-    "unpin": "Desfixar {{name}}"
+    "unpin": "Desfixar {{name}}",
+    "adminLimitTitle": "Oito complementos estão fixados para todos",
+    "adminLimitBody": "No máximo oito complementos podem ser fixados para todos. Desafixe um primeiro.",
+    "pinFailed": "Não foi possível alterar os itens fixados: {{message}}"
   },
   "errors": {
     "auth": "Você saiu da conta. Entre novamente.",
@@ -870,7 +873,9 @@
     "setUpNamed": "Configurar {{name}}",
     "review": "Revisar",
     "reviewNamed": "Revisar {{name}}",
-    "updateTo": "Atualizar para {{version}}"
+    "updateTo": "Atualizar para {{version}}",
+    "pinForAll": "Fixar para todos",
+    "unpinForAll": "Desafixar para todos"
   },
   "preview": {
     "screenshots": "Screenshots",

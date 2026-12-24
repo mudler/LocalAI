@@ -9,11 +9,11 @@ common_params::paged_serving is set, or prefill_budget > 0 for the budget.
 See backend/cpp/llama-cpp/PATCHES.md before re-porting this patch.
 
 diff --git a/common/common.h b/common/common.h
-index bc850ffc0..b46caaf3e 100644
+index e6d7778bd..4eec5cbed 100644
 --- a/common/common.h
 +++ b/common/common.h
-@@ -664,6 +664,13 @@ struct common_params {
-     bool    cache_idle_slots    = true;  // save and clear idle slots upon starting a new task
+@@ -685,6 +685,13 @@ struct common_params {
+     bool    kv_unified_preempt  = true;  // preempt and recompute a request when the unified KV cache is full
      int32_t n_ctx_checkpoints   = 32;    // max number of context checkpoints per slot
      int32_t kv_unified_per_slot = 0;     // max context per parallel slot; 0 = unset
 +    bool    paged_serving       = false; // LocalAI: admission and pool accounting over the unified KV cache
@@ -27,7 +27,7 @@ index bc850ffc0..b46caaf3e 100644
      int32_t cache_ram_mib       = 8192;  // -1 = no limit, 0 - disable, 1 = 1 MiB, etc.
      bool    cache_ram_explicit  = false; // set by --cache-ram, decision models disable the cache otherwise
 diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
-index 18711b37d..49fa90858 100644
+index 66c6073a3..ba0a2dd21 100644
 --- a/tools/server/server-context.cpp
 +++ b/tools/server/server-context.cpp
 @@ -1,4 +1,5 @@
@@ -36,7 +36,7 @@ index 18711b37d..49fa90858 100644
  #include <atomic>
  #include <thread>
  #include "base64.hpp"
-@@ -377,6 +378,25 @@ struct server_slot {
+@@ -386,6 +387,25 @@ struct server_slot {
      // state
      slot_state state = SLOT_STATE_IDLE;
  
@@ -61,8 +61,8 @@ index 18711b37d..49fa90858 100644
 +
      server_prompt prompt;
  
-     bool prompt_save(server_prompt_cache & prompt_cache) const {
-@@ -515,6 +535,21 @@ struct server_slot {
+     // the slot waits for the task of another slot to process the start of the prompt, then copies it
+@@ -552,6 +572,21 @@ struct server_slot {
          audio_commit_rows.clear();
          inp_embd.clear();
          rt.reset();
@@ -84,7 +84,7 @@ index 18711b37d..49fa90858 100644
      }
  
      void init_sampler() const {
-@@ -912,6 +947,9 @@ struct server_slot {
+@@ -949,6 +984,9 @@ struct server_slot {
          mem.seq_cp(id, other.id, -1, -1);
  
          other.prompt = prompt.clone();
@@ -93,8 +93,8 @@ index 18711b37d..49fa90858 100644
 +        other.paged_src_task = task ? task->id : -2;
      }
  
-     void copy_state_to(server_slot & other) const {
-@@ -925,6 +963,9 @@ struct server_slot {
+     // the other slot continues from the first n_tokens tokens, no data is copied: the cells are shared
+@@ -982,6 +1020,9 @@ struct server_slot {
          other.stats = stats;
  
          other.prompt = prompt.clone();
@@ -104,7 +104,7 @@ index 18711b37d..49fa90858 100644
          other.init_sampler();
      }
  };
-@@ -1539,6 +1580,15 @@ private:
+@@ -1635,6 +1676,15 @@ private:
          slots.clear();
  
          ctx_tgt_seq_rm_type = common_context_can_seq_rm(ctx_tgt);
@@ -120,7 +120,7 @@ index 18711b37d..49fa90858 100644
          if (ctx_tgt_seq_rm_type == COMMON_CONTEXT_SEQ_RM_TYPE_NO) {
              SRV_WRN("%s", "speculative decoding not supported by this context\n");
          }
-@@ -1570,6 +1620,11 @@ private:
+@@ -1666,6 +1716,11 @@ private:
  
          if (ctx_dft) {
              ctx_dft_seq_rm_type = common_context_can_seq_rm(ctx_dft);
@@ -132,7 +132,7 @@ index 18711b37d..49fa90858 100644
          }
  
          if (spec) {
-@@ -1954,6 +2009,357 @@ private:
+@@ -2212,6 +2267,357 @@ private:
          return res;
      }
  
@@ -490,7 +490,7 @@ index 18711b37d..49fa90858 100644
      std::vector<common_adapter_lora_info> construct_lora_list(const std::map<int, float> & config) const {
          std::vector<common_adapter_lora_info> output = params_base.lora_adapters; // copy
          for (size_t i = 0; i < output.size(); ++i) {
-@@ -2124,6 +2530,9 @@ private:
+@@ -2391,6 +2797,9 @@ private:
          slot.n_predict_max = task.params.n_predict != -1 ? task.params.n_predict : params_base.n_predict;
  
          slot.task = std::make_unique<const server_task>(std::move(task));
@@ -500,7 +500,7 @@ index 18711b37d..49fa90858 100644
  
          if (slot.task->type == SERVER_TASK_TYPE_TTS) {
              slot.state = SLOT_STATE_PROCESSING_PROMPT;
-@@ -3315,7 +3724,15 @@ private:
+@@ -3594,7 +4003,15 @@ private:
  
                      // the task is not deferred past this point
                      if (plan.update_cache && prompt_cache) {
@@ -516,8 +516,8 @@ index 18711b37d..49fa90858 100644
 +                        }
                      }
  
-                     if (task.is_parent()) {
-@@ -4090,6 +4507,24 @@ private:
+                     const auto donor = find_donor(*slot, task);
+@@ -4406,6 +4823,24 @@ private:
          // start populating the batch for this iteration
          batch.clear();
  
@@ -542,7 +542,7 @@ index 18711b37d..49fa90858 100644
          // track if given slot can be batched with slots already in the batch
          auto & slot_batched = batch.slot_batched;
  
-@@ -4121,7 +4556,7 @@ private:
+@@ -4437,7 +4872,7 @@ private:
                  const bool use_ckpt_tgt = ctx_tgt_seq_rm_type == COMMON_CONTEXT_SEQ_RM_TYPE_FULL;
                  const bool use_ckpt_dft = ctx_dft_seq_rm_type == COMMON_CONTEXT_SEQ_RM_TYPE_FULL;
  
@@ -551,7 +551,7 @@ index 18711b37d..49fa90858 100644
  
                  if (n_draft_max > 0) {
                      GGML_ASSERT(slot.can_speculate());
-@@ -4235,6 +4670,28 @@ private:
+@@ -4551,6 +4986,28 @@ private:
          auto & alora_scale       = batch.alora_scale;
          auto & alora_disabled_id = batch.alora_disabled_id;
  
@@ -580,7 +580,7 @@ index 18711b37d..49fa90858 100644
          // next, batch any pending prompts without exceeding n_batch
          if (params_base.cont_batching || batch.size() == 0) {
              bool add_ok = true; // false means the batch is full, skip remaining slots
-@@ -4248,6 +4705,12 @@ private:
+@@ -4564,6 +5021,12 @@ private:
                      return;
                  }
  
@@ -593,7 +593,7 @@ index 18711b37d..49fa90858 100644
                  // check if we can batch this slot with the previous one
                  if (slot_batched && !slot_batched->can_batch_with(slot)) {
                      return;
-@@ -4267,6 +4730,25 @@ private:
+@@ -4604,6 +5067,25 @@ private:
  
                  // this slot still has a prompt to be processed
                  if (slot.state == SLOT_STATE_PROCESSING_PROMPT || slot.state == SLOT_STATE_STARTED) {
@@ -619,7 +619,7 @@ index 18711b37d..49fa90858 100644
                      const auto & input_tokens = slot.task->tokens;
  
                      // used to determine the number of tokens added to the batch for the current slot
-@@ -4455,6 +4937,12 @@ private:
+@@ -4796,6 +5278,12 @@ private:
                                  n_past = 0;
                              }
  
@@ -632,7 +632,7 @@ index 18711b37d..49fa90858 100644
                              llama_pos pos_next = slot.prompt.tokens.pos_next(n_past);
  
                              // number of cached tokens shared with the new prompt, before any checkpoint is restored
-@@ -4713,7 +5201,8 @@ private:
+@@ -5059,7 +5547,8 @@ private:
                      const int32_t n_decision_first = slot.task->type == SERVER_TASK_TYPE_DECISION ? slot.task->decision.pos_first() : -1;
  
                      // add prompt tokens for processing in the current batch
@@ -642,7 +642,7 @@ index 18711b37d..49fa90858 100644
                          // get next token to process
                          llama_token cur_tok = input_tokens[slot.prompt.n_tokens()];
                          if (cur_tok == LLAMA_TOKEN_NULL) {
-@@ -4819,7 +5308,20 @@ private:
+@@ -5170,7 +5659,20 @@ private:
  
                      const auto n_tokens_start = slot.prompt.n_tokens() - n_tokens_cur;
  
@@ -664,7 +664,7 @@ index 18711b37d..49fa90858 100644
  
                      const bool is_user_start = spans.is_user_start(n_tokens_start);
                      const bool is_last_user_message = n_tokens_start == last_user_pos;
-@@ -5176,6 +5678,9 @@ private:
+@@ -5615,6 +6117,9 @@ private:
  
                  // prompt evaluated for next-token prediction
                  slot.state = SLOT_STATE_GENERATING;

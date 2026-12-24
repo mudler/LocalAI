@@ -70,12 +70,24 @@ func RegisterAddonUserSettingsRoutes(e *echo.Echo, gw *gateway.Gateway, db *gorm
 	e.PUT("/api/addons/:id/user-settings", endpoints.PutUserSetting(decl, store, db, mode), write...)
 }
 
-// RegisterAddonPinRoutes registers the two user-scoped pin routes. The caller
-// is filtered like the Apps list.
+// RegisterAddonPinRoutes registers the user-scoped pin routes: the caller's
+// own pins, the pins for everyone and the caller's dismissals of those. The
+// caller is filtered like the Apps list. Only an administrator changes the
+// pins for everyone; no MCP tool maps to them, like the other add-on routes.
 func RegisterAddonPinRoutes(e *echo.Echo, gw *gateway.Gateway, db *gorm.DB, ownership string, svc *pins.Service, gate ...echo.MiddlewareFunc) {
 	mode := endpoints.WithOwnership(ownership)
+	admin := auth.NoopMiddleware()
+	if db != nil {
+		admin = auth.RequireAdmin()
+	}
+	write := append(append([]echo.MiddlewareFunc{}, gate...), auth.CSRFMiddleware(), endpoints.BrowserProtection())
+	adminWrite := append(append([]echo.MiddlewareFunc{}, gate...), admin, auth.CSRFMiddleware(), endpoints.BrowserProtection())
 	e.GET("/api/addons/pins", endpoints.GetPins(gw, db, svc, mode), gate...)
-	e.PUT("/api/addons/pins", endpoints.PutPins(gw, db, svc, mode), append(gate, auth.CSRFMiddleware(), endpoints.BrowserProtection())...)
+	e.PUT("/api/addons/pins", endpoints.PutPins(gw, db, svc, mode), write...)
+	e.GET("/api/addons/pins/global", endpoints.GetGlobalPins(gw, db, svc, mode), gate...)
+	e.PUT("/api/addons/pins/global", endpoints.PutGlobalPins(gw, db, svc, mode), adminWrite...)
+	e.GET("/api/addons/pins/dismissed", endpoints.GetDismissedPins(gw, db, svc, mode), gate...)
+	e.PUT("/api/addons/pins/dismissed", endpoints.PutDismissedPins(gw, db, svc, mode), write...)
 }
 
 // RegisterAddonDelegationRoutesFor registers the routes with which a person

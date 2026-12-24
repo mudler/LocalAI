@@ -104,8 +104,9 @@ static inline bool mul_mat_takes_mmq(const ggml_tensor * w, const int64_t n_cols
 }
 
 // is the q8_1 layout of the MMQ kernel for this weight the one with one scale per 32 values (what our norm kernel writes)
-static inline bool image_layout_is_d4(const ggml_type weight_type) {
-    return mmq_get_q8_1_ds_layout(weight_type) == MMQ_Q8_1_DS_LAYOUT_D4;
+static inline bool image_layout_is_d4(const ggml_type weight_type, const int device) {
+    // the layout of Q2_K depends on the GPU; without a device (a check of shapes and types only) take a GPU with MMA
+    return mmq_get_q8_1_ds_layout(weight_type, device >= 0 ? cc_of(device) : GGML_CUDA_CC_AMPERE) == MMQ_Q8_1_DS_LAYOUT_D4;
 }
 
 // dst[t*dst_stride + r] = MUL_MAT(w, x)[r, t] with the MMQ kernel, where x was quantised already: q8 is its image of

@@ -201,7 +201,13 @@
       "label": "Visões de posicionamento",
       "rules": "Regras",
       "failover": "Failover"
-    }
+    },
+    "loading": "Carregando",
+    "retry": "Tentar novamente",
+    "rosterFailed": "Não foi possível ler a lista de nós",
+    "rosterFailedWhy": "Onde os modelos estão rodando agora e a prévia de posicionamento só aparecem depois que os nós carregarem.",
+    "single": "Esta é uma instalação única",
+    "singleWhy": "Não há outros nós para posicionar modelos, então a prévia de posicionamento não é exibida."
   },
   "rules": {
     "byPrefix": "A política dele é prefix cache.",
@@ -256,6 +262,19 @@
         "betweenAny": "{{model}} mantém de {{min}} a {{max}} réplicas em qualquer nó íntegro.",
         "betweenLabels": "{{model}} mantém de {{min}} a {{max}} réplicas em nós com {{labels}}."
       }
+    },
+    "loadFailed": "Não foi possível carregar as regras de posicionamento.",
+    "editNamed": "Editar {{name}}",
+    "deleteNamed": "Excluir {{name}}",
+    "filter": {
+      "all": "Todas",
+      "search": "Buscar regras por modelo",
+      "kind": "Filtrar regras por tipo",
+      "attention": "Precisam de atenção ({{n}})",
+      "showing": "Mostrando {{shown}} de {{total}}",
+      "noneTitle": "Nenhuma regra corresponde",
+      "none": "Nenhuma regra corresponde a esta busca e a estes filtros.",
+      "clear": "Limpar filtros"
     }
   },
   "failover": {
@@ -292,7 +311,8 @@
     "single_other": "{{count}} modelos executam em uma única réplica.",
     "singleSub": "Se o seu nó desaparece, ele para até que o nó retorne ou uma carga caia em outro lugar.",
     "addRule": "Executar 2 réplicas",
-    "singleMore": "e mais {{count}}."
+    "singleMore": "e mais {{count}}.",
+    "chainsFailed": "Não foi possível carregar as cadeias de failover."
   },
   "limits": {
     "title": "Limites",
@@ -761,7 +781,11 @@
       "shortfall": "{{count}} réplicas a mais do que esses nós podem comportar sob seu limite de réplicas.",
       "placement": "seria carregado sob demanda em um dos {{count}} nós correspondentes: {{nodes}}.",
       "how": "Calculado neste navegador a partir da lista de nós e rótulos. O agendador também verifica a memória livre e o disco ao carregar um modelo."
-    }
+    },
+    "selectorAria": "Seletor de nó",
+    "selectorKeyAria": "Chave do seletor",
+    "selectorValueAria": "Valor do seletor",
+    "selectorAdd": "Adicionar seletor"
   },
   "nodeLogs": {
     "noneTitle": "Nenhum nó ou modelo selecionado",

@@ -383,6 +383,14 @@ curl -X PUT http://localhost:8080/api/auth/admin/users/<user-id>/permissions \
 
 Read `explicit_permissions` first and send it back with your changes: a key you leave out follows the default.
 
+### Model allowlist and quotas
+
+An administrator can limit a user to a list of models and set quotas for a
+model. Both apply to the model that serves the request. A request that names no
+model gets a default model, and that model must also be in the list. A request
+is refused when it names a model outside the list in the path, the query or the
+body.
+
 ### Add-on access
 
 An administrator chooses, for each user, which [add-ons]({{% relref "/addons" %}}) that user may use. There are two modes:

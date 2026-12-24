@@ -490,6 +490,19 @@
         "betweenAny": "{{model}}, herhangi bir sağlıklı düğümde {{min}} ile {{max}} arasında replika tutar.",
         "betweenLabels": "{{model}}, {{labels}} etiketli düğümlerde {{min}} ile {{max}} arasında replika tutar."
       }
+    },
+    "loadFailed": "Yerleşim kuralları yüklenemedi.",
+    "editNamed": "{{name}} düzenle",
+    "deleteNamed": "{{name}} sil",
+    "filter": {
+      "all": "Tümü",
+      "search": "Kuralları modele göre ara",
+      "kind": "Kuralları türe göre süz",
+      "attention": "Dikkat gerektirenler ({{n}})",
+      "showing": "{{total}} kuraldan {{shown}} tanesi gösteriliyor",
+      "noneTitle": "Eşleşen kural yok",
+      "none": "Bu arama ve filtrelerle eşleşen kural yok.",
+      "clear": "Filtreleri temizle"
     }
   },
   "matrix": {
@@ -561,7 +574,11 @@
       "shortfall": "Bu düğümlerin replika sınırı altında taşıyabileceğinden {{count}} replika fazla.",
       "placement": "eşleşen {{count}} düğümden birinde istek geldiğinde yüklenir: {{nodes}}.",
       "how": "Düğüm listesinden ve etiketlerden bu tarayıcıda hesaplandı. Zamanlayıcı ayrıca bir modeli yüklerken boş belleği ve diski kontrol eder."
-    }
+    },
+    "selectorAria": "Düğüm seçici",
+    "selectorKeyAria": "Seçici anahtarı",
+    "selectorValueAria": "Seçici değeri",
+    "selectorAdd": "Seçici ekle"
   },
   "failover": {
     "lede": "Yük devretme zinciri, tek bir model adını sıralı bir hedef listesinden sunar ve istekleri bir sonraki sağlıklı hedefe taşır. Bir worker yanıt vermeyi bıraktığında yönlendirici ve sağlık izleyici zaten onun çevresinden yönlendirme yapar.",
@@ -597,7 +614,8 @@
     "singleSub": "Düğümü giderse, o düğüm dönene veya bir yükleme başka yere düşene kadar durur.",
     "addRule": "2 replika çalıştır",
     "singleMore": "ve {{count}} tane daha.",
-    "lostConnection": "Bağlantı:"
+    "lostConnection": "Bağlantı:",
+    "chainsFailed": "Failover zincirleri yüklenemedi."
   },
   "add": {
     "distributed": {
@@ -682,7 +700,13 @@
       "label": "Yerleşim görünümleri",
       "rules": "Kurallar",
       "failover": "Yük devretme"
-    }
+    },
+    "loading": "Yükleniyor",
+    "retry": "Yeniden dene",
+    "rosterFailed": "Düğüm listesi okunamadı",
+    "rosterFailedWhy": "Modellerin şu an nerede çalıştığı ve yerleşim önizlemesi, düğümler yüklenene kadar gösterilmez.",
+    "single": "Bu tek bir kurulumdur",
+    "singleWhy": "Modelleri yerleştirecek başka düğüm yok, bu yüzden yerleşim önizlemesi gösterilmiyor."
   },
   "limits": {
     "title": "Sınırlar",

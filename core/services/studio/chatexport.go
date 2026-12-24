@@ -5,12 +5,14 @@ import (
 	"errors"
 	"fmt"
 	"path"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	"github.com/mudler/LocalAI/core/services/studio/chatsearch"
 	"github.com/mudler/LocalAI/core/services/studio/session"
+	"github.com/sashabaranov/go-openai"
 )
 
 // ExportVersion is the version of the JSON export format.
@@ -84,6 +86,130 @@ func (s *Service) Export(ctx context.Context, user, conv string) (ChatExport, er
 		out.Messages = append(out.Messages, ChatExportMessage{Role: d.Role, Text: d.Text, Attachments: d.Attachments, Note: d.Note, Invoked: d.Invoked, At: d.At})
 	}
 	return out, nil
+}
+
+// TraceVersion is the version of the JSON of a chat trace.
+const TraceVersion = 1
+
+// traceMissing says why a chat has no recorded turn.
+const traceMissing = "Nothing was recorded for this chat: the chat_trace_capture setting may have been off when its turns ran, or the chat is incognito."
+
+// ChatTrace is what the turns of a chat sent to the model, as far as it was
+// recorded. A sub-agent is a chat of its own and has its own trace.
+type ChatTrace struct {
+	ChatTraceHead
+	Turns []session.TurnTrace `json:"turns"`
+}
+
+// ChatTraceHead is a ChatTrace without its turns, which are read one at a
+// time.
+type ChatTraceHead struct {
+	Version  int    `json:"version"`
+	ChatID   string `json:"chat_id"`
+	Model    string `json:"model"`
+	Captured bool   `json:"captured"`
+	// Reason says why nothing was captured; empty otherwise.
+	Reason string `json:"reason"`
+}
+
+// TraceTurns gives the turns of a trace to yield, in order, reading each one
+// only when the one before is done with. No list in a turn is nil.
+type TraceTurns func(yield func(session.TurnTrace) error) error
+
+// Trace returns the recorded trace of a chat of the user. A trace can be far
+// larger than one should hold in memory, so its turns come one by one. The
+// system messages are left out when the chat runs with a saved agent whose
+// definition the user may not read.
+func (s *Service) Trace(ctx context.Context, user, conv string) (ChatTraceHead, TraceTurns, error) {
+	p := principal(user)
+	rec, err := s.getChatEffective(ctx, p, conv)
+	if err != nil {
+		return ChatTraceHead{}, nil, err
+	}
+	turns, err := s.d.Store.TraceTurns(ctx, p, conv)
+	if err != nil {
+		return ChatTraceHead{}, nil, err
+	}
+	hide := s.hidesInstructions(ctx, user, rec)
+	// next reads up to the next turn that has a record that can be read.
+	next := func() (session.TurnTrace, bool, error) {
+		for len(turns) > 0 {
+			n := turns[0]
+			turns = turns[1:]
+			t, found, err := s.d.Store.TurnTrace(ctx, p, conv, n)
+			if err != nil || found {
+				return t, found, err
+			}
+		}
+		return session.TurnTrace{}, false, nil
+	}
+	// The first is read now, to know whether anything was captured.
+	first, found, err := next()
+	if err != nil {
+		return ChatTraceHead{}, nil, err
+	}
+	head := ChatTraceHead{Version: TraceVersion, ChatID: rec.ID, Model: rec.Model, Captured: found}
+	if !found {
+		head.Reason = traceMissing
+	}
+	return head, func(yield func(session.TurnTrace) error) error {
+		t, ok, err := first, found, error(nil)
+		for ok {
+			if err := yield(shownTurn(t, hide)); err != nil {
+				return err
+			}
+			t, ok, err = next()
+		}
+		return err
+	}, nil
+}
+
+// hidesInstructions says whether the user may not read what a saved agent of
+// the chat was told: only the owner of an agent and a viewer of it may. An
+// agent that is gone, or that cannot be read, hides too. A sub-agent chat
+// hides what its parent hides, whether or not it names an agent itself.
+func (s *Service) hidesInstructions(ctx context.Context, user string, rec session.ChatRecord) bool {
+	// Sub-agents nest one level; the bound only stops a loop in bad data.
+	for range 8 {
+		if rec.AgentID != "" {
+			_, acc, err := s.SharedAgent(ctx, user, rec.AgentID)
+			if err != nil || !acc.Owner() && acc.Role != AgentRoleView {
+				return true
+			}
+		}
+		if rec.Kind != session.KindSubAgent || rec.ParentID == "" {
+			return false
+		}
+		parent, err := s.getChatEffective(ctx, principal(user), rec.ParentID)
+		if err != nil {
+			return true
+		}
+		rec = parent
+	}
+	return true
+}
+
+// shownTurn is a turn as the export gives it. The instructions of an agent are
+// in the system messages, so hiding them leaves out every system message.
+func shownTurn(t session.TurnTrace, hide bool) session.TurnTrace {
+	// A turn whose first request was over the size limit has no segment.
+	segments := make([]session.TraceStep, len(t.Segments))
+	for i, seg := range t.Segments {
+		if seg.Tools == nil {
+			seg.Tools = []openai.Tool{}
+		}
+		if hide {
+			seg.Messages = slices.DeleteFunc(seg.Messages, func(m openai.ChatCompletionMessage) bool {
+				return m.Role == openai.ChatMessageRoleSystem || m.Role == openai.ChatMessageRoleDeveloper
+			})
+		}
+		if seg.Messages == nil {
+			seg.Messages = []openai.ChatCompletionMessage{}
+		}
+		segments[i] = seg
+	}
+	t.Segments = segments
+	return t
 }
 
 // Markdown renders the export as a Markdown document. Reasoning is left out;

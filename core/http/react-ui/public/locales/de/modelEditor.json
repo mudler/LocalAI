@@ -73,6 +73,7 @@
             "options_prompt_cache_disk_critical_free_mib": "Kritischer freier Speicher für den Cache (MiB)",
             "options_mmproj_use_gpu": "Vision-Projektor auf der GPU",
             "options_backend_sampling_min_slots": "Mindest-Slots für GPU-Sampling",
+            "options_backend_sampling_greedy_max_slots": "Höchstzahl Slots für GPU-Sampling (Greedy-Anfrage)",
             "options_grammar_engine": "Grammatik-Engine",
             "options_context_shift": "Kontextverschiebung",
             "options_cont_batching": "Kontinuierliches Batching",
@@ -172,6 +173,7 @@
             "options_localai_int8_dense_wide": "Breitere int8-Matrixmultiplikation für Prompts",
             "options_localai_prefill_fusion": "Fusionierte Prompt-Kernel",
             "options_localai_ext_hc_pre": "Schnellere Prompts von Qwen4-Modellen mit getrennten Mix-Gewichten auf DGX Spark und Jetson Thor",
+            "options_localai_mxfp4_gb10": "Experimentelle MXFP4-Dekodierung auf GB10",
             "options_localai_nvfp4_mmvq_geom": "Schnellere Antworten von NVFP4-Expertenmodellen auf DGX Spark und Jetson Thor",
             "options_localai_ngram_auto": "Aus dem Text vorschlagen, wenn es kein Entwurfsmodell gibt",
             "options_spec_adaptive": "Adaptive Entwurfslänge (ältere Option)",
@@ -187,6 +189,7 @@
                 "direct_io": "Direkte E/A"
             },
             "backend_sampling": {
+                "default": "Standard",
                 "off": "Aus",
                 "auto": "Automatisch",
                 "on": "An"
@@ -463,7 +466,8 @@
         },
         "choiceHints": {
             "backend_sampling": {
-                "off": "Tokens auf der CPU sampeln. In die Datei wird nichts geschrieben.",
+                "default": "Tokens für eine Greedy-Anfrage auf der GPU sampeln, solange sie allein läuft, sonst auf der CPU. In die Datei wird nichts geschrieben.",
+                "off": "Tokens immer auf der CPU sampeln.",
                 "auto": "GPU-Sampling nutzen, wenn das Modell auf einer GPU mit mehreren parallelen Anfragen läuft und die Anfrage keine Grammatik und keine Logprobs braucht.",
                 "on": "Tokens auf der GPU sampeln. Schneller bei vielen parallelen Anfragen. Wird für Anfragen mit Grammatik, Reasoning-Budget oder Logprobs automatisch abgeschaltet."
             },
@@ -684,6 +688,7 @@
             "options_localai_int8_dense_wide": "Prompt-Batches mit 128 oder mehr Tokens: Die Attention-Eingabeprojektionen (attn_qkv, attn_gate, attn_k, attn_v und die Indexer-Projektionen) und der Shared Expert ab Schicht 8 laufen als int8-Matrixmultiplikation von localai_int8_dense statt der quantisierten. Ein Modell, dessen Datei attn_qkv und attn_gate als getrennte Tensoren hält, etwa die öffentliche NVFP4-Datei von Qwen4-35B-A3B, profitiert am meisten. Das ändert die numerische Ausgabe: Bei Qwen4-35B-A3B beträgt die mittlere KL-Divergenz zur Standardausgabe 0,039 bei 4K und 0,053 bei 16K Kontext, das gleiche Top-Token an 93,4 % und 93,4 % der Positionen; so viel ändert auch allein eine andere Batchgröße auf demselben Text (0,040 und 0,053). Ein Prompt von 4096 Tokens wurde auf DGX Spark (GB10) 4,5 % schneller gelesen, einer von 16.384 Tokens 4,0 % schneller. Standardmäßig aus; An schaltet sie auf jeder NVIDIA-GPU ab Ampere ein. Setzt voraus, dass localai_int8_dense an oder für die GPU auf Automatisch steht.",
             "options_localai_prefill_fusion": "Prompt-Verarbeitung auf NVIDIA-GPUs: Ein Kernel erledigt die Arbeit mehrerer Graphknoten und schreibt die quantisierte Eingabe der nächsten Matrixmultiplikation, sodass der getrennte Quantisierungsschritt entfällt. Die Ausgabe ist bitgleich; Automatisch läuft dies auf DGX Spark (GB10) und Jetson Thor, und die Selbsttest-Fusion läuft nur, wenn die Option an ist.",
             "options_localai_ext_hc_pre": "Prompt-Verarbeitung von Qwen4-Modellen, deren Hyper-Connection-Mix die Down- und Inject-Gewichte als zwei Tensoren speichert (das Layout der öffentlichen NVFP4-Datei): Die Norm, beide Matrixmultiplikationen, das Gate und die Stream-Mischung laufen als eine Operation, die der Graph-Builder des Modells ausgibt, sodass der Mix den Stream nur einmal liest. Die Ausgabe ist bitgleich mit den Knoten von llama.cpp. Automatisch läuft dies auf DGX Spark (GB10) und Jetson Thor; dort wurden Prompts mit 4K und 16K Tokens 19 % und 5 % schneller gelesen, das Decodieren blieb gleich. An führt es auf jeder NVIDIA-GPU aus. Aus verwendet die Knoten von llama.cpp. Dateien, die Down- und Inject-Gewichte in einem Tensor halten, ändert dieser Schalter nicht: Sie behalten die Fusion des Schalters hc_norm.",
+            "options_localai_mxfp4_gb10": "Ändert bei einzelnen Tokens die Reihenfolge der Summation in den Expertenprojektionen von NemoChonk Nano 95B-A7B. Standardmäßig deaktiviert. Der erzeugte Text kann sich ändern.",
             "options_localai_nvfp4_mmvq_geom": "Antwortgeschwindigkeit von Mixture-of-Experts-Modellen, deren Experten als NVFP4 gespeichert sind (die öffentliche NVFP4-Datei von Qwen4-35B-A3B), Token für Token: Ein Warp liest eine Zeile einer Expertenmatrix, während der Upstream-Kernel zwei oder vier Warps einen Zeilenblock teilen lässt. So kommen die Gewichtslesezugriffe näher an die Speicherbandbreite. Die Summe jeder Zeile wird in derselben Reihenfolge gebildet, daher ist die Ausgabe bitgleich (gleiche Logits und gleicher Greedy-Text auf DGX Spark und Jetson Thor). Auto nutzt dies auf DGX Spark (GB10) und Jetson Thor, wo das Decodieren mit einem Stream ohne Draft-Modell in jeder Runde 3% bis 4% (GB10) und 19% (Thor) schneller war, und mit MTP-Drafting 3% bis 5% (GB10) und 2% bis 8% (Thor). Zeilen mit mehr als 2048 Spalten behalten den Upstream-Kernel. An nutzt es auf jeder NVIDIA-GPU. Aus nutzt den Upstream-Kernel. Die RTX 5090 behält den Upstream-Kernel, solange die Option nicht an ist.",
             "options_localai_ngram_auto": "Ohne Entwurfsmodell und ohne MTP schlägt der Server aus dem Text selbst Tokens vor: Er kopiert, was beim letzten Auftreten der aktuellen Wörter folgte, und das Modell prüft jedes vorgeschlagene Token, sodass die Ausgabe gleich bleibt. Er misst, was das Vorschlagen kostet, und hört auf, wo es sich nicht lohnt; Modelle, die teils von der Festplatte laufen, verlieren nichts. Auf GB10 mit Qwen3-8B bei 1 Stream waren Antworten, die ihre Eingabe wiederholen (Code-Änderungen, Zitate), 2,7- bis 5,4-mal schneller; anderer Text lag innerhalb von 1 % der Geschwindigkeit ohne. Ein Modell mit spec_type: none bekommt dieses Vorschlagen nie, auch wenn dieser Schalter an ist. Aus behält das Verhalten von llama.cpp: ohne Entwurfsmodell kein Vorschlagen."
         },
@@ -723,6 +728,7 @@
             "options_localai_int8_dense_wide": "Lange Prompts werden schneller gelesen. Die Ausgabe ändert sich leicht. Standardmäßig aus; Maximum schaltet sie ein.",
             "options_localai_prefill_fusion": "Prompts können auf NVIDIA-GPUs etwas schneller verarbeitet werden, mit derselben Ausgabe. Automatisch verwendet dies auf DGX Spark und Jetson Thor.",
             "options_localai_ext_hc_pre": "Qwen4-Prompts mit getrennten Mix-Gewichten werden auf DGX Spark und Jetson Thor schneller gelesen. Das Ergebnis ändert sich nicht. Automatisch wird dies nur dort verwendet.",
+            "options_localai_mxfp4_gb10": "Standardmäßig deaktiviert. Der erzeugte Text kann sich ändern.",
             "options_localai_nvfp4_mmvq_geom": "Antworten von Qwen4-Modellen mit NVFP4-Experten kommen auf DGX Spark und Jetson Thor schneller. Das Ergebnis ändert sich nicht. Automatisch nutzt dies nur dort.",
             "options_localai_ngram_auto": "Antworten, die Text aus dem Prompt wiederholen, etwa Code-Änderungen und Zitate, kommen schneller; andere Antworten werden nicht langsamer.",
             "options_fit_stream": "Was geschieht, wenn das Modell nicht in den Systemspeicher passt. Automatisch liest die Experten nur dann von der SSD, wenn das Modell nicht in den Speicher passt. An liest sie immer von der SSD. Aus lädt ein solches Modell nicht und meldet einen klaren Fehler, statt von der SSD zu lesen. Der Standard der ganzen Instanz ist die Umgebungsvariable LOCALAI_FIT_STREAM; diese Einstellung hat Vorrang. Das Streaming liest nur von der SSD und schreibt nie darauf."

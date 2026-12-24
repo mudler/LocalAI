@@ -87,7 +87,7 @@ need ggml/src/ggml-cuda/mmq.cu 'const void * glue_q8 = (!ids && ctx.glue_q8 != n
 need ggml/src/ggml-cuda/common-context.cuh 'const void *        glue_q8   = nullptr;'
 need ggml/src/ggml-cuda/common-context.cuh 'const ggml_tensor * glue_src1 = nullptr;'
 need ggml/src/ggml-cuda/quantize.cuh 'void quantize_mmq_q8_1_cuda('
-need ggml/src/ggml-cuda/quantize.cuh 'mmq_q8_1_ds_layout mmq_get_q8_1_ds_layout(const ggml_type type_x);'
+need ggml/src/ggml-cuda/quantize.cuh 'mmq_q8_1_ds_layout mmq_get_q8_1_ds_layout(const ggml_type type_x, const int cc);'
 need ggml/src/ggml-cuda/dsv4-hc.cu 'wv = 1.0f / (1.0f + expf(-ggml_cuda_cast<float>(weights[i0*sw0 + ih*sw1 + it*sw2])));'
 need ggml/src/ggml-cuda/unary.cuh 'return x / (1.0f + expf(-x));'
 need ggml/src/ggml-cuda/scale.cu 'dst[i_dst] = ggml_cuda_cast<T>(scale * ggml_cuda_cast<float>(x[i_src]) + bias);'

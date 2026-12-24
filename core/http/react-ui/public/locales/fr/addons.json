@@ -171,7 +171,7 @@
     "browse": "Parcourir les modules",
     "builtinDetail": "Ce module est livré avec LocalAI.",
     "close": "Fermer",
-    "limitBody": "La barre latérale affiche au plus huit modules épinglés. Désépinglez-en un d'abord.",
+    "limitBody": "Vous pouvez épingler au maximum huit extensions. Désépinglez-en une d’abord.",
     "limitTitle": "Huit modules sont épinglés",
     "moveEarlier": "Déplacer {{name}} plus tôt",
     "moveLater": "Déplacer {{name}} plus tard",
@@ -185,7 +185,10 @@
       "starting": "démarrage"
     },
     "stopped": "Désactivé",
-    "unpin": "Désépingler {{name}}"
+    "unpin": "Désépingler {{name}}",
+    "adminLimitTitle": "Huit extensions sont épinglées pour tous",
+    "adminLimitBody": "Huit extensions au maximum peuvent être épinglées pour tous. Désépinglez-en une d’abord.",
+    "pinFailed": "Impossible de modifier les éléments épinglés : {{message}}"
   },
   "errors": {
     "auth": "Vous êtes déconnecté. Reconnectez-vous.",
@@ -874,7 +877,9 @@
     "setUpNamed": "Configurer {{name}}",
     "review": "Examiner",
     "reviewNamed": "Examiner {{name}}",
-    "updateTo": "Mettre à jour vers {{version}}"
+    "updateTo": "Mettre à jour vers {{version}}",
+    "pinForAll": "Épingler pour tous",
+    "unpinForAll": "Désépingler pour tous"
   },
   "preview": {
     "screenshots": "Screenshots",

@@ -168,7 +168,7 @@
     "browse": "Browse add-ons",
     "builtinDetail": "Dieses Add-on ist mit LocalAI enthalten.",
     "close": "Close",
-    "limitBody": "Die Seitenleiste zeigt höchstens acht angeheftete Add-ons. Heben Sie zuerst eines davon los.",
+    "limitBody": "Du kannst höchstens acht Add-ons anheften. Löse zuerst eines.",
     "limitTitle": "Acht Add-ons sind angeheftet",
     "moveEarlier": "{{name}} nach vorne verschieben",
     "moveLater": "{{name}} nach hinten verschieben",
@@ -182,7 +182,10 @@
       "starting": "starting"
     },
     "stopped": "Aus",
-    "unpin": "{{name}} losheften"
+    "unpin": "{{name}} losheften",
+    "adminLimitTitle": "Acht Add-ons sind für alle angeheftet",
+    "adminLimitBody": "Für alle lassen sich höchstens acht Add-ons anheften. Löse zuerst eines.",
+    "pinFailed": "Die angehefteten Einträge konnten nicht geändert werden: {{message}}"
   },
   "errors": {
     "auth": "Du bist abgemeldet. Melde dich erneut an.",
@@ -870,7 +873,9 @@
     "setUpNamed": "{{name}} einrichten",
     "review": "Ansehen",
     "reviewNamed": "{{name}} ansehen",
-    "updateTo": "Auf {{version}} aktualisieren"
+    "updateTo": "Auf {{version}} aktualisieren",
+    "pinForAll": "Für alle anheften",
+    "unpinForAll": "Für alle lösen"
   },
   "preview": {
     "screenshots": "Screenshots",

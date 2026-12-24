@@ -7642,7 +7642,7 @@
     - deepseek
   files:
     - filename: ds4flash.gguf
-      sha256: eacec8dd9ff922dc9fca5d03991bf005de3984a456dbe99928b3d9e950c78466
+      sha256: 61bc7bf68cd68f4e11b8067cdca372e919f661135974fd6f481305ba63130255
       uri: https://huggingface.co/unsloth/DeepSeek-V4-Flash-Vision-Exp-GGUF
   overrides:
     backend: ds4
@@ -82584,5 +82584,562 @@
       - use_jinja:true
     parameters:
       model: llama-cpp/models/Terminus-1-Q4_K_M/Terminus-1-Q4_K_M.gguf
+    template:
+      use_tokenizer_template: true
+- url: github:mudler/LocalAI/gallery/virtual.yaml@master
+  name: deepseek-v4.1-flash-1214
+  description: |
+    # DeepSeek-V4.1-Flash-1214
+
+    ## Introduction
+
+    **DeepSeek-V4.1-Flash-1214** is an upgraded release building on **DeepSeek-V4.1-Flash** and **DeepSeek-V4.1-Flash-1017**, systematically addressing key limitations from earlier versions. Across our benchmarks, DeepSeek-V4.1-Flash-1214 achieves overall performance on par with open-source models several times its size, though it still trails leading proprietary models.
+
+    _Coding-agent benchmarks for DeepSeek-V4.1-Flash-1214 are evaluated using the Claude Code harness. On OSWorld V2.1, scores marked with * are evaluated on the official offline subset (82 tasks without internet access) to prevent models from retrieving answers online; unmarked scores are cited from their respective official reports. THU-ResearchMath is a private benchmark from Tsinghua University comprising 65 research-level mathematics problems._
+
+    Compared with DeepSeek-V4.1-Flash-1017, DeepSeek-V4.1-Flash-1214 keeps total output length comparable while using parallel tool calling to substantially reduce tool-call round trips and wait time, dramatically shortening end-to-end task completion time.
+
+    ...
+  license: mit
+  urls:
+    - https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1214-GGUF
+  icon: https://github.com/deepseek-ai/DeepSeek-V2/blob/main/figures/logo.svg
+  tags:
+    - llm
+    - gguf
+    - deepseek
+    - dflash
+  files:
+    - filename: llama-cpp/models/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00001-of-00009.gguf
+      sha256: e2fde950acb6b31e84794cb4430c167704cd87d0205842b1820b52ac3e6026db
+      uri: https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1214-GGUF/resolve/main/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00001-of-00009.gguf
+    - filename: llama-cpp/models/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00002-of-00009.gguf
+      sha256: db76c0559ffb64e00f85c29dac0000fca0e62283665d94b6b4eeff35b8b63c46
+      uri: https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1214-GGUF/resolve/main/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00002-of-00009.gguf
+    - filename: llama-cpp/models/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00003-of-00009.gguf
+      sha256: 6a301995df871af7fe5bac94fe2f1aa6047c6c5f50fa6f5c223d52754bc71117
+      uri: https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1214-GGUF/resolve/main/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00003-of-00009.gguf
+    - filename: llama-cpp/models/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00004-of-00009.gguf
+      sha256: 5e07fbb216cc15bebc37b79e059e7a2bac42160004a37da14aca3aff6db65b70
+      uri: https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1214-GGUF/resolve/main/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00004-of-00009.gguf
+    - filename: llama-cpp/models/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00005-of-00009.gguf
+      sha256: 9017154a203919d46126dbd0b645eff906fd0dedb4d304871fce27bfe50a8ec2
+      uri: https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1214-GGUF/resolve/main/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00005-of-00009.gguf
+    - filename: llama-cpp/models/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00006-of-00009.gguf
+      sha256: 70ae99f7b08c78f4623546198225db72f7e61e4ae1d60b03f87c029c1887a7a6
+      uri: https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1214-GGUF/resolve/main/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00006-of-00009.gguf
+    - filename: llama-cpp/models/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00007-of-00009.gguf
+      sha256: 86e6a11e6e2c291e80328b0a44df098c1c50288a969a92073d5e30bf06c31d78
+      uri: https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1214-GGUF/resolve/main/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00007-of-00009.gguf
+    - filename: llama-cpp/models/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00008-of-00009.gguf
+      sha256: bf9480107e99f7ed867aa116468d6339433b62d9f39d222b05f18d73d6321d97
+      uri: https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1214-GGUF/resolve/main/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00008-of-00009.gguf
+    - filename: llama-cpp/models/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00009-of-00009.gguf
+      sha256: 7c7febad3bab6b3dd16f4e6d50c9811c76ef2524b04040aa827d47af666faa02
+      uri: https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1214-GGUF/resolve/main/UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00009-of-00009.gguf
+    - filename: llama-cpp/mmproj/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL/mmproj-F16.gguf
+      sha256: d3db8c80ef06a912622e9560d4a72e68f226a4c08e0c4779d475fbb001d7b24e
+      uri: https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1214-GGUF/resolve/main/mmproj-F16.gguf
+    - filename: llama-cpp/models/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL/dspark-DeepSeek-V4.1-Flash-1214-Q8_0.gguf
+      sha256: adb95a4eaf057dfbf5b7431e6479e56eaa83ca83af2587675de6d2f0d974c887
+      uri: https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1214-GGUF/resolve/main/dspark-DeepSeek-V4.1-Flash-1214-Q8_0.gguf
+  overrides:
+    backend: llama-cpp
+    draft_model: llama-cpp/models/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL/dspark-DeepSeek-V4.1-Flash-1214-Q8_0.gguf
+    function:
+      automatic_tool_parsing_fallback: true
+      grammar:
+        disable: true
+    known_usecases:
+      - chat
+    mmproj: llama-cpp/mmproj/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL/mmproj-F16.gguf
+    options:
+      - use_jinja:true
+      - spec_type:draft-dspark
+      - spec_n_max:3
+    parameters:
+      min_p: 0
+      model: llama-cpp/models/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL/DeepSeek-V4.1-Flash-1214-UD-Q8_K_XL-00001-of-00009.gguf
+      repeat_penalty: 1
+      temperature: 1
+      top_p: 1
+    template:
+      use_tokenizer_template: true
+- url: github:mudler/LocalAI/gallery/virtual.yaml@master
+  name: deepseek-v4.1-flash-1214-uncensored-gsq-rco
+  description: |
+    # DeepSeek-V4.1-Flash-1214
+
+    ## Introduction
+
+    **DeepSeek-V4.1-Flash-1214** is an upgraded release building on **DeepSeek-V4.1-Flash** and **DeepSeek-V4.1-Flash-1017**, systematically addressing key limitations from earlier versions. Across our benchmarks, DeepSeek-V4.1-Flash-1214 achieves overall performance on par with open-source models several times its size, though it still trails leading proprietary models.
+
+    _Coding-agent benchmarks for DeepSeek-V4.1-Flash-1214 are evaluated using the Claude Code harness. On OSWorld V2.1, scores marked with * are evaluated on the official offline subset (82 tasks without internet access) to prevent models from retrieving answers online; unmarked scores are cited from their respective official reports. THU-ResearchMath is a private benchmark from Tsinghua University comprising 65 research-level mathematics problems._
+
+    Compared with DeepSeek-V4.1-Flash-1017, DeepSeek-V4.1-Flash-1214 keeps total output length comparable while using parallel tool calling to substantially reduce tool-call round trips and wait time, dramatically shortening end-to-end task completion time.
+
+    ...
+  license: mit
+  urls:
+    - https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-GGUF
+  icon: https://github.com/deepseek-ai/DeepSeek-V2/blob/main/figures/logo.svg
+  tags:
+    - llm
+    - gguf
+    - deepseek
+  files:
+    - filename: llama-cpp/models/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-Engram-Q3_K/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-Engram-Q3_K-00001-of-00007.gguf
+      sha256: 6dc8ea53ac8d2a3db43aee954b80b13f6e43c3cc2ed6f33d0bdf8fad1c7f8fff
+      uri: https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-GGUF/resolve/main/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-Engram-Q3_K-00001-of-00007.gguf
+    - filename: llama-cpp/models/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-Engram-Q3_K/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-Engram-Q3_K-00002-of-00007.gguf
+      sha256: 88b0e2a33ccf45dc836aeeba101f00b66af255c675dcece7e72c59fad96d0c84
+      uri: https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-GGUF/resolve/main/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-Engram-Q3_K-00002-of-00007.gguf
+    - filename: llama-cpp/models/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-Engram-Q3_K/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-Engram-Q3_K-00003-of-00007.gguf
+      sha256: c54e1f6e0b73d74535f59659674de9b6b142611fa8e1d28189b5c1d925c96f6b
+      uri: https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-GGUF/resolve/main/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-Engram-Q3_K-00003-of-00007.gguf
+    - filename: llama-cpp/models/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-Engram-Q3_K/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-Engram-Q3_K-00004-of-00007.gguf
+      sha256: 39ce17dfcb4b96aa4d7cc4d46fd5f8d42545f154943b234008bb1589006746c2
+      uri: https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-GGUF/resolve/main/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-Engram-Q3_K-00004-of-00007.gguf
+    - filename: llama-cpp/models/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-Engram-Q3_K/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-Engram-Q3_K-00005-of-00007.gguf
+      sha256: 4ea768091908ab3cd2109fb72da2a551401ad1560dd4bfce8b5ed41beaef1346
+      uri: https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-GGUF/resolve/main/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-Engram-Q3_K-00005-of-00007.gguf
+    - filename: llama-cpp/models/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-Engram-Q3_K/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-Engram-Q3_K-00006-of-00007.gguf
+      sha256: c1d54cb8c09d764cd831525adc0e3511c79c3cc2f0e181a1ad2cb1849cfcd6fa
+      uri: https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-GGUF/resolve/main/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-Engram-Q3_K-00006-of-00007.gguf
+    - filename: llama-cpp/models/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-Engram-Q3_K/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-Engram-Q3_K-00007-of-00007.gguf
+      sha256: 36fc2ac30d44eee1025c250cd19218ffeaf12418dd17d5704fe05ff27bf70acd
+      uri: https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-GGUF/resolve/main/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-Engram-Q3_K-00007-of-00007.gguf
+    - filename: llama-cpp/mmproj/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-Engram-Q3_K/mmproj-DeepSeek-V4.1-Flash-1214-BF16.gguf
+      sha256: f64f55130b490ef480df81e86a6cfcdc03e644e0213168428633bc1cca7d1437
+      uri: https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-GGUF/resolve/main/mmproj-DeepSeek-V4.1-Flash-1214-BF16.gguf
+  overrides:
+    backend: llama-cpp
+    function:
+      automatic_tool_parsing_fallback: true
+      grammar:
+        disable: true
+    known_usecases:
+      - chat
+    mmproj: llama-cpp/mmproj/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-Engram-Q3_K/mmproj-DeepSeek-V4.1-Flash-1214-BF16.gguf
+    options:
+      - use_jinja:true
+    parameters:
+      min_p: 0
+      model: llama-cpp/models/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-Engram-Q3_K/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-Engram-Q3_K-00001-of-00007.gguf
+      repeat_penalty: 1
+      temperature: 1
+      top_p: 1
+    template:
+      use_tokenizer_template: true
+- url: github:mudler/LocalAI/gallery/virtual.yaml@master
+  name: qwen4-35b-a3b-fable-5-coding-distilled
+  description: |
+    # Qwen4-35B-A3B
+
+    > [!Note]
+    > This repository contains model weights and configuration files for the post-trained model in the Hugging Face Transformers format.
+    >
+    > These artifacts are compatible with Hugging Face Transformers, vLLM, SGLang, TokenSpeed, etc.
+    >
+    > Update (2026/12/07): The Multi-Token Prediction (MTP) module has been updated to improve generation speed; the main model weights remain unchanged, so output quality should be unaffected.
+
+    > [!Tip]
+    > For users seeking managed, scalable inference without infrastructure maintenance, the official Qwen API service is provided by Qwen Cloud.
+    >
+    > In particular, **Qwen4-35B-A3B** is served under the model name `qwen4-35b-a3b`, with more production features, e.g., official built-in tools. For more information, please refer to the Qwen4-35B-A3B Overview.
+
+    Since the release of Qwen3.8-Flash-Next, the community has embraced the Qwen4 architecture with remarkable creativity. Built for efficient inference, the Qwen4 architecture has already found its way into a wide range of new use cases through community-driven work, especially in local, self-hosted deployment.
+
+    ...
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/banyohavlusu23/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF
+  icon: https://qianwen-res.oss-cn-beijing.aliyuncs.com/qwen4-35ba3b/score.png
+  tags:
+    - llm
+    - gguf
+    - code
+    - reasoning
+    - mtp
+  files:
+    - filename: llama-cpp/models/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF-Q4_K_M/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF-Q4_K_M.gguf
+      sha256: a4190e24de5923275d6521e2587f9408b363cafb4348f3d8f4f2ab4f203cf00d
+      uri: https://huggingface.co/banyohavlusu23/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF/resolve/main/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF-Q4_K_M.gguf
+  overrides:
+    backend: llama-cpp
+    function:
+      automatic_tool_parsing_fallback: true
+      grammar:
+        disable: true
+    known_usecases:
+      - chat
+    options:
+      - use_jinja:true
+      - spec_type:draft-mtp
+    parameters:
+      min_p: 0
+      model: llama-cpp/models/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF-Q4_K_M/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF-Q4_K_M.gguf
+      repeat_penalty: 1
+      temperature: 1
+      top_k: 20
+      top_p: 0.95
+    template:
+      use_tokenizer_template: true
+- url: github:mudler/LocalAI/gallery/virtual.yaml@master
+  name: swift-qwen4-35b-a3b-gsq-rco
+  description: |
+    Website &nbsp;&bull;&nbsp;
+    Learn more &nbsp;&bull;&nbsp;
+    GGUF &nbsp;&bull;&nbsp;
+    GSQ-RCO GGUF &nbsp;&bull;&nbsp;
+    MLX
+
+    # Swift Qwen4-35B-A3B
+
+    Swift Qwen4-35B-A3B is UkisAI's reasoning-efficient derivative of Qwen4-35B-A3B,
+    using **54.2% fewer thinking tokens** (median on Terminal-Bench 2.1; **48.2% fewer mean**) while **beating the base model** across coding, math, instruction following, and agentic benchmarks (**~+7.0pp** on Terminal-Bench 2.1, **+7.1pp** on LiveCodeBench, **+1.3pp** on AIME 2026, **+1.2pp** on DeepSWE v1.1).
+
+    ## Live demo
+
+    Your browser does not support the video tag.
+
+    Head-to-head on an AIME 2026 problem.
+
+    ## Training approach
+
+    We made Swift Qwen4-35B-A3B efficient by **figuring out which high-entropy tokens were linked to pathological overthinking** and penalizing them **without** rewarding shorter reasoning length directly.
+
+    This release combines contextual on-policy distillation with adaptive entropy-sparing for efficient reasoning.
+
+    ...
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF
+  tags:
+    - llm
+    - gguf
+    - reasoning
+    - mtp
+  files:
+    - filename: llama-cpp/models/Swift-Qwen4-35B-A3B-GSQ-RCO-Q2_K_XL/Swift-Qwen4-35B-A3B-GSQ-RCO-Q2_K_XL-00001-of-00002.gguf
+      sha256: 37cf8b02c016857770d81d35972101ca27f08c6a6652ff1df576fdd6610c6ea4
+      uri: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF/resolve/main/Swift-Qwen4-35B-A3B-GSQ-RCO-Q2_K_XL-00001-of-00002.gguf
+    - filename: llama-cpp/models/Swift-Qwen4-35B-A3B-GSQ-RCO-Q2_K_XL/Swift-Qwen4-35B-A3B-GSQ-RCO-Q2_K_XL-00002-of-00002.gguf
+      sha256: 7acac59cc1bc60d702b85cb99bee81f9912a011b91e6051f836af5d45f70ad49
+      uri: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF/resolve/main/Swift-Qwen4-35B-A3B-GSQ-RCO-Q2_K_XL-00002-of-00002.gguf
+    - filename: llama-cpp/mmproj/Swift-Qwen4-35B-A3B-GSQ-RCO-Q2_K_XL/mmproj-Qwen4-35B-A3B-BF16.gguf
+      sha256: 93d26db1c905ea7fe0635cd85ff7622c477b94dc5d6fbe3f9926a14ad123d69a
+      uri: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF/resolve/main/mmproj-Qwen4-35B-A3B-BF16.gguf
+  overrides:
+    backend: llama-cpp
+    function:
+      automatic_tool_parsing_fallback: true
+      grammar:
+        disable: true
+    known_usecases:
+      - chat
+    mmproj: llama-cpp/mmproj/Swift-Qwen4-35B-A3B-GSQ-RCO-Q2_K_XL/mmproj-Qwen4-35B-A3B-BF16.gguf
+    options:
+      - use_jinja:true
+      - spec_type:draft-mtp
+    parameters:
+      min_p: 0
+      model: llama-cpp/models/Swift-Qwen4-35B-A3B-GSQ-RCO-Q2_K_XL/Swift-Qwen4-35B-A3B-GSQ-RCO-Q2_K_XL-00001-of-00002.gguf
+      repeat_penalty: 1
+      temperature: 1
+      top_k: 20
+      top_p: 0.95
+    template:
+      use_tokenizer_template: true
+- url: github:mudler/LocalAI/gallery/virtual.yaml@master
+  name: gemma-4-31b-persona-voice
+  description: |
+    # Gemma-4-31B-Persona-Voice (BF16 safetensors)
+
+    **Open-source humanlike speech-to-speech, fully local alternative to GPT-Live (beat it 17 to 9 in blind calls).** This repo has the full BF16 weights (62.6 GB) for vLLM (FP8 at load) and transformers. It powers open-cascade.
+
+    Results, the call video, examples and every build are on the main card: Gemma-4-31B-Persona-Voice-GGUF.
+
+    [](https://oc.egoai.com/) [](https://huggingface.co/ego-ai/Gemma-4-31B-Persona-Voice-GGUF) [](https://github.com/egotv/open-cascade) [](https://discord.gg/MTSG8Cw72)
+
+    Calls on the try page are recorded and kept by Ego (audio, words and timing). Connect your own client.
+
+    ## vLLM
+
+    With open-cascade (one command, picks FP8 at load automatically):
+
+    ```bash
+    git clone https://github.com/egotv/open-cascade && cd open-cascade
+    MODEL_WEIGHTS=ego-ai/Gemma-4-31B-Persona-Voice ./up.sh
+    ```
+
+    Or serve the model alone with vLLM 0.31.0 (OpenAI-compatible, model name `call`, temperature 0.9, thinking off):
+
+    ...
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/ego-ai/Gemma-4-31B-Persona-Voice-GGUF
+  tags:
+    - llm
+    - gguf
+  files:
+    - filename: llama-cpp/models/Gemma-4-31B-Persona-Voice-Q4_K_M/Gemma-4-31B-Persona-Voice-Q4_K_M.gguf
+      sha256: ecc91950beaff35d7b3057dfe2b5e5d6a5e0f66bf69228b179b08bd3054619f7
+      uri: https://huggingface.co/ego-ai/Gemma-4-31B-Persona-Voice-GGUF/resolve/main/Gemma-4-31B-Persona-Voice-Q4_K_M.gguf
+  overrides:
+    backend: llama-cpp
+    function:
+      automatic_tool_parsing_fallback: true
+      grammar:
+        disable: true
+    known_usecases:
+      - chat
+    options:
+      - use_jinja:true
+    parameters:
+      min_p: 0
+      model: llama-cpp/models/Gemma-4-31B-Persona-Voice-Q4_K_M/Gemma-4-31B-Persona-Voice-Q4_K_M.gguf
+      repeat_penalty: 1
+      temperature: 1
+      top_k: 64
+      top_p: 0.95
+    template:
+      use_tokenizer_template: true
+- url: github:mudler/LocalAI/gallery/virtual.yaml@master
+  name: swift-qwen4-35b-a3b
+  description: |
+    Website &nbsp;&bull;&nbsp;
+    Learn more &nbsp;&bull;&nbsp;
+    GGUF &nbsp;&bull;&nbsp;
+    GSQ-RCO GGUF &nbsp;&bull;&nbsp;
+    MLX
+
+    # Swift Qwen4-35B-A3B
+
+    Swift Qwen4-35B-A3B is UkisAI's reasoning-efficient derivative of Qwen4-35B-A3B,
+    using **54.2% fewer thinking tokens** (median on Terminal-Bench 2.1; **48.2% fewer mean**) while **beating the base model** across coding, math, instruction following, and agentic benchmarks (**~+7.0pp** on Terminal-Bench 2.1, **+7.1pp** on LiveCodeBench, **+1.3pp** on AIME 2026, **+1.2pp** on DeepSWE v1.1).
+
+    ## Live demo
+
+    Your browser does not support the video tag.
+
+    Head-to-head on an AIME 2026 problem.
+
+    ## Training approach
+
+    We made Swift Qwen4-35B-A3B efficient by **figuring out which high-entropy tokens were linked to pathological overthinking** and penalizing them **without** rewarding shorter reasoning length directly.
+
+    This release combines contextual on-policy distillation with adaptive entropy-sparing for efficient reasoning.
+
+    ...
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GGUF
+  tags:
+    - llm
+    - gguf
+    - reasoning
+    - mtp
+  files:
+    - filename: llama-cpp/models/Swift-Qwen4-35B-A3B-Q4_K_M/Swift-Qwen4-35B-A3B-Q4_K_M-00001-of-00002.gguf
+      sha256: 0ff258f1acaa79f95d713c1e2b9fdb20bbe8d149ec5928cb4d30a5882916961a
+      uri: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GGUF/resolve/main/Q4_K_M/Swift-Qwen4-35B-A3B-Q4_K_M-00001-of-00002.gguf
+    - filename: llama-cpp/models/Swift-Qwen4-35B-A3B-Q4_K_M/Swift-Qwen4-35B-A3B-Q4_K_M-00002-of-00002.gguf
+      sha256: 419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4
+      uri: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GGUF/resolve/main/Q4_K_M/Swift-Qwen4-35B-A3B-Q4_K_M-00002-of-00002.gguf
+    - filename: llama-cpp/mmproj/Swift-Qwen4-35B-A3B-Q4_K_M/mmproj-BF16.gguf
+      sha256: 1cc9c43b7d4eaa61d72849cd96ea6c9d3728ddaf4b021ef5cb5a0afe010e013c
+      uri: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GGUF/resolve/main/mmproj-BF16.gguf
+  overrides:
+    backend: llama-cpp
+    function:
+      automatic_tool_parsing_fallback: true
+      grammar:
+        disable: true
+    known_usecases:
+      - chat
+    mmproj: llama-cpp/mmproj/Swift-Qwen4-35B-A3B-Q4_K_M/mmproj-BF16.gguf
+    options:
+      - use_jinja:true
+      - spec_type:draft-mtp
+    parameters:
+      min_p: 0
+      model: llama-cpp/models/Swift-Qwen4-35B-A3B-Q4_K_M/Swift-Qwen4-35B-A3B-Q4_K_M-00001-of-00002.gguf
+      repeat_penalty: 1
+      temperature: 1
+      top_k: 20
+      top_p: 0.95
+    template:
+      use_tokenizer_template: true
+- url: github:mudler/LocalAI/gallery/virtual.yaml@master
+  name: nemochonk-nano-95b-a7b-preview
+  description: |
+    # Mistral 5 Nano - NemoChonk 95B (Preview)
+
+    Mistral 5 Nano Preview, part of the NemoChonk family, matches the frontier performance of other open-source frontier models in a mixture-of-experts package with 95.2B total parameters and 6.7B active parameters, small enough to serve on a single GPU.
+
+    Key strengths:
+
+      - Frontier-class intelligence with only 6.7B active parameters, which keeps inference cost low at high volume.
+      - Small GPU footprint: runs on one H100 or H200.
+      - 1M-token context window for long documents and extended agentic sessions.
+      - Multimodal input: text and image in, text out.
+      - Tunable reasoning effort (low, high, max) to trade response time for accuracy on a per-request basis.
+
+    Mistral 5 Nano Preview is the first model we jointly pretrained with NVIDIA through the Nemotron Coalition.
+
+    To be aware of our future releases, we encourage you to follow Mistral on Hugging Face:
+    [](https://huggingface.co/mistralai)
+
+    ## Specifications
+
+    ## Intended Use
+
+    ...
+  license: other
+  urls:
+    - https://huggingface.co/unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF
+  icon: https://huggingface.co/datasets/huggingface/badges/resolve/main/follow-us-on-hf-lg.svg
+  tags:
+    - llm
+    - gguf
+    - mistral
+    - mtp
+  files:
+    - filename: llama-cpp/models/NemoChonk-Nano-95B-A7B-Preview-UD-Q8_K_XL/NemoChonk-Nano-95B-A7B-Preview-UD-Q8_K_XL-00001-of-00002.gguf
+      sha256: 6ec65a7884ab65aa334d30bdfd8f918a779ee9d35745221f1950abf883701392
+      uri: https://huggingface.co/unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF/resolve/main/UD-Q8_K_XL/NemoChonk-Nano-95B-A7B-Preview-UD-Q8_K_XL-00001-of-00002.gguf
+    - filename: llama-cpp/models/NemoChonk-Nano-95B-A7B-Preview-UD-Q8_K_XL/NemoChonk-Nano-95B-A7B-Preview-UD-Q8_K_XL-00002-of-00002.gguf
+      sha256: 9186494fce5b6b12c1dd8a3dfc8ce05d28cc10bd8b6d5e82c95be21d1b286c26
+      uri: https://huggingface.co/unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF/resolve/main/UD-Q8_K_XL/NemoChonk-Nano-95B-A7B-Preview-UD-Q8_K_XL-00002-of-00002.gguf
+    - filename: llama-cpp/mmproj/NemoChonk-Nano-95B-A7B-Preview-UD-Q8_K_XL/mmproj-F16.gguf
+      sha256: 35d858593cc3a0e5a235e830a02a1aa01956e7f9ffc515475902eef2ae8776c0
+      uri: https://huggingface.co/unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF/resolve/main/mmproj-F16.gguf
+    - filename: llama-cpp/models/NemoChonk-Nano-95B-A7B-Preview-UD-Q8_K_XL/mtp-NemoChonk-Nano-95B-A7B-Preview-Q8_0.gguf
+      sha256: 634a6f417421b99bc16e02e1844e55b352406de3adbbd84e4df6fbb536ba69ce
+      uri: https://huggingface.co/unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF/resolve/main/mtp-NemoChonk-Nano-95B-A7B-Preview-Q8_0.gguf
+  overrides:
+    backend: llama-cpp
+    draft_model: llama-cpp/models/NemoChonk-Nano-95B-A7B-Preview-UD-Q8_K_XL/mtp-NemoChonk-Nano-95B-A7B-Preview-Q8_0.gguf
+    function:
+      automatic_tool_parsing_fallback: true
+      grammar:
+        disable: true
+    known_usecases:
+      - chat
+    mmproj: llama-cpp/mmproj/NemoChonk-Nano-95B-A7B-Preview-UD-Q8_K_XL/mmproj-F16.gguf
+    options:
+      - use_jinja:true
+      - spec_type:draft-mtp
+    parameters:
+      model: llama-cpp/models/NemoChonk-Nano-95B-A7B-Preview-UD-Q8_K_XL/NemoChonk-Nano-95B-A7B-Preview-UD-Q8_K_XL-00001-of-00002.gguf
+    template:
+      use_tokenizer_template: true
+- url: github:mudler/LocalAI/gallery/virtual.yaml@master
+  name: muse-glimmer-1.5-30b
+  description: |
+    > **This repository: `Muse-Glimmer-1.5-30B`.** Full-precision BF16 weights. All variants are in the Muse Glimmer 1.5 collection.
+
+    > **Temporary getting started guide:** Until native Muse Glimmer 1.5 support lands in upstream engines, see the Muse Glimmer 1.5 Getting Started guide to set up and run the model.
+
+    # Muse Glimmer 1.5 Model Card
+
+    **Authors:** Meta Superintelligence Labs
+
+    **Model Release Date:** December 2026
+
+    **License:** Apache 2.0
+
+    Muse Glimmer 1.5  is a 30-billion-parameter causal language model with a dedicated perception encoder, designed for agentic workflows and coding, with an emphasis on efficient local deployment. Built on the Muse Glimmer 1.0 architecture, it delivers stronger agentic and coding capabilities, more efficient reasoning, longer context handling, and faster local inference, without increasing model size.
+
+    ...
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF
+  tags:
+    - llm
+    - gguf
+    - dflash
+  files:
+    - filename: llama-cpp/models/Muse-Glimmer-1.5-30B-UD-Q6_K_XL/Muse-Glimmer-1.5-30B-UD-Q6_K_XL.gguf
+      sha256: 0ebdc4f468f57a18a26afb9bb1d62cef9afb8d98d88c2dc669a6632412606bfc
+      uri: https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF/resolve/main/Muse-Glimmer-1.5-30B-UD-Q6_K_XL.gguf
+    - filename: llama-cpp/mmproj/Muse-Glimmer-1.5-30B-UD-Q6_K_XL/mmproj-Muse-Glimmer-1.5-30B-BF16.gguf
+      sha256: 96ae317bb6741636efe642451abe709c223b6d435977b0ba3134e0483ad2f057
+      uri: https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF/resolve/main/mmproj-Muse-Glimmer-1.5-30B-BF16.gguf
+    - filename: llama-cpp/models/Muse-Glimmer-1.5-30B-UD-Q6_K_XL/dflash-Muse-Glimmer-1.5-30B-Q8_0.gguf
+      sha256: 39f9f578c3a57b6280387c65c9f7092ec25d9c72239a3656506bd666c2d2e164
+      uri: https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF/resolve/main/dflash/dflash-Muse-Glimmer-1.5-30B-Q8_0.gguf
+  overrides:
+    backend: llama-cpp
+    draft_model: llama-cpp/models/Muse-Glimmer-1.5-30B-UD-Q6_K_XL/dflash-Muse-Glimmer-1.5-30B-Q8_0.gguf
+    function:
+      automatic_tool_parsing_fallback: true
+      grammar:
+        disable: true
+    known_usecases:
+      - chat
+    mmproj: llama-cpp/mmproj/Muse-Glimmer-1.5-30B-UD-Q6_K_XL/mmproj-Muse-Glimmer-1.5-30B-BF16.gguf
+    options:
+      - use_jinja:true
+      - spec_type:draft-dflash
+    parameters:
+      min_p: 0
+      model: llama-cpp/models/Muse-Glimmer-1.5-30B-UD-Q6_K_XL/Muse-Glimmer-1.5-30B-UD-Q6_K_XL.gguf
+      repeat_penalty: 1
+      temperature: 1
+      top_k: 64
+      top_p: 0.95
+    template:
+      use_tokenizer_template: true
+- url: github:mudler/LocalAI/gallery/virtual.yaml@master
+  name: muse-glimmer-1.5-30b-uncensored
+  description: |
+    > **This repository: `Muse-Glimmer-1.5-30B`.** Full-precision BF16 weights. All variants are in the Muse Glimmer 1.5 collection.
+
+    > **Temporary getting started guide:** Until native Muse Glimmer 1.5 support lands in upstream engines, see the Muse Glimmer 1.5 Getting Started guide to set up and run the model.
+
+    # Muse Glimmer 1.5 Model Card
+
+    **Authors:** Meta Superintelligence Labs
+
+    **Model Release Date:** December 2026
+
+    **License:** Apache 2.0
+
+    Muse Glimmer 1.5  is a 30-billion-parameter causal language model with a dedicated perception encoder, designed for agentic workflows and coding, with an emphasis on efficient local deployment. Built on the Muse Glimmer 1.0 architecture, it delivers stronger agentic and coding capabilities, more efficient reasoning, longer context handling, and faster local inference, without increasing model size.
+
+    ...
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF
+  tags:
+    - llm
+    - gguf
+  files:
+    - filename: llama-cpp/models/Muse-Glimmer-1.5-30B-Uncensored-Q4_K_M/Muse-Glimmer-1.5-30B-Uncensored-Q4_K_M.gguf
+      sha256: 8550cacbb313e343263de526873a3b2300da712b92e7600be4e3b1301c7381a3
+      uri: https://huggingface.co/AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF/resolve/main/Muse-Glimmer-1.5-30B-Uncensored-Q4_K_M.gguf
+    - filename: llama-cpp/mmproj/Muse-Glimmer-1.5-30B-Uncensored-Q4_K_M/mmproj-Muse-Glimmer-1.5-30B-Uncensored-F16.gguf
+      sha256: c59b3318db3e93dda9c60a651b4fcbff81451540946b5ee46ea1dfe1a8d146c7
+      uri: https://huggingface.co/AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF/resolve/main/mmproj-Muse-Glimmer-1.5-30B-Uncensored-F16.gguf
+  overrides:
+    backend: llama-cpp
+    function:
+      automatic_tool_parsing_fallback: true
+      grammar:
+        disable: true
+    known_usecases:
+      - chat
+    mmproj: llama-cpp/mmproj/Muse-Glimmer-1.5-30B-Uncensored-Q4_K_M/mmproj-Muse-Glimmer-1.5-30B-Uncensored-F16.gguf
+    options:
+      - use_jinja:true
+    parameters:
+      min_p: 0
+      model: llama-cpp/models/Muse-Glimmer-1.5-30B-Uncensored-Q4_K_M/Muse-Glimmer-1.5-30B-Uncensored-Q4_K_M.gguf
+      repeat_penalty: 1
+      temperature: 1
+      top_k: 64
+      top_p: 0.95
     template:
       use_tokenizer_template: true

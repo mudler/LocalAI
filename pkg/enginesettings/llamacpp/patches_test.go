@@ -49,6 +49,8 @@ func envReads(src string) []string {
 // editor control. Each entry explains why the variable is omitted.
 var notSwitches = map[string]string{
 	"LLAMA_LOCALAI_GLUE_TRACE":               "prints a count of the glue fusions that ran, for debugging and tests",
+	"LLAMA_LOCALAI_GREEDY_ROWS_MIN":          "raises the lowest row count of the greedy token IDs on the device (0220, 1 to 8; 9 turns them off), for A/B tests; the switch of 0021 and 0108 turns the path off",
+	"LLAMA_LOCALAI_SYNC_ONCE":                "backend-only A/B switch of 0231 (0 waits on the device in every getter of the outputs, as upstream, not once per decode); there is no model option",
 	"LLAMA_LOCALAI_CKPT_FORK":                "backend-only A/B switch for checkpoint forks in the RAM prompt cache (0101 has no model option)",
 	"LLAMA_LOCALAI_FIT_STREAM":               "the instance default of the disk streaming mode; the model option fit_stream sets the field, which wins",
 	"LLAMA_LOCALAI_DFLASH_TAP":               "keeps the layer input for a Qwen4 DFlash2 drafter that has no target_feature_tap key (0136), for A/B tests and to go back",
@@ -75,11 +77,19 @@ var notSwitches = map[string]string{
 	"LLAMA_LOCALAI_INT8_DENSE_QUANT":         "backend-only A/B switch of 0147 (0 runs the block quantiser of 0122 for every K instead of the warp quantiser), for tests",
 	"LLAMA_LOCALAI_IDLE_SAVE":                "backend-only A/B switch of the idle prompt save (0 saves a finished prompt to the RAM prompt cache when the next task takes the slot, as upstream); there is no model option",
 	"LLAMA_LOCALAI_SSM_CONV_HIST":            "backend-only A/B switch of 0140 (the prefill convolution of the rollback history layout that speculative decoding uses; 0 takes the unfused path); the switch of 0109 covers it too",
+	"LLAMA_LOCALAI_PDL_STAGE_MAX_COLS":       "the most columns of a MUL_MAT_ID or matmul step that still stage their weights before the PDL wait of 0014 (0153; 4 by default, 0 = no limit), for A/B tests; there is no model option",
 	"LLAMA_LOCALAI_CKPT_HUGEPAGES":           "backend-only A/B switch of 0145 (huge pages on the host buffer of a batched state copy from the device, the checkpoint and prompt-cache saves; 0 leaves the pages alone, as upstream); there is no model option",
 	"LLAMA_LOCALAI_PF_TRACE":                 "logs each fire and image read of the prefill framework (0134), for debugging",
 	"LLAMA_LOCALAI_EXT_TRACE":                "prints one line per run of an extension op (localai.hc.pre) and the reason a model graph did not take it, for debugging and tests",
 	"LLAMA_LOCALAI_EXT_IMPL":                 "development selector of the ggml extension, hc.pre:old or hc.pre:new: new also takes the op on files that keep the down and inject weights in one tensor, old keeps the upstream nodes",
 	"LLAMA_LOCALAI_MOE_CACHE_PRELOAD_TOKENS": "the size of the batch that fills the MoE cache at load (512), for tuning",
+}
+
+// retiredSwitches are options whose kernel went upstream: the patch keeps the
+// name so that existing model files and the patch report still work, but it
+// reads no variable and the switch changes nothing.
+var retiredSwitches = map[string]string{
+	"LLAMA_LOCALAI_SPLIT_GATE": "the gate weight loop of 0024 is in the llama.cpp pin and always on",
 }
 
 var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
@@ -126,6 +136,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 			"localai_ext_hc_pre":           "LLAMA_LOCALAI_EXT_HC_PRE",
 			"localai_int8_dense_wide":      "LLAMA_LOCALAI_INT8_DENSE_WIDE",
 			"localai_nvfp4_mmvq_geom":      "LLAMA_LOCALAI_NVFP4_MMVQ_GEOM",
+			"localai_mxfp4_gb10":           "LLAMA_LOCALAI_MXFP4_GB10",
 		}))
 	})
 
@@ -173,6 +184,11 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 			Expect(read).To(HaveKey(env), "notSwitches lists %s, which no patch reads any more", env)
 			Expect(listed).ToNot(HaveKey(env), "%s is in the switch table, so it is not one of notSwitches (%s)", env, why)
 			listed[env] = read[env]
+		}
+		for env, why := range retiredSwitches {
+			Expect(listed).To(HaveKey(env), "retiredSwitches lists %s, which the switch table no longer has", env)
+			Expect(read).ToNot(HaveKey(env), "%s is read again, so it is not retired (%s)", env, why)
+			delete(listed, env)
 		}
 		Expect(listed).To(Equal(read), "a patch reads a variable the table lacks, or the table names the wrong patch file; a variable that is no switch goes in notSwitches with a reason")
 	})
@@ -227,6 +243,10 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 			}
 		}
 		for _, s := range lc.PatchSwitches {
+			if _, ok := retiredSwitches[s.Env]; ok {
+				Expect(rows[s.Patch]).To(ContainSubstring("has no effect"), "the row of %s in PATCHES.md", s.Patch)
+				continue
+			}
 			path := filepath.Join("patches", s.Patch)
 			if strings.HasPrefix(s.Patch, "ggml-ext/") {
 				path = s.Patch // a source file of the extension, which is not a patch
@@ -295,6 +315,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 
 		It("puts every switch in a row, or names it as one that only the list of single switches shows", func() {
 			advancedOnly := []string{
+				"localai_mxfp4_gb10", // Experimental, opt in only for the measured expert shapes.
 				"localai_drop_page_cache", "localai_rdna35_q6k_mmq", "localai_rdna35_fa_wmma_nogqa",
 				"localai_metal_moe_fewrow", "localai_metal_fa_gqa",
 			}

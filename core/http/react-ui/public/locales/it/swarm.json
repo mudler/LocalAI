@@ -201,7 +201,13 @@
       "label": "Viste del posizionamento",
       "rules": "Regole",
       "failover": "Failover"
-    }
+    },
+    "loading": "Caricamento",
+    "retry": "Riprova",
+    "rosterFailed": "Impossibile leggere l'elenco dei nodi",
+    "rosterFailedWhy": "Dove i modelli sono in esecuzione ora e l'anteprima di posizionamento compaiono solo dopo il caricamento dei nodi.",
+    "single": "Questa è un'installazione singola",
+    "singleWhy": "Non ci sono altri nodi su cui posizionare i modelli, quindi l'anteprima di posizionamento non viene mostrata."
   },
   "rules": {
     "byPrefix": "La sua policy è prefix cache.",
@@ -256,6 +262,19 @@
         "betweenAny": "{{model}} mantiene da {{min}} a {{max}} repliche su qualsiasi nodo sano.",
         "betweenLabels": "{{model}} mantiene da {{min}} a {{max}} repliche sui nodi con {{labels}}."
       }
+    },
+    "loadFailed": "Impossibile caricare le regole di posizionamento.",
+    "editNamed": "Modifica {{name}}",
+    "deleteNamed": "Elimina {{name}}",
+    "filter": {
+      "all": "Tutte",
+      "search": "Cerca regole per modello",
+      "kind": "Filtra le regole per tipo",
+      "attention": "Richiedono attenzione ({{n}})",
+      "showing": "Mostrate {{shown}} di {{total}}",
+      "noneTitle": "Nessuna regola corrisponde",
+      "none": "Nessuna regola corrisponde a questa ricerca e a questi filtri.",
+      "clear": "Cancella i filtri"
     }
   },
   "failover": {
@@ -292,7 +311,8 @@
     "single_other": "{{count}} modelli in esecuzione su una singola replica.",
     "singleSub": "Se il suo nodo va perso, si ferma finché quel nodo non torna o il carico non atterra altrove.",
     "addRule": "Esegui 2 repliche",
-    "singleMore": "e altre {{count}}."
+    "singleMore": "e altre {{count}}.",
+    "chainsFailed": "Impossibile caricare le catene di failover."
   },
   "limits": {
     "title": "Limiti",
@@ -761,7 +781,11 @@
       "shortfall": "{{count}} repliche in più di quelle che questi nodi possono contenere secondo il loro limite di repliche.",
       "placement": "si caricherebbe su richiesta su uno dei {{count}} nodi corrispondenti: {{nodes}}.",
       "how": "Calcolato in questo browser dall'elenco dei nodi e dalle etichette. Lo scheduler verifica anche memoria libera e disco quando carica un modello."
-    }
+    },
+    "selectorAria": "Selettore del nodo",
+    "selectorKeyAria": "Chiave del selettore",
+    "selectorValueAria": "Valore del selettore",
+    "selectorAdd": "Aggiungi selettore"
   },
   "nodeLogs": {
     "noneTitle": "Nessun nodo o modello selezionato",

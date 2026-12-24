@@ -19,7 +19,7 @@ a "LocalAI:" comment, and a row in the patch report of 0090. Drop this patch
 when the pin contains #34075. See backend/cpp/llama-cpp/PATCHES.md.
 
 diff --git a/ggml/src/ggml-cuda/convert.cu b/ggml/src/ggml-cuda/convert.cu
-index 713a9b7be..9ed827776 100644
+index f486d2756..e45631bcb 100644
 --- a/ggml/src/ggml-cuda/convert.cu
 +++ b/ggml/src/ggml-cuda/convert.cu
 @@ -5,6 +5,7 @@
@@ -81,7 +81,7 @@ index 713a9b7be..9ed827776 100644
  template<typename dst_t>
  static void dequantize_row_q2_K_cuda(const void * vx, dst_t * y, const int64_t k, cudaStream_t stream) {
      const int nb = k / QK_K;
-@@ -714,6 +759,9 @@ to_fp16_rows_cuda_t ggml_get_to_fp16_rows_cuda(ggml_type type) {
+@@ -726,6 +771,9 @@ to_fp16_rows_cuda_t ggml_get_to_fp16_rows_cuda(ggml_type type) {
      if (type == GGML_TYPE_Q8_0 && fp16_available(ggml_cuda_info().devices[ggml_cuda_get_device()].cc)) {
          return dequantize_block_q8_0_f16_rows_cuda;
      }
@@ -114,18 +114,18 @@ index 000000000..50138b827
 +    return on;
 +}
 diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
-index 3c1fd555d..c1d01049e 100644
+index fa7a428d0..52bcad723 100644
 --- a/ggml/src/ggml-cuda/localai-patch-report.cu
 +++ b/ggml/src/ggml-cuda/localai-patch-report.cu
-@@ -11,6 +11,7 @@
- #include "localai-mmvq-split-gate.cuh"   // 0024
- #include "localai-mmvq-small-k-limit.cuh" // 0025
+@@ -9,6 +9,7 @@
+ #include "localai-pdl-stage.cuh"      // 0014
+ #include "localai-mmq-few-start.cuh"  // 0015
  #include "localai-mmq-fused-iq.cuh"   // 0092
 +#include "localai-fa-q4-0-rows.cuh"   // 0094
  #include "localai-rdna35-q6k.cuh"     // 0040
  #include "localai-rdna35-fa.cuh"      // 0041
  
-@@ -155,6 +156,10 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
+@@ -143,6 +144,10 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
                      !hw ? "not_used" : localai_mmq_fused_iq_enabled() ? "on" : "off");
              }
  

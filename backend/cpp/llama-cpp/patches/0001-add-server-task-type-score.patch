@@ -1,10 +1,10 @@
 Author: Ettore Di Giacinto <mudler@localai.io>
 
 diff --git a/common/common.cpp b/common/common.cpp
-index 89361c9f6..e7c27401c 100644
+index 7fd7cb119..fd78b1a02 100644
 --- a/common/common.cpp
 +++ b/common/common.cpp
-@@ -1746,8 +1746,10 @@ struct llama_context_params common_context_params_to_llama(const common_params &
+@@ -2208,8 +2208,10 @@ struct llama_context_params common_context_params_to_llama(const common_params &
      auto cparams = llama_context_default_params();
  
      cparams.n_ctx             = params.n_ctx;
@@ -18,10 +18,10 @@ index 89361c9f6..e7c27401c 100644
      cparams.n_outputs_max_per_seq = std::max(params.n_outputs_max_per_seq, 0);
      cparams.n_batch           = params.n_batch;
 diff --git a/common/common.h b/common/common.h
-index 7e2741c91..bc850ffc0 100644
+index 57c1e6f95..e6d7778bd 100644
 --- a/common/common.h
 +++ b/common/common.h
-@@ -482,6 +482,9 @@ struct common_params {
+@@ -491,6 +491,9 @@ struct common_params {
      int32_t n_keep                =     0; // number of tokens to keep from initial prompt
      int32_t n_chunks              =    -1; // max number of chunks to process (-1 = unlimited)
      int32_t n_parallel            =     1; // number of parallel sequences to decode
@@ -32,7 +32,7 @@ index 7e2741c91..bc850ffc0 100644
      int32_t n_outputs_max         =     0; // max outputs in a batch (0 = n_batch)
      int32_t n_outputs_max_per_seq =     1; // max outputs per sequence
 diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
-index 78d385ef7..18711b37d 100644
+index 7907794b1..66c6073a3 100644
 --- a/tools/server/server-context.cpp
 +++ b/tools/server/server-context.cpp
 @@ -64,6 +64,13 @@ static common_speculative_output_limits server_output_limits(const common_params
@@ -49,7 +49,7 @@ index 78d385ef7..18711b37d 100644
      result.total   = std::max<int32_t>(1, result.total);
      result.per_seq = std::max<int32_t>(1, result.per_seq);
      return result;
-@@ -339,6 +346,26 @@ struct server_slot {
+@@ -348,6 +355,26 @@ struct server_slot {
  
      std::vector<completion_token_output> generated_token_probs;
  
@@ -76,7 +76,7 @@ index 78d385ef7..18711b37d 100644
      bool has_next_token = true;
      bool has_new_line   = false;
      bool truncated      = false;
-@@ -458,6 +485,10 @@ struct server_slot {
+@@ -492,6 +519,10 @@ struct server_slot {
          }
          generated_tokens.clear();
          generated_token_probs.clear();
@@ -86,8 +86,8 @@ index 78d385ef7..18711b37d 100644
 +        score_divergence = -1;
          json_schema = json();
  
-         task_prev = std::move(task);
-@@ -2628,6 +2659,227 @@ private:
+         preempt_tokens.clear();
+@@ -2899,6 +2930,227 @@ private:
          queue_results.send(std::move(res));
      }
  
@@ -315,7 +315,7 @@ index 78d385ef7..18711b37d 100644
      //
      // Functions to process the task
      //
-@@ -3010,6 +3262,7 @@ private:
+@@ -3289,6 +3541,7 @@ private:
              case SERVER_TASK_TYPE_RERANK:
              case SERVER_TASK_TYPE_TTS:
              case SERVER_TASK_TYPE_DECISION:
@@ -323,7 +323,7 @@ index 78d385ef7..18711b37d 100644
                  {
                      if (task.need_sampling() && !decision.can_generate()) {
                          send_error(task, "This model is a decision model without text generation, use /v1/systemone", ERROR_TYPE_NOT_SUPPORTED);
-@@ -3666,6 +3919,13 @@ private:
+@@ -3964,6 +4217,13 @@ private:
                  break; // stop any further processing
              }
          }
@@ -337,7 +337,7 @@ index 78d385ef7..18711b37d 100644
      }
  
      // realtime conversations (SERVER_TASK_TYPE_REALTIME) drive their own decode loop, see server_realtime_slot
-@@ -4121,6 +4381,16 @@ private:
+@@ -4459,6 +4719,16 @@ private:
                                      n_past = std::min(n_past, slot.alora_invocation_start - 1);
                                  }
  
@@ -353,8 +353,8 @@ index 78d385ef7..18711b37d 100644
 +
                                  const auto n_cache_reuse = slot.task->params.n_cache_reuse;
  
-                                 const bool can_cache_reuse =
-@@ -4368,8 +4638,12 @@ private:
+                                 // a shared cell cannot be shifted, it would move for the other slot too
+@@ -4713,8 +4983,12 @@ private:
  
                      bool do_checkpoint = params_base.n_ctx_checkpoints > 0;
  
@@ -369,7 +369,7 @@ index 78d385ef7..18711b37d 100644
  
                      // make a checkpoint of the parts of the memory that cannot be rolled back.
                      // checkpoints are created only if:
-@@ -4467,14 +4741,47 @@ private:
+@@ -4818,14 +5092,47 @@ private:
                          // embedding requires all tokens in the batch to be output;
                          // MTP also wants logits at every prompt position so the
                          // streaming hook can mirror t_h_nextn into ctx_dft.
@@ -418,7 +418,7 @@ index 78d385ef7..18711b37d 100644
                          // break at the last user message, or at user messages at least min step past the last checkpoint
                          if (do_checkpoint && spans.is_user_start(slot.prompt.n_tokens())) {
                              const auto pos = slot.prompt.n_tokens();
-@@ -4517,6 +4824,15 @@ private:
+@@ -4868,6 +5175,15 @@ private:
                      const bool is_user_start = spans.is_user_start(n_tokens_start);
                      const bool is_last_user_message = n_tokens_start == last_user_pos;
  
@@ -434,7 +434,7 @@ index 78d385ef7..18711b37d 100644
                      // entire prompt has been processed
                      if (slot.prompt.n_tokens() == slot.task->n_tokens()) {
                          slot.state = SLOT_STATE_DONE_PROMPT;
-@@ -4537,8 +4853,8 @@ private:
+@@ -4888,8 +5204,8 @@ private:
                          slot.init_sampler();
                      } else {
                          // skip ordinary mid-prompt checkpoints, unless the batch starts a user
@@ -445,7 +445,7 @@ index 78d385ef7..18711b37d 100644
                              do_checkpoint = false;
                          }
                      }
-@@ -4555,10 +4871,10 @@ private:
+@@ -4906,10 +5222,10 @@ private:
                      // do not checkpoint after mtmd chunks
                      do_checkpoint = do_checkpoint && !has_mtmd;
  
@@ -458,7 +458,7 @@ index 78d385ef7..18711b37d 100644
                              n_tokens_start > slot.prompt.checkpoints.back()->n_tokens + params_base.checkpoint_min_step);
                      SLT_DBG(slot, "main/do_checkpoint = %s, pos_min = %d, pos_max = %d\n", do_checkpoint ? "yes" : "no", pos_min, pos_max);
  
-@@ -4802,6 +5118,13 @@ private:
+@@ -5241,6 +5557,13 @@ private:
                  }
              }
  
@@ -472,7 +472,7 @@ index 78d385ef7..18711b37d 100644
              if (!is_inside_view(slot.i_batch)) {
                  // the required token not in this sub-batch, skip
                  return;
-@@ -4830,6 +5153,25 @@ private:
+@@ -5269,6 +5592,25 @@ private:
                      return;
                  }
  
@@ -499,7 +499,7 @@ index 78d385ef7..18711b37d 100644
  
                  // prompt evaluated for next-token prediction
 diff --git a/tools/server/server-task.h b/tools/server/server-task.h
-index 865b4c94c..430ec445c 100644
+index 76ef70b69..4b3a3722b 100644
 --- a/tools/server/server-task.h
 +++ b/tools/server/server-task.h
 @@ -13,11 +13,26 @@
@@ -529,7 +529,7 @@ index 865b4c94c..430ec445c 100644
      SERVER_TASK_TYPE_INFILL,
      SERVER_TASK_TYPE_TRANSCRIBE_RT,
      SERVER_TASK_TYPE_REALTIME, // a conversation over /v1/realtime, see server-realtime.cpp
-@@ -185,6 +200,18 @@ struct server_task {
+@@ -191,6 +206,18 @@ struct server_task {
      task_params   params;
      server_tokens tokens;
  
@@ -548,7 +548,7 @@ index 865b4c94c..430ec445c 100644
      // only used by CLI, this allow tokenizing CLI inputs on server side
      // we need this because mtmd_context and vocab are not accessible outside of server_context
      bool                    cli = false;
-@@ -275,6 +302,7 @@ struct server_task {
+@@ -281,6 +308,7 @@ struct server_task {
              case SERVER_TASK_TYPE_COMPLETION:
              case SERVER_TASK_TYPE_INFILL:
              case SERVER_TASK_TYPE_TRANSCRIBE_RT:
@@ -556,7 +556,7 @@ index 865b4c94c..430ec445c 100644
                  return true;
              case SERVER_TASK_TYPE_DECISION:
                  return !decision.labels.empty();
-@@ -600,6 +628,25 @@ struct server_task_result_decision : server_task_result {
+@@ -607,6 +635,25 @@ struct server_task_result_decision : server_task_result {
      virtual json to_json() override;
  };
  

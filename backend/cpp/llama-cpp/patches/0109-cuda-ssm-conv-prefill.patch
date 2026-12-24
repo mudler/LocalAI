@@ -3,10 +3,10 @@ Author: Ettore Di Giacinto <mudler@localai.io>
 CUDA: fuse prefill convolution and state updates on long Qwen4 batches.
 
 diff --git a/ggml/src/ggml-cuda/fusion.cu b/ggml/src/ggml-cuda/fusion.cu
-index 683f27887..8d535553b 100644
+index 91f21762e..aaee985ba 100644
 --- a/ggml/src/ggml-cuda/fusion.cu
 +++ b/ggml/src/ggml-cuda/fusion.cu
-@@ -16,6 +16,7 @@
+@@ -18,6 +18,7 @@
  #include "snake.cuh"
  #include "softcap.cuh"
  #include "ssm-conv.cuh"
@@ -14,22 +14,12 @@ index 683f27887..8d535553b 100644
  #include "ssm-scan.cuh"
  #include "topk-moe.cuh"
  #include "unary.cuh"
-@@ -2223,7 +2224,8 @@ static int ggml_cuda_try_fuse_ssm_conv_state(ggml_backend_cuda_context * cuda_ct
+@@ -1627,6 +1628,12 @@ static int ggml_cuda_try_fuse_ssm_conv_state(ggml_backend_cuda_context * cuda_ct
          }
      }
-     // the kernel takes d_conv 4 and one thread per channel in blocks of 128
--    if (n_conv != 3 || w->ne[0] != n_conv + 1 || w->ne[1] != C || C % 128 != 0 || n_t < 1 || n_t > 32 || cat->ne[3] != 1 ||
-+    if (n_conv != 3 || w->ne[0] != n_conv + 1 || w->ne[1] != C || C % 128 != 0 || n_t < 1 || cat->ne[3] != 1 ||
-+        (n_t > 32 && !localai_ssm_conv::eligible(cuda_ctx->device, x, w, store)) || // LocalAI: 0109
-         state->ne[1] != C || state->ne[2] != S || x->ne[0] != C || x->ne[2] != S || !ggml_is_contiguous(cat) ||
-         !ggml_is_contiguous(silu) || silu->ne[0] != C || silu->ne[1] != n_t || silu->ne[2] != S) {
-         return 0;
-@@ -2252,6 +2254,12 @@ static int ggml_cuda_try_fuse_ssm_conv_state(ggml_backend_cuda_context * cuda_ct
-         }
-     }
-
-+    // LocalAI: 0109. The original decode kernel handles at most 32 tokens.
-+    if (n_t > 32) {
+ 
++    // LocalAI: 0109. Long prompt batches of the shapes it supports: its kernel; any other batch: the upstream tiled kernel.
++    if (n_t > 32 && localai_ssm_conv::eligible(cuda_ctx->device, x, w, store)) {
 +        localai_ssm_conv::launch(cuda_ctx->stream(), x, w, store, silu);
 +        return n - 1;
 +    }
@@ -38,10 +28,10 @@ index 683f27887..8d535553b 100644
      args.state    = (const float *) state->data;
      args.state_sc = n_conv;
 diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
-index 76b9d5c15..c5baa52b7 100644
+index 219511398..5923099be 100644
 --- a/ggml/src/ggml-cuda/localai-patch-report.cu
 +++ b/ggml/src/ggml-cuda/localai-patch-report.cu
-@@ -4,6 +4,7 @@
+@@ -5,6 +5,7 @@
  #include "localai-patch-report.cuh"
  #include "localai-mmq-stream-k-order.cuh" // 0010
  #include "localai-mmvq-geom.cuh"         // 0026
@@ -49,10 +39,10 @@ index 76b9d5c15..c5baa52b7 100644
  #include "localai-gdn-mma.cuh"       // 0107
  #include "localai-hc-norm.cuh"           // 0097
  #include "localai-li-small-tile.cuh"     // 0096
-@@ -146,6 +147,10 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
+@@ -145,6 +146,10 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
              localai_report_switch(out, first, "localai_mmvq_geom",
                  info.devices[id].warp_size != 32 ? "not_used" : localai_mmvq_geom_enabled(id) ? "on" : "off");
-
+ 
 +            // 0109: device policy. Each prefill also has to match the graph and layout.
 +            localai_report_switch(out, first, "localai_ssm_conv_prefill",
 +                !localai_ssm_conv::supported(id) ? "not_used" : localai_ssm_conv::enabled(id) ? "on" : "off");

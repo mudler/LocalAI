@@ -168,7 +168,7 @@
     "browse": "Browse add-ons",
     "builtinDetail": "Questo componente aggiuntivo è distribuito con LocalAI.",
     "close": "Close",
-    "limitBody": "Puoi fissare al massimo otto componenti aggiuntivi nella barra laterale. Prima rimuovi uno di quelli fissati.",
+    "limitBody": "Puoi fissare al massimo otto add-on. Rimuovine prima uno.",
     "limitTitle": "Otto componenti aggiuntivi fissati",
     "moveEarlier": "Sposta {{name}} in alto",
     "moveLater": "Sposta {{name}} in basso",
@@ -182,7 +182,10 @@
       "starting": "starting"
     },
     "stopped": "Disattivato",
-    "unpin": "Rimuovi {{name}} dai fissati"
+    "unpin": "Rimuovi {{name}} dai fissati",
+    "adminLimitTitle": "Otto add-on sono fissati per tutti",
+    "adminLimitBody": "Si possono fissare per tutti al massimo otto add-on. Rimuovine prima uno.",
+    "pinFailed": "Impossibile modificare le voci fissate: {{message}}"
   },
   "errors": {
     "auth": "Hai effettuato la disconnessione. Accedi di nuovo.",
@@ -870,7 +873,9 @@
     "setUpNamed": "Configura {{name}}",
     "review": "Controlla",
     "reviewNamed": "Controlla {{name}}",
-    "updateTo": "Aggiorna a {{version}}"
+    "updateTo": "Aggiorna a {{version}}",
+    "pinForAll": "Fissa per tutti",
+    "unpinForAll": "Rimuovi dai fissati per tutti"
   },
   "preview": {
     "screenshots": "Screenshots",

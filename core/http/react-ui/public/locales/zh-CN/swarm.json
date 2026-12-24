@@ -490,6 +490,19 @@
         "betweenAny": "{{model}}在任意健康节点上保留 {{min}} 至 {{max}} 个副本。",
         "betweenLabels": "{{model}}在带有 {{labels}} 标签的节点上保留 {{min}} 至 {{max}} 个副本。"
       }
+    },
+    "loadFailed": "无法加载放置规则。",
+    "editNamed": "编辑 {{name}}",
+    "deleteNamed": "删除 {{name}}",
+    "filter": {
+      "all": "全部",
+      "search": "按模型搜索规则",
+      "kind": "按类型筛选规则",
+      "attention": "需要关注（{{n}}）",
+      "showing": "显示 {{shown}} / {{total}}",
+      "noneTitle": "没有匹配的规则",
+      "none": "没有规则符合此搜索和筛选条件。",
+      "clear": "清除筛选"
     }
   },
   "matrix": {
@@ -561,7 +574,11 @@
       "shortfall": "超出这些节点副本容量上限 {{count}} 个副本。",
       "placement": "将在 {{count}} 个匹配节点之一按需加载：{{nodes}}。",
       "how": "由此浏览器根据节点列表和标签计算。调度器加载模型时还会检查可用内存和磁盘。"
-    }
+    },
+    "selectorAria": "节点选择器",
+    "selectorKeyAria": "选择器键",
+    "selectorValueAria": "选择器值",
+    "selectorAdd": "添加选择器"
   },
   "failover": {
     "lede": "故障转移链通过有序目标列表提供一个模型名称，并将请求转移到下一个健康目标。工作节点停止响应时，路由器和健康监控已会绕过该节点重新路由。",
@@ -597,7 +614,8 @@
     "singleSub": "节点失联后，模型会停止，直到节点恢复或在其他位置加载。",
     "addRule": "运行 2 个副本",
     "singleMore": "以及另外 {{count}} 个。",
-    "lostConnection": "连接："
+    "lostConnection": "连接：",
+    "chainsFailed": "无法加载故障转移链。"
   },
   "add": {
     "distributed": {
@@ -682,7 +700,13 @@
       "label": "部署视图",
       "rules": "规则",
       "failover": "故障转移"
-    }
+    },
+    "loading": "正在加载",
+    "retry": "重试",
+    "rosterFailed": "无法读取节点列表",
+    "rosterFailedWhy": "节点加载完成前,不显示模型当前的运行位置和放置预览。",
+    "single": "这是单机安装",
+    "singleWhy": "没有其他节点可放置模型,因此不显示放置预览。"
   },
   "limits": {
     "title": "限制",

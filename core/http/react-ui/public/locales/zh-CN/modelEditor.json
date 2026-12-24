@@ -109,6 +109,7 @@
       "options_prompt_cache_disk_critical_free_mib": "缓存临界可用空间 (MiB)",
       "options_mmproj_use_gpu": "视觉投影器使用 GPU",
       "options_backend_sampling_min_slots": "GPU 采样最少槽位",
+      "options_backend_sampling_greedy_max_slots": "GPU 采样最多槽位（贪心请求）",
       "options_grammar_engine": "语法引擎",
       "options_context_shift": "上下文平移",
       "options_cont_batching": "连续批处理",
@@ -208,6 +209,7 @@
             "options_localai_int8_dense_wide": "用于提示的更宽 int8 矩阵乘法",
             "options_localai_prefill_fusion": "融合的提示词内核",
             "options_localai_ext_hc_pre": "在 DGX Spark 和 Jetson Thor 上更快读取混合权重分开存放的 Qwen4 模型的提示词",
+            "options_localai_mxfp4_gb10": "GB10 实验性 MXFP4 解码",
             "options_localai_nvfp4_mmvq_geom": "在 DGX Spark 和 Jetson Thor 上更快回复 NVFP4 专家模型",
       "options_localai_ngram_auto": "没有草稿模型时从文本本身起草",
       "options_spec_adaptive": "自适应草稿长度（旧选项）",
@@ -223,6 +225,7 @@
         "direct_io": "直接 I/O"
       },
       "backend_sampling": {
+        "default": "默认",
         "off": "关",
         "auto": "自动",
         "on": "开"
@@ -499,7 +502,8 @@
     },
     "choiceHints": {
       "backend_sampling": {
-        "off": "在 CPU 上采样 token。不向文件写入任何内容。",
+        "default": "贪心请求单独运行时在 GPU 上采样 token，其他情况在 CPU 上采样。不向文件写入任何内容。",
+        "off": "始终在 CPU 上采样 token。",
         "auto": "当模型在 GPU 上运行且有多个并行请求，并且请求不需要语法约束或 logprobs 时，使用 GPU 采样。",
         "on": "在 GPU 上采样 token。并行请求多时更快。对使用语法约束、推理预算或 logprobs 的请求会自动关闭。"
       },
@@ -720,6 +724,7 @@
             "options_localai_int8_dense_wide": "128 个词元以上的提示批次：注意力输入投影（attn_qkv、attn_gate、attn_k、attn_v 和索引器投影）以及共享专家，从第 8 层起改用 localai_int8_dense 的 int8 矩阵乘法，而不是量化乘法。文件中 attn_qkv 和 attn_gate 为独立张量的模型获益最多，例如 Qwen4-35B-A3B 的公开 NVFP4 文件。这会改变数值输出：在 Qwen4-35B-A3B 上，相对默认输出的平均 KL 散度在 4K 上下文为 0.039，16K 为 0.053，首选词元相同的位置占 93.4% 和 93.4%，与在同一文本上仅改变批大小的结果相当（0.040 和 0.053）。在 DGX Spark（GB10）上，4096 词元的提示读取快 4.5%，16,384 词元的提示快 4.0%。默认关闭；开启后在所有 Ampere 及以上的 NVIDIA GPU 上运行。要求 localai_int8_dense 为开启，或在该 GPU 上为自动。",
             "options_localai_prefill_fusion": "NVIDIA GPU 上的提示词处理：一个内核完成多个计算图节点的工作，并直接写出下一次矩阵乘法所需的量化输入，因此跳过单独的量化步骤。输出与未融合时逐位相同；自动模式在 DGX Spark（GB10）和 Jetson Thor 上运行它，自测融合仅在该选项开启时运行。",
             "options_localai_ext_hc_pre": "对于超连接混合把 down 和 inject 权重存成两个张量的 Qwen4 模型(公开 NVFP4 文件的布局),读取提示词时:范数、两次矩阵乘法、门和流混合作为模型图构建器发出的一个操作运行,因此混合只读取一次数据流。输出与 llama.cpp 节点逐位相同。自动模式在 DGX Spark(GB10)和 Jetson Thor 上运行,4K 和 16K 词元的提示词分别快了 19% 和 5%,解码速度不变。开启会在所有 NVIDIA GPU 上运行。关闭则使用 llama.cpp 的节点。把 down 和 inject 权重放在一个张量里的文件不受此开关影响,它们沿用 hc_norm 开关的融合。",
+            "options_localai_mxfp4_gb10": "更改 NemoChonk Nano 95B-A7B 单个词元的专家投影求和顺序。 默认关闭。生成的文本可能会发生变化。",
             "options_localai_nvfp4_mmvq_geom": "专家以 NVFP4 存储的混合专家模型（Qwen4-35B-A3B 的公开 NVFP4 文件）逐个 token 的回复速度：一个 warp 读取专家矩阵的一行，而上游内核让两个或四个 warp 共享一个行块，因此权重读取更接近内存带宽。每一行的求和顺序保持不变，所以输出逐位相同（在 DGX Spark 和 Jetson Thor 上 logits 和贪心文本都相同）。自动模式在 DGX Spark (GB10) 和 Jetson Thor 上启用；在没有草稿模型的单流解码中，GB10 每轮快 3% 到 4%，Thor 每轮快 19%；使用 MTP 草稿时，GB10 快 3% 到 5%，Thor 快 2% 到 8%。超过 2048 列的行仍使用上游内核。开启会在所有 NVIDIA GPU 上运行。关闭则运行上游内核。除非开启此选项，RTX 5090 保持使用上游内核。",
       "options_localai_ngram_auto": "没有草稿模型也没有 MTP 时，服务器直接从文本本身提出候选词元：它复制当前词语上一次出现之后的内容，模型会校验每个候选词元，因此输出不变。它会测量起草的代价，并在不划算的地方停止，所以部分从磁盘运行的模型不会受损。在 GB10 上用 Qwen3-8B、1 路并发时，重复输入内容的回答（代码修改、引用）快了 2.7 到 5.4 倍；其他文本与不开启时的速度相差在 1% 以内。设置了 spec_type: none 的模型永远不会得到这种起草，即使此开关打开。关闭则保持 llama.cpp 的行为：没有草稿模型就不起草。"
     },
@@ -759,6 +764,7 @@
             "options_localai_int8_dense_wide": "长提示读取更快。输出略有变化。默认关闭；选择“最大”时开启。",
             "options_localai_prefill_fusion": "在 NVIDIA GPU 上处理提示词可能稍快，输出保持不变。自动模式在 DGX Spark 和 Jetson Thor 上使用它。",
             "options_localai_ext_hc_pre": "混合权重分开存放的 Qwen4 提示词在 DGX Spark 和 Jetson Thor 上读取更快,结果不变。自动模式只在这些设备上使用。",
+            "options_localai_mxfp4_gb10": "默认关闭。生成的文本可能会发生变化。",
             "options_localai_nvfp4_mmvq_geom": "使用 NVFP4 专家的 Qwen4 模型在 DGX Spark 和 Jetson Thor 上回复更快。结果不变。自动模式只在这些设备上使用。",
       "options_localai_ngram_auto": "重复提示词内容的回答（如代码修改和引用）出得更快；其他回答不会变慢。",
       "options_fit_stream": "模型无法放入系统内存时的处理方式。自动仅在模型无法放入内存时，才从 SSD 读取专家。开始终从 SSD 读取专家。关拒绝加载这样的模型并给出明确的错误，而不是从 SSD 读取。整个实例的默认值是环境变量 LOCALAI_FIT_STREAM，本设置优先于它。流式加载只从 SSD 读取，从不写入。"

@@ -42,7 +42,7 @@ index 000000000..9f879d30b
 +    return on;
 +}
 diff --git a/ggml/src/ggml-cuda/mmq.cu b/ggml/src/ggml-cuda/mmq.cu
-index 988b2ee04..1d372fee8 100644
+index 316a1c0b9..d320a270e 100644
 --- a/ggml/src/ggml-cuda/mmq.cu
 +++ b/ggml/src/ggml-cuda/mmq.cu
 @@ -1,6 +1,7 @@
@@ -53,9 +53,9 @@ index 988b2ee04..1d372fee8 100644
  #include "quantize.cuh"
  #include "mmid.cuh"
  
-@@ -508,6 +509,9 @@ bool ggml_cuda_should_use_mmq(enum ggml_type type, int cc, int64_t ne11, int64_t
-                 case GGML_TYPE_Q2_K:
-                     return ne11 <= 128;
+@@ -517,6 +518,9 @@ bool ggml_cuda_should_use_mmq(enum ggml_type type, int cc, int64_t ne11, int64_t
+             //     so it's only faster for sufficiently small batch sizes:
+             switch (type) {
                  case GGML_TYPE_Q6_K:
 +                    if (GGML_CUDA_CC_IS_RDNA3_5(cc) && localai_rdna35_q6k_mmq()) { // LocalAI: patch 0040
 +                        return ne11 <= 512;

@@ -9,7 +9,7 @@ description: |
 
     * github-hosted runners run on Azure, so they default to the
       Azure-hosted Ubuntu mirror (lowest latency, same VPC).
-    * self-hosted runners (arc-runner-set, bigger-runner, ...) typically
+    * self-hosted runners (bigger-runner, ...) typically
       cannot route to azure.archive.ubuntu.com, so they default to the
       kernel.org mirror, which is publicly reachable from anywhere.
 

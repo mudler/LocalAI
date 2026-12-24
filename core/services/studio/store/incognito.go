@@ -341,6 +341,22 @@ func (s *Incognito) TruncateEntries(ctx context.Context, principal, chatID strin
 	return s.pick(chatID).TruncateEntries(ctx, principal, chatID, keep)
 }
 
+func (s *Incognito) PutTrace(ctx context.Context, principal, chatID string, t session.TurnTrace) error {
+	return s.pick(chatID).PutTrace(ctx, principal, chatID, t)
+}
+
+func (s *Incognito) TurnTrace(ctx context.Context, principal, chatID string, turn int) (session.TurnTrace, bool, error) {
+	return s.pick(chatID).TurnTrace(ctx, principal, chatID, turn)
+}
+
+func (s *Incognito) DropTraces(ctx context.Context, principal, chatID string) error {
+	return s.pick(chatID).DropTraces(ctx, principal, chatID)
+}
+
+func (s *Incognito) TraceTurns(ctx context.Context, principal, chatID string) ([]int, error) {
+	return s.pick(chatID).TraceTurns(ctx, principal, chatID)
+}
+
 func (s *Incognito) ClaimTurn(ctx context.Context, principal, chatID, runID string) error {
 	return s.pick(chatID).ClaimTurn(ctx, principal, chatID, runID)
 }

@@ -16,12 +16,11 @@ import ProxyVisionSwitch from '../components/ProxyVisionSwitch'
 import { FormContextProvider } from '../contexts/FormContext'
 import TemplateSelector from '../components/TemplateSelector'
 import { ModelFailoverStatus } from '../components/FailoverChainStatus'
-// eslint-disable-next-line no-unused-vars
-import PlacementSection from '../components/models/placement/PlacementSection'
+import { isRemoteModel } from '../utils/sound'
 // eslint-disable-next-line no-unused-vars
 import EngineRuntimeSection from '../components/models/engine/EngineRuntimeSection'
 import { watchLoadedModel } from '../hooks/useLoadedModel'
-import { useEngineForBackend } from '../hooks/useEngineSettings'
+import { useEngineForBackend, useEngineSchema } from '../hooks/useEngineSettings'
 import { useAuth } from '../context/AuthContext'
 import MODEL_TEMPLATES from '../utils/modelTemplates'
 import { useTranslation } from 'react-i18next'
@@ -124,7 +123,7 @@ export default function ModelEditor() {
   const [saving, setSaving] = useState(false)
   const [activeSection, setActiveSection] = useState(null)
   const [tabSwitchWarning, setTabSwitchWarning] = useState(false)
-  // Keys the Placement section unset. A patch only merges what it is given, so
+  // Keys cleared by Runtime tuning. A patch only merges what it is given, so
   // an unset key has to be sent as null for the file to lose it.
   const [clearedPaths, setClearedPaths] = useState(new Set())
   // False while a Runtime tuning field holds text that does not validate.
@@ -141,7 +140,7 @@ export default function ModelEditor() {
   }, [])
 
   const vramEstimate = useVramEstimate({
-    model: name,
+    model: isRemoteModel(values) ? undefined : name,
     contextSize: values['context_size'],
     gpuLayers: values['gpu_layers'],
   })
@@ -202,12 +201,25 @@ export default function ModelEditor() {
     setActiveFieldPaths(new Set(Object.keys(flat)))
   }, [loadedConfig, leafPaths])
 
+  // Runtime tuning is drawn for a saved model whose backend an engine of the
+  // server serves (GET /api/engines?backend=).
+  const runtimeEngine = useEngineForBackend(values['backend'], !isCreateMode).engine
+  const showRuntime = !isCreateMode && Boolean(runtimeEngine)
+  const runtimeState = useEngineSchema(runtimeEngine?.id)
+  // Filter the form and field browser only. Saving and YAML still use all keys,
+  // and the ordinary controls remain available if the engine schema fails.
+  const formFields = useMemo(() => {
+    if (!showRuntime || !runtimeState.schema) return fields
+    const keys = new Set(runtimeState.schema.items.map(item => item.key))
+    return fields.filter(({ path }) => !(['context_size', 'gpu_layers'].includes(path) && keys.has(path)))
+  }, [fields, showRuntime, runtimeState.schema])
+
   // Build field lookup
   const fieldsByPath = useMemo(() => {
     const map = {}
-    for (const f of fields) map[f.path] = f
+    for (const f of formFields) map[f.path] = f
     return map
-  }, [fields])
+  }, [formFields])
 
   // Sections with active fields
   const activeSections = useMemo(() => {
@@ -238,12 +250,9 @@ export default function ModelEditor() {
     return result
   }, [activeFieldPaths, fieldsByPath, isCreateMode])
 
-  // Default to first active section
-  useEffect(() => {
-    if (!activeSection && activeSections.length > 0) {
-      setActiveSection(activeSections[0].id)
-    }
-  }, [activeSection, activeSections])
+  const railSections = useMemo(() => showRuntime
+    ? [{ id: 'runtime' }, ...activeSections]
+    : activeSections, [showRuntime, activeSections])
 
   // Scroll tracking — the editor used to have its own overflow:auto pane
   // and listened to that container's scroll; the pane has been removed so
@@ -255,20 +264,21 @@ export default function ModelEditor() {
     if (tab !== 'interactive') return
     const onScroll = () => {
       const anchorY = 80 // viewport px below which a section is "active"
-      let closest = activeSections[0]?.id
+      let closest = railSections[0]?.id
       let closestDist = Infinity
-      for (const s of activeSections) {
+      for (const s of railSections) {
         const el = sectionRefs.current[s.id]
         if (el) {
           const dist = Math.abs(el.getBoundingClientRect().top - anchorY)
           if (dist < closestDist) { closestDist = dist; closest = s.id }
         }
       }
-      if (closest) setActiveSection(closest)
+      setActiveSection(closest ?? null)
     }
+    onScroll()
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => window.removeEventListener('scroll', onScroll)
-  }, [activeSections, configLoading, metaLoading, tab])
+  }, [railSections, configLoading, metaLoading, tab])
 
   const scrollTo = (id) => {
     setActiveSection(id)
@@ -287,10 +297,6 @@ export default function ModelEditor() {
   }, [isCreateMode, yamlText, savedYamlText])
 
   const isDirty = tab === 'interactive' ? interactiveDirty : yamlDirty
-  // Runtime tuning is drawn for a saved model whose backend an engine of the
-  // server serves (GET /api/engines?backend=).
-  const runtimeEngine = useEngineForBackend(values['backend'], !isCreateMode).engine
-  const showRuntime = !isCreateMode && Boolean(runtimeEngine)
   const blockedByRuntime = tab === 'interactive' && showRuntime && !runtimeValid
 
   const vramAnnotation = useMemo(() => {
@@ -495,8 +501,8 @@ export default function ModelEditor() {
     })
   }
 
-  // The Placement section sets a key or, with undefined, unsets it.
-  const handlePlacementChange = (path, val) => {
+  // Runtime tuning sets a key or, with undefined, unsets it.
+  const handleRuntimeChange = (path, val) => {
     if (val === undefined) {
       setActiveFieldPaths(prev => { const next = new Set(prev); next.delete(path); return next })
       setValues(prev => { const next = { ...prev }; delete next[path]; return next })
@@ -671,7 +677,7 @@ export default function ModelEditor() {
           {/* Field browser */}
           <div className="me-pad">
             <FieldBrowser
-              fields={fields}
+              fields={formFields}
               activeFieldPaths={activeFieldPaths}
               onAddField={handleAddField}
             />
@@ -684,16 +690,6 @@ export default function ModelEditor() {
           <div className="set-layout">
             {/* Sidebar — sticks to the top of the viewport as the body scrolls. */}
             <nav className="set-rail">
-              {!isCreateMode && (
-                <button
-                  onClick={() => scrollTo('placement')}
-                  className={`set-rail__item${activeSection === 'placement' ? ' set-rail__item--on' : ''}`}
-                  data-testid="rail-placement"
-                >
-                  <Icon name="cpu" className="set-rail__icon" />
-                  {tModels('placement.title')}
-                </button>
-              )}
               {showRuntime && (
                 <button
                   onClick={() => scrollTo('runtime')}
@@ -717,7 +713,7 @@ export default function ModelEditor() {
                   </span>
                 </button>
               ))}
-              {activeSections.length === 0 && (
+              {!showRuntime && activeSections.length === 0 && (
                 <div className="text-note pad-sm">
                   {t('forms.empty.nav')}
                 </div>
@@ -728,33 +724,16 @@ export default function ModelEditor() {
             <div
               className="me-body"
             >
-              {!isCreateMode && (
-                <div ref={el => { sectionRefs.current.placement = el }} className="mb-xl">
-                  <div className="card pad-md" data-testid="editor-placement">
-                    <PlacementSection
-                      model={name}
-                      values={{
-                        gpu_layers: values['gpu_layers'],
-                        tensor_split: values['tensor_split'],
-                        main_gpu: values['main_gpu'],
-                        context_size: values['context_size'],
-                        options: values['options'],
-                        backend: values['backend'],
-                      }}
-                      onChange={handlePlacementChange}
-                    />
-                  </div>
-                </div>
-              )}
-
               {showRuntime && (
                 <div ref={el => { sectionRefs.current.runtime = el }} className="mb-xl">
                   <div className="card pad-md" data-testid="editor-runtime">
                     <EngineRuntimeSection
                       engine={runtimeEngine}
+                      state={runtimeState}
+                      contextAnnotation={vramAnnotation}
                       model={name}
                       values={values}
-                      onChange={handlePlacementChange}
+                      onChange={handleRuntimeChange}
                       readOnly={!isAdmin}
                       onValidity={setRuntimeValid}
                       onOpenYaml={() => {
@@ -766,7 +745,7 @@ export default function ModelEditor() {
                 </div>
               )}
 
-              {activeSections.length === 0 && (
+              {!showRuntime && activeSections.length === 0 && (
                 // .loading-center is a flex row, which set the icon, the title and
                 // the text side by side with no gap; this is a stacked empty state.
                 <EmptyState

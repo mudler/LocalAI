@@ -58,11 +58,11 @@ localai_ext_hooks() {
 
 # the hooks of the test cases: not applied by prepare.sh, like the test diffs of the patches (apply-hooks.sh --tests)
 localai_ext_test_hooks() {
-    hook tests/test-backend-ops.cpp before \
-        'static std::vector<std::unique_ptr<test_case>> make_test_cases_eval() {' \
+    hook tests/test-backend-ops/other.cpp before \
+        'void add_eval_cases_other(std::vector<std::unique_ptr<test_case>> & test_cases) {' \
         '#include "localai-ext-test-cases.inc" // LocalAI ext:'
-    hook tests/test-backend-ops.cpp after \
-        '    std::default_random_engine rng(0);' \
+    hook tests/test-backend-ops/other.cpp after \
+        'void add_eval_cases_other(std::vector<std::unique_ptr<test_case>> & test_cases) {' \
         '    localai_ext_register_tests(test_cases); // LocalAI ext:'
 }
 
@@ -79,5 +79,5 @@ builder/localai-ext-builder.h src/models/localai-ext-builder.h
 
 # the test cases, copied with --tests
 LOCALAI_EXT_TEST_FILES='
-tests/localai-ext-test-cases.inc tests/localai-ext-test-cases.inc
+tests/localai-ext-test-cases.inc tests/test-backend-ops/localai-ext-test-cases.inc
 '

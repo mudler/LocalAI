@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Author: Ettore Di Giacinto <mudler@localai.io>
 //
-// test-backend-ops cases of the LocalAI ggml extension. prepare.sh copies this file next to test-backend-ops.cpp, which
-// includes it at file scope (the classes and localai_ext_register_tests) and calls the registration in its eval list.
+// test-backend-ops cases of the LocalAI ggml extension. apply-hooks.sh --tests copies this file next to tests/test-backend-ops/other.cpp, which
+// includes it at file scope (the classes and localai_ext_register_tests) and calls the registration at the start of its eval cases.
 //
 //   LOCALAI_HC_PRE         the op against the CPU reference (NMSE)
 //   LOCALAI_HC_PRE_EXACT   the op and the upstream nodes it replaces in one graph, on the same backend: every value must
 //                          have the same bits. The upstream copy has a second reader of the norm output, so that the older
 //                          fusion patches (0097, 0116, 0117) leave it alone.
 
-#include "../ggml/src/localai-ext/localai-ext-ops.h"
+#include "../../ggml/src/localai-ext/localai-ext-ops.h"
 
 struct test_localai_hc_pre : public test_case {
     const int64_t   n_embd;
@@ -39,6 +39,7 @@ struct test_localai_hc_pre : public test_case {
     }
 
     bool run_whole_graph() override { return true; }
+    test_group group(ggml_tensor *) override { return TEST_GROUP_OTHER; } // registered from other.cpp
 
     // exact: the output holds the node first, then the upstream nodes. The test fails when one value differs in its bits.
     double err(const float * a, const float * b, size_t n) override {

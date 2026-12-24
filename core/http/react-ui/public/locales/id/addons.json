@@ -168,7 +168,7 @@
     "browse": "Browse add-ons",
     "builtinDetail": "Add-on ini disertakan bersama LocalAI.",
     "close": "Close",
-    "limitBody": "Bilah sisi menampilkan maksimal delapan add-on yang disematkan. Lepaskan sematan salah satu terlebih dahulu.",
+    "limitBody": "Anda dapat menyematkan paling banyak delapan add-on. Lepas satu terlebih dahulu.",
     "limitTitle": "Delapan add-on disematkan",
     "moveEarlier": "Geser {{name}} ke atas",
     "moveLater": "Geser {{name}} ke bawah",
@@ -182,7 +182,10 @@
       "starting": "starting"
     },
     "stopped": "Nonaktif",
-    "unpin": "Lepas sematan {{name}}"
+    "unpin": "Lepas sematan {{name}}",
+    "adminLimitTitle": "Delapan add-on disematkan untuk semua orang",
+    "adminLimitBody": "Paling banyak delapan add-on dapat disematkan untuk semua orang. Lepas satu terlebih dahulu.",
+    "pinFailed": "Tidak dapat mengubah sematan bilah sisi: {{message}}"
   },
   "errors": {
     "auth": "Anda sudah keluar. Masuk lagi.",
@@ -870,7 +873,9 @@
     "setUpNamed": "Siapkan {{name}}",
     "review": "Tinjau",
     "reviewNamed": "Tinjau {{name}}",
-    "updateTo": "Perbarui ke {{version}}"
+    "updateTo": "Perbarui ke {{version}}",
+    "pinForAll": "Sematkan untuk semua orang",
+    "unpinForAll": "Lepas sematan untuk semua orang"
   },
   "preview": {
     "screenshots": "Screenshots",

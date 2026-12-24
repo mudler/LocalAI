@@ -400,7 +400,8 @@
         "group": "grup",
         "page": "halaman",
         "chat": "chat",
-        "url": "tautan"
+        "url": "tautan",
+        "addon": "add-on"
       },
       "add": {
         "page": "Halaman",

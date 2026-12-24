@@ -327,8 +327,28 @@ type Store interface {
 
 	// TruncateEntries removes the transcript entries after seq keep, so the
 	// next entry gets Seq keep+1. It is for regenerate and edit-and-resend;
-	// the caller holds the turn claim.
+	// the caller holds the turn claim. It also removes the traces from the
+	// first turn that loses an entry, or all of them when no entry is left,
+	// and keeps the highest turn among the removed entries as the floor of the
+	// chat's traces. The floor never goes down, and the chat's turn count is
+	// raised to it, so that no later turn takes the number of a removed one.
 	TruncateEntries(ctx context.Context, principal, chatID string, keep int64) error
+
+	// PutTrace keeps what a turn sent to the model, replacing the record of
+	// that turn. A turn at or below the floor of TruncateEntries is not kept,
+	// with no error: a report that arrives late, also from another process,
+	// does not bring a removed turn back.
+	PutTrace(ctx context.Context, principal, chatID string, t session.TurnTrace) error
+	// TurnTrace returns the record of one turn, and false when there is none
+	// that can be read.
+	TurnTrace(ctx context.Context, principal, chatID string, turn int) (session.TurnTrace, bool, error)
+	// DropTraces removes all the records of the chat and keeps none that
+	// PutTrace is given afterwards. It is for a sub-agent whose parent chat,
+	// or the parent's turn that started it, is removed.
+	DropTraces(ctx context.Context, principal, chatID string) error
+	// TraceTurns lists the turns that have a record, in order, so that a caller
+	// can read a large trace one turn at a time.
+	TraceTurns(ctx context.Context, principal, chatID string) ([]int, error)
 
 	// ClaimTurn gives runID the right to run a turn on the chat.
 	ClaimTurn(ctx context.Context, principal, chatID, runID string) error

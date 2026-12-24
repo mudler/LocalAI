@@ -22,7 +22,7 @@ PATCHES.md for the KL divergence. The patch report of 0090 gets a row
 localai_int8_dense_wide. test-int8-dense gets cases for the new names.
 
 diff --git a/ggml/src/ggml-cuda/localai-int8-dense-policy.cuh b/ggml/src/ggml-cuda/localai-int8-dense-policy.cuh
-index f85245e..43d42a8 100644
+index f85245e18..4fc45be43 100644
 --- a/ggml/src/ggml-cuda/localai-int8-dense-policy.cuh
 +++ b/ggml/src/ggml-cuda/localai-int8-dense-policy.cuh
 @@ -36,3 +36,29 @@ static int localai_int8_dense_first_layer() {
@@ -56,7 +56,7 @@ index f85245e..43d42a8 100644
 +    return localai_int8_dense_wide_mask() != 0 && localai_int8_dense_mode() != 0 && GGML_CUDA_CC_IS_NVIDIA(cc) && cc >= GGML_CUDA_CC_AMPERE;
 +}
 diff --git a/ggml/src/ggml-cuda/localai-int8-dense.cuh b/ggml/src/ggml-cuda/localai-int8-dense.cuh
-index 0dca765..d962b2e 100644
+index 0dca76543..318bc2edf 100644
 --- a/ggml/src/ggml-cuda/localai-int8-dense.cuh
 +++ b/ggml/src/ggml-cuda/localai-int8-dense.cuh
 @@ -167,17 +167,29 @@ static void localai_int8_dense_forget(const void * base, const size_t size) {
@@ -110,10 +110,10 @@ index 0dca765..d962b2e 100644
      }
  
 diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
-index 129a7be..6ab563d 100644
+index 08b5d1758..7bc2a050f 100644
 --- a/ggml/src/ggml-cuda/localai-patch-report.cu
 +++ b/ggml/src/ggml-cuda/localai-patch-report.cu
-@@ -166,6 +166,10 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
+@@ -165,6 +165,10 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
              localai_report_switch(out, first, "localai_int8_dense",
                  !GGML_CUDA_CC_IS_NVIDIA(cc) ? "not_used" : localai_int8_dense_enabled(cc) ? "on" : "off");
  
@@ -121,6 +121,6 @@ index 129a7be..6ab563d 100644
 +            localai_report_switch(out, first, "localai_int8_dense_wide",
 +                !GGML_CUDA_CC_IS_NVIDIA(cc) ? "not_used" : localai_int8_dense_wide_enabled(cc) ? "on" : "off");
 +
-             // 0109: device policy. Each prefill also has to match the graph and layout.
-             localai_report_switch(out, first, "localai_direct_pack",
-                 !localai_direct_pack::supported(id) ? "not_used" : localai_direct_pack::enabled(id) ? "on" : "off");
+             // 0134: the prefill framework; the exact fusions it runs on this GPU (planned/fired counts once a graph ran)
+             {
+                 std::string detail;

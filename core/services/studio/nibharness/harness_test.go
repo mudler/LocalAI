@@ -64,12 +64,18 @@ func TestNibharness(t *testing.T) {
 }
 
 func start(llm *recordingLLM, env session.HarnessEnv, tweak ...func(*nibharness.Model)) session.HarnessSession {
-	ctxTokens := max(llm.contextTokens, 0)
+	return startLLM(llm, env, append([]func(*nibharness.Model){func(m *nibharness.Model) {
+		m.ContextTokens = max(llm.contextTokens, 0)
+	}}, tweak...)...)
+}
+
+// startLLM is start for a stub that is not a plain recordingLLM.
+func startLLM(llm cogito.LLM, env session.HarnessEnv, tweak ...func(*nibharness.Model)) session.HarnessSession {
 	h := nibharness.New(nibharness.Config{
 		LLM: func(a workspace.Actor) (nibharness.Model, error) {
 			defer GinkgoRecover()
 			Expect(a.Principal).To(Equal("alice"), "LLM asked for actor %+v", a)
-			m := nibharness.Model{LLM: llm, Name: "host-model", ContextTokens: ctxTokens}
+			m := nibharness.Model{LLM: llm, Name: "host-model"}
 			for _, f := range tweak {
 				f(&m)
 			}

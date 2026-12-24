@@ -11,6 +11,7 @@ import (
 	"github.com/mudler/LocalAI/core/privacy"
 	"github.com/mudler/LocalAI/core/services/studio/session"
 	"github.com/mudler/LocalAI/core/services/studio/store"
+	"github.com/mudler/LocalAI/core/services/studio/store/storetest"
 )
 
 var _ = Describe("Incognito", func() {
@@ -73,6 +74,16 @@ var _ = Describe("Incognito", func() {
 		Expect(st.CreateChat(ctx, chat("c", "p"))).To(Succeed())
 		Expect(incog.Idle(time.Now().Add(-time.Minute))).To(BeEmpty())
 		Expect(incog.Idle(time.Now().Add(time.Minute))).To(ConsistOf(store.IdleChat{Principal: "alice", ID: "p"}))
+	})
+
+	It("keeps the trace of an incognito chat out of the server's store", func() {
+		Expect(st.CreateChat(privacy.WithLevel(ctx, privacy.MemoryOff), chat("p", ""))).To(Succeed())
+		// The server's store has a chat of the same id: a write that went there
+		// would succeed and be seen.
+		Expect(persistent.CreateChat(ctx, chat("p", ""))).To(Succeed())
+		Expect(st.PutTrace(ctx, "alice", "p", session.TurnTrace{Turn: 1})).To(Succeed())
+		Expect(storetest.Traces(ctx, st, "alice", "p")).To(HaveLen(1))
+		Expect(storetest.Traces(ctx, persistent, "alice", "p")).To(BeEmpty())
 	})
 
 	It("never resumes an incognito chat by itself", func() {

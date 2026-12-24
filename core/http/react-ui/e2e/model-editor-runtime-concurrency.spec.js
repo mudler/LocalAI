@@ -98,7 +98,7 @@ test.describe('Runtime tuning: concurrency', () => {
     await tier(page, 'concurrencyDefault').click()
     await expect(field(page, 'cache_type_k')).toHaveValue('')
     await expect(field(page, 'options-parallel')).toHaveValue('')
-    await expect(page.getByTestId('rt-backend-sampling')).toHaveValue('off')
+    await expect(page.getByTestId('rt-backend-sampling')).toHaveValue('default')
   })
 
   test('a 6 GiB card is too small for the stream setups, a 16 GiB one is not', async ({ page }) => {
@@ -138,7 +138,7 @@ test.describe('Runtime tuning: concurrency', () => {
     await expect(tier(page, 'streams32')).toBeDisabled()
     await expect(page.getByTestId('rt-conc-mem-streams32')).toHaveText('Not offered here')
     await tier(page, 'streams16').click()
-    await expect(page.getByTestId('rt-backend-sampling')).toHaveValue('off')
+    await expect(page.getByTestId('rt-backend-sampling')).toHaveValue('default')
   })
 
   test('the person overrides the detected type, and the choice is kept', async ({ page }) => {

@@ -328,6 +328,10 @@ type Deps struct {
 	// name, a shortcut, a schedule) to a user who did not choose. Read at each
 	// turn, so a change applies at once. Nil: on.
 	SuggestionsDefault func() bool
+	// TraceCapture says whether to keep what the chats send to the model
+	// (setting chat_trace_capture). It is read at each model request. Nil:
+	// nothing is kept.
+	TraceCapture func() bool
 	// EgressSettings returns the administrator's limits of the Sandbox
 	// network (chats_egress_*), read at each check. Nil: the ceiling is off and
 	// no command reaches the network.
@@ -497,6 +501,10 @@ type Service struct {
 	addonViews addonRunViews
 	// incognito holds the incognito chats and their privacy levels.
 	incognito *store.Incognito
+	// traces holds one lock per chat for the writes of its trace. Per instance
+	// by design: one process runs a chat's turn and so sends its reports, and
+	// the store itself refuses a report of a removed turn.
+	traces sync.Map // chat ID to *chatTrace
 	// builtins holds the built-in chat tools an add-on may replace.
 	builtins *builtins.Registry
 	// access holds the grants of the running connector turns and the recent
@@ -808,7 +816,8 @@ func New(d Deps) (*Service, error) {
 	// A chat mounts the shared folders of its owner at /workspace/shared-<name>.
 	mgr, err := session.New(session.Options{Store: d.Store, Workspace: d.Files.Store(), Harness: h, StateDir: d.StateDir, Inputs: s.inputs, ChatTools: s.chatTools,
 		CheckTools: s.checkToolBudget,
-		Shared:     s.shared.Roots, Resolve: s.resolveAccess, ProductScope: s.productScope, Logger: log})
+		Trace:      s.recordTrace, Tracing: s.tracing,
+		Shared: s.shared.Roots, Resolve: s.resolveAccess, ProductScope: s.productScope, Logger: log})
 	if err != nil {
 		return nil, err
 	}
@@ -2572,6 +2581,10 @@ func (s *Service) Delete(ctx context.Context, user, conv string) error {
 	// The jobs end at once, on the nodes the stubs name; the sweep of each
 	// node is the backstop for one that cannot be reached.
 	s.endChatJobs(ctx, rec)
+	// Before the chat goes: a failure leaves it to be deleted again.
+	if err := s.dropSubAgentTraces(ctx, p, conv, everyChat); err != nil {
+		return err
+	}
 	// A delete is the person's action: it needs no access of the chat, so a
 	// chat whose agent folder is missing can still be deleted.
 	if err := s.mgr.Delete(ctx, userChatActor(p, conv), conv); err != nil {
@@ -2581,6 +2594,7 @@ func (s *Service) Delete(ctx context.Context, user, conv string) error {
 		s.loops.forgetChat(ctx, p, conv)
 	}
 	s.access.forget(conv)
+	s.traces.Delete(conv)
 	return nil
 }
 
