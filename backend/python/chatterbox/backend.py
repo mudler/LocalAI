@@ -177,12 +177,26 @@ class BackendServicer(backend_pb2_grpc.BackendServicer):
             self.AudioPath = os.path.join(modelFileBase, request.AudioPath)
         try:
             print("Preparing models, please wait", file=sys.stderr)
+            # Load from the weights already on disk when the model was downloaded
+            # to a local directory (ModelFile points at it). from_pretrained()
+            # always downloads from Hugging Face and ignores those weights, so a
+            # machine with the checkpoint locally would download it a second time.
+            ckpt_dir = None
+            model_file = (getattr(request, "ModelFile", "") or "").strip()
+            if model_file and os.path.isdir(model_file):
+                ckpt_dir = model_file
             if "multilingual" in self.options:
                 # remove key from options
                 del self.options["multilingual"]
-                self.model = ChatterboxMultilingualTTS.from_pretrained(device=device)
+                if ckpt_dir is not None:
+                    self.model = ChatterboxMultilingualTTS.from_local(ckpt_dir, device)
+                else:
+                    self.model = ChatterboxMultilingualTTS.from_pretrained(device=device)
             else:
-                self.model = ChatterboxTTS.from_pretrained(device=device)
+                if ckpt_dir is not None:
+                    self.model = ChatterboxTTS.from_local(ckpt_dir, device)
+                else:
+                    self.model = ChatterboxTTS.from_pretrained(device=device)
         except Exception as err:
             return backend_pb2.Result(success=False, message=f"Unexpected {err=}, {type(err)=}")
         # Implement your logic here for the LoadModel service
