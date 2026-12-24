@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 
 	functions "github.com/mudler/LocalAI/pkg/functions"
+	"github.com/mudler/LocalAI/pkg/grpc/proto"
 )
 
 // APIError provides error information returned by the OpenAI API.
@@ -131,6 +132,11 @@ type Choice struct {
 	Delta        *Message  `json:"delta,omitempty"`
 	Text         string    `json:"text,omitempty"`
 	Logprobs     *Logprobs `json:"logprobs,omitempty"`
+
+	// ChatDeltas holds what the C++ autoparser delivered for the completion
+	// this choice came from. With n > 1 every completion has its own, and the
+	// non-streaming chat endpoint needs them per choice. Never serialized.
+	ChatDeltas []*proto.ChatDelta `json:"-"`
 }
 
 type Logprobs struct {
