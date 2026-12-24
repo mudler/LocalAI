@@ -24,6 +24,9 @@ func WireSettings(c config.PromptCacheConfig, authOn bool, users int) workerctl.
 		Shared:          c.Shared,
 		LowFreeMiB:      c.LowFreeMiB,
 		CriticalFreeMiB: c.CriticalFreeMiB,
+		ReclaimOff:      c.ReclaimDisabled,
+		ReclaimDryRun:   c.ReclaimDryRun,
+		ReclaimModels:   c.ReclaimModels,
 		AuthOn:          authOn,
 		Users:           users,
 	}
@@ -49,5 +52,8 @@ func ConfigOf(s workerctl.PromptCacheSettings) config.PromptCacheConfig {
 	c.Shared = s.Shared
 	c.LowFreeMiB = s.LowFreeMiB
 	c.CriticalFreeMiB = s.CriticalFreeMiB
+	c.ReclaimDisabled = s.ReclaimOff
+	c.ReclaimDryRun = s.ReclaimDryRun
+	c.ReclaimModels = s.ReclaimModels
 	return c
 }

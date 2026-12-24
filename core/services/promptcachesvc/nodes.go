@@ -17,6 +17,10 @@ type NodeReport struct {
 	OffReason string `json:"off_reason,omitempty"`
 	// Error says why the node gave no usage (offline, no answer).
 	Error string `json:"error,omitempty"`
+	// CanReclaim is true for the node that answers in single mode: an
+	// administrator can run its reclaimer from the server (see
+	// Node.ReclaimNow). A worker runs its own, on its own schedule.
+	CanReclaim bool `json:"can_reclaim,omitempty"`
 	pc.NodeUsage
 }
 
@@ -52,5 +56,5 @@ func (l Local) Usage(ctx context.Context) ([]NodeReport, error) {
 	if err != nil {
 		return nil, err
 	}
-	return []NodeReport{{Node: LocalNodeName, Enabled: l.Node.Enabled(), OffReason: l.Node.OffReason(), NodeUsage: u}}, nil
+	return []NodeReport{{Node: LocalNodeName, Enabled: l.Node.Enabled(), OffReason: l.Node.OffReason(), CanReclaim: l.Node.Enabled(), NodeUsage: u}}, nil
 }

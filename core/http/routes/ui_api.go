@@ -2086,6 +2086,7 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 	// their own cached prompts.
 	app.GET("/api/prompt-cache", localai.PromptCacheStatusEndpoint(applicationInstance), adminMiddleware)
 	app.POST("/api/prompt-cache/clear", localai.PromptCacheClearEndpoint(applicationInstance), adminMiddleware)
+	app.POST("/api/prompt-cache/reclaim", localai.PromptCacheReclaimEndpoint(applicationInstance), adminMiddleware)
 	app.DELETE("/api/prompt-cache/mine", localai.PromptCacheClearMineEndpoint(applicationInstance))
 
 	// Branding / whitelabeling. The read endpoint and the asset server are

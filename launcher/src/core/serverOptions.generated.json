@@ -2240,6 +2240,39 @@
     "runtimeKey": "prompt_cache_disk_min_tokens"
   },
   {
+    "flag": "prompt-cache-disk-reclaim",
+    "env": [
+      "LOCALAI_PROMPT_CACHE_DISK_RECLAIM"
+    ],
+    "type": "bool",
+    "default": "true",
+    "group": "models",
+    "help": "When the free disk space falls under the low mark of the disk prompt cache, free space that LocalAI owns before the cache pauses: staging leftovers, then cache entries, then previous backend builds. Never deletes a loaded or pinned model",
+    "runtimeKey": "prompt_cache_disk_reclaim"
+  },
+  {
+    "flag": "prompt-cache-disk-reclaim-dry-run",
+    "env": [
+      "LOCALAI_PROMPT_CACHE_DISK_RECLAIM_DRY_RUN"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "models",
+    "help": "Make the automatic disk space reclaimer only log what it would delete",
+    "runtimeKey": "prompt_cache_disk_reclaim_dry_run"
+  },
+  {
+    "flag": "prompt-cache-disk-reclaim-models",
+    "env": [
+      "LOCALAI_PROMPT_CACHE_DISK_RECLAIM_MODELS"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "models",
+    "help": "Let the disk space reclaimer delete the least recently used models that are not loaded, pinned or busy, as the last step. Off by default: a model is expensive to download again",
+    "runtimeKey": "prompt_cache_disk_reclaim_models"
+  },
+  {
     "flag": "prompt-cache-disk-shared",
     "env": [
       "LOCALAI_PROMPT_CACHE_DISK_SHARED"

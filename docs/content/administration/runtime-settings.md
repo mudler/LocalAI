@@ -114,6 +114,7 @@ The `llama-cpp` backend can keep the prompt cache of long prompts on disk, per u
 - **Keep entries for** (`prompt_cache_disk_ttl`): time to keep an entry after its last use (default: `168h`)
 - **Share the cache between users** (`prompt_cache_disk_shared`): one cache for all users (default: off)
 - **Size cap** (`prompt_cache_disk_max_size_mib`), **Quota per user** (`prompt_cache_disk_user_quota_mib`), **Shortest prompt kept** (`prompt_cache_disk_min_tokens`), **Low free space** (`prompt_cache_disk_low_free_mib`) and **Critical free space** (`prompt_cache_disk_critical_free_mib`): advanced limits. `0` is automatic for the size, the quota and the marks; `-1` is no quota
+- **Free space before pausing** (`prompt_cache_disk_reclaim`, default on), **Only log what it would delete** (`prompt_cache_disk_reclaim_dry_run`, default off) and **Also delete idle models** (`prompt_cache_disk_reclaim_models`, default off): the [space reclaim]({{%relref "/models/disk-prompt-cache#space-reclaim" %}}) that runs when the disk is under the low mark
 
 In distributed mode these are cluster settings, like the memory settings: they are stored once in the database, every frontend applies them, and every worker gets them over the control channel. See [Disk prompt cache across nodes]({{%relref "/administration/distributed-mode#disk-prompt-cache-across-nodes" %}}).
 

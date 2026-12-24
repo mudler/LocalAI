@@ -20,6 +20,7 @@ import (
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/gallery"
 
+	"github.com/mudler/LocalAI/core/services/diskreclaim"
 	"github.com/mudler/LocalAI/core/services/messaging"
 	"github.com/mudler/LocalAI/core/services/nodes"
 	"github.com/mudler/LocalAI/core/services/promptcachesvc"
@@ -154,6 +155,13 @@ func Run(ctx *cliContext.Context, cfg *Config) error {
 	promptCacheNode := promptcachesvc.NewNode(promptCacheRoot, cfg.ModelsPath, promptCache.Settings,
 		promptcachesvc.WithUsers(promptCache.Users))
 	promptCacheNode.CheckRoot()
+	// Tiers of the disk space reclaimer that a worker owns: abandoned partial
+	// downloads and previous builds of backends. It never deletes a model
+	// here: the staged models have their own reclaim.
+	promptCacheNode.AddReclaimSources(
+		&diskreclaim.StagingSource{ModelsPath: cfg.ModelsPath, StagingPath: systemState.StagingPath},
+		&diskreclaim.BackendsSource{BackendsPath: cfg.BackendsPath},
+	)
 	promptCache.Attach(promptCacheNode)
 	ml.SetBackendEnv(promptCacheNode.BackendEnv)
 	promptCacheNode.Start(shutdownCtx)

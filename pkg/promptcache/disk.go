@@ -220,6 +220,37 @@ func (j *Janitor) store() Store {
 	return NewDiskStore(j.Root)
 }
 
+// readDisk reads the filesystem that decides: the one of the models when it is
+// the one of the cache, else the one of the cache. ok is false when it cannot
+// be read.
+func (j *Janitor) readDisk() (st FSStats, ok, sharesModels bool) {
+	if j.Stats == nil {
+		return FSStats{}, false, false
+	}
+	s, err := j.Stats.Stat(ExistingDir(j.Root))
+	if err != nil {
+		return FSStats{}, false, false
+	}
+	if j.ModelsPath != "" {
+		if m, err := j.Stats.Stat(ExistingDir(j.ModelsPath)); err == nil && m.Device == s.Device {
+			return m, true, true
+		}
+	}
+	return s, true, false
+}
+
+// DiskNumbers gives the free space and the watermarks of the filesystem that
+// decides the state of the cache, with the overrides of p. ok is false when
+// the filesystem cannot be read.
+func (j *Janitor) DiskNumbers(p Policy) (free, total, low, critical uint64, ok bool) {
+	st, ok, _ := j.readDisk()
+	if !ok {
+		return 0, 0, 0, 0, false
+	}
+	low, critical = Watermarks(st.Total, p.LowFreeBytes, p.CriticalFreeBytes)
+	return st.Free, st.Total, low, critical, true
+}
+
 // Sweep enforces p, with p.MaxBytes as the configured cap (0 for none), and
 // the free-space watermarks of the filesystem on top.
 func (j *Janitor) Sweep(ctx context.Context, p Policy) (Status, error) {
@@ -230,19 +261,8 @@ func (j *Janitor) Sweep(ctx context.Context, p Policy) (Status, error) {
 	}
 
 	st := Status{State: StateUnknown, MaxBytes: p.MaxBytes}
-	var fsStats FSStats
-	haveStats := false
-	if j.Stats != nil {
-		if s, err := j.Stats.Stat(ExistingDir(j.Root)); err == nil {
-			fsStats, haveStats = s, true
-			if j.ModelsPath != "" {
-				if m, err := j.Stats.Stat(ExistingDir(j.ModelsPath)); err == nil && m.Device == s.Device {
-					fsStats = m
-					st.SharesModelsDisk = true
-				}
-			}
-		}
-	}
+	fsStats, haveStats, shares := j.readDisk()
+	st.SharesModelsDisk = shares
 
 	j.mu.Lock()
 	prev := j.last.State

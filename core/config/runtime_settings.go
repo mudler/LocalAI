@@ -85,6 +85,9 @@ type RuntimeSettings struct {
 	PromptCacheDiskUserQuotaMiB    *int    `json:"prompt_cache_disk_user_quota_mib,omitempty"`    // quota of one user, 0 = automatic, -1 = none (default: 0)
 	PromptCacheDiskMinTokens       *int    `json:"prompt_cache_disk_min_tokens,omitempty"`        // shortest prompt written to disk (default: 1024)
 	PromptCacheDiskShared          *bool   `json:"prompt_cache_disk_shared,omitempty"`            // one namespace for every user (default: false)
+	PromptCacheDiskReclaim         *bool   `json:"prompt_cache_disk_reclaim,omitempty"`           // free space the node owns before the disk cache pauses (default: true)
+	PromptCacheDiskReclaimDryRun   *bool   `json:"prompt_cache_disk_reclaim_dry_run,omitempty"`   // the automatic reclaimer only logs what it would delete (default: false)
+	PromptCacheDiskReclaimModels   *bool   `json:"prompt_cache_disk_reclaim_models,omitempty"`    // the reclaimer may delete idle models, last (default: false)
 	PromptCacheDiskLowFreeMiB      *int    `json:"prompt_cache_disk_low_free_mib,omitempty"`      // pause under this free space, 0 = 15% clamped between 10 GiB and 50 GiB (default: 0)
 	PromptCacheDiskCriticalFreeMiB *int    `json:"prompt_cache_disk_critical_free_mib,omitempty"` // disable under this free space, 0 = 5%, at most 10 GiB (default: 0)
 

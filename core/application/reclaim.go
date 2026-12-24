@@ -25,24 +25,7 @@ func (a *Application) startStorageReclaim() {
 	}
 	if a.distributed == nil && a.galleryService != nil && a.backendLoader != nil {
 		gs := a.galleryService
-		ml := a.modelLoader
-		enf.Register(modelcollector.New(modelcollector.Options{
-			SystemState: a.applicationConfig.SystemState,
-			Configs:     a.backendLoader,
-			Usage:       a.ModelUsage(),
-			Loaded: func() []string {
-				var names []string
-				for _, m := range ml.ListLoadedModels() {
-					names = append(names, m.ID)
-				}
-				// A model that is loading is not in the store yet.
-				return append(names, ml.LoadingModelIDs()...)
-			},
-			Busy: func(name string) bool {
-				return gs.HasUnfinished(func(element string) bool { return element == name })
-			},
-			Delete: gs.DeleteModelNow,
-		}))
+		enf.Register(modelcollector.New(a.modelCollectorOptions()))
 		gs.SetSpaceReserver(func(ctx context.Context, bytes int64) error {
 			_, err := enf.Reclaim(ctx, reclaim.CategoryModels, bytes)
 			return err
@@ -81,4 +64,29 @@ func checkGeneratedDir(cfg *config.ApplicationConfig, dir string) error {
 			collectors.Reserved{Name: "backends path", Path: cfg.SystemState.Backend.BackendsPath})
 	}
 	return collectors.CheckNoOverlap(dir, append(reserved, collectors.ReservedHome()...)...)
+}
+
+// modelCollectorOptions wires a models collector to the running application.
+// The storage reclaim and the disk space reclaimer of the prompt cache each
+// build their own collector from it.
+func (a *Application) modelCollectorOptions() modelcollector.Options {
+	gs := a.galleryService
+	ml := a.modelLoader
+	return modelcollector.Options{
+		SystemState: a.applicationConfig.SystemState,
+		Configs:     a.backendLoader,
+		Usage:       a.ModelUsage(),
+		Loaded: func() []string {
+			var names []string
+			for _, m := range ml.ListLoadedModels() {
+				names = append(names, m.ID)
+			}
+			// A model that is loading is not in the store yet.
+			return append(names, ml.LoadingModelIDs()...)
+		},
+		Busy: func(name string) bool {
+			return gs.HasUnfinished(func(element string) bool { return element == name })
+		},
+		Delete: gs.DeleteModelNow,
+	}
 }

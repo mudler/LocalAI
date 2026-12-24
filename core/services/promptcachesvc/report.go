@@ -27,8 +27,11 @@ type NodeStatus struct {
 	Enabled bool `json:"enabled"`
 	// OffReason says why the tier is off on the node: no_path,
 	// switched_off, network_disk or not_writable.
-	OffReason  string       `json:"off_reason,omitempty"`
-	Error      string       `json:"error,omitempty"`
+	OffReason string `json:"off_reason,omitempty"`
+	Error     string `json:"error,omitempty"`
+	// CanReclaim is true when an administrator can run the reclaimer of the
+	// node from this server ("Free space now").
+	CanReclaim bool         `json:"can_reclaim,omitempty"`
 	Bytes      int64        `json:"bytes"`
 	Files      int          `json:"files"`
 	Namespaces int          `json:"namespaces"`
@@ -82,7 +85,7 @@ func Report(ctx context.Context, nodes Nodes, enabled, shared bool, names map[st
 	}
 	for _, r := range reports {
 		ns := NodeStatus{
-			Node: r.Node, Enabled: r.Enabled, OffReason: r.OffReason, Error: r.Error, Bytes: r.Bytes, Files: r.Files, Namespaces: len(r.Namespaces),
+			Node: r.Node, Enabled: r.Enabled, OffReason: r.OffReason, Error: r.Error, CanReclaim: r.CanReclaim, Bytes: r.Bytes, Files: r.Files, Namespaces: len(r.Namespaces),
 			Status: r.Status, Models: []ModelUsage{},
 		}
 		if r.Error != "" && r.Files == 0 && r.Status.State == "" {

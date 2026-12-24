@@ -129,6 +129,9 @@ type RunCMD struct {
 	PromptCacheDiskMinTokens       int           `env:"LOCALAI_PROMPT_CACHE_DISK_MIN_TOKENS" group:"models" default:"1024" help:"Shortest prompt, in tokens, that the disk prompt cache keeps"`
 	PromptCacheDiskShared          bool          `env:"LOCALAI_PROMPT_CACHE_DISK_SHARED" group:"models" default:"false" help:"Use one disk prompt cache namespace for every user, so users reuse each other's entries. Turn on only when every user may see the prompts of every other user"`
 	PromptCacheDiskLowFreeMiB      int           `env:"LOCALAI_PROMPT_CACHE_DISK_LOW_FREE_MIB" group:"models" default:"0" help:"Free disk space, in MiB, under which the disk prompt cache stops writing and shrinks. 0 is automatic: 15% of the disk, between 10 GiB and 50 GiB"`
+	PromptCacheDiskReclaim         bool          `env:"LOCALAI_PROMPT_CACHE_DISK_RECLAIM" group:"models" default:"true" help:"When the free disk space falls under the low mark of the disk prompt cache, free space that LocalAI owns before the cache pauses: staging leftovers, then cache entries, then previous backend builds. Never deletes a loaded or pinned model"`
+	PromptCacheDiskReclaimDryRun   bool          `env:"LOCALAI_PROMPT_CACHE_DISK_RECLAIM_DRY_RUN" group:"models" default:"false" help:"Make the automatic disk space reclaimer only log what it would delete"`
+	PromptCacheDiskReclaimModels   bool          `env:"LOCALAI_PROMPT_CACHE_DISK_RECLAIM_MODELS" group:"models" default:"false" help:"Let the disk space reclaimer delete the least recently used models that are not loaded, pinned or busy, as the last step. Off by default: a model is expensive to download again"`
 	PromptCacheDiskCriticalFreeMiB int           `env:"LOCALAI_PROMPT_CACHE_DISK_CRITICAL_FREE_MIB" group:"models" default:"0" help:"Free disk space, in MiB, under which the disk prompt cache is disabled until the free space is above the low mark again. 0 is automatic: 5% of the disk, at most 10 GiB"`
 
 	// Storage reclaim: delete the least recently used items when a limit is passed.
@@ -572,6 +575,9 @@ func (r *RunCMD) Run(ctx *cliContext.Context) (result error) {
 		config.WithPromptCacheDiskShared(r.PromptCacheDiskShared),
 		config.WithPromptCacheDiskLowFreeMiB(r.PromptCacheDiskLowFreeMiB),
 		config.WithPromptCacheDiskCriticalFreeMiB(r.PromptCacheDiskCriticalFreeMiB),
+		config.WithPromptCacheDiskReclaim(r.PromptCacheDiskReclaim),
+		config.WithPromptCacheDiskReclaimDryRun(r.PromptCacheDiskReclaimDryRun),
+		config.WithPromptCacheDiskReclaimModels(r.PromptCacheDiskReclaimModels),
 		config.WithCors(r.CORS),
 		config.WithCorsAllowOrigins(r.CORSAllowOrigins),
 		config.WithDisableCSRF(r.DisableCSRF),

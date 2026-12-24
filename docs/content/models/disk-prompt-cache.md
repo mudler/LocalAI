@@ -102,6 +102,9 @@ The server settings are in Settings > Models in memory > Disk prompt cache, and 
 | `prompt_cache_disk_shared` | `prompt_cache_disk_shared` | `false` | One cache for all users. |
 | `prompt_cache_disk_low_free_mib` | `prompt_cache_disk_low_free_mib` | `0`: 15% of the disk, between 10 GiB and 50 GiB | Low free-space mark. |
 | `prompt_cache_disk_critical_free_mib` | `prompt_cache_disk_critical_free_mib` | `0`: 5% of the disk, at most 10 GiB | Critical free-space mark. Never above the low mark. |
+| `prompt_cache_disk_reclaim` | | `true` | Free space that LocalAI owns before the cache pauses. See [Space reclaim](#space-reclaim). |
+| `prompt_cache_disk_reclaim_dry_run` | | `false` | The automatic reclaim only logs what it would delete. |
+| `prompt_cache_disk_reclaim_models` | | `false` | Let the reclaim delete idle models as its last step. |
 
 The automatic size cap is the smaller of 20 GiB and a tenth of the free disk, measured at start. The automatic quota is an equal share of the cap when authentication is on and has more than one user; otherwise there is no quota. Set the quota to `-1` for no quota.
 
@@ -117,9 +120,46 @@ The cache never fills the disk. Every few minutes, and before each write, the ca
 | Under the low mark: 15% of the disk, between 10 GiB and 50 GiB (so at most 50 GiB) | Paused, low disk | Nothing new is written. The oldest entries are deleted until the disk has the low mark free again, or the cache is empty. Not more is deleted than needed. |
 | Under the critical mark: 5% of the disk, at most 10 GiB | Disabled, disk almost full | Nothing is written. The oldest entries are deleted as in the paused state. The server logs one warning. The cache comes back only when the free space is above the low mark again. |
 
+The low mark is a share of the disk with an absolute floor and ceiling, so it does not grow with the disk. A disk of 1.9 TB has a low mark of 50 GiB, not 285 GiB: a node with 195 GiB free keeps the cache on. The marks by disk size:
+
+| Disk | Low mark | Critical mark |
+|---|---|---|
+| 40 GiB or less | 10 GiB | 5% of the disk |
+| 200 GiB | 30 GiB | 10 GiB |
+| 335 GiB or more | 50 GiB | 10 GiB |
+
+The cache also shrinks before it pauses. The cap in effect never exceeds the cache plus the free space over the low mark, so as the free space falls toward the mark, the room for new entries falls with it. The cache pauses only when there is no room left. Set `prompt_cache_disk_low_free_mib` and `prompt_cache_disk_critical_free_mib` to replace the marks with fixed values.
+
 When the cache and the models are on the same disk, the cache uses the numbers of that disk. So the cache never takes the room that a model download needs.
 
 Settings > Models in memory shows the size of the cache, the free disk, the cap in effect and the state, with a message when the cache is paused or disabled.
+
+## Space reclaim
+
+When the free space falls under the low mark, the node first frees space that LocalAI owns, and only then pauses the cache. The reclaim runs on the node itself, at each sweep (every 5 minutes), in tiers. It stops as soon as the free space is above the low mark plus a margin (a tenth of the low mark, at least 1 GiB):
+
+| Tier | What it deletes | Never deletes |
+|---|---|---|
+| 1. Staging | Working directories of image downloads, partial artifact trees and `.partial` download files that nothing wrote to for an hour | A download that is still writing |
+| 2. Prompt cache | Stale partial writes, then entries past their time to live, then the least recently used entries | A write in progress |
+| 3. Backends | Previous builds that an upgrade left next to a live backend (`.backup`, `.install-backup`, `.failed`), untouched for 24 hours | The live backend, a backend a loaded model runs, a previous build with no live build next to it |
+| 4. Models | The least recently used models. **Off by default**, see below | A loaded, pinned or busy model |
+
+Nothing outside the directories that LocalAI owns is touched, and no link is followed out of them. Every deletion is logged with its size and the reason. A distributed worker runs tiers 1 to 3 for its own files and never deletes a model through this reclaim: its staged models have the [storage reclaim]({{%relref "/administration/storage-reclaim" %}}).
+
+| Setting | Environment variable | Default |
+|---|---|---|
+| `prompt_cache_disk_reclaim` | `LOCALAI_PROMPT_CACHE_DISK_RECLAIM` | `true`. `false` switches the whole reclaim off, also the manual run |
+| `prompt_cache_disk_reclaim_dry_run` | `LOCALAI_PROMPT_CACHE_DISK_RECLAIM_DRY_RUN` | `false`. `true` makes the automatic run only log `would delete` lines |
+| `prompt_cache_disk_reclaim_models` | `LOCALAI_PROMPT_CACHE_DISK_RECLAIM_MODELS` | `false`. `true` adds tier 4 |
+
+Tier 4 is off because a model is expensive to download again. In distributed mode a frontend never runs it: deleting a model there also removes it from the workers.
+
+Settings > Models in memory has a **Free space now** button while the cache is paused. It first runs a dry run and lists what it would delete, and deletes only after you confirm. It is for administrators, and it is there only in single mode: each worker of a cluster runs its own reclaim.
+
+## Alerts
+
+When a node changes to paused or off, or comes back, the administrators get one inbox item. The change must last 10 minutes before it is told, so a disk that flips around the mark does not fill the inbox. The item names the node, the free space and the mark, and what the reclaim freed. In a cluster every frontend sees the same change and writes it once.
 
 ## Retention
 
@@ -280,6 +320,7 @@ One GPU host with a local NVMe disk, llama.cpp, an 8B dense model at 4-bit and a
 
 | Method and path | Who | Body | Answer |
 |---|---|---|---|
-| `GET /api/prompt-cache` | Administrator | | `{enabled, shared, nodes: [{node, enabled, off_reason, error, bytes, files, namespaces, status, models}], total: {bytes, files, cap_bytes, nodes, unreachable}}`. `status.state` is `on`, `paused_low_disk`, `disabled_disk_full` or `unknown`. `error` is set for a node that gave no usage. |
+| `GET /api/prompt-cache` | Administrator | | `{enabled, shared, nodes: [{node, enabled, off_reason, error, bytes, files, namespaces, status, models}], total: {bytes, files, cap_bytes, nodes, unreachable}}`. `status.state` is `on`, `paused_low_disk`, `disabled_disk_full` or `unknown`. `status.since` is when the state last changed, `status.reclaimed` what the last reclaim freed, and `can_reclaim` says that an administrator can run the reclaim from here. `error` is set for a node that gave no usage. |
 | `POST /api/prompt-cache/clear` | Administrator | `{"model": "<name>"}`, or empty for all | `{files, bytes}` |
+| `POST /api/prompt-cache/reclaim` | Administrator | `{"dry_run": true}`. A dry run is the default | The report of one reclaim run: `{dry_run, free_before, free_after, low, target, freed, met, tiers, items: [{tier, id, size, last_used, reason, deleted, error}]}`. `409` when the reclaim is switched off or already running. `501` in distributed mode and when the cache is off |
 | `DELETE /api/prompt-cache/mine` | Any user | | `{files, bytes}` |

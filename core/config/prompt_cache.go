@@ -124,6 +124,17 @@ type PromptCacheConfig struct {
 	// CriticalFreeMiB is the free space under which the tier is disabled.
 	// 0 is the default rule: 5% of the filesystem, at most 10 GiB. Never above the low one.
 	CriticalFreeMiB int
+	// ReclaimDisabled turns off the reclaimer that frees space the node
+	// owns before the cache pauses. Stored negated so the zero value keeps
+	// it on.
+	ReclaimDisabled bool
+	// ReclaimDryRun makes the automatic reclaimer only log what it would
+	// delete.
+	ReclaimDryRun bool
+	// ReclaimModels lets the reclaimer delete the least recently used
+	// models that are not loaded, not pinned and not busy. Off by default:
+	// a model is expensive to download again.
+	ReclaimModels bool
 }
 
 // DefaultPromptCacheConfig is the configuration of an option-less run.
@@ -180,6 +191,21 @@ func WithPromptCacheDiskLowFreeMiB(mib int) AppOption {
 // 0 is the default rule.
 func WithPromptCacheDiskCriticalFreeMiB(mib int) AppOption {
 	return func(o *ApplicationConfig) { o.PromptCache.CriticalFreeMiB = max(mib, 0) }
+}
+
+// WithPromptCacheDiskReclaim turns the reclaimer of the disk tier on or off.
+func WithPromptCacheDiskReclaim(enabled bool) AppOption {
+	return func(o *ApplicationConfig) { o.PromptCache.ReclaimDisabled = !enabled }
+}
+
+// WithPromptCacheDiskReclaimDryRun makes the automatic reclaimer only log.
+func WithPromptCacheDiskReclaimDryRun(dry bool) AppOption {
+	return func(o *ApplicationConfig) { o.PromptCache.ReclaimDryRun = dry }
+}
+
+// WithPromptCacheDiskReclaimModels lets the reclaimer delete idle models.
+func WithPromptCacheDiskReclaimModels(on bool) AppOption {
+	return func(o *ApplicationConfig) { o.PromptCache.ReclaimModels = on }
 }
 
 // WithPromptCachePath sets the root of the disk tier; it wins over the data
