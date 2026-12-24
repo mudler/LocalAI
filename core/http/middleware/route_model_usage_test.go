@@ -180,7 +180,7 @@ var _ = Describe("RouteModel usage accounting", func() {
 		checkQuotas(userID, "router->chain->leaf", captured, map[string]int64{
 			routerModel: 1,
 			chainModel:  1,
-			leafModel:   0,
+			leafModel:   1,
 			"":          1,
 		})
 	})

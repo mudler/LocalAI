@@ -136,7 +136,7 @@ var _ = Describe("Quota usage accounting", func() {
 		Expect(exceeded).To(BeTrue())
 	})
 
-	It("attributes aliases and failover chains to the requested name, not the target", func() {
+	It("counts the requested alias or chain and the served target", func() {
 		for _, tc := range []struct {
 			name  string
 			email string
@@ -154,9 +154,9 @@ var _ = Describe("Quota usage accounting", func() {
 			Expect(exceeded).To(BeTrue())
 
 			setRule(owner.ID, "target-model", int64Ptr(1), nil)
-			Expect(statusFor(owner.ID, "target-model").CurrentRequests).To(BeZero())
+			Expect(statusFor(owner.ID, "target-model").CurrentRequests).To(Equal(int64(1)))
 			exceeded, _, _ = auth.QuotaExceeded(db, owner.ID, "target-model")
-			Expect(exceeded).To(BeFalse())
+			Expect(exceeded).To(BeTrue())
 		}
 	})
 })
