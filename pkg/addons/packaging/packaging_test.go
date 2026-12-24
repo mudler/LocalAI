@@ -1413,6 +1413,13 @@ var _ = Describe("workflow policy", func() {
 // written out so a new add-on is a deliberate change here and in the workflow.
 var firstPartyAddons = []string{"tables", "voice", "face", "fine-tuning", "quantization", "studio", "talk", "talking-head", "telegram", "slack", "discord", "github", "forgejo", "gdrive", "gmail", "home-assistant", "jellyfin", "calendar", "contacts", "mail", "office", "pikvm", "pirateface-search", "nostrface-search", "ollama-search", "sandbox", "ssh", "kubernetes", "web"}
 
+// unreleasedAddons are add-ons in this tree that the release workflow does not
+// package yet: they have no enabled platform and no entry in the official
+// library, so the checks of a first-party package do not apply to them. An
+// add-on leaves this list in the change that adds it to firstPartyAddons and
+// to the workflow.
+var unreleasedAddons = []string{"paperless"}
+
 // uilessAddons are the first-party add-ons that ship no UI: a source of the
 // model search, say. The host draws what they give, and the library entry
 // carries a fixed title and description from its template, so the checks of a
