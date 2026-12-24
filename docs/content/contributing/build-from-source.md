@@ -278,3 +278,23 @@ Note:
 
 - BUILD_TYPE can be either: `cublas`, `hipblas`, `sycl_f16`, `sycl_f32`, `metal`.
 - BASE_IMAGE is tested on `ubuntu:24.04` (and defaults to it) and `intel/oneapi-basekit:2025.3.2-0-devel-ubuntu24.04` for intel/sycl
+
+#### vLLM on CUDA 13 with a vLLM build newer than the pinned release
+
+The CUDA 13 `vllm` backend installs the vLLM release pinned in
+`backend/python/vllm/requirements-cublas13-after.txt`. When a model needs vLLM code that is not
+in a release yet, pass `VLLM_CUBLAS13_SPEC` with a pip requirement (a version pin or a wheel URL,
+for example a commit wheel from `https://wheels.vllm.ai/<commit>/`); it is installed instead of the
+pinned release, with torch from the cu130 index. Empty (the default) keeps the pinned release.
+
+```bash
+docker build -f backend/Dockerfile.python \
+  --build-arg BACKEND=vllm --build-arg BUILD_TYPE=cublas \
+  --build-arg CUDA_MAJOR_VERSION=13 --build-arg CUDA_MINOR_VERSION=0 \
+  --build-arg VLLM_CUBLAS13_SPEC="https://wheels.vllm.ai/<commit>/<wheel>.whl" \
+  -t local-ai-backend:cuda13-vllm-custom .
+```
+
+Install the image with `POST /api/backends/install-external` (for a local image, save it with
+`docker save` and pass `ocifile:///path/to/image.tar` as `uri`, plus a `name`), then reference
+that name as `backend:` in the model config.
