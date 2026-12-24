@@ -121,7 +121,8 @@
     "confirm": "Stop model",
     "pending": "Stopping…",
     "done": "Stopped {{name}}",
-    "failed": "Could not stop {{name}}: {{message}}"
+    "failed": "Could not stop {{name}}: {{message}}",
+    "messageEverywhere": "This stops {{name}} on every worker that holds it and frees its memory. The next request that uses it loads it again."
   },
   "machine": {
     "title": "This machine",

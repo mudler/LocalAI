@@ -2,6 +2,7 @@
 import ModelLaunch from '../../../addons/ModelLaunch'
 // eslint-disable-next-line no-unused-vars
 import { Link } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { useCleanupFacts } from '../../../hooks/useCleanupFacts'
 import { renderMarkdown, stripMarkdown } from '../../../utils/markdown'
 import { safeHref } from '../../../utils/url'
@@ -14,6 +15,27 @@ import Icon from '../../Icon'
 import MemoryBar from '../MemoryBar'
 import { fitWords, memorySegments } from './fitFacts'
 import { Tag } from '../../ui'
+import ModelPlacement from '../../entity/ModelPlacement'
+import WorkerRef from '../../entity/WorkerRef'
+
+// "Loaded on a and b." with each worker a link, in the order and with the
+// joining words of the language.
+function LoadedOn({ t, language, nodes }) {
+  const [before, after] = t('page.answer.loadedOn', { workers: '\u0000' }).split('\u0000')
+  const names = nodes.map(node => node.node_name || node.node_id)
+  let index = 0
+  return (
+    <span className="modelpage-answer__text" data-testid="answer-loaded-on">
+      {before}
+      {new Intl.ListFormat(language, { type: 'conjunction' }).formatToParts(names).map((part, i) => {
+        if (part.type !== 'element') return part.value
+        const node = nodes[index++]
+        return <WorkerRef key={i} id={node.node_id} name={part.value} />
+      })}
+      {after}
+    </span>
+  )
+}
 
 // The answer to "should I use this": three plain statements in one strip. Fit on
 // this machine, what the model does, and what happens next (install it, or its
@@ -22,6 +44,9 @@ import { Tag } from '../../ui'
 function AnswerStrip({ view }) {
   const { t, entry, installed, running, profile, useCases, installing, progress, failedOp, estimateState, leaves, sizeBytes } = view
   const words = fitWords(view)
+  const { language } = useTranslation('models').i18n
+  // A cluster names the workers that hold the model, once each.
+  const holders = [...new Map((profile?.loaded_on || []).filter(node => node.node_id).map(node => [node.node_id, node])).values()]
   const tags = (entry?.tags || []).filter(tag => !['gguf'].includes(String(tag).toLowerCase())).slice(0, 4)
   return (
     <section className="modelpage-answer dk-card" aria-label={t('page.answer.label')} data-testid="model-page-answer">
@@ -71,7 +96,9 @@ function AnswerStrip({ view }) {
             <strong className="modelpage-answer__head">
               <span className={`dk-dot${running ? ' dk-dot--ok' : ''}`} /> {profile.disabled ? t('lifecycle.states.disabled') : running ? t('lifecycle.states.running') : t('lifecycle.states.idle')}
             </strong>
-            <span className="modelpage-answer__text">{running ? t('page.answer.runningNote') : profile.disabled ? t('page.answer.disabledNote') : t('page.answer.idleNote')}</span>
+            {running && holders.length > 0
+              ? <LoadedOn t={t} language={language} nodes={holders} />
+              : <span className="modelpage-answer__text">{running ? t('page.answer.runningNote') : profile.disabled ? t('page.answer.disabledNote') : t('page.answer.idleNote')}</span>}
           </>
         ) : (
           <>
@@ -168,6 +195,7 @@ export default function OverviewTab({ view }) {
   return (
     <div className="modelpage-overview">
       <AnswerStrip view={view} />
+      {installed && <ModelPlacement modelName={view.id} replicas addToast={view.toast} />}
       <div className="modelpage-columns">
         <section className="modelpage-about" aria-labelledby="modelpage-about-h">
           <h2 className="modelpage-section-title" id="modelpage-about-h">{t('page.overview.about')}</h2>

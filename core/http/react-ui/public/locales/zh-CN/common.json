@@ -244,5 +244,33 @@
       "large": "此 PDF 过大，无法在此显示。请下载查看。",
       "broken": "无法显示此 PDF。它可能已损坏或受保护。"
     }
+  },
+  "entity": {
+    "openModel": "打开模型页面",
+    "editConfig": "编辑配置",
+    "viewLogs": "查看日志",
+    "stopModel": "停止模型…",
+    "unloadWorker": "从此 worker 卸载…",
+    "stopEverywhere": "在所有位置停止模型…",
+    "menu": "{{name}} 操作",
+    "menuTrigger": "{{name}} 的操作",
+    "replicaMenu": "{{name}} 副本 {{n}} 操作",
+    "replicaMenuTrigger": "{{name}} 副本 {{n}} 的操作",
+    "openWorker": "打开 worker"
+  },
+  "distribution": {
+    "on_one": "在 {{count}} 个节点上",
+    "on_other": "在 {{count}} 个节点上",
+    "installedOn_one": "已安装到 {{count}} 个节点",
+    "installedOn_other": "已安装到 {{count}} 个节点",
+    "offline": "{{count}} 个离线",
+    "drift": "{{count}} 个不一致",
+    "modelLabel": "模型分布",
+    "backendLabel": "后端分布",
+    "node": "节点",
+    "status": "状态",
+    "state": "运行状态",
+    "version": "版本",
+    "digest": "摘要"
   }
 }

@@ -244,5 +244,33 @@
       "large": "This PDF is too large to show here. Download it.",
       "broken": "This PDF cannot be shown. It may be damaged or protected."
     }
+  },
+  "entity": {
+    "openModel": "Open model page",
+    "editConfig": "Edit configuration",
+    "viewLogs": "View logs",
+    "stopModel": "Stop model…",
+    "unloadWorker": "Unload from this worker…",
+    "stopEverywhere": "Stop model everywhere…",
+    "menu": "{{name}} actions",
+    "menuTrigger": "Actions for {{name}}",
+    "replicaMenu": "{{name}} replica {{n}} actions",
+    "replicaMenuTrigger": "Actions for {{name}} replica {{n}}",
+    "openWorker": "Open worker"
+  },
+  "distribution": {
+    "on_one": "on {{count}} node",
+    "on_other": "on {{count}} nodes",
+    "installedOn_one": "Installed on {{count}} node",
+    "installedOn_other": "Installed on {{count}} nodes",
+    "offline": "{{count}} offline",
+    "drift": "{{count}} drift",
+    "modelLabel": "Model distribution",
+    "backendLabel": "Backend distribution",
+    "node": "Node",
+    "status": "Status",
+    "state": "State",
+    "version": "Version",
+    "digest": "Digest"
   }
 }

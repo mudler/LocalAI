@@ -480,7 +480,8 @@
     "confirm": "Arrêter le modèle",
     "pending": "Arrêt…",
     "done": "{{name}} arrêté",
-    "failed": "Impossible d'arrêter {{name}} : {{message}}"
+    "failed": "Impossible d'arrêter {{name}} : {{message}}",
+    "messageEverywhere": "Cela arrête {{name}} sur tous les workers qui le détiennent et libère leur mémoire. La prochaine requête qui l'utilise le rechargera."
   },
   "machine": {
     "title": "Cette machine",

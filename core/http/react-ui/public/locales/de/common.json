@@ -244,5 +244,33 @@
       "large": "Diese PDF ist zu groß, um sie hier anzuzeigen. Lade sie herunter.",
       "broken": "Diese PDF kann nicht angezeigt werden. Vielleicht ist sie beschädigt oder geschützt."
     }
+  },
+  "entity": {
+    "openModel": "Modellseite öffnen",
+    "editConfig": "Konfiguration bearbeiten",
+    "viewLogs": "Protokolle anzeigen",
+    "stopModel": "Modell stoppen…",
+    "unloadWorker": "Von diesem Worker entladen…",
+    "stopEverywhere": "Modell überall stoppen…",
+    "menu": "Aktionen für {{name}}",
+    "menuTrigger": "Aktionen für {{name}}",
+    "replicaMenu": "Aktionen für {{name}}, Replik {{n}}",
+    "replicaMenuTrigger": "Aktionen für {{name}}, Replik {{n}}",
+    "openWorker": "Worker öffnen"
+  },
+  "distribution": {
+    "on_one": "auf {{count}} Knoten",
+    "on_other": "auf {{count}} Knoten",
+    "installedOn_one": "Auf {{count}} Knoten installiert",
+    "installedOn_other": "Auf {{count}} Knoten installiert",
+    "offline": "{{count}} offline",
+    "drift": "{{count}} abweichend",
+    "modelLabel": "Modellverteilung",
+    "backendLabel": "Backend-Verteilung",
+    "node": "Knoten",
+    "status": "Status",
+    "state": "Zustand",
+    "version": "Version",
+    "digest": "Digest"
   }
 }

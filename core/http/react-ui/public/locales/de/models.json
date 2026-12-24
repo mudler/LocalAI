@@ -1082,7 +1082,8 @@
       "leaves": "Hinterlässt {{amount}} frei auf dem Modelldatenträger.",
       "runningNote": "Im Speicher geladen und einsatzbereit.",
       "idleNote": "Installiert. Das Modell wird bei der ersten Verwendung geladen. Sie können es auch jetzt laden.",
-      "disabledNote": "Ausgeschaltet. Aktivieren Sie es, um es zu nutzen."
+      "disabledNote": "Ausgeschaltet. Aktivieren Sie es, um es zu nutzen.",
+      "loadedOn": "Geladen auf {{workers}}."
     },
     "overview": {
       "about": "Über",
@@ -1220,6 +1221,22 @@
     "logs": {
       "note": "Ausgabe des Backend-Prozesses",
       "fullPage": "Logs auf dem Knoten öffnen, auf dem dieses Modell gehostet wird"
+    },
+    "where": {
+      "title": "Wo es läuft",
+      "worker": "Worker",
+      "none": "Auf keinem Worker geladen.",
+      "failed": "Es konnte nicht gelesen werden, wo dieses Modell läuft.",
+      "loading": "Worker werden gelesen",
+      "notAnswering": "antwortet nicht",
+      "unknown": "Unbekannt"
+    },
+    "rule": {
+      "title": "Platzierungsregel",
+      "none": "Keine Regel. Der Scheduler entscheidet, wo es läuft.",
+      "add": "Regel hinzufügen",
+      "all": "Alle Platzierungsregeln",
+      "loading": "Platzierungsregel wird gelesen"
     }
   }
 }

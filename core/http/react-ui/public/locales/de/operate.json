@@ -480,7 +480,8 @@
     "confirm": "Modell stoppen",
     "pending": "Wird gestoppt…",
     "done": "{{name}} gestoppt",
-    "failed": "{{name}} konnte nicht gestoppt werden: {{message}}"
+    "failed": "{{name}} konnte nicht gestoppt werden: {{message}}",
+    "messageEverywhere": "{{name}} wird auf jedem Worker gestoppt, der es hält, und gibt dessen Speicher frei. Die nächste Anfrage, die es nutzt, lädt es erneut."
   },
   "machine": {
     "title": "Dieser Rechner",

@@ -480,7 +480,8 @@
     "confirm": "Parar modelo",
     "pending": "Parando…",
     "done": "{{name}} parado",
-    "failed": "Não foi possível parar {{name}}: {{message}}"
+    "failed": "Não foi possível parar {{name}}: {{message}}",
+    "messageEverywhere": "Isto para {{name}} em todos os workers que o mantêm e libera a memória. A próxima requisição que o usar vai carregá-lo novamente."
   },
   "machine": {
     "title": "Esta máquina",

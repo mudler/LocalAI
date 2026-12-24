@@ -7726,3 +7726,15 @@ button.lane:hover {
 /* The app's stand-in while the server cannot say who is signed in. */
 .auth-unreachable { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: var(--sp-4); }
 .auth-unreachable > * { max-width: 32rem; }
+
+/* A model or a worker named in a view, linked to its page: the text keeps its
+   colour and size, and the line under it says it can be opened. */
+.entity-ref {
+  color: inherit;
+  text-decoration-line: underline;
+  text-decoration-color: var(--color-primary);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.entity-ref:hover { color: var(--color-primary); }
+.entity-ref--strong { font-weight: var(--dk-weight-semibold); }

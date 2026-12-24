@@ -480,7 +480,8 @@
     "confirm": "Ferma modello",
     "pending": "Arresto in corso…",
     "done": "{{name}} arrestato",
-    "failed": "Impossibile arrestare {{name}}: {{message}}"
+    "failed": "Impossibile arrestare {{name}}: {{message}}",
+    "messageEverywhere": "Ferma {{name}} su tutti i worker che lo hanno caricato e ne libera la memoria. La prossima richiesta che lo usa lo ricarica."
   },
   "machine": {
     "title": "Questa macchina",

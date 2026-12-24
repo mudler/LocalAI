@@ -1082,7 +1082,8 @@
       "leaves": "Menyisakan {{amount}} di disk model.",
       "runningNote": "Dimuat di memori dan siap.",
       "idleNote": "Terinstal. Memuat pada penggunaan pertama, atau muat sekarang.",
-      "disabledNote": "Dimatikan. Aktifkan untuk menggunakannya."
+      "disabledNote": "Dimatikan. Aktifkan untuk menggunakannya.",
+      "loadedOn": "Dimuat di {{workers}}."
     },
     "overview": {
       "about": "Tentang",
@@ -1220,6 +1221,22 @@
     "logs": {
       "note": "Output proses backend",
       "fullPage": "Buka log pada node yang menghosting model ini"
+    },
+    "where": {
+      "title": "Tempat model berjalan",
+      "worker": "Worker",
+      "none": "Tidak dimuat di worker mana pun.",
+      "failed": "Tidak dapat membaca tempat model ini berjalan.",
+      "loading": "Membaca worker",
+      "notAnswering": "tidak merespons",
+      "unknown": "Tidak diketahui"
+    },
+    "rule": {
+      "title": "Aturan penempatan",
+      "none": "Tidak ada aturan. Scheduler menentukan tempat model berjalan.",
+      "add": "Tambah aturan",
+      "all": "Semua aturan penempatan",
+      "loading": "Membaca aturan penempatan"
     }
   }
 }

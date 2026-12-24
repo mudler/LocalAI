@@ -121,7 +121,8 @@
     "confirm": "停止模型",
     "pending": "正在停止…",
     "done": "已停止 {{name}}",
-    "failed": "无法停止 {{name}}：{{message}}"
+    "failed": "无法停止 {{name}}：{{message}}",
+    "messageEverywhere": "这将在所有持有 {{name}} 的 worker 上停止它并释放内存。下一个使用它的请求会重新加载它。"
   },
   "machine": {
     "title": "本机",

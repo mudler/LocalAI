@@ -1,7 +1,8 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { loadedOn, ruleTarget } from '../utils/swarm'
+import { useUnloadModel } from '../components/operate/useUnloadModel'
 import { filterRules, kindCounts, ruleProblem } from '../utils/ruleFilter'
 import HomeUndoToast from '../components/home/HomeUndoToast'
 import PlacementMatrix from '../components/placement/PlacementMatrix'
@@ -36,6 +37,12 @@ export default function Scheduling() {
   const counts = useMemo(() => kindCounts(live), [live])
   const attentionCount = useMemo(() => live.filter(rule => ruleProblem(rule)).length, [live])
   const rows = replicas.state === 'loaded' ? replicas.rows : null
+  const reloadReplicas = useCallback(() => loadReplicas(true), [loadReplicas])
+  const unload = useUnloadModel({ addToast, onDone: reloadReplicas })
+  const askStop = (rule, invoker) => {
+    const name = ruleTarget(rule)
+    unload.ask({ id: name, backend: rows?.find(row => row.model_name === name)?.backend_type, everywhere: true }, invoker)
+  }
 
   return (
     <div className="sw-page" data-testid="placement-rules">
@@ -85,13 +92,16 @@ export default function Scheduling() {
                 placed={rows ? loadedOn(rows, nodes, ruleTarget(rule)) : null}
                 onOpen={openRule}
                 onDelete={askDelete}
+                onStop={askStop}
               />
             ))}
           </ol>
         )}
       </section>
 
-      {ready && <PlacementMatrix rules={visible} nodes={nodes} rows={rows} />}
+      {ready && <PlacementMatrix rules={visible} nodes={nodes} rows={rows} onStop={askStop} />}
+
+      {unload.dialog}
 
       {pending && (
         <HomeUndoToast

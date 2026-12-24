@@ -121,7 +121,8 @@
     "confirm": "Modeli durdur",
     "pending": "Durduruluyor…",
     "done": "Durduruldu: {{name}}",
-    "failed": "{{name}} durdurulamadı: {{message}}"
+    "failed": "{{name}} durdurulamadı: {{message}}",
+    "messageEverywhere": "{{name}} onu tutan her worker'da durdurulur ve belleği boşaltılır. Onu kullanan sonraki istek yeniden yükler."
   },
   "machine": {
     "title": "Bu makine",

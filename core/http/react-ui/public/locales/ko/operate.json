@@ -480,7 +480,8 @@
     "confirm": "모델 중지",
     "pending": "중지 중…",
     "done": "{{name}} 중지됨",
-    "failed": "{{name}}을(를) 중지할 수 없음: {{message}}"
+    "failed": "{{name}}을(를) 중지할 수 없음: {{message}}",
+    "messageEverywhere": "{{name}}을(를) 보유한 모든 워커에서 중지하고 메모리를 해제합니다. 다음에 이 모델을 사용하는 요청이 다시 로드합니다."
   },
   "machine": {
     "title": "이 머신",
