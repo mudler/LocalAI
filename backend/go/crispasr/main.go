@@ -43,6 +43,7 @@ func main() {
 		{&CppGetSegmentText, "get_segment_text"},
 		{&CppGetSegmentStart, "get_segment_t0"},
 		{&CppGetSegmentEnd, "get_segment_t1"},
+		{&CppGetSegmentSpeaker, "get_segment_speaker"},
 		{&CppGetBackend, "get_backend"},
 		{&CppSetAbort, "set_abort"},
 		{&CppTTSSynthesize, "tts_synthesize"},
