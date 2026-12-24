@@ -105,6 +105,26 @@ test.describe('Runtime tuning: when it shows', () => {
   })
 })
 
+test.describe('Runtime tuning: segmented switchers with long labels', () => {
+  for (const width of [390, 900, 1280]) {
+    test(`no label is drawn outside its button in Italian at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 })
+      await page.addInitScript(() => localStorage.setItem('localai-language', 'it'))
+      await mockRuntime(page)
+      await page.goto(`/app/model-editor/${MODEL}`)
+      await ready(page)
+      await expect(page.getByTestId('rt-options-grammar_engine')).toBeVisible()
+      const spilled = await page.getByTestId('runtime').evaluate(root => [...root.querySelectorAll('.ui-seg')].flatMap(seg => {
+        const tray = seg.getBoundingClientRect()
+        return [...seg.children]
+          .filter(b => b.scrollWidth > b.clientWidth + 1 || b.getBoundingClientRect().right > tray.right + 1)
+          .map(b => `${seg.dataset.testid}: ${b.textContent}`)
+      }))
+      expect(spilled).toEqual([])
+    })
+  }
+})
+
 test.describe('Runtime tuning: fields', () => {
   test('edits write the YAML keys and the options entries on save', async ({ page }) => {
     const state = await open(page)
