@@ -407,7 +407,9 @@ Measured and not carried (do not add them back without new numbers):
     `src/llama-context.cpp` is on for the Qwen3.5 and Qwen3.6 families
     (Gated DeltaNet), Kimi and GLM-5-Next: one state plus the inputs of the
     last micro-batch (`llama_memory_recurrent` with `rs_replay`), and the
-    GDN op replays the kept tokens. Nothing to carry.
+    GDN op replays the kept tokens. Nothing to carry. NemoChonk (Gated
+    DeltaProduct, three delta steps per token) joined the list upstream in
+    #35206, see the measured section below.
   - Prompt cache retention by decayed hit frequency (the buun fork's "DF2":
     evict by decayed frequency instead of least recently used, reuse credit
     only for 256 or more shared tokens). Not built; the design, for whoever
@@ -4630,6 +4632,46 @@ The public engine loopy (`update_pool_fused`) has this fusion, but we did not
 measure it. Re-open only if the pool ops grow (a smaller compress ratio, or a
 very large `n_new` per ubatch) or if the top-k and attention kernels that
 follow them get much faster.
+
+## Measured and not carried (replay rollback of NemoChonk, December 2026)
+
+Before llama.cpp `a1798caa4` the pin lacked NemoChonk in `llm_arch_supports_rs_rollback` and in the `rs_replay` list, so every MTP
+round saved a recurrent-state checkpoint, and every rejected draft restored it and decoded the accepted tokens once more (a whole
+extra forward pass). A patch that added NemoChonk to both lists (the pending rows and the replay count in delta steps, 3 per
+token; no kernel change) was measured and then dropped, because upstream #35206 landed the same change in that pin. Nothing is
+carried; the numbers show what the upstream path gives.
+
+Cost per verify round (F32 state, bytes): the rollback adds 46 to 85 MiB for NemoChonk Nano (K 3 to 6) on top of the 96 MiB state
+read and write that a one-token step also pays, 0.7% to 1.3% of a decode step on GB10; for Qwen4 it adds 17 to 31 MiB on 120 MiB,
+0.4% to 0.7% (0.2% to 0.4% on an RTX 5090). Per-position snapshots would move 144 to 360 MiB per round, 0.7% to 5.5% of a step.
+The checkpoint path costs a forward pass per rejected draft, so replay is the design.
+
+NemoChonk Nano APEX with its MTP draft model, fixed draft length, three alternated rounds, three prompts, median tokens per
+second. Off is the checkpoint path (`n_rs_seq` 0), on is the replay rollback. GB10 had its clocks capped (SM 2190 of 3003 MHz).
+
+| Draft length | GB10 off | GB10 on | Thor off | Thor on | Thor, pin `a1798caa4`, off | on |
+|---|---|---|---|---|---|---|
+| 1 | 39.1 | 49.1 | 37.6 | 45.8 | | |
+| 2 | 39.2 | 51.8 | 35.8 | 47.9 | 37.2 | 48.2 |
+| 3 | 35.5 | 51.2 | 33.1 | 45.9 | | |
+| no drafting | 38.2 | | 34.2 | | 34.8 | |
+
+On is 1.22 to 1.46 times faster than off in every round, and 1.29 to 1.40 times faster than plain decoding; the checkpoint path
+gains 2% to 10% over plain at lengths 1 and 2 and loses 3% to 7% at length 3. Draft acceptance per drafted token does not change
+(0.706 on and 0.710 off at length 1, 0.580 and 0.596 at length 2, 0.462 and 0.469 at length 3, GB10). Text is identical in all
+18 requests at length 1 and in about half at lengths 2 and 3, as it is between the checkpoint path and plain decoding: a drafted
+batch gives other float sums than a one-token step, so a greedy text can fork.
+
+Exactness, with a forced rejection at every draft length d from 1 to K and every accepted count a from 0 to d (K 3 and 6), on the
+upstream path: the logits of the accepted positions are bit-equal whatever tokens were rejected (CPU, tiny random NemoChonk: 88 of
+88 and 344 of 344, and the real model on GB10 and Thor: the same). On the CPU the largest logit difference to a one-token run is
+2.5e-5 and 2.9e-4, the checkpoint path's own is 1.6e-5 and 3.4e-4. On the real model on a GPU it is 2 to 9 for the replay, the
+checkpoint path and the Qwen4 rollback alike (the float order of a drafted batch), not smaller, so bit-equality with a sequential
+run is not reachable on this pin for any of them.
+
+`test-backend-ops -o GATED_DELTA_NET` on CUDA (GB10, Thor) fails 7 to 9 cases of 16 heads with a long prompt (NMSE about 9e-6
+against a limit of 1e-7), also on a build that has no NemoChonk patch, so that patch does not cause them. The RTX 5090 and RTX PRO 6000
+were not measured.
 
 ## Measured and not carried (small upstream pull requests, December 2026)
 
