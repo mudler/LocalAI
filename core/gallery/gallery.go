@@ -183,7 +183,12 @@ func (gm GalleryElements[T]) FilterByTag(tag string) GalleryElements[T] {
 	return filtered
 }
 
+// SortByName returns a sorted copy and leaves gm as it was, like the other Sort
+// methods. The listing handlers sort the cached gallery, which every request
+// shares: sorting it in place reordered the listing for every later request
+// and raced with concurrent ones.
 func (gm GalleryElements[T]) SortByName(sortOrder string) GalleryElements[T] {
+	gm = slices.Clone(gm)
 	slices.SortFunc(gm, func(a, b T) int {
 		r := strings.Compare(strings.ToLower(a.GetName()), strings.ToLower(b.GetName()))
 		if sortOrder == "desc" {
@@ -195,6 +200,7 @@ func (gm GalleryElements[T]) SortByName(sortOrder string) GalleryElements[T] {
 }
 
 func (gm GalleryElements[T]) SortByRepository(sortOrder string) GalleryElements[T] {
+	gm = slices.Clone(gm)
 	slices.SortFunc(gm, func(a, b T) int {
 		r := strings.Compare(strings.ToLower(a.GetGallery().Name), strings.ToLower(b.GetGallery().Name))
 		if sortOrder == "desc" {
@@ -206,6 +212,7 @@ func (gm GalleryElements[T]) SortByRepository(sortOrder string) GalleryElements[
 }
 
 func (gm GalleryElements[T]) SortByLicense(sortOrder string) GalleryElements[T] {
+	gm = slices.Clone(gm)
 	slices.SortFunc(gm, func(a, b T) int {
 		licenseA := a.GetLicense()
 		licenseB := b.GetLicense()
@@ -226,6 +233,7 @@ func (gm GalleryElements[T]) SortByLicense(sortOrder string) GalleryElements[T] 
 }
 
 func (gm GalleryElements[T]) SortByInstalled(sortOrder string) GalleryElements[T] {
+	gm = slices.Clone(gm)
 	slices.SortFunc(gm, func(a, b T) int {
 		var r int
 		// Sort by installed status: installed items first (true > false)
