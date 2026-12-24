@@ -3,7 +3,7 @@
 // permission is the act.send act of the trigger and the grant of the same name
 // of the agent. No React, so a node test drives it.
 import { channelChoices } from './channelChoices.js'
-import { CONNECTOR_GRANTS, setGrant } from './chatAgents.js'
+import { CONNECTOR_GRANTS, replaceBody, setGrant } from './chatAgents.js'
 
 export const ACT_SEND = 'act.send'
 
@@ -62,16 +62,10 @@ export function sendState(acts, agent) {
 }
 
 /**
- * The body that grants act.send to a saved agent and changes nothing else: the
- * fields a write without them would clear are repeated, the rest are left out
- * so the server keeps them. An agent without a permission list has the
+ * The body that grants act.send to a saved agent and changes nothing else (see
+ * replaceBody). An agent without a permission list has the
  * connector grants by default, so they are written with the new one.
  */
 export function allowSendBody(agent) {
-  const body = {}
-  for (const k of ['name', 'description', 'instructions', 'model', 'mcp_servers', 'addons', 'collections', 'skills', 'plugins', 'network', 'sandbox_profile']) {
-    if (agent[k] !== undefined) body[k] = agent[k]
-  }
-  body.builtins = setMaySend(agent.builtins, true)
-  return body
+  return { ...replaceBody(agent), builtins: setMaySend(agent.builtins, true) }
 }
