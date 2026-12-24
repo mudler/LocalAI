@@ -1161,13 +1161,25 @@ func (r *NodeRegistry) setStatus(ctx context.Context, nodeID, status string) err
 		// A node that leaves the draining state is no longer drained.
 		updates["drain_deadline"] = nil
 	}
+	// A pending node has never been approved. Its status is the only record of
+	// that, so no transition here may replace it: an offline or healthy row is
+	// one that Register (re-registration) and the health monitor restore to
+	// healthy, which would let a node take work without an administrator.
+	// Approval goes through ApproveNode alone.
 	result := r.db.WithContext(ctx).Model(&BackendNode{}).
-		Where("id = ?", nodeID).Updates(updates)
+		Where("id = ? AND status <> ?", nodeID, StatusPending).Updates(updates)
 	if result.Error != nil {
 		return fmt.Errorf("setting node %s to %s: %w", nodeID, status, result.Error)
 	}
 	if result.RowsAffected == 0 {
-		return fmt.Errorf("node %s not found", nodeID)
+		var n int64
+		if err := r.db.WithContext(ctx).Model(&BackendNode{}).Where("id = ?", nodeID).Count(&n).Error; err != nil {
+			return fmt.Errorf("checking node %s: %w", nodeID, err)
+		}
+		if n == 0 {
+			return fmt.Errorf("node %s not found", nodeID)
+		}
+		// Pending: left as it is.
 	}
 	return nil
 }
@@ -1860,12 +1872,15 @@ func (r *NodeRegistry) GetByName(ctx context.Context, name string) (*BackendNode
 // by the per-model health probe (on by default; see HealthMonitor) and by
 // MarkOffline when the heartbeat really has gone away.
 //
+// A pending node stays pending: it was never approved, and the health monitor
+// promotes an unhealthy node back to healthy.
+//
 // A draining node stays draining: the drain is an operator decision that a
 // transient route error must not undo, and the health monitor would otherwise
 // promote the node back to healthy on its next live beat.
 func (r *NodeRegistry) MarkUnhealthy(ctx context.Context, nodeID string) error {
 	result := r.db.WithContext(ctx).Model(&BackendNode{}).
-		Where("id = ? AND status <> ?", nodeID, StatusDraining).
+		Where("id = ? AND status NOT IN ?", nodeID, []string{StatusDraining, StatusPending}).
 		Updates(map[string]any{"status": StatusUnhealthy, "drain_deadline": nil})
 	if result.Error != nil {
 		return fmt.Errorf("setting node %s to %s: %w", nodeID, StatusUnhealthy, result.Error)
